@@ -1,18 +1,27 @@
 /// <reference lib="deno.ns" />
 /**
- * Holds which browser tests CI runs. A merge is allowed on the pull-request check alone, so that
- * check must run the smoke set (`SMOKE_SPECS` of `infra/scripts/e2e-local-plan.ts`), and the set
+ * Holds which browser tests CI runs. CI is two workflows that run at the same time:
+ * `.woodpecker/ci.yml` (`check`, `secrets`, the stack's steps and the images) and
+ * `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`, `e2e-smoke`, `e2e-full`). A merge is
+ * allowed on their pull-request checks alone, so ci-browser must run the smoke set (`SMOKE_SPECS` of `infra/scripts/e2e-local-plan.ts`), and the set
  * must keep the sign-in and the notes specs: without either, a pull request that breaks that
  * screen shows green again. The one exception is a pull request that changes only Markdown
  * outside the product (`markdown_only` and `internal_markdown` in the workflow): it skips the
- * steps that start the stack, and runs `browser` only when it changes a published guide. The whole
- * suite runs after the merge, on `main`, where a red run is
- * seen but blocks nobody. `docs/browser-tests.md` and `docs/woodpecker-ci-setup.md` name the specs
- * of the set. Lighthouse measures in a stage of its own, with no other step of the pipeline beside
- * it. A pull request runs it only when it changes a file the website is built from (#821); a push
- * to `main` and a tag always run it, and the e2e steps run whether it ran or not. A pull request
- * measures only the quick pages (#876). The four image builds follow the same pattern: a pull
- * request builds them only when it changes a file that goes into an image.
+ * steps that start the stack, and runs `browser` only when it changes a published guide; ci-browser
+ * still runs its `ready` step, so its required status arrives. A push to `main` runs only
+ * `check`, `secrets` and the images, and creates no ci-browser workflow. The whole suite runs in the nightly cron
+ * run on `main`, where a red run is seen but blocks nobody and no push cancels it.
+ * `docs/browser-tests.md` and `docs/woodpecker-ci-setup.md` name the specs of the set. Lighthouse
+ * measures in a stage of its own, with no other step of its workflow beside it. A pull request
+ * runs it only when it changes a file the website is built from (#821); the nightly run and a tag
+ * always run it, and the e2e steps run whether it ran or not. A pull request measures only the
+ * quick pages (#876). A pull request builds the four images only when it changes what decides
+ * whether an image builds: the four Dockerfiles, `.dockerignore`, `deno.jsonc`, `deno.lock` and
+ * the workflow. A source change that breaks a bundle is caught by the push to `main`, which, like
+ * a tag, always builds them (https://github.com/spy4x/ringmaster/issues/296). A pull request
+ * titled `[WIP]` runs only `check` and `secrets` (`.woodpecker/wip.yml`, copies of ci.yml's), and
+ * removing `[WIP]` from the title (`pull_request_metadata`) runs the same steps as a pull request
+ * (#1058), in both workflows. A release waits for both (`.woodpecker/release.yml`).
  */
 
 import { expect } from "@std/expect"
@@ -24,6 +33,7 @@ const ROOT = new URL("../", import.meta.url)
 const read = (path: string) => Deno.readTextFile(fromFileUrl(new URL(path, ROOT)))
 
 const CI = ".woodpecker/ci.yml"
+const BROWSER = ".woodpecker/ci-browser.yml"
 // Both stop after a few failed tests: with sign-in broken every test fails slowly, and a red
 // check must not take the step's whole limit.
 const SUITE = "deno task e2e:local --max-failures=10"
@@ -40,6 +50,7 @@ interface Condition {
   event?: string | string[]
   branch?: string | string[]
   path?: PathCondition
+  evaluate?: string
 }
 
 /** A `depends_on` entry: a step's name, or an object that may mark the dependency optional. */
@@ -79,7 +90,8 @@ function pathHolds(path: PathCondition | undefined, changed: string[]): boolean 
  * Whether `step` runs for `event` on `branch` when the commit or pull request changes the files
  * `changed`. A step without `when` runs for every event, and a condition without `branch` holds on
  * every branch. Branch patterns are compared as plain names: this pipeline uses no glob. As in
- * Woodpecker, `path` counts on a pull request and a push only, never on a tag.
+ * Woodpecker, `path` counts on a pull request (with its title edits) and a push only, never on a
+ * tag or a cron run. `evaluate` is not read: its tests compare the expressions themselves.
  */
 export function runsFor(
   step: Step,
@@ -92,7 +104,7 @@ export function runsFor(
   return conditions.some((condition) => {
     const events = list(condition.event)
     const branches = list(condition.branch)
-    const pathCounts = event === `pull_request` || event === `push`
+    const pathCounts = [`pull_request`, `pull_request_metadata`, `push`].includes(event)
     return (events.length === 0 || events.includes(event)) &&
       (branches.length === 0 || branches.includes(branch)) &&
       (!pathCounts || pathHolds(condition.path, changed))
@@ -156,7 +168,23 @@ export function stages(
   return result.filter(Boolean)
 }
 
-const workflow = async () => parse(await read(CI)) as Step & { steps?: Record<string, Step> }
+/** A workflow: its own `when` and `depends_on`, and its steps. */
+type Workflow = Step & { steps?: Record<string, Step> }
+
+const workflow = async (path = CI) => parse(await read(path)) as Workflow
+const browserWorkflow = () => workflow(BROWSER)
+
+/**
+ * The steps both CI workflows run for `event` on `main` when `changed` files changed, as one list.
+ * A workflow whose own `when` does not hold for the event is not created and runs nothing.
+ */
+async function ranInCi(event: string, changed: string[] = []): Promise<string[]> {
+  const ran: string[] = []
+  for (const ci of [await workflow(), await browserWorkflow()]) {
+    if (runsFor(ci, event, `main`, changed)) ran.push(...stages(ci, event, `main`, changed).flat())
+  }
+  return ran
+}
 
 Deno.test("a step runs for an event when it has no condition or one condition names the event and the branch", () => {
   expect(runsFor({}, "pull_request", "main")).toBe(true)
@@ -226,19 +254,26 @@ Deno.test("an exclude condition fails only when every changed file matches it", 
 /** The stage of `name` in `list`, or -1 when it does not run. */
 const stageOf = (list: string[][], name: string) => list.findIndex((names) => names.includes(name))
 
-Deno.test("Lighthouse measures in a stage of its own on every event that runs it", async () => {
+Deno.test("Lighthouse measures in a stage of its own on every event that runs it, with or without browser", async () => {
   // Lab performance falls when another step shares the CPU, and the budget then fails on noise.
-  const ci = await workflow()
-  const website = [`apps/mpa/routes/index.tsx`]
-  for (const event of [`pull_request`, `push`, `tag`]) {
-    const [step] = blockingSteps(ci, `deno task lighthouse`, event, `main`, website)
-    const stage = stages(ci, event, `main`, website).find((names) => names.includes(step))
-    expect({ event, stage }).toEqual({ event, stage: [`lighthouse`] })
+  // A change to i18n/*.md skips `browser` and still runs Lighthouse, which must not then share
+  // the first stage with `ready`.
+  const ci = await browserWorkflow()
+  const cases: [string, string[]][] = [
+    [`pull_request`, [`apps/mpa/routes/index.tsx`]],
+    [`pull_request`, [`i18n/TRANSLATING.md`]],
+    [`cron`, []],
+    [`tag`, []],
+  ]
+  for (const [event, changed] of cases) {
+    const [step] = blockingSteps(ci, `deno task lighthouse`, event, `main`, changed)
+    const stage = stages(ci, event, `main`, changed).find((names) => names.includes(step))
+    expect({ event, changed, stage }).toEqual({ event, changed, stage: [`lighthouse`] })
   }
 })
 
 Deno.test("a pull request that changes only the API runs no Lighthouse and still runs the smoke set after browser", async () => {
-  const ci = await workflow()
+  const ci = await browserWorkflow()
   const changed = [`apps/api/x.ts`]
   expect(blockingSteps(ci, `deno task lighthouse`, `pull_request`, `main`, changed)).toEqual([])
   expect(blockingSteps(ci, SMOKE, `pull_request`, `main`, changed)).toEqual([`e2e-smoke`])
@@ -248,28 +283,34 @@ Deno.test("a pull request that changes only the API runs no Lighthouse and still
   expect(order[stageOf(order, `e2e-smoke`)]).toEqual([`e2e-smoke`])
 })
 
-Deno.test("a pull request that changes the website, a published guide or the lockfile runs Lighthouse", async () => {
-  const ci = await workflow()
-  for (const file of [`apps/mpa/routes/index.tsx`, `docs/billing.md`, `deno.lock`]) {
+Deno.test("a pull request that changes the website, a published guide, the lockfile or ci-browser.yml runs Lighthouse", async () => {
+  const ci = await browserWorkflow()
+  const files = [`apps/mpa/routes/index.tsx`, `docs/billing.md`, `deno.lock`, BROWSER]
+  for (const file of files) {
     const steps = blockingSteps(ci, `deno task lighthouse`, `pull_request`, `main`, [file])
     expect({ file, steps }).toEqual({ file, steps: [`lighthouse`] })
   }
 })
 
-Deno.test("a push to main and a tag run Lighthouse whatever they change", async () => {
-  const ci = await workflow()
-  for (const event of [`push`, `tag`]) {
+Deno.test("the nightly run and a tag run Lighthouse whatever they change, and a push to main never", async () => {
+  const ci = await browserWorkflow()
+  for (const event of [`cron`, `tag`]) {
     const steps = blockingSteps(ci, `deno task lighthouse`, event, `main`, [`apps/api/x.ts`])
     expect({ event, steps }).toEqual({ event, steps: [`lighthouse`] })
   }
+  const website = [`apps/mpa/routes/index.tsx`]
+  expect(blockingSteps(ci, `deno task lighthouse`, `push`, `main`, website)).toEqual([])
 })
 
-Deno.test("a pull request measures the quick pages, and a push to main and a tag every page", async () => {
-  // run.sh measures every page unless LIGHTHOUSE_PAGES=quick; only a pull request may set it.
-  const commands = list((await workflow()).steps?.lighthouse?.commands).map((line) => line.trim())
+Deno.test("a pull request and its title edit measure the quick pages, and the nightly run and a tag every page", async () => {
+  // run.sh measures every page unless LIGHTHOUSE_PAGES=quick; only a pull request and its title
+  // edit may set it.
+  const commands = list((await browserWorkflow()).steps?.lighthouse?.commands).map((line) =>
+    line.trim()
+  )
   const at = commands.indexOf(`deno task lighthouse`)
   expect(commands.slice(at - 1, at)).toEqual([
-    `if [ "$\${CI_PIPELINE_EVENT}" = pull_request ]; then export LIGHTHOUSE_PAGES=quick; fi`,
+    `case "$\${CI_PIPELINE_EVENT}" in pull_request | pull_request_metadata) export LIGHTHOUSE_PAGES=quick ;; esac`,
   ])
   expect(commands.filter((line) => line.includes(`LIGHTHOUSE_PAGES`))).toHaveLength(1)
 })
@@ -282,29 +323,42 @@ const imagesFor = async (event: string, changed: string[]) => {
   return IMAGES.filter((name) => steps[name] && runsFor(steps[name], event, `main`, changed))
 }
 
-Deno.test("a pull request that changes no file of an image builds none, and a push to main and a tag build all four", async () => {
-  for (const file of [`docs/screenshots/a.png`, `README.md`, `tests/x.test.ts`, `.claude/x.md`]) {
-    expect({ file, images: await imagesFor(`pull_request`, [file]) }).toEqual({ file, images: [] })
-  }
-  for (const event of [`push`, `tag`]) {
-    expect({ event, images: await imagesFor(event, [`README.md`]) }).toEqual({
-      event,
-      images: IMAGES,
-    })
-  }
-})
-
-Deno.test("a pull request that changes an app, a library, a Dockerfile or the lockfile builds all four images", async () => {
+Deno.test("a pull request that changes only source builds no image, a push to main and a tag build all four, and the nightly run none", async () => {
   const files = [
-    `apps/api/dockerfile.node`,
+    `docs/screenshots/a.png`,
+    `README.md`,
+    `tests/x.test.ts`,
+    `.claude/x.md`,
     `apps/mpa/routes/index.tsx`,
     `libs/server/db/x.ts`,
     `i18n/de.json`,
     `docs/billing.md`,
     `media/demo/demo.webm`,
-    `deno.lock`,
-    `deno.jsonc`,
+    `apps/api/+main.ts`,
+    `infra/compose/x.yml`,
+  ]
+  for (const file of files) {
+    expect({ file, images: await imagesFor(`pull_request`, [file]) }).toEqual({ file, images: [] })
+  }
+  for (const event of [`push`, `tag`]) {
+    expect({ event, images: await imagesFor(event, [`apps/api/+main.ts`]) }).toEqual({
+      event,
+      images: IMAGES,
+    })
+  }
+  expect(await imagesFor(`cron`, [])).toEqual([])
+})
+
+Deno.test("a pull request that changes a Dockerfile, .dockerignore, the manifest, the lockfile or the workflow builds all four images", async () => {
+  const files = [
+    `apps/api/dockerfile.node`,
+    `apps/api/dockerfile.bun`,
+    `apps/mpa/dockerfile.node`,
+    `apps/mpa/dockerfile.bun`,
     `.dockerignore`,
+    `deno.jsonc`,
+    `deno.lock`,
+    `.woodpecker/ci.yml`,
   ]
   for (const file of files) {
     expect({ file, images: await imagesFor(`pull_request`, [file]) }).toEqual({
@@ -330,17 +384,55 @@ Deno.test("every spec of the smoke set is a file in e2e/", async () => {
 })
 
 Deno.test("a pull request runs the smoke set in a step that fails the pipeline", async () => {
-  expect(blockingSteps(await workflow(), SMOKE, "pull_request", "main")).toEqual(["e2e-smoke"])
+  expect(blockingSteps(await browserWorkflow(), SMOKE, "pull_request", "main")).toEqual([
+    "e2e-smoke",
+  ])
+  expect(blockingSteps(await workflow(), SMOKE, "pull_request", "main")).toEqual([])
 })
 
-Deno.test("a push to main runs the whole suite, and a pull request does not wait for it", async () => {
-  const ci = await workflow()
-  expect(blockingSteps(ci, SUITE, "push", "main")).toEqual(["e2e-full"])
+Deno.test("only the nightly run runs the whole suite, and it skips the smoke set", async () => {
+  const ci = await browserWorkflow()
+  expect(blockingSteps(ci, SUITE, "cron", "main")).toEqual(["e2e-full"])
+  expect(blockingSteps(ci, SMOKE, "cron", "main")).toEqual([])
+  // A push to main would be cancelled by the next merge before the suite ends.
+  expect(blockingSteps(ci, SUITE, "push", "main")).toEqual([])
   expect(blockingSteps(ci, SUITE, "pull_request", "main")).toEqual([])
-  // A release waits for this workflow: the whole suite must not stand between a tag and its
-  // images, and the smoke set must.
+  // A release waits for ci-browser: the whole suite must not stand between a tag and its images,
+  // and the smoke set must.
   expect(blockingSteps(ci, SUITE, "tag", "main")).toEqual([])
   expect(blockingSteps(ci, SMOKE, "tag", "main")).toEqual(["e2e-smoke"])
+})
+
+Deno.test("a push to main runs only check, secrets and the four images, whatever it changes", async () => {
+  // Its pull request already ran the rest; the slow steps would be cancelled by the next merge.
+  expect(runsFor(await workflow(), `push`, `main`)).toBe(true)
+  for (const changed of [[], [`apps/api/x.ts`], [`apps/mpa/routes/index.tsx`, `deno.lock`]]) {
+    const ran = (await ranInCi(`push`, changed)).sort()
+    expect({ changed, ran }).toEqual({ changed, ran: [`check`, `secrets`, ...IMAGES].sort() })
+  }
+})
+
+Deno.test("ci-browser runs on a pull request, its title edit, a tag and the nightly run, and never on a push", async () => {
+  // A push to main runs no browser step, and deploy.yml.example waits for ci alone.
+  const events = list((await browserWorkflow()).when).flatMap(({ event }) => list(event)).sort()
+  expect(events).toEqual([`cron`, `pull_request`, `pull_request_metadata`, `tag`])
+})
+
+Deno.test("the nightly run on main runs every check and test step but no image and no smoke set", async () => {
+  expect(runsFor(await workflow(), `cron`, `main`)).toBe(true)
+  expect(runsFor(await browserWorkflow(), `cron`, `main`)).toBe(true)
+  expect((await ranInCi(`cron`)).sort()).toEqual([
+    `alert-rules`,
+    `backup-restore`,
+    `browser`,
+    `check`,
+    `e2e-full`,
+    `integration`,
+    `lighthouse`,
+    `ready`,
+    `runtimes`,
+    `secrets`,
+  ])
 })
 
 Deno.test("the browser-test guide and the CI guide name every spec of the smoke set", async () => {
@@ -363,35 +455,131 @@ const MARKDOWN_ONLY = [
 const STACK = [`integration`, `backup-restore`, `alert-rules`, `browser`, `runtimes`, `e2e-smoke`]
 
 Deno.test("a pull request that changes only Markdown no app loads runs check and none of the stack's steps", async () => {
-  const ci = await workflow()
   for (const file of MARKDOWN_ONLY) {
-    const ran = stages(ci, `pull_request`, `main`, [file]).flat()
+    const ran = await ranInCi(`pull_request`, [file])
     expect({ file, ran: ran.filter((name) => STACK.includes(name)) }).toEqual({ file, ran: [] })
     expect({ file, check: ran.includes(`check`) }).toEqual({ file, check: true })
   }
+  const ci = await browserWorkflow()
   expect(blockingSteps(ci, SMOKE, `pull_request`, `main`, MARKDOWN_ONLY)).toEqual([])
 })
 
-Deno.test("a pull request that changes Markdown and any other file, a push to main and a tag run the stack and the smoke set", async () => {
-  const ci = await workflow()
+Deno.test("ci-browser runs its ready step on every event it runs on, whatever changed, so its status always arrives", async () => {
+  // A workflow left with no step posts no status, and branch protection requires
+  // ci/woodpecker/pr/ci-browser: a pull request that changes only Markdown could never merge.
+  const ci = await browserWorkflow()
+  expect(ci.steps?.ready?.when).toBeUndefined()
+  for (const event of [`pull_request`, `pull_request_metadata`, `tag`, `cron`]) {
+    for (const changed of [[], [`README.md`], MARKDOWN_ONLY, [`apps/api/x.ts`]]) {
+      const ran = stages(ci, event, `main`, changed).flat()
+      expect({ event, changed, ready: ran.includes(`ready`) }).toEqual({
+        event,
+        changed,
+        ready: true,
+      })
+    }
+  }
+})
+
+Deno.test("a pull request that changes Markdown and any other file, the nightly run and a tag run the stack", async () => {
   const cases: [string, string[]][] = [
     [`pull_request`, [`README.md`, `apps/api/x.ts`]],
     [`pull_request`, [`libs/server/blog/seed-posts/a.md`]],
     [`pull_request`, [`apps/mpa/lighthouse/posts/a.md`]],
-    [`push`, [`README.md`]],
+    [`cron`, []],
     [`tag`, [`README.md`]],
   ]
   for (const [event, changed] of cases) {
-    const ran = stages(ci, event, `main`, changed).flat()
-    const stack = STACK.filter((name) => name !== `e2e-smoke` || event !== `push`)
+    const ran = await ranInCi(event, changed)
+    // The nightly run's e2e-full runs every spec of the smoke set.
+    const stack = STACK.filter((name) => name !== `e2e-smoke` || event !== `cron`)
     expect({ event, changed, missing: stack.filter((name) => !ran.includes(name)) })
       .toEqual({ event, changed, missing: [] })
   }
 })
 
 Deno.test("a pull request that changes only a published guide runs the browser tests and Lighthouse", async () => {
-  const ci = await workflow()
-  const order = stages(ci, `pull_request`, `main`, [`docs/capacity.md`])
-  expect(stageOf(order, `lighthouse`)).toBeGreaterThan(stageOf(order, `check`))
-  expect(order.flat().filter((name) => STACK.includes(name))).toEqual([`browser`])
+  const changed = [`docs/capacity.md`]
+  const order = stages(await browserWorkflow(), `pull_request`, `main`, changed)
+  expect(stageOf(order, `lighthouse`)).toBeGreaterThan(stageOf(order, `browser`))
+  const ran = await ranInCi(`pull_request`, changed)
+  expect(ran.filter((name) => STACK.includes(name))).toEqual([`browser`])
+})
+
+const WIP = `.woodpecker/wip.yml`
+const WIP_TITLE = `CI_COMMIT_MESSAGE startsWith "[WIP]"`
+
+Deno.test("a title edit that drops [WIP] runs the same steps as a pull request in both workflows, whatever it changes", async () => {
+  // A step without the `pull_request_metadata` twin would be skipped, and the short run would
+  // still report the required `ci/woodpecker/pr/ci` or `ci/woodpecker/pr/ci-browser` check green.
+  const cases = [
+    [],
+    [`apps/api/x.ts`],
+    [`apps/mpa/routes/index.tsx`],
+    [`docs/capacity.md`],
+    [`README.md`],
+    [`apps/api/dockerfile.node`],
+    [`tests/x.test.ts`],
+  ]
+  for (const path of [CI, BROWSER]) {
+    const ci = await workflow(path)
+    for (const changed of cases) {
+      const edit = stages(ci, `pull_request_metadata`, `main`, changed)
+      expect({ path, changed, edit }).toEqual({
+        path,
+        changed,
+        edit: stages(ci, `pull_request`, `main`, changed),
+      })
+    }
+  }
+})
+
+Deno.test("ci.yml and ci-browser.yml run on a pull request or a title edit only without [WIP], and wip.yml only with it", async () => {
+  const conditions = (workflow: Step) =>
+    list(workflow.when).map(({ event, evaluate }) => ({ event, evaluate }))
+  const pullRequest = (workflow: Step) =>
+    conditions(workflow).filter(({ event }) => `${event}`.startsWith(`pull_request`))
+  for (const path of [CI, BROWSER]) {
+    expect({ path, conditions: pullRequest(await workflow(path)) }).toEqual({
+      path,
+      conditions: [
+        { event: `pull_request`, evaluate: `not (${WIP_TITLE})` },
+        {
+          event: `pull_request_metadata`,
+          evaluate: `CI_PIPELINE_EVENT_REASON contains "edited" && not (${WIP_TITLE})`,
+        },
+      ],
+    })
+  }
+  expect(conditions(parse(await read(WIP)) as Step)).toEqual([
+    { event: `pull_request`, evaluate: WIP_TITLE },
+  ])
+})
+
+Deno.test("wip.yml runs exactly ci.yml's check and secrets steps", async () => {
+  // YAML anchors do not cross files, so wip.yml holds copies; a fix in ci.yml must reach both.
+  const ci = (await workflow()).steps ?? {}
+  const wip = (parse(await read(WIP)) as { steps?: Record<string, Step> }).steps ?? {}
+  expect(Object.keys(wip)).toEqual([`check`, `secrets`])
+  for (const name of [`check`, `secrets`]) {
+    expect({ name, step: wip[name] }).toEqual({ name, step: ci[name] })
+  }
+})
+
+Deno.test("ci-browser.yml's Markdown list and services are copies of ci.yml's", async () => {
+  // YAML anchors do not cross files; a Markdown list that drifted would skip e2e-smoke on a
+  // change ci.yml tests, and a Postgres that drifted would test another version.
+  const services = async (path: string) =>
+    (parse(await read(path)) as { services?: unknown }).services
+  expect(await services(BROWSER)).toEqual(await services(CI))
+  const markdown = async (path: string) =>
+    (parse(await read(path)) as { variables?: unknown[] }).variables?.[0]
+  expect(await markdown(BROWSER)).toEqual(await markdown(CI))
+})
+
+Deno.test("a release waits for both CI workflows, and a deploy on a push for ci alone", async () => {
+  // A tag runs both; a push to main runs no ci-browser, which a deploy must not wait for.
+  const dependsOn = async (path: string) => list((await workflow(path)).depends_on)
+  expect(await dependsOn(`.woodpecker/release.yml`)).toEqual([`ci`, `ci-browser`])
+  expect(await dependsOn(`.woodpecker/deploy.yml.example`)).toEqual([`ci`])
 })

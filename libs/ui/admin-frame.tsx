@@ -22,7 +22,7 @@ import { ShortcutsList } from "./shortcuts.tsx"
 import { type Navigate, ScreenForm } from "./progressive.tsx"
 import { useAdminText, useAppText } from "./i18n.ts"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { PRODUCT_NAME } from "./brand.ts"
+import { pageTitle, PRODUCT_NAME } from "./brand.ts"
 
 /** Milliseconds a list the server searches waits after the last keystroke before it asks. */
 export const ADMIN_SEARCH_DELAY = 300
@@ -182,7 +182,7 @@ export function adminPageTitle(
 ): string {
   const href = adminNavPath(navItems, path)
   const page = navItems.find((item) => item.href === href)?.name
-  return [page, tag, PRODUCT_NAME].filter(Boolean).join(" · ")
+  return pageTitle(page, tag)
 }
 
 /**
@@ -243,7 +243,7 @@ export function ComingSoonPanel(
         title={title}
         headingLevel={2}
         description={description}
-        action={<Badge text={t.t("AdminFrame.comingSoonBadge")} color="gray" />}
+        action={<Badge text={t.t("AdminFrame.comingSoonBadge")} tone="neutral" />}
       />
     </Card>
   )

@@ -464,8 +464,9 @@ baked into the build; the container writes them to `/config.json` when it starts
 Docker Compose for both local development and single-node production. Scaling is
 vertical, through per-service resource limits.
 
-CI is Woodpecker: `.woodpecker/ci.yml` on every pull request, push to `main` and version tag. Its
-steps are listed once, in [woodpecker-ci-setup.md](woodpecker-ci-setup.md). A `v*` tag also
+CI is Woodpecker: `.woodpecker/ci.yml` on every pull request, push to `main`, version tag and
+nightly cron run on `main`, and the browser steps in `.woodpecker/ci-browser.yml`, at the same
+time, on all of them but a push to `main`. Their steps are listed once, in [woodpecker-ci-setup.md](woodpecker-ci-setup.md). A `v*` tag also
 publishes the images (`.woodpecker/release.yml`). A product can deploy every push to `main`
 (`.woodpecker/deploy.yml.example`).
 

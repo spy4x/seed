@@ -71,9 +71,9 @@ export function adminUserSubtitle(
 }
 
 /** A role's badge colour: viewers stay quiet, every role above them stands out. */
-export function roleColor(role: UserRole): "gray" | "blue" | "purple" {
-  if (role === UserRole.VIEWER) return "gray"
-  return role === UserRole.ADMIN ? "purple" : "blue"
+export function roleTone(role: UserRole): "neutral" | "info" | "primary" {
+  if (role === UserRole.VIEWER) return "neutral"
+  return role === UserRole.ADMIN ? "primary" : "info"
 }
 
 /**
@@ -313,7 +313,7 @@ function userColumns(
       key: "role",
       header: t.t(`AdminUsers.role`),
       sortable: true,
-      render: ({ role }) => <Badge text={roleLabel(t, role)} color={roleColor(role)} />,
+      render: ({ role }) => <Badge text={roleLabel(t, role)} tone={roleTone(role)} />,
     },
     {
       id: "status",
@@ -322,10 +322,10 @@ function userColumns(
         user.blockedAt
           ? (
             <span data-e2e="admin-user-blocked">
-              <Badge text={t.t(`AdminUsers.blocked`)} color="red" />
+              <Badge text={t.t(`AdminUsers.blocked`)} tone="danger" />
             </span>
           )
-          : <Badge text={t.t(`AdminUsers.active`)} color="green" type="outline" />,
+          : <Badge text={t.t(`AdminUsers.active`)} tone="success" variant="outline" />,
     },
     {
       key: "lastSeenAt",
@@ -379,12 +379,12 @@ function PersonCell(
           </Link>
           {user.guestSince && (
             <span data-e2e="admin-user-guest">
-              <Badge text={t.t(`AdminUsers.guest`)} color="gray" type="outline" />
+              <Badge text={t.t(`AdminUsers.guest`)} tone="neutral" variant="outline" />
             </span>
           )}
           {self && (
             <span data-e2e="admin-user-you">
-              <Badge text={t.t(`AdminUsers.you`)} color="gray" type="outline" />
+              <Badge text={t.t(`AdminUsers.you`)} tone="neutral" variant="outline" />
             </span>
           )}
         </span>
@@ -393,10 +393,10 @@ function PersonCell(
         )}
         {/* The Role and Status columns' badges, shown here only where those columns are hidden. */}
         <span class="mt-1 flex flex-wrap gap-2 sm:hidden" data-e2e="admin-user-phone-badges">
-          <Badge text={roleLabel(t, user.role)} color={roleColor(user.role)} />
+          <Badge text={roleLabel(t, user.role)} tone={roleTone(user.role)} />
           {user.blockedAt
-            ? <Badge text={t.t(`AdminUsers.blocked`)} color="red" />
-            : <Badge text={t.t(`AdminUsers.active`)} color="green" type="outline" />}
+            ? <Badge text={t.t(`AdminUsers.blocked`)} tone="danger" />
+            : <Badge text={t.t(`AdminUsers.active`)} tone="success" variant="outline" />}
         </span>
         {/* The Last seen and Created columns' facts, shown here only where those columns are hidden. */}
         <span
