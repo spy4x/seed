@@ -20,7 +20,7 @@
  * quick pages (#876). A pull request builds the four images only when it changes what decides
  * whether an image builds: the four Dockerfiles, `.dockerignore`, `deno.jsonc`, `deno.lock` and
  * the workflow. A source change that breaks a bundle is caught by the push to `main`, which, like
- * a tag, always builds them (https://github.com/spy4x/ringmaster/issues/296). A pull request
+ * a tag, always builds them (https://github.com/spy4x/ringmaster-prototype/issues/296). A pull request
  * titled `[WIP]` runs only `check` and `secrets` (`.woodpecker/wip.yml`, copies of ci.yml's), and
  * removing `[WIP]` from the title (`pull_request_metadata`) runs the same steps as a pull request
  * (#1058), in both workflows. A release waits for both (`.woodpecker/release.yml`).
