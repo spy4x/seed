@@ -333,9 +333,11 @@ const PULL_REQUEST_EVENTS = [`pull_request`, `pull_request_metadata`]
  * history, which Woodpecker's one-commit clone lacks, and it also counts the target's newer
  * changes: a test whose imports reach neither runs the same code the target already passed.
  * A git failure throws, so the run fails instead of quietly running every test.
- * `env` and `run` stand in for the process's in tests. The target is fetched into `refs`, and
- * FETCH_HEAD is left alone: a caller that runs beside another in the same checkout (the
- * `integration` and `check` CI steps) passes refs of its own, so the two never write one file.
+ * `env` and `run` stand in for the process's in tests. The target is fetched into `refs` only:
+ * `--refmap=` stops git from also updating `refs/remotes/origin/<target>` through the remote's
+ * configured rule, and FETCH_HEAD is left alone. A caller that runs beside another in the same
+ * checkout (the `integration` and `check` CI steps) passes refs of its own, so the two never
+ * write one ref.
  */
 export async function relatedFlags(
   env = (name: string) => Deno.env.get(name),
@@ -352,6 +354,7 @@ export async function relatedFlags(
       `fetch`,
       `--no-tags`,
       `--no-write-fetch-head`,
+      `--refmap=`,
       `origin`,
       `+refs/heads/${target}:${ref}`,
     ])

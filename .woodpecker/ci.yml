@@ -173,8 +173,9 @@ steps:
     commands:
       # On a pull request or its title edit, the task runs only the test files whose imports reach
       # a change, which it finds with git, as `check` does. It runs beside `check`, so it fetches
-      # the target branch into a ref of its own and the two never write the same ref
-      # (`INTEGRATION_REFS` in infra/scripts/test-integration.ts).
+      # the target branch into a ref of its own, with `--refmap=` so git skips origin's usual
+      # ref too, and the two never write the same ref (`INTEGRATION_REFS` in
+      # infra/scripts/test-integration.ts, `relatedFlags` in infra/scripts/test.ts).
       - apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
       # Wait over TCP. Postgres first runs a temporary server that listens on a unix socket only,
       # so a successful TCP connection means the real server is up (docs/handoff.md, trap 3).

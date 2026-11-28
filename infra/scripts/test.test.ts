@@ -100,6 +100,7 @@ Deno.test("tests only what a pull request's changes reach, against its target's 
       `fetch`,
       `--no-tags`,
       `--no-write-fetch-head`,
+      `--refmap=`,
       `origin`,
       `+refs/heads/main:refs/remotes/origin/main`,
     ],
@@ -107,10 +108,18 @@ Deno.test("tests only what a pull request's changes reach, against its target's 
   ])
 })
 
-Deno.test("fetches the target into the refs it is given, so a run beside another writes its own", async () => {
+Deno.test("fetches the target into the refs it is given only, so a run beside another writes its own", async () => {
+  // `--refmap=` keeps git from also updating refs/remotes/origin/main, which `check` fetches into.
   const { calls } = await related(PR, { diff: `M\0apps/a.ts\0` }, INTEGRATION_REFS)
   expect(calls).toEqual([
-    [`fetch`, `--no-tags`, `--no-write-fetch-head`, `origin`, `+refs/heads/main:refs/integration/main`],
+    [
+      `fetch`,
+      `--no-tags`,
+      `--no-write-fetch-head`,
+      `--refmap=`,
+      `origin`,
+      `+refs/heads/main:refs/integration/main`,
+    ],
     [`diff`, `--name-status`, `--no-renames`, `-z`, `refs/integration/main`, `HEAD`],
   ])
 })

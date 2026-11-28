@@ -25,7 +25,8 @@ const FOLDER = `tests/integration`
 /**
  * Where a pull request's target branch is fetched. The `integration` CI step runs beside `check`
  * in one checkout, and `check`'s `deno task test` fetches into `refs/remotes/origin`: two fetches
- * into one ref at once can fail on its lock.
+ * into one ref at once can fail on its lock. `relatedFlags` passes `--refmap=`, so this fetch
+ * writes no `refs/remotes/origin` ref through the remote's configured rule either.
  */
 export const INTEGRATION_REFS = `refs/integration`
 
@@ -49,7 +50,9 @@ export function integrationArgs(args: string[], related: string[] = []): string[
 
 if (import.meta.main) {
   const explicit = Deno.args.some((arg) => !arg.startsWith(`-`))
-  const { flags: related, note } = explicit ? { flags: [], note: `` } : await relatedFlags(undefined, undefined, INTEGRATION_REFS)
+  const { flags: related, note } = explicit
+    ? { flags: [], note: `` }
+    : await relatedFlags(undefined, undefined, INTEGRATION_REFS)
   if (note) console.log(`test:integration: ${note}`)
   const child = new Deno.Command(`deno`, {
     args: integrationArgs(Deno.args, related),
