@@ -1753,6 +1753,7 @@ export default {
   "TagParts.deleteNone": "このタグが付いたメモはありません。",
   "TagParts.deleteUnknown":
     "このタグが付いたすべてのメモからタグが外れます。メモはそのまま残ります。",
+  "TagParts.deletePlain": "このタグが付いているすべての項目からタグが外れます。",
   "TagParts.deleteCount": {
     "other": "メモ{count}件からタグが外れます。メモはそのまま残ります。",
   },
@@ -1765,6 +1766,7 @@ export default {
   "Tags.loading": "タグを読み込んでいます…",
   "Tags.empty": "まだタグがありません",
   "Tags.emptyHint": "メモにタグを付けておくと、あとで見つけやすくなります。",
+  "Tags.emptyHintPlain": "タグを作っておくと、あとで見つけやすくなります。",
   "Tags.edit": "{name}を編集",
   "Tags.showNotes": {
     "other": "タグ「{name}」が付いたメモ{count}件を表示",

@@ -12,7 +12,7 @@ import { notesStore } from "../state/notes.ts"
 import { selectionStore } from "../state/selection.ts"
 import { tagsStore } from "../state/tags.ts"
 import { toasts } from "../state/toasts.ts"
-import { currentLayer, OfflineStatus } from "../modules.ts"
+import { currentLayer, notesOn, OfflineStatus } from "../modules.ts"
 import { isSpaPath } from "./spa-paths.ts"
 import { deleteAndAnnounce } from "./tag-delete.ts"
 import { useAppText } from "@ui/i18n.ts"
@@ -126,7 +126,8 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
         deleting={deleting}
         onDelete={canWrite && tag
           ? async () => {
-            if (await deleteAndAnnounce(t, store, tag.id, notesStore, toasts)) {
+            const notes = notesOn() ? notesStore : null
+            if (await deleteAndAnnounce(t, store, tag.id, notes, toasts)) {
               navigate(TAG_PATHS.list)
             }
           }
@@ -135,6 +136,7 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
         navigate={navigate}
         requestDialog={requestDialog.value}
         onDialogRequested={() => requestDialog.value = null}
+        notes={notesOn()}
       />
       <UnsavedGuard
         when={canWrite && store.unsaved.value}

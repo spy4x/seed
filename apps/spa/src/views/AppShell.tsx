@@ -6,7 +6,7 @@ import { useFormat } from "@spy4x/preact-ui/format"
 import { canMutateNotes, canViewActivity } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { ImportStatus } from "@domain/imports"
-import { homePath, NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/progressive.tsx"
+import { homePath, NOTE_PATHS, profilePath, SCREEN_PATHS, TAG_PATHS } from "@ui/progressive.tsx"
 import { AppFrame, type ConnectionStatus, PublicFrame as PublicFrameScreen } from "@ui/frame.tsx"
 import { EmailBanner, showsEmailBanner } from "@ui/email-screen.tsx"
 import {
@@ -69,13 +69,13 @@ import { groupEditorPageActions } from "./GroupEditorView.tsx"
 import { useAppText } from "@ui/i18n.ts"
 
 /**
- * The open note, tag or group page's palette actions. With the notes off (`notes`), no note or tag
- * page offers any.
+ * The open note, tag or group page's palette actions. With the notes off (`notes`), no note page
+ * offers any.
  */
 function actionPages(notes: boolean): ActionPages {
   return {
     noteEditor: notes ? noteEditorPageActions.value : null,
-    tagEditor: notes ? tagEditorPageActions.value : null,
+    tagEditor: tagEditorPageActions.value,
     groupEditor: groupEditorPageActions.value,
   }
 }
@@ -179,12 +179,12 @@ function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentC
           onReview={(groupId) => {
             close()
             // The notes page of that group shows the conflicts with their choices; focus lands on
-            // them. With the notes off there is no such page: the app's first page opens.
+            // them. With the notes off only tags are queued, and the tags page shows them.
             if (groupId) {
               reviewConflicts(groupId)
               void selectionStore.select(groupId)
             }
-            navigate(homePath(notesOn()))
+            navigate(notesOn() ? homePath() : TAG_PATHS.list)
           }}
         />
       )
@@ -243,7 +243,7 @@ function NewNoteLayer({ navigate }: { navigate: (href: string) => void }) {
  * Wires the signed-in `AppFrame` to this app's router, stores and `signOut`: the groups and the
  * selected one for the switcher and the Activity entry, the name and address for the account menu,
  * and the keyboard shortcuts with the New note dialog. With the notes off (`notesOn`), nothing
- * here offers notes or tags, and the New note dialog is not mounted.
+ * here offers notes, and the New note dialog is not mounted; tags stay.
  */
 export function AppShell(
   { user, wsStatus, children }: {

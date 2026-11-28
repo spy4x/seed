@@ -660,7 +660,7 @@ describe("AppFrame", () => {
     })
   })
 
-  it("offers no Notes destination and no Tags entry, in the rail, the phone bar or the menu, when the notes are off", async () => {
+  it("offers no Notes destination in the rail, the phone bar or the menu when the notes are off, and keeps the menu's Tags", async () => {
     const links = () =>
       [...document.querySelectorAll("a[href]")].map((link) => link.getAttribute("href")!)
     await mount(<AppFrame user={ada} onSignOut={() => {}}>page</AppFrame>)
@@ -668,11 +668,11 @@ describe("AppFrame", () => {
     await rerender(<AppFrame user={ada} onSignOut={() => {}} notes={false}>page</AppFrame>)
     const off = links()
 
-    expect(on.filter((href) => href === "/notes" || href === "/tags").length).toBeGreaterThan(1)
-    expect(off.filter((href) => /^\/(notes|tags)(\/|$)/.test(href))).toEqual([])
+    expect(on.filter((href) => href === "/notes").length).toBeGreaterThan(0)
+    expect(off.filter((href) => /^\/notes(\/|$)/.test(href))).toEqual([])
     expect(off).toContain("/overview")
     expect(off).toContain("/groups")
-    expect(menuItems(ACCOUNT)).toEqual([HEADER, "Sign out"])
+    expect(menuItems(ACCOUNT)).toEqual([HEADER, "Tags", "Sign out"])
   })
 
   it("names a person with no name by their e-mail address, written once", async () => {

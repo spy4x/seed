@@ -4,11 +4,13 @@ import { installLocalStorage } from "@spy4x/platform/browser/testing"
 import {
   configureModules,
   currentLayer,
+  offlineTags,
   startModules,
   stopChanges,
   watchUnsentChanges,
 } from "../modules.ts"
 import { sessionState, type SessionUser } from "../state/session.ts"
+import type { TagsDependencies } from "../state/tags.ts"
 import { stopOffline } from "./index.ts"
 import { createMemoryStorage, type MemoryDevice } from "./memory-storage.ts"
 import type { NoteEntry } from "./notes-cache.ts"
@@ -153,6 +155,64 @@ describe("the queue of writes", () => {
       wait.dispose()
 
       expect([asOther, asOwner]).toEqual(["offline", "sending"])
+    } finally {
+      await stopOffline()
+    }
+  })
+})
+
+describe("tags with the notes off", () => {
+  it("queues a tag made offline, counts it as unsent and sends it when the network returns", async () => {
+    visiblePage()
+    configureModules({ realtime: false, offline: true, notes: false })
+    const storage = createMemoryStorage()
+    let up = false
+    const urls: string[] = []
+    globalThis.fetch = ((url: string) => {
+      if (!up) return Promise.reject(new TypeError("Failed to fetch"))
+      urls.push(url)
+      const tag = {
+        id: "t-1",
+        groupId: "g-1",
+        name: "Groceries",
+        color: "#4b5563",
+        version: 1,
+        changeSequence: "2",
+        createdByUserId: 16,
+        updatedByUserId: 16,
+        createdAt: "2026-10-03T00:00:00.000Z",
+        updatedAt: "2026-10-03T00:00:00.000Z",
+      }
+      return Promise.resolve(Response.json({ result: { tag } }))
+    }) as unknown as typeof fetch
+    sessionState.value = { ...signedOut, user: user(16) }
+    const server = {
+      create: () => Promise.reject(new Error("a tag goes through the queue, not straight out")),
+    } as unknown as TagsDependencies
+    try {
+      startModules(16, { pull: () => {}, check: () => Promise.resolve() }, { storage })
+      await until(() => currentLayer() !== null)
+      await currentLayer()!.loaded
+      const { tag } = await offlineTags(server, currentLayer).create({
+        groupId: "g-1",
+        id: "t-1",
+        name: "Groceries",
+        color: "#4b5563",
+      })
+      const queued = currentLayer()!.tagEntries.value.length
+      const wait = (await watchUnsentChanges())!
+      const unsent = wait.view.value.unsent
+      wait.dispose()
+      up = true
+      dispatchEvent(new Event("online"))
+      await until(() => currentLayer()!.tagEntries.value.length === 0)
+
+      expect({ name: tag.name, queued, unsent }).toEqual({
+        name: "Groceries",
+        queued: 1,
+        unsent: 1,
+      })
+      expect(urls).toEqual(["/api/call/tag.create"])
     } finally {
       await stopOffline()
     }

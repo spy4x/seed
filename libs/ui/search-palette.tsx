@@ -103,7 +103,7 @@ export interface SearchPaletteProps {
   twoFactor?: boolean
   /**
    * Whether the notes example is on; left out, it is. Off, `searchNotes` is never called and no
-   * row or command names notes or tags.
+   * row or command names notes; the tag commands stay.
    */
   notes?: boolean
   /** Whether files are on; left out, they are. Off, no command uploads a file or exports data. */
