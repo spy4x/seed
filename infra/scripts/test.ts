@@ -185,7 +185,7 @@ export const GROUPS: TestGroup[] = [
   },
   {
     flags: [
-      `--allow-read=.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,.woodpecker/release.yml,.woodpecker/deploy.yml.example,e2e,docs/browser-tests.md,docs/woodpecker-ci-setup.md`,
+      `--allow-read=.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,.woodpecker/release.yml,.woodpecker/deploy.yml.example,e2e,docs/browser-tests.md,docs/woodpecker-ci-setup.md,deno.jsonc`,
     ],
     paths: [`tests/ci-browser-tests.test.ts`],
   },
