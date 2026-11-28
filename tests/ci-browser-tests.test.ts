@@ -20,13 +20,13 @@
  * quick pages (#876). A pull request builds the four images only when it changes what decides
  * whether an image builds: the four Dockerfiles, `.dockerignore`, `deno.jsonc`, `deno.lock` and
  * the workflow. A source change that breaks a bundle is caught by the push to `main`, which, like
- * a tag, always builds them (https://github.com/spy4x/ringmaster/issues/296). A pull request
- * titled `[WIP]` runs only `install`, `check` and `secrets` (`.woodpecker/wip.yml`, copies of
- * ci.yml's), and removing `[WIP]` from the title (`pull_request_metadata`) runs the same steps as
- * a pull request (#1058), in both workflows. A release waits for both (`.woodpecker/release.yml`).
- * In ci.yml, `install` writes node_modules first; `check` and the stack's steps then run at once in
- * one stage, so `integration` never waits for `check`, and no two steps of a stage install into
- * the shared checkout (#1179).
+ * a tag, always builds them (https://github.com/spy4x/ringmaster-prototype/issues/296). A pull
+ * request titled `[WIP]` runs only `install`, `check` and `secrets` (`.woodpecker/wip.yml`, copies
+ * of ci.yml's), and removing `[WIP]` from the title (`pull_request_metadata`) runs the same steps
+ * as a pull request (#1058), in both workflows. A release waits for both
+ * (`.woodpecker/release.yml`). In ci.yml, `install` writes node_modules first; `check` and the
+ * stack's steps then run at once in one stage, so `integration` never waits for `check`, and no two
+ * steps of a stage install into the shared checkout (#1179).
  */
 
 import { expect } from "@std/expect"
@@ -491,9 +491,10 @@ Deno.test("integration runs in the same stage as check, not after it, on every e
   expect(compared).toBe(5)
 })
 
-Deno.test("no two steps of one stage install packages into the shared checkout", async () => {
-  // Steps of one stage run at once in one checkout, and two installs write the same files. A step
-  // installs when a command runs `deno install` or a task whose command does.
+Deno.test("no two steps of one stage install packages into the shared checkout, and none installs beside check", async () => {
+  // Steps of one stage run at once in one checkout: two installs write the same files, and
+  // `check`'s walkers fail on a file that appears mid-read. A step installs when a command runs
+  // `deno install` or a task whose command does.
   const ci = await workflow()
   type Task = string | { command?: string }
   const { tasks = {} } = parseJsonc(await read(`deno.jsonc`)) as { tasks?: Record<string, Task> }
@@ -511,7 +512,8 @@ Deno.test("no two steps of one stage install packages into the shared checkout",
   for (const [event, changed] of CI_RUNS) {
     for (const stage of stages(ci, event, `main`, changed)) {
       const installers = stage.filter(installs)
-      expect({ event, changed, installers: installers.slice(0, 1) }).toEqual({
+      const most = stage.includes(`check`) ? 0 : 1
+      expect({ event, changed, installers: installers.slice(0, most) }).toEqual({
         event,
         changed,
         installers,
