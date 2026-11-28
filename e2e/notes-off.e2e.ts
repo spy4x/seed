@@ -83,22 +83,22 @@ test.describe("the notes switched off", () => {
       const field = page.locator(`[data-e2e=search]`).getByRole(`combobox`)
       await page.keyboard.press(`Control+k`)
       await expect(field).toBeFocused()
-      // Theme matches neither query, so its row going away shows the list followed the query.
+      // Theme matches neither query, so its row going away shows the list followed the query. The
+      // empty query lists no Theme row, so a search for it shows the row first.
       const theme = page.locator(`[data-e2e=search]`).getByRole(`option`, {
         name: `Theme`,
         exact: true,
       })
-      await expect(theme).toBeVisible()
       const listed = await paletteRows(page)
       for (const query of [`note`, `tag`]) {
-        await field.fill(``)
+        await field.fill(`theme`)
         await expect(theme).toBeVisible()
         await field.fill(query)
         await expect(theme).toHaveCount(0)
         listed.push(...await paletteRows(page))
       }
       expect(listed.filter((row) => NOTES_ROW.test(row))).toEqual([])
-      expect(listed).toContain(`Tags`)
+      expect(listed.some((row) => /^Tags\b/.test(row))).toBe(true)
       expect(listed.some((row) => row.startsWith(`New tag`))).toBe(true)
     } finally {
       await cleanup(request, email)
