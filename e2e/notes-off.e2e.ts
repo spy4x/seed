@@ -7,17 +7,17 @@ import { signUpInPage } from "./fixtures/sign-up.ts"
 /**
  * The product with the notes example off (`NOTES=false`, `SPA_NOTES=false`, docs/start-a-product.md):
  * no Notes in the rail, the page or the palette, and `/notes` is an unknown address, signed in or
- * out. It runs only on a stack started that way; on any other it skips with the command that runs
- * it, since the notes are on there.
+ * out. The tags stay: `/tags` opens and a tag can be made. It runs only on a stack started that
+ * way; on any other it skips with the command that runs it, since the notes are on there.
  */
 
 const appBase = "http://app.localhost"
 const password = "Passw0rd!"
 
-/** A link to the notes or the tags, anywhere on the page. */
-const NOTES_LINK = `a[href^="/notes"], a[href^="/tags"], a[href*="/notes/"]`
-/** The palette's rows of the notes example: found notes, the Go to entries and the Create commands. */
-const NOTES_ROW = /^(Notes|Tags|New note|New tag)\b/
+/** A link to the notes, anywhere on the page. */
+const NOTES_LINK = `a[href^="/notes"], a[href*="/notes/"]`
+/** The palette's rows of the notes example: found notes, the Go to entry and the Create command. */
+const NOTES_ROW = /^(Notes|New note)\b/
 
 async function cleanup(request: APIRequestContext, email: string): Promise<void> {
   const response = await request.post(`${appBase}/api/test/cleanup-user`, {
@@ -98,6 +98,31 @@ test.describe("the notes switched off", () => {
         listed.push(...await paletteRows(page))
       }
       expect(listed.filter((row) => NOTES_ROW.test(row))).toEqual([])
+      expect(listed).toContain(`Tags`)
+      expect(listed.some((row) => row.startsWith(`New tag`))).toBe(true)
+    } finally {
+      await cleanup(request, email)
+    }
+  })
+
+  test("/tags opens with no note count, and a tag can be made", async ({ page, request }) => {
+    test.setTimeout(120_000)
+    const email = `e2e-notes-off-tags-${uuidV7().slice(-8)}@example.com`
+    try {
+      const shell = page.locator(`[data-e2e=shell-ws-status]`)
+      await signUpInPage(page, email, password, shell)
+
+      await gotoApp(page, `${appBase}/tags/new`, page.locator(`[data-e2e=tag-name]`))
+      await page.locator(`[data-e2e=tag-name]`).fill(`Groceries`)
+      await page.locator(`[data-e2e=tag-save]`).click()
+      await expect(page).toHaveURL(/\/tags\/[0-9a-f-]{36}$/)
+
+      const list = page.locator(`[data-e2e=tag-list]`)
+      await gotoApp(page, `${appBase}/tags`, list)
+      await expect(page.getByRole(`heading`, { level: 1, name: `Tags` })).toBeVisible()
+      await expect(list).toContainText(`Groceries`)
+      await expect(page.locator(`[data-e2e=tag-note-count]`)).toHaveCount(0)
+      await expect(page.locator(NOTES_LINK)).toHaveCount(0)
     } finally {
       await cleanup(request, email)
     }
