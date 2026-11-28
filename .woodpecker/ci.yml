@@ -5,7 +5,7 @@
 # ran the rest. The browser steps (`browser`, `lighthouse`, `e2e-smoke`, `e2e-full`) are in
 # ci-browser.yml, a workflow of its own that runs at the same time as this one, in its own
 # checkout with its own services, on every event here but a push to main
-# (https://github.com/spy4x/ringmaster/issues/297).
+# (https://github.com/spy4x/ringmaster-prototype/issues/297).
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead (`check` and `secrets` only,
 # #1058), and neither this workflow nor ci-browser.yml. Woodpecker sets `CI_COMMIT_MESSAGE` to the
@@ -272,7 +272,7 @@ steps:
     # four Dockerfiles, .dockerignore, the manifest, the lockfile and this file. Building them on
     # every source change cost about a minute of CPU each on a shared host, so a source change
     # that breaks a bundle is caught by the push to `main` after the merge
-    # (https://github.com/spy4x/ringmaster/issues/296). A push to `main` and a tag always build
+    # (https://github.com/spy4x/ringmaster-prototype/issues/296). A push to `main` and a tag always build
     # them; the nightly run builds none, since the push it runs on built them.
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
     when: *image_when
