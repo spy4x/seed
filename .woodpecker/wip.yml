@@ -1,14 +1,15 @@
-# A pull request whose title starts with `[WIP]` runs only `check` and `secrets` (#1058); ci.yml
-# and ci-browser.yml skip it and run in full once the title loses `[WIP]` (the top of ci.yml says
-# how). Woodpecker sets `CI_COMMIT_MESSAGE` to the pull request's title on a pull request. This
-# workflow reports `ci/woodpecker/pr/wip`, which branch protection does not require, and leaves out
+# A pull request whose title starts with `[WIP]` runs only `install`, `check` and `secrets`
+# (#1058), with `check` after `install` as in ci.yml; ci.yml and ci-browser.yml skip it and run in
+# full once the title loses `[WIP]` (the top of ci.yml says how). Woodpecker sets
+# `CI_COMMIT_MESSAGE` to the pull request's title on a pull request. This workflow reports
+# `ci/woodpecker/pr/wip`, which branch protection does not require, and leaves out
 # `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser`, which it does, so a commit pushed while
 # the title starts with `[WIP]` cannot merge. Putting `[WIP]` back without a push runs nothing and
 # keeps the earlier `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` statuses, so it does
 # not block a merge.
 #
-# YAML anchors do not cross files, so both steps are copies of ci.yml's: ci.yml is the source, and
-# tests/ci-browser-tests.test.ts fails when the two differ.
+# YAML anchors do not cross files, so all three steps are copies of ci.yml's: ci.yml is the
+# source, and tests/ci-browser-tests.test.ts fails when they differ.
 #
 # A pull request that changes no file yet, such as one holding only the empty commit that claims
 # its issue, runs nothing: `on_empty: false` skips it, and its first real commit runs the checks.
@@ -26,11 +27,17 @@ labels:
   size: small
 
 steps:
+  install:
+    image: denoland/deno:2.9.7
+    depends_on: []
+    commands:
+      - deno install --frozen
+
   check:
     image: denoland/deno:2.9.7
+    depends_on: [install]
     commands:
       - apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
-      - deno install --frozen
       - deno task check
 
   secrets:
