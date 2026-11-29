@@ -1725,6 +1725,7 @@ export default {
   "ProfileScreen.pushFailed":
     "تعذّرت إضافة هذا الجهاز. اسمح بإشعارات هذا الموقع في متصفحك، ثم حاول مجددًا.",
   "ProfileScreen.pushRemoveFailed": "تعذّرت إزالة هذا الجهاز. تحقّق من اتصالك وحاول مجددًا.",
+  "ProfileScreen.pushUnavailable": "تتعذّر إضافة هذا الجهاز الآن. حاول مجددًا لاحقًا.",
   "ProfileScreen.account": "الحساب",
   "ProfileScreen.accountText": "صورتك واسمك وبريدك الإلكتروني ونسخة من بياناتك.",
   "ProfileScreen.security": "تسجيل الدخول والأمان",

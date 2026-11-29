@@ -1398,6 +1398,8 @@ export default {
     "このデバイスを追加できませんでした。ブラウザでこのサイトの通知を許可してから、もう一度お試しください。",
   "ProfileScreen.pushRemoveFailed":
     "このデバイスを削除できませんでした。接続を確認して、もう一度お試しください。",
+  "ProfileScreen.pushUnavailable":
+    "現在このデバイスを追加できません。しばらくしてから、もう一度お試しください。",
   "ProfileScreen.account": "アカウント",
   "ProfileScreen.accountText": "写真、名前、メールアドレス、データのコピー。",
   "ProfileScreen.security": "ログインとセキュリティ",

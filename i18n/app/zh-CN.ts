@@ -1274,6 +1274,7 @@ export default {
   "ProfileScreen.totpDisableFailed": "无法关闭双重验证。请检查网络连接后重试。",
   "ProfileScreen.pushFailed": "无法添加这台设备。请在浏览器中允许此网站发送通知，然后重试。",
   "ProfileScreen.pushRemoveFailed": "无法移除这台设备。请检查网络连接后重试。",
+  "ProfileScreen.pushUnavailable": "暂时无法添加这台设备。请稍后重试。",
   "ProfileScreen.account": "账号",
   "ProfileScreen.accountText": "你的头像、姓名、邮箱和数据副本。",
   "ProfileScreen.security": "登录与安全",

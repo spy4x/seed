@@ -1450,6 +1450,7 @@ export default {
     "Could not add this device. Allow notifications for this site in your browser, then try again.",
   "ProfileScreen.pushRemoveFailed":
     "Could not remove this device. Check your connection and try again.",
+  "ProfileScreen.pushUnavailable": "Can't add this device right now. Try again later.",
   "ProfileScreen.account": "Account",
   "ProfileScreen.accountText": "Your picture, name, email and a copy of your data.",
   "ProfileScreen.security": "Sign-in and security",

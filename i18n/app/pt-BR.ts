@@ -1574,6 +1574,8 @@ export default {
     "Não foi possível adicionar este dispositivo. Permita notificações deste site no navegador e tente de novo.",
   "ProfileScreen.pushRemoveFailed":
     "Não foi possível remover este dispositivo. Confira sua conexão e tente de novo.",
+  "ProfileScreen.pushUnavailable":
+    "Não é possível adicionar este dispositivo agora. Tente de novo mais tarde.",
   "ProfileScreen.account": "Conta",
   "ProfileScreen.accountText": "Sua foto, nome, e-mail e uma cópia dos seus dados.",
   "ProfileScreen.security": "Acesso e segurança",
