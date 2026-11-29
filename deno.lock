@@ -12,7 +12,7 @@
     "jsr:@simplewebauthn/server@14.0.3": "14.0.3",
     "jsr:@spy4x/billing@1.127.0": "1.127.0",
     "jsr:@spy4x/email@1.127.0": "1.127.0",
-    "jsr:@spy4x/email@^1.127.0": "1.127.0",
+    "jsr:@spy4x/email@^1.127.0": "1.132.0",
     "jsr:@spy4x/email@^1.132.0": "1.132.0",
     "jsr:@spy4x/integrations@1.127.0": "1.127.0",
     "jsr:@spy4x/integrations@^1.127.0": "1.127.0",
@@ -23,6 +23,7 @@
     "jsr:@spy4x/platform@^1.126.0": "1.132.0",
     "jsr:@spy4x/platform@^1.127.0": "1.132.0",
     "jsr:@spy4x/platform@^1.132.0": "1.132.0",
+    "jsr:@spy4x/platform@^1.91.0": "1.132.0",
     "jsr:@spy4x/preact-charts@16.6.1": "16.6.1",
     "jsr:@spy4x/preact-cn@^16.6.1": "16.9.0",
     "jsr:@spy4x/preact-icons@16.6.1": "16.6.1",
@@ -37,12 +38,13 @@
     "jsr:@spy4x/preact-ui@16.6.1": "16.6.1",
     "jsr:@spy4x/preact-ui@^16.6.1": "16.6.1",
     "jsr:@spy4x/realtime@1.127.0": "1.127.0",
+    "jsr:@spy4x/realtime@1.91.0": "1.91.0",
     "jsr:@spy4x/search@1.127.0": "1.127.0",
     "jsr:@spy4x/search@^1.126.0": "1.127.0",
     "jsr:@spy4x/server@1.132.0": "1.132.0",
     "jsr:@spy4x/time@1.127.0": "1.127.0",
     "jsr:@spy4x/time@^1.126.0": "1.132.0",
-    "jsr:@spy4x/time@^1.127.0": "1.127.0",
+    "jsr:@spy4x/time@^1.127.0": "1.132.0",
     "jsr:@spy4x/time@^1.132.0": "1.132.0",
     "jsr:@spy4x/validation@1.127.0": "1.127.0",
     "jsr:@spy4x/validation@^1.126.0": "1.132.0",
@@ -364,6 +366,13 @@
         "npm:arktype",
         "npm:preact-render-to-string",
         "npm:preact@^10.29.8"
+      ]
+    },
+    "@spy4x/realtime@1.91.0": {
+      "integrity": "e66453ecac43c011c8d7fae9611a263f2c59306dcda7eb952e6ffbe63bb5d5c4",
+      "dependencies": [
+        "jsr:@spy4x/platform@^1.91.0",
+        "npm:arktype"
       ]
     },
     "@spy4x/realtime@1.127.0": {
