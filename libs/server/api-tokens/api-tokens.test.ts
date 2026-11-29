@@ -37,4 +37,14 @@ describe("hashApiToken", () => {
     expect(await hashApiToken("Bearer tpl_AAAAAAAAAAAAAAAAAAAAAA", KEY)).toBe(null)
     expect(await hashApiToken("sessionIdToken=1:token", KEY)).toBe(null)
   })
+
+  it("a token minted with another prefix is refused under the personal prefix, and the reverse", async () => {
+    const upload = await mintApiToken(KEY, "tpu_")
+    const personal = await mintApiToken(KEY)
+
+    expect(upload.secret).toMatch(/^tpu_[A-Za-z0-9_-]{22}$/)
+    expect(await hashApiToken(upload.secret, KEY, "tpu_")).toBe(upload.hash)
+    expect(await hashApiToken(upload.secret, KEY)).toBe(null)
+    expect(await hashApiToken(personal.secret, KEY, "tpu_")).toBe(null)
+  })
 })

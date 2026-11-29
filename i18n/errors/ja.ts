@@ -161,6 +161,7 @@ export default {
   "Reason.NO_SUBSCRIPTION": "このグループにはサブスクリプションがありません。",
   "Reason.ORDER_STALE":
     "ページを読み込んだ後にリストが変更されました。再読み込みしてから、もう一度お試しください。",
+  "Reason.PARTS_MISSING": "このアップロードの一部が足りません。送ってからもう一度お試しください。",
   "Reason.PASSWORD_INVALID": "パスワードが違います。もう一度お試しください。",
   "Reason.PASSWORD_LOCKED":
     "パスワードを何度も間違えました。しばらく待ってから、もう一度お試しください。",
@@ -196,6 +197,7 @@ export default {
     "このグループにはこれ以上タグを追加できません。先に1つ削除してください。",
   "Reason.TAG_NAME_TAKEN": "この名前のタグはすでにあります。",
   "Reason.TAG_NOT_FOUND": "このタグはもう存在しません。",
+  "Reason.TOKEN_ALREADY_REVOKED": "このトークンはすでに無効にされています。",
   "Reason.TOKEN_INVALID": "このトークンは存在しないか、取り消されたか、期限切れです。",
   "Reason.TOKEN_NOT_FOUND": "このトークンはもう存在しません。",
   "Reason.TOKEN_SCOPE": "このトークンにはこの操作の権限がありません。",

@@ -1,0 +1,312 @@
+import { expect } from "@std/expect"
+import { describe, it } from "@std/testing/bdd"
+import { Hono, type MiddlewareHandler } from "hono"
+import { AuthAuditEventType, UserRole } from "@domain/identity"
+import { BlogVideoError, PostVideoKind } from "@domain/blog"
+import { mintApiToken } from "@server/api-tokens/api-tokens.ts"
+import type { FoundBlogUploadToken } from "@server/blog/upload-tokens.ts"
+import { FilesOffError } from "@server/files/files.ts"
+import type { APIContext } from "../../_types.ts"
+import { buildAuthData } from "../../_testing/fake-auth.ts"
+import { apiError } from "../../_testing/api-error.ts"
+import { testMutationGuards, testSessionGuards } from "../../_testing/mutation-requests.ts"
+import { createAdminHostGate } from "../../middlewares/admin-host.ts"
+import type { AppDbBase } from "../../services/db-base.ts"
+import { createBlogUploadTokens } from "../../services/blog-upload-tokens.ts"
+import type { BlogVideos } from "../../services/blog-videos.ts"
+import { createAdminRoute } from "./+routes.ts"
+import { BLOG_VIDEO_BODY_MAX_BYTES, createBlogVideosRoute } from "./blog-videos.ts"
+
+const KEY = `test-only-api-token-key-0123456789abcdef`
+const ADMIN = `http://admin.example.com/api`
+const POST_ID = `0190f5a1-0000-7000-8000-000000000001`
+const TOKEN_ID = `0190f5a1-0000-7000-8000-0000000000aa`
+const START = `/admin/blog/posts/${POST_ID}/videos/video/uploads`
+const BODY = JSON.stringify({ contentType: `video/mp4`, size: 1000 })
+
+const live = await mintApiToken(KEY, `tpu_`)
+const revoked = await mintApiToken(KEY, `tpu_`)
+const expired = await mintApiToken(KEY, `tpu_`)
+const unknown = await mintApiToken(KEY, `tpu_`)
+const personal = await mintApiToken(KEY)
+
+/**
+ * The API as `index.ts` builds it around these routes: the admin host gate, the upload routes at
+ * `/admin/blog`, then the operator area with one stand-in module. `session` is what `parseAuth`
+ * would leave from the request's cookie. The token lookup is the real one over a fake table.
+ */
+function buildApp(session: APIContext["Variables"]["auth"] = null) {
+  const calls: unknown[][] = []
+  const finds: string[] = []
+  const audits: unknown[][] = []
+  const limits: string[] = []
+  const rows = new Map<string, FoundBlogUploadToken>([
+    [live.hash, { token: { id: TOKEN_ID, createdBy: 7 }, refused: null }],
+    [revoked.hash, { token: { id: TOKEN_ID, createdBy: 7 }, refused: `revoked` }],
+    [expired.hash, { token: { id: TOKEN_ID, createdBy: 7 }, refused: `expired` }],
+  ])
+  const db = {
+    blogUploadTokens: {
+      find: (hash: string) => (finds.push(hash), Promise.resolve(rows.get(hash) ?? null)),
+      audit: (...args: unknown[]) => (audits.push(args.slice(0, 3)), Promise.resolve()),
+      touch: () => Promise.resolve(),
+    },
+  } as unknown as AppDbBase
+  const tokens = createBlogUploadTokens({
+    db,
+    key: KEY,
+    checkPassword: () => Promise.resolve(true),
+    countPasswordCheck: (_userId, check) => check(),
+    mayAuditRefusal: () => Promise.resolve(true),
+    logError: () => {},
+  })
+  const videos: BlogVideos = {
+    start: (
+      target,
+      body,
+    ) => (calls.push([`start`, target, body]),
+      Promise.resolve({ uploadId: `u1`, partSize: 8, partCount: 1 })),
+    parts: (target, uploadId) => (calls.push([`parts`, target, uploadId]),
+      Promise.resolve({
+        uploadId,
+        partSize: 8,
+        partCount: 1,
+        stored: [],
+        missing: [],
+        expiresIn: 300,
+      })),
+    complete: (
+      target,
+      uploadId,
+    ) => (calls.push([`complete`, target, uploadId]),
+      Promise.reject(new BlogVideoError(`PARTS_MISSING`, `missing`, undefined, { missing: [1] }))),
+    abort: (target, uploadId) => (calls.push([`abort`, target, uploadId]), Promise.resolve()),
+  }
+  const limit = (name: string): MiddlewareHandler => async (_c, next) => {
+    limits.push(name)
+    await next()
+  }
+  const app = new Hono<APIContext>().basePath(`/api`)
+  app.use(`*`, async (c, next) => {
+    c.set(`requestId`, `req-test-1`)
+    c.set(`auth`, session)
+    await next()
+  })
+  app.use(`*`, createAdminHostGate(`admin.example.com`))
+  app.route(
+    `/admin/blog`,
+    createBlogVideosRoute({
+      authenticate: tokens.authenticate,
+      videos,
+      limitByIp: limit(`ip`),
+      limitByToken: limit(`token`),
+    }),
+  )
+  const reached = new Hono<APIContext>()
+    .get(`/users`, (c) => c.json({ reached: true }))
+    .get(`/blog/upload-tokens`, (c) => c.json({ reached: true }))
+    .post(`/blog/posts`, (c) => c.json({ reached: true }))
+  app.route(
+    `/admin`,
+    createAdminRoute({
+      auth: testSessionGuards(),
+      mutationGuards: testMutationGuards,
+      modules: [reached],
+    }),
+  )
+  return { app, calls, finds, audits, limits }
+}
+
+function send(
+  app: Hono<APIContext>,
+  path: string,
+  { method = `POST`, token, body = BODY, base = ADMIN, headers = {} }: {
+    method?: string
+    token?: string
+    body?: string | null
+    base?: string
+    headers?: Record<string, string>
+  } = {},
+) {
+  return app.request(`${base}${path}`, {
+    method,
+    headers: {
+      ...(body === null ? {} : { "content-type": `application/json` }),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      ...headers,
+    },
+    body: method === `GET` || method === `DELETE` || body === null ? undefined : body,
+  })
+}
+
+const operator = () =>
+  buildAuthData({ user: { id: 7, role: UserRole.OPERATOR, mfa: 2 }, session: { secondFactor: 2 } })
+
+describe(`blog video upload routes: who may call them`, () => {
+  // One row per caller: what it sends, and whether the upload service is reached.
+  const REFUSED: { name: string; token?: string; session?: boolean; looksUp: boolean }[] = [
+    { name: `no token`, looksUp: false },
+    { name: `an operator's session cookie and no token`, session: true, looksUp: false },
+    { name: `a personal API token`, token: personal.secret, looksUp: false },
+    { name: `a malformed upload token`, token: `tpu_short`, looksUp: false },
+    { name: `an upload token nobody has`, token: unknown.secret, looksUp: true },
+    { name: `a revoked upload token`, token: revoked.secret, looksUp: true },
+    { name: `an expired upload token`, token: expired.secret, looksUp: true },
+  ]
+  for (const row of REFUSED) {
+    it(`refuses ${row.name} with 401 TOKEN_INVALID and never reaches the upload`, async () => {
+      const { app, calls, finds, limits } = buildApp(row.session ? operator() : null)
+      const response = await send(app, START, {
+        token: row.token,
+        headers: row.session ? { cookie: `sessionIdToken=1:token` } : {},
+      })
+
+      expect(response.status).toBe(401)
+      expect((await apiError(response)).reason).toBe(`TOKEN_INVALID`)
+      expect(response.headers.get(`www-authenticate`)).toContain(`Bearer`)
+      expect(calls).toEqual([])
+      expect(finds.length).toBe(row.looksUp ? 1 : 0)
+      // A refusal spends the address's budget, never a token's.
+      expect(limits).toEqual([`ip`])
+    })
+  }
+
+  it(`audits a revoked and an expired token's refusal on its maker, and a token nobody has not at all`, async () => {
+    for (
+      const [secret, reason] of [[revoked.secret, `reason=revoked`], [
+        expired.secret,
+        `reason=expired`,
+      ]] as const
+    ) {
+      const { app, audits } = buildApp()
+      await send(app, START, { token: secret })
+      expect(audits).toEqual([[TOKEN_ID, AuthAuditEventType.BLOG_UPLOAD_TOKEN_REFUSED, reason]])
+    }
+    const { app, audits } = buildApp()
+    await send(app, START, { token: unknown.secret })
+    expect(audits).toEqual([])
+  })
+
+  it(`lets a live upload token start an upload, spending only the token's budget`, async () => {
+    const { app, calls, limits } = buildApp()
+    const response = await send(app, START, { token: live.secret })
+
+    expect(response.status).toBe(201)
+    expect(await response.json()).toEqual({ uploadId: `u1`, partSize: 8, partCount: 1 })
+    expect(calls).toEqual([[`start`, {
+      postId: POST_ID,
+      kind: PostVideoKind.VIDEO,
+      tokenId: TOKEN_ID,
+    }, { contentType: `video/mp4`, size: 1000 }]])
+    expect(limits).toEqual([`token`])
+  })
+
+  it(`answers 404 on the web app's host, before any token is read`, async () => {
+    const { app, calls, finds } = buildApp()
+    const response = await send(app, START, {
+      token: live.secret,
+      base: `http://app.example.com/api`,
+    })
+
+    expect(response.status).toBe(404)
+    expect(calls).toEqual([])
+    expect(finds).toEqual([])
+  })
+
+  it(`opens no other admin route: with a live upload token they answer as with no credentials at all`, async () => {
+    for (
+      const [method, path] of [
+        [`GET`, `/admin/users`],
+        [`GET`, `/admin/blog/upload-tokens`],
+        [`POST`, `/admin/blog/posts`],
+      ]
+    ) {
+      const withToken = await send(buildApp().app, path, { method, token: live.secret })
+      const without = await send(buildApp().app, path, { method })
+
+      expect({ path, status: withToken.status }).toEqual({ path, status: 401 })
+      expect(await withToken.json()).toEqual(await without.json())
+    }
+  })
+})
+
+describe(`blog video upload routes: requests`, () => {
+  it(`passes the parts, complete and abort calls the post, kind, token and upload id`, async () => {
+    const { app, calls } = buildApp()
+    const short = `/admin/blog/posts/${POST_ID}/videos/short/uploads/u1`
+    const parts = await send(app, `${short}/parts`, { method: `GET`, token: live.secret })
+    const aborted = await send(app, short, { method: `DELETE`, token: live.secret })
+
+    expect(parts.status).toBe(200)
+    expect(parts.headers.get(`cache-control`)).toBe(`no-store`)
+    expect(aborted.status).toBe(204)
+    const target = { postId: POST_ID, kind: PostVideoKind.SHORT, tokenId: TOKEN_ID }
+    expect(calls).toEqual([[`parts`, target, `u1`], [`abort`, target, `u1`]])
+  })
+
+  it(`answers a complete with missing parts 409 PARTS_MISSING and lists them`, async () => {
+    const { app } = buildApp()
+    const response = await send(app, `${START}/u1/complete`, { token: live.secret, body: null })
+
+    expect(response.status).toBe(409)
+    const error = await apiError(response)
+    expect(error.reason).toBe(`PARTS_MISSING`)
+    expect(error.details).toEqual({ missing: [1] })
+  })
+
+  // One row per malformed request: the answer, and the service never reached.
+  const MALFORMED: { name: string; path: string; body?: string; type?: string; reason: string }[] =
+    [
+      {
+        name: `a kind other than video or short`,
+        path: `/admin/blog/posts/${POST_ID}/videos/long/uploads`,
+        reason: `INVALID_REQUEST`,
+      },
+      {
+        name: `a post id that is no UUID`,
+        path: `/admin/blog/posts/42/videos/video/uploads`,
+        reason: `POST_NOT_FOUND`,
+      },
+      {
+        name: `a body over ${BLOG_VIDEO_BODY_MAX_BYTES} bytes`,
+        path: START,
+        body: JSON.stringify({ contentType: `video/mp4`, size: 1, pad: `x`.repeat(2000) }),
+        reason: `INVALID_REQUEST`,
+      },
+      { name: `a body that is not JSON`, path: START, body: `{`, reason: `INVALID_REQUEST` },
+      {
+        name: `a body sent as another type`,
+        path: START,
+        type: `text/plain`,
+        reason: `INVALID_REQUEST`,
+      },
+    ]
+  for (const row of MALFORMED) {
+    it(`refuses ${row.name} with ${row.reason}`, async () => {
+      const { app, calls } = buildApp()
+      const response = await send(app, row.path, {
+        token: live.secret,
+        body: row.body ?? BODY,
+        headers: row.type ? { "content-type": row.type } : {},
+      })
+
+      expect((await apiError(response)).reason).toBe(row.reason)
+      expect(calls).toEqual([])
+    })
+  }
+
+  it(`answers files off as 409 FILES_OFF, not a server error`, async () => {
+    const route = createBlogVideosRoute({
+      authenticate: () => Promise.resolve({ id: TOKEN_ID, createdBy: 7 }),
+      videos: { start: () => Promise.reject(new FilesOffError()) } as unknown as BlogVideos,
+      limitByIp: async (_c, next) => await next(),
+      limitByToken: async (_c, next) => await next(),
+    })
+    const off = new Hono<APIContext>().basePath(`/api`)
+    off.route(`/admin/blog`, route)
+    const response = await send(off, START, { token: live.secret })
+
+    expect(response.status).toBe(409)
+    expect((await apiError(response)).reason).toBe(`FILES_OFF`)
+  })
+})

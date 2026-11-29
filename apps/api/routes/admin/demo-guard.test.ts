@@ -23,6 +23,9 @@ const REFUSED: readonly string[] = [
   `/blog/channels/${ID}/archive`,
   `/blog/channels/${ID}/restore`,
   `/blog/channels/${ID}/delete`,
+  // Blog upload tokens: a token would let a script put a video on the real website.
+  `/blog/upload-tokens`,
+  `/blog/upload-tokens/${ID}`,
   // The contact links (the real website's footer).
   `/contact-links`,
   `/contact-links/order`,

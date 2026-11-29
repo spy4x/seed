@@ -14,6 +14,7 @@ import {
   totalsOf,
   ungrouped,
 } from "./test.ts"
+import { INTEGRATION_REFS } from "./test-integration.ts"
 
 const PR = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANCH: `main` }
 
@@ -21,13 +22,14 @@ const PR = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANCH: `main` 
 async function related(
   env: Record<string, string | undefined>,
   git: { fetch?: Error; diff: string | Error },
+  refs?: string,
 ): Promise<{ flags: string[]; note?: string; calls: string[][] }> {
   const calls: string[][] = []
   const result = await relatedFlags((name) => env[name], (args) => {
     calls.push(args)
     const output = args[0] === `fetch` ? git.fetch ?? `` : git.diff
     return output instanceof Error ? Promise.reject(output) : Promise.resolve(output)
-  })
+  }, refs)
   return { ...result, calls }
 }
 
@@ -94,8 +96,31 @@ Deno.test("tests only what a pull request's changes reach, against its target's 
   expect(flags).toEqual([`--related=apps/spa/src/views/a.tsx`])
   expect(note).toBe(`only the tests whose imports reach the 2 changed files run`)
   expect(calls).toEqual([
-    [`fetch`, `--no-tags`, `origin`, `+refs/heads/main:refs/remotes/origin/main`],
+    [
+      `fetch`,
+      `--no-tags`,
+      `--no-write-fetch-head`,
+      `--refmap=`,
+      `origin`,
+      `+refs/heads/main:refs/remotes/origin/main`,
+    ],
     [`diff`, `--name-status`, `--no-renames`, `-z`, `refs/remotes/origin/main`, `HEAD`],
+  ])
+})
+
+Deno.test("fetches the target into the refs it is given only, so a run beside another writes its own", async () => {
+  // `--refmap=` keeps git from also updating refs/remotes/origin/main, which `check` fetches into.
+  const { calls } = await related(PR, { diff: `M\0apps/a.ts\0` }, INTEGRATION_REFS)
+  expect(calls).toEqual([
+    [
+      `fetch`,
+      `--no-tags`,
+      `--no-write-fetch-head`,
+      `--refmap=`,
+      `origin`,
+      `+refs/heads/main:refs/integration/main`,
+    ],
+    [`diff`, `--name-status`, `--no-renames`, `-z`, `refs/integration/main`, `HEAD`],
   ])
 })
 

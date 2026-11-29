@@ -110,6 +110,10 @@ const AUDIT_TONES: Record<AuthAuditEventType, TimelineTone> = {
   [AuthAuditEventType.TELEGRAM_LINKED]: "neutral",
   [AuthAuditEventType.TELEGRAM_UNLINKED]: "warning",
   [AuthAuditEventType.PICTURE_REMOVED_BY_OPERATOR]: "warning",
+  [AuthAuditEventType.BLOG_UPLOAD_TOKEN_CREATED]: "neutral",
+  [AuthAuditEventType.BLOG_UPLOAD_TOKEN_USED]: "neutral",
+  [AuthAuditEventType.BLOG_UPLOAD_TOKEN_REVOKED]: "warning",
+  [AuthAuditEventType.BLOG_UPLOAD_TOKEN_REFUSED]: "warning",
 }
 
 /** An audit event's tone on the Activity timeline; an event this page does not know is neutral. */
@@ -153,6 +157,10 @@ export const AUDIT_EVENTS: Record<AuthAuditEventType, string> = {
   [AuthAuditEventType.TELEGRAM_LINKED]: `AdminAuditEvent.telegramLinked`,
   [AuthAuditEventType.TELEGRAM_UNLINKED]: `AdminAuditEvent.telegramUnlinked`,
   [AuthAuditEventType.PICTURE_REMOVED_BY_OPERATOR]: `AdminAuditEvent.pictureRemoved`,
+  [AuthAuditEventType.BLOG_UPLOAD_TOKEN_CREATED]: `AdminAuditEvent.uploadTokenCreated`,
+  [AuthAuditEventType.BLOG_UPLOAD_TOKEN_USED]: `AdminAuditEvent.uploadTokenUsed`,
+  [AuthAuditEventType.BLOG_UPLOAD_TOKEN_REVOKED]: `AdminAuditEvent.uploadTokenRevoked`,
+  [AuthAuditEventType.BLOG_UPLOAD_TOKEN_REFUSED]: `AdminAuditEvent.uploadTokenRefused`,
 }
 
 /**
