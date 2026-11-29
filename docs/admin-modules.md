@@ -33,10 +33,12 @@ them to it: `apps/admin/src/modules/registry.test.ts` and `apps/api/routes/admin
 | `jobs`          | `/jobs`, `/jobs/:id`                                        | `/jobs*`               |
 | `imports`       | `/imports`                                                  | `GET /imports`         |
 | `system`        | `/system`                                                   | `/system*`             |
-| `api-tokens`    | `/api-tokens`                                               | `/api-tokens*`         |
+| `api-tokens`    | `/api-tokens`, `/api-tokens/upload` and `/upload/new`       | `/api-tokens*`, `/blog/upload-tokens*` |
 
 The `api-tokens` module also adds three tabs to a person's page: API tokens, Devices and
-Notifications. It answers them under `/api/admin/users/:id/`.
+Notifications. It answers them under `/api/admin/users/:id/`. Its blog upload tokens page
+(`/api-tokens/upload`, from the API tokens page's "More actions") lists, creates and revokes the
+tokens of [blog.md](blog.md#the-upload-token), whose API is `/api/admin/blog/upload-tokens`.
 
 **Optional modules.** An optional module is on only when the product turns it on. Its API module
 has `enabled(context)`, and its admin module has `optional: true`. When it is off, its routes are
