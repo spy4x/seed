@@ -44,8 +44,11 @@ The deploy stops when one of the first two is empty.
 ## What a deploy does
 
 - It refuses an env file that does not set `ENV=prod`. It also refuses one where a secret is empty
-  or equals the public value of `infra/envs/.env.example`, and names each. Keep the example file:
-  the check reads it.
+  or equals the public value of `infra/envs/.env.example`, or is a service's built-in password
+  (`GRAFANA_PASS=admin`), and names each. Keep the example file: the check reads it.
+- It refuses `MPA_DOMAIN` without the `mpa` profile in `COMPOSE_PROFILES`, since the links the app
+  mails would lead nowhere, and the profile without `MPA_DOMAIN`, since the website would not
+  start.
 - It copies your checkout to the server. Every server file that differs is replaced, one edited on
   the server included, and files your checkout no longer has are deleted. Env files and the web
   push keys are never touched.
@@ -55,6 +58,9 @@ The deploy stops when one of the first two is empty.
 - It starts the product first: the database, Valkey, the migrations, the API, the worker and the
   SPA (unless `SPA=false`), and the website and admin app when their profiles are on. Everything else, such as
   monitoring, starts after. A failed migration fails the deploy.
+- Once the app is up, it removes the images older builds left untagged (`image prune --force`,
+  with the engine `CONTAINER_PROVIDER` names), so they do not fill the disk. Images of services
+  whose profile is off stay. A failed prune prints a warning and the deploy still succeeds.
 
 When a monitoring container cannot start, the product already runs the new version. The deploy
 still fails, and its last lines name the services that are not up.
