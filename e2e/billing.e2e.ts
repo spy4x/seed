@@ -1,4 +1,4 @@
-import { type Page } from "@playwright/test"
+import { devices, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { signIn } from "./fixtures/app.ts"
 import { BILLING_WEBHOOK_PATH, stripeSignature, subscriptionEvent } from "./fixtures/billing.ts"
@@ -142,6 +142,47 @@ test.describe("group billing", () => {
       await groups.click()
       await page.locator("[data-e2e=group-new]").click()
       await expect(trial).toContainText("You've already used your free trial")
+    } finally {
+      await cleanup({ soft: true })
+    }
+  })
+})
+
+// The iOS app's webview appends this marker to its user agent (apps/ios, docs/ios.md).
+test.describe("group billing inside the iOS app", () => {
+  test.use({ userAgent: `${devices["Desktop Chrome"].userAgent} SeedApp-iOS` })
+
+  test("the owner's group page has no Billing tab, and its address opens the General tab", async ({ page, request }) => {
+    const email = "e2e_billing_ios@example.com"
+    const password = "Passw0rd!"
+    const cleanup = async ({ soft = false } = {}) => {
+      const response = await request.post(`${apiBase}/api/test/cleanup-user`, {
+        data: { login: email },
+      })
+      ;(soft ? expect.soft : expect)(response.status(), await response.text()).toBe(200)
+    }
+
+    await cleanup()
+    try {
+      const signUp = await signUpWithCode(request, `${apiBase}/api/auth/password/sign-up`, {
+        headers,
+        data: { email, password },
+      }, { keepFree: true })
+      expect(signUp.ok()).toBe(true)
+      await signIn(page, email, password)
+      await page.getByRole("navigation", { name: "Main navigation" })
+        .getByRole("link", { name: "Groups" }).click()
+      await createGroup(page, "Club", { keepFree: true })
+      const groupId = new URL(page.url()).pathname.replace("/groups/", "")
+
+      await expect(page.getByRole("tab", { name: "Members", exact: true })).toBeVisible()
+      await expect(page.getByRole("tab", { name: "Billing", exact: true })).toHaveCount(0)
+
+      await page.goto(`/groups/${groupId}/billing`)
+      await expect(page).toHaveURL(`/groups/${groupId}`)
+      await expect(page.getByRole("tab", { name: "General", exact: true }))
+        .toHaveAttribute("aria-selected", "true")
+      await expect(page.locator("[data-e2e=billing-plan]")).toHaveCount(0)
     } finally {
       await cleanup({ soft: true })
     }
