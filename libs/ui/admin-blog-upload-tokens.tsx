@@ -110,10 +110,10 @@ export function AdminBlogUploadTokensScreen(props: AdminBlogUploadTokensScreenPr
         action={canManage ? newToken : undefined}
       />
       {error && (
-        <div class="flex flex-col items-start gap-3" data-e2e="admin-upload-tokens-error">
+        <div class="flex flex-col items-center gap-3" data-e2e="admin-upload-tokens-error">
           <ErrorState message={error} />
           <Button
-            variant="outline"
+            variant="secondary"
             class="min-h-11 sm:min-h-9"
             onClick={props.onRetry}
             busy={pending}
