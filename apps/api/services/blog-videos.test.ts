@@ -273,6 +273,25 @@ describe(`finishing an upload`, () => {
     expect(uploads.size).toBe(0)
   })
 
+  it(`finishes a video and a Short on one post, each written as its own draft`, async () => {
+    const { videos, upserts, uploads } = setup({ parts: FULL })
+    const SHORT: BlogVideoTarget = { ...VIDEO, kind: PostVideoKind.SHORT }
+    await videos.start(VIDEO, START)
+    await videos.start(SHORT, START)
+    const video = await videos.complete(VIDEO, `upload-1`, REQUEST)
+    const short = await videos.complete(SHORT, `upload-2`, REQUEST)
+
+    expect(upserts.map((row) => [row.postId, row.kind])).toEqual([
+      [POST_ID, PostVideoKind.VIDEO],
+      [POST_ID, PostVideoKind.SHORT],
+    ])
+    expect([video, short].map((row) => row.video.status)).toEqual([
+      PostVideoStatus.DRAFT,
+      PostVideoStatus.DRAFT,
+    ])
+    expect(uploads.size).toBe(0)
+  })
+
   it(`refuses while a part is missing or the wrong size, lists them and keeps the upload`, async () => {
     const { videos, uploads, store } = setup({
       parts: [FULL[0], { partNumber: 2, etag: `"x"`, size: 5 }],
