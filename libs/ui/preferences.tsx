@@ -184,9 +184,9 @@ const CLOCKS = [`format`, `h12`, `h23`] as const
 
 /**
  * The profile's "Language and region" section: the region format, the time zone, the clock and
- * the first day of the week, which follow the person to every device. One form, with no Save button: each change is
- * saved as it is made, on the version it was made on, so a change another device saved meanwhile
- * is refused and the form then shows the values that won. A line above the form shows a date and
+ * the first day of the week, which follow the person to every device. One form, with no Save
+ * button: each change is saved as it is made, on the version it was made on, so a change another
+ * device saved meanwhile is refused and the form then shows the values that won. A line above the form shows a date and
  * time in the person's settings, and a person whose device is in another zone is offered it.
  */
 export function RegionSection(props: PreferencesProps): JSX.Element {
