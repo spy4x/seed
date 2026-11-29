@@ -97,7 +97,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
 }
 
 /**
- * The largest value the server stores, in bytes of JSON. The display keys need about 100, and an
+ * The largest value the server stores, in bytes of JSON. The display keys need about 150, and an
  * overview layout of 32 widgets with ids of about 30 characters about 1,800 (the widget ids of
  * today are 11 to 15 characters), so the row cannot be used as free storage.
  */
