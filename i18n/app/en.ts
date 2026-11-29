@@ -1372,6 +1372,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "Each new member adds {price} a year, so one more member takes the group from {now} to {next}. The difference for the rest of this period is billed on the next invoice.",
   "SeatPriceConfirm.accept": "I accept the higher price for each person who joins",
+  "SeatPriceConfirm.notInApp":
+    "New members of this group add to its bill, so they can't be invited in this app.",
   "ProfileAccount.name": "Name",
   "ProfileAccount.notSet": "Not set",
   "ProfileAccount.editName": "Edit<hidden> name</hidden>",

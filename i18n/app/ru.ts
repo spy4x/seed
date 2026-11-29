@@ -1573,6 +1573,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "Каждый новый участник добавляет {price} в год: с ещё одним участником стоимость группы вырастет с {now} до {next}. Разница за остаток текущего периода войдёт в следующий счёт.",
   "SeatPriceConfirm.accept": "Принимаю повышение цены за каждого нового участника",
+  "SeatPriceConfirm.notInApp":
+    "Каждый новый участник увеличивает счёт этой группы, поэтому пригласить участников в этом приложении нельзя.",
   "ProfileAccount.name": "Имя",
   "ProfileAccount.notSet": "Не указано",
   "ProfileAccount.editName": "Изменить<hidden> имя</hidden>",

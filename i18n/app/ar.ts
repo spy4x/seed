@@ -1655,6 +1655,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "كل عضو جديد يضيف {price} سنويًا، فعضو واحد إضافي يرفع تكلفة المجموعة من {now} إلى {next}. يُضاف الفرق عن بقية هذه الفترة إلى الفاتورة التالية.",
   "SeatPriceConfirm.accept": "أوافق على السعر الأعلى مع كل شخص ينضم",
+  "SeatPriceConfirm.notInApp":
+    "يزيد كل عضو جديد في هذه المجموعة من فاتورتها، لذا لا يمكنك دعوة أعضاء جدد من هذا التطبيق.",
   "ProfileAccount.name": "الاسم",
   "ProfileAccount.notSet": "غير محدد",
   "ProfileAccount.editName": "تعديل<hidden> الاسم</hidden>",

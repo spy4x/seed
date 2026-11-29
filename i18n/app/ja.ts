@@ -1309,6 +1309,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "メンバーが1人増えるごとに年額{price}が加算されるため、あと1人加わるとグループの料金は{now}から{next}になります。今の期間の残りの差額は、次回の請求書で請求されます。",
   "SeatPriceConfirm.accept": "参加者が増えるごとに料金が上がることに同意します",
+  "SeatPriceConfirm.notInApp":
+    "このグループはメンバーが増えるごとに請求額が上がるため、このアプリからは招待できません。",
   "ProfileAccount.name": "名前",
   "ProfileAccount.notSet": "未設定",
   "ProfileAccount.editName": "<hidden>名前を</hidden>編集",

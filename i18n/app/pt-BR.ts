@@ -1490,6 +1490,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "Cada novo membro acrescenta {price} por ano, então mais um membro faz o grupo passar de {now} para {next}. A diferença do resto deste período vem na próxima fatura.",
   "SeatPriceConfirm.accept": "Aceito o preço maior a cada pessoa que entrar",
+  "SeatPriceConfirm.notInApp":
+    "Cada novo membro aumenta a cobrança deste grupo, então não dá para convidar ninguém por este app.",
   "ProfileAccount.name": "Nome",
   "ProfileAccount.notSet": "Não informado",
   "ProfileAccount.editName": "Editar<hidden> nome</hidden>",
