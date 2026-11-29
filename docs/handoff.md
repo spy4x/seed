@@ -52,6 +52,7 @@ apps/worker   Drains outbox_events and announces group changes (pg_notify); swee
               as `worker`, from the API's image.
 apps/android  Capacitor 8 wrapper that opens the hosted SPA (docs/android.md). Its own
               package.json and lockfile, outside the Deno workspace; not in compose.
+apps/ios      The same wrapper for iOS (docs/ios.md), built on macOS with Xcode only.
 
 libs/platform  what the SPA and the admin app share: i18n.ts (the interface language and its
                catalogs) and shortcuts.ts (keyboard shortcuts). Every other primitive comes
