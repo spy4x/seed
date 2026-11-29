@@ -10,7 +10,8 @@ a small S3 server, beside the apps, so a self-hosted product needs no outside se
 another S3 store is a change of settings.
 
 Browsers upload and download with signed URLs. The API signs, the store checks the signature, and
-no file passes through the API. Note attachments, profile pictures and data exports use it.
+no file passes through the API. Note attachments, profile pictures, data exports and blog videos
+(in parts, [blog.md](blog.md#videos)) use it.
 
 The other parts of this guide:
 

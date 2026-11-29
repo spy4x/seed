@@ -149,11 +149,14 @@ export function createPasswordOperations(own: SignInParts): PasswordOperations {
           } else {
             await passwords.changePassword({ ...change, keepSessions: true })
           }
+          const auditedRequest = { ip: request.ip || null, userAgent: request.userAgent || null }
           const revokedTokens = await tx.apiTokens.revoke(
             { userId: user.id },
             "password-change",
-            { ip: request.ip || null, userAgent: request.userAgent || null },
+            auditedRequest,
           )
+          // An operator's blog upload tokens go too: one minted with a stolen session ends here.
+          await tx.blogUploadTokens.revokeAllOf(user.id, "password-change", auditedRequest)
           await unlinkTelegramOf(tx, c, user.id, "password-change")
           return { session, revokedTokens }
         })

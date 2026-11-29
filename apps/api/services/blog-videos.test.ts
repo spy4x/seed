@@ -1,0 +1,355 @@
+import { expect } from "@std/expect"
+import { describe, it } from "@std/testing/bdd"
+import { AuthAuditEventType } from "@domain/identity"
+import { BlogVideoError, type PostVideo, PostVideoKind, PostVideoStatus } from "@domain/blog"
+import type { PostVideoCompleted, PostVideoUpload } from "@server/blog/post-videos.ts"
+import {
+  FILE_URL_SECONDS,
+  type FileFacts,
+  FileRefusal,
+  type FileResult,
+  FILES_OFF_STORE,
+  type FileStore,
+  type StoredPart,
+} from "@server/files/files.ts"
+import { type BlogVideoTarget, createBlogVideos } from "./blog-videos.ts"
+import type { AppDbBase } from "./db-base.ts"
+
+const MIB = 1024 * 1024
+const POST_ID = `0190f5a1-0000-7000-8000-000000000001`
+const TOKEN_ID = `0190f5a1-0000-7000-8000-0000000000aa`
+const OTHER_TOKEN = `0190f5a1-0000-7000-8000-0000000000bb`
+const VIDEO: BlogVideoTarget = { postId: POST_ID, kind: PostVideoKind.VIDEO, tokenId: TOKEN_ID }
+const REQUEST = { ip: `192.0.2.1`, userAgent: `curl/8` }
+/** 20 MiB: parts of 8, 8 and 4 MiB. */
+const SIZE = 20 * MIB
+
+interface Options {
+  posts?: string[]
+  parts?: StoredPart[]
+  checked?: FileResult<FileFacts>
+  failComplete?: boolean
+  failUpsert?: Error
+  failReplace?: Error
+}
+
+/** The service over an in-memory table and a store that records every call. */
+function setup(options: Options = {}) {
+  const posts = new Set(options.posts ?? [POST_ID])
+  const uploads = new Map<string, PostVideoUpload>()
+  const upserts: PostVideoCompleted[] = []
+  const audits: unknown[][] = []
+  const store: string[] = []
+  const errors: string[] = []
+  const keyOf = (postId: string, kind: PostVideoKind) => `${postId}:${kind}`
+  let started = 0
+  const postVideos = {
+    postExists: (postId: string) => Promise.resolve(posts.has(postId)),
+    findUpload: (postId: string, kind: PostVideoKind) =>
+      Promise.resolve(uploads.get(keyOf(postId, kind)) ?? null),
+    replaceUpload: (upload: Omit<PostVideoUpload, `startedAt`>) => {
+      if (options.failReplace) return Promise.reject(options.failReplace)
+      const previous = uploads.get(keyOf(upload.postId, upload.kind)) ?? null
+      uploads.set(keyOf(upload.postId, upload.kind), { ...upload, startedAt: new Date(0) })
+      return Promise.resolve(previous)
+    },
+    takeUpload: (postId: string, kind: PostVideoKind, uploadId: string, tokenId: string) => {
+      const upload = uploads.get(keyOf(postId, kind))
+      if (!upload || upload.uploadId !== uploadId || upload.tokenId !== tokenId) {
+        return Promise.resolve(null)
+      }
+      uploads.delete(keyOf(postId, kind))
+      return Promise.resolve(upload)
+    },
+    upsertCompleted: (video: PostVideoCompleted) => {
+      if (options.failUpsert) return Promise.reject(options.failUpsert)
+      upserts.push(video)
+      return Promise.resolve({ id: `v`, status: PostVideoStatus.DRAFT } as PostVideo)
+    },
+  }
+  const blogUploadTokens = {
+    audit: (...args: unknown[]) => (audits.push(args), Promise.resolve()),
+  }
+  const db = {
+    postVideos,
+    blogUploadTokens,
+    begin: <T>(run: (tx: unknown) => Promise<T>) => run({ postVideos, blogUploadTokens }),
+  } as unknown as AppDbBase
+  const files: FileStore = {
+    ...FILES_OFF_STORE,
+    startMultipart: (key, contentType) => {
+      store.push(`start ${key} ${contentType}`)
+      return Promise.resolve(`upload-${++started}`)
+    },
+    signPart: (key, uploadId, partNumber) => {
+      store.push(`sign ${uploadId} ${partNumber}`)
+      return Promise.resolve(`https://files.example.com/${key}?part=${partNumber}`)
+    },
+    listParts: (_key, uploadId) => {
+      store.push(`list ${uploadId}`)
+      return Promise.resolve(options.parts ?? [])
+    },
+    completeMultipart: (_key, uploadId, parts) => {
+      store.push(`complete ${uploadId} ${parts.map((part) => part.partNumber).join(`,`)}`)
+      return options.failComplete ? Promise.reject(new Error(`store down`)) : Promise.resolve()
+    },
+    abortMultipart: (_key, uploadId) => {
+      store.push(`abort ${uploadId}`)
+      return Promise.resolve()
+    },
+    checkStored: (key, expected) => {
+      store.push(`check ${key.split(`/`).at(-1)?.split(`.`).at(-1)} ${expected.size}`)
+      return Promise.resolve(options.checked ?? { success: true, output: expected })
+    },
+    delete: (key) => {
+      store.push(`delete ${key.split(`.`).at(-1)}`)
+      return Promise.resolve()
+    },
+  }
+  const videos = createBlogVideos({
+    db,
+    files,
+    logError: (message) => errors.push(message),
+  })
+  return { videos, uploads, upserts, audits, store, errors }
+}
+
+/** The code `run` rejects with, or `ok`. */
+async function outcome(run: () => Promise<unknown>): Promise<string> {
+  try {
+    await run()
+    return `ok`
+  } catch (error) {
+    if (error instanceof BlogVideoError) return error.code
+    throw error
+  }
+}
+
+const START = { contentType: `video/mp4`, size: SIZE }
+const FULL: StoredPart[] = [
+  { partNumber: 1, etag: `"a"`, size: 8 * MIB },
+  { partNumber: 2, etag: `"b"`, size: 8 * MIB },
+  { partNumber: 3, etag: `"c"`, size: 4 * MIB },
+]
+
+describe(`starting an upload`, () => {
+  it(`makes the object key on the server, picks 8 MiB parts and keeps one open upload`, async () => {
+    const { videos, uploads, store } = setup()
+    const started = await videos.start(VIDEO, START)
+
+    expect(started).toEqual({ uploadId: `upload-1`, partSize: 8 * MIB, partCount: 3 })
+    const [upload] = [...uploads.values()]
+    expect(upload.objectKey).toMatch(
+      new RegExp(`^blog/videos/${POST_ID}/[0-9a-f-]{36}\\.mp4$`),
+    )
+    expect(upload).toMatchObject({ tokenId: TOKEN_ID, size: SIZE, contentType: `video/mp4` })
+    expect(store).toEqual([`start ${upload.objectKey} video/mp4`])
+  })
+
+  it(`names a webm upload's object .webm`, async () => {
+    const { videos, uploads } = setup()
+    await videos.start(VIDEO, { contentType: `video/webm`, size: 10 })
+
+    expect([...uploads.values()][0].objectKey).toMatch(/\.webm$/)
+  })
+
+  it(`replaces the open upload of the post and kind, and drops the old one's parts in the store`, async () => {
+    const { videos, uploads, store } = setup()
+    await videos.start(VIDEO, START)
+    await videos.start(VIDEO, START)
+
+    expect(uploads.size).toBe(1)
+    expect([...uploads.values()][0].uploadId).toBe(`upload-2`)
+    expect(store.filter((call) => call.startsWith(`abort`))).toEqual([`abort upload-1`])
+  })
+
+  it(`keeps the video's and the Short's uploads apart`, async () => {
+    const { videos, uploads, store } = setup()
+    await videos.start(VIDEO, START)
+    await videos.start({ ...VIDEO, kind: PostVideoKind.SHORT }, START)
+
+    expect(uploads.size).toBe(2)
+    expect(store.filter((call) => call.startsWith(`abort`))).toEqual([])
+  })
+
+  it(`refuses a post that does not exist before the store is asked`, async () => {
+    const { videos, store } = setup({ posts: [] })
+
+    expect(await outcome(() => videos.start(VIDEO, START))).toBe(`POST_NOT_FOUND`)
+    expect(store).toEqual([])
+  })
+
+  it(`refuses a post deleted between the check and the write, and drops the upload it began`, async () => {
+    const gone = Object.assign(new Error(`foreign key`), { code: `23503` })
+    const { videos, store } = setup({ failReplace: gone })
+
+    expect(await outcome(() => videos.start(VIDEO, START))).toBe(`POST_NOT_FOUND`)
+    expect(store.at(-1)).toBe(`abort upload-1`)
+  })
+
+  it(`refuses a type or size before the store is asked`, async () => {
+    const { videos, store } = setup()
+
+    expect(await outcome(() => videos.start(VIDEO, { contentType: `image/png`, size: 1 })))
+      .toBe(`FILE_TYPE`)
+    expect(await outcome(() => videos.start(VIDEO, { contentType: `video/mp4`, size: 3e9 })))
+      .toBe(`FILE_TOO_LARGE`)
+    expect(store).toEqual([])
+  })
+})
+
+describe(`resuming an upload`, () => {
+  it(`lists the parts stored with their size and signs only the others, from 1 to the part count`, async () => {
+    const { videos } = setup({
+      parts: [
+        FULL[0],
+        { partNumber: 2, etag: `"short"`, size: 1 },
+        { partNumber: 4, etag: `"extra"`, size: 8 * MIB },
+      ],
+    })
+    await videos.start(VIDEO, START)
+    const parts = await videos.parts(VIDEO, `upload-1`)
+
+    expect(parts.stored).toEqual([{ partNumber: 1, size: 8 * MIB }])
+    expect(parts.missing.map((part) => part.partNumber)).toEqual([2, 3])
+    expect(parts.missing[0].url).toContain(`part=2`)
+    expect(parts.expiresIn).toBe(FILE_URL_SECONDS)
+    expect(parts.partCount).toBe(3)
+  })
+
+  // One row per upload a caller may not see: who asks, and for which upload id.
+  const NOT_FOUND: { name: string; target: BlogVideoTarget; uploadId: string }[] = [
+    { name: `another token`, target: { ...VIDEO, tokenId: OTHER_TOKEN }, uploadId: `upload-1` },
+    { name: `another upload id`, target: VIDEO, uploadId: `upload-0` },
+    {
+      name: `the other kind`,
+      target: { ...VIDEO, kind: PostVideoKind.SHORT },
+      uploadId: `upload-1`,
+    },
+  ]
+  for (const row of NOT_FOUND) {
+    it(`answers UPLOAD_NOT_FOUND to ${row.name}, for parts, complete and abort, and touches nothing`, async () => {
+      const { videos, uploads, store } = setup({ parts: FULL })
+      await videos.start(VIDEO, START)
+      store.length = 0
+
+      expect(await outcome(() => videos.parts(row.target, row.uploadId))).toBe(`UPLOAD_NOT_FOUND`)
+      expect(await outcome(() => videos.complete(row.target, row.uploadId, REQUEST)))
+        .toBe(`UPLOAD_NOT_FOUND`)
+      expect(await outcome(() => videos.abort(row.target, row.uploadId))).toBe(`UPLOAD_NOT_FOUND`)
+      expect(store).toEqual([])
+      expect(uploads.size).toBe(1)
+    })
+  }
+})
+
+describe(`finishing an upload`, () => {
+  it(`joins parts 1 to the count, checks the object, writes the draft and audits the use`, async () => {
+    const { videos, uploads, upserts, audits, store } = setup({
+      parts: [...FULL, { partNumber: 4, etag: `"extra"`, size: 8 * MIB }],
+    })
+    await videos.start(VIDEO, START)
+    const objectKey = [...uploads.values()][0].objectKey
+    await videos.complete(VIDEO, `upload-1`, REQUEST)
+
+    expect(store.slice(1)).toEqual([
+      `list upload-1`,
+      `complete upload-1 1,2,3`,
+      `check mp4 ${SIZE}`,
+    ])
+    expect(upserts).toEqual([{
+      postId: POST_ID,
+      kind: PostVideoKind.VIDEO,
+      fileKey: objectKey,
+      contentType: `video/mp4`,
+      size: SIZE,
+    }])
+    expect(audits).toEqual([[
+      TOKEN_ID,
+      AuthAuditEventType.BLOG_UPLOAD_TOKEN_USED,
+      `post=${POST_ID} kind=video`,
+      REQUEST,
+    ]])
+    expect(uploads.size).toBe(0)
+  })
+
+  it(`finishes a video and a Short on one post, each written as its own draft`, async () => {
+    const { videos, upserts, uploads } = setup({ parts: FULL })
+    const SHORT: BlogVideoTarget = { ...VIDEO, kind: PostVideoKind.SHORT }
+    await videos.start(VIDEO, START)
+    await videos.start(SHORT, START)
+    const video = await videos.complete(VIDEO, `upload-1`, REQUEST)
+    const short = await videos.complete(SHORT, `upload-2`, REQUEST)
+
+    expect(upserts.map((row) => [row.postId, row.kind])).toEqual([
+      [POST_ID, PostVideoKind.VIDEO],
+      [POST_ID, PostVideoKind.SHORT],
+    ])
+    expect([video, short].map((row) => row.video.status)).toEqual([
+      PostVideoStatus.DRAFT,
+      PostVideoStatus.DRAFT,
+    ])
+    expect(uploads.size).toBe(0)
+  })
+
+  it(`refuses while a part is missing or the wrong size, lists them and keeps the upload`, async () => {
+    const { videos, uploads, store } = setup({
+      parts: [FULL[0], { partNumber: 2, etag: `"x"`, size: 5 }],
+    })
+    await videos.start(VIDEO, START)
+    const error = await videos.complete(VIDEO, `upload-1`, REQUEST).catch((e) => e)
+
+    expect(error).toBeInstanceOf(BlogVideoError)
+    expect(error.code).toBe(`PARTS_MISSING`)
+    expect(error.details).toEqual({ missing: [2, 3] })
+    expect(uploads.size).toBe(1)
+    expect(store.some((call) => call.startsWith(`complete`))).toBe(false)
+  })
+
+  // One row per check the joined object fails: what the store reports, and the refusal.
+  const REFUSED: { refusal: FileRefusal; code: string }[] = [
+    { refusal: FileRefusal.Content, code: `FILE_CONTENT` },
+    { refusal: FileRefusal.Size, code: `FILE_TOO_LARGE` },
+    { refusal: FileRefusal.Type, code: `FILE_TYPE` },
+  ]
+  for (const row of REFUSED) {
+    it(`refuses an object whose check fails with ${row.code}, and writes no row and no audit`, async () => {
+      const { videos, upserts, audits } = setup({
+        parts: FULL,
+        checked: { success: false, error: row.refusal },
+      })
+      await videos.start(VIDEO, START)
+
+      expect(await outcome(() => videos.complete(VIDEO, `upload-1`, REQUEST))).toBe(row.code)
+      expect(upserts).toEqual([])
+      expect(audits).toEqual([])
+    })
+  }
+
+  it(`drops the parts when the store cannot join them`, async () => {
+    const { videos, store } = setup({ parts: FULL, failComplete: true })
+    await videos.start(VIDEO, START)
+
+    await expect(videos.complete(VIDEO, `upload-1`, REQUEST)).rejects.toThrow(`store down`)
+    expect(store.at(-1)).toBe(`abort upload-1`)
+  })
+
+  it(`deletes the joined object when its row cannot be written, so no object outlives its row`, async () => {
+    const { videos, store } = setup({ parts: FULL, failUpsert: new Error(`database down`) })
+    await videos.start(VIDEO, START)
+
+    await expect(videos.complete(VIDEO, `upload-1`, REQUEST)).rejects.toThrow(`database down`)
+    expect(store.at(-1)).toBe(`delete mp4`)
+  })
+})
+
+describe(`aborting an upload`, () => {
+  it(`drops the parts in the store, then the open upload`, async () => {
+    const { videos, uploads, store } = setup()
+    await videos.start(VIDEO, START)
+    await videos.abort(VIDEO, `upload-1`)
+
+    expect(store.at(-1)).toBe(`abort upload-1`)
+    expect(uploads.size).toBe(0)
+  })
+})
