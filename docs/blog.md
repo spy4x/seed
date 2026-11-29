@@ -341,7 +341,8 @@ website does not show them yet.
   type and size, `status` (draft, approved, published) and `cut_version`. `post_video_uploads`
   holds the one upload in progress per post and kind. `blog_upload_tokens` holds the tokens, as
   hashes. Deleting a post deletes its rows and queues their files for deletion; so does a new cut
-  for the file it replaces. The demo's nightly wipe keeps all three tables, like the posts.
+  for the file it replaces. The demo's nightly wipe keeps the videos and the uploads, like the posts,
+  and empties the tokens with the operators who made them.
 - **The caps.** A video is at most 2 GiB and a Short at most 512 MiB, `video/mp4` or `video/webm`.
   The store checks the size and the first bytes once the parts are joined; a file that fails is
   deleted.
