@@ -1,6 +1,8 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import type { NotificationRow } from "@ui/notifications-screen.tsx"
+import { NOTIFICATION_MESSAGES, type NotificationRow } from "@ui/notifications-screen.tsx"
+import { ReadRefused } from "@spy4x/realtime/read-cache"
+import { memoryReads } from "./memory-reads.ts"
 import {
   createNotificationsStore,
   type NotificationDependencies,
@@ -148,7 +150,8 @@ describe("notifications store", () => {
   it("puts a notification back to unread and says why when the server refuses to mark it", async () => {
     const store = createNotificationsStore(dependencies({
       list: () => Promise.resolve({ notifications: [row(1)], nextCursor: null, unreadCount: 1 }),
-      markRead: () => Promise.reject(new Error("Notification not found")),
+      markRead: () =>
+        Promise.reject(new ReadRefused("Notification not found", 404, "NOTIFICATION_NOT_FOUND")),
     }))
     await store.open()
 
@@ -183,5 +186,56 @@ describe("notifications store", () => {
 
     expect(store.notifications.value).toEqual([])
     expect(store.unreadCount.value).toBe(0)
+  })
+
+  it("says the server cannot be reached, not the browser's words, offline with nothing saved", async () => {
+    const store = createNotificationsStore(
+      dependencies({ list: () => Promise.reject(new TypeError("Failed to fetch")) }),
+      memoryReads(),
+    )
+    await store.open()
+
+    expect(store.error.value).toBe("Can't reach the server. Try again.")
+    expect(store.loading.value).toBe(false)
+  })
+
+  it("keeps the list and says the server cannot be reached when the next page fails offline", async () => {
+    const store = createNotificationsStore(
+      dependencies({
+        list: ({ cursor }) =>
+          cursor === null
+            ? Promise.resolve({ notifications: [row(2)], nextCursor: "c", unreadCount: 1 })
+            : Promise.reject(new TypeError("Failed to fetch")),
+      }),
+      memoryReads(),
+    )
+    await store.open()
+
+    await store.loadMore()
+
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["2"])
+    expect(store.error.value).toBe("Can't reach the server. Try again.")
+  })
+
+  it("puts the notifications back and says the server cannot be reached when marking fails offline", async () => {
+    const store = createNotificationsStore(dependencies({
+      list: () => Promise.resolve({ notifications: [row(1)], nextCursor: null, unreadCount: 1 }),
+      markAllRead: () => Promise.reject(new TypeError("Failed to fetch")),
+    }))
+    await store.open()
+
+    await store.markAllRead()
+
+    expect(store.notifications.value[0].readAt).toBeNull()
+    expect(store.error.value).toBe("Can't reach the server. Try again.")
+  })
+
+  it("keeps its own message key when the read fails for another reason", async () => {
+    const store = createNotificationsStore(
+      dependencies({ list: () => Promise.reject(new Error("bug")) }),
+    )
+    await store.open()
+
+    expect(store.error.value).toBe(NOTIFICATION_MESSAGES.load)
   })
 })
