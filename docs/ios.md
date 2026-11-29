@@ -51,8 +51,10 @@ agent, the SPA's root turns `SellingContext` (`libs/ui/selling.ts`) off, and:
   when it offers viewers only;
 - in account deletion, a group held by its plan is named without a link to its Billing tab;
 - the new invitation page shows no per-member price. A group billed per member needs that
-  confirmation, so the server refuses an invitation made in the app with the usual message, and the
-  owner invites on the website.
+  confirmation, so in such a group the page says up front, with no price and no link, that new
+  members add to the bill and cannot be invited in the app. The server still refuses a create
+  without the confirmation; the refusal moves focus to that notice and marks no field. The owner
+  invites on the website.
 
 Without the marker the SPA is unchanged, and the admin panel is not in the app.
 
