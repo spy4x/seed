@@ -1995,6 +1995,8 @@ export default {
   "AdminPreferences.clockFromFormat": "Wie im Regionalformat der Person",
   "AdminPreferences.clock12": "12 Stunden",
   "AdminPreferences.clock24": "24 Stunden",
+  "AdminPreferences.firstDay": "Erster Wochentag",
+  "AdminPreferences.firstDayFromFormat": "Wie im Regionalformat der Person",
   "AdminPreferences.changed": "Geändert",
   "AdminPreferences.never": "Nie",
   "AdminSearch.find": "Schnellsuche",

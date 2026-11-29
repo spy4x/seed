@@ -2228,6 +2228,8 @@ export default {
   "AdminPreferences.clockFromFormat": "حسب تنسيق منطقته",
   "AdminPreferences.clock12": "12 ساعة",
   "AdminPreferences.clock24": "24 ساعة",
+  "AdminPreferences.firstDay": "أول يوم في الأسبوع",
+  "AdminPreferences.firstDayFromFormat": "حسب تنسيق منطقته",
   "AdminPreferences.changed": "آخر تغيير",
   "AdminPreferences.never": "لم يتغير",
   "AdminSearch.find": "بحث سريع",

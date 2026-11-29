@@ -1217,6 +1217,8 @@ Preferences.example	d086d4a2d930e9f2
 Preferences.failedInvalid	68247c980e53671f
 Preferences.failedNetwork	81a88ed157fc0257
 Preferences.failedOffline	6acff2a85b0dbe01
+Preferences.firstDay	59e1621c5226e0de
+Preferences.firstDayFromFormat	f156c2fef8fdef93
 Preferences.formats	9f01769a42786d6b
 Preferences.formatsEmpty	4367519347063a56
 Preferences.formatsHint	5f7bbd21fbb5f2c0

@@ -1856,6 +1856,8 @@ export default {
   "AdminPreferences.clockFromFormat": "地域の表示形式に合わせる",
   "AdminPreferences.clock12": "12時間制",
   "AdminPreferences.clock24": "24時間制",
+  "AdminPreferences.firstDay": "週の始まり",
+  "AdminPreferences.firstDayFromFormat": "地域の表示形式に合わせる",
   "AdminPreferences.changed": "変更日",
   "AdminPreferences.never": "なし",
   "AdminSearch.find": "クイック検索",

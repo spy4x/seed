@@ -2122,6 +2122,8 @@ export default {
   "AdminPreferences.clockFromFormat": "Как в формате региона",
   "AdminPreferences.clock12": "12-часовой",
   "AdminPreferences.clock24": "24-часовой",
+  "AdminPreferences.firstDay": "Первый день недели",
+  "AdminPreferences.firstDayFromFormat": "Как в формате региона",
   "AdminPreferences.changed": "Изменено",
   "AdminPreferences.never": "Ни разу",
   "AdminSearch.find": "Быстрый поиск",

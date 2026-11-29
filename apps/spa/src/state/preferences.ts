@@ -17,7 +17,7 @@ import { themeStore } from "./theme.ts"
 export const PREFERENCES_UPDATED_ELSEWHERE = `Preferences updated from another device.`
 
 /** The fields the "Language and region" dialog saves together. */
-export type RegionDraft = Pick<Preferences, `locale` | `timeZone` | `hourCycle`>
+export type RegionDraft = Pick<Preferences, `locale` | `timeZone` | `hourCycle` | `firstDay`>
 
 /**
  * What a save from the dialog came to. `offline`: the device has no connection, so nothing was
@@ -51,7 +51,8 @@ export interface PreferencesDependencies {
 }
 
 /**
- * The person's display preferences: theme, region format, time zone and clock, kept on the
+ * The person's display preferences: theme, region format, time zone, clock and first day of the
+ * week, kept on the
  * server and followed by every device. preact-components' settings store holds the record and
  * saves optimistically; the theme store keeps its own copy for the paint before sign-in and syncs
  * through it. {@link format} is the one formatter every screen reads.

@@ -1636,6 +1636,8 @@ export default {
   "Preferences.clockFromFormat": "حسب التنسيق ({clock})",
   "Preferences.clock12": "12 ساعة",
   "Preferences.clock24": "24 ساعة",
+  "Preferences.firstDay": "أول يوم في الأسبوع",
+  "Preferences.firstDayFromFormat": "حسب التنسيق ({day})",
   "Preferences.deviceZone": "هذا الجهاز على توقيت {city} ({offset}).",
   "Preferences.useZone": "استخدام توقيت {city}",
   "Preferences.keepZone": "الإبقاء على توقيت {city}",

@@ -2075,6 +2075,8 @@ export default {
   "AdminPreferences.clockFromFormat": "Selon son format régional",
   "AdminPreferences.clock12": "12 heures",
   "AdminPreferences.clock24": "24 heures",
+  "AdminPreferences.firstDay": "Premier jour de la semaine",
+  "AdminPreferences.firstDayFromFormat": "Selon son format régional",
   "AdminPreferences.changed": "Modifié",
   "AdminPreferences.never": "Jamais",
   "AdminSearch.find": "Recherche rapide",
