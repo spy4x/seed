@@ -257,8 +257,9 @@ function columns(
             <Button
               variant="ghost"
               size="sm"
-              // 44 px tall on a phone, the touch target of the house accessibility rules.
-              class="max-sm:min-h-11"
+              // At least 44 × 44 px on a phone, the touch target of the house accessibility rules,
+              // even when the label is one short word (Arabic "إلغاء").
+              class="max-sm:min-h-11 max-sm:min-w-11"
               data-e2e={`admin-upload-token-revoke-${token.id}`}
               aria-label={t.t(`AdminApiTokens.revokeLabel`, { name: token.name })}
               onClick={() => onAsk(token)}
