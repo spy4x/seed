@@ -10,6 +10,7 @@ import { act } from "preact/test-utils"
 import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
 import { GroupPage } from "./GroupEditorView.tsx"
+import { configureSelling } from "../ios-app.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = { document: globalThis.document, window: globalThis.window }
@@ -26,6 +27,7 @@ afterAll(async () => {
 let root: HTMLElement | null = null
 
 afterEach(async () => {
+  configureSelling()
   if (root) await act(() => render(null, root!))
   document.body.innerHTML = ""
   root = null
@@ -57,5 +59,12 @@ describe("GroupPage", () => {
 
   it("opens an address with an unknown last part on the General tab, in its place", async () => {
     expect(await open("nonsense")).toEqual([`/groups/${groupId}`])
+  })
+
+  it("opens the Billing tab's and the old plans page's addresses on the General tab inside the iOS app", async () => {
+    configureSelling(false)
+    expect(await open("billing")).toEqual([`/groups/${groupId}`])
+    await act(() => render(null, root!))
+    expect(await open("pricing")).toEqual([`/groups/${groupId}`])
   })
 })

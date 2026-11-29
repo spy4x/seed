@@ -54,6 +54,7 @@ import { GroupsScreen, type GroupsScreenProps, NEW_GROUP_PATH } from "./groups-s
 import { InvitationNewScreen } from "./invitation-new-screen.tsx"
 import appEn from "@i18n/app/en.ts"
 import { PlanRefusalNotice } from "./plan-refusal.tsx"
+import { SellingContext } from "./selling.ts"
 import { GROUP_PATHS, SCREEN_PATHS } from "./progressive.tsx"
 import type { MessageValues } from "@spy4x/platform/universal/i18n"
 import { englishLeft, PSEUDO, ZONE_LABEL } from "./i18n-testing.ts"
@@ -1078,6 +1079,20 @@ describe("GroupEditorScreen tabs", () => {
     expect(has("a[data-e2e=group-member-count]")).toBe(false)
     expect(find("[data-e2e=group-member-count]").textContent).toBe("2 members")
   })
+
+  it("leaves the Billing tab and the member count's link out where the screens may not sell", async () => {
+    const selling = (on: boolean) => (
+      <SellingContext.Provider value={on}>
+        <GroupEditorScreen {...defaults} />
+      </SellingContext.Provider>
+    )
+    await mount(selling(true))
+    expect(tabs()).toEqual(["General", "Members", "Billing", "Activity"])
+    await rerender(selling(false))
+    expect(tabs()).toEqual(["General", "Members", "Activity"])
+    expect(has("a[data-e2e=group-member-count]")).toBe(false)
+    expect(find("[data-e2e=group-member-count]").textContent).toBe("2 members")
+  })
 })
 
 describe("groupMenuActions", () => {
@@ -1315,6 +1330,36 @@ describe("PlanRefusalNotice", () => {
     expect(find("[data-e2e=plan-refusal-ask-owner]").textContent)
       .toContain("Ask the group's owner to upgrade the plan.")
   })
+
+  it("gives no link and no ask where the screens may not sell, only what the plan allows", async () => {
+    for (const canUpgrade of [true, false]) {
+      await mount(
+        <SellingContext.Provider value={false}>
+          <PlanRefusalNotice groupId={groupId} refusal={{ ...refusal, canUpgrade }} />
+        </SellingContext.Provider>,
+      )
+      expect(has("[data-e2e=plan-refusal] a")).toBe(false)
+      expect(has("[data-e2e=plan-refusal-ask-owner]")).toBe(false)
+      expect(root!.textContent).not.toContain("upgrade")
+      expect(root!.textContent).toContain("Its plan allows up to 3 members.")
+      await act(() => render(null, root!))
+    }
+  })
+
+  it("says only the title of a plan that allows nothing where the screens may not sell", async () => {
+    const none = { ...refusal, limit: 0 }
+    const notice = (on: boolean) => (
+      <SellingContext.Provider value={on}>
+        <PlanRefusalNotice groupId={groupId} refusal={none} />
+      </SellingContext.Provider>
+    )
+    await mount(notice(true))
+    expect(root!.textContent).toContain(appEn["PlanRefusalNotice.noPlanText"])
+    await rerender(notice(false))
+    expect(root!.textContent).not.toContain(appEn["PlanRefusalNotice.noPlanText"])
+    expect(root!.textContent).toBe(appEn["PlanRefusalNotice.noPlanTitleUnnamed"])
+    expect(has("[data-e2e=plan-refusal] a")).toBe(false)
+  })
 })
 
 describe("InviteForm", () => {
@@ -1340,6 +1385,16 @@ describe("InviteForm", () => {
     expect(texts("[data-e2e=invitation-role] option")).toEqual(["Viewer"])
     expect(root!.textContent).toContain(appEn["GroupInvitations.viewersOnly"])
     expect(drafts.calls).toEqual([[{ ...EMPTY_INVITATION_DRAFT, role: GroupRole.VIEWER }]])
+  })
+
+  it("offers viewers only without asking for a paid plan where the screens may not sell", async () => {
+    await mount(
+      <SellingContext.Provider value={false}>
+        <InviteForm {...defaults} memberRoles={false} />
+      </SellingContext.Provider>,
+    )
+    expect(texts("[data-e2e=invitation-role] option")).toEqual(["Viewer"])
+    expect(root!.textContent).not.toContain(appEn["GroupInvitations.viewersOnly"])
   })
 
   it("moves the role to one the plan allows again when the app resets its draft to the default", async () => {
@@ -1972,6 +2027,19 @@ describe("GroupEditorScreen form", () => {
     )
     expect(has("[data-e2e=group-trial]")).toBe(false)
     await rerender(<GroupEditorScreen {...creating} />)
+    expect(has("[data-e2e=group-trial]")).toBe(false)
+  })
+
+  it("says nothing about the trial on the create page where the screens may not sell", async () => {
+    const trial = { enabled: true, used: false, groupId: null, days: 14 }
+    const selling = (on: boolean) => (
+      <SellingContext.Provider value={on}>
+        <GroupEditorScreen {...creating} trial={trial} />
+      </SellingContext.Provider>
+    )
+    await mount(selling(true))
+    expect(has("[data-e2e=group-trial]")).toBe(true)
+    await rerender(selling(false))
     expect(has("[data-e2e=group-trial]")).toBe(false)
   })
 

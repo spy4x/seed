@@ -15,6 +15,7 @@ import { groupsStore } from "../state/groups.ts"
 import { invitationsStore } from "../state/invitations.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { isSpaPath } from "./spa-paths.ts"
+import { sellingOn } from "../ios-app.ts"
 
 const network = createOnlineStatus()
 
@@ -52,9 +53,12 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   const createFailure = invites.createError.value
   const current = billingStore.current.value
   const billing = current?.groupId === groupId ? current.billing : null
+  // The iOS app sells nothing, so it shows no per-member price: the server then refuses a create in a
+  // per-seat group, and the owner invites on the website.
+  const seatPrice = sellingOn() ? billing?.seatPrice : null
   // A create refused for want of the price confirmation shows its message at the confirmation, when
-  // the confirmation is on screen; until the billing is read, it shows under the form.
-  const seatRefused = !!billing?.seatPrice &&
+  // the confirmation is on screen; otherwise, it shows under the form.
+  const seatRefused = !!seatPrice &&
     createFailure?.code === ("SEAT_PRICE_NOT_ACCEPTED" satisfies InvitationErrorCode)
   // The creator's own address is not verified: no field of the form can fix that, so the message
   // stands above the buttons, with the way to the profile, rather than at the invitee's address.
@@ -102,9 +106,9 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
           if (offline) return
           void invites.create()
         }}
-        seatPrice={billing?.seatPrice && (
+        seatPrice={seatPrice && (
           <SeatPriceConfirm
-            seatPrice={billing.seatPrice}
+            seatPrice={seatPrice}
             checked={invites.acceptSeatPrice.value}
             onChange={(checked) => (invites.acceptSeatPrice.value = checked)}
             error={seatRefused ? createFailure.message : null}

@@ -21,6 +21,7 @@ import { groupsStore } from "../state/groups.ts"
 import { invitationsStore } from "../state/invitations.ts"
 import { sessionState } from "../state/session.ts"
 import { InvitationNewView } from "./InvitationNewView.tsx"
+import { configureSelling } from "../ios-app.ts"
 
 const known = {
   id: "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111001",
@@ -51,6 +52,7 @@ describe("InvitationNewView", () => {
     groupsStore.reset()
     billingStore.reset()
     invitationsStore.reset()
+    configureSelling()
   })
 
   it("is a page titled New invitation for the group, with a form that creates the invitation", () => {
@@ -210,6 +212,42 @@ describe("InvitationNewView", () => {
 
     expect(html).not.toContain(`name="acceptSeatPrice"`)
     expect(html).toContain("Confirm the higher price")
+  })
+
+  it("shows no per-member price inside the iOS app, and the price refusal under the form", () => {
+    groupsStore.groups.value = [{ ...known, role: GroupRole.OWNER }]
+    billingStore.current.value = {
+      groupId: known.id,
+      billing: {
+        enabled: true,
+        planId: PRO_PLAN_ID,
+        status: 2,
+        currentPeriodEnd: null,
+        cancelAtPeriodEnd: false,
+        canManage: true,
+        subscribed: true,
+        hasCustomer: true,
+        trialEnd: null,
+        notice: null,
+        seatPrice: { seats: 2, amount: 900, currency: "EUR", period: BillingPeriod.Monthly },
+        period: BillingPeriod.Monthly,
+      },
+    }
+    invitationsStore.createError.value = {
+      message: "Confirm the higher price",
+      code: "SEAT_PRICE_NOT_ACCEPTED",
+      plan: null,
+    }
+    const selling = renderInvite(GroupRole.OWNER)
+    configureSelling(false)
+    const ios = renderInvite(GroupRole.OWNER)
+
+    expect(selling).toContain(`name="acceptSeatPrice"`)
+    expect(ios).not.toContain(`name="acceptSeatPrice"`)
+    expect(ios).not.toContain(`data-e2e="seat-price`)
+    expect(ios).not.toContain(`id="invitation-seat-price-error"`)
+    expect(ios.match(/Confirm the higher price/g)).toHaveLength(1)
+    expect(ios).toContain(`data-e2e="invitation-create"`)
   })
 })
 
