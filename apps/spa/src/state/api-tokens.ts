@@ -12,7 +12,7 @@ import {
 import type { ApiTokenFormValues } from "@ui/api-token-new-screen.tsx"
 import { API_TOKEN_MESSAGES } from "@ui/api-tokens.tsx"
 import { apiFetch } from "./api.ts"
-import { apiErrorText, refusedField } from "../i18n.ts"
+import { apiErrorText, failureText, refusedField } from "../i18n.ts"
 import { type LocalReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
@@ -139,9 +139,10 @@ export function createApiTokensStore(
       show(answer.value, answer.fresh ? null : answer.savedAt)
       errors.value = { ...errors.value, list: null }
     } catch (cause) {
-      if (!(cause instanceof ReadRefused)) throw cause
       if (read !== reads) return
-      errors.value = { ...errors.value, list: String(cause.failure) || API_TOKENS_FAILURE }
+      // An unreachable server with no copy on the device lands here too, so the list says so
+      // instead of loading for ever.
+      errors.value = { ...errors.value, list: failureText(cause, API_TOKENS_FAILURE) }
     }
   }
 
