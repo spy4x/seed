@@ -28,12 +28,33 @@ Two settings make the app work offline:
   [Capacitor's config docs](https://capacitorjs.com/docs/config) ask; WebKit takes at most ten.
   `ios.limitsNavigationsToAppBoundDomains` in `capacitor.config.json` turns the restriction on.
 - **The user-agent marker.** `ios.appendUserAgent` adds `SeedApp-iOS` to the webview's user agent.
-  The SPA reads it to hide prices and checkout inside the app
-  ([#1189](https://github.com/spy4x/seed/issues/1189)), since the App Store refuses an app that
-  sells outside Apple's in-app purchase. Keep the marker as it is: the SPA looks for that string.
+  The SPA reads it once (`apps/spa/src/ios-app.ts`) to sell nothing inside the app, as the next
+  section says. Keep the marker as it is: the SPA looks for that string.
 
-`tests/ios-app.test.ts` checks both settings, and that the iOS and Android apps open the same
+`tests/ios-app.test.ts` checks these settings, and that the iOS and Android apps open the same
 address under the same id and name.
+
+## The app sells nothing
+
+The App Store refuses an app that sells a digital subscription outside Apple's in-app purchase, or
+points people to such a purchase (App Review guideline 3.1.1). So the iOS app sells nothing: people
+subscribe on the website and sign in to the app with their account. With the marker in the user
+agent, the SPA's root turns `SellingContext` (`libs/ui/selling.ts`) off, and:
+
+- the group page has no Billing tab, and its member count is no longer a link to it;
+- `/groups/:id/billing` and `/groups/:id/pricing` open the group's General tab instead;
+- the home page never sends a new owner to the Billing tab, and the overview shows no "Choose a
+  plan" notice;
+- a plan refusal says only what the plan allows: no "Open the Billing tab" button, no "Ask the
+  owner to upgrade", and no "Choose a plan" under a plan that allows nothing;
+- the create page says nothing about a trial, and the invitation form does not ask for a paid plan
+  when it offers viewers only;
+- in account deletion, a group held by its plan is named without a link to its Billing tab;
+- the new invitation page shows no per-member price. A group billed per member needs that
+  confirmation, so the server refuses an invitation made in the app with the usual message, and the
+  owner invites on the website.
+
+Without the marker the SPA is unchanged, and the admin panel is not in the app.
 
 ## Build for the simulator
 
@@ -100,9 +121,8 @@ deletes the account after a grace period of 7 days (`ACCOUNT_DELETION_GRACE_DAYS
 - **Offline is what the SPA's service worker already keeps.** The first start needs the network;
   after that the app opens what the hosted SPA cached ([Offline in the SPA](offline.md)).
 - **No push notifications.** The app shows the SPA's live updates while it is open.
-- **The app must sell nothing.** The SPA's billing screens show prices and start a checkout, which
-  the App Store refuses outside in-app purchase. Until the SPA hides them on the `SeedApp-iOS` marker
-  ([#1189](https://github.com/spy4x/seed/issues/1189)), do not submit the app for review.
+- **No subscribing in the app.** People subscribe on the website ([The app sells nothing](#the-app-sells-nothing)),
+  and an owner of a group billed per member invites there too.
 - **Apple may refuse a wrapper.** App Review guideline 4.2, "Minimum Functionality", rejects apps
   that are little more than a website. If it refuses this one, the next step is to ship the SPA's
   files inside the app, which needs sign-in without cookies first
