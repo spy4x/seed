@@ -139,6 +139,12 @@ export const GROUPS: TestGroup[] = [
     ],
   },
   {
+    flags: [
+      `--allow-read=apps/android/capacitor.config.json,apps/ios/capacitor.config.json,apps/ios/ios/App/App/Info.plist`,
+    ],
+    paths: [`tests/ios-app.test.ts`],
+  },
+  {
     flags: [`--allow-read=libs/server/db/migrations`],
     paths: [`tests/migration-names.test.ts`],
   },
