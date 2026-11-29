@@ -6,6 +6,7 @@ import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { DataTable, type DataTableColumn } from "@spy4x/preact-ui/data-table"
+import { DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Link } from "@spy4x/preact-ui/link"
@@ -31,6 +32,9 @@ import { useAdminText } from "./i18n.ts"
 
 /** The page's address in the admin app. */
 export const ADMIN_API_TOKENS_PATH = "/api-tokens"
+
+/** The blog upload tokens page (`admin-blog-upload-tokens.tsx`), reached from this page's menu. */
+export const ADMIN_BLOG_UPLOAD_TOKENS_PATH = "/api-tokens/upload"
 
 /** What each state is called, on its chip and its badge. */
 const STATE_LABELS: Record<AdminApiTokenState, string> = {
@@ -119,6 +123,16 @@ export function AdminApiTokensScreen(props: AdminApiTokensScreenProps): JSX.Elem
         title={t.t(`AdminApiTokens.title`)}
         subtitle={t.t(`AdminApiTokens.subtitle`)}
         titleDataE2E="admin-api-tokens-title"
+        menuDataE2E="admin-api-tokens-menu"
+        menu={
+          <DropdownItem
+            href={ADMIN_BLOG_UPLOAD_TOKENS_PATH}
+            navigate={props.navigate}
+            dataE2E="admin-api-tokens-upload"
+          >
+            {t.t(`AdminBlogUploadTokens.title`)}
+          </DropdownItem>
+        }
       />
       <div
         class="flex flex-wrap items-center gap-2 rounded-xl border border-subtle bg-surface p-4"
@@ -323,7 +337,7 @@ export function tokenColumns(
  * cancel, or a refusal that keeps the dialog open, leaves focus where the dialog puts it.
  */
 export function useFocusAfterConfirm(
-  confirm: AdminTokensConfirmState,
+  confirm: Pick<AdminTokensConfirmState, "error" | "pending"> & { target: unknown },
   target: RefObject<HTMLElement>,
 ): void {
   const wasPending = useRef(false)
