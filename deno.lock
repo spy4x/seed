@@ -13,41 +13,48 @@
     "jsr:@spy4x/billing@1.127.0": "1.127.0",
     "jsr:@spy4x/email@1.127.0": "1.127.0",
     "jsr:@spy4x/email@^1.127.0": "1.127.0",
-    "jsr:@spy4x/email@^1.132.0": "1.132.0",
+    "jsr:@spy4x/email@^1.132.0": "1.132.2",
+    "jsr:@spy4x/email@^1.132.2": "1.132.2",
     "jsr:@spy4x/integrations@1.127.0": "1.127.0",
     "jsr:@spy4x/integrations@^1.127.0": "1.127.0",
     "jsr:@spy4x/net@1.127.0": "1.127.0",
-    "jsr:@spy4x/net@^1.127.0": "1.132.0",
-    "jsr:@spy4x/net@^1.132.0": "1.132.0",
+    "jsr:@spy4x/net@^1.127.0": "1.132.2",
+    "jsr:@spy4x/net@^1.132.0": "1.132.2",
+    "jsr:@spy4x/net@^1.132.2": "1.132.2",
     "jsr:@spy4x/platform@1.127.0": "1.127.0",
-    "jsr:@spy4x/platform@^1.126.0": "1.132.0",
-    "jsr:@spy4x/platform@^1.127.0": "1.132.0",
-    "jsr:@spy4x/platform@^1.132.0": "1.132.0",
+    "jsr:@spy4x/platform@^1.126.0": "1.132.2",
+    "jsr:@spy4x/platform@^1.127.0": "1.132.2",
+    "jsr:@spy4x/platform@^1.132.0": "1.132.2",
     "jsr:@spy4x/preact-charts@16.7.0": "16.7.0",
-    "jsr:@spy4x/preact-cn@^16.7.0": "16.10.0",
+    "jsr:@spy4x/preact-cn@^16.11.0": "16.11.0",
+    "jsr:@spy4x/preact-cn@^16.7.0": "16.11.0",
     "jsr:@spy4x/preact-icons@16.7.0": "16.7.0",
-    "jsr:@spy4x/preact-icons@^16.7.0": "16.7.0",
-    "jsr:@spy4x/preact-playwright@^16.7.0": "16.10.0",
+    "jsr:@spy4x/preact-icons@^16.11.0": "16.11.0",
+    "jsr:@spy4x/preact-icons@^16.7.0": "16.11.0",
+    "jsr:@spy4x/preact-playwright@^16.7.0": "16.11.0",
     "jsr:@spy4x/preact-server@16.7.0": "16.7.0",
     "jsr:@spy4x/preact-signals@16.7.0": "16.7.0",
     "jsr:@spy4x/preact-system@16.7.0": "16.7.0",
     "jsr:@spy4x/preact-theme@16.0.0": "16.0.0",
     "jsr:@spy4x/preact-theme@16.7.0": "16.7.0",
+    "jsr:@spy4x/preact-theme@^16.11.0": "16.11.0",
     "jsr:@spy4x/preact-theme@^16.7.0": "16.7.0",
-    "jsr:@spy4x/preact-ui@16.7.0": "16.7.0",
-    "jsr:@spy4x/preact-ui@^16.7.0": "16.7.0",
+    "jsr:@spy4x/preact-ui@16.11.0": "16.11.0",
+    "jsr:@spy4x/preact-ui@^16.7.0": "16.11.0",
     "jsr:@spy4x/realtime@1.127.0": "1.127.0",
     "jsr:@spy4x/search@1.127.0": "1.127.0",
     "jsr:@spy4x/search@^1.126.0": "1.127.0",
     "jsr:@spy4x/server@1.132.0": "1.132.0",
     "jsr:@spy4x/time@1.127.0": "1.127.0",
-    "jsr:@spy4x/time@^1.126.0": "1.132.0",
+    "jsr:@spy4x/time@^1.126.0": "1.132.2",
     "jsr:@spy4x/time@^1.127.0": "1.127.0",
-    "jsr:@spy4x/time@^1.132.0": "1.132.0",
+    "jsr:@spy4x/time@^1.132.0": "1.132.2",
+    "jsr:@spy4x/time@^1.132.2": "1.132.2",
     "jsr:@spy4x/validation@1.127.0": "1.127.0",
-    "jsr:@spy4x/validation@^1.126.0": "1.132.0",
-    "jsr:@spy4x/validation@^1.127.0": "1.132.0",
-    "jsr:@spy4x/validation@^1.132.0": "1.132.0",
+    "jsr:@spy4x/validation@^1.126.0": "1.132.2",
+    "jsr:@spy4x/validation@^1.127.0": "1.132.2",
+    "jsr:@spy4x/validation@^1.132.0": "1.132.2",
+    "jsr:@spy4x/validation@^1.132.2": "1.132.2",
     "jsr:@std/assert@^1.0.14": "1.0.19",
     "jsr:@std/assert@^1.0.15": "1.0.19",
     "jsr:@std/assert@~0.222.1": "0.222.1",
@@ -216,10 +223,10 @@
         "npm:nodemailer"
       ]
     },
-    "@spy4x/email@1.132.0": {
-      "integrity": "c2148b519bc649b0c0aca7c47efa20960b678e17af111c62f60f4f3621f9ccba",
+    "@spy4x/email@1.132.2": {
+      "integrity": "1921bafc841d800f507c8a52d80d0215ed79b066cc7bab88064e2661902c1549",
       "dependencies": [
-        "jsr:@spy4x/time@^1.132.0"
+        "jsr:@spy4x/time@^1.132.2"
       ]
     },
     "@spy4x/integrations@1.127.0": {
@@ -236,8 +243,8 @@
     "@spy4x/net@1.127.0": {
       "integrity": "43c6675d73f0c8ca7ec22f6bb892c3f06432d3fb6e921ee6206fd5cb427b04c7"
     },
-    "@spy4x/net@1.132.0": {
-      "integrity": "2aa7f26d9fbb5eab2e3e9c0cc4bdd92fdefb3b37e406cd40434008f6bf84eb73"
+    "@spy4x/net@1.132.2": {
+      "integrity": "2cf7cb994344d63e972cea9765be2267f80f1e1af520d69a4958fe2de73c11c3"
     },
     "@spy4x/platform@1.127.0": {
       "integrity": "b7d63ef839cdabcf8c80fdf17bf1f519b6807741006ad743ba77277b2ec997a5",
@@ -258,14 +265,14 @@
         "npm:ws"
       ]
     },
-    "@spy4x/platform@1.132.0": {
-      "integrity": "ea59726cab7aaead2571a149d008bb8ce3036e226ead3b4338c6afd7e053963f",
+    "@spy4x/platform@1.132.2": {
+      "integrity": "0e336a90c06a99dff67cc4dc823e5420912208eb5d5a3eeb52bdf2a6708b16ce",
       "dependencies": [
         "jsr:@hono/hono",
-        "jsr:@spy4x/email@^1.132.0",
-        "jsr:@spy4x/net@^1.132.0",
-        "jsr:@spy4x/time@^1.132.0",
-        "jsr:@spy4x/validation@^1.132.0",
+        "jsr:@spy4x/email@^1.132.2",
+        "jsr:@spy4x/net@^1.132.2",
+        "jsr:@spy4x/time@^1.132.2",
+        "jsr:@spy4x/validation@^1.132.2",
         "jsr:@std/crypto",
         "jsr:@std/encoding@1.0.11",
         "jsr:@std/path@1.1.6",
@@ -278,7 +285,7 @@
       "integrity": "b34148c021ce8ad8295f92a092bf887dff54f5ba504e26558d38ac4458e4a03e",
       "dependencies": [
         "jsr:@spy4x/platform@^1.126.0",
-        "jsr:@spy4x/preact-cn",
+        "jsr:@spy4x/preact-cn@^16.7.0",
         "jsr:@spy4x/preact-icons@^16.7.0",
         "jsr:@spy4x/preact-ui@^16.7.0",
         "jsr:@spy4x/time@^1.126.0",
@@ -287,8 +294,8 @@
         "npm:tailwind-merge"
       ]
     },
-    "@spy4x/preact-cn@16.10.0": {
-      "integrity": "10ee1d9455cda6c1f8a7f5156145a125971bb76be9fce08c8c9b067ddd1bae27",
+    "@spy4x/preact-cn@16.11.0": {
+      "integrity": "afa41e4f5b8ef1baf0abdaaa4fb320cddc9c2f79b8008268288aedb666a964b4",
       "dependencies": [
         "npm:tailwind-merge"
       ]
@@ -299,8 +306,14 @@
         "npm:preact@^10.29.8"
       ]
     },
-    "@spy4x/preact-playwright@16.10.0": {
-      "integrity": "c93e9ca25466e7d719d2443a816e0d8a6524950e92f2d3421592532c9dff8ac3"
+    "@spy4x/preact-icons@16.11.0": {
+      "integrity": "36c7614d2d6bb685761db603c4025e3aa013343f56b061eac31e4a76c535781e",
+      "dependencies": [
+        "npm:preact@^10.29.8"
+      ]
+    },
+    "@spy4x/preact-playwright@16.11.0": {
+      "integrity": "78895782bd35d88cdfaefb564a9c298e68de84b058cc2f4e7f546ceb3cc4c1f2"
     },
     "@spy4x/preact-server@16.7.0": {
       "integrity": "e576cf3e154b4717ac7fc34e3098a5124309909b602e515a13118fd6465b766b",
@@ -330,7 +343,7 @@
       "integrity": "bc6977f1e2db9bf3bd48983bdf08e9bb7a8c95f3c0d40be39f82a4bbd62345c7",
       "dependencies": [
         "jsr:@spy4x/platform@^1.126.0",
-        "jsr:@spy4x/preact-cn",
+        "jsr:@spy4x/preact-cn@^16.7.0",
         "jsr:@spy4x/preact-icons@^16.7.0",
         "jsr:@spy4x/preact-playwright",
         "jsr:@spy4x/preact-theme@^16.7.0",
@@ -351,13 +364,20 @@
         "jsr:@std/semver"
       ]
     },
-    "@spy4x/preact-ui@16.7.0": {
-      "integrity": "37d52226697bb9fa02c26e7234c00ec88947bf84e3647daa00932509fcbd25d2",
+    "@spy4x/preact-theme@16.11.0": {
+      "integrity": "a4966169f4d277a1963a1c7c197a063a1964102af8b59ff1d11d8688fe3500ea",
       "dependencies": [
         "jsr:@spy4x/platform@^1.126.0",
-        "jsr:@spy4x/preact-cn",
-        "jsr:@spy4x/preact-icons@^16.7.0",
-        "jsr:@spy4x/preact-theme@^16.7.0",
+        "jsr:@std/path@1.1.6"
+      ]
+    },
+    "@spy4x/preact-ui@16.11.0": {
+      "integrity": "e78232a4933dcaf13d8718695ece6b9aa482cbeb641fbece0bc69e782861ea75",
+      "dependencies": [
+        "jsr:@spy4x/platform@^1.126.0",
+        "jsr:@spy4x/preact-cn@^16.11.0",
+        "jsr:@spy4x/preact-icons@^16.11.0",
+        "jsr:@spy4x/preact-theme@^16.11.0",
         "jsr:@spy4x/search@^1.126.0",
         "jsr:@spy4x/time@^1.126.0",
         "npm:@preact/signals@^2.5.1",
@@ -406,8 +426,8 @@
     "@spy4x/time@1.127.0": {
       "integrity": "35f2da5bfbadcf081a4dae0d0894a4364e655eefa9b35fd2597cfcb02e094c53"
     },
-    "@spy4x/time@1.132.0": {
-      "integrity": "61665d567a842b8d81cfd66cb8c2662e956375bea8968f549447a9650707f70e"
+    "@spy4x/time@1.132.2": {
+      "integrity": "9f8b7c8a455cca84259a2a7fd617b9d30fe4b1407d26d3c21ef8c8ad1fed9032"
     },
     "@spy4x/validation@1.127.0": {
       "integrity": "286f87d93b1c752b0243c699a69b500cf14c7f377a99a9ae43d2983c321c103d",
@@ -415,8 +435,8 @@
         "npm:arktype"
       ]
     },
-    "@spy4x/validation@1.132.0": {
-      "integrity": "60ab9da55cd91db10ed0173a8aeed38b6ee9eaa6938732d12e95020b3d9dfb64",
+    "@spy4x/validation@1.132.2": {
+      "integrity": "fbaa3207fa56410e19dda69a7b9486b67525738e5cebd0835acdb3d422864087",
       "dependencies": [
         "npm:arktype"
       ]
@@ -2501,7 +2521,7 @@
       "jsr:@spy4x/preact-signals@16.7.0",
       "jsr:@spy4x/preact-system@16.7.0",
       "jsr:@spy4x/preact-theme@16.7.0",
-      "jsr:@spy4x/preact-ui@16.7.0",
+      "jsr:@spy4x/preact-ui@16.11.0",
       "jsr:@spy4x/realtime@1.127.0",
       "jsr:@spy4x/search@1.127.0",
       "jsr:@spy4x/server@1.132.0",
