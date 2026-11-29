@@ -12,6 +12,7 @@ import {
   userThenIp,
 } from "@spy4x/platform/rate-limit/hono"
 import type { TokenApiContext } from "../routes/token-api.ts"
+import type { BlogUploadContext } from "../routes/admin/blog-videos.ts"
 
 /** The limits of the token API (`routes/token-api.ts`). Each answers 429 with `Retry-After`. */
 export interface TokenRateLimits {
@@ -69,8 +70,13 @@ export function createTokenRateLimits(settings: TokenRateLimitSettings): TokenRa
       limit,
       onError: onStoreError,
     })
+  // A personal token on the token API, or a blog upload token on the upload routes
+  // (`routes/admin/blog-videos.ts`): both are UUIDs, so their budgets never meet.
   const tokenId = (_: Request, context: RateLimitContext<TokenApiContext>) =>
-    (context.get?.("apiToken") as { id?: string } | undefined)?.id
+    ((context.get?.("apiToken") ??
+      (context as unknown as RateLimitContext<BlogUploadContext>).get?.("uploadToken")) as
+        | { id?: string }
+        | undefined)?.id
   const refusals = createStoreLimiter(store(`ratelimit-api-token-refusal`), {
     windowMs: REFUSAL_AUDIT_WINDOW_MS,
     limit: REFUSAL_AUDITS_PER_WINDOW,

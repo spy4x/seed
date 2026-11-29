@@ -15,6 +15,7 @@ import type { AdminBlogSharingSummary } from "./sharing.ts"
 
 export * from "./figures.ts"
 export * from "./sharing.ts"
+export * from "./videos.ts"
 
 /**
  * The blog: posts an operator writes in the admin app and the public website shows once

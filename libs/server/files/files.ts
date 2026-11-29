@@ -38,8 +38,26 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 /** The S3 calls the file store makes. `S3Storage` has them all; a test passes a fake. */
 export type ObjectStore = Pick<
   S3Storage,
-  `presignPut` | `presignGet` | `head` | `getRange` | `copy` | `delete` | `list`
+  | `presignPut`
+  | `presignGet`
+  | `head`
+  | `getRange`
+  | `copy`
+  | `delete`
+  | `list`
+  | `createMultipartUpload`
+  | `presignUploadPart`
+  | `listParts`
+  | `completeMultipartUpload`
+  | `abortMultipartUpload`
 >
+
+/** One part of a multipart upload the store holds. */
+export interface StoredPart {
+  partNumber: number
+  etag: string
+  size: number
+}
 
 /** The file store's settings, read from the API's environment (`apps/api/services/config.ts`). */
 export interface FileStoreSettings {
@@ -164,6 +182,24 @@ export interface FileStore {
    */
   confirmUpload(stagingKey: string, key: string, signed: FileFacts): Promise<FileResult<FileFacts>>
   /**
+   * Checks the object at `key` against what the server expected: its size, its stored type and
+   * its first bytes. An object that fails is deleted; a missing one answers `Missing`.
+   */
+  checkStored(key: string, expected: FileFacts): Promise<FileResult<FileFacts>>
+  /**
+   * Starts a multipart upload to `key`, a key the server made, and answers its upload id. Parts
+   * go up through {@link FileStore.signPart} URLs, straight from the client to the store.
+   */
+  startMultipart(key: string, contentType: string): Promise<string>
+  /** Signs one browser `PUT` of part `partNumber`, valid {@link FILE_URL_SECONDS}. */
+  signPart(key: string, uploadId: string, partNumber: number): Promise<string>
+  /** Every part the store holds for the upload, in part-number order. */
+  listParts(key: string, uploadId: string): Promise<StoredPart[]>
+  /** Joins `parts` into the object at `key`. */
+  completeMultipart(key: string, uploadId: string, parts: StoredPart[]): Promise<void>
+  /** Drops the upload and its parts; one already gone is not an error. */
+  abortMultipart(key: string, uploadId: string): Promise<void>
+  /**
    * Signs one download of `key`, a file `confirmUpload` accepted as `contentType`. The store
    * answers with that type, never the stored one, and with {@link downloadDisposition}.
    */
@@ -200,8 +236,39 @@ export function createFileStore(
   browser: ObjectStore,
   bucket: string,
 ): FileStore {
+  const checkStored = async (key: string, expected: FileFacts): Promise<FileResult<FileFacts>> => {
+    const info = await internal.head(bucket, key)
+    if (info === null) return { success: false, error: FileRefusal.Missing }
+    let refusal: FileRefusal | null = null
+    if (info.size !== expected.size) refusal = FileRefusal.Size
+    else if (bareType(info.contentType ?? ``) !== bareType(expected.contentType)) {
+      refusal = FileRefusal.Type
+    } else {
+      const head = await internal.getRange(bucket, key, 0, SNIFF_BYTES - 1)
+      if (!matchesContentType(head, expected.contentType)) refusal = FileRefusal.Content
+    }
+    if (refusal === null) return { success: true, output: expected }
+    await internal.delete(bucket, key)
+    return { success: false, error: refusal }
+  }
   return {
     bucket,
+    checkStored,
+    startMultipart: (key, contentType) =>
+      internal.createMultipartUpload(bucket, key, { contentType }),
+    signPart: (key, uploadId, partNumber) =>
+      browser.presignUploadPart(bucket, key, uploadId, partNumber, {
+        expiresIn: FILE_URL_SECONDS,
+      }),
+    listParts: (key, uploadId) => internal.listParts(bucket, key, uploadId),
+    completeMultipart: (key, uploadId, parts) =>
+      internal.completeMultipartUpload(
+        bucket,
+        key,
+        uploadId,
+        parts.map(({ partNumber, etag }) => ({ partNumber, etag })),
+      ),
+    abortMultipart: (key, uploadId) => internal.abortMultipartUpload(bucket, key, uploadId),
     async signUpload(rule, file) {
       const refusal = breaks(rule, file)
       if (refusal !== null) return { success: false, error: refusal }
@@ -224,19 +291,7 @@ export function createFileStore(
       await internal.copy(bucket, stagingKey, key)
       await internal.delete(bucket, stagingKey)
       // The checks read the copy: nothing a browser PUTs from here on can change it.
-      const info = await internal.head(bucket, key)
-      if (info === null) return { success: false, error: FileRefusal.Missing }
-      let refusal: FileRefusal | null = null
-      if (info.size !== signed.size) refusal = FileRefusal.Size
-      else if (bareType(info.contentType ?? ``) !== bareType(signed.contentType)) {
-        refusal = FileRefusal.Type
-      } else {
-        const head = await internal.getRange(bucket, key, 0, SNIFF_BYTES - 1)
-        if (!matchesContentType(head, signed.contentType)) refusal = FileRefusal.Content
-      }
-      if (refusal === null) return { success: true, output: signed }
-      await internal.delete(bucket, key)
-      return { success: false, error: refusal }
+      return await checkStored(key, signed)
     },
     signDownload(key, file) {
       return browser.presignGet(bucket, key, {
@@ -362,6 +417,12 @@ export const FILES_OFF_STORE: FileStore & ServerFiles = {
   bucket: ``,
   signUpload: refuse,
   confirmUpload: refuse,
+  checkStored: refuse,
+  startMultipart: refuse,
+  signPart: refuse,
+  listParts: refuse,
+  completeMultipart: refuse,
+  abortMultipart: refuse,
   signDownload: refuse,
   delete: refuse,
   read: refuse,

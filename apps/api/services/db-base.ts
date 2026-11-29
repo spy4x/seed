@@ -105,6 +105,8 @@ import {
 import { markOnboarding, readOnboarding } from "@server/auth/onboarding.ts"
 import { preferencesStore, recordFirstDevice } from "@server/auth/preferences.ts"
 import { type ApiTokenRows, apiTokenRows } from "@server/api-tokens/api-tokens.ts"
+import { type BlogUploadTokenRows, blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
+import { type PostVideoRows, postVideoRows } from "@server/blog/post-videos.ts"
 import {
   enqueuePasswordResetCodeMail,
   enqueuePasswordResetMail,
@@ -403,6 +405,19 @@ export class AppDbBase extends DbServiceBase {
    */
   get apiTokens(): ApiTokenRows {
     return apiTokenRows(this.sql)
+  }
+
+  /**
+   * Blog upload tokens (`@server/blog/upload-tokens.ts`). Built per access, like `apiTokens`, so a
+   * password change revokes them in its own transaction.
+   */
+  get blogUploadTokens(): BlogUploadTokenRows {
+    return blogUploadTokenRows(this.sql)
+  }
+
+  /** A blog post's video and Short and their uploads (`@server/blog/post-videos.ts`). */
+  get postVideos(): PostVideoRows {
+    return postVideoRows(this.sql)
   }
 
   /**
