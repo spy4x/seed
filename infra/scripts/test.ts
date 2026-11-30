@@ -471,11 +471,12 @@ export function failuresOf(output: string): string {
 }
 
 /**
- * The locale every test run gets, whatever the machine's: CI's image has none set, so Deno and
- * `Intl` fall back to `en-US` there. A test that formats through the default locale then fails
- * here too, not only on CI.
+ * The locale every test run gets, whatever the machine's, so a test that formats through the
+ * default locale sees the same result everywhere. CI's image sets no locale: `Intl` formats as
+ * `en-US` there already, and this only turns its `navigator.language` from `en-US-u-va-posix`
+ * into `en-US`. The image lacks this locale, so a shell a test starts may warn about it on stderr.
  */
-const LOCALE_ENV = { LANG: `en_US.UTF-8`, LC_ALL: `en_US.UTF-8` }
+export const LOCALE_ENV = { LANG: `en_US.UTF-8`, LC_ALL: `en_US.UTF-8` }
 
 /**
  * Runs `deno <args>` and returns whether it passed, and its stdout and then its stderr. A run still

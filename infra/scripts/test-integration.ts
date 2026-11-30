@@ -11,7 +11,7 @@
  *
  * Exits with the exit code of `deno test`.
  */
-import { filesLine, filesRun, relatedFlags, testFiles } from "./test.ts"
+import { filesLine, filesRun, LOCALE_ENV, relatedFlags, testFiles } from "./test.ts"
 
 /** What the tests read from disk; each is in `RUN_ALL`, so a change to it runs every test. */
 export const READS = [
@@ -56,7 +56,7 @@ if (import.meta.main) {
   if (note) console.log(`test:integration: ${note}`)
   const child = new Deno.Command(`deno`, {
     args: integrationArgs(Deno.args, related),
-    env: { ENV: `test` },
+    env: { ...LOCALE_ENV, ENV: `test` },
     stdin: `inherit`,
     stdout: related.length ? `piped` : `inherit`,
     stderr: `inherit`,
