@@ -28,10 +28,10 @@
 # Woodpecker runs the steps in stages: a step starts only when every step of the stage before has
 # ended, not only the ones it depends on. A stage lasts as long as its slowest step, so the wall
 # time is the sum of the slowest step of each stage. `install` writes node_modules in the first
-# stage, beside `secrets` and the images; `check` and the stack's steps (`integration`,
-# `backup-restore`, `alert-rules`, `runtimes`) all depend on it alone, so they form the second
-# stage and none waits for another. `backup-restore`, `alert-rules` and `runtimes` use nothing
-# `install` writes: in the first stage they would hold back `check` for as long as they run.
+# stage, beside `secrets` and the images; `check`, the stack's steps (`integration`,
+# `backup-restore`, `alert-rules`, `runtimes`) and `video` all depend on it alone, so they form the
+# second stage and none waits for another. `backup-restore`, `alert-rules` and `runtimes` use
+# nothing `install` writes: in the first stage they would hold back `check` for as long as they run.
 # `android`, which installs packages of its own, comes after `check`, in a stage of its own.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
 # write a file that `check`'s format, lint, type check or tests read.
@@ -376,8 +376,9 @@ steps:
     # Runs `deno task video:cut` end to end on a generated clip (`deno task video:test`,
     # infra/scripts/video-cut-flow.test.ts, docs/video.md), with fake whisper-cli and claude. It
     # needs ffmpeg, which `check`'s image lacks, so it installs it here with the font the Short's
-    # captions use, after `install` has written the packages. A pull request runs it only when it changes the tool, the task (deno.jsonc) or
-    # this file; a push to `main` never does: its pull request already ran it.
+    # captions use. It waits for `install`, so no install runs beside it in one stage. A pull
+    # request runs it only when it changes the tool, the task (deno.jsonc) or this file; a push to
+    # `main` never does: its pull request already ran it.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     when:
       - event: pull_request
