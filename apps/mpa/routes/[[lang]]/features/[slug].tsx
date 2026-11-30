@@ -16,6 +16,7 @@ import { breadcrumbListJsonLd, faqPageJsonLd } from "@spy4x/platform/universal/s
 import { Band } from "../../../components/band.tsx"
 import { CtaBand } from "../../../components/cta-band.tsx"
 import { FactList, NotYetList } from "../../../components/features-section.tsx"
+import { shortcutKeys } from "../../../components/shortcut-keys.tsx"
 import { ShotViewer } from "../../../components/shot-viewer.tsx"
 import {
   type Feature,
@@ -222,7 +223,7 @@ function FeaturePageBody({ page, demo }: { page: FeaturePage; demo: string }): J
             }, { date: format.date(page.updated) })}
           </p>
           <p class="text-lg text-pretty text-foreground" data-e2e="feature-page-answer">
-            {page.answer}
+            {shortcutKeys(page.answer)}
           </p>
         </header>
         <div class="mt-8 xl:col-start-3 xl:row-span-2 xl:row-start-1 xl:mt-0">
@@ -274,7 +275,7 @@ function FeaturePageBody({ page, demo }: { page: FeaturePage; demo: string }): J
                 items={page.questions.map(({ id, question, answer }) => ({
                   id,
                   question,
-                  answer: <p>{answer}</p>,
+                  answer: <p>{shortcutKeys(answer)}</p>,
                 }))}
               />
             </Section>

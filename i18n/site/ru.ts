@@ -652,6 +652,8 @@ export default {
   "FeatureSection.forDevelopers": "Для разработчиков",
   "FeatureVisuals.deployCaption": "Сокращено: вывод rsync и Compose между шагами опущен.",
   "FeatureVisuals.services": "Сервисы на сервере",
+  "FeatureVisuals.serviceFiles": "Файловое хранилище Garage",
+  "FeatureVisuals.serviceBackups": "Резервные копии restic",
   "Loops.realtimeName": "Синхронизация в реальном времени",
   "Loops.realtimeTitle":
     "Заметка, сохранённая в левом окне, меньше чем за секунду появляется в правом, без перезагрузки.",

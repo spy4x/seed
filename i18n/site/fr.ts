@@ -493,7 +493,7 @@ export default {
   "FeatureOffline.fact1":
     "Une copie IndexedDB de chaque liste et une file d’écriture avec des clés d’idempotence",
   "FeatureOffline.fact2":
-    "« Garder ma version » ou « Prendre l’autre version » pour chaque conflit",
+    "« Garder ma version » ou « Utiliser celle du serveur » pour chaque conflit",
   "FeatureOffline.fact3":
     "Désactivez-la avec un seul paramètre, ou retirez-la : supprimez un dossier et suivez une checklist écrite",
   "FeatureOffline.code": "Lire docs/offline.md",
@@ -673,6 +673,8 @@ export default {
   "FeatureVisuals.deployCaption":
     "Version abrégée : la sortie de rsync et de Compose entre les étapes est omise.",
   "FeatureVisuals.services": "Services sur le serveur",
+  "FeatureVisuals.serviceFiles": "Stockage de fichiers Garage",
+  "FeatureVisuals.serviceBackups": "Sauvegardes restic",
   "Loops.realtimeName": "Synchronisation en temps réel",
   "Loops.realtimeTitle":
     "Une note enregistrée dans la fenêtre de gauche apparaît dans celle de droite en moins d’une seconde, sans rechargement.",
