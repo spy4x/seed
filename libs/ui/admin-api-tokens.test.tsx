@@ -230,6 +230,14 @@ describe("the API tokens page", () => {
     expect(events).toEqual([["filter", { state: null, page: 1 }]])
   })
 
+  it("starts the state menu with Any state, which drops the filter as its chip's remove does", async () => {
+    const { node, events } = tokensPage({ filter: { state: "revoked", page: 2 } })
+    await mount(node)
+
+    await choose("state", "Any state")
+    expect(events).toEqual([["filter", { state: null, page: 1 }]])
+  })
+
   it("says loading, then shows an error in place of the list", async () => {
     await mount(tokensPage({ list: null }).node)
     expect(has(`[role="status"][aria-label="Loading tokens"]`)).toBe(true)
@@ -239,10 +247,10 @@ describe("the API tokens page", () => {
     expect(document.body.textContent).toContain("Something went wrong. Try again.")
   })
 
-  it("explains an empty list by the state picked", async () => {
+  it("explains an empty list by the state picked, under an h2 after the page's h1", async () => {
     const empty = { ...page, tokens: [], total: 0 }
     await mount(tokensPage({ list: empty, filter: { state: "expired", page: 1 } }).node)
-    expect(document.body.textContent).toContain("No expired tokens")
+    expect(find("h2").textContent).toBe("No expired tokens")
   })
 
   it("confirms a revoke in a dialog naming the token and its owner, then sends it", async () => {

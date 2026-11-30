@@ -201,7 +201,7 @@ describe("the blog list", () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogListScreen {...listProps(calls)} />)
     await clickOn(find("[data-e2e=filter-status]"))
-    expect(menuItems()).toEqual(["Drafts1", "Scheduled1", "Published1"])
+    expect(menuItems()).toEqual(["Any status", "Drafts1", "Scheduled1", "Published1"])
     await chooseFrom("status", "Scheduled")
     expect(calls).toEqual([["filter", { status: "scheduled", query: "" }]])
     expect(find("[data-e2e=admin-blog-filters] [data-e2e=admin-blog-count]").textContent)
@@ -275,6 +275,15 @@ describe("the blog list", () => {
     expect(calls).toEqual([["filter", { status: null, query: "x" }]])
   })
 
+  it("starts the status menu with Any status, which drops the filter as its chip's remove does", async () => {
+    const calls: unknown[][] = []
+    await mount(
+      <AdminBlogListScreen {...listProps(calls, { filter: { status: "draft", query: "x" } })} />,
+    )
+    await chooseFrom("status", "Any status")
+    expect(calls).toEqual([["filter", { status: null, query: "x", sharing: undefined }]])
+  })
+
   it("moves focus to the list when the empty state's Clear brings back every post", async () => {
     const calls: unknown[][] = []
     const nothing = { posts: [], counts: { all: 0, draft: 0, scheduled: 0, published: 0 } }
@@ -290,7 +299,7 @@ describe("the blog list", () => {
     )
   })
 
-  it("says no post exists yet only while nothing is searched", async () => {
+  it("says no post exists yet only while nothing is searched, each empty state under an h2", async () => {
     const none = { posts: [], counts: { all: 0, draft: 0, scheduled: 0, published: 0 } }
     await mount(<AdminBlogListScreen {...listProps([], { list: none })} />)
     expect(find("[data-e2e=admin-blog-none]").textContent).toContain("No posts yet")
@@ -306,8 +315,16 @@ describe("the blog list", () => {
       />,
     )
     expect(has("[data-e2e=admin-blog-none]")).toBe(false)
-    expect(find("[data-e2e=admin-blog-list]").textContent).toContain("Nothing matches")
+    expect(find("[data-e2e=admin-blog-list] h2").textContent).toBe("Nothing matches")
     expect(has("[data-e2e=admin-blog-clear]")).toBe(true)
+
+    const shared = { posts: [], counts: { all: 1, draft: 0, scheduled: 0, published: 1 } }
+    await mount(
+      <AdminBlogListScreen
+        {...listProps([], { list: shared, filter: { status: null, query: "", sharing: true } })}
+      />,
+    )
+    expect(find("[data-e2e=admin-blog-list] h2").textContent).toBe("Every live post is shared")
   })
 
   it("says the list failed in its own words and tries again", async () => {

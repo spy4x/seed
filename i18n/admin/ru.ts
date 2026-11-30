@@ -2424,4 +2424,13 @@ export default {
   "AdminBlogHistory.restore": "Восстановить эту версию",
   "AdminBlogHistory.empty": "Прошлых версий пока нет. Каждое сохранение оставляет одну.",
   "AdminBlogHistory.restored": "Прошлая версия восстановлена. Сохраните, чтобы её оставить.",
+  "AdminUsers.anyStatus": "Любой статус",
+  "AdminUsers.anyAccount": "Любой аккаунт",
+  "AdminUsers.anyRole": "Любая роль",
+  "AdminGroups.anyStatus": "Любой статус",
+  "AdminBlog.anyStatus": "Любой статус",
+  "AdminCatalog.anyStatus": "Любой статус",
+  "AdminApiTokens.anyState": "Любое состояние",
+  "AdminNewsletter.anyStatus": "Любой статус",
+  "AdminNewsletter.anyLanguage": "Любой язык",
 } satisfies Catalog

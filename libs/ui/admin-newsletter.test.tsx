@@ -266,6 +266,19 @@ describe("operator area: newsletter page", () => {
     expect(calls).toEqual([["search", { query: "", status: "any", language: "de", page: 1 }]])
   })
 
+  it("starts each menu with an Any item that drops that filter, as its chip's remove does", async () => {
+    const calls: unknown[][] = []
+    const filter = { query: "x", status: "pending", language: "de", page: 2 } as const
+    await mount(<AdminNewsletterScreen {...props(calls, { filter })} />)
+
+    await choose("status", "Any status")
+    await choose("language", "Any language")
+    expect(calls).toEqual([
+      ["search", { ...filter, status: "any", page: 1 }],
+      ["search", { ...filter, language: "any", page: 1 }],
+    ])
+  })
+
   it("offers Resend only to a pending address and Remove to every one", async () => {
     const calls: unknown[][] = []
     await mount(<AdminNewsletterScreen {...props(calls)} />)
@@ -353,10 +366,10 @@ describe("operator area: newsletter page", () => {
     expect(button.textContent).toContain("Exporting…")
   })
 
-  it("says why the list is empty: nobody yet, or nobody matching", async () => {
+  it("says why the list is empty, nobody yet or nobody matching, under an h2", async () => {
     const empty = { subscribers: [], total: 0, page: 1, pageSize: 25 }
     await mount(<AdminNewsletterScreen {...props([], { list: empty })} />)
-    expect(find("[data-e2e=admin-newsletter-list]").textContent).toContain("No subscribers yet")
+    expect(find("[data-e2e=admin-newsletter-list] h2").textContent).toBe("No subscribers yet")
 
     await mount(
       <AdminNewsletterScreen
@@ -366,7 +379,7 @@ describe("operator area: newsletter page", () => {
         })}
       />,
     )
-    expect(find("[data-e2e=admin-newsletter-list]").textContent).toContain("Nobody matches")
+    expect(find("[data-e2e=admin-newsletter-list] h2").textContent).toBe("Nobody matches")
   })
 
   it("shows loading placeholders, then the error with a way to try again", async () => {

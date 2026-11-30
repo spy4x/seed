@@ -307,6 +307,7 @@ function SubscribersTab(props: AdminNewsletterScreenProps): JSX.Element {
             {
               id: `status`,
               label: t.t(`AdminNewsletter.status`),
+              anyLabel: t.t(`AdminNewsletter.anyStatus`),
               options: STATUS_CHIPS.map((chip) => ({ value: chip.value, label: t.t(chip.key) })),
               value: filter.status === "any" ? null : filter.status,
               onChange: (value) =>
@@ -319,6 +320,7 @@ function SubscribersTab(props: AdminNewsletterScreenProps): JSX.Element {
             {
               id: `language`,
               label: t.t(`AdminNewsletter.language`),
+              anyLabel: t.t(`AdminNewsletter.anyLanguage`),
               options: LANGUAGES.map((language) => ({
                 value: language,
                 label: languageName(language),
@@ -371,6 +373,7 @@ function SubscribersTab(props: AdminNewsletterScreenProps): JSX.Element {
                 ? (
                   <EmptyState
                     inset
+                    headingLevel={2}
                     title={t.t(`AdminNewsletter.nobodyMatches`)}
                     description={t.t(`AdminNewsletter.nobodyMatchesHint`)}
                   />
@@ -378,6 +381,7 @@ function SubscribersTab(props: AdminNewsletterScreenProps): JSX.Element {
                 : (
                   <EmptyState
                     inset
+                    headingLevel={2}
                     title={t.t(`AdminNewsletter.noSubscribers`)}
                     description={t.t(`AdminNewsletter.noSubscribersHint`)}
                   />

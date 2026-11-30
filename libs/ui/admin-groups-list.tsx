@@ -190,6 +190,7 @@ export function AdminGroupsListScreen(
             {
               id: `status`,
               label: t.t(`AdminGroups.status`),
+              anyLabel: t.t(`AdminGroups.anyStatus`),
               options: STATUS_OPTIONS.map((option) => ({ ...option, label: t.t(option.label) })),
               value: filter.status === `any` ? null : filter.status,
               onChange: (value) =>
@@ -246,6 +247,7 @@ export function AdminGroupsListScreen(
               empty={
                 <EmptyState
                   inset
+                  headingLevel={2}
                   title={t.t(`AdminGroups.noMatch`)}
                   description={t.t(filtered ? `AdminGroups.noMatchHint` : `AdminGroups.noneYet`)}
                 />

@@ -273,6 +273,27 @@ describe(`the admin billing list`, () => {
     ])
   })
 
+  it(`starts the status menu with All, a choice of its own, since a cleared filter means Paying`, async () => {
+    const calls: unknown[][] = []
+    const trial = { ...ADMIN_BILLING_NO_FILTER, status: `trial` as const, page: 2 }
+    await mount(<AdminBillingListScreen {...listProps(calls, { filter: trial })} />)
+    await choose(`status`, `All56`)
+    expect(calls).toEqual([[`search`, { ...trial, status: `all`, page: 1 }]])
+    await click(`[data-e2e=filter-status]`)
+    const first = document.querySelector(`[role=menuitemradio]`)?.textContent?.trim()
+    expect(first).toBe(`All56`)
+  })
+
+  it(`says no group matches under an h2, the level after the page's h1`, async () => {
+    const empty = page([])
+    await mount(
+      <AdminBillingListScreen
+        {...listProps([], { list: empty, filter: { ...ADMIN_BILLING_NO_FILTER, query: `zz` } })}
+      />,
+    )
+    expect(find(`[data-e2e=admin-billing-list] h2`).textContent).toBe(`No group matches`)
+  })
+
   it(`links each customer to its page with its status, date, amount and seats`, async () => {
     const trial = customer({
       groupId: OTHER_ID,

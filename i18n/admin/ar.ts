@@ -2528,4 +2528,13 @@ export default {
   "AdminBlogHistory.restore": "استعادة هذا الإصدار",
   "AdminBlogHistory.empty": "لا إصدارات سابقة بعد. كل حفظ يحتفظ بإصدار.",
   "AdminBlogHistory.restored": "تمت استعادة الإصدار السابق. احفظ للإبقاء عليه.",
+  "AdminUsers.anyStatus": "أي حالة",
+  "AdminUsers.anyAccount": "أي حساب",
+  "AdminUsers.anyRole": "أي دور",
+  "AdminGroups.anyStatus": "أي حالة",
+  "AdminBlog.anyStatus": "أي حالة",
+  "AdminCatalog.anyStatus": "أي حالة",
+  "AdminApiTokens.anyState": "أي حالة",
+  "AdminNewsletter.anyStatus": "أي حالة",
+  "AdminNewsletter.anyLanguage": "أي لغة",
 } satisfies Catalog

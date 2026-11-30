@@ -189,6 +189,7 @@ export function AdminUsersScreen(
             {
               id: `blocked`,
               label: t.t(`AdminUsers.status`),
+              anyLabel: t.t(`AdminUsers.anyStatus`),
               options: [
                 { value: `active`, label: t.t(`AdminUsers.active`) },
                 { value: `blocked`, label: t.t(`AdminUsers.blocked`) },
@@ -200,6 +201,7 @@ export function AdminUsersScreen(
             {
               id: `account`,
               label: t.t(`AdminUsers.account`),
+              anyLabel: t.t(`AdminUsers.anyAccount`),
               // Guest accounts, made with one click and no sign-in method, or every other.
               options: [
                 { value: `guest`, label: t.t(`AdminUsers.guests`) },
@@ -218,6 +220,7 @@ export function AdminUsersScreen(
             {
               id: `role`,
               label: t.t(`AdminUsers.role`),
+              anyLabel: t.t(`AdminUsers.anyRole`),
               options: ROLES.map((role) => ({ value: String(role), label: roleLabel(t, role) })),
               value: filter.role === null ? null : String(filter.role),
               onChange: (value) =>
@@ -276,6 +279,7 @@ export function AdminUsersScreen(
               empty={
                 <EmptyState
                   inset
+                  headingLevel={2}
                   title={t.t(`AdminUsers.noMatch`)}
                   description={t.t(`AdminUsers.noMatchHint`)}
                 />

@@ -68,13 +68,15 @@ export const BILLING_AUDIT_LABELS: Record<BillingAuditEvent, string> = {
   [BILLING_AUDIT_EVENTS.cancellationUndone]: `AdminAuditEvent.cancellationUndone`,
 }
 
+// "All" comes first, where the other lists' "Any …" item sits. It is a choice of its own, not
+// FilterBar's `anyLabel`: that item clears the filter, and a cleared filter here means Paying.
 const STATUS_OPTIONS: { value: AdminBillingStatusFilter; label: string }[] = [
+  { value: `all`, label: `AdminBilling.all` },
   { value: `paying`, label: `AdminBilling.paying` },
   { value: `trial`, label: `AdminBilling.trial` },
   { value: `past_due`, label: `AdminBilling.pastDue` },
   { value: `ending`, label: `AdminBilling.ending` },
   { value: `cancelled`, label: `AdminBilling.cancelled` },
-  { value: `all`, label: `AdminBilling.all` },
 ]
 
 /** A date as the admin shows it, in the operator's format: `23 Oct 2026` or `Oct 23, 2026`. */
@@ -405,6 +407,7 @@ export function AdminBillingListScreen(props: AdminBillingListScreenProps): JSX.
                     empty={
                       <EmptyState
                         inset
+                        headingLevel={2}
                         title={t.t(`AdminBilling.noMatch`)}
                         description={t.t(`AdminBilling.noMatchHint`)}
                         action={

@@ -2372,4 +2372,13 @@ export default {
   "AdminBlogHistory.empty":
     "Aucune version précédente pour l’instant. Chaque enregistrement en garde une.",
   "AdminBlogHistory.restored": "Version précédente restaurée. Enregistrez pour la garder.",
+  "AdminUsers.anyStatus": "Tous les statuts",
+  "AdminUsers.anyAccount": "Tous les comptes",
+  "AdminUsers.anyRole": "Tous les rôles",
+  "AdminGroups.anyStatus": "Tous les statuts",
+  "AdminBlog.anyStatus": "Tous les statuts",
+  "AdminCatalog.anyStatus": "Tous les statuts",
+  "AdminApiTokens.anyState": "Tous les états",
+  "AdminNewsletter.anyStatus": "Tous les statuts",
+  "AdminNewsletter.anyLanguage": "Toutes les langues",
 } satisfies Catalog

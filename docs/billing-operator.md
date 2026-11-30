@@ -15,7 +15,7 @@ and links to the setup guide. The list shows:
 
 - Figures: monthly revenue at list price per currency, paying and past-due groups, trials, trials
   ending within 7 days, and subscriptions set to end.
-- A status filter: paying (the default), trial, past due, ending, cancelled, all.
+- A status filter: all, paying (the default), trial, past due, ending, cancelled.
 - A search, and 25 groups per page.
 
 A group's page shows its plan, seats, dates and last payment, and offers five actions:

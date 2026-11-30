@@ -1,4 +1,5 @@
 AdminApiTokens.actions	ff8059dc6752afdd
+AdminApiTokens.anyState	224776b25589e5cd
 AdminApiTokens.count	e137423bd9b3404d
 AdminApiTokens.created	6b1e0341a15e7740
 AdminApiTokens.deletedGroup	fc718110809ec04a
@@ -370,6 +371,7 @@ AdminBillingCustomer.yearly	6e69b59ed34d42ef
 AdminBillingCustomer.youBelong	020623d0a4ab0bb4
 AdminBlog.allShared	155ac0dfea187fa2
 AdminBlog.allSharedHint	e9d3cb2902c492b9
+AdminBlog.anyStatus	ac78229d6b822ce5
 AdminBlog.channels	e06376a24ab79ea4
 AdminBlog.chipNeedsSharing	10eb06be57a70c74
 AdminBlog.clear	7179ea0035fca783
@@ -780,6 +782,7 @@ AdminBlogUploadTokens.usedLine	8afb538bf0fb7df8
 AdminBlogUploadTokens.you	08b041935798fbf6
 AdminCatalog.addCategory	aafdf428fd0256ea
 AdminCatalog.addItem	d1a0b329a72b8f16
+AdminCatalog.anyStatus	ac78229d6b822ce5
 AdminCatalog.categories	b8b1d894c6837252
 AdminCatalog.chipSoldOut	8da8698218d68d52
 AdminCatalog.clearFilters	7179ea0035fca783
@@ -1235,6 +1238,7 @@ AdminGroupOverview.membersOnly	e2ef658063fd2687
 AdminGroupOverview.noneShown	1ca4dbe4ae23d098
 AdminGroupOverview.title	c25369df419dbc06
 AdminGroups.active	92340695899bd2d8
+AdminGroups.anyStatus	ac78229d6b822ce5
 AdminGroups.clear	7179ea0035fca783
 AdminGroups.count	ac11f244b44d9729
 AdminGroups.created	d70b9e24bca26b40
@@ -1420,6 +1424,8 @@ AdminNeverPaid.pages	2219e3e3e686f8c6
 AdminNeverPaid.subtitle	9ef09efa5c3bec5c
 AdminNeverPaid.title	dfab448ba3dda7a3
 AdminNewsletter.address	969ccbd3cf6300ec
+AdminNewsletter.anyLanguage	fb3b2acda004cd51
+AdminNewsletter.anyStatus	ac78229d6b822ce5
 AdminNewsletter.asked	e3d04e0df202f152
 AdminNewsletter.cancel	19766ed6ccb2f4a3
 AdminNewsletter.chartLabel	9612f2a8e913610a
@@ -1777,6 +1783,9 @@ AdminUser.unlinking	2b036ab9b6569965
 AdminUser.you	08b041935798fbf6
 AdminUsers.account	7e1b0d5641f2640c
 AdminUsers.active	92340695899bd2d8
+AdminUsers.anyAccount	c2fde37f27a8881b
+AdminUsers.anyRole	1421f18c69681500
+AdminUsers.anyStatus	ac78229d6b822ce5
 AdminUsers.blocked	18f2a0947f9d6523
 AdminUsers.clear	7179ea0035fca783
 AdminUsers.count	26368ba38b1c6e09

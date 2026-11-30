@@ -243,6 +243,28 @@ describe("the admin user list", () => {
     expect(calls).toEqual([["search", { ...filter, role: null, page: 1 }]])
   })
 
+  it("starts each menu with an Any item that drops that filter, as its chip's remove does", async () => {
+    const calls: unknown[][] = []
+    const filter: AdminUserFilter = {
+      ...ADMIN_NO_FILTER,
+      blocked: "blocked",
+      account: "guest",
+      role: UserRole.OPERATOR,
+      page: 2,
+    }
+    await mount(<AdminUsersScreen {...listProps(calls, { filter })} />)
+    await choose("blocked", "Any status")
+    await choose("account", "Any account")
+    await choose("role", "Any role")
+
+    const { account: _account, ...noAccount } = filter
+    expect(calls).toEqual([
+      ["search", { ...filter, blocked: "any", page: 1 }],
+      ["search", { ...noAccount, page: 1 }],
+      ["search", { ...filter, role: null, page: 1 }],
+    ])
+  })
+
   it("clears every filter but keeps the search and sort, and offers Clear only while one is set", async () => {
     const calls: unknown[][] = []
     await mount(<AdminUsersScreen {...listProps(calls)} />)
@@ -392,13 +414,13 @@ describe("the admin user list", () => {
       .toBe("30 people")
   })
 
-  it("says so when nobody matches, without a dashed box", async () => {
+  it("says so under an h2, the level after the page's h1, when nobody matches, without a dashed box", async () => {
     await mount(
       <AdminUsersScreen
         {...listProps([], { list: { users: [], total: 0, page: 1, pageSize: 25 } })}
       />,
     )
-    expect(find("[data-e2e=admin-users-list]").textContent).toContain("Nobody matches")
+    expect(find("[data-e2e=admin-users-list] h2").textContent).toBe("Nobody matches")
     expect(has("[data-e2e^=admin-user-4]")).toBe(false)
     expect(has(".border-dashed")).toBe(false)
   })

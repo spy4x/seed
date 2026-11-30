@@ -283,6 +283,14 @@ describe(`the admin group list`, () => {
     ])
   })
 
+  it(`starts the status menu with Any status, which drops the filter as its chip's remove does`, async () => {
+    const calls: unknown[][] = []
+    const filter = { ...ADMIN_GROUP_NO_FILTER, status: `deleted` as const, page: 2 }
+    await mount(<AdminGroupsListScreen {...listProps(calls, { filter })} />)
+    await choose(`status`, `Any status`)
+    expect(calls).toEqual([[`search`, { ...filter, status: `any`, page: 1 }]])
+  })
+
   it(`sorts by a pressed column alone while the list is in its default order`, async () => {
     const calls: unknown[][] = []
     await mount(<AdminGroupsListScreen {...listProps(calls)} />)
@@ -414,7 +422,7 @@ describe(`the admin group list`, () => {
       .toBe(`30 groups`)
   })
 
-  it(`shows a loading state, the API's message when it fails, and an empty one`, async () => {
+  it(`shows a loading state, the API's message when it fails, and an empty one under an h2`, async () => {
     await mount(<AdminGroupsListScreen {...listProps([], { list: null })} />)
     expect(has(`[role=status][aria-label='Loading groups']`)).toBe(true)
 
@@ -427,7 +435,8 @@ describe(`the admin group list`, () => {
         {...listProps([], { list: { groups: [], total: 0, page: 1, pageSize: 25 } })}
       />,
     )
-    expect(document.body.textContent).toContain(`No group matches`)
+    // The page's h1 is the only heading above it, so the empty state is an h2.
+    expect(find(`h2`).textContent).toBe(`No group matches`)
   })
 })
 

@@ -334,10 +334,22 @@ describe("the catalog list", () => {
     expect(slugs()).toEqual(["ao-thun", "jacket"])
   })
 
-  it("offers to clear a search and filters that match nothing", async () => {
+  it("starts the status menu with Any status, which drops the filter as its chip's remove does", async () => {
+    const calls: AdminCatalogFilter[] = []
+    await mount(<ListScreen catalog={catalog({ items: ROWS })} calls={calls} />)
+    await clickOn(find("[data-e2e=filter-status]"))
+    await clickOn(menuItem("Draft"))
+    await clickOn(find("[data-e2e=filter-status]"))
+    await clickOn(menuItem("Any status"))
+    expect(calls.at(-1)).toEqual(ADMIN_CATALOG_NO_FILTER)
+    expect(slugs()).toHaveLength(3)
+  })
+
+  it("offers to clear a search and filters that match nothing, under an h2", async () => {
     await mount(<ListScreen catalog={catalog({ items: ROWS })} />)
     await type(find(SEARCH), "nothing like this")
     expect(find("[data-e2e=catalog-count]").textContent).toBe("0 items")
+    expect(find("[data-e2e=catalog-nothing] h2").textContent).toBe("Nothing matches")
     await clickOn(find("[data-e2e=catalog-clear]"))
     expect(slugs()).toHaveLength(3)
     expect(find<HTMLInputElement>(SEARCH).value).toBe("")

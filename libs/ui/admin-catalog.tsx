@@ -309,6 +309,7 @@ function CatalogList(
           filters={[{
             id: `status`,
             label: t.t(`AdminCatalog.status`),
+            anyLabel: t.t(`AdminCatalog.anyStatus`),
             options: [status(`draft`), status(`published`), status(`hidden`)],
             value: filter.status,
             onChange: (value) => onFilter({ ...filter, status: value as CatalogItemStatus | null }),
@@ -330,6 +331,7 @@ function CatalogList(
           <Card data-e2e="catalog-nothing">
             <EmptyState
               inset
+              headingLevel={2}
               title={t.t(`AdminCatalog.nothingTitle`)}
               description={t.t(`AdminCatalog.nothingText`)}
               action={filtered && (

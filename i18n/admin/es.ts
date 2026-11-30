@@ -2351,4 +2351,13 @@ export default {
   "AdminBlogHistory.restore": "Restaurar esta versión",
   "AdminBlogHistory.empty": "Aún no hay versiones anteriores. Cada guardado conserva una.",
   "AdminBlogHistory.restored": "Versión anterior restaurada. Guarda para conservarla.",
+  "AdminUsers.anyStatus": "Cualquier estado",
+  "AdminUsers.anyAccount": "Cualquier cuenta",
+  "AdminUsers.anyRole": "Cualquier rol",
+  "AdminGroups.anyStatus": "Cualquier estado",
+  "AdminBlog.anyStatus": "Cualquier estado",
+  "AdminCatalog.anyStatus": "Cualquier estado",
+  "AdminApiTokens.anyState": "Cualquier estado",
+  "AdminNewsletter.anyStatus": "Cualquier estado",
+  "AdminNewsletter.anyLanguage": "Cualquier idioma",
 } satisfies Catalog

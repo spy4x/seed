@@ -171,6 +171,7 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
                 filters={[{
                   id: `status`,
                   label: t.t(`AdminBlog.status`),
+                  anyLabel: t.t(`AdminBlog.anyStatus`),
                   options: STATUS_OPTIONS.map((option) => ({
                     value: option.value,
                     label: t.t(option.label),
@@ -246,6 +247,7 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
                       ? (
                         <EmptyState
                           inset
+                          headingLevel={2}
                           title={t.t(`AdminBlog.allShared`)}
                           description={t.t(`AdminBlog.allSharedHint`)}
                           action={
@@ -262,6 +264,7 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
                       : (
                         <EmptyState
                           inset
+                          headingLevel={2}
                           title={t.t(`AdminBlog.noMatch`)}
                           description={t.t(`AdminBlog.noMatchHint`)}
                           action={filtered && (

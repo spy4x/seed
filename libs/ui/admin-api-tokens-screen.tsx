@@ -130,6 +130,7 @@ export function AdminApiTokensScreen(props: AdminApiTokensScreenProps): JSX.Elem
             {
               id: `state`,
               label: t.t(`AdminApiTokens.state`),
+              anyLabel: t.t(`AdminApiTokens.anyState`),
               options: ADMIN_API_TOKEN_STATES.map((state) => ({
                 value: state,
                 label: t.t(STATE_LABELS[state]),
@@ -180,6 +181,7 @@ export function AdminApiTokensScreen(props: AdminApiTokensScreenProps): JSX.Elem
               empty={
                 <EmptyState
                   inset
+                  headingLevel={2}
                   title={t.t(filter.state ? NONE_LABELS[filter.state] : `AdminApiTokens.noneYet`)}
                   description={t.t(
                     filter.state ? `AdminApiTokens.otherState` : `AdminApiTokens.noneHint`,
