@@ -150,7 +150,11 @@ Short, plain and friendly, as a person would say it, in the voice the components
 A button says what it does, as a verb. An error says what happened and what to do next. Use the
 quotes of the language: „…“ in German, «…» in Spanish, Russian and Arabic, “…” in Brazilian
 Portuguese and Simplified Chinese, «…» with non-breaking spaces inside in French, 「…」 in Japanese.
-French puts a non-breaking space before `: ; ! ?`. Chinese and Japanese use full-width punctuation
+French puts a non-breaking space before `: ; ! ?`. An editor or an agent's edit tool often saves a
+typed non-breaking space as a plain one, so add it with a script on the line you changed:
+`sed -i '<line>s/ \([:;!?]\)/\xc2\xa0\1/g' i18n/<namespace>/fr.ts`. Then run
+`deno task test i18n/i18n.test.ts`: it names every French key that still has a plain space there.
+Chinese and Japanese use full-width punctuation
 (，。：！？) and no space between words; a Latin word or a `{placeholder}` inside the sentence takes
 no added space either, except where the language's apps commonly put one.
 
