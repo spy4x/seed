@@ -178,6 +178,7 @@ export default {
   "Reason.NO_SUBSCRIPTION": "Ce groupe n’a pas d’abonnement.",
   "Reason.ORDER_STALE":
     "La liste a changé depuis le chargement de la page. Rechargez-la et réessayez.",
+  "Reason.PARTS_MISSING": "Il manque des parties de cet envoi. Envoyez-les et réessayez.",
   "Reason.PASSWORD_INVALID": "Mot de passe incorrect. Réessayez.",
   "Reason.PASSWORD_LOCKED": "Trop de mots de passe incorrects. Patientez un moment et réessayez.",
   "Reason.PERIOD_NOT_OFFERED":
@@ -212,6 +213,7 @@ export default {
     "Ce groupe a atteint le nombre maximal d’étiquettes. Supprimez-en une d’abord.",
   "Reason.TAG_NAME_TAKEN": "Une étiquette porte déjà ce nom.",
   "Reason.TAG_NOT_FOUND": "Cette étiquette n’existe plus.",
+  "Reason.TOKEN_ALREADY_REVOKED": "Ce jeton était déjà révoqué.",
   "Reason.TOKEN_INVALID": "Ce jeton est manquant, révoqué ou expiré.",
   "Reason.TOKEN_NOT_FOUND": "Ce jeton n’existe plus.",
   "Reason.TOKEN_SCOPE": "Ce jeton n’a pas l’autorisation de faire cela.",

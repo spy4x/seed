@@ -203,6 +203,10 @@ AdminAuditEvent.tagUpdated	516729f406d40c7e
 AdminAuditEvent.telegramLinked	575ca5bb2ec55840
 AdminAuditEvent.telegramUnlinked	7d1ae606aeadecac
 AdminAuditEvent.timeGiven	90c72ab0d27f61da
+AdminAuditEvent.uploadTokenCreated	f9a7740c1b86f0c7
+AdminAuditEvent.uploadTokenRefused	c92fbbfd9a749db7
+AdminAuditEvent.uploadTokenRevoked	0099bd059170ccf9
+AdminAuditEvent.uploadTokenUsed	bcc82dc53ea8944c
 AdminAuditEvent.userBlocked	2855e6b22e22c7b1
 AdminAuditEvent.userUnblocked	77f772b34446bda9
 AdminAuditEvent.usersExported	3a78277f4b5b91eb
@@ -1493,6 +1497,8 @@ AdminPreferences.clock	93ff9273de4b131b
 AdminPreferences.clock12	c3a5f14163163396
 AdminPreferences.clock24	0a56a0dde3d908c7
 AdminPreferences.clockFromFormat	3c0aa63da50cc648
+AdminPreferences.firstDay	59e1621c5226e0de
+AdminPreferences.firstDayFromFormat	3c0aa63da50cc648
 AdminPreferences.formats	9f01769a42786d6b
 AdminPreferences.formatsSignedUp	e85ff94b98532307
 AdminPreferences.language	a4fe65264ef7dbb3

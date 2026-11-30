@@ -56,6 +56,7 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
   them.
 - [The Android app](android.md): build it, make it the product's own and publish it on Google
   Play.
+- [The iOS app](ios.md): build it, make it the product's own and publish it on the App Store.
 - [Adding a feature](aggregates.md): every file of the notes aggregate, in order.
 - [Make an aggregate work offline](aggregate-offline.md): read, and write, an aggregate with no
   network.

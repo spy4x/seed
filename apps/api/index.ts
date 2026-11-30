@@ -25,6 +25,7 @@ import { createGroupFileRateLimits } from "./features/groups/file-rate-limits.ts
 import { createImportsRoute } from "./routes/imports.ts"
 import { createApiTokensRoute } from "./routes/api-tokens.ts"
 import { mountNotesRoutes } from "./features/notes/switch.ts"
+import { createTagsRoute } from "./routes/tags.ts"
 import { createDataExportRoute } from "./routes/data-export.ts"
 import { createPictureRoute } from "./routes/pictures.ts"
 import {
@@ -37,6 +38,10 @@ import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import { adminModuleRoutes } from "./routes/admin/registry.ts"
 import { createAdminOwnPreferencesRoute } from "./routes/admin/own-preferences.ts"
+import { createAdminBlogUploadTokensRoute } from "./routes/admin/blog-upload-tokens.ts"
+import { createBlogVideosRoute } from "./routes/admin/blog-videos.ts"
+import { createBlogUploadTokens } from "./services/blog-upload-tokens.ts"
+import { createBlogVideos } from "./services/blog-videos.ts"
 import { preferencesDefinition } from "@domain/identity"
 import { createApiTokens } from "./services/api-tokens.ts"
 import { createTokenRateLimits } from "./middlewares/token-rate-limits.ts"
@@ -297,6 +302,30 @@ const websiteStats = {
     (processEnv.get("CATALOG_ITEM_PATH")?.trim() || DEFAULT_ITEM_PATH),
 }
 const serverFiles = config.files ? s3ServerFiles(config.files) : FILES_OFF_STORE
+// Blog upload tokens let a script upload a post's video and Short, and nothing else. Their own
+// prefix and table; the hash key is the personal tokens' own.
+const blogUploadTokens = createBlogUploadTokens({
+  db,
+  key: await deriveSecret(config.authPepper, "api-tokens"),
+  checkPassword: async (tx, userId, password) =>
+    (await signIn.hasPassword(userId, tx))
+      ? await signIn.verifyPassword(userId, password, tx)
+      : null,
+  countPasswordCheck: signIn.countPasswordCheck,
+  mayAuditRefusal: tokenRateLimits.refusalAudit,
+  logError: (message, error) => log(message, error),
+})
+// Mounted before the operator area, so these routes answer first and its session gate never runs
+// for them: they take an upload token only. Every other `/admin/blog` path falls through to it.
+app.route(
+  "/admin/blog",
+  createBlogVideosRoute({
+    authenticate: (c, presented) => blogUploadTokens.authenticate(c, presented),
+    videos: createBlogVideos({ db, files, logError: (message, error) => log(message, error) }),
+    limitByIp: tokenRateLimits.failuresByIp,
+    limitByToken: tokenRateLimits.byToken,
+  }),
+)
 // The operator area and its modules. The gate answers 404 to anyone below operator.
 app.route(
   "/admin",
@@ -325,6 +354,11 @@ app.route(
       files: serverFiles,
       websiteStats,
     }).concat(
+      createAdminBlogUploadTokensRoute({
+        limit: rateLimits.normal,
+        passwordLimit: rateLimits.strictByUser,
+        tokens: blogUploadTokens,
+      }),
       createAdminOwnPreferencesRoute({
         limit: rateLimits.normal,
         read: async (userId) =>
@@ -360,7 +394,9 @@ app.route(
   }),
 )
 // Before "/groups": its authentication middleware would otherwise answer for these paths too.
-// Off with NOTES=false: no note, tag or token-API route is mounted, so their paths answer 404.
+// Tags stay on with NOTES=false: a product tags its own records without the notes.
+app.route("/groups/:groupId/tags", createTagsRoute({ list: (query) => queryBus.execute(query) }))
+// Off with NOTES=false: no note or token-API route is mounted, so their paths answer 404.
 mountNotesRoutes(app, config.notes, {
   commandBus,
   queryBus,

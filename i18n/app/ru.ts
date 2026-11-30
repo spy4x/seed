@@ -1552,6 +1552,8 @@ export default {
   "Preferences.clockFromFormat": "Как в формате ({clock})",
   "Preferences.clock12": "12-часовой",
   "Preferences.clock24": "24-часовой",
+  "Preferences.firstDay": "Первый день недели",
+  "Preferences.firstDayFromFormat": "Как в формате ({day})",
   "Preferences.deviceZone": "Часовой пояс этого устройства: {city} ({offset}).",
   "Preferences.useZone": "Выбрать {city}",
   "Preferences.keepZone": "Оставить {city}",

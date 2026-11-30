@@ -20,8 +20,8 @@ import { type FieldErrors, fieldErrors } from "@spy4x/validation"
  */
 export const API_TOKEN_PREFIX = "tpl_"
 
-/** The random part after {@link API_TOKEN_PREFIX}: 128 bits as unpadded base64url. */
-const API_TOKEN_PATTERN = /^tpl_[A-Za-z0-9_-]{22}$/
+/** The random part after the prefix: 128 bits as unpadded base64url. */
+const API_TOKEN_RANDOM_PATTERN = /^[A-Za-z0-9_-]{22}$/
 
 /** The longest token name, in characters, after trimming. */
 export const API_TOKEN_NAME_MAX_LENGTH = 60
@@ -155,9 +155,12 @@ export function parseApiTokenCreateRequest(body: unknown): ApiTokenCreateRequest
   return { ...result, name }
 }
 
-/** Whether `value` has the shape of a token: the prefix and 22 base64url characters. */
-export function isApiTokenFormat(value: string): boolean {
-  return API_TOKEN_PATTERN.test(value)
+/**
+ * Whether `value` has the shape of a token: `prefix` ({@link API_TOKEN_PREFIX} by default, or
+ * another kind's, such as a blog upload token's) and 22 base64url characters.
+ */
+export function isApiTokenFormat(value: string, prefix: string = API_TOKEN_PREFIX): boolean {
+  return value.startsWith(prefix) && API_TOKEN_RANDOM_PATTERN.test(value.slice(prefix.length))
 }
 
 /** When a token created at `now` expires, or `null` when it never does. */
