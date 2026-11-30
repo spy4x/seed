@@ -286,12 +286,15 @@ function same(row: StoredPost, wanted: StoredPost): boolean {
 /**
  * The id of the post a file's `slug` names, as a query fragment: the post at that slug, else the
  * post an operator moved away from it with Change URL, whose old slug `blog_slug_redirects` keeps.
- * Without the second, the next load would write the post again at its old address.
+ * Without the second, the next load would write the post again at its old address. The second
+ * matches only a post a file wrote (no `author_id`), so a new file never overwrites an
+ * operator's own post that once lived at its slug.
  */
 function postNamed(tx: postgres.TransactionSql, slug: string) {
   return tx`COALESCE(
     (SELECT id FROM blog_posts WHERE slug = ${slug}),
-    (SELECT post_id FROM blog_slug_redirects WHERE slug = ${slug})
+    (SELECT r.post_id FROM blog_slug_redirects r JOIN blog_posts p ON p.id = r.post_id
+      WHERE r.slug = ${slug} AND p.author_id IS NULL)
   )`
 }
 

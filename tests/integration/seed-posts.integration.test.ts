@@ -145,3 +145,26 @@ Deno.test(`seed posts: a post file whose post moved with Change URL updates that
     })
   })
 })
+
+Deno.test(`seed posts: a new file at the old slug of an operator's own moved post leaves that post as it is (#758)`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const own = uuidV7()
+    await blog.create(
+      own,
+      { ...seedPost(`launch`).fields, title: `Our launch`, bodyMd: `Ours.` },
+      maya,
+    )
+    await blog.publish(own, 1, null, null, maya)
+    await blog.changeUrl(own, 2, `our-launch`, maya)
+
+    expect(await upsertSeedPosts(sql, [seedPost(`launch`)])).toBe(1)
+
+    const [ours] = await sql<{ title: string; bodyMd: string; version: number }[]>`
+      SELECT title, body_md, version FROM blog_posts WHERE id = ${own}
+    `
+    expect(ours).toEqual({ title: `Our launch`, bodyMd: `Ours.`, version: 3 })
+    expect((await posts(sql)).map(({ slug }) => slug)).toEqual([`launch`, `our-launch`])
+  })
+})
