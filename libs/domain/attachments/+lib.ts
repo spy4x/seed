@@ -352,9 +352,9 @@ export interface AttachmentRepository {
   /**
    * Adds a confirmed file under `objectKey`, in one transaction that checks the actor's role and
    * the record on the locked rows, counts the caps before the insert, under the group's lock, and
-   * records the change. Throws the kind's errors (role, `recordNotFound`), a `GroupError`
-   * (`GROUP_NOT_FOUND`), `AttachmentError` (`RECORD_FULL`) or a `PlanError` (`maxAttachments`,
-   * `storageBytes`), and adds nothing then.
+   * records the change. Throws the kind's errors (role, `recordNotFound`, and its write error for
+   * a group that is gone, such as `NoteError` `GROUP_NOT_FOUND`), `AttachmentError`
+   * (`RECORD_FULL`) or a `PlanError` (`maxAttachments`, `storageBytes`), and adds nothing then.
    */
   add(
     groupId: string,
