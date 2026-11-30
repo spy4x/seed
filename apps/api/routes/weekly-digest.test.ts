@@ -13,7 +13,7 @@ import { createWeeklyDigestRoute, WEEKLY_DIGEST_LINKS_OFF } from "./weekly-diges
 
 /** A throwaway secret for these tests only. */
 const SETUP: SubscribersSetup = {
-  secret: `digest-route-test-secret-0123456789abcdef`,
+  secret: `digest-route-test-secret-0123456789abcdef`, // gitleaks:allow
   previousSecrets: [],
 }
 

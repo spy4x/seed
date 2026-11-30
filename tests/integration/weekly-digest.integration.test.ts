@@ -22,7 +22,7 @@ import { insertUser, withSchema } from "./group-team.ts"
 
 /** A throwaway secret for this test only. */
 const SUBSCRIBERS: SubscribersSetup = {
-  secret: `digest-integration-test-secret-0123456789`,
+  secret: `digest-integration-test-secret-0123456789`, // gitleaks:allow
   previousSecrets: [],
 }
 const BRAND = { webAppUrl: `https://app.example.com` }
