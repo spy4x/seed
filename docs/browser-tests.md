@@ -30,6 +30,18 @@ Any argument that is not a spec path goes to Playwright as it is. The header of
 [`infra/scripts/e2e-local.sh`](../infra/scripts/e2e-local.sh) lists the environment variables it
 reads, and the process cap to allow when you run it under one.
 
+## Look at a screen
+
+`deno task screens <route>` saves one route as twelve screenshots, English and Arabic, light and
+dark, at 390, 360 and 1440 px, on the same stack of its own, and prints the folder under
+`e2e/results/screens/`. Use it instead of writing a spec to look at a screen.
+
+| To look at                 | Command                                       |
+| -------------------------- | --------------------------------------------- |
+| An SPA page, as a new user | `deno task screens /notes`                    |
+| A page nobody signed in to | `deno task screens /sign-in --as guest`       |
+| An admin page, as operator | `deno task screens /users --admin`            |
+
 ## The two passes
 
 Five specs start the app with no network: `e2e/offline.e2e.ts`, `e2e/local-data.e2e.ts`,
