@@ -212,9 +212,13 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     // A change made in another tab reaches this page as a hint that runs the same read.
     void profileStore.refresh().catch(() => {})
     void emailStore.refresh()
+    // Without the key no device can be added: the push section says so rather than offering a
+    // button that does nothing.
+    const pushUnavailable = () => setPushError(t.t(PROFILE_FAILURES.pushUnavailable))
     apiFetch<PushPublicKeyResponse>("/api/push/public-key").then((res) => {
       if (res.ok) setPushPublicKey(res.data.publicKey)
-    })
+      else pushUnavailable()
+    }, pushUnavailable)
     void loadDevices()
     void methods.load()
     // With the notes off the personal-token API is not mounted: nothing to read.
@@ -494,7 +498,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
       guestRefusal.value = "push"
       return
     }
-    if (!pushPublicKey) return
+    if (!pushPublicKey) return setPushError(t.t(PROFILE_FAILURES.pushUnavailable))
     setPushError(null)
     setPushBusy(true)
     try {

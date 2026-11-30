@@ -1631,6 +1631,8 @@ export default {
     "Impossible d’ajouter cet appareil. Autorisez les notifications pour ce site dans votre navigateur, puis réessayez.",
   "ProfileScreen.pushRemoveFailed":
     "Impossible de retirer cet appareil. Vérifiez votre connexion et réessayez.",
+  "ProfileScreen.pushUnavailable":
+    "Impossible d’ajouter cet appareil pour le moment. Réessayez plus tard.",
   "ProfileScreen.account": "Compte",
   "ProfileScreen.accountText":
     "Votre photo, votre nom, votre adresse e-mail et une copie de vos données.",

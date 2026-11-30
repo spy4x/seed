@@ -661,6 +661,50 @@ describe("ProfileView", () => {
     expect(history.at(-1)).toBe("/profile")
   })
 
+  describe("push key", () => {
+    const UNAVAILABLE = "Can't add this device right now. Try again later."
+    /** The push section once the page's reads settled, with `key` answering the key's read. */
+    async function pushSection(key: () => Promise<Response>) {
+      const refuse = globalThis.fetch
+      globalThis.fetch = (input, init) =>
+        String(input).endsWith("/api/push/public-key") ? key() : refuse(input, init)
+      try {
+        await open("/profile/notifications", <ProfileView section="notifications" />)
+        await settle()
+        return () => root!.querySelector("[data-e2e=push-devices]")!.textContent
+      } finally {
+        globalThis.fetch = refuse
+      }
+    }
+    const press = () =>
+      act(() => root!.querySelector<HTMLElement>("[data-e2e=push-register]")!.click())
+
+    it("lets Add this device ask the browser when the key was read", async () => {
+      const text = await pushSection(() => Promise.resolve(Response.json({ publicKey: "AQAB" })))
+      expect(text()).not.toContain(UNAVAILABLE)
+
+      // Past the key, the browser is asked; this DOM has no service worker, so that step fails.
+      await press()
+      await settle()
+      expect(text()).toContain("Could not add this device.")
+    })
+
+    it("says no device can be added when the server refuses the key, and still says it once Add this device is pressed", async () => {
+      const text = await pushSection(() =>
+        Promise.resolve(Response.json({ error: { message: "No" } }, { status: 503 }))
+      )
+      expect(text()).toContain(UNAVAILABLE)
+
+      await press()
+      expect(text()).toContain(UNAVAILABLE)
+    })
+
+    it("says no device can be added when the server cannot be reached for the key", async () => {
+      const text = await pushSection(() => Promise.reject(new TypeError("Failed to fetch")))
+      expect(text()).toContain(UNAVAILABLE)
+    })
+  })
+
   it("hides the API tokens section, its link and its read with the notes off, and keeps them on", async () => {
     const reads: string[] = []
     const refuse = globalThis.fetch

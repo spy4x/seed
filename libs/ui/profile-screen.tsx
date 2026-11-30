@@ -55,6 +55,8 @@ export const PROFILE_FAILURES = {
   totpFinish: `ProfileScreen.totpFinishFailed`,
   totpDisable: `ProfileScreen.totpDisableFailed`,
   push: `ProfileScreen.pushFailed`,
+  /** The server's push key could not be read, so no device can be added yet. */
+  pushUnavailable: `ProfileScreen.pushUnavailable`,
   pushRemove: `ProfileScreen.pushRemoveFailed`,
 } as const
 
