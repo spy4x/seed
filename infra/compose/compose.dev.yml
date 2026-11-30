@@ -7,6 +7,9 @@ services:
 
   api:
     user: "0:0"  # Run as root in dev mode for Podman compatibility
+    # `deno run --watch` keeps waiting for a file change after the API stops on SIGTERM, so
+    # `docker stop` would kill it after the grace period. On SIGINT the watcher exits with it.
+    stop_signal: SIGINT
     environment:
       - ENV=dev
       # Development serves plain HTTP, so browsers sign against http:// (docs/files.md).
@@ -26,7 +29,9 @@ services:
 
   worker:
     user: "0:0"  # Run as root in dev mode for Podman compatibility, like the api
-    # Restarts on a code change, as `deno task api:dev` does for the API.
+    # Restarts on a code change, as `deno task api:dev` does for the API, and stops on SIGINT for
+    # the same reason as the API.
+    stop_signal: SIGINT
     command: [ 'deno', 'run', '--watch', '--allow-sys', '--allow-env', '--allow-net', '--allow-read=/tmp/images,libs/server/blog/seed-posts', '--allow-write=/tmp/images', '--allow-run=vips,vipsheader', 'apps/worker/+main.ts' ]
     security_opt:
       - label=disable

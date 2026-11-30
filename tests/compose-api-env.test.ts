@@ -166,6 +166,8 @@ interface CheckedService {
   environment?: string[]
   healthcheck?: { test?: string[] }
   labels?: string[]
+  stop_signal?: string
+  command?: string[]
 }
 
 async function checkedService(file: string, name: string): Promise<CheckedService> {
@@ -223,6 +225,20 @@ Deno.test("the api container listens on the port its healthcheck, Traefik and th
     `traefik.http.services.api-\${PROJECT}.loadbalancer.server.port=${port}`,
   )
   expect(mpa.environment).toContain(`API_URL=http://\${PROJECT}-api:${port}`)
+})
+
+// In development the api runs `deno task api:dev` (apps/api/dockerfile) and the worker its own
+// command, both `deno run --watch`. The watcher hands SIGTERM to the process it runs, then waits
+// for a file change instead of exiting, so `docker stop` kills it after the grace period. On SIGINT
+// the watcher exits too. Both stop the same way on either signal (apps/api/+main.ts,
+// apps/worker/+main.ts).
+Deno.test("in development, docker stop sends SIGINT to the api and the worker, which run --watch", async () => {
+  const api = await checkedService("compose.dev.yml", "api")
+  const worker = await checkedService("compose.dev.yml", "worker")
+
+  expect(worker.command).toContain("--watch")
+  expect(api.stop_signal).toBe("SIGINT")
+  expect(worker.stop_signal).toBe("SIGINT")
 })
 
 // Without it the API would keep sign-up open while Compose keeps the SPA off.
