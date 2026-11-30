@@ -1190,6 +1190,16 @@ describe("the public website", () => {
     expect(hrefOf(linkNamed(footer, "Changelog"))).toBe("/changelog")
   })
 
+  it("never announces a footer link to a part of the home page as the current page", async () => {
+    const sections = [[`/`, `#`], [`/fr`, `#`], [`/fr/features`, `/fr#`]]
+    for (const [path, prefix] of sections) {
+      const footer = element((await page(path)).html, `footer`)!
+      const anchors = [...footer.matchAll(/<a\b[^>]*href="[^"]*#[^"]*"[^>]*>/g)].map((m) => m[0])
+      expect(anchors.map(hrefOf), path).toEqual([`${prefix}quick-start`, `${prefix}status`])
+      for (const anchor of anchors) expect(anchor, path).not.toContain(`aria-current="page"`)
+    }
+  })
+
   it("sends every hire link on the site to the hire page, and none to /mvp", async () => {
     // The listed pages, and the not-found page every unknown address gets.
     for (const path of [...SITE_PAGES.map((entry) => entry.path), "/no-such-page"]) {
