@@ -175,7 +175,7 @@ nightly run is the sign that a merge broke something pull requests do not test. 
 Woodpecker keeps crons on the server, not in the workflow files, so create it once per repository:
 
 - In the web interface: the repository's settings, **Crons**, name `nightly`, branch `main`,
-  schedule `0 2 * * *` (02:00 UTC every day).
+  schedule `0 2 * * *` (02:00 UTC every day, Seed's hour; a product picks its own, see below).
 - Or with the API and a personal access token:
 
   ```sh
