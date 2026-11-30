@@ -88,6 +88,12 @@ tree already passed the full check. It records such a tree only when the working
 commit before and after the check, in `pre-push-passed/` inside the git directory, and a later
 green full check deletes records older than 14 days. CI still runs `check` on every pull request.
 
+Two scripts run the browser tests that need a production-like server, as CI does:
+`e2e/spa/run.sh` for the SPA behind nginx and `e2e/mpa/run.sh` for the website. Each script's
+header says what it needs. Their arguments go to `playwright test` as they are:
+`e2e/mpa/run.sh mvp.mpa.ts` runs one spec, and `e2e/spa/run.sh --repeat-each 5 preferences` runs
+the preferences spec five times.
+
 Each app also has tasks of its own, in its `deno.json`. Run one from the root with
 `deno task --cwd apps/<app> <task>`. The website's `screenshots` and `loops` tasks record its
 pictures and videos.

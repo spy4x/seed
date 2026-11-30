@@ -138,6 +138,9 @@ without the headers.
   it into the step's own nginx at the image's paths. This mode does not prove the Dockerfile's
   `COPY` lines; the release pipeline's image build stops if the header file is missing.
 
+Its arguments go to Playwright: `e2e/spa/run.sh --repeat-each 5 security-headers` runs that spec
+five times.
+
 ## Next
 
 - [Settings](settings.md): `SPA_ERROR_REPORT_DSN`, `MPA_UMAMI_ORIGIN` and the domains.

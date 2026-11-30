@@ -25,7 +25,8 @@ no session and never touches the database. It asks the API over HTTP for the blo
 contact links, a few settings flags and the newsletter's sign-ups.
 
 The website's end-to-end test runs in CI on every pull request. To run it locally, start Postgres
-and Valkey, then run `e2e/mpa/run.sh`; the script's header says what it needs.
+and Valkey, then run `e2e/mpa/run.sh`; the script's header says what it needs. Its arguments go to
+Playwright, so `e2e/mpa/run.sh mvp.mpa.ts` runs one spec.
 
 ## Deploy the website
 
