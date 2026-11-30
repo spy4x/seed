@@ -235,6 +235,18 @@ Deno.test("the Node image runs the API on Node, and the Bun image on Bun", async
   }
 })
 
+// A shell left waiting on `deno task` does not pass SIGTERM on, so `docker stop` would kill the API
+// after its grace period instead of letting it drain. `exec` holds on any shell.
+Deno.test("the Deno API image hands SIGTERM to the API: its shell execs every deno task", async () => {
+  const [cmd] = instructions(await read(`apps/api/dockerfile`)).filter((line) =>
+    /^CMD\s/i.test(line)
+  )
+  const [shell, flag, script] = JSON.parse(cmd.replace(/^CMD\s+/i, ``)) as string[]
+  expect([shell, flag]).toEqual([`sh`, `-c`])
+  const runs = [...script.matchAll(/(\S+)\s+deno\s+task\s/g)].map((match) => match[1])
+  expect(runs).toEqual([`exec`, `exec`])
+})
+
 Deno.test("the website's Node image runs it on Node, and its Bun image on Bun", async () => {
   for (const runtime of ["node", "bun"]) {
     const final = instructions(await read(`apps/mpa/dockerfile.${runtime}`)).filter((line) =>
