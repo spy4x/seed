@@ -268,6 +268,56 @@ Deno.test("an install is unfrozen without --frozen, with --frozen=false, or besi
   ])
 })
 
+/** The images whose nginx serves files of the build stage. */
+const NGINX_DOCKERFILES = [`apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod`]
+
+/**
+ * The sources the last stage copies from an earlier one that nginx may be unable to read: each
+ * `COPY --from` without `--chmod` whose source no `chmod -R a+rX` of a `RUN` names. nginx runs as
+ * another user than the owner, so a file the checkout made under umask 077 stays unreadable to it
+ * unless the build opens it up (#1221). A source is named as the build stage sees it, under `/app`.
+ */
+export function unreadableCopies(dockerfile: string): string[] {
+  const lines = instructions(dockerfile)
+  const opened = lines.filter((line) => /^RUN\s/i.test(line))
+    .flatMap((line) => line.replace(/^RUN\s+/i, ``).split(/&&|\|\||;/))
+    .map((command) => command.trim().split(/\s+/))
+    .filter(([chmod, recursive, mode]) =>
+      chmod === `chmod` && recursive === `-R` && mode === `a+rX`
+    )
+    .flatMap((words) => words.slice(3).map((path) => `/app/${path}`))
+  const last = lines.findLastIndex((line) => /^FROM\s/i.test(line))
+  return lines.slice(last).flatMap((line) => {
+    const copy = /^COPY\s+((?:--\S+\s+)*)(\S+)\s+\S+$/i.exec(line)
+    if (!copy || !/--from=/i.test(copy[1]) || /--chmod=/i.test(copy[1])) return []
+    return opened.includes(copy[2]) ? [] : [copy[2]]
+  })
+}
+
+Deno.test("the nginx images make every file they serve readable under any umask", async () => {
+  for (const path of NGINX_DOCKERFILES) {
+    const dockerfile = await read(path)
+    expect({ path, unreadable: unreadableCopies(dockerfile) }).toEqual({ path, unreadable: [] })
+    // An image that copied nothing from its build would pass without checking anything.
+    expect(instructions(dockerfile).some((line) => /^COPY\s+--from=/i.test(line))).toBe(true)
+  }
+})
+
+Deno.test("a copy is unreadable unless a recursive a+rX chmod names it or the copy sets a mode", () => {
+  expect(unreadableCopies(`
+    FROM base AS build
+    RUN deno task build && chmod -R a+rX app/dist \\
+      app/nginx.conf
+    RUN chmod a+r app/other.conf && chmod -R 0600 app/secret
+    FROM nginx
+    COPY --from=build /app/app/dist /usr/share/nginx/html
+    COPY --from=build /app/app/nginx.conf /etc/nginx/conf.d/default.conf
+    COPY --from=build /app/app/other.conf /etc/other.conf
+    COPY --from=build /app/app/secret /etc/secret
+    COPY --from=build --chmod=755 /app/app/start.sh /docker-entrypoint.d/start.sh
+  `)).toEqual([`/app/app/other.conf`, `/app/app/secret`])
+})
+
 Deno.test("the search for Dockerfiles stays out of git's folder, installed packages and the stack's data", () => {
   expect([".git", "node_modules", ".volumes"].map(isSkippedDirectory)).toEqual([true, true, true])
   expect(["apps", ".woodpecker", "volumes", "infra"].map(isSkippedDirectory)).toEqual([
