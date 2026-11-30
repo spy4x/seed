@@ -19,6 +19,7 @@ import {
 } from "@spy4x/preact-icons"
 import { AdminFrame, adminPageTitle, AdminShell, ComingSoonPanel } from "./admin-frame.tsx"
 import { SHORTCUT_GROUPS } from "./shortcuts.tsx"
+import { PRODUCT_NAME } from "./brand.ts"
 
 /** Stand-ins for a page's content: data to the frame, so never translated. */
 const PAGE = `page`
@@ -329,10 +330,10 @@ describe("AdminShell", () => {
 
 describe("adminPageTitle", () => {
   it("names the page's section, then Admin, then the product", () => {
-    expect(adminPageTitle(modules, "/")).toBe("Dashboard · Admin · Seed")
-    expect(adminPageTitle(modules, "/users")).toBe("Users · Admin · Seed")
-    expect(adminPageTitle(modules, "/users/42")).toBe("Users · Admin · Seed")
-    expect(adminPageTitle(modules, "/nowhere")).toBe("Admin · Seed")
+    expect(adminPageTitle(modules, "/")).toBe(`Dashboard · Admin · ${PRODUCT_NAME}`)
+    expect(adminPageTitle(modules, "/users")).toBe(`Users · Admin · ${PRODUCT_NAME}`)
+    expect(adminPageTitle(modules, "/users/42")).toBe(`Users · Admin · ${PRODUCT_NAME}`)
+    expect(adminPageTitle(modules, "/nowhere")).toBe(`Admin · ${PRODUCT_NAME}`)
   })
 })
 
