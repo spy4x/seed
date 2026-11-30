@@ -4,7 +4,7 @@ import type postgres from "postgres"
 import { recordFirstDevice } from "@server/auth/preferences.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { insertUser, withSchema } from "./group-team.ts"
+import { insertUser, team, withSchema } from "./group-team.ts"
 import { applyMigrations } from "./migrations.ts"
 
 /**
@@ -167,6 +167,47 @@ Deno.test("time zone: a second report of the zone changes nothing", async () => 
     expect(await zoneOf(sql, groupId)).toBe("Europe/Berlin")
     expect(await zoneChanges(sql, groupId)).toEqual([{ from: "UTC", to: "Europe/Berlin" }])
     expect(await sequenceOf()).toBe(sequence)
+  })
+})
+
+Deno.test("time zone: a group made or imported in UTC after the first report keeps UTC on the next one", async () => {
+  await withSchema(async (sql) => {
+    const repository = new PostgresGroupRepository(sql)
+    const { userId } = await signUp(sql)
+    await recordFirstDevice(sql, userId, BERLIN_DEVICE)
+    const { group: ops } = await repository.create(
+      { id: uuidV7(), name: "Ops", timeZone: "UTC" },
+      userId,
+    )
+    // The porter creates an imported group this way, with the file's settings.
+    const { group: imported } = await sql.begin((transaction: postgres.TransactionSql) =>
+      new PostgresGroupRepository(transaction).createImported(
+        { id: uuidV7(), name: "From a file", timeZone: "UTC" },
+        userId,
+      )
+    )
+    await age(sql)
+
+    await recordFirstDevice(sql, userId, BERLIN_DEVICE)
+
+    expect(await zoneOf(sql, ops.id)).toBe("UTC")
+    expect(await zoneOf(sql, imported.id)).toBe("UTC")
+  })
+})
+
+Deno.test("time zone: a group its creator gave away before the first report keeps its zone", async () => {
+  await withSchema(async (sql) => {
+    const { repository, groupId, owner, admin } = await team(sql)
+    await age(sql)
+    expect(await repository.transferOwnership(groupId, admin, owner)).toBe(true)
+
+    await recordFirstDevice(sql, owner, BERLIN_DEVICE)
+
+    expect(await zoneOf(sql, groupId)).toBe("UTC")
+    const [home] = await sql<{ timeZone: string }[]>`
+      SELECT time_zone FROM groups WHERE owner_user_id = ${owner}
+    `
+    expect(home.timeZone).toBe("Europe/Berlin")
   })
 })
 
