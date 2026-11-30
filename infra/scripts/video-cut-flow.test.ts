@@ -66,7 +66,14 @@ async function run(
   })
     .output()
   const dec = new TextDecoder()
-  return { code: r.code, out: dec.decode(r.stdout), err: dec.decode(r.stderr) }
+  return { code: r.code, out: dec.decode(r.stdout), err: withoutDownloads(dec.decode(r.stderr)) }
+}
+
+/** Drops the `Download …` lines Deno writes to stderr on a cold cache (as on CI); keeps the rest. */
+function withoutDownloads(err: string): string {
+  const ESC = String.fromCharCode(27)
+  const plain = (line: string) => line.split(ESC).join(``).replace(/\[[\d;]*m/g, ``)
+  return err.split(`\n`).filter((line) => !plain(line).startsWith(`Download `)).join(`\n`)
 }
 
 /** Integrated loudness (LUFS) and true peak (dBTP) of a file's audio, by ffmpeg's ebur128. */
