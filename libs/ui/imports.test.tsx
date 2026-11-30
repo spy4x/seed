@@ -11,7 +11,8 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import { type ImportCheckResult, ImportStatus, type ImportSummary } from "@domain/imports"
 import { NOTE_RESTORE_DAYS } from "@domain/notes"
-import { type ImportKindView, importKindView } from "./import-kinds.ts"
+import { type ImportKindView, importKindView, withLinkedOptions } from "./import-kinds.ts"
+import { IMPORT_PATHS, NOTE_PATHS } from "./progressive.tsx"
 import {
   IMPORT_MAPPER_ID,
   ImportNewScreen,
@@ -106,7 +107,7 @@ async function pick(file: File): Promise<void> {
   })
 }
 
-const NOTES = importKindView(`notes`, true)!
+const NOTES = importKindView(`notes`, { notes: true })!
 
 const WORDS = { account: `Account` }
 const ACCOUNTS = [[``, `Choose`], [`a1`, `Main`]]
@@ -320,9 +321,40 @@ function picker(overrides: Partial<ImportNewScreenProps> = {}): VNode {
 describe("the import picker", () => {
   it("knows the notes kind only while the notes are on, and no unknown kind", () => {
     expect(NOTES.limits.id).toBe(`notes`)
-    expect(importKindView(`notes`, false)).toBeNull()
-    expect(importKindView(`bank`, true)).toBeNull()
-    expect(importKindView(null, true)).toBeNull()
+    expect(importKindView(`notes`, { notes: false })).toBeNull()
+    expect(importKindView(`bank`, { notes: true })).toBeNull()
+    expect(importKindView(null, { notes: true })).toBeNull()
+  })
+
+  it("sends the notes' removed records to the deleted notes of the notes list", async () => {
+    let shown = 0
+    const notes = importKindView(`notes`, { notes: true, showDeletedNotes: () => void shown++ })!
+    expect(notes.removed.href).toBe(NOTE_PATHS.list)
+    await notes.removed.show?.()
+    expect(shown).toBe(1)
+  })
+
+  it("builds a picker link that carries the kind's options, never a second kind", () => {
+    expect(IMPORT_PATHS.new(`notes`)).toBe(`/imports/new?kind=notes`)
+    const href = IMPORT_PATHS.new(`bank`, { accountId: `a 1&b`, kind: `notes` })
+    const search = new URL(href, `http://app.localhost`).searchParams
+    expect(search.getAll(`kind`)).toEqual([`bank`])
+    expect(search.get(`accountId`)).toBe(`a 1&b`)
+  })
+
+  it("fills only the options the kind knows from the picker's link", () => {
+    const search = new URLSearchParams({ kind: `bank`, accountId: `a1`, other: `x` })
+    expect(withLinkedOptions(BANK, search).options?.initial).toEqual({ accountId: `a1` })
+    expect(withLinkedOptions(BANK, new URLSearchParams()).options?.initial).toEqual({
+      accountId: ``,
+    })
+    expect(withLinkedOptions(NOTES, search)).toBe(NOTES)
+  })
+
+  it("opens the picker with the linked account chosen", async () => {
+    const kind = withLinkedOptions(BANK, new URLSearchParams({ accountId: `a1` }))
+    await mount(picker({ kind }))
+    expect(find<HTMLSelectElement>("#bank-account").value).toBe(`a1`)
   })
 
   it("says the kind's limits and hands over a file of its type", async () => {

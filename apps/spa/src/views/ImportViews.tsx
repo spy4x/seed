@@ -1,7 +1,7 @@
 import { useEffect } from "preact/hooks"
 import { useLocation, useSearch } from "wouter-preact"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
-import { importKindView } from "@ui/import-kinds.ts"
+import { importKindView, withLinkedOptions } from "@ui/import-kinds.ts"
 import {
   ImportGoneScreen,
   ImportLoadingScreen,
@@ -12,9 +12,9 @@ import { NotFoundScreen } from "@ui/not-found-screen.tsx"
 import { IMPORT_PATHS } from "@ui/progressive.tsx"
 import { groupsStore } from "../state/groups.ts"
 import { importsStore } from "../state/imports.ts"
-import { notesStore } from "../state/notes.ts"
 import { selectionStore } from "../state/selection.ts"
 import { notesOn } from "../modules.ts"
+import { useImportKindApp } from "./import-kind-app.ts"
 
 const network = createOnlineStatus()
 
@@ -29,13 +29,16 @@ function selectedMembership() {
 
 /**
  * `/imports/new?kind=…`: the file picker of one kind for the selected group, with the person's
- * recent imports of that kind. A kind this app does not take is not found. An uploaded file's
- * import takes the picker's place in the history, so Back leaves the import instead of reopening
- * an empty picker.
+ * recent imports of that kind. The link's other keys fill the kind's options. A kind this app
+ * does not take is not found. An uploaded file's import takes the picker's place in the history,
+ * so Back leaves the import instead of reopening an empty picker.
  */
 export function ImportNewView() {
   const [, navigate] = useLocation()
-  const kind = importKindView(new URLSearchParams(useSearch()).get(`kind`), notesOn())
+  const app = useImportKindApp()
+  const search = new URLSearchParams(useSearch())
+  const found = importKindView(search.get(`kind`), app)
+  const kind = found && withLinkedOptions(found, search)
   const { groupId, membership } = selectedMembership()
   const store = importsStore
   useEffect(() => network.watch(), [])
@@ -73,6 +76,7 @@ export function ImportNewView() {
  */
 export function ImportView({ importId }: { importId: string }) {
   const [, navigate] = useLocation()
+  const app = useImportKindApp()
   const { groupId, membership } = selectedMembership()
   const store = importsStore
   useEffect(() => network.watch(), [])
@@ -84,7 +88,7 @@ export function ImportView({ importId }: { importId: string }) {
   const summary = store.current.value
   if (store.gone.value) return <ImportGoneScreen />
   if (summary === null || summary.id !== importId) return <ImportLoadingScreen />
-  const kind = importKindView(summary.kind, notesOn())
+  const kind = importKindView(summary.kind, app)
   if (!kind) return <NotFoundScreen audience="member" navigate={navigate} notes={notesOn()} />
   const forbidden = store.forbidden.value || (membership ? !kind.canCreate(membership.role) : false)
   return (
@@ -109,8 +113,8 @@ export function ImportView({ importId }: { importId: string }) {
       onCommit={() => void store.commit()}
       onUndo={() => void store.undo()}
       onShowRemoved={() => {
-        void notesStore.setShowDeleted(true)
-        navigate(kind.href)
+        void kind.removed.show?.()
+        navigate(kind.removed.href)
       }}
     />
   )
