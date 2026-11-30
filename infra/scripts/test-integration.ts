@@ -30,20 +30,30 @@ const FOLDER = `tests/integration`
  */
 export const INTEGRATION_REFS = `refs/integration`
 
-/** `deno test` flags whose value may come as the next argument (`--filter name`). */
+/**
+ * `deno test` flags whose value may come as the next argument (`--filter name`). Flags whose
+ * value is optional (`--lock`) or only joined (`--ignore=…`) are left out: Deno reads the next
+ * argument after them as a path.
+ */
 const TAKES_VALUE = new Set([
   `--filter`,
   `--reporter`,
   `--junit-path`,
-  `--ignore`,
   `--seed`,
   `--config`,
   `-c`,
   `--import-map`,
-  `--lock`,
   `--location`,
   `--cert`,
   `--ext`,
+  `--shard`,
+  `--retry`,
+  `--repeats`,
+  `--related`,
+  `--coverage-threshold`,
+  `--preload`,
+  `--require`,
+  `--conditions`,
 ])
 
 /**
