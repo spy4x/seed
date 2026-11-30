@@ -31,6 +31,7 @@ const berlin: Preferences = {
   locale: `de-DE`,
   timeZone: `Europe/Berlin`,
   hourCycle: `h23`,
+  firstDay: null,
   overview: [],
 }
 
@@ -145,6 +146,33 @@ describe(`preferences operations`, () => {
     expect(result.reason).toBe(`invalid`)
     expect(rows.size).toBe(0)
     expect(hints).toEqual([])
+  })
+
+  it(`refuses a first day outside 1 to 7, a fraction or a string as invalid, writing nothing`, async () => {
+    const { call, rows, hints } = harness()
+
+    for (const firstDay of [0, 8, 1.5, `1`]) {
+      const refused = await call(`preferences.save`, {
+        version: 0,
+        value: { ...berlin, firstDay },
+      })
+      expect(refused).toMatchObject({ ok: false, reason: `invalid` })
+    }
+    expect(rows.size).toBe(0)
+    expect(hints).toEqual([])
+  })
+
+  it(`stores a first day of 1 (Monday), 7 (Sunday) or null (the region format's)`, async () => {
+    const { call } = harness()
+
+    for (const [index, firstDay] of [1, 7, null].entries()) {
+      const value = { ...berlin, firstDay }
+      expect(await call(`preferences.save`, { version: index, value })).toEqual({
+        ok: true,
+        settings: { version: index + 1, value },
+      })
+      expect(await call(`preferences.get`, undefined)).toEqual({ version: index + 1, value })
+    }
   })
 
   it(`stores a listed language, and refuses one off the list as invalid, writing nothing`, async () => {

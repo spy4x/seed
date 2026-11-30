@@ -2048,6 +2048,8 @@ export default {
   "AdminPreferences.clockFromFormat": "Conforme o formato da região da pessoa",
   "AdminPreferences.clock12": "12 horas",
   "AdminPreferences.clock24": "24 horas",
+  "AdminPreferences.firstDay": "Primeiro dia da semana",
+  "AdminPreferences.firstDayFromFormat": "Conforme o formato da região da pessoa",
   "AdminPreferences.changed": "Alterado",
   "AdminPreferences.never": "Nunca",
   "AdminSearch.find": "Busca rápida",

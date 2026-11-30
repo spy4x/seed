@@ -11,6 +11,7 @@ import { act } from "preact/test-utils"
 import { DEFAULT_PREFERENCES, type Preferences } from "@domain/identity"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
+import { localeFirstWeekday } from "@spy4x/time/locale"
 import {
   AdminPreferencesGroup,
   AppearanceSection,
@@ -69,6 +70,7 @@ async function click(selector: string): Promise<void> {
 
 const NOW = new Date(Date.UTC(2026, 9, 17, 12, 5))
 const BERLIN = { locale: `en-GB`, timeZone: `Europe/Berlin` }
+const US = { locale: `en-US`, timeZone: `America/New_York` }
 
 /** The section's props with every callback recorded, in the person's own format. */
 function setup(overrides: Partial<PreferencesProps> = {}) {
@@ -103,6 +105,20 @@ function setup(overrides: Partial<PreferencesProps> = {}) {
 
 const input = (selector: string) => $<HTMLInputElement>(selector)!
 
+const firstDay = () => $<HTMLSelectElement>(`[data-e2e="preferences-first-day"]`)!
+
+/** The first-day choice that is selected, as a person reads it. */
+const chosenDay = () => firstDay().options[firstDay().selectedIndex].textContent
+
+/** Picks the first-day choice whose stored value is `value`, as a person does. */
+async function chooseDay(value: string): Promise<void> {
+  const select = firstDay()
+  await act(() => {
+    select.value = value
+    select.dispatchEvent(new window.Event(`change`, { bubbles: true }) as unknown as Event)
+  })
+}
+
 describe(`RegionSection`, () => {
   it(`shows Automatic values from this device and a sample in the person's format`, async () => {
     await mount(setup().region)
@@ -125,7 +141,12 @@ describe(`RegionSection`, () => {
 
     await click(`[data-e2e="preferences-clock-h12"]`)
 
-    expect(calls).toEqual([[`save`, { locale: null, timeZone: null, hourCycle: `h12` }, 0]])
+    expect(calls).toEqual([[`save`, {
+      locale: null,
+      timeZone: null,
+      hourCycle: `h12`,
+      firstDay: null,
+    }, 0]])
     expect($(`[data-e2e="preferences-save"]`)).toBeNull()
   })
 
@@ -140,7 +161,7 @@ describe(`RegionSection`, () => {
 
     expect(calls).toEqual([[
       `save`,
-      { locale: `it-IT`, timeZone: `Asia/Tokyo`, hourCycle: `h23` },
+      { locale: `it-IT`, timeZone: `Asia/Tokyo`, hourCycle: `h23`, firstDay: null },
       3,
     ]])
   })
@@ -166,8 +187,93 @@ describe(`RegionSection`, () => {
     await click(`[data-e2e="preferences-clock-h12"]`)
 
     expect(refused.calls).toEqual([
-      [`save`, { locale: null, timeZone: `Asia/Tokyo`, hourCycle: `h12` }, 4],
+      [`save`, { locale: null, timeZone: `Asia/Tokyo`, hourCycle: `h12`, firstDay: null }, 4],
     ])
+  })
+
+  it(`reads the runtime's weeks as the first-day tests expect: Sunday in the US, Monday in the UK`, () => {
+    // Every first-day test below names the region's day; a runtime without week data would read
+    // Monday everywhere, so say so here instead of failing obscurely there.
+    expect(localeFirstWeekday(`en-US`)).toBe(7)
+    expect(localeFirstWeekday(`en-GB`)).toBe(1)
+  })
+
+  it(`offers the region format's first day first, named after the format chosen`, async () => {
+    await mount(
+      setup({ value: { ...DEFAULT_PREFERENCES, locale: `en-GB` }, device: US }).region,
+    )
+
+    expect(firstDay().value).toBe(`format`)
+    expect(chosenDay()).toBe(`From format (Monday)`)
+    expect([...firstDay().options].map((option) => option.textContent)).toEqual([
+      `From format (Monday)`,
+      `Monday`,
+      `Tuesday`,
+      `Wednesday`,
+      `Thursday`,
+      `Friday`,
+      `Saturday`,
+      `Sunday`,
+    ])
+    expect($(`label[for="preferences-first-day"]`)?.textContent).toBe(`First day of the week`)
+  })
+
+  it(`names the device's first day while the region format is automatic`, async () => {
+    await mount(setup({ device: US }).region)
+
+    expect(chosenDay()).toBe(`From format (Sunday)`)
+  })
+
+  it(`shows a chosen first day selected`, async () => {
+    await mount(setup({ value: { ...DEFAULT_PREFERENCES, firstDay: 7 } }).region)
+
+    expect(firstDay().value).toBe(`7`)
+    expect(chosenDay()).toBe(`Sunday`)
+  })
+
+  it(`saves a chosen first day at once on the version shown, keeping the other values`, async () => {
+    const { region, calls } = setup({
+      value: { ...DEFAULT_PREFERENCES, locale: `it-IT`, hourCycle: `h23` },
+      version: 3,
+    })
+    await mount(region)
+
+    await chooseDay(`7`)
+
+    expect(calls).toEqual([[
+      `save`,
+      { locale: `it-IT`, timeZone: null, hourCycle: `h23`, firstDay: 7 },
+      3,
+    ]])
+  })
+
+  it(`saves the region format's day as null when "From format" is chosen again`, async () => {
+    const { region, calls } = setup({ value: { ...DEFAULT_PREFERENCES, firstDay: 7 }, version: 2 })
+    await mount(region)
+
+    await chooseDay(`format`)
+
+    expect(calls).toEqual([[
+      `save`,
+      { locale: null, timeZone: null, hourCycle: null, firstDay: null },
+      2,
+    ]])
+  })
+
+  it(`shows the first day that won when another device saved first`, async () => {
+    await mount(setup({ value: { ...DEFAULT_PREFERENCES, firstDay: 7 } }).region)
+
+    const won: Preferences = { ...DEFAULT_PREFERENCES, firstDay: 1 }
+    await rerender(
+      setup({
+        value: { ...DEFAULT_PREFERENCES, firstDay: 7 },
+        conflict: { version: 5, value: won },
+      })
+        .region,
+    )
+
+    expect(firstDay().value).toBe(`1`)
+    expect(chosenDay()).toBe(`Monday`)
   })
 
   it(`offers this device's zone when the person picked another, and reports either answer`, async () => {
@@ -309,6 +415,7 @@ describe(`AdminPreferencesGroup`, () => {
               locale: `de-DE`,
               timeZone: `Asia/Tokyo`,
               hourCycle: `h12`,
+              firstDay: 7,
               overview: [],
             },
             version: 3,
@@ -330,6 +437,7 @@ describe(`AdminPreferencesGroup`, () => {
     )
     expect(document.body.textContent).toContain(`Tokyo, Asia · GMT+9`)
     expect(document.body.textContent).toContain(`21:05 there now`)
+    expect($(`[data-e2e="admin-user-preferences-first-day"] dd`)?.textContent).toBe(`Sunday`)
     expect(document.querySelector(`button`)).toBeNull()
   })
 
@@ -354,6 +462,9 @@ describe(`AdminPreferencesGroup`, () => {
     )
     expect($(`[data-e2e="admin-user-preferences-formats"]`)?.textContent).toContain(
       `Automatic: same as their device (signed up with Portuguese (Brazil))`,
+    )
+    expect($(`[data-e2e="admin-user-preferences-first-day"] dd`)?.textContent).toBe(
+      `As in their region format`,
     )
   })
 })

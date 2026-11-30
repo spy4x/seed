@@ -1779,6 +1779,8 @@ export default {
   "AdminPreferences.clockFromFormat": "按其地区格式",
   "AdminPreferences.clock12": "12 小时制",
   "AdminPreferences.clock24": "24 小时制",
+  "AdminPreferences.firstDay": "每周起始日",
+  "AdminPreferences.firstDayFromFormat": "按其地区格式",
   "AdminPreferences.changed": "修改时间",
   "AdminPreferences.never": "从未修改",
   "AdminSearch.find": "快速查找",

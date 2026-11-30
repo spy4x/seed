@@ -1187,6 +1187,8 @@ export default {
   "Preferences.clockFromFormat": "跟随格式（{clock}）",
   "Preferences.clock12": "12 小时制",
   "Preferences.clock24": "24 小时制",
+  "Preferences.firstDay": "每周起始日",
+  "Preferences.firstDayFromFormat": "跟随格式（{day}）",
   "Preferences.deviceZone": "这台设备使用的是{city}时间（{offset}）。",
   "Preferences.useZone": "使用{city}时间",
   "Preferences.keepZone": "保留{city}时间",

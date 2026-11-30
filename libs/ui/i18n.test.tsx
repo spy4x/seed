@@ -169,7 +169,7 @@ function Everything({ t }: { t: Translator<string> }): VNode {
             <AdminPreferencesGroup
               now={NOW}
               preferences={{
-                value: { ...DEFAULT_PREFERENCES, language: `de`, hourCycle: `h12` },
+                value: { ...DEFAULT_PREFERENCES, language: `de`, hourCycle: `h12`, firstDay: 7 },
                 version: 1,
                 updatedAt: null,
                 firstTimeZone: `Asia/Tokyo`,
@@ -226,6 +226,14 @@ const DATA = [
   `German (Deutsch)`,
   `Deutsch`,
   `German`,
+  // Weekday names come from `Intl`, which writes English for the pseudo-language.
+  `Monday`,
+  `Tuesday`,
+  `Wednesday`,
+  `Thursday`,
+  `Friday`,
+  `Saturday`,
+  `Sunday`,
 ]
 
 describe(`the frames and the preferences`, () => {
@@ -265,11 +273,21 @@ describe(`the frames and the preferences`, () => {
     expect(page).toContain(`Wie Datum, Uhrzeit und Zahlen aussehen.`)
     expect(page).toContain(`Sprache und Region`)
     expect(page).not.toContain(`Sign out`)
+    // The operator's language names the person's first day.
+    expect(
+      document.querySelector(`[data-e2e="admin-user-preferences-first-day"] dd`)?.textContent,
+    ).toBe(`Sonntag`)
 
     await mount(<Everything t={ARABIC} />)
     page = document.body.textContent ?? ``
     expect(page).toContain(`تسجيل الخروج`)
     expect(page).toContain(`التنسيقات`)
     expect(page).not.toContain(`Abmelden`)
+    // The day is written into the sentence in Arabic, and the option reads as one label.
+    const firstDay = document.querySelector<HTMLSelectElement>(
+      `[data-e2e="preferences-first-day"]`,
+    )!
+    expect(firstDay.options[0].textContent).toBe(`حسب التنسيق (الاثنين)`)
+    expect(firstDay.options[7].textContent).toBe(`الأحد`)
   })
 })
