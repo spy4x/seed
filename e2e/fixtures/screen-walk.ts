@@ -62,7 +62,7 @@ export function parseWalkArgs(args: string[], root: string, now: Date): Walk {
   return { route, app, role, out: walkFolder(root, app, route, now) }
 }
 
-/** `<root>/<app><route as a slug>-<UTC time>`: `spa-notes-20261201T101500Z`. */
+/** `<root>/<app>-<route as a slug>-<UTC time>`: `spa-notes-20261201T101500Z`. */
 export function walkFolder(root: string, app: WalkApp, route: string, now: Date): string {
   const slug = route.replace(/[^a-zA-Z0-9]+/g, `-`).replace(/^-|-$/g, ``) || `root`
   const stamp = now.toISOString().replace(/[-:]|\.\d+/g, ``)
