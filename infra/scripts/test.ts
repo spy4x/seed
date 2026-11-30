@@ -471,6 +471,13 @@ export function failuresOf(output: string): string {
 }
 
 /**
+ * The locale every test run gets, whatever the machine's: CI's image has none set, so Deno and
+ * `Intl` fall back to `en-US` there. A test that formats through the default locale then fails
+ * here too, not only on CI.
+ */
+const LOCALE_ENV = { LANG: `en_US.UTF-8`, LC_ALL: `en_US.UTF-8` }
+
+/**
  * Runs `deno <args>` and returns whether it passed, and its stdout and then its stderr. A run still
  * going after two minutes is named once, so a hung test shows where it hangs.
  */
@@ -479,7 +486,8 @@ async function capture(args: string[]): Promise<{ success: boolean; output: stri
     () => console.log(`Still running after 2 min: deno ${args.join(` `)}`),
     120_000,
   )
-  const { success, stdout, stderr } = await new Deno.Command(`deno`, { args }).output()
+  const { success, stdout, stderr } = await new Deno.Command(`deno`, { args, env: LOCALE_ENV })
+    .output()
   clearTimeout(slow)
   const decoder = new TextDecoder()
   return { success, output: decoder.decode(stdout) + decoder.decode(stderr) }
@@ -518,8 +526,10 @@ async function runPaths(paths: string[], extra: string[]): Promise<number> {
   }
   let code = 0
   for (const [group, groupPaths] of runs) {
-    const { success } = await new Deno.Command(`deno`, { args: testArgs(group, groupPaths, extra) })
-      .spawn().status
+    const { success } = await new Deno.Command(`deno`, {
+      args: testArgs(group, groupPaths, extra),
+      env: LOCALE_ENV,
+    }).spawn().status
     if (!success) code = 1
   }
   return code
