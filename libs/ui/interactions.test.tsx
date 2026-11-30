@@ -220,12 +220,14 @@ const forgotDefaults: ForgotPasswordScreenProps = {
 }
 
 describe("ForgotPasswordScreen in the browser", () => {
-  it("reports the typed address and asks for the code through the app's callback", async () => {
+  it("starts in the address field and asks for the code through the app's callback", async () => {
     const change = spy<[string]>()
     const send = spy<[]>()
     await mount(
       <ForgotPasswordScreen {...forgotDefaults} onEmailChange={change.fn} onSubmit={send.fn} />,
     )
+    await act(() => Promise.resolve())
+    expect(focused()).toBe("forgot-password-email")
 
     await type("[data-e2e=forgot-password-email]", "ada@example.com")
 
