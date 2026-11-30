@@ -1981,6 +1981,7 @@ export default {
   },
   "TagParts.deleteNone": "Ninguna nota tiene esta etiqueta.",
   "TagParts.deleteUnknown": "Se quitará de todas las notas que la tengan. Las notas se conservan.",
+  "TagParts.deletePlain": "Se quitará de todo lo que la tenga.",
   "TagParts.deleteCount": {
     "one": "Se quitará de {count} nota. La nota se conserva.",
     "many": "Se quitará de {count} notas. Las notas se conservan.",
@@ -1995,6 +1996,7 @@ export default {
   "Tags.loading": "Cargando las etiquetas…",
   "Tags.empty": "Todavía no hay etiquetas",
   "Tags.emptyHint": "Etiqueta tus notas para encontrarlas fácilmente más tarde.",
+  "Tags.emptyHintPlain": "Crea etiquetas para encontrarlo todo fácilmente más tarde.",
   "Tags.edit": "Editar {name}",
   "Tags.showNotes": {
     "one": "Mostrar la nota con la etiqueta {name}",

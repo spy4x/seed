@@ -15,7 +15,10 @@ export interface UnsentCounts {
    * held back by a parent in conflict.
    */
   conflicts: number
-  /** The group of the first write that waits on a choice: its notes page shows the chooser. */
+  /**
+   * The group of the first write that waits on a choice: its notes page shows the chooser, and its
+   * tags page too, the one page left for it with the notes off.
+   */
   reviewGroupId: string | null
 }
 

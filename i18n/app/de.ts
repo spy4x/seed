@@ -1922,6 +1922,7 @@ export default {
   "TagParts.deleteNone": "Keine Notiz hat diesen Tag.",
   "TagParts.deleteUnknown":
     "Er wird von allen Notizen entfernt, die ihn haben. Die Notizen bleiben.",
+  "TagParts.deletePlain": "Er wird überall entfernt, wo er verwendet wird.",
   "TagParts.deleteCount": {
     "one": "Er wird von {count} Notiz entfernt. Die Notiz bleibt.",
     "other": "Er wird von {count} Notizen entfernt. Die Notizen bleiben.",
@@ -1935,6 +1936,7 @@ export default {
   "Tags.loading": "Tags werden geladen …",
   "Tags.empty": "Noch keine Tags",
   "Tags.emptyHint": "Versieh Notizen mit Tags, damit du sie später leicht wiederfindest.",
+  "Tags.emptyHintPlain": "Leg Tags an, damit du später alles leicht wiederfindest.",
   "Tags.edit": "{name} bearbeiten",
   "Tags.showNotes": {
     "one": "Die Notiz mit dem Tag {name} anzeigen",

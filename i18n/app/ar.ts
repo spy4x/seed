@@ -2129,6 +2129,7 @@ export default {
   },
   "TagParts.deleteNone": "لا توجد ملاحظات عليها هذا الوسم.",
   "TagParts.deleteUnknown": "سيُزال من كل ملاحظة عليها هذا الوسم، وتبقى الملاحظات.",
+  "TagParts.deletePlain": "سيُزال من كل ما عليه هذا الوسم.",
   "TagParts.deleteCount": {
     "zero": "لا توجد ملاحظات عليها هذا الوسم.",
     "one": "سيُزال من ملاحظة واحدة، وتبقى الملاحظة.",
@@ -2146,6 +2147,7 @@ export default {
   "Tags.loading": "جارٍ تحميل الوسوم…",
   "Tags.empty": "لا وسوم بعد",
   "Tags.emptyHint": "ضع وسومًا على الملاحظات ليسهل العثور عليها لاحقًا.",
+  "Tags.emptyHintPlain": "أنشئ وسومًا ليسهل العثور على ما تريد لاحقًا.",
   "Tags.edit": "تعديل {name}",
   "Tags.showNotes": {
     "zero": "لا ملاحظات عليها الوسم {name}",

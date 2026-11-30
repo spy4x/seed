@@ -1613,6 +1613,7 @@ export default {
   },
   "TagParts.deleteNone": "没有笔记使用这个标签。",
   "TagParts.deleteUnknown": "它会从所有使用它的笔记中移除，笔记本身会保留。",
+  "TagParts.deletePlain": "它会从所有使用它的地方移除。",
   "TagParts.deleteCount": {
     "other": "它会从 {count} 条笔记中移除，笔记本身会保留。",
   },
@@ -1625,6 +1626,7 @@ export default {
   "Tags.loading": "正在加载标签…",
   "Tags.empty": "还没有标签",
   "Tags.emptyHint": "给笔记加上标签，以后找起来更方便。",
+  "Tags.emptyHintPlain": "创建标签，以后找东西更方便。",
   "Tags.edit": "编辑{name}",
   "Tags.showNotes": {
     "other": "显示带有{name}标签的 {count} 条笔记",

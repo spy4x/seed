@@ -1600,6 +1600,7 @@ TagMessages.nameTaken	a739ff5cc5aec251
 TagMessages.save	537d3a41c5a8e3b4
 TagParts.deleteCount	80a9a8ec5e711234
 TagParts.deleteNone	acf2cdc43786cb38
+TagParts.deletePlain	b4b103dd69997fa6
 TagParts.deleteUnknown	0575b4db04c28175
 TagParts.list	1331275bc537b4c2
 TagParts.more	cb4a793afb34df59
@@ -1619,6 +1620,7 @@ Tags.edit	2313fe21ea84567f
 Tags.editTag	8b8e9d1789c2a037
 Tags.empty	b57d852b14d2e386
 Tags.emptyHint	8d2e978e6f2a039d
+Tags.emptyHintPlain	2ac24e75e977a1c3
 Tags.loading	23acfd6690fb5c78
 Tags.new	609117d5b0f93302
 Tags.readOnly	80d85921059209b1

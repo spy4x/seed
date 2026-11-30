@@ -542,7 +542,7 @@ describe(`one group in the admin app`, () => {
     }
   })
 
-  it(`leaves the notes, tags and files counts out with the notes off`, async () => {
+  it(`leaves the notes and files counts out with the notes off, and keeps the tags count`, async () => {
     await mount(<AdminGroupScreen {...groupProps([], { notes: false })} />)
     const counts = find(`[data-e2e=admin-group-counts]`)
     // Each element on its own: the list's whole text runs a count into the next label.
@@ -550,9 +550,11 @@ describe(`one group in the admin app`, () => {
       element.children.length === 0
     )
       .map((element) => element.textContent ?? ``)
-    expect(texts.filter((text) => /\b(notes?|tags?|files?|in trash)\b/i.test(text))).toEqual([])
+    expect(texts.filter((text) => /\b(notes?|files?|in trash)\b/i.test(text))).toEqual([])
     const terms = [...counts.querySelectorAll(`dt`)].map((term) => term.textContent?.trim())
-    expect(terms).toEqual(expect.arrayContaining([`Members`, `Open invitations`]))
+    expect(terms).toEqual(expect.arrayContaining([`Members`, `Open invitations`, `Tags`]))
+    const tags = [...counts.querySelectorAll(`dt`)].find((term) => term.textContent === `Tags`)
+    expect(tags?.nextElementSibling?.textContent).toBe(`4`)
   })
 
   it(`shows the group's time zone as a fact after Created`, async () => {

@@ -207,9 +207,9 @@ export interface AdminGroupScreenProps {
   /** The read-only "Overview widgets" section (`AdminGroupOverview`), under the header card. */
   overview?: ComponentChildren
   /**
-   * Whether the notes are on (`NOTES`). Off, the Files tab and the notes, tags and files counts are
-   * left out, since every file sits on a note, and `tab: "files"` shows the Members tab. Left out:
-   * on.
+   * Whether the notes are on (`NOTES`). Off, the Files tab and the notes and files counts are left
+   * out, since every file sits on a note, and `tab: "files"` shows the Members tab; the tags count
+   * stays. Left out: on.
    */
   notes?: boolean
   /**
@@ -346,9 +346,7 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
               </span>
             </Fact>
           )}
-          {props.notes !== false && (
-            <Fact label={t.t(`AdminGroup.tags`)}>{format.number(counts.tags)}</Fact>
-          )}
+          <Fact label={t.t(`AdminGroup.tags`)}>{format.number(counts.tags)}</Fact>
           <Fact label={t.t(`AdminGroup.openInvitations`)}>
             {format.number(counts.pendingInvitations)}
           </Fact>

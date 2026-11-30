@@ -1821,6 +1821,7 @@ export default {
   },
   "TagParts.deleteNone": "No notes have this tag.",
   "TagParts.deleteUnknown": "It's removed from every note that has it. The notes stay.",
+  "TagParts.deletePlain": "It's removed from everything that has it.",
   "TagParts.deleteCount": {
     "one": "It's removed from {count} note. The note stays.",
     "other": "It's removed from {count} notes. The notes stay.",
@@ -1834,6 +1835,7 @@ export default {
   "Tags.loading": "Loading tags…",
   "Tags.empty": "No tags yet",
   "Tags.emptyHint": "Tag notes to make them easy to find later.",
+  "Tags.emptyHintPlain": "Create tags to make things easy to find later.",
   "Tags.edit": "Edit {name}",
   "Tags.showNotes": {
     "one": "Show the note tagged {name}",

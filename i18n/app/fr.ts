@@ -2031,6 +2031,7 @@ export default {
   "TagParts.deleteNone": "Aucune note ne porte cette étiquette.",
   "TagParts.deleteUnknown":
     "Elle est retirée de toutes les notes qui la portent. Les notes sont conservées.",
+  "TagParts.deletePlain": "Elle est retirée de tout ce qui la porte.",
   "TagParts.deleteCount": {
     "one": "Elle est retirée de {count} note. La note est conservée.",
     "many": "Elle est retirée de {count} notes. Les notes sont conservées.",
@@ -2046,6 +2047,7 @@ export default {
   "Tags.loading": "Chargement des étiquettes…",
   "Tags.empty": "Aucune étiquette pour l’instant",
   "Tags.emptyHint": "Étiquetez vos notes pour les retrouver facilement plus tard.",
+  "Tags.emptyHintPlain": "Créez des étiquettes pour tout retrouver facilement plus tard.",
   "Tags.edit": "Modifier {name}",
   "Tags.showNotes": {
     "one": "Afficher la note étiquetée {name}",
