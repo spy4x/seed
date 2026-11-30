@@ -17,7 +17,11 @@ ARG APP_COMMIT=
 ENV VITE_RELEASE=${APP_COMMIT}
 # The source maps go to the `sourcemaps` stage only: a copy of the built files keeps them, and the
 # files nginx serves lose them in the same step, so no layer of the served image holds one.
+# nginx runs as another user and reads only what everyone may read: the chmod lets everyone read
+# the files it reads and enter their folders, whatever umask the checkout was made under.
 RUN deno task spa:build \
+  && chmod -R a+rX apps/spa/dist apps/spa/nginx.conf apps/spa/security-headers.conf \
+    apps/spa/public-env.allow \
   && cp -R apps/spa/dist apps/spa/sourcemaps \
   && find apps/spa/dist -name '*.map' -delete
 

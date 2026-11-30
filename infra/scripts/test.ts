@@ -155,7 +155,7 @@ export const GROUPS: TestGroup[] = [
   // infra/scripts is left out of the other tools (deno.jsonc "exclude"); its tests run here.
   {
     flags: [
-      `--allow-read=infra/envs,infra/compose/compose.shared.yml,deno.jsonc,tests`,
+      `--allow-read=infra/envs,infra/compose/compose.shared.yml,deno.jsonc,tests,infra/scripts/init.ts`,
       `--allow-write=tests`,
       `--allow-run=git`,
     ],
@@ -202,6 +202,7 @@ export const GROUPS: TestGroup[] = [
     paths: [`tests/no-uuid-v4.test.ts`],
   },
   { flags: [`--allow-read=apps,libs,e2e`], paths: [`tests/no-issue-numbers-in-comments.test.ts`] },
+  { flags: [`--allow-read=e2e`], paths: [`tests/e2e-run-scripts.test.ts`] },
   {
     flags: [`--allow-read=.`, `--allow-env`, `--allow-sys`],
     paths: [`tests/playwright-retries.test.ts`],

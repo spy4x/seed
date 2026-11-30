@@ -6,7 +6,8 @@ Google or GitHub, and starts in a workspace full of sample data: a
 group they own, and two groups of made-up people where they are an editor and a viewer. The
 database is wiped and seeded again every night at midnight Pacific time, so whatever visitors do
 lasts a day at most. Each visitor works in groups nobody else can see. The one shared account is
-the admin panel's public administrator, which the API limits ("Visitors try the admin panel too" below).
+the admin panel's public administrator, which the API limits ("Visitors try the admin panel too"
+below).
 
 It is off unless `DEMO_MODE=true`. A product started from the template never turns it on: its
 server holds real people's data.
@@ -47,12 +48,12 @@ own notes, no welcome note for the fake people, no notes import and no sample fi
 members, invitations, billing and newsletter stay, and the nightly wipe runs as before. The tables
 stay too.
 
-**Why a job, not sign-up itself.** Every sign-up (password, Google, GitHub, a guest) already queues the
-starter-data job in its own transaction, and the worker runs it within a second. While the demo is
-on, that job writes the sample groups before the welcome note. A slow or failing write never
-delays or fails a sign-up, and a failed job is retried. An account that is in any group besides
-its first one has its sample groups already and gets nothing more, so a retry or a second sign-in
-adds nothing. The population's fake people get none.
+**Why a job, not sign-up itself.** Every sign-up (password, Google, GitHub, a guest) already
+queues the starter-data job in its own transaction, and the worker runs it within a second. While
+the demo is on, that job writes the sample groups before the welcome note. A slow or failing
+write never delays or fails a sign-up, and a failed job is retried. An account that is in any
+group besides its first one has its sample groups already and gets nothing more, so a retry or
+a second sign-in adds nothing. The population's fake people get none.
 
 **Visitors try the admin panel too.** Every reset creates a public administrator,
 `demo-admin@example.com` with the password `try-the-admin-panel` (`PUBLIC_DEMO_ADMIN` in
@@ -101,11 +102,11 @@ reset tolerates: any other makes the worker wipe and seed again within a minute,
 private one missing while the setting is on. The reset seeds no operator history or backup, so
 the admin panel shows the demo as it is.
 
-The admin panel's Stats page says "Stats are off" and names `UMAMI_API_URL` and `UMAMI_API_TOKEN`: the demo's
-server sets only the website's tracker (`MPA_UMAMI_ORIGIN`, `MPA_UMAMI_WEBSITE_ID`), and the demo
-has no fake Umami to read ([analytics.md](analytics.md#stats-in-the-admin-app)). For the same
-reason, an item's "Share links" card says "Turn on stats to see visits per link." Stats adds no
-table, so the wipe and the seed are unchanged.
+The admin panel's Stats page says "Stats are off" and names `UMAMI_API_URL` and `UMAMI_API_TOKEN`:
+the demo's server sets only the website's tracker (`MPA_UMAMI_ORIGIN`, `MPA_UMAMI_WEBSITE_ID`),
+and the demo has no fake Umami to read ([analytics.md](analytics.md#stats-in-the-admin-app)). For
+the same reason, an item's "Share links" card says "Turn on stats to see visits per link." Stats
+adds no table, so the wipe and the seed are unchanged.
 
 In development, `deno task db:seed` adds `admin@example.com`, an administrator, so the admin app
 can be tried locally, with what an operator did over the weeks (blocks, a reset mail, a refund,
@@ -130,27 +131,27 @@ updates the demo in the same PR:
   `blog_slug_redirects`, a moved post's old addresses (#418), which references only `blog_posts`
   and needs no seed rows: "Change URL" on a live post writes them. So is `blog_post_revisions`, a
   post's earlier versions (#418), which references only `blog_posts` and names who saved each one
-  without a foreign key to `users`; the seed writes none, as every save in the admin writes one. A post keeps its author's name
-  in `author_name`, and the page it links to in `author_url`, with no foreign key to `users`, so
-  the wipe never takes them along. The wipe empties the job table and the audit log, so the worker
-  queues a scheduled post's `blog.publish` job again after it (`queueDueBlogJobs`), and the
-  operators' audit rows about posts last a day. A post's `language` and `translation_of` stay with it; a subscriber
-  keeps their `language` too, and the seeded subscribers have none, so they count as the main
-  language's. A post's `reading_minutes` is a column Postgres computes from its body, so the
-  wipe, the seed and Seed's post files never write it and every post has it. A post's `intro`,
-  `related_feature` and `cover_file`, and its Dev.to record (`crossposted_at`, `devto_url`), stay
-  with it too (#733); a revision keeps its `intro` and `related_feature`. The seed writes none of
-  them: Seed's post files set them. Seed's own posts come
-  from files ([below](#seeds-own-blog-posts)).
+  without a foreign key to `users`; the seed writes none, as every save in the admin writes
+  one. A post keeps its author's name in `author_name`, and the page it links to in `author_url`,
+  with no foreign key to `users`, so the wipe never takes them along. The wipe empties the job
+  table and the audit log, so the worker queues a scheduled post's `blog.publish` job again
+  after it (`queueDueBlogJobs`), and the operators' audit rows about posts last a day. A
+  post's `language` and `translation_of` stay with it; a subscriber keeps their `language`
+  too, and the seeded subscribers have none, so they count as the main language's. A post's
+  `reading_minutes` is a column Postgres computes from its body, so the wipe, the seed and
+  Seed's post files never write it and every post has it. A post's `intro`, `related_feature`
+  and `cover_file`, and its Dev.to record (`crossposted_at`, `devto_url`), stay with it too
+  (#733); a revision keeps its `intro` and `related_feature`. The seed writes none of them:
+  Seed's post files set them. Seed's own posts come from files ([below](#seeds-own-blog-posts)).
 - **Where the posts were shared survives the wipe** for the same reason: `blog_channels`,
   `blog_post_shares` and `blog_share_results` record where the website's real posts went, and
   reference only `blog_posts`. A share's last failed read (`read_error`, `read_failed_at`) stays
-  with it; the results job writes it, and the seed writes none. A channel's "Post automatically" switch (`auto_post`)
-  and a share's mark for an automatic post that may have landed (`post_attempted_at`) stay with
-  them too (#839); the jobs write the mark, and the sample channels are manual, so a development
-  seed never posts anywhere. The demo seeds none of them; `deno task db:seed` in development
-  adds four sample channels, one post shared on one and skipped on another, and plainly fake
-  numbers (`libs/server/blog/sample-sharing.ts`).
+  with it; the results job writes it, and the seed writes none. A channel's "Post automatically"
+  switch (`auto_post`) and a share's mark for an automatic post that may have landed
+  (`post_attempted_at`) stay with them too (#839); the jobs write the mark, and the sample
+  channels are manual, so a development seed never posts anywhere. The demo seeds none of them;
+  `deno task db:seed` in development adds four sample channels, one post shared on one and
+  skipped on another, and plainly fake numbers (`libs/server/blog/sample-sharing.ts`).
 - **A post's video and Short survive the wipe** for the same reason: `post_videos` and an upload
   in progress, `post_video_uploads`, reference only `blog_posts`, and name the approver and the
   upload token without a foreign key. The upload tokens themselves (`blog_upload_tokens`) belong
@@ -163,14 +164,14 @@ updates the demo in the same PR:
   `subscriber_sends` are in `KEPT_TABLES`, because the website's sign-up is real: a person who
   subscribes on seedsaas.com must still be there the next morning, an address that left must not
   be added again by replaying its old confirm link, and the admin panel keeps the record of real
-  sends, such as a blog post's. The seed replaces only its own rows (`writeNewsletter` in `apps/worker/demo/history.ts`): it
-  deletes every subscriber on a domain reserved for examples (RFC 2606), which no real person can
-  confirm, and the sends of its fake issues, then writes the day's 90 again, so a second wipe and
-  seed leaves 90, not 180. It writes no unsubscribes, which hold only keyed marks a later seed
-  could not tell from a real person's. The newsletter's send skips every address on those domains
-  (`isExampleAddress` from `@spy4x/email/address`), so a blog post's mail never goes to a fake
-  subscriber. The pending confirm requests (`subscription_requests`) are wiped with the job table
-  that would mail them.
+  sends, such as a blog post's. The seed replaces only its own rows (`writeNewsletter` in
+  `apps/worker/demo/history.ts`): it deletes every subscriber on a domain reserved for examples
+  (RFC 2606), which no real person can confirm, and the sends of its fake issues, then writes
+  the day's 90 again, so a second wipe and seed leaves 90, not 180. It writes no unsubscribes,
+  which hold only keyed marks a later seed could not tell from a real person's. The newsletter's
+  send skips every address on those domains (`isExampleAddress` from `@spy4x/email/address`),
+  so a blog post's mail never goes to a fake subscriber. The pending confirm requests
+  (`subscription_requests`) are wiped with the job table that would mail them.
 - **The catalog is demo data**: the wipe empties its tables (its photos' files are queued with
   every other image's), and the seed writes the sample catalog again
   (`libs/server/catalog/sample-catalog.ts`): three categories and six items with colours, sizes and

@@ -13,7 +13,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | ---------------------------- | ----------------------------------------------------------------------------------------------- |
 | **Set up and run**           |                                                                                                 |
 | `init`                       | Once after cloning: the env file with generated secrets, and the web push keys                  |
-| `dev`                        | Starts Traefik unless one runs, then the whole development stack                                |
+| `dev`                        | Starts Traefik unless one runs, then builds and starts the whole development stack              |
 | `compose`                    | Runs Compose for the project. Refuses a start when a host port it needs is taken               |
 | `proxy:network`              | Creates the shared `proxy` network when it is missing                                           |
 | `proxy:start`                | Starts Traefik on its own. It calls Docker, even under Podman                                   |
@@ -69,6 +69,11 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `deps:check`, `deps:update`  | Lists outdated dependencies, or updates them one by one                                         |
 | `update:ubuntu`              | Upgrades the packages of an Ubuntu server, with `sudo`                                          |
 
+`init` generates these secrets (`SECRETS` in `infra/scripts/init.ts`): `KV_PASSWORD`,
+`S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `GARAGE_RPC_SECRET`, `GRAFANA_PASS`,
+`AUTH_COOKIE_SECRET`, `AUTH_PEPPER`, `SEED_PASSWORD`, `GLITCHTIP_DB_PASS`, `GLITCHTIP_SECRET_KEY`
+and `GLITCHTIP_ADMIN_PASSWORD`.
+
 `deno task test` prints the failures and one summary line. Give it files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
 --filter=429`. `--verbose`, or `CI=true` as in CI, prints the whole output of every run. The test
@@ -90,6 +95,12 @@ The hook skips a branch deletion, a branch with no change against `origin/main`,
 tree already passed the full check. It records such a tree only when the working tree matched the
 commit before and after the check, in `pre-push-passed/` inside the git directory, and a later
 green full check deletes records older than 14 days. CI still runs `check` on every pull request.
+
+Two scripts run the browser tests that need a production-like server, as CI does:
+`e2e/spa/run.sh` for the SPA behind nginx and `e2e/mpa/run.sh` for the website. Each script's
+header says what it needs. Their arguments go to `playwright test` as they are:
+`e2e/mpa/run.sh mvp.mpa.ts` runs one spec, and `e2e/spa/run.sh --repeat-each 5 preferences` runs
+the preferences spec five times.
 
 Each app also has tasks of its own, in its `deno.json`. Run one from the root with
 `deno task --cwd apps/<app> <task>`. The website's `screenshots` and `loops` tasks record its

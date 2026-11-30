@@ -23,6 +23,7 @@
 # `template_e2e_spa` and runs the stack against that.
 # `FRONT_PORT` and `API_PORT` default to 8090 and 8000. `SITE_PORT`, where nginx answers, defaults
 # to 8002 for the container; the installed nginx listens on 8080, as `nginx.conf` says.
+# Arguments go to `playwright test` as they are: `e2e/spa/run.sh --repeat-each 5 preferences`.
 set -euo pipefail
 
 SPA_SERVER=${SPA_SERVER:-container}
@@ -209,4 +210,4 @@ deno run --allow-net --allow-env e2e/mpa/proxy.ts >"$SCRATCH/proxy.log" 2>&1 &
 PIDS+=($!)
 wait_for proxy "${PIDS[-1]}" "$SPA_BASE_URL/config.json"
 
-deno task e2e --config=e2e/spa/playwright.config.ts
+deno task e2e --config=e2e/spa/playwright.config.ts "$@"

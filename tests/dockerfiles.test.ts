@@ -12,7 +12,14 @@
  * the release pipeline and the e2e scripts all pass `BASE_IMAGE`.
  *
  * Every `deno install` and `deno cache` runs with `--frozen`, so an image build fails when
- * `deno.lock` does not match `deno.jsonc` instead of resolving versions CI never tested.
+ * `deno.lock` does not match `deno.jsonc` instead of resolving versions CI never tested. The base
+ * image and the Node and Bun images try the install three times, so a download dropped during the
+ * install does not fail the build, and every attempt keeps `--frozen`.
+ *
+ * `deno bundle` downloads esbuild on first use, and `deno.lock` does not list it, so the install
+ * cannot fetch it. Every image whose build bundles fetches it first, in a step of three attempts.
+ *
+ * These tests read the Dockerfiles and pin those lines; they do not run them.
  */
 
 import { expect } from "@std/expect"
@@ -136,21 +143,54 @@ Deno.test("every FROM in every Dockerfile names its registry", async () => {
   expect(short).toEqual([])
 })
 
-Deno.test("every deno install and deno cache in every Dockerfile runs with --frozen", async () => {
+Deno.test("every deno install and deno cache runs with --frozen, and each image's install tries three times", async () => {
   const unfrozen: string[] = []
   for (const path of await dockerfiles()) {
     unfrozen.push(...unfrozenInstalls(await read(path)).map((command) => `${path}: ${command}`))
   }
   expect(unfrozen).toEqual([])
   // The base image installs the dependencies: with that line gone, nothing above would be checked.
-  expect(installs(await read("Dockerfile.base"))).toEqual(["RUN deno install --frozen"])
-  for (const path of NODE_BUN_DOCKERFILES) {
+  expect(installs(await read("Dockerfile.base"))).toEqual([RETRIED_INSTALL])
+  for (const path of [...NODE_BUN_DOCKERFILES, ...WEBSITE_NODE_BUN_DOCKERFILES]) {
     expect({ path, installs: installs(await read(path)) }).toEqual({
       path,
-      installs: ["RUN deno install --frozen && deno task server:build"],
+      installs: [RETRIED_INSTALL],
     })
   }
 })
+
+Deno.test("the Node and Bun images fetch esbuild in three attempts between the install and the build", async () => {
+  for (const path of NODE_BUN_DOCKERFILES) {
+    const lines = instructions(await read(path))
+    const install = lines.indexOf(RETRIED_INSTALL)
+    expect({ path, next: lines.slice(install + 1, install + 3) }).toEqual({
+      path,
+      next: [RETRIED_ESBUILD_FETCH, `RUN deno task server:build`],
+    })
+  }
+  for (const path of WEBSITE_NODE_BUN_DOCKERFILES) {
+    const lines = instructions(await read(path))
+    const install = lines.indexOf(RETRIED_INSTALL)
+    expect({ path, next: lines[install + 1] }).toEqual({ path, next: RETRIED_ESBUILD_FETCH })
+    expect(lines[install + 2]).toMatch(/^RUN\s.*\bdeno task mpa:build\b/)
+  }
+})
+
+Deno.test("the website's production image fetches esbuild in three attempts right before its build", async () => {
+  const lines = instructions(await read(`apps/mpa/dockerfile.prod`))
+  const build = lines.findIndex((line) => /^RUN\s.*\bdeno task mpa:build\b/.test(line))
+  expect(build).toBeGreaterThan(0)
+  expect(lines[build - 1]).toBe(RETRIED_ESBUILD_FETCH)
+})
+
+/** The install of the base image and the Node and Bun images: a dropped download gets two more attempts. */
+const RETRIED_INSTALL =
+  `RUN deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }`
+
+/** Bundles one small file to download esbuild before the build: three attempts, as the install. */
+const ESBUILD_FETCH = `deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts`
+const RETRIED_ESBUILD_FETCH =
+  `RUN ${ESBUILD_FETCH} || { sleep 10; ${ESBUILD_FETCH}; } || { sleep 30; ${ESBUILD_FETCH}; }`
 
 /** The images of the API on Node and Bun (#748). */
 const NODE_BUN_DOCKERFILES = ["apps/api/dockerfile.node", "apps/api/dockerfile.bun"]
@@ -193,6 +233,18 @@ Deno.test("the Node image runs the API on Node, and the Bun image on Bun", async
     )
     expect(final).toEqual([`CMD ["${runtime}", "dist/server/api.js"]`])
   }
+})
+
+// A shell left waiting on `deno task` does not pass SIGTERM on, so `docker stop` would kill the API
+// after its grace period instead of letting it drain. `exec` holds on any shell.
+Deno.test("the Deno API image hands SIGTERM to the API: its shell execs every deno task", async () => {
+  const [cmd] = instructions(await read(`apps/api/dockerfile`)).filter((line) =>
+    /^CMD\s/i.test(line)
+  )
+  const [shell, flag, script] = JSON.parse(cmd.replace(/^CMD\s+/i, ``)) as string[]
+  expect([shell, flag]).toEqual([`sh`, `-c`])
+  const runs = [...script.matchAll(/(\S+)\s+deno\s+task\s/g)].map((match) => match[1])
+  expect(runs).toEqual([`exec`, `exec`])
 })
 
 Deno.test("the website's Node image runs it on Node, and its Bun image on Bun", async () => {
@@ -266,6 +318,56 @@ Deno.test("an install is unfrozen without --frozen, with --frozen=false, or besi
     "deno cache apps/healthcheck.ts",
     "deno i --allow-scripts",
   ])
+})
+
+/** The images whose nginx serves files of the build stage. */
+const NGINX_DOCKERFILES = [`apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod`]
+
+/**
+ * The sources the last stage copies from an earlier one that nginx may be unable to read: each
+ * `COPY --from` without `--chmod` whose source no `chmod -R a+rX` of a `RUN` names. nginx runs as
+ * another user than the owner, so a file the checkout made under umask 077 stays unreadable to it
+ * unless the build opens it up (#1221). A source is named as the build stage sees it, under `/app`.
+ */
+export function unreadableCopies(dockerfile: string): string[] {
+  const lines = instructions(dockerfile)
+  const opened = lines.filter((line) => /^RUN\s/i.test(line))
+    .flatMap((line) => line.replace(/^RUN\s+/i, ``).split(/&&|\|\||;/))
+    .map((command) => command.trim().split(/\s+/))
+    .filter(([chmod, recursive, mode]) =>
+      chmod === `chmod` && recursive === `-R` && mode === `a+rX`
+    )
+    .flatMap((words) => words.slice(3).map((path) => `/app/${path}`))
+  const last = lines.findLastIndex((line) => /^FROM\s/i.test(line))
+  return lines.slice(last).flatMap((line) => {
+    const copy = /^COPY\s+((?:--\S+\s+)*)(\S+)\s+\S+$/i.exec(line)
+    if (!copy || !/--from=/i.test(copy[1]) || /--chmod=/i.test(copy[1])) return []
+    return opened.includes(copy[2]) ? [] : [copy[2]]
+  })
+}
+
+Deno.test("the nginx images make every file they serve readable under any umask", async () => {
+  for (const path of NGINX_DOCKERFILES) {
+    const dockerfile = await read(path)
+    expect({ path, unreadable: unreadableCopies(dockerfile) }).toEqual({ path, unreadable: [] })
+    // An image that copied nothing from its build would pass without checking anything.
+    expect(instructions(dockerfile).some((line) => /^COPY\s+--from=/i.test(line))).toBe(true)
+  }
+})
+
+Deno.test("a copy is unreadable unless a recursive a+rX chmod names it or the copy sets a mode", () => {
+  expect(unreadableCopies(`
+    FROM base AS build
+    RUN deno task build && chmod -R a+rX app/dist \\
+      app/nginx.conf
+    RUN chmod a+r app/other.conf && chmod -R 0600 app/secret
+    FROM nginx
+    COPY --from=build /app/app/dist /usr/share/nginx/html
+    COPY --from=build /app/app/nginx.conf /etc/nginx/conf.d/default.conf
+    COPY --from=build /app/app/other.conf /etc/other.conf
+    COPY --from=build /app/app/secret /etc/secret
+    COPY --from=build --chmod=755 /app/app/start.sh /docker-entrypoint.d/start.sh
+  `)).toEqual([`/app/app/other.conf`, `/app/app/secret`])
 })
 
 Deno.test("the search for Dockerfiles stays out of git's folder, installed packages and the stack's data", () => {
