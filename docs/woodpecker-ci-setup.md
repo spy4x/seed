@@ -196,7 +196,8 @@ Deploys run from a developer's machine with `deno task deploy` ([Deploy an
 update](deploy-updates.md)) until a product turns on `.woodpecker/deploy.yml.example`. Then every
 push to the default branch that passes `ci.yml` deploys itself the same way; a push runs no
 `ci-browser.yml`, so the deploy waits for `ci` alone. Seed keeps it off
-and deploys its own demo nightly from `.woodpecker/demo-deploy.yml`, which a product deletes.
+and deploys its own demo from `.woodpecker/demo-deploy.yml`, which a product deletes (paused while
+the demo runs on a machine CI may not reach).
 
 1. Copy the file: `cp .woodpecker/deploy.yml.example .woodpecker/deploy.yml`. Change `main` in its
    `when` when the default branch has another name.

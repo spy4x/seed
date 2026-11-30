@@ -17,9 +17,11 @@
 # Every runtime variable is written `$$`, so Woodpecker leaves it for the shell. The image is
 # pinned by digest.
 
+# Paused on 2026-11-30: the demo moved to the owner's workstation, and CI gets no SSH key to it,
+# since that key would be as good as root on the machine that holds every other secret. Deploy by
+# hand with `deno task deploy`. Until a server CI may reach exists again, the nightly cron no longer
+# starts this workflow; a manual run still does, and it fails at the SSH step.
 when:
-  - event: cron
-    cron: nightly-deploy
   - event: manual
     branch: main
 
