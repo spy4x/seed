@@ -67,6 +67,11 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `deps:check`, `deps:update`  | Lists outdated dependencies, or updates them one by one                                         |
 | `update:ubuntu`              | Upgrades the packages of an Ubuntu server, with `sudo`                                          |
 
+`init` generates these secrets (`SECRETS` in `infra/scripts/init.ts`): `KV_PASSWORD`,
+`S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `GARAGE_RPC_SECRET`, `GRAFANA_PASS`,
+`AUTH_COOKIE_SECRET`, `AUTH_PEPPER`, `SEED_PASSWORD`, `GLITCHTIP_DB_PASS`, `GLITCHTIP_SECRET_KEY`
+and `GLITCHTIP_ADMIN_PASSWORD`.
+
 `deno task test` prints the failures and one summary line. Give it files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
 --filter=429`. `--verbose`, or `CI=true` as in CI, prints the whole output of every run. The test
