@@ -923,8 +923,10 @@ services:
       - TELEGRAM_WEBHOOK_SECRET=${TELEGRAM_WEBHOOK_SECRET:-}
       - TELEGRAM_POLLING=${TELEGRAM_POLLING:-}
       - TELEGRAM_API_URL=${TELEGRAM_API_URL:-}
-      # The port apps/healthcheck.ts probes.
-      - HEALTHCHECK_PORT=${API_PORT}
+      # The port the API listens on (apps/api/+main.ts), which apps/healthcheck.ts probes, Traefik
+      # sends to and the website calls. Every use here has the API's own default, 8000.
+      - API_PORT=${API_PORT:-8000}
+      - HEALTHCHECK_PORT=${API_PORT:-8000}
       - DENO_LOG=${DENO_LOG}
       # The API is on the shared `proxy` network too, where a plain service name such as `db` is
       # answered by any project's container of that name. The container's own name is unique.
@@ -1032,7 +1034,7 @@ services:
       - 'traefik.http.routers.api-${PROJECT}.rule=Host(`${DOMAIN}`) && (PathPrefix(`/api`) || PathPrefix(`/ws`))'
       - 'traefik.http.routers.api-${PROJECT}.entrypoints=web'
       - 'traefik.http.routers.api-${PROJECT}.service=api-${PROJECT}'
-      - 'traefik.http.services.api-${PROJECT}.loadbalancer.server.port=${API_PORT}'
+      - 'traefik.http.services.api-${PROJECT}.loadbalancer.server.port=${API_PORT:-8000}'
       - 'traefik.docker.network=proxy'
       # `requestInfoFromContext(c, { trustedProxy: true })` (apps/api) reads CF-Connecting-IP
       # first. Traefik does not set that header itself and passes through whatever the client
@@ -1257,7 +1259,7 @@ services:
       # The notes example (docs/start-a-product.md): `false` takes the token API's reference away.
       - NOTES=${NOTES:-}
       # Not `http://api`: on the shared `proxy` network that name is any project's API.
-      - API_URL=http://${PROJECT}-api:${API_PORT}
+      - API_URL=http://${PROJECT}-api:${API_PORT:-8000}
       - DENO_LOG=${DENO_LOG}
       # The port apps/healthcheck.ts probes: the one the image's CMD serves.
       - HEALTHCHECK_PORT=8080
