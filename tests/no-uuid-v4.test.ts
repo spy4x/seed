@@ -19,11 +19,12 @@ const ROOT = fromFileUrl(new URL("../", import.meta.url))
  * What makes a version 4 id: the Web Crypto call, the two Postgres functions, and the npm and
  * `@std/uuid` helpers under their usual names (`uuidv4()`, `v4()`, `v4 as name`, a `uuid/v4`
  * path), any import that names `v4`, and any import of the npm `uuid` package, whose default is
- * version 4. And what accepts only version 4: this repository's former `UUID_V4` and `isUuidV4`, and
- * a hand-written pattern whose third group must start with `4`.
+ * version 4. A quoted `"uuid"` followed by a colon is a JSON or object key, such as a recorded
+ * event's field, and creates no id. And what accepts only version 4: this repository's former
+ * `UUID_V4` and `isUuidV4`, and a hand-written pattern whose third group must start with `4`.
  */
 const FORBIDDEN =
-  /randomUUID|gen_random_uuid|uuid_generate_v4|uuidv4\s*\(|uuid\/v4|\bv4\s*\(|\bv4\s+as\b|\{[^}\n]*\bv4\b[^}\n]*\}\s*from|["'](?:npm:)?uuid(?:@[^"'/\n]*)?["']|UUID_V4|isUuidV4|-4\[[^\]\n]+\]\{3\}/gi
+  /randomUUID|gen_random_uuid|uuid_generate_v4|uuidv4\s*\(|uuid\/v4|\bv4\s*\(|\bv4\s+as\b|\{[^}\n]*\bv4\b[^}\n]*\}\s*from|["'](?:npm:)?uuid(?:@[^"'/\n]*)?["'](?!\s*:)|UUID_V4|isUuidV4|-4\[[^\]\n]+\]\{3\}/gi
 
 /**
  * The only files that may hold them, each by its exact path: a new migration is checked like any
@@ -150,6 +151,7 @@ Deno.test("the UUID version 4 guard sees a version 4 helper imported under any n
     `import * as uuid from "npm:uuid@11.0.3"`,
     `import { stringify } from 'uuid'`,
     `const { v4: make } = await import("npm:uuid")`,
+    `const { v4: make } = await import("uuid")`,
     `"uuid": "npm:uuid@^11.0.0",`,
   ]
   for (const sample of samples) {
@@ -250,6 +252,8 @@ Deno.test("the UUID version 4 guard lets version 7 ids, random tokens and any-ve
       "id uuid PRIMARY KEY",
       "ipv4(address)",
       "isUuid(value, 4)",
+      `{"uuid":"0190a1b2-0000-7000-8000-000000000000","kind":"run"}`,
+      `  "uuid": "0190a1b2-0000-7000-8000-000000000000",`,
       "/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/",
       "/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/",
     ]

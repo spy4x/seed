@@ -141,9 +141,9 @@ export function announcedPage(path: string): string {
 
 /**
  * The browser tab's title for `path`: the name of the page the router draws there, then the
- * product's (`Notes · Seed`), from the first row of the table whose pattern matches, as `<Switch>`
- * picks it. A group's tabs and the profile's sections share their page's name. An address no route
- * answers, or a notes page with the notes off, reads the product's name alone.
+ * product's (`Notes · <product>`), from the first row of the table whose pattern matches, as
+ * `<Switch>` picks it. A group's tabs and the profile's sections share their page's name. An
+ * address no route answers, or a notes page with the notes off, reads the product's name alone.
  *
  * @param parser The router's pattern parser (`useRouter().parser`).
  */

@@ -19,6 +19,7 @@ import {
 } from "@spy4x/preact-icons"
 import { AdminFrame, adminPageTitle, AdminShell, ComingSoonPanel } from "./admin-frame.tsx"
 import { SHORTCUT_GROUPS } from "./shortcuts.tsx"
+import { PRODUCT_NAME } from "./brand.ts"
 
 /** Stand-ins for a page's content: data to the frame, so never translated. */
 const PAGE = `page`
@@ -130,7 +131,7 @@ describe("AdminShell", () => {
     expect(document.querySelector("[data-e2e=rail-shell-top]")).toBe(null)
     expect(document.querySelector("[data-e2e=admin-mark]")).toBe(null)
     expect(document.querySelector("[data-e2e=rail-shell-column]")!.textContent).not.toContain(
-      "Seed",
+      PRODUCT_NAME,
     )
     expect(entryLabels("[data-e2e=rail-shell-rail]")[0]).toBe("Dashboard")
     expect(find("#page").closest("main")).not.toBe(null)
@@ -329,10 +330,10 @@ describe("AdminShell", () => {
 
 describe("adminPageTitle", () => {
   it("names the page's section, then Admin, then the product", () => {
-    expect(adminPageTitle(modules, "/")).toBe("Dashboard · Admin · Seed")
-    expect(adminPageTitle(modules, "/users")).toBe("Users · Admin · Seed")
-    expect(adminPageTitle(modules, "/users/42")).toBe("Users · Admin · Seed")
-    expect(adminPageTitle(modules, "/nowhere")).toBe("Admin · Seed")
+    expect(adminPageTitle(modules, "/")).toBe(`Dashboard · Admin · ${PRODUCT_NAME}`)
+    expect(adminPageTitle(modules, "/users")).toBe(`Users · Admin · ${PRODUCT_NAME}`)
+    expect(adminPageTitle(modules, "/users/42")).toBe(`Users · Admin · ${PRODUCT_NAME}`)
+    expect(adminPageTitle(modules, "/nowhere")).toBe(`Admin · ${PRODUCT_NAME}`)
   })
 })
 
@@ -345,7 +346,7 @@ describe("AdminFrame", () => {
     )
     const brand = find("header [data-e2e=admin-mark]").closest("a")!
     expect(brand.getAttribute("href")).toBe("/")
-    expect(brand.textContent).toBe("SeedAdmin")
+    expect(brand.textContent).toBe(`${PRODUCT_NAME}Admin`)
     expect(find("[data-e2e=admin-mark] span").className).not.toMatch(/accent|primary/)
   })
 })

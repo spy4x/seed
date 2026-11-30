@@ -233,7 +233,7 @@ function Frame() {
   // shows first, as a load would put the reader at its top. The note page moves focus on to the
   // note's heading when it replaces the loading one (`NoteEditorView`). Focus still ends on the
   // document body when signing out swaps the shell. The hook also names the page in the tab
-  // (`Notes · Seed`, from `spaPageTitle`).
+  // (`Notes · <product>`, from `spaPageTitle`).
   const [path] = useLocation()
   // A load of the home page (every sign-in without a `next`) is replaced by the page it opens
   // (`HomeView`). That page is still the load, so the announcer starts afresh there, once, and
