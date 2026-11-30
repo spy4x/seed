@@ -1543,6 +1543,8 @@ export default {
     "Chaque nouveau membre ajoute {price} par an : un membre de plus fait passer le groupe de {now} à {next}. La différence pour le reste de la période sera facturée sur la prochaine facture.",
   "SeatPriceConfirm.accept":
     "J’accepte le prix plus élevé pour chaque personne qui rejoint le groupe",
+  "SeatPriceConfirm.notInApp":
+    "Chaque nouveau membre augmente la facture de ce groupe, vous ne pouvez donc pas inviter de membres dans cette application.",
   "ProfileAccount.name": "Nom",
   "ProfileAccount.notSet": "Non renseigné",
   "ProfileAccount.editName": "Modifier<hidden> le nom</hidden>",

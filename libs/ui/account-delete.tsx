@@ -16,6 +16,7 @@ import {
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAppText } from "./i18n.ts"
+import { useSelling } from "./selling.ts"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { GROUP_PATHS, type Navigate, profilePath, ScreenForm } from "./progressive.tsx"
 import { DATA_EXPORT_ANCHOR } from "./profile-export.tsx"
@@ -277,7 +278,10 @@ export function AccountDelete(
   )
 }
 
-/** The groups that stop the deletion, each a link to its settings, and what each one needs. */
+/**
+ * The groups that stop the deletion, each a link to its Members or Billing tab, and what each one
+ * needs. Where the screens may not sell, a group held by its plan is named without a link.
+ */
 function BlockerList(
   { blockers, navigate, onClose }: {
     blockers: readonly AccountDeletionBlocker[]
@@ -287,25 +291,42 @@ function BlockerList(
 ): JSX.Element {
   const format = useFormat()
   const t = useAppText()
+  const selling = useSelling()
   return (
     <Stack>
       <p class="text-sm text-muted">{t.t(`AccountDelete.blocked`)}</p>
       <ul class="flex flex-col gap-3" data-e2e="account-delete-blockers">
-        {blockers.map((blocker) => (
-          <li key={blocker.groupId} class="flex flex-col gap-1">
-            <Link
-              href={blocker.reason === AccountDeletionBlockReason.Members
-                ? GROUP_PATHS.members(blocker.groupId)
-                : GROUP_PATHS.billing(blocker.groupId)}
-              navigate={navigate}
-              class="pc-link inline-flex min-h-11 items-center self-start font-medium wrap-anywhere sm:min-h-9"
-              data-e2e={`account-delete-blocker-${blocker.groupId}`}
-            >
-              <bdi translate={false}>{blocker.name}</bdi>
-            </Link>
-            <span class="text-sm text-muted">{blockerHint(t, blocker, format)}</span>
-          </li>
-        ))}
+        {blockers.map((blocker) => {
+          const members = blocker.reason === AccountDeletionBlockReason.Members
+          const name = <bdi translate={false}>{blocker.name}</bdi>
+          return (
+            <li key={blocker.groupId} class="flex flex-col gap-1">
+              {members || selling
+                ? (
+                  <Link
+                    href={members
+                      ? GROUP_PATHS.members(blocker.groupId)
+                      : GROUP_PATHS.billing(blocker.groupId)}
+                    navigate={navigate}
+                    class="pc-link inline-flex min-h-11 items-center self-start font-medium wrap-anywhere sm:min-h-9"
+                    data-e2e={`account-delete-blocker-${blocker.groupId}`}
+                  >
+                    {name}
+                  </Link>
+                )
+                : (
+                  // Where the screens may not sell, the way to the Billing tab is left out.
+                  <span
+                    class="font-medium wrap-anywhere"
+                    data-e2e={`account-delete-blocker-${blocker.groupId}`}
+                  >
+                    {name}
+                  </span>
+                )}
+              <span class="text-sm text-muted">{blockerHint(t, blocker, format)}</span>
+            </li>
+          )
+        })}
       </ul>
       <DialogActions>
         <Button type="button" variant="ghost" onClick={onClose}>

@@ -1208,6 +1208,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "每增加一位成员，每年多 {price}，因此再加一位成员会让群组的费用从 {now} 变为 {next}。本期剩余时间的差额会计入下一张发票。",
   "SeatPriceConfirm.accept": "我同意每有一人加入，价格就相应提高",
+  "SeatPriceConfirm.notInApp":
+    "这个群组每增加一名成员，账单就会增加，所以无法在此应用中邀请新成员。",
   "ProfileAccount.name": "姓名",
   "ProfileAccount.notSet": "未设置",
   "ProfileAccount.editName": "编辑<hidden>姓名</hidden>",
