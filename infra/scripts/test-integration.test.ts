@@ -48,6 +48,9 @@ Deno.test("keeps a flag's value given as the next argument with the flag, not as
     .toEqual([...BASE, `--filter`, `x`, `tests/integration`])
   // Deno reads the argument after `--ignore` as a path, and so does the task.
   expect(integrationArgs([`--ignore`, FILE])).toEqual([...BASE, `--ignore`, FILE])
+  // Deno reads the argument after `--lock` as the lockfile, and so does the task.
+  expect(integrationArgs([`--lock`, `x.lock`]))
+    .toEqual([...BASE, `--lock`, `x.lock`, `tests/integration`])
 })
 
 Deno.test("limits the folder to the files a change reaches, never a path it is given", () => {

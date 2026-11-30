@@ -32,7 +32,7 @@ export const INTEGRATION_REFS = `refs/integration`
 
 /**
  * `deno test` flags whose value may come as the next argument (`--filter name`). Flags whose
- * value is optional (`--lock`) or only joined (`--ignore=…`) are left out: Deno reads the next
+ * value Deno takes only joined (`--ignore=…`, `--coverage=…`) are left out: Deno reads the next
  * argument after them as a path.
  */
 const TAKES_VALUE = new Set([
@@ -43,6 +43,7 @@ const TAKES_VALUE = new Set([
   `--config`,
   `-c`,
   `--import-map`,
+  `--lock`,
   `--location`,
   `--cert`,
   `--ext`,
