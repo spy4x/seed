@@ -152,7 +152,8 @@ Every pair below is optional: the values shown are Compose's defaults.
 | `CADVISOR_CPU_LIMIT`, `CADVISOR_MEM_LIMIT`                   | `1`, `512m`   |
 
 `GRAFANA_PASS` is Grafana's `admin` password, read on its first start only
-([Admin consoles](operator-access.md#admin-consoles)).
+([Admin consoles](operator-access.md#admin-consoles)). A deploy refuses `admin` as its value too,
+since that is Grafana's built-in password.
 
 ## The app
 
