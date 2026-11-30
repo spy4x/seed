@@ -23,6 +23,7 @@ Operators write posts in the admin app; the public website shows the published o
 | `apps/mpa/post-figures.tsx`                | The folder's registry, and a body's figures resolved for the page, the feed and the admin. |
 | `libs/server/blog/seed-posts.ts`, `seed-posts/` | Seed's own posts as Markdown files, loaded only in demo mode and by `deno task db:seed` ([demo.md](demo.md#seeds-own-blog-posts)). |
 | `apps/api/routes/admin/blog.ts`            | `/api/admin/blog/*`, behind the operator gate.                                        |
+| `libs/domain/blog/videos.ts`, `apps/api/services/blog-videos.ts`, `apps/api/services/blog-upload-tokens.ts` | A post's video and Short, and the upload tokens that send them ([below](#videos)). |
 | `apps/admin/src/modules/blog/`             | The admin pages: the list (`/blog`), the editor (`/blog/new`, `/blog/:id`), the channels (`/blog/channels`) and a post's sharing page (`/blog/:id/sharing`). |
 | `libs/ui/admin-blog-*.tsx`                 | Their screens: the list, the editor and its dialogs.                                  |
 | `apps/api/routes/blog.ts`                  | `/api/blog/*`, public: `posts?topic=`, `posts/:slug`, `topics`, `feed`.               |
@@ -329,6 +330,83 @@ and in "Read next": the first row of `/blog` loads at once, the others lazily.
   cover, or the site's own image without one.
 
 Both kinds of file are cached for a month and then checked against their ETag.
+
+## Videos
+
+A post can have one video and one Short. A script on the owner's machine uploads each cut straight
+to the file store with an **upload token**, so a large file never passes through the API. The
+website does not show them yet.
+
+- **The data.** `post_videos` holds a post's video (`kind` 1) and Short (`kind` 2): the file, its
+  type and size, `status` (draft, approved, published) and `cut_version`. `post_video_uploads`
+  holds the one upload in progress per post and kind. `blog_upload_tokens` holds the tokens, as
+  hashes. Deleting a post deletes its rows and queues their files for deletion; so does a new cut
+  for the file it replaces. The demo's nightly wipe keeps the videos and the uploads, like the posts,
+  and empties the tokens with the operators who made them.
+- **The caps.** A video is at most 2 GiB and a Short at most 512 MiB, `video/mp4` or `video/webm`.
+  The store checks the size and the first bytes once the parts are joined; a file that fails is
+  deleted.
+- **A new cut** becomes the post's draft of its kind: `cut_version` goes up by one and an approval
+  of the old cut is cleared.
+
+### The upload token
+
+An operator creates one in the admin panel (Blog, Upload tokens; until that page lands,
+[#1211](https://github.com/spy4x/seed/issues/1211), with `POST /api/admin/blog/upload-tokens`
+from a signed-in admin session). It asks for the operator's password and shows the token once.
+
+- A token starts with `tpu_` and lasts 30, 90 or 365 days. It never works as a personal API token,
+  and a personal token (`tpl_`) never works here.
+- It opens only the four upload routes below, only on the admin host. A session cookie opens none
+  of them, and the token opens no other admin route.
+- Every operator sees every live token and may revoke any of them. A token also stops when its
+  maker changes or resets their password, is blocked or deleted, or is no longer an operator.
+- Creating, using (a finished upload), revoking and refusing a token each write an audit row on its
+  maker. The public demo refuses to create one.
+
+The routes, behind the operator's session: `GET /api/admin/blog/upload-tokens` (the live tokens,
+never a secret or a hash), `POST` with `{ "name", "expiresInDays", "password" }` (answers
+`{ token, secret }`), and `DELETE /api/admin/blog/upload-tokens/:id`.
+
+### Uploading a cut
+
+`deno task video:send` ([#1193](https://github.com/spy4x/seed/issues/1193)) will do this for you.
+By hand, with `KIND` set to `video` or `short`:
+
+```sh
+API="https://admin.example.com/api/admin/blog/posts/<post-id>/videos/$KIND/uploads"
+AUTH="Authorization: Bearer tpu_..."
+
+# 1. Start: the server makes the key and picks the part size (8 MiB, larger for huge files).
+curl -X POST "$API" -H "$AUTH" -H "Content-Type: application/json" \
+  -d '{"contentType":"video/mp4","size":123456789}'
+# → 201 { "uploadId": "...", "partSize": 8388608, "partCount": 15 }
+
+# 2. Ask which parts are missing, and PUT each one to its signed URL, valid for the seconds given.
+curl "$API/<upload-id>/parts" -H "$AUTH"
+# → { "stored": [], "missing": [{ "partNumber": 1, "url": "https://..." }], "expiresIn": 300, ... }
+curl -X PUT --data-binary @part-1 "<url of part 1>"
+
+# 3. Complete: the server joins the parts the store has, checks the file and writes the draft.
+curl -X POST "$API/<upload-id>/complete" -H "$AUTH"
+# → { "video": { "status": 1, "cutVersion": 1, ... } }
+
+# Or give up: the parts are dropped.
+curl -X DELETE "$API/<upload-id>" -H "$AUTH"
+```
+
+- **Resume.** After a break, ask for the parts again: `stored` lists the parts the store has, and
+  only the others get a new URL. A part of the wrong size counts as missing. Complete answers 409
+  `PARTS_MISSING` with the missing part numbers while any is.
+- **One upload per post and kind.** A second start replaces the first and drops its parts. Only the
+  token that started an upload can see, complete or abort it; any other gets 404.
+- **Without a file store** every route answers 409 `FILES_OFF`.
+- **Limits.** The token API's rate limits apply, and a request body is at most 1 KiB.
+
+Next: editing, approving and scheduling the video in the admin
+([#1194](https://github.com/spy4x/seed/issues/1194)), reviewing the cut
+([#1195](https://github.com/spy4x/seed/issues/1195)) and showing it on the post page
+([#1196](https://github.com/spy4x/seed/issues/1196)).
 
 ## On the public website
 

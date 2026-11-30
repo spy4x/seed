@@ -13,6 +13,7 @@ const valid: Preferences = {
   locale: `de-DE`,
   timeZone: `Europe/Berlin`,
   hourCycle: `h23`,
+  firstDay: 7,
   overview: [],
 }
 
@@ -51,6 +52,28 @@ Deno.test(`preferences: a record saved before a key existed reads with that key'
     version: 4,
     value: { ...DEFAULT_PREFERENCES, theme: `light` },
   })
+})
+
+Deno.test(`preferences: a record saved before the first day existed follows the region format`, () => {
+  const stored = { version: 2, value: { theme: `light`, hourCycle: `h12` } }
+  expect(preferencesDefinition.resolve(stored).value.firstDay).toBe(null)
+})
+
+Deno.test(`preferences: accepts a first day of 1 (Monday) to 7 (Sunday), or null`, () => {
+  for (const firstDay of [1, 4, 7, null]) {
+    expect(preferencesDefinition.parse({ ...valid, firstDay })).toEqual({
+      ok: true,
+      value: { ...valid, firstDay },
+    })
+  }
+})
+
+Deno.test(`preferences: refuses a first day outside 1 to 7, a fraction or a string`, () => {
+  for (const firstDay of [0, 8, -1, 1.5, `1`, `monday`]) {
+    const result = preferencesDefinition.parse({ ...valid, firstDay })
+    if (result.ok || result.reason !== `invalid`) throw new Error(`accepted ${firstDay}`)
+    expect(Object.keys(result.error.errors)).toEqual([`firstDay`])
+  }
 })
 
 Deno.test(`preferences: keeps an overview layout of widget ids and hidden flags`, () => {

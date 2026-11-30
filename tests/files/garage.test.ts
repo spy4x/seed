@@ -121,6 +121,55 @@ Deno.test("an HTML page uploaded under a PNG's signature is refused and deleted"
   expect(download.status).toBe(404)
 })
 
+/** An MP4 of `size` bytes: its `ftyp` box, then zeros. */
+function mp4(size: number): Uint8Array {
+  const bytes = new Uint8Array(size)
+  bytes.set([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d])
+  return bytes
+}
+
+/** PUTs one part to its signed URL, as a script would, and answers the status. */
+async function putPart(url: string, body: Uint8Array): Promise<number> {
+  const response = await fetch(url, { method: `PUT`, body: body.slice() })
+  await response.body?.cancel()
+  return response.status
+}
+
+Deno.test("a video goes up in parts, resumes from the parts the store lists, and is joined and checked", async () => {
+  const files = store()
+  const key = `test/${uuidV7()}.mp4`
+  const partSize = 5 * 1024 * 1024
+  const video = mp4(partSize + 1000)
+  const uploadId = await files.startMultipart(key, `video/mp4`)
+
+  expect(await putPart(await files.signPart(key, uploadId, 1), video.subarray(0, partSize)))
+    .toBe(200)
+  // The script stops here; on resume it asks which parts the store has.
+  const stored = await files.listParts(key, uploadId)
+  expect(stored.map(({ partNumber, size }) => ({ partNumber, size })))
+    .toEqual([{ partNumber: 1, size: partSize }])
+  expect(await putPart(await files.signPart(key, uploadId, 2), video.subarray(partSize))).toBe(200)
+
+  await files.completeMultipart(key, uploadId, await files.listParts(key, uploadId))
+  const facts = { contentType: `video/mp4`, size: video.length }
+  expect(await files.checkStored(key, facts)).toEqual({ success: true, output: facts })
+  const download = await fetch(await files.signDownload(key, { ...facts, filename: `v.mp4` }))
+  expect(new Uint8Array(await download.arrayBuffer())).toEqual(video)
+  await files.delete(key)
+})
+
+Deno.test("an aborted multipart upload takes no more parts", async () => {
+  const files = store()
+  const key = `test/${uuidV7()}.mp4`
+  const uploadId = await files.startMultipart(key, `video/mp4`)
+  const url = await files.signPart(key, uploadId, 1)
+  await files.abortMultipart(key, uploadId)
+
+  expect(await putPart(url, mp4(100))).toBe(404)
+  expect(await files.checkStored(key, { contentType: `video/mp4`, size: 100 }))
+    .toEqual({ success: false, error: FileRefusal.Missing })
+})
+
 Deno.test("the store answers as reachable", async () => {
   expect(await store().isReachable()).toBe(true)
 })

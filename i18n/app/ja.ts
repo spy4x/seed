@@ -1288,6 +1288,8 @@ export default {
   "Preferences.clockFromFormat": "表示形式に合わせる（{clock}）",
   "Preferences.clock12": "12時間制",
   "Preferences.clock24": "24時間制",
+  "Preferences.firstDay": "週の始まり",
+  "Preferences.firstDayFromFormat": "表示形式に合わせる（{day}）",
   "Preferences.deviceZone": "このデバイスは{city}時間（{offset}）に設定されています。",
   "Preferences.useZone": "{city}時間を使う",
   "Preferences.keepZone": "{city}時間のままにする",

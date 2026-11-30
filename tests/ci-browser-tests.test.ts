@@ -9,10 +9,10 @@
  * outside the product (`markdown_only` and `internal_markdown` in the workflow): it skips the
  * steps that start the stack, and runs `browser` only when it changes a published guide; ci-browser
  * still runs its `ready` step, so its required status arrives. A push to `main` runs only
- * `check`, `secrets`, the images and the Android build, and creates no ci-browser workflow. A pull
- * request builds the Android app only when it changes `apps/android`, `deno.jsonc` or ci.yml, and
- * runs the video cut's ffmpeg flow (`video`) only when it changes `infra/scripts/video-cut*`,
- * `deno.jsonc` or ci.yml. The whole suite runs in the nightly cron
+ * `install`, `check`, `secrets`, the images and the Android build, and creates no ci-browser
+ * workflow. A pull request builds the Android app only when it changes `apps/android`, `deno.jsonc`
+ * or ci.yml, and runs the video cut's ffmpeg flow (`video`) only when it changes
+ * `infra/scripts/video-cut*`, `deno.jsonc` or ci.yml. The whole suite runs in the nightly cron
  * run on `main`, where a red run is seen but blocks nobody and no push cancels it.
  * `docs/browser-tests.md` and `docs/woodpecker-ci-setup.md` name the specs of the set. Lighthouse
  * measures in a stage of its own, with no other step of its workflow beside it. A pull request
@@ -22,14 +22,18 @@
  * quick pages (#876). A pull request builds the four images only when it changes what decides
  * whether an image builds: the four Dockerfiles, `.dockerignore`, `deno.jsonc`, `deno.lock` and
  * the workflow. A source change that breaks a bundle is caught by the push to `main`, which, like
- * a tag, always builds them (https://github.com/spy4x/ringmaster/issues/296). A pull request
- * titled `[WIP]` runs only `check` and `secrets` (`.woodpecker/wip.yml`, copies of ci.yml's), and
- * removing `[WIP]` from the title (`pull_request_metadata`) runs the same steps as a pull request
- * (#1058), in both workflows. A release waits for both (`.woodpecker/release.yml`).
+ * a tag, always builds them (https://github.com/spy4x/ringmaster-prototype/issues/296). A pull
+ * request titled `[WIP]` runs only `install`, `check` and `secrets` (`.woodpecker/wip.yml`, copies
+ * of ci.yml's), and removing `[WIP]` from the title (`pull_request_metadata`) runs the same steps
+ * as a pull request (#1058), in both workflows. A release waits for both
+ * (`.woodpecker/release.yml`). In ci.yml, `install` writes node_modules first; `check` and the
+ * stack's steps then run at once in one stage, so `integration` never waits for `check`, and no two
+ * steps of a stage install into the shared checkout (#1179).
  */
 
 import { expect } from "@std/expect"
 import { fromFileUrl, globToRegExp } from "@std/path"
+import { parse as parseJsonc } from "@std/jsonc"
 import { parse } from "@std/yaml"
 import { SMOKE_FLAG, SMOKE_SPECS } from "../infra/scripts/e2e-local-plan.ts"
 
@@ -426,14 +430,14 @@ Deno.test("only the nightly run runs the whole suite, and it skips the smoke set
   expect(blockingSteps(ci, SMOKE, "tag", "main")).toEqual(["e2e-smoke"])
 })
 
-Deno.test("a push to main runs only check, secrets, the four images and the Android build, whatever it changes", async () => {
+Deno.test("a push to main runs only install, check, secrets, the four images and the Android build, whatever it changes", async () => {
   // Its pull request already ran the rest; the slow steps would be cancelled by the next merge.
   expect(runsFor(await workflow(), `push`, `main`)).toBe(true)
   for (const changed of [[], [`apps/api/x.ts`], [`apps/mpa/routes/index.tsx`, `deno.lock`]]) {
     const ran = (await ranInCi(`push`, changed)).sort()
     expect({ changed, ran }).toEqual({
       changed,
-      ran: [`check`, `secrets`, ...IMAGES, `android`].sort(),
+      ran: [`install`, `check`, `secrets`, ...IMAGES, `android`].sort(),
     })
   }
 })
@@ -490,6 +494,66 @@ Deno.test("a pull request and its title edit run the video cut's ffmpeg flow onl
   expect(runsFor(video!, `push`, `main`, [`infra/scripts/video-cut.ts`])).toBe(false)
 })
 
+/** The runs of ci.yml these tests walk: each event, with files a run of it may change. */
+const CI_RUNS: [string, string[]][] = [
+  [`pull_request`, [`apps/api/x.ts`]],
+  [`pull_request_metadata`, [`apps/api/x.ts`]],
+  [`pull_request`, [`apps/android/capacitor.config.json`, `deno.lock`, CI]],
+  [`pull_request`, [`README.md`]],
+  [`push`, [`apps/api/x.ts`]],
+  [`tag`, []],
+  [`cron`, []],
+]
+
+Deno.test("integration runs in the same stage as check, not after it, on every event that runs it", async () => {
+  // `check` takes minutes, and `integration` needs nothing it makes (#1179).
+  const ci = await workflow()
+  let compared = 0
+  for (const [event, changed] of CI_RUNS) {
+    const order = stages(ci, event, `main`, changed)
+    if (stageOf(order, `integration`) === -1) continue
+    compared++
+    expect({ event, changed, integration: stageOf(order, `integration`) }).toEqual({
+      event,
+      changed,
+      integration: stageOf(order, `check`),
+    })
+  }
+  // A pull request, its title edit, the Android pull request, a tag and the nightly run.
+  expect(compared).toBe(5)
+})
+
+Deno.test("no two steps of one stage install packages into the shared checkout, and none installs beside check", async () => {
+  // Steps of one stage run at once in one checkout: two installs write the same files, and
+  // `check`'s walkers fail on a file that appears mid-read. A step installs when a command runs
+  // `deno install` or a task whose command does.
+  const ci = await workflow()
+  type Task = string | { command?: string }
+  const { tasks = {} } = parseJsonc(await read(`deno.jsonc`)) as { tasks?: Record<string, Task> }
+  const installing = Object.entries(tasks)
+    .filter(([, task]) =>
+      (typeof task === `string` ? task : task.command ?? ``).includes(`deno install`)
+    )
+    .map(([name]) => `deno task ${name}`)
+  expect(installing).toContain(`deno task android:build`)
+  const installs = (name: string) =>
+    list(ci.steps?.[name]?.commands).some((line) =>
+      [`deno install`, ...installing].some((command) => new RegExp(`${command}(\\s|$)`).test(line))
+    )
+  expect(installs(`install`)).toBe(true)
+  for (const [event, changed] of CI_RUNS) {
+    for (const stage of stages(ci, event, `main`, changed)) {
+      const installers = stage.filter(installs)
+      const most = stage.includes(`check`) ? 0 : 1
+      expect({ event, changed, installers: installers.slice(0, most) }).toEqual({
+        event,
+        changed,
+        installers,
+      })
+    }
+  }
+})
+
 Deno.test("ci-browser runs on a pull request, its title edit, a tag and the nightly run, and never on a push", async () => {
   // A push to main runs no browser step, and deploy.yml.example waits for ci alone.
   const events = list((await browserWorkflow()).when).flatMap(({ event }) => list(event)).sort()
@@ -505,6 +569,7 @@ Deno.test("the nightly run on main runs every check and test step but no image a
     `browser`,
     `check`,
     `e2e-full`,
+    `install`,
     `integration`,
     `lighthouse`,
     `ready`,
@@ -639,12 +704,12 @@ Deno.test("wip.yml skips a pull request that changes no file yet", async () => {
   expect(paths).toEqual([{ include: [`**`], on_empty: false }])
 })
 
-Deno.test("wip.yml runs exactly ci.yml's check and secrets steps", async () => {
+Deno.test("wip.yml runs exactly ci.yml's install, check and secrets steps", async () => {
   // YAML anchors do not cross files, so wip.yml holds copies; a fix in ci.yml must reach both.
   const ci = (await workflow()).steps ?? {}
   const wip = (parse(await read(WIP)) as { steps?: Record<string, Step> }).steps ?? {}
-  expect(Object.keys(wip)).toEqual([`check`, `secrets`])
-  for (const name of [`check`, `secrets`]) {
+  expect(Object.keys(wip)).toEqual([`install`, `check`, `secrets`])
+  for (const name of [`install`, `check`, `secrets`]) {
     expect({ name, step: wip[name] }).toEqual({ name, step: ci[name] })
   }
 })

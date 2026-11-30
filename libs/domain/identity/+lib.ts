@@ -497,6 +497,21 @@ export enum AuthAuditEventType {
    * ({@link PICTURE_AUDIT}).
    */
   PICTURE_REMOVED_BY_OPERATOR = 36,
+  /**
+   * The operator made a blog upload token (docs/blog.md, "Videos"). Every upload token row is on
+   * the operator who made the token, and `identifier` names it: `<id>[ reason=<reason>]
+   * name=<name>`, with ` post=<post id> kind=<video|short>` before the name on a use.
+   */
+  BLOG_UPLOAD_TOKEN_CREATED = 37,
+  /** An upload token finished uploading a post's video or Short. */
+  BLOG_UPLOAD_TOKEN_USED = 38,
+  /**
+   * An upload token was revoked: by an operator (`reason=operator:<id>`), or by its maker's
+   * password change or reset (`reason=password-change`, `reason=password-reset`).
+   */
+  BLOG_UPLOAD_TOKEN_REVOKED = 39,
+  /** A request with a revoked or expired upload token was refused (`reason=revoked|expired`). */
+  BLOG_UPLOAD_TOKEN_REFUSED = 40,
 }
 
 export const authAuditBaseSchema = type({
@@ -533,6 +548,10 @@ export const authAuditBaseSchema = type({
     AuthAuditEventType.TELEGRAM_LINKED,
     AuthAuditEventType.TELEGRAM_UNLINKED,
     AuthAuditEventType.PICTURE_REMOVED_BY_OPERATOR,
+    AuthAuditEventType.BLOG_UPLOAD_TOKEN_CREATED,
+    AuthAuditEventType.BLOG_UPLOAD_TOKEN_USED,
+    AuthAuditEventType.BLOG_UPLOAD_TOKEN_REVOKED,
+    AuthAuditEventType.BLOG_UPLOAD_TOKEN_REFUSED,
   ),
   identifier: "string <= 320 | null = null",
   ip: "string <= 45 | null = null",

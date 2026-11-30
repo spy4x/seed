@@ -1,14 +1,14 @@
 # Continuous integration: runs on every pull request, every push to main, every release tag
 # `v<digit>*` (release.yml waits for it) and the nightly cron run on main
 # (docs/woodpecker-ci-setup.md, "The nightly run").
-# A push to main runs only `check`, `secrets`, the images and `android`: its pull request already
-# ran the rest. The browser steps (`browser`, `lighthouse`, `e2e-smoke`, `e2e-full`) are in
-# ci-browser.yml, a workflow of its own that runs at the same time as this one, in its own
-# checkout with its own services, on every event here but a push to main
-# (https://github.com/spy4x/ringmaster/issues/297).
+# A push to main runs only `install`, `check`, `secrets`, the images and `android`: its pull
+# request already ran the rest. The browser steps (`browser`, `lighthouse`, `e2e-smoke`,
+# `e2e-full`) are in ci-browser.yml, a workflow of its own that runs at the same time as this one,
+# in its own checkout with its own services, on every event here but a push to main
+# (https://github.com/spy4x/ringmaster-prototype/issues/297).
 #
-# A pull request whose title starts with `[WIP]` runs wip.yml instead (`check` and `secrets` only,
-# #1058), and neither this workflow nor ci-browser.yml. Woodpecker sets `CI_COMMIT_MESSAGE` to the
+# A pull request whose title starts with `[WIP]` runs wip.yml instead (`install`, `check` and
+# `secrets` only, #1058), and neither this workflow nor ci-browser.yml. Woodpecker sets `CI_COMMIT_MESSAGE` to the
 # pull request's title on `pull_request` and `pull_request_metadata`. Removing `[WIP]` from the
 # title is a `pull_request_metadata` event with the reason `edited`, so it starts this workflow
 # and ci-browser.yml without a push; every step that runs on `pull_request` therefore has a twin
@@ -27,7 +27,14 @@
 #
 # Woodpecker runs the steps in stages: a step starts only when every step of the stage before has
 # ended, not only the ones it depends on. A stage lasts as long as its slowest step, so the wall
-# time is the sum of the slowest step of each stage.
+# time is the sum of the slowest step of each stage. `install` writes node_modules in the first
+# stage, beside `secrets` and the images; `check` and the stack's steps (`integration`,
+# `backup-restore`, `alert-rules`, `runtimes`) all depend on it alone, so they form the second
+# stage and none waits for another. `backup-restore`, `alert-rules` and `runtimes` use nothing
+# `install` writes: in the first stage they would hold back `check` for as long as they run.
+# `android`, which installs packages of its own, comes after `check`, in a stage of its own.
+# Steps of one stage share the checkout, so no two of them may write the same file, and none may
+# write a file that `check`'s format, lint, type check or tests read.
 
 when:
   - event: pull_request
@@ -91,6 +98,16 @@ variables:
     - event: tag
 
 steps:
+  install:
+    # Writes the npm packages into the checkout's node_modules (`"nodeModulesDir": "auto"` in
+    # deno.jsonc), once, before the steps that use them start: `check` and the stack's steps run at
+    # the same time, and two installs into one node_modules would write the same files at once.
+    # `--frozen` fails the run when deno.lock does not match the manifest. It needs no git.
+    image: denoland/deno:2.9.7
+    depends_on: []
+    commands:
+      - deno install --frozen
+
   check:
     # The deploy tests (infra/scripts/deploy.test.ts) run the real `git status` in a repository of
     # their own; the Deno image has no git. On a pull request or its title edit, `deno task test`
@@ -98,13 +115,13 @@ steps:
     # only the test files whose imports reach a change (`relatedFlags` in infra/scripts/test.ts);
     # it fails when git does. Every other event runs them all.
     image: denoland/deno:2.9.7
+    depends_on: [install]
     commands:
       - apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
-      - deno install --frozen
       - deno task check
 
   secrets:
-    # Scans the commits for secrets with gitleaks (#494), beside `check`. A pull request scans its
+    # Scans the commits for secrets with gitleaks (#494), beside `install`. A pull request scans its
     # own commits, from where it left the target branch, so a key added in one commit and removed
     # in a later one still fails it. Every other event scans the whole history of the commit
     # (about 600 commits, seconds): that needs no previous commit, which a first push or a
@@ -155,9 +172,11 @@ steps:
       KV_PASSWORD: ci-throwaway
     commands:
       # On a pull request or its title edit, the task runs only the test files whose imports reach
-      # a change, which it finds with git, as `check` does.
+      # a change, which it finds with git, as `check` does. It runs beside `check`, so it fetches
+      # the target branch into a ref of its own, with `--refmap=` so git skips origin's usual
+      # ref too, and the two never write the same ref (`INTEGRATION_REFS` in
+      # infra/scripts/test-integration.ts, `relatedFlags` in infra/scripts/test.ts).
       - apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
-      - deno install --frozen
       # Wait over TCP. Postgres first runs a temporary server that listens on a unix socket only,
       # so a successful TCP connection means the real server is up (docs/handoff.md, trap 3).
       # Valkey has no such phase.
@@ -181,7 +200,7 @@ steps:
       # The test files run four at a time. Each works in a schema, database or key prefix of its
       # own, so they never meet; one after another they took 15 to 18 minutes.
       - DENO_JOBS=4 deno task test:integration --parallel
-    depends_on: [check]
+    depends_on: [install]
 
   backup-restore:
     # Backs a database up and restores it (infra/backup/restore.test.sh) with the database image's
@@ -196,7 +215,7 @@ steps:
     commands:
       - apt-get update -qq && apt-get install -y -qq --no-install-recommends restic
       - infra/backup/restore.test.sh
-    depends_on: [check]
+    depends_on: [install]
 
   alert-rules:
     # The unit tests of the alert rules (infra/configs/alerts.test.yml), run by vmalert-tool of the
@@ -205,7 +224,7 @@ steps:
     when: *stack_when
     commands:
       - /vmalert-tool-prod unittest --files=infra/configs/alerts.test.yml
-    depends_on: [check]
+    depends_on: [install]
 
   runtimes:
     # Starts the API, the worker and the website on Deno, Node and Bun, and checks each answers
@@ -255,7 +274,7 @@ steps:
           }
           '
       - tests/runtimes/smoke.sh
-    depends_on: [check]
+    depends_on: [install]
 
   image-node:
     # Builds the Node and Bun images of the API (apps/api/dockerfile.node, apps/api/dockerfile.bun,
@@ -272,7 +291,7 @@ steps:
     # four Dockerfiles, .dockerignore, the manifest, the lockfile and this file. Building them on
     # every source change cost about a minute of CPU each on a shared host, so a source change
     # that breaks a bundle is caught by the push to `main` after the merge
-    # (https://github.com/spy4x/ringmaster/issues/296). A push to `main` and a tag always build
+    # (https://github.com/spy4x/ringmaster-prototype/issues/296). A push to `main` and a tag always build
     # them; the nightly run builds none, since the push it runs on built them.
     image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
     when: *image_when
@@ -335,13 +354,29 @@ steps:
           echo "c6527f24f4b16031d3ae4fa9f658d5f11534c8d84ce7dc8502420280919c3490  /tmp/deno.zip" | sha256sum -c -
           (cd /usr/local/bin && jar xf /tmp/deno.zip && chmod +x deno)
       - deno task android:build
-    depends_on: []
+    # After every step that reads the shared checkout: the build writes Gradle output and
+    # Capacitor's packages into it, and a file that appears or vanishes mid-read failed `check`'s
+    # comment test and the images' `COPY . .`. Each dependency is optional because a pull request
+    # may skip it, and Woodpecker drops an optional dependency on a skipped step.
+    depends_on:
+      - name: check
+        optional: true
+      - name: secrets
+        optional: true
+      - name: image-node
+        optional: true
+      - name: image-bun
+        optional: true
+      - name: image-mpa-node
+        optional: true
+      - name: image-mpa-bun
+        optional: true
 
   video:
     # Runs `deno task video:cut` end to end on a generated clip (`deno task video:test`,
     # infra/scripts/video-cut-flow.test.ts, docs/video.md), with fake whisper-cli and claude. It
     # needs ffmpeg, which `check`'s image lacks, so it installs it here with the font the Short's
-    # captions use. A pull request runs it only when it changes the tool, the task (deno.jsonc) or
+    # captions use, after `install` has written the packages. A pull request runs it only when it changes the tool, the task (deno.jsonc) or
     # this file; a push to `main` never does: its pull request already ran it.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     when:
@@ -354,9 +389,8 @@ steps:
         path: *video_paths
     commands:
       - apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg fonts-dejavu-core
-      - deno install --frozen
       - deno task video:test
-    depends_on: []
+    depends_on: [install]
 
 services:
   postgres:

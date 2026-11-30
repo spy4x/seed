@@ -1469,6 +1469,8 @@ export default {
   "Preferences.clockFromFormat": "Conforme o formato ({clock})",
   "Preferences.clock12": "12 horas",
   "Preferences.clock24": "24 horas",
+  "Preferences.firstDay": "Primeiro dia da semana",
+  "Preferences.firstDayFromFormat": "Conforme o formato ({day})",
   "Preferences.deviceZone": "Este dispositivo está no horário de {city} ({offset}).",
   "Preferences.useZone": "Usar o horário de {city}",
   "Preferences.keepZone": "Manter o horário de {city}",

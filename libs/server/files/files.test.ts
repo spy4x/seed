@@ -70,6 +70,26 @@ function fakeStore(objects = new Map<string, Stored>(), fail = false) {
         return { objects: [] }
       })
     },
+    createMultipartUpload(...args) {
+      record(`createMultipartUpload`, args)
+      return Promise.resolve(`upload-1`)
+    },
+    presignUploadPart(...args) {
+      record(`presignUploadPart`, args)
+      return Promise.resolve(`https://app.example.test/part/${args[1]}/${args[3]}`)
+    },
+    listParts(...args) {
+      record(`listParts`, args)
+      return Promise.resolve([{ partNumber: 1, etag: `"e1"`, size: 5 }])
+    },
+    completeMultipartUpload(...args) {
+      record(`completeMultipartUpload`, args)
+      return Promise.resolve()
+    },
+    abortMultipartUpload(...args) {
+      record(`abortMultipartUpload`, args)
+      return Promise.resolve()
+    },
   }
   return { store, calls, objects }
 }
@@ -241,6 +261,55 @@ Deno.test("a file name cannot break out of its header, and keeps its letters in 
   )
 })
 
+Deno.test("a multipart part is signed on the browser's client for five minutes; the other calls use the internal one", async () => {
+  const internal = fakeStore()
+  const browser = fakeStore()
+  const files = createFileStore(internal.store, browser.store, `app-files`)
+
+  expect(await files.startMultipart(`v/a.mp4`, `video/mp4`)).toBe(`upload-1`)
+  expect(await files.signPart(`v/a.mp4`, `upload-1`, 3))
+    .toBe(`https://app.example.test/part/v/a.mp4/3`)
+  const parts = await files.listParts(`v/a.mp4`, `upload-1`)
+  await files.completeMultipart(`v/a.mp4`, `upload-1`, parts)
+  await files.abortMultipart(`v/a.mp4`, `upload-1`)
+
+  expect(browser.calls).toEqual([{
+    method: `presignUploadPart`,
+    args: [`app-files`, `v/a.mp4`, `upload-1`, 3, { expiresIn: FILE_URL_SECONDS }],
+  }])
+  expect(internal.calls).toEqual([
+    {
+      method: `createMultipartUpload`,
+      args: [`app-files`, `v/a.mp4`, { contentType: `video/mp4` }],
+    },
+    { method: `listParts`, args: [`app-files`, `v/a.mp4`, `upload-1`] },
+    {
+      method: `completeMultipartUpload`,
+      args: [`app-files`, `v/a.mp4`, `upload-1`, [{ partNumber: 1, etag: `"e1"` }]],
+    },
+    { method: `abortMultipartUpload`, args: [`app-files`, `v/a.mp4`, `upload-1`] },
+  ])
+})
+
+Deno.test("a stored object of the expected size, type and bytes passes the check, and any other is deleted", async () => {
+  const MP4 = new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d])
+  const internal = fakeStore(
+    new Map([
+      [`good`, { bytes: MP4, contentType: `video/mp4` }],
+      [`html`, { bytes: HTML, contentType: `video/mp4` }],
+    ]),
+  )
+  const files = createFileStore(internal.store, fakeStore().store, `app-files`)
+
+  expect(await files.checkStored(`good`, { contentType: `video/mp4`, size: MP4.length }))
+    .toEqual({ success: true, output: { contentType: `video/mp4`, size: MP4.length } })
+  expect(await files.checkStored(`html`, { contentType: `video/mp4`, size: HTML.length }))
+    .toEqual({ success: false, error: FileRefusal.Content })
+  expect(await files.checkStored(`gone`, { contentType: `video/mp4`, size: 1 }))
+    .toEqual({ success: false, error: FileRefusal.Missing })
+  expect([...internal.objects.keys()]).toEqual([`good`])
+})
+
 Deno.test("the store counts as reachable only when a listing succeeds", async () => {
   const up = createFileStore(fakeStore().store, fakeStore().store, `app-files`)
   const down = createFileStore(fakeStore(new Map(), true).store, fakeStore().store, `app-files`)
@@ -267,6 +336,12 @@ Deno.test("the store of a server with files off refuses every call with FilesOff
     [`isReachable`, () => FILES_OFF_STORE.isReachable()],
     [`put`, () => FILES_OFF_STORE.put(`a`, new Uint8Array([1]))],
     [`deleteOlderThan`, () => FILES_OFF_STORE.deleteOlderThan(`a/`, new Date(0))],
+    [`checkStored`, () => FILES_OFF_STORE.checkStored(`a`, { contentType: `video/mp4`, size: 1 })],
+    [`startMultipart`, () => FILES_OFF_STORE.startMultipart(`a`, `video/mp4`)],
+    [`signPart`, () => FILES_OFF_STORE.signPart(`a`, `u`, 1)],
+    [`listParts`, () => FILES_OFF_STORE.listParts(`a`, `u`)],
+    [`completeMultipart`, () => FILES_OFF_STORE.completeMultipart(`a`, `u`, [])],
+    [`abortMultipart`, () => FILES_OFF_STORE.abortMultipart(`a`, `u`)],
   ]
   for (const [name, call] of calls) {
     const error = await call().then(() => null, (error: unknown) => error)
