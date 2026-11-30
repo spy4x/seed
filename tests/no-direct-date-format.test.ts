@@ -12,14 +12,12 @@
 import { expect } from "@std/expect"
 import { walk } from "@std/fs/walk"
 import { fromFileUrl, relative } from "@std/path"
+import { SKIPPED_PATHS } from "../infra/scripts/skipped-paths.ts"
 
 const ROOT = fromFileUrl(new URL("../", import.meta.url))
 
 /** The calls that format a date or a time on their own (`toLocaleString()` too, on any value). */
 export const FORBIDDEN = /\.toLocale(?:Date|Time)?String\s*\(|\bIntl\.DateTimeFormat\s*\(/
-
-/** Built or installed code, which no person writes. */
-const SKIPPED = [/[\\/]node_modules[\\/]/, /[\\/]dist[\\/]/, /[\\/]\.vite[\\/]/]
 
 /** The lines of a source that format a date on their own, as `line: text`. */
 export function directCalls(source: string): string[] {
@@ -46,7 +44,7 @@ Deno.test(`no screen formats a date or a time on its own`, async () => {
   const found: string[] = []
   for (const directory of [`apps`, `libs/ui`]) {
     for await (
-      const entry of walk(`${ROOT}${directory}`, { exts: [`.ts`, `.tsx`], skip: SKIPPED })
+      const entry of walk(`${ROOT}${directory}`, { exts: [`.ts`, `.tsx`], skip: SKIPPED_PATHS })
     ) {
       if (!entry.isFile) continue
       const path = relative(ROOT, entry.path).replaceAll(`\\`, `/`)

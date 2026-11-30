@@ -8,6 +8,7 @@
 import { expect } from "@std/expect"
 import { walk } from "@std/fs"
 import { fromFileUrl, relative } from "@std/path"
+import { SKIPPED_PATHS } from "../infra/scripts/skipped-paths.ts"
 
 const ROOT = fromFileUrl(new URL("../", import.meta.url))
 
@@ -36,7 +37,7 @@ Deno.test("every Playwright configuration of the repository is checked", async (
       match: [/playwright\.config\.[cm]?[jt]s$/],
       // .volumes holds the development stack's data, which its containers own and often hide.
       // e2e/results holds e2e-local.sh's temporary copy of a configuration while a run lasts.
-      skip: [/(^|\/)(\.git|node_modules|\.volumes)$/, /(^|\/)e2e\/(results|report)$/],
+      skip: SKIPPED_PATHS,
     })
   ) found.push(relative(ROOT, entry.path))
   expect(found.sort()).toEqual(Object.keys(await loadConfigs()).sort())

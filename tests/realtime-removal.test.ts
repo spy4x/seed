@@ -9,6 +9,7 @@
 import { expect } from "@std/expect"
 import { walk } from "@std/fs/walk"
 import { fromFileUrl, relative } from "@std/path"
+import { SKIPPED_PATHS } from "../infra/scripts/skipped-paths.ts"
 
 const ROOT = fromFileUrl(new URL("../", import.meta.url))
 const MODULE_ROOT = "apps/spa/src/realtime/"
@@ -26,7 +27,7 @@ async function filesImportingTheModule(): Promise<string[]> {
   const entries = walk(`${ROOT}apps/spa`, {
     includeDirs: false,
     exts: [".ts", ".tsx", ".js"],
-    skip: [/[\\/](node_modules|dist)[\\/]/, /[\\/]src[\\/]realtime[\\/]/],
+    skip: [...SKIPPED_PATHS, /[\\/]src[\\/]realtime[\\/]/],
   })
   for await (const entry of entries) {
     const file = relative(ROOT, entry.path)

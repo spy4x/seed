@@ -1,7 +1,8 @@
 /// <reference lib="deno.ns" />
 /**
  * `.githooks/pre-push` in a git repository of its own, pushing to a bare remote in a temp folder.
- * A fake `deno` first on PATH records each call and exits with the status the push asks for.
+ * A fake `deno` first on PATH records each call and exits with the status the push asks for; its
+ * `install` exits with the status of `FAKE_DENO_INSTALL_STATUS`, 0 unless the lockfile is stale.
  */
 import { expect } from "@std/expect"
 
@@ -12,12 +13,14 @@ const FAKE_DENO = `#!/bin/sh
 [ -n "$FAKE_DENO_DEPTH" ] && exit 99
 export FAKE_DENO_DEPTH=1
 printf '%s LANG=%s LC_ALL=%s GIT_DIR=%s\\n' "$*" "$LANG" "$LC_ALL" "$GIT_DIR" >> "$FAKE_DENO_LOG"
+[ "$1" = install ] && exit "$FAKE_DENO_INSTALL_STATUS"
 [ -n "$FAKE_DENO_EDIT" ] && echo edited >> "$FAKE_DENO_EDIT"
 exit "$FAKE_DENO_STATUS"
 `
 
 const FULL_CHECK = `task check LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 GIT_DIR=`
 const FORMAT_CHECK = `task fmt:check LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 GIT_DIR=`
+const FROZEN_INSTALL = `install --frozen LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 GIT_DIR=`
 
 interface Repo {
   /** The work tree's path. */
@@ -32,8 +35,12 @@ interface Repo {
     cwd?: string,
     editDuringCheck?: string,
   ): Promise<{ code: number; output: string }>
-  /** The fake deno's calls, one line each. */
+  /** The fake deno's calls other than `install`, one line each. */
   calls(): Promise<string[]>
+  /** The fake deno's `install` calls, one line each. */
+  installs(): Promise<string[]>
+  /** Makes the fake `deno install --frozen` fail from now on, as a stale `deno.lock` does. */
+  staleLock(): void
   /** The sha the bare remote holds for a branch, or `` when it has none. */
   remoteSha(branch: string): Promise<string>
 }
@@ -47,6 +54,7 @@ async function withRepo(test: (repo: Repo) => Promise<void>) {
     await Deno.copyFile(HOOK, `${dir}/hooks/pre-push`)
     const log = `${dir}/deno.log`
     await Deno.writeTextFile(log, ``)
+    let installStatus = 0
 
     const run = async (cwd: string, args: string[], checkStatus = 0, editDuringCheck = ``) => {
       const { code, stdout, stderr } = await new Deno.Command(`git`, {
@@ -65,6 +73,7 @@ async function withRepo(test: (repo: Repo) => Promise<void>) {
           FAKE_DENO_LOG: log,
           FAKE_DENO_STATUS: String(checkStatus),
           FAKE_DENO_EDIT: editDuringCheck,
+          FAKE_DENO_INSTALL_STATUS: String(installStatus),
         },
       }).output()
       const decoder = new TextDecoder()
@@ -76,6 +85,7 @@ async function withRepo(test: (repo: Repo) => Promise<void>) {
       return result.output
     }
 
+    const lines = async () => (await Deno.readTextFile(log)).split(`\n`).filter(Boolean)
     const work = `${dir}/work`
     await must(dir, [`init`, `-q`, `--bare`, `remote.git`])
     await must(work, [`init`, `-q`, `-b`, `main`])
@@ -90,7 +100,11 @@ async function withRepo(test: (repo: Repo) => Promise<void>) {
       work,
       git: (args, checkStatus, cwd = work, editDuringCheck) =>
         run(cwd, args, checkStatus, editDuringCheck),
-      calls: async () => (await Deno.readTextFile(log)).split(`\n`).filter(Boolean),
+      calls: async () => (await lines()).filter((line) => !line.startsWith(`install`)),
+      installs: async () => (await lines()).filter((line) => line.startsWith(`install`)),
+      staleLock: () => {
+        installStatus = 1
+      },
       remoteSha: async (branch) =>
         (await must(`${dir}/remote.git`, [
           `for-each-ref`,
@@ -143,6 +157,35 @@ Deno.test(`a red check refuses the push and the branch never reaches the remote`
     expect(push.output).toContain(`Push refused: check is red. Run \`deno task check\``)
     expect(await repo.calls()).toEqual([`task check LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 GIT_DIR=`])
     expect(await repo.remoteSha(`feature`)).toBe(``)
+  }))
+
+Deno.test(`a stale deno.lock refuses the push before the check runs`, () =>
+  withRepo(async (repo) => {
+    await change(repo)
+    repo.staleLock()
+    const push = await repo.git([`push`, `origin`, `feature`], 0)
+    expect(push.code).not.toBe(0)
+    expect(push.output).toContain(`Push refused: deno install --frozen failed`)
+    expect(push.output).toContain(`deno.lock`)
+    expect(await repo.installs()).toEqual([FROZEN_INSTALL])
+    expect(await repo.calls()).toEqual([])
+    expect(await repo.remoteSha(`feature`)).toBe(``)
+  }))
+
+Deno.test(`the full check installs with a frozen lockfile first, as CI does`, () =>
+  withRepo(async (repo) => {
+    await change(repo)
+    await repo.git([`push`, `origin`, `feature`], 0)
+    expect(await repo.installs()).toEqual([FROZEN_INSTALL])
+  }))
+
+Deno.test(`a docs-only push runs no install, even with a stale deno.lock`, () =>
+  withRepo(async (repo) => {
+    repo.staleLock()
+    const push = await pushFiles(repo, [`NOTES.md`])
+    expect(push.code).toBe(0)
+    expect(await repo.installs()).toEqual([])
+    expect(await repo.calls()).toEqual([FORMAT_CHECK])
   }))
 
 Deno.test(`a green check lets the push through`, () =>

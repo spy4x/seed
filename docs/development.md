@@ -64,6 +64,8 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `i18n:stamp`                 | Records which English each translation was made from ([i18n](../i18n/TRANSLATING.md))           |
 | `video:admin`                | Records the website's admin panel video from a local stack                                      |
 | `demo-video`                 | Records the README's demo video into `media/demo`                                               |
+| `video:cut`                  | Cuts a talking-head recording into a long cut, one Short and drafts ([guide](video.md))         |
+| `video:test`                 | Runs `video:cut` end to end on a generated clip; needs ffmpeg ([guide](video.md))               |
 | `deps:check`, `deps:update`  | Lists outdated dependencies, or updates them one by one                                         |
 | `update:ubuntu`              | Upgrades the packages of an Ubuntu server, with `sudo`                                          |
 
@@ -77,8 +79,9 @@ affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without 
 variables, runs them all.
 
 `deno task hooks:install` sets `core.hooksPath`, which git keeps in the config every worktree
-shares, so run it once. Before each push the hook runs `deno task check` in CI's locale
-(`en_US.UTF-8`) on the working tree, not on the pushed commit, and refuses the push when it fails.
+shares, so run it once. Before each push the hook runs `deno install --frozen`, as CI does, and
+then `deno task check` in CI's locale (`en_US.UTF-8`) on the working tree, not on the pushed
+commit. It refuses the push when either fails, so a stale `deno.lock` stops here instead of in CI.
 A push that changes only internal Markdown runs `deno task fmt:check` instead: root `*.md`, any
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in
 `.woodpecker/ci.yml`. Other Markdown, such as a blog post, counts as code because tests parse it.
