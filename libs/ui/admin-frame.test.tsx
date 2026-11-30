@@ -131,7 +131,7 @@ describe("AdminShell", () => {
     expect(document.querySelector("[data-e2e=rail-shell-top]")).toBe(null)
     expect(document.querySelector("[data-e2e=admin-mark]")).toBe(null)
     expect(document.querySelector("[data-e2e=rail-shell-column]")!.textContent).not.toContain(
-      "Seed",
+      PRODUCT_NAME,
     )
     expect(entryLabels("[data-e2e=rail-shell-rail]")[0]).toBe("Dashboard")
     expect(find("#page").closest("main")).not.toBe(null)
@@ -346,7 +346,7 @@ describe("AdminFrame", () => {
     )
     const brand = find("header [data-e2e=admin-mark]").closest("a")!
     expect(brand.getAttribute("href")).toBe("/")
-    expect(brand.textContent).toBe("SeedAdmin")
+    expect(brand.textContent).toBe(`${PRODUCT_NAME}Admin`)
     expect(find("[data-e2e=admin-mark] span").className).not.toMatch(/accent|primary/)
   })
 })
