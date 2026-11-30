@@ -165,6 +165,7 @@ const DENO_HEALTHCHECK = [
 interface CheckedService {
   environment?: string[]
   healthcheck?: { test?: string[] }
+  labels?: string[]
 }
 
 async function checkedService(file: string, name: string): Promise<CheckedService> {
@@ -184,7 +185,7 @@ async function checkedService(file: string, name: string): Promise<CheckedServic
 // an open port is all they can tell.
 Deno.test("each Deno service checks its health with the Deno script, on its own port and path", async () => {
   const services: [file: string, name: string, port: string, path: string[]][] = [
-    ["compose.shared.yml", "api", "${API_PORT}", ["/api/health"]],
+    ["compose.shared.yml", "api", "${API_PORT:-8000}", ["/api/health"]],
     ["compose.shared.yml", "mpa", "8080", ["/health"]],
     ["compose.dev.yml", "spa", "5173", []],
     ["compose.dev.yml", "admin", "5174", []],
@@ -206,6 +207,22 @@ Deno.test("the worker container receives the demo administrator's password and t
   expect(names).toContain("DEMO_ADMIN_PASSWORD")
   expect(names).toContain("AUTH_PEPPER")
   expect(await environmentOf("api")).not.toContain("DEMO_ADMIN_PASSWORD")
+})
+
+// The API listens on API_PORT and falls back to 8000 (apps/api/+main.ts). Without the variable in
+// its container, a product that sets another port gets an API on 8000 while the healthcheck,
+// Traefik and the website all knock on the new one: a failing container and a broken site.
+Deno.test("the api container listens on the port its healthcheck, Traefik and the website use", async () => {
+  const port = "${API_PORT:-8000}"
+  const api = await checkedService("compose.shared.yml", "api")
+  const mpa = await checkedService("compose.shared.yml", "mpa")
+
+  expect(api.environment).toContain(`API_PORT=${port}`)
+  expect(api.environment).toContain(`HEALTHCHECK_PORT=${port}`)
+  expect(api.labels).toContain(
+    `traefik.http.services.api-\${PROJECT}.loadbalancer.server.port=${port}`,
+  )
+  expect(mpa.environment).toContain(`API_URL=http://\${PROJECT}-api:${port}`)
 })
 
 // Without it the API would keep sign-up open while Compose keeps the SPA off.

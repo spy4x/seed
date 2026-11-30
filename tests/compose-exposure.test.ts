@@ -352,7 +352,7 @@ Deno.test("a container on the shared proxy network reaches no service by a name 
   expect(plain).toEqual([])
 
   const shared = files[0]
-  expect(shared.mpa?.environment).toContain("API_URL=http://${PROJECT}-api:${API_PORT}")
+  expect(shared.mpa?.environment).toContain("API_URL=http://${PROJECT}-api:${API_PORT:-8000}")
   expect(shared.api?.environment).toContain("DB_HOST=${PROJECT}-pgbouncer")
   expect(shared.api?.environment).toContain("DB_DIRECT_HOST=${PROJECT}-db")
   expect(shared.api?.environment).toContain("KV_HOSTNAME=${PROJECT}-kv")
