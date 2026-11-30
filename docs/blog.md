@@ -477,7 +477,11 @@ hides one figure and leaves the rest of the post as written.
 Bodies are rendered on the server by `renderBlogBody` (`libs/server/blog/render.ts`), which calls
 `renderMarkdown` from `@spy4x/platform/universal/markdown`: GitHub-flavoured Markdown with raw
 HTML escaped, links limited to `https:`, `http:`, `mailto:` and relative paths, and ids on
-headings. The reading time is `readingMinutes` from `@spy4x/platform/universal/text`.
+headings. The reading time is `readingMinutes` from `@spy4x/platform/universal/text`: words at
+230 a minute, and Chinese and Japanese, which put no spaces between words, by their characters.
+The `reading_minutes` column that the index and the post page read is the same count in SQL
+(`blog_reading_minutes` in `libs/server/db/schema.sql`); a change to one changes the other, and
+`tests/integration/blog.integration.test.ts` checks that they agree.
 
 ## Interactive figures
 
