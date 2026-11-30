@@ -361,10 +361,13 @@ export class PostgresBillingRepository implements BillingRepository {
 
   /**
    * An event that would grant a plan on a price no plan maps to changes no plan, and its id is not
-   * stored, so the provider's resend applies once the price is in the settings. A group that holds
-   * no subscription yet still gets this one stored with no plan, which shows as the free plan: its
-   * owner already pays, so a second checkout is refused (`ALREADY_SUBSCRIBED`) instead of charging
-   * twice. A group that holds one keeps it as it is.
+   * stored, so the provider's resend applies in full once the price is in the settings. A group that
+   * holds no subscription yet still gets this one stored with no plan, which shows as the free plan:
+   * its owner already pays, so a second checkout is refused (`ALREADY_SUBSCRIBED`) instead of
+   * charging twice. A group that holds the same subscription keeps its plan, but a past-due event
+   * still starts the grace period, so a failed payment ends the plan as on a known price. Running
+   * the same event twice changes nothing more: the first past-due start is kept, and the failed
+   * payment's mail and the group's change are queued only when the status becomes past due.
    */
   private async holdUnknownPrice(event: SubscriptionEvent): Promise<void> {
     await this.sql.begin(async (transaction: postgres.TransactionSql) => {
@@ -372,6 +375,39 @@ export class PostgresBillingRepository implements BillingRepository {
       if (!group) return
       const subscription = event.subscription
       const pastDue = subscription.status === SubscriptionStatus.PastDue
+      const rank = EVENT_RANK[event.type]
+      const held = (await transaction<{ status: number }[]>`
+        SELECT status FROM subscriptions WHERE group_id = ${group.id} FOR UPDATE
+      `)[0]
+      if (held) {
+        if (!pastDue) return
+        const failed = await transaction`
+          UPDATE subscriptions SET
+            status = ${SubscriptionStatus.PastDue},
+            past_due_since = COALESCE(past_due_since, ${event.occurredAt}),
+            provider_event_at = ${event.occurredAt},
+            provider_event_rank = ${rank},
+            updated_at = CURRENT_TIMESTAMP
+          WHERE group_id = ${group.id} AND provider_subscription_id = ${subscription.id}
+            AND (provider_event_at, provider_event_rank) <= (${event.occurredAt}, ${rank})
+          RETURNING group_id
+        `
+        if (failed.length === 0 || held.status === SubscriptionStatus.PastDue) return
+        await scheduleBillingNotice(
+          transaction,
+          BillingNoticeKind.PaymentFailed,
+          group.id,
+          event.occurredAt,
+        )
+        await recordGroupChange(
+          transaction,
+          group.id,
+          group.ownerUserId,
+          BILLING_EVENTS.planChanged,
+          { allowDeleted: true },
+        )
+        return
+      }
       const written = await transaction`
         INSERT INTO subscriptions (
           group_id,
@@ -396,7 +432,7 @@ export class PostgresBillingRepository implements BillingRepository {
           ${subscription.currentPeriodEnd},
           ${subscription.cancelAtPeriodEnd},
           ${event.occurredAt},
-          ${EVENT_RANK[event.type]},
+          ${rank},
           ${pastDue ? event.occurredAt : null},
           ${subscription.trialEnd},
           ${subscription.quantity},

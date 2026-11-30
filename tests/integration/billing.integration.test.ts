@@ -429,6 +429,39 @@ Deno.test("billing events against Postgres", async (t) => {
     )
 
     await t.step(
+      "a failed payment on a price no plan maps to starts the grace period, and the group is on Free once it is over",
+      async () => {
+        const { groupId } = await seedGroup(sql)
+        await billing.applyEvent(
+          event({ id: "evt_unknown_due_1", reference: groupId, customerId: "cus_unknown_4" }),
+        )
+        const DAY = 24 * 60 * 60_000
+        const failedAt = new Date(T0.getTime() + DAY)
+        const failed = event({
+          id: "evt_unknown_due_2",
+          type: BillingEventType.SubscriptionUpdated,
+          reference: groupId,
+          customerId: "cus_unknown_4",
+          status: SubscriptionStatus.PastDue,
+          at: failedAt,
+          price: UNKNOWN_PRICE,
+        })
+
+        const outcomes = [await billing.applyEvent(failed), await billing.applyEvent(failed)]
+
+        const stored = await billing.get(groupId)
+        expect(outcomes).toEqual(["unknown_price", "unknown_price"])
+        expect([stored?.planId, stored?.status, stored?.pastDueSince])
+          .toEqual([PRO_PLAN_ID, SubscriptionStatus.PastDue, failedAt])
+        expect(effectivePlanId(stored, new Date(failedAt.getTime() + 6 * DAY), 7))
+          .toBe(PRO_PLAN_ID)
+        expect(effectivePlanId(stored, new Date(failedAt.getTime() + 8 * DAY), 7))
+          .toBe(FREE_PLAN_ID)
+        expect(await planChanges(sql, groupId)).toHaveLength(2)
+      },
+    )
+
+    await t.step(
       "a group whose first subscription bills a price no plan maps to holds it on the free plan and refuses a second checkout",
       async () => {
         const { groupId, owner } = await seedGroup(sql)

@@ -72,6 +72,9 @@ first past-due event. After that it gets the Free plan's limits. Nothing is dele
 - Later past-due events keep the start. Stripe's `unpaid` counts as past due too, so giving up on
   retries does not restart the clock.
 - A payment that makes the subscription active again brings the plan back at once.
+- The same holds when the subscription now bills a price that is not in the settings, such as an
+  old price an operator replaced: the past-due event still starts the grace period, and the group
+  keeps the plan it had until the grace ends.
 - **Only a subscription that has paid gets the grace period.** A trial whose first charge fails goes
   straight to past due, so the group is on Free from the trial's end. The grace keeps a paying
   customer whose card expired; it does not lengthen a free trial.
