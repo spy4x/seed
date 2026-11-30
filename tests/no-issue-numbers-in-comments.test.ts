@@ -13,14 +13,14 @@
 
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
+import { isSkipped } from "../infra/scripts/skipped-paths.ts"
 
 const ROOT = fromFileUrl(new URL("../", import.meta.url))
 const DIRECTORIES = [`apps`, `libs`, `e2e`]
 const CITATION = /\(#\d+\)/
 
-/** Build output, dependencies, reports and the applied migrations, by name or exact path. */
-const SKIPPED =
-  /(^|\/)(node_modules|dist|build|\.gradle|\.vite|report|results|playwright-report)$|^libs\/server\/db\/migrations$/
+/** The applied migrations, beside the shared list of output folders. */
+const MIGRATIONS = /^libs\/server\/db\/migrations$/
 const PARSED = /\.(ts|tsx|mts|js|jsx|mjs)$/
 const LINE_CHECKED = /\.(sql|html|json|jsonc|txt|sh|yml|yaml|css|toml)$|(^|\/)dockerfile[^/]*$/i
 /** Where a comment starts on a line of a non-TypeScript file. */
@@ -30,7 +30,7 @@ const COMMENT_START = /^\s*(#|--|\/\/|\*|<!--)|\s(--|\/\/)\s|<!--/
 async function* files(directory: string): AsyncGenerator<string> {
   for await (const entry of Deno.readDir(`${ROOT}${directory}`)) {
     const path = `${directory}/${entry.name}`
-    if (SKIPPED.test(path)) continue
+    if (isSkipped(path) || MIGRATIONS.test(path)) continue
     if (entry.isDirectory) yield* files(path)
     else if (entry.isFile) yield path
   }
