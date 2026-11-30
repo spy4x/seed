@@ -29,6 +29,24 @@ Deno.test("passes a flag through and runs only the path given with it", () => {
   expect(integrationArgs([FILE, `--filter=x`])).toEqual([...BASE, `--filter=x`, FILE])
 })
 
+Deno.test("keeps a flag's value given as the next argument with the flag, not as a path", () => {
+  expect(integrationArgs([FILE, `--filter`, `some test name`])).toEqual([
+    ...BASE,
+    `--filter`,
+    `some test name`,
+    FILE,
+  ])
+  expect(integrationArgs([FILE, `--filter=some test name`])).toEqual([
+    ...BASE,
+    `--filter=some test name`,
+    FILE,
+  ])
+  // A path after the flag and its value is still a path.
+  expect(integrationArgs([`--filter`, `x`, FILE])).toEqual([...BASE, `--filter`, `x`, FILE])
+  // A filter alone still runs the whole folder.
+  expect(integrationArgs([`--filter`, `x`])).toEqual([...BASE, `--filter`, `x`, `tests/integration`])
+})
+
 Deno.test("limits the folder to the files a change reaches, never a path it is given", () => {
   expect(integrationArgs([], RELATED)).toEqual([...BASE, ...RELATED, `tests/integration`])
   expect(integrationArgs([FILE], RELATED)).toEqual([...BASE, FILE])
