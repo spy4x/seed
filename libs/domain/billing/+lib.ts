@@ -876,11 +876,12 @@ export type BillingApplyOutcome =
   /** Stored, but it names no group of this app, or is not about a subscription. */
   | "ignored"
   /**
-   * A trialing, active or past-due subscription on a price no plan maps to: no plan is granted and
-   * the event id is not stored, so a resend applies once the operator adds the price; the webhook
-   * logs it. A group with no subscription stores this one with no plan, so a second checkout is
-   * refused, and a past-due event of the subscription the group holds starts its grace period. A
-   * canceled, incomplete or paused event on such a price is `applied` instead (`docs/billing.md`).
+   * A trialing, active or past-due subscription on a price no plan maps to. Its status applies like
+   * any other, but the subscription the group holds keeps its plan and any other one gets none, so
+   * a group without a live subscription stores it on the free plan and a second checkout is
+   * refused. The event id is not stored, so a resend applies once the operator adds the price; the
+   * webhook logs it. A canceled, incomplete or paused event on such a price is `applied` instead
+   * (`docs/billing.md`).
    */
   | "unknown_price"
 
