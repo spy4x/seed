@@ -163,6 +163,7 @@ export default {
   "Reason.NOT_SCHEDULED": "This post isn't scheduled.",
   "Reason.NO_SUBSCRIPTION": "This group has no subscription.",
   "Reason.ORDER_STALE": "The list changed after this page loaded. Reload and try again.",
+  "Reason.PARTS_MISSING": "Some parts of this upload are missing. Send them and try again.",
   "Reason.PASSWORD_INVALID": "Wrong password. Try again.",
   "Reason.PASSWORD_LOCKED": "Too many wrong passwords. Wait a while and try again.",
   "Reason.PERIOD_NOT_OFFERED":
@@ -195,6 +196,7 @@ export default {
   "Reason.TAG_LIMIT_REACHED": "This group can't have any more tags. Delete one first.",
   "Reason.TAG_NAME_TAKEN": "A tag with this name already exists.",
   "Reason.TAG_NOT_FOUND": "This tag no longer exists.",
+  "Reason.TOKEN_ALREADY_REVOKED": "This token was already revoked.",
   "Reason.TOKEN_INVALID": "This token is missing, revoked or expired.",
   "Reason.TOKEN_NOT_FOUND": "This token no longer exists.",
   "Reason.TOKEN_SCOPE": "This token isn't allowed to do this.",

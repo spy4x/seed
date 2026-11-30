@@ -125,7 +125,9 @@ Let's Encrypt checks each host over port 80, so the records must resolve before 
    ```
 
 Mail, billing and the rest are optional. The deploy refuses a file that does not set `ENV=prod`,
-or that keeps a secret from the example or leaves one empty, and names each.
+or that keeps a secret from the example, sets Grafana's built-in password (`GRAFANA_PASS=admin`) or
+leaves a secret empty, and names each. It also refuses `MPA_DOMAIN` without the `mpa` profile in
+`COMPOSE_PROFILES`, and the profile without `MPA_DOMAIN`.
 
 The file stays on your machine. Every deploy copies it to `infra/envs/.env` on the server and
 replaces what is there, so edit it here, never on the server. It holds the only copy of the secrets

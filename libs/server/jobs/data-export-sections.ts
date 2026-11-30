@@ -331,11 +331,11 @@ export function attachmentsSection(kinds: readonly AttachmentKind[]): DataExport
   }
 }
 
-/** The sections the notes example adds: none of them is in the file with the notes off. */
-const NOTES_SECTIONS = [`notes`, `tags`]
+/** The notes example's sections: none is in the file with the notes off. `tags` always is. */
+const NOTES_SECTIONS = [`notes`]
 
 /**
- * The sections the export holds. With the notes off (`NOTES=false`), no note or tag, and the
+ * The sections the export holds. With the notes off (`NOTES=false`), no note, and the
  * attachments of the kinds still served; no attachments section when no kind is.
  */
 export function dataExportSectionsOf(notes: NotesSetup): readonly DataExportSection[] {

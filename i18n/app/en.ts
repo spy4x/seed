@@ -1352,6 +1352,8 @@ export default {
   "Preferences.clockFromFormat": "From format ({clock})",
   "Preferences.clock12": "12-hour",
   "Preferences.clock24": "24-hour",
+  "Preferences.firstDay": "First day of the week",
+  "Preferences.firstDayFromFormat": "From format ({day})",
   "Preferences.deviceZone": "This device is on {city} time ({offset}).",
   "Preferences.useZone": "Use {city} time",
   "Preferences.keepZone": "Keep {city} time",
@@ -1372,6 +1374,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "Each new member adds {price} a year, so one more member takes the group from {now} to {next}. The difference for the rest of this period is billed on the next invoice.",
   "SeatPriceConfirm.accept": "I accept the higher price for each person who joins",
+  "SeatPriceConfirm.notInApp":
+    "New members of this group add to its bill, so they can't be invited in this app.",
   "ProfileAccount.name": "Name",
   "ProfileAccount.notSet": "Not set",
   "ProfileAccount.editName": "Edit<hidden> name</hidden>",
@@ -1450,6 +1454,7 @@ export default {
     "Could not add this device. Allow notifications for this site in your browser, then try again.",
   "ProfileScreen.pushRemoveFailed":
     "Could not remove this device. Check your connection and try again.",
+  "ProfileScreen.pushUnavailable": "Can't add this device right now. Try again later.",
   "ProfileScreen.account": "Account",
   "ProfileScreen.accountText": "Your picture, name, email and a copy of your data.",
   "ProfileScreen.security": "Sign-in and security",
@@ -1816,6 +1821,7 @@ export default {
   },
   "TagParts.deleteNone": "No notes have this tag.",
   "TagParts.deleteUnknown": "It's removed from every note that has it. The notes stay.",
+  "TagParts.deletePlain": "It's removed from everything that has it.",
   "TagParts.deleteCount": {
     "one": "It's removed from {count} note. The note stays.",
     "other": "It's removed from {count} notes. The notes stay.",
@@ -1829,6 +1835,7 @@ export default {
   "Tags.loading": "Loading tags…",
   "Tags.empty": "No tags yet",
   "Tags.emptyHint": "Tag notes to make them easy to find later.",
+  "Tags.emptyHintPlain": "Create tags to make things easy to find later.",
   "Tags.edit": "Edit {name}",
   "Tags.showNotes": {
     "one": "Show the note tagged {name}",

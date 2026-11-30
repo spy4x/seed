@@ -40,7 +40,7 @@ import { useAppText } from "./i18n.ts"
  * The daily destinations, in the order the rail and the phone tab bar show them. Four at most, so
  * the phone bar keeps its last slot for the Account sheet. Activity belongs to the selected group and
  * shows only while there is one whose log the person may read. Profile and Tags are in the account
- * menu; Tags is in Notes' "More actions" too. With `notes` off, neither Notes nor Tags shows. Labels
+ * menu; Tags is in Notes' "More actions" too. With `notes` off, Notes does not show. Labels
  * come from `t`, the app's translator. Each entry names the keys `keys` holds for its address
  * ({@link entryKeys}): its tooltip reads "Notes (G N)".
  */
@@ -248,7 +248,7 @@ export function AppFrame(
     language?: AccountMenuLanguage
     /** Gives the page the wider column (64 rem), for a data table that needs it. */
     wide?: boolean
-    /** Whether the product keeps the notes example; off, no Notes or Tags entry shows. */
+    /** Whether the product keeps the notes example; off, no Notes entry shows. Tags stays. */
     notes?: boolean
     children: ComponentChildren
   },
@@ -293,13 +293,11 @@ export function AppFrame(
         user: { name, email, avatarUrl: user.avatarUrl },
         headerHref: SCREEN_PATHS.profile,
         items: [
-          ...(notes
-            ? [{
-              label: t.t("Frame.tags"),
-              href: TAG_PATHS.list,
-              keyshortcuts: keys.get(TAG_PATHS.list),
-            }]
-            : []),
+          {
+            label: t.t("Frame.tags"),
+            href: TAG_PATHS.list,
+            keyshortcuts: keys.get(TAG_PATHS.list),
+          },
           ...shortcutsMenuItems(shortcuts, t.t("Frame.shortcuts")),
         ],
         signOut: { label: t.t("Frame.signOut"), onClick: onSignOut },

@@ -55,9 +55,14 @@ export function noteCountText(t: Translator<string>, count: number): string {
 
 /**
  * What the confirmation of a tag's delete says: how many notes lose it, when the count is known,
- * and that the notes themselves stay.
+ * and that the notes themselves stay. With the notes off (`notes: false`) it names no notes.
  */
-export function tagDeleteMessage(t: Translator<string>, noteCount: number | undefined): string {
+export function tagDeleteMessage(
+  t: Translator<string>,
+  noteCount: number | undefined,
+  notes = true,
+): string {
+  if (!notes) return t.t(`TagParts.deletePlain`)
   if (noteCount === 0) return t.t(`TagParts.deleteNone`)
   if (noteCount === undefined) return t.t(`TagParts.deleteUnknown`)
   return t.t(`TagParts.deleteCount`, { count: noteCount })

@@ -459,7 +459,7 @@ Deno.test("the migration names each waiting note upload's kind and leaves pictur
   try {
     await admin`CREATE SCHEMA ${admin(schema)}`
     const names = migrationNames()
-    const at = names.indexOf(`2026_12_17_0002_attachments_any_record.sql`)
+    const at = names.indexOf(`2026_12_20_0001_attachments_any_record.sql`)
     expect(at).toBeGreaterThan(0)
     await applyMigrations(sql, names.slice(0, at))
 

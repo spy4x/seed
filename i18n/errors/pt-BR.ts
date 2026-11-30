@@ -169,6 +169,7 @@ export default {
   "Reason.NOT_SCHEDULED": "Este post não está agendado.",
   "Reason.NO_SUBSCRIPTION": "Este grupo não tem assinatura.",
   "Reason.ORDER_STALE": "A lista mudou depois que a página carregou. Recarregue e tente de novo.",
+  "Reason.PARTS_MISSING": "Faltam algumas partes deste envio. Envie-as e tente de novo.",
   "Reason.PASSWORD_INVALID": "Senha errada. Tente de novo.",
   "Reason.PASSWORD_LOCKED": "Muitas senhas erradas. Espere um pouco e tente de novo.",
   "Reason.PERIOD_NOT_OFFERED":
@@ -201,6 +202,7 @@ export default {
   "Reason.TAG_LIMIT_REACHED": "Este grupo não pode ter mais etiquetas. Exclua uma antes.",
   "Reason.TAG_NAME_TAKEN": "Já existe uma etiqueta com este nome.",
   "Reason.TAG_NOT_FOUND": "Esta etiqueta não existe mais.",
+  "Reason.TOKEN_ALREADY_REVOKED": "Este token já foi revogado.",
   "Reason.TOKEN_INVALID": "Este token está faltando, foi revogado ou expirou.",
   "Reason.TOKEN_NOT_FOUND": "Este token não existe mais.",
   "Reason.TOKEN_SCOPE": "Este token não tem permissão para isto.",

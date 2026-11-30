@@ -21,17 +21,29 @@ Deno.test("the API's entry point hands the notes switch to its routes, admin and
   expect(index).toMatch(/^mountNotesRoutes\(app, config\.notes, \{$/m)
   expect(index).toMatch(/^\s+notes: config\.notes,$/m)
   expect(index).toContain(`createTelegramProduct({ queryBus, notes: config.notes })`)
-  expect(index).not.toMatch(/createNotesRoute|createTagsRoute|createTokenApiRoute/)
+  expect(index).not.toMatch(/createNotesRoute|createTokenApiRoute/)
+})
+
+Deno.test("the entry point mounts the tags route whatever the notes switch says, before /groups", async () => {
+  const index = await read(`apps/api/index.ts`)
+  const tags = index.search(/^app\.route\("\/groups\/:groupId\/tags", createTagsRoute\(/m)
+  expect(tags).toBeGreaterThan(-1)
+  expect(tags).toBeLessThan(index.search(/^app\.route\(\s*"\/groups",/m))
 })
 
 Deno.test("the operations table takes the notes' operations only through their switch", async () => {
   const hub = await read(`apps/api/services/realtimeHub.ts`)
   expect(hub).toMatch(/^\s+\.\.\.createNotesOperations\(config\.notes, \{$/m)
-  expect(hub).not.toMatch(/createNoteOperations|createNoteWidgetOperations|createTagOperations/)
+  expect(hub).not.toMatch(/createNoteOperations|createNoteWidgetOperations/)
   // Attachments come from the kinds the switch leaves registered, not from the notes' table.
   expect(hub).toMatch(
     /^\s+\.\.\.createAttachmentOperations\(attachmentKinds\(config\.notes\), \{$/m,
   )
+})
+
+Deno.test("the operations table takes the tag operations whatever the notes switch says", async () => {
+  const hub = await read(`apps/api/services/realtimeHub.ts`)
+  expect(hub).toMatch(/^ {2}\.\.\.createTagOperations\(\{$/m)
 })
 
 Deno.test("the API's database takes the notes switch", async () => {
@@ -51,11 +63,15 @@ function registrationsIn(init: string, block: string, names: RegExp) {
     }))
 }
 
-Deno.test("the buses register every note and tag handler only with the notes on", async () => {
+Deno.test("the buses register every note handler only with the notes on, and every tag handler always", async () => {
   const init = await read(`apps/api/cqrs/+init.ts`)
-  const notes = registrationsIn(init, `if (config.notes.on) {`, /^(Note|Tag)/)
-  expect(notes.length).toBe(17)
+  const block = `if (config.notes.on) {`
+  const notes = registrationsIn(init, block, /^Note/)
+  expect(notes.length).toBe(12)
   for (const registration of notes) expect(registration).toEqual({ ...registration, gated: true })
+  const tags = registrationsIn(init, block, /^Tag/)
+  expect(tags.length).toBe(5)
+  for (const registration of tags) expect(registration).toEqual({ ...registration, gated: false })
 })
 
 Deno.test("the buses register the attachment handlers only while some kind is served", async () => {

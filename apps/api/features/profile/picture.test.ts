@@ -47,6 +47,8 @@ function setUp(
   const forgotten: string[] = []
   let staged = 0
   const files: FileStore = {
+    // The multipart calls are not used here: each refuses, as with files off.
+    ...FILES_OFF_STORE,
     bucket: `files`,
     signUpload(rule, file) {
       calls.push(`signUpload ${file.contentType} ${file.size}`)

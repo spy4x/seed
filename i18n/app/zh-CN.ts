@@ -1187,6 +1187,8 @@ export default {
   "Preferences.clockFromFormat": "跟随格式（{clock}）",
   "Preferences.clock12": "12 小时制",
   "Preferences.clock24": "24 小时制",
+  "Preferences.firstDay": "每周起始日",
+  "Preferences.firstDayFromFormat": "跟随格式（{day}）",
   "Preferences.deviceZone": "这台设备使用的是{city}时间（{offset}）。",
   "Preferences.useZone": "使用{city}时间",
   "Preferences.keepZone": "保留{city}时间",
@@ -1206,6 +1208,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "每增加一位成员，每年多 {price}，因此再加一位成员会让群组的费用从 {now} 变为 {next}。本期剩余时间的差额会计入下一张发票。",
   "SeatPriceConfirm.accept": "我同意每有一人加入，价格就相应提高",
+  "SeatPriceConfirm.notInApp":
+    "这个群组每增加一名成员，账单就会增加，所以无法在此应用中邀请新成员。",
   "ProfileAccount.name": "姓名",
   "ProfileAccount.notSet": "未设置",
   "ProfileAccount.editName": "编辑<hidden>姓名</hidden>",
@@ -1274,6 +1278,7 @@ export default {
   "ProfileScreen.totpDisableFailed": "无法关闭双重验证。请检查网络连接后重试。",
   "ProfileScreen.pushFailed": "无法添加这台设备。请在浏览器中允许此网站发送通知，然后重试。",
   "ProfileScreen.pushRemoveFailed": "无法移除这台设备。请检查网络连接后重试。",
+  "ProfileScreen.pushUnavailable": "暂时无法添加这台设备。请稍后重试。",
   "ProfileScreen.account": "账号",
   "ProfileScreen.accountText": "你的头像、姓名、邮箱和数据副本。",
   "ProfileScreen.security": "登录与安全",
@@ -1608,6 +1613,7 @@ export default {
   },
   "TagParts.deleteNone": "没有笔记使用这个标签。",
   "TagParts.deleteUnknown": "它会从所有使用它的笔记中移除，笔记本身会保留。",
+  "TagParts.deletePlain": "它会从所有使用它的地方移除。",
   "TagParts.deleteCount": {
     "other": "它会从 {count} 条笔记中移除，笔记本身会保留。",
   },
@@ -1620,6 +1626,7 @@ export default {
   "Tags.loading": "正在加载标签…",
   "Tags.empty": "还没有标签",
   "Tags.emptyHint": "给笔记加上标签，以后找起来更方便。",
+  "Tags.emptyHintPlain": "创建标签，以后找东西更方便。",
   "Tags.edit": "编辑{name}",
   "Tags.showNotes": {
     "other": "显示带有{name}标签的 {count} 条笔记",

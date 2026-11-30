@@ -40,21 +40,30 @@ export const API_TOKEN_USE_RESOLUTION_MS = 5 * 60_000
 /**
  * A new token: `secret` goes to the person once, `hash` is what the table keeps. `secret` is
  * {@link API_TOKEN_PREFIX} followed by the 128 random bits `newOpaqueToken` mints, and `hash` is
- * that package's `sha256Hex(raw + key)`. `key` must be at least 32 characters.
+ * that package's `sha256Hex(raw + key)`. `key` must be at least 32 characters. Another kind of
+ * token (a blog upload token) passes its own `prefix`, so neither passes as the other.
  */
-export async function mintApiToken(key: string): Promise<{ secret: string; hash: string }> {
+export async function mintApiToken(
+  key: string,
+  prefix: string = API_TOKEN_PREFIX,
+): Promise<{ secret: string; hash: string }> {
   const { raw, hash } = await newOpaqueToken(key)
-  return { secret: `${API_TOKEN_PREFIX}${raw}`, hash }
+  return { secret: `${prefix}${raw}`, hash }
 }
 
 /**
  * The value `api_tokens.token_hash` holds for `secret`: the hash {@link mintApiToken} stored, as
  * lower-case hex. Without the key, a stolen hash cannot be checked against a guess offline. `null`
- * when `secret` does not have a token's shape, so a malformed header never reaches the database.
+ * when `secret` does not have a token's shape with `prefix`, so a malformed header, or a token of
+ * another kind, never reaches the database.
  */
-export async function hashApiToken(secret: string, key: string): Promise<string | null> {
-  if (!isApiTokenFormat(secret)) return null
-  return await sha256Hex(`${secret.slice(API_TOKEN_PREFIX.length)}${key}`)
+export async function hashApiToken(
+  secret: string,
+  key: string,
+  prefix: string = API_TOKEN_PREFIX,
+): Promise<string | null> {
+  if (!isApiTokenFormat(secret, prefix)) return null
+  return await sha256Hex(`${secret.slice(prefix.length)}${key}`)
 }
 
 /** Why a token was revoked, as its audit row says it. */
@@ -332,7 +341,7 @@ export function apiTokenAuditIdentifier(
 }
 
 /** The client sends both values, so a long header must never fail the action the row records. */
-function auditRequest(request?: ApiTokenAuditRequest): ApiTokenAuditRequest {
+export function auditRequest(request?: ApiTokenAuditRequest): ApiTokenAuditRequest {
   return {
     ip: request?.ip?.slice(0, 45) || null,
     userAgent: request?.userAgent?.slice(0, 300) || null,

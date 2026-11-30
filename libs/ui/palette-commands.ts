@@ -148,8 +148,8 @@ export interface PaletteContext {
   /** Whether two-factor sign-in is on: "Turn off two-factor sign-in" is listed only then. */
   twoFactor?: boolean
   /**
-   * Whether the notes example is on; left out, it is. Off, no command names notes or tags, and
-   * Settings has no API tokens, whose API serves the notes only.
+   * Whether the notes example is on; left out, it is. Off, no command names notes, and Settings
+   * has no API tokens, whose API serves the notes only. Tags and New tag stay.
    */
   notes?: boolean
   /**
@@ -185,7 +185,7 @@ const GO_TO: readonly {
   {
     id: "tags",
     key: `Frame.tags`,
-    href: (context) => context.notes === false ? null : TAG_PATHS.list,
+    href: () => TAG_PATHS.list,
     aliases: [`labels`, `categories`, `метки`, `теги`, `ярлыки`],
   },
   {
@@ -296,8 +296,8 @@ export function shortcutKeys(keys: string | undefined): Pick<PaletteOption, "kbd
  * them: This page, Go to, Create, Settings, Account. Go to comes before Create, so a typo that
  * fits both ("notse") finds the page first. A command the person cannot take is left out
  * ("New note" without a group they may write to, Activity while the rail hides it, "Install app"
- * while the browser offers no install, Notes, Tags, New note, New tag, Import notes and API tokens
- * with the notes off, Download my data and Change profile picture with files off); one that needs
+ * while the browser offers no install, Notes, New note, Import notes and API tokens with the notes
+ * off, Download my data and Change profile picture with files off); one that needs
  * the server ({@link SERVER_ONLY}: Import notes, New group, Keep your account, Download my data,
  * Change profile picture, Delete my account, Turn off two-factor sign-in, Sign out of all other
  * devices) stays listed offline, dimmed, with why it cannot run. Each is found by its label, by its
@@ -351,10 +351,11 @@ export function paletteCommands(
     choice,
   })
   const page = (href: string) => ({ kind: "page", href }) as const
-  // New note and New tag need a group the person may write to, and the notes on.
-  const inGroup: KeyedMessage | null = currentGroup?.canWrite && context.notes !== false
+  // New note and New tag need a group the person may write to; New note, the notes on too.
+  const inGroup: KeyedMessage | null = currentGroup?.canWrite
     ? { key: `Search.inGroup`, values: { group: currentGroup.name } }
     : null
+  const inNotesGroup = context.notes === false ? null : inGroup
 
   const thisPage = context.pageCommands.map((pageCommand): PaletteOption => ({
     id: `command-${pageCommand.id}`,
@@ -368,9 +369,9 @@ export function paletteCommands(
 
   const create: PaletteOption[] = [
     // The same dialog as `n`: the note is added without leaving the page.
-    ...(inGroup
+    ...(inNotesGroup
       ? [command("new-note", `Search.newNote`, heading.create, { kind: "new-note" }, {
-        detail: inGroup,
+        detail: inNotesGroup,
         aliases: [`add note`, `create note`, `write`, `новая заметка`, `создать заметку`],
         kbd: kbdOf(shortcuts, `Shortcuts.newNoteRow`),
       })]
@@ -381,13 +382,13 @@ export function paletteCommands(
         aliases: [`add tag`, `create tag`, `new label`, `новая метка`, `создать метку`],
       })]
       : []),
-    ...(inGroup
+    ...(inNotesGroup
       ? [command(
         "import-notes",
         `Search.importNotes`,
         heading.create,
         page(IMPORT_PATHS.new(NOTE_IMPORT_KIND.id)),
-        { detail: inGroup, aliases: [`import csv`, `upload notes`, `импорт заметок`] },
+        { detail: inNotesGroup, aliases: [`import csv`, `upload notes`, `импорт заметок`] },
       )]
       : []),
     command("new-group", `Search.newGroup`, heading.create, page(GROUP_PATHS.new), {
@@ -674,15 +675,15 @@ export function quoted(query: string): string {
  * `New group: "…"`, with the whole trimmed query as the title or name. None for a query that is
  * empty or only spaces. They are built from the query, never matched against it, so any text gets
  * them. Who may create follows the plain New note, New tag and New group commands: a note or tag
- * needs a group the person may write to and the notes on; a group needs the server, so offline its
- * row stays listed, dimmed, with why. The label shows the text capped by {@link quoted} and
+ * needs a group the person may write to, and a note the notes on too; a group needs the server,
+ * so offline its row stays listed, dimmed, with why. The label shows the text capped by {@link quoted} and
  * isolated, so a long or right-to-left query neither overflows the row nor reorders the label.
  */
 export function quickCreateRows(context: PaletteContext, query: string): PaletteOption[] {
   const { t, currentGroup } = context
   const title = query.trim()
   if (title === "") return []
-  const writable = currentGroup?.canWrite && context.notes !== false ? currentGroup : null
+  const writable = currentGroup?.canWrite ? currentGroup : null
   const row = (entity: QuickCreateEntity, key: string): PaletteOption => ({
     id: `quick-create-${entity}`,
     label: t.t(`Search.withText`, { label: t.t(key), text: isolate(quoted(title)) }),
@@ -691,9 +692,8 @@ export function quickCreateRows(context: PaletteContext, query: string): Palette
   })
   const detail = writable ? t.t(`Search.inGroup`, { group: writable.name }) : undefined
   return [
-    ...(writable
-      ? [{ ...row("note", `Search.newNote`), detail }, { ...row("tag", `Search.newTag`), detail }]
-      : []),
+    ...(writable && context.notes !== false ? [{ ...row("note", `Search.newNote`), detail }] : []),
+    ...(writable ? [{ ...row("tag", `Search.newTag`), detail }] : []),
     needsServer(context, row("group", `Search.newGroup`)),
   ]
 }

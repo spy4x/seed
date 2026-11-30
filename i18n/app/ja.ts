@@ -1288,6 +1288,8 @@ export default {
   "Preferences.clockFromFormat": "表示形式に合わせる（{clock}）",
   "Preferences.clock12": "12時間制",
   "Preferences.clock24": "24時間制",
+  "Preferences.firstDay": "週の始まり",
+  "Preferences.firstDayFromFormat": "表示形式に合わせる（{day}）",
   "Preferences.deviceZone": "このデバイスは{city}時間（{offset}）に設定されています。",
   "Preferences.useZone": "{city}時間を使う",
   "Preferences.keepZone": "{city}時間のままにする",
@@ -1309,6 +1311,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "メンバーが1人増えるごとに年額{price}が加算されるため、あと1人加わるとグループの料金は{now}から{next}になります。今の期間の残りの差額は、次回の請求書で請求されます。",
   "SeatPriceConfirm.accept": "参加者が増えるごとに料金が上がることに同意します",
+  "SeatPriceConfirm.notInApp":
+    "このグループはメンバーが増えるごとに請求額が上がるため、このアプリからは招待できません。",
   "ProfileAccount.name": "名前",
   "ProfileAccount.notSet": "未設定",
   "ProfileAccount.editName": "<hidden>名前を</hidden>編集",
@@ -1398,6 +1402,8 @@ export default {
     "このデバイスを追加できませんでした。ブラウザでこのサイトの通知を許可してから、もう一度お試しください。",
   "ProfileScreen.pushRemoveFailed":
     "このデバイスを削除できませんでした。接続を確認して、もう一度お試しください。",
+  "ProfileScreen.pushUnavailable":
+    "現在このデバイスを追加できません。しばらくしてから、もう一度お試しください。",
   "ProfileScreen.account": "アカウント",
   "ProfileScreen.accountText": "写真、名前、メールアドレス、データのコピー。",
   "ProfileScreen.security": "ログインとセキュリティ",
@@ -1753,6 +1759,7 @@ export default {
   "TagParts.deleteNone": "このタグが付いたメモはありません。",
   "TagParts.deleteUnknown":
     "このタグが付いたすべてのメモからタグが外れます。メモはそのまま残ります。",
+  "TagParts.deletePlain": "このタグが付いているすべての項目からタグが外れます。",
   "TagParts.deleteCount": {
     "other": "メモ{count}件からタグが外れます。メモはそのまま残ります。",
   },
@@ -1765,6 +1772,7 @@ export default {
   "Tags.loading": "タグを読み込んでいます…",
   "Tags.empty": "まだタグがありません",
   "Tags.emptyHint": "メモにタグを付けておくと、あとで見つけやすくなります。",
+  "Tags.emptyHintPlain": "タグを作っておくと、あとで見つけやすくなります。",
   "Tags.edit": "{name}を編集",
   "Tags.showNotes": {
     "other": "タグ「{name}」が付いたメモ{count}件を表示",

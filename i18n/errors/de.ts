@@ -176,6 +176,8 @@ export default {
   "Reason.NO_SUBSCRIPTION": "Diese Gruppe hat kein Abo.",
   "Reason.ORDER_STALE":
     "Die Liste hat sich seit dem Laden der Seite geändert. Lade sie neu und versuche es noch einmal.",
+  "Reason.PARTS_MISSING":
+    "Einige Teile dieses Uploads fehlen. Sende sie und versuche es noch einmal.",
   "Reason.PASSWORD_INVALID": "Falsches Passwort. Versuche es noch einmal.",
   "Reason.PASSWORD_LOCKED":
     "Zu oft ein falsches Passwort. Warte eine Weile und versuche es dann noch einmal.",
@@ -211,6 +213,7 @@ export default {
   "Reason.TAG_LIMIT_REACHED": "Diese Gruppe kann keine weiteren Tags haben. Lösche zuerst einen.",
   "Reason.TAG_NAME_TAKEN": "Einen Tag mit diesem Namen gibt es schon.",
   "Reason.TAG_NOT_FOUND": "Diesen Tag gibt es nicht mehr.",
+  "Reason.TOKEN_ALREADY_REVOKED": "Dieses Token wurde bereits widerrufen.",
   "Reason.TOKEN_INVALID": "Dieses Token fehlt, wurde widerrufen oder ist abgelaufen.",
   "Reason.TOKEN_NOT_FOUND": "Dieses Token gibt es nicht mehr.",
   "Reason.TOKEN_SCOPE": "Dieses Token darf das nicht.",

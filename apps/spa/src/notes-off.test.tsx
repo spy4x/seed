@@ -1,6 +1,7 @@
 /**
  * The SPA with the notes example off (`SPA_NOTES=false`, docs/start-a-product.md): every piece that
- * could lead a person to the notes, tags or API tokens is checked here, so one coming back fails this file.
+ * could lead a person to the notes or API tokens is checked here, so one coming back fails this file.
+ * The tags stay, so each piece that leads to them is checked to stay too.
  * The screens' own tests check what each draws with `notes={false}` (`libs/ui`).
  */
 import { expect } from "@std/expect"
@@ -17,6 +18,7 @@ import {
   NOTE_PATHS,
   OVERVIEW_PATHS,
   readNext,
+  TAG_PATHS,
 } from "@ui/progressive.tsx"
 import { configureModules, notesOn, offlineNotes, offlineTags } from "./modules.ts"
 import { loadRuntimeConfig } from "./runtime-config.ts"
@@ -32,7 +34,7 @@ import type { TagsDependencies } from "./state/tags.ts"
 import { createOnboardingStore } from "./state/onboarding.ts"
 import { onboardingSteps, tourSteps } from "@ui/onboarding-card.tsx"
 import { ENGLISH } from "@ui/i18n-testing.ts"
-import { paletteCommands } from "@ui/palette-commands.ts"
+import { paletteCommands, quickCreateRows } from "@ui/palette-commands.ts"
 import { GroupBillingPanel } from "@ui/billing-screen.tsx"
 import {
   BillingPeriod,
@@ -44,8 +46,10 @@ import {
 } from "@domain/billing"
 import { OverviewView } from "./views/OverviewView.tsx"
 
-/** An address of the notes example: the notes, the tags, or a group's old notes links. */
-const NOTES_ADDRESS = /^\/(notes|tags)(\/|$)|^\/groups\/[^/]+\/notes/
+/** An address of the notes example: the notes, or a group's old notes links. */
+const NOTES_ADDRESS = /^\/notes(\/|$)|^\/groups\/[^/]+\/notes/
+/** An address of the tags, which stay with the notes off. */
+const TAGS_ADDRESS = /^\/tags(\/|$)/
 
 afterEach(() => {
   configureModules({})
@@ -68,7 +72,7 @@ describe("the notes switch", () => {
     expect([await read(`{"notes":"false"}`), await read(`{"notes":"0"}`)]).toEqual([false, false])
   })
 
-  it("gives the notes and tags stores no device copy or queue while it is off", async () => {
+  it("gives the notes store no device copy or queue while it is off, and the tags store keeps its own", async () => {
     let asked = 0
     let online = 0
     const current = () => {
@@ -97,16 +101,65 @@ describe("the notes switch", () => {
 
     await read()
 
-    expect([askedOn, asked, online]).toEqual([2, 2, 4])
+    // Off, only the tags ask for the layer; both fall back to the server, as no layer is open.
+    expect([askedOn, asked, online]).toEqual([2, 3, 4])
   })
 })
 
 describe("the SPA with the notes off", () => {
-  it("routes no notes, tags or group notes address, and every address with the notes on", () => {
+  it("routes no notes or group notes address but every tags address, and every address with the notes on", () => {
+    const tags = SPA_ROUTE_PATHS.filter((path) => TAGS_ADDRESS.test(path))
+
     expect(spaRoutePaths(true)).toEqual(SPA_ROUTE_PATHS)
-    expect(SPA_ROUTE_PATHS.filter((path) => NOTES_ADDRESS.test(path)).length).toBe(8)
+    expect(SPA_ROUTE_PATHS.filter((path) => NOTES_ADDRESS.test(path)).length).toBe(5)
     expect(spaRoutePaths(false).filter((path) => NOTES_ADDRESS.test(path))).toEqual([])
+    expect(tags).toEqual([`/tags`, `/tags/new`, `/tags/:tagId`])
+    expect(spaRoutePaths(false).filter((path) => TAGS_ADDRESS.test(path))).toEqual(tags)
     expect(spaRoutePaths(false)).toContain(`/overview`)
+  })
+
+  it("offers Tags and New tag in the palette, but no Notes, New note or Import notes", () => {
+    const ids = (notes?: boolean) =>
+      paletteCommands({
+        t: ENGLISH,
+        locale: `en`,
+        currentGroup: { id: `g`, name: `Home`, canWrite: true },
+        online: true,
+        theme: () => `system`,
+        shortcuts: [],
+        activityGroupId: null,
+        pageCommands: [],
+        guest: false,
+        benchmark: false,
+        canInstall: false,
+        notes,
+      }, () => {}).map((option) => option.id)
+    const quick = (notes?: boolean) =>
+      quickCreateRows({
+        t: ENGLISH,
+        locale: `en`,
+        currentGroup: { id: `g`, name: `Home`, canWrite: true },
+        online: true,
+        theme: () => `system`,
+        shortcuts: [],
+        activityGroupId: null,
+        pageCommands: [],
+        guest: false,
+        benchmark: false,
+        canInstall: false,
+        notes,
+      }, `Groceries`).map((option) => option.id)
+    const notesIds = [`action-notes`, `action-new-note`, `action-import-notes`]
+    const tagIds = [`action-tags`, `action-new-tag`]
+
+    expect([...notesIds, ...tagIds].filter((id) => ids().includes(id))).toEqual([
+      ...notesIds,
+      ...tagIds,
+    ])
+    expect(notesIds.filter((id) => ids(false).includes(id))).toEqual([])
+    expect(tagIds.filter((id) => ids(false).includes(id))).toEqual(tagIds)
+    expect(quick()).toEqual([`quick-create-note`, `quick-create-tag`, `quick-create-group`])
+    expect(quick(false)).toEqual([`quick-create-tag`, `quick-create-group`])
   })
 
   it("offers no API token page, profile section or palette command, as with the notes on", () => {
@@ -161,15 +214,16 @@ describe("the SPA with the notes off", () => {
     expect(readNext(next)).toBe(NOTE_PATHS.list)
   })
 
-  it("binds no note or tag shortcut: no n, Undo, g n, g t or New note dialog keys", () => {
+  it("binds no note shortcut: no n, Undo, g n or New note dialog keys, but keeps g t", () => {
     const ports = { navigate: () => {}, openShortcuts: () => {}, openNewNote: () => {} }
     const keys = (notes?: boolean) =>
       spaShortcutRows({ ...ports, activityGroupId: `g`, notes }).map((row) => row.keys)
 
-    const gone = [`n`, `mod+z`, `g n`, `g t`, `enter`, `mod+enter`]
+    const gone = [`n`, `mod+z`, `g n`, `enter`, `mod+enter`]
     expect(gone.filter((key) => keys().includes(key))).toEqual(gone)
     expect(gone.filter((key) => keys(false).includes(key))).toEqual([])
     expect(keys(false)).toContain(`g o`)
+    expect([keys(), keys(false)].map((rows) => rows.includes(`g t`))).toEqual([true, true])
   })
 
   it("registers no note widget on the overview", () => {
@@ -181,7 +235,7 @@ describe("the SPA with the notes off", () => {
     expect(overviewWidgets(false).filter((widget) => notes.has(widget.id))).toEqual([])
   })
 
-  it("draws a shell with no notes or tags link, no Notes keys and no New note dialog", () => {
+  it("draws a shell with no notes link, no Notes keys and no New note dialog", () => {
     const draw = () =>
       renderToString(
         <Router ssrPath={OVERVIEW_PATHS.root}>
@@ -211,6 +265,8 @@ describe("the SPA with the notes off", () => {
     expect(hrefs(off)).toContain(OVERVIEW_PATHS.root)
     expect(off).not.toContain(`(G N)`)
     expect(off).toContain(`>Overview (G O)<`)
+    // The account menu keeps Tags, with its keys.
+    expect([on, off].map((html) => hrefs(html).includes(TAG_PATHS.list))).toEqual([true, true])
     newNoteStore.open.value = false
   })
 })

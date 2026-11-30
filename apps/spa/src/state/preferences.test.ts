@@ -188,6 +188,7 @@ describe(`saving from the dialog`, () => {
       locale: `it-IT`,
       timeZone: null,
       hourCycle: null,
+      firstDay: null,
     })
     expect(phoneSaved.ok).toBe(true)
     expect(laptop.state.value.value.locale).toBe(`it-IT`)
@@ -196,6 +197,7 @@ describe(`saving from the dialog`, () => {
       locale: null,
       timeZone: null,
       hourCycle: `h12`,
+      firstDay: null,
     })
 
     expect(outcome.ok).toBe(false)
@@ -214,6 +216,7 @@ describe(`saving from the dialog`, () => {
       locale: `de-DE`,
       timeZone: null,
       hourCycle: null,
+      firstDay: null,
     })
     expect(laptop.state.value.value.locale).toBe(`de-DE`)
     const shown = laptop.state.value.value
@@ -221,6 +224,7 @@ describe(`saving from the dialog`, () => {
       locale: shown.locale,
       timeZone: shown.timeZone,
       hourCycle: `h12`,
+      firstDay: shown.firstDay,
     })
     expect(laptop.state.value.value.hourCycle).toBe(`h12`)
 
@@ -246,6 +250,7 @@ describe(`saving from the dialog`, () => {
       locale: `de-DE`,
       timeZone: `Europe/Berlin`,
       hourCycle: null,
+      firstDay: null,
     })
     await settle()
     await settle()
@@ -256,11 +261,33 @@ describe(`saving from the dialog`, () => {
     expect(phone.state.announcement.value).toBe(PREFERENCES_UPDATED_ELSEWHERE)
   })
 
+  it(`saves a chosen first day of the week to the server and shows it at once`, async () => {
+    const backend = server()
+    const laptop = device(backend)
+    await open(laptop)
+
+    const saving = laptop.state.saveDraft(laptop.state.version.value, {
+      locale: null,
+      timeZone: null,
+      hourCycle: null,
+      firstDay: 7,
+    })
+    expect(laptop.state.value.value.firstDay).toBe(7)
+
+    expect(await saving).toEqual({ ok: true })
+    expect(backend.row?.value).toEqual({ ...DEFAULT_PREFERENCES, firstDay: 7 })
+  })
+
   it(`announces nothing after this device's own "Use Tokyo time"`, async () => {
     const backend = server({ lateHints: true })
     const traveller = device(backend, { locale: `en-GB`, timeZone: `Asia/Bangkok` })
     await open(traveller)
-    await traveller.state.saveDraft(0, { locale: null, timeZone: `Europe/Berlin`, hourCycle: null })
+    await traveller.state.saveDraft(0, {
+      locale: null,
+      timeZone: `Europe/Berlin`,
+      hourCycle: null,
+      firstDay: null,
+    })
     await settle()
 
     await traveller.state.useDeviceZone()
@@ -278,7 +305,12 @@ describe(`saving from the dialog`, () => {
     await open(laptop)
     await open(phone)
 
-    await laptop.state.saveDraft(0, { locale: `de-DE`, timeZone: null, hourCycle: null })
+    await laptop.state.saveDraft(0, {
+      locale: `de-DE`,
+      timeZone: null,
+      hourCycle: null,
+      firstDay: null,
+    })
     await settle()
     await settle()
     expect(backend.row?.version).toBe(1)
@@ -305,6 +337,7 @@ describe(`saving from the dialog`, () => {
       locale: `de-DE`,
       timeZone: null,
       hourCycle: null,
+      firstDay: null,
     })
 
     expect(outcome).toEqual({ ok: false, reason: `offline` })
