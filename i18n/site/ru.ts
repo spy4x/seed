@@ -488,7 +488,7 @@ export default {
   "FeatureShortcuts.fact2":
     "Один список на приложение и назначает клавиши, и заполняет окно ?, так что там не бывает клавиш, которые ничего не делают",
   "FeatureShortcuts.fact3":
-    "Однокнопочные сочетания можно выключить на устройстве; Ctrl K и Escape продолжают работать",
+    "Однокнопочные сочетания можно выключить на устройстве; Ctrl K и Esc продолжают работать",
   "FeatureShortcuts.fact4": "В админ-панели G и следом буква открывают любой модуль",
   "FeatureShortcuts.code": "Код горячих клавиш",
   "FeaturePush.nav": "Уведомления",
@@ -1150,7 +1150,7 @@ export default {
     "Да. Ctrl+K (⌘K на Mac) или / открывает поиск по страницам и действиям.",
   "FeaturePageShortcuts.shortcutsTypingQuestion": "Срабатывают ли горячие клавиши, пока я печатаю?",
   "FeaturePageShortcuts.shortcutsTypingAnswer":
-    "Нет. Однокнопочные сочетания молчат в поле ввода, и на каждом устройстве их можно выключить; Ctrl+K и Escape продолжают работать.",
+    "Нет. Однокнопочные сочетания молчат в поле ввода, и на каждом устройстве их можно выключить; Ctrl+K и Esc продолжают работать.",
   "FeaturePageDeploy.name": "Деплой",
   "FeaturePageDeploy.title": "Деплой SaaS на свой сервер без счетов за облако",
   "FeaturePageDeploy.description":
