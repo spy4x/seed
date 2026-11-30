@@ -86,8 +86,8 @@
       "description": "Once after cloning: checks Docker, writes the env file with generated secrets and the web push keys"
     },
     "dev": {
-      "command": "deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts --start && deno run compose up -d",
-      "description": "Starts Traefik unless one runs, then the whole development stack"
+      "command": "deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts --start && deno run compose up -d --build",
+      "description": "Starts Traefik unless one runs, then builds and starts the whole development stack"
     },
     "build": {
       "command": "deno task spa:build",
