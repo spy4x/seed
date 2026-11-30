@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { App } from "@spy4x/preact-server"
 import { h } from "preact"
 import { renderToString } from "preact-render-to-string"
@@ -800,6 +801,23 @@ describe("the public website", () => {
     expect(hrefOf(linkNamed(band, "How it works"))).toBe(`/features#fast`)
   })
 
+  it("shows the speed loop in the speed band as a poster without JavaScript, its two halves named above it and its caption under it (#989)", async () => {
+    const { html } = await page("/")
+    const start = html.indexOf(`<section id="speed"`)
+    const band = html.slice(start, html.indexOf(`</section>`, start))
+    const loop = band.slice(band.indexOf(`data-e2e="loop-speed"`))
+
+    expect(band).toContain(`data-e2e="loop-speed"`)
+    expect(loop).toMatch(/<img [^>]*src="\/video\/speed-loop-dark-720\.webp/)
+    expect(loop).toMatch(/\/video\/speed-loop-dark-1440\.webp(\?[^ ]*)? 1440w/)
+    expect(loop).toContain(`sizes="(min-width: 1024px) 518px,`)
+    expect(loop).not.toContain(`<video`)
+    const labels = loop.slice(0, loop.indexOf(`<img`))
+    expect(labels.indexOf(`>A usual app</span>`)).toBeGreaterThan(-1)
+    expect(labels.indexOf(`>Seed</span>`)).toBeGreaterThan(labels.indexOf(`>A usual app</span>`))
+    expect(loop).toMatch(/<figcaption[^>]*>The same clicks in both windows\./)
+  })
+
   it("links the speed band to /features#fast in the home page's language", async () => {
     const localized = new App<State>()
       .use(pageMiddleware(config, neverCalled, () => true))
@@ -812,6 +830,7 @@ describe("the public website", () => {
     const band = html.slice(start, html.indexOf(`</section>`, start))
 
     expect(band).toContain(`>Kein Ladekreisel zwischen den Klicks</h2>`)
+    expect(band).toContain(`>Eine typische App</span>`)
     expect(hrefOf(linkNamed(band, "So funktioniert es"))).toBe(`/de/features#fast`)
     expect(hrefOf(linkNamed(band, "Probier es aus: klick dich durch die Demo"))).toBe(`${spa}/try`)
   })
@@ -1249,6 +1268,14 @@ describe("the public website", () => {
     const form = html.match(/<form method="post" action="\/subscribe"[\s\S]*?<\/form>/)?.[0]
     expect(form).toContain(`name="list" value="news"`)
     expect(form).toContain(`name="email"`)
+  })
+
+  it("puts the honeypot field in the home page's and the footer's newsletter forms", async () => {
+    for (const path of ["/", "/pricing"]) {
+      const { html } = await page(path)
+      const form = html.match(/<form method="post" action="\/subscribe"[\s\S]*?<\/form>/)?.[0]
+      expect(form).toContain(`name="${HONEYPOT_FIELD_NAME}"`)
+    }
   })
 
   it("offers the newsletter form once on the home page, in its content, and not again in the footer", async () => {

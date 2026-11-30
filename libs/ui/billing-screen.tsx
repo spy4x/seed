@@ -646,3 +646,21 @@ export function SeatPriceConfirm(
     </div>
   )
 }
+
+/**
+ * In place of `SeatPriceConfirm` where the screens may not sell (the iOS app): a neutral notice,
+ * with no price and no link, that a group billed per member takes no invitation here. Focus moves to
+ * it when the server refused a create for the price, so the refusal lands on no field.
+ */
+export function SeatPriceNotInApp({ refused = false }: { refused?: boolean }): JSX.Element {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (refused) box.current?.focus()
+  }, [refused])
+  const t = useAppText()
+  return (
+    <div ref={box} tabIndex={-1} data-e2e="invitation-seat-not-in-app">
+      <Notice tone="info">{t.t(`SeatPriceConfirm.notInApp`)}</Notice>
+    </div>
+  )
+}

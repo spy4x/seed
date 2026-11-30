@@ -19,6 +19,8 @@ import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { FaqList } from "@spy4x/preact-ui/faq-list"
 import { FeatureCard } from "@spy4x/preact-ui/feature-card"
+import { honeypotField } from "@spy4x/preact-ui/honeypot"
+import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { Input } from "@spy4x/preact-ui/input"
 import { StatusMark } from "@spy4x/preact-ui/status-mark"
 import { WindowFrame } from "@spy4x/preact-ui/window-frame"
@@ -434,40 +436,43 @@ function Features(): JSX.Element {
 
 /**
  * Why the app feels fast: screens open from the copy on the device. Right under the feature cards,
- * with the demo to feel it and `/features#fast` to read how it works.
+ * with the demo to feel it, `/features#fast` to read how it works, and the `speed` loop to see it.
  */
 function Speed({ demoHref }: { demoHref: string }): JSX.Element {
   const { t, href } = useSite()
   return (
     <Band tone="accent" id="speed" labelledBy="speed-title">
-      <div class="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-        <div class="flex max-w-3xl flex-col gap-3">
-          <p class="font-mono text-sm font-medium text-primary">{t.t(`HomeSpeed.eyebrow`)}</p>
-          <h2 id="speed-title" class="text-2xl font-semibold tracking-tight text-balance">
-            {t.t(`HomeSpeed.title`)}
-          </h2>
-          <p class="text-muted text-pretty">{t.t(`HomeSpeed.text`)}</p>
+      <div class="grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
+        <div class="flex flex-col gap-6">
+          <div class="flex max-w-3xl flex-col gap-3">
+            <p class="font-mono text-sm font-medium text-primary">{t.t(`HomeSpeed.eyebrow`)}</p>
+            <h2 id="speed-title" class="text-2xl font-semibold tracking-tight text-balance">
+              {t.t(`HomeSpeed.title`)}
+            </h2>
+            <p class="text-muted text-pretty">{t.t(`HomeSpeed.text`)}</p>
+          </div>
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
+            <Button
+              href={demoHref}
+              rel={TRY_REL}
+              variant="secondary"
+              size="lg"
+              data-e2e="home-speed-demo"
+              data-umami-event="try-demo"
+              data-umami-event-from="speed"
+            >
+              {t.t(`HomeSpeed.demo`)}
+            </Button>
+            <a
+              href={href(`/features#fast`)}
+              class="inline-flex min-h-11 items-center gap-1 font-medium text-primary hover:underline sm:min-h-9"
+              data-e2e="home-speed-how"
+            >
+              {t.t(`HomeSpeed.how`)} <IconArrowRight class="size-4" aria-hidden="true" />
+            </a>
+          </div>
         </div>
-        <div class="flex shrink-0 flex-col gap-2 sm:flex-row sm:items-center sm:gap-6 lg:flex-col lg:items-start lg:gap-2">
-          <Button
-            href={demoHref}
-            rel={TRY_REL}
-            variant="secondary"
-            size="lg"
-            data-e2e="home-speed-demo"
-            data-umami-event="try-demo"
-            data-umami-event-from="speed"
-          >
-            {t.t(`HomeSpeed.demo`)}
-          </Button>
-          <a
-            href={href(`/features#fast`)}
-            class="inline-flex min-h-11 items-center gap-1 font-medium text-primary hover:underline sm:min-h-9"
-            data-e2e="home-speed-how"
-          >
-            {t.t(`HomeSpeed.how`)} <IconArrowRight class="size-4" aria-hidden="true" />
-          </a>
-        </div>
+        <FeatureLoop loop="speed" sizes={`(min-width: 1024px) 518px, ${COLUMN_SIZES}`} />
       </div>
     </Band>
   )
@@ -680,6 +685,7 @@ function Newsletter(): JSX.Element {
           data-e2e="home-subscribe"
           data-analytics-submit="newsletter-subscribe"
         >
+          {honeypotField(HONEYPOT_FIELD_NAME, t.t(`NewsletterForm.honeypot`))}
           <input type="hidden" name="list" value={DEFAULT_SUBSCRIBER_LIST} />
           <label for="home-email" class="text-sm font-medium">{t.t(`NewsletterForm.email`)}</label>
           <div class="flex flex-col gap-2 sm:flex-row">

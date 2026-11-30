@@ -16,6 +16,7 @@ import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.t
 import { createNoteListCursor } from "@server/notes/note-list-cursor.ts"
 import { API_TOKEN_USE_RESOLUTION_MS } from "@server/api-tokens/api-tokens.ts"
 import { purgeExpiredApiTokens } from "@server/api-tokens/purge-expired-api-tokens.ts"
+import { blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
 import { API_TOKEN_CREATED_MAIL_JOB, apiTokenCreatedMailJob } from "@server/jobs/api-token-mail.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
@@ -32,6 +33,10 @@ import {
 } from "../../apps/api/features/notes/handlers.ts"
 import { createApiTokensRoute } from "../../apps/api/routes/api-tokens.ts"
 import { createAuthRoute } from "../../apps/api/routes/auth.ts"
+import {
+  createPasswordFingerprint,
+  createSignInDevice,
+} from "../../apps/api/services/sign-in-device.ts"
 import type { AuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
 import {
   createTokenRateLimits,
@@ -105,6 +110,7 @@ const openAuthLimits: AuthRateLimits = {
   signInCode: notCalled,
   emailChangeByUser: notCalled,
   emailChangeByAddress: notCalled,
+  deviceSignIn: () => Promise.resolve({ allowed: true, remaining: 1, retryAfterMs: 0 } as never),
 }
 const openLockout = {
   begin: () => Promise.resolve(0),
@@ -211,6 +217,11 @@ async function buildApp(sql: postgres.Sql, { countPasswords = true } = {}) {
       rateLimits: openAuthLimits,
       totpFailures: openLockout,
       passwordFailures: openLockout,
+      signInDevice: createSignInDevice({
+        cookieSecret: COOKIE_SECRET,
+        secureCookie: false,
+        passwordFingerprint: createPasswordFingerprint(sql),
+      }),
       emailCodeFailures: openLockout,
       requestEmailCode: () => Promise.resolve(),
     }),
@@ -1040,6 +1051,49 @@ Deno.test("a password change and a password reset each revoke every token of the
         .filter((row) => !byChange.some((earlier) => earlier.identifier === row.identifier)),
     ).toEqual([
       { identifier: named(second, ada.groupId, "write", "password-reset", "Second"), ip: null },
+    ])
+  })
+})
+
+Deno.test("a password change and a password reset each revoke the person's blog upload tokens too", async () => {
+  await withSchema(async (sql) => {
+    const app = await buildApp(sql)
+    const ada = await signUp(app, "ada@example.com")
+    const bob = await signUp(app, "bob@example.com")
+    const uploadTokens = blogUploadTokenRows(sql)
+    const mint = async (userId: number) =>
+      (await uploadTokens.create({
+        id: uuidV7(),
+        createdBy: userId,
+        name: "Video script",
+        hash: uuidV7().replaceAll("-", "").padEnd(64, "0"),
+        expiresAt: new Date(Date.now() + 86_400_000),
+      })).id
+    const revoked = async (id: string) => {
+      const [row] = await sql<{ revokedAt: Date | null }[]>`
+        SELECT revoked_at FROM blog_upload_tokens WHERE id = ${id}
+      `
+      return row.revokedAt !== null
+    }
+    const adas = await mint(ada.userId)
+    const bobs = await mint(bob.userId)
+
+    const change = await changePassword(app, ada, { signOutOthers: false })
+    expect(change.status).toBe(200)
+    expect(await revoked(adas)).toBe(true)
+    expect(await revoked(bobs)).toBe(false)
+
+    const afterChange = await mint(ada.userId)
+    const issued = (await issuePasswordReset(app.db.authStore, "ada@example.com", new Date()))!
+    expect(await app.signIn.resetPassword("ada@example.com", issued.code, "Reset-Passw0rd")).toBe(
+      true,
+    )
+    expect(await revoked(afterChange)).toBe(true)
+    expect(await revoked(bobs)).toBe(false)
+    const reasons = await auditRows(sql, ada.userId, AuthAuditEventType.BLOG_UPLOAD_TOKEN_REVOKED)
+    expect(reasons.map((row) => row.identifier.split(" ")[1])).toEqual([
+      "reason=password-change",
+      "reason=password-reset",
     ])
   })
 })

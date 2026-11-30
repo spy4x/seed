@@ -10,6 +10,7 @@ import type { EmailMessage } from "@spy4x/email/message"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import {
   AuthAuditEventType,
   GUEST_REFUSAL_CODE,
@@ -21,6 +22,10 @@ import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { createGuestRoute } from "../../apps/api/routes/auth-guest.ts"
 import { createAuthRoute } from "../../apps/api/routes/auth.ts"
+import {
+  createPasswordFingerprint,
+  createSignInDevice,
+} from "../../apps/api/services/sign-in-device.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import {
   type AuthRateLimits,
@@ -91,6 +96,7 @@ const openLimits: AuthRateLimits = {
   signInCode: allowed,
   emailChangeByUser: allowed,
   emailChangeByAddress: allowed,
+  deviceSignIn: allowed,
 }
 const openLockout = {
   begin: () => Promise.resolve(0),
@@ -173,6 +179,11 @@ async function withFixture(
         rateLimits,
         totpFailures: openLockout,
         passwordFailures: openLockout,
+        signInDevice: createSignInDevice({
+          cookieSecret: COOKIE_SECRET,
+          secureCookie: false,
+          passwordFingerprint: createPasswordFingerprint(sql),
+        }),
         emailCodeFailures: openLockout,
         requestEmailCode: () => Promise.resolve(),
       }),
@@ -269,6 +280,7 @@ async function keepByEmail(fixture: Fixture, browser: Browser, email: string): P
   const requested = await browser.call("POST", "/auth/password/sign-up", {
     email,
     password: PASSWORD,
+    [HONEYPOT_FIELD_NAME]: "",
   })
   expect(requested.status).toBe(200)
   return await browser.call("POST", "/auth/password/sign-up/verify", {

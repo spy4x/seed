@@ -63,6 +63,9 @@ The answer is the first page of notes:
 - **Only the API.** A token works only under `/api/v1`, and the rest of the app ignores it. It can
   never change your password, e-mail address, sessions or other tokens. A signed-in browser session
   is ignored under `/api/v1`.
+- **Not for blog videos.** The blog's upload tokens (`tpu_`) are a separate kind, made by operators
+  for uploading a post's video ([blog.md](blog.md#the-upload-token)); neither kind works as the
+  other.
 
 ## When a token stops working
 

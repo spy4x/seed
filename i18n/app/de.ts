@@ -7,7 +7,8 @@ export default {
   "AppShell.deleteNote": "Diese Notiz löschen",
   "AppShell.deleteTag": "Diesen Tag löschen",
   "AppShell.duplicateNote": "Diese Notiz duplizieren",
-  "AppShell.exportGroup": "Diese Gruppe exportieren",
+  "AppShell.exportGroup": "Diese Gruppe als JSON exportieren",
+  "AppShell.exportGroupSpreadsheets": "Diese Gruppe als Tabellen exportieren",
   "AppShell.leaveGroup": "Diese Gruppe verlassen",
   "AppShell.moveNote": "Diese Notiz in eine andere Gruppe verschieben",
   "AppShell.transferGroup": "Inhaberschaft dieser Gruppe übertragen",
@@ -202,7 +203,10 @@ export default {
   "GroupEditor.onlyGroup": "Das ist deine einzige Gruppe",
   "GroupEditor.switch": "Zu dieser Gruppe wechseln",
   "GroupEditor.transfer": "Inhaberschaft übertragen",
-  "GroupEditor.export": "Gruppe exportieren …",
+  "GroupEditor.export": "Als JSON exportieren",
+  "GroupEditor.exportHint": "Nur diese Datei kannst du wieder importieren",
+  "GroupEditor.exportSpreadsheets": "Als Tabellen exportieren",
+  "GroupEditor.exportSpreadsheetsHint": "ZIP-Datei für Tabellen-Apps oder die Buchhaltung",
   "GroupEditor.exporting": "Wird vorbereitet …",
   "GroupEditor.offline": "Du bist offline",
   "GroupEditor.moveAll": "Alle Daten verschieben …",
@@ -354,6 +358,7 @@ export default {
   "Import.file": "Datei",
   "Import.fileHint":
     "Eine {types}-Datei, bis {size} MB und {rows} Zeilen. Die erste Zeile darf die Spalten benennen.",
+  "Import.optionsFirst": "Fülle zuerst die Felder oben aus.",
   "Import.browse": "Datei auswählen",
   "Import.tooLarge": "{name} ist größer als {size} MB.",
   "Import.wrongType": "{name} ist keine {types}-Datei.",
@@ -382,6 +387,31 @@ export default {
     "other": "und {count} weitere",
   },
   "Import.noValid": "Jede Zeile hat ein Problem. Korrigiere die Datei oder ändere die Spalten.",
+  "Import.allSkipped": "Jede Zeile wird übersprungen, es würde also nichts importiert.",
+  "Import.review": "Zeilen prüfen",
+  "Import.reviewTable": "Die Zeilen der Datei",
+  "Import.toImport": {
+    "one": "{count} zum Importieren",
+    "other": "{count} zum Importieren",
+  },
+  "Import.skipped": {
+    "one": "{count} übersprungen",
+    "other": "{count} übersprungen",
+  },
+  "Import.filter": "Welche Zeilen",
+  "Import.filterAll": "Alle",
+  "Import.filterToImport": "Zum Importieren",
+  "Import.filterSkipped": "Übersprungen",
+  "Import.reviewNone": "Hier sind keine Zeilen.",
+  "Import.status": "Status",
+  "Import.willImport": "Wird importiert",
+  "Import.keep": "Trotzdem importieren",
+  "Import.keepLine": "Trotzdem importieren, Zeile {line}",
+  "Import.choiceLine": "{field}, Zeile {line}",
+  "Import.showMore": {
+    "one": "{count} weitere anzeigen",
+    "other": "{count} weitere anzeigen",
+  },
   "Import.committing": "Wird importiert…",
   "Import.leave": "Du kannst die Seite verlassen. Der Import läuft weiter.",
   "Import.leftOut": {
@@ -1392,6 +1422,8 @@ export default {
   "Preferences.clockFromFormat": "Wie im Format ({clock})",
   "Preferences.clock12": "12 Stunden",
   "Preferences.clock24": "24 Stunden",
+  "Preferences.firstDay": "Erster Wochentag",
+  "Preferences.firstDayFromFormat": "Wie im Format ({day})",
   "Preferences.deviceZone": "Dieses Gerät nutzt die Zeit von {city} ({offset}).",
   "Preferences.useZone": "Zeit von {city} verwenden",
   "Preferences.keepZone": "Zeit von {city} beibehalten",
@@ -1413,6 +1445,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "Jedes neue Mitglied kostet {price} mehr im Jahr – mit einem weiteren Mitglied steigt der Preis der Gruppe also von {now} auf {next}. Die Differenz für den Rest dieses Zeitraums steht auf der nächsten Rechnung.",
   "SeatPriceConfirm.accept": "Ich akzeptiere den höheren Preis für jede Person, die beitritt",
+  "SeatPriceConfirm.notInApp":
+    "Neue Mitglieder erhöhen die Abrechnung dieser Gruppe, deshalb kannst du sie in dieser App nicht einladen.",
   "ProfileAccount.name": "Name",
   "ProfileAccount.notSet": "Nicht festgelegt",
   "ProfileAccount.editName": "Bearbeiten<hidden>: Name</hidden>",
@@ -1501,6 +1535,8 @@ export default {
     "Dieses Gerät konnte nicht hinzugefügt werden. Erlaube Benachrichtigungen für diese Website in deinem Browser und versuche es dann noch einmal.",
   "ProfileScreen.pushRemoveFailed":
     "Dieses Gerät konnte nicht entfernt werden. Prüfe deine Verbindung und versuche es noch einmal.",
+  "ProfileScreen.pushUnavailable":
+    "Dieses Gerät kann gerade nicht hinzugefügt werden. Versuche es später noch einmal.",
   "ProfileScreen.account": "Konto",
   "ProfileScreen.accountText":
     "Dein Bild, dein Name, deine E-Mail-Adresse und eine Kopie deiner Daten.",
@@ -1781,7 +1817,7 @@ export default {
   "SignedInDevices.lastActive": "Zuletzt aktiv <when></when>",
   "SignedInDevices.ip": "<label>IP-Adresse</label> <ip>{ip}</ip>",
   "Search.search": "Suche",
-  "Search.placeholder": "Suchen oder Befehl ausführen",
+  "Search.placeholder": "Suchen oder Befehl",
   "Search.close": "Suche schließen",
   "Search.loading": "Wird gesucht …",
   "Search.error":
@@ -1812,6 +1848,8 @@ export default {
   "Search.importNotes": "Notizen importieren",
   "Search.newGroup": "Neue Gruppe",
   "Search.withText": "{label}: „{text}“",
+  "Search.commands": "Befehle",
+  "Search.themeRow": "Design → {theme}",
   "Search.openOverview": "Übersicht öffnen",
   "Search.openNotifications": "Benachrichtigungen öffnen",
   "Search.openProfile": "Profil öffnen",
@@ -1824,6 +1862,7 @@ export default {
   "Shortcuts.goTo": "Gehe zu",
   "Shortcuts.newNote": "Unter „Neue Notiz“",
   "Shortcuts.page": "Diese Seite",
+  "Shortcuts.commands": "Befehle der Befehlspalette",
   "Shortcuts.show": "Tastenkürzel anzeigen",
   "Shortcuts.close": "Dialog oder Menü schließen",
   "Shortcuts.switchLabel": "Kürzel mit einer Taste",
@@ -1883,6 +1922,7 @@ export default {
   "TagParts.deleteNone": "Keine Notiz hat diesen Tag.",
   "TagParts.deleteUnknown":
     "Er wird von allen Notizen entfernt, die ihn haben. Die Notizen bleiben.",
+  "TagParts.deletePlain": "Er wird überall entfernt, wo er verwendet wird.",
   "TagParts.deleteCount": {
     "one": "Er wird von {count} Notiz entfernt. Die Notiz bleibt.",
     "other": "Er wird von {count} Notizen entfernt. Die Notizen bleiben.",
@@ -1896,6 +1936,7 @@ export default {
   "Tags.loading": "Tags werden geladen …",
   "Tags.empty": "Noch keine Tags",
   "Tags.emptyHint": "Versieh Notizen mit Tags, damit du sie später leicht wiederfindest.",
+  "Tags.emptyHintPlain": "Leg Tags an, damit du später alles leicht wiederfindest.",
   "Tags.edit": "{name} bearbeiten",
   "Tags.showNotes": {
     "one": "Die Notiz mit dem Tag {name} anzeigen",
@@ -2110,6 +2151,7 @@ export default {
   "AuthScreen.waitingDevice": "Warte auf dein Gerät …",
   "AuthScreen.passkey": "Mit Passkey anmelden",
   "AuthScreen.continueWith": "Weiter mit {provider}",
+  "Honeypot.label": "Lass dieses Feld leer",
   "ConfirmSignUpScreen.failed": "Dein Konto konnte nicht erstellt werden",
   "ConfirmSignUpScreen.title": "Ein neues Konto erstellen?",
   "ConfirmSignUpScreen.goneTitle": "Nichts zu bestätigen",

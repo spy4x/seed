@@ -302,7 +302,7 @@ FeatureExport.fact2	2bc07b51a371a18b
 FeatureExport.fact3	71736d6ec821f485
 FeatureExport.fact4	332f5f8778761636
 FeatureExport.fact5	87df573d37bdfa53
-FeatureExport.lead	036e491b4b3f4e3a
+FeatureExport.lead	630f6efa56242654
 FeatureExport.nav	d9eb6fc6e185ea1c
 FeatureExport.title	2803704286b5afc2
 FeatureFast.code	488e3e5e66ada5e5
@@ -840,7 +840,13 @@ Loops.realtimeTitle	c8101a727d5dd995
 Loops.shortcutsCaption	7bb2b497d77b1c90
 Loops.shortcutsName	e9bef0b0f3c25e6e
 Loops.shortcutsTitle	2225e6392fb4d1df
+Loops.speedCaption	2879a3c95c1ccb3e
+Loops.speedName	47f6cebaa135c369
+Loops.speedSeedLabel	367ef06b8fbf3aaa
+Loops.speedTitle	af361358968db564
+Loops.speedUsualLabel	0aee7792dc3d27b2
 NewsletterForm.email	969ccbd3cf6300ec
+NewsletterForm.honeypot	a0958dac523e8c03
 NewsletterForm.placeholder	53e6cdc30765aade
 NewsletterForm.submit	cc0e38da9c41790b
 NewsletterOff.lead	b0608a4bbe00235e

@@ -18,7 +18,7 @@ video with `deno task video:admin` in the same follow-up PR as the screenshots, 
 `apps/mpa/admin-video.ts` (its length, size, upload date and transcript) to match. The skill says
 how.
 
-The website's three feature loops (realtime, offline, shortcuts; `apps/mpa/media/video/*-loop-*`)
+The website's four feature loops (realtime, offline, shortcuts, speed; `apps/mpa/media/video/*-loop-*`)
 film the SPA's screens. When a change alters a screen a loop shows significantly, re-record that
 loop with `deno task loops <name>` in `apps/mpa`, in the same follow-up PR.
 
@@ -44,8 +44,8 @@ that server without asking: deploy to it, edit its env file (`infra/envs/.env.pr
 `deno task deploy` copies there), change or reset its database, and delete this project's data
 under `.volumes/`. Other projects run on the same server and are not ours to touch.
 
-`.woodpecker/demo-deploy.yml` deploys `main` there every night at 06:30 UTC, before the demo's
-wipe, and on a manual run of `main` in Woodpecker. A deploy by hand is still fine.
+`.woodpecker/demo-deploy.yml` is paused: the demo now runs on the owner's workstation, which CI
+gets no SSH key to, so deploy by hand with `deno task deploy` after a merge worth shipping.
 
 This holds for the template only. A product started from the template deletes this section: its
 server holds real people's data.

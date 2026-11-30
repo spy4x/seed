@@ -1,13 +1,24 @@
 import type { JSX } from "preact"
 import { useEffect, useMemo } from "preact/hooks"
-import { useSearch } from "wouter-preact"
+import { useLocation, useSearch } from "wouter-preact"
 import { IconKey } from "@spy4x/preact-icons"
+import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
 import {
   type AdminApiTokenFilter,
   adminApiTokenFilterQuery,
   parseAdminApiTokenFilter,
 } from "@domain/api-tokens"
-import { ADMIN_API_TOKENS_PATH, AdminApiTokensScreen } from "@ui/admin-api-tokens-screen.tsx"
+import {
+  ADMIN_API_TOKENS_PATH,
+  ADMIN_BLOG_UPLOAD_TOKENS_PATH,
+  AdminApiTokensScreen,
+} from "@ui/admin-api-tokens-screen.tsx"
+import {
+  ADMIN_BLOG_UPLOAD_TOKEN_NEW_PATH,
+  AdminBlogUploadTokenNewScreen,
+  AdminBlogUploadTokensScreen,
+} from "@ui/admin-blog-upload-tokens.tsx"
+import { useAdminText } from "@ui/i18n.ts"
 import {
   AdminPersonDevicesPanel,
   AdminPersonNotificationsPanel,
@@ -15,6 +26,7 @@ import {
 } from "@ui/admin-api-tokens-tabs.tsx"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { type ApiTokensState, createApiTokensState } from "./state.ts"
+import { createUploadTokensState, type UploadTokensState } from "./upload-tokens-state.ts"
 
 /** One state per signed-in session: a new session starts with nothing read. */
 const states = new WeakMap<AdminContext, ApiTokensState>()
@@ -120,11 +132,107 @@ function NotificationsTab(
   )
 }
 
+/** One upload-token state per signed-in session, like the API tokens' own. */
+const uploadStates = new WeakMap<AdminContext, UploadTokensState>()
+
+function uploadTokensState(context: AdminContext): UploadTokensState {
+  let state = uploadStates.get(context)
+  if (!state) {
+    state = createUploadTokensState(context.request, context.toasts)
+    uploadStates.set(context, state)
+  }
+  return state
+}
+
+/** The blog upload tokens list; New token and Revoke show once the app knows it is no demo. */
+function UploadTokensView({ context }: { context: AdminContext }): JSX.Element {
+  const state = uploadTokensState(context)
+  useEffect(() => {
+    void state.load()
+    void state.readDemo()
+    return () => state.closeConfirm()
+  }, [])
+  const list = state.list.value
+  return (
+    <AdminBlogUploadTokensScreen
+      tokens={list.tokens}
+      pending={list.pending}
+      error={list.error}
+      operatorId={context.operator.id}
+      canManage={state.demo.value === false}
+      confirm={state.confirm.value}
+      onAsk={state.ask}
+      onCloseConfirm={state.closeConfirm}
+      onConfirm={() => void state.confirmRevoke()}
+      onRetry={() => void state.load()}
+      navigate={context.navigate}
+    />
+  )
+}
+
+/**
+ * The create page. The secret lives in the state only until Done or until the page closes; leaving
+ * with the form filled in or the secret on screen asks first.
+ */
+function UploadTokenNewView({ context }: { context: AdminContext }): JSX.Element {
+  const state = uploadTokensState(context)
+  const t = useAdminText()
+  const [, go] = useLocation()
+  useEffect(() => {
+    state.startCreate()
+    return () => state.dismissSecret()
+  }, [])
+  const values = state.values.value
+  const created = state.created.value
+  const filledIn = values.name.trim() !== `` || values.password !== ``
+  return (
+    <>
+      <AdminBlogUploadTokenNewScreen
+        values={values}
+        onValueChange={state.setValue}
+        errors={state.errors.value}
+        pending={state.creating.value}
+        secret={created?.secret ?? null}
+        onCreate={() => void state.create()}
+        onDone={() => {
+          state.dismissSecret()
+          go(ADMIN_BLOG_UPLOAD_TOKENS_PATH)
+        }}
+        navigate={context.navigate}
+      />
+      <UnsavedGuard
+        when={created !== null || filledIn}
+        owns={(url) => url.origin === globalThis.location?.origin}
+        navigate={go}
+        leaveGuard={context.leaveGuard}
+        labels={created
+          ? {
+            title: t.t(`AdminBlogUploadTokens.leaveTitle`),
+            message: t.t(`AdminBlogUploadTokens.leaveMessage`),
+            leave: t.t(`AdminApp.leave`),
+            stay: t.t(`AdminBlogUploadTokens.stay`),
+          }
+          : {
+            title: t.t(`AdminApp.leaveTitle`),
+            message: t.t(`AdminBlogUploadTokens.discardMessage`),
+            leave: t.t(`AdminApp.leave`),
+            stay: t.t(`AdminApp.keepEditing`),
+          }}
+        onDiscard={() => state.dismissSecret()}
+      />
+    </>
+  )
+}
+
 /** API tokens across people, and a person's tokens, push devices and notifications. */
 export const apiTokensModule: AdminModule = {
   id: `api-tokens`,
   nav: { name: `AdminNav.apiTokens`, href: ADMIN_API_TOKENS_PATH, Icon: IconKey },
-  routes: [{ path: ADMIN_API_TOKENS_PATH, View: ApiTokensView }],
+  routes: [
+    { path: ADMIN_API_TOKENS_PATH, View: ApiTokensView },
+    { path: ADMIN_BLOG_UPLOAD_TOKENS_PATH, View: UploadTokensView },
+    { path: ADMIN_BLOG_UPLOAD_TOKEN_NEW_PATH, View: UploadTokenNewView },
+  ],
   personTabs: [
     {
       id: `api-tokens`,

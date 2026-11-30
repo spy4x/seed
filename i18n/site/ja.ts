@@ -39,6 +39,7 @@ export default {
   "NewsletterForm.email": "メールアドレス",
   "NewsletterForm.placeholder": "you@example.com",
   "NewsletterForm.submit": "購読する",
+  "NewsletterForm.honeypot": "この欄は空欄のままにしてください",
   "LegalPage.englishOnly": "このページは英語のみでご覧いただけます。",
   "LegalPage.updated": "最終更新日：{date}",
   "LegalPage.noticeTitle": "法的助言ではなく、たたき台です",
@@ -412,7 +413,7 @@ export default {
   "FeatureExport.nav": "エクスポートとインポート",
   "FeatureExport.title": "データは自分のもの",
   "FeatureExport.lead":
-    "どのグループもオープンなJSONファイルにエクスポートでき、あとから新しいグループとしてインポートできます。元のグループが上書きされることはありません。",
+    "どのグループもオープンなJSONファイルにエクスポートでき、あとから新しいグループとしてインポートできます。表計算ファイルとしてダウンロードすることもできます。元のグループが上書きされることはありません。",
   "FeatureExport.fact1":
     "エクスポートはオーナーが行い、グループを作成できる人なら誰でもインポートできます",
   "FeatureExport.fact2": "書き込む前にファイル全体をチェックし、1ステップでインポート",
@@ -527,7 +528,7 @@ export default {
   "FeatureTierRuntime.nav": "ランタイム",
   "FeatureTierRuntime.title": "Deno・Node・Bunで動作",
   "FeatureTierRuntime.lead":
-    "API、ワーカー、WebサイトはDeno・Node・Bunのどれでもそのまま動き、CIは変更のたびに3つすべてで起動を確認しています。ランタイムはenvファイルの1行（APP_RUNTIME）で選べます。コードはWeb標準（fetch、Request、Web Crypto、WebSocket、ESモジュール）の上に作られています。Seed自体のタスクとテストはDenoで動きますが、DenoはnpmやBunが自動でインストールします。2026年10月、Denoチームはあと1年間サポートを続け、毎月バグ修正とセキュリティのリリースを出したうえで、自らの開発を終えると<announced>発表</announced>しました。Denoはオープンソースのまま残ります。",
+    "API、ワーカー、WebサイトはDeno・Node・Bunのどれでもそのまま動き、CIは変更のたびに3つすべてで起動を確認しています。ランタイムはenvファイルの1行（APP_RUNTIME）で選べます。コードはWeb標準（fetch、Request、Web Crypto、WebSocket、ESモジュール）の上に作られています。Seed自体のタスクとテストはDenoで動きますが、DenoはnpmやBunが自動でインストールします。2026年10月、Denoチームはあと1年間サポートを続け、毎月バグ修正とセキュリティのリリースを出したうえで、開発を終了すると<announced>発表</announced>しました。Denoはオープンソースのまま残ります。",
   "FeatureTierRuntime.pick": "ランタイムの選び方",
   "FeatureTierOperations.eyebrow": "運用",
   "FeatureTierOperations.title": "動かして、見守って、ユーザーをサポートする",
@@ -641,6 +642,13 @@ export default {
     "Ctrl+Kでコマンドパレットが開きます。打ち間違えた検索、キリル文字の検索、間違ったキーボード配列での検索が、どれも同じアクションを見つけて実行します。",
   "Loops.shortcutsCaption":
     "Ctrl+K（Macでは⌘K）を押します。検索は打ち間違い、キリル文字、間違ったキーボード配列も受け付けます。",
+  "Loops.speedName": "すぐに開く画面",
+  "Loops.speedTitle":
+    "2つのウィンドウで同じクリック。左の一般的なアプリはメモを開くたびにローディング表示が出ますが、右のSeedはどのメモもすぐに開きます。",
+  "Loops.speedCaption":
+    "両方のウィンドウで同じクリック。一般的なアプリは毎回サーバーを待ちますが、Seedはデバイス上のコピーからメモを開きます。",
+  "Loops.speedUsualLabel": "一般的なアプリ",
+  "Loops.speedSeedLabel": "Seed",
   "Outbox.change": "変更",
   "Outbox.changeNote": "メモ、メンバーなど",
   "Outbox.event": "そのイベント",

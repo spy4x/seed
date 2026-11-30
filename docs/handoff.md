@@ -50,6 +50,9 @@ apps/admin    Preact + Vite. The operator area on its own host (ADMIN_DOMAIN), o
 apps/worker   Drains outbox_events and announces group changes (pg_notify); sweeps
               expired idempotency keys; runs delayed and repeating jobs (below). Runs in compose
               as `worker`, from the API's image.
+apps/android  Capacitor 8 wrapper that opens the hosted SPA (docs/android.md). Its own
+              package.json and lockfile, outside the Deno workspace; not in compose.
+apps/ios      The same wrapper for iOS (docs/ios.md), built on macOS with Xcode only.
 
 libs/platform  what the SPA and the admin app share: i18n.ts (the interface language and its
                catalogs) and shortcuts.ts (keyboard shortcuts). Every other primitive comes
@@ -275,7 +278,7 @@ To run the API for real outside compose you also need Valkey (`valkey-server --r
 <KV_PASSWORD>`; the API refuses to start without `KV_PASSWORD` and sends it with `AUTH`),
 migrations applied (`deno task db:migrate`), and `infra/configs/vapid.json` present
 (`deno task vapid-key:create`) copied to `./vapid.json`, since the API reads it
-from the working directory while compose bind-mounts it. Compose fails the start when the file is
+from the working directory while compose bind-mounts it, or named by `VAPID_KEYS_PATH`. Compose fails the start when the file is
 missing; `deno task deploy` generates it on the server.
 
 Live updates between tabs need the worker too: without it a group created in one tab shows in

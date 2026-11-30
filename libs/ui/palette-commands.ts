@@ -5,7 +5,12 @@
  *
  * @module
  */
-import type { CommandPaletteOption } from "@spy4x/preact-ui/command-palette"
+import {
+  type CommandPaletteOption,
+  type CommandPaletteSelectDetails,
+  type MatchableOption,
+  matchOptions,
+} from "@spy4x/preact-ui/command-palette"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { ThemePreference } from "@domain/identity"
@@ -67,14 +72,48 @@ export interface PageCommand {
   id: string
   /** What the palette lists, in the person's language. */
   label: string
-  /** Other words that find it, such as its English label. */
+  /** Other words that find it, which the shortcuts dialog lists. */
   aliases?: readonly string[]
+  /** Its English label: it finds the command in every language, but the dialog does not list it. */
+  englishWords?: readonly string[]
   /** Its keys from the app's shortcut list, when it has any. */
   kbd?: string
 }
 
+/**
+ * A palette command found by its English words too: they find it in every language, but the
+ * shortcuts dialog lists only `aliases`, so a reader of another language sees no English there.
+ */
+export interface EnglishWordsOption extends CommandPaletteOption {
+  /** The English label and detail, and other English words that find it in every language. */
+  englishWords?: readonly string[]
+}
+
+/**
+ * The palette's default filter (`matchOptions`) with each option's `englishWords` matched as
+ * aliases. It returns the given options themselves, so a row's getters stay read when drawn.
+ * `limit` defaults to `matchOptions`' own.
+ */
+export function matchCommands<T extends EnglishWordsOption>(
+  options: readonly T[],
+  query: string,
+  limit?: number,
+): T[] {
+  const original = new Map<MatchableOption, T>()
+  const matchable = options.map((option): MatchableOption => {
+    const words = {
+      label: option.label,
+      detail: option.detail,
+      aliases: [...option.aliases ?? [], ...option.englishWords ?? []],
+    }
+    original.set(words, option)
+    return words
+  })
+  return matchOptions(matchable, query, limit).map((words) => original.get(words)!)
+}
+
 /** One row of the palette, carrying what picking it does; a submenu's rows run themselves. */
-export interface PaletteOption extends CommandPaletteOption {
+export interface PaletteOption extends EnglishWordsOption {
   choice?: SearchChoice
   /** The keys of the app's shortcut that does the same, a sequence such as `g n` included. */
   shortcut?: string
@@ -109,8 +148,8 @@ export interface PaletteContext {
   /** Whether two-factor sign-in is on: "Turn off two-factor sign-in" is listed only then. */
   twoFactor?: boolean
   /**
-   * Whether the notes example is on; left out, it is. Off, no command names notes or tags, and
-   * Settings has no API tokens, whose API serves the notes only.
+   * Whether the notes example is on; left out, it is. Off, no command names notes, and Settings
+   * has no API tokens, whose API serves the notes only. Tags and New tag stay.
    */
   notes?: boolean
   /**
@@ -146,7 +185,7 @@ const GO_TO: readonly {
   {
     id: "tags",
     key: `Frame.tags`,
-    href: (context) => context.notes === false ? null : TAG_PATHS.list,
+    href: () => TAG_PATHS.list,
     aliases: [`labels`, `categories`, `метки`, `теги`, `ярлыки`],
   },
   {
@@ -245,7 +284,7 @@ function kbdOf(shortcuts: readonly ShortcutRow[], key: string): string | undefin
 }
 
 /**
- * The keys a row shows: the palette (preact-ui 15.0.0) draws one key press and throws on a
+ * The keys a row shows: the palette (preact-ui 16.0.0) draws one key press and throws on a
  * sequence such as `g n`, so a sequence is kept in `shortcut` only.
  */
 export function shortcutKeys(keys: string | undefined): Pick<PaletteOption, "kbd" | "shortcut"> {
@@ -257,8 +296,8 @@ export function shortcutKeys(keys: string | undefined): Pick<PaletteOption, "kbd
  * them: This page, Go to, Create, Settings, Account. Go to comes before Create, so a typo that
  * fits both ("notse") finds the page first. A command the person cannot take is left out
  * ("New note" without a group they may write to, Activity while the rail hides it, "Install app"
- * while the browser offers no install, Notes, Tags, New note, New tag, Import notes and API tokens
- * with the notes off, Download my data and Change profile picture with files off); one that needs
+ * while the browser offers no install, Notes, New note, Import notes and API tokens with the notes
+ * off, Download my data and Change profile picture with files off); one that needs
  * the server ({@link SERVER_ONLY}: Import notes, New group, Keep your account, Download my data,
  * Change profile picture, Delete my account, Turn off two-factor sign-in, Sign out of all other
  * devices) stays listed offline, dimmed, with why it cannot run. Each is found by its label, by its
@@ -280,40 +319,49 @@ export function paletteCommands(
     account: t.t(`Search.account`),
   }
   // A command is found by its label and detail in English too, so a person who types the English
-  // word ("password", "ZIP") finds it in every language. A detail given as text is shown as it is.
+  // word ("password", "ZIP") finds it in every language; the shortcuts dialog lists none of them.
+  // A detail given as text is shown as it is.
   const command = (
     id: string,
     key: string,
     group: string,
     choice: SearchChoice,
-    extra: { detail?: KeyedMessage | string; aliases?: readonly string[]; kbd?: string } = {},
+    extra: {
+      detail?: KeyedMessage | string
+      aliases?: readonly string[]
+      englishWords?: readonly string[]
+      kbd?: string
+    } = {},
   ): PaletteOption => ({
     id: `action-${id}`,
     label: t.t(key),
     detail: typeof extra.detail === `string`
       ? extra.detail
       : messageText(t, extra.detail ?? null) ?? undefined,
-    aliases: [
+    aliases: extra.aliases ?? [],
+    englishWords: [
       englishText(key),
       ...(extra.detail && typeof extra.detail !== `string`
         ? [englishText(extra.detail.key, extra.detail.values)]
         : []),
-      ...(extra.aliases ?? []),
+      ...(extra.englishWords ?? []),
     ],
     ...shortcutKeys(extra.kbd ?? kbdOf(shortcuts, key)),
     group,
     choice,
   })
   const page = (href: string) => ({ kind: "page", href }) as const
-  // New note and New tag need a group the person may write to, and the notes on.
-  const inGroup: KeyedMessage | null = currentGroup?.canWrite && context.notes !== false
+  // New note and New tag need a group the person may write to; New note, the notes on too.
+  const inGroup: KeyedMessage | null = currentGroup?.canWrite
     ? { key: `Search.inGroup`, values: { group: currentGroup.name } }
     : null
+  const inNotesGroup = context.notes === false ? null : inGroup
 
   const thisPage = context.pageCommands.map((pageCommand): PaletteOption => ({
     id: `command-${pageCommand.id}`,
     label: pageCommand.label,
     aliases: pageCommand.aliases,
+    englishWords: pageCommand.englishWords,
     ...shortcutKeys(pageCommand.kbd),
     group: heading.page,
     choice: { kind: "command", id: pageCommand.id },
@@ -321,9 +369,9 @@ export function paletteCommands(
 
   const create: PaletteOption[] = [
     // The same dialog as `n`: the note is added without leaving the page.
-    ...(inGroup
+    ...(inNotesGroup
       ? [command("new-note", `Search.newNote`, heading.create, { kind: "new-note" }, {
-        detail: inGroup,
+        detail: inNotesGroup,
         aliases: [`add note`, `create note`, `write`, `новая заметка`, `создать заметку`],
         kbd: kbdOf(shortcuts, `Shortcuts.newNoteRow`),
       })]
@@ -334,13 +382,13 @@ export function paletteCommands(
         aliases: [`add tag`, `create tag`, `new label`, `новая метка`, `создать метку`],
       })]
       : []),
-    ...(inGroup
+    ...(inNotesGroup
       ? [command(
         "import-notes",
         `Search.importNotes`,
         heading.create,
         page(IMPORT_PATHS.new(NOTE_IMPORT_KIND.id)),
-        { detail: inGroup, aliases: [`import csv`, `upload notes`, `импорт заметок`] },
+        { detail: inNotesGroup, aliases: [`import csv`, `upload notes`, `импорт заметок`] },
       )]
       : []),
     command("new-group", `Search.newGroup`, heading.create, page(GROUP_PATHS.new), {
@@ -352,10 +400,8 @@ export function paletteCommands(
     const href = entry.href(context)
     if (href === null) return []
     return [command(entry.id, entry.key, heading.goTo, page(href), {
-      aliases: [
-        ...(entry.open ? [t.t(entry.open), englishText(entry.open)] : []),
-        ...entry.aliases,
-      ],
+      aliases: [...(entry.open ? [t.t(entry.open)] : []), ...entry.aliases],
+      englishWords: entry.open ? [englishText(entry.open)] : [],
     })]
   })
   if (context.benchmark) {
@@ -507,7 +553,8 @@ export function themeCommand(
   current: () => ThemePreference,
   group: string,
   setTheme: (theme: ThemePreference) => void,
-): CommandPaletteOption {
+): EnglishWordsOption {
+  // Submenu rows: the palette's default filter finds them, and the shortcuts dialog lists none.
   const rows = THEMES.map((theme): CommandPaletteOption => ({
     id: `theme-${theme}`,
     label: themeName(t, theme),
@@ -522,8 +569,8 @@ export function themeCommand(
   return {
     id: `action-theme`,
     label: t.t(`Preferences.theme`),
+    englishWords: [englishText(`Preferences.theme`)],
     aliases: [
-      englishText(`Preferences.theme`),
       `dark`,
       `light`,
       `dark mode`,
@@ -542,6 +589,59 @@ export function themeCommand(
     group,
     children: rows,
   }
+}
+
+/**
+ * One top-level row per theme, such as "Theme → Dark", under `group`: found by the theme's name in
+ * the person's language and in English, and by words such as "dark mode", so typing "dark" pins
+ * it as the Best match. Enter calls `setTheme` at once and keeps the palette open, as the Theme
+ * submenu's rows do; the row's badge says which theme is chosen now, read when it is drawn.
+ */
+export function themeRows(
+  t: Translator<string>,
+  current: () => ThemePreference,
+  group: string,
+  setTheme: (theme: ThemePreference) => void,
+): EnglishWordsOption[] {
+  return THEMES.map((theme): EnglishWordsOption => {
+    const english = englishText(THEME_KEYS[theme]).toLowerCase()
+    return {
+      id: `action-theme-${theme}`,
+      label: t.t(`Search.themeRow`, { theme: themeName(t, theme) }),
+      // Aliases, not English words, so each of them can start a Best match in every language;
+      // the shortcuts dialog does not list these rows.
+      aliases: [
+        themeName(t, theme),
+        ...THEME_ALIASES[theme],
+        english,
+        `${english} mode`,
+        `${english} theme`,
+      ],
+      englishWords: [englishText(`Search.themeRow`, { theme: englishText(THEME_KEYS[theme]) })],
+      get state() {
+        return current() === theme ? t.t(`Search.current`) : undefined
+      },
+      group,
+      keepOpen: true,
+      run: () => setTheme(theme),
+    }
+  })
+}
+
+/**
+ * `option` with a `run` that hands its `choice` to `pick`, so the palette treats it as a command:
+ * it can be the Best match, and a query that starts with ">" lists it. An option without a choice,
+ * or with a submenu, comes back as it is. Getters, such as a badge read when drawn, are kept.
+ */
+export function withRun<C, T extends CommandPaletteOption & { choice?: C }>(
+  option: T,
+  pick: (choice: C, details: CommandPaletteSelectDetails) => void,
+): T {
+  const choice = option.choice
+  if (choice === undefined || option.children !== undefined) return option
+  const copy = Object.defineProperties({}, Object.getOwnPropertyDescriptors(option)) as T
+  copy.run = (details) => pick(choice, details)
+  return copy
 }
 
 /**
@@ -575,15 +675,15 @@ export function quoted(query: string): string {
  * `New group: "…"`, with the whole trimmed query as the title or name. None for a query that is
  * empty or only spaces. They are built from the query, never matched against it, so any text gets
  * them. Who may create follows the plain New note, New tag and New group commands: a note or tag
- * needs a group the person may write to and the notes on; a group needs the server, so offline its
- * row stays listed, dimmed, with why. The label shows the text capped by {@link quoted} and
+ * needs a group the person may write to, and a note the notes on too; a group needs the server,
+ * so offline its row stays listed, dimmed, with why. The label shows the text capped by {@link quoted} and
  * isolated, so a long or right-to-left query neither overflows the row nor reorders the label.
  */
 export function quickCreateRows(context: PaletteContext, query: string): PaletteOption[] {
   const { t, currentGroup } = context
   const title = query.trim()
   if (title === "") return []
-  const writable = currentGroup?.canWrite && context.notes !== false ? currentGroup : null
+  const writable = currentGroup?.canWrite ? currentGroup : null
   const row = (entity: QuickCreateEntity, key: string): PaletteOption => ({
     id: `quick-create-${entity}`,
     label: t.t(`Search.withText`, { label: t.t(key), text: isolate(quoted(title)) }),
@@ -592,9 +692,8 @@ export function quickCreateRows(context: PaletteContext, query: string): Palette
   })
   const detail = writable ? t.t(`Search.inGroup`, { group: writable.name }) : undefined
   return [
-    ...(writable
-      ? [{ ...row("note", `Search.newNote`), detail }, { ...row("tag", `Search.newTag`), detail }]
-      : []),
+    ...(writable && context.notes !== false ? [{ ...row("note", `Search.newNote`), detail }] : []),
+    ...(writable ? [{ ...row("tag", `Search.newTag`), detail }] : []),
     needsServer(context, row("group", `Search.newGroup`)),
   ]
 }

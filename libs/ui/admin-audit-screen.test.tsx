@@ -468,7 +468,7 @@ describe("audit log screen", () => {
 describe("the audit event filter with the notes switched", () => {
   const offered =
     () => [...document.querySelectorAll<HTMLOptionElement>("[data-e2e=admin-audit-event] option")]
-  const notesEvents = /^activity:(note\.|tag\.|operator\.file_)/
+  const notesEvents = /^activity:(note\.|operator\.file_)/
 
   it("offers the note, tag and file events with the notes on or left out", async () => {
     for (const notes of [true, undefined]) {
@@ -481,12 +481,16 @@ describe("the audit event filter with the notes switched", () => {
     }
   })
 
-  it("offers no note, tag or file event with the notes off, and no option names them", async () => {
+  it("offers the tag events but no note or file event with the notes off, and no option names notes or files", async () => {
     await mount(<AdminAuditScreen {...props([], { notes: false })} />)
     const options = offered()
+    const values = options.map((option) => option.value)
     expect(options.some((option) => notesEvents.test(option.value))).toBe(false)
-    expect(options.some((option) => /\b(notes?|tags?|files?)\b/i.test(option.textContent ?? "")))
+    expect(options.some((option) => /\b(notes?|files?)\b/i.test(option.textContent ?? "")))
       .toBe(false)
+    expect(values.filter((value) => value.startsWith(`activity:tag.`))).toEqual(
+      [`tag.created`, `tag.updated`, `tag.deleted`].map(activityAuditEvent),
+    )
     expect(options.map((option) => option.value)).toContain(activityAuditEvent("group.renamed"))
     expect(options.map((option) => option.value)).toContain(
       activityAuditEvent(ADMIN_JOB_RETRIED_KIND),

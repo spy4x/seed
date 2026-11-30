@@ -2,7 +2,15 @@
 import { expect } from "@std/expect"
 import postgres from "postgres"
 import { PlanError } from "@domain/billing"
-import { GROUP_EXPORT_VERSION, GroupError, GroupImportError, GroupRole } from "@domain/groups"
+import {
+  type AuditDetails,
+  GROUP_EXPORT_VERSION,
+  GROUP_FILE_EVENTS,
+  GroupError,
+  GroupImportError,
+  GroupRole,
+} from "@domain/groups"
+import { writeAuditEvent } from "@server/groups/audit.ts"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { PostgresGroupPorter } from "@server/groups/postgres-group-porter.ts"
 import { readAdminGroup } from "@server/groups/admin-groups.ts"
@@ -491,16 +499,53 @@ Deno.test("a former owner who handed the group over and was removed cannot expor
 /** The group files of an API that runs with `NOTES=false`, as its database service builds them. */
 const notesOffPorter = (sql: postgres.Sql) => new AppDbBase({ sql, notes: NOTES_OFF }).groupFiles
 
-Deno.test("with the notes off, a group's export file and spreadsheets hold no note or tag", async () => {
+Deno.test("the admin page lists a group's newest exports, each format as recorded, and no other group's", async () => {
   await withSchema(async (sql) => {
     const { owner, groupId } = await seed(sql)
+    const other = await seed(sql)
+    const exported = (groupId: string, actorId: number, details: AuditDetails) =>
+      writeAuditEvent(sql, { eventKind: GROUP_FILE_EVENTS.exported, actorId, groupId, details })
+
+    expect(await readAdminGroup(sql, groupId)).toMatchObject({ exports: [], exportsMore: false })
+
+    await exported(other.groupId, other.owner, { format: "json" })
+    expect((await readAdminGroup(sql, groupId))?.exports).toEqual([])
+
+    await exported(groupId, owner, { format: "json" })
+    await exported(groupId, owner, { format: "csv" })
+    await exported(groupId, owner, {})
+    await exported(groupId, owner, { format: "<b>" })
+    const formats = await readAdminGroup(sql, groupId)
+    expect(formats?.exports.map((row) => row.format)).toEqual([null, null, "csv", "json"])
+    expect(formats?.exports[0].actor.userId).toBe(owner)
+
+    // Ten fit the list; the eleventh pushes the oldest off and says older ones exist.
+    for (let row = 0; row < 6; row++) await exported(groupId, owner, { format: "csv" })
+    const ten = await readAdminGroup(sql, groupId)
+    expect(ten?.exports).toHaveLength(10)
+    expect(ten?.exportsMore).toBe(false)
+
+    await exported(groupId, owner, { format: "json" })
+    const eleven = await readAdminGroup(sql, groupId)
+    expect(eleven?.exports).toHaveLength(10)
+    expect(eleven?.exportsMore).toBe(true)
+    expect(eleven?.exports[0].format).toBe("json")
+  })
+})
+
+Deno.test("with the notes off, a group's export file holds its tags and no note, and its spreadsheets no note", async () => {
+  await withSchema(async (sql) => {
+    const { owner, groupId, tagIds } = await seed(sql)
     const porter = notesOffPorter(sql)
 
     let text = ""
     for await (const piece of (await porter.exportGroup(groupId, owner)).chunks) text += piece
     const file = JSON.parse(text)
     expect(file.group.name).toBe("Family")
-    expect(file.aggregates).toEqual({})
+    expect(Object.keys(file.aggregates)).toEqual(["tags"])
+    expect(file.aggregates.tags.map((tag: { id: string }) => tag.id).sort()).toEqual(
+      [...tagIds].sort(),
+    )
 
     const sheets = await porter.exportGroup(groupId, owner, undefined, { format: "csv" })
     const pieces: BlobPart[] = []
@@ -510,14 +555,16 @@ Deno.test("with the notes off, a group's export file and spreadsheets hold no no
   })
 })
 
-Deno.test("with the notes off, an import skips a file's notes and tags: it writes the group, no note or tag, and lists no part", async () => {
+Deno.test("with the notes off, an import skips a file's notes: it writes the group and its tags, no note, and lists the tags only", async () => {
   await withSchema(async (sql) => {
     const source = await seed(sql)
     const file = await exportAs(sql, source.groupId, source.owner)
     const before = await counts(sql)
     const porter = notesOffPorter(sql)
 
-    expect(porter.check(file, NO_CAP)).toEqual({ name: "Family", parts: [] })
+    const checked = porter.check(file, NO_CAP)
+    expect(checked.name).toBe("Family")
+    expect(checked.parts.map((part) => [part.kind, part.count])).toEqual([["tags", 2]])
     const importer = await insertUser(sql)
     const result = await porter.importGroup(
       { file, name: null, requestId: "req-import" },
@@ -525,9 +572,16 @@ Deno.test("with the notes off, an import skips a file's notes and tags: it write
       NO_CAP,
     )
 
-    expect(result.parts).toEqual([])
-    expect(await counts(sql)).toEqual({ ...before, groups: before.groups + 1 })
-    expect(await contents(sql, result.group.id)).toEqual({ notes: [], tags: [] })
+    expect(result.parts.map((part) => [part.kind, part.count])).toEqual([["tags", 2]])
+    expect(await counts(sql)).toEqual({
+      ...before,
+      groups: before.groups + 1,
+      tags: before.tags + 2,
+    })
+    expect(await contents(sql, result.group.id)).toEqual({
+      notes: [],
+      tags: [{ name: "Home", color: "#1d4ed8" }, { name: "Work", color: "#b91c1c" }],
+    })
   })
 })
 

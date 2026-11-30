@@ -118,6 +118,8 @@ function fakeFiles(confirm: FileRefusal | null = null) {
   const record = (method: string, ...args: unknown[]) => calls.push({ method, args })
   let staged = 0
   const files: FileStore = {
+    // The multipart calls are not used here: each refuses, as with files off.
+    ...FILES_OFF_STORE,
     bucket: `files`,
     signUpload(rule, file) {
       record(`signUpload`, rule, file)

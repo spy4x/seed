@@ -12,6 +12,7 @@ import { OVERVIEW_DEFAULT_PRESET, OVERVIEW_PRESETS, OverviewScreen } from "@ui/o
 import { OVERVIEW_VIEWS, overviewWidgets } from "@ui/overview-widgets.ts"
 import { GROUP_PATHS, OVERVIEW_PATHS, SCREEN_PATHS } from "@ui/progressive.tsx"
 import { useAppText } from "@ui/i18n.ts"
+import { singleKeys } from "@platform/shortcuts.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { isGuestSession } from "../state/guest.ts"
@@ -21,6 +22,7 @@ import { selectionStore } from "../state/selection.ts"
 import { toasts } from "../state/toasts.ts"
 import { onboardingStore } from "../state/onboarding.ts"
 import { notesOn } from "../modules.ts"
+import { sellingOn } from "../ios-app.ts"
 import { OnboardingView } from "./OnboardingView.tsx"
 
 /** The page's own keys, `d` and `c`, while the overview is open; `null` on every other page. */
@@ -210,8 +212,10 @@ export function OverviewView(
       emptyGroup={totalNow === 0 && membership
         ? { canCreate: isSelected && canMutateNotes(membership.role) && !choosePlan }
         : null}
-      choosePlanHref={choosePlan ? GROUP_PATHS.billing(groupId) : null}
+      // The iOS app sells nothing: no notice that leads to the Billing tab.
+      choosePlanHref={choosePlan && sellingOn() ? GROUP_PATHS.billing(groupId) : null}
       rangeDataE2E={RANGE_E2E}
+      singleKeys={singleKeys.on.value}
       navigate={navigate}
       intro={notesOn() ? null : <OnboardingView store={onboarding} />}
     />

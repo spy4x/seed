@@ -242,7 +242,12 @@ describe("spaPageTitle", () => {
     expect(title("/nowhere")).toBe("Seed")
     expect(title("/notes/abc/extra")).toBe("Seed")
     expect(title("/notes", false)).toBe("Seed")
-    expect(title("/tags/abc", false)).toBe("Seed")
+    expect(title("/tokens/new", false)).toBe("Seed")
+  })
+
+  it("names the tags pages with the notes off, as they stay", () => {
+    expect(title("/tags", false)).toBe("Tags · Seed")
+    expect(title("/tags/abc", false)).toBe("Tag · Seed")
   })
 
   it("names the page in the translator's language", () => {

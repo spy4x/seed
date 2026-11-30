@@ -39,6 +39,7 @@ export default {
   "NewsletterForm.email": "Correo electrónico",
   "NewsletterForm.placeholder": "tu@ejemplo.com",
   "NewsletterForm.submit": "Suscribirme",
+  "NewsletterForm.honeypot": "Deja este campo en blanco",
   "LegalPage.englishOnly": "Esta página solo está disponible en inglés.",
   "LegalPage.updated": "Última actualización: {date}",
   "LegalPage.noticeTitle": "Un punto de partida, no asesoría legal",
@@ -424,7 +425,7 @@ export default {
   "FeatureExport.nav": "Exportar e importar",
   "FeatureExport.title": "Tus datos se van contigo",
   "FeatureExport.lead":
-    "Exporta cualquier grupo a un archivo JSON abierto e impórtalo después como grupo nuevo. El grupo original nunca se sobrescribe.",
+    "Exporta cualquier grupo a un archivo JSON abierto e impórtalo después como grupo nuevo, o descárgalo como hojas de cálculo. El grupo original nunca se sobrescribe.",
   "FeatureExport.fact1":
     "El propietario exporta; cualquiera que pueda crear un grupo puede importar",
   "FeatureExport.fact2":
@@ -673,6 +674,13 @@ export default {
     "Ctrl+K abre la paleta de comandos. Una búsqueda con una errata, otra en cirílico y otra con la distribución de teclado equivocada encuentran la misma acción, que después se ejecuta.",
   "Loops.shortcutsCaption":
     "Pulsa Ctrl+K (⌘K en un Mac). La búsqueda perdona erratas, el cirílico y la distribución de teclado equivocada.",
+  "Loops.speedName": "Pantallas al instante",
+  "Loops.speedTitle":
+    "Los mismos clics en dos ventanas. A la izquierda, una app típica muestra un indicador de carga antes de abrir cada nota; a la derecha, Seed abre cada nota al momento.",
+  "Loops.speedCaption":
+    "Los mismos clics en las dos ventanas. La app típica espera al servidor cada vez; Seed abre las notas desde la copia en el dispositivo.",
+  "Loops.speedUsualLabel": "Una app típica",
+  "Loops.speedSeedLabel": "Seed",
   "Outbox.change": "El cambio",
   "Outbox.changeNote": "una nota, un miembro",
   "Outbox.event": "Su evento",

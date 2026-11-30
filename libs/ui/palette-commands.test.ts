@@ -1,23 +1,26 @@
 /**
- * The SPA palette's command registry, ranked by the palette's own `matchOptions` as `SearchPalette`
+ * The SPA palette's command registry, ranked by the palette's own `matchCommands` as `SearchPalette`
  * ranks it: which commands a person finds by which words, which are offered when, and what a pick
  * asks the app to do.
  */
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { matchOptions } from "@spy4x/preact-ui/command-palette"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
+import type { CommandPaletteOption } from "@spy4x/preact-ui/command-palette"
 import type { ThemePreference } from "@domain/identity"
 import app from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
 import {
   groupRow,
+  matchCommands,
   paletteCommands,
   type PaletteContext,
   type PaletteOption,
   pickedChoice,
   quickCreateRows,
   type SearchChoice,
+  themeRows,
+  withRun,
 } from "./palette-commands.ts"
 
 const EN = createTranslator({ language: `en`, catalogs: [{ source: app }] })
@@ -43,7 +46,7 @@ function context(overrides: Partial<PaletteContext> = {}): PaletteContext {
 
 /** The label of the first command `query` finds. */
 function top(query: string, overrides: Partial<PaletteContext> = {}): string | undefined {
-  return matchOptions(paletteCommands(context(overrides), () => {}), query)[0]?.label
+  return matchCommands(paletteCommands(context(overrides), () => {}), query)[0]?.label
 }
 
 function labels(overrides: Partial<PaletteContext> = {}): string[] {
@@ -56,9 +59,38 @@ describe(`the palette's commands`, () => {
     expect(top(`dark`, { t: RU }), `dark in Russian`).toBe(`Тема`)
   })
 
+  it(`find a command in Russian by its English label and detail, which are not aliases`, () => {
+    const commands = paletteCommands(context({ t: RU }), () => {})
+    const first = (query: string) => matchCommands(commands, query)[0]?.id
+    expect(first(`new note`)).toBe(`action-new-note`)
+    expect(first(`theme`)).toBe(`action-theme`)
+    expect(matchCommands(commands, `in home`).map((option) => option.id))
+      .toContain(`action-new-tag`)
+    for (const option of commands) {
+      for (const word of option.englishWords ?? []) {
+        expect(option.aliases ?? [], option.id).not.toContain(word)
+      }
+    }
+  })
+
+  it(`return the rows themselves from matchCommands, so a row's state is read when drawn`, () => {
+    let state = `On`
+    const row: PaletteOption = {
+      id: `action-switch`,
+      label: `Переключатель`,
+      englishWords: [`Switch`],
+      get state() {
+        return state
+      },
+    }
+    const [found] = matchCommands([row], `switch`)
+    state = `Off`
+    expect(found?.state).toBe(`Off`)
+  })
+
   it(`put Go to Notes first for notse and заметки`, () => {
     for (const query of [`notse`, `заметки`]) {
-      const found = matchOptions(paletteCommands(context(), () => {}), query)[0]
+      const found = matchCommands(paletteCommands(context(), () => {}), query)[0]
       expect([found?.label, found?.choice], query).toEqual([
         `Notes`,
         { kind: `page`, href: `/notes` },
@@ -85,7 +117,7 @@ describe(`the palette's commands`, () => {
 
   it(`find Theme and every profile section by settings and настройки`, () => {
     for (const query of [`settings`, `настройки`]) {
-      const found = matchOptions(paletteCommands(context(), () => {}), query).map((option) =>
+      const found = matchCommands(paletteCommands(context(), () => {}), query).map((option) =>
         option.id
       )
       expect(found, query).toContain(`action-theme`)
@@ -187,7 +219,7 @@ describe(`a group row`, () => {
   })
 
   it(`is found by "switch to" and its name`, () => {
-    expect(matchOptions([row], `switch to acme`)).toEqual([row])
+    expect(matchCommands([row], `switch to acme`)).toEqual([row])
   })
 })
 
@@ -217,11 +249,14 @@ describe(`the quick-create rows`, () => {
     expect([rows(``), rows(` \t `)]).toEqual([[], []])
   })
 
-  it(`offer only the group without a current group, in a read-only group, and with the notes off`, () => {
+  it(`offer only the group without a current group or in a read-only group, and no note with the notes off`, () => {
     const groupOnly = [[`New group: “${shown(`milk`)}”`, null, null]]
     expect(rows(`milk`, { currentGroup: null })).toEqual(groupOnly)
     expect(rows(`milk`, { currentGroup: { ...HOME, canWrite: false } })).toEqual(groupOnly)
-    expect(rows(`milk`, { notes: false })).toEqual(groupOnly)
+    expect(rows(`milk`, { notes: false })).toEqual([
+      [`New tag: “${shown(`milk`)}”`, `In Home`, null],
+      ...groupOnly,
+    ])
   })
 
   it(`keep the group listed offline, dimmed with why it cannot run, and the note and tag as they are`, () => {
@@ -252,5 +287,55 @@ describe(`the quick-create rows`, () => {
     const choice: SearchChoice = { kind: `quick-create`, entity: `tag`, title: `milk` }
     expect(pickedChoice(choice, false)).toEqual(choice)
     expect(pickedChoice(choice, true)).toEqual({ ...choice, now: true })
+  })
+})
+
+describe(`the theme rows`, () => {
+  it(`offer Theme → Dark for dark, dark mode and тёмная, mark the current one, and stay open`, () => {
+    let theme: ThemePreference = `system`
+    const set: ThemePreference[] = []
+    const rows = themeRows(EN, () => theme, `Settings`, (next) => void set.push(next))
+    expect(matchCommands(rows, `dark`)[0]?.label).toBe(`Theme → Dark`)
+    expect(matchCommands(rows, `dark mode`)[0]?.label).toBe(`Theme → Dark`)
+    const ru = themeRows(RU, () => theme, `Настройки`, () => {})
+    expect(matchCommands(ru, `тёмная`)[0]?.label).toBe(`Тема → Тёмная`)
+
+    const dark = rows.find((row) => row.label === `Theme → Dark`)!
+    expect([dark.state, dark.keepOpen, dark.group]).toEqual([undefined, true, `Settings`])
+    dark.run!({ alternative: false })
+    theme = `dark`
+    expect(set).toEqual([`dark`])
+    expect(dark.state).toBe(`Current`)
+  })
+})
+
+describe(`withRun`, () => {
+  it(`runs a row's choice with the modifier, and keeps the row's live getters`, () => {
+    let theme = `System`
+    const row = {
+      id: `a`,
+      label: `Theme`,
+      choice: `x`,
+      get state() {
+        return theme
+      },
+    }
+    const picked: [string, boolean][] = []
+    const runnable = withRun<string, CommandPaletteOption & { choice: string }>(
+      row,
+      (choice, details) => void picked.push([choice, details.alternative]),
+    )
+    runnable.run!({ alternative: true })
+    theme = `Dark`
+    expect(picked).toEqual([[`x`, true]])
+    expect(runnable.state).toBe(`Dark`)
+    expect(row).not.toHaveProperty(`run`)
+  })
+
+  it(`leaves a row without a choice, and a submenu, as they are`, () => {
+    const plain = { id: `a`, label: `A` }
+    const submenu = { id: `b`, label: `B`, choice: `b`, children: [] }
+    expect(withRun(plain, () => {})).toBe(plain)
+    expect(withRun(submenu, () => {})).toBe(submenu)
   })
 })

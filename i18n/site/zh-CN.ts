@@ -38,6 +38,7 @@ export default {
   "NewsletterForm.email": "邮箱",
   "NewsletterForm.placeholder": "you@example.com",
   "NewsletterForm.submit": "订阅",
+  "NewsletterForm.honeypot": "请将此栏留空",
   "LegalPage.englishOnly": "此页面仅提供英文版。",
   "LegalPage.updated": "最后更新于{date}",
   "LegalPage.noticeTitle": "仅供参考，不构成法律意见",
@@ -383,7 +384,7 @@ export default {
   "FeatureExport.nav": "导出与导入",
   "FeatureExport.title": "你的数据，随你带走",
   "FeatureExport.lead":
-    "可以把任意群组导出为开放的 JSON 文件，之后再作为新群组导入。原来的群组永远不会被覆盖。",
+    "可以把任意群组导出为开放的 JSON 文件，之后再作为新群组导入，也可以下载为电子表格。原来的群组永远不会被覆盖。",
   "FeatureExport.fact1": "所有者负责导出；任何能创建群组的人都可以导入",
   "FeatureExport.fact2": "写入任何数据之前会先检查整个文件，然后一步完成导入",
   "FeatureExport.fact3": "每条笔记和每个标签都会获得新的 ID，因此导入永远不会与现有数据冲突",
@@ -485,7 +486,7 @@ export default {
   "FeatureTierRuntime.nav": "运行时",
   "FeatureTierRuntime.title": "可运行在 Deno、Node 和 Bun 上",
   "FeatureTierRuntime.lead":
-    "API、worker 和网站无需任何改动就能在 Deno、Node 和 Bun 上运行，每次改动 CI 都会在这三个运行时上分别启动它们。env 文件里的一行 APP_RUNTIME 决定用哪个运行时。代码基于 Web 标准（fetch、Request、Web Crypto、WebSocket、ES 模块）；Seed 自己的任务和测试运行在 Deno 上，npm 或 Bun 会替你装好 Deno。2026 年 10 月，Deno 团队<announced>宣布</announced>将再提供一年支持，每月发布错误修复和安全更新，之后结束自己的开发工作；Deno 仍然是开源的。",
+    "API、worker 和网站无需任何改动就能在 Deno、Node 和 Bun 上运行，每次改动 CI 都会在这三个运行时上分别启动它们。env 文件里的一行 APP_RUNTIME 决定用哪个运行时。代码基于 Web 标准（fetch、Request、Web Crypto、WebSocket、ES 模块）；Seed 自己的任务和测试运行在 Deno 上，npm 或 Bun 会替你装好 Deno。2026 年 10 月，Deno 团队<announced>宣布</announced>将再提供一年支持，每月发布错误修复和安全更新，之后不再继续开发它；Deno 仍然是开源的。",
   "FeatureTierRuntime.pick": "如何选择运行时",
   "FeatureTierOperations.eyebrow": "运维",
   "FeatureTierOperations.title": "运行它、监控它、支持它的用户",
@@ -591,6 +592,13 @@ export default {
     "Ctrl+K 打开命令面板。拼错的搜索、西里尔字母的搜索和用错键盘布局的搜索，都能找到同一个操作，然后执行它。",
   "Loops.shortcutsCaption":
     "按 Ctrl+K（Mac 上为 ⌘K）。搜索能容忍拼写错误、西里尔字母和用错的键盘布局。",
+  "Loops.speedName": "页面即点即开",
+  "Loops.speedTitle":
+    "两个窗口里相同的点击。左边是一个常见的应用，每打开一条笔记都要先转圈等待；右边的 Seed 每条笔记都立即打开。",
+  "Loops.speedCaption":
+    "两个窗口点击完全相同。常见的应用每次都要等服务器；Seed 从设备上的副本打开笔记。",
+  "Loops.speedUsualLabel": "常见的应用",
+  "Loops.speedSeedLabel": "Seed",
   "Outbox.change": "更改",
   "Outbox.changeNote": "一条笔记、一位成员",
   "Outbox.event": "它的事件",

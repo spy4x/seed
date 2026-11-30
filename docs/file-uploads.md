@@ -65,6 +65,10 @@ Confirmed bytes cannot be replaced. No browser ever had a URL for the final key,
 old upload URL lands on the staging key again. A file never runs as a page of the app because of
 how it is served: the forced type, `nosniff`, the sandbox policy and the attachment download.
 
+A file too large for one `PUT`, such as a blog video, goes up in parts instead: `startMultipart`,
+`signPart` for each part, `listParts` to resume, `completeMultipart`, then `checkStored` on the
+joined file. The blog's video upload is the example ([blog.md](blog.md#videos)).
+
 ## Store a file the server makes
 
 A file the server makes itself, such as a data export ([data-export.md](data-export.md)), needs no

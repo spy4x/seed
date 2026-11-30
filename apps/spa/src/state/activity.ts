@@ -4,7 +4,7 @@ import { apiFetch } from "./api.ts"
 import { type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import { appText } from "../i18n.ts"
+import { appText, failureText } from "../i18n.ts"
 
 /** One page of the log as the API answers: `nextCursor` is `null` on the last page. */
 export interface ActivityPageResult {
@@ -14,7 +14,7 @@ export interface ActivityPageResult {
 
 /** What the activity store needs from the outside. Injected so tests need no network. */
 export interface ActivityDependencies {
-  /** Reads a page of the group's log; throws an `Error` with the API's message when refused. */
+  /** Reads a page of the group's log; throws a `ReadRefused` with the API's message when refused. */
   list(input: { groupId: string; cursor: string | null }): Promise<ActivityPageResult>
 }
 
@@ -66,7 +66,7 @@ export function createActivityStore(
       show(page)
     } catch (cause) {
       if (read !== reads) return
-      error.value = cause instanceof Error ? cause.message : appText(`GroupActivity.loadFailed`)
+      error.value = failureText(cause, appText(`GroupActivity.loadFailed`))
     } finally {
       if (read === reads) loading.value = false
     }
@@ -93,7 +93,7 @@ export function createActivityStore(
       nextCursor.value = page.nextCursor
     } catch (cause) {
       if (read !== reads) return
-      error.value = cause instanceof Error ? cause.message : appText(`GroupActivity.loadMoreFailed`)
+      error.value = failureText(cause, appText(`GroupActivity.loadMoreFailed`))
     } finally {
       if (read === reads) loadingMore.value = false
     }

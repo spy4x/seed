@@ -39,6 +39,7 @@ export default {
   "NewsletterForm.email": "E-mail",
   "NewsletterForm.placeholder": "voce@exemplo.com",
   "NewsletterForm.submit": "Inscrever-se",
+  "NewsletterForm.honeypot": "Deixe este campo em branco",
   "LegalPage.englishOnly": "Esta página só está disponível em inglês.",
   "LegalPage.updated": "Atualizada em {date}",
   "LegalPage.noticeTitle": "Um ponto de partida, não uma orientação jurídica",
@@ -425,7 +426,7 @@ export default {
   "FeatureExport.nav": "Exportar e importar",
   "FeatureExport.title": "Seus dados vão com você",
   "FeatureExport.lead":
-    "Exporte qualquer grupo para um arquivo JSON aberto e importe depois como um grupo novo. O grupo original nunca é sobrescrito.",
+    "Exporte qualquer grupo para um arquivo JSON aberto e importe depois como um grupo novo, ou baixe em planilhas. O grupo original nunca é sobrescrito.",
   "FeatureExport.fact1": "O dono exporta; quem pode criar um grupo pode importar",
   "FeatureExport.fact2":
     "O arquivo inteiro é verificado antes de qualquer gravação e depois importado de uma vez",
@@ -547,7 +548,7 @@ export default {
   "FeatureTierRuntime.nav": "Runtimes",
   "FeatureTierRuntime.title": "Roda no Deno, no Node e no Bun",
   "FeatureTierRuntime.lead":
-    "A API, o worker e o site rodam sem nenhuma mudança no Deno, no Node e no Bun, e o CI os inicia nos três runtimes a cada alteração. Uma única linha no arquivo env, APP_RUNTIME, escolhe o runtime. O código é feito com padrões da web (fetch, Request, Web Crypto, WebSocket, módulos ES); as tarefas e os testes do próprio Seed rodam no Deno, que o npm ou o Bun instala para você. Em outubro de 2026, a equipe do Deno <announced>anunciou</announced> mais um ano de suporte, com versões mensais de correções e de segurança, e depois encerra o próprio desenvolvimento; o Deno continua de código aberto.",
+    "A API, o worker e o site rodam sem nenhuma mudança no Deno, no Node e no Bun, e o CI os inicia nos três runtimes a cada alteração. Uma única linha no arquivo env, APP_RUNTIME, escolhe o runtime. O código é feito com padrões da web (fetch, Request, Web Crypto, WebSocket, módulos ES); as tarefas e os testes do próprio Seed rodam no Deno, que o npm ou o Bun instala para você. Em outubro de 2026, a equipe do Deno <announced>anunciou</announced> mais um ano de suporte, com versões mensais de correções e de segurança, e depois deixará de desenvolvê-lo; o Deno continua de código aberto.",
   "FeatureTierRuntime.pick": "Como escolher o runtime",
   "FeatureTierOperations.eyebrow": "Operação",
   "FeatureTierOperations.title": "Rode, acompanhe e dê suporte a quem usa",
@@ -670,6 +671,13 @@ export default {
     "Ctrl+K abre a paleta de comandos. Uma busca com erro de digitação, uma em cirílico e uma no layout de teclado errado encontram a mesma ação, que então é executada.",
   "Loops.shortcutsCaption":
     "Pressione Ctrl+K (⌘K no Mac). A busca perdoa erros de digitação, cirílico e o layout de teclado errado.",
+  "Loops.speedName": "Telas na hora",
+  "Loops.speedTitle":
+    "Os mesmos cliques em duas janelas. À esquerda, um app comum mostra um “carregando” antes de abrir cada nota; à direita, o Seed abre cada nota na hora.",
+  "Loops.speedCaption":
+    "Os mesmos cliques nas duas janelas. O app comum espera o servidor toda vez; o Seed abre as notas a partir da cópia no dispositivo.",
+  "Loops.speedUsualLabel": "Um app comum",
+  "Loops.speedSeedLabel": "Seed",
   "Outbox.change": "A alteração",
   "Outbox.changeNote": "uma nota, um membro",
   "Outbox.event": "Seu evento",

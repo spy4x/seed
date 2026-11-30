@@ -2,16 +2,25 @@ import type { ComponentChildren } from "preact"
 import { useEffect, useMemo, useRef } from "preact/hooks"
 import { useSignal } from "@preact/signals"
 import { matchRoute, useLocation, useRouter, useSearch } from "wouter-preact"
+import { useFormat } from "@spy4x/preact-ui/format"
 import { canMutateNotes, canViewActivity } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
-import { homePath, NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/progressive.tsx"
+import { ImportStatus } from "@domain/imports"
+import { homePath, NOTE_PATHS, profilePath, SCREEN_PATHS, TAG_PATHS } from "@ui/progressive.tsx"
 import { AppFrame, type ConnectionStatus, PublicFrame as PublicFrameScreen } from "@ui/frame.tsx"
 import { EmailBanner, showsEmailBanner } from "@ui/email-screen.tsx"
-import { type SearchChoice, SearchPalette } from "@ui/search-palette.tsx"
+import {
+  paletteContext,
+  type SearchChoice,
+  SearchPalette,
+  type SearchPaletteProps,
+} from "@ui/search-palette.tsx"
+import { paletteCommands } from "@ui/palette-commands.ts"
 import { NewNoteDialog } from "@ui/new-note-dialog.tsx"
 import { emailStore } from "../state/email.ts"
 import { signOut } from "../state/auth.ts"
 import { groupsStore } from "../state/groups.ts"
+import { importsStore } from "../state/imports.ts"
 import { notesStore } from "../state/notes.ts"
 import { notificationsStore } from "../state/notifications.ts"
 import { createNoteSearch } from "../state/search.ts"
@@ -24,6 +33,7 @@ import { type ActionPages, pageCommands, runActionCommand, spaShortcutRows } fro
 import { spaRoutePaths } from "./spa-paths.ts"
 import { runChoice } from "./palette-choice.ts"
 import { hasFinePointer, singleKeys, useShortcuts } from "@platform/shortcuts.ts"
+import { paletteRecent } from "@platform/palette-recent.ts"
 import type { SessionUser } from "../state/session.ts"
 import {
   callQuery,
@@ -59,13 +69,13 @@ import { groupEditorPageActions } from "./GroupEditorView.tsx"
 import { useAppText } from "@ui/i18n.ts"
 
 /**
- * The open note, tag or group page's palette actions. With the notes off (`notes`), no note or tag
- * page offers any.
+ * The open note, tag or group page's palette actions. With the notes off (`notes`), no note page
+ * offers any.
  */
 function actionPages(notes: boolean): ActionPages {
   return {
     noteEditor: notes ? noteEditorPageActions.value : null,
-    tagEditor: notes ? tagEditorPageActions.value : null,
+    tagEditor: tagEditorPageActions.value,
     groupEditor: groupEditorPageActions.value,
   }
 }
@@ -169,12 +179,12 @@ function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentC
           onReview={(groupId) => {
             close()
             // The notes page of that group shows the conflicts with their choices; focus lands on
-            // them. With the notes off there is no such page: the app's first page opens.
+            // them. With the notes off only tags are queued, and the tags page shows them.
             if (groupId) {
               reviewConflicts(groupId)
               void selectionStore.select(groupId)
             }
-            navigate(homePath(notesOn()))
+            navigate(notesOn() ? homePath() : TAG_PATHS.list)
           }}
         />
       )
@@ -233,7 +243,7 @@ function NewNoteLayer({ navigate }: { navigate: (href: string) => void }) {
  * Wires the signed-in `AppFrame` to this app's router, stores and `signOut`: the groups and the
  * selected one for the switcher and the Activity entry, the name and address for the account menu,
  * and the keyboard shortcuts with the New note dialog. With the notes off (`notesOn`), nothing
- * here offers notes or tags, and the New note dialog is not mounted.
+ * here offers notes, and the New note dialog is not mounted; tags stay.
  */
 export function AppShell(
   { user, wsStatus, children }: {
@@ -248,7 +258,15 @@ export function AppShell(
   const { parser } = useRouter()
   const notes = notesOn()
   const routed = spaRoutePaths(notes).some((path) => matchRoute(parser, path, location)[0])
+  // An import's "Check the rows" is a data table, so its page takes the wide column
+  // (docs/design/ui-layout.md, rule 6). The store holds the open import, its check and its review.
+  const review = location !== `/imports/new` &&
+    matchRoute(parser, `/imports/:importId`, location)[0] &&
+    importsStore.current.value?.status === ImportStatus.READY &&
+    importsStore.check.value?.reviews != null
   const t = useAppText()
+  // The palette's registry reads it for sizes in a detail; the shortcuts dialog lists its commands.
+  const { locale } = useFormat()
   const guest = isGuestSession(user)
   const { onSignOut, dialog } = useSignOut(guest)
   // Hidden on this browser once dismissed; the profile keeps its own entry to the same page.
@@ -263,7 +281,7 @@ export function AppShell(
     openNewNote: newNoteStore.show,
     activityGroupId,
     overviewPage: overviewPageActions.value,
-    benchmarkPage: benchmarkPageActions.value,
+    benchmarkPage: benchmarkPageActions.value !== null,
     notes,
   })
   useShortcuts(rows, singleKeys.on.value)
@@ -319,36 +337,40 @@ export function AppShell(
       signOut: onSignOut,
       install: () => void install.install(),
     })
+  const palette: SearchPaletteProps = {
+    searchNotes,
+    groups,
+    currentGroup: current
+      ? { id: current.id, name: current.name, canWrite: canMutateNotes(current.role) }
+      : null,
+    online: wsStatus === "open",
+    pageCommands: pageCommands(t, {
+      overview: Boolean(overviewPageActions.value),
+      benchmark: Boolean(benchmarkPageActions.value),
+      ...actionPages(notes),
+    }, rows),
+    onSelect: (choice) => void open(choice),
+    theme: themeStore.preference.value,
+    shortcuts: rows,
+    activityGroupId,
+    canInstall: install.mode.value === "prompt",
+    slashKey: singleKeys.on.value,
+    guest,
+    twoFactor: user.mfa === UserMFAStatus.CONFIGURED,
+    benchmark: benchmarkOpen(),
+    notes,
+    files: filesOn(),
+    recent: paletteRecent,
+  }
   return (
     <AppFrame
-      search={
-        <SearchPalette
-          searchNotes={searchNotes}
-          groups={groups}
-          currentGroup={current
-            ? { id: current.id, name: current.name, canWrite: canMutateNotes(current.role) }
-            : null}
-          online={wsStatus === "open"}
-          pageCommands={pageCommands(t, {
-            overview: Boolean(overviewPageActions.value),
-            benchmark: Boolean(benchmarkPageActions.value),
-            ...actionPages(notes),
-          }, rows)}
-          onSelect={(choice) => void open(choice)}
-          theme={themeStore.preference.value}
-          shortcuts={rows}
-          activityGroupId={activityGroupId}
-          canInstall={install.mode.value === "prompt"}
-          slashKey={singleKeys.on.value}
-          guest={guest}
-          twoFactor={user.mfa === UserMFAStatus.CONFIGURED}
-          benchmark={benchmarkOpen()}
-          notes={notes}
-          files={filesOn()}
-        />
-      }
+      search={<SearchPalette {...palette} />}
       shortcuts={{
         rows,
+        // The palette's own registry, built only while the dialog shows it.
+        commands: shortcutsOpen.value
+          ? paletteCommands(paletteContext(t, locale, palette), palette.onSelect)
+          : undefined,
         open: shortcutsOpen.value,
         onOpen: () => shortcutsOpen.value = true,
         onClose: () => shortcutsOpen.value = false,
@@ -383,6 +405,7 @@ export function AppShell(
       connection={wsStatus}
       unreadCount={notificationsStore.unreadCount.value}
       currentPath={routed ? location : undefined}
+      wide={review}
       navigate={navigate}
       onSignOut={onSignOut}
       language={languageChoice()}

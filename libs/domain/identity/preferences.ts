@@ -5,7 +5,8 @@ import { isValidTimeZone } from "@spy4x/time/tz"
 
 /**
  * A person's display preferences: one record per person, kept on the server with a version,
- * so every device shows the same theme, language, region format, time zone and clock.
+ * so every device shows the same theme, language, region format, time zone, clock and first day
+ * of the week.
  *
  * `null` means "automatic": each device uses its own region format or zone. A zone or format the
  * person picks is stored and follows them everywhere.
@@ -74,6 +75,8 @@ export const preferencesSchema = type({
   locale: localeSchema.or(`null`),
   timeZone: timeZoneSchema.or(`null`),
   hourCycle: `'h12' | 'h23' | null`,
+  /** The day the week starts on, `1` = Monday … `7` = Sunday; `null` follows the region format. */
+  firstDay: type(`1 <= number.integer <= 7`).or(`null`),
   overview: overviewLayoutSchema,
 })
 
@@ -89,11 +92,12 @@ export const DEFAULT_PREFERENCES: Preferences = {
   locale: null,
   timeZone: null,
   hourCycle: null,
+  firstDay: null,
   overview: [],
 }
 
 /**
- * The largest value the server stores, in bytes of JSON. The display keys need about 100, and an
+ * The largest value the server stores, in bytes of JSON. The display keys need about 150, and an
  * overview layout of 32 widgets with ids of about 30 characters about 1,800 (the widget ids of
  * today are 11 to 15 characters), so the row cannot be used as free storage.
  */

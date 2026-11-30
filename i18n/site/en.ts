@@ -39,6 +39,7 @@ export default {
   "NewsletterForm.email": "Email",
   "NewsletterForm.placeholder": "you@example.com",
   "NewsletterForm.submit": "Subscribe",
+  "NewsletterForm.honeypot": "Leave this field blank",
   "LegalPage.englishOnly": "This page is available in English only.",
   "LegalPage.updated": "Last updated {date}",
   "LegalPage.noticeTitle": "A starting point, not legal advice",
@@ -412,7 +413,7 @@ export default {
   "FeatureExport.nav": "Export and import",
   "FeatureExport.title": "Your data leaves with you",
   "FeatureExport.lead":
-    "Export any group to an open JSON file, and import it later as a new group. The original group is never overwritten.",
+    "Export any group to an open JSON file and import it later as a new group, or download it as spreadsheets. The original group is never overwritten.",
   "FeatureExport.fact1": "The owner exports; anyone who can create a group can import",
   "FeatureExport.fact2":
     "The whole file is checked before anything is written, then imported in one step",
@@ -649,6 +650,13 @@ export default {
     "Ctrl+K opens the command palette. A misspelled, a Cyrillic and a wrong-layout search each find the same action, which then runs.",
   "Loops.shortcutsCaption":
     "Press Ctrl+K (⌘K on a Mac). Search forgives typos, Cyrillic and the wrong keyboard layout.",
+  "Loops.speedName": "Instant screens",
+  "Loops.speedTitle":
+    "The same clicks in two windows. On the left, a usual app shows a spinner before each note opens; on the right, Seed opens each note at once.",
+  "Loops.speedCaption":
+    "The same clicks in both windows. The usual app waits for the server each time; Seed opens notes from the copy on the device.",
+  "Loops.speedUsualLabel": "A usual app",
+  "Loops.speedSeedLabel": "Seed",
   "Outbox.change": "The change",
   "Outbox.changeNote": "a note, a member",
   "Outbox.event": "Its event",

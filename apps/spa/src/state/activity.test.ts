@@ -2,6 +2,8 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { ActivityRow } from "@ui/group-activity-panel.tsx"
 import { type ActivityPageResult, createActivityStore } from "./activity.ts"
+import { memoryReads } from "./memory-reads.ts"
+import { ReadRefused } from "@spy4x/realtime/read-cache"
 
 function row(id: number): ActivityRow {
   return {
@@ -70,17 +72,17 @@ describe("activity store", () => {
     expect(store.loading.value).toBe(false)
   })
 
-  it("keeps the events and shows the message when the next page fails", async () => {
+  it("keeps the events and says the server cannot be reached when the next page fails offline", async () => {
     const store = createActivityStore({
       list: ({ cursor }) =>
         cursor === null
           ? Promise.resolve({ events: [row(2)], nextCursor: "c1" })
-          : Promise.reject(new Error("The server is out of reach.")),
-    })
+          : Promise.reject(new TypeError("Failed to fetch")),
+    }, memoryReads())
     await store.open("g")
     await store.loadMore()
     expect(store.events.value.length).toBe(1)
-    expect(store.error.value).toBe("The server is out of reach.")
+    expect(store.error.value).toBe("Can't reach the server. Try again.")
     expect(store.nextCursor.value).toBe("c1")
     expect(store.loadingMore.value).toBe(false)
   })
@@ -102,10 +104,26 @@ describe("activity store", () => {
 
   it("says why a refused read failed and shows no events", async () => {
     const store = createActivityStore({
-      list: () => Promise.reject(new Error("Group role is insufficient")),
+      list: () => Promise.reject(new ReadRefused("Group role is insufficient", 403, "FORBIDDEN")),
     })
     await store.open("g")
     expect(store.error.value).toBe("Group role is insufficient")
     expect(store.events.value).toEqual([])
+  })
+
+  it("says the server cannot be reached, not the browser's words, offline with nothing saved", async () => {
+    const store = createActivityStore({
+      list: () => Promise.reject(new TypeError("Failed to fetch")),
+    }, memoryReads())
+    await store.open("g")
+    expect(store.error.value).toBe("Can't reach the server. Try again.")
+    expect(store.events.value).toEqual([])
+    expect(store.loading.value).toBe(false)
+  })
+
+  it("says the activity could not be loaded when the read fails for another reason", async () => {
+    const store = createActivityStore({ list: () => Promise.reject(new Error("bug")) })
+    await store.open("g")
+    expect(store.error.value).toBe("Could not load the activity")
   })
 })

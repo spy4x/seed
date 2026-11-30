@@ -21,6 +21,7 @@ import { groupsStore } from "../state/groups.ts"
 import { invitationsStore } from "../state/invitations.ts"
 import { sessionState } from "../state/session.ts"
 import { InvitationNewView } from "./InvitationNewView.tsx"
+import { configureSelling } from "../ios-app.ts"
 
 const known = {
   id: "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111001",
@@ -51,6 +52,7 @@ describe("InvitationNewView", () => {
     groupsStore.reset()
     billingStore.reset()
     invitationsStore.reset()
+    configureSelling()
   })
 
   it("is a page titled New invitation for the group, with a form that creates the invitation", () => {
@@ -211,6 +213,82 @@ describe("InvitationNewView", () => {
     expect(html).not.toContain(`name="acceptSeatPrice"`)
     expect(html).toContain("Confirm the higher price")
   })
+
+  describe("inside the iOS app, in a group billed per member", () => {
+    const notInApp = appEn["SeatPriceConfirm.notInApp"]
+    const email = (html: string) => html.match(/<input[^>]*name="email"[^>]*>/)?.[0] ?? ""
+    const refuse = () =>
+      invitationsStore.createError.value = {
+        message: "Confirm the higher price",
+        code: "SEAT_PRICE_NOT_ACCEPTED",
+        plan: null,
+      }
+    const perSeat = () => {
+      groupsStore.groups.value = [{ ...known, role: GroupRole.OWNER }]
+      billingStore.current.value = {
+        groupId: known.id,
+        billing: {
+          enabled: true,
+          planId: PRO_PLAN_ID,
+          status: 2,
+          currentPeriodEnd: null,
+          cancelAtPeriodEnd: false,
+          canManage: true,
+          subscribed: true,
+          hasCustomer: true,
+          trialEnd: null,
+          notice: null,
+          seatPrice: { seats: 2, amount: 900, currency: "EUR", period: BillingPeriod.Monthly },
+          period: BillingPeriod.Monthly,
+        },
+      }
+    }
+
+    it("says up front, with no price, that the group takes no invitation in the app", () => {
+      perSeat()
+      configureSelling(false)
+      const html = renderInvite(GroupRole.OWNER)
+
+      expect(html).toContain(`data-e2e="invitation-seat-not-in-app"`)
+      expect(html).toContain(notInApp)
+      expect(html).not.toContain(`name="acceptSeatPrice"`)
+      expect(html).not.toContain(`data-e2e="seat-price`)
+      expect(html).not.toContain("€")
+    })
+
+    it("puts a refusal for the price on no field: the address is not invalid and shows no error", () => {
+      perSeat()
+      refuse()
+      configureSelling(false)
+      const html = renderInvite(GroupRole.OWNER)
+
+      expect(email(html)).not.toBe("")
+      expect(email(html)).not.toContain("aria-invalid")
+      expect(html).not.toContain("Confirm the higher price")
+      expect(html).toContain(notInApp)
+    })
+
+    it("puts a refusal for the price on no field while the group's billing is not read yet", () => {
+      groupsStore.groups.value = [{ ...known, role: GroupRole.OWNER }]
+      refuse()
+      configureSelling(false)
+      const html = renderInvite(GroupRole.OWNER)
+
+      expect(email(html)).not.toContain("aria-invalid")
+      expect(html).not.toContain("Confirm the higher price")
+      expect(html).toContain(notInApp)
+    })
+
+    it("keeps the price confirmation, and no notice, on the website", () => {
+      perSeat()
+      refuse()
+      const html = renderInvite(GroupRole.OWNER)
+
+      expect(html).toContain(`name="acceptSeatPrice"`)
+      expect(html).toContain(`id="invitation-seat-price-error"`)
+      expect(html).not.toContain(`data-e2e="invitation-seat-not-in-app"`)
+    })
+  })
 })
 
 describe("InvitationNewView in the browser", () => {
@@ -313,5 +391,24 @@ describe("InvitationNewView in the browser", () => {
     await mount()
 
     expect(reads).toEqual([`invitations ${known.id}`])
+  })
+
+  it("moves focus to the app's notice, not the address, when the price refused a create inside the iOS app", async () => {
+    configureSelling(false)
+    try {
+      await mount()
+      await act(() => {
+        invitationsStore.createError.value = {
+          message: "Confirm the higher price",
+          code: "SEAT_PRICE_NOT_ACCEPTED",
+          plan: null,
+        }
+      })
+
+      const active = window.document.activeElement
+      expect(active?.getAttribute("data-e2e")).toBe("invitation-seat-not-in-app")
+    } finally {
+      configureSelling()
+    }
   })
 })

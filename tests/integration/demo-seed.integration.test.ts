@@ -549,6 +549,19 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
       SELECT ${uuidV7()}, id, slug, title, description, body_md, language, ${before}, 'Maya Chen'
       FROM blog_posts ORDER BY id LIMIT 1
     `
+    // A post's draft video and a Short upload in progress (#1130): the website's, not demo data.
+    await sql`
+      INSERT INTO post_videos (id, post_id, kind, file_key, content_type, size)
+      SELECT ${uuidV7()}, id, 1, 'blog/videos/' || id || '/v.mp4', 'video/mp4', 1000
+      FROM blog_posts ORDER BY id LIMIT 1
+    `
+    await sql`
+      INSERT INTO post_video_uploads
+        (post_id, kind, upload_id, object_key, content_type, size, part_size, token_id)
+      SELECT id, 2, 'upload-1', 'blog/videos/' || id || '/s.mp4', 'video/mp4', 1000, 8388608,
+        ${uuidV7()}
+      FROM blog_posts ORDER BY id LIMIT 1
+    `
     await seedSampleContactLinks(sql)
     // Where the posts were shared, seeded twice: the second run adds nothing.
     await seedSampleSharing(sql)

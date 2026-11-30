@@ -19,6 +19,7 @@ default, never a value to keep for a secret.
 | `CONTAINER_PROVIDER`   | The container engine: `docker` or `podman`. Empty means Docker; anything else is refused.                    | `docker`           | [Deploy an update](deploy-updates.md)          |
 | `DOMAIN`               | The product's host: the SPA, the API and the bundled file store.                                             | `app.localhost`    | [Deploy](deploy.md#dns)                        |
 | `DEV_EMAIL`            | The contact address sent with web push messages. The API refuses to start without it.                        | `dev@example.com`  |                                                |
+| `VAPID_KEYS_PATH` | Where the API reads its web push keys. Empty: `./vapid.json`, where compose mounts `infra/configs/vapid.json`; `deno task e2e:local` points it at a file of its own. | empty | |
 | `DENO_LOG`             | How much the API and the worker log: `info`, or `debug`, which logs every request.                           | `info`             | [Load tests](load-tests.md)                    |
 | `COMPOSE_BAKE`         | Docker Compose's own setting: build the images with Bake.                                                    | `true`             |                                                |
 | `COMPOSE_PROFILES`     | The optional parts Compose starts, comma-separated; empty starts only the must-haves. Profiles below. | `monitoring,files` |                                                |
@@ -126,6 +127,8 @@ rules.
 | `VLOGS_URL`                | Where logs go, as a VictoriaLogs base address. Empty: this project's VictoriaLogs.       | empty    | [The stack](stack.md#monitoring) |
 | `VLOGS_USERNAME`           | HTTP basic auth user for it.                                                             | empty    | [The stack](stack.md#monitoring) |
 | `VLOGS_PASSWORD`           | Its password.                                                                            | empty    | [The stack](stack.md#monitoring) |
+| `MONITORING_NETWORK`       | The Docker network of a monitoring stack on the same host, which vmagent joins.          | empty    | [The stack](stack.md#shared-stack-on-the-same-host) |
+| `VLOGS_SHIP`               | `false` keeps Vector's metrics but ships no logs. Empty or `true` ships them.            | empty    | [The stack](stack.md#shared-stack-on-the-same-host) |
 | `ALERT_NTFY_URL`           | With `monitoring`: the ntfy server alerts go to. Empty sends alerts nowhere.             | empty    | [The stack](stack.md#alerts)     |
 | `ALERT_NTFY_TOPIC`         | The ntfy topic.                                                                          | `alerts` | [The stack](stack.md#alerts)     |
 | `ALERT_NTFY_TOKEN`         | An ntfy access token. Empty for a topic anyone may post to.                              | empty    | [The stack](stack.md#alerts)     |
@@ -149,7 +152,8 @@ Every pair below is optional: the values shown are Compose's defaults.
 | `CADVISOR_CPU_LIMIT`, `CADVISOR_MEM_LIMIT`                   | `1`, `512m`   |
 
 `GRAFANA_PASS` is Grafana's `admin` password, read on its first start only
-([Admin consoles](operator-access.md#admin-consoles)).
+([Admin consoles](operator-access.md#admin-consoles)). A deploy refuses `admin` as its value too,
+since that is Grafana's built-in password.
 
 ## The app
 
@@ -169,7 +173,7 @@ Every pair below is optional: the values shown are Compose's defaults.
 | `GUEST_MODE`                             | "Try it now" without signing up. On unless `false`.                                               | empty            | [Guests](guests.md)                       |
 | `SIGN_UP`                                | `open`: anyone may make an account. `invite`: only invited people; also turns guests off.          | empty            | [Deploy](deploy.md#who-may-sign-up)       |
 | `SPA`                                    | The signed-in app. On unless `false`, which also closes sign-up.                                  | empty            | [The three apps](apps.md#without-the-spa) |
-| `NOTES` | Notes, tags, attachments. On unless `false`, which turns their API, move, exports, welcome note and the website's API reference off. | empty | [Start a product](start-a-product.md#settings) |
+| `NOTES` | Notes and attachments. On unless `false`, which turns their API, move, exports, welcome note and the website's API reference off; tags stay on. | empty | [Start a product](start-a-product.md#settings) |
 | `ATTACHMENT_UPLOAD_FILES_PER_HOUR`       | Files one person may upload per hour. Empty: 50.                                                  | empty            | [Files](files.md)                         |
 | `ATTACHMENT_UPLOAD_BYTES_PER_HOUR`       | Bytes one person may upload per hour. Empty: 52428800 (50 MiB).                                   | empty            | [Files](files.md)                         |
 | `OPERATION_COMMANDS_PER_MINUTE`          | Writes one signed-in person may make per minute. Empty: 120.                                      | empty            | [Architecture](architecture.md)           |

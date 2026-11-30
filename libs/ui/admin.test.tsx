@@ -444,6 +444,7 @@ const detail: AdminUserDetail = {
       locale: "en-GB",
       timeZone: "Europe/Berlin",
       hourCycle: null,
+      firstDay: null,
       overview: [],
     },
     version: 3,

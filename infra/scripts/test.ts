@@ -139,6 +139,12 @@ export const GROUPS: TestGroup[] = [
     ],
   },
   {
+    flags: [
+      `--allow-read=apps/android/capacitor.config.json,apps/ios/capacitor.config.json,apps/ios/ios/App/App/Info.plist`,
+    ],
+    paths: [`tests/ios-app.test.ts`],
+  },
+  {
     flags: [`--allow-read=libs/server/db/migrations`],
     paths: [`tests/migration-names.test.ts`],
   },
@@ -185,7 +191,7 @@ export const GROUPS: TestGroup[] = [
   },
   {
     flags: [
-      `--allow-read=.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,.woodpecker/release.yml,.woodpecker/deploy.yml.example,e2e,docs/browser-tests.md,docs/woodpecker-ci-setup.md`,
+      `--allow-read=.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,.woodpecker/release.yml,.woodpecker/deploy.yml.example,e2e,docs/browser-tests.md,docs/woodpecker-ci-setup.md,deno.jsonc`,
     ],
     paths: [`tests/ci-browser-tests.test.ts`],
   },
@@ -321,32 +327,48 @@ async function git(args: string[]): Promise<string> {
   return decoder.decode(stdout)
 }
 
+/** The Woodpecker events of a pull request: a push to it, and an edit of its title. */
+const PULL_REQUEST_EVENTS = [`pull_request`, `pull_request_metadata`]
+
 /**
  * The `--related` flags that limit a Woodpecker pull request's tests to the files whose imports
- * reach a change, or none to run every test; on a pull request, with a note for the log that
- * says which.
+ * reach a change, or none to run every test; on a pull request or its title edit, with a note for
+ * the log that says which.
  *
  * The changes are the diff between the head and the target branch's tip. That needs no shared
  * history, which Woodpecker's one-commit clone lacks, and it also counts the target's newer
  * changes: a test whose imports reach neither runs the same code the target already passed.
- * Any failure on the way runs every test. `env` and `run` stand in for the process's in tests.
+ * A git failure throws, so the run fails instead of quietly running every test.
+ * `env` and `run` stand in for the process's in tests. The target is fetched into `refs` only:
+ * `--refmap=` stops git from also updating `refs/remotes/origin/<target>` through the remote's
+ * configured rule, and FETCH_HEAD is left alone. A caller that runs beside another in the same
+ * checkout (the `integration` and `check` CI steps) passes refs of its own, so the two never
+ * write one ref.
  */
 export async function relatedFlags(
   env = (name: string) => Deno.env.get(name),
   run = git,
+  refs = `refs/remotes/origin`,
 ): Promise<{ flags: string[]; note?: string }> {
-  const target = env(`CI_PIPELINE_EVENT`) === `pull_request` && env(`CI_COMMIT_TARGET_BRANCH`)
+  const event = env(`CI_PIPELINE_EVENT`) ?? ``
+  const target = PULL_REQUEST_EVENTS.includes(event) && env(`CI_COMMIT_TARGET_BRANCH`)
   if (!target) return { flags: [] }
-  const ref = `refs/remotes/origin/${target}`
-  let reason: string | undefined
-  let changes: Change[] = []
+  const ref = `${refs}/${target}`
+  let changes: Change[]
   try {
-    await run([`fetch`, `--no-tags`, `origin`, `+refs/heads/${target}:${ref}`])
+    await run([
+      `fetch`,
+      `--no-tags`,
+      `--no-write-fetch-head`,
+      `--refmap=`,
+      `origin`,
+      `+refs/heads/${target}:${ref}`,
+    ])
     changes = changesOf(await run([`diff`, `--name-status`, `--no-renames`, `-z`, ref, `HEAD`]))
-    reason = runAllReason(changes)
   } catch (error) {
-    reason = (error as Error).message
+    throw new Error(`cannot find the files this pull request changed: ${(error as Error).message}`)
   }
+  const reason = runAllReason(changes)
   if (reason) return { flags: [], note: `every test runs: ${reason}` }
   return {
     flags: changes.filter((change) => !change.deleted).map((change) => `--related=${change.path}`),

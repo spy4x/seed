@@ -29,6 +29,7 @@ import {
 import { roleName } from "./groups-screen.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAppText } from "./i18n.ts"
+import { useSelling } from "./selling.ts"
 import { useSucceeded } from "@spy4x/preact-ui/use-succeeded"
 import { useFreshError } from "@spy4x/preact-ui/use-fresh-error"
 import { useFocusAfterRemoval } from "@spy4x/preact-ui/use-focus-after-removal"
@@ -138,6 +139,7 @@ export function InviteForm(
   }: InviteFormProps,
 ): JSX.Element {
   const t = useAppText()
+  const selling = useSelling()
   const emailInput = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (createError && !createRefusal) emailInput.current?.focus()
@@ -196,7 +198,8 @@ export function InviteForm(
         <Field
           id="invitation-role"
           label={t.t(`GroupInvitations.role`)}
-          hint={memberRoles ? undefined : t.t(`GroupInvitations.viewersOnly`)}
+          // The hint asks for a paid plan, so it is left out where the screens may not sell.
+          hint={memberRoles || !selling ? undefined : t.t(`GroupInvitations.viewersOnly`)}
         >
           <Select
             name="role"

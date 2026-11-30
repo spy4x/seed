@@ -38,6 +38,7 @@ export default {
   "NewsletterForm.email": "البريد الإلكتروني",
   "NewsletterForm.placeholder": "you@example.com",
   "NewsletterForm.submit": "اشترك",
+  "NewsletterForm.honeypot": "اترك هذا الحقل فارغًا",
   "LegalPage.englishOnly": "هذه الصفحة متاحة بالإنجليزية فقط.",
   "LegalPage.updated": "آخر تحديث: {date}",
   "LegalPage.noticeTitle": "نقطة انطلاق، لا استشارة قانونية",
@@ -408,7 +409,7 @@ export default {
   "FeatureExport.nav": "التصدير والاستيراد",
   "FeatureExport.title": "بياناتك ترحل معك",
   "FeatureExport.lead":
-    "صدّر أي مجموعة إلى ملف JSON مفتوح، واستوردها لاحقًا كمجموعة جديدة. لا تُستبدل المجموعة الأصلية أبدًا.",
+    "صدّر أي مجموعة إلى ملف JSON مفتوح واستوردها لاحقًا كمجموعة جديدة، أو نزّلها في جداول بيانات. لا تُستبدل المجموعة الأصلية أبدًا.",
   "FeatureExport.fact1": "المالك يصدّر، وكل من يستطيع إنشاء مجموعة يستطيع الاستيراد",
   "FeatureExport.fact2": "يُفحص الملف كاملًا قبل كتابة أي شيء، ثم يُستورد في خطوة واحدة",
   "FeatureExport.fact3": "تحصل كل ملاحظة وكل وسم على معرّف جديد، فلا يتصادم الاستيراد مع الموجود",
@@ -517,7 +518,7 @@ export default {
   "FeatureTierRuntime.nav": "بيئات التشغيل",
   "FeatureTierRuntime.title": "يعمل على Deno وNode وBun",
   "FeatureTierRuntime.lead":
-    "تعمل الواجهة البرمجية (API) والعامل الخلفي والموقع دون أي تعديل على Deno وNode وBun، ويشغّلها CI على البيئات الثلاث مع كل تغيير. سطر واحد في ملف env، هو APP_RUNTIME، يختار بيئة التشغيل. الشيفرة مبنية على معايير الويب (fetch وRequest وWeb Crypto وWebSocket ووحدات ES)، أما مهام Seed واختباراته فتعمل على Deno، ويثبّته لك npm أو Bun. في أكتوبر 2026 <announced>أعلن</announced> فريق Deno عن عام آخر من الدعم مع إصدارات شهرية لإصلاح الأخطاء والثغرات الأمنية، ينهي بعده تطويره الخاص؛ ويبقى Deno مفتوح المصدر.",
+    "تعمل الواجهة البرمجية (API) والعامل الخلفي والموقع دون أي تعديل على Deno وNode وBun، ويشغّلها CI على البيئات الثلاث مع كل تغيير. سطر واحد في ملف env، هو APP_RUNTIME، يختار بيئة التشغيل. الشيفرة مبنية على معايير الويب (fetch وRequest وWeb Crypto وWebSocket ووحدات ES)، أما مهام Seed واختباراته فتعمل على Deno، ويثبّته لك npm أو Bun. في أكتوبر 2026 <announced>أعلن</announced> فريق Deno عن عام آخر من الدعم مع إصدارات شهرية لإصلاح الأخطاء والثغرات الأمنية، يتوقف بعده عن تطويره؛ ويبقى Deno مفتوح المصدر.",
   "FeatureTierRuntime.pick": "كيف تختار بيئة التشغيل",
   "FeatureTierOperations.eyebrow": "التشغيل",
   "FeatureTierOperations.title": "شغّله، وراقبه، وادعم مستخدميه",
@@ -642,6 +643,13 @@ export default {
     "يفتح Ctrl+K لوحة الأوامر. بحث فيه خطأ إملائي، وبحث بالسيريلية، وبحث بتخطيط لوحة مفاتيح خاطئ، كلها تجد الإجراء نفسه الذي يُنفَّذ بعدها.",
   "Loops.shortcutsCaption":
     "اضغط Ctrl+K (‏⌘K على Mac). يتسامح البحث مع الأخطاء الإملائية والسيريلية وتخطيط لوحة المفاتيح الخاطئ.",
+  "Loops.speedName": "شاشات فورية",
+  "Loops.speedTitle":
+    "النقرات نفسها في نافذتين. على اليسار تطبيق معتاد يعرض مؤشر تحميل قبل فتح كل ملاحظة، وعلى اليمين يفتح Seed كل ملاحظة فورًا.",
+  "Loops.speedCaption":
+    "النقرات نفسها في النافذتين. التطبيق المعتاد ينتظر الخادم في كل مرة، أما Seed فيفتح الملاحظات من النسخة المحفوظة على الجهاز.",
+  "Loops.speedUsualLabel": "تطبيق معتاد",
+  "Loops.speedSeedLabel": "Seed",
   "Outbox.change": "التغيير",
   "Outbox.changeNote": "ملاحظة، عضو",
   "Outbox.event": "حدثه",

@@ -10,6 +10,7 @@ import type { EmailMessage } from "@spy4x/email/message"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import {
   AuthAuditEventType,
   DEFAULT_PREFERENCES,
@@ -34,6 +35,10 @@ import { MAILED_CODE_DEAD, MAILED_CODE_WRONG } from "../../apps/api/routes/auth-
 import { PASSWORD_RESET_REFUSED } from "../../apps/api/routes/auth-password-reset.ts"
 import { SIGN_IN_CODE_UNCONFIRMED } from "../../apps/api/routes/auth-sign-in-codes.ts"
 import { createAuthRoute } from "../../apps/api/routes/auth.ts"
+import {
+  createPasswordFingerprint,
+  createSignInDevice,
+} from "../../apps/api/services/sign-in-device.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import type { AuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
@@ -104,6 +109,7 @@ const openLimits: AuthRateLimits = {
   signInCode: allowed,
   emailChangeByUser: allowed,
   emailChangeByAddress: allowed,
+  deviceSignIn: allowed,
 }
 const openLockout = {
   begin: () => Promise.resolve(0),
@@ -203,6 +209,11 @@ async function withFixture(
         rateLimits: openLimits,
         totpFailures: openLockout,
         passwordFailures: openLockout,
+        signInDevice: createSignInDevice({
+          cookieSecret: COOKIE_SECRET,
+          secureCookie: false,
+          passwordFingerprint: createPasswordFingerprint(sql),
+        }),
         emailCodeFailures: openLockout,
         requestEmailCode: () => Promise.resolve(),
       }),
@@ -266,13 +277,21 @@ async function withFixture(
       browser,
       mailedCode,
       async codeFor(browser, email, next, language) {
-        const asked = await browser.call("POST", "/auth/code", { email, next, language })
+        const asked = await browser.call("POST", "/auth/code", {
+          email,
+          next,
+          language,
+          [HONEYPOT_FIELD_NAME]: "",
+        })
         expect(asked.status).toBe(200)
         return await mailedCode(email)
       },
       async resetCodeFor(browser, email) {
         const before = sender.sent.length
-        const asked = await browser.call("POST", "/auth/password/forgot", { email })
+        const asked = await browser.call("POST", "/auth/password/forgot", {
+          email,
+          [HONEYPOT_FIELD_NAME]: "",
+        })
         expect(asked.status).toBe(200)
         await processor.drainOnce()
         if (sender.sent.length === before) return null
@@ -346,11 +365,17 @@ Deno.test("the code cookies are HttpOnly, SameSite=Lax and sent only to their ow
       return line.split(";").slice(1).map((part) => part.trim().toLowerCase()).sort()
     }
 
-    await browser.call("POST", "/auth/code", { email: "ann@example.com" })
+    await browser.call("POST", "/auth/code", {
+      email: "ann@example.com",
+      [HONEYPOT_FIELD_NAME]: "",
+    })
     expect(cookieOf("sign_in_code")).toEqual(
       ["httponly", "max-age=600", "path=/api/auth/code", "samesite=lax"],
     )
-    await browser.call("POST", "/auth/password/forgot", { email: "ann@example.com" })
+    await browser.call("POST", "/auth/password/forgot", {
+      email: "ann@example.com",
+      [HONEYPOT_FIELD_NAME]: "",
+    })
     expect(cookieOf("password_reset")).toEqual(
       ["httponly", "max-age=600", "path=/api/auth/password/reset", "samesite=lax"],
     )
@@ -872,7 +897,12 @@ async function invitationFor(fixture: Fixture, email: string | null): Promise<st
 
 /** Asks for a password sign-up of `email` from `browser`, carrying `invitation` when given. */
 function askSignUp(browser: Browser, email: string, invitation?: string) {
-  return browser.call("POST", "/auth/password/sign-up", { email, password: PASSWORD, invitation })
+  return browser.call("POST", "/auth/password/sign-up", {
+    email,
+    password: PASSWORD,
+    invitation,
+    [HONEYPOT_FIELD_NAME]: "",
+  })
 }
 
 /** How often the one invitation was used, and how many people its group has, its owner included. */

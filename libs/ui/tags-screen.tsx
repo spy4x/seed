@@ -35,6 +35,11 @@ export interface TagsScreenProps {
   navigate?: Navigate
   /** Drawn right under the page header, in every state of the page: the app's offline status. */
   intro?: ComponentChildren
+  /**
+   * Whether the notes example is on (`SPA_NOTES`); left out, it is. Off, no row shows its note
+   * count or links to its notes, and no text names notes.
+   */
+  notes?: boolean
 }
 
 /**
@@ -45,6 +50,7 @@ export interface TagsScreenProps {
  */
 export function TagsScreen(props: TagsScreenProps): JSX.Element {
   const { group, tags, navigate } = props
+  const notes = props.notes !== false
   const t = useAppText()
   const [deleting, setDeleting] = useState<TagRow | null>(null)
   const [focusAfter, setFocusAfter] = useState<{ id: string; index: number } | null>(null)
@@ -101,7 +107,9 @@ export function TagsScreen(props: TagsScreenProps): JSX.Element {
           ? (
             <ListEmpty
               title={props.loading ? t.t(`Tags.loading`) : t.t(`Tags.empty`)}
-              description={props.loading || !canWrite ? undefined : t.t(`Tags.emptyHint`)}
+              description={props.loading || !canWrite
+                ? undefined
+                : t.t(notes ? `Tags.emptyHint` : `Tags.emptyHintPlain`)}
               action={!props.loading && canWrite && (
                 <Button href={TAG_PATHS.new} navigate={navigate} data-e2e="tag-new-empty">
                   {t.t(`Tags.new`)}
@@ -132,7 +140,7 @@ export function TagsScreen(props: TagsScreenProps): JSX.Element {
                       )
                       : <TagBadge tag={tag} />}
                   </div>
-                  {tag.noteCount !== undefined && (
+                  {notes && tag.noteCount !== undefined && (
                     tag.noteCount === 0
                       ? (
                         <span class="shrink-0 text-sm text-muted" data-e2e="tag-note-count">
@@ -185,7 +193,7 @@ export function TagsScreen(props: TagsScreenProps): JSX.Element {
           title={
             <Isolated message={(name) => t.t(`Tags.deleteTitle`, { name })} value={deleting.name} />
           }
-          message={tagDeleteMessage(t, deleting.noteCount)}
+          message={tagDeleteMessage(t, deleting.noteCount, notes)}
           confirmLabel={t.t(`Tags.deleteTag`)}
           cancelLabel={t.t(`Tags.cancel`)}
           tone="danger"

@@ -12,7 +12,13 @@ import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import { useSucceeded } from "@spy4x/preact-ui/use-succeeded"
 import { createFormatters, regionHourCycle } from "@spy4x/time/format"
-import { type LocaleOption, localeOptions } from "@spy4x/time/locale"
+import { Select } from "@spy4x/preact-ui/input"
+import {
+  localeFirstWeekday,
+  type LocaleOption,
+  localeOptions,
+  weekdayLabels,
+} from "@spy4x/time/locale"
 import { zoneCity, zoneLabel, zoneOffsetLabel } from "@spy4x/time/tz"
 import type { AdminUserPreferences, Preferences, ThemePreference } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
@@ -25,7 +31,10 @@ import { useAdminText, useAppText } from "./i18n.ts"
 import { matching, TimeZonePicker } from "./time-zone-picker.tsx"
 
 /** The fields "Language and region" edits; the theme is under Appearance. */
-export type RegionPreferences = Pick<Preferences, "locale" | "timeZone" | "hourCycle">
+export type RegionPreferences = Pick<
+  Preferences,
+  "locale" | "timeZone" | "hourCycle" | "firstDay"
+>
 
 /** A device's own region format and zone: what "Automatic" resolves to. */
 export interface DeviceRegion {
@@ -136,6 +145,23 @@ function clockLabel(t: Translator<string>, cycle: "h12" | "h23"): string {
   return t.t(cycle === `h12` ? `Preferences.clock12` : `Preferences.clock24`)
 }
 
+/** The days a week can start on, `1` = Monday … `7` = Sunday, as the record stores them. */
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const
+
+/**
+ * Weekday `day` (`1` = Monday … `7` = Sunday) as `Intl` writes it in `language`: `Sunday`, or
+ * `dimanche` in French. `weekdayLabels` starts on the language's own first day, hence the shift.
+ */
+function weekdayName(language: string, day: number): string {
+  return weekdayLabels(language)[(day - localeFirstWeekday(language) + 7) % 7].long
+}
+
+/** {@link weekdayName} as a choice or a value on its own: capitalised, `Dimanche`. */
+function weekdayTitle(language: string, day: number): string {
+  const name = weekdayName(language, day)
+  return name.charAt(0).toLocaleUpperCase(language) + name.slice(1)
+}
+
 /** A theme as its choice reads: `System (dark on this device)`, `Light` or `Dark`. */
 export function themeValue(
   t: Translator<string>,
@@ -157,11 +183,12 @@ interface RegionItem {
 const CLOCKS = [`format`, `h12`, `h23`] as const
 
 /**
- * The profile's "Language and region" section: the region format, the time zone and the
- * clock, which follow the person to every device. One form, with no Save button: each change is
- * saved as it is made, on the version it was made on, so a change another device saved meanwhile
- * is refused and the form then shows the values that won. A line above the form shows a date and
- * time in the person's settings, and a person whose device is in another zone is offered it.
+ * The profile's "Language and region" section: the region format, the time zone, the clock and
+ * the first day of the week, which follow the person to every device. One form, with no Save
+ * button: each change is saved as it is made, on the version it was made on, so a change another
+ * device saved meanwhile is refused and the form then shows the values that won. A line above the
+ * form shows a date and time in the person's settings, and a person whose device is in another
+ * zone is offered it.
  */
 export function RegionSection(props: PreferencesProps): JSX.Element {
   const { value, version, device, conflict, otherZone, pending, error, now, onSave } = props
@@ -307,6 +334,25 @@ export function RegionSection(props: PreferencesProps): JSX.Element {
           value={shown.hourCycle ?? `format`}
           onChange={(next) => save({ hourCycle: next === `h12` || next === `h23` ? next : null })}
         />
+        <Field id="preferences-first-day" label={t.t(`Preferences.firstDay`)}>
+          <Select
+            data-e2e="preferences-first-day"
+            value={String(shown.firstDay ?? `format`)}
+            options={[
+              {
+                value: `format`,
+                label: t.t(`Preferences.firstDayFromFormat`, {
+                  day: weekdayName(language, localeFirstWeekday(shown.locale ?? device.locale)),
+                }),
+              },
+              ...WEEKDAYS.map((day) => ({ value: day, label: weekdayTitle(language, day) })),
+            ]}
+            onChange={(event) => {
+              const next = event.currentTarget.value
+              save({ firstDay: next === `format` ? null : Number(next) })
+            }}
+          />
+        </Field>
         <ErrorState message={error && t.t(FAILURE_KEYS[error])} />
         {/* Always in the page, so a screen reader hears the word when it appears. */}
         <p role="status" class="min-h-5 text-sm text-muted" data-e2e="preferences-saved">
@@ -388,7 +434,12 @@ function OtherZone(
 }
 
 function pick(value: Preferences): RegionPreferences {
-  return { locale: value.locale, timeZone: value.timeZone, hourCycle: value.hourCycle }
+  return {
+    locale: value.locale,
+    timeZone: value.timeZone,
+    hourCycle: value.hourCycle,
+    firstDay: value.firstDay,
+  }
 }
 
 /**
@@ -457,6 +508,13 @@ export function AdminPreferencesGroup(
           value={value.hourCycle === null ? t.t(`AdminPreferences.clockFromFormat`) : t.t(
             value.hourCycle === `h12` ? `AdminPreferences.clock12` : `AdminPreferences.clock24`,
           )}
+        />
+        <SettingRow
+          label={t.t(`AdminPreferences.firstDay`)}
+          dataE2E="admin-user-preferences-first-day"
+          value={value.firstDay === null
+            ? t.t(`AdminPreferences.firstDayFromFormat`)
+            : weekdayTitle(t.language, value.firstDay)}
         />
         <SettingRow
           label={t.t(`AdminPreferences.changed`)}

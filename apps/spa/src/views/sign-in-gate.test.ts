@@ -32,11 +32,12 @@ describe("where a visit goes before sign-in is finished", () => {
     expect(signInRedirect("/notifications", "", signedOut)).toBe("/sign-in?next=%2Fnotifications")
   })
 
-  it("leaves a notes, tags or new token address alone with the notes off, so it shows not-found", () => {
-    for (const path of ["/notes", "/notes/abc", "/tags", "/tags/t1", "/tokens/new"]) {
+  it("leaves a notes or new token address alone with the notes off, and sends a tags address to sign-in", () => {
+    for (const path of ["/notes", "/notes/abc", "/tokens/new"]) {
       expect(signInRedirect(path, "", signedOut, false), path).toBe(null)
     }
     expect(signInRedirect("/groups", "", signedOut, false)).toBe("/sign-in?next=%2Fgroups")
+    expect(signInRedirect("/tags/t1", "", signedOut, false)).toBe("/sign-in?next=%2Ftags%2Ft1")
   })
 
   it("sends every route that is not open to sign-in, and leaves every open one", () => {

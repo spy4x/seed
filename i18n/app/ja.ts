@@ -7,7 +7,8 @@ export default {
   "AppShell.deleteNote": "このメモを削除",
   "AppShell.deleteTag": "このタグを削除",
   "AppShell.duplicateNote": "このメモを複製",
-  "AppShell.exportGroup": "このグループをエクスポート",
+  "AppShell.exportGroup": "このグループをJSONでエクスポート",
+  "AppShell.exportGroupSpreadsheets": "このグループを表計算ファイルでエクスポート",
   "AppShell.leaveGroup": "このグループを退出",
   "AppShell.moveNote": "このメモを別のグループに移動",
   "AppShell.transferGroup": "このグループのオーナー権限を譲渡",
@@ -177,7 +178,10 @@ export default {
   "GroupEditor.onlyGroup": "唯一のグループです",
   "GroupEditor.switch": "このグループに切り替える",
   "GroupEditor.transfer": "オーナー権限を譲渡",
-  "GroupEditor.export": "グループをエクスポート…",
+  "GroupEditor.export": "JSONでエクスポート",
+  "GroupEditor.exportHint": "再インポートできるのはこれだけです",
+  "GroupEditor.exportSpreadsheets": "表計算ファイルでエクスポート",
+  "GroupEditor.exportSpreadsheetsHint": "表計算アプリや会計士向けのZIP",
   "GroupEditor.exporting": "準備しています…",
   "GroupEditor.offline": "オフラインです",
   "GroupEditor.moveAll": "すべてのデータを移動…",
@@ -312,6 +316,7 @@ export default {
   "Import.file": "ファイル",
   "Import.fileHint":
     "{types} ファイル、{size} MB・{rows} 行まで。1 行目に列名を書くこともできます。",
+  "Import.optionsFirst": "先に上の項目を入力してください。",
   "Import.browse": "ファイルを選択",
   "Import.tooLarge": "{name} は {size} MB を超えています。",
   "Import.wrongType": "{name} は {types} ファイルではありません。",
@@ -338,6 +343,28 @@ export default {
     "other": "ほか{count}件",
   },
   "Import.noValid": "すべての行に問題があります。ファイルを直すか、列を変えてください。",
+  "Import.allSkipped": "すべての行がスキップされるため、何もインポートされません。",
+  "Import.review": "行を確認",
+  "Import.reviewTable": "ファイルの行",
+  "Import.toImport": {
+    "other": "インポート {count} 件",
+  },
+  "Import.skipped": {
+    "other": "スキップ {count} 件",
+  },
+  "Import.filter": "表示する行",
+  "Import.filterAll": "すべて",
+  "Import.filterToImport": "インポートする行",
+  "Import.filterSkipped": "スキップ",
+  "Import.reviewNone": "該当する行はありません。",
+  "Import.status": "状態",
+  "Import.willImport": "インポートされます",
+  "Import.keep": "それでもインポート",
+  "Import.keepLine": "{line} 行目をそれでもインポート",
+  "Import.choiceLine": "{field}（{line} 行目）",
+  "Import.showMore": {
+    "other": "さらに {count} 件表示",
+  },
   "Import.committing": "インポート中…",
   "Import.leave": "このページを離れても、インポートは続きます。",
   "Import.leftOut": {
@@ -1261,6 +1288,8 @@ export default {
   "Preferences.clockFromFormat": "表示形式に合わせる（{clock}）",
   "Preferences.clock12": "12時間制",
   "Preferences.clock24": "24時間制",
+  "Preferences.firstDay": "週の始まり",
+  "Preferences.firstDayFromFormat": "表示形式に合わせる（{day}）",
   "Preferences.deviceZone": "このデバイスは{city}時間（{offset}）に設定されています。",
   "Preferences.useZone": "{city}時間を使う",
   "Preferences.keepZone": "{city}時間のままにする",
@@ -1282,6 +1311,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "メンバーが1人増えるごとに年額{price}が加算されるため、あと1人加わるとグループの料金は{now}から{next}になります。今の期間の残りの差額は、次回の請求書で請求されます。",
   "SeatPriceConfirm.accept": "参加者が増えるごとに料金が上がることに同意します",
+  "SeatPriceConfirm.notInApp":
+    "このグループはメンバーが増えるごとに請求額が上がるため、このアプリからは招待できません。",
   "ProfileAccount.name": "名前",
   "ProfileAccount.notSet": "未設定",
   "ProfileAccount.editName": "<hidden>名前を</hidden>編集",
@@ -1371,6 +1402,8 @@ export default {
     "このデバイスを追加できませんでした。ブラウザでこのサイトの通知を許可してから、もう一度お試しください。",
   "ProfileScreen.pushRemoveFailed":
     "このデバイスを削除できませんでした。接続を確認して、もう一度お試しください。",
+  "ProfileScreen.pushUnavailable":
+    "現在このデバイスを追加できません。しばらくしてから、もう一度お試しください。",
   "ProfileScreen.account": "アカウント",
   "ProfileScreen.accountText": "写真、名前、メールアドレス、データのコピー。",
   "ProfileScreen.security": "ログインとセキュリティ",
@@ -1625,7 +1658,7 @@ export default {
   "SignedInDevices.lastActive": "最終アクティブ<when></when>",
   "SignedInDevices.ip": "<label>IPアドレス</label> <ip>{ip}</ip>",
   "Search.search": "検索",
-  "Search.placeholder": "検索またはコマンドを実行",
+  "Search.placeholder": "検索またはコマンド",
   "Search.close": "検索を閉じる",
   "Search.loading": "検索しています…",
   "Search.error": "検索できませんでした。検索語を変えてもう一度お試しください。",
@@ -1654,6 +1687,8 @@ export default {
   "Search.importNotes": "メモをインポート",
   "Search.newGroup": "新しいグループ",
   "Search.withText": "{label}：「{text}」",
+  "Search.commands": "コマンド",
+  "Search.themeRow": "テーマ → {theme}",
   "Search.openOverview": "概要を開く",
   "Search.openNotifications": "通知を開く",
   "Search.openProfile": "プロフィールを開く",
@@ -1666,6 +1701,7 @@ export default {
   "Shortcuts.goTo": "移動",
   "Shortcuts.newNote": "新しいメモで",
   "Shortcuts.page": "このページ",
+  "Shortcuts.commands": "コマンドパレットのコマンド",
   "Shortcuts.show": "キーボードショートカットを表示",
   "Shortcuts.close": "ダイアログやメニューを閉じる",
   "Shortcuts.switchLabel": "1キーショートカット",
@@ -1723,6 +1759,7 @@ export default {
   "TagParts.deleteNone": "このタグが付いたメモはありません。",
   "TagParts.deleteUnknown":
     "このタグが付いたすべてのメモからタグが外れます。メモはそのまま残ります。",
+  "TagParts.deletePlain": "このタグが付いているすべての項目からタグが外れます。",
   "TagParts.deleteCount": {
     "other": "メモ{count}件からタグが外れます。メモはそのまま残ります。",
   },
@@ -1735,6 +1772,7 @@ export default {
   "Tags.loading": "タグを読み込んでいます…",
   "Tags.empty": "まだタグがありません",
   "Tags.emptyHint": "メモにタグを付けておくと、あとで見つけやすくなります。",
+  "Tags.emptyHintPlain": "タグを作っておくと、あとで見つけやすくなります。",
   "Tags.edit": "{name}を編集",
   "Tags.showNotes": {
     "other": "タグ「{name}」が付いたメモ{count}件を表示",
@@ -1770,7 +1808,7 @@ export default {
   },
   "TelegramBot.stale": {
     "other":
-      "このボタンはもう使えません。すでに使用された、新しいボタンに置き換えられた、発行から{count}分以上経った、アカウントのパスワードがリセットまたは変更された、またはアカウントが削除またはブロックされた可能性があります。このチャットを連携するには、アプリで新しいコードを作成してください。",
+      "このボタンはもう使えません。すでに使用されたか、新しいボタンに置き換えられたか、発行から{count}分以上経ったか、アカウントのパスワードがリセットまたは変更されたか、アカウントが削除またはブロックされた可能性があります。このチャットを連携するには、アプリで新しいコードを作成してください。",
   },
   "TelegramBot.privateOnly": "それは個別チャットで送ってください。",
   "TelegramBot.codeSpent":
@@ -1928,6 +1966,7 @@ export default {
   "AuthScreen.waitingDevice": "デバイスの応答を待っています…",
   "AuthScreen.passkey": "パスキーでログイン",
   "AuthScreen.continueWith": "{provider}で続行",
+  "Honeypot.label": "この欄は空欄のままにしてください",
   "ConfirmSignUpScreen.failed": "アカウントを作成できませんでした",
   "ConfirmSignUpScreen.title": "新しいアカウントを作成しますか？",
   "ConfirmSignUpScreen.goneTitle": "確認するものはありません",
