@@ -887,7 +887,7 @@ export default {
   "AdminBlogEditor.settings": "Ajustes de la entrada",
   "AdminBlogEditor.slug": "Slug",
   "AdminBlogEditor.slugLocked":
-    "Queda fijo al publicar. Para cambiarlo, usa «Cambiar URL…»; los enlaces antiguos redirigirán a la nueva.",
+    "Queda fijo al publicar. Para cambiarlo, usa «Cambiar URL…»; los enlaces antiguos redirigirán a la nueva URL.",
   "AdminBlogEditor.slugHint":
     "La URL de la entrada: <path>{path}</path>. Minúsculas, números y guiones.",
   "AdminBlogEditor.slugHintEmpty": "Se rellena a partir del título. Minúsculas, números y guiones.",

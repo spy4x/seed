@@ -836,7 +836,7 @@ export default {
   "AdminBlogEditor.settings": "Post settings",
   "AdminBlogEditor.slug": "Slug",
   "AdminBlogEditor.slugLocked":
-    "Locked once published. Use Change URL… to change it; old links redirect to the new one.",
+    "Locked once published. Use Change URL… to change it; old links redirect to the new URL.",
   "AdminBlogEditor.slugHint":
     "The post's URL: <path>{path}</path>. Lowercase letters, digits and hyphens.",
   "AdminBlogEditor.slugHintEmpty":

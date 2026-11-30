@@ -824,7 +824,7 @@ describe("the blog editor", () => {
       "Links to /de/blog/jobs-explained keep working: they redirect to the new URL.",
     )
     expect(document.body.textContent).toContain(
-      "Locked once published. Use Change URL… to change it; old links redirect to the new one.",
+      "Locked once published. Use Change URL… to change it; old links redirect to the new URL.",
     )
     // Old links redirect, so nothing is lost: the dialog is not drawn as a destructive one.
     expect(button("Change URL").className).not.toContain("danger")

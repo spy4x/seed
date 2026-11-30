@@ -882,7 +882,7 @@ export default {
   "AdminBlogEditor.settings": "Configurações do post",
   "AdminBlogEditor.slug": "Slug",
   "AdminBlogEditor.slugLocked":
-    "Fica travado depois de publicado. Para mudar, use Mudar URL…; links antigos redirecionam para a nova.",
+    "Fica travado depois de publicado. Para mudar, use Mudar URL…; links antigos redirecionam para a nova URL.",
   "AdminBlogEditor.slugHint":
     "A URL do post: <path>{path}</path>. Letras minúsculas, números e hifens.",
   "AdminBlogEditor.slugHintEmpty":
