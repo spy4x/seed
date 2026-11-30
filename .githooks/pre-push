@@ -80,8 +80,8 @@ fi
 
 # CI installs with a frozen lockfile before its check, so a stale deno.lock fails there first.
 if ! deno install --frozen; then
-  echo "Push refused: deno.lock is out of date. Run the task that needs the new dependency" \
-    "once with network access, then commit deno.lock." >&2
+  echo "Push refused: deno install --frozen failed, usually because deno.lock is out of date." \
+    "Run the task that needs the new dependency once with network access, then commit deno.lock." >&2
   exit 1
 fi
 
