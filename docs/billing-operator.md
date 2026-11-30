@@ -42,9 +42,9 @@ active or past-due subscription can get it.
   `ROLE_INSUFFICIENT`, and a person outside the group gets 404.
 - A group whose subscription is not cancelled cannot open a second checkout: 409
   `ALREADY_SUBSCRIBED`. That holds even when the subscription shows as Free (paused or incomplete).
-  The owner changes or cancels it in the portal. A subscription on a price not in the catalog is
-  never stored, so it does not block a second checkout until the price is added and its event
-  resent.
+  The owner changes or cancels it in the portal. So does a group's first subscription on a price
+  not in the catalog: it is stored with no plan and shows as Free to the group and as "Unknown
+  plan" in the admin panel, until the price is added and its event resent.
 - A group with a live subscription cannot be deleted: 409 `GROUP_SUBSCRIBED`. The owner cancels in
   the portal first, and the settings page says so.
 

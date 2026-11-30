@@ -65,6 +65,15 @@ const PAYING_STATUSES: readonly SubscriptionStatus[] = [
 ]
 
 /**
+ * The statuses that give a group its subscription's plan: paying ones, and past due for its grace
+ * period.
+ */
+const PLAN_GRANTING_STATUSES: readonly SubscriptionStatus[] = [
+  ...PAYING_STATUSES,
+  SubscriptionStatus.PastDue,
+]
+
+/**
  * Billing in Postgres: each group's subscription and customer, and every webhook event already
  * handled. It checks no role; the handlers decide who may call it, and the webhook is trusted only
  * after its signature passes.
@@ -194,14 +203,19 @@ export class PostgresBillingRepository implements BillingRepository {
    * earlier event stored. An event that names no group of this app is stored and ignored.
    *
    * The stored period is the one of the price the provider reports (`subscription.period`), never
-   * anything a checkout asked for. An event whose subscription bills a price no plan maps to changes
-   * nothing and is not stored (`unknown_price`): its period cannot be known, and a paid plan is never
-   * granted, kept or taken away on a price the app does not sell. Once the price is in the settings,
-   * the provider's resend of the same event applies.
+   * anything a checkout asked for. A subscription on a price no plan maps to never gets a paid plan:
+   * one that has ended or does not pay (canceled, incomplete, paused) is applied with no plan, so a
+   * group whose operator replaced the price still loses the plan its owner stopped paying for. One
+   * that would grant a plan (trialing, active, past due) is {@link holdUnknownPrice held} instead.
    */
   async applyEvent(event: BillingEvent): Promise<BillingApplyOutcome> {
-    // Not stored, so the provider's resend applies once the price is in the settings.
-    if (isSubscriptionEvent(event) && event.subscription.planId === null) return "unknown_price"
+    if (
+      isSubscriptionEvent(event) && event.subscription.planId === null &&
+      PLAN_GRANTING_STATUSES.includes(event.subscription.status)
+    ) {
+      await this.holdUnknownPrice(event)
+      return "unknown_price"
+    }
     return await this.sql.begin(async (transaction: postgres.TransactionSql) => {
       const stored = await transaction`
         INSERT INTO billing_events (id, event_type) VALUES (${event.id}, ${event.type})
@@ -313,19 +327,7 @@ export class PostgresBillingRepository implements BillingRepository {
         return "stale"
       }
 
-      // One customer pays for one group. A customer another group already holds stays with it, so
-      // an event naming it is still applied instead of failing on the unique index forever. A
-      // handed-over customer written back here stays handed over: `customerOf` reads through
-      // `billing_handed_over_customers`.
-      await transaction`
-        INSERT INTO billing_customers (group_id, provider_customer_id)
-        SELECT ${group.id}, ${subscription.customerId}
-        WHERE NOT EXISTS (
-          SELECT 1 FROM billing_customers
-          WHERE provider_customer_id = ${subscription.customerId} AND group_id <> ${group.id}
-        )
-        ON CONFLICT (group_id) DO UPDATE SET provider_customer_id = EXCLUDED.provider_customer_id
-      `
+      await storeCustomer(transaction, group.id, subscription.customerId)
       await scheduleNotices(transaction, group.id, event.occurredAt, before, subscription)
       // A per-member subscription that bills another count than the group has, such as a checkout
       // started before someone joined, is corrected by the worker.
@@ -356,6 +358,80 @@ export class PostgresBillingRepository implements BillingRepository {
       return "applied"
     })
   }
+
+  /**
+   * An event that would grant a plan on a price no plan maps to changes no plan, and its id is not
+   * stored, so the provider's resend applies once the price is in the settings. A group that holds
+   * no subscription yet still gets this one stored with no plan, which shows as the free plan: its
+   * owner already pays, so a second checkout is refused (`ALREADY_SUBSCRIBED`) instead of charging
+   * twice. A group that holds one keeps it as it is.
+   */
+  private async holdUnknownPrice(event: SubscriptionEvent): Promise<void> {
+    await this.sql.begin(async (transaction: postgres.TransactionSql) => {
+      const group = await findGroup(transaction, event)
+      if (!group) return
+      const subscription = event.subscription
+      const pastDue = subscription.status === SubscriptionStatus.PastDue
+      const written = await transaction`
+        INSERT INTO subscriptions (
+          group_id,
+          provider_subscription_id,
+          plan_id,
+          status,
+          current_period_end,
+          cancel_at_period_end,
+          provider_event_at,
+          provider_event_rank,
+          past_due_since,
+          trial_end,
+          quantity,
+          ever_active,
+          provider_customer_id,
+          billing_period
+        ) VALUES (
+          ${group.id},
+          ${subscription.id},
+          NULL,
+          ${subscription.status},
+          ${subscription.currentPeriodEnd},
+          ${subscription.cancelAtPeriodEnd},
+          ${event.occurredAt},
+          ${EVENT_RANK[event.type]},
+          ${pastDue ? event.occurredAt : null},
+          ${subscription.trialEnd},
+          ${subscription.quantity},
+          ${subscription.status === SubscriptionStatus.Active},
+          ${subscription.customerId},
+          NULL
+        )
+        ON CONFLICT (group_id) DO NOTHING
+        RETURNING group_id
+      `
+      if (written.length > 0) await storeCustomer(transaction, group.id, subscription.customerId)
+    })
+  }
+}
+
+/**
+ * Stores the customer that pays for the group. One customer pays for one group: a customer another
+ * group already holds stays with it, so an event naming it is still applied instead of failing on
+ * the unique index forever. A handed-over customer written back here stays handed over:
+ * `customerOf` reads through `billing_handed_over_customers`.
+ */
+async function storeCustomer(
+  sql: postgres.Sql,
+  groupId: string,
+  customerId: string,
+): Promise<void> {
+  await sql`
+    INSERT INTO billing_customers (group_id, provider_customer_id)
+    SELECT ${groupId}, ${customerId}
+    WHERE NOT EXISTS (
+      SELECT 1 FROM billing_customers
+      WHERE provider_customer_id = ${customerId} AND group_id <> ${groupId}
+    )
+    ON CONFLICT (group_id) DO UPDATE SET provider_customer_id = EXCLUDED.provider_customer_id
+  `
 }
 
 /**
