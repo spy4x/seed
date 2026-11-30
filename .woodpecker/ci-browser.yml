@@ -1,6 +1,6 @@
 # The browser steps of continuous integration: `browser`, `lighthouse`, `e2e-smoke` and the
 # nightly `e2e-full`, split out of ci.yml so they run at the same time as its steps, each workflow
-# in its own checkout with its own services (https://github.com/spy4x/ringmaster/issues/297).
+# in its own checkout with its own services (https://github.com/spy4x/ringmaster-prototype/issues/297).
 # Runs on every pull request, every release tag `v<digit>*` (release.yml waits for it) and the
 # nightly cron run on `main` (docs/woodpecker-ci-setup.md, "The nightly run"). A push to `main`
 # runs no browser step, so it does not create this workflow, and a deploy on a push (deploy.yml.example) waits for

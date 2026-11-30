@@ -18,7 +18,7 @@ async function pick(page: Page, hook: string): Promise<void> {
  * screens read the other, so dates keep the device's format (spy4x/preact-components#785). The dev
  * server loads modules in another order and can hide it, so this runs against the production build.
  */
-test("a region format and clock saved on the profile write the dates of the built app", async ({ page, request, baseURL }) => {
+test("a region format, clock and first day saved on the profile reach the server and write the dates of the built app", async ({ page, request, baseURL }) => {
   const email = `e2e-spa-format-${uuidV7().slice(-8)}@example.com`
   const password = "Passw0rd!"
   const headers = { origin: new URL(baseURL!).origin, "sec-fetch-site": "same-origin" }
@@ -49,8 +49,12 @@ test("a region format and clock saved on the profile write the dates of the buil
     await page.getByRole("combobox", { name: "Formats" }).fill("German (Germany)")
     await page.getByRole("option", { name: /German \(Germany\)/ }).click()
     await pick(page, "preferences-clock-h12")
-    // The screen shows a change before the server has it, and the clock is sent only once the
-    // format's save is answered: leave the page only when the server holds both.
+    const firstDay = page.getByLabel("First day of the week")
+    await expect(firstDay.locator("option").first()).toHaveText("From format (Monday)")
+    await firstDay.selectOption("7")
+    await expect(firstDay).toHaveValue("7")
+    // The screen shows a change before the server has it, and each change is sent only once the
+    // one before is answered: leave the page only when the server holds all three.
     const { id: userId } = await (await page.request.get("/api/auth/me")).json()
     await expect.poll(async () => {
       const stored = await page.request.post("/api/call/preferences.get", {
@@ -58,7 +62,7 @@ test("a region format and clock saved on the profile write the dates of the buil
         data: "null",
       })
       return (await stored.json()).result?.value
-    }).toMatchObject({ locale: "de-DE", hourCycle: "h12" })
+    }).toMatchObject({ locale: "de-DE", hourCycle: "h12", firstDay: 7 })
 
     // The example on the profile and every exact time of a note's row on another screen (when it
     // changed and when it was made) are German with a 12-hour clock.

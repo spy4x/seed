@@ -20,7 +20,7 @@ const CITATION = /\(#\d+\)/
 
 /** Build output, dependencies, reports and the applied migrations, by name or exact path. */
 const SKIPPED =
-  /(^|\/)(node_modules|dist|\.vite|report|results|playwright-report)$|^libs\/server\/db\/migrations$/
+  /(^|\/)(node_modules|dist|build|\.gradle|\.vite|report|results|playwright-report)$|^libs\/server\/db\/migrations$/
 const PARSED = /\.(ts|tsx|mts|js|jsx|mjs)$/
 const LINE_CHECKED = /\.(sql|html|json|jsonc|txt|sh|yml|yaml|css|toml)$|(^|\/)dockerfile[^/]*$/i
 /** Where a comment starts on a line of a non-TypeScript file. */

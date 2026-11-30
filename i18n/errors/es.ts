@@ -173,6 +173,7 @@ export default {
   "Reason.NO_SUBSCRIPTION": "Este grupo no tiene suscripción.",
   "Reason.ORDER_STALE":
     "La lista cambió después de cargar esta página. Recarga y vuelve a intentarlo.",
+  "Reason.PARTS_MISSING": "Faltan algunas partes de esta subida. Envíalas y vuelve a intentarlo.",
   "Reason.PASSWORD_INVALID": "La contraseña no es correcta. Vuelve a intentarlo.",
   "Reason.PASSWORD_LOCKED":
     "Demasiadas contraseñas incorrectas. Espera un rato y vuelve a intentarlo.",
@@ -206,6 +207,7 @@ export default {
   "Reason.TAG_LIMIT_REACHED": "Este grupo no admite más etiquetas. Elimina una primero.",
   "Reason.TAG_NAME_TAKEN": "Ya existe una etiqueta con este nombre.",
   "Reason.TAG_NOT_FOUND": "Esta etiqueta ya no existe.",
+  "Reason.TOKEN_ALREADY_REVOKED": "Este token ya estaba revocado.",
   "Reason.TOKEN_INVALID": "Falta el token, o se revocó o caducó.",
   "Reason.TOKEN_NOT_FOUND": "Este token ya no existe.",
   "Reason.TOKEN_SCOPE": "Este token no tiene permiso para hacer esto.",

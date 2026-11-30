@@ -238,6 +238,7 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
         // A reset is account recovery: a token minted with a stolen session goes too, as
         // it does on a password change.
         await tx.apiTokens.revoke({ userId: user.id }, "password-reset")
+        await tx.blogUploadTokens.revokeAllOf(user.id, "password-reset")
         // Every browser that switched the account's notifications on stops getting them,
         // whoever it belongs to: the owner switches them on again where they want them.
         await tx.pushTokens.removeAllOf(user.id)

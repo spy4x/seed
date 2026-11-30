@@ -2,7 +2,7 @@
 
 ## Overview
 
-The pipeline is two workflows: `.woodpecker/ci.yml` (`check`, `secrets`, the steps that start the
+The pipeline is two workflows: `.woodpecker/ci.yml` (`install`, `check`, `secrets`, the steps that start the
 stack and the four image steps) and `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`,
 `e2e-smoke`, `e2e-full`). Woodpecker reads every `*.yml` file in the `.woodpecker/` folder at the
 repository root as its own workflow and runs them at the same time, each in its own checkout with
@@ -13,15 +13,15 @@ requires both.
 
 `ci.yml` runs on every pull request, every push to `main`, every release tag `v<digit>*` and the
 nightly run on `main` (below); `ci-browser.yml` on all of them but a push to `main`. A tag
-`ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). A push to `main` runs only `check`, `secrets` and the four image steps: its pull
+`ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). A push to `main` runs only `install`, `check`, `secrets`, the four image steps and `android`: its pull
 request already ran the rest. A push to any other branch runs nothing: open a pull request to run
 the pipeline. This is the one list of CI's steps; other pages link here.
 
 A pull request opened before the split into two workflows reports no `ci/woodpecker/pr/ci-browser`
 until it merges `main`, so it cannot merge before that.
 
-A pull request whose title starts with `[WIP]` runs `.woodpecker/wip.yml` instead: `check` and
-`secrets` only, copies of `ci.yml`'s steps, reported as `ci/woodpecker/pr/wip`. While the pull
+A pull request whose title starts with `[WIP]` runs `.woodpecker/wip.yml` instead: `install`,
+`check` and `secrets` only, copies of `ci.yml`'s steps, reported as `ci/woodpecker/pr/wip`. While the pull
 request changes no file, as with only the empty commit that claims an issue, it runs nothing
 (`on_empty: false`). Removing `[WIP]`
 from the title starts `ci.yml` and `ci-browser.yml` without a new push (Woodpecker's
@@ -36,12 +36,14 @@ is rare and accepted.
 ci.yml (Postgres and Valkey services)       ci-browser.yml (its own Postgres and two Valkeys)
 
 secrets                                     ready
-check ──┬── integration                     browser (build,          e2e-smoke
-        ├── backup-restore                    e2e-mpa, e2e-spa)      (pull request, tag)
-        ├── alert-rules                         └──────────┬───────────┘
-        └── runtimes                        lighthouse (website changes, nightly, tag)
-image-node, image-bun,                                 │
-image-mpa-node, image-mpa-bun               e2e-full (nightly)
+install ─┬── check                          browser (build,          e2e-smoke
+         ├── integration                      e2e-mpa, e2e-spa)      (pull request, tag)
+         ├── backup-restore                     └──────────┬───────────┘
+         ├── alert-rules                    lighthouse (website changes, nightly, tag)
+         └── runtimes                                  │
+image-node, image-bun,                      e2e-full (nightly)
+image-mpa-node, image-mpa-bun
+android (Android app changes, main)
 ```
 
 `browser` and `e2e-smoke` start together, and `lighthouse` starts when both have ended. A pull
@@ -66,6 +68,14 @@ checkout are therefore commands of one step, `browser` (the reasons are in `ci-b
 step shares the CPU; `ci.yml`'s steps run at the same time in their own workflow, and may share
 the host with it.
 
+- `install` runs `deno install --frozen` once, beside `secrets` and the images, and writes the npm
+  packages into the checkout's `node_modules`. `check`, `integration`, `backup-restore`,
+  `alert-rules` and `runtimes` depend on it alone, so they start together when it ends and none
+  waits for another. Steps that run at the same time share the checkout, so no two of them write
+  the same file: `check` and `integration` each fetch the pull request's target branch into a ref
+  of their own (`INTEGRATION_REFS` in `infra/scripts/test-integration.ts`), `runtimes` works in a
+  copy of the checkout and `backup-restore` in a scratch folder
+  ([#1179](https://github.com/spy4x/seed/issues/1179)).
 - `check` runs `deno task check`: format, lint, type check and unit tests. On a pull request or
   its title edit, the unit tests and `integration` run only the test files whose imports reach a
   file the pull request changes, against the tip of its target branch, and the log says how many
@@ -74,7 +84,7 @@ the host with it.
   `infra/scripts/test.ts`) runs them all. A git failure fails the step, so a broken selection
   shows instead of silently costing a full run. Test groups that read the source tree from disk or
   run a program always run whole. A push to `main`, a tag and the nightly run test everything.
-- `secrets` scans commits for secrets with gitleaks, beside `check`, on every event. A pull request
+- `secrets` scans commits for secrets with gitleaks, beside `install`, on every event. A pull request
   scans its own commits since it left the target branch, so a key added and then removed in the
   same pull request still fails it; every other event scans the whole history. The log
   shows each finding with its value redacted. Run it locally with `gitleaks git . --redact` (every
@@ -113,8 +123,12 @@ the host with it.
   a pull request only when it changes what decides whether an image builds: the four Dockerfiles,
   `.dockerignore`, `deno.jsonc`, `deno.lock` and `ci.yml` (`image_when` under `variables` in
   `ci.yml`). A source change that breaks a bundle is caught by the push to `main` after the merge
-  ([ringmaster#296](https://github.com/spy4x/ringmaster/issues/296)), to save CPU on the shared CI
+  ([ringmaster-prototype#296](https://github.com/spy4x/ringmaster-prototype/issues/296)), to save CPU on the shared CI
   host.
+- `android` builds the Android app's debug APK with `deno task android:build`
+  ([The Android app](android.md)), in the Android SDK image, signing nothing. A push to `main`
+  always builds it, the nightly run and a tag never, and a pull request only when it changes
+  `apps/android`, `deno.jsonc` or `ci.yml`.
 - `e2e-smoke` runs the product's smoke set on every pull request (except one that changes only
   Markdown, above) and tag:
   `deno task e2e:local --smoke --max-failures=3`, the script a developer runs, against the Postgres
@@ -144,12 +158,12 @@ the host with it.
 None of these steps needs a secret. A pull request from a fork waits until someone approves it in
 Woodpecker, because the repository requires approval for forks.
 
-Every Deno step runs `deno install --frozen` first, so a `deno.lock` that does not match
-`deno.jsonc` fails the pipeline instead of being rewritten.
+Every Deno step runs `deno install --frozen` first, or after `install` has, so a `deno.lock` that
+does not match `deno.jsonc` fails the pipeline instead of being rewritten.
 
 ## The nightly run
 
-A cron run on `main` every night runs both workflows: `check`, `secrets`, the stack's steps
+A cron run on `main` every night runs both workflows: `install`, `check`, `secrets`, the stack's steps
 (`integration`, `backup-restore`, `alert-rules`, `runtimes`), and in `ci-browser.yml` `browser`,
 the full `lighthouse` run and `e2e-full`. It skips the images, which the push to `main` built, and `e2e-smoke`, whose specs
 `e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes) and the full Lighthouse run
@@ -161,7 +175,7 @@ nightly run is the sign that a merge broke something pull requests do not test. 
 Woodpecker keeps crons on the server, not in the workflow files, so create it once per repository:
 
 - In the web interface: the repository's settings, **Crons**, name `nightly`, branch `main`,
-  schedule `0 2 * * *` (02:00 UTC every day).
+  schedule `0 2 * * *` (02:00 UTC every day, Seed's hour; a product picks its own, see below).
 - Or with the API and a personal access token:
 
   ```sh
@@ -172,7 +186,9 @@ Woodpecker keeps crons on the server, not in the workflow files, so create it on
 
 The schedule takes five fields (minute, hour, day of month, month, day of week) or a descriptor such
 as `@daily`, with no seconds field, in the cron's time zone, UTC unless set. A product that copies
-`ci.yml` and `ci-browser.yml` creates its own cron the same way.
+`ci.yml` and `ci-browser.yml` creates its own cron the same way, but at its own hour, one that no
+other repository on the same CI agent uses: the nightly run takes about an hour, and two at once on
+one agent make the browser suites time out. 02:00 UTC is Seed's.
 
 ## Deploy on every push to main
 
@@ -180,7 +196,8 @@ Deploys run from a developer's machine with `deno task deploy` ([Deploy an
 update](deploy-updates.md)) until a product turns on `.woodpecker/deploy.yml.example`. Then every
 push to the default branch that passes `ci.yml` deploys itself the same way; a push runs no
 `ci-browser.yml`, so the deploy waits for `ci` alone. Seed keeps it off
-and deploys its own demo nightly from `.woodpecker/demo-deploy.yml`, which a product deletes.
+and deploys its own demo from `.woodpecker/demo-deploy.yml`, which a product deletes (paused while
+the demo runs on a machine CI may not reach).
 
 1. Copy the file: `cp .woodpecker/deploy.yml.example .woodpecker/deploy.yml`. Change `main` in its
    `when` when the default branch has another name.
