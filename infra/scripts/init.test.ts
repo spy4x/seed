@@ -18,6 +18,7 @@ import {
   SECRETS,
   withEngine,
   writeSafely,
+  writeSecrets,
 } from "./init.ts"
 
 const example = await Deno.readTextFile(`infra/envs/.env.example`)
@@ -155,6 +156,18 @@ Deno.test("a safe write keeps the mode of the file it replaces", () =>
     expect(await Deno.readTextFile(`${dir}/.env`)).toBe(`A=2`)
     expect(await modeOf(`${dir}/.env`)).toBe(0o600)
   }))
+
+Deno.test("a new secrets file is readable by its owner only", () =>
+  inScratch(async (dir) => {
+    await writeSecrets(`${dir}/.env`, `A=1`)
+    expect(await modeOf(`${dir}/.env`)).toBe(0o600)
+  }))
+
+Deno.test("init writes the env file and the push keys as secrets files", async () => {
+  const source = await Deno.readTextFile(`infra/scripts/init.ts`)
+  expect(source).toContain(`writeSecrets(ENV_PATH,`)
+  expect(source).toContain(`writeSecrets(VAPID_PATH,`)
+})
 
 Deno.test("a temporary file left by a crash does not bring its mode along", () =>
   inScratch(async (dir) => {
