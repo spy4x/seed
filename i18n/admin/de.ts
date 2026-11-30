@@ -927,6 +927,54 @@ export default {
     "Geht per E-Mail an den Verteiler <list>{list}</list>, sobald der Beitrag erscheint.",
   "AdminBlogEditor.significant":
     "Große Aktualisierung: Beim nächsten Speichern wird das Aktualisierungsdatum auf heute gesetzt",
+  "AdminBlogUploadTokens.title": "Blog-Upload-Tokens",
+  "AdminBlogUploadTokens.subtitle":
+    "Mit diesen Tokens lädt ein Skript das Video eines Beitrags hoch.",
+  "AdminBlogUploadTokens.back": "Zurück zu den API-Tokens",
+  "AdminBlogUploadTokens.new": "Neues Token",
+  "AdminBlogUploadTokens.loading": "Upload-Tokens werden geladen",
+  "AdminBlogUploadTokens.retry": "Erneut versuchen",
+  "AdminBlogUploadTokens.none": "Noch keine Upload-Tokens",
+  "AdminBlogUploadTokens.noneHint":
+    "Mit einem Token lädt ein Skript auf deinem Computer das Video eines Beitrags hoch.",
+  "AdminBlogUploadTokens.name": "Name",
+  "AdminBlogUploadTokens.createdBy": "Erstellt von",
+  "AdminBlogUploadTokens.created": "Erstellt",
+  "AdminBlogUploadTokens.you": "Du",
+  "AdminBlogUploadTokens.operator": "Operator Nr. {id}",
+  "AdminBlogUploadTokens.byLine": "Erstellt von <who></who>",
+  "AdminBlogUploadTokens.usedLine": "Zuletzt genutzt <when></when>",
+  "AdminBlogUploadTokens.neverUsed": "Noch nie genutzt",
+  "AdminBlogUploadTokens.expiresLine": "Läuft ab am <day></day>",
+  "AdminBlogUploadTokens.revokeTitle": "Upload-Token widerrufen?",
+  "AdminBlogUploadTokens.revokeText":
+    "<token>{token}</token> funktioniert ab sofort nicht mehr, und jeder Upload damit wird abgewiesen. Das lässt sich nicht rückgängig machen, aber du kannst ein neues Token erstellen.",
+  "AdminBlogUploadTokens.newTitle": "Neues Upload-Token",
+  "AdminBlogUploadTokens.newBack": "Zurück zu den Upload-Tokens",
+  "AdminBlogUploadTokens.nameHint": "Wo es genutzt wird, etwa „Studio-Laptop“.",
+  "AdminBlogUploadTokens.expiresAfter": "Gültig für",
+  "AdminBlogUploadTokens.days": {
+    "one": "{count} Tag",
+    "other": "{count} Tage",
+  },
+  "AdminBlogUploadTokens.password": "Dein Passwort",
+  "AdminBlogUploadTokens.passwordHint":
+    "Bestätige, dass du es bist, bevor das Token erstellt wird.",
+  "AdminBlogUploadTokens.cancel": "Abbrechen",
+  "AdminBlogUploadTokens.create": "Token erstellen",
+  "AdminBlogUploadTokens.creating": "Wird erstellt …",
+  "AdminBlogUploadTokens.copyTitle": "Kopiere dein Token",
+  "AdminBlogUploadTokens.copyNow":
+    "Kopiere es jetzt und bewahre es sicher auf. Es wird nicht noch einmal angezeigt.",
+  "AdminBlogUploadTokens.copy": "Token kopieren",
+  "AdminBlogUploadTokens.copied": "Kopiert",
+  "AdminBlogUploadTokens.done": "Fertig",
+  "AdminBlogUploadTokens.leaveTitle": "Verlassen, ohne zu kopieren?",
+  "AdminBlogUploadTokens.leaveMessage":
+    "Das Token wird nicht noch einmal angezeigt. Ohne es musst du ein neues erstellen.",
+  "AdminBlogUploadTokens.stay": "Bleiben",
+  "AdminBlogUploadTokens.discardMessage":
+    "Das Token ist noch nicht erstellt, und deine Eingaben gehen verloren.",
   "AdminCatalog.doneItemSaved": "Artikel gespeichert.",
   "AdminCatalog.doneDraftSaved":
     "Entwurf gespeichert. Füge Fotos hinzu und veröffentliche ihn dann.",
@@ -2006,6 +2054,7 @@ export default {
   "AdminSearch.off": "Aus",
   "AdminShortcuts.newPost": "Neuer Beitrag",
   "AdminShortcuts.sharingChannels": "Zu den Kanälen zum Teilen",
+  "AdminShortcuts.newUploadToken": "Neues Upload-Token",
   "AdminShortcuts.addChannel": "Kanal zum Teilen hinzufügen",
   "AdminShortcuts.needsSharing": "Beiträge, die noch zu teilen sind",
   "AdminShortcuts.nextRow": "Nächster Kanal",
