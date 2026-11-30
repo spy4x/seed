@@ -9,8 +9,13 @@
 FROM docker.io/denoland/deno:alpine-2.9.7@sha256:8ce780168429c4bf5962652e6cbea3fd45254ae902069e90585fb33f74c56968 AS build
 WORKDIR /app
 COPY . .
-# --frozen fails the build when deno.lock does not match deno.jsonc.
-RUN deno install --frozen && deno task server:build
+# A failed install is retried twice, and --frozen still fails the build when deno.lock does not
+# match deno.jsonc.
+RUN deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+# The bundler downloads esbuild on first use. deno.lock does not list it, so the install cannot
+# fetch it: this step does, with three attempts, so one dropped download does not fail the build.
+RUN deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts || { sleep 10; deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; } || { sleep 30; deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; }
+RUN deno task server:build
 
 FROM docker.io/library/node:26.13.0-alpine@sha256:c6ad9e9c1d80f6eb607c26b4b0a132ff7a2344fad1c78ea3baa2a7d4c8de6d94
 # `vips-tools` (libvips 8.15 or newer), `vips-heif` to read HEIC and `libheif-aom` to write AVIF,

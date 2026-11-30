@@ -12,7 +12,14 @@
  * the release pipeline and the e2e scripts all pass `BASE_IMAGE`.
  *
  * Every `deno install` and `deno cache` runs with `--frozen`, so an image build fails when
- * `deno.lock` does not match `deno.jsonc` instead of resolving versions CI never tested.
+ * `deno.lock` does not match `deno.jsonc` instead of resolving versions CI never tested. The base
+ * image and the Node and Bun images try the install three times, so a download dropped during the
+ * install does not fail the build, and every attempt keeps `--frozen`.
+ *
+ * `deno bundle` downloads esbuild on first use, and `deno.lock` does not list it, so the install
+ * cannot fetch it. Every image whose build bundles fetches it first, in a step of three attempts.
+ *
+ * These tests read the Dockerfiles and pin those lines; they do not run them.
  */
 
 import { expect } from "@std/expect"
@@ -136,21 +143,54 @@ Deno.test("every FROM in every Dockerfile names its registry", async () => {
   expect(short).toEqual([])
 })
 
-Deno.test("every deno install and deno cache in every Dockerfile runs with --frozen", async () => {
+Deno.test("every deno install and deno cache runs with --frozen, and each image's install tries three times", async () => {
   const unfrozen: string[] = []
   for (const path of await dockerfiles()) {
     unfrozen.push(...unfrozenInstalls(await read(path)).map((command) => `${path}: ${command}`))
   }
   expect(unfrozen).toEqual([])
   // The base image installs the dependencies: with that line gone, nothing above would be checked.
-  expect(installs(await read("Dockerfile.base"))).toEqual(["RUN deno install --frozen"])
-  for (const path of NODE_BUN_DOCKERFILES) {
+  expect(installs(await read("Dockerfile.base"))).toEqual([RETRIED_INSTALL])
+  for (const path of [...NODE_BUN_DOCKERFILES, ...WEBSITE_NODE_BUN_DOCKERFILES]) {
     expect({ path, installs: installs(await read(path)) }).toEqual({
       path,
-      installs: ["RUN deno install --frozen && deno task server:build"],
+      installs: [RETRIED_INSTALL],
     })
   }
 })
+
+Deno.test("the Node and Bun images fetch esbuild in three attempts between the install and the build", async () => {
+  for (const path of NODE_BUN_DOCKERFILES) {
+    const lines = instructions(await read(path))
+    const install = lines.indexOf(RETRIED_INSTALL)
+    expect({ path, next: lines.slice(install + 1, install + 3) }).toEqual({
+      path,
+      next: [RETRIED_ESBUILD_FETCH, `RUN deno task server:build`],
+    })
+  }
+  for (const path of WEBSITE_NODE_BUN_DOCKERFILES) {
+    const lines = instructions(await read(path))
+    const install = lines.indexOf(RETRIED_INSTALL)
+    expect({ path, next: lines[install + 1] }).toEqual({ path, next: RETRIED_ESBUILD_FETCH })
+    expect(lines[install + 2]).toMatch(/^RUN\s.*\bdeno task mpa:build\b/)
+  }
+})
+
+Deno.test("the website's production image fetches esbuild in three attempts right before its build", async () => {
+  const lines = instructions(await read(`apps/mpa/dockerfile.prod`))
+  const build = lines.findIndex((line) => /^RUN\s.*\bdeno task mpa:build\b/.test(line))
+  expect(build).toBeGreaterThan(0)
+  expect(lines[build - 1]).toBe(RETRIED_ESBUILD_FETCH)
+})
+
+/** The install of the base image and the Node and Bun images: a dropped download gets two more attempts. */
+const RETRIED_INSTALL =
+  `RUN deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }`
+
+/** Bundles one small file to download esbuild before the build: three attempts, as the install. */
+const ESBUILD_FETCH = `deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts`
+const RETRIED_ESBUILD_FETCH =
+  `RUN ${ESBUILD_FETCH} || { sleep 10; ${ESBUILD_FETCH}; } || { sleep 30; ${ESBUILD_FETCH}; }`
 
 /** The images of the API on Node and Bun (#748). */
 const NODE_BUN_DOCKERFILES = ["apps/api/dockerfile.node", "apps/api/dockerfile.bun"]
