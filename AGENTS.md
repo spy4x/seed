@@ -82,6 +82,26 @@ A new product aggregate copies the notes aggregate, file by file:
 [docs/aggregates.md](docs/aggregates.md) lists every file in order. Do not invent a second shape.
 Every id is a UUID version 7; a secret is the owner's decision: [docs/ids.md](docs/ids.md).
 
+## Built for agents and people
+
+Seed is built for agents to run and people to read: [docs/ai-first.md](docs/ai-first.md) defines
+it. A part marked **open** is not met yet; its issue says what is missing.
+
+- **A failure says what to do.** An API error carries a code, one sentence and the request id
+  ([docs/api-errors.md](docs/api-errors.md)), and a log line carries the request id. A test that
+  guards a repository rule fails with a sentence that names the fix, not a bare diff, as
+  `tests/file-size.test.ts` does. **Open:** logs ([#1300](https://github.com/spy4x/seed/issues/1300)),
+  older guards ([#1301](https://github.com/spy4x/seed/issues/1301)).
+- **An agent goes through a person's door.** An action an agent takes on the running product is an
+  API call with a scoped token that runs the same permission checks and writes the same audit row
+  as the admin app, naming the token. Never a database shortcut or a token above its creator's
+  role. **Open:** operator tokens and MCP ([#1299](https://github.com/spy4x/seed/issues/1299)).
+- **User text is data.** Text a person wrote reaches an agent marked as user content, and no
+  secret (a password hash, a token, an env value) reaches it at all, so a note cannot steer an
+  agent.
+- **Files small enough to read whole.** No change adds a TypeScript file over 800 lines outside
+  `i18n/`: `tests/file-size.test.ts` holds the count, and a change that splits a file lowers it.
+
 ## The admin panel stays in sync
 
 Every feature of the product's apps (the SPA, the mobile and desktop apps, and any app added later)

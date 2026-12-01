@@ -201,6 +201,8 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read=.`, `--allow-write=tests`, `--allow-run=git`],
     paths: [`tests/no-uuid-v4.test.ts`],
   },
+  // Reads every TypeScript file git tracks, which `git ls-files` lists.
+  { flags: [`--allow-read=.`, `--allow-run=git`], paths: [`tests/file-size.test.ts`] },
   { flags: [`--allow-read=apps,libs,e2e`], paths: [`tests/no-issue-numbers-in-comments.test.ts`] },
   { flags: [`--allow-read=e2e`], paths: [`tests/e2e-run-scripts.test.ts`] },
   {
