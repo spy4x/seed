@@ -241,28 +241,17 @@ deno task e2e:local        # browser tests on a stack of its own (docs/browser-t
 ```
 
 Integration tests need a throwaway Postgres and Valkey (Valkey requires a password, as in
-production):
+production). One task starts both from CI's images on spare ports with throw-away passwords, runs
+the tests and removes both containers and their volumes when it ends, fails or is stopped:
 
 ```bash
-NAME="template-test-$$"
-PASS=$(openssl rand -hex 24)
-trap 'docker rm -fv "$NAME" "$NAME-kv" >/dev/null' EXIT
-docker run -d --name "$NAME" -e POSTGRES_USER=tester -e POSTGRES_PASSWORD="$PASS" \
-  -e POSTGRES_DB=template_test -p 127.0.0.1::5432 postgres:18.6-alpine
-docker run -d --name "$NAME-kv" -e REDISCLI_AUTH="$PASS" -p 127.0.0.1::6379 valkey/valkey:8.1 \
-  valkey-server --requirepass "$PASS"
-PORT=$(docker port "$NAME" 5432/tcp | cut -d: -f2)
-KV_PORT=$(docker port "$NAME-kv" 6379/tcp | head -1 | cut -d: -f2)
-
-# Wait over TCP, not the unix socket - see trap 3 above.
-timeout 90 docker exec "$NAME" sh -c \
-  'until pg_isready -h 127.0.0.1 -U tester -d template_test -q; do sleep 0.5; done'
-timeout 30 docker exec "$NAME-kv" sh -c 'until valkey-cli ping | grep -q PONG; do sleep 0.5; done'
-
-DB_HOST=127.0.0.1 DB_PORT="$PORT" DB_USER=tester DB_PASS="$PASS" DB_NAME=template_test \
-  KV_HOSTNAME=127.0.0.1 KV_PORT="$KV_PORT" KV_PASSWORD="$PASS" \
-  deno task test:integration
+deno task test:integration:throwaway                                          # every file
+deno task test:integration:throwaway tests/integration/notes.integration.test.ts  # one file
 ```
+
+It needs Docker, or Podman with `CONTAINER_PROVIDER=podman` (`tests/integration/run-throwaway.sh`).
+Against a Postgres and Valkey of your own, set `DB_*` and `KV_*`, then run
+`deno task test:integration`.
 
 Compose, and so `deno task deploy`, applies migrations itself: the one-shot `migrate` service runs
 `deno task db:migrate` on every `up`, and the new API and worker start only after it exits with 0.
