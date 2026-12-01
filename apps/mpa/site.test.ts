@@ -104,6 +104,16 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .handler()
 }
 const handler = siteWith(() => true)
+/**
+ * The home page in another language (`/de`, `/fr`). `siteWith` has no `/:lang` route, since one
+ * would answer every unknown address with the home page.
+ */
+const languageHome = new App<State>()
+  .use(pageMiddleware(config, neverCalled, () => true))
+  .appWrapper(view(AppWrapper))
+  .layout("*", view(Layout))
+  .route("/:lang", { component: view(Home) })
+  .handler()
 /** The same website while the API takes no subscriptions. */
 const withoutNewsletter = siteWith(() => false)
 /** The same website of a product that turns the notes example off (`NOTES=false`). */
@@ -838,13 +848,7 @@ describe("the public website", () => {
   })
 
   it("links the speed band to /features#fast in the home page's language", async () => {
-    const localized = new App<State>()
-      .use(pageMiddleware(config, neverCalled, () => true))
-      .appWrapper(view(AppWrapper))
-      .layout("*", view(Layout))
-      .route("/:lang", { component: view(Home) })
-      .handler()
-    const { html } = await page("/de", localized)
+    const { html } = await page("/de", languageHome)
     const start = html.indexOf(`<section id="speed"`)
     const band = html.slice(start, html.indexOf(`</section>`, start))
 
@@ -1207,6 +1211,22 @@ describe("the public website", () => {
 
     expect(hrefOf(linkNamed(footer, "Docs"))).toBe("/docs")
     expect(hrefOf(linkNamed(footer, "Changelog"))).toBe("/changelog")
+  })
+
+  it("never announces a footer link to a part of the home page as the current page", async () => {
+    const sections = [
+      [`/`, handler, `#`],
+      [`/fr`, languageHome, `#`],
+      [`/fr/features`, handler, `/fr#`],
+    ] as const
+    for (const [path, app, prefix] of sections) {
+      const { html } = await page(path, app)
+      if (prefix === `#`) expect(html, path).toContain(`id="quick-start"`)
+      const footer = element(html, `footer`)!
+      const anchors = [...footer.matchAll(/<a\b[^>]*href="[^"]*#[^"]*"[^>]*>/g)].map((m) => m[0])
+      expect(anchors.map(hrefOf), path).toEqual([`${prefix}quick-start`, `${prefix}status`])
+      for (const anchor of anchors) expect(anchor, path).not.toContain(`aria-current="page"`)
+    }
   })
 
   it("sends every hire link on the site to the hire page, and none to /mvp", async () => {

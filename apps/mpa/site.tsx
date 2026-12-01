@@ -413,7 +413,7 @@ export function SiteFrame(
             <p class="text-sm text-muted">{t.t(`SiteFooter.pitch`)}</p>
           </div>
         }
-        groups={footerGroups(t, href, spa, blog, state.notes, state.contactLinks ?? [])}
+        groups={footerGroups(t, href, path, spa, blog, state.notes, state.contactLinks ?? [])}
         aside={state.newsletter && footerNewsletter ? <FooterNewsletter /> : undefined}
         bottom={
           <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -576,6 +576,7 @@ export function sectionLinks(
 function footerGroups(
   t: Translator<string>,
   href: (path: string) => string,
+  path: string,
   spa: { signIn: string; try: string },
   blog: boolean,
   notes: boolean,
@@ -584,6 +585,9 @@ function footerGroups(
   const contact: SiteFooterGroup[] = contactLinks.length > 0
     ? [{ title: t.t(`SiteFooter.contact`), links: contactFooterLinks(contactLinks) }]
     : []
+  // On the home page, its sections are bare fragments: the renderer marks every root-relative link
+  // to the current path as the current page, `#fragment` or not.
+  const homeSection = (id: string) => path === `/` ? `#${id}` : href(`/#${id}`)
   return [
     {
       title: t.t(`SiteFooter.product`),
@@ -604,12 +608,12 @@ function footerGroups(
       links: [
         { label: t.t(`SiteFooter.source`), href: REPOSITORY_URL, external: true },
         { label: t.t(`SiteFooter.issue`), href: `${REPOSITORY_URL}/issues`, external: true },
-        { label: t.t(`SiteFooter.quickStart`), href: href(`/#quick-start`) },
+        { label: t.t(`SiteFooter.quickStart`), href: homeSection(`quick-start`) },
         { label: t.t(`SiteFooter.docs`), href: href(DOCS_PATH) },
         ...(notes ? [{ label: t.t(`SiteFooter.apiDocs`), href: href(API_DOCS_PATH) }] : []),
         { label: t.t(`SiteFooter.changelog`), href: href(CHANGELOG_PATH) },
         { label: t.t(`SiteFooter.checklist`), href: href(CHECKLIST_PATH) },
-        { label: t.t(`SiteFooter.status`), href: href(`/#status`) },
+        { label: t.t(`SiteFooter.status`), href: homeSection(`status`) },
       ],
     },
     {
