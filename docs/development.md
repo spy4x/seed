@@ -35,6 +35,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `ts:check`                   | Type check                                                                                      |
 | `test`                       | Unit tests, in parallel; one file or folder too (below the table)                               |
 | `test:integration`           | Integration tests (Postgres, Valkey); one file or folder too                                    |
+| `test:integration:throwaway` | The same, against a Postgres and Valkey of their own, removed when it ends                      |
 | `test:backup`                | Backs a database up and restores it, in containers of its own                                   |
 | `test:files`                 | The file store against a Garage container of its own                                            |
 | `e2e`                        | Browser tests against the stack `dev` started ([guide](browser-tests.md))                       |

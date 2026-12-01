@@ -369,6 +369,10 @@
       "command": "deno run --allow-run=deno,git --allow-env=CI_PIPELINE_EVENT,CI_COMMIT_TARGET_BRANCH infra/scripts/test-integration.ts",
       "description": "Integration tests against your Postgres and Valkey. Paths run only those files; none runs tests/integration"
     },
+    "test:integration:throwaway": {
+      "command": "bash tests/integration/run-throwaway.sh",
+      "description": "test:integration against a Postgres and Valkey of its own, removed when it ends"
+    },
     "e2e": {
       "command": "bash infra/scripts/heavy.sh env PLAYWRIGHT_HTML_OUTPUT_DIR=./e2e/report deno run -A --node-modules-dir npm:playwright@1.57.0 test",
       "description": "Browser tests against the stack `dev` started, in a heavy.sh slot when the machine has one"
