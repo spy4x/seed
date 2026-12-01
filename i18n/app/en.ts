@@ -1844,6 +1844,7 @@ export default {
   "Tags.actions": "Actions for {name}",
   "Tags.editTag": "Edit tag",
   "Tags.deleteTag": "Delete tag",
+  "Tags.deleting": "Deleting…",
   "Tags.deleteTitle": 'Delete tag "{name}"?',
   "Tags.cancel": "Cancel",
   "TagToasts.deletedTitle": "Tag deleted",

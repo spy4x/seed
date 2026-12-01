@@ -2161,6 +2161,7 @@ export default {
   "Tags.actions": "إجراءات {name}",
   "Tags.editTag": "تعديل الوسم",
   "Tags.deleteTag": "حذف الوسم",
+  "Tags.deleting": "جارٍ الحذف…",
   "Tags.deleteTitle": "حذف الوسم «{name}»؟",
   "Tags.cancel": "إلغاء",
   "TagToasts.deletedTitle": "حُذف الوسم",

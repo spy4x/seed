@@ -2088,6 +2088,7 @@ export default {
   "Tags.actions": "Действия с меткой {name}",
   "Tags.editTag": "Изменить метку",
   "Tags.deleteTag": "Удалить метку",
+  "Tags.deleting": "Удаляем…",
   "Tags.deleteTitle": "Удалить метку «{name}»?",
   "Tags.cancel": "Отмена",
   "TagToasts.deletedTitle": "Метка удалена",

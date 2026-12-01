@@ -2007,6 +2007,7 @@ export default {
   "Tags.actions": "Acciones para {name}",
   "Tags.editTag": "Editar etiqueta",
   "Tags.deleteTag": "Eliminar etiqueta",
+  "Tags.deleting": "Eliminando…",
   "Tags.deleteTitle": "¿Eliminar la etiqueta «{name}»?",
   "Tags.cancel": "Cancelar",
   "TagToasts.deletedTitle": "Etiqueta eliminada",

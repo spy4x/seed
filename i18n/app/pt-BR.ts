@@ -1993,6 +1993,7 @@ export default {
   "Tags.actions": "Ações para {name}",
   "Tags.editTag": "Editar etiqueta",
   "Tags.deleteTag": "Excluir etiqueta",
+  "Tags.deleting": "Excluindo…",
   "Tags.deleteTitle": "Excluir a etiqueta “{name}”?",
   "Tags.cancel": "Cancelar",
   "TagToasts.deletedTitle": "Etiqueta excluída",

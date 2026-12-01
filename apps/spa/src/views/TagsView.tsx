@@ -43,6 +43,7 @@ export function TagsView() {
       onDelete={canWrite
         ? (id) => void deleteAndAnnounce(t, store, id, notes ? notesStore : null, toasts)
         : undefined}
+      deleting={store.deleting.value}
       navigate={navigate}
       notes={notes}
     />

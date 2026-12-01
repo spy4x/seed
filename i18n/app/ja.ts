@@ -1781,6 +1781,7 @@ export default {
   "Tags.actions": "{name}の操作",
   "Tags.editTag": "タグを編集",
   "Tags.deleteTag": "タグを削除",
+  "Tags.deleting": "削除しています…",
   "Tags.deleteTitle": "タグ「{name}」を削除しますか？",
   "Tags.cancel": "キャンセル",
   "TagToasts.deletedTitle": "タグを削除しました",
