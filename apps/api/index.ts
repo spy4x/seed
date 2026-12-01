@@ -416,6 +416,7 @@ app.route(
     get: (query) => queryBus.execute(query),
     check: (query) => queryBus.execute(query),
     commit: (command) => commandBus.execute(command),
+    options: (command) => commandBus.execute(command),
     undo: (command) => commandBus.execute(command),
     expectedOrigin,
   }),

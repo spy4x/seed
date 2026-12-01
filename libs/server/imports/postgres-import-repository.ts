@@ -17,11 +17,14 @@ import {
   recordGroupChange,
 } from "@server/groups/group-change-log.ts"
 import { enqueueJob } from "@server/jobs/jobs.ts"
+import type { Result } from "@spy4x/platform/universal/result"
 import {
   type ImportKind,
+  type ImportRead,
   type ImportReview,
   type ImportReviewContext,
   kindOf,
+  readRows,
   reviewValues,
 } from "./import-kind.ts"
 
@@ -48,6 +51,8 @@ interface ImportRow extends postgres.Row {
   errorCount: number | null
   skippedCount: number | null
   optionsJson: string | null
+  inputReason: string | null
+  inputPayloadJson: string | null
   failure: string | null
   createdAt: Date
   readAt: Date | null
@@ -80,6 +85,7 @@ function columns(sql: postgres.Sql) {
     imports.mapping::text AS "mappingJson", imports.row_count AS "rowCount",
     imports.saved_count AS "savedCount", imports.error_count AS "errorCount",
     imports.skipped_count AS "skippedCount", imports.options::text AS "optionsJson",
+    imports.input_reason AS "inputReason", imports.input_payload::text AS "inputPayloadJson",
     imports.failure,
     imports.created_at AS "createdAt", imports.read_at AS "readAt", imports.failed_at AS "failedAt",
     imports.commit_requested_at AS "commitRequestedAt", imports.committed_at AS "committedAt",
@@ -115,6 +121,9 @@ export function toSummary(
     errorCount: row.errorCount,
     skippedCount: row.skippedCount,
     options: JSON.parse(row.optionsJson ?? `null`),
+    input: row.inputReason === null
+      ? null
+      : { reason: row.inputReason, payload: JSON.parse(row.inputPayloadJson ?? `null`) },
     failure: row.failure,
     createdAt: row.createdAt,
     readAt: row.readAt,
@@ -251,12 +260,55 @@ export class PostgresImportRepository {
     return rows.map((row) => toSummary(row, this.kinds, false))
   }
 
-  /** The stored file of import `id`, or `null` once it is gone. */
-  async file(id: string): Promise<Uint8Array | null> {
-    const [row] = await this.sql<{ file: Uint8Array | null }[]>`
-      SELECT file FROM imports WHERE id = ${id}
-    `
-    return row?.file ?? null
+  /**
+   * Reads the stored file of `found` with its kind, for a check or a save's request, in a
+   * read-only transaction and with the import's own group and options. A file already gone, or a
+   * read that asks for input, is a refusal in words.
+   */
+  async read(kind: ImportKind, found: ImportSummary): Promise<Result<ImportRead, string>> {
+    return await this.sql.begin(`read only`, async (tx) => {
+      const [row] = await tx<{ file: Uint8Array | null }[]>`
+        SELECT file FROM imports WHERE id = ${found.id} AND group_id = ${found.groupId}
+      `
+      if (!row?.file) return { ok: false as const, error: `The file is gone` }
+      return await readRows(kind, row.file, {
+        tx,
+        importId: found.id,
+        groupId: found.groupId,
+        actorId: found.userId,
+        options: found.options,
+      })
+    })
+  }
+
+  /**
+   * Answers what an import's read asked for: the kind's `readOptions` reads `raw` after the role
+   * check, as at the upload, its answer replaces the stored options, and the file is read again.
+   * Asking again while it is read answers the import as it is.
+   */
+  async requestRead(
+    groupId: string,
+    id: string,
+    actorId: number,
+    raw: Readonly<Record<string, string>>,
+  ): Promise<ImportSummary> {
+    return await this.sql.begin(async (tx) => {
+      const { row, role, kind } = await this.lockVisible(tx, groupId, id, actorId)
+      if (row.status === ImportStatus.READING) return toSummary(row, this.kinds)
+      if (row.status !== ImportStatus.NEEDS_INPUT) throw notReady(row.status)
+      if (!kind.readOptions) throw noOptions(kind)
+      const options = await kind.readOptions(tx, raw, { groupId, actorId, role })
+      const [updated] = await tx<ImportRow[]>`
+        UPDATE imports SET status = ${ImportStatus.READING},
+          options = ${options == null ? null : tx.json(options as postgres.JSONValue)},
+          input_reason = NULL, input_payload = NULL, read_at = NULL
+        WHERE id = ${id}
+        RETURNING ${columns(tx)}
+      `
+      await enqueueJob(tx, IMPORT_READ_JOB, id, { inMs: 0 })
+      await announceImport(tx, groupId, actorId, IMPORT_EVENTS.rereading)
+      return toSummary(updated, this.kinds)
+    })
   }
 
   /**
@@ -378,6 +430,7 @@ function notReady(status: ImportStatus): ImportError {
     [ImportStatus.COMMITTING]: `The import is being saved`,
     [ImportStatus.COMMITTED]: `The import is saved already`,
     [ImportStatus.UNDONE]: `The import was undone`,
+    [ImportStatus.NEEDS_INPUT]: `The file needs an answer from you first`,
   }
   return new ImportError("VERSION_CONFLICT", words[status])
 }

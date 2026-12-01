@@ -4,11 +4,14 @@ import type { GroupRole } from "@domain/groups"
 import {
   IMPORT_CHECK_ROWS_MAX,
   IMPORT_FILE_MAX_BYTES,
+  IMPORT_INPUT_PAYLOAD_MAX_BYTES,
+  IMPORT_INPUT_REASON_MAX_LENGTH,
   IMPORT_ROW_ERRORS_MAX,
   type ImportCheckResult,
   type ImportChoices,
   ImportError,
   type ImportField,
+  type ImportInputRequest,
   type ImportMapping,
 } from "@domain/imports"
 import type { Result } from "@spy4x/platform/universal/result"
@@ -21,6 +24,75 @@ export interface ImportRead {
   columns: string[] | null
   rows: ImportRow[]
   mapping: ImportMapping
+}
+
+/**
+ * What a kind's `read` is given besides the bytes: the import it reads, in a transaction of the
+ * flow's. The group is always the import's own, so a kind that reads the group's data (formats it
+ * learned, say) filters by `groupId` and never sees another group's. A check reads in a read-only
+ * transaction, so a write in `read` fails there: a read only looks.
+ */
+export interface ImportReadContext {
+  tx: postgres.TransactionSql
+  importId: string
+  groupId: string
+  /** The uploader. */
+  actorId: number
+  /** What `readOptions` answered, `null` for none. */
+  options: unknown
+}
+
+/**
+ * A read that stops to ask the person for something instead of failing: the import keeps its file
+ * and waits in `NEEDS_INPUT` until new options read it again ({@link ImportInputRequest}).
+ */
+export interface ImportNeedsInput {
+  needsInput: ImportInputRequest
+}
+
+/** What a kind's `read` answers: the file read, why it cannot be read, or what it needs first. */
+export type ImportReadAnswer = Result<ImportRead, string> | ImportNeedsInput
+
+/** A read's answer that asks the person for `reason`, with `payload` for the kind's form. */
+export function needsInput(reason: string, payload: unknown = null): ImportNeedsInput {
+  return { needsInput: { reason, payload } }
+}
+
+const REASON = new RegExp(`^[a-z][a-z0-9_-]{0,${IMPORT_INPUT_REASON_MAX_LENGTH - 1}}$`)
+
+/**
+ * The request of a read that asked for input, checked: a reason code and a payload within
+ * {@link IMPORT_INPUT_PAYLOAD_MAX_BYTES} as JSON, returned as the JSON value it stores as.
+ *
+ * @throws Error naming the kind, a fault in the kind rather than in the file.
+ */
+export function checkInputRequest(kind: ImportKind, request: ImportInputRequest): {
+  reason: string
+  payload: postgres.JSONValue
+} {
+  if (!REASON.test(request.reason)) {
+    throw new Error(`import kind ${kind.id}: needsInput reason is not a code: ${request.reason}`)
+  }
+  const payloadJson = JSON.stringify(request.payload ?? null)
+  if (new TextEncoder().encode(payloadJson).byteLength > IMPORT_INPUT_PAYLOAD_MAX_BYTES) {
+    throw new Error(`import kind ${kind.id}: needsInput payload is over the limit`)
+  }
+  return { reason: request.reason, payload: JSON.parse(payloadJson) }
+}
+
+/**
+ * Reads the file for a check or a save, which need its rows: a read that asks for input here is
+ * refused in words, since the options it was read with are the ones the job read.
+ */
+export async function readRows(
+  kind: ImportKind,
+  bytes: Uint8Array,
+  context: ImportReadContext,
+): Promise<Result<ImportRead, string>> {
+  const read = await kind.read(bytes, context)
+  return `needsInput` in read
+    ? { ok: false, error: `The file needs an answer from you before it can be imported.` }
+    : read
 }
 
 /** Who uploads, for a kind's `readOptions`, in the upload's transaction. */
@@ -104,8 +176,16 @@ export interface ImportKind<V = unknown> {
   /**
    * Reads the file: its header, its rows and a guessed mapping, or why it cannot be read, in words
    * the person can act on. The bytes are a stranger's: refuse what is past the kind's limits.
+   * `context` names the import, its group and its options, in a transaction of the flow's; a kind
+   * that needs only the bytes ignores it. Instead of failing, a read may answer
+   * {@link needsInput}: the import waits for the person, keeping its file, and new options read it
+   * again. The read job, every check and the save all call it, so it answers the same for the same
+   * file, options and group data.
    */
-  read(bytes: Uint8Array): Result<ImportRead, string> | Promise<Result<ImportRead, string>>
+  read(
+    bytes: Uint8Array,
+    context: ImportReadContext,
+  ): ImportReadAnswer | Promise<ImportReadAnswer>
   /**
    * Checks one row under `mapping`: the value to write, or each problem in words. `options` is
    * what `readOptions` answered, `null` for none.

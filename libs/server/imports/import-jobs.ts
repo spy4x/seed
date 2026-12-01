@@ -18,9 +18,12 @@ import type { JobHandler } from "@server/jobs/jobs.ts"
 import { PostgresBillingRepository } from "../billing/postgres-billing-repository.ts"
 import {
   assertMapping,
+  checkInputRequest,
   checkRows,
   columnCount,
   type ImportKind,
+  type ImportReadContext,
+  readRows,
   reviewValues,
   valuesToSave,
 } from "./import-kind.ts"
@@ -46,9 +49,11 @@ export interface ImportJobSetup {
 }
 
 /**
- * Reads the file of the import the job names with its kind's `read`, and stores the columns, a
- * sample, the row count and the guessed mapping (`READY`), or why it cannot be read (`FAILED`, the
- * file dropped). It runs only on a `READING` import, so a rerun finds the work done and stops.
+ * Reads the file of the import the job names with its kind's `read`, given the import's own group
+ * and options, and stores the columns, a sample, the row count and the guessed mapping (`READY`),
+ * what the kind asks the person for (`NEEDS_INPUT`, the file kept), or why it cannot be read
+ * (`FAILED`, the file dropped). It runs only on a `READING` import, so a rerun finds the work done
+ * and stops.
  */
 export function importReadJob(sql: postgres.Sql, kinds: readonly ImportKind[]): JobHandler {
   return async (event) => {
@@ -62,7 +67,17 @@ export function importReadJob(sql: postgres.Sql, kinds: readonly ImportKind[]): 
         ? { ok: false as const, error: `The file is gone.` }
         : row.file.byteLength > kind.maxBytes
         ? { ok: false as const, error: `The file is larger than ${kind.label} allow.` }
-        : await kind.read(row.file)
+        : await kind.read(row.file, readContext(tx, event.aggregateId, row))
+      if (`needsInput` in read) {
+        const { reason, payload } = checkInputRequest(kind!, read.needsInput)
+        await tx`
+          UPDATE imports SET status = ${ImportStatus.NEEDS_INPUT}, input_reason = ${reason},
+            input_payload = ${tx.json(payload)}, read_at = CURRENT_TIMESTAMP
+          WHERE id = ${event.aggregateId}
+        `
+        await announceImport(tx, row.groupId, row.userId, IMPORT_EVENTS.needsInput)
+        return
+      }
       if (!read.ok) {
         await fail(tx, event.aggregateId, read.error)
         await announceImport(tx, row.groupId, row.userId, IMPORT_EVENTS.failed)
@@ -113,7 +128,7 @@ export function importCommitJob(sql: postgres.Sql, setup: ImportJobSetup): JobHa
           row.userId,
         )
         if (!row.file) throw new ImportError("IMPORT_REFUSED", `The file is gone.`)
-        const read = await kind.read(row.file)
+        const read = await readRows(kind, row.file, readContext(tx, id, row))
         if (!read.ok) throw new ImportError("IMPORT_REFUSED", read.error)
         const mapping = JSON.parse(row.mappingJson ?? `{}`) as ImportMapping
         const options: unknown = JSON.parse(row.optionsJson ?? `null`)
@@ -217,12 +232,28 @@ async function lockImport(tx: postgres.TransactionSql, id: string): Promise<Lock
   return row ?? null
 }
 
+/** What a kind's `read` is given for the locked import `id`: always the import's own group. */
+function readContext(
+  tx: postgres.TransactionSql,
+  id: string,
+  row: LockedImport,
+): ImportReadContext {
+  return {
+    tx,
+    importId: id,
+    groupId: row.groupId,
+    actorId: row.userId,
+    options: JSON.parse(row.optionsJson ?? `null`),
+  }
+}
+
 /** Thrown inside the commit's transaction to roll it back on a refusal. */
 class Refused extends Error {}
 
 /**
  * Deletes every import not saved a day after its upload, with its file: one still being read, one
- * read and never saved, one that failed, and one whose save never finished. Saved and undone
+ * read and never saved, one still waiting for the person's input, one that failed, and one whose
+ * save never finished. Saved and undone
  * imports stay, with their batch, until their group or their uploader goes. Answers how many.
  */
 export async function deleteStaleImports(sql: postgres.Sql, now = new Date()): Promise<number> {

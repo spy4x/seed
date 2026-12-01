@@ -6,7 +6,16 @@ import { createImportsState } from "./state.ts"
 
 const EMPTY: AdminImportListResponse = {
   imports: [],
-  counts: { all: 0, failed: 0, reading: 0, ready: 0, committing: 0, committed: 0, undone: 0 },
+  counts: {
+    all: 0,
+    failed: 0,
+    "needs-input": 0,
+    reading: 0,
+    ready: 0,
+    committing: 0,
+    committed: 0,
+    undone: 0,
+  },
   total: 0,
   page: 1,
   pageSize: 50,

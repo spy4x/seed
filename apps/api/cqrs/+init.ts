@@ -162,11 +162,13 @@ import {
   ImportCreateCommand,
   ImportGetQuery,
   ImportListQuery,
+  ImportOptionsCommand,
   ImportUndoCommand,
 } from "@domain/imports"
 import {
   importCommitHandler,
   importCreateHandler,
+  importOptionsHandler,
   importUndoHandler,
 } from "@api/cqrs/command-handlers/imports.ts"
 import {
@@ -294,6 +296,7 @@ commandBus.register(PictureCancelCommand, createPictureCancelHandler(pictureDepe
 commandBus.register(PictureRemoveCommand, createPictureRemoveHandler(pictureDependencies))
 commandBus.register(ImportCreateCommand, importCreateHandler)
 commandBus.register(ImportCommitCommand, importCommitHandler)
+commandBus.register(ImportOptionsCommand, importOptionsHandler)
 commandBus.register(ImportUndoCommand, importUndoHandler)
 queryBus.register(ImportGetQuery, importGetHandler)
 queryBus.register(ImportListQuery, importListHandler)
