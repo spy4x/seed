@@ -486,6 +486,37 @@ export class PostgresGroupRepository implements GroupRepository {
     return GROUP_DEFAULT_TIME_ZONE
   }
 
+  /**
+   * Moves `userId`'s untouched groups from UTC to the zone a new group of theirs would take
+   * ({@link creatorTimeZone}). Sign-up creates the Personal group before the first device reports
+   * its zone, so that group starts in UTC (spy4x/seed#800).
+   *
+   * Untouched means the person created the group and still owns it, it is on UTC, and nothing has
+   * edited it: `updated_at` still equals `created_at`, because every rename, details save, delete
+   * and restore moves `updated_at`. A group this moved is off UTC and edited, so a second call
+   * changes nothing. Runs in the caller's transaction, which a group change needs.
+   */
+  async adoptCreatorTimeZone(userId: number): Promise<void> {
+    const zone = await this.creatorTimeZone(userId)
+    if (zone === GROUP_DEFAULT_TIME_ZONE) return
+    const adopted = await this.sql<{ id: string }[]>`
+      UPDATE groups
+      SET time_zone = ${zone}, updated_at = CURRENT_TIMESTAMP
+      WHERE owner_user_id = ${userId}
+        AND created_by_user_id = ${userId}
+        AND time_zone = ${GROUP_DEFAULT_TIME_ZONE}
+        AND updated_at = created_at
+        AND deleted_at IS NULL
+      RETURNING id
+    `
+    for (const { id } of adopted) {
+      await this.audit(id, userId, GROUP_TIME_ZONE_CHANGED_EVENT, undefined, {
+        details: { from: GROUP_DEFAULT_TIME_ZONE, to: zone },
+      })
+      await this.recordChange(id, userId, GROUP_DETAILS_UPDATED_EVENT)
+    }
+  }
+
   private async createInCurrentTransaction(
     input: CreateGroupInput,
     actorId: number,
