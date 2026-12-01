@@ -78,7 +78,7 @@ Deno.test("init fills GlitchTip's three secrets, which the example leaves empty"
 
 Deno.test("a project name becomes a Compose project name", () => {
   expect(projectSlug(`My Product`)).toBe(`my-product`)
-  expect(projectSlug(` Financy! `)).toBe(`financy`)
+  expect(projectSlug(` Pursekin! `)).toBe(`pursekin`)
   expect(() => projectSlug(`!!!`)).toThrow(`no letter or digit`)
 })
 

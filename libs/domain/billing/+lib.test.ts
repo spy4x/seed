@@ -580,7 +580,7 @@ describe("billing domain", () => {
     })
 
     it("is not noticed when a limit key the product added is above 0 on the free plan", () => {
-      // A product's own key, such as Financy's accounts, is not in Seed's `LimitKey`.
+      // A product's own key, such as Pursekin's accounts, is not in Seed's `LimitKey`.
       const withProductKey = (cap: number | null): Plan[] => {
         const [free] = nothing()
         const limits = { ...free.entitlements.limits, maxAccounts: cap }

@@ -116,7 +116,7 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [Design brief](design/brief.md): what every screen of Seed is for and how it should feel.
 - [Laying out a screen](design/ui-layout.md): how the SPA's screens place preact-components'
   primitives.
-- [Financy extraction inventory](financy-extraction-inventory.md)
+- [Pursekin extraction inventory](pursekin-extraction-inventory.md)
 - [Screenshots](screenshots/): `record.ts` re-records the README's pictures, and `admin-video.ts`
   (`deno task video:admin`) the website's admin panel video, under [its music](screenshots/MUSIC.md).
 - [Cutting a recording](video.md): `deno task video:cut` turns a talking-head recording into the

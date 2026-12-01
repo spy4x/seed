@@ -114,7 +114,7 @@ describe(`the published guides`, () => {
     for (
       const slug of [
         `handoff`,
-        `financy-extraction-inventory`,
+        `pursekin-extraction-inventory`,
         `postgres-18-upgrade`,
         `woodpecker-ci-setup`,
         `runtime-policy`,
