@@ -3,8 +3,9 @@
  * `deno task video:cut <recording> <slug>`: a talking-head recording in, the finished cut out
  * (docs/video.md). Six steps, each resumable from the files it leaves in the work folder: the
  * transcript (whisper.cpp), the silences, the edit list (Claude, or one an agent wrote), the render
- * (ffmpeg, with every cut point moved to a quiet moment), the audio (two-pass loudnorm) and the
- * packaging drafts.
+ * (ffmpeg, with every cut point moved to a quiet moment; the Short stacked by `--layout` or cut
+ * from the centre), the audio (two-pass loudnorm), and the thumbnail candidates and packaging
+ * drafts.
  *
  * The steps run through injected ports, so `video-cut.test.ts` drives them with fakes; the real
  * processes and files are wired in at the bottom, the only place that touches `Deno`.
@@ -15,6 +16,7 @@ import { runCommand, type RunCommandResult } from "@spy4x/platform/server/run-co
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
 import {
   applyArgs,
+  blurArgs,
   buildCues,
   buildKdenlive,
   type Cut,
@@ -26,6 +28,7 @@ import {
   energyArgs,
   keepRanges,
   keptWords,
+  type Layout,
   LONG_CUES,
   MAX_BRIEF_CHARS,
   measureArgs,
@@ -34,19 +37,31 @@ import {
   parseArgs,
   parseClaudeReply,
   parseEnergy,
+  parseLayout,
   parseLoudnorm,
   parseProbe,
   parseWhisperJson,
   type Range,
   retakeCandidates,
+  sharpestTime,
   SHORT_CUES,
+  SHORT_FONT_SIZE,
+  SHORT_HEIGHT,
+  SHORT_WIDTH,
+  shortFrame,
   silenceCuts,
   snapKeeps,
+  type Thumb,
+  thumbArgs,
+  thumbAss,
+  thumbnailTimes,
+  thumbWindow,
   titleOptions,
   titlesDraft,
   toAss,
   toCutTime,
   toSrt,
+  totalSeconds,
   transcriptDraft,
   trimConcatGraph,
   validateEditList,
@@ -83,8 +98,6 @@ export type CutResult =
   | { status: `done`; files: string[] }
   | { status: `needs-edit-list`; brief: string; editList: string }
 
-const SHORT_WIDTH = 1080
-const SHORT_HEIGHT = 1920
 const MINUTE = 60_000
 /** Each process is stopped after this long; a cut of a long recording on a slow CPU fits. */
 const TIMEOUT_MS = {
@@ -325,6 +338,51 @@ async function level(
   } else await ports.files.rename(join(o.outDir, input), join(o.outDir, output))
 }
 
+/** Reads and checks `--layout`'s file against the recording, before any long step runs. */
+async function readLayout(path: string, ports: Ports, media: MediaInfo): Promise<Layout> {
+  const text = await ports.files.readText(path)
+  if (text === null) throw new Error(`The layout "${path}" does not exist.`)
+  return parseLayout(text, path, media.width, media.height)
+}
+
+/**
+ * Step 6: the thumbnail candidates, from the levelled long cut: for each time of `thumbnailTimes`,
+ * `blurdetect` rates a few frames just after it and the sharpest is written as `thumb-<n>.jpg` and,
+ * with its text line, `thumb-<n>-text.jpg`. Returns the paths written.
+ */
+async function thumbnails(
+  o: CutOptions,
+  ports: Ports,
+  thumbs: Thumb[],
+  cutSeconds: number,
+): Promise<string[]> {
+  const written: string[] = []
+  for (const [i, thumb] of thumbs.entries()) {
+    const n = i + 1
+    const window = thumbWindow(thumb.time, cutSeconds)
+    const blurFile = `thumb-${n}.blur.txt`
+    await ffmpeg(ports, blurArgs(`long.mp4`, window, blurFile), o.outDir)
+    const time = sharpestTime(
+      (await ports.files.readText(join(o.outDir, blurFile))) ?? ``,
+      window.start,
+    )
+    await ports.files.remove(join(o.outDir, blurFile))
+    const ass = join(o.outDir, `thumb-${n}.ass`)
+    await ports.files.writeText(ass, thumbAss(thumb.title))
+    try {
+      await ffmpeg(ports, thumbArgs(`long.mp4`, time, n), o.outDir)
+    } finally {
+      await ports.files.remove(ass)
+    }
+    for (const name of [`thumb-${n}.jpg`, `thumb-${n}-text.jpg`]) {
+      const path = join(o.outDir, name)
+      if (!await ports.files.exists(path)) throw new Error(`ffmpeg wrote no ${name} at ${time} s.`)
+      written.push(path)
+    }
+  }
+  return written
+}
+
 /** Runs every step; see the top of this file. */
 export async function videoCut(o: CutOptions, ports: Ports): Promise<CutResult> {
   await ports.files.mkdirp(o.outDir)
@@ -338,6 +396,7 @@ export async function videoCut(o: CutOptions, ports: Ports): Promise<CutResult> 
   }
   if (!source) await ports.files.writeText(sourcePath, `${o.recording}\n`)
   const media = await probe(ports, o.recording)
+  const layout = o.layout ? await readLayout(o.layout, ports, media) : undefined
 
   const { words, segments } = parseWhisperJson(await transcribe(o, ports))
   const silences = silenceCuts(words, media.seconds, o.minSilence)
@@ -376,22 +435,21 @@ export async function videoCut(o: CutOptions, ports: Ports): Promise<CutResult> 
   ports.log(`render: long cut, Short, captions, Kdenlive project`)
   await render(o, ports, trimConcatGraph(keeps, media.hasAudio), media.hasAudio, `long.render.mp4`)
   await write(`long.srt`, toSrt(buildCues(words, keeps, LONG_CUES)))
-  // Phone captions: 64 px letters, 420 px above the bottom edge, clear of the app's buttons.
+  const frame = shortFrame(layout)
   await write(
     `short.ass`,
     toAss(buildCues(words, shortKeeps, SHORT_CUES), {
       width: SHORT_WIDTH,
       height: SHORT_HEIGHT,
-      fontSize: 64,
-      marginBottom: 420,
+      fontSize: SHORT_FONT_SIZE,
+      marginBottom: frame.marginBottom,
       marginSide: 60,
     }),
   )
-  const tail = `crop=floor(ih*9/16/2)*2:ih,scale=${SHORT_WIDTH}:${SHORT_HEIGHT},ass=short.ass`
   await render(
     o,
     ports,
-    trimConcatGraph(shortKeeps, media.hasAudio, tail),
+    trimConcatGraph(shortKeeps, media.hasAudio, frame.tail),
     media.hasAudio,
     `short.render.mp4`,
   )
@@ -413,6 +471,17 @@ export async function videoCut(o: CutOptions, ports: Ports): Promise<CutResult> 
     await level(o, ports, `${name}.render.mp4`, `${name}.mp4`, media.hasAudio)
     written.push(join(o.outDir, `${name}.mp4`))
   }
+
+  ports.log(`thumbnails: the sharpest frame near each of three times of the long cut`)
+  const fallbackTitle = list.titles?.[0] ?? short.title
+  written.push(
+    ...await thumbnails(
+      o,
+      ports,
+      thumbnailTimes(chapters, totalSeconds(keeps), fallbackTitle),
+      totalSeconds(keeps),
+    ),
+  )
 
   const cutWords = keptWords(words, keeps)
   const fullText = cutWords.map((w) => w.text).join(` `)
@@ -437,7 +506,13 @@ if (import.meta.main) {
     const recording = resolve(args.recording)
     const outDir = resolve(args.out ?? join(dirname(recording), `cut`))
     const result = await videoCut(
-      { ...args, recording, outDir, model: defaultModel((name) => Deno.env.get(name)) },
+      {
+        ...args,
+        recording,
+        outDir,
+        layout: args.layout && resolve(args.layout),
+        model: defaultModel((name) => Deno.env.get(name)),
+      },
       {
         files: denoFileSystem,
         run: (command, { cwd, timeoutMs }) =>

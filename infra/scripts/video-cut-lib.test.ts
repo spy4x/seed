@@ -3,6 +3,7 @@ import { expect } from "@std/expect"
 import {
   applyArgs,
   assertSlug,
+  blurArgs,
   buildCues,
   buildKdenlive,
   descriptionDraft,
@@ -15,6 +16,7 @@ import {
   loudnessFilter,
   MAX_CUTS,
   MAX_ENERGY_CHARS,
+  MAX_LAYOUT_CHARS,
   MAX_REPLY_CHARS,
   MAX_WHISPER_CHARS,
   measureArgs,
@@ -22,14 +24,21 @@ import {
   parseArgs,
   parseClaudeReply,
   parseEnergy,
+  parseLayout,
   parseLoudnorm,
   parseProbe,
   parseWhisperJson,
   RETAKE_MAX_WORDS,
   retakeCandidates,
+  sharpestTime,
+  shortFrame,
   silenceCuts,
   snapBoundary,
   snapKeeps,
+  thumbArgs,
+  thumbAss,
+  thumbnailTimes,
+  thumbWindow,
   titleOptions,
   toAss,
   toCutTime,
@@ -674,6 +683,8 @@ Deno.test("parseArgs reads the recording, the slug and every option", () => {
       `demo`,
       `--out`,
       `/tmp/x`,
+      `--layout`,
+      `obs.json`,
       `--no-claude`,
       `--denoise`,
       `--min-silence`,
@@ -684,6 +695,7 @@ Deno.test("parseArgs reads the recording, the slug and every option", () => {
       recording: `raw.mkv`,
       slug: `demo`,
       out: `/tmp/x`,
+      layout: `obs.json`,
       claude: false,
       denoise: true,
       minSilence: 1.5,
@@ -698,7 +710,181 @@ Deno.test("parseArgs refuses a missing slug, an unknown option, a short silence 
   )
   expect(() => parseArgs([`raw.mkv`, `demo`, `--min-silence`])).toThrow(`at least 0.3 seconds`)
   expect(() => parseArgs([`raw.mkv`, `demo`, `--out`])).toThrow(`--out needs a directory`)
+  expect(() => parseArgs([`raw.mkv`, `demo`, `--layout`])).toThrow(`--layout needs a file`)
   expect(() => parseArgs([`raw.mkv`, `../up`])).toThrow(`must be one plain name`)
+})
+
+const LAYOUT = {
+  screen: { x: 0, y: 0, width: 1440, height: 1080 },
+  face: { x: 1440, y: 600, width: 480, height: 480 },
+}
+const layoutOf = (value: unknown) => parseLayout(JSON.stringify(value), `obs.json`, 1920, 1080)
+
+Deno.test("parseLayout reads both rectangles, up to the recording's edges", () => {
+  expect(layoutOf(LAYOUT)).toEqual(LAYOUT)
+  const edge = { ...LAYOUT, face: { x: 1919, y: 1079, width: 1, height: 1 } }
+  expect(layoutOf(edge)).toEqual(edge)
+})
+
+Deno.test("parseLayout refuses a rectangle outside the recording, naming it", () => {
+  expect(() => layoutOf({ ...LAYOUT, face: { ...LAYOUT.face, x: 1441 } })).toThrow(
+    `The layout "obs.json": the face rectangle (480x480 at 1441,600) does not lie inside the 1920x1080 recording.`,
+  )
+  expect(() => layoutOf({ ...LAYOUT, screen: { ...LAYOUT.screen, height: 1081 } })).toThrow(
+    `the screen rectangle (1440x1081 at 0,0)`,
+  )
+  // Huge numbers are integers too; the recording's size stops them.
+  expect(() => layoutOf({ ...LAYOUT, screen: { ...LAYOUT.screen, x: 1e300 } })).toThrow(
+    `the screen rectangle`,
+  )
+})
+
+Deno.test("parseLayout refuses a missing, unknown, fractional, negative or empty value, naming it", () => {
+  const bad = (value: unknown, message: string) => expect(() => layoutOf(value)).toThrow(message)
+  bad({ screen: LAYOUT.screen }, `face must be an object`)
+  bad({ ...LAYOUT, extra: 1 }, `extra must be removed`)
+  bad({ ...LAYOUT, face: { ...LAYOUT.face, z: 1 } }, `face.z must be removed`)
+  bad({ ...LAYOUT, face: { ...LAYOUT.face, width: 0 } }, `face.width must be positive`)
+  bad({ ...LAYOUT, screen: { ...LAYOUT.screen, height: -4 } }, `screen.height must be positive`)
+  bad({ ...LAYOUT, screen: { ...LAYOUT.screen, x: -1 } }, `screen.x must be non-negative`)
+  bad({ ...LAYOUT, screen: { ...LAYOUT.screen, y: 1.5 } }, `screen.y must be an integer`)
+  bad({ ...LAYOUT, screen: { ...LAYOUT.screen, width: `1440` } }, `screen.width must be a number`)
+  expect(() => parseLayout(`{`, `obs.json`, 1920, 1080)).toThrow(
+    `The layout "obs.json" is not valid JSON`,
+  )
+})
+
+Deno.test("parseLayout refuses a file over 64 KiB before parsing it", () => {
+  const big = JSON.stringify(LAYOUT) + ` `.repeat(MAX_LAYOUT_CHARS)
+  expect(() => parseLayout(big, `obs.json`, 1920, 1080)).toThrow(`over the 65536 limit`)
+  expect(() => parseLayout(` `.repeat(MAX_LAYOUT_CHARS - 1) + `{`, `obs.json`, 1920, 1080)).toThrow(
+    `not valid JSON`,
+  )
+})
+
+Deno.test("without a layout the Short is the centre 9:16 crop with captions 420 px up, as before", () => {
+  expect(shortFrame()).toEqual({
+    tail: `crop=floor(ih*9/16/2)*2:ih,scale=1080:1920,ass=short.ass`,
+    marginBottom: 420,
+  })
+})
+
+Deno.test("with a layout the screen fills the top at 1080 wide, captions sit in the band below it and the face fits the rest", () => {
+  const frame = shortFrame(LAYOUT)
+  // 1440x1080 → 1080x810; the top band is 810 + 320 = 1130 px, the face band 790 px.
+  expect(frame.tail).toBe(
+    `split[screen][face];` +
+      `[screen]crop=1440:1080:0:0,scale=1080:810,setsar=1,pad=1080:1130:(ow-iw)/2:0[top];` +
+      `[face]crop=480:480:1440:600,scale=790:790,setsar=1,pad=1080:790:(ow-iw)/2:(oh-ih)/2[bottom];` +
+      `[top][bottom]vstack,ass=short.ass`,
+  )
+  // The caption line's foot is 128 px into the 320 px band: (320 − 64) / 2 above the face band.
+  expect(frame.marginBottom).toBe(790 + 128)
+})
+
+Deno.test("a tall screen region is held to leave the face its least band, and odd sizes round to even", () => {
+  const frame = shortFrame({
+    screen: { x: 0, y: 0, width: 333, height: 1000 },
+    face: { x: 0, y: 0, width: 1001, height: 333 },
+  })
+  // 960 px is what 1920 − 320 − 640 leaves: 333x1000 → 319.68x960 → 318x960.
+  expect(frame.tail).toContain(`scale=318:960,setsar=1,pad=1080:1280:`)
+  // The face band is 640 px; 1001x333 at 1080 wide is 359.3 high → 358, inside it.
+  expect(frame.tail).toContain(`scale=1080:358,setsar=1,pad=1080:640:`)
+  expect(frame.marginBottom).toBe(640 + 128)
+})
+
+Deno.test("thumbnail times are the first three chapter starts, with their titles", () => {
+  const chapters = [0, 10, 20, 30].map((start) => ({ start, title: `C${start}` }))
+  expect(thumbnailTimes(chapters, 100, `Fallback`)).toEqual([
+    { time: 0, title: `C0` },
+    { time: 10, title: `C10` },
+    { time: 20, title: `C20` },
+  ])
+})
+
+Deno.test("with fewer than three chapters, evenly spread times away from them fill the rest with the fallback title", () => {
+  expect(thumbnailTimes([{ start: 0, title: `Start` }], 100, `Fallback`)).toEqual([
+    { time: 0, title: `Start` },
+    { time: 25, title: `Fallback` },
+    { time: 50, title: `Fallback` },
+  ])
+  // 26 s is within 2.5 s of 25, so 25 is skipped and 50 comes next.
+  expect(thumbnailTimes([{ start: 0, title: `A` }, { start: 26, title: `B` }], 100, `F`)).toEqual([
+    { time: 0, title: `A` },
+    { time: 26, title: `B` },
+    { time: 50, title: `F` },
+  ])
+  // Two chapters moved onto one cut time count once.
+  expect(thumbnailTimes([{ start: 0, title: `A` }, { start: 0, title: `B` }], 100, `F`).length)
+    .toBe(3)
+})
+
+Deno.test("a cut too short to space the candidates still gets three", () => {
+  // 4 s: of the spread times 1, 2 and 3, only 3 is 2.5 s clear of the chapter at 0; 1 comes next.
+  expect(thumbnailTimes([{ start: 0, title: `A` }], 4, `F`)).toEqual([
+    { time: 0, title: `A` },
+    { time: 1, title: `F` },
+    { time: 3, title: `F` },
+  ])
+})
+
+Deno.test("a thumbnail's window starts 0.5 s after its time and lasts 2 s, inside the cut", () => {
+  expect(thumbWindow(10, 100)).toEqual({ start: 10.5, end: 12.5 })
+  expect(thumbWindow(99, 100)).toEqual({ start: 98, end: 100 })
+  expect(thumbWindow(0, 1.2)).toEqual({ start: 0, end: 1.2 })
+})
+
+Deno.test("the sharpest frame is the lowest blur, counted from the window's start; none usable keeps the start", () => {
+  const text = (blurs: string[]) =>
+    blurs.map((b, i) => `frame:${i}    pts:${i}       pts_time:${i / 4}\nlavfi.blur=${b}\n`)
+      .join(``)
+  expect(sharpestTime(text([`4.9`, `3.2`, `4.1`]), 10.5)).toBe(10.75)
+  expect(sharpestTime(text([`-nan`, `2`, `-nan`]), 10.5)).toBe(10.75)
+  expect(sharpestTime(text([`-nan`, `-nan`]), 10.5)).toBe(10.5)
+  expect(sharpestTime(``, 3)).toBe(3)
+  expect(blurArgs(`long.mp4`, { start: 10.5, end: 12.5 }, `b.txt`)).toEqual([
+    `-ss`,
+    `10.5`,
+    `-t`,
+    `2`,
+    `-i`,
+    `long.mp4`,
+    `-an`,
+    `-vf`,
+    `fps=4,blurdetect,metadata=print:file=b.txt`,
+    `-f`,
+    `null`,
+    `-`,
+  ])
+})
+
+Deno.test("a thumbnail is the whole frame fit into 1280x720, written plain and with its text line burned in", () => {
+  const args = thumbArgs(`long.mp4`, 12.25, 2)
+  expect(args.slice(0, 4)).toEqual([`-ss`, `12.25`, `-i`, `long.mp4`])
+  expect(args[args.indexOf(`-filter_complex`) + 1]).toBe(
+    `[0:v]scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2,` +
+      `setsar=1,split[plain][t];[t]ass=thumb-2.ass[text]`,
+  )
+  expect(args.slice(-14)).toEqual([
+    `-map`,
+    `[plain]`,
+    `-frames:v`,
+    `1`,
+    `-q:v`,
+    `2`,
+    `thumb-2.jpg`,
+    `-map`,
+    `[text]`,
+    `-frames:v`,
+    `1`,
+    `-q:v`,
+    `2`,
+    `thumb-2-text.jpg`,
+  ])
+  const ass = thumbAss(`Fix {the} bug`)
+  expect(ass).toContain(`PlayResX: 1280\nPlayResY: 720\n`)
+  expect(ass).toContain(`Dialogue: 0,0:00:00.00,0:01:00.00,Default,,0,0,0,,Fix the bug\n`)
 })
 
 Deno.test("formatTimestamp matches YouTube's chapter format", () => {

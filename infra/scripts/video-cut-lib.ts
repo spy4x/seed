@@ -1,9 +1,11 @@
 /**
  * The pure parts of `deno task video:cut` (docs/video.md): the command line, whisper.cpp's word
  * times, silence cuts, the edit list and its validation, Claude's reply, caption cues, ffmpeg's
- * filter graphs and loudness filters, the Kdenlive project and the packaging drafts. Nothing here
- * runs a process or touches a file; `video-cut.ts` does the I/O.
+ * filter graphs and loudness filters, the Short's layout, the thumbnail candidates, the Kdenlive
+ * project and the packaging drafts. Nothing here runs a process or touches a file; `video-cut.ts`
+ * does the I/O.
  */
+import { type } from "arktype"
 
 /** A time range in seconds. */
 export interface Range {
@@ -77,13 +79,15 @@ export interface CutArgs {
   recording: string
   slug: string
   out?: string
+  /** A layout file: where the screen and the face are in the recording (docs/video.md). */
+  layout?: string
   claude: boolean
   denoise: boolean
   minSilence: number
 }
 
 export const USAGE =
-  `Usage: deno task video:cut <recording> <slug> [--out <dir>] [--no-claude] [--denoise] [--min-silence ${DEFAULT_MIN_SILENCE_SECONDS}]`
+  `Usage: deno task video:cut <recording> <slug> [--out <dir>] [--layout <file>] [--no-claude] [--denoise] [--min-silence ${DEFAULT_MIN_SILENCE_SECONDS}]`
 
 /** A slug names the cut's files and its Kdenlive project, so it may not point anywhere else. */
 export function assertSlug(slug: string): void {
@@ -108,6 +112,10 @@ export function parseArgs(args: string[]): CutArgs {
       const value = args[++i]
       if (!value) throw new Error(`--out needs a directory.\n${USAGE}`)
       parsed.out = value
+    } else if (arg === `--layout`) {
+      const value = args[++i]
+      if (!value) throw new Error(`--layout needs a file.\n${USAGE}`)
+      parsed.layout = value
     } else if (arg === `--min-silence`) {
       const value = Number(args[++i])
       if (!(value >= 0.3)) {
@@ -158,6 +166,64 @@ export function parseProbe(json: string, path: string): MediaInfo {
     fpsDen: den || 1,
     hasAudio: streams.some((s) => s.codec_type === `audio`),
   }
+}
+
+/** A rectangle of the recording, in source pixels. */
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Where the screen and the face are in the recording; the stacked Short is cut from them. */
+export interface Layout {
+  screen: Rect
+  face: Rect
+}
+
+/** A layout file is a few hundred bytes; a bigger one is not a layout. */
+export const MAX_LAYOUT_CHARS = 64 * 1024
+
+const rect = type({
+  "+": `reject`,
+  x: `number.integer >= 0`,
+  y: `number.integer >= 0`,
+  width: `number.integer > 0`,
+  height: `number.integer > 0`,
+})
+const layoutShape = type({ "+": `reject`, screen: rect, face: rect })
+
+/**
+ * Reads a layout file's text for a `width` x `height` recording. Throws, naming the file and the
+ * rectangle, when it is too big, not JSON, has a missing, unknown or non-integer key, a size that
+ * is not positive, or a rectangle that reaches outside the recording.
+ */
+export function parseLayout(text: string, path: string, width: number, height: number): Layout {
+  if (text.length > MAX_LAYOUT_CHARS) {
+    throw new Error(
+      `The layout "${path}" is ${text.length} characters, over the ${MAX_LAYOUT_CHARS} limit.`,
+    )
+  }
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch (error) {
+    throw new Error(`The layout "${path}" is not valid JSON: ${(error as Error).message}`)
+  }
+  const layout = layoutShape(raw)
+  if (layout instanceof type.errors) {
+    throw new Error(`The layout "${path}" is not valid: ${layout.summary}`)
+  }
+  for (const name of [`screen`, `face`] as const) {
+    const r = layout[name]
+    if (r.x + r.width > width || r.y + r.height > height) {
+      throw new Error(
+        `The layout "${path}": the ${name} rectangle (${r.width}x${r.height} at ${r.x},${r.y}) does not lie inside the ${width}x${height} recording.`,
+      )
+    }
+  }
+  return layout
 }
 
 interface WhisperToken {
@@ -870,6 +936,189 @@ export function trimConcatGraph(keeps: Range[], hasAudio: boolean, videoTail = `
   )
   parts.push(`[vc]${videoTail || `null`}[v]`)
   return parts.join(`;\n`)
+}
+
+export const SHORT_WIDTH = 1080
+export const SHORT_HEIGHT = 1920
+/** The Short's caption letters, in pixels of its 1080x1920 frame. */
+export const SHORT_FONT_SIZE = 64
+/** The stacked Short's band for the captions, between the screen and the face. */
+export const CAPTION_BAND = 320
+/** The stacked Short's face band is never lower than this, however tall the screen region is. */
+export const MIN_FACE_BAND = 640
+
+/** The Short's video chain after the cuts (`trimConcatGraph`'s `videoTail`) and where its captions sit. */
+export interface ShortFrame {
+  tail: string
+  /** The captions' distance from the bottom edge (`AssStyle.marginBottom`). */
+  marginBottom: number
+}
+
+const even = (n: number) => Math.max(2, Math.floor(n / 2) * 2)
+
+/** `r`'s size scaled to fit `maxWidth` x `maxHeight` with its aspect kept, in even pixels. */
+function fit(r: Rect, maxWidth: number, maxHeight: number) {
+  return maxWidth / r.width <= maxHeight / r.height
+    ? { width: maxWidth, height: even(r.height * maxWidth / r.width) }
+    : { width: even(r.width * maxHeight / r.height), height: maxHeight }
+}
+
+/**
+ * The Short's frame. Without a layout: the centre 9:16 of the recording, captions 420 px above the
+ * bottom edge, clear of the app's buttons. With one: the screen region on top, as wide as the Short
+ * (or as tall as leaves `MIN_FACE_BAND` for the face), then the captions' band, then the face
+ * region in the rest. Both regions are scaled whole with their aspect kept and padded with black,
+ * never cropped.
+ */
+export function shortFrame(layout?: Layout): ShortFrame {
+  if (!layout) {
+    return {
+      tail: `crop=floor(ih*9/16/2)*2:ih,scale=${SHORT_WIDTH}:${SHORT_HEIGHT},ass=short.ass`,
+      marginBottom: 420,
+    }
+  }
+  const screen = fit(layout.screen, SHORT_WIDTH, SHORT_HEIGHT - CAPTION_BAND - MIN_FACE_BAND)
+  const top = screen.height + CAPTION_BAND
+  const bottom = SHORT_HEIGHT - top
+  const face = fit(layout.face, SHORT_WIDTH, bottom)
+  const band = (r: Rect, size: { width: number; height: number }, height: number, y: string) =>
+    `crop=${r.width}:${r.height}:${r.x}:${r.y},scale=${size.width}:${size.height},setsar=1,` +
+    `pad=${SHORT_WIDTH}:${height}:(ow-iw)/2:${y}`
+  return {
+    tail: [
+      `split[screen][face]`,
+      `[screen]${band(layout.screen, screen, top, `0`)}[top]`,
+      `[face]${band(layout.face, face, bottom, `(oh-ih)/2`)}[bottom]`,
+      `[top][bottom]vstack,ass=short.ass`,
+    ].join(`;`),
+    marginBottom: bottom + Math.round((CAPTION_BAND - SHORT_FONT_SIZE) / 2),
+  }
+}
+
+export const THUMB_COUNT = 3
+export const THUMB_WIDTH = 1280
+export const THUMB_HEIGHT = 720
+/** The sharpest frame is looked for from this long after a candidate's time… */
+export const THUMB_AFTER_SECONDS = 0.5
+/** …for this long, at `THUMB_FPS` frames a second. */
+export const THUMB_WINDOW_SECONDS = 2
+const THUMB_FPS = 4
+
+/** A thumbnail candidate: a time of the cut and the text line of its text version. */
+export interface Thumb {
+  time: number
+  title: string
+}
+
+/**
+ * The thumbnail candidates' times in the cut: the first `THUMB_COUNT` chapter starts with their
+ * titles; when there are fewer, evenly spread times of the cut fill the rest, away from the
+ * chapters' windows where the cut is long enough, with `fallbackTitle`.
+ */
+export function thumbnailTimes(
+  chapters: Chapter[],
+  cutSeconds: number,
+  fallbackTitle: string,
+): Thumb[] {
+  const thumbs: Thumb[] = []
+  const near = (t: number, reach: number) => thumbs.some((p) => Math.abs(p.time - t) < reach)
+  for (const c of chapters) {
+    if (thumbs.length < THUMB_COUNT && !near(c.start, EPSILON)) {
+      thumbs.push({ time: c.start, title: c.title })
+    }
+  }
+  const spread = Array.from(
+    { length: THUMB_COUNT },
+    (_, k) => ms(cutSeconds * (k + 1) / (THUMB_COUNT + 1)),
+  )
+  for (const reach of [THUMB_AFTER_SECONDS + THUMB_WINDOW_SECONDS, 0]) {
+    for (const time of spread) {
+      if (thumbs.length < THUMB_COUNT && (reach === 0 || !near(time, reach))) {
+        thumbs.push({ time, title: fallbackTitle })
+      }
+    }
+  }
+  return thumbs.sort((a, b) => a.time - b.time)
+}
+
+/** The range after `time` where its sharpest frame is looked for, inside the cut's length. */
+export function thumbWindow(time: number, cutSeconds: number): Range {
+  const end = ms(Math.min(time + THUMB_AFTER_SECONDS + THUMB_WINDOW_SECONDS, cutSeconds))
+  return {
+    start: ms(Math.max(0, Math.min(time + THUMB_AFTER_SECONDS, end - THUMB_WINDOW_SECONDS))),
+    end,
+  }
+}
+
+/** ffmpeg arguments that write `blurdetect`'s value of each sampled frame of `window` to `file`. */
+export function blurArgs(input: string, window: Range, file: string): string[] {
+  return [
+    `-ss`,
+    `${window.start}`,
+    `-t`,
+    `${ms(window.end - window.start)}`,
+    `-i`,
+    input,
+    `-an`,
+    `-vf`,
+    `fps=${THUMB_FPS},blurdetect,metadata=print:file=${file}`,
+    `-f`,
+    `null`,
+    `-`,
+  ]
+}
+
+/**
+ * The time of the sharpest frame (the lowest `lavfi.blur`) in `blurArgs`' file, whose times count
+ * from `start`. A frame with no number (a flat picture prints `-nan`) is skipped; with none left
+ * it is `start`.
+ */
+export function sharpestTime(text: string, start: number): number {
+  let best = { time: start, blur: Infinity }
+  let time = 0
+  for (const line of text.split(`\n`)) {
+    const at = line.match(/pts_time:(\S+)/)
+    if (at) time = Number(at[1])
+    const blur = Number(line.match(/^lavfi\.blur=(\S+)/)?.[1])
+    if (blur < best.blur && Number.isFinite(time)) best = { time: ms(start + time), blur }
+  }
+  return best.time
+}
+
+/** The text version's caption: the line across the lower part of the 1280x720 frame. */
+export function thumbAss(title: string): string {
+  return toAss([{ start: 0, end: 60, text: title }], {
+    width: THUMB_WIDTH,
+    height: THUMB_HEIGHT,
+    fontSize: 72,
+    marginBottom: 56,
+    marginSide: 64,
+  })
+}
+
+/**
+ * ffmpeg arguments that write the frame of `input` at `time` as `thumb-<n>.jpg` and, with
+ * `thumb-<n>.ass` burned in, `thumb-<n>-text.jpg`: the whole frame scaled to fit 1280x720 and
+ * padded, never cropped, so the face in a screen-and-face recording stays in.
+ */
+export function thumbArgs(input: string, time: number, n: number): string[] {
+  const graph = `[0:v]scale=${THUMB_WIDTH}:${THUMB_HEIGHT}:force_original_aspect_ratio=decrease,` +
+    `pad=${THUMB_WIDTH}:${THUMB_HEIGHT}:(ow-iw)/2:(oh-ih)/2,setsar=1,split[plain][t];` +
+    `[t]ass=thumb-${n}.ass[text]`
+  const image = (
+    label: string,
+    file: string,
+  ) => [`-map`, label, `-frames:v`, `1`, `-q:v`, `2`, file]
+  return [
+    `-ss`,
+    `${time}`,
+    `-i`,
+    input,
+    `-filter_complex`,
+    graph,
+    ...image(`[plain]`, `thumb-${n}.jpg`),
+    ...image(`[text]`, `thumb-${n}-text.jpg`),
+  ]
 }
 
 /**

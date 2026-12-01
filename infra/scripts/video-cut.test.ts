@@ -49,6 +49,11 @@ function energyText(): string {
 const MEASURE =
   `{"input_i":"-21","input_tp":"-6","input_lra":"2","input_thresh":"-31","target_offset":"0.1"}`
 
+/** `blurdetect` on four frames of a thumbnail's window: the third, 0.5 s in, is the sharpest. */
+const BLUR = [7, 6, 2, 5].map((blur, i) =>
+  `frame:${i} pts:${i} pts_time:${i / 4}\nlavfi.blur=${blur}\n`
+).join(``)
+
 interface Fake {
   ports: Ports
   files: Map<string, string>
@@ -102,8 +107,15 @@ function fake(override: Override = () => undefined, seed: Record<string, string>
       files.set(`${cwd}/${energyFile[1]}`, energyText())
       return Promise.resolve(ok())
     }
+    const blurFile = command.find((arg) => arg.includes(`blurdetect`))?.match(/file=(.+)$/)
+    if (name === `ffmpeg` && blurFile) {
+      files.set(`${cwd}/${blurFile[1]}`, BLUR)
+      return Promise.resolve(ok())
+    }
     if (name === `ffmpeg` && command.includes(`null`)) return Promise.resolve(ok(``, MEASURE))
-    if (name === `ffmpeg`) files.set(`${cwd}/${command.at(-1)}`, `media`)
+    if (name === `ffmpeg` && command.includes(`-filter_complex`)) {
+      for (const arg of command.filter((a) => a.endsWith(`.jpg`))) files.set(`${cwd}/${arg}`, `jpg`)
+    } else if (name === `ffmpeg`) files.set(`${cwd}/${command.at(-1)}`, `media`)
     return Promise.resolve(ok())
   }
   return { ports: { files: fs, run, log: (line) => logs.push(line) }, files, calls, logs }
@@ -122,6 +134,8 @@ const options = (extra: Partial<CutOptions> = {}): CutOptions => ({
 
 const names = (calls: string[][]) => calls.map((c) => c[0])
 
+const THUMBS = [1, 2, 3].flatMap((n) => [`thumb-${n}.jpg`, `thumb-${n}-text.jpg`])
+
 Deno.test("a first run transcribes, asks Claude, renders, levels the audio twice per output and writes the drafts", async () => {
   const f = fake()
   const result = await videoCut(options(), f.ports)
@@ -138,6 +152,7 @@ Deno.test("a first run transcribes, asks Claude, renders, levels the audio twice
     `ffmpeg`, // long: apply
     `ffmpeg`, // Short: measure
     `ffmpeg`, // Short: apply
+    ...[1, 2, 3].flatMap(() => [`ffmpeg`, `ffmpeg`]), // each thumbnail: blurdetect, then the frame
   ])
   for (
     const name of [
@@ -154,6 +169,7 @@ Deno.test("a first run transcribes, asks Claude, renders, levels the audio twice
       `titles.md`,
       `description.md`,
       `transcript.md`,
+      ...THUMBS,
     ]
   ) expect({ name, kept: f.files.has(`${OUT}/${name}`) }).toEqual({ name, kept: true })
   for (
@@ -163,6 +179,7 @@ Deno.test("a first run transcribes, asks Claude, renders, levels the audio twice
       `energy.part.txt`,
       `long.render.mp4`,
       `short.render.mp4`,
+      ...[1, 2, 3].flatMap((n) => [`thumb-${n}.blur.txt`, `thumb-${n}.ass`]),
     ]
   ) {
     expect({ name, kept: f.files.has(`${OUT}/${name}`) }).toEqual({ name, kept: false })
@@ -183,7 +200,7 @@ Deno.test("a rerun reuses the transcript, the energy and the edit list and rende
   expect(result.status).toBe(`done`)
   expect(names(again.calls)).not.toContain(`whisper-cli`)
   expect(names(again.calls)).not.toContain(`claude`)
-  expect(names(again.calls).filter((n) => n === `ffmpeg`).length).toBe(6)
+  expect(names(again.calls).filter((n) => n === `ffmpeg`).length).toBe(12)
   expect(again.logs).toContain(`transcript: reusing ${OUT}/transcript.json`)
   expect(again.logs).toContain(`clean cuts: reusing ${OUT}/energy.txt`)
 })
@@ -457,6 +474,86 @@ Deno.test("a brief too long for one argument to claude fails and points to --no-
   const f = fake(undefined, { [`${OUT}/transcript.json`]: long })
   await expect(videoCut(options(), f.ports)).rejects.toThrow(`Rerun with --no-claude`)
   expect(names(f.calls)).not.toContain(`claude`)
+})
+
+const LAYOUT_PATH = `/rec/layout.json`
+const LAYOUT = {
+  screen: { x: 0, y: 0, width: 1440, height: 1080 },
+  face: { x: 1440, y: 600, width: 480, height: 480 },
+}
+
+Deno.test("with a layout the Short is stacked, its captions move to the middle band, and the long cut is unchanged", async () => {
+  const plain = recordingGraphs()
+  await videoCut(options(), plain.ports)
+  const f = recordingGraphs()
+  f.files.set(LAYOUT_PATH, JSON.stringify(LAYOUT))
+  expect((await videoCut(options({ layout: LAYOUT_PATH }), f.ports)).status).toBe(`done`)
+  expect(f.graphs[0]).toBe(plain.graphs[0])
+  expect(f.graphs[1]).toContain(`[vc]split[screen][face];[screen]crop=1440:1080:0:0,`)
+  expect(f.graphs[1]).toContain(`[top][bottom]vstack,ass=short.ass[v]`)
+  expect(plain.graphs[1]).toContain(
+    `[vc]crop=floor(ih*9/16/2)*2:ih,scale=1080:1920,ass=short.ass[v]`,
+  )
+  // 1440x1080 scales to 1080x810; the face band is 1920 − 810 − 320 = 790 px.
+  expect(f.files.get(`${OUT}/short.ass`)).toContain(`,60,60,918,1`)
+  expect(plain.files.get(`${OUT}/short.ass`)).toContain(`,60,60,420,1`)
+})
+
+Deno.test("a missing or invalid layout fails after the probe, before anything is transcribed", async () => {
+  const missing = fake()
+  await expect(videoCut(options({ layout: LAYOUT_PATH }), missing.ports)).rejects.toThrow(
+    `The layout "${LAYOUT_PATH}" does not exist.`,
+  )
+  expect(names(missing.calls)).toEqual([`ffprobe`])
+  const outside = { ...LAYOUT, face: { ...LAYOUT.face, x: 1441 } }
+  const bad = fake(undefined, { [LAYOUT_PATH]: JSON.stringify(outside) })
+  await expect(videoCut(options({ layout: LAYOUT_PATH }), bad.ports)).rejects.toThrow(
+    `the face rectangle (480x480 at 1441,600) does not lie inside the 1920x1080 recording`,
+  )
+  expect(names(bad.calls)).toEqual([`ffprobe`])
+})
+
+/** A fake that keeps each thumbnail's ASS text line file, which `thumbnails` deletes after. */
+function thumbTexts(seed: Record<string, string> = {}) {
+  const texts: string[] = []
+  const f = fake((c) => {
+    const at = c.indexOf(`-filter_complex`)
+    if (at >= 0) texts.push(f.files.get(`${OUT}/${c[at + 1].match(/ass=([^[]+)/)![1]}`) ?? ``)
+    return undefined
+  }, seed)
+  return { f, texts }
+}
+
+Deno.test("three thumbnail candidates come from the chapter starts and an evenly spread time, each at its sharpest frame, with and without its text line", async () => {
+  const { f, texts } = thumbTexts()
+  const result = await videoCut(options(), f.ports)
+  expect(result.status === `done` && result.files.filter((p) => p.includes(`/thumb-`))).toEqual(
+    THUMBS.map((name) => `${OUT}/${name}`),
+  )
+  // Chapters at 0 and 40 s are at 0 and 36.38 s of the 99.095 s cut; a quarter of it, 24.774 s,
+  // fills the third. Each window starts 0.5 s after its time; its sharpest frame is 0.5 s in.
+  const thumbCalls = f.calls.filter((c) => c.includes(`-filter_complex`))
+  expect(thumbCalls.map((c) => c[c.indexOf(`-ss`) + 1])).toEqual([`1`, `25.774`, `37.38`])
+  expect(texts.map((t) => t.match(/Default,,0,0,0,,(.*)/)![1])).toEqual([
+    `Start`,
+    `The short`,
+    `Middle`,
+  ])
+  // With title options, the first one is the text line where no chapter applies.
+  const titled = thumbTexts({
+    [`${OUT}/edit-list.json`]: JSON.stringify({ ...EDIT_LIST, titles: [`A`, `B`, `C`] }),
+  })
+  await videoCut(options(), titled.f.ports)
+  expect(titled.texts.map((t) => t.match(/Default,,0,0,0,,(.*)/)![1])).toEqual([
+    `Start`,
+    `A`,
+    `Middle`,
+  ])
+})
+
+Deno.test("a thumbnail ffmpeg did not write fails, naming the file", async () => {
+  const f = fake((c) => c.includes(`-filter_complex`) ? {} : undefined)
+  await expect(videoCut(options(), f.ports)).rejects.toThrow(`ffmpeg wrote no thumb-1.jpg at 1 s.`)
 })
 
 Deno.test("the model defaults to small.en under HOME, WHISPER_MODEL overrides it, and no HOME fails", () => {
