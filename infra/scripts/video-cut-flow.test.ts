@@ -369,9 +369,15 @@ Deno.test("video:cut turns a recording into a levelled long cut, one Short, capt
       `without a layout the Short is the centre crop: the screen's middle, and no face`,
       async () => {
         const at = await colours(join(out, `short.mp4`), 5)
-        // The centre 202x360 of the 640x360 frame: x 219–421. (300, 700) is source (275, 131), in
-        // the screen; (540, 1700) is source (320, 319), below it; the face (x ≥ 480) is cut off.
-        expect([at(300, 700), at(540, 1700), at(1070, 1300)]).toEqual([`red`, `blue`, `blue`])
+        // The centre 202x360 of the 640x360 frame: x 219–421. The screen (x 40–360) fills the left
+        // of rows 213–1173: (10, 700) is source (221, 131), (1070, 700) source (419, 131) right of
+        // it, and (540, 1700) source (320, 319) below it. The face (x ≥ 480) is cut off.
+        expect([at(10, 700), at(1070, 700), at(540, 1700), at(1070, 1300)]).toEqual([
+          `red`,
+          `blue`,
+          `blue`,
+          `blue`,
+        ])
       },
     )
 
