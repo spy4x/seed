@@ -28,7 +28,7 @@ import {
 } from "@server/imports/import-jobs.ts"
 import { PostgresImportRepository } from "@server/imports/postgres-import-repository.ts"
 import { importKinds } from "@server/imports/registry.ts"
-import { noteImportKind } from "@server/notes/note-import.ts"
+import { NOTE_TITLE_TAKEN, noteImportKind } from "@server/notes/note-import.ts"
 import { NOTES_OFF } from "@server/notes/setup.ts"
 import {
   createImportCheckHandler,
@@ -687,7 +687,7 @@ Deno.test("imports with options: the stored options come back on the import, and
       status: ImportStatus.COMMITTED,
       savedCount: 1,
       options: null,
-      skippedCount: null,
+      skippedCount: 0,
     })
   })
 })
@@ -1043,3 +1043,47 @@ Deno.test("imports with keep: a row past the file or below 1 is refused before t
 })
 
 // #endregion A kind with options, a review and choices
+
+// #region The notes kind's review
+
+Deno.test("imports of notes: a title a live note of the group has is skipped until kept; another group's or a deleted note's title skips nothing", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const other = await team(sql)
+    await saved(sql, groupId, editor, `Taken`, `Trashed`)
+    await sql`UPDATE notes SET deleted_at = CURRENT_TIMESTAMP WHERE title = 'Trashed'`
+    await saved(sql, other.groupId, other.editor, `Elsewhere`)
+    const api = handlers(sql)
+    const mapping = { title: 0, body: 1 }
+
+    const read = await uploaded(sql, groupId, editor, csv(`Taken`, `Elsewhere`, `Trashed`, `New`))
+    const ref = { actor: actor(editor), groupId, importId: read.id, mapping }
+    const preview = await api.check(new ImportCheckQuery(ref))
+    expect(preview.reviews?.map(({ row, skip, overridable }) => ({ row, skip, overridable })))
+      .toEqual([
+        { row: 1, skip: NOTE_TITLE_TAKEN, overridable: true },
+        { row: 2, skip: null, overridable: false },
+        { row: 3, skip: null, overridable: false },
+        { row: 4, skip: null, overridable: false },
+      ])
+    await api.commit(new ImportCommitCommand(ref))
+    await importCommitJob(sql, NO_BILLING)(job(read.id))
+    expect(await api.get(new ImportGetQuery(ref))).toMatchObject({ savedCount: 3, skippedCount: 1 })
+
+    // The same titles again: both are taken now, and only the kept one is saved a second time.
+    const again = await uploaded(sql, groupId, editor, csv(`Taken`, `New`))
+    const second = { ...ref, importId: again.id }
+    await api.commit(new ImportCommitCommand({ ...second, keep: [1] }))
+    await importCommitJob(sql, NO_BILLING)(job(again.id))
+    expect(await api.get(new ImportGetQuery(second))).toMatchObject({
+      savedCount: 1,
+      skippedCount: 1,
+    })
+    expect(await liveTitles(sql, groupId)).toEqual(
+      [`Elsewhere`, `New`, `Taken`, `Taken`, `Trashed`],
+    )
+    expect(await liveTitles(sql, other.groupId)).toEqual([`Elsewhere`])
+  })
+})
+
+// #endregion The notes kind's review

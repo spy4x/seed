@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer"
-import { type APIRequestContext, type BrowserContext } from "@playwright/test"
+import { type APIRequestContext, type BrowserContext, type Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
@@ -9,7 +9,8 @@ import { payForGroup, signUpWithCode } from "./fixtures/sign-up.ts"
 /**
  * Importing notes from a CSV: an editor uploads a file with one bad row, matches a column, sees the
  * problem by its spreadsheet line, imports the rest as one batch and undoes it. An operator then
- * finds the import in the admin app by its status and counts, without the file's content.
+ * finds the import in the admin app by its status and counts, without the file's content. A second
+ * upload of the same file skips the titles the group has, until the person imports one anyway.
  */
 
 const apiBase = "http://app.localhost"
@@ -31,25 +32,42 @@ async function cleanup(request: APIRequestContext, email: string): Promise<void>
 /** Line 1 names the columns; line 3 has no title. "Details" is no body name, so it is mapped by hand. */
 const CSV = `Title,Details\nGroceries,milk and eggs\n,an orphan body\nHoliday plan,beach\n`
 
+/** A new person signed in on `page`, with a paid group of their own. */
+async function editorWithGroup(page: Page, request: APIRequestContext, email: string) {
+  const groupName = `Import ${uuidV7().slice(-6)}`
+  const signedUp = await signUpWithCode(request, `${apiBase}/api/auth/password/sign-up`, {
+    headers,
+    data: { email, password },
+  })
+  expect(signedUp.ok(), await signedUp.text()).toBe(true)
+  await signIn(page, email, password)
+  const groupId = uuidV7()
+  const created = await page.request.post(`${apiBase}/api/groups`, {
+    headers,
+    data: { id: groupId, name: groupName },
+  })
+  expect(created.status(), await created.text()).toBe(201)
+  await payForGroup(page.request, apiBase, groupId)
+  return groupName
+}
+
+/** Uploads `csv` on the notes picker and waits until the import is read. */
+async function upload(page: Page, csv: string): Promise<void> {
+  await page.locator("input[type=file]").setInputFiles({
+    name: "plan.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from(csv),
+  })
+  await expect(page).toHaveURL(/\/imports\/[0-9a-f-]{36}$/)
+  await expect(page.locator("[data-e2e=import-step]")).toHaveAttribute("data-status", "ready")
+}
+
 test.describe("importing notes from a file", () => {
   test("an editor imports a CSV with one bad row as one batch, undoes it, and an operator sees only its counts", async ({ page, browser, request }) => {
     const email = `e2e-import-${uuidV7().slice(-8)}@example.com`
-    const groupName = `Import ${uuidV7().slice(-6)}`
     let admin: BrowserContext | null = null
     try {
-      const signedUp = await signUpWithCode(request, `${apiBase}/api/auth/password/sign-up`, {
-        headers,
-        data: { email, password },
-      })
-      expect(signedUp.ok(), await signedUp.text()).toBe(true)
-      await signIn(page, email, password)
-      const groupId = uuidV7()
-      const created = await page.request.post(`${apiBase}/api/groups`, {
-        headers,
-        data: { id: groupId, name: groupName },
-      })
-      expect(created.status(), await created.text()).toBe(201)
-      await payForGroup(page.request, apiBase, groupId)
+      const groupName = await editorWithGroup(page, request, email)
 
       // The notes menu leads to the picker of the notes kind.
       await openNotes(page, groupName)
@@ -58,14 +76,8 @@ test.describe("importing notes from a file", () => {
       await expect(page).toHaveURL("/imports/new?kind=notes")
       await expect(page.getByRole("heading", { level: 1, name: "Import notes" })).toBeVisible()
 
-      await page.locator("input[type=file]").setInputFiles({
-        name: "plan.csv",
-        mimeType: "text/csv",
-        buffer: Buffer.from(CSV),
-      })
-      await expect(page).toHaveURL(/\/imports\/[0-9a-f-]{36}$/)
+      await upload(page, CSV)
       const importId = page.url().split("/").at(-1)!
-      await expect(page.locator("[data-e2e=import-step]")).toHaveAttribute("data-status", "ready")
 
       // Matching the body column checks every row again, with no button to press.
       await expect(page.locator("#import-mapper-title")).toHaveValue("0")
@@ -140,6 +152,47 @@ test.describe("importing notes from a file", () => {
       }
     } finally {
       await admin?.close()
+      await cleanup(request, email)
+    }
+  })
+
+  test("importing the same file again skips the notes the group has, and Import anyway saves one", async ({ page, request }) => {
+    const email = `e2e-import-${uuidV7().slice(-8)}@example.com`
+    const file = `Title,Body\nGroceries,milk and eggs\nHoliday plan,beach\n`
+    try {
+      const groupName = await editorWithGroup(page, request, email)
+      await openNotes(page, groupName)
+      await page.goto("/imports/new?kind=notes")
+      await upload(page, file)
+      await page.locator("[data-e2e=import-submit]").click()
+      await expect(page.locator("[data-e2e=import-heading]")).toHaveText("2 notes imported")
+
+      // The second upload of the same file: both titles are taken, so both rows are skipped.
+      await page.goto("/imports/new?kind=notes")
+      await upload(page, file)
+      const statuses = page.locator("[data-e2e=import-review-status]")
+      await expect(statuses).toHaveText([
+        "A note with this title exists",
+        "A note with this title exists",
+      ])
+      await expect(page.locator("[data-e2e=import-review-summary]")).toHaveText(
+        "0 to import · 2 skipped",
+      )
+      // Line 2 is the first row: the header is line 1.
+      await page.getByRole("checkbox", { name: "Import anyway, line 2" }).check()
+      await expect(page.locator("[data-e2e=import-review-summary]")).toHaveText(
+        "1 to import · 1 skipped",
+      )
+      await page.locator("[data-e2e=import-submit]").click()
+      await expect(page.locator("[data-e2e=import-heading]")).toHaveText("1 note imported")
+
+      await page.locator("[data-e2e=import-go]").click()
+      const titles = page.locator("[data-e2e=note-item-title]")
+      await expect(titles).toHaveCount(3)
+      expect((await titles.allInnerTexts()).toSorted()).toEqual(
+        ["Groceries", "Groceries", "Holiday plan"],
+      )
+    } finally {
       await cleanup(request, email)
     }
   })
