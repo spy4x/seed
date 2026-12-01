@@ -109,6 +109,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 
 - [Stack](stack.md)
 - [Principles](principles.md)
+- [Built for agents, readable by people](ai-first.md): what makes a product easy for an AI agent
+  to read, change, debug and run, how Seed measures up, and the rules and checks that keep it.
 - [Runtime policy](runtime-policy.md)
 - [Decisions](decisions/): [ADR 001](decisions/001-deno-platform-template.md),
   [ADR 002](decisions/002-realtime-transport-and-sync.md),
