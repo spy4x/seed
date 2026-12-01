@@ -304,7 +304,7 @@ export const SNAP_RADIUS_SECONDS = 0.1
 /** Each side of every kept range fades in and out over this long, so a joint never clicks. */
 export const FADE_SECONDS = 0.02
 
-/** The audio's loudness per frame: frame start times (s) and RMS levels (dBFS, -Infinity silent). */
+/** The audio's loudness per frame: start times (s) and RMS levels (dBFS, -Infinity silent). */
 export interface Energy {
   times: Float64Array
   levels: Float64Array
