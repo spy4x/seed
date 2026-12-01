@@ -1022,7 +1022,10 @@ services:
       test:
         [ 'CMD', 'deno', 'run', '--allow-net=127.0.0.1', '--allow-env=HEALTHCHECK_PORT,PORT', 'apps/healthcheck.ts', '/api/health' ]
       interval: 10s
-      timeout: 5s
+      # The probe itself waits up to 5 s (HEALTHCHECK_TIMEOUT_MS), longer than the route's 2 s per
+      # check, so a slow file store answers "degraded" instead of failing; this leaves it time to
+      # start as well.
+      timeout: 10s
       retries: 30
     logging:
       driver: json-file
