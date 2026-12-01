@@ -197,6 +197,7 @@ export function OverviewView(
         const widget = available.find((candidate) => candidate.id === entry.id)
         return widget ? [{ ...entry, titleKey: widget.titleKey }] : []
       })}
+      layoutLoading={!preferencesState.loaded.value}
       customising={customising}
       onCustomise={() => setCustomising(true)}
       onCloseCustomise={() => setCustomising(false)}
