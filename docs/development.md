@@ -38,6 +38,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `test:files`                 | The file store against a Garage container of its own                                            |
 | `e2e`                        | Browser tests against the stack `dev` started ([guide](browser-tests.md))                       |
 | `e2e:local`                  | The same browser tests against a stack of their own                                             |
+| `screens`                    | Screenshots of one route in two languages, two themes and three widths ([guide](browser-tests.md#look-at-a-screen)) |
 | `e2e:report`                 | Opens the report of the last browser test run                                                   |
 | `load`, `load:group`         | Load tests against the local stack ([capacity](capacity.md))                                    |
 | `hooks:install`              | Turns on `.githooks/pre-push` in every worktree: it refuses a push that fails its check         |
