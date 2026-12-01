@@ -107,6 +107,27 @@ Each app also has tasks of its own, in its `deno.json`. Run one from the root wi
 `deno task --cwd apps/<app> <task>`. The website's `screenshots` and `loops` tasks record its
 pictures and videos.
 
+## Trying a library change before its release
+
+A change to `spy4x/preact-components` can run in Seed before it is published, from a checkout of
+that repository linked into Seed's workspace:
+
+1. In Seed's root `deno.jsonc`, add `"links": ["/path/to/preact-components"]`. Link the checkout's
+   root, not its package folders: with a package folder, the Vite plugin's resolver
+   (`@deno/loader` 0.5.0) looks for the package's files one folder too high and the build fails
+   with `Could not load … client.ts`.
+2. Set every `@spy4x/preact-*` version in Seed to the checkout's version (the `version` in its
+   `ui/deno.json`): the `jsr:` imports in `deno.jsonc` and the lint plugin in `apps/mpa/deno.json`
+   and `libs/ui/deno.json`. Deno ignores a link whose version does not match.
+3. Run the task you are trying, such as `deno task mpa:build` and `deno task mpa:start`. The
+   build then reads the checkout's files.
+4. Undo all three edits before you commit, and restore `deno.lock` with
+   `git checkout -- deno.lock`.
+
+The website's `npmFileIds` plugin (`apps/mpa/npm-file-ids.ts`) keeps one copy of preact and the
+signals on the server while a checkout is linked. Without it the server bundle holds two copies of
+`@preact/signals`, and pages fail with `Cycle detected`.
+
 ## The smoke set
 
 `deno task e2e:local --smoke` runs these specs, the ones the pull-request check runs
