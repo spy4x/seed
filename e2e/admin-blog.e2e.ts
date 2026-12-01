@@ -16,10 +16,14 @@ const headers = { origin: appBase, "sec-fetch-site": "same-origin" }
 const password = "Passw0rd!"
 const OPERATOR = 2
 
-/** Signs up an operator and signs them in on the admin host; answers the admin page. */
+/**
+ * Signs up an operator and signs them in on the admin host; answers the admin page. `context`
+ * sets the browser context, such as a phone's viewport and a locale.
+ */
 async function operatorPage(
   browser: import("@playwright/test").Browser,
   request: import("@playwright/test").APIRequestContext,
+  context: import("@playwright/test").BrowserContextOptions = {},
 ): Promise<{ admin: BrowserContext; ops: Page }> {
   const email = `e2e-admin-blog-${uuidV7().slice(-8)}@example.com`
   const signUp = await signUpWithCode(request, `${appBase}/api/auth/password/sign-up`, {
@@ -32,7 +36,7 @@ async function operatorPage(
     data: { login: email, role: OPERATOR },
   })
   expect(promoted.ok(), await promoted.text()).toBe(true)
-  const admin = await browser.newContext({ baseURL: adminBase })
+  const admin = await browser.newContext({ ...context, baseURL: adminBase })
   const ops = await admin.newPage()
   await ops.goto(`${adminBase}/sign-in`)
   await ops.locator("[data-e2e=auth-form-login]").fill(email)
@@ -235,6 +239,39 @@ test("an operator brings an earlier version of a post back from History, by the 
     await admin?.close()
   }
 })
+
+for (
+  const { locale, preview } of [
+    { locale: `en-US`, preview: `Preview` },
+    { locale: `ar-EG`, preview: `معاينة` },
+  ]
+) {
+  test(`a post's body with a 200-character URL keeps the editor within a phone's screen, in ${locale} (#760)`, async ({ browser, request }) => {
+    let admin: BrowserContext | null = null
+    try {
+      const signedIn = await operatorPage(browser, request, {
+        locale,
+        viewport: { width: 390, height: 800 },
+      })
+      admin = signedIn.admin
+      const ops = signedIn.ops
+      const url = `https://example.com/${`a`.repeat(180)}`
+      expect(url.length).toBe(200)
+      const width = () => ops.evaluate(() => document.documentElement.scrollWidth)
+
+      await ops.goto(`${adminBase}/blog/new`)
+      await ops.locator("[data-e2e=admin-blog-title-field]").fill(`Long link`)
+      await ops.locator("[data-e2e=admin-blog-body]").fill(`Read ${url} first.`)
+      expect(await width()).toBeLessThanOrEqual(390)
+
+      await ops.getByRole("tab", { name: preview }).click()
+      await expect(ops.locator("[data-e2e=admin-blog-preview]")).toContainText(url)
+      expect(await width()).toBeLessThanOrEqual(390)
+    } finally {
+      await admin?.close()
+    }
+  })
+}
 
 test("an operator adds a sharing channel, pastes a live post's link on it, and the list's to-do count drops", async ({ browser, request }) => {
   let admin: BrowserContext | null = null

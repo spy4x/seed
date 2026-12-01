@@ -718,7 +718,11 @@ function Editor(props: AdminBlogEditorScreenProps): JSX.Element {
             </Notice>
           )}
           {errors.form && <ErrorState message={errors.form} />}
-          <div ref={root} class="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          {/* minmax(0,1fr): an auto column grows to the textarea's longest line, such as a URL. */}
+          <div
+            ref={root}
+            class="grid grid-cols-[minmax(0,1fr)] items-start gap-8 lg:grid-cols-[minmax(0,1fr)_20rem]"
+          >
             <Stack>
               <Field
                 id={blogFieldId(`title`)}
