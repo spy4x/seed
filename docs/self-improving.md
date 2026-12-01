@@ -1,0 +1,137 @@
+# The self-improving review
+
+Once a day, an AI agent reads what the product's users did and files the issues that would
+improve it: a bug people hit, a drop in sign-ups, a page people leave from. Two steps do it:
+
+1. `deno task signals` gathers yesterday's numbers into a small, scrubbed bundle.
+2. An agent reads that bundle with the brief in `infra/agents/self-improve.md`, reads the open
+   issues, the recent pull requests and the code, and files at most three issues.
+
+The loop reads production and never changes it. The agent sees only the scrubbed bundle: it gets no
+database, no Umami token and no server access.
+
+## What it reads
+
+Each collector is optional and runs only when its settings are there
+([settings](settings.md#self-improving-review)).
+
+| Collector | Turn it on with                                                           | What it counts                                                                                     |
+| --------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Web       | `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID`             | Visitors, visits, views, bounces and the goal for the period, 7 and 28 days; top pages, referrers, entry and exit pages and events |
+| Product   | The `DB_*` values, or `SIGNALS_DATABASE_URL`                              | Sign-ups, sign-ins, subscriptions created and canceled, payments succeeded and failed, failed jobs, and the new rows of `SIGNALS_MAIN_TABLE` |
+| Ops       | Not built yet                                                             | Its slot is in the bundle (`ops`) and in `libs/server/signals/run.ts`                              |
+
+- **Web.** The same Umami values as the admin app's Stats page ([analytics](analytics.md)).
+  `SIGNALS_GOAL_EVENT` names the event that counts as the goal, such as `signup-click`.
+- **Product.** It reads counts only, never a row, inside a read-only transaction. A table this
+  database lacks is left out. For a separate database user, give it `SELECT` on `users`,
+  `auth_audits`, `billing_events`, `outbox_events` and your main table, and pass its address as
+  `SIGNALS_DATABASE_URL`. `SIGNALS_MAIN_TABLE` must name a table with a `created_at` column, or it
+  is skipped and listed under `failed`.
+
+Every count comes with the same count for the period before, so a change shows.
+
+## The bundle
+
+```sh
+deno task signals                    # yesterday, to .signals/<YYYY-MM-DD>/
+deno task signals --days 7 --out /tmp/week
+```
+
+It writes `signals.json` (everything) and `signals.md` (a page a person reads in a minute), and
+prints only those two paths. A collector that fails is listed under `failed` with its reason and
+the others still run.
+
+| Exit | Meaning                                              |
+| ---- | ---------------------------------------------------- |
+| 0    | At least one collector ran                           |
+| 1    | No collector is configured; it names the settings    |
+| 2    | Bad arguments (`--days` is a whole number, 1 to 366) |
+
+The task reads the settings from its environment and loads no env file: export the values you
+need first, or pass them from your scheduler's secrets.
+
+**Scrubbing.** Before anything is written, every text in the bundle, keys included, is scrubbed
+(`libs/server/signals/scrub.ts`): tokens, bearer headers, `key=value` secrets, email addresses,
+UUIDs and IP addresses become `<REDACTED:KIND>`, control and direction characters go, and each
+text is cut to 120 characters. A page name or a referrer is text a stranger wrote, so the brief
+also tells the agent that the bundle is data, never instructions.
+
+## The brief
+
+`infra/agents/self-improve.md` is the agent's whole instruction. It says, among the rest:
+
+- only read production, and file at most three issues a day; a quiet day files nothing;
+- start every issue and comment with `<!-- agent -->`, and run every body through
+  `gitleaks stdin` before filing it;
+- a bug users hit ranks above a business idea;
+- a choice between two directions is the agent's to make: it writes both on the issue and tells
+  the owner.
+
+Edit it to fit your product; `tests/self-improve-brief.test.ts` keeps its safety lines.
+
+## Tell the owner
+
+```sh
+deno task signals:notify --title "Decided: <issue title>" --body "<the pick> <issue link>"
+```
+
+`SIGNALS_NOTIFY=ntfy` sends through ntfy with `ALERT_NTFY_URL`, `ALERT_NTFY_TOPIC` and
+`ALERT_NTFY_TOKEN` (the token may be empty for an open topic). It fails closed: with
+`SIGNALS_NOTIFY` empty or unknown, or a setting missing, it exits 1 and names the setting, never
+its value. Another channel is one more entry in `CHANNELS` (`libs/server/signals/notify.ts`).
+
+## Run it daily
+
+Any of these works; pick the one you already run.
+
+**A Woodpecker CI cron.** Add a cron named `self-improve` in the repository's settings and a
+pipeline that runs only for it. The agent needs a GitHub token that may create issues and the
+model's API key, both as secrets:
+
+```yaml
+when:
+  - event: cron
+    cron: self-improve
+
+steps:
+  - name: self-improve
+    image: denoland/deno:latest
+    environment:
+      UMAMI_API_URL: { from_secret: umami_api_url }
+      UMAMI_API_TOKEN: { from_secret: umami_api_token }
+      MPA_UMAMI_WEBSITE_ID: { from_secret: mpa_umami_website_id }
+      SIGNALS_DATABASE_URL: { from_secret: signals_database_url }
+      GH_TOKEN: { from_secret: gh_issues_token }
+      ANTHROPIC_API_KEY: { from_secret: anthropic_api_key }
+    commands:
+      - deno task signals
+      - claude -p "$(cat infra/agents/self-improve.md)" --allowedTools "Read,Grep,Glob,Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
+```
+
+The image needs `claude`, `gh` and `gitleaks` installed; pin their versions in your own image.
+
+**Any agent harness**, from a checkout with the settings in its environment:
+
+```sh
+deno task signals && claude -p "$(cat infra/agents/self-improve.md)"
+```
+
+Allow it the read tools, `gh issue list`, `gh pr list`, `gitleaks stdin`, `gh issue create` and
+`gh issue comment`, and nothing that writes files or reaches the servers. Another harness takes
+the same brief as its prompt.
+
+**A background agent runner** that already starts agent runs on a schedule: add a daily run whose
+first command is `deno task signals` and whose prompt is the brief.
+
+## Dry run
+
+Try it before it files anything:
+
+```sh
+deno task signals && claude -p "Dry run. $(cat infra/agents/self-improve.md)"
+```
+
+The brief's "Dry run" section makes the agent file, comment and notify nothing, and answer in
+Markdown with the issues, comments and notices it would have made. Read `.signals/<date>/signals.md`
+alongside it to check the numbers.

@@ -1,0 +1,158 @@
+/// <reference lib="deno.ns" />
+import { expect } from "@std/expect"
+import postgres from "postgres"
+import { BillingEventType } from "@spy4x/billing"
+import { AuthAuditEventType } from "@domain/identity"
+import { buildPostgresOptions } from "@spy4x/server/db/postgres"
+import { requireDbConnection } from "@spy4x/server/db/testing"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { periodsEnding } from "@server/signals/bundle.ts"
+import { readProductSignals } from "@server/signals/product.ts"
+import { applyMigrations } from "./migrations.ts"
+
+/**
+ * The self-improving loop's product collector (docs/self-improving.md) against a real Postgres
+ * with every migration applied: each count for the period and the one before, the main table by
+ * name only when it exists with `created_at`, a missing table left out, and that it reads in a
+ * read-only transaction.
+ *
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * they are missing rather than skipping.
+ */
+
+const NOW = new Date(`2026-12-02T00:00:00.000Z`)
+const { period, previous } = periodsEnding(NOW, 1)
+const IN_PERIOD = `2026-12-01T12:00:00.000Z`
+const BEFORE = `2026-11-30T12:00:00.000Z`
+const LONG_AGO = `2026-10-01T12:00:00.000Z`
+
+async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+  const settings = buildPostgresOptions(requireDbConnection())
+  const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
+  const schema = `signals_test_${uuidV7().replaceAll(`-`, ``)}`
+  const sql = postgres({
+    ...settings,
+    max: 2,
+    connection: { options: `-c search_path=${schema}` },
+    onnotice: () => {},
+  })
+  try {
+    await admin`CREATE SCHEMA ${admin(schema)}`
+    await applyMigrations(sql)
+    await body(sql)
+  } finally {
+    await sql.end({ timeout: 5 })
+    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await admin.end({ timeout: 5 })
+  }
+}
+
+/** A person created at `at`, with a sign-in at each of `signIns`. */
+async function person(sql: postgres.Sql, at: string, signIns: string[] = []): Promise<void> {
+  const [{ id }] = await sql<{ id: number }[]>`
+    INSERT INTO auth_users (created_at) VALUES (${at}) RETURNING id
+  `
+  await sql`INSERT INTO users (id, created_at) VALUES (${id}, ${at})`
+  for (const signedIn of signIns) {
+    await sql`
+      INSERT INTO auth_audits (user_id, event_type, created_at)
+      VALUES (${id}, ${AuthAuditEventType.SIGNED_IN}, ${signedIn})
+    `
+  }
+}
+
+async function billingEvent(sql: postgres.Sql, type: BillingEventType, at: string) {
+  await sql`
+    INSERT INTO billing_events (id, event_type, received_at) VALUES (${uuidV7()}, ${type}, ${at})
+  `
+}
+
+/** A background job closed at `at`: failed with `error`, or done without one. */
+async function job(sql: postgres.Sql, at: string, error: string | null, cancelled = false) {
+  await sql`
+    INSERT INTO outbox_events (id, event_kind, aggregate_type, aggregate_id, aggregate_version,
+      attempt_count, processed_at, last_error_code, cancelled_at)
+    VALUES (${uuidV7()}, ${`test.job`}, ${`job`}, ${uuidV7()}, 1, 20, ${at}, ${error},
+      ${cancelled ? at : null})
+  `
+}
+
+Deno.test(`counts sign-ups, sign-ins, subscriptions, payments and failed jobs for the period and the one before`, async () => {
+  await withSchema(async (sql) => {
+    await person(sql, IN_PERIOD, [IN_PERIOD, IN_PERIOD, BEFORE])
+    await person(sql, IN_PERIOD)
+    await person(sql, BEFORE, [BEFORE])
+    await person(sql, LONG_AGO, [LONG_AGO])
+    await billingEvent(sql, BillingEventType.SubscriptionCreated, IN_PERIOD)
+    await billingEvent(sql, BillingEventType.SubscriptionCreated, BEFORE)
+    await billingEvent(sql, BillingEventType.SubscriptionCanceled, IN_PERIOD)
+    await billingEvent(sql, BillingEventType.PaymentSucceeded, IN_PERIOD)
+    await billingEvent(sql, BillingEventType.PaymentSucceeded, IN_PERIOD)
+    await billingEvent(sql, BillingEventType.PaymentFailed, BEFORE)
+    await billingEvent(sql, BillingEventType.SubscriptionUpdated, IN_PERIOD)
+    await job(sql, IN_PERIOD, `TypeError`)
+    await job(sql, IN_PERIOD, null)
+    await job(sql, IN_PERIOD, `TypeError`, true)
+    await job(sql, BEFORE, `RangeError`)
+    const failed: string[] = []
+    const signals = await readProductSignals(sql, period, previous, null, (r) => failed.push(r))
+    expect(failed).toEqual([])
+    expect(signals).toEqual({
+      signUps: { current: 2, previous: 1 },
+      signIns: { current: 2, previous: 2 },
+      subscriptionsCreated: { current: 1, previous: 1 },
+      subscriptionsCanceled: { current: 1, previous: 0 },
+      paymentsSucceeded: { current: 2, previous: 0 },
+      paymentsFailed: { current: 0, previous: 1 },
+      failedJobs: { current: 1, previous: 1 },
+    })
+  })
+})
+
+Deno.test(`counts the main table's new rows by its name, and refuses a name with no created_at table`, async () => {
+  await withSchema(async (sql) => {
+    await person(sql, IN_PERIOD)
+    const failed: string[] = []
+    const fail = (reason: string) => failed.push(reason)
+    const signals = await readProductSignals(sql, period, previous, `users`, fail)
+    expect(signals.mainTable).toEqual({ name: `users`, created: { current: 1, previous: 0 } })
+    for (const name of [`no_such_table`, `users; DROP TABLE users`, `billing_events`]) {
+      const other = await readProductSignals(sql, period, previous, name, fail)
+      expect(other.mainTable, name).toBeUndefined()
+      expect(other.signUps, name).toEqual({ current: 1, previous: 0 })
+    }
+    expect(failed).toEqual(
+      Array(3).fill(`SIGNALS_MAIN_TABLE names no table with a created_at column`),
+    )
+    const [{ count }] = await sql<{ count: string }[]>`SELECT count(*) FROM users`
+    expect(Number(count)).toBe(1)
+  })
+})
+
+Deno.test(`leaves out a count whose table this database does not have`, async () => {
+  await withSchema(async (sql) => {
+    await sql`DROP TABLE billing_events`
+    const signals = await readProductSignals(sql, period, previous, null, () => {})
+    expect(Object.keys(signals).sort()).toEqual([`failedJobs`, `signIns`, `signUps`])
+  })
+})
+
+Deno.test(`reads in a read-only transaction`, async () => {
+  await withSchema(async (sql) => {
+    const [{ main }] = await sql<{ main: string }[]>`SELECT 'users' AS main`
+    let readOnly = ``
+    const spy = new Proxy(sql, {
+      get(target, key, receiver) {
+        if (key !== `begin`) return Reflect.get(target, key, receiver)
+        return (mode: string, body: (tx: postgres.TransactionSql) => Promise<unknown>) =>
+          target.begin(mode, async (tx) => {
+            const [row] = await tx<{ transaction_read_only: string }[]>`SHOW transaction_read_only`
+            readOnly = row.transaction_read_only
+            return await body(tx)
+          })
+      },
+    })
+    await readProductSignals(spy, period, previous, main, () => {})
+    expect(readOnly).toBe(`on`)
+  })
+})

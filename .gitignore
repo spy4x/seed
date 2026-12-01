@@ -25,6 +25,7 @@ apps/spa/security-headers.conf
 apps/admin/security-headers.conf
 .volumes
 .db-upgrade
+.signals
 e2e/results
 e2e/report
 playwright-report

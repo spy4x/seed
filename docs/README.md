@@ -48,6 +48,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [The public demo](demo.md): the demo server, its sample data and nightly wipe, and what a
   database change updates.
 - [Background jobs](jobs.md): add a job, queue a run, repeat it, and what happens when it fails.
+- [The self-improving review](self-improving.md): a daily agent reads the product's scrubbed
+  signals and files issues that would improve it.
 - [Telegram bot](telegram.md): BotFather, the webhook, linking a chat, and adding a product's
   commands.
 - [Offline in the SPA](offline.md): turn the offline layer or the WebSocket module off, or remove
