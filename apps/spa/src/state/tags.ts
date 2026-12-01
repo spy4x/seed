@@ -246,6 +246,8 @@ export function createTagsStore(dependencies: TagsDependencies) {
       const saved = known === undefined ? tag : { ...tag, noteCount: known }
       tags.value = sorted([saved, ...tags.value.filter((existing) => existing.id !== tag.id)])
       form.value = toForm(saved)
+      // The list's message was about an earlier change; this one went through.
+      listError.value = null
       return saved
     } catch (cause) {
       const code = tagCode(cause)
