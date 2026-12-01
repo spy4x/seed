@@ -22,6 +22,7 @@
  * These tests read the Dockerfiles and pin those lines; they do not run them.
  */
 
+import { namesRegistry } from "./image-registry.ts"
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 
@@ -86,9 +87,9 @@ export function imagesWithoutRegistry(dockerfile: string): string[] {
     const from = /^FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?/i.exec(line)
     if (!from) continue
     const image = expand(from[1], defaults)
-    const host = image.includes("/") ? image.split("/")[0] : ""
-    const named = /[.:]/.test(host) && !host.includes("$") || host === "localhost"
-    if (!named && image !== "scratch" && !stages.has(image.toLowerCase())) short.push(from[1])
+    if (!namesRegistry(image) && image !== "scratch" && !stages.has(image.toLowerCase())) {
+      short.push(from[1])
+    }
     if (from[2]) stages.add(from[2].toLowerCase())
   }
   return short
