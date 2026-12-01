@@ -1634,6 +1634,7 @@ export default {
   "Tags.actions": "{name}的操作",
   "Tags.editTag": "编辑标签",
   "Tags.deleteTag": "删除标签",
+  "Tags.deleting": "正在删除…",
   "Tags.deleteTitle": "删除标签“{name}”？",
   "Tags.cancel": "取消",
   "TagToasts.deletedTitle": "标签已删除",

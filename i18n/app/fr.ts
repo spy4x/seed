@@ -2058,6 +2058,7 @@ export default {
   "Tags.actions": "Actions pour {name}",
   "Tags.editTag": "Modifier l’étiquette",
   "Tags.deleteTag": "Supprimer l’étiquette",
+  "Tags.deleting": "Suppression…",
   "Tags.deleteTitle": "Supprimer l’étiquette « {name} » ?",
   "Tags.cancel": "Annuler",
   "TagToasts.deletedTitle": "Étiquette supprimée",

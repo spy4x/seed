@@ -1946,6 +1946,7 @@ export default {
   "Tags.actions": "Aktionen für {name}",
   "Tags.editTag": "Tag bearbeiten",
   "Tags.deleteTag": "Tag löschen",
+  "Tags.deleting": "Wird gelöscht …",
   "Tags.deleteTitle": "Tag „{name}“ löschen?",
   "Tags.cancel": "Abbrechen",
   "TagToasts.deletedTitle": "Tag gelöscht",

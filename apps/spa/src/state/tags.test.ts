@@ -262,4 +262,36 @@ describe("tags store", () => {
     expect(await store.remove("a")).toBe(false)
     expect(store.listError.value).toBe(TAG_MESSAGES.gone)
   })
+
+  it("clears the list's message once a later rename goes through", async () => {
+    const { store } = harness({ delete: () => Promise.reject(refused("TAG_NOT_FOUND")) })
+    await store.open(groupId)
+    await store.remove("a")
+    store.startEdit("b")
+    store.change({ ...store.form.value!, name: "Bravo" })
+    expect(await store.save()).not.toBeNull()
+    expect(store.listError.value).toBeNull()
+  })
+
+  it("clears the list's message once a later create goes through", async () => {
+    const { store } = harness({ delete: () => Promise.reject(refused("TAG_NOT_FOUND")) })
+    await store.open(groupId)
+    await store.remove("a")
+    store.startCreate("Cherry")
+    expect(await store.save()).not.toBeNull()
+    expect(store.listError.value).toBeNull()
+  })
+
+  it("keeps the list's message when a later save fails", async () => {
+    const { store } = harness({
+      delete: () => Promise.reject(refused("TAG_NOT_FOUND")),
+      update: () => Promise.reject(refused("TAG_NAME_TAKEN")),
+    })
+    await store.open(groupId)
+    await store.remove("a")
+    store.startEdit("b")
+    store.change({ ...store.form.value!, name: "Bravo" })
+    expect(await store.save()).toBeNull()
+    expect(store.listError.value).toBe(TAG_MESSAGES.gone)
+  })
 })
