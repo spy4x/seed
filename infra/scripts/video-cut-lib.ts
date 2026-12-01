@@ -310,15 +310,18 @@ export interface Energy {
   levels: Float64Array
 }
 
-/** The `-af` filter that writes one RMS level per 10 ms frame of 16 kHz mono audio to `file`. */
+/**
+ * The `-af` filter that writes one RMS level per 10 ms frame of 16 kHz mono audio to `file`. It
+ * resamples itself: `-ar` would resample after the filter, and 160 samples of 48 kHz are 3.3 ms.
+ */
 export function energyFilter(file: string): string {
-  return `asetnsamples=n=160:p=0,astats=metadata=1:reset=1,` +
-    `ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:file=${file}`
+  return `aresample=16000,aformat=channel_layouts=mono,asetnsamples=n=160:p=0,` +
+    `astats=metadata=1:reset=1,ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:file=${file}`
 }
 
 /** ffmpeg arguments that measure the energy of `input`'s audio into `file`, in the cwd. */
 export function energyArgs(input: string, file: string): string[] {
-  return [`-i`, input, `-vn`, `-ac`, `1`, `-ar`, `16000`, `-af`, energyFilter(file), `-f`, `null`, `-`]
+  return [`-i`, input, `-vn`, `-af`, energyFilter(file), `-f`, `null`, `-`]
 }
 
 /**
