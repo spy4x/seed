@@ -147,7 +147,10 @@ const DEPLOY_OUTPUT = [
   `Deploy completed.`,
 ] as const
 
-/** The services Compose starts on the server, besides the product's own apps. */
+/**
+ * The services Compose starts on the server whose label is a name alone, the same in every
+ * language. The file store and the backups follow them with a translated label.
+ */
 const SERVICES = [
   `Traefik`,
   `Postgres`,
@@ -156,8 +159,6 @@ const SERVICES = [
   `VictoriaLogs`,
   `Grafana`,
   `Alertmanager`,
-  `Garage file store`,
-  `restic backups`,
 ] as const
 
 /**
@@ -187,7 +188,11 @@ export function DeployVisual(): JSX.Element {
         </TerminalText>
       </WindowFrame>
       <ul aria-label={t.t(`FeatureVisuals.services`)} class="flex flex-wrap gap-2">
-        {SERVICES.map((service) => (
+        {[
+          ...SERVICES,
+          t.t(`FeatureVisuals.serviceFiles`),
+          t.t(`FeatureVisuals.serviceBackups`),
+        ].map((service) => (
           <li
             key={service}
             class="rounded-control border border-subtle bg-surface px-2 py-1 font-mono text-sm"

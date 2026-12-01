@@ -159,7 +159,8 @@ The operator area (`admin`) speaks of the person whose account it shows in the t
 ## Terms kept in English
 
 - The product's name (Seed), brand names, and file formats.
-- Key names on the keyboard: Enter, Tab, Esc, Shift, Ctrl, Alt, Command.
+- Key names on the keyboard: Enter, Tab, Esc, Shift, Ctrl, Alt, Command. German writes Ctrl as
+  "Strg", as German keyboards print it.
 - Offsets such as `GMT+2`.
 
 ## Length

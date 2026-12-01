@@ -297,7 +297,8 @@ describe("the public website", () => {
       expect(box, loop).toMatch(
         new RegExp(`/video/${loop}-loop-dark-1440\\.webp(\\?[^ ]*)? 1440w`),
       )
-      expect(box, loop).toMatch(
+      // The caption as a reader sees it: a shortcut's <kbd> is markup, not words.
+      expect(box.replace(/<\/?kbd\b[^>]*>/g, ``), loop).toMatch(
         new RegExp(`<figcaption[^>]*>${caption.replace(/[.+()]/g, `\\$&`)}`),
       )
     }

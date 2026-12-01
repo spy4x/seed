@@ -19,7 +19,7 @@ import {
   softwareId,
 } from "../../site.tsx"
 import { define } from "../../utils.ts"
-import { DEFAULT_LANGUAGE, siteTranslator } from "../../languages.ts"
+import { DEFAULT_LANGUAGE, localePath, siteTranslator } from "../../languages.ts"
 import { useSite } from "../../use-site.tsx"
 import { siteEnglishText } from "@ui/site-text.ts"
 import type { Language } from "@domain/identity"
@@ -69,7 +69,7 @@ const NOT_YET = [`AdminTour.notYetImpersonate`] as const
 
 /** The page's structured data: the video, its transcript, and the page's place under the home. */
 function adminJsonLd(t: Translator<string>, origin: string, language: Language): unknown[] {
-  const url = `${origin}/admin`
+  const url = `${origin}${localePath(language, `/admin`)}`
   const hero = adminHero(t)
   return [
     {

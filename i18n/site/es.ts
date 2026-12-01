@@ -484,7 +484,7 @@ export default {
     "La aplicación se instala como una nativa, abre sin red y envía los cambios en cola cuando vuelve la conexión. Un cambio desfasado aparece como un conflicto que resolver, nunca como una sobrescritura silenciosa.",
   "FeatureOffline.fact1":
     "Una copia de cada lista en IndexedDB y una cola de escritura con claves de idempotencia",
-  "FeatureOffline.fact2": "«Quedarme con el mío» o «Usar el otro» en cada conflicto",
+  "FeatureOffline.fact2": "«Quedarme con el mío» o «Usar la del servidor» en cada conflicto",
   "FeatureOffline.fact3":
     "Desactívalo con un ajuste o quítalo: borra una carpeta y sigue una lista de pasos escrita",
   "FeatureOffline.code": "Leer docs/offline.md",
@@ -660,6 +660,8 @@ export default {
   "FeatureVisuals.deployCaption":
     "Resumido: se omite la salida de rsync y Compose entre los pasos.",
   "FeatureVisuals.services": "Servicios en el servidor",
+  "FeatureVisuals.serviceFiles": "Almacén de archivos Garage",
+  "FeatureVisuals.serviceBackups": "Copias de seguridad con restic",
   "Loops.realtimeName": "Sincronización en tiempo real",
   "Loops.realtimeTitle":
     "Una nota guardada en la ventana izquierda aparece en la derecha en menos de un segundo, sin recargar.",

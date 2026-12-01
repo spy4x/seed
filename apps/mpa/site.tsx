@@ -676,7 +676,12 @@ export function NewsletterForm({ id }: { id: string }): JSX.Element {
         required
         data-e2e={`${id}-subscribe-email`}
       />
-      <Button type="submit" variant="secondary" data-e2e={`${id}-subscribe-submit`}>
+      <Button
+        type="submit"
+        variant="secondary"
+        class="shrink-0 whitespace-nowrap"
+        data-e2e={`${id}-subscribe-submit`}
+      >
         {t.t(`NewsletterForm.submit`)}
       </Button>
     </form>

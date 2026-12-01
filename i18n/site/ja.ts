@@ -467,8 +467,7 @@ export default {
   "FeatureOffline.lead":
     "アプリはネイティブアプリのようにインストールでき、ネットワークなしでも開けて、接続が戻るとためておいた変更を送信します。古くなった変更は解決すべき競合として表示し、黙って上書きすることはありません。",
   "FeatureOffline.fact1": "各リストのIndexedDBコピーと、冪等キー付きの書き込みキュー",
-  "FeatureOffline.fact2":
-    "競合ごとに「自分のバージョンを残す」か「サーバーのバージョンを使う」かを選択",
+  "FeatureOffline.fact2": "競合ごとに「自分のバージョンを残す」か「サーバーの内容を使う」かを選択",
   "FeatureOffline.fact3":
     "設定1つでオフにでき、取り除くこともできます。フォルダを1つ削除し、用意されたチェックリストに従うだけです",
   "FeatureOffline.code": "docs/offline.mdを読む",
@@ -627,6 +626,8 @@ export default {
   "FeatureVisuals.deployCaption":
     "一部省略：各ステップの間のrsyncとComposeの出力は割愛しています。",
   "FeatureVisuals.services": "サーバー上のサービス",
+  "FeatureVisuals.serviceFiles": "Garageファイルストレージ",
+  "FeatureVisuals.serviceBackups": "resticバックアップ",
   "Loops.realtimeName": "リアルタイム同期",
   "Loops.realtimeTitle":
     "左のウィンドウで保存したメモが、再読み込みなしで1秒以内に右のウィンドウに表示されます。",

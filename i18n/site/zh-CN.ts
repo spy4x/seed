@@ -580,6 +580,8 @@ export default {
   "FeatureSection.forDevelopers": "面向开发者",
   "FeatureVisuals.deployCaption": "已精简：省略了各步骤之间 rsync 和 Compose 的输出。",
   "FeatureVisuals.services": "服务器上的服务",
+  "FeatureVisuals.serviceFiles": "Garage 文件存储",
+  "FeatureVisuals.serviceBackups": "restic 备份",
   "Loops.realtimeName": "实时同步",
   "Loops.realtimeTitle": "在左边窗口保存的笔记，一秒内就出现在右边窗口，无需刷新。",
   "Loops.realtimeCaption": "两个窗口，同一个账户。在一个窗口保存，另一个会自动更新。",

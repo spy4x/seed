@@ -483,7 +483,7 @@ export default {
     "O app se instala como um nativo, abre sem internet e envia as alterações da fila quando a conexão volta. Uma alteração desatualizada aparece como um conflito para você resolver, nunca como uma sobrescrita silenciosa.",
   "FeatureOffline.fact1":
     "Uma cópia de cada lista no IndexedDB e uma fila de gravações com chaves de idempotência",
-  "FeatureOffline.fact2": "“Manter a minha versão” ou “Usar a outra versão” em cada conflito",
+  "FeatureOffline.fact2": "“Manter a minha versão” ou “Usar a do servidor” em cada conflito",
   "FeatureOffline.fact3":
     "Desligue com uma configuração, ou remova: apague uma pasta e siga um checklist escrito",
   "FeatureOffline.code": "Ler docs/offline.md",
@@ -657,6 +657,8 @@ export default {
   "FeatureVisuals.deployCaption":
     "Resumido: a saída do rsync e do Compose entre os passos foi omitida.",
   "FeatureVisuals.services": "Serviços no servidor",
+  "FeatureVisuals.serviceFiles": "Armazenamento de arquivos Garage",
+  "FeatureVisuals.serviceBackups": "Backups com restic",
   "Loops.realtimeName": "Sincronização em tempo real",
   "Loops.realtimeTitle":
     "Uma nota salva na janela da esquerda aparece na da direita em menos de um segundo, sem recarregar.",
