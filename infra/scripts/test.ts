@@ -160,7 +160,12 @@ export const GROUPS: TestGroup[] = [
       `--allow-run=git`,
     ],
     paths: [`infra/scripts`],
-    ignore: [`infra/scripts/video-cut-flow.test.ts`],
+    ignore: [`infra/scripts/video-cut-flow.test.ts`, `infra/scripts/heavy.test.ts`],
+  },
+  // Runs infra/scripts/heavy.sh against fake limiters in a temp dir.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=bash`],
+    paths: [`infra/scripts/heavy.test.ts`],
   },
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-env`, `--allow-run=deno`],
