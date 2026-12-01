@@ -734,3 +734,16 @@ Deno.test("a release waits for both CI workflows, and a deploy on a push for ci 
   expect(await dependsOn(`.woodpecker/release.yml`)).toEqual([`ci`, `ci-browser`])
   expect(await dependsOn(`.woodpecker/deploy.yml.example`)).toEqual([`ci`])
 })
+
+Deno.test("no CI Valkey saves a snapshot, since the services share the checkout folder", async () => {
+  // Two Valkeys saving at once in one folder collide on the same temporary file name, and the
+  // loser refuses every write until its next save: the warm-up's cleanup then answered 500 (#1270).
+  for (const path of [CI, BROWSER]) {
+    const services = (await workflow(path)).services ?? {}
+    const valkeys = Object.entries(services).filter(([name]) => name.startsWith(`valkey`))
+    expect(valkeys.length).toBeGreaterThan(0)
+    for (const [, service] of valkeys) {
+      expect(list((service as { commands?: unknown }).commands).join(` `)).toContain(`--save ""`)
+    }
+  }
+})
