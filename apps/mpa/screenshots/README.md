@@ -13,7 +13,8 @@ is committed: the website serves the files, nothing builds them at deploy time.
 ## Run it
 
 1. Start the development stack: run `deno task proxy:start` and `deno task dev` from the repository
-   root. The script talks to `http://app.localhost`; `SHOTS_APP_URL` changes it.
+   root. The script, and `deno task loops`, talk to the `DOMAIN` of `infra/envs/.env`
+   (`http://app.localhost` without one); `SHOTS_APP_URL` changes it.
 2. Have `cwebp` (libwebp), `magick` (ImageMagick 7) and `tar` on the `PATH`.
 3. From `apps/mpa`: `deno task screenshots`.
    `deno task screenshots --og-only` renders only the social cards, from the shots already there.
