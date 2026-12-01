@@ -9,7 +9,10 @@ USER root
 COPY --chown=1000:1000 . .
 USER 1000:1000
 
-RUN deno task admin:build
+# nginx runs as another user and reads only what everyone may read: the chmod lets everyone read
+# the files it reads and enter their folders, whatever umask the checkout was made under.
+RUN deno task admin:build \
+  && chmod -R a+rX apps/admin/dist apps/admin/nginx.conf apps/admin/security-headers.conf
 
 # Production stage with nginx
 # The registry is named: podman refuses a short name when it has no terminal to ask on.

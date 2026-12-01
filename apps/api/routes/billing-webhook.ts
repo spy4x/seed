@@ -23,8 +23,10 @@ export interface BillingWebhookDependencies {
  * - A bad or missing signature, or one outside the time window: 400, nothing applied.
  * - A verified event this app does not handle, or a body it cannot read: 200, so the provider stops
  *   sending it.
- * - A verified event: applied once (a repeat changes nothing), then 200. One whose subscription bills
- *   a price no plan maps to changes nothing and is logged, also 200.
+ * - A verified event: applied once (a repeat changes nothing), then 200. A canceled, incomplete or
+ *   paused one on a price no plan maps to applies too and puts the group on Free. A trialing, active
+ *   or past-due one on such a price is logged, also 200: its status applies, but it changes no
+ *   plan, so the subscription the group holds keeps its plan and any other one gets none.
  * - A failure while applying: 500, so the provider retries; nothing of it was kept.
  */
 export function createBillingWebhookRoute(

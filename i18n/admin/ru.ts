@@ -9,7 +9,6 @@ export default {
   "AdminApiTokens.live": "Действуют",
   "AdminApiTokens.expired": "Истекли",
   "AdminApiTokens.revoked": "Отозваны",
-  "AdminApiTokens.stateCount": "{state} ({count})",
   "AdminApiTokens.count": {
     "one": "{count} токен",
     "few": "{count} токена",
@@ -273,10 +272,7 @@ export default {
     "Группа появится здесь, когда её владелец оформит платный тариф или пробный период.",
   "AdminBilling.openPricing": "Открыть страницу с ценами",
   "AdminBilling.search": "Название группы, владелец или ID группы",
-  "AdminBilling.searching": "Ищем…",
-  "AdminBilling.submit": "Найти",
   "AdminBilling.status": "Статус",
-  "AdminBilling.chipCount": "{label} {count}",
   "AdminBilling.clear": "Сбросить фильтры",
   "AdminBilling.retry": "Повторить",
   "AdminBilling.count": {
@@ -450,11 +446,6 @@ export default {
   "AdminBlog.draft": "Черновик",
   "AdminBlog.scheduled": "Запланирован",
   "AdminBlog.published": "Опубликован",
-  "AdminBlog.chipAll": "Все {count}",
-  "AdminBlog.chipDrafts": "Черновики {count}",
-  "AdminBlog.chipScheduled": "Запланированные {count}",
-  "AdminBlog.chipPublished": "Опубликованные {count}",
-  "AdminBlog.all": "Все",
   "AdminBlog.drafts": "Черновики",
   "AdminBlog.scheduledChip": "Запланированные",
   "AdminBlog.publishedChip": "Опубликованные",
@@ -463,8 +454,6 @@ export default {
   "AdminBlog.noPosts": "Постов пока нет",
   "AdminBlog.noPostsHint": "Напишите первый пост. Пока вы его не опубликуете, он будет черновиком.",
   "AdminBlog.search": "Заголовок или адрес",
-  "AdminBlog.searching": "Ищем…",
-  "AdminBlog.submit": "Найти",
   "AdminBlog.status": "Статус",
   "AdminBlog.retry": "Повторить",
   "AdminBlog.count": {
@@ -507,7 +496,6 @@ export default {
   "AdminBlogChannels.back": "Назад в блог",
   "AdminBlogChannels.add": "Добавить канал",
   "AdminBlogChannels.show": "Показать",
-  "AdminBlogChannels.chipActive": "Активные {count}",
   "AdminBlogChannels.chipArchived": "В архиве {count}",
   "AdminBlogChannels.utm": "utm {tag}",
   "AdminBlogChannels.allPosts": "все посты",
@@ -899,7 +887,7 @@ export default {
   "AdminBlogEditor.settings": "Настройки поста",
   "AdminBlogEditor.slug": "Адрес",
   "AdminBlogEditor.slugLocked":
-    "После публикации адрес не меняется. Изменить его можно через «Изменить адрес…», а старые ссылки будут вести на новый.",
+    "После публикации адрес не меняется. Изменить его можно через «Изменить адрес…», а старые ссылки будут вести на новый адрес.",
   "AdminBlogEditor.slugHint":
     "Адрес поста: <path>{path}</path>. Строчные латинские буквы, цифры и дефисы.",
   "AdminBlogEditor.slugHintEmpty":
@@ -1048,10 +1036,6 @@ export default {
   },
   "AdminCatalog.search": "Название, адрес или категория",
   "AdminCatalog.status": "Статус",
-  "AdminCatalog.chipAll": "Все {count}",
-  "AdminCatalog.chipDraft": "Черновики {count}",
-  "AdminCatalog.chipPublished": "На сайте {count}",
-  "AdminCatalog.chipHidden": "Скрытые {count}",
   "AdminCatalog.stock": "Наличие",
   "AdminCatalog.chipSoldOut": "Распроданные размеры {count}",
   "AdminCatalog.nothingTitle": "Ничего не найдено",
@@ -1765,8 +1749,6 @@ export default {
   "AdminGroups.subtitle":
     "Все группы, их владельцы и участники. Откройте группу, чтобы управлять участниками и приглашениями.",
   "AdminGroups.search": "Название группы, владелец или ID группы",
-  "AdminGroups.searching": "Ищем…",
-  "AdminGroups.submit": "Найти",
   "AdminGroups.status": "Статус",
   "AdminGroups.clear": "Сбросить фильтры",
   "AdminGroups.count": {
@@ -2075,8 +2057,6 @@ export default {
   "AdminNewsletter.notKeptText":
     "Когда человек отписывается или вы удаляете подписчика, адрес сразу стирается. В списке остаётся только его анонимный отпечаток, чтобы старая ссылка для подтверждения не вернула адрес обратно. Подписаться снова можно на сайте.",
   "AdminNewsletter.address": "E-mail",
-  "AdminNewsletter.searching": "Ищем…",
-  "AdminNewsletter.search": "Найти",
   "AdminNewsletter.status": "Статус",
   "AdminNewsletter.language": "Язык",
   "AdminNewsletter.clear": "Сбросить фильтры",
@@ -2396,8 +2376,6 @@ export default {
     "Все, у кого есть аккаунт. Откройте пользователя, чтобы заблокировать его, завершить сеанс или отправить письмо для сброса пароля.",
   "AdminUsers.export": "Скачать CSV",
   "AdminUsers.search": "Имя или e-mail",
-  "AdminUsers.searching": "Ищем…",
-  "AdminUsers.submit": "Найти",
   "AdminUsers.status": "Статус",
   "AdminUsers.active": "Активные",
   "AdminUsers.blocked": "Заблокированные",
@@ -2446,4 +2424,13 @@ export default {
   "AdminBlogHistory.restore": "Восстановить эту версию",
   "AdminBlogHistory.empty": "Прошлых версий пока нет. Каждое сохранение оставляет одну.",
   "AdminBlogHistory.restored": "Прошлая версия восстановлена. Сохраните, чтобы её оставить.",
+  "AdminUsers.anyStatus": "Любой статус",
+  "AdminUsers.anyAccount": "Любой аккаунт",
+  "AdminUsers.anyRole": "Любая роль",
+  "AdminGroups.anyStatus": "Любой статус",
+  "AdminBlog.anyStatus": "Любой статус",
+  "AdminCatalog.anyStatus": "Любой статус",
+  "AdminApiTokens.anyState": "Любое состояние",
+  "AdminNewsletter.anyStatus": "Любой статус",
+  "AdminNewsletter.anyLanguage": "Любой язык",
 } satisfies Catalog

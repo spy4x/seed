@@ -4,6 +4,7 @@ import { WindowFrame } from "@spy4x/preact-ui/window-frame"
 import { LoopClip } from "../islands/videos.tsx"
 import { LOOP_SIZE, type LoopName, loopPosterSrcset, loopSources } from "../loops.ts"
 import { useSite } from "../use-site.tsx"
+import { shortcutKeys } from "./shortcut-keys.tsx"
 
 /** The catalog keys of each loop: its short name, the sentence that names the video, its caption. */
 const LOOP_KEYS: Record<LoopName, { name: string; title: string; caption: string }> = {
@@ -53,7 +54,7 @@ export function FeatureLoop(
           <span class="text-primary">{t.t(`Loops.speedSeedLabel`)}</span>
         </p>
       )}
-      <WindowFrame variant="plain" caption={caption ? t.t(keys.caption) : undefined}>
+      <WindowFrame variant="plain" caption={caption ? shortcutKeys(t.t(keys.caption)) : undefined}>
         <LoopClip
           poster={{
             src: `/video/${loop}-loop-dark-${LOOP_SIZE.width}.webp`,

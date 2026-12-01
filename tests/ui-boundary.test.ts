@@ -13,6 +13,7 @@ import { relative } from "@std/path"
 import { walk } from "@std/fs/walk"
 import { checkModule, DEFAULT_FORBIDDEN_NAMES } from "@spy4x/preact-system/boundary"
 import { registerBoundaryTests } from "@spy4x/preact-system/boundary-runner"
+import { SKIPPED_PATHS } from "../infra/scripts/skipped-paths.ts"
 
 const root = new URL("../", import.meta.url)
 
@@ -36,7 +37,7 @@ Deno.test("no app imports RailShell: every app's frame is the library's AppShell
     const entry of walk(appsDir, {
       exts: [".ts", ".tsx"],
       includeDirs: false,
-      skip: [/\/(node_modules|dist|build|\.vite)\//],
+      skip: SKIPPED_PATHS,
     })
   ) files.push(entry.path)
   // An empty walk would pass silently, so require the SPA's frame wiring.

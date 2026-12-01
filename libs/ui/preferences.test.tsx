@@ -15,6 +15,7 @@ import { localeFirstWeekday } from "@spy4x/time/locale"
 import {
   AdminPreferencesGroup,
   AppearanceSection,
+  LanguageLabel,
   type PreferencesProps,
   RegionSection,
 } from "./preferences.tsx"
@@ -399,6 +400,13 @@ describe(`AppearanceSection`, () => {
     await click(`[data-e2e="preferences-theme-dark"]`)
 
     expect(calls).toEqual([[`theme`, `dark`]])
+  })
+})
+
+describe(`LanguageLabel`, () => {
+  it(`names zh-CN by its script in English, as the website does`, async () => {
+    await mount(<LanguageLabel language={`zh-CN`} inLanguage={`en`} />)
+    expect(root!.textContent).toBe(`Simplified Chinese (简体中文)`)
   })
 })
 

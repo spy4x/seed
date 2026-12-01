@@ -9,6 +9,7 @@ import { walk } from "@std/fs/walk"
 import { checkCatalogs, findUnusedKeys } from "@spy4x/platform/universal/i18n"
 import { LANGUAGES } from "@domain/identity"
 import { importCatalog, NAMESPACES, readCatalogs } from "./stamp.ts"
+import { SKIPPED_PATHS } from "../infra/scripts/skipped-paths.ts"
 
 const root = new URL(`../`, import.meta.url)
 
@@ -20,7 +21,7 @@ async function sourceTexts(): Promise<string[]> {
       const entry of walk(new URL(folder, root), {
         exts: [`.ts`, `.tsx`],
         includeDirs: false,
-        skip: [/\/(node_modules|dist|build|\.vite)\//, /\.test\.tsx?$/],
+        skip: [...SKIPPED_PATHS, /\.test\.tsx?$/],
       })
     ) texts.push(await Deno.readTextFile(entry.path))
   }

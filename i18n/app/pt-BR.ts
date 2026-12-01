@@ -1750,7 +1750,8 @@ export default {
   "SignInCodeScreen.confirmDescription":
     "Vamos enviar um código para <email>{email}</email>. Digite-o na próxima etapa para confirmar que é você.",
   "CodeStep.sent": "Enviamos um código para <email>{email}</email>.",
-  "CodeStep.invalid": "O código tem 8 caracteres. Veja se está faltando algum.",
+  "CodeStep.invalid":
+    "Um código tem 8 caracteres: letras, números, - ou _. Confira e tente de novo.",
   "SignInCodeScreen.guest":
     "Você está usando o app como visitante. Ao entrar, o que você criou aqui fica salvo com este e-mail. Se ele já tiver uma conta, perguntamos antes.",
   "CodeStep.deadTitle": "Este código não funciona mais",

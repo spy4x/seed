@@ -54,6 +54,17 @@ const invitation = (id: string, groupName: string) => ({
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 250))
 
 /**
+ * Waits until `check` holds, for at most five seconds, so a loaded machine that renders late does
+ * not fail a test that asserts the state after the render.
+ */
+async function until(check: () => boolean): Promise<void> {
+  const deadline = Date.now() + 5_000
+  while (!check() && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+}
+
+/**
  * The groups page with the view on it, over a store whose API holds `rows`. Each answer arrives a
  * moment after its request, as one from a server does. `declineStatus` is what a decline gets.
  */
@@ -105,9 +116,11 @@ describe("MyInvitationsView", () => {
     await page([invitation("i-1", "Team"), invitation("i-2", "Family")])
 
     await press("Decline the invitation to Team")
+    await until(() => focused() === `Decline the invitation to Family`)
     expect(focused()).toBe("Decline the invitation to Family")
 
     await press("Decline the invitation to Family")
+    await until(() => focused() === `page-action`)
     expect(focused()).toBe("page-action")
   })
 
@@ -117,6 +130,7 @@ describe("MyInvitationsView", () => {
       409,
     )
     await press("Decline the invitation to Team")
+    await until(() => focused() === `invitation-answer-error`)
     expect(focused()).toBe("invitation-answer-error")
     document.querySelector<HTMLElement>("[data-e2e=page-action]")!.focus()
 
@@ -124,6 +138,7 @@ describe("MyInvitationsView", () => {
     held.rows = held.rows.slice(1)
     await store.loadMine()
     await settle()
+    await until(() => document.querySelectorAll(`[data-e2e=invitation-card]`).length === 1)
 
     expect(document.querySelectorAll("[data-e2e=invitation-card]").length).toBe(1)
     expect(focused()).toBe("page-action")

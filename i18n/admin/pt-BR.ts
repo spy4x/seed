@@ -10,7 +10,6 @@ export default {
   "AdminApiTokens.live": "Ativo",
   "AdminApiTokens.expired": "Expirado",
   "AdminApiTokens.revoked": "Revogado",
-  "AdminApiTokens.stateCount": "{state} ({count})",
   "AdminApiTokens.count": {
     "one": "{count} token",
     "many": "{count} tokens",
@@ -269,10 +268,7 @@ export default {
     "Um grupo aparece aqui quando o dono assina um plano pago ou começa um teste.",
   "AdminBilling.openPricing": "Abrir a página de preços",
   "AdminBilling.search": "Nome do grupo, dono ou ID do grupo",
-  "AdminBilling.searching": "Buscando…",
-  "AdminBilling.submit": "Buscar",
   "AdminBilling.status": "Situação",
-  "AdminBilling.chipCount": "{label} {count}",
   "AdminBilling.clear": "Limpar filtros",
   "AdminBilling.retry": "Tentar de novo",
   "AdminBilling.count": {
@@ -444,11 +440,6 @@ export default {
   "AdminBlog.draft": "Rascunho",
   "AdminBlog.scheduled": "Agendado",
   "AdminBlog.published": "Publicado",
-  "AdminBlog.chipAll": "Todos {count}",
-  "AdminBlog.chipDrafts": "Rascunhos {count}",
-  "AdminBlog.chipScheduled": "Agendados {count}",
-  "AdminBlog.chipPublished": "Publicados {count}",
-  "AdminBlog.all": "Todos",
   "AdminBlog.drafts": "Rascunhos",
   "AdminBlog.scheduledChip": "Agendados",
   "AdminBlog.publishedChip": "Publicados",
@@ -457,8 +448,6 @@ export default {
   "AdminBlog.noPosts": "Nenhum post ainda",
   "AdminBlog.noPostsHint": "Escreva seu primeiro post. Ele fica como rascunho até você publicar.",
   "AdminBlog.search": "Título ou slug",
-  "AdminBlog.searching": "Buscando…",
-  "AdminBlog.submit": "Buscar",
   "AdminBlog.status": "Situação",
   "AdminBlog.retry": "Tentar de novo",
   "AdminBlog.count": {
@@ -499,7 +488,6 @@ export default {
   "AdminBlogChannels.back": "Voltar ao blog",
   "AdminBlogChannels.add": "Adicionar canal",
   "AdminBlogChannels.show": "Mostrar",
-  "AdminBlogChannels.chipActive": "Ativos {count}",
   "AdminBlogChannels.chipArchived": "Arquivados {count}",
   "AdminBlogChannels.utm": "utm {tag}",
   "AdminBlogChannels.allPosts": "todos os posts",
@@ -882,7 +870,7 @@ export default {
   "AdminBlogEditor.settings": "Configurações do post",
   "AdminBlogEditor.slug": "Slug",
   "AdminBlogEditor.slugLocked":
-    "Fica travado depois de publicado. Para mudar, use Mudar URL…; links antigos redirecionam para a nova.",
+    "Fica travado depois de publicado. Para mudar, use Mudar URL…; links antigos redirecionam para a nova URL.",
   "AdminBlogEditor.slugHint":
     "A URL do post: <path>{path}</path>. Letras minúsculas, números e hifens.",
   "AdminBlogEditor.slugHintEmpty":
@@ -1028,10 +1016,6 @@ export default {
   },
   "AdminCatalog.search": "Nome, endereço ou categoria",
   "AdminCatalog.status": "Situação",
-  "AdminCatalog.chipAll": "Todos {count}",
-  "AdminCatalog.chipDraft": "Rascunhos {count}",
-  "AdminCatalog.chipPublished": "No site {count}",
-  "AdminCatalog.chipHidden": "Ocultos {count}",
   "AdminCatalog.stock": "Estoque",
   "AdminCatalog.chipSoldOut": "Tamanhos esgotados {count}",
   "AdminCatalog.nothingTitle": "Nada encontrado",
@@ -1712,8 +1696,6 @@ export default {
   "AdminGroups.subtitle":
     "Todos os grupos, com dono e membros. Abra um grupo para gerenciar os membros e os convites.",
   "AdminGroups.search": "Nome do grupo, dono ou ID do grupo",
-  "AdminGroups.searching": "Buscando…",
-  "AdminGroups.submit": "Buscar",
   "AdminGroups.status": "Situação",
   "AdminGroups.clear": "Limpar filtros",
   "AdminGroups.count": {
@@ -2005,8 +1987,6 @@ export default {
   "AdminNewsletter.notKeptText":
     "Um e-mail que cancela a inscrição, ou que você remove, é apagado na hora. A lista guarda só uma impressão digital anônima dele, para que um link de confirmação antigo não o adicione de volta. A pessoa ainda pode se inscrever de novo pelo site.",
   "AdminNewsletter.address": "E-mail",
-  "AdminNewsletter.searching": "Buscando…",
-  "AdminNewsletter.search": "Buscar",
   "AdminNewsletter.status": "Situação",
   "AdminNewsletter.language": "Idioma",
   "AdminNewsletter.clear": "Limpar filtros",
@@ -2313,8 +2293,6 @@ export default {
     "Todo mundo que tem conta. Abra uma pessoa para bloqueá-la, encerrar uma sessão ou enviar um e-mail para redefinir a senha.",
   "AdminUsers.export": "Exportar CSV",
   "AdminUsers.search": "Nome ou e-mail",
-  "AdminUsers.searching": "Buscando…",
-  "AdminUsers.submit": "Buscar",
   "AdminUsers.status": "Situação",
   "AdminUsers.active": "Ativos",
   "AdminUsers.blocked": "Bloqueados",
@@ -2362,4 +2340,13 @@ export default {
   "AdminBlogHistory.restore": "Restaurar esta versão",
   "AdminBlogHistory.empty": "Ainda não há versões anteriores. Cada salvamento guarda uma.",
   "AdminBlogHistory.restored": "Versão anterior restaurada. Salve para mantê-la.",
+  "AdminUsers.anyStatus": "Qualquer situação",
+  "AdminUsers.anyAccount": "Qualquer conta",
+  "AdminUsers.anyRole": "Qualquer função",
+  "AdminGroups.anyStatus": "Qualquer situação",
+  "AdminBlog.anyStatus": "Qualquer situação",
+  "AdminCatalog.anyStatus": "Qualquer situação",
+  "AdminApiTokens.anyState": "Qualquer situação",
+  "AdminNewsletter.anyStatus": "Qualquer situação",
+  "AdminNewsletter.anyLanguage": "Qualquer idioma",
 } satisfies Catalog

@@ -13,7 +13,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | ---------------------------- | ----------------------------------------------------------------------------------------------- |
 | **Set up and run**           |                                                                                                 |
 | `init`                       | Once after cloning: the env file with generated secrets, and the web push keys                  |
-| `dev`                        | Starts Traefik unless one runs, then the whole development stack                                |
+| `dev`                        | Starts Traefik unless one runs, then builds and starts the whole development stack              |
 | `compose`                    | Runs Compose for the project. Refuses a start when a host port it needs is taken               |
 | `proxy:network`              | Creates the shared `proxy` network when it is missing                                           |
 | `proxy:start`                | Starts Traefik on its own. It calls Docker, even under Podman                                   |
@@ -38,6 +38,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `test:files`                 | The file store against a Garage container of its own                                            |
 | `e2e`                        | Browser tests against the stack `dev` started ([guide](browser-tests.md))                       |
 | `e2e:local`                  | The same browser tests against a stack of their own                                             |
+| `screens`                    | Screenshots of one route in two languages, two themes and three widths ([guide](browser-tests.md#look-at-a-screen)) |
 | `e2e:report`                 | Opens the report of the last browser test run                                                   |
 | `load`, `load:group`         | Load tests against the local stack ([capacity](capacity.md))                                    |
 | `hooks:install`              | Turns on `.githooks/pre-push` in every worktree: it refuses a push that fails its check         |
@@ -64,8 +65,15 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `i18n:stamp`                 | Records which English each translation was made from ([i18n](../i18n/TRANSLATING.md))           |
 | `video:admin`                | Records the website's admin panel video from a local stack                                      |
 | `demo-video`                 | Records the README's demo video into `media/demo`                                               |
+| `video:cut`                  | Cuts a talking-head recording into a long cut, one Short and drafts ([guide](video.md))         |
+| `video:test`                 | Runs `video:cut` end to end on a generated clip; needs ffmpeg ([guide](video.md))               |
 | `deps:check`, `deps:update`  | Lists outdated dependencies, or updates them one by one                                         |
 | `update:ubuntu`              | Upgrades the packages of an Ubuntu server, with `sudo`                                          |
+
+`init` generates these secrets (`SECRETS` in `infra/scripts/init.ts`): `KV_PASSWORD`,
+`S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `GARAGE_RPC_SECRET`, `GRAFANA_PASS`,
+`AUTH_COOKIE_SECRET`, `AUTH_PEPPER`, `SEED_PASSWORD`, `GLITCHTIP_DB_PASS`, `GLITCHTIP_SECRET_KEY`
+and `GLITCHTIP_ADMIN_PASSWORD`.
 
 `deno task test` prints the failures and one summary line. Give it files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
@@ -77,8 +85,9 @@ affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without 
 variables, runs them all.
 
 `deno task hooks:install` sets `core.hooksPath`, which git keeps in the config every worktree
-shares, so run it once. Before each push the hook runs `deno task check` in CI's locale
-(`en_US.UTF-8`) on the working tree, not on the pushed commit, and refuses the push when it fails.
+shares, so run it once. Before each push the hook runs `deno install --frozen`, as CI does, and
+then `deno task check` in CI's locale (`en_US.UTF-8`) on the working tree, not on the pushed
+commit. It refuses the push when either fails, so a stale `deno.lock` stops here instead of in CI.
 A push that changes only internal Markdown runs `deno task fmt:check` instead: root `*.md`, any
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in
 `.woodpecker/ci.yml`. Other Markdown, such as a blog post, counts as code because tests parse it.
@@ -87,6 +96,12 @@ The hook skips a branch deletion, a branch with no change against `origin/main`,
 tree already passed the full check. It records such a tree only when the working tree matched the
 commit before and after the check, in `pre-push-passed/` inside the git directory, and a later
 green full check deletes records older than 14 days. CI still runs `check` on every pull request.
+
+Two scripts run the browser tests that need a production-like server, as CI does:
+`e2e/spa/run.sh` for the SPA behind nginx and `e2e/mpa/run.sh` for the website. Each script's
+header says what it needs. Their arguments go to `playwright test` as they are:
+`e2e/mpa/run.sh mvp.mpa.ts` runs one spec, and `e2e/spa/run.sh --repeat-each 5 preferences` runs
+the preferences spec five times.
 
 Each app also has tasks of its own, in its `deno.json`. Run one from the root with
 `deno task --cwd apps/<app> <task>`. The website's `screenshots` and `loops` tasks record its

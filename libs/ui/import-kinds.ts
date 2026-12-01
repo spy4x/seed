@@ -87,6 +87,27 @@ export interface ImportKindReview {
   choice?(field: string, props: ImportChoiceProps): ComponentChildren
 }
 
+/** Where the records an undo removed can be seen, such as the deleted notes. */
+export interface ImportKindRemoved {
+  /** The address that lists them. */
+  href: string
+  /** A step before going there, such as turning on the list's deleted records. */
+  show?(): void | Promise<void>
+}
+
+/**
+ * What the kinds read from the app, since `libs/ui` reads no store: the modules that are on, data
+ * a kind's options list (a product's accounts), and the steps a kind cannot take itself. The SPA
+ * builds it in `useImportKindApp` (`apps/spa/src/views/import-kind-app.ts`). A product's kind adds
+ * its own optional fields here.
+ */
+export interface ImportKindApp {
+  /** Whether the notes are on (`NOTES`, `docs/start-a-product.md`). */
+  notes: boolean
+  /** Turns on the notes list's deleted notes, which the notes' "Show removed" opens. */
+  showDeletedNotes?(): void | Promise<void>
+}
+
 /** One kind the pages take: the files it takes, who may import it, and its words. */
 export interface ImportKindView {
   limits: ImportKindLimits
@@ -96,6 +117,8 @@ export interface ImportKindView {
   restoreDays: number
   /** Where "Go to" leads once saved. */
   href: string
+  /** Where "Show removed" leads after an undo. */
+  removed: ImportKindRemoved
   words(t: Translator<string>): ImportKindWords
   /** The kind's upload options; a kind without them uploads with none. */
   options?: ImportKindOptions
@@ -128,20 +151,33 @@ function noteWords(t: Translator<string>): ImportKindWords {
 
 /**
  * The kind with id `kind`, or `null` for a kind this app does not take: one the server lacks, or
- * the notes while the product turns them off (`notes` false).
+ * the notes while the product turns them off (`app.notes` false).
  */
-export function importKindView(
-  kind: string | null,
-  notes: boolean,
-): ImportKindView | null {
-  if (kind === NOTE_IMPORT_KIND.id && notes) {
+export function importKindView(kind: string | null, app: ImportKindApp): ImportKindView | null {
+  if (kind === NOTE_IMPORT_KIND.id && app.notes) {
     return {
       limits: NOTE_IMPORT_KIND,
       canCreate: canMutateNotes,
       restoreDays: NOTE_RESTORE_DAYS,
       href: NOTE_PATHS.list,
+      removed: { href: NOTE_PATHS.list, show: app.showDeletedNotes },
       words: noteWords,
     }
   }
   return null
+}
+
+/**
+ * `kind` with its options' first value taken from the picker's link (`IMPORT_PATHS.new(kind,
+ * options)`): each key of `initial` the link names gets the link's text. Other keys of the link
+ * are ignored. The server still checks every value at the upload, as any value from outside.
+ */
+export function withLinkedOptions(kind: ImportKindView, search: URLSearchParams): ImportKindView {
+  if (!kind.options) return kind
+  const initial = { ...kind.options.initial }
+  for (const key of Object.keys(initial)) {
+    const linked = search.get(key)
+    if (linked !== null) initial[key] = linked
+  }
+  return { ...kind, options: { ...kind.options, initial } }
 }

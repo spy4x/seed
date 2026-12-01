@@ -10,7 +10,6 @@ export default {
   "AdminApiTokens.live": "Actifs",
   "AdminApiTokens.expired": "Expirés",
   "AdminApiTokens.revoked": "Révoqués",
-  "AdminApiTokens.stateCount": "{state} ({count})",
   "AdminApiTokens.count": {
     "one": "{count} jeton",
     "many": "{count} jetons",
@@ -270,10 +269,7 @@ export default {
     "Un groupe apparaît ici dès que son propriétaire souscrit un forfait payant ou démarre un essai.",
   "AdminBilling.openPricing": "Ouvrir la page des tarifs",
   "AdminBilling.search": "Nom du groupe, propriétaire ou ID du groupe",
-  "AdminBilling.searching": "Recherche…",
-  "AdminBilling.submit": "Rechercher",
   "AdminBilling.status": "Statut",
-  "AdminBilling.chipCount": "{label} {count}",
   "AdminBilling.clear": "Effacer les filtres",
   "AdminBilling.retry": "Réessayer",
   "AdminBilling.count": {
@@ -448,11 +444,6 @@ export default {
   "AdminBlog.draft": "Brouillon",
   "AdminBlog.scheduled": "Programmé",
   "AdminBlog.published": "Publié",
-  "AdminBlog.chipAll": "Tous {count}",
-  "AdminBlog.chipDrafts": "Brouillons {count}",
-  "AdminBlog.chipScheduled": "Programmés {count}",
-  "AdminBlog.chipPublished": "Publiés {count}",
-  "AdminBlog.all": "Tous",
   "AdminBlog.drafts": "Brouillons",
   "AdminBlog.scheduledChip": "Programmés",
   "AdminBlog.publishedChip": "Publiés",
@@ -462,8 +453,6 @@ export default {
   "AdminBlog.noPostsHint":
     "Rédigez votre premier article. Il reste en brouillon jusqu’à ce que vous le publiiez.",
   "AdminBlog.search": "Titre ou slug",
-  "AdminBlog.searching": "Recherche…",
-  "AdminBlog.submit": "Rechercher",
   "AdminBlog.status": "Statut",
   "AdminBlog.retry": "Réessayer",
   "AdminBlog.count": {
@@ -504,7 +493,6 @@ export default {
   "AdminBlogChannels.back": "Retour au blog",
   "AdminBlogChannels.add": "Ajouter un canal",
   "AdminBlogChannels.show": "Afficher",
-  "AdminBlogChannels.chipActive": "Actifs {count}",
   "AdminBlogChannels.chipArchived": "Archivés {count}",
   "AdminBlogChannels.utm": "utm {tag}",
   "AdminBlogChannels.allPosts": "tous les articles",
@@ -893,7 +881,7 @@ export default {
   "AdminBlogEditor.settings": "Paramètres de l’article",
   "AdminBlogEditor.slug": "Slug",
   "AdminBlogEditor.slugLocked":
-    "Verrouillé après publication. Utilisez « Changer l’URL… » pour le modifier ; les anciens liens redirigent vers la nouvelle.",
+    "Verrouillé après publication. Utilisez « Changer l’URL… » pour le modifier ; les anciens liens redirigent vers la nouvelle URL.",
   "AdminBlogEditor.slugHint":
     "L’URL de l’article : <path>{path}</path>. Minuscules, chiffres et tirets.",
   "AdminBlogEditor.slugHintEmpty": "Rempli à partir du titre. Minuscules, chiffres et tirets.",
@@ -1041,10 +1029,6 @@ export default {
   },
   "AdminCatalog.search": "Nom, adresse ou catégorie",
   "AdminCatalog.status": "Statut",
-  "AdminCatalog.chipAll": "Tous {count}",
-  "AdminCatalog.chipDraft": "Brouillons {count}",
-  "AdminCatalog.chipPublished": "Sur le site {count}",
-  "AdminCatalog.chipHidden": "Masqués {count}",
   "AdminCatalog.stock": "Stock",
   "AdminCatalog.chipSoldOut": "Tailles épuisées {count}",
   "AdminCatalog.nothingTitle": "Aucun résultat",
@@ -1736,8 +1720,6 @@ export default {
   "AdminGroups.subtitle":
     "Tous les groupes, leur propriétaire et leurs membres. Ouvrez un groupe pour gérer ses membres et ses invitations.",
   "AdminGroups.search": "Nom du groupe, propriétaire ou ID du groupe",
-  "AdminGroups.searching": "Recherche…",
-  "AdminGroups.submit": "Rechercher",
   "AdminGroups.status": "Statut",
   "AdminGroups.clear": "Effacer les filtres",
   "AdminGroups.count": {
@@ -2032,8 +2014,6 @@ export default {
   "AdminNewsletter.notKeptText":
     "Une adresse qui se désabonne, ou que vous retirez, est effacée immédiatement. La liste n’en garde qu’une empreinte anonyme, pour qu’un ancien lien de confirmation ne puisse pas la rajouter. La personne peut toujours se réabonner depuis le site.",
   "AdminNewsletter.address": "Adresse e-mail",
-  "AdminNewsletter.searching": "Recherche…",
-  "AdminNewsletter.search": "Rechercher",
   "AdminNewsletter.status": "Statut",
   "AdminNewsletter.language": "Langue",
   "AdminNewsletter.clear": "Effacer les filtres",
@@ -2343,8 +2323,6 @@ export default {
     "Toutes les personnes qui ont un compte. Ouvrez une fiche pour bloquer la personne, fermer une session ou envoyer un e-mail de réinitialisation du mot de passe.",
   "AdminUsers.export": "Exporter en CSV",
   "AdminUsers.search": "Nom ou adresse e-mail",
-  "AdminUsers.searching": "Recherche…",
-  "AdminUsers.submit": "Rechercher",
   "AdminUsers.status": "Statut",
   "AdminUsers.active": "Actifs",
   "AdminUsers.blocked": "Bloqués",
@@ -2394,4 +2372,13 @@ export default {
   "AdminBlogHistory.empty":
     "Aucune version précédente pour l’instant. Chaque enregistrement en garde une.",
   "AdminBlogHistory.restored": "Version précédente restaurée. Enregistrez pour la garder.",
+  "AdminUsers.anyStatus": "Tous les statuts",
+  "AdminUsers.anyAccount": "Tous les comptes",
+  "AdminUsers.anyRole": "Tous les rôles",
+  "AdminGroups.anyStatus": "Tous les statuts",
+  "AdminBlog.anyStatus": "Tous les statuts",
+  "AdminCatalog.anyStatus": "Tous les statuts",
+  "AdminApiTokens.anyState": "Tous les états",
+  "AdminNewsletter.anyStatus": "Tous les statuts",
+  "AdminNewsletter.anyLanguage": "Toutes les langues",
 } satisfies Catalog

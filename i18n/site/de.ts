@@ -487,7 +487,7 @@ export default {
   "FeatureOffline.fact1":
     "Eine IndexedDB-Kopie jeder Liste und eine Schreibwarteschlange mit Idempotenzschlüsseln",
   "FeatureOffline.fact2":
-    "Bei jedem Konflikt entscheidest du: deine Version behalten oder die vom Server nehmen",
+    "„Deine Version behalten“ oder „Server-Version nehmen“ bei jedem Konflikt",
   "FeatureOffline.fact3":
     "Abschalten mit einer Einstellung oder ganz entfernen: einen Ordner löschen und einer schriftlichen Checkliste folgen",
   "FeatureOffline.code": "docs/offline.md lesen",
@@ -597,7 +597,7 @@ export default {
   "FeatureWebsite.fact3":
     "Ein Newsletter mit Double-Opt-in, Abbestellen mit einem Klick und E-Mails in der Sprache des Empfängers",
   "FeatureWebsite.fact4":
-    "Ein Blog, geschrieben im Adminbereich, mit Beiträgen in jeder Sprache samt Übersetzungen, Themen, interaktiven Grafiken zum Ausprobieren, einem RSS-Feed, strukturierten Daten für Artikel, alten Links, die nach einer URL-Änderung auf die neue Adresse umleiten, Titelbildern in den Listen, einer optionalen Kopie auf Dev.to, die den Beitrag als Original nennt, automatischen Posts auf Telegram, Mastodon, Bluesky, Hashnode und LinkedIn und einem IndexNow-Ping, der Suchmaschinen sofort von neuen oder geänderten Beiträgen erfahren lässt",
+    "Ein Blog, geschrieben im Adminbereich, mit Beiträgen in jeder Sprache samt Übersetzungen, Themen, interaktiven Grafiken zum Ausprobieren, einem RSS-Feed, strukturierten Daten für Artikel, alten Links, die nach einer URL-Änderung auf die neue Adresse umleiten, Titelbildern in den Listen, einer optionalen Kopie auf Dev.to, die den Beitrag als Original nennt, automatischen Posts auf Telegram, Mastodon, Bluesky, Hashnode und LinkedIn und einem IndexNow-Ping, der aus bleibt, bis du seinen Schlüssel setzt, und Bing und andere Suchmaschinen sofort von neuen oder geänderten Beiträgen erfahren lässt",
   "FeatureWebsite.fact5":
     "Kontaktlinks, im Adminbereich festgelegt und im Footer und in den strukturierten Daten angezeigt",
   "FeatureWebsite.fact6":
@@ -657,6 +657,8 @@ export default {
   "FeatureVisuals.deployCaption":
     "Gekürzt: Die Ausgaben von rsync und Compose zwischen den Schritten sind weggelassen.",
   "FeatureVisuals.services": "Dienste auf dem Server",
+  "FeatureVisuals.serviceFiles": "Garage-Dateispeicher",
+  "FeatureVisuals.serviceBackups": "restic-Backups",
   "Loops.realtimeName": "Echtzeit-Sync",
   "Loops.realtimeTitle":
     "Eine im linken Fenster gespeicherte Notiz erscheint binnen einer Sekunde im rechten Fenster, ohne Neuladen.",

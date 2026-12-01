@@ -330,7 +330,8 @@ async function browserPart(
     await take.begin(adminScreen)
     await take.caption("The admin panel, on its own host: find a teammate")
     await pause(300)
-    await typeAtPace(take, admin, pb, admin.locator("[data-e2e=admin-users-search]"), teammate)
+    const search = admin.locator("[data-e2e=admin-users-filters] [data-e2e=filter-search]")
+    await typeAtPace(take, admin, pb, search, teammate)
     await pause(400)
     await take.within(ANSWER_S, async () => {
       await admin.keyboard.press("Enter")

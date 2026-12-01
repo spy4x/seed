@@ -11,7 +11,7 @@
  *
  * Exits with the exit code of `deno test`.
  */
-import { filesLine, filesRun, relatedFlags, testFiles } from "./test.ts"
+import { filesLine, filesRun, LOCALE_ENV, relatedFlags, testFiles } from "./test.ts"
 
 /** What the tests read from disk; each is in `RUN_ALL`, so a change to it runs every test. */
 export const READS = [
@@ -31,12 +31,54 @@ const FOLDER = `tests/integration`
 export const INTEGRATION_REFS = `refs/integration`
 
 /**
+ * `deno test` flags whose value may come as the next argument (`--filter name`). Flags whose
+ * value Deno takes only joined (`--ignore=…`, `--coverage=…`) are left out: Deno reads the next
+ * argument after them as a path.
+ */
+const TAKES_VALUE = new Set([
+  `--filter`,
+  `--reporter`,
+  `--junit-path`,
+  `--seed`,
+  `--config`,
+  `-c`,
+  `--import-map`,
+  `--lock`,
+  `--location`,
+  `--cert`,
+  `--ext`,
+  `--shard`,
+  `--retry`,
+  `--repeats`,
+  `--related`,
+  `--coverage-threshold`,
+  `--preload`,
+  `--require`,
+  `--conditions`,
+])
+
+/**
+ * The task's arguments split into flags, each with its value when the value comes as the next
+ * argument (`--filter "a name"`), and test paths.
+ */
+export function splitArgs(args: string[]): { flags: string[]; paths: string[] } {
+  const flags: string[] = []
+  const paths: string[] = []
+  for (let i = 0; i < args.length; i++) {
+    const arg = args[i]
+    if (!arg.startsWith(`-`)) paths.push(arg)
+    else if (TAKES_VALUE.has(arg) && i + 1 < args.length) flags.push(arg, args[++i])
+    else flags.push(arg)
+  }
+  return { flags, paths }
+}
+
+/**
  * The `deno test` arguments for the task's arguments: flags pass through, no path → the folder,
  * limited by the `related` flags.
  */
 export function integrationArgs(args: string[], related: string[] = []): string[] {
-  const flags = args.filter((arg) => arg.startsWith(`-`))
-  const paths = args.filter((arg) => !arg.startsWith(`-`))
+  const { flags, paths } = splitArgs(args)
   return [
     `test`,
     `--no-prompt`,
@@ -49,14 +91,14 @@ export function integrationArgs(args: string[], related: string[] = []): string[
 }
 
 if (import.meta.main) {
-  const explicit = Deno.args.some((arg) => !arg.startsWith(`-`))
+  const explicit = splitArgs(Deno.args).paths.length > 0
   const { flags: related, note } = explicit
     ? { flags: [], note: `` }
     : await relatedFlags(undefined, undefined, INTEGRATION_REFS)
   if (note) console.log(`test:integration: ${note}`)
   const child = new Deno.Command(`deno`, {
     args: integrationArgs(Deno.args, related),
-    env: { ENV: `test` },
+    env: { ...LOCALE_ENV, ENV: `test` },
     stdin: `inherit`,
     stdout: related.length ? `piped` : `inherit`,
     stderr: `inherit`,

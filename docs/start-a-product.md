@@ -156,7 +156,12 @@ provider with the product's translator.
 | Website screenshots      | `static/shots/`                           | `screenshots/capture.ts`                     |
 | The admin video          | `media/video/admin-panel.*`, `static/video/admin-panel-*` | `deno task video:admin`      |
 | The four feature loops   | `media/video/*-loop-*`, `static/video/*-loop-*` | `deno task loops` in `apps/mpa` (`screenshots/loops.ts`) |
+| The home page's demo video | `media/demo/` at the repository's root, also the README's | `deno task demo-video` |
 | README pictures          | `docs/screenshots/`                       | `docs/screenshots/record.ts`                 |
+
+Replace each of these with the product's own, or delete it with its uses. The website still starts
+without `media/demo/` or `media/video/`: their videos answer 404, and the server logs one warning
+for each missing folder (`video-files.ts`).
 
 `deno task video:admin`, run from the repository's root, records the video with
 `docs/screenshots/admin-video.ts`. It prints the files' length and sizes: write them, the date and

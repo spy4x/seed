@@ -15,6 +15,7 @@ node_modules
 
 # Artifacts
 build
+.gradle
 dist
 .vite
 package

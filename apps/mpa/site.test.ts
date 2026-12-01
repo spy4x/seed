@@ -104,6 +104,16 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .handler()
 }
 const handler = siteWith(() => true)
+/**
+ * The home page in another language (`/de`, `/fr`). `siteWith` has no `/:lang` route, since one
+ * would answer every unknown address with the home page.
+ */
+const languageHome = new App<State>()
+  .use(pageMiddleware(config, neverCalled, () => true))
+  .appWrapper(view(AppWrapper))
+  .layout("*", view(Layout))
+  .route("/:lang", { component: view(Home) })
+  .handler()
 /** The same website while the API takes no subscriptions. */
 const withoutNewsletter = siteWith(() => false)
 /** The same website of a product that turns the notes example off (`NOTES=false`). */
@@ -297,7 +307,8 @@ describe("the public website", () => {
       expect(box, loop).toMatch(
         new RegExp(`/video/${loop}-loop-dark-1440\\.webp(\\?[^ ]*)? 1440w`),
       )
-      expect(box, loop).toMatch(
+      // The caption as a reader sees it: a shortcut's <kbd> is markup, not words.
+      expect(box.replace(/<\/?kbd\b[^>]*>/g, ``), loop).toMatch(
         new RegExp(`<figcaption[^>]*>${caption.replace(/[.+()]/g, `\\$&`)}`),
       )
     }
@@ -349,6 +360,24 @@ describe("the public website", () => {
     expect(preloads).toHaveLength(1)
     expect(preloads[0]).toContain(`/shots/notes-dark-1280.webp`)
     expect(preloads[0]).toContain(`media="(min-width: 1024px)"`)
+  })
+
+  it("preloads the very files the hero poster asks for, so a desktop fetches it once", async () => {
+    const { html } = await page("/")
+    const preload = html.match(/<link [^>]*rel="preload"[^>]*as="image"[^>]*>/)?.[0] ?? ``
+    const hero = html.slice(html.indexOf(`id="hero"`), html.indexOf(`id="features"`))
+    const poster = hero.match(/<img\b[^>]*\bsrcset="[^"]*"[^>]*>/)?.[0] ?? ``
+    const urls = (srcset: string | undefined) =>
+      (srcset ?? ``).split(`,`).map((entry) => entry.trim().split(/\s+/)[0]).filter(Boolean)
+    const preloaded = urls(preload.match(/\bimagesrcset="([^"]*)"/)?.[1])
+    const fetched = urls(poster.match(/\bsrcset="([^"]*)"/)?.[1])
+
+    expect(fetched[0]).toMatch(/^\/shots\/notes-dark-1280\.webp\b/)
+    // The same URLs, query and all: `?a` and `?b` of one file are two fetches to a browser.
+    expect(preloaded).toEqual(fetched)
+    // At 1024 px and up the poster is drawn at the width the preload names.
+    expect(preload).toContain(`imagesizes="960px"`)
+    expect(poster).toContain(`sizes="(min-width: 1024px) 960px,`)
   })
 
   it("fetches no 1280 px picture on the home page on a phone", async () => {
@@ -819,13 +848,7 @@ describe("the public website", () => {
   })
 
   it("links the speed band to /features#fast in the home page's language", async () => {
-    const localized = new App<State>()
-      .use(pageMiddleware(config, neverCalled, () => true))
-      .appWrapper(view(AppWrapper))
-      .layout("*", view(Layout))
-      .route("/:lang", { component: view(Home) })
-      .handler()
-    const { html } = await page("/de", localized)
+    const { html } = await page("/de", languageHome)
     const start = html.indexOf(`<section id="speed"`)
     const band = html.slice(start, html.indexOf(`</section>`, start))
 
@@ -1188,6 +1211,22 @@ describe("the public website", () => {
 
     expect(hrefOf(linkNamed(footer, "Docs"))).toBe("/docs")
     expect(hrefOf(linkNamed(footer, "Changelog"))).toBe("/changelog")
+  })
+
+  it("never announces a footer link to a part of the home page as the current page", async () => {
+    const sections = [
+      [`/`, handler, `#`],
+      [`/fr`, languageHome, `#`],
+      [`/fr/features`, handler, `/fr#`],
+    ] as const
+    for (const [path, app, prefix] of sections) {
+      const { html } = await page(path, app)
+      if (prefix === `#`) expect(html, path).toContain(`id="quick-start"`)
+      const footer = element(html, `footer`)!
+      const anchors = [...footer.matchAll(/<a\b[^>]*href="[^"]*#[^"]*"[^>]*>/g)].map((m) => m[0])
+      expect(anchors.map(hrefOf), path).toEqual([`${prefix}quick-start`, `${prefix}status`])
+      for (const anchor of anchors) expect(anchor, path).not.toContain(`aria-current="page"`)
+    }
   })
 
   it("sends every hire link on the site to the hire page, and none to /mvp", async () => {

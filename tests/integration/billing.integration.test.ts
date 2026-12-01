@@ -5,11 +5,14 @@ import {
   type BillingEvent,
   BillingEventType,
   BillingPeriod,
+  type BillingProvider,
   type SubscriptionEvent,
   SubscriptionStatus,
 } from "@spy4x/billing"
 import {
   BILLING_EVENTS,
+  BillingCheckoutCommand,
+  BillingError,
   BillingNoticeKind,
   effectivePlanId,
   findPlan,
@@ -29,6 +32,7 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { expectVersion7Ids } from "./ids.ts"
+import { createBillingCheckoutHandler } from "../../apps/api/features/billing/handlers.ts"
 
 /**
  * Webhook events applied to a real Postgres built from the migrations. Needs `DB_HOST`, `DB_USER`,
@@ -365,61 +369,234 @@ Deno.test("billing events against Postgres", async (t) => {
       expect(await planChanges(sql, groupId)).toHaveLength(1)
     })
 
+    const UNKNOWN_PRICE = { priceId: "price_nobody_sells", planId: null }
+
     await t.step(
-      "an event for a price no plan maps to changes no subscription, and its resend applies once the price is known",
+      "a canceled event on a price no plan maps to ends the group's paid plan",
       async () => {
-        const paying = await seedGroup(sql)
-        const fresh = await seedGroup(sql)
-        const unknown = { priceId: "price_nobody_sells", planId: null }
+        const { groupId } = await seedGroup(sql)
         await billing.applyEvent(
-          event({
-            id: "evt_unknown_price_1",
-            reference: paying.groupId,
-            customerId: "cus_unknown_price_1",
-          }),
+          event({ id: "evt_unknown_cancel_1", reference: groupId, customerId: "cus_unknown_1" }),
         )
-        const held = await billing.get(paying.groupId)
+
+        const outcome = await billing.applyEvent(event({
+          id: "evt_unknown_cancel_2",
+          type: BillingEventType.SubscriptionCanceled,
+          reference: groupId,
+          customerId: "cus_unknown_1",
+          status: SubscriptionStatus.Canceled,
+          at: new Date(T0.getTime() + 60_000),
+          price: UNKNOWN_PRICE,
+        }))
+
+        const stored = await billing.get(groupId)
+        expect(outcome).toBe("applied")
+        expect([stored?.planId, stored?.status]).toEqual([null, SubscriptionStatus.Canceled])
+        expect(effectivePlanId(stored, T0, 7)).toBe(FREE_PLAN_ID)
+        expect(await planChanges(sql, groupId)).toHaveLength(2)
+      },
+    )
+
+    await t.step(
+      "an active event on a price no plan maps to keeps the held subscription, and its resend applies once the price is known",
+      async () => {
+        const { groupId } = await seedGroup(sql)
+        await billing.applyEvent(
+          event({ id: "evt_unknown_active_1", reference: groupId, customerId: "cus_unknown_2" }),
+        )
+        const held = await billing.get(groupId)
+        const moved = {
+          id: "evt_unknown_active_2",
+          type: BillingEventType.SubscriptionUpdated as const,
+          reference: groupId,
+          customerId: "cus_unknown_2",
+          at: new Date(T0.getTime() + 60_000),
+        }
+
+        const outcome = await billing.applyEvent(event({ ...moved, price: UNKNOWN_PRICE }))
+        const kept = [await billing.get(groupId), (await planChanges(sql, groupId)).length]
+        // The operator adds the price to the settings and Stripe resends the same event.
+        const resent = await billing.applyEvent(event({
+          ...moved,
+          price: { ...UNKNOWN_PRICE, planId: PRO_PLAN_ID, period: BillingPeriod.Yearly },
+        }))
+
+        expect(outcome).toBe("unknown_price")
+        expect(kept).toEqual([held, 1])
+        expect(resent).toBe("applied")
+        expect((await billing.get(groupId))?.period).toBe(BillingPeriod.Yearly)
+      },
+    )
+
+    await t.step(
+      "a failed payment on a price no plan maps to starts the grace period, and the group is on Free once it is over",
+      async () => {
+        const { groupId } = await seedGroup(sql)
+        await billing.applyEvent(
+          event({ id: "evt_unknown_due_1", reference: groupId, customerId: "cus_unknown_4" }),
+        )
+        const DAY = 24 * 60 * 60_000
+        const failedAt = new Date(T0.getTime() + DAY)
+        const failed = event({
+          id: "evt_unknown_due_2",
+          type: BillingEventType.SubscriptionUpdated,
+          reference: groupId,
+          customerId: "cus_unknown_4",
+          status: SubscriptionStatus.PastDue,
+          at: failedAt,
+          price: UNKNOWN_PRICE,
+        })
+
+        const outcomes = [await billing.applyEvent(failed), await billing.applyEvent(failed)]
+
+        const stored = await billing.get(groupId)
+        expect(outcomes).toEqual(["unknown_price", "unknown_price"])
+        expect([stored?.planId, stored?.status, stored?.pastDueSince])
+          .toEqual([PRO_PLAN_ID, SubscriptionStatus.PastDue, failedAt])
+        expect(effectivePlanId(stored, new Date(failedAt.getTime() + 6 * DAY), 7))
+          .toBe(PRO_PLAN_ID)
+        expect(effectivePlanId(stored, new Date(failedAt.getTime() + 8 * DAY), 7))
+          .toBe(FREE_PLAN_ID)
+        expect(await planChanges(sql, groupId)).toHaveLength(2)
+      },
+    )
+
+    await t.step(
+      "a payment that succeeds after a failed one on a price no plan maps to keeps the paid plan past the grace period and records the change",
+      async () => {
+        const { groupId } = await seedGroup(sql)
+        await billing.applyEvent(
+          event({ id: "evt_unknown_back_1", reference: groupId, customerId: "cus_unknown_5" }),
+        )
+        const DAY = 24 * 60 * 60_000
+        const moved = {
+          type: BillingEventType.SubscriptionUpdated as const,
+          reference: groupId,
+          customerId: "cus_unknown_5",
+          price: UNKNOWN_PRICE,
+        }
 
         const outcomes = [
           await billing.applyEvent(event({
-            id: "evt_unknown_price_2",
-            type: BillingEventType.SubscriptionUpdated,
-            reference: paying.groupId,
-            customerId: "cus_unknown_price_1",
-            status: SubscriptionStatus.Canceled,
-            at: new Date(T0.getTime() + 60_000),
-            price: unknown,
+            ...moved,
+            id: "evt_unknown_back_2",
+            status: SubscriptionStatus.PastDue,
+            at: new Date(T0.getTime() + DAY),
           })),
-          await billing.applyEvent(
-            event({
-              id: "evt_unknown_price_3",
-              reference: fresh.groupId,
-              customerId: "cus_unknown_price_2",
-              price: unknown,
-            }),
-          ),
+          await billing.applyEvent(event({
+            ...moved,
+            id: "evt_unknown_back_3",
+            at: new Date(T0.getTime() + 2 * DAY),
+          })),
         ]
-        const before = [
-          await billing.get(paying.groupId),
-          await billing.get(fresh.groupId),
-          await billing.customerOf(fresh.groupId),
-          (await planChanges(sql, paying.groupId)).length,
-          (await planChanges(sql, fresh.groupId)).length,
-        ]
-        // The operator adds the price to the settings and Stripe resends the same event.
-        const resent = await billing.applyEvent(
-          event({
-            id: "evt_unknown_price_3",
-            reference: fresh.groupId,
-            customerId: "cus_unknown_price_2",
-            price: { ...unknown, planId: PRO_PLAN_ID, period: BillingPeriod.Yearly },
-          }),
-        )
 
+        const stored = await billing.get(groupId)
         expect(outcomes).toEqual(["unknown_price", "unknown_price"])
-        expect(before).toEqual([held, null, null, 1, 0])
+        expect([stored?.planId, stored?.status, stored?.pastDueSince])
+          .toEqual([PRO_PLAN_ID, SubscriptionStatus.Active, null])
+        expect(effectivePlanId(stored, new Date(T0.getTime() + 20 * DAY), 7)).toBe(PRO_PLAN_ID)
+        expect(await planChanges(sql, groupId)).toHaveLength(3)
+      },
+    )
+
+    await t.step(
+      "a group whose first subscription bills a price no plan maps to holds it on the free plan and refuses a second checkout",
+      async () => {
+        const { groupId, owner } = await seedGroup(sql)
+        const first = {
+          id: "evt_unknown_first_1",
+          reference: groupId,
+          customerId: "cus_unknown_3",
+        }
+        const checkout = createBillingCheckoutHandler({
+          billing,
+          groups: { roleOf: () => Promise.resolve(GroupRole.OWNER) },
+          provider: {
+            createCheckout: () => Promise.reject(new Error("a second checkout must not start")),
+          } as unknown as BillingProvider,
+          webAppUrl: "https://app.example.com",
+          log: () => {},
+          graceDays: 7,
+          trialRequiresCard: true,
+          now: () => T0,
+        })
+
+        const outcome = await billing.applyEvent(event({ ...first, price: UNKNOWN_PRICE }))
+        const stored = await billing.get(groupId)
+        const refused = await checkout(
+          new BillingCheckoutCommand({
+            groupId,
+            actor: { userId: owner } as BillingCheckoutCommand["data"]["actor"],
+            planId: PRO_PLAN_ID,
+            period: BillingPeriod.Monthly,
+          }),
+        ).then(() => null, (error) => error instanceof BillingError ? error.code : error)
+        const before = [await billing.customerOf(groupId), (await planChanges(sql, groupId)).length]
+        const resent = await billing.applyEvent(event({
+          ...first,
+          price: { ...UNKNOWN_PRICE, planId: PRO_PLAN_ID, period: BillingPeriod.Monthly },
+        }))
+
+        expect(outcome).toBe("unknown_price")
+        expect([stored?.planId, stored?.status]).toEqual([null, SubscriptionStatus.Active])
+        expect(effectivePlanId(stored, T0, 7)).toBe(FREE_PLAN_ID)
+        expect(refused).toBe("ALREADY_SUBSCRIBED")
+        expect(before).toEqual(["cus_unknown_3", 1])
         expect(resent).toBe("applied")
-        expect((await billing.get(fresh.groupId))?.period).toBe(BillingPeriod.Yearly)
+        expect((await billing.get(groupId))?.planId).toBe(PRO_PLAN_ID)
+        expect(await planChanges(sql, groupId)).toHaveLength(2)
+      },
+    )
+
+    await t.step(
+      "a second subscription on a price no plan maps to never replaces the one the group pays for",
+      async () => {
+        const { groupId } = await seedGroup(sql)
+        await billing.applyEvent(
+          event({ id: "evt_unknown_other_1", reference: groupId, customerId: "cus_unknown_6" }),
+        )
+        const held = await billing.get(groupId)
+
+        const outcome = await billing.applyEvent(event({
+          id: "evt_unknown_other_2",
+          reference: groupId,
+          subscriptionId: "sub_2",
+          customerId: "cus_unknown_6",
+          at: new Date(T0.getTime() + 60_000),
+          price: UNKNOWN_PRICE,
+        }))
+
+        expect(outcome).toBe("unknown_price")
+        expect(await billing.get(groupId)).toEqual(held)
+      },
+    )
+
+    await t.step(
+      "a canceled subscription that comes back on a price no plan maps to gets no paid plan",
+      async () => {
+        const { groupId } = await seedGroup(sql)
+        const ended = { reference: groupId, customerId: "cus_unknown_7" }
+        await billing.applyEvent(event({ ...ended, id: "evt_unknown_ended_1" }))
+        await billing.applyEvent(event({
+          ...ended,
+          id: "evt_unknown_ended_2",
+          type: BillingEventType.SubscriptionCanceled,
+          status: SubscriptionStatus.Canceled,
+          at: new Date(T0.getTime() + 60_000),
+        }))
+
+        const outcome = await billing.applyEvent(event({
+          ...ended,
+          id: "evt_unknown_ended_3",
+          type: BillingEventType.SubscriptionUpdated,
+          at: new Date(T0.getTime() + 120_000),
+          price: UNKNOWN_PRICE,
+        }))
+
+        const stored = await billing.get(groupId)
+        expect(outcome).toBe("unknown_price")
+        expect([stored?.planId, stored?.status]).toEqual([null, SubscriptionStatus.Active])
+        expect(effectivePlanId(stored, T0, 7)).toBe(FREE_PLAN_ID)
       },
     )
 

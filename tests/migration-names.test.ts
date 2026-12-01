@@ -123,6 +123,7 @@ const ON_MAIN: readonly string[] = [
   "2026_12_16_0005_import_options_review_choices.sql",
   "2026_12_16_0006_import_keep.sql",
   "2026_12_18_0001_post_videos.sql",
+  "2026_12_18_0002_blog_reading_minutes_cjk.sql",
   "2026_12_20_0001_attachments_any_record.sql",
 ]
 
