@@ -9,6 +9,7 @@ import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import {
   type ActivityEvent,
+  type ActivityMoney,
   type ActivityValue,
   GroupRole,
   OPERATOR_DETAIL,
@@ -322,8 +323,17 @@ function roleIn(t: Translator<string>, role: string | number): string {
  * isolated (`<bdi>`), so a name in another script does not reorder the sentence, and are kept from
  * page translation. An operator reads "Support team", an account that is gone "Deleted user", a
  * person with no name "Someone"; those are the app's own words, so they are translated. A money
- * value reads in its currency and the person's region format. `productKinds` are the product's own kinds, `PRODUCT_ACTIVITY_KINDS` unless a test passes others.
+ * value reads in its currency and the person's region format; one that is not a whole number of
+ * the smallest unit reads as it is, so one bad event never breaks the panel. `productKinds` are
+ * the product's own kinds, `PRODUCT_ACTIVITY_KINDS` unless a test passes others.
  */
+/** A money value in its currency and `locale`'s format, or as it is when it is not an integer. */
+function moneyText({ money }: ActivityMoney, locale: string): string {
+  const { amount, currency, decimals } = money
+  if (!Number.isSafeInteger(amount)) return `${amount} ${currency}`
+  return formatMoney(amount, currency, locale, decimals === undefined ? {} : { decimals })
+}
+
 export function ActivitySentence(
   { event, productKinds }: {
     event: Pick<ActivityEvent, "kind" | "actor" | "target" | "details"> & { at?: string | Date }
@@ -345,9 +355,7 @@ export function ActivitySentence(
   const target = event.target?.userId == null ? `` : event.target.name
   const filled: Record<string, string | number> = {}
   for (const [field, value] of Object.entries(values)) {
-    filled[field] = typeof value === `object`
-      ? formatMoney(value.money.amount, value.money.currency, locale)
-      : value
+    filled[field] = typeof value === `object` ? moneyText(value, locale) : value
   }
   Object.assign(filled, { who, target })
   for (const field of [`role`, `fromRole`, `toRole`]) {

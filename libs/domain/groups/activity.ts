@@ -63,7 +63,8 @@ export const ACTIVITY_KINDS = [
  * the currency's smallest unit (cents for `EUR`, yen for `JPY`), `currency` an ISO 4217 code.
  */
 export interface ActivityMoney {
-  money: { amount: number; currency: string }
+  /** `decimals` is for a currency outside ISO 4217, such as a coin: its own, at most 8. */
+  money: { amount: number; currency: string; decimals?: number }
 }
 
 /** A value a sentence fills in: text, a number, or money. */

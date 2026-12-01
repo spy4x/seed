@@ -268,6 +268,45 @@ describe("a product's own activity kind", () => {
     )
   })
 
+  it("shows a coin's money value with the coin's own decimals, and a bad amount as it is", () => {
+    const coinChanged: ProductActivityKind = {
+      kind: `coin.value_changed`,
+      label: `AdminAuditEvent.assetValueChanged`,
+      message: (details) => ({
+        key: `GroupActivity.assetValueChanged`,
+        values: {
+          from: { money: { amount: Number(details.from), currency: `BTC`, decimals: 8 } },
+          to: { money: { amount: Number(details.to), currency: `BTC`, decimals: 8 } },
+        },
+      }),
+      describe: (who) => `${who} updated a value`,
+    }
+    const t = createTranslator({
+      language: `en`,
+      catalogs: [{
+        source: {
+          ...app,
+          "GroupActivity.assetValueChanged":
+            `<who>{who}</who> updated the value from <value>{from}</value> to <value>{to}</value>`,
+        },
+      }],
+    })
+    const page = renderToString(
+      <FormatContext.Provider value={createFormatters({ locale: `en`, timeZone: `UTC` })}>
+        <I18nContext.Provider value={t}>
+          <ActivitySentence
+            event={row(1, { kind: coinChanged.kind, details: { from: 150000000 } })}
+            productKinds={[coinChanged]}
+          />
+        </I18nContext.Provider>
+      </FormatContext.Provider>,
+    )
+    const text = page.replaceAll(/<\/?bdi[^>]*>/g, ``)
+    expect(text).toContain(`1.5`)
+    expect(text).not.toContain(`1,500,000`)
+    expect(text).toContain(`NaN BTC`)
+  })
+
   it("leaves a kind neither Seed nor the product knows as the generic sentence", () => {
     expect(sentence(`household.renamed`).replaceAll(/<\/?bdi[^>]*>/g, ``)).toBe(
       `Ada changed something in the group`,
