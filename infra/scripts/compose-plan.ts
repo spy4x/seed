@@ -13,8 +13,10 @@ export interface ComposePlan {
   /** The services this run keeps at no container, such as the SPA with `SPA=false`. */
   off: string[]
   /**
-   * In development, around `up` and `down`: the run of `volumes-owner` (compose.dev.yml), which
-   * hands `.volumes` to `DEV_USER`, before an `up` and after a `down`.
+   * In development, for `up` and `down`: the run of `volumes-owner` (compose.shared.yml) that
+   * hands `.volumes` to `DEV_USER`. Before an `up` it covers only Garage's folder, because the
+   * stack may be running and Postgres cannot read files it no longer owns; after a `down` it
+   * covers all of `.volumes`.
    */
   ownVolumes?: string[]
 }
@@ -77,6 +79,14 @@ export function planCompose(
     ...(up || args.includes("build") ? { buildBase: [...compose, "build", "deno-base"] } : {}),
     command: [...compose, ...args.slice(0, at), ...scale, ...args.slice(at)],
     off,
-    ...(ownsVolumes ? { ownVolumes: [...compose, "run", "--rm", "--no-deps", "volumes-owner"] } : {}),
+    ...(ownsVolumes
+      ? {
+        ownVolumes: [
+          ...compose,
+          ...["run", "--rm", "--no-deps", "volumes-owner"],
+          ...(up ? ["/volumes/garage"] : []),
+        ],
+      }
+      : {}),
   }
 }

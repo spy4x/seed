@@ -140,10 +140,16 @@ Deno.test("in development, deno task compose down hands .volumes to the host use
   expect(prod.ran).toEqual(["down"]);
 });
 
-Deno.test("in development, deno task compose up hands .volumes to the host user after the base build, before the start", async () => {
+Deno.test("in development, deno task compose up hands only Garage's folder to the host user after the base build, before the start", async () => {
+  // The stack may already run: a running Postgres whose files change owner refuses connections.
   const h = devHost();
   expect(await runCompose(["up", "-d", "--build"], h)).toBe(0);
-  expect(h.ran).toEqual(["proxy network", "build deno-base", OWN_VOLUMES, "up -d --build"]);
+  expect(h.ran).toEqual([
+    "proxy network",
+    "build deno-base",
+    `${OWN_VOLUMES} /volumes/garage`,
+    "up -d --build",
+  ]);
 });
 
 Deno.test("a failed hand-over of .volumes is reported and fails nothing", async () => {

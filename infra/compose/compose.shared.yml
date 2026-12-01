@@ -824,22 +824,26 @@ services:
     profiles:
       - donotstart
 
-  # Development only, never started by `up`: `deno task compose` runs it before `up` and after
-  # `down` when ENV=dev (compose-plan.ts). Postgres and Valkey write `.volumes` as their own users,
-  # so `git worktree remove` could not delete it; this hands it to `DEV_USER`. Both images take
-  # their data back at their next start, as root before they drop to their own user. Before `up`,
-  # it hands over Garage data that an older checkout wrote as root (Garage runs as DEV_USER in
-  # development, compose.dev.yml).
+  # Development only, never started by `up`: `deno task compose` runs it when ENV=dev
+  # (compose-plan.ts). After `down` it hands all of `.volumes` to `DEV_USER`: Postgres and Valkey
+  # write it as their own users, so `git worktree remove` could not delete it. Both images take
+  # their data back at their next start, as root before they drop to their own user. Before `up`
+  # it hands over only `/volumes/garage` (Garage runs as DEV_USER in development, compose.dev.yml,
+  # and an older checkout wrote that folder as root): the stack may be running, and a running
+  # Postgres cannot read files it no longer owns.
   volumes-owner:
     container_name: ${PROJECT}-volumes-owner
     image: ${PROJECT}/deno-base:${DENO_VERSION}
     profiles:
       - donotstart
     user: "0:0"
-    entrypoint: [ 'chown', '-R', '${DEV_USER:-1000:1000}', '/volumes' ]
+    entrypoint: [ 'chown', '-R', '${DEV_USER:-1000:1000}' ]
+    command: [ '/volumes' ]
     volumes:
       # Read by every data service, each with its own SELinux label, so labels are off here.
       - ../../.volumes:/volumes
+      # Created here when missing, so Garage's own mount does not create it as root first.
+      - ../../.volumes/garage:/volumes/garage
     security_opt:
       - label=disable
     network_mode: none
