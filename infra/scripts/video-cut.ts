@@ -21,6 +21,8 @@ import {
   descriptionDraft,
   editBrief,
   type EditList,
+  type Energy,
+  energyArgs,
   keepRanges,
   keptWords,
   LONG_CUES,
@@ -30,12 +32,15 @@ import {
   mergeRanges,
   parseArgs,
   parseClaudeReply,
+  parseEnergy,
   parseLoudnorm,
   parseProbe,
   parseWhisperJson,
   type Range,
+  retakeCandidates,
   SHORT_CUES,
   silenceCuts,
+  snapKeeps,
   titleOptions,
   titlesDraft,
   toAss,
@@ -79,8 +84,6 @@ export type CutResult =
 
 const SHORT_WIDTH = 1080
 const SHORT_HEIGHT = 1920
-/** Kept ranges shorter than this are dropped: a one-frame sliver adds nothing. */
-const MIN_KEEP_SECONDS = 0.1
 const MINUTE = 60_000
 /** Each process is stopped after this long; a cut of a long recording on a slow CPU fits. */
 const TIMEOUT_MS = {
@@ -237,6 +240,41 @@ async function editList(
   return list
 }
 
+/**
+ * Step 4's measure for clean cuts: the audio's RMS per 10 ms frame, kept as `energy.txt` and reused
+ * like the transcript. ffmpeg writes `energy.part.txt`, renamed only after it succeeds, so a broken
+ * run leaves nothing a rerun would trust. Without an audio stream, a failed measure or an unusable
+ * file, it logs why and returns nothing: the cuts then snap by word times alone.
+ */
+async function energy(o: CutOptions, ports: Ports, media: MediaInfo): Promise<Energy | undefined> {
+  const fallback = (why: string) => {
+    ports.log(`clean cuts: ${why}; cuts snap to the middle of the gaps between words`)
+    return undefined
+  }
+  if (!media.hasAudio) return fallback(`no audio stream`)
+  const path = join(o.outDir, `energy.txt`)
+  let text = await ports.files.readText(path)
+  if (text !== null) ports.log(`clean cuts: reusing ${path}`)
+  else {
+    ports.log(`clean cuts: measuring the audio's quiet moments`)
+    const part = `energy.part.txt`
+    try {
+      await ffmpeg(ports, energyArgs(o.recording, part), o.outDir)
+    } catch (error) {
+      return fallback(`the energy measure failed (${(error as Error).message.split(`\n`)[0]})`)
+    }
+    text = await ports.files.readText(join(o.outDir, part))
+    if (text === null) return fallback(`ffmpeg wrote no ${part}`)
+    await ports.files.rename(join(o.outDir, part), path)
+  }
+  try {
+    const parsed = parseEnergy(text)
+    return parsed.times.length > 0 ? parsed : fallback(`${path} holds no frames`)
+  } catch (error) {
+    return fallback((error as Error).message)
+  }
+}
+
 /** Renders `graph` of the recording into `out` (in `outDir`); the graph goes through a file. */
 async function render(o: CutOptions, ports: Ports, graph: string, hasAudio: boolean, out: string) {
   const script = `${out}.filter.txt`
@@ -305,7 +343,9 @@ export async function videoCut(o: CutOptions, ports: Ports): Promise<CutResult> 
   ports.log(`silences: ${silences.length} longer than ${o.minSilence} s`)
 
   const briefPath = join(o.outDir, `brief.md`)
-  const brief = editBrief(segments, silences, media.seconds)
+  const retakes = retakeCandidates(segments)
+  ports.log(`retakes: ${retakes.length} candidate pairs for Claude`)
+  const brief = editBrief(segments, silences, media.seconds, retakes)
   await ports.files.writeText(briefPath, brief)
   const list = await editList(o, ports, brief, media, silences)
   if (!list) {
@@ -317,8 +357,9 @@ export async function videoCut(o: CutOptions, ports: Ports): Promise<CutResult> 
   }
 
   const cuts: Range[] = mergeRanges([...silences, ...list.cuts])
+  const quiet = await energy(o, ports, media)
   const keepsOf = (from: number, to: number) =>
-    keepRanges(cuts, from, to).filter((k) => k.end - k.start >= MIN_KEEP_SECONDS)
+    snapKeeps(keepRanges(cuts, from, to), words, quiet, media.seconds)
   const keeps = keepsOf(0, media.seconds)
   if (keeps.length === 0) throw new Error(`The cuts remove the whole video.`)
   const short = list.shorts[0]
