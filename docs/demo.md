@@ -214,11 +214,14 @@ They are reviewed in pull requests like code, and a product built on Seed delete
   version; with demo mode off it reads no file. `deno task db:seed` loads them too, in
   development and in the demo. A broken file is logged and loads nothing; `deno task check`
   refuses one first (`seed-posts.test.ts`).
-- **Matched by slug.** A missing post is created, one that differs from its file is changed to
-  match it as a new version, and one that matches is left alone, so loading twice writes nothing.
-  A post no file names stays. The file wins: an operator's edit to one of these posts in the
-  admin app is undone at the next start, and after "Change URL" on one the next start creates
-  the file's post again under its own slug.
+- **Matched by slug.** A file matches the post at its slug, or the post from a file that a
+  "Change URL" moved away from that slug; that post keeps its new address, and the old one
+  redirects to it. A missing post is created, one that differs from its file is changed to match
+  it as a new version, and one that matches is left alone, so loading twice writes nothing. A
+  post no file names stays. The file wins: an operator's edit to one of these posts in the admin
+  app is undone at the next start. Only a post renamed before it was ever published comes back
+  as a copy at the file's slug, since no redirect was kept for it. An operator's own post that
+  moved away from a slug is never matched by a file that later takes that slug.
 - **Dated by `publishAt`.** A date in the past publishes the post with that date; one in the
   future schedules it, and the `blog.publish` job publishes it then.
 - **Mailed only when asked.** `newsletter: true` stores the `news` list, and the `blog.publish`
