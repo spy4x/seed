@@ -159,15 +159,15 @@ common shapes, the error body, the `.ignore` for search, and a local stack per b
 
 ## The rules and where they live
 
-| Rule                                                    | Where                                    | Check                         |
-| ------------------------------------------------------- | ---------------------------------------- | ----------------------------- |
-| A failure says what to do, with a request id            | Seed's `AGENTS.md`                       | `api-error-shape`; logs: #1300 |
-| An agent goes through a person's door                   | Seed's `AGENTS.md`                       | per-route tests: #1299        |
-| Checks fast, quiet and honest                           | the global rules (the `tests` skill) and Seed's `infra/scripts/test.ts` | the runner |
-| One map, one way, one recipe                            | Seed's `AGENTS.md` ("Adding a feature")  | `docs-map`                    |
-| Files small enough to read whole                        | Seed's `AGENTS.md`                       | `file-size` ratchet           |
-| User text is data; secrets never reach an agent         | Seed's `AGENTS.md`                       | per-tool tests: #1299         |
-| Readable by people first: no file only for machines     | the global rules                         | review                        |
+| Rule                                            | Where                                             | Check                          |
+| ----------------------------------------------- | ------------------------------------------------- | ------------------------------ |
+| A failure says what to do, with a request id    | Seed's `AGENTS.md`; the `tests` skill for checks  | `api-error-shape`; logs: #1300 |
+| An agent goes through a person's door           | Seed's `AGENTS.md`                                | per-route tests: #1299         |
+| Checks fast, quiet and honest                   | the `tests` skill; Seed's `infra/scripts/test.ts` | the runner                     |
+| One map, one way, one recipe                    | Seed's `AGENTS.md` ("Adding a feature")           | `docs-map`                     |
+| Files small enough to read whole                | Seed's `AGENTS.md`                                | `file-size` ratchet            |
+| User text is data; secrets never reach an agent | Seed's `AGENTS.md`                                | per-tool tests: #1299          |
+| Readable by people first                        | the global rules, "Language style" (unchanged)    | review                         |
 
 Seed's `AGENTS.md` reaches every product, because a product takes Seed's changes as a patch
 ([Building a product on Seed](products.md)). The global rules hold what applies to every
