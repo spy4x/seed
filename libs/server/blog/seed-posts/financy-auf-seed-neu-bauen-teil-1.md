@@ -123,10 +123,10 @@ mehr darüber.
 
 ## Was ist noch nicht fertig?
 
-Fast alles. Während ich das schreibe, ist Pursekin Seed mit dem Namen, der Lizenz und der Farbe von
-Pursekin. Es gibt noch keine Seite für Konten, Buchungen oder Budgets, also nutzen Sie es bitte noch
+Fast alles. Während ich das schreibe, ist Financy Seed mit dem Namen, der Lizenz und der Farbe von
+Financy. Es gibt noch keine Seite für Konten, Buchungen oder Budgets, also nutzen Sie es bitte noch
 nicht. Selbst der Name steht nicht fest:
-[pursekin#126](https://github.com/spy4x/pursekin/issues/126) fragt, ob er bis zum Start bleibt.
+[pursekin#126](https://github.com/spy4x/pursekin/issues/126) fragt, ob er bis zum Start bleibt. (Er blieb nicht: Heute heißt es Pursekin.)
 
 Der Plan ist öffentlich: [die Issues von Pursekin](https://github.com/spy4x/pursekin/issues), in sieben
 Meilensteine gegliedert, vom Fundament bis zum Start und darüber hinaus. Jede Lücke, auf die sie in

@@ -120,10 +120,10 @@ correção vale mais para você do que para mim: o próximo produto feito com Se
 
 ## O que ainda falta?
 
-Quase tudo. Enquanto escrevo, o Pursekin é o Seed com o nome, a licença e a cor do Pursekin. Ainda não
+Quase tudo. Enquanto escrevo, o Financy é o Seed com o nome, a licença e a cor do Financy. Ainda não
 existe tela de contas, transações ou orçamentos, então não tente usar ainda. Nem o nome está
 decidido: a [pursekin#126](https://github.com/spy4x/pursekin/issues/126) pergunta se ele fica até o
-lançamento.
+lançamento. (Não ficou: hoje ele se chama Pursekin.)
 
 O plano é público: [as issues do Pursekin](https://github.com/spy4x/pursekin/issues), divididas em sete
 marcos, da fundação ao lançamento e ao que vem depois. Cada lacuna que elas encontrarem no Seed é

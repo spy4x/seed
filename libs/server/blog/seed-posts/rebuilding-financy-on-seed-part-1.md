@@ -115,9 +115,9 @@ product built on Seed will not hit it.
 
 ## What is not done yet?
 
-Most of it. As I write this, Pursekin is Seed with Pursekin's name, licence and colour. No account,
+Most of it. As I write this, Financy is Seed with Financy's name, licence and colour. No account,
 transaction or budget screen exists yet, so do not try to use it. Even the name is not settled:
-[pursekin#126](https://github.com/spy4x/pursekin/issues/126) asks whether to keep it before launch.
+[pursekin#126](https://github.com/spy4x/pursekin/issues/126) asks whether to keep it before launch. (The answer was no: it is Pursekin now.)
 
 The plan is public: [Pursekin's issues](https://github.com/spy4x/pursekin/issues), grouped into seven
 milestones, from foundations to launch and after it. Every gap they hit in Seed gets fixed in Seed, so this series

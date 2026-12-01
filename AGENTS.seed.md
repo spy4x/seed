@@ -52,6 +52,7 @@ server holds real people's data.
 
 ## Pursekin
 
-Pursekin (called Financy until 2026-12-01) is being rebuilt on Seed, as the first product built on it. Seed decides how Pursekin's
-code looks; Pursekin says which features it needs. A feature any product would need is built here
-first and Pursekin takes it with a sync. Do not port Pursekin's old structure into Seed.
+Pursekin (called Financy until 2026-12-01) is being rebuilt on Seed, as the first product built
+on it. Seed decides how Pursekin's code looks; Pursekin says which features it needs. A feature
+any product would need is built here first and Pursekin takes it with a sync. Do not port
+Pursekin's old structure into Seed.

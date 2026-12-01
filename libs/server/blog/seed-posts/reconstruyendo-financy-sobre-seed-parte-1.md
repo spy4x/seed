@@ -122,11 +122,11 @@ que a mí: el próximo producto hecho con Seed ya no tropezará con él.
 
 ## ¿Qué falta?
 
-Casi todo. Mientras escribo esto, Pursekin es Seed con el nombre, la licencia y el color de Pursekin.
+Casi todo. Mientras escribo esto, Financy es Seed con el nombre, la licencia y el color de Financy.
 Todavía no hay pantallas de cuentas, transacciones ni presupuestos, así que no intentes usarlo aún.
 Ni siquiera el nombre está decidido:
 [pursekin#126](https://github.com/spy4x/pursekin/issues/126) pregunta si mantenerlo antes del
-lanzamiento.
+lanzamiento. (No se mantuvo: ahora se llama Pursekin.)
 
 El plan es público: [las issues de Pursekin](https://github.com/spy4x/pursekin/issues), agrupadas en
 siete hitos, desde los cimientos hasta el lanzamiento y lo que viene después. Cada hueco que

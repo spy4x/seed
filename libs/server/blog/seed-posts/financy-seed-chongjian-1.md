@@ -21,7 +21,7 @@ devto: false
 ---
 
 能不能在 SaaS 模板上做一个真实的产品，同时还能持续拿到模板的更新？我现在正用
-[Pursekin](https://github.com/spy4x/pursekin)（2026 年 12 月 1 日前名为 Financy） 做这件事。Pursekin 是我做的免费开源（AGPL-3.0）记账应用，
+[Pursekin](https://github.com/spy4x/pursekin)（2026 年 12 月 1 日前名为 Financy）做这件事。Pursekin 是我做的免费开源（AGPL-3.0）记账应用，
 面向个人或家庭。2026 年 11 月 3 日，Pursekin 作为 Seed 的副本重新开始；11 月 4 日，它拿到了第一批 Seed
 的更新：19 个提交、616 个文件、零冲突。这个系列会跟着重建的进度一路记录。
 
@@ -100,9 +100,9 @@ Pursekin 删掉了它，并写进 `.seed/skip`，这样以后的同步不会再�
 
 ## 还有什么没做完？
 
-几乎全部。在我写这篇文章时，Pursekin 就是换上了 Pursekin 名字、许可证和颜色的 Seed。账户、交易、预算的页面都
+几乎全部。在我写这篇文章时，Financy 就是换上了 Financy 名字、许可证和颜色的 Seed。账户、交易、预算的页面都
 还没有，所以现在请先别用。连名字都还没定：[pursekin#126](https://github.com/spy4x/pursekin/issues/126) 在讨论
-上线前要不要改名。
+上线前要不要改名。（最后改了：现在叫 Pursekin。）
 
 计划是公开的：[Pursekin 的 issue](https://github.com/spy4x/pursekin/issues) 分成 7 个里程碑，从打地基到上线，
 再到上线之后。它们在 Seed 里碰到的每个缺口都会在 Seed 里修好，所以这个系列会同时展示两边：Pursekin 需要了

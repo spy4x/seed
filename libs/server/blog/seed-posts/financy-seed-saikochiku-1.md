@@ -69,7 +69,7 @@ git diff --stat "$(git show 3d267c6f:.seed/commit)" 3d267c6f
 
 ## まだできていないことは何か
 
-ほとんど全部です。これを書いている時点のPursekinは、Pursekinの名前とライセンスと色をまとったSeedです。口座、取引、予算の画面はまだないので、今は使わないでください。名前さえ決まっていません。[pursekin#126](https://github.com/spy4x/pursekin/issues/126)で、ローンチ前に名前を変えるかどうかを検討しています。
+ほとんど全部です。これを書いている時点のFinancyは、Financyの名前とライセンスと色をまとったSeedです。口座、取引、予算の画面はまだないので、今は使わないでください。名前さえ決まっていません。[pursekin#126](https://github.com/spy4x/pursekin/issues/126)で、ローンチ前に名前を変えるかどうかを検討しています。（結局、名前はPursekinに変わりました。）
 
 計画は公開しています。[Pursekinのissue](https://github.com/spy4x/pursekin/issues)は、土台からローンチ、そしてその後までの7つのマイルストーンに分かれています。そこで見つかったSeedの穴はSeedで直すので、このシリーズでは両方の側、つまりPursekinが何を必要とし、Seedがそこから何を学んだかをお見せしていきます。
 

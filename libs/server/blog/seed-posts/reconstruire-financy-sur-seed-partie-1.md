@@ -124,11 +124,11 @@ sert plus qu'à moi : le prochain produit bâti sur Seed ne tombera pas dans le 
 
 ## Qu'est-ce qui n'est pas encore fait ?
 
-Presque tout. Au moment où j'écris, Pursekin, c'est Seed avec le nom, la licence et la couleur de
-Pursekin. Aucun écran de comptes, de transactions ou de budgets n'existe encore, alors ne l'utilisez
+Presque tout. Au moment où j'écris, Financy, c'est Seed avec le nom, la licence et la couleur de
+Financy. Aucun écran de comptes, de transactions ou de budgets n'existe encore, alors ne l'utilisez
 pas tout de suite. Même le nom n'est pas arrêté :
 [pursekin#126](https://github.com/spy4x/pursekin/issues/126) demande s'il faut le garder avant le
-lancement.
+lancement. (Il n'a pas été gardé : c'est désormais Pursekin.)
 
 Le plan est public : [les issues de Pursekin](https://github.com/spy4x/pursekin/issues), regroupées en
 sept jalons, des fondations jusqu'au lancement et au-delà. Chaque manque qu'elles rencontrent dans
