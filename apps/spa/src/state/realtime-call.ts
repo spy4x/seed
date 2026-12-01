@@ -146,7 +146,7 @@ export async function fetchAsUser(
   return response
 }
 
-/** The caller's headers with the page's user named beside them. */
-function asUser(userId: number, given?: HeadersInit): Record<string, string> {
+/** The caller's headers with `userId` named beside them, as the user the request is sent for. */
+export function asUser(userId: number, given?: HeadersInit): Record<string, string> {
   return { ...Object.fromEntries(new Headers(given)), [REALTIME_USER_HEADER]: String(userId) }
 }
