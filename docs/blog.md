@@ -293,10 +293,10 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   (`https://dev.to/you/post`, read by the post's canonical address, as the cross-post set it), a
   Reddit post (`/r/name/comments/id/…` or `redd.it/id`), a Hacker News item (`item?id=`), a
   Mastodon status on the channel's own instance (`https://instance/@you/id`), a Bluesky post page
-  that names the account by its `did:` or by its handle (`https://bsky.app/profile/name.bsky.social/post/…`;
-  the reader asks the public Bluesky API for the handle's `did:`), and a Hashnode post
-  (`https://host/slug`). Only Mastodon's
-  request goes to a host taken from the database, and only to the instance in the channel's address.
+  that names the account by its `did:` or by its handle
+  (`https://bsky.app/profile/name.bsky.social/post/…`; the reader asks the public Bluesky API for
+  the handle's `did:`), and a Hashnode post (`https://host/slug`). Only Mastodon's request goes to
+  a host taken from the database, and only to the instance in the channel's address.
 - **A failed read is kept on the copy** (`read_error`, `read_failed_at`), and the checklist says
   "Couldn't read new numbers from {channel}. Showing numbers from {time}." with the reason. The
   copy then waits as long as after a good read, so a refusal, such as Reddit's `403` to
