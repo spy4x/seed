@@ -384,6 +384,10 @@ Deno.test("video:cut turns a recording into a levelled long cut, one Short, capt
     await t.step(
       `three thumbnail candidates are written at 1280x720, the whole frame, each plain and with its text line`,
       async () => {
+        const thumbs = await Array.fromAsync(Deno.readDir(out), (e) => e.name)
+        expect(thumbs.filter((name) => name.startsWith(`thumb-`)).sort()).toEqual(
+          [1, 2, 3].flatMap((n) => [`thumb-${n}-text.jpg`, `thumb-${n}.jpg`]),
+        )
         for (const n of [1, 2, 3]) {
           for (const name of [`thumb-${n}.jpg`, `thumb-${n}-text.jpg`]) {
             const { width, height } = await probe(join(out, name))
