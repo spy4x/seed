@@ -135,8 +135,10 @@ It refuses, before it drops anything, unless all of these hold:
 - `DB_PORT`, `DB_USER` and `DB_PASS` are set, and the seed accepts `AUTH_PEPPER` and
   `SEED_PASSWORD`.
 
-After the seed it restarts the stack's `api` and `worker` (`deno task compose restart api
-worker`), whose connections pointed at the dropped database. When that fails, for example with no
+After the seed it restarts the stack's `pgbouncer`, `api` and `worker` (`deno task compose restart
+pgbouncer api worker`), whose connections pointed at the dropped database. PgBouncer caches the
+failed login to the dropped database, so without its restart the API keeps crashing with
+`server_login_retry`. When that fails, for example with no
 stack running, it says so and still exits 0: the database is reset.
 
 Run it from your machine, not inside the API container. There `DB_HOST` is

@@ -1,8 +1,9 @@
 /// <reference lib="deno.ns" />
 /**
  * Resets a development database: drops it, creates it again, applies every migration
- * (`db:migrate`), seeds the demo data (`db:seed`) and restarts the stack's API and worker
- * (`compose restart api worker`), whose connections pointed at the dropped database.
+ * (`db:migrate`), seeds the demo data (`db:seed`) and restarts the stack's PgBouncer, API
+ * and worker (`compose restart pgbouncer api worker`), whose connections pointed at the dropped
+ * database.
  *
  * Usage, with the same `DB_*` values the other `db:*` tasks read (and `AUTH_PEPPER` and
  * `SEED_PASSWORD` for the seed):
@@ -110,7 +111,8 @@ export interface ResetSteps {
   migrate(): Promise<void>
   seed(): Promise<void>
   /**
-   * Restarts the stack's API and worker, which held connections to the dropped database. Never
+   * Restarts the stack's PgBouncer, API and worker, which held connections to the dropped
+   * database. Never
    * rejects: the database is reset by then, so a failure is only reported.
    */
   restart(): Promise<void>
@@ -183,15 +185,19 @@ async function runTask(task: string): Promise<void> {
   if (code !== 0) throw new Error(`deno task ${task} failed (exit ${code})`)
 }
 
-/** The command that restarts the API and the worker, so they connect to the new database. */
-const RESTART_TASK = "compose restart api worker"
+/**
+ * The command that restarts PgBouncer, the API and the worker, so they connect to the new
+ * database. PgBouncer first: it caches the failed login to the dropped database
+ * (`server_login_retry`), and the API, which connects through it, crash-loops until it restarts.
+ */
+const RESTART_TASK = "compose restart pgbouncer api worker"
 
 async function restartServices(): Promise<void> {
   try {
     await runTask(RESTART_TASK)
   } catch (error) {
     console.warn(
-      `⚠️ Could not restart the API and the worker (${
+      `⚠️ Could not restart PgBouncer, the API and the worker (${
         error instanceof Error ? error.message : error
       }). If the stack runs, restart them: deno task ${RESTART_TASK}`,
     )
