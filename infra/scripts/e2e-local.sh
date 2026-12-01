@@ -578,6 +578,12 @@ for i in "${!PASS_SERVER[@]}"; do
   fi
   [ "$STATUS" != 0 ] || STATUS=$PASS_STATUS
 done
+# The API's log is deleted with the scratch folder, so a failed run prints the errors behind its
+# 500s here: each starts with its request id, the one in the failed answer, and its stack follows.
+if [ "$STATUS" != 0 ] && grep -qE '^[^ ]+ error: ' "$SCRATCH/api.log"; then
+  log "the API's errors:"
+  grep -A 12 -E '^[^ ]+ error: ' "$SCRATCH/api.log" | head -n 200
+fi
 for line in "${SUMMARY[@]}"; do log "$line"; done
 if [ "$PASSES" -gt 1 ] && [ "$EMPTY" = "$PASSES" ]; then
   log "no test found in any pass"
