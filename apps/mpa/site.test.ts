@@ -352,6 +352,24 @@ describe("the public website", () => {
     expect(preloads[0]).toContain(`media="(min-width: 1024px)"`)
   })
 
+  it("preloads the very files the hero poster asks for, so a desktop fetches it once", async () => {
+    const { html } = await page("/")
+    const preload = html.match(/<link [^>]*rel="preload"[^>]*as="image"[^>]*>/)?.[0] ?? ``
+    const hero = html.slice(html.indexOf(`id="hero"`), html.indexOf(`id="features"`))
+    const poster = hero.match(/<img\b[^>]*\bsrcset="[^"]*"[^>]*>/)?.[0] ?? ``
+    const urls = (srcset: string | undefined) =>
+      (srcset ?? ``).split(`,`).map((entry) => entry.trim().split(/\s+/)[0]).filter(Boolean)
+    const preloaded = urls(preload.match(/\bimagesrcset="([^"]*)"/)?.[1])
+    const fetched = urls(poster.match(/\bsrcset="([^"]*)"/)?.[1])
+
+    expect(fetched[0]).toMatch(/^\/shots\/notes-dark-1280\.webp\b/)
+    // The same URLs, query and all: `?a` and `?b` of one file are two fetches to a browser.
+    expect(preloaded).toEqual(fetched)
+    // At 1024 px and up the poster is drawn at the width the preload names.
+    expect(preload).toContain(`imagesizes="960px"`)
+    expect(poster).toContain(`sizes="(min-width: 1024px) 960px,`)
+  })
+
   it("fetches no 1280 px picture on the home page on a phone", async () => {
     const { html } = await page("/")
     const pictures = [...html.matchAll(/<(?:img|source)\b[^>]*\bsrcset="[^"]*"[^>]*>/g)]

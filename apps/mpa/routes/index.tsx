@@ -36,7 +36,7 @@ import { SectionIntro } from "../components/section-intro.tsx"
 import { FeatureLoop } from "../components/feature-loop.tsx"
 import { HeroDemo } from "../islands/videos.tsx"
 import { Shot, shotSrcset } from "../components/shot.tsx"
-import { Head } from "@spy4x/preact-server"
+import { asset, Head } from "@spy4x/preact-server"
 import { organizationId, organizationJsonLd } from "../contact-links.ts"
 import { HIRE_PAGE_URL } from "../hire.ts"
 import { DOCS_PATH } from "../docs-site.ts"
@@ -197,15 +197,20 @@ const PRELOAD_SIZES = { imagesizes: `960px` }
 /**
  * Fetches the demo's poster early where it is on the first screen (1024 px and up). The poster
  * itself loads lazily: on a phone an early fetch of it delays the text that is the page's largest
- * paint.
+ * paint. The render layer adds the build id to the poster's `srcset` but not to a preload's
+ * `imagesrcset`, so `asset()` adds it here: a different URL would fetch the poster twice.
  */
 function HeroPosterPreload(): JSX.Element {
+  const srcset = shotSrcset(`notes`, `dark`, `desktop`).split(`, `).map((entry) => {
+    const [url, width] = entry.split(` `)
+    return `${asset(url)} ${width}`
+  }).join(`, `)
   return (
     <Head>
       <link
         rel="preload"
         as="image"
-        imageSrcSet={shotSrcset(`notes`, `dark`, `desktop`)}
+        imageSrcSet={srcset}
         {...PRELOAD_SIZES}
         fetchpriority="high"
         media="(min-width: 1024px)"
