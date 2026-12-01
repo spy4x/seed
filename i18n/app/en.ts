@@ -1616,7 +1616,7 @@ export default {
   "SignInCodeScreen.confirmDescription":
     "We'll email a code to <email>{email}</email>. Type it on the next step to confirm it's you.",
   "CodeStep.sent": "We sent a code to <email>{email}</email>.",
-  "CodeStep.invalid": "The code has 8 characters. Check for a missing one.",
+  "CodeStep.invalid": "A code is 8 letters, digits, - or _. Check it and try again.",
   "SignInCodeScreen.guest":
     "You're using the app as a guest. Signing in saves what you made here under this email. If it already has an account, we'll ask you first.",
   "CodeStep.deadTitle": "This code no longer works",
