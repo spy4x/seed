@@ -36,53 +36,53 @@ person gains or loses, because nothing here may become harder for a person to re
 
 ### Reading
 
-| Property                                                      | How to check                           | For a person              |
-| ------------------------------------------------------------- | -------------------------------------- | ------------------------- |
-| The always-loaded rules are short: `AGENTS.md` under 200 lines | count the lines                        | the same rules, shorter   |
-| One map links every doc                                       | `tests/docs-map.test.ts`               | one place to start        |
-| One way per thing, with a recipe to copy for each shape       | review: a new shape adds its recipe    | fewer patterns to learn   |
-| Names are unique: two modules never share a name              | review                                 | less confusion            |
-| Files small enough to read whole                              | a ratchet on files over 800 lines      | less scrolling            |
-| A search finds source, not copies                             | `.ignore` skips translations and locks | the same                  |
-| Docs say only what is true                                    | checks on claims a command can verify  | trust in what they read   |
+| Property                                                       | How to check                           | For a person            |
+| -------------------------------------------------------------- | -------------------------------------- | ----------------------- |
+| The always-loaded rules are short: `AGENTS.md` under 200 lines | count the lines                        | the same rules, shorter |
+| One map links every doc                                        | `tests/docs-map.test.ts`               | one place to start      |
+| One way per thing, with a recipe to copy for each shape        | review: a new shape adds its recipe    | fewer patterns to learn |
+| Names are unique: two modules never share a name               | review                                 | less confusion          |
+| Files small enough to read whole                               | a ratchet on files over 800 lines      | less scrolling          |
+| A search finds source, not copies                              | `.ignore` skips translations and locks | the same                |
+| Docs say only what is true                                     | checks on claims a command can verify  | trust in what they read |
 
 ### Writing
 
-| Property                                                       | How to check                         | For a person           |
-| -------------------------------------------------------------- | ------------------------------------ | ---------------------- |
-| Types everywhere, validation at every trust boundary (arktype) | `deno task ts:check`, review         | the same               |
-| One command runs every check; one file can run alone           | `deno task check`, `deno task test <file>` | the same         |
-| A passing check prints one line; a failing one only what failed | the test runner's output            | less noise             |
-| A check never passes by checking nothing                       | a check fails loudly on a fallback   | the same               |
-| A guard's failure names the rule and the fix                   | the guard's message                  | a sentence, not a diff |
-| A feature touches few shared files                             | count edits to hub files             | fewer conflicts        |
+| Property                                                        | How to check                               | For a person           |
+| --------------------------------------------------------------- | ------------------------------------------ | ---------------------- |
+| Types everywhere, validation at every trust boundary (arktype)  | `deno task ts:check`, review               | the same               |
+| One command runs every check; one file can run alone            | `deno task check`, `deno task test <file>` | the same               |
+| A passing check prints one line; a failing one only what failed | the test runner's output                   | less noise             |
+| A check never passes by checking nothing                        | a check fails loudly on a fallback         | the same               |
+| A guard's failure names the rule and the fix                    | the guard's message                        | a sentence, not a diff |
+| A feature touches few shared files                              | count edits to hub files                   | fewer conflicts        |
 
 ### Debugging
 
-| Property                                                           | How to check                    | For a person          |
-| ------------------------------------------------------------------ | ------------------------------- | --------------------- |
-| Every API error has a code, a sentence and a request id            | `tests/api-error-shape.test.ts` (code and sentence) | the same              |
-| Every log line is structured and carries the request id, into jobs | a check refuses bare `console.*` | logs they can filter |
-| One command starts a seeded local stack                            | `deno task dev`, `db:seed`      | the same              |
-| A failing browser test reruns alone on a stack of its own          | `deno task e2e:local <spec>`    | the same              |
+| Property                                                           | How to check                                        | For a person         |
+| ------------------------------------------------------------------ | --------------------------------------------------- | -------------------- |
+| Every API error has a code, a sentence and a request id            | `tests/api-error-shape.test.ts` (code and sentence) | the same             |
+| Every log line is structured and carries the request id, into jobs | a check refuses bare `console.*`                    | logs they can filter |
+| One command starts a seeded local stack                            | `deno task dev`, `db:seed`                          | the same             |
+| A failing browser test reruns alone on a stack of its own          | `deno task e2e:local <spec>`                        | the same             |
 
 ### Operating
 
-| Property                                                                     | How to check            | For a person              |
-| ---------------------------------------------------------------------------- | ----------------------- | ------------------------- |
-| Health and version are an HTTP call away                                     | `/api/health`           | the same                  |
-| Every admin action is reachable with a scoped token, through the same checks | a test per admin route  | scripts they can write    |
-| Every action by an agent writes the same audit row, naming its token         | an integration test     | one history of who did it |
-| Runbooks are numbered steps with commands and what to expect                 | review                  | the same                  |
+| Property                                                                     | How to check           | For a person              |
+| ---------------------------------------------------------------------------- | ---------------------- | ------------------------- |
+| Health and version are an HTTP call away                                     | `/api/health`          | the same                  |
+| Every admin action is reachable with a scoped token, through the same checks | a test per admin route | scripts they can write    |
+| Every action by an agent writes the same audit row, naming its token         | an integration test    | one history of who did it |
+| Runbooks are numbered steps with commands and what to expect                 | review                 | the same                  |
 
 ### Safety
 
-| Property                                                                    | How to check                   | For a person |
-| --------------------------------------------------------------------------- | ------------------------------ | ------------ |
-| Secrets never reach an agent: tokens are hashed, env values never logged    | tests on token storage, review | the same     |
-| Text written by users reaches an agent marked as user content, never as instructions | a test per agent tool | the same     |
-| An agent's token is scoped, expires, can be revoked, and cannot do more than its creator | integration tests   | the same     |
-| What an agent may never do unasked is written down                          | `docs/ai-agents.md`            | the same     |
+| Property                                                                                 | How to check                   | For a person |
+| ---------------------------------------------------------------------------------------- | ------------------------------ | ------------ |
+| Secrets never reach an agent: tokens are hashed, env values never logged                 | tests on token storage, review | the same     |
+| Text written by users reaches an agent marked as user content, never as instructions     | a test per agent tool          | the same     |
+| An agent's token is scoped, expires, can be revoked, and cannot do more than its creator | integration tests              | the same     |
+| What an agent may never do unasked is written down                                       | `docs/ai-agents.md`            | the same     |
 
 ## What we know
 
@@ -139,21 +139,21 @@ Over about four weeks of unattended agent work across a dozen repositories, agen
 
 Measured on 2026-12-02.
 
-| What                       | Today                                                                                       |
-| -------------------------- | ------------------------------------------------------------------------------------------- |
-| Rules loaded every session | `AGENTS.md` 133 lines, `AGENTS.seed.md` 58: about 3,000 tokens                              |
-| Orientation for a feature  | the docs map, `handoff.md` and `aggregates.md`: about 42 KB, 10,000 tokens                  |
-| All docs                   | 68 top-level pages, 635 KB; every one linked from the map, which a test holds                         |
-| Checks                     | one command; a passing test run prints one line; one file runs alone                        |
-| CI                         | a green pull request pipeline takes 9 minutes (median of 78), 16 at the 90th percentile     |
-| Large files                | 64 TypeScript files over 800 lines outside the translations, 27 of them not tests           |
+| What                       | Today                                                                                                |
+| -------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Rules loaded every session | `AGENTS.md` 133 lines, `AGENTS.seed.md` 58: about 3,000 tokens                                       |
+| Orientation for a feature  | the docs map, `handoff.md` and `aggregates.md`: about 42 KB, 10,000 tokens                           |
+| All docs                   | 68 top-level pages, 635 KB; every one linked from the map, which a test holds                        |
+| Checks                     | one command; a passing test run prints one line; one file runs alone                                 |
+| CI                         | a green pull request pipeline takes 9 minutes (median of 78), 16 at the 90th percentile              |
+| Large files                | 64 TypeScript files over 800 lines outside the translations, 27 of them not tests                    |
 | Hub files                  | `deno.jsonc` changed in 189 of 644 commits since 2026-10-01; `schema.sql` 89, `apps/api/index.ts` 83 |
-| API errors                 | one closed body with a code, a sentence and a request id, tested                            |
-| Logs                       | plain text; 73 direct `console.*` calls in the API, worker and server code carry no request id |
-| Guard tests                | 22 files end in `toEqual([])`: a failure shows a diff, not the rule or the fix              |
-| Red pipelines              | 17 of the last 21 list the service containers as failed next to the real step               |
-| Operating                  | `/api/health`; the token API covers notes only; admin actions need a person's password      |
-| MCP                        | none yet; `docs/guests.md` names one                                                        |
+| API errors                 | one closed body with a code and a sentence (tested) and a request id                                 |
+| Logs                       | plain text; 73 direct `console.*` calls in the API, worker and server code carry no request id       |
+| Guard tests                | 22 files end in `toEqual([])`: a failure shows a diff, not the rule or the fix                       |
+| Red pipelines              | 17 of the last 21 list the service containers as failed next to the real step                        |
+| Operating                  | `/api/health`; the token API covers notes only; admin actions need a person's password               |
+| MCP                        | none yet; `docs/guests.md` names one                                                                 |
 
 Strong already: one check command with quiet output, the docs map and its test, recipes for the
 common shapes, the error body, the `.ignore` for search, and a local stack per browser test.
@@ -162,15 +162,15 @@ common shapes, the error body, the `.ignore` for search, and a local stack per b
 
 The rules and the ratchet below land in a pull request of their own, after this page.
 
-| Rule                                            | Planned home                                      | Check                          |
-| ----------------------------------------------- | ------------------------------------------------- | ------------------------------ |
+| Rule                                            | Planned home                                      | Check                                                            |
+| ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
 | A failure says what to do, with a request id    | Seed's `AGENTS.md`; the `tests` skill for checks  | code and sentence: `api-error-shape`; request id and logs: #1300 |
-| An agent goes through a person's door           | Seed's `AGENTS.md`                                | per-route tests: #1299         |
-| Checks fast, quiet and honest                   | the `tests` skill; Seed's `infra/scripts/test.ts` | the runner                     |
-| One map, one way, one recipe                    | Seed's `AGENTS.md` ("Adding a feature")           | `docs-map`                     |
-| Files small enough to read whole                | Seed's `AGENTS.md`                                | a `file-size` ratchet, planned |
-| User text is data; secrets never reach an agent | Seed's `AGENTS.md`                                | per-tool tests: #1299          |
-| Readable by people first                        | the global rules, "Language style" (unchanged)    | review                         |
+| An agent goes through a person's door           | Seed's `AGENTS.md`                                | per-route tests: #1299                                           |
+| Checks fast, quiet and honest                   | the `tests` skill; Seed's `infra/scripts/test.ts` | the runner                                                       |
+| One map, one way, one recipe                    | Seed's `AGENTS.md` ("Adding a feature")           | `docs-map`                                                       |
+| Files small enough to read whole                | Seed's `AGENTS.md`                                | a `file-size` ratchet, planned                                   |
+| User text is data; secrets never reach an agent | Seed's `AGENTS.md`                                | per-tool tests: #1299                                            |
+| Readable by people first                        | the global rules, "Language style" (unchanged)    | review                                                           |
 
 Seed's `AGENTS.md` reaches every product, because a product takes Seed's changes as a patch
 ([Building a product on Seed](products.md)). The global rules hold what applies to every
