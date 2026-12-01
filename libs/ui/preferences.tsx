@@ -530,11 +530,13 @@ export function AdminPreferencesGroup(
 
 /**
  * A language's name for a reader of `inLanguage`: `ru` is "Russian" on an English page; `null` when
- * `Intl` cannot read the tag.
+ * `Intl` cannot read the tag. `zh-CN` is named by its script, "Simplified Chinese", as the website
+ * names it, not "Chinese (China)".
  */
 export function languageNameIn(language: string, inLanguage: string): string | null {
   try {
-    const name = new Intl.DisplayNames([inLanguage], { type: `language` }).of(language) ?? language
+    const tag = language === `zh-CN` ? `zh-Hans` : language
+    const name = new Intl.DisplayNames([inLanguage], { type: `language` }).of(tag) ?? language
     return name.charAt(0).toLocaleUpperCase(inLanguage) + name.slice(1)
   } catch {
     return null
