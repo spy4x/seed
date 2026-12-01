@@ -6,8 +6,8 @@
  * the count rises, so no change adds one. It also fails when the count falls, so the change that
  * split a file lowers `LARGE_FILES` and the ratchet stays tight.
  *
- * Translation catalogs under `i18n/` are left out: each is one flat list of strings, searched by
- * key rather than read.
+ * Translation catalogs (any `i18n/` folder) are left out: each is one flat list of strings,
+ * searched by key rather than read.
  */
 
 import { expect } from "@std/expect"
@@ -23,7 +23,7 @@ const ROOT = fromFileUrl(new URL(`..`, import.meta.url))
 
 /** Whether the ratchet counts this path: TypeScript source outside the translation catalogs. */
 export function counted(path: string): boolean {
-  return /\.tsx?$/.test(path) && !path.startsWith(`i18n/`)
+  return /\.tsx?$/.test(path) && !/(^|\/)i18n\//.test(path)
 }
 
 /** The number of lines in `text`, as `wc -l` counts them for a file that ends in a newline. */
@@ -87,6 +87,7 @@ Deno.test(`file size: counts TypeScript outside the translation catalogs`, () =>
   expect(counted(`libs/ui/notes-screen.tsx`)).toBe(true)
   expect(counted(`apps/api/index.ts`)).toBe(true)
   expect(counted(`i18n/app/en.ts`)).toBe(false)
+  expect(counted(`apps/spa/src/i18n/en.ts`)).toBe(false)
   expect(counted(`docs/handoff.md`)).toBe(false)
   expect(counted(`deno.lock`)).toBe(false)
 })
