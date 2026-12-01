@@ -465,7 +465,9 @@ Deno.test("editBrief says to keep the last complete try and lists each retake ca
   const first = { n: 3, start: 10, end: 12.5, text: `This is how the cat` }
   const second = { n: 4, start: 13, end: 16, text: `This is how the cut works.` }
   const brief = editBrief([first, second], [], 60, [{ first, second, similarity: 0.8 }])
-  expect(brief).toContain(`Keep the last\ncomplete try and cut every earlier one, reason \`retake\``)
+  expect(brief).toContain(
+    `Keep the last\ncomplete try and cut every earlier one, reason \`retake\``,
+  )
   expect(brief).toContain(`- [3] 10.0–12.5 s and [4] 13.0–16.0 s: 80% of the words match`)
   expect(brief).not.toContain(`None found`)
 })
@@ -579,12 +581,28 @@ Deno.test("snapBoundary moves a cut inside a word into the gap before it when th
   expect(snapBoundary(3.2, GAP_WORDS, silent, 10)).toBe(2.995)
 })
 
-Deno.test("snapBoundary keeps a cut between touching words at the touching point", () => {
+Deno.test("snapBoundary keeps a cut between touching words at the touching point without energy data", () => {
   const touching: Word[] = [{ start: 1, end: 2, text: `a` }, { start: 2, end: 3, text: `b` }]
-  const energy = frames(1.5, Array(150).fill(-50))
-  expect(snapBoundary(2, touching, energy, 10)).toBe(2)
+  expect(snapBoundary(2, touching, undefined, 10)).toBe(2)
   // Inside the second word, nearer its start: the gap before it is the touching point too.
-  expect(snapBoundary(2.3, touching, energy, 10)).toBe(2)
+  expect(snapBoundary(2.3, touching, undefined, 10)).toBe(2)
+})
+
+Deno.test("snapBoundary between touching words takes the quietest frame near them, trusting the audio over the word times", () => {
+  const touching: Word[] = [{ start: 1, end: 2, text: `a` }, { start: 2, end: 3, text: `b` }]
+  // Whisper says the words touch at 2.0; the audio is quietest at 2.03–2.04, inside "b".
+  const levels = Array.from({ length: 150 }, (_, i) => (i === 53 ? -70 : -30))
+  expect(snapBoundary(2, touching, frames(1.5, levels), 10)).toBe(2.035)
+  expect(snapBoundary(2.3, touching, frames(1.5, levels), 10)).toBe(2.035)
+  // It never looks past the middle of a word around the cut: with short words 1.9–2.0 and
+  // 2.0–2.06, only 1.95–2.03 is searched, so the quieter frame at 2.05 is not taken.
+  const short: Word[] = [
+    { start: 1.9, end: 2, text: `a` },
+    { start: 2, end: 2.06, text: `b` },
+    { start: 2.06, end: 3, text: `c` },
+  ]
+  const levels2 = Array.from({ length: 150 }, (_, i) => (i === 55 ? -90 : i === 46 ? -70 : -30))
+  expect(snapBoundary(2, short, frames(1.5, levels2), 10)).toBe(1.965)
 })
 
 Deno.test("snapBoundary without energy data takes the middle of the gap, within 0.1 s of the cut", () => {
@@ -596,19 +614,28 @@ Deno.test("snapBoundary without energy data takes the middle of the gap, within 
   expect(snapBoundary(1.8, GAP_WORDS, undefined, 10)).toBe(2.05)
 })
 
-Deno.test("snapBoundary takes the middle of the gap when no whole energy frame fits in it", () => {
+Deno.test("snapBoundary snaps by word times when the energy data has no whole frame near the cut", () => {
   const narrow: Word[] = [{ start: 1, end: 2, text: `a` }, { start: 2.006, end: 3, text: `b` }]
-  expect(snapBoundary(2.002, narrow, frames(1.9, Array(20).fill(-90)), 10)).toBe(2.003)
+  // The energy ends at 1.5 s, before the window 1.902–2.102 around the cut.
+  expect(snapBoundary(2.002, narrow, frames(1, Array(50).fill(-90)), 10)).toBe(2.003)
 })
 
 Deno.test("snapBoundary stays within 0.1 s of a silence cut, so the quiet kept around it stays", () => {
   // The gap's quietest frames start at 2.05 and 2.90, but only 2.10–2.30 is searched from 2.2.
-  const levels = Array.from({ length: 100 }, (_, i) => (i === 5 || i === 90 ? -90 : i === 11 ? -60 : -40))
+  const levels = Array.from(
+    { length: 100 },
+    (_, i) => (i === 5 || i === 90 ? -90 : i === 11 ? -60 : -40),
+  )
   expect(snapBoundary(2.2, GAP_WORDS, frames(2, levels), 10)).toBe(2.115)
 })
 
 Deno.test("snapKeeps leaves the media's start and end alone and moves every other boundary", () => {
-  const keeps = snapKeeps([{ start: 0, end: 1.8 }, { start: 3.2, end: 10 }], GAP_WORDS, undefined, 10)
+  const keeps = snapKeeps(
+    [{ start: 0, end: 1.8 }, { start: 3.2, end: 10 }],
+    GAP_WORDS,
+    undefined,
+    10,
+  )
   expect(keeps).toEqual([{ start: 0, end: 2.05 }, { start: 2.95, end: 10 }])
 })
 

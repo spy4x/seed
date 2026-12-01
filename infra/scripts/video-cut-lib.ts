@@ -350,11 +350,13 @@ export function parseEnergy(text: string): Energy {
 }
 
 /**
- * Where a cut at `b` should land: the gap between words around it (or, when `b` is inside a word,
- * the gap at that word's nearer edge), narrowed to `SNAP_RADIUS_SECONDS` around that point. In it,
- * the middle of the quietest whole energy frame, the one nearest `b` on a tie; the middle of the
- * window without energy data or when no whole frame fits; the touching point between words
- * without a gap. `words` are in time order.
+ * Where a cut at `b` should land. Its gap is the one between the words around `b`, or, when `b` is
+ * inside a word, the one at that word's nearer edge (the anchor). With energy data: the middle of
+ * the quietest whole frame within `SNAP_RADIUS_SECONDS` of the anchor and not past the middle of
+ * either word around the gap, since whisper's word times can be tens of ms off and touch in
+ * connected speech; on a tie, a frame inside the gap wins, then the one nearest `b`. Without energy
+ * data, or when no whole frame fits: the middle of the gap within the radius, or the touching
+ * point when the words touch. `words` are in time order.
  */
 export function snapBoundary(
   b: number,
@@ -372,24 +374,24 @@ export function snapBoundary(
   }
   const i = low
   const inside = words[i - 1] && words[i - 1].end > b ? words[i - 1] : undefined
-  let lo: number
-  let hi: number
+  // The words before and after the gap; `anchor` is the cut, or the edge of the word it is in.
+  let [before, after] = [words[i - 1], words[i]]
   let anchor = b
-  if (!inside) {
-    lo = words[i - 1]?.end ?? 0
-    hi = words[i]?.start ?? mediaSeconds
-  } else if (b - inside.start <= inside.end - b) {
-    lo = words[i - 2]?.end ?? 0
-    hi = anchor = inside.start
-  } else {
-    lo = anchor = inside.end
-    hi = words[i]?.start ?? mediaSeconds
-  }
-  if (hi - lo <= EPSILON) return ms(anchor)
-  const from = Math.max(lo, anchor - SNAP_RADIUS_SECONDS)
-  const to = Math.min(hi, anchor + SNAP_RADIUS_SECONDS)
-  const middle = ms((from + to) / 2)
-  if (!energy) return middle
+  if (inside && b - inside.start <= inside.end - b) {
+    ;[before, after] = [words[i - 2], inside]
+    anchor = inside.start
+  } else if (inside) anchor = inside.end
+  const lo = before?.end ?? 0
+  const hi = after?.start ?? mediaSeconds
+  const byWords = hi - lo <= EPSILON ? ms(anchor) : ms(
+    (Math.max(lo, anchor - SNAP_RADIUS_SECONDS) + Math.min(hi, anchor + SNAP_RADIUS_SECONDS)) / 2,
+  )
+  if (!energy) return byWords
+  const from = Math.max(before ? (before.start + before.end) / 2 : 0, anchor - SNAP_RADIUS_SECONDS)
+  const to = Math.min(
+    after ? (after.start + after.end) / 2 : mediaSeconds,
+    anchor + SNAP_RADIUS_SECONDS,
+  )
   const { times, levels } = energy
   low = 0
   high = times.length
@@ -398,16 +400,23 @@ export function snapBoundary(
     if (times[mid] < from - EPSILON) low = mid + 1
     else high = mid
   }
+  /** Ranks a frame: quieter first, then inside the gap, then nearer `b`. */
+  const rank = (f: number) => [
+    levels[f],
+    times[f] >= lo - EPSILON && times[f] + ENERGY_FRAME_SECONDS <= hi + EPSILON ? 0 : 1,
+    Math.abs(times[f] + ENERGY_FRAME_SECONDS / 2 - b),
+  ]
   let best = -1
-  let bestDistance = Infinity
+  let bestRank: number[] = []
   for (let f = low; f < times.length && times[f] + ENERGY_FRAME_SECONDS <= to + EPSILON; f++) {
-    const distance = Math.abs(times[f] + ENERGY_FRAME_SECONDS / 2 - b)
-    if (best < 0 || levels[f] < levels[best] || (levels[f] === levels[best] && distance < bestDistance)) {
+    const r = rank(f)
+    const k = r.findIndex((value, n) => value !== bestRank[n])
+    if (best < 0 || (k >= 0 && r[k] < bestRank[k])) {
       best = f
-      bestDistance = distance
+      bestRank = r
     }
   }
-  return best < 0 ? middle : ms(times[best] + ENERGY_FRAME_SECONDS / 2)
+  return best < 0 ? byWords : ms(times[best] + ENERGY_FRAME_SECONDS / 2)
 }
 
 /**

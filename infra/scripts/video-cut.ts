@@ -3,7 +3,8 @@
  * `deno task video:cut <recording> <slug>`: a talking-head recording in, the finished cut out
  * (docs/video.md). Six steps, each resumable from the files it leaves in the work folder: the
  * transcript (whisper.cpp), the silences, the edit list (Claude, or one an agent wrote), the render
- * (ffmpeg), the audio (two-pass loudnorm) and the packaging drafts.
+ * (ffmpeg, with every cut point moved to a quiet moment), the audio (two-pass loudnorm) and the
+ * packaging drafts.
  *
  * The steps run through injected ports, so `video-cut.test.ts` drives them with fakes; the real
  * processes and files are wired in at the bottom, the only place that touches `Deno`.

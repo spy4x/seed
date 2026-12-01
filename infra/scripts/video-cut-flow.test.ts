@@ -290,13 +290,16 @@ Deno.test("video:cut turns a recording into a levelled long cut, one Short, capt
       },
     )
 
-    await t.step(`the brief lists the retake, and the captions hold only its last try`, async () => {
-      expect(await Deno.readTextFile(join(out, `brief.md`))).toContain(
-        `- [19] 48.0–50.4 s and [20] 50.5–52.9 s: 100% of the words match`,
-      )
-      const srt = await Deno.readTextFile(join(out, `long.srt`))
-      expect(srt.match(/\btake0\b/g)?.length).toBe(1)
-    })
+    await t.step(
+      `the brief lists the retake, and the captions hold only its last try`,
+      async () => {
+        expect(await Deno.readTextFile(join(out, `brief.md`))).toContain(
+          `- [19] 48.0–50.4 s and [20] 50.5–52.9 s: 100% of the words match`,
+        )
+        const srt = await Deno.readTextFile(join(out, `long.srt`))
+        expect(srt.match(/\btake0\b/g)?.length).toBe(1)
+      },
+    )
 
     await t.step(
       `the one Short is 1080x1920 and as long as the edit list says after the cuts`,
