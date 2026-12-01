@@ -10,6 +10,8 @@ import { act } from "preact/test-utils"
 import { renderToString } from "preact-render-to-string"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
+import { FormatContext } from "@spy4x/preact-ui/format"
+import { createFormatters } from "@spy4x/time/format"
 import type { ProductActivityKind } from "@domain/groups"
 import app from "@i18n/app/en.ts"
 import {
@@ -226,6 +228,44 @@ describe("a product's own activity kind", () => {
       `Ada changed the main currency from EUR to USD`,
     )
     expect(page).toContain(`<bdi>EUR</bdi>`)
+  })
+
+  it("shows a money value in its currency and the person's region format", () => {
+    const valueChanged: ProductActivityKind = {
+      kind: `asset.value_changed`,
+      label: `AdminAuditEvent.assetValueChanged`,
+      message: (details) => ({
+        key: `GroupActivity.assetValueChanged`,
+        values: {
+          from: { money: { amount: Number(details.from), currency: `EUR` } },
+          to: { money: { amount: Number(details.to), currency: `EUR` } },
+        },
+      }),
+      describe: (who) => `${who} updated a value`,
+    }
+    const t = createTranslator({
+      language: `en`,
+      catalogs: [{
+        source: {
+          ...app,
+          "GroupActivity.assetValueChanged":
+            `<who>{who}</who> updated the value from <value>{from}</value> to <value>{to}</value>`,
+        },
+      }],
+    })
+    const page = renderToString(
+      <FormatContext.Provider value={createFormatters({ locale: `de-DE`, timeZone: `UTC` })}>
+        <I18nContext.Provider value={t}>
+          <ActivitySentence
+            event={row(1, { kind: valueChanged.kind, details: { from: 600000, to: 430050 } })}
+            productKinds={[valueChanged]}
+          />
+        </I18nContext.Provider>
+      </FormatContext.Provider>,
+    )
+    expect(page.replaceAll(/<\/?bdi[^>]*>/g, ``).replaceAll(` `, ` `)).toBe(
+      `Ada updated the value from 6.000,00 € to 4.300,50 €`,
+    )
   })
 
   it("leaves a kind neither Seed nor the product knows as the generic sentence", () => {

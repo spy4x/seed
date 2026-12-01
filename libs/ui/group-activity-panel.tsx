@@ -9,13 +9,15 @@ import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import {
   type ActivityEvent,
+  type ActivityValue,
   GroupRole,
   OPERATOR_DETAIL,
   PRODUCT_ACTIVITY_KINDS,
   type ProductActivityKind,
 } from "@domain/groups"
 import { type Navigate, NOTE_PATHS } from "./progressive.tsx"
-import { When } from "@spy4x/preact-ui/format"
+import { useFormat, When } from "@spy4x/preact-ui/format"
+import { formatMoney } from "@spy4x/platform/universal/money"
 import { useAppText } from "./i18n.ts"
 import { roleName } from "./groups-screen.tsx"
 import { zoneLabel } from "@spy4x/time/tz"
@@ -150,7 +152,7 @@ function ActivityItem(
 /** The catalog key of one event's sentence and the values it fills in. */
 export interface ActivityMessage {
   key: string
-  values: Record<string, string | number>
+  values: Record<string, ActivityValue>
   /**
    * The key of the same sentence about "a member", for when the member it names is gone or the
    * event kept none. Set only on the kinds that name a member.
@@ -319,8 +321,8 @@ function roleIn(t: Translator<string>, role: string | number): string {
  * One event as a sentence in the person's language. A person's name and what members typed are
  * isolated (`<bdi>`), so a name in another script does not reorder the sentence, and are kept from
  * page translation. An operator reads "Support team", an account that is gone "Deleted user", a
- * person with no name "Someone"; those are the app's own words, so they are translated.
- * `productKinds` are the product's own kinds, `PRODUCT_ACTIVITY_KINDS` unless a test passes others.
+ * person with no name "Someone"; those are the app's own words, so they are translated. A money
+ * value reads in its currency and the person's region format. `productKinds` are the product's own kinds, `PRODUCT_ACTIVITY_KINDS` unless a test passes others.
  */
 export function ActivitySentence(
   { event, productKinds }: {
@@ -329,6 +331,7 @@ export function ActivitySentence(
   },
 ): JSX.Element {
   const t = useAppText()
+  const { locale } = useFormat()
   const message = activityMessage(event, productKinds)
   const { values } = message
   const operator = OPERATOR_DETAIL in event.details
@@ -340,9 +343,15 @@ export function ActivitySentence(
     : actorName || t.t(`GroupActivity.someone`)
   // A target that is gone, or one the event did not keep, reads "a member": a variant of its own.
   const target = event.target?.userId == null ? `` : event.target.name
-  const filled: Record<string, string | number> = { ...values, who, target }
+  const filled: Record<string, string | number> = {}
+  for (const [field, value] of Object.entries(values)) {
+    filled[field] = typeof value === `object`
+      ? formatMoney(value.money.amount, value.money.currency, locale)
+      : value
+  }
+  Object.assign(filled, { who, target })
   for (const field of [`role`, `fromRole`, `toRole`]) {
-    if (field in values) filled[field] = roleIn(t, values[field])
+    if (field in filled) filled[field] = roleIn(t, filled[field])
   }
   // A zone reads as a place with its offset on the day of the change: `Berlin, Europe · GMT+1`.
   if (event.kind === `group.time_zone_changed` && event.at) {
