@@ -393,12 +393,18 @@ export default {
   "Import.statusReading": "Lecture",
   "Import.statusReady": "Colonnes à associer",
   "Import.statusFailed": "Échec",
+  "Import.statusNeedsInput": "Attend votre réponse",
   "Import.statusCommitting": "Import en cours",
   "Import.statusCommitted": "Importé",
   "Import.statusUndone": "Annulé",
   "Import.reading": "Lecture de {file}…",
   "Import.readFailed": "Impossible de lire ce fichier",
   "Import.chooseAnother": "Choisir un autre fichier",
+  "Import.needsInput": "Ce fichier a besoin de précisions de votre part",
+  "Import.needsInputCode":
+    "Le fichier ne peut pas être lu tant que vous n’avez pas répondu. Motif : {reason}",
+  "Import.readAgain": "Relire",
+  "Import.readingAgain": "Nouvelle lecture…",
   "Import.match": "Associez les colonnes",
   "Import.checked": {
     "one": "{valid} ligne sur {count} peut être importée.",

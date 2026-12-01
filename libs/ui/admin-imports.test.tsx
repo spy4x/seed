@@ -85,6 +85,7 @@ const saved: AdminImportRow = {
   errorCount: 1,
   skippedCount: null,
   failure: null,
+  inputReason: null,
   createdAt: "2026-11-15T10:00:00.000Z",
   readAt: "2026-11-15T10:00:02.000Z",
   failedAt: null,
@@ -114,7 +115,16 @@ const failed: AdminImportRow = {
 
 const LIST: AdminImportListResponse = {
   imports: [saved, failed],
-  counts: { all: 2, failed: 1, reading: 0, ready: 0, committing: 0, committed: 1, undone: 0 },
+  counts: {
+    all: 2,
+    failed: 1,
+    "needs-input": 0,
+    reading: 0,
+    ready: 0,
+    committing: 0,
+    committed: 1,
+    undone: 0,
+  },
   total: 2,
   page: 1,
   pageSize: 50,
@@ -176,6 +186,24 @@ describe("the admin imports list", () => {
       .toBe("The file is not text.")
     expect(row.querySelector(`[data-e2e="admin-import-counts"]`)?.textContent).toBe("—")
     expect(row.querySelector(`[data-e2e="admin-import-timing"]`)?.textContent).toBe("Read in 1s")
+  })
+
+  it("marks an import waiting for an answer and names only its reason code", async () => {
+    const waiting: AdminImportRow = {
+      ...failed,
+      status: ImportStatus.NEEDS_INPUT,
+      failure: null,
+      failedAt: null,
+      inputReason: `pick-account`,
+    }
+    await mount(page({ list: { ...LIST, imports: [waiting] } }).node)
+    const row = find(`[data-e2e="admin-import-${waiting.id}"]`).closest("tr")!
+    expect(row.querySelector(`[data-e2e="admin-import-status"]`)?.getAttribute("data-status"))
+      .toBe("needs_input")
+    expect(row.querySelector(`[data-e2e="admin-import-status"]`)?.textContent).toBe("Needs input")
+    expect(row.querySelector(`[data-e2e="admin-import-input"]`)?.textContent)
+      .toBe("Waiting for: pick-account")
+    expect(find(`[data-e2e="admin-imports-chip-needs-input"]`)).toBeTruthy()
   })
 
   it("offers every import again when a status has none", async () => {

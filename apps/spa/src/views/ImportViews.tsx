@@ -104,6 +104,7 @@ export function ImportView({ importId }: { importId: string }) {
       check={store.check.value}
       checking={store.checking.value}
       committing={store.committing.value}
+      answering={store.answering.value}
       undoing={store.undoing.value}
       error={store.error.value}
       choices={store.choices.value}
@@ -111,6 +112,7 @@ export function ImportView({ importId }: { importId: string }) {
       onChoose={store.choose}
       onKeep={store.setKeep}
       onCommit={() => void store.commit()}
+      onAnswer={(options) => void store.answer(options)}
       onUndo={() => void store.undo()}
       onShowRemoved={() => {
         void kind.removed.show?.()

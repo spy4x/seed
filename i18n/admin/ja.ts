@@ -1719,6 +1719,8 @@ export default {
   "AdminImports.reading": "読み込み中",
   "AdminImports.ready": "保存待ち",
   "AdminImports.failed": "失敗",
+  "AdminImports.needsInput": "入力待ち",
+  "AdminImports.inputReason": "待機中: {reason}",
   "AdminImports.committing": "保存中",
   "AdminImports.committed": "保存済み",
   "AdminImports.undone": "取り消し済み",

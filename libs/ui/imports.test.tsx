@@ -278,6 +278,7 @@ function summary(overrides: Partial<ImportSummary> = {}): ImportSummary {
     errorCount: null,
     skippedCount: null,
     options: null,
+    input: null,
     failure: null,
     createdAt: new Date(`2026-11-15T10:00:00Z`),
     readAt: new Date(`2026-11-15T10:00:01Z`),
@@ -655,6 +656,63 @@ describe("one import's review", () => {
       bankScreen({ summary: bankSummary({ status: ImportStatus.COMMITTING }), keep: [3] }),
     )
     expect(find(`[data-e2e="import-heading"]`).textContent).toBe(`Importing 2 notes…`)
+  })
+})
+
+/** A kind whose read asks which account the file belongs to, offering the accounts it found. */
+const ASKING: ImportKindView = {
+  ...NOTES,
+  input: {
+    // The test kind's own words come from a variable: the product's kind takes its catalog's.
+    describe: (_t, _reason, payload) =>
+      `${WORDS.account}: ${(payload as { number: string }).number}`,
+    initial: () => ({ accountId: `` }),
+    render: ({ value, onChange, disabled }) => (
+      <select
+        id="asked-account"
+        aria-label={WORDS.account}
+        value={value.accountId}
+        disabled={disabled}
+        onChange={(event) => onChange({ accountId: event.currentTarget.value })}
+      >
+        {ACCOUNTS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+      </select>
+    ),
+    ready: (value) => value.accountId !== ``,
+  },
+}
+
+const ASKED = summary({
+  status: ImportStatus.NEEDS_INPUT,
+  preview: null,
+  rowCount: null,
+  input: { reason: `pick-account`, payload: { number: `DE89` } },
+})
+
+describe("one import that needs an answer", () => {
+  it("says the file needs an answer and names the reason when the kind draws no form", async () => {
+    await mount(screen({ summary: ASKED }))
+    expect(find(`[data-e2e="import-heading"]`).textContent).toBe(`This file needs more from you`)
+    expect(find(`[data-e2e="import-input-reason"]`).textContent)
+      .toBe(`The file can't be read until you answer. Reason: pick-account`)
+    expect(has(`[data-e2e="import-input"]`)).toBe(false)
+    expect(find(`[data-e2e="import-another"]`).textContent).toBe(`Choose another file`)
+  })
+
+  it("draws the kind's form and reads again only once its answer is ready", async () => {
+    const answers: unknown[] = []
+    await mount(screen({ kind: ASKING, summary: ASKED, onAnswer: (value) => answers.push(value) }))
+    expect(find(`[data-e2e="import-input-reason"]`).textContent).toBe(`Account: DE89`)
+    expect(find<HTMLButtonElement>(`[data-e2e="import-read-again"]`).disabled).toBe(true)
+    await change(`#asked-account`, (select) => select.value = `a1`)
+    await submit(`[data-e2e="import-read-again"]`)
+    expect(answers).toEqual([{ accountId: `a1` }])
+  })
+
+  it("holds the answer while it is sent", async () => {
+    await mount(screen({ kind: ASKING, summary: ASKED, answering: true }))
+    expect(find(`[data-e2e="import-read-again"]`).textContent).toBe(`Reading again…`)
+    expect(find<HTMLSelectElement>(`#asked-account`).disabled).toBe(true)
   })
 })
 

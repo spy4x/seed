@@ -35,11 +35,17 @@ const STATUSES: Record<ImportStatus, { key: string; color: BadgeTone; type: Badg
   [ImportStatus.COMMITTING]: { key: `AdminImports.committing`, color: `info`, type: `filled` },
   [ImportStatus.COMMITTED]: { key: `AdminImports.committed`, color: `success`, type: `outline` },
   [ImportStatus.UNDONE]: { key: `AdminImports.undone`, color: `neutral`, type: `filled` },
+  [ImportStatus.NEEDS_INPUT]: {
+    key: `AdminImports.needsInput`,
+    color: `warning`,
+    type: `outline`,
+  },
 }
 
 const CHIPS: Record<AdminImportStatusFilter, string> = {
   all: `AdminImports.all`,
   failed: STATUSES[ImportStatus.FAILED].key,
+  "needs-input": STATUSES[ImportStatus.NEEDS_INPUT].key,
   reading: STATUSES[ImportStatus.READING].key,
   ready: STATUSES[ImportStatus.READY].key,
   committing: STATUSES[ImportStatus.COMMITTING].key,
@@ -151,6 +157,11 @@ function columns(
           {row.failure && (
             <span class="text-sm text-danger wrap-anywhere" data-e2e="admin-import-failure">
               <bdi>{row.failure}</bdi>
+            </span>
+          )}
+          {row.inputReason && (
+            <span class="text-sm text-muted wrap-anywhere" data-e2e="admin-import-input">
+              {t.t(`AdminImports.inputReason`, { reason: row.inputReason })}
             </span>
           )}
           <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted sm:hidden">

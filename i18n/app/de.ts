@@ -368,12 +368,18 @@ export default {
   "Import.statusReading": "Wird gelesen",
   "Import.statusReady": "Spalten zuordnen",
   "Import.statusFailed": "Fehlgeschlagen",
+  "Import.statusNeedsInput": "Wartet auf dich",
   "Import.statusCommitting": "Wird importiert",
   "Import.statusCommitted": "Importiert",
   "Import.statusUndone": "Rückgängig gemacht",
   "Import.reading": "{file} wird gelesen…",
   "Import.readFailed": "Diese Datei konnte nicht gelesen werden",
   "Import.chooseAnother": "Andere Datei auswählen",
+  "Import.needsInput": "Diese Datei braucht noch etwas von dir",
+  "Import.needsInputCode":
+    "Die Datei kann erst gelesen werden, wenn du antwortest. Grund: {reason}",
+  "Import.readAgain": "Erneut lesen",
+  "Import.readingAgain": "Wird erneut gelesen…",
   "Import.match": "Spalten zuordnen",
   "Import.checked": {
     "one": "{valid} von {count} Zeile kann importiert werden.",

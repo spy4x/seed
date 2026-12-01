@@ -1911,6 +1911,8 @@ export default {
   "AdminImports.reading": "Lecture",
   "AdminImports.ready": "Prêt",
   "AdminImports.failed": "Échec",
+  "AdminImports.needsInput": "Réponse attendue",
+  "AdminImports.inputReason": "En attente : {reason}",
   "AdminImports.committing": "Enregistrement",
   "AdminImports.committed": "Enregistré",
   "AdminImports.undone": "Annulé",
