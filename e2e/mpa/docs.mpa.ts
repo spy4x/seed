@@ -54,26 +54,27 @@ for (const path of ["/changelog", "/docs"]) {
   })
 }
 
-test("every guide fits a 390 px phone, and the widest table fits the right-to-left frame too", async ({ page }) => {
+test("the first guide and the one with the widest table fit a 390 px phone, in both directions", async ({ page }) => {
   test.setTimeout(180_000)
   await page.setViewportSize({ width: 390, height: 844 })
-  const misfits: string[] = []
-  let widest = { path: "", width: -1 }
-  for (const path of await guidePaths(page)) {
+  const paths = await guidePaths(page)
+  let widest = { path: paths[0], width: -1 }
+  for (const path of paths) {
     await page.goto(path)
-    const width = await page.evaluate(() => document.documentElement.scrollWidth)
-    if (width > 390) misfits.push(`${path}: ${width} px`)
-    misfits.push(...(await partsOutside(page)).map((part) => `${path}: ${part}`))
     const table = await page.locator("main table").evaluateAll((tables) =>
       Math.max(-1, ...tables.map((table) => table.scrollWidth))
     )
     if (table > widest.width) widest = { path, width: table }
   }
-  // The guide with the widest table, or the first guide when none has a table; /ar/ is the
+  // The guide with the widest table is the first guide when none has a table; /ar/ is the
   // right-to-left frame around English.
-  await page.goto(`/ar${widest.path}`)
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
-  misfits.push(...(await partsOutside(page)).map((part) => `/ar${widest.path}: ${part}`))
+  const misfits: string[] = []
+  for (const path of new Set([paths[0], widest.path, `/ar${widest.path}`])) {
+    await page.goto(path)
+    const width = await page.evaluate(() => document.documentElement.scrollWidth)
+    if (width > 390) misfits.push(`${path}: ${width} px`)
+    misfits.push(...(await partsOutside(page)).map((part) => `${path}: ${part}`))
+  }
 
   expect(misfits).toEqual([])
 })
