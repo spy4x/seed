@@ -12,7 +12,7 @@ You need:
 
 A GitHub template copy shares no git history with Seed. So Seed's changes arrive as a patch, from
 the Seed commit the product last took to Seed's current `main`.
-[Financy](https://github.com/spy4x/financy) is built this way.
+[Pursekin](https://github.com/spy4x/pursekin) is built this way.
 
 ## Start a product
 
@@ -45,7 +45,7 @@ product's first pull request:
      > .seed/commit
    ```
 
-   Financy is that case: its first commit on Seed ([financy#83](https://github.com/spy4x/financy/pull/83)) copied Seed's files at
+   Pursekin is that case: its first commit on Seed ([pursekin#83](https://github.com/spy4x/pursekin/pull/83)) copied Seed's files at
    `fc379655` and changed some of them in the same commit.
 
 2. Create an empty `.seed/skip`. It lists Seed's paths, one per line, that the product never takes

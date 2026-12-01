@@ -1,7 +1,7 @@
 # AGENTS.seed.md — Seed's own repository
 
 Read `AGENTS.md` first. This file adds the rules that hold only in Seed's own repository: its
-website, its screenshots and videos, its blog, its live demo server and Financy. A product
+website, its screenshots and videos, its blog, its live demo server and Pursekin. A product
 deletes this file and the line in `AGENTS.md` that names it.
 
 ## Product screenshots
@@ -50,8 +50,8 @@ gets no SSH key to, so deploy by hand with `deno task deploy` after a merge wort
 This holds for the template only. A product started from the template deletes this section: its
 server holds real people's data.
 
-## Financy
+## Pursekin
 
-Financy is being rebuilt on Seed, as the first product built on it. Seed decides how Financy's
-code looks; Financy says which features it needs. A feature any product would need is built here
-first and Financy takes it with a sync. Do not port Financy's old structure into Seed.
+Pursekin (called Financy until 2026-12-01) is being rebuilt on Seed, as the first product built on it. Seed decides how Pursekin's
+code looks; Pursekin says which features it needs. A feature any product would need is built here
+first and Pursekin takes it with a sync. Do not port Pursekin's old structure into Seed.

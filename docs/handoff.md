@@ -128,7 +128,7 @@ Documentation drifts here, so check status before believing anything.
 | `docs/stack.md`                                     | Current. What is actually running and deployed                                                                                       |
 | `docs/principles.md`                                | Current, general                                                                                                                     |
 | `docs/woodpecker-ci-setup.md`                       | Current. The one list of CI's steps                                                                                                  |
-| `docs/financy-extraction-inventory.md`              | Working list. Delete rows as they land, delete the file when drained                                                                 |
+| `docs/pursekin-extraction-inventory.md`             | Working list. Delete rows as they land, delete the file when drained                                                                 |
 
 A new ADR supersedes rather than rewrites: ADR 001 keeps its text and carries a
 pointer. Do not edit accepted decisions in place.
