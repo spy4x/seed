@@ -1,8 +1,8 @@
 /// <reference lib="deno.ns" />
 /**
- * End to end, offline: `deno task video:cut` on an 80 s clip that ffmpeg makes (a test pattern and
- * a tone that sounds only while the fixture's words are spoken), with fake `whisper-cli` and
- * `claude` first on PATH. Real ffmpeg renders, levels and measures. A machine without ffmpeg fails
+ * End to end, offline: `deno task video:cut` on an 80 s clip that ffmpeg makes (a screen and a face
+ * in solid colours, and a tone that sounds only while the fixture's words are spoken), with fake
+ * `whisper-cli` and `claude` first on PATH. Real ffmpeg renders, levels and measures. A machine without ffmpeg fails
  * at the fixture, never skips. `deno task video:test` runs it; the unit group leaves it out
  * (infra/scripts/test.ts), because CI's `check` image has no ffmpeg.
  */
@@ -197,6 +197,51 @@ async function probe(path: string): Promise<{ seconds: number; width: number; he
   return { seconds: Number(data.format.duration), width: video.width, height: video.height }
 }
 
+/**
+ * The fixture's picture: a blue frame with a red "screen" and a green "face", each a solid colour,
+ * so a sampled pixel says which region of the recording it came from.
+ */
+const LAYOUT = {
+  screen: { x: 40, y: 40, width: 320, height: 180 },
+  face: { x: 480, y: 200, width: 120, height: 120 },
+}
+const box = (r: { x: number; y: number; width: number; height: number }, color: string) =>
+  `drawbox=x=${r.x}:y=${r.y}:w=${r.width}:h=${r.height}:color=${color}:t=fill`
+
+/** A frame of `path` (at `at` seconds) as a function from a pixel to its colour's name. */
+async function colours(path: string, at?: number): Promise<(x: number, y: number) => string> {
+  const { width } = await probe(path)
+  const r = await new Deno.Command(`ffmpeg`, {
+    args: [
+      `-v`,
+      `error`,
+      ...(at === undefined ? [] : [`-ss`, `${at}`]),
+      `-i`,
+      path,
+      `-frames:v`,
+      `1`,
+      `-f`,
+      `rawvideo`,
+      `-pix_fmt`,
+      `rgb24`,
+      `-`,
+    ],
+    stdout: `piped`,
+    stderr: `piped`,
+  }).output()
+  expect(r.code).toBe(0)
+  return (x, y) => {
+    const [red, green, blue] = r.stdout.slice((y * width + x) * 3, (y * width + x) * 3 + 3)
+    const high = (v: number) => v > 150
+    const low = (v: number) => v < 90
+    if (high(red) && low(green) && low(blue)) return `red`
+    if (low(red) && high(green) && low(blue)) return `green`
+    if (low(red) && low(green) && high(blue)) return `blue`
+    if (red < 40 && green < 40 && blue < 40) return `black`
+    return `rgb(${red},${green},${blue})`
+  }
+}
+
 /** Writes an executable fake; it refuses to run inside another fake, so it can never recurse. */
 async function fakeBinary(bin: string, name: string, body: string): Promise<void> {
   const path = join(bin, name)
@@ -207,7 +252,7 @@ async function fakeBinary(bin: string, name: string, body: string): Promise<void
   await Deno.chmod(path, 0o755)
 }
 
-Deno.test("video:cut turns a recording into a levelled long cut, one Short, captions, a Kdenlive project and drafts, and re-renders without transcribing again", async (t) => {
+Deno.test("video:cut turns a recording into a levelled long cut, one Short, captions, thumbnails, a Kdenlive project and drafts, re-renders without transcribing again, and stacks the Short by a layout", async (t) => {
   const dir = await Deno.makeTempDir({ prefix: `video-cut-flow-` })
   try {
     const clip = join(dir, `raw.mkv`)
@@ -229,7 +274,9 @@ Deno.test("video:cut turns a recording into a levelled long cut, one Short, capt
       `-f`,
       `lavfi`,
       `-i`,
-      `testsrc=size=640x360:rate=25:duration=${SECONDS}`,
+      `color=c=blue:size=640x360:rate=25:duration=${SECONDS},${box(LAYOUT.screen, `red`)},${
+        box(LAYOUT.face, `lime`)
+      }`,
       `-f`,
       `lavfi`,
       `-i`,
@@ -319,6 +366,41 @@ Deno.test("video:cut turns a recording into a levelled long cut, one Short, capt
     )
 
     await t.step(
+      `without a layout the Short is the centre crop: the screen's middle, and no face`,
+      async () => {
+        const at = await colours(join(out, `short.mp4`), 5)
+        // The centre 202x360 of the 640x360 frame: x 219–421. (300, 700) is source (275, 131), in
+        // the screen; (540, 1700) is source (320, 319), below it; the face (x ≥ 480) is cut off.
+        expect([at(300, 700), at(540, 1700), at(1070, 1300)]).toEqual([`red`, `blue`, `blue`])
+      },
+    )
+
+    await t.step(
+      `three thumbnail candidates are written at 1280x720, the whole frame, each plain and with its text line`,
+      async () => {
+        for (const n of [1, 2, 3]) {
+          for (const name of [`thumb-${n}.jpg`, `thumb-${n}-text.jpg`]) {
+            const { width, height } = await probe(join(out, name))
+            expect({ name, size: [width, height] }).toEqual({ name, size: [1280, 720] })
+          }
+          // The 640x360 frame doubled: screen at (200, 200), face at (1080, 520), blue elsewhere.
+          const plain = await colours(join(out, `thumb-${n}.jpg`))
+          expect([plain(200, 200), plain(1080, 520), plain(1200, 100)]).toEqual([
+            `red`,
+            `green`,
+            `blue`,
+          ])
+          const text = await colours(join(out, `thumb-${n}-text.jpg`))
+          let changed = 0
+          for (let y = 560; y < 720; y += 2) {
+            for (let x = 0; x < 1280; x += 2) if (text(x, y) !== plain(x, y)) changed++
+          }
+          expect({ n, hasText: changed > 300, changed }).toEqual({ n, hasText: true, changed })
+        }
+      },
+    )
+
+    await t.step(
       `the long cut and the Short are at -14 LUFS (±1) with a true peak at or under -1 dBTP`,
       async () => {
         for (const name of [`long.mp4`, `short.mp4`]) {
@@ -382,6 +464,38 @@ Deno.test("video:cut turns a recording into a levelled long cut, one Short, capt
         expect(await lines(`claude-calls`)).toBe(1)
         // The retake's 47.945–50.445 s, 2.5 s, is back in.
         expect(Math.abs((await probe(join(out, `long.mp4`))).seconds - 66.1)).toBeLessThan(0.15)
+      },
+    )
+
+    await t.step(
+      `with a layout the Short stacks the whole screen on top, a caption band, and the whole face below`,
+      async () => {
+        const layout = join(dir, `layout.json`)
+        await Deno.writeTextFile(layout, JSON.stringify(LAYOUT))
+        const stacked = await run(
+          [`deno`, `task`, `--quiet`, `video:cut`, clip, `demo`, `--layout`, layout],
+          { cwd: ROOT, env },
+        )
+        expect({ code: stacked.code, err: stacked.err }).toEqual({ code: 0, err: `` })
+        const short = join(out, `short.mp4`)
+        const { width, height } = await probe(short)
+        expect([width, height]).toEqual([1080, 1920])
+        const at = await colours(short, 5)
+        // The 320x180 screen at 1080x606, rows 0–605; the caption band to 925; the 120x120 face at
+        // 994x994 from x 43, rows 926–1919. Each region is red or green to its corners, and the
+        // pad beside the face and the band's edge are black, so nothing around a region came in.
+        expect({
+          screen: [at(6, 6), at(540, 300), at(1073, 599)],
+          band: [at(20, 700), at(20, 900)],
+          face: [at(49, 932), at(540, 1423), at(1030, 1913)],
+          pad: [at(20, 1423), at(1060, 1423)],
+        }).toEqual({
+          screen: [`red`, `red`, `red`],
+          band: [`black`, `black`],
+          face: [`green`, `green`, `green`],
+          pad: [`black`, `black`],
+        })
+        expect(await Deno.readTextFile(join(out, `short.ass`))).toContain(`,60,60,1122,1`)
       },
     )
   } finally {
