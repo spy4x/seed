@@ -4,9 +4,9 @@ import { readingMinutes } from "@spy4x/platform/universal/text"
 import { API_DOCS_PATH } from "./api-docs.ts"
 import { REPOSITORY_URL } from "./brand.ts"
 import { CHANGELOG } from "./changelog.ts"
-import { DOCS_SITE_ORIGIN, PUBLISHED_DOCS } from "./docs-list.ts"
+import { DOCS_INDEX, DOCS_SITE_ORIGIN, PUBLISHED_DOCS } from "./docs-list.ts"
 
-export { DOCS_SITE_ORIGIN, PUBLISHED_DOCS }
+export { DOCS_INDEX, DOCS_SITE_ORIGIN, PUBLISHED_DOCS }
 
 /** The docs' index. */
 export const DOCS_PATH = `/docs`
