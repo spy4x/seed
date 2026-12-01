@@ -33,8 +33,7 @@ Seed's own posts (seedsaas.com) are Markdown files in `libs/server/blog/seed-pos
   house style of `seed-posts/covers/README.md`, never a meme, made with `deno task blog:cover` into
   `seed-posts/covers/`; a translation shares its original's. Then run `deno task og:blog` in
   `apps/mpa` for its link-preview card.
-- **Ideas go to the owner first.** Propose a post in chat (title, reader, the search question it
-  answers, outline, interactive part) and file its issue only after the owner says yes.
+- **Ideas** are proposed and filed as the shared `blog-post` skill says, without waiting for a yes.
 
 ## The live demo is not production
 
