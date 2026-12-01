@@ -84,6 +84,9 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
    `i18n/app/*.ts`, as [Translating](../i18n/TRANSLATING.md) says. The panel fills in `{who}`; wrap
    what members typed in `<value>…</value>`, as Seed's messages do:
    `"<who>{who}</who> changed the main currency from <value>{from}</value> to <value>{to}</value>"`.
+   A value that is money is `{ money: { amount, currency } }`, the amount an integer in the
+   currency's smallest unit: the panel writes it in that currency and the person's region format,
+   such as `€6,000.00`.
 
 The panel, `describeActivity` and the admin audit log, with its event filter, then name the event.
 A kind Seed already has keeps Seed's sentence, and a kind nobody registered reads "changed something
@@ -192,7 +195,9 @@ and a `records()` function that returns what the store holds now, each record as
 `{ id, label, detail?, aliases?, href }`. A typed query matches them on the device with the same
 forgiving matching as the commands (a typo, word order, the other keyboard layout); the empty query
 lists none. Each source is its own section after the commands, at most `limit` rows (five by
-default), and a pick opens `href`. Return the same record objects while they are unchanged: the
+default), and a pick opens `href`. A record that cannot open now, such as one whose page needs the
+server while the device is offline, sets `disabledReason` ("Needs a connection"): its row is dimmed
+with that reason and a pick does nothing, as for a command that needs the server. Return the same record objects while they are unchanged: the
 matcher prepares each object once and reuses that work.
 
 ## Show it in the public demo
