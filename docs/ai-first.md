@@ -116,7 +116,8 @@ The **measured** findings are fewer and more modest:
   asks for least privilege, the same authorization as a person, narrow scopes and an audit log.
 
 No measured study was found on test-suite speed, structured logs or request ids; those rules rest
-on opinion and on our own records.
+on opinion and on our own records. Nor on `llms.txt`, a site index written for language models:
+Seed adds none, because its docs map already serves both readers.
 
 ### Our own records
 
