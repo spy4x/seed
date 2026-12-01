@@ -824,6 +824,26 @@ services:
     profiles:
       - donotstart
 
+  # Development only, never started by `up`: `deno task compose` runs it before `up` and after
+  # `down` when ENV=dev (compose-plan.ts). Postgres and Valkey write `.volumes` as their own users,
+  # so `git worktree remove` could not delete it; this hands it to `DEV_USER`. Both images take
+  # their data back at their next start, as root before they drop to their own user. Before `up`,
+  # it hands over Garage data that an older checkout wrote as root (Garage runs as DEV_USER in
+  # development, compose.dev.yml).
+  volumes-owner:
+    container_name: ${PROJECT}-volumes-owner
+    image: ${PROJECT}/deno-base:${DENO_VERSION}
+    profiles:
+      - donotstart
+    user: "0:0"
+    entrypoint: [ 'chown', '-R', '${DEV_USER:-1000:1000}', '/volumes' ]
+    volumes:
+      # Read by every data service, each with its own SELinux label, so labels are off here.
+      - ../../.volumes:/volumes
+    security_opt:
+      - label=disable
+    network_mode: none
+
   # Applies pending migrations, then exits. The API and the worker start only after it exits with 0,
   # so a deploy never serves traffic on the old schema, and a failed migration stops `compose up`
   # (and so `deno task deploy`) instead of starting an API whose queries fail. The runner in

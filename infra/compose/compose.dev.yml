@@ -102,6 +102,11 @@ services:
         [ 'CMD', 'deno', 'run', '--allow-net=127.0.0.1', '--allow-env=HEALTHCHECK_PORT,PORT', 'apps/healthcheck.ts' ]
       interval: 3s
 
+  # Runs as DEV_USER, like the services above, so its files in `.volumes` stay the host user's.
+  # Without CAP_DAC_OVERRIDE (cap_drop) Garage's root could not read files it does not own.
+  garage:
+    user: "${DEV_USER:-1000:1000}"
+
 networks:
   proxy:
     external: true

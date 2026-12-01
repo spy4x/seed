@@ -148,10 +148,21 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
     return await host.run(plan.engine, command);
   };
 
+  // Development only: `.volumes` goes to DEV_USER, before an `up` so Garage can read what an older
+  // checkout wrote as root, and after a `down` so `git worktree remove` can delete it. A failure
+  // is reported and changes nothing else.
+  const ownVolumes = async () => {
+    if (plan.ownVolumes && await run(plan.ownVolumes) !== 0) {
+      host.error("Could not hand .volumes to DEV_USER; `git worktree remove` may fail on it.");
+    }
+  };
+  if (args.includes("up")) await ownVolumes();
+
   if (!project) {
     const code = await run(plan.command);
     if (code === 0) {
       host.log("Compose command executed successfully");
+      if (args.includes("down")) await ownVolumes();
     } else {
       host.error("Error executing compose command");
     }
