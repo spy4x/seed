@@ -284,9 +284,26 @@ function same(row: StoredPost, wanted: StoredPost): boolean {
 }
 
 /**
+ * The id of the post a file's `slug` names, as a query fragment: the post at that slug, else the
+ * post an operator moved away from it with Change URL, whose old slug `blog_slug_redirects` keeps.
+ * Without the second, the next load would write the post again at its old address. The second
+ * matches only a post a file wrote (no `author_id`), so a new file never overwrites an
+ * operator's own post that once lived at its slug.
+ */
+function postNamed(tx: postgres.TransactionSql, slug: string) {
+  return tx`COALESCE(
+    (SELECT id FROM blog_posts WHERE slug = ${slug}),
+    (SELECT r.post_id FROM blog_slug_redirects r JOIN blog_posts p ON p.id = r.post_id
+      WHERE r.slug = ${slug} AND p.author_id IS NULL)
+  )`
+}
+
+/**
  * Writes `posts` to the blog, matched by slug, in one transaction, then queues the `blog.publish`
  * jobs they need. Originals are written before their translations, which point at them.
  *
+ * - A post is matched by its file's slug, or by the old slug an operator's Change URL left. A
+ *   renamed post keeps its new slug, so its old address still redirects to it.
  * - A post that is not there is created, with no author account and the file's author name.
  * - A post that differs from its file is changed to match it, as a new version.
  * - A post that matches its file is left as it is, so a second run writes nothing.
@@ -314,20 +331,21 @@ export async function upsertSeedPosts(
           cover_file, intro, related_feature, author_url, body_md, language, translation_of,
           status, publish_at, published_at, author_name, newsletter_list, newsletter_sent_at,
           crossposted_at
-        FROM blog_posts WHERE slug = ${post.fields.slug}
+        FROM blog_posts WHERE id = ${postNamed(tx, post.fields.slug)}
         FOR UPDATE
       `
       let translationOf: string | null = null
       if (post.translationOf !== null) {
         const [original] = await tx<Pick<BlogPostRow, `id`>[]>`
-          SELECT id FROM blog_posts WHERE slug = ${post.translationOf}
+          SELECT id FROM blog_posts WHERE id = ${postNamed(tx, post.translationOf)}
         `
         translationOf = original.id
       }
       const live = post.publishAt <= now
       const mailed = existing?.newsletterSentAt ?? null
       const wanted: StoredPost = {
-        slug: post.fields.slug,
+        // A renamed post keeps the operator's slug: its file's is its old address now.
+        slug: existing?.slug ?? post.fields.slug,
         title: post.fields.title,
         seoTitle: post.fields.seoTitle,
         description: post.fields.description,

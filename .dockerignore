@@ -86,3 +86,5 @@ e2e/*/**
 infra/envs
 infra/configs
 **/.env*
+# The Web Push private key, wherever a copy lands, with the temporary file `init` writes beside it.
+**/vapid.json*

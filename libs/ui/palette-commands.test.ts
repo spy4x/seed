@@ -249,11 +249,14 @@ describe(`the quick-create rows`, () => {
     expect([rows(``), rows(` \t `)]).toEqual([[], []])
   })
 
-  it(`offer only the group without a current group, in a read-only group, and with the notes off`, () => {
+  it(`offer only the group without a current group or in a read-only group, and no note with the notes off`, () => {
     const groupOnly = [[`New group: “${shown(`milk`)}”`, null, null]]
     expect(rows(`milk`, { currentGroup: null })).toEqual(groupOnly)
     expect(rows(`milk`, { currentGroup: { ...HOME, canWrite: false } })).toEqual(groupOnly)
-    expect(rows(`milk`, { notes: false })).toEqual(groupOnly)
+    expect(rows(`milk`, { notes: false })).toEqual([
+      [`New tag: “${shown(`milk`)}”`, `In Home`, null],
+      ...groupOnly,
+    ])
   })
 
   it(`keep the group listed offline, dimmed with why it cannot run, and the note and tag as they are`, () => {

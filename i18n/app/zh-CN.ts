@@ -1208,6 +1208,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "每增加一位成员，每年多 {price}，因此再加一位成员会让群组的费用从 {now} 变为 {next}。本期剩余时间的差额会计入下一张发票。",
   "SeatPriceConfirm.accept": "我同意每有一人加入，价格就相应提高",
+  "SeatPriceConfirm.notInApp":
+    "这个群组每增加一名成员，账单就会增加，所以无法在此应用中邀请新成员。",
   "ProfileAccount.name": "姓名",
   "ProfileAccount.notSet": "未设置",
   "ProfileAccount.editName": "编辑<hidden>姓名</hidden>",
@@ -1276,6 +1278,7 @@ export default {
   "ProfileScreen.totpDisableFailed": "无法关闭双重验证。请检查网络连接后重试。",
   "ProfileScreen.pushFailed": "无法添加这台设备。请在浏览器中允许此网站发送通知，然后重试。",
   "ProfileScreen.pushRemoveFailed": "无法移除这台设备。请检查网络连接后重试。",
+  "ProfileScreen.pushUnavailable": "暂时无法添加这台设备。请稍后重试。",
   "ProfileScreen.account": "账号",
   "ProfileScreen.accountText": "你的头像、姓名、邮箱和数据副本。",
   "ProfileScreen.security": "登录与安全",
@@ -1423,7 +1426,7 @@ export default {
   "SignInCodeScreen.confirmDescription":
     "我们会向 <email>{email}</email> 发送验证码。请在下一步输入，确认是你本人。",
   "CodeStep.sent": "我们已向 <email>{email}</email> 发送验证码。",
-  "CodeStep.invalid": "验证码共 8 位。请检查是否漏了一位。",
+  "CodeStep.invalid": "验证码共 8 位，由字母、数字、- 或 _ 组成。请检查后重试。",
   "SignInCodeScreen.guest":
     "你正在以访客身份使用应用。登录后，你在这里创建的内容会保存到这个邮箱名下。如果这个邮箱已有账号，我们会先征求你的意见。",
   "CodeStep.deadTitle": "这个验证码已失效",
@@ -1610,6 +1613,7 @@ export default {
   },
   "TagParts.deleteNone": "没有笔记使用这个标签。",
   "TagParts.deleteUnknown": "它会从所有使用它的笔记中移除，笔记本身会保留。",
+  "TagParts.deletePlain": "它会从所有使用它的地方移除。",
   "TagParts.deleteCount": {
     "other": "它会从 {count} 条笔记中移除，笔记本身会保留。",
   },
@@ -1622,6 +1626,7 @@ export default {
   "Tags.loading": "正在加载标签…",
   "Tags.empty": "还没有标签",
   "Tags.emptyHint": "给笔记加上标签，以后找起来更方便。",
+  "Tags.emptyHintPlain": "创建标签，以后找东西更方便。",
   "Tags.edit": "编辑{name}",
   "Tags.showNotes": {
     "other": "显示带有{name}标签的 {count} 条笔记",

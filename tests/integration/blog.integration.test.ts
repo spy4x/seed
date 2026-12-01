@@ -595,7 +595,23 @@ Deno.test(`blog: every writer stores the reading minutes the renderer counts, an
       { length: 240 },
       (_, i) => [`w\u00a0x`, `w\u3000x`, `w\u2003x`, `w\u200bx`][i % 4],
     ).join(` `)
-    const bodies = [``, `one`, tricky, `word `.repeat(344), `word `.repeat(2_000)]
+    // #806: Chinese and Japanese count by characters, at 450 and 650 a minute. A Chinese body of
+    // 1,350 characters and a Japanese one of 2,100 are 3 minutes, not the 1 a word count gives;
+    // the third mixes words, kana, a character beyond the BMP and the middle dot JavaScript's
+    // `\p{scx=Han}` takes, in front of the ideographic space, which counts as neither.
+    const chinese = `每个月恢复一次备份。`.repeat(135)
+    const japanese = `月に一度バックアップを復元。`.repeat(150)
+    const mixed = `${`Deno `.repeat(230)}${`かな𠀀·　`.repeat(160)}`
+    const bodies = [
+      ``,
+      `one`,
+      tricky,
+      `word `.repeat(344),
+      `word `.repeat(2_000),
+      chinese,
+      japanese,
+      mixed,
+    ]
     for (const [i, bodyMd] of bodies.entries()) {
       const id = uuidV7()
       await blog.create(id, fields(`post-${i}`, { bodyMd: `x` }), maya)
@@ -616,6 +632,7 @@ Deno.test(`blog: every writer stores the reading minutes the renderer counts, an
     }
     const minutes = Object.fromEntries(stored.map((row) => [row.slug, row.readingMinutes]))
     expect(minutes[`post-2`]).toBe(blogBodyLength(tricky).readingMinutes)
+    expect([minutes[`post-5`], minutes[`post-6`]]).toEqual([3, 3])
     for (const post of await listPublicPosts(sql, null)) {
       expect(post.readingMinutes).toBe(minutes[post.slug])
     }

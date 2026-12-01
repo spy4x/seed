@@ -18,6 +18,7 @@ import {
   OutboxDiagram,
 } from "./components/features-visuals.tsx"
 import { FeatureLoop } from "./components/feature-loop.tsx"
+import { shortcutKeys } from "./components/shortcut-keys.tsx"
 import { AdminVideoStill } from "./components/admin-video.tsx"
 import { ADMIN_TOUR_MODULES } from "./admin-modules.ts"
 import { ADMIN_VIDEO } from "./admin-video.ts"
@@ -269,7 +270,7 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
           title: t.t(`FeatureShortcuts.title`),
           lead: t.t(`FeatureShortcuts.lead`),
           facts: [
-            t.t(`FeatureShortcuts.fact1`),
+            shortcutKeys(t.t(`FeatureShortcuts.fact1`)),
             t.t(`FeatureShortcuts.fact2`),
             t.t(`FeatureShortcuts.fact3`),
             t.t(`FeatureShortcuts.fact4`),

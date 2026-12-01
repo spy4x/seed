@@ -6,6 +6,7 @@ import { isolate } from "@spy4x/preact-ui/bdi"
 import type { FeatureKey, LimitKey, PlanRefusal } from "@domain/billing"
 import { GROUP_PATHS, type Navigate } from "./progressive.tsx"
 import { useAppText } from "./i18n.ts"
+import { useSelling } from "./selling.ts"
 
 /**
  * What a refusal says, per entitlement, by key in the `app` catalog: the title when the group's name
@@ -65,6 +66,7 @@ export interface PlanRefusalNoticeProps {
 /**
  * Why the group's plan refused an action, shown where the action was. The owner gets an "Open the
  * Billing tab" link; anyone else is told to ask the owner, as only the owner can change the plan.
+ * Where the screens may not sell (`useSelling`), it gives neither and says only what the plan allows.
  * Focus moves to the notice, so a keyboard or screen reader user hears it.
  */
 export function PlanRefusalNotice(
@@ -78,8 +80,10 @@ export function PlanRefusalNotice(
   const title = groupName === undefined
     ? t.t(keys.unnamed)
     : t.t(keys.named, { group: isolate(groupName) })
+  const selling = useSelling()
+  // Where the screens may not sell, "Choose a plan" is left out, as are the button and the ask.
   const message = refusal.limit === 0
-    ? t.t(NO_PLAN_KEYS.message)
+    ? selling ? t.t(NO_PLAN_KEYS.message) : null
     : t.t(keys.message, { count: refusal.limit ?? 0 })
   return (
     <div
@@ -91,13 +95,13 @@ export function PlanRefusalNotice(
       <Notice
         tone="warning"
         title={title}
-        action={refusal.canUpgrade && (
+        action={selling && refusal.canUpgrade && (
           <Button href={GROUP_PATHS.billing(groupId)} navigate={navigate} size="sm">
             {t.t(`PlanRefusalNotice.openBilling`)}
           </Button>
         )}
       >
-        {refusal.canUpgrade ? message : (
+        {refusal.canUpgrade || !selling ? message : (
           <span data-e2e="plan-refusal-ask-owner">
             {message} {t.t(`PlanRefusalNotice.askOwner`)}
           </span>

@@ -64,6 +64,11 @@ export function ForgotPasswordScreen(
 ): JSX.Element {
   const field = useFocusOnError(error)
   const t = useAppText()
+  useEffect(() => {
+    // Typing the address comes first. After the app's route announcer, which focuses the page's
+    // heading in the same flush.
+    queueMicrotask(() => field.current?.focus())
+  }, [])
   return (
     <AuthCard
       title={t.t(`AuthScreen.forgotPassword`)}

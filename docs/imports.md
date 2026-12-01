@@ -27,6 +27,10 @@ A kind's `ImportKindView` may add two parts; the notes kind uses neither:
   belongs to: `initial`, `render({ value, onChange, disabled })` and `ready(value)`. A file chosen
   before `ready` holds is not uploaded: the picker shows "Fill in the fields above first." and
   focus moves to the form's first control. Once it holds, the upload sends the value as `options`.
+  A link from `IMPORT_PATHS.new(kind, { accountId })` opens the picker with those values filled
+  in: each key of `initial` the link names takes the link's text, and other keys are ignored
+  (`withLinkedOptions`). An option cannot be named `kind`. The link only fills the form; the
+  upload's `readOptions` still checks every value.
 - **`review`** draws the choice fields. When a check answers `reviews`, a "Check the rows" section
   under the mapper says how many rows a save writes and skips, filters them (All, To import,
   Skipped, by the review's skip) and lists them 50 at a time; "Show 50 more" moves focus to the
@@ -183,11 +187,21 @@ aggregate's table. Its rows go when the import goes; the records stay.
    - `undo(tx, ids, context)`: removes them through the aggregate's own delete.
 2. List it in `importKinds` (`libs/server/imports/registry.ts`).
 3. Put its `id`, `accept`, `maxBytes` and `maxRows` in `libs/domain` (`ImportKindLimits`, as
-   `NOTE_IMPORT_KIND`), so the server kind and the SPA's picker read the same limits. Add its case
-   and words to `importKindView` (`libs/ui/import-kinds.ts`) and a link to
-   `IMPORT_PATHS.new(id)` where its records are listed.
-4. Test its `read` with an awkward file (another encoding, a file past its limits, formula and
-   HTML cells, which stay text).
+   `NOTE_IMPORT_KIND`), so the server kind and the SPA's picker read the same limits.
+4. Add its case to `importKindView` (`libs/ui/import-kinds.ts`), with its words as catalog keys,
+   `href` (where "Go to" leads) and `removed`: the address that lists the records an undo removed,
+   and an optional `show` step before going there (the notes turn on their deleted notes).
+   Optionally add `options` and `review` ("The screens" above).
+5. A kind whose options or choices list the app's data (accounts, categories) reads it from
+   `importKindView`'s second argument, `ImportKindApp`: add the kind's optional field to that
+   interface, and fill it in `useImportKindApp` (`apps/spa/src/views/import-kind-app.ts`), which
+   may read stores and call hooks. The same goes for a step only the app can take, such as
+   `showDeletedNotes`. The import views (`apps/spa/src/views/ImportViews.tsx`) name no kind; leave
+   them as they are.
+6. Link to `IMPORT_PATHS.new(id)` where its records are listed, with the options that place knows,
+   such as `IMPORT_PATHS.new(id, { accountId })` on an account's page.
+7. Test its `read` with an awkward file (another encoding, a file past its limits, formula and
+   HTML cells, which stay text), and its view's `removed` and options in `libs/ui/imports.test.tsx`.
 
 ## The notes kind
 

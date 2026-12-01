@@ -33,6 +33,7 @@ interface CustomerRow extends postgres.Row {
 
 /** What the group held before an event, as far as deciding what changed needs. */
 interface HeldRow extends postgres.Row {
+  providerSubscriptionId: string
   planId: string | null
   status: number
   billingPeriod: number | null
@@ -62,6 +63,15 @@ const EVENT_RANK: Record<SubscriptionEvent["type"], number> = {
 const PAYING_STATUSES: readonly SubscriptionStatus[] = [
   SubscriptionStatus.Trialing,
   SubscriptionStatus.Active,
+]
+
+/**
+ * The statuses that give a group its subscription's plan: paying ones, and past due for its grace
+ * period.
+ */
+const PLAN_GRANTING_STATUSES: readonly SubscriptionStatus[] = [
+  ...PAYING_STATUSES,
+  SubscriptionStatus.PastDue,
 ]
 
 /**
@@ -194,21 +204,26 @@ export class PostgresBillingRepository implements BillingRepository {
    * earlier event stored. An event that names no group of this app is stored and ignored.
    *
    * The stored period is the one of the price the provider reports (`subscription.period`), never
-   * anything a checkout asked for. An event whose subscription bills a price no plan maps to changes
-   * nothing and is not stored (`unknown_price`): its period cannot be known, and a paid plan is never
-   * granted, kept or taken away on a price the app does not sell. Once the price is in the settings,
-   * the provider's resend of the same event applies.
+   * anything a checkout asked for. A subscription on a price no plan maps to never gets a paid plan.
+   * One that has ended or does not pay (canceled, incomplete, paused) is applied with no plan, so a
+   * group whose operator replaced the price still loses the plan its owner stopped paying for. One
+   * that would grant a plan (trialing, active, past due) is `unknown_price`: it applies like any
+   * other, except that the subscription the group holds keeps its plan and period, any other one
+   * gets none and never takes over a live one, and its id is not stored, so the provider's resend
+   * applies in full once the price is in the settings. Applying it twice changes nothing more.
    */
   async applyEvent(event: BillingEvent): Promise<BillingApplyOutcome> {
-    // Not stored, so the provider's resend applies once the price is in the settings.
-    if (isSubscriptionEvent(event) && event.subscription.planId === null) return "unknown_price"
-    return await this.sql.begin(async (transaction: postgres.TransactionSql) => {
-      const stored = await transaction`
-        INSERT INTO billing_events (id, event_type) VALUES (${event.id}, ${event.type})
-        ON CONFLICT (id) DO NOTHING
-        RETURNING id
-      `
-      if (stored.length === 0) return "duplicate"
+    const unknownPrice = isSubscriptionEvent(event) && event.subscription.planId === null &&
+      PLAN_GRANTING_STATUSES.includes(event.subscription.status)
+    const outcome = await this.sql.begin(async (transaction: postgres.TransactionSql) => {
+      if (!unknownPrice) {
+        const stored = await transaction`
+          INSERT INTO billing_events (id, event_type) VALUES (${event.id}, ${event.type})
+          ON CONFLICT (id) DO NOTHING
+          RETURNING id
+        `
+        if (stored.length === 0) return "duplicate"
+      }
       if (!isSubscriptionEvent(event)) return "ignored"
 
       const group = await findGroup(transaction, event)
@@ -218,8 +233,9 @@ export class PostgresBillingRepository implements BillingRepository {
       const rank = EVENT_RANK[event.type]
       // A different subscription than the one held takes over when it pays, whatever the held one's
       // status, or when the held one has ended. One that does not pay, such as a late failed charge
-      // or the end of an old subscription, never takes the plan of the one held.
-      const paying = PAYING_STATUSES.includes(subscription.status)
+      // or the end of an old subscription, never takes the plan of the one held. Nor does one on a
+      // price no plan maps to: the group would lose the plan the held one still pays for.
+      const paying = PAYING_STATUSES.includes(subscription.status) && !unknownPrice
       // The grace period counts from the first past-due event of this subscription: a later one
       // (Stripe's `unpaid` arrives as past due too) keeps the stored start, and any other status
       // clears it.
@@ -235,10 +251,18 @@ export class PostgresBillingRepository implements BillingRepository {
       `).length > 0
       const before = (
         await transaction<HeldRow[]>`
-          SELECT plan_id, status, billing_period, cancel_at_period_end, trial_end
+          SELECT provider_subscription_id, plan_id, status, billing_period, cancel_at_period_end,
+            trial_end
           FROM subscriptions WHERE group_id = ${group.id} FOR UPDATE
         `
       )[0]
+      // On a price no plan maps to, the subscription the group holds keeps the plan it has. Any other
+      // one, or one that has ended, gets no plan: a first subscription is still stored, so its owner
+      // cannot pay twice through a second checkout.
+      const kept = unknownPrice && before?.providerSubscriptionId === subscription.id &&
+        before.status !== SubscriptionStatus.Canceled
+      const planId = kept ? before.planId : subscription.planId
+      const period = kept ? before.billingPeriod : subscription.period ?? null
       const written = await transaction`
         INSERT INTO subscriptions (
           group_id,
@@ -258,7 +282,7 @@ export class PostgresBillingRepository implements BillingRepository {
         ) VALUES (
           ${group.id},
           ${subscription.id},
-          ${subscription.planId},
+          ${planId},
           ${subscription.status},
           ${subscription.currentPeriodEnd},
           ${subscription.cancelAtPeriodEnd},
@@ -269,7 +293,7 @@ export class PostgresBillingRepository implements BillingRepository {
           ${subscription.quantity},
           ${active},
           ${subscription.customerId},
-          ${subscription.period ?? null}
+          ${period}
         )
         ON CONFLICT (group_id) DO UPDATE SET
           provider_subscription_id = EXCLUDED.provider_subscription_id,
@@ -340,9 +364,8 @@ export class PostgresBillingRepository implements BillingRepository {
       // Only a new plan, status or billing period is news to the group's pages; a renewal that moves
       // the period's end is not. The owner pays, so the change is theirs; a deleted group still records it, so a
       // restore shows the plan the provider reported meanwhile.
-      const changed = before === undefined || before.planId !== subscription.planId ||
-        before.status !== subscription.status ||
-        before.billingPeriod !== (subscription.period ?? null)
+      const changed = before === undefined || before.planId !== planId ||
+        before.status !== subscription.status || before.billingPeriod !== period
       if (!changed) return "applied"
       await recordGroupChange(
         transaction,
@@ -355,6 +378,7 @@ export class PostgresBillingRepository implements BillingRepository {
       )
       return "applied"
     })
+    return unknownPrice ? "unknown_price" : outcome
   }
 }
 

@@ -59,8 +59,18 @@ export const API_TOKEN_PATHS = {
  * kind of record, so a product's own kind takes the same pages.
  */
 export const IMPORT_PATHS = {
-  /** The file picker for one kind, with the person's recent imports under it. */
-  new: (kind: string) => `/imports/new?kind=${encodeURIComponent(kind)}`,
+  /**
+   * The file picker for one kind, with the person's recent imports under it. `options` fill the
+   * kind's upload form (`withLinkedOptions` in `import-kinds.ts`); an option named `kind` is left
+   * out, since that key names the kind.
+   */
+  new: (kind: string, options: Record<string, string> = {}) => {
+    const search = new URLSearchParams({ kind })
+    for (const [key, value] of Object.entries(options)) {
+      if (key !== `kind`) search.set(key, value)
+    }
+    return `/imports/new?${search}`
+  },
   /** One import as it stands: reading, matching the columns, saved or undone. */
   import: (importId: string) => `/imports/${encodeURIComponent(importId)}`,
 } as const

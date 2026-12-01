@@ -156,7 +156,12 @@ provider with the product's translator.
 | Website screenshots      | `static/shots/`                           | `screenshots/capture.ts`                     |
 | The admin video          | `media/video/admin-panel.*`, `static/video/admin-panel-*` | `deno task video:admin`      |
 | The four feature loops   | `media/video/*-loop-*`, `static/video/*-loop-*` | `deno task loops` in `apps/mpa` (`screenshots/loops.ts`) |
+| The home page's demo video | `media/demo/` at the repository's root, also the README's | `deno task demo-video` |
 | README pictures          | `docs/screenshots/`                       | `docs/screenshots/record.ts`                 |
+
+Replace each of these with the product's own, or delete it with its uses. The website still starts
+without `media/demo/` or `media/video/`: their videos answer 404, and the server logs one warning
+for each missing folder (`video-files.ts`).
 
 `deno task video:admin`, run from the repository's root, records the video with
 `docs/screenshots/admin-video.ts`. It prints the files' length and sizes: write them, the date and
@@ -216,10 +221,10 @@ merge cleanly. The API then answers 404 to every note and attachment route and t
 personal-token API (`/api/v1`), which serves notes only, and refuses their operations over the
 socket and `/api/call` as unknown ones. Tags stay on: a product tags its own records without the
 notes, so `/api/groups/:groupId/tags` and the `tag.*` operations keep working (a tag's note count is
-0). The changes pull and the Telegram bot's `/notes` leave the notes out too, and the admin app's group page shows no note widgets, no Files tab and no note, tag
-or file counts ([admin-modules.md](admin-modules.md#what-an-operator-may-see)); its dashboard
+0). The changes pull and the Telegram bot's `/notes` leave the notes out too, and the admin app's group page shows no note widgets, no Files tab and no note
+or file counts, but keeps the tag count ([admin-modules.md](admin-modules.md#what-an-operator-may-see)); its dashboard
 shows no Notes card, the group list no Notes column, and the audit log's event filter offers no
-note, tag or file event. Moving a group's data moves its tags and leaves
+note or file event, but keeps the tag events. Moving a group's data moves its tags and leaves
 its notes where they are, and a new account gets no welcome note. A person's data export, a group's export
 file and spreadsheets leave the notes and attachments out but keep the tags, and a group import
 writes a file's tags and skips its notes (the worker reads `NOTES` too,
@@ -229,8 +234,11 @@ links it. The tables and migrations stay, as the catalog's do. Unset or anything
 `false` keeps the notes on.
 
 Set `SPA_NOTES=false` with it, for the app's screens: the rail, the palette and the keyboard
-shortcuts then offer no notes or tags, `/notes` and `/tags` show the not-found page, sign-in and an
-accepted invitation open the overview, and the overview shows no note widgets. A group's empty
+shortcuts then offer no notes, `/notes` shows the not-found page, sign-in and an
+accepted invitation open the overview, and the overview shows no note widgets. The tags stay:
+`/tags`, the account menu's Tags, the palette's Tags and New tag, `g t`, and the tags' device copy
+and queue, so a tag made offline is sent later; the tags page and the tag editor show no note
+counts, and a tag's delete confirmation names no notes. A group's empty
 Activity tab does not mention notes. A new account's
 first steps sit on the overview instead, with no note step and no tour stop on the notes, and "Download
 my data" names the profile and groups only. The app's billing screen shows no plan lines, but the

@@ -5,7 +5,7 @@ import { createOnlineStatus } from "@spy4x/preact-signals/online"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
 import { entitlementsOf } from "@domain/billing"
 import { canManageInvitations, type InvitationErrorCode } from "@domain/groups"
-import { SeatPriceConfirm } from "@ui/billing-screen.tsx"
+import { SeatPriceConfirm, SeatPriceNotInApp } from "@ui/billing-screen.tsx"
 import { EMPTY_INVITATION_DRAFT } from "@ui/group-invitations.tsx"
 import { InvitationNewScreen } from "@ui/invitation-new-screen.tsx"
 import { GuestRefusalDialog } from "@ui/guest-profile.tsx"
@@ -15,6 +15,7 @@ import { groupsStore } from "../state/groups.ts"
 import { invitationsStore } from "../state/invitations.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { isSpaPath } from "./spa-paths.ts"
+import { sellingOn } from "../ios-app.ts"
 
 const network = createOnlineStatus()
 
@@ -52,10 +53,15 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   const createFailure = invites.createError.value
   const current = billingStore.current.value
   const billing = current?.groupId === groupId ? current.billing : null
-  // A create refused for want of the price confirmation shows its message at the confirmation, when
-  // the confirmation is on screen; until the billing is read, it shows under the form.
-  const seatRefused = !!billing?.seatPrice &&
-    createFailure?.code === ("SEAT_PRICE_NOT_ACCEPTED" satisfies InvitationErrorCode)
+  const selling = sellingOn()
+  const seatPrice = billing?.seatPrice ?? null
+  const seatCode = createFailure?.code === ("SEAT_PRICE_NOT_ACCEPTED" satisfies InvitationErrorCode)
+  // The iOS app sells nothing, so it shows no per-member price: a per-seat group says up front that
+  // it takes no invitation in the app, and a refusal for the price shows that notice too.
+  const notInApp = !selling && (!!seatPrice || seatCode)
+  // A create refused for want of the price confirmation shows its message at the confirmation, or at
+  // the app's notice; with neither on screen, it shows at the address.
+  const seatRefused = seatCode && (notInApp || !!seatPrice)
   // The creator's own address is not verified: no field of the form can fix that, so the message
   // stands above the buttons, with the way to the profile, rather than at the invitee's address.
   const unproven = createFailure?.code === ("ADDRESS_NOT_PROVEN" satisfies InvitationErrorCode)
@@ -102,14 +108,16 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
           if (offline) return
           void invites.create()
         }}
-        seatPrice={billing?.seatPrice && (
-          <SeatPriceConfirm
-            seatPrice={billing.seatPrice}
-            checked={invites.acceptSeatPrice.value}
-            onChange={(checked) => (invites.acceptSeatPrice.value = checked)}
-            error={seatRefused ? createFailure.message : null}
-          />
-        )}
+        seatPrice={notInApp
+          ? <SeatPriceNotInApp refused={seatRefused} />
+          : seatPrice && (
+            <SeatPriceConfirm
+              seatPrice={seatPrice}
+              checked={invites.acceptSeatPrice.value}
+              onChange={(checked) => (invites.acceptSeatPrice.value = checked)}
+              error={seatRefused ? createFailure!.message : null}
+            />
+          )}
         created={created}
         onDone={() => {
           invites.closeGroup()

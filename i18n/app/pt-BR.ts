@@ -1492,6 +1492,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "Cada novo membro acrescenta {price} por ano, então mais um membro faz o grupo passar de {now} para {next}. A diferença do resto deste período vem na próxima fatura.",
   "SeatPriceConfirm.accept": "Aceito o preço maior a cada pessoa que entrar",
+  "SeatPriceConfirm.notInApp":
+    "Cada novo membro aumenta a cobrança deste grupo, então não dá para convidar ninguém por este app.",
   "ProfileAccount.name": "Nome",
   "ProfileAccount.notSet": "Não informado",
   "ProfileAccount.editName": "Editar<hidden> nome</hidden>",
@@ -1576,6 +1578,8 @@ export default {
     "Não foi possível adicionar este dispositivo. Permita notificações deste site no navegador e tente de novo.",
   "ProfileScreen.pushRemoveFailed":
     "Não foi possível remover este dispositivo. Confira sua conexão e tente de novo.",
+  "ProfileScreen.pushUnavailable":
+    "Não é possível adicionar este dispositivo agora. Tente de novo mais tarde.",
   "ProfileScreen.account": "Conta",
   "ProfileScreen.accountText": "Sua foto, nome, e-mail e uma cópia dos seus dados.",
   "ProfileScreen.security": "Acesso e segurança",
@@ -1746,7 +1750,8 @@ export default {
   "SignInCodeScreen.confirmDescription":
     "Vamos enviar um código para <email>{email}</email>. Digite-o na próxima etapa para confirmar que é você.",
   "CodeStep.sent": "Enviamos um código para <email>{email}</email>.",
-  "CodeStep.invalid": "O código tem 8 caracteres. Veja se está faltando algum.",
+  "CodeStep.invalid":
+    "Um código tem 8 caracteres: letras, números, - ou _. Confira e tente de novo.",
   "SignInCodeScreen.guest":
     "Você está usando o app como visitante. Ao entrar, o que você criou aqui fica salvo com este e-mail. Se ele já tiver uma conta, perguntamos antes.",
   "CodeStep.deadTitle": "Este código não funciona mais",
@@ -1963,6 +1968,7 @@ export default {
   },
   "TagParts.deleteNone": "Nenhuma nota tem esta etiqueta.",
   "TagParts.deleteUnknown": "Ela sai de todas as notas que a usam. As notas continuam.",
+  "TagParts.deletePlain": "Ela sai de tudo que a usa.",
   "TagParts.deleteCount": {
     "one": "Ela sai de {count} nota. A nota continua.",
     "many": "Ela sai de {count} de notas. As notas continuam.",
@@ -1977,6 +1983,7 @@ export default {
   "Tags.loading": "Carregando as etiquetas…",
   "Tags.empty": "Nenhuma etiqueta ainda",
   "Tags.emptyHint": "Coloque etiquetas nas notas para encontrá-las fácil depois.",
+  "Tags.emptyHintPlain": "Crie etiquetas para encontrar tudo fácil depois.",
   "Tags.edit": "Editar {name}",
   "Tags.showNotes": {
     "one": "Mostrar a nota com a etiqueta {name}",

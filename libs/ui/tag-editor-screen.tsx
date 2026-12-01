@@ -76,6 +76,8 @@ export interface TagEditorScreenProps {
    */
   requestDialog?: TagDialog | null
   onDialogRequested?: () => void
+  /** Whether the notes example is on (`SPA_NOTES`); left out, it is. Off, no text names notes. */
+  notes?: boolean
 }
 
 /** A dialog of the tag page's menu that the app may open: see `requestDialog`. */
@@ -380,7 +382,7 @@ function Editor(props: WithGroup): JSX.Element {
           title={
             <Isolated message={(name) => t.t(`Tags.deleteTitle`, { name })} value={tag.name} />
           }
-          message={tagDeleteMessage(t, tag.noteCount)}
+          message={tagDeleteMessage(t, tag.noteCount, props.notes !== false)}
           confirmLabel={t.t(`Tags.deleteTag`)}
           cancelLabel={t.t(`Tags.cancel`)}
           tone="danger"

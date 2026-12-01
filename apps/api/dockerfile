@@ -14,5 +14,8 @@ ARG APP_VERSION=
 ARG APP_COMMIT=
 ENV APP_VERSION=${APP_VERSION} APP_COMMIT=${APP_COMMIT}
 
-# Migrations run in compose's one-shot `migrate` service, which the API waits for.
-CMD ["sh", "-c", "if [ \"$ENV\" = \"prod\" ]; then deno task api:prod; else deno task api:dev; fi"]
+# Migrations run in compose's one-shot `migrate` service, which the API waits for. `exec` replaces
+# the shell with `deno task`, which passes `docker stop`'s SIGTERM on to the API, so it drains its
+# requests and WebSockets (apps/api/+main.ts). A shell left waiting on its child would not pass the
+# signal on; Alpine's shell happens to exec the last command itself, other shells do not promise to.
+CMD ["sh", "-c", "if [ \"$ENV\" = \"prod\" ]; then exec deno task api:prod; else exec deno task api:dev; fi"]

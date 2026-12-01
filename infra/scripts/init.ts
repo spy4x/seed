@@ -151,6 +151,11 @@ export async function writeSafely(path: string, text: string, mode?: number): Pr
   await Deno.rename(temporary, path)
 }
 
+/** Writes a file that holds secrets: a new one is readable by its owner only. */
+export function writeSecrets(path: string, text: string): Promise<void> {
+  return writeSafely(path, text, 0o600)
+}
+
 /** The project name: the flag, else the folder's name, asked first on a terminal. */
 function askProject(flag: string | undefined, yes: boolean): string {
   if (flag !== undefined) return projectSlug(flag)
@@ -293,7 +298,7 @@ if (import.meta.main) {
 
   if (current === undefined) console.log(`Created ${ENV_PATH}`)
   if (changed.length > 0) {
-    await writeSafely(ENV_PATH, text)
+    await writeSecrets(ENV_PATH, text)
     console.log(`Set ${changed.join(`, `)} in ${ENV_PATH}`)
   }
   if (current !== undefined) {
@@ -305,7 +310,7 @@ if (import.meta.main) {
   if (await readIfExists(VAPID_PATH) === undefined) {
     // The private key: readable by its owner only, as deploy.ts writes it on the server.
     const keys = JSON.stringify((await generateVapidKeyPair()).keys)
-    await writeSafely(VAPID_PATH, keys, 0o600)
+    await writeSecrets(VAPID_PATH, keys)
     console.log(`Created the web push keys in ${VAPID_PATH}`)
   }
 

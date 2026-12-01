@@ -950,6 +950,38 @@ CREATE TABLE sign_in_code_requests (
 
 CREATE INDEX idx_sign_in_code_requests_email ON sign_in_code_requests (email);
 
+-- #806: a post body's reading minutes, for `blog_posts.reading_minutes`. See migration
+-- 2026_12_18_0002_blog_reading_minutes_cjk.sql.
+CREATE FUNCTION blog_reading_minutes(body TEXT) RETURNS INT4
+LANGUAGE sql IMMUTABLE PARALLEL SAFE
+RETURN (
+    WITH cjk(pattern) AS (VALUES (
+        '[·̣̅⺀-⺙⺛-⻳⼀-⿕⿰-⿿、-〃'
+        '々-】〓-〟〡-〭〰-〵〷-〿ぁ-ゖ'
+        '゙-ヿ㆐-㆟㇀-㇥㇯-ㇿ㈠-㉇㊀-㊰'
+        '㋀-㋋㋐-㍰㍻-㍿㏠-㏾㐀-䶿一-鿿'
+        '꜀-꜇豈-舘並-龎﹅-﹆｡-ﾟ'
+        '\U00016fe2-\U00016fe3\U00016ff0-\U00016ff1\U0001aff0-\U0001aff3\U0001aff5-\U0001affb'
+        '\U0001affd-\U0001affe\U0001b000-\U0001b122\U0001b132\U0001b150-\U0001b152\U0001b155'
+        '\U0001b164-\U0001b167\U0001d360-\U0001d371\U0001f200\U0001f250-\U0001f251'
+        '\U00020000-\U0002a6df\U0002a700-\U0002b739\U0002b740-\U0002b81d\U0002b820-\U0002cea1'
+        '\U0002ceb0-\U0002ebe0\U0002ebf0-\U0002ee5d\U0002f800-\U0002fa1d\U00030000-\U0003134a\U00031350-\U000323af]'
+    ))
+    SELECT GREATEST(1, round((
+        regexp_count(
+            regexp_replace(body, pattern, ' ', 'g'),
+            '[^\t\n\v\f\r    -     　﻿]+'
+        )
+        + regexp_count(body, pattern) * 230.0 / CASE
+            WHEN body ~ ('[ぁ-ゖゝ-ゟァ-ヺヽ-ヿㇰ-ㇿ'
+                '㋐-㋾㌀-㍗ｦ-ｯｱ-ﾝ\U0001aff0-\U0001aff3'
+                '\U0001aff5-\U0001affb\U0001affd-\U0001affe\U0001b000-\U0001b122\U0001b132'
+                '\U0001b150-\U0001b152\U0001b155\U0001b164-\U0001b167\U0001f200]')
+            THEN 650 ELSE 450 END
+    ) / 230.0))::int4
+    FROM cjk
+);
+
 -- #395: the blog's posts. See migration 2026_11_30_0001_blog_posts.sql.
 CREATE TABLE blog_posts (
     id UUID PRIMARY KEY,
@@ -978,11 +1010,8 @@ CREATE TABLE blog_posts (
     language TEXT NOT NULL,
     translation_of UUID REFERENCES blog_posts(id) ON DELETE SET NULL,
     -- #416: the reading minutes of `body_md`. See 2026_12_12_0001_blog_reading_minutes.sql.
-    reading_minutes INT4 GENERATED ALWAYS AS (
-        GREATEST(1, round(regexp_count(
-            body_md, '[^\t\n\v\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+'
-        ) / 230.0))::int4
-    ) STORED,
+    -- #806: Chinese and Japanese counted by characters. See 2026_12_18_0002_blog_reading_minutes_cjk.sql.
+    reading_minutes INT4 GENERATED ALWAYS AS (blog_reading_minutes(body_md)) STORED,
     -- #730: the page the author's name links to. See 2026_12_13_0001_blog_author_url.sql.
     author_url VARCHAR(2000),
     -- #733: intro, related feature, a cover file, the Dev.to cross-post. See

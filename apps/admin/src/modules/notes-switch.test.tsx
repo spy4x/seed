@@ -1,7 +1,7 @@
 /**
  * The admin pages that name notes, wired as `app.tsx` wires them, with the API's module list on,
  * off and not read yet: the dashboard's Notes card, the group list's Notes column and the audit
- * filter's note, tag and file events. Until the list is read each page draws as with the notes on.
+ * filter's note and file events, while its tag events stay. Until the list is read each page draws as with the notes on.
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
@@ -24,10 +24,19 @@ import { dashboardModule } from "./dashboard/module.tsx"
 import { groupsModule } from "./groups/module.tsx"
 
 const window = new Window({ url: `http://admin.localhost/` })
-const own = { document: globalThis.document, window: globalThis.window }
+const own = {
+  document: globalThis.document,
+  window: globalThis.window,
+  getComputedStyle: globalThis.getComputedStyle,
+}
 
 beforeAll(() => {
-  Object.assign(globalThis, { document: window.document, window })
+  Object.assign(globalThis, {
+    document: window.document,
+    window,
+    // The group list's FilterBar measures its chip row.
+    getComputedStyle: window.getComputedStyle.bind(window),
+  })
 })
 
 afterAll(async () => {
@@ -184,10 +193,11 @@ describe(`the admin pages with the notes on, off and not known yet`, () => {
     }
   })
 
-  it(`offers no note, tag or file event in the audit filter with the notes off`, async () => {
+  it(`offers the tag events but no note or file event in the audit filter with the notes off`, async () => {
     await open(auditModule, `/audit`, OFF)
     expect(eventValues()).toContain(`activity:group.renamed`)
-    expect(eventValues().some((value) => /^activity:(note\.|tag\.|operator\.file_)/.test(value)))
+    expect(eventValues()).toContain(`activity:tag.deleted`)
+    expect(eventValues().some((value) => /^activity:(note\.|operator\.file_)/.test(value)))
       .toBe(false)
   })
 })

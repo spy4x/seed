@@ -132,7 +132,8 @@ export function ApiTokens(props: ApiTokensProps): JSX.Element {
         data-e2e="api-tokens-saved-copy"
       />
       {tokens === null
-        ? <p class="text-sm text-muted">{t.t(`ApiTokens.loading`)}</p>
+        // A failed first read has nothing to list: the error above says why, not "Loading".
+        ? error === null && <p class="text-sm text-muted">{t.t(`ApiTokens.loading`)}</p>
         : tokens.length === 0
         ? (
           <>

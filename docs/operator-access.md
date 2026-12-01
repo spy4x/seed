@@ -75,7 +75,7 @@ When port 3000 is taken, set `GRAFANA_HOST_PORT` to another `127.0.0.1:<port>`. 
 Grafana reads `GRAFANA_PASS` only on its first start, so changing the env file later does nothing.
 
 1. Give the new password to Grafana's own command. Type it, then press Ctrl+D, so it stays out of
-   the shell history:
+   the shell history. It does show on the screen while you type, so make sure nobody watches:
 
    ```sh
    deno task compose exec -T grafana grafana cli admin reset-admin-password --password-from-stdin

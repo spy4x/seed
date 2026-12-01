@@ -481,7 +481,7 @@ export default {
   "FeatureShortcuts.fact2":
     "One list per app binds the keys and fills the ? dialog, so it never shows a key that does nothing",
   "FeatureShortcuts.fact3":
-    "Single-key shortcuts can be turned off on a device; Ctrl K and Escape keep working",
+    "Single-key shortcuts can be turned off on a device; Ctrl K and Esc keep working",
   "FeatureShortcuts.fact4": "In the admin area, G then a letter opens each module",
   "FeatureShortcuts.code": "Read the shortcuts code",
   "FeaturePush.nav": "Notifications",
@@ -575,7 +575,7 @@ export default {
   "FeatureWebsite.fact3":
     "A newsletter with double opt-in, one-click unsubscribe and mails in the reader's language",
   "FeatureWebsite.fact4":
-    "A blog written in the admin panel, with posts in each language and their translations, topics, interactive figures readers can try, an RSS feed, article structured data, old links that redirect when a post's URL changes, covers in the post lists, an optional Dev.to cross-post that names the post as the original, automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn, and an IndexNow ping so search engines hear of a new or changed post at once",
+    "A blog written in the admin panel, with posts in each language and their translations, topics, interactive figures readers can try, an RSS feed, article structured data, old links that redirect when a post's URL changes, covers in the post lists, an optional Dev.to cross-post that names the post as the original, automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn, and an IndexNow ping, off until you set its key, so Bing and other search engines hear of a new or changed post at once",
   "FeatureWebsite.fact5":
     "Contact links set in the admin panel, shown in the footer and the structured data",
   "FeatureWebsite.fact6":
@@ -635,6 +635,8 @@ export default {
   "FeatureVisuals.deployCaption":
     "Shortened: the rsync and Compose output between the steps is left out.",
   "FeatureVisuals.services": "Services on the server",
+  "FeatureVisuals.serviceFiles": "Garage file store",
+  "FeatureVisuals.serviceBackups": "restic backups",
   "Loops.realtimeName": "Realtime sync",
   "Loops.realtimeTitle":
     "A note saved in the left window appears in the right window within a second, with no reload.",
@@ -1123,7 +1125,7 @@ export default {
     "Yes. Ctrl+K (⌘K on a Mac) or / opens search over pages and actions.",
   "FeaturePageShortcuts.shortcutsTypingQuestion": "Do shortcuts fire while I type?",
   "FeaturePageShortcuts.shortcutsTypingAnswer":
-    "No. Single-key shortcuts stay quiet in a field, and each device can turn them off; Ctrl+K and Escape keep working.",
+    "No. Single-key shortcuts stay quiet in a field, and each device can turn them off; Ctrl+K and Esc keep working.",
   "FeaturePageDeploy.name": "Deploy",
   "FeaturePageDeploy.title": "Deploy your SaaS, without a cloud platform bill",
   "FeaturePageDeploy.description":

@@ -121,9 +121,15 @@ Stripe charges. A checkout for a period the plan does not sell is refused with 4
 `PERIOD_NOT_OFFERED`.
 
 A webhook for a price no plan maps to, such as a price added in Stripe but not to the settings,
-changes no group's subscription. The API logs `billing event bills a price no plan maps to` with the
-event and price ids, and keeps no record of the event. Add the price to the settings, then resend
-the event from Stripe's dashboard: it applies like any other. The development provider
+never gives a group a paid plan. A canceled, incomplete or paused subscription on it applies like
+any other, puts the group on Free and is not logged. A trialing, active or past-due one applies its
+status like any other, so a failed payment starts the grace period and a payment that succeeds
+ends it, but it changes no plan. The subscription a group holds keeps its plan. Any other one gets
+none and never replaces a live subscription. A group that holds none, or only a canceled one,
+stores it with no plan, shown as Free, so its owner cannot pay twice through a second checkout. For
+these three statuses the API logs `billing event bills a price no plan maps to` with
+the event and price ids, and keeps no record of the event. Add the price to the settings, then
+resend the event from Stripe's dashboard: it applies like any other. The development provider
 always knows a yearly Pro price (`price_fake_pro_yearly`, or `STRIPE_PRICE_PRO_YEARLY`), so a signed
 event for it is read as yearly there.
 

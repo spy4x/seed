@@ -10,6 +10,7 @@
  */
 
 import { expect } from "@std/expect"
+import { IOS_APP_MARKER } from "../apps/spa/src/ios-app.ts"
 
 /** The part of a Capacitor config these tests read. */
 interface CapacitorConfig {
@@ -18,9 +19,6 @@ interface CapacitorConfig {
   server: { url: string }
   ios?: { limitsNavigationsToAppBoundDomains?: boolean; appendUserAgent?: string }
 }
-
-/** The marker the SPA looks for in the user agent to know it runs in the iOS app. */
-const IOS_MARKER = `SeedApp-iOS`
 
 const read = (path: string) => Deno.readTextFile(new URL(`../${path}`, import.meta.url))
 const config = async (app: string): Promise<CapacitorConfig> =>
@@ -59,5 +57,5 @@ Deno.test("the iOS app turns on the App-Bound Domain restriction", async () => {
 
 Deno.test("the iOS app marks its user agent, so the SPA can hide prices and checkout", async () => {
   const { ios } = await config(`ios`)
-  expect(ios?.appendUserAgent).toBe(IOS_MARKER)
+  expect(ios?.appendUserAgent).toBe(IOS_APP_MARKER)
 })

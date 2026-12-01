@@ -1657,6 +1657,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "كل عضو جديد يضيف {price} سنويًا، فعضو واحد إضافي يرفع تكلفة المجموعة من {now} إلى {next}. يُضاف الفرق عن بقية هذه الفترة إلى الفاتورة التالية.",
   "SeatPriceConfirm.accept": "أوافق على السعر الأعلى مع كل شخص ينضم",
+  "SeatPriceConfirm.notInApp":
+    "يزيد كل عضو جديد في هذه المجموعة من فاتورتها، لذا لا يمكنك دعوة أعضاء جدد من هذا التطبيق.",
   "ProfileAccount.name": "الاسم",
   "ProfileAccount.notSet": "غير محدد",
   "ProfileAccount.editName": "تعديل<hidden> الاسم</hidden>",
@@ -1727,6 +1729,7 @@ export default {
   "ProfileScreen.pushFailed":
     "تعذّرت إضافة هذا الجهاز. اسمح بإشعارات هذا الموقع في متصفحك، ثم حاول مجددًا.",
   "ProfileScreen.pushRemoveFailed": "تعذّرت إزالة هذا الجهاز. تحقّق من اتصالك وحاول مجددًا.",
+  "ProfileScreen.pushUnavailable": "تتعذّر إضافة هذا الجهاز الآن. حاول مجددًا لاحقًا.",
   "ProfileScreen.account": "الحساب",
   "ProfileScreen.accountText": "صورتك واسمك وبريدك الإلكتروني ونسخة من بياناتك.",
   "ProfileScreen.security": "تسجيل الدخول والأمان",
@@ -1906,7 +1909,8 @@ export default {
   "SignInCodeScreen.confirmDescription":
     "سنرسل رمزًا إلى <email>{email}</email>. اكتبه في الخطوة التالية لتأكيد هويتك.",
   "CodeStep.sent": "أرسلنا رمزًا إلى <email>{email}</email>.",
-  "CodeStep.invalid": "يتكوّن الرمز من 8 أحرف. تحقّق من أنه لا ينقصه حرف.",
+  "CodeStep.invalid":
+    "يتكوّن الرمز من 8 خانات: حروف لاتينية أو أرقام أو - أو _. تحقّق منه وحاول مرة أخرى.",
   "SignInCodeScreen.guest":
     "أنت تستخدم التطبيق كضيف. عند تسجيل الدخول نحفظ ما أنشأته هنا في حساب بهذا البريد. وإن كان لهذا البريد حساب بالفعل، فسنسألك أولًا.",
   "CodeStep.deadTitle": "هذا الرمز لم يعد صالحًا",
@@ -2126,6 +2130,7 @@ export default {
   },
   "TagParts.deleteNone": "لا توجد ملاحظات عليها هذا الوسم.",
   "TagParts.deleteUnknown": "سيُزال من كل ملاحظة عليها هذا الوسم، وتبقى الملاحظات.",
+  "TagParts.deletePlain": "سيُزال من كل ما عليه هذا الوسم.",
   "TagParts.deleteCount": {
     "zero": "لا توجد ملاحظات عليها هذا الوسم.",
     "one": "سيُزال من ملاحظة واحدة، وتبقى الملاحظة.",
@@ -2143,6 +2148,7 @@ export default {
   "Tags.loading": "جارٍ تحميل الوسوم…",
   "Tags.empty": "لا وسوم بعد",
   "Tags.emptyHint": "ضع وسومًا على الملاحظات ليسهل العثور عليها لاحقًا.",
+  "Tags.emptyHintPlain": "أنشئ وسومًا ليسهل العثور على ما تريد لاحقًا.",
   "Tags.edit": "تعديل {name}",
   "Tags.showNotes": {
     "zero": "لا ملاحظات عليها الوسم {name}",
