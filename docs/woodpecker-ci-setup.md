@@ -68,7 +68,8 @@ checkout are therefore commands of one step, `browser` (the reasons are in `ci-b
 step shares the CPU; `ci.yml`'s steps run at the same time in their own workflow, and may share
 the host with it.
 
-- `install` runs `deno install --frozen` once, beside `secrets` and the images, and writes the npm
+- `install` runs `deno install --frozen` once, retried twice after a failure as in the
+  Dockerfiles (every `deno install` of the pipelines does), beside `secrets` and the images, and writes the npm
   packages into the checkout's `node_modules`. `check`, `integration`, `backup-restore`,
   `alert-rules` and `runtimes` depend on it alone, so they start together when it ends and none
   waits for another. Steps that run at the same time share the checkout, so no two of them write

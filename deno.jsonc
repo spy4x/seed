@@ -389,6 +389,11 @@
       "command": "bash tests/runtimes/smoke.sh",
       "description": "The API, the worker and the website on Deno, Node and Bun, against a running Postgres and Valkey"
     },
+    // a download that stalls kept the install waiting forever; `timeout` ends it after ten minutes
+    "e2e:browser": {
+      "command": "timeout 600 deno run -A --node-modules-dir npm:playwright@1.57.0 install chromium",
+      "description": "Installs the Chromium of the pinned Playwright, or stops after ten minutes"
+    },
     "e2e:report": {
       "command": "PLAYWRIGHT_HTML_OUTPUT_DIR=./e2e/report deno run -A --node-modules-dir npm:playwright@1.57.0 show-report",
       "description": "Opens the report of the last browser test run"

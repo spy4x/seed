@@ -14,8 +14,25 @@ import { gotoApp } from "../../../e2e/fixtures/app.ts"
 import { stripeSignature, subscriptionEvent } from "../../../e2e/fixtures/billing.ts"
 import { currentStep, totpCode } from "../../../e2e/fixtures/totp.ts"
 import { signUpWithCode } from "../../../e2e/fixtures/sign-up.ts"
+import { readEnvFile } from "../../../infra/scripts/env-file.ts"
 
-export const APP = Deno.env.get("SHOTS_APP_URL") ?? "http://app.localhost"
+/**
+ * The host the development stack serves the SPA on: `DOMAIN` of the repository's env file, as
+ * Traefik routes it, or `app.localhost` (the example file's value) when the file or the value is
+ * missing.
+ */
+async function devDomain(): Promise<string> {
+  const path = new URL("../../../infra/envs/.env", import.meta.url).pathname
+  try {
+    return (await readEnvFile(path)).DOMAIN || "app.localhost"
+  } catch (error) {
+    if (error instanceof Deno.errors.NotFound) return "app.localhost"
+    throw error
+  }
+}
+
+/** The SPA the screenshots and the loops record: `SHOTS_APP_URL`, else the dev stack's host. */
+export const APP = Deno.env.get("SHOTS_APP_URL") ?? `http://${await devDomain()}`
 const MPA = new URL("..", import.meta.url).pathname
 export const MASTERS = `${MPA}screenshots/.out/masters`
 export const CACHE = `${MPA}screenshots/.out/cache`

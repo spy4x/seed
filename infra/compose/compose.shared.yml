@@ -824,6 +824,30 @@ services:
     profiles:
       - donotstart
 
+  # Development only, never started by `up`: `deno task compose` runs it when ENV=dev
+  # (compose-plan.ts). After `down` it hands all of `.volumes` to `DEV_USER`: Postgres and Valkey
+  # write it as their own users, so `git worktree remove` could not delete it. Both images take
+  # their data back at their next start, as root before they drop to their own user. Before `up`
+  # it hands over only `/volumes/garage` (Garage runs as DEV_USER in development, compose.dev.yml,
+  # and an older checkout wrote that folder as root): the stack may be running, and a running
+  # Postgres cannot read files it no longer owns.
+  volumes-owner:
+    container_name: ${PROJECT}-volumes-owner
+    image: ${PROJECT}/deno-base:${DENO_VERSION}
+    profiles:
+      - donotstart
+    user: "0:0"
+    entrypoint: [ 'chown', '-R', '${DEV_USER:-1000:1000}' ]
+    command: [ '/volumes' ]
+    volumes:
+      # Read by every data service, each with its own SELinux label, so labels are off here.
+      - ../../.volumes:/volumes
+      # Created here when missing, so Garage's own mount does not create it as root first.
+      - ../../.volumes/garage:/volumes/garage
+    security_opt:
+      - label=disable
+    network_mode: none
+
   # Applies pending migrations, then exits. The API and the worker start only after it exits with 0,
   # so a deploy never serves traffic on the old schema, and a failed migration stops `compose up`
   # (and so `deno task deploy`) instead of starting an API whose queries fail. The runner in
@@ -1022,7 +1046,10 @@ services:
       test:
         [ 'CMD', 'deno', 'run', '--allow-net=127.0.0.1', '--allow-env=HEALTHCHECK_PORT,PORT', 'apps/healthcheck.ts', '/api/health' ]
       interval: 10s
-      timeout: 5s
+      # The probe itself waits up to 5 s (HEALTHCHECK_TIMEOUT_MS), longer than the route's 2 s per
+      # check, so a slow file store answers "degraded" instead of failing; this leaves it time to
+      # start as well.
+      timeout: 10s
       retries: 30
     logging:
       driver: json-file

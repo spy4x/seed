@@ -11,7 +11,8 @@ USER 1000:1000
 
 # The bundler downloads esbuild on first use. deno.lock does not list it, so the install cannot
 # fetch it: this step does, with three attempts, so one dropped download does not fail the build.
-RUN deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts || { sleep 10; deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; } || { sleep 30; deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; }
+# This image has one stage, so the bundle it writes is deleted in the same layer.
+RUN deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts || { sleep 10; deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; } || { sleep 30; deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts; } && rm /tmp/esbuild-fetch.js
 
 # The build puts its id into asset addresses (`?__v=`), which the server sends as immutable
 # for a year. It takes the id from CI_COMMIT_SHA, else from a hash of the client build's files

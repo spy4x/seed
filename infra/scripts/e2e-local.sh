@@ -70,7 +70,7 @@
 #     default, `container`, builds and runs the image.
 #
 # Needs: Deno, a container tool, `curl`, `openssl`, and the Chromium of the pinned Playwright
-# (`deno run -A npm:playwright@1.57.0 install chromium`). `E2E_CHROMIUM` names another Chromium
+# (`deno task e2e:browser`). `E2E_CHROMIUM` names another Chromium
 # binary to use instead. `E2E_LOCAL_TIMEOUT` is the deadline of one Playwright pass in seconds
 # (1500 by default).
 #
