@@ -139,9 +139,9 @@ APP_RUNTIME=node   # or bun; deno, empty or no line keeps Deno
 - Any other value stops `deno task compose` before it starts anything.
 - The bundles are made when the image is built, so on Node or Bun a code change shows only after
   `deno task compose up -d --build`, in development too. Development with watch mode stays on Deno.
-- On Deno the worker may read and write only its image folder and run only `vips`. Node and Bun
-  have no such permission limits: there the worker is confined only by its container and its
-  non-root user.
+- On Deno the worker may write only to its image folder, read only that folder and Seed's blog
+  posts, and run only `vips`. Node and Bun have no such permission limits: there the worker is
+  confined only by its container and its non-root user.
 - The SPA and the admin app are not affected: they are static files, served the same way.
 
 To start them on a machine without containers, `deno task api:node`, `api:bun`, `worker:node`,

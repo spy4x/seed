@@ -122,7 +122,9 @@ sign-in code.
   `file_deletions`, which the worker empties.
 
 The worker needs `vips-tools`, `vips-heif` and `libheif-aom`, which `Dockerfile.base` installs.
-Compose gives it `--allow-run=vips,vipsheader`, and read and write access to `/tmp/images` only.
+On Deno, compose lets it run only `vips` and `vipsheader`, write only to `/tmp/images`, and read only
+`/tmp/images` and `libs/server/blog/seed-posts`. On Node or Bun it has no such limits
+([apps.md](apps.md#runtime)).
 
 The catalog's photos are processed this way too ([catalog.md](catalog.md)). Note attachments are
 not: they are kept and downloaded as uploaded.
