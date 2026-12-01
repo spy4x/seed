@@ -8,6 +8,7 @@
  */
 import { expect } from "@std/expect"
 import { fromFileUrl, join } from "@std/path"
+import { energyArgs, parseEnergy } from "./video-cut-lib.ts"
 
 const ROOT = fromFileUrl(new URL(`../../`, import.meta.url))
 const SECONDS = 80
@@ -15,6 +16,10 @@ const SECONDS = 80
 const PAUSE_AFTER = 39
 const PAUSE = 3
 const WORDS = 150
+
+/** Words 90–94 (48.0–50.4 s) are said again as words 95–99 (50.5–52.9 s): a retake. */
+const word = (w: number) =>
+  w === 10 ? `um` : w >= 90 && w < 100 ? `take${(w - 90) % 5}` : `word${w}`
 
 /** The fixture's whisper.cpp `--output-json-full` text; word 10 is "um". */
 function whisperJson(): string {
@@ -24,7 +29,7 @@ function whisperJson(): string {
     for (let w = s * 5; w < s * 5 + 5; w++) {
       const from = Math.round((0.5 * w + (w > PAUSE_AFTER ? PAUSE : 0)) * 1000)
       tokens.push({
-        text: ` ${w === 10 ? `um` : `word${w}`}${w % 5 === 4 ? `.` : ``}`,
+        text: ` ${word(w)}${w % 5 === 4 ? `.` : ``}`,
         offsets: { from, to: from + 400 },
       })
     }
@@ -40,18 +45,96 @@ function whisperJson(): string {
   return JSON.stringify({ transcription: segments })
 }
 
+/**
+ * Ten cuts besides the silences. Most edges fall inside a word (7.1 is inside word 14, 7.0–7.4 s)
+ * and must move into the gap next to it; the retake cuts the first try of words 90–94.
+ */
 const EDIT_LIST = {
   cuts: [
     { start: 5.0, end: 5.4, reason: `filler`, note: `um` },
-    { start: 50.0, end: 52.0, reason: `retake` },
+    { start: 7.1, end: 8.3, reason: `off-topic` },
+    { start: 10.1, end: 10.9, reason: `filler` },
+    { start: 13.35, end: 14.3, reason: `filler` },
+    { start: 16.0, end: 17.0, reason: `off-topic` },
+    { start: 30.1, end: 31.3, reason: `filler` },
+    { start: 35.0, end: 36.0, reason: `off-topic` },
+    { start: 48.0, end: 50.45, reason: `retake` },
+    { start: 60.1, end: 60.9, reason: `filler` },
+    { start: 70.0, end: 71.0, reason: `off-topic` },
   ],
   chapters: [{ start: 0, title: `Start` }, { start: 30, title: `Middle` }, {
     start: 60,
     title: `End`,
   }],
-  shorts: [{ start: 6, end: 42, title: `The short` }],
+  shorts: [{ start: 36, end: 75, title: `The short` }],
   titles: [`First title`, `Second title`, `Third title`],
   description: `A test clip.`,
+}
+
+/**
+ * The long cut's kept ranges once every edge has moved to the quietest 10 ms frame within 0.1 s of
+ * it, between words. The quiet floor between words dips at 0.445 s of every half second, so in a
+ * 0.1 s gap the frame 0.44–0.45 is quietest and the edge lands on its middle (4.945 for the cut at
+ * 5.0). In the pause and the tail the floor falls towards the next dip, so the edge lands on the
+ * last frame of its window (20.195 for the silence cut at 20.1).
+ */
+const KEEPS = [
+  [0, 4.945],
+  [5.445, 6.945],
+  [8.445, 9.945],
+  [10.945, 13.445],
+  [14.445, 15.945],
+  [16.945, 20.195],
+  [22.895, 29.945],
+  [31.445, 34.945],
+  [35.945, 47.945],
+  [50.445, 59.945],
+  [60.945, 69.945],
+  [70.945, 78.195],
+].map(([start, end]) => ({ start, end }))
+const FPS = 25
+/** Louder than this, in dBFS RMS per 10 ms, is not quiet: the levelled tone is about -14. */
+const QUIET_DB = -40
+
+/**
+ * Where each joint of `keeps` is in the output's audio. ffmpeg's concat lasts as long as the
+ * longer stream of each part, and trimmed video lasts a whole number of frames, so silence of up
+ * to one frame can follow a part's audio: a joint spans from the end of one part's audio to the
+ * start of the next part.
+ */
+function joints(keeps: { start: number; end: number }[]): { start: number; end: number }[] {
+  const found = []
+  let at = 0
+  for (const [i, k] of keeps.entries()) {
+    const audio = k.end - k.start
+    const video = (Math.ceil(k.end * FPS - 1e-6) - Math.ceil(k.start * FPS - 1e-6)) / FPS
+    const next = at + Math.max(audio, video)
+    if (i < keeps.length - 1) found.push({ start: at + audio, end: next })
+    at = next
+  }
+  return found
+}
+
+/** The loudest 10 ms frame (dBFS RMS) of `path`'s audio within 10 ms of each range. */
+async function loudestAround(
+  path: string,
+  ranges: { start: number; end: number }[],
+): Promise<number[]> {
+  const dir = await Deno.makeTempDir({ prefix: `video-cut-energy-` })
+  try {
+    const r = await run([`ffmpeg`, `-hide_banner`, ...energyArgs(path, `energy.txt`)], { cwd: dir })
+    expect(r.code).toBe(0)
+    const { times, levels } = parseEnergy(await Deno.readTextFile(join(dir, `energy.txt`)))
+    return ranges.map((range) =>
+      Math.max(
+        ...[...times.keys()].filter((f) =>
+          times[f] < range.end + 0.01 && times[f] + 0.01 > range.start - 0.01
+        ).map((f) => levels[f]),
+      )
+    )
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
 }
 
 async function run(
@@ -131,8 +214,12 @@ Deno.test("video:cut turns a recording into a levelled long cut, one Short, capt
     const out = join(dir, `cut`)
     const bin = join(dir, `bin`)
     await Deno.mkdir(bin)
-    // The tone sounds while a word is spoken (0.4 s of every 0.5 s) and not in the pause or the tail.
-    const tone = `0.1*sin(2*PI*220*t)*lt(mod(t,0.5),0.4)*not(between(t,19.9,23))*lt(t,77.9)`
+    // The tone sounds while a word is spoken (0.4 s of every 0.5 s) and not in the pause or the
+    // tail. Between words a faint floor (at most -61 dBFS) dips to nothing at 0.445 s of every
+    // half second, so each gap has one quietest frame. PCM keeps that floor exact.
+    const speaking = `lt(mod(t,0.5),0.4)*not(between(t,19.9,23))*lt(t,77.9)`
+    const floor = `0.002*sin(2*PI*1000*t)*abs(mod(t,0.5)-0.445)*(1-${speaking})`
+    const tone = `0.1*sin(2*PI*220*t)*${speaking}+${floor}`
     const fixture = await run([
       `ffmpeg`,
       `-y`,
@@ -154,7 +241,7 @@ Deno.test("video:cut turns a recording into a levelled long cut, one Short, capt
       `-pix_fmt`,
       `yuv420p`,
       `-c:a`,
-      `aac`,
+      `pcm_s16le`,
       clip,
     ]).catch((error) => ({ code: -1, out: ``, err: String(error) }))
     expect({ fixture: fixture.code, err: fixture.err }).toEqual({ fixture: 0, err: `` })
@@ -184,8 +271,33 @@ Deno.test("video:cut turns a recording into a levelled long cut, one Short, capt
     await t.step(
       `the long cut is the recording less the silences and the edit's cuts`,
       async () => {
-        // 80 s less 2.7 + 1.9 s of silence, 0.4 s filler and 2 s retake.
-        expect(Math.abs((await probe(join(out, `long.mp4`))).seconds - 73)).toBeLessThan(0.15)
+        // KEEPS add up to 63.495 s; each part lasts at least its whole video frames, 63.53 s in
+        // all (`joints`), and ffprobe measured 63.6 s.
+        expect(Math.abs((await probe(join(out, `long.mp4`))).seconds - 63.6)).toBeLessThan(0.15)
+      },
+    )
+
+    await t.step(
+      `each of the long cut's eleven joints is quiet within 10 ms, as no cut lands inside a word`,
+      async () => {
+        const around = joints(KEEPS)
+        expect(around.length).toBe(11)
+        const levels = await loudestAround(join(out, `long.mp4`), around)
+        expect({ levels, quiet: levels.every((level) => level <= QUIET_DB) }).toEqual({
+          levels,
+          quiet: true,
+        })
+      },
+    )
+
+    await t.step(
+      `the brief lists the retake, and the captions hold only its last try`,
+      async () => {
+        expect(await Deno.readTextFile(join(out, `brief.md`))).toContain(
+          `- [19] 48.0–50.4 s and [20] 50.5–52.9 s: 100% of the words match`,
+        )
+        const srt = await Deno.readTextFile(join(out, `long.srt`))
+        expect(srt.match(/\btake0\b/g)?.length).toBe(1)
       },
     )
 
@@ -194,7 +306,9 @@ Deno.test("video:cut turns a recording into a levelled long cut, one Short, capt
       async () => {
         const short = await probe(join(out, `short.mp4`))
         expect([short.width, short.height]).toEqual([1080, 1920])
-        expect(Math.abs(short.seconds - 33.3)).toBeLessThan(0.15)
+        // 36–75 s snaps to 35.945–74.945; less the three cuts inside it that is 34.5 s, and
+        // ffprobe measured 34.6 s.
+        expect(Math.abs(short.seconds - 34.6)).toBeLessThan(0.15)
         expect(
           await Array.fromAsync(Deno.readDir(out), (e) => e.name).then((n) =>
             n.filter((x) => /^short.*\.mp4$/.test(x))
@@ -230,16 +344,27 @@ Deno.test("video:cut turns a recording into a levelled long cut, one Short, capt
       expect(await Deno.readTextFile(join(out, `short.ass`))).toContain(`PlayResY: 1920`)
       const xml = await Deno.readTextFile(join(out, `demo.kdenlive`))
       const entries = [...xml.matchAll(/<entry producer="producer_v" in="(\d+)" out="(\d+)"\/>/g)]
-      // Kept: 0–5, 5.4–20.1, 22.8–50, 52–78.1 at 25 fps.
-      expect(entries.map((e) => [+e[1], +e[2]])).toEqual([[0, 124], [135, 502], [570, 1249], [
-        1300,
-        1951,
-      ]])
+      // KEEPS at 25 fps: in is round(start × 25), out is round(end × 25) − 1.
+      expect(entries.map((e) => [+e[1], +e[2]])).toEqual([
+        [0, 123],
+        [136, 173],
+        [211, 248],
+        [274, 335],
+        [361, 398],
+        [424, 504],
+        [572, 748],
+        [786, 873],
+        [899, 1198],
+        [1261, 1498],
+        [1524, 1748],
+        [1774, 1954],
+      ])
       expect(await Deno.readTextFile(join(out, `titles.md`))).toBe(
         `# Title options\n\n1. First title\n2. Second title\n3. Third title\n`,
       )
       expect(await Deno.readTextFile(join(out, `description.md`))).toBe(
-        `A test clip.\n\n0:00 Start\n0:26 Middle\n0:54 End\n`,
+        // 30 s and 60 s were cut; each chapter starts at the next kept moment, 22.2 and 47.2 s.
+        `A test clip.\n\n0:00 Start\n0:22 Middle\n0:47 End\n`,
       )
       expect(await Deno.readTextFile(join(out, `transcript.md`))).toContain(`## Middle\n\n`)
     })
@@ -255,8 +380,8 @@ Deno.test("video:cut turns a recording into a levelled long cut, one Short, capt
         expect(again.out).toContain(`transcript: reusing`)
         expect(await lines(`whisper-calls`)).toBe(1)
         expect(await lines(`claude-calls`)).toBe(1)
-        // The 2 s retake is back in.
-        expect(Math.abs((await probe(join(out, `long.mp4`))).seconds - 75)).toBeLessThan(0.15)
+        // The retake's 47.945–50.445 s, 2.5 s, is back in.
+        expect(Math.abs((await probe(join(out, `long.mp4`))).seconds - 66.1)).toBeLessThan(0.15)
       },
     )
   } finally {
