@@ -100,7 +100,8 @@ it. A part marked **open** is not met yet; its issue says what is missing.
   secret (a password hash, a token, an env value) reaches it at all, so a note cannot steer an
   agent. **Open:** the MCP server marks it ([#1299](https://github.com/spy4x/seed/issues/1299)).
 - **Files small enough to read whole.** No change adds a TypeScript file over 800 lines outside an
-  `i18n/` folder: `tests/file-size.test.ts` holds the count, and a change that splits a file lowers it.
+  `i18n/` folder: `tests/file-size.test.ts` holds the count, and a change that splits a file
+  lowers it.
 
 ## The admin panel stays in sync
 
