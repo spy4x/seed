@@ -37,13 +37,16 @@ Each step leaves files in the work folder, and a rerun picks up from them.
    (`--output-json-full`), kept as `transcript.json`. Skipped when `transcript.json` exists.
 2. **Silences.** A pause between words longer than `--min-silence` is cut, keeping 0.2 s of quiet
    on each side.
-3. **Edit list.** `brief.md` is the transcript with numbered segments and what to return. With
+3. **Edit list.** `brief.md` is the transcript with numbered segments, the retake candidates
+   (below) and what to return. With
    `edit-list.json` already in the folder, that list is used. Otherwise `claude -p` answers the
    brief (no API key: your Claude Code subscription), the raw reply is kept in `claude-reply.txt`,
    and the list is saved as `edit-list.json` only when it is valid. An invalid list stops the
    command with every problem and the range it concerns.
-4. **Render.** ffmpeg cuts the long video and one Short (1080x1920, centre crop, captions burned
-   in). Always runs, so a changed edit list renders again.
+4. **Render.** Every cut point first moves to a quiet moment (see "Clean cuts"); ffmpeg measures
+   the audio for it once and keeps the result as `energy.txt`. Then ffmpeg cuts the long video and
+   one Short (1080x1920, centre crop, captions burned in). Always runs, so a changed edit list
+   renders again.
 5. **Audio.** Both videos are levelled in two loudnorm passes to −14 LUFS with a true peak of at
    most −1 dBTP: the first measures, the second applies one linear gain, or loudnorm's dynamic
    levelling when one gain would push the peak over. loudnorm aims at −1.5 dBTP, since the AAC
@@ -51,6 +54,35 @@ Each step leaves files in the work folder, and a rerun picks up from them.
 6. **Drafts.** Titles, description and transcript for publishing (below). Claude's titles and
    description are used when the edit list has them; otherwise they are drafted from the
    transcript.
+
+## Retakes
+
+You record in one take and say a sentence again when it comes out wrong. The brief tells Claude
+that the last complete try is the one to keep, and to cut every earlier try with the reason
+`retake`. To help, the script lists retake candidates under their own heading: neighbouring
+segments (each with the next two) that share at least 60% of the shorter one's words in order,
+ignoring case and punctuation, when the shorter has three words or more. A first try that stops
+early counts, since it is the start of the next. Claude decides; the script never cuts a retake by
+itself.
+
+## Clean cuts
+
+No cut lands inside a word, and no joint clicks:
+
+- **Cut points move to quiet moments.** Every edge of a kept range, except the recording's start
+  and end, belongs to the gap between the words around it; an edge inside a word belongs to the
+  gap at that word's nearer edge. It lands on the quietest 10 ms of audio within 0.1 s of there,
+  so the 0.2 s of quiet kept around a silence stays. The search may reach into a word, but never
+  past its middle: Whisper's word times can be tens of milliseconds off, and in connected speech
+  they touch. On equally quiet moments, one inside the gap wins, then the one nearest the cut.
+  Ranges that meet merge, and kept slivers under 0.1 s are dropped. The long cut, the Short and the
+  Kdenlive project use the same moved ranges.
+- **Each kept range fades in and out over 20 ms**, so a joint never clicks.
+
+The quiet is measured in one ffmpeg pass: the RMS level of every 10 ms, about 30 MB of
+`energy.txt` per hour of recording. A file over 64 MiB (a bit over two hours) is not read. Without
+an audio stream, a failed measure or an unusable file, the command says so and snaps by word times
+alone: to the middle of the gap within 0.1 s, or where touching words meet. It never stops for it.
 
 ## The files it writes
 
@@ -63,14 +95,15 @@ Each step leaves files in the work folder, and a rerun picks up from them.
 | `description.md`              | The description, ending with the chapters as YouTube timestamps       |
 | `transcript.md`               | The cut's words under their chapter titles: raw material for the post |
 | `transcript.json`             | whisper.cpp's word times                                              |
+| `energy.txt`                  | The audio's RMS level per 10 ms, where the cuts find quiet moments    |
 | `brief.md`, `edit-list.json`  | The request for the edit list, and the list                           |
 | `claude-reply.txt`            | Claude's raw reply, when Claude was asked                             |
 
 ## Changing the cut
 
 Edit `edit-list.json` (drop a cut, move the Short, rename a chapter) and run the same command
-again. It reuses `transcript.json` and renders everything again. Delete `edit-list.json` to ask
-Claude again, or `transcript.json` to transcribe again.
+again. It reuses `transcript.json` and `energy.txt` and renders everything again. Delete
+`edit-list.json` to ask Claude again, or `transcript.json` to transcribe again.
 
 ## Without Claude
 
@@ -83,5 +116,6 @@ flag.
 
 `infra/scripts/video-cut-lib.test.ts` and `video-cut.test.ts` (the steps against fake tools) run
 in `deno task test`. `deno task video:test` runs the whole command on a generated 80 s clip with
-fake `whisper-cli` and `claude` and real ffmpeg, and measures the loudness of both outputs. It
+fake `whisper-cli` and `claude` and real ffmpeg: it measures the loudness of both outputs, checks
+that each of the long cut's eleven joints is quiet, and that a retake leaves only its last try. It
 needs ffmpeg, so CI runs it in its own `video` step, only when a pull request changes the tool.

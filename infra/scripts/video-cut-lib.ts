@@ -290,6 +290,207 @@ export function keepRanges(cuts: Range[], from: number, to: number): Range[] {
   return keeps
 }
 
+/** Kept ranges shorter than this are dropped: a one-frame sliver adds nothing. */
+export const MIN_KEEP_SECONDS = 0.1
+/** The audio energy is measured in frames this long: 160 samples at 16 kHz. */
+export const ENERGY_FRAME_SECONDS = 0.01
+/**
+ * ffmpeg writes about 82 characters per 10 ms frame, so about 30 MB an hour; this cap is a bit
+ * over two hours of recording. A larger file is not read, and the cuts snap to word times alone.
+ */
+export const MAX_ENERGY_CHARS = 64 * 1024 * 1024
+/** A cut point moves at most this far inside the gap, so the 0.2 s kept around a silence stays. */
+export const SNAP_RADIUS_SECONDS = 0.1
+/** Each side of every kept range fades in and out over this long, so a joint never clicks. */
+export const FADE_SECONDS = 0.02
+
+/** The audio's loudness per frame: start times (s) and RMS levels (dBFS, -Infinity silent). */
+export interface Energy {
+  times: Float64Array
+  levels: Float64Array
+}
+
+/**
+ * The `-af` filter that writes one RMS level per 10 ms frame of 16 kHz mono audio to `file`. It
+ * resamples itself: `-ar` would resample after the filter, and 160 samples of 48 kHz are 3.3 ms.
+ */
+export function energyFilter(file: string): string {
+  return `aresample=16000,aformat=channel_layouts=mono,asetnsamples=n=160:p=0,` +
+    `astats=metadata=1:reset=1,ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:file=${file}`
+}
+
+/** ffmpeg arguments that measure the energy of `input`'s audio into `file`, in the cwd. */
+export function energyArgs(input: string, file: string): string[] {
+  return [`-i`, input, `-vn`, `-af`, energyFilter(file), `-f`, `null`, `-`]
+}
+
+/**
+ * Reads the file `energyFilter` writes: pairs of lines `frame:40 pts:6400 pts_time:0.4` and
+ * `lavfi.astats.Overall.RMS_level=-inf`. `-inf` is silence; a pair whose level is not a number is
+ * skipped. Throws when the text is over `MAX_ENERGY_CHARS`.
+ */
+export function parseEnergy(text: string): Energy {
+  if (text.length > MAX_ENERGY_CHARS) {
+    throw new Error(
+      `The energy file is ${text.length} characters, over the ${MAX_ENERGY_CHARS} limit.`,
+    )
+  }
+  const times: number[] = []
+  const levels: number[] = []
+  const pair = /pts_time:(\S+)\s*\r?\n\s*lavfi\.astats\.Overall\.RMS_level=(\S+)/g
+  for (const [, time, level] of text.matchAll(pair)) {
+    const t = Number(time)
+    const l = level === `-inf` ? -Infinity : Number(level)
+    if (isFinite(t) && !isNaN(l)) {
+      times.push(t)
+      levels.push(l)
+    }
+  }
+  return { times: Float64Array.from(times), levels: Float64Array.from(levels) }
+}
+
+/**
+ * Where a cut at `b` should land. Its gap is the one between the words around `b`, or, when `b` is
+ * inside a word, the one at that word's nearer edge (the anchor). With energy data: the middle of
+ * the quietest whole frame within `SNAP_RADIUS_SECONDS` of the anchor and not past the middle of
+ * either word around the gap, since whisper's word times can be tens of ms off and touch in
+ * connected speech; on a tie, a frame inside the gap wins, then the one nearest `b`. Without energy
+ * data, or when no whole frame fits: the middle of the gap within the radius, or the touching
+ * point when the words touch. `words` are in time order.
+ */
+export function snapBoundary(
+  b: number,
+  words: Word[],
+  energy: Energy | undefined,
+  mediaSeconds: number,
+): number {
+  // `i` words start before `b`.
+  let low = 0
+  let high = words.length
+  while (low < high) {
+    const mid = (low + high) >> 1
+    if (words[mid].start < b) low = mid + 1
+    else high = mid
+  }
+  const i = low
+  const inside = words[i - 1] && words[i - 1].end > b ? words[i - 1] : undefined
+  // The words before and after the gap; `anchor` is the cut, or the edge of the word it is in.
+  let [before, after] = [words[i - 1], words[i]]
+  let anchor = b
+  if (inside && b - inside.start <= inside.end - b) {
+    ;[before, after] = [words[i - 2], inside]
+    anchor = inside.start
+  } else if (inside) anchor = inside.end
+  const lo = before?.end ?? 0
+  const hi = after?.start ?? mediaSeconds
+  const byWords = hi - lo <= EPSILON ? ms(anchor) : ms(
+    (Math.max(lo, anchor - SNAP_RADIUS_SECONDS) + Math.min(hi, anchor + SNAP_RADIUS_SECONDS)) / 2,
+  )
+  if (!energy) return byWords
+  const from = Math.max(before ? (before.start + before.end) / 2 : 0, anchor - SNAP_RADIUS_SECONDS)
+  const to = Math.min(
+    after ? (after.start + after.end) / 2 : mediaSeconds,
+    anchor + SNAP_RADIUS_SECONDS,
+  )
+  const { times, levels } = energy
+  low = 0
+  high = times.length
+  while (low < high) {
+    const mid = (low + high) >> 1
+    if (times[mid] < from - EPSILON) low = mid + 1
+    else high = mid
+  }
+  /** Ranks a frame: quieter first, then inside the gap, then nearer `b`. */
+  const rank = (f: number) => [
+    levels[f],
+    times[f] >= lo - EPSILON && times[f] + ENERGY_FRAME_SECONDS <= hi + EPSILON ? 0 : 1,
+    Math.abs(times[f] + ENERGY_FRAME_SECONDS / 2 - b),
+  ]
+  let best = -1
+  let bestRank: number[] = []
+  for (let f = low; f < times.length && times[f] + ENERGY_FRAME_SECONDS <= to + EPSILON; f++) {
+    const r = rank(f)
+    const k = r.findIndex((value, n) => value !== bestRank[n])
+    if (best < 0 || (k >= 0 && r[k] < bestRank[k])) {
+      best = f
+      bestRank = r
+    }
+  }
+  return best < 0 ? byWords : ms(times[best] + ENERGY_FRAME_SECONDS / 2)
+}
+
+/**
+ * The kept ranges with every boundary except the media's start and end moved by `snapBoundary`,
+ * re-merged where two met or crossed, without ranges shorter than `MIN_KEEP_SECONDS`.
+ */
+export function snapKeeps(
+  keeps: Range[],
+  words: Word[],
+  energy: Energy | undefined,
+  mediaSeconds: number,
+): Range[] {
+  const snap = (t: number) =>
+    t <= EPSILON || t >= mediaSeconds - EPSILON ? t : snapBoundary(t, words, energy, mediaSeconds)
+  const moved = keeps.map((k) => ({ start: snap(k.start), end: snap(k.end) }))
+  return mergeRanges(moved.filter((k) => k.end > k.start))
+    .filter((k) => k.end - k.start >= MIN_KEEP_SECONDS)
+}
+
+/** Neighbouring segments whose words mostly match: probably a sentence said again. */
+export interface RetakeCandidate {
+  first: Segment
+  second: Segment
+  /** Words in common, in order, as a share of the shorter segment's words. */
+  similarity: number
+}
+
+/** Words compared per segment; longer segments are compared on their first words only. */
+export const RETAKE_MAX_WORDS = 100
+const RETAKE_MIN_WORDS = 3
+const RETAKE_MIN_SIMILARITY = 0.6
+/** Each segment is compared with this many segments after it. */
+const RETAKE_REACH = 2
+
+const retakeWords = (text: string) =>
+  text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ``).split(/\s+/).filter(Boolean)
+    .slice(0, RETAKE_MAX_WORDS)
+
+/** The length of the longest common subsequence of two word lists, in one row of memory. */
+function commonWords(a: string[], b: string[]): number {
+  const row = new Array<number>(b.length + 1).fill(0)
+  for (const word of a) {
+    let diagonal = 0
+    for (let j = 1; j <= b.length; j++) {
+      const above = row[j]
+      row[j] = word === b[j - 1] ? diagonal + 1 : Math.max(row[j], row[j - 1])
+      diagonal = above
+    }
+  }
+  return row[b.length]
+}
+
+/**
+ * Pairs of segments, each with one of the next two, that share at least 60% of the shorter one's
+ * words in order (lowercased, punctuation stripped), when the shorter has three words or more. A
+ * fumbled first try that stops early is a prefix of the next and counts. At most
+ * `RETAKE_MAX_WORDS` words per segment are compared, so each pair costs at most 10,000 steps.
+ */
+export function retakeCandidates(segments: Segment[]): RetakeCandidate[] {
+  const words = segments.map((s) => retakeWords(s.text))
+  const found: RetakeCandidate[] = []
+  for (let i = 0; i < segments.length; i++) {
+    for (let j = i + 1; j <= i + RETAKE_REACH && j < segments.length; j++) {
+      const shorter = Math.min(words[i].length, words[j].length)
+      if (shorter < RETAKE_MIN_WORDS) continue
+      const similarity = commonWords(words[i], words[j]) / shorter
+      if (similarity >= RETAKE_MIN_SIMILARITY) {
+        found.push({ first: segments[i], second: segments[j], similarity })
+      }
+    }
+  }
+  return found
+}
+
 export function totalSeconds(ranges: Range[]): number {
   return ms(ranges.reduce((sum, r) => sum + (r.end - r.start), 0))
 }
@@ -587,12 +788,21 @@ ${events.join(`\n`)}
 
 /**
  * The request Claude answers with the edit list: a short instruction, the JSON shape to return,
- * and the transcript as numbered segments with their times.
+ * the retake candidates, and the transcript as numbered segments with their times.
  */
-export function editBrief(segments: Segment[], silences: Cut[], mediaSeconds: number): string {
-  const lines = segments.map((s) =>
-    `[${s.n}] ${s.start.toFixed(1)}–${s.end.toFixed(1)} s  ${s.text}`
-  )
+export function editBrief(
+  segments: Segment[],
+  silences: Cut[],
+  mediaSeconds: number,
+  retakes: RetakeCandidate[] = [],
+): string {
+  const at = (s: Segment) => `[${s.n}] ${s.start.toFixed(1)}–${s.end.toFixed(1)} s`
+  const lines = segments.map((s) => `${at(s)}  ${s.text}`)
+  const candidates = retakes.length === 0
+    ? `None found: no neighbouring segments share most of their words.`
+    : retakes.map((r) =>
+      `- ${at(r.first)} and ${at(r.second)}: ${Math.round(r.similarity * 100)}% of the words match`
+    ).join(`\n`)
   return `# Edit list request
 
 You edit a talking-head video, ${ms(mediaSeconds)} s long. Below is its transcript as numbered
@@ -600,8 +810,8 @@ segments with source times in seconds. The ${silences.length} long silences are 
 by a script; do not list them. Reply with one JSON object and nothing else.
 
 - \`cuts\`: ranges to remove, in time order, never overlapping. \`reason\` is \`filler\` (um, uh,
-  false starts), \`retake\` (the speaker repeats a line, cut the weaker take) or \`off-topic\`.
-  Cut on word boundaries and keep the edit conservative.
+  false starts), \`retake\` (an earlier try of a repeated sentence) or \`off-topic\`. Cut on word
+  boundaries and keep the edit conservative.
 - \`chapters\`: 3 to 8 marks, ordered; the first starts at 0; \`title\` is plain and specific.
 - \`shorts\`: exactly ${SHORT_COUNT} self-contained moment for a vertical clip. It is
   ${SHORT_MIN_SECONDS}–${SHORT_MAX_SECONDS} s long after the cuts, starts on a hook and ends on a
@@ -621,6 +831,15 @@ All times are source seconds, inside 0–${ms(mediaSeconds)}.
 }
 \`\`\`
 
+## Retake candidates
+
+The speaker records in one take and says a sentence again when it comes out wrong. Keep the last
+complete try and cut every earlier one, reason \`retake\`. The script found these neighbouring
+segments sharing most of their words; check each pair, since a repeat can also be on purpose, and
+look for retakes it missed.
+
+${candidates}
+
 ## Transcript
 
 ${lines.join(`\n`)}
@@ -629,13 +848,21 @@ ${lines.join(`\n`)}
 
 /**
  * An ffmpeg filter graph that keeps the given source ranges and joins them, ending in the labels
- * `[v]` (and `[a]` with audio). `videoTail` is appended to the video chain (crop, scale, captions).
+ * `[v]` (and `[a]` with audio). Each kept range's audio fades in and out over `FADE_SECONDS` (at
+ * most half its length), so a joint never clicks. `videoTail` is appended to the video chain
+ * (crop, scale, captions).
  */
 export function trimConcatGraph(keeps: Range[], hasAudio: boolean, videoTail = ``): string {
   const parts: string[] = []
   keeps.forEach((k, i) => {
     parts.push(`[0:v]trim=start=${k.start}:end=${k.end},setpts=PTS-STARTPTS[v${i}]`)
-    if (hasAudio) parts.push(`[0:a]atrim=start=${k.start}:end=${k.end},asetpts=PTS-STARTPTS[a${i}]`)
+    if (!hasAudio) return
+    const length = k.end - k.start
+    const fade = ms(Math.min(FADE_SECONDS, length / 2))
+    parts.push(
+      `[0:a]atrim=start=${k.start}:end=${k.end},asetpts=PTS-STARTPTS,afade=t=in:d=${fade},` +
+        `afade=t=out:st=${ms(length - fade)}:d=${fade}[a${i}]`,
+    )
   })
   const inputs = keeps.map((_, i) => hasAudio ? `[v${i}][a${i}]` : `[v${i}]`).join(``)
   parts.push(

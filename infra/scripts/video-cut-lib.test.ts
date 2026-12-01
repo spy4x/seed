@@ -8,20 +8,28 @@ import {
   descriptionDraft,
   editBrief,
   type EditList,
+  type Energy,
+  energyArgs,
   formatTimestamp,
   keepRanges,
   loudnessFilter,
   MAX_CUTS,
+  MAX_ENERGY_CHARS,
   MAX_REPLY_CHARS,
   MAX_WHISPER_CHARS,
   measureArgs,
   mergeRanges,
   parseArgs,
   parseClaudeReply,
+  parseEnergy,
   parseLoudnorm,
   parseProbe,
   parseWhisperJson,
+  RETAKE_MAX_WORDS,
+  retakeCandidates,
   silenceCuts,
+  snapBoundary,
+  snapKeeps,
   titleOptions,
   toAss,
   toCutTime,
@@ -378,12 +386,20 @@ Deno.test("toAss sizes the caption in pixels of the video frame and strips overr
 Deno.test("trimConcatGraph trims every kept range and joins them", () => {
   const graph = trimConcatGraph([{ start: 0, end: 2 }, { start: 5, end: 8 }], true, `crop=1:1`)
   expect(graph).toContain(`[0:v]trim=start=5:end=8,setpts=PTS-STARTPTS[v1]`)
-  expect(graph).toContain(`[0:a]atrim=start=5:end=8,asetpts=PTS-STARTPTS[a1]`)
+  expect(graph).toContain(
+    `[0:a]atrim=start=5:end=8,asetpts=PTS-STARTPTS,afade=t=in:d=0.02,afade=t=out:st=2.98:d=0.02[a1]`,
+  )
   expect(graph).toContain(`[v0][a0][v1][a1]concat=n=2:v=1:a=1[vc][a]`)
   expect(graph).toContain(`[vc]crop=1:1[v]`)
   expect(trimConcatGraph([{ start: 0, end: 2 }], false)).toContain(
     `[v0]concat=n=1:v=1:a=0[vc];\n[vc]null[v]`,
   )
+})
+
+Deno.test("trimConcatGraph fades every kept range's audio in and out, at most over half its length", () => {
+  const graph = trimConcatGraph([{ start: 0, end: 2 }, { start: 5, end: 5.03 }], true)
+  expect(graph).toContain(`afade=t=in:d=0.02,afade=t=out:st=1.98:d=0.02[a0]`)
+  expect(graph).toContain(`afade=t=in:d=0.015,afade=t=out:st=0.015:d=0.015[a1]`)
 })
 
 Deno.test("buildKdenlive writes the kept ranges as frame entries on a video and an audio track, plus guides", () => {
@@ -441,6 +457,200 @@ Deno.test("editBrief lists numbered segments, asks for one Short, titles and a d
   expect(brief).toContain(`\`titles\`: 3 title options`)
   expect(brief).toContain(`\`description\``)
   expect(brief).toContain(`one JSON object`)
+  expect(brief).toContain(`## Retake candidates`)
+  expect(brief).toContain(`None found: no neighbouring segments share most of their words.`)
+})
+
+Deno.test("editBrief says to keep the last complete try and lists each retake candidate with its times", () => {
+  const first = { n: 3, start: 10, end: 12.5, text: `This is how the cat` }
+  const second = { n: 4, start: 13, end: 16, text: `This is how the cut works.` }
+  const brief = editBrief([first, second], [], 60, [{ first, second, similarity: 0.8 }])
+  expect(brief).toContain(
+    `Keep the last\ncomplete try and cut every earlier one, reason \`retake\``,
+  )
+  expect(brief).toContain(`- [3] 10.0–12.5 s and [4] 13.0–16.0 s: 80% of the words match`)
+  expect(brief).not.toContain(`None found`)
+})
+
+const seg = (n: number, text: string) => ({ n, start: n * 10, end: n * 10 + 5, text })
+
+Deno.test("retakeCandidates finds a sentence said again, ignoring case and punctuation", () => {
+  const found = retakeCandidates([
+    seg(1, `So, here we go.`),
+    seg(2, `The cut keeps the last try.`),
+    seg(3, `the cut keeps the LAST try!`),
+  ])
+  expect(found.map((r) => [r.first.n, r.second.n, r.similarity])).toEqual([[2, 3, 1]])
+})
+
+Deno.test("retakeCandidates counts a fumbled first try that is a prefix of the next", () => {
+  const found = retakeCandidates([seg(1, `This is how`), seg(2, `This is how the cut works.`)])
+  expect(found.map((r) => [r.first.n, r.second.n, r.similarity])).toEqual([[1, 2, 1]])
+})
+
+Deno.test("retakeCandidates looks two segments ahead, not three", () => {
+  const line = `the cut keeps the last try`
+  const twoAhead = retakeCandidates([seg(1, line), seg(2, `um`), seg(3, line)])
+  expect(twoAhead.map((r) => [r.first.n, r.second.n])).toEqual([[1, 3]])
+  const threeAhead = retakeCandidates([seg(1, line), seg(2, `a`), seg(3, `b`), seg(4, line)])
+  expect(threeAhead).toEqual([])
+})
+
+Deno.test("retakeCandidates needs 60% of the shorter segment's words and at least three words", () => {
+  // 3 of 5 words in order: 60%, a candidate; 2 of 5: 40%, not one.
+  expect(retakeCandidates([seg(1, `a b c d e`), seg(2, `a x c y e`)]).length).toBe(1)
+  expect(retakeCandidates([seg(1, `a b c d e`), seg(2, `a x y z e`)]).length).toBe(0)
+  // Two words that match fully are too few to call a retake.
+  expect(retakeCandidates([seg(1, `yes, right`), seg(2, `yes, right.`)]).length).toBe(0)
+})
+
+Deno.test("retakeCandidates compares only the first 100 words of a long segment, so it stays fast", () => {
+  const words = (prefix: string, n: number) => Array.from({ length: n }, (_, i) => `${prefix}${i}`)
+  // The two segments differ in their first 100 words and match in the next 9,900.
+  const a = [...words(`a`, RETAKE_MAX_WORDS), ...words(`s`, 9_900)].join(` `)
+  const b = [...words(`b`, RETAKE_MAX_WORDS), ...words(`s`, 9_900)].join(` `)
+  const started = performance.now()
+  expect(retakeCandidates([seg(1, a), seg(2, b), seg(3, a)]).map((r) => [r.first.n, r.second.n]))
+    .toEqual([[1, 3]])
+  expect(performance.now() - started).toBeLessThan(1000)
+})
+
+const ENERGY_TEXT = `frame:0    pts:0       pts_time:0
+lavfi.astats.Overall.RMS_level=-inf
+frame:1    pts:160     pts_time:0.01
+lavfi.astats.Overall.RMS_level=-42.5
+frame:2    pts:320     pts_time:0.02
+lavfi.astats.Overall.RMS_level=nan
+frame:3    pts:480     pts_time:0.03
+lavfi.astats.Overall.RMS_level=-20
+`
+
+Deno.test("parseEnergy reads each frame's time and RMS level, -inf as silence, and skips a level that is no number", () => {
+  const energy = parseEnergy(ENERGY_TEXT)
+  expect([...energy.times]).toEqual([0, 0.01, 0.03])
+  expect([...energy.levels]).toEqual([-Infinity, -42.5, -20])
+  expect(parseEnergy(``).times.length).toBe(0)
+})
+
+Deno.test("parseEnergy refuses a file over the size limit before parsing it", () => {
+  expect(() => parseEnergy(`x`.repeat(MAX_ENERGY_CHARS + 1))).toThrow(`over the`)
+})
+
+Deno.test("energyArgs measures one RMS level per 10 ms frame of 16 kHz mono audio into a file", () => {
+  expect(energyArgs(`raw.mkv`, `energy.txt`)).toEqual([
+    `-i`,
+    `raw.mkv`,
+    `-vn`,
+    `-af`,
+    `aresample=16000,aformat=channel_layouts=mono,asetnsamples=n=160:p=0,astats=metadata=1:reset=1,ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:file=energy.txt`,
+    `-f`,
+    `null`,
+    `-`,
+  ])
+})
+
+/** Energy frames from `start`, 10 ms apart, with the given levels. */
+const frames = (start: number, levels: number[]): Energy => ({
+  times: Float64Array.from(levels, (_, i) => Math.round((start + i * 0.01) * 1000) / 1000),
+  levels: Float64Array.from(levels),
+})
+
+/** Two words, 1–2 s and 3–4 s, with a 1 s gap between them. */
+const GAP_WORDS: Word[] = [{ start: 1, end: 2, text: `one` }, { start: 3, end: 4, text: `two` }]
+
+Deno.test("snapBoundary moves a cut inside a gap to the quietest frame near it", () => {
+  // Frames 2.40–2.69; the quietest starts at 2.55, so the cut lands on its middle.
+  const levels = Array.from({ length: 30 }, (_, i) => (i === 15 ? -70 : -40))
+  expect(snapBoundary(2.5, GAP_WORDS, frames(2.4, levels), 10)).toBe(2.555)
+})
+
+Deno.test("snapBoundary breaks a tie between equally quiet frames by the one nearest the cut", () => {
+  const levels = Array.from({ length: 30 }, (_, i) => (i === 3 || i === 12 || i === 25 ? -70 : -40))
+  // Quiet frames start at 2.43, 2.52 and 2.65; 2.525 is nearest 2.5.
+  expect(snapBoundary(2.5, GAP_WORDS, frames(2.4, levels), 10)).toBe(2.525)
+})
+
+Deno.test("snapBoundary moves a cut inside a word into the gap after it when the word's end is nearer", () => {
+  const silent = frames(1.5, Array(300).fill(-50))
+  // 1.8 is inside 1–2 s, nearer its end; the frame at 2.00 is the nearest whole one in the gap.
+  expect(snapBoundary(1.8, GAP_WORDS, silent, 10)).toBe(2.005)
+})
+
+Deno.test("snapBoundary moves a cut inside a word into the gap before it when the word's start is nearer", () => {
+  const silent = frames(2.5, Array(300).fill(-50))
+  expect(snapBoundary(3.2, GAP_WORDS, silent, 10)).toBe(2.995)
+})
+
+Deno.test("snapBoundary keeps a cut between touching words at the touching point without energy data", () => {
+  const touching: Word[] = [{ start: 1, end: 2, text: `a` }, { start: 2, end: 3, text: `b` }]
+  expect(snapBoundary(2, touching, undefined, 10)).toBe(2)
+  // Inside the second word, nearer its start: the gap before it is the touching point too.
+  expect(snapBoundary(2.3, touching, undefined, 10)).toBe(2)
+})
+
+Deno.test("snapBoundary between touching words takes the quietest frame near them, trusting the audio over the word times", () => {
+  const touching: Word[] = [{ start: 1, end: 2, text: `a` }, { start: 2, end: 3, text: `b` }]
+  // Whisper says the words touch at 2.0; the audio is quietest at 2.03–2.04, inside "b".
+  const levels = Array.from({ length: 150 }, (_, i) => (i === 53 ? -70 : -30))
+  expect(snapBoundary(2, touching, frames(1.5, levels), 10)).toBe(2.035)
+  expect(snapBoundary(2.3, touching, frames(1.5, levels), 10)).toBe(2.035)
+  // It never looks past the middle of a word around the cut: with short words 1.9–2.0 and
+  // 2.0–2.06, only 1.95–2.03 is searched, so the quieter frame at 2.05 is not taken.
+  const short: Word[] = [
+    { start: 1.9, end: 2, text: `a` },
+    { start: 2, end: 2.06, text: `b` },
+    { start: 2.06, end: 3, text: `c` },
+  ]
+  const levels2 = Array.from({ length: 150 }, (_, i) => (i === 55 ? -90 : i === 46 ? -70 : -30))
+  expect(snapBoundary(2, short, frames(1.5, levels2), 10)).toBe(1.965)
+})
+
+Deno.test("snapBoundary without energy data takes the middle of the gap, within 0.1 s of the cut", () => {
+  expect(snapBoundary(2.5, GAP_WORDS, undefined, 10)).toBe(2.5)
+  // A gap narrower than the reach: its middle.
+  const narrow: Word[] = [{ start: 1, end: 2, text: `a` }, { start: 2.06, end: 3, text: `b` }]
+  expect(snapBoundary(2.01, narrow, undefined, 10)).toBe(2.03)
+  // Inside a word: the middle of the 0.1 s next to its nearer edge.
+  expect(snapBoundary(1.8, GAP_WORDS, undefined, 10)).toBe(2.05)
+})
+
+Deno.test("snapBoundary snaps by word times when the energy data has no whole frame near the cut", () => {
+  const narrow: Word[] = [{ start: 1, end: 2, text: `a` }, { start: 2.006, end: 3, text: `b` }]
+  // The energy ends at 1.5 s, before the window 1.902–2.102 around the cut.
+  expect(snapBoundary(2.002, narrow, frames(1, Array(50).fill(-90)), 10)).toBe(2.003)
+})
+
+Deno.test("snapBoundary stays within 0.1 s of a silence cut, so the quiet kept around it stays", () => {
+  // The gap's quietest frames start at 2.05 and 2.90, but only 2.10–2.30 is searched from 2.2.
+  const levels = Array.from(
+    { length: 100 },
+    (_, i) => (i === 5 || i === 90 ? -90 : i === 11 ? -60 : -40),
+  )
+  expect(snapBoundary(2.2, GAP_WORDS, frames(2, levels), 10)).toBe(2.115)
+})
+
+Deno.test("snapKeeps leaves the media's start and end alone and moves every other boundary", () => {
+  const keeps = snapKeeps(
+    [{ start: 0, end: 1.8 }, { start: 3.2, end: 10 }],
+    GAP_WORDS,
+    undefined,
+    10,
+  )
+  expect(keeps).toEqual([{ start: 0, end: 2.05 }, { start: 2.95, end: 10 }])
+})
+
+Deno.test("snapKeeps re-merges ranges whose boundaries snap past each other and drops tiny ones", () => {
+  // The cut 3.2–3.25 is inside the word "two", near its start: both sides move to 2.95 and meet.
+  expect(snapKeeps([{ start: 0, end: 3.2 }, { start: 3.25, end: 10 }], GAP_WORDS, undefined, 10))
+    .toEqual([{ start: 0, end: 10 }])
+  // A kept sliver 2.5–2.55 inside the gap stays under 0.1 s and is dropped.
+  const keeps = snapKeeps(
+    [{ start: 0, end: 1 }, { start: 2.5, end: 2.55 }, { start: 3, end: 10 }],
+    GAP_WORDS,
+    undefined,
+    10,
+  )
+  expect(keeps).toEqual([{ start: 0, end: 0.95 }, { start: 2.95, end: 10 }])
 })
 
 Deno.test("assertSlug rejects a slug that names another folder", () => {
