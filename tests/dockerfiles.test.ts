@@ -176,11 +176,27 @@ Deno.test("the Node and Bun images fetch esbuild in three attempts between the i
   }
 })
 
-Deno.test("the website's production image fetches esbuild in three attempts right before its build", async () => {
+Deno.test("the website's production image fetches esbuild in three attempts right before its build, and keeps no bundle", async () => {
+  // One stage: a file the fetch leaves in /tmp would ship in the image.
   const lines = instructions(await read(`apps/mpa/dockerfile.prod`))
   const build = lines.findIndex((line) => /^RUN\s.*\bdeno task mpa:build\b/.test(line))
   expect(build).toBeGreaterThan(0)
-  expect(lines[build - 1]).toBe(RETRIED_ESBUILD_FETCH)
+  expect(lines[build - 1]).toBe(`${RETRIED_ESBUILD_FETCH} && rm /tmp/esbuild-fetch.js`)
+})
+
+Deno.test("every deno install of the Woodpecker pipelines tries three times, like the images", async () => {
+  const commands: string[] = []
+  for await (const entry of Deno.readDir(`${ROOT}.woodpecker`)) {
+    if (!/\.yml(\.example)?$/.test(entry.name)) continue
+    const text = await read(`.woodpecker/${entry.name}`)
+    for (const line of text.split(`\n`)) {
+      const command = /^\s*-\s+(.*\bdeno (?:install|i)\b.*)$/.exec(line)?.[1]
+      if (command) commands.push(`${entry.name}: ${command}`)
+    }
+  }
+  // ci.yml's install step, at least, must be there to be checked.
+  expect(commands.some((line) => line.startsWith(`ci.yml: `))).toBe(true)
+  expect(commands.filter((line) => !line.endsWith(`: ${RETRIED_INSTALL.slice(4)}`))).toEqual([])
 })
 
 /** The install of the base image and the Node and Bun images: a dropped download gets two more attempts. */
