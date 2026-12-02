@@ -84,6 +84,24 @@ describe("the SPA's runtime configuration", () => {
     }
   })
 
+  it("reads the sign-up mode as invite only for the text invite, as the API reads SIGN_UP", async () => {
+    for (
+      const [value, signUp] of [
+        [`"invite"`, `invite`],
+        [`"INVITE"`, `open`],
+        [`" invite"`, `open`],
+        [`"open"`, `open`],
+        [`""`, `open`],
+        [`"junk"`, `open`],
+        [`true`, `open`],
+      ]
+    ) {
+      const config = await loadRuntimeConfig(serving(`{"env":"prod","signUp":${value}}`).fetcher)
+      expect(config).toEqual({ env: "prod", signUp })
+    }
+    expect(await loadRuntimeConfig(serving(`{}`).fetcher)).toEqual({})
+  })
+
   it("reads the module switches, written as booleans or as the container's text", async () => {
     const asBooleans = await loadRuntimeConfig(serving(`{"realtime":false,"offline":true}`).fetcher)
     const asText = await loadRuntimeConfig(serving(`{"realtime":"false","offline":"true"}`).fetcher)

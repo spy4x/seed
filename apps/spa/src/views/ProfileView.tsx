@@ -49,6 +49,7 @@ import {
   authPasswordSetSchema,
   emailToVerify,
   hasPasswordAddress,
+  NAME_MAX_LENGTH,
   OAUTH_NOTICE_PARAM,
   oauthNotice,
   UserMFAStatus,
@@ -88,6 +89,8 @@ const NO_EMAIL_VALUES: EmailValues = { code: "", email: "", password: "" }
 const NO_EMAIL_MESSAGES: EmailMessages = { verify: null, send: null, change: null }
 const NO_DELETE_ERRORS: AccountDeleteErrors = { form: null }
 const CODE_MISSING = `ProfileView.codeMissing`
+/** Shown under a refused first or last name: empty, too long or holding a hidden character. */
+const NAME_INVALID = `ProfileView.nameInvalid`
 
 /** Adding a passkey needs the server: the card says so while the device is offline. */
 const network = createOnlineStatus()
@@ -358,7 +361,11 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const submitProfile = async () => {
     setProfileError(null)
     const { firstName, lastName } = values
-    if (!fieldsPass(refusedFields(userProfileBaseSchema, { firstName, lastName }))) return
+    const refused = refusedFields(userProfileBaseSchema, { firstName, lastName })
+    // The schema's message is English; each refused name gets the translated one instead.
+    const nameInvalid = t.t(NAME_INVALID, { max: NAME_MAX_LENGTH })
+    if (refused) { for (const field of Object.keys(refused)) refused[field] = nameInvalid }
+    if (!fieldsPass(refused)) return
     setBusyProfile(true)
     const result = await profileStore.saveProfile(values.firstName, values.lastName)
     setBusyProfile(false)

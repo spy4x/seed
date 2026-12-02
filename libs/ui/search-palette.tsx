@@ -166,6 +166,11 @@ export interface PaletteRecord {
   aliases?: readonly string[]
   /** The page a pick opens, as a page command does. */
   href: string
+  /**
+   * Why the record cannot be opened now, such as "Needs a connection": the row is dimmed with this
+   * reason and a pick does nothing, as for a command that needs the server.
+   */
+  disabledReason?: string
 }
 
 /**
@@ -491,6 +496,7 @@ function recordRows(sources: readonly PaletteRecordSource[], query: string): Pal
         detail: entry.detail,
         group: source.heading,
         choice: { kind: "page", href: entry.href },
+        disabledReason: entry.disabledReason,
       }))
   )
 }

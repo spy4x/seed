@@ -35,6 +35,19 @@ Deno.test("deno task compose up creates the proxy network and builds the base im
   expect(plan.command).toEqual([...FILES, "up", "-d"])
 })
 
+Deno.test("deno task compose hands .volumes over around up and down in development only", () => {
+  const own = [...FILES, "run", "--rm", "--no-deps", "volumes-owner"]
+  // Before `up` the stack may be running, so only Garage's folder: a running Postgres that loses
+  // its files refuses every new connection.
+  expect(planCompose({ ENV: "dev" }, ["up", "-d"], ENV_FILE).ownVolumes).toEqual([
+    ...own,
+    "/volumes/garage",
+  ])
+  expect(planCompose({ ENV: "dev" }, ["down"], ENV_FILE).ownVolumes).toEqual(own)
+  expect(planCompose({ ENV: "dev" }, ["ps"], ENV_FILE).ownVolumes).toBeUndefined()
+  expect(planCompose({ ENV: "prod" }, ["down"], ENV_FILE).ownVolumes).toBeUndefined()
+})
+
 Deno.test("deno task compose build builds the base image first and leaves the network alone", () => {
   const plan = planCompose({ ENV: "dev" }, ["build"], ENV_FILE)
   expect(plan.ensureProxyNetwork).toBe(false)

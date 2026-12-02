@@ -1837,6 +1837,7 @@ export default {
     "other": "بانتظار Telegram… يعمل الرمز مرة واحدة، لمدة {count} دقيقة.",
   },
   "ProfileView.codeMissing": "أدخل الرمز من تطبيق المصادقة",
+  "ProfileView.nameInvalid": "استخدم من 1 إلى {max} حرفًا في سطر واحد، دون أحرف مخفية.",
   "ProfileView.telegramLinked": "تم ربط Telegram",
   "ProfileView.telegramLinkedBody": "تصلك إشعاراتك الآن على Telegram.",
   "ProfileView.switched": "سجّلت الدخول إلى حسابك",
@@ -2161,6 +2162,7 @@ export default {
   "Tags.actions": "إجراءات {name}",
   "Tags.editTag": "تعديل الوسم",
   "Tags.deleteTag": "حذف الوسم",
+  "Tags.deleting": "جارٍ الحذف…",
   "Tags.deleteTitle": "حذف الوسم «{name}»؟",
   "Tags.cancel": "إلغاء",
   "TagToasts.deletedTitle": "حُذف الوسم",
@@ -2346,6 +2348,10 @@ export default {
   "AuthScreen.invitedSignIn": "سجّل الدخول لترى الدعوة وتنضم.",
   "AuthScreen.invitedSignUp":
     "أنشئ حسابًا لترى الدعوة وتنضم. لديك حساب بالفعل؟ سجّل الدخول بدلًا من ذلك.",
+  "AuthScreen.inviteOnlyTitle": "تحتاج إلى دعوة",
+  "AuthScreen.inviteOnly":
+    "إنشاء حساب على هذا الخادم متاح بدعوة فقط. اطلب من أحد الأعضاء أن يرسل لك رابط دعوة.",
+  "AuthScreen.signIn": "تسجيل الدخول",
   "AuthScreen.loginOrUsername": "البريد الإلكتروني أو اسم المستخدم",
   "AuthScreen.email": "البريد الإلكتروني",
   "AuthScreen.signInTitle": "مرحبًا بعودتك",

@@ -174,11 +174,13 @@ export function createInvitationsStore(
   /** Creates an invitation from the draft and keeps its link to show this once. */
   async function create(): Promise<boolean> {
     const id = groupId.value
-    if (id === null || creating.value) return false
+    const { role, expiresInDays, maxUses, email, sendEmail } = draft.value
+    // An emptied number field: the form's own check refuses the submit, and the API would read a
+    // `null` as its default, so nothing is sent.
+    if (id === null || creating.value || expiresInDays === null || maxUses === null) return false
     creating.value = true
     createError.value = null
     created.value = null
-    const { role, expiresInDays, maxUses, email, sendEmail } = draft.value
     const result = await call<{ token: string; mailSent: boolean }>("POST", groupPath(id), {
       role,
       expiresInDays,

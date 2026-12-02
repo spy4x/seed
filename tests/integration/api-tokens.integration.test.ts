@@ -614,11 +614,14 @@ Deno.test("wrong passwords at a token create count on the account's lock, which 
         retryAfter: null,
       })
     }
-    expect(await create(PASSWORD)).toEqual({
+    // The lock runs 60 seconds from the sixth guess, so a slow runner can read 59 here.
+    const locked = await create(PASSWORD)
+    expect({ status: locked.status, code: locked.code }).toEqual({
       status: 429,
       code: "PASSWORD_LOCKED",
-      retryAfter: "60",
     })
+    expect(Number(locked.retryAfter)).toBeGreaterThanOrEqual(1)
+    expect(Number(locked.retryAfter)).toBeLessThanOrEqual(60)
     expect(await sql`SELECT 1 FROM api_tokens`).toEqual([])
   })
 })

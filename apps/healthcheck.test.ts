@@ -9,8 +9,11 @@ class Exited extends Error {
   }
 }
 
-/** Runs the check against a fake loopback service that answers `status`; records what it reached. */
-async function check(args: string[], status: number) {
+/**
+ * Runs the check against a fake loopback service that answers `status` after `delayMs`; records
+ * what it reached.
+ */
+async function check(args: string[], status: number, delayMs = 0) {
   const reached: string[] = []
   const env = new Map([["HEALTHCHECK_PORT", "8000"]])
   let code: number | undefined
@@ -25,7 +28,9 @@ async function check(args: string[], status: number) {
       fetcher: {
         fetch: (url) => {
           reached.push(`GET ${url}`)
-          return Promise.resolve(new Response(null, { status }))
+          return new Promise((resolve) =>
+            setTimeout(() => resolve(new Response(null, { status })), delayMs)
+          )
         },
       },
       exit: (exitCode) => {
@@ -51,6 +56,15 @@ Deno.test("the healthcheck reports a service unhealthy when its path does not an
   expect(await check(["/api/health"], 503)).toEqual({
     reached: ["GET http://127.0.0.1:8000/api/health"],
     code: 1,
+  })
+})
+
+Deno.test("the healthcheck stays healthy when the API answers after its 2 s per-check deadline", async () => {
+  // The health route gives the file store two seconds, then answers 200 "degraded"; that answer
+  // arrives just after two seconds and must still count.
+  expect(await check(["/api/health"], 200, 2100)).toEqual({
+    reached: ["GET http://127.0.0.1:8000/api/health"],
+    code: 0,
   })
 })
 

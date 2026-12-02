@@ -26,6 +26,7 @@ import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { languages } from "../i18n.ts"
 import { apiFetch } from "./api.ts"
+import { asUser } from "./realtime-call.ts"
 import { PendingSecondFactor, sessionState, SessionUser, signOutChosen } from "./session.ts"
 
 const SIGN_OUT_OWED = "auth:sign-out-owed"
@@ -38,7 +39,7 @@ const browserFlags = browserStorage()
 
 let flagStorage: KeyValueStore | undefined
 
-/** Where the "sign-out owed" flag lives. Tests pass their own; `undefined` means the browser's. */
+/** Where the owed sign-out is kept. Tests pass their own; `undefined` means the browser's. */
 export function useFlagStorage(storage: KeyValueStore | undefined): void {
   flagStorage = storage
 }
@@ -47,29 +48,67 @@ function flags(): KeyValueStore {
   return flagStorage ?? browserFlags
 }
 
-function setSignOutOwed(owed: boolean): void {
-  if (owed) flags().setItem(SIGN_OUT_OWED, "1")
-  else flags().removeItem(SIGN_OUT_OWED)
+/**
+ * Records a sign-out the server has not accepted, as `{"userId":5}`: it names the user it signs
+ * out, so the server refuses it once the cookie belongs to someone else. With no user (the
+ * second-factor step) it is the unnamed `"1"`, the form a page older than this one wrote.
+ */
+function oweSignOut(userId: number | undefined): void {
+  flags().setItem(SIGN_OUT_OWED, userId === undefined ? "1" : JSON.stringify({ userId }))
 }
 
-function isSignOutOwed(): boolean {
-  return flags().getItem(SIGN_OUT_OWED) === "1"
+function forgetOwedSignOut(): void {
+  flags().removeItem(SIGN_OUT_OWED)
 }
 
 /**
- * Ends the server's session if an earlier sign-out could not reach it. The flag is cleared only
- * when the server answers with success; while it is unreachable or failing, the flag stays.
- * Resolves whether it is settled.
+ * The sign-out owed to the server: `undefined` when none is, and `userId: undefined` when it names
+ * nobody. A stored value of any other shape is still owed, unnamed: dropping it would leave the
+ * session of a real offline sign-out alive on the server.
  */
-export async function settleOwedSignOut(): Promise<boolean> {
-  if (!isSignOutOwed()) return true
+function owedSignOut(): { userId: number | undefined } | undefined {
+  const stored = flags().getItem(SIGN_OUT_OWED)
+  if (stored === null) return undefined
   try {
-    const result = await apiFetch<ApiSuccessResponse>("/api/auth/sign-out", { method: "POST" })
-    if (!result.ok) return false
-    setSignOutOwed(false)
-    return true
+    const value: unknown = JSON.parse(stored)
+    const userId = typeof value === "object" && value !== null && "userId" in value
+      ? value.userId
+      : undefined
+    return { userId: Number.isSafeInteger(userId) ? userId as number : undefined }
+  } catch (_notJson) {
+    return { userId: undefined }
+  }
+}
+
+/**
+ * How {@link settleOwedSignOut} ended: nothing was owed; the server ended the session; the server
+ * refused it because the session now belongs to another user, so nothing was ended and nothing is
+ * owed any more; or it is still owed, the server being unreachable or failing.
+ */
+export type OwedSignOutOutcome = "none" | "ended" | "refused" | "kept"
+
+/**
+ * Ends the server's session if an earlier sign-out could not reach it, naming the user it was made
+ * for (`requireBoundUser` refuses it with 401 when the session is someone else's). The flag is
+ * cleared when the server ends the session or refuses it that way; while the server is
+ * unreachable or failing, the flag stays.
+ */
+export async function settleOwedSignOut(): Promise<OwedSignOutOutcome> {
+  const owed = owedSignOut()
+  if (!owed) return "none"
+  try {
+    // Named explicitly: at a start nobody is signed in on the page, and the `online` event also
+    // runs in a tab still showing a user, whose id must not replace this one (`apiAsUser`).
+    const headers = owed.userId === undefined ? undefined : asUser(owed.userId)
+    const result = await apiFetch<ApiSuccessResponse>("/api/auth/sign-out", {
+      method: "POST",
+      headers,
+    })
+    if (!result.ok && result.status !== 401) return "kept"
+    forgetOwedSignOut()
+    return result.ok ? "ended" : "refused"
   } catch (_unreachable) {
-    return false
+    return "kept"
   }
 }
 
@@ -83,9 +122,10 @@ export async function bootstrapSession(
   recall?: () => SessionUser | null,
 ): Promise<void> {
   // A sign-out made offline is finished first, and the person stays signed out, even while the
-  // server is still out of reach (`recall` is not used then).
-  if (isSignOutOwed()) {
-    await settleOwedSignOut()
+  // server is still out of reach (`recall` is not used then). When the server refused it because
+  // another user signed in since (a provider sign-in's redirect), that user's start goes on.
+  const owed = await settleOwedSignOut()
+  if (owed !== "none" && owed !== "refused") {
     signOutChosen.value = true
     sessionState.value = {
       ...sessionState.value,
@@ -138,7 +178,7 @@ async function handleAuthResponse(
     return { ok: false, mfaRequired: false, error: result.error.message }
   }
   const mfaRequired = result.status === 202
-  setSignOutOwed(false)
+  forgetOwedSignOut()
   sessionState.value = {
     ...sessionState.value,
     user: mfaRequired ? null : result.data as User,
@@ -217,15 +257,17 @@ export async function signInWithPasskey(
 
 /**
  * Answers "Create a new account" after a provider sign-in nobody here was known by: the server
- * creates the account the provider vouched for and signs it in.
+ * creates the account the provider vouched for and signs it in. `invitation` is the token of the
+ * invitation link the person came from (`invitationTokenOf`): the account joins its group.
  */
-export async function confirmProviderSignUp(): Promise<{
+export async function confirmProviderSignUp(invitation: string | null = null): Promise<{
   ok: boolean
   mfaRequired: boolean
   error?: string
 }> {
   const result = await apiFetch<SessionUser | PendingSecondFactor>("/api/auth/sign-up/confirm", {
     method: "POST",
+    ...(invitation === null ? {} : { body: JSON.stringify({ invitation }) }),
   })
   return handleAuthResponse(result)
 }
@@ -239,17 +281,27 @@ export type SignUpStepAnswer =
   /** Refused with a message to show; `offline` when the request never left the browser. */
   | { ok: false; expired?: false; error?: string; offline?: boolean }
 
+/**
+ * The `invitation` field of a sign-up's body, or none without a token: an `invite` server needs it
+ * to make the account, an `open` one ignores it.
+ */
+function invitationField(invitation: string | null): { invitation?: string } {
+  return invitation === null ? {} : { invitation }
+}
+
 /** The answer of a call that never reached the API, such as with the network off. */
 const UNREACHED: SignUpStepAnswer = { ok: false, offline: true }
 
 /**
  * Starts a sign-up with an address and a password. The API answers the same for every address and
  * mails a code to it; nobody is signed in yet. The code step (`verifySignUp`) comes next.
+ * `invitation` is the token of the invitation link the person came from, as on every sign-up.
  */
 export async function signUp(
   email: string,
   password: string,
   honeypot: string,
+  invitation: string | null = null,
 ): Promise<SignUpStepAnswer> {
   try {
     const result = await apiFetch<ApiSuccessResponse>("/api/auth/password/sign-up", {
@@ -260,6 +312,7 @@ export async function signUp(
         password,
         language: languages.translator.peek().language,
         [HONEYPOT_FIELD_NAME]: honeypot,
+        ...invitationField(invitation),
       }),
     })
     return result.ok ? { ok: true } : { ok: false, error: result.error.message }
@@ -292,13 +345,17 @@ export type SignUpVerifyAnswer =
 /**
  * Enters the code of the waiting sign-up. The right one for a free address creates the account and
  * signs it in, as sign-in does; for an address an account uses it creates nothing and says so.
+ * `invitation` is the token of the invitation link the person came from, as on every sign-up.
  */
-export async function verifySignUp(code: string): Promise<SignUpVerifyAnswer> {
+export async function verifySignUp(
+  code: string,
+  invitation: string | null = null,
+): Promise<SignUpVerifyAnswer> {
   let result
   try {
     result = await apiFetch<SessionUser | SignUpAccountExistsResponse | SignUpGuestTakenResponse>(
       "/api/auth/password/sign-up/verify",
-      { method: "POST", body: JSON.stringify({ code }) },
+      { method: "POST", body: JSON.stringify({ code, ...invitationField(invitation) }) },
     )
   } catch (_unreachable) {
     return UNREACHED
@@ -436,13 +493,19 @@ export type SignInCodeVerifyAnswer =
   | { ok: false; guestTaken: true }
   | Exclude<CodeStepAnswer, { ok: true }>
 
-/** Spends the sign-in code: signs in, or signs up when no account uses its address. */
-export async function verifySignInCode(code: string): Promise<SignInCodeVerifyAnswer> {
+/**
+ * Spends the sign-in code: signs in, or signs up when no account uses its address. `invitation` is
+ * the token of the invitation link the person came from, which such a sign-up joins.
+ */
+export async function verifySignInCode(
+  code: string,
+  invitation: string | null = null,
+): Promise<SignInCodeVerifyAnswer> {
   let result
   try {
     result = await apiFetch<SignInCodeAnswer | SignUpGuestTakenResponse>(
       `/api/auth/code/verify`,
-      { method: `POST`, body: JSON.stringify({ code }) },
+      { method: `POST`, body: JSON.stringify({ code, ...invitationField(invitation) }) },
     )
   } catch (_unreachable) {
     return { ok: false, offline: true }
@@ -453,7 +516,7 @@ export async function verifySignInCode(code: string): Promise<SignInCodeVerifyAn
       : { ok: false, error: ownMessage(result) }
   }
   if (`guestTaken` in result.data) return { ok: false, guestTaken: true }
-  setSignOutOwed(false)
+  forgetOwedSignOut()
   return { ok: true, answer: result.data }
 }
 
@@ -562,17 +625,20 @@ async function dropPushSubscription(): Promise<void> {
 
 export async function signOut(): Promise<void> {
   void dropPushSubscription()
+  // Read before the page forgets its user: the owed sign-out names it.
+  const userId = sessionState.value.user?.id
   try {
     const result = await apiFetch<ApiSuccessResponse>("/api/auth/sign-out", { method: "POST" })
     // An error answer (a proxy's 502 during a deploy) has not ended the session either. A 401 is
     // different: the cookie is now another user's (or nobody's), so this page has no session to
     // end, and owing the sign-out would end the other user's session at the next start.
-    setSignOutOwed(!result.ok && result.status !== 401)
+    if (!result.ok && result.status !== 401) oweSignOut(userId)
+    else forgetOwedSignOut()
   } catch (_unreachable) {
     // Offline: the page still signs out, and the sign-out is owed to the server. It is sent at
     // the next start and when the browser comes back online; until then the server's session
     // stays valid, so nobody else may be shown as this person.
-    setSignOutOwed(true)
+    oweSignOut(userId)
   }
   signOutChosen.value = true
   sessionState.value = {
@@ -590,7 +656,7 @@ export async function checkTotp(otp: string): Promise<{ ok: boolean; error?: str
   if (!result.ok) {
     return { ok: false, error: result.error.message }
   }
-  setSignOutOwed(false)
+  forgetOwedSignOut()
   sessionState.value = {
     ...sessionState.value,
     user: result.data,

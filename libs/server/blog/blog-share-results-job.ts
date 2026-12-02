@@ -101,6 +101,7 @@ const REDDIT_HOSTS = new Set([`reddit.com`, `www.reddit.com`, `old.reddit.com`, 
 /** A host name with a dot and a letter-only top level: no IP address, no single-label name. */
 const PUBLIC_HOST = /^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/
 const MASTODON_ACCOUNT = /^@?[A-Za-z0-9_]+@([a-z0-9.-]+)$/i
+const BLUESKY_DID = /^did:[a-z]+:[A-Za-z0-9._:%-]+$/
 
 /** `input` as a plain `https` link on the default port, without a user name, or `undefined`. */
 function httpsLink(input: string): URL | undefined {
@@ -165,17 +166,20 @@ export function shareTarget(
         : wrong(`a Mastodon status (https://${instance}/@you/123)`)
     }
     case `bluesky`: {
-      const [profile, did, post, rkey] = parts
+      const [profile, account, post, rkey] = parts
+      const shape = `a Bluesky post (https://bsky.app/profile/name.bsky.social/post/…)`
       if (link.hostname !== `bsky.app` || profile !== `profile` || post !== `post`) {
-        return wrong(`a Bluesky post (https://bsky.app/profile/did:plc:…/post/…)`)
+        return wrong(shape)
       }
-      if (parts.length !== 4 || !/^[A-Za-z0-9._:~-]{1,512}$/.test(rkey)) {
-        return wrong(`a Bluesky post (https://bsky.app/profile/did:plc:…/post/…)`)
-      }
-      // A handle would need a lookup the reader does not do; the copy Seed posts names the did.
-      return /^did:[a-z]+:[A-Za-z0-9._:%-]+$/.test(decodeURIComponent(did))
-        ? { kind, uri: `at://${decodeURIComponent(did)}/app.bsky.feed.post/${rkey}` }
-        : wrong(`a Bluesky post link that names the account's did:, not its handle`)
+      if (parts.length !== 4 || !/^[A-Za-z0-9._:~-]{1,512}$/.test(rkey)) return wrong(shape)
+      // The reader resolves a handle to its did itself, on the public AppView only.
+      const author = decodeURIComponent(account)
+      const handle = author.toLowerCase()
+      return BLUESKY_DID.test(author)
+        ? { kind, uri: `at://${author}/app.bsky.feed.post/${rkey}` }
+        : PUBLIC_HOST.test(handle)
+        ? { kind, uri: `at://${handle}/app.bsky.feed.post/${rkey}` }
+        : wrong(shape)
     }
     case `hashnode`:
       return PUBLIC_HOST.test(link.hostname) && parts.length === 1 &&
