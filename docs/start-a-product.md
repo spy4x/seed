@@ -127,9 +127,9 @@ taking their fixes.
 `apps/mpa/docs-site.test.ts` and `tests/dockerignore.test.ts` check each listed guide: its import,
 its pointer line and its lines in both deploy lists.
 
-**The newsletter keys** are `NewsletterPage.lead`, `NewsletterPage.subscribeDescription`,
-`HomeNewsletter.lead` and `NewsletterOff.lead`. Replace the Releases on GitHub button too. Their
-uses in `subscribers.tsx` and `routes/index.tsx` are marked.
+**The newsletter keys** are `NewsletterPage.lead`, `NewsletterPage.subscribeDescription` and
+`NewsletterOff.lead`. Replace the Releases on GitHub button too. Their uses in `subscribers.tsx`
+are marked.
 
 **A website frame of its own.** A product that replaces `SiteFrame` keeps Seed's newsletter
 confirm and unsubscribe pages, the ones a mailed link opens, without copying their token flow.

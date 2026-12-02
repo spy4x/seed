@@ -241,14 +241,6 @@ export default {
   "HomeFeatures.websiteText":
     "Ce site : rendu côté serveur, fonctionnel sans JavaScript, en neuf langues, avec des tarifs tirés de votre catalogue de forfaits, des pages légales et une newsletter à double confirmation.",
   "HomeFeatures.all": "Toutes les fonctionnalités, avec captures d’écran et état",
-  "HomeSpeed.eyebrow": "Rapide d’emblée",
-  "HomeSpeed.title": "Pas d’écran de chargement entre deux clics",
-  "HomeSpeed.text":
-    "La plupart des applications web redemandent au serveur après chaque clic, et vous attendez. Une fois une application Seed ouverte, un écran déjà visité s’ouvre tout de suite à partir de la copie sur votre appareil, et la recherche et les filtres de la liste des notes répondent pendant que vous tapez. La copie la plus récente du serveur remplace celle de l’appareil un instant plus tard, en arrière-plan.",
-  "HomeSpeed.demo": "Essayez : cliquez dans la démo",
-  "HomeSpeed.how": "Comment ça marche",
-  "HomeServer.eyebrow": "Tourne sur un seul serveur que vous louez",
-  "HomeServer.title": "Un serveur, un <code>docker compose</code>, aucune facture surprise.",
   "HomeServer.text":
     "Seed tourne sur n’importe quel serveur Linux que vous louez. Compose démarre l’API, le worker, l’application web, Postgres, Valkey et Traefik avec des certificats automatiques. Les métriques et les logs partent vers VictoriaMetrics et VictoriaLogs, avec Grafana par-dessus, et un conteneur de sauvegarde enregistre chaque jour une copie chiffrée de la base de données. Plusieurs produits peuvent partager un même serveur. Rien n’est facturé à la requête : un pic de trafic ne vous coûte rien de plus.",
   "HomeServer.skip":
@@ -276,10 +268,6 @@ export default {
   "HomeWho.about": "À propos de moi",
   "HomeWho.upwork": "Profil Upwork",
   "HomeWho.issues": "Issues GitHub",
-  "HomeNewsletter.title": "Recevez un e-mail court quand {site} a du nouveau",
-  "HomeNewsletter.lead":
-    "Ce qui est sorti, ce qui a cassé, ce que j’ai appris en le construisant. Aucun autre e-mail, et un désabonnement en un clic.",
-  "HomeNewsletter.hint": "Vous confirmerez d’abord par e-mail.",
   "HomeFaq.eyebrow": "Questions",
   "HomeFaq.title": "Avant de commencer",
   "Pricing.title": "Tarifs de Seed : un starter SaaS gratuit sous licence MIT",

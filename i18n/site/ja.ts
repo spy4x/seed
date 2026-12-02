@@ -238,14 +238,6 @@ export default {
   "HomeFeatures.websiteText":
     "このサイトのことです。サーバーでレンダリングされ、JavaScriptがオフでも動き、9言語に対応。プランカタログから作られる料金ページ、法務ページ、ダブルオプトインのニュースレターも備えています。",
   "HomeFeatures.all": "すべての機能（スクリーンショットと対応状況付き）",
-  "HomeSpeed.eyebrow": "最初から速い",
-  "HomeSpeed.title": "クリックごとのローディング表示はありません",
-  "HomeSpeed.text":
-    "多くのWebアプリはクリックのたびにサーバーへ問い合わせ直すので、そのたびに待たされます。Seedのアプリは一度開いてしまえば、すでに見た画面はデバイス上のコピーからすぐに開き、メモ一覧の検索と絞り込みは入力するそばから結果が出ます。サーバーの最新の内容は、少し後にバックグラウンドでデバイスのコピーと置き換わります。",
-  "HomeSpeed.demo": "デモを触って試す",
-  "HomeSpeed.how": "仕組みを見る",
-  "HomeServer.eyebrow": "借りたサーバー1台で動く",
-  "HomeServer.title": "サーバー1台、<code>docker compose</code>ひとつ。想定外の請求なし。",
   "HomeServer.text":
     "Seedは、借りたLinuxサーバーならどこでも動きます。ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。複数のプロダクトで1台のサーバーを共有することもできます。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
   "HomeServer.skip":
@@ -273,10 +265,6 @@ export default {
   "HomeWho.about": "自己紹介",
   "HomeWho.upwork": "Upworkのプロフィール",
   "HomeWho.issues": "GitHubのissue",
-  "HomeNewsletter.title": "{site}の最新情報を短いメールで受け取る",
-  "HomeNewsletter.lead":
-    "リリースした機能、壊れたもの、開発で学んだこと。それ以外のメールは送らず、購読解除もワンクリックです。",
-  "HomeNewsletter.hint": "最初にメールで確認していただきます。",
   "HomeFaq.eyebrow": "よくある質問",
   "HomeFaq.title": "始める前に",
   "Pricing.title": "Seedの料金：無料でMITライセンスのSaaSスターター",

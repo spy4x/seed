@@ -216,14 +216,6 @@ export default {
   "HomeFeatures.websiteText":
     "就是本站：服务端渲染，关闭 JavaScript 也能正常使用，支持九种语言，价格来自你的套餐目录，还有法律页面和双重确认订阅的邮件简报。",
   "HomeFeatures.all": "全部功能，附截图和状态",
-  "HomeSpeed.eyebrow": "天生就快",
-  "HomeSpeed.title": "点击之间不再转圈等待",
-  "HomeSpeed.text":
-    "大多数 Web 应用每次点击都要重新问一遍服务器，你只能等着。基于 Seed 的应用一旦打开，你访问过的页面会立即从设备上的副本打开，笔记列表的搜索和筛选也随输随出。片刻之后，服务器的最新副本会在后台替换设备上的副本。",
-  "HomeSpeed.demo": "试试看：在演示里随便点点",
-  "HomeSpeed.how": "了解原理",
-  "HomeServer.eyebrow": "运行在你租用的一台服务器上",
-  "HomeServer.title": "一台服务器，一条 <code>docker compose</code>，没有意外账单。",
   "HomeServer.text":
     "Seed 可以运行在你租用的任何 Linux 服务器上。Compose 会启动 API、Worker、Web 应用、Postgres、Valkey，以及自动签发证书的 Traefik。指标和日志进入 VictoriaMetrics 和 VictoriaLogs，再用 Grafana 查看；备份容器每天保存一份加密的数据库副本。多个产品可以共用一台服务器。没有任何按请求计费的服务，所以流量突增也不会让你多花一分钱。",
   "HomeServer.skip":
@@ -250,9 +242,6 @@ export default {
   "HomeWho.about": "关于我",
   "HomeWho.upwork": "Upwork 主页",
   "HomeWho.issues": "GitHub issues",
-  "HomeNewsletter.title": "{site} 有新动态时，收到一封简短的邮件",
-  "HomeNewsletter.lead": "上线了什么、出了什么问题、开发中学到了什么。不发其他邮件，一键即可退订。",
-  "HomeNewsletter.hint": "你需要先通过邮件确认。",
   "HomeFaq.eyebrow": "常见问题",
   "HomeFaq.title": "开始之前",
   "Pricing.title": "Seed 价格：免费、MIT 许可的 SaaS 启动模板",

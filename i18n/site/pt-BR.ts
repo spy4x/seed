@@ -237,14 +237,6 @@ export default {
   "HomeFeatures.websiteText":
     "Este site: renderizado no servidor, funciona com o JavaScript desligado, em nove idiomas, com preços vindos do seu catálogo de planos, páginas legais e uma newsletter com confirmação por e-mail.",
   "HomeFeatures.all": "Todos os recursos, com capturas de tela e status",
-  "HomeSpeed.eyebrow": "Rápido de fábrica",
-  "HomeSpeed.title": "Nada de “carregando” entre um clique e outro",
-  "HomeSpeed.text":
-    "A maioria dos apps web consulta o servidor de novo a cada clique, e você espera. Com um app feito com Seed já aberto, uma tela que você já visitou abre na hora a partir da cópia no seu dispositivo, e a busca e os filtros da lista de notas respondem enquanto você digita. A cópia mais recente do servidor substitui a do dispositivo um instante depois, em segundo plano.",
-  "HomeSpeed.demo": "Experimente: navegue pela demo",
-  "HomeSpeed.how": "Como funciona",
-  "HomeServer.eyebrow": "Roda num servidor que você aluga",
-  "HomeServer.title": "Um servidor, um <code>docker compose</code>, nenhuma conta surpresa.",
   "HomeServer.text":
     "O Seed roda em qualquer servidor Linux que você alugar. O Compose sobe a API, o worker, o app web, o Postgres, o Valkey e o Traefik com certificados automáticos. Métricas e logs vão para o VictoriaMetrics e o VictoriaLogs, com o Grafana por cima, e um contêiner de backup salva uma cópia criptografada do banco todo dia. Vários produtos podem dividir o mesmo servidor. Nada é cobrado por requisição, então um pico de acessos não custa nada a mais.",
   "HomeServer.skip":
@@ -272,10 +264,6 @@ export default {
   "HomeWho.about": "Sobre mim",
   "HomeWho.upwork": "Perfil no Upwork",
   "HomeWho.issues": "Issues no GitHub",
-  "HomeNewsletter.title": "Receba um e-mail curto quando {site} tiver novidades",
-  "HomeNewsletter.lead":
-    "O que saiu, o que quebrou e o que aprendi construindo. Nenhum outro e-mail, e você sai com um clique.",
-  "HomeNewsletter.hint": "Antes, você confirma por e-mail.",
   "HomeFaq.eyebrow": "Perguntas",
   "HomeFaq.title": "Antes de começar",
   "Pricing.title": "Preço do Seed: um starter kit de SaaS gratuito, com licença MIT",

@@ -38,9 +38,9 @@ const CATALOGS: Record<string, Catalog> = {
   "zh-CN": siteZhCn,
 }
 
-/** The components whose words the newsletter's pages, the home band and the footer form show. */
+/** The components whose words the newsletter's pages and the footer form show. */
 const NEWSLETTER_KEYS =
-  /^(NewsletterPage|NewsletterOff|NewsletterForm|HomeNewsletter|FooterNewsletter|SubscribeForm|SubscribeFailure|SubscriptionConfirm|Unsubscribe)\./
+  /^(NewsletterPage|NewsletterOff|NewsletterForm|FooterNewsletter|SubscribeForm|SubscribeFailure|SubscriptionConfirm|Unsubscribe)\./
 
 const config = {
   apiUrl: "http://api:8000",
@@ -109,10 +109,12 @@ describe("the newsletter under another product's name", () => {
     expect(page).toMatch(new RegExp(`<h1\\b[^>]*>The ${SITE_NAME} newsletter</h1>`))
   })
 
-  it("fills the product's name into the home page's newsletter band", async () => {
+  it("fills the product's name into the footer's newsletter line on the home page", async () => {
     const page = await html("/")
 
-    const title = page.match(/<h2\b[^>]*id="newsletter-title"[^>]*>([\s\S]*?)<\/h2>/)?.[1]
-    expect(text(title ?? "")).toBe(`Get a short email when ${SITE_NAME} has news`)
+    const news = page.match(/<section\b[^>]*aria-labelledby="footer-news"[^>]*>[\s\S]*?<\/p>/)?.[0]
+    expect(text(news ?? "")).toContain(
+      siteTranslator(`en`).t(`FooterNewsletter.lead`, { site: SITE_NAME }),
+    )
   })
 })

@@ -29,6 +29,8 @@ export interface FeatureSectionProps {
   more?: { href: string; language?: string }
   /** The picture or code window beside the text. Without one, the facts spread over two columns. */
   visual?: ComponentChildren
+  /** More of the section under the text and the picture, across the section's full width. */
+  below?: ComponentChildren
   /** Puts the picture on the left from `xl`, so neighbouring sections alternate. */
   flip?: boolean
 }
@@ -40,7 +42,8 @@ export interface FeatureSectionProps {
  * the block, and every other link in it sits above that layer so it stays clickable.
  */
 export function FeatureSection(
-  { id, title, lead, facts, notYet = [], code, more, visual, flip = false }: FeatureSectionProps,
+  { id, title, lead, facts, notYet = [], code, more, visual, below, flip = false }:
+    FeatureSectionProps,
 ): JSX.Element {
   const { t } = useSite()
   const headingId = `${id}-title`
@@ -98,6 +101,7 @@ export function FeatureSection(
           {visual}
         </div>
       )}
+      {below && <div class={`min-w-0 ${side ? "xl:col-span-2 xl:order-3" : ""}`}>{below}</div>}
     </section>
   )
 }
@@ -153,8 +157,8 @@ export interface FeatureTierProps {
   eyebrow: string
   title: string
   lead: ComponentChildren
-  /** The tier's one-line status: what works today and what limits it. */
-  status: ComponentChildren
+  /** The tier's one-line status: what works today and what limits it. Left out, no status line. */
+  status?: ComponentChildren
   /** More of the status line after "Works today", such as a part still in progress. */
   statusMore?: ComponentChildren
   /** The tier's feature sections. Left out, the tier is its heading block alone. */
@@ -185,11 +189,13 @@ export function FeatureTier(
           {title}
         </h2>
         <p class="max-w-2xl text-lg text-muted text-pretty">{lead}</p>
-        <p class="flex max-w-2xl flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <StatusMark status="ready" label={t.t(`HomeStatus.works`)} class="font-medium" />
-          <span class="text-muted text-pretty">{status}</span>
-          {statusMore}
-        </p>
+        {status !== undefined && (
+          <p class="flex max-w-2xl flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+            <StatusMark status="ready" label={t.t(`HomeStatus.works`)} class="font-medium" />
+            <span class="text-muted text-pretty">{status}</span>
+            {statusMore}
+          </p>
+        )}
       </div>
       {children !== undefined && <div class="flex flex-col gap-12 lg:gap-16">{children}</div>}
     </section>

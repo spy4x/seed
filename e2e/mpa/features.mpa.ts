@@ -108,7 +108,7 @@ const LOOPS = [
   [`realtime`, `/features/realtime`, `Realtime sync`],
   [`offline`, `/features/offline`, `Offline editing`],
   [`shortcuts`, `/features/shortcuts`, `Keyboard shortcuts`],
-  [`speed`, `/`, `Instant screens`],
+  [`speed`, `/features`, `Instant screens`],
 ] as const
 
 for (const [loop, path, name] of LOOPS) {
@@ -157,8 +157,8 @@ test.describe(`a screenshot's lightbox`, () => {
   test(`zooms the page's screenshots but never a feature loop's poster`, async ({ page }) => {
     await page.goto(`/features`)
     await expect(page.getByRole(`button`, { name: /^Zoom: / }).first()).toBeVisible()
-    // /features shows the loop of each feature page; the speed loop lives on the home page only.
-    for (const [loop] of LOOPS.filter(([, path]) => path.startsWith(`/features/`))) {
+    // /features shows every loop: each feature page's, and the speed loop in its `fast` section.
+    for (const [loop] of LOOPS) {
       const figure = page.locator(`[data-e2e=loop-${loop}]`)
       await expect(figure.locator(`img`).first()).toBeAttached()
       // Once the clip is live the poster is hidden from the accessibility tree, so the zoom marks
