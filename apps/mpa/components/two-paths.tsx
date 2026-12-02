@@ -133,7 +133,7 @@ function HaveMeBuildIt(): JSX.Element {
           </li>
         ))}
       </ul>
-      <div class="mt-auto">
+      <div class="mt-auto flex flex-col sm:flex-row">
         <Button
           href={href(`/for-founders`)}
           variant="secondary"
