@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import type postgres from "postgres"
+import postgres from "postgres"
 import { PlanError } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import {
@@ -15,9 +15,15 @@ import {
 } from "@domain/attachments"
 import { NoteError } from "@domain/notes"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { buildPostgresOptions } from "@spy4x/server/db/postgres"
+import { requireDbConnection } from "@spy4x/server/db/testing"
 import { PostgresAttachmentRepository } from "@server/attachments/postgres-attachment-repository.ts"
 import { cleanUpAttachments } from "@server/attachments/cleanup.ts"
-import { countPendingUploads, uploadsInLastHour } from "@server/files/upload-ledger.ts"
+import {
+  countPendingUploads,
+  reserveUpload,
+  uploadsInLastHour,
+} from "@server/files/upload-ledger.ts"
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import type { FileStore } from "@server/files/files.ts"
@@ -328,6 +334,38 @@ Deno.test("note attachments against Postgres", async (t) => {
           files: 7,
           bytes: 14 * MiB,
         })
+      },
+    )
+
+    await t.step(
+      "a sign sent while every connection's pipeline is full is kept, and leaves no transaction open",
+      async () => {
+        const { upload, editor } = await setUp(sql)
+        // Two connections, both open: postgres.js pipelines up to 100 queries on each, so the 201st
+        // query lands on a connection whose pipeline is full.
+        const busy = postgres({
+          ...buildPostgresOptions(requireDbConnection()),
+          database: sql.options.database,
+          max: 2,
+          onnotice: () => {},
+        })
+        try {
+          await Promise.all([busy`SELECT 1`, busy`SELECT 1`])
+          const queued = Array.from({ length: 200 }, () => busy`SELECT 1`.execute())
+          const reserved = reserveUpload(busy, {
+            ...upload(editor),
+            recordKind: noteAttachmentKind.name,
+          }, ATTACHMENT_UPLOAD_BUDGET)
+          await Promise.all(queued)
+          expect(await reserved).toBe(null)
+          const [open] = await sql<{ count: number }[]>`
+            SELECT count(*)::int AS count FROM pg_stat_activity
+            WHERE datname = ${sql.options.database} AND state LIKE 'idle in transaction%'
+          `
+          expect(open.count).toBe(0)
+        } finally {
+          await busy.end({ timeout: 5 })
+        }
       },
     )
 

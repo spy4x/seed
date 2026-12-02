@@ -63,7 +63,7 @@ export async function reserveUpload(
   upload: LedgerUpload,
   budget: AttachmentUploadBudget,
 ): Promise<UploadRefusal | null> {
-  return await sql.begin(async (tx: postgres.TransactionSql) => {
+  return await onOwnConnection(sql, async (tx) => {
     await tx`SELECT 1 FROM users WHERE id = ${upload.userId} FOR NO KEY UPDATE`
     if (await countPendingUploads(tx, upload.userId) >= ATTACHMENT_PENDING_MAX) {
       return `UPLOADS_PENDING` as const
@@ -82,6 +82,33 @@ export async function reserveUpload(
     `
     return null
   })
+}
+
+/**
+ * Runs `body` in a transaction on a connection reserved for it. postgres.js 3's `sql.begin` sends
+ * its `BEGIN` behind other queries on a busy connection, and when that connection's pipeline is
+ * full it never reserves it: the `BEGIN` is refused with `UNSAFE_TRANSACTION`, and the connection
+ * goes back to the pool inside the open transaction. A burst of signs fills the pipeline
+ * (spy4x/seed#1003). `sql.reserve` waits for an idle connection instead. postgres.js 4 fixes it.
+ */
+async function onOwnConnection<T>(
+  sql: postgres.Sql,
+  body: (tx: postgres.Sql) => Promise<T>,
+): Promise<T> {
+  const reserved = await sql.reserve()
+  try {
+    await reserved`BEGIN`
+    try {
+      const result = await body(reserved)
+      await reserved`COMMIT`
+      return result
+    } catch (error) {
+      await reserved`ROLLBACK`
+      throw error
+    }
+  } finally {
+    reserved.release()
+  }
 }
 
 /**

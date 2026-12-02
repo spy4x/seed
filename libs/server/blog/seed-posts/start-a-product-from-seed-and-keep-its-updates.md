@@ -27,7 +27,7 @@ any other.
 The problem it solves: "Use this template" gives you a copy with a fresh history. Git does not know
 your product and Seed are related, so `git merge` from Seed is no help. Without a plan, every
 security fix in Seed becomes a manual port, and after a year nobody does it. I am rebuilding my
-own finance tracker, [Financy](https://github.com/spy4x/financy), on Seed this way, so I need this
+own finance tracker, [Pursekin](https://github.com/spy4x/pursekin), on Seed this way, so I need this
 to work too.
 
 ## Step 1: record where you started

@@ -1427,6 +1427,29 @@ describe("InviteForm", () => {
     expect(create.calls).toHaveLength(1)
   })
 
+  it("keeps a cleared number field empty rather than 0, and creates nothing until it is filled", async () => {
+    const drafts = spy<[InvitationDraft]>()
+    const create = spy<[]>()
+    await mount(<InviteForm {...defaults} onDraftChange={drafts.fn} onCreate={create.fn} />)
+    await type("[data-e2e=invitation-uses]", "")
+    await type("[data-e2e=invitation-days]", "")
+    expect(drafts.calls).toEqual([
+      [{ ...EMPTY_INVITATION_DRAFT, maxUses: null }],
+      [{ ...EMPTY_INVITATION_DRAFT, expiresInDays: null }],
+    ])
+    const cleared = { ...EMPTY_INVITATION_DRAFT, maxUses: null, expiresInDays: null }
+    await rerender(<InviteForm {...defaults} draft={cleared} onCreate={create.fn} />)
+    const uses = find<HTMLInputElement>("[data-e2e=invitation-uses]")
+    const days = find<HTMLInputElement>("[data-e2e=invitation-days]")
+    expect([uses.value, days.value]).toEqual(["", ""])
+    expect([uses.validity.valueMissing, days.validity.valueMissing]).toEqual([true, true])
+    await act(async () => {
+      uses.closest("form")!.requestSubmit()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(create.calls).toEqual([])
+  })
+
   it("offers to mail the link only once an address is typed", async () => {
     await mount(<InviteForm {...defaults} />)
     expect(has("[data-e2e=invitation-send-email]")).toBe(false)

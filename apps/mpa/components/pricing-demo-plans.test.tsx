@@ -9,7 +9,7 @@ import { TEST_PLANS } from "../../../libs/domain/billing/test-plans.ts"
 
 const t = siteTranslator(`en`)
 
-/** The test catalog with Pro sold yearly too, at $40 against $4 a month, as Financy sells it. */
+/** The test catalog with Pro sold yearly too, at $40 against $4 a month, as Pursekin sells it. */
 const YEARLY = TEST_PLANS.map((plan) =>
   plan.id === PRO_PLAN_ID ? { ...plan, amount: 400, yearlyAmount: 4000, currency: `USD` } : plan
 )

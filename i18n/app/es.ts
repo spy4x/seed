@@ -1698,6 +1698,8 @@ export default {
     "other": "Esperando a Telegram… El código sirve una sola vez, durante {count} minutos.",
   },
   "ProfileView.codeMissing": "Escribe el código de tu app de autenticación",
+  "ProfileView.nameInvalid":
+    "Usa de 1 a {max} caracteres en una sola línea, sin caracteres ocultos.",
   "ProfileView.telegramLinked": "Telegram vinculado",
   "ProfileView.telegramLinkedBody": "Ahora tus notificaciones llegan a Telegram.",
   "ProfileView.switched": "Iniciaste sesión en tu cuenta",
@@ -2007,6 +2009,7 @@ export default {
   "Tags.actions": "Acciones para {name}",
   "Tags.editTag": "Editar etiqueta",
   "Tags.deleteTag": "Eliminar etiqueta",
+  "Tags.deleting": "Eliminando…",
   "Tags.deleteTitle": "¿Eliminar la etiqueta «{name}»?",
   "Tags.cancel": "Cancelar",
   "TagToasts.deletedTitle": "Etiqueta eliminada",
@@ -2173,6 +2176,10 @@ export default {
   "AuthScreen.invitedSignIn": "Inicia sesión para ver la invitación y unirte.",
   "AuthScreen.invitedSignUp":
     "Crea una cuenta para ver la invitación y unirte. ¿Ya tienes una? Inicia sesión.",
+  "AuthScreen.inviteOnlyTitle": "Necesitas una invitación",
+  "AuthScreen.inviteOnly":
+    "En este servidor solo puedes registrarte con una invitación. Pide a un miembro que te envíe un enlace de invitación.",
+  "AuthScreen.signIn": "Iniciar sesión",
   "AuthScreen.loginOrUsername": "Correo electrónico o nombre de usuario",
   "AuthScreen.email": "Correo electrónico",
   "AuthScreen.signInTitle": "Hola de nuevo",

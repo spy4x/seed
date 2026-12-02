@@ -1036,6 +1036,22 @@ describe("SearchPalette records", () => {
     expect(picked).toEqual([{ kind: "page", href: "/accounts/a2" }])
   })
 
+  it("dims a record that cannot be opened now with its reason, and opens nothing on a pick", async () => {
+    const car = { id: "c1", label: "Update value of Car", href: "/assets/c1/value" }
+    const { picked } = await mount({
+      records: [accounts([{ ...car, disabledReason: "Needs a connection" }])],
+    })
+    await open()
+    await type("update car")
+    const row = [...document.querySelectorAll("[role=option]")]
+      .find((candidate) => text(candidate).startsWith("Update value of Car"))!
+    expect([text(row), row.getAttribute("aria-disabled")])
+      .toEqual(["Update value of Car | Needs a connection", "true"])
+
+    await pick("Update value of Car")
+    expect(picked).toEqual([])
+  })
+
   it("lists no records for the empty query, nor for punctuation alone", async () => {
     await mount({ records: [accounts()] })
     await open()

@@ -243,7 +243,7 @@ describe("moving all of a group's data over REST", () => {
   })
 
   it("hands the mover a cap the product adds to the target group's plan", async () => {
-    // A product's own limit key, such as Financy's cap on money accounts, reaches its movable
+    // A product's own limit key, such as Pursekin's cap on money accounts, reaches its movable
     // aggregate without an edit to the gate, the handler or the mover.
     const limits = { ...TEST_FREE_PLAN.entitlements.limits, maxAccounts: 2 }
     const free = { ...TEST_FREE_PLAN, entitlements: { ...TEST_FREE_PLAN.entitlements, limits } }

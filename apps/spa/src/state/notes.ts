@@ -230,11 +230,14 @@ export function createNotesStore(dependencies: NotesDependencies) {
     const forGroup = groupId.value
     if (!forGroup) return Promise.resolve()
     loading.value = true
-    inFlight = readAll(forGroup).finally(() => {
+    const read = readAll(forGroup).finally(() => {
+      // A read of a group closed meanwhile leaves the open group's read alone.
+      if (inFlight !== read) return
       inFlight = null
       loading.value = false
     })
-    return inFlight
+    inFlight = read
+    return read
   }
 
   /**
@@ -253,11 +256,13 @@ export function createNotesStore(dependencies: NotesDependencies) {
 
   /** Reads and shows a failure under the list instead of rejecting. */
   async function load(): Promise<void> {
+    const forGroup = groupId.value
     listError.value = null
     try {
       await refresh()
     } catch (cause) {
-      listError.value = describeError(cause, NOTE_MESSAGES.load)
+      // A failed read of a group closed meanwhile is not the open group's failure.
+      if (groupId.value === forGroup) listError.value = describeError(cause, NOTE_MESSAGES.load)
     }
   }
 

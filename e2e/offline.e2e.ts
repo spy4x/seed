@@ -297,6 +297,53 @@ test.describe("offline notes", () => {
     }
   })
 
+  test("a conflict settled in one tab leaves the other tab of the same browser without a reload", async ({ browser, request }) => {
+    const user = "e2e_offline_tabs@example.com"
+    await cleanup(request, user)
+    const baseURL = test.info().project.use.baseURL
+    const contextA = await browser.newContext({ baseURL })
+    const contextB = await browser.newContext({ baseURL })
+    try {
+      await signUp(request, user)
+      const a = await contextA.newPage()
+      const first = await contextB.newPage()
+      await signInOnline(a, user)
+      await signInOnline(first, user)
+      const { groupId, noteId } = await groupWithNote(a, "Tabs team", "Shared note")
+      await openNotesAndCacheShell(first, groupId, "Shared note")
+      await reloadOffline(contextB, first)
+
+      await first.getByRole("link", { name: "Shared note" }).click()
+      await first.locator("[data-e2e=note-title]").fill("Edited on B")
+      await first.locator("[data-e2e=note-save]").click()
+      const changed = await a.request.patch(`${apiBase}/api/groups/${groupId}/notes/${noteId}`, {
+        headers,
+        data: { title: "Edited on A", body: "", version: 1 },
+      })
+      expect(changed.status(), await changed.text()).toBe(200)
+      await contextB.setOffline(false)
+
+      // Both tabs of device B read the one queue, so both show its conflict.
+      const second = await contextB.newPage()
+      await gotoApp(second, "/notes", second.locator("[data-e2e=note-list]"))
+      const conflicts = [first, second].map((page) => page.locator("[data-e2e=offline-status] li"))
+      for (const conflict of conflicts) await expect(conflict).toHaveCount(1, { timeout: 20_000 })
+
+      // Offline, so no server hint reaches the second tab: only the first tab's word can.
+      await contextB.setOffline(true)
+      await conflicts[0].getByRole("button", { name: "Keep mine" }).click()
+      await expect(conflicts[0]).toHaveCount(0)
+      await expect(conflicts[1]).toHaveCount(0)
+      await contextB.setOffline(false)
+      await expect.poll(async () => (await serverNotes(a, groupId)).map((n) => n.title))
+        .toEqual(["Edited on B"])
+    } finally {
+      await contextA.close()
+      await contextB.close()
+      await cleanup(request, user)
+    }
+  })
+
   test("choosing the server's version drops the offline edit and shows the server's note", async ({ browser, request }) => {
     const user = "e2e_offline_theirs@example.com"
     await cleanup(request, user)

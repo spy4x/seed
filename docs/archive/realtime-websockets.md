@@ -7,7 +7,7 @@
   Kept as the analysis record; the decision lives in the ADR.
 - Date: 2026-08-19
 - Related: [ADR 001](../decisions/001-deno-platform-template.md), [group sync design](group-sync.md),
-  [Financy inventory](../financy-extraction-inventory.md)
+  [Pursekin inventory](../pursekin-extraction-inventory.md)
 
 ## The questions
 

@@ -31,7 +31,7 @@ steps:
     image: denoland/deno:2.9.7
     depends_on: []
     commands:
-      - deno install --frozen
+      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
 
   check:
     image: denoland/deno:2.9.7

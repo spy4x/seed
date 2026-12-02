@@ -85,11 +85,20 @@ describe(`shareTarget`, () => {
     )
   })
 
-  it(`turns a Bluesky post page into its at:// address, and refuses one naming a handle`, () => {
+  it(`turns a Bluesky post page naming the account by did or by handle into its at:// address`, () => {
     expect(shareTarget(`bluesky`, `https://bsky.app/profile/did:plc:abc123/post/3kxyz`, ``))
       .toEqual({ kind: `bluesky`, uri: `at://did:plc:abc123/app.bsky.feed.post/3kxyz` })
+    expect(shareTarget(`bluesky`, `https://bsky.app/profile/Seed.bsky.social/post/3kxyz`, ``))
+      .toEqual({ kind: `bluesky`, uri: `at://seed.bsky.social/app.bsky.feed.post/3kxyz` })
+  })
+
+  it(`refuses a Bluesky link whose account is neither a did nor a domain handle`, () => {
+    for (const account of [`seed`, `127.0.0.1`, `seed..bsky.social`, `-seed.bsky.social`]) {
+      expect(shareTarget(`bluesky`, `https://bsky.app/profile/${account}/post/3kxyz`, ``))
+        .toHaveProperty(`error`)
+    }
     expect(shareTarget(`bluesky`, `https://bsky.app/profile/seed.bsky.social/post/3kxyz`, ``))
-      .toHaveProperty(`error`)
+      .not.toHaveProperty(`error`)
   })
 
   it(`takes a Hashnode post's host and slug`, () => {
@@ -143,13 +152,23 @@ describe(`readShareResultsSetup`, () => {
   })
 
   it(`never lets the Mastodon reader reach a private address`, async () => {
-    const { readers } = readShareResultsSetup(env({}), `prod`)
-    const read = await readers.mastodon!({
-      kind: `mastodon`,
-      instanceUrl: `https://127.0.0.1`,
-      statusId: `1`,
-    })
-    expect(read.success).toBe(false)
-    expect(read.error).toContain(`UrlValidationError`)
+    const realFetch = globalThis.fetch
+    const seen: string[] = []
+    globalThis.fetch = (input: RequestInfo | URL) => {
+      seen.push(input instanceof Request ? input.url : String(input))
+      return Promise.resolve(Response.json({}))
+    }
+    try {
+      const { readers } = readShareResultsSetup(env({}), `prod`)
+      const read = await readers.mastodon!({
+        kind: `mastodon`,
+        instanceUrl: `https://127.0.0.1`,
+        statusId: `1`,
+      })
+      expect(read.success).toBe(false)
+      expect(seen).toEqual([])
+    } finally {
+      globalThis.fetch = realFetch
+    }
   })
 })

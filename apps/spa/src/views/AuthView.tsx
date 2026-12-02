@@ -5,7 +5,15 @@ import type { AuthCredentials } from "@spy4x/preact-system/auth-form"
 import { AUTH_PATHS, authFailureKey, AuthScreen, type AuthScreenKind } from "@ui/auth-screen.tsx"
 import { OAUTH_NOTICE_KEYS } from "@ui/message.ts"
 import { useAppText } from "@ui/i18n.ts"
-import { afterSignIn, homePath, readNext, SCREEN_PATHS, withNext } from "@ui/progressive.tsx"
+import {
+  afterSignIn,
+  homePath,
+  invitationTokenOf,
+  readNext,
+  SCREEN_PATHS,
+  withNext,
+} from "@ui/progressive.tsx"
+import { keepInvitationNext } from "../state/invitation-next.ts"
 import { SIGN_UP_OFFLINE } from "@ui/sign-up-code-screen.tsx"
 import { OAUTH_NOTICE_PARAM, oauthNotice, type OAuthProviderId } from "@domain/identity"
 import {
@@ -22,7 +30,7 @@ import { listProviders } from "../state/sign-in-methods.ts"
 import { lastSignIn, lastSignInHint } from "../state/last-sign-in.ts"
 import { takeHandedOffAddress } from "../state/address-handoff.ts"
 import { sessionState } from "../state/session.ts"
-import { demoMode, guestMode, siteOrigin } from "../state/demo.ts"
+import { demoMode, guestMode, signUpMode, siteOrigin } from "../state/demo.ts"
 import { notesOn } from "../modules.ts"
 
 /** How long an autofill passkey request waits before it starts again with a fresh challenge. */
@@ -62,6 +70,11 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     // moves focus to the page's heading on every route change.
     queueMicrotask(() => (screen === "sign-in" ? password : field)?.focus())
   }, [screen])
+  // A provider's round trip comes back to "Create a new account?" without `next`, which must still
+  // send the invitation: the page keeps what it was opened for.
+  useEffect(() => {
+    if (screen !== "one-time-code") keepInvitationNext(next)
+  }, [screen, next])
   useEffect(() => {
     if (screen === "one-time-code") return
     let shown = true
@@ -168,7 +181,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
   const requestSignUp = async (email: string, password: string, honeypot: string) => {
     setError(null)
     setBusy(true)
-    const answer = await signUp(email, password, honeypot)
+    const answer = await signUp(email, password, honeypot, invitationTokenOf(next))
     setBusy(false)
     if (answer.ok) {
       rememberSentCode({ email, sentAt: Date.now() }, "sign-up")
@@ -217,6 +230,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       lastSignIn={last}
       demo={demoMode.value}
       guest={guestMode.value}
+      inviteOnly={signUpMode.value === `invite`}
       legal={siteOrigin.value
         ? { terms: `${siteOrigin.value}/terms`, privacy: `${siteOrigin.value}/privacy` }
         : null}

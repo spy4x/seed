@@ -54,9 +54,9 @@ export function createNotificationsStore(
         nextCursor.value = page.nextCursor
         unreadCount.value = page.unreadCount
       }
-      // The device keeps each page the person opened; the first one shows while the server is asked.
+      // The device keeps only the first page; it shows while the server is asked.
       const { value: page } = await device.through(
-        READ_KEYS.notifications(null),
+        READ_KEYS.notifications,
         () => dependencies.list({ cursor: null }),
         (copy) => {
           if (read !== reads) return false
@@ -110,10 +110,8 @@ export function createNotificationsStore(
     loadingMore.value = true
     error.value = null
     try {
-      const { value: page } = await device.through(
-        READ_KEYS.notifications(cursor),
-        () => dependencies.list({ cursor }),
-      )
+      // A later page is read live: a copy per cursor would pile up on the device.
+      const page = await dependencies.list({ cursor })
       if (read !== reads) return
       const known = new Set(notifications.value.map((n) => n.id))
       notifications.value = [

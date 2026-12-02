@@ -16,6 +16,7 @@ import {
   COUNTED_FOLDERS,
   countTestFiles,
 } from "./repo-facts.ts"
+import { npmFileIds } from "./npm-file-ids.ts"
 import { website } from "@spy4x/preact-server/vite"
 
 /**
@@ -78,6 +79,8 @@ export default defineConfig({
     },
     // One id per Deno module, so a context loads once (spy4x/preact-components#785); before `deno()`.
     denoModuleIds(),
+    // One id per npm file while a library checkout is linked (npm-file-ids.ts).
+    npmFileIds(),
     npmSpecifiers({ readTextFile: Deno.readTextFile }),
     deno(),
     website({
