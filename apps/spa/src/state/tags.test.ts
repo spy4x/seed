@@ -68,6 +68,55 @@ describe("tags store", () => {
     expect(store.tags.value.map((tag) => tag.id)).toEqual(["server"])
   })
 
+  describe("when another group opens while the previous group's read still runs", () => {
+    /** A store whose reads and device copies answer only when the test says so. */
+    function switching() {
+      const reads = new Map<string, PromiseWithResolvers<TagItem[]>>()
+      const copies = new Map<string, PromiseWithResolvers<TagItem[]>>()
+      const { store } = harness({
+        fetchList: (forGroup) =>
+          reads.set(forGroup, Promise.withResolvers()).get(forGroup)!.promise,
+        readLocal: (forGroup) =>
+          copies.set(forGroup, Promise.withResolvers()).get(forGroup)!.promise,
+      })
+      const turn = () => new Promise((resolve) => setTimeout(resolve, 0))
+      return { store, reads, copies, turn }
+    }
+
+    it("keeps the new group loading and shows its saved copy when the old read answers late", async () => {
+      const { store, reads, copies, turn } = switching()
+      void store.open("g-1")
+      const opening = store.open("g-2")
+
+      reads.get("g-1")!.resolve([item("old")])
+      await turn()
+      copies.get("g-2")!.resolve([item("saved")])
+      await turn()
+      expect(store.loading.value).toBe(true)
+      expect(store.tags.value.map((tag) => tag.id)).toEqual(["saved"])
+
+      reads.get("g-2")!.resolve([item("fresh")])
+      await opening
+      expect(store.loading.value).toBe(false)
+      expect(store.tags.value.map((tag) => tag.id)).toEqual(["fresh"])
+    })
+
+    it("shows no error on the new group when the old read fails late", async () => {
+      const { store, reads, copies, turn } = switching()
+      const leaving = store.open("g-1")
+      void store.open("g-2")
+
+      reads.get("g-1")!.reject(new Error("network"))
+      await leaving
+      copies.get("g-2")!.resolve([item("saved")])
+      await turn()
+
+      expect(store.listError.value).toBeNull()
+      expect(store.loading.value).toBe(true)
+      expect(store.tags.value.map((tag) => tag.id)).toEqual(["saved"])
+    })
+  })
+
   it("creates a tag with a new id, keeps the list sorted by name and goes on editing the new tag", async () => {
     const { store, calls } = harness()
     await store.open(groupId)
