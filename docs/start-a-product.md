@@ -103,14 +103,16 @@ list `apps/mpa/changelog-overrides.ts` in `.seed/skip`, so Seed's later wording 
 Replace the "built by one developer" line in `[[lang]]/changelog.tsx`.
 
 **The product's own guides.** `/docs` publishes the guides listed in `docs-list.ts`, which holds
-nothing else: each guide's import, file, address and line on the index, in groups, and
-`DOCS_SITE_ORIGIN`, the address the guides' pointer lines name. `docs-site.ts` draws them and stays
-Seed's, so the product keeps taking its fixes.
+nothing else: each guide's import, file, address and line on the index, in groups;
+`DOCS_SITE_ORIGIN`, the address the guides' pointer lines name; and `DOCS_INDEX`, the index's title,
+description and intro. The index puts the list's first guide above the groups. `docs-site.ts`, the
+index page and the tests read everything from that list and stay Seed's, so the product keeps
+taking their fixes.
 
 1. Write the product's guides. They may live in a folder of their own, such as
    `docs/<product>/install.md`; a relative link resolves from the guide's folder, and a link to
    another listed guide opens its page.
-2. Replace `docs-list.ts` with the product's guides and its own `DOCS_SITE_ORIGIN`, and list
+2. Replace `docs-list.ts` with the product's guides, its own `DOCS_SITE_ORIGIN` and `DOCS_INDEX`, and list
    `apps/mpa/docs-list.ts` in `.seed/skip`.
 3. Start each guide with its pointer line (`pointerLine` in `docs-site.ts`).
 4. Replace the `!docs/…` lines in `/.dockerignore` and the `docs/…` lines in

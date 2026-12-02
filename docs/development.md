@@ -35,6 +35,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `ts:check`                   | Type check                                                                                      |
 | `test`                       | Unit tests, in parallel; one file or folder too (below the table)                               |
 | `test:integration`           | Integration tests (Postgres, Valkey); one file or folder too                                    |
+| `test:integration:throwaway` | The same, against a Postgres and Valkey of their own, removed when it ends                      |
 | `test:backup`                | Backs a database up and restores it, in containers of its own                                   |
 | `test:files`                 | The file store against a Garage container of its own                                            |
 | `e2e`                        | Browser tests against the stack `dev` started ([guide](browser-tests.md))                       |
@@ -100,7 +101,9 @@ fails, so a stale `deno.lock` stops here instead of in CI. A push that changes o
 Markdown runs `deno task fmt:check` instead: root `*.md`, any
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in
 `.woodpecker/ci.yml`. Other Markdown, such as a blog post, counts as code because tests parse it.
-`deno fmt` leaves out `docs/` and `media/demo/`, so the format check does not cover Markdown there.
+`deno fmt` leaves out the Markdown of `docs/` and `media/demo/`, so the format check does not cover
+it. Their recording scripts (`docs/screenshots`, `media/demo/recipe`) are formatted, linted and
+type-checked like any other code.
 The hook skips a branch deletion, a branch with no change against `origin/main`, and a commit whose
 tree already passed the full check. It records such a tree only when the working tree matched the
 commit before and after the check, in `pre-push-passed/` inside the git directory, and a later

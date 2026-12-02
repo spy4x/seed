@@ -19,14 +19,31 @@ const ROOT = fromFileUrl(new URL(`../../`, import.meta.url))
 const english = (path: string) => path
 const german = (path: string) => `/de${path}`
 
+/** A guide of a fixture list, named apart from every real guide so no cache mixes the two. */
+const guide = (file: string, slug: string, text = `# ${slug}\n`) => ({
+  file,
+  slug,
+  summary: slug,
+  text,
+})
+
+/** The guides the link tests resolve against, in place of this product's own list. */
+const GUIDES = [{
+  title: `Guides`,
+  docs: [
+    guide(`docs/fixture-install.md`, `install`, `# Install\n\n## Releases\n`),
+    guide(`docs/fixture-models.md`, `models`, `# Models\n\n## 2. Database: \`libs/server/db/\`\n`),
+  ],
+}]
+
 describe(`rewriteDocLinks`, () => {
   const rewrite = (href: string, localize = english, self?: string) =>
-    rewriteDocLinks(`<p><a href="${href}">x</a></p>`, localize, self)
+    rewriteDocLinks(`<p><a href="${href}">x</a></p>`, localize, self, GUIDES)
 
   it(`points a published guide at its page, in the page's language, with its anchor`, () => {
-    expect(rewrite(`deploy.md`)).toBe(`<p><a href="/docs/deploy">x</a></p>`)
-    expect(rewrite(`./deploy.md#releases`, german)).toBe(
-      `<p><a href="/de/docs/deploy#releases">x</a></p>`,
+    expect(rewrite(`fixture-install.md`)).toBe(`<p><a href="/docs/install">x</a></p>`)
+    expect(rewrite(`./fixture-install.md#releases`, german)).toBe(
+      `<p><a href="/de/docs/install#releases">x</a></p>`,
     )
   })
 
@@ -57,19 +74,13 @@ describe(`rewriteDocLinks`, () => {
 
   it(`points an anchor written the GitHub way at the website's id of that heading`, () => {
     // GitHub drops the slashes of "2. Database: `libs/server/db/`"; the website turns them into hyphens.
-    expect(rewrite(`#2-database-libsserverdb`, english, `aggregates`))
+    expect(rewrite(`#2-database-libsserverdb`, english, `models`))
       .toBe(`<p><a href="#2-database-libs-server-db">x</a></p>`)
-    expect(rewrite(`aggregates.md#2-database-libsserverdb`))
-      .toBe(`<p><a href="/docs/aggregates#2-database-libs-server-db">x</a></p>`)
+    expect(rewrite(`fixture-models.md#2-database-libsserverdb`))
+      .toBe(`<p><a href="/docs/models#2-database-libs-server-db">x</a></p>`)
   })
 
   it(`resolves the links of a guide in a subfolder of docs/ against that folder`, () => {
-    const guide = (file: string, slug: string, text = `# ${slug}\n`) => ({
-      file,
-      slug,
-      summary: slug,
-      text,
-    })
     const groups = [{
       title: `Guides`,
       docs: [
@@ -109,8 +120,9 @@ describe(`rewriteDocLinks`, () => {
 })
 
 describe(`the published guides`, () => {
-  it(`publishes the guides of docs/README.md and never an internal doc`, () => {
-    expect(DOC_SLUGS).toContain(`deploy`)
+  it(`publishes every listed guide and never an internal doc`, () => {
+    expect(DOC_SLUGS.length).toBeGreaterThan(0)
+    for (const slug of DOC_SLUGS) expect(isPublishedDoc(slug), slug).toBe(true)
     for (
       const slug of [
         `handoff`,
