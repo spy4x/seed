@@ -527,7 +527,8 @@ export async function writeNewsletter(
 
 /**
  * What the development administrator did: their own sign-ins, the people they blocked, a reset
- * mail, ended sessions, a refund, time given, and two exports, each on the trail the admin app
+ * mail, ended sessions, a refund, time given, Pro given free with its gift row, and two exports,
+ * each on the trail the admin app
  * writes it to. Their account moves to `data.operator.joinedAgo` when `created` says the seed just
  * made it, with the welcome note only when `notes` are on.
  */
@@ -601,6 +602,25 @@ export async function writeOperator(
           ? BILLING_AUDIT_EVENTS.paymentRefunded
           : BILLING_AUDIT_EVENTS.timeGiven
         audits.push(audit(operatorId, eventType, when, identifier, desk))
+        break
+      }
+      case `plan-given`: {
+        const seeded = subscriptions[action.subscription]
+        if (!seeded) break
+        const id = uuidV7()
+        const endsAt = at(-action.endsIn)
+        await sql`
+          INSERT INTO billing_gifts (id, group_id, plan_id, reason, given_by, given_at, ends_at)
+          VALUES (${id}, ${seeded.groupId}, ${PRO_PLAN_ID}, ${action.note}, ${operatorId}, ${when},
+            ${endsAt})
+        `
+        const identifier = billingAuditIdentifier({
+          groupId: seeded.groupId,
+          objectId: id,
+          until: endsAt.toISOString(),
+          note: action.note,
+        })
+        audits.push(audit(operatorId, BILLING_AUDIT_EVENTS.planGiven, when, identifier, desk))
         break
       }
       case `users-exported`:

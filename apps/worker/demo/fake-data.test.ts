@@ -271,6 +271,17 @@ Deno.test("the operator refunds a paid subscription and gives a trial more time"
   expect(subscriptions[time.subscription].status).toBe(BillingStatus.Trialing)
 })
 
+Deno.test("the operator gives Pro free to a group after its subscription ended, until a later date", () => {
+  const { operator, subscriptions } = fakeDemoData(1, NOW)
+  const gift = operator.actions.find((action) => action.kind === `plan-given`)
+  if (gift?.kind !== `plan-given`) throw new Error(`the demo data has no gift`)
+  const ended = subscriptions[gift.subscription]
+  expect(ended.status).toBe(BillingStatus.Canceled)
+  expect(gift.ago).toBeGreaterThan(0)
+  expect(gift.ago).toBeLessThan(-ended.periodEndIn)
+  expect(gift.endsIn).toBeGreaterThan(0)
+})
+
 Deno.test("the newsletter grows over months and has three sent issues", () => {
   const { subscribers, issues } = fakeDemoData(1, NOW)
   expect(issues.map((issue) => issue.subject)).toHaveLength(3)

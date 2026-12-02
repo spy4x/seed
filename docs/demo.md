@@ -80,7 +80,8 @@ The account is shared, so the API keeps visitors from taking it over or reaching
   reach real people or services, with 403 and `DEMO_REFUSED`: the blog (posts, sharing channels
   and shares) and contact links (seedsaas.com's own content, which the wipe keeps), the catalog
   (its published items and tracking links show on the website), billing's refund, free time and
-  cancel (a production server's provider is Stripe or off, never the fake one), the newsletter's
+  cancel (a production server's provider is Stripe or off, never the fake one) and its gifts of a
+  plan, with the rest of the billing area, the newsletter's
   remove and resend, background jobs, role changes and password-reset mail. Blocking people,
   ending sessions, removing devices and tokens, and the groups' actions work on the demo's fake
   data.
@@ -110,7 +111,7 @@ adds no table, so the wipe and the seed are unchanged.
 
 In development, `deno task db:seed` adds `admin@example.com`, an administrator, so the admin app
 can be tried locally, with what an operator did over the weeks (blocks, a reset mail, a refund,
-time given, exports) and a finished backup, so the System page shows a healthy server. The
+time given, Pro given free to a group whose plan ended, exports) and a finished backup, so the System page shows a healthy server. The
 development billing provider answers a customer's last payment from the seeded subscription
 (`libs/server/billing/fake-payments.ts`): nothing for a trial, every seat's price at the start of
 the period, and refunded once the operator's refund is on record. The public demo gets

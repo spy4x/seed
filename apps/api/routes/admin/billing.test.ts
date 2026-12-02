@@ -6,6 +6,7 @@ import { RefundStatus, SubscriptionStatus } from "@spy4x/billing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   type AdminBillingCustomer,
+  type AdminBillingGift,
   BILLING_AUDIT_EVENTS,
   BillingPeriod,
   BillingStatus,
@@ -18,6 +19,7 @@ import {
   AdminBillingClaimOutcome,
   type AdminBillingRecord,
 } from "@server/billing/admin-billing.ts"
+import { BillingGiftOutcome } from "@server/billing/billing-gifts.ts"
 import { readSiteUrl, readSubscribersSetup } from "@server/subscribers/subscribers.ts"
 import type { APIContext } from "../../_types.ts"
 import { buildAuthData } from "../../_testing/fake-auth.ts"
@@ -32,8 +34,13 @@ import {
 } from "../../_testing/mutation-requests.ts"
 import { createAdminRoute } from "./+routes.ts"
 import {
+  ADMIN_BILLING_GIFT_EXISTS,
+  ADMIN_BILLING_GIFT_SUBSCRIBED,
+  ADMIN_BILLING_GIFT_SUPERVISOR,
   ADMIN_BILLING_KEY_REUSED,
   ADMIN_BILLING_MEMBER,
+  ADMIN_BILLING_NO_GIFT,
+  ADMIN_BILLING_NO_GROUP,
   ADMIN_BILLING_OFF,
   ADMIN_BILLING_PAYMENT_CHANGED,
   ADMIN_BILLING_SUPERVISOR,
@@ -95,6 +102,8 @@ interface Setup {
   billingOn?: boolean
   failure?: BillingError
   stored?: AdminBillingRecord
+  gift?: AdminBillingGift
+  giftOutcome?: BillingGiftOutcome
 }
 
 function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth"]) {
@@ -124,6 +133,13 @@ function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth"]) {
     },
     release: (key) => (calls.push([`release`, key]), Promise.resolve()),
     audit: (_key, row) => (audits.push(row), Promise.resolve(true)),
+    gift: () => Promise.resolve(setup.gift ?? null),
+    give: (gift) => (
+      calls.push([`give`, gift]), Promise.resolve(setup.giftOutcome ?? BillingGiftOutcome.Done)
+    ),
+    endGift: (end) => (
+      calls.push([`endGift`, end]), Promise.resolve(setup.giftOutcome ?? BillingGiftOutcome.Done)
+    ),
   }
   const answered = (subscriptionId: string): Promise<{ ok: true; value: Subscription }> =>
     Promise.resolve({
@@ -217,6 +233,8 @@ const ACTIONS = () => [
   { path: `cancel`, body: { idempotencyKey: uuidV7(), when: `period_end` } },
   { path: `cancel`, body: { idempotencyKey: uuidV7(), when: `now` } },
   { path: `undo-cancel`, body: { idempotencyKey: uuidV7() } },
+  { path: `gift`, body: { idempotencyKey: uuidV7(), planId: PRO_PLAN_ID, reason: `Family` } },
+  { path: `end-gift`, body: { idempotencyKey: uuidV7() } },
 ]
 
 describe(`operator billing routes`, () => {
@@ -470,5 +488,177 @@ describe(`operator billing routes`, () => {
       `https://www.example.com/pricing`,
     )
     expect(adminBillingSettings(context({}))?.pricingUrl).toBe(null)
+  })
+})
+
+describe(`operator billing gift routes`, () => {
+  const gift: AdminBillingGift = {
+    id: `0199f0a0-0000-7000-8000-0000000000a1`,
+    planId: PRO_PLAN_ID,
+    reason: `Family`,
+    givenBy: `Grace Hopper`,
+    givenAt: NOW.toISOString(),
+    endsAt: null,
+  }
+  const giveBody = (changes: Record<string, unknown> = {}) => ({
+    idempotencyKey: uuidV7(),
+    planId: PRO_PLAN_ID,
+    reason: `Family`,
+    ...changes,
+  })
+  const read = (app: ReturnType<typeof buildApp>[`app`], path: string) =>
+    app.request(`${API_URL}/admin/billing/${GROUP}${path}`, { headers: { ...sameOriginHeaders } })
+
+  it(`gives a supervisor's gift once per key, with its reason, end date and the clock's now`, async () => {
+    const { app, calls, claims } = buildApp({ role: UserRole.SUPERVISOR, gift })
+    const body = giveBody({ reason: `  Family  `, endsAt: `2027-01-01T00:00:00.000Z` })
+    const response = await post(app, `gift`, body)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ gift })
+    expect(claims).toEqual([{
+      idempotencyKey: body.idempotencyKey,
+      action: `gift`,
+      groupId: GROUP,
+      operatorId: OPERATOR_ID,
+    }])
+    expect(calls).toEqual([[`give`, {
+      idempotencyKey: body.idempotencyKey,
+      groupId: GROUP,
+      operatorId: OPERATOR_ID,
+      now: NOW,
+      ip: null,
+      userAgent: null,
+      planId: PRO_PLAN_ID,
+      reason: `  Family  `,
+      endsAt: new Date(`2027-01-01T00:00:00.000Z`),
+    }]])
+  })
+
+  it(`refuses a gift to an operator: only a supervisor or above gives a plan free`, async () => {
+    const { app, calls, claims } = buildApp({ role: UserRole.OPERATOR })
+    const response = await post(app, `gift`, giveBody())
+
+    expect(response.status).toBe(403)
+    expect((await apiError(response)).message).toBe(ADMIN_BILLING_GIFT_SUPERVISOR)
+    expect(calls).toEqual([])
+    expect(claims).toEqual([])
+  })
+
+  it(`lets an operator end a gift, with the note for the audit log`, async () => {
+    const { app, calls } = buildApp({ role: UserRole.OPERATOR })
+    const body = { idempotencyKey: uuidV7(), note: `Trial over` }
+    const response = await post(app, `end-gift`, body)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ gift: null })
+    expect(calls).toEqual([[`endGift`, {
+      idempotencyKey: body.idempotencyKey,
+      groupId: GROUP,
+      operatorId: OPERATOR_ID,
+      now: NOW,
+      ip: null,
+      userAgent: null,
+      note: `Trial over`,
+    }]])
+  })
+
+  for (
+    const [name, changes] of [
+      [`the free plan`, { planId: `free` }],
+      [`a plan the catalog lacks`, { planId: `gold` }],
+      [`no plan`, { planId: undefined }],
+      [`no reason`, { reason: undefined }],
+      [`a blank reason`, { reason: `   ` }],
+      [`a reason over 200 characters`, { reason: `x`.repeat(201) }],
+      [`an end date in the past`, { endsAt: `2026-10-17T11:59:59.000Z` }],
+      [`an end date now`, { endsAt: NOW.toISOString() }],
+      [`an end date over ten years away`, { endsAt: `2036-10-17T12:00:00.001Z` }],
+      [`an end date that is no date`, { endsAt: `soon` }],
+      [`a field it does not know`, { free: true }],
+    ] as const
+  ) {
+    it(`refuses a gift with ${name} with 400 before claiming the key`, async () => {
+      const { app, calls, claims } = buildApp({ role: UserRole.SUPERVISOR })
+      const response = await post(app, `gift`, giveBody(changes))
+
+      expect(response.status).toBe(400)
+      expect(calls).toEqual([])
+      expect(claims).toEqual([])
+    })
+  }
+
+  it(`takes an end date exactly ten years away`, async () => {
+    const { app } = buildApp({ role: UserRole.SUPERVISOR })
+    const response = await post(app, `gift`, giveBody({ endsAt: `2036-10-17T12:00:00.000Z` }))
+
+    expect(response.status).toBe(200)
+  })
+
+  for (
+    const [outcome, path, status, message] of [
+      [BillingGiftOutcome.Subscribed, `gift`, 409, ADMIN_BILLING_GIFT_SUBSCRIBED],
+      [BillingGiftOutcome.AlreadyGifted, `gift`, 409, ADMIN_BILLING_GIFT_EXISTS],
+      [BillingGiftOutcome.GroupGone, `gift`, 404, ADMIN_BILLING_NO_GROUP],
+      [BillingGiftOutcome.NoGift, `end-gift`, 404, ADMIN_BILLING_NO_GIFT],
+    ] as const
+  ) {
+    it(`answers ${status} "${message}" and gives the key back when the ${path} write finds outcome ${outcome}`, async () => {
+      const { app, calls } = buildApp({ role: UserRole.SUPERVISOR, giftOutcome: outcome })
+      const body = path === `gift` ? giveBody() : { idempotencyKey: uuidV7() }
+      const response = await post(app, path, body)
+
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).message).toBe(message)
+      expect(calls.at(-1)).toEqual([`release`, body.idempotencyKey])
+    })
+  }
+
+  it(`answers a retry whose first try already gave the gift with the gift, keeping the key`, async () => {
+    const { app, calls } = buildApp({
+      role: UserRole.SUPERVISOR,
+      claim: AdminBillingClaimOutcome.Retry,
+      giftOutcome: BillingGiftOutcome.AlreadyDone,
+      gift,
+    })
+    const response = await post(app, `gift`, giveBody())
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ gift })
+    expect(calls.filter(([name]) => name === `release`)).toEqual([])
+  })
+
+  it(`refuses a key already used for another group or action, before writing`, async () => {
+    const { app, calls } = buildApp({
+      role: UserRole.SUPERVISOR,
+      claim: AdminBillingClaimOutcome.Conflict,
+    })
+    const response = await post(app, `gift`, giveBody())
+
+    expect(response.status).toBe(409)
+    expect((await apiError(response)).message).toBe(ADMIN_BILLING_KEY_REUSED)
+    expect(calls).toEqual([])
+  })
+
+  it(`answers that billing is not set up to every gift route while it is off`, async () => {
+    const { app, calls } = buildApp({ role: UserRole.SUPERVISOR, billingOn: false })
+    for (
+      const response of [
+        await post(app, `gift`, giveBody()),
+        await post(app, `end-gift`, { idempotencyKey: uuidV7() }),
+        await read(app, `/gift`),
+      ]
+    ) {
+      expect(response.status).toBe(404)
+      expect((await apiError(response)).message).toBe(ADMIN_BILLING_OFF)
+    }
+    expect(calls).toEqual([])
+  })
+
+  it(`shows the active gift on its own route and on the customer's page`, async () => {
+    const { app } = buildApp({ gift })
+
+    expect(await (await read(app, `/gift`)).json()).toEqual({ gift })
+    expect((await (await read(app, ``)).json()).gift).toEqual(gift)
   })
 })

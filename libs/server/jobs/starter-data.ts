@@ -1,5 +1,5 @@
 import type postgres from "postgres"
-import { effectivePlanId, entitlementsOf, type Plan, PlanError } from "@domain/billing"
+import { entitlementsOf, groupPlanId, type Plan, PlanError } from "@domain/billing"
 import { NoteError } from "@domain/notes"
 import { PostgresBillingRepository } from "../billing/postgres-billing-repository.ts"
 import { PostgresNoteRepository } from "../notes/postgres-note-repository.ts"
@@ -89,12 +89,7 @@ export function starterDataJob(sql: postgres.Sql, plan: StarterDataPlan = {}): J
         // The cap the API's gate would apply: none while billing is off.
         const allowance = plan.billingEnabled
           ? entitlementsOf(
-            effectivePlanId(
-              await billing.get(group.id),
-              new Date(),
-              plan.graceDays ?? 0,
-              plan.plans,
-            ),
+            await groupPlanId(billing, group.id, new Date(), plan.graceDays ?? 0, plan.plans),
             true,
             plan.plans,
           ).limits.maxNotes

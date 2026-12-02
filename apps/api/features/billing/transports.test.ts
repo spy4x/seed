@@ -117,6 +117,7 @@ function stack(
       customerOf: () => Promise.resolve(customer),
       membersOf: () => Promise.resolve(members),
       handedOver: () => Promise.resolve(handedOver),
+      giftOf: () => Promise.resolve(null),
     },
     groups,
     provider: enabled ? fakeProvider(recorder) : null,
