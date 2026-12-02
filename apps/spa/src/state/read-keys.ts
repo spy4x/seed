@@ -10,12 +10,13 @@ export const READ_KEYS = {
   members: (groupId: string) => `members:${groupId}`,
   groupInvitations: (groupId: string) => `invitations:${groupId}`,
   myInvitations: "invitations:mine",
-  notifications: (cursor: string | null) => `notifications:${cursor ?? ""}`,
+  /** The first page only: a later page is read live, so its copies cannot pile up. */
+  notifications: "notifications:",
   unreadCount: "notifications:unread",
-  activity: (groupId: string, cursor: string | null) => `activity:${groupId}:${cursor ?? ""}`,
-  /** One overview widget's answer for one range of days, cut in one zone. */
-  overviewWidget: (groupId: string, widgetId: string, request: string) =>
-    `overview:${groupId}:${widgetId}:${request}`,
+  /** The first page only, as for the notifications. */
+  activity: (groupId: string) => `activity:${groupId}:`,
+  /** One overview widget's last answer, whatever its range: the value names the range it was for. */
+  overviewWidget: (groupId: string, widgetId: string) => `overview:${groupId}:${widgetId}`,
   billing: (groupId: string) => `billing:${groupId}`,
   apiTokens: "api-tokens",
   devices: "devices",
