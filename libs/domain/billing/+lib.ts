@@ -319,18 +319,42 @@ export function graceEndsAt(subscription: StoredSubscription, graceDays: number)
 }
 
 /**
- * The plan a group is on at `now`: the subscription's plan while it is trialing or active, or past
- * due for less than `graceDays`, and only until {@link accessEndsAt}; else the free plan. Nothing is
- * deleted when the grace ends; the group only gets the free plan's entitlements, and a payment that
- * makes it active brings the plan back. `plans` is the catalog, {@link PLANS} unless a test passes
- * its own.
+ * A paid plan an operator gave a group free, as stored: no provider, no card. The group's one gift
+ * that is not ended, or `null` (`BillingRepository.giftOf`).
+ */
+export interface StoredGift {
+  planId: string
+  /** When the gift stops giving its plan, or `null` for no end. */
+  endsAt: Date | null
+  /** When an operator ended it, or `null`. */
+  endedAt: Date | null
+}
+
+/**
+ * Whether the gift gives its plan at `now`: not ended, and its end date, if any, not reached. No job
+ * runs at the end date; every read compares it with the clock.
+ */
+export function giftIsActive(gift: StoredGift | null, now: Date): gift is StoredGift {
+  return gift !== null && gift.endedAt === null &&
+    (gift.endsAt === null || now.getTime() < gift.endsAt.getTime())
+}
+
+/**
+ * The plan a group is on at `now`. An active gift ({@link giftIsActive}) whose plan is still in the
+ * catalog gives its plan. Otherwise it is the subscription's plan while it is trialing or active,
+ * or past due for less than `graceDays`, and only until {@link accessEndsAt}; else the free plan.
+ * Nothing is deleted when the grace or the gift ends; the group only gets the free plan's
+ * entitlements, and a payment that makes it active brings the plan back. `plans` is the catalog,
+ * {@link PLANS} unless a test passes its own.
  */
 export function effectivePlanId(
   subscription: StoredSubscription | null,
   now: Date,
   graceDays: number,
   plans: readonly Plan[] = PLANS,
+  gift: StoredGift | null = null,
 ): string {
+  if (giftIsActive(gift, now) && findPlan(gift.planId, plans)) return gift.planId
   if (subscription === null || subscription.planId === null) return FREE_PLAN_ID
   const graceEnd = graceEndsAt(subscription, graceDays)
   const paid = PAID_STATUSES.has(subscription.status) ||
@@ -339,6 +363,22 @@ export function effectivePlanId(
   const accessEnd = accessEndsAt(subscription)
   if (accessEnd !== null && now.getTime() >= accessEnd.getTime()) return FREE_PLAN_ID
   return findPlan(subscription.planId, plans) ? subscription.planId : FREE_PLAN_ID
+}
+
+/**
+ * The plan a group is on at `now`, read from the repository: its subscription and its gift, through
+ * {@link effectivePlanId}. Every plan check outside a billing read goes through here, so none can
+ * forget the gift.
+ */
+export async function groupPlanId(
+  billing: Pick<BillingRepository, "get" | "giftOf">,
+  groupId: string,
+  now: Date,
+  graceDays: number,
+  plans: readonly Plan[] = PLANS,
+): Promise<string> {
+  const [subscription, gift] = await Promise.all([billing.get(groupId), billing.giftOf(groupId)])
+  return effectivePlanId(subscription, now, graceDays, plans, gift)
 }
 
 /** Days before the end of a trial that its owner is told it is ending. */
@@ -513,7 +553,8 @@ export interface GroupBilling {
  * `handedOver` is true when the group's provider customer belongs to an owner who has since
  * transferred the group: the subscription then is not the current owner's to manage, so the view
  * offers a checkout instead and gives no notice about it. `plans` is the catalog, {@link PLANS}
- * unless a test passes its own.
+ * unless a test passes its own. `gift` is the group's gift ({@link StoredGift}): while it is active,
+ * `planId` is its plan.
  */
 export function toGroupBilling(
   subscription: StoredSubscription | null,
@@ -525,6 +566,7 @@ export function toGroupBilling(
   members: number,
   handedOver = false,
   plans: readonly Plan[] = PLANS,
+  gift: StoredGift | null = null,
 ): GroupBilling {
   const live = enabled && hasLiveSubscription(subscription) ? subscription : null
   const seatPlan = enabled && isSeatBilled(subscription, plans)
@@ -534,7 +576,7 @@ export function toGroupBilling(
   const seatAmount = seatPlan && priceOf(seatPlan, seatPeriod)
   return {
     enabled,
-    planId: enabled ? effectivePlanId(subscription, now, graceDays, plans) : FREE_PLAN_ID,
+    planId: enabled ? effectivePlanId(subscription, now, graceDays, plans, gift) : FREE_PLAN_ID,
     status: enabled ? subscription?.status ?? null : null,
     currentPeriodEnd: enabled ? subscription?.currentPeriodEnd ?? null : null,
     cancelAtPeriodEnd: enabled ? subscription?.cancelAtPeriodEnd ?? false : false,
@@ -916,6 +958,11 @@ export interface BillingRepository {
   claimTrial(userId: number, groupId: string): Promise<boolean>
   /** The group the person's trial went to, or `null` while it is unused. */
   trialGroupOf(userId: number): Promise<string | null>
+  /**
+   * The group's gift that is not ended (`ended_at` unset), or `null`. One past its end date is
+   * returned too; {@link giftIsActive} decides whether it still gives its plan.
+   */
+  giftOf(groupId: string): Promise<StoredGift | null>
 }
 
 /** The actor's role in a group, or `null` when they are not an active member of an active group. */
@@ -925,3 +972,4 @@ export interface GroupRoleLookup {
 // #endregion Ports
 
 export * from "./admin.ts"
+export * from "./gift.ts"
