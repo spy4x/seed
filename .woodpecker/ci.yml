@@ -28,10 +28,10 @@
 # Woodpecker runs the steps in stages: a step starts only when every step of the stage before has
 # ended, not only the ones it depends on. A stage lasts as long as its slowest step, so the wall
 # time is the sum of the slowest step of each stage. `install` writes node_modules in the first
-# stage, beside `secrets` and the images; `check` and the stack's steps (`integration`,
-# `backup-restore`, `alert-rules`, `runtimes`) all depend on it alone, so they form the second
-# stage and none waits for another. `backup-restore`, `alert-rules` and `runtimes` use nothing
-# `install` writes: in the first stage they would hold back `check` for as long as they run.
+# stage, beside `secrets` and the images; `check`, the stack's steps (`integration`,
+# `backup-restore`, `alert-rules`, `runtimes`) and `video` all depend on it alone, so they form the
+# second stage and none waits for another. `backup-restore`, `alert-rules` and `runtimes` use
+# nothing `install` writes: in the first stage they would hold back `check` for as long as they run.
 # `android`, which installs packages of its own, comes after `check`, in a stage of its own.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
 # write a file that `check`'s format, lint, type check or tests read.
@@ -102,11 +102,13 @@ steps:
     # Writes the npm packages into the checkout's node_modules (`"nodeModulesDir": "auto"` in
     # deno.jsonc), once, before the steps that use them start: `check` and the stack's steps run at
     # the same time, and two installs into one node_modules would write the same files at once.
-    # `--frozen` fails the run when deno.lock does not match the manifest. It needs no git.
+    # `--frozen` fails the run when deno.lock does not match the manifest. It needs no git. A
+    # failed install is retried twice, as in the Dockerfiles, so one dropped download does not fail
+    # the run; every attempt keeps `--frozen`.
     image: denoland/deno:2.9.7
     depends_on: []
     commands:
-      - deno install --frozen
+      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
 
   check:
     # The deploy tests (infra/scripts/deploy.test.ts) run the real `git status` in a repository of
@@ -372,6 +374,27 @@ steps:
       - name: image-mpa-bun
         optional: true
 
+  video:
+    # Runs `deno task video:cut` end to end on a generated clip (`deno task video:test`,
+    # infra/scripts/video-cut-flow.test.ts, docs/video.md), with fake whisper-cli and claude. It
+    # needs ffmpeg, which `check`'s image lacks, so it installs it here with the font the Short's
+    # captions use. It waits for `install`, so no install runs beside it in one stage. A pull
+    # request runs it only when it changes the tool, the task (deno.jsonc) or this file; a push to
+    # `main` never does: its pull request already ran it.
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
+    when:
+      - event: pull_request
+        path: &video_paths
+          - infra/scripts/video-cut*
+          - deno.jsonc
+          - .woodpecker/ci.yml
+      - event: pull_request_metadata
+        path: *video_paths
+    commands:
+      - apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg fonts-dejavu-core
+      - deno task video:test
+    depends_on: [install]
+
 services:
   postgres:
     image: postgres:18.6-alpine
@@ -386,7 +409,9 @@ services:
     # user itself.
     commands:
       - docker-entrypoint.sh postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+  # Snapshots off: the data is thrown away with the run, and a snapshot that fails makes Valkey
+  # refuse every write until the next one succeeds. It saved into the workspace, too.
   valkey:
     image: valkey/valkey:8.1
     commands:
-      - valkey-server --requirepass ci-throwaway
+      - valkey-server --requirepass ci-throwaway --save ""

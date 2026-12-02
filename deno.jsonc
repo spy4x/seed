@@ -86,8 +86,8 @@
       "description": "Once after cloning: checks Docker, writes the env file with generated secrets and the web push keys"
     },
     "dev": {
-      "command": "deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts --start && deno run compose up -d",
-      "description": "Starts Traefik unless one runs, then the whole development stack"
+      "command": "deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts --start && deno run compose up -d --build",
+      "description": "Starts Traefik unless one runs, then builds and starts the whole development stack"
     },
     "build": {
       "command": "deno task spa:build",
@@ -179,8 +179,8 @@
       "description": "Reads the git history into apps/mpa/changelog.json for /changelog and the docs' dates"
     },
     "lighthouse": {
-      "command": "apps/mpa/lighthouse/run.sh",
-      "description": "Measures the built website against its Lighthouse budget (apps/mpa/lighthouse/run.sh)"
+      "command": "bash infra/scripts/heavy.sh apps/mpa/lighthouse/run.sh",
+      "description": "Measures the built website against its Lighthouse budget (apps/mpa/lighthouse/run.sh), in a heavy.sh slot when the machine has one"
     },
     // #endregion apps/mpa
 
@@ -264,6 +264,15 @@
       "command": "deno run -A docs/screenshots/admin-video.ts",
       "description": "Records the website's admin panel video from a local stack"
     },
+    // reads the recording and writes its cut folder, which can be anywhere, hence -R and -W
+    "video:cut": {
+      "command": "deno run --no-prompt -R -W --allow-run=ffmpeg,ffprobe,whisper-cli,claude --allow-env=WHISPER_MODEL,HOME infra/scripts/video-cut.ts",
+      "description": "Cuts a talking-head recording: transcript, silences, Claude's edit list, the long cut, one Short, levelled audio and drafts (docs/video.md)"
+    },
+    "video:test": {
+      "command": "deno test --no-prompt -R -W --allow-run=deno,ffmpeg,ffprobe --allow-env=PATH infra/scripts/video-cut-flow.test.ts",
+      "description": "Runs video:cut end to end on a generated clip with fake whisper-cli and claude; needs ffmpeg (CI step video)"
+    },
     "demo-video": {
       "command": "deno run -A media/demo/recipe/record.ts",
       "description": "Records the README's demo video into media/demo; --encode re-encodes the last take (media/demo/recipe/README.md)"
@@ -319,8 +328,12 @@
 
     // #region Checks
     "check": {
+      "command": "bash infra/scripts/heavy.sh deno task check:all",
+      "description": "Runs check:all, in a heavy.sh slot when the machine has one"
+    },
+    "check:all": {
       "command": "echo 'Checks passed!'",
-      "description": "Run all checks",
+      "description": "Runs all checks: lint, format, types and unit tests",
       "dependencies": [
         "lint:check",
         "fmt:check",
@@ -356,9 +369,13 @@
       "command": "deno run --allow-run=deno,git --allow-env=CI_PIPELINE_EVENT,CI_COMMIT_TARGET_BRANCH infra/scripts/test-integration.ts",
       "description": "Integration tests against your Postgres and Valkey. Paths run only those files; none runs tests/integration"
     },
+    "test:integration:throwaway": {
+      "command": "bash tests/integration/run-throwaway.sh",
+      "description": "test:integration against a Postgres and Valkey of its own, removed when it ends"
+    },
     "e2e": {
-      "command": "PLAYWRIGHT_HTML_OUTPUT_DIR=./e2e/report deno run -A --node-modules-dir npm:playwright@1.57.0 test",
-      "description": "Browser tests against the stack `dev` started"
+      "command": "bash infra/scripts/heavy.sh env PLAYWRIGHT_HTML_OUTPUT_DIR=./e2e/report deno run -A --node-modules-dir npm:playwright@1.57.0 test",
+      "description": "Browser tests against the stack `dev` started, in a heavy.sh slot when the machine has one"
     },
     "test:backup": {
       "command": "bash infra/backup/test-local.sh",
@@ -369,12 +386,21 @@
       "description": "Tests the file store against a Garage container of its own"
     },
     "e2e:local": {
-      "command": "bash infra/scripts/e2e-local.sh",
-      "description": "Browser tests against a stack of their own on spare ports"
+      "command": "bash infra/scripts/heavy.sh bash infra/scripts/e2e-local.sh",
+      "description": "Browser tests against a stack of their own on spare ports, in a heavy.sh slot when the machine has one"
+    },
+    "screens": {
+      "command": "bash infra/scripts/heavy.sh deno run --allow-read --allow-run=bash infra/scripts/screen-walk.ts",
+      "description": "Screenshots of one route in English and Arabic, light and dark, at 390, 360 and 1440 px, on a stack of its own, in a heavy.sh slot when the machine has one"
     },
     "test:runtimes": {
       "command": "bash tests/runtimes/smoke.sh",
       "description": "The API, the worker and the website on Deno, Node and Bun, against a running Postgres and Valkey"
+    },
+    // a download that stalls kept the install waiting forever; `timeout` ends it after ten minutes
+    "e2e:browser": {
+      "command": "timeout 600 deno run -A --node-modules-dir npm:playwright@1.57.0 install chromium",
+      "description": "Installs the Chromium of the pinned Playwright, or stops after ten minutes"
     },
     "e2e:report": {
       "command": "PLAYWRIGHT_HTML_OUTPUT_DIR=./e2e/report deno run -A --node-modules-dir npm:playwright@1.57.0 show-report",
@@ -445,10 +471,10 @@
     // #endregion Aliases
 
     // #region Dependencies
-    // spy4x/ts-libs 1.127.0 (cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
-    // outbox, e-mail proof, the redirect-path check of sign-in's `next`, the password check without
-    // a session, billing, the provider's name and picture, the healthcheck's HTTP mode, a key
-    // giving up its address, safe Markdown and reading time, copying an object inside the S3
+    // spy4x/ts-libs 1.137.0 (cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
+    // outbox and its channel to other tabs, e-mail proof, the redirect-path check of sign-in's
+    // `next`, the password check without a session, billing, the provider's name and picture,
+    // the healthcheck's HTTP mode, a key giving up its address, safe Markdown and reading time, copying an object inside the S3
     // store, an error's reason and per-field codes, contact channels and the words of a contact
     // link, HEIC by its bytes, image processing, translator-aware formats, the changes pull of a
     // group, process adapters for Node and Bun, signals, the port-only healthcheck, and the default
@@ -457,19 +483,19 @@
     // region format means).
     // hono, postgres and arktype below must stay on the exact versions these packages were
     // published with, or two copies load and their types stop matching.
-    "@spy4x/validation": "jsr:@spy4x/validation@1.127.0",
-    "@spy4x/platform": "jsr:@spy4x/platform@1.127.0",
-    "@spy4x/server": "jsr:@spy4x/server@1.132.0",
-    "@spy4x/realtime": "jsr:@spy4x/realtime@1.127.0",
-    "@spy4x/integrations": "jsr:@spy4x/integrations@1.127.0",
-    "@spy4x/email": "jsr:@spy4x/email@1.127.0",
-    "@spy4x/net": "jsr:@spy4x/net@1.127.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.127.0",
-    // preact-components 16.7.0 imports these as caret ranges (^1.126.0), which resolve to this
+    "@spy4x/validation": "jsr:@spy4x/validation@1.137.0",
+    "@spy4x/platform": "jsr:@spy4x/platform@1.137.0",
+    "@spy4x/server": "jsr:@spy4x/server@1.137.0",
+    "@spy4x/realtime": "jsr:@spy4x/realtime@1.137.0",
+    "@spy4x/integrations": "jsr:@spy4x/integrations@1.137.0",
+    "@spy4x/email": "jsr:@spy4x/email@1.137.0",
+    "@spy4x/net": "jsr:@spy4x/net@1.137.0",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.137.0",
+    // preact-components 17.0.0 imports these as caret ranges (^1.126.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.
-    "@spy4x/time": "jsr:@spy4x/time@1.127.0",
-    "@spy4x/search": "jsr:@spy4x/search@1.127.0",
+    "@spy4x/time": "jsr:@spy4x/time@1.137.0",
+    "@spy4x/search": "jsr:@spy4x/search@1.137.0",
 
     // apps/api
     "hono": "jsr:@hono/hono@4.13.8",
@@ -479,18 +505,18 @@
     // apps/tgbot
 
     // client
-    // spy4x/preact-components 16.7.0. Every package is published at one version together, so all
+    // spy4x/preact-components 17.0.0. Every package is published at one version together, so all
     // seven move in one change, and so does the npm copy of `@spy4x/preact-system` further down
     // (the Playwright config imports it under that name). They take preact and the signals
     // packages as caret ranges, so the versions below are the one copy that loads. wouter-preact
     // must stay on the version they pin, or two copies load.
-    "@spy4x/preact-charts": "jsr:@spy4x/preact-charts@16.7.0",
-    "@spy4x/preact-icons": "jsr:@spy4x/preact-icons@16.7.0",
-    "@spy4x/preact-server": "jsr:@spy4x/preact-server@16.7.0",
-    "@spy4x/preact-signals": "jsr:@spy4x/preact-signals@16.7.0",
-    "@spy4x/preact-system": "jsr:@spy4x/preact-system@16.7.0",
-    "@spy4x/preact-theme": "jsr:@spy4x/preact-theme@16.7.0",
-    "@spy4x/preact-ui": "jsr:@spy4x/preact-ui@16.11.0",
+    "@spy4x/preact-charts": "jsr:@spy4x/preact-charts@17.0.0",
+    "@spy4x/preact-icons": "jsr:@spy4x/preact-icons@17.0.0",
+    "@spy4x/preact-server": "jsr:@spy4x/preact-server@17.0.0",
+    "@spy4x/preact-signals": "jsr:@spy4x/preact-signals@17.0.0",
+    "@spy4x/preact-system": "jsr:@spy4x/preact-system@17.0.0",
+    "@spy4x/preact-theme": "jsr:@spy4x/preact-theme@17.0.0",
+    "@spy4x/preact-ui": "jsr:@spy4x/preact-ui@17.0.0",
     "preact": "npm:preact@10.29.8",
     "wouter-preact": "npm:wouter-preact@3.9.0",
     "@preact/signals": "npm:@preact/signals@2.5.1",
@@ -515,10 +541,10 @@
     // The website's browser tests check each page with axe-core (e2e/mpa).
     "@axe-core/playwright": "npm:@axe-core/playwright@4.13.0",
     // The npm name of `@spy4x/preact-system` above, for Playwright's loader; it moves with the seven.
-    "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@16.7.0",
+    "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@17.0.0",
     // The npm name of `@spy4x/platform` above, for the same reason: every e2e spec takes `uuidV7`
     // from it. It moves with the `@spy4x/*` packages.
-    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.127.0",
+    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.137.0",
 
     // shared/types — 2.2.3 matches spy4x/ts-libs and spy4x/preact-components
     // (spy4x/preact-components#121)
@@ -542,9 +568,12 @@
     "node_modules",
     "dist",
     "build",
-    "docs",
+    // Only the recording scripts under docs and media/demo are checked; their Markdown and
+    // drawings keep their hand wrapping.
+    "docs/**/*.md",
+    "docs/**/*.svg",
+    "media/demo/**/*.md",
     "infra",
-    "media/demo",
     // Capacitor generates the native project; `deno task android:build` installs its packages here.
     "apps/android/android",
     "apps/android/node_modules",

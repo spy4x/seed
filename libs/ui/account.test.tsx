@@ -38,6 +38,7 @@ import {
 } from "./progressive.tsx"
 import { SHORTCUT_GROUPS, type ShortcutRow } from "./shortcuts.tsx"
 import { TwoFactorProof } from "./two-factor.ts"
+import { SellingContext } from "./selling.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = {
@@ -634,9 +635,9 @@ describe("AppFrame", () => {
         .toBe(0)
     })
 
-    it("shows the tags' keys on Tags, and none on the account header, which has no room", async () => {
+    it("shows the profile's keys on the account header and the tags' keys on Tags", async () => {
       await mount(frame(true))
-      expect(hint("[data-e2e=account-menu-header]")).toBe(null)
+      expect(hint("[data-e2e=account-menu-header]")).toBe("G then P")
       expect(tags().querySelector("[data-hotkey-hint]")?.textContent).toBe("G then T")
     })
 
@@ -660,7 +661,7 @@ describe("AppFrame", () => {
     })
   })
 
-  it("offers no Notes destination and no Tags entry, in the rail, the phone bar or the menu, when the notes are off", async () => {
+  it("offers no Notes destination in the rail, the phone bar or the menu when the notes are off, and keeps the menu's Tags", async () => {
     const links = () =>
       [...document.querySelectorAll("a[href]")].map((link) => link.getAttribute("href")!)
     await mount(<AppFrame user={ada} onSignOut={() => {}}>page</AppFrame>)
@@ -668,11 +669,11 @@ describe("AppFrame", () => {
     await rerender(<AppFrame user={ada} onSignOut={() => {}} notes={false}>page</AppFrame>)
     const off = links()
 
-    expect(on.filter((href) => href === "/notes" || href === "/tags").length).toBeGreaterThan(1)
-    expect(off.filter((href) => /^\/(notes|tags)(\/|$)/.test(href))).toEqual([])
+    expect(on.filter((href) => href === "/notes").length).toBeGreaterThan(0)
+    expect(off.filter((href) => /^\/notes(\/|$)/.test(href))).toEqual([])
     expect(off).toContain("/overview")
     expect(off).toContain("/groups")
-    expect(menuItems(ACCOUNT)).toEqual([HEADER, "Sign out"])
+    expect(menuItems(ACCOUNT)).toEqual([HEADER, "Tags", "Sign out"])
   })
 
   it("names a person with no name by their e-mail address, written once", async () => {
@@ -1723,6 +1724,30 @@ describe("deleting the account from the profile", () => {
 
     expect(await click("[data-e2e=account-delete-blocker-g-1]")).toBe(true)
     expect(navigate.calls).toEqual([[GROUP_PATHS.members("g-1")]])
+  })
+
+  it("names a group its plan holds without a link where the screens may not sell, and keeps what it needs", async () => {
+    const blockers = [
+      { groupId: "g-1", name: "Family", reason: AccountDeletionBlockReason.Members, endsAt: null },
+      {
+        groupId: "g-2",
+        name: "Shop",
+        reason: AccountDeletionBlockReason.Subscription,
+        endsAt: null,
+      },
+    ]
+    await mount(
+      <SellingContext.Provider value={false}>{withDeletion({ blockers })}</SellingContext.Provider>,
+    )
+    await openDeletion()
+
+    const items = [...document.querySelectorAll("[data-e2e=account-delete-blockers] li")]
+    expect(items.map((item) => item.querySelector("a")?.getAttribute("href") ?? null)).toEqual([
+      GROUP_PATHS.members("g-1"),
+      null,
+    ])
+    expect(items[1].textContent).toBe("ShopIt still has a paid plan. Cancel the plan first.")
+    expect(document.querySelector(`a[href="${GROUP_PATHS.billing("g-2")}"]`)).toBeNull()
   })
 
   it("asks for the password alone while two-factor is off, and for the code as well once it is on", async () => {

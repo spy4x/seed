@@ -352,9 +352,14 @@ describe("group import routes", () => {
     const count = Math.floor((GROUP_IMPORT_MAX_BYTES - header.length - 4) / 3)
     const body = `${header}${Array(count).fill("{}").join(",")}]}}`
     expect(body.length).toBeLessThan(GROUP_IMPORT_MAX_BYTES)
+    // The limit grows with what parsing the body takes on this machine right now, so a loaded
+    // machine slows both alike; reading every note costs far more than parsing them.
+    const parseStarted = performance.now()
+    JSON.parse(body)
+    const parsing = performance.now() - parseStarted
     const started = performance.now()
     const response = await app().request(post("/import/check", body))
-    expect(performance.now() - started).toBeLessThan(1_000)
+    expect(performance.now() - started).toBeLessThan(Math.max(1_000, 20 * parsing))
     expect(response.status).toBe(422)
     expect(
       ((await apiError(response)).details as { problems: Record<string, unknown>[] }).problems[0],

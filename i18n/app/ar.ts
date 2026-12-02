@@ -1636,6 +1636,8 @@ export default {
   "Preferences.clockFromFormat": "حسب التنسيق ({clock})",
   "Preferences.clock12": "12 ساعة",
   "Preferences.clock24": "24 ساعة",
+  "Preferences.firstDay": "أول يوم في الأسبوع",
+  "Preferences.firstDayFromFormat": "حسب التنسيق ({day})",
   "Preferences.deviceZone": "هذا الجهاز على توقيت {city} ({offset}).",
   "Preferences.useZone": "استخدام توقيت {city}",
   "Preferences.keepZone": "الإبقاء على توقيت {city}",
@@ -1655,6 +1657,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "كل عضو جديد يضيف {price} سنويًا، فعضو واحد إضافي يرفع تكلفة المجموعة من {now} إلى {next}. يُضاف الفرق عن بقية هذه الفترة إلى الفاتورة التالية.",
   "SeatPriceConfirm.accept": "أوافق على السعر الأعلى مع كل شخص ينضم",
+  "SeatPriceConfirm.notInApp":
+    "يزيد كل عضو جديد في هذه المجموعة من فاتورتها، لذا لا يمكنك دعوة أعضاء جدد من هذا التطبيق.",
   "ProfileAccount.name": "الاسم",
   "ProfileAccount.notSet": "غير محدد",
   "ProfileAccount.editName": "تعديل<hidden> الاسم</hidden>",
@@ -1725,6 +1729,7 @@ export default {
   "ProfileScreen.pushFailed":
     "تعذّرت إضافة هذا الجهاز. اسمح بإشعارات هذا الموقع في متصفحك، ثم حاول مجددًا.",
   "ProfileScreen.pushRemoveFailed": "تعذّرت إزالة هذا الجهاز. تحقّق من اتصالك وحاول مجددًا.",
+  "ProfileScreen.pushUnavailable": "تتعذّر إضافة هذا الجهاز الآن. حاول مجددًا لاحقًا.",
   "ProfileScreen.account": "الحساب",
   "ProfileScreen.accountText": "صورتك واسمك وبريدك الإلكتروني ونسخة من بياناتك.",
   "ProfileScreen.security": "تسجيل الدخول والأمان",
@@ -1832,6 +1837,7 @@ export default {
     "other": "بانتظار Telegram… يعمل الرمز مرة واحدة، لمدة {count} دقيقة.",
   },
   "ProfileView.codeMissing": "أدخل الرمز من تطبيق المصادقة",
+  "ProfileView.nameInvalid": "استخدم من 1 إلى {max} حرفًا في سطر واحد، دون أحرف مخفية.",
   "ProfileView.telegramLinked": "تم ربط Telegram",
   "ProfileView.telegramLinkedBody": "تصلك إشعاراتك الآن على Telegram.",
   "ProfileView.switched": "سجّلت الدخول إلى حسابك",
@@ -1904,7 +1910,8 @@ export default {
   "SignInCodeScreen.confirmDescription":
     "سنرسل رمزًا إلى <email>{email}</email>. اكتبه في الخطوة التالية لتأكيد هويتك.",
   "CodeStep.sent": "أرسلنا رمزًا إلى <email>{email}</email>.",
-  "CodeStep.invalid": "يتكوّن الرمز من 8 أحرف. تحقّق من أنه لا ينقصه حرف.",
+  "CodeStep.invalid":
+    "يتكوّن الرمز من 8 خانات: حروف لاتينية أو أرقام أو - أو _. تحقّق منه وحاول مرة أخرى.",
   "SignInCodeScreen.guest":
     "أنت تستخدم التطبيق كضيف. عند تسجيل الدخول نحفظ ما أنشأته هنا في حساب بهذا البريد. وإن كان لهذا البريد حساب بالفعل، فسنسألك أولًا.",
   "CodeStep.deadTitle": "هذا الرمز لم يعد صالحًا",
@@ -2124,6 +2131,7 @@ export default {
   },
   "TagParts.deleteNone": "لا توجد ملاحظات عليها هذا الوسم.",
   "TagParts.deleteUnknown": "سيُزال من كل ملاحظة عليها هذا الوسم، وتبقى الملاحظات.",
+  "TagParts.deletePlain": "سيُزال من كل ما عليه هذا الوسم.",
   "TagParts.deleteCount": {
     "zero": "لا توجد ملاحظات عليها هذا الوسم.",
     "one": "سيُزال من ملاحظة واحدة، وتبقى الملاحظة.",
@@ -2141,6 +2149,7 @@ export default {
   "Tags.loading": "جارٍ تحميل الوسوم…",
   "Tags.empty": "لا وسوم بعد",
   "Tags.emptyHint": "ضع وسومًا على الملاحظات ليسهل العثور عليها لاحقًا.",
+  "Tags.emptyHintPlain": "أنشئ وسومًا ليسهل العثور على ما تريد لاحقًا.",
   "Tags.edit": "تعديل {name}",
   "Tags.showNotes": {
     "zero": "لا ملاحظات عليها الوسم {name}",
@@ -2153,6 +2162,7 @@ export default {
   "Tags.actions": "إجراءات {name}",
   "Tags.editTag": "تعديل الوسم",
   "Tags.deleteTag": "حذف الوسم",
+  "Tags.deleting": "جارٍ الحذف…",
   "Tags.deleteTitle": "حذف الوسم «{name}»؟",
   "Tags.cancel": "إلغاء",
   "TagToasts.deletedTitle": "حُذف الوسم",
@@ -2338,6 +2348,10 @@ export default {
   "AuthScreen.invitedSignIn": "سجّل الدخول لترى الدعوة وتنضم.",
   "AuthScreen.invitedSignUp":
     "أنشئ حسابًا لترى الدعوة وتنضم. لديك حساب بالفعل؟ سجّل الدخول بدلًا من ذلك.",
+  "AuthScreen.inviteOnlyTitle": "تحتاج إلى دعوة",
+  "AuthScreen.inviteOnly":
+    "إنشاء حساب على هذا الخادم متاح بدعوة فقط. اطلب من أحد الأعضاء أن يرسل لك رابط دعوة.",
+  "AuthScreen.signIn": "تسجيل الدخول",
   "AuthScreen.loginOrUsername": "البريد الإلكتروني أو اسم المستخدم",
   "AuthScreen.email": "البريد الإلكتروني",
   "AuthScreen.signInTitle": "مرحبًا بعودتك",

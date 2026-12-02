@@ -1288,6 +1288,8 @@ export default {
   "Preferences.clockFromFormat": "表示形式に合わせる（{clock}）",
   "Preferences.clock12": "12時間制",
   "Preferences.clock24": "24時間制",
+  "Preferences.firstDay": "週の始まり",
+  "Preferences.firstDayFromFormat": "表示形式に合わせる（{day}）",
   "Preferences.deviceZone": "このデバイスは{city}時間（{offset}）に設定されています。",
   "Preferences.useZone": "{city}時間を使う",
   "Preferences.keepZone": "{city}時間のままにする",
@@ -1309,6 +1311,8 @@ export default {
   "SeatPriceConfirm.hintYear":
     "メンバーが1人増えるごとに年額{price}が加算されるため、あと1人加わるとグループの料金は{now}から{next}になります。今の期間の残りの差額は、次回の請求書で請求されます。",
   "SeatPriceConfirm.accept": "参加者が増えるごとに料金が上がることに同意します",
+  "SeatPriceConfirm.notInApp":
+    "このグループはメンバーが増えるごとに請求額が上がるため、このアプリからは招待できません。",
   "ProfileAccount.name": "名前",
   "ProfileAccount.notSet": "未設定",
   "ProfileAccount.editName": "<hidden>名前を</hidden>編集",
@@ -1398,6 +1402,8 @@ export default {
     "このデバイスを追加できませんでした。ブラウザでこのサイトの通知を許可してから、もう一度お試しください。",
   "ProfileScreen.pushRemoveFailed":
     "このデバイスを削除できませんでした。接続を確認して、もう一度お試しください。",
+  "ProfileScreen.pushUnavailable":
+    "現在このデバイスを追加できません。しばらくしてから、もう一度お試しください。",
   "ProfileScreen.account": "アカウント",
   "ProfileScreen.accountText": "写真、名前、メールアドレス、データのコピー。",
   "ProfileScreen.security": "ログインとセキュリティ",
@@ -1499,6 +1505,7 @@ export default {
     "other": "Telegramからの応答を待っています…コードは1回だけ、{count}分間有効です。",
   },
   "ProfileView.codeMissing": "認証アプリのコードを入力してください",
+  "ProfileView.nameInvalid": "改行や不可視文字を含めず、1〜{max}文字で入力してください。",
   "ProfileView.telegramLinked": "Telegramと連携しました",
   "ProfileView.telegramLinkedBody": "今後、通知はTelegramに届きます。",
   "ProfileView.switched": "自分のアカウントにログインしました",
@@ -1554,7 +1561,8 @@ export default {
   "SignInCodeScreen.confirmDescription":
     "<email>{email}</email>にコードをお送りします。次の画面でそのコードを入力して、本人確認を完了してください。",
   "CodeStep.sent": "<email>{email}</email>にコードを送信しました。",
-  "CodeStep.invalid": "コードは8文字です。抜けている文字がないか確認してください。",
+  "CodeStep.invalid":
+    "コードは英字、数字、-、_ からなる8文字です。確認して、もう一度お試しください。",
   "SignInCodeScreen.guest":
     "ゲストとしてアプリを使っています。ログインすると、ここで作ったものはこのメールアドレスで保存されます。このメールアドレスのアカウントがすでにある場合は、先にお尋ねします。",
   "CodeStep.deadTitle": "このコードはもう使えません",
@@ -1753,6 +1761,7 @@ export default {
   "TagParts.deleteNone": "このタグが付いたメモはありません。",
   "TagParts.deleteUnknown":
     "このタグが付いたすべてのメモからタグが外れます。メモはそのまま残ります。",
+  "TagParts.deletePlain": "このタグが付いているすべての項目からタグが外れます。",
   "TagParts.deleteCount": {
     "other": "メモ{count}件からタグが外れます。メモはそのまま残ります。",
   },
@@ -1765,6 +1774,7 @@ export default {
   "Tags.loading": "タグを読み込んでいます…",
   "Tags.empty": "まだタグがありません",
   "Tags.emptyHint": "メモにタグを付けておくと、あとで見つけやすくなります。",
+  "Tags.emptyHintPlain": "タグを作っておくと、あとで見つけやすくなります。",
   "Tags.edit": "{name}を編集",
   "Tags.showNotes": {
     "other": "タグ「{name}」が付いたメモ{count}件を表示",
@@ -1772,6 +1782,7 @@ export default {
   "Tags.actions": "{name}の操作",
   "Tags.editTag": "タグを編集",
   "Tags.deleteTag": "タグを削除",
+  "Tags.deleting": "削除しています…",
   "Tags.deleteTitle": "タグ「{name}」を削除しますか？",
   "Tags.cancel": "キャンセル",
   "TagToasts.deletedTitle": "タグを削除しました",
@@ -1920,6 +1931,10 @@ export default {
   "AuthScreen.invitedSignIn": "ログインして招待を確認し、参加してください。",
   "AuthScreen.invitedSignUp":
     "アカウントを作成して招待を確認し、参加してください。すでにアカウントをお持ちの場合は、ログインしてください。",
+  "AuthScreen.inviteOnlyTitle": "招待が必要です",
+  "AuthScreen.inviteOnly":
+    "このサーバーでは、招待された方のみ新規登録できます。メンバーに招待リンクを送ってもらってください。",
+  "AuthScreen.signIn": "ログイン",
   "AuthScreen.loginOrUsername": "メールアドレスまたはユーザー名",
   "AuthScreen.email": "メールアドレス",
   "AuthScreen.signInTitle": "おかえりなさい",

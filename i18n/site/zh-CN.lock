@@ -441,7 +441,7 @@ FeaturePageShortcuts.paletteAnswer	729e7b8975351ff4
 FeaturePageShortcuts.paletteQuestion	421edaddab445214
 FeaturePageShortcuts.shortcutsAnswer	8a33da1daccd6547
 FeaturePageShortcuts.shortcutsQuestion	68a922bfd758ee1f
-FeaturePageShortcuts.shortcutsTypingAnswer	1e665531c65024a8
+FeaturePageShortcuts.shortcutsTypingAnswer	f7f6ed62c5ea3371
 FeaturePageShortcuts.shortcutsTypingQuestion	9ec8dd8f16590894
 FeaturePageShortcuts.summary	ef2d6c03e3f06e0c
 FeaturePageShortcuts.title	ce69dc6845e3d8ab
@@ -497,7 +497,7 @@ FeatureSection.issue	bdec5bf93a591401
 FeatureShortcuts.code	925f301d2bde4e6b
 FeatureShortcuts.fact1	b7575aec5a250ee6
 FeatureShortcuts.fact2	c51eaf3689533062
-FeatureShortcuts.fact3	3eabc73d22868463
+FeatureShortcuts.fact3	29dfbc105b37cce9
 FeatureShortcuts.fact4	0ae1f7107fd600f3
 FeatureShortcuts.lead	d907c852dc35d396
 FeatureShortcuts.nav	e9bef0b0f3c25e6e
@@ -540,12 +540,14 @@ FeatureTierSettled.lead	5014f9d8d5b086d3
 FeatureTierSettled.status	25442ccdc2d1149d
 FeatureTierSettled.title	64e6e6d504328741
 FeatureVisuals.deployCaption	c01bf8eb34fcf120
+FeatureVisuals.serviceBackups	ad675570ccd8e0ab
+FeatureVisuals.serviceFiles	961ad90700639028
 FeatureVisuals.services	7c7ce2c64f30f927
 FeatureWebsite.code	8c3c79106391eff7
 FeatureWebsite.fact1	40ee3a3a570fbc55
 FeatureWebsite.fact2	9400679b6389018a
 FeatureWebsite.fact3	48032056e3a8e4bb
-FeatureWebsite.fact4	47e0312d6475ce43
+FeatureWebsite.fact4	78e7cab3ff814cfa
 FeatureWebsite.fact5	743829c03392abee
 FeatureWebsite.fact6	e948ba89ff09389e
 FeatureWebsite.fact7	38b1ff82a6bd2c9a

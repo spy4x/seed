@@ -89,6 +89,11 @@ export const ADMIN_PAGE_ACTIONS: Readonly<
     href: "/contact-links/new",
   }],
   "/catalog": [{ keys: "c", description: `AdminShortcuts.addItem`, href: "/catalog/new" }],
+  "/api-tokens/upload": [{
+    keys: "c",
+    description: `AdminShortcuts.newUploadToken`,
+    href: "/api-tokens/upload/new",
+  }],
   "/catalog/categories": [
     { keys: "c", description: `AdminShortcuts.addCategory`, href: "/catalog/categories/new" },
   ],
@@ -101,6 +106,7 @@ const PAGE_ACTION_ALIASES: Readonly<Record<string, readonly string[]>> = {
   "AdminShortcuts.addLink": [`new link`, `create link`, `новая ссылка`],
   "AdminShortcuts.addItem": [`new item`, `new product`, `create item`, `новый товар`],
   "AdminShortcuts.addCategory": [`new category`, `create category`, `новая категория`],
+  "AdminShortcuts.newUploadToken": [`upload token`, `video token`, `токен загрузки`],
 }
 
 /**

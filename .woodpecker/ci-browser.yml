@@ -113,7 +113,7 @@ steps:
       KV_PASSWORD: ci-throwaway
     commands:
       - deno --version
-      - deno install --frozen
+      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
       - deno task build
       # Postgres first runs a temporary server that listens on a unix socket only, so a TCP
       # connection means the real one is up (docs/handoff.md, trap 3). Valkey has no such phase.
@@ -185,7 +185,7 @@ steps:
       - event: tag
     commands:
       - deno --version
-      - deno install --frozen
+      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
       - deno task mpa:build
       # The commands share one shell, so the variable reaches the next one.
       - case "$${CI_PIPELINE_EVENT}" in pull_request | pull_request_metadata) export LIGHTHOUSE_PAGES=quick ;; esac
@@ -301,12 +301,16 @@ services:
       POSTGRES_DB: template_test
     commands:
       - docker-entrypoint.sh postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+  # Snapshots off (`--save ""`), as in ci.yml. Both services run in the shared workspace and saved
+  # their snapshots there under the same temporary name (`temp-16.rdb`, after the same process
+  # id), so one's rename could find the file gone; Valkey then refused every write until its next
+  # snapshot, and the e2e cleanup route answered 500 (seed#1270).
   valkey:
     image: valkey/valkey:8.1
     commands:
-      - valkey-server --requirepass ci-throwaway
+      - valkey-server --requirepass ci-throwaway --save ""
   # e2e-smoke's own, since it runs beside `browser`.
   valkey-smoke:
     image: valkey/valkey:8.1
     commands:
-      - valkey-server --requirepass ci-throwaway
+      - valkey-server --requirepass ci-throwaway --save ""

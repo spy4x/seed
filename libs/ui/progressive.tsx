@@ -59,8 +59,18 @@ export const API_TOKEN_PATHS = {
  * kind of record, so a product's own kind takes the same pages.
  */
 export const IMPORT_PATHS = {
-  /** The file picker for one kind, with the person's recent imports under it. */
-  new: (kind: string) => `/imports/new?kind=${encodeURIComponent(kind)}`,
+  /**
+   * The file picker for one kind, with the person's recent imports under it. `options` fill the
+   * kind's upload form (`withLinkedOptions` in `import-kinds.ts`); an option named `kind` is left
+   * out, since that key names the kind.
+   */
+  new: (kind: string, options: Record<string, string> = {}) => {
+    const search = new URLSearchParams({ kind })
+    for (const [key, value] of Object.entries(options)) {
+      if (key !== `kind`) search.set(key, value)
+    }
+    return `/imports/new?${search}`
+  },
   /** One import as it stands: reading, matching the columns, saved or undone. */
   import: (importId: string) => `/imports/${encodeURIComponent(importId)}`,
 } as const
@@ -172,6 +182,20 @@ export function isInvitationPath(path: string | null): boolean {
   return path?.startsWith(`/invite/`) ?? false
 }
 
+/**
+ * The invitation token in `next` (a checked `next`, `/invite/<token>`), which every sign-up sends
+ * as `invitation` so the account joins the group; `null` when `next` is no invitation's page.
+ */
+export function invitationTokenOf(next: string | null): string | null {
+  if (!isInvitationPath(next)) return null
+  const segment = next!.slice(`/invite/`.length).split(/[/?#]/)[0]
+  try {
+    return decodeURIComponent(segment) || null
+  } catch (_malformed) {
+    return null
+  }
+}
+
 /** `path` with `next` as its query, or `path` alone without one. */
 export function withNext(path: string, next: string | null): string {
   return next ? `${path}?${new URLSearchParams({ [NEXT_PARAM]: next })}` : path
@@ -183,6 +207,16 @@ export function withNext(path: string, next: string | null): string {
  */
 export function afterSignIn(next: string | null): string {
   return next ?? SCREEN_PATHS.home
+}
+
+/**
+ * Where a finished sign-up goes: as {@link afterSignIn}, except on an invite-only server after an
+ * invitation link. There the new account already joined the invitation's group, which the server
+ * selected, and the invitation's page would only say it is used up: the app's home opens instead.
+ * An open server ignores the invitation at sign-up, so its page is where the person accepts it.
+ */
+export function afterSignUp(next: string | null, inviteOnly: boolean): string {
+  return inviteOnly && isInvitationPath(next) ? SCREEN_PATHS.home : afterSignIn(next)
 }
 
 /** Where the group overview lives: `/overview` opens the selected group's. */

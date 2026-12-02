@@ -65,6 +65,24 @@ describe(`renderBlogBody`, () => {
     expect(renderBlogBody(``)).toMatchObject({ words: 0, readingMinutes: 1 })
     expect(blogBodyLength(`word `.repeat(690))).toEqual({ words: 690, readingMinutes: 3 })
   })
+
+  it(`gives a Chinese or Japanese body about the reading time of its English original (#806)`, () => {
+    // One paragraph in three languages; Chinese and Japanese put no spaces between words.
+    const en = `A backup you have never restored is only a hope. Once a month, restore last ` +
+      `night's copy to a spare server, start the app on it and sign in. Write down how long it ` +
+      `took, so you know what an outage would cost. `
+    const zh = `一个从未恢复过的备份只是一种希望。每个月把昨晚的备份恢复到一台备用服务器上，` +
+      `在上面启动应用并登录。记下花了多长时间，这样你就知道一次故障会造成多大损失。`
+    const ja = `一度も復元したことのないバックアップは、ただの願いにすぎません。月に一度、` +
+      `昨夜のコピーを予備のサーバーに復元し、アプリを起動してサインインしてください。` +
+      `かかった時間を書き留めておけば、障害がどれだけの損失になるかがわかります。`
+    const minutes = (text: string) => blogBodyLength(text.repeat(30)).readingMinutes
+    const english = minutes(en)
+
+    expect(english).toBe(6)
+    expect(Math.abs(minutes(zh) - english)).toBeLessThanOrEqual(1)
+    expect(Math.abs(minutes(ja) - english)).toBeLessThanOrEqual(1)
+  })
 })
 
 describe(`renderBlogPreview`, () => {

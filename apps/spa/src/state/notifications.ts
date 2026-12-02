@@ -4,6 +4,7 @@ import { apiFetch } from "./api.ts"
 import { type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
+import { failureText } from "../i18n.ts"
 
 /** One page of the inbox as the API answers: `nextCursor` is `null` on the last page. */
 export interface NotificationPageResult {
@@ -14,7 +15,7 @@ export interface NotificationPageResult {
 
 /** What the notifications store needs from the outside. Injected so tests need no network. */
 export interface NotificationDependencies {
-  /** Reads a page; throws an `Error` with the API's message when refused. */
+  /** Reads a page; throws a `ReadRefused` with the API's message when refused. */
   list(input: { cursor: string | null }): Promise<NotificationPageResult>
   /** Reads only the unread count, the bell's number. */
   unreadCount(): Promise<number>
@@ -53,9 +54,9 @@ export function createNotificationsStore(
         nextCursor.value = page.nextCursor
         unreadCount.value = page.unreadCount
       }
-      // The device keeps each page the person opened; the first one shows while the server is asked.
+      // The device keeps only the first page; it shows while the server is asked.
       const { value: page } = await device.through(
-        READ_KEYS.notifications(null),
+        READ_KEYS.notifications,
         () => dependencies.list({ cursor: null }),
         (copy) => {
           if (read !== reads) return false
@@ -69,7 +70,7 @@ export function createNotificationsStore(
       error.value = null
     } catch (cause) {
       if (read !== reads) return
-      error.value = cause instanceof Error ? cause.message : NOTIFICATION_MESSAGES.load
+      error.value = failureText(cause, NOTIFICATION_MESSAGES.load)
     } finally {
       if (read === reads) loading.value = false
     }
@@ -109,10 +110,8 @@ export function createNotificationsStore(
     loadingMore.value = true
     error.value = null
     try {
-      const { value: page } = await device.through(
-        READ_KEYS.notifications(cursor),
-        () => dependencies.list({ cursor }),
-      )
+      // A later page is read live: a copy per cursor would pile up on the device.
+      const page = await dependencies.list({ cursor })
       if (read !== reads) return
       const known = new Set(notifications.value.map((n) => n.id))
       notifications.value = [
@@ -123,7 +122,7 @@ export function createNotificationsStore(
       unreadCount.value = page.unreadCount
     } catch (cause) {
       if (read !== reads) return
-      error.value = cause instanceof Error ? cause.message : NOTIFICATION_MESSAGES.loadMore
+      error.value = failureText(cause, NOTIFICATION_MESSAGES.loadMore)
     } finally {
       if (read === reads) loadingMore.value = false
     }
@@ -153,7 +152,7 @@ export function createNotificationsStore(
       unreadCount.value = await dependencies.markRead(id)
     } catch (cause) {
       notifications.value = before
-      error.value = cause instanceof Error ? cause.message : NOTIFICATION_MESSAGES.read
+      error.value = failureText(cause, NOTIFICATION_MESSAGES.read)
     }
     if (reread && watching) await readFirstPage()
   }
@@ -168,7 +167,7 @@ export function createNotificationsStore(
       unreadCount.value = await dependencies.markAllRead()
     } catch (cause) {
       notifications.value = before
-      error.value = cause instanceof Error ? cause.message : NOTIFICATION_MESSAGES.readAll
+      error.value = failureText(cause, NOTIFICATION_MESSAGES.readAll)
     }
     if (reread && watching) await readFirstPage()
   }

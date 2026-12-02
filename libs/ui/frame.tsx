@@ -40,7 +40,7 @@ import { useAppText } from "./i18n.ts"
  * The daily destinations, in the order the rail and the phone tab bar show them. Four at most, so
  * the phone bar keeps its last slot for the Account sheet. Activity belongs to the selected group and
  * shows only while there is one whose log the person may read. Profile and Tags are in the account
- * menu; Tags is in Notes' "More actions" too. With `notes` off, neither Notes nor Tags shows. Labels
+ * menu; Tags is in Notes' "More actions" too. With `notes` off, Notes does not show. Labels
  * come from `t`, the app's translator. Each entry names the keys `keys` holds for its address
  * ({@link entryKeys}): its tooltip reads "Notes (G N)".
  */
@@ -198,8 +198,7 @@ export function shortcutsMenuItems(
  *
  * `shortcuts` draws the "Keyboard shortcuts" dialog; the app binds the keys ({@link ShortcutsList}).
  * A row that opens a page (`href`) names its keys on that page's entry while they work: a rail
- * cell, the bell or an account menu item ({@link entryKeys}). The account header shows none yet:
- * the desktop menu is too narrow for its hint beside the name.
+ * cell, the bell, the account menu's header (the profile) or one of its items ({@link entryKeys}).
  *
  * `search` is drawn once, at the end of the page's column, with no trigger of its own (such as
  * `SearchPalette`, which binds Ctrl K and `/` itself). Both "Search" entries open it by clicking
@@ -248,7 +247,7 @@ export function AppFrame(
     language?: AccountMenuLanguage
     /** Gives the page the wider column (64 rem), for a data table that needs it. */
     wide?: boolean
-    /** Whether the product keeps the notes example; off, no Notes or Tags entry shows. */
+    /** Whether the product keeps the notes example; off, no Notes entry shows. Tags stays. */
     notes?: boolean
     children: ComponentChildren
   },
@@ -292,14 +291,13 @@ export function AppFrame(
       account={{
         user: { name, email, avatarUrl: user.avatarUrl },
         headerHref: SCREEN_PATHS.profile,
+        headerKeyshortcuts: keys.get(SCREEN_PATHS.profile),
         items: [
-          ...(notes
-            ? [{
-              label: t.t("Frame.tags"),
-              href: TAG_PATHS.list,
-              keyshortcuts: keys.get(TAG_PATHS.list),
-            }]
-            : []),
+          {
+            label: t.t("Frame.tags"),
+            href: TAG_PATHS.list,
+            keyshortcuts: keys.get(TAG_PATHS.list),
+          },
           ...shortcutsMenuItems(shortcuts, t.t("Frame.shortcuts")),
         ],
         signOut: { label: t.t("Frame.signOut"), onClick: onSignOut },

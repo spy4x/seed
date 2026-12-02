@@ -104,6 +104,8 @@ test.describe("auth profile ws push flow", () => {
       await page.locator("[data-e2e=account-menu-button]").click()
       await page.getByRole("menuitem", { name: "Sign out" }).click()
       await page.locator("[data-e2e=auth-form-login]").waitFor()
+      // Signing out swaps the shell for the sign-in screen; focus lands on its heading, not the body.
+      await expect(page.locator("main h1")).toBeFocused()
 
       const me = await page.request.get("/api/auth/me")
       expect(me.status()).toBe(401)

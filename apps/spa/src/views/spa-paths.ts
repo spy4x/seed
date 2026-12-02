@@ -81,12 +81,12 @@ export type SpaRoutePath = keyof typeof SPA_ROUTES
 export const SPA_ROUTE_PATHS = Object.keys(SPA_ROUTES) as SpaRoutePath[]
 
 /**
- * Whether `path` is a page of the notes example: the notes, the tags, a group's old notes links and
- * the new API token page, since the personal-token API serves the notes only. They are not routed
- * when the product turns the notes off (`SPA_NOTES=false`).
+ * Whether `path` is a page of the notes example: the notes, a group's old notes links and the new
+ * API token page, since the personal-token API serves the notes only. They are not routed when the
+ * product turns the notes off (`SPA_NOTES=false`). The tags stay: a product tags its own records.
  */
 export function isNotesRoute(path: SpaRoutePath): boolean {
-  return [`notes`, `tags`, `tokens`].includes(section(path)) ||
+  return [`notes`, `tokens`].includes(section(path)) ||
     path.startsWith(`/groups/:groupId/notes`)
 }
 
@@ -118,8 +118,8 @@ export function isSpaPath(pathname: string): boolean {
  * Whether `pathname` is a page only a signed-in person can use: its first part is the first part of
  * a route that is not open. Every address under such a part counts, so a mistyped note link still
  * asks for sign-in first. A part therefore holds open routes or members' routes, never both;
- * `spa-paths.test.ts` fails when one holds both. With `notes` off (`SPA_NOTES=false`) the notes',
- * tags' and new token's addresses are not routed, so they show the not-found page instead of asking for sign-in.
+ * `spa-paths.test.ts` fails when one holds both. With `notes` off (`SPA_NOTES=false`) the notes'
+ * and new token's addresses are not routed, so they show the not-found page instead of asking for sign-in.
  */
 export function isMembersOnlyPath(pathname: string, notes = true): boolean {
   return pathname.startsWith("/") &&
@@ -141,9 +141,9 @@ export function announcedPage(path: string): string {
 
 /**
  * The browser tab's title for `path`: the name of the page the router draws there, then the
- * product's (`Notes · Seed`), from the first row of the table whose pattern matches, as `<Switch>`
- * picks it. A group's tabs and the profile's sections share their page's name. An address no route
- * answers, or a notes page with the notes off, reads the product's name alone.
+ * product's (`Notes · <product>`), from the first row of the table whose pattern matches, as
+ * `<Switch>` picks it. A group's tabs and the profile's sections share their page's name. An
+ * address no route answers, or a notes page with the notes off, reads the product's name alone.
  *
  * @param parser The router's pattern parser (`useRouter().parser`).
  */

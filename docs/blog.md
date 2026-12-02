@@ -293,9 +293,10 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   (`https://dev.to/you/post`, read by the post's canonical address, as the cross-post set it), a
   Reddit post (`/r/name/comments/id/…` or `redd.it/id`), a Hacker News item (`item?id=`), a
   Mastodon status on the channel's own instance (`https://instance/@you/id`), a Bluesky post page
-  that names the account's `did:` (a link with a handle is refused, as reading it would need a
-  lookup the reader does not do), and a Hashnode post (`https://host/slug`). Only Mastodon's
-  request goes to a host taken from the database, and only to the instance in the channel's address.
+  that names the account by its `did:` or by its handle
+  (`https://bsky.app/profile/name.bsky.social/post/…`; the reader asks the public Bluesky API for
+  the handle's `did:`), and a Hashnode post (`https://host/slug`). Only Mastodon's request goes to
+  a host taken from the database, and only to the instance in the channel's address.
 - **A failed read is kept on the copy** (`read_error`, `read_failed_at`), and the checklist says
   "Couldn't read new numbers from {channel}. Showing numbers from {time}." with the reason. The
   copy then waits as long as after a good read, so a refusal, such as Reddit's `403` to
@@ -351,9 +352,12 @@ website does not show them yet.
 
 ### The upload token
 
-An operator creates one in the admin panel (Blog, Upload tokens; until that page lands,
-[#1211](https://github.com/spy4x/seed/issues/1211), with `POST /api/admin/blog/upload-tokens`
-from a signed-in admin session). It asks for the operator's password and shows the token once.
+An operator creates one in the admin panel, on the Blog upload tokens page
+(`/api-tokens/upload`): open API tokens in the rail, then "Blog upload tokens" in its "More
+actions" menu, then New token. It asks for a name, a lifetime and the operator's password, and
+shows the token once, with a copy button. The same page lists the live tokens with who made each,
+when, when it was last used and when it expires, and revokes one after a confirm. The public
+demo's admin sees the list without New token or Revoke.
 
 - A token starts with `tpu_` and lasts 30, 90 or 365 days. It never works as a personal API token,
   and a personal token (`tpl_`) never works here.
@@ -474,7 +478,11 @@ hides one figure and leaves the rest of the post as written.
 Bodies are rendered on the server by `renderBlogBody` (`libs/server/blog/render.ts`), which calls
 `renderMarkdown` from `@spy4x/platform/universal/markdown`: GitHub-flavoured Markdown with raw
 HTML escaped, links limited to `https:`, `http:`, `mailto:` and relative paths, and ids on
-headings. The reading time is `readingMinutes` from `@spy4x/platform/universal/text`.
+headings. The reading time is `readingMinutes` from `@spy4x/platform/universal/text`: words at
+230 a minute, and Chinese and Japanese, which put no spaces between words, by their characters.
+The `reading_minutes` column that the index and the post page read is the same count in SQL
+(`blog_reading_minutes` in `libs/server/db/schema.sql`); a change to one changes the other, and
+`tests/integration/blog.integration.test.ts` checks that they agree.
 
 ## Interactive figures
 

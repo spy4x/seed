@@ -68,7 +68,8 @@ checkout are therefore commands of one step, `browser` (the reasons are in `ci-b
 step shares the CPU; `ci.yml`'s steps run at the same time in their own workflow, and may share
 the host with it.
 
-- `install` runs `deno install --frozen` once, beside `secrets` and the images, and writes the npm
+- `install` runs `deno install --frozen` once, retried twice after a failure as in the
+  Dockerfiles (every `deno install` of the pipelines does), beside `secrets` and the images, and writes the npm
   packages into the checkout's `node_modules`. `check`, `integration`, `backup-restore`,
   `alert-rules` and `runtimes` depend on it alone, so they start together when it ends and none
   waits for another. Steps that run at the same time share the checkout, so no two of them write
@@ -84,6 +85,7 @@ the host with it.
   `infra/scripts/test.ts`) runs them all. A git failure fails the step, so a broken selection
   shows instead of silently costing a full run. Test groups that read the source tree from disk or
   run a program always run whole. A push to `main`, a tag and the nightly run test everything.
+  CI has no `heavy.sh` limiter, so `check` runs at once ([development.md](development.md)).
 - `secrets` scans commits for secrets with gitleaks, beside `install`, on every event. A pull request
   scans its own commits since it left the target branch, so a key added and then removed in the
   same pull request still fails it; every other event scans the whole history. The log
@@ -175,7 +177,7 @@ nightly run is the sign that a merge broke something pull requests do not test. 
 Woodpecker keeps crons on the server, not in the workflow files, so create it once per repository:
 
 - In the web interface: the repository's settings, **Crons**, name `nightly`, branch `main`,
-  schedule `0 2 * * *` (02:00 UTC every day).
+  schedule `0 2 * * *` (02:00 UTC every day, Seed's hour; a product picks its own, see below).
 - Or with the API and a personal access token:
 
   ```sh
@@ -186,7 +188,9 @@ Woodpecker keeps crons on the server, not in the workflow files, so create it on
 
 The schedule takes five fields (minute, hour, day of month, month, day of week) or a descriptor such
 as `@daily`, with no seconds field, in the cron's time zone, UTC unless set. A product that copies
-`ci.yml` and `ci-browser.yml` creates its own cron the same way.
+`ci.yml` and `ci-browser.yml` creates its own cron the same way, but at its own hour, one that no
+other repository on the same CI agent uses: the nightly run takes about an hour, and two at once on
+one agent make the browser suites time out. 02:00 UTC is Seed's.
 
 ## Deploy on every push to main
 
@@ -194,7 +198,8 @@ Deploys run from a developer's machine with `deno task deploy` ([Deploy an
 update](deploy-updates.md)) until a product turns on `.woodpecker/deploy.yml.example`. Then every
 push to the default branch that passes `ci.yml` deploys itself the same way; a push runs no
 `ci-browser.yml`, so the deploy waits for `ci` alone. Seed keeps it off
-and deploys its own demo nightly from `.woodpecker/demo-deploy.yml`, which a product deletes.
+and deploys its own demo from `.woodpecker/demo-deploy.yml`, which a product deletes (paused while
+the demo runs on a machine CI may not reach).
 
 1. Copy the file: `cp .woodpecker/deploy.yml.example .woodpecker/deploy.yml`. Change `main` in its
    `when` when the default branch has another name.

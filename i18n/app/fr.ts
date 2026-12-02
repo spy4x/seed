@@ -1519,6 +1519,8 @@ export default {
   "Preferences.clockFromFormat": "Selon le format ({clock})",
   "Preferences.clock12": "12 heures",
   "Preferences.clock24": "24 heures",
+  "Preferences.firstDay": "Premier jour de la semaine",
+  "Preferences.firstDayFromFormat": "Selon le format ({day})",
   "Preferences.deviceZone": "Cet appareil est à l’heure de {city} ({offset}).",
   "Preferences.useZone": "Utiliser l’heure de {city}",
   "Preferences.keepZone": "Garder l’heure de {city}",
@@ -1541,6 +1543,8 @@ export default {
     "Chaque nouveau membre ajoute {price} par an : un membre de plus fait passer le groupe de {now} à {next}. La différence pour le reste de la période sera facturée sur la prochaine facture.",
   "SeatPriceConfirm.accept":
     "J’accepte le prix plus élevé pour chaque personne qui rejoint le groupe",
+  "SeatPriceConfirm.notInApp":
+    "Chaque nouveau membre augmente la facture de ce groupe, vous ne pouvez donc pas inviter de membres dans cette application.",
   "ProfileAccount.name": "Nom",
   "ProfileAccount.notSet": "Non renseigné",
   "ProfileAccount.editName": "Modifier<hidden> le nom</hidden>",
@@ -1629,6 +1633,8 @@ export default {
     "Impossible d’ajouter cet appareil. Autorisez les notifications pour ce site dans votre navigateur, puis réessayez.",
   "ProfileScreen.pushRemoveFailed":
     "Impossible de retirer cet appareil. Vérifiez votre connexion et réessayez.",
+  "ProfileScreen.pushUnavailable":
+    "Impossible d’ajouter cet appareil pour le moment. Réessayez plus tard.",
   "ProfileScreen.account": "Compte",
   "ProfileScreen.accountText":
     "Votre photo, votre nom, votre adresse e-mail et une copie de vos données.",
@@ -1741,6 +1747,8 @@ export default {
     "other": "En attente de Telegram… Le code fonctionne une seule fois, pendant {count} minutes.",
   },
   "ProfileView.codeMissing": "Saisissez le code de votre application d’authentification",
+  "ProfileView.nameInvalid":
+    "De 1 à {max} caractères sur une seule ligne, sans caractère invisible.",
   "ProfileView.telegramLinked": "Telegram associé",
   "ProfileView.telegramLinkedBody": "Vos notifications arrivent désormais sur Telegram.",
   "ProfileView.switched": "Connecté à votre compte",
@@ -1806,7 +1814,8 @@ export default {
   "SignInCodeScreen.confirmDescription":
     "Nous allons envoyer un code à <email>{email}</email>. Saisissez-le à l’étape suivante pour confirmer votre identité.",
   "CodeStep.sent": "Nous avons envoyé un code à <email>{email}</email>.",
-  "CodeStep.invalid": "Le code compte 8 caractères. Vérifiez qu’il n’en manque pas un.",
+  "CodeStep.invalid":
+    "Un code se compose de 8 lettres, chiffres, - ou _. Vérifiez-le et réessayez.",
   "SignInCodeScreen.guest":
     "Vous utilisez l’app en tant qu’invité. Si vous vous connectez, ce que vous avez créé ici sera enregistré sous cette adresse. Si elle a déjà un compte, nous vous demanderons d’abord votre accord.",
   "CodeStep.deadTitle": "Ce code ne fonctionne plus",
@@ -2025,6 +2034,7 @@ export default {
   "TagParts.deleteNone": "Aucune note ne porte cette étiquette.",
   "TagParts.deleteUnknown":
     "Elle est retirée de toutes les notes qui la portent. Les notes sont conservées.",
+  "TagParts.deletePlain": "Elle est retirée de tout ce qui la porte.",
   "TagParts.deleteCount": {
     "one": "Elle est retirée de {count} note. La note est conservée.",
     "many": "Elle est retirée de {count} notes. Les notes sont conservées.",
@@ -2040,6 +2050,7 @@ export default {
   "Tags.loading": "Chargement des étiquettes…",
   "Tags.empty": "Aucune étiquette pour l’instant",
   "Tags.emptyHint": "Étiquetez vos notes pour les retrouver facilement plus tard.",
+  "Tags.emptyHintPlain": "Créez des étiquettes pour tout retrouver facilement plus tard.",
   "Tags.edit": "Modifier {name}",
   "Tags.showNotes": {
     "one": "Afficher la note étiquetée {name}",
@@ -2049,6 +2060,7 @@ export default {
   "Tags.actions": "Actions pour {name}",
   "Tags.editTag": "Modifier l’étiquette",
   "Tags.deleteTag": "Supprimer l’étiquette",
+  "Tags.deleting": "Suppression…",
   "Tags.deleteTitle": "Supprimer l’étiquette « {name} » ?",
   "Tags.cancel": "Annuler",
   "TagToasts.deletedTitle": "Étiquette supprimée",
@@ -2219,6 +2231,10 @@ export default {
   "AuthScreen.invitedSignIn": "Connectez-vous pour voir l’invitation et rejoindre le groupe.",
   "AuthScreen.invitedSignUp":
     "Créez un compte pour voir l’invitation et rejoindre le groupe. Vous en avez déjà un ? Connectez-vous plutôt.",
+  "AuthScreen.inviteOnlyTitle": "Il vous faut une invitation",
+  "AuthScreen.inviteOnly":
+    "Sur ce serveur, on ne peut créer un compte que sur invitation. Demandez à un membre de vous envoyer un lien d’invitation.",
+  "AuthScreen.signIn": "Se connecter",
   "AuthScreen.loginOrUsername": "Adresse e-mail ou nom d’utilisateur",
   "AuthScreen.email": "Adresse e-mail",
   "AuthScreen.signInTitle": "Bon retour parmi nous",

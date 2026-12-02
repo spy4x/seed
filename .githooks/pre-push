@@ -1,6 +1,7 @@
 #!/bin/sh
 # Refuses a push while the local check is red, so CI never fails on what that check reports.
-# A push of internal Markdown runs `deno task fmt:check`; any other change runs `deno task check`.
+# A push of internal Markdown runs `deno task fmt:check`; any other change runs
+# `deno install --frozen`, as CI does, then `deno task check`.
 # Both check the working tree, not the pushed commit. Install: `deno task hooks:install`.
 # Git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>.
 
@@ -75,6 +76,14 @@ if [ "$needed" = format ]; then
   status=$?
   [ $status -ne 0 ] && echo "Push refused: format check is red. Run \`deno task fmt:fix\`." >&2
   exit $status
+fi
+
+# CI installs with a frozen lockfile before its check, so a stale deno.lock fails there first.
+if ! deno install --frozen; then
+  echo "Push refused: deno install --frozen failed, usually because deno.lock is out of date." \
+    "Run the task that needs the new dependency once with network access," \
+    "then commit deno.lock." >&2
+  exit 1
 fi
 
 tree_before=$(clean_tree)

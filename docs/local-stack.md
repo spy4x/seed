@@ -24,7 +24,9 @@ You need:
    deno task dev
    ```
 
-3. Open http://app.localhost and sign up.
+3. Open http://app.localhost and sign up. Until the SPA's container is healthy, which takes up to a
+   minute after a build, Traefik has no route to it and the page answers 404. Wait, or watch
+   `deno task compose ps` until `spa` says `healthy`.
 
 `init` first checks that Docker, or Podman, is installed and running, and stops with what to
 install or start when neither is. On a fresh clone it takes Podman when Docker does not answer and
@@ -41,13 +43,17 @@ a file that exists stay as they are.
 
 Both flags apply only when `init` creates the env file.
 
-`dev` starts Traefik, unless a container named `traefik` already runs. Then it starts Postgres,
-Valkey, the API, the worker, the SPA and the services in `COMPOSE_PROFILES`. Every routed service
-joins a Docker network named `proxy`, which `dev` creates when it is missing.
+`dev` starts Traefik, unless a container named `traefik` already runs. Then it builds the
+images, so none is left over from an older checkout, and starts Postgres, Valkey, the API, the
+worker, the SPA and the services in `COMPOSE_PROFILES`. Every routed service joins a Docker network
+named `proxy`, which `dev` creates when it is missing.
 
 ## Use Podman
 
-1. In `infra/envs/.env`, set `CONTAINER_PROVIDER=podman`.
+1. In `infra/envs/.env`, set `CONTAINER_PROVIDER=podman` and `DEV_USER=0:0`. Rootless Podman
+   maps the containers' root to your user, so files they write into the checkout stay yours. Under
+   Docker, `DEV_USER` is your `id -u`:`id -g`, `1000:1000` by default. `init` sets both when it
+   finds only Podman.
 2. Start Traefik yourself. This task calls Docker:
 
    ```sh
@@ -128,6 +134,12 @@ It refuses, before it drops anything, unless all of these hold:
 - `DB_NAME` differs from the one in `infra/envs/.env.prod`. A missing `.env.prod` refuses too.
 - `DB_PORT`, `DB_USER` and `DB_PASS` are set, and the seed accepts `AUTH_PEPPER` and
   `SEED_PASSWORD`.
+
+After the seed it restarts the stack's `pgbouncer`, `api` and `worker` (`deno task compose restart
+pgbouncer api worker`), whose connections pointed at the dropped database. PgBouncer caches the
+failed login to the dropped database, so without its restart the API keeps crashing with
+`server_login_retry`. When that fails, for example with no
+stack running, it says so and still exits 0: the database is reset.
 
 Run it from your machine, not inside the API container. There `DB_HOST` is
 `<PROJECT>-pgbouncer`, because the API reaches Postgres through PgBouncer, and the reset refuses

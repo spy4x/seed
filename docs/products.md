@@ -12,7 +12,7 @@ You need:
 
 A GitHub template copy shares no git history with Seed. So Seed's changes arrive as a patch, from
 the Seed commit the product last took to Seed's current `main`.
-[Financy](https://github.com/spy4x/financy) is built this way.
+[Pursekin](https://github.com/spy4x/pursekin) is built this way.
 
 ## Start a product
 
@@ -45,7 +45,7 @@ product's first pull request:
      > .seed/commit
    ```
 
-   Financy is that case: its first commit on Seed ([financy#83](https://github.com/spy4x/financy/pull/83)) copied Seed's files at
+   Pursekin is that case: its first commit on Seed ([pursekin#83](https://github.com/spy4x/pursekin/pull/83)) copied Seed's files at
    `fc379655` and changed some of them in the same commit.
 
 2. Create an empty `.seed/skip`. It lists Seed's paths, one per line, that the product never takes
@@ -54,7 +54,7 @@ product's first pull request:
 3. Delete `AGENTS.seed.md`, which holds the rules of Seed's own repository, and the lines in
    `AGENTS.md` and `CLAUDE.md` that name it. List `AGENTS.seed.md` in `.seed/skip`. Then add what
    is specific to the product to `AGENTS.md`. A sync never touches `AGENTS.md`. Delete
-   `.woodpecker/demo-deploy.yml` too, the nightly deploy of Seed's own demo, and list it in
+   `.woodpecker/demo-deploy.yml` too, the deploy of Seed's own demo, and list it in
    `.seed/skip`.
 4. Remove or replace what belongs to Seed's own website and its author:
    [the checklist](start-a-product.md).

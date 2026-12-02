@@ -66,8 +66,15 @@ describe("users routes", () => {
     expect(calls).toEqual(["updateProfile"])
   })
 
-  it("answers 400 naming the field for a NUL or half a surrogate pair in a name", async () => {
-    for (const [field, value] of [["firstName", "A\u0000da"], ["lastName", "Love\ud800lace"]]) {
+  it("answers 400 naming the field for a NUL, half a surrogate pair or a line break in a name", async () => {
+    for (
+      const [field, value] of [
+        ["firstName", "A\u0000da"],
+        ["lastName", "Love\ud800lace"],
+        ["firstName", "Ada\nKing"],
+        ["lastName", "Love\tlace"],
+      ]
+    ) {
       const { app, calls } = buildApp()
       const response = await app.request(`${API_URL}/users/me`, {
         method: "PATCH",
@@ -77,7 +84,7 @@ describe("users routes", () => {
 
       expect(response.status).toBe(400)
       expect((await apiError(response)).message).toContain(
-        `${field} must be free of NUL and broken characters`,
+        `${field} must be one line with no hidden characters`,
       )
       expect(calls).toEqual([])
     }

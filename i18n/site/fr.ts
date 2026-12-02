@@ -493,7 +493,7 @@ export default {
   "FeatureOffline.fact1":
     "Une copie IndexedDB de chaque liste et une file d’écriture avec des clés d’idempotence",
   "FeatureOffline.fact2":
-    "« Garder ma version » ou « Prendre l’autre version » pour chaque conflit",
+    "« Garder ma version » ou « Utiliser celle du serveur » pour chaque conflit",
   "FeatureOffline.fact3":
     "Désactivez-la avec un seul paramètre, ou retirez-la : supprimez un dossier et suivez une checklist écrite",
   "FeatureOffline.code": "Lire docs/offline.md",
@@ -609,7 +609,7 @@ export default {
   "FeatureWebsite.fact3":
     "Une newsletter à double confirmation, désabonnement en un clic et e-mails dans la langue du lecteur",
   "FeatureWebsite.fact4":
-    "Un blog rédigé dans le panneau d’administration, avec des articles dans chaque langue et leurs traductions, des thèmes, des figures interactives à essayer, un flux RSS, des données structurées d’article, des anciens liens qui redirigent quand l’URL d’un article change, des couvertures dans les listes, une copie facultative sur Dev.to qui désigne l’article comme original, la publication automatique sur Telegram, Mastodon, Bluesky, Hashnode et LinkedIn, et un signal IndexNow qui prévient aussitôt les moteurs de recherche d’un article nouveau ou modifié",
+    "Un blog rédigé dans le panneau d’administration, avec des articles dans chaque langue et leurs traductions, des thèmes, des figures interactives à essayer, un flux RSS, des données structurées d’article, des anciens liens qui redirigent quand l’URL d’un article change, des couvertures dans les listes, une copie facultative sur Dev.to qui désigne l’article comme original, la publication automatique sur Telegram, Mastodon, Bluesky, Hashnode et LinkedIn, et un signal IndexNow, désactivé tant que vous n’avez pas défini sa clé, qui prévient aussitôt Bing et d’autres moteurs de recherche d’un article nouveau ou modifié",
   "FeatureWebsite.fact5":
     "Des liens de contact définis dans le panneau d’administration, affichés dans le pied de page et les données structurées",
   "FeatureWebsite.fact6":
@@ -673,6 +673,8 @@ export default {
   "FeatureVisuals.deployCaption":
     "Version abrégée : la sortie de rsync et de Compose entre les étapes est omise.",
   "FeatureVisuals.services": "Services sur le serveur",
+  "FeatureVisuals.serviceFiles": "Stockage de fichiers Garage",
+  "FeatureVisuals.serviceBackups": "Sauvegardes restic",
   "Loops.realtimeName": "Synchronisation en temps réel",
   "Loops.realtimeTitle":
     "Une note enregistrée dans la fenêtre de gauche apparaît dans celle de droite en moins d’une seconde, sans rechargement.",

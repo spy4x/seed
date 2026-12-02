@@ -54,8 +54,10 @@ COPY libs/platform/deno.json ./libs/platform/deno.json
 COPY libs/ui/deno.json ./libs/ui/deno.json
 
 # Install dependencies. --frozen fails the build when deno.lock does not match deno.jsonc, so the
-# image holds the versions CI tested (this layer is cached until a manifest above changes).
-RUN deno install --frozen
+# image holds the versions CI tested (this layer is cached until a manifest above changes). A
+# failed install is retried twice, so one dropped download does not fail the build; a stale
+# deno.lock fails all three attempts.
+RUN deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
 
 # Set ownership for non-root user and ensure deno cache is writable
 RUN chown -R 1000:1000 /app /deno-dir

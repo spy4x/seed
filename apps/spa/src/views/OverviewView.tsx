@@ -22,6 +22,7 @@ import { selectionStore } from "../state/selection.ts"
 import { toasts } from "../state/toasts.ts"
 import { onboardingStore } from "../state/onboarding.ts"
 import { notesOn } from "../modules.ts"
+import { sellingOn } from "../ios-app.ts"
 import { OnboardingView } from "./OnboardingView.tsx"
 
 /** The page's own keys, `d` and `c`, while the overview is open; `null` on every other page. */
@@ -211,7 +212,8 @@ export function OverviewView(
       emptyGroup={totalNow === 0 && membership
         ? { canCreate: isSelected && canMutateNotes(membership.role) && !choosePlan }
         : null}
-      choosePlanHref={choosePlan ? GROUP_PATHS.billing(groupId) : null}
+      // The iOS app sells nothing: no notice that leads to the Billing tab.
+      choosePlanHref={choosePlan && sellingOn() ? GROUP_PATHS.billing(groupId) : null}
       rangeDataE2E={RANGE_E2E}
       singleKeys={singleKeys.on.value}
       navigate={navigate}

@@ -467,8 +467,7 @@ export default {
   "FeatureOffline.lead":
     "アプリはネイティブアプリのようにインストールでき、ネットワークなしでも開けて、接続が戻るとためておいた変更を送信します。古くなった変更は解決すべき競合として表示し、黙って上書きすることはありません。",
   "FeatureOffline.fact1": "各リストのIndexedDBコピーと、冪等キー付きの書き込みキュー",
-  "FeatureOffline.fact2":
-    "競合ごとに「自分のバージョンを残す」か「サーバーのバージョンを使う」かを選択",
+  "FeatureOffline.fact2": "競合ごとに「自分のバージョンを残す」か「サーバーの内容を使う」かを選択",
   "FeatureOffline.fact3":
     "設定1つでオフにでき、取り除くこともできます。フォルダを1つ削除し、用意されたチェックリストに従うだけです",
   "FeatureOffline.code": "docs/offline.mdを読む",
@@ -570,7 +569,7 @@ export default {
   "FeatureWebsite.fact3":
     "ダブルオプトイン、ワンクリック購読解除、受信者の言語で届くメールに対応したニュースレター",
   "FeatureWebsite.fact4":
-    "管理画面で書けるブログ。言語ごとの記事とその翻訳、トピック、読者が試せるインタラクティブな図、RSSフィード、記事の構造化データ、URLを変えても新しいURLへ転送される古いリンク、記事一覧のカバー画像、元記事を示すDev.toへの任意の転載、Telegram・Mastodon・Bluesky・Hashnode・LinkedInへの自動投稿、新しい記事や更新した記事をすぐ検索エンジンに知らせるIndexNow通知に対応",
+    "管理画面で書けるブログ。言語ごとの記事とその翻訳、トピック、読者が試せるインタラクティブな図、RSSフィード、記事の構造化データ、URLを変えても新しいURLへ転送される古いリンク、記事一覧のカバー画像、元記事を示すDev.toへの任意の転載、Telegram・Mastodon・Bluesky・Hashnode・LinkedInへの自動投稿、新しい記事や更新した記事をすぐBingなどの検索エンジンに知らせるIndexNow通知（キーを設定するまでオフ）に対応",
   "FeatureWebsite.fact5": "連絡先リンクは管理画面で設定し、フッターと構造化データに表示",
   "FeatureWebsite.fact6":
     "ショップ用のオプションのカタログを管理画面で編集：写真、カラー、サイズ、サイズ表、売り切れのサイズを持つアイテムを、販売するすべての言語で。アイテムと共有先ごとに短いトラッキングリンクも作れます",
@@ -627,6 +626,8 @@ export default {
   "FeatureVisuals.deployCaption":
     "一部省略：各ステップの間のrsyncとComposeの出力は割愛しています。",
   "FeatureVisuals.services": "サーバー上のサービス",
+  "FeatureVisuals.serviceFiles": "Garageファイルストレージ",
+  "FeatureVisuals.serviceBackups": "resticバックアップ",
   "Loops.realtimeName": "リアルタイム同期",
   "Loops.realtimeTitle":
     "左のウィンドウで保存したメモが、再読み込みなしで1秒以内に右のウィンドウに表示されます。",

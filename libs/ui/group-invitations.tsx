@@ -29,6 +29,7 @@ import {
 import { roleName } from "./groups-screen.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAppText } from "./i18n.ts"
+import { useSelling } from "./selling.ts"
 import { useSucceeded } from "@spy4x/preact-ui/use-succeeded"
 import { useFreshError } from "@spy4x/preact-ui/use-fresh-error"
 import { useFocusAfterRemoval } from "@spy4x/preact-ui/use-focus-after-removal"
@@ -52,10 +53,17 @@ export interface InvitationRow {
 /** What the creator has chosen in the create form. Field names match the API's create body. */
 export interface InvitationDraft {
   role: GroupRole
-  expiresInDays: number
-  maxUses: number
+  /** `null` while the person has cleared the field, so it shows empty rather than `0`. */
+  expiresInDays: number | null
+  /** `null` while the person has cleared the field, so it shows empty rather than `0`. */
+  maxUses: number | null
   email: string
   sendEmail: boolean
+}
+
+/** A number field's value: `null` when it is empty, since `Number("")` is `0`. */
+function numberOrNull(value: string): number | null {
+  return value === `` ? null : Number(value)
 }
 
 /** The create form's starting values: an editor, seven days, one use, no address, no mail. */
@@ -138,6 +146,7 @@ export function InviteForm(
   }: InviteFormProps,
 ): JSX.Element {
   const t = useAppText()
+  const selling = useSelling()
   const emailInput = useRef<HTMLInputElement>(null)
   useEffect(() => {
     if (createError && !createRefusal) emailInput.current?.focus()
@@ -196,7 +205,8 @@ export function InviteForm(
         <Field
           id="invitation-role"
           label={t.t(`GroupInvitations.role`)}
-          hint={memberRoles ? undefined : t.t(`GroupInvitations.viewersOnly`)}
+          // The hint asks for a paid plan, so it is left out where the screens may not sell.
+          hint={memberRoles || !selling ? undefined : t.t(`GroupInvitations.viewersOnly`)}
         >
           <Select
             name="role"
@@ -246,8 +256,8 @@ export function InviteForm(
               data-e2e="invitation-days"
               min={1}
               max={INVITATION_MAX_DAYS}
-              value={String(draft.expiresInDays)}
-              onInput={(e) => change({ expiresInDays: Number(e.currentTarget.value) })}
+              value={draft.expiresInDays === null ? `` : String(draft.expiresInDays)}
+              onInput={(e) => change({ expiresInDays: numberOrNull(e.currentTarget.value) })}
               required
             />
           </Field>
@@ -258,8 +268,8 @@ export function InviteForm(
               data-e2e="invitation-uses"
               min={1}
               max={INVITATION_MAX_USES}
-              value={String(draft.maxUses)}
-              onInput={(e) => change({ maxUses: Number(e.currentTarget.value) })}
+              value={draft.maxUses === null ? `` : String(draft.maxUses)}
+              onInput={(e) => change({ maxUses: numberOrNull(e.currentTarget.value) })}
               required
             />
           </Field>

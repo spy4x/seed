@@ -36,6 +36,7 @@ import { GroupMark } from "./group-appearance.tsx"
 import { type GroupRow, roleName } from "./groups-screen.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "./i18n.ts"
+import { useSelling } from "./selling.ts"
 import { SCROLLING_TABS } from "./tab-row.ts"
 import { type GroupMemberRow, GroupMembersSection, type MemberError } from "./group-members.tsx"
 import { useSucceeded } from "@spy4x/preact-ui/use-succeeded"
@@ -306,10 +307,11 @@ function back(t: Translator<string>) {
 /**
  * One group's page, and the page that creates one: the same form in both. `/groups/new` shows the
  * form with "Cancel" and "Create group". An existing group shows its mark, name and the person's
- * role, then four tabs, each at its own address: General (the form, or read-only text for someone
- * who may not change it, with the footer only while a field differs from what is saved), Members
- * (with "Invite" in the header for the owner and admins), Billing, and Activity (for the
- * admins and the owner). Its "More actions" menu switches to the group, downloads the owner's
+ * role, then up to four tabs, each at its own address: General (the form, or read-only text for
+ * someone who may not change it, with the footer only while a field differs from what is saved),
+ * Members (with "Invite" in the header for the owner and admins), Billing (left out where the
+ * screens may not sell, with the member count's link to it), and Activity (for the admins and the
+ * owner). Its "More actions" menu switches to the group, downloads the owner's
  * export file, and holds transfer, move, leave and delete, each behind a dialog.
  */
 export function GroupEditorScreen(props: GroupEditorScreenProps): JSX.Element {
@@ -408,6 +410,7 @@ function ExistingGroup(props: GroupEditorScreenProps & { group: GroupRow }): JSX
     offline = false,
   } = props
   const t = useAppText()
+  const selling = useSelling()
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const close = () => {
     if (dialog === Dialog.MOVE_ALL) onMoveAllClose?.()
@@ -596,7 +599,8 @@ function ExistingGroup(props: GroupEditorScreenProps & { group: GroupRow }): JSX
   const tabs = [
     { id: GroupTab.GENERAL, label: t.t(`GroupEditor.tabGeneral`) },
     { id: GroupTab.MEMBERS, label: t.t(`GroupEditor.tabMembers`) },
-    { id: GroupTab.BILLING, label: t.t(`GroupEditor.tabBilling`) },
+    // Left out where the screens may not sell (`useSelling`).
+    ...(selling ? [{ id: GroupTab.BILLING, label: t.t(`GroupEditor.tabBilling`) }] : []),
     // Left out for a role that may not read the log, unless its address was opened anyway.
     ...(canViewActivity(group.role) || tab === GroupTab.ACTIVITY
       ? [{ id: GroupTab.ACTIVITY, label: t.t(`GroupEditor.tabActivity`) }]
@@ -651,7 +655,7 @@ function ExistingGroup(props: GroupEditorScreenProps & { group: GroupRow }): JSX
               {countText && (
                 <>
                   {" · "}
-                  {tab === GroupTab.BILLING
+                  {tab === GroupTab.BILLING || !selling
                     ? <span data-e2e="group-member-count">{countText}</span>
                     : (
                       <Link
@@ -870,6 +874,7 @@ function GroupForm(
     if (first) box.current?.querySelector<HTMLElement>(first)?.focus()
   }, [errors])
   const at = useMemo(() => now ?? new Date(), [now])
+  const selling = useSelling()
   // When an existing group's footer goes away (Discard, or a save that went through), the button
   // that held focus goes with it, and the browser drops focus to the page. Focus moves to the name
   // field instead, once the save has finished and the fields are enabled again. Focus the person
@@ -985,7 +990,7 @@ function GroupForm(
                 })}
               </Notice>
             )}
-            {creating && trialText(t, trial) && (
+            {creating && selling && trialText(t, trial) && (
               <p class="text-sm text-muted" data-e2e="group-trial">{trialText(t, trial)}</p>
             )}
             <ErrorState focusOnAppear message={errors.form ?? null} dataE2E="group-form-error" />

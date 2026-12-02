@@ -39,7 +39,8 @@ import { ogImageAlt, type OgImageKey, REPOSITORY_URL } from "./site.tsx"
 import { NotYetList } from "./components/features-section.tsx"
 import { SiteLanguage } from "./use-site.tsx"
 import { SITE_PAGES, type SitePage } from "./pages.ts"
-import { DOC_SLUGS } from "./docs-site.ts"
+import { DOC_SLUGS, DOCS_INDEX, PUBLISHED_DOCS, PUBLISHED_GUIDES, readDoc } from "./docs-site.ts"
+import { SITE_NAME } from "./brand.ts"
 import { localePath, pathLanguage, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
 import type { MpaConfig } from "./config.ts"
 import type { State } from "./utils.ts"
@@ -104,6 +105,16 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .handler()
 }
 const handler = siteWith(() => true)
+/**
+ * The home page in another language (`/de`, `/fr`). `siteWith` has no `/:lang` route, since one
+ * would answer every unknown address with the home page.
+ */
+const languageHome = new App<State>()
+  .use(pageMiddleware(config, neverCalled, () => true))
+  .appWrapper(view(AppWrapper))
+  .layout("*", view(Layout))
+  .route("/:lang", { component: view(Home) })
+  .handler()
 /** The same website while the API takes no subscriptions. */
 const withoutNewsletter = siteWith(() => false)
 /** The same website of a product that turns the notes example off (`NOTES=false`). */
@@ -146,6 +157,23 @@ function chosenFile(srcset: string, pixels: number): string {
   }).sort((a, b) => a.width - b.width)
   return (files.find((file) => file.width >= pixels) ?? files.at(-1)!).url
 }
+
+/**
+ * The first published guide that links to another one in its own folder, the guide it links to
+ * and the link as written: the guide tests read them from the list, never a guide by name.
+ */
+const LINKING = (() => {
+  const folder = (file: string) => file.slice(0, file.lastIndexOf(`/`) + 1)
+  for (const from of PUBLISHED_GUIDES) {
+    for (const to of PUBLISHED_GUIDES) {
+      const link = to.file.slice(folder(to.file).length)
+      if (to !== from && folder(to.file) === folder(from.file) && from.text.includes(`](${link}`)) {
+        return { from, to, link }
+      }
+    }
+  }
+  throw new Error(`no published guide links to another one in its folder`)
+})()
 
 /** The `<a>` whose text is `text`, or `undefined`: its whole opening tag, to read `href` from. */
 function linkNamed(html: string, text: string): string | undefined {
@@ -297,7 +325,8 @@ describe("the public website", () => {
       expect(box, loop).toMatch(
         new RegExp(`/video/${loop}-loop-dark-1440\\.webp(\\?[^ ]*)? 1440w`),
       )
-      expect(box, loop).toMatch(
+      // The caption as a reader sees it: a shortcut's <kbd> is markup, not words.
+      expect(box.replace(/<\/?kbd\b[^>]*>/g, ``), loop).toMatch(
         new RegExp(`<figcaption[^>]*>${caption.replace(/[.+()]/g, `\\$&`)}`),
       )
     }
@@ -349,6 +378,24 @@ describe("the public website", () => {
     expect(preloads).toHaveLength(1)
     expect(preloads[0]).toContain(`/shots/notes-dark-1280.webp`)
     expect(preloads[0]).toContain(`media="(min-width: 1024px)"`)
+  })
+
+  it("preloads the very files the hero poster asks for, so a desktop fetches it once", async () => {
+    const { html } = await page("/")
+    const preload = html.match(/<link [^>]*rel="preload"[^>]*as="image"[^>]*>/)?.[0] ?? ``
+    const hero = html.slice(html.indexOf(`id="hero"`), html.indexOf(`id="features"`))
+    const poster = hero.match(/<img\b[^>]*\bsrcset="[^"]*"[^>]*>/)?.[0] ?? ``
+    const urls = (srcset: string | undefined) =>
+      (srcset ?? ``).split(`,`).map((entry) => entry.trim().split(/\s+/)[0]).filter(Boolean)
+    const preloaded = urls(preload.match(/\bimagesrcset="([^"]*)"/)?.[1])
+    const fetched = urls(poster.match(/\bsrcset="([^"]*)"/)?.[1])
+
+    expect(fetched[0]).toMatch(/^\/shots\/notes-dark-1280\.webp\b/)
+    // The same URLs, query and all: `?a` and `?b` of one file are two fetches to a browser.
+    expect(preloaded).toEqual(fetched)
+    // At 1024 px and up the poster is drawn at the width the preload names.
+    expect(preload).toContain(`imagesizes="960px"`)
+    expect(poster).toContain(`sizes="(min-width: 1024px) 960px,`)
   })
 
   it("fetches no 1280 px picture on the home page on a phone", async () => {
@@ -513,8 +560,8 @@ describe("the public website", () => {
   })
 
   it("marks the header's Docs as the current page on the docs index, and as its section on every guide", async () => {
-    const pages = [["/docs", "Docs", "page"], ["/docs/get-started", "Docs", "true"], [
-      "/de/docs/deploy",
+    const pages = [["/docs", "Docs", "page"], [`/docs/${DOC_SLUGS[0]}`, "Docs", "true"], [
+      `/de/docs/${LINKING.from.slug}`,
       "Doku",
       "true",
     ]]
@@ -819,13 +866,7 @@ describe("the public website", () => {
   })
 
   it("links the speed band to /features#fast in the home page's language", async () => {
-    const localized = new App<State>()
-      .use(pageMiddleware(config, neverCalled, () => true))
-      .appWrapper(view(AppWrapper))
-      .layout("*", view(Layout))
-      .route("/:lang", { component: view(Home) })
-      .handler()
-    const { html } = await page("/de", localized)
+    const { html } = await page("/de", languageHome)
     const start = html.indexOf(`<section id="speed"`)
     const band = html.slice(start, html.indexOf(`</section>`, start))
 
@@ -1087,18 +1128,27 @@ describe("the public website", () => {
     )
   })
 
-  it("leads /docs with Get started, then lists every published guide and the API reference in the four sections", async () => {
+  it("leads /docs with the list's first guide and words, then every published guide and the API reference under its group", async () => {
     const { status, html } = await page("/docs")
 
     expect(status).toBe(200)
-    expect(headingOne(html)).toBe("Seed docs")
+    expect(headingOne(html)).toBe(`${SITE_NAME} docs`)
+    expect(html).toContain(`<title>${DOCS_INDEX.title}`)
+    const intro = /<header[\s\S]*?<p class="text-lg[^>]*>([\s\S]*?)<\/p>/.exec(html)![1]
+    const parts = DOCS_INDEX.intro.split("`")
+    expect(intro.replace(/<[^>]+>/g, "")).toBe(parts.join(""))
+    for (const code of parts.filter((_, index) => index % 2)) {
+      expect(intro).toMatch(new RegExp(`<code\\s+dir="ltr">${code}</code>`))
+    }
     const groups = [...html.matchAll(/<h2 id="docs-[^"]*"[^>]*>([\s\S]*?)<\/h2>/g)]
       .map((m) => linkText(m[1]))
-    expect(groups).toEqual(["New to Seed?", "Get started", "Guides", "Concepts", "Reference"])
+    expect(groups).toEqual([`New to ${SITE_NAME}?`, ...PUBLISHED_DOCS.map(({ title }) => title)])
+    const [firstSlug, secondSlug] = DOC_SLUGS
     const first = /<section[^>]*data-e2e="docs-first"[\s\S]*?<\/section>/.exec(html)![0]
-    expect(hrefOf(linkNamed(first, "Get started"))).toBe("/docs/get-started")
-    expect(html.indexOf(`href="/docs/get-started"`)).toBeLessThan(
-      html.indexOf(`href="/docs/products"`),
+    expect(hrefOf(linkNamed(first, readDoc(firstSlug, (path) => path)!.title)))
+      .toBe(`/docs/${firstSlug}`)
+    expect(html.indexOf(`href="/docs/${firstSlug}"`)).toBeLessThan(
+      html.indexOf(`href="/docs/${secondSlug}"`),
     )
     for (const slug of DOC_SLUGS) expect(html, slug).toContain(`href="/docs/${slug}"`)
     expect(html).toMatch(/<a href="\/docs\/api"[^>]*><span[^>]*>API reference<\/span>/)
@@ -1116,7 +1166,7 @@ describe("the public website", () => {
   })
 
   it("links the API reference from no footer and no docs card while the notes are off", async () => {
-    for (const path of ["/", "/pricing", "/docs", "/de/docs/deploy"]) {
+    for (const path of ["/", "/pricing", "/docs", `/de/docs/${LINKING.from.slug}`]) {
       const { status, html } = await page(path, withoutNotes)
 
       expect(status, path).toBe(200)
@@ -1128,26 +1178,29 @@ describe("the public website", () => {
   })
 
   it("draws a guide with its trail, its TechArticle and its links pointed at the website", async () => {
-    const { status, html } = await page("/docs/deploy")
+    const { from, to, link } = LINKING
+    const { status, html } = await page(`/docs/${from.slug}`)
 
     expect(status).toBe(200)
-    expect(headingOne(html)).toBe("Deploy to a server")
-    expect(html).toContain(`<link rel="canonical" href="${site}/docs/deploy"`)
+    const title = readDoc(from.slug, (path) => path)!.title
+    expect(headingOne(html)).toBe(title)
+    expect(html).toContain(`<link rel="canonical" href="${site}/docs/${from.slug}"`)
     const article = jsonLdGraph(html).find((entity) => isType(entity, "TechArticle"))
-    expect(article?.headline).toBe("Deploy to a server")
-    expect(html).toContain(`href="/docs/apps"`)
-    expect(html).not.toContain(`href="apps.md`)
+    expect(article?.headline).toBe(title)
+    expect(html).toMatch(new RegExp(`href="/docs/${to.slug}[#"]`))
+    expect(html).not.toContain(`href="${link}`)
     expect(html).not.toContain("Also on the website")
   })
 
   it("draws a guide in English at a translated address, with its canonical in English", async () => {
-    const { status, html } = await page("/de/docs/deploy")
+    const { from, to } = LINKING
+    const { status, html } = await page(`/de/docs/${from.slug}`)
 
     expect(status).toBe(200)
     expect(html).toContain(`data-e2e="english-only"`)
     expect(html).toMatch(/<div lang="en" dir="ltr"/)
-    expect(html).toContain(`<link rel="canonical" href="${site}/docs/deploy"`)
-    expect(html).toContain(`href="/de/docs/apps"`)
+    expect(html).toContain(`<link rel="canonical" href="${site}/docs/${from.slug}"`)
+    expect(html).toMatch(new RegExp(`href="/de/docs/${to.slug}[#"]`))
   })
 
   it("answers 404 for an internal doc, as for an unknown one, with the way to the docs", async () => {
@@ -1188,6 +1241,22 @@ describe("the public website", () => {
 
     expect(hrefOf(linkNamed(footer, "Docs"))).toBe("/docs")
     expect(hrefOf(linkNamed(footer, "Changelog"))).toBe("/changelog")
+  })
+
+  it("never announces a footer link to a part of the home page as the current page", async () => {
+    const sections = [
+      [`/`, handler, `#`],
+      [`/fr`, languageHome, `#`],
+      [`/fr/features`, handler, `/fr#`],
+    ] as const
+    for (const [path, app, prefix] of sections) {
+      const { html } = await page(path, app)
+      if (prefix === `#`) expect(html, path).toContain(`id="quick-start"`)
+      const footer = element(html, `footer`)!
+      const anchors = [...footer.matchAll(/<a\b[^>]*href="[^"]*#[^"]*"[^>]*>/g)].map((m) => m[0])
+      expect(anchors.map(hrefOf), path).toEqual([`${prefix}quick-start`, `${prefix}status`])
+      for (const anchor of anchors) expect(anchor, path).not.toContain(`aria-current="page"`)
+    }
   })
 
   it("sends every hire link on the site to the hire page, and none to /mvp", async () => {
@@ -1634,7 +1703,7 @@ describe("the public website", () => {
     const text = await (await withoutNotes(new Request(`${site}/llms.txt`), info)).text()
 
     expect(text).not.toContain(`${site}/docs/api)`)
-    expect(text).toContain(`${site}/docs/deploy)`)
+    expect(text).toContain(`${site}/docs/${DOC_SLUGS[0]})`)
     expect(text).toContain(`${site}/terms)`)
   })
 

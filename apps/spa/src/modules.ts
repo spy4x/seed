@@ -73,7 +73,8 @@ const switches: ModuleSwitches = { realtime: true, offline: true }
 
 /**
  * Whether the product keeps the notes example (`SPA_NOTES`, with the API's `NOTES`). Off, the app
- * shows no notes or tags anywhere and its stores keep nothing of them on the device.
+ * shows no notes anywhere and the notes store keeps nothing on the device. Tags stay: a product
+ * tags its own records, so their screens, device copy and queue work either way.
  */
 let notes = true
 
@@ -404,11 +405,12 @@ const KEPT_KEYS: ReadonlySet<string> = new Set([
 /**
  * What a sign-out leaves in this tab's `sessionStorage`: the sign-in and sign-up codes the tab just
  * asked for, so the code step keeps its wait after the reload of a signed-out page, which wipes the
- * device.
+ * device, and the invitation a provider's sign-up comes back for.
  */
 const KEPT_SESSION_KEYS: ReadonlySet<string> = new Set([
   "sign-in-code:sent", // `state/sign-in-code.ts`
   "sign-up-code:sent", // `state/sign-in-code.ts`
+  "sign-up:invitation-next", // `state/invitation-next.ts`: survives a provider's round trip
 ])
 
 /**
@@ -607,8 +609,8 @@ async function watchLeftQueue(opened: Session, ms: number): Promise<UnsentWait |
 
 /**
  * "Review changes" in the sign-out dialog: the conflict chooser of `groupId` takes focus the next
- * time its notes page shows it, so a keyboard or screen-reader user lands on what they came to
- * resolve.
+ * time its notes page, or its tags page with the notes off, shows it, so a keyboard or
+ * screen-reader user lands on what they came to resolve.
  */
 export function reviewConflicts(groupId: string): void {
   conflictsToReview.value = groupId
@@ -644,9 +646,11 @@ export const localReads: LocalReads = createLocalReads(() => offlineLayer()?.rea
 export const offlineNotes: typeof notesOverLayer = (online, current) =>
   notesOverLayer(online, () => notes ? current() : null)
 
-/** The tags store's dependencies, as {@link offlineNotes}: no layer with the notes off. */
-export const offlineTags: typeof tagsOverLayer = (online, current) =>
-  tagsOverLayer(online, () => notes ? current() : null)
+/**
+ * The tags store's dependencies, as {@link offlineNotes}, but whatever the notes switch says: tags
+ * outlive the notes, so their device copy and queue stay with the notes off.
+ */
+export const offlineTags: typeof tagsOverLayer = tagsOverLayer
 
 /** The offline status line and the conflict screen. */
 export const OfflineStatus = OfflineStatusLine

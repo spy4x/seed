@@ -236,9 +236,15 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
   const name = billing.planId === paid.id ? pro : planName(t, billing.planId, props.plans)
   const money = (amount: number) => formatMoney(amount, paid.currency, format.locale)
   const seats = billing.seatPrice
-  const total = seats && formatMoney(seats.amount * seats.seats, seats.currency, format.locale)
   /** The subscription bills yearly: its sentences say "a year". */
   const billedYearly = billing.period === BillingPeriod.Yearly
+  /** A flat plan bills its own price whatever the member count, so it has no seat price. */
+  const flatAmount = !paid.perSeat && billing.planId === paid.id
+    ? priceOf(paid, billedYearly ? BillingPeriod.Yearly : BillingPeriod.Monthly)
+    : null
+  const total = seats
+    ? formatMoney(seats.amount * seats.seats, seats.currency, format.locale)
+    : flatAmount !== null && money(flatAmount)
   const periodEnd = billing.currentPeriodEnd && day(format, billing.currentPeriodEnd)
   /** The group's name inside a sentence: the person's data, isolated and never translated. */
   const group = (key: string, values: Record<string, string | number>) => (
@@ -421,15 +427,24 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
       </p>
     )
   } else if (state === BillingState.PRO) {
-    body = seats && (
-      <p data-e2e="billing-seats">
-        {t.t(billedYearly ? `GroupBillingPanel.seatsYear` : `GroupBillingPanel.seats`, {
-          total: total ?? ``,
-          count: seats.seats,
-          price: money(seats.amount),
-        })}
-      </p>
-    )
+    body = seats
+      ? (
+        <p data-e2e="billing-seats">
+          {t.t(billedYearly ? `GroupBillingPanel.seatsYear` : `GroupBillingPanel.seats`, {
+            total: total || ``,
+            count: seats.seats,
+            price: money(seats.amount),
+          })}
+        </p>
+      )
+      : total && (
+        <p data-e2e="billing-seats">
+          {t.t(billedYearly ? `GroupBillingPanel.priceFlatYear` : `GroupBillingPanel.priceFlat`, {
+            plan: name,
+            price: total,
+          })}
+        </p>
+      )
   } else if (state === BillingState.ENDING) {
     body = (
       <p data-e2e="billing-ending">
@@ -643,6 +658,24 @@ export function SeatPriceConfirm(
           {t.t(`SeatPriceConfirm.accept`)}
         </Checkbox>
       </Field>
+    </div>
+  )
+}
+
+/**
+ * In place of `SeatPriceConfirm` where the screens may not sell (the iOS app): a neutral notice,
+ * with no price and no link, that a group billed per member takes no invitation here. Focus moves to
+ * it when the server refused a create for the price, so the refusal lands on no field.
+ */
+export function SeatPriceNotInApp({ refused = false }: { refused?: boolean }): JSX.Element {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (refused) box.current?.focus()
+  }, [refused])
+  const t = useAppText()
+  return (
+    <div ref={box} tabIndex={-1} data-e2e="invitation-seat-not-in-app">
+      <Notice tone="info">{t.t(`SeatPriceConfirm.notInApp`)}</Notice>
     </div>
   )
 }

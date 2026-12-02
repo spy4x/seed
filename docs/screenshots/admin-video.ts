@@ -50,7 +50,7 @@
  * {@link LOUDNESS}. Before publishing, look at stills of the result
  * (`ffmpeg -i admin-panel.mp4 -vf fps=2 still-%03d.png`) for anything that is not sample data.
  */
-import { type CDPSession, chromium, devices, type Locator, type Page } from "playwright"
+import { chromium, devices, type Locator, type Page } from "playwright"
 import { h } from "preact"
 import { renderToString } from "preact-render-to-string"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
@@ -64,7 +64,8 @@ const APP_URL = Deno.env.get("APP_URL") ?? "http://app.localhost"
 const SEED_PASSWORD = Deno.env.get("SEED_PASSWORD")
 if (!SEED_PASSWORD) throw new Error("SEED_PASSWORD is required: the seed's shared password")
 /** The release version the recorded API reports on System, as a release build does. */
-const VERSION = Deno.env.get("APP_VERSION")
+// `?? ""` keeps the type a string inside functions, where the check below no longer narrows it.
+const VERSION = Deno.env.get("APP_VERSION") ?? ""
 if (!VERSION) {
   throw new Error("APP_VERSION is required: the version the stack's API runs with (see the header)")
 }
@@ -288,7 +289,10 @@ async function signInPerson(): Promise<void> {
   }
   // A mail from an earlier run carries a spent code: wait for one that differs from it.
   const before = (await lastMail())?.text
-  const forgot = await post("/auth/password/forgot", { email: PERSON.email, [HONEYPOT_FIELD_NAME]: "" })
+  const forgot = await post("/auth/password/forgot", {
+    email: PERSON.email,
+    [HONEYPOT_FIELD_NAME]: "",
+  })
   if (forgot.status === 429) {
     throw new Error(`${PERSON.email} had three reset mails this hour already; record again later`)
   }

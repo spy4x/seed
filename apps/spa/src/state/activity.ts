@@ -4,7 +4,7 @@ import { apiFetch } from "./api.ts"
 import { type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import { appText } from "../i18n.ts"
+import { appText, failureText } from "../i18n.ts"
 
 /** One page of the log as the API answers: `nextCursor` is `null` on the last page. */
 export interface ActivityPageResult {
@@ -14,7 +14,7 @@ export interface ActivityPageResult {
 
 /** What the activity store needs from the outside. Injected so tests need no network. */
 export interface ActivityDependencies {
-  /** Reads a page of the group's log; throws an `Error` with the API's message when refused. */
+  /** Reads a page of the group's log; throws a `ReadRefused` with the API's message when refused. */
   list(input: { groupId: string; cursor: string | null }): Promise<ActivityPageResult>
 }
 
@@ -51,9 +51,9 @@ export function createActivityStore(
         events.value = page.events
         nextCursor.value = page.nextCursor
       }
-      // The device keeps each page the person opened; the first one shows while the server is asked.
+      // The device keeps only the first page; it shows while the server is asked.
       const { value: page } = await device.through(
-        READ_KEYS.activity(id, null),
+        READ_KEYS.activity(id),
         () => dependencies.list({ groupId: id, cursor: null }),
         (copy) => {
           if (read !== reads) return false
@@ -66,7 +66,7 @@ export function createActivityStore(
       show(page)
     } catch (cause) {
       if (read !== reads) return
-      error.value = cause instanceof Error ? cause.message : appText(`GroupActivity.loadFailed`)
+      error.value = failureText(cause, appText(`GroupActivity.loadFailed`))
     } finally {
       if (read === reads) loading.value = false
     }
@@ -83,17 +83,15 @@ export function createActivityStore(
     loadingMore.value = true
     error.value = null
     try {
-      const { value: page } = await device.through(
-        READ_KEYS.activity(id, cursor),
-        () => dependencies.list({ groupId: id, cursor }),
-      )
+      // A later page is read live: a copy per cursor would pile up on the device.
+      const page = await dependencies.list({ groupId: id, cursor })
       if (read !== reads) return
       const known = new Set(events.value.map((event) => event.id))
       events.value = [...events.value, ...page.events.filter((event) => !known.has(event.id))]
       nextCursor.value = page.nextCursor
     } catch (cause) {
       if (read !== reads) return
-      error.value = cause instanceof Error ? cause.message : appText(`GroupActivity.loadMoreFailed`)
+      error.value = failureText(cause, appText(`GroupActivity.loadMoreFailed`))
     } finally {
       if (read === reads) loadingMore.value = false
     }

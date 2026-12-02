@@ -236,9 +236,23 @@ describe("SignInCodeScreen's code step in the browser", () => {
     await submit("[data-e2e=mailed-code-step-code]")
 
     expect(code.calls).toEqual([])
-    expect(text()).toContain("The code has 8 characters. Check for a missing one.")
+    expect(text()).toContain("A code is 8 letters, digits, - or _. Check it and try again.")
     expect(focused()).toBe("mailed-code-step-code")
   })
+
+  for (const [shape, pasted] of [[`too long`, `Ab3-x9_Q7`], [`with a full stop`, `Ab3-x9_.`]]) {
+    it(`names what a code holds, not a missing character, for a code ${shape}`, async () => {
+      const code = spy<[string]>()
+      await mount(<SignInCodeScreen {...sentDefaults} onCode={code.fn} />)
+
+      await type("[data-e2e=mailed-code-step-code]", pasted)
+      await submit("[data-e2e=mailed-code-step-code]")
+
+      expect(code.calls).toEqual([])
+      expect(text()).toContain("A code is 8 letters, digits, - or _. Check it and try again.")
+      expect(text()).not.toContain("missing")
+    })
+  }
 
   it("shows a refused code under the field, its text selected for the next try", async () => {
     await mount(<SignInCodeScreen {...sentDefaults} checking />)

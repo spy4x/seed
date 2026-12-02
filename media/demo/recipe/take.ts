@@ -139,7 +139,10 @@ export class Take {
 
   /** Where `at`, a moment of shot `index`, falls in the take's own played time. */
   private played(index: number, at: number): number {
-    const before = this.shots.slice(0, index).reduce((sum, s) => sum + (s.end - s.start) / s.speed, 0)
+    const before = this.shots.slice(0, index).reduce(
+      (sum, s) => sum + (s.end - s.start) / s.speed,
+      0,
+    )
     const shot = this.shots[index] ?? this.current!
     return before + (at - shot.start) / shot.speed
   }
@@ -178,9 +181,7 @@ export class Take {
     const next = this.marks[index + 1]
     const during = this.shots.slice(mark.shot, next ? next.shot + 1 : undefined)
     // Before its wait is over, a caption counts as sped up, the longer wording.
-    const speed = next || !this.current
-      ? Math.max(1, ...during.map((s) => s.speed))
-      : 99
+    const speed = next || !this.current ? Math.max(1, ...during.map((s) => s.speed)) : 99
     return mark.text.replace("{fast}", speed >= 1.5 ? `, sped up ${Math.round(speed)}×` : "")
   }
 

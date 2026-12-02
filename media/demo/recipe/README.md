@@ -20,7 +20,7 @@ A recording writes `captions.vtt` anew, with each caption timed from the moment 
 
 1. Docker with Compose, Deno, `git`, `ttyd`, and `ffmpeg` with libvpx-vp9, libx264, libopus,
    libwebp and drawtext.
-2. Chromium of the pinned Playwright (`deno run -A npm:playwright@1.57.0 install chromium`).
+2. Chromium of the pinned Playwright (`deno task e2e:browser`).
 3. Ports 80 and 443 free, or held by a container named `traefik` (Seed's own proxy, which
    `deno task dev` reuses). No container named `my-product-*`.
 4. Passwordless `sudo -n`, to delete the stack's database files, which Postgres and Valkey write as
@@ -33,8 +33,9 @@ A recording writes `captions.vtt` anew, with each caption timed from the moment 
    name question) and `deno task dev`. A wait longer than 1.6 s plays in about 1.6 s, and its
    caption says how much faster.
 2. Between `init` and `dev`, off camera, the env file gets the hosts `my-product.localhost` and
-   `admin.my-product.localhost`, spare host ports and `COMPOSE_PROFILES=admin`, so the stack runs
-   beside any other Seed stack on the machine. Nothing else changes.
+   `admin.my-product.localhost`, spare host ports, `COMPOSE_PROFILES=admin` and `FILES=false`
+   (no file store), so the stack runs beside any other Seed stack on the machine. Nothing else
+   changes.
 3. After `dev`: `deno task db:seed`, then `stage.ts` gives the Product team's owner a random
    password through the reset flow and signs them and the seed's administrator in, in browser
    contexts that are not recorded. No password is ever on screen.

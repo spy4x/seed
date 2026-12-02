@@ -1,11 +1,9 @@
-# Deploys Seed's `main` to the live demo every night, and on a manual run of `main`.
+# Deploys Seed's `main` to the live demo on a manual run of `main`; paused for now (below).
 #
 # Seed's own pipeline: a product deletes this file, lists it in `.seed/skip` (docs/products.md)
-# and turns on `deploy.yml.example` instead (docs/woodpecker-ci-setup.md). The Woodpecker cron
-# job `nightly-deploy` starts it at 06:30 UTC, before the demo's nightly wipe at midnight in
-# America/Los_Angeles (07:00 or 08:00 UTC), so the wipe seeds the new version. Nightly, not on
-# every push: the images are built on the server, which other projects share, and a day's merges
-# ship in one build.
+# and turns on `deploy.yml.example` instead (docs/woodpecker-ci-setup.md). Until 2026-11-30 the
+# Woodpecker cron job `nightly-deploy` started it at 06:30 UTC, before the demo's nightly wipe, so
+# a day's merges shipped in one build.
 #
 # `main` is protected and each merge passed CI, so this runs no `ci.yml` or `ci-browser.yml`
 # first. The step is the example's: it decrypts the env files with the repository's age key and
@@ -17,9 +15,11 @@
 # Every runtime variable is written `$$`, so Woodpecker leaves it for the shell. The image is
 # pinned by digest.
 
+# Paused on 2026-11-30: the demo moved to the owner's workstation, and CI gets no SSH key to it,
+# since that key would be as good as root on the machine that holds every other secret. Deploy by
+# hand with `deno task deploy`. Until a server CI may reach exists again, the nightly cron no longer
+# starts this workflow; a manual run still does, and it fails at the SSH step.
 when:
-  - event: cron
-    cron: nightly-deploy
   - event: manual
     branch: main
 
@@ -43,6 +43,6 @@ steps:
       - printf '%s\nIdentityFile ~/.ssh/deploy_key\nIdentitiesOnly yes\n' "$${DEPLOY_SSH_CONFIG}" > ~/.ssh/config
       - printf '%s\n' "$${DEPLOY_KNOWN_HOSTS}" > ~/.ssh/known_hosts
       - printf '%s\n' "$${DEPLOY_ENV_KEY}" > .age/key.txt
-      - deno install --frozen
+      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
       - deno task env:decrypt
       - deno task deploy

@@ -17,6 +17,7 @@ default, never a value to keep for a secret.
 | `PROJECT`              | Names the containers, the network, the base image and the Traefik routes. Lowercase letters, digits, dashes. | `app`              | [Several projects](several-projects.md)        |
 | `ENV`                  | `dev` or `prod`. A deploy refuses anything but `prod`.                                                       | `dev`              | [Deploy](deploy.md)                            |
 | `CONTAINER_PROVIDER`   | The container engine: `docker` or `podman`. Empty means Docker; anything else is refused.                    | `docker`           | [Deploy an update](deploy-updates.md)          |
+| `DEV_USER`             | The user the development containers run as, so what they write into the checkout is yours. Empty: `1000:1000`; `0:0` under rootless Podman. | `1000:1000` | [Local stack](local-stack.md#use-podman) |
 | `DOMAIN`               | The product's host: the SPA, the API and the bundled file store.                                             | `app.localhost`    | [Deploy](deploy.md#dns)                        |
 | `DEV_EMAIL`            | The contact address sent with web push messages. The API refuses to start without it.                        | `dev@example.com`  |                                                |
 | `VAPID_KEYS_PATH` | Where the API reads its web push keys. Empty: `./vapid.json`, where compose mounts `infra/configs/vapid.json`; `deno task e2e:local` points it at a file of its own. | empty | |
@@ -152,7 +153,8 @@ Every pair below is optional: the values shown are Compose's defaults.
 | `CADVISOR_CPU_LIMIT`, `CADVISOR_MEM_LIMIT`                   | `1`, `512m`   |
 
 `GRAFANA_PASS` is Grafana's `admin` password, read on its first start only
-([Admin consoles](operator-access.md#admin-consoles)).
+([Admin consoles](operator-access.md#admin-consoles)). A deploy refuses `admin` as its value too,
+since that is Grafana's built-in password.
 
 ## The app
 
@@ -215,6 +217,7 @@ The worker sends the mail, such as sign-in and password reset codes.
 | `STRIPE_PRICE_PRO_YEARLY`     | The Pro plan's yearly price id. Required when Pro has a yearly price, refused when it has none.               | empty   | [Billing](billing.md) |
 | `BILLING_GRACE_DAYS`          | Days a group whose payment failed keeps its plan, 0 to 90. Empty: 7.                                           | empty   | [Billing](billing.md) |
 | `BILLING_TRIAL_REQUIRES_CARD` | Whether a trial asks for a card. Empty: `true`. With `false`, a trial that ends without one goes back to Free. | empty   | [Billing](billing.md) |
+| `BILLING_PROMOTION_CODES` | Whether checkout takes a promotion code made in Stripe. Empty: `false`. | empty | [Billing](billing.md#promotion-codes) |
 
 Use Stripe's test-mode keys outside production.
 

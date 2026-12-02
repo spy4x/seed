@@ -15,7 +15,7 @@ and links to the setup guide. The list shows:
 
 - Figures: monthly revenue at list price per currency, paying and past-due groups, trials, trials
   ending within 7 days, and subscriptions set to end.
-- Status chips: paying (the default), trial, past due, ending, cancelled, all.
+- A status filter: all, paying (the default), trial, past due, ending, cancelled.
 - A search, and 25 groups per page.
 
 A group's page shows its plan, seats, dates and last payment, and offers five actions:
@@ -42,9 +42,10 @@ active or past-due subscription can get it.
   `ROLE_INSUFFICIENT`, and a person outside the group gets 404.
 - A group whose subscription is not cancelled cannot open a second checkout: 409
   `ALREADY_SUBSCRIBED`. That holds even when the subscription shows as Free (paused or incomplete).
-  The owner changes or cancels it in the portal. A subscription on a price not in the catalog is
-  never stored, so it does not block a second checkout until the price is added and its event
-  resent.
+  The owner changes or cancels it in the portal. So does a new subscription on a price not in the
+  catalog, for a group that had none or only a cancelled one: it is stored with no plan and shows
+  as Free to the group and as "Unknown plan" in the admin panel, until the price is added and its
+  event resent.
 - A group with a live subscription cannot be deleted: 409 `GROUP_SUBSCRIBED`. The owner cancels in
   the portal first, and the settings page says so.
 

@@ -1,6 +1,16 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { siteOriginOf } from "./demo.ts"
+import { guestsOffered, siteOriginOf } from "./demo.ts"
+
+describe("guestsOffered", () => {
+  it("offers guests unless the switch is off, and never on an invite-only server", () => {
+    expect(guestsOffered({})).toBe(true)
+    expect(guestsOffered({ guest: true, signUp: `open` })).toBe(true)
+    expect(guestsOffered({ guest: false, signUp: `open` })).toBe(false)
+    expect(guestsOffered({ guest: true, signUp: `invite` })).toBe(false)
+    expect(guestsOffered({ signUp: `invite` })).toBe(false)
+  })
+})
 
 describe("siteOriginOf", () => {
   it("is the website's HTTPS origin, plain HTTP only in development, and nothing without a host", () => {

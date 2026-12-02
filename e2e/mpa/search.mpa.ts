@@ -110,6 +110,13 @@ test.describe(`the search palette`, () => {
     })
   }
 
+  test(`keeps every letter typed right after a cold Ctrl+K`, async ({ page }) => {
+    await ready(page)
+    await page.keyboard.press(`ControlOrMeta+k`)
+    await page.keyboard.type(`stripe`)
+    await expect(page.locator(PALETTE).getByRole(`combobox`)).toHaveValue(`stripe`)
+  })
+
   test(`offers the docs, then the demo, when nothing matches`, async ({ page }) => {
     await ready(page)
     await page.keyboard.press(`ControlOrMeta+k`)

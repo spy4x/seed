@@ -603,7 +603,7 @@ describe("SearchPalette", () => {
     ])
   })
 
-  it("with the notes off, never asks for notes and lists no notes, tags or note commands", async () => {
+  it("with the notes off, never asks for notes and lists no notes or note commands, but keeps the tags", async () => {
     const { asked } = await mount({ notes: false })
 
     await open()
@@ -611,12 +611,14 @@ describe("SearchPalette", () => {
     await type("notes")
     const notesQuery = listed()
     await type("tag")
+    const tagQuery = listed()
 
     expect(asked).toEqual([])
-    expect(before).toEqual(["# Create", "New group"])
-    for (const row of [...before, ...notesQuery, ...listed()]) {
-      expect(row).not.toMatch(/^(# Notes|Notes|Tags|New note|New tag)\b/)
+    expect(before).toEqual(["# Create", "New tag | In Home", "New group"])
+    for (const row of [...before, ...notesQuery, ...tagQuery]) {
+      expect(row).not.toMatch(/^(# Notes|Notes|New note|Import notes)\b/)
     }
+    expect(tagQuery.some((row) => row.startsWith("Tags"))).toBe(true)
   })
 
   it("with the notes off, says Download my data makes a ZIP of the profile and groups", async () => {
@@ -636,14 +638,18 @@ describe("SearchPalette", () => {
     expect(await fileCommandsFound(false)).toBe(0)
   })
 
-  it("with the notes off, offers only New group from a query nothing else matches", async () => {
+  it("with the notes off, offers New tag and New group but no New note from a query nothing else matches", async () => {
     await mount({ notes: false })
     await open()
 
     await fill("7")
     await until(quickCreateListed)
 
-    expect(listed()).toEqual(["# Create", `New group: “${isolated("7")}”`])
+    expect(listed()).toEqual([
+      "# Create",
+      `New tag: “${isolated("7")}” | In Home`,
+      `New group: “${isolated("7")}”`,
+    ])
   })
 
   it("does not search notes for a single character, but still matches groups", async () => {
@@ -1028,6 +1034,22 @@ describe("SearchPalette records", () => {
     await pick("Credit card")
 
     expect(picked).toEqual([{ kind: "page", href: "/accounts/a2" }])
+  })
+
+  it("dims a record that cannot be opened now with its reason, and opens nothing on a pick", async () => {
+    const car = { id: "c1", label: "Update value of Car", href: "/assets/c1/value" }
+    const { picked } = await mount({
+      records: [accounts([{ ...car, disabledReason: "Needs a connection" }])],
+    })
+    await open()
+    await type("update car")
+    const row = [...document.querySelectorAll("[role=option]")]
+      .find((candidate) => text(candidate).startsWith("Update value of Car"))!
+    expect([text(row), row.getAttribute("aria-disabled")])
+      .toEqual(["Update value of Car | Needs a connection", "true"])
+
+    await pick("Update value of Car")
+    expect(picked).toEqual([])
   })
 
   it("lists no records for the empty query, nor for punctuation alone", async () => {

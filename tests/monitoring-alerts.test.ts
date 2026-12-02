@@ -25,7 +25,10 @@ interface AlertRules {
   groups: { rules: { alert: string; expr: string }[] }[]
 }
 
-/** The `-->` lines the API's base middleware writes for a 200, a 404 and a 500, in that order. */
+/**
+ * The `-->` lines the API's base middleware writes for a 200, a 404 and a 500, in that order. The
+ * API logs in colour in production, so colour is forced on here whatever the runner's `NO_COLOR`.
+ */
 async function requestLogLines(): Promise<string[]> {
   const lines: string[] = []
   const app = new Hono().basePath("/api")
@@ -34,7 +37,13 @@ async function requestLogLines(): Promise<string[]> {
   app.get("/broken", () => {
     throw new Error(`broken on purpose`)
   })
-  for (const path of [`/api/ok`, `/api/missing`, `/api/broken`]) await app.request(path)
+  const noColor = Object.getOwnPropertyDescriptor(Deno, `noColor`)!
+  Object.defineProperty(Deno, `noColor`, { value: false, configurable: true })
+  try {
+    for (const path of [`/api/ok`, `/api/missing`, `/api/broken`]) await app.request(path)
+  } finally {
+    Object.defineProperty(Deno, `noColor`, noColor)
+  }
   return lines.filter((line) => line.includes(`-->`))
 }
 
@@ -51,8 +60,6 @@ async function statusClassOf(line: string): Promise<string | null> {
 }
 
 Deno.test("Vector's pattern reads the status class from the API's own log lines", async () => {
-  // The API logs in colour in production; with NO_COLOR set this test would only see plain lines.
-  expect(Deno.noColor, `run the tests without NO_COLOR`).toBe(false)
   const lines = await requestLogLines()
   expect(lines.length).toBe(3)
   expect(lines[2]).toContain(`\x1b[31m500\x1b[0m`)

@@ -13,7 +13,7 @@ import {
   useRouter,
   useSearch,
 } from "wouter-preact"
-import { useRouteAnnouncer } from "@spy4x/preact-system/route-announcer"
+import { pageHeading, useRouteAnnouncer } from "@spy4x/preact-system/route-announcer"
 import { canSignOut, sessionState, signOutChosen } from "./state/session.ts"
 import { isGuest } from "@domain/identity"
 import { bootstrapSession, settleOwedSignOut } from "./state/auth.ts"
@@ -85,6 +85,8 @@ import { homePath, NOTE_PATHS, SCREEN_PATHS } from "@ui/progressive.tsx"
 import { NotFoundScreen } from "@ui/not-found-screen.tsx"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
+import { SellingContext } from "@ui/selling.ts"
+import { sellingOn } from "./ios-app.ts"
 import { languages } from "./i18n.ts"
 import "./state/page-language.ts"
 
@@ -229,10 +231,19 @@ function Frame() {
   const session = sessionState.value
   // A route change swaps the page without a load: the hook moves focus to the `<h1>` the new page
   // shows first, as a load would put the reader at its top. The note page moves focus on to the
-  // note's heading when it replaces the loading one (`NoteEditorView`). Focus still ends on the
-  // document body when signing out swaps the shell. The hook also names the page in the tab
-  // (`Notes · Seed`, from `spaPageTitle`).
+  // note's heading when it replaces the loading one (`NoteEditorView`). The hook also names the
+  // page in the tab (`Notes · <product>`, from `spaPageTitle`).
   const [path] = useLocation()
+  // Signing out (by the person, or by a session the server ended) swaps the frame on a path the
+  // announcer already handled, removing the focused element with the shell. Focus that fell to the
+  // body goes to the new frame's heading, as a load would; focus a page placed itself stays.
+  const signedIn = Boolean(session.user && !session.isMfaRequired)
+  const wasSignedIn = useRef(signedIn)
+  useEffect(() => {
+    if (wasSignedIn.current === signedIn) return
+    wasSignedIn.current = signedIn
+    if (!document.activeElement || document.activeElement === document.body) pageHeading()?.focus()
+  }, [signedIn])
   // A load of the home page (every sign-in without a `next`) is replaced by the page it opens
   // (`HomeView`). That page is still the load, so the announcer starts afresh there, once, and
   // moves no focus: the first Tab reaches the skip link, as on any other load.
@@ -380,29 +391,31 @@ export function App() {
   ])
 
   // Every date and time on every screen is written in the person's own settings, and every word in
-  // their language.
+  // their language. Inside the iOS app no screen sells (docs/ios.md).
   return (
     <I18nContext.Provider value={languages.translator.value}>
       <FormatContext.Provider value={preferencesState.format.value}>
-        {!ready || !sessionState.value.isReady
-          ? (
-            <main>
-              <LoadingSpinner size="lg" label="Loading…" class="min-h-dvh bg-canvas" />
-            </main>
-          )
-          : <Frame />}
-        <Toastr
-          toasts={toasts.list.value}
-          onDismiss={toasts.remove}
-          // The stack sits at the bottom, clear of the page header's title and "More actions" menu.
-          // On a phone it sits 1rem above the tab bar: the bar's 64 px row, its 1 px top
-          // rule and the device's bottom inset. From `md` up, where the rail replaces the bar, it
-          // sits in the bottom right corner.
-          corner="bottom-right"
-          class="max-md:bottom-[calc(5rem+1px+env(safe-area-inset-bottom,0px))]!"
-          dataE2E="toasts"
-        />
-        <SWUpdater />
+        <SellingContext.Provider value={sellingOn()}>
+          {!ready || !sessionState.value.isReady
+            ? (
+              <main>
+                <LoadingSpinner size="lg" label="Loading…" class="min-h-dvh bg-canvas" />
+              </main>
+            )
+            : <Frame />}
+          <Toastr
+            toasts={toasts.list.value}
+            onDismiss={toasts.remove}
+            // The stack sits at the bottom, clear of the page header's title and "More actions" menu.
+            // On a phone it sits 1rem above the tab bar: the bar's 64 px row, its 1 px top
+            // rule and the device's bottom inset. From `md` up, where the rail replaces the bar, it
+            // sits in the bottom right corner.
+            corner="bottom-right"
+            class="max-md:bottom-[calc(5rem+1px+env(safe-area-inset-bottom,0px))]!"
+            dataE2E="toasts"
+          />
+          <SWUpdater />
+        </SellingContext.Provider>
       </FormatContext.Provider>
     </I18nContext.Provider>
   )

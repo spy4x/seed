@@ -317,6 +317,22 @@ describe("GroupBillingPanel", () => {
     expect(text()).not.toContain("With 6 members")
   })
 
+  it("gives a trial and a paying group on a flat plan the plan's own price, never per member", async () => {
+    // A flat plan has no seat price: the domain sends `seatPrice: null` for it.
+    const flat = { ...PRO_OWNER, seatPrice: null }
+    await mount(panel({ ...flat, ...TRIAL_STATE }, { plan: FLAT_PRO }))
+    expect(find("[data-e2e=billing-trial]").textContent).toContain(
+      "After that, Team pays €4.00 a month unless you cancel.",
+    )
+    expect(text()).not.toContain("per member")
+    await rerender(panel(flat, { plan: FLAT_PRO }))
+    expect(find("[data-e2e=billing-seats]").textContent).toBe(
+      "Pro costs €4.00 a month for the whole group.",
+    )
+    expect(text()).not.toContain("per member")
+    expect(text()).not.toContain("members at")
+  })
+
   it("promises a refund only when the plan sets its days", async () => {
     await mount(panel(FREE_OWNER, { plan: FLAT_PRO }))
     expect(has("[data-e2e=billing-refund]")).toBe(false)

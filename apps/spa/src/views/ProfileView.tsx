@@ -49,6 +49,7 @@ import {
   authPasswordSetSchema,
   emailToVerify,
   hasPasswordAddress,
+  NAME_MAX_LENGTH,
   OAUTH_NOTICE_PARAM,
   oauthNotice,
   UserMFAStatus,
@@ -88,6 +89,8 @@ const NO_EMAIL_VALUES: EmailValues = { code: "", email: "", password: "" }
 const NO_EMAIL_MESSAGES: EmailMessages = { verify: null, send: null, change: null }
 const NO_DELETE_ERRORS: AccountDeleteErrors = { form: null }
 const CODE_MISSING = `ProfileView.codeMissing`
+/** Shown under a refused first or last name: empty, too long or holding a hidden character. */
+const NAME_INVALID = `ProfileView.nameInvalid`
 
 /** Adding a passkey needs the server: the card says so while the device is offline. */
 const network = createOnlineStatus()
@@ -212,9 +215,13 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     // A change made in another tab reaches this page as a hint that runs the same read.
     void profileStore.refresh().catch(() => {})
     void emailStore.refresh()
+    // Without the key no device can be added: the push section says so rather than offering a
+    // button that does nothing.
+    const pushUnavailable = () => setPushError(t.t(PROFILE_FAILURES.pushUnavailable))
     apiFetch<PushPublicKeyResponse>("/api/push/public-key").then((res) => {
       if (res.ok) setPushPublicKey(res.data.publicKey)
-    })
+      else pushUnavailable()
+    }, pushUnavailable)
     void loadDevices()
     void methods.load()
     // With the notes off the personal-token API is not mounted: nothing to read.
@@ -354,7 +361,11 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const submitProfile = async () => {
     setProfileError(null)
     const { firstName, lastName } = values
-    if (!fieldsPass(refusedFields(userProfileBaseSchema, { firstName, lastName }))) return
+    const refused = refusedFields(userProfileBaseSchema, { firstName, lastName })
+    // The schema's message is English; each refused name gets the translated one instead.
+    const nameInvalid = t.t(NAME_INVALID, { max: NAME_MAX_LENGTH })
+    if (refused) { for (const field of Object.keys(refused)) refused[field] = nameInvalid }
+    if (!fieldsPass(refused)) return
     setBusyProfile(true)
     const result = await profileStore.saveProfile(values.firstName, values.lastName)
     setBusyProfile(false)
@@ -494,7 +505,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
       guestRefusal.value = "push"
       return
     }
-    if (!pushPublicKey) return
+    if (!pushPublicKey) return setPushError(t.t(PROFILE_FAILURES.pushUnavailable))
     setPushError(null)
     setPushBusy(true)
     try {

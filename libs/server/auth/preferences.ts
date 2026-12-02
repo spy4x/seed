@@ -17,6 +17,7 @@ import {
 } from "@domain/identity"
 import { REGION_FORMAT_LOCALES } from "@spy4x/time/locale"
 import { canonicalValidTimeZoneOrNull } from "@spy4x/time/tz"
+import { PostgresGroupRepository } from "../groups/postgres-group-repository.ts"
 
 interface PreferencesRow extends postgres.Row {
   value: unknown
@@ -80,6 +81,11 @@ export function preferencesStore(sql: postgres.Sql): SettingsStore {
  * the person's account. A later device changes nothing, so this is the zone the person signed up
  * in. A zone this runtime does not know, or a format outside the
  * picker's list, is kept as `NULL`.
+ *
+ * When this report is the one that fills the zone, in the same transaction, the person's groups
+ * that nobody has edited yet leave UTC for that zone
+ * ({@link PostgresGroupRepository.adoptCreatorTimeZone}): sign-up made the Personal group before
+ * any device had reported one.
  */
 export async function recordFirstDevice(
   sql: postgres.Sql,
@@ -88,14 +94,23 @@ export async function recordFirstDevice(
 ): Promise<void> {
   const timeZone = canonicalValidTimeZoneOrNull(device.timeZone)
   const locale = REGION_FORMAT_LOCALES.includes(device.locale) ? device.locale : null
-  await sql`
-    INSERT INTO user_preferences (user_id, first_time_zone, first_locale)
-    VALUES (${userId}, ${timeZone}, ${locale})
-    ON CONFLICT (user_id) DO UPDATE
-      SET first_time_zone = COALESCE(user_preferences.first_time_zone, EXCLUDED.first_time_zone),
-        first_locale = COALESCE(user_preferences.first_locale, EXCLUDED.first_locale)
-      WHERE user_preferences.first_time_zone IS NULL OR user_preferences.first_locale IS NULL
-  `
+  await sql.begin(async (transaction: postgres.TransactionSql) => {
+    // `old` is the row before this statement, all NULL on an insert (Postgres 18). The SPA reports
+    // on every start, so only the report that fills the zone may move groups: a later one would
+    // move a group the person made in UTC on purpose.
+    const [written] = await transaction<{ zoneBefore: string | null; zoneAfter: string | null }[]>`
+      INSERT INTO user_preferences (user_id, first_time_zone, first_locale)
+      VALUES (${userId}, ${timeZone}, ${locale})
+      ON CONFLICT (user_id) DO UPDATE
+        SET first_time_zone = COALESCE(user_preferences.first_time_zone, EXCLUDED.first_time_zone),
+          first_locale = COALESCE(user_preferences.first_locale, EXCLUDED.first_locale)
+        WHERE user_preferences.first_time_zone IS NULL OR user_preferences.first_locale IS NULL
+      RETURNING old.first_time_zone AS zone_before, new.first_time_zone AS zone_after
+    `
+    if (written && written.zoneBefore === null && written.zoneAfter !== null) {
+      await new PostgresGroupRepository(transaction).adoptCreatorTimeZone(userId)
+    }
+  })
 }
 
 /** What the operator area shows of `userId`'s preferences: the record, resolved, read-only. */
