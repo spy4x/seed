@@ -147,6 +147,15 @@ Deno.test("the spa container takes its files switch from the API's FILES", async
   expect(compose.services?.spa?.environment).toContain("SPA_FILES=${FILES:-}")
 })
 
+// Without it `SIGN_UP=invite` in `.env` would leave the SPA offering a sign-up form that always
+// fails: the operator sets one variable, and `/config.json` gets it as `signUp` (public-env.allow).
+Deno.test("the spa container takes its sign-up mode from the API's SIGN_UP", async () => {
+  const compose = parse(await Deno.readTextFile(COMPOSE)) as {
+    services?: Record<string, { environment?: string[] }>
+  }
+  expect(compose.services?.spa?.environment).toContain("SPA_SIGN_UP=${SIGN_UP:-}")
+})
+
 // Without it `NOTES=false` in `.env` would leave the notes API on: the API never sees it.
 Deno.test("the api container receives the notes switch", async () => {
   expect(await environmentOf("api")).toContain("NOTES")
