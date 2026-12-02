@@ -250,9 +250,10 @@
       "description": "Signs in to LinkedIn for the blog's automatic posts and prints the three env lines (docs/blog.md)"
     },
     // reaches the configured Umami and Postgres, whose hosts vary, writes --out, which can be
-    // anywhere, and reads every env variable because the Postgres driver reads its own PG* ones
+    // anywhere, and reads every env variable because the Postgres driver reads its own PG* ones.
+    // It loads infra/envs/.env.signals when that file exists; a value already set wins.
     "signals": {
-      "command": "deno run --no-prompt -N -W -E libs/server/signals/signals-cli.ts",
+      "command": "deno run --no-prompt -N -W -E --env-file=infra/envs/.env.signals libs/server/signals/signals-cli.ts",
       "description": "Gathers the product's signals for a period into a scrubbed bundle: [--days 1] [--out <dir>] (docs/self-improving.md)"
     },
     "signals:notify": {

@@ -48,8 +48,12 @@ the others still run.
 | 1    | No collector is configured; it names the settings    |
 | 2    | Bad arguments (`--days` is a whole number, 1 to 366) |
 
-The task reads the settings from its environment and loads no env file: export the values you
-need first, or pass them from your scheduler's secrets.
+The task reads the settings from its environment. It also loads `infra/envs/.env.signals` when
+that file exists, and a value already set in the environment wins over the file. Use that file on a
+machine that runs the review every day: put the production read settings there (it is gitignored,
+like every `.env*` file), so they stay apart from the development settings in `infra/envs/.env`.
+In CI, pass the values from the pipeline's secrets instead. Without the file, Deno prints a
+warning and the task goes on.
 
 **Scrubbing.** Before anything is written, every text in the bundle, keys included, is scrubbed
 (`libs/server/signals/scrub.ts`): tokens, bearer headers, `key=value` secrets, email addresses,
