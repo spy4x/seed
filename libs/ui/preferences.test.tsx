@@ -373,7 +373,7 @@ describe(`the Language row`, () => {
 
     await click(`[data-e2e="preferences-language-change"]`)
     const dialog = $(`[data-e2e="language-dialog"]`)!
-    const german = [...dialog.querySelectorAll<HTMLElement>(`[role="radio"]`)]
+    const german = [...dialog.querySelectorAll<HTMLElement>(`[role="option"]`)]
       .find((row) => row.textContent?.includes(`Deutsch`))!
     await act(() => german.click())
     expect(chosen).toEqual([`de`])

@@ -321,7 +321,7 @@ describe("AdminShell", () => {
 
     await act(() => entries[1].click())
     const dialog = find("[data-e2e=language-dialog]")
-    const german = [...dialog.querySelectorAll<HTMLElement>("[role=radio]")]
+    const german = [...dialog.querySelectorAll<HTMLElement>("[role=option]")]
       .find((row) => row.textContent?.includes("Deutsch"))!
     await act(() => german.click())
     expect(chosen).toEqual(["de"])
