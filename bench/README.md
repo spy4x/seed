@@ -13,8 +13,9 @@ agents. The difference between the two runs shows whether the change helped.
 | `bug`       | a planted one-line bug and the name of the test that fails | the test passes and only the bug's file changed                |
 | `trace`     | a request id of a failed request and the API's log         | it names the line that causes the failure                      |
 
-[tasks.ts](tasks.ts) holds the prompts, the planted faults and the checks. Each copy of Seed has a
-history of one commit and no reflog, so git does not give the planted fault away.
+[tasks.ts](tasks.ts) holds the prompts, the planted faults and the checks. Each copy of Seed leaves
+out the benchmark's code and has a history of one commit and no reflog, so neither the files nor
+git give the planted fault away.
 
 ## Running it
 

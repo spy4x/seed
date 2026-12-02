@@ -168,7 +168,10 @@ async function copyOfSeed(commit: string): Promise<string> {
   return dir
 }
 
-/** Extracts Seed at `commit` into `dir` and commits it there. */
+/** The benchmark's files that a copy leaves out. */
+const HIDDEN = [`agent-bench.ts`, `agent-bench.test.ts`, `tasks.ts`]
+
+/** Extracts Seed at `commit` into `dir`, without the benchmark's code, and commits it there. */
 async function fillCopy(dir: string, commit: string) {
   const archive = await run(ROOT, `sh`, [
     `-c`,
@@ -178,6 +181,9 @@ async function fillCopy(dir: string, commit: string) {
     dir,
   ])
   if (!archive.success) throw new Error(`git archive failed: ${archive.stderr}`)
+  // The benchmark's own code names every planted fault and its fix, so the agent must not see it.
+  // The folder stays, with its README, because the unit tests list it as a path.
+  for (const file of HIDDEN) await Deno.remove(join(dir, `bench`, file))
   for (
     const args of [
       [`init`, `-q`],
