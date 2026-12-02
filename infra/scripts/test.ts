@@ -51,6 +51,7 @@ export const GROUPS: TestGroup[] = [
       `apps/admin/src`,
       `apps/worker`,
       `apps/healthcheck.test.ts`,
+      `bench`,
       `libs`,
       `e2e/fixtures`,
     ],

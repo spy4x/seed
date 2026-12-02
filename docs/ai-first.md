@@ -135,6 +135,10 @@ Over about four weeks of unattended agent work across a dozen repositories, agen
 - **Unbacked claims**: about 245 records of a check said to pass that failed, or a count nobody ran.
   This is a process failure, but a check that prints its own evidence makes it harder.
 
+To measure whether a change helps agents, run the agent benchmark before and after it. It gives a
+fresh agent three standard tasks and records the time, steps, tokens and cost of each:
+[bench/README.md](../bench/README.md) says how to run it and how to read the results.
+
 ### Seed today, from an agent's seat
 
 Measured on 2026-12-02.
