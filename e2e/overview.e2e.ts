@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures/stack.ts"
-import { expectTabStaysIn, signIn } from "./fixtures/app.ts"
+import { expectTabStaysIn, gotoApp, signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
 import { PRODUCT_NAME } from "../libs/ui/brand.ts"
@@ -34,8 +34,12 @@ test.describe("group overview", () => {
       expect(signUp.ok(), await signUp.text()).toBe(true)
       await signIn(page, email, password)
 
+      // Under load the group and the stored layout arrive well after the page draws: each step
+      // waits for the overview to say both are known, not for a card the default layout also has.
+      const ready = page.locator(`[data-e2e=overview][data-layout=ready]`)
       await page.getByRole("navigation", { name: "Main navigation" })
         .getByRole("link", { name: "Overview" }).click()
+      await ready.waitFor()
       await expect(page).toHaveURL(/\/overview\/[0-9a-f-]{36}$/)
       await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible()
       const added = page.locator(`[data-e2e="overview-widget-notes.added"]`)
@@ -47,14 +51,17 @@ test.describe("group overview", () => {
       await expect(page.getByText("Notes added hidden.")).toBeVisible()
       await expect(added).toHaveCount(0)
 
-      await page.reload()
+      const overview = page.url()
+      await gotoApp(page, overview, ready, () => page.reload())
       await expect(page.locator(`[data-e2e="overview-widget-notes.total"]`)).toBeVisible()
       await expect(added).toHaveCount(0)
 
       await page.locator("[data-e2e=overview-menu]").click()
       await page.getByRole("menuitem", { name: "Reset layout" }).click()
       await expect(added).toBeVisible()
-      await page.reload()
+      // The toast shows once the server saved the layout: a reload before that could lose the save.
+      await expect(page.getByText("Default layout restored.")).toBeVisible()
+      await gotoApp(page, overview, ready, () => page.reload())
       await expect(added).toBeVisible()
 
       await page.goto(`/overview/${uuidV7()}`)

@@ -33,6 +33,11 @@ export interface SelectionDependencies {
 export function createSelectionStore(dependencies: SelectionDependencies) {
   const groupId = signal<string | null>(null)
   const pending = signal(false)
+  /**
+   * Whether `groupId` is an answer: the device's copy, a choice or a finished read. Until then a
+   * `null` means "not read yet", not "no group", so a page must not send the person elsewhere.
+   */
+  const known = signal(false)
   let userId: number | null = null
   /**
    * Moves when a choice starts and again when it ends, so a read can tell that one began or
@@ -41,6 +46,7 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
   let choices = 0
 
   function show(next: string | null, isPending: boolean): void {
+    known.value = true
     groupId.value = next
     pending.value = isPending
     if (userId !== null) {
@@ -62,6 +68,7 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
     const cached = dependencies.readCache(forUser)
     groupId.value = cached?.groupId ?? null
     pending.value = cached?.pending ?? false
+    known.value = cached !== null
   }
 
   /** Sends a choice made while the server was out of reach. The server's refusal drops it. */
@@ -92,6 +99,9 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
       show(server.groupId, false)
     } catch (error) {
       if (!isUnknownOutcome(error)) throw error
+    } finally {
+      // Even a read with no network is an answer: the device shows all it will have.
+      known.value = true
     }
   }
 
@@ -123,9 +133,10 @@ export function createSelectionStore(dependencies: SelectionDependencies) {
     userId = null
     groupId.value = null
     pending.value = false
+    known.value = false
   }
 
-  return { groupId, pending, start, refresh, select, reset }
+  return { groupId, pending, known, start, refresh, select, reset }
 }
 
 const cacheKey = (userId: number) => `selected-group:${userId}`
