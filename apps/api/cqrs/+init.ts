@@ -19,7 +19,7 @@ import {
   AttachmentListQuery,
   AttachmentRemoveCommand,
   AttachmentSignCommand,
-} from "@domain/notes"
+} from "@domain/attachments"
 import {
   createAttachmentCancelHandler,
   createAttachmentConfirmHandler,
@@ -27,7 +27,7 @@ import {
   createAttachmentListHandler,
   createAttachmentRemoveHandler,
   createAttachmentSignHandler,
-} from "../features/notes/attachments.ts"
+} from "../features/attachments/attachments.ts"
 import { attachmentDependencies } from "./attachment-dependencies.ts"
 import { queryBus } from "@api/services/queryBus.ts"
 import { subscribe } from "@api/services/eventBus.ts"
@@ -335,14 +335,26 @@ commandBus.register(TagDeleteCommand, tagDeleteHandler)
 queryBus.register(TagListQuery, tagListHandler)
 queryBus.register(TagGetQuery, tagGetHandler)
 
-// The notes example: off with NOTES=false, and then the buses refuse every note, attachment and
-// note-widget command and query as one with no handler.
+// The notes example: off with NOTES=false, and then the buses refuse every note and note-widget
+// command and query as one with no handler.
 if (config.notes.on) {
   commandBus.register(NoteCreateCommand, noteCreateHandler)
   commandBus.register(NoteUpdateCommand, noteUpdateHandler)
   commandBus.register(NoteDeleteCommand, noteDeleteHandler)
   commandBus.register(NoteRestoreCommand, noteRestoreHandler)
   commandBus.register(NoteMoveCommand, noteMoveHandler)
+  queryBus.register(NoteListQuery, noteListHandler)
+  queryBus.register(NoteGetQuery, noteGetHandler)
+  queryBus.register(NoteLocateQuery, noteLocateHandler)
+  queryBus.register(NoteSearchQuery, noteSearchHandler)
+  queryBus.register(NoteTotalWidgetQuery, noteTotalWidgetHandler)
+  queryBus.register(NoteAddedWidgetQuery, noteAddedWidgetHandler)
+  queryBus.register(NoteSeriesWidgetQuery, noteSeriesWidgetHandler)
+}
+
+// Attachments, on every kind the product serves (`attachmentKinds`): the notes' kind only while
+// the notes are on. With no kind, the buses refuse every attachment command and query.
+if (attachmentDependencies.kinds.length > 0) {
   commandBus.register(AttachmentSignCommand, createAttachmentSignHandler(attachmentDependencies))
   commandBus.register(
     AttachmentConfirmCommand,
@@ -356,13 +368,6 @@ if (config.notes.on) {
     AttachmentCancelCommand,
     createAttachmentCancelHandler(attachmentDependencies),
   )
-  queryBus.register(NoteListQuery, noteListHandler)
-  queryBus.register(NoteGetQuery, noteGetHandler)
-  queryBus.register(NoteLocateQuery, noteLocateHandler)
-  queryBus.register(NoteSearchQuery, noteSearchHandler)
-  queryBus.register(NoteTotalWidgetQuery, noteTotalWidgetHandler)
-  queryBus.register(NoteAddedWidgetQuery, noteAddedWidgetHandler)
-  queryBus.register(NoteSeriesWidgetQuery, noteSeriesWidgetHandler)
   queryBus.register(AttachmentListQuery, createAttachmentListHandler(attachmentDependencies))
   queryBus.register(
     AttachmentDownloadQuery,
