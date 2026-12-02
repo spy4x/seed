@@ -29,7 +29,6 @@ import { CHANGELOG_PATH } from "./changelog.ts"
 import { CHECKLIST_PATH } from "./launch-checklist.ts"
 import { DOCS_PATH } from "./docs-site.ts"
 import { contactFooterLinks } from "./contact-links.ts"
-import { HIRE_PAGE_URL } from "./hire.ts"
 import {
   DEFAULT_LANGUAGE,
   isSiteLanguage,
@@ -49,6 +48,7 @@ export type OgImageKey =
   | `admin`
   | `compare`
   | `pricing`
+  | `founders`
   | `subscribe`
 
 /**
@@ -74,6 +74,10 @@ export const OG_IMAGES: Record<OgImageKey, { headline: string; line: string }> =
     line: `Honest, sourced, checked 16 Oct 2026`,
   },
   pricing: { headline: `Seed is free.`, line: `MIT licence · you pay for one server` },
+  founders: {
+    headline: `Your product, built on parts that already work.`,
+    line: `Sign-up, payments and an admin panel from day one`,
+  },
   subscribe: {
     headline: `What shipped in Seed, briefly.`,
     line: `A short email when it changes`,
@@ -288,7 +292,7 @@ export interface SiteFrameProps {
   children: ComponentChildren
 }
 
-// Seed's own site: see docs/start-a-product.md (the hire link)
+// Seed's own site: see docs/start-a-product.md (the "For founders" link)
 /** The header's links, in display order, by catalog key. The Blog link joins them once a post is live. */
 export const NAV_LINKS = [
   { label: `SiteNav.features`, href: `/features` },
@@ -296,12 +300,7 @@ export const NAV_LINKS = [
   { label: `SiteNav.blog`, href: BLOG_PATH },
   { label: `SiteNav.compare`, href: `/compare` }, // Seed's own site: see docs/start-a-product.md
   { label: `SiteNav.pricing`, href: `/pricing` },
-  {
-    label: `SiteNav.hire`,
-    href: HIRE_PAGE_URL,
-    external: true,
-    externalHint: `SiteNav.hireHint`,
-  },
+  { label: `SiteNav.hire`, href: `/for-founders` },
   { label: `SiteNav.github`, href: REPOSITORY_URL, Icon: IconGitHub },
 ] as const
 
@@ -378,7 +377,6 @@ export function SiteFrame(
           ...link,
           label: t.t(link.label),
           href: link.href.startsWith(`/`) ? href(link.href) : link.href,
-          ...(`externalHint` in link ? { externalHint: t.t(link.externalHint) } : {}),
         }))}
         actions={
           <>
@@ -620,12 +618,7 @@ function footerGroups(
       // Seed's own site: see docs/start-a-product.md
       title: t.t(`SiteFooter.company`),
       links: [
-        {
-          label: t.t(`SiteFooter.hire`),
-          href: HIRE_PAGE_URL,
-          external: true,
-          externalHint: t.t(`SiteNav.hireHint`),
-        },
+        { label: t.t(`SiteFooter.hire`), href: href(`/for-founders`) },
         {
           label: t.t(`SiteFooter.about`),
           href: AUTHOR_URL,

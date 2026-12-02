@@ -9,7 +9,7 @@ export default {
   "SiteNav.blog": "Blog",
   "SiteNav.compare": "Compare",
   "SiteNav.pricing": "Pricing",
-  "SiteNav.hire": "Hire me",
+  "SiteNav.hire": "For founders",
   "SiteNav.hireHint": "(opens antonshubin.com)",
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "Skip to content",
@@ -29,7 +29,7 @@ export default {
   "SiteFooter.changelog": "Changelog",
   "SiteFooter.status": "What works today",
   "SiteFooter.company": "Company",
-  "SiteFooter.hire": "Hire me for an MVP",
+  "SiteFooter.hire": "For founders",
   "SiteFooter.about": "About Anton",
   "SiteFooter.privacy": "Privacy",
   "SiteFooter.terms": "Terms",
@@ -55,7 +55,7 @@ export default {
     "The link may be old, or the page has moved. Here's where most people head:",
   "ErrorPage.home": "Back to the home page",
   "ErrorPage.features": "See the features",
-  "ErrorPage.hire": "Hire me to build your MVP",
+  "ErrorPage.hire": "Have me build your product",
   "ErrorPage.report": "If a link on this site sent you here, <issues>tell me on GitHub</issues>.",
   "ErrorPage.retry": "Try again",
   "SubscribeFailure.subscribe": "Couldn't send the link",
@@ -308,7 +308,7 @@ export default {
   "PricingWays.runAction": "Read the deploy guide",
   "PricingWays.runText":
     "Seed runs on one Linux server you rent; several products can share it. Stripe, an email provider and Google or GitHub sign-in are optional, and each bills you directly.",
-  "PricingWays.hireTitle": "Have me build your MVP on it",
+  "PricingWays.hireTitle": "Have me build your product on it",
   "PricingWays.hirePrice": "From {price}",
   "PricingWays.hireUnit": "from {weeks} to a live product",
   "PricingWays.hireAction": "See how it works",
@@ -320,6 +320,80 @@ export default {
     "one": "{count} week",
     "other": "{count} weeks",
   },
+  "Hire.seedFree": "Seed stays free and MIT-licensed whether or not you hire me.",
+  "ForFounders.title": "Your product, built on Seed",
+  "ForFounders.description":
+    "Anton Shubin builds your web product on Seed, where sign-up, payments, groups and an admin panel already work. From {price}, a first version from {weeks}.",
+  "ForFounders.crumb": "For founders",
+  "ForFounders.eyebrow": "For founders",
+  "ForFounders.heading": "Your product, built on parts that already work",
+  "ForFounders.lead":
+    "I'm Anton. I build your product on Seed, so sign-up, payments and the admin panel work from day one. Your budget goes to the part only your product has.",
+  "ForFounders.price": "From {price} · a first version from {weeks}",
+  "ForFounders.book": "Book a free 30-minute call",
+  "ForFounders.byline": "Anton Shubin · freelancing since 2013 · NeatSoft, Singapore",
+  "ForFounders.getsTitle": "What your customers get, and what you get",
+  "ForFounders.getSignUp":
+    "<b>People sign up in a minute:</b> with email, Google, or the fingerprint or face unlock on their phone.",
+  "ForFounders.getPay":
+    "<b>They pay you:</b> monthly plans through Stripe, the payment service most online businesses use. The money goes to your own Stripe account.",
+  "ForFounders.getTeams":
+    "<b>They work together in groups:</b> they invite colleagues, and each person gets a role, such as viewer or admin.",
+  "ForFounders.getPhone":
+    "<b>On their phone:</b> it works in any phone's browser, installs like an app and opens without internet.",
+  "ForFounders.getLanguages": "<b>In their language:</b> nine languages are ready: {languages}.",
+  "ForFounders.getAdmin":
+    "<b>You run it from an admin panel:</b> find any customer, see what happened on their account, refund a payment or block someone.",
+  "ForFounders.priceTitle": "From {price}",
+  "ForFounders.priceText":
+    'That covers a typical first version: sign-up, payments, an admin panel and your product live on a server in your name. The price says "from" because it depends on what your product needs. You get a quote for your scope before any work starts, and if new work turns up, we agree its price before I build it.',
+  "ForFounders.session": "Not ready to build yet? A 60-minute strategy session costs {session}.",
+  "ForFounders.offer": "The full offer, on antonshubin.com",
+  "ForFounders.promisesTitle": "What I promise",
+  "ForFounders.promiseRefund":
+    "<b>A refund in the first five days:</b> If in the first five days you feel this is not working, tell me and I refund what you paid.",
+  "ForFounders.promiseMilestone":
+    "<b>A small first milestone:</b> We start with one or two weeks of work. If either of us wants to stop at the end of it, we stop, and you keep everything built so far.",
+  "ForFounders.promiseOwned":
+    "<b>Yours from day one:</b> Code, accounts, servers and keys are in your name.",
+  "ForFounders.promiseFixes":
+    "<b>Free bug fixes for 30 days:</b> Bugs in what I delivered are fixed free for 30 days.",
+  "ForFounders.howTitle": "How we start",
+  "ForFounders.step1Title": "Book a free 30-minute call",
+  "ForFounders.step1Text":
+    "Tell me your idea. I'll say plainly whether Seed fits and roughly what it costs.",
+  "ForFounders.step2Title": "Get a quote for your scope",
+  "ForFounders.step2Text": "A short written plan in plain words, with the price and the date.",
+  "ForFounders.step3Title": "Start with the first milestone",
+  "ForFounders.step3Text": "One or two weeks of work, then you see working software every week.",
+  "ForFounders.whoTitle": "Who builds it",
+  "ForFounders.whoText":
+    "I'm Anton Shubin, freelancing since 2013. My company, NeatSoft PTE LTD in Singapore, signs the contract and sends the invoices. AI agents write most of the code under my rules, a separate review checks every change before it goes in, and I review the work every week. However the code was written, I answer for the result.",
+  "ForFounders.about": "About me",
+  "ForFounders.faqTitle": "Questions",
+  "ForFounders.techQuestion": "Do I need to understand the technology?",
+  "ForFounders.techAnswer":
+    "No. I explain every decision in plain words, with its cost and its trade-off, and you choose.",
+  "ForFounders.realQuestion": "Can I see something real first?",
+  "ForFounders.realAnswer":
+    "Yes. <demo>Try the live demo</demo> without signing up, or open <pursekin>Pursekin's demo</pursekin>, a finance tracker built on Seed.",
+  "ForFounders.handoverQuestion": "Can another developer take over later?",
+  "ForFounders.handoverAnswer":
+    "Yes. The code, the settings and the steps to deploy are written down and in your name, so any developer can pick it up.",
+  "ForFounders.runningQuestion": "What does it cost to run after launch?",
+  "ForFounders.runningAnswer":
+    "The server, at your host's price, plus Stripe's fee on each payment and an email service if you need one. Seed itself is free.",
+  "ForFounders.endTitle": "Tell me your idea",
+  "ForFounders.endText": "A free 30-minute call. If Seed is not the right fit, I'll say so.",
+  "BuiltOnSeed.eyebrow": "Runs on Seed",
+  "BuiltOnSeed.title": "Two of my own products are built on it",
+  "BuiltOnSeed.pursekin":
+    "A finance tracker for a person or a family, in any mix of currencies. Its demo is open, and sign-up is by invitation for now.",
+  "BuiltOnSeed.pursekinDemo": "Open Pursekin's demo",
+  "BuiltOnSeed.ringmaster":
+    "It runs my AI coding agents on GitHub issues, with a review before every change goes in. I use it every day, and it takes no new users yet.",
+  "BuiltOnSeed.ringmasterLink": "About Ringmaster",
+  "BuiltOnSeed.status": "What works today and what is not built yet",
   "DemoPlans.eyebrow": "Billing, working",
   "DemoPlans.title": "The demo's plans: an example of the billing you get",
   "DemoPlans.noticeTitle": "These are not Seed's prices",

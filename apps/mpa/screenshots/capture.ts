@@ -15,6 +15,7 @@ import { stripeSignature, subscriptionEvent } from "../../../e2e/fixtures/billin
 import { currentStep, totpCode } from "../../../e2e/fixtures/totp.ts"
 import { signUpWithCode } from "../../../e2e/fixtures/sign-up.ts"
 import { readEnvFile } from "../../../infra/scripts/env-file.ts"
+import { OG_CARDS } from "./og-cards.ts"
 
 /**
  * The host the development stack serves the SPA on: `DOMAIN` of the repository's env file, as
@@ -119,65 +120,6 @@ export const NOTES: { title: string; body: string; tags: TagName[]; author: Pers
     body: "Ship self-serve onboarding by November, then annual plans and invoices in December.",
     tags: ["Roadmap", "Design"],
     author: ADA,
-  },
-]
-
-/** The Open Graph card of one website page: its words (marketing brief 4.3) and picture. */
-interface OgCard {
-  file: string
-  eyebrow: string
-  title: string
-  sub: string
-  /** A dark picture under `static/`, such as `shots/notes-dark-1280.webp`, or "" for words only. */
-  shot: string
-  /** How far down the screenshot its frame starts, in the card's pixels. */
-  top?: number
-  /** How wide the screenshot is drawn, in the card's pixels: 860 unless set. */
-  width?: number
-}
-
-const OG_CARDS: OgCard[] = [
-  {
-    file: "home",
-    eyebrow: "The free SaaS starter",
-    title: "The groundwork of your SaaS, already built.",
-    sub: "Seed · MIT · built on web standards · one server you rent",
-    shot: "shots/notes-dark-1280.webp",
-  },
-  {
-    file: "features",
-    eyebrow: "Features",
-    title: "Auth, groups, billing, offline, admin.",
-    sub: "Everything Seed ships, and what it does not yet",
-    shot: "shots/group-members-dark-1280.webp",
-  },
-  {
-    file: "admin",
-    eyebrow: "Admin panel",
-    title: "An admin panel for your SaaS.",
-    sub: "Users · billing · audit log · roles",
-    shot: "video/admin-panel-poster-1920.webp",
-  },
-  {
-    file: "compare",
-    eyebrow: "Compare",
-    title: "Seed vs ShipFast, Supastarter, Makerkit, Open SaaS",
-    sub: "Honest, sourced, checked 16 Oct 2026",
-    shot: "",
-  },
-  {
-    file: "pricing",
-    eyebrow: "Pricing",
-    title: "Seed is free.",
-    sub: "MIT licence · you pay for one server",
-    shot: "",
-  },
-  {
-    file: "subscribe",
-    eyebrow: "Newsletter",
-    title: "What shipped in Seed, briefly.",
-    sub: "A short email when Seed has news",
-    shot: "",
   },
 ]
 

@@ -46,7 +46,7 @@ Event names are kebab-case. Umami stores the page of every event, so a name neve
 
 ## Events
 
-<!-- Seed's own site: see docs/start-a-product.md (hire-me, compare-source) -->
+<!-- Seed's own site: see docs/start-a-product.md (hire-me, founders-page, book-call, compare-source) -->
 
 | Event                     | Properties                    | When                                                                                 |
 | ------------------------- | ----------------------------- | ------------------------------------------------------------------------------------ |
@@ -54,7 +54,9 @@ Event names are kebab-case. Umami stores the page of every event, so a name neve
 | `sign-in`                 | `from`                        | The footer's link to the demo's sign-in                                              |
 | `github`                  | `from`                        | A link into the GitHub repository that names no other event                          |
 | `read-code`               | `from`                        | A link to a part of the code or its docs ("Read the code", the deploy guide)         |
-| `hire-me`                 | `from`                        | A button or link to antonshubin.com's MVP page                                      |
+| `hire-me`                 | `from`                        | A button or link to antonshubin.com's MVP page ("The full offer" on `/for-founders`) |
+| `founders-page`           | `from` (`nav`, `footer`, `error`, `pricing`, `home`) | A link to `/for-founders`; the header's and footer's are named by `/analytics.js` |
+| `book-call`               | `from` (`top`, `end`)         | A "Book a free 30-minute call" button on `/for-founders`                             |
 | `compare-source`          | `product`                     | A source link of a compared product on `/compare`                                    |
 | `on-this-page`            | `section`                     | A link of the "On this page" list (`/features`, `/privacy`, `/terms`)                |
 | `outbound-link`           | `url`, `from`                 | Any other link to another site                                                       |
