@@ -79,6 +79,13 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 - the links to it: "Compare" in `site.tsx`, "How Seed compares" in `[[lang]]/features.tsx` and
   `[[lang]]/features/[slug].tsx`, and "the comparison" in `routes/index.tsx`.
 
+**Your own plans on /pricing.** Seed is free, so its `/pricing` shows no plans: the demo's plans
+sit under billing on `/features` (`FeatureDemoPlans`), as an example. A product sells its own, so
+it removes `<FeatureDemoPlans />` and its `billing` line from `[[lang]]/features.tsx` and puts
+`<PricingDemoPlans />` (`components/pricing-demo-plans.tsx`) after `<PricingWays />` in
+`[[lang]]/pricing.tsx`. The table reads the plans from `libs/domain/billing`; point the
+`FeatureBilling.catalog` link in `features-data.tsx` back at `/pricing`.
+
 **The blog.** The posts load only in demo mode, but they describe Seed. A product writes its posts
 in the admin app, and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script.
 The Lighthouse run measures a fixture post of its own (`lighthouse/posts/`), so the post it reads
@@ -247,7 +254,7 @@ Activity tab does not mention notes. A new account's
 first steps sit on the overview instead, with no note step and no tour stop on the notes, and "Download
 my data" names the profile and groups only. The app's billing screen shows no plan lines, but the
 plans in `libs/domain/billing/+lib.ts` still list notes and files (`features`, `limits`), and the
-website's pricing page shows them: write your own. The personal API tokens are hidden, since their
+website's plans table shows them: write your own. The personal API tokens are hidden, since their
 API serves the notes only: the profile and the palette offer no API tokens, `/tokens/new` shows the
 not-found page and `/profile/api-tokens` opens the profile. The notes import is hidden too:
 the notes menu and the palette offer no "Import notes…", and `/imports/new?kind=notes` shows the

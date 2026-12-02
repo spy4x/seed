@@ -65,7 +65,7 @@ const info = {
   completed: Promise.resolve(),
 } as Deno.ServeHandlerInfo<Deno.NetAddr>
 
-/** The pricing page's demo entries and saving sentences, in English, from the catalog it renders. */
+/** The demo plans' entries and saving sentences, in English, from the catalog /features renders. */
 const DEMO_PLANS = demoPlans(siteTranslator(`en`))
 const DEMO_SAVINGS = demoSavings(siteTranslator(`en`))
 
@@ -86,7 +86,7 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .route("/admin", { component: view(Admin) })
     .route("/compare", { component: view(Compare) })
     .route("/saas-launch-checklist", { component: view(Checklist) })
-    .route("/pricing", { component: view(Pricing), handler: pricing })
+    .route("{/:lang}?/pricing", { component: view(Pricing), handler: pricing })
     .route("{/:lang}?/for-founders", { component: view(ForFounders) })
     .get("/mvp", mvp.GET!)
     .route("/privacy", { component: view(Privacy) })
@@ -819,17 +819,18 @@ describe("the public website", () => {
     }
   })
 
-  it("lists note attachments as built on /features, its status list included, /compare and /pricing (#225)", async () => {
+  it("lists note attachments as built on /features, its status list and demo plans included, and /compare (#225)", async () => {
     const home = (await page("/")).html
     const features = (await page("/features")).html
     const { rows } = comparisonTable((await page("/compare")).html)
-    const pricing = (await page("/pricing")).html
 
     expect(statusOf(features)).toContain(`Images and PDFs attached to notes`)
     expect(features).toContain(`for images and PDFs on notes`)
     expect(rows.find((row) => row.capability === "File uploads")?.values[0]).toBe("Yes")
-    // The pricing page lists the catalog's own lines, so a catalog that sells files names them.
-    for (const feature of PLANS.flatMap((plan) => plan.features)) expect(pricing).toContain(feature)
+    // The demo's plans list the catalog's own lines, so a catalog that sells files names them.
+    for (const feature of PLANS.flatMap((plan) => plan.features)) {
+      expect(features).toContain(feature)
+    }
     for (const html of [home, features]) {
       expect(html).not.toContain(`no screen uses`)
       expect(html).not.toContain(`issues/225`)
@@ -1130,13 +1131,33 @@ describe("the public website", () => {
     }
   })
 
-  it("prices every plan of the demo's catalog below Seed's own prices, as an example", async () => {
-    const { html } = await page("/pricing")
+  it("shows no plans table and no demo price on the pricing page, in any language (#1344)", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const path = localePath(language, `/pricing`)
+      const { status, html } = await page(path)
+
+      expect(status, path).toBe(200)
+      expect(html, path).not.toContain(`id="demo-plans"`)
+      expect(html, path).not.toContain(`name="planId"`)
+      expect(html, path).not.toMatch(/<form [^>]*action="[^"]*\/pricing"[^>]*method="post"/)
+      for (const plan of PLANS.filter((plan) => plan.amount > 0)) {
+        expect(html, path).not.toContain(formatMoney(plan.amount, plan.currency, language))
+      }
+    }
+  })
+
+  it("prices every plan of the demo's catalog under billing on /features, as an example", async () => {
+    const { html } = await page("/features")
 
     expect(html).toContain("These are not Seed's prices")
-    expect(html.indexOf(`id="demo-plans"`)).toBeGreaterThan(html.indexOf(`id="way-hire"`))
+    const billing = html.indexOf(`id="billing"`)
+    expect(billing).toBeGreaterThan(-1)
+    expect(html.indexOf(`id="demo-plans"`)).toBeGreaterThan(billing)
+    // Inside the billing section, before the next feature's.
+    expect(html.indexOf(`id="demo-plans"`)).toBeLessThan(html.indexOf(`id="privacy"`))
     for (const plan of PLANS) {
-      expect(html).toContain(`>${plan.name}</h3>`)
+      // Under the feature's h3 and the plans' own h4.
+      expect(html).toContain(`>${plan.name}</h5>`)
       expect(html).toContain(formatMoney(plan.amount, plan.currency))
       expect(html).toContain(`name="planId" value="${plan.id}"`)
     }
@@ -1411,7 +1432,7 @@ describe("the public website", () => {
   })
 
   it("names the trial of every plan that has one, with its length from the catalog", async () => {
-    const { html } = await page("/pricing")
+    const { html } = await page("/features")
 
     // A plan sold yearly too has two entries, each with its trial line.
     const withTrial = DEMO_PLANS.filter((entry) =>
@@ -1424,7 +1445,7 @@ describe("the public website", () => {
   })
 
   it("names every demo plan's button with its visible text, then the plan", async () => {
-    const { html } = await page("/pricing")
+    const { html } = await page("/features")
 
     const buttons = [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)]
       .filter((match) => match[1].includes(`type="submit"`) && match[2].includes("demo"))
@@ -1699,7 +1720,7 @@ describe("the public website", () => {
     )
 
     // Every language of a page carries the English page's date: the translation says the same.
-    expect(lastmods["/de/pricing"]).toBe("2026-10-21T00:00:00.000Z")
+    expect(lastmods["/de/pricing"]).toBe("2026-12-03T00:00:00.000Z")
     expect(lastmods["/ar"]).toBe("2026-12-02T00:00:00.000Z")
     expect(Object.values(lastmods)).not.toContain(undefined)
     const english = Object.fromEntries(
@@ -1707,7 +1728,7 @@ describe("the public website", () => {
     )
     expect(english).toEqual({
       "/": "2026-12-02T00:00:00.000Z",
-      "/features": "2026-12-02T00:00:00.000Z",
+      "/features": "2026-12-03T00:00:00.000Z",
       "/features/sign-in": "2026-11-02T00:00:00.000Z",
       "/features/groups": "2026-11-01T00:00:00.000Z",
       "/features/billing": "2026-11-01T00:00:00.000Z",
@@ -1723,7 +1744,7 @@ describe("the public website", () => {
       ...Object.fromEntries(DOC_SLUGS.map((slug) => [`/docs/${slug}`, "2026-11-01T00:00:00.000Z"])),
       "/changelog": "2026-11-01T00:00:00.000Z",
       "/compare": "2026-10-16T00:00:00.000Z",
-      "/pricing": "2026-10-21T00:00:00.000Z",
+      "/pricing": "2026-12-03T00:00:00.000Z",
       "/for-founders": "2026-12-02T00:00:00.000Z",
       "/saas-launch-checklist": "2026-11-06T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",

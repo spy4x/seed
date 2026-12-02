@@ -15,6 +15,7 @@ import {
   type FeatureSectionProps,
   FeatureTier,
 } from "../../components/features-section.tsx"
+import { FeatureDemoPlans } from "../../components/pricing-demo-plans.tsx"
 import { SectionIntro } from "../../components/section-intro.tsx"
 import { ShotViewer } from "../../components/shot-viewer.tsx"
 import { StatusLists } from "../../components/status-lists.tsx"
@@ -40,7 +41,7 @@ import { define } from "../../utils.ts"
  * The day this page's feature list or wording last changed: the hero's "Updated" line and the
  * sitemap's `lastmod`. Change it with them.
  */
-export const FEATURES_UPDATED = `2026-12-02`
+export const FEATURES_UPDATED = `2026-12-03`
 
 /** The page's title and description in the language of `t`. */
 export function featuresHead(t: Translator<string>): { title: string; description: string } {
@@ -225,6 +226,9 @@ export default define.page(function Features({ state }) {
                 <FeatureSection
                   key={feature.id}
                   {...feature}
+                  // The demo's plans sit under billing: here they read as an example, never as
+                  // Seed's own price. `features-data.tsx` is at its size limit, so they join here.
+                  below={feature.id === `billing` ? <FeatureDemoPlans /> : feature.below}
                   more={pageLink(site, feature.id)}
                   flip={index % 2 === 1}
                 />

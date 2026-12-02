@@ -4,7 +4,7 @@ import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 // The public website is plain links and forms: a visitor needs no script to get through it.
 test.use({ javaScriptEnabled: false })
 
-test("a visitor without JavaScript goes from the home page to pricing, to the demo and subscribes", async ({ page }) => {
+test("a visitor without JavaScript goes from the home page to pricing, to the demo's plans, to the demo and subscribes", async ({ page }) => {
   await page.goto("/")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "The groundwork of your SaaS, already built.",
@@ -16,9 +16,13 @@ test("a visitor without JavaScript goes from the home page to pricing, to the de
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Seed is free. Here is what it costs to run.",
   )
+  // Seed is free, so its pricing page sells no plan: the demo's plans are an example on /features.
+  await expect(page.getByRole("button", { name: /^Try in the demo/ })).toHaveCount(0)
 
+  await page.goto("/features#billing")
   // Choosing a plan posts to the website, which sends the visitor to the app's /try.
-  await page.getByRole("button", { name: "Try in the demo: Pro" }).click()
+  await page.locator("[data-e2e=demo-plans]").getByRole("button", { name: "Try in the demo: Pro" })
+    .click()
   await expect(page).toHaveURL(/\/try$/)
 
   // A fresh address each run: the per-address limit allows three confirm mails an hour.

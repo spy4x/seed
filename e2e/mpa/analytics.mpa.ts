@@ -60,8 +60,8 @@ test("counts the shared header's GitHub and Pricing links as clicked in the head
   ])
 })
 
-test("counts a demo plan chosen on the pricing page, with the plan", async ({ page }) => {
-  await page.goto("/pricing")
+test("counts a demo plan chosen on the features page, with the plan", async ({ page }) => {
+  await page.goto("/features#billing")
   await stayOnPage(page, "submit")
 
   await page.getByRole("button", { name: "Try in the demo: Pro" }).click()
