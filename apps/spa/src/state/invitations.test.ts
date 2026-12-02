@@ -42,6 +42,19 @@ const row = {
 }
 
 describe("invitations store", () => {
+  it("sends nothing while a number field of the draft is empty", async () => {
+    const { store, calls } = harness({
+      "GET /api/groups/g-1/invitations": [200, { invitations: [] }],
+    })
+    await store.open("g-1")
+    for (const empty of [{ maxUses: null }, { expiresInDays: null }]) {
+      store.draft.value = { ...EMPTY_INVITATION_DRAFT, ...empty }
+      expect(await store.create()).toBe(false)
+    }
+    expect(calls.filter((call) => call.method === "POST")).toEqual([])
+    expect(store.creating.value).toBe(false)
+  })
+
   it("creates from the draft and the price confirmation, shows the link once, clears both and reads the pending list again", async () => {
     const { store, calls } = harness({
       "GET /api/groups/g-1/invitations": [200, { invitations: [row] }],

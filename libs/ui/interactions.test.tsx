@@ -186,6 +186,106 @@ describe("AuthScreen in the browser", () => {
     expect(find("h1").textContent).toBe("Welcome back")
   })
 
+  it("offers an account and a guest on sign-in while sign-up is open and guests are on", async () => {
+    await mount(<AuthScreen {...authDefaults} guest />)
+    expect(find("a[href^='/sign-up']").textContent).toBe("Create an account")
+    expect(root!.querySelector("[data-e2e=no-account-yet]")).not.toBeNull()
+    expect(root!.querySelector("[data-e2e=invite-only]")).toBeNull()
+
+    await rerender(<AuthScreen {...authDefaults} screen="sign-up" guest />)
+    expect(root!.querySelector("[data-e2e=try-it-now]")).not.toBeNull()
+  })
+
+  it("offers an account but no guest while sign-up is open and guests are off", async () => {
+    await mount(<AuthScreen {...authDefaults} />)
+    expect(find("a[href^='/sign-up']").textContent).toBe("Create an account")
+    expect(root!.querySelector("[data-e2e=no-account-yet]")).toBeNull()
+
+    await rerender(<AuthScreen {...authDefaults} screen="sign-up" />)
+    expect(root!.querySelector("[data-e2e=try-it-now]")).toBeNull()
+    expect(root!.querySelector("input[name=email]")).not.toBeNull()
+  })
+
+  it("says sign-up is by invitation on an invite-only server's sign-in, with no way to sign up or try", async () => {
+    await mount(<AuthScreen {...authDefaults} guest inviteOnly />)
+    expect(find("[data-e2e=invite-only]").textContent).toBe(
+      "Sign-up is by invitation on this server. Ask a member to send you an invitation link.",
+    )
+    expect(root!.querySelector("a[href^='/sign-up']")).toBeNull()
+    expect(root!.querySelector("[data-e2e=no-account-yet]")).toBeNull()
+    // The sign-in form itself stays.
+    expect(root!.querySelector("input[name=login]")).not.toBeNull()
+  })
+
+  it("keeps the way to sign up on an invite-only server's sign-in opened by an invitation link", async () => {
+    await mount(<AuthScreen {...authDefaults} guest inviteOnly next="/invite/AbC_9" />)
+    expect(find("a[href^='/sign-up']").getAttribute("href")).toBe("/sign-up?next=%2Finvite%2FAbC_9")
+    expect(root!.querySelector("[data-e2e=invite-only]")).toBeNull()
+    expect(root!.querySelector("[data-e2e=no-account-yet]")).toBeNull()
+  })
+
+  it("draws no sign-up form or provider on an invite-only server without an invitation, only the way to sign in", async () => {
+    await mount(
+      <AuthScreen
+        {...authDefaults}
+        screen="sign-up"
+        guest
+        inviteOnly
+        next="/notes"
+        providers={["google"]}
+        onSignUp={() => {}}
+        onEmailLink={() => {}}
+      />,
+    )
+    expect(find("h1").textContent).toBe("You need an invitation")
+    expect(find("[data-e2e=invite-only]").textContent).toContain("Sign-up is by invitation")
+    expect(root!.querySelector("form")).toBeNull()
+    expect(root!.querySelector("[data-e2e^=provider-]")).toBeNull()
+    expect(root!.querySelector("[data-e2e=link-sign-up]")).toBeNull()
+    expect(root!.querySelector("[data-e2e=try-it-now]")).toBeNull()
+    const signIn = find("a[href^='/sign-in']")
+    expect(signIn.textContent).toBe("Sign in")
+    expect(signIn.getAttribute("href")).toBe("/sign-in?next=%2Fnotes")
+  })
+
+  it("draws the sign-up form and providers on an invite-only server opened by an invitation link, with no guest", async () => {
+    await mount(
+      <AuthScreen
+        {...authDefaults}
+        screen="sign-up"
+        guest
+        inviteOnly
+        next="/invite/AbC_9"
+        providers={["google"]}
+        onSignUp={() => {}}
+      />,
+    )
+    expect(find("h1").textContent).toBe("You're invited to a group")
+    expect(root!.querySelector("input[name=email]")).not.toBeNull()
+    expect(find("[data-e2e=provider-google]").getAttribute("href")).toContain(
+      "next=%2Finvite%2FAbC_9",
+    )
+    expect(root!.querySelector("[data-e2e=try-it-now]")).toBeNull()
+    expect(root!.querySelector("[data-e2e=invite-only]")).toBeNull()
+  })
+
+  it("shows the API's refusal of a closed sign-up under the form without breaking it", async () => {
+    await mount(
+      <AuthScreen
+        {...authDefaults}
+        screen="sign-up"
+        inviteOnly
+        next="/invite/AbC_9"
+        error="New accounts on this server are by invitation. Ask a member to invite you."
+        onSignUp={() => {}}
+      />,
+    )
+    expect(find("[data-e2e=auth-form-error]").textContent).toContain(
+      "New accounts on this server are by invitation.",
+    )
+    expect(root!.querySelector("input[name=email]")).not.toBeNull()
+  })
+
   it("shows no demo line while the demo is off", async () => {
     await mount(<AuthScreen {...authDefaults} />)
     expect(root!.querySelector("[data-e2e=demo-notice]")).toBeNull()

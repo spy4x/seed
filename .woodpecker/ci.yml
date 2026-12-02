@@ -102,11 +102,13 @@ steps:
     # Writes the npm packages into the checkout's node_modules (`"nodeModulesDir": "auto"` in
     # deno.jsonc), once, before the steps that use them start: `check` and the stack's steps run at
     # the same time, and two installs into one node_modules would write the same files at once.
-    # `--frozen` fails the run when deno.lock does not match the manifest. It needs no git.
+    # `--frozen` fails the run when deno.lock does not match the manifest. It needs no git. A
+    # failed install is retried twice, as in the Dockerfiles, so one dropped download does not fail
+    # the run; every attempt keeps `--frozen`.
     image: denoland/deno:2.9.7
     depends_on: []
     commands:
-      - deno install --frozen
+      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
 
   check:
     # The deploy tests (infra/scripts/deploy.test.ts) run the real `git status` in a repository of

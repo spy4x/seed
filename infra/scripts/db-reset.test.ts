@@ -26,6 +26,7 @@ function steps(answer: boolean): ResetSteps & { calls: string[] } {
     recreate: () => Promise.resolve(void calls.push("recreate")),
     migrate: () => Promise.resolve(void calls.push("migrate")),
     seed: () => Promise.resolve(void calls.push("seed")),
+    restart: () => Promise.resolve(void calls.push("restart")),
   }
 }
 
@@ -158,10 +159,16 @@ Deno.test("reads DB_NAME from .env.prod the way Compose does", () => {
   expect(readProdDbName(PROD_FILE)).toBe("fixture_prod_db")
 })
 
-Deno.test("recreates, migrates and seeds in order after confirmation", async () => {
+Deno.test("recreates, migrates, seeds and restarts the API and worker in order after confirmation", async () => {
   const s = steps(true)
   expect(await runReset(DEV, PROD_FILE, { yes: false }, s)).toBe(true)
-  expect(s.calls).toEqual(["confirm dev_db on 127.0.0.1:5432", "recreate", "migrate", "seed"])
+  expect(s.calls).toEqual([
+    "confirm dev_db on 127.0.0.1:5432",
+    "recreate",
+    "migrate",
+    "seed",
+    "restart",
+  ])
 })
 
 Deno.test("changes nothing when the person declines", async () => {
@@ -173,7 +180,7 @@ Deno.test("changes nothing when the person declines", async () => {
 Deno.test("skips the question with --yes", async () => {
   const s = steps(false)
   expect(await runReset(DEV, PROD_FILE, { yes: true }, s)).toBe(true)
-  expect(s.calls).toEqual(["recreate", "migrate", "seed"])
+  expect(s.calls).toEqual(["recreate", "migrate", "seed", "restart"])
 })
 
 Deno.test("names a production file other than the default in the target", async () => {

@@ -26,7 +26,8 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `db:upgrade-18`              | Once per server: moves the data from Postgres 16 to 18 ([guide](postgres-18-upgrade.md))        |
 | `errors:setup`               | With the `errors` profile: makes GlitchTip's projects and fills the two DSNs ([guide](stack.md#error-tracking)) |
 | **Checks and tests**         |                                                                                                 |
-| `check`                      | Lint, format check, type check and unit tests                                                   |
+| `check`                      | `check:all` in a slot of `heavy.sh` (below the table)                                           |
+| `check:all`                  | Lint, format check, type check and unit tests                                                   |
 | `fix`                        | Fixes lint findings and formats every file                                                      |
 | `fix-n-check`                | `fix`, then `check`                                                                             |
 | `lint:check`, `lint:fix`     | Lint, or lint and fix                                                                           |
@@ -39,6 +40,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `e2e`                        | Browser tests against the stack `dev` started ([guide](browser-tests.md))                       |
 | `e2e:local`                  | The same browser tests against a stack of their own                                             |
 | `screens`                    | Screenshots of one route in two languages, two themes and three widths ([guide](browser-tests.md#look-at-a-screen)) |
+| `e2e:browser`                | Installs the Chromium of the pinned Playwright; stops a stalled download after ten minutes      |
 | `e2e:report`                 | Opens the report of the last browser test run                                                   |
 | `load`, `load:group`         | Load tests against the local stack ([capacity](capacity.md))                                    |
 | `hooks:install`              | Turns on `.githooks/pre-push` in every worktree: it refuses a push that fails its check         |
@@ -75,6 +77,12 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 `AUTH_COOKIE_SECRET`, `AUTH_PEPPER`, `SEED_PASSWORD`, `GLITCHTIP_DB_PASS`, `GLITCHTIP_SECRET_KEY`
 and `GLITCHTIP_ADMIN_PASSWORD`.
 
+`check`, `e2e`, `e2e:local`, `screens` and `lighthouse` run through `infra/scripts/heavy.sh`. On
+a machine with the owner's dotfiles tools, it waits for a slot of their `heavy.sh`, so parallel
+sessions cannot overload the machine; `HEAVY_SH` names another limiter. Elsewhere, CI included,
+the command runs plainly. A call inside a slot, such as the pre-push hook under `ship.sh`, runs at
+once, and a limiter that finds no slot in time exits 75.
+
 `deno task test` prints the failures and one summary line. Give it files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
 --filter=429`. `--verbose`, or `CI=true` as in CI, prints the whole output of every run. The test
@@ -87,8 +95,9 @@ variables, runs them all.
 `deno task hooks:install` sets `core.hooksPath`, which git keeps in the config every worktree
 shares, so run it once. Before each push the hook runs `deno install --frozen`, as CI does, and
 then `deno task check` in CI's locale (`en_US.UTF-8`) on the working tree, not on the pushed
-commit. It refuses the push when either fails, so a stale `deno.lock` stops here instead of in CI.
-A push that changes only internal Markdown runs `deno task fmt:check` instead: root `*.md`, any
+commit, in a `heavy.sh` slot when the machine has one (above). It refuses the push when either
+fails, so a stale `deno.lock` stops here instead of in CI. A push that changes only internal
+Markdown runs `deno task fmt:check` instead: root `*.md`, any
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in
 `.woodpecker/ci.yml`. Other Markdown, such as a blog post, counts as code because tests parse it.
 `deno fmt` leaves out `docs/` and `media/demo/`, so the format check does not cover Markdown there.
@@ -106,6 +115,27 @@ the preferences spec five times.
 Each app also has tasks of its own, in its `deno.json`. Run one from the root with
 `deno task --cwd apps/<app> <task>`. The website's `screenshots` and `loops` tasks record its
 pictures and videos.
+
+## Trying a library change before its release
+
+A change to `spy4x/preact-components` can run in Seed before it is published, from a checkout of
+that repository linked into Seed's workspace:
+
+1. In Seed's root `deno.jsonc`, add `"links": ["/path/to/preact-components"]`. Link the checkout's
+   root, not its package folders: with a package folder, the Vite plugin's resolver
+   (`@deno/loader` 0.5.0) looks for the package's files one folder too high and the build fails
+   with `Could not load … client.ts`.
+2. Set every `@spy4x/preact-*` version in Seed to the checkout's version (the `version` in its
+   `ui/deno.json`): the `jsr:` imports in `deno.jsonc` and the lint plugin in `apps/mpa/deno.json`
+   and `libs/ui/deno.json`. Deno ignores a link whose version does not match.
+3. Run the task you are trying, such as `deno task mpa:build` and `deno task mpa:start`. The
+   build then reads the checkout's files.
+4. Undo all three edits before you commit, and restore `deno.lock` with
+   `git checkout -- deno.lock`.
+
+The website's `npmFileIds` plugin (`apps/mpa/npm-file-ids.ts`) keeps one copy of preact and the
+signals on the server while a checkout is linked. Without it the server bundle holds two copies of
+`@preact/signals`, and pages fail with `Cycle detected`.
 
 ## The smoke set
 

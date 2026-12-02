@@ -42,6 +42,7 @@ describe("billing configuration", () => {
       dashboardUrl: null,
       graceDays: DEFAULT_GRACE_DAYS,
       trialRequiresCard: true,
+      promotionCodes: false,
     })
   })
 
@@ -182,6 +183,28 @@ describe("billing configuration", () => {
     }
   })
 
+  it("reads whether checkout takes a promotion code, no when unset or blank", () => {
+    const promotionCodes = (value?: string) =>
+      readBillingSetup(
+        createEnvReader(value === undefined ? {} : { BILLING_PROMOTION_CODES: value }),
+        "dev",
+        API,
+      ).promotionCodes
+
+    expect([promotionCodes(), promotionCodes(""), promotionCodes("false"), promotionCodes("true")])
+      .toEqual([false, false, false, true])
+  })
+
+  it("stops start-up on a promotion code setting that is not true or false", () => {
+    for (const value of ["yes", "1", "TRUE", " true"]) {
+      const env = createEnvReader({ BILLING_PROMOTION_CODES: value })
+
+      expect(() => readBillingSetup(env, "prod", API)).toThrow(
+        new BillingConfigError("BILLING_PROMOTION_CODES must be true or false"),
+      )
+    }
+  })
+
   it("shares its webhook secret and Pro prices with the e2e fixture that signs events", () => {
     expect([FAKE_WEBHOOK_SECRET, FAKE_PRO_PRICE_ID, FAKE_PRO_YEARLY_PRICE_ID])
       .toEqual([DEV_WEBHOOK_SECRET, DEV_PRO_PRICE_ID, DEV_PRO_YEARLY_PRICE_ID])
@@ -247,6 +270,17 @@ describe("billing configuration", () => {
     expect(result).toMatchObject({
       ok: true,
       value: { id: "sub_dev", quantity: 4, planId: "pro", priceId: "price_dev" },
+    })
+  })
+
+  it("answers a subscription read in development with that subscription on the Pro plan", async () => {
+    const result = await createFakeBilling("price_dev").readSubscription({
+      subscriptionId: "sub_dev",
+    })
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { id: "sub_dev", planId: "pro", priceId: "price_dev" },
     })
   })
 
