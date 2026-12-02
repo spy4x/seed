@@ -1,9 +1,9 @@
 // Seed's own site: see docs/start-a-product.md
 import type { ComponentChildren, JSX } from "preact"
-import { IconExternalLink, IconGitHub } from "@spy4x/preact-icons"
+import { IconGitHub } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
 import { REPOSITORY_URL } from "../brand.ts"
-import { HIRE_PAGE_URL, HIRE_PRICES, hirePrice } from "../hire.ts"
+import { HIRE_PRICES, hirePrice } from "../hire.ts"
 import { useSite } from "../use-site.tsx"
 import { Band } from "./band.tsx"
 import { SectionIntro } from "./section-intro.tsx"
@@ -46,11 +46,10 @@ function WayCard(
 
 /**
  * The three ways to use Seed and what each costs: the code (nothing), running it (one server) and
- * having it built (Anton's starting price). The last card sends a founder to
- * antonshubin.com's MVP page.
+ * having it built (Anton's starting price). The last card sends a founder to `/for-founders`.
  */
 export function PricingWays(): JSX.Element {
-  const { t, language } = useSite()
+  const { t, language, href } = useSite()
   return (
     <Band id="costs" labelledBy="costs-title">
       <div class="flex flex-col gap-12">
@@ -111,22 +110,23 @@ export function PricingWays(): JSX.Element {
             highlighted
             action={
               <Button
-                href={HIRE_PAGE_URL}
+                href={href(`/for-founders`)}
                 variant="primary"
                 class="w-full"
                 data-e2e="pricing-mvp"
-                data-umami-event="hire-me"
+                data-umami-event="founders-page"
                 data-umami-event-from="pricing"
               >
-                {t.t(`PricingWays.hireAction`)}{" "}
-                <IconExternalLink class="size-5" aria-hidden="true" />
-                <span class="sr-only">{t.t(`SiteNav.hireHint`)}</span>
+                {t.t(`PricingWays.hireAction`)}
               </Button>
             }
           >
             {t.t(`PricingWays.hireText`)}
           </WayCard>
         </div>
+        <p class="max-w-3xl font-medium text-pretty" data-e2e="pricing-seed-free">
+          {t.t(`Hire.seedFree`)}
+        </p>
         <p class="max-w-3xl text-sm text-muted text-pretty">
           {t.t(`PricingWays.other`, {
             session: hirePrice(HIRE_PRICES.strategySession, language),

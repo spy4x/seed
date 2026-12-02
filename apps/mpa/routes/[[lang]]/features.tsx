@@ -17,6 +17,7 @@ import {
 } from "../../components/features-section.tsx"
 import { SectionIntro } from "../../components/section-intro.tsx"
 import { ShotViewer } from "../../components/shot-viewer.tsx"
+import { StatusLists } from "../../components/status-lists.tsx"
 import { DOCS_PATH } from "../../docs-site.ts"
 import { featurePath, pageOfFeature, tiers } from "../../features-data.tsx"
 import {
@@ -39,7 +40,7 @@ import { define } from "../../utils.ts"
  * The day this page's feature list or wording last changed: the hero's "Updated" line and the
  * sitemap's `lastmod`. Change it with them.
  */
-export const FEATURES_UPDATED = `2026-11-13`
+export const FEATURES_UPDATED = `2026-12-02`
 
 /** The page's title and description in the language of `t`. */
 export function featuresHead(t: Translator<string>): { title: string; description: string } {
@@ -70,6 +71,7 @@ const FAQ = [
     answer: `FeaturesFaq.databaseAnswer`,
   },
   { id: `faq-native`, question: `FeaturesFaq.nativeQuestion`, answer: `FeaturesFaq.nativeAnswer` },
+  { id: `faq-fast`, question: `HomeFaq.fastQuestion`, answer: `HomeFaq.fastAnswer` },
 ] as const
 
 /** The questions in the language of `t`, each answer as plain text for the structured data. */
@@ -172,6 +174,21 @@ function RuntimePlan(): JSX.Element {
   )
 }
 
+/** What works today and what is not built yet: the honest status other pages link to. */
+function Status(): JSX.Element {
+  const { t } = useSite()
+  return (
+    <FeatureTier
+      id="status"
+      eyebrow={t.t(`HomeStatus.eyebrow`)}
+      title={t.t(`HomeStatus.title`)}
+      lead={t.t(`HomeStatus.lead`)}
+    >
+      <StatusLists />
+    </FeatureTier>
+  )
+}
+
 /**
  * `/features`: every capability, grouped by what it is for, each with what people notice, what a
  * developer gets, what is not built yet and a link to the code. One ask: try the demo.
@@ -191,6 +208,7 @@ export default define.page(function Features({ state }) {
       tier.features.map((feature) => ({ label: feature.nav, href: `#${feature.id}` }))
     ),
     { label: t.t(`FeatureTierRuntime.nav`), href: `#runtime` },
+    { label: t.t(`SiteFooter.status`), href: `#status` },
     { label: t.t(`HomeFaq.eyebrow`), href: `#faq` },
   ]
   return (
@@ -214,6 +232,7 @@ export default define.page(function Features({ state }) {
             </FeatureTier>
           ))}
           <RuntimePlan />
+          <Status />
           {/* Seed's own site: see docs/start-a-product.md */}
           <a
             href={href(`/compare`)}

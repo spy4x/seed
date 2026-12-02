@@ -36,15 +36,17 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 | Set     | The author's own site             | `AUTHOR_URL` in `brand.ts`                                    |
 | Delete  | His prices and MVP offer          | `hire.ts`, and its uses (below)                               |
 | Delete  | The `/mvp` redirect               | `routes/mvp.ts`, `e2e/mpa/mvp.mpa.ts`                         |
-| Replace | "Hire me", "About Anton", "Built in public by" | `NAV_LINKS`, `footerGroups`, `SiteFrame` in `site.tsx` |
+| Delete  | The page for founders and its photo | `[[lang]]/for-founders.tsx`, `static/anton/`, its entry in `pages.ts` and `lighthouse/lighthouserc.json`, the `founders` card (`OG_IMAGES` in `site.tsx`, `screenshots/og-cards.ts`, `static/og/founders.png`), `ForFounders.*` keys in `i18n/site/`, `e2e/mpa/founders.mpa.ts` |
+| Delete  | The "Runs on Seed" band           | `components/built-on-seed.tsx`, `BuiltOnSeed.*` keys          |
+| Replace | "For founders", "About Anton", "Built in public by" | `NAV_LINKS`, `footerGroups`, `SiteFrame` in `site.tsx`; the `founders-page` line in `static/analytics.js` |
 | Replace | The author and his company in structured data | `PERSON_JSON_LD` in `site.tsx`                 |
 | Replace | The "Who builds Seed" band        | `WhoBuilds` in `routes/index.tsx`                             |
 | Delete  | The founders' band                | `components/founders-handoff.tsx`, `<FoundersHandoff />`      |
 | Replace | The "have it built" card          | `components/pricing-ways.tsx`                                 |
-| Delete  | The hire link and its event       | `error-page.tsx`, `hire-me` in `docs/analytics.md`            |
+| Delete  | The founders link and its events  | `error-page.tsx`, `founders-page`, `book-call` and `hire-me` in `docs/analytics.md` |
 
-`hire.ts` is also imported by `[[lang]]/pricing.tsx`, `routes/index.tsx`, `site.tsx` and
-`site.test.ts`. The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
+`hire.ts` is also imported by `[[lang]]/pricing.tsx`, `[[lang]]/for-founders.tsx`,
+`routes/index.tsx` and `site.test.ts`. The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
 
 ## Seed's own pages and copy
 
@@ -127,9 +129,9 @@ taking their fixes.
 `apps/mpa/docs-site.test.ts` and `tests/dockerignore.test.ts` check each listed guide: its import,
 its pointer line and its lines in both deploy lists.
 
-**The newsletter keys** are `NewsletterPage.lead`, `NewsletterPage.subscribeDescription`,
-`HomeNewsletter.lead` and `NewsletterOff.lead`. Replace the Releases on GitHub button too. Their
-uses in `subscribers.tsx` and `routes/index.tsx` are marked.
+**The newsletter keys** are `NewsletterPage.lead`, `NewsletterPage.subscribeDescription` and
+`NewsletterOff.lead`. Replace the Releases on GitHub button too. Their uses in `subscribers.tsx`
+are marked.
 
 **A website frame of its own.** A product that replaces `SiteFrame` keeps Seed's newsletter
 confirm and unsubscribe pages, the ones a mailed link opens, without copying their token flow.
