@@ -1505,6 +1505,7 @@ export default {
     "other": "Telegramからの応答を待っています…コードは1回だけ、{count}分間有効です。",
   },
   "ProfileView.codeMissing": "認証アプリのコードを入力してください",
+  "ProfileView.nameInvalid": "改行や不可視文字を含めず、1〜{max}文字で入力してください。",
   "ProfileView.telegramLinked": "Telegramと連携しました",
   "ProfileView.telegramLinkedBody": "今後、通知はTelegramに届きます。",
   "ProfileView.switched": "自分のアカウントにログインしました",

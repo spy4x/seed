@@ -1689,6 +1689,8 @@ export default {
     "other": "Esperando o Telegram… O código funciona uma vez, por {count} minutos.",
   },
   "ProfileView.codeMissing": "Digite o código do seu app autenticador",
+  "ProfileView.nameInvalid":
+    "Use de 1 a {max} caracteres em uma só linha, sem caracteres invisíveis.",
   "ProfileView.telegramLinked": "Telegram vinculado",
   "ProfileView.telegramLinkedBody": "Agora suas notificações chegam pelo Telegram.",
   "ProfileView.switched": "Você entrou na sua conta",
