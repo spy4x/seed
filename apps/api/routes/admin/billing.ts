@@ -12,8 +12,11 @@ import {
   adminBillingActionRefusal,
   adminBillingCancelSchema,
   type AdminBillingDetail,
+  adminBillingEndGiftSchema,
   type AdminBillingFigures,
   type AdminBillingFilter,
+  type AdminBillingGift,
+  adminBillingGiftSchema,
   type AdminBillingPayment,
   adminBillingRefundSchema,
   adminBillingTimeSchema,
@@ -21,6 +24,7 @@ import {
   BILLING_AUDIT_EVENTS,
   type BillingAuditFacts,
   billingAuditIdentifier,
+  billingGiftRefusal,
   type Money,
   noChargeUntil,
   parseAdminBillingFilter,
@@ -40,6 +44,14 @@ import {
   readAdminBillingRecord,
   releaseAdminBillingAction,
 } from "@server/billing/admin-billing.ts"
+import {
+  BillingGiftOutcome,
+  type EndBillingGift,
+  endBillingGift,
+  type GiveBillingGift,
+  giveBillingGift,
+  readBillingGift,
+} from "@server/billing/billing-gifts.ts"
 import { readFeatureJson } from "@api/services/json-body.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule, AdminModuleContext } from "./module.ts"
@@ -60,6 +72,14 @@ export const ADMIN_BILLING_NO_PAYMENT = `This subscription has no payment to ref
 export const ADMIN_BILLING_ALREADY_REFUNDED = `This payment is already refunded in full.`
 export const ADMIN_BILLING_PAYMENT_CHANGED =
   `The last payment changed since the dialog opened. Close it and check the payment again.`
+export const ADMIN_BILLING_GIFT_SUPERVISOR =
+  `Only a supervisor or an administrator can give a paid plan free.`
+export const ADMIN_BILLING_GIFT_SUBSCRIBED =
+  `This group has a subscription Stripe may still charge. Cancel the group's subscription first.`
+export const ADMIN_BILLING_GIFT_EXISTS =
+  `This group already has the plan as a gift. End that gift first.`
+export const ADMIN_BILLING_NO_GIFT = `This group has no active gift.`
+export const ADMIN_BILLING_NO_GROUP = `This group does not exist or is in the trash.`
 /** After no answer, or an answer that may hide a change: the action may or may not have happened. */
 export const ADMIN_BILLING_UNKNOWN =
   `Stripe did not answer clearly, so we cannot tell whether this happened. Check the customer in Stripe, or try again: a retry with the same request acts once.`
@@ -84,6 +104,9 @@ export interface AdminBillingStore {
   claim(claim: AdminBillingClaim): ReturnType<typeof claimAdminBillingAction>
   release(idempotencyKey: string): Promise<void>
   audit(idempotencyKey: string, row: AdminBillingAuditRow): Promise<boolean>
+  gift(groupId: string, now: Date): Promise<AdminBillingGift | null>
+  give(gift: GiveBillingGift): Promise<BillingGiftOutcome>
+  endGift(end: EndBillingGift): Promise<BillingGiftOutcome>
 }
 
 export interface AdminBillingRouteDependencies {
@@ -104,6 +127,9 @@ export function createAdminBillingStore(sql: postgres.Sql): AdminBillingStore {
     claim: (claim) => claimAdminBillingAction(sql, claim),
     release: (idempotencyKey) => releaseAdminBillingAction(sql, idempotencyKey),
     audit: (idempotencyKey, row) => auditAdminBillingAction(sql, idempotencyKey, row),
+    gift: (groupId, now) => readBillingGift(sql, groupId, now),
+    give: (gift) => giveBillingGift(sql, gift),
+    endGift: (end) => endBillingGift(sql, end),
   }
 }
 
@@ -169,6 +195,10 @@ function providerKey(action: AdminBillingActionKind, groupId: string, key: strin
  *   with the idempotency key the page sends, and write one audit row on the operator's trail. The
  *   refund and the immediate cancellation need a supervisor. Nobody acts on a group they own or
  *   belong to. The subscription itself changes when the provider's webhook lands.
+ * - `GET /billing/:groupId/gift` is the group's active gift of a paid plan, any group, with or
+ *   without a subscription. `POST /billing/:groupId/gift` gives one (a supervisor or above) and
+ *   `POST /billing/:groupId/end-gift` ends it (an operator or above). Neither calls the provider;
+ *   each writes its gift and audit row once per idempotency key.
  */
 export function createAdminBillingRoutes(
   dependencies: AdminBillingRouteDependencies,
@@ -187,6 +217,7 @@ export function createAdminBillingRoutes(
       history: record.history,
       operatorIsMember: await store.isOwnerOrMember(record.customer.groupId, userId),
       graceDays: settings.graceDays,
+      gift: await store.gift(record.customer.groupId, now()),
     }
   }
 
@@ -288,6 +319,71 @@ export function createAdminBillingRoutes(
     return c.json({ detail: await detailOf(after, billing, user.id), ...plan.extra })
   }
 
+  /** What a refused gift write answers. The key is given back first, so a fixed retry may act. */
+  const GIFT_REFUSALS = {
+    [BillingGiftOutcome.Subscribed]: [`conflict`, ADMIN_BILLING_GIFT_SUBSCRIBED],
+    [BillingGiftOutcome.AlreadyGifted]: [`conflict`, ADMIN_BILLING_GIFT_EXISTS],
+    [BillingGiftOutcome.NoGift]: [`not_found`, ADMIN_BILLING_NO_GIFT],
+    [BillingGiftOutcome.GroupGone]: [`not_found`, ADMIN_BILLING_NO_GROUP],
+  } as const
+
+  /**
+   * A gift's path, beside {@link runAction} because a gift needs no subscription: billing on, the
+   * body and its own `check`, the role (`minRole`), not the operator's own group, the key not used
+   * elsewhere, then the write, which runs once per key and writes its audit row in the same
+   * transaction. Answers the group's active gift afterwards.
+   */
+  async function runGift<T extends { idempotencyKey: string }>(
+    c: Context<APIContext>,
+    schema: (input: unknown) => T | type.errors,
+    action: `gift` | `end_gift`,
+    minRole: UserRole,
+    write: (body: T, request: Omit<GiveBillingGift, `planId` | `reason` | `endsAt`>) => Promise<
+      BillingGiftOutcome
+    >,
+    check?: (body: T, now: Date) => string | null,
+  ): Promise<Response> {
+    const groupId = c.req.param(`groupId`) ?? ``
+    if (!isUuid(groupId)) return errorResponse(c, `not_found`, { message: ADMIN_BILLING_NO_GROUP })
+    if (billing === null) return errorResponse(c, `not_found`, { message: ADMIN_BILLING_OFF })
+    const body = await readBody(c, schema)
+    if (body instanceof Response) return body
+    const at = now()
+    const refusal = check?.(body, at) ?? null
+    if (refusal !== null) return errorResponse(c, `bad_request`, { message: refusal })
+    const { user } = c.get(`auth`)!
+    if (user.role < minRole) {
+      return errorResponse(c, `forbidden`, { message: ADMIN_BILLING_GIFT_SUPERVISOR })
+    }
+    if (await store.isOwnerOrMember(groupId, user.id)) {
+      return errorResponse(c, `forbidden`, { message: ADMIN_BILLING_MEMBER })
+    }
+    const claim = await store.claim({
+      idempotencyKey: body.idempotencyKey,
+      action,
+      groupId,
+      operatorId: user.id,
+    })
+    if (claim.outcome === AdminBillingClaimOutcome.Conflict) {
+      return errorResponse(c, `conflict`, { message: ADMIN_BILLING_KEY_REUSED })
+    }
+    const request = requestInfoFromContext(c, { trustedProxy: true })
+    const outcome = await write(body, {
+      idempotencyKey: body.idempotencyKey,
+      groupId,
+      operatorId: user.id,
+      now: at,
+      ip: request.ip || null,
+      userAgent: request.userAgent?.slice(0, 300) || null,
+    })
+    if (outcome !== BillingGiftOutcome.Done && outcome !== BillingGiftOutcome.AlreadyDone) {
+      await store.release(body.idempotencyKey)
+      const [code, message] = GIFT_REFUSALS[outcome]
+      return errorResponse(c, code, { message })
+    }
+    return c.json({ gift: await store.gift(groupId, at) })
+  }
+
   return new Hono<APIContext>()
     .get(`/billing/figures`, limit, async (c) => {
       if (billing === null) return c.json({ enabled: false })
@@ -321,6 +417,37 @@ export function createAdminBillingRoutes(
       if (!record) return errorResponse(c, `not_found`, { message: ADMIN_BILLING_NOT_FOUND })
       return c.json(await detailOf(record, billing, c.get(`auth`)!.user.id))
     })
+    .get(`/billing/:groupId/gift`, limit, async (c) => {
+      const groupId = c.req.param(`groupId`)
+      if (billing === null) return errorResponse(c, `not_found`, { message: ADMIN_BILLING_OFF })
+      if (!isUuid(groupId)) {
+        return errorResponse(c, `not_found`, { message: ADMIN_BILLING_NO_GROUP })
+      }
+      return c.json({ gift: await store.gift(groupId, now()) })
+    })
+    .post(`/billing/:groupId/gift`, limit, (c) =>
+      runGift(
+        c,
+        adminBillingGiftSchema,
+        `gift`,
+        UserRole.SUPERVISOR,
+        (body, request) =>
+          store.give({
+            ...request,
+            planId: body.planId,
+            reason: body.reason,
+            endsAt: body.endsAt ?? null,
+          }),
+        (body, at) => billingGiftRefusal(body, at),
+      ))
+    .post(`/billing/:groupId/end-gift`, limit, (c) =>
+      runGift(
+        c,
+        adminBillingEndGiftSchema,
+        `end_gift`,
+        UserRole.OPERATOR,
+        (body, request) => store.endGift({ ...request, note: body.note ?? `` }),
+      ))
     .get(`/billing/:groupId/payment`, limit, async (c) => {
       const groupId = c.req.param(`groupId`)
       if (billing === null) return errorResponse(c, `not_found`, { message: ADMIN_BILLING_OFF })
@@ -469,7 +596,7 @@ export function adminBillingSettings(context: AdminModuleContext): AdminBillingS
   }
 }
 
-/** The billing module: the figures, the customers, one customer and the five actions. */
+/** The billing module: the figures, the customers, one customer, the five actions and gifts. */
 export const billingAdminModule: AdminApiModule = {
   id: `billing`,
   routes: (context) =>
