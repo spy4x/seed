@@ -850,7 +850,7 @@ describe("the public website", () => {
       expect(html, id).not.toContain(`id="${id}"`)
     }
     // Old links to `/#status` and `/#quick-start` still land on a section: the products built on
-    // Seed and the developer's card (#1343). The status lists themselves live on /features.
+    // Seed and the developer's card. The status lists themselves live on /features.
     expect(html).toContain(`<section id="status"`)
     expect(html).toContain(`<article id="quick-start"`)
     expect(html).not.toContain(`>Works today</h3>`)
@@ -1065,6 +1065,22 @@ describe("the public website", () => {
       "@id": "https://neatsoft.dev/#org",
       name: "NeatSoft PTE LTD",
     })
+  })
+
+  it("describes Seed with the hero's lead and lists the one-minute video in the structured data and the video sitemap (#1343)", async () => {
+    const graph = jsonLdGraph((await page("/")).html)
+    const xml = await (await handler(new Request(`${site}/video-sitemap.xml`), info)).text()
+
+    const software = graph.find((entity) => entity["@id"] === `${site}/#software`)!
+    expect(software.description).toBe(siteTranslator(`en`).t(`HomeHero.lead`))
+    const video = graph.find((entity) => isType(entity, "VideoObject"))!
+    expect(video).toMatchObject({
+      "@id": `${site}/#video`,
+      contentUrl: `${site}/video/demo.mp4`,
+      about: { "@id": `${site}/#software` },
+    })
+    const entry = xml.slice(xml.indexOf(`<loc>${site}/</loc>`))
+    expect(entry.slice(0, entry.indexOf(`</url>`))).toContain(`${site}/video/demo.mp4`)
   })
 
   it("roots every page's breadcrumb trail at the home page's full address", async () => {
