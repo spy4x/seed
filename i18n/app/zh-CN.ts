@@ -1374,6 +1374,7 @@ export default {
     "other": "正在等待 Telegram…关联码只能使用一次，{count} 分钟内有效。",
   },
   "ProfileView.codeMissing": "请输入身份验证器应用中的验证码",
+  "ProfileView.nameInvalid": "请在一行内输入 1 到 {max} 个字符，不能包含隐藏字符。",
   "ProfileView.telegramLinked": "Telegram 已关联",
   "ProfileView.telegramLinkedBody": "现在你的通知会发送到 Telegram。",
   "ProfileView.switched": "已登录你的账号",

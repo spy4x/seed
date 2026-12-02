@@ -1771,6 +1771,7 @@ export default {
     "other": "Ждём ответа от Telegram… Код сработает один раз и действует {count} минуты.",
   },
   "ProfileView.codeMissing": "Введите код из приложения-аутентификатора",
+  "ProfileView.nameInvalid": "От 1 до {max} символов в одну строку, без скрытых символов.",
   "ProfileView.telegramLinked": "Telegram привязан",
   "ProfileView.telegramLinkedBody": "Теперь уведомления приходят в Telegram.",
   "ProfileView.switched": "Вы вошли в свой аккаунт",

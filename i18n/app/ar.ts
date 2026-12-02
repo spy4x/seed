@@ -1837,6 +1837,7 @@ export default {
     "other": "بانتظار Telegram… يعمل الرمز مرة واحدة، لمدة {count} دقيقة.",
   },
   "ProfileView.codeMissing": "أدخل الرمز من تطبيق المصادقة",
+  "ProfileView.nameInvalid": "استخدم من 1 إلى {max} حرفًا في سطر واحد، دون أحرف مخفية.",
   "ProfileView.telegramLinked": "تم ربط Telegram",
   "ProfileView.telegramLinkedBody": "تصلك إشعاراتك الآن على Telegram.",
   "ProfileView.switched": "سجّلت الدخول إلى حسابك",

@@ -1402,6 +1402,7 @@ ProfileView.methodAlreadyLinked	92f3d329e9648c6f
 ProfileView.methodLinked	5ac9fe9f476961f3
 ProfileView.methodNotLinked	530b4365fd4847d4
 ProfileView.methodUnlinked	ddc147afa6463023
+ProfileView.nameInvalid	f8de364f39d06a5e
 ProfileView.othersSignedOut	73813d79bafcd9a4
 ProfileView.passwordChanged	3575725cdc20017c
 ProfileView.passwordSet	643e88355e6df529
