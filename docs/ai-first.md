@@ -22,8 +22,8 @@ The five rules that matter most:
    pass prints one line, and nothing passes by checking nothing.
 4. **One map, one way, one recipe.** Every doc is reachable from one map, every repeated shape has
    a recipe to copy, and every name means one thing.
-5. **Files small enough to read whole.** A ratchet is to stop the number of files over 800 lines
-   from growing.
+5. **Files small enough to read whole.** A ratchet stops the number of files over 800 lines from
+   growing.
 
 What Seed lacks most: an agent cannot **operate** it (the admin app needs a person's password, and
 the token API reaches only notes), and it cannot **follow a request through the logs** (plain text
@@ -146,7 +146,7 @@ Measured on 2026-12-02.
 | All docs                   | 68 top-level pages, 635 KB; every one linked from the map, which a test holds                        |
 | Checks                     | one command; a passing test run prints one line; one file runs alone                                 |
 | CI                         | a green pull request pipeline takes 9 minutes (median of 78), 16 at the 90th percentile              |
-| Large files                | 64 TypeScript files over 800 lines outside the translations, 27 of them not tests                    |
+| Large files                | 67 TypeScript files over 800 lines outside the translations, 28 of them not tests                    |
 | Hub files                  | `deno.jsonc` changed in 189 of 644 commits since 2026-10-01; `schema.sql` 89, `apps/api/index.ts` 83 |
 | API errors                 | one closed body with a code and a sentence (tested) and a request id                                 |
 | Logs                       | plain text; 73 direct `console.*` calls in the API, worker and server code carry no request id       |
@@ -160,15 +160,13 @@ common shapes, the error body, the `.ignore` for search, and a local stack per b
 
 ## The rules and where they live
 
-The rules and the ratchet below land in a pull request of their own, after this page.
-
-| Rule                                            | Planned home                                      | Check                                                            |
+| Rule                                            | Where                                             | Check                                                            |
 | ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
 | A failure says what to do, with a request id    | Seed's `AGENTS.md`; the `tests` skill for checks  | code and sentence: `api-error-shape`; request id and logs: #1300 |
 | An agent goes through a person's door           | Seed's `AGENTS.md`                                | per-route tests: #1299                                           |
 | Checks fast, quiet and honest                   | the `tests` skill; Seed's `infra/scripts/test.ts` | the runner                                                       |
 | One map, one way, one recipe                    | Seed's `AGENTS.md` ("Adding a feature")           | `docs-map`                                                       |
-| Files small enough to read whole                | Seed's `AGENTS.md`                                | a `file-size` ratchet, planned                                   |
+| Files small enough to read whole                | Seed's `AGENTS.md`                                | `tests/file-size.test.ts`                                        |
 | User text is data; secrets never reach an agent | Seed's `AGENTS.md`                                | per-tool tests: #1299                                            |
 | Readable by people first                        | the global rules, "Language style" (unchanged)    | review                                                           |
 
