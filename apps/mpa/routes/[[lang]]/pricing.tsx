@@ -125,7 +125,7 @@ export default define.page(function Pricing({ state }) {
         </div>
       </PageHero>
       <PricingWays />
-      <Band id="faq" labelledBy="faq-title" width="3xl">
+      <Band tone="alt" id="faq" labelledBy="faq-title" width="3xl">
         <div class="flex flex-col gap-8">
           <SectionIntro
             id="faq-title"
