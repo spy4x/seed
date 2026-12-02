@@ -57,7 +57,7 @@ function PathCard(
     <article
       id={id}
       aria-labelledby={titleId}
-      class="flex min-w-0 scroll-mt-16 flex-col gap-5 rounded-card border border-subtle bg-surface p-6 lg:only:col-span-2"
+      class="flex min-w-0 scroll-mt-16 flex-col gap-4 rounded-card border border-subtle bg-surface p-6 lg:only:col-span-2"
     >
       <h3 id={titleId} class="text-xl font-semibold tracking-tight">{title}</h3>
       {children}
@@ -142,7 +142,7 @@ function HaveMeBuildIt(): JSX.Element {
           data-umami-event="founders-page"
           data-umami-event-from="paths"
         >
-          {t.t(`TwoPaths.hireAction`)} <IconArrowRight class="size-5 rtl:-scale-x-100" />
+          {t.t(`TwoPaths.hireAction`)} <IconArrowRight class="size-5" />
         </Button>
       </div>
     </PathCard>
