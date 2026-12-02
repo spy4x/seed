@@ -402,7 +402,7 @@ export default {
   "Import.chooseAnother": "Choisir un autre fichier",
   "Import.needsInput": "Ce fichier a besoin de précisions de votre part",
   "Import.needsInputCode":
-    "Le fichier ne peut pas être lu tant que vous n’avez pas répondu. Motif : {reason}",
+    "Le fichier ne peut pas être lu tant que vous n’avez pas répondu. Motif : {reason}",
   "Import.readAgain": "Relire",
   "Import.readingAgain": "Nouvelle lecture…",
   "Import.match": "Associez les colonnes",
