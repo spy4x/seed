@@ -146,7 +146,7 @@ Measured on 2026-12-02.
 | All docs                   | 68 top-level pages, 635 KB; every one linked from the map, which a test holds                        |
 | Checks                     | one command; a passing test run prints one line; one file runs alone                                 |
 | CI                         | a green pull request pipeline takes 9 minutes (median of 78), 16 at the 90th percentile              |
-| Large files                | 64 TypeScript files over 800 lines outside the translations, 27 of them not tests                    |
+| Large files                | 67 TypeScript files over 800 lines outside the translations, 28 of them not tests                    |
 | Hub files                  | `deno.jsonc` changed in 189 of 644 commits since 2026-10-01; `schema.sql` 89, `apps/api/index.ts` 83 |
 | API errors                 | one closed body with a code and a sentence (tested) and a request id                                 |
 | Logs                       | plain text; 73 direct `console.*` calls in the API, worker and server code carry no request id       |
