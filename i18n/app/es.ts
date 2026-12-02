@@ -2174,6 +2174,10 @@ export default {
   "AuthScreen.invitedSignIn": "Inicia sesión para ver la invitación y unirte.",
   "AuthScreen.invitedSignUp":
     "Crea una cuenta para ver la invitación y unirte. ¿Ya tienes una? Inicia sesión.",
+  "AuthScreen.inviteOnlyTitle": "Necesitas una invitación",
+  "AuthScreen.inviteOnly":
+    "En este servidor solo puedes registrarte con una invitación. Pide a un miembro que te envíe un enlace de invitación.",
+  "AuthScreen.signIn": "Iniciar sesión",
   "AuthScreen.loginOrUsername": "Correo electrónico o nombre de usuario",
   "AuthScreen.email": "Correo electrónico",
   "AuthScreen.signInTitle": "Hola de nuevo",

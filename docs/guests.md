@@ -30,7 +30,8 @@ Guest accounts are on by default. To turn them off:
 | `GUEST_MODE` | `false` turns guests off: the API answers 404 and the SPA hides "Try it now". | on      |
 
 `SIGN_UP=invite` ([who may sign up](deploy.md#who-may-sign-up)) turns guests off too, whatever
-`GUEST_MODE` says. A guest made before the switch can still keep their account.
+`GUEST_MODE` says, and the SPA, which reads it as `SPA_SIGN_UP`, hides "Try it now" and "No
+account yet?". A guest made before the switch can still keep their account.
 
 Compose passes the same value to the SPA as `SPA_GUEST`, so you set it once. The line under "Try
 it now" links to the terms and the privacy notice on the website at `MPA_DOMAIN`. Without a

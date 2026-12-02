@@ -11,11 +11,13 @@ import {
   settleOwedSignOut,
   signIn,
   signOut,
+  signUp,
   totpConnectFinish,
   totpDisconnect,
   useFlagStorage,
   verifyResetCode,
   verifySignInCode,
+  verifySignUp,
 } from "./auth.ts"
 import { sessionState, signOutChosen } from "./session.ts"
 
@@ -521,6 +523,86 @@ describe("confirming a sign-up a provider vouched for", () => {
     expect(result.ok).toBe(false)
     expect(result.error).toBe("This took too long. Start again from the sign-in page.")
     expect(sessionState.value.user).toBeNull()
+  })
+})
+
+describe("a sign-up from an invitation link", () => {
+  afterEach(() => {
+    globalThis.fetch = realFetch
+    sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false }
+  })
+
+  /** Answers every request `status` with `payload`, and records each path and JSON body sent. */
+  function recording(status = 200, payload: unknown = { success: true }) {
+    const sent: { path: string; body: Record<string, unknown> | null }[] = []
+    globalThis.fetch = (input, init) => {
+      const url = new URL(String(input instanceof Request ? input.url : input), "http://x")
+      const raw = init?.body
+      sent.push({ path: url.pathname, body: typeof raw === "string" ? JSON.parse(raw) : null })
+      return Promise.resolve(
+        new Response(JSON.stringify(payload), {
+          status,
+          headers: { "content-type": "application/json" },
+        }),
+      )
+    }
+    return sent
+  }
+
+  it("sends the invitation with the password sign-up and its code", async () => {
+    const sent = recording()
+    await signUp("ann@example.com", "long-enough", "", "AbC_9")
+    const verified = recording(201, user)
+    await verifySignUp("aB3x_Q9k", "AbC_9")
+
+    expect(sent[0].path).toBe("/api/auth/password/sign-up")
+    expect(sent[0].body?.invitation).toBe("AbC_9")
+    expect(verified[0].path).toBe("/api/auth/password/sign-up/verify")
+    expect(verified[0].body).toEqual({ code: "aB3x_Q9k", invitation: "AbC_9" })
+  })
+
+  it("sends the invitation with a sign-in code, which signs up a new address", async () => {
+    const sent = recording(200, {
+      email: "ann@example.com",
+      next: null,
+      created: true,
+      secondFactorPending: false,
+    })
+    await verifySignInCode("aB3x_Q9k", "AbC_9")
+
+    expect(sent).toEqual([
+      { path: "/api/auth/code/verify", body: { code: "aB3x_Q9k", invitation: "AbC_9" } },
+    ])
+  })
+
+  it("sends the invitation with a provider's sign-up", async () => {
+    const sent = recording(201, user)
+    await confirmProviderSignUp("AbC_9")
+
+    expect(sent).toEqual([{ path: "/api/auth/sign-up/confirm", body: { invitation: "AbC_9" } }])
+  })
+
+  it("sends no invitation field without one", async () => {
+    const sent = recording()
+    await signUp("ann@example.com", "long-enough", "")
+    await signUp("ann@example.com", "long-enough", "", null)
+    await verifySignUp("aB3x_Q9k")
+    await verifySignInCode("aB3x_Q9k", null)
+    await confirmProviderSignUp(null)
+
+    for (const { body } of sent) expect(body === null || !("invitation" in body)).toBe(true)
+    expect(sent.at(-1)).toEqual({ path: "/api/auth/sign-up/confirm", body: null })
+  })
+
+  it("hands back the API's words when the server refuses a sign-up without an invitation", async () => {
+    const message = "New accounts on this server are by invitation. Ask a member to invite you."
+    recording(403, { error: { code: "forbidden", reason: "SIGN_UP_CLOSED", message } })
+
+    expect(await signUp("ann@example.com", "long-enough", "")).toEqual({
+      ok: false,
+      error: message,
+    })
+    expect(await verifySignUp("aB3x_Q9k")).toEqual({ ok: false, error: message })
   })
 })
 

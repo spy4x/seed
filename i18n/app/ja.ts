@@ -1930,6 +1930,10 @@ export default {
   "AuthScreen.invitedSignIn": "ログインして招待を確認し、参加してください。",
   "AuthScreen.invitedSignUp":
     "アカウントを作成して招待を確認し、参加してください。すでにアカウントをお持ちの場合は、ログインしてください。",
+  "AuthScreen.inviteOnlyTitle": "招待が必要です",
+  "AuthScreen.inviteOnly":
+    "このサーバーでは、招待された方のみ新規登録できます。メンバーに招待リンクを送ってもらってください。",
+  "AuthScreen.signIn": "ログイン",
   "AuthScreen.loginOrUsername": "メールアドレスまたはユーザー名",
   "AuthScreen.email": "メールアドレス",
   "AuthScreen.signInTitle": "おかえりなさい",

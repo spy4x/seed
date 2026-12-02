@@ -2347,6 +2347,10 @@ export default {
   "AuthScreen.invitedSignIn": "سجّل الدخول لترى الدعوة وتنضم.",
   "AuthScreen.invitedSignUp":
     "أنشئ حسابًا لترى الدعوة وتنضم. لديك حساب بالفعل؟ سجّل الدخول بدلًا من ذلك.",
+  "AuthScreen.inviteOnlyTitle": "تحتاج إلى دعوة",
+  "AuthScreen.inviteOnly":
+    "إنشاء حساب على هذا الخادم متاح بدعوة فقط. اطلب من أحد الأعضاء أن يرسل لك رابط دعوة.",
+  "AuthScreen.signIn": "تسجيل الدخول",
   "AuthScreen.loginOrUsername": "البريد الإلكتروني أو اسم المستخدم",
   "AuthScreen.email": "البريد الإلكتروني",
   "AuthScreen.signInTitle": "مرحبًا بعودتك",

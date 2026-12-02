@@ -2229,6 +2229,10 @@ export default {
   "AuthScreen.invitedSignIn": "Connectez-vous pour voir l’invitation et rejoindre le groupe.",
   "AuthScreen.invitedSignUp":
     "Créez un compte pour voir l’invitation et rejoindre le groupe. Vous en avez déjà un ? Connectez-vous plutôt.",
+  "AuthScreen.inviteOnlyTitle": "Il vous faut une invitation",
+  "AuthScreen.inviteOnly":
+    "Sur ce serveur, on ne peut créer un compte que sur invitation. Demandez à un membre de vous envoyer un lien d’invitation.",
+  "AuthScreen.signIn": "Se connecter",
   "AuthScreen.loginOrUsername": "Adresse e-mail ou nom d’utilisateur",
   "AuthScreen.email": "Adresse e-mail",
   "AuthScreen.signInTitle": "Bon retour parmi nous",

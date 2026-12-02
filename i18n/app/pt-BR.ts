@@ -2158,6 +2158,10 @@ export default {
   "AuthScreen.invitedSignIn": "Entre para ver o convite e participar.",
   "AuthScreen.invitedSignUp":
     "Crie uma conta para ver o convite e participar. Já tem conta? Então entre.",
+  "AuthScreen.inviteOnlyTitle": "Você precisa de um convite",
+  "AuthScreen.inviteOnly":
+    "Neste servidor, só dá para criar conta com um convite. Peça a um membro que envie um link de convite para você.",
+  "AuthScreen.signIn": "Entrar",
   "AuthScreen.loginOrUsername": "E-mail ou nome de usuário",
   "AuthScreen.email": "E-mail",
   "AuthScreen.signInTitle": "Que bom te ver de novo",
