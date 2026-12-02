@@ -35,6 +35,30 @@ handles it.
 Time at no charge counts from the later of now and the time already covered. Only a trialing,
 active or past-due subscription can get it.
 
+## Give a paid plan free
+
+A gift gives a group a paid plan with no subscription and no charge: for a partner, a school or a
+support case. While it lasts, every plan check (limits, features, the Billing tab) reads the gift's
+plan. The admin API offers it; its page in the admin panel is not built yet.
+
+| Route                                   | What it does                                      | Who                  |
+| --------------------------------------- | ------------------------------------------------- | -------------------- |
+| `GET /admin/billing/:groupId/gift`      | Reads the group's active gift, or `null`.         | Any operator         |
+| `POST /admin/billing/:groupId/gift`     | Gives a paid plan, with a reason and an end date. | Supervisor and above |
+| `POST /admin/billing/:groupId/end-gift` | Ends the active gift now, with an optional note.  | Any operator         |
+
+- A gift needs a paid plan from the catalog and a reason of up to 200 characters. The end date is
+  optional, in the future, and at most 10 years away. Without one, the gift lasts until an operator
+  ends it.
+- A group with a subscription that is not cancelled gets no gift (409): Stripe may still charge it.
+  Cancel the group's subscription first. A group with an active gift gets no second one (409): end
+  the first.
+- At its end date the gift stops giving the plan at once; no job runs. The next gift closes it.
+- A gift whose plan leaves the catalog gives nothing, and the group's own subscription decides.
+- No billing notice mail is sent while a gift is active, since the plan does not end.
+- Both actions write the audit log, a retry with the same key acts once, and an operator who owns or
+  belongs to the group is refused, as for the actions above.
+
 ## Who may do what in the product
 
 - Every member sees the group's plan on the Billing tab.
