@@ -585,9 +585,9 @@ function footerGroups(
   const contact: SiteFooterGroup[] = contactLinks.length > 0
     ? [{ title: t.t(`SiteFooter.contact`), links: contactFooterLinks(contactLinks) }]
     : []
-  // On the home page, its sections are bare fragments: the renderer marks every root-relative link
-  // to the current path as the current page, `#fragment` or not.
-  const homeSection = (id: string) => path === `/` ? `#${id}` : href(`/#${id}`)
+  // On the page that holds a section, the link to it is a bare fragment: the renderer marks every
+  // root-relative link to the current path as the current page, `#fragment` or not.
+  const section = (page: string, id: string) => path === page ? `#${id}` : href(`${page}#${id}`)
   return [
     {
       title: t.t(`SiteFooter.product`),
@@ -608,12 +608,12 @@ function footerGroups(
       links: [
         { label: t.t(`SiteFooter.source`), href: REPOSITORY_URL, external: true },
         { label: t.t(`SiteFooter.issue`), href: `${REPOSITORY_URL}/issues`, external: true },
-        { label: t.t(`SiteFooter.quickStart`), href: homeSection(`quick-start`) },
+        { label: t.t(`SiteFooter.quickStart`), href: section(`/`, `quick-start`) },
         { label: t.t(`SiteFooter.docs`), href: href(DOCS_PATH) },
         ...(notes ? [{ label: t.t(`SiteFooter.apiDocs`), href: href(API_DOCS_PATH) }] : []),
         { label: t.t(`SiteFooter.changelog`), href: href(CHANGELOG_PATH) },
         { label: t.t(`SiteFooter.checklist`), href: href(CHECKLIST_PATH) },
-        { label: t.t(`SiteFooter.status`), href: homeSection(`status`) },
+        { label: t.t(`SiteFooter.status`), href: section(`/features`, `status`) },
       ],
     },
     {

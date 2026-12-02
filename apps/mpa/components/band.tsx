@@ -14,7 +14,7 @@ export interface BandProps {
   tone?: BandTone
   /** The id of the band's heading, which names the band as a region. */
   labelledBy?: string
-  /** An anchor other pages link to, such as `status` for `/#status`. */
+  /** An anchor other pages link to, such as `quick-start` for `/#quick-start`. */
   id?: string
   /** Narrower content, for reading text and forms: `3xl` or `md`. Defaults to the page width. */
   width?: "6xl" | "3xl" | "md"

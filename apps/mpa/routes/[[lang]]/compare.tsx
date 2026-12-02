@@ -309,7 +309,7 @@ function Table(): JSX.Element {
           fit={t.t(`Compare.fit`)}
         />
         <ul class="flex max-w-3xl list-disc flex-col gap-2 ps-6 text-sm text-muted">
-          <li>{rich(`Compare.gap`, { status: link(href(`/#status`)) })}</li>
+          <li>{rich(`Compare.gap`, { status: link(href(`/features#status`)) })}</li>
           <li>
             {rich(`Compare.shipfastPrices`, { sales: link(`https://shipfa.st/`) }, {
               date: checkedOn,
