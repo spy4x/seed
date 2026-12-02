@@ -45,6 +45,23 @@ describe("selection store", () => {
     expect(cache.get(USER)).toEqual({ groupId: "home", pending: false })
   })
 
+  it("tells a selection not read yet from none, until the first read answers, even offline", async () => {
+    const online = harness({ server: { groupId: null, version: 0 } })
+    expect(online.store.known.value).toBe(false)
+    await online.store.refresh()
+    expect(online.store.known.value).toBe(true)
+    expect(online.store.groupId.value).toBeNull()
+
+    const offline = harness()
+    offline.state.reachable = false
+    await offline.store.refresh()
+    expect(offline.store.known.value).toBe(true)
+
+    expect(harness({ cache: { groupId: "team", pending: false } }).store.known.value).toBe(true)
+    offline.store.reset()
+    expect(offline.store.known.value).toBe(false)
+  })
+
   it("keeps a choice made before the store started, and caches it", async () => {
     const { store, cache } = harness({ cache: { groupId: "old", pending: false } })
     store.reset()
