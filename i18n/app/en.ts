@@ -1996,6 +1996,10 @@ export default {
   "AuthScreen.invitedSignIn": "Sign in to see the invitation and join.",
   "AuthScreen.invitedSignUp":
     "Create an account to see the invitation and join. Already have one? Sign in instead.",
+  "AuthScreen.inviteOnlyTitle": "You need an invitation",
+  "AuthScreen.inviteOnly":
+    "Sign-up is by invitation on this server. Ask a member to send you an invitation link.",
+  "AuthScreen.signIn": "Sign in",
   "AuthScreen.loginOrUsername": "Email or username",
   "AuthScreen.email": "Email",
   "AuthScreen.signInTitle": "Welcome back",

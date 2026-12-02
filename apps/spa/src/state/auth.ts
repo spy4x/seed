@@ -257,15 +257,17 @@ export async function signInWithPasskey(
 
 /**
  * Answers "Create a new account" after a provider sign-in nobody here was known by: the server
- * creates the account the provider vouched for and signs it in.
+ * creates the account the provider vouched for and signs it in. `invitation` is the token of the
+ * invitation link the person came from (`invitationTokenOf`): the account joins its group.
  */
-export async function confirmProviderSignUp(): Promise<{
+export async function confirmProviderSignUp(invitation: string | null = null): Promise<{
   ok: boolean
   mfaRequired: boolean
   error?: string
 }> {
   const result = await apiFetch<SessionUser | PendingSecondFactor>("/api/auth/sign-up/confirm", {
     method: "POST",
+    ...(invitation === null ? {} : { body: JSON.stringify({ invitation }) }),
   })
   return handleAuthResponse(result)
 }
@@ -279,17 +281,27 @@ export type SignUpStepAnswer =
   /** Refused with a message to show; `offline` when the request never left the browser. */
   | { ok: false; expired?: false; error?: string; offline?: boolean }
 
+/**
+ * The `invitation` field of a sign-up's body, or none without a token: an `invite` server needs it
+ * to make the account, an `open` one ignores it.
+ */
+function invitationField(invitation: string | null): { invitation?: string } {
+  return invitation === null ? {} : { invitation }
+}
+
 /** The answer of a call that never reached the API, such as with the network off. */
 const UNREACHED: SignUpStepAnswer = { ok: false, offline: true }
 
 /**
  * Starts a sign-up with an address and a password. The API answers the same for every address and
  * mails a code to it; nobody is signed in yet. The code step (`verifySignUp`) comes next.
+ * `invitation` is the token of the invitation link the person came from, as on every sign-up.
  */
 export async function signUp(
   email: string,
   password: string,
   honeypot: string,
+  invitation: string | null = null,
 ): Promise<SignUpStepAnswer> {
   try {
     const result = await apiFetch<ApiSuccessResponse>("/api/auth/password/sign-up", {
@@ -300,6 +312,7 @@ export async function signUp(
         password,
         language: languages.translator.peek().language,
         [HONEYPOT_FIELD_NAME]: honeypot,
+        ...invitationField(invitation),
       }),
     })
     return result.ok ? { ok: true } : { ok: false, error: result.error.message }
@@ -332,13 +345,17 @@ export type SignUpVerifyAnswer =
 /**
  * Enters the code of the waiting sign-up. The right one for a free address creates the account and
  * signs it in, as sign-in does; for an address an account uses it creates nothing and says so.
+ * `invitation` is the token of the invitation link the person came from, as on every sign-up.
  */
-export async function verifySignUp(code: string): Promise<SignUpVerifyAnswer> {
+export async function verifySignUp(
+  code: string,
+  invitation: string | null = null,
+): Promise<SignUpVerifyAnswer> {
   let result
   try {
     result = await apiFetch<SessionUser | SignUpAccountExistsResponse | SignUpGuestTakenResponse>(
       "/api/auth/password/sign-up/verify",
-      { method: "POST", body: JSON.stringify({ code }) },
+      { method: "POST", body: JSON.stringify({ code, ...invitationField(invitation) }) },
     )
   } catch (_unreachable) {
     return UNREACHED
@@ -476,13 +493,19 @@ export type SignInCodeVerifyAnswer =
   | { ok: false; guestTaken: true }
   | Exclude<CodeStepAnswer, { ok: true }>
 
-/** Spends the sign-in code: signs in, or signs up when no account uses its address. */
-export async function verifySignInCode(code: string): Promise<SignInCodeVerifyAnswer> {
+/**
+ * Spends the sign-in code: signs in, or signs up when no account uses its address. `invitation` is
+ * the token of the invitation link the person came from, which such a sign-up joins.
+ */
+export async function verifySignInCode(
+  code: string,
+  invitation: string | null = null,
+): Promise<SignInCodeVerifyAnswer> {
   let result
   try {
     result = await apiFetch<SignInCodeAnswer | SignUpGuestTakenResponse>(
       `/api/auth/code/verify`,
-      { method: `POST`, body: JSON.stringify({ code }) },
+      { method: `POST`, body: JSON.stringify({ code, ...invitationField(invitation) }) },
     )
   } catch (_unreachable) {
     return { ok: false, offline: true }

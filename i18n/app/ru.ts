@@ -2264,6 +2264,10 @@ export default {
   "AuthScreen.invitedSignIn": "Войдите, чтобы увидеть приглашение и вступить в группу.",
   "AuthScreen.invitedSignUp":
     "Создайте аккаунт, чтобы увидеть приглашение и вступить в группу. Уже есть аккаунт? Тогда войдите.",
+  "AuthScreen.inviteOnlyTitle": "Нужно приглашение",
+  "AuthScreen.inviteOnly":
+    "На этом сервере зарегистрироваться можно только по приглашению. Попросите участника прислать вам ссылку-приглашение.",
+  "AuthScreen.signIn": "Войти",
   "AuthScreen.loginOrUsername": "Почта или логин",
   "AuthScreen.email": "Почта",
   "AuthScreen.signInTitle": "С возвращением",

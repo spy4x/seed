@@ -114,6 +114,8 @@ AuthScreen.forget	355deb653f483851
 AuthScreen.forgotPassword	afd25fdf17c7f534
 AuthScreen.forgotten	d7794293ed95b495
 AuthScreen.haveAccount	e22f582d5ef0a97c
+AuthScreen.inviteOnly	54c0b90c0cff85c1
+AuthScreen.inviteOnlyTitle	241af9387c899adc
 AuthScreen.invitedSignIn	c5b579298961d40d
 AuthScreen.invitedSignUp	2ebabd6641f7d62a
 AuthScreen.invitedTitle	2107278eb339f253
@@ -131,6 +133,7 @@ AuthScreen.orCreate	015a33d5cec38f3b
 AuthScreen.otherWays	479fa1db429a740f
 AuthScreen.passkey	b09700bcd53283b4
 AuthScreen.sending	b8ed5279e897be5d
+AuthScreen.signIn	bfd402b2f6f38125
 AuthScreen.signInDescription	a7b099976a02ac29
 AuthScreen.signInFailed	eb1224426ef8f1ea
 AuthScreen.signInTitle	6621249514b7887c

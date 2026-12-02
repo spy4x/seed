@@ -2108,6 +2108,10 @@ export default {
   "AuthScreen.invitedSignIn": "Melde dich an, um die Einladung zu sehen und beizutreten.",
   "AuthScreen.invitedSignUp":
     "Erstelle ein Konto, um die Einladung zu sehen und beizutreten. Du hast schon eins? Dann melde dich an.",
+  "AuthScreen.inviteOnlyTitle": "Du brauchst eine Einladung",
+  "AuthScreen.inviteOnly":
+    "Auf diesem Server kannst du dich nur mit einer Einladung registrieren. Bitte ein Mitglied, dir einen Einladungslink zu schicken.",
+  "AuthScreen.signIn": "Anmelden",
   "AuthScreen.loginOrUsername": "E-Mail-Adresse oder Benutzername",
   "AuthScreen.email": "E-Mail-Adresse",
   "AuthScreen.signInTitle": "Willkommen zurück",

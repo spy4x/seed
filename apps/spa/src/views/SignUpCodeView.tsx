@@ -10,7 +10,14 @@ import {
   SIGN_UP_OFFLINE,
   SignUpCodeScreen,
 } from "@ui/sign-up-code-screen.tsx"
-import { afterSignIn, homePath, readNext, SCREEN_PATHS, withNext } from "@ui/progressive.tsx"
+import {
+  afterSignUp,
+  homePath,
+  invitationTokenOf,
+  readNext,
+  SCREEN_PATHS,
+  withNext,
+} from "@ui/progressive.tsx"
 import {
   cancelPasswordSignUp,
   readWaitingSignUp,
@@ -29,6 +36,7 @@ import {
 import { readyAtOf } from "./SignInCodeView.tsx"
 import { sessionState } from "../state/session.ts"
 import { isGuestSession } from "../state/guest.ts"
+import { signUpMode } from "../state/demo.ts"
 import { notesOn } from "../modules.ts"
 import { GUEST_PATHS } from "@ui/guest-screens.tsx"
 import { useAppText } from "@ui/i18n.ts"
@@ -82,13 +90,13 @@ export function SignUpCodeView() {
   const submit = async (code: string) => {
     setError(null)
     setBusy(true)
-    const answer = await verifySignUp(code)
+    const answer = await verifySignUp(code, invitationTokenOf(next))
     setBusy(false)
     if (answer.ok) {
       forgetSentCode(`sign-up`)
       // A guest keeping the account goes back to `/keep`, which says so; anyone else reloads in.
       if (guest) navigate(next ?? GUEST_PATHS.keep, { replace: true })
-      else location.href = afterSignIn(next)
+      else location.href = afterSignUp(next, signUpMode.value === `invite`)
       return
     }
     if ("guestTaken" in answer) {
