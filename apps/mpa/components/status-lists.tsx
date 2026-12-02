@@ -28,21 +28,21 @@ export const WORKS_TODAY = [
 export const NOT_BUILT = [`HomeStatus.notBuiltAndroid`, `HomeStatus.notBuiltDesktop`] as const
 
 /**
- * The honest status: a "Works today" card and a "Not built yet" card, side by side from `md`,
- * and the link to follow progress on GitHub. `/features#status` draws it.
+ * The honest status: a "Works today" card and a "Not built yet" card, side by side from `md`
+ * (the long one wider, in two columns, from `lg`), and the link to follow progress on GitHub. `/features#status` draws it.
  */
 export function StatusLists(): JSX.Element {
   const { t, language } = useSite()
   const languages = languageList(language)
   return (
     <div class="flex flex-col gap-8">
-      <div class="grid gap-6 md:grid-cols-2">
+      <div class="grid gap-6 md:grid-cols-2 md:items-start lg:grid-cols-[2fr_1fr]">
         <Card role="region" aria-labelledby="works-title" class="rounded-card p-6">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 id="works-title" class="text-lg font-semibold">{t.t(`HomeStatus.works`)}</h3>
             <StatusMark status="ready" />
           </div>
-          <ul class="mt-4 flex flex-col gap-3">
+          <ul class="mt-4 grid gap-3 lg:grid-cols-2 lg:gap-x-8">
             {WORKS_TODAY.map((item) => (
               <li key={item} class="flex items-start gap-2">
                 <IconCheck class="mt-1 size-4 shrink-0 text-primary" aria-hidden="true" />
