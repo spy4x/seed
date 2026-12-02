@@ -15,7 +15,8 @@ export const DEMO_REFUSED = `Not available in the public demo`
  * - the catalog's published items, photos and tracking links show on the public website, and a
  *   tracking link redirects from it to any address;
  * - billing's refund, free time and cancel act through the provider, which on a production server
- *   is Stripe or off, never the fake one (`BILLING_PROVIDER=fake` stops a production API);
+ *   is Stripe or off, never the fake one (`BILLING_PROVIDER=fake` stops a production API), and a
+ *   gift of a plan, which calls no provider, is refused with the rest of the billing area;
  * - the newsletter's remove and resend drop or mail real subscribers;
  * - a job retried, run now or cancelled can send mail;
  * - a password-reset mail reaches a real visitor's inbox, and a new operator makes the worker wipe
