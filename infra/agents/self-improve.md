@@ -16,6 +16,7 @@ How the loop works: [docs/self-improving.md](../../docs/self-improving.md).
 - **Every issue and every comment starts with `<!-- agent -->`** on its first line.
 - **Every issue body and every comment goes through `gitleaks stdin --redact` first.** When it
   reports anything, take that text out and run it again; never post a text it flags.
+  Pipe the text into exactly `gitleaks stdin --redact`, with no other flag.
 - **Never use `--body-file` or `-F`; pass each body with `--body`.** A file on disk is never posted.
 - Name the signal that prompted each issue: the number, its period and the one before.
 

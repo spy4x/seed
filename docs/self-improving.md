@@ -103,13 +103,13 @@ only the product's checkout (`./**`), so files elsewhere on the machine, such as
 stay out of its reach:
 
 ```
-Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact:*),Bash(gh issue create:*),Bash(gh issue comment:*)
+Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact),Bash(gh issue create:*),Bash(gh issue comment:*)
 ```
 
 And these are refused even so:
 
 ```
-Read(**/.env),Read(**/.env.*),Read(//**/.env),Read(//**/.env.*),Bash(* --body-file*),Bash(* -F*),Edit,Write,NotebookEdit
+Read(**/.env),Read(**/.env.*),Read(//**/.env),Read(//**/.env.*),Bash(* --body-file*),Bash(* -F*),Bash(* --recover*),Edit,Write,NotebookEdit
 ```
 
 Each refusal has a reason:
@@ -122,10 +122,13 @@ Each refusal has a reason:
   `--body-file` (short `-F`), `gh` itself reads the file, so the rules on `Read` do not stop it,
   and it can read any file this user can. The brief tells the agent to pass every text with
   `--body`.
+- `Bash(* --recover*)`: `gh issue create --recover <file>` also reads a file from disk.
 - `Edit`, `Write` and `NotebookEdit`: the agent changes no file.
 
-`gitleaks stdin --redact` is the only way the agent can scan a text, so the scan's own output never
-shows a secret it found. Another harness takes the same brief as its prompt and needs the same
+The agent may scan a text only with the exact command `gitleaks stdin --redact`, the text piped
+into it, and no other flag. `--redact` keeps a secret it finds out of its output. And no other
+flag is allowed, because one of them, `--gitleaks-ignore-path <file>`, makes gitleaks read a file
+and print its lines. Another harness takes the same brief as its prompt and needs the same
 limits in its own words.
 
 **A Woodpecker CI cron.** Add a cron named `self-improve` in the repository's settings and a
@@ -158,8 +161,8 @@ steps:
     commands:
       - >-
         claude -p "The bundle is in .signals/today/. $(cat infra/agents/self-improve.md)"
-        --allowedTools "Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
-        --disallowedTools "Read(**/.env),Read(**/.env.*),Read(//**/.env),Read(//**/.env.*),Bash(* --body-file*),Bash(* -F*),Edit,Write,NotebookEdit"
+        --allowedTools "Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact),Bash(gh issue create:*),Bash(gh issue comment:*)"
+        --disallowedTools "Read(**/.env),Read(**/.env.*),Read(//**/.env),Read(//**/.env.*),Bash(* --body-file*),Bash(* -F*),Bash(* --recover*),Edit,Write,NotebookEdit"
 ```
 
 No public image has everything the `review` step needs, so `registry.example.com/agent-tools`
@@ -169,8 +172,8 @@ stands for your own: an image with `claude`, `gh` and `gitleaks` installed at pi
 settings:
 
 ```sh
-ALLOW='Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact:*),Bash(gh issue create:*),Bash(gh issue comment:*)'
-DENY='Read(**/.env),Read(**/.env.*),Read(//**/.env),Read(//**/.env.*),Bash(* --body-file*),Bash(* -F*),Edit,Write,NotebookEdit'
+ALLOW='Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact),Bash(gh issue create:*),Bash(gh issue comment:*)'
+DENY='Read(**/.env),Read(**/.env.*),Read(//**/.env),Read(//**/.env.*),Bash(* --body-file*),Bash(* -F*),Bash(* --recover*),Edit,Write,NotebookEdit'
 deno task signals && claude -p "$(cat infra/agents/self-improve.md)" \
   --allowedTools "$ALLOW" --disallowedTools "$DENY"
 ```
