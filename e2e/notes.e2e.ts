@@ -107,6 +107,8 @@ test.describe("notes in a shared group", () => {
       await ownerPage.locator("[data-e2e=note-save]").click()
       await expect(ownerPage).toHaveURL(/\/notes\/[0-9a-f-]{36}$/)
       await expect(ownerPage.locator("[data-e2e=note-title]")).toHaveValue("Groceries")
+      // The save swaps the new-note page for the note's own: focus lands on its named heading.
+      await expect(ownerPage.getByRole("heading", { level: 1, name: "Groceries" })).toBeFocused()
       const notePath = new URL(ownerPage.url()).pathname
       await ownerPage.locator("[data-e2e=page-back]").click()
       await expect(ownerTitles).toHaveText(["Groceries"])
