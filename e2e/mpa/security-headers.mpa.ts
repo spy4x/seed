@@ -62,7 +62,7 @@ test("a visitor walks the website and its forms without a refusal under the cont
   await page.goto("/")
   expect((await stylesheet).status()).toBe(200)
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "The groundwork of your SaaS, already built.",
+    "Everything your app needs before its first feature",
   )
   expect(await page.evaluate(() => document.styleSheets.length)).toBeGreaterThan(0)
 

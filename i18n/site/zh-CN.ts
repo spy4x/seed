@@ -2,7 +2,6 @@ import type { Catalog } from "@spy4x/platform/universal/i18n"
 
 export default {
   "TryEntry.label": "体验在线演示",
-  "TryEntry.line": "无需注册。你会得到一个带示例数据的访客账号，数据每晚清空。",
   "SiteNav.features": "功能",
   "SiteNav.docs": "文档",
   "SiteNav.blog": "博客",
@@ -12,7 +11,7 @@ export default {
   "SiteNav.hireHint": "（打开 antonshubin.com）",
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "跳到正文",
-  "SiteFrame.tryDemo": "体验演示",
+  "SiteFrame.tryDemo": "体验在线演示",
   "SiteFooter.pitch": "你的 SaaS 地基，基于 MIT 许可证开源。",
   "SiteFooter.builtBy": "由 <author>{name}</author> 公开构建。MIT 许可证。",
   "SiteFooter.contact": "联系",
@@ -108,10 +107,6 @@ export default {
   "NewsletterOff.releases": "GitHub 上的版本发布",
   "CtaBand.title": "一分钟看它跑起来",
   "CtaBand.lead": "演示就是你第一天就能拿到的应用。无需注册即可打开：你的访客账号自带示例数据。",
-  "Founders.title": "不是开发者？我用 Seed 帮你打造产品。",
-  "Founders.text":
-    "我是 Anton，Seed 的作者。创业者请我把想法变成一个真正上线、用户可以注册和付费的产品。注册、群组和支付都已经现成，你的预算可以全部花在让产品与众不同的地方。",
-  "Founders.cta": "了解合作方式和费用",
   "Architecture.webApp": "Web 应用",
   "Architecture.website": "网站",
   "Architecture.api": "API",
@@ -134,9 +129,7 @@ export default {
     "Seed 的整体结构：Web 应用和网站调用 API，API 把每一次更改及其事件写入 Postgres，Worker 根据这些事件发送邮件和推送。所有服务都运行在一台服务器上。",
   "Home.title": "Seed：基于 Web 标准的免费 SaaS 启动模板",
   "Home.description":
-    "基于 Web 标准、免费且 MIT 许可的 SaaS 启动模板：双重验证、群组、Stripe 订阅、实时同步、离线使用、直接从设备打开的页面。可运行在 Deno、Node 和 Bun 上。",
-  "HomeProof.tests": "测试文件，覆盖各个应用和库，全部在 CI 中运行",
-  "HomeProof.licence": "许可证：无需账号，没有付费墙",
+    "Seed 是一个免费、MIT 许可的 SaaS 启动模板：注册、群组、支付、管理后台和离线应用都已具备。Pursekin 和 Ringmaster 就是基于它开发的。",
   "HomeStatus.signIn":
     "注册、登录、邮箱验证、重置密码、Google 和 GitHub 登录、通行密钥、邮箱登录验证码、基于身份验证器应用的双重验证",
   "HomeStatus.guests": "访客账号：一键试用应用，添加一种登录方式即可保留账号",
@@ -170,75 +163,73 @@ export default {
     "可以。MIT 许可证允许这样做，我自己就是这么用的。你的客户也不需要单独获取许可。",
   "HomeFaq.productionQuestion": "可以用于生产环境吗？",
   "HomeFaq.productionAnswer":
-    "“目前可用”中列出的部分都有 CI 测试：每个 pull request 都会运行登录、个人资料、笔记和群组的测试，每次合并后会运行完整的测试套件。Seed 现在就能用，并且还在持续完善；在依赖某个部分之前，请先查看状态列表。",
-  "HomeHero.badge": "支持 Deno、Node 和 Bun",
-  "HomeHero.title": "你的 SaaS 地基，已经搭好了。",
+    "可以。我自己的两款产品 Pursekin 和 Ringmaster 就运行在它上面，每一处改动在合入前后都会经过测试。还有几个部分尚未完成：<status>查看清单</status>。",
+  "HomeFaq.buildQuestion": "我不是开发者，你能帮我做吗？",
+  "HomeFaq.buildAnswer":
+    "可以。我基于 Seed 开发产品，{price} 起，一切都在你名下。<link>看看你能得到什么</link>",
+  "HomeHero.title": "开发第一个功能前所需的一切，都已备好",
   "HomeHero.lead":
-    "Seed 是基于 Web 标准的免费 SaaS 启动模板，内置登录和双重验证（2FA）、带角色的群组、按成员计费的 Stripe 订阅、实时同步、离线应用和管理后台。它采用 MIT 许可，可运行在 Deno、Node 和 Bun 上，用 Docker Compose 部署到你租用的一台 Linux 服务器上即可。",
+    "Seed 是免费的 SaaS 启动模板，已经有真实的产品在用。注册、支付、群组和管理后台都已经能用，你只需开发你的产品独有的那部分。",
+  "HomeHero.founders":
+    "不是开发者？我为创业者基于 Seed 开发产品。<link>看看你能得到什么、要花多少钱</link>",
+  "HomeHero.stack": "MIT 许可证 · Deno、Node 或 Bun · 一台服务器，用 Docker Compose 部署",
   "HomeHero.github": "在 GitHub 上查看",
-  "HomeHero.status": "Seed 现在就能用，并且在公开开发中：<status>看看有哪些功能可用</status>。",
-  "HomeHero.quickStart": "快速开始",
   "HomeHero.demoTitle": "一分钟了解 Seed：从 git clone 到管理后台",
   "HomeHero.demoCaption": "1 分钟演示，带字幕和音乐：克隆、运行、写一条笔记、打开管理后台。",
   "HomeHero.aiPrompt": "用 https://github.com/spy4x/seed 创建我的新产品“Acme”，并在本地运行",
   "HomeFeatures.billingAlt":
     "演示应用中一个示例群组的套餐，按演示用的示例价格显示：Pro 套餐及其续订日期，每月 €36.00，共 4 位成员，每人 €9.00，含所有者。",
   "HomeFeatures.eyebrow": "你能得到什么",
-  "HomeFeatures.title": "开发第一个功能之前要做的，都已经做好了",
+  "HomeFeatures.title": "已经能用的功能",
   "HomeFeatures.lead":
     "下面每一部分现在都能用，并且都在 CI 中测试过。Google 和 GitHub 登录以及 Stripe 计费需要你自己的密钥，所以在演示中是关闭的。",
-  "HomeFeatures.signInTitle": "登录，已搞定",
+  "HomeFeatures.signInTitle": "注册和登录",
   "HomeFeatures.signInLink": "登录的工作原理",
   "HomeFeatures.signInAlt":
     "个人资料的安全页面：密码、“添加通行密钥”按钮、已开启的双重验证，以及已登录设备列表的开头部分。",
   "HomeFeatures.signInText":
-    "邮箱密码登录（含验证码）、重置密码、Google 和 GitHub 登录、通行密钥、邮箱登录验证码、访客账号，以及基于身份验证器应用的双重验证。所有会话都能查看，也能随时结束。",
-  "HomeFeatures.billingTitle": "按成员计费",
+    "用户可以用邮箱、Google、GitHub 或通行密钥注册，还可以用身份验证器应用加上第二步验证，并让任意设备退出登录。",
+  "HomeFeatures.billingTitle": "支付",
   "HomeFeatures.billingLink": "计费的工作原理",
   "HomeFeatures.billingText":
-    "按群组的 Stripe 订阅：有使用限制的免费版、按成员计费的付费套餐、试用期，以及银行卡扣款失败时的宽限期。所有者在每次邀请前都会先确认价格。",
-  "HomeFeatures.realtimeTitle": "实时同步与离线",
+    "每个群组通过 Stripe 按成员付费，有免费版和试用期，银行卡扣款失败时还会多给一些时间。所有者在邀请任何人之前，都会先看到新的价格。",
+  "HomeFeatures.realtimeTitle": "实时更新，离线也能用",
   "HomeFeatures.realtimeLink": "实时同步和离线的工作原理",
   "HomeFeatures.realtimeText":
-    "更改通过 WebSocket 同步到每个打开的标签页。应用可以安装，没有网络也能打开，写入操作会排队等待，遇到冲突时会提示你，而不是直接覆盖别人的内容。",
-  "HomeFeatures.groupsTitle": "从第一天起就支持群组",
+    "改动会立即出现在每个打开的页面上。应用可以安装到手机或电脑上，没有网络也能打开，等网络恢复后再把你的改动发送出去。",
+  "HomeFeatures.groupsTitle": "带角色的群组",
   "HomeFeatures.groupsLink": "群组的工作原理",
   "HomeFeatures.groupsAlt":
     "一个群组的成员列表，每位成员都标有角色，有一个邀请按钮，其中一位成员的菜单已打开：设为查看者、设为管理员、移出群组。",
   "HomeFeatures.groupsText":
-    "每个账号注册时都会获得一个群组。你可以邀请他人，分配从查看者到所有者的角色，转让所有权，并在 30 天内恢复已删除的群组。每个群组都有一个关键数据概览。",
+    "每个账号一开始就有一个群组。你可以邀请他人，给每个人分配从查看者到所有者的角色，已删除的群组 30 天内还能恢复。",
   "HomeFeatures.adminTitle": "管理后台",
   "HomeFeatures.adminLink": "参观管理后台",
   "HomeFeatures.adminText":
-    "运营人员可以查找用户、管理群组、退款以及检查系统健康状况。管理后台运行在独立的域名上；有风险的操作会先确认，每个操作都会记录在案。",
+    "查找任何人，查看其账号上发生过什么，为一笔付款退款，或者封禁对方。有风险的操作会先确认，每个操作都会记录下来。",
   "HomeFeatures.websiteTitle": "公开网站",
   "HomeFeatures.websiteLink": "网站包含哪些内容",
-  "HomeFeatures.websiteText":
-    "就是本站：服务端渲染，关闭 JavaScript 也能正常使用，支持九种语言，价格来自你的套餐目录，还有法律页面和双重确认订阅的邮件简报。",
+  "HomeFeatures.websiteText": "本站就是示例：首页、价格页、法律页面和邮件简报，支持九种语言。",
   "HomeFeatures.all": "全部功能，附截图和状态",
   "HomeServer.text":
     "Seed 可以运行在你租用的任何 Linux 服务器上。Compose 会启动 API、Worker、Web 应用、Postgres、Valkey，以及自动签发证书的 Traefik。指标和日志进入 VictoriaMetrics 和 VictoriaLogs，再用 Grafana 查看；备份容器每天保存一份加密的数据库副本。多个产品可以共用一台服务器。没有任何按请求计费的服务，所以流量突增也不会让你多花一分钱。",
   "HomeServer.skip":
     "如果你想用 Serverless 函数或 Vercel，那 Seed 不适合你：它是为你自己掌控的服务器而设计的。",
-  "HomeQuickStart.title": "四条命令，本地跑起来",
-  "HomeQuickStart.needs":
-    "你需要 Docker 和 Deno 2；GitHub CLI 可选。如果你用 Node 或 Bun，<readme>README</readme> 会帮你装好 Deno，并给出对应的 npm 或 bun 命令。",
-  "HomeQuickStart.text":
-    "<init>init</init> 会复制 env 文件，并生成所有密钥和 Web 推送密钥；<dev>dev</dev> 会启动 Traefik 和其他所有服务。然后打开 <url>http://app.localhost</url>。<readme>README</readme> 列出了每项配置和部署方法。",
   "HomeQuickStart.agent": "也可以直接让你的 AI 编程助手来做：<prompt></prompt>。",
   "HomeQuickStart.terminal": "终端",
   "HomeQuickStart.guide": "阅读分步指南",
   "HomeStatus.eyebrow": "如实说明",
   "HomeStatus.title": "目前进展",
-  "HomeStatus.lead": "Seed 现在就能用，并且在公开开发中。下面列出了哪些功能已经可用，哪些还没有。",
+  "HomeStatus.lead":
+    "Seed 由我一个人开发，我自己的两款产品也运行在它上面。下面列出了哪些已经能用（全部在 CI 中测试过），哪些还没做。",
   "HomeStatus.works": "目前可用",
   "HomeStatus.notBuilt": "尚未完成",
   "HomeStatus.follow": "在 GitHub 上关注进展",
   "HomeWho.eyebrow": "谁在开发 Seed",
   "HomeWho.title": "由一位工程师打造，用于真实的客户项目",
   "HomeWho.text":
-    "我是 Anton Shubin，资深全栈工程师和技术负责人，2013 年起从事自由职业。Seed 是我为客户一遍遍重复搭建的基础设施，如今整合进了一个仓库。我用它交付付费 MVP，所以它一出问题就会被修好。如果你的产品还缺什么，欢迎提 issue 或直接写信给我。",
-  "HomeWho.offer": "我在 antonshubin.com 上的 MVP 服务",
+    "我是 Anton Shubin，资深全栈工程师和技术负责人，2013 年起通过我在新加坡的公司 NeatSoft 从事自由职业。Seed 是我为客户一遍遍重新搭建的基础，如今集中在了一处。我自己的产品也运行在它上面，所以一出问题，我就会修好。",
+  "HomeWho.build": "请我开发你的产品",
   "HomeWho.about": "关于我",
   "HomeWho.upwork": "Upwork 主页",
   "HomeWho.issues": "GitHub issues",
@@ -259,7 +250,7 @@ export default {
   "PricingFaq.oweAnswer": "不需要。MIT 许可证只要求你在代码中保留其版权和许可声明。",
   "PricingFaq.mvpQuestion": "{price} 是怎么来的？",
   "PricingFaq.mvpAnswer":
-    "这是一个典型 MVP 的起步价：注册、支付、API、管理后台和部署。具体报价取决于你的功能需求，并会在开工前确定下来。",
+    "这是一个典型 MVP 的起步价：注册、支付、API、管理后台和部署。具体报价取决于你需要的功能，并在开工前固定下来。",
   "PricingFaq.mvpLink": "MVP 开发的流程",
   "PricingHero.eyebrow": "价格",
   "PricingHero.title": "Seed 免费。运行成本如下。",
@@ -327,7 +318,7 @@ export default {
     "<b>第一个里程碑很小：</b>我们先做一到两周的工作。到那时，只要我们任何一方想停，就停下来，已经做好的一切都归你。",
   "ForFounders.promiseOwned": "<b>从第一天起就归你：</b>代码、账号、服务器和密钥都在你名下。",
   "ForFounders.promiseFixes":
-    "<b>30 天内免费修复 Bug：</b>我交付的内容里如果有 Bug，30 天内免费修复。",
+    "<b>30 天内免费修复 Bug：</b>如果你在我交付的内容里发现 Bug，我免费修复。",
   "ForFounders.howTitle": "如何开始",
   "ForFounders.step1Title": "预约 30 分钟免费通话",
   "ForFounders.step1Text": "告诉我你的想法。我会直说 Seed 是否适合，以及大概要花多少钱。",
@@ -345,7 +336,7 @@ export default {
     "不需要。每个决定我都会用通俗的话讲清楚，包括它的成本和取舍，由你来选。",
   "ForFounders.realQuestion": "能先看看实际做出来的东西吗？",
   "ForFounders.realAnswer":
-    "可以。无需注册就能<demo>试用在线演示</demo>，也可以打开<pursekin>Pursekin 的演示</pursekin>，这是一款基于 Seed 开发的记账应用。",
+    "可以。无需注册就能<demo>体验在线演示</demo>，也可以打开<pursekin>Pursekin 的演示</pursekin>，这是一款基于 Seed 开发的记账应用。",
   "ForFounders.handoverQuestion": "以后能换别的开发者接手吗？",
   "ForFounders.handoverAnswer":
     "可以。代码、配置和部署步骤都有文字记录，而且都在你名下，任何开发者都能接手。",
@@ -363,6 +354,18 @@ export default {
     "它让我的 AI 编程智能体处理 GitHub 上的 issue，每次改动合入前都会先经过审查。我每天都在用，目前暂不接受新用户。",
   "BuiltOnSeed.ringmasterLink": "关于 Ringmaster",
   "BuiltOnSeed.status": "哪些功能已经可用，哪些还没做",
+  "TwoPaths.title": "两种开始方式",
+  "TwoPaths.selfTitle": "自己动手开发",
+  "TwoPaths.selfText": "基于 MIT 许可证免费使用，包含所有功能。",
+  "TwoPaths.tests": {
+    "other": "{count} 个测试文件，全部在 CI 中运行",
+  },
+  "TwoPaths.hireTitle": "请我来开发",
+  "TwoPaths.hirePrice": "基于 Seed 打造你的产品，{price} 起。第一版最快 {weeks}交付。",
+  "TwoPaths.hireOwned": "从第一天起，代码、账号和服务器都在你名下",
+  "TwoPaths.hireRefund": "如果前五天内觉得行不通，可以退款",
+  "TwoPaths.hireFixes": "30 天内免费修复 Bug",
+  "TwoPaths.hireAction": "看看你能得到什么",
   "DemoPlans.eyebrow": "计费，已就绪",
   "DemoPlans.title": "演示中的套餐：你将获得的计费功能示例",
   "DemoPlans.noticeTitle": "这些不是 Seed 的价格",

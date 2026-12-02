@@ -14,13 +14,11 @@ export const REPOSITORY_URL = `https://github.com/spy4x/seed`
 
 /**
  * The website's way into the app: every "try" button opens the app's `/try`, which starts
- * a guest account with one click. `label` is the button, `line` the sentence under the hero's,
- * each a key of the `site` catalog (`i18n/site`). A product built on Seed without the public demo
- * says `Try it now` and `No account needed. Add a sign-in method later to keep your work.` there.
+ * a guest account with one click. `label` is the button, a key of the `site` catalog
+ * (`i18n/site`). A product built on Seed without the public demo says `Try it now` there.
  */
 export const TRY_ENTRY = {
   label: `TryEntry.label`,
-  line: `TryEntry.line`,
 } as const
 
 /** The author's own site: the person behind Seed in JSON-LD and the "who builds it" links. */

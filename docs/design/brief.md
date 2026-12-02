@@ -18,6 +18,11 @@ own.
   their customers get, the price, the promises, the products already running on Seed and one
   button to book a call. Every word on it is plain enough for someone who has never written code.
 
+Seed's own website speaks to three visitors at once: the developer who wants a starter, the
+founder who wants a product built, and the client checking Anton's work before hiring him. Its
+pages say what a visitor gets in plain words first; the technical terms come after, in one small
+line on the home page and in full on `/features`, `/compare` and the docs.
+
 ## Its job
 
 Seed is the groundwork of a SaaS, already built and tested: sign-in with a second factor, groups

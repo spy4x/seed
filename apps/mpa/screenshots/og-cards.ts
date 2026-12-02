@@ -17,8 +17,8 @@ export const OG_CARDS: OgCard[] = [
   {
     file: "home",
     eyebrow: "The free SaaS starter",
-    title: "The groundwork of your SaaS, already built.",
-    sub: "Seed · MIT · built on web standards · one server you rent",
+    title: "Everything your app needs before its first feature",
+    sub: "Seed · sign-up, payments, groups and an admin panel that already work",
     shot: "shots/notes-dark-1280.webp",
   },
   {
