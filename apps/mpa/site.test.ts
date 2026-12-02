@@ -842,7 +842,7 @@ describe("the public website", () => {
     }
   })
 
-  it("leaves the speed, one-server, status and newsletter bands off the home page (#1341)", async () => {
+  it("leaves the speed, one-server, status-list and newsletter bands off the home page, and keeps its #status and #quick-start anchors (#1341, #1343)", async () => {
     const { html } = await page("/")
 
     expect(html).toContain(`<section id="features"`)
