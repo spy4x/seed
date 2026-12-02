@@ -57,8 +57,8 @@ export type OgImageKey =
  */
 export const OG_IMAGES: Record<OgImageKey, { headline: string; line: string }> = {
   home: {
-    headline: `The groundwork of your SaaS, already built.`,
-    line: `Seed · MIT · built on web standards · one server you rent`,
+    headline: `Everything your app needs before its first feature`,
+    line: `Seed · sign-up, payments, groups and an admin panel that already work`,
   },
   features: {
     headline: `Auth, groups, billing, offline, admin.`,
@@ -87,7 +87,9 @@ export const OG_IMAGES: Record<OgImageKey, { headline: string; line: string }> =
 /** The alt text of a page's Open Graph image: the card's two lines, as a reader hears them. */
 export function ogImageAlt(key: OgImageKey): string {
   const { headline, line } = OG_IMAGES[key]
-  return `Seed card: ${headline} ${line}.`
+  // A headline without a full stop of its own gets one, so the two lines are heard apart.
+  const stop = /[.!?]$/.test(headline) ? `` : `.`
+  return `Seed card: ${headline}${stop} ${line}.`
 }
 
 /** The size of every Open Graph image, in pixels. */

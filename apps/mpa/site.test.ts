@@ -36,7 +36,8 @@ import { pageMiddleware } from "./middleware.ts"
 // Seed's own site: see docs/start-a-product.md
 import { BOOK_CALL_URL, HIRE_PAGE_URL, HIRE_PRICES, hirePrice } from "./hire.ts"
 import ForFounders, { FOR_FOUNDERS_HEAD } from "./routes/[[lang]]/for-founders.tsx"
-import { ogImageAlt, type OgImageKey, REPOSITORY_URL } from "./site.tsx"
+import { OG_IMAGES, ogImageAlt, type OgImageKey, REPOSITORY_URL } from "./site.tsx"
+import { OG_CARDS } from "./screenshots/og-cards.ts"
 import { NotYetList } from "./components/features-section.tsx"
 import { SiteLanguage } from "./use-site.tsx"
 import { SITE_PAGES, type SitePage } from "./pages.ts"
@@ -601,6 +602,13 @@ describe("the public website", () => {
     }
     const german = element((await page("/de/features")).html, "header")!
     expect(inner(german, "/de/for-founders")).toHaveLength(2)
+  })
+
+  it("describes the home card with the words drawn on it", () => {
+    const card = OG_CARDS.find((card) => card.file === "home")!
+
+    expect(OG_IMAGES.home).toEqual({ headline: card.title, line: card.sub })
+    expect(ogImageAlt("home")).toBe(`Seed card: ${card.title}. ${card.sub}.`)
   })
 
   const ogCards: [string, OgImageKey][] = [
