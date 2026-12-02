@@ -9,7 +9,7 @@ export default {
   "SiteNav.blog": "Blog",
   "SiteNav.compare": "Comparar",
   "SiteNav.pricing": "Precios",
-  "SiteNav.hire": "Contrátame",
+  "SiteNav.hire": "Para fundadores",
   "SiteNav.hireHint": "(abre antonshubin.com)",
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "Ir al contenido",
@@ -29,7 +29,7 @@ export default {
   "SiteFooter.changelog": "Registro de cambios",
   "SiteFooter.status": "Qué funciona hoy",
   "SiteFooter.company": "Empresa",
-  "SiteFooter.hire": "Contrátame para tu MVP",
+  "SiteFooter.hire": "Para fundadores",
   "SiteFooter.about": "Sobre Anton",
   "SiteFooter.privacy": "Privacidad",
   "SiteFooter.terms": "Términos",
@@ -55,7 +55,7 @@ export default {
     "Puede que el enlace sea antiguo o que la página se haya movido. Esto es lo que busca la mayoría:",
   "ErrorPage.home": "Volver al inicio",
   "ErrorPage.features": "Ver las funciones",
-  "ErrorPage.hire": "Contrátame para crear tu MVP",
+  "ErrorPage.hire": "Encárgame tu producto",
   "ErrorPage.report":
     "Si llegaste aquí desde un enlace de este sitio, <issues>avísame en GitHub</issues>.",
   "ErrorPage.retry": "Reintentar",
@@ -315,7 +315,7 @@ export default {
   "PricingWays.runAction": "Leer la guía de despliegue",
   "PricingWays.runText":
     "Seed funciona en un servidor Linux que alquilas, y varios productos pueden compartirlo. Stripe, un proveedor de correo y el inicio de sesión con Google o GitHub son opcionales, y cada uno te cobra directamente.",
-  "PricingWays.hireTitle": "Que yo construya tu MVP con él",
+  "PricingWays.hireTitle": "Encárgame tu producto, hecho con Seed",
   "PricingWays.hirePrice": "Desde {price}",
   "PricingWays.hireUnit": "producto en marcha en un mínimo de {weeks}",
   "PricingWays.hireAction": "Mira cómo funciona",
@@ -328,6 +328,84 @@ export default {
     "many": "{count} semanas",
     "other": "{count} semanas",
   },
+  "Hire.seedFree": "Seed sigue siendo gratis y con licencia MIT, me contrates o no.",
+  "ForFounders.title": "Tu producto, hecho con Seed",
+  "ForFounders.description":
+    "Anton Shubin crea tu producto web con Seed, donde el registro, los pagos, los grupos y un panel de administración ya funcionan. Desde {price}, con una primera versión en {weeks} como mínimo.",
+  "ForFounders.crumb": "Para fundadores",
+  "ForFounders.eyebrow": "Para fundadores",
+  "ForFounders.heading": "Tu producto, hecho con piezas que ya funcionan",
+  "ForFounders.lead":
+    "Soy Anton. Creo tu producto con Seed, así que el registro, los pagos y el panel de administración funcionan desde el primer día. Tu presupuesto va a lo que solo tiene tu producto.",
+  "ForFounders.price": "Desde {price} · una primera versión en {weeks} como mínimo",
+  "ForFounders.book": "Reserva una llamada gratis de 30 minutos",
+  "ForFounders.byline": "Anton Shubin · freelance desde 2013 · NeatSoft, Singapur",
+  "ForFounders.getsTitle": "Lo que reciben tus clientes y lo que recibes tú",
+  "ForFounders.getSignUp":
+    "<b>Se registran en un minuto:</b> con su correo, con Google o con la huella o el reconocimiento facial de su teléfono.",
+  "ForFounders.getPay":
+    "<b>Te pagan:</b> planes mensuales con Stripe, el servicio de pagos que usan la mayoría de los negocios en internet. El dinero llega a tu propia cuenta de Stripe.",
+  "ForFounders.getTeams":
+    "<b>Trabajan juntos en grupos:</b> invitan a sus colegas, y cada persona tiene un rol, como lector o administrador.",
+  "ForFounders.getPhone":
+    "<b>En su teléfono:</b> funciona en el navegador de cualquier teléfono, se instala como una app y se abre sin internet.",
+  "ForFounders.getLanguages": "<b>En su idioma:</b> nueve idiomas ya listos: {languages}.",
+  "ForFounders.getAdmin":
+    "<b>Tú lo gestionas desde un panel de administración:</b> encuentra a cualquier cliente, mira qué pasó en su cuenta, reembolsa un pago o bloquea a alguien.",
+  "ForFounders.priceTitle": "Desde {price}",
+  "ForFounders.priceText":
+    "Eso cubre una primera versión típica: registro, pagos, un panel de administración y tu producto en marcha en un servidor a tu nombre. El precio dice «desde» porque depende de lo que necesite tu producto. Recibes un presupuesto para tu proyecto antes de empezar a trabajar, y si surge trabajo nuevo, acordamos su precio antes de que lo haga.",
+  "ForFounders.session":
+    "¿Aún no es momento de construir? Una sesión de estrategia de 60 minutos cuesta {session}.",
+  "ForFounders.offer": "La oferta completa, en antonshubin.com",
+  "ForFounders.promisesTitle": "Lo que te prometo",
+  "ForFounders.promiseRefund":
+    "<b>Reembolso en los primeros cinco días:</b> Si en los primeros cinco días sientes que esto no funciona, dímelo y te devuelvo lo que pagaste.",
+  "ForFounders.promiseMilestone":
+    "<b>Una primera etapa pequeña:</b> Empezamos con una o dos semanas de trabajo. Si al final alguno de los dos quiere parar, paramos, y te quedas con todo lo hecho hasta entonces.",
+  "ForFounders.promiseOwned":
+    "<b>Tuyo desde el primer día:</b> El código, las cuentas, los servidores y las claves están a tu nombre.",
+  "ForFounders.promiseFixes":
+    "<b>Errores corregidos gratis durante 30 días:</b> Los errores en lo que te entregué se corrigen gratis durante 30 días.",
+  "ForFounders.howTitle": "Cómo empezamos",
+  "ForFounders.step1Title": "Reserva una llamada gratis de 30 minutos",
+  "ForFounders.step1Text":
+    "Cuéntame tu idea. Te diré con claridad si Seed encaja y cuánto costaría, más o menos.",
+  "ForFounders.step2Title": "Recibe un presupuesto para tu proyecto",
+  "ForFounders.step2Text":
+    "Un plan breve por escrito, en palabras sencillas, con el precio y la fecha.",
+  "ForFounders.step3Title": "Empieza con la primera etapa",
+  "ForFounders.step3Text":
+    "Una o dos semanas de trabajo, y luego ves software que funciona cada semana.",
+  "ForFounders.whoTitle": "Quién lo construye",
+  "ForFounders.whoText":
+    "Soy Anton Shubin, freelance desde 2013. Mi empresa, NeatSoft PTE LTD en Singapur, firma el contrato y emite las facturas. Agentes de IA escriben la mayor parte del código con mis reglas, una revisión aparte comprueba cada cambio antes de que entre, y yo reviso el trabajo cada semana. Se escriba como se escriba el código, respondo yo del resultado.",
+  "ForFounders.about": "Sobre mí",
+  "ForFounders.faqTitle": "Preguntas",
+  "ForFounders.techQuestion": "¿Necesito entender la tecnología?",
+  "ForFounders.techAnswer":
+    "No. Te explico cada decisión en palabras sencillas, con su coste y lo que implica, y tú eliges.",
+  "ForFounders.realQuestion": "¿Puedo ver algo real antes?",
+  "ForFounders.realAnswer":
+    "Sí. <demo>Prueba la demo en vivo</demo> sin registrarte, o abre <pursekin>la demo de Pursekin</pursekin>, una app de finanzas personales hecha con Seed.",
+  "ForFounders.handoverQuestion": "¿Puede otro desarrollador encargarse más adelante?",
+  "ForFounders.handoverAnswer":
+    "Sí. El código, la configuración y los pasos para desplegarlo están documentados y a tu nombre, así que cualquier desarrollador puede continuar.",
+  "ForFounders.runningQuestion": "¿Cuánto cuesta mantenerlo en marcha tras el lanzamiento?",
+  "ForFounders.runningAnswer":
+    "El servidor, al precio de tu proveedor, más la comisión de Stripe por cada pago y un servicio de correo si lo necesitas. Seed en sí es gratis.",
+  "ForFounders.endTitle": "Cuéntame tu idea",
+  "ForFounders.endText":
+    "Una llamada gratis de 30 minutos. Si Seed no es lo que necesitas, te lo diré.",
+  "BuiltOnSeed.eyebrow": "Funciona con Seed",
+  "BuiltOnSeed.title": "Dos de mis propios productos están hechos con él",
+  "BuiltOnSeed.pursekin":
+    "Una app de finanzas para una persona o una familia, con cualquier combinación de monedas. Su demo está abierta, y por ahora el registro es solo por invitación.",
+  "BuiltOnSeed.pursekinDemo": "Abrir la demo de Pursekin",
+  "BuiltOnSeed.ringmaster":
+    "Pone a trabajar a mis agentes de IA de programación en issues de GitHub, con una revisión antes de que entre cada cambio. Lo uso todos los días, y aún no acepta usuarios nuevos.",
+  "BuiltOnSeed.ringmasterLink": "Sobre Ringmaster",
+  "BuiltOnSeed.status": "Qué funciona hoy y qué aún no está hecho",
   "DemoPlans.eyebrow": "Facturación funcionando",
   "DemoPlans.title": "Los planes de la demo: un ejemplo de la facturación que recibes",
   "DemoPlans.noticeTitle": "Estos no son los precios de Seed",

@@ -9,7 +9,7 @@ export default {
   "SiteNav.blog": "ブログ",
   "SiteNav.compare": "比較",
   "SiteNav.pricing": "料金",
-  "SiteNav.hire": "開発を依頼",
+  "SiteNav.hire": "創業者の方へ",
   "SiteNav.hireHint": "（antonshubin.comが開きます）",
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "本文へスキップ",
@@ -29,7 +29,7 @@ export default {
   "SiteFooter.changelog": "変更履歴",
   "SiteFooter.status": "現在の対応状況",
   "SiteFooter.company": "運営",
-  "SiteFooter.hire": "MVP開発を依頼する",
+  "SiteFooter.hire": "創業者の方へ",
   "SiteFooter.about": "Antonについて",
   "SiteFooter.privacy": "プライバシー",
   "SiteFooter.terms": "利用規約",
@@ -56,7 +56,7 @@ export default {
     "リンクが古いか、ページが移動した可能性があります。よく見られているページはこちらです：",
   "ErrorPage.home": "ホームに戻る",
   "ErrorPage.features": "機能を見る",
-  "ErrorPage.hire": "MVP開発を依頼する",
+  "ErrorPage.hire": "プロダクトの開発を依頼する",
   "ErrorPage.report":
     "このサイト内のリンクからここに来た場合は、<issues>GitHubで教えてください</issues>。",
   "ErrorPage.retry": "もう一度試す",
@@ -317,7 +317,7 @@ export default {
   "PricingWays.runAction": "デプロイガイドを読む",
   "PricingWays.runText":
     "Seedは借りたLinuxサーバー1台で動き、複数のプロダクトで共有できます。Stripe、メール配信サービス、GoogleやGitHubでのログインは任意で、それぞれの料金は各サービスから直接請求されます。",
-  "PricingWays.hireTitle": "SeedでMVPを作ってもらう",
+  "PricingWays.hireTitle": "Seedでプロダクトを作ってもらう",
   "PricingWays.hirePrice": "{price}から",
   "PricingWays.hireUnit": "{weeks}で本番公開",
   "PricingWays.hireAction": "進め方を見る",
@@ -328,6 +328,81 @@ export default {
   "Hire.weeks": {
     "other": "{count}週間",
   },
+  "Hire.seedFree": "私に依頼してもしなくても、Seedは無料のまま、MITライセンスのままです。",
+  "ForFounders.title": "Seedで作る、あなたのプロダクト",
+  "ForFounders.description":
+    "Anton Shubinが、登録、決済、グループ、管理画面がすでに動いているSeedの上に、あなたのWebプロダクトを作ります。料金は{price}から、最初のバージョンは{weeks}からです。",
+  "ForFounders.crumb": "創業者の方へ",
+  "ForFounders.eyebrow": "創業者の方へ",
+  "ForFounders.heading": "すでに動く部品の上に、あなたのプロダクトを",
+  "ForFounders.lead":
+    "Antonです。Seedの上にプロダクトを作るので、登録、決済、管理画面は初日から動きます。予算は、あなたのプロダクトにしかない部分に使えます。",
+  "ForFounders.price": "{price}から・最初のバージョンは{weeks}から",
+  "ForFounders.book": "30分の無料通話を予約する",
+  "ForFounders.byline": "Anton Shubin・2013年からフリーランス・NeatSoft（シンガポール）",
+  "ForFounders.getsTitle": "お客様が手にするもの、あなたが手にするもの",
+  "ForFounders.getSignUp":
+    "<b>1分で登録できます：</b>メールアドレス、Google、またはスマートフォンの指紋認証や顔認証で登録できます。",
+  "ForFounders.getPay":
+    "<b>お客様があなたに支払います：</b>多くのオンラインビジネスが使う決済サービスStripeで、月額プランを提供します。お金はあなた自身のStripeアカウントに入ります。",
+  "ForFounders.getTeams":
+    "<b>グループで一緒に使えます：</b>同僚を招待でき、一人ひとりに閲覧者や管理者などのロールを割り当てられます。",
+  "ForFounders.getPhone":
+    "<b>スマートフォンでも：</b>どのスマートフォンのブラウザでも動き、アプリのようにインストールでき、インターネットがなくても開けます。",
+  "ForFounders.getLanguages": "<b>お客様の言語で：</b>9つの言語に対応済みです：{languages}。",
+  "ForFounders.getAdmin":
+    "<b>あなたは管理画面から運営します：</b>どのお客様でも探せて、そのアカウントで何があったかを確認し、返金やブロックもできます。",
+  "ForFounders.priceTitle": "{price}から",
+  "ForFounders.priceText":
+    "これは一般的な最初のバージョンの料金です。登録、決済、管理画面がそろい、あなた名義のサーバーでプロダクトが公開されます。「から」とあるのは、プロダクトに必要なものによって変わるからです。作業を始める前に、範囲に合わせた見積もりをお出しします。途中で新しい作業が出てきたら、作る前にその料金を一緒に決めます。",
+  "ForFounders.session":
+    "まだ開発に進む段階ではありませんか？60分の戦略セッションは{session}です。",
+  "ForFounders.offer": "サービスの詳細はantonshubin.comで",
+  "ForFounders.promisesTitle": "私のお約束",
+  "ForFounders.promiseRefund":
+    "<b>最初の5日間は返金できます：</b>最初の5日間で「うまくいかない」と感じたら、そう伝えてください。お支払いいただいた金額を返金します。",
+  "ForFounders.promiseMilestone":
+    "<b>最初のマイルストーンは小さく：</b>まずは1〜2週間の作業から始めます。終わった時点でどちらかがやめたいと思えば、そこでやめます。それまでに作ったものはすべてあなたのものです。",
+  "ForFounders.promiseOwned":
+    "<b>初日からあなたのもの：</b>コード、アカウント、サーバー、キーはすべてあなたの名義です。",
+  "ForFounders.promiseFixes":
+    "<b>30日間の無料バグ修正：</b>私が納品したもののバグは、30日間無料で直します。",
+  "ForFounders.howTitle": "始め方",
+  "ForFounders.step1Title": "30分の無料通話を予約する",
+  "ForFounders.step1Text":
+    "アイデアを聞かせてください。Seedが合うかどうか、費用がおよそいくらかを率直にお伝えします。",
+  "ForFounders.step2Title": "範囲に合わせた見積もりを受け取る",
+  "ForFounders.step2Text": "わかりやすい言葉で書いた短い計画書に、料金と日程を添えてお渡しします。",
+  "ForFounders.step3Title": "最初のマイルストーンから始める",
+  "ForFounders.step3Text": "1〜2週間の作業のあとは、毎週動くソフトウェアを確認できます。",
+  "ForFounders.whoTitle": "作るのは誰か",
+  "ForFounders.whoText":
+    "Anton Shubinです。2013年からフリーランスで活動しています。契約と請求は、シンガポールにある私の会社NeatSoft PTE LTDが行います。コードの大部分は私のルールのもとでAIエージェントが書き、すべての変更は取り込む前に別のレビューで確認し、私も毎週作業をチェックします。コードを誰が書いたとしても、結果の責任は私が持ちます。",
+  "ForFounders.about": "私について",
+  "ForFounders.faqTitle": "よくある質問",
+  "ForFounders.techQuestion": "技術のことを理解している必要はありますか？",
+  "ForFounders.techAnswer":
+    "いいえ。すべての判断を、費用とトレードオフも含めてわかりやすい言葉で説明します。決めるのはあなたです。",
+  "ForFounders.realQuestion": "先に実物を見られますか？",
+  "ForFounders.realAnswer":
+    "はい。登録なしで<demo>ライブデモを試せます</demo>。Seedで作った家計管理アプリ、<pursekin>Pursekinのデモ</pursekin>も開けます。",
+  "ForFounders.handoverQuestion": "あとから別の開発者に引き継げますか？",
+  "ForFounders.handoverAnswer":
+    "はい。コード、設定、デプロイの手順は文書にまとめてあり、あなたの名義になっているので、どの開発者でも引き継げます。",
+  "ForFounders.runningQuestion": "公開後の運用費はどれくらいですか？",
+  "ForFounders.runningAnswer":
+    "ホスティング会社の料金でのサーバー代に、決済ごとのStripe手数料、必要ならメール配信サービスの料金が加わります。Seed自体は無料です。",
+  "ForFounders.endTitle": "アイデアを聞かせてください",
+  "ForFounders.endText": "30分の無料通話です。Seedが合わなければ、そうはっきりお伝えします。",
+  "BuiltOnSeed.eyebrow": "Seedで動いています",
+  "BuiltOnSeed.title": "私自身のプロダクトも2つ、Seedで作っています",
+  "BuiltOnSeed.pursekin":
+    "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。デモは公開中で、登録は今のところ招待制です。",
+  "BuiltOnSeed.pursekinDemo": "Pursekinのデモを開く",
+  "BuiltOnSeed.ringmaster":
+    "GitHubのissueをもとに私のAIコーディングエージェントを動かし、すべての変更を取り込む前にレビューします。私は毎日使っていますが、新しいユーザーはまだ受け付けていません。",
+  "BuiltOnSeed.ringmasterLink": "Ringmasterについて",
+  "BuiltOnSeed.status": "今動いているもの、まだできていないもの",
   "DemoPlans.eyebrow": "動く課金機能",
   "DemoPlans.title": "デモのプラン：手に入る課金機能の一例",
   "DemoPlans.noticeTitle": "これはSeedの料金ではありません",
