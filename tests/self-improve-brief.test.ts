@@ -33,8 +33,10 @@ Deno.test(`the brief puts the agent marker on every issue and comment`, () => {
   expect(text).toContain(`Every issue and every comment starts with \`<!-- agent -->\``)
 })
 
-Deno.test(`the brief runs every issue body through gitleaks stdin first`, () => {
-  expect(text).toContain(`Every issue body goes through \`gitleaks stdin\` first.`)
+Deno.test(`the brief runs every issue body and every comment through gitleaks stdin first`, () => {
+  expect(text).toContain(
+    `Every issue body and every comment goes through \`gitleaks stdin\` first.`,
+  )
 })
 
 Deno.test(`the brief ranks a bug users hit above a business idea`, () => {

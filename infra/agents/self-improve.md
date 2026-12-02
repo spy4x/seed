@@ -14,8 +14,8 @@ How the loop works: [docs/self-improving.md](../../docs/self-improving.md).
 - **File at most three issues a day.** Findings that belong together go in one issue. A quiet day
   files nothing.
 - **Every issue and every comment starts with `<!-- agent -->`** on its first line.
-- **Every issue body goes through `gitleaks stdin` first.** When it reports anything, take that
-  text out and run it again; never file a body it flags.
+- **Every issue body and every comment goes through `gitleaks stdin` first.** When it reports
+  anything, take that text out and run it again; never post a text it flags.
 - Name the signal that prompted each issue: the number, its period and the one before.
 
 ## Steps
