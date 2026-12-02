@@ -128,6 +128,55 @@ export interface PostVideoUploadParts extends PostVideoUploadStarted {
   expiresIn: number
 }
 
+/** An upload in progress that the asking token started, as `video:send` resumes it. */
+export interface PostVideoOpenUpload {
+  kind: PostVideoKind
+  uploadId: string
+  contentType: PostVideoType
+  size: number
+}
+
+/**
+ * The answer of the slug lookup: the post's id, its current cuts, and the uploads in progress that
+ * the asking token started.
+ */
+export interface PostVideoSendState {
+  postId: string
+  videos: PostVideo[]
+  uploads: PostVideoOpenUpload[]
+}
+
+/** The most chapters a video's draft holds. */
+export const POST_VIDEO_MAX_CHAPTERS = 100
+
+/**
+ * `PUT …/videos/:kind/draft`: the cut's title, description and chapters, as `video:cut` drafts
+ * them. A chapter starts `start` seconds into the cut. Lengths fit the table's columns.
+ */
+export const postVideoDraftTextSchema = type({
+  title: `0 < string <= 100`,
+  description: `string <= 5000`,
+  chapters: type({ start: `number >= 0`, title: `0 < string <= 100`, "+": `reject` })
+    .array()
+    .atMostLength(POST_VIDEO_MAX_CHAPTERS),
+  "+": `reject`,
+})
+export type PostVideoDraftText = typeof postVideoDraftTextSchema.infer
+
+/** Reads a draft text, or throws `INVALID_REQUEST`. */
+export function parsePostVideoDraftText(body: unknown): PostVideoDraftText {
+  const result = postVideoDraftTextSchema(body)
+  if (result instanceof type.errors) {
+    throw new BlogVideoError(`INVALID_REQUEST`, result.summary, fieldErrors(result))
+  }
+  if (hasUnsafeTextCharacters(result.title)) {
+    throw new BlogVideoError(`INVALID_REQUEST`, `The title holds a character it must not`, {
+      title: { code: `unsafeCharacters` },
+    })
+  }
+  return result
+}
+
 /**
  * The start of every upload token, so a secret scanner recognises one and it can never pass as a
  * personal API token (`tpl_`), or the reverse.
@@ -175,6 +224,10 @@ export type BlogVideoErrorCode =
   | `INVALID_REQUEST`
   | `POST_NOT_FOUND`
   | `UPLOAD_NOT_FOUND`
+  /** The post has no cut of this kind yet. */
+  | `VIDEO_NOT_FOUND`
+  /** The cut is approved or published: its text changes only with a new cut. */
+  | `VIDEO_NOT_DRAFT`
   /** Over the kind's cap, or not the size the start declared. */
   | `FILE_TOO_LARGE`
   | `FILE_TYPE`
