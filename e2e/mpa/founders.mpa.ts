@@ -1,7 +1,14 @@
 // Seed's own site: see docs/start-a-product.md
 import { expect, type Page, test } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
-import { BOOK_CALL_URL, HIRE_PRICES, hirePrice } from "../../apps/mpa/hire.ts"
+
+// Written out, as mvp.mpa.ts does: importing apps/mpa/hire.ts pulls in the site's components,
+// which this runner cannot load. apps/mpa/site.test.ts ties both values to hire.ts.
+/** antonshubin.com's booking page, tagged with the founders campaign (`BOOK_CALL_URL`). */
+const BOOK_CALL =
+  "https://antonshubin.com/book?utm_source=seedsaas&utm_medium=referral&utm_campaign=founders"
+/** The starting price of a build (`HIRE_PRICES.mvpFrom`), as the English page writes it. */
+const PRICE = "US$8,000"
 
 /** The WCAG A and AA rules axe-core checks a page against. */
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
@@ -27,11 +34,10 @@ test.describe("without JavaScript", () => {
       .toHaveText("Your product, built on parts that already work")
   })
 
-  test("/for-founders shows the starting price from hire.ts", async ({ page }) => {
+  test("/for-founders shows the starting price", async ({ page }) => {
     await page.goto("/for-founders")
 
-    await expect(page.locator("[data-e2e=founders-price]"))
-      .toContainText(hirePrice(HIRE_PRICES.mvpFrom, "en"))
+    await expect(page.locator("[data-e2e=founders-price]")).toContainText(PRICE)
   })
 
   test("both booking buttons of /for-founders open the booking page", async ({ page }) => {
@@ -39,7 +45,7 @@ test.describe("without JavaScript", () => {
 
     for (const from of ["top", "end"]) {
       await expect(page.locator(`[data-e2e=founders-book-${from}]`))
-        .toHaveAttribute("href", BOOK_CALL_URL)
+        .toHaveAttribute("href", BOOK_CALL)
     }
   })
 
