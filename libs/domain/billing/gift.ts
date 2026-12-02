@@ -2,7 +2,7 @@ import { type } from "arktype"
 import {
   ADMIN_BILLING_NOTE_MAX_LENGTH,
   adminBillingIdempotencyKey as idempotencyKey,
-} from "./admin.ts"
+} from "./admin-fields.ts"
 import { FREE_PLAN_ID, type Plan, PLANS } from "./+lib.ts"
 
 /**
