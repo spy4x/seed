@@ -1,4 +1,4 @@
-import type { APIRequestContext, BrowserContext } from "@playwright/test"
+import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
@@ -15,9 +15,24 @@ const headers = { origin: appBase, "sec-fetch-site": "same-origin" }
 const password = "Passw0rd!"
 const OPERATOR = 2
 
-/** Any upload route the token opens; a made-up post only changes what comes after the token. */
-function uploadRoute(): string {
-  return `${adminBase}/api/admin/blog/posts/${uuidV7()}/videos/video/uploads/${uuidV7()}/parts`
+/**
+ * Calls an upload route with only the token: a made-up post only changes what comes after the
+ * token. The call goes from the admin page, because the browser resolves `admin.localhost` but
+ * the CI container's Node resolver does not, and it sends no cookies, so the operator's session
+ * cannot stand in for the token.
+ */
+async function callWithToken(
+  page: Page,
+  secret: string,
+): Promise<{ status: number; body: string }> {
+  const route = `/api/admin/blog/posts/${uuidV7()}/videos/video/uploads/${uuidV7()}/parts`
+  return await page.evaluate(async ({ route, secret }) => {
+    const response = await fetch(route, {
+      credentials: `omit`,
+      headers: { authorization: `Bearer ${secret}` },
+    })
+    return { status: response.status, body: await response.text() }
+  }, { route, secret })
 }
 
 async function cleanup(request: APIRequestContext, email: string) {
@@ -87,10 +102,8 @@ test.describe("the admin app's blog upload tokens", () => {
       await expect(row).toContainText("Never")
 
       // A call with the token records its use; the page shows it once read again.
-      const used = await request.get(uploadRoute(), {
-        headers: { authorization: `Bearer ${secret}` },
-      })
-      expect(used.status(), await used.text()).not.toBe(401)
+      const used = await callWithToken(ops, secret!)
+      expect(used.status, used.body).not.toBe(401)
       await ops.reload()
       await expect(row).toBeVisible()
       await expect(row).not.toContainText("Never")
@@ -100,10 +113,8 @@ test.describe("the admin app's blog upload tokens", () => {
       await ops.locator("[data-e2e=admin-upload-tokens-confirm]").click()
       await expect(ops.locator("[data-e2e=toasts]")).toContainText(`${name} revoked.`)
       await expect(row).toHaveCount(0)
-      const refused = await request.get(uploadRoute(), {
-        headers: { authorization: `Bearer ${secret}` },
-      })
-      expect(refused.status()).toBe(401)
+      const refused = await callWithToken(ops, secret!)
+      expect(refused.status, refused.body).toBe(401)
     } finally {
       await admin?.close()
       await cleanup(request, email)

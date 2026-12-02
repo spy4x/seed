@@ -467,10 +467,10 @@
     // #endregion Aliases
 
     // #region Dependencies
-    // spy4x/ts-libs 1.127.0 (cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
-    // outbox, e-mail proof, the redirect-path check of sign-in's `next`, the password check without
-    // a session, billing, the provider's name and picture, the healthcheck's HTTP mode, a key
-    // giving up its address, safe Markdown and reading time, copying an object inside the S3
+    // spy4x/ts-libs 1.137.0 (cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
+    // outbox and its channel to other tabs, e-mail proof, the redirect-path check of sign-in's
+    // `next`, the password check without a session, billing, the provider's name and picture,
+    // the healthcheck's HTTP mode, a key giving up its address, safe Markdown and reading time, copying an object inside the S3
     // store, an error's reason and per-field codes, contact channels and the words of a contact
     // link, HEIC by its bytes, image processing, translator-aware formats, the changes pull of a
     // group, process adapters for Node and Bun, signals, the port-only healthcheck, and the default
@@ -479,19 +479,19 @@
     // region format means).
     // hono, postgres and arktype below must stay on the exact versions these packages were
     // published with, or two copies load and their types stop matching.
-    "@spy4x/validation": "jsr:@spy4x/validation@1.127.0",
-    "@spy4x/platform": "jsr:@spy4x/platform@1.127.0",
-    "@spy4x/server": "jsr:@spy4x/server@1.132.0",
-    "@spy4x/realtime": "jsr:@spy4x/realtime@1.127.0",
-    "@spy4x/integrations": "jsr:@spy4x/integrations@1.127.0",
-    "@spy4x/email": "jsr:@spy4x/email@1.127.0",
-    "@spy4x/net": "jsr:@spy4x/net@1.127.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.136.0",
+    "@spy4x/validation": "jsr:@spy4x/validation@1.137.0",
+    "@spy4x/platform": "jsr:@spy4x/platform@1.137.0",
+    "@spy4x/server": "jsr:@spy4x/server@1.137.0",
+    "@spy4x/realtime": "jsr:@spy4x/realtime@1.137.0",
+    "@spy4x/integrations": "jsr:@spy4x/integrations@1.137.0",
+    "@spy4x/email": "jsr:@spy4x/email@1.137.0",
+    "@spy4x/net": "jsr:@spy4x/net@1.137.0",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.137.0",
     // preact-components 16.12.0 imports these as caret ranges (^1.126.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.
-    "@spy4x/time": "jsr:@spy4x/time@1.127.0",
-    "@spy4x/search": "jsr:@spy4x/search@1.127.0",
+    "@spy4x/time": "jsr:@spy4x/time@1.137.0",
+    "@spy4x/search": "jsr:@spy4x/search@1.137.0",
 
     // apps/api
     "hono": "jsr:@hono/hono@4.13.8",
@@ -540,7 +540,7 @@
     "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@16.12.0",
     // The npm name of `@spy4x/platform` above, for the same reason: every e2e spec takes `uuidV7`
     // from it. It moves with the `@spy4x/*` packages.
-    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.127.0",
+    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.137.0",
 
     // shared/types — 2.2.3 matches spy4x/ts-libs and spy4x/preact-components
     // (spy4x/preact-components#121)
