@@ -98,23 +98,26 @@ its value. Another channel is one more entry in `CHANNELS` (`libs/server/signals
 Any of these works; pick the one you already run. Every one of them gives the agent the same
 limits.
 
-**What the agent may do.** It may use these tools and nothing else:
+**What the agent may do.** It may use these tools and nothing else. `Read`, `Grep` and `Glob` reach
+only the product's checkout (`./**`), so files elsewhere on the machine, such as the `gh` login,
+stay out of its reach:
 
 ```
-Read,Grep,Glob,Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact:*),Bash(gh issue create:*),Bash(gh issue comment:*)
+Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact:*),Bash(gh issue create:*),Bash(gh issue comment:*)
 ```
 
 And these are refused even so:
 
 ```
-Read(**/.env),Read(**/.env.*),Bash(* --body-file*),Bash(* -F*),Edit,Write,NotebookEdit
+Read(**/.env),Read(**/.env.*),Read(//**/.env),Read(//**/.env.*),Bash(* --body-file*),Bash(* -F*),Edit,Write,NotebookEdit
 ```
 
 Each refusal has a reason:
 
-- `Read(**/.env)` and `Read(**/.env.*)`: the agent cannot open the env files, such as
-  `infra/envs/.env.signals`, which hold the database URL and the Umami token. In Claude Code, a
-  rule that refuses `Read` also covers `Grep` and `Glob`.
+- `Read(**/.env)`, `Read(**/.env.*)` and the same with `//`: the agent cannot open an env file,
+  in the checkout (such as `infra/envs/.env.signals`, which holds the database URL and the Umami
+  token) or anywhere else on the machine. In Claude Code, a rule that refuses `Read` also covers
+  `Grep` and `Glob`.
 - `Bash(* --body-file*)` and `Bash(* -F*)`: `gh` cannot post a file from disk. With
   `--body-file` (short `-F`), `gh` itself reads the file, so the rules on `Read` do not stop it,
   and it can read any file this user can. The brief tells the agent to pass every text with
@@ -155,8 +158,8 @@ steps:
     commands:
       - >-
         claude -p "The bundle is in .signals/today/. $(cat infra/agents/self-improve.md)"
-        --allowedTools "Read,Grep,Glob,Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
-        --disallowedTools "Read(**/.env),Read(**/.env.*),Bash(* --body-file*),Bash(* -F*),Edit,Write,NotebookEdit"
+        --allowedTools "Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
+        --disallowedTools "Read(**/.env),Read(**/.env.*),Read(//**/.env),Read(//**/.env.*),Bash(* --body-file*),Bash(* -F*),Edit,Write,NotebookEdit"
 ```
 
 No public image has everything the `review` step needs, so `registry.example.com/agent-tools`
@@ -166,8 +169,8 @@ stands for your own: an image with `claude`, `gh` and `gitleaks` installed at pi
 settings:
 
 ```sh
-ALLOW='Read,Grep,Glob,Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact:*),Bash(gh issue create:*),Bash(gh issue comment:*)'
-DENY='Read(**/.env),Read(**/.env.*),Bash(* --body-file*),Bash(* -F*),Edit,Write,NotebookEdit'
+ALLOW='Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact:*),Bash(gh issue create:*),Bash(gh issue comment:*)'
+DENY='Read(**/.env),Read(**/.env.*),Read(//**/.env),Read(//**/.env.*),Bash(* --body-file*),Bash(* -F*),Edit,Write,NotebookEdit'
 deno task signals && claude -p "$(cat infra/agents/self-improve.md)" \
   --allowedTools "$ALLOW" --disallowedTools "$DENY"
 ```
