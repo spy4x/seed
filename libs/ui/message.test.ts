@@ -126,6 +126,8 @@ const REASONS: Record<ErrorReason, true> = {
   UTM_SOURCE_TAKEN: true,
   validation: true,
   VERSION_CONFLICT: true,
+  VIDEO_NOT_DRAFT: true,
+  VIDEO_NOT_FOUND: true,
 }
 
 describe(`errors`, () => {

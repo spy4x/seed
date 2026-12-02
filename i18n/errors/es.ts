@@ -226,6 +226,10 @@ export default {
   "Reason.UTM_SOURCE_TAKEN": "Otro canal ya usa esta etiqueta de origen.",
   "Reason.USER_NOT_ACTIVE": "Esta cuenta no está activa.",
   "Reason.VERSION_CONFLICT": "Otra persona cambió esto. Recarga para ver sus cambios.",
+  "Reason.VIDEO_NOT_DRAFT":
+    "Este video ya está aprobado o publicado. Sube una nueva versión para cambiar su texto.",
+  "Reason.VIDEO_NOT_FOUND":
+    "Esta publicación aún no tiene un video de este tipo. Sube uno primero.",
   "Reason.expired": "Este enlace caducó.",
   "Reason.invalid": "Este enlace no es válido.",
   "Reason.limited": "Demasiados intentos. Espera un rato y vuelve a intentarlo.",

@@ -215,6 +215,9 @@ export default {
   "Reason.UTM_SOURCE_TAKEN": "Another channel already uses this source tag.",
   "Reason.USER_NOT_ACTIVE": "This account isn't active.",
   "Reason.VERSION_CONFLICT": "Someone else changed this. Reload to see their changes.",
+  "Reason.VIDEO_NOT_DRAFT":
+    "This video is approved or published. Upload a new cut to change its text.",
+  "Reason.VIDEO_NOT_FOUND": "This post has no video of this kind yet. Upload one first.",
   "Reason.expired": "This link has expired.",
   "Reason.invalid": "This link isn't valid.",
   "Reason.limited": "Too many tries. Wait a while and try again.",
