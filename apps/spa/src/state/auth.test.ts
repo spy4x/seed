@@ -8,6 +8,7 @@ import {
   requestSignInCode,
   resendResetCode,
   resetPassword,
+  settleOwedSignOut,
   signIn,
   signOut,
   totpConnectFinish,
@@ -179,51 +180,115 @@ describe("a sign-out made while the server was out of reach", () => {
   afterEach(() => {
     globalThis.fetch = realFetch
     useFlagStorage(undefined)
-    sessionState.value = { ...sessionState.value, user: null, isReady: false }
+    sessionState.value = { ...sessionState.value, user: null, isReady: false, isMfaRequired: false }
+    signOutChosen.value = false
   })
 
-  /** Records each request's path; answers with `answer`. */
+  /** The `X-Realtime-User` of each request {@link serverThat} saw, `null` where none was sent. */
+  let namedUsers: (string | null)[] = []
+
+  /** Records each request's path and named user; answers with `answer`. */
   function serverThat(answer: (path: string) => Response | Promise<never>) {
     const paths: string[] = []
-    globalThis.fetch = (input) => {
+    namedUsers = []
+    globalThis.fetch = (input, init) => {
       const path = new URL(String(input), "http://x").pathname
       paths.push(path)
+      namedUsers.push(new Headers(init?.headers).get("x-realtime-user"))
       return Promise.resolve(answer(path))
     }
     return paths
   }
 
-  it("is sent before the session is asked for, and the person stays signed out", async () => {
+  /** Flag storage holding `owed` as the owed sign-out. */
+  function owing(owed: string) {
     const flags = memoryFlags()
-    flags.setItem("auth:sign-out-owed", "1")
+    flags.setItem("auth:sign-out-owed", owed)
     useFlagStorage(flags)
+    return flags
+  }
+
+  it("sends no sign-out when none is owed, and asks the server who is signed in", async () => {
+    useFlagStorage(memoryFlags())
     const paths = serverThat(() => Response.json(user))
+
+    await bootstrapSession()
+
+    expect(paths).toEqual(["/api/auth/me"])
+    expect(sessionState.value.user?.id).toBe(1)
+  })
+
+  it("is sent before the session is asked for, naming its user, and the person stays signed out", async () => {
+    const flags = owing(`{"userId":5}`)
+    const paths = serverThat(() => Response.json({ success: true }))
 
     await bootstrapSession(() => ({ id: 5 } as User))
 
     expect(paths).toEqual(["/api/auth/sign-out"])
+    expect(namedUsers).toEqual(["5"])
+    expect(sessionState.value.user).toBeNull()
+    expect(flags.getItem("auth:sign-out-owed")).toBeNull()
+  })
+
+  for (const pageUser of [5, 9]) {
+    it(`names only its own user from a tab still showing user ${pageUser}, and keeps that tab`, async () => {
+      const flags = owing(`{"userId":5}`)
+      sessionState.value = { ...sessionState.value, user: { id: pageUser } as User }
+      serverThat(() =>
+        pageUser === 5
+          ? Response.json({ success: true })
+          : Response.json({ error: { code: "unauthorized", message: "no" } }, { status: 401 })
+      )
+
+      const outcome = await settleOwedSignOut()
+
+      expect(namedUsers).toEqual(["5"])
+      expect(outcome).toBe(pageUser === 5 ? "ended" : "refused")
+      expect(flags.getItem("auth:sign-out-owed")).toBeNull()
+      expect(sessionState.value.user?.id).toBe(pageUser)
+    })
+  }
+
+  it("is dropped, ending nothing, when the session is now another user's, who stays signed in", async () => {
+    const flags = owing(`{"userId":5}`)
+    const paths = serverThat((path) =>
+      path === "/api/auth/sign-out"
+        ? Response.json({ error: { code: "unauthorized", message: "no" } }, { status: 401 })
+        : Response.json({ ...user, id: 9 })
+    )
+
+    await bootstrapSession(() => ({ id: 5 } as User))
+
+    expect(paths).toEqual(["/api/auth/sign-out", "/api/auth/me"])
+    expect(flags.getItem("auth:sign-out-owed")).toBeNull()
+    expect(sessionState.value.user?.id).toBe(9)
+    expect(signOutChosen.value).toBe(false)
+  })
+
+  it("is sent naming nobody when an older page stored it as the bare flag", async () => {
+    const flags = owing("1")
+    const paths = serverThat(() => Response.json({ success: true }))
+
+    await bootstrapSession(() => ({ id: 5 } as User))
+
+    expect(paths).toEqual(["/api/auth/sign-out"])
+    expect(namedUsers).toEqual([null])
     expect(sessionState.value.user).toBeNull()
     expect(flags.getItem("auth:sign-out-owed")).toBeNull()
   })
 
   it("is kept while the server is still unreachable, and the remembered user is not used", async () => {
-    const flags = memoryFlags()
-    useFlagStorage(flags)
+    const flags = owing(`{"userId":5}`)
     globalThis.fetch = () => Promise.reject(new TypeError("Failed to fetch"))
-    sessionState.value = { ...sessionState.value, user: { id: 1 } as User }
-
-    await signOut()
-    expect(flags.getItem("auth:sign-out-owed")).toBe("1")
 
     await bootstrapSession(() => ({ id: 5 } as User))
-    expect(flags.getItem("auth:sign-out-owed")).toBe("1")
+
+    expect(flags.getItem("auth:sign-out-owed")).toBe(`{"userId":5}`)
     expect(sessionState.value.user).toBeNull()
   })
 
   it("is kept when the server answers the sign-out with an error", async () => {
-    const flags = memoryFlags()
-    flags.setItem("auth:sign-out-owed", "1")
-    useFlagStorage(flags)
+    const flags = owing(`{"userId":5}`)
     serverThat((path) =>
       path === "/api/auth/sign-out"
         ? Response.json({ error: "Bad Gateway" }, { status: 502 })
@@ -232,8 +297,30 @@ describe("a sign-out made while the server was out of reach", () => {
 
     await bootstrapSession(() => ({ id: 5 } as User))
 
-    expect(flags.getItem("auth:sign-out-owed")).toBe("1")
+    expect(flags.getItem("auth:sign-out-owed")).toBe(`{"userId":5}`)
     expect(sessionState.value.user).toBeNull()
+  })
+
+  it("names the user who signed out offline", async () => {
+    const flags = memoryFlags()
+    useFlagStorage(flags)
+    globalThis.fetch = () => Promise.reject(new TypeError("Failed to fetch"))
+    sessionState.value = { ...sessionState.value, user: { id: 5 } as User }
+
+    await signOut()
+
+    expect(flags.getItem("auth:sign-out-owed")).toBe(`{"userId":5}`)
+  })
+
+  it("names nobody when the sign-out is made offline during the second-factor step", async () => {
+    const flags = memoryFlags()
+    useFlagStorage(flags)
+    globalThis.fetch = () => Promise.reject(new TypeError("Failed to fetch"))
+    sessionState.value = { ...sessionState.value, user: null, isMfaRequired: true }
+
+    await signOut()
+
+    expect(flags.getItem("auth:sign-out-owed")).toBe("1")
   })
 
   it("clears the page and owes nothing when the cookie is now another user's", async () => {
@@ -264,7 +351,7 @@ describe("a sign-out made while the server was out of reach", () => {
     await signOut()
 
     expect(sessionState.value.user).toBeNull()
-    expect(flags.getItem("auth:sign-out-owed")).toBe("1")
+    expect(flags.getItem("auth:sign-out-owed")).toBe(`{"userId":1}`)
   })
 
   it("is remembered until the page closes when the browser blocks storage", async () => {
