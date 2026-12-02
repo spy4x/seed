@@ -85,6 +85,7 @@ the host with it.
   `infra/scripts/test.ts`) runs them all. A git failure fails the step, so a broken selection
   shows instead of silently costing a full run. Test groups that read the source tree from disk or
   run a program always run whole. A push to `main`, a tag and the nightly run test everything.
+  CI has no `heavy.sh` limiter, so `check` runs at once ([development.md](development.md)).
 - `secrets` scans commits for secrets with gitleaks, beside `install`, on every event. A pull request
   scans its own commits since it left the target branch, so a key added and then removed in the
   same pull request still fails it; every other event scans the whole history. The log

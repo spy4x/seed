@@ -26,7 +26,8 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `db:upgrade-18`              | Once per server: moves the data from Postgres 16 to 18 ([guide](postgres-18-upgrade.md))        |
 | `errors:setup`               | With the `errors` profile: makes GlitchTip's projects and fills the two DSNs ([guide](stack.md#error-tracking)) |
 | **Checks and tests**         |                                                                                                 |
-| `check`                      | Lint, format check, type check and unit tests                                                   |
+| `check`                      | `check:all` in a slot of `heavy.sh` (below the table)                                           |
+| `check:all`                  | Lint, format check, type check and unit tests                                                   |
 | `fix`                        | Fixes lint findings and formats every file                                                      |
 | `fix-n-check`                | `fix`, then `check`                                                                             |
 | `lint:check`, `lint:fix`     | Lint, or lint and fix                                                                           |
@@ -76,6 +77,12 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 `AUTH_COOKIE_SECRET`, `AUTH_PEPPER`, `SEED_PASSWORD`, `GLITCHTIP_DB_PASS`, `GLITCHTIP_SECRET_KEY`
 and `GLITCHTIP_ADMIN_PASSWORD`.
 
+`check`, `e2e`, `e2e:local`, `screens` and `lighthouse` run through `infra/scripts/heavy.sh`. On
+a machine with the owner's dotfiles tools, it waits for a slot of their `heavy.sh`, so parallel
+sessions cannot overload the machine; `HEAVY_SH` names another limiter. Elsewhere, CI included,
+the command runs plainly. A call inside a slot, such as the pre-push hook under `ship.sh`, runs at
+once, and a limiter that finds no slot in time exits 75.
+
 `deno task test` prints the failures and one summary line. Give it files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
 --filter=429`. `--verbose`, or `CI=true` as in CI, prints the whole output of every run. The test
@@ -88,8 +95,9 @@ variables, runs them all.
 `deno task hooks:install` sets `core.hooksPath`, which git keeps in the config every worktree
 shares, so run it once. Before each push the hook runs `deno install --frozen`, as CI does, and
 then `deno task check` in CI's locale (`en_US.UTF-8`) on the working tree, not on the pushed
-commit. It refuses the push when either fails, so a stale `deno.lock` stops here instead of in CI.
-A push that changes only internal Markdown runs `deno task fmt:check` instead: root `*.md`, any
+commit, in a `heavy.sh` slot when the machine has one (above). It refuses the push when either
+fails, so a stale `deno.lock` stops here instead of in CI. A push that changes only internal
+Markdown runs `deno task fmt:check` instead: root `*.md`, any
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in
 `.woodpecker/ci.yml`. Other Markdown, such as a blog post, counts as code because tests parse it.
 `deno fmt` leaves out `docs/` and `media/demo/`, so the format check does not cover Markdown there.
