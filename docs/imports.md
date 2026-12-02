@@ -168,8 +168,10 @@ not save its rows twice. The notes kind uses none of them.
 
 A kind's `read(bytes, context)` gets the import it reads: `context.groupId`, `context.importId`,
 `context.actorId` (the uploader), `context.options` (what `readOptions` answered, or `null`) and
-`context.tx`, the job's transaction, for a read that needs the group's data, such as matching a
-statement's account number to an account. The jobs build the context from the import's own row,
+`context.tx`, for a read that needs the group's data, such as matching a statement's account
+number to an account. In the read job and the save job `tx` is the job's transaction; when a
+person checks or saves a file, the read runs inside that request in a read-only transaction. So a
+read only looks up data and never writes. The jobs build the context from the import's own row,
 so a kind only ever sees its own import's group. The notes kind ignores it.
 
 A read that cannot go on without the person answers `needsInput(reason, payload)` instead of a
