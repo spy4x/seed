@@ -13,7 +13,7 @@ import {
   useRouter,
   useSearch,
 } from "wouter-preact"
-import { useRouteAnnouncer } from "@spy4x/preact-system/route-announcer"
+import { pageHeading, useRouteAnnouncer } from "@spy4x/preact-system/route-announcer"
 import { canSignOut, sessionState, signOutChosen } from "./state/session.ts"
 import { isGuest } from "@domain/identity"
 import { bootstrapSession, settleOwedSignOut } from "./state/auth.ts"
@@ -231,10 +231,19 @@ function Frame() {
   const session = sessionState.value
   // A route change swaps the page without a load: the hook moves focus to the `<h1>` the new page
   // shows first, as a load would put the reader at its top. The note page moves focus on to the
-  // note's heading when it replaces the loading one (`NoteEditorView`). Focus still ends on the
-  // document body when signing out swaps the shell. The hook also names the page in the tab
-  // (`Notes · <product>`, from `spaPageTitle`).
+  // note's heading when it replaces the loading one (`NoteEditorView`). The hook also names the
+  // page in the tab (`Notes · <product>`, from `spaPageTitle`).
   const [path] = useLocation()
+  // Signing out (by the person, or by a session the server ended) swaps the frame on a path the
+  // announcer already handled, removing the focused element with the shell. Focus that fell to the
+  // body goes to the new frame's heading, as a load would; focus a page placed itself stays.
+  const signedIn = Boolean(session.user && !session.isMfaRequired)
+  const wasSignedIn = useRef(signedIn)
+  useEffect(() => {
+    if (wasSignedIn.current === signedIn) return
+    wasSignedIn.current = signedIn
+    if (!document.activeElement || document.activeElement === document.body) pageHeading()?.focus()
+  }, [signedIn])
   // A load of the home page (every sign-in without a `next`) is replaced by the page it opens
   // (`HomeView`). That page is still the load, so the announcer starts afresh there, once, and
   // moves no focus: the first Tab reaches the skip link, as on any other load.

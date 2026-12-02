@@ -113,7 +113,7 @@ steps:
       KV_PASSWORD: ci-throwaway
     commands:
       - deno --version
-      - deno install --frozen
+      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
       - deno task build
       # Postgres first runs a temporary server that listens on a unix socket only, so a TCP
       # connection means the real one is up (docs/handoff.md, trap 3). Valkey has no such phase.
@@ -185,7 +185,7 @@ steps:
       - event: tag
     commands:
       - deno --version
-      - deno install --frozen
+      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
       - deno task mpa:build
       # The commands share one shell, so the variable reaches the next one.
       - case "$${CI_PIPELINE_EVENT}" in pull_request | pull_request_metadata) export LIGHTHOUSE_PAGES=quick ;; esac

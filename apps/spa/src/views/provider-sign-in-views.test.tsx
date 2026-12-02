@@ -17,6 +17,7 @@ import { OAUTH_NOTICES, type SignInMethod, UserMFAStatus } from "@domain/identit
 import { memoryStorage } from "@spy4x/platform/browser/storage"
 import { lastSignIn } from "../state/last-sign-in.ts"
 import { sessionState } from "../state/session.ts"
+import { signUpMode } from "../state/demo.ts"
 import { toasts } from "../state/toasts.ts"
 import { AuthView } from "./AuthView.tsx"
 import { ConfirmSignUpView } from "./ConfirmSignUpView.tsx"
@@ -29,12 +30,16 @@ const own = {
   FormData: globalThis.FormData,
   getComputedStyle: globalThis.getComputedStyle,
   CSS: globalThis.CSS,
+  HTMLElement: globalThis.HTMLElement,
   location: globalThis.location,
   fetch: globalThis.fetch,
   localStorage: Object.getOwnPropertyDescriptor(globalThis, "localStorage"),
+  sessionStorage: Object.getOwnPropertyDescriptor(globalThis, "sessionStorage"),
 }
 /** What the browser keeps: memory, never the real `localStorage`, which lasts between runs. */
 let kept = memoryStorage()
+/** What the tab keeps, as `sessionStorage`. */
+let tabKept = memoryStorage()
 const signedOut = sessionState.value
 
 beforeAll(() => {
@@ -43,15 +48,19 @@ beforeAll(() => {
     FormData: window.FormData,
     getComputedStyle: window.getComputedStyle.bind(window),
     CSS: window.CSS,
+    // The sign-up form checks a field with `instanceof HTMLElement` when it moves focus.
+    HTMLElement: window.HTMLElement,
     location: window.location,
   })
   Object.defineProperty(globalThis, "localStorage", { configurable: true, get: () => kept })
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, get: () => tabKept })
 })
 
 afterAll(async () => {
-  const { localStorage, ...rest } = own
+  const { localStorage, sessionStorage, ...rest } = own
   Object.assign(globalThis, rest)
   if (localStorage) Object.defineProperty(globalThis, "localStorage", localStorage)
+  if (sessionStorage) Object.defineProperty(globalThis, "sessionStorage", sessionStorage)
   await window.happyDOM.close()
 })
 
@@ -64,6 +73,7 @@ afterEach(async () => {
   sessionState.value = signedOut
   globalThis.fetch = own.fetch
   kept = memoryStorage()
+  tabKept = memoryStorage()
   toasts.clear()
 })
 
@@ -242,6 +252,99 @@ describe("the question before a provider creates an account", () => {
     expect(calls.slice(1)).toEqual(["POST /api/auth/sign-up/confirm"])
     expect(text("[data-e2e=confirm-sign-up-error]")).toContain("This took too long.")
     expect(history.at(-1)).toBe("/sign-up/confirm")
+  })
+})
+
+describe("a sign-up from an invitation link", () => {
+  afterEach(() => {
+    signUpMode.value = `open`
+  })
+
+  const invited = `/sign-up?next=${encodeURIComponent("/invite/AbC_9")}`
+
+  it("sends the invitation with the password sign-up", async () => {
+    const bodies: Record<string, unknown> = {}
+    api({}, [200, { success: true }], bodies)
+    await open(invited, <AuthView screen="sign-up" />)
+
+    await type("input[name=email]", "ann@example.com")
+    await type("input[name=password]", "long-enough-password")
+    await submit("input[name=email]")
+
+    expect(bodies["POST /api/auth/password/sign-up"]).toMatchObject({ invitation: "AbC_9" })
+  })
+
+  it("sends no invitation with a sign-up opened without one", async () => {
+    const bodies: Record<string, unknown> = {}
+    api({}, [200, { success: true }], bodies)
+    await open("/sign-up?next=%2Fnotes", <AuthView screen="sign-up" />)
+
+    await type("input[name=email]", "ann@example.com")
+    await type("input[name=password]", "long-enough-password")
+    await submit("input[name=email]")
+
+    expect(bodies["POST /api/auth/password/sign-up"]).not.toHaveProperty("invitation")
+  })
+
+  it("brings the invitation through a provider's round trip to the account it creates", async () => {
+    api({})
+    await open(invited, <AuthView screen="sign-up" />)
+    await act(() => render(null, root!))
+
+    const bodies: Record<string, unknown> = {}
+    const message = "New accounts on this server are by invitation. Ask a member to invite you."
+    api(
+      {
+        "GET /api/auth/sign-up/pending": [200, { pending: waiting }],
+        "POST /api/auth/sign-up/confirm": [403, {
+          error: { code: "forbidden", reason: "SIGN_UP_CLOSED", message },
+        }],
+      },
+      [200, {}],
+      bodies,
+    )
+    const history = await open("/sign-up/confirm", <ConfirmSignUpView />)
+    await press("[data-e2e=confirm-sign-up-create]")
+
+    expect(bodies["POST /api/auth/sign-up/confirm"]).toEqual({ invitation: "AbC_9" })
+    // The server's refusal shows as it is, and the page stays.
+    expect(text("[data-e2e=confirm-sign-up-error]")).toContain(message)
+    expect(history.at(-1)).toBe("/sign-up/confirm")
+
+    await press("[data-e2e=confirm-sign-up-back]")
+    expect(history.at(-1)).toBe(`/sign-in?next=${encodeURIComponent("/invite/AbC_9")}`)
+  })
+
+  it("forgets the invitation once a sign-in page is opened without one", async () => {
+    api({})
+    await open(invited, <AuthView screen="sign-up" />)
+    await act(() => render(null, root!))
+    await open("/sign-in", <AuthView screen="sign-in" />)
+    await act(() => render(null, root!))
+
+    const bodies: Record<string, unknown> = {}
+    api(
+      {
+        "GET /api/auth/sign-up/pending": [200, { pending: waiting }],
+        "POST /api/auth/sign-up/confirm": [400, { error: "This took too long." }],
+      },
+      [200, {}],
+      bodies,
+    )
+    await open("/sign-up/confirm", <ConfirmSignUpView />)
+    await press("[data-e2e=confirm-sign-up-create]")
+
+    expect(bodies).not.toHaveProperty("POST /api/auth/sign-up/confirm")
+  })
+
+  it("hides the sign-up form on an invite-only server without an invitation", async () => {
+    signUpMode.value = `invite`
+    api({ "GET /api/auth/providers": [200, { providers: ["google"] }] })
+    await open("/sign-up", <AuthView screen="sign-up" />)
+
+    expect(document.querySelector("form")).toBeNull()
+    expect(document.querySelector("[data-e2e=provider-google]")).toBeNull()
+    expect(text("[data-e2e=invite-only]")).toContain("by invitation")
   })
 })
 

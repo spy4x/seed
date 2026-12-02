@@ -200,14 +200,16 @@ describe("notifications store", () => {
   })
 
   it("keeps the list and says the server cannot be reached when the next page fails offline", async () => {
+    const entries = new Map<string, { value: unknown; savedAt: number }>()
+    const first = { notifications: [row(2)], nextCursor: "c", unreadCount: 1 }
     const store = createNotificationsStore(
       dependencies({
         list: ({ cursor }) =>
           cursor === null
-            ? Promise.resolve({ notifications: [row(2)], nextCursor: "c", unreadCount: 1 })
+            ? Promise.resolve(first)
             : Promise.reject(new TypeError("Failed to fetch")),
       }),
-      memoryReads(),
+      memoryReads(() => 0, entries),
     )
     await store.open()
 
@@ -215,6 +217,50 @@ describe("notifications store", () => {
 
     expect(store.notifications.value.map((n) => n.id)).toEqual(["2"])
     expect(store.error.value).toBe("Can't reach the server. Try again.")
+    expect(entries.get(`notifications:`)?.value).toEqual(first)
+  })
+
+  it("says why the next page was refused and keeps the first page's copy", async () => {
+    const entries = new Map<string, { value: unknown; savedAt: number }>()
+    const first = { notifications: [row(2)], nextCursor: "c", unreadCount: 1 }
+    const store = createNotificationsStore(
+      dependencies({
+        list: ({ cursor }) =>
+          cursor === null
+            ? Promise.resolve(first)
+            : Promise.reject(new ReadRefused("Session expired", 401, "UNAUTHORIZED")),
+      }),
+      memoryReads(() => 0, entries),
+    )
+    await store.open()
+
+    await store.loadMore()
+
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["2"])
+    expect(store.error.value).toBe("Session expired")
+    expect(entries.get(`notifications:`)?.value).toEqual(first)
+  })
+
+  it("saves the first page on the device and reads a later page without saving it", async () => {
+    const entries = new Map<string, { value: unknown; savedAt: number }>()
+    const store = createNotificationsStore(
+      dependencies({
+        list: ({ cursor }) =>
+          Promise.resolve(
+            cursor === null
+              ? { notifications: [row(2)], nextCursor: "c1", unreadCount: 2 }
+              : { notifications: [row(1)], nextCursor: null, unreadCount: 2 },
+          ),
+      }),
+      memoryReads(() => 0, entries),
+    )
+    await store.open()
+    expect([...entries.keys()]).toEqual([`notifications:`])
+
+    await store.loadMore()
+
+    expect(store.notifications.value.map((n) => n.id)).toEqual(["2", "1"])
+    expect([...entries.keys()]).toEqual([`notifications:`])
   })
 
   it("puts the notifications back and says the server cannot be reached when marking fails offline", async () => {

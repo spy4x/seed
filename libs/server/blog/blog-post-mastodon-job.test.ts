@@ -1,7 +1,12 @@
 import { expect } from "@std/expect"
 import { afterEach, describe, it } from "@std/testing/bdd"
 import type { AutoPostContext } from "./auto-post.ts"
-import { mastodonServer, readMastodonPoster } from "./blog-post-mastodon-job.ts"
+import {
+  type MastodonPostClient,
+  mastodonPoster,
+  mastodonServer,
+  readMastodonPoster,
+} from "./blog-post-mastodon-job.ts"
 
 const TOKEN = `secret-masto-token-0123456789`
 const ENV: Record<string, string> = {
@@ -68,12 +73,23 @@ describe(`the Mastodon poster`, () => {
   })
 
   it(`posts to MASTODON_INSTANCE_URL for a channel on that server`, async () => {
-    const seen = recordRequests()
+    // The real client first checks in DNS that the instance is public, so a recording client
+    // stands in for it here.
+    const seen: string[] = []
+    const client: MastodonPostClient = {
+      post: (input) => {
+        seen.push(input.instanceUrl)
+        return Promise.resolve({
+          success: true,
+          output: { url: `https://mastodon.social/@seed/1` },
+        })
+      },
+    }
+    const server = mastodonServer(ENV.MASTODON_INSTANCE_URL)!
 
-    await readMastodonPoster(env)!.post(contextOn(`@seed@Mastodon.Social`))
+    await mastodonPoster(client, TOKEN, server).post(contextOn(`@seed@Mastodon.Social`))
 
-    expect(seen).toHaveLength(1)
-    expect(new URL(seen[0]).origin).toBe(`https://mastodon.social`)
+    expect(seen).toEqual([`https://mastodon.social`])
   })
 
   it(`is off without MASTODON_INSTANCE_URL, or with one that is not https`, () => {

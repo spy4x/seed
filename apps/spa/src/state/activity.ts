@@ -51,9 +51,9 @@ export function createActivityStore(
         events.value = page.events
         nextCursor.value = page.nextCursor
       }
-      // The device keeps each page the person opened; the first one shows while the server is asked.
+      // The device keeps only the first page; it shows while the server is asked.
       const { value: page } = await device.through(
-        READ_KEYS.activity(id, null),
+        READ_KEYS.activity(id),
         () => dependencies.list({ groupId: id, cursor: null }),
         (copy) => {
           if (read !== reads) return false
@@ -83,10 +83,8 @@ export function createActivityStore(
     loadingMore.value = true
     error.value = null
     try {
-      const { value: page } = await device.through(
-        READ_KEYS.activity(id, cursor),
-        () => dependencies.list({ groupId: id, cursor }),
-      )
+      // A later page is read live: a copy per cursor would pile up on the device.
+      const page = await dependencies.list({ groupId: id, cursor })
       if (read !== reads) return
       const known = new Set(events.value.map((event) => event.id))
       events.value = [...events.value, ...page.events.filter((event) => !known.has(event.id))]

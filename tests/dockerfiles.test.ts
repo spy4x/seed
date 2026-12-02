@@ -1,6 +1,10 @@
 /// <reference lib="deno.ns" />
 /**
- * Holds every Dockerfile of the repository to two rules.
+ * Holds every Dockerfile of the repository to its rules.
+ *
+ * Every Deno image starts from the base image: an `ARG BASE_IMAGE` and a `FROM ${BASE_IMAGE}`. The
+ * Node and Bun images and the few that start from another public image are listed by name, so a
+ * new Dockerfile either uses the base image or joins a list on purpose.
  *
  * Every `FROM` names the registry its image comes from (`docker.io/denoland/deno:…`). A short name
  * such as `denoland/deno` is looked up in whatever registries the builder is set up to search, so
@@ -22,6 +26,7 @@
  * These tests read the Dockerfiles and pin those lines; they do not run them.
  */
 
+import { namesRegistry } from "./image-registry.ts"
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 
@@ -86,9 +91,9 @@ export function imagesWithoutRegistry(dockerfile: string): string[] {
     const from = /^FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?/i.exec(line)
     if (!from) continue
     const image = expand(from[1], defaults)
-    const host = image.includes("/") ? image.split("/")[0] : ""
-    const named = /[.:]/.test(host) && !host.includes("$") || host === "localhost"
-    if (!named && image !== "scratch" && !stages.has(image.toLowerCase())) short.push(from[1])
+    if (!namesRegistry(image) && image !== "scratch" && !stages.has(image.toLowerCase())) {
+      short.push(from[1])
+    }
     if (from[2]) stages.add(from[2].toLowerCase())
   }
   return short
@@ -176,11 +181,27 @@ Deno.test("the Node and Bun images fetch esbuild in three attempts between the i
   }
 })
 
-Deno.test("the website's production image fetches esbuild in three attempts right before its build", async () => {
+Deno.test("the website's production image fetches esbuild in three attempts right before its build, and keeps no bundle", async () => {
+  // One stage: a file the fetch leaves in /tmp would ship in the image.
   const lines = instructions(await read(`apps/mpa/dockerfile.prod`))
   const build = lines.findIndex((line) => /^RUN\s.*\bdeno task mpa:build\b/.test(line))
   expect(build).toBeGreaterThan(0)
-  expect(lines[build - 1]).toBe(RETRIED_ESBUILD_FETCH)
+  expect(lines[build - 1]).toBe(`${RETRIED_ESBUILD_FETCH} && rm /tmp/esbuild-fetch.js`)
+})
+
+Deno.test("every deno install of the Woodpecker pipelines tries three times, like the images", async () => {
+  const commands: string[] = []
+  for await (const entry of Deno.readDir(`${ROOT}.woodpecker`)) {
+    if (!/\.yml(\.example)?$/.test(entry.name)) continue
+    const text = await read(`.woodpecker/${entry.name}`)
+    for (const line of text.split(`\n`)) {
+      const command = /^\s*-\s+(.*\bdeno (?:install|i)\b.*)$/.exec(line)?.[1]
+      if (command) commands.push(`${entry.name}: ${command}`)
+    }
+  }
+  // ci.yml's install step, at least, must be there to be checked.
+  expect(commands.some((line) => line.startsWith(`ci.yml: `))).toBe(true)
+  expect(commands.filter((line) => !line.endsWith(`: ${RETRIED_INSTALL.slice(4)}`))).toEqual([])
 })
 
 /** The install of the base image and the Node and Bun images: a dropped download gets two more attempts. */
@@ -318,6 +339,64 @@ Deno.test("an install is unfrozen without --frozen, with --frozen=false, or besi
     "deno cache apps/healthcheck.ts",
     "deno i --allow-scripts",
   ])
+})
+
+/** The images built on the base image, which holds Deno and the installed dependencies. */
+const BASE_IMAGE_DOCKERFILES = [
+  `apps/admin/dockerfile.dev`,
+  `apps/admin/dockerfile.prod`,
+  `apps/api/dockerfile`,
+  `apps/mpa/dockerfile.prod`,
+  `apps/spa/dockerfile.dev`,
+  `apps/spa/dockerfile.prod`,
+]
+
+/** The images that start from a public image instead: the base image itself, Postgres, CI's. */
+const PUBLIC_BASE_DOCKERFILES = [
+  `Dockerfile.base`,
+  `infra/backup/Dockerfile`,
+  `infra/ci/playwright.dockerfile`,
+  `infra/postgres/Dockerfile`,
+]
+
+/**
+ * Whether a Dockerfile starts from the base image: an `ARG BASE_IMAGE` with a default, then a
+ * `FROM ${BASE_IMAGE}`, with or without a stage name. An `ARG` after the `FROM` would not reach it.
+ */
+export function usesBaseImage(dockerfile: string): boolean {
+  const lines = instructions(dockerfile)
+  const arg = lines.findIndex((line) => /^ARG\s+BASE_IMAGE=\S+$/i.test(line))
+  const from = lines.findIndex((line) =>
+    /^FROM\s+(?:--\S+\s+)*\$\{BASE_IMAGE\}(?:\s+AS\s+\S+)?$/i.test(line)
+  )
+  return arg !== -1 && arg < from
+}
+
+Deno.test("every Deno image starts from the base image, and every other Dockerfile is listed", async () => {
+  // A new Dockerfile must either use the base image or join a list on purpose.
+  expect(await dockerfiles()).toEqual([
+    ...BASE_IMAGE_DOCKERFILES,
+    ...NODE_BUN_DOCKERFILES,
+    ...WEBSITE_NODE_BUN_DOCKERFILES,
+    ...PUBLIC_BASE_DOCKERFILES,
+  ].sort())
+  const without: string[] = []
+  for (const path of BASE_IMAGE_DOCKERFILES) {
+    if (!usesBaseImage(await read(path))) without.push(path)
+  }
+  expect(without).toEqual([])
+})
+
+Deno.test("a Dockerfile uses the base image only with its ARG before a FROM ${BASE_IMAGE}", () => {
+  const arg = `ARG BASE_IMAGE=localhost/app/deno-base:2`
+  expect([
+    `${arg}\nFROM \${BASE_IMAGE}`,
+    `${arg}\nFROM \${BASE_IMAGE} AS build\nFROM docker.io/nginxinc/nginx-unprivileged`,
+    `FROM \${BASE_IMAGE}`,
+    `${arg}\nFROM docker.io/denoland/deno:2`,
+    `FROM \${BASE_IMAGE}\n${arg}`,
+    `ARG BASE_IMAGE\nFROM \${BASE_IMAGE}`,
+  ].map(usesBaseImage)).toEqual([true, true, false, false, false, false])
 })
 
 /** The images whose nginx serves files of the build stage. */

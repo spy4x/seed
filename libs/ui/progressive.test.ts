@@ -2,7 +2,9 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import {
   afterSignIn,
+  afterSignUp,
   checkedNext,
+  invitationTokenOf,
   NOTE_PATHS,
   readNext,
   SCREEN_PATHS,
@@ -42,5 +44,33 @@ describe("the next page of a sign-in", () => {
   it("goes to next after sign-in, or to the app's home without one", () => {
     expect(afterSignIn("/notes/abc")).toBe("/notes/abc")
     expect(afterSignIn(null)).toBe(SCREEN_PATHS.home)
+  })
+})
+
+describe("the page a finished sign-up opens", () => {
+  it("is the app's home after an invitation link on an invite-only server, which joined its group", () => {
+    expect(afterSignUp("/invite/abc", true)).toBe(SCREEN_PATHS.home)
+  })
+
+  it("is next otherwise, so an open server's invitation page asks to accept", () => {
+    expect(afterSignUp("/invite/abc", false)).toBe("/invite/abc")
+    expect(afterSignUp("/notes/abc", true)).toBe("/notes/abc")
+    expect(afterSignUp(null, true)).toBe(SCREEN_PATHS.home)
+  })
+})
+
+describe("the invitation token of a sign-up's next page", () => {
+  it("is the token of an invitation's page, decoded, without a query or a hash", () => {
+    expect(invitationTokenOf("/invite/abc_DEF-123")).toBe("abc_DEF-123")
+    expect(invitationTokenOf("/invite/a%2Bb?x=1#top")).toBe("a+b")
+    expect(invitationTokenOf("/invite/abc/more")).toBe("abc")
+  })
+
+  it("is nothing without next, for another page, an empty token or a broken escape", () => {
+    expect(invitationTokenOf(null)).toBe(null)
+    expect(invitationTokenOf("/notes")).toBe(null)
+    expect(invitationTokenOf("/invitations/abc")).toBe(null)
+    expect(invitationTokenOf("/invite/")).toBe(null)
+    expect(invitationTokenOf("/invite/%E0%A4%A")).toBe(null)
   })
 })

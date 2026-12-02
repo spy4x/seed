@@ -1,9 +1,11 @@
 /**
  * The pure parts of `deno task video:cut` (docs/video.md): the command line, whisper.cpp's word
  * times, silence cuts, the edit list and its validation, Claude's reply, caption cues, ffmpeg's
- * filter graphs and loudness filters, the Kdenlive project and the packaging drafts. Nothing here
- * runs a process or touches a file; `video-cut.ts` does the I/O.
+ * filter graphs and loudness filters, the Short's layout, the thumbnail candidates, the Kdenlive
+ * project and the packaging drafts. Nothing here runs a process or touches a file; `video-cut.ts`
+ * does the I/O.
  */
+import { type } from "arktype"
 
 /** A time range in seconds. */
 export interface Range {
@@ -77,13 +79,15 @@ export interface CutArgs {
   recording: string
   slug: string
   out?: string
+  /** A layout file: where the screen and the face are in the recording (docs/video.md). */
+  layout?: string
   claude: boolean
   denoise: boolean
   minSilence: number
 }
 
 export const USAGE =
-  `Usage: deno task video:cut <recording> <slug> [--out <dir>] [--no-claude] [--denoise] [--min-silence ${DEFAULT_MIN_SILENCE_SECONDS}]`
+  `Usage: deno task video:cut <recording> <slug> [--out <dir>] [--layout <file>] [--no-claude] [--denoise] [--min-silence ${DEFAULT_MIN_SILENCE_SECONDS}]`
 
 /** A slug names the cut's files and its Kdenlive project, so it may not point anywhere else. */
 export function assertSlug(slug: string): void {
@@ -108,6 +112,10 @@ export function parseArgs(args: string[]): CutArgs {
       const value = args[++i]
       if (!value) throw new Error(`--out needs a directory.\n${USAGE}`)
       parsed.out = value
+    } else if (arg === `--layout`) {
+      const value = args[++i]
+      if (!value) throw new Error(`--layout needs a file.\n${USAGE}`)
+      parsed.layout = value
     } else if (arg === `--min-silence`) {
       const value = Number(args[++i])
       if (!(value >= 0.3)) {
@@ -158,6 +166,64 @@ export function parseProbe(json: string, path: string): MediaInfo {
     fpsDen: den || 1,
     hasAudio: streams.some((s) => s.codec_type === `audio`),
   }
+}
+
+/** A rectangle of the recording, in source pixels. */
+export interface Rect {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+/** Where the screen and the face are in the recording; the stacked Short is cut from them. */
+export interface Layout {
+  screen: Rect
+  face: Rect
+}
+
+/** A layout file is a few hundred bytes; a bigger one is not a layout. */
+export const MAX_LAYOUT_CHARS = 64 * 1024
+
+const rect = type({
+  "+": `reject`,
+  x: `number.integer >= 0`,
+  y: `number.integer >= 0`,
+  width: `number.integer > 0`,
+  height: `number.integer > 0`,
+})
+const layoutShape = type({ "+": `reject`, screen: rect, face: rect })
+
+/**
+ * Reads a layout file's text for a `width` x `height` recording. Throws, naming the file and the
+ * rectangle, when it is too big, not JSON, has a missing, unknown or non-integer key, a size that
+ * is not positive, or a rectangle that reaches outside the recording.
+ */
+export function parseLayout(text: string, path: string, width: number, height: number): Layout {
+  if (text.length > MAX_LAYOUT_CHARS) {
+    throw new Error(
+      `The layout "${path}" is ${text.length} characters, over the ${MAX_LAYOUT_CHARS} limit.`,
+    )
+  }
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch (error) {
+    throw new Error(`The layout "${path}" is not valid JSON: ${(error as Error).message}`)
+  }
+  const layout = layoutShape(raw)
+  if (layout instanceof type.errors) {
+    throw new Error(`The layout "${path}" is not valid: ${layout.summary}`)
+  }
+  for (const name of [`screen`, `face`] as const) {
+    const r = layout[name]
+    if (r.x + r.width > width || r.y + r.height > height) {
+      throw new Error(
+        `The layout "${path}": the ${name} rectangle (${r.width}x${r.height} at ${r.x},${r.y}) does not lie inside the ${width}x${height} recording.`,
+      )
+    }
+  }
+  return layout
 }
 
 interface WhisperToken {
@@ -288,6 +354,207 @@ export function keepRanges(cuts: Range[], from: number, to: number): Range[] {
   }
   if (to - at > EPSILON) keeps.push({ start: ms(at), end: ms(to) })
   return keeps
+}
+
+/** Kept ranges shorter than this are dropped: a one-frame sliver adds nothing. */
+export const MIN_KEEP_SECONDS = 0.1
+/** The audio energy is measured in frames this long: 160 samples at 16 kHz. */
+export const ENERGY_FRAME_SECONDS = 0.01
+/**
+ * ffmpeg writes about 82 characters per 10 ms frame, so about 30 MB an hour; this cap is a bit
+ * over two hours of recording. A larger file is not read, and the cuts snap to word times alone.
+ */
+export const MAX_ENERGY_CHARS = 64 * 1024 * 1024
+/** A cut point moves at most this far inside the gap, so the 0.2 s kept around a silence stays. */
+export const SNAP_RADIUS_SECONDS = 0.1
+/** Each side of every kept range fades in and out over this long, so a joint never clicks. */
+export const FADE_SECONDS = 0.02
+
+/** The audio's loudness per frame: start times (s) and RMS levels (dBFS, -Infinity silent). */
+export interface Energy {
+  times: Float64Array
+  levels: Float64Array
+}
+
+/**
+ * The `-af` filter that writes one RMS level per 10 ms frame of 16 kHz mono audio to `file`. It
+ * resamples itself: `-ar` would resample after the filter, and 160 samples of 48 kHz are 3.3 ms.
+ */
+export function energyFilter(file: string): string {
+  return `aresample=16000,aformat=channel_layouts=mono,asetnsamples=n=160:p=0,` +
+    `astats=metadata=1:reset=1,ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:file=${file}`
+}
+
+/** ffmpeg arguments that measure the energy of `input`'s audio into `file`, in the cwd. */
+export function energyArgs(input: string, file: string): string[] {
+  return [`-i`, input, `-vn`, `-af`, energyFilter(file), `-f`, `null`, `-`]
+}
+
+/**
+ * Reads the file `energyFilter` writes: pairs of lines `frame:40 pts:6400 pts_time:0.4` and
+ * `lavfi.astats.Overall.RMS_level=-inf`. `-inf` is silence; a pair whose level is not a number is
+ * skipped. Throws when the text is over `MAX_ENERGY_CHARS`.
+ */
+export function parseEnergy(text: string): Energy {
+  if (text.length > MAX_ENERGY_CHARS) {
+    throw new Error(
+      `The energy file is ${text.length} characters, over the ${MAX_ENERGY_CHARS} limit.`,
+    )
+  }
+  const times: number[] = []
+  const levels: number[] = []
+  const pair = /pts_time:(\S+)\s*\r?\n\s*lavfi\.astats\.Overall\.RMS_level=(\S+)/g
+  for (const [, time, level] of text.matchAll(pair)) {
+    const t = Number(time)
+    const l = level === `-inf` ? -Infinity : Number(level)
+    if (isFinite(t) && !isNaN(l)) {
+      times.push(t)
+      levels.push(l)
+    }
+  }
+  return { times: Float64Array.from(times), levels: Float64Array.from(levels) }
+}
+
+/**
+ * Where a cut at `b` should land. Its gap is the one between the words around `b`, or, when `b` is
+ * inside a word, the one at that word's nearer edge (the anchor). With energy data: the middle of
+ * the quietest whole frame within `SNAP_RADIUS_SECONDS` of the anchor and not past the middle of
+ * either word around the gap, since whisper's word times can be tens of ms off and touch in
+ * connected speech; on a tie, a frame inside the gap wins, then the one nearest `b`. Without energy
+ * data, or when no whole frame fits: the middle of the gap within the radius, or the touching
+ * point when the words touch. `words` are in time order.
+ */
+export function snapBoundary(
+  b: number,
+  words: Word[],
+  energy: Energy | undefined,
+  mediaSeconds: number,
+): number {
+  // `i` words start before `b`.
+  let low = 0
+  let high = words.length
+  while (low < high) {
+    const mid = (low + high) >> 1
+    if (words[mid].start < b) low = mid + 1
+    else high = mid
+  }
+  const i = low
+  const inside = words[i - 1] && words[i - 1].end > b ? words[i - 1] : undefined
+  // The words before and after the gap; `anchor` is the cut, or the edge of the word it is in.
+  let [before, after] = [words[i - 1], words[i]]
+  let anchor = b
+  if (inside && b - inside.start <= inside.end - b) {
+    ;[before, after] = [words[i - 2], inside]
+    anchor = inside.start
+  } else if (inside) anchor = inside.end
+  const lo = before?.end ?? 0
+  const hi = after?.start ?? mediaSeconds
+  const byWords = hi - lo <= EPSILON ? ms(anchor) : ms(
+    (Math.max(lo, anchor - SNAP_RADIUS_SECONDS) + Math.min(hi, anchor + SNAP_RADIUS_SECONDS)) / 2,
+  )
+  if (!energy) return byWords
+  const from = Math.max(before ? (before.start + before.end) / 2 : 0, anchor - SNAP_RADIUS_SECONDS)
+  const to = Math.min(
+    after ? (after.start + after.end) / 2 : mediaSeconds,
+    anchor + SNAP_RADIUS_SECONDS,
+  )
+  const { times, levels } = energy
+  low = 0
+  high = times.length
+  while (low < high) {
+    const mid = (low + high) >> 1
+    if (times[mid] < from - EPSILON) low = mid + 1
+    else high = mid
+  }
+  /** Ranks a frame: quieter first, then inside the gap, then nearer `b`. */
+  const rank = (f: number) => [
+    levels[f],
+    times[f] >= lo - EPSILON && times[f] + ENERGY_FRAME_SECONDS <= hi + EPSILON ? 0 : 1,
+    Math.abs(times[f] + ENERGY_FRAME_SECONDS / 2 - b),
+  ]
+  let best = -1
+  let bestRank: number[] = []
+  for (let f = low; f < times.length && times[f] + ENERGY_FRAME_SECONDS <= to + EPSILON; f++) {
+    const r = rank(f)
+    const k = r.findIndex((value, n) => value !== bestRank[n])
+    if (best < 0 || (k >= 0 && r[k] < bestRank[k])) {
+      best = f
+      bestRank = r
+    }
+  }
+  return best < 0 ? byWords : ms(times[best] + ENERGY_FRAME_SECONDS / 2)
+}
+
+/**
+ * The kept ranges with every boundary except the media's start and end moved by `snapBoundary`,
+ * re-merged where two met or crossed, without ranges shorter than `MIN_KEEP_SECONDS`.
+ */
+export function snapKeeps(
+  keeps: Range[],
+  words: Word[],
+  energy: Energy | undefined,
+  mediaSeconds: number,
+): Range[] {
+  const snap = (t: number) =>
+    t <= EPSILON || t >= mediaSeconds - EPSILON ? t : snapBoundary(t, words, energy, mediaSeconds)
+  const moved = keeps.map((k) => ({ start: snap(k.start), end: snap(k.end) }))
+  return mergeRanges(moved.filter((k) => k.end > k.start))
+    .filter((k) => k.end - k.start >= MIN_KEEP_SECONDS)
+}
+
+/** Neighbouring segments whose words mostly match: probably a sentence said again. */
+export interface RetakeCandidate {
+  first: Segment
+  second: Segment
+  /** Words in common, in order, as a share of the shorter segment's words. */
+  similarity: number
+}
+
+/** Words compared per segment; longer segments are compared on their first words only. */
+export const RETAKE_MAX_WORDS = 100
+const RETAKE_MIN_WORDS = 3
+const RETAKE_MIN_SIMILARITY = 0.6
+/** Each segment is compared with this many segments after it. */
+const RETAKE_REACH = 2
+
+const retakeWords = (text: string) =>
+  text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ``).split(/\s+/).filter(Boolean)
+    .slice(0, RETAKE_MAX_WORDS)
+
+/** The length of the longest common subsequence of two word lists, in one row of memory. */
+function commonWords(a: string[], b: string[]): number {
+  const row = new Array<number>(b.length + 1).fill(0)
+  for (const word of a) {
+    let diagonal = 0
+    for (let j = 1; j <= b.length; j++) {
+      const above = row[j]
+      row[j] = word === b[j - 1] ? diagonal + 1 : Math.max(row[j], row[j - 1])
+      diagonal = above
+    }
+  }
+  return row[b.length]
+}
+
+/**
+ * Pairs of segments, each with one of the next two, that share at least 60% of the shorter one's
+ * words in order (lowercased, punctuation stripped), when the shorter has three words or more. A
+ * fumbled first try that stops early is a prefix of the next and counts. At most
+ * `RETAKE_MAX_WORDS` words per segment are compared, so each pair costs at most 10,000 steps.
+ */
+export function retakeCandidates(segments: Segment[]): RetakeCandidate[] {
+  const words = segments.map((s) => retakeWords(s.text))
+  const found: RetakeCandidate[] = []
+  for (let i = 0; i < segments.length; i++) {
+    for (let j = i + 1; j <= i + RETAKE_REACH && j < segments.length; j++) {
+      const shorter = Math.min(words[i].length, words[j].length)
+      if (shorter < RETAKE_MIN_WORDS) continue
+      const similarity = commonWords(words[i], words[j]) / shorter
+      if (similarity >= RETAKE_MIN_SIMILARITY) {
+        found.push({ first: segments[i], second: segments[j], similarity })
+      }
+    }
+  }
+  return found
 }
 
 export function totalSeconds(ranges: Range[]): number {
@@ -587,12 +854,21 @@ ${events.join(`\n`)}
 
 /**
  * The request Claude answers with the edit list: a short instruction, the JSON shape to return,
- * and the transcript as numbered segments with their times.
+ * the retake candidates, and the transcript as numbered segments with their times.
  */
-export function editBrief(segments: Segment[], silences: Cut[], mediaSeconds: number): string {
-  const lines = segments.map((s) =>
-    `[${s.n}] ${s.start.toFixed(1)}–${s.end.toFixed(1)} s  ${s.text}`
-  )
+export function editBrief(
+  segments: Segment[],
+  silences: Cut[],
+  mediaSeconds: number,
+  retakes: RetakeCandidate[] = [],
+): string {
+  const at = (s: Segment) => `[${s.n}] ${s.start.toFixed(1)}–${s.end.toFixed(1)} s`
+  const lines = segments.map((s) => `${at(s)}  ${s.text}`)
+  const candidates = retakes.length === 0
+    ? `None found: no neighbouring segments share most of their words.`
+    : retakes.map((r) =>
+      `- ${at(r.first)} and ${at(r.second)}: ${Math.round(r.similarity * 100)}% of the words match`
+    ).join(`\n`)
   return `# Edit list request
 
 You edit a talking-head video, ${ms(mediaSeconds)} s long. Below is its transcript as numbered
@@ -600,8 +876,8 @@ segments with source times in seconds. The ${silences.length} long silences are 
 by a script; do not list them. Reply with one JSON object and nothing else.
 
 - \`cuts\`: ranges to remove, in time order, never overlapping. \`reason\` is \`filler\` (um, uh,
-  false starts), \`retake\` (the speaker repeats a line, cut the weaker take) or \`off-topic\`.
-  Cut on word boundaries and keep the edit conservative.
+  false starts), \`retake\` (an earlier try of a repeated sentence) or \`off-topic\`. Cut on word
+  boundaries and keep the edit conservative.
 - \`chapters\`: 3 to 8 marks, ordered; the first starts at 0; \`title\` is plain and specific.
 - \`shorts\`: exactly ${SHORT_COUNT} self-contained moment for a vertical clip. It is
   ${SHORT_MIN_SECONDS}–${SHORT_MAX_SECONDS} s long after the cuts, starts on a hook and ends on a
@@ -621,6 +897,15 @@ All times are source seconds, inside 0–${ms(mediaSeconds)}.
 }
 \`\`\`
 
+## Retake candidates
+
+The speaker records in one take and says a sentence again when it comes out wrong. Keep the last
+complete try and cut every earlier one, reason \`retake\`. The script found these neighbouring
+segments sharing most of their words; check each pair, since a repeat can also be on purpose, and
+look for retakes it missed.
+
+${candidates}
+
 ## Transcript
 
 ${lines.join(`\n`)}
@@ -629,13 +914,21 @@ ${lines.join(`\n`)}
 
 /**
  * An ffmpeg filter graph that keeps the given source ranges and joins them, ending in the labels
- * `[v]` (and `[a]` with audio). `videoTail` is appended to the video chain (crop, scale, captions).
+ * `[v]` (and `[a]` with audio). Each kept range's audio fades in and out over `FADE_SECONDS` (at
+ * most half its length), so a joint never clicks. `videoTail` is appended to the video chain
+ * (crop, scale, captions).
  */
 export function trimConcatGraph(keeps: Range[], hasAudio: boolean, videoTail = ``): string {
   const parts: string[] = []
   keeps.forEach((k, i) => {
     parts.push(`[0:v]trim=start=${k.start}:end=${k.end},setpts=PTS-STARTPTS[v${i}]`)
-    if (hasAudio) parts.push(`[0:a]atrim=start=${k.start}:end=${k.end},asetpts=PTS-STARTPTS[a${i}]`)
+    if (!hasAudio) return
+    const length = k.end - k.start
+    const fade = ms(Math.min(FADE_SECONDS, length / 2))
+    parts.push(
+      `[0:a]atrim=start=${k.start}:end=${k.end},asetpts=PTS-STARTPTS,afade=t=in:d=${fade},` +
+        `afade=t=out:st=${ms(length - fade)}:d=${fade}[a${i}]`,
+    )
   })
   const inputs = keeps.map((_, i) => hasAudio ? `[v${i}][a${i}]` : `[v${i}]`).join(``)
   parts.push(
@@ -643,6 +936,189 @@ export function trimConcatGraph(keeps: Range[], hasAudio: boolean, videoTail = `
   )
   parts.push(`[vc]${videoTail || `null`}[v]`)
   return parts.join(`;\n`)
+}
+
+export const SHORT_WIDTH = 1080
+export const SHORT_HEIGHT = 1920
+/** The Short's caption letters, in pixels of its 1080x1920 frame. */
+export const SHORT_FONT_SIZE = 64
+/** The stacked Short's band for the captions, between the screen and the face. */
+export const CAPTION_BAND = 320
+/** The stacked Short's face band is never lower than this, however tall the screen region is. */
+export const MIN_FACE_BAND = 640
+
+/** The Short's video chain after the cuts (`trimConcatGraph`'s `videoTail`) and where its captions sit. */
+export interface ShortFrame {
+  tail: string
+  /** The captions' distance from the bottom edge (`AssStyle.marginBottom`). */
+  marginBottom: number
+}
+
+const even = (n: number) => Math.max(2, Math.floor(n / 2) * 2)
+
+/** `r`'s size scaled to fit `maxWidth` x `maxHeight` with its aspect kept, in even pixels. */
+function fit(r: Rect, maxWidth: number, maxHeight: number) {
+  return maxWidth / r.width <= maxHeight / r.height
+    ? { width: maxWidth, height: even(r.height * maxWidth / r.width) }
+    : { width: even(r.width * maxHeight / r.height), height: maxHeight }
+}
+
+/**
+ * The Short's frame. Without a layout: the centre 9:16 of the recording, captions 420 px above the
+ * bottom edge, clear of the app's buttons. With one: the screen region on top, as wide as the Short
+ * (or as tall as leaves `MIN_FACE_BAND` for the face), then the captions' band, then the face
+ * region in the rest. Both regions are scaled whole with their aspect kept and padded with black,
+ * never cropped.
+ */
+export function shortFrame(layout?: Layout): ShortFrame {
+  if (!layout) {
+    return {
+      tail: `crop=floor(ih*9/16/2)*2:ih,scale=${SHORT_WIDTH}:${SHORT_HEIGHT},ass=short.ass`,
+      marginBottom: 420,
+    }
+  }
+  const screen = fit(layout.screen, SHORT_WIDTH, SHORT_HEIGHT - CAPTION_BAND - MIN_FACE_BAND)
+  const top = screen.height + CAPTION_BAND
+  const bottom = SHORT_HEIGHT - top
+  const face = fit(layout.face, SHORT_WIDTH, bottom)
+  const band = (r: Rect, size: { width: number; height: number }, height: number, y: string) =>
+    `crop=${r.width}:${r.height}:${r.x}:${r.y},scale=${size.width}:${size.height},setsar=1,` +
+    `pad=${SHORT_WIDTH}:${height}:(ow-iw)/2:${y}`
+  return {
+    tail: [
+      `split[screen][face]`,
+      `[screen]${band(layout.screen, screen, top, `0`)}[top]`,
+      `[face]${band(layout.face, face, bottom, `(oh-ih)/2`)}[bottom]`,
+      `[top][bottom]vstack,ass=short.ass`,
+    ].join(`;`),
+    marginBottom: bottom + Math.round((CAPTION_BAND - SHORT_FONT_SIZE) / 2),
+  }
+}
+
+export const THUMB_COUNT = 3
+export const THUMB_WIDTH = 1280
+export const THUMB_HEIGHT = 720
+/** The sharpest frame is looked for from this long after a candidate's time… */
+export const THUMB_AFTER_SECONDS = 0.5
+/** …for this long, at `THUMB_FPS` frames a second. */
+export const THUMB_WINDOW_SECONDS = 2
+const THUMB_FPS = 4
+
+/** A thumbnail candidate: a time of the cut and the text line of its text version. */
+export interface Thumb {
+  time: number
+  title: string
+}
+
+/**
+ * The thumbnail candidates' times in the cut: the first `THUMB_COUNT` chapter starts with their
+ * titles; when there are fewer, evenly spread times of the cut fill the rest, away from the
+ * chapters' windows where the cut is long enough, with `fallbackTitle`.
+ */
+export function thumbnailTimes(
+  chapters: Chapter[],
+  cutSeconds: number,
+  fallbackTitle: string,
+): Thumb[] {
+  const thumbs: Thumb[] = []
+  const near = (t: number, reach: number) => thumbs.some((p) => Math.abs(p.time - t) < reach)
+  for (const c of chapters) {
+    if (thumbs.length < THUMB_COUNT && !near(c.start, EPSILON)) {
+      thumbs.push({ time: c.start, title: c.title })
+    }
+  }
+  const spread = Array.from(
+    { length: THUMB_COUNT },
+    (_, k) => ms(cutSeconds * (k + 1) / (THUMB_COUNT + 1)),
+  )
+  for (const reach of [THUMB_AFTER_SECONDS + THUMB_WINDOW_SECONDS, 0]) {
+    for (const time of spread) {
+      if (thumbs.length < THUMB_COUNT && (reach === 0 || !near(time, reach))) {
+        thumbs.push({ time, title: fallbackTitle })
+      }
+    }
+  }
+  return thumbs.sort((a, b) => a.time - b.time)
+}
+
+/** The range after `time` where its sharpest frame is looked for, inside the cut's length. */
+export function thumbWindow(time: number, cutSeconds: number): Range {
+  const end = ms(Math.min(time + THUMB_AFTER_SECONDS + THUMB_WINDOW_SECONDS, cutSeconds))
+  return {
+    start: ms(Math.max(0, Math.min(time + THUMB_AFTER_SECONDS, end - THUMB_WINDOW_SECONDS))),
+    end,
+  }
+}
+
+/** ffmpeg arguments that write `blurdetect`'s value of each sampled frame of `window` to `file`. */
+export function blurArgs(input: string, window: Range, file: string): string[] {
+  return [
+    `-ss`,
+    `${window.start}`,
+    `-t`,
+    `${ms(window.end - window.start)}`,
+    `-i`,
+    input,
+    `-an`,
+    `-vf`,
+    `fps=${THUMB_FPS},blurdetect,metadata=print:file=${file}`,
+    `-f`,
+    `null`,
+    `-`,
+  ]
+}
+
+/**
+ * The time of the sharpest frame (the lowest `lavfi.blur`) in `blurArgs`' file, whose times count
+ * from `start`. A frame with no number (a flat picture prints `-nan`) is skipped; with none left
+ * it is `start`.
+ */
+export function sharpestTime(text: string, start: number): number {
+  let best = { time: start, blur: Infinity }
+  let time = 0
+  for (const line of text.split(`\n`)) {
+    const at = line.match(/pts_time:(\S+)/)
+    if (at) time = Number(at[1])
+    const blur = Number(line.match(/^lavfi\.blur=(\S+)/)?.[1])
+    if (blur < best.blur && Number.isFinite(time)) best = { time: ms(start + time), blur }
+  }
+  return best.time
+}
+
+/** The text version's caption: the line across the lower part of the 1280x720 frame. */
+export function thumbAss(title: string): string {
+  return toAss([{ start: 0, end: 60, text: title }], {
+    width: THUMB_WIDTH,
+    height: THUMB_HEIGHT,
+    fontSize: 72,
+    marginBottom: 56,
+    marginSide: 64,
+  })
+}
+
+/**
+ * ffmpeg arguments that write the frame of `input` at `time` as `thumb-<n>.jpg` and, with
+ * `thumb-<n>.ass` burned in, `thumb-<n>-text.jpg`: the whole frame scaled to fit 1280x720 and
+ * padded, never cropped, so the face in a screen-and-face recording stays in.
+ */
+export function thumbArgs(input: string, time: number, n: number): string[] {
+  const graph = `[0:v]scale=${THUMB_WIDTH}:${THUMB_HEIGHT}:force_original_aspect_ratio=decrease,` +
+    `pad=${THUMB_WIDTH}:${THUMB_HEIGHT}:(ow-iw)/2:(oh-ih)/2,setsar=1,split[plain][t];` +
+    `[t]ass=thumb-${n}.ass[text]`
+  const image = (
+    label: string,
+    file: string,
+  ) => [`-map`, label, `-frames:v`, `1`, `-q:v`, `2`, file]
+  return [
+    `-ss`,
+    `${time}`,
+    `-i`,
+    input,
+    `-filter_complex`,
+    graph,
+    ...image(`[plain]`, `thumb-${n}.jpg`),
+    ...image(`[text]`, `thumb-${n}-text.jpg`),
+  ]
 }
 
 /**

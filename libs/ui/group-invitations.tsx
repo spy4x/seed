@@ -53,10 +53,17 @@ export interface InvitationRow {
 /** What the creator has chosen in the create form. Field names match the API's create body. */
 export interface InvitationDraft {
   role: GroupRole
-  expiresInDays: number
-  maxUses: number
+  /** `null` while the person has cleared the field, so it shows empty rather than `0`. */
+  expiresInDays: number | null
+  /** `null` while the person has cleared the field, so it shows empty rather than `0`. */
+  maxUses: number | null
   email: string
   sendEmail: boolean
+}
+
+/** A number field's value: `null` when it is empty, since `Number("")` is `0`. */
+function numberOrNull(value: string): number | null {
+  return value === `` ? null : Number(value)
 }
 
 /** The create form's starting values: an editor, seven days, one use, no address, no mail. */
@@ -249,8 +256,8 @@ export function InviteForm(
               data-e2e="invitation-days"
               min={1}
               max={INVITATION_MAX_DAYS}
-              value={String(draft.expiresInDays)}
-              onInput={(e) => change({ expiresInDays: Number(e.currentTarget.value) })}
+              value={draft.expiresInDays === null ? `` : String(draft.expiresInDays)}
+              onInput={(e) => change({ expiresInDays: numberOrNull(e.currentTarget.value) })}
               required
             />
           </Field>
@@ -261,8 +268,8 @@ export function InviteForm(
               data-e2e="invitation-uses"
               min={1}
               max={INVITATION_MAX_USES}
-              value={String(draft.maxUses)}
-              onInput={(e) => change({ maxUses: Number(e.currentTarget.value) })}
+              value={draft.maxUses === null ? `` : String(draft.maxUses)}
+              onInput={(e) => change({ maxUses: numberOrNull(e.currentTarget.value) })}
               required
             />
           </Field>

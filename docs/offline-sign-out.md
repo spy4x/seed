@@ -72,10 +72,15 @@ person out, such as after a provider sign-in's redirect.
 
 ## Signing out with no network
 
-The page signs out at once and records `auth:sign-out-owed` in `localStorage`. The app sends the
-sign-out first thing at the next start, and when the browser comes back online. The flag clears
-only when the server answers with success, or when someone signs in. Until then, the server's
-session stays valid.
+The page signs out at once and records `auth:sign-out-owed` in `localStorage`, naming the user who
+signed out (`{"userId":5}`). The app sends the sign-out first thing at the next start, and when the
+browser comes back online, naming that user in `X-Realtime-User`. The flag clears when the server
+answers with success, or when someone signs in. Until then, the server's session stays valid.
+
+When someone else signed in since, such as through a provider sign-in's redirect, the server
+refuses the sign-out with 401 (`requireBoundUser`) and ends nothing. The app drops the owed
+sign-out and that person's start goes on. A sign-out made during the second-factor step names
+nobody (`"1"`, the form pages before this change wrote) and is sent as before, with no user named.
 
 ## Signing out with unsent changes
 

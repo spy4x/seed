@@ -5,8 +5,12 @@ services:
       timeout: 5s
       retries: 5
 
+  # The services below write into the bind-mounted checkout (Vite's cache, `deno --watch`), so they
+  # run as the host's user: as root under Docker, they left files that `git worktree remove` could
+  # not delete. `DEV_USER` is that user, 1000:1000 by default, the images' own user; rootless Podman
+  # maps its root to the host's user, so it needs `DEV_USER=0:0` (docs/local-stack.md).
   api:
-    user: "0:0"  # Run as root in dev mode for Podman compatibility
+    user: "${DEV_USER:-1000:1000}"
     # `deno run --watch` keeps waiting for a file change after the API stops on SIGTERM, so
     # `docker stop` would kill it after the grace period. On SIGINT the watcher exits with it.
     stop_signal: SIGINT
@@ -23,12 +27,12 @@ services:
       - proxy
 
   migrate:
-    user: "0:0"  # Run as root in dev mode for Podman compatibility, like the api
+    user: "${DEV_USER:-1000:1000}"
     security_opt:
       - label=disable
 
   worker:
-    user: "0:0"  # Run as root in dev mode for Podman compatibility, like the api
+    user: "${DEV_USER:-1000:1000}"
     # Restarts on a code change, as `deno task api:dev` does for the API, and stops on SIGINT for
     # the same reason as the API.
     stop_signal: SIGINT
@@ -37,7 +41,7 @@ services:
       - label=disable
 
   spa:
-    user: "0:0"  # Run as root in dev mode for Podman compatibility
+    user: "${DEV_USER:-1000:1000}"
     environment:
       - VITE_ENV=dev
       # The port apps/healthcheck.ts probes: Vite's.
@@ -67,7 +71,7 @@ services:
   # Only with COMPOSE_PROFILES=admin: the admin app's Vite dev server on ADMIN_DOMAIN, from the
   # mounted source as the SPA's is.
   admin:
-    user: "0:0"  # Run as root in dev mode for Podman compatibility
+    user: "${DEV_USER:-1000:1000}"
     environment:
       - VITE_ENV=dev
       # The port apps/healthcheck.ts probes: Vite's.
@@ -97,6 +101,11 @@ services:
       test:
         [ 'CMD', 'deno', 'run', '--allow-net=127.0.0.1', '--allow-env=HEALTHCHECK_PORT,PORT', 'apps/healthcheck.ts' ]
       interval: 3s
+
+  # Runs as DEV_USER, like the services above, so its files in `.volumes` stay the host user's.
+  # Without CAP_DAC_OVERRIDE (cap_drop) Garage's root could not read files it does not own.
+  garage:
+    user: "${DEV_USER:-1000:1000}"
 
 networks:
   proxy:

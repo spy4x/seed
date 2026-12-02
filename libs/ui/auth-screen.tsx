@@ -142,6 +142,13 @@ export interface AuthScreenProps {
    */
   guest?: boolean
   /**
+   * Only invited people may sign up on this server (`SIGN_UP=invite`). Without an invitation in
+   * `next`, sign-in drops "Create an account" for a line saying so, and sign-up draws that line
+   * with the way back to sign-in instead of a form that could only fail. With one, both screens
+   * stay as they are. "Try it now" never shows. Left out: sign-up is open.
+   */
+  inviteOnly?: boolean
+  /**
    * The browser offers passkeys in the login field's autofill: the field gets the `webauthn`
    * token, and the app runs the request that waits for a pick.
    */
@@ -317,7 +324,8 @@ export function AuthScreen(
     onPasskey,
     passkeyBusy = false,
     passkeyAutofill = false,
-    guest = false,
+    guest: guestOn = false,
+    inviteOnly = false,
     onEmailLink,
     linkBusy = false,
     defaultLogin,
@@ -325,6 +333,10 @@ export function AuthScreen(
 ): JSX.Element {
   const t = useAppText()
   const invited = screen !== "one-time-code" && isInvitationPath(next)
+  // The API refuses a guest whenever sign-up needs an invitation.
+  const guest = guestOn && !inviteOnly
+  // Sign-up that would only be refused: the screens hide it and say why.
+  const closed = inviteOnly && !invited
   const copy = invited ? { ...COPY[screen], ...INVITED_COPY[screen as AuthMode] } : COPY[screen]
   // What the login field holds, as typed: the link button sends it.
   const login = useRef(defaultLogin ?? "")
@@ -365,10 +377,30 @@ export function AuthScreen(
     />
   )
   const after = screen === "sign-in"
-    ? linkTo(SCREEN_PATHS.signUp, `AuthScreen.newHere`)
+    ? (closed
+      ? <span data-e2e="invite-only">{t.t(`AuthScreen.inviteOnly`)}</span>
+      : linkTo(SCREEN_PATHS.signUp, `AuthScreen.newHere`))
     : screen === "sign-up"
     ? linkTo(SCREEN_PATHS.signIn, `AuthScreen.haveAccount`)
     : linkTo(SCREEN_PATHS.signIn, `AuthScreen.lostDevice`)
+
+  if (screen === "sign-up" && closed) {
+    // No form and no provider: an account made here, or at a provider, would only be refused.
+    return (
+      <div class="flex w-full flex-col gap-6">
+        {demo && <Notice live={false} data-e2e="demo-notice">{t.t(DEMO_NOTE)}</Notice>}
+        <AuthCard
+          title={t.t(`AuthScreen.inviteOnlyTitle`)}
+          description={<span data-e2e="invite-only">{t.t(`AuthScreen.inviteOnly`)}</span>}
+          e2e="invite-only-sign-up"
+        >
+          <Button href={withNext(SCREEN_PATHS.signIn, next)} navigate={navigate} class="w-full">
+            {t.t(`AuthScreen.signIn`)}
+          </Button>
+        </AuthCard>
+      </div>
+    )
+  }
 
   // A passkey signs in to an account that exists: sign-up offers none.
   const passkeyButton = screen === "sign-in" && onPasskey !== undefined
