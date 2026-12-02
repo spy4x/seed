@@ -207,10 +207,15 @@ export async function chooseEngine(
   return { engine, problem }
 }
 
-/** The new env file's text, set to Podman when that is the engine found. */
+/**
+ * The new env file's text, set to Podman when that is the engine found. Rootless Podman maps its
+ * root to the host's user, so the development containers then run as root (`DEV_USER=0:0`).
+ */
 export function withEngine(text: string, engine: ContainerProvider): string {
   if (engine === `docker`) return text
-  return text.replace(/^CONTAINER_PROVIDER=docker\b/m, `CONTAINER_PROVIDER=podman`)
+  return text
+    .replace(/^CONTAINER_PROVIDER=docker\b/m, `CONTAINER_PROVIDER=podman`)
+    .replace(/^DEV_USER=.*$/m, `DEV_USER=0:0`)
 }
 
 /**

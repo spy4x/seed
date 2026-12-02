@@ -111,6 +111,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 
 - [Stack](stack.md)
 - [Principles](principles.md)
+- [Built for agents, readable by people](ai-first.md): what makes a product easy for an AI agent
+  to read, change, debug and run, how Seed measures up, and the rules and checks that keep it.
 - [Runtime policy](runtime-policy.md)
 - [Decisions](decisions/): [ADR 001](decisions/001-deno-platform-template.md),
   [ADR 002](decisions/002-realtime-transport-and-sync.md),
@@ -118,7 +120,7 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [Design brief](design/brief.md): what every screen of Seed is for and how it should feel.
 - [Laying out a screen](design/ui-layout.md): how the SPA's screens place preact-components'
   primitives.
-- [Financy extraction inventory](financy-extraction-inventory.md)
+- [Pursekin extraction inventory](pursekin-extraction-inventory.md)
 - [Screenshots](screenshots/): `record.ts` re-records the README's pictures, and `admin-video.ts`
   (`deno task video:admin`) the website's admin panel video, under [its music](screenshots/MUSIC.md).
 - [Cutting a recording](video.md): `deno task video:cut` turns a talking-head recording into the

@@ -206,6 +206,33 @@ Deno.test(`share results: a good read stores a job row with unknown numbers left
   })
 })
 
+Deno.test(`share results: a Bluesky link that names the account by handle reads its numbers`, async () => {
+  await withSchema(async (sql) => {
+    const post = await livePost(sql, `handle`)
+    const id = await share(sql, post, await channel(sql, `bluesky`, `bluesky`), {
+      url: `https://bsky.app/profile/seed.bsky.social/post/3kxyz`,
+    })
+    const asked: unknown[] = []
+    await run(sql, {
+      siteUrl: null,
+      missing: {},
+      readers: {
+        bluesky: (target) => {
+          asked.push(target)
+          return Promise.resolve(ok({ reactions: 5, comments: 2 }))
+        },
+      },
+    })
+    expect(asked).toEqual([
+      { kind: `bluesky`, uri: `at://seed.bsky.social/app.bsky.feed.post/3kxyz` },
+    ])
+    const rows = await sql`
+      SELECT source, reactions, comments FROM blog_share_results WHERE share_id = ${id}
+    `
+    expect(rows).toEqual([{ source: `job`, reactions: 5, comments: 2 }])
+  })
+})
+
 Deno.test(`share results: a failed or crashing read is stored on its copy, waits a day, and the other copies are still read`, async () => {
   await withSchema(async (sql) => {
     const post = await livePost(sql, `mixed`)

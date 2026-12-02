@@ -352,7 +352,7 @@ Deno.test("the socket proxy runs with Vector's profiles, from a pinned image", a
   const all = await services()
   const proxy = all[`socket-proxy`]
   expect(proxy.profiles).toEqual(all.vector.profiles)
-  expect(proxy.image).toMatch(/^wollomatic\/socket-proxy:\d+\.\d+\.\d+$/)
+  expect(proxy.image).toMatch(/^docker\.io\/wollomatic\/socket-proxy:\d+\.\d+\.\d+$/)
 })
 
 /** The proxy's allow-list flags as `[method, pattern]`; Compose writes a dollar sign as `$$`. */

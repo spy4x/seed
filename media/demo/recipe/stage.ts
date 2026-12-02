@@ -52,9 +52,14 @@ async function resetPassword(app: string, email: string): Promise<string> {
     return response.ok ? await response.json() as { subject: string; text: string } : null
   }
   const before = (await lastMail())?.text
-  const forgot = await post(app, "/auth/password/forgot", { email: email, [HONEYPOT_FIELD_NAME]: "" })
+  const forgot = await post(app, "/auth/password/forgot", {
+    email: email,
+    [HONEYPOT_FIELD_NAME]: "",
+  })
   if (!forgot.ok) {
-    throw new Error(`the reset request answered ${forgot.status}: ${(await forgot.text()).slice(0, 300)}`)
+    throw new Error(
+      `the reset request answered ${forgot.status}: ${(await forgot.text()).slice(0, 300)}`,
+    )
   }
   await forgot.body?.cancel()
   // The reset belongs to the browser that asked, through this cookie.
@@ -125,7 +130,9 @@ async function settle(page: Page, app: string, groupId: string): Promise<void> {
     )
   }
   for (const answer of answers) {
-    if (!answer.ok()) throw new Error(`${answer.url()} answered ${answer.status()}: ${await answer.text()}`)
+    if (!answer.ok()) {
+      throw new Error(`${answer.url()} answered ${answer.status()}: ${await answer.text()}`)
+    }
   }
 }
 
@@ -139,10 +146,12 @@ export async function stage(
 ): Promise<{ app: State; admin: State }> {
   const password = await resetPassword(hosts.app, person.email)
   const states: Partial<Record<"app" | "admin", State>> = {}
-  for (const [key, base, login, secret] of [
-    ["app", hosts.app, person.email, password],
-    ["admin", hosts.admin, ADMIN_EMAIL, seedPassword],
-  ] as const) {
+  for (
+    const [key, base, login, secret] of [
+      ["app", hosts.app, person.email, password],
+      ["admin", hosts.admin, ADMIN_EMAIL, seedPassword],
+    ] as const
+  ) {
     const context = await browser.newContext({ userAgent })
     try {
       const page = await context.newPage()

@@ -162,7 +162,7 @@ function commandList(): { dt: Element; dd: Element | null }[] {
   }))
 }
 
-/** A product's own command, such as Financy's, with words in English and Russian. */
+/** A product's own command, such as Pursekin's, with words in English and Russian. */
 const PRODUCT_COMMAND: PaletteCommandRow = {
   label: `Record payment`,
   aliases: [`Record payment`, `pay`, `add expense`, `оплата`, `pay`],

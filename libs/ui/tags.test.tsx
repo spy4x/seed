@@ -416,6 +416,33 @@ describe("TagsScreen", () => {
     expect(focused()).toBe("tag-new")
   })
 
+  it("shows the tag being deleted as pending, Deleting… with its delete disabled, and the other rows as they were", async () => {
+    const remove = spy<[string]>()
+    await mount(<TagsScreen {...tagsDefaults} deleting={urgent.id} onDelete={remove.fn} />)
+    const row = find(`[data-e2e=tag-${urgent.id}]`)
+    expect(row.getAttribute("aria-busy")).toBe("true")
+    expect(find(`[data-e2e=tag-${urgent.id}] [data-e2e=tag-deleting]`).textContent).toBe(
+      "Deleting…",
+    )
+    await click(`[data-e2e=tag-${urgent.id}] [data-e2e=tag-menu]`)
+    const item = find<HTMLButtonElement>(`[data-e2e=tag-${urgent.id}] [data-e2e=tag-delete]`)
+    expect([item.disabled, item.textContent]).toEqual([true, "Deleting…"])
+    await clickOn(item)
+    expect(count("[data-e2e=tag-delete-dialog]")).toBe(0)
+
+    expect(find(`[data-e2e=tag-${home.id}]`).hasAttribute("aria-busy")).toBe(false)
+    expect(count(`[data-e2e=tag-${home.id}] [data-e2e=tag-deleting]`)).toBe(0)
+    await click(`[data-e2e=tag-${home.id}] [data-e2e=tag-menu]`)
+    expect(find<HTMLButtonElement>(`[data-e2e=tag-${home.id}] [data-e2e=tag-delete]`).disabled)
+      .toBe(false)
+  })
+
+  it("shows no row as pending when no delete is under way", async () => {
+    await mount(<TagsScreen {...tagsDefaults} />)
+    expect(count("li[aria-busy]")).toBe(0)
+    expect(count("[data-e2e=tag-deleting]")).toBe(0)
+  })
+
   it("deletes nothing when the person keeps the tag", async () => {
     const remove = spy<[string]>()
     await mount(<TagsScreen {...tagsDefaults} onDelete={remove.fn} />)

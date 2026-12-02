@@ -4,7 +4,7 @@
  * dispatches, so the buses check what it may read and do as they do for the app.
  *
  * `/notes` is the example: the five newest notes of the person's selected group, left out with the
- * notes off (`NOTES=false`). A product replaces it with its own, such as Financy's "add a
+ * notes off (`NOTES=false`). A product replaces it with its own, such as Pursekin's "add a
  * transaction".
  *
  * @module

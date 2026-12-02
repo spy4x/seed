@@ -1,5 +1,6 @@
 import { signal } from "@preact/signals"
 import { benchmarkLocalData } from "../modules.ts"
+import type { RuntimeConfig, SignUpMode } from "../runtime-config.ts"
 
 /**
  * Whether the public demo is on (docs/demo.md), from `/config.json`. `main.tsx` sets it before the
@@ -24,9 +25,20 @@ export const benchmarkPageActions = signal<{ run(): void; copy(): void } | null>
 
 /**
  * Whether "Try it now" is offered (docs/guests.md), from `/config.json`: on unless the
- * container sets `GUEST_MODE=false`. The API refuses a guest too when it is off.
+ * container sets `GUEST_MODE=false` or `SIGN_UP=invite`. The API refuses a guest too when it is off.
  */
 export const guestMode = signal(true)
+
+/**
+ * Who may make an account on this server (docs/deploy.md, "Who may sign up"), from
+ * `/config.json`'s `signUp`. Under `invite` the sign-up form shows only on an invitation link.
+ */
+export const signUpMode = signal<SignUpMode>(`open`)
+
+/** Whether guests are offered: the switch is on and sign-up is open, as the API decides. */
+export function guestsOffered(config: Pick<RuntimeConfig, `guest` | `signUp`>): boolean {
+  return config.guest !== false && config.signUp !== `invite`
+}
 
 /**
  * The public website's origin, such as `https://www.example.com`, from `/config.json`'s `site`

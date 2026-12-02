@@ -139,7 +139,7 @@ services:
 
   kv:
     container_name: ${PROJECT}-kv
-    image: valkey/valkey:8.1
+    image: docker.io/valkey/valkey:8.1
     restart: unless-stopped
     volumes:
       - ../../.volumes/kv:/data:Z
@@ -259,7 +259,7 @@ services:
   vmagent:
     container_name: ${PROJECT}-vmagent
     profiles: [telemetry, monitoring]
-    image: victoriametrics/vmagent:v1.146.0
+    image: docker.io/victoriametrics/vmagent:v1.146.0
     restart: unless-stopped
     volumes:
       - ../../infra/configs/vmagent.yml:/etc/vmagent/scrape.yml:ro,Z
@@ -297,7 +297,7 @@ services:
   socket-proxy:
     container_name: ${PROJECT}-socket-proxy
     profiles: [telemetry, monitoring]
-    image: wollomatic/socket-proxy:1.13.1
+    image: docker.io/wollomatic/socket-proxy:1.13.1
     restart: unless-stopped
     # The socket belongs to root on the host, and its group's number differs from host to host.
     # Root opens it as its owner, with every capability dropped.
@@ -341,7 +341,7 @@ services:
   vector:
     container_name: ${PROJECT}-vector
     profiles: [telemetry, monitoring]
-    image: timberio/vector:0.59.0-alpine
+    image: docker.io/timberio/vector:0.59.0-alpine
     restart: unless-stopped
     volumes:
       - ../../infra/configs/vector.yml:/etc/vector/vector.yaml:ro,Z
@@ -420,7 +420,7 @@ services:
   victoriametrics:
     container_name: ${PROJECT}-victoriametrics
     profiles: [monitoring]
-    image: victoriametrics/victoria-metrics:v1.146.0
+    image: docker.io/victoriametrics/victoria-metrics:v1.146.0
     restart: unless-stopped
     volumes:
       - ../../.volumes/victoriametrics:/storage:Z
@@ -443,7 +443,7 @@ services:
   victorialogs:
     container_name: ${PROJECT}-victorialogs
     profiles: [monitoring]
-    image: victoriametrics/victoria-logs:v1.51.0
+    image: docker.io/victoriametrics/victoria-logs:v1.51.0
     restart: unless-stopped
     volumes:
       - ../../.volumes/victorialogs:/storage:Z
@@ -466,7 +466,7 @@ services:
   vmalert:
     container_name: ${PROJECT}-vmalert
     profiles: [monitoring]
-    image: victoriametrics/vmalert:v1.146.0
+    image: docker.io/victoriametrics/vmalert:v1.146.0
     restart: unless-stopped
     volumes:
       - ../../infra/configs/alerts.yml:/etc/vmalert/alerts.yml:ro,Z
@@ -495,7 +495,7 @@ services:
   alertmanager:
     container_name: ${PROJECT}-alertmanager
     profiles: [monitoring]
-    image: prom/alertmanager:v0.34.1
+    image: docker.io/prom/alertmanager:v0.34.1
     restart: unless-stopped
     environment:
       - ALERT_NTFY_URL=${ALERT_NTFY_URL:-}
@@ -544,7 +544,7 @@ services:
   grafana:
     container_name: ${PROJECT}-grafana
     profiles: [monitoring]
-    image: grafana/grafana:13.2.3
+    image: docker.io/grafana/grafana:13.2.3
     restart: unless-stopped
     user: '0'
     volumes:
@@ -588,7 +588,7 @@ services:
   nodeexporter:
     container_name: ${PROJECT}-nodeexporter
     profiles: [host-monitoring]
-    image: prom/node-exporter:v1.12.1
+    image: docker.io/prom/node-exporter:v1.12.1
     restart: unless-stopped
     volumes:
       - /proc:/host/proc:ro
@@ -824,6 +824,30 @@ services:
     profiles:
       - donotstart
 
+  # Development only, never started by `up`: `deno task compose` runs it when ENV=dev
+  # (compose-plan.ts). After `down` it hands all of `.volumes` to `DEV_USER`: Postgres and Valkey
+  # write it as their own users, so `git worktree remove` could not delete it. Both images take
+  # their data back at their next start, as root before they drop to their own user. Before `up`
+  # it hands over only `/volumes/garage` (Garage runs as DEV_USER in development, compose.dev.yml,
+  # and an older checkout wrote that folder as root): the stack may be running, and a running
+  # Postgres cannot read files it no longer owns.
+  volumes-owner:
+    container_name: ${PROJECT}-volumes-owner
+    image: ${PROJECT}/deno-base:${DENO_VERSION}
+    profiles:
+      - donotstart
+    user: "0:0"
+    entrypoint: [ 'chown', '-R', '${DEV_USER:-1000:1000}' ]
+    command: [ '/volumes' ]
+    volumes:
+      # Read by every data service, each with its own SELinux label, so labels are off here.
+      - ../../.volumes:/volumes
+      # Created here when missing, so Garage's own mount does not create it as root first.
+      - ../../.volumes/garage:/volumes/garage
+    security_opt:
+      - label=disable
+    network_mode: none
+
   # Applies pending migrations, then exits. The API and the worker start only after it exits with 0,
   # so a deploy never serves traffic on the old schema, and a failed migration stops `compose up`
   # (and so `deno task deploy`) instead of starting an API whose queries fail. The runner in
@@ -967,6 +991,7 @@ services:
       - STRIPE_PRICE_PRO_YEARLY=${STRIPE_PRICE_PRO_YEARLY:-}
       - BILLING_GRACE_DAYS=${BILLING_GRACE_DAYS:-}
       - BILLING_TRIAL_REQUIRES_CARD=${BILLING_TRIAL_REQUIRES_CARD:-}
+      - BILLING_PROMOTION_CODES=${BILLING_PROMOTION_CODES:-}
       # Catalog. Unset → off; see docs/catalog.md.
       - CATALOG=${CATALOG:-}
       - CATALOG_CURRENCY=${CATALOG_CURRENCY:-}
@@ -1022,7 +1047,10 @@ services:
       test:
         [ 'CMD', 'deno', 'run', '--allow-net=127.0.0.1', '--allow-env=HEALTHCHECK_PORT,PORT', 'apps/healthcheck.ts', '/api/health' ]
       interval: 10s
-      timeout: 5s
+      # The probe itself waits up to 5 s (HEALTHCHECK_TIMEOUT_MS), longer than the route's 2 s per
+      # check, so a slow file store answers "degraded" instead of failing; this leaves it time to
+      # start as well.
+      timeout: 10s
       retries: 30
     logging:
       driver: json-file
@@ -1093,6 +1121,7 @@ services:
       - STRIPE_PRICE_PRO_YEARLY=${STRIPE_PRICE_PRO_YEARLY:-}
       - BILLING_GRACE_DAYS=${BILLING_GRACE_DAYS:-}
       - BILLING_TRIAL_REQUIRES_CARD=${BILLING_TRIAL_REQUIRES_CARD:-}
+      - BILLING_PROMOTION_CODES=${BILLING_PROMOTION_CODES:-}
       # Mail subscriptions: the API checks the links the worker signs. Unset → off in production.
       - SUBSCRIBERS_SECRET=${SUBSCRIBERS_SECRET:-}
       - SUBSCRIBERS_PREVIOUS_SECRETS=${SUBSCRIBERS_PREVIOUS_SECRETS:-}
@@ -1188,6 +1217,8 @@ services:
       # The public demo (docs/demo.md) shows its line on the sign-in and sign-up pages.
       - SPA_DEMO=${DEMO_MODE:-}
       - SPA_GUEST=${GUEST_MODE:-}
+      # The API's own switch, so `SIGN_UP=invite` also hides the sign-up form without an invitation.
+      - SPA_SIGN_UP=${SIGN_UP:-}
       # The website's host, for the legal pages the line under "Try it now" links to (#224).
       - SPA_SITE=${MPA_DOMAIN:-}
     volumes:

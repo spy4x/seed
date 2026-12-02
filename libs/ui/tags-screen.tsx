@@ -32,6 +32,8 @@ export interface TagsScreenProps {
   listError: Message | null
   /** Deletes a tag from its row's menu, after the person confirms. Left out, rows offer no delete. */
   onDelete?: (id: string) => void
+  /** The id of the tag whose delete the server has not answered yet: its row shows it pending. */
+  deleting?: string | null
   navigate?: Navigate
   /** Drawn right under the page header, in every state of the page: the app's offline status. */
   intro?: ComponentChildren
@@ -119,72 +121,86 @@ export function TagsScreen(props: TagsScreenProps): JSX.Element {
           )
           : (
             <ListCard dataE2E="tag-list">
-              {tags.map((tag) => (
-                <li
-                  key={tag.id}
-                  class="flex min-h-14 items-center gap-3 px-4 py-3 sm:px-6"
-                  data-e2e={`tag-${tag.id}`}
-                >
-                  <div class="min-w-0 flex-1">
-                    {canWrite
-                      ? (
-                        <Link
-                          href={TAG_PATHS.tag(tag.id)}
-                          navigate={navigate}
-                          class="flex min-h-11 w-full min-w-0 items-center rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
-                          aria-label={t.t(`Tags.edit`, { name: tag.name })}
-                          data-e2e="tag-edit"
-                        >
-                          <TagBadge tag={tag} />
-                        </Link>
-                      )
-                      : <TagBadge tag={tag} />}
-                  </div>
-                  {notes && tag.noteCount !== undefined && (
-                    tag.noteCount === 0
-                      ? (
-                        <span class="shrink-0 text-sm text-muted" data-e2e="tag-note-count">
-                          {t.t(`TagParts.noNotes`)}
-                        </span>
-                      )
-                      : (
-                        <Link
-                          href={NOTE_PATHS.tagged(tag.id)}
-                          navigate={navigate}
-                          class="pc-link inline-flex min-h-11 shrink-0 items-center text-sm"
-                          aria-label={t.t(`Tags.showNotes`, {
-                            count: tag.noteCount,
-                            name: tag.name,
-                          })}
-                          data-e2e="tag-note-count"
-                        >
-                          {noteCountText(t, tag.noteCount)}
-                        </Link>
-                      )
-                  )}
-                  {canWrite && props.onDelete && (
-                    <div class="relative -my-2 -me-2 shrink-0">
-                      <Dropdown
-                        trigger={<IconEllipsisVertical class="size-5" />}
-                        triggerLabel={t.t(`Tags.actions`, { name: tag.name })}
-                        triggerClasses={MENU_TRIGGER_CLASSES}
-                        triggerDataE2E="tag-menu"
-                      >
-                        <DropdownItem
-                          href={TAG_PATHS.tag(tag.id)}
-                          navigate={navigate}
-                          dataE2E="tag-menu-edit"
-                        >
-                          {t.t(`Tags.editTag`)}
-                        </DropdownItem>
-                        <DropdownItem onClick={() => setDeleting(tag)} danger dataE2E="tag-delete">
-                          {t.t(`Tags.deleteTag`)}
-                        </DropdownItem>
-                      </Dropdown>
+              {tags.map((tag) => {
+                const pending = props.deleting === tag.id
+                return (
+                  <li
+                    key={tag.id}
+                    class="flex min-h-14 items-center gap-3 px-4 py-3 sm:px-6"
+                    aria-busy={pending || undefined}
+                    data-e2e={`tag-${tag.id}`}
+                  >
+                    <div class="min-w-0 flex-1">
+                      {canWrite
+                        ? (
+                          <Link
+                            href={TAG_PATHS.tag(tag.id)}
+                            navigate={navigate}
+                            class="flex min-h-11 w-full min-w-0 items-center rounded-sm focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus"
+                            aria-label={t.t(`Tags.edit`, { name: tag.name })}
+                            data-e2e="tag-edit"
+                          >
+                            <TagBadge tag={tag} />
+                          </Link>
+                        )
+                        : <TagBadge tag={tag} />}
                     </div>
-                  )}
-                </li>
-              ))}
+                    {pending && (
+                      <span class="shrink-0 text-sm text-muted" data-e2e="tag-deleting">
+                        {t.t(`Tags.deleting`)}
+                      </span>
+                    )}
+                    {!pending && notes && tag.noteCount !== undefined && (
+                      tag.noteCount === 0
+                        ? (
+                          <span class="shrink-0 text-sm text-muted" data-e2e="tag-note-count">
+                            {t.t(`TagParts.noNotes`)}
+                          </span>
+                        )
+                        : (
+                          <Link
+                            href={NOTE_PATHS.tagged(tag.id)}
+                            navigate={navigate}
+                            class="pc-link inline-flex min-h-11 shrink-0 items-center text-sm"
+                            aria-label={t.t(`Tags.showNotes`, {
+                              count: tag.noteCount,
+                              name: tag.name,
+                            })}
+                            data-e2e="tag-note-count"
+                          >
+                            {noteCountText(t, tag.noteCount)}
+                          </Link>
+                        )
+                    )}
+                    {canWrite && props.onDelete && (
+                      <div class="relative -my-2 -me-2 shrink-0">
+                        <Dropdown
+                          trigger={<IconEllipsisVertical class="size-5" />}
+                          triggerLabel={t.t(`Tags.actions`, { name: tag.name })}
+                          triggerClasses={MENU_TRIGGER_CLASSES}
+                          triggerDataE2E="tag-menu"
+                        >
+                          <DropdownItem
+                            href={TAG_PATHS.tag(tag.id)}
+                            navigate={navigate}
+                            dataE2E="tag-menu-edit"
+                          >
+                            {t.t(`Tags.editTag`)}
+                          </DropdownItem>
+                          <DropdownItem
+                            onClick={() => setDeleting(tag)}
+                            disabled={pending}
+                            danger
+                            dataE2E="tag-delete"
+                          >
+                            {pending ? t.t(`Tags.deleting`) : t.t(`Tags.deleteTag`)}
+                          </DropdownItem>
+                        </Dropdown>
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
             </ListCard>
           )}
       </Stack>

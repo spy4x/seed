@@ -486,7 +486,8 @@ baked into the build; the container writes them to `/config.json` when it starts
   `SPA_REALTIME` as `realtime` and `SPA_OFFLINE` as `offline`; `docs/offline.md`, "Switching a
   module off"; the notes example's `SPA_NOTES` as `notes`; `docs/start-a-product.md`;
   `SPA_FILES` as `files`, set from `FILES`; `docs/files.md`; and `SPA_DEMO` as `demo`, set from
-  `DEMO_MODE`; `docs/demo.md`). Anything else in the container's
+  `DEMO_MODE`; `docs/demo.md`; and `SPA_SIGN_UP` as `signUp`, set from `SIGN_UP`;
+  `docs/deploy.md`, "Who may sign up"). Anything else in the container's
   environment is ignored. The file goes to every visitor's browser, so list a public
   value only; `tests/spa-runtime-config.test.ts` fails if a name looks like a secret.
 - **Start-up:** nginx's entrypoint runs `apps/spa/runtime-config.sh`, which writes

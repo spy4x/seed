@@ -87,6 +87,25 @@ describe("activity store", () => {
     expect(store.loadingMore.value).toBe(false)
   })
 
+  it("saves the first page on the device and reads a later page without saving it", async () => {
+    const entries = new Map<string, { value: unknown; savedAt: number }>()
+    const store = createActivityStore({
+      list: ({ cursor }) =>
+        Promise.resolve(
+          cursor === null
+            ? { events: [row(2)], nextCursor: "c1" }
+            : { events: [row(1)], nextCursor: null },
+        ),
+    }, memoryReads(() => 0, entries))
+    await store.open("g")
+    expect([...entries.keys()]).toEqual([`activity:g:`])
+
+    await store.loadMore()
+
+    expect(store.events.value.map((event) => event.id)).toEqual(["2", "1"])
+    expect([...entries.keys()]).toEqual([`activity:g:`])
+  })
+
   it("drops a page answered after the person opened another group", async () => {
     const slow = deferred<ActivityPageResult>()
     const store = createActivityStore({

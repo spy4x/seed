@@ -12,8 +12,10 @@ import { loadRuntimeConfig as loadConfigFile } from "@spy4x/platform/browser/run
  * `false` with the API's `FILES=false`, read exactly as the API reads it (docs/files.md, "Without files"): the app draws no control
  * that uploads a file or asks for a data export. `demo` is `true` only while
  * the public demo is on (docs/demo.md); any other value leaves it off. `guest` is `false` only
- * when guest accounts are off (docs/guests.md); "Try it now" shows otherwise. `site` is the public
- * website's host (`MPA_DOMAIN`), whose legal pages the line under "Try it now" links to.
+ * when guest accounts are off (docs/guests.md); "Try it now" shows otherwise. `signUp` is the
+ * API's `SIGN_UP` (docs/deploy.md, "Who may sign up"): `invite` exactly, as the API reads it, means
+ * only invited people sign up and no guests; any other value, or none, means `open`. `site` is the
+ * public website's host (`MPA_DOMAIN`), whose legal pages the line under "Try it now" links to.
  */
 const RuntimeConfigSchema = type({
   "env?": "string",
@@ -25,8 +27,13 @@ const RuntimeConfigSchema = type({
   "files?": type("unknown").pipe((value): boolean => String(value).trim() !== "false"),
   "demo?": type("unknown").pipe((value): boolean => String(value) === "true"),
   "guest?": type("unknown").pipe((value): boolean => String(value).toLowerCase() !== "false"),
+  // The API accepts `invite` only in lower case and refuses to start on anything but it and `open`.
+  "signUp?": type("unknown").pipe((value): SignUpMode => value === `invite` ? `invite` : `open`),
   "site?": "string",
 }).onUndeclaredKey("delete")
+
+/** Who may make an account on this server: anyone, or only a person with an invitation. */
+export type SignUpMode = `open` | `invite`
 
 /**
  * One module switch, read as a boolean. The container writes every value as text, so off is
