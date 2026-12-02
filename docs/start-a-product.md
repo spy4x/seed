@@ -40,13 +40,14 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 | Delete  | The "Runs on Seed" band           | `components/built-on-seed.tsx`, `BuiltOnSeed.*` keys          |
 | Replace | "For founders", "About Anton", "Built in public by" | `NAV_LINKS`, `footerGroups`, `SiteFrame` in `site.tsx`; the `founders-page` line in `static/analytics.js` |
 | Replace | The author and his company in structured data | `PERSON_JSON_LD` in `site.tsx`                 |
-| Replace | The "Who builds Seed" band        | `WhoBuilds` in `routes/index.tsx`                             |
-| Delete  | The founders' band                | `components/founders-handoff.tsx`, `<FoundersHandoff />`      |
+| Replace | The "Who builds Seed" band and its photo | `WhoBuilds` in `routes/index.tsx` (it draws `static/anton/photo-64.webp`), `HomeWho.*` keys |
+| Delete  | The home page's founders line and last question | `HomeHero.founders` in `Hero`, `faq-build` in `FAQ` (`routes/index.tsx`), their keys |
+| Delete  | The "Have me build it" card       | `HaveMeBuildIt` in `components/two-paths.tsx`, `TwoPaths.hire*` keys; the "Build it yourself" card then spans the row |
 | Replace | The "have it built" card          | `components/pricing-ways.tsx`                                 |
 | Delete  | The founders link and its events  | `error-page.tsx`, `founders-page`, `book-call` and `hire-me` in `docs/analytics.md` |
 
 `hire.ts` is also imported by `[[lang]]/pricing.tsx`, `[[lang]]/for-founders.tsx`,
-`routes/index.tsx` and `site.test.ts`. The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
+`routes/index.tsx`, `components/two-paths.tsx` and `site.test.ts`. The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
 
 ## Seed's own pages and copy
 
