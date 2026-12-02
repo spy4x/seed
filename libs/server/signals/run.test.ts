@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import type { SignalsBundle } from "./bundle.ts"
+import { CollectorError, type SignalsBundle } from "./bundle.ts"
 import { type Collector, configuredCollectors, parseSignalsArgs, runSignals } from "./run.ts"
 
 const NOW = new Date(`2026-12-02T06:00:00.000Z`)
@@ -114,7 +114,7 @@ Deno.test(`--out picks the folder`, async () => {
   expect(run.out).toEqual([`/tmp/review/signals.json`, `/tmp/review/signals.md`])
 })
 
-Deno.test(`a collector that throws is named in failed, scrubbed, and the others still run`, async () => {
+Deno.test(`a collector that throws is named in failed by its error's name only, and the others still run`, async () => {
   const run = harness({}, [broken, product])
   expect(await runSignals([], run.deps)).toBe(0)
   const bundle = run.bundle()
@@ -122,17 +122,51 @@ Deno.test(`a collector that throws is named in failed, scrubbed, and the others 
   expect(bundle.web).toBeUndefined()
   expect(bundle.product?.signUps).toEqual({ current: 4, previous: 2 })
   expect(bundle.failed).toEqual([
-    {
-      collector: `web`,
-      reason: `Error: connect refused by <REDACTED:IP> with ${SECRET}`,
-    },
+    { collector: `web`, reason: `stopped on an unexpected Error` },
     { collector: `product`, reason: `SIGNALS_MAIN_TABLE names no table with a created_at column` },
   ])
   expect(run.err).toEqual([
-    `failed: web: Error: connect refused by <REDACTED:IP> with ${SECRET}`,
+    `failed: web: stopped on an unexpected Error`,
     `failed: product: SIGNALS_MAIN_TABLE names no table with a created_at column`,
   ])
-  expect(run.files.get(`.signals/2026-12-02/signals.md`)).toContain(`- web: Error: connect refused`)
+  expect(run.files.get(`.signals/2026-12-02/signals.md`)).toContain(
+    `- web: stopped on an unexpected`,
+  )
+  expect([...run.files.values(), ...run.err].join(`\n`)).not.toContain(SECRET)
+})
+
+Deno.test(`keeps the message of a CollectorError, which this code wrote`, async () => {
+  const refused: Collector = {
+    name: `web`,
+    read: () => Promise.reject(new CollectorError(`Umami answered none of the totals`)),
+  }
+  const run = harness({}, [refused, web])
+  expect(await runSignals([], run.deps)).toBe(0)
+  expect(run.bundle().failed).toEqual([
+    { collector: `web`, reason: `Umami answered none of the totals` },
+  ])
+})
+
+Deno.test(`exits 1 when every configured collector failed, and still writes the bundle`, async () => {
+  const run = harness({}, [broken])
+  expect(await runSignals([], run.deps)).toBe(1)
+  expect(run.bundle().failed).toEqual([
+    { collector: `web`, reason: `stopped on an unexpected Error` },
+  ])
+  expect(run.out).toEqual([`.signals/2026-12-02/signals.json`, `.signals/2026-12-02/signals.md`])
+})
+
+Deno.test(`a database URL the driver cannot parse leaves its password out of every file and line`, async () => {
+  const url = `postgres://reader:p4ssAb/Cd+Ef=@db:5432/app`
+  const run = harness({ SIGNALS_DATABASE_URL: url })
+  run.deps.collectors = configuredCollectors(run.deps.env, NOW)
+  expect(await runSignals([], run.deps)).toBe(1)
+  expect(run.bundle().failed).toEqual([
+    { collector: `product`, reason: `the database settings could not be parsed` },
+  ])
+  const written = [...run.files.values(), ...run.out, ...run.err].join(`\n`)
+  expect(written).not.toContain(`p4ss`)
+  expect(written).not.toContain(`reader`)
 })
 
 Deno.test(`every text in the written bundle is scrubbed`, async () => {

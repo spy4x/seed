@@ -2,14 +2,17 @@
  * `deno task signals [--days 1] [--out <dir>]`: runs every configured collector for the period
  * and the one before, scrubs the bundle and writes `signals.json` and `signals.md`
  * (docs/self-improving.md). A collector that throws is named in `failed` and the others still
- * run. Exit 0 when at least one collector ran, 1 when none is configured, 2 for bad arguments.
+ * run. Exit 0 when at least one collector read its section, 1 when none is configured or every
+ * one failed, 2 for bad arguments.
  * Nothing it prints holds a setting's value.
  *
  * @module
  */
 import { type } from "arktype"
+import type postgres from "postgres"
 import type { EnvReader } from "@spy4x/platform/server/process"
 import {
+  CollectorError,
   type CollectorFailure,
   type CollectorName,
   periodsEnding,
@@ -79,7 +82,13 @@ export function configuredCollectors(env: EnvReader, now: Date): Collector[] {
   if (web) {
     collectors.push({
       name: `web`,
-      read: (period, _, fail) => readWebSignals(web, period.days, now, fail),
+      async read(period, _, fail) {
+        const signals = await readWebSignals(web, period.days, now, fail)
+        if (signals.windows.every((window) => window.totals === null)) {
+          throw new CollectorError(`Umami answered none of the totals`)
+        }
+        return signals
+      },
     })
   }
   const connect = productConnection(env)
@@ -87,12 +96,19 @@ export function configuredCollectors(env: EnvReader, now: Date): Collector[] {
     collectors.push({
       name: `product`,
       async read(period, previous, fail) {
-        const sql = connect()
+        let sql: postgres.Sql
+        try {
+          sql = connect()
+        } catch {
+          throw new CollectorError(`the database settings could not be parsed`)
+        }
         try {
           const table = env.get(MAIN_TABLE_SETTING)?.trim() || null
           return await readProductSignals(sql, period, previous, table, fail)
+        } catch {
+          throw new CollectorError(`the database could not be reached or refused a query`)
         } finally {
-          await sql.end({ timeout: 5 })
+          await sql.end({ timeout: 5 }).catch(() => {})
         }
       },
     })
@@ -102,7 +118,8 @@ export function configuredCollectors(env: EnvReader, now: Date): Collector[] {
 
 /**
  * Runs `collectors` one after another and returns the scrubbed bundle. One that throws is named
- * in `failed` with its error's first line, and the rest still run.
+ * in `failed`, and the rest still run. Its reason is a {@link CollectorError}'s message, or only
+ * the error's name for any other error, since a driver's message can quote a secret setting.
  */
 export async function gatherSignals(
   project: string,
@@ -124,7 +141,8 @@ export async function gatherSignals(
     try {
       Object.assign(bundle, { [collector.name]: await collector.read(period, previous, fail) })
     } catch (error) {
-      fail(error instanceof Error ? `${error.name}: ${error.message}` : String(error))
+      if (error instanceof CollectorError) fail(error.message)
+      else fail(`stopped on an unexpected ${error instanceof Error ? error.name : `error`}`)
     }
   }
   return scrub(bundle)
@@ -171,5 +189,6 @@ export async function runSignals(args: string[], deps: SignalsDependencies): Pro
   for (const failure of bundle.failed) deps.error(`failed: ${failure.collector}: ${failure.reason}`)
   deps.log(json)
   deps.log(markdown)
-  return 0
+  const read = bundle.collectors.filter((name) => bundle[name] !== undefined)
+  return read.length > 0 ? 0 : 1
 }

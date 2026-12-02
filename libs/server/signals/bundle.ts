@@ -27,6 +27,15 @@ export interface CollectorFailure {
 }
 
 /**
+ * A collector's failure whose message this code wrote, so it is safe to keep. Any other error is
+ * recorded by its name only, because a driver's message can quote a setting, such as a database
+ * URL with its password.
+ */
+export class CollectorError extends Error {
+  override name = `CollectorError`
+}
+
+/**
  * The operations collector's section (logs, alerts, errors, uptime, CI). No collector fills it
  * yet; it is here so a bundle's shape does not change when one does.
  */
