@@ -97,7 +97,8 @@ export async function settleOwedSignOut(): Promise<OwedSignOutOutcome> {
   const owed = owedSignOut()
   if (!owed) return "none"
   try {
-    // Named explicitly: no user is signed in on this page, so `apiFetch` names nobody by itself.
+    // Named explicitly: at a start nobody is signed in on the page, and the `online` event also
+    // runs in a tab still showing a user, whose id must not replace this one (`apiAsUser`).
     const headers = owed.userId === undefined ? undefined : asUser(owed.userId)
     const result = await apiFetch<ApiSuccessResponse>("/api/auth/sign-out", {
       method: "POST",

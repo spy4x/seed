@@ -8,6 +8,7 @@ import {
   requestSignInCode,
   resendResetCode,
   resetPassword,
+  settleOwedSignOut,
   signIn,
   signOut,
   totpConnectFinish,
@@ -228,6 +229,25 @@ describe("a sign-out made while the server was out of reach", () => {
     expect(sessionState.value.user).toBeNull()
     expect(flags.getItem("auth:sign-out-owed")).toBeNull()
   })
+
+  for (const pageUser of [5, 9]) {
+    it(`names only its own user from a tab still showing user ${pageUser}, and keeps that tab`, async () => {
+      const flags = owing(`{"userId":5}`)
+      sessionState.value = { ...sessionState.value, user: { id: pageUser } as User }
+      serverThat(() =>
+        pageUser === 5
+          ? Response.json({ success: true })
+          : Response.json({ error: { code: "unauthorized", message: "no" } }, { status: 401 })
+      )
+
+      const outcome = await settleOwedSignOut()
+
+      expect(namedUsers).toEqual(["5"])
+      expect(outcome).toBe(pageUser === 5 ? "ended" : "refused")
+      expect(flags.getItem("auth:sign-out-owed")).toBeNull()
+      expect(sessionState.value.user?.id).toBe(pageUser)
+    })
+  }
 
   it("is dropped, ending nothing, when the session is now another user's, who stays signed in", async () => {
     const flags = owing(`{"userId":5}`)
