@@ -43,7 +43,10 @@ Its rules:
 
 **Tabs.** Every tab of a browser shares the queue. Each step holds a `navigator.locks` lock named
 for the user, so tabs take turns. An entry is removed only if it still carries the key that was
-sent, so another tab's newer edit stays queued.
+sent, so another tab's newer edit stays queued. After each write to a queue, the tab posts on a
+`BroadcastChannel` named for the user and the queue (`offline-outbox:<user id>:notes`), and the
+other tabs read the queue again, so a conflict settled in one tab leaves every tab's screen
+without a reload. The layer closes its channels when it stops (`apps/spa/src/offline/index.ts`).
 
 **Users.** The queue is sent only while the page is signed in as its user. Every send names that
 user, so the server refuses one whose cookie now belongs to someone else.

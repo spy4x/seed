@@ -152,13 +152,23 @@ describe(`readShareResultsSetup`, () => {
   })
 
   it(`never lets the Mastodon reader reach a private address`, async () => {
-    const { readers } = readShareResultsSetup(env({}), `prod`)
-    const read = await readers.mastodon!({
-      kind: `mastodon`,
-      instanceUrl: `https://127.0.0.1`,
-      statusId: `1`,
-    })
-    expect(read.success).toBe(false)
-    expect(read.error).toContain(`UrlValidationError`)
+    const realFetch = globalThis.fetch
+    const seen: string[] = []
+    globalThis.fetch = (input: RequestInfo | URL) => {
+      seen.push(input instanceof Request ? input.url : String(input))
+      return Promise.resolve(Response.json({}))
+    }
+    try {
+      const { readers } = readShareResultsSetup(env({}), `prod`)
+      const read = await readers.mastodon!({
+        kind: `mastodon`,
+        instanceUrl: `https://127.0.0.1`,
+        statusId: `1`,
+      })
+      expect(read.success).toBe(false)
+      expect(seen).toEqual([])
+    } finally {
+      globalThis.fetch = realFetch
+    }
   })
 })

@@ -6,6 +6,7 @@ import { type Collections, createCollections } from "@spy4x/realtime/collections
 import {
   createPromiseLock,
   createWebLock,
+  type OutboxChannel,
   type OutboxLock,
   type OutboxStore,
 } from "@spy4x/realtime/outbox"
@@ -55,6 +56,18 @@ export interface OfflineStorage {
   openTagsQueue?(userId: number): OutboxStore<TagPayload, TagItem>
   /** The notes queue of one user, when it is not the IndexedDB one the collection opens itself. */
   openQueue?(userId: number): OutboxStore<NotePayload, NoteItem>
+  /**
+   * The channel that tells the user's other tabs about every change to one queue (`collection` is
+   * `notes` or `tags`), so a conflict settled in one tab leaves the others. Without it, a tab hears
+   * only its own writes. The layer closes it when it stops.
+   */
+  openChannel?(userId: number, collection: string): TabChannel
+}
+
+/** A channel to the other tabs of the browser, as a `BroadcastChannel` is one. */
+export interface TabChannel extends OutboxChannel {
+  /** Stops it: nothing more reaches this tab, and a post afterwards may throw. */
+  close(): void
 }
 
 /** The device copy and the queue of one signed-in user. */
@@ -91,6 +104,8 @@ export interface OfflineLayer {
    * it. Until then they are empty. It never rejects: a queue that could not be read stays empty.
    */
   loaded: Promise<void>
+  /** The channels to the other tabs the layer opened, one per queue; closed when it stops. */
+  channels: readonly TabChannel[]
 }
 
 /** The name of a user's read-copy database. */
@@ -148,6 +163,36 @@ function retireCopyDatabases(userId: number): void {
   }
 }
 
+/**
+ * Opens a `BroadcastChannel` per user and queue, or `undefined` where the browser has none: each
+ * tab then hears only its own writes.
+ */
+export function browserChannels(
+  browser: { BroadcastChannel?: typeof BroadcastChannel } = globalThis,
+): OfflineStorage[`openChannel`] {
+  const Channel = browser.BroadcastChannel
+  if (Channel === undefined) return undefined
+  return (userId, collection) => new Channel(`offline-outbox:${userId}:${collection}`)
+}
+
+/**
+ * The channel the outbox posts to, dropping a post that fails only because the layer already
+ * closed `channel`: a write still in flight at sign-out posts after `stopOffline`, and a closed
+ * `BroadcastChannel` throws `InvalidStateError` there (spy4x/ts-libs#1098).
+ */
+function closedPostsDropped(channel: OutboxChannel): OutboxChannel {
+  return {
+    postMessage(message) {
+      try {
+        channel.postMessage(message)
+      } catch (error) {
+        if (!(error instanceof DOMException && error.name === `InvalidStateError`)) throw error
+      }
+    },
+    addEventListener: (type, listener) => channel.addEventListener(type, listener),
+  }
+}
+
 /** The browser's storage: IndexedDB databases named for the user. */
 export const browserStorage: OfflineStorage = {
   openReads(userId) {
@@ -158,6 +203,7 @@ export const browserStorage: OfflineStorage = {
     retireCopyDatabases(userId)
     return openChangesCopy(userId)
   },
+  openChannel: browserChannels(),
 }
 
 let layer: OfflineLayer | null = null
@@ -215,12 +261,21 @@ export function startOffline(
     store: storage.openTagsQueue?.(userId),
   })
   const definition = notesCollection({ userId, cache, store: storage.openQueue?.(userId) })
+  const channels: TabChannel[] = []
+  const openChannel = storage.openChannel
   const collections = createCollections({
     // Parents first (ADR 003, section 5): a note names tags, so tags go out before notes.
     collections: [tagsDefinition, definition],
     calls: transport.calls,
     canSend: () => transport.canSend(),
     lock: withBrowserLock(userId),
+    ...(openChannel && {
+      channel(collection: string) {
+        const opened = openChannel(userId, collection)
+        channels.push(opened)
+        return closedPostsDropped(opened)
+      },
+    }),
     onReferenceRemoved({ children }) {
       const count = children.length
       notices.value = [...notices.value, { key: `OfflineStatus.tagTakenOff`, values: { count } }]
@@ -253,6 +308,7 @@ export function startOffline(
     notices,
     runner,
     loaded,
+    channels,
   }
   layer = started
   activeLayer.value = started
@@ -273,6 +329,8 @@ export async function stopOffline({ forget = false } = {}): Promise<void> {
   activeLayer.value = null
   if (!closing) return
   closing.runner.stop()
+  // A stopped layer must not reload its queue on another tab's message.
+  for (const channel of closing.channels) channel.close()
   closing.entries.value = []
   closing.tagEntries.value = []
   closing.notices.value = []
