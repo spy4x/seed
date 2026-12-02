@@ -1,6 +1,5 @@
 import { type } from "arktype"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
-import { isUuid } from "@spy4x/platform/universal/uuid"
 import {
   accessEndsAt,
   BillingPeriod,
@@ -12,6 +11,9 @@ import {
   type StoredSubscription,
 } from "./+lib.ts"
 import type { AdminBillingGift } from "./gift.ts"
+import { ADMIN_BILLING_NOTE_MAX_LENGTH, adminBillingIdempotencyKey } from "./admin-fields.ts"
+
+export { ADMIN_BILLING_NOTE_MAX_LENGTH, adminBillingIdempotencyKey }
 
 /**
  * The operator area's billing module: who pays, what they pay, and the five things support
@@ -26,12 +28,6 @@ export const ADMIN_BILLING_PAGE_SIZE = 25
 
 /** The longest search the list accepts. */
 export const ADMIN_BILLING_SEARCH_MAX_LENGTH = 100
-
-/**
- * The longest "Note for the audit log". The note travels in the audit row's `identifier`, which
- * holds 320 characters, next to the group id, the provider's object id and an amount.
- */
-export const ADMIN_BILLING_NOTE_MAX_LENGTH = 200
 
 /**
  * The audit rows (`auth_audits.event_type`) of the module's actions, on the operator's own trail.
@@ -540,13 +536,6 @@ export function adminBillingActionRefusal(
 
 const note = `string <= ${ADMIN_BILLING_NOTE_MAX_LENGTH}`
 
-/**
- * An idempotency key: a UUID, which the page makes (version 7) when the dialog opens. Any version
- * passes, as every id validator here does; a retry sends the same key and acts once.
- */
-export const adminBillingIdempotencyKey = type("string").narrow((value, ctx) =>
-  isUuid(value) || ctx.mustBe("a UUID")
-)
 const idempotencyKey = adminBillingIdempotencyKey
 
 /** The body of `POST /api/admin/billing/:groupId/refund`. */
