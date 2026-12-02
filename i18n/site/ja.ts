@@ -124,10 +124,6 @@ export default {
   "CtaBand.title": "1分で動くところを見てみましょう",
   "CtaBand.lead":
     "デモは、初日から手に入るアプリそのものです。登録なしで開けて、ゲストアカウントには最初からサンプルデータが入っています。",
-  "Founders.title": "開発者でなくても大丈夫。Seedであなたのプロダクトを作ります。",
-  "Founders.text":
-    "Seedを作っているAntonです。創業者の方から依頼を受け、アイデアを、人が登録して支払いもできる本番のプロダクトに仕上げています。登録、グループ、決済はすでにそろっているので、予算はあなたのプロダクトならではの部分に使えます。",
-  "Founders.cta": "進め方と費用を見る",
   "Architecture.webApp": "Webアプリ",
   "Architecture.website": "Webサイト",
   "Architecture.api": "API",
@@ -151,8 +147,6 @@ export default {
   "Home.title": "Seed：Web標準で作られた無料のSaaSスターター",
   "Home.description":
     "Web標準で作られた、無料でMITライセンスのSaaSスターター。2段階認証、グループ、Stripe課金、リアルタイム、オフライン、デバイスから開く画面。Deno・Node・Bunで動作します。",
-  "HomeProof.tests": "アプリとライブラリのテストファイル数。すべてCIで実行",
-  "HomeProof.licence": "ライセンス：アカウント不要、ペイウォールなし",
   "HomeStatus.signIn":
     "新規登録、ログイン、メールアドレス確認、パスワード再設定、GoogleとGitHubでのログイン、パスキー、メールのログインコード、認証アプリによる2段階認証",
   "HomeStatus.guests":
@@ -190,14 +184,10 @@ export default {
   "HomeFaq.productionQuestion": "本番環境で使えますか？",
   "HomeFaq.productionAnswer":
     "「現在の対応状況」に載っている部分はCIでテストされています。すべてのプルリクエストでログイン、プロフィール、メモ、グループのテストが走り、マージのたびに全テストが実行されます。Seedは今すぐ使えて、今も成長中です。各部分を本番で頼る前に、対応状況の一覧を確認してください。",
-  "HomeHero.badge": "Deno・Node・Bunで動作",
   "HomeHero.title": "SaaSの土台は、もうできています。",
   "HomeHero.lead":
     "Seedは、Web標準で作られた無料のSaaSスターターです。ログインと2段階認証（2FA）、ロール付きグループ、メンバー単位のStripe課金、リアルタイム更新、オフラインアプリ、管理画面がそろっています。MITライセンスで、Deno・Node・Bunのどれでも動き、Docker Composeで借りたLinuxサーバー1台にデプロイできます。",
   "HomeHero.github": "GitHubで見る",
-  "HomeHero.status":
-    "Seedは今すぐ使えて、公開しながら開発中です。<status>対応状況を見る</status>。",
-  "HomeHero.quickStart": "クイックスタート",
   "HomeHero.demoTitle": "1分でわかるSeed：git cloneから管理画面まで",
   "HomeHero.demoCaption":
     "字幕と音楽付きの1分デモ：クローンして起動し、メモを書き、管理画面を開きます。",
@@ -242,11 +232,6 @@ export default {
     "Seedは、借りたLinuxサーバーならどこでも動きます。ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。複数のプロダクトで1台のサーバーを共有することもできます。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
   "HomeServer.skip":
     "サーバーレス関数やVercelを使いたいなら、Seedは向いていません。自分で管理するサーバー向けに作られています。",
-  "HomeQuickStart.title": "4つのコマンドでローカル起動",
-  "HomeQuickStart.needs":
-    "必要なのはDockerとDeno 2です。GitHub CLIは任意です。NodeやBunを使う場合は、<readme>README</readme>の手順でDenoが自動でインストールされ、同じコマンドをnpmやbunで実行できます。",
-  "HomeQuickStart.text":
-    "<init>init</init>がenvファイルをコピーし、すべてのシークレットとWebプッシュ用の鍵を生成します。<dev>dev</dev>でTraefikをはじめすべてが起動します。あとは<url>http://app.localhost</url>を開くだけです。すべての設定項目とデプロイ方法は<readme>README</readme>にまとめています。",
   "HomeQuickStart.agent": "AIエージェントに頼むこともできます：<prompt></prompt>。",
   "HomeQuickStart.terminal": "ターミナル",
   "HomeQuickStart.guide": "手順ガイドを読む",
@@ -261,7 +246,6 @@ export default {
   "HomeWho.title": "実際の受託開発のために、エンジニア1人が作っています",
   "HomeWho.text":
     "Anton Shubinです。シニアフルスタックエンジニア兼テックリードとして、2013年からフリーランスで活動しています。Seedは、クライアントのために何度も作り直してきた土台を1つのリポジトリにまとめたものです。有償のMVP開発で実際に使っているので、壊れればすぐに直します。あなたのプロダクトに足りないものがあれば、issueを立てるか、私に連絡してください。",
-  "HomeWho.offer": "antonshubin.comのMVP開発プラン",
   "HomeWho.about": "自己紹介",
   "HomeWho.upwork": "Upworkのプロフィール",
   "HomeWho.issues": "GitHubのissue",

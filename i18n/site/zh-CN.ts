@@ -108,10 +108,6 @@ export default {
   "NewsletterOff.releases": "GitHub 上的版本发布",
   "CtaBand.title": "一分钟看它跑起来",
   "CtaBand.lead": "演示就是你第一天就能拿到的应用。无需注册即可打开：你的访客账号自带示例数据。",
-  "Founders.title": "不是开发者？我用 Seed 帮你打造产品。",
-  "Founders.text":
-    "我是 Anton，Seed 的作者。创业者请我把想法变成一个真正上线、用户可以注册和付费的产品。注册、群组和支付都已经现成，你的预算可以全部花在让产品与众不同的地方。",
-  "Founders.cta": "了解合作方式和费用",
   "Architecture.webApp": "Web 应用",
   "Architecture.website": "网站",
   "Architecture.api": "API",
@@ -135,8 +131,6 @@ export default {
   "Home.title": "Seed：基于 Web 标准的免费 SaaS 启动模板",
   "Home.description":
     "基于 Web 标准、免费且 MIT 许可的 SaaS 启动模板：双重验证、群组、Stripe 订阅、实时同步、离线使用、直接从设备打开的页面。可运行在 Deno、Node 和 Bun 上。",
-  "HomeProof.tests": "测试文件，覆盖各个应用和库，全部在 CI 中运行",
-  "HomeProof.licence": "许可证：无需账号，没有付费墙",
   "HomeStatus.signIn":
     "注册、登录、邮箱验证、重置密码、Google 和 GitHub 登录、通行密钥、邮箱登录验证码、基于身份验证器应用的双重验证",
   "HomeStatus.guests": "访客账号：一键试用应用，添加一种登录方式即可保留账号",
@@ -171,13 +165,10 @@ export default {
   "HomeFaq.productionQuestion": "可以用于生产环境吗？",
   "HomeFaq.productionAnswer":
     "“目前可用”中列出的部分都有 CI 测试：每个 pull request 都会运行登录、个人资料、笔记和群组的测试，每次合并后会运行完整的测试套件。Seed 现在就能用，并且还在持续完善；在依赖某个部分之前，请先查看状态列表。",
-  "HomeHero.badge": "支持 Deno、Node 和 Bun",
   "HomeHero.title": "你的 SaaS 地基，已经搭好了。",
   "HomeHero.lead":
     "Seed 是基于 Web 标准的免费 SaaS 启动模板，内置登录和双重验证（2FA）、带角色的群组、按成员计费的 Stripe 订阅、实时同步、离线应用和管理后台。它采用 MIT 许可，可运行在 Deno、Node 和 Bun 上，用 Docker Compose 部署到你租用的一台 Linux 服务器上即可。",
   "HomeHero.github": "在 GitHub 上查看",
-  "HomeHero.status": "Seed 现在就能用，并且在公开开发中：<status>看看有哪些功能可用</status>。",
-  "HomeHero.quickStart": "快速开始",
   "HomeHero.demoTitle": "一分钟了解 Seed：从 git clone 到管理后台",
   "HomeHero.demoCaption": "1 分钟演示，带字幕和音乐：克隆、运行、写一条笔记、打开管理后台。",
   "HomeHero.aiPrompt": "用 https://github.com/spy4x/seed 创建我的新产品“Acme”，并在本地运行",
@@ -220,11 +211,6 @@ export default {
     "Seed 可以运行在你租用的任何 Linux 服务器上。Compose 会启动 API、Worker、Web 应用、Postgres、Valkey，以及自动签发证书的 Traefik。指标和日志进入 VictoriaMetrics 和 VictoriaLogs，再用 Grafana 查看；备份容器每天保存一份加密的数据库副本。多个产品可以共用一台服务器。没有任何按请求计费的服务，所以流量突增也不会让你多花一分钱。",
   "HomeServer.skip":
     "如果你想用 Serverless 函数或 Vercel，那 Seed 不适合你：它是为你自己掌控的服务器而设计的。",
-  "HomeQuickStart.title": "四条命令，本地跑起来",
-  "HomeQuickStart.needs":
-    "你需要 Docker 和 Deno 2；GitHub CLI 可选。如果你用 Node 或 Bun，<readme>README</readme> 会帮你装好 Deno，并给出对应的 npm 或 bun 命令。",
-  "HomeQuickStart.text":
-    "<init>init</init> 会复制 env 文件，并生成所有密钥和 Web 推送密钥；<dev>dev</dev> 会启动 Traefik 和其他所有服务。然后打开 <url>http://app.localhost</url>。<readme>README</readme> 列出了每项配置和部署方法。",
   "HomeQuickStart.agent": "也可以直接让你的 AI 编程助手来做：<prompt></prompt>。",
   "HomeQuickStart.terminal": "终端",
   "HomeQuickStart.guide": "阅读分步指南",
@@ -238,7 +224,6 @@ export default {
   "HomeWho.title": "由一位工程师打造，用于真实的客户项目",
   "HomeWho.text":
     "我是 Anton Shubin，资深全栈工程师和技术负责人，2013 年起从事自由职业。Seed 是我为客户一遍遍重复搭建的基础设施，如今整合进了一个仓库。我用它交付付费 MVP，所以它一出问题就会被修好。如果你的产品还缺什么，欢迎提 issue 或直接写信给我。",
-  "HomeWho.offer": "我在 antonshubin.com 上的 MVP 服务",
   "HomeWho.about": "关于我",
   "HomeWho.upwork": "Upwork 主页",
   "HomeWho.issues": "GitHub issues",

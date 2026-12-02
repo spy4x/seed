@@ -281,7 +281,7 @@ describe("the public website", () => {
     const { status, html } = await page("/")
 
     expect(status).toBe(200)
-    expect(headingOne(html)).toBe("The groundwork of your SaaS, already built.")
+    expect(headingOne(html)).toBe("Everything your app needs before its first feature")
     expect(hrefOf(linkNamed(html, "Try the live demo"))).toBe(`${spa}/try`)
     expect(hrefOf(linkNamed(html, "View on GitHub"))).toBe(REPOSITORY_URL)
     expect(html).toContain(`<title>Seed: the free SaaS starter built on web standards</title>`)
@@ -294,7 +294,7 @@ describe("the public website", () => {
   it("plays the README's demo in the hero and keeps the quick-start commands in their section", async () => {
     const { html } = await page("/")
 
-    const hero = html.slice(html.indexOf(`id="hero-title"`), html.indexOf(`id="features"`))
+    const hero = html.slice(html.indexOf(`id="hero-title"`), html.indexOf(`id="status"`))
     const quickStart = html.slice(html.indexOf(`id="quick-start"`))
     const play = hero.match(/<a [^>]*data-e2e="hero-demo"[^>]*>/)?.[0]
     expect(play).toContain(`href="/video/demo.webm"`)
@@ -561,7 +561,7 @@ describe("the public website", () => {
       ["Pricing", "/pricing"],
       ["For founders", "/for-founders"],
       ["GitHub", REPOSITORY_URL],
-      ["Try the demo", `${spa}/try`],
+      ["Try the live demo", `${spa}/try`],
     ]))
     expect(linkNamed(header, "Sign in")).toBeUndefined()
     expect(hrefOf(linkNamed(footer, "Sign in"))).toBe(`${spa}/sign-in`)
@@ -721,16 +721,22 @@ describe("the public website", () => {
     expect(new Set(days)).toEqual(new Set([day]))
   })
 
-  it("links the home page to the MVP offer on antonshubin.com, with text that says so", async () => {
+  it("sends founders from the hero, the two paths, who builds it and the questions to /for-founders, each counted by where it sits", async () => {
     const { html } = await page("/")
 
-    const link = hrefOf(linkNamed(html, "My MVP offer on antonshubin.com"))?.replaceAll(
-      "&amp;",
-      "&",
-    )
-    expect(link).toBe(HIRE_PAGE_URL)
-    expect(link).toMatch(/^https:\/\/antonshubin\.com\/catalog\/zero-to-production-saas-mvp\?/)
-    // The link beside it says what it opens, not a second "antonshubin.com".
+    const founders = [...html.matchAll(/<a\b[^>]*data-umami-event="founders-page"[^>]*>/g)]
+      .map(([tag]) => tag)
+      .filter((tag) => !/data-umami-event-from="(?:nav|footer)"/.test(tag))
+    expect(founders.map((tag) => tag.match(/data-umami-event-from="([^"]+)"/)?.[1])).toEqual([
+      `hero`,
+      `paths`,
+      `who`,
+      `faq`,
+    ])
+    for (const tag of founders) expect(hrefOf(tag), tag).toBe(`/for-founders`)
+    // The home page sends no one straight to the offer on antonshubin.com: /for-founders does.
+    expect(html).not.toContain(HIRE_PAGE_URL.replaceAll("&", "&amp;"))
+    // The link beside it says what it opens, not a bare "antonshubin.com".
     expect(hrefOf(linkNamed(html, "About me"))).toBe("https://antonshubin.com/about")
     expect(linkNamed(html, "antonshubin.com")).toBeUndefined()
   })
@@ -840,9 +846,15 @@ describe("the public website", () => {
     const { html } = await page("/")
 
     expect(html).toContain(`<section id="features"`)
-    for (const id of [`speed`, `one-server`, `status`, `newsletter`]) {
+    for (const id of [`speed`, `one-server`, `newsletter`]) {
       expect(html, id).not.toContain(`id="${id}"`)
     }
+    // Old links to `/#status` and `/#quick-start` still land on a section: the products built on
+    // Seed and the developer's card (#1343). The status lists themselves live on /features.
+    expect(html).toContain(`<section id="status"`)
+    expect(html).toContain(`<article id="quick-start"`)
+    expect(html).not.toContain(`>Works today</h3>`)
+    expect(html).not.toContain(`>Not built yet</h3>`)
     expect(html).not.toContain(`data-e2e="loop-speed"`)
     expect(html).not.toContain(`id="arch-wide-head"`)
   })
@@ -951,7 +963,7 @@ describe("the public website", () => {
     const compare = (await page("/compare")).html
     const german = (await page("/de", languageHome)).html
 
-    expect(hrefOf(linkNamed(home, "see what works"))).toBe(`/features#status`)
+    expect(hrefOf(linkNamed(home, "see the list"))).toBe(`/features#status`)
     expect(hrefOf(linkNamed(element(home, `footer`)!, "What works today"))).toBe(
       `/features#status`,
     )
@@ -976,12 +988,12 @@ describe("the public website", () => {
     })
   })
 
-  it("says screens open from the device in the home page's description and in llms.txt", async () => {
+  it("names the offline app in the home page's description and in llms.txt", async () => {
     const { html } = await page("/")
     const text = await (await handler(new Request(`${site}/llms.txt`), info)).text()
 
-    expect(metaContent(html, "description")).toContain(`screens that open from the device`)
-    expect(text).toContain(`screens that open from the device`)
+    expect(metaContent(html, "description")).toContain(`an offline app`)
+    expect(text).toContain(`an offline app`)
   })
 
   it("ends /features with its questions, listed under On this page and in its structured data", async () => {
@@ -1403,9 +1415,9 @@ describe("the public website", () => {
     const founders = linkNamed(notFound.html, "Have me build your product")
     expect(hrefOf(founders)).toBe("/for-founders")
     expect(founders).toContain(`data-umami-event-from="error"`)
-    const home = (await page("/")).html
-    expect(home.match(/<a\b[^>]*data-umami-event="hire-me"[^>]*>/g)?.length).toBeGreaterThan(0)
-    for (const link of home.match(/<a\b[^>]*data-umami-event="hire-me"[^>]*>/g)!) {
+    const offer = (await page("/for-founders")).html
+    expect(offer.match(/<a\b[^>]*data-umami-event="hire-me"[^>]*>/g)?.length).toBeGreaterThan(0)
+    for (const link of offer.match(/<a\b[^>]*data-umami-event="hire-me"[^>]*>/g)!) {
       expect(link).toContain(`href="${hire}"`)
     }
   })
@@ -1700,13 +1712,13 @@ describe("the public website", () => {
 
     // Every language of a page carries the English page's date: the translation says the same.
     expect(lastmods["/de/pricing"]).toBe("2026-10-21T00:00:00.000Z")
-    expect(lastmods["/ar"]).toBe("2026-12-02T00:00:00.000Z")
+    expect(lastmods["/ar"]).toBe("2026-12-03T00:00:00.000Z")
     expect(Object.values(lastmods)).not.toContain(undefined)
     const english = Object.fromEntries(
       Object.entries(lastmods).filter(([path]) => pathLanguage(path).language === "en"),
     )
     expect(english).toEqual({
-      "/": "2026-12-02T00:00:00.000Z",
+      "/": "2026-12-03T00:00:00.000Z",
       "/features": "2026-12-02T00:00:00.000Z",
       "/features/sign-in": "2026-11-02T00:00:00.000Z",
       "/features/groups": "2026-11-01T00:00:00.000Z",
@@ -1829,7 +1841,7 @@ describe("the public website", () => {
     const text = await response.text()
 
     expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8")
-    expect(text).toMatch(/^# Seed\n\n> The free, MIT-licensed SaaS starter built on web standards/)
+    expect(text).toMatch(/^# Seed\n\n> Seed is a free, MIT-licensed SaaS starter/)
     for (const { path, title, description } of SITE_PAGES) {
       expect(text, path).toContain(`- [${title}](${site}${path}): ${description}\n`)
     }
@@ -1959,7 +1971,7 @@ describe("a demo on its own host (DEMO_ORIGIN)", () => {
     expect(hrefOf(html.match(/<a[^>]*data-e2e="site-try-demo"[^>]*>/)?.[0])).toBe(`${demo}/try`)
     expect(hrefOf(html.match(/<a[^>]*data-e2e="home-try-demo"[^>]*>/)?.[0])).toBe(`${demo}/try`)
     const footer = html.slice(html.indexOf("<footer"))
-    expect(hrefOf(linkNamed(footer, "Try the demo"))).toBe(`${demo}/try`)
+    expect(hrefOf(linkNamed(footer, "Try the live demo"))).toBe(`${demo}/try`)
 
     const links = await tryLinks(withDemo)
     expect(links).toContain(`${demo}/try?next=%2Fprofile%2Fsecurity`)

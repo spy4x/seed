@@ -121,10 +121,6 @@ export default {
   "CtaBand.title": "Veja funcionando em um minuto",
   "CtaBand.lead":
     "A demo é o app que você recebe no primeiro dia. Abra sem criar conta: sua conta de visitante já começa com dados de exemplo.",
-  "Founders.title": "Não é dev? Eu crio seu produto com o Seed.",
-  "Founders.text":
-    "Sou o Anton, quem desenvolve o Seed. Fundadores me contratam para transformar uma ideia num produto no ar, em que as pessoas criam conta e pagam. Como cadastro, grupos e pagamentos já estão prontos, seu orçamento vai para o que torna o seu produto diferente.",
-  "Founders.cta": "Veja como funciona e quanto custa",
   "Architecture.webApp": "App web",
   "Architecture.website": "Site",
   "Architecture.api": "API",
@@ -148,8 +144,6 @@ export default {
   "Home.title": "Seed: o starter kit de SaaS gratuito com padrões da web",
   "Home.description":
     "Starter kit de SaaS gratuito, MIT, feito com padrões da web: 2FA, grupos, Stripe, tempo real, offline, telas que abrem direto do dispositivo. Deno, Node e Bun.",
-  "HomeProof.tests": "arquivos de teste nos apps e nas bibliotecas, todos rodando no CI",
-  "HomeProof.licence": "licença: sem conta, sem paywall",
   "HomeStatus.signIn":
     "Cadastro, login, confirmação de e-mail, redefinição de senha, entrar com Google e GitHub, chaves de acesso, códigos de login por e-mail e verificação em duas etapas com app autenticador",
   "HomeStatus.guests":
@@ -189,14 +183,10 @@ export default {
   "HomeFaq.productionQuestion": "Está pronto para produção?",
   "HomeFaq.productionAnswer":
     "As partes listadas em “Já funciona” têm testes no CI: todo pull request roda os testes de login, perfil, notas e grupos, e a suíte completa roda depois de cada merge. O Seed já pode ser usado e continua crescendo; leia a lista de status antes de confiar numa parte.",
-  "HomeHero.badge": "Roda no Deno, Node e Bun",
   "HomeHero.title": "A base do seu SaaS, já pronta.",
   "HomeHero.lead":
     "O Seed é o starter kit de SaaS gratuito feito com padrões da web: login com verificação em duas etapas (2FA), grupos com funções, cobrança por membro no Stripe, tempo real, um app offline e um painel de administração. Tem licença MIT, roda no Deno, no Node e no Bun, e você faz o deploy com Docker Compose num único servidor Linux alugado.",
   "HomeHero.github": "Ver no GitHub",
-  "HomeHero.status":
-    "O Seed já pode ser usado e é construído à vista de todos: <status>veja o que funciona</status>.",
-  "HomeHero.quickStart": "Primeiros passos",
   "HomeHero.demoTitle": "Seed em um minuto, do git clone ao painel de administração",
   "HomeHero.demoCaption":
     "Demo de 1 minuto com legendas e música: clonar, rodar, escrever uma nota, abrir o painel de administração.",
@@ -241,11 +231,6 @@ export default {
     "O Seed roda em qualquer servidor Linux que você alugar. O Compose sobe a API, o worker, o app web, o Postgres, o Valkey e o Traefik com certificados automáticos. Métricas e logs vão para o VictoriaMetrics e o VictoriaLogs, com o Grafana por cima, e um contêiner de backup salva uma cópia criptografada do banco todo dia. Vários produtos podem dividir o mesmo servidor. Nada é cobrado por requisição, então um pico de acessos não custa nada a mais.",
   "HomeServer.skip":
     "Se você quer funções serverless ou a Vercel, o Seed não é para você: ele foi feito para um servidor que você controla.",
-  "HomeQuickStart.title": "Rodando localmente em quatro comandos",
-  "HomeQuickStart.needs":
-    "Você precisa do Docker e do Deno 2; a CLI do GitHub é opcional. No Node ou no Bun, <readme>o README</readme> instala o Deno para você e mostra os mesmos comandos com npm ou bun.",
-  "HomeQuickStart.text":
-    "O <init>init</init> copia o arquivo de ambiente e gera todos os segredos e as chaves de push da web; o <dev>dev</dev> sobe o Traefik e todo o resto. Depois, abra <url>http://app.localhost</url>. O <readme>README</readme> lista todas as configurações e explica o deploy.",
   "HomeQuickStart.agent": "Ou peça ao seu agente de IA: <prompt></prompt>.",
   "HomeQuickStart.terminal": "Terminal",
   "HomeQuickStart.guide": "Leia o guia passo a passo",
@@ -260,7 +245,6 @@ export default {
   "HomeWho.title": "Feito por um engenheiro, para trabalho real com clientes",
   "HomeWho.text":
     "Sou Anton Shubin, engenheiro full-stack sênior e tech lead, freelancer desde 2013. O Seed é a base que eu vivia reconstruindo para clientes, reunida num só repositório. Uso o Seed em MVPs pagos, então ele é consertado quando quebra. Se faltar algo para o seu produto, abra uma issue ou me escreva.",
-  "HomeWho.offer": "Minha oferta de MVP em antonshubin.com",
   "HomeWho.about": "Sobre mim",
   "HomeWho.upwork": "Perfil no Upwork",
   "HomeWho.issues": "Issues no GitHub",
