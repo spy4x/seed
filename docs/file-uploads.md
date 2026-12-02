@@ -126,11 +126,13 @@ On Deno, compose lets it run only `vips` and `vipsheader`, write only to `/tmp/i
 `/tmp/images` and `libs/server/blog/seed-posts`. On Node or Bun it has no such limits
 ([apps.md](apps.md#runtime)).
 
-The catalog's photos are processed this way too ([catalog.md](catalog.md)). Note attachments are
-not: they are kept and downloaded as uploaded.
+The catalog's photos are processed this way too ([catalog.md](catalog.md)). Attachments are not:
+they are kept and downloaded as uploaded.
 
 ## Next
 
-- [Note attachments and profile pictures](attachments-and-pictures.md): two features built this
-  way.
+- [Attachments and profile pictures](attachments-and-pictures.md): two features built this way.
+  To keep files on a record of your own, register an attachment kind
+  ([Add attachments to a record kind](attachments-and-pictures.md#add-attachments-to-a-record-kind))
+  instead of writing the flow again.
 - [Background jobs](jobs.md): how the photo jobs run and retry.

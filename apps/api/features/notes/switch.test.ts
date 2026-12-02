@@ -131,14 +131,15 @@ describe(`the notes switch`, () => {
     expect(dispatched).toEqual([])
   })
 
-  it(`refuses every note, attachment and widget operation as an unknown one with the notes off`, async () => {
+  it(`refuses every note and widget operation as an unknown one with the notes off`, async () => {
     const names = Object.keys(createNotesOperations(NOTES_ON, fakeBuses().dependencies))
     for (const name of [`note.create`, `note.search`, `note.widget.total`]) {
       expect(names).toContain(name)
     }
-    // Tags are served outside the switch (`services/realtimeHub.ts`).
+    // Tags are served outside the switch (`services/realtimeHub.ts`), and attachments are their
+    // kinds' own table (`createAttachmentOperations`), not the notes'.
     expect(names.filter((name) => name.startsWith(`tag.`))).toEqual([])
-    expect(names).toContain(`attachment.download`)
+    expect(names.filter((name) => name.startsWith(`attachment.`))).toEqual([])
 
     const { dependencies, dispatched } = fakeBuses()
     const off = createNotesOperations(NOTES_OFF, dependencies)
