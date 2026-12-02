@@ -7,7 +7,7 @@ test.use({ javaScriptEnabled: false })
 test("a visitor without JavaScript goes from the home page to pricing, to the demo and subscribes", async ({ page }) => {
   await page.goto("/")
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "The groundwork of your SaaS, already built.",
+    "Everything your app needs before its first feature",
   )
 
   await page.getByRole("navigation", { name: "Main navigation" }).first()
@@ -74,7 +74,7 @@ test("a keyboard user skips the header: the first Tab shows the skip link and En
 
 test("the home page's billing card offers its plan picture at every width, each under 30 KB", async ({ page }) => {
   await page.goto("/")
-  const image = page.getByRole("article", { name: "Per-member billing" }).locator("picture")
+  const image = page.getByRole("article", { name: "Payments" }).locator("picture")
   const srcsets = await image.locator("source, img").evaluateAll((nodes) =>
     nodes.map((node) => node.getAttribute("srcset")!)
   )
