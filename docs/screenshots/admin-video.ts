@@ -356,10 +356,20 @@ async function signInAndWarmUp(page: Page): Promise<void> {
   await page.getByRole("link", { name: PERSON.name }).click()
   await page.getByRole("heading", { level: 1, name: PERSON.name }).waitFor({ timeout: 120_000 })
   // So is a customer's billing page.
-  await page.goto("/billing")
-  await page.getByRole("link", { name: CUSTOMER }).click()
-  await page.getByRole("heading", { level: 1, name: CUSTOMER }).waitFor({ timeout: 120_000 })
-  await page.waitForLoadState("networkidle")
+  // The demo data gives the refund to a different customer depending on the day it was seeded,
+  // so open each customer until one shows it.
+  const rows = page.locator("table tbody tr a")
+  for (let i = 0; !customer; i++) {
+    await page.goto("/billing")
+    await rows.first().waitFor({ timeout: 120_000 })
+    if (i >= await rows.count()) throw new Error(`No customer in the demo data shows a refund`)
+    await rows.nth(i).click()
+    await page.waitForURL(/\/billing\/./, { timeout: 120_000 })
+    const heading = page.getByRole("heading", { level: 1 })
+    await heading.waitFor({ timeout: 120_000 })
+    await page.waitForLoadState("networkidle")
+    if (await page.getByText(/refunded$/).count()) customer = (await heading.innerText()).trim()
+  }
 }
 
 /** The screens the video opens, by path and page title; the warm-up visits each. */
@@ -375,10 +385,10 @@ const SCREENS = [
 ] as const
 
 /**
- * The seeded customer the Billing shot opens: the one whose history holds a refund, the first
- * active subscription of the demo data (`apps/worker/demo/fake-data.ts`, "What the operator did").
+ * The customer the Billing shot opens: the one whose history holds the demo data's refund
+ * (`apps/worker/demo/fake-data.ts`, "What the operator did"). The warm-up finds it.
  */
-const CUSTOMER = "Book club"
+let customer = ``
 
 const H = VIEWPORT.height
 /** The caption bar's height: a zoom centres its region in the frame above it. */
@@ -661,8 +671,8 @@ async function play(
     await pause(page, 2600)
     await cut(async () => {
       await unzoom(page)
-      await clickLike(page, pointer, page.getByRole("link", { name: CUSTOMER }), H)
-      await page.getByRole("heading", { level: 1, name: CUSTOMER }).waitFor()
+      await clickLike(page, pointer, page.getByRole("link", { name: customer }), H)
+      await page.getByRole("heading", { level: 1, name: customer }).waitFor()
       await page.getByText(/refunded$/).first().waitFor()
       await moveLike(page, pointer, { x: 1000, y: 620 })
     })
@@ -743,7 +753,6 @@ async function play(
 
   return { still: poster, opening }
 }
-
 
 /** Runs ffmpeg and fails with its error output. */
 async function ffmpeg(args: string[]): Promise<void> {
