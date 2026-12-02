@@ -125,7 +125,7 @@ test.describe("the interface language", () => {
       await page.locator("html").evaluate((html) => html.setAttribute("data-unreloaded", "yes"))
       await page.locator("[data-e2e=preferences-language-change]").click()
       const dialog = page.locator("[data-e2e=language-dialog]")
-      await dialog.getByRole("radio", { name: "العربية", exact: true }).click()
+      await dialog.getByRole("option", { name: "العربية", exact: true }).click()
       await expect(page.locator("html")).toHaveAttribute("lang", "ar")
       await expect(page.locator("html")).toHaveAttribute("dir", "rtl")
       await expect(page.locator("html")).toHaveAttribute("data-unreloaded", "yes")
@@ -136,7 +136,7 @@ test.describe("the interface language", () => {
       // The operator's own menu sets the admin app's language on this device, over the account's.
       await ops.locator("[data-e2e=rail-shell-bottom] [data-e2e=account-menu-button]").click()
       await ops.locator("[data-e2e=account-menu-language]").click()
-      await ops.locator("[data-e2e=language-dialog]").getByRole("radio", {
+      await ops.locator("[data-e2e=language-dialog]").getByRole("option", {
         name: "Español",
         exact: true,
       }).click()
