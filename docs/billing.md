@@ -38,6 +38,7 @@ them to the API and the worker.
 | `STRIPE_PRICE_PRO_YEARLY`     | Pro's yearly price id; only when Pro has a `yearlyAmount`.     | none                         |
 | `BILLING_GRACE_DAYS`          | Days a group keeps its plan after a failed payment. 0 to 90.   | `7`                          |
 | `BILLING_TRIAL_REQUIRES_CARD` | `true` or `false`: whether a trial's checkout asks for a card. | `true`                       |
+| `BILLING_PROMOTION_CODES` | `true` or `false`: whether checkout takes a [promotion code](#promotion-codes). | `false` |
 
 What each provider does:
 
@@ -52,8 +53,8 @@ The API refuses to start on a bad value, and names what is wrong:
 - With `stripe`, the API needs all three Stripe keys.
 - The worker needs `STRIPE_SECRET_KEY` and `STRIPE_PRICE_PRO`, to change seat counts. It verifies no
   webhook, so it never receives `STRIPE_WEBHOOK_SECRET`.
-- `BILLING_GRACE_DAYS` must be a whole number from 0 to 90, and `BILLING_TRIAL_REQUIRES_CARD` must
-  be `true` or `false`. Unset or empty means the default.
+- `BILLING_GRACE_DAYS` must be a whole number from 0 to 90, and `BILLING_TRIAL_REQUIRES_CARD` and
+  `BILLING_PROMOTION_CODES` must be `true` or `false`. Unset or empty means the default.
 
 `tests/compose-api-env.test.ts` checks that Compose passes every billing variable to both services,
 the webhook secret to the API only.
@@ -132,6 +133,18 @@ the event and price ids, and keeps no record of the event. Add the price to the 
 resend the event from Stripe's dashboard: it applies like any other. The development provider
 always knows a yearly Pro price (`price_fake_pro_yearly`, or `STRIPE_PRICE_PRO_YEARLY`), so a signed
 event for it is read as yearly there.
+
+## Promotion codes
+
+A launch offer, such as a founding price, is a Stripe promotion code:
+
+1. Set `BILLING_PROMOTION_CODES=true`. Stripe's checkout page then shows a field for a code.
+2. In Stripe's dashboard, open Products → Coupons and create a coupon: a percentage or an amount
+   off, once, for some months or forever.
+3. Add a promotion code to it, the text a customer types, with the limits you want: first-time
+   customers only, a maximum number of redemptions, an expiry date.
+
+Codes live only in Stripe: the app stores none and has no screen for them.
 
 ## Go live
 

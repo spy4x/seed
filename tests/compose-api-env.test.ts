@@ -22,6 +22,7 @@ const SHARED = [
   "STRIPE_PRICE_PRO_YEARLY",
   "BILLING_GRACE_DAYS",
   "BILLING_TRIAL_REQUIRES_CARD",
+  "BILLING_PROMOTION_CODES",
 ]
 
 async function environmentOf(service: string): Promise<string[]> {
