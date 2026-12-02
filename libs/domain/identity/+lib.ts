@@ -86,11 +86,15 @@ export type UserUpdate = typeof userUpdateSchema.infer
 
 /**
  * One part of a person's name as the profile form sends it: 1 to {@link NAME_MAX_LENGTH}
- * characters, none of them one Postgres cannot store (NUL, half of a surrogate pair), which would
- * answer 500 instead of 400.
+ * characters on one line. It refuses what a one-line name shown in lists and mails must not hold
+ * (`hasUnsafeTextCharacters`: line breaks, tabs, other control and bidi characters, a few
+ * invisibles) and what Postgres cannot store (`hasUnstorableTextCharacters`: NUL, half of a
+ * surrogate pair, which would answer 500 instead of 400). Names stored before this rule stay as
+ * they are.
  */
 const profileName = type(`1 <= string <= ${NAME_MAX_LENGTH}`).narrow((value, ctx) =>
-  !hasUnstorableTextCharacters(value) || ctx.mustBe("free of NUL and broken characters")
+  !(hasUnsafeTextCharacters(value) || hasUnstorableTextCharacters(value)) ||
+  ctx.mustBe("one line with no hidden characters")
 )
 
 /** The body of a profile edit, over REST and the socket: the only request that writes the names. */

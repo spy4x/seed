@@ -179,8 +179,8 @@
       "description": "Reads the git history into apps/mpa/changelog.json for /changelog and the docs' dates"
     },
     "lighthouse": {
-      "command": "apps/mpa/lighthouse/run.sh",
-      "description": "Measures the built website against its Lighthouse budget (apps/mpa/lighthouse/run.sh)"
+      "command": "bash infra/scripts/heavy.sh apps/mpa/lighthouse/run.sh",
+      "description": "Measures the built website against its Lighthouse budget (apps/mpa/lighthouse/run.sh), in a heavy.sh slot when the machine has one"
     },
     // #endregion apps/mpa
 
@@ -328,8 +328,12 @@
 
     // #region Checks
     "check": {
+      "command": "bash infra/scripts/heavy.sh deno task check:all",
+      "description": "Runs check:all, in a heavy.sh slot when the machine has one"
+    },
+    "check:all": {
       "command": "echo 'Checks passed!'",
-      "description": "Run all checks",
+      "description": "Runs all checks: lint, format, types and unit tests",
       "dependencies": [
         "lint:check",
         "fmt:check",
@@ -366,8 +370,8 @@
       "description": "Integration tests against your Postgres and Valkey. Paths run only those files; none runs tests/integration"
     },
     "e2e": {
-      "command": "PLAYWRIGHT_HTML_OUTPUT_DIR=./e2e/report deno run -A --node-modules-dir npm:playwright@1.57.0 test",
-      "description": "Browser tests against the stack `dev` started"
+      "command": "bash infra/scripts/heavy.sh env PLAYWRIGHT_HTML_OUTPUT_DIR=./e2e/report deno run -A --node-modules-dir npm:playwright@1.57.0 test",
+      "description": "Browser tests against the stack `dev` started, in a heavy.sh slot when the machine has one"
     },
     "test:backup": {
       "command": "bash infra/backup/test-local.sh",
@@ -378,16 +382,21 @@
       "description": "Tests the file store against a Garage container of its own"
     },
     "e2e:local": {
-      "command": "bash infra/scripts/e2e-local.sh",
-      "description": "Browser tests against a stack of their own on spare ports"
+      "command": "bash infra/scripts/heavy.sh bash infra/scripts/e2e-local.sh",
+      "description": "Browser tests against a stack of their own on spare ports, in a heavy.sh slot when the machine has one"
     },
     "screens": {
-      "command": "deno run --allow-read --allow-run=bash infra/scripts/screen-walk.ts",
-      "description": "Screenshots of one route in English and Arabic, light and dark, at 390, 360 and 1440 px, on a stack of its own"
+      "command": "bash infra/scripts/heavy.sh deno run --allow-read --allow-run=bash infra/scripts/screen-walk.ts",
+      "description": "Screenshots of one route in English and Arabic, light and dark, at 390, 360 and 1440 px, on a stack of its own, in a heavy.sh slot when the machine has one"
     },
     "test:runtimes": {
       "command": "bash tests/runtimes/smoke.sh",
       "description": "The API, the worker and the website on Deno, Node and Bun, against a running Postgres and Valkey"
+    },
+    // a download that stalls kept the install waiting forever; `timeout` ends it after ten minutes
+    "e2e:browser": {
+      "command": "timeout 600 deno run -A --node-modules-dir npm:playwright@1.57.0 install chromium",
+      "description": "Installs the Chromium of the pinned Playwright, or stops after ten minutes"
     },
     "e2e:report": {
       "command": "PLAYWRIGHT_HTML_OUTPUT_DIR=./e2e/report deno run -A --node-modules-dir npm:playwright@1.57.0 show-report",
@@ -477,7 +486,7 @@
     "@spy4x/integrations": "jsr:@spy4x/integrations@1.127.0",
     "@spy4x/email": "jsr:@spy4x/email@1.127.0",
     "@spy4x/net": "jsr:@spy4x/net@1.127.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.127.0",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.136.0",
     // preact-components 16.12.0 imports these as caret ranges (^1.126.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.

@@ -42,6 +42,6 @@ steps:
       - printf '%s\nIdentityFile ~/.ssh/deploy_key\nIdentitiesOnly yes\n' "$${DEPLOY_SSH_CONFIG}" > ~/.ssh/config
       - printf '%s\n' "$${DEPLOY_KNOWN_HOSTS}" > ~/.ssh/known_hosts
       - printf '%s\n' "$${DEPLOY_ENV_KEY}" > .age/key.txt
-      - deno install --frozen
+      - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
       - deno task env:decrypt
       - deno task deploy

@@ -12,6 +12,13 @@ export interface ComposePlan {
   command: string[]
   /** The services this run keeps at no container, such as the SPA with `SPA=false`. */
   off: string[]
+  /**
+   * In development, for `up` and `down`: the run of `volumes-owner` (compose.shared.yml) that
+   * hands `.volumes` to `DEV_USER`. Before an `up` it covers only Garage's folder, because the
+   * stack may be running and Postgres cannot read files it no longer owns; after a `down` it
+   * covers all of `.volumes`.
+   */
+  ownVolumes?: string[]
 }
 
 /** The runtimes the API, the worker, the migration and the website can run on (`APP_RUNTIME`). */
@@ -65,11 +72,21 @@ export function planCompose(
   const off = envVars["SPA"] === "false" ? spaServices : []
   const scale = up ? off.flatMap((service) => ["--scale", `${service}=0`]) : []
   const at = args.indexOf("up") + 1
+  const ownsVolumes = envVars["ENV"] === "dev" && (up || args.includes("down"))
   return {
     engine: containerProvider(envVars),
     ensureProxyNetwork: up,
     ...(up || args.includes("build") ? { buildBase: [...compose, "build", "deno-base"] } : {}),
     command: [...compose, ...args.slice(0, at), ...scale, ...args.slice(at)],
     off,
+    ...(ownsVolumes
+      ? {
+        ownVolumes: [
+          ...compose,
+          ...["run", "--rm", "--no-deps", "volumes-owner"],
+          ...(up ? ["/volumes/garage"] : []),
+        ],
+      }
+      : {}),
   }
 }

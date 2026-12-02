@@ -15,6 +15,9 @@ SPA_FILES files
 SPA_DEMO demo
 # Guest accounts (docs/guests.md): `false` hides "Try it now"; unset or anything else shows it.
 SPA_GUEST guest
+# Who may sign up (docs/deploy.md, "Who may sign up"): compose sets it from the API's `SIGN_UP`;
+# `invite` shows the sign-up form only on an invitation link and hides "Try it now".
+SPA_SIGN_UP signUp
 # The public website's host (MPA_DOMAIN), such as `www.example.com`: the legal pages the line under
 # "Try it now" links to. Unset: the line names them without links.
 SPA_SITE site

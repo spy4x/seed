@@ -116,6 +116,7 @@ export const GROUPS: TestGroup[] = [
       `tests/compose-runtime.test.ts`,
       `tests/compose-deno-dir.test.ts`,
       `tests/compose-profiles.test.ts`,
+      `tests/compose-images.test.ts`,
     ],
   },
   {
@@ -160,7 +161,12 @@ export const GROUPS: TestGroup[] = [
       `--allow-run=git`,
     ],
     paths: [`infra/scripts`],
-    ignore: [`infra/scripts/video-cut-flow.test.ts`],
+    ignore: [`infra/scripts/video-cut-flow.test.ts`, `infra/scripts/heavy.test.ts`],
+  },
+  // Runs infra/scripts/heavy.sh against fake limiters in a temp dir.
+  {
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=bash`],
+    paths: [`infra/scripts/heavy.test.ts`],
   },
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-env`, `--allow-run=deno`],
@@ -205,6 +211,7 @@ export const GROUPS: TestGroup[] = [
   { flags: [`--allow-read=.`, `--allow-run=git`], paths: [`tests/file-size.test.ts`] },
   { flags: [`--allow-read=apps,libs,e2e`], paths: [`tests/no-issue-numbers-in-comments.test.ts`] },
   { flags: [`--allow-read=e2e`], paths: [`tests/e2e-run-scripts.test.ts`] },
+  { flags: [`--allow-read=e2e`], paths: [`tests/e2e-spec-location.test.ts`] },
   {
     flags: [`--allow-read=.`, `--allow-env`, `--allow-sys`],
     paths: [`tests/playwright-retries.test.ts`],

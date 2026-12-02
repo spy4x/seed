@@ -226,8 +226,10 @@ Deno.test("a running engine passes the check", async () => {
 Deno.test("a fresh clone with only Podman running takes Podman", async () => {
   const podmanOnly = fakeRun({ [`podman info`]: { code: 0 } }).run
   expect(await chooseEngine(undefined, podmanOnly)).toEqual({ engine: `podman` })
-  const sample = `PROJECT=x\nCONTAINER_PROVIDER=docker # or "podman"\n`
+  const sample = `PROJECT=x\nCONTAINER_PROVIDER=docker # or "podman"\nDEV_USER=1000:1000\n`
   expect(withEngine(sample, `podman`)).toContain(`CONTAINER_PROVIDER=podman # or "podman"`)
+  // Rootless Podman's root is the host's user, so its dev containers run as root.
+  expect(withEngine(sample, `podman`)).toContain(`\nDEV_USER=0:0\n`)
   expect(withEngine(sample, `docker`)).toBe(sample)
 })
 

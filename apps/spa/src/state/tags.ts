@@ -119,14 +119,17 @@ export function createTagsStore(dependencies: TagsDependencies) {
     const forGroup = groupId.value
     if (!forGroup) return Promise.resolve()
     loading.value = true
-    inFlight = dependencies.fetchList(forGroup).then((all) => {
+    const read = dependencies.fetchList(forGroup).then((all) => {
       // The person may have opened another group while this read ran.
       if (groupId.value === forGroup) tags.value = all
     }).finally(() => {
+      // A read of a group closed meanwhile leaves the open group's read alone.
+      if (inFlight !== read) return
       inFlight = null
       loading.value = false
     })
-    return inFlight
+    inFlight = read
+    return read
   }
 
   /** Reads the open group's tags again; exactly one more read is queued behind a running one. */
@@ -157,7 +160,8 @@ export function createTagsStore(dependencies: TagsDependencies) {
     try {
       await refresh()
     } catch (cause) {
-      listError.value = describeError(cause, TAG_MESSAGES.load)
+      // A failed read of a group closed meanwhile is not the open group's failure.
+      if (groupId.value === nextGroupId) listError.value = describeError(cause, TAG_MESSAGES.load)
     }
   }
 
@@ -246,6 +250,8 @@ export function createTagsStore(dependencies: TagsDependencies) {
       const saved = known === undefined ? tag : { ...tag, noteCount: known }
       tags.value = sorted([saved, ...tags.value.filter((existing) => existing.id !== tag.id)])
       form.value = toForm(saved)
+      // The list's message was about an earlier change; this one went through.
+      listError.value = null
       return saved
     } catch (cause) {
       const code = tagCode(cause)

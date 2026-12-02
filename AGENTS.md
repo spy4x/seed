@@ -74,7 +74,9 @@ says what is missing. Do not copy the gap into a new screen.
 - **Tested.** Each screen has an interaction test that types, submits through its callback and
   checks where focus goes, in a happy-dom page (`libs/ui/*.test.tsx`, such as
   `interactions.test.tsx` and `notes.test.tsx`). The newsletter screens also have a server-render
-  test that finds a working form or link for every action (`libs/ui/screens.test.tsx`).
+  test that finds a working form or link for every action (`libs/ui/screens.test.tsx`). Test a
+  dialog's hotkey from inside the dialog: happy-dom does not match `dialog:modal`, so a test from
+  outside can pass while a browser behaves differently.
 
 ## Adding a feature
 
