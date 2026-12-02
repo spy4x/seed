@@ -8,8 +8,10 @@ improve it: a bug people hit, a drop in sign-ups, a page people leave from. Two 
    issues, the recent pull requests and the code, and files at most three issues.
 
 The loop reads production and never changes it. The agent sees only the scrubbed bundle: it gets no
-database, no Umami token and no server access. Both daily setups below keep that promise: in CI the
-agent runs in a step without those secrets, and in an agent harness it may not read the env files.
+database, no Umami token and no server access. Each daily setup below keeps that promise. In a
+Woodpecker CI cron, the agent runs in a step that has none of those secrets. In an agent harness,
+a background agent runner and the dry run, the agent may not read the env files, and `gh` may not
+post a file from disk ([What the agent may do](#run-it-daily)).
 
 ## What it reads
 
@@ -72,7 +74,8 @@ own text: a database driver's message can quote the whole connection URL, passwo
 
 - only read production, and file at most three issues a day; a quiet day files nothing;
 - start every issue and comment with `<!-- agent -->`, and run every issue body and every comment
-  through `gitleaks stdin` before posting it;
+  through `gitleaks stdin --redact` before posting it;
+- pass every text with `--body`, never with `--body-file` or `-F`;
 - a bug users hit ranks above a business idea;
 - a choice between two directions is the agent's to make: it writes both on the issue and tells
   the owner.
@@ -92,7 +95,35 @@ its value. Another channel is one more entry in `CHANNELS` (`libs/server/signals
 
 ## Run it daily
 
-Any of these works; pick the one you already run.
+Any of these works; pick the one you already run. Every one of them gives the agent the same
+limits.
+
+**What the agent may do.** It may use these tools and nothing else:
+
+```
+Read,Grep,Glob,Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact:*),Bash(gh issue create:*),Bash(gh issue comment:*)
+```
+
+And these are refused even so:
+
+```
+Read(**/.env),Read(**/.env.*),Bash(* --body-file*),Bash(* -F*),Edit,Write,NotebookEdit
+```
+
+Each refusal has a reason:
+
+- `Read(**/.env)` and `Read(**/.env.*)`: the agent cannot open the env files, such as
+  `infra/envs/.env.signals`, which hold the database URL and the Umami token. In Claude Code, a
+  rule that refuses `Read` also covers `Grep` and `Glob`.
+- `Bash(* --body-file*)` and `Bash(* -F*)`: `gh` cannot post a file from disk. With
+  `--body-file` (short `-F`), `gh` itself reads the file, so the rules on `Read` do not stop it,
+  and it can read any file this user can. The brief tells the agent to pass every text with
+  `--body`.
+- `Edit`, `Write` and `NotebookEdit`: the agent changes no file.
+
+`gitleaks stdin --redact` is the only way the agent can scan a text, so the scan's own output never
+shows a secret it found. Another harness takes the same brief as its prompt and needs the same
+limits in its own words.
 
 **A Woodpecker CI cron.** Add a cron named `self-improve` in the repository's settings and a
 pipeline that runs only for it. It has two steps, and each gets only its own secrets. The first
@@ -122,7 +153,10 @@ steps:
       GH_TOKEN: { from_secret: gh_issues_token }
       ANTHROPIC_API_KEY: { from_secret: anthropic_api_key }
     commands:
-      - claude -p "The bundle is in .signals/today/. $(cat infra/agents/self-improve.md)" --allowedTools "Read,Grep,Glob,Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
+      - >-
+        claude -p "The bundle is in .signals/today/. $(cat infra/agents/self-improve.md)"
+        --allowedTools "Read,Grep,Glob,Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact:*),Bash(gh issue create:*),Bash(gh issue comment:*)"
+        --disallowedTools "Read(**/.env),Read(**/.env.*),Bash(* --body-file*),Bash(* -F*),Edit,Write,NotebookEdit"
 ```
 
 No public image has everything the `review` step needs, so `registry.example.com/agent-tools`
@@ -132,19 +166,16 @@ stands for your own: an image with `claude`, `gh` and `gitleaks` installed at pi
 settings:
 
 ```sh
+ALLOW='Read,Grep,Glob,Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact:*),Bash(gh issue create:*),Bash(gh issue comment:*)'
+DENY='Read(**/.env),Read(**/.env.*),Bash(* --body-file*),Bash(* -F*),Edit,Write,NotebookEdit'
 deno task signals && claude -p "$(cat infra/agents/self-improve.md)" \
-  --disallowedTools "Read(**/.env),Read(**/.env.*)"
+  --allowedTools "$ALLOW" --disallowedTools "$DENY"
 ```
 
-The `--disallowedTools` rule is there because the agent's read tools could otherwise open
-`infra/envs/.env.signals` and see the database URL and the Umami token. In Claude Code, a rule
-that denies `Read` also covers `Grep` and `Glob`. Allow the agent the read tools, `gh issue list`,
-`gh pr list`, `gitleaks stdin`, `gh issue create` and `gh issue comment`, and nothing that writes
-files or reaches the servers. Another harness takes the same brief as its prompt, with the same
-two limits.
-
 **A background agent runner** that already starts agent runs on a schedule: add a daily run whose
-first command is `deno task signals` and whose prompt is the brief.
+first command is `deno task signals` and whose prompt is the brief. Give that run the same allowed
+and refused tools as above. A runner that cannot limit its agent's tools this way is not safe for
+this review.
 
 ## Dry run
 
@@ -152,8 +183,10 @@ Try it before it files anything:
 
 ```sh
 deno task signals && claude -p "Dry run. $(cat infra/agents/self-improve.md)" \
-  --disallowedTools "Read(**/.env),Read(**/.env.*)"
+  --allowedTools "$ALLOW" --disallowedTools "$DENY"
 ```
+
+`ALLOW` and `DENY` are the two lists from "Any agent harness" above.
 
 The brief's "Dry run" section makes the agent file, comment and notify nothing, and answer in
 Markdown with the issues, comments and notices it would have made. Read `.signals/<date>/signals.md`

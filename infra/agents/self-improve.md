@@ -14,8 +14,9 @@ How the loop works: [docs/self-improving.md](../../docs/self-improving.md).
 - **File at most three issues a day.** Findings that belong together go in one issue. A quiet day
   files nothing.
 - **Every issue and every comment starts with `<!-- agent -->`** on its first line.
-- **Every issue body and every comment goes through `gitleaks stdin` first.** When it reports
-  anything, take that text out and run it again; never post a text it flags.
+- **Every issue body and every comment goes through `gitleaks stdin --redact` first.** When it
+  reports anything, take that text out and run it again; never post a text it flags.
+- **Never use `--body-file` or `-F`; pass each body with `--body`.** A file on disk is never posted.
 - Name the signal that prompted each issue: the number, its period and the one before.
 
 ## Steps
@@ -36,7 +37,7 @@ How the loop works: [docs/self-improving.md](../../docs/self-improving.md).
    Use the repository's priority labels when it has them.
 6. Write each issue: **In short** (what is wrong and what a person notices), **Why it matters**,
    **What I suggest**, **Done when** (at most five checkboxes), and the numbers under
-   **Evidence**. Run the body through `gitleaks stdin`, then `gh issue create`.
+   **Evidence**. Run the body through `gitleaks stdin --redact`, then `gh issue create --body`.
 7. A choice between two directions is yours: pick one, write both and your pick on the issue, and
    tell the owner, unless whoever started you names another command:
 

@@ -33,10 +33,15 @@ Deno.test(`the brief puts the agent marker on every issue and comment`, () => {
   expect(text).toContain(`Every issue and every comment starts with \`<!-- agent -->\``)
 })
 
-Deno.test(`the brief runs every issue body and every comment through gitleaks stdin first`, () => {
+Deno.test(`the brief runs every issue body and every comment through gitleaks stdin --redact first`, () => {
   expect(text).toContain(
-    `Every issue body and every comment goes through \`gitleaks stdin\` first.`,
+    `Every issue body and every comment goes through \`gitleaks stdin --redact\` first.`,
   )
+  expect(text).not.toMatch(/gitleaks stdin`/)
+})
+
+Deno.test(`the brief never posts a file: no --body-file or -F, every body with --body`, () => {
+  expect(text).toContain(`Never use \`--body-file\` or \`-F\`; pass each body with \`--body\`.`)
 })
 
 Deno.test(`the brief ranks a bug users hit above a business idea`, () => {
