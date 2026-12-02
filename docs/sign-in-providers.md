@@ -95,7 +95,9 @@ sign-in page with "That sign-in did not work. Try again.", and linking it on the
 - **With `SIGN_UP=invite`** ([who may sign up](deploy.md#who-may-sign-up)), "Create a new
   account?" makes the account only with an invitation. An invitation tied to an address admits it
   only when the provider has verified that address; a link invitation admits any. Without one, the
-  answer is `SIGN_UP_CLOSED` and nothing is created. A known person still signs in.
+  answer is `SIGN_UP_CLOSED` and nothing is created. A known person still signs in. The SPA
+  shows the provider buttons on sign-up only on an invitation link, and keeps that invitation in
+  the tab through the provider's round trip, so the question page sends it.
 - **A guest** ([guest accounts](guests.md)) links a provider on `/keep` without a password step.
   If that provider account already signs in to another account here, `/keep/taken` offers the
   choice instead.
