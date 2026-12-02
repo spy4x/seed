@@ -329,9 +329,12 @@ test.describe("offline notes", () => {
       const conflicts = [first, second].map((page) => page.locator("[data-e2e=offline-status] li"))
       for (const conflict of conflicts) await expect(conflict).toHaveCount(1, { timeout: 20_000 })
 
+      // Offline, so no server hint reaches the second tab: only the first tab's word can.
+      await contextB.setOffline(true)
       await conflicts[0].getByRole("button", { name: "Keep mine" }).click()
       await expect(conflicts[0]).toHaveCount(0)
       await expect(conflicts[1]).toHaveCount(0)
+      await contextB.setOffline(false)
       await expect.poll(async () => (await serverNotes(a, groupId)).map((n) => n.title))
         .toEqual(["Edited on B"])
     } finally {
