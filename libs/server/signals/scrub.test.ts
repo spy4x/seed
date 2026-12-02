@@ -47,6 +47,12 @@ Deno.test(`redacts the user and password in any URL, whether its host has a dot 
   )
 })
 
+Deno.test(`redacts the password in a URL whose user name is empty`, () => {
+  expect(scrubText(`redis://:s3cret@cache:6379 refused`)).toBe(
+    `redis://<REDACTED:URL_CREDENTIALS>@cache:6379 refused`,
+  )
+})
+
 Deno.test(`redacts Basic authorization and a JSON-quoted secret`, () => {
   expect(scrubText(`Authorization: Basic YW5uOmh1bnRlcjI=`)).toBe(
     `Authorization: Basic <REDACTED:BASIC>`,

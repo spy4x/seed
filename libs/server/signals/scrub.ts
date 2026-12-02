@@ -52,7 +52,7 @@ const SECRET_NAMES = `token|secret|password|passwd|pwd|key|dsn`
  */
 const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
   [
-    /\b([a-z][a-z\d+.-]*:\/\/)[^\s/@:]+:\S*@/gi,
+    /\b([a-z][a-z\d+.-]*:\/\/)[^\s/@:]*:\S*@/gi,
     (_, scheme) => `${scheme}${mark(RedactedKind.UrlCredentials)}@`,
   ],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, () => mark(RedactedKind.Jwt)],
