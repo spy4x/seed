@@ -17,15 +17,15 @@ export function misplacedSpecs(paths: string[]): string[] {
   return paths.filter((path) => path.endsWith(`.e2e.ts`) && !/^e2e\/[^/]+$/.test(path))
 }
 
-Deno.test("accepts a spec directly in e2e/", () => {
+Deno.test(`accepts a spec directly in e2e/`, () => {
   expect(misplacedSpecs([`e2e/notes.e2e.ts`])).toEqual([])
 })
 
-Deno.test("reports a spec in a subfolder of e2e/", () => {
+Deno.test(`reports a spec in a subfolder of e2e/`, () => {
   expect(misplacedSpecs([`e2e/notes.e2e.ts`, `e2e/sub/x.e2e.ts`])).toEqual([`e2e/sub/x.e2e.ts`])
 })
 
-Deno.test("ignores files with other suffixes in subfolders of e2e/", () => {
+Deno.test(`ignores files with other suffixes in subfolders of e2e/`, () => {
   expect(misplacedSpecs([
     `e2e/mpa/docs.mpa.ts`,
     `e2e/spa/preferences.spa.ts`,
@@ -33,7 +33,7 @@ Deno.test("ignores files with other suffixes in subfolders of e2e/", () => {
   ])).toEqual([])
 })
 
-Deno.test("every browser spec sits directly in e2e/, where the runs find it", async () => {
+Deno.test(`every browser spec sits directly in e2e/, where the runs find it`, async () => {
   const root = fromFileUrl(new URL(`..`, import.meta.url))
   const paths: string[] = []
   for await (const entry of walk(`${root}e2e`, { includeDirs: false, exts: [`.ts`] })) {
