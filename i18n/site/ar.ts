@@ -8,7 +8,7 @@ export default {
   "SiteNav.blog": "المدونة",
   "SiteNav.compare": "المقارنة",
   "SiteNav.pricing": "الأسعار",
-  "SiteNav.hire": "تعاقد معي",
+  "SiteNav.hire": "للمؤسسين",
   "SiteNav.hireHint": "(يفتح antonshubin.com)",
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "انتقل إلى المحتوى",
@@ -28,7 +28,7 @@ export default {
   "SiteFooter.changelog": "سجل التغييرات",
   "SiteFooter.status": "ما يعمل اليوم",
   "SiteFooter.company": "الشركة",
-  "SiteFooter.hire": "تعاقد معي لبناء MVP",
+  "SiteFooter.hire": "للمؤسسين",
   "SiteFooter.about": "عن أنطون",
   "SiteFooter.privacy": "الخصوصية",
   "SiteFooter.terms": "الشروط",
@@ -54,7 +54,7 @@ export default {
     "ربما الرابط قديم، أو نُقلت الصفحة إلى مكان آخر. هذه هي الوجهات التي يقصدها معظم الزوار:",
   "ErrorPage.home": "العودة إلى الصفحة الرئيسية",
   "ErrorPage.features": "استعرض الميزات",
-  "ErrorPage.hire": "تعاقد معي لبناء MVP الخاص بك",
+  "ErrorPage.hire": "دعني أبني منتجك",
   "ErrorPage.report": "إذا أوصلك إلى هنا رابطٌ في هذا الموقع، <issues>فأخبرني على GitHub</issues>.",
   "ErrorPage.retry": "إعادة المحاولة",
   "SubscribeFailure.subscribe": "تعذّر إرسال الرابط",
@@ -290,7 +290,7 @@ export default {
   "PricingWays.runAction": "اقرأ دليل النشر",
   "PricingWays.runText":
     "يعمل Seed على خادم Linux واحد تستأجره، ويمكن لعدة منتجات أن تتشاركه. أما Stripe ومزوّد البريد وتسجيل الدخول عبر Google أو GitHub فاختيارية، وكل منها يحاسبك مباشرة.",
-  "PricingWays.hireTitle": "دعني أبني MVP الخاص بك عليه",
+  "PricingWays.hireTitle": "دعني أبني منتجك عليه",
   "PricingWays.hirePrice": "ابتداءً من {price}",
   "PricingWays.hireUnit": "من {weeks} حتى إطلاق المنتج",
   "PricingWays.hireAction": "اعرف كيف يتم العمل",
@@ -306,6 +306,80 @@ export default {
     "many": "{count} أسبوعًا",
     "other": "{count} أسبوع",
   },
+  "Hire.seedFree": "يبقى Seed مجانيًا وبترخيص MIT، سواء تعاقدت معي أم لا.",
+  "ForFounders.title": "منتجك، مبني على Seed",
+  "ForFounders.description":
+    "يبني أنطون شوبين منتج الويب الخاص بك على Seed، حيث يعمل التسجيل والمدفوعات والمجموعات ولوحة الإدارة مسبقًا. ابتداءً من {price}، ونسخة أولى ابتداءً من {weeks}.",
+  "ForFounders.crumb": "للمؤسسين",
+  "ForFounders.eyebrow": "للمؤسسين",
+  "ForFounders.heading": "منتجك، مبني على أجزاء تعمل بالفعل",
+  "ForFounders.lead":
+    "أنا أنطون. أبني منتجك على Seed، فيعمل التسجيل والمدفوعات ولوحة الإدارة من اليوم الأول. وتذهب ميزانيتك إلى الجزء الذي لا يملكه إلا منتجك.",
+  "ForFounders.price": "ابتداءً من {price} · نسخة أولى ابتداءً من {weeks}",
+  "ForFounders.book": "احجز مكالمة مجانية مدتها 30 دقيقة",
+  "ForFounders.byline": "أنطون شوبين · أعمل مستقلًا منذ 2013 · NeatSoft، سنغافورة",
+  "ForFounders.getsTitle": "ما يحصل عليه عملاؤك، وما تحصل عليه أنت",
+  "ForFounders.getSignUp":
+    "<b>يسجّل الناس في دقيقة:</b> بالبريد الإلكتروني أو Google، أو ببصمة الإصبع أو بفتح القفل بالوجه على هواتفهم.",
+  "ForFounders.getPay":
+    "<b>يدفعون لك:</b> خطط شهرية عبر Stripe، خدمة الدفع التي تستخدمها معظم الأعمال على الإنترنت. ويصل المال إلى حساب Stripe الخاص بك.",
+  "ForFounders.getTeams":
+    "<b>يعملون معًا في مجموعات:</b> يدعون زملاءهم، ويحصل كل شخص على دور، مثل قارئ أو مسؤول.",
+  "ForFounders.getPhone":
+    "<b>على هواتفهم:</b> يعمل في متصفح أي هاتف، ويُثبَّت مثل التطبيق، ويفتح دون اتصال بالإنترنت.",
+  "ForFounders.getLanguages": "<b>بلغتهم:</b> تسع لغات جاهزة: {languages}.",
+  "ForFounders.getAdmin":
+    "<b>تديره من لوحة الإدارة:</b> ابحث عن أي عميل، واطّلع على ما جرى في حسابه، واسترد مبلغ دفعة أو احظر أي شخص.",
+  "ForFounders.priceTitle": "ابتداءً من {price}",
+  "ForFounders.priceText":
+    "يشمل ذلك نسخة أولى معتادة: التسجيل والمدفوعات ولوحة الإدارة، ومنتجك يعمل على خادم مسجّل باسمك. يبدأ السعر بـ«ابتداءً من» لأنه يعتمد على ما يحتاجه منتجك. تحصل على عرض سعر لنطاق عملك قبل بدء أي عمل، وإذا ظهر عمل جديد، نتفق على سعره قبل أن أبنيه.",
+  "ForFounders.session": "لست مستعدًا للبناء بعد؟ جلسة استراتيجية مدتها 60 دقيقة بسعر {session}.",
+  "ForFounders.offer": "العرض الكامل على antonshubin.com",
+  "ForFounders.promisesTitle": "ما أعدك به",
+  "ForFounders.promiseRefund":
+    "<b>استرداد المبلغ في الأيام الخمسة الأولى:</b> إذا شعرت في الأيام الخمسة الأولى أن الأمر لا ينجح، فأخبرني وسأعيد إليك ما دفعته.",
+  "ForFounders.promiseMilestone":
+    "<b>مرحلة أولى صغيرة:</b> نبدأ بأسبوع أو أسبوعين من العمل. إذا أراد أيٌّ منا التوقف في نهايتها، نتوقف، وتحتفظ بكل ما بُني حتى ذلك الحين.",
+  "ForFounders.promiseOwned":
+    "<b>ملكك من اليوم الأول:</b> الشيفرة والحسابات والخوادم والمفاتيح كلها مسجّلة باسمك.",
+  "ForFounders.promiseFixes":
+    "<b>إصلاح الأخطاء مجانًا لمدة 30 يومًا:</b> أُصلح مجانًا أي خطأ فيما سلّمته، طوال 30 يومًا.",
+  "ForFounders.howTitle": "كيف نبدأ",
+  "ForFounders.step1Title": "احجز مكالمة مجانية مدتها 30 دقيقة",
+  "ForFounders.step1Text":
+    "أخبرني بفكرتك. سأقول لك بصراحة إن كان Seed مناسبًا لها، وكم تكلّف تقريبًا.",
+  "ForFounders.step2Title": "احصل على عرض سعر لنطاق عملك",
+  "ForFounders.step2Text": "خطة مكتوبة قصيرة بكلمات بسيطة، فيها السعر والموعد.",
+  "ForFounders.step3Title": "ابدأ بالمرحلة الأولى",
+  "ForFounders.step3Text": "أسبوع أو أسبوعان من العمل، ثم ترى برنامجًا يعمل كل أسبوع.",
+  "ForFounders.whoTitle": "من يبنيه",
+  "ForFounders.whoText":
+    "أنا أنطون شوبين، أعمل مستقلًا منذ 2013. شركتي NeatSoft PTE LTD في سنغافورة هي التي توقّع العقد وترسل الفواتير. يكتب وكلاء الذكاء الاصطناعي معظم الشيفرة وفق قواعدي، وتفحص مراجعة منفصلة كل تغيير قبل دمجه، وأراجع العمل بنفسي كل أسبوع. ومهما كانت طريقة كتابة الشيفرة، فأنا المسؤول عن النتيجة.",
+  "ForFounders.about": "نبذة عني",
+  "ForFounders.faqTitle": "أسئلة",
+  "ForFounders.techQuestion": "هل أحتاج إلى فهم التقنية؟",
+  "ForFounders.techAnswer":
+    "لا. أشرح لك كل قرار بكلمات بسيطة، مع تكلفته وما يكسبه وما يخسره، وأنت من يختار.",
+  "ForFounders.realQuestion": "هل يمكنني رؤية شيء حقيقي أولًا؟",
+  "ForFounders.realAnswer":
+    "نعم. <demo>جرّب العرض الحي</demo> دون تسجيل، أو افتح <pursekin>العرض التجريبي لـPursekin</pursekin>، وهو تطبيق لتتبّع الأموال مبني على Seed.",
+  "ForFounders.handoverQuestion": "هل يستطيع مطوّر آخر أن يتولى العمل لاحقًا؟",
+  "ForFounders.handoverAnswer":
+    "نعم. الشيفرة والإعدادات وخطوات النشر موثّقة ومسجّلة باسمك، فيستطيع أي مطوّر أن يكمل العمل.",
+  "ForFounders.runningQuestion": "كم يكلّف التشغيل بعد الإطلاق؟",
+  "ForFounders.runningAnswer":
+    "الخادم بسعر مزوّد الاستضافة، ورسوم Stripe على كل دفعة، وخدمة بريد إلكتروني إن احتجت إليها. أما Seed نفسه فمجاني.",
+  "ForFounders.endTitle": "أخبرني بفكرتك",
+  "ForFounders.endText": "مكالمة مجانية مدتها 30 دقيقة. وإن لم يكن Seed مناسبًا لك، فسأقول لك ذلك.",
+  "BuiltOnSeed.eyebrow": "يعمل على Seed",
+  "BuiltOnSeed.title": "منتجان من منتجاتي مبنيان عليه",
+  "BuiltOnSeed.pursekin":
+    "تطبيق لتتبّع الأموال لشخص أو لعائلة، بأي مزيج من العملات. عرضه التجريبي مفتوح، والتسجيل بدعوة فقط حاليًا.",
+  "BuiltOnSeed.pursekinDemo": "افتح العرض التجريبي لـPursekin",
+  "BuiltOnSeed.ringmaster":
+    "يشغّل وكلاء البرمجة بالذكاء الاصطناعي لديّ على مشكلات GitHub، مع مراجعة قبل دمج أي تغيير. أستخدمه كل يوم، ولا يقبل مستخدمين جددًا بعد.",
+  "BuiltOnSeed.ringmasterLink": "عن Ringmaster",
+  "BuiltOnSeed.status": "ما يعمل اليوم وما لم يُبنَ بعد",
   "DemoPlans.eyebrow": "الفوترة تعمل",
   "DemoPlans.title": "خطط العرض: مثال على الفوترة التي تحصل عليها",
   "DemoPlans.noticeTitle": "هذه ليست أسعار Seed",

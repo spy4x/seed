@@ -33,7 +33,14 @@ export function hirePrice(cents: number, language: string): string {
 const FROM_SEED = `utm_source=seedsaas&utm_medium=referral&utm_campaign=mvp`
 
 /**
- * antonshubin.com's page for the MVP offer: a product built on Seed, from idea to production. Every
- * "hire me" link on this site goes there, and `/mvp` answers a 301 to it.
+ * antonshubin.com's page for the MVP offer: a product built on Seed, from idea to production.
+ * `/for-founders` links to it as the full offer, and `/mvp` answers a 301 to it.
  */
 export const HIRE_PAGE_URL = `${AUTHOR_URL}/catalog/zero-to-production-saas-mvp?${FROM_SEED}`
+
+/**
+ * antonshubin.com's booking page for the free 30-minute call: the two "Book a free 30-minute call"
+ * buttons of `/for-founders` go there, tagged with the campaign `founders`.
+ */
+export const BOOK_CALL_URL =
+  `${AUTHOR_URL}/book?utm_source=seedsaas&utm_medium=referral&utm_campaign=founders`
