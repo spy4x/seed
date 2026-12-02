@@ -191,8 +191,7 @@ function Hero({ demoHref }: { demoHref: string }): JSX.Element {
           data-umami-event="try-demo"
           data-umami-event-from="hero"
         >
-          {t.t(TRY_ENTRY.label)}{" "}
-          <IconArrowRight class="size-4 rtl:-scale-x-100" aria-hidden="true" />
+          {t.t(TRY_ENTRY.label)} <IconArrowRight class="size-4" aria-hidden="true" />
         </a>
       </div>
       <p class="flex items-center gap-3 pt-2 text-sm text-muted">
