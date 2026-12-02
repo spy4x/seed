@@ -125,6 +125,62 @@ describe("notes store", () => {
     expect(store.notes.value.map((note) => note.id)).toEqual(["fresh"])
   })
 
+  describe("when another group opens while the previous group's read still runs", () => {
+    /** A store whose reads and device copies answer only when the test says so. */
+    function switching() {
+      const reads = new Map<string, PromiseWithResolvers<NotePage>>()
+      const copies = new Map<string, PromiseWithResolvers<NoteItem[]>>()
+      const store = createNotesStore({
+        fetchPage: (forGroup) =>
+          reads.set(forGroup, Promise.withResolvers()).get(forGroup)!.promise,
+        get: () => Promise.reject(new Error("unused")),
+        create: () => Promise.reject(new Error("unused")),
+        update: () => Promise.reject(new Error("unused")),
+        delete: () => Promise.reject(new Error("unused")),
+        restore: () => Promise.reject(new Error("unused")),
+        move: () => Promise.reject(new Error("unused")),
+        newId: () => "id",
+        readLocal: (forGroup) =>
+          copies.set(forGroup, Promise.withResolvers()).get(forGroup)!.promise,
+      })
+      const turn = () => new Promise((resolve) => setTimeout(resolve, 0))
+      return { store, reads, copies, turn }
+    }
+
+    it("keeps the new group loading and shows its saved copy when the old read answers late", async () => {
+      const { store, reads, copies, turn } = switching()
+      void store.open("g-1", null)
+      const opening = store.open("g-2", null)
+
+      reads.get("g-1")!.resolve({ notes: [item("old")], nextCursor: null })
+      await turn()
+      copies.get("g-2")!.resolve([item("saved")])
+      await turn()
+      expect(store.loading.value).toBe(true)
+      expect(store.notes.value.map((note) => note.id)).toEqual(["saved"])
+
+      reads.get("g-2")!.resolve({ notes: [item("fresh")], nextCursor: null })
+      await opening
+      expect(store.loading.value).toBe(false)
+      expect(store.notes.value.map((note) => note.id)).toEqual(["fresh"])
+    })
+
+    it("shows no error on the new group when the old read fails late", async () => {
+      const { store, reads, copies, turn } = switching()
+      const leaving = store.open("g-1", null)
+      void store.open("g-2", null)
+
+      reads.get("g-1")!.reject(new Error("network"))
+      await leaving
+      copies.get("g-2")!.resolve([item("saved")])
+      await turn()
+
+      expect(store.listError.value).toBeNull()
+      expect(store.loading.value).toBe(true)
+      expect(store.notes.value.map((note) => note.id)).toEqual(["saved"])
+    })
+  })
+
   // Picking a note of another group in the search selects that group, so the notes list opens it
   // before the note's page does; the list's read can answer after the note's.
   it("keeps a note opened while the group's list was still being read", async () => {
