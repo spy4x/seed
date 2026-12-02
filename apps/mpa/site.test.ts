@@ -240,6 +240,13 @@ function element(html: string, tag: string): string | undefined {
   return html.match(new RegExp(`<${tag}\\b[\\s\\S]*?</${tag}>`))?.[0]
 }
 
+/** The status lists of `/features` (`#status`): from their section to the questions after it. */
+function statusOf(html: string): string {
+  const start = html.indexOf(`<section id="status"`)
+  expect(start).toBeGreaterThan(-1)
+  return html.slice(start, html.indexOf(`<section id="faq"`, start))
+}
+
 /** Text of a piece of markup, its tags dropped. */
 function textOf(html: string): string {
   return html.replace(/<[^>]+>/g, "").trim()
@@ -750,16 +757,15 @@ describe("the public website", () => {
     )
   })
 
-  it("lists Download my data as built on the home page, /features, /compare and /privacy (#229)", async () => {
-    const home = (await page("/")).html
+  it("lists Download my data as built on /features, its status list included, /compare and /privacy (#229)", async () => {
     const features = (await page("/features")).html
     const compare = (await page("/compare")).html
     const privacy = (await page("/privacy")).html
 
-    expect(home).toContain(`a download of your own data`)
+    expect(statusOf(features)).toContain(`a download of your own data`)
     expect(features).toContain(`Download my data: a ZIP of JSON and CSV files`)
     expect(privacy).toContain(`choose Download my data in your profile`)
-    for (const html of [home, features, compare, privacy]) {
+    for (const html of [features, compare, privacy]) {
       expect(html).not.toContain(`issues/229`)
       expect(html).not.toContain(`Downloading an account&#39;s data`)
       expect(html).not.toContain(`downloading an account&#39;s data`)
@@ -796,12 +802,12 @@ describe("the public website", () => {
     }
   })
 
-  it("lists email sign-in codes as built on the home page, /features and /compare (#391, #752)", async () => {
+  it("lists email sign-in codes as built on /features, its status list included, and /compare (#391, #752)", async () => {
     const home = (await page("/")).html
     const features = (await page("/features")).html
     const { rows } = comparisonTable((await page("/compare")).html)
 
-    expect(home).toContain(`passkeys, email sign-in codes, 2FA`)
+    expect(statusOf(features)).toContain(`passkeys, email sign-in codes, 2FA`)
     expect(features).toContain(
       `Email sign-in codes: an 8-character code signs in or signs up, works once, for 10 minutes, only in the browser that asked`,
     )
@@ -814,13 +820,13 @@ describe("the public website", () => {
     }
   })
 
-  it("lists note attachments as built on the home page, /features, /compare and /pricing (#225)", async () => {
+  it("lists note attachments as built on /features, its status list included, /compare and /pricing (#225)", async () => {
     const home = (await page("/")).html
     const features = (await page("/features")).html
     const { rows } = comparisonTable((await page("/compare")).html)
     const pricing = (await page("/pricing")).html
 
-    expect(home).toContain(`Images and PDFs attached to notes`)
+    expect(statusOf(features)).toContain(`Images and PDFs attached to notes`)
     expect(features).toContain(`for images and PDFs on notes`)
     expect(rows.find((row) => row.capability === "File uploads")?.values[0]).toBe("Yes")
     // The pricing page lists the catalog's own lines, so a catalog that sells files names them.
@@ -831,33 +837,26 @@ describe("the public website", () => {
     }
   })
 
-  it("puts the speed band right after the feature cards, with real links to the demo and to /features#fast (#441)", async () => {
+  it("leaves the speed, one-server, status and newsletter bands off the home page (#1341)", async () => {
     const { html } = await page("/")
-    const start = html.indexOf(`<section id="speed"`)
-    const band = html.slice(start, html.indexOf(`</section>`, start))
 
-    expect(start).toBeGreaterThan(html.indexOf(`<section id="features"`))
-    expect(start).toBeLessThan(html.indexOf(`<section id="one-server"`))
-    expect(band).toContain(`<h2 id="speed-title"`)
-    expect(band).toContain(`>No spinner between clicks</h2>`)
-    const demo = linkNamed(band, "Try it: click around the demo")
-    expect(hrefOf(demo)).toBe(`${spa}/try`)
-    expect(demo).toContain(`rel="nofollow"`)
-    expect(demo).toContain(`data-umami-event="try-demo"`)
-    expect(demo).toContain(`data-umami-event-from="speed"`)
-    expect(hrefOf(linkNamed(band, "How it works"))).toBe(`/features#fast`)
+    expect(html).toContain(`<section id="features"`)
+    for (const id of [`speed`, `one-server`, `status`, `newsletter`]) {
+      expect(html, id).not.toContain(`id="${id}"`)
+    }
+    expect(html).not.toContain(`data-e2e="loop-speed"`)
+    expect(html).not.toContain(`id="arch-wide-head"`)
   })
 
-  it("shows the speed loop in the speed band as a poster without JavaScript, its two halves named above it and its caption under it (#989)", async () => {
-    const { html } = await page("/")
-    const start = html.indexOf(`<section id="speed"`)
-    const band = html.slice(start, html.indexOf(`</section>`, start))
-    const loop = band.slice(band.indexOf(`data-e2e="loop-speed"`))
+  it("shows the speed loop in /features#fast as a poster without JavaScript, its two halves named above it and its caption under it (#989, #1341)", async () => {
+    const { html } = await page("/features")
+    const start = html.indexOf(`<section id="fast"`)
+    const section = html.slice(start, html.indexOf(`</section>`, start))
+    const loop = section.slice(section.indexOf(`data-e2e="loop-speed"`))
 
-    expect(band).toContain(`data-e2e="loop-speed"`)
+    expect(section).toContain(`data-e2e="loop-speed"`)
     expect(loop).toMatch(/<img [^>]*src="\/video\/speed-loop-dark-720\.webp/)
     expect(loop).toMatch(/\/video\/speed-loop-dark-1440\.webp(\?[^ ]*)? 1440w/)
-    expect(loop).toContain(`sizes="(min-width: 1024px) 518px,`)
     expect(loop).not.toContain(`<video`)
     const labels = loop.slice(0, loop.indexOf(`<img`))
     expect(labels.indexOf(`>A usual app</span>`)).toBeGreaterThan(-1)
@@ -865,15 +864,32 @@ describe("the public website", () => {
     expect(loop).toMatch(/<figcaption[^>]*>The same clicks in both windows\./)
   })
 
-  it("links the speed band to /features#fast in the home page's language", async () => {
-    const { html } = await page("/de", languageHome)
-    const start = html.indexOf(`<section id="speed"`)
-    const band = html.slice(start, html.indexOf(`</section>`, start))
+  it("names the speed loop's two halves in the page's language on /de/features#fast", async () => {
+    const { html } = await page("/de/features")
+    const start = html.indexOf(`<section id="fast"`)
+    const section = html.slice(start, html.indexOf(`</section>`, start))
 
-    expect(band).toContain(`>Kein Ladekreisel zwischen den Klicks</h2>`)
-    expect(band).toContain(`>Eine typische App</span>`)
-    expect(hrefOf(linkNamed(band, "So funktioniert es"))).toBe(`/de/features#fast`)
-    expect(hrefOf(linkNamed(band, "Probier es aus: klick dich durch die Demo"))).toBe(`${spa}/try`)
+    expect(section).toContain(`data-e2e="loop-speed"`)
+    expect(section).toContain(`>Eine typische App</span>`)
+  })
+
+  it("shows the one-server text, the serverless line and the architecture diagram under /features#deploy's terminal (#1341)", async () => {
+    const { html } = await page("/features")
+    const start = html.indexOf(`<section id="deploy"`)
+    const section = html.slice(start, html.indexOf(`</section>`, start))
+    const t = siteTranslator(`en`)
+
+    const terminal = section.indexOf(t.t(`FeatureVisuals.deployCaption`))
+    const below = section.indexOf(`data-e2e="one-server"`)
+    expect(terminal).toBeGreaterThan(-1)
+    expect(below).toBeGreaterThan(terminal)
+    const oneServer = section.slice(below)
+    expect(oneServer).toContain(t.t(`HomeServer.text`))
+    expect(oneServer).toContain(
+      `Skip Seed if you want serverless functions or Vercel: it is built for a server you control.`,
+    )
+    expect(oneServer).toContain(`id="arch-wide-head"`)
+    expect(oneServer).toContain(`id="arch-tall-head"`)
   })
 
   it("explains on /features why the app is fast with all four facts, right before the offline section, linking the offline reads doc", async () => {
@@ -901,14 +917,51 @@ describe("the public website", () => {
     expect(html).toContain(`href="#fast"`)
   })
 
-  it("asks why a Seed app feels fast second among the home questions, and in their structured data", async () => {
-    const { html } = await page("/")
-    const faq = jsonLdGraph(html).find((entity) => entity["@type"] === "FAQPage")!
-    const questions = (faq.mainEntity as { name: string }[]).map((question) => question.name)
+  it("asks why a Seed app feels fast among the /features questions and their structured data, and no longer on the home page (#1341)", async () => {
+    const features = (await page("/features")).html
+    const home = (await page("/")).html
+    const names = (html: string) =>
+      ((jsonLdGraph(html).find((entity) => entity["@type"] === "FAQPage")!.mainEntity) as {
+        name: string
+      }[]).map((question) => question.name)
 
-    expect(questions[1]).toBe(`Why does a Seed app feel fast?`)
-    expect(html.indexOf(`id="faq-fast"`)).toBeGreaterThan(html.indexOf(`id="faq-try"`))
-    expect(html.indexOf(`id="faq-fast"`)).toBeLessThan(html.indexOf(`id="faq-free"`))
+    expect(names(features)).toContain(`Why does a Seed app feel fast?`)
+    expect(features.indexOf(`id="faq-fast"`)).toBeGreaterThan(features.indexOf(`<section id="faq"`))
+    expect(names(home)).not.toContain(`Why does a Seed app feel fast?`)
+    expect(home).not.toContain(`id="faq-fast"`)
+  })
+
+  it("lists what works today and what is not built yet on /features#status, after the runtimes and before the questions, under On this page (#1341)", async () => {
+    const { html } = await page("/features")
+    const start = html.indexOf(`<section id="status"`)
+    const section = html.slice(start, html.indexOf(`<section id="faq"`))
+    const t = siteTranslator(`en`)
+
+    expect(start).toBeGreaterThan(html.indexOf(`<section id="runtime"`))
+    expect(start).toBeLessThan(html.indexOf(`<section id="faq"`))
+    expect(section).toContain(`>Works today</h3>`)
+    expect(section).toContain(`>Not built yet</h3>`)
+    expect(section).toContain(t.t(`HomeStatus.groups`))
+    expect(section).toContain(t.t(`HomeStatus.notBuiltDesktop`))
+    expect(hrefOf(linkNamed(section, "Follow progress on GitHub"))).toBe(`${REPOSITORY_URL}/issues`)
+    expect(html).toContain(`href="#status"`)
+  })
+
+  it("sends every link to the status lists to /features#status in the page's language (#1341)", async () => {
+    const home = (await page("/")).html
+    const compare = (await page("/compare")).html
+    const german = (await page("/de", languageHome)).html
+
+    expect(hrefOf(linkNamed(home, "see what works"))).toBe(`/features#status`)
+    expect(hrefOf(linkNamed(element(home, `footer`)!, "What works today"))).toBe(
+      `/features#status`,
+    )
+    expect(compare).toContain(`href="/features#status"`)
+    expect(element(german, `footer`)).toContain(`href="/de/features#status"`)
+    // No link to the home page's old anchor: `#status`, `/#status` or `/de#status`.
+    for (const html of [home, compare, german]) {
+      expect(html).not.toMatch(/href="(\/[a-zA-Z-]{2,5})?\/?#status"/)
+    }
   })
 
   it("adds On-device data to /compare, right before Offline app and with its values", async () => {
@@ -944,7 +997,7 @@ describe("the public website", () => {
     const questions = (faq.mainEntity as { name: string }[]).map((question) => question.name)
     expect(questions.length).toBeGreaterThanOrEqual(3)
     for (const question of questions) {
-      expect(question).toMatch(/^Can Seed /)
+      expect(question).toMatch(/^(Can|Why does) (Seed|a Seed app) /)
       expect(html).toContain(`>${question}<`)
     }
   })
@@ -1243,18 +1296,18 @@ describe("the public website", () => {
     expect(hrefOf(linkNamed(footer, "Changelog"))).toBe("/changelog")
   })
 
-  it("never announces a footer link to a part of the home page as the current page", async () => {
+  it("never announces a footer link to a part of a page as the current page", async () => {
     const sections = [
-      [`/`, handler, `#`],
-      [`/fr`, languageHome, `#`],
-      [`/fr/features`, handler, `/fr#`],
+      [`/`, handler, `#`, `/features#status`],
+      [`/fr`, languageHome, `#`, `/fr/features#status`],
+      [`/fr/features`, handler, `/fr#`, `#status`],
     ] as const
-    for (const [path, app, prefix] of sections) {
+    for (const [path, app, prefix, status] of sections) {
       const { html } = await page(path, app)
       if (prefix === `#`) expect(html, path).toContain(`id="quick-start"`)
       const footer = element(html, `footer`)!
       const anchors = [...footer.matchAll(/<a\b[^>]*href="[^"]*#[^"]*"[^>]*>/g)].map((m) => m[0])
-      expect(anchors.map(hrefOf), path).toEqual([`${prefix}quick-start`, `${prefix}status`])
+      expect(anchors.map(hrefOf), path).toEqual([`${prefix}quick-start`, status])
       for (const anchor of anchors) expect(anchor, path).not.toContain(`aria-current="page"`)
     }
   })
@@ -1339,7 +1392,7 @@ describe("the public website", () => {
     expect(form).toContain(`name="email"`)
   })
 
-  it("puts the honeypot field in the home page's and the footer's newsletter forms", async () => {
+  it("puts the honeypot field in the footer's newsletter form, on the home page as elsewhere", async () => {
     for (const path of ["/", "/pricing"]) {
       const { html } = await page(path)
       const form = html.match(/<form method="post" action="\/subscribe"[\s\S]*?<\/form>/)?.[0]
@@ -1347,15 +1400,14 @@ describe("the public website", () => {
     }
   })
 
-  it("offers the newsletter form once on the home page, in its content, and not again in the footer", async () => {
-    const home = (await page("/")).html
-    const pricing = (await page("/pricing")).html
+  it("offers the newsletter form once on the home page, in the footer, as on every other page (#1341)", async () => {
+    for (const path of ["/", "/pricing"]) {
+      const { html } = await page(path)
 
-    expect(home.match(/<form method="post" action="\/subscribe"/g)).toHaveLength(1)
-    expect(home).not.toContain(`id="footer-news"`)
-    expect(hrefOf(linkNamed(home, "Privacy"))).toBe("/privacy")
-    // A page without the form in its content keeps the footer's.
-    expect(pricing).toContain(`id="footer-news"`)
+      expect(html.match(/<form method="post" action="\/subscribe"/g), path).toHaveLength(1)
+      expect(html, path).toContain(`id="footer-news"`)
+      expect(html, path).not.toContain(`id="newsletter-title"`)
+    }
   })
 
   it("offers no newsletter form on any page while subscriptions are off, and keeps the rest of the footer", async () => {
@@ -1559,14 +1611,14 @@ describe("the public website", () => {
 
     // Every language of a page carries the English page's date: the translation says the same.
     expect(lastmods["/de/pricing"]).toBe("2026-10-21T00:00:00.000Z")
-    expect(lastmods["/ar"]).toBe("2026-11-13T00:00:00.000Z")
+    expect(lastmods["/ar"]).toBe("2026-12-02T00:00:00.000Z")
     expect(Object.values(lastmods)).not.toContain(undefined)
     const english = Object.fromEntries(
       Object.entries(lastmods).filter(([path]) => pathLanguage(path).language === "en"),
     )
     expect(english).toEqual({
-      "/": "2026-11-13T00:00:00.000Z",
-      "/features": "2026-11-13T00:00:00.000Z",
+      "/": "2026-12-02T00:00:00.000Z",
+      "/features": "2026-12-02T00:00:00.000Z",
       "/features/sign-in": "2026-11-02T00:00:00.000Z",
       "/features/groups": "2026-11-01T00:00:00.000Z",
       "/features/billing": "2026-11-01T00:00:00.000Z",
@@ -1601,7 +1653,7 @@ describe("the public website", () => {
     }
   })
 
-  it("answers on the home page whether Seed can be tried without an account, answer first", async () => {
+  it("answers on the home page whether Seed can be tried without an account, answer first, and lists guest accounts on /features#status", async () => {
     const { html } = await page("/")
     const faq = jsonLdGraph(html).find((entity) => entity["@type"] === "FAQPage")!
     const question = (faq.mainEntity as { name: string; acceptedAnswer: { text: string } }[])
@@ -1610,7 +1662,9 @@ describe("the public website", () => {
     expect(question.acceptedAnswer.text).toMatch(
       /^Yes\. “Try the live demo” opens the app in a guest account/,
     )
-    expect(html).toContain(`Guest accounts: try the app with one click`)
+    expect(statusOf((await page("/features")).html)).toContain(
+      `Guest accounts: try the app with one click`,
+    )
   })
 
   it("says on the privacy page that a guest account's cookie lasts a year from its last use", async () => {
@@ -1770,7 +1824,7 @@ describe("the public website", () => {
     expect(html.match(/<a[^>]*data-e2e="home-founders"[^>]*>/)?.[0]).toContain(
       `data-umami-event="hire-me"`,
     )
-    expect(html.match(/<form[^>]*data-e2e="home-subscribe"[^>]*>/)?.[0]).toContain(
+    expect(html.match(/<form[^>]*action="\/subscribe"[^>]*>/)?.[0]).toContain(
       `data-analytics-submit="newsletter-subscribe"`,
     )
   })

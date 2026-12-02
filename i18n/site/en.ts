@@ -229,14 +229,6 @@ export default {
   "HomeFeatures.websiteText":
     "This site: server-rendered, works with JavaScript turned off, in nine languages, with pricing from your plan catalog, legal pages and a double opt-in newsletter.",
   "HomeFeatures.all": "All features, with screenshots and status",
-  "HomeSpeed.eyebrow": "Fast by default",
-  "HomeSpeed.title": "No spinner between clicks",
-  "HomeSpeed.text":
-    "Most web apps ask the server again after every click, and you wait. Once a Seed app is open, a screen you have already visited opens at once from the copy on your device, and the notes list's search and filters answer as you type. The server's latest copy replaces the device's a moment later, in the background.",
-  "HomeSpeed.demo": "Try it: click around the demo",
-  "HomeSpeed.how": "How it works",
-  "HomeServer.eyebrow": "Runs on one server you rent",
-  "HomeServer.title": "One server, one <code>docker compose</code>, no surprise bills.",
   "HomeServer.text":
     "Seed runs on any Linux server you rent. Compose starts the API, the worker, the web app, Postgres, Valkey and Traefik with automatic certificates. Metrics and logs go to VictoriaMetrics and VictoriaLogs with Grafana on top, and a backup container saves an encrypted copy of the database every day. Several products can share one server. Nothing bills you per request, so a traffic spike costs you nothing extra.",
   "HomeServer.skip":
@@ -264,10 +256,6 @@ export default {
   "HomeWho.about": "About me",
   "HomeWho.upwork": "Upwork profile",
   "HomeWho.issues": "GitHub issues",
-  "HomeNewsletter.title": "Get a short email when {site} has news",
-  "HomeNewsletter.lead":
-    "What shipped, what broke, what I learned building it. No other email, and you can unsubscribe in one click.",
-  "HomeNewsletter.hint": "You'll confirm by email first.",
   "HomeFaq.eyebrow": "Questions",
   "HomeFaq.title": "Before you start",
   "Pricing.title": "Seed pricing: a free, MIT-licensed SaaS starter",

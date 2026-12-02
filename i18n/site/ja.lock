@@ -642,9 +642,6 @@ HomeHero.lead	3278e06c64cfbdee
 HomeHero.quickStart	0eb95fb6244c03f1
 HomeHero.status	a1c2e3caca6fedb0
 HomeHero.title	4405e14c0542e9bc
-HomeNewsletter.hint	8cb102e8aeca4523
-HomeNewsletter.lead	0e78f3d7aa1fc9ff
-HomeNewsletter.title	ce8956d18546cb26
 HomeProof.licence	823dc3e6ed0bd202
 HomeProof.tests	bf9ed71c7eba8e03
 HomeQuickStart.agent	49c9be36e91fb9d6
@@ -653,15 +650,8 @@ HomeQuickStart.needs	8513cb47c03f465b
 HomeQuickStart.terminal	e0926fdac700b094
 HomeQuickStart.text	a59a7d00ad254bbd
 HomeQuickStart.title	6a1654b133ffeb85
-HomeServer.eyebrow	c9e7a5bda795b495
 HomeServer.skip	6e34c00d83a0f25a
 HomeServer.text	f885146b6f72feaf
-HomeServer.title	7d0e88beb0b856b7
-HomeSpeed.demo	27e1f24bc7c561f5
-HomeSpeed.eyebrow	39add1202e571c6c
-HomeSpeed.how	9c870aa6e5e93270
-HomeSpeed.text	89a5eb8b89562ad2
-HomeSpeed.title	94793c73285e350b
 HomeStatus.account	46066626f2468d77
 HomeStatus.admin	6d2bfaf94b3b8c7f
 HomeStatus.attachments	3a32784710abb236

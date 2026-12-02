@@ -1,14 +1,11 @@
 import type { JSX } from "preact"
 import { ShotViewer } from "../components/shot-viewer.tsx"
 import type { PublicContactLink } from "@domain/contact-links"
-import { DEFAULT_SUBSCRIBER_LIST } from "@domain/subscribers"
 import {
   IconArrowRight,
-  IconCheck,
   IconCreditCard,
   IconGitHub,
   IconGlobe,
-  IconMinus,
   IconServer,
   IconShieldCheck,
   IconUsers,
@@ -16,17 +13,10 @@ import {
 } from "@spy4x/preact-icons"
 import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
-import { Card } from "@spy4x/preact-ui/card"
 import { FaqList } from "@spy4x/preact-ui/faq-list"
 import { FeatureCard } from "@spy4x/preact-ui/feature-card"
-import { honeypotField } from "@spy4x/preact-ui/honeypot"
-import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
-import { Input } from "@spy4x/preact-ui/input"
-import { StatusMark } from "@spy4x/preact-ui/status-mark"
 import { WindowFrame } from "@spy4x/preact-ui/window-frame"
 import { faqPageJsonLd } from "@spy4x/platform/universal/seo"
-import { FORM_ACTIONS } from "@ui/progressive.tsx"
-import { ArchitectureDiagram } from "../components/architecture-diagram.tsx"
 import { Band } from "../components/band.tsx"
 import { CtaBand } from "../components/cta-band.tsx"
 import { FoundersHandoff } from "../components/founders-handoff.tsx"
@@ -53,8 +43,8 @@ import {
   TRY_ENTRY,
   TRY_REL,
 } from "../site.tsx"
-import { languageList, SITE_LANGUAGES } from "../languages.ts"
-import { code, TerminalText, useSite } from "../use-site.tsx"
+import { SITE_LANGUAGES } from "../languages.ts"
+import { TerminalText, useSite } from "../use-site.tsx"
 import { define } from "../utils.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { siteEnglishText } from "@ui/site-text.ts"
@@ -66,7 +56,7 @@ export function homeHead(t: Translator<string>): { title: string; description: s
 }
 
 /** The day the home page's content last changed: the sitemap's `lastmod`. Change it with it. */
-export const HOME_UPDATED = `2026-11-13`
+export const HOME_UPDATED = `2026-12-02`
 
 /** The home page's head in English, for the page list and `llms.txt`. */
 export const HOME_HEAD = homeHead(siteEnglishText())
@@ -115,29 +105,9 @@ function QuickStartLines(): JSX.Element {
  */
 export const AI_PROMPT = siteEnglishText().t(`HomeHero.aiPrompt`)
 
-/** What works today, by catalog key; `HomeStatus.languages` names the languages. */
-const WORKS_TODAY = [
-  `HomeStatus.signIn`,
-  `HomeStatus.guests`,
-  `HomeStatus.groups`,
-  `HomeStatus.export`,
-  `HomeStatus.attachments`,
-  `HomeStatus.billing`,
-  `HomeStatus.account`,
-  `HomeStatus.tokens`,
-  `HomeStatus.realtime`,
-  `HomeStatus.telegram`,
-  `HomeStatus.admin`,
-  `HomeStatus.website`,
-  `HomeStatus.languages`,
-] as const
-
-const NOT_BUILT = [`HomeStatus.notBuiltAndroid`, `HomeStatus.notBuiltDesktop`] as const
-
 /** The questions by their catalog keys, each written out so the catalog test finds it. */
 const FAQ = [
   { id: `faq-try`, question: `HomeFaq.tryQuestion`, answer: `HomeFaq.tryAnswer` },
-  { id: `faq-fast`, question: `HomeFaq.fastQuestion`, answer: `HomeFaq.fastAnswer` },
   { id: `faq-free`, question: `HomeFaq.freeQuestion`, answer: `HomeFaq.freeAnswer` },
   { id: `faq-stack`, question: `HomeFaq.stackQuestion`, answer: `HomeFaq.stackAnswer` },
   { id: `faq-client-work`, question: `HomeFaq.clientQuestion`, answer: `HomeFaq.clientAnswer` },
@@ -266,7 +236,9 @@ function Hero({ demoHref }: { demoHref: string }): JSX.Element {
             </div>
             <p class="text-sm text-muted">
               {t.t(TRY_ENTRY.line)} {rich(`HomeHero.status`, {
-                status: (text) => <a href="#status" class="text-primary underline">{text}</a>,
+                status: (text) => (
+                  <a href={href(`/features#status`)} class="text-primary underline">{text}</a>
+                ),
               })}
             </p>
           </div>
@@ -439,70 +411,6 @@ function Features(): JSX.Element {
   )
 }
 
-/**
- * Why the app feels fast: screens open from the copy on the device. Right under the feature cards,
- * with the demo to feel it, `/features#fast` to read how it works, and the `speed` loop to see it.
- */
-function Speed({ demoHref }: { demoHref: string }): JSX.Element {
-  const { t, href } = useSite()
-  return (
-    <Band tone="accent" id="speed" labelledBy="speed-title">
-      <div class="grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
-        <div class="flex flex-col gap-6">
-          <div class="flex max-w-3xl flex-col gap-3">
-            <p class="font-mono text-sm font-medium text-primary">{t.t(`HomeSpeed.eyebrow`)}</p>
-            <h2 id="speed-title" class="text-2xl font-semibold tracking-tight text-balance">
-              {t.t(`HomeSpeed.title`)}
-            </h2>
-            <p class="text-muted text-pretty">{t.t(`HomeSpeed.text`)}</p>
-          </div>
-          <div class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-6">
-            <Button
-              href={demoHref}
-              rel={TRY_REL}
-              variant="secondary"
-              size="lg"
-              data-e2e="home-speed-demo"
-              data-umami-event="try-demo"
-              data-umami-event-from="speed"
-            >
-              {t.t(`HomeSpeed.demo`)}
-            </Button>
-            <a
-              href={href(`/features#fast`)}
-              class="inline-flex min-h-11 items-center gap-1 font-medium text-primary hover:underline sm:min-h-9"
-              data-e2e="home-speed-how"
-            >
-              {t.t(`HomeSpeed.how`)} <IconArrowRight class="size-4" aria-hidden="true" />
-            </a>
-          </div>
-        </div>
-        <FeatureLoop loop="speed" sizes={`(min-width: 1024px) 518px, ${COLUMN_SIZES}`} />
-      </div>
-    </Band>
-  )
-}
-
-function OneServer(): JSX.Element {
-  const { t, rich } = useSite()
-  return (
-    <Band tone="alt" id="one-server" labelledBy="one-server-title">
-      <div class="grid items-center gap-12 lg:grid-cols-2">
-        <div class="flex flex-col gap-6">
-          <SectionIntro
-            id="one-server-title"
-            eyebrow={t.t(`HomeServer.eyebrow`)}
-            title={rich(`HomeServer.title`, { code })}
-          />
-          <p class="text-muted text-pretty">{t.t(`HomeServer.text`)}</p>
-          <p class="text-sm text-muted">{t.t(`HomeServer.skip`)}</p>
-        </div>
-        <ArchitectureDiagram />
-      </div>
-    </Band>
-  )
-}
-
 /** A command or an address inside the quick start's text, in the foreground colour. */
 function command(text: string): JSX.Element {
   return <code dir="ltr" class="font-mono text-foreground">{text}</code>
@@ -569,61 +477,6 @@ function AiPrompt(): JSX.Element {
   return <code lang="en" dir="ltr" class="font-mono text-foreground select-all">{AI_PROMPT}</code>
 }
 
-function Status(): JSX.Element {
-  const { t, language } = useSite()
-  const languages = languageList(language)
-  return (
-    <Band tone="alt" id="status" labelledBy="status-title">
-      <div class="flex flex-col gap-8">
-        <SectionIntro
-          id="status-title"
-          eyebrow={t.t(`HomeStatus.eyebrow`)}
-          title={t.t(`HomeStatus.title`)}
-          lead={t.t(`HomeStatus.lead`)}
-        />
-        <div class="grid gap-6 md:grid-cols-2">
-          <Card role="region" aria-labelledby="works-title" class="rounded-card bg-canvas p-6">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 id="works-title" class="text-lg font-semibold">{t.t(`HomeStatus.works`)}</h3>
-              <StatusMark status="ready" />
-            </div>
-            <ul class="mt-4 flex flex-col gap-3">
-              {WORKS_TODAY.map((item) => (
-                <li key={item} class="flex items-start gap-2">
-                  <IconCheck class="mt-1 size-4 shrink-0 text-primary" />
-                  <span class="text-pretty">{t.t(item, { languages })}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-          <Card role="region" aria-labelledby="not-built-title" class="rounded-card bg-canvas p-6">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 id="not-built-title" class="text-lg font-semibold">
-                {t.t(`HomeStatus.notBuilt`)}
-              </h3>
-              <StatusMark status="wip" />
-            </div>
-            <ul class="mt-4 flex flex-col gap-3">
-              {NOT_BUILT.map((item) => (
-                <li key={item} class="flex items-start gap-2">
-                  <IconMinus class="mt-1 size-4 shrink-0 text-muted" />
-                  <span class="text-pretty">{t.t(item)}</span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </div>
-        <a
-          href={`${REPOSITORY_URL}/issues`}
-          class="inline-flex items-center gap-1 self-start font-medium text-primary hover:underline"
-        >
-          {t.t(`HomeStatus.follow`)} <IconArrowRight class="size-4" />
-        </a>
-      </div>
-    </Band>
-  )
-}
-
 // Seed's own site: see docs/start-a-product.md
 function WhoBuilds(): JSX.Element {
   const { t } = useSite()
@@ -672,49 +525,6 @@ function WhoBuilds(): JSX.Element {
   )
 }
 
-function Newsletter(): JSX.Element {
-  const { t, href } = useSite()
-  return (
-    <Band tone="alt" id="newsletter" labelledBy="newsletter-title" width="3xl">
-      <div class="flex flex-col gap-6">
-        {/* Seed's own site: see docs/start-a-product.md */}
-        <SectionIntro
-          id="newsletter-title"
-          title={t.t(`HomeNewsletter.title`, { site: SITE_NAME })}
-          lead={t.t(`HomeNewsletter.lead`)}
-        />
-        <form
-          method="post"
-          action={href(FORM_ACTIONS.subscribe)}
-          class="flex flex-col gap-2"
-          data-e2e="home-subscribe"
-          data-analytics-submit="newsletter-subscribe"
-        >
-          {honeypotField(HONEYPOT_FIELD_NAME, t.t(`NewsletterForm.honeypot`))}
-          <input type="hidden" name="list" value={DEFAULT_SUBSCRIBER_LIST} />
-          <label for="home-email" class="text-sm font-medium">{t.t(`NewsletterForm.email`)}</label>
-          <div class="flex flex-col gap-2 sm:flex-row">
-            <Input
-              id="home-email"
-              name="email"
-              type="email"
-              autocomplete="email"
-              placeholder={t.t(`NewsletterForm.placeholder`)}
-              required
-              aria-describedby="home-email-hint"
-              data-e2e="home-subscribe-email"
-            />
-            <Button type="submit" data-e2e="home-subscribe-submit">
-              {t.t(`NewsletterForm.submit`)}
-            </Button>
-          </div>
-          <p id="home-email-hint" class="text-sm text-muted">{t.t(`HomeNewsletter.hint`)}</p>
-        </form>
-      </div>
-    </Band>
-  )
-}
-
 function Questions(): JSX.Element {
   const { t, href, rich } = useSite()
   return (
@@ -750,10 +560,11 @@ function Questions(): JSX.Element {
 }
 
 /**
- * The home page: what Seed is and the way into the demo first, then proof, the features, how it
- * runs, the quick start, what works today, the way in for founders, who builds it, the newsletter
- * and the questions. One ask throughout: try the demo. `/` in the default language and `/<language>`
- * in every other (`routes/[lang]/index.tsx`).
+ * The home page: what Seed is and the way into the demo first, then proof, the features, the
+ * quick start, the way in for founders, who builds it and the questions. One ask throughout: try
+ * the demo. `/` in the default language and `/<language>` in every other
+ * (`routes/[lang]/index.tsx`). How fast it is, how it runs and what works today are on
+ * `/features` (`#fast`, `#deploy`, `#status`); the newsletter form is the footer's.
  */
 export default define.page(function Home({ state }) {
   const { t } = useSite()
@@ -764,18 +575,14 @@ export default define.page(function Home({ state }) {
     jsonLd: homeJsonLd(t, state.webAppOrigin, state.contactLinks ?? []),
   }
   return (
-    <SiteFrame state={state} path="/" head={head} footerNewsletter={false}>
+    <SiteFrame state={state} path="/" head={head}>
       <Hero demoHref={spa.try} />
       <ProofStrip facts={PROOF.map((fact) => ({ value: fact.value, label: t.t(fact.label) }))} />
       <Features />
-      <Speed demoHref={spa.try} />
-      <OneServer />
       <QuickStart />
-      <Status />
       {/* Seed's own site: see docs/start-a-product.md */}
       <FoundersHandoff />
       <WhoBuilds />
-      {state.newsletter && <Newsletter />}
       <Questions />
       <CtaBand demoHref={spa.try} />
       <ShotViewer />

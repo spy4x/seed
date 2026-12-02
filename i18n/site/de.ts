@@ -241,15 +241,6 @@ export default {
   "HomeFeatures.websiteText":
     "Diese Website: auf dem Server gerendert, funktioniert auch ohne JavaScript, in neun Sprachen, mit Preisen direkt aus deinem Tarifkatalog, Rechtsseiten und einem Newsletter mit Double-Opt-in.",
   "HomeFeatures.all": "Alle Funktionen, mit Screenshots und Status",
-  "HomeSpeed.eyebrow": "Schnell ab Werk",
-  "HomeSpeed.title": "Kein Ladekreisel zwischen den Klicks",
-  "HomeSpeed.text":
-    "Die meisten Web-Apps fragen nach jedem Klick erneut beim Server nach, und du wartest. Ist eine Seed-App einmal offen, öffnet eine Ansicht, die du schon besucht hast, sofort aus der Kopie auf deinem Gerät, und Suche und Filter der Notizliste antworten, während du tippst. Die neueste Fassung vom Server ersetzt die Kopie auf dem Gerät einen Moment später im Hintergrund.",
-  "HomeSpeed.demo": "Probier es aus: klick dich durch die Demo",
-  "HomeSpeed.how": "So funktioniert es",
-  "HomeServer.eyebrow": "Läuft auf einem gemieteten Server",
-  "HomeServer.title":
-    "Ein Server, ein <code>docker compose</code>, keine bösen Überraschungen auf der Rechnung.",
   "HomeServer.text":
     "Seed läuft auf jedem gemieteten Linux-Server. Compose startet die API, den Worker, die Web-App, Postgres, Valkey und Traefik mit automatischen Zertifikaten. Metriken und Logs landen in VictoriaMetrics und VictoriaLogs, mit Grafana obendrauf, und ein Backup-Container sichert die Datenbank jeden Tag verschlüsselt. Mehrere Produkte können sich einen Server teilen. Nichts wird pro Anfrage abgerechnet, ein Ansturm auf deine Seite kostet dich also keinen Cent extra.",
   "HomeServer.skip":
@@ -277,10 +268,6 @@ export default {
   "HomeWho.about": "Über mich",
   "HomeWho.upwork": "Upwork-Profil",
   "HomeWho.issues": "GitHub-Issues",
-  "HomeNewsletter.title": "Eine kurze E-Mail, wenn es bei {site} Neuigkeiten gibt",
-  "HomeNewsletter.lead":
-    "Was neu ist, was kaputtging und was ich beim Bauen gelernt habe. Keine anderen E-Mails, abbestellen mit einem Klick.",
-  "HomeNewsletter.hint": "Du bestätigst zuerst per E-Mail.",
   "HomeFaq.eyebrow": "Fragen",
   "HomeFaq.title": "Bevor du loslegst",
   "Pricing.title": "Seed-Preise: ein kostenloser SaaS-Starter unter MIT-Lizenz",
