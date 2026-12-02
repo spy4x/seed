@@ -46,7 +46,10 @@
     if (!link || link.closest("[data-umami-event]")) return
     const url = new URL(link.href, location.href)
     const place = from(link)
-    if (url.origin === location.origin) {
+    if (url.origin === location.origin && /(^|\/)for-founders$/.test(url.pathname)) {
+      // The header's and the footer's "For founders" (Seed's own site: docs/start-a-product.md).
+      track("founders-page", { from: place === "header" ? "nav" : place })
+    } else if (url.origin === location.origin) {
       track("internal-link", { to: `${url.pathname}${url.hash}`, from: place })
     } else if (repository && url.href.startsWith(repository)) track("github", { from: place })
     else if (url.origin === spaOrigin || url.origin === demoOrigin) {

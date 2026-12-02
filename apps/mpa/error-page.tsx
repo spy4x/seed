@@ -2,7 +2,6 @@
 import type { JSX } from "preact"
 import { type Context, HttpError } from "@spy4x/preact-server"
 import { Button } from "@spy4x/preact-ui/button"
-import { HIRE_PAGE_URL } from "./hire.ts"
 import { pathLanguage } from "./languages.ts"
 import { SiteLanguage, useSite } from "./use-site.tsx"
 import { REPOSITORY_URL, SiteFrame, spaLinks, TRY_ENTRY, TRY_REL } from "./site.tsx"
@@ -76,10 +75,10 @@ function ErrorPage(
                   </li>
                   <li>
                     <a
-                      href={HIRE_PAGE_URL}
+                      href={href(`/for-founders`)}
                       class="text-primary underline"
-                      data-umami-event="hire-me"
-                      data-umami-event-from="not-found"
+                      data-umami-event="founders-page"
+                      data-umami-event-from="error"
                     >
                       {t.t(`ErrorPage.hire`)}
                     </a>

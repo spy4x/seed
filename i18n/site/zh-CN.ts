@@ -8,7 +8,7 @@ export default {
   "SiteNav.blog": "博客",
   "SiteNav.compare": "对比",
   "SiteNav.pricing": "价格",
-  "SiteNav.hire": "找我开发",
+  "SiteNav.hire": "面向创业者",
   "SiteNav.hireHint": "（打开 antonshubin.com）",
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "跳到正文",
@@ -28,7 +28,7 @@ export default {
   "SiteFooter.changelog": "更新日志",
   "SiteFooter.status": "目前已完成的功能",
   "SiteFooter.company": "关于",
-  "SiteFooter.hire": "找我开发 MVP",
+  "SiteFooter.hire": "面向创业者",
   "SiteFooter.about": "关于 Anton",
   "SiteFooter.privacy": "隐私政策",
   "SiteFooter.terms": "服务条款",
@@ -53,7 +53,7 @@ export default {
   "ErrorPage.notFoundLead": "链接可能已过时，或者页面已移至别处。大多数人会去这些地方：",
   "ErrorPage.home": "返回首页",
   "ErrorPage.features": "查看功能",
-  "ErrorPage.hire": "找我开发你的 MVP",
+  "ErrorPage.hire": "请我开发你的产品",
   "ErrorPage.report": "如果是本站的某个链接把你带到这里的，请<issues>在 GitHub 上告诉我</issues>。",
   "ErrorPage.retry": "重试",
   "SubscribeFailure.subscribe": "无法发送链接",
@@ -280,7 +280,7 @@ export default {
   "PricingWays.runAction": "阅读部署指南",
   "PricingWays.runText":
     "Seed 运行在你租用的一台 Linux 服务器上，多个产品可以共用。Stripe、邮件服务商以及 Google 或 GitHub 登录都是可选的，各自直接向你收费。",
-  "PricingWays.hireTitle": "请我基于它开发你的 MVP",
+  "PricingWays.hireTitle": "请我基于它开发你的产品",
   "PricingWays.hirePrice": "{price} 起",
   "PricingWays.hireUnit": "最快 {weeks}上线",
   "PricingWays.hireAction": "了解合作方式",
@@ -291,6 +291,78 @@ export default {
   "Hire.weeks": {
     "other": "{count} 周",
   },
+  "Hire.seedFree": "无论你是否请我开发，Seed 都会一直免费，并采用 MIT 许可证。",
+  "ForFounders.title": "你的产品，基于 Seed 打造",
+  "ForFounders.description":
+    "Anton Shubin 基于 Seed 为你开发 Web 产品：注册、支付、群组和管理后台都已现成可用。{price} 起，第一版最快 {weeks}交付。",
+  "ForFounders.crumb": "面向创业者",
+  "ForFounders.eyebrow": "面向创业者",
+  "ForFounders.heading": "你的产品，建立在现成可用的模块之上",
+  "ForFounders.lead":
+    "我是 Anton。我基于 Seed 开发你的产品，注册、支付和管理后台从第一天起就能用。你的预算用在只有你的产品才有的部分。",
+  "ForFounders.price": "{price} 起 · 第一版最快 {weeks}交付",
+  "ForFounders.book": "预约 30 分钟免费通话",
+  "ForFounders.byline": "Anton Shubin · 2013 年起从事自由职业 · NeatSoft，新加坡",
+  "ForFounders.getsTitle": "你的客户得到什么，你又得到什么",
+  "ForFounders.getSignUp":
+    "<b>一分钟完成注册：</b>用邮箱、Google，或者手机上的指纹、面容解锁都行。",
+  "ForFounders.getPay":
+    "<b>他们向你付款：</b>通过 Stripe 按月付费订阅套餐。Stripe 是大多数在线业务都在用的支付服务，钱直接进入你自己的 Stripe 账号。",
+  "ForFounders.getTeams":
+    "<b>他们在群组中协作：</b>可以邀请同事，每个人都有自己的角色，比如查看者或管理员。",
+  "ForFounders.getPhone":
+    "<b>在手机上使用：</b>任何手机浏览器都能打开，可以像 App 一样安装，没有网络也能打开。",
+  "ForFounders.getLanguages": "<b>用他们的语言：</b>已支持九种语言：{languages}。",
+  "ForFounders.getAdmin":
+    "<b>你在管理后台打理一切：</b>查找任意客户，查看其账号上发生过什么，为一笔付款退款，或封禁某个人。",
+  "ForFounders.priceTitle": "{price} 起",
+  "ForFounders.priceText":
+    "这个价格涵盖一个典型的第一版：注册、支付、管理后台，以及部署在你名下服务器上、正式上线的产品。之所以写“起”，是因为价格取决于你的产品需要什么。开工前，你会先拿到按你的需求范围给出的报价；如果中途出现新的工作，我们会在我动手之前先商定它的价格。",
+  "ForFounders.session": "还没准备好开发？60 分钟的策略咨询，费用为 {session}。",
+  "ForFounders.offer": "完整服务介绍，见 antonshubin.com",
+  "ForFounders.promisesTitle": "我的承诺",
+  "ForFounders.promiseRefund":
+    "<b>前五天内可退款：</b>如果在前五天里你觉得这样行不通，告诉我，我会退还你已支付的费用。",
+  "ForFounders.promiseMilestone":
+    "<b>第一个里程碑很小：</b>我们先做一到两周的工作。到那时，只要我们任何一方想停，就停下来，已经做好的一切都归你。",
+  "ForFounders.promiseOwned": "<b>从第一天起就归你：</b>代码、账号、服务器和密钥都在你名下。",
+  "ForFounders.promiseFixes":
+    "<b>30 天内免费修复 Bug：</b>我交付的内容里如果有 Bug，30 天内免费修复。",
+  "ForFounders.howTitle": "如何开始",
+  "ForFounders.step1Title": "预约 30 分钟免费通话",
+  "ForFounders.step1Text": "告诉我你的想法。我会直说 Seed 是否适合，以及大概要花多少钱。",
+  "ForFounders.step2Title": "拿到按你的需求范围给出的报价",
+  "ForFounders.step2Text": "一份简短、通俗易懂的书面计划，写明价格和日期。",
+  "ForFounders.step3Title": "从第一个里程碑开始",
+  "ForFounders.step3Text": "先做一到两周，之后你每周都能看到可以实际使用的软件。",
+  "ForFounders.whoTitle": "谁来开发",
+  "ForFounders.whoText":
+    "我是 Anton Shubin，2013 年起从事自由职业。我的公司 NeatSoft PTE LTD（新加坡）负责签合同和开发票。大部分代码由 AI 智能体按我定的规则编写，每处改动在合入前都会经过一次独立审查，我每周也会检查工作成果。不管代码是怎么写出来的，结果都由我负责。",
+  "ForFounders.about": "关于我",
+  "ForFounders.faqTitle": "常见问题",
+  "ForFounders.techQuestion": "我需要懂技术吗？",
+  "ForFounders.techAnswer":
+    "不需要。每个决定我都会用通俗的话讲清楚，包括它的成本和取舍，由你来选。",
+  "ForFounders.realQuestion": "能先看看实际做出来的东西吗？",
+  "ForFounders.realAnswer":
+    "可以。无需注册就能<demo>试用在线演示</demo>，也可以打开<pursekin>Pursekin 的演示</pursekin>，这是一款基于 Seed 开发的记账应用。",
+  "ForFounders.handoverQuestion": "以后能换别的开发者接手吗？",
+  "ForFounders.handoverAnswer":
+    "可以。代码、配置和部署步骤都有文字记录，而且都在你名下，任何开发者都能接手。",
+  "ForFounders.runningQuestion": "上线后运行要花多少钱？",
+  "ForFounders.runningAnswer":
+    "服务器按你的服务商价格计费，另加每笔付款的 Stripe 手续费，如果需要，再加一项邮件服务。Seed 本身免费。",
+  "ForFounders.endTitle": "跟我聊聊你的想法",
+  "ForFounders.endText": "30 分钟免费通话。如果 Seed 不适合你，我会直说。",
+  "BuiltOnSeed.eyebrow": "基于 Seed 运行",
+  "BuiltOnSeed.title": "我自己的两款产品就是基于它开发的",
+  "BuiltOnSeed.pursekin":
+    "面向个人或家庭的记账应用，可以随意混用多种货币。演示已开放，目前注册需要邀请。",
+  "BuiltOnSeed.pursekinDemo": "打开 Pursekin 演示",
+  "BuiltOnSeed.ringmaster":
+    "它让我的 AI 编程智能体处理 GitHub 上的 issue，每次改动合入前都会先经过审查。我每天都在用，目前暂不接受新用户。",
+  "BuiltOnSeed.ringmasterLink": "关于 Ringmaster",
+  "BuiltOnSeed.status": "哪些功能已经可用，哪些还没做",
   "DemoPlans.eyebrow": "计费，已就绪",
   "DemoPlans.title": "演示中的套餐：你将获得的计费功能示例",
   "DemoPlans.noticeTitle": "这些不是 Seed 的价格",

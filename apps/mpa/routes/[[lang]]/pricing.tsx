@@ -9,7 +9,7 @@ import { CtaBand } from "../../components/cta-band.tsx"
 import { PricingDemoPlans } from "../../components/pricing-demo-plans.tsx"
 import { PricingWays } from "../../components/pricing-ways.tsx"
 import { SectionIntro } from "../../components/section-intro.tsx"
-import { HIRE_PAGE_URL, HIRE_PRICES, hirePrice } from "../../hire.ts"
+import { HIRE_PRICES, hirePrice } from "../../hire.ts"
 import {
   PERSON_JSON_LD,
   REPOSITORY_URL,
@@ -85,7 +85,7 @@ export const handler = define.handlers({
  * Anton's price. The demo's plans follow as an example of the billing, never as Seed's prices.
  */
 export default define.page(function Pricing({ state }) {
-  const { t, language } = useSite()
+  const { t, language, href } = useSite()
   const spa = spaLinks(state)
   const head: SitePageHead = {
     ...pricingHead(t),
@@ -141,7 +141,12 @@ export default define.page(function Pricing({ state }) {
                 ? (
                   <p>
                     {item.answerText}{" "}
-                    <a href={HIRE_PAGE_URL} class="text-primary underline">
+                    <a
+                      href={href(`/for-founders`)}
+                      class="text-primary underline"
+                      data-umami-event="founders-page"
+                      data-umami-event-from="pricing"
+                    >
                       {t.t(`PricingFaq.mvpLink`)}
                     </a>.
                   </p>
