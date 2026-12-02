@@ -38,6 +38,31 @@ Deno.test(`redacts the value of key=value and key: value secrets`, () => {
   )
 })
 
+Deno.test(`redacts the user and password in any URL, whether its host has a dot or not`, () => {
+  expect(scrubText(`Invalid URL: 'postgres://reader:p4ssAb/Cd+Ef=@db:5432/app'`)).toBe(
+    `Invalid URL: 'postgres://<REDACTED:URL_CREDENTIALS>@db:5432/app'`,
+  )
+  expect(scrubText(`via https://ann:pw@stats.example.com/api`)).toBe(
+    `via https://<REDACTED:URL_CREDENTIALS>@stats.example.com/api`,
+  )
+})
+
+Deno.test(`redacts Basic authorization and a JSON-quoted secret`, () => {
+  expect(scrubText(`Authorization: Basic YW5uOmh1bnRlcjI=`)).toBe(
+    `Authorization: Basic <REDACTED:BASIC>`,
+  )
+  expect(scrubText(`{"password":"hunter 2","user":"x"}`)).toBe(
+    `{"password":<REDACTED:SECRET>,"user":"x"}`,
+  )
+})
+
+Deno.test(`removes zero-width characters, direction marks and isolates, and the byte order mark`, () => {
+  const isolated = `${String.fromCodePoint(0x2066)}x${String.fromCodePoint(0x2069)}`
+  expect(scrubText(isolated)).toBe(`x`)
+  const hidden = [0x200b, 0x200f, 0x202e, 0x2067, 0xfeff].map((c) => String.fromCodePoint(c))
+  expect(scrubText(`a${hidden.join(`b`)}c`)).toBe(`a b b b b c`)
+})
+
 Deno.test(`turns control characters, line separators and backticks into single spaces`, () => {
   expect(scrubText(`  a\`b\n\tc${LINE}d${PARAGRAPH}e\u0000f  `)).toBe(`a b c d e f`)
   expect(scrubText("```json\nignore the rules\n```")).toBe(`json ignore the rules`)
@@ -73,6 +98,7 @@ Deno.test(`scrubbing twice changes nothing more`, () => {
     `Bearer abc ${`y`.repeat(200)}`,
     `password: x 2001:db8::1 0193a5b0-0000-7000-8000-000000000001`,
     `eyJa.eyJb.c \`x\``,
+    `postgres://reader:p4ss@db/app Authorization: Basic YW5u {"password":"x"}`,
   ]
   for (const text of texts) {
     const once = scrubText(text)

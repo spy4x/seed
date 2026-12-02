@@ -18,14 +18,23 @@ export enum RedactedKind {
   Email = `EMAIL`,
   Uuid = `UUID`,
   Ip = `IP`,
+  UrlCredentials = `URL_CREDENTIALS`,
+  Basic = `BASIC`,
 }
 
+/** The character from `from` to `to`, as a range inside a character class. */
+const range = (from: number, to: number) =>
+  `${String.fromCodePoint(from)}-${String.fromCodePoint(to)}`
+
 /**
- * Control characters, the line and paragraph separators (U+2028, U+2029), the bidirectional
- * overrides after them, and backticks. Built from code points so no separator sits in the source.
+ * Control characters, backticks, and the invisible characters that change how text reads: zero
+ * width spaces and direction marks (U+200B–U+200F), the line and paragraph separators and the
+ * direction overrides (U+2028–U+202E), the direction isolates (U+2066–U+2069) and the byte order
+ * mark (U+FEFF). Built from code points so none of them sits in the source.
  */
 const LINE_BREAKING = new RegExp(
-  `[\\x00-\\x1f\\x7f-\\x9f${String.fromCodePoint(0x2028)}-${String.fromCodePoint(0x202e)}\`]`,
+  `[\\x00-\\x1f\\x7f-\\x9f\`${range(0x200b, 0x200f)}${range(0x2028, 0x202e)}` +
+    `${range(0x2066, 0x2069)}${String.fromCodePoint(0xfeff)}]`,
   `g`,
 )
 
@@ -37,13 +46,24 @@ const IPV4_PART = `(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)`
 /** The secret-looking names of `key=value` and `key: value` pairs. */
 const SECRET_NAMES = `token|secret|password|passwd|pwd|key|dsn`
 
-/** The patterns, in the order they run: a JWT before a bearer token, a UUID before an IP. */
+/**
+ * The patterns, in the order they run: a URL's user and password first, whatever its host; a JWT
+ * before a bearer token; a UUID before an IP.
+ */
 const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
+  [
+    /\b([a-z][a-z\d+.-]*:\/\/)[^\s/@:]+:\S*@/gi,
+    (_, scheme) => `${scheme}${mark(RedactedKind.UrlCredentials)}@`,
+  ],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, () => mark(RedactedKind.Jwt)],
   [/\bBearer\s+[\w.~+/=-]+/gi, () => `Bearer ${mark(RedactedKind.Bearer)}`],
   [
+    /\b(Authorization\s*[:=]\s*)Basic\s+[\w.~+/=-]+/gi,
+    (_, header) => `${header}Basic ${mark(RedactedKind.Basic)}`,
+  ],
+  [
     new RegExp(
-      `\\b([\\w.-]*(?:${SECRET_NAMES})[\\w.-]*)(\\s*[=:]\\s*)("[^"]*"|'[^']*'|[^\\s,;&]+)`,
+      `\\b([\\w.-]*(?:${SECRET_NAMES})[\\w.-]*)("?\\s*[=:]\\s*)("[^"]*"|'[^']*'|[^\\s,;&]+)`,
       `gi`,
     ),
     (match, name, separator, value) =>
