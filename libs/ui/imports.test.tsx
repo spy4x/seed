@@ -709,6 +709,14 @@ describe("one import that needs an answer", () => {
     expect(answers).toEqual([{ accountId: `a1` }])
   })
 
+  it("spaces the kind's form, the error and the button apart inside the form's fieldset (class check: no layout here)", async () => {
+    await mount(screen({ kind: ASKING, summary: ASKED }))
+    const button = find(`[data-e2e="import-read-again"]`)
+    const stack = button.closest(`fieldset`)?.firstElementChild
+    expect(stack?.classList.contains(`gap-4`)).toBe(true)
+    expect(stack?.contains(find(`#asked-account`))).toBe(true)
+  })
+
   it("holds the answer while it is sent", async () => {
     await mount(screen({ kind: ASKING, summary: ASKED, answering: true }))
     expect(find(`[data-e2e="import-read-again"]`).textContent).toBe(`Reading again…`)

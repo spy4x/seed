@@ -942,24 +942,26 @@ function NeedsInput(
       {input && (
         <div data-e2e="import-input">
           <ScreenForm
-            class="flex flex-col gap-4"
             pending={props.answering}
             onSubmit={() => {
               if (ready && !busy) props.onAnswer?.(value)
             }}
           >
-            {input.render({ reason, payload, value, onChange: setValue, disabled: busy })}
-            <ActionError error={props.error} />
-            <div>
-              <Button
-                type="submit"
-                class={WIDE}
-                disabled={!ready || busy}
-                data-e2e="import-read-again"
-              >
-                {props.answering ? t.t(`Import.readingAgain`) : t.t(`Import.readAgain`)}
-              </Button>
-            </div>
+            {/* ScreenForm draws its children inside a fieldset, so the gap goes on this Stack. */}
+            <Stack gap="md">
+              {input.render({ reason, payload, value, onChange: setValue, disabled: busy })}
+              <ActionError error={props.error} />
+              <div>
+                <Button
+                  type="submit"
+                  class={WIDE}
+                  disabled={!ready || busy}
+                  data-e2e="import-read-again"
+                >
+                  {props.answering ? t.t(`Import.readingAgain`) : t.t(`Import.readAgain`)}
+                </Button>
+              </div>
+            </Stack>
           </ScreenForm>
         </div>
       )}
