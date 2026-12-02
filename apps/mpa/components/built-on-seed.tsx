@@ -47,8 +47,7 @@ export function BuiltOnSeed({ id, tone = "alt" }: BuiltOnSeedProps): JSX.Element
             </h3>
             <p class="text-muted text-pretty">{t.t(`BuiltOnSeed.pursekin`)}</p>
             <a href={PURSEKIN.demo} class={`mt-auto ${link}`}>
-              {t.t(`BuiltOnSeed.pursekinDemo`)}{" "}
-              <IconArrowRight class="size-4 rtl:-scale-x-100" aria-hidden="true" />
+              {t.t(`BuiltOnSeed.pursekinDemo`)} <IconArrowRight class="size-4" aria-hidden="true" />
             </a>
           </li>
           <li class="flex flex-col gap-3 rounded-card border border-subtle bg-surface p-6">
@@ -56,13 +55,12 @@ export function BuiltOnSeed({ id, tone = "alt" }: BuiltOnSeedProps): JSX.Element
             <p class="text-muted text-pretty">{t.t(`BuiltOnSeed.ringmaster`)}</p>
             <a href={RINGMASTER.page} class={`mt-auto ${link}`}>
               {t.t(`BuiltOnSeed.ringmasterLink`)}{" "}
-              <IconArrowRight class="size-4 rtl:-scale-x-100" aria-hidden="true" />
+              <IconArrowRight class="size-4" aria-hidden="true" />
             </a>
           </li>
         </ul>
         <a href={href(`/features#status`)} class={`self-start ${link}`}>
-          {t.t(`BuiltOnSeed.status`)}{" "}
-          <IconArrowRight class="size-4 rtl:-scale-x-100" aria-hidden="true" />
+          {t.t(`BuiltOnSeed.status`)} <IconArrowRight class="size-4" aria-hidden="true" />
         </a>
       </div>
     </Band>

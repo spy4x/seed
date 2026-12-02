@@ -1930,11 +1930,12 @@ describe("the public website", () => {
     const tryDemo = html.match(/<a[^>]*data-e2e="site-try-demo"[^>]*>/)?.[0]
     expect(tryDemo).toContain(`data-umami-event="try-demo"`)
     expect(tryDemo).toContain(`data-umami-event-from="header"`)
+    expect(hrefOf(html.match(/<a[^>]*data-e2e="home-founders"[^>]*>/)?.[0])).toBe("/for-founders")
     const heroDemo = html.match(/<a[^>]*data-e2e="home-try-demo"[^>]*>/)?.[0]
     expect(heroDemo).toContain(`data-umami-event-from="hero"`)
-    const founders = html.match(/<a[^>]*data-e2e="home-founders"[^>]*>/)?.[0]
-    expect(founders).toContain(`data-umami-event="founders-page"`)
-    expect(hrefOf(founders)).toBe("/for-founders")
+    expect(html.match(/<a[^>]*data-e2e="home-founders"[^>]*>/)?.[0]).toContain(
+      `data-umami-event="founders-page"`,
+    )
     expect(html.match(/<form[^>]*action="\/subscribe"[^>]*>/)?.[0]).toContain(
       `data-analytics-submit="newsletter-subscribe"`,
     )
