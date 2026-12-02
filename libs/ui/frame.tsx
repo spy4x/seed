@@ -102,7 +102,7 @@ export function displayName(user: FrameUser, fallback = "User"): string {
 
 /**
  * The search's entry, drawn by the library as the rail's other cells and the sheet's other rows. It
- * names the palette's keys, so the rail's tooltip reads "Search (Ctrl K)" and a screen reader hears
+ * names the palette's keys, so the rail's tooltip reads "Search (Ctrl+K)" and a screen reader hears
  * them; the palette binds them itself. `/` is named only while the single keys are on.
  */
 function searchEntry(slashKey: boolean, label: string): RailItem {
