@@ -42,8 +42,9 @@ interface OwnerRow extends postgres.Row {
  * Mails one notice of `kind` to the owner who pays for the group the job names (after a transfer of
  * ownership, the previous owner while their subscription runs out), when that notice is still in
  * force as the job runs: a trial that was converted, a payment that went through or a cancellation
- * that was undone sends nothing, and so does any notice while the group has an active gift. A trial's notice is sent only by the job queued for the trial's
- * current end, so a trial whose end moved is told once. The owner's first proven address gets it.
+ * that was undone sends nothing, and so does any notice while the group has an active gift. A
+ * trial's notice is sent only by the job queued for the trial's current end, so a trial whose end
+ * moved is told once. The owner's first proven address gets it.
  * A failed send throws, so the job is retried.
  *
  * The notice is judged at the job's run time, or later when it runs late, so a worker whose clock
