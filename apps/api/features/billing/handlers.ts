@@ -58,14 +58,15 @@ export function createBillingGetHandler(
   return async ({ data }) => {
     const role = await groups.roleOf(data.groupId, data.actor.userId)
     assertCanReadBilling(role)
-    const [subscription, customerId, members, handedOver] = provider
+    const [subscription, customerId, members, handedOver, gift] = provider
       ? await Promise.all([
         billing.get(data.groupId),
         billing.customerOf(data.groupId),
         billing.membersOf(data.groupId),
         billing.handedOver(data.groupId),
+        billing.giftOf(data.groupId),
       ])
-      : [null, null, 0, false]
+      : [null, null, 0, false, null]
     return {
       billing: toGroupBilling(
         subscription,
@@ -77,6 +78,7 @@ export function createBillingGetHandler(
         members,
         handedOver,
         plans,
+        gift,
       ),
     }
   }

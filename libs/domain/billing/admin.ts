@@ -11,6 +11,7 @@ import {
   priceOf,
   type StoredSubscription,
 } from "./+lib.ts"
+import type { AdminBillingGift } from "./gift.ts"
 
 /**
  * The operator area's billing module: who pays, what they pay, and the five things support
@@ -48,6 +49,14 @@ export const BILLING_AUDIT_EVENTS = {
   cancelledNow: 28,
   /** An operator took back a cancellation that waited for the period's end. */
   cancellationUndone: 29,
+  /**
+   * A supervisor gave a group a paid plan free, stored here with no provider. The number follows
+   * the blog's upload tokens (40); migration `2026_12_21_0001_billing_gifts.sql` lets the table
+   * take it.
+   */
+  planGiven: 41,
+  /** An operator ended a group's gift before its end date. */
+  giftEnded: 42,
 } as const
 
 export type BillingAuditEvent = typeof BILLING_AUDIT_EVENTS[keyof typeof BILLING_AUDIT_EVENTS]
@@ -237,6 +246,8 @@ export interface AdminBillingDetail {
   /** The operator who reads the page owns or belongs to the group, so every action is refused. */
   operatorIsMember: boolean
   graceDays: number
+  /** The group's active gift of a paid plan, or `null`. */
+  gift: AdminBillingGift | null
 }
 
 /** The last payment as the provider reports it when the page opens. */
@@ -533,7 +544,10 @@ const note = `string <= ${ADMIN_BILLING_NOTE_MAX_LENGTH}`
  * An idempotency key: a UUID, which the page makes (version 7) when the dialog opens. Any version
  * passes, as every id validator here does; a retry sends the same key and acts once.
  */
-const idempotencyKey = type("string").narrow((value, ctx) => isUuid(value) || ctx.mustBe("a UUID"))
+export const adminBillingIdempotencyKey = type("string").narrow((value, ctx) =>
+  isUuid(value) || ctx.mustBe("a UUID")
+)
+const idempotencyKey = adminBillingIdempotencyKey
 
 /** The body of `POST /api/admin/billing/:groupId/refund`. */
 export const adminBillingRefundSchema = type({
