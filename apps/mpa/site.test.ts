@@ -734,6 +734,11 @@ describe("the public website", () => {
       `faq`,
     ])
     for (const tag of founders) expect(hrefOf(tag), tag).toBe(`/for-founders`)
+    // The founder's card takes its price from hire.ts, never a figure typed into the page.
+    const hireCard = html.slice(html.indexOf(`id="paths-hire-title"`))
+    expect(hireCard.slice(0, hireCard.indexOf(`</article>`))).toContain(
+      `from ${hirePrice(HIRE_PRICES.mvpFrom, "en")}.`,
+    )
     // The home page sends no one straight to the offer on antonshubin.com: /for-founders does.
     expect(html).not.toContain(HIRE_PAGE_URL.replaceAll("&", "&amp;"))
     // The link beside it says what it opens, not a bare "antonshubin.com".

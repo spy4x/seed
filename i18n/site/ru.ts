@@ -2,8 +2,6 @@ import type { Catalog } from "@spy4x/platform/universal/i18n"
 
 export default {
   "TryEntry.label": "Открыть живое демо",
-  "TryEntry.line":
-    "Без регистрации. Вы получите гостевой аккаунт с демо-данными, а каждую ночь всё начинается с чистого листа.",
   "SiteNav.features": "Возможности",
   "SiteNav.docs": "Документация",
   "SiteNav.blog": "Блог",

@@ -2,8 +2,6 @@ import type { Catalog } from "@spy4x/platform/universal/i18n"
 
 export default {
   "TryEntry.label": "ライブデモを試す",
-  "TryEntry.line":
-    "登録は不要です。サンプルデータ入りのゲストアカウントで使えて、データは毎晩リセットされます。",
   "SiteNav.features": "機能",
   "SiteNav.docs": "ドキュメント",
   "SiteNav.blog": "ブログ",

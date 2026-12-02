@@ -2,7 +2,6 @@ import type { Catalog } from "@spy4x/platform/universal/i18n"
 
 export default {
   "TryEntry.label": "جرّب العرض الحي",
-  "TryEntry.line": "لا حاجة إلى إنشاء حساب. تحصل على حساب ضيف فيه بيانات تجريبية، ويُمسح كل ليلة.",
   "SiteNav.features": "الميزات",
   "SiteNav.docs": "التوثيق",
   "SiteNav.blog": "المدونة",

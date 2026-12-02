@@ -2,8 +2,6 @@ import type { Catalog } from "@spy4x/platform/universal/i18n"
 
 export default {
   "TryEntry.label": "Teste a demo ao vivo",
-  "TryEntry.line":
-    "Sem cadastro. Você entra numa conta de visitante com dados de exemplo, e tudo é apagado toda noite.",
   "SiteNav.features": "Recursos",
   "SiteNav.docs": "Docs",
   "SiteNav.blog": "Blog",
