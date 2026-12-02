@@ -13,6 +13,7 @@ import {
   findPlan,
   type Plan,
   PLANS,
+  type StoredGift,
   type StoredSubscription,
 } from "@domain/billing"
 import type { GroupRole } from "@domain/groups"
@@ -191,6 +192,14 @@ export class PostgresBillingRepository implements BillingRepository {
       SELECT trial_group_id FROM users WHERE id = ${userId}
     `
     return row?.trialGroupId ?? null
+  }
+
+  async giftOf(groupId: string): Promise<StoredGift | null> {
+    const [row] = await this.sql<(postgres.Row & StoredGift)[]>`
+      SELECT plan_id, ends_at, ended_at FROM billing_gifts
+      WHERE group_id = ${groupId} AND ended_at IS NULL
+    `
+    return row ? { planId: row.planId, endsAt: row.endsAt, endedAt: row.endedAt } : null
   }
 
   /**

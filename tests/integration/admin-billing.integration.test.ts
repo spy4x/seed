@@ -21,6 +21,13 @@ import {
   readAdminBillingRecord,
   releaseAdminBillingAction,
 } from "@server/billing/admin-billing.ts"
+import {
+  BillingGiftOutcome,
+  endBillingGift,
+  giveBillingGift,
+  readBillingGift,
+} from "@server/billing/billing-gifts.ts"
+import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { insertUser, team, withSchema } from "./group-team.ts"
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 
@@ -294,5 +301,180 @@ Deno.test(`admin billing: never paid lists the groups no subscription ever paid 
     })
     const second = await listNeverPaidGroups(sql, 2, 2)
     expect(second.groups.map((group) => group.groupId)).toEqual([older])
+  })
+})
+
+/** Claims a fresh key for a gift action as the route does, and returns the request to write. */
+async function giftRequest(
+  sql: postgres.Sql,
+  action: `gift` | `end_gift`,
+  groupId: string,
+  operatorId: number,
+  now = NOW,
+) {
+  const idempotencyKey = uuidV7()
+  await claimAdminBillingAction(sql, { idempotencyKey, action, groupId, operatorId })
+  return { idempotencyKey, groupId, operatorId, now, ip: `192.0.2.1`, userAgent: `test` }
+}
+
+/** The gift audit rows, oldest first. */
+const giftAudits = (sql: postgres.Sql) =>
+  sql<{ userId: number; eventType: number; identifier: string }[]>`
+    SELECT user_id, event_type, identifier FROM auth_audits
+    WHERE event_type IN (${BILLING_AUDIT_EVENTS.planGiven}, ${BILLING_AUDIT_EVENTS.giftEnded})
+    ORDER BY id
+  `
+
+Deno.test(`admin billing: a gift writes its row and one audit naming the operator and the reason`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const operator = await insertUser(sql)
+    await sql`UPDATE users SET first_name = 'Grace', last_name = 'Hopper' WHERE id = ${operator}`
+    const endsAt = new Date(NOW.getTime() + 30 * DAY)
+    const request = {
+      ...await giftRequest(sql, `gift`, groupId, operator),
+      planId: PRO_PLAN_ID,
+      reason: `  a partner  `,
+      endsAt,
+    }
+
+    expect(await giveBillingGift(sql, request)).toBe(BillingGiftOutcome.Done)
+    // The same key again writes nothing twice.
+    expect(await giveBillingGift(sql, request)).toBe(BillingGiftOutcome.AlreadyDone)
+
+    const rows = await sql`SELECT id, plan_id, reason, given_by FROM billing_gifts`
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toMatchObject({ planId: PRO_PLAN_ID, reason: `a partner`, givenBy: operator })
+    const audits = await giftAudits(sql)
+    expect(audits).toEqual([{
+      userId: operator,
+      eventType: BILLING_AUDIT_EVENTS.planGiven,
+      identifier: billingAuditIdentifier({
+        groupId,
+        objectId: rows[0].id,
+        until: endsAt.toISOString(),
+        note: `a partner`,
+      }),
+    }])
+    expect(await readBillingGift(sql, groupId, NOW)).toEqual({
+      id: rows[0].id,
+      planId: PRO_PLAN_ID,
+      reason: `a partner`,
+      givenBy: `Grace Hopper`,
+      givenAt: NOW.toISOString(),
+      endsAt: endsAt.toISOString(),
+    })
+    expect(await new PostgresBillingRepository(sql).giftOf(groupId)).toEqual({
+      planId: PRO_PLAN_ID,
+      endsAt,
+      endedAt: null,
+    })
+    expect(await readBillingGift(sql, groupId, endsAt)).toBeNull()
+  })
+})
+
+Deno.test(`admin billing: a second gift waits for the first to end, and an expired one is closed at its end date`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const operator = await insertUser(sql)
+    const give = async (now: Date, endsAt: Date | null) =>
+      giveBillingGift(sql, {
+        ...await giftRequest(sql, `gift`, groupId, operator, now),
+        planId: PRO_PLAN_ID,
+        reason: `a partner`,
+        endsAt,
+      })
+    const endsAt = new Date(NOW.getTime() + DAY)
+
+    expect(await give(NOW, endsAt)).toBe(BillingGiftOutcome.Done)
+    expect(await give(NOW, null)).toBe(BillingGiftOutcome.AlreadyGifted)
+    const later = new Date(endsAt.getTime() + DAY)
+    expect(await give(later, null)).toBe(BillingGiftOutcome.Done)
+
+    const rows = await sql<{ endsAt: Date | null; endedAt: Date | null }[]>`
+      SELECT ends_at, ended_at FROM billing_gifts ORDER BY given_at
+    `
+    expect(rows).toEqual([{ endsAt, endedAt: endsAt }, { endsAt: null, endedAt: null }])
+    expect(await give(new Date(later.getTime() + 365 * DAY), null)).toBe(
+      BillingGiftOutcome.AlreadyGifted,
+    )
+    expect(await giftAudits(sql)).toHaveLength(2)
+  })
+})
+
+Deno.test(`admin billing: a group a subscription may still charge, or a trashed group, gets no gift`, async () => {
+  await withSchema(async (sql) => {
+    const repository = new PostgresGroupRepository(sql)
+    const owner = await insertUser(sql)
+    const operator = await insertUser(sql)
+    const give = async (groupId: string) =>
+      giveBillingGift(sql, {
+        ...await giftRequest(sql, `gift`, groupId, operator),
+        planId: PRO_PLAN_ID,
+        reason: `a partner`,
+        endsAt: null,
+      })
+
+    for (
+      const status of [
+        BillingStatus.Active,
+        BillingStatus.Trialing,
+        BillingStatus.PastDue,
+        BillingStatus.Incomplete,
+      ]
+    ) {
+      const groupId = await subscribe(sql, repository, owner, { name: `Live ${status}`, status })
+      expect(await give(groupId)).toBe(BillingGiftOutcome.Subscribed)
+    }
+    const cancelled = await subscribe(sql, repository, owner, {
+      name: `Cancelled`,
+      status: BillingStatus.Canceled,
+    })
+    expect(await give(cancelled)).toBe(BillingGiftOutcome.Done)
+    const { group: trashed } = await repository.create({ id: uuidV7(), name: `Trashed` }, owner)
+    await sql`UPDATE groups SET deleted_at = ${NOW} WHERE id = ${trashed.id}`
+    expect(await give(trashed.id)).toBe(BillingGiftOutcome.GroupGone)
+    expect(await give(uuidV7())).toBe(BillingGiftOutcome.GroupGone)
+
+    expect(await sql`SELECT 1 FROM billing_gifts`).toHaveLength(1)
+    expect(await giftAudits(sql)).toHaveLength(1)
+  })
+})
+
+Deno.test(`admin billing: ending a gift writes one audit, and there is nothing to end after it or its end date`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const operator = await insertUser(sql)
+    const endsAt = new Date(NOW.getTime() + DAY)
+    await giveBillingGift(sql, {
+      ...await giftRequest(sql, `gift`, groupId, operator),
+      planId: PRO_PLAN_ID,
+      reason: `a partner`,
+      endsAt,
+    })
+    const end = async (now = NOW) => ({
+      ...await giftRequest(sql, `end_gift`, groupId, operator, now),
+      note: `partnership over`,
+    })
+
+    expect(await endBillingGift(sql, await end(new Date(endsAt.getTime() + 1))))
+      .toBe(BillingGiftOutcome.NoGift)
+    const request = await end()
+    expect(await endBillingGift(sql, request)).toBe(BillingGiftOutcome.Done)
+    expect(await endBillingGift(sql, request)).toBe(BillingGiftOutcome.AlreadyDone)
+    expect(await endBillingGift(sql, await end())).toBe(BillingGiftOutcome.NoGift)
+
+    const [row] = await sql`SELECT id, ended_at, ended_by, end_note FROM billing_gifts`
+    expect(row).toMatchObject({ endedAt: NOW, endedBy: operator, endNote: `partnership over` })
+    const audits = await giftAudits(sql)
+    expect(audits.map((audit) => audit.eventType)).toEqual([
+      BILLING_AUDIT_EVENTS.planGiven,
+      BILLING_AUDIT_EVENTS.giftEnded,
+    ])
+    expect(audits[1].identifier).toBe(
+      billingAuditIdentifier({ groupId, objectId: row.id, note: `partnership over` }),
+    )
+    expect(await readBillingGift(sql, groupId, NOW)).toBeNull()
+    expect(await new PostgresBillingRepository(sql).giftOf(groupId)).toBeNull()
   })
 })

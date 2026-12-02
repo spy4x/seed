@@ -54,6 +54,9 @@ const REFUSED: readonly string[] = [
   `/billing/${ID}/time`,
   `/billing/${ID}/cancel`,
   `/billing/${ID}/undo-cancel`,
+  // A gift calls no provider, but the billing area stays closed on the demo as one piece.
+  `/billing/${ID}/gift`,
+  `/billing/${ID}/end-gift`,
   // The newsletter's actions on real subscribers.
   `/newsletter/subscribers/remove`,
   `/newsletter/subscribers/resend`,
