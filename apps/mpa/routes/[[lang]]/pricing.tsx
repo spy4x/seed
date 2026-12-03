@@ -6,7 +6,6 @@ import { faqPageJsonLd } from "@spy4x/platform/universal/seo"
 import { PageHero } from "@spy4x/preact-ui/page-hero"
 import { Band } from "../../components/band.tsx"
 import { CtaBand } from "../../components/cta-band.tsx"
-import { PricingDemoPlans } from "../../components/pricing-demo-plans.tsx"
 import { PricingWays } from "../../components/pricing-ways.tsx"
 import { SectionIntro } from "../../components/section-intro.tsx"
 import { HIRE_PRICES, hirePrice } from "../../hire.ts"
@@ -32,7 +31,7 @@ import { siteEnglishText } from "@ui/site-text.ts"
  * The day this page's prices or wording last changed: the hero's "Updated" line and the sitemap's
  * `lastmod`. Change it with them.
  */
-export const PRICING_UPDATED = `2026-10-21`
+export const PRICING_UPDATED = `2026-12-03`
 
 /** The page's title and description in the language of `t`. */
 export function pricingHead(t: Translator<string>): { title: string; description: string } {
@@ -70,9 +69,9 @@ function pricingJsonLd(t: Translator<string>, origin: string, language: Language
 }
 
 /**
- * `GET` shows what Seed costs and, below, the demo app's plans. `POST` is where a plan's "Try in
- * the demo" form goes without JavaScript, in every language: plans are chosen inside the app, so it sends the visitor
- * to the app's `/try`, which opens the demo as a guest account.
+ * `GET` shows what Seed costs. `POST` is where a demo plan's "Try in the demo" form goes without
+ * JavaScript, in every language, from the plans on `/features#demo-plans`: plans are chosen inside
+ * the app, so it sends the visitor to the app's `/try`, which opens the demo as a guest account.
  */
 export const handler = define.handlers({
   POST(ctx) {
@@ -82,7 +81,8 @@ export const handler = define.handlers({
 
 /**
  * The pricing page: Seed is free, running it costs one server, and having it built starts at
- * Anton's price. The demo's plans follow as an example of the billing, never as Seed's prices.
+ * Anton's price. The demo's plans are on `/features`, so no visitor reads them as Seed's prices; a
+ * product draws `<PricingDemoPlans />` here to sell its own (docs/start-a-product.md).
  */
 export default define.page(function Pricing({ state }) {
   const { t, language, href } = useSite()
@@ -125,8 +125,7 @@ export default define.page(function Pricing({ state }) {
         </div>
       </PageHero>
       <PricingWays />
-      <PricingDemoPlans />
-      <Band id="faq" labelledBy="faq-title" width="3xl">
+      <Band tone="alt" id="faq" labelledBy="faq-title" width="3xl">
         <div class="flex flex-col gap-8">
           <SectionIntro
             id="faq-title"

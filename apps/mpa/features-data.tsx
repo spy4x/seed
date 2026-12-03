@@ -149,7 +149,7 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
             <span key="catalog">
               {rich(`FeatureBilling.catalog`, {
                 pricing: (text) => (
-                  <a href={href(`/pricing`)} class="text-primary underline">{text}</a>
+                  <a href={href(`/features#demo-plans`)} class="text-primary underline">{text}</a>
                 ),
               })}
             </span>,
