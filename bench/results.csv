@@ -1,1 +1,16 @@
 date,commit,task,model,passed,minutes,turns,tool_calls,input_tokens,cache_read_tokens,cache_write_tokens,output_tokens,cost_usd,load,note
+2026-12-02,404a75fc0875,aggregate,claude-opus-5-5,true,64.1,83,82,1315,9527015,470683,93224,7.54,25.1,check and e2e/tasks.e2e.ts pass
+2026-12-02,404a75fc0875,bug,claude-opus-5-5,true,0.2,4,3,143,92461,19419,709,0.19,16.8,"test passes, one file changed"
+2026-12-02,404a75fc0875,trace,claude-opus-5-5,true,0.2,3,2,96,63157,18559,646,0.17,16.1,named the stamp call
+2026-12-02,404a75fc0875,aggregate,claude-opus-5-5,true,71.1,89,88,1598,13350401,514141,101930,8.83,15.0,check and e2e/tasks.e2e.ts pass
+2026-12-02,404a75fc0875,bug,claude-opus-5-5,true,0.5,5,4,141,99123,22320,976,0.22,76.0,"test passes, one file changed"
+2026-12-02,404a75fc0875,trace,claude-opus-5-5,true,0.2,4,3,142,88097,18274,854,0.18,62.7,named the stamp call
+2026-12-03,926dfeeed155,aggregate,claude-opus-5-5,false,120.0,0,103,0,0,0,0,0.00,52.3,stopped after 120 min
+2026-12-03,926dfeeed155,bug,claude-opus-5-5,true,0.5,5,4,141,95828,21506,722,0.21,28.2,"test passes, one file changed"
+2026-12-03,926dfeeed155,trace,claude-opus-5-5,true,0.2,3,2,96,63228,20137,738,0.19,41.6,named the stamp call
+2026-12-03,926dfeeed155,aggregate,claude-opus-5-5,true,68.9,73,72,1215,7780721,432397,91579,6.85,36.3,check and e2e/tasks.e2e.ts pass
+2026-12-03,926dfeeed155,bug,claude-opus-5-5,true,0.2,3,2,94,73086,27999,502,0.25,42.9,"test passes, one file changed"
+2026-12-03,926dfeeed155,trace,claude-opus-5-5,true,0.2,4,3,143,89427,24434,951,0.23,28.7,named the stamp call
+2026-12-03,926dfeeed155,aggregate,claude-opus-5-5,true,72.3,92,91,1689,13542238,497864,103472,8.77,26.6,check and e2e/tasks.e2e.ts pass
+2026-12-03,926dfeeed155,bug,claude-opus-5-5,true,0.3,3,2,94,73018,26881,479,0.24,31.6,"test passes, one file changed"
+2026-12-03,926dfeeed155,trace,claude-opus-5-5,true,0.2,5,4,143,89092,20837,849,0.20,32.7,named the stamp call
