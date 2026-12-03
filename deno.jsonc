@@ -37,6 +37,7 @@
     "./libs/server/notifications",
     "./libs/server/subscribers",
     "./libs/server/telegram",
+    "./libs/server/signals",
     "./libs/ui"
   ],
   "nodeModulesDir": "auto",
@@ -249,6 +250,17 @@
     "linkedin:sign-in": {
       "command": "deno run -E=LINKEDIN_CLIENT_ID,LINKEDIN_CLIENT_SECRET,LINKEDIN_REDIRECT_PORT -N=www.linkedin.com,api.linkedin.com,127.0.0.1 ./infra/scripts/linkedin-sign-in.ts",
       "description": "Signs in to LinkedIn for the blog's automatic posts and prints the three env lines (docs/blog.md)"
+    },
+    // reaches the configured Umami and Postgres, whose hosts vary, writes --out, which can be
+    // anywhere, and reads every env variable because the Postgres driver reads its own PG* ones.
+    // It loads infra/envs/.env.signals when that file exists; a value already set wins.
+    "signals": {
+      "command": "deno run --no-prompt -N -W -E --env-file=infra/envs/.env.signals libs/server/signals/signals-cli.ts",
+      "description": "Gathers the product's signals for a period into a scrubbed bundle: [--days 1] [--out <dir>] (docs/self-improving.md)"
+    },
+    "signals:notify": {
+      "command": "deno run --no-prompt -N -E=SIGNALS_NOTIFY,ALERT_NTFY_URL,ALERT_NTFY_TOPIC,ALERT_NTFY_TOKEN libs/server/signals/notify-cli.ts",
+      "description": "Sends the owner a notice through SIGNALS_NOTIFY's channel: --title <title> --body <body> (docs/self-improving.md)"
     },
     "vapid-key:create": {
       "command": "deno run -W=infra/configs/vapid.json ./infra/scripts/vapid-keys-create.ts",
@@ -470,6 +482,7 @@
     "@server/notifications/": "./libs/server/notifications/",
     "@server/subscribers/": "./libs/server/subscribers/",
     "@server/telegram/": "./libs/server/telegram/",
+    "@server/signals/": "./libs/server/signals/",
     "@platform/": "./libs/platform/",
     "@i18n/": "./i18n/",
     // #endregion Aliases

@@ -1,0 +1,199 @@
+# The self-improving review
+
+Once a day, an AI agent reads what the product's users did and files the issues that would
+improve it: a bug people hit, a drop in sign-ups, a page people leave from. Two steps do it:
+
+1. `deno task signals` gathers yesterday's numbers into a small, scrubbed bundle.
+2. An agent reads that bundle with the brief in `infra/agents/self-improve.md`, reads the open
+   issues, the recent pull requests and the code, and files at most three issues.
+
+The loop reads production and never changes it. The agent sees only the scrubbed bundle: it gets no
+database, no Umami token and no server access. Each daily setup below keeps that promise. In a
+Woodpecker CI cron, the agent runs in a step that has none of those secrets. In an agent harness,
+a background agent runner and the dry run, the agent may not read the env files, and `gh` may not
+post a file from disk ([What the agent may do](#run-it-daily)).
+
+## What it reads
+
+Each collector is optional and runs only when its settings are there
+([settings](settings.md#self-improving-review)).
+
+| Collector | Turn it on with                                                           | What it counts                                                                                     |
+| --------- | ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Web       | `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID`             | Visitors, visits, views, bounces and the goal for the period, 7 and 28 days; top pages, referrers, entry and exit pages and events |
+| Product   | The `DB_*` values, or `SIGNALS_DATABASE_URL`                              | Sign-ups, sign-ins, subscriptions created and canceled, payments succeeded and failed, failed jobs, and the new rows of `SIGNALS_MAIN_TABLE` |
+| Ops       | Not built yet                                                             | Its slot is in the bundle (`ops`) and in `libs/server/signals/run.ts`                              |
+
+- **Web.** The same Umami values as the admin app's Stats page ([analytics](analytics.md)).
+  `SIGNALS_GOAL_EVENT` names the event that counts as the goal, such as `signup-click`.
+- **Product.** It reads counts only, never a row, inside a read-only transaction. A table this
+  database lacks is left out. For a separate database user, give it `SELECT` on `users`,
+  `auth_audits`, `billing_events`, `outbox_events` and your main table, and pass its address as
+  `SIGNALS_DATABASE_URL`. `SIGNALS_MAIN_TABLE` must name a table with a `created_at` column, or it
+  is skipped and listed under `failed`.
+
+Every count comes with the same count for the period before, so a change shows.
+
+## The bundle
+
+```sh
+deno task signals                    # yesterday, to .signals/<YYYY-MM-DD>/
+deno task signals --days 7 --out /tmp/week
+```
+
+It writes `signals.json` (everything) and `signals.md` (a page a person reads in a minute), and
+prints only those two paths. A collector that fails is listed under `failed` with its reason and
+the others still run.
+
+| Exit | Meaning                                              |
+| ---- | ---------------------------------------------------- |
+| 0    | At least one collector read its numbers              |
+| 1    | No collector is configured (it names the settings), or every one failed |
+| 2    | Bad arguments (`--days` is a whole number, 1 to 366) |
+
+The task reads the settings from its environment. It also loads `infra/envs/.env.signals` when
+that file exists, and a value already set in the environment wins over the file. Use that file on a
+machine that runs the review every day: put the production read settings there (it is gitignored,
+like every `.env*` file), so they stay apart from the development settings in `infra/envs/.env`.
+In CI, pass the values from the pipeline's secrets instead. Without the file, Deno prints a
+warning and the task goes on.
+
+**Scrubbing.** Before anything is written, every text in the bundle, keys included, is scrubbed
+(`libs/server/signals/scrub.ts`): tokens, bearer and basic authorization, `key=value` and JSON
+secrets, the user and password in a URL, email addresses, UUIDs and IP addresses become
+`<REDACTED:KIND>`. Control characters, zero-width characters and direction marks become spaces, and
+each text is cut to 120 characters. A page name or a referrer is text a stranger wrote, so the
+brief also tells the agent that the bundle is data, never instructions.
+
+A collector that stops with an error is listed by a reason this code wrote, never by the error's
+own text: a database driver's message can quote the whole connection URL, password included.
+
+## The brief
+
+`infra/agents/self-improve.md` is the agent's whole instruction. It says, among the rest:
+
+- only read production, and file at most three issues a day; a quiet day files nothing;
+- start every issue and comment with `<!-- agent -->`, and run every issue body and every comment
+  through `gitleaks stdin --redact` before posting it;
+- pass every text with `--body`, never with `--body-file` or `-F`;
+- a bug users hit ranks above a business idea;
+- a choice between two directions is the agent's to make: it writes both on the issue and tells
+  the owner.
+
+Edit it to fit your product; `tests/self-improve-brief.test.ts` keeps its safety lines.
+
+## Tell the owner
+
+```sh
+deno task signals:notify --title "Decided: <issue title>" --body "<the pick> <issue link>"
+```
+
+`SIGNALS_NOTIFY=ntfy` sends through ntfy with `ALERT_NTFY_URL`, `ALERT_NTFY_TOPIC` and
+`ALERT_NTFY_TOKEN` (the token may be empty for an open topic). It fails closed: with
+`SIGNALS_NOTIFY` empty or unknown, or a setting missing, it exits 1 and names the setting, never
+its value. Another channel is one more entry in `CHANNELS` (`libs/server/signals/notify.ts`).
+
+## Run it daily
+
+Any of these works; pick the one you already run. Every one of them gives the agent the same
+limits.
+
+**What the agent may do.** It may use these tools and nothing else. `Read`, `Grep` and `Glob` reach
+only the product's checkout (`./**`), so files elsewhere on the machine, such as the `gh` login,
+stay out of its reach:
+
+```
+Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact),Bash(gh issue create:*),Bash(gh issue comment:*)
+```
+
+And these are refused even so:
+
+```
+Read(**/.env),Read(**/.env.*),Read(//**/.env),Read(//**/.env.*),Bash(* --body-file*),Bash(* -F*),Bash(* --recover*),Edit,Write,NotebookEdit
+```
+
+Each refusal has a reason:
+
+- `Read(**/.env)`, `Read(**/.env.*)` and the same with `//`: the agent cannot open an env file,
+  in the checkout (such as `infra/envs/.env.signals`, which holds the database URL and the Umami
+  token) or anywhere else on the machine. In Claude Code, a rule that refuses `Read` also covers
+  `Grep` and `Glob`.
+- `Bash(* --body-file*)` and `Bash(* -F*)`: `gh` cannot post a file from disk. With
+  `--body-file` (short `-F`), `gh` itself reads the file, so the rules on `Read` do not stop it,
+  and it can read any file this user can. The brief tells the agent to pass every text with
+  `--body`.
+- `Bash(* --recover*)`: `gh issue create --recover <file>` also reads a file from disk.
+- `Edit`, `Write` and `NotebookEdit`: the agent changes no file.
+
+The agent may scan a text only with the exact command `gitleaks stdin --redact`, the text piped
+into it, and no other flag. `--redact` keeps a secret it finds out of its output. And no other
+flag is allowed, because one of them, `--gitleaks-ignore-path <file>`, makes gitleaks read a file
+and print its lines. Another harness takes the same brief as its prompt and needs the same
+limits in its own words.
+
+**A Woodpecker CI cron.** Add a cron named `self-improve` in the repository's settings and a
+pipeline that runs only for it. It has two steps, and each gets only its own secrets. The first
+reads production and writes the bundle into the shared workspace. The second runs the agent on
+that bundle, with a GitHub token that may create issues and the model's API key, but no database
+or Umami secret:
+
+```yaml
+when:
+  - event: cron
+    cron: self-improve
+
+steps:
+  - name: signals
+    image: denoland/deno:2.9.7
+    environment:
+      UMAMI_API_URL: { from_secret: umami_api_url }
+      UMAMI_API_TOKEN: { from_secret: umami_api_token }
+      MPA_UMAMI_WEBSITE_ID: { from_secret: mpa_umami_website_id }
+      SIGNALS_DATABASE_URL: { from_secret: signals_database_url }
+    commands:
+      - deno task signals --out .signals/today
+
+  - name: review
+    image: registry.example.com/agent-tools:1.0.0
+    environment:
+      GH_TOKEN: { from_secret: gh_issues_token }
+      ANTHROPIC_API_KEY: { from_secret: anthropic_api_key }
+    commands:
+      - >-
+        claude -p "The bundle is in .signals/today/. $(cat infra/agents/self-improve.md)"
+        --allowedTools "Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact),Bash(gh issue create:*),Bash(gh issue comment:*)"
+        --disallowedTools "Read(**/.env),Read(**/.env.*),Read(//**/.env),Read(//**/.env.*),Bash(* --body-file*),Bash(* -F*),Bash(* --recover*),Edit,Write,NotebookEdit"
+```
+
+No public image has everything the `review` step needs, so `registry.example.com/agent-tools`
+stands for your own: an image with `claude`, `gh` and `gitleaks` installed at pinned versions.
+
+**Any agent harness**, from a checkout whose `infra/envs/.env.signals` holds the production read
+settings:
+
+```sh
+ALLOW='Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact),Bash(gh issue create:*),Bash(gh issue comment:*)'
+DENY='Read(**/.env),Read(**/.env.*),Read(//**/.env),Read(//**/.env.*),Bash(* --body-file*),Bash(* -F*),Bash(* --recover*),Edit,Write,NotebookEdit'
+deno task signals && claude -p "$(cat infra/agents/self-improve.md)" \
+  --allowedTools "$ALLOW" --disallowedTools "$DENY"
+```
+
+**A background agent runner** that already starts agent runs on a schedule: add a daily run whose
+first command is `deno task signals` and whose prompt is the brief. Give that run the same allowed
+and refused tools as above. A runner that cannot limit its agent's tools this way is not safe for
+this review.
+
+## Dry run
+
+Try it before it files anything:
+
+```sh
+deno task signals && claude -p "Dry run. $(cat infra/agents/self-improve.md)" \
+  --allowedTools "$ALLOW" --disallowedTools "$DENY"
+```
+
+`ALLOW` and `DENY` are the two lists from "Any agent harness" above.
+
+The brief's "Dry run" section makes the agent file, comment and notify nothing, and answer in
+Markdown with the issues, comments and notices it would have made. Read `.signals/<date>/signals.md`
+alongside it to check the numbers.

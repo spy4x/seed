@@ -153,6 +153,10 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read=docs`],
     paths: [`tests/docs-map.test.ts`],
   },
+  {
+    flags: [`--allow-read=infra/agents`],
+    paths: [`tests/self-improve-brief.test.ts`],
+  },
   // infra/scripts is left out of the other tools (deno.jsonc "exclude"); its tests run here.
   {
     flags: [
