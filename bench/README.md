@@ -34,6 +34,11 @@ The agent runs with every permission granted, as your user. It works in the copy
 stops it from touching other files, so run the benchmark only on a machine you are fine with that
 on.
 
+Every command has a time limit: the agent gets its task's minutes, and any other command, such as
+the check that grades a run, gets 45 minutes. A command still running at its limit is stopped,
+along with every program it started. That run counts as failed, and `note` says which command ran
+out of time. The benchmark then goes on to the next run.
+
 A full run is nine agent sessions. The `aggregate` task takes the longest, because it writes a whole
 feature and runs the full check and a browser test. Run the benchmark on an idle machine: a busy
 one makes every run slower and the minutes useless.

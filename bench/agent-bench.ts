@@ -127,9 +127,37 @@ export function readFlags(argv: string[]): Record<string, string | undefined> {
   return flags
 }
 
-/** Runs a command and returns its result; never throws on a non-zero exit. */
-function run(dir: string, command: string, args: string[], env?: Record<string, string>) {
-  return runCommand([command, ...args], { cwd: dir, env })
+/** How long one command of the runner or of a task's check may take. */
+const COMMAND_MINUTES = 45
+
+/** The exit codes GNU `timeout` gives when it stopped the command. */
+const TIMED_OUT = [124, 137]
+
+/**
+ * Puts a deadline on a command. GNU `timeout` stops the command's whole process group, so the
+ * programs it started (a test runner's workers, a dev server) stop with it.
+ */
+function withDeadline(minutes: number, command: string[]): string[] {
+  return [`timeout`, `--kill-after=30s`, `${Math.round(minutes * 60)}s`, ...command]
+}
+
+/**
+ * Runs a command and returns its result. A non-zero exit is returned, not thrown, but a command
+ * still running after `minutes` is stopped and throws, so one hung step fails its run, not the
+ * whole benchmark.
+ */
+async function run(
+  dir: string,
+  command: string,
+  args: string[],
+  env?: Record<string, string>,
+  minutes = COMMAND_MINUTES,
+) {
+  const result = await runCommand(withDeadline(minutes, [command, ...args]), { cwd: dir, env })
+  if (TIMED_OUT.includes(result.code)) {
+    throw new Error(`${[command, ...args].join(` `)} did not finish in ${minutes} min`)
+  }
+  return result
 }
 
 const deps: TaskDeps = { fs: denoFileSystem, run }
@@ -210,7 +238,7 @@ async function benchOnce(task: BenchTask, commit: string, model: string): Promis
     const load = Deno.loadavg()[0]
     const started = Date.now()
     const agent = await runCommand(
-      [
+      withDeadline(task.minutes, [
         `env`,
         `-i`,
         ...Object.entries(agentEnv(Deno.env.toObject())).map(([name, value]) => `${name}=${value}`),
@@ -227,14 +255,19 @@ async function benchOnce(task: BenchTask, commit: string, model: string): Promis
         `--strict-mcp-config`,
         `--no-session-persistence`,
         `--dangerously-skip-permissions`,
-      ],
-      { cwd: dir, signal: AbortSignal.timeout(task.minutes * 60_000) },
+      ]),
+      { cwd: dir },
     )
     const minutes = (Date.now() - started) / 60_000
     const usage = parseStream(agent.stdout)
+    const stopped = TIMED_OUT.includes(agent.code)
+    // A grade step that hangs fails this run with its reason, and the benchmark goes on.
     const grade = usage.finished
-      ? await prepared.grade(usage.answer)
-      : { passed: false, note: agent.signal ? `stopped after ${task.minutes} min` : `no result` }
+      ? await prepared.grade(usage.answer).catch((error: Error) => ({
+        passed: false,
+        note: error.message,
+      }))
+      : { passed: false, note: stopped ? `stopped after ${task.minutes} min` : `no result` }
     const row = csvRow({
       date: new Date().toISOString().slice(0, 10),
       commit: commit.slice(0, 12),
