@@ -122,7 +122,7 @@ test.describe(`the search palette`, () => {
     await page.keyboard.press(`ControlOrMeta+k`)
     const palette = page.locator(PALETTE)
     await palette.getByRole(`combobox`).fill(`zzqqxx`)
-    await expect(palette.getByRole(`option`)).toHaveText([`Read the docs`, `Try the demo`])
+    await expect(palette.getByRole(`option`)).toHaveText([`Read the docs`, `Try the live demo`])
   })
 
   for (const colorScheme of [`light`, `dark`] as const) {
