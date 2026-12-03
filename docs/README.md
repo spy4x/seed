@@ -70,6 +70,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
   the rest of the app.
 - [Admin modules](admin-modules.md)
 - [Run the load tests](load-tests.md): run the k6 scenarios and build a large test group.
+- [Measure how well agents work in Seed](../bench/README.md): the agent benchmark, its three
+  tasks and how to read its results.
 - [Run the browser tests](browser-tests.md): the Playwright specs in e2e/, and which of them CI
   runs.
 - [Postgres 18 upgrade](postgres-18-upgrade.md): once per server that ran Postgres 16.

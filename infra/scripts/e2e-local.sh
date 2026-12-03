@@ -585,6 +585,9 @@ if [ "$STATUS" != 0 ] && grep -qE '^[^ ]+ error: ' "$SCRATCH/api.log"; then
   log "the API's errors:"
   grep -A 12 -E '^[^ ]+ error: ' "$SCRATCH/api.log" | sed -n 1,200p
 fi
+# E2E_API_LOG=<path> keeps a copy of the API's log there, for a caller that reads it later (the
+# agent benchmark's trace task, bench/tasks.ts).
+[ -z "${E2E_API_LOG:-}" ] || cp "$SCRATCH/api.log" "$E2E_API_LOG"
 for line in "${SUMMARY[@]}"; do log "$line"; done
 if [ "$PASSES" -gt 1 ] && [ "$EMPTY" = "$PASSES" ]; then
   log "no test found in any pass"

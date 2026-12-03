@@ -405,6 +405,10 @@
       "command": "bash tests/files/run.sh",
       "description": "Tests the file store against a Garage container of its own"
     },
+    "agent-bench": {
+      "command": "deno run --allow-run --allow-read --allow-write --allow-env --allow-sys=loadavg bench/agent-bench.ts",
+      "description": "Runs a standard task with a fresh Claude Code agent and records its cost in bench/results.csv (bench/README.md)"
+    },
     "e2e:local": {
       "command": "bash infra/scripts/heavy.sh bash infra/scripts/e2e-local.sh",
       "description": "Browser tests against a stack of their own on spare ports, in a heavy.sh slot when the machine has one"
