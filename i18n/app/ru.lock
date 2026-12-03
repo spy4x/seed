@@ -778,12 +778,16 @@ Import.leftOut	6fba46c222136d08
 Import.line	d7852cd0d2453e8c
 Import.match	631fba58db64e6bf
 Import.more	6435d1217d36fd0b
+Import.needsInput	50bc22d9c6020e37
+Import.needsInputCode	95215494d4151186
 Import.noValid	4db02786cc59529a
 Import.offline	fa6f334979fde537
 Import.optionsFirst	68de2bf7b5acbd37
 Import.problem	a1c5ae7bcb34bbf4
+Import.readAgain	d8cb92fa7b9e99b5
 Import.readFailed	90399c23ef681ace
 Import.reading	f62d3dea1a9c9f2f
+Import.readingAgain	3989568fef7b67db
 Import.recent	86ae707be39b5246
 Import.review	ab1236df1a11d14e
 Import.reviewNone	ef42666973d78648
@@ -795,6 +799,7 @@ Import.status	920e413c7d411b61
 Import.statusCommitted	321f179c80ba93ea
 Import.statusCommitting	d252fffacbf03707
 Import.statusFailed	031a8f0f659df890
+Import.statusNeedsInput	b677d376cb8f6983
 Import.statusReading	463816d07097e1a7
 Import.statusReady	ff5726a3168b4412
 Import.statusUndone	dcccf568dff915d9

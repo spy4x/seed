@@ -1848,6 +1848,8 @@ export default {
   "AdminImports.reading": "Wird gelesen",
   "AdminImports.ready": "Bereit",
   "AdminImports.failed": "Fehlgeschlagen",
+  "AdminImports.needsInput": "Wartet auf Eingabe",
+  "AdminImports.inputReason": "Wartet auf: {reason}",
   "AdminImports.committing": "Wird gespeichert",
   "AdminImports.committed": "Gespeichert",
   "AdminImports.undone": "Rückgängig gemacht",

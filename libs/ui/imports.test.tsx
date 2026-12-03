@@ -278,6 +278,7 @@ function summary(overrides: Partial<ImportSummary> = {}): ImportSummary {
     errorCount: null,
     skippedCount: null,
     options: null,
+    input: null,
     failure: null,
     createdAt: new Date(`2026-11-15T10:00:00Z`),
     readAt: new Date(`2026-11-15T10:00:01Z`),

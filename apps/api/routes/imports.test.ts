@@ -12,7 +12,7 @@ import {
   type ImportSummary,
 } from "@domain/imports"
 import { ok } from "@spy4x/platform/universal/result"
-import { importKind } from "@server/imports/import-kind.ts"
+import { importKind, type ImportReadContext, readRows } from "@server/imports/import-kind.ts"
 import { noteImportKind } from "@server/notes/note-import.ts"
 import type { APIContext } from "../_types.ts"
 import { buildAuthData } from "../_testing/fake-auth.ts"
@@ -23,6 +23,7 @@ import {
   createImportCreateHandler,
   createImportGetHandler,
   createImportListHandler,
+  createImportOptionsHandler,
   createImportUndoHandler,
   type ImportHandlerDependencies,
 } from "../features/imports/handlers.ts"
@@ -46,6 +47,19 @@ const origin = {
   "sec-fetch-site": `same-origin`,
 }
 const json = { ...origin, "content-type": `application/json` }
+/** What the jobs would hand a kind's read for {@link IMPORT_ID}; these tests never touch the tx. */
+const READ_CONTEXT = {
+  tx: null,
+  importId: IMPORT_ID,
+  groupId: GROUP_ID,
+  actorId: STARTER,
+  options: null,
+} as unknown as ImportReadContext
+/** The notes kind, taking one `account` option, as a kind that asks for input would. */
+const ASKING = importKind({
+  ...noteImportKind,
+  readOptions: (_tx, raw) => Promise.resolve(raw),
+})
 
 /** A read import of {@link FILE}, started by {@link STARTER}. */
 function readImport(): ImportSummary {
@@ -65,6 +79,7 @@ function readImport(): ImportSummary {
     errorCount: null,
     skippedCount: null,
     options: null,
+    input: null,
     failure: null,
     createdAt: at,
     readAt: at,
@@ -76,12 +91,12 @@ function readImport(): ImportSummary {
 }
 
 /** The route on the real handlers, over an in-memory store that records every write. */
-function app(userId: number | null = STARTER) {
+function app(userId: number | null = STARTER, kind = noteImportKind) {
   const writes: string[] = []
   const stored = readImport()
   const dependencies: ImportHandlerDependencies = {
     roleOf: (groupId, user) => Promise.resolve(groupId === GROUP_ID ? ROLES[user] ?? null : null),
-    kinds: [noteImportKind],
+    kinds: [kind],
     imports: {
       create: (input) => {
         writes.push(`create ${input.fileName} ${input.file.byteLength}`)
@@ -90,10 +105,14 @@ function app(userId: number | null = STARTER) {
       get: (groupId, id) =>
         Promise.resolve(groupId === GROUP_ID && id === IMPORT_ID ? stored : null),
       listForUser: (_groupId, user) => Promise.resolve(user === STARTER ? [stored] : []),
-      file: () => Promise.resolve(FILE),
+      read: (kind) => readRows(kind, FILE, READ_CONTEXT),
       // A check reviews through the repository; here no row's title is taken.
       review: (_kind, values) =>
         Promise.resolve(values.map(() => ({ skip: null, suggestions: {} }))),
+      requestRead: (_groupId, _id, _actor, raw) => {
+        writes.push(`read again ${JSON.stringify(raw)}`)
+        return Promise.resolve({ ...stored, status: ImportStatus.READING })
+      },
       requestCommit: (_groupId, _id, _actor, mapping, _choices, keep) => {
         writes.push(
           `commit ${JSON.stringify(mapping)}${keep ? ` keep ${JSON.stringify(keep)}` : ``}`,
@@ -120,6 +139,7 @@ function app(userId: number | null = STARTER) {
       get: createImportGetHandler(dependencies),
       check: createImportCheckHandler(dependencies),
       commit: createImportCommitHandler(dependencies),
+      options: createImportOptionsHandler(dependencies),
       undo: createImportUndoHandler(dependencies),
     }),
   )
@@ -225,14 +245,14 @@ describe("who sees and acts on an import", () => {
     expect(statuses).toEqual({ [STARTER]: 200, [ADMIN]: 200, [OTHER_EDITOR]: 404, [STRANGER]: 404 })
   })
 
-  it("lets neither another editor nor a stranger check, save or undo it", async () => {
+  it("lets neither another editor nor a stranger check, save, answer or undo it", async () => {
     for (const user of [OTHER_EDITOR, STRANGER]) {
-      const { hono, writes } = app(user)
-      for (const step of [`check`, `commit`, `undo`]) {
+      const { hono, writes } = app(user, ASKING)
+      for (const step of [`check`, `commit`, `options`, `undo`]) {
         const response = await hono.request(`${base}/${IMPORT_ID}/${step}`, {
           method: `POST`,
           headers: json,
-          body: JSON.stringify({ mapping: { title: 0 } }),
+          body: JSON.stringify({ mapping: { title: 0 }, options: { account: `a` } }),
         })
         const { reason } = await apiError(response)
         expect([user, step, response.status]).toEqual([user, step, 404])
@@ -240,6 +260,35 @@ describe("who sees and acts on an import", () => {
       }
       expect(writes).toEqual([])
     }
+  })
+})
+
+describe("answering what a read asked for", () => {
+  const answer = (hono: Hono<APIContext>, body: unknown) =>
+    hono.request(`${base}/${IMPORT_ID}/options`, {
+      method: `POST`,
+      headers: json,
+      body: JSON.stringify(body),
+    })
+
+  it("queues the read again with the new options and answers 202", async () => {
+    const { hono, writes } = app(STARTER, ASKING)
+    const response = await answer(hono, { options: { account: `Main` } })
+    expect(response.status).toBe(202)
+    expect(writes).toEqual([`read again {"account":"Main"}`])
+  })
+
+  it("refuses options past the upload's limits, and a kind that reads none, queueing nothing", async () => {
+    const { hono, writes } = app(STARTER, ASKING)
+    for (const body of [{}, { options: { account: 1 } }, { options: { "1st": `a` } }, [`a`]]) {
+      const response = await answer(hono, body)
+      expect([body, response.status, (await apiError(response)).reason])
+        .toEqual([body, 400, `INVALID_REQUEST`])
+    }
+    const notes = app(STARTER)
+    const response = await answer(notes.hono, { options: { account: `Main` } })
+    expect([response.status, (await apiError(response)).reason]).toEqual([400, `INVALID_REQUEST`])
+    expect([...writes, ...notes.writes]).toEqual([])
   })
 })
 
@@ -342,7 +391,7 @@ describe("a check of a kind with a review", () => {
       kinds: [kind],
       imports: {
         get: () => Promise.resolve(readImport()),
-        file: () => Promise.resolve(FILE),
+        read: (kind: Parameters<typeof readRows>[0]) => readRows(kind, FILE, READ_CONTEXT),
         review: (_kind: unknown, values: readonly unknown[]) => {
           reviewed = values.length
           return Promise.resolve(

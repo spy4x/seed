@@ -28,7 +28,29 @@ export enum ImportStatus {
   COMMITTED = 5,
   /** The batch was undone: its records went the way the kind removes them. */
   UNDONE = 6,
+  /**
+   * The kind's read stopped to ask the person for something (`input` says what); the file is kept
+   * until new options read it again or the nightly cleanup drops it.
+   */
+  NEEDS_INPUT = 7,
 }
+
+/**
+ * What a kind's read asks the person for: a short code the screens name the question by, and data
+ * the kind's own form draws, such as the columns it could not place.
+ */
+export interface ImportInputRequest {
+  /** Lower case words joined by `_` or `-`, at most {@link IMPORT_INPUT_REASON_MAX_LENGTH}. */
+  reason: string
+  /** JSON of at most {@link IMPORT_INPUT_PAYLOAD_MAX_BYTES} bytes; `null` for none. */
+  payload: unknown
+}
+
+/** The longest reason code a kind's read may give. */
+export const IMPORT_INPUT_REASON_MAX_LENGTH = 64
+
+/** The largest payload a kind's read may give, in bytes of its JSON text. */
+export const IMPORT_INPUT_PAYLOAD_MAX_BYTES = 16 * 1024
 
 /** The largest file any kind may accept: the API reads no more than this. */
 export const IMPORT_FILE_MAX_BYTES = 5 * 1024 * 1024
@@ -74,6 +96,9 @@ export const IMPORT_EVENTS = {
   committing: "import.committing",
   committed: "import.committed",
   undone: "import.undone",
+  needsInput: "import.needs-input",
+  /** New options were given and the file is read again. */
+  rereading: "import.rereading",
 } as const
 
 /**
@@ -150,6 +175,8 @@ export interface ImportSummary {
   skippedCount: number | null
   /** What the kind's `readOptions` made of the upload's options; `null` for none. */
   options: unknown
+  /** What the kind's read asks the person for, while `NEEDS_INPUT`; else `null`. */
+  input: ImportInputRequest | null
   /** Why reading or saving failed, in words. */
   failure: string | null
   createdAt: Date
@@ -309,6 +336,17 @@ export function parseImportOptions(raw: string | undefined): Record<string, stri
   return result
 }
 
+/**
+ * The body of an options change, `{ options }`: the same object and limits as an upload's `options`
+ * query ({@link parseImportOptions}), else `INVALID_REQUEST`.
+ */
+export function parseImportOptionsBody(body: unknown): Record<string, string> {
+  const options = typeof body === `object` && body !== null && !Array.isArray(body)
+    ? (body as { options?: unknown }).options
+    : undefined
+  return parseImportOptions(JSON.stringify(options ?? null)) ?? {}
+}
+
 /** An uploaded file: its bytes, fingerprinted by their SHA-256 so a retried upload is told apart. */
 export interface ImportUpload {
   bytes: Uint8Array
@@ -399,6 +437,19 @@ export interface ImportUndoPayload extends ImportRef {
   idempotencyKey?: string
 }
 
+export interface ImportOptionsPayload extends ImportRef {
+  /** The new options, as an upload's `options` query takes them; the kind's `readOptions` reads them. */
+  options: Record<string, string>
+  requestId?: string
+  idempotencyKey?: string
+}
+
+/** Answers what an import's read asked for: stores the kind's reading of new options and reads again. */
+export class ImportOptionsCommand implements Command<ImportOptionsPayload, ImportSummary> {
+  __resultType?: ImportSummary
+  constructor(public data: ImportOptionsPayload) {}
+}
+
 /** Removes every record a saved import made, through the kind's own delete. */
 export class ImportUndoCommand implements Command<ImportUndoPayload, ImportSummary> {
   __resultType?: ImportSummary
@@ -428,6 +479,7 @@ export class ImportListQuery implements Query<ImportListPayload, { imports: Impo
 export type AdminImportStatusFilter =
   | `all`
   | `failed`
+  | `needs-input`
   | `reading`
   | `ready`
   | `committing`
@@ -438,6 +490,7 @@ export type AdminImportStatusFilter =
 export const ADMIN_IMPORT_STATUS_FILTERS: readonly AdminImportStatusFilter[] = [
   `all`,
   `failed`,
+  `needs-input`,
   `reading`,
   `ready`,
   `committing`,
@@ -451,6 +504,7 @@ export const ADMIN_IMPORT_FILTER_STATUS: Readonly<
 > = {
   all: null,
   failed: ImportStatus.FAILED,
+  "needs-input": ImportStatus.NEEDS_INPUT,
   reading: ImportStatus.READING,
   ready: ImportStatus.READY,
   committing: ImportStatus.COMMITTING,
@@ -504,6 +558,8 @@ export interface AdminImportRow {
   skippedCount: number | null
   /** Why reading or saving failed, in the kind's words. */
   failure: string | null
+  /** The kind's reason code while it waits for the person; never its payload, the group's data. */
+  inputReason: string | null
   createdAt: string
   readAt: string | null
   failedAt: string | null

@@ -1888,6 +1888,8 @@ export default {
   "AdminImports.reading": "Lendo",
   "AdminImports.ready": "Pronta",
   "AdminImports.failed": "Com falha",
+  "AdminImports.needsInput": "Aguarda resposta",
+  "AdminImports.inputReason": "Aguardando: {reason}",
   "AdminImports.committing": "Salvando",
   "AdminImports.committed": "Salva",
   "AdminImports.undone": "Desfeita",

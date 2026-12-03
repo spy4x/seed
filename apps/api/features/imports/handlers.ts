@@ -10,6 +10,7 @@ import {
   ImportError,
   ImportGetQuery,
   ImportListQuery,
+  ImportOptionsCommand,
   ImportStatus,
   type ImportSummary,
   ImportUndoCommand,
@@ -34,7 +35,7 @@ export interface ImportHandlerDependencies {
   roleOf(groupId: string, userId: number): Promise<GroupRole | null>
   imports: Pick<
     PostgresImportRepository,
-    "create" | "get" | "listForUser" | "file" | "review" | "requestCommit" | "undo"
+    "create" | "get" | "listForUser" | "read" | "review" | "requestCommit" | "requestRead" | "undo"
   >
   kinds: readonly ImportKind[]
 }
@@ -124,9 +125,8 @@ export function createImportCheckHandler(
         `Only a read import that is not saved can be checked`,
       )
     }
-    const bytes = await dependencies.imports.file(found.id)
-    const read = bytes ? await kind.read(bytes) : null
-    if (!read?.ok) throw new ImportError("IMPORT_REFUSED", read?.error ?? `The file is gone`)
+    const read = await dependencies.imports.read(kind, found)
+    if (!read.ok) throw new ImportError("IMPORT_REFUSED", read.error)
     assertMapping(kind, data.mapping, columnCount(read.value))
     const { values, valueRows, result } = checkRows(
       kind,
@@ -169,9 +169,8 @@ export function createImportCommitHandler(
     const found = await visible(dependencies, data.groupId, data.importId, data.actor.userId)
     if (found.status === ImportStatus.READY) {
       const kind = kindOf(dependencies.kinds, found.kind)
-      const bytes = await dependencies.imports.file(found.id)
-      const read = bytes ? await kind.read(bytes) : null
-      if (read?.ok) assertMapping(kind, data.mapping, columnCount(read.value))
+      const read = await dependencies.imports.read(kind, found)
+      if (read.ok) assertMapping(kind, data.mapping, columnCount(read.value))
       if (data.choices) assertChoices(kind, data.choices, found.rowCount ?? 0)
       if (data.keep) assertKeep(data.keep, found.rowCount ?? 0)
     }
@@ -182,6 +181,28 @@ export function createImportCommitHandler(
       data.mapping,
       data.choices,
       data.keep,
+    )
+  }
+}
+
+/**
+ * Answers what an import's read asked for with new options, and queues the read again. Who may do
+ * it is who may save it: the uploader or a group admin whose role creates the kind's records,
+ * checked again on the locked group, where the kind's `readOptions` reads the options as at the
+ * upload. A kind that reads no options is refused before anything is written.
+ */
+export function createImportOptionsHandler(
+  dependencies: ImportHandlerDependencies,
+): CommandHandler<ImportOptionsCommand> {
+  return async ({ data }) => {
+    const found = await visible(dependencies, data.groupId, data.importId, data.actor.userId)
+    const kind = kindOf(dependencies.kinds, found.kind)
+    if (!kind.readOptions) throw noOptions(kind)
+    return await dependencies.imports.requestRead(
+      data.groupId,
+      data.importId,
+      data.actor.userId,
+      data.options,
     )
   }
 }

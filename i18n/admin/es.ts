@@ -1899,6 +1899,8 @@ export default {
   "AdminImports.reading": "Leyendo",
   "AdminImports.ready": "Lista",
   "AdminImports.failed": "Fallida",
+  "AdminImports.needsInput": "Espera respuesta",
+  "AdminImports.inputReason": "Esperando: {reason}",
   "AdminImports.committing": "Guardando",
   "AdminImports.committed": "Guardada",
   "AdminImports.undone": "Deshecha",

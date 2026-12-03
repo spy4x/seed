@@ -54,6 +54,13 @@ export interface ImportsTransport {
     key: string,
     review?: ImportReviewAnswer,
   ): Promise<ImportsResult<ImportSummary>>
+  /** Answers what the read asked for: the import is read again with `options`. */
+  answer(
+    groupId: string,
+    importId: string,
+    options: Record<string, string>,
+    key: string,
+  ): Promise<ImportsResult<ImportSummary>>
   undo(groupId: string, importId: string, key: string): Promise<ImportsResult<ImportSummary>>
 }
 
@@ -110,6 +117,8 @@ export const importsHttp: ImportsTransport = {
   check: (groupId, importId, mapping) => call(`${one(groupId, importId)}/check`, post({ mapping })),
   commit: (groupId, importId, mapping, key, review) =>
     call(`${one(groupId, importId)}/commit`, post({ mapping, ...review }, key)),
+  answer: (groupId, importId, options, key) =>
+    call(`${one(groupId, importId)}/options`, post({ options }, key)),
   undo: (groupId, importId, key) => call(`${one(groupId, importId)}/undo`, post({}, key)),
 }
 
@@ -156,6 +165,7 @@ export function createImportsStore(
   const check = signal<ImportCheckResult | null>(null)
   const checking = signal(false)
   const committing = signal(false)
+  const answering = signal(false)
   const undoing = signal(false)
   const error = signal<string | null>(null)
   /** The picker's upload options as the person set them; `null` for the kind's initial ones. */
@@ -172,6 +182,7 @@ export function createImportsStore(
   const keys = {
     upload: null as string | null,
     commit: null as string | null,
+    answer: null as string | null,
     undo: null as string | null,
   }
 
@@ -248,6 +259,7 @@ export function createImportsStore(
     check,
     checking,
     committing,
+    answering,
     undoing,
     error,
     options,
@@ -317,11 +329,13 @@ export function createImportsStore(
       check.value = null
       checking.value = false
       committing.value = false
+      answering.value = false
       undoing.value = false
       error.value = null
       choices.value = {}
       keep.value = []
       keys.commit = null
+      keys.answer = null
       keys.undo = null
       await read()
     },
@@ -386,6 +400,23 @@ export function createImportsStore(
       else refused(result)
     },
 
+    /** Answers what the read asked for with `answer`; then shows the import being read again. */
+    async answer(answer: Record<string, string>): Promise<void> {
+      const group = groupId.value
+      const id = openId
+      if (group === null || id === null || answering.value) return
+      const mine = opened
+      answering.value = true
+      error.value = null
+      keys.answer ??= uuidV7()
+      const result = await transport.answer(group, id, answer, keys.answer)
+      if (mine !== opened) return
+      answering.value = false
+      if (result.ok || result.status !== 0) keys.answer = null
+      if (result.ok) show(result.data)
+      else refused(result)
+    },
+
     /** Undoes the saved batch. */
     async undo(): Promise<void> {
       const group = groupId.value
@@ -425,6 +456,7 @@ export function createImportsStore(
       keep.value = []
       keys.upload = null
       keys.commit = null
+      keys.answer = null
       keys.undo = null
     },
   }

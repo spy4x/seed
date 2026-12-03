@@ -62,6 +62,29 @@ export interface ImportKindOptions {
   ready(value: ImportOptions): boolean
 }
 
+/**
+ * How a kind answers what its read asked for (`docs/imports.md`, "Ask the person"): a sentence for
+ * the reason and the form whose value becomes the import's new options. "Read again" sends the
+ * value once `ready` holds. Without it, the page says the file needs an answer and offers another
+ * file.
+ */
+export interface ImportKindInput {
+  /** The reason in the person's words, such as "We don't know this bank's format yet." */
+  describe(t: Translator<string>, reason: string, payload: unknown): string
+  /** The value before the person touched the form, from what the read asked. */
+  initial(reason: string, payload: unknown): ImportOptions
+  /** The form's fields, each with its own label. `disabled` while the answer is sent or offline. */
+  render(props: {
+    reason: string
+    payload: unknown
+    value: ImportOptions
+    onChange(value: ImportOptions): void
+    disabled: boolean
+  }): ComponentChildren
+  /** Whether `value` is complete enough to read the file again with. */
+  ready(value: ImportOptions): boolean
+}
+
 /** What a choice control of one reviewed row is given. */
 export interface ImportChoiceProps {
   /** The reviewed row: its number, cells, skip and suggestions. */
@@ -122,6 +145,8 @@ export interface ImportKindView {
   words(t: Translator<string>): ImportKindWords
   /** The kind's upload options; a kind without them uploads with none. */
   options?: ImportKindOptions
+  /** How the kind answers a read that asked the person for something; the notes never ask. */
+  input?: ImportKindInput
   /** How the kind draws its review's choices; the review shows whenever the check has one. */
   review?: ImportKindReview
 }

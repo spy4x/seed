@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { GroupRole } from "@domain/groups"
 import { NOTE_IMPORT_KIND, NOTE_TITLE_MAX_LENGTH } from "@domain/notes"
-import { checkRows } from "@server/imports/import-kind.ts"
+import { checkRows, type ImportReadContext, readRows } from "@server/imports/import-kind.ts"
 import { NOTE_IMPORT_MAX_COLUMNS, NOTE_IMPORT_MAX_ROWS, noteImportKind } from "./note-import.ts"
 
 const utf8 = (text: string) => new TextEncoder().encode(text)
@@ -19,8 +19,17 @@ function utf16le(text: string): Uint8Array {
   return bytes
 }
 
+/** What the flow hands a read; the notes kind reads only the bytes, so no transaction is needed. */
+const CONTEXT: ImportReadContext = {
+  tx: null as unknown as ImportReadContext[`tx`],
+  importId: `0199a000-0000-7000-8000-000000000001`,
+  groupId: `0199a000-0000-7000-8000-000000000002`,
+  actorId: 1,
+  options: null,
+}
+
 async function read(bytes: Uint8Array) {
-  const result = await noteImportKind.read(bytes)
+  const result = await readRows(noteImportKind, bytes, CONTEXT)
   if (!result.ok) throw new Error(`not read: ${result.error}`)
   return result.value
 }
@@ -61,25 +70,37 @@ describe("reading a notes file", () => {
   })
 
   it("refuses a file past the row or column limit, saying which", async () => {
-    const rows = await noteImportKind.read(utf8(`title\n${`a\n`.repeat(NOTE_IMPORT_MAX_ROWS + 1)}`))
+    const rows = await noteImportKind.read(
+      utf8(`title\n${`a\n`.repeat(NOTE_IMPORT_MAX_ROWS + 1)}`),
+      CONTEXT,
+    )
     expect(rows).toEqual({
       ok: false,
       error: expect.stringContaining(`${NOTE_IMPORT_MAX_ROWS} rows`),
     })
-    const wide = await noteImportKind.read(utf8(`${`a,`.repeat(NOTE_IMPORT_MAX_COLUMNS)}a\n`))
+    const wide = await noteImportKind.read(
+      utf8(`${`a,`.repeat(NOTE_IMPORT_MAX_COLUMNS)}a\n`),
+      CONTEXT,
+    )
     expect(wide).toEqual({ ok: false, error: expect.stringContaining(`columns`) })
   })
 
   it("refuses a file with only a header, and one whose quote never closes", async () => {
-    expect(await noteImportKind.read(utf8(`title,body\n`)))
+    expect(await noteImportKind.read(utf8(`title,body\n`), CONTEXT))
       .toEqual({ ok: false, error: `The file has no rows to import.` })
-    expect(await noteImportKind.read(utf8(`title\n"open\n`)))
+    expect(await noteImportKind.read(utf8(`title\n"open\n`), CONTEXT))
       .toEqual({ ok: false, error: expect.stringContaining(`never closed`) })
   })
 
   it("refuses a binary file named as a CSV, whose NUL bytes Postgres cannot store", async () => {
-    expect(await noteImportKind.read(utf8(`title,body\nA\0B,x\n`)))
+    expect(await noteImportKind.read(utf8(`title,body\nA\0B,x\n`), CONTEXT))
       .toEqual({ ok: false, error: `The file is not a text file.` })
+  })
+
+  it("reads the same rows whatever import, group or options the context names", async () => {
+    const file = utf8(`title,body\nFirst,One\n`)
+    const other = { ...CONTEXT, groupId: `0199a000-0000-7000-8000-000000000003`, options: { a: 1 } }
+    expect(await noteImportKind.read(file, other)).toEqual(await noteImportKind.read(file, CONTEXT))
   })
 })
 

@@ -38,6 +38,7 @@ function summary(overrides: Partial<ImportSummary> = {}): ImportSummary {
     errorCount: null,
     skippedCount: null,
     options: null,
+    input: null,
     failure: null,
     createdAt: new Date(),
     readAt: new Date(),
@@ -89,6 +90,10 @@ function fake(answers: Partial<{ [K in keyof ImportsTransport]: unknown[] }> = {
       return Promise.resolve(
         next(`commit`, ok(summary({ status: ImportStatus.COMMITTING }))) as never,
       )
+    },
+    answer: (...args) => {
+      calls.push({ name: `answer`, args })
+      return Promise.resolve(next(`answer`, ok(summary({ status: ImportStatus.READING }))) as never)
     },
     undo: (...args) => {
       calls.push({ name: `undo`, args })
@@ -189,6 +194,22 @@ describe(`the imports store`, () => {
     await store.undo()
     const [undo1, undo2] = of(`undo`)
     expect(undo2.args[2]).not.toBe(undo1.args[2])
+  })
+
+  it(`sends the answer to what the read asked for with one key kept until an answer comes`, async () => {
+    const { transport, of } = fake({
+      get: [ok(summary({ status: ImportStatus.NEEDS_INPUT }))],
+      answer: [refusal(0), ok(summary({ status: ImportStatus.READING }))],
+    })
+    const store = createImportsStore(transport, manualTimer().timer)
+    await store.open(GROUP, ID)
+    await store.answer({ account: `Main` })
+    expect(store.answering.value).toBe(false)
+    await store.answer({ account: `Main` })
+    const [first, retry] = of(`answer`)
+    expect(first.args.slice(0, 3)).toEqual([GROUP, ID, { account: `Main` }])
+    expect(retry.args[3]).toBe(first.args[3])
+    expect(store.current.value?.status).toBe(ImportStatus.READING)
   })
 
   it(`reads the import again when a save meets a change made first (409)`, async () => {

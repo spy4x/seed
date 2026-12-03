@@ -219,6 +219,10 @@ export interface ImportScreenProps extends ImportPageProps {
   onChoose?: (row: number, field: string, value: string) => void
   /** The person ticked or cleared "Import anyway" on `row`. */
   onKeep?: (row: number, on: boolean) => void
+  /** The answer to what the read asked was sent and has not answered yet. */
+  answering?: boolean
+  /** Sends the kind's form value as the import's new options, so the file is read again. */
+  onAnswer?: (options: ImportOptions) => void
 }
 
 /**
@@ -334,6 +338,8 @@ function headingOf(
       return words.committed(summary.savedCount ?? 0)
     case ImportStatus.UNDONE:
       return t.t(`Import.undone`)
+    case ImportStatus.NEEDS_INPUT:
+      return t.t(`Import.needsInput`)
   }
 }
 
@@ -378,6 +384,8 @@ function Step(
           )}
         </>
       )
+    case ImportStatus.NEEDS_INPUT:
+      return <NeedsInput {...props} another={another(t.t(`Import.chooseAnother`))} />
     case ImportStatus.COMMITTING:
       return <p class="text-muted">{t.t(`Import.leave`)}</p>
     case ImportStatus.COMMITTED:
@@ -904,7 +912,62 @@ function statusWord(t: Translator<string>, status: ImportStatus): string {
       return t.t(`Import.statusCommitted`)
     case ImportStatus.UNDONE:
       return t.t(`Import.statusUndone`)
+    case ImportStatus.NEEDS_INPUT:
+      return t.t(`Import.statusNeedsInput`)
   }
+}
+
+/**
+ * What the read asked for: the kind's sentence for the reason (or the code, for a kind the app
+ * has no form for), the kind's form and "Read again", and another file as the way out.
+ */
+function NeedsInput(
+  props: ImportScreenProps & { summary: ImportSummary; another: JSX.Element },
+): JSX.Element {
+  const { summary, kind } = props
+  const t = useAppText()
+  const reason = summary.input?.reason ?? ``
+  const payload = summary.input?.payload ?? null
+  const input = kind.input
+  const [value, setValue] = useState<ImportOptions>(() => input?.initial(reason, payload) ?? {})
+  const busy = props.answering === true || props.offline === true
+  const ready = input ? input.ready(value) : false
+  return (
+    <>
+      <Notice live={false}>
+        <span data-e2e="import-input-reason" data-reason={reason}>
+          {input ? input.describe(t, reason, payload) : t.t(`Import.needsInputCode`, { reason })}
+        </span>
+      </Notice>
+      {input && (
+        <div data-e2e="import-input">
+          <ScreenForm
+            pending={props.answering}
+            onSubmit={() => {
+              if (ready && !busy) props.onAnswer?.(value)
+            }}
+          >
+            {/* ScreenForm draws its children inside a fieldset, so the gap goes on this Stack. */}
+            <Stack gap="md">
+              {input.render({ reason, payload, value, onChange: setValue, disabled: busy })}
+              <ActionError error={props.error} />
+              <div>
+                <Button
+                  type="submit"
+                  class={WIDE}
+                  disabled={!ready || busy}
+                  data-e2e="import-read-again"
+                >
+                  {props.answering ? t.t(`Import.readingAgain`) : t.t(`Import.readAgain`)}
+                </Button>
+              </div>
+            </Stack>
+          </ScreenForm>
+        </div>
+      )}
+      {props.another}
+    </>
+  )
 }
 
 /** `.csv or .txt`: the endings a kind takes, as a sentence lists choices. */

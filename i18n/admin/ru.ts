@@ -1948,6 +1948,8 @@ export default {
   "AdminImports.reading": "Чтение",
   "AdminImports.ready": "Готов",
   "AdminImports.failed": "Ошибка",
+  "AdminImports.needsInput": "Ждёт ответа",
+  "AdminImports.inputReason": "Ожидает: {reason}",
   "AdminImports.committing": "Сохранение",
   "AdminImports.committed": "Сохранён",
   "AdminImports.undone": "Отменён",

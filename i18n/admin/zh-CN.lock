@@ -1278,9 +1278,11 @@ AdminImports.committing	096b73624b092bdc
 AdminImports.count	1f037cbc3b8fffa5
 AdminImports.failed	031a8f0f659df890
 AdminImports.import	2cff9baabf56ca00
+AdminImports.inputReason	47b5ed072de152e2
 AdminImports.leftOut	10644aeb401d10bf
 AdminImports.loadError	ea32861f24e78436
 AdminImports.loading	994115153e17198d
+AdminImports.needsInput	aecc044c7725a655
 AdminImports.noMatch	70996874965a38f2
 AdminImports.noneYet	b5ca0f0529e93f7e
 AdminImports.noneYetHint	7eea1f69fe851a8b
