@@ -20,7 +20,7 @@ import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { applyMigrations } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * The operator area's Jobs module (#394) against a real Postgres with every migration applied: the
@@ -39,16 +39,15 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     ...settings,
     max: 4,
     transform: postgres.camel,
-    connection: { options: `-c search_path=${schema}` },
+    database: schema,
     onnotice: () => {},
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    await applyMigrations(sql)
+    await createTestDatabase(admin, schema)
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
 }

@@ -29,6 +29,7 @@ import { GroupError, GroupRole, GroupTransferCommand } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { insertUser } from "./group-team.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * The short lock per sign-in name after repeated wrong passwords (#387), against a real Postgres:
@@ -39,7 +40,6 @@ import { insertUser } from "./group-team.ts"
  * they are missing rather than skipping.
  */
 
-const MIGRATIONS_DIR = "libs/server/db/migrations"
 // Test-only secrets, long enough for the package's 32-character minimum.
 const PEPPER = "integration-test-only-pepper-0123456789"
 const COOKIE_SECRET = "integration-test-only-cookie-secret-0123456789"
@@ -56,19 +56,15 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     ...settings,
     max: 10,
     transform: postgres.camel,
-    connection: { options: `-c search_path=${schema}` },
+    database: schema,
     onnotice: () => {},
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    const names = [...Deno.readDirSync(MIGRATIONS_DIR)].map((entry) => entry.name).sort()
-    for (const name of names) {
-      await sql.unsafe(await Deno.readTextFile(`${MIGRATIONS_DIR}/${name}`))
-    }
+    await createTestDatabase(admin, schema)
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
 }

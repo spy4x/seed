@@ -11,7 +11,7 @@ import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { applyMigrations } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * The operator area's System page (#429) against a real Postgres with every migration applied: the
@@ -32,16 +32,16 @@ async function withSchema(
     ...settings,
     max: 4,
     transform: postgres.camel,
-    connection: { options: `-c search_path=${schema}`, ...connection },
+    database: schema,
+    connection: { ...connection },
     onnotice: () => {},
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    await applyMigrations(sql)
+    await createTestDatabase(admin, schema)
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
 }

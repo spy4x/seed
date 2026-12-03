@@ -200,7 +200,7 @@ updates the demo in the same PR:
 - **The weekly digest** (#210, [weekly-digest.md](weekly-digest.md)) needs no change: the wipe
   empties `weekly_digests` with every account, and the seed turns nobody's digest on, so the demo
   mails no fake address.
-- **The tests**: `tests/integration/demo-seed.integration.test.ts` checks that the wipe leaves
+- **The tests**: `tests/integration/demo-*.integration.test.ts` check that the wipe leaves
   every table but the kept ones empty, that the seed's counts match the fake data, what a new
   account's sample groups hold, what the admin's dashboard, billing and newsletter read from
   the seed, and that a real subscriber survives two nightly resets beside the same 90 fake ones.

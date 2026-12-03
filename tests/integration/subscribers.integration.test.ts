@@ -28,6 +28,7 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { expectVersion7Ids } from "./ids.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /** A throwaway secret for this test only. */
 const SETUP: SubscribersSetup = {
@@ -47,16 +48,15 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     // The send log holds a session lock on one connection while it writes on another.
     max: 5,
     transform: postgres.camel,
-    connection: { options: `-c search_path=${schema}` },
+    database: schema,
     onnotice: () => {},
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    await sql.unsafe(await Deno.readTextFile(`libs/server/db/schema.sql`))
+    await createTestDatabase(admin, schema, "schema.sql")
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
 }

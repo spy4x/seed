@@ -36,8 +36,8 @@ import { GUEST_LIMITED_PATHS, refuseGuests } from "../../apps/api/middlewares/gu
 import type { APIContext } from "../../apps/api/_types.ts"
 import { createOutboxProcessor } from "../../libs/server/jobs/wiring.ts"
 import { cleanUpGuests, remindGuest, renewGuestSession } from "../../libs/server/auth/guests.ts"
-import { applyMigrations } from "./migrations.ts"
 import { checkedError } from "../../apps/api/_testing/api-error.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * Guest accounts (#224) through the real guest and auth routes, the real sign-in and the worker's
@@ -67,16 +67,15 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     ...settings,
     max: 10,
     transform: postgres.camel,
-    connection: { options: `-c search_path=${schema}` },
+    database: schema,
     onnotice: () => {},
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    await applyMigrations(sql)
+    await createTestDatabase(admin, schema)
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
 }

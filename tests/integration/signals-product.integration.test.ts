@@ -8,7 +8,7 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { periodsEnding } from "@server/signals/bundle.ts"
 import { readProductSignals } from "@server/signals/product.ts"
-import { applyMigrations } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * The self-improving loop's product collector (docs/self-improving.md) against a real Postgres
@@ -33,16 +33,15 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
   const sql = postgres({
     ...settings,
     max: 2,
-    connection: { options: `-c search_path=${schema}` },
+    database: schema,
     onnotice: () => {},
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    await applyMigrations(sql)
+    await createTestDatabase(admin, schema)
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
 }
