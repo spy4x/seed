@@ -130,21 +130,31 @@ export function readFlags(argv: string[]): Record<string, string | undefined> {
 /** How long one command of the runner or of a task's check may take. */
 const COMMAND_MINUTES = 45
 
-/** The exit codes GNU `timeout` gives when it stopped the command. */
-const TIMED_OUT = [124, 137]
+/** Thrown when a command ran out of time, so a grade can tell it from a bug in the benchmark. */
+class TimedOut extends Error {}
 
 /**
- * Puts a deadline on a command. GNU `timeout` stops the command's whole process group, so the
- * programs it started (a test runner's workers, a dev server) stop with it.
+ * Puts a deadline on a command. GNU `timeout` first asks the command's process group to stop, then
+ * kills it 5 minutes later. The wait gives `e2e:local` time to run its own cleanup, which stops the
+ * servers and containers it started in process groups of their own.
  */
 function withDeadline(minutes: number, command: string[]): string[] {
-  return [`timeout`, `--kill-after=30s`, `${Math.round(minutes * 60)}s`, ...command]
+  return [`timeout`, `--kill-after=300s`, `${Math.round(minutes * 60)}s`, ...command]
+}
+
+/**
+ * True when `timeout` stopped the command: exit 124 or 137 and the time is up. The time check
+ * matters because a command killed for another reason, such as running out of memory, also
+ * exits 137.
+ */
+function ranOutOfTime(code: number, started: number, minutes: number) {
+  return [124, 137].includes(code) && Date.now() - started >= minutes * 60_000
 }
 
 /**
  * Runs a command and returns its result. A non-zero exit is returned, not thrown, but a command
- * still running after `minutes` is stopped and throws, so one hung step fails its run, not the
- * whole benchmark.
+ * still running after `minutes` is stopped and throws `TimedOut`, so one hung step fails its run,
+ * not the whole benchmark.
  */
 async function run(
   dir: string,
@@ -153,9 +163,10 @@ async function run(
   env?: Record<string, string>,
   minutes = COMMAND_MINUTES,
 ) {
+  const started = Date.now()
   const result = await runCommand(withDeadline(minutes, [command, ...args]), { cwd: dir, env })
-  if (TIMED_OUT.includes(result.code)) {
-    throw new Error(`${[command, ...args].join(` `)} did not finish in ${minutes} min`)
+  if (ranOutOfTime(result.code, started, minutes)) {
+    throw new TimedOut(`${[command, ...args].join(` `)} did not finish in ${minutes} min`)
   }
   return result
 }
@@ -260,13 +271,14 @@ async function benchOnce(task: BenchTask, commit: string, model: string): Promis
     )
     const minutes = (Date.now() - started) / 60_000
     const usage = parseStream(agent.stdout)
-    const stopped = TIMED_OUT.includes(agent.code)
-    // A grade step that hangs fails this run with its reason, and the benchmark goes on.
+    const stopped = ranOutOfTime(agent.code, started, task.minutes)
+    // A grade step that runs out of time fails this run, and the benchmark goes on. Any other
+    // error is a bug in the benchmark and stops it.
     const grade = usage.finished
-      ? await prepared.grade(usage.answer).catch((error: Error) => ({
-        passed: false,
-        note: error.message,
-      }))
+      ? await prepared.grade(usage.answer).catch((error) => {
+        if (!(error instanceof TimedOut)) throw error
+        return { passed: false, note: error.message }
+      })
       : { passed: false, note: stopped ? `stopped after ${task.minutes} min` : `no result` }
     const row = csvRow({
       date: new Date().toISOString().slice(0, 10),
