@@ -59,6 +59,19 @@ import telegram from "../../docs/telegram.md" with { type: "text" }
 export const DOCS_SITE_ORIGIN = `https://seedsaas.com`
 
 /**
+ * The docs index's words: its title and description, which its head, the sitemap and `llms.txt`
+ * show, and the intro under its heading, where a part in backticks is drawn as code. The index puts
+ * the first guide of `PUBLISHED_DOCS` above the groups, as the way in for a new reader.
+ */
+export const DOCS_INDEX = {
+  title: `Seed docs: run, build on and deploy the starter`,
+  description:
+    `How to run, build on and deploy Seed. The same guides as the repository's docs folder, kept in step with main.`,
+  intro:
+    `How to run, build on and deploy Seed. The same guides as the repository's \`docs\` folder, kept in step with \`main\`.`,
+}
+
+/**
  * The guides the website publishes, in the groups and order of `docs/README.md`. Every other file
  * under `docs/` stays in the repository only: the handoff, the design and product documents, the
  * decisions, the once-per-server upgrade, the CI setup and the runtime policy. A file listed here
@@ -325,7 +338,8 @@ export const PUBLISHED_DOCS: readonly PublishedDocGroup[] = [
         file: `docs/attachments-and-pictures.md`,
         slug: `attachments-and-pictures`,
         text: attachmentsAndPictures,
-        summary: `Files kept on a note, and a person's picture in place of their initials.`,
+        summary:
+          `Files kept on a note or any record, and a person's picture in place of their initials.`,
       },
       {
         file: `docs/large-group.md`,

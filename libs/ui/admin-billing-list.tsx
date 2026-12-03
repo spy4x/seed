@@ -66,6 +66,8 @@ export const BILLING_AUDIT_LABELS: Record<BillingAuditEvent, string> = {
   [BILLING_AUDIT_EVENTS.cancelledAtPeriodEnd]: `AdminAuditEvent.cancelAtPeriodEnd`,
   [BILLING_AUDIT_EVENTS.cancelledNow]: `AdminAuditEvent.cancelledNow`,
   [BILLING_AUDIT_EVENTS.cancellationUndone]: `AdminAuditEvent.cancellationUndone`,
+  [BILLING_AUDIT_EVENTS.planGiven]: `AdminAuditEvent.planGiven`,
+  [BILLING_AUDIT_EVENTS.giftEnded]: `AdminAuditEvent.giftEnded`,
 }
 
 // "All" comes first, where the other lists' "Any …" item sits. It is a choice of its own, not

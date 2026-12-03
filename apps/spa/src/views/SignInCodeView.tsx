@@ -7,7 +7,15 @@ import {
 } from "@ui/sign-in-code-screen.tsx"
 import { SIGN_UP_OFFLINE } from "@ui/sign-up-code-screen.tsx"
 import { GUEST_PATHS } from "@ui/guest-screens.tsx"
-import { afterSignIn, homePath, readNext, SCREEN_PATHS, withNext } from "@ui/progressive.tsx"
+import {
+  afterSignIn,
+  afterSignUp,
+  homePath,
+  invitationTokenOf,
+  readNext,
+  SCREEN_PATHS,
+  withNext,
+} from "@ui/progressive.tsx"
 import {
   cancelSignInCode,
   type CodeRequestAnswer,
@@ -28,6 +36,7 @@ import {
 import { lastSignIn } from "../state/last-sign-in.ts"
 import { sessionState } from "../state/session.ts"
 import { isGuestSession } from "../state/guest.ts"
+import { signUpMode } from "../state/demo.ts"
 import { emailStore } from "../state/email.ts"
 import { notesOn } from "../modules.ts"
 import { useAppText } from "@ui/i18n.ts"
@@ -159,7 +168,7 @@ export function SignInCodeView() {
   const check = async (code: string) => {
     setCodeError(null)
     setChecking(true)
-    const result = await verifySignInCode(code)
+    const result = await verifySignInCode(code, invitationTokenOf(next))
     if (result.ok) {
       const { answer } = result
       forgetSentCode()
@@ -170,6 +179,8 @@ export function SignInCodeView() {
         ? withNext(SCREEN_PATHS.oneTimeCode, answer.next)
         : guest && answer.created
         ? answer.next ?? GUEST_PATHS.keep
+        : answer.created
+        ? afterSignUp(answer.next, signUpMode.value === `invite`)
         : afterSignIn(answer.next)
       return
     }

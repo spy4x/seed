@@ -1,0 +1,196 @@
+/**
+ * Gifts of a paid plan over Postgres (`billing_gifts`): reading a group's active gift, giving one
+ * and ending one. Each write runs in one transaction with its audit row and the mark on its
+ * idempotency key (`admin_billing_actions`), so a retry with the same key writes nothing twice. No
+ * provider is called. The routes check the operator's role and the body before calling here.
+ *
+ * @module
+ */
+
+import type postgres from "postgres"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import {
+  type AdminBillingGift,
+  BILLING_AUDIT_EVENTS,
+  billingAuditIdentifier,
+  BillingStatus,
+} from "@domain/billing"
+
+/** What a gift write found. */
+export enum BillingGiftOutcome {
+  /** The gift was given or ended, with its audit row. */
+  Done = 1,
+  /** An earlier try with the same key already did it: nothing was written again. */
+  AlreadyDone = 2,
+  /** The group has a subscription that is not cancelled, which the provider may still charge. */
+  Subscribed = 3,
+  /** The group already has an active gift. */
+  AlreadyGifted = 4,
+  /** The group has no active gift to end. */
+  NoGift = 5,
+  /** The group does not exist or is in the trash. */
+  GroupGone = 6,
+}
+
+/** Who asks, by which key, and what the audit row records about the request. */
+interface GiftRequest {
+  idempotencyKey: string
+  groupId: string
+  operatorId: number
+  now: Date
+  ip: string | null
+  userAgent: string | null
+}
+
+/** What giving a gift writes. */
+export interface GiveBillingGift extends GiftRequest {
+  planId: string
+  reason: string
+  endsAt: Date | null
+}
+
+/** What ending a gift writes. */
+export interface EndBillingGift extends GiftRequest {
+  note: string
+}
+
+/** The group's gift that gives its plan at `now`, or `null`. */
+export async function readBillingGift(
+  sql: postgres.Sql,
+  groupId: string,
+  now: Date,
+): Promise<AdminBillingGift | null> {
+  const [row] = await sql<
+    {
+      id: string
+      planId: string
+      reason: string
+      givenBy: string | null
+      givenAt: Date
+      endsAt: Date | null
+    }[]
+  >`
+    SELECT g.id, g.plan_id, g.reason, g.given_at, g.ends_at,
+      NULLIF(btrim(concat_ws(' ', u.first_name, u.last_name)), '') AS given_by
+    FROM billing_gifts g
+    LEFT JOIN users u ON u.id = g.given_by
+    WHERE g.group_id = ${groupId} AND g.ended_at IS NULL AND (g.ends_at IS NULL OR g.ends_at > ${now})
+  `
+  if (!row) return null
+  return {
+    id: row.id,
+    planId: row.planId,
+    reason: row.reason,
+    givenBy: row.givenBy,
+    givenAt: row.givenAt.toISOString(),
+    endsAt: row.endsAt?.toISOString() ?? null,
+  }
+}
+
+/** Whether the key's action was audited already; locks its claim row until the transaction ends. */
+async function alreadyAudited(tx: postgres.TransactionSql, idempotencyKey: string) {
+  const [claim] = await tx<{ auditedAt: Date | null }[]>`
+    SELECT audited_at FROM admin_billing_actions
+    WHERE idempotency_key = ${idempotencyKey}
+    FOR UPDATE
+  `
+  return claim?.auditedAt != null
+}
+
+/** Marks the key audited and writes its audit row, inside the write's transaction. */
+async function audit(
+  tx: postgres.TransactionSql,
+  request: GiftRequest,
+  eventType: number,
+  identifier: string,
+): Promise<void> {
+  await tx`
+    UPDATE admin_billing_actions SET audited_at = CURRENT_TIMESTAMP
+    WHERE idempotency_key = ${request.idempotencyKey}
+  `
+  await tx`
+    INSERT INTO auth_audits (user_id, event_type, identifier, ip, user_agent)
+    VALUES (${request.operatorId}, ${eventType}, ${identifier}, ${request.ip}, ${request.userAgent})
+  `
+}
+
+/**
+ * Gives the group the plan free, under the group's row lock. Refused while the group has a
+ * subscription that is not cancelled, so nobody is charged and gifted at once, and while it has an
+ * active gift. A gift past its end date that nobody ended is closed at that date first.
+ */
+export function giveBillingGift(
+  sql: postgres.Sql,
+  gift: GiveBillingGift,
+): Promise<BillingGiftOutcome> {
+  return sql.begin(async (tx) => {
+    if (await alreadyAudited(tx, gift.idempotencyKey)) return BillingGiftOutcome.AlreadyDone
+    const [group] = await tx`
+      SELECT id FROM groups WHERE id = ${gift.groupId} AND deleted_at IS NULL FOR UPDATE
+    `
+    if (!group) return BillingGiftOutcome.GroupGone
+    const [live] = await tx`
+      SELECT 1 FROM subscriptions
+      WHERE group_id = ${gift.groupId} AND status <> ${BillingStatus.Canceled}
+    `
+    if (live) return BillingGiftOutcome.Subscribed
+    const [open] = await tx<{ id: string; endsAt: Date | null }[]>`
+      SELECT id, ends_at FROM billing_gifts
+      WHERE group_id = ${gift.groupId} AND ended_at IS NULL
+      FOR UPDATE
+    `
+    if (open) {
+      if (open.endsAt === null || open.endsAt.getTime() > gift.now.getTime()) {
+        return BillingGiftOutcome.AlreadyGifted
+      }
+      await tx`UPDATE billing_gifts SET ended_at = ends_at WHERE id = ${open.id}`
+    }
+    const id = uuidV7()
+    const reason = gift.reason.trim()
+    await tx`
+      INSERT INTO billing_gifts (id, group_id, plan_id, reason, given_by, given_at, ends_at)
+      VALUES (
+        ${id}, ${gift.groupId}, ${gift.planId}, ${reason}, ${gift.operatorId}, ${gift.now},
+        ${gift.endsAt}
+      )
+    `
+    await audit(
+      tx,
+      gift,
+      BILLING_AUDIT_EVENTS.planGiven,
+      billingAuditIdentifier({
+        groupId: gift.groupId,
+        objectId: id,
+        ...(gift.endsAt ? { until: gift.endsAt.toISOString() } : {}),
+        note: reason,
+      }),
+    )
+    return BillingGiftOutcome.Done
+  })
+}
+
+/** Ends the group's active gift now. A gift already past its end date has nothing left to end. */
+export function endBillingGift(
+  sql: postgres.Sql,
+  end: EndBillingGift,
+): Promise<BillingGiftOutcome> {
+  return sql.begin(async (tx) => {
+    if (await alreadyAudited(tx, end.idempotencyKey)) return BillingGiftOutcome.AlreadyDone
+    const note = end.note.trim()
+    const [ended] = await tx<{ id: string }[]>`
+      UPDATE billing_gifts
+      SET ended_at = ${end.now}, ended_by = ${end.operatorId}, end_note = ${note || null}
+      WHERE group_id = ${end.groupId} AND ended_at IS NULL
+        AND (ends_at IS NULL OR ends_at > ${end.now})
+      RETURNING id
+    `
+    if (!ended) return BillingGiftOutcome.NoGift
+    await audit(
+      tx,
+      end,
+      BILLING_AUDIT_EVENTS.giftEnded,
+      billingAuditIdentifier({ groupId: end.groupId, objectId: ended.id, note }),
+    )
+    return BillingGiftOutcome.Done
+  })
+}

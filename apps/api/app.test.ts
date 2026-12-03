@@ -48,6 +48,14 @@ async function buildApp(auth: Auth = buildAuthData({ user: { id: 7 } })) {
       return c.json({ notifications: [] })
     }),
   )
+  // Stands in for the auth route's sign-out, which ends the session it is sent with.
+  app.route(
+    "/auth",
+    new Hono<APIContext>().post("/sign-out", (c) => {
+      effects.push("session ended")
+      return c.json({ success: true })
+    }),
+  )
   app.route(
     "/broken",
     new Hono<APIContext>().get("/", () => {
@@ -108,6 +116,25 @@ describe("the API's app", () => {
     expect(responses.map((response) => response.status)).toEqual([401, 401])
     expect((await apiError(responses[0])).code).toBe("unauthorized")
     expect(effects).toEqual([])
+  })
+
+  it("ends no session when the sign-out names another user than the session's", async () => {
+    const { write, effects } = await buildApp()
+
+    const response = await write("POST", "/auth/sign-out", "5")
+
+    expect(response.status).toBe(401)
+    expect((await apiError(response)).code).toBe("unauthorized")
+    expect(effects).toEqual([])
+  })
+
+  it("ends the session when the sign-out names the session's user", async () => {
+    const { write, effects } = await buildApp()
+
+    const response = await write("POST", "/auth/sign-out", "7")
+
+    expect(response.status).toBe(200)
+    expect(effects).toEqual(["session ended"])
   })
 
   it("accepts a write from a page that names the session's user, and from a caller that names nobody", async () => {

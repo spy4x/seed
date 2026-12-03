@@ -2,14 +2,12 @@ import type { Catalog } from "@spy4x/platform/universal/i18n"
 
 export default {
   "TryEntry.label": "Essayer la démo en ligne",
-  "TryEntry.line":
-    "Sans inscription. Vous obtenez un compte invité avec des données d’exemple, effacé chaque nuit.",
   "SiteNav.features": "Fonctionnalités",
   "SiteNav.docs": "Docs",
   "SiteNav.blog": "Blog",
   "SiteNav.compare": "Comparer",
   "SiteNav.pricing": "Tarifs",
-  "SiteNav.hire": "Me confier un projet",
+  "SiteNav.hire": "Pour les fondateurs",
   "SiteNav.hireHint": "(ouvre antonshubin.com)",
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "Aller au contenu",
@@ -29,7 +27,7 @@ export default {
   "SiteFooter.changelog": "Journal des modifications",
   "SiteFooter.status": "Ce qui fonctionne aujourd’hui",
   "SiteFooter.company": "Entreprise",
-  "SiteFooter.hire": "Me confier votre MVP",
+  "SiteFooter.hire": "Pour les fondateurs",
   "SiteFooter.about": "À propos d’Anton",
   "SiteFooter.privacy": "Confidentialité",
   "SiteFooter.terms": "Conditions",
@@ -55,7 +53,7 @@ export default {
     "Le lien est peut-être ancien, ou la page a été déplacée. Voici où la plupart des visiteurs se rendent :",
   "ErrorPage.home": "Retour à l’accueil",
   "ErrorPage.features": "Voir les fonctionnalités",
-  "ErrorPage.hire": "Me confier la création de votre MVP",
+  "ErrorPage.hire": "Me confier votre produit",
   "ErrorPage.report":
     "Si un lien de ce site vous a mené ici, <issues>signalez-le-moi sur GitHub</issues>.",
   "ErrorPage.retry": "Réessayer",
@@ -123,10 +121,6 @@ export default {
   "CtaBand.title": "Voyez-le fonctionner en une minute",
   "CtaBand.lead":
     "La démo, c’est l’application que vous obtenez dès le premier jour. Ouvrez-la sans inscription : votre compte invité démarre avec des données d’exemple.",
-  "Founders.title": "Vous n’êtes pas développeur ? Je construis votre produit sur Seed.",
-  "Founders.text":
-    "Je suis Anton, celui qui développe Seed. Des fondateurs font appel à moi pour faire de leur idée un produit en ligne, où l’on peut s’inscrire et payer. Comme l’inscription, les groupes et les paiements existent déjà, votre budget va à ce qui rend votre produit unique.",
-  "Founders.cta": "Voir comment ça marche et combien ça coûte",
   "Architecture.webApp": "Application web",
   "Architecture.website": "Site web",
   "Architecture.api": "API",
@@ -149,10 +143,7 @@ export default {
     "Comment Seed s’articule : l’application web et le site web appellent l’API, l’API écrit chaque modification et ses événements dans Postgres, et le worker envoie les e-mails et les notifications push à partir de ces événements. Tout tourne sur un seul serveur.",
   "Home.title": "Seed : le starter SaaS gratuit bâti sur les standards du web",
   "Home.description":
-    "Starter SaaS gratuit sous MIT, bâti sur les standards du web : 2FA, groupes, Stripe, temps réel, hors ligne, écrans ouverts depuis l’appareil. Deno, Node, Bun.",
-  "HomeProof.tests":
-    "fichiers de tests dans les applications et les bibliothèques, tous exécutés en CI",
-  "HomeProof.licence": "licence : ni compte, ni paywall",
+    "Seed est un starter SaaS gratuit sous licence MIT : inscription, groupes, paiements, un espace d’administration et une application hors ligne. Pursekin et Ringmaster sont construits dessus.",
   "HomeStatus.signIn":
     "Inscription, connexion, vérification de l’adresse e-mail, réinitialisation du mot de passe, connexion avec Google et GitHub, clés d’accès, codes de connexion par e-mail, 2FA avec une application d’authentification",
   "HomeStatus.guests":
@@ -192,15 +183,17 @@ export default {
     "Oui. La licence MIT le permet, et c’est ainsi que je l’utilise. Votre client n’a besoin d’aucune licence.",
   "HomeFaq.productionQuestion": "Est-il prêt pour la production ?",
   "HomeFaq.productionAnswer":
-    "Les parties listées sous « Fonctionne aujourd’hui » sont testées en CI : chaque pull request lance les tests de connexion, de profil, de notes et de groupes, et la suite complète tourne après chaque merge. Seed est utilisable dès aujourd’hui et continue de grandir ; lisez la liste d’état avant de vous appuyer sur une partie.",
-  "HomeHero.badge": "Tourne sur Deno, Node et Bun",
-  "HomeHero.title": "Les fondations de votre SaaS, déjà construites.",
+    "Oui. J’y fais tourner deux de mes propres produits, Pursekin et Ringmaster, et chaque modification est testée avant et après son intégration. Quelques parties ne sont pas encore construites : <status>voir la liste</status>.",
+  "HomeFaq.buildQuestion": "Je ne suis pas développeur. Pouvez-vous créer mon produit à ma place ?",
+  "HomeFaq.buildAnswer":
+    "Oui. Je construis des produits sur Seed à partir de {price}, avec tout à votre nom. <link>Voir ce que vous obtenez</link>",
+  "HomeHero.title": "Tout ce qu’il faut avant votre première fonctionnalité",
   "HomeHero.lead":
-    "Seed est le starter SaaS gratuit bâti sur les standards du web : connexion et double authentification (2FA), groupes avec rôles, facturation Stripe par membre, temps réel, une application hors ligne et un espace d’administration. Il est sous licence MIT, tourne sur Deno, Node et Bun, et se déploie avec Docker Compose sur un seul serveur Linux que vous louez.",
+    "Seed est le starter SaaS gratuit sur lequel tournent de vrais produits. Inscription, paiements, groupes et espace d’administration fonctionnent déjà : vous ne construisez que ce qui rend votre produit unique.",
+  "HomeHero.founders":
+    "Vous n’êtes pas développeur ? Je construis des produits sur Seed pour les fondateurs. <link>Voir ce que vous obtenez et ce que ça coûte</link>",
+  "HomeHero.stack": "Licence MIT · Deno, Node ou Bun · un serveur avec Docker Compose",
   "HomeHero.github": "Voir sur GitHub",
-  "HomeHero.status":
-    "Seed est utilisable dès aujourd’hui, développé en public : <status>voir ce qui fonctionne</status>.",
-  "HomeHero.quickStart": "Démarrage rapide",
   "HomeHero.demoTitle": "Seed en une minute, de git clone au panneau d’administration",
   "HomeHero.demoCaption":
     "Démo d’une minute avec sous-titres et musique : cloner, lancer, écrire une note, ouvrir le panneau d’administration.",
@@ -209,77 +202,60 @@ export default {
   "HomeFeatures.billingAlt":
     "Le forfait d’un groupe d’exemple dans l’application de démo, aux prix d’exemple de la démo : forfait Pro avec sa date de renouvellement, 36,00 € par mois, pour 4 membres à 9,00 € chacun, propriétaire compris.",
   "HomeFeatures.eyebrow": "Ce que vous obtenez",
-  "HomeFeatures.title": "Tout ce qui précède votre première fonctionnalité",
+  "HomeFeatures.title": "Ce qui fonctionne déjà",
   "HomeFeatures.lead":
     "Chaque partie ci-dessous fonctionne aujourd’hui et est testée en CI. La connexion avec Google et GitHub et la facturation Stripe demandent vos propres clés : elles sont donc désactivées dans la démo.",
-  "HomeFeatures.signInTitle": "La connexion, c’est réglé",
+  "HomeFeatures.signInTitle": "Inscription et connexion",
   "HomeFeatures.signInLink": "Comment fonctionne la connexion",
   "HomeFeatures.signInAlt":
     "La page de sécurité d’un profil : le mot de passe, un bouton Ajouter une clé d’accès, la double authentification activée, et le haut de la liste des appareils connectés.",
   "HomeFeatures.signInText":
-    "Adresse e-mail et mot de passe avec codes de vérification, réinitialisation du mot de passe, connexion avec Google et GitHub, clés d’accès, codes de connexion par e-mail, comptes invités et 2FA avec une application d’authentification. Des sessions que vous pouvez voir et fermer.",
-  "HomeFeatures.billingTitle": "Facturation par membre",
+    "Vos utilisateurs s’inscrivent avec une adresse e-mail, Google, GitHub ou une clé d’accès. Ils peuvent ajouter une deuxième étape avec une application d’authentification et déconnecter n’importe quel appareil.",
+  "HomeFeatures.billingTitle": "Paiements",
   "HomeFeatures.billingLink": "Comment fonctionne la facturation",
   "HomeFeatures.billingText":
-    "Abonnements Stripe par groupe : un forfait Gratuit avec des limites, un forfait payant par membre, des périodes d’essai, un délai de grâce quand une carte est refusée. Le propriétaire confirme le prix avant chaque invitation.",
-  "HomeFeatures.realtimeTitle": "Temps réel et hors ligne",
+    "Chaque groupe paie par membre via Stripe, avec un forfait Gratuit, des périodes d’essai et un délai supplémentaire quand une carte est refusée. Le propriétaire voit le nouveau prix avant d’inviter qui que ce soit.",
+  "HomeFeatures.realtimeTitle": "En direct, même hors ligne",
   "HomeFeatures.realtimeLink": "Comment fonctionnent le temps réel et le hors-ligne",
   "HomeFeatures.realtimeText":
-    "Les modifications arrivent dans chaque onglet ouvert via WebSocket. L’application s’installe, s’ouvre sans réseau, met les écritures en file d’attente et signale un conflit au lieu d’écraser le travail de quelqu’un.",
-  "HomeFeatures.groupsTitle": "Des groupes dès le premier jour",
+    "Une modification apparaît aussitôt sur chaque écran ouvert. L’application s’installe sur un téléphone ou un ordinateur, s’ouvre sans internet et envoie vos modifications dès que la connexion revient.",
+  "HomeFeatures.groupsTitle": "Groupes avec rôles",
   "HomeFeatures.groupsLink": "Comment fonctionnent les groupes",
   "HomeFeatures.groupsAlt":
     "Les membres d’un groupe, chacun avec son rôle, un bouton pour inviter des personnes, et le menu d’un membre ouvert : Nommer lecteur, Nommer administrateur, Retirer du groupe.",
   "HomeFeatures.groupsText":
-    "Chaque compte reçoit un groupe à l’inscription. Invitez des personnes, attribuez-leur un rôle de lecteur à propriétaire, transférez la propriété et restaurez un groupe supprimé pendant 30 jours. Chaque groupe a une vue d’ensemble de ses chiffres clés.",
-  "HomeFeatures.adminTitle": "Un espace d’administration",
+    "Chaque compte commence avec un groupe. Invitez des personnes, donnez à chacune un rôle, de lecteur à propriétaire, et restaurez un groupe supprimé dans les 30 jours.",
+  "HomeFeatures.adminTitle": "Espace d’administration",
   "HomeFeatures.adminLink": "Visiter le panneau d’administration",
   "HomeFeatures.adminText":
-    "Les opérateurs retrouvent une personne, gèrent les groupes, remboursent un paiement et vérifient l’état du système. Il tourne sur son propre hôte ; les actions risquées demandent confirmation, et chaque action est journalisée.",
-  "HomeFeatures.websiteTitle": "Un site web public",
+    "Retrouvez n’importe quelle personne, voyez ce qui s’est passé sur son compte, remboursez un paiement ou bloquez-la. Les actions risquées demandent confirmation, et chaque action est journalisée.",
+  "HomeFeatures.websiteTitle": "Site web public",
   "HomeFeatures.websiteLink": "Ce que contient le site web",
   "HomeFeatures.websiteText":
-    "Ce site : rendu côté serveur, fonctionnel sans JavaScript, en neuf langues, avec des tarifs tirés de votre catalogue de forfaits, des pages légales et une newsletter à double confirmation.",
+    "Ce site en est l’exemple : une page d’accueil, des tarifs, des pages légales et une newsletter, en neuf langues.",
   "HomeFeatures.all": "Toutes les fonctionnalités, avec captures d’écran et état",
-  "HomeSpeed.eyebrow": "Rapide d’emblée",
-  "HomeSpeed.title": "Pas d’écran de chargement entre deux clics",
-  "HomeSpeed.text":
-    "La plupart des applications web redemandent au serveur après chaque clic, et vous attendez. Une fois une application Seed ouverte, un écran déjà visité s’ouvre tout de suite à partir de la copie sur votre appareil, et la recherche et les filtres de la liste des notes répondent pendant que vous tapez. La copie la plus récente du serveur remplace celle de l’appareil un instant plus tard, en arrière-plan.",
-  "HomeSpeed.demo": "Essayez : cliquez dans la démo",
-  "HomeSpeed.how": "Comment ça marche",
-  "HomeServer.eyebrow": "Tourne sur un seul serveur que vous louez",
-  "HomeServer.title": "Un serveur, un <code>docker compose</code>, aucune facture surprise.",
   "HomeServer.text":
     "Seed tourne sur n’importe quel serveur Linux que vous louez. Compose démarre l’API, le worker, l’application web, Postgres, Valkey et Traefik avec des certificats automatiques. Les métriques et les logs partent vers VictoriaMetrics et VictoriaLogs, avec Grafana par-dessus, et un conteneur de sauvegarde enregistre chaque jour une copie chiffrée de la base de données. Plusieurs produits peuvent partager un même serveur. Rien n’est facturé à la requête : un pic de trafic ne vous coûte rien de plus.",
   "HomeServer.skip":
     "Seed n’est pas fait pour vous si vous voulez des fonctions serverless ou Vercel : il est conçu pour un serveur que vous contrôlez.",
-  "HomeQuickStart.title": "En local en quatre commandes",
-  "HomeQuickStart.needs":
-    "Il vous faut Docker et Deno 2 ; la CLI GitHub est facultative. Sous Node ou Bun, <readme>le README</readme> installe Deno pour vous et donne les mêmes commandes avec npm ou bun.",
-  "HomeQuickStart.text":
-    "<init>init</init> copie le fichier d’environnement et génère tous les secrets ainsi que les clés de notifications push web ; <dev>dev</dev> démarre Traefik et tout le reste. Ouvrez ensuite <url>http://app.localhost</url>. Le <readme>README</readme> liste tous les paramètres et explique comment déployer.",
   "HomeQuickStart.agent": "Ou demandez à votre agent IA : <prompt></prompt>.",
   "HomeQuickStart.terminal": "Terminal",
   "HomeQuickStart.guide": "Lire le guide pas à pas",
   "HomeStatus.eyebrow": "Un état des lieux honnête",
   "HomeStatus.title": "Où en est le projet aujourd’hui",
   "HomeStatus.lead":
-    "Seed est utilisable dès aujourd’hui, développé en public. Voici exactement ce qui fonctionne et ce qui ne fonctionne pas encore.",
+    "Je développe Seed seul et j’y fais tourner deux de mes propres produits. Voici ce qui fonctionne, entièrement testé en CI, et ce qui n’est pas encore construit.",
   "HomeStatus.works": "Fonctionne aujourd’hui",
   "HomeStatus.notBuilt": "Pas encore développé",
   "HomeStatus.follow": "Suivre l’avancement sur GitHub",
   "HomeWho.eyebrow": "Qui développe Seed",
   "HomeWho.title": "Développé par un ingénieur, pour de vrais projets clients",
   "HomeWho.text":
-    "Je suis Anton Shubin, ingénieur full-stack senior et tech lead, freelance depuis 2013. Seed, ce sont les fondations que je reconstruisais sans cesse pour mes clients, réunies dans un seul dépôt. Je l’utilise pour des MVP payants : quand quelque chose casse, c’est corrigé. S’il manque quelque chose pour votre produit, ouvrez une issue ou écrivez-moi.",
-  "HomeWho.offer": "Mon offre MVP sur antonshubin.com",
+    "Je suis Anton Shubin, ingénieur full-stack senior et tech lead, freelance depuis 2013 via ma société NeatSoft à Singapour. Seed, ce sont les fondations que je reconstruisais sans cesse pour mes clients, enfin réunies au même endroit. J’y fais tourner mes propres produits : quand quelque chose casse, je le répare.",
+  "HomeWho.build": "Confiez-moi la création de votre produit",
   "HomeWho.about": "À propos de moi",
   "HomeWho.upwork": "Profil Upwork",
   "HomeWho.issues": "Issues GitHub",
-  "HomeNewsletter.title": "Recevez un e-mail court quand {site} a du nouveau",
-  "HomeNewsletter.lead":
-    "Ce qui est sorti, ce qui a cassé, ce que j’ai appris en le construisant. Aucun autre e-mail, et un désabonnement en un clic.",
-  "HomeNewsletter.hint": "Vous confirmerez d’abord par e-mail.",
   "HomeFaq.eyebrow": "Questions",
   "HomeFaq.title": "Avant de commencer",
   "Pricing.title": "Tarifs de Seed : un starter SaaS gratuit sous licence MIT",
@@ -321,7 +297,7 @@ export default {
   "PricingWays.runAction": "Lire le guide de déploiement",
   "PricingWays.runText":
     "Seed tourne sur un serveur Linux que vous louez ; plusieurs produits peuvent le partager. Stripe, un fournisseur d’e-mail et la connexion avec Google ou GitHub sont facultatifs, et chacun vous facture directement.",
-  "PricingWays.hireTitle": "Me confier la création de votre MVP sur Seed",
+  "PricingWays.hireTitle": "Me confier la création de votre produit sur Seed",
   "PricingWays.hirePrice": "À partir de {price}",
   "PricingWays.hireUnit": "un produit en ligne en {weeks} minimum",
   "PricingWays.hireAction": "Voir comment ça marche",
@@ -334,6 +310,98 @@ export default {
     "many": "{count} semaines",
     "other": "{count} semaines",
   },
+  "Hire.seedFree": "Seed reste gratuit et sous licence MIT, que vous fassiez appel à moi ou non.",
+  "ForFounders.title": "Votre produit, construit sur Seed",
+  "ForFounders.description":
+    "Anton Shubin développe votre produit web sur Seed, où l’inscription, les paiements, les groupes et un espace d’administration fonctionnent déjà. À partir de {price}, une première version en {weeks} minimum.",
+  "ForFounders.crumb": "Pour les fondateurs",
+  "ForFounders.eyebrow": "Pour les fondateurs",
+  "ForFounders.heading": "Votre produit, construit sur des briques qui fonctionnent déjà",
+  "ForFounders.lead":
+    "Je suis Anton. Je construis votre produit sur Seed : l’inscription, les paiements et l’espace d’administration fonctionnent dès le premier jour. Votre budget va à ce qui n’existe que dans votre produit.",
+  "ForFounders.price": "À partir de {price} · une première version en {weeks} minimum",
+  "ForFounders.book": "Réserver un appel gratuit de 30 minutes",
+  "ForFounders.byline": "Anton Shubin · freelance depuis 2013 · NeatSoft, Singapour",
+  "ForFounders.getsTitle": "Ce que vos clients obtiennent, et ce que vous obtenez",
+  "ForFounders.getSignUp":
+    "<b>Vos clients s’inscrivent en une minute :</b> par e-mail, avec Google, ou avec l’empreinte digitale ou la reconnaissance faciale de leur téléphone.",
+  "ForFounders.getPay":
+    "<b>Ils vous paient :</b> des forfaits mensuels via Stripe, le service de paiement qu’utilisent la plupart des entreprises en ligne. L’argent arrive sur votre propre compte Stripe.",
+  "ForFounders.getTeams":
+    "<b>Ils travaillent ensemble en groupes :</b> ils invitent des collègues, et chacun reçoit un rôle, comme lecteur ou administrateur.",
+  "ForFounders.getPhone":
+    "<b>Sur leur téléphone :</b> le produit fonctionne dans le navigateur de n’importe quel téléphone, s’installe comme une application et s’ouvre sans connexion internet.",
+  "ForFounders.getLanguages": "<b>Dans leur langue :</b> neuf langues sont prêtes : {languages}.",
+  "ForFounders.getAdmin":
+    "<b>Vous le pilotez depuis un espace d’administration :</b> retrouvez n’importe quel client, voyez ce qui s’est passé sur son compte, remboursez un paiement ou bloquez quelqu’un.",
+  "ForFounders.priceTitle": "À partir de {price}",
+  "ForFounders.priceText":
+    "Cela couvre une première version typique : l’inscription, les paiements, un espace d’administration et votre produit en ligne sur un serveur à votre nom. Le prix dit « à partir de » parce qu’il dépend de ce dont votre produit a besoin. Vous recevez un devis adapté à votre projet avant tout début de travail, et si du travail en plus apparaît, nous fixons son prix ensemble avant que je m’y mette.",
+  "ForFounders.session":
+    "Trop tôt pour lancer le développement ? Une session stratégique de 60 minutes coûte {session}.",
+  "ForFounders.offer": "L’offre complète, sur antonshubin.com",
+  "ForFounders.promisesTitle": "Ce que je vous promets",
+  "ForFounders.promiseRefund":
+    "<b>Remboursement dans les cinq premiers jours :</b> si, dans les cinq premiers jours, vous sentez que ça ne fonctionne pas, dites-le-moi et je vous rembourse ce que vous avez payé.",
+  "ForFounders.promiseMilestone":
+    "<b>Une première étape courte :</b> nous commençons par une ou deux semaines de travail. Si l’un de nous veut s’arrêter à la fin de cette étape, nous arrêtons, et vous gardez tout ce qui a été construit jusque-là.",
+  "ForFounders.promiseOwned":
+    "<b>À vous dès le premier jour :</b> le code, les comptes, les serveurs et les clés sont à votre nom.",
+  "ForFounders.promiseFixes":
+    "<b>Corrections de bugs gratuites pendant 30 jours :</b> si vous trouvez un bug dans ce que j’ai livré, je le corrige gratuitement.",
+  "ForFounders.howTitle": "Pour commencer",
+  "ForFounders.step1Title": "Réservez un appel gratuit de 30 minutes",
+  "ForFounders.step1Text":
+    "Racontez-moi votre idée. Je vous dis franchement si Seed convient, et à peu près combien ça coûte.",
+  "ForFounders.step2Title": "Recevez un devis pour votre projet",
+  "ForFounders.step2Text": "Un court plan écrit, en mots simples, avec le prix et la date.",
+  "ForFounders.step3Title": "Commencez par la première étape",
+  "ForFounders.step3Text":
+    "Une ou deux semaines de travail ; ensuite, chaque semaine, vous voyez un logiciel qui fonctionne.",
+  "ForFounders.whoTitle": "Qui le construit",
+  "ForFounders.whoText":
+    "Je suis Anton Shubin, freelance depuis 2013. Mon entreprise, NeatSoft PTE LTD à Singapour, signe le contrat et envoie les factures. Des agents IA écrivent la plus grande partie du code en suivant mes règles, une revue séparée vérifie chaque modification avant qu’elle soit intégrée, et je relis le travail chaque semaine. Quelle que soit la façon dont le code a été écrit, je réponds du résultat.",
+  "ForFounders.about": "À propos de moi",
+  "ForFounders.faqTitle": "Questions",
+  "ForFounders.techQuestion": "Dois-je comprendre la technique ?",
+  "ForFounders.techAnswer":
+    "Non. J’explique chaque décision en mots simples, avec ce qu’elle coûte et ce qu’elle implique, et c’est vous qui choisissez.",
+  "ForFounders.realQuestion": "Puis-je d’abord voir quelque chose de concret ?",
+  "ForFounders.realAnswer":
+    "Oui. <demo>Essayez la démo en ligne</demo> sans créer de compte, ou ouvrez <pursekin>la démo de Pursekin</pursekin>, une application de suivi des finances construite sur Seed.",
+  "ForFounders.handoverQuestion": "Un autre développeur pourra-t-il reprendre plus tard ?",
+  "ForFounders.handoverAnswer":
+    "Oui. Le code, les réglages et les étapes de déploiement sont documentés et à votre nom : n’importe quel développeur peut reprendre le projet.",
+  "ForFounders.runningQuestion": "Combien coûte le fonctionnement après le lancement ?",
+  "ForFounders.runningAnswer":
+    "Le serveur, au prix de votre hébergeur, plus les frais de Stripe sur chaque paiement et un service d’e-mail si vous en avez besoin. Seed lui-même est gratuit.",
+  "ForFounders.endTitle": "Racontez-moi votre idée",
+  "ForFounders.endText":
+    "Un appel gratuit de 30 minutes. Si Seed n’est pas le bon choix, je vous le dirai.",
+  "BuiltOnSeed.eyebrow": "Ils tournent sur Seed",
+  "BuiltOnSeed.title": "Deux de mes propres produits sont construits dessus",
+  "BuiltOnSeed.pursekin":
+    "Une application de suivi des finances pour une personne ou une famille, même avec plusieurs devises à la fois. Sa démo est ouverte, et l’inscription se fait sur invitation pour l’instant.",
+  "BuiltOnSeed.pursekinDemo": "Ouvrir la démo de Pursekin",
+  "BuiltOnSeed.ringmaster":
+    "Il fait travailler mes agents de code IA sur des issues GitHub, avec une revue avant que chaque modification soit intégrée. Je l’utilise tous les jours, et il n’accepte pas encore de nouveaux utilisateurs.",
+  "BuiltOnSeed.ringmasterLink": "À propos de Ringmaster",
+  "BuiltOnSeed.status": "Ce qui fonctionne aujourd’hui et ce qui n’est pas encore construit",
+  "TwoPaths.title": "Deux façons de commencer",
+  "TwoPaths.selfTitle": "Construisez-le vous-même",
+  "TwoPaths.selfText": "Gratuit sous licence MIT, avec toutes les fonctionnalités.",
+  "TwoPaths.tests": {
+    "one": "{count} fichier de test, lancé en CI",
+    "many": "{count} fichiers de test, tous lancés en CI",
+    "other": "{count} fichiers de test, tous lancés en CI",
+  },
+  "TwoPaths.hireTitle": "Confiez-le-moi",
+  "TwoPaths.hirePrice":
+    "Votre produit sur Seed, à partir de {price}. Une première version en {weeks} minimum.",
+  "TwoPaths.hireOwned": "Le code, les comptes et les serveurs à votre nom dès le premier jour",
+  "TwoPaths.hireRefund": "Remboursement dans les cinq premiers jours si ça ne fonctionne pas",
+  "TwoPaths.hireFixes": "Bugs corrigés gratuitement pendant 30 jours",
+  "TwoPaths.hireAction": "Voir ce que vous obtenez",
   "DemoPlans.eyebrow": "La facturation, en action",
   "DemoPlans.title": "Les forfaits de la démo : un exemple de la facturation que vous obtenez",
   "DemoPlans.noticeTitle": "Ce ne sont pas les prix de Seed",
@@ -1496,4 +1564,19 @@ export default {
   "CatalogItem.care": "Entretien",
   "CatalogItem.inStock": "{choice} : en stock",
   "CatalogItem.soldOut": "{choice} : épuisé",
+  "SiteIndex.pages": "Pages",
+  "SiteIndex.sections": "Sections",
+  "SiteIndex.in": "dans {page}",
+  "SiteSearchCommand.signUp": "Créer un compte",
+  "SiteSearchCommand.star": "Mettre une étoile sur GitHub",
+  "SiteSearchCommand.docs": "Lire la documentation",
+  "SiteSearchCommand.theme": "Changer de thème",
+  "SearchPage.title": "Recherche",
+  "SearchPage.description":
+    "Cherchez sur le site de {site} : pages, fonctionnalités, tarifs et comparatif.",
+  "SearchPage.label": "Rechercher sur le site",
+  "SearchPage.submit": "Rechercher",
+  "SearchPage.prompt": "Tapez ce que vous cherchez, par exemple « tarifs » ou « Stripe ».",
+  "SearchPage.results": "Résultats pour « {query} »",
+  "SearchPage.none": "Rien sur ce site ne correspond à « {query} ». Ceci peut vous aider :",
 } satisfies Catalog

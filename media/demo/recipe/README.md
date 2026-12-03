@@ -20,7 +20,7 @@ A recording writes `captions.vtt` anew, with each caption timed from the moment 
 
 1. Docker with Compose, Deno, `git`, `ttyd`, and `ffmpeg` with libvpx-vp9, libx264, libopus,
    libwebp and drawtext.
-2. Chromium of the pinned Playwright (`deno run -A npm:playwright@1.57.0 install chromium`).
+2. Chromium of the pinned Playwright (`deno task e2e:browser`).
 3. Ports 80 and 443 free, or held by a container named `traefik` (Seed's own proxy, which
    `deno task dev` reuses). No container named `my-product-*`.
 4. Passwordless `sudo -n`, to delete the stack's database files, which Postgres and Valkey write as

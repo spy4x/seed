@@ -1,11 +1,5 @@
 import type postgres from "postgres"
-import {
-  effectivePlanId,
-  entitlementsOf,
-  type LimitKey,
-  type Plan,
-  UNLIMITED,
-} from "@domain/billing"
+import { entitlementsOf, groupPlanId, type LimitKey, type Plan, UNLIMITED } from "@domain/billing"
 import {
   IMPORT_EVENTS,
   IMPORT_SAMPLE_ROWS,
@@ -282,6 +276,6 @@ async function allowancesOf(
   setup: ImportJobSetup,
 ): Promise<Readonly<Record<LimitKey, number | null>>> {
   if (!setup.billingEnabled) return UNLIMITED.limits
-  const plan = effectivePlanId(await billing.get(groupId), new Date(), setup.graceDays, setup.plans)
+  const plan = await groupPlanId(billing, groupId, new Date(), setup.graceDays, setup.plans)
   return entitlementsOf(plan, true, setup.plans).limits
 }

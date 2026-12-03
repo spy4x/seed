@@ -1564,6 +1564,7 @@ export default {
     "other": "Waiting for Telegram… The code works once, for {count} minutes.",
   },
   "ProfileView.codeMissing": "Enter the code from your authenticator app",
+  "ProfileView.nameInvalid": "Use 1 to {max} characters on one line, with no hidden characters.",
   "ProfileView.telegramLinked": "Telegram linked",
   "ProfileView.telegramLinkedBody": "Your notifications come to Telegram now.",
   "ProfileView.switched": "Signed in to your account",
@@ -1849,6 +1850,7 @@ export default {
   "Tags.actions": "Actions for {name}",
   "Tags.editTag": "Edit tag",
   "Tags.deleteTag": "Delete tag",
+  "Tags.deleting": "Deleting…",
   "Tags.deleteTitle": 'Delete tag "{name}"?',
   "Tags.cancel": "Cancel",
   "TagToasts.deletedTitle": "Tag deleted",
@@ -2000,6 +2002,10 @@ export default {
   "AuthScreen.invitedSignIn": "Sign in to see the invitation and join.",
   "AuthScreen.invitedSignUp":
     "Create an account to see the invitation and join. Already have one? Sign in instead.",
+  "AuthScreen.inviteOnlyTitle": "You need an invitation",
+  "AuthScreen.inviteOnly":
+    "Sign-up is by invitation on this server. Ask a member to send you an invitation link.",
+  "AuthScreen.signIn": "Sign in",
   "AuthScreen.loginOrUsername": "Email or username",
   "AuthScreen.email": "Email",
   "AuthScreen.signInTitle": "Welcome back",

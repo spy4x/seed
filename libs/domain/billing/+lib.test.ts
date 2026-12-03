@@ -33,6 +33,7 @@ import {
   providerPageUrl,
   readGroupBilling,
   readPlanRefusal,
+  type StoredGift,
   type StoredSubscription,
   toGroupBilling as toGroupBillingOf,
   toPlanRefusal,
@@ -611,5 +612,76 @@ describe("billing domain", () => {
       expect(entitlementsOf(FREE_PLAN_ID, true, nothing()).limits.maxNotes).toBe(0)
       expect(entitlementsOf("gone", true, nothing()).limits.maxNotes).toBe(0)
     })
+  })
+})
+
+describe("a gift of a paid plan", () => {
+  const gift = (changes: Partial<StoredGift> = {}): StoredGift => ({
+    planId: PRO_PLAN_ID,
+    endsAt: ENDS_AT,
+    endedAt: null,
+    ...changes,
+  })
+  const planOf = (stored: StoredSubscription | null, given: StoredGift | null, now = NOW) =>
+    effectivePlanIdOf(stored, now, DEFAULT_GRACE_DAYS, TEST_PLANS, given)
+
+  it("leaves a group with no subscription and no gift on the free plan", () => {
+    expect(planOf(null, null)).toBe(FREE_PLAN_ID)
+  })
+
+  it("gives a group with no subscription the gift's plan when the gift has no end", () => {
+    expect(planOf(null, gift({ endsAt: null }), at(365 * DAY))).toBe(PRO_PLAN_ID)
+  })
+
+  it("gives the gift's plan until the moment before its end date", () => {
+    expect(planOf(null, gift(), at(-1))).toBe(PRO_PLAN_ID)
+  })
+
+  it("gives the free plan from the gift's end date on, with no job run", () => {
+    expect(planOf(null, gift(), at(0))).toBe(FREE_PLAN_ID)
+    expect(planOf(null, gift(), at(DAY))).toBe(FREE_PLAN_ID)
+  })
+
+  it("gives the free plan once an operator ended the gift, its end date still ahead", () => {
+    expect(planOf(null, gift({ endedAt: NOW }), at(-DAY))).toBe(FREE_PLAN_ID)
+    expect(planOf(null, gift({ endsAt: null, endedAt: NOW }))).toBe(FREE_PLAN_ID)
+  })
+
+  it("leaves an active subscription's plan as it is when there is no gift", () => {
+    expect(planOf(subscription(BillingStatus.Active), null)).toBe(PRO_PLAN_ID)
+  })
+
+  it("gives a group whose subscription ended the gift's plan while the gift lasts", () => {
+    for (const status of [BillingStatus.Canceled, BillingStatus.Incomplete, BillingStatus.Paused]) {
+      expect(planOf(subscription(status), gift(), at(-1))).toBe(PRO_PLAN_ID)
+    }
+    expect(planOf(cancelled(), gift({ endsAt: null }), at(DAY))).toBe(PRO_PLAN_ID)
+  })
+
+  it("falls back to the subscription's rule when the gift's plan left the catalog", () => {
+    const retired = gift({ planId: "retired", endsAt: null })
+
+    expect(planOf(null, retired)).toBe(FREE_PLAN_ID)
+    expect(planOf(subscription(BillingStatus.Active), retired)).toBe(PRO_PLAN_ID)
+  })
+
+  it("shows every member the gift's plan on the billing read, and the free plan with billing off", () => {
+    const read = (enabled: boolean) =>
+      toGroupBillingOf(
+        null,
+        GroupRole.VIEWER,
+        enabled,
+        false,
+        at(-1),
+        DEFAULT_GRACE_DAYS,
+        1,
+        false,
+        TEST_PLANS,
+        gift(),
+      )
+
+    expect(read(true).planId).toBe(PRO_PLAN_ID)
+    expect(read(true).subscribed).toBe(false)
+    expect(read(false).planId).toBe(FREE_PLAN_ID)
   })
 })

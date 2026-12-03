@@ -152,9 +152,12 @@ Signing up uses the invitation up, as accepting it does: the new person joins it
 one-use invitation admits one account only. An invitation that is used up, revoked or expired, or
 whose group is full, makes no account and answers `SIGN_UP_CLOSED`.
 
-Until [#913](https://github.com/spy4x/seed/issues/913) ships, the sign-up screens send no
-invitation. So for now `invite` closes sign-up to everyone; only the operator command line makes
-accounts.
+Compose passes the same value to the SPA as `SPA_SIGN_UP`, so you set it once. With `invite` the
+sign-in page drops "Create an account" and says sign-up is by invitation, and the sign-up page
+shows that line and the way to sign in instead of a form. A signed-out person who opens an
+invitation link lands on the sign-up page with the invitation in `next`: there the form and the
+provider buttons stay, and every way of signing up sends the invitation's token. The new account
+then opens the app with the invitation's group selected.
 
 Any value other than `open` or `invite` stops the API at start-up with a message naming `SIGN_UP`.
 

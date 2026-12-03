@@ -153,7 +153,7 @@ export default {
   "Reason.NAME_MISMATCH": "That's not the group's name. Type it exactly as shown.",
   "Reason.NAME_TAKEN": "Another channel already uses this name.",
   "Reason.NEWSLETTER_OFF": "The newsletter is off, so this can't be emailed.",
-  "Reason.NOTE_FULL": "This note has as many files as it can hold. Remove one first.",
+  "Reason.RECORD_FULL": "This item has as many files as it can hold. Remove one first.",
   "Reason.NOTE_NOT_FOUND": "This note no longer exists.",
   "Reason.NOTHING_TO_MOVE": "There's nothing to move.",
   "Reason.NOTIFICATION_NOT_FOUND": "This notification no longer exists.",
@@ -215,6 +215,9 @@ export default {
   "Reason.UTM_SOURCE_TAKEN": "Another channel already uses this source tag.",
   "Reason.USER_NOT_ACTIVE": "This account isn't active.",
   "Reason.VERSION_CONFLICT": "Someone else changed this. Reload to see their changes.",
+  "Reason.VIDEO_NOT_DRAFT":
+    "This video is approved or published. Upload a new cut to change its text.",
+  "Reason.VIDEO_NOT_FOUND": "This post has no video of this kind yet. Upload one first.",
   "Reason.expired": "This link has expired.",
   "Reason.invalid": "This link isn't valid.",
   "Reason.limited": "Too many tries. Wait a while and try again.",

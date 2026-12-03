@@ -334,7 +334,8 @@ async function recordFlow(browser: Browser, dir: string): Promise<Recording> {
     await typeLike(page, pointer, page.locator("[data-e2e=profile-last-name]"), DEMO.lastName, h)
     await page.waitForTimeout(400)
     await clickLike(page, pointer, page.locator("[data-e2e=profile-save]"), h)
-    await page.locator("[data-e2e=profile-saved]").getByText("Profile saved", { exact: true }).waitFor()
+    await page.locator("[data-e2e=profile-saved]").getByText("Profile saved", { exact: true })
+      .waitFor()
     await page.waitForTimeout(1800)
   } finally {
     await context.close()

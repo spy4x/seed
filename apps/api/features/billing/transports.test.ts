@@ -73,6 +73,7 @@ function stack(
     enabled = true,
     now = NOW,
     trialRequiresCard = true,
+    promotionCodes = false,
     members = 1,
     handedOver = false,
     trialGroup = null,
@@ -90,6 +91,7 @@ function stack(
     enabled?: boolean
     now?: Date
     trialRequiresCard?: boolean
+    promotionCodes?: boolean
   } = {},
 ) {
   const recorder: Recorder = { checkouts: [], portals: [] }
@@ -115,6 +117,7 @@ function stack(
       customerOf: () => Promise.resolve(customer),
       membersOf: () => Promise.resolve(members),
       handedOver: () => Promise.resolve(handedOver),
+      giftOf: () => Promise.resolve(null),
     },
     groups,
     provider: enabled ? fakeProvider(recorder) : null,
@@ -122,6 +125,7 @@ function stack(
     log: () => {},
     graceDays: 7,
     trialRequiresCard,
+    promotionCodes,
     now: () => now,
     plans,
   }
@@ -305,6 +309,23 @@ describe("billing over REST", () => {
       trialDays: 14,
       trialWithoutPaymentMethod: true,
     })
+  })
+
+  it("lets checkout take a promotion code only when the setup turns them on", async () => {
+    const trial = stack({ promotionCodes: true })
+    const returning = stack({ promotionCodes: true, customer: "cus_1" })
+    const off = stack()
+
+    await trial.call(OWNER, "POST", "/checkout", { planId: "pro" })
+    await returning.call(OWNER, "POST", "/checkout", { planId: "pro" })
+    await off.call(OWNER, "POST", "/checkout", { planId: "pro" })
+
+    expect(trial.recorder.checkouts[0]).toMatchObject({ trialDays: 14, allowPromotionCodes: true })
+    expect(returning.recorder.checkouts[0]).toMatchObject({
+      customerId: "cus_1",
+      allowPromotionCodes: true,
+    })
+    expect(off.recorder.checkouts[0]).not.toHaveProperty("allowPromotionCodes")
   })
 
   it("tells the owner, and no one else, that the trial ends soon", async () => {

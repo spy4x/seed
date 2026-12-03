@@ -48,8 +48,12 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [The public demo](demo.md): the demo server, its sample data and nightly wipe, and what a
   database change updates.
 - [Background jobs](jobs.md): add a job, queue a run, repeat it, and what happens when it fails.
+- [The self-improving review](self-improving.md): a daily agent reads the product's scrubbed
+  signals and files issues that would improve it.
 - [Telegram bot](telegram.md): BotFather, the webhook, linking a chat, and adding a product's
   commands.
+- [The weekly digest](weekly-digest.md): the opt-in weekly e-mail of what others changed in a
+  person's groups, its schedule and its one-click unsubscribe.
 - [Offline in the SPA](offline.md): turn the offline layer or the WebSocket module off, or remove
   them.
 - [The Android app](android.md): build it, make it the product's own and publish it on Google
@@ -87,8 +91,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [The website's server](website-server.md): the small server layer the public website runs on,
   `@spy4x/preact-server`, which replaced Fresh.
 - [The app shell](offline-app-shell.md): how the service worker starts the app with no network.
-- [Note attachments and profile pictures](attachments-and-pictures.md): files kept on a note, and a
-  person's picture in place of their initials.
+- [Attachments and profile pictures](attachments-and-pictures.md): files kept on a note or any
+  record, and a person's picture in place of their initials.
 - [One large group](large-group.md): how one group behaves from a thousand notes to a million.
 
 ## Reference
@@ -109,6 +113,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 
 - [Stack](stack.md)
 - [Principles](principles.md)
+- [Built for agents, readable by people](ai-first.md): what makes a product easy for an AI agent
+  to read, change, debug and run, how Seed measures up, and the rules and checks that keep it.
 - [Runtime policy](runtime-policy.md)
 - [Decisions](decisions/): [ADR 001](decisions/001-deno-platform-template.md),
   [ADR 002](decisions/002-realtime-transport-and-sync.md),

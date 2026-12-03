@@ -15,6 +15,7 @@ import {
   AggregateFiles,
   CatalogEnv,
   DeployVisual,
+  OneServer,
   OutboxDiagram,
 } from "./components/features-visuals.tsx"
 import { FeatureLoop } from "./components/feature-loop.tsx"
@@ -31,8 +32,7 @@ import { REPOSITORY_URL } from "./site.tsx"
 import type { Site } from "./use-site.tsx"
 
 /**
- * The Quality section's lead, with the browser test suites counted when the site was built
- * (`repo-facts.ts`). Without a build nothing was counted, and the lead names no number.
+ * The Quality section's lead, with the browser suites counted at build (`repo-facts.ts`), or none.
  */
 function qualityLead(t: Site["t"]): string {
   return BROWSER_SUITE_COUNT === undefined
@@ -149,7 +149,7 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
             <span key="catalog">
               {rich(`FeatureBilling.catalog`, {
                 pricing: (text) => (
-                  <a href={href(`/pricing`)} class="text-primary underline">{text}</a>
+                  <a href={href(`/features#demo-plans`)} class="text-primary underline">{text}</a>
                 ),
               })}
             </span>,
@@ -250,6 +250,7 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
             t.t(`FeatureFast.fact4`),
           ],
           code: { label: t.t(`FeatureFast.code`), href: source(`docs/offline-data.md`) },
+          visual: <FeatureLoop loop="speed" />,
         },
         {
           id: `offline`,
@@ -404,6 +405,7 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
           ],
           code: { label: t.t(`FeatureDeploy.code`), href: source(`infra/compose/`) },
           visual: <DeployVisual />,
+          below: <OneServer />,
         },
         {
           id: `website`,

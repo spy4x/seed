@@ -462,6 +462,17 @@ describe("the group overview", () => {
     }
   })
 
+  it("marks the page ready only once the group and the stored layout are known", async () => {
+    await mount(READY, { layoutLoading: true })
+    expect(find("[data-e2e=overview]").getAttribute("data-layout")).toBe("loading")
+    await act(() => render(null, root!))
+    await mount(READY, { layoutLoading: false, group: null })
+    expect(find("[data-e2e=overview]").getAttribute("data-layout")).toBe("loading")
+    await act(() => render(null, root!))
+    await mount(READY, { layoutLoading: false })
+    expect(find("[data-e2e=overview]").getAttribute("data-layout")).toBe("ready")
+  })
+
   it("resets the layout and copies the link from More actions", async () => {
     const seen = await mount()
 

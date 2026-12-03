@@ -1601,11 +1601,12 @@ Deno.test("a password key that holds no password does not count as a way in", as
       .toEqual([["password", false], ["google", true]])
 
     // The key stays, without a password anybody could sign in with. Its proven address goes too:
-    // a proven address is a way in through a sign-in link (seed#406), which is not this case.
-    await sql`UPDATE auth_keys SET secret = NULL WHERE user_id = ${ownerId} AND method = 'password'`
-    const password = (await app.db.authStore.listKeys(ownerId))
-      .find((key) => key.method === "password")!
-    expect(await app.db.authStore.releaseKeyEmail!(ownerId, password.id)).toBe(true)
+    // a proven address is a way in through a sign-in link (seed#406), which is not this case. The
+    // store refuses to release the address of a key named by it, so the row is changed directly.
+    await sql`
+      UPDATE auth_keys SET secret = NULL, email = NULL, proven_at = NULL
+      WHERE user_id = ${ownerId} AND method = 'password'
+    `
 
     const { methods } = await methodsOf(withGoogle)
     expect(methods.map((method) => [method.kind, method.canUnlink])).toEqual([["google", false]])

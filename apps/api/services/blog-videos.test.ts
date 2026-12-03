@@ -31,6 +31,7 @@ interface Options {
   failComplete?: boolean
   failUpsert?: Error
   failReplace?: Error
+  videos?: PostVideo[]
 }
 
 /** The service over an in-memory table and a store that records every call. */
@@ -38,6 +39,7 @@ function setup(options: Options = {}) {
   const posts = new Set(options.posts ?? [POST_ID])
   const uploads = new Map<string, PostVideoUpload>()
   const upserts: PostVideoCompleted[] = []
+  const texts: unknown[] = []
   const audits: unknown[][] = []
   const store: string[] = []
   const errors: string[] = []
@@ -65,6 +67,20 @@ function setup(options: Options = {}) {
       if (options.failUpsert) return Promise.reject(options.failUpsert)
       upserts.push(video)
       return Promise.resolve({ id: `v`, status: PostVideoStatus.DRAFT } as PostVideo)
+    },
+    findPostIdBySlug: (slug: string) =>
+      Promise.resolve(slug === `weekly-1` && posts.has(POST_ID) ? POST_ID : null),
+    listVideos: () => Promise.resolve(options.videos ?? []),
+    listUploads: (postId: string, tokenId: string) =>
+      Promise.resolve(
+        [...uploads.values()].filter((u) => u.postId === postId && u.tokenId === tokenId),
+      ),
+    writeDraftText: (_postId: string, kind: PostVideoKind, text: unknown) => {
+      const video = options.videos?.find((v) => v.kind === kind)
+      if (!video) return Promise.resolve(null)
+      if (video.status !== PostVideoStatus.DRAFT) return Promise.resolve({ notDraft: true })
+      texts.push(text)
+      return Promise.resolve(video)
     },
   }
   const blogUploadTokens = {
@@ -111,7 +127,7 @@ function setup(options: Options = {}) {
     files,
     logError: (message) => errors.push(message),
   })
-  return { videos, uploads, upserts, audits, store, errors }
+  return { videos, uploads, upserts, audits, store, errors, texts }
 }
 
 /** The code `run` rejects with, or `ok`. */
@@ -351,5 +367,54 @@ describe(`aborting an upload`, () => {
 
     expect(store.at(-1)).toBe(`abort upload-1`)
     expect(uploads.size).toBe(0)
+  })
+})
+
+describe(`what video:send reads and writes`, () => {
+  const draft = { kind: PostVideoKind.VIDEO, status: PostVideoStatus.DRAFT } as PostVideo
+  const TEXT = { title: `A title`, description: `Text`, chapters: [{ start: 0, title: `Intro` }] }
+
+  it(`finds the post by slug with its cuts and only the uploads the asking token started`, async () => {
+    const { videos } = setup({ videos: [draft] })
+    const started = await videos.start(VIDEO, START)
+    await videos.start({ ...VIDEO, kind: PostVideoKind.SHORT, tokenId: OTHER_TOKEN }, START)
+
+    expect(await videos.sendState(`weekly-1`, TOKEN_ID)).toEqual({
+      postId: POST_ID,
+      videos: [draft],
+      uploads: [{
+        kind: PostVideoKind.VIDEO,
+        uploadId: started.uploadId,
+        contentType: `video/mp4`,
+        size: SIZE,
+      }],
+    })
+  })
+
+  it(`answers POST_NOT_FOUND for a slug no post has`, async () => {
+    const { videos } = setup()
+    expect(await outcome(() => videos.sendState(`no-such-post`, TOKEN_ID))).toBe(`POST_NOT_FOUND`)
+  })
+
+  it(`writes the title, description and chapters to a draft cut`, async () => {
+    const { videos, texts } = setup({ videos: [draft] })
+    expect(await videos.writeDraftText(VIDEO, TEXT)).toEqual({ video: draft })
+    expect(texts).toEqual([TEXT])
+  })
+
+  it(`refuses the text of an approved cut, of a kind the post has no cut of, and of a wrong shape`, async () => {
+    const approved = { ...draft, status: PostVideoStatus.APPROVED }
+    const { videos, texts } = setup({ videos: [approved] })
+
+    expect(await outcome(() => videos.writeDraftText(VIDEO, TEXT))).toBe(`VIDEO_NOT_DRAFT`)
+    expect(
+      await outcome(() => videos.writeDraftText({ ...VIDEO, kind: PostVideoKind.SHORT }, TEXT)),
+    )
+      .toBe(`VIDEO_NOT_FOUND`)
+    expect(await outcome(() => videos.writeDraftText(VIDEO, { ...TEXT, title: `` })))
+      .toBe(`INVALID_REQUEST`)
+    expect(await outcome(() => videos.writeDraftText(VIDEO, { ...TEXT, status: 2 })))
+      .toBe(`INVALID_REQUEST`)
+    expect(texts).toEqual([])
   })
 })

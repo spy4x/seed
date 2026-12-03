@@ -13,6 +13,15 @@ own.
   in groups. They never hear the name Seed; the product they use carries its own name.
 - **The operator**: the founder or support person of that product, in the admin panel, answering
   "who is this person, what happened, and what can I do about it".
+- **The founder who wants it built** (Seed's own site only): someone with an idea and a budget who
+  does not code, sent by a link in one of Anton's proposals. `/for-founders` is their page: what
+  their customers get, the price, the promises, the products already running on Seed and one
+  button to book a call. Every word on it is plain enough for someone who has never written code.
+
+Seed's own website speaks to three visitors at once: the developer who wants a starter, the
+founder who wants a product built, and the client checking Anton's work before hiring him. Its
+pages say what a visitor gets in plain words first; the technical terms come after, in one small
+line on the home page and in full on `/features`, `/compare` and the docs.
 
 ## Its job
 

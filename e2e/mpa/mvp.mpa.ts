@@ -27,17 +27,17 @@ test("the old /mvp address answers a permanent redirect to the hire page", async
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false })
 
-  test("a founder on the pricing page reaches the hire page from the build card", async ({ page }) => {
+  test("a founder on the pricing page reaches the founders page from the build card", async ({ page }) => {
     await page.goto("/pricing")
 
-    await expect(page.locator("[data-e2e=pricing-mvp]")).toHaveAttribute("href", HIRE_PAGE)
+    await expect(page.locator("[data-e2e=pricing-mvp]")).toHaveAttribute("href", "/for-founders")
   })
 
-  test("a founder on a missing page still finds the hire page", async ({ page }) => {
+  test("a founder on a missing page still finds the founders page", async ({ page }) => {
     await page.goto("/no-such-page")
 
-    await expect(page.getByRole("link", { name: "Hire me to build your MVP" }))
-      .toHaveAttribute("href", HIRE_PAGE)
+    await expect(page.getByRole("link", { name: "Have me build your product" }))
+      .toHaveAttribute("href", "/for-founders")
   })
 
   test("/pricing fits a 375 px phone without sideways scrolling", async ({ page }) => {

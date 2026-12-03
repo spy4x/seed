@@ -84,12 +84,68 @@ export function demoSavings(t: Translator<string>, catalog: readonly Plan[] = PL
 }
 
 /**
- * The demo app's plans as an example of the billing Seed ships, kept apart from Seed's own prices.
- * Each plan's button is a form that posts to `/pricing` in the page's language, which opens the
- * demo as a guest account, so it works without JavaScript.
+ * The plans under their heading: the note that they are an example, the saving sentences, the
+ * table and the line on where a plan is changed. Each plan's button is a form that posts to
+ * `/pricing` in the page's language, which opens the demo as a guest account, so it works without
+ * JavaScript. The plan names sit at `planHeading`.
+ */
+function DemoPlansTable({ planHeading }: { planHeading: 3 | 5 }): JSX.Element {
+  const { t, href, rich } = useSite()
+  return (
+    <>
+      <Notice title={t.t(`DemoPlans.noticeTitle`)}>{rich(`DemoPlans.notice`, { code })}</Notice>
+      {demoSavings(t).map((sentence) => <p key={sentence} data-e2e="pricing-saving">{sentence}</p>)}
+      {/* The table draws its own forms: `/analytics.js` counts a submit inside this wrapper. */}
+      <div data-analytics-submit="pricing-plan" data-analytics-field="planId">
+        <PricingTable
+          plans={demoPlans(t)}
+          action={href(`/pricing`)}
+          headingLevel={planHeading}
+          labels={{
+            choose: t.t(`DemoPlans.choose`),
+            // The name starts with the visible text, so speech input ("click Try in the demo")
+            // finds the button, and the plan tells the buttons apart.
+            chooseName: (name) => t.t(`DemoPlans.chooseName`, { name }),
+            highlighted: t.t(`DemoPlans.recommended`),
+          }}
+        />
+      </div>
+      <p class="text-sm text-muted">{t.t(`DemoPlans.start`)}</p>
+    </>
+  )
+}
+
+/**
+ * The demo app's plans as an example of the billing Seed ships, under the billing section of
+ * `/features` (`#demo-plans`), so Seed's own `/pricing` names no price but Seed's.
+ */
+export function FeatureDemoPlans(): JSX.Element {
+  const { t } = useSite()
+  return (
+    <div
+      id="demo-plans"
+      class="flex scroll-mt-16 flex-col gap-6 border-t border-subtle pt-8"
+      data-e2e="demo-plans"
+    >
+      <div class="flex flex-col gap-2">
+        <p class="font-mono text-sm font-medium text-primary">{t.t(`DemoPlans.eyebrow`)}</p>
+        <h4 class="text-lg font-semibold tracking-tight text-balance lg:text-xl">
+          {t.t(`DemoPlans.title`)}
+        </h4>
+      </div>
+      <DemoPlansTable planHeading={5} />
+    </div>
+  )
+}
+
+/**
+ * The plans as a band of their own, for a product's `/pricing`: Seed's own site draws
+ * `FeatureDemoPlans` on `/features` instead, and a product built on Seed puts
+ * `<PricingDemoPlans />` back on its pricing page to sell its own plans
+ * (docs/start-a-product.md, "Your own plans on /pricing").
  */
 export function PricingDemoPlans(): JSX.Element {
-  const { t, href, rich } = useSite()
+  const { t } = useSite()
   return (
     <Band tone="alt" id="demo-plans" labelledBy="demo-plans-title">
       <div class="flex flex-col gap-8">
@@ -98,25 +154,7 @@ export function PricingDemoPlans(): JSX.Element {
           eyebrow={t.t(`DemoPlans.eyebrow`)}
           title={t.t(`DemoPlans.title`)}
         />
-        <Notice title={t.t(`DemoPlans.noticeTitle`)}>{rich(`DemoPlans.notice`, { code })}</Notice>
-        {demoSavings(t).map((sentence) => <p key={sentence} data-e2e="pricing-saving">{sentence}
-        </p>)}
-        {/* The table draws its own forms: `/analytics.js` counts a submit inside this wrapper. */}
-        <div data-analytics-submit="pricing-plan" data-analytics-field="planId">
-          <PricingTable
-            plans={demoPlans(t)}
-            action={href(`/pricing`)}
-            headingLevel={3}
-            labels={{
-              choose: t.t(`DemoPlans.choose`),
-              // The name starts with the visible text, so speech input ("click Try in the demo")
-              // finds the button, and the plan tells the buttons apart.
-              chooseName: (name) => t.t(`DemoPlans.chooseName`, { name }),
-              highlighted: t.t(`DemoPlans.recommended`),
-            }}
-          />
-        </div>
-        <p class="text-sm text-muted">{t.t(`DemoPlans.start`)}</p>
+        <DemoPlansTable planHeading={3} />
       </div>
     </Band>
   )

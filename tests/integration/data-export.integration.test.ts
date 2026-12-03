@@ -187,11 +187,12 @@ Deno.test("data export: lists the files the person attached, never another perso
     `
 
     const files = unzip(await buildDataExport(sql, editor, new Date()))
-    const rows = JSON.parse(files[`data.json`]).sections.note_attachments
+    const rows = JSON.parse(files[`data.json`]).sections.attachments
 
     expect(rows).toEqual([expect.objectContaining({
       id: mine,
-      noteId: shared,
+      kind: `note`,
+      recordId: shared,
       groupId,
       name: `scan.pdf`,
       contentType: `application/pdf`,
@@ -200,8 +201,9 @@ Deno.test("data export: lists the files the person attached, never another perso
     const text = Object.values(files).join(`\n`)
     expect(text).not.toContain(`owner.png`)
     expect(text).not.toContain(`attachments/${mine}`)
-    expect(files[`note_attachments.csv`].split(`\r\n`)[0]).toBe(
-      `\uFEFFid,noteId,groupId,name,contentType,sizeBytes,createdAt`,
+    expect(text).not.toContain(`Owner's note`)
+    expect(files[`attachments.csv`].split(`\r\n`)[0]).toBe(
+      `\uFEFFid,kind,recordId,groupId,name,contentType,sizeBytes,createdAt`,
     )
   })
 })
@@ -280,6 +282,32 @@ Deno.test("data export: lists the person's linked Telegram account and when it w
     expect(data.sign_in_methods.map((row: { method: string }) => row.method)).toEqual([`password`])
     expect(files[`telegram.csv`].split(`\r\n`)[0]).toBe(`﻿telegramUserId,linkedAt`)
     expect(Object.values(files).join(`\n`)).not.toContain(`900000002`)
+  })
+})
+
+Deno.test("data export: holds the person's weekly digest setting, and no one else's", async () => {
+  await withSchema(async (sql) => {
+    const { editor, owner } = await team(sql)
+    await sql`
+      INSERT INTO weekly_digests (user_id, id, weekday, hour, time_zone, next_at, window_from,
+        created_at, updated_at)
+      VALUES
+        (${editor}, ${uuidV7()}, 1, 9, 'Europe/Berlin', '2027-03-22T08:00:00Z',
+          '2027-03-17T10:00:00Z', '2027-03-17T10:00:00Z', '2027-03-17T10:00:00Z'),
+        (${owner}, ${uuidV7()}, 5, 18, 'Asia/Tokyo', '2027-03-19T09:00:00Z', now(), now(), now())
+    `
+
+    const data = JSON.parse(unzip(await buildDataExport(sql, editor, new Date()))[`data.json`])
+
+    expect(data.sections.weekly_digest).toEqual([{
+      weekday: 1,
+      hour: 9,
+      timeZone: `Europe/Berlin`,
+      nextAt: `2027-03-22T08:00:00.000Z`,
+      lastSentAt: null,
+      createdAt: `2027-03-17T10:00:00.000Z`,
+      updatedAt: `2027-03-17T10:00:00.000Z`,
+    }])
   })
 })
 
@@ -439,7 +467,7 @@ Deno.test("data export: with the notes off, the build job writes the person's ta
 
     const files = await exportThroughRegistry(sql, editor, NOTES_OFF)
 
-    const left = [`notes`, `note_attachments`]
+    const left = [`notes`, `attachments`]
     const kept = DATA_EXPORT_SECTIONS.filter((section) => !left.includes(section.name))
     expect(Object.keys(files).sort()).toEqual(
       [`README.txt`, `data.json`, ...kept.map((section) => `${section.name}.csv`)].sort(),

@@ -106,7 +106,9 @@ function app(userId: number | null = STARTER, kind = noteImportKind) {
         Promise.resolve(groupId === GROUP_ID && id === IMPORT_ID ? stored : null),
       listForUser: (_groupId, user) => Promise.resolve(user === STARTER ? [stored] : []),
       read: (kind) => readRows(kind, FILE, READ_CONTEXT),
-      review: () => Promise.reject(new Error(`the notes kind has no review`)),
+      // A check reviews through the repository; here no row's title is taken.
+      review: (_kind, values) =>
+        Promise.resolve(values.map(() => ({ skip: null, suggestions: {} }))),
       requestRead: (_groupId, _id, _actor, raw) => {
         writes.push(`read again ${JSON.stringify(raw)}`)
         return Promise.resolve({ ...stored, status: ImportStatus.READING })
@@ -306,7 +308,10 @@ describe("checking and saving", () => {
       withErrors: 1,
       rows: [{ row: 2 }],
     })
-    expect(body).not.toHaveProperty(`reviews`)
+    // The notes kind's review answers each valid row with its cells, numbered as in the file.
+    expect(body.reviews).toEqual([
+      { row: 1, cells: [`First`, `One`], skip: null, suggestions: {}, overridable: false },
+    ])
     expect(writes).toEqual([])
   })
 

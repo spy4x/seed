@@ -2,18 +2,16 @@ import type { Catalog } from "@spy4x/platform/universal/i18n"
 
 export default {
   "TryEntry.label": "ライブデモを試す",
-  "TryEntry.line":
-    "登録は不要です。サンプルデータ入りのゲストアカウントで使えて、データは毎晩リセットされます。",
   "SiteNav.features": "機能",
   "SiteNav.docs": "ドキュメント",
   "SiteNav.blog": "ブログ",
   "SiteNav.compare": "比較",
   "SiteNav.pricing": "料金",
-  "SiteNav.hire": "開発を依頼",
+  "SiteNav.hire": "創業者の方へ",
   "SiteNav.hireHint": "（antonshubin.comが開きます）",
   "SiteNav.github": "GitHub",
   "SiteFrame.skip": "本文へスキップ",
-  "SiteFrame.tryDemo": "デモを試す",
+  "SiteFrame.tryDemo": "ライブデモを試す",
   "SiteFooter.pitch": "SaaSの土台を、MITライセンスのオープンソースで。",
   "SiteFooter.builtBy": "<author>{name}</author>が公開しながら開発しています。MITライセンス。",
   "SiteFooter.contact": "お問い合わせ",
@@ -29,7 +27,7 @@ export default {
   "SiteFooter.changelog": "変更履歴",
   "SiteFooter.status": "現在の対応状況",
   "SiteFooter.company": "運営",
-  "SiteFooter.hire": "MVP開発を依頼する",
+  "SiteFooter.hire": "創業者の方へ",
   "SiteFooter.about": "Antonについて",
   "SiteFooter.privacy": "プライバシー",
   "SiteFooter.terms": "利用規約",
@@ -56,7 +54,7 @@ export default {
     "リンクが古いか、ページが移動した可能性があります。よく見られているページはこちらです：",
   "ErrorPage.home": "ホームに戻る",
   "ErrorPage.features": "機能を見る",
-  "ErrorPage.hire": "MVP開発を依頼する",
+  "ErrorPage.hire": "プロダクトの開発を依頼する",
   "ErrorPage.report":
     "このサイト内のリンクからここに来た場合は、<issues>GitHubで教えてください</issues>。",
   "ErrorPage.retry": "もう一度試す",
@@ -124,10 +122,6 @@ export default {
   "CtaBand.title": "1分で動くところを見てみましょう",
   "CtaBand.lead":
     "デモは、初日から手に入るアプリそのものです。登録なしで開けて、ゲストアカウントには最初からサンプルデータが入っています。",
-  "Founders.title": "開発者でなくても大丈夫。Seedであなたのプロダクトを作ります。",
-  "Founders.text":
-    "Seedを作っているAntonです。創業者の方から依頼を受け、アイデアを、人が登録して支払いもできる本番のプロダクトに仕上げています。登録、グループ、決済はすでにそろっているので、予算はあなたのプロダクトならではの部分に使えます。",
-  "Founders.cta": "進め方と費用を見る",
   "Architecture.webApp": "Webアプリ",
   "Architecture.website": "Webサイト",
   "Architecture.api": "API",
@@ -150,9 +144,7 @@ export default {
     "Seedの構成：WebアプリとWebサイトがAPIを呼び出し、APIはすべての変更とそのイベントをPostgresに書き込み、ワーカーがそのイベントからメールとプッシュ通知を送ります。すべてが1台のサーバーで動きます。",
   "Home.title": "Seed：Web標準で作られた無料のSaaSスターター",
   "Home.description":
-    "Web標準で作られた、無料でMITライセンスのSaaSスターター。2段階認証、グループ、Stripe課金、リアルタイム、オフライン、デバイスから開く画面。Deno・Node・Bunで動作します。",
-  "HomeProof.tests": "アプリとライブラリのテストファイル数。すべてCIで実行",
-  "HomeProof.licence": "ライセンス：アカウント不要、ペイウォールなし",
+    "Seedは無料でMITライセンスのSaaSスターターです。新規登録、グループ、決済、管理画面、オフラインでも使えるアプリがそろっています。PursekinとRingmasterもSeedで作られています。",
   "HomeStatus.signIn":
     "新規登録、ログイン、メールアドレス確認、パスワード再設定、GoogleとGitHubでのログイン、パスキー、メールのログインコード、認証アプリによる2段階認証",
   "HomeStatus.guests":
@@ -189,15 +181,17 @@ export default {
     "はい。MITライセンスで認められていますし、私自身もそうして使っています。クライアント側で別途ライセンスを用意する必要はありません。",
   "HomeFaq.productionQuestion": "本番環境で使えますか？",
   "HomeFaq.productionAnswer":
-    "「現在の対応状況」に載っている部分はCIでテストされています。すべてのプルリクエストでログイン、プロフィール、メモ、グループのテストが走り、マージのたびに全テストが実行されます。Seedは今すぐ使えて、今も成長中です。各部分を本番で頼る前に、対応状況の一覧を確認してください。",
-  "HomeHero.badge": "Deno・Node・Bunで動作",
-  "HomeHero.title": "SaaSの土台は、もうできています。",
+    "はい。私自身の2つのプロダクト、PursekinとRingmasterをSeedで動かしています。すべての変更は、取り込む前と後にテストしています。まだできていない部分もいくつかあります：<status>一覧を見る</status>。",
+  "HomeFaq.buildQuestion": "開発者ではありません。代わりに作ってもらえますか？",
+  "HomeFaq.buildAnswer":
+    "はい。Seedを使ったプロダクト開発を{price}からお引き受けします。すべてあなたの名義です。<link>含まれる内容を見る</link>",
+  "HomeHero.title": "最初の機能を作る前に必要なものは、すべてそろっています",
   "HomeHero.lead":
-    "Seedは、Web標準で作られた無料のSaaSスターターです。ログインと2段階認証（2FA）、ロール付きグループ、メンバー単位のStripe課金、リアルタイム更新、オフラインアプリ、管理画面がそろっています。MITライセンスで、Deno・Node・Bunのどれでも動き、Docker Composeで借りたLinuxサーバー1台にデプロイできます。",
+    "Seedは、実際のプロダクトが動いている無料のSaaSスターターです。新規登録、決済、グループ、管理画面はもう動くので、作るのはあなたのプロダクトならではの部分だけです。",
+  "HomeHero.founders":
+    "開発者でなくても大丈夫です。創業者の方のために、私がSeedでプロダクトを作ります。<link>内容と料金を見る</link>",
+  "HomeHero.stack": "MITライセンス・Deno、Node、Bunに対応・Docker Composeでサーバー1台",
   "HomeHero.github": "GitHubで見る",
-  "HomeHero.status":
-    "Seedは今すぐ使えて、公開しながら開発中です。<status>対応状況を見る</status>。",
-  "HomeHero.quickStart": "クイックスタート",
   "HomeHero.demoTitle": "1分でわかるSeed：git cloneから管理画面まで",
   "HomeHero.demoCaption":
     "字幕と音楽付きの1分デモ：クローンして起動し、メモを書き、管理画面を開きます。",
@@ -206,77 +200,60 @@ export default {
   "HomeFeatures.billingAlt":
     "デモアプリのサンプルグループのプラン（デモ用の価格例）。更新日の入ったProプランで、月額€36.00、オーナーを含む4人のメンバー×各€9.00。",
   "HomeFeatures.eyebrow": "含まれるもの",
-  "HomeFeatures.title": "最初の機能を作る前に必要なものを、すべて",
+  "HomeFeatures.title": "すでに動いているもの",
   "HomeFeatures.lead":
     "以下の各機能はすでに動作し、CIでテストされています。GoogleとGitHubでのログイン、Stripe課金には自分のキーが必要なため、デモではオフになっています。",
-  "HomeFeatures.signInTitle": "ログインは完成済み",
+  "HomeFeatures.signInTitle": "新規登録とログイン",
   "HomeFeatures.signInLink": "ログインのしくみ",
   "HomeFeatures.signInAlt":
     "プロフィールのセキュリティページ。パスワード、「パスキーを追加」ボタン、オンになった2段階認証、ログイン中のデバイス一覧の上部が見えます。",
   "HomeFeatures.signInText":
-    "確認コード付きのメールアドレスとパスワード、パスワード再設定、GoogleとGitHubでのログイン、パスキー、メールで届くログインコード、ゲストアカウント、認証アプリによる2段階認証。セッションは一覧で確認でき、終了もできます。",
-  "HomeFeatures.billingTitle": "メンバー単位の課金",
+    "メールアドレス、Google、GitHub、パスキーで登録できます。認証アプリでもう1段階の確認を加えたり、どのデバイスでもログアウトさせたりできます。",
+  "HomeFeatures.billingTitle": "決済",
   "HomeFeatures.billingLink": "課金のしくみ",
   "HomeFeatures.billingText":
-    "グループごとのStripeサブスクリプション。制限付きの無料プラン、メンバー単位の有料プラン、無料トライアル、カード決済が失敗したときの猶予期間。オーナーは招待のたびに料金を確認します。",
-  "HomeFeatures.realtimeTitle": "リアルタイムとオフライン",
+    "各グループは、Stripeを通じてメンバーの人数分を支払います。無料プランと無料トライアルがあり、カード決済が失敗したときは猶予期間もあります。オーナーは人を招待する前に、新しい料金を確認できます。",
+  "HomeFeatures.realtimeTitle": "すぐに反映、オフラインでも",
   "HomeFeatures.realtimeLink": "リアルタイムとオフラインのしくみ",
   "HomeFeatures.realtimeText":
-    "変更はWebSocketで、開いているすべてのタブに届きます。アプリはインストールでき、ネットワークなしでも開け、書き込みをキューにためます。誰かの作業を上書きする代わりに、競合として表示します。",
-  "HomeFeatures.groupsTitle": "最初からグループ対応",
+    "変更は、開いているすべての画面にすぐ表示されます。アプリはスマートフォンやパソコンにインストールでき、インターネットがなくても開けて、接続が戻ると変更を送ります。",
+  "HomeFeatures.groupsTitle": "ロール付きのグループ",
   "HomeFeatures.groupsLink": "グループのしくみ",
   "HomeFeatures.groupsAlt":
     "グループのメンバー一覧。各メンバーのロール、招待ボタンがあり、1人のメンバーのメニュー（「閲覧者にする」「管理者にする」「グループから外す」）が開いています。",
   "HomeFeatures.groupsText":
-    "すべてのアカウントに、登録時にグループが1つ作られます。メンバーを招待し、閲覧者からオーナーまでのロールを割り当て、オーナー権限を譲渡でき、削除したグループも30日以内なら復元できます。各グループには主要な数値をまとめた概要画面があります。",
+    "どのアカウントも、グループ1つから始まります。人を招待して、閲覧者からオーナーまでのロールを一人ひとりに割り当てられます。削除したグループも30日以内なら復元できます。",
   "HomeFeatures.adminTitle": "管理画面",
   "HomeFeatures.adminLink": "管理画面のツアーを見る",
   "HomeFeatures.adminText":
-    "オペレーターはユーザーを検索し、グループを管理し、返金し、システムの状態を確認できます。管理画面は専用のホストで動き、リスクのある操作は事前に確認を求め、すべての操作が記録されます。",
+    "どのユーザーでも探し出して、そのアカウントで何があったかを確認し、返金やブロックができます。リスクのある操作は実行前に確認を求め、すべての操作が記録されます。",
   "HomeFeatures.websiteTitle": "公開用Webサイト",
   "HomeFeatures.websiteLink": "Webサイトに含まれるもの",
   "HomeFeatures.websiteText":
-    "このサイトのことです。サーバーでレンダリングされ、JavaScriptがオフでも動き、9言語に対応。プランカタログから作られる料金ページ、法務ページ、ダブルオプトインのニュースレターも備えています。",
+    "このサイトがその例です。トップページ、料金ページ、法務ページ、ニュースレターを9言語でそろえています。",
   "HomeFeatures.all": "すべての機能（スクリーンショットと対応状況付き）",
-  "HomeSpeed.eyebrow": "最初から速い",
-  "HomeSpeed.title": "クリックごとのローディング表示はありません",
-  "HomeSpeed.text":
-    "多くのWebアプリはクリックのたびにサーバーへ問い合わせ直すので、そのたびに待たされます。Seedのアプリは一度開いてしまえば、すでに見た画面はデバイス上のコピーからすぐに開き、メモ一覧の検索と絞り込みは入力するそばから結果が出ます。サーバーの最新の内容は、少し後にバックグラウンドでデバイスのコピーと置き換わります。",
-  "HomeSpeed.demo": "デモを触って試す",
-  "HomeSpeed.how": "仕組みを見る",
-  "HomeServer.eyebrow": "借りたサーバー1台で動く",
-  "HomeServer.title": "サーバー1台、<code>docker compose</code>ひとつ。想定外の請求なし。",
   "HomeServer.text":
     "Seedは、借りたLinuxサーバーならどこでも動きます。ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。複数のプロダクトで1台のサーバーを共有することもできます。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
   "HomeServer.skip":
     "サーバーレス関数やVercelを使いたいなら、Seedは向いていません。自分で管理するサーバー向けに作られています。",
-  "HomeQuickStart.title": "4つのコマンドでローカル起動",
-  "HomeQuickStart.needs":
-    "必要なのはDockerとDeno 2です。GitHub CLIは任意です。NodeやBunを使う場合は、<readme>README</readme>の手順でDenoが自動でインストールされ、同じコマンドをnpmやbunで実行できます。",
-  "HomeQuickStart.text":
-    "<init>init</init>がenvファイルをコピーし、すべてのシークレットとWebプッシュ用の鍵を生成します。<dev>dev</dev>でTraefikをはじめすべてが起動します。あとは<url>http://app.localhost</url>を開くだけです。すべての設定項目とデプロイ方法は<readme>README</readme>にまとめています。",
   "HomeQuickStart.agent": "AIエージェントに頼むこともできます：<prompt></prompt>。",
   "HomeQuickStart.terminal": "ターミナル",
   "HomeQuickStart.guide": "手順ガイドを読む",
   "HomeStatus.eyebrow": "正直な現状",
   "HomeStatus.title": "今どこまでできているか",
   "HomeStatus.lead":
-    "Seedは今すぐ使えて、公開しながら開発中です。何が動いていて、何がまだなのかを正確にお伝えします。",
+    "Seedは私1人で作っていて、私自身の2つのプロダクトもSeedで動いています。動いているもの（すべてCIでテスト済み）と、まだできていないものはこちらです。",
   "HomeStatus.works": "現在使えるもの",
   "HomeStatus.notBuilt": "まだないもの",
   "HomeStatus.follow": "GitHubで進捗を追う",
   "HomeWho.eyebrow": "Seedを作っている人",
   "HomeWho.title": "実際の受託開発のために、エンジニア1人が作っています",
   "HomeWho.text":
-    "Anton Shubinです。シニアフルスタックエンジニア兼テックリードとして、2013年からフリーランスで活動しています。Seedは、クライアントのために何度も作り直してきた土台を1つのリポジトリにまとめたものです。有償のMVP開発で実際に使っているので、壊れればすぐに直します。あなたのプロダクトに足りないものがあれば、issueを立てるか、私に連絡してください。",
-  "HomeWho.offer": "antonshubin.comのMVP開発プラン",
+    "Anton Shubinです。シニアフルスタックエンジニア兼テックリードとして、2013年からシンガポールの自分の会社NeatSoftを通じてフリーランスで活動しています。Seedは、クライアントのために何度も作り直してきた土台を1か所にまとめたものです。自分のプロダクトもSeedで動かしているので、何かが壊れれば私が直します。",
+  "HomeWho.build": "プロダクト開発を私に依頼する",
   "HomeWho.about": "自己紹介",
   "HomeWho.upwork": "Upworkのプロフィール",
   "HomeWho.issues": "GitHubのissue",
-  "HomeNewsletter.title": "{site}の最新情報を短いメールで受け取る",
-  "HomeNewsletter.lead":
-    "リリースした機能、壊れたもの、開発で学んだこと。それ以外のメールは送らず、購読解除もワンクリックです。",
-  "HomeNewsletter.hint": "最初にメールで確認していただきます。",
   "HomeFaq.eyebrow": "よくある質問",
   "HomeFaq.title": "始める前に",
   "Pricing.title": "Seedの料金：無料でMITライセンスのSaaSスターター",
@@ -296,7 +273,7 @@ export default {
     "いいえ。MITライセンスが求めるのは、コードに著作権表示とライセンス表示を残しておくことだけです。",
   "PricingFaq.mvpQuestion": "{price}という金額の根拠は？",
   "PricingFaq.mvpAnswer":
-    "一般的なMVP（新規登録、決済、API、管理画面、デプロイ）の開始価格です。実際の見積もりは機能によって変わり、作業を始める前に確定します。",
+    "一般的なMVP（新規登録、決済、API、管理画面、デプロイ）の開始価格です。見積もりは必要な機能によって変わり、作業を始める前に確定します。",
   "PricingFaq.mvpLink": "MVP開発の進め方",
   "PricingHero.eyebrow": "料金",
   "PricingHero.title": "Seedは無料です。運用にかかる費用はこちら。",
@@ -317,7 +294,7 @@ export default {
   "PricingWays.runAction": "デプロイガイドを読む",
   "PricingWays.runText":
     "Seedは借りたLinuxサーバー1台で動き、複数のプロダクトで共有できます。Stripe、メール配信サービス、GoogleやGitHubでのログインは任意で、それぞれの料金は各サービスから直接請求されます。",
-  "PricingWays.hireTitle": "SeedでMVPを作ってもらう",
+  "PricingWays.hireTitle": "Seedでプロダクトを作ってもらう",
   "PricingWays.hirePrice": "{price}から",
   "PricingWays.hireUnit": "{weeks}で本番公開",
   "PricingWays.hireAction": "進め方を見る",
@@ -328,6 +305,94 @@ export default {
   "Hire.weeks": {
     "other": "{count}週間",
   },
+  "Hire.seedFree": "私に依頼してもしなくても、Seedは無料のまま、MITライセンスのままです。",
+  "ForFounders.title": "Seedで作る、あなたのプロダクト",
+  "ForFounders.description":
+    "Anton Shubinが、登録、決済、グループ、管理画面がすでに動いているSeedの上に、あなたのWebプロダクトを作ります。料金は{price}から、最初のバージョンは{weeks}からです。",
+  "ForFounders.crumb": "創業者の方へ",
+  "ForFounders.eyebrow": "創業者の方へ",
+  "ForFounders.heading": "すでに動く部品の上に、あなたのプロダクトを",
+  "ForFounders.lead":
+    "Antonです。Seedの上にプロダクトを作るので、登録、決済、管理画面は初日から動きます。予算は、あなたのプロダクトにしかない部分に使えます。",
+  "ForFounders.price": "{price}から・最初のバージョンは{weeks}から",
+  "ForFounders.book": "30分の無料通話を予約する",
+  "ForFounders.byline": "Anton Shubin・2013年からフリーランス・NeatSoft（シンガポール）",
+  "ForFounders.getsTitle": "お客様が手にするもの、あなたが手にするもの",
+  "ForFounders.getSignUp":
+    "<b>1分で登録できます：</b>メールアドレス、Google、またはスマートフォンの指紋認証や顔認証で登録できます。",
+  "ForFounders.getPay":
+    "<b>お客様があなたに支払います：</b>多くのオンラインビジネスが使う決済サービスStripeで、月額プランを提供します。お金はあなた自身のStripeアカウントに入ります。",
+  "ForFounders.getTeams":
+    "<b>グループで一緒に使えます：</b>同僚を招待でき、一人ひとりに閲覧者や管理者などのロールを割り当てられます。",
+  "ForFounders.getPhone":
+    "<b>スマートフォンでも：</b>どのスマートフォンのブラウザでも動き、アプリのようにインストールでき、インターネットがなくても開けます。",
+  "ForFounders.getLanguages": "<b>お客様の言語で：</b>9つの言語に対応済みです：{languages}。",
+  "ForFounders.getAdmin":
+    "<b>あなたは管理画面から運営します：</b>どのお客様でも探せて、そのアカウントで何があったかを確認し、返金やブロックもできます。",
+  "ForFounders.priceTitle": "{price}から",
+  "ForFounders.priceText":
+    "これは一般的な最初のバージョンの料金です。登録、決済、管理画面がそろい、あなた名義のサーバーでプロダクトが公開されます。「から」とあるのは、プロダクトに必要なものによって変わるからです。作業を始める前に、範囲に合わせた見積もりをお出しします。途中で新しい作業が出てきたら、作る前にその料金を一緒に決めます。",
+  "ForFounders.session":
+    "まだ開発に進む段階ではありませんか？60分の戦略セッションは{session}です。",
+  "ForFounders.offer": "サービスの詳細はantonshubin.comで",
+  "ForFounders.promisesTitle": "私のお約束",
+  "ForFounders.promiseRefund":
+    "<b>最初の5日間は返金できます：</b>最初の5日間で「うまくいかない」と感じたら、そう伝えてください。お支払いいただいた金額を返金します。",
+  "ForFounders.promiseMilestone":
+    "<b>最初のマイルストーンは小さく：</b>まずは1〜2週間の作業から始めます。終わった時点でどちらかがやめたいと思えば、そこでやめます。それまでに作ったものはすべてあなたのものです。",
+  "ForFounders.promiseOwned":
+    "<b>初日からあなたのもの：</b>コード、アカウント、サーバー、キーはすべてあなたの名義です。",
+  "ForFounders.promiseFixes":
+    "<b>30日間の無料バグ修正：</b>私が納品したものにバグが見つかったら、無料で直します。",
+  "ForFounders.howTitle": "始め方",
+  "ForFounders.step1Title": "30分の無料通話を予約する",
+  "ForFounders.step1Text":
+    "アイデアを聞かせてください。Seedが合うかどうか、費用がおよそいくらかを率直にお伝えします。",
+  "ForFounders.step2Title": "範囲に合わせた見積もりを受け取る",
+  "ForFounders.step2Text": "わかりやすい言葉で書いた短い計画書に、料金と日程を添えてお渡しします。",
+  "ForFounders.step3Title": "最初のマイルストーンから始める",
+  "ForFounders.step3Text": "1〜2週間の作業のあとは、毎週動くソフトウェアを確認できます。",
+  "ForFounders.whoTitle": "作るのは誰か",
+  "ForFounders.whoText":
+    "Anton Shubinです。2013年からフリーランスで活動しています。契約と請求は、シンガポールにある私の会社NeatSoft PTE LTDが行います。コードの大部分は私のルールのもとでAIエージェントが書き、すべての変更は取り込む前に別のレビューで確認し、私も毎週作業をチェックします。コードを誰が書いたとしても、結果の責任は私が持ちます。",
+  "ForFounders.about": "私について",
+  "ForFounders.faqTitle": "よくある質問",
+  "ForFounders.techQuestion": "技術のことを理解している必要はありますか？",
+  "ForFounders.techAnswer":
+    "いいえ。すべての判断を、費用とトレードオフも含めてわかりやすい言葉で説明します。決めるのはあなたです。",
+  "ForFounders.realQuestion": "先に実物を見られますか？",
+  "ForFounders.realAnswer":
+    "はい。登録なしで<demo>ライブデモを試せます</demo>。Seedで作った家計管理アプリ、<pursekin>Pursekinのデモ</pursekin>も開けます。",
+  "ForFounders.handoverQuestion": "あとから別の開発者に引き継げますか？",
+  "ForFounders.handoverAnswer":
+    "はい。コード、設定、デプロイの手順は文書にまとめてあり、あなたの名義になっているので、どの開発者でも引き継げます。",
+  "ForFounders.runningQuestion": "公開後の運用費はどれくらいですか？",
+  "ForFounders.runningAnswer":
+    "ホスティング会社の料金でのサーバー代に、決済ごとのStripe手数料、必要ならメール配信サービスの料金が加わります。Seed自体は無料です。",
+  "ForFounders.endTitle": "アイデアを聞かせてください",
+  "ForFounders.endText": "30分の無料通話です。Seedが合わなければ、そうはっきりお伝えします。",
+  "BuiltOnSeed.eyebrow": "Seedで動いています",
+  "BuiltOnSeed.title": "私自身のプロダクトも2つ、Seedで作っています",
+  "BuiltOnSeed.pursekin":
+    "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。デモは公開中で、登録は今のところ招待制です。",
+  "BuiltOnSeed.pursekinDemo": "Pursekinのデモを開く",
+  "BuiltOnSeed.ringmaster":
+    "GitHubのissueをもとに私のAIコーディングエージェントを動かし、すべての変更を取り込む前にレビューします。私は毎日使っていますが、新しいユーザーはまだ受け付けていません。",
+  "BuiltOnSeed.ringmasterLink": "Ringmasterについて",
+  "BuiltOnSeed.status": "今動いているもの、まだできていないもの",
+  "TwoPaths.title": "始め方は2つ",
+  "TwoPaths.selfTitle": "自分で作る",
+  "TwoPaths.selfText": "MITライセンスで無料。すべての機能が使えます。",
+  "TwoPaths.tests": {
+    "other": "テストファイル{count}個、すべてCIで実行",
+  },
+  "TwoPaths.hireTitle": "私に開発を任せる",
+  "TwoPaths.hirePrice":
+    "Seedで作るあなたのプロダクト、{price}から。最初のバージョンは{weeks}から。",
+  "TwoPaths.hireOwned": "コード、アカウント、サーバーは初日からあなたの名義",
+  "TwoPaths.hireRefund": "最初の5日間でうまくいかなければ返金",
+  "TwoPaths.hireFixes": "30日間はバグを無料で修正",
+  "TwoPaths.hireAction": "含まれる内容を見る",
   "DemoPlans.eyebrow": "動く課金機能",
   "DemoPlans.title": "デモのプラン：手に入る課金機能の一例",
   "DemoPlans.noticeTitle": "これはSeedの料金ではありません",
@@ -1385,4 +1450,19 @@ export default {
   "CatalogItem.care": "お手入れ",
   "CatalogItem.inStock": "{choice}：在庫あり",
   "CatalogItem.soldOut": "{choice}：売り切れ",
+  "SiteIndex.pages": "ページ",
+  "SiteIndex.sections": "セクション",
+  "SiteIndex.in": "「{page}」ページ",
+  "SiteSearchCommand.signUp": "新規登録",
+  "SiteSearchCommand.star": "GitHubでスターを付ける",
+  "SiteSearchCommand.docs": "ドキュメントを読む",
+  "SiteSearchCommand.theme": "テーマを切り替える",
+  "SearchPage.title": "検索",
+  "SearchPage.description": "{site}のサイト内を検索：ページ、機能、料金、比較。",
+  "SearchPage.label": "サイト内を検索",
+  "SearchPage.submit": "検索",
+  "SearchPage.prompt": "探しているものを入力してください（例：「料金」「Stripe」）。",
+  "SearchPage.results": "「{query}」の検索結果",
+  "SearchPage.none":
+    "「{query}」に一致するものはこのサイトにありません。こちらが役に立つかもしれません：",
 } satisfies Catalog

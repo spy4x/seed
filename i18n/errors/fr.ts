@@ -166,7 +166,8 @@ export default {
   "Reason.NAME_MISMATCH": "Ce n’est pas le nom du groupe. Saisissez-le exactement comme affiché.",
   "Reason.NAME_TAKEN": "Un autre canal utilise déjà ce nom.",
   "Reason.NEWSLETTER_OFF": "La newsletter est désactivée : impossible d’envoyer ceci par e-mail.",
-  "Reason.NOTE_FULL": "Cette note a atteint le nombre maximal de fichiers. Retirez-en un d’abord.",
+  "Reason.RECORD_FULL":
+    "Cet élément a atteint le nombre maximal de fichiers. Retirez-en un d’abord.",
   "Reason.NOTE_NOT_FOUND": "Cette note n’existe plus.",
   "Reason.NOTHING_TO_MOVE": "Il n’y a rien à déplacer.",
   "Reason.NOTIFICATION_NOT_FOUND": "Cette notification n’existe plus.",
@@ -234,6 +235,10 @@ export default {
   "Reason.USER_NOT_ACTIVE": "Ce compte n’est pas actif.",
   "Reason.VERSION_CONFLICT":
     "Quelqu’un d’autre a modifié cet élément. Rechargez pour voir ses modifications.",
+  "Reason.VIDEO_NOT_DRAFT":
+    "Cette vidéo est approuvée ou publiée. Envoyez une nouvelle version pour modifier son texte.",
+  "Reason.VIDEO_NOT_FOUND":
+    "Cet article n’a pas encore de vidéo de ce type. Envoyez-en une d’abord.",
   "Reason.expired": "Ce lien a expiré.",
   "Reason.invalid": "Ce lien n’est pas valide.",
   "Reason.limited": "Trop de tentatives. Patientez un moment et réessayez.",

@@ -1,7 +1,8 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import type { LocalReads } from "@spy4x/realtime/read-cache"
+import { RealtimeRequestError } from "@spy4x/realtime"
 import { NOTE_WIDGETS } from "@domain/notes"
+import { memoryReads } from "./memory-reads.ts"
 import { createOverviewStore } from "./overview.ts"
 
 const [total, added] = NOTE_WIDGETS
@@ -10,6 +11,10 @@ const october = {
   range: { from: "2026-10-01", to: "2026-10-21" },
   timeZone: "Europe/Berlin",
 }
+const november = { ...october, range: { from: "2026-11-01", to: "2026-11-21" } }
+
+/** The network is gone: `fetch` rejects with a `TypeError`, and the device's copy answers. */
+const unreachable = () => new TypeError("Failed to fetch")
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -117,29 +122,78 @@ describe("overview store", () => {
     expect(asked).toEqual([total.operation, added.operation])
   })
 
-  it("shows the device's copy with the time it was saved when the server cannot be reached", async () => {
-    const keys: string[] = []
-    const device: LocalReads = {
-      through<T>(key: string) {
-        keys.push(key)
-        return Promise.resolve({
-          value: { current: 4, previous: 3 } as T,
-          fresh: false,
-          savedAt: 1234,
-        })
-      },
-      copy: () => Promise.resolve(undefined),
-    }
-    const store = createOverviewStore({ query: () => Promise.reject(new Error("offline")) }, device)
+  it("keeps one copy per widget on the device, for the last range read", async () => {
+    const entries = new Map<string, { value: unknown; savedAt: number }>()
+    const store = createOverviewStore(
+      { query: () => Promise.resolve({ current: 1, previous: 1 } as never) },
+      memoryReads(() => 0, entries),
+    )
 
     store.open(october, [total])
     await settle()
+    store.open(november, [total])
+    await settle()
 
-    expect(store.loads.value[total.id]).toEqual({
+    expect([...entries.keys()]).toEqual([`overview:g-1:notes.total`])
+    expect(entries.get(`overview:g-1:notes.total`)?.value).toEqual({
+      request: `2026-11-01:2026-11-21:Europe/Berlin`,
+      data: { current: 1, previous: 1 },
+    })
+  })
+
+  it("shows the device's copy with the time it was saved when the server cannot be reached", async () => {
+    const device = memoryReads(() => 1234)
+    const online = createOverviewStore(
+      { query: () => Promise.resolve({ current: 4, previous: 3 } as never) },
+      device,
+    )
+    online.open(october, [total])
+    await settle()
+
+    const offline = createOverviewStore({ query: () => Promise.reject(unreachable()) }, device)
+    offline.open(october, [total])
+    await settle()
+
+    expect(offline.loads.value[total.id]).toEqual({
       status: "ready",
       data: { current: 4, previous: 3 },
       savedAt: 1234,
     })
-    expect(keys).toEqual(["overview:g-1:notes.total:2026-10-01:2026-10-21:Europe/Berlin"])
+  })
+
+  it("does not show another range's copy when the server cannot be reached", async () => {
+    const device = memoryReads(() => 1234)
+    const online = createOverviewStore(
+      { query: () => Promise.resolve({ current: 4, previous: 3 } as never) },
+      device,
+    )
+    online.open(october, [total])
+    await settle()
+
+    const offline = createOverviewStore({ query: () => Promise.reject(unreachable()) }, device)
+    offline.open(november, [total])
+    await settle()
+
+    expect(offline.loads.value[total.id]).toEqual({ status: "error" })
+  })
+
+  it("deletes the widget's copy when the server refuses the read", async () => {
+    const entries = new Map<string, { value: unknown; savedAt: number }>()
+    const device = memoryReads(() => 1234, entries)
+    const online = createOverviewStore(
+      { query: () => Promise.resolve({ current: 4, previous: 3 } as never) },
+      device,
+    )
+    online.open(october, [total])
+    await settle()
+
+    const refused = createOverviewStore({
+      query: () => Promise.reject(new RealtimeRequestError("forbidden", "Forbidden")),
+    }, device)
+    refused.open(october, [total])
+    await settle()
+
+    expect(refused.loads.value[total.id]).toEqual({ status: "error" })
+    expect([...entries.keys()]).toEqual([])
   })
 })

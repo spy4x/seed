@@ -36,15 +36,18 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 | Set     | The author's own site             | `AUTHOR_URL` in `brand.ts`                                    |
 | Delete  | His prices and MVP offer          | `hire.ts`, and its uses (below)                               |
 | Delete  | The `/mvp` redirect               | `routes/mvp.ts`, `e2e/mpa/mvp.mpa.ts`                         |
-| Replace | "Hire me", "About Anton", "Built in public by" | `NAV_LINKS`, `footerGroups`, `SiteFrame` in `site.tsx` |
+| Delete  | The page for founders and its photo | `[[lang]]/for-founders.tsx`, `static/anton/`, its entry in `pages.ts` and `lighthouse/lighthouserc.json`, the `founders` card (`OG_IMAGES` in `site.tsx`, `screenshots/og-cards.ts`, `static/og/founders.png`), `ForFounders.*` keys in `i18n/site/`, `e2e/mpa/founders.mpa.ts` |
+| Delete  | The "Runs on Seed" band           | `components/built-on-seed.tsx`, `BuiltOnSeed.*` keys          |
+| Replace | "For founders", "About Anton", "Built in public by" | `NAV_LINKS`, `footerGroups`, `SiteFrame` in `site.tsx`; the `founders-page` line in `static/analytics.js` |
 | Replace | The author and his company in structured data | `PERSON_JSON_LD` in `site.tsx`                 |
-| Replace | The "Who builds Seed" band        | `WhoBuilds` in `routes/index.tsx`                             |
-| Delete  | The founders' band                | `components/founders-handoff.tsx`, `<FoundersHandoff />`      |
+| Replace | The "Who builds Seed" band and its photo | `WhoBuilds` in `routes/index.tsx` (it draws `static/anton/photo-64.webp`), `HomeWho.*` keys |
+| Delete  | The home page's founders line and last question | `HomeHero.founders` in `Hero`, `faq-build` in `FAQ` (`routes/index.tsx`), their keys |
+| Delete  | The "Have me build it" card       | `HaveMeBuildIt` in `components/two-paths.tsx`, `TwoPaths.hire*` keys; the "Build it yourself" card then spans the row |
 | Replace | The "have it built" card          | `components/pricing-ways.tsx`                                 |
-| Delete  | The hire link and its event       | `error-page.tsx`, `hire-me` in `docs/analytics.md`            |
+| Delete  | The founders link and its events  | `error-page.tsx`, `founders-page`, `book-call` and `hire-me` in `docs/analytics.md` |
 
-`hire.ts` is also imported by `[[lang]]/pricing.tsx`, `routes/index.tsx`, `site.tsx` and
-`site.test.ts`. The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
+`hire.ts` is also imported by `[[lang]]/pricing.tsx`, `[[lang]]/for-founders.tsx`,
+`routes/index.tsx`, `components/two-paths.tsx` and `site.test.ts`. The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
 
 ## Seed's own pages and copy
 
@@ -77,6 +80,13 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 - the links to it: "Compare" in `site.tsx`, "How Seed compares" in `[[lang]]/features.tsx` and
   `[[lang]]/features/[slug].tsx`, and "the comparison" in `routes/index.tsx`.
 
+**Your own plans on /pricing.** Seed is free, so its `/pricing` shows no plans: the demo's plans
+sit under billing on `/features` (`FeatureDemoPlans`), as an example. A product sells its own, so
+it removes `<FeatureDemoPlans />` and its `billing` line from `[[lang]]/features.tsx` and puts
+`<PricingDemoPlans />` (`components/pricing-demo-plans.tsx`) after `<PricingWays />` in
+`[[lang]]/pricing.tsx`. The table reads the plans from `libs/domain/billing`; point the
+`FeatureBilling.catalog` link in `features-data.tsx` back at `/pricing`.
+
 **The blog.** The posts load only in demo mode, but they describe Seed. A product writes its posts
 in the admin app, and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script.
 The Lighthouse run measures a fixture post of its own (`lighthouse/posts/`), so the post it reads
@@ -103,14 +113,16 @@ list `apps/mpa/changelog-overrides.ts` in `.seed/skip`, so Seed's later wording 
 Replace the "built by one developer" line in `[[lang]]/changelog.tsx`.
 
 **The product's own guides.** `/docs` publishes the guides listed in `docs-list.ts`, which holds
-nothing else: each guide's import, file, address and line on the index, in groups, and
-`DOCS_SITE_ORIGIN`, the address the guides' pointer lines name. `docs-site.ts` draws them and stays
-Seed's, so the product keeps taking its fixes.
+nothing else: each guide's import, file, address and line on the index, in groups;
+`DOCS_SITE_ORIGIN`, the address the guides' pointer lines name; and `DOCS_INDEX`, the index's title,
+description and intro. The index puts the list's first guide above the groups. `docs-site.ts`, the
+index page and the tests read everything from that list and stay Seed's, so the product keeps
+taking their fixes.
 
 1. Write the product's guides. They may live in a folder of their own, such as
    `docs/<product>/install.md`; a relative link resolves from the guide's folder, and a link to
    another listed guide opens its page.
-2. Replace `docs-list.ts` with the product's guides and its own `DOCS_SITE_ORIGIN`, and list
+2. Replace `docs-list.ts` with the product's guides, its own `DOCS_SITE_ORIGIN` and `DOCS_INDEX`, and list
    `apps/mpa/docs-list.ts` in `.seed/skip`.
 3. Start each guide with its pointer line (`pointerLine` in `docs-site.ts`).
 4. Replace the `!docs/…` lines in `/.dockerignore` and the `docs/…` lines in
@@ -125,9 +137,9 @@ Seed's, so the product keeps taking its fixes.
 `apps/mpa/docs-site.test.ts` and `tests/dockerignore.test.ts` check each listed guide: its import,
 its pointer line and its lines in both deploy lists.
 
-**The newsletter keys** are `NewsletterPage.lead`, `NewsletterPage.subscribeDescription`,
-`HomeNewsletter.lead` and `NewsletterOff.lead`. Replace the Releases on GitHub button too. Their
-uses in `subscribers.tsx` and `routes/index.tsx` are marked.
+**The newsletter keys** are `NewsletterPage.lead`, `NewsletterPage.subscribeDescription` and
+`NewsletterOff.lead`. Replace the Releases on GitHub button too. Their uses in `subscribers.tsx`
+are marked.
 
 **A website frame of its own.** A product that replaces `SiteFrame` keeps Seed's newsletter
 confirm and unsubscribe pages, the ones a mailed link opens, without copying their token flow.
@@ -217,7 +229,7 @@ there.
 | Set    | The Stats guide link                     | `ADMIN_STATS_SETUP_URL` in `libs/ui/admin-stats-screen.tsx` |
 
 `NOTES=false` turns the notes example off while its files stay as Seed has them, so later syncs
-merge cleanly. The API then answers 404 to every note and attachment route and to the
+merge cleanly. The API then answers 404 to every note and note attachment route and to the
 personal-token API (`/api/v1`), which serves notes only, and refuses their operations over the
 socket and `/api/call` as unknown ones. Tags stay on: a product tags its own records without the
 notes, so `/api/groups/:groupId/tags` and the `tag.*` operations keep working (a tag's note count is
@@ -243,7 +255,7 @@ Activity tab does not mention notes. A new account's
 first steps sit on the overview instead, with no note step and no tour stop on the notes, and "Download
 my data" names the profile and groups only. The app's billing screen shows no plan lines, but the
 plans in `libs/domain/billing/+lib.ts` still list notes and files (`features`, `limits`), and the
-website's pricing page shows them: write your own. The personal API tokens are hidden, since their
+website's plans table shows them: write your own. The personal API tokens are hidden, since their
 API serves the notes only: the profile and the palette offer no API tokens, `/tokens/new` shows the
 not-found page and `/profile/api-tokens` opens the profile. The notes import is hidden too:
 the notes menu and the palette offer no "Import notes…", and `/imports/new?kind=notes` shows the

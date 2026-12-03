@@ -149,6 +149,7 @@ AdminAuditEvent.fileAttached	da033186bc5a05ad
 AdminAuditEvent.fileDownloaded	2d6c4e0bf30ce1e5
 AdminAuditEvent.fileOpened	17e560d64bbc5255
 AdminAuditEvent.fileRemoved	ca2bf6634825ce35
+AdminAuditEvent.giftEnded	4fda81eff77fc287
 AdminAuditEvent.groupCreated	52dbe4ab97f200b4
 AdminAuditEvent.groupDataMovedIn	ac16b2a876788374
 AdminAuditEvent.groupDataMovedOut	e4c844fa17ea4d88
@@ -185,6 +186,7 @@ AdminAuditEvent.paymentRefunded	64968a25ab1bd3b6
 AdminAuditEvent.pictureChanged	c81a0c1736553462
 AdminAuditEvent.pictureRemoved	12b9ee7642ee0e24
 AdminAuditEvent.pictureRemovedByPerson	07c83598863b98a5
+AdminAuditEvent.planGiven	2868fcff0e84e621
 AdminAuditEvent.profileUpdated	7ef06a96db1fc071
 AdminAuditEvent.pushDeviceRemoved	43bf8619007dfe8c
 AdminAuditEvent.resetSent	7b53c162ccaa65a7
@@ -294,6 +296,7 @@ AdminBillingCustomer.doneTimeUntil	a8b0f286980615bd
 AdminBillingCustomer.doneUndo	97f8ee341ff8e259
 AdminBillingCustomer.doneUndoOn	8735cca05dd567e7
 AdminBillingCustomer.duringTrial	fe80c6268cdfd5a7
+AdminBillingCustomer.giftEnded	09ff9fb5ae67f273
 AdminBillingCustomer.giveTime	22f859d02a593354
 AdminBillingCustomer.group	34ca0e76608842ff
 AdminBillingCustomer.history	9aa99a0fb494e1a8
@@ -339,6 +342,7 @@ AdminBillingCustomer.paymentRefundedTitle	dc142ba534998801
 AdminBillingCustomer.perMonth	f6c260d29d68d0b3
 AdminBillingCustomer.period	a4a987fb16d9bd93
 AdminBillingCustomer.plan	fa8ed0bdabdd6bcb
+AdminBillingCustomer.planGiven	2ab87929c5e7aada
 AdminBillingCustomer.planLine	345f52b9bba50d87
 AdminBillingCustomer.refundLast	8de66a4fa2c591a4
 AdminBillingCustomer.refundSubmit	ec32967b41214649

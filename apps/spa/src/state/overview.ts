@@ -18,13 +18,20 @@ export interface OverviewRequest {
   timeZone: string
 }
 
+/** A widget's saved answer and the request (range and zone) it answered. */
+interface SavedWidget {
+  request: string
+  data: unknown
+}
+
 /**
  * The widgets of the overview that is open. Each widget reads on its own, so one slow or failing
  * widget never holds the others back. An answer for a request the page has moved on from (another
  * group or range), or for an older read of the same widget, is dropped.
  *
- * The device keeps each widget's last answer per group and range: when the server cannot be
- * reached, that copy answers, with the time it was saved (`savedAt`).
+ * The device keeps one answer per group and widget, for the range it was read for: when the server
+ * cannot be reached and the copy is for the range asked, it answers, with the time it was saved
+ * (`savedAt`). A copy for another range is not shown, so the widget says it could not load.
  */
 export function createOverviewStore(
   dependencies: OverviewDependencies,
@@ -53,15 +60,23 @@ export function createOverviewStore(
       to: asked.range.to,
       timeZone: asked.timeZone,
     }
+    const askedKey = requestKey
     try {
-      const answer = await device.through(
-        READ_KEYS.overviewWidget(asked.groupId, widget.id, requestKey),
-        () => dependencies.query<unknown>(widget.operation, payload),
+      const answer = await device.through<SavedWidget>(
+        READ_KEYS.overviewWidget(asked.groupId, widget.id),
+        async () => ({
+          request: askedKey,
+          data: await dependencies.query<unknown>(widget.operation, payload),
+        }),
       )
       if (!current()) return
+      // The copy is another range's answer: nothing is saved for this one.
+      if (!answer.fresh && answer.value.request !== askedKey) {
+        return set(widget.id, { status: "error" })
+      }
       set(widget.id, {
         status: "ready",
-        data: answer.value,
+        data: answer.value.data,
         savedAt: answer.fresh ? null : answer.savedAt,
       })
     } catch (_error) {

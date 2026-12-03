@@ -7,6 +7,7 @@ import { FEATURES_HEAD, FEATURES_UPDATED } from "./routes/[[lang]]/features.tsx"
 import { FEATURE_PAGES, featurePageIn, featurePath } from "./features-data.tsx"
 import { HOME_HEAD, HOME_UPDATED } from "./routes/index.tsx"
 import { PRICING_HEAD, PRICING_UPDATED } from "./routes/[[lang]]/pricing.tsx"
+import { FOR_FOUNDERS_HEAD, FOR_FOUNDERS_UPDATED } from "./routes/[[lang]]/for-founders.tsx"
 import { PRIVACY_HEAD } from "./routes/[[lang]]/privacy.tsx"
 import { TERMS_HEAD } from "./routes/[[lang]]/terms.tsx"
 import { SUBSCRIBE_HEAD, SUBSCRIBE_UPDATED } from "./subscribers.tsx"
@@ -16,6 +17,7 @@ import { CHANGELOG_HEAD } from "./routes/[[lang]]/changelog.tsx"
 import { DOCS_HEAD } from "./routes/[[lang]]/docs/index.tsx"
 import { docTitle } from "./routes/[[lang]]/docs/[slug].tsx"
 import { siteEnglishText } from "@ui/site-text.ts"
+import { FORM_ACTIONS } from "@ui/progressive.tsx"
 
 /** One public page, as `sitemap.xml` and `llms.txt` describe it. */
 export interface SitePage {
@@ -83,6 +85,8 @@ export const SITE_PAGES: readonly SitePage[] = [
   // Seed's own site: see docs/start-a-product.md
   sitePage(`/compare`, COMPARE_HEAD, CHECKED_ON),
   sitePage(`/pricing`, PRICING_HEAD, PRICING_UPDATED),
+  // Seed's own site: see docs/start-a-product.md
+  sitePage(`/for-founders`, FOR_FOUNDERS_HEAD, FOR_FOUNDERS_UPDATED),
   sitePage(CHECKLIST_PATH, CHECKLIST_HEAD, CHECKLIST_UPDATED),
   sitePage(API_DOCS_PATH, API_DOCS_HEAD, API_DOCS_HEAD.updated, true),
   sitePage(DOCS_PATH, DOCS_HEAD, day(DOC_PAGES.map(({ updated }) => updated).sort().at(-1)), true),
@@ -92,3 +96,13 @@ export const SITE_PAGES: readonly SitePage[] = [
   sitePage(`/privacy`, PRIVACY_HEAD, PRIVACY_HEAD.updated, true),
   sitePage(`/terms`, TERMS_HEAD, TERMS_HEAD.updated, true),
 ]
+
+/**
+ * The pages a visitor can open now: {@link SITE_PAGES} without the newsletter page while
+ * subscriptions are off, and without the API reference while the notes are off.
+ */
+export function livePages(flags: { newsletter: boolean; notes: boolean }): readonly SitePage[] {
+  return SITE_PAGES
+    .filter(({ path }) => flags.newsletter || path !== FORM_ACTIONS.subscribe)
+    .filter(({ path }) => flags.notes || path !== API_DOCS_PATH)
+}

@@ -516,6 +516,10 @@ export function historyTitle(
       return t.t(`AdminBillingCustomer.cancelledNow`)
     case BILLING_AUDIT_EVENTS.cancellationUndone:
       return t.t(`AdminBillingCustomer.cancellationUndone`)
+    case BILLING_AUDIT_EVENTS.planGiven:
+      return t.t(`AdminBillingCustomer.planGiven`)
+    case BILLING_AUDIT_EVENTS.giftEnded:
+      return t.t(`AdminBillingCustomer.giftEnded`)
   }
 }
 

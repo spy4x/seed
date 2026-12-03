@@ -657,7 +657,7 @@ describe("an MPA on its own domain", () => {
     expect(seen).toEqual([])
   })
 
-  it(`links "Try the demo" to the app's /try at DOMAIN, not to the website's own host`, async () => {
+  it(`links "Try the live demo" to the app's /try at DOMAIN, not to the website's own host`, async () => {
     const response = await new App<State>()
       .use(pageMiddleware(ownDomain, fakeApi(() => Response.json({})).fetch, () => true))
       .get("{/:lang}?/subscribe", subscribe.GET!)
@@ -665,7 +665,7 @@ describe("an MPA on its own domain", () => {
 
     const page = await response.text()
     expect(page).toMatch(
-      new RegExp(`<a [^>]*href="${ownDomain.apiOrigin}/try"[^>]*>Try the demo</a>`),
+      new RegExp(`<a [^>]*href="${ownDomain.apiOrigin}/try"[^>]*>Try the live demo</a>`),
     )
     expect(page).not.toContain(`href="${ownDomain.webAppOrigin}/try"`)
   })

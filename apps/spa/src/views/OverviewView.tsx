@@ -36,16 +36,19 @@ const RANGE_E2E = "overview-range"
 /** The message under the Customise list when a change did not reach the server, by its key. */
 const SAVE_FAILED = `OverviewView.saveFailed`
 
-/** `/overview`: the selected group's overview, once the selection is known. */
+/**
+ * `/overview`: the selected group's overview, once the selection is known. The groups often arrive
+ * before the selection does, so only a selection read as none sends the person to the groups page.
+ */
 export function OverviewRedirect() {
   const [, navigate] = useLocation()
   const selected = selectionStore.groupId.value
-  const loading = groupsStore.loading.value
+  const waiting = groupsStore.loading.value || !selectionStore.known.value
   const t = useAppText()
   useEffect(() => {
     if (selected !== null) navigate(OVERVIEW_PATHS.group(selected), { replace: true })
-    else if (!loading) navigate(SCREEN_PATHS.groups, { replace: true })
-  }, [selected, loading])
+    else if (!waiting) navigate(SCREEN_PATHS.groups, { replace: true })
+  }, [selected, waiting])
   return <LoadingSpinner size="lg" label={t.t(`OverviewView.opening`)} class="min-h-[50vh]" />
 }
 
@@ -194,6 +197,7 @@ export function OverviewView(
         const widget = available.find((candidate) => candidate.id === entry.id)
         return widget ? [{ ...entry, titleKey: widget.titleKey }] : []
       })}
+      layoutLoading={!preferencesState.loaded.value}
       customising={customising}
       onCustomise={() => setCustomising(true)}
       onCloseCustomise={() => setCustomising(false)}

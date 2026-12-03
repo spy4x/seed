@@ -518,7 +518,7 @@ describe("one import, ready to save", () => {
 })
 
 describe("one import's review", () => {
-  it("shows no review for a check without one, as the notes have", async () => {
+  it("shows no review for a check without one", async () => {
     await mount(screen())
     expect(has(`[data-e2e="import-review"]`)).toBe(false)
   })

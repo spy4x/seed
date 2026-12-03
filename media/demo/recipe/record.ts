@@ -24,7 +24,7 @@
  * when this run started them.
  */
 import { type Browser, type BrowserContext, chromium, type Locator, type Page } from "playwright"
-import { encodeDemo, CARD_SECONDS } from "./encode.ts"
+import { CARD_SECONDS, encodeDemo } from "./encode.ts"
 import { clickLike, parkLike, type Point, scrollLike } from "./human-mouse.ts"
 import { type Screen, sleep, Take } from "./take.ts"
 import { openTerminal, type Terminal } from "./terminal.ts"
@@ -65,7 +65,9 @@ async function run(cmd: string[], options: { cwd?: string; env?: Record<string, 
     stderr: "piped",
   }).output()
   const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes).trim()
-  if (!result.success) throw new Error(`${cmd.join(" ")} failed: ${text(result.stderr).slice(-2000)}`)
+  if (!result.success) {
+    throw new Error(`${cmd.join(" ")} failed: ${text(result.stderr).slice(-2000)}`)
+  }
   return text(result.stdout)
 }
 
@@ -301,10 +303,17 @@ async function browserPart(
     await clickLike(app, pa, app.getByRole("button", { name: "Add note" }))
     // The note's page shows "Loading the note…" first, then the note under its title, whose
     // heading holds the title's field and names the saved title in its `title` attribute.
-    await take.within(ANSWER_S, () =>
-      app.waitForFunction((title) =>
-        document.querySelector("h1")?.getAttribute("title") === title &&
-        !document.body.innerText.includes("Loading the note"), NEW_NOTE, { timeout: 60_000 }))
+    await take.within(
+      ANSWER_S,
+      () =>
+        app.waitForFunction(
+          (title) =>
+            document.querySelector("h1")?.getAttribute("title") === title &&
+            !document.body.innerText.includes("Loading the note"),
+          NEW_NOTE,
+          { timeout: 60_000 },
+        ),
+    )
     await parkLike(app, pa)
     await pause(1500)
     await take.readPrevious(0.3)
@@ -320,7 +329,10 @@ async function browserPart(
     await take.within(ANSWER_S, () => membersTab.waitFor())
     await pause(300)
     await clickLike(app, pa, membersTab, { scroll: false })
-    await take.within(ANSWER_S, () => app.locator("[data-e2e=group-section-members] li").first().waitFor())
+    await take.within(
+      ANSWER_S,
+      () => app.locator("[data-e2e=group-section-members] li").first().waitFor(),
+    )
     await parkLike(app, pa)
     await pause(900)
     await take.readPrevious(0.3)
@@ -370,9 +382,12 @@ async function browserPart(
 /** The Product team's owner, who uses the app, the group's id, and the teammate to look up. */
 async function people(app: string, user: string, database: string) {
   const sql = (query: string) =>
-    run(["docker", "exec", `${PROJECT}-db`, "psql", "-U", user, "-d", database, "-At", "-c", query], {
-      cwd: app,
-    })
+    run(
+      ["docker", "exec", `${PROJECT}-db`, "psql", "-U", user, "-d", database, "-At", "-c", query],
+      {
+        cwd: app,
+      },
+    )
   const group = await sql(`select id from groups where name = '${GROUP}'`)
   const owner = await sql(
     `select k.email from group_members m join auth_keys k on k.user_id = m.user_id
@@ -510,14 +525,23 @@ async function writeTake(take: Take): Promise<void> {
 /** Removes the stack this run started, its volumes and images, and Traefik if it was ours. */
 async function cleanup(app: string, traefikBefore: boolean, networkBefore: boolean) {
   const compose = [
-    ..."docker compose -f infra/compose/compose.shared.yml -f infra/compose/compose.dev.yml".split(" "),
+    ..."docker compose -f infra/compose/compose.shared.yml -f infra/compose/compose.dev.yml".split(
+      " ",
+    ),
     ...["--env-file", "infra/envs/.env"],
   ]
   if (await Deno.stat(`${app}/infra/envs/.env`).catch(() => null)) {
     await ok([...compose, "down", "-v", "--rmi", "local", "--timeout", "5"], app)
     if (!traefikBefore) {
-      await ok(["docker", "compose", "-f", "infra/compose/compose.proxy.yml", "--env-file",
-        "infra/envs/.env", "down"], app)
+      await ok([
+        "docker",
+        "compose",
+        "-f",
+        "infra/compose/compose.proxy.yml",
+        "--env-file",
+        "infra/envs/.env",
+        "down",
+      ], app)
     }
   }
   const images = await run(["docker", "images", "-q", `${PROJECT}/*`]).catch(() => "")

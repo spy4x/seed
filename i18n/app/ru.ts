@@ -1776,6 +1776,7 @@ export default {
     "other": "Ждём ответа от Telegram… Код сработает один раз и действует {count} минуты.",
   },
   "ProfileView.codeMissing": "Введите код из приложения-аутентификатора",
+  "ProfileView.nameInvalid": "От 1 до {max} символов в одну строку, без скрытых символов.",
   "ProfileView.telegramLinked": "Telegram привязан",
   "ProfileView.telegramLinkedBody": "Теперь уведомления приходят в Telegram.",
   "ProfileView.switched": "Вы вошли в свой аккаунт",
@@ -2093,6 +2094,7 @@ export default {
   "Tags.actions": "Действия с меткой {name}",
   "Tags.editTag": "Изменить метку",
   "Tags.deleteTag": "Удалить метку",
+  "Tags.deleting": "Удаляем…",
   "Tags.deleteTitle": "Удалить метку «{name}»?",
   "Tags.cancel": "Отмена",
   "TagToasts.deletedTitle": "Метка удалена",
@@ -2268,6 +2270,10 @@ export default {
   "AuthScreen.invitedSignIn": "Войдите, чтобы увидеть приглашение и вступить в группу.",
   "AuthScreen.invitedSignUp":
     "Создайте аккаунт, чтобы увидеть приглашение и вступить в группу. Уже есть аккаунт? Тогда войдите.",
+  "AuthScreen.inviteOnlyTitle": "Нужно приглашение",
+  "AuthScreen.inviteOnly":
+    "На этом сервере зарегистрироваться можно только по приглашению. Попросите участника прислать вам ссылку-приглашение.",
+  "AuthScreen.signIn": "Войти",
   "AuthScreen.loginOrUsername": "Почта или логин",
   "AuthScreen.email": "Почта",
   "AuthScreen.signInTitle": "С возвращением",

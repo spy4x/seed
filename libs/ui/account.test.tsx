@@ -276,7 +276,9 @@ function languageSetting(chosen: (string | null)[] = []) {
 
 /** Picks the dialog's row for `name`, not "Automatic", as a person taps it. */
 async function pickLanguage(name: string): Promise<void> {
-  const row = [...document.querySelectorAll<HTMLElement>("[data-e2e=language-dialog] [role=radio]")]
+  const row = [
+    ...document.querySelectorAll<HTMLElement>("[data-e2e=language-dialog] [role=option]"),
+  ]
     .findLast((candidate) => candidate.textContent?.includes(name))
   if (!row) throw new Error(`the language dialog has no ${name} row`)
   await act(() => row.click())
@@ -494,7 +496,7 @@ describe("AppFrame", () => {
     expect(picker.compareDocumentPosition(cell) & 4).toBe(4)
     expect(cell.querySelector("button")?.textContent?.trim()).toBe("Search")
     // It names the palette's keys, in the tooltip and to a screen reader.
-    expect(cell.querySelector("[data-e2e=rail-shell-tooltip]")?.textContent).toBe("Search (Ctrl K)")
+    expect(cell.querySelector("[data-e2e=rail-shell-tooltip]")?.textContent).toBe("Search (Ctrl+K)")
     expect(cell.querySelector("button")?.getAttribute("aria-keyshortcuts")).toBe("Control+K /")
     // One palette, after the page: a signed-in page still starts with the banner, then its own.
     expect(document.querySelectorAll("[data-e2e=search-root]").length).toBe(1)

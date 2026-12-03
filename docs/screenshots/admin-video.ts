@@ -6,8 +6,8 @@
  * a zoom in each shot on what its caption is about, a title and an end card, and soft music under
  * it all (`admin-video-music.opus`, see `MUSIC.md`). The 1280 px poster, shown on `/features`, is a
  * still of the Users list without any of that; the 1920 px one, the player's on `/admin`, is the
- * Dashboard the video opens on, without any of that either. The shot list and the copy are on issues #279 and
- * #285.
+ * Dashboard the video opens on, without any of that either. The shot list and the copy are on
+ * issues #279, #285 and #1169. It lasts at most 60 s, and each file stays within 4 MB.
  *
  * After a run, update `apps/mpa/admin-video.ts` with what it prints and what the new cut shows: the
  * length in seconds, the MP4's size, the sound, the upload date and one transcript line per shot.
@@ -21,14 +21,15 @@
  * 2. Seed its database fresh: `ENV=dev deno task db:reset` with the values in docs/local-stack.md,
  *    then restart the API and the worker, which lose their database connection in the reset.
  *    The video shows the seed's fake example.com people, groups, customers and subscribers.
- * 3. Run the API as a release build runs: with `APP_VERSION` (the version, such as `v2.0.0`) and
- *    `APP_COMMIT` (the commit being recorded) in its environment, which System shows. The
+ * 3. Run the API as a release build runs: with `APP_VERSION` (a release tag, or `main` until Seed
+ *    has one) and `APP_COMMIT` (the commit of `main` being recorded, so it exists on GitHub) in its
+ *    environment, which System shows. The
  *    development compose file does not pass them, so add them for the recording, for example
  *    with a compose override file that sets them on the `api` service.
  * 4. Record, with the seed's shared password and the same version:
  *
  * ```sh
- * APP_URL=http://app.localhost ADMIN_URL=http://admin.localhost SEED_PASSWORD=… APP_VERSION=v2.0.0 \
+ * APP_URL=http://app.localhost ADMIN_URL=http://admin.localhost SEED_PASSWORD=… APP_VERSION=main \
  *   deno task video:admin
  * ```
  *
@@ -50,7 +51,7 @@
  * {@link LOUDNESS}. Before publishing, look at stills of the result
  * (`ffmpeg -i admin-panel.mp4 -vf fps=2 still-%03d.png`) for anything that is not sample data.
  */
-import { type CDPSession, chromium, devices, type Locator, type Page } from "playwright"
+import { chromium, devices, type Locator, type Page } from "playwright"
 import { h } from "preact"
 import { renderToString } from "preact-render-to-string"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
@@ -64,7 +65,8 @@ const APP_URL = Deno.env.get("APP_URL") ?? "http://app.localhost"
 const SEED_PASSWORD = Deno.env.get("SEED_PASSWORD")
 if (!SEED_PASSWORD) throw new Error("SEED_PASSWORD is required: the seed's shared password")
 /** The release version the recorded API reports on System, as a release build does. */
-const VERSION = Deno.env.get("APP_VERSION")
+// `?? ""` keeps the type a string inside functions, where the check below no longer narrows it.
+const VERSION = Deno.env.get("APP_VERSION") ?? ""
 if (!VERSION) {
   throw new Error("APP_VERSION is required: the version the stack's API runs with (see the header)")
 }
@@ -80,7 +82,7 @@ const FONT = new URL("../../apps/mpa/static/fonts/geist-sans.var.woff2", import.
 const VIEWPORT = { width: 1280, height: 800 }
 /** The delivered size, and the size budgets of each file. */
 const OUTPUT = { width: 1920, height: 1200 }
-const BUDGET = { webm: 4_000_000, mp4: 6_000_000, poster: 60_000 }
+const BUDGET = { webm: 4_000_000, mp4: 4_000_000, poster: 60_000 }
 /** The music under the video: a CC0 track, its source and licence in `MUSIC.md`. */
 const MUSIC = new URL("admin-video-music.opus", import.meta.url).pathname
 /** How much quieter than the track the music plays, so it stays in the background. */
@@ -90,6 +92,8 @@ const LOUDNESS = { integrated: -20, peak: -1 }
 /** The still's width and height: `/features` draws it at most 672 px wide. */
 const POSTER = { width: 1280, height: 800 }
 const FPS = 30
+/** The longest the video may run, as the `demo-video` skill allows. */
+const MAX_SECONDS = 60
 const ADMIN_EMAIL = "admin@example.com"
 /** The seeded person the support case follows, and what the operator types to find her. */
 const PERSON = { name: "Claire Hartley", email: "claire.hartley@example.com", search: "hartley" }
@@ -288,7 +292,10 @@ async function signInPerson(): Promise<void> {
   }
   // A mail from an earlier run carries a spent code: wait for one that differs from it.
   const before = (await lastMail())?.text
-  const forgot = await post("/auth/password/forgot", { email: PERSON.email, [HONEYPOT_FIELD_NAME]: "" })
+  const forgot = await post("/auth/password/forgot", {
+    email: PERSON.email,
+    [HONEYPOT_FIELD_NAME]: "",
+  })
   if (forgot.status === 429) {
     throw new Error(`${PERSON.email} had three reset mails this hour already; record again later`)
   }
@@ -352,31 +359,40 @@ async function signInAndWarmUp(page: Page): Promise<void> {
   await page.goto(`/users?q=${encodeURIComponent(PERSON.search)}`)
   await page.getByRole("link", { name: PERSON.name }).click()
   await page.getByRole("heading", { level: 1, name: PERSON.name }).waitFor({ timeout: 120_000 })
-  // The list opens on the newest groups; the one the video opens is found by name.
-  await page.goto(`/groups?q=${encodeURIComponent("Product team")}`)
-  await page.getByRole("link", { name: "Product team" }).click()
-  await page.getByRole("heading", { level: 1, name: "Product team" }).waitFor({ timeout: 120_000 })
-  await page.waitForLoadState("networkidle")
   // So is a customer's billing page.
-  await page.goto("/billing")
-  await page.getByRole("link", { name: CUSTOMER }).click()
-  await page.getByRole("heading", { level: 1, name: CUSTOMER }).waitFor({ timeout: 120_000 })
-  await page.waitForLoadState("networkidle")
+  // The demo data gives the refund to a different customer depending on the day it was seeded,
+  // so open each customer until one shows it.
+  const rows = page.locator("table tbody tr a")
+  for (let i = 0; !customer; i++) {
+    await page.goto("/billing")
+    await rows.first().waitFor({ timeout: 120_000 })
+    if (i >= await rows.count()) throw new Error(`No customer in the demo data shows a refund`)
+    await rows.nth(i).click()
+    await page.waitForURL(/\/billing\/./, { timeout: 120_000 })
+    const heading = page.getByRole("heading", { level: 1 })
+    await heading.waitFor({ timeout: 120_000 })
+    await page.waitForLoadState("networkidle")
+    if (await page.getByText(/refunded$/).count()) customer = (await heading.innerText()).trim()
+  }
 }
 
 /** The screens the video opens, by path and page title; the warm-up visits each. */
 const SCREENS = [
   ["/", "Dashboard"],
   ["/users", "Users"],
-  ["/groups", "Groups"],
   ["/newsletter", "Newsletter"],
+  ["/blog", "Blog"],
+  ["/jobs", "Jobs"],
   ["/audit", "Audit log"],
   ["/billing", "Billing"],
   ["/system", "System"],
 ] as const
 
-/** The seeded customer the Billing shot opens: the one whose history holds a refund. */
-const CUSTOMER = "Design studio"
+/**
+ * The customer the Billing shot opens: the one whose history holds the demo data's refund
+ * (`apps/worker/demo/fake-data.ts`, "What the operator did"). The warm-up finds it.
+ */
+let customer = ``
 
 const H = VIEWPORT.height
 /** The caption bar's height: a zoom centres its region in the frame above it. */
@@ -460,24 +476,6 @@ async function unzoom(page: Page): Promise<void> {
   await pause(page, 600)
 }
 
-/** Glides the pointer to `target` and clicks it where it is, without scrolling the page first. */
-async function clickInPlace(
-  page: Page,
-  pointer: { x: number; y: number },
-  target: Locator,
-): Promise<void> {
-  const found = await box(target)
-  await moveLike(page, pointer, {
-    x: Math.round(found.x + found.width / 2),
-    y: Math.round(found.y + found.height / 2),
-  })
-  await pause(page, 150)
-  await page.mouse.down()
-  await pause(page, 200)
-  await page.mouse.up()
-  await pause(page, 200)
-}
-
 /** Waits until the page has painted its last change, so the next shot starts on it. */
 async function settle(page: Page): Promise<void> {
   await page.waitForLoadState("networkidle")
@@ -539,17 +537,16 @@ async function play(
   const card = (content: { title: string; sub?: string } | null) =>
     video(page, `__video.card(${JSON.stringify(content && { ...content, brand: BRAND })})`)
 
-  // The poster, off the record: the Users list without the layer, cropped to the first five people
-  // and the page's right edge, so it carries no text of ours and cuts no word.
+  // The poster, off the record: the Users list without the layer, cropped from the page's title to
+  // its right edge, so it carries no text of ours, leaves the rail out and cuts no word.
   await page.goto("/users")
   await page.getByRole("heading", { level: 1, name: "Users" }).waitFor()
   await settle(page)
   await video(page, `__video.bare(true)`)
-  const fifth = await box(page.locator("table tbody tr").nth(4))
-  const height = Math.round(fifth.y + fifth.height + 16)
-  const width = Math.round(height * POSTER.width / POSTER.height)
   const heading = await box(page.getByRole("heading", { level: 1, name: "Users" }))
-  if (VIEWPORT.width - width > heading.x - 16) throw new Error("the poster's crop cuts the page")
+  const width = Math.round(VIEWPORT.width - heading.x + 16)
+  const height = Math.round(width * POSTER.height / POSTER.width)
+  if (height > H) throw new Error("the poster's crop runs past the page")
   const poster = `${frames}/poster.png`
   await page.screenshot({
     path: poster,
@@ -585,18 +582,21 @@ async function play(
   await page.getByRole("heading", { level: 1, name: "Users" }).waitFor()
   await moveLike(page, pointer, { x: 1100, y: 700 })
 
-  // 2. Users: the search narrows the list to the Hartleys, zoomed in on the field and the results.
-  await shot("Find anyone by name or address", async () => {
+  // 2. Users: the filter bar's search narrows the list to the Hartleys as the operator types, zoomed
+  // in on the bar and the results.
+  await shot("Find anyone, then filter by status, account or role", async () => {
     await pause(page, 500)
-    const field = page.getByLabel("Name or address")
+    const filters = page.locator("[data-e2e=admin-users-filters]")
+    const field = filters.locator("[data-e2e=filter-search]")
     await typeLike(page, pointer, field, PERSON.search, H)
-    await pause(page, 300)
-    await page.keyboard.press("Enter")
     // The seed has exactly three people named Hartley; the list narrows to them.
     await page.getByText(/^3 people$/).waitFor()
     await pause(page, 500)
     const last = page.locator("table tbody tr").last().locator("td").first()
-    await zoomOn(page, union(await box(field), await box(last)))
+    // The search field and the filters beside it, down to the last Hartley.
+    const role = await box(filters.getByRole("button", { name: /Role/ }))
+    const bar = await box(field)
+    await zoomOn(page, union(bar, role, await box(last)))
     await pause(page, 2400)
     await video(page, `__video.unzoom()`)
     await pause(page, 700)
@@ -659,42 +659,7 @@ async function play(
   })
   await unzoom(page)
 
-  // 6. Groups, the largest first, then one group's members. The list opens on the newest groups,
-  // which in the seed are one-person groups, so the shot sorts it by members off the record.
-  await clickLike(page, pointer, page.getByRole("link", { name: "Groups" }), H)
-  await page.getByRole("heading", { level: 1, name: "Groups" }).waitFor()
-  await page.goto(`/groups?sort=${encodeURIComponent("memberCount:desc")}`)
-  await page.locator("table tbody tr").first().getByRole("link", { name: "Product team" }).waitFor()
-  await moveLike(page, pointer, { x: 900, y: 120 })
-  await shot("Every group, its owner and its members", async () => {
-    // The largest groups, from their names to their member counts.
-    await pause(page, 300)
-    const groups = page.locator("table tbody tr")
-    const header = await box(page.locator("table thead tr"))
-    await zoomOn(page, { ...union(header, await box(groups.nth(3))), width: 560 })
-    await pause(page, 2400)
-    // A hard cut to the one the operator opens: no stretch of the list at 1× in between.
-    await cut(async () => {
-      await unzoom(page)
-      await clickLike(page, pointer, page.getByRole("link", { name: "Product team" }), H)
-      await page.getByRole("heading", { level: 1, name: "Product team" }).waitFor()
-      // The group's overview widgets come before its tabs, so the page scrolls them to the top.
-      await page.locator("[data-e2e=admin-group-members] > li").nth(3).waitFor()
-      await page.locator("[data-e2e=admin-group-tab]").first().evaluate((tab) =>
-        tab.scrollIntoView({ block: "start" })
-      )
-      await moveLike(page, pointer, { x: 900, y: 200 })
-    })
-    // Its tabs and first members, by name and address.
-    await pause(page, 300)
-    const tabs = await box(page.locator("[data-e2e=admin-group-tab]").first())
-    const fourth = await box(page.locator("[data-e2e=admin-group-members] > li").nth(3))
-    await zoomOn(page, { ...union(tabs, fourth), width: 600 })
-    await pause(page, 2600)
-  })
-  await unzoom(page)
-
-  // 7. Billing: its figures and first customers, then a hard cut to one customer's page with a
+  // 6. Billing: its figures and first customers, then a hard cut to one customer's page with a
   // refund in its history.
   await clickLike(page, pointer, page.getByRole("link", { name: "Billing" }), H)
   await page.getByRole("heading", { level: 1, name: "Billing" }).waitFor()
@@ -710,8 +675,8 @@ async function play(
     await pause(page, 2600)
     await cut(async () => {
       await unzoom(page)
-      await clickLike(page, pointer, page.getByRole("link", { name: CUSTOMER }), H)
-      await page.getByRole("heading", { level: 1, name: CUSTOMER }).waitFor()
+      await clickLike(page, pointer, page.getByRole("link", { name: customer }), H)
+      await page.getByRole("heading", { level: 1, name: customer }).waitFor()
       await page.getByText(/refunded$/).first().waitFor()
       await moveLike(page, pointer, { x: 1000, y: 620 })
     })
@@ -724,7 +689,7 @@ async function play(
   })
   await unzoom(page)
 
-  // 8. Newsletter: its numbers and how the list grew, slightly zoomed in.
+  // 7. Newsletter: its numbers and how the list grew, slightly zoomed in.
   await clickLike(page, pointer, page.getByRole("link", { name: "Newsletter" }), H)
   await page.getByRole("heading", { level: 1, name: "Newsletter" }).waitFor()
   await page.locator("[data-e2e=admin-newsletter-chart]").waitFor()
@@ -738,7 +703,37 @@ async function play(
   })
   await unzoom(page)
 
-  // 9. System: from its title to the second row of services, which ends where the caption starts.
+  // 8. Blog: its newest posts, Seed's own in several languages, with their status and sharing.
+  await clickLike(page, pointer, page.getByRole("link", { name: "Blog", exact: true }), H)
+  await page.getByRole("heading", { level: 1, name: "Blog" }).waitFor()
+  const posts = page.locator("[data-e2e=admin-blog-row]")
+  await posts.nth(3).waitFor()
+  await moveLike(page, pointer, { x: 1100, y: 700 })
+  await shot("Blog posts in every language, from draft to shared", async () => {
+    await pause(page, 300)
+    // From the search field to the fourth post, across the title, status and sharing columns.
+    const filters = await box(page.locator("[data-e2e=admin-blog-filters]"))
+    await zoomOn(page, { ...union(filters, await box(posts.nth(3))), width: 700 })
+    await pause(page, 3300)
+  })
+  await unzoom(page)
+
+  // 9. Jobs: the work the server does in the background, by state, and its newest runs.
+  await clickLike(page, pointer, page.getByRole("link", { name: "Jobs", exact: true }), H)
+  await page.getByRole("heading", { level: 1, name: "Jobs" }).waitFor()
+  const runs = page.locator("[data-e2e=admin-jobs-list] tbody tr")
+  await runs.nth(2).waitFor()
+  await moveLike(page, pointer, { x: 1100, y: 700 })
+  await shot("Every background job, and how each run went", async () => {
+    await pause(page, 300)
+    // Each row also holds a phone-only copy of its badge, hidden at this width: skip it.
+    const states = await box(page.locator("[data-e2e=admin-job-state]:visible").first())
+    await zoomOn(page, { ...union(states, await box(runs.nth(2))), width: 720 })
+    await pause(page, 3000)
+  })
+  await unzoom(page)
+
+  // 10. System: from its title to the second row of services, which ends where the caption starts.
   // The third row, the API build, runs under the caption: three rows would need a zoom below 1×.
   await clickLike(page, pointer, page.getByRole("link", { name: "System" }), H)
   await page.getByRole("heading", { level: 1, name: "System" }).waitFor()
@@ -756,29 +751,12 @@ async function play(
   await moveLike(page, pointer, { x: 1100, y: 690 })
   await shot("The health of every service", () => pause(page, 3000))
 
-  // 10. The same screen switches to light, from the operator's account menu, zoomed in on it.
-  await shot("Light and dark", async () => {
-    await pause(page, 100)
-    await clickInPlace(page, pointer, page.locator(ACCOUNT_MENU))
-    await pause(page, 300)
-    await zoomOn(page, await box(page.getByRole("menu")))
-    await pause(page, 1100)
-    await fillAboveCaption(page, system)
-    await pause(page, 500)
-    await clickInPlace(page, pointer, page.getByRole("menuitemradio", { name: "Light" }))
-    await moveLike(page, pointer, { x: 700, y: 420 })
-    await pause(page, 1300)
-  })
-
   // 11. End card.
   await card({ title: "Free and MIT-licensed. The code is on GitHub." })
   await shot(null, () => pause(page, 3000))
 
   return { still: poster, opening }
 }
-
-/** The button that opens the operator's account menu at the foot of the rail. */
-const ACCOUNT_MENU = "[data-e2e=account-menu-button]"
 
 /** Runs ffmpeg and fails with its error output. */
 async function ffmpeg(args: string[]): Promise<void> {
@@ -924,12 +902,17 @@ try {
     const list = `${frames}/list.txt`
     await Deno.writeTextFile(list, concatList(rec.segments, FPS))
     const seconds = rec.segments.reduce((sum, s) => sum + s.end - s.frames[0].at, 0)
+    if (seconds > MAX_SECONDS) {
+      throw new Error(`the video lasts ${seconds.toFixed(1)} s, over ${MAX_SECONDS} s`)
+    }
     if (await duration(MUSIC) < seconds) {
       throw new Error(`the music lasts less than the video's ${seconds.toFixed(1)} s`)
     }
+    // Both files are encoded and measured in the scratch folder first, so a file over its budget
+    // or too loud leaves the committed ones as they are.
     const webm = await encode(
       list,
-      `${VIDEO_DIR}admin-panel.webm`,
+      `${frames}/admin-panel.webm`,
       BUDGET.webm,
       (crf) => [
         "-c:v",
@@ -945,12 +928,12 @@ try {
         "-b:a",
         "96k",
       ],
-      [36, 42, 48],
+      [36, 40, 44, 48],
       seconds,
     )
     const mp4 = await encode(
       list,
-      `${VIDEO_DIR}admin-panel.mp4`,
+      `${frames}/admin-panel.mp4`,
       BUDGET.mp4,
       (crf) => [
         "-c:v",
@@ -970,11 +953,12 @@ try {
         "-movflags",
         "+faststart",
       ],
-      [24, 28, 32],
+      [24, 26, 28, 30, 32],
       seconds,
     )
-    for (const file of [`${VIDEO_DIR}admin-panel.webm`, `${VIDEO_DIR}admin-panel.mp4`]) {
-      const sound = await loudness(file)
+    const files = [`admin-panel.webm`, `admin-panel.mp4`]
+    for (const file of files) {
+      const sound = await loudness(`${frames}/${file}`)
       if (sound.integrated > LOUDNESS.integrated || sound.peak > LOUDNESS.peak) {
         throw new Error(
           `${file}'s music is too loud: ${sound.integrated} LUFS, peak ${sound.peak} dBFS`,
@@ -982,6 +966,7 @@ try {
       }
       console.log(`${file}: ${sound.integrated} LUFS, true peak ${sound.peak} dBFS`)
     }
+    for (const file of files) await Deno.copyFile(`${frames}/${file}`, `${VIDEO_DIR}${file}`)
     const poster = await encodePoster(
       posterFrames.still,
       `${POSTER_DIR}admin-panel-poster-${POSTER.width}.webp`,

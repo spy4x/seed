@@ -6,6 +6,7 @@ import {
   BillingGetQuery,
   BillingPeriod,
   BillingStatus,
+  type StoredGift,
   type StoredSubscription,
 } from "@domain/billing"
 import { readBillingSetup } from "@server/billing/setup.ts"
@@ -26,11 +27,24 @@ describe("billing configuration", () => {
     expect(settings("true").trialRequiresCard).toBe(true)
   })
 
+  it("hands the billing handlers the promotion code setting the setup read", () => {
+    const settings = (value: string) =>
+      billingSettingsOf(
+        readBillingSetup(createEnvReader({ BILLING_PROMOTION_CODES: value }), "dev", {
+          webhooks: true,
+        }),
+      )
+
+    expect(settings("false").promotionCodes).toBe(false)
+    expect(settings("true").promotionCodes).toBe(true)
+  })
+
   describe("the API's plan clock, as the command bus and the billing read are wired", () => {
     const DAY = 24 * 60 * 60 * 1000
     const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"
     /** A Pro subscription whose first payment failed `days` days before the system clock's now. */
-    const pastDue = (days: number) => ({
+    const pastDue = (days: number, gift: StoredGift | null = null) => ({
+      giftOf: () => Promise.resolve(gift),
       get: () =>
         Promise.resolve<StoredSubscription>({
           groupId,
@@ -52,11 +66,15 @@ describe("billing configuration", () => {
         "dev",
         { webhooks: true },
       )
-    const billingRead = async (days: number, graceDays?: string) => {
+    const billingRead = async (
+      days: number,
+      graceDays?: string,
+      gift: StoredGift | null = null,
+    ) => {
       const configured = setup(graceDays)
       const handler = createBillingGetHandler({
         billing: {
-          ...pastDue(days),
+          ...pastDue(days, gift),
           lockedRoleOf: () => Promise.resolve(null),
           customerOf: () => Promise.resolve("cus_1"),
           membersOf: () => Promise.resolve(1),
@@ -87,6 +105,18 @@ describe("billing configuration", () => {
       expect(await billingRead(8)).toBe("free")
       expect(await billingRead(1)).toBe("pro")
       expect(await billingRead(8, "10")).toBe("pro")
+    })
+
+    it("gives the plan check and the billing read the gift's plan only while the gift lasts", async () => {
+      const gift = (endsInMs: number): StoredGift => ({
+        planId: "pro",
+        endsAt: new Date(Date.now() + endsInMs),
+        endedAt: null,
+      })
+      expect(await createPlanOf(pastDue(8, gift(DAY)), setup())(groupId)).toBe("pro")
+      expect(await billingRead(8, undefined, gift(DAY))).toBe("pro")
+      expect(await createPlanOf(pastDue(8, gift(-DAY)), setup())(groupId)).toBe("free")
+      expect(await billingRead(8, undefined, gift(-DAY))).toBe("free")
     })
   })
 

@@ -1,8 +1,9 @@
 /**
  * The notes example behind its switch (`NOTES`, `readNotesSetup`): its operations and its routes.
- * Off, none is built, so a note, attachment or note-widget operation is refused as an unknown one
- * and their paths answer 404. The buses refuse their commands and queries too (`cqrs/+init.ts`).
+ * Off, none is built, so a note or note-widget operation is refused as an unknown one and their
+ * paths answer 404. The buses refuse their commands and queries too (`cqrs/+init.ts`).
  * Tags are no part of it: they stay on whatever `NOTES` says (`index.ts`, `realtimeHub.ts`).
+ * Nor are attachments: `attachmentKinds` leaves the notes' kind out while off (`realtimeHub.ts`).
  *
  * @module
  */
@@ -17,7 +18,6 @@ import type { NotesSetup } from "@server/notes/setup.ts"
 import type { APIContext } from "../../_types.ts"
 import { createNotesRoute } from "../../routes/notes.ts"
 import { createTokenApiRoute, type TokenApiContext } from "../../routes/token-api.ts"
-import { createAttachmentOperations } from "./attachments.ts"
 import type { NoteListDependencies } from "./list.ts"
 import { createNoteOperations } from "./operations.ts"
 import { createNoteWidgetOperations } from "./widgets.ts"
@@ -44,7 +44,7 @@ export interface NotesRoutesDependencies extends NotesFeatureDependencies {
 }
 
 /**
- * Every note, attachment and note-widget operation while the notes are on; none while off.
+ * Every note and note-widget operation while the notes are on; none while off.
  * The socket and `POST /api/call` serve the table this joins (`services/realtimeHub.ts`).
  */
 export function createNotesOperations(
@@ -73,14 +73,6 @@ export function createNotesOperations(
       total: (query) => queryBus.execute(query),
       added: (query) => queryBus.execute(query),
       series: (query) => queryBus.execute(query),
-    }),
-    ...createAttachmentOperations({
-      sign: (command) => commandBus.execute(command),
-      confirm: (command) => commandBus.execute(command),
-      cancel: (command) => commandBus.execute(command),
-      remove: (command) => commandBus.execute(command),
-      list: (query) => queryBus.execute(query),
-      download: (query) => queryBus.execute(query),
     }),
   }
 }

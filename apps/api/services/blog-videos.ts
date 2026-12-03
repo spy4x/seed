@@ -1,5 +1,6 @@
 import {
   BlogVideoError,
+  parsePostVideoDraftText,
   parsePostVideoUploadStart,
   POST_VIDEO_KIND_NAMES,
   type PostVideo,
@@ -7,6 +8,7 @@ import {
   postVideoPartBytes,
   postVideoPartCount,
   postVideoPartSize,
+  type PostVideoSendState,
   type PostVideoUploadParts,
   type PostVideoUploadStarted,
 } from "@domain/blog"
@@ -69,6 +71,16 @@ export interface BlogVideos {
   ): Promise<{ video: PostVideo }>
   /** Drops the upload and its parts. Throws `UPLOAD_NOT_FOUND`. */
   abort(target: BlogVideoTarget, uploadId: string): Promise<void>
+  /**
+   * What `video:send` needs to resume: the post at `slug`, its cuts, and the uploads in progress
+   * token `tokenId` started (another token's stay hidden). Throws `POST_NOT_FOUND`.
+   */
+  sendState(slug: string, tokenId: string): Promise<PostVideoSendState>
+  /**
+   * Writes `body` (`{ title, description, chapters }`) to the target's cut while it is a draft.
+   * Throws `INVALID_REQUEST`, `VIDEO_NOT_FOUND` or `VIDEO_NOT_DRAFT`.
+   */
+  writeDraftText(target: BlogVideoTarget, body: unknown): Promise<{ video: PostVideo }>
 }
 
 const EXTENSIONS = { "video/mp4": `mp4`, "video/webm": `webm` } as const
@@ -210,6 +222,40 @@ export function createBlogVideos({ db, files, logError }: BlogVideosOptions): Bl
       // The store first: when it fails, the row stays and the abort can be sent again.
       await files.abortMultipart(upload.objectKey, uploadId)
       await db.postVideos.takeUpload(target.postId, target.kind, uploadId, target.tokenId)
+    },
+
+    async sendState(slug, tokenId) {
+      const postId = await db.postVideos.findPostIdBySlug(slug)
+      if (postId === null) throw postNotFound()
+      const [videos, uploads] = await Promise.all([
+        db.postVideos.listVideos(postId),
+        db.postVideos.listUploads(postId, tokenId),
+      ])
+      return {
+        postId,
+        videos,
+        uploads: uploads.map(({ kind, uploadId, contentType, size }) => ({
+          kind,
+          uploadId,
+          contentType,
+          size,
+        })),
+      }
+    },
+
+    async writeDraftText(target, body) {
+      const text = parsePostVideoDraftText(body)
+      const written = await db.postVideos.writeDraftText(target.postId, target.kind, text)
+      if (written === null) {
+        throw new BlogVideoError(`VIDEO_NOT_FOUND`, `This post has no cut of this kind yet`)
+      }
+      if (`notDraft` in written) {
+        throw new BlogVideoError(
+          `VIDEO_NOT_DRAFT`,
+          `This cut is approved or published; send a new cut to change its text`,
+        )
+      }
+      return { video: written }
     },
   }
 

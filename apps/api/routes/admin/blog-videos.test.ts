@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { Hono, type MiddlewareHandler } from "hono"
 import { AuthAuditEventType, UserRole } from "@domain/identity"
-import { BlogVideoError, PostVideoKind } from "@domain/blog"
+import { BlogVideoError, type PostVideo, PostVideoKind } from "@domain/blog"
 import { mintApiToken } from "@server/api-tokens/api-tokens.ts"
 import type { FoundBlogUploadToken } from "@server/blog/upload-tokens.ts"
 import { FilesOffError } from "@server/files/files.ts"
@@ -15,7 +15,11 @@ import type { AppDbBase } from "../../services/db-base.ts"
 import { createBlogUploadTokens } from "../../services/blog-upload-tokens.ts"
 import type { BlogVideos } from "../../services/blog-videos.ts"
 import { createAdminRoute } from "./+routes.ts"
-import { BLOG_VIDEO_BODY_MAX_BYTES, createBlogVideosRoute } from "./blog-videos.ts"
+import {
+  BLOG_VIDEO_BODY_MAX_BYTES,
+  BLOG_VIDEO_DRAFT_BODY_MAX_BYTES,
+  createBlogVideosRoute,
+} from "./blog-videos.ts"
 
 const KEY = `test-only-api-token-key-0123456789abcdef`
 const ADMIN = `http://admin.example.com/api`
@@ -81,6 +85,16 @@ function buildApp(session: APIContext["Variables"]["auth"] = null) {
     ) => (calls.push([`complete`, target, uploadId]),
       Promise.reject(new BlogVideoError(`PARTS_MISSING`, `missing`, undefined, { missing: [1] }))),
     abort: (target, uploadId) => (calls.push([`abort`, target, uploadId]), Promise.resolve()),
+    sendState: (
+      slug,
+      tokenId,
+    ) => (calls.push([`sendState`, slug, tokenId]),
+      Promise.resolve({ postId: POST_ID, videos: [], uploads: [] })),
+    writeDraftText: (
+      target,
+      body,
+    ) => (calls.push([`writeDraftText`, target, body]),
+      Promise.resolve({ video: {} as PostVideo })),
   }
   const limit = (name: string): MiddlewareHandler => async (_c, next) => {
     limits.push(name)
@@ -294,6 +308,86 @@ describe(`blog video upload routes: requests`, () => {
       expect(calls).toEqual([])
     })
   }
+
+  it(`refuses the slug lookup and the draft text without a live upload token, before the service`, async () => {
+    for (
+      const [method, path, session] of [
+        [`GET`, `/admin/blog/posts/by-slug/weekly-1/videos`, false],
+        [`PUT`, `/admin/blog/posts/${POST_ID}/videos/video/draft`, false],
+        [`PUT`, `/admin/blog/posts/${POST_ID}/videos/video/draft`, true],
+      ] as const
+    ) {
+      const { app, calls, limits } = buildApp(session ? operator() : null)
+      const response = await send(app, path, {
+        method,
+        token: session ? undefined : revoked.secret,
+        headers: session ? { cookie: `sessionIdToken=1:token` } : {},
+      })
+
+      expect({ path, status: response.status }).toEqual({ path, status: 401 })
+      expect(calls).toEqual([])
+      expect(limits).toEqual([`ip`])
+    }
+  })
+
+  it(`looks a post up by slug for the token, uncached, spending the token's budget`, async () => {
+    const { app, calls, limits } = buildApp()
+    const response = await send(app, `/admin/blog/posts/by-slug/weekly-1/videos`, {
+      method: `GET`,
+      token: live.secret,
+    })
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get(`cache-control`)).toBe(`no-store`)
+    expect(await response.json()).toEqual({ postId: POST_ID, videos: [], uploads: [] })
+    expect(calls).toEqual([[`sendState`, `weekly-1`, TOKEN_ID]])
+    expect(limits).toEqual([`token`])
+  })
+
+  it(`answers a slug no post can have 404 POST_NOT_FOUND, before the service`, async () => {
+    const { app, calls } = buildApp()
+    for (const slug of [`Not_A_Slug`, `a`.repeat(101)]) {
+      const response = await send(app, `/admin/blog/posts/by-slug/${slug}/videos`, {
+        method: `GET`,
+        token: live.secret,
+      })
+      expect(response.status).toBe(404)
+      expect((await apiError(response)).reason).toBe(`POST_NOT_FOUND`)
+    }
+    expect(calls).toEqual([])
+  })
+
+  it(`passes a draft text the post, kind, token and body`, async () => {
+    const { app, calls } = buildApp()
+    const text = { title: `T`, description: `D`, chapters: [] }
+    const response = await send(app, `/admin/blog/posts/${POST_ID}/videos/short/draft`, {
+      method: `PUT`,
+      token: live.secret,
+      body: JSON.stringify(text),
+    })
+
+    expect(response.status).toBe(200)
+    expect(calls).toEqual([[`writeDraftText`, {
+      postId: POST_ID,
+      kind: PostVideoKind.SHORT,
+      tokenId: TOKEN_ID,
+    }, text]])
+  })
+
+  it(`refuses a draft text over ${BLOG_VIDEO_DRAFT_BODY_MAX_BYTES} bytes with INVALID_REQUEST`, async () => {
+    const { app, calls } = buildApp()
+    const response = await send(app, `/admin/blog/posts/${POST_ID}/videos/video/draft`, {
+      method: `PUT`,
+      token: live.secret,
+      body: JSON.stringify({
+        title: `T`,
+        description: `x`.repeat(BLOG_VIDEO_DRAFT_BODY_MAX_BYTES),
+      }),
+    })
+
+    expect((await apiError(response)).reason).toBe(`INVALID_REQUEST`)
+    expect(calls).toEqual([])
+  })
 
   it(`answers files off as 409 FILES_OFF, not a server error`, async () => {
     const route = createBlogVideosRoute({

@@ -126,6 +126,8 @@ export interface FakeSubscription {
 export type FakeOperatorAction =
   | { kind: `blocked` | `password-reset` | `sessions-ended`; user: number; ago: number }
   | { kind: `refund` | `time-given`; subscription: number; ago: number; note: string }
+  /** Pro given free to the group of a subscription that ended, until `endsIn` minutes from now. */
+  | { kind: `plan-given`; subscription: number; ago: number; endsIn: number; note: string }
   | { kind: `users-exported` | `subscribers-exported`; ago: number }
 
 export interface FakeDemoData {
@@ -721,6 +723,17 @@ function fakeOperator(
   })
   actions.push({ kind: `users-exported`, ago: int(3, 9) * DAY + int(0, DAY) })
   actions.push({ kind: `subscribers-exported`, ago: int(10, 25) * DAY + int(0, DAY) })
+  // No random draw here, so the data drawn after it stays the same for a seed.
+  const lapsed = subscriptions.findIndex((s) => s.status === BillingStatus.Canceled)
+  if (lapsed >= 0) {
+    actions.push({
+      kind: `plan-given`,
+      subscription: lapsed,
+      ago: Math.min(-subscriptions[lapsed].periodEndIn - HOUR, 2 * DAY),
+      endsIn: 60 * DAY,
+      note: `A partner school: Pro free for the spring term.`,
+    })
+  }
   return { joinedAgo: 210 * DAY, signIns, actions }
 }
 

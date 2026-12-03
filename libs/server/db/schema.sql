@@ -773,7 +773,7 @@ CREATE TABLE auth_audits (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
     CONSTRAINT auth_audits_event_type_check
-        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]))
+        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]))
 );
 
 CREATE INDEX idx_auth_audits_user_created_at ON auth_audits (user_id, created_at DESC);
@@ -1165,13 +1165,14 @@ CREATE TABLE note_attachments (
 CREATE INDEX idx_note_attachments_note ON note_attachments (note_id, created_at, id);
 CREATE INDEX idx_note_attachments_created_by ON note_attachments (created_by_user_id);
 
--- An upload that was signed, by any feature: a note attachment's names its note, a profile
--- picture's has none. The browser PUTs to `staging_key`; the confirm settles this row
--- first (`settled_at`), so one upload is confirmed at most once, and only by `user_id`. The id is
--- the file's id once confirmed. The worker deletes rows older than a day.
+-- An upload that was signed, by any feature: an attachment's names its record by kind and id
+-- (`note`), a profile picture's has neither. No foreign key, since the kinds' records live in
+-- tables of their own: the confirm checks the record is still live under the group's lock. The
+-- browser PUTs to `staging_key`; the confirm settles this row first (`settled_at`), so one upload
+-- is confirmed at most once, only by `user_id` and only through its own kind. The id is the
+-- file's id once confirmed. The worker deletes rows older than a day.
 CREATE TABLE file_uploads (
     id UUID PRIMARY KEY,
-    note_id UUID REFERENCES notes(id) ON DELETE CASCADE,
     user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     staging_key VARCHAR(200) NOT NULL,
     name VARCHAR(255) NOT NULL,
@@ -1181,11 +1182,14 @@ CREATE TABLE file_uploads (
     -- When the upload was confirmed or cancelled; NULL while it waits. A settled row stays until
     -- the clean-up, so the hourly upload budget still counts it.
     settled_at TIMESTAMPTZ(3),
+    record_kind VARCHAR(40),
+    record_id UUID,
     CONSTRAINT file_uploads_staging_key_unique UNIQUE (staging_key),
-    CONSTRAINT file_uploads_size_check CHECK (size_bytes >= 1)
+    CONSTRAINT file_uploads_size_check CHECK (size_bytes >= 1),
+    CONSTRAINT file_uploads_record_check CHECK ((record_kind IS NULL) = (record_id IS NULL))
 );
 
-CREATE INDEX idx_file_uploads_note ON file_uploads (note_id);
+CREATE INDEX idx_file_uploads_record ON file_uploads (record_kind, record_id);
 CREATE INDEX idx_file_uploads_user ON file_uploads (user_id);
 CREATE INDEX idx_file_uploads_created ON file_uploads (created_at);
 
@@ -1196,7 +1200,8 @@ CREATE TABLE file_deletions (
     queued_at TIMESTAMPTZ(3) DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
-CREATE FUNCTION queue_note_attachment_deletion() RETURNS trigger
+-- Every kind's attachment table queues its deleted rows' objects through this one function.
+CREATE FUNCTION queue_attachment_deletion() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
     INSERT INTO file_deletions (object_key) VALUES (OLD.object_key) ON CONFLICT DO NOTHING;
@@ -1206,7 +1211,7 @@ $$;
 
 CREATE TRIGGER note_attachments_queue_deletion
     AFTER DELETE ON note_attachments
-    FOR EACH ROW EXECUTE FUNCTION queue_note_attachment_deletion();
+    FOR EACH ROW EXECUTE FUNCTION queue_attachment_deletion();
 
 -- #464: an uploaded photo, keyed by its original's object, and the AVIF and WebP widths the
 -- worker made of it. `refused` is the processor's reason when it made none. A deleted row queues
@@ -1692,3 +1697,57 @@ CREATE TABLE blog_upload_tokens (
 
 -- The cascade from a deleted operator, and a password change revoking that operator's tokens.
 CREATE INDEX idx_blog_upload_tokens_created_by ON blog_upload_tokens (created_by, created_at DESC);
+
+-- #210: the opt-in weekly digest e-mail. See migration 2026_12_19_0001_weekly_digests.sql.
+CREATE TABLE weekly_digests (
+    user_id INT4 PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    id UUID NOT NULL UNIQUE,
+    weekday INT2 NOT NULL,
+    hour INT2 NOT NULL,
+    time_zone VARCHAR(64) NOT NULL,
+    next_at TIMESTAMPTZ(3) NOT NULL,
+    window_from TIMESTAMPTZ(3) NOT NULL,
+    last_sent_at TIMESTAMPTZ(3),
+    created_at TIMESTAMPTZ(3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMPTZ(3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT weekly_digests_weekday_check CHECK (weekday BETWEEN 1 AND 7),
+    CONSTRAINT weekly_digests_hour_check CHECK (hour BETWEEN 0 AND 23)
+);
+
+CREATE INDEX idx_weekly_digests_next_at ON weekly_digests (next_at);
+
+CREATE FUNCTION weekly_digest_next_at(after TIMESTAMPTZ, weekday INT2, hour INT2, zone TEXT)
+RETURNS TIMESTAMPTZ
+LANGUAGE sql STABLE AS $$
+    SELECT CASE WHEN slot AT TIME ZONE zone > after THEN slot AT TIME ZONE zone
+        ELSE (slot + INTERVAL '7 days') AT TIME ZONE zone END
+    FROM (
+        SELECT date_trunc('day', after AT TIME ZONE zone) + make_interval(
+            days => (weekday - extract(isodow FROM after AT TIME ZONE zone)::int + 7) % 7,
+            hours => hour
+        ) AS slot
+    ) AS local
+$$;
+
+-- A gift of a paid plan: an operator gives a group the plan free, with no provider and no card. It
+-- gives its plan while `ended_at` is unset and `ends_at`, if any, has not come; nothing runs at the
+-- end date. The operator columns have no foreign key, so the row outlives the operator.
+-- See migration 2026_12_21_0001_billing_gifts.sql.
+CREATE TABLE billing_gifts (
+    id UUID PRIMARY KEY,
+    group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    plan_id VARCHAR(64) NOT NULL,
+    reason TEXT NOT NULL,
+    given_by INT4 NOT NULL,
+    given_at TIMESTAMPTZ NOT NULL,
+    ends_at TIMESTAMPTZ,
+    ended_at TIMESTAMPTZ,
+    ended_by INT4,
+    end_note TEXT,
+    CONSTRAINT billing_gifts_reason_check CHECK (length(btrim(reason)) BETWEEN 1 AND 200),
+    CONSTRAINT billing_gifts_end_note_check CHECK (end_note IS NULL OR length(end_note) <= 200),
+    CONSTRAINT billing_gifts_ends_at_check CHECK (ends_at IS NULL OR ends_at > given_at)
+);
+
+-- At most one gift per group that is not ended.
+CREATE UNIQUE INDEX idx_billing_gifts_open ON billing_gifts (group_id) WHERE ended_at IS NULL;

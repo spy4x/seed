@@ -159,7 +159,7 @@ export default {
   "Reason.NAME_MISMATCH": "Esse não é o nome do grupo. Digite exatamente como aparece.",
   "Reason.NAME_TAKEN": "Outro canal já usa este nome.",
   "Reason.NEWSLETTER_OFF": "A newsletter está desligada, então não dá para enviar isto por e-mail.",
-  "Reason.NOTE_FULL": "Esta nota já tem o máximo de arquivos. Remova um antes.",
+  "Reason.RECORD_FULL": "Este item já tem o máximo de arquivos. Remova um antes.",
   "Reason.NOTE_NOT_FOUND": "Esta nota não existe mais.",
   "Reason.NOTHING_TO_MOVE": "Não há nada para mover.",
   "Reason.NOTIFICATION_NOT_FOUND": "Esta notificação não existe mais.",
@@ -221,6 +221,9 @@ export default {
   "Reason.UTM_SOURCE_TAKEN": "Outro canal já usa esta etiqueta de origem.",
   "Reason.USER_NOT_ACTIVE": "Esta conta não está ativa.",
   "Reason.VERSION_CONFLICT": "Outra pessoa alterou isto. Recarregue para ver as mudanças.",
+  "Reason.VIDEO_NOT_DRAFT":
+    "Este vídeo já foi aprovado ou publicado. Envie uma nova versão para mudar o texto.",
+  "Reason.VIDEO_NOT_FOUND": "Este post ainda não tem um vídeo deste tipo. Envie um primeiro.",
   "Reason.expired": "Este link expirou.",
   "Reason.invalid": "Este link não é válido.",
   "Reason.limited": "Muitas tentativas. Espere um pouco e tente de novo.",

@@ -32,6 +32,7 @@ function detail(updatedAt: string, overrides: Partial<AdminBillingDetail[`custom
     history: [],
     operatorIsMember: false,
     graceDays: 7,
+    gift: null,
   } satisfies AdminBillingDetail
 }
 

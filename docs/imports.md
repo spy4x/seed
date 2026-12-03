@@ -21,7 +21,8 @@ The SPA's two pages name no kind, so a product's kind reuses them:
   counts them (the header is line 1). The save button names the count of rows a save writes. A
   saved import offers the kind's list and an undo behind a confirmation.
 
-A kind's `ImportKindView` may add two parts; the notes kind uses neither:
+A kind's `ImportKindView` may add two parts. The notes kind adds neither, yet its server review
+shows the "Check the rows" section below, with no choice fields:
 
 - **`options`** draws the kind's own form above the picker, such as the account a statement
   belongs to: `initial`, `render({ value, onChange, disabled })` and `ready(value)`. A file chosen
@@ -125,7 +126,7 @@ removes them through the aggregate's own delete. An id already gone is skipped.
 
 Three optional parts of a kind, for files that land in one parent record or repeat what the group
 has already, such as a bank statement: it belongs to one account, and a second import of it must
-not save its rows twice. The notes kind uses none of them.
+not save its rows twice. The notes kind uses only the review ("The notes kind" below).
 
 - **Options at the upload.** `options` is a JSON object of text, at most 2048 bytes and 20 keys,
   each key a field key such as `accountId`. A kind with `readOptions` reads them inside the
@@ -247,6 +248,12 @@ UTF-8, UTF-16 with its byte-order mark, or a single-byte encoding (read as Windo
 delimiter is guessed. A first row that names a field (`title`, `name`, `subject`, `heading`) is the
 header. A file that is not text, such as a picture renamed `.csv`, fails with "The file is not a
 text file." A row needs a title; its body is optional. Undo moves the batch's notes to the trash.
+
+Its review skips a row whose title a live note of the same group already has, as "A note with
+this title exists". Two notes may share a title, so the skip is overridable: "Import anyway" saves
+it. A note of another group or in the trash skips nothing, and the commit job reviews again under
+the group's lock, so importing the same file twice adds nothing the second time. The reason is
+English, like the kind's other row messages.
 
 With `NOTES=false` (docs/start-a-product.md) the API and the worker leave this kind out: an upload
 of `kind=notes` is refused, and a notes import made before the switch fails when its job runs.

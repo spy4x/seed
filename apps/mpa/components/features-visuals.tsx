@@ -2,6 +2,7 @@
 import type { JSX } from "preact"
 import { WindowFrame } from "@spy4x/preact-ui/window-frame"
 import { TerminalText, useSite } from "../use-site.tsx"
+import { ArchitectureDiagram } from "./architecture-diagram.tsx"
 
 interface Box {
   x: number
@@ -201,6 +202,25 @@ export function DeployVisual(): JSX.Element {
           </li>
         ))}
       </ul>
+    </div>
+  )
+}
+
+/**
+ * Under the deploy section: what the one server runs and who should skip Seed, beside the
+ * diagram of Seed's parts. On a phone the diagram follows the text.
+ */
+export function OneServer(): JSX.Element {
+  const { t } = useSite()
+  return (
+    <div class="grid items-center gap-8 xl:grid-cols-2" data-e2e="one-server">
+      <div class="flex flex-col gap-4">
+        <p class="text-muted text-pretty">{t.t(`HomeServer.text`)}</p>
+        <p class="text-sm text-muted text-pretty">{t.t(`HomeServer.skip`)}</p>
+      </div>
+      <div class="min-w-0">
+        <ArchitectureDiagram />
+      </div>
     </div>
   )
 }

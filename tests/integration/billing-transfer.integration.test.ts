@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import type postgres from "postgres"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   BillingEventType,
   type BillingProvider,
@@ -151,6 +152,7 @@ Deno.test("transfer of a subscribed group moves its billing to the new owner", a
       log: () => {},
       graceDays: 7,
       trialRequiresCard: true,
+      promotionCodes: false,
       now: () => NOW,
       plans: TEST_PLANS,
     }
@@ -333,6 +335,7 @@ function handlers(sql: postgres.Sql, groups: Awaited<ReturnType<typeof team>>["r
     log: () => {},
     graceDays: 7,
     trialRequiresCard: true,
+    promotionCodes: false,
     now: () => NOW,
   }
   const checkout = createBillingCheckoutHandler(dependencies)
@@ -378,7 +381,7 @@ Deno.test("a group whose subscription has ended is transferred and starts afresh
   })
 })
 
-Deno.test("a billing notice about the old owner's subscription reaches the old owner", async () => {
+Deno.test("a billing notice about the old owner's subscription reaches the old owner, once no gift keeps the plan", async () => {
   await withSchema(async (sql) => {
     const billing = new PostgresBillingRepository(sql)
     const { repository, groupId, owner, admin } = await team(sql)
@@ -413,12 +416,23 @@ Deno.test("a billing notice about the old owner's subscription reaches the old o
       now: () => NOW,
     })
 
-    await mail(
-      { aggregateId: groupId, aggregateVersion: String(NOW.getTime()) } as Parameters<
-        JobHandler
-      >[0],
-    )
+    const run = () =>
+      mail(
+        { aggregateId: groupId, aggregateVersion: String(NOW.getTime()) } as Parameters<
+          JobHandler
+        >[0],
+      )
 
+    // While the group has an active gift its plan does not end, so the notice would be untrue.
+    await sql`
+      INSERT INTO billing_gifts (id, group_id, plan_id, reason, given_by, given_at, ends_at)
+      VALUES (${uuidV7()}, ${groupId}, 'pro', 'a partner', ${owner}, ${NOW}, NULL)
+    `
+    await run()
+    expect(sent).toEqual([])
+
+    await sql`UPDATE billing_gifts SET ended_at = ${NOW} WHERE group_id = ${groupId}`
+    await run()
     expect(sent.map((message) => message.to)).toEqual(["old@example.com"])
   })
 })

@@ -2,8 +2,8 @@ import type { BillingHandlerDependencies } from "./handlers.ts"
 import type { BillingSetup } from "@server/billing/setup.ts"
 import {
   type BillingRepository,
-  effectivePlanId,
   entitlementsOf,
+  groupPlanId,
   isSeatBilled,
   type Plan,
   UNLIMITED,
@@ -26,22 +26,27 @@ export function planClockOf(setup: Pick<BillingSetup, "graceDays">): PlanClock {
 }
 
 /**
- * The settings the billing handlers take from the setup: the {@link PlanClock} and whether a trial
- * asks for a card. The API's wiring spreads this, so a setting the setup reads reaches the handlers.
+ * The settings the billing handlers take from the setup: the {@link PlanClock}, whether a trial
+ * asks for a card and whether checkout takes a promotion code. The API's wiring spreads this, so a
+ * setting the setup reads reaches the handlers.
  */
 export function billingSettingsOf(
-  setup: Pick<BillingSetup, "graceDays" | "trialRequiresCard">,
-): Pick<BillingHandlerDependencies, "graceDays" | "now" | "trialRequiresCard"> {
-  return { ...planClockOf(setup), trialRequiresCard: setup.trialRequiresCard }
+  setup: Pick<BillingSetup, "graceDays" | "trialRequiresCard" | "promotionCodes">,
+): Pick<BillingHandlerDependencies, "graceDays" | "now" | "trialRequiresCard" | "promotionCodes"> {
+  return {
+    ...planClockOf(setup),
+    trialRequiresCard: setup.trialRequiresCard,
+    promotionCodes: setup.promotionCodes,
+  }
 }
 
-/** The plan a group is on at this moment, for the command bus's plan check. */
+/** The plan a group is on at this moment, its gift included, for the command bus's plan check. */
 export function createPlanOf(
-  billing: Pick<BillingRepository, "get">,
+  billing: Pick<BillingRepository, "get" | "giftOf">,
   setup: Pick<BillingSetup, "graceDays">,
 ): (groupId: string) => Promise<string> {
   const { graceDays, now } = planClockOf(setup)
-  return async (groupId) => effectivePlanId(await billing.get(groupId), now(), graceDays)
+  return (groupId) => groupPlanId(billing, groupId, now(), graceDays)
 }
 
 /**
@@ -50,7 +55,7 @@ export function createPlanOf(
  * route and a sign-up by invitation both read it here.
  */
 export function createInvitationPlanOf(
-  billing: Pick<BillingRepository, "get">,
+  billing: Pick<BillingRepository, "get" | "giftOf">,
   setup: Pick<BillingSetup, "graceDays" | "provider">,
 ): (groupId: string) => Promise<InvitationPlan> {
   const planOf = createPlanOf(billing, setup)

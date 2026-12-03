@@ -38,11 +38,18 @@ const HEADER_GUESSES: Record<string, RegExp> = {
 const noteRowSchema = type({ title: `string`, body: `string` })
 
 /**
+ * Why the review skips a row whose title a live note of the group has. Two notes may share a
+ * title, so the person can import it anyway; a second save of the same file then adds nothing.
+ */
+export const NOTE_TITLE_TAKEN = `A note with this title exists`
+
+/**
  * Seed's own import kind: notes from a CSV file, one note per row (`docs/imports.md`). The file may
  * be UTF-8, UTF-16 with its byte-order mark, or a single-byte encoding; its delimiter and header
  * are guessed (`@spy4x/platform/universal/csv`). A row needs a title; its body is optional. Cells
- * are stored as the text they are: a cell that looks like a formula or HTML stays that text. Undo
- * moves the batch's notes to the trash.
+ * are stored as the text they are: a cell that looks like a formula or HTML stays that text. The
+ * review skips a row whose title a live note of the group has ({@link NOTE_TITLE_TAKEN}), which the
+ * person may import anyway. Undo moves the batch's notes to the trash.
  */
 export const noteImportKind = importKind<{ title: string; body: string }>({
   id: NOTE_IMPORT_KIND.id,
@@ -93,6 +100,20 @@ export const noteImportKind = importKind<{ title: string; body: string }>({
       if (error instanceof NoteError) return err([error.message])
       throw error
     }
+  },
+  async review(tx, values, context) {
+    // Only this group's live notes: a title in another group, or in the trash, skips nothing.
+    const titles = [...new Set(values.map((value) => value.title))]
+    const existing = await tx<{ title: string }[]>`
+      SELECT DISTINCT title FROM notes
+      WHERE group_id = ${context.groupId} AND deleted_at IS NULL AND title = ANY(${titles})
+    `
+    const taken = new Set(existing.map((row) => row.title))
+    return values.map((value) =>
+      taken.has(value.title)
+        ? { skip: NOTE_TITLE_TAKEN, suggestions: {}, overridable: true }
+        : { skip: null, suggestions: {} }
+    )
   },
   async commit(tx, values, context) {
     const ids = await insertNoteRows(tx, context, values)

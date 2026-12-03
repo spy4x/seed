@@ -1510,6 +1510,7 @@ export default {
     "other": "Telegramからの応答を待っています…コードは1回だけ、{count}分間有効です。",
   },
   "ProfileView.codeMissing": "認証アプリのコードを入力してください",
+  "ProfileView.nameInvalid": "改行や不可視文字を含めず、1〜{max}文字で入力してください。",
   "ProfileView.telegramLinked": "Telegramと連携しました",
   "ProfileView.telegramLinkedBody": "今後、通知はTelegramに届きます。",
   "ProfileView.switched": "自分のアカウントにログインしました",
@@ -1786,6 +1787,7 @@ export default {
   "Tags.actions": "{name}の操作",
   "Tags.editTag": "タグを編集",
   "Tags.deleteTag": "タグを削除",
+  "Tags.deleting": "削除しています…",
   "Tags.deleteTitle": "タグ「{name}」を削除しますか？",
   "Tags.cancel": "キャンセル",
   "TagToasts.deletedTitle": "タグを削除しました",
@@ -1934,6 +1936,10 @@ export default {
   "AuthScreen.invitedSignIn": "ログインして招待を確認し、参加してください。",
   "AuthScreen.invitedSignUp":
     "アカウントを作成して招待を確認し、参加してください。すでにアカウントをお持ちの場合は、ログインしてください。",
+  "AuthScreen.inviteOnlyTitle": "招待が必要です",
+  "AuthScreen.inviteOnly":
+    "このサーバーでは、招待された方のみ新規登録できます。メンバーに招待リンクを送ってもらってください。",
+  "AuthScreen.signIn": "ログイン",
   "AuthScreen.loginOrUsername": "メールアドレスまたはユーザー名",
   "AuthScreen.email": "メールアドレス",
   "AuthScreen.signInTitle": "おかえりなさい",
