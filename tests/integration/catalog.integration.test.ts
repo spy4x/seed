@@ -27,7 +27,7 @@ import { catalogIndexNowJob } from "@server/catalog/catalog-indexnow-job.ts"
 import type { IndexNowSetup } from "@server/jobs/indexnow.ts"
 import { IMAGE_PROCESS_JOB } from "@server/files/images.ts"
 import { createAdminCatalog } from "../../apps/api/routes/admin/catalog.ts"
-import { applyMigrations } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * The catalog (#466) against a real Postgres with every migration applied: the admin's writes and
@@ -38,7 +38,7 @@ import { applyMigrations } from "./migrations.ts"
  * they are missing rather than skipping.
  */
 
-/** Runs `body` in a fresh schema, with every query the client sends pushed to `queries`. */
+/** Runs `body` in a fresh database, with every query the client sends pushed to `queries`. */
 async function withSchema(
   body: (sql: postgres.Sql, queries: string[]) => Promise<void>,
 ): Promise<void> {
@@ -50,17 +50,16 @@ async function withSchema(
     ...settings,
     max: 5,
     transform: postgres.camel,
-    connection: { options: `-c search_path=${schema}` },
+    database: schema,
     onnotice: () => {},
     debug: (_connection, query) => queries.push(query),
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    await applyMigrations(sql)
+    await createTestDatabase(admin, schema)
     await body(sql, queries)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
 }

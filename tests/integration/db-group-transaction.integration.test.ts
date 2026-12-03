@@ -5,7 +5,7 @@ import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { applyMigrations } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * Proves docs/handoff.md trap 5 against the real class `apps/api/services/db.ts`'s `DbService`
@@ -44,12 +44,11 @@ Deno.test({
       ...connection,
       max: 5,
       transform: postgres.camel,
-      connection: { options: `-c search_path=${schema}` },
+      database: schema,
     })
 
     try {
-      await admin`CREATE SCHEMA ${admin(schema)}`
-      await applyMigrations(sql)
+      await createTestDatabase(admin, schema)
 
       const [{ id: userId }] = await sql<IdRow[]>`
         WITH auth_user AS (INSERT INTO auth_users DEFAULT VALUES RETURNING id)
@@ -71,7 +70,7 @@ Deno.test({
       expect(rows[0].count).toBe(0)
     } finally {
       await sql.end({ timeout: 5 })
-      await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+      await dropTestDatabase(admin, schema)
       await admin.end({ timeout: 5 })
     }
   },

@@ -10,7 +10,7 @@ import { AuthAuditEventType, UserRole } from "@domain/identity"
 import { PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
 import { blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
 import { postVideoRows } from "@server/blog/post-videos.ts"
-import { applyMigrations, migrationNames } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * Blog upload tokens and post videos (#1130) against a real Postgres: what the token rows keep and
@@ -30,16 +30,15 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     ...settings,
     max: 5,
     transform: postgres.camel,
-    connection: { options: `-c search_path=${schema}` },
+    database: schema,
     onnotice: () => {},
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    await applyMigrations(sql, migrationNames())
+    await createTestDatabase(admin, schema)
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
 }

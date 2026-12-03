@@ -11,6 +11,7 @@ import { createIdempotencyMiddleware, PostgresIdempotencyStore } from "@spy4x/se
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 interface IdRow extends postgres.Row {
   id: number
@@ -21,7 +22,7 @@ interface SequenceRow extends postgres.Row {
   outbox: number
 }
 
-/** Runs `body` on a fresh schema built from schema.sql. */
+/** Runs `body` on a fresh database built from schema.sql. */
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
   const connection = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...connection, max: 1 })
@@ -30,16 +31,15 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     ...connection,
     max: 25,
     transform: postgres.camel,
-    connection: { options: `-c search_path=${schema}` },
+    database: schema,
     onnotice: () => {},
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    await sql.unsafe(await Deno.readTextFile("libs/server/db/schema.sql"))
+    await createTestDatabase(admin, schema, "schema.sql")
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
 }

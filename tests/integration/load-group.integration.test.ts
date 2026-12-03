@@ -6,6 +6,7 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { buildGroup, removeGroup } from "../load/group-db.ts"
 import { finishedDescription, planTier, type TierPlan } from "../load/group-plan.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * The large-group generator of `deno task load:group` (tests/load/group-db.ts) against a real
@@ -17,7 +18,6 @@ import { finishedDescription, planTier, type TierPlan } from "../load/group-plan
  * they are missing rather than skipping.
  */
 
-const MIGRATIONS_DIR = `libs/server/db/migrations`
 const PLAN: TierPlan = {
   ...planTier(`S`),
   notes: 120,
@@ -31,7 +31,7 @@ const PLAN: TierPlan = {
 }
 const quiet = () => {}
 
-/** Runs `body` against a fresh schema with every migration applied, and drops the schema after. */
+/** Runs `body` against a fresh database with every migration applied, and drops it after. */
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: quiet })
@@ -40,19 +40,15 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     ...settings,
     max: 2,
     transform: postgres.camel,
-    connection: { options: `-c search_path=${schema}` },
+    database: schema,
     onnotice: quiet,
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    const names = [...Deno.readDirSync(MIGRATIONS_DIR)].map((entry) => entry.name).sort()
-    for (const name of names) {
-      await sql.unsafe(await Deno.readTextFile(`${MIGRATIONS_DIR}/${name}`))
-    }
+    await createTestDatabase(admin, schema)
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
 }

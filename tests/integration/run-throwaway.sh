@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # `deno task test:integration:throwaway [arguments for test:integration]`: runs the integration
 # tests against a Postgres and a Valkey of their own, from the images the CI `integration` step
-# uses (.woodpecker/ci.yml), on spare loopback ports, with throw-away passwords that are never
-# printed. The arguments go to `deno task test:integration`: none runs tests/integration, a path
-# runs only that file or folder. The tests apply the migrations themselves, each to a fresh schema,
-# as in CI.
+# uses (.woodpecker/ci.yml), with its durability settings, on spare loopback ports, with throw-away
+# passwords that are never printed. The arguments go to `deno task test:integration`: none runs
+# tests/integration, a path runs only that file or folder. Each test works in a fresh database or
+# schema it makes itself, as in CI.
 #
 # Both containers are named `seed-it-<run>-…` and started with `--rm`, so stopping them on exit,
 # failure or Ctrl-C also removes them and their volumes. Needs Docker, or Podman with
@@ -28,7 +28,8 @@ DB_PASS=$(openssl rand -hex 24)
 KV_PASSWORD=$(openssl rand -hex 24)
 timeout 300 "$ENGINE" run --detach --rm --name "$PG_NAME" --pids-limit=500 --memory=2g \
   -e POSTGRES_USER=tester -e POSTGRES_PASSWORD="$DB_PASS" -e POSTGRES_DB=template_test \
-  -p 127.0.0.1::5432 "docker.io/library/$PG_IMAGE" >/dev/null
+  -p 127.0.0.1::5432 "docker.io/library/$PG_IMAGE" \
+  -c fsync=off -c synchronous_commit=off -c full_page_writes=off >/dev/null
 # REDISCLI_AUTH lets the `valkey-cli ping` below authenticate.
 timeout 300 "$ENGINE" run --detach --rm --name "$KV_NAME" --pids-limit=500 --memory=1g \
   -e REDISCLI_AUTH="$KV_PASSWORD" -p 127.0.0.1::6379 "docker.io/$KV_IMAGE" \

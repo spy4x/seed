@@ -49,14 +49,13 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { runBlockedOnLock } from "./group-team.ts"
 import { expectVersion7Ids } from "./ids.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * Tags and the notes that carry them against a real Postgres built from the migrations, through
  * the same handlers and gates the API puts on its buses. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and
  * `DB_NAME` (recipe in docs/handoff.md); it fails when they are missing rather than skipping.
  */
-
-const MIGRATIONS_DIR = "libs/server/db/migrations"
 
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
   const settings = buildPostgresOptions(requireDbConnection())
@@ -67,19 +66,16 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     max: 10,
     transform: postgres.camel,
     // Names the connections so a lock count sees only this test's, not a parallel file's.
-    connection: { options: `-c search_path=${schema}`, application_name: schema },
+    database: schema,
+    connection: { application_name: schema },
     onnotice: () => {},
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    const names = [...Deno.readDirSync(MIGRATIONS_DIR)].map((entry) => entry.name).sort()
-    for (const name of names) {
-      await sql.unsafe(await Deno.readTextFile(`${MIGRATIONS_DIR}/${name}`))
-    }
+    await createTestDatabase(admin, schema)
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
 }

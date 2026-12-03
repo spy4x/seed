@@ -46,8 +46,8 @@ import { createOutboxProcessor } from "../../libs/server/jobs/wiring.ts"
 import { MAILED_CODE_MAX_GUESSES } from "../../libs/server/auth/mailed-codes.ts"
 import { readAdminUserParts } from "../../libs/server/auth/admin-users.ts"
 import { expectVersion7Ids } from "./ids.ts"
-import { applyMigrations } from "./migrations.ts"
 import { notified, sessionsOfRows, subscribeNewest } from "./push-rows.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * Sign-in and sign-up by an e-mailed code, and password reset by one (#391, #752), through the
@@ -80,16 +80,15 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
     ...settings,
     max: 10,
     transform: postgres.camel,
-    connection: { options: `-c search_path=${schema}` },
+    database: schema,
     onnotice: () => {},
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    await applyMigrations(sql)
+    await createTestDatabase(admin, schema)
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
 }

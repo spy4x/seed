@@ -14,7 +14,7 @@ import type { APIContext } from "../../apps/api/_types.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { applyMigrations } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * A signed-in request against a real Postgres and the API's real `RedisKvStore`, while the
@@ -120,7 +120,7 @@ class FakeValkey {
   }
 }
 
-/** A database schema of its own, a fake Valkey behind the API's real `RedisKvStore`, and an app. */
+/** A database of its own, a fake Valkey behind the API's real `RedisKvStore`, and an app. */
 async function withValkeyApp(
   body: (fixture: {
     sql: postgres.Sql
@@ -139,14 +139,13 @@ async function withValkeyApp(
     ...settings,
     max: 10,
     transform: postgres.camel,
-    connection: { options: `-c search_path=${schema}` },
+    database: schema,
     onnotice: () => {},
   })
   let valkey = FakeValkey.start(KV_PASSWORD)
   let kv: RedisKvStore | undefined
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    await applyMigrations(sql)
+    await createTestDatabase(admin, schema)
     kv = await RedisKvStore.connect("127.0.0.1", valkey.port, "api", {
       password: KV_PASSWORD,
     })
@@ -196,7 +195,7 @@ async function withValkeyApp(
     kv?.close()
     valkey.stop()
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
 }

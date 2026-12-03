@@ -5,12 +5,13 @@ import { createTotpFailures } from "../../apps/api/services/totp-failures.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 interface IdRow extends postgres.Row {
   id: number
 }
 
-/** Runs `body` on a fresh schema built from schema.sql, with a helper that opens more clients. */
+/** Runs `body` on a fresh database built from schema.sql, with a helper that opens more clients. */
 async function withSchema(
   body: (open: () => postgres.Sql, sql: postgres.Sql) => Promise<void>,
 ): Promise<void> {
@@ -23,20 +24,19 @@ async function withSchema(
       ...connection,
       max: 25,
       transform: postgres.camel,
-      connection: { options: `-c search_path=${schema}` },
+      database: schema,
       onnotice: () => {},
     })
     clients.push(client)
     return client
   }
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
+    await createTestDatabase(admin, schema, "schema.sql")
     const first = open()
-    await first.unsafe(await Deno.readTextFile("libs/server/db/schema.sql"))
     await body(open, first)
   } finally {
     for (const client of clients) await client.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, schema)
     await admin.end({ timeout: 5 })
   }
 }

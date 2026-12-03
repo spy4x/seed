@@ -16,12 +16,18 @@ export function migrationNames(): string[] {
     .sort()
 }
 
-/** Runs the named migration files on `sql`, in the order given (every migration by default). */
+/**
+ * Runs the named migration files on `sql`, in the order given (every migration by default).
+ *
+ * An index is built without `CONCURRENTLY`: that build waits for every older transaction in the
+ * database, so test files running side by side would wait for each other. The index is the same.
+ */
 export async function applyMigrations(
   sql: postgres.Sql,
   names: readonly string[] = migrationNames(),
 ): Promise<void> {
   for (const name of names) {
-    await sql.unsafe(await Deno.readTextFile(`${MIGRATIONS_DIR}/${name}`))
+    const migration = await Deno.readTextFile(`${MIGRATIONS_DIR}/${name}`)
+    await sql.unsafe(migration.replaceAll("INDEX CONCURRENTLY", "INDEX"))
   }
 }
