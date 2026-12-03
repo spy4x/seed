@@ -194,6 +194,8 @@ export default {
   "Reason.UTM_SOURCE_TAKEN": "已有其他渠道使用这个来源标签。",
   "Reason.USER_NOT_ACTIVE": "此账号未激活。",
   "Reason.VERSION_CONFLICT": "其他人修改了这项内容，请刷新查看他们的更改。",
+  "Reason.VIDEO_NOT_DRAFT": "此视频已获批准或已发布。要修改文字，请上传新版本。",
+  "Reason.VIDEO_NOT_FOUND": "这篇文章还没有这类视频。请先上传。",
   "Reason.expired": "这个链接已过期。",
   "Reason.invalid": "这个链接无效。",
   "Reason.limited": "尝试次数过多，请稍后再试。",

@@ -235,6 +235,10 @@ export default {
   "Reason.USER_NOT_ACTIVE": "Ce compte n’est pas actif.",
   "Reason.VERSION_CONFLICT":
     "Quelqu’un d’autre a modifié cet élément. Rechargez pour voir ses modifications.",
+  "Reason.VIDEO_NOT_DRAFT":
+    "Cette vidéo est approuvée ou publiée. Envoyez une nouvelle version pour modifier son texte.",
+  "Reason.VIDEO_NOT_FOUND":
+    "Cet article n’a pas encore de vidéo de ce type. Envoyez-en une d’abord.",
   "Reason.expired": "Ce lien a expiré.",
   "Reason.invalid": "Ce lien n’est pas valide.",
   "Reason.limited": "Trop de tentatives. Patientez un moment et réessayez.",

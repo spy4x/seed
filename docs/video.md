@@ -143,6 +143,34 @@ alone: to the middle of the gap within 0.1 s, or where touching words meet. It n
 | `brief.md`, `edit-list.json`  | The request for the edit list, and the list                           |
 | `claude-reply.txt`            | Claude's raw reply, when Claude was asked                             |
 
+## Sending the cut
+
+`deno task video:send` sends a finished cut to a blog post as a draft. Nothing is approved or
+published: an operator reviews the draft in the admin panel.
+
+```sh
+export SEED_ADMIN_URL=https://admin.example.com  # the admin host
+export SEED_UPLOAD_TOKEN=tpu_...                 # an upload token (docs/blog.md, "The upload token")
+deno task video:send <slug> <folder>             # the post's slug, the folder video:cut wrote
+```
+
+- **What goes up.** `long.mp4` as the post's video and `short.mp4` as its Short, each in parts
+  straight to the file store. Then the long video's title (the first option of `titles.md`), its
+  description (`description.md`) and the chapters read from the description's timestamp lines.
+- **Resuming.** Stopped halfway, the same command picks up where it left off: the server lists the
+  parts it already has and only the missing ones are sent. A file the server already holds as the
+  current cut, with the same size, is skipped, so a rerun after a finished send sends nothing.
+  A changed file goes up as a new cut and is a draft again.
+- **An approved cut** keeps its text: send a new cut to change it.
+- **At the end** it prints the admin link to the post.
+- **Errors.** A missing or refused token names `SEED_UPLOAD_TOKEN`; a missing address names
+  `SEED_ADMIN_URL`. The token is never printed.
+- **Not sent yet.** The captions (`long.srt`), thumbnails, `transcript.md` and `edit-list.json`
+  wait for the review step ([#1195](https://github.com/spy4x/seed/issues/1195)), which decides
+  where they live.
+
+The tests (`infra/scripts/video-send.test.ts`) drive the whole command against a fake server.
+
 ## Changing the cut
 
 Edit `edit-list.json` (drop a cut, move the Short, rename a chapter) and run the same command

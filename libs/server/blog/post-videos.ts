@@ -10,6 +10,7 @@ import type postgres from "postgres"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   type PostVideo,
+  type PostVideoDraftText,
   type PostVideoKind,
   PostVideoStatus,
   type PostVideoType,
@@ -69,6 +70,22 @@ export interface PostVideoRows {
    * the replaced file for deletion.
    */
   upsertCompleted(video: PostVideoCompleted): Promise<PostVideo>
+  /** The id of the post at `slug`, or `null`. */
+  findPostIdBySlug(slug: string): Promise<string | null>
+  /** The post's current cuts, the video before the Short. */
+  listVideos(postId: string): Promise<PostVideo[]>
+  /** The post's uploads in progress that token `tokenId` started. */
+  listUploads(postId: string, tokenId: string): Promise<PostVideoUpload[]>
+  /**
+   * Writes the title, description and chapters of the post's cut of `kind` while it is a draft,
+   * and answers it; `null` when there is no cut, or `{ notDraft: true }` when it is approved or
+   * published.
+   */
+  writeDraftText(
+    postId: string,
+    kind: PostVideoKind,
+    text: PostVideoDraftText,
+  ): Promise<PostVideo | { notDraft: true } | null>
 }
 
 interface PostVideoRow {
@@ -148,20 +165,63 @@ export function postVideoRows(sql: postgres.Sql): PostVideoRows {
         RETURNING id, post_id, kind, content_type, size, status, cut_version, approved_at,
           approved_by_name, created_at, updated_at
       `
-      return {
-        id: row.id,
-        postId: row.postId,
-        kind: row.kind,
-        contentType: row.contentType,
-        size: Number(row.size),
-        status: row.status,
-        cutVersion: row.cutVersion,
-        approvedAt: row.approvedAt?.toISOString() ?? null,
-        approvedByName: row.approvedByName,
-        createdAt: row.createdAt.toISOString(),
-        updatedAt: row.updatedAt.toISOString(),
-      }
+      return toVideo(row)
     },
+
+    async findPostIdBySlug(slug) {
+      const [row] = await sql<{ id: string }[]>`SELECT id FROM blog_posts WHERE slug = ${slug}`
+      return row?.id ?? null
+    },
+
+    async listVideos(postId) {
+      const rows = await sql<PostVideoRow[]>`
+        SELECT id, post_id, kind, content_type, size, status, cut_version, approved_at,
+          approved_by_name, created_at, updated_at
+        FROM post_videos WHERE post_id = ${postId} ORDER BY kind
+      `
+      return rows.map(toVideo)
+    },
+
+    async listUploads(postId, tokenId) {
+      const rows = await sql<PostVideoUpload[]>`
+        SELECT * FROM post_video_uploads
+        WHERE post_id = ${postId} AND token_id = ${tokenId} ORDER BY kind
+      `
+      return rows.map(toUpload)
+    },
+
+    async writeDraftText(postId, kind, text) {
+      const [row] = await sql<PostVideoRow[]>`
+        UPDATE post_videos SET title = ${text.title}, description = ${text.description},
+          chapters = ${
+        sql.json(text.chapters as postgres.JSONValue)
+      }, updated_at = CURRENT_TIMESTAMP
+        WHERE post_id = ${postId} AND kind = ${kind} AND status = ${PostVideoStatus.DRAFT}
+        RETURNING id, post_id, kind, content_type, size, status, cut_version, approved_at,
+          approved_by_name, created_at, updated_at
+      `
+      if (row) return toVideo(row)
+      const [exists] = await sql`
+        SELECT 1 FROM post_videos WHERE post_id = ${postId} AND kind = ${kind}
+      `
+      return exists ? { notDraft: true } : null
+    },
+  }
+}
+
+function toVideo(row: PostVideoRow): PostVideo {
+  return {
+    id: row.id,
+    postId: row.postId,
+    kind: row.kind,
+    contentType: row.contentType,
+    size: Number(row.size),
+    status: row.status,
+    cutVersion: row.cutVersion,
+    approvedAt: row.approvedAt?.toISOString() ?? null,
+    approvedByName: row.approvedByName,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
   }
 }
 

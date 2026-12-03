@@ -283,6 +283,12 @@
       "command": "deno run --no-prompt -R -W --allow-run=ffmpeg,ffprobe,whisper-cli,claude --allow-env=WHISPER_MODEL,HOME infra/scripts/video-cut.ts",
       "description": "Cuts a talking-head recording: transcript, silences, Claude's edit list, the long cut, one Short, levelled audio and drafts (docs/video.md)"
     },
+    // reads the cut folder, which can be anywhere, hence -R; the network for the admin host and
+    // the file store the signed part URLs name
+    "video:send": {
+      "command": "deno run --no-prompt -R -N --allow-env=SEED_ADMIN_URL,SEED_UPLOAD_TOKEN infra/scripts/video-send.ts",
+      "description": "Sends a video:cut folder's video, Short and texts to a blog post as a draft, resuming a broken upload (docs/video.md)"
+    },
     "video:test": {
       "command": "deno test --no-prompt -R -W --allow-run=deno,ffmpeg,ffprobe --allow-env=PATH infra/scripts/video-cut-flow.test.ts",
       "description": "Runs video:cut end to end on a generated clip with fake whisper-cli and claude; needs ffmpeg (CI step video)"

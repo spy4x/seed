@@ -340,5 +340,67 @@ Deno.test("post video rows", async (t) => {
         expect(queued.length).toBe(1)
       },
     )
+
+    await t.step(
+      "video:send's reads: the post by slug, its cuts, and only the asking token's uploads",
+      async () => {
+        const postId = await newPost(sql, operator)
+        const [{ slug }] = await sql<{ slug: string }[]>`
+          SELECT slug FROM blog_posts WHERE id = ${postId}
+        `
+        await videos.replaceUpload(upload(postId, `mine`))
+        await videos.replaceUpload({
+          ...upload(postId, `theirs`),
+          kind: PostVideoKind.SHORT,
+          tokenId: uuidV7(),
+        })
+        await videos.upsertCompleted({
+          postId,
+          kind: PostVideoKind.VIDEO,
+          fileKey: `blog/videos/${postId}/v.mp4`,
+          contentType: `video/mp4`,
+          size: 10,
+        })
+
+        expect(await videos.findPostIdBySlug(slug)).toBe(postId)
+        expect(await videos.findPostIdBySlug(`no-such-slug`)).toBeNull()
+        expect((await videos.listVideos(postId)).map((v) => [v.kind, v.size]))
+          .toEqual([[PostVideoKind.VIDEO, 10]])
+        expect((await videos.listUploads(postId, tokenId)).map((u) => u.uploadId))
+          .toEqual([`mine`])
+      },
+    )
+
+    await t.step(
+      "writeDraftText writes a draft's text, refuses an approved cut and answers null for none",
+      async () => {
+        const postId = await newPost(sql, operator)
+        const text = { title: `T`, description: `D`, chapters: [{ start: 5, title: `C` }] }
+        expect(await videos.writeDraftText(postId, PostVideoKind.VIDEO, text)).toBeNull()
+
+        await videos.upsertCompleted({
+          postId,
+          kind: PostVideoKind.VIDEO,
+          fileKey: `blog/videos/${postId}/v.mp4`,
+          contentType: `video/mp4`,
+          size: 10,
+        })
+        const written = await videos.writeDraftText(postId, PostVideoKind.VIDEO, text)
+        expect(written && `status` in written ? written.status : null).toBe(PostVideoStatus.DRAFT)
+        const [row] = await sql`
+          SELECT title, description, chapters FROM post_videos WHERE post_id = ${postId}
+        `
+        expect(row).toEqual(text)
+
+        await sql`
+          UPDATE post_videos SET status = ${PostVideoStatus.APPROVED},
+            approved_at = CURRENT_TIMESTAMP WHERE post_id = ${postId}
+        `
+        expect(await videos.writeDraftText(postId, PostVideoKind.VIDEO, { ...text, title: `X` }))
+          .toEqual({ notDraft: true })
+        const [after] = await sql`SELECT title FROM post_videos WHERE post_id = ${postId}`
+        expect(after.title).toBe(`T`)
+      },
+    )
   })
 })

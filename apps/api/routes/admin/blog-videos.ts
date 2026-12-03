@@ -4,7 +4,13 @@ import type { ContentfulStatusCode } from "hono/utils/http-status"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import { bearerTokenFromHeaders } from "@spy4x/server/http/bearer-auth"
 import { JSON_BODY_WRONG_TYPE, readJsonBody } from "@spy4x/server/http/bounded-body"
-import { BlogVideoError, type BlogVideoErrorCode, postVideoKindOf } from "@domain/blog"
+import {
+  BLOG_SLUG_MAX_LENGTH,
+  BLOG_SLUG_PATTERN,
+  BlogVideoError,
+  type BlogVideoErrorCode,
+  postVideoKindOf,
+} from "@domain/blog"
 import type { APIContext } from "../../_types.ts"
 import type { BlogVideos, BlogVideoTarget } from "../../services/blog-videos.ts"
 import type { LiveBlogUploadToken } from "../../services/blog-upload-tokens.ts"
@@ -24,6 +30,12 @@ export interface BlogUploadContext {
 /** The largest body an upload route takes: a type and a size. */
 export const BLOG_VIDEO_BODY_MAX_BYTES = 1024
 
+/**
+ * The largest body of a draft's text: a 5,000-character description and 100 chapters, with room
+ * for multi-byte characters.
+ */
+export const BLOG_VIDEO_DRAFT_BODY_MAX_BYTES = 64 * 1024
+
 /** What the upload routes need. */
 export interface BlogVideosRouteDependencies {
   /** The live upload token a request presents, or `null`. Reads the database on every call. */
@@ -42,8 +54,10 @@ export const BLOG_VIDEO_STATUS: Record<BlogVideoErrorCode, ContentfulStatusCode>
   TOKEN_INVALID: 401,
   POST_NOT_FOUND: 404,
   UPLOAD_NOT_FOUND: 404,
+  VIDEO_NOT_FOUND: 404,
   TOKEN_NOT_FOUND: 404,
   PARTS_MISSING: 409,
+  VIDEO_NOT_DRAFT: 409,
   TOKEN_ALREADY_REVOKED: 409,
   FILE_TOO_LARGE: 413,
   FILE_TYPE: 415,
@@ -78,6 +92,10 @@ export function blogVideoErrorResponse(c: Context, error: unknown): Response {
  * - `GET …/uploads/:uploadId/parts` lists the stored parts and signs a `PUT` URL for each other.
  * - `POST …/uploads/:uploadId/complete` joins and checks the parts → `{ video }`.
  * - `DELETE …/uploads/:uploadId` drops the upload → 204.
+ * - `GET /posts/by-slug/:slug/videos` finds a post by its slug for `video:send` → `{ postId,
+ *   videos, uploads }`: its cuts, and only the uploads in progress this token started.
+ * - `PUT /posts/:postId/videos/:kind/draft` writes a draft cut's `{ title, description, chapters }`
+ *   → `{ video }`; an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
  *
  * `:kind` is `video` or `short`. A request without a live upload token gets 401 `TOKEN_INVALID`
  * and spends its address's budget; a live token spends only its own.
@@ -106,6 +124,18 @@ export function createBlogVideosRoute(
   }
   return new Hono<BlogUploadContext>()
     .onError((error, c) => blogVideoErrorResponse(c, error))
+    .get(`/posts/by-slug/:slug/videos`, gate, async (c) => {
+      const slug = c.req.param(`slug`) ?? ``
+      if (slug.length > BLOG_SLUG_MAX_LENGTH || !BLOG_SLUG_PATTERN.test(slug)) {
+        throw new BlogVideoError(`POST_NOT_FOUND`, `This post does not exist.`)
+      }
+      c.header(`Cache-Control`, `no-store`)
+      return c.json(await dependencies.videos.sendState(slug, c.get(`uploadToken`).id))
+    })
+    .put(`/posts/:postId/videos/:kind/draft`, gate, async (c) => {
+      const body = await readBody(c, BLOG_VIDEO_DRAFT_BODY_MAX_BYTES)
+      return c.json(await dependencies.videos.writeDraftText(targetOf(c), body))
+    })
     .post(uploads, gate, async (c) => {
       const started = await dependencies.videos.start(targetOf(c), await readBody(c))
       return c.json(started, 201)
@@ -141,12 +171,15 @@ function uploadIdOf(c: Context<BlogUploadContext>): string {
   return uploadId
 }
 
-async function readBody(c: Context<BlogUploadContext>): Promise<unknown> {
+async function readBody(
+  c: Context<BlogUploadContext>,
+  maxBytes = BLOG_VIDEO_BODY_MAX_BYTES,
+): Promise<unknown> {
   let refused: BlogVideoError | undefined
   const invalid = (message: string) => new BlogVideoError(`INVALID_REQUEST`, message)
   try {
     return await readJsonBody(c, {
-      maxBytes: BLOG_VIDEO_BODY_MAX_BYTES,
+      maxBytes,
       requireJsonContentType: true,
       toError: ({ status }) =>
         refused = invalid(status === 415 ? JSON_BODY_WRONG_TYPE : `Request body must be JSON`),

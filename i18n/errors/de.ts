@@ -235,6 +235,9 @@ export default {
   "Reason.USER_NOT_ACTIVE": "Dieses Konto ist nicht aktiv.",
   "Reason.VERSION_CONFLICT":
     "Jemand anderes hat das geändert. Lade die Seite neu, um die Änderungen zu sehen.",
+  "Reason.VIDEO_NOT_DRAFT":
+    "Dieses Video ist freigegeben oder veröffentlicht. Lade eine neue Fassung hoch, um den Text zu ändern.",
+  "Reason.VIDEO_NOT_FOUND": "Dieser Beitrag hat noch kein Video dieser Art. Lade zuerst eins hoch.",
   "Reason.expired": "Dieser Link ist abgelaufen.",
   "Reason.invalid": "Dieser Link ist ungültig.",
   "Reason.limited": "Zu viele Versuche. Warte eine Weile und versuche es dann noch einmal.",

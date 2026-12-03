@@ -361,8 +361,9 @@ demo's admin sees the list without New token or Revoke.
 
 - A token starts with `tpu_` and lasts 30, 90 or 365 days. It never works as a personal API token,
   and a personal token (`tpl_`) never works here.
-- It opens only the four upload routes below, only on the admin host. A session cookie opens none
-  of them, and the token opens no other admin route.
+- It opens only the four upload routes below and the two `video:send` uses besides them (a post's
+  cuts by slug, and a draft cut's title, description and chapters), only on the admin host. A
+  session cookie opens none of them, and the token opens no other admin route.
 - Every operator sees every live token and may revoke any of them. A token also stops when its
   maker changes or resets their password, is blocked or deleted, or is no longer an operator.
 - Creating, using (a finished upload), revoking and refusing a token each write an audit row on its
@@ -374,7 +375,7 @@ never a secret or a hash), `POST` with `{ "name", "expiresInDays", "password" }`
 
 ### Uploading a cut
 
-`deno task video:send` ([#1193](https://github.com/spy4x/seed/issues/1193)) will do this for you.
+`deno task video:send <slug> <folder>` does this for you ([docs/video.md](video.md#sending-the-cut)).
 By hand, with `KIND` set to `video` or `short`:
 
 ```sh
