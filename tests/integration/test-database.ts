@@ -18,10 +18,14 @@ export type TemplateSource = "migrations" | "schema.sql"
 
 const PREFIX = "seed_it_template_"
 const SCHEMA_FILE = "libs/server/db/schema.sql"
-/** The Postgres error codes: the database does not exist, and it is in use. */
+/** The Postgres error codes: no such database, a session is connected to it, its name is taken. */
 const MISSING = "3D000"
 const IN_USE = "55006"
-/** The advisory lock that lets one connection build or drop templates at a time. */
+const TAKEN = new Set(["42P04", "23505"])
+/**
+ * The advisory lock that lets one connection build or drop templates at a time. Postgres keeps
+ * advisory locks per database, so a run with another `DB_NAME` can build the same template too.
+ */
 const LOCK = 7_331_001
 
 const hashes = new Map<TemplateSource, Promise<string>>()
@@ -65,7 +69,7 @@ async function buildTemplate(
     `
     for (const { datname } of stale) {
       await admin`DROP DATABASE IF EXISTS ${admin(datname)}`.catch((error) => {
-        // Another run is copying it: the next build drops it.
+        // A session is connected to it: the next build drops it.
         if (error.code !== IN_USE) throw error
       })
     }
@@ -85,7 +89,13 @@ async function buildTemplate(
       } finally {
         await sql.end({ timeout: 5 })
       }
-      await admin`ALTER DATABASE ${admin(building)} RENAME TO ${admin(name)}`
+      await admin`ALTER DATABASE ${admin(building)} RENAME TO ${admin(name)}`.catch(
+        async (error) => {
+          // A run with another `DB_NAME` finished the same template first: use that one.
+          if (!TAKEN.has(error.code)) throw error
+          await admin`DROP DATABASE ${admin(building)}`
+        },
+      )
     } catch (error) {
       await admin`DROP DATABASE IF EXISTS ${admin(building)} WITH (FORCE)`
       throw error

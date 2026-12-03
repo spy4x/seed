@@ -120,7 +120,7 @@ class FakeValkey {
   }
 }
 
-/** A database schema of its own, a fake Valkey behind the API's real `RedisKvStore`, and an app. */
+/** A database of its own, a fake Valkey behind the API's real `RedisKvStore`, and an app. */
 async function withValkeyApp(
   body: (fixture: {
     sql: postgres.Sql

@@ -48,7 +48,7 @@ const PASSWORD = "Passw0rd!"
 const ORIGIN = "https://app.example.test"
 const FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0"
 
-/** Runs `body` against a fresh schema with every migration applied, and drops the schema after. */
+/** Runs `body` against a fresh database with every migration applied, and drops it after. */
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })

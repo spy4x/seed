@@ -66,7 +66,7 @@ const COOKIE_SECRET = "integration-test-only-cookie-secret-0123456789"
 const PASSWORD = "Passw0rd!"
 const ORIGIN = "https://app.example.test"
 
-/** Runs `body` against a fresh schema with every migration applied, and drops the schema after. */
+/** Runs `body` against a fresh database with every migration applied, and drops it after. */
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # `deno task test:integration:throwaway [arguments for test:integration]`: runs the integration
 # tests against a Postgres and a Valkey of their own, from the images the CI `integration` step
-# uses (.woodpecker/ci.yml), with its durability settings, on spare loopback ports, with throw-away passwords that are never
-# printed. The arguments go to `deno task test:integration`: none runs tests/integration, a path
-# runs only that file or folder. Each test works in a fresh database or schema it makes itself,
-# as in CI.
+# uses (.woodpecker/ci.yml), with its durability settings, on spare loopback ports, with throw-away
+# passwords that are never printed. The arguments go to `deno task test:integration`: none runs
+# tests/integration, a path runs only that file or folder. Each test works in a fresh database or
+# schema it makes itself, as in CI.
 #
 # Both containers are named `seed-it-<run>-…` and started with `--rm`, so stopping them on exit,
 # failure or Ctrl-C also removes them and their volumes. Needs Docker, or Podman with

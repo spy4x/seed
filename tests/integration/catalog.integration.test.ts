@@ -38,7 +38,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * they are missing rather than skipping.
  */
 
-/** Runs `body` in a fresh schema, with every query the client sends pushed to `queries`. */
+/** Runs `body` in a fresh database, with every query the client sends pushed to `queries`. */
 async function withSchema(
   body: (sql: postgres.Sql, queries: string[]) => Promise<void>,
 ): Promise<void> {

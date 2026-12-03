@@ -11,7 +11,7 @@ interface IdRow extends postgres.Row {
   id: number
 }
 
-/** Runs `body` on a fresh schema built from schema.sql, with a helper that opens more clients. */
+/** Runs `body` on a fresh database built from schema.sql, with a helper that opens more clients. */
 async function withSchema(
   body: (open: () => postgres.Sql, sql: postgres.Sql) => Promise<void>,
 ): Promise<void> {

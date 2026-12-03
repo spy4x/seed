@@ -20,14 +20,10 @@ interface IdRow extends postgres.Row {
 
 const SETTLE_MS = 5_000
 
-// NOTIFY is database-wide, not schema-wide. Other integration files run in parallel against the
-// same database, so a listener also hears other processes' changes.
-// Every listener here keeps only the groups this test created.
-
 /**
  * Passes the news of one group on to `realtime`, the way `listenForGroupNews` hands it to the
  * API's socket service, and records each sequence once it was handled. Another group's news is
- * dropped: it may come from another process on the same database, whose user ids can match.
+ * dropped.
  */
 function onlyGroup(realtime: Realtime, groupId: string) {
   const announced: number[] = []
@@ -49,7 +45,7 @@ function onlyGroup(realtime: Realtime, groupId: string) {
   return { target, announced, lost }
 }
 
-/** Runs `body` on a fresh schema built from schema.sql. */
+/** Runs `body` on a fresh database built from schema.sql. */
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
   const connection = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...connection, max: 1, onnotice: () => {} })

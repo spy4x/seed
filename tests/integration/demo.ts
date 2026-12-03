@@ -16,7 +16,7 @@ import { migrationNames } from "./migrations.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * What the public demo's integration tests share (docs/demo.md): a migrated schema of its own, the
+ * What the public demo's integration tests share (docs/demo.md): a migrated database of its own, the
  * seed's options, and readers of what it wrote. The tests are in four files because the tests of
  * one file run one after another, and these are the slowest of the folder.
  *
@@ -43,7 +43,7 @@ export const DEV_OPTIONS: DemoSeedOptions = { ...OPTIONS, adminPassword: PASSWOR
 /** A day whose fake data the reset picks: the demo's date there is 2026-10-20. */
 export const DAY = new Date("2026-10-20T12:00:00Z")
 
-/** Runs `body` against a fresh schema with every migration applied, and drops the schema after. */
+/** Runs `body` against a fresh database with every migration applied, and drops it after. */
 export async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
