@@ -4,20 +4,19 @@
  * paths answer 404. The buses refuse their commands and queries too (`cqrs/+init.ts`).
  * Tags are no part of it: they stay on whatever `NOTES` says (`index.ts`, `realtimeHub.ts`).
  * Nor are attachments: `attachmentKinds` leaves the notes' kind out while off (`realtimeHub.ts`).
+ * Nor is the personal-token API: it stays on, and its list leaves the notes' resource out while off
+ * (`features/token-api-resources.ts`).
  *
  * @module
  */
 
 import type { Hono } from "hono"
-import type { Context, MiddlewareHandler } from "hono"
 import type { CommandBus, QueryBus } from "@spy4x/platform/cqrs"
 import type { Operations } from "@spy4x/realtime/operations"
 import type { Actor } from "@domain/identity"
-import type { LiveApiToken } from "@server/api-tokens/api-tokens.ts"
 import type { NotesSetup } from "@server/notes/setup.ts"
 import type { APIContext } from "../../_types.ts"
 import { createNotesRoute } from "../../routes/notes.ts"
-import { createTokenApiRoute, type TokenApiContext } from "../../routes/token-api.ts"
 import type { NoteListDependencies } from "./list.ts"
 import { createNoteOperations } from "./operations.ts"
 import { createNoteWidgetOperations } from "./widgets.ts"
@@ -34,13 +33,6 @@ export interface NotesFeatureDependencies {
 /** What the routes need beside the buses. */
 export interface NotesRoutesDependencies extends NotesFeatureDependencies {
   expectedOrigin?: string
-  /** The personal-token API's checks; it serves notes only, so it shares their switch. */
-  tokenApi: {
-    authenticate(c: Context, presented: string | undefined): Promise<LiveApiToken | null>
-    auditRefusal(c: Context, tokenId: string, reason: `scope`): Promise<void>
-    limitByIp: MiddlewareHandler<TokenApiContext>
-    limitByToken: MiddlewareHandler<TokenApiContext>
-  }
 }
 
 /**
@@ -78,9 +70,8 @@ export function createNotesOperations(
 }
 
 /**
- * Mounts the note routes and the personal-token API (`/v1`) on `app` while the notes are
- * on, and nothing while off. Call it before `/groups`, whose authentication would answer for
- * `/groups/:groupId/notes` otherwise.
+ * Mounts the note routes on `app` while the notes are on, and nothing while off. Call it before
+ * `/groups`, whose authentication would answer for `/groups/:groupId/notes` otherwise.
  */
 export function mountNotesRoutes(
   app: Hono<APIContext>,
@@ -88,7 +79,7 @@ export function mountNotesRoutes(
   dependencies: NotesRoutesDependencies,
 ): void {
   if (!setup.on) return
-  const { commandBus, queryBus, cursor, noteCreated, expectedOrigin, tokenApi } = dependencies
+  const { commandBus, queryBus, cursor, noteCreated, expectedOrigin } = dependencies
   app.route(
     "/groups/:groupId/notes",
     createNotesRoute({
@@ -105,17 +96,6 @@ export function mountNotesRoutes(
       get: (query) => queryBus.execute(query),
       cursor,
       expectedOrigin,
-    }),
-  )
-  // The only routes that accept a token, and they accept nothing else.
-  app.route(
-    "/v1",
-    createTokenApiRoute({
-      ...tokenApi,
-      list: (query) => queryBus.execute(query),
-      get: (query) => queryBus.execute(query),
-      create: (command) => commandBus.execute(command),
-      cursor,
     }),
   )
 }

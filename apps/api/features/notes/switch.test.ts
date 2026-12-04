@@ -45,12 +45,6 @@ function routesApp(setup: NotesSetup) {
   const routes: NotesRoutesDependencies = {
     ...dependencies,
     expectedOrigin: WEB_APP_URL,
-    tokenApi: {
-      authenticate: () => Promise.resolve(null),
-      auditRefusal: () => Promise.resolve(),
-      limitByIp: async (_c, next) => await next(),
-      limitByToken: async (_c, next) => await next(),
-    },
   }
   const app = new Hono<APIContext>().basePath(`/api`)
   app.use(`*`, async (c, next) => {
@@ -62,7 +56,10 @@ function routesApp(setup: NotesSetup) {
   return { app, dispatched }
 }
 
-/** Every route the notes and the personal-token API answer. Tags are outside the switch. */
+/**
+ * Every route the notes answer. Tags are outside the switch, and so is the personal-token API,
+ * whose note routes `routes/token-api.test.ts` covers with the notes off.
+ */
 const NOTE_ROUTES: ReadonlyArray<[string, string]> = [
   [`GET`, `/groups/${GROUP}/notes`],
   [`POST`, `/groups/${GROUP}/notes`],
@@ -71,9 +68,6 @@ const NOTE_ROUTES: ReadonlyArray<[string, string]> = [
   [`PATCH`, `/groups/${GROUP}/notes/${NOTE}`],
   [`DELETE`, `/groups/${GROUP}/notes/${NOTE}`],
   [`POST`, `/groups/${GROUP}/notes/${NOTE}/restore`],
-  [`GET`, `/v1/groups/${GROUP}/notes`],
-  [`POST`, `/v1/groups/${GROUP}/notes`],
-  [`GET`, `/v1/groups/${GROUP}/notes/${NOTE}`],
 ]
 
 /** One request to `path`, signed in and from the app's own page. */
@@ -110,7 +104,7 @@ async function call(operations: Operations<Actor>, name: string) {
 }
 
 describe(`the notes switch`, () => {
-  it(`mounts every note and token-API route while the notes are on`, async () => {
+  it(`mounts every note route while the notes are on`, async () => {
     const { app } = routesApp(NOTES_ON)
     for (const [method, path] of NOTE_ROUTES) {
       expect({ method, path, status: (await send(app, method, path)).status }).not.toMatchObject({
@@ -119,7 +113,7 @@ describe(`the notes switch`, () => {
     }
   })
 
-  it(`answers 404 on every note and token-API route with the notes off, and reads nothing`, async () => {
+  it(`answers 404 on every note route with the notes off, and reads nothing`, async () => {
     const { app, dispatched } = routesApp(NOTES_OFF)
     for (const [method, path] of NOTE_ROUTES) {
       expect({ method, path, status: (await send(app, method, path)).status }).toEqual({

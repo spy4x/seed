@@ -1,10 +1,12 @@
 import type { CqrsMiddleware } from "@spy4x/platform/cqrs"
 import { secondFactorSatisfied } from "@spy4x/server/sign-in"
 import { AccessError, type Actor, UserMFAStatus } from "@domain/identity"
-import { assertTokenMayDispatch, TOKEN_MESSAGES, type TokenNeed } from "./token-scope.ts"
-
-// deno-lint-ignore no-explicit-any
-type MessageConstructor = new (...args: any[]) => { data: unknown }
+import {
+  assertTokenMayDispatch,
+  type MessageConstructor,
+  tokenMessagesOf,
+  type TokenNeed,
+} from "./token-scope.ts"
 
 /**
  * Throws `MFA_REQUIRED` unless the actor's session is strong enough for user-facing work.
@@ -37,7 +39,7 @@ function actorOf(data: unknown): Actor | null {
  * anonymous message fails loudly the first time it runs. Forgetting to guard a user-facing one
  * fails silently, in production, as a missing authorization check.
  *
- * Exemptions are listed in one place, the app's `sessionGate` below, so the whole authorization
+ * Exemptions are listed in one place, the app's gate below (`createAppSessionGate`), so the whole authorization
  * posture can be read in one screen and reviewed as a diff when it changes.
  *
  * Exempted messages are anonymous by construction: sign-in before a session exists, or a worker
@@ -46,11 +48,11 @@ function actorOf(data: unknown): Actor | null {
  *
  * An actor built from a personal API token (`actor.token`) passes only for the messages in
  * `tokenMessages`, in the token's group, and only for reads when the token is read-only
- * (`./token-scope.ts`).
+ * (`./token-scope.ts`). Left out, `tokenMessages` is empty: a token may send nothing.
  */
 export function createSessionGate(
   anonymous: Iterable<MessageConstructor> = [],
-  tokenMessages: ReadonlyMap<MessageConstructor, TokenNeed> = TOKEN_MESSAGES,
+  tokenMessages: ReadonlyMap<MessageConstructor, TokenNeed> = new Map(),
 ): CqrsMiddleware {
   const exempt = new Set<unknown>(anonymous)
   return (message, next) => {
@@ -71,12 +73,18 @@ export function createSessionGate(
 }
 
 /**
- * The app's gate, attached to both bus singletons where they are built (`services/commandBus.ts`
- * and `services/queryBus.ts`), so no dispatch can reach a handler without passing it.
+ * The app's gate over the token API's `resources`: a token may send only the messages they name.
+ * `services/token-api.ts` builds it from the one resource list and attaches it to both bus
+ * singletons where they are built (`services/commandBus.ts` and `services/queryBus.ts`), so no
+ * dispatch can reach a handler without passing it.
  *
  * Deny by default: a message only skips the gate by being listed here, and the list is empty
  * because every message currently carries an actor. Anonymous flows - sign-in, sign-up, password
  * reset - are REST services rather than CQRS messages today; if they become messages, add them
  * here.
  */
-export const sessionGate: CqrsMiddleware = createSessionGate([])
+export function createAppSessionGate(
+  resources: Iterable<{ messages: ReadonlyMap<MessageConstructor, TokenNeed> }>,
+): CqrsMiddleware {
+  return createSessionGate([], tokenMessagesOf(resources))
+}

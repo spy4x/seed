@@ -1,9 +1,9 @@
 import { ApiTokenError } from "@domain/api-tokens"
 import type { ActorToken } from "@domain/identity"
-import { NoteCreateCommand, NoteGetQuery, NoteListQuery } from "@domain/notes"
 
+/** The class of a command or query. */
 // deno-lint-ignore no-explicit-any
-type MessageConstructor = new (...args: any[]) => { data: unknown }
+export type MessageConstructor = new (...args: any[]) => { data: unknown }
 
 /** What a message asks of an API token. */
 export enum TokenNeed {
@@ -14,20 +14,24 @@ export enum TokenNeed {
 }
 
 /**
- * The messages an API token may send, and what each one needs. Deny by default: anything
- * missing here is refused for a token, whatever the owner could do with a session, so a new
- * command never becomes reachable by a script by accident. Account actions (password, address,
- * deletion, sessions, tokens) are REST services, not messages, and the token API does not route to
- * them; they can never be listed here.
+ * The messages an API token may send, and what each one needs: those the token API's resources
+ * name (`features/token-api-resources.ts`). Deny by default: anything no resource names is refused
+ * for a token, whatever the owner could do with a session, so a new command never becomes
+ * reachable by a script by accident. Account actions (password, address, deletion, sessions,
+ * tokens) are REST services, not messages, and the token API does not route to them; they can
+ * never be named here. A message two resources name needs the stricter of their two needs.
  */
-export const TOKEN_MESSAGES: ReadonlyMap<MessageConstructor, TokenNeed> = new Map<
-  MessageConstructor,
-  TokenNeed
->([
-  [NoteListQuery, TokenNeed.READ],
-  [NoteGetQuery, TokenNeed.READ],
-  [NoteCreateCommand, TokenNeed.WRITE],
-])
+export function tokenMessagesOf(
+  resources: Iterable<{ messages: ReadonlyMap<MessageConstructor, TokenNeed> }>,
+): ReadonlyMap<MessageConstructor, TokenNeed> {
+  const messages = new Map<MessageConstructor, TokenNeed>()
+  for (const resource of resources) {
+    for (const [message, need] of resource.messages) {
+      messages.set(message, Math.max(need, messages.get(message) ?? need))
+    }
+  }
+  return messages
+}
 
 /**
  * Throws `TOKEN_SCOPE` unless `token` may send `message`: the message is in `allowed`, names the
