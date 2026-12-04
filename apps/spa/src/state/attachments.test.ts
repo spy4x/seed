@@ -5,7 +5,11 @@ import type { Attachment, AttachmentListResult } from "@domain/attachments"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import app from "@i18n/app/en.ts"
 import { messageText } from "@ui/message.ts"
-import { type AttachmentDependencies, createAttachmentsStore } from "./attachments.ts"
+import {
+  attachmentCalls,
+  type AttachmentDependencies,
+  createAttachmentsStore,
+} from "./attachments.ts"
 
 /** The store's message as an English screen shows it. */
 const EN = createTranslator({ language: `en`, catalogs: [{ source: app }] })
@@ -55,8 +59,8 @@ function fakeCalls(overrides: Partial<AttachmentDependencies> = {}) {
   let signed = 0
   let online = true
   const dependencies: AttachmentDependencies = {
-    list: ({ noteId }) => {
-      calls.push(`list ${noteId}`)
+    list: ({ recordId }) => {
+      calls.push(`list ${recordId}`)
       return Promise.resolve<AttachmentListResult>({ attachments: [], usage })
     },
     sign: ({ name }) => {
@@ -211,7 +215,10 @@ describe(`note attachments store`, () => {
   })
 
   it(`keeps files chosen for a new note waiting, and uploads them once the note is created`, async () => {
+    const signedFor: string[] = []
     const { dependencies, calls } = fakeCalls()
+    const sign = dependencies.sign
+    dependencies.sign = (input) => (signedFor.push(input.recordId), sign(input))
     const store = createAttachmentsStore(dependencies)
     await store.open(GROUP, null)
 
@@ -224,6 +231,7 @@ describe(`note attachments store`, () => {
     await settle()
     expect(store.rows.value.map((row) => row.status)).toEqual([`ready`])
     expect(calls).toContain(`sign scan.pdf`)
+    expect(signedFor).toEqual([NOTE])
     expect(store.usage.value).toMatchObject({ maxFiles: 100 })
   })
 
@@ -465,8 +473,8 @@ describe(`note attachments store`, () => {
     const late = deferred<AttachmentListResult>()
     const other = `0199c3a0-0000-7000-8000-000000000009`
     const { dependencies } = fakeCalls({
-      list: ({ noteId }) =>
-        noteId === NOTE ? late.promise : Promise.resolve({ attachments: [], usage }),
+      list: ({ recordId }) =>
+        recordId === NOTE ? late.promise : Promise.resolve({ attachments: [], usage }),
     })
     const store = createAttachmentsStore(dependencies)
     const first = store.open(GROUP, NOTE)
@@ -476,7 +484,7 @@ describe(`note attachments store`, () => {
       usage,
     })
     await first
-    expect(store.noteId.value).toBe(other)
+    expect(store.recordId.value).toBe(other)
     expect(store.rows.value).toEqual([])
   })
 
@@ -494,5 +502,81 @@ describe(`note attachments store`, () => {
     fail = true
     const expired = await store.link(`abc`).then(() => null, (cause: Error) => cause.message)
     expect(english(expired)).toBe(`This link expired. Try again.`)
+  })
+
+  it(`says a full record is a full note when the server refuses a file for that reason`, async () => {
+    const full = new RealtimeRequestError(`bad_request`, `full`, { code: `RECORD_FULL`, limit: 10 })
+    const { dependencies } = fakeCalls({ sign: () => Promise.reject(full) })
+    const store = createAttachmentsStore(dependencies)
+    await store.open(GROUP, NOTE)
+    store.add([file(`scan.pdf`)])
+    await settle()
+    expect(english(store.rows.value[0].error!)).toBe(
+      `A note can hold up to 10 files. scan.pdf wasn't attached.`,
+    )
+  })
+
+  it(`words a full record with the kind's own sentence when one is given`, async () => {
+    const full = new RealtimeRequestError(`bad_request`, `full`, { code: `RECORD_FULL`, limit: 3 })
+    const { dependencies } = fakeCalls({ sign: () => Promise.reject(full) })
+    const store = createAttachmentsStore(dependencies, { recordFull: `TaskFiles.full` })
+    await store.open(GROUP, NOTE)
+    store.add([file(`scan.pdf`)])
+    await settle()
+    expect(store.rows.value[0].error).toEqual({
+      key: `TaskFiles.full`,
+      values: { count: 3, name: `scan.pdf` },
+    })
+  })
+})
+
+describe(`attachment calls of a record kind`, () => {
+  /** A calls port that records each operation's name and payload. */
+  function recordingPort() {
+    const sent: [string, unknown][] = []
+    const answer = <T>(name: string, payload: unknown) => {
+      sent.push([name, payload])
+      return Promise.resolve(undefined as T)
+    }
+    return { sent, port: { query: answer, command: answer } }
+  }
+
+  it(`lists a note's files with attachment.list and the note's id`, async () => {
+    const { sent, port } = recordingPort()
+    const calls = attachmentCalls({ prefix: `attachment`, recordField: `noteId` }, port)
+    await calls.list({ groupId: GROUP, recordId: NOTE })
+    expect(sent).toEqual([[`attachment.list`, { groupId: GROUP, noteId: NOTE }]])
+  })
+
+  it(`calls a second kind's own operations, naming its record field in list and sign`, async () => {
+    const { sent, port } = recordingPort()
+    const calls = attachmentCalls({ prefix: `taskFile`, recordField: `taskId` }, port)
+    const id = `0199c3a0-0000-7000-8000-000000000101`
+    await calls.list({ groupId: GROUP, recordId: NOTE })
+    await calls.sign({
+      groupId: GROUP,
+      recordId: NOTE,
+      name: `a.pdf`,
+      contentType: `application/pdf`,
+      size: 1,
+    })
+    await calls.confirm({ groupId: GROUP, id })
+    await calls.cancel({ groupId: GROUP, id })
+    await calls.remove({ groupId: GROUP, id })
+    await calls.download({ groupId: GROUP, id })
+    expect(sent).toEqual([
+      [`taskFile.list`, { groupId: GROUP, taskId: NOTE }],
+      [`taskFile.sign`, {
+        groupId: GROUP,
+        taskId: NOTE,
+        name: `a.pdf`,
+        contentType: `application/pdf`,
+        size: 1,
+      }],
+      [`taskFile.confirm`, { groupId: GROUP, id }],
+      [`taskFile.cancel`, { groupId: GROUP, id }],
+      [`taskFile.remove`, { groupId: GROUP, id }],
+      [`taskFile.download`, { groupId: GROUP, id }],
+    ])
   })
 })
