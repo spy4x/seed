@@ -99,6 +99,15 @@ reaches CI or the repository.
 5. Upload `app-release.aab` to the internal testing track first, install it from there, and sign
    in. Play Console lists what a new account must do before production, such as a closed test.
 
+## The app sells nothing
+
+Google Play requires its own billing for a digital subscription bought in an app
+([Payments policy](https://support.google.com/googleplay/android-developer/answer/9858738)). So
+the Android app sells nothing: `android.appendUserAgent` in `capacitor.config.json` adds
+`SeedApp-Android` to the webview's user agent, and the SPA (`apps/spa/src/native-app.ts`) hides
+selling exactly as [the iOS app's section](ios.md#the-app-sells-nothing) lists. Keep the marker as
+it is: the SPA looks for that string. `tests/native-apps.test.ts` checks the setting.
+
 ## Known gaps
 
 - **Sign-in with Google, GitHub or a passkey does not work in the app.** Capacitor opens any other
