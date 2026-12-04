@@ -345,7 +345,9 @@ async function signInPerson(): Promise<void> {
 
 /** Signs the administrator in through the form, then opens every screen once so none loads slowly. */
 async function signInAndWarmUp(page: Page): Promise<void> {
-  await page.goto("/sign-in")
+  // A fresh development server optimizes its dependencies on the first load and reloads the page,
+  // which can take longer than Playwright's default 30 s.
+  await page.goto("/sign-in", { timeout: 120_000 })
   await page.locator("[data-e2e=auth-form-login]").fill(ADMIN_EMAIL)
   await page.locator("[data-e2e=auth-form-password]").fill(SEED_PASSWORD!)
   await page.locator("[data-e2e=auth-form-submit]").click()
@@ -784,7 +786,9 @@ async function encode(
   seconds: number,
 ): Promise<number> {
   // The fps filter holds each frame for its listed duration; `-fps_mode cfr` loses seconds.
-  const filters = `fps=${FPS},scale=${OUTPUT.width}:${OUTPUT.height}:flags=lanczos,format=yuv420p`
+  // The screencast's PNGs are full range; browsers expect TV range, so the scale converts to it.
+  const filters =
+    `fps=${FPS},scale=${OUTPUT.width}:${OUTPUT.height}:flags=lanczos:out_range=tv,format=yuv420p`
   const music = [
     `atrim=0:${seconds.toFixed(3)}`,
     `volume=${MUSIC_GAIN_DB}dB`,
@@ -812,6 +816,8 @@ async function encode(
       // Ends the video where the recording ended, not after the list's closing repeat.
       "-t",
       seconds.toFixed(3),
+      "-color_range",
+      "tv",
       ...codec(quality),
       out,
     ])
