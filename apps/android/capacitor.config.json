@@ -5,5 +5,8 @@
   "server": {
     "url": "https://app.seedsaas.com",
     "errorPath": "index.html"
+  },
+  "android": {
+    "appendUserAgent": "SeedApp-Android"
   }
 }

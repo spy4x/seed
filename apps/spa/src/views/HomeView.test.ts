@@ -76,7 +76,7 @@ describe("landingPath", () => {
     expect(landingPath({ ...invited, selectedGroupId: "family" })).toBe(NOTE_PATHS.list)
   })
 
-  it("never sends a new owner to the plan inside the iOS app, nor waits for the billing", () => {
+  it("never sends a new owner to the plan inside the native apps, nor waits for the billing", () => {
     expect(landingPath(owner({ selling: true }))).toBe(GROUP_PATHS.billing("g"))
     expect(landingPath(owner({ selling: false }))).toBe(NOTE_PATHS.list)
     expect(landingPath(owner({ selling: false, billing: undefined }))).toBe(NOTE_PATHS.list)

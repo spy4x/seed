@@ -15,7 +15,7 @@ import { groupsStore } from "../state/groups.ts"
 import { invitationsStore } from "../state/invitations.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { isSpaPath } from "./spa-paths.ts"
-import { sellingOn } from "../ios-app.ts"
+import { sellingOn } from "../native-app.ts"
 
 const network = createOnlineStatus()
 
@@ -56,7 +56,7 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   const selling = sellingOn()
   const seatPrice = billing?.seatPrice ?? null
   const seatCode = createFailure?.code === ("SEAT_PRICE_NOT_ACCEPTED" satisfies InvitationErrorCode)
-  // The iOS app sells nothing, so it shows no per-member price: a per-seat group says up front that
+  // The native apps sell nothing, so they show no per-member price: a per-seat group says up front that
   // it takes no invitation in the app, and a refusal for the price shows that notice too.
   const notInApp = !selling && (!!seatPrice || seatCode)
   // A create refused for want of the price confirmation shows its message at the confirmation, or at
