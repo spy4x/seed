@@ -30,7 +30,7 @@ export const ADMIN_VIDEO = {
     `The Dashboard shows the last 30 days: people, new sign-ups, who is active, groups, notes and guest accounts, then zooms in on the chart of active people per day.`,
     `On Users, the operator types "hartley" into the search of the filter bar. The list narrows to three people, Claire Hartley among them.`,
     `Claire Hartley's page opens. Its Sessions tab lists her two signed-in devices: Firefox on Windows and Safari on iPhone.`,
-    `The operator chooses "End all sessions". A dialog asks them to confirm; they confirm, and the list empties.`,
+    `The operator chooses "End all". A dialog asks them to confirm; they confirm with "End all sessions", and the list empties.`,
     `The audit log's newest row reads "Sessions ended", about Claire Hartley, done by the operator.`,
     `Billing shows €369.00 a month from seven paying groups, one of them past due. The operator opens Design studio, whose history shows a refunded payment with the operator's note.`,
     `Newsletter shows 90 subscribers, 50 who joined in the last 30 days, 3 issues sent and a chart of the list growing.`,
