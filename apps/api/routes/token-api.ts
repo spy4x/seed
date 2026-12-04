@@ -23,8 +23,8 @@ export interface TokenApiBuses {
 }
 
 /**
- * One part of the token API: the notes, or a product's own records (docs/token-api.md, "Adding a
- * product's routes"). The list of them is `features/token-api-resources.ts`.
+ * One part of the token API: the notes, or a product's own records (docs/token-api.md, "Adding
+ * routes for a product"). The list of them is `features/token-api-resources.ts`.
  */
 export interface TokenApiResource {
   /**

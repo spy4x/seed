@@ -190,7 +190,8 @@ Every error carries a `requestId`. Quote it when you ask for help.
 ## Not available yet
 
 - Notes cannot be changed or deleted through the API, only listed, read and created.
-- The API covers notes only.
+- Seed's API covers notes only. A product built on Seed adds its own routes
+  ([Adding routes for a product](#adding-routes-for-a-product)).
 - There is no OpenAPI file.
 - A token cannot be edited after it is created: revoke it and create a new one.
 
@@ -233,3 +234,37 @@ gone. No hash or part of a token is written. A revoke's reason is `owner`, `pass
 (`REFUSAL_AUDIT_WINDOW_MS`); while Valkey is down it writes none. A token nobody holds has no owner
 and leaves no row. The purge writes one row per expired token; a revoked one already has its
 revoke row.
+
+## Adding routes for a product
+
+For whoever builds a product on Seed. `/api/v1` is mounted whatever `NOTES` says: the token lookup,
+the two rate limits, `WWW-Authenticate`, the refusal audit and the error body are the shell
+(`apps/api/routes/token-api.ts`). The routes come from resources, listed in one file,
+`apps/api/features/token-api-resources.ts`. The notes are one resource, listed only while the notes
+are on. A resource names three things:
+
+- `messages`: the commands and queries its routes send, each with `TokenNeed.READ` or `WRITE`. The
+  session gate builds a token's scope from the same list, so a token is refused (`TOKEN_SCOPE`)
+  every message no resource names.
+- `routes(buses)`: a Hono app with its paths under `/api/v1`. Send each message with
+  `tokenActorOf(c)`, the token's actor, so the gate and the handlers check the token's group, its
+  access and the owner's role.
+- `errorResponse(c, error)`: the answer to any error of its routes that is not a token refusal.
+
+```ts
+// apps/api/features/entries/token-resource.ts
+export const ENTRIES_TOKEN_RESOURCE: TokenApiResource = {
+  messages: new Map([[EntryListQuery, TokenNeed.READ]]),
+  routes: ({ queryBus }) =>
+    new Hono<TokenApiContext>().get(`/groups/:groupId/entries`, async (c) =>
+      c.json(
+        await queryBus.execute(
+          new EntryListQuery({ actor: tokenActorOf(c), groupId: c.req.param(`groupId`) }),
+        ),
+      )),
+  errorResponse: entryErrorResponse,
+}
+```
+
+Then add `ENTRIES_TOKEN_RESOURCE` to the array `createTokenApiResources` returns, and describe the
+routes in this page's sections above.
