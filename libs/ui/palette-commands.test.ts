@@ -127,7 +127,7 @@ describe(`the palette's commands`, () => {
     }
   })
 
-  it(`offer no API tokens setting with the notes off, and every other section`, () => {
+  it(`offer every section, API tokens included, with the notes on or off`, () => {
     const settings = (notes?: boolean) =>
       paletteCommands(context({ notes }), () => {})
         .filter((option) => option.group === `Settings` && option.choice?.kind === `page`)
@@ -135,7 +135,7 @@ describe(`the palette's commands`, () => {
     const on = settings()
 
     expect(on).toContain(`action-settings-api-tokens`)
-    expect(settings(false)).toEqual(on.filter((id) => id !== `action-settings-api-tokens`))
+    expect(settings(false)).toEqual(on)
   })
 
   it(`offer Activity only while the rail shows it, and opens that group's`, () => {

@@ -32,6 +32,7 @@ import {
   GROUP_PATHS,
   NOTE_PATHS,
   OVERVIEW_PATHS,
+  PROFILE_SECTIONS,
   profilePath,
   SCREEN_PATHS,
   TAG_PATHS,
@@ -1012,17 +1013,11 @@ describe("ProfileScreen", () => {
     expect(find("[data-e2e=settings-heading]").textContent).toBe("Sign-in and security")
   })
 
-  it("lists no API tokens section with the notes off, and every other section", async () => {
-    const hrefs = () =>
-      [...document.querySelectorAll<HTMLAnchorElement>("[data-e2e=settings-nav] a")]
-        .map((link) => link.getAttribute("href"))
-    await mount(<ProfileScreen {...profileDefaults} section={null} notes />)
-    const on = hrefs()
-
-    await rerender(<ProfileScreen {...profileDefaults} section={null} notes={false} />)
-
-    expect(on).toContain("/profile/api-tokens")
-    expect(hrefs()).toEqual(on.filter((href) => href !== "/profile/api-tokens"))
+  it("lists every section, API tokens included", async () => {
+    await mount(<ProfileScreen {...profileDefaults} section={null} />)
+    const hrefs = [...document.querySelectorAll<HTMLAnchorElement>("[data-e2e=settings-nav] a")]
+      .map((link) => link.getAttribute("href"))
+    expect(hrefs).toEqual(PROFILE_SECTIONS.map((section) => profilePath(section)))
   })
 
   it("shows only the open section, and on the list's own address Account, headed, where a phone hides it", async () => {
