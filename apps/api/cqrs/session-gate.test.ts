@@ -216,11 +216,12 @@ describe("createSessionGate with an API token", () => {
     expect(handled).toEqual([])
   })
 
-  it("names only note reads and note creation for tokens in the notes' resource", () => {
+  it("names only note reads, creation and update for tokens in the notes' resource", () => {
     expect([...NOTE_TOKEN_MESSAGES].map(([message, need]) => [message.name, need])).toEqual([
       ["NoteListQuery", TokenNeed.READ],
       ["NoteGetQuery", TokenNeed.READ],
       ["NoteCreateCommand", TokenNeed.WRITE],
+      ["NoteUpdateCommand", TokenNeed.WRITE],
     ])
   })
 })

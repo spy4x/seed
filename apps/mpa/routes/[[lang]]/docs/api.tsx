@@ -5,6 +5,8 @@ import { HttpError } from "@spy4x/preact-server"
 import { Prose, PROSE_LABELS } from "@spy4x/preact-ui/prose"
 import CodeCopy from "../../../islands/code-copy.tsx"
 import { API_DOCS_HEAD, API_DOCS_PATH, API_DOCS_SOURCE, renderApiDocs } from "../../../api-docs.ts"
+import { rewriteDocLinks } from "../../../docs-site.ts"
+import { localePath } from "../../../languages.ts"
 import { LegalPage, REPOSITORY_URL } from "../../../site.tsx"
 import { define } from "../../../utils.ts"
 
@@ -24,7 +26,10 @@ export const handler = define.handlers({
  * `docs/token-api.md`, so the repository and the website say the same thing.
  */
 export default define.page(function ApiDocs({ state }) {
-  const { html, headings } = renderApiDocs(state.spaOrigin)
+  const rendered = renderApiDocs(state.spaOrigin)
+  const headings = rendered.headings
+  // Its links to other docs point at their pages on the site, or at the file on GitHub.
+  const html = rewriteDocLinks(rendered.html, (path) => localePath(state.language, path))
   const sections = headings
     .filter((heading) => heading.depth === 2)
     .map((heading) => ({ label: heading.text, href: `#${heading.id}` }))
@@ -35,7 +40,7 @@ export default define.page(function ApiDocs({ state }) {
       title="API reference"
       headTitle={API_DOCS_HEAD.title}
       description={API_DOCS_HEAD.description}
-      updated="23 October 2026"
+      updated="5 December 2026"
       sections={sections}
       lead={
         <p class="text-sm text-muted">

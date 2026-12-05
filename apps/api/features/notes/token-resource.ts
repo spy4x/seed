@@ -7,6 +7,10 @@
  * - `POST /groups/:groupId/notes` creates `{ id, title, body, tagIds? }` (tag ids the group does
  *   not have are ignored): 201, or 200 for a retry of the same create. Accepts an
  *   `Idempotency-Key` header.
+ * - `PATCH /groups/:groupId/notes/:noteId` updates `{ title, body, version, tagIds? }`, refused
+ *   with `VERSION_CONFLICT` when the note is at another version. Accepts an `Idempotency-Key`.
+ *
+ * The same four, without the group, are its MCP tools (`mcp-tools.ts`).
  *
  * @module
  */
@@ -19,6 +23,8 @@ import {
   noteCreateRequestSchema,
   NoteGetQuery,
   NoteListQuery,
+  NoteUpdateCommand,
+  noteUpdateRequestSchema,
   parseNoteRequest,
 } from "@domain/notes"
 import type { APIContext } from "../../_types.ts"
@@ -32,8 +38,9 @@ import { readFeatureJson } from "../../services/json-body.ts"
 import { parseListLimit } from "../../services/list-limit.ts"
 import { noteErrorResponse, NoteFeatureError } from "./errors.ts"
 import { DEFAULT_NOTE_LIST_LIMIT, listNotesPage, type NoteListDependencies } from "./list.ts"
+import { createNoteMcpTools } from "./mcp-tools.ts"
 
-/** The note messages a token may send: reads with any token, a create with a read-write one. */
+/** The note messages a token may send: reads with any token, writes with a read-write one. */
 export const NOTE_TOKEN_MESSAGES: ReadonlyMap<MessageConstructor, TokenNeed> = new Map<
   MessageConstructor,
   TokenNeed
@@ -41,6 +48,7 @@ export const NOTE_TOKEN_MESSAGES: ReadonlyMap<MessageConstructor, TokenNeed> = n
   [NoteListQuery, TokenNeed.READ],
   [NoteGetQuery, TokenNeed.READ],
   [NoteCreateCommand, TokenNeed.WRITE],
+  [NoteUpdateCommand, TokenNeed.WRITE],
 ])
 
 /** The notes' token resource, signing list pages with `cursor`. */
@@ -83,7 +91,24 @@ export function createNotesTokenResource(
             }),
           )
           return c.json({ note: result.note }, result.created ? 201 : 200)
+        })
+        .patch(`/groups/:groupId/notes/:noteId`, async (c) => {
+          const noteId = c.req.param(`noteId`)
+          if (!isUuid(noteId)) throw new NoteFeatureError(`INVALID_REQUEST`, `Note id is invalid`)
+          const input = parseNoteRequest(noteUpdateRequestSchema, await readJson(c))
+          return c.json(
+            await commandBus.execute(
+              new NoteUpdateCommand({
+                actor: tokenActorOf(c),
+                groupId: groupIdOf(c),
+                id: noteId,
+                ...input,
+                idempotencyKey: c.req.header(`idempotency-key`),
+              }),
+            ),
+          )
         }),
+    mcpTools: (buses) => createNoteMcpTools(buses, cursor),
   }
 }
 
