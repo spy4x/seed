@@ -12,8 +12,8 @@ import { FREE_PLAN_ID } from "@domain/billing"
 import { type Query } from "@spy4x/platform/cqrs"
 import type { Actor } from "@domain/identity"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
-import { createAppSessionGate } from "../cqrs/session-gate.ts"
-import { TokenNeed } from "../cqrs/token-scope.ts"
+import { createSessionGate } from "../cqrs/session-gate.ts"
+import { tokenMessagesOf, TokenNeed } from "../cqrs/token-scope.ts"
 import { createTokenApiResources } from "../features/token-api-resources.ts"
 import { createEntitlementGate } from "../cqrs/entitlement-gate.ts"
 import { ENTITLEMENT_NEEDS } from "../cqrs/entitlement-needs.ts"
@@ -152,7 +152,7 @@ function buildApp(
     }),
     ...extra,
   ]
-  const sessionGate = createAppSessionGate(resources)
+  const sessionGate = createSessionGate([], tokenMessagesOf(resources))
   const commands = new CommandBus()
   commands.use(sessionGate)
   commands.use(createEntitlementGate({

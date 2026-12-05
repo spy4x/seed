@@ -8,12 +8,8 @@ import { NoteListQuery } from "@domain/notes"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { NOTE_TOKEN_MESSAGES } from "../features/notes/token-resource.ts"
 import { createTokenApiResources } from "../features/token-api-resources.ts"
-import {
-  assertSecondFactorSatisfied,
-  createAppSessionGate,
-  createSessionGate,
-} from "./session-gate.ts"
-import { TokenNeed } from "./token-scope.ts"
+import { assertSecondFactorSatisfied, createSessionGate } from "./session-gate.ts"
+import { tokenMessagesOf, TokenNeed } from "./token-scope.ts"
 
 function actor(overrides: Partial<Actor> = {}): Actor {
   return {
@@ -233,7 +229,8 @@ describe("the app's session gate", () => {
   /** A token's NoteListQuery through the gate built from the resource list for `notes`. */
   async function listNotes(notes: NotesSetup): Promise<string> {
     const queryBus = new QueryBus()
-    queryBus.use(createAppSessionGate(createTokenApiResources({ notes, noteListCursor: cursor })))
+    const resources = createTokenApiResources({ notes, noteListCursor: cursor })
+    queryBus.use(createSessionGate([], tokenMessagesOf(resources)))
     queryBus.register(NoteListQuery, () => Promise.resolve({ notes: [] } as never))
     try {
       await queryBus.execute(

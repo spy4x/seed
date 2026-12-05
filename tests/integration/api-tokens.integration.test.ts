@@ -23,7 +23,8 @@ import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { createApiTokens, PASSWORD_NOT_SET_MESSAGE } from "../../apps/api/services/api-tokens.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import { NOTES_ON } from "@server/notes/setup.ts"
-import { createAppSessionGate } from "../../apps/api/cqrs/session-gate.ts"
+import { createSessionGate } from "../../apps/api/cqrs/session-gate.ts"
+import { tokenMessagesOf } from "../../apps/api/cqrs/token-scope.ts"
 import { createTokenApiResources } from "../../apps/api/features/token-api-resources.ts"
 import { createEntitlementGate } from "../../apps/api/cqrs/entitlement-gate.ts"
 import { ENTITLEMENT_NEEDS } from "../../apps/api/cqrs/entitlement-needs.ts"
@@ -185,7 +186,7 @@ async function buildApp(sql: postgres.Sql, { countPasswords = true } = {}) {
     notes: NOTES_ON,
     noteListCursor: await createNoteListCursor(COOKIE_SECRET),
   })
-  const sessionGate = createAppSessionGate(resources)
+  const sessionGate = createSessionGate([], tokenMessagesOf(resources))
   const commands = new CommandBus()
   commands.use(sessionGate)
   commands.use(createEntitlementGate({
