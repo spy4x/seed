@@ -229,9 +229,11 @@ there.
 | Set    | The Stats guide link                     | `ADMIN_STATS_SETUP_URL` in `libs/ui/admin-stats-screen.tsx` |
 
 `NOTES=false` turns the notes example off while its files stay as Seed has them, so later syncs
-merge cleanly. The API then answers 404 to every note and note attachment route and to the
-personal-token API (`/api/v1`), which serves notes only, and refuses their operations over the
-socket and `/api/call` as unknown ones. Tags stay on: a product tags its own records without the
+merge cleanly. The API then answers 404 to every note and note attachment route, including the
+personal-token API's note routes, and refuses their operations over the socket and `/api/call` as
+unknown ones. The personal-token API (`/api/v1`) itself stays on, for the product's own routes
+([Adding routes for a product](token-api.md#adding-routes-for-a-product)), and a token may no longer
+send a note message. Tags stay on: a product tags its own records without the
 notes, so `/api/groups/:groupId/tags` and the `tag.*` operations keep working (a tag's note count is
 0). The changes pull and the Telegram bot's `/notes` leave the notes out too, and the admin app's group page shows no note widgets, no Files tab and no note
 or file counts, but keeps the tag count ([admin-modules.md](admin-modules.md#what-an-operator-may-see)); its dashboard
@@ -255,9 +257,8 @@ Activity tab does not mention notes. A new account's
 first steps sit on the overview instead, with no note step and no tour stop on the notes, and "Download
 my data" names the profile and groups only. The app's billing screen shows no plan lines, but the
 plans in `libs/domain/billing/+lib.ts` still list notes and files (`features`, `limits`), and the
-website's plans table shows them: write your own. The personal API tokens are hidden, since their
-API serves the notes only: the profile and the palette offer no API tokens, `/tokens/new` shows the
-not-found page and `/profile/api-tokens` opens the profile. The notes import is hidden too:
+website's plans table shows them: write your own. The personal API tokens stay, as their API does:
+the profile, the palette and `/tokens/new` still offer them. The notes import is hidden:
 the notes menu and the palette offer no "Import notes…", and `/imports/new?kind=notes` shows the
 not-found page. The demo still names notes.
 

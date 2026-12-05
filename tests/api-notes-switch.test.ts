@@ -21,7 +21,26 @@ Deno.test("the API's entry point hands the notes switch to its routes, admin and
   expect(index).toMatch(/^mountNotesRoutes\(app, config\.notes, \{$/m)
   expect(index).toMatch(/^\s+notes: config\.notes,$/m)
   expect(index).toContain(`createTelegramProduct({ queryBus, notes: config.notes })`)
-  expect(index).not.toMatch(/createNotesRoute|createTokenApiRoute/)
+  expect(index).not.toMatch(/createNotesRoute/)
+})
+
+Deno.test("the entry point mounts the token API whatever the notes switch says, with the one resource list", async () => {
+  const index = await read(`apps/api/index.ts`)
+  expect(index).toMatch(/^app\.route\(\s*"\/v1",\s*createTokenApiRoute\(/m)
+  expect(index).toMatch(/^ {2}\}, tokenApiResources\),$/m)
+  expect(await read(`apps/api/features/notes/switch.ts`)).not.toContain(`createTokenApiRoute`)
+  // The buses' gate reads the same list the route mounts.
+  expect(await read(`apps/api/services/token-api.ts`)).toMatch(
+    /^for \(const \[message, need\] of tokenMessagesOf\(tokenApiResources\)\) tokenMessages\.set\(message, need\)$/m,
+  )
+  expect(await read(`apps/api/services/session-gate.ts`)).toMatch(
+    /^export const sessionGate = createSessionGate\(\[\], tokenMessages\)$/m,
+  )
+  for (const bus of [`commandBus`, `queryBus`]) {
+    expect(await read(`apps/api/services/${bus}.ts`)).toContain(
+      `import { sessionGate } from "./session-gate.ts"`,
+    )
+  }
 })
 
 Deno.test("the entry point mounts the tags route whatever the notes switch says, before /groups", async () => {

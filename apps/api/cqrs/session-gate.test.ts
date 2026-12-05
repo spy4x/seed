@@ -1,11 +1,15 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { type Command, CommandBus } from "@spy4x/platform/cqrs"
+import { type Command, CommandBus, QueryBus } from "@spy4x/platform/cqrs"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { AccessError, type Actor, UserMFAStatus } from "@domain/identity"
 import { ApiTokenError } from "@domain/api-tokens"
+import { NoteListQuery } from "@domain/notes"
+import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
+import { NOTE_TOKEN_MESSAGES } from "../features/notes/token-resource.ts"
+import { createTokenApiResources } from "../features/token-api-resources.ts"
 import { assertSecondFactorSatisfied, createSessionGate } from "./session-gate.ts"
-import { TOKEN_MESSAGES, TokenNeed } from "./token-scope.ts"
+import { tokenMessagesOf, TokenNeed } from "./token-scope.ts"
 
 function actor(overrides: Partial<Actor> = {}): Actor {
   return {
@@ -199,12 +203,56 @@ describe("createSessionGate with an API token", () => {
     expect(handled).toEqual(["UnlistedGroupCommand"])
   })
 
-  it("lists only note reads and note creation for tokens by default", () => {
-    expect([...TOKEN_MESSAGES].map(([message, need]) => [message.name, need])).toEqual([
+  it("refuses a token every message when it is given no token messages", async () => {
+    const handled: string[] = []
+    const commandBus = new CommandBus()
+    commandBus.use(createSessionGate([]))
+    commandBus.register(ReadGroupQuery, () => (handled.push("read"), Promise.resolve("handled")))
+    expect(
+      await scopeRefusal(
+        commandBus.execute(new ReadGroupQuery({ actor: tokenActor(true), groupId: TOKEN_GROUP })),
+      ),
+    ).toBe("TOKEN_SCOPE")
+    expect(handled).toEqual([])
+  })
+
+  it("names only note reads and note creation for tokens in the notes' resource", () => {
+    expect([...NOTE_TOKEN_MESSAGES].map(([message, need]) => [message.name, need])).toEqual([
       ["NoteListQuery", TokenNeed.READ],
       ["NoteGetQuery", TokenNeed.READ],
       ["NoteCreateCommand", TokenNeed.WRITE],
     ])
+  })
+})
+
+describe("the app's session gate", () => {
+  /** A token's NoteListQuery through the gate built from the resource list for `notes`. */
+  async function listNotes(notes: NotesSetup): Promise<string> {
+    const queryBus = new QueryBus()
+    const resources = createTokenApiResources({ notes, noteListCursor: cursor })
+    queryBus.use(createSessionGate([], tokenMessagesOf(resources)))
+    queryBus.register(NoteListQuery, () => Promise.resolve({ notes: [] } as never))
+    try {
+      await queryBus.execute(
+        new NoteListQuery({ actor: tokenActor(false), groupId: TOKEN_GROUP } as never),
+      )
+      return "served"
+    } catch (error) {
+      if (error instanceof ApiTokenError) return error.code
+      throw error
+    }
+  }
+  const cursor = {
+    encode: () => Promise.resolve(`cursor`),
+    decode: () => Promise.reject(new Error(`no cursor`)),
+  }
+
+  it("lets a token list notes while the notes are on", async () => {
+    expect(await listNotes(NOTES_ON)).toBe("served")
+  })
+
+  it("refuses a token's NoteListQuery with TOKEN_SCOPE while the notes are off", async () => {
+    expect(await listNotes(NOTES_OFF)).toBe("TOKEN_SCOPE")
   })
 })
 

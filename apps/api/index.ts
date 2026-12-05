@@ -25,6 +25,8 @@ import { createGroupFileRateLimits } from "./features/groups/file-rate-limits.ts
 import { createImportsRoute } from "./routes/imports.ts"
 import { createApiTokensRoute } from "./routes/api-tokens.ts"
 import { mountNotesRoutes } from "./features/notes/switch.ts"
+import { createTokenApiRoute } from "./routes/token-api.ts"
+import { tokenApiResources } from "./services/token-api.ts"
 import { createTagsRoute } from "./routes/tags.ts"
 import { createDataExportRoute } from "./routes/data-export.ts"
 import { createPictureRoute } from "./routes/pictures.ts"
@@ -396,20 +398,27 @@ app.route(
 // Before "/groups": its authentication middleware would otherwise answer for these paths too.
 // Tags stay on with NOTES=false: a product tags its own records without the notes.
 app.route("/groups/:groupId/tags", createTagsRoute({ list: (query) => queryBus.execute(query) }))
-// Off with NOTES=false: no note or token-API route is mounted, so their paths answer 404.
+// Off with NOTES=false: no note route is mounted, so their paths answer 404.
 mountNotesRoutes(app, config.notes, {
   commandBus,
   queryBus,
   cursor: noteListCursor,
   noteCreated: (userId) => signIn.guests.remind(userId, GuestReminderKind.FirstNote),
   expectedOrigin,
-  tokenApi: {
+})
+// The only routes that accept a token, and they accept nothing else. On whatever NOTES says: the
+// resource list (`features/token-api-resources.ts`) leaves the notes' routes out while they are off.
+app.route(
+  "/v1",
+  createTokenApiRoute({
+    commandBus,
+    queryBus,
     authenticate: (c, presented) => apiTokens.authenticate(c, presented),
     auditRefusal: (c, tokenId, reason) => apiTokens.auditRefusal(c, tokenId, reason),
     limitByIp: tokenRateLimits.failuresByIp,
     limitByToken: tokenRateLimits.byToken,
-  },
-})
+  }, tokenApiResources),
+)
 app.route(
   "/groups/:groupId/imports",
   createImportsRoute({

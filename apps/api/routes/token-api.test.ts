@@ -9,7 +9,12 @@ import { UserMFAStatus } from "@domain/identity"
 import { NoteCreateCommand, NoteGetQuery, NoteListQuery } from "@domain/notes"
 import type { LiveApiToken } from "@server/api-tokens/api-tokens.ts"
 import { FREE_PLAN_ID } from "@domain/billing"
+import { type Query } from "@spy4x/platform/cqrs"
+import type { Actor } from "@domain/identity"
+import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { createSessionGate } from "../cqrs/session-gate.ts"
+import { tokenMessagesOf, TokenNeed } from "../cqrs/token-scope.ts"
+import { createTokenApiResources } from "../features/token-api-resources.ts"
 import { createEntitlementGate } from "../cqrs/entitlement-gate.ts"
 import { ENTITLEMENT_NEEDS } from "../cqrs/entitlement-needs.ts"
 import { buildAuthData } from "../_testing/fake-auth.ts"
@@ -21,7 +26,12 @@ import {
   createNoteListHandler,
 } from "../features/notes/handlers.ts"
 import { createTokenRateLimits } from "../middlewares/token-rate-limits.ts"
-import { createTokenApiRoute } from "./token-api.ts"
+import {
+  createTokenApiRoute,
+  tokenActorOf,
+  type TokenApiContext,
+  type TokenApiResource,
+} from "./token-api.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { apiError } from "../_testing/api-error.ts"
 import { TEST_PLANS, testUsage } from "../../../libs/domain/billing/test-plans.ts"
@@ -79,7 +89,52 @@ function downKv() {
   return createKvStore({ backend: { get: down, set: down, delete: down } })
 }
 
-function buildApp(limit = 100, ipStoreDown = false) {
+/** A query of a product's resource, as a test stands one in: it reads the actor it is sent with. */
+class PingQuery implements Query<{ actor: Actor; groupId: string }, { actor: Actor }> {
+  readonly __resultType?: { actor: Actor }
+  constructor(public data: { actor: Actor; groupId: string }) {}
+}
+
+/** A query no resource names: a token may never send it. */
+class UnnamedQuery implements Query<{ actor: Actor; groupId: string }, string> {
+  readonly __resultType?: string
+  constructor(public data: { actor: Actor; groupId: string }) {}
+}
+
+/** An error only the test resource knows how to answer. */
+class PingError extends Error {}
+
+/**
+ * A product's resource, as a test stands one in: `GET /groups/:groupId/ping` sends `PingQuery`,
+ * `/unnamed` sends a message it does not name, and `/broken` throws its own error, answered 418.
+ */
+const PING_RESOURCE: TokenApiResource = {
+  messages: new Map([[PingQuery, TokenNeed.READ]]),
+  routes: ({ queryBus }) => {
+    const app = new Hono<TokenApiContext>()
+    app.get("/groups/:groupId/ping", async (c) => {
+      const query = new PingQuery({ actor: tokenActorOf(c), groupId: c.req.param("groupId") })
+      return c.json(await queryBus.execute(query))
+    })
+    app.get("/groups/:groupId/unnamed", async (c) => {
+      const query = new UnnamedQuery({ actor: tokenActorOf(c), groupId: c.req.param("groupId") })
+      return c.json(await queryBus.execute(query))
+    })
+    app.get("/groups/:groupId/broken", () => {
+      throw new PingError("broken")
+    })
+    return app
+  },
+  errorResponse: (c, error) =>
+    c.json({ ping: error instanceof PingError ? `refused` : `other` }, 418),
+}
+
+function buildApp(
+  limit = 100,
+  ipStoreDown = false,
+  notesSetup: NotesSetup = NOTES_ON,
+  extra: TokenApiResource[] = [],
+) {
   const groups = roles({
     [`${groupId}:${OWNER}`]: GroupRole.OWNER,
     [`${otherGroupId}:${OWNER}`]: GroupRole.OWNER,
@@ -87,8 +142,19 @@ function buildApp(limit = 100, ipStoreDown = false) {
   })
   const notes = new MemoryNoteRepository(groups)
   const dependencies = { notes, groups }
+  const resources = [
+    ...createTokenApiResources({
+      notes: notesSetup,
+      noteListCursor: {
+        encode: () => Promise.resolve("next"),
+        decode: () => Promise.resolve({ updatedAt: new Date(0), id: noteId }),
+      },
+    }),
+    ...extra,
+  ]
+  const sessionGate = createSessionGate([], tokenMessagesOf(resources))
   const commands = new CommandBus()
-  commands.use(createSessionGate([]))
+  commands.use(sessionGate)
   commands.use(createEntitlementGate({
     billingEnabled: true,
     plans: TEST_PLANS,
@@ -101,9 +167,12 @@ function buildApp(limit = 100, ipStoreDown = false) {
   }, ENTITLEMENT_NEEDS))
   commands.register(NoteCreateCommand, createNoteCreateHandler(dependencies))
   const queries = new QueryBus()
-  queries.use(createSessionGate([]))
+  queries.use(sessionGate)
   queries.register(NoteListQuery, createNoteListHandler(dependencies))
   queries.register(NoteGetQuery, createNoteGetHandler(dependencies))
+  const handled: string[] = []
+  queries.register(PingQuery, (query) => Promise.resolve({ actor: query.data.actor }))
+  queries.register(UnnamedQuery, () => (handled.push("UnnamedQuery"), Promise.resolve("served")))
   const refusals: string[] = []
   const stores = new Map<string, ReturnType<typeof memoryKv>>()
   const storeErrors: unknown[] = []
@@ -121,19 +190,14 @@ function buildApp(limit = 100, ipStoreDown = false) {
   })
   const route = createTokenApiRoute({
     authenticate: (_c, presented) => Promise.resolve(TOKENS.get(presented ?? "") ?? null),
-    create: (command) => commands.execute(command),
-    get: (query) => queries.execute(query),
-    list: (query) => queries.execute(query),
-    cursor: {
-      encode: () => Promise.resolve("next"),
-      decode: () => Promise.resolve({ updatedAt: new Date(0), id: noteId }),
-    },
+    commandBus: commands,
+    queryBus: queries,
     limitByIp: limits.failuresByIp,
     limitByToken: limits.byToken,
     auditRefusal: (_c, tokenId, reason) => (
       refusals.push(`${tokenId} ${reason}`), Promise.resolve()
     ),
-  })
+  }, resources)
   // `parseAuth` sets a signed-in session here, as it would for a browser with a cookie: the token
   // API must not use it.
   const app = new Hono<APIContext>().basePath("/api")
@@ -143,7 +207,7 @@ function buildApp(limit = 100, ipStoreDown = false) {
     await next()
   })
   app.route("/v1", route)
-  return { app, notes, refusals, limits, storeErrors }
+  return { app, notes, refusals, limits, storeErrors, handled }
 }
 
 function headers(token?: string, ip = "198.51.100.7"): Record<string, string> {
@@ -369,5 +433,63 @@ describe("token API", () => {
       expect(response.headers.get("www-authenticate")).toBe(`Bearer realm="api"`)
     }
     expect(storeErrors.length).toBe(3)
+  })
+})
+
+describe("token API with the notes off", () => {
+  const notesPath = `${API}/groups/${groupId}/notes`
+
+  it("refuses a request without a live token with 401 TOKEN_INVALID", async () => {
+    const { app } = buildApp(100, false, NOTES_OFF)
+    const response = await app.request(notesPath, { headers: headers() })
+    expect(response.status).toBe(401)
+    expect(response.headers.get("www-authenticate")).toBe(`Bearer realm="api"`)
+    expect(await errorCode(response)).toBe("TOKEN_INVALID")
+  })
+
+  it("answers 404 on the note routes for a live token", async () => {
+    const { app } = buildApp(100, false, NOTES_OFF)
+    expect((await app.request(notesPath, { headers: headers(READER) })).status).toBe(404)
+    expect((await createNote(app, WRITER)).status).toBe(404)
+  })
+
+  it("still spends the address's budget on requests without a live token", async () => {
+    const { app } = buildApp(2, false, NOTES_OFF)
+    const guess = () => app.request(`${API}/anything`, { headers: headers("tpl_guess0") })
+    expect((await guess()).status).toBe(401)
+    expect((await guess()).status).toBe(401)
+    expect((await guess()).status).toBe(429)
+  })
+})
+
+describe("token API resources", () => {
+  it("serves a product's route, which dispatches its message with the token's actor", async () => {
+    const { app } = buildApp(100, false, NOTES_OFF, [PING_RESOURCE])
+    const response = await app.request(`${API}/groups/${groupId}/ping`, {
+      headers: headers(READER),
+    })
+    expect(response.status).toBe(200)
+    const { actor } = await response.json() as { actor: Actor }
+    expect(actor.token).toEqual({ tokenId: "token-reader", groupId, canWrite: false })
+  })
+
+  it("refuses with 403 TOKEN_SCOPE a message no resource names, and audits it", async () => {
+    const { app, handled, refusals } = buildApp(100, false, NOTES_OFF, [PING_RESOURCE])
+    const response = await app.request(`${API}/groups/${groupId}/unnamed`, {
+      headers: headers(READER),
+    })
+    expect(response.status).toBe(403)
+    expect(await errorCode(response)).toBe("TOKEN_SCOPE")
+    expect(handled).toEqual([])
+    expect(refusals).toEqual(["token-reader scope"])
+  })
+
+  it("answers a resource's own error with that resource's mapper", async () => {
+    const { app } = buildApp(100, false, NOTES_ON, [PING_RESOURCE])
+    const response = await app.request(`${API}/groups/${groupId}/broken`, {
+      headers: headers(READER),
+    })
+    expect(response.status).toBe(418)
+    expect(await response.json()).toEqual({ ping: `refused` })
   })
 })

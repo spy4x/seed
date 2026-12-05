@@ -22,7 +22,10 @@ import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { createApiTokens, PASSWORD_NOT_SET_MESSAGE } from "../../apps/api/services/api-tokens.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
+import { NOTES_ON } from "@server/notes/setup.ts"
 import { createSessionGate } from "../../apps/api/cqrs/session-gate.ts"
+import { tokenMessagesOf } from "../../apps/api/cqrs/token-scope.ts"
+import { createTokenApiResources } from "../../apps/api/features/token-api-resources.ts"
 import { createEntitlementGate } from "../../apps/api/cqrs/entitlement-gate.ts"
 import { ENTITLEMENT_NEEDS } from "../../apps/api/cqrs/entitlement-needs.ts"
 import { testUsage } from "../../libs/domain/billing/test-plans.ts"
@@ -179,8 +182,13 @@ async function buildApp(sql: postgres.Sql, { countPasswords = true } = {}) {
   const roleOf = async (groupId: string, userId: number) =>
     (await groups.getForMember(groupId, userId))?.role ?? null
   const dependencies = { notes: new PostgresNoteRepository(sql), groups: { roleOf } }
+  const resources = createTokenApiResources({
+    notes: NOTES_ON,
+    noteListCursor: await createNoteListCursor(COOKIE_SECRET),
+  })
+  const sessionGate = createSessionGate([], tokenMessagesOf(resources))
   const commands = new CommandBus()
-  commands.use(createSessionGate([]))
+  commands.use(sessionGate)
   commands.use(createEntitlementGate({
     billingEnabled: false,
     planOf: () => Promise.reject(new Error("billing is off")),
@@ -189,7 +197,7 @@ async function buildApp(sql: postgres.Sql, { countPasswords = true } = {}) {
   }, ENTITLEMENT_NEEDS))
   commands.register(NoteCreateCommand, createNoteCreateHandler(dependencies))
   const queries = new QueryBus()
-  queries.use(createSessionGate([]))
+  queries.use(sessionGate)
   queries.register(NoteListQuery, createNoteListHandler(dependencies))
   queries.register(NoteGetQuery, createNoteGetHandler(dependencies))
 
@@ -237,14 +245,12 @@ async function buildApp(sql: postgres.Sql, { countPasswords = true } = {}) {
     "/v1",
     createTokenApiRoute({
       authenticate: (c, presented) => tokens.authenticate(c, presented),
-      create: (command) => commands.execute(command),
-      get: (query) => queries.execute(query),
-      list: (query) => queries.execute(query),
-      cursor: await createNoteListCursor(COOKIE_SECRET),
+      commandBus: commands,
+      queryBus: queries,
       limitByIp: passThrough,
       limitByToken: passThrough,
       auditRefusal: (c, tokenId, reason) => tokens.auditRefusal(c, tokenId, reason),
-    }),
+    }, resources),
   )
   return { app, clock, groups, sql, db, signIn, logged, hooks }
 }

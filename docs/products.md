@@ -105,6 +105,10 @@ kinds of group activity, `libs/domain/groups/product-activity.ts`
 ([Connect a feature to the app](aggregate-extras.md#add-a-kind-to-the-activity-log)). Replace the
 file and list it in `.seed/skip` too.
 
+A product's own personal-token API routes go into one list, `apps/api/features/token-api-resources.ts`
+([Adding routes for a product](token-api.md#adding-routes-for-a-product)). Add a line there and keep
+Seed's; do not skip the file.
+
 ## Give back to Seed
 
 Code that any product built on Seed would need belongs in Seed. Code that any project could use

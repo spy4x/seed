@@ -1,43 +1,51 @@
 import { Hono } from "hono"
-import { isUuid } from "@spy4x/platform/universal/uuid"
-import type { Context, MiddlewareHandler } from "hono"
+import type { Context, ErrorHandler, MiddlewareHandler } from "hono"
 import type { ContentfulStatusCode } from "hono/utils/http-status"
+import type { CommandBus, QueryBus } from "@spy4x/platform/cqrs"
 import { bearerTokenFromHeaders } from "@spy4x/server/http/bearer-auth"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { ApiTokenAccess, ApiTokenError, type ApiTokenErrorCode } from "@domain/api-tokens"
 import type { Actor } from "@domain/identity"
-import {
-  type Note,
-  NoteCreateCommand,
-  noteCreateRequestSchema,
-  NoteGetQuery,
-  type NoteWriteResult,
-  parseNoteRequest,
-} from "@domain/notes"
 import type { LiveApiToken } from "@server/api-tokens/api-tokens.ts"
 import type { APIContext } from "../_types.ts"
-import { noteErrorResponse, NoteFeatureError } from "../features/notes/errors.ts"
-import {
-  DEFAULT_NOTE_LIST_LIMIT,
-  listNotesPage,
-  type NoteListDependencies,
-} from "../features/notes/list.ts"
-import { readFeatureJson } from "@api/services/json-body.ts"
-import { parseListLimit } from "@api/services/list-limit.ts"
-import { codeForStatus, errorResponse } from "../services/error-response.ts"
+import type { MessageConstructor, TokenNeed } from "../cqrs/token-scope.ts"
+import { codeForStatus, errorResponse, unhandledErrorResponse } from "../services/error-response.ts"
 
 /** The context of a token request: the token that `authenticate` accepted. */
 export interface TokenApiContext {
   Variables: APIContext["Variables"] & { apiToken: LiveApiToken }
 }
 
-export interface TokenApiDependencies extends NoteListDependencies {
+/** What a resource's routes dispatch through. */
+export interface TokenApiBuses {
+  commandBus: Pick<CommandBus, `execute`>
+  queryBus: Pick<QueryBus, `execute`>
+}
+
+/**
+ * One part of the token API: the notes, or a product's own records (docs/token-api.md, "Adding
+ * routes for a product"). The list of them is `features/token-api-resources.ts`.
+ */
+export interface TokenApiResource {
+  /**
+   * The messages its routes dispatch, and what each needs of a token. The session gate refuses a
+   * token every message no resource names (`cqrs/token-scope.ts`).
+   */
+  messages: ReadonlyMap<MessageConstructor, TokenNeed>
+  /**
+   * Its routes, relative to `/api/v1`. They run after the token is accepted; read its actor with
+   * {@link tokenActorOf}. Set no `onError`: {@link TokenApiResource.errorResponse} is the place.
+   */
+  routes(buses: TokenApiBuses): Hono<TokenApiContext>
+  /** Answers an error of its routes that is not a token refusal. */
+  errorResponse(c: Context<TokenApiContext>, error: unknown): Response
+}
+
+export interface TokenApiDependencies extends TokenApiBuses {
   /** The live token a request presents, or `null`. Reads the database on every call. */
   authenticate(c: Context, presented: string | undefined): Promise<LiveApiToken | null>
   /** Audits that a live token was refused for its scope, within the audit budget. Never throws. */
   auditRefusal(c: Context, tokenId: string, reason: "scope"): Promise<void>
-  create(command: NoteCreateCommand): Promise<NoteWriteResult>
-  get(query: NoteGetQuery): Promise<{ note: Note }>
   /**
    * Spent per client address only by a request without a live token, so guessing costs a budget
    * and a live token never meets it. See {@link refuseWithoutToken}.
@@ -61,22 +69,19 @@ const TOKEN_ERRORS: Record<ApiTokenErrorCode, { status: ContentfulStatusCode; me
 }
 
 /**
- * The API for personal tokens, mounted at `/api/v1`: the only routes that accept one, and
- * the only thing they accept. A session cookie is ignored here, and a token is ignored everywhere
- * else, so a token can never reach an account action (password, address, deletion, sessions,
- * tokens). Send it as `Authorization: Bearer tpl_…`.
+ * The API for personal tokens, mounted at `/api/v1` whatever `NOTES` says: the only routes that
+ * accept one, and the only thing they accept. A session cookie is ignored here, and a token is
+ * ignored everywhere else, so a token can never reach an account action (password, address,
+ * deletion, sessions, tokens). Send it as `Authorization: Bearer tpl_…`.
  *
- * - `GET /groups/:groupId/notes` lists the group's notes: `?limit=1..100&cursor=…`.
- * - `GET /groups/:groupId/notes/:noteId` reads one note.
- * - `POST /groups/:groupId/notes` creates `{ id, title, body, tagIds? }` (tag ids the group does not have are ignored): 201, or 200 for a retry of the
- *   same create. Accepts an `Idempotency-Key` header.
- *
- * Each request dispatches the same messages the SPA's do, with an actor that carries the token's
- * scope. The session gate refuses another group, a write from a read-only token and every message
- * a token may not send (`cqrs/token-scope.ts`); the handlers refuse what the owner's role does not
- * allow. A missing, revoked or expired token gets 401 `TOKEN_INVALID`, the scope 403 `TOKEN_SCOPE`.
- * A refusal of a token that has an owner (revoked, expired, or out of its scope) is audited, a few
- * rows an hour per token at most.
+ * This is the shell; its routes come from `resources` (`features/token-api-resources.ts`), and a
+ * path none of them serves answers 404 to a live token. Each request dispatches the same messages
+ * the SPA's do, with an actor that carries the token's scope. The session gate refuses another
+ * group, a write from a read-only token and every message no resource names; the handlers refuse
+ * what the owner's role does not allow. A missing, revoked or expired token gets 401
+ * `TOKEN_INVALID`, the scope 403 `TOKEN_SCOPE`. A refusal of a token that has an owner (revoked,
+ * expired, or out of its scope) is audited, a few rows an hour per token at most. Any other error
+ * is answered by the resource whose route threw it.
  *
  * The token is read first. A request without a live token spends its address's budget
  * (`limitByIp`) and gets 429 once that is spent; a live token spends only its own (`limitByToken`),
@@ -85,56 +90,44 @@ const TOKEN_ERRORS: Record<ApiTokenErrorCode, { status: ContentfulStatusCode; me
  * No origin check: the browser never attaches the header on its own, so another site cannot make
  * it send one.
  */
-export function createTokenApiRoute(dependencies: TokenApiDependencies): Hono<TokenApiContext> {
-  return new Hono<TokenApiContext>()
-    .onError(async (error, c) => {
-      const token = c.get("apiToken")
-      if (token && error instanceof ApiTokenError && error.code === "TOKEN_SCOPE") {
-        await dependencies.auditRefusal(c, token.id, "scope")
-      }
-      return tokenApiErrorResponse(c, error)
-    })
+export function createTokenApiRoute(
+  dependencies: TokenApiDependencies,
+  resources: readonly TokenApiResource[],
+): Hono<TokenApiContext> {
+  const onError = (
+    otherwise: (c: Context<TokenApiContext>, error: unknown) => Response,
+  ): ErrorHandler<TokenApiContext> =>
+  async (error, c) => {
+    const token = c.get("apiToken")
+    if (token && error instanceof ApiTokenError && error.code === "TOKEN_SCOPE") {
+      await dependencies.auditRefusal(c, token.id, "scope")
+    }
+    return error instanceof ApiTokenError ? tokenErrorResponse(c, error) : otherwise(c, error)
+  }
+  const app = new Hono<TokenApiContext>()
+    .onError(onError(unhandledErrorResponse))
     .use(async (c, next) => {
       const token = await dependencies.authenticate(c, bearerTokenFromHeaders(c.req.raw.headers))
       if (!token) {
         return await refuseWithoutToken(c, dependencies.limitByIp, () => {
           c.header("WWW-Authenticate", `Bearer realm="api"`)
-          return tokenApiErrorResponse(c, new ApiTokenError("TOKEN_INVALID", "No live token"))
+          return tokenErrorResponse(c, new ApiTokenError("TOKEN_INVALID", "No live token"))
         })
       }
       c.set("apiToken", token)
       return await next()
     })
     .use(dependencies.limitByToken)
-    .get("/groups/:groupId/notes", async (c) => {
-      const page = await listNotesPage(dependencies, actorOf(c), groupIdOf(c), {
-        limit: parseLimit(c.req.query("limit")),
-        cursor: c.req.query("cursor"),
-      })
-      return c.json(page)
-    })
-    .get("/groups/:groupId/notes/:noteId", async (c) => {
-      const noteId = c.req.param("noteId")
-      if (!isUuid(noteId)) throw new NoteFeatureError("INVALID_REQUEST", "Note id is invalid")
-      return c.json(
-        await dependencies.get(
-          new NoteGetQuery({ actor: actorOf(c), groupId: groupIdOf(c), id: noteId }),
-        ),
-      )
-    })
-    .post("/groups/:groupId/notes", async (c) => {
-      const input = parseNoteRequest(noteCreateRequestSchema, await readJson(c))
-      const result = await dependencies.create(
-        new NoteCreateCommand({
-          actor: actorOf(c),
-          groupId: groupIdOf(c),
-          ...input,
-          requestId: c.get("requestId"),
-          idempotencyKey: c.req.header("idempotency-key"),
-        }),
-      )
-      return c.json({ note: result.note }, result.created ? 201 : 200)
-    })
+  for (const resource of resources) {
+    // A Hono app's own `onError` answers for the routes it mounts: each resource's errors are its.
+    app.route(
+      "/",
+      new Hono<TokenApiContext>()
+        .onError(onError(resource.errorResponse))
+        .route("/", resource.routes(dependencies)),
+    )
+  }
+  return app
 }
 
 /**
@@ -171,16 +164,13 @@ export function actorFromApiToken(token: LiveApiToken): Actor {
   }
 }
 
-function actorOf(c: Context<TokenApiContext>): Actor {
+/** The actor of the token request `c`: what a resource's route dispatches with. */
+export function tokenActorOf(c: Context<TokenApiContext>): Actor {
   return actorFromApiToken(c.get("apiToken"))
 }
 
-/** A token refusal in its own words; anything else as the note routes answer it. */
-function tokenApiErrorResponse(c: Context<TokenApiContext>, error: unknown): Response {
-  // The note answers read only `requestId`, which both contexts carry.
-  if (!(error instanceof ApiTokenError)) {
-    return noteErrorResponse(c as unknown as Context<APIContext>, error)
-  }
+/** A token refusal in its own words. */
+function tokenErrorResponse(c: Context<TokenApiContext>, error: ApiTokenError): Response {
   const definition = TOKEN_ERRORS[error.code]
   return errorResponse(c, codeForStatus(definition.status), {
     message: definition.message,
@@ -188,24 +178,4 @@ function tokenApiErrorResponse(c: Context<TokenApiContext>, error: unknown): Res
     status: definition.status,
     fields: error.fields,
   })
-}
-
-function groupIdOf(c: Context<TokenApiContext>): string {
-  const groupId = c.req.param("groupId")
-  if (!groupId || !isUuid(groupId)) {
-    throw new NoteFeatureError("INVALID_REQUEST", "Group id is invalid")
-  }
-  return groupId
-}
-
-async function readJson(c: Context<TokenApiContext>): Promise<unknown> {
-  return readFeatureJson(c, (message) => new NoteFeatureError("INVALID_REQUEST", message))
-}
-
-function parseLimit(value: string | undefined): number {
-  return parseListLimit(
-    value,
-    DEFAULT_NOTE_LIST_LIMIT,
-    () => new NoteFeatureError("INVALID_REQUEST", "Note list limit is invalid"),
-  )
 }

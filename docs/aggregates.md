@@ -194,7 +194,7 @@ example of a whole field change.
 3. **Repository.** The reads and writes in `libs/server/notes/postgres-note-repository.ts`, and
    the in-memory twin the API tests use, `apps/api/_testing/memory-notes.ts`.
 4. **Handlers.** The command's fields in `apps/api/features/notes/handlers.ts`. The token API
-   (`apps/api/routes/token-api.ts`) only when it should show the field.
+   resource (`apps/api/features/notes/token-resource.ts`) only when it should show the field.
 5. **Export, import and move.** `libs/server/notes/note-portable.ts`,
    `libs/domain/groups/export-import.ts` and the person's data export,
    `libs/server/jobs/data-export-sections.ts`.
