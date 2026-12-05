@@ -9,7 +9,6 @@ import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import {
-  BillingNoticeKind,
   BillingPeriod,
   BillingStatus,
   FREE_PLAN_ID,
@@ -36,60 +35,45 @@ import {
   TEST_PRO_PLAN,
   testLimits,
 } from "../domain/billing/test-plans.ts"
+import {
+  asMember,
+  ENDING_OWNER,
+  FREE_OWNER,
+  GIFT_OWNER,
+  NOW,
+  PAST_DUE_OWNER,
+  PRO_OWNER,
+  TRIAL_OWNER,
+  TRIAL_STATE,
+  YEARLY_OWNER,
+} from "./billing-fixtures.ts"
 
-const NOW = new Date("2026-10-21T12:00:00Z")
+/** The test catalog's Pro with a yearly price: €4.00 a member a month or €40.00 a year, €8.00 less. */
+const YEARLY_PRO: Plan = { ...TEST_PRO_PLAN, amount: 400, yearlyAmount: 4000 }
 
-const FREE_OWNER: GroupBilling = {
-  enabled: true,
-  planId: FREE_PLAN_ID,
-  status: null,
-  currentPeriodEnd: null,
-  cancelAtPeriodEnd: false,
-  trialEnd: null,
-  notice: null,
-  canManage: true,
-  subscribed: false,
-  hasCustomer: false,
-  seatPrice: null,
-  period: null,
-}
-
-const PRO_OWNER: GroupBilling = {
-  ...FREE_OWNER,
-  planId: PRO_PLAN_ID,
-  status: BillingStatus.Active,
-  currentPeriodEnd: new Date("2026-11-04T00:00:00Z"),
-  subscribed: true,
-  hasCustomer: true,
-  seatPrice: { seats: 6, amount: 900, currency: "EUR", period: BillingPeriod.Monthly },
-  period: BillingPeriod.Monthly,
-}
-
-/** What makes a subscription a trial ending on 31 October. */
-const TRIAL_STATE = {
-  status: BillingStatus.Trialing,
-  trialEnd: new Date("2026-10-31T12:00:00Z"),
-  currentPeriodEnd: new Date("2026-10-31T12:00:00Z"),
-}
-
-const TRIAL_OWNER: GroupBilling = { ...PRO_OWNER, ...TRIAL_STATE }
-
-const ENDING_OWNER: GroupBilling = { ...PRO_OWNER, cancelAtPeriodEnd: true }
-
-const PAST_DUE_OWNER: GroupBilling = {
-  ...PRO_OWNER,
-  status: BillingStatus.PastDue,
-  notice: {
-    kind: BillingNoticeKind.PaymentFailed,
-    at: new Date("2026-10-28T00:00:00Z"),
-    daysLeft: 7,
+/** A plan priced for the whole group, as a household product sells it: €4.00 a month for up to 6. */
+const FLAT_PRO: Plan = {
+  ...TEST_PRO_PLAN,
+  amount: 400,
+  perSeat: false,
+  trialDays: 0,
+  entitlements: {
+    ...TEST_PRO_PLAN.entitlements,
+    limits: { ...TEST_PRO_PLAN.entitlements.limits, maxMembers: 6 },
   },
 }
 
-/** The same billing as a member who is not the owner reads it: no notice, no way to change it. */
-function asMember(billing: GroupBilling): GroupBilling {
-  return { ...billing, canManage: false, notice: null }
-}
+/** A catalog whose free plan allows nothing, so a new owner starts by paying for {@link FLAT_PRO}. */
+const PAID_FROM_SIGN_UP: Plan[] = [
+  {
+    ...TEST_FREE_PLAN,
+    entitlements: {
+      ...TEST_FREE_PLAN.entitlements,
+      limits: testLimits(0, { maxMembers: 1 }),
+    },
+  },
+  FLAT_PRO,
+]
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = { document: globalThis.document }
@@ -156,39 +140,6 @@ function calls() {
   }
 }
 
-/** The test catalog's Pro with a yearly price: €4.00 a member a month or €40.00 a year, €8.00 less. */
-const YEARLY_PRO: Plan = { ...TEST_PRO_PLAN, amount: 400, yearlyAmount: 4000 }
-
-const YEARLY_OWNER: GroupBilling = {
-  ...PRO_OWNER,
-  seatPrice: { seats: 6, amount: 4000, currency: "EUR", period: BillingPeriod.Yearly },
-  period: BillingPeriod.Yearly,
-}
-
-/** A plan priced for the whole group, as a household product sells it: €4.00 a month for up to 6. */
-const FLAT_PRO: Plan = {
-  ...TEST_PRO_PLAN,
-  amount: 400,
-  perSeat: false,
-  trialDays: 0,
-  entitlements: {
-    ...TEST_PRO_PLAN.entitlements,
-    limits: { ...TEST_PRO_PLAN.entitlements.limits, maxMembers: 6 },
-  },
-}
-
-/** A catalog whose free plan allows nothing, so a new owner starts by paying for {@link FLAT_PRO}. */
-const PAID_FROM_SIGN_UP: Plan[] = [
-  {
-    ...TEST_FREE_PLAN,
-    entitlements: {
-      ...TEST_FREE_PLAN.entitlements,
-      limits: testLimits(0, { maxMembers: 1 }),
-    },
-  },
-  FLAT_PRO,
-]
-
 const GROUP_ID = "019a0000-0000-7000-8000-00000000000a"
 const OTHER_GROUP_ID = "019a0000-0000-7000-8000-00000000000b"
 
@@ -220,6 +171,13 @@ describe("billingState", () => {
     // A subscription that is paused or incomplete shows the free plan; it is no Pro.
     expect(billingState({ ...PRO_OWNER, planId: FREE_PLAN_ID, status: BillingStatus.Paused }))
       .toBe(BillingState.FREE)
+  })
+
+  it("draws a gift whatever the subscription says, unless billing is off", () => {
+    expect(billingState({ ...GIFT_OWNER, enabled: false })).toBe(BillingState.OFF)
+    for (const billing of [FREE_OWNER, PAST_DUE_OWNER, TRIAL_OWNER, PRO_OWNER, ENDING_OWNER]) {
+      expect(billingState({ ...billing, gift: GIFT_OWNER.gift })).toBe(BillingState.GIFT)
+    }
   })
 })
 
@@ -593,6 +551,62 @@ describe("GroupBillingPanel", () => {
     }
   })
 
+  describe("a gifted plan", () => {
+    it("tells the owner the plan is a gift until its end date, with no checkout, period or price", async () => {
+      await mount(panel(GIFT_OWNER, { plan: YEARLY_PRO }))
+      expect(find("[data-e2e=billing-plan]").getAttribute("data-state")).toBe(BillingState.GIFT)
+      expect(find("[data-e2e=billing-plan-name]").textContent).toBe("Pro")
+      expect(find("[data-e2e=billing-gift]").textContent).toBe(
+        "This plan is a gift until 30 November 2026.",
+      )
+      for (const hidden of ["billing-checkout", "billing-price", "billing-fine-print"]) {
+        expect({ hidden, drawn: has(`[data-e2e=${hidden}]`) }).toEqual({ hidden, drawn: false })
+      }
+      expect(has("[role=radiogroup]")).toBe(false)
+      expect(has("[data-e2e=billing-status]")).toBe(false)
+      expect(root!.querySelectorAll("button, a[href], form").length).toBe(0)
+    })
+
+    it("says a gift with no end date has none, naming no date", async () => {
+      await mount(panel({ ...GIFT_OWNER, gift: { planId: PRO_PLAN_ID, endsAt: null } }))
+      expect(find("[data-e2e=billing-gift]").textContent).toBe(
+        "This plan is a gift, with no end date.",
+      )
+    })
+
+    it("tells a member who is not the owner of the gift instead of who can change the plan", async () => {
+      await mount(panel(asMember(GIFT_OWNER)))
+      expect(find("[data-e2e=billing-gift]").textContent).toBe(
+        "This plan is a gift until 30 November 2026.",
+      )
+      expect(has("[data-e2e=billing-owner-only]")).toBe(false)
+      expect(root!.querySelectorAll("button, a[href], form").length).toBe(0)
+    })
+
+    it("keeps the owner's Stripe rows, cancelling included, when the group also pays a subscription", async () => {
+      const app = calls()
+      await mount(panel({ ...PRO_OWNER, gift: GIFT_OWNER.gift }, app.props))
+      expect(has("[data-e2e=billing-gift]")).toBe(true)
+      for (const row of ["card", "invoices", "cancel"]) {
+        expect({ row, drawn: has(`[data-e2e=billing-portal-${row}]`) }).toEqual({
+          row,
+          drawn: true,
+        })
+      }
+      expect(has("[data-e2e=billing-checkout]")).toBe(false)
+      expect(has("[data-e2e=billing-renew]")).toBe(false)
+      await click("[data-e2e=billing-portal-cancel]")
+      expect(app.portals).toBe(1)
+    })
+
+    it("offers checkout again once the gift has ended", async () => {
+      await mount(panel({ ...GIFT_OWNER, planId: FREE_PLAN_ID, gift: null }))
+      expect(find("[data-e2e=billing-plan]").getAttribute("data-state")).toBe(BillingState.FREE)
+      expect(has("[data-e2e=billing-checkout]")).toBe(true)
+      expect(has("[data-e2e=billing-gift]")).toBe(false)
+    })
+  })
+
   it("says every group is on the free plan while billing is off, with no button", async () => {
     await mount(panel({ ...FREE_OWNER, enabled: false, canManage: false }))
     expect(find("[data-e2e=billing-off]").textContent).toBe("Every group is on the free plan.")
@@ -655,6 +669,8 @@ describe("GroupBillingPanel", () => {
         {panel(asMember(PRO_OWNER))}
         {panel(asMember(PRO_OWNER), { ownerName: null })}
         {panel(off)}
+        {panel(GIFT_OWNER)}
+        {panel({ ...GIFT_OWNER, gift: { planId: PRO_PLAN_ID, endsAt: null } })}
         {panel(null)}
         {panel(FREE_OWNER, { plan: { ...FLAT_PRO, refundDays: 30 }, plans: PAID_FROM_SIGN_UP })}
         {panel(FREE_OWNER, { plan: FLAT_PRO, period: BillingPeriod.Yearly })}

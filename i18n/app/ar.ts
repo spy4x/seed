@@ -868,6 +868,8 @@ export default {
   "GroupBillingPanel.endingNoDate":
     "تنتهي خطة {plan} مع نهاية هذه الفترة، ثم تنتقل المجموعة إلى الخطة المجانية.",
   "GroupBillingPanel.renew": "تجديد خطة {plan}",
+  "GroupBillingPanel.gift": "هذه الخطة هدية حتى {date}.",
+  "GroupBillingPanel.giftNoEnd": "هذه الخطة هدية بلا تاريخ انتهاء.",
   "GroupBillingPanel.planHeading": "خطة <plan>{plan}</plan>",
   "GroupBillingPanel.confirming": "تؤكد Stripe خطتك الآن. ستتحدّث هذه الصفحة تلقائيًا.",
   "GroupBillingPanel.paymentMethod": "طريقة الدفع",

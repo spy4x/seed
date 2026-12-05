@@ -89,10 +89,22 @@ export enum BillingState {
   /** Cancelled, and paid until the end of its period. */
   ENDING = "ending",
   PAST_DUE = "past-due",
+  /** An operator gave the group its plan: nothing to buy while the gift lasts. */
+  GIFT = "gift",
 }
 
-/** The state {@link GroupBillingPanel} draws for `billing`. */
+/**
+ * The state {@link GroupBillingPanel} draws for `billing`. A gift wins over any subscription, so no
+ * checkout or renewal is offered for a plan the group already has.
+ */
 export function billingState(billing: GroupBilling): BillingState {
+  if (!billing.enabled) return BillingState.OFF
+  if (billing.gift) return BillingState.GIFT
+  return subscriptionState(billing)
+}
+
+/** The state the subscription alone puts the tab in, gift or not: it decides the portal rows. */
+function subscriptionState(billing: GroupBilling): BillingState {
   if (!billing.enabled) return BillingState.OFF
   if (billing.status === BillingStatus.PastDue) return BillingState.PAST_DUE
   if (!billing.subscribed || billing.planId === FREE_PLAN_ID) return BillingState.FREE
@@ -273,6 +285,15 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
   let fine: ComponentChildren = null
   if (state === BillingState.OFF) {
     body = <p data-e2e="billing-off">{t.t(`GroupBillingPanel.off`)}</p>
+  } else if (state === BillingState.GIFT) {
+    const endsAt = billing.gift?.endsAt
+    body = (
+      <p data-e2e="billing-gift">
+        {endsAt
+          ? t.t(`GroupBillingPanel.gift`, { date: day(format, endsAt) })
+          : t.t(`GroupBillingPanel.giftNoEnd`)}
+      </p>
+    )
   } else if (!owner) {
     body = (
       <p data-e2e="billing-owner-only">
@@ -521,7 +542,8 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
 function PortalRows(props: GroupBillingPanelProps & { billing: GroupBilling }): JSX.Element | null {
   const { billing, pending = false, onPortal } = props
   if (!billing.subscribed && !billing.hasCustomer) return null
-  const state = billingState(billing)
+  // A gift leaves the subscription as it is: its owner may still cancel what they pay for.
+  const state = subscriptionState(billing)
   const t = useAppText()
   const format = useFormat()
   const paid = props.plan ?? DEFAULT_PLAN

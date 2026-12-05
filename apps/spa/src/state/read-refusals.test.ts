@@ -42,6 +42,7 @@ const billing = {
     hasCustomer: true,
     seatPrice: { seats: 3, amount: 900, currency: "EUR", period: 1 },
     period: 1,
+    gift: null,
   },
 }
 

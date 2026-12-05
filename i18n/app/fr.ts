@@ -771,6 +771,8 @@ export default {
   "GroupBillingPanel.endingNoDate":
     "{plan} se termine à la fin de la période en cours. Le groupe passera ensuite au forfait Gratuit.",
   "GroupBillingPanel.renew": "Renouveler {plan}",
+  "GroupBillingPanel.gift": "Ce forfait vous est offert jusqu’au {date}.",
+  "GroupBillingPanel.giftNoEnd": "Ce forfait vous est offert, sans date de fin.",
   "GroupBillingPanel.planHeading": "Forfait <plan>{plan}</plan>",
   "GroupBillingPanel.confirming":
     "Stripe confirme votre forfait. Cette page se mettra à jour d’elle-même.",

@@ -377,6 +377,7 @@ describe("the billing screen with the notes off", () => {
       hasCustomer: false,
       seatPrice: null,
       period: null,
+      gift: null,
     }
     const pro: GroupBilling = {
       ...free,

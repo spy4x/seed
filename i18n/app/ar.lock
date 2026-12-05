@@ -357,6 +357,8 @@ GroupBillingPanel.finePrint	28f86e81fba2aa1b
 GroupBillingPanel.finePrintFlat	7c4cc63751704a2e
 GroupBillingPanel.finePrintFlatYear	66bc40e7fe7b0989
 GroupBillingPanel.finePrintYear	5c1cf532d1ad58cc
+GroupBillingPanel.gift	47fe6e51213a6646
+GroupBillingPanel.giftNoEnd	dcf57586c42b8ffc
 GroupBillingPanel.invoices	b80355750958f901
 GroupBillingPanel.invoicesText	29be11c6a8991b23
 GroupBillingPanel.joinInstead	751ce5e38e2577c5

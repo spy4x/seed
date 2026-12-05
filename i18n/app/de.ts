@@ -719,6 +719,8 @@ export default {
   "GroupBillingPanel.endingNoDate":
     "{plan} endet mit diesem Zeitraum. Danach wechselt die Gruppe in den kostenlosen Tarif.",
   "GroupBillingPanel.renew": "{plan} verlängern",
+  "GroupBillingPanel.gift": "Dieser Tarif ist ein Geschenk bis zum {date}.",
+  "GroupBillingPanel.giftNoEnd": "Dieser Tarif ist ein Geschenk ohne Enddatum.",
   "GroupBillingPanel.planHeading": "Tarif <plan>{plan}</plan>",
   "GroupBillingPanel.confirming":
     "Stripe bestätigt gerade deinen Tarif. Diese Seite aktualisiert sich von selbst.",
