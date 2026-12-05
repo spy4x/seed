@@ -76,6 +76,11 @@ test.describe("the admin System page", () => {
       )
       await expect(ops.locator("[data-e2e=admin-system-queue]")).toContainText("Due now")
       await expect(ops.locator("[data-e2e=admin-system-build]")).toContainText("Runtime")
+      // The stack leaves `SIGN_UP` empty, so anyone may sign up.
+      await expect(ops.locator("[data-e2e=admin-system-sign-up]")).toHaveAttribute(
+        "data-sign-up",
+        "open",
+      )
 
       // Names and states only: no password, connection string or address of a service.
       const text = await ops.locator("main").innerText()
