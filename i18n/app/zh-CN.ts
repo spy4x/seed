@@ -593,6 +593,8 @@ export default {
   "GroupBillingPanel.ending": "{plan} 将于{date}到期，之后群组会转为免费版。",
   "GroupBillingPanel.endingNoDate": "{plan} 将在当期结束时到期，之后群组会转为免费版。",
   "GroupBillingPanel.renew": "续订 {plan}",
+  "GroupBillingPanel.gift": "此套餐为赠送，有效期至{date}。",
+  "GroupBillingPanel.giftNoEnd": "此套餐为赠送，没有截止日期。",
   "GroupBillingPanel.planHeading": "<plan>{plan}</plan> 套餐",
   "GroupBillingPanel.confirming": "Stripe 正在确认你的套餐，此页面会自动更新。",
   "GroupBillingPanel.paymentMethod": "付款方式",

@@ -744,6 +744,8 @@ export default {
   "GroupBillingPanel.endingNoDate":
     "O {plan} termina junto com este período. Depois, o grupo volta para o plano gratuito.",
   "GroupBillingPanel.renew": "Renovar o {plan}",
+  "GroupBillingPanel.gift": "Este plano é um presente até {date}.",
+  "GroupBillingPanel.giftNoEnd": "Este plano é um presente, sem data de término.",
   "GroupBillingPanel.planHeading": "Plano <plan>{plan}</plan>",
   "GroupBillingPanel.confirming":
     "O Stripe está confirmando seu plano. Esta página se atualiza sozinha.",

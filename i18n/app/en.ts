@@ -681,6 +681,8 @@ export default {
   "GroupBillingPanel.endingNoDate":
     "{plan} ends when this period does. Then the group moves to the free plan.",
   "GroupBillingPanel.renew": "Renew {plan}",
+  "GroupBillingPanel.gift": "This plan is a gift until {date}.",
+  "GroupBillingPanel.giftNoEnd": "This plan is a gift, with no end date.",
   "GroupBillingPanel.planHeading": "<plan>{plan}</plan> plan",
   "GroupBillingPanel.confirming":
     "Stripe is confirming your plan. This page will update on its own.",

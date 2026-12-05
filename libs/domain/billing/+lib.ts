@@ -545,6 +545,17 @@ export interface GroupBilling {
   hasCustomer: boolean
   /** What the group pays per member, while it is billed per member (see {@link isSeatBilled}). */
   seatPrice: SeatPrice | null
+  /**
+   * The gift that gives the group its plan now, or `null`: none, ended, past its end date, its plan
+   * gone from the catalog, or billing off. Every member reads it, like the plan.
+   */
+  gift: GroupGift | null
+}
+
+/** A gift as the billing read shows it: the plan it gives, and when it stops (`null`: never). */
+export interface GroupGift {
+  planId: string
+  endsAt: Date | null
 }
 
 /**
@@ -574,6 +585,7 @@ export function toGroupBilling(
     : null
   const seatPeriod = subscription?.period ?? BillingPeriod.Monthly
   const seatAmount = seatPlan && priceOf(seatPlan, seatPeriod)
+  const giving = enabled && giftIsActive(gift, now) && findPlan(gift.planId, plans) ? gift : null
   return {
     enabled,
     planId: enabled ? effectivePlanId(subscription, now, graceDays, plans, gift) : FREE_PLAN_ID,
@@ -592,6 +604,7 @@ export function toGroupBilling(
     seatPrice: seatPlan && seatAmount !== null
       ? { seats: members, amount: seatAmount, currency: seatPlan.currency, period: seatPeriod }
       : null,
+    gift: giving && { planId: giving.planId, endsAt: giving.endsAt },
   }
 }
 
@@ -624,6 +637,15 @@ function readSeatPrice(value: unknown): SeatPrice | null | undefined {
   return { seats, amount, currency, period }
 }
 
+function readGift(value: unknown): GroupGift | null | undefined {
+  if (value === null) return null
+  if (typeof value !== "object" || value === undefined) return undefined
+  const { planId, endsAt } = value as Record<string, unknown>
+  const end = jsonDate(endsAt)
+  if (typeof planId !== "string" || end === undefined) return undefined
+  return { planId, endsAt: end }
+}
+
 /** Whether `value` is one of the {@link BillingPeriod} numbers. */
 function isBillingPeriod(value: unknown): value is BillingPeriod {
   return value === BillingPeriod.Monthly || value === BillingPeriod.Yearly
@@ -651,6 +673,7 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
   const trialEnd = jsonDate(billing.trialEnd)
   const notice = readNotice(billing.notice)
   const seatPrice = readSeatPrice(billing.seatPrice)
+  const gift = readGift(billing.gift)
   const period = billing.period
   if (
     typeof enabled !== "boolean" || typeof planId !== "string" ||
@@ -658,7 +681,7 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     typeof subscribed !== "boolean" || typeof hasCustomer !== "boolean" ||
     !(status === null || (typeof status === "number" && status in BillingStatus)) ||
     currentPeriodEnd === undefined || trialEnd === undefined || notice === undefined ||
-    seatPrice === undefined || !(period === null || isBillingPeriod(period))
+    seatPrice === undefined || gift === undefined || !(period === null || isBillingPeriod(period))
   ) {
     return null
   }
@@ -675,6 +698,7 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     subscribed,
     hasCustomer,
     seatPrice,
+    gift,
   }
 }
 

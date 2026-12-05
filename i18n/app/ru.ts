@@ -798,6 +798,8 @@ export default {
   "GroupBillingPanel.endingNoDate":
     "Тариф {plan} закончится вместе с текущим периодом, и группа перейдёт на бесплатный.",
   "GroupBillingPanel.renew": "Продлить {plan}",
+  "GroupBillingPanel.gift": "До {date} этот тариф у вас в подарок.",
+  "GroupBillingPanel.giftNoEnd": "Этот тариф подарен вам бессрочно.",
   "GroupBillingPanel.planHeading": "Тариф <plan>{plan}</plan>",
   "GroupBillingPanel.confirming": "Stripe подтверждает оплату. Страница обновится сама.",
   "GroupBillingPanel.paymentMethod": "Способ оплаты",

@@ -640,6 +640,8 @@ export default {
   "GroupBillingPanel.endingNoDate":
     "{plan}は今の期間の終わりに終了し、その後グループは無料プランに切り替わります。",
   "GroupBillingPanel.renew": "{plan}を更新",
+  "GroupBillingPanel.gift": "このプランは{date}までギフトとして提供されています。",
+  "GroupBillingPanel.giftNoEnd": "このプランはギフトとして提供されています。終了日はありません。",
   "GroupBillingPanel.planHeading": "<plan>{plan}</plan>プラン",
   "GroupBillingPanel.confirming":
     "Stripeがプランを確認しています。このページは自動で更新されます。",

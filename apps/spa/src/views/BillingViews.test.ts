@@ -27,6 +27,7 @@ const PRO: GroupBilling = {
   hasCustomer: true,
   seatPrice: null,
   period: null,
+  gift: null,
 }
 
 describe("checkoutDoneToast", () => {
