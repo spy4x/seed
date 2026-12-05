@@ -622,6 +622,21 @@ describe("token API MCP endpoint", () => {
     expect(notes.notes.size).toBe(0)
   })
 
+  it("takes no group from a tool's arguments: a tool works in the token's group only", async () => {
+    const { app, notes } = buildApp()
+    await notes.create({ groupId: otherGroupId, id: noteId, title: "Other", body: "" }, OWNER, null)
+    const response = await mcp(app, WRITER, call("list_notes", { groupId: otherGroupId }))
+    const { result } = await response.json() as {
+      result: { isError: boolean; content: { text: string }[] }
+    }
+    expect(result).toMatchObject({
+      isError: true,
+      content: [{ text: "Unknown argument: groupId" }],
+    })
+    const read = await toolResult(await mcp(app, WRITER, call("get_note", { id: noteId })))
+    expect(read.value).toMatchObject({ reason: "NOTE_NOT_FOUND" })
+  })
+
   it("answers a note error with its REST reason and message", async () => {
     const { app } = buildApp()
     const result = await toolResult(await mcp(app, READER, call("get_note", { id: uuidV7() })))
