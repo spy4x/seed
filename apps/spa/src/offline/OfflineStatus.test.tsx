@@ -442,13 +442,16 @@ describe("OfflineStatus", () => {
     expect(root!.querySelectorAll("[data-e2e=sync-other-group][role]")).toHaveLength(0)
   })
 
-  it("puts the other groups' lines before this group's chooser", async () => {
+  it("puts the other group's line before this group's chooser, and gives this group none", async () => {
     const storage = createMemoryStorage()
     await tagConflicts(storage, "g-1")
     await tagConflicts(storage, "g-2")
 
     await mountStrip(storage)
 
+    expect(otherLines().map((line) => line?.split(" needs")[0])).toEqual([
+      "1 change in ⁨Beta⁩",
+    ])
     const order = [...root!.querySelectorAll("[data-e2e=sync-other-groups], [aria-labelledby]")]
       .map((element) => element.getAttribute("data-e2e") ?? "chooser")
     expect(order).toEqual(["sync-other-groups", "chooser"])
