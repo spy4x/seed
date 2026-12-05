@@ -345,7 +345,9 @@ async function signInPerson(): Promise<void> {
 
 /** Signs the administrator in through the form, then opens every screen once so none loads slowly. */
 async function signInAndWarmUp(page: Page): Promise<void> {
-  await page.goto("/sign-in")
+  // A fresh development server optimizes its dependencies on the first load and reloads the page,
+  // which can take longer than Playwright's default 30 s.
+  await page.goto("/sign-in", { timeout: 120_000 })
   await page.locator("[data-e2e=auth-form-login]").fill(ADMIN_EMAIL)
   await page.locator("[data-e2e=auth-form-password]").fill(SEED_PASSWORD!)
   await page.locator("[data-e2e=auth-form-submit]").click()
@@ -371,6 +373,10 @@ async function signInAndWarmUp(page: Page): Promise<void> {
     await page.waitForURL(/\/billing\/./, { timeout: 120_000 })
     const heading = page.getByRole("heading", { level: 1 })
     await heading.waitFor({ timeout: 120_000 })
+    // The history and the last payment render after the heading; both can say "refunded".
+    await page.locator("#admin-billing-history").waitFor({ timeout: 120_000 })
+    await page.locator("[data-e2e=admin-billing-payment], [data-e2e=admin-billing-payment-error]")
+      .waitFor({ timeout: 120_000 })
     await page.waitForLoadState("networkidle")
     if (await page.getByText(/refunded$/).count()) customer = (await heading.innerText()).trim()
   }
@@ -780,7 +786,9 @@ async function encode(
   seconds: number,
 ): Promise<number> {
   // The fps filter holds each frame for its listed duration; `-fps_mode cfr` loses seconds.
-  const filters = `fps=${FPS},scale=${OUTPUT.width}:${OUTPUT.height}:flags=lanczos,format=yuv420p`
+  // The screencast's PNGs are full range; browsers expect TV range, so the scale converts to it.
+  const filters =
+    `fps=${FPS},scale=${OUTPUT.width}:${OUTPUT.height}:flags=lanczos:out_range=tv,format=yuv420p`
   const music = [
     `atrim=0:${seconds.toFixed(3)}`,
     `volume=${MUSIC_GAIN_DB}dB`,
@@ -808,6 +816,8 @@ async function encode(
       // Ends the video where the recording ended, not after the list's closing repeat.
       "-t",
       seconds.toFixed(3),
+      "-color_range",
+      "tv",
       ...codec(quality),
       out,
     ])
@@ -966,17 +976,15 @@ try {
       }
       console.log(`${file}: ${sound.integrated} LUFS, true peak ${sound.peak} dBFS`)
     }
+    // The posters go through the scratch folder too, so a failed run changes no committed file.
+    const posters = [
+      `admin-panel-poster-${POSTER.width}.webp`,
+      `admin-panel-poster-${OUTPUT.width}.webp`,
+    ]
+    const poster = await encodePoster(posterFrames.still, `${frames}/${posters[0]}`, POSTER)
+    const opening = await encodePoster(posterFrames.opening, `${frames}/${posters[1]}`, OUTPUT)
     for (const file of files) await Deno.copyFile(`${frames}/${file}`, `${VIDEO_DIR}${file}`)
-    const poster = await encodePoster(
-      posterFrames.still,
-      `${POSTER_DIR}admin-panel-poster-${POSTER.width}.webp`,
-      POSTER,
-    )
-    const opening = await encodePoster(
-      posterFrames.opening,
-      `${POSTER_DIR}admin-panel-poster-${OUTPUT.width}.webp`,
-      OUTPUT,
-    )
+    for (const file of posters) await Deno.copyFile(`${frames}/${file}`, `${POSTER_DIR}${file}`)
     console.log(
       `admin-panel: ${seconds.toFixed(1)} s, webm ${webm} B, mp4 ${mp4} B, ` +
         `posters ${poster} B and ${opening} B. Now update apps/mpa/admin-video.ts.`,
