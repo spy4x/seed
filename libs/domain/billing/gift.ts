@@ -16,6 +16,9 @@ import { FREE_PLAN_ID, type Plan, PLANS } from "./+lib.ts"
 /** The longest gift an operator may give with an end date: ten years. A gift may also have none. */
 export const BILLING_GIFT_MAX_YEARS = 10
 
+/** Days before a gift's end date that the group's owner is told it ends. */
+export const GIFT_NOTICE_DAYS = 7
+
 /** A group's gift as the operator area shows it. */
 export interface AdminBillingGift {
   id: string

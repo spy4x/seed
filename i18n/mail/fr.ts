@@ -129,6 +129,11 @@ export default {
     "Le forfait {plan} de « {group} » a été résilié et se termine le <strong>{date}</strong>. Le groupe passera ensuite au forfait Gratuit.",
   "BillingNoticeMail.planNext":
     "Vous avez changé d’avis ? Renouvelez-le sur la page du groupe avant cette date.",
+  "GiftEndingMail.subject": "Votre forfait {plan} offert se termine le {date}",
+  "GiftEndingMail.what":
+    "Le forfait {plan} de « {group} » vous est offert, et cette offre se termine le <strong>{date}</strong>.",
+  "GiftEndingMail.next":
+    "Le groupe reviendra ensuite à son propre forfait : le forfait Gratuit, sauf si vous vous abonnez sur la page du groupe.",
   "SubscriberConfirmMail.subject": "Confirmez votre abonnement à {host}",
   "SubscriberConfirmMail.asked":
     "Quelqu’un a inscrit cette adresse e-mail pour recevoir les nouvelles de {host}.",

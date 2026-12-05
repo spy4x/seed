@@ -130,6 +130,11 @@ export default {
   "BillingNoticeMail.planWhat":
     "أُلغيت خطة {plan} في المجموعة «{group}»، وتنتهي في <strong>{date}</strong>، ثم تنتقل المجموعة إلى الخطة المجانية.",
   "BillingNoticeMail.planNext": "غيّرت رأيك؟ جدّد الخطة من صفحة المجموعة قبل ذلك التاريخ.",
+  "GiftEndingMail.subject": "تنتهي خطة {plan} المُهداة إليك في {date}",
+  "GiftEndingMail.what":
+    "خطة {plan} في المجموعة «{group}» هدية مجانية، وتنتهي في <strong>{date}</strong>.",
+  "GiftEndingMail.next":
+    "بعد ذلك تعود المجموعة إلى خطتها الخاصة، أي الخطة المجانية، ما لم تشترك من صفحة المجموعة.",
   "SubscriberConfirmMail.subject": "أكّد اشتراكك في أخبار {host}",
   "SubscriberConfirmMail.asked": "سُجّل هذا البريد الإلكتروني لتلقّي أخبار {host}.",
   "SubscriberConfirmMail.within": "أكّد الاشتراك خلال ثلاثة أيام لتبدأ في تلقّيها.",

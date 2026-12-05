@@ -520,10 +520,14 @@ export function historyTitle(
       return t.t(`AdminBillingCustomer.planGiven`)
     case BILLING_AUDIT_EVENTS.giftEnded:
       return t.t(`AdminBillingCustomer.giftEnded`)
+    case BILLING_AUDIT_EVENTS.giftExpired:
+      return t.t(`AdminBillingCustomer.giftExpired`)
   }
 }
 
 function historyDescription(t: Translator<string>, entry: AdminBillingHistoryEntry): string {
+  // Nobody ended it: the row names no operator.
+  if (entry.event === BILLING_AUDIT_EVENTS.giftExpired) return t.t(`AdminBillingCustomer.onEndDate`)
   const by = entry.operator
     ? t.t(`AdminBillingCustomer.by`, { operator: isolate(entry.operator) })
     : t.t(`AdminBillingCustomer.byRemoved`)

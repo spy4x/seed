@@ -178,7 +178,7 @@ export function translatorFor(language: Language): Translator<string> {
 }
 
 /** What a builder writes with: the reader's words and the reader's date formats. */
-interface Writer {
+export interface Writer {
   t: Translator<string>
   format: Formatters
   /** A moment with its time of day, in the reader's zone; in UTC, said so, when it is unknown. */
@@ -187,7 +187,8 @@ interface Writer {
   day(at: Date): string
 }
 
-function writerFor(reader: MailReader): Writer {
+/** The words and formats of `reader`, for a mail built in a module of its own. */
+export function writerFor(reader: MailReader): Writer {
   const t = translatorFor(reader.language)
   // `device` keeps the host's own locale and zone out of the mail: the reader's or UTC, never ours.
   const format = createFormatters(
