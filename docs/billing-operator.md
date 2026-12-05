@@ -56,6 +56,9 @@ plan. The admin API offers it; its page in the admin panel is not built yet.
 - At its end date the gift stops giving the plan at once; no job runs. The next gift closes it.
 - A gift whose plan leaves the catalog gives nothing, and the group's own subscription decides.
 - No billing notice mail is sent while a gift is active, since the plan does not end.
+- While it lasts, the group's Billing tab tells every member the plan is a gift, and until when,
+  and offers no checkout, period choice or price. An owner whose group has a Stripe customer keeps
+  the rows that open Stripe (card, invoices). Once the gift ends, the tab offers checkout again.
 - Both actions write the audit log, a retry with the same key acts once, and an operator who owns or
   belongs to the group is refused, as for the actions above.
 
