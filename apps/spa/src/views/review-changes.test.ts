@@ -1,66 +1,48 @@
 /**
  * "Review changes", from the sign-out dialog or from a line of the sync strip: the group's conflict
  * chooser is asked to take focus, the group is selected, and the page that shows its conflicts
- * opens.
+ * opens. Only the composition root may import the offline folder, so the test passes its own ports.
  */
 import { expect } from "@std/expect"
-import { afterEach, describe, it } from "@std/testing/bdd"
-import { configureModules } from "../modules.ts"
-import { conflictsToReview } from "../offline/OfflineStatus.tsx"
-import { selectionStore } from "../state/selection.ts"
-import { reviewChanges } from "./review-changes.ts"
+import { describe, it } from "@std/testing/bdd"
+import { reviewChanges, type ReviewPorts } from "./review-changes.ts"
 
-const select = selectionStore.select
-let selected: string[] = []
-
-/** Records the groups selected instead of asking the server. */
-function recordSelections(): void {
-  selected = []
-  selectionStore.select = (groupId) => {
-    selected.push(groupId)
-    return Promise.resolve()
+/** Ports that record what "Review changes" did, with the notes on or off. */
+function recording(notes: boolean) {
+  const done = { reviewed: [] as string[], selected: [] as string[], visited: [] as string[] }
+  const ports: ReviewPorts = {
+    review: (groupId) => done.reviewed.push(groupId),
+    select: (groupId) => {
+      done.selected.push(groupId)
+      return Promise.resolve()
+    },
+    notesOn: () => notes,
   }
+  return { done, ports, navigate: (href: string) => done.visited.push(href) }
 }
-
-afterEach(() => {
-  selectionStore.select = select
-  conflictsToReview.value = null
-  configureModules({ notes: true })
-})
 
 describe("reviewChanges", () => {
   it("selects the group, asks its chooser to take focus and opens the notes list", () => {
-    recordSelections()
-    configureModules({ notes: true })
-    const visited: string[] = []
+    const { done, ports, navigate } = recording(true)
 
-    reviewChanges("g-2", (href) => visited.push(href))
+    reviewChanges("g-2", navigate, ports)
 
-    expect(conflictsToReview.value).toBe("g-2")
-    expect(selected).toEqual(["g-2"])
-    expect(visited).toEqual(["/notes"])
+    expect(done).toEqual({ reviewed: ["g-2"], selected: ["g-2"], visited: ["/notes"] })
   })
 
   it("opens the tags list when the notes are off", () => {
-    recordSelections()
-    configureModules({ notes: false })
-    const visited: string[] = []
+    const { done, ports, navigate } = recording(false)
 
-    reviewChanges("g-2", (href) => visited.push(href))
+    reviewChanges("g-2", navigate, ports)
 
-    expect(conflictsToReview.value).toBe("g-2")
-    expect(selected).toEqual(["g-2"])
-    expect(visited).toEqual(["/tags"])
+    expect(done).toEqual({ reviewed: ["g-2"], selected: ["g-2"], visited: ["/tags"] })
   })
 
   it("only opens the page when the dialog names no group", () => {
-    recordSelections()
-    const visited: string[] = []
+    const { done, ports, navigate } = recording(true)
 
-    reviewChanges(null, (href) => visited.push(href))
+    reviewChanges(null, navigate, ports)
 
-    expect(conflictsToReview.value).toBeNull()
-    expect(selected).toEqual([])
-    expect(visited).toEqual(["/notes"])
+    expect(done).toEqual({ reviewed: [], selected: [], visited: ["/notes"] })
   })
 })
