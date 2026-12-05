@@ -773,7 +773,7 @@ CREATE TABLE auth_audits (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
     CONSTRAINT auth_audits_event_type_check
-        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]))
+        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43]))
 );
 
 CREATE INDEX idx_auth_audits_user_created_at ON auth_audits (user_id, created_at DESC);
@@ -1730,9 +1730,12 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 -- A gift of a paid plan: an operator gives a group the plan free, with no provider and no card. It
--- gives its plan while `ended_at` is unset and `ends_at`, if any, has not come; nothing runs at the
--- end date. The operator columns have no foreign key, so the row outlives the operator.
--- See migration 2026_12_21_0001_billing_gifts.sql.
+-- gives its plan while `ended_at` is unset and `ends_at`, if any, has not come: the plan check
+-- compares the end date with the clock. The daily `billing.gift-endings` job mails the owner
+-- within seven days of the end (`end_warned_at`) and, once the end date passes, sets `ended_at` to
+-- it with one audit row. The operator columns have no foreign key, so the row outlives the
+-- operator. See migrations 2026_12_21_0001_billing_gifts.sql and
+-- 2026_12_23_0001_billing_gift_endings.sql.
 CREATE TABLE billing_gifts (
     id UUID PRIMARY KEY,
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
@@ -1744,6 +1747,7 @@ CREATE TABLE billing_gifts (
     ended_at TIMESTAMPTZ,
     ended_by INT4,
     end_note TEXT,
+    end_warned_at TIMESTAMPTZ,
     CONSTRAINT billing_gifts_reason_check CHECK (length(btrim(reason)) BETWEEN 1 AND 200),
     CONSTRAINT billing_gifts_end_note_check CHECK (end_note IS NULL OR length(end_note) <= 200),
     CONSTRAINT billing_gifts_ends_at_check CHECK (ends_at IS NULL OR ends_at > given_at)

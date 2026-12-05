@@ -26,8 +26,16 @@ import {
   parseAuditEvent,
   UserRole,
 } from "@domain/identity"
-import { BILLING_AUDIT_EVENT_TYPES } from "@domain/billing"
+import { BILLING_AUDIT_EVENT_TYPES, BILLING_AUDIT_EVENTS } from "@domain/billing"
 import { likeContains } from "@spy4x/server/db"
+
+/**
+ * The billing rows an operator wrote on their own trail. An expired gift's row is left out: nobody
+ * acted, and it sits on the group owner's trail as the owner's own row about the group.
+ */
+const OPERATOR_BILLING_EVENT_TYPES: readonly number[] = BILLING_AUDIT_EVENT_TYPES.filter((type) =>
+  type !== BILLING_AUDIT_EVENTS.giftExpired
+)
 
 /** The password method's name in `auth_keys`, as `@spy4x/server/auth/password` stores it. */
 const PASSWORD_METHOD = "password"
@@ -50,7 +58,7 @@ const BILLING_GROUP_PATTERN =
 /** Whether an account row is a billing action, which the operator writes on their own row. */
 function isBillingRow(row: Pick<EntryRaw, "source" | "eventType">): boolean {
   return row.source === "account" && row.eventType !== null &&
-    (BILLING_AUDIT_EVENT_TYPES as readonly number[]).includes(row.eventType)
+    OPERATOR_BILLING_EVENT_TYPES.includes(row.eventType)
 }
 
 /**
@@ -169,7 +177,7 @@ function accountBranch(
     where = sql`${where} AND (
       (identifier LIKE 'operator:%'
         AND (identifier = ${mark} OR starts_with(identifier, ${`${mark} `})))
-      OR (event_type IN ${sql([...BILLING_AUDIT_EVENT_TYPES])} AND user_id = ${filter.operator})
+      OR (event_type IN ${sql([...OPERATOR_BILLING_EVENT_TYPES])} AND user_id = ${filter.operator})
     )`
   }
   if (filter.person) {
@@ -349,7 +357,8 @@ function toEntry(row: EntryRaw, people: Map<number, AdminAuditPerson>): AdminAud
       // A person's own row: they did it. An operator's row names the operator instead.
       actor: operator === null ? person : people.get(operator.id) ?? null,
       byOperator: operator !== null,
-      group: null,
+      // Set only for an expired gift: the one billing row that is a person's own.
+      group: row.groupId && row.groupName ? { id: row.groupId, name: row.groupName } : null,
       // The operator's mark says who acted, which `actor` already shows; the note after it stays.
       identifier: operator === null ? row.identifier : operator.note,
       ip: row.ip,

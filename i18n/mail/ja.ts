@@ -118,6 +118,11 @@ export default {
   "BillingNoticeMail.planWhat":
     "「{group}」の{plan}プランは解約され、<strong>{date}</strong>に終了します。その後、グループは無料プランに切り替わります。",
   "BillingNoticeMail.planNext": "気が変わりましたか？それまでにグループのページで更新できます。",
+  "GiftEndingMail.subject": "ギフトの{plan}プランは{date}に終了します",
+  "GiftEndingMail.what":
+    "「{group}」の{plan}プランは無料のギフトとして提供されており、<strong>{date}</strong>に終了します。",
+  "GiftEndingMail.next":
+    "その後、グループは元のプランに戻ります。グループのページで購読しない限り、無料プランになります。",
   "SubscriberConfirmMail.subject": "{host}の購読を確認してください",
   "SubscriberConfirmMail.asked":
     "このメールアドレスで、{host}からのお知らせの購読が申し込まれました。",

@@ -11,6 +11,7 @@ import {
 } from "@domain/blog"
 import { CATALOG_INDEXNOW_JOB } from "@domain/catalog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
+import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { SEAT_SYNC_JOB } from "../billing/seat-sync.ts"
 import {
   ACCOUNT_DELETION_MAIL_JOB,
@@ -66,6 +67,8 @@ const QUEUED_KINDS = [
   WEEKLY_DIGEST_SCHEDULE_JOB,
   WEEKLY_DIGEST_MAIL_JOB,
   ...Object.values(BILLING_NOTICE_JOBS),
+  GIFT_ENDINGS_JOB,
+  GIFT_ENDING_MAIL_JOB,
   SUBSCRIBER_CONFIRM_MAIL_JOB,
   SUBSCRIBER_WELCOME_MAIL_JOB,
   SUBSCRIBER_SEND_ISSUE_JOB,
@@ -98,11 +101,12 @@ describe(`job registry`, () => {
     }
   })
 
-  it(`repeats the nightly cleanup at 03:00 UTC, and the sharing results read and the weekly digest queue hourly`, () => {
+  it(`repeats the nightly cleanup at 03:00 UTC and the gift endings at 03:30 UTC, and the sharing results read and the weekly digest queue hourly`, () => {
     expect(repeatSchedules(JOBS)).toEqual({
       repeatEveryMs: {},
       repeatCron: {
         [OUTBOX_CLEANUP_JOB]: `0 3 * * *`,
+        [GIFT_ENDINGS_JOB]: `30 3 * * *`,
         [BLOG_SHARE_RESULTS_JOB]: `17 * * * *`,
         [WEEKLY_DIGEST_SCHEDULE_JOB]: `5 * * * *`,
       },

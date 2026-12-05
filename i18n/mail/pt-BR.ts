@@ -122,6 +122,11 @@ export default {
   "BillingNoticeMail.planWhat":
     "O plano {plan} do grupo “{group}” foi cancelado e termina em <strong>{date}</strong>. Depois disso, o grupo passa para o plano gratuito.",
   "BillingNoticeMail.planNext": "Mudou de ideia? Renove na página do grupo antes dessa data.",
+  "GiftEndingMail.subject": "Seu plano {plan} de presente termina em {date}",
+  "GiftEndingMail.what":
+    "O plano {plan} do grupo “{group}” é um presente, sem custo, e termina em <strong>{date}</strong>.",
+  "GiftEndingMail.next":
+    "Depois disso, o grupo volta ao próprio plano: o gratuito, a menos que você assine na página do grupo.",
   "SubscriberConfirmMail.subject": "Confirme sua inscrição em {host}",
   "SubscriberConfirmMail.asked": "Alguém inscreveu este e-mail para receber novidades de {host}.",
   "SubscriberConfirmMail.within": "Confirme em até três dias para começar a receber.",

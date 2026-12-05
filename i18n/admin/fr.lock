@@ -150,6 +150,7 @@ AdminAuditEvent.fileDownloaded	2d6c4e0bf30ce1e5
 AdminAuditEvent.fileOpened	17e560d64bbc5255
 AdminAuditEvent.fileRemoved	ca2bf6634825ce35
 AdminAuditEvent.giftEnded	4fda81eff77fc287
+AdminAuditEvent.giftExpired	3771ed0bbd5de3b0
 AdminAuditEvent.groupCreated	52dbe4ab97f200b4
 AdminAuditEvent.groupDataMovedIn	ac16b2a876788374
 AdminAuditEvent.groupDataMovedOut	e4c844fa17ea4d88
@@ -297,6 +298,7 @@ AdminBillingCustomer.doneUndo	97f8ee341ff8e259
 AdminBillingCustomer.doneUndoOn	8735cca05dd567e7
 AdminBillingCustomer.duringTrial	fe80c6268cdfd5a7
 AdminBillingCustomer.giftEnded	09ff9fb5ae67f273
+AdminBillingCustomer.giftExpired	dd5a74b35a467aa9
 AdminBillingCustomer.giveTime	22f859d02a593354
 AdminBillingCustomer.group	34ca0e76608842ff
 AdminBillingCustomer.history	9aa99a0fb494e1a8
@@ -330,6 +332,7 @@ AdminBillingCustomer.noteLabel	b3e2c94b53fb9543
 AdminBillingCustomer.nothingRecorded	000b3ce1f9af47af
 AdminBillingCustomer.now	fe18013d93d22f4f
 AdminBillingCustomer.nowHelp	21e3bf8e0ea2d848
+AdminBillingCustomer.onEndDate	31a7e702b141766e
 AdminBillingCustomer.openStripe	d1f9c67395944322
 AdminBillingCustomer.openStripeLabel	c6d63afaddbad813
 AdminBillingCustomer.ownedBy	9f2f4550d59de6ad

@@ -331,8 +331,8 @@ export interface StoredGift {
 }
 
 /**
- * Whether the gift gives its plan at `now`: not ended, and its end date, if any, not reached. No job
- * runs at the end date; every read compares it with the clock.
+ * Whether the gift gives its plan at `now`: not ended, and its end date, if any, not reached. Every
+ * read compares the end date with the clock; the daily gift endings job only mails and audits.
  */
 export function giftIsActive(gift: StoredGift | null, now: Date): gift is StoredGift {
   return gift !== null && gift.endedAt === null &&

@@ -129,6 +129,11 @@ export default {
   "BillingNoticeMail.planWhat":
     "Тариф {plan} для группы «{group}» отменён и закончится <strong>{date}</strong>. После этого группа перейдёт на бесплатный тариф.",
   "BillingNoticeMail.planNext": "Передумали? Продлите его на странице группы до этой даты.",
+  "GiftEndingMail.subject": "Подарочный тариф {plan} закончится {date}",
+  "GiftEndingMail.what":
+    "Тариф {plan} для группы «{group}» достался вам в подарок, бесплатно, и подарок закончится <strong>{date}</strong>.",
+  "GiftEndingMail.next":
+    "После этого группа вернётся на свой тариф — бесплатный, если вы не оформите подписку на странице группы.",
   "SubscriberConfirmMail.subject": "Подтвердите подписку на {host}",
   "SubscriberConfirmMail.asked": "Кто-то подписал эту почту на новости {host}.",
   "SubscriberConfirmMail.within": "Подтвердите подписку в течение трёх дней, чтобы получать их.",

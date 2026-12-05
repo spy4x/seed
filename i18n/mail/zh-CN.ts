@@ -96,6 +96,9 @@ export default {
   "BillingNoticeMail.planWhat":
     "“{group}”的 {plan} 套餐已取消，将于<strong>{date}</strong>结束，之后群组会转为免费版。",
   "BillingNoticeMail.planNext": "改变主意了？在此之前到群组页面续订即可。",
+  "GiftEndingMail.subject": "你获赠的 {plan} 套餐将于{date}结束",
+  "GiftEndingMail.what": "“{group}”的 {plan} 套餐为免费赠送，将于<strong>{date}</strong>结束。",
+  "GiftEndingMail.next": "之后群组会恢复为自己的套餐：除非你在群组页面订阅，否则将是免费版。",
   "SubscriberConfirmMail.subject": "确认订阅 {host}",
   "SubscriberConfirmMail.asked": "有人用这个邮箱订阅了 {host} 的动态。",
   "SubscriberConfirmMail.within": "请在三天内确认，之后就会开始收到邮件。",
