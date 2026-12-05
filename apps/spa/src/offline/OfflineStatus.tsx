@@ -157,14 +157,46 @@ function Sides({ view }: { view: ConflictView }) {
 }
 
 /**
+ * The groups other than `groupId` whose queued notes or tags wait for the person's choice, with
+ * how many each holds, sorted by name. Only groups in `groups` count: a write still waiting to be
+ * sent is no conflict, and a group the person no longer has cannot be opened.
+ */
+function otherGroups(
+  groupId: string,
+  groups: readonly { id: string; name: string }[],
+  entries: readonly { status: string; payload: { groupId: string } }[],
+): { id: string; name: string; count: number }[] {
+  const counts = new Map<string, number>()
+  for (const entry of entries) {
+    const id = entry.payload.groupId
+    if (entry.status === "conflict" && id !== groupId) counts.set(id, (counts.get(id) ?? 0) + 1)
+  }
+  return groups
+    .filter((group) => counts.has(group.id))
+    .map(({ id, name }) => ({ id, name, count: counts.get(id)! }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/**
  * Whether this group's notes and tags writes have reached the server, and the ones the server did
  * not take, each with both sides and a choice. Notes held back by a tag in conflict, and tags the
  * layer took off queued notes, are named too. Nothing here changes a note until the person picks: a conflict
  * never overwrites the other side on its own. `onResolved` runs after a choice so the list can
  * reread. The words and the keyboard behaviour come from `SyncStatus` and `ConflictChooser`.
+ *
+ * Conflicts in the person's other groups get one line per group, by name, with "Review changes",
+ * which calls `onReview` with that group: a change made there that never reached the server is
+ * never silent here. A group missing from `groups` (the person's groups) gets no line. The app
+ * passes both in, since this module may not import the stores: they import `modules.ts`, which
+ * imports this one.
  */
 export function OfflineStatus(
-  { groupId, onResolved }: { groupId: string; onResolved: () => void },
+  { groupId, groups, onResolved, onReview }: {
+    groupId: string
+    groups: readonly { id: string; name: string }[]
+    onResolved: () => void
+    onReview: (groupId: string) => void
+  },
 ) {
   const t = useAppText()
   const layer = activeLayer.value
@@ -203,9 +235,10 @@ export function OfflineStatus(
   // Notes that wait for the person's choice about a tag they name.
   const held = layer.collections.waiting().filter((w) => w.onPerson).length
   const notices = layer.notices.value
+  const others = otherGroups(groupId, groups, [...layer.entries.value, ...layer.tagEntries.value])
   if (
     pending === 0 && conflicts.length === 0 && held === 0 && notices.length === 0 &&
-    network.online.value
+    others.length === 0 && network.online.value
   ) return null
 
   const items: ConflictItem[] = conflicts.map((view) => ({
@@ -244,6 +277,28 @@ export function OfflineStatus(
         labels={{ synced: "" }}
         class="data-[sync-state=waiting]:text-muted"
       />
+      {/* One region for all lines, kept while the strip shows: a new line is announced once. */}
+      <div role="status" data-e2e="sync-other-groups">
+        {others.map(({ id, name, count }) => (
+          <div
+            key={id}
+            class="mt-2 flex flex-wrap items-center justify-between gap-2"
+            data-e2e="sync-other-group"
+          >
+            <p class="min-w-0 break-words text-sm">
+              {t.t(`OfflineStatus.otherGroup`, { count, group: isolate(name) })}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              aria-label={t.t(`OfflineStatus.reviewIn`, { group: isolate(name) })}
+              onClick={() => onReview(id)}
+            >
+              {t.t(`OfflineStatus.review`)}
+            </Button>
+          </div>
+        ))}
+      </div>
       {held > 0 && (
         <p class="mt-2 text-sm" role="status" data-e2e="sync-waiting">
           {t.t(`OfflineStatus.held`, { count: held })}

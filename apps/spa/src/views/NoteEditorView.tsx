@@ -8,6 +8,7 @@ import { attachmentsStore } from "../state/attachments.ts"
 import { moveTargetsOf } from "@ui/notes-screen.tsx"
 import { NOTE_PATHS } from "@ui/progressive.tsx"
 import { groupsStore } from "../state/groups.ts"
+import { reviewChanges } from "./review-changes.ts"
 import { membersStore } from "../state/members.ts"
 import { notesStore } from "../state/notes.ts"
 import { sessionState } from "../state/session.ts"
@@ -151,7 +152,9 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
         intro={groupId && (
           <OfflineStatus
             groupId={groupId}
+            groups={groupsStore.groups.value}
             onResolved={() => void store.refresh().catch(() => {})}
+            onReview={(id) => reviewChanges(id, navigate)}
           />
         )}
         group={membership

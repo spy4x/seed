@@ -7,6 +7,7 @@ import { canMutateNotes } from "@domain/groups"
 import { moveTargetsOf, NotesScreen } from "@ui/notes-screen.tsx"
 import { defaultDirection, NOTE_SORTS, type NoteFilters, type NoteSort } from "@ui/notes-filter.ts"
 import { groupsStore } from "../state/groups.ts"
+import { reviewChanges } from "./review-changes.ts"
 import { membersStore } from "../state/members.ts"
 import { notesStore } from "../state/notes.ts"
 import { sessionState } from "../state/session.ts"
@@ -132,7 +133,9 @@ export function NotesView() {
           {groupId && (
             <OfflineStatus
               groupId={groupId}
+              groups={groupsStore.groups.value}
               onResolved={() => void store.refresh().catch(() => {})}
+              onReview={(id) => reviewChanges(id, navigate)}
             />
           )}
           <OnboardingView />

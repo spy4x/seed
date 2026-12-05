@@ -1258,6 +1258,11 @@ export default {
   },
   "OfflineStatus.mine": "自分のバージョン",
   "OfflineStatus.noteGone": "このメモはもうこのグループにありません。",
+  "OfflineStatus.otherGroup": {
+    "other": "{group} の変更{count}件があなたの選択を待っています。",
+  },
+  "OfflineStatus.review": "変更を確認",
+  "OfflineStatus.reviewIn": "{group} の変更を確認",
   "OfflineStatus.sync": "同期",
   "OfflineStatus.tag": "タグ「{name}」",
   "OfflineStatus.tagGone": "このタグはもうこのグループにありません。",

@@ -13,6 +13,7 @@ import type { CallPort } from "@spy4x/realtime/calls"
 import { createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import app from "@i18n/app/en.ts"
+import appAr from "@i18n/app/ar.ts"
 import appRu from "@i18n/app/ru.ts"
 import { conflictsToReview, OfflineStatus } from "./OfflineStatus.tsx"
 import { startOffline, stopOffline } from "./index.ts"
@@ -32,9 +33,20 @@ afterAll(async () => {
 
 let root: HTMLElement | null = null
 
+/** The person's groups, as the groups store holds them: g-1 is the group of the page. */
+const GROUPS = [
+  { id: "g-1", name: "Here" },
+  { id: "g-2", name: "Beta" },
+  { id: "g-3", name: "Alpha" },
+]
+
+/** The groups whose "Review changes" the person pressed, in order. */
+let reviewed: string[] = []
+
 afterEach(async () => {
   if (root) await act(() => render(null, root!))
   root = null
+  reviewed = []
   conflictsToReview.value = null
   await stopOffline()
 })
@@ -66,7 +78,12 @@ async function mountStrip(
   window.document.body.append(root as never)
   const strip = (
     <Frame>
-      <OfflineStatus groupId="g-1" onResolved={() => {}} />
+      <OfflineStatus
+        groupId="g-1"
+        groups={GROUPS}
+        onResolved={() => {}}
+        onReview={(groupId) => reviewed.push(groupId)}
+      />
     </Frame>
   )
   await act(() =>
@@ -352,6 +369,168 @@ describe("OfflineStatus", () => {
     expect(copy.textContent).toBe("Copy my text")
     expect([...chooser.classList].filter((name) => !copy.classList.contains(name))).toEqual([])
     expect(copy.classList.contains("max-sm:min-h-11")).toBe(true)
+  })
+
+  /** Queues `count` refused tag renames in `groupId`, each its own tag. */
+  async function tagConflicts(
+    storage: ReturnType<typeof createMemoryStorage>,
+    groupId: string,
+    count = 1,
+  ) {
+    for (let index = 0; index < count; index++) {
+      await storage.of(7).tagsQueue.putEntry({
+        ...TAG_CONFLICT,
+        key: `tag-${groupId}-${index}`,
+        entityId: `t-${groupId}-${index}`,
+        payload: { ...TAG_CONFLICT.payload, groupId },
+        conflict: { reason: "version", message: `TagSync.version`, server: SERVER_TAG },
+      })
+    }
+  }
+
+  const otherLines = () =>
+    [...root!.querySelectorAll("[data-e2e=sync-other-group]")].map((line) => line.textContent)
+
+  it("renders nothing while online with nothing queued in any group", async () => {
+    await mountStrip(createMemoryStorage())
+
+    expect(root!.querySelector("[data-e2e=offline-status]")).toBeNull()
+  })
+
+  it("names a conflict that is only in another group, with Review changes and no chooser", async () => {
+    const storage = createMemoryStorage()
+    await tagConflicts(storage, "g-2")
+
+    await mountStrip(storage)
+
+    expect(otherLines()).toEqual(["1 change in ⁨Beta⁩ needs your choice.Review changes"])
+    expect(root!.querySelector("[aria-labelledby]")).toBeNull()
+    const button = root!.querySelector("[data-e2e=sync-other-group] button")!
+    expect(button.getAttribute("aria-label")).toBe("Review changes in ⁨Beta⁩")
+    expect(button.getAttribute("type")).toBe("button")
+  })
+
+  it("counts a note and a tag conflict of one other group on one line", async () => {
+    const storage = createMemoryStorage()
+    await tagConflicts(storage, "g-2")
+    await storage.of(7).queue.putEntry({
+      ...noteConflict({ reason: "version", message: "NoteSync.version" }),
+      payload: { groupId: "g-2", title: "Plan", body: "" },
+    })
+
+    await mountStrip(storage)
+
+    expect(otherLines()).toEqual([
+      "2 changes in ⁨Beta⁩ need your choice.Review changes",
+    ])
+  })
+
+  it("lists the other groups by name, each on its own line, in one status region", async () => {
+    const storage = createMemoryStorage()
+    await tagConflicts(storage, "g-2")
+    await tagConflicts(storage, "g-3")
+
+    await mountStrip(storage)
+
+    expect(otherLines().map((line) => line?.split(" needs")[0])).toEqual([
+      "1 change in ⁨Alpha⁩",
+      "1 change in ⁨Beta⁩",
+    ])
+    const regions = root!.querySelectorAll("[data-e2e=sync-other-groups]")
+    expect(regions).toHaveLength(1)
+    expect(regions[0].getAttribute("role")).toBe("status")
+    expect(root!.querySelectorAll("[data-e2e=sync-other-group][role]")).toHaveLength(0)
+  })
+
+  it("puts the other groups' lines before this group's chooser", async () => {
+    const storage = createMemoryStorage()
+    await tagConflicts(storage, "g-1")
+    await tagConflicts(storage, "g-2")
+
+    await mountStrip(storage)
+
+    const order = [...root!.querySelectorAll("[data-e2e=sync-other-groups], [aria-labelledby]")]
+      .map((element) => element.getAttribute("data-e2e") ?? "chooser")
+    expect(order).toEqual(["sync-other-groups", "chooser"])
+  })
+
+  it("renders nothing for a conflict in a group the person's groups do not hold", async () => {
+    const storage = createMemoryStorage()
+    await tagConflicts(storage, "g-gone")
+
+    await mountStrip(storage)
+
+    expect(root!.querySelector("[data-e2e=offline-status]")).toBeNull()
+  })
+
+  it("names no other group for a write there that is only waiting to be sent", async () => {
+    const storage = createMemoryStorage()
+    // One unsent write here and one in Beta: the strip shows for this group's write only.
+    for (const groupId of ["g-1", "g-2"]) {
+      await storage.of(7).tagsQueue.putEntry({
+        ...TAG_CONFLICT,
+        key: `pending-${groupId}`,
+        entityId: `t-${groupId}`,
+        payload: { ...TAG_CONFLICT.payload, groupId },
+        attempted: false,
+        status: "pending",
+      })
+    }
+
+    await mountStrip(storage)
+
+    // The region stays while the strip shows, empty, so a conflict that arrives is announced.
+    const region = root!.querySelector("[data-e2e=sync-other-groups]")
+    expect(region?.getAttribute("role")).toBe("status")
+    expect(region?.childElementCount).toBe(0)
+  })
+
+  it("asks to review the group of the line whose Review changes the person pressed", async () => {
+    const storage = createMemoryStorage()
+    await tagConflicts(storage, "g-2")
+    await tagConflicts(storage, "g-3")
+
+    await mountStrip(storage)
+    await act(() => {
+      ;(root!.querySelector(`[aria-label="Review changes in ⁨Beta⁩"]`) as HTMLElement)
+        .click()
+    })
+
+    expect(reviewed).toEqual(["g-2"])
+  })
+
+  it("drops the line once the last conflict of the other group is resolved", async () => {
+    const storage = createMemoryStorage()
+    await tagConflicts(storage, "g-2")
+    const layer = await mountStrip(storage)
+    expect(otherLines()).toHaveLength(1)
+
+    const entry = layer.tagEntries.value.find((candidate) => candidate.payload.groupId === "g-2")
+    await act(() => layer.tags.outbox.useTheirs(entry!))
+    await settle()
+
+    expect(root!.querySelector("[data-e2e=offline-status]")).toBeNull()
+  })
+
+  it("reads in Arabic with the group name isolated and the plural form of each count", async () => {
+    const AR = createTranslator({ language: `ar`, catalogs: [{ source: app, translation: appAr }] })
+    const lines: string[] = []
+    for (const count of [1, 2, 3, 11]) {
+      const storage = createMemoryStorage()
+      await tagConflicts(storage, "g-2", count)
+      await mountStrip(storage, AR)
+      lines.push(root!.querySelector("[data-e2e=sync-other-group] p")!.textContent!)
+      await act(() => render(null, root!))
+      await stopOffline()
+    }
+
+    expect(lines).toEqual([
+      "تغيير واحد في ⁨Beta⁩ يحتاج إلى اختيارك.",
+      "تغييران في ⁨Beta⁩ يحتاجان إلى اختيارك.",
+      // The translator isolates a number in Arabic text too.
+      "⁨3⁩ تغييرات في ⁨Beta⁩ تحتاج إلى اختيارك.",
+      "⁨11⁩ تغييرًا في ⁨Beta⁩ يحتاج إلى اختيارك.",
+    ])
   })
 
   it("says in the person's language that a tag was taken off notes, and dismisses it", async () => {

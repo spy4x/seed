@@ -1159,6 +1159,11 @@ export default {
   },
   "OfflineStatus.mine": "你的版本",
   "OfflineStatus.noteGone": "这条笔记已不在这个群组中。",
+  "OfflineStatus.otherGroup": {
+    "other": "{group} 中有 {count} 处更改需要你来选择。",
+  },
+  "OfflineStatus.review": "查看更改",
+  "OfflineStatus.reviewIn": "查看 {group} 中的更改",
   "OfflineStatus.sync": "同步",
   "OfflineStatus.tag": "标签{name}",
   "OfflineStatus.tagGone": "这个标签已不在这个群组中。",
