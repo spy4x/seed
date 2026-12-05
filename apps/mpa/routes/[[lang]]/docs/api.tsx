@@ -8,7 +8,10 @@ import { API_DOCS_HEAD, API_DOCS_PATH, API_DOCS_SOURCE, renderApiDocs } from "..
 import { LegalPage, REPOSITORY_URL } from "../../../site.tsx"
 import { define } from "../../../utils.ts"
 
-/** With the notes off (`NOTES=false`) the tokens reach no endpoint, so the page is the site's 404. */
+/**
+ * The reference documents the notes' routes only, so with the notes off (`NOTES=false`) the page is
+ * the site's 404. A product that adds its own token routes documents them here.
+ */
 export const handler = define.handlers({
   GET(ctx) {
     if (!ctx.state.notes) throw new HttpError(404)
