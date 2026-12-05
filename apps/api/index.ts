@@ -350,6 +350,7 @@ app.route(
       fileStoreReachable: config.files ? files.isReachable : null,
       readFile: files.read,
       build: config.build,
+      signUp: config.signUp,
       billing: billingSetup,
       catalog: catalogSetup,
       notes: config.notes,

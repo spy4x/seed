@@ -13,6 +13,7 @@ import type {
 } from "@api/cqrs/events.ts"
 import type { AppDbBase } from "@api/services/db-base.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
+import type { SignUpMode } from "@domain/identity"
 import type { APIContext } from "../../_types.ts"
 
 /** The answer to anyone below operator, on every path: the area does not exist for them. */
@@ -50,6 +51,8 @@ export interface AdminModuleContext {
   readFile: FileStore["read"]
   /** The release tag and commit the API was built from, or `null` each for a local build. */
   build: { version: string | null; commit: string | null }
+  /** Who may make an account (`SIGN_UP`), for the System page. */
+  signUp: SignUpMode
   /**
    * The public website's address from `MPA_DOMAIN` (`readSiteUrl`), or `null` while it is not
    * deployed. Read on its own, so it holds while the newsletter is off.
