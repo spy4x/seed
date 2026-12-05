@@ -17,7 +17,7 @@ import { preferencesState } from "./preferences.ts"
 /** Where a row stands: the same words as preact-ui's `AttachmentList`. */
 export type AttachmentRowStatus = "uploading" | "waiting" | "checking" | "failed" | "ready"
 
-/** One row of the note's files, in the shape preact-ui's `AttachmentList` draws. */
+/** One row of the record's files, in the shape preact-ui's `AttachmentList` draws. */
 export interface AttachmentRow {
   /**
    * The row's id, which never changes: the file's id for a file read from the server, a local id
@@ -41,12 +41,12 @@ export interface AttachmentRow {
   createdByUserId?: number | null
 }
 
-/** What the store calls; tests pass fakes, the app passes {@link attachmentsCalls}. */
+/** What the store calls; tests pass fakes, the app passes {@link attachmentCalls}. */
 export interface AttachmentDependencies {
-  list(input: { groupId: string; noteId: string }): Promise<AttachmentListResult>
+  list(input: { groupId: string; recordId: string }): Promise<AttachmentListResult>
   sign(input: {
     groupId: string
-    noteId: string
+    recordId: string
     name: string
     contentType: string
     size: number
@@ -92,8 +92,17 @@ const UPLOAD_FAILED = `AttachmentMessages.uploadFailed`
 /** The download link could not be made; a key of the `app` catalog. */
 const LINK_EXPIRED = `AttachmentMessages.linkExpired`
 
-/** The sentence the screen shows for a file the server refused, by the API's code. */
-function refusalOf(error: unknown, name: string, size: number, locale: string): Message {
+/**
+ * The sentence the screen shows for a file the server refused, by the API's code. `recordFull` is
+ * the key of the sentence for a record that holds all the files it may.
+ */
+function refusalOf(
+  error: unknown,
+  name: string,
+  size: number,
+  locale: string,
+  recordFull: string,
+): Message {
   const details = error instanceof RealtimeRequestError
     ? error.details as { code?: unknown; limit?: unknown } | undefined
     : undefined
@@ -105,7 +114,7 @@ function refusalOf(error: unknown, name: string, size: number, locale: string): 
       return sizeError(name, size, limit ?? DEFAULT_RULES.maxFileBytes, locale)
     case `RECORD_FULL`:
       return {
-        key: `AttachmentMessages.noteFull`,
+        key: recordFull,
         values: { count: limit ?? DEFAULT_RULES.maxPerRecord, name },
       }
     case `UPLOADS_PENDING`:
@@ -140,23 +149,37 @@ function readyRow(attachment: Attachment): AttachmentRow {
   }
 }
 
-/** Whether a row takes one of the note's places: every one but a failed upload. */
+/** Whether a row takes one of the record's places: every one but a failed upload. */
 const takesPlace = (row: AttachmentRow) => row.status !== `failed`
 
+/** What a record kind words its own way; the note's sentence is the default. */
+export interface AttachmentsStoreOptions {
+  /**
+   * The `app` catalog key of "A note can hold up to {count} files. {name} wasn't attached.", for
+   * the server's `RECORD_FULL`: `AttachmentMessages.noteFull` when left out.
+   */
+  recordFull?: string
+}
+
 /**
- * The files of the note that is open: its rows, the group's room and the uploads in flight.
+ * The files of the record that is open (a note, or a product's own record kind): its rows, the
+ * group's room and the uploads in flight.
  *
  * An upload is signed, PUT straight to the store with its progress, then confirmed, which checks
- * the stored bytes and the group's caps on the server. A file chosen on a note not created yet, or
- * while the page has no network, waits; {@link AttachmentsStore.flush} sends what waits once the
- * note exists and the network is back. The browser refuses a type, a size or a full note before
- * anything is sent, with the sentence the server would give.
+ * the stored bytes and the group's caps on the server. A file chosen on a record not created yet,
+ * or while the page has no network, waits; {@link AttachmentsStore.flush} sends what waits once the
+ * record exists and the network is back. The browser refuses a type, a size or a full record
+ * before anything is sent, with the sentence the server would give.
  *
- * It holds one note: an answer for a note the page has left is dropped.
+ * It holds one record: an answer for a record the page has left is dropped.
  */
-export function createAttachmentsStore(dependencies: AttachmentDependencies) {
+export function createAttachmentsStore(
+  dependencies: AttachmentDependencies,
+  options: AttachmentsStoreOptions = {},
+) {
+  const recordFull = options.recordFull ?? `AttachmentMessages.noteFull`
   const groupId = signal<string | null>(null)
-  const noteId = signal<string | null>(null)
+  const recordId = signal<string | null>(null)
   const rows = signal<readonly AttachmentRow[]>([])
   const usage = signal<AttachmentUsage | null>(null)
   const loading = signal(false)
@@ -172,7 +195,7 @@ export function createAttachmentsStore(dependencies: AttachmentDependencies) {
   /** The signed upload of each row that has one and is not confirmed yet. */
   const signedUploads = new Map<string, string>()
   let opened = 0
-  /** The note {@link created} just named: the page that opens it next keeps its uploads. */
+  /** The record {@link created} just named: the page that opens it next keeps its uploads. */
   let adopted: string | null = null
 
   const update = (id: string, change: Partial<AttachmentRow>) => {
@@ -212,24 +235,24 @@ export function createAttachmentsStore(dependencies: AttachmentDependencies) {
     }))
   }
 
-  /** Shows the files of `note` in `group`, or none for a note not created yet (`null`). */
-  async function open(group: string, note: string | null): Promise<void> {
-    const keep = note !== null && note === adopted && group === groupId.value
+  /** Shows the files of `record` in `group`, or none for a record not created yet (`null`). */
+  async function open(group: string, record: string | null): Promise<void> {
+    const keep = record !== null && record === adopted && group === groupId.value
     adopted = null
     if (keep) return
     const read = ++opened
     for (const row of rows.value) drop(row.id)
     groupId.value = group
-    noteId.value = note
+    recordId.value = record
     rows.value = []
     usage.value = null
     error.value = null
     refusals.value = []
     plan.value = null
-    if (note === null) return
+    if (record === null) return
     loading.value = true
     try {
-      const result = await dependencies.list({ groupId: group, noteId: note })
+      const result = await dependencies.list({ groupId: group, recordId: record })
       if (!isCurrent(read)) return
       rows.value = [...result.attachments.map(readyRow), ...rows.value]
       usage.value = result.usage
@@ -244,18 +267,18 @@ export function createAttachmentsStore(dependencies: AttachmentDependencies) {
   }
 
   /**
-   * The new note the open page made was created as `note`: the files chosen for it upload now. Its
-   * group's room is read too, for the quota line.
+   * The new record the open page made was created as `record`: the files chosen for it upload now.
+   * Its group's room is read too, for the quota line.
    */
-  async function created(note: string): Promise<void> {
+  async function created(record: string): Promise<void> {
     const group = groupId.value
-    if (noteId.value !== null || group === null) return
+    if (recordId.value !== null || group === null) return
     const read = opened
-    noteId.value = note
-    adopted = note
+    recordId.value = record
+    adopted = record
     const flushed = flush()
     try {
-      const result = await dependencies.list({ groupId: group, noteId: note })
+      const result = await dependencies.list({ groupId: group, recordId: record })
       if (isCurrent(read)) usage.value = result.usage
     } catch {
       // The quota line waits for the next open.
@@ -301,9 +324,9 @@ export function createAttachmentsStore(dependencies: AttachmentDependencies) {
     void flush()
   }
 
-  /** Uploads every waiting file, once the note exists and the page can reach the server. */
+  /** Uploads every waiting file, once the record exists and the page can reach the server. */
   async function flush(): Promise<void> {
-    if (noteId.value === null || !dependencies.canCall()) return
+    if (recordId.value === null || !dependencies.canCall()) return
     const waiting = rows.value.filter((row) => row.status === `waiting`)
     await Promise.all(waiting.map((row) => upload(row.id)))
   }
@@ -312,9 +335,9 @@ export function createAttachmentsStore(dependencies: AttachmentDependencies) {
   async function upload(id: string): Promise<void> {
     const file = files.get(id)
     const group = groupId.value
-    const note = noteId.value
+    const record = recordId.value
     const read = opened
-    if (!file || group === null || note === null) return
+    if (!file || group === null || record === null) return
     // A retry signs anew: the failed try's upload is let go first.
     release(id)
     const abort = new AbortController()
@@ -323,7 +346,7 @@ export function createAttachmentsStore(dependencies: AttachmentDependencies) {
     try {
       const signed = await dependencies.sign({
         groupId: group,
-        noteId: note,
+        recordId: record,
         name: file.name,
         contentType: file.type,
         size: file.size,
@@ -384,7 +407,7 @@ export function createAttachmentsStore(dependencies: AttachmentDependencies) {
         status: `failed`,
         progress: undefined,
         error: cause instanceof RealtimeRequestError
-          ? refusalOf(cause, file.name, file.size, dependencies.locale())
+          ? refusalOf(cause, file.name, file.size, dependencies.locale(), recordFull)
           : undefined,
       })
     }
@@ -448,7 +471,7 @@ export function createAttachmentsStore(dependencies: AttachmentDependencies) {
 
   return {
     groupId,
-    noteId,
+    recordId,
     rows,
     usage,
     loading,
@@ -495,18 +518,49 @@ export function putWithProgress(
   })
 }
 
-/** The attachment operations over the app's calls port, and the browser's PUT. */
-export const attachmentsCalls: AttachmentDependencies = {
-  list: (input) => callQuery(`attachment.list`, input),
-  sign: (input) => callCommand(`attachment.sign`, input),
-  put: putWithProgress,
-  confirm: (input) => callCommand(`attachment.confirm`, input),
-  cancel: (input) => callCommand(`attachment.cancel`, input),
-  remove: (input) => callCommand(`attachment.remove`, input),
-  download: (input) => callQuery(`attachment.download`, input),
-  canCall,
-  locale: () => preferencesState.format.peek().locale,
+/**
+ * A record kind's attachment operations, as the server registers them: the note's are
+ * `{ prefix: "attachment", recordField: "noteId" }` (`libs/server/notes/attachment-kind.ts`).
+ */
+export interface AttachmentKind {
+  /** The operations' prefix: `attachment` for `attachment.list`. */
+  prefix: string
+  /** The payload field that names the record in `list` and `sign`: `noteId`. */
+  recordField: string
+}
+
+/** How {@link attachmentCalls} reaches the server; tests pass one that records the calls. */
+export interface AttachmentCallPort {
+  query<T>(name: string, payload: unknown): Promise<T>
+  command<T>(name: string, payload: unknown): Promise<T>
+}
+
+const APP_PORT: AttachmentCallPort = { query: callQuery, command: callCommand }
+
+/**
+ * A kind's attachment operations over the app's calls port, and the browser's PUT: `recordId` goes
+ * out as the kind's own record field.
+ */
+export function attachmentCalls(
+  { prefix, recordField }: AttachmentKind,
+  port: AttachmentCallPort = APP_PORT,
+): AttachmentDependencies {
+  return {
+    list: ({ recordId, ...input }) =>
+      port.query(`${prefix}.list`, { ...input, [recordField]: recordId }),
+    sign: ({ recordId, ...input }) =>
+      port.command(`${prefix}.sign`, { ...input, [recordField]: recordId }),
+    put: putWithProgress,
+    confirm: (input) => port.command(`${prefix}.confirm`, input),
+    cancel: (input) => port.command(`${prefix}.cancel`, input),
+    remove: (input) => port.command(`${prefix}.remove`, input),
+    download: (input) => port.query(`${prefix}.download`, input),
+    canCall,
+    locale: () => preferencesState.format.peek().locale,
+  }
 }
 
 /** The files of the note the page shows. */
-export const attachmentsStore = createAttachmentsStore(attachmentsCalls)
+export const noteAttachmentsStore = createAttachmentsStore(
+  attachmentCalls({ prefix: `attachment`, recordField: `noteId` }),
+)
