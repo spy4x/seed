@@ -417,6 +417,14 @@ app.route(
     auditRefusal: (c, tokenId, reason) => apiTokens.auditRefusal(c, tokenId, reason),
     limitByIp: tokenRateLimits.failuresByIp,
     limitByToken: tokenRateLimits.byToken,
+    // As the request log reports a route's 500 (`createApiApp`), for a tool's error answered 200.
+    reportError: (c, error) => {
+      log(`error: unhandled exception in an MCP tool on ${c.req.method} ${c.req.path}`, error)
+      void errorReporter.report(error, {
+        tags: { request_id: c.get("requestId") ?? "" },
+        request: { method: c.req.method, path: c.req.path },
+      })
+    },
   }, tokenApiResources),
 )
 app.route(

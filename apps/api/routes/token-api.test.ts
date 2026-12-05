@@ -6,7 +6,7 @@ import { createKvStore } from "@spy4x/platform/rate-limit"
 import { ApiTokenAccess } from "@domain/api-tokens"
 import { GroupRole } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
-import { NoteCreateCommand, NoteGetQuery, NoteListQuery } from "@domain/notes"
+import { NoteCreateCommand, NoteGetQuery, NoteListQuery, NoteUpdateCommand } from "@domain/notes"
 import type { LiveApiToken } from "@server/api-tokens/api-tokens.ts"
 import { FREE_PLAN_ID } from "@domain/billing"
 import { type Query } from "@spy4x/platform/cqrs"
@@ -24,6 +24,7 @@ import {
   createNoteCreateHandler,
   createNoteGetHandler,
   createNoteListHandler,
+  createNoteUpdateHandler,
 } from "../features/notes/handlers.ts"
 import { createTokenRateLimits } from "../middlewares/token-rate-limits.ts"
 import {
@@ -166,6 +167,7 @@ function buildApp(
     }),
   }, ENTITLEMENT_NEEDS))
   commands.register(NoteCreateCommand, createNoteCreateHandler(dependencies))
+  commands.register(NoteUpdateCommand, createNoteUpdateHandler(dependencies))
   const queries = new QueryBus()
   queries.use(sessionGate)
   queries.register(NoteListQuery, createNoteListHandler(dependencies))
@@ -174,6 +176,7 @@ function buildApp(
   queries.register(PingQuery, (query) => Promise.resolve({ actor: query.data.actor }))
   queries.register(UnnamedQuery, () => (handled.push("UnnamedQuery"), Promise.resolve("served")))
   const refusals: string[] = []
+  const reported: unknown[] = []
   const stores = new Map<string, ReturnType<typeof memoryKv>>()
   const storeErrors: unknown[] = []
   const limits = createTokenRateLimits({
@@ -197,6 +200,7 @@ function buildApp(
     auditRefusal: (_c, tokenId, reason) => (
       refusals.push(`${tokenId} ${reason}`), Promise.resolve()
     ),
+    reportError: (_c, error) => void reported.push(error),
   }, resources)
   // `parseAuth` sets a signed-in session here, as it would for a browser with a cookie: the token
   // API must not use it.
@@ -207,7 +211,7 @@ function buildApp(
     await next()
   })
   app.route("/v1", route)
-  return { app, notes, refusals, limits, storeErrors, handled }
+  return { app, notes, refusals, limits, storeErrors, handled, reported }
 }
 
 function headers(token?: string, ip = "198.51.100.7"): Record<string, string> {
@@ -290,6 +294,25 @@ describe("token API", () => {
     expect(response.status).toBe(201)
     expect(((await response.json()) as { note: { tagIds: string[] } }).note.tagIds).toEqual([])
     expect([...notes.notes.values()].map((note) => note.title)).toEqual(["Tagged"])
+  })
+
+  it("updates a note over PATCH with a read-write token, and refuses a read-only one", async () => {
+    const { app, notes } = buildApp()
+    await notes.create({ groupId, id: noteId, title: "Plan", body: "" }, OWNER, null)
+    const update = (token: string) =>
+      app.request(`${API}/groups/${groupId}/notes/${noteId}`, {
+        method: "PATCH",
+        headers: headers(token),
+        body: JSON.stringify({ title: "Plan B", body: "", version: 1 }),
+      })
+
+    const refused = await update(READER)
+    expect(refused.status).toBe(403)
+    expect(await errorCode(refused)).toBe("TOKEN_SCOPE")
+    const updated = await update(WRITER)
+    expect(updated.status).toBe(200)
+    expect(((await updated.json()) as { note: { version: number } }).note.version).toBe(2)
+    expect(notes.notes.get(noteId)?.title).toBe("Plan B")
   })
 
   it("refuses a write with a read-only token and writes nothing", async () => {
@@ -491,5 +514,130 @@ describe("token API resources", () => {
     })
     expect(response.status).toBe(418)
     expect(await response.json()).toEqual({ ping: `refused` })
+  })
+})
+
+/**
+ * A product's resource with MCP tools only: `whoami` returns the context it runs with, `broken`
+ * throws an error whose text must stay on the server. Its errors are answered 500.
+ */
+const TOOL_RESOURCE: TokenApiResource = {
+  messages: new Map(),
+  routes: () => new Hono<TokenApiContext>(),
+  errorResponse: (c) => c.json({ error: { code: `internal`, message: `Request failed` } }, 500),
+  mcpTools: () => [
+    {
+      definition: { name: `whoami`, inputSchema: { type: `object` } },
+      run: (_args, context) => Promise.resolve(context),
+    },
+    {
+      definition: { name: `broken`, inputSchema: { type: `object` } },
+      run: () => Promise.reject(new Error(`connection to db:5432 with password hunter2 failed`)),
+    },
+  ],
+}
+
+function mcp(
+  app: Hono<APIContext>,
+  token: string | undefined,
+  message: unknown,
+  extra: Record<string, string> = {},
+) {
+  return app.request(`${API}/mcp`, {
+    method: "POST",
+    headers: { ...headers(token), ...extra },
+    body: JSON.stringify(message),
+  })
+}
+
+function call(name: string, args: Record<string, unknown> = {}) {
+  return { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }
+}
+
+const LIST_TOOLS = { jsonrpc: "2.0", id: 1, method: "tools/list" }
+
+/** A tool call's answer: whether it failed, and the JSON its text carries. */
+async function toolResult(response: Response) {
+  expect(response.status).toBe(200)
+  const { result } = await response.json() as {
+    result: { isError?: boolean; content: { text: string }[] }
+  }
+  const text = result.content[0].text
+  return { isError: result.isError ?? false, text, value: JSON.parse(text) }
+}
+
+describe("token API MCP endpoint", () => {
+  it("refuses a request without a live token with 401 and WWW-Authenticate", async () => {
+    const { app } = buildApp()
+    const response = await mcp(app, undefined, LIST_TOOLS)
+    expect(response.status).toBe(401)
+    expect(response.headers.get("www-authenticate")).toBe(`Bearer realm="api"`)
+    expect(await errorCode(response)).toBe("TOKEN_INVALID")
+  })
+
+  it("refuses a JSON-RPC batch with 400 before any of it runs", async () => {
+    const { app, notes } = buildApp()
+    const batch = [call("create_note", { title: "One", body: "" }), LIST_TOOLS]
+    const response = await mcp(app, WRITER, batch)
+    expect(response.status).toBe(400)
+    expect(((await response.json()) as { error: { code: number } }).error.code).toBe(-32600)
+    expect(notes.notes.size).toBe(0)
+  })
+
+  it("refuses a request a browser page sends (Origin) with 403", async () => {
+    const { app } = buildApp()
+    const response = await mcp(app, READER, LIST_TOOLS, { origin: "https://evil.example" })
+    expect(response.status).toBe(403)
+  })
+
+  it("lists the notes' four tools, and none with the notes off and a resource without tools", async () => {
+    const names = async (response: Response) =>
+      ((await response.json()) as { result: { tools: { name: string }[] } }).result.tools
+        .map((tool) => tool.name)
+    expect(await names(await mcp(buildApp().app, READER, LIST_TOOLS)))
+      .toEqual(["list_notes", "get_note", "create_note", "update_note"])
+    const off = buildApp(100, false, NOTES_OFF, [PING_RESOURCE]).app
+    expect(await names(await mcp(off, READER, LIST_TOOLS))).toEqual([])
+  })
+
+  it("runs a tool with the token's actor, group and request id", async () => {
+    const { app } = buildApp(100, false, NOTES_OFF, [TOOL_RESOURCE])
+    const { value } = await toolResult(await mcp(app, READER, call("whoami")))
+    expect(value.actor.token).toEqual({ tokenId: "token-reader", groupId, canWrite: false })
+    expect(value.groupId).toBe(groupId)
+    expect(value.requestId).toBe("req-test-1")
+  })
+
+  it("refuses create_note with a read-only token in REST's words, audits it, writes nothing", async () => {
+    const { app, notes, refusals } = buildApp()
+    const result = await toolResult(
+      await mcp(app, READER, call("create_note", { title: "No", body: "" })),
+    )
+    expect(result.isError).toBe(true)
+    expect(result.value).toMatchObject({
+      error: "This API token cannot do that",
+      reason: "TOKEN_SCOPE",
+    })
+    expect(refusals).toEqual(["token-reader scope"])
+    expect(notes.notes.size).toBe(0)
+  })
+
+  it("answers a note error with its REST reason and message", async () => {
+    const { app } = buildApp()
+    const result = await toolResult(await mcp(app, READER, call("get_note", { id: uuidV7() })))
+    expect(result.isError).toBe(true)
+    expect(result.value).toMatchObject({ error: "Note not found", reason: "NOTE_NOT_FOUND" })
+  })
+
+  it("answers an unknown error with a generic message naming the request, and reports it", async () => {
+    const { app, reported } = buildApp(100, false, NOTES_OFF, [TOOL_RESOURCE])
+    const result = await toolResult(await mcp(app, READER, call("broken")))
+    expect(result.isError).toBe(true)
+    expect(result.value).toEqual({
+      error: "Request failed. Request id: req-test-1",
+      requestId: "req-test-1",
+    })
+    expect(result.text).not.toContain("hunter2")
+    expect(reported).toHaveLength(1)
   })
 })
