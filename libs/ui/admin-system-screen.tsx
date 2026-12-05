@@ -133,7 +133,7 @@ export function AdminSystemScreen(props: AdminSystemScreenProps): JSX.Element {
 function SystemBody(
   { snapshot, navigate }: { snapshot: AdminSystemSnapshot; navigate?: Navigate },
 ): JSX.Element {
-  const { database, cache, fileStore, queue, backup, migrations, build } = snapshot
+  const { database, cache, fileStore, queue, backup, migrations, build, signUp } = snapshot
   const t = useAdminText()
   const format = useFormat()
   const summary = SUMMARY[snapshot.health] ?? SUMMARY[AdminHealth.ERROR]
@@ -275,6 +275,16 @@ function SystemBody(
             {
               label: t.t(`AdminSystem.upSince`),
               value: <When at={build.startedAt} />,
+            },
+            {
+              label: t.t(`AdminSystem.signUp`),
+              value: (
+                <span data-e2e="admin-system-sign-up" data-sign-up={signUp}>
+                  {signUp === `invite`
+                    ? t.t(`AdminSystem.signUpInvite`)
+                    : t.t(`AdminSystem.signUpOpen`)}
+                </span>
+              ),
             },
           ]}
         />

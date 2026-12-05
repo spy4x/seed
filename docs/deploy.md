@@ -161,6 +161,9 @@ then opens the app with the invitation's group selected.
 
 Any value other than `open` or `invite` stops the API at start-up with a message naming `SIGN_UP`.
 
+To confirm which mode a running server has, open the admin app's System page: its "API build"
+card shows "Sign-up" as "Open to anyone" or "By invitation only".
+
 ## The first deploy
 
 1. Create the app's directory on the server:

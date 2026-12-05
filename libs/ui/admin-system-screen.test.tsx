@@ -112,6 +112,7 @@ const snapshot: AdminSystemSnapshot = {
     runtime: "Deno/2.9.7",
     startedAt: "2026-10-16T08:00:00.000Z",
   },
+  signUp: "open",
 }
 
 function props(
@@ -177,6 +178,19 @@ describe("system screen", () => {
     expect(build).toContain("abc1234def56")
     expect(build).not.toContain("abc1234def5678")
   })
+
+  for (
+    const [signUp, words] of [["open", "Open to anyone"], ["invite", "By invitation only"]] as const
+  ) {
+    it(`shows sign-up as "${words}" on a server whose sign-up is ${signUp}`, async () => {
+      await mount(<AdminSystemScreen {...props([], { snapshot: { ...snapshot, signUp } })} />)
+
+      const row = find("[data-e2e=admin-system-sign-up]")
+      expect(row.getAttribute("data-sign-up")).toBe(signUp)
+      expect(row.textContent).toBe(words)
+      expect(find("[data-e2e=admin-system-build]").textContent).toContain("Sign-up")
+    })
+  }
 
   it("gives the migrations card both columns, last, so a long migration name has room", async () => {
     await mount(<AdminSystemScreen {...props([])} />)

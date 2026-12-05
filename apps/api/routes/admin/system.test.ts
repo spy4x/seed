@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { MiddlewareHandler } from "hono"
-import { AdminHealth, type AdminSystemSnapshot, UserRole } from "@domain/identity"
+import { AdminHealth, type AdminSystemSnapshot, type SignUpMode, UserRole } from "@domain/identity"
 import type { APIContext } from "../../_types.ts"
 import { buildAuthData } from "../../_testing/fake-auth.ts"
 import {
@@ -32,6 +32,8 @@ interface Options {
   oldestDueAt?: Date | null
   failed?: number
   lastBackup?: Date | null
+  /** `SIGN_UP`; `open` by default. */
+  signUp?: SignUpMode
 }
 
 function buildApp(options: Options = {}) {
@@ -74,6 +76,7 @@ function buildApp(options: Options = {}) {
     cacheConnected: options.cache ?? (() => Promise.resolve(true)),
     fileStoreReachable: options.files === undefined ? () => Promise.resolve(true) : options.files,
     build: { version: "v1.2.3", commit: "abc1234" },
+    signUp: options.signUp ?? "open",
     runtime: "Deno/2.9.7",
     startedAt: new Date("2026-10-16T08:00:00.000Z"),
     probeTimeoutMs: PROBE_TIMEOUT_MS,
@@ -188,6 +191,7 @@ describe("system routes", () => {
       "health",
       "migrations",
       "queue",
+      "signUp",
     ])
     expect(Object.keys(body.database).sort()).toEqual([
       "health",
@@ -270,4 +274,12 @@ describe("system routes", () => {
 
     expect(body.backup).toEqual({ health: AdminHealth.ERROR, succeededAt: null })
   })
+
+  for (const signUp of ["open", "invite"] as const) {
+    it(`answers the sign-up mode the server runs with: ${signUp}`, async () => {
+      const body = await snapshot({ signUp })
+
+      expect(body.signUp).toBe(signUp)
+    })
+  }
 })

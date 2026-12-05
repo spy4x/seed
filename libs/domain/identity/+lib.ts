@@ -152,6 +152,9 @@ const mailLanguageSchema = type({ "language?": "string <= 35" })
  */
 export const SIGN_UP_CLOSED = "SIGN_UP_CLOSED"
 
+/** `SIGN_UP`: `open`, anyone may make an account; `invite`, only a person a member invited. */
+export type SignUpMode = `open` | `invite`
+
 /** The English sentence of {@link SIGN_UP_CLOSED}. */
 export const SIGN_UP_CLOSED_MESSAGE = "Sign-up is by invitation on this server."
 
