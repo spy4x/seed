@@ -157,7 +157,7 @@ Measured on 2026-12-02.
 | Guard tests                | 22 files end in `toEqual([])`: a failure shows a diff, not the rule or the fix                       |
 | Red pipelines              | 17 of the last 21 list the service containers as failed next to the real step                        |
 | Operating                  | `/api/health`; the token API covers notes only; admin actions need a person's password               |
-| MCP                        | none yet; `docs/guests.md` names one                                                                 |
+| MCP                        | notes tools on `/api/v1/mcp` with a personal token (`docs/mcp.md`); none for operators yet (#1299)   |
 
 Strong already: one check command with quiet output, the docs map and its test, recipes for the
 common shapes, the error body, the `.ignore` for search, and a local stack per browser test.
@@ -171,7 +171,7 @@ common shapes, the error body, the `.ignore` for search, and a local stack per b
 | Checks fast, quiet and honest                   | the `tests` skill; Seed's `infra/scripts/test.ts` | the runner                                                       |
 | One map, one way, one recipe                    | Seed's `AGENTS.md` ("Adding a feature")           | `docs-map`                                                       |
 | Files small enough to read whole                | Seed's `AGENTS.md`                                | `tests/file-size.test.ts`                                        |
-| User text is data; secrets never reach an agent | Seed's `AGENTS.md`                                | per-tool tests: #1299                                            |
+| User text is data; secrets never reach an agent | Seed's `AGENTS.md`                                | notes MCP: `mcp.integration.test.ts`; operator tools: #1299      |
 | Readable by people first                        | the global rules, "Language style" (unchanged)    | review                                                           |
 
 Seed's `AGENTS.md` reaches every product, because a product takes Seed's changes as a patch

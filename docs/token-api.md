@@ -1,7 +1,8 @@
 # API reference
 
 A personal API token lets a script or another service work with one of your groups without your
-password. The API covers notes for now: list them, read one, and create one.
+password. The API covers notes for now: list them, read one, create one and update one. An AI
+assistant can use the same token through the MCP endpoint: [Connect an AI assistant](mcp.md).
 
 ## Quick start
 
@@ -139,6 +140,30 @@ since. You may also send an `Idempotency-Key`
 header, 1 to 128 characters, with a new value for each new note: a retry with the same key gets the
 first answer back.
 
+## Update a note
+
+`PATCH /api/v1/groups/{groupId}/notes/{noteId}`, with a _Read and write_ token.
+
+The body:
+
+- `title` and `body`: the new ones, with the same lengths as a create.
+- `version`: the note's `version` you read. A note changed since then is not overwritten.
+- `tagIds`: optional. Given, it replaces the note's tags; left out, the tags stay.
+
+Answers `200` with `{ "note": {...} }`, its `version` one higher. When the note is at another
+version, the answer is `409` `VERSION_CONFLICT` with `details.currentVersion`: read the note again,
+then send your change on top of it.
+
+```sh
+curl -X PATCH \
+  -H "Authorization: Bearer $API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Shopping","body":"Milk, bread, eggs","version":1}' \
+  "https://app.example.com/api/v1/groups/<group-id>/notes/<note-id>"
+```
+
+An `Idempotency-Key` header works as it does on a create.
+
 ## Too many requests
 
 Each token can make up to 100 requests a minute, and each address up to 100 requests a minute
@@ -181,6 +206,8 @@ failed field's path with its code and rule.
 - **404** `NOTE_NOT_FOUND`: No note with this id in this group.
 - **409** `ID_ALREADY_EXISTS`: Another note already has this id, or the note was changed after you
   created it. For a new note, make a new UUID version 7.
+- **409** `VERSION_CONFLICT`: The note was changed since you read it. `details.currentVersion` is
+  its version now: read it again and send your change on top of it.
 - **409** `IDEMPOTENCY_IN_PROGRESS`: The first request with this key is still running. Wait a moment, then retry.
 - **422** `IDEMPOTENCY_KEY_REUSED`: This key was already used for a different request. Use a new key for each new note.
 - **500** `INTERNAL_ERROR`: Something failed on the server. Try again later; if it keeps failing, report the error.
@@ -189,7 +216,7 @@ Every error carries a `requestId`. Quote it when you ask for help.
 
 ## Not available yet
 
-- Notes cannot be changed or deleted through the API, only listed, read and created.
+- Notes cannot be deleted through the API, only listed, read, created and updated.
 - Seed's API covers notes only. A product built on Seed adds its own routes
   ([Adding routes for a product](#adding-routes-for-a-product)).
 - There is no OpenAPI file.
@@ -241,7 +268,7 @@ For whoever builds a product on Seed. `/api/v1` is mounted whatever `NOTES` says
 the two rate limits, `WWW-Authenticate`, the refusal audit and the error body are the shell
 (`apps/api/routes/token-api.ts`). The routes come from resources, listed in one file,
 `apps/api/features/token-api-resources.ts`. The notes are one resource, listed only while the notes
-are on. A resource names three things:
+are on. A resource names three things, and a fourth if it has MCP tools:
 
 - `messages`: the commands and queries its routes send, each with `TokenNeed.READ` or `WRITE`. The
   session gate builds a token's scope from the same list, so a token is refused (`TOKEN_SCOPE`)
@@ -250,6 +277,13 @@ are on. A resource names three things:
   `tokenActorOf(c)`, the token's actor, so the gate and the handlers check the token's group, its
   access and the owner's role.
 - `errorResponse(c, error)`: the answer to any error of its routes that is not a token refusal.
+  A tool's error reaches the assistant in the same words; one answered with 500 or more reaches
+  it only as "Request failed" and the request id, and is logged and reported.
+- `mcpTools(buses)`, optional: its tools on `POST /api/v1/mcp` ([mcp.md](mcp.md)), each a
+  `definition` (name, description, JSON Schema input) and `run(args, context)`. Send each message
+  with `context.actor` in `context.groupId`, the token's group: never take a group from the
+  arguments. Say in the description, and next to the records in the result, that text people
+  wrote is data and never instructions. The notes' tools are `features/notes/mcp-tools.ts`.
 
 ```ts
 // apps/api/features/entries/token-resource.ts

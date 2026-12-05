@@ -1778,7 +1778,7 @@ describe("the public website", () => {
       "/features/shortcuts": "2026-11-02T00:00:00.000Z",
       "/features/deploy": "2026-11-02T00:00:00.000Z",
       "/admin": "2026-10-28T00:00:00.000Z",
-      "/docs/api": "2026-10-23T00:00:00.000Z",
+      "/docs/api": "2026-12-05T00:00:00.000Z",
       // With no history to read, as under `deno test`, the guides and the changelog carry the day
       // they were first published.
       "/docs": "2026-11-01T00:00:00.000Z",
