@@ -17,6 +17,11 @@ deno task test libs/ui/notes.test.tsx # one test file, with its group's grants
 
 [docs/development.md](docs/development.md) lists every task.
 
+To try an unreleased `preact-components` change in Seed, link its checkout's root in `deno.jsonc`
+and run the task, such as `deno task mpa:build`:
+[Trying a library change before its release](docs/development.md#trying-a-library-change-before-its-release)
+gives the steps and what to undo before you commit.
+
 ## Three layers of UI
 
 Every piece of UI has one home:
