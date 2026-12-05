@@ -21,7 +21,7 @@ import { groupsStore } from "../state/groups.ts"
 import { invitationsStore } from "../state/invitations.ts"
 import { sessionState } from "../state/session.ts"
 import { InvitationNewView } from "./InvitationNewView.tsx"
-import { configureSelling } from "../ios-app.ts"
+import { configureSelling } from "../native-app.ts"
 
 const known = {
   id: "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111001",
@@ -216,7 +216,7 @@ describe("InvitationNewView", () => {
     expect(html).toContain("Confirm the higher price")
   })
 
-  describe("inside the iOS app, in a group billed per member", () => {
+  describe("inside the native apps, in a group billed per member", () => {
     const notInApp = appEn["SeatPriceConfirm.notInApp"]
     const email = (html: string) => html.match(/<input[^>]*name="email"[^>]*>/)?.[0] ?? ""
     const refuse = () =>
@@ -397,7 +397,7 @@ describe("InvitationNewView in the browser", () => {
     expect(reads).toEqual([`invitations ${known.id}`])
   })
 
-  it("moves focus to the app's notice, not the address, when the price refused a create inside the iOS app", async () => {
+  it("moves focus to the app's notice, not the address, when the price refused a create inside the native apps", async () => {
     configureSelling(false)
     try {
       await mount()

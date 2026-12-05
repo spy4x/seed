@@ -17,7 +17,7 @@ import { selectionStore } from "../state/selection.ts"
 import { sessionState } from "../state/session.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { notesOn } from "../modules.ts"
-import { sellingOn } from "../ios-app.ts"
+import { sellingOn } from "../native-app.ts"
 
 /** What {@link landingPath} decides from. */
 export interface Landing {
@@ -37,7 +37,7 @@ export interface Landing {
   plans?: readonly Plan[]
   /** Whether the notes example is on (`SPA_NOTES`); left out, it is. Off, home is the overview. */
   notes?: boolean
-  /** Whether the app may sell; left out, it may. Off (the iOS app), the Billing tab never opens. */
+  /** Whether the app may sell; left out, it may. Off (the native apps), the Billing tab never opens. */
   selling?: boolean
 }
 
@@ -49,8 +49,8 @@ export interface Landing {
  * the overview when the product turns the notes off.
  *
  * A person in any group they do not own came for that group, so they never meet the plan, even
- * though sign-up gave them an empty first group of their own. A guest cannot pay, and the iOS app
- * sells nothing (`selling: false`). A billing that
+ * though sign-up gave them an empty first group of their own. A guest cannot pay, and the native apps
+ * sell nothing (`selling: false`). A billing that
  * could not be read opens the first page rather than leave the person on a spinner.
  */
 export function landingPath(landing: Landing): string | null {
