@@ -1319,6 +1319,9 @@ describe("the public website", () => {
     expect(hrefOf(linkNamed(html, "docs/token-api.md"))).toBe(
       `${REPOSITORY_URL}/blob/main/docs/token-api.md`,
     )
+    expect(hrefOf(linkNamed(html, "Connect an AI assistant ↗ (on GitHub)"))).toBe(
+      `${REPOSITORY_URL}/blob/main/docs/mcp.md`,
+    )
   })
 
   it("leads /docs with the list's first guide and words, then every published guide and the API reference under its group", async () => {
