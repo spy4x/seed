@@ -1485,6 +1485,13 @@ export default {
   },
   "OfflineStatus.mine": "Votre version",
   "OfflineStatus.noteGone": "La note ne fait plus partie de ce groupe.",
+  "OfflineStatus.otherGroup": {
+    "one": "{count} modification dans {group} attend votre choix.",
+    "many": "{count} modifications dans {group} attendent votre choix.",
+    "other": "{count} modifications dans {group} attendent votre choix.",
+  },
+  "OfflineStatus.review": "Examiner les modifications",
+  "OfflineStatus.reviewIn": "Examiner les modifications dans {group}",
   "OfflineStatus.sync": "Synchroniser",
   "OfflineStatus.tag": "Étiquette {name}",
   "OfflineStatus.tagGone": "L’étiquette ne fait plus partie de ce groupe.",

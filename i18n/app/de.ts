@@ -1390,6 +1390,12 @@ export default {
   },
   "OfflineStatus.mine": "Deine Version",
   "OfflineStatus.noteGone": "Die Notiz ist nicht mehr in dieser Gruppe.",
+  "OfflineStatus.otherGroup": {
+    "one": "1 Änderung in {group} wartet auf deine Entscheidung.",
+    "other": "{count} Änderungen in {group} warten auf deine Entscheidung.",
+  },
+  "OfflineStatus.review": "Änderungen prüfen",
+  "OfflineStatus.reviewIn": "Änderungen in {group} prüfen",
   "OfflineStatus.sync": "Synchronisieren",
   "OfflineStatus.tag": "Tag {name}",
   "OfflineStatus.tagGone": "Der Tag ist nicht mehr in dieser Gruppe.",

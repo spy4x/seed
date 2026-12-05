@@ -8,6 +8,7 @@ import { DEFAULT_TAG_COLOR } from "@domain/tags"
 import { TagEditorScreen, tagMenuActions } from "@ui/tag-editor-screen.tsx"
 import { TAG_PATHS } from "@ui/progressive.tsx"
 import { groupsStore } from "../state/groups.ts"
+import { reviewChanges } from "./review-changes.ts"
 import { notesStore } from "../state/notes.ts"
 import { selectionStore } from "../state/selection.ts"
 import { tagsStore } from "../state/tags.ts"
@@ -91,7 +92,9 @@ export function TagEditorView({ tagId = null }: { tagId?: string | null }) {
         intro={groupId && (
           <OfflineStatus
             groupId={groupId}
+            groups={groupsStore.groups.value}
             onResolved={() => void store.refresh().catch(() => {})}
+            onReview={(id) => reviewChanges(id, navigate)}
           />
         )}
         group={membership ? { id: membership.id, name: membership.name, canWrite } : null}

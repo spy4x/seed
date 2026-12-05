@@ -443,6 +443,41 @@ describe("AppFrame", () => {
     expect(marked("true")).toEqual(["/groups"])
   })
 
+  it("marks Notes as the section of the tags pages while the notes are on, and nothing when off", async () => {
+    const at = (path: string, notes = true) => (
+      <AppFrame user={ada} onSignOut={() => {}} currentPath={path} notes={notes} unreadCount={0}>
+        page
+      </AppFrame>
+    )
+    const marked = (value: string) =>
+      [...document.querySelectorAll(`[data-e2e=rail-shell-rail] [aria-current="${value}"]`)]
+        .map((link) => link.getAttribute("href"))
+    const current = "[aria-current]:not([aria-current=false])"
+
+    await mount(at(TAG_PATHS.list))
+    expect(marked("true")).toEqual(["/notes"])
+    expect(marked("page")).toEqual([])
+    for (const path of [TAG_PATHS.new, TAG_PATHS.tag("abc")]) {
+      await rerender(at(path))
+      expect(marked("true")).toEqual(["/notes"])
+    }
+    await rerender(at("/tagsx"))
+    expect(document.querySelectorAll(current)).toHaveLength(0)
+    await rerender(at(TAG_PATHS.list, false))
+    expect(document.querySelectorAll(current)).toHaveLength(0)
+    await rerender(at(NOTE_PATHS.list))
+    expect(marked("page")).toEqual(["/notes"])
+    await rerender(at(SCREEN_PATHS.profile))
+    expect(document.querySelectorAll(current)).toHaveLength(0)
+
+    // The bell keeps its own state: the page on its own page, nothing on a tags page.
+    const bell = () => find(`[data-e2e=rail-shell-bottom] a[href="/notifications"]`)
+    await rerender(at(SCREEN_PATHS.notifications))
+    expect(bell()?.getAttribute("aria-current")).toBe("page")
+    await rerender(at(TAG_PATHS.list))
+    expect(bell()?.getAttribute("aria-current") ?? "false").toBe("false")
+  })
+
   it("says the connection in one live region always, and shows it only while it is down", async () => {
     await mount(<AppFrame user={ada} onSignOut={() => {}} connection="open">page</AppFrame>)
     const status = () => document.querySelectorAll("[data-e2e=shell-ws-status]")

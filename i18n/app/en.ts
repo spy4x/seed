@@ -1319,6 +1319,12 @@ export default {
   },
   "OfflineStatus.mine": "Your version",
   "OfflineStatus.noteGone": "The note is no longer in this group.",
+  "OfflineStatus.otherGroup": {
+    "one": "1 change in {group} needs your choice.",
+    "other": "{count} changes in {group} need your choice.",
+  },
+  "OfflineStatus.review": "Review changes",
+  "OfflineStatus.reviewIn": "Review changes in {group}",
   "OfflineStatus.sync": "Sync",
   "OfflineStatus.tag": "Tag {name}",
   "OfflineStatus.tagGone": "The tag is no longer in this group.",
