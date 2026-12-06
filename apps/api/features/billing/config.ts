@@ -44,6 +44,11 @@ export function billingSettingsOf(
   }
 }
 
+/** Whether sign-in records a sign-up through a referral link: only while billing is on too. */
+export function referralsOn(setup: Pick<BillingSetup, "provider" | "referrals">): boolean {
+  return setup.provider !== null && setup.referrals
+}
+
 /** The plan a group is on at this moment, its gift included, for the command bus's plan check. */
 export function createPlanOf(
   billing: Pick<BillingRepository, "get" | "giftOf">,

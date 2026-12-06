@@ -10,7 +10,7 @@ import {
   type StoredSubscription,
 } from "@domain/billing"
 import { readBillingSetup } from "@server/billing/setup.ts"
-import { billingSettingsOf, createPlanOf, createSeatPriced } from "./config.ts"
+import { billingSettingsOf, createPlanOf, createSeatPriced, referralsOn } from "./config.ts"
 import { createBillingGetHandler } from "./handlers.ts"
 import { TEST_PLANS } from "../../../../libs/domain/billing/test-plans.ts"
 
@@ -49,6 +49,15 @@ describe("billing configuration", () => {
 
     expect(settings("false").referrals).toBe(false)
     expect(settings("true").referrals).toBe(true)
+  })
+
+  it("records sign-ups through referral links only while billing and the setting are both on", () => {
+    const on = (env: Record<string, string>) =>
+      referralsOn(readBillingSetup(createEnvReader(env), "dev", { webhooks: true }))
+
+    expect(on({ BILLING_PROVIDER: "fake", BILLING_REFERRALS: "true" })).toBe(true)
+    expect(on({ BILLING_PROVIDER: "fake", BILLING_REFERRALS: "false" })).toBe(false)
+    expect(on({ BILLING_PROVIDER: "off", BILLING_REFERRALS: "true" })).toBe(false)
   })
 
   describe("the API's plan clock, as the command bus and the billing read are wired", () => {
