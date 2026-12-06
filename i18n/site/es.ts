@@ -140,7 +140,7 @@ export default {
     "Cómo encaja Seed: la aplicación web y el sitio web llaman a la API, la API guarda cada cambio y sus eventos en Postgres, y el worker envía correos y notificaciones push a partir de esos eventos. Todo funciona en un solo servidor.",
   "Home.title": "Seed: el starter SaaS gratuito basado en estándares web",
   "Home.description":
-    "Seed es un starter SaaS gratuito con licencia MIT: registro, grupos, pagos, un panel de administración y una app que funciona sin conexión. Pursekin y Ringmaster están hechos con él.",
+    "Seed es un starter SaaS gratuito con licencia MIT: registro, grupos, pagos, un panel de administración y una app que funciona sin conexión. Pursekin e Issuemill están hechos con él.",
   "HomeStatus.signIn":
     "Registro, inicio de sesión, verificación del correo electrónico, restablecimiento de contraseña, inicio de sesión con Google y GitHub, llaves de acceso, códigos de inicio de sesión por correo y 2FA con una app de autenticación",
   "HomeStatus.guests":
@@ -179,7 +179,7 @@ export default {
     "Sí. La licencia MIT lo permite, y así es como lo uso yo. Tu cliente no necesita una licencia propia.",
   "HomeFaq.productionQuestion": "¿Está listo para producción?",
   "HomeFaq.productionAnswer":
-    "Sí. Dos de mis propios productos, Pursekin y Ringmaster, funcionan con él, y cada cambio se prueba antes y después de incorporarse. Algunas partes aún no están hechas: <status>mira la lista</status>.",
+    "Sí. Dos de mis propios productos, Pursekin e Issuemill, funcionan con él, y cada cambio se prueba antes y después de incorporarse. Algunas partes aún no están hechas: <status>mira la lista</status>.",
   "HomeFaq.buildQuestion": "No sé programar. ¿Me lo puedes construir tú?",
   "HomeFaq.buildAnswer":
     "Sí. Construyo productos con Seed desde {price}, con todo a tu nombre. <link>Mira lo que recibes</link>",
@@ -374,15 +374,48 @@ export default {
   "ForFounders.endTitle": "Cuéntame tu idea",
   "ForFounders.endText":
     "Una llamada gratis de 30 minutos. Si Seed no es lo que necesitas, te lo diré.",
-  "BuiltOnSeed.eyebrow": "Funciona con Seed",
+  "BuiltOnSeed.eyebrow": "Hecho con Seed",
   "BuiltOnSeed.title": "Dos de mis propios productos están hechos con él",
   "BuiltOnSeed.pursekin":
     "Una app de finanzas para una persona o una familia, con cualquier combinación de monedas. Su demo está abierta, y por ahora el registro es solo por invitación.",
   "BuiltOnSeed.pursekinDemo": "Abrir la demo de Pursekin",
-  "BuiltOnSeed.ringmaster":
+  "BuiltOnSeed.issuemill":
     "Pone a trabajar a mis agentes de IA de programación en issues de GitHub, con una revisión antes de que entre cada cambio. Lo uso todos los días, y aún no acepta usuarios nuevos.",
-  "BuiltOnSeed.ringmasterLink": "Sobre Ringmaster",
+  "BuiltOnSeed.issuemillLink": "Sobre Issuemill",
   "BuiltOnSeed.status": "Qué funciona hoy y qué aún no está hecho",
+  "BuiltOnSeed.all": "Todos los productos hechos con Seed",
+  "SiteFooter.builtWith": "Hecho con Seed",
+  "BuiltWith.title": "Hecho con Seed: productos que funcionan con él",
+  "BuiltWith.description":
+    "Pursekin e Issuemill, dos productos míos, están hechos con Seed, el starter SaaS gratuito. Mira qué le dio Seed a cada uno y qué añadió cada uno.",
+  "BuiltWith.crumb": "Hecho con Seed",
+  "BuiltWith.heading": "Productos hechos con Seed",
+  "BuiltWith.lead":
+    "Los dos productos de esta página son míos. Los construyo con Seed, así que cada carencia que encuentro la arreglo primero en Seed. Esto es lo que cada uno tomó de él y lo que añadió.",
+  "BuiltWith.gave": "Lo que le dio Seed",
+  "BuiltWith.added": "Lo que añadió",
+  "BuiltWith.visit": "Visitar <name>{site}</name>",
+  "BuiltWith.demo": "Abrir la demo",
+  "BuiltWith.code": "Código en GitHub",
+  "BuiltWith.end": "¿Quieres crear el tuyo? <link>Empieza un producto con Seed</link>",
+  "BuiltWith.pursekin":
+    "Una app de finanzas para una persona o una familia, con cualquier combinación de monedas.",
+  "BuiltWith.pursekinStatus":
+    "La demo se abre sin cuenta. El registro es solo por invitación hasta que abra su versión de pago en la nube.",
+  "BuiltWith.pursekinGave":
+    "Inicio de sesión, hogares como grupos con roles, sincronización en vivo en todos los dispositivos, la app sin conexión, nueve idiomas, el panel de administración y el despliegue en un solo servidor.",
+  "BuiltWith.pursekinAdded":
+    "Cuentas en cualquier moneda con un total único, presupuestos, transferencias, pagos recurrentes, exportación a hoja de cálculo y un bot de Telegram.",
+  "BuiltWith.pursekinAlt":
+    "Resumen de Pursekin de un hogar de ejemplo en los últimos 30 días: 3800,00 € de ingresos, 1534,20 € de gastos y 2265,80 € ahorrados.",
+  "BuiltWith.issuemill":
+    "Pone a trabajar a mis agentes de IA de programación en issues de GitHub, con una revisión antes de que entre cada cambio.",
+  "BuiltWith.issuemillStatus":
+    "Lo uso todos los días. Aún no acepta usuarios nuevos, y su código es privado.",
+  "BuiltWith.issuemillGave":
+    "Inicio de sesión, el panel de administración, su sitio web en nueve idiomas y el despliegue en un solo servidor.",
+  "BuiltWith.issuemillAdded":
+    "Tomar issues, ejecutar los agentes, la revisión antes de cada merge y un panel con cada ejecución.",
   "TwoPaths.title": "Dos formas de empezar",
   "TwoPaths.selfTitle": "Constrúyelo tú",
   "TwoPaths.selfText": "Gratis con la licencia MIT, con todas las funciones.",

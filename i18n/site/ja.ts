@@ -144,7 +144,7 @@ export default {
     "Seedの構成：WebアプリとWebサイトがAPIを呼び出し、APIはすべての変更とそのイベントをPostgresに書き込み、ワーカーがそのイベントからメールとプッシュ通知を送ります。すべてが1台のサーバーで動きます。",
   "Home.title": "Seed：Web標準で作られた無料のSaaSスターター",
   "Home.description":
-    "Seedは無料でMITライセンスのSaaSスターターです。新規登録、グループ、決済、管理画面、オフラインでも使えるアプリがそろっています。PursekinとRingmasterもSeedで作られています。",
+    "Seedは無料でMITライセンスのSaaSスターターです。新規登録、グループ、決済、管理画面、オフラインでも使えるアプリがそろっています。PursekinとIssuemillもSeedで作られています。",
   "HomeStatus.signIn":
     "新規登録、ログイン、メールアドレス確認、パスワード再設定、GoogleとGitHubでのログイン、パスキー、メールのログインコード、認証アプリによる2段階認証",
   "HomeStatus.guests":
@@ -181,7 +181,7 @@ export default {
     "はい。MITライセンスで認められていますし、私自身もそうして使っています。クライアント側で別途ライセンスを用意する必要はありません。",
   "HomeFaq.productionQuestion": "本番環境で使えますか？",
   "HomeFaq.productionAnswer":
-    "はい。私自身の2つのプロダクト、PursekinとRingmasterをSeedで動かしています。すべての変更は、取り込む前と後にテストしています。まだできていない部分もいくつかあります：<status>一覧を見る</status>。",
+    "はい。私自身の2つのプロダクト、PursekinとIssuemillをSeedで動かしています。すべての変更は、取り込む前と後にテストしています。まだできていない部分もいくつかあります：<status>一覧を見る</status>。",
   "HomeFaq.buildQuestion": "開発者ではありません。代わりに作ってもらえますか？",
   "HomeFaq.buildAnswer":
     "はい。Seedを使ったプロダクト開発を{price}からお引き受けします。すべてあなたの名義です。<link>含まれる内容を見る</link>",
@@ -371,15 +371,47 @@ export default {
     "ホスティング会社の料金でのサーバー代に、決済ごとのStripe手数料、必要ならメール配信サービスの料金が加わります。Seed自体は無料です。",
   "ForFounders.endTitle": "アイデアを聞かせてください",
   "ForFounders.endText": "30分の無料通話です。Seedが合わなければ、そうはっきりお伝えします。",
-  "BuiltOnSeed.eyebrow": "Seedで動いています",
+  "BuiltOnSeed.eyebrow": "Seedで作ったプロダクト",
   "BuiltOnSeed.title": "私自身のプロダクトも2つ、Seedで作っています",
   "BuiltOnSeed.pursekin":
     "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。デモは公開中で、登録は今のところ招待制です。",
   "BuiltOnSeed.pursekinDemo": "Pursekinのデモを開く",
-  "BuiltOnSeed.ringmaster":
+  "BuiltOnSeed.issuemill":
     "GitHubのissueをもとに私のAIコーディングエージェントを動かし、すべての変更を取り込む前にレビューします。私は毎日使っていますが、新しいユーザーはまだ受け付けていません。",
-  "BuiltOnSeed.ringmasterLink": "Ringmasterについて",
+  "BuiltOnSeed.issuemillLink": "Issuemillについて",
   "BuiltOnSeed.status": "今動いているもの、まだできていないもの",
+  "BuiltOnSeed.all": "Seedで作ったプロダクトをすべて見る",
+  "SiteFooter.builtWith": "Seedで作ったプロダクト",
+  "BuiltWith.title": "Seedで作ったプロダクト：実際に動いているサービス",
+  "BuiltWith.description":
+    "私自身のプロダクトであるPursekinとIssuemillは、無料のSaaSスターターSeedで作られています。Seedが何を提供し、それぞれが何を加えたかを紹介します。",
+  "BuiltWith.crumb": "Seedで作ったプロダクト",
+  "BuiltWith.heading": "Seedで作ったプロダクト",
+  "BuiltWith.lead":
+    "ここにあるプロダクトはどちらも私のものです。Seedの上に作っているので、足りないところに気づいたら、まずSeedで直します。それぞれがSeedから何を受け取り、何を加えたかを紹介します。",
+  "BuiltWith.gave": "Seedが提供したもの",
+  "BuiltWith.added": "独自に加えたもの",
+  "BuiltWith.visit": "<name>{site}</name>を見る",
+  "BuiltWith.demo": "デモを開く",
+  "BuiltWith.code": "GitHubでソースを見る",
+  "BuiltWith.end": "自分のプロダクトを作りませんか？<link>Seedでプロダクトを始める</link>",
+  "BuiltWith.pursekin":
+    "個人や家族のための家計管理アプリで、複数の通貨を自由に組み合わせて使えます。",
+  "BuiltWith.pursekinStatus":
+    "デモはアカウントなしで開けます。有料のクラウド版が公開されるまで、登録は招待制です。",
+  "BuiltWith.pursekinGave":
+    "ログイン、ロール付きのグループとしての世帯、すべての端末でのリアルタイム同期、オフラインアプリ、9言語対応、管理画面、1台のサーバーへのデプロイ。",
+  "BuiltWith.pursekinAdded":
+    "どの通貨でも使えて合計をまとめて見られる口座、予算、振替、定期的な支払い、スプレッドシートへの書き出し、Telegramボット。",
+  "BuiltWith.pursekinAlt":
+    "サンプル世帯の過去30日間を表示したPursekinの概要画面：収入€3,800.00、支出€1,534.20、残り€2,265.80。",
+  "BuiltWith.issuemill":
+    "GitHubのissueをもとに私のAIコーディングエージェントを動かし、すべての変更を取り込む前にレビューします。",
+  "BuiltWith.issuemillStatus":
+    "私は毎日使っています。新しいユーザーはまだ受け付けておらず、コードは非公開です。",
+  "BuiltWith.issuemillGave": "ログイン、管理画面、9言語のWebサイト、1台のサーバーへのデプロイ。",
+  "BuiltWith.issuemillAdded":
+    "issueの取得、エージェントの実行、マージ前のレビュー、すべての実行を一覧できるダッシュボード。",
   "TwoPaths.title": "始め方は2つ",
   "TwoPaths.selfTitle": "自分で作る",
   "TwoPaths.selfText": "MITライセンスで無料。すべての機能が使えます。",
