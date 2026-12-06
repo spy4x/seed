@@ -128,7 +128,7 @@ deletes the account after a grace period of 7 days (`ACCOUNT_DELETION_GRACE_DAYS
 - **Apple may refuse a wrapper.** App Review guideline 4.2, "Minimum Functionality", rejects apps
   that are little more than a website. If it refuses this one, the next step is to ship the SPA's
   files inside the app, which needs sign-in without cookies first
-  ([#1163](https://github.com/spy4x/seed/issues/1163)).
+  ([#202](https://github.com/spy4x/seed/issues/202) holds the plan).
 
 ## Next
 
