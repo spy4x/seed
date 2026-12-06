@@ -16,6 +16,8 @@ file of every project after the first, these values must differ:
 | `PROJECT`           | Names the containers, the network, the base image and the Traefik routes. Lowercase letters, digits and dashes. |
 | `DOMAIN`            | Each project has its own host.                                                                                  |
 | `MPA_DOMAIN`        | With the `mpa` profile, the same.                                                                               |
+| `ADMIN_DOMAIN`      | With the `admin` profile, the same.                                                                             |
+| `ERRORS_DOMAIN`     | With the `errors` profile, the same.                                                                            |
 | `DB_HOST_PORT`      | Postgres's port on `127.0.0.1`.                                                                                 |
 | `KV_HOST_PORT`      | Valkey's port on `127.0.0.1`.                                                                                   |
 | `GRAFANA_HOST_PORT` | Grafana's port on `127.0.0.1`.                                                                                  |
@@ -33,10 +35,10 @@ project, so one project's failure, upgrade or restore never reaches another. A p
 | Service | Share or keep | In this project's env file | Why |
 | ------- | ------------- | -------------------------- | --- |
 | Reverse proxy (Traefik) | Share: one per server | Nothing; do not start the proxy again. For a Traefik you run already, `TRAEFIK_CERT_RESOLVER` ("A Traefik you already run" below) | Every route name ends in `-<PROJECT>`, so projects never collide. |
-| Metrics and logs (VictoriaMetrics, VictoriaLogs, Grafana) | Share | `telemetry` in `COMPOSE_PROFILES`, not `monitoring`. A stack on this host: `MONITORING_NETWORK`, `VM_REMOTE_WRITE_URL` and `VLOGS_SHIP=false`. A stack elsewhere: `VM_REMOTE_WRITE_*` and `VLOGS_*` ([Shared stack on the same host](stack.md#shared-stack-on-the-same-host), [Optional parts](stack.md#optional-parts)) | vmagent adds `project=<PROJECT>` to every series, and Vector (or, with `VLOGS_SHIP=false`, the host's own shipper) a `project` field to every log line, so one store tells the projects apart. |
+| Metrics and logs (VictoriaMetrics, VictoriaLogs, Grafana) | Share | `telemetry` in `COMPOSE_PROFILES`, not `monitoring`. A host-wide stack on this host (not another project's bundled `monitoring`, which has no log shipper for the host): `MONITORING_NETWORK`, `VM_REMOTE_WRITE_URL` and `VLOGS_SHIP=false`. A stack elsewhere: `VM_REMOTE_WRITE_*` and `VLOGS_*` ([Shared stack on the same host](stack.md#shared-stack-on-the-same-host), [Optional parts](stack.md#optional-parts)) | vmagent adds `project=<PROJECT>` to every series, and Vector (or, with `VLOGS_SHIP=false`, the host's own shipper) a `project` field to every log line, so one store tells the projects apart. |
 | Shippers (vmagent, Vector, the Docker socket proxy, the Postgres exporter) | Keep: `telemetry` starts them in each project | Nothing more | Each reads only its own project: Vector takes the containers with this project's Compose label, and the socket proxy answers only this project's Vector ([The Docker socket](stack.md#the-docker-socket)). |
 | Host metrics (node-exporter, cAdvisor) | Share: one project runs them | `host-monitoring` in one project's `COMPOSE_PROFILES` only, or in none when the shared stack has its own exporters | They watch the whole host; a second copy reports the same host twice. |
-| Alerts (ntfy) | Share | With a stack on this host: nothing; its vmalert reads `infra/configs/alerts.yml`, copied once per host, and sends for every project. With each project's own `monitoring`: `ALERT_NTFY_URL`, `ALERT_NTFY_TOPIC`, `ALERT_NTFY_TOKEN` ([Alerts](stack.md#alerts)) | Every rule fires per project and every message starts with the project's name, so one ntfy and even one topic serve all; a topic per project lets you mute one. |
+| Alerts (ntfy) | Share | With a stack on this host: nothing; its vmalert reads `infra/configs/alerts.yml`, copied once per host, and sends for every project. With a stack on another server: that server's vmalert sends them. With each project's own `monitoring`: `ALERT_NTFY_URL`, `ALERT_NTFY_TOPIC`, `ALERT_NTFY_TOKEN` ([Alerts](stack.md#alerts)) | Every rule fires per project and every message starts with the project's name, so one ntfy and even one topic serve all; a topic per project lets you mute one. |
 | Error tracking (GlitchTip) | Share | `ERROR_REPORT_DSN` and `SPA_ERROR_REPORT_DSN` from this project's own GlitchTip projects; leave `errors` out ([Error tracking](stack.md#error-tracking)) | Each project's errors land in its own GlitchTip projects. |
 | Web analytics (Umami) | Share | `MPA_UMAMI_ORIGIN`, `MPA_UMAMI_WEBSITE_ID`, `UMAMI_API_URL`, `UMAMI_API_TOKEN` ([Analytics](analytics.md)) | One Umami, a website per project; give each project a token of an Umami user who may read only its website. |
 | Mail (SMTP server) | Share | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` ([Mail](settings.md#mail)) | One server, with a user and a sender domain per project. |
@@ -45,7 +47,7 @@ project, so one project's failure, upgrade or restore never reaches another. A p
 | Valkey | Keep | `KV_HOST_PORT` differs (above) | It caches this project's data, under its own password; one project's load, memory limit or flush stays its own. |
 | Backups (restic repository and password) | Keep | `backup` in `COMPOSE_PROFILES`; `BACKUP_RESTIC_REPOSITORY`, `BACKUP_RESTIC_PASSWORD`, `S3_BUCKET_BACKUPS_*` ([Backups](settings.md#backups), [backups.md](backups.md)) | A restore of one project must not touch another's data, and a leaked password opens one project's backups only. |
 | Uptime checks, CI, auto-updates | Share, outside Seed | Nothing: Seed's compose runs no uptime checker, CI runner or Watchtower | Run each once per server or account. One auto-updater per server is fine when it is scoped, by Watchtower's label or scope, to the containers it may restart. Seed's pipelines are in `.woodpecker/` ([Woodpecker CI setup](woodpecker-ci-setup.md)). |
-| Single sign-on in front of the admin host (optional, such as Authelia) | Share | Nothing: Seed has no setting for it | One sign-on service can guard every project's `ADMIN_DOMAIN`. Seed's admin routes take no extra middleware from the env file: add the sign-on service's forward-auth middleware to their Traefik labels in `infra/compose/`, keeping the `strip-cf-ip-<PROJECT>` middleware the admin API route already has. |
+| Single sign-on in front of the admin host (optional, such as Authelia) | Share | Nothing: Seed has no setting for it | One sign-on service can guard every project's `ADMIN_DOMAIN`. Seed's admin routes take no extra middleware from the env file: add the sign-on service's forward-auth middleware to their Traefik labels in `compose.shared.yml` and in `compose.prod.yml`, which sets the admin API route's middlewares again, keeping the `strip-cf-ip-<PROJECT>` middleware the admin API route already has. |
 
 ### Set up a second project to use the shared services
 
@@ -58,7 +60,8 @@ project, so one project's failure, upgrade or restore never reaches another. A p
 4. In the shared GlitchTip, create the project's `api` and `spa` projects, and set
    `ERROR_REPORT_DSN` and `SPA_ERROR_REPORT_DSN` to their DSNs.
 5. In the shared Umami, add the project's website, and set the four Umami settings
-   ([Analytics](analytics.md#turn-it-on)).
+   ([Turn it on](analytics.md#turn-it-on),
+   [Stats in the admin app](analytics.md#stats-in-the-admin-app)).
 6. On the mail server, add the project's sender domain and user, and set the five `SMTP_*`
    settings.
 7. In the object store, create the project's bucket, a key for it and its CORS rules, and set the
