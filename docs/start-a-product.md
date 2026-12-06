@@ -108,7 +108,7 @@ shared ones. Delete those of pages the product deleted, and point the rest at th
   `docs-list.ts`. With `NOTES=false`, `/docs/api` answers 404, so delete it.
 
 A pull request measures only `QUICK_PATHS` in `lighthouse/quick.ts` (the home page, `/pricing`,
-the fixture blog post and `/docs`); each must stay in `lighthouserc.json`, or the check fails.
+the fixture blog post, `/docs` and `/app`); each must stay in `lighthouserc.json`, or the check fails.
 
 **Keep `/changelog` and `/docs`.** They read the product's own history and guides. In
 `changelog-overrides.ts`, set `CHANGELOG_START` to the full hash of the commit that copied Seed
