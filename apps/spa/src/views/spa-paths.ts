@@ -47,6 +47,8 @@ export const SPA_ROUTES = {
   "/groups/:groupId/:tab?": { open: false, title: "GroupEditor.title" },
   // An invitation is answered once signed in or signed up.
   "/invite/:token": { open: false, title: "AuthScreen.invitedTitle" },
+  // A referral link: keeps its code for a signed-out visitor's sign-up, which it opens.
+  "/r/:code": { open: true, title: "AuthScreen.signUpTitle" },
   "/notifications": { open: false, title: "NotificationsScreen.title" },
   // `/overview` opens the selected group's overview.
   "/overview": { open: false, title: "OverviewScreen.title" },
