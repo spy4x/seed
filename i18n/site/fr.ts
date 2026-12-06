@@ -1009,6 +1009,20 @@ export default {
   "Compare.ctaTitle": "Découvrez ce que fait Seed en une minute",
   "Compare.ctaLead":
     "La démo, c’est l’application que vous obtenez dès le premier jour. Confrontez-la vous-même au tableau.",
+  "ComparePage.vs": "Seed face à {product}",
+  "ComparePage.title": "Seed face à {product} : quel starter SaaS vous convient",
+  "ComparePage.description":
+    "Seed et {product} côte à côte : prix, licence, hébergement, connexion, 2FA, groupes, facturation et administration. Daté, chaque source en lien.",
+  "ComparePage.lead":
+    "Seed est un starter SaaS gratuit sous licence MIT pour les produits utilisés par des groupes de personnes ; le voici ligne par ligne face à {product}, avec une source pour chaque affirmation.",
+  "ComparePage.caption": "Fonctionnalités de Seed et de {product}, vérifiées le {date}",
+  "ComparePage.factsTitle": "Quand {product} vous convient mieux",
+  "ComparePage.factsLead":
+    "S’il vous convient mieux, prenez-le. Son prix, sa licence, sa stack et son hébergement, avec les pages d’où ils viennent.",
+  "ComparePage.all": "Tous les starters comparés",
+  "ComparePage.missingTitle": "Aucune comparaison ici",
+  "ComparePage.missingDescription":
+    "Cette adresse ne compare Seed à rien. La page de comparaison liste tous les starters face auxquels il est placé.",
   "Blog.title": "Blog",
   "Blog.intro": "Ce que nous construisons, et ce que nous apprenons en chemin.",
   "Blog.rssLabel": "S’abonner au flux RSS du blog",
