@@ -39,7 +39,7 @@ function Phone({ alt, children }: DrawingProps & { children: ComponentChildren }
     <div
       role="img"
       aria-label={alt}
-      class="mx-auto w-full max-w-56 rounded-[2rem] border-2 border-frame bg-surface p-3 text-muted"
+      class="mx-auto w-full max-w-56 rounded-[2rem] border-2 border-strong bg-canvas p-3 text-muted"
     >
       <div aria-hidden="true" class="flex flex-col gap-4">
         <span class="mx-auto h-1.5 w-12 rounded-full bg-track" />
@@ -92,7 +92,7 @@ export function ComputerDrawing({ alt }: DrawingProps): JSX.Element {
     <div
       role="img"
       aria-label={alt}
-      class="mx-auto w-full max-w-md overflow-hidden rounded-xl border-2 border-frame bg-surface text-muted"
+      class="mx-auto w-full max-w-md overflow-hidden rounded-xl border-2 border-strong bg-canvas text-muted"
     >
       <div aria-hidden="true">
         <span class="flex items-center gap-3 border-b border-subtle bg-canvas px-3 py-2">

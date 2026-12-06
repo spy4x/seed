@@ -96,15 +96,10 @@ function StepList({ keys }: { keys: readonly string[] }): JSX.Element {
   return <Steps headingLevel={4} items={keys.map((key) => ({ title: t.t(key, SITE) }))} />
 }
 
-function Iphone({ inApp }: { inApp: boolean }): JSX.Element {
+function Iphone(): JSX.Element {
   const { t } = useSite()
   return (
     <>
-      {inApp && (
-        <Notice tone="warning" title={t.t(`GetApp.inAppTitle`)}>
-          {t.t(`GetApp.inAppText`, SITE)}
-        </Notice>
-      )}
       <Browser>{t.t(`GetApp.iosSafari`)}</Browser>
       <StepList keys={[`GetApp.iosStep1`, `GetApp.iosStep2`, `GetApp.iosStep3`]} />
       <Text>{t.t(`GetApp.iosDone`, SITE)}</Text>
@@ -162,7 +157,7 @@ function DeviceSection(
     computer: <ComputerDrawing alt={t.t(`GetApp.desktopAlt`)} />,
   }[id]
   const steps = {
-    iphone: <Iphone inApp={inApp} />,
+    iphone: <Iphone />,
     android: <Android />,
     computer: <Computer />,
   }[id]
@@ -177,6 +172,12 @@ function DeviceSection(
         </div>
         {first && <Text>{t.t(current ? `GetApp.notYours` : `GetApp.unknown`)}</Text>}
       </div>
+      {/* Above the drawing: a visitor inside another app must leave it before any step works. */}
+      {id === `iphone` && inApp && (
+        <Notice tone="warning" title={t.t(`GetApp.inAppTitle`)}>
+          {t.t(`GetApp.inAppText`, SITE)}
+        </Notice>
+      )}
       <div class={`grid items-start gap-8 ${first ? `lg:grid-cols-2` : ``}`}>
         {drawing}
         <div class="flex min-w-0 flex-col gap-4">{steps}</div>
@@ -258,7 +259,12 @@ export function InstallPage({ spaOrigin, device, stores }: InstallPageProps): JS
         title={t.t(`GetApp.title`, SITE)}
         lead={t.t(`GetApp.lead`, SITE)}
       >
-        <Button href={`${spaOrigin}/`} size="lg" class="w-full sm:w-auto" data-e2e="get-app-open">
+        <Button
+          href={`${spaOrigin}/`}
+          size="lg"
+          class="w-full sm:w-auto sm:self-start"
+          data-e2e="get-app-open"
+        >
           {t.t(`GetApp.open`, SITE)} <IconExternalLink class="size-5" aria-hidden="true" />
         </Button>
         <p class="text-sm text-muted text-pretty">{t.t(`GetApp.benefits`)}</p>

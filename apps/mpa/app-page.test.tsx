@@ -110,12 +110,16 @@ describe("the install page", () => {
     expect(html).toContain(`Pick your device to see the steps.`)
   })
 
-  it("warns only a visitor inside another app's browser on iOS to open Safari first", async () => {
+  it("warns only a visitor inside another app's browser on iOS to open Safari first, above the drawing", async () => {
     const inApp = (await get(AGENTS.instagram)).html
     const safari = (await get(AGENTS.iphone)).html
+    const iphone = section(inApp, `iphone`)
 
     expect(order(inApp)[0]).toBe(`iphone`)
-    expect(section(inApp, `iphone`)).toContain(`Open this page in Safari first`)
+    expect(iphone).toContain(`Open this page in Safari first`)
+    expect(iphone.indexOf(`Open this page in Safari first`)).toBeLessThan(
+      iphone.indexOf(`role="img"`),
+    )
     expect(safari).not.toContain(`Open this page in Safari first`)
   })
 
