@@ -1,0 +1,194 @@
+import { expect } from "@std/expect"
+import { describe, it } from "@std/testing/bdd"
+import { App } from "@spy4x/preact-server"
+import AppWrapper from "./routes/_app.tsx"
+import Layout from "./routes/_layout.tsx"
+import Compare from "./routes/[[lang]]/compare.tsx"
+import { handler as comparePageHandler } from "./routes/[[lang]]/compare/[slug].tsx"
+import { handler as sitemap } from "./routes/sitemap.xml.ts"
+import { CHECKED_ON, COMPARE_PAGES, comparePageHead } from "./compare-data.tsx"
+import { localePath, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
+import { pageMiddleware } from "./middleware.ts"
+import type { State } from "./utils.ts"
+
+const config = {
+  apiUrl: "http://api:8000",
+  webAppOrigin: "https://www.example.com",
+  apiOrigin: "https://app.example.com",
+}
+const site = config.webAppOrigin
+const info = {
+  remoteAddr: { transport: "tcp", hostname: "192.0.2.7", port: 4000 },
+  completed: Promise.resolve(),
+} as Deno.ServeHandlerInfo<Deno.NetAddr>
+
+const view = (component: unknown) => component as Parameters<App<State>["appWrapper"]>[0]
+
+const handler = new App<State>()
+  .use(
+    pageMiddleware(config, () => Promise.reject(new Error("the page called the API")), () => true),
+  )
+  .appWrapper(view(AppWrapper))
+  .layout("*", view(Layout))
+  .route("{/:lang}?/compare", { component: view(Compare) })
+  .get("{/:lang}?/compare/:slug", comparePageHandler.GET!)
+  .get("/sitemap.xml", sitemap.GET!)
+  .handler()
+
+async function get(path: string) {
+  const response = await handler(new Request(`${site}${path}`), info)
+  return { status: response.status, html: await response.text() }
+}
+
+function textOf(html: string): string {
+  return html.replace(/<[^>]+>/g, "").replaceAll(`&#39;`, `'`).trim()
+}
+
+/** The comparison table of `html`: its product columns, then each row's capability, note and values. */
+function comparisonTable(html: string) {
+  const table = html.match(/<table\b[\s\S]*?<\/table>/)?.[0] ?? ""
+  const head = table.match(/<thead\b[\s\S]*?<\/thead>/)?.[0] ?? ""
+  const body = table.match(/<tbody\b[\s\S]*?<\/tbody>/)?.[0] ?? ""
+  const headers = [...head.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)]
+    .slice(1)
+    .map((match) => textOf(match[1].replace(/<span\b[\s\S]*?<\/span>/g, "")))
+  const rows = [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, row]) => {
+    const th = row.match(/<th\b[^>]*>([\s\S]*?)<\/th>/)?.[1] ?? ""
+    return {
+      capability: textOf(th.replace(/<span\b[\s\S]*?<\/span>/g, "")),
+      note: textOf(th.match(/<span\b[^>]*>([\s\S]*?)<\/span>/)?.[1] ?? ""),
+      values: [...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map((cell) => textOf(cell[1])),
+    }
+  })
+  return { headers, rows }
+}
+
+function jsonLdGraph(html: string): Record<string, unknown>[] {
+  return [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
+    .flatMap((match) => JSON.parse(match[1])["@graph"])
+}
+
+/** The note under the row `capability` of the page at `path`. */
+async function noteOf(path: string, capability: string): Promise<string | undefined> {
+  const { rows } = comparisonTable((await get(path)).html)
+  return rows.find((row) => row.capability === capability)?.note
+}
+
+describe("the page of Seed against one alternative", () => {
+  it("answers /compare/shipfast with Seed and ShipFast in its heading and two columns, Seed first", async () => {
+    const { status, html } = await get(`/compare/shipfast`)
+
+    expect(status).toBe(200)
+    const h1 = textOf(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? ``)
+    expect(h1).toContain(`Seed`)
+    expect(h1).toContain(`ShipFast`)
+    expect(comparisonTable(html).headers).toEqual([`Seed`, `ShipFast`])
+  })
+
+  it("shows on each page the values /compare shows for Seed and that product, row by row", async () => {
+    const full = comparisonTable((await get(`/compare`)).html)
+    for (const page of COMPARE_PAGES) {
+      const { status, html } = await get(`/compare/${page.slug}`)
+      const column = full.headers.indexOf(page.product)
+      const own = comparisonTable(html)
+
+      expect(status, page.slug).toBe(200)
+      expect(own.headers, page.slug).toEqual([`Seed`, page.product])
+      expect(own.rows.map(({ capability, values }) => [capability, values]), page.slug).toEqual(
+        full.rows.map(({ capability, values }) => [capability, [values[0], values[column]]]),
+      )
+    }
+  })
+
+  it("answers /compare/build-it-yourself with a 404, as it has no column to set beside Seed's", async () => {
+    const { status, html } = await get(`/compare/build-it-yourself`)
+
+    expect(status).toBe(404)
+    expect(html).toMatch(/<meta name="robots" content="noindex/)
+    expect(html).toMatch(/<a [^>]*href="\/compare"/)
+  })
+
+  it("answers an unknown slug, and one every object has, with a 404", async () => {
+    for (const slug of [`unknown`, `constructor`, `__proto__`]) {
+      expect((await get(`/compare/${slug}`)).status, slug).toBe(404)
+    }
+  })
+
+  it("answers another language's address in that language, its title naming the product", async () => {
+    for (
+      const [language, slug, product, dir] of [
+        [`ar`, `supastarter`, `Supastarter`, `rtl`],
+        [`de`, `makerkit`, `Makerkit`, `ltr`],
+      ] as const
+    ) {
+      const { status, html } = await get(`/${language}/compare/${slug}`)
+      const title = textOf(html.match(/<title>([\s\S]*?)<\/title>/)?.[1] ?? ``)
+      const page = COMPARE_PAGES.find((candidate) => candidate.slug === slug)!
+
+      expect(status, language).toBe(200)
+      expect(html, language).toMatch(new RegExp(`<html lang="${language}" dir="${dir}"`))
+      expect(title, language).toContain(product)
+      expect(title, language).toBe(comparePageHead(siteTranslator(language), page).title)
+      expect(title, language).not.toBe(comparePageHead(siteTranslator(`en`), page).title)
+    }
+  })
+
+  it("leaves out a row's note that explains only another product", async () => {
+    expect(await noteOf(`/compare/shipfast`, `Free to use`)).toBe(``)
+    expect(await noteOf(`/compare/shipfast`, `Monitoring and backups`)).toBe(``)
+    expect(await noteOf(`/compare/open-saas`, `Groups with roles`)).toBe(``)
+  })
+
+  it("shows a row's note that explains the page's product, Seed or the capability itself", async () => {
+    expect(await noteOf(`/compare/makerkit`, `Free to use`)).toBe(`Makerkit: the Lite kit only`)
+    expect(await noteOf(`/compare/nextjs-saas-starter`, `Groups with roles`)).toBe(
+      `Next.js SaaS Starter: Owner and Member only`,
+    )
+    expect(await noteOf(`/compare/shipfast`, `Social sign-in`)).toBe(`Seed: Google, GitHub`)
+    expect(await noteOf(`/compare/shipfast`, `Offline app`)).toBe(`Queues writes made offline`)
+  })
+
+  it("describes the page with its check date and a trail of Home, Compare and the page", async () => {
+    const graph = jsonLdGraph((await get(`/compare/shipfast`)).html)
+    const webPage = graph.find((entity) => entity[`@type`] === `WebPage`)
+    const trail = graph.find((entity) => entity[`@type`] === `BreadcrumbList`) as {
+      itemListElement: { position: number; name: string; item?: string }[]
+    }
+
+    expect(webPage?.dateModified).toBe(CHECKED_ON)
+    expect(trail.itemListElement.map(({ name }) => name)).toEqual([
+      `Seed`,
+      `Compare`,
+      `Seed vs ShipFast`,
+    ])
+    expect(trail.itemListElement[1].item).toBe(`${site}/compare`)
+  })
+
+  it("links each alternative's card on /compare to its page, and Build it yourself to none", async () => {
+    for (const [path, language] of [[`/compare`, `en`], [`/de/compare`, `de`]] as const) {
+      const { html } = await get(path)
+      const cards = [...html.matchAll(/<article id="([^"]+)"[\s\S]*?<\/article>/g)]
+      const links = Object.fromEntries(
+        cards.map(([card, id]) => [id, card.match(/href="([^"]*\/compare\/[^"]+)"/)?.[1]]),
+      )
+
+      expect(links, path).toEqual({
+        ...Object.fromEntries(
+          COMPARE_PAGES.map(({ slug }) => [slug, localePath(language, `/compare/${slug}`)]),
+        ),
+        "build-it-yourself": undefined,
+      })
+    }
+  })
+
+  it("lists every page in the sitemap in every language", async () => {
+    const xml = await (await handler(new Request(`${site}/sitemap.xml`), info)).text()
+    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1])
+
+    for (const { slug } of COMPARE_PAGES) {
+      for (const language of SITE_LANGUAGES) {
+        expect(locs).toContain(`${site}${localePath(language, `/compare/${slug}`)}`)
+      }
+    }
+  })
+})

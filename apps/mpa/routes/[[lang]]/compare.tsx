@@ -10,6 +10,8 @@ import {
   alternatives,
   CHECKED_ON,
   CompareHero,
+  comparePage,
+  comparePath,
   CompareTable,
   link,
   PRODUCTS,
@@ -119,9 +121,12 @@ function Table(): JSX.Element {
 }
 
 function Alternatives(): JSX.Element {
-  const { t } = useSite()
+  const { t, language } = useSite()
   const checkedOn = useCheckedOn()
-  const items = alternatives(t)
+  // Each alternative with a column links to its own page; "Build it yourself" has none.
+  const items = alternatives(t).map((item) =>
+    comparePage(item.id) ? { ...item, page: comparePath(item.id, language) } : item
+  )
   return (
     <Band tone="alt" id="alternatives" labelledBy="alternatives-title">
       <div class="flex flex-col gap-12">

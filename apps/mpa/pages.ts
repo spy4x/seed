@@ -1,7 +1,7 @@
 import { API_DOCS_HEAD, API_DOCS_PATH } from "./api-docs.ts"
 import { ADMIN_HEAD, ADMIN_UPDATED } from "./routes/[[lang]]/admin.tsx"
 import { COMPARE_HEAD } from "./routes/[[lang]]/compare.tsx"
-import { CHECKED_ON } from "./compare-data.tsx"
+import { CHECKED_ON, COMPARE_PAGES, comparePageHead, comparePath } from "./compare-data.tsx"
 import { CHECKLIST_HEAD, CHECKLIST_UPDATED } from "./routes/[[lang]]/saas-launch-checklist.tsx"
 import { CHECKLIST_PATH } from "./launch-checklist.ts"
 import { FEATURES_HEAD, FEATURES_UPDATED } from "./routes/[[lang]]/features.tsx"
@@ -85,6 +85,9 @@ export const SITE_PAGES: readonly SitePage[] = [
   sitePage(`/admin`, ADMIN_HEAD, ADMIN_UPDATED),
   // Seed's own site: see docs/start-a-product.md
   sitePage(`/compare`, COMPARE_HEAD, CHECKED_ON),
+  ...COMPARE_PAGES.map((page) =>
+    sitePage(comparePath(page.slug), comparePageHead(siteEnglishText(), page), CHECKED_ON)
+  ),
   sitePage(`/pricing`, PRICING_HEAD, PRICING_UPDATED),
   // Seed's own site: see docs/start-a-product.md
   sitePage(`/for-founders`, FOR_FOUNDERS_HEAD, FOR_FOUNDERS_UPDATED),

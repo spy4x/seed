@@ -12,6 +12,7 @@ import Layout from "./routes/_layout.tsx"
 import Admin, { ADMIN_HEAD } from "./routes/[[lang]]/admin.tsx"
 import { PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import Compare from "./routes/[[lang]]/compare.tsx"
+import { handler as comparePageHandler } from "./routes/[[lang]]/compare/[slug].tsx"
 import Checklist from "./routes/[[lang]]/saas-launch-checklist.tsx"
 import Features from "./routes/[[lang]]/features.tsx"
 import { handler as featurePage } from "./routes/[[lang]]/features/[slug].tsx"
@@ -86,6 +87,7 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .get("{/:lang}?/features/:slug", featurePage.GET!)
     .route("/admin", { component: view(Admin) })
     .route("/compare", { component: view(Compare) })
+    .get("{/:lang}?/compare/:slug", comparePageHandler.GET!)
     .route("/saas-launch-checklist", { component: view(Checklist) })
     .route("{/:lang}?/pricing", { component: view(Pricing), handler: pricing })
     .route("{/:lang}?/for-founders", { component: view(ForFounders) })
@@ -1709,6 +1711,51 @@ describe("the public website", () => {
         "/fr/compare",
         "/ja/compare",
         "/zh-CN/compare",
+        "/compare/shipfast",
+        "/ru/compare/shipfast",
+        "/es/compare/shipfast",
+        "/de/compare/shipfast",
+        "/pt-BR/compare/shipfast",
+        "/ar/compare/shipfast",
+        "/fr/compare/shipfast",
+        "/ja/compare/shipfast",
+        "/zh-CN/compare/shipfast",
+        "/compare/supastarter",
+        "/ru/compare/supastarter",
+        "/es/compare/supastarter",
+        "/de/compare/supastarter",
+        "/pt-BR/compare/supastarter",
+        "/ar/compare/supastarter",
+        "/fr/compare/supastarter",
+        "/ja/compare/supastarter",
+        "/zh-CN/compare/supastarter",
+        "/compare/makerkit",
+        "/ru/compare/makerkit",
+        "/es/compare/makerkit",
+        "/de/compare/makerkit",
+        "/pt-BR/compare/makerkit",
+        "/ar/compare/makerkit",
+        "/fr/compare/makerkit",
+        "/ja/compare/makerkit",
+        "/zh-CN/compare/makerkit",
+        "/compare/nextjs-saas-starter",
+        "/ru/compare/nextjs-saas-starter",
+        "/es/compare/nextjs-saas-starter",
+        "/de/compare/nextjs-saas-starter",
+        "/pt-BR/compare/nextjs-saas-starter",
+        "/ar/compare/nextjs-saas-starter",
+        "/fr/compare/nextjs-saas-starter",
+        "/ja/compare/nextjs-saas-starter",
+        "/zh-CN/compare/nextjs-saas-starter",
+        "/compare/open-saas",
+        "/ru/compare/open-saas",
+        "/es/compare/open-saas",
+        "/de/compare/open-saas",
+        "/pt-BR/compare/open-saas",
+        "/ar/compare/open-saas",
+        "/fr/compare/open-saas",
+        "/ja/compare/open-saas",
+        "/zh-CN/compare/open-saas",
         "/pricing",
         "/ru/pricing",
         "/es/pricing",
@@ -1781,6 +1828,11 @@ describe("the public website", () => {
       "/features/shortcuts": "2026-11-02T00:00:00.000Z",
       "/features/deploy": "2026-11-02T00:00:00.000Z",
       "/admin": "2026-10-28T00:00:00.000Z",
+      "/compare/shipfast": "2026-10-16T00:00:00.000Z",
+      "/compare/supastarter": "2026-10-16T00:00:00.000Z",
+      "/compare/makerkit": "2026-10-16T00:00:00.000Z",
+      "/compare/nextjs-saas-starter": "2026-10-16T00:00:00.000Z",
+      "/compare/open-saas": "2026-10-16T00:00:00.000Z",
       "/docs/api": "2026-12-05T00:00:00.000Z",
       // With no history to read, as under `deno test`, the guides and the changelog carry the day
       // they were first published.
