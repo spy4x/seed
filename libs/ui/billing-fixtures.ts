@@ -28,6 +28,7 @@ export const FREE_OWNER: GroupBilling = {
   seatPrice: null,
   period: null,
   gift: null,
+  referralCode: null,
 }
 
 /** A group with no subscription that an operator gave Pro until 30 November. */

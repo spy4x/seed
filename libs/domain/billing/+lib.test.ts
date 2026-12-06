@@ -198,6 +198,7 @@ describe("billing domain", () => {
         seatPrice: null,
         period: null,
         gift: null,
+        referralCode: null,
       })
   })
 
@@ -314,6 +315,18 @@ describe("billing domain", () => {
     for (const value of broken) {
       expect({ value, read: readGroupBilling(value) }).toEqual({ value, read: null })
     }
+  })
+
+  it("reads the referral code back, and none from an API that sends no such field", () => {
+    const view = toGroupBilling(trial(), GroupRole.OWNER, true, true, at(-DAY), 7, 3)
+    const code = "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
+    const json = JSON.parse(JSON.stringify({ ...view, referralCode: code }))
+    const { referralCode: _, ...older } = json
+
+    expect(view.referralCode).toBeNull()
+    expect(readGroupBilling(json)?.referralCode).toBe(code)
+    expect(readGroupBilling(older)?.referralCode).toBeNull()
+    expect(readGroupBilling({ ...json, referralCode: 5 })?.referralCode).toBeNull()
   })
 
   it("sells a catalog that starts with the free plan, which costs nothing and has no trial", () => {

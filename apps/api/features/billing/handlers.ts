@@ -21,6 +21,7 @@ import {
   type StoredSubscription,
   toGroupBilling,
 } from "@domain/billing"
+import { canManageBilling } from "@domain/groups"
 
 /** What every billing handler needs. */
 export interface BillingHandlerDependencies {
@@ -55,7 +56,7 @@ export interface BillingHandlerDependencies {
  * call, never from a cache.
  */
 export function createBillingGetHandler(
-  { billing, groups, provider, graceDays, now, plans }: BillingHandlerDependencies,
+  { billing, groups, provider, graceDays, referrals, now, plans }: BillingHandlerDependencies,
 ): QueryHandler<BillingGetQuery> {
   return async ({ data }) => {
     const role = await groups.roleOf(data.groupId, data.actor.userId)
@@ -69,19 +70,26 @@ export function createBillingGetHandler(
         billing.giftOf(data.groupId),
       ])
       : [null, null, 0, false, null]
+    // Only someone who manages the billing gets the link, and only when a referral can pay off.
+    const referralCode = provider && referrals && canManageBilling(role)
+      ? await billing.referralCodeOf(data.groupId)
+      : null
     return {
-      billing: toGroupBilling(
-        subscription,
-        role,
-        provider !== null,
-        customerId !== null,
-        now(),
-        graceDays,
-        members,
-        handedOver,
-        plans,
-        gift,
-      ),
+      billing: {
+        ...toGroupBilling(
+          subscription,
+          role,
+          provider !== null,
+          customerId !== null,
+          now(),
+          graceDays,
+          members,
+          handedOver,
+          plans,
+          gift,
+        ),
+        referralCode,
+      },
     }
   }
 }

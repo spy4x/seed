@@ -550,6 +550,8 @@ export interface GroupBilling {
    * gone from the catalog, or billing off. Every member reads it, like the plan.
    */
   gift: GroupGift | null
+  /** The group's referral code, for someone who manages its billing while referrals are on. */
+  referralCode: string | null
 }
 
 /** A gift as the billing read shows it: the plan it gives, and when it stops (`null`: never). */
@@ -605,6 +607,7 @@ export function toGroupBilling(
       ? { seats: members, amount: seatAmount, currency: seatPlan.currency, period: seatPeriod }
       : null,
     gift: giving && { planId: giving.planId, endsAt: giving.endsAt },
+    referralCode: null,
   }
 }
 
@@ -699,6 +702,8 @@ export function readGroupBilling(value: unknown): GroupBilling | null {
     hasCustomer,
     seatPrice,
     gift,
+    // An API from before referrals sends none.
+    referralCode: typeof billing.referralCode === "string" ? billing.referralCode : null,
   }
 }
 
@@ -987,6 +992,8 @@ export interface BillingRepository {
    * returned too; {@link giftIsActive} decides whether it still gives its plan.
    */
   giftOf(groupId: string): Promise<StoredGift | null>
+  /** The group's referral code, made on the first call; two calls at once get the same one. */
+  referralCodeOf(groupId: string): Promise<string>
 }
 
 /** The actor's role in a group, or `null` when they are not an active member of an active group. */
@@ -997,3 +1004,4 @@ export interface GroupRoleLookup {
 
 export * from "./admin.ts"
 export * from "./gift.ts"
+export * from "./referral.ts"

@@ -25,6 +25,7 @@ import {
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import { scheduleBillingNotice, trialNoticeAt } from "./billing-notices.ts"
 import { queueSeatSync } from "./seat-sync.ts"
+import { referralCodeOf } from "./referrals.ts"
 
 interface SubscriptionRow extends postgres.Row, StoredSubscription {}
 
@@ -200,6 +201,10 @@ export class PostgresBillingRepository implements BillingRepository {
       WHERE group_id = ${groupId} AND ended_at IS NULL
     `
     return row ? { planId: row.planId, endsAt: row.endsAt, endedAt: row.endedAt } : null
+  }
+
+  referralCodeOf(groupId: string): Promise<string> {
+    return referralCodeOf(this.sql, groupId)
   }
 
   /**

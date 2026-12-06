@@ -93,6 +93,7 @@ describe("billing configuration", () => {
           handedOver: () => Promise.resolve(false),
           claimTrial: () => Promise.resolve(true),
           trialGroupOf: () => Promise.resolve(null),
+          referralCodeOf: () => Promise.reject(new Error("referrals are off")),
         },
         groups: { roleOf: () => Promise.resolve(GroupRole.OWNER) },
         provider: configured.provider,
