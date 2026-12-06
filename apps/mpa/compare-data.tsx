@@ -1,0 +1,338 @@
+// Seed's own site: see docs/start-a-product.md
+// The comparison with other SaaS starters, shared by `/compare` and each `/compare/<slug>` page:
+// the check date, the table's columns and rows, the facts of each alternative and the parts both
+// pages draw the same way.
+import type { ComponentChildren, JSX } from "preact"
+import { IconGitHub } from "@spy4x/preact-icons"
+import { Button } from "@spy4x/preact-ui/button"
+import { type ComparisonRow, ComparisonTable } from "@spy4x/preact-ui/comparison-table"
+import { useFormat } from "@spy4x/preact-ui/format"
+import { PageHero } from "@spy4x/preact-ui/page-hero"
+import type { Translator } from "@spy4x/platform/universal/i18n"
+import type { Language } from "@domain/identity"
+import type { Alternative } from "./components/compare-alternatives.tsx"
+import { DEFAULT_LANGUAGE, languageList, localePath } from "./languages.ts"
+import { REPOSITORY_URL, SITE_AUTHOR, SITE_NAME, TRY_ENTRY, TRY_REL } from "./site.tsx"
+import { type Site, useSite } from "./use-site.tsx"
+
+/**
+ * The day every row was read off the products' own pages: the hero's "Checked" line, the JSON-LD
+ * `dateModified` and the sitemap's `lastmod`. Re-check at least every three months.
+ */
+export const CHECKED_ON = `2026-10-16`
+
+/** {@link CHECKED_ON} as the hero's "Checked" line shows it, so the page names the day one way. */
+export function useCheckedOn(): string {
+  return useFormat().utc().date(CHECKED_ON)
+}
+
+/** The columns of the table, Seed first: the table highlights the first one as ours. */
+export const PRODUCTS = [
+  SITE_NAME,
+  `ShipFast`,
+  `Supastarter`,
+  `Makerkit`,
+  `Next.js SaaS Starter`,
+  `Open SaaS`,
+] as const
+
+/** One column of {@link PRODUCTS}. */
+type Product = typeof PRODUCTS[number]
+
+/** A row of the table, with the columns its note explains. */
+export interface CompareRow extends ComparisonRow {
+  /**
+   * The products whose value the note explains, such as Makerkit for "Makerkit: the Lite kit
+   * only". Left out, the note explains the capability itself and holds for every product.
+   */
+  about?: readonly Product[]
+}
+
+/** A row's note: its catalog key, the products it explains and the values its message fills in. */
+interface Note {
+  key: string
+  about?: readonly Product[]
+  values?: Record<string, string>
+}
+
+/**
+ * One row per capability, one value per product in the order of {@link PRODUCTS}. "No" means the
+ * product's own pages do not list it; every "Partial" is
+ * explained in the row's note. Seed's values match the README and the code on the check date.
+ */
+export function rows({ t, language }: Site): readonly CompareRow[] {
+  const row = (key: string, values: ComparisonRow[`values`], note?: Note): CompareRow => ({
+    capability: t.t(key),
+    note: note ? t.t(note.key, note.values) : undefined,
+    values,
+    about: note?.about,
+  })
+  const makerkitLite: Note = { key: `CompareRow.makerkitLite`, about: [`Makerkit`] }
+  return [
+    row(`CompareRow.free`, [`yes`, `no`, `no`, `partial`, `yes`, `yes`], makerkitLite),
+    row(`CompareRow.openSource`, [`yes`, `no`, `no`, `partial`, `yes`, `yes`], makerkitLite),
+    row(`CompareRow.password`, [`yes`, `no`, `yes`, `yes`, `yes`, `yes`]),
+    row(`CompareRow.magicLinks`, [`yes`, `yes`, `yes`, `yes`, `no`, `no`]),
+    row(`CompareRow.social`, [`yes`, `yes`, `yes`, `yes`, `no`, `yes`], {
+      key: `CompareRow.socialNote`,
+      about: [SITE_NAME],
+    }),
+    row(`CompareRow.totp`, [`yes`, `no`, `yes`, `yes`, `no`, `no`]),
+    row(`CompareRow.passkeys`, [`yes`, `no`, `yes`, `yes`, `no`, `no`]),
+    row(`CompareRow.groups`, [`yes`, `no`, `yes`, `yes`, `partial`, `no`], {
+      key: `CompareRow.groupsNote`,
+      about: [`Next.js SaaS Starter`],
+    }),
+    row(`CompareRow.perMember`, [`yes`, `no`, `yes`, `yes`, `no`, `no`]),
+    row(`CompareRow.nonStripe`, [`no`, `yes`, `yes`, `yes`, `no`, `yes`]),
+    row(`CompareRow.admin`, [`yes`, `no`, `yes`, `yes`, `partial`, `yes`], {
+      key: `CompareRow.adminNote`,
+      about: [`Next.js SaaS Starter`],
+    }),
+    row(`CompareRow.i18n`, [`yes`, `no`, `yes`, `yes`, `no`, `no`], {
+      key: `CompareRow.i18nNote`,
+      about: [SITE_NAME],
+      values: { languages: languageList(language) },
+    }),
+    row(`CompareRow.jobs`, [`yes`, `no`, `yes`, `no`, `no`, `yes`]),
+    row(`CompareRow.uploads`, [`yes`, `no`, `yes`, `partial`, `no`, `yes`], {
+      key: `CompareRow.uploadsNote`,
+      about: [SITE_NAME, `Makerkit`],
+    }),
+    row(`CompareRow.blog`, [`yes`, `yes`, `yes`, `yes`, `no`, `yes`]),
+    row(`CompareRow.audit`, [`yes`, `no`, `no`, `no`, `yes`, `no`]),
+    row(`CompareRow.realtime`, [`yes`, `no`, `no`, `no`, `no`, `no`]),
+    row(`CompareRow.instant`, [`yes`, `no`, `no`, `no`, `no`, `no`], {
+      key: `CompareRow.instantNote`,
+    }),
+    row(`CompareRow.offline`, [`yes`, `no`, `no`, `no`, `no`, `no`], {
+      key: `CompareRow.offlineNote`,
+    }),
+    row(`CompareRow.ops`, [`yes`, `no`, `partial`, `partial`, `no`, `no`], {
+      key: `CompareRow.opsNote`,
+      about: [`Supastarter`, `Makerkit`],
+    }),
+  ]
+}
+
+/** The facts that are not a yes or a no, and when each alternative is the better pick. */
+export function alternatives(t: Translator<string>): readonly Alternative[] {
+  return [
+    {
+      id: `shipfast`,
+      name: `ShipFast`,
+      price: t.t(`CompareAlt.shipfastPrice`),
+      licence: t.t(`CompareAlt.shipfastLicence`),
+      stack: t.t(`CompareAlt.shipfastStack`),
+      hosting: t.t(`CompareAlt.shipfastHosting`),
+      pickWhen: t.t(`CompareAlt.shipfastPick`),
+      sources: [
+        { label: t.t(`CompareAlt.salesPage`), href: `https://shipfa.st/` },
+        { label: t.t(`CompareAlt.licencePage`), href: `https://shipfa.st/license` },
+        { label: t.t(`CompareAlt.docs`), href: `https://shipfa.st/docs` },
+      ],
+    },
+    {
+      id: `supastarter`,
+      name: `Supastarter`,
+      price: t.t(`CompareAlt.supastarterPrice`),
+      licence: t.t(`CompareAlt.supastarterLicence`),
+      stack: t.t(`CompareAlt.supastarterStack`),
+      hosting: t.t(`CompareAlt.supastarterHosting`),
+      pickWhen: t.t(`CompareAlt.supastarterPick`),
+      sources: [
+        { label: t.t(`CompareAlt.salesPage`), href: `https://supastarter.dev/` },
+        { label: t.t(`CompareAlt.licencePage`), href: `https://supastarter.dev/legal/license` },
+      ],
+    },
+    {
+      id: `makerkit`,
+      name: `Makerkit`,
+      price: t.t(`CompareAlt.makerkitPrice`),
+      licence: t.t(`CompareAlt.makerkitLicence`),
+      stack: t.t(`CompareAlt.makerkitStack`),
+      hosting: t.t(`CompareAlt.makerkitHosting`),
+      pickWhen: t.t(`CompareAlt.makerkitPick`),
+      sources: [
+        { label: t.t(`CompareAlt.pricing`), href: `https://makerkit.dev/pricing` },
+        {
+          label: t.t(`CompareAlt.docs`),
+          href: `https://makerkit.dev/docs/next-supabase-turbo/introduction`,
+        },
+      ],
+    },
+    {
+      id: `nextjs-saas-starter`,
+      name: `Next.js SaaS Starter`,
+      price: t.t(`CompareAlt.free`),
+      licence: `MIT`,
+      stack: t.t(`CompareAlt.nextStack`),
+      hosting: t.t(`CompareAlt.nextHosting`),
+      pickWhen: t.t(`CompareAlt.nextPick`),
+      sources: [{ label: `README`, href: `https://github.com/nextjs/saas-starter` }],
+    },
+    {
+      id: `open-saas`,
+      name: `Open SaaS`,
+      price: t.t(`CompareAlt.free`),
+      licence: `MIT`,
+      stack: t.t(`CompareAlt.openSaasStack`),
+      hosting: t.t(`CompareAlt.openSaasHosting`),
+      pickWhen: t.t(`CompareAlt.openSaasPick`),
+      sources: [
+        { label: `README`, href: `https://github.com/wasp-lang/open-saas` },
+        {
+          label: t.t(`CompareAlt.deployGuide`),
+          href: `https://docs.opensaas.sh/guides/deploying/`,
+        },
+      ],
+    },
+    {
+      id: `build-it-yourself`,
+      name: t.t(`CompareAlt.diy`),
+      price: t.t(`CompareAlt.diyPrice`),
+      licence: t.t(`CompareAlt.diyLicence`),
+      stack: t.t(`CompareAlt.diyChoice`),
+      hosting: t.t(`CompareAlt.diyChoice`),
+      pickWhen: t.t(`CompareAlt.diyPick`),
+      sources: [],
+    },
+  ]
+}
+
+/** One page of Seed against one alternative: `/compare/<slug>`. */
+export interface ComparePage {
+  /** The page's address and the id of the alternative's card in {@link alternatives}. Never renamed. */
+  slug: string
+  /** The alternative's column in {@link PRODUCTS}. */
+  product: Exclude<Product, typeof SITE_NAME>
+}
+
+/**
+ * The alternatives with a page of their own: each one with a column in the table. "Build it
+ * yourself" has none, as it has no values to set beside Seed's.
+ */
+export const COMPARE_PAGES: readonly ComparePage[] = [
+  { slug: `shipfast`, product: `ShipFast` },
+  { slug: `supastarter`, product: `Supastarter` },
+  { slug: `makerkit`, product: `Makerkit` },
+  { slug: `nextjs-saas-starter`, product: `Next.js SaaS Starter` },
+  { slug: `open-saas`, product: `Open SaaS` },
+]
+
+/** The page at `/compare/<slug>`, or `undefined` for an address that has none. */
+export function comparePage(slug: string): ComparePage | undefined {
+  return COMPARE_PAGES.find((page) => page.slug === slug)
+}
+
+/** The address of the page `slug` in `language`: `/compare/<slug>`, `/de/compare/<slug>`. */
+export function comparePath(slug: string, language: Language = DEFAULT_LANGUAGE): string {
+  return localePath(language, `/compare/${slug}`)
+}
+
+/** The page's title and description, as search results and social previews show them. */
+export function comparePageHead(
+  t: Translator<string>,
+  page: ComparePage,
+): { title: string; description: string } {
+  return {
+    title: t.t(`ComparePage.title`, { product: page.product }),
+    description: t.t(`ComparePage.description`, { product: page.product }),
+  }
+}
+
+/**
+ * The table of {@link rows} cut to two columns, Seed's and the page's product, each value taken
+ * from the full table. A row keeps its note when the note explains Seed, the page's product or the
+ * capability itself (no `about`); a note that explains only other products is left out, as the
+ * page shows no column it could explain.
+ */
+export function pageRows(site: Site, page: ComparePage): readonly ComparisonRow[] {
+  const column = PRODUCTS.indexOf(page.product)
+  return rows(site).map(({ about, ...row }) => ({
+    ...row,
+    values: [row.values[0], row.values[column]],
+    note: !about || about.includes(SITE_NAME) || about.includes(page.product)
+      ? row.note
+      : undefined,
+  }))
+}
+
+/** A link inside a sentence, in the page's link style. */
+export function link(href: string): (text: string) => JSX.Element {
+  return (text) => <a href={href} class="text-primary underline">{text}</a>
+}
+
+/**
+ * The hero of a comparison page: its title and lead, the author and the check date, the note on
+ * where to report a wrong row, and the demo and GitHub buttons.
+ */
+export function CompareHero(
+  { title, lead, demoHref }: { title: string; lead: string; demoHref: string },
+): JSX.Element {
+  const { t, rich } = useSite()
+  return (
+    <PageHero
+      class="site-glow"
+      eyebrow={t.t(`Compare.crumb`)}
+      title={title}
+      lead={lead}
+      author={SITE_AUTHOR}
+      updated={CHECKED_ON}
+      labels={{ updated: t.t(`Compare.checked`) }}
+      note={rich(`Compare.heroNote`, { issue: link(`${REPOSITORY_URL}/issues`) })}
+    >
+      <div class="mt-2 flex w-full flex-col gap-4 sm:w-auto sm:flex-row">
+        <Button
+          href={demoHref}
+          rel={TRY_REL}
+          size="lg"
+          data-e2e="compare-try-demo"
+          data-umami-event="try-demo"
+          data-umami-event-from="hero"
+        >
+          {t.t(TRY_ENTRY.label)}
+        </Button>
+        <Button
+          href={REPOSITORY_URL}
+          variant="outline"
+          size="lg"
+          data-umami-event="github"
+          data-umami-event-from="hero"
+        >
+          <IconGitHub class="size-5" aria-hidden="true" /> {t.t(`Compare.github`)}
+        </Button>
+      </div>
+    </PageHero>
+  )
+}
+
+/** The comparison table with the method, the fit and the legend every comparison page shows. */
+export function CompareTable(
+  { caption, products, rows }: {
+    caption: ComponentChildren
+    products: readonly string[]
+    rows: readonly ComparisonRow[]
+  },
+): JSX.Element {
+  const { t, language } = useSite()
+  const checkedOn = useCheckedOn()
+  return (
+    <ComparisonTable
+      caption={caption}
+      products={products}
+      rows={rows}
+      checkedOn={new Date(`${CHECKED_ON}T00:00:00Z`)}
+      locale={language === DEFAULT_LANGUAGE ? `en-GB` : language}
+      labels={{
+        // The table formats its own date in long form; the page's one form replaces it.
+        checkedOn: () => t.t(`Compare.checkedOn`, { date: checkedOn }),
+        yesMeaning: t.t(`Compare.yesMeaning`),
+        partialMeaning: t.t(`Compare.partialMeaning`),
+        noMeaning: t.t(`Compare.noMeaning`),
+      }}
+      method={t.t(`Compare.method`)}
+      fit={t.t(`Compare.fit`)}
+    />
+  )
+}

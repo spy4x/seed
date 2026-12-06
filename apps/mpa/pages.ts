@@ -1,6 +1,7 @@
 import { API_DOCS_HEAD, API_DOCS_PATH } from "./api-docs.ts"
 import { ADMIN_HEAD, ADMIN_UPDATED } from "./routes/[[lang]]/admin.tsx"
-import { CHECKED_ON, COMPARE_HEAD } from "./routes/[[lang]]/compare.tsx"
+import { COMPARE_HEAD } from "./routes/[[lang]]/compare.tsx"
+import { CHECKED_ON } from "./compare-data.tsx"
 import { CHECKLIST_HEAD, CHECKLIST_UPDATED } from "./routes/[[lang]]/saas-launch-checklist.tsx"
 import { CHECKLIST_PATH } from "./launch-checklist.ts"
 import { FEATURES_HEAD, FEATURES_UPDATED } from "./routes/[[lang]]/features.tsx"
