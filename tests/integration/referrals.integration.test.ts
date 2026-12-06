@@ -138,12 +138,13 @@ interface Fixture {
 }
 
 /**
- * The auth and provider routes as `index.ts` mounts them, with referrals on. `signUp` is
- * `SIGN_UP`; only `invite` joins an invitation's group at sign-up.
+ * The auth and provider routes as `index.ts` mounts them, with referrals on unless `referrals` is
+ * false. `signUp` is `SIGN_UP`; only `invite` joins an invitation's group at sign-up.
  */
 async function withFixture(
   body: (fixture: Fixture) => Promise<void>,
   signUp: SignUpMode = "open",
+  referrals = true,
 ): Promise<void> {
   await withSchema(async (sql) => {
     const signIn = createSignIn({
@@ -155,7 +156,7 @@ async function withFixture(
       totpIssuer: "example.test",
       signUp,
       invitationPlan: () => Promise.resolve({ maxMembers: null, memberRoles: true }),
-      referrals: true,
+      referrals,
       oauth: {
         providers: enabledOAuthProviders({
           google: { clientId: "test-client-id", clientSecret: "test-client-secret" },
@@ -355,6 +356,21 @@ Deno.test("a sign-up through each way records one pending referral on the accoun
       owners.map((owner) => ({ referrer: groupId, owner, status: ReferralStatus.Pending })),
     )
   })
+})
+
+Deno.test("with referrals off a sign-up through a link records nothing", async () => {
+  await withFixture(
+    async (fixture) => {
+      const { code } = await fixture.referrer()
+
+      const answer = await passwordSignUp(fixture, "eve@example.com", { referral: code })
+
+      expect(answer.status).toBe(200)
+      expect(await referralsOf(fixture.sql)).toEqual([])
+    },
+    "open",
+    false,
+  )
 })
 
 Deno.test("a code that names no live group records nothing and the sign-up answers the same", async () => {
