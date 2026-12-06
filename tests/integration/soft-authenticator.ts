@@ -64,10 +64,16 @@ export class SoftPasskey {
     }
   }
 
-  /** Answers `navigator.credentials.get()` for `options`. */
-  async get(options: PublicKeyCredentialRequestOptionsJSON): Promise<AuthenticationResponse> {
+  /**
+   * Answers `navigator.credentials.get()` for `options`, from `origin`: the page's by default, or
+   * another, as an Android app's WebView signs with the app's own (`android:apk-key-hash:…`).
+   */
+  async get(
+    options: PublicKeyCredentialRequestOptionsJSON,
+    origin = this.origin,
+  ): Promise<AuthenticationResponse> {
     const authData = await header(options.rpId!, FLAGS, 0)
-    const clientDataJSON = clientData("webauthn.get", options.challenge, this.origin)
+    const clientDataJSON = clientData("webauthn.get", options.challenge, origin)
     const hash = new Uint8Array(
       await crypto.subtle.digest("SHA-256", decodeBase64Url(clientDataJSON)),
     )

@@ -104,6 +104,9 @@ export class Config {
   /** The release this process was built from, for the operator area's System page. */
   build = { version: env.APP_VERSION || null, commit: env.APP_COMMIT || null }
 
+  /** The Android app that may use this site's passkeys (docs/android.md, "Passkeys"), or `null`. */
+  androidApp = env.android
+
   /** The file store's address, bucket and key (docs/files.md); `null` with `FILES=false`. */
   files = env.files
 
