@@ -643,6 +643,11 @@ export default {
     "other": "改变主意了？{count} 天内申请即可全额退款。",
   },
   "GroupBillingPanel.joinInstead": "想加入别人的群组？请向该群组的所有者索取邀请链接，无需付款。",
+  "ReferralLink.title": "邀请好友",
+  "ReferralLink.description": "分享你的链接。好友通过它注册并付款后，你们都能免费获得一个月。",
+  "ReferralLink.label": "你的推荐链接",
+  "ReferralLink.copy": "复制链接",
+  "ReferralLink.copied": "链接已复制",
   "HomeView.opening": "正在打开应用…",
   "GroupBillingView.trialStarted": {
     "other": "你的 {count} 天 {plan} 试用已开始",

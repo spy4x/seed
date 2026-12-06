@@ -29,6 +29,11 @@ function kept(): KeyValueStore {
   return storage ?? browserReferrals
 }
 
+/** The referral link of `code` on the app at `origin`, which `/r/:code` answers. */
+export function referralLink(origin: string, code: string): string {
+  return `${origin}/r/${code}`
+}
+
 /** Keeps `code` with the time it came, replacing any earlier one. A code that is no UUID is not kept. */
 export function keepReferral(code: string, now = Date.now(), store = kept()): void {
   if (isUuid(code)) store.setItem(KEY, JSON.stringify({ code, at: now }))

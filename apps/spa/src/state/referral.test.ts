@@ -1,7 +1,13 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
-import { forgetReferral, keepReferral, REFERRAL_DAYS, referralField } from "./referral.ts"
+import {
+  forgetReferral,
+  keepReferral,
+  REFERRAL_DAYS,
+  referralField,
+  referralLink,
+} from "./referral.ts"
 
 const CODE = `0190a6f2-7c3e-7d1a-9b2c-4e5f6a7b8c9d`
 const DAY = 24 * 60 * 60 * 1000
@@ -66,6 +72,12 @@ describe("referralField", () => {
       expect(referralField(NOW, store), value).toEqual({})
       expect(store.items.size, value).toBe(0)
     }
+  })
+})
+
+describe("referralLink", () => {
+  it("is the app's own address of the code's page", () => {
+    expect(referralLink(`https://app.example.com`, CODE)).toBe(`https://app.example.com/r/${CODE}`)
   })
 })
 

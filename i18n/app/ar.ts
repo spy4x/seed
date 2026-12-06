@@ -944,6 +944,12 @@ export default {
   },
   "GroupBillingPanel.joinInstead":
     "تريد الانضمام إلى مجموعة شخص آخر؟ اطلب من مالكها رابط دعوة بدلًا من الدفع.",
+  "ReferralLink.title": "ادعُ صديقًا",
+  "ReferralLink.description":
+    "شارك رابطك. عندما يسجّل صديق من خلاله ويدفع، يحصل كلاكما على شهر مجاني.",
+  "ReferralLink.label": "رابط الإحالة الخاص بك",
+  "ReferralLink.copy": "نسخ الرابط",
+  "ReferralLink.copied": "تم نسخ الرابط",
   "HomeView.opening": "جارٍ فتح التطبيق…",
   "GroupBillingView.trialStarted": {
     "zero": "بدأت فترتك التجريبية لخطة {plan}",

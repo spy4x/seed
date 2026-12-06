@@ -741,6 +741,12 @@ export default {
   },
   "GroupBillingPanel.joinInstead":
     "Joining someone else's group? Ask its owner for an invitation link instead of paying.",
+  "ReferralLink.title": "Invite a friend",
+  "ReferralLink.description":
+    "Share your link. When a friend signs up through it and pays, you both get a month free.",
+  "ReferralLink.label": "Your referral link",
+  "ReferralLink.copy": "Copy link",
+  "ReferralLink.copied": "Link copied",
   "HomeView.opening": "Opening the app…",
   "GroupBillingView.trialStarted": {
     "one": "Your {count}-day {plan} trial has started",
