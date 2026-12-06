@@ -82,7 +82,7 @@ function Entry(
   const { id, name, site, domain, demo, code, shot, text } = product
   return (
     <Band labelledBy={id} tone={tone}>
-      <div class={shot ? `grid gap-10 lg:grid-cols-2 lg:items-center` : `max-w-2xl`}>
+      <div class={shot ? `grid gap-12 lg:grid-cols-2 lg:items-center` : `max-w-2xl`}>
         <div class="flex flex-col gap-4">
           <h2
             id={id}
