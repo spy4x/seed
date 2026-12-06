@@ -27,17 +27,26 @@ export function planClockOf(setup: Pick<BillingSetup, "graceDays">): PlanClock {
 
 /**
  * The settings the billing handlers take from the setup: the {@link PlanClock}, whether a trial
- * asks for a card and whether checkout takes a promotion code. The API's wiring spreads this, so a
- * setting the setup reads reaches the handlers.
+ * asks for a card, whether checkout takes a promotion code and whether groups get referral links.
+ * The API's wiring spreads this, so a setting the setup reads reaches the handlers.
  */
 export function billingSettingsOf(
-  setup: Pick<BillingSetup, "graceDays" | "trialRequiresCard" | "promotionCodes">,
-): Pick<BillingHandlerDependencies, "graceDays" | "now" | "trialRequiresCard" | "promotionCodes"> {
+  setup: Pick<BillingSetup, "graceDays" | "trialRequiresCard" | "promotionCodes" | "referrals">,
+): Pick<
+  BillingHandlerDependencies,
+  "graceDays" | "now" | "trialRequiresCard" | "promotionCodes" | "referrals"
+> {
   return {
     ...planClockOf(setup),
     trialRequiresCard: setup.trialRequiresCard,
     promotionCodes: setup.promotionCodes,
+    referrals: setup.referrals,
   }
+}
+
+/** Whether sign-in records a sign-up through a referral link: only while billing is on too. */
+export function referralsOn(setup: Pick<BillingSetup, "provider" | "referrals">): boolean {
+  return setup.provider !== null && setup.referrals
 }
 
 /** The plan a group is on at this moment, its gift included, for the command bus's plan check. */

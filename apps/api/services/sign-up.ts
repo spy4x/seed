@@ -117,6 +117,7 @@ export interface SignUpOperations {
    * Where sign-up is by invitation, the new account accepts `invitation` in the transaction that
    * makes it, which uses it up and joins its group; when it no longer admits the address (used up
    * or revoked meanwhile), nothing is made, the sign-up ends and this throws `SignUpClosedError`.
+   * A `referral` code records the new first group as referred, as `createProfile` says.
    *
    * @param firstGroupId The id of the person's first group. Defaults to a random UUID.
    */
@@ -124,6 +125,7 @@ export interface SignUpOperations {
     c: Context,
     code: string,
     invitation?: string | null,
+    referral?: string | null,
     firstGroupId?: string,
   ): Promise<SignUpCompletion>
 }
@@ -345,7 +347,7 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
       else deleteCookie(c, PASSWORD_SIGN_UP_COOKIE, signUpCookieOptions)
     },
 
-    async completeSignUp(c, code, invitation = null, firstGroupId = uuidV7()) {
+    async completeSignUp(c, code, invitation = null, referral = null, firstGroupId = uuidV7()) {
       const now = new Date()
       const id = await signUpIdOf(c)
       const request = id === null ? null : await db.signUpRequest.find(id, now)
@@ -386,7 +388,14 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
             keyId: signedUp.key.id,
             secondFactor: SecondFactorStatus.NotRequired,
           }, deviceOf(c))
-          const user = await createProfile(c, tx, signedUp.user.id, request.email, firstGroupId)
+          const user = await createProfile(
+            c,
+            tx,
+            signedUp.user.id,
+            request.email,
+            firstGroupId,
+            referral,
+          )
           await joinInvitedGroup(tx, invitation, user.id)
           await tx.signUpRequest.remove(request.id)
           return { user, ...started }

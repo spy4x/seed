@@ -95,6 +95,7 @@ describe("isMembersOnlyPath", () => {
       "/subscribe",
       "/subscribe/confirm",
       "/unsubscribe",
+      "/r/:code",
       "/",
     ])
   })

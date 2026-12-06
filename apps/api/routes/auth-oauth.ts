@@ -12,6 +12,7 @@ import {
   signInMethodProofSchema,
   signUpInvitationSchema,
 } from "@domain/identity"
+import { referralCodeFrom } from "@domain/billing"
 import { validate } from "@spy4x/validation"
 import { readApiJson } from "@api/services/json-body.ts"
 import type { AppAuthState, SignIn } from "@api/services/sign-in.ts"
@@ -225,7 +226,8 @@ export function createOAuthRoute(
       mutationGuards.anonymous,
       rateLimits.strictByIp,
       async (c) => {
-        // The body is optional: `{ invitation }`, which matters where sign-up is by invitation.
+        // The body is optional: `{ invitation, referral }`; the invitation matters where sign-up
+        // is by invitation.
         // A browser's POST without a body still sends `Content-Length: 0`.
         const empty = c.req.raw.body === null || c.req.header(`content-length`) === `0`
         const body = empty ? {} : await readApiJson(c)
@@ -239,6 +241,7 @@ export function createOAuthRoute(
             c,
             c.get("auth"),
             validationResult.data.invitation ?? null,
+            referralCodeFrom(validationResult.data.referral),
           )
         } catch (error) {
           if (error instanceof SignUpClosedError) return signUpClosed(c)

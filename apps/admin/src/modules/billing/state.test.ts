@@ -33,6 +33,7 @@ function detail(updatedAt: string, overrides: Partial<AdminBillingDetail[`custom
     operatorIsMember: false,
     graceDays: 7,
     gift: null,
+    referrals: { referredBy: null, referrals: [] },
   } satisfies AdminBillingDetail
 }
 

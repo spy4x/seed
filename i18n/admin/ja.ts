@@ -347,6 +347,13 @@ export default {
   "AdminBillingCustomer.notRecorded": "記録なし",
   "AdminBillingCustomer.ownerEmail": "オーナーのメールアドレス",
   "AdminBillingCustomer.group": "グループ",
+  "AdminReferrals.title": "紹介",
+  "AdminReferrals.referredBy": "紹介元",
+  "AdminReferrals.empty": "紹介はまだありません。",
+  "AdminReferrals.pending": "保留中",
+  "AdminReferrals.rewarded": "特典付与済み",
+  "AdminReferrals.refused": "却下",
+  "AdminReferrals.revoked": "取り消し",
   "AdminBillingCustomer.history": "請求履歴",
   "AdminBillingCustomer.nothingRecorded": "記録はありません。",
   "AdminBillingCustomer.historyNote":

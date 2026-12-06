@@ -1755,3 +1755,30 @@ CREATE TABLE billing_gifts (
 
 -- At most one gift per group that is not ended.
 CREATE UNIQUE INDEX idx_billing_gifts_open ON billing_gifts (group_id) WHERE ended_at IS NULL;
+
+-- A group's referral link, `/r/<code>` on the web app, made the first time someone who manages the
+-- group's billing opens its Billing tab. The code only says which group a sign-up came through.
+-- See migration 2026_12_24_0001_referrals.sql.
+CREATE TABLE referral_links (
+    group_id UUID PRIMARY KEY REFERENCES groups(id) ON DELETE CASCADE,
+    code UUID NOT NULL UNIQUE,
+    created_at TIMESTAMPTZ NOT NULL
+);
+
+-- A sign-up through a referral link: the new account's first group (`referred_group_id`) was
+-- referred by the link's group, at most once. `status` is `ReferralStatus` in libs/domain/billing:
+-- 1 = pending, 2 = rewarded, 3 = refused, 4 = revoked. See migration
+-- 2026_12_24_0001_referrals.sql.
+CREATE TABLE referrals (
+    id UUID PRIMARY KEY,
+    referrer_group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    referred_group_id UUID NOT NULL UNIQUE REFERENCES groups(id) ON DELETE CASCADE,
+    status SMALLINT NOT NULL,
+    status_reason TEXT,
+    created_at TIMESTAMPTZ NOT NULL,
+    CONSTRAINT referrals_not_self_check CHECK (referrer_group_id <> referred_group_id),
+    CONSTRAINT referrals_status_check CHECK (status IN (1, 2, 3, 4))
+);
+
+-- The admin app lists a group's referrals by date.
+CREATE INDEX idx_referrals_referrer ON referrals (referrer_group_id, created_at);

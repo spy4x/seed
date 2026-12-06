@@ -514,6 +514,7 @@ Deno.test("billing events against Postgres", async (t) => {
           graceDays: 7,
           trialRequiresCard: true,
           promotionCodes: false,
+          referrals: false,
           now: () => T0,
         })
 

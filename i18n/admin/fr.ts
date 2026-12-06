@@ -362,6 +362,13 @@ export default {
   "AdminBillingCustomer.notRecorded": "Non enregistré",
   "AdminBillingCustomer.ownerEmail": "Adresse e-mail du propriétaire",
   "AdminBillingCustomer.group": "Groupe",
+  "AdminReferrals.title": "Parrainages",
+  "AdminReferrals.referredBy": "Parrainé par",
+  "AdminReferrals.empty": "Aucun parrainage pour l’instant.",
+  "AdminReferrals.pending": "En attente",
+  "AdminReferrals.rewarded": "Récompensé",
+  "AdminReferrals.refused": "Refusé",
+  "AdminReferrals.revoked": "Révoqué",
   "AdminBillingCustomer.history": "Historique de facturation",
   "AdminBillingCustomer.nothingRecorded": "Rien d’enregistré.",
   "AdminBillingCustomer.historyNote":

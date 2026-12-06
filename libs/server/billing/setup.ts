@@ -59,6 +59,8 @@ export interface BillingSetup {
   trialRequiresCard: boolean
   /** Whether checkout takes a promotion code (`BILLING_PROMOTION_CODES`, default false). */
   promotionCodes: boolean
+  /** Whether groups get referral links (`BILLING_REFERRALS`, default false). */
+  referrals: boolean
 }
 
 /** What a process asks of {@link readBillingSetup}. */
@@ -97,7 +99,7 @@ export const MAX_GRACE_DAYS = 90
  * Reads `BILLING_PROVIDER` (`stripe`, `fake` or `off`) and builds the provider,
  * `BILLING_GRACE_DAYS`, a whole number of days from 0 to {@link MAX_GRACE_DAYS} (unset:
  * {@link DEFAULT_GRACE_DAYS}), `BILLING_TRIAL_REQUIRES_CARD`, `true` or `false` (unset: true), and
- * `BILLING_PROMOTION_CODES`, `true` or `false` (unset: false).
+ * `BILLING_PROMOTION_CODES` and `BILLING_REFERRALS`, each `true` or `false` (unset: false).
  *
  * - Unset, it is `fake` in development and `off` in production, so a deployment with no billing
  *   keys starts and keeps every group on the free plan.
@@ -114,7 +116,11 @@ export function readBillingSetup(
 ): BillingSetup {
   const graceDays = readGraceDays(env.get("BILLING_GRACE_DAYS"))
   const trialRequiresCard = readTrialRequiresCard(env.get("BILLING_TRIAL_REQUIRES_CARD"))
-  const promotionCodes = readPromotionCodes(env.get("BILLING_PROMOTION_CODES"))
+  const promotionCodes = readOffByDefault(
+    `BILLING_PROMOTION_CODES`,
+    env.get("BILLING_PROMOTION_CODES"),
+  )
+  const referrals = readOffByDefault(`BILLING_REFERRALS`, env.get("BILLING_REFERRALS"))
   const chosen = env.get("BILLING_PROVIDER") ?? (appEnv === "dev" ? "fake" : "off")
   switch (chosen) {
     case "off":
@@ -125,6 +131,7 @@ export function readBillingSetup(
         graceDays,
         trialRequiresCard,
         promotionCodes,
+        referrals,
       }
     case "fake":
       if (appEnv !== "dev") {
@@ -144,6 +151,7 @@ export function readBillingSetup(
         graceDays,
         trialRequiresCard,
         promotionCodes,
+        referrals,
       }
     case "stripe": {
       const yearly = sellsYearly(options.plans ?? PAID_PLANS)
@@ -183,6 +191,7 @@ export function readBillingSetup(
         graceDays,
         trialRequiresCard,
         promotionCodes,
+        referrals,
       }
     }
     default:
@@ -206,10 +215,11 @@ function readTrialRequiresCard(value: string | undefined): boolean {
   throw new BillingConfigError("BILLING_TRIAL_REQUIRES_CARD must be true or false")
 }
 
-function readPromotionCodes(value: string | undefined): boolean {
+/** Reads a `true` or `false` setting that is off when unset, and stops start-up on anything else. */
+function readOffByDefault(name: string, value: string | undefined): boolean {
   if (value === undefined || value === "false") return false
   if (value === "true") return true
-  throw new BillingConfigError("BILLING_PROMOTION_CODES must be true or false")
+  throw new BillingConfigError(`${name} must be true or false`)
 }
 
 function readGraceDays(value: string | undefined): number {

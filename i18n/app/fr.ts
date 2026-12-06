@@ -838,6 +838,12 @@ export default {
   },
   "GroupBillingPanel.joinInstead":
     "Vous voulez rejoindre le groupe de quelqu’un d’autre ? Demandez à son propriétaire un lien d’invitation au lieu de payer.",
+  "ReferralLink.title": "Inviter un ami",
+  "ReferralLink.description":
+    "Partagez votre lien. Quand un ami s’inscrit avec ce lien et paie, vous obtenez tous les deux un mois offert.",
+  "ReferralLink.label": "Votre lien de parrainage",
+  "ReferralLink.copy": "Copier le lien",
+  "ReferralLink.copied": "Lien copié",
   "HomeView.opening": "Ouverture de l’app…",
   "GroupBillingView.trialStarted": {
     "one": "Votre essai {plan} de {count} jour a commencé",

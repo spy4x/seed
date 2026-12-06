@@ -17,6 +17,7 @@
     "jsr:@spy4x/integrations@^1.137.0": "1.137.0",
     "jsr:@spy4x/net@1.137.0": "1.137.0",
     "jsr:@spy4x/net@^1.137.0": "1.137.0",
+    "jsr:@spy4x/platform@*": "1.137.0",
     "jsr:@spy4x/platform@1.137.0": "1.137.0",
     "jsr:@spy4x/platform@^1.126.0": "1.137.0",
     "jsr:@spy4x/platform@^1.137.0": "1.137.0",

@@ -365,6 +365,13 @@ export default {
   "AdminBillingCustomer.notRecorded": "Нет данных",
   "AdminBillingCustomer.ownerEmail": "E-mail владельца",
   "AdminBillingCustomer.group": "Группа",
+  "AdminReferrals.title": "Рефералы",
+  "AdminReferrals.referredBy": "Пригласила группа",
+  "AdminReferrals.empty": "Рефералов пока нет.",
+  "AdminReferrals.pending": "Ожидает",
+  "AdminReferrals.rewarded": "Награждён",
+  "AdminReferrals.refused": "Отклонён",
+  "AdminReferrals.revoked": "Отозван",
   "AdminBillingCustomer.history": "История оплаты",
   "AdminBillingCustomer.nothingRecorded": "Записей нет.",
   "AdminBillingCustomer.historyNote":

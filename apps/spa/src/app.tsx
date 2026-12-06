@@ -18,6 +18,7 @@ import { canSignOut, sessionState, signOutChosen } from "./state/session.ts"
 import { isGuest } from "@domain/identity"
 import { bootstrapSession, settleOwedSignOut } from "./state/auth.ts"
 import { rememberSignIn } from "./state/last-sign-in.ts"
+import { forgetReferral, keepReferral } from "./state/referral.ts"
 import { groupsStore } from "./state/groups.ts"
 import { notesStore } from "./state/notes.ts"
 import { tagsStore } from "./state/tags.ts"
@@ -133,6 +134,16 @@ function BenchmarkPage() {
 }
 
 /**
+ * A referral link (`/r/<code>`). A signed-out visitor's code is kept for the sign-up it opens; a
+ * signed-in person goes home with nothing kept, since a referral counts only for a new account.
+ */
+function ReferralPage({ code }: { code: string }) {
+  if (sessionState.value.user) return <Redirect to={homePath(notesOn())} replace />
+  keepReferral(code)
+  return <Redirect to={SCREEN_PATHS.signUp} replace />
+}
+
+/**
  * What each route of the table draws. The type asks for every route of `SPA_ROUTES` and no other,
  * so a page cannot be routed without saying who may open it.
  */
@@ -169,6 +180,7 @@ const PAGES: {
   ),
   "/groups/:groupId/:tab?": (params) => <GroupPage groupId={params.groupId} tab={params.tab} />,
   "/invite/:token": (params) => <InvitationView key={params.token} token={params.token} />,
+  "/r/:code": (params) => <ReferralPage code={params.code} />,
   "/notifications": () => <NotificationsView />,
   "/overview": () => <OverviewRedirect />,
   "/overview/:groupId": (params) => <OverviewView key={params.groupId} groupId={params.groupId} />,
@@ -321,6 +333,8 @@ export function App() {
     if (user && !isMfaRequired) {
       signOutChosen.value = false
       rememberUser(user)
+      // Signed up or signed in: a kept referral code was sent, or no longer counts.
+      forgetReferral()
     } else if (isReady && !user) void wipeSignedOut()
   }, [sessionState.value.user, sessionState.value.isReady, sessionState.value.isMfaRequired])
 

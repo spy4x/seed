@@ -5,7 +5,7 @@
  * @module
  */
 import { createKvOAuthFlowStore } from "@spy4x/server/auth/oauth"
-import { createInvitationPlanOf } from "../features/billing/config.ts"
+import { createInvitationPlanOf, referralsOn } from "../features/billing/config.ts"
 import { billingSetup } from "./billing.ts"
 import { kv } from "./cache.ts"
 import { config } from "./config.ts"
@@ -24,6 +24,7 @@ export const signIn = createSignIn({
   guests: config.guestMode,
   signUp: config.signUp,
   invitationPlan: createInvitationPlanOf(db.billing, billingSetup),
+  referrals: referralsOn(billingSetup),
   oauth: {
     providers: enabledOAuthProviders(config.oauth),
     origin: config.webAppUrl,

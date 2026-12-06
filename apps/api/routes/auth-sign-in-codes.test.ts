@@ -205,6 +205,31 @@ describe("auth routes sign in and sign up by e-mailed code (#391, #752)", () => 
     expect(await switched.json()).toEqual({ guestTaken: true })
   })
 
+  it("hands the code's sign-in a referral code, and ignores a malformed one instead of refusing", async () => {
+    const valid = "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
+    const referrals: unknown[] = []
+    const { app } = buildApp(null, {
+      signIn: {
+        completeSignInCode: (_c, _code, _invitation, referral) => {
+          referrals.push(referral)
+          return Promise.resolve({ outcome: SignInCodeOutcome.Unconfirmed })
+        },
+      },
+    })
+    const statuses = []
+    for (const referral of [valid, "not-a-code", "", "x".repeat(65), undefined]) {
+      const response = await send(
+        app,
+        { ...redeem, body: { code: "abcd1234", referral } },
+        sameOriginWithoutCookieHeaders,
+      )
+      statuses.push(response.status)
+    }
+
+    expect(referrals).toEqual([valid, null, null, null, null])
+    expect(statuses).toEqual([409, 409, 409, 409, 409])
+  })
+
   it("tells the mailbox's holder that an unconfirmed account uses the address", async () => {
     const { app } = buildApp(null, {
       signIn: {

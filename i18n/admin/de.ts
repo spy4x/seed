@@ -355,6 +355,13 @@ export default {
   "AdminBillingCustomer.notRecorded": "Nicht erfasst",
   "AdminBillingCustomer.ownerEmail": "E-Mail-Adresse des Inhabers",
   "AdminBillingCustomer.group": "Gruppe",
+  "AdminReferrals.title": "Empfehlungen",
+  "AdminReferrals.referredBy": "Empfohlen von",
+  "AdminReferrals.empty": "Noch keine Empfehlungen.",
+  "AdminReferrals.pending": "Ausstehend",
+  "AdminReferrals.rewarded": "Belohnt",
+  "AdminReferrals.refused": "Abgelehnt",
+  "AdminReferrals.revoked": "Widerrufen",
   "AdminBillingCustomer.history": "Abrechnungsverlauf",
   "AdminBillingCustomer.nothingRecorded": "Noch keine Einträge.",
   "AdminBillingCustomer.historyNote":

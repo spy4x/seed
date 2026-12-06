@@ -252,6 +252,8 @@ export interface OAuthInternals {
     invitation: string | null | undefined,
     userId: number,
   ): Promise<void>
+  /** Records `firstGroupId` as referred by the link `referral` names, when referrals are on. */
+  recordReferral(tx: AppDbBase, referral: string | null, firstGroupId: string): Promise<void>
   /** A guest's provider link keeps the account, or, when that provider account is taken, offers to switch. */
   guests?: GuestKeeper
 }
@@ -303,7 +305,8 @@ export interface OAuthOperations {
    * clears the sign-up cookie. `null` when nothing waits, or the token is used or expired. The
    * session the browser had before (`current`) ends: the device is the new account's now. Where
    * sign-up is by invitation, `invitation` must admit the provider's verified address, else it
-   * throws `SignUpClosedError` and nothing is created; the held profile is spent either way.
+   * throws `SignUpClosedError` and nothing is created; the held profile is spent either way. A
+   * `referral` code records the new first group as referred.
    *
    * @param firstGroupId The id of the person's first group. Defaults to a new UUID.
    */
@@ -311,6 +314,7 @@ export interface OAuthOperations {
     c: Context,
     current: AppAuthState | null,
     invitation?: string | null,
+    referral?: string | null,
     firstGroupId?: string,
   ): Promise<SignedIn | null>
   /**
@@ -744,7 +748,7 @@ export function createOAuthOperations(
       }
     },
 
-    async confirmSignUp(c, current, invitation = null, firstGroupId = uuidV7()) {
+    async confirmSignUp(c, current, invitation = null, referral = null, firstGroupId = uuidV7()) {
       const waiting = await readSignUp(c)
       deleteCookie(c, SIGN_UP_COOKIE, cookieOptions)
       if (!waiting) return null
@@ -768,6 +772,7 @@ export function createOAuthOperations(
               lastLoginAt: new Date(),
             })
             await tx.group.createFirst({ id: firstGroupId, name: "Personal" }, user.id)
+            await own.recordReferral(tx, referral, firstGroupId)
             // Here, not before, so a confirm that signs an existing user in is never refused;
             // throwing undoes the auth user and key the package just wrote. The key keeps only an
             // address the provider verified, so no other can match an address-bound invitation.

@@ -370,6 +370,13 @@ export default {
   "AdminBillingCustomer.notRecorded": "غير مسجَّل",
   "AdminBillingCustomer.ownerEmail": "بريد المالك الإلكتروني",
   "AdminBillingCustomer.group": "المجموعة",
+  "AdminReferrals.title": "الإحالات",
+  "AdminReferrals.referredBy": "أحالتها",
+  "AdminReferrals.empty": "لا توجد إحالات بعد.",
+  "AdminReferrals.pending": "قيد الانتظار",
+  "AdminReferrals.rewarded": "مُكافأة",
+  "AdminReferrals.refused": "مرفوضة",
+  "AdminReferrals.revoked": "ملغاة",
   "AdminBillingCustomer.history": "سجل الفوترة",
   "AdminBillingCustomer.nothingRecorded": "لم يُسجَّل شيء.",
   "AdminBillingCustomer.historyNote":

@@ -1437,6 +1437,11 @@ ProviderProof.needed	0356907757c84d7d
 ProviderProof.passkey	a69520b2093a4e84
 ProviderProof.passkeyAgain	da73824fb7be351c
 ProviderProof.providerAgain	4a8a249dfcda6e7b
+ReferralLink.copied	d12860c21e78baa5
+ReferralLink.copy	dbf362d4f210c780
+ReferralLink.description	4820669fcad088d5
+ReferralLink.label	ff34a6127f9902e2
+ReferralLink.title	1efe5a1a01e29ccb
 Search.account	7e1b0d5641f2640c
 Search.benchmarkDetail	65e9dd29b595b64b
 Search.changePicture	57fb7654cf37637d

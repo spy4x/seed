@@ -43,6 +43,7 @@ describe("billing configuration", () => {
       graceDays: DEFAULT_GRACE_DAYS,
       trialRequiresCard: true,
       promotionCodes: false,
+      referrals: false,
     })
   })
 
@@ -201,6 +202,28 @@ describe("billing configuration", () => {
 
       expect(() => readBillingSetup(env, "prod", API)).toThrow(
         new BillingConfigError("BILLING_PROMOTION_CODES must be true or false"),
+      )
+    }
+  })
+
+  it("reads whether referral links are on, no when unset or blank", () => {
+    const referrals = (value?: string) =>
+      readBillingSetup(
+        createEnvReader(value === undefined ? {} : { BILLING_REFERRALS: value }),
+        "dev",
+        API,
+      ).referrals
+
+    expect([referrals(), referrals(""), referrals("false"), referrals("true")])
+      .toEqual([false, false, false, true])
+  })
+
+  it("stops start-up on a referral setting that is not true or false", () => {
+    for (const value of ["yes", "1", "TRUE", " true"]) {
+      const env = createEnvReader({ BILLING_REFERRALS: value })
+
+      expect(() => readBillingSetup(env, "prod", API)).toThrow(
+        new BillingConfigError("BILLING_REFERRALS must be true or false"),
       )
     }
   })

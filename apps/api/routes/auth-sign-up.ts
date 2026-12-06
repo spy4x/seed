@@ -19,6 +19,7 @@ import {
   type SignUpGuestTakenResponse,
   type WaitingPasswordSignUpResponse,
 } from "@domain/identity"
+import { referralCodeFrom } from "@domain/billing"
 import { EMAIL_CODE_REFUSED, signInAnswer, signOutEmitter, tooMany } from "./auth-answers.ts"
 
 /**
@@ -91,8 +92,8 @@ export function createSignUpRoutes(
         if (validationResult.error) {
           return validationResponse(c, validationResult.error.details)
         }
-        const { code, invitation = null } = validationResult.data
-        const result = await signIn.completeSignUp(c, code, invitation)
+        const { code, invitation = null, referral } = validationResult.data
+        const result = await signIn.completeSignUp(c, code, invitation, referralCodeFrom(referral))
         switch (result.outcome) {
           case SignUpOutcome.GuestKept:
             // Every guest session ended with the keep: their sockets close.
