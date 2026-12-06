@@ -23,7 +23,7 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [Give operators access](operator-access.md): the first administrator, roles, and opening
   Grafana.
 - [Run several projects on one server](several-projects.md): products that share one server and
-  one Traefik.
+  one Traefik, which services they share and which each keeps.
 - [Publish a release](releases.md): a version tag publishes the images to Docker Hub.
 - [Backups](backups.md): turn on the daily backup, and rehearse it.
 - [Restore from a backup](restore.md): bring back the database, the files and the push keys.
