@@ -11,6 +11,7 @@ import {
   type StoredSubscription,
 } from "./+lib.ts"
 import type { AdminBillingGift } from "./gift.ts"
+import type { AdminReferrals } from "./referral.ts"
 import { ADMIN_BILLING_NOTE_MAX_LENGTH, adminBillingIdempotencyKey } from "./admin-fields.ts"
 
 export { ADMIN_BILLING_NOTE_MAX_LENGTH, adminBillingIdempotencyKey }
@@ -253,6 +254,7 @@ export interface AdminBillingDetail {
   graceDays: number
   /** The group's active gift of a paid plan, or `null`. */
   gift: AdminBillingGift | null
+  referrals: AdminReferrals
 }
 
 /** The last payment as the provider reports it when the page opens. */

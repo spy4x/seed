@@ -40,6 +40,7 @@ import {
 } from "@domain/billing"
 import { UserRole } from "@domain/identity"
 import { ADMIN_GROUP_PATHS, adminGroupPersonName } from "./admin-groups-list.tsx"
+import { AdminReferralsSection } from "./admin-referrals.tsx"
 import {
   ADMIN_BILLING_PATHS,
   billingDate,
@@ -401,6 +402,7 @@ export function AdminBillingCustomerScreen(props: AdminBillingCustomerScreenProp
           )}
         </p>
       </section>
+      <AdminReferralsSection referrals={detail.referrals} navigate={navigate} />
 
       {props.dialog && <ActionDialog {...props} dialog={props.dialog} detail={detail} />}
     </Stack>

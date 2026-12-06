@@ -21,6 +21,7 @@ import {
   adminBillingRefundSchema,
   adminBillingTimeSchema,
   adminBillingUndoSchema,
+  type AdminReferrals,
   BILLING_AUDIT_EVENTS,
   type BillingAuditFacts,
   billingAuditIdentifier,
@@ -52,6 +53,7 @@ import {
   giveBillingGift,
   readBillingGift,
 } from "@server/billing/billing-gifts.ts"
+import { readAdminReferrals } from "@server/billing/referrals.ts"
 import { readFeatureJson } from "@api/services/json-body.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule, AdminModuleContext } from "./module.ts"
@@ -105,6 +107,7 @@ export interface AdminBillingStore {
   release(idempotencyKey: string): Promise<void>
   audit(idempotencyKey: string, row: AdminBillingAuditRow): Promise<boolean>
   gift(groupId: string, now: Date): Promise<AdminBillingGift | null>
+  referrals(groupId: string): Promise<AdminReferrals>
   give(gift: GiveBillingGift): Promise<BillingGiftOutcome>
   endGift(end: EndBillingGift): Promise<BillingGiftOutcome>
 }
@@ -128,6 +131,7 @@ export function createAdminBillingStore(sql: postgres.Sql): AdminBillingStore {
     release: (idempotencyKey) => releaseAdminBillingAction(sql, idempotencyKey),
     audit: (idempotencyKey, row) => auditAdminBillingAction(sql, idempotencyKey, row),
     gift: (groupId, now) => readBillingGift(sql, groupId, now),
+    referrals: (groupId) => readAdminReferrals(sql, groupId),
     give: (gift) => giveBillingGift(sql, gift),
     endGift: (end) => endBillingGift(sql, end),
   }
@@ -218,6 +222,7 @@ export function createAdminBillingRoutes(
       operatorIsMember: await store.isOwnerOrMember(record.customer.groupId, userId),
       graceDays: settings.graceDays,
       gift: await store.gift(record.customer.groupId, now()),
+      referrals: await store.referrals(record.customer.groupId),
     }
   }
 

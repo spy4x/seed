@@ -1544,6 +1544,13 @@ AdminPreferences.timeZone	b9fe1464783e1c0d
 AdminPreferences.title	4f9555cd54eade38
 AdminPreferences.zoneNow	b0286af0cc38bdfa
 AdminPreferences.zoneSignedUp	02823cafa830bcf6
+AdminReferrals.empty	5d3635035bb22fff
+AdminReferrals.pending	331551b0de4157c9
+AdminReferrals.referredBy	cec31b96e7b9f745
+AdminReferrals.refused	66b873543aebf01b
+AdminReferrals.revoked	f6f738d043929f59
+AdminReferrals.rewarded	2620b6a37f1adaa7
+AdminReferrals.title	76ffc344c6ae80b5
 AdminSearch.find	97de19ef66ae136c
 AdminSearch.findGroup	db9bb44e7f27025a
 AdminSearch.findUser	432bb2d5a8396821

@@ -7,10 +7,12 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   type AdminBillingCustomer,
   type AdminBillingGift,
+  type AdminReferrals,
   BILLING_AUDIT_EVENTS,
   BillingPeriod,
   BillingStatus,
   PRO_PLAN_ID,
+  ReferralStatus,
 } from "@domain/billing"
 import { UserRole } from "@domain/identity"
 import {
@@ -104,6 +106,7 @@ interface Setup {
   stored?: AdminBillingRecord
   gift?: AdminBillingGift
   giftOutcome?: BillingGiftOutcome
+  referrals?: AdminReferrals
 }
 
 function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth"]) {
@@ -134,6 +137,12 @@ function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth"]) {
     release: (key) => (calls.push([`release`, key]), Promise.resolve()),
     audit: (_key, row) => (audits.push(row), Promise.resolve(true)),
     gift: () => Promise.resolve(setup.gift ?? null),
+    referrals: (groupId) =>
+      Promise.resolve(
+        groupId === GROUP && setup.referrals
+          ? setup.referrals
+          : { referredBy: null, referrals: [] },
+      ),
     give: (gift) => (
       calls.push([`give`, gift]), Promise.resolve(setup.giftOutcome ?? BillingGiftOutcome.Done)
     ),
@@ -461,6 +470,25 @@ describe(`operator billing routes`, () => {
     expect((await response.json()).providerUrl).toBe(
       `https://dashboard.stripe.com/test/customers/cus_acme`,
     )
+  })
+
+  it(`sends the group's referrer and the groups it referred with its page`, async () => {
+    const referrals: AdminReferrals = {
+      referredBy: { groupId: uuidV7(), name: `Acme` },
+      referrals: [{
+        groupId: uuidV7(),
+        name: `Globex`,
+        status: ReferralStatus.Pending,
+        createdAt: `2026-11-01T10:00:00.000Z`,
+      }],
+    }
+    const { app } = buildApp({ referrals })
+    const response = await app.request(`${API_URL}/admin/billing/${GROUP}`, {
+      headers: { ...sameOriginHeaders },
+    })
+
+    expect(response.status).toBe(200)
+    expect((await response.json()).referrals).toEqual(referrals)
   })
 
   it(`sends the website's pricing page with the list, for the action of an empty list`, async () => {
