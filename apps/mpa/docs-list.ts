@@ -151,7 +151,7 @@ export const PUBLISHED_DOCS: readonly PublishedDocGroup[] = [
         file: `docs/several-projects.md`,
         slug: `several-projects`,
         text: severalProjects,
-        summary: `Products that share one server and one Traefik.`,
+        summary: `Products on one server: what they share and what each keeps.`,
       },
       {
         file: `docs/releases.md`,
