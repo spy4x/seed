@@ -126,6 +126,7 @@ function stack(
     graceDays: 7,
     trialRequiresCard,
     promotionCodes,
+    referrals: false,
     now: () => now,
     plans,
   }

@@ -39,6 +39,18 @@ describe("billing configuration", () => {
     expect(settings("true").promotionCodes).toBe(true)
   })
 
+  it("hands the billing handlers the referral setting the setup read", () => {
+    const settings = (value: string) =>
+      billingSettingsOf(
+        readBillingSetup(createEnvReader({ BILLING_REFERRALS: value }), "dev", {
+          webhooks: true,
+        }),
+      )
+
+    expect(settings("false").referrals).toBe(false)
+    expect(settings("true").referrals).toBe(true)
+  })
+
   describe("the API's plan clock, as the command bus and the billing read are wired", () => {
     const DAY = 24 * 60 * 60 * 1000
     const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"

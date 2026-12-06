@@ -38,6 +38,8 @@ export interface BillingHandlerDependencies {
   trialRequiresCard: boolean
   /** Whether checkout takes a promotion code (`BILLING_PROMOTION_CODES`). */
   promotionCodes: boolean
+  /** Whether groups get referral links (`BILLING_REFERRALS`). */
+  referrals: boolean
   /** The current time; tests pass a fixed one. */
   now: () => Date
   /**
