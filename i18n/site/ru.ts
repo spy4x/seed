@@ -1553,7 +1553,7 @@ export default {
   "GetApp.yourDevice": "Ваше устройство",
   "GetApp.notYours": "Устройство не ваше? Выберите своё ниже.",
   "GetApp.unknown": "Выберите своё устройство, чтобы увидеть шаги.",
-  "GetApp.navLink": "Скачать приложение",
+  "GetApp.navLink": "Установить приложение",
   "GetApp.iosHeading": "iPhone и iPad",
   "GetApp.iosSafari": "Safari",
   "GetApp.iosStep1": "Откройте {site} в Safari кнопкой выше.",

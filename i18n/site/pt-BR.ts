@@ -1554,7 +1554,7 @@ export default {
   "GetApp.yourDevice": "Seu dispositivo",
   "GetApp.notYours": "Não é o seu dispositivo? Escolha o seu abaixo.",
   "GetApp.unknown": "Escolha seu dispositivo para ver os passos.",
-  "GetApp.navLink": "Baixar o app",
+  "GetApp.navLink": "Instalar o app",
   "GetApp.iosHeading": "iPhone e iPad",
   "GetApp.iosSafari": "Safari",
   "GetApp.iosStep1": "Abra o {site} no Safari com o botão acima.",

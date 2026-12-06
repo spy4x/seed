@@ -1549,9 +1549,9 @@ export default {
   "SearchPage.label": "Website durchsuchen",
   "GetApp.title": "Installiere {site} auf deinem Handy oder Computer",
   "GetApp.description":
-    "Hol dir {site} mit wenigen Tipps auf dein Handy oder deinen Computer. Anleitungen für iPhone, iPad, Android und Computer. Ohne App-Store, und es funktioniert offline.",
+    "Hol dir {site} mit ein paar Fingertipps auf dein Handy oder deinen Computer. Anleitungen für iPhone, iPad, Android und Computer. Ohne App-Store, und es funktioniert offline.",
   "GetApp.lead":
-    "{site} installierst du über deinen Browser, nicht über einen App-Store. Es bekommt ein eigenes Symbol und öffnet sich wie jede andere App. Das dauert nur ein paar Tipps.",
+    "{site} installierst du über deinen Browser, nicht über einen App-Store. Es bekommt ein eigenes Symbol und öffnet sich wie jede andere App. Das geht mit ein paar Fingertipps.",
   "GetApp.open": "{site} öffnen",
   "GetApp.benefits":
     "Eigenes Symbol · Öffnet im Vollbild · Funktioniert offline · Kein App-Store nötig",
