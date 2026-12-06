@@ -1484,6 +1484,80 @@ export default {
   "SearchPage.description":
     "Search the {site} website: its pages, features, pricing and comparison.",
   "SearchPage.label": "Search the site",
+  "GetApp.title": "Install {site} on your phone or computer",
+  "GetApp.description":
+    "Put {site} on your phone or computer in a few taps. Steps for iPhone, iPad, Android and computers. No app store, and it works offline.",
+  "GetApp.lead":
+    "{site} installs from your browser, not from an app store. It gets its own icon and opens like any other app. It takes a few taps.",
+  "GetApp.open": "Open {site}",
+  "GetApp.benefits": "Its own icon · Opens full screen · Works offline · No app store needed",
+  "GetApp.devices": "Devices",
+  "GetApp.yourDevice": "Your device",
+  "GetApp.notYours": "Not your device? Pick yours below.",
+  "GetApp.unknown": "Pick your device to see the steps.",
+  "GetApp.navLink": "Get the app",
+  "GetApp.iosHeading": "iPhone and iPad",
+  "GetApp.iosSafari": "Safari",
+  "GetApp.iosStep1": "Open {site} in Safari with the button above.",
+  "GetApp.iosStep2":
+    'Tap "Share". On iPhone it is at the bottom of the screen, or behind the ••• button. On iPad it is at the top right.',
+  "GetApp.iosStep3":
+    'Scroll down and tap "Add to Home Screen". If you see "Open as Web App", leave it on. Then tap "Add".',
+  "GetApp.iosDone": "{site} is now on your Home Screen. Open it from there.",
+  "GetApp.iosOther": "Chrome, Firefox or Edge",
+  "GetApp.iosOtherText":
+    'Tap "Share" next to the address bar, then "Add to Home Screen", then "Add".',
+  "GetApp.inAppTitle": "Open this page in Safari first",
+  "GetApp.inAppText":
+    'You opened this page inside another app, such as Instagram or Gmail. Those apps can\'t add {site} to your Home Screen. Tap their ••• or Share button, choose "Open in Safari" or "Open in browser", then follow the steps below.',
+  "GetApp.iosAlt": "Safari on an iPhone, with the Share button marked.",
+  "GetApp.androidHeading": "Android",
+  "GetApp.androidChrome": "Chrome",
+  "GetApp.androidStep1":
+    'Open {site} in Chrome with the button above. If Chrome offers to install it, tap "Install". You\'re done.',
+  "GetApp.androidStep2": "No offer? Tap the ⋮ menu at the top right.",
+  "GetApp.androidStep3": 'Tap "Install app" or "Add to Home screen", then "Install".',
+  "GetApp.androidDone": "{site} is now with your other apps. Open it from there.",
+  "GetApp.samsung": "Samsung Internet",
+  "GetApp.samsungText":
+    'Tap the install icon in the address bar. If there isn\'t one, open the ≡ menu and tap "Add page to", then "Home screen". In another browser, look for "Install" or "Add to Home screen" in its menu.',
+  "GetApp.androidAlt": "Chrome on an Android phone, with the ⋮ menu marked.",
+  "GetApp.desktopHeading": "Computer",
+  "GetApp.desktopChrome": "Chrome or Edge",
+  "GetApp.desktopStep1": "Open {site} with the button above.",
+  "GetApp.desktopStep2":
+    'Click the install icon at the end of the address bar. No icon? In Chrome, open the ⋮ menu, then "Cast, save, and share", then "Install page as app". In Edge, open the ••• menu, then "Apps", then "Install this site as an app".',
+  "GetApp.desktopStep3":
+    'Click "Install". {site} opens in its own window and gets an icon with your other apps.',
+  "GetApp.macSafari": "Safari on a Mac",
+  "GetApp.macText":
+    'In the menu bar, choose File, then "Add to Dock", then click "Add". This needs macOS Sonoma or later.',
+  "GetApp.ipadText": "On an iPad? Use the <link>iPhone and iPad steps</link>.",
+  "GetApp.firefox": "Firefox",
+  "GetApp.firefoxText":
+    "Firefox on a computer can't install apps yet. Open {site} in Chrome, Edge or Safari, or keep using it in Firefox.",
+  "GetApp.desktopAlt": "Chrome on a computer, with the install icon in the address bar marked.",
+  "GetApp.faqHeading": "Questions",
+  "GetApp.faqRealQ": "Is it a real app?",
+  "GetApp.faqRealA":
+    "Yes. It has its own icon, opens in its own window without the address bar and works without internet. It installs from your browser instead of a store, so there is nothing to download first.",
+  "GetApp.faqSafeQ": "Is it safe?",
+  "GetApp.faqSafeA":
+    "Yes. It runs inside your browser's protections, like any website. It can't see your other apps, files or contacts, and it asks before it sends notifications. Everything it sends and receives is encrypted.",
+  "GetApp.faqSpaceQ": "Does it take up space?",
+  "GetApp.faqSpaceA":
+    "Very little. It keeps its own files and the data you've opened, so it works without internet. That is usually much less than an app from a store.",
+  "GetApp.faqRemoveQ": "How do I remove it?",
+  "GetApp.faqRemoveA":
+    'On a phone, touch and hold its icon, then choose to remove or delete it. On a computer, open the app\'s menu and choose "Uninstall", or drag it out of the Dock. Your account stays, and you can install it again at any time.',
+  "GetApp.faqStoreQ": "Is there an app in the App Store or Google Play?",
+  "GetApp.faqStoreA":
+    "Not yet. The app you install from this page is the full {site}, with the same account and data.",
+  "GetApp.faqStoreAWithLinks":
+    "Yes, the links are above. The store app and the one you install from this page are the same {site}, with the same account.",
+  "GetApp.storesHeading": "Also in app stores",
+  "GetApp.appStore": "Download on the App Store",
+  "GetApp.googlePlay": "Get it on Google Play",
   "SearchPage.submit": "Search",
   "SearchPage.prompt": "Type what you are looking for, such as “pricing” or “Stripe”.",
   "SearchPage.results": "Results for “{query}”",
