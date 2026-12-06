@@ -45,7 +45,7 @@ project, so one project's failure, upgrade or restore never reaches another. A p
 | Valkey | Keep | `KV_HOST_PORT` differs (above) | It caches this project's data, under its own password; one project's load, memory limit or flush stays its own. |
 | Backups (restic repository and password) | Keep | `backup` in `COMPOSE_PROFILES`; `BACKUP_RESTIC_REPOSITORY`, `BACKUP_RESTIC_PASSWORD`, `S3_BUCKET_BACKUPS_*` ([Backups](settings.md#backups), [backups.md](backups.md)) | A restore of one project must not touch another's data, and a leaked password opens one project's backups only. |
 | Uptime checks, CI, auto-updates | Share, outside Seed | Nothing: Seed's compose runs no uptime checker, CI runner or Watchtower | Run each once per server or account. One auto-updater per server is fine when it is scoped, by Watchtower's label or scope, to the containers it may restart. Seed's pipelines are in `.woodpecker/` ([Woodpecker CI setup](woodpecker-ci-setup.md)). |
-| Single sign-on in front of the admin host (optional, such as Authelia) | Share | Nothing: Seed has no setting for it | Set it up in the shared Traefik, outside Seed, for each project's `ADMIN_DOMAIN`. |
+| Single sign-on in front of the admin host (optional, such as Authelia) | Share | Nothing: Seed has no setting for it | One sign-on service can guard every project's `ADMIN_DOMAIN`. Seed's admin routes take no extra middleware from the env file: add the sign-on service's forward-auth middleware to their Traefik labels in `infra/compose/`, keeping the `strip-cf-ip-<PROJECT>` middleware the admin API route already has. |
 
 ### Set up a second project to use the shared services
 
