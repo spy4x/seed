@@ -25,7 +25,7 @@ import {
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import { scheduleBillingNotice, trialNoticeAt } from "./billing-notices.ts"
 import { queueSeatSync } from "./seat-sync.ts"
-import { referralCodeOf } from "./referrals.ts"
+import { recordReferral, referralCodeOf } from "./referrals.ts"
 
 interface SubscriptionRow extends postgres.Row, StoredSubscription {}
 
@@ -205,6 +205,11 @@ export class PostgresBillingRepository implements BillingRepository {
 
   referralCodeOf(groupId: string): Promise<string> {
     return referralCodeOf(this.sql, groupId)
+  }
+
+  /** Records `referredGroupId` as referred by the group whose link has `code`; see `referrals.ts`. */
+  recordReferral(code: string, referredGroupId: string): Promise<void> {
+    return recordReferral(this.sql, code, referredGroupId)
   }
 
   /**

@@ -250,6 +250,42 @@ describe("auth routes prove the address before a sign-up creates anything (#142)
     })
   })
 
+  it("hands the sign-up a referral code, and ignores a malformed one instead of refusing", async () => {
+    const valid = "0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b"
+    const referrals: unknown[] = []
+    const { app } = buildApp(null, {
+      signIn: {
+        completeSignUp: (_c, _code, _invitation, referral) => {
+          referrals.push(referral)
+          return Promise.resolve({ outcome: SignUpOutcome.Expired })
+        },
+      },
+    })
+    const statuses = []
+    for (const referral of [valid, "not-a-code", "", "x".repeat(65), 42, undefined]) {
+      const response = await send(
+        app,
+        { ...verify, body: { code: "abcd1234", referral } },
+        sameOriginWithoutCookieHeaders,
+      )
+      statuses.push(response.status)
+    }
+
+    expect(referrals).toEqual([valid, null, null, null, null, null])
+    expect(statuses).toEqual([410, 410, 410, 410, 410, 410])
+  })
+
+  it("accepts a referral code on the request for a sign-up code", async () => {
+    const { app } = buildApp(null)
+    const response = await send(
+      app,
+      { ...signUp, body: { ...signUpBody, referral: "x".repeat(65) } },
+      sameOriginWithoutCookieHeaders,
+    )
+
+    expect(response.status).toBe(200)
+  })
+
   it("answers a wrong code with the e-mail code message", async () => {
     const { app } = buildApp(null, { succeed: false })
     const response = await send(app, verify, sameOriginWithoutCookieHeaders)

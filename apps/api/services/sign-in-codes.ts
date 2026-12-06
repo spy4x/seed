@@ -98,7 +98,8 @@ export interface SignInCodeOperations {
    * switch when another account owns it; any other guest is refused and keeps their session. A full
    * account's session the browser held before is replaced. The right code ends every request and
    * code of the address. Where sign-up is by invitation, a code that would make a new account
-   * throws `SignUpClosedError` unless `invitation` admits the address; the request is spent.
+   * throws `SignUpClosedError` unless `invitation` admits the address; the request is spent. A
+   * `referral` code records a new account's first group as referred, as `createProfile` says.
    *
    * @param firstGroupId The id of a new account's first group. Defaults to a random UUID.
    */
@@ -106,6 +107,7 @@ export interface SignInCodeOperations {
     c: Context,
     code: string,
     invitation?: string | null,
+    referral?: string | null,
     firstGroupId?: string,
   ): Promise<SignInCodeRedemption>
 }
@@ -180,6 +182,7 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
     request: SignInCodeRequest,
     now: Date,
     invitation: string | null,
+    referral: string | null,
     firstGroupId: string,
     retried = false,
   ): Promise<SignInCodeRedemption> {
@@ -231,6 +234,7 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
             signedUp.user.id,
             SIGN_IN_LINK_METHOD,
             firstGroupId,
+            referral,
           )
           await joinInvitedGroup(tx, invitation, user.id)
           return { user, ...started }
@@ -244,7 +248,7 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
         }
       } catch (error) {
         if (error instanceof AuthConflictError && !retried) {
-          return await signInByCode(c, request, now, invitation, firstGroupId, true)
+          return await signInByCode(c, request, now, invitation, referral, firstGroupId, true)
         }
         throw error
       }
@@ -337,7 +341,7 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
       signInCodeCookie.clear(c)
     },
 
-    async completeSignInCode(c, code, invitation = null, firstGroupId = uuidV7()) {
+    async completeSignInCode(c, code, invitation = null, referral = null, firstGroupId = uuidV7()) {
       const now = new Date()
       const request = await waitingSignInRequest(c, now)
       const end = async (): Promise<SignInCodeRedemption> => {
@@ -357,7 +361,7 @@ export function createSignInCodeOperations(own: SignInParts): SignInCodeOperatio
       await SIGN_IN_CODES.forget(db.authStore, request.email)
       await db.signInCode.removeFor(request.email)
       signInCodeCookie.clear(c)
-      return await signInByCode(c, request, now, invitation, firstGroupId)
+      return await signInByCode(c, request, now, invitation, referral, firstGroupId)
     },
   }
 }

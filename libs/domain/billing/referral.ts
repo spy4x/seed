@@ -2,8 +2,7 @@ import { isUuid } from "@spy4x/platform/universal/uuid"
 
 /**
  * Referrals: each group has a link, `/r/<code>`, and the first group of an account made through it
- * is recorded as referred by the link's group. The reward that ends a pending referral is a later
- * step (#1418).
+ * is recorded as referred by the link's group. Nothing rewards a pending referral yet.
  *
  * @module
  */

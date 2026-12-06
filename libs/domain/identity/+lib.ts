@@ -161,8 +161,13 @@ export const SIGN_UP_CLOSED_MESSAGE = "Sign-up is by invitation on this server."
 /**
  * The invitation a step that may make an account carries: the token of its link. Optional; it
  * matters only where sign-up is by invitation. Any short string, since it is looked up by its hash.
+ * Beside it, the referral code of the link the person came through: any value, since a malformed
+ * one is ignored (`referralCodeFrom`) rather than refused.
  */
-export const signUpInvitationSchema = type({ "invitation?": "string <= 64" })
+export const signUpInvitationSchema = type({
+  "invitation?": "string <= 64",
+  "referral?": "unknown",
+})
 export type SignUpInvitation = typeof signUpInvitationSchema.infer
 
 /**

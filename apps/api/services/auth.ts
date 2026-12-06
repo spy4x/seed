@@ -24,6 +24,7 @@ export const signIn = createSignIn({
   guests: config.guestMode,
   signUp: config.signUp,
   invitationPlan: createInvitationPlanOf(db.billing, billingSetup),
+  referrals: billingSetup.provider !== null && billingSetup.referrals,
   oauth: {
     providers: enabledOAuthProviders(config.oauth),
     origin: config.webAppUrl,

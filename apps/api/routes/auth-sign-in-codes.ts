@@ -21,6 +21,7 @@ import {
   type SignUpGuestTakenResponse,
   type WaitingCodeResponse,
 } from "@domain/identity"
+import { referralCodeFrom } from "@domain/billing"
 import { MAILED_CODE_DEAD, MAILED_CODE_WRONG, signOutEmitter, tooMany } from "./auth-answers.ts"
 
 /** The answer to a code request that was accepted: the same for every address. */
@@ -95,8 +96,13 @@ export function createSignInCodeRoutes(
       }
       // A code that would make an account the sign-up gate refuses throws `SignUpClosedError`,
       // which `createAuthRoute` answers.
-      const { code, invitation = null } = validationResult.data
-      const result = await signIn.completeSignInCode(c, code, invitation)
+      const { code, invitation = null, referral } = validationResult.data
+      const result = await signIn.completeSignInCode(
+        c,
+        code,
+        invitation,
+        referralCodeFrom(referral),
+      )
       switch (result.outcome) {
         case SignInCodeOutcome.SignedIn:
         case SignInCodeOutcome.Created:
