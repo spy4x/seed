@@ -949,6 +949,20 @@ export default {
   "Compare.faqTitle": "عن هذه المقارنة",
   "Compare.ctaTitle": "شاهد ما يفعله Seed خلال دقيقة",
   "Compare.ctaLead": "العرض هو التطبيق نفسه الذي تحصل عليه من اليوم الأول. قارن الجدول به بنفسك.",
+  "ComparePage.vs": "Seed مقابل {product}",
+  "ComparePage.title": "Seed مقابل {product}: أي قالب SaaS يناسبك",
+  "ComparePage.description":
+    "Seed و{product} جنبًا إلى جنب: السعر والترخيص والاستضافة وتسجيل الدخول والتحقق بخطوتين والمجموعات والفوترة ولوحة الإدارة. مؤرخة، مع رابط لكل مصدر.",
+  "ComparePage.lead":
+    "Seed قالب SaaS مجاني بترخيص MIT للمنتجات التي تستخدمها مجموعات من الناس؛ وهنا تجده مقارنًا بـ {product} صفًا بصف، مع مصدر لكل معلومة.",
+  "ComparePage.caption": "إمكانات Seed و{product}، تم التحقق منها في {date}",
+  "ComparePage.factsTitle": "متى يناسبك {product} أكثر",
+  "ComparePage.factsLead":
+    "إن كان يناسبك أكثر، فاستخدمه. سعره وترخيصه وتقنياته واستضافته، مع الصفحات التي أُخذت منها.",
+  "ComparePage.all": "كل القوالب في مقارنة واحدة",
+  "ComparePage.missingTitle": "لا توجد مقارنة هنا",
+  "ComparePage.missingDescription":
+    "هذا العنوان لا يقارن Seed بأي شيء. صفحة المقارنة تعرض كل القوالب التي يُقارن بها.",
   "Blog.title": "المدونة",
   "Blog.intro": "ما نبنيه، وما نتعلمه في الطريق.",
   "Blog.rssLabel": "اشترك في موجز RSS للمدونة",

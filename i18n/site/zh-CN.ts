@@ -877,6 +877,20 @@ export default {
   "Compare.faqTitle": "关于这份对比",
   "Compare.ctaTitle": "一分钟看看 Seed 能做什么",
   "Compare.ctaLead": "演示就是你第一天就能拿到的应用。你可以亲自对照表格检验一下。",
+  "ComparePage.vs": "Seed 对比 {product}",
+  "ComparePage.title": "Seed 对比 {product}：哪个 SaaS 起步模板适合你",
+  "ComparePage.description":
+    "Seed 与 {product} 并排对比：价格、许可证、托管、登录、2FA、群组、计费和管理后台。标明核对日期，每个来源都附有链接。",
+  "ComparePage.lead":
+    "Seed 是一个免费、采用 MIT 许可证的 SaaS 起步模板，面向多人协作使用的产品；这里逐行把它与 {product} 对比，每条说法都附有来源。",
+  "ComparePage.caption": "Seed 与 {product} 的功能，核对于 {date}",
+  "ComparePage.factsTitle": "什么时候 {product} 更合适",
+  "ComparePage.factsLead":
+    "如果它更适合你，就用它。下面是它的价格、许可证、技术栈和托管方式，并附上出处页面。",
+  "ComparePage.all": "所有起步模板的对比",
+  "ComparePage.missingTitle": "这里没有对比",
+  "ComparePage.missingDescription":
+    "这个地址没有把 Seed 与任何产品对比。对比页列出了与 Seed 对比的所有起步模板。",
   "Blog.title": "博客",
   "Blog.intro": "我们在做什么，以及一路上学到了什么。",
   "Blog.rssLabel": "订阅博客的 RSS",

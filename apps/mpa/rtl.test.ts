@@ -9,6 +9,7 @@ import Admin from "./routes/[[lang]]/admin.tsx"
 import Features from "./routes/[[lang]]/features.tsx"
 import ForFounders from "./routes/[[lang]]/for-founders.tsx"
 import { handler as featurePage } from "./routes/[[lang]]/features/[slug].tsx"
+import { handler as comparePage } from "./routes/[[lang]]/compare/[slug].tsx"
 import Home from "./routes/index.tsx"
 import { DEFAULT_LANGUAGE, localePath, siteTranslator } from "./languages.ts"
 import { pageMiddleware } from "./middleware.ts"
@@ -49,6 +50,7 @@ const handler = new App<State>()
   .route("/:lang/for-founders", { component: view(ForFounders) })
   .route("/:lang/admin", { component: view(Admin) })
   .get("/:lang/features/:slug", featurePage.GET!)
+  .get("/:lang/compare/:slug", comparePage.GET!)
   .handler()
 
 /** The page at `path`, as the website answers it. */
@@ -79,7 +81,13 @@ const CONFLICT_TEXTS = [
 ] as const
 
 /** The Arabic pages that draw arrows in their own content. */
-const ARABIC_PAGES = [`/ar`, `/ar/features`, `/ar/admin`, `/ar/for-founders`]
+const ARABIC_PAGES = [
+  `/ar`,
+  `/ar/features`,
+  `/ar/admin`,
+  `/ar/for-founders`,
+  `/ar/compare/shipfast`,
+]
 
 /**
  * The class preact-icons gives a glyph that points along the reading direction; the built

@@ -57,7 +57,7 @@ Event names are kebab-case. Umami stores the page of every event, so a name neve
 | `hire-me`                 | `from`                        | A button or link to antonshubin.com's MVP page ("The full offer" on `/for-founders`) |
 | `founders-page`           | `from` (`nav`, `footer`, `error`, `pricing`, `hero`, `paths`, `who`, `faq`) | A link to `/for-founders`; the header's and footer's are named by `/analytics.js`, the home page's four by where they sit (the hero's line, the "Have me build it" card, "Who builds Seed", the last question) |
 | `book-call`               | `from` (`top`, `end`)         | A "Book a free 30-minute call" button on `/for-founders`                             |
-| `compare-source`          | `product`                     | A source link of a compared product on `/compare`                                    |
+| `compare-source`          | `product`                     | A source link of a compared product on `/compare` and `/compare/<slug>`              |
 | `on-this-page`            | `section`                     | A link of the "On this page" list (`/features`, `/privacy`, `/terms`)                |
 | `outbound-link`           | `url`, `from`                 | Any other link to another site                                                       |
 | `internal-link`           | `to`, `from`                  | A link within the website that names no event (header, footer, cards, text links)    |

@@ -942,6 +942,20 @@ export default {
   "Compare.ctaTitle": "Seedでできることを1分で確認",
   "Compare.ctaLead":
     "デモは、初日から手に入るアプリそのものです。表の内容を、ご自身で確かめてください。",
+  "ComparePage.vs": "Seed と {product} の比較",
+  "ComparePage.title": "Seed と {product} の比較：どちらの SaaS スターターが合うか",
+  "ComparePage.description":
+    "Seed と {product} を並べて比較します。価格、ライセンス、ホスティング、サインイン、2FA、グループ、課金、管理画面。確認日付きで、すべての出典にリンクしています。",
+  "ComparePage.lead":
+    "Seed は、グループで使うプロダクトのための、MIT ライセンスの無料 SaaS スターターです。ここでは {product} と 1 行ずつ比べ、すべての記述に出典を付けています。",
+  "ComparePage.caption": "Seed と {product} の機能（{date} 確認）",
+  "ComparePage.factsTitle": "{product} のほうが合う場合",
+  "ComparePage.factsLead":
+    "そちらが合うなら、ぜひ使ってください。価格、ライセンス、技術スタック、ホスティングを、出典ページとともに示します。",
+  "ComparePage.all": "すべてのスターターの比較",
+  "ComparePage.missingTitle": "この比較はありません",
+  "ComparePage.missingDescription":
+    "このアドレスには、Seed と比べる相手がありません。比較ページに、Seed と比べているすべてのスターターがあります。",
   "Blog.title": "ブログ",
   "Blog.intro": "今作っているもの、そしてその過程で学んだこと。",
   "Blog.rssLabel": "ブログのRSSフィードを購読",

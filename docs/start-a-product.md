@@ -53,7 +53,7 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 
 | Do      | What                                   | Where                                                    |
 | ------- | -------------------------------------- | -------------------------------------------------------- |
-| Delete  | `/compare`, named competitors' prices  | `[[lang]]/compare.tsx`, `components/compare-alternatives.tsx` |
+| Delete  | `/compare` and each `/compare/<slug>`, named competitors' prices | `[[lang]]/compare.tsx`, `[[lang]]/compare/[slug].tsx`, `compare-data.tsx`, `components/compare-alternatives.tsx`, `compare-pages.test.ts` |
 | Delete  | `/saas-launch-checklist`, with its footer link and privacy line | `[[lang]]/saas-launch-checklist.tsx`, `launch-checklist.ts`, `islands/launch-checklist.tsx`, `islands/checklist-actions.tsx`, `LaunchChecklist*` keys in `i18n/site/` |
 | Delete  | Seed's blog posts, except `README.md`  | `libs/server/blog/seed-posts/`                           |
 | Delete  | The link cards of Seed's posts         | `libs/server/blog/seed-posts/og/`, drawn by `screenshots/blog-og.ts` and `screenshots/blog-og.html` |
@@ -75,8 +75,12 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 
 **`/compare` has more parts.** Also delete:
 
-- its entry in `pages.ts`, and its `OG_IMAGES` key and image `static/og/compare.png`;
-- the `compare-source` event in `docs/analytics.md` and `e2e/mpa/compare.mpa.ts`;
+- its entries in `pages.ts` (`/compare` and the `COMPARE_PAGES` ones), and its `OG_IMAGES` key and
+  image `static/og/compare.png`;
+- its `SECTION_PAGES` entry and its `SEARCH_ALIASES` in `search.ts`, and the compare routes and
+  paths in `site.test.ts`, `search.test.ts` and `rtl.test.ts`;
+- the `compare-source` event in `docs/analytics.md`, and `e2e/mpa/compare.mpa.ts`, which also
+  walks `/compare/shipfast`;
 - the links to it: "Compare" in `site.tsx`, "How Seed compares" in `[[lang]]/features.tsx` and
   `[[lang]]/features/[slug].tsx`, and "the comparison" in `routes/index.tsx`.
 
@@ -95,7 +99,7 @@ needs no change.
 **The Lighthouse pages.** `lighthouse/lighthouserc.json` measures Seed's own addresses besides the
 shared ones. Delete those of pages the product deleted, and point the rest at the product's own:
 
-- `/compare` and `/pt-BR/compare`, gone with `/compare`;
+- `/compare`, `/compare/shipfast` and `/pt-BR/compare`, gone with `/compare`;
 - `/admin`, if the product drops the admin panel's page;
 - `/features/sign-in`, `/features/realtime` and `/features/shortcuts`: the product's own feature
   slugs from `features-data.tsx`;

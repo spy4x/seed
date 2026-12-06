@@ -204,6 +204,16 @@ CompareFaq.paidAnswer	611a5e6ce0b2a5d1
 CompareFaq.paidQuestion	6a4a2673db523918
 CompareFaq.wrongAnswer	fdfb9611cff8b904
 CompareFaq.wrongQuestion	fdce068f29dcb88a
+ComparePage.all	6afa621b4d0ba022
+ComparePage.caption	897f3d4af4996972
+ComparePage.description	2cb0c87db1f7406e
+ComparePage.factsLead	fe90a3a4e29d599f
+ComparePage.factsTitle	91c88206892a38d3
+ComparePage.lead	d4d53c4beae43bee
+ComparePage.missingDescription	1b4bfa1acb50c665
+ComparePage.missingTitle	889072275df1b305
+ComparePage.title	ac727c04ebd4a825
+ComparePage.vs	0bb5e2ba9804ba31
 CompareRow.admin	3990505ec8028cda
 CompareRow.adminNote	82f29e4325c3b88b
 CompareRow.audit	e4d36f9a4e22d3a2
