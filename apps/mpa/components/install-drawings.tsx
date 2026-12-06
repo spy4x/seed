@@ -15,7 +15,7 @@ interface DrawingProps {
 /** The control the steps say to tap, in the accent ring. */
 function Target({ children }: { children: ComponentChildren }): JSX.Element {
   return (
-    <span class="inline-flex rounded-full p-1.5 text-primary ring-2 ring-primary">{children}</span>
+    <span class="inline-flex rounded-full p-2 text-primary ring-2 ring-primary">{children}</span>
   )
 }
 
@@ -96,7 +96,7 @@ export function ComputerDrawing({ alt }: DrawingProps): JSX.Element {
     >
       <div aria-hidden="true">
         <span class="flex items-center gap-3 border-b border-subtle bg-canvas px-3 py-2">
-          <span class="flex shrink-0 gap-1.5">
+          <span class="flex shrink-0 gap-1">
             <span class="size-2.5 rounded-full bg-track" />
             <span class="size-2.5 rounded-full bg-track" />
             <span class="size-2.5 rounded-full bg-track" />
