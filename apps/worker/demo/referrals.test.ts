@@ -10,18 +10,24 @@ describe(`fakeReferrals`, () => {
   const data = fakeDemoData(7, NOW)
   const referrals = fakeReferrals(data)
 
-  it(`has a paying group refer the youngest groups of other people, each once`, () => {
-    expect(referrals.length).toBe(2)
-    const referrer = referrals[0].referrer
-    const paying = data.subscriptions.find((s) => s.status === BillingStatus.Active)!
-    expect(referrals.every((r) => r.referrer === referrer)).toBe(true)
-    expect(referrer).toBe(paying.group)
-    const referred = referrals.map((r) => r.referred)
-    expect(new Set(referred).size).toBe(referred.length)
-    for (const index of referred) {
-      expect(index).not.toBe(referrer)
-      expect(data.groups[index].owner).not.toBe(data.groups[referrer].owner)
-      expect(data.groups[index].owner).not.toBe(`you`)
+  it(`has a paying group refer the youngest other groups, each once`, () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const data = fakeDemoData(seed, NOW)
+      const referrals = fakeReferrals(data)
+      expect({ seed, count: referrals.length }).toEqual({ seed, count: 2 })
+      const referrer = referrals[0].referrer
+      const paying = data.subscriptions.find((s) => s.status === BillingStatus.Active)!
+      expect(referrals.every((r) => r.referrer === referrer)).toBe(true)
+      expect(referrer).toBe(paying.group)
+      const referred = referrals.map((r) => r.referred)
+      expect(new Set(referred).size).toBe(referred.length)
+      const youngest = Math.max(...referred.map((index) => data.groups[index].createdAgo))
+      // Every group left out is at least as old as the referred ones.
+      data.groups.forEach((group, index) => {
+        if (index === referrer || referred.includes(index)) return
+        expect({ seed, index, older: group.createdAgo >= youngest })
+          .toEqual({ seed, index, older: true })
+      })
     }
   })
 

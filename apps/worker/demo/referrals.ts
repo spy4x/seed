@@ -1,6 +1,6 @@
 /**
- * The demo's referrals: one paying group's link, and the youngest groups of other people as
- * signed up through it and still pending, so the admin app's billing page has some to list.
+ * The demo's referrals: one paying group's link, and the youngest fake groups as signed up
+ * through it and still pending, so the admin app's billing page has some to list.
  *
  * @module
  */
@@ -21,8 +21,9 @@ export interface FakeReferral {
 }
 
 /**
- * The first paying group refers the youngest groups whose owners are other fake people, oldest
- * first, each dated when it was made. None without a paying group.
+ * The first paying group refers the youngest other groups, oldest first, each dated when it was
+ * made. None without a paying group. A visitor's group is never seeded, so `writeReferrals` drops
+ * one.
  */
 export function fakeReferrals(
   data: Pick<FakeDemoData, "groups" | "subscriptions">,
@@ -30,12 +31,9 @@ export function fakeReferrals(
   const paying = data.subscriptions.find((s) => s.status === BillingStatus.Active)
   if (!paying) return []
   const referrer = paying.group
-  const { owner } = data.groups[referrer]
   return data.groups
     .map((group, index) => ({ group, index }))
-    .filter(({ group, index }) =>
-      index !== referrer && group.owner !== owner && group.owner !== `you`
-    )
+    .filter(({ index }) => index !== referrer)
     .sort((a, b) => a.group.createdAgo - b.group.createdAgo)
     .slice(0, REFERRED)
     .reverse()
