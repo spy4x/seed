@@ -3,7 +3,12 @@ import { describe, it } from "@std/testing/bdd"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { PasswordResetOutcome } from "../services/password-reset.ts"
 import { sameOriginWithoutCookieHeaders } from "../_testing/mutation-requests.ts"
-import { createAuthRateLimits, RESET_MAILS_PER_ADDRESS } from "../middlewares/auth-rate-limits.ts"
+import {
+  createAuthRateLimits,
+  RESET_MAILS_PER_ADDRESS,
+  RESET_MAILS_PER_CLIENT,
+  RESET_WINDOW_MS,
+} from "../middlewares/auth-rate-limits.ts"
 import { MAILED_CODE_DEAD, MAILED_CODE_WRONG } from "./auth-answers.ts"
 import {
   PASSWORD_RESET_REFUSED,
@@ -28,6 +33,11 @@ describe("auth routes reset a password by e-mailed code (#752)", () => {
   const resend = anonymousRoutes.find((route) => route.path === "/auth/password/reset/resend")!
   const reset = anonymousRoutes.find((route) => route.path === "/auth/password/reset")!
   const json = (body: object) => ({ ...forgot, body: { ...EMPTY_HONEYPOT, ...body } })
+  /** The headers of an anonymous request from `ip`, as Traefik's `X-Real-IP` names it. */
+  const from = (ip: string) => ({ ...sameOriginWithoutCookieHeaders, "x-real-ip": ip })
+  /** Asks for a reset code for alice@example.com from `ip`. */
+  const ask = (app: ReturnType<typeof buildApp>["app"], ip: string) =>
+    send(app, json({ email: "alice@example.com" }), from(ip))
 
   it("asks for the code for the address as normalizeEmail leaves it", async () => {
     const { app, queued } = buildApp(null)
@@ -81,31 +91,116 @@ describe("auth routes reset a password by e-mailed code (#752)", () => {
     expect(calls).toEqual([])
   })
 
-  it(`answers request ${RESET_MAILS_PER_ADDRESS + 1} for one address in an hour with 429, from any IP`, async () => {
+  it(`queues requests 1 to ${RESET_MAILS_PER_CLIENT} for an address from one client`, async () => {
     const { app, queued } = buildApp(null)
     const statuses = []
-    for (let attempt = 0; attempt <= RESET_MAILS_PER_ADDRESS; attempt++) {
-      const headers = { ...sameOriginWithoutCookieHeaders, "x-real-ip": `192.0.2.${attempt + 1}` }
+    for (let attempt = 0; attempt < RESET_MAILS_PER_CLIENT; attempt++) {
       // The case changes too: the budget belongs to the normalised address.
       const email = attempt % 2 ? "ALICE@example.com" : "alice@example.com"
-      statuses.push((await send(app, json({ email }), headers)).status)
+      statuses.push((await send(app, json({ email }), from("192.0.2.1"))).status)
     }
 
-    expect(statuses).toEqual([...Array(RESET_MAILS_PER_ADDRESS).fill(200), 429])
-    expect(queued).toHaveLength(RESET_MAILS_PER_ADDRESS)
+    expect(statuses).toEqual(Array(RESET_MAILS_PER_CLIENT).fill(200))
+    expect(queued).toEqual(Array(RESET_MAILS_PER_CLIENT).fill("alice@example.com"))
   })
 
-  it("spends the address's reset budget on a new code too", async () => {
-    const { app, calls } = buildApp(null)
-    for (let attempt = 0; attempt < RESET_MAILS_PER_ADDRESS; attempt++) {
-      await send(app, json({ email: "alice@example.com" }), sameOriginWithoutCookieHeaders)
+  it(`answers request ${RESET_MAILS_PER_CLIENT + 1} from one client with 429 and queues nothing`, async () => {
+    const { app, queued } = buildApp(null)
+    for (let attempt = 0; attempt < RESET_MAILS_PER_CLIENT; attempt++) {
+      await ask(app, `192.0.2.1`)
     }
 
-    const response = await send(app, resend, sameOriginWithoutCookieHeaders)
+    const response = await ask(app, `192.0.2.1`)
 
     expect(response.status).toBe(429)
     expect((await apiError(response)).message).toBe(PASSWORD_RESET_TOO_MANY)
-    expect(calls).not.toContain("resendPasswordReset")
+    expect(queued).toHaveLength(RESET_MAILS_PER_CLIENT)
+  })
+
+  it("still mails the owner a code from their own network after a stranger keeps asking (#778)", async () => {
+    const { app, queued } = buildApp(null)
+    for (let attempt = 0; attempt < RESET_MAILS_PER_ADDRESS; attempt++) {
+      await ask(app, `203.0.113.9`)
+    }
+
+    const owner = await ask(app, `198.51.100.7`)
+
+    expect(owner.status).toBe(200)
+    expect(queued).toHaveLength(RESET_MAILS_PER_CLIENT + 1)
+  })
+
+  it(`mails an address at most ${RESET_MAILS_PER_ADDRESS} codes an hour from all networks together (#778)`, async () => {
+    const { app, queued } = buildApp(null)
+    const statuses = []
+    for (let network = 1; network <= 4; network++) {
+      for (let attempt = 0; attempt < RESET_MAILS_PER_CLIENT; attempt++) {
+        statuses.push((await ask(app, `192.0.2.${network}`)).status)
+      }
+    }
+
+    expect(statuses).toEqual([...Array(RESET_MAILS_PER_ADDRESS).fill(200), 429, 429])
+    expect(queued).toHaveLength(RESET_MAILS_PER_ADDRESS)
+  })
+
+  it("spends nothing of the address's total on a request its client's share refuses", async () => {
+    const { app, queued } = buildApp(null)
+    // The stranger's share allows 3; the other 7 are refused and must cost the owner nothing.
+    for (let attempt = 0; attempt < RESET_MAILS_PER_ADDRESS; attempt++) {
+      await ask(app, `203.0.113.9`)
+    }
+    const others = []
+    for (let network = 1; network <= RESET_MAILS_PER_ADDRESS; network++) {
+      others.push((await ask(app, `198.51.100.${network}`)).status)
+    }
+
+    const left = RESET_MAILS_PER_ADDRESS - RESET_MAILS_PER_CLIENT
+    expect(others).toEqual([...Array(left).fill(200), ...Array(RESET_MAILS_PER_CLIENT).fill(429)])
+    expect(queued).toHaveLength(RESET_MAILS_PER_ADDRESS)
+  })
+
+  it("counts every /64 of one IPv6 /48 as one client", async () => {
+    const { app } = buildApp(null)
+    const statuses = []
+    for (let attempt = 0; attempt <= RESET_MAILS_PER_CLIENT; attempt++) {
+      // A different /64 each time, all inside 2001:db8:1::/48.
+      statuses.push((await ask(app, `2001:db8:1:${attempt + 1}::1`)).status)
+    }
+
+    expect(statuses).toEqual([...Array(RESET_MAILS_PER_CLIENT).fill(200), 429])
+  })
+
+  it("spends the client's reset budget on a new code too, and leaves other networks theirs", async () => {
+    const { app, calls } = buildApp(null)
+    for (let attempt = 0; attempt < RESET_MAILS_PER_CLIENT; attempt++) {
+      await ask(app, `192.0.2.1`)
+    }
+
+    const sameClient = await send(app, resend, from("192.0.2.1"))
+    const otherClient = await send(app, resend, from("198.51.100.7"))
+
+    expect(sameClient.status).toBe(429)
+    expect((await apiError(sameClient)).message).toBe(PASSWORD_RESET_TOO_MANY)
+    expect(otherClient.status).toBe(200)
+    expect(calls.filter((call) => call === "resendPasswordReset")).toHaveLength(1)
+  })
+
+  it("allows an address's codes again once the hour since the spent ones has passed", async () => {
+    let now = 0
+    const { app } = buildApp(null, {
+      rateLimits: createAuthRateLimits({ ...generousLimits, clock: () => now }),
+    })
+    for (let network = 1; network <= 4; network++) {
+      for (let attempt = 0; attempt < RESET_MAILS_PER_CLIENT; attempt++) {
+        await ask(app, `192.0.2.${network}`)
+      }
+    }
+    now = RESET_WINDOW_MS - 1
+    const beforeHour = await ask(app, `198.51.100.7`)
+    now = RESET_WINDOW_MS + 1
+    const afterHour = await ask(app, `198.51.100.7`)
+
+    expect(beforeHour.status).toBe(429)
+    expect(afterHour.status).toBe(200)
   })
 
   it("answers the right code with the reset token", async () => {

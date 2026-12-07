@@ -19,11 +19,38 @@ import { GUEST_STARTS_PER_HOUR } from "@domain/identity"
 import type { APIContext } from "../_types.ts"
 import type { AppAuthState } from "../services/sign-in.ts"
 
-/** Reset codes one address may be sent per {@link RESET_ADDRESS_WINDOW_MS}, from any IP. */
-export const RESET_MAILS_PER_ADDRESS = 3
+/**
+ * Password reset mails one client, as {@link signUpClient} counts it, may have sent to one address
+ * per {@link RESET_WINDOW_MS}: "Forgot password" or a new code for one. Keyed by the address and
+ * the client together, so a stranger who keeps asking for an address's reset spends only their own
+ * share, and the address's owner, from their own network, still gets a code.
+ */
+export const RESET_MAILS_PER_CLIENT = 3
 
-/** The window of {@link RESET_MAILS_PER_ADDRESS}: one hour. */
-export const RESET_ADDRESS_WINDOW_MS = 60 * 60_000
+/**
+ * Password reset mails all clients together may have sent to one address per
+ * {@link RESET_WINDOW_MS}, so many networks together still cannot flood an inbox. The admin's "Send
+ * password reset" spends only this one.
+ */
+export const RESET_MAILS_PER_ADDRESS = 10
+
+/** The window of both reset budgets: one hour. */
+export const RESET_WINDOW_MS = 60 * 60_000
+
+/** The store prefix of both reset budgets. */
+export const RESET_STORE = `ratelimit-reset`
+
+/**
+ * The keys of one address's reset budgets: hashes, never the address. The address key is the one
+ * the address-only budget always used, so budgets already in the store carry over.
+ */
+export async function resetBudgetKeys(
+  email: string,
+  client: string,
+): Promise<{ address: string; client: string }> {
+  const hash = await sha256Hex(email)
+  return { address: `auth-reset:${hash}`, client: `auth-reset:${hash}:${client}` }
+}
 
 /**
  * Code mails a signed-in account may have sent to its own address per
@@ -230,10 +257,17 @@ export interface AuthRateLimits {
    */
   thumbnail: MiddlewareHandler<APIContext>
   /**
-   * Spends one of the address's {@link RESET_MAILS_PER_ADDRESS} reset codes, whatever the IP, and
-   * says whether it was allowed. Called by the route once it has read the address from the body.
-   * A store failure throws, like the strict limit: this budget stands between an attacker and a
-   * flood of mail to someone else's inbox.
+   * Spends one of the client's {@link RESET_MAILS_PER_CLIENT} reset mails to the address, then one
+   * of the address's {@link RESET_MAILS_PER_ADDRESS}, as `signUpCode` does, and says whether both
+   * allowed it. "Forgot password" and a new code for it call it once they know the address. A
+   * store failure throws, like the strict limit: this budget stands between an attacker and a flood
+   * of mail to someone else's inbox.
+   */
+  resetCode(c: Context<APIContext>, email: string): Promise<RateLimitDecision>
+  /**
+   * Spends one of the address's {@link RESET_MAILS_PER_ADDRESS} reset mails, the total that
+   * `resetCode` spends too, with no client share: the admin's "Send password reset" calls it. A
+   * store failure throws, as for `resetCode`.
    */
   resetByAddress(email: string): Promise<RateLimitDecision>
   /**
@@ -326,8 +360,10 @@ export interface AuthRateLimitSettings {
  * device budget (`deviceSignIn`) instead, and that device's lock in place of the lock per name, so a
  * stranger who shares the owner's address, or knows the owner's name, cannot keep the owner out.
  * Asking for a reset code also
- * spends the address's own budget (`resetByAddress`), so many IPs together still cannot flood one
- * inbox. `/totp/check` and `/totp/connect/finish` spend one user's one-time-code
+ * spends the client's share of the address's reset mails and the address's reset total
+ * (`resetCode`), so a stranger who keeps asking runs out of their own share, not of its owner's,
+ * and many networks together still cannot flood one inbox; the admin's reset mail spends only that
+ * total (`resetByAddress`). `/totp/check` and `/totp/connect/finish` spend one user's one-time-code
  * budget, so switching routes buys no extra guesses. The e-mail address routes (asking for a code,
  * checking one, changing the address) spend the user's strict budget. A code mail to the account's
  * own address also spends that address's budget (`emailCodeByAddress`). A code mail to an address
@@ -379,10 +415,16 @@ export function createAuthRateLimits(settings: AuthRateLimitSettings): AuthRateL
     limit: settings.otpLimit,
     clock,
   })
-  // Its own store: a sliding window an hour long, keyed by a hash of the address, so Valkey never
-  // holds an address.
-  const reset = createStoreLimiter(store("ratelimit-reset"), {
-    windowMs: RESET_ADDRESS_WINDOW_MS,
+  // Both reset budgets share one store: sliding windows an hour long, keyed by a hash of the
+  // address, so Valkey never holds an address.
+  const resetStore = store(RESET_STORE)
+  const resetByClient = createStoreLimiter(resetStore, {
+    windowMs: RESET_WINDOW_MS,
+    limit: RESET_MAILS_PER_CLIENT,
+    clock,
+  })
+  const reset = createStoreLimiter(resetStore, {
+    windowMs: RESET_WINDOW_MS,
     limit: RESET_MAILS_PER_ADDRESS,
     clock,
   })
@@ -490,6 +532,12 @@ export function createAuthRateLimits(settings: AuthRateLimitSettings): AuthRateL
       keyResolver: byUser,
       keyPrefix: "auth-thumbnail:",
     }),
+    resetCode: async (c, email) => {
+      const keys = await resetBudgetKeys(email, signUpClient(c))
+      const own = await resetByClient.check(keys.client)
+      if (!own.allowed) return own
+      return await reset.check(keys.address)
+    },
     resetByAddress: async (email) => await reset.check(`auth-reset:${await sha256Hex(email)}`),
     emailCodeByAddress: async (email) => await emailCode.check(await emailCodeBudgetKey(email)),
     signUpCode: async (c, email) => {

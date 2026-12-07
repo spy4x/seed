@@ -27,7 +27,7 @@ export const PASSWORD_RESET_REQUESTED = {
   message: "If an account uses this address, a code to reset its password is on its way.",
 }
 
-/** The answer when the address's reset budget is spent; the same for every address. */
+/** The answer when the client's or the address's reset budget is spent; the same for every address. */
 export const PASSWORD_RESET_TOO_MANY = "Too many reset codes for this address, try again later."
 
 /** The answer to a reset token that cannot be used, or a reset no browser of this one waits for. */
@@ -55,7 +55,7 @@ export function createPasswordResetRoutes(
         return errorResponse(c, `bad_request`, { message: "Enter a valid e-mail address" })
       }
       // Spent for every address, known or not, so a refusal tells nothing about an account.
-      const decision = await rateLimits.resetByAddress(email)
+      const decision = await rateLimits.resetCode(c, email)
       if (!decision.allowed) return tooMany(c, decision.retryAfterMs, PASSWORD_RESET_TOO_MANY)
       await signIn.requestPasswordReset(c, email)
       return c.json(PASSWORD_RESET_REQUESTED)
@@ -89,7 +89,7 @@ export function createPasswordResetRoutes(
         }
       },
     )
-    // The normal limit: the address's reset budget is what stops a flood of mails.
+    // The normal limit: the client's and the address's reset budgets stop a flood of mails.
     .post(
       `/password/reset/resend`,
       mutationGuards.anonymous,
@@ -99,7 +99,7 @@ export function createPasswordResetRoutes(
         if (waiting === null) {
           return errorResponse(c, `not_found`, { message: MAILED_CODE_DEAD, status: 410 })
         }
-        const decision = await rateLimits.resetByAddress(waiting.email)
+        const decision = await rateLimits.resetCode(c, waiting.email)
         if (!decision.allowed) return tooMany(c, decision.retryAfterMs, PASSWORD_RESET_TOO_MANY)
         if (!(await signIn.resendPasswordReset(c))) {
           return errorResponse(c, `not_found`, { message: MAILED_CODE_DEAD, status: 410 })

@@ -38,8 +38,8 @@
  * `/api/test/last-mail`), and the reset sets a new random password. She then signs in from a phone
  * and a desktop browser, so her page has sessions to end. Then `admin@example.com` signs in and the
  * recording starts. Each run adds those sign-ins and one "Sessions ended" row to the audit log.
- * The product sends an address at most three reset mails an hour, so a fourth run within the hour
- * stops with a message saying so.
+ * The product sends an address at most three reset mails an hour asked from one network, so a
+ * fourth run from the same network within the hour stops with a message saying so.
  * Needs `ffmpeg` with libsvtav1, libopus, libx264 and libwebp on the PATH. `CHROME_PATH` points
  * Playwright at a Chromium already on disk instead of its own download.
  *
@@ -297,7 +297,9 @@ async function signInPerson(): Promise<void> {
     [HONEYPOT_FIELD_NAME]: "",
   })
   if (forgot.status === 429) {
-    throw new Error(`${PERSON.email} had three reset mails this hour already; record again later`)
+    throw new Error(
+      `${PERSON.email} had too many reset mails this hour already; record again later`,
+    )
   }
   if (!forgot.ok) throw new Error(`the reset request answered ${forgot.status}`)
   await forgot.body?.cancel()
