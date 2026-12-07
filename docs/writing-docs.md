@@ -72,8 +72,12 @@ The website refuses to start without any of them.
   `docs-site.ts`).
 - A new published page needs its import and its `PUBLISHED_DOCS` entry in
   `apps/mpa/docs-list.ts`, its line in `.dockerignore` and in `infra/deploy/include.txt`, and the
-  pointer line. `apps/mpa/docs-site.test.ts` and `tests/dockerignore.test.ts` check all four. List
-  it in `docs/README.md` too.
+  pointer line. For every page in `PUBLISHED_DOCS`, `apps/mpa/docs-site.test.ts` checks that the
+  import reads the file the entry names and that the file starts with the pointer line, and
+  `tests/dockerignore.test.ts` checks its `.dockerignore` and `include.txt` lines. A page left out
+  of `PUBLISHED_DOCS` fails only `tests/dockerignore.test.ts`, and only when `.dockerignore`
+  lists it. List it in `docs/README.md` too: `tests/docs-map.test.ts`
+  checks that.
 - The entry names the file by its path from the repository's root, so a page may sit in a folder
   such as `docs/<product>/`. Its relative links resolve from that folder, and `include.txt` needs
   the folder's own line too ([start-a-product.md](start-a-product.md#seeds-own-pages-and-copy)).

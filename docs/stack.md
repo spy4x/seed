@@ -153,8 +153,8 @@ and `VM_REMOTE_WRITE_URL` and `VLOGS_URL` are empty. Compose then runs the shipp
 VictoriaMetrics, VictoriaLogs, Grafana, vmalert and Alertmanager, and vmagent and Vector send to
 them. Grafana is on
 `127.0.0.1:3000` of the machine, with no public address (docs/operator-access.md, "Admin consoles"; user
-`admin`, password `GRAFANA_PASS`), with both data sources already there
-(`infra/configs/grafana-datasources.yml`); it downloads the VictoriaLogs data source plugin, at the
+`admin`, password: the value of `GRAFANA_PASS` in the env file), with both data sources already
+there (`infra/configs/grafana-datasources.yml`); it downloads the VictoriaLogs data source plugin, at the
 version pinned in the Compose file, at its first start. Both databases keep 14 days, under
 `.volumes/victoriametrics` and `.volumes/victorialogs`.
 
