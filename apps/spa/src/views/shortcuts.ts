@@ -16,6 +16,8 @@ export interface SpaShortcutPorts {
   navigate: (href: string) => void
   openShortcuts: () => void
   openNewNote: () => void
+  /** Opens the Send feedback dialog, on every signed-in page. */
+  openFeedback: () => void
   /** The group whose Activity the rail shows, or `null` while it shows none. */
   activityGroupId: string | null
   /** The overview's own keys while it is open; `null` or left out on every other page. */
@@ -61,6 +63,7 @@ export function spaShortcutRows(ports: SpaShortcutPorts): ShortcutRow[] {
         { keys: "mod+z", description: `Shortcuts.undo`, group: general },
       ]
       : []),
+    { keys: "f", description: `Shortcuts.feedbackRow`, group: general, run: ports.openFeedback },
     close,
     go("g o", `Frame.overview`, OVERVIEW_PATHS.root),
     ...(notes ? [go("g n", `Frame.notes`, NOTE_PATHS.list)] : []),

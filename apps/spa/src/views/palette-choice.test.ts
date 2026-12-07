@@ -33,6 +33,7 @@ async function run(choice: SearchChoice, refused = false): Promise<string[]> {
     runPageCommand: record(`runPageCommand`),
     setTheme: record(`setTheme`),
     openShortcuts: record(`openShortcuts`),
+    openFeedback: record(`openFeedback`),
     signOut: record(`signOut`),
     install: record(`install`),
   }
@@ -51,6 +52,10 @@ describe(`runChoice`, () => {
     expect(await run({ kind: `group-settings`, groupId: STUDIO })).toEqual([
       `navigate /groups/${STUDIO}`,
     ])
+  })
+
+  it(`opens the Send feedback dialog through the same port as f`, async () => {
+    expect(await run({ kind: `feedback` })).toEqual([`openFeedback`])
   })
 
   it(`signs out through the shell's sign-out port, never on its own`, async () => {
