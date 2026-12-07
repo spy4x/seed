@@ -9,6 +9,7 @@ import { ONE_HOUR_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constan
 import { startIntervalRunner } from "@spy4x/platform/server/interval-runner"
 import { createAuthRoute } from "./routes/auth.ts"
 import { createOAuthRoute } from "./routes/auth-oauth.ts"
+import { createAssetLinksRoute } from "./routes/assetlinks.ts"
 import { createGuestRoute } from "./routes/auth-guest.ts"
 import { GUEST_LIMITED_PATHS, refuseGuests } from "./middlewares/guest-limits.ts"
 import { type GuestLimitedAction, GuestReminderKind } from "@domain/identity"
@@ -183,6 +184,8 @@ app.route(
     isFileStoreReachable: config.files ? files.isReachable : null,
   }),
 )
+// Public, before any route with a session gate: phones fetch it to let the Android app use passkeys.
+app.route("/.well-known", createAssetLinksRoute(config.androidApp))
 // The browser sends the web app's origin; behind the TLS-terminating proxy the API sees `http://`.
 const expectedOrigin = new URL(config.webAppUrl).origin
 const mutationGuards = createMutationGuards(config.webAppUrl, config.adminAppUrl)

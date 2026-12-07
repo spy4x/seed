@@ -268,6 +268,16 @@ routes answer 404. Register `https://<DOMAIN>/api/auth/google/callback`, or `/gi
 | `GITHUB_CLIENT_ID`     | GitHub's client id.     | [Sign-in providers](sign-in-providers.md) |
 | `GITHUB_CLIENT_SECRET` | GitHub's client secret. | [Sign-in providers](sign-in-providers.md) |
 
+## Passkeys in the Android app
+
+Set both or neither; one alone, or a malformed value, stops the API at start. Set, the site
+publishes `/.well-known/assetlinks.json` for the app and the API accepts the app's passkeys.
+
+| Variable                    | What it does                                                                             | Guide                                  |
+| --------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------- |
+| `ANDROID_APP_ID`            | The Android app's id, such as `com.example.app`.                                         | [The Android app](android.md#passkeys) |
+| `ANDROID_CERT_FINGERPRINTS` | The SHA-256 fingerprints of the keys that sign the app, comma-separated, colons optional. | [The Android app](android.md#passkeys) |
+
 ## Telegram
 
 | Variable                  | What it does                                                                                               | Guide                   |

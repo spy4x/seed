@@ -1013,6 +1013,9 @@ services:
       - MPA_DOMAIN=${MPA_DOMAIN:-}
       # The admin app's host, when it is deployed: the operator area (/api/admin) answers there only.
       - ADMIN_DOMAIN=${ADMIN_DOMAIN:-}
+      # Passkeys in the Android app: both set, or both empty for off (docs/android.md, "Passkeys").
+      - ANDROID_APP_ID=${ANDROID_APP_ID:-}
+      - ANDROID_CERT_FINGERPRINTS=${ANDROID_CERT_FINGERPRINTS:-}
       # Who may name the client in X-Real-IP: Traefik (compose.proxy.yml names it `traefik`) and
       # this project's website, which passes the browser's address on. Any other container on the
       # shared `proxy` network that sends such a header is refused
@@ -1071,6 +1074,15 @@ services:
       # request reaches the app; an empty `customrequestheaders` value removes the header.
       - 'traefik.http.middlewares.strip-cf-ip-${PROJECT}.headers.customrequestheaders.CF-Connecting-IP='
       - 'traefik.http.routers.api-${PROJECT}.middlewares=strip-cf-ip-${PROJECT}'
+      # Passkeys in the Android app (docs/android.md, "Passkeys"): phones fetch the app's statement
+      # from the SPA's host, so this path goes to the API, under its `/api` base path. The priority
+      # beats the SPA router's, which Traefik otherwise ranks first for its longer rule.
+      - 'traefik.http.routers.assetlinks-${PROJECT}.rule=Host(`${DOMAIN}`) && Path(`/.well-known/assetlinks.json`)'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.priority=1000'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.entrypoints=web'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.service=api-${PROJECT}'
+      - 'traefik.http.middlewares.api-prefix-${PROJECT}.addprefix.prefix=/api'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.middlewares=strip-cf-ip-${PROJECT},api-prefix-${PROJECT}'
     networks:
       - default
       - proxy

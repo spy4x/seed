@@ -30,6 +30,10 @@ services:
       # Keep the CF-Connecting-IP strip from compose.shared.yml's api-${PROJECT} router; see the
       # comment there for why it is required.
       - 'traefik.http.routers.api-${PROJECT}.middlewares=strip-cf-ip-${PROJECT}'
+      # The Android app's assetlinks.json router, HTTPS only too; plain HTTP redirects below.
+      - 'traefik.http.routers.assetlinks-${PROJECT}.entrypoints=websecure'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.tls=true'
+      - 'traefik.http.routers.assetlinks-${PROJECT}.tls.certresolver=${TRAEFIK_CERT_RESOLVER:-myresolver}'
       # Plain HTTP for DOMAIN answers a permanent redirect to HTTPS. A router of its own on the
       # `web` entry point, because the proxy also serves development hosts over plain HTTP and so
       # cannot redirect the whole entry point. Let's Encrypt's HTTP challenge still gets through:
