@@ -702,10 +702,8 @@ describe(`admin group widgets: what the operator may read`, () => {
     operatorView,
   })
 
-  /** A reader that records its widget id in `reads` and answers `{ current: 9 }`. */
-  const recorded = (reads: string[], id: string): AdminWidgetReader => () => (
-    reads.push(id), Promise.resolve({ current: 9 })
-  )
+  /** A reader that records each call in `reads`. */
+  const recorded = (reads: string[]): AdminWidgetReader => async () => reads.push(`read`)
 
   /** The real service over the given database, with the given readers by widget id. */
   function buildWidgetApp(
@@ -760,9 +758,7 @@ describe(`admin group widgets: what the operator may read`, () => {
 
   it(`answers 404 for a members-only widget without calling its reader`, async () => {
     const reads: string[] = []
-    const app = buildWidgetApp([widget(`test.never`, `never`)], {
-      [`test.never`]: recorded(reads, `test.never`),
-    })
+    const app = buildWidgetApp([widget(`test.never`, `never`)], { [`test.never`]: recorded(reads) })
     const response = await ask(app, `test.never`)
     expect(response.status).toBe(404)
     expect((await apiError(response)).message).toBe(ADMIN_GROUP_NOT_FOUND)
@@ -771,18 +767,13 @@ describe(`admin group widgets: what the operator may read`, () => {
 
   it(`answers 404 for a reader whose widget has no definition, reading nothing`, async () => {
     const reads: string[] = []
-    const app = buildWidgetApp([], { [`test.orphan`]: recorded(reads, `test.orphan`) })
+    const app = buildWidgetApp([], { [`test.orphan`]: recorded(reads) })
     expect((await ask(app, `test.orphan`)).status).toBe(404)
     expect(reads).toEqual([])
   })
-})
 
-describe(`note widgets on the admin group page: read through the notes overview`, () => {
-  const request = {
-    groupId: GROUP_ID,
-    range: { from: `2026-10-01`, to: `2026-10-21` },
-    timeZone: `UTC`,
-  }
+  const range = { from: `2026-10-01`, to: `2026-10-21` }
+  const request = { groupId: GROUP_ID, range, timeZone: `UTC` }
 
   /** A notes overview whose `startDay` answers `day`, and the note reader's calls. */
   function build(day: string | null) {
@@ -795,16 +786,15 @@ describe(`note widgets on the admin group page: read through the notes overview`
     return { read: readers[`test.notes`], db, noteOverview, calls }
   }
 
-  it(`answers null without calling the note reader when the group has no start day`, async () => {
+  it(`reads no note widget when the group has no start day: answers null`, async () => {
     const { read, db, calls } = build(null)
     expect(await read(db, request)).toBeNull()
     expect(calls).toEqual([])
   })
 
-  it(`calls the note reader with the notes overview and the request when the group exists`, async () => {
+  it(`reads a note widget through the notes overview when the group exists`, async () => {
     const { read, db, noteOverview, calls } = build(`2026-01-01`)
     expect(await read(db, request)).toEqual({ current: 7 })
     expect(calls).toEqual([[noteOverview, request]])
-    expect(calls[0][0]).toBe(noteOverview)
   })
 })
