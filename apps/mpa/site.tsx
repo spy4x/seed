@@ -20,7 +20,7 @@ import { OnThisPage, type OnThisPageLink } from "@spy4x/preact-ui/on-this-page"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { breadcrumbListJsonLd } from "@spy4x/platform/universal/seo"
 import { createFormatters, type Formatters } from "@spy4x/time/format"
-import { FORM_ACTIONS, SCREEN_PATHS } from "@ui/progressive.tsx"
+import { apiDocsOn, FORM_ACTIONS, SCREEN_PATHS } from "@ui/progressive.tsx"
 import { siteEnglishText } from "@ui/site-text.ts"
 import { BLOG_PATH, RSS_PATH } from "./blog.ts"
 import { AUTHOR_URL, REPOSITORY_URL, SITE_ICON, SITE_NAME, TRY_ENTRY } from "./brand.ts"
@@ -592,7 +592,7 @@ export function sectionLinks(
 /**
  * The footer's link columns: the product, the source, the person and rules behind it, and, once the
  * operator has added any, the contact links. The Blog link is there once a post is live, and the
- * API docs link while the notes are on.
+ * API docs link while the reference has content (`apiDocsOn`).
  */
 function footerGroups(
   t: Translator<string>,
@@ -631,7 +631,9 @@ function footerGroups(
         { label: t.t(`SiteFooter.issue`), href: `${REPOSITORY_URL}/issues`, external: true },
         { label: t.t(`SiteFooter.quickStart`), href: section(`/`, `quick-start`) },
         { label: t.t(`SiteFooter.docs`), href: href(DOCS_PATH) },
-        ...(notes ? [{ label: t.t(`SiteFooter.apiDocs`), href: href(API_DOCS_PATH) }] : []),
+        ...(apiDocsOn(notes)
+          ? [{ label: t.t(`SiteFooter.apiDocs`), href: href(API_DOCS_PATH) }]
+          : []),
         { label: t.t(`SiteFooter.changelog`), href: href(CHANGELOG_PATH) },
         { label: t.t(`SiteFooter.checklist`), href: href(CHECKLIST_PATH) },
         { label: t.t(`SiteFooter.status`), href: section(`/features`, `status`) },
