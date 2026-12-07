@@ -331,6 +331,13 @@ function Step(
         <ScreenForm pending={importing} onSubmit={() => props.onImport?.()}>
           <Stack>
             <div data-e2e="group-import-checked">{title}</div>
+            {state.summary.skipped.length > 0 && (
+              <p class="text-muted" data-e2e="group-import-skipped">
+                {t.t(`GroupImport.skipped`, {
+                  contents: fileContents(t, state.summary.skipped, `list`),
+                })}
+              </p>
+            )}
             {
               // Offline, the offline notice says why; "Try again" would only fail again.
               props.importFailed && !offline && (

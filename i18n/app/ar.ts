@@ -367,6 +367,7 @@ export default {
   "GroupImport.tooLarge": "حجم الملف أكبر من {size} ميغابايت.",
   "GroupImport.checking": "جارٍ فحص الملف…",
   "GroupImport.contains": "يحتوي على: {contents}.",
+  "GroupImport.skipped": "لن يُستورد ما يلي لأنه مُعطَّل في هذا التطبيق: {contents}.",
   "GroupImport.refused": "لا يمكن استيراد هذا الملف. لم يُحفظ شيء.",
   "GroupImport.unchecked": "تعذّر علينا فحص الملف.",
   "GroupImport.title": "استيراد مجموعة",

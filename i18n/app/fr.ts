@@ -343,6 +343,7 @@ export default {
   "GroupImport.tooLarge": "Le fichier dépasse {size} Mo.",
   "GroupImport.checking": "Vérification du fichier…",
   "GroupImport.contains": "Contenu : {contents}.",
+  "GroupImport.skipped": "Non importé, car désactivé dans cette application : {contents}.",
   "GroupImport.refused": "Ce fichier ne peut pas être importé. Rien n’a été enregistré.",
   "GroupImport.unchecked": "Impossible de vérifier le fichier.",
   "GroupImport.title": "Importer un groupe",

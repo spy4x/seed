@@ -344,6 +344,8 @@ export default {
   "GroupImport.tooLarge": "Файл больше {size} МБ.",
   "GroupImport.checking": "Проверяем файл…",
   "GroupImport.contains": "Внутри: {contents}.",
+  "GroupImport.skipped":
+    "Не будет импортировано, потому что в этом приложении это выключено: {contents}.",
   "GroupImport.refused": "Этот файл нельзя импортировать. Ничего не сохранено.",
   "GroupImport.unchecked": "Не удалось проверить файл.",
   "GroupImport.title": "Импорт группы",
