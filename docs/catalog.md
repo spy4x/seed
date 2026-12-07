@@ -161,8 +161,9 @@ work without JavaScript.
   links lead. Every other page of the website wins over it, so a category whose slug is the name of
   a page (`blog`, `docs`, `features`, `pricing`, `catalog`, `s`, `video`) or a language code (`de`) is never
   reached at that address. Pick category slugs that are none of these.
-- **Colours and sizes** are links (`?colour=<id>&size=<id>`). Once both are picked, the page says
-  whether that choice is in stock. The canonical address stays the item's.
+- **Colours and sizes** are links (`?colour=<id>&size=<id>#options`; the `#options` keeps the
+  choices in view after the page reloads). Once both are picked, the page says whether that choice
+  is in stock. The canonical address stays the item's.
 - **Languages.** The address without a language prefix always exists; `/de/catalog` and the like
   exist only for languages both the website and the catalog keep. A text missing in the page's
   language is shown in the catalog's default language.
