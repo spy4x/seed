@@ -70,7 +70,35 @@ describe("subscribers api", () => {
       )
     )
 
-    expect(await api.subscribe("nope", "news", ""))
+    expect(await api.subscribe("nope", "news", "", null))
       .toEqual({ ok: false, error: "Enter a valid e-mail address" })
+  })
+
+  it("sends the form's ticket with a subscribe, and none when the page has none", async () => {
+    const { api, calls } = harness(() => Response.json({}, { status: 202 }))
+
+    expect(await api.subscribe("ada@example.com", "news", "", "signed-ticket")).toEqual({
+      ok: true,
+    })
+    await api.subscribe("ada@example.com", "news", "", null)
+
+    const bodies = calls.map((call) => JSON.parse(call.body ?? "null"))
+    expect(bodies[0].ticket).toBe("signed-ticket")
+    expect("ticket" in bodies[1]).toBe(false)
+  })
+
+  it("gets a form ticket from the API, and none when the API gives none", async () => {
+    const issued = harness(() => Response.json({ ticket: "signed-ticket" }))
+    expect(await issued.api.ticket()).toBe("signed-ticket")
+    expect(issued.calls).toEqual([{ url: "/api/subscribers/ticket", method: "GET", body: null }])
+
+    const failures = [
+      () => Response.json({ error: { code: "internal", message: "off" } }, { status: 503 }),
+      () => new Response("not json"),
+      () => Promise.reject(new TypeError("offline")),
+    ]
+    for (const answer of failures) {
+      expect(await harness(answer).api.ticket()).toBeNull()
+    }
   })
 })
