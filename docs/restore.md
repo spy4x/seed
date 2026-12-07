@@ -136,13 +136,13 @@ tool first, then:
    deno task compose exec -T db rm /tmp/db.dump
    ```
 
-3. Finish as [Restore](#restore) steps 6 and 7 say.
-4. Put the web push keys back, owned by uid 1000, as the containers are:
+3. Put the web push keys back, owned by uid 1000, as the containers are:
 
    ```sh
    sudo install -m 600 -o 1000 -g 1000 vapid.json infra/configs/vapid.json
    ```
 
+4. Finish as [Restore](#restore) steps 6 and 7 say.
 5. Put the file store back as [The file store](#the-file-store) steps 1, 4 and 5 say, with your
    copy in place of `restored-files/run/files`: the blocks go to `.volumes/garage/data`, and the
    newest `meta/snapshots/*/db.sqlite` to `.volumes/garage/meta/db.sqlite`.
