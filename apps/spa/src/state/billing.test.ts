@@ -77,6 +77,27 @@ describe("billing store", () => {
     })
   })
 
+  it("shares one read among the pages that ask for the same group at once, and reads again later", async () => {
+    const answer = { ok: true as const, status: 200, data: { billing: billingJson } }
+    const { store, calls, hold, release } = harness(answer, answer)
+    hold()
+
+    // The read reaches the server after the device copy is asked for.
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
+    const first = store.load(groupId)
+    const second = store.load(groupId)
+    await tick()
+    release()
+    await Promise.all([first, second])
+    expect(calls.length).toBe(1)
+
+    const third = store.load(groupId)
+    await tick()
+    release()
+    await third
+    expect(calls.length).toBe(2)
+  })
+
   it("turns the trial's end and the notice's date into dates", async () => {
     const trial = {
       ...billingJson,

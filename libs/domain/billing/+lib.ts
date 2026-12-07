@@ -219,6 +219,48 @@ export function freePlanAllowsNothing(plans: readonly Plan[] = PLANS): boolean {
   )
 }
 
+/** The actions a group's plan refuses whatever the group holds, because their cap is 0. */
+export interface PlanRefusals {
+  /** `maxNotes` is 0: no note can be written. */
+  notes: boolean
+  /** `maxMembers` is 1 or less: nobody but the owner can join. */
+  members: boolean
+  /** `maxAttachments` or `storageBytes` is 0: no file can be attached. */
+  attachments: boolean
+}
+
+/** A plan that refuses none of the actions of {@link PlanRefusals}. */
+export const NO_REFUSALS: PlanRefusals = { notes: false, members: false, attachments: false }
+
+/**
+ * Which actions the group's plan refuses outright, so the app leaves them out instead of offering
+ * what the server always refuses. A cap that is reached but not 0 refuses nothing here. With
+ * billing off nothing is refused ({@link entitlementsOf}). `plans` is the catalog, {@link PLANS}
+ * unless a test passes its own.
+ */
+export function planRefusalsOf(
+  billing: Pick<GroupBilling, "enabled" | "planId">,
+  plans: readonly Plan[] = PLANS,
+): PlanRefusals {
+  const { limits } = entitlementsOf(billing.planId, billing.enabled, plans)
+  return {
+    notes: limits.maxNotes === 0,
+    members: limits.maxMembers !== null && limits.maxMembers <= 1,
+    attachments: limits.maxAttachments === 0 || limits.storageBytes === 0,
+  }
+}
+
+/**
+ * Whether any plan of the catalog refuses an action of {@link PlanRefusals}. Only then is a group's
+ * billing worth reading to know what to leave out: with Seed's own catalog it never is.
+ */
+export function plansMayRefuse(plans: readonly Plan[] = PLANS): boolean {
+  return plans.some((plan) => {
+    const refusals = planRefusalsOf({ enabled: true, planId: plan.id }, plans)
+    return refusals.notes || refusals.members || refusals.attachments
+  })
+}
+
 /**
  * The file rules of a group's plan. With billing off every group has the free plan's: unlike the
  * caps of {@link entitlementsOf}, they are never lifted. `plans` is the catalog, {@link PLANS}

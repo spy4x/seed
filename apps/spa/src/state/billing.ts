@@ -54,7 +54,19 @@ export function createBillingStore(
   /** A checkout or portal call is in flight. */
   const pending = signal(false)
 
-  async function load(groupId: string): Promise<void> {
+  /** The reads in flight, by group: pages that open at once share one read of the same group. */
+  const reading = new Map<string, Promise<void>>()
+
+  /** Reads `groupId`'s billing; a read of that group already in flight is shared, not repeated. */
+  function load(groupId: string): Promise<void> {
+    const running = reading.get(groupId)
+    if (running) return running
+    const read = readBilling(groupId).finally(() => reading.delete(groupId))
+    reading.set(groupId, read)
+    return read
+  }
+
+  async function readBilling(groupId: string): Promise<void> {
     try {
       const { value: billing } = await device.through(
         READ_KEYS.billing(groupId),
