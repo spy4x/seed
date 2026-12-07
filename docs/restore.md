@@ -123,8 +123,8 @@ newest snapshot.
 ## From a copy made by another tool
 
 The steps above read restic snapshots. With a copy your own tool made, as
-[Using your own backup tool](backups.md#using-your-own-backup-tool) says, take the files from your
-tool first, then:
+[Using your own backup tool](backups.md#using-your-own-backup-tool) says, first take `db.dump` and
+`vapid.json` from your tool into the app's directory, then:
 
 1. Set the database aside, as [Restore](#restore) steps 1 and 2 say.
 2. Load the dump into the empty database:
@@ -145,7 +145,8 @@ tool first, then:
 4. Finish as [Restore](#restore) steps 6 and 7 say.
 5. Put the file store back as [The file store](#the-file-store) steps 1, 4 and 5 say, with your
    copy in place of `restored-files/run/files`: the blocks go to `.volumes/garage/data`, and the
-   newest `meta/snapshots/*/db.sqlite` to `.volumes/garage/meta/db.sqlite`.
+   newest `meta/snapshots/*/db.sqlite` to `.volumes/garage/meta/db.sqlite`. Leave out the
+   `rm -r restored-files` there, and delete your copy once the files have proven right.
 
 To rehearse, load the dump into a spare database instead, as
 [Rehearse a restore](#rehearse-a-restore) says, with the `pg_restore` line above and

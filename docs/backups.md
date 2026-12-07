@@ -115,10 +115,12 @@ the app's directory. `<db>` is `DB_NAME` from the env file. Your tool must save:
    deno task compose exec -T db pg_dump --format=custom -d <db> -f /tmp/db.dump
    deno task compose cp db:/tmp/db.dump ./db.dump
    deno task compose exec -T db rm /tmp/db.dump
+   chmod 600 db.dump
    ```
 
-   Let your tool save `db.dump`. Do not copy `.volumes/postgres18` while the database runs: the
-   files change under the copy, and it may not start again.
+   Let your tool save `db.dump`. It holds every user's data, so only its owner may read it.
+   Do not copy `.volumes/postgres18` while the database runs: the files change under the copy, and
+   it may not start again.
 2. **The web push keys**, `infra/configs/vapid.json`. They exist on the server only. Without them,
    every push subscription stops working.
 3. **The bundled file store** ([Files](files.md)): `.volumes/garage/data`, which holds the files,
@@ -126,8 +128,10 @@ the app's directory. `<db>` is `DB_NAME` from the env file. Your tool must save:
    Leave out the rest of `.volumes/garage/meta`: that database changes under a copy. The folders
    belong to root, so your tool must read as root. A product on another S3 store relies on that
    store's own backups instead.
-4. **The env file**, `infra/envs/.env.prod`. It holds the file store's key, and no backup on the
-   server saves it. Keep its copy away from the server.
+4. **The env file**. It holds the file store's key, and no backup on the server saves it. It stays
+   on your machine as `infra/envs/.env.prod`, and every deploy copies it to `infra/envs/.env` on
+   the server ([Deploy to a server](deploy.md#the-env-file)). Keep a copy of it away from the
+   server.
 
 Valkey (`kv`) is a cache: it need not be saved.
 
