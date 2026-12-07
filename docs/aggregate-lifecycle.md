@@ -117,8 +117,10 @@ ones without. Nothing imports it; it is for a person to open.
    no notes, and an import skips a file's notes without a word, so its check lists the tags only.
 4. A change an older file cannot satisfy raises `GROUP_EXPORT_VERSION`
    (`libs/domain/groups/export-import.ts`) and still reads the older version.
-5. Add it to `tests/integration/group-files.integration.test.ts`: a round trip gives the same
-   contents under new ids, and a failure halfway writes nothing.
+5. Test that a round trip gives the same contents under new ids, and a failure halfway writes
+   nothing. Seed's own `tests/integration/group-files.integration.test.ts` reads the registry and
+   expects a new aggregate's part empty, so a product tests its aggregate in a file of its own and
+   leaves Seed's unedited.
 6. **Spreadsheet.** Give it a `csv` part: the columns of `CsvColumn` (`@spy4x/platform/universal/csv`),
    each a field of the entry, its `header` an `app` catalog key such as `NoteSpreadsheet.title`
    (add the key to `i18n/app/*.ts` in every language, `i18n/TRANSLATING.md`), and a `format` for a
