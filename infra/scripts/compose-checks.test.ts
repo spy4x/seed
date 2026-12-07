@@ -160,3 +160,7 @@ Deno.test("every product service is a service of the shared Compose file", async
   expect(services.length).toBeGreaterThan(PRODUCT_SERVICES.length)
   for (const service of PRODUCT_SERVICES) expect(services).toContain(service)
 })
+
+Deno.test("Garage is a product service, so a first deploy with files on starts it before the API must be healthy", () => {
+  expect(PRODUCT_SERVICES).toContain("garage")
+})
