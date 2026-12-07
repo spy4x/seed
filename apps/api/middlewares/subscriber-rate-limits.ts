@@ -10,19 +10,27 @@ import {
   serveRemoteAddr,
   userThenIp,
 } from "@spy4x/platform/rate-limit/hono"
+import { sha256Hex } from "@spy4x/platform/tokens"
 import type { APIContext } from "../_types.ts"
 
 /** Confirm mails one address may be sent per {@link SUBSCRIBE_RECIPIENT_WINDOW_MS}, from any IP. */
 export const SUBSCRIBE_MAILS_PER_RECIPIENT = 3
 
-/** The window of {@link SUBSCRIBE_MAILS_PER_RECIPIENT} and {@link SUBSCRIBE_MAILS_SITE_WIDE}: one hour. */
+/**
+ * The window of {@link SUBSCRIBE_MAILS_PER_RECIPIENT}, {@link SUBSCRIBE_MAILS_SITE_WIDE} and
+ * {@link SUBSCRIBE_MAILS_PER_TICKET}: one hour.
+ */
 export const SUBSCRIBE_RECIPIENT_WINDOW_MS = 60 * 60_000
 
 /**
  * Confirm mails the whole site may send per {@link SUBSCRIBE_RECIPIENT_WINDOW_MS}, to any
- * addresses: what a bot that passes the honeypot can still make the site mail strangers.
+ * addresses: what a bot that opens the form, waits for its ticket to age and passes the honeypot
+ * can still make the site mail strangers. The API logs a warning when the last one is spent.
  */
 export const SUBSCRIBE_MAILS_SITE_WIDE = 30
+
+/** Confirm mails one form ticket may send per {@link SUBSCRIBE_RECIPIENT_WINDOW_MS}, from any IP. */
+export const SUBSCRIBE_MAILS_PER_TICKET = 3
 
 /** The limits of the subscriber routes, none of which knows a user. */
 export interface SubscriberRateLimits {
@@ -41,6 +49,12 @@ export interface SubscriberRateLimits {
    * and the IP, so a flood of fresh addresses from fresh IPs still mails only so many strangers.
    */
   mailSiteWide(): Promise<RateLimitDecision>
+  /**
+   * Spends one of a form ticket's {@link SUBSCRIBE_MAILS_PER_TICKET} confirm mails, whatever the
+   * IP, so one ticket scraped from a page cannot be replayed from many. Keyed by the ticket's
+   * SHA-256: Valkey never holds a ticket.
+   */
+  mailByTicket(ticket: string): Promise<RateLimitDecision>
 }
 
 export interface SubscriberRateLimitSettings {
@@ -78,6 +92,11 @@ export function createSubscriberRateLimits(
     limit: SUBSCRIBE_MAILS_SITE_WIDE,
     clock,
   })
+  const ticket = createStoreLimiter(store(`ratelimit-subscribe-ticket`), {
+    windowMs: SUBSCRIBE_RECIPIENT_WINDOW_MS,
+    limit: SUBSCRIBE_MAILS_PER_TICKET,
+    clock,
+  })
   const byIp = userThenIp<APIContext>(() => undefined, { trustedProxy: `x-real-ip` })
   return {
     subscribeByIp: createRateLimitMiddleware(subscribe, {
@@ -93,5 +112,7 @@ export function createSubscriberRateLimits(
     mailByRecipient: async (email) =>
       await recipient.check(`subscribe-recipient:${await settings.recipientKey(email)}`),
     mailSiteWide: () => site.check(`subscribe-site`),
+    mailByTicket: async (formTicket) =>
+      await ticket.check(`subscribe-ticket:${await sha256Hex(formTicket)}`),
   }
 }

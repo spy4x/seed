@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd"
 import { encodeBase64Url } from "@std/encoding"
 import { sha256Hex } from "@spy4x/platform/tokens"
 import {
+  createFormTickets,
   createListCrypto,
   createRecipientLimitKey,
   DEV_SUBSCRIBERS_SECRET,
@@ -174,6 +175,24 @@ describe("subscriber setup", () => {
     expect(await key(`Ada@Example.com`)).toBe(await key(`ada@example.com`))
     expect(await key(`ada@example.com`)).not.toBe(await sha256Hex(`ada@example.com`))
     expect(await key(`ada@example.com`)).not.toBe(await other(`ada@example.com`))
+  })
+
+  it("a form ticket issued before a rotation still works after it", async () => {
+    const issued = Date.UTC(2026, 11, 7)
+    const later = issued + 60_000
+    const before = await createFormTickets(
+      { secret: OLD_SECRET, previousSecrets: [] },
+      () => issued,
+    )
+    const after = await createFormTickets(
+      { secret: SECRET, previousSecrets: [OLD_SECRET] },
+      () => later,
+    )
+    const unrelated = await createFormTickets({ secret: SECRET, previousSecrets: [] }, () => later)
+    const ticket = await before.issue()
+
+    expect(await after.accepts(ticket)).toBe(true)
+    expect(await unrelated.accepts(ticket)).toBe(false)
   })
 
   it("links carry the list and the token in the query", () => {

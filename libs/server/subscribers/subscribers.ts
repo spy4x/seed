@@ -1,6 +1,8 @@
 import { decodeBase64Url } from "@std/encoding"
 import { createSubscriptionCrypto, type SubscriptionCrypto } from "@spy4x/server/subscribers"
+import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
 import { deriveSecret, MIN_SECRET_LENGTH } from "@spy4x/platform/tokens"
+import { type } from "arktype"
 import type { SubscriberList } from "@domain/subscribers"
 
 /**
@@ -140,6 +142,59 @@ export async function createRecipientLimitKey(
     secret: await deriveSecret(setup.secret, `subscribers:recipient-limit`),
   })
   return (email) => crypto.subscriberKey(email)
+}
+
+/** A form ticket younger than this is refused: a person types an address, a script posts at once. */
+export const SUBSCRIBE_TICKET_MIN_AGE_MS = 2_000
+
+/** How long a form ticket works: a day, so a page left open still subscribes. */
+export const SUBSCRIBE_TICKET_TTL_MS = 24 * 60 * 60_000
+
+const ticketSchema = type({ issuedAt: `number.integer` })
+
+/** Issues and checks the tickets a subscribe form carries (see {@link createFormTickets}). */
+export interface FormTickets {
+  /** A new ticket, stamped with the current time. */
+  issue(): Promise<string>
+  /**
+   * Whether `ticket` is one this API signed, now or before a rotation, not expired, and at least
+   * {@link SUBSCRIBE_TICKET_MIN_AGE_MS} old. A ticket stamped in the future is too young.
+   */
+  accepts(ticket: string): Promise<boolean>
+}
+
+/**
+ * The signed tickets of the subscribe forms. A page asks for one when it renders a form, and the
+ * form posts it back: a script that posts without opening a page, or at once, sends no mail. The
+ * key is derived from the secret for this purpose alone, and the previous secrets still verify
+ * a ticket from before a rotation. `now` is injected by tests.
+ */
+export async function createFormTickets(
+  setup: SubscribersSetup,
+  now: () => number = Date.now,
+): Promise<FormTickets> {
+  const label = `subscribers:form-ticket`
+  const codecs = await Promise.all(
+    [setup.secret, ...setup.previousSecrets].map(async (secret) =>
+      createSignedPayloadCodec({
+        secret: await deriveSecret(secret, label),
+        purpose: `subscribers.ticket`,
+        version: 1,
+        schema: ticketSchema,
+        now,
+      })
+    ),
+  )
+  return {
+    issue: () => codecs[0].sign({ issuedAt: now() }, { ttlMs: SUBSCRIBE_TICKET_TTL_MS }),
+    async accepts(ticket) {
+      for (const codec of codecs) {
+        const read = await codec.verify(ticket)
+        if (read.ok) return now() - read.value.issuedAt >= SUBSCRIBE_TICKET_MIN_AGE_MS
+      }
+      return false
+    },
+  }
 }
 
 /**
