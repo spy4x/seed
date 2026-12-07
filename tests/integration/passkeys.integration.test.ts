@@ -662,6 +662,17 @@ Deno.test("a sign-in whose backup-eligible flag differs from the stored one is r
   })
 })
 
+Deno.test("a known backup eligibility is kept when a sign-in is not backed up", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await passwordAccount(app, "ada@example.com")
+    const { keyId } = await (await addPasskey(ada.visitor, new SoftPasskey(ORIGIN))).json()
+
+    await app.db.passkeys.recordUse(keyId, { counter: 1, backedUp: false })
+    expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: true, backedUp: false })
+  })
+})
+
 Deno.test("a passkey stored before backup eligibility was kept signs in unchecked and stays unknown when not backed up", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql)
