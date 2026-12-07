@@ -9,14 +9,16 @@ import type {
 /**
  * A passkey made in software for the passkey tests (#222): a real ES256 key from Web Crypto, and
  * the bytes a browser sends for `create()` and `get()`, so the API's checks run end to end. The
- * `user present`, `user verified`, `backup eligible` and `backed up` flags are always set, as by a
- * synced passkey.
+ * `user present` and `user verified` flags are always set; `backup eligible` and `backed up` are
+ * set while {@link SoftPasskey.synced} is true, as by a synced passkey.
  */
 export class SoftPasskey {
   readonly #rawId = crypto.getRandomValues(new Uint8Array(32))
   #keys: CryptoKeyPair | null = null
   /** The user handle the server put in the options, given back at each sign-in. */
   userHandle: string | null = null
+  /** False sends the next answers without `backup eligible` and `backed up`, as a device-bound key. */
+  synced = true
 
   constructor(readonly origin: string) {}
 
@@ -39,7 +41,7 @@ export class SoftPasskey {
       ]),
     )
     const authData = concat(
-      await header(options.rp.id!, FLAGS | ATTESTED, 0),
+      await header(options.rp.id!, this.#flags() | ATTESTED, 0),
       new Uint8Array(16),
       new Uint8Array([0, this.#rawId.length]),
       this.#rawId,
@@ -66,7 +68,7 @@ export class SoftPasskey {
 
   /** Answers `navigator.credentials.get()` for `options`. */
   async get(options: PublicKeyCredentialRequestOptionsJSON): Promise<AuthenticationResponse> {
-    const authData = await header(options.rpId!, FLAGS, 0)
+    const authData = await header(options.rpId!, this.#flags(), 0)
     const clientDataJSON = clientData("webauthn.get", options.challenge, this.origin)
     const hash = new Uint8Array(
       await crypto.subtle.digest("SHA-256", decodeBase64Url(clientDataJSON)),
@@ -91,6 +93,10 @@ export class SoftPasskey {
     }
   }
 
+  #flags(): number {
+    return this.synced ? PRESENT_VERIFIED | SYNCED : PRESENT_VERIFIED
+  }
+
   async #pair(): Promise<CryptoKeyPair> {
     this.#keys ??= await crypto.subtle.generateKey(
       { name: "ECDSA", namedCurve: "P-256" },
@@ -101,8 +107,10 @@ export class SoftPasskey {
   }
 }
 
-/** User present, user verified, backup eligible, backed up. */
-const FLAGS = 1 | 4 | 8 | 16
+/** User present, user verified. */
+const PRESENT_VERIFIED = 1 | 4
+/** Backup eligible, backed up. */
+const SYNCED = 8 | 16
 /** Attested credential data follows. */
 const ATTESTED = 64
 

@@ -840,7 +840,7 @@ export default {
     "ブログページで記事をまとめる単位です。一覧から選ぶか、新しく入力してください。",
   "AdminBlogEditor.authorUrl": "著者のリンク",
   "AdminBlogEditor.authorUrlHint":
-    "記事に表示される著者名のリンク先です。「自己紹介」ページなどを指定すると、読者や検索エンジンに誰が書いたかが伝わります。リンクが不要なら空欄のままにします。",
+    "記事の著者名のリンク先です（「自己紹介」ページなど）。不要なら空欄のままにします。",
   "AdminBlogEditor.relatedFeature": "関連する機能",
   "AdminBlogEditor.relatedFeatureHint":
     "この記事が扱うサイトの機能ページです。たとえば /features/realtime なら realtime。記事の著者行の下にリンクされます。なければ空欄のままにします。",

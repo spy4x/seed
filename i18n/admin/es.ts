@@ -907,7 +907,7 @@ export default {
     "Agrupa las entradas en la página del blog. Elige uno o escribe uno nuevo.",
   "AdminBlogEditor.authorUrl": "Enlace del autor",
   "AdminBlogEditor.authorUrlHint":
-    "El nombre del autor en la entrada enlazará aquí, por ejemplo a su página «Sobre mí», para que lectores y buscadores sepan quién la escribió. Déjalo vacío si no quieres enlace.",
+    "Enlaza el nombre del autor en la entrada, por ejemplo a su página «Sobre mí». Déjalo vacío si no quieres enlace.",
   "AdminBlogEditor.relatedFeature": "Función relacionada",
   "AdminBlogEditor.relatedFeatureHint":
     "La página de función del sitio de la que trata la entrada, por ejemplo realtime para /features/realtime. La entrada la enlaza bajo la línea del autor. Déjalo vacío si no hay ninguna.",

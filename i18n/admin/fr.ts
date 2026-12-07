@@ -913,7 +913,7 @@ export default {
     "Regroupe les articles sur la page du blog. Choisissez-en un ou saisissez-en un nouveau.",
   "AdminBlogEditor.authorUrl": "Lien vers l’auteur",
   "AdminBlogEditor.authorUrlHint":
-    "Le nom de l’auteur dans l’article renverra ici, par exemple vers sa page « À propos », pour que lecteurs et moteurs de recherche sachent qui l’a écrit. Laissez vide pour ne pas mettre de lien.",
+    "Lien sur le nom de l’auteur dans l’article, par exemple vers sa page « À propos ». Laissez vide pour aucun lien.",
   "AdminBlogEditor.relatedFeature": "Fonctionnalité liée",
   "AdminBlogEditor.relatedFeatureHint":
     "La page de fonctionnalité du site dont parle l’article, par exemple realtime pour /features/realtime. L’article la lie sous la ligne de l’auteur. Laissez vide s’il n’y en a pas.",

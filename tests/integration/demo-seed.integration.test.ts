@@ -131,11 +131,13 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
     expect(counts.activeSessions).toBe(
       data.users.reduce((sum, user) => sum + user.sessions.length, 0),
     )
-    // Every fake passkey is a key of method `passkey` with its row, linked in the audit trail.
+    // Every fake passkey is a device-bound key of method `passkey` with its row, linked in the
+    // audit trail.
     expect(counts.passkeys).toBe(FAKE_PASSKEYS)
     const passkeyKeys = await sql`
       SELECT 1 FROM auth_keys k JOIN auth_passkeys p ON p.key_id = k.id AND p.user_id = k.user_id
       WHERE k.method = 'passkey' AND k.subject LIKE 'fake-%'
+        AND p.backup_eligible = false AND NOT p.backed_up
     `
     expect(passkeyKeys).toHaveLength(FAKE_PASSKEYS)
     const linked = await sql`

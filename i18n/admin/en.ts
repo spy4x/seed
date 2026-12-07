@@ -855,7 +855,7 @@ export default {
   "AdminBlogEditor.topicHint": "Groups posts on the blog page. Pick one or type a new one.",
   "AdminBlogEditor.authorUrl": "Author link",
   "AdminBlogEditor.authorUrlHint":
-    "The author's name on the post links here, such as their About page, so readers and search engines can tell who wrote it. Leave empty for no link.",
+    "Links the author's name on the post, such as their About page. Leave empty for none.",
   "AdminBlogEditor.relatedFeature": "Related feature",
   "AdminBlogEditor.relatedFeatureHint":
     "The website's feature page this post is about, such as realtime for /features/realtime. The post links it under the byline. Leave empty for none.",

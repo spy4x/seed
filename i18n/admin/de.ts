@@ -890,7 +890,7 @@ export default {
     "Ordnet Beiträge auf der Blogseite. Wähle eines aus oder tippe ein neues ein.",
   "AdminBlogEditor.authorUrl": "Link zum Autor",
   "AdminBlogEditor.authorUrlHint":
-    "Der Name des Autors im Beitrag verlinkt hierher, etwa auf seine „Über mich“-Seite. So sehen Leser und Suchmaschinen, wer ihn geschrieben hat. Für keinen Link einfach leer lassen.",
+    "Verlinkt den Namen des Autors im Beitrag, etwa auf seine „Über mich“-Seite. Ohne Link einfach leer lassen.",
   "AdminBlogEditor.relatedFeature": "Zugehörige Funktion",
   "AdminBlogEditor.relatedFeatureHint":
     "Die Funktionsseite der Website, um die es im Beitrag geht, etwa realtime für /features/realtime. Der Beitrag verlinkt sie unter der Autorenzeile. Leer lassen, wenn es keine gibt.",

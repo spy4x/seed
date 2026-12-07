@@ -68,6 +68,8 @@ CREATE TABLE auth_passkeys (
     backed_up BOOLEAN DEFAULT false NOT NULL,
     name TEXT NOT NULL,
     last_used_at TIMESTAMPTZ,
+    -- See migration 2026_12_25_0001_passkey_backup_eligible.sql. NULL: unknown, not checked.
+    backup_eligible BOOLEAN,
     CONSTRAINT auth_passkeys_key_fkey FOREIGN KEY (key_id, user_id)
         REFERENCES auth_keys (id, user_id) ON DELETE CASCADE,
     CONSTRAINT auth_passkeys_public_key_check CHECK (octet_length(public_key) BETWEEN 1 AND 2048),

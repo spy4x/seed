@@ -902,7 +902,7 @@ export default {
   "AdminBlogEditor.topicHint": "Agrupa os posts na página do blog. Escolha um ou digite um novo.",
   "AdminBlogEditor.authorUrl": "Link do autor",
   "AdminBlogEditor.authorUrlHint":
-    "O nome do autor no post vai levar para cá, como a página “Sobre mim”, para que leitores e buscadores saibam quem o escreveu. Deixe em branco se não quiser link.",
+    "Link no nome do autor no post, como a página “Sobre mim”. Deixe em branco se não quiser link.",
   "AdminBlogEditor.relatedFeature": "Recurso relacionado",
   "AdminBlogEditor.relatedFeatureHint":
     "A página de recurso do site de que o post trata, como realtime para /features/realtime. O post leva a ela abaixo da linha do autor. Deixe em branco se não houver.",
