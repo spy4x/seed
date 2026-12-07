@@ -561,11 +561,17 @@ export interface NoteSearchPayload {
   actor: Actor
   /** The text, trimmed and of a valid length (`parseNoteSearchRequest`). */
   q: string
+  /**
+   * Limits the search to this group, still only while the actor is a member of it. An API token
+   * sends its own group; the SPA sends none and searches every group of the person.
+   */
+  groupId?: string
 }
 
 /**
- * The live notes, in every group the actor is a member of now, whose title or body hold every word
- * of the text, each as a word or the start of one; at most {@link NOTE_SEARCH_LIMIT}, best first.
+ * The live notes, in every group the actor is a member of now (or in `groupId` alone), whose title
+ * or body hold every word of the text, each as a word or the start of one; at most
+ * {@link NOTE_SEARCH_LIMIT}, best first.
  */
 export class NoteSearchQuery implements Query<NoteSearchPayload, { notes: NoteSearchHit[] }> {
   __resultType?: { notes: NoteSearchHit[] }
@@ -630,8 +636,14 @@ export interface NoteRepository {
   /**
    * The live notes matching `text` in the groups the user is an active member of, at most `limit`,
    * best first. Membership is part of the one query that finds them, never a filter after it.
+   * With `groupId`, only that group's notes, and none when the user is not a member of it.
    */
-  searchForMember(userId: number, text: string, limit: number): Promise<NoteSearchHit[]>
+  searchForMember(
+    userId: number,
+    text: string,
+    limit: number,
+    groupId?: string,
+  ): Promise<NoteSearchHit[]>
   /**
    * Throws `ID_ALREADY_EXISTS` when the id holds a different note, and a `PlanError` when the group
    * already holds `allowance` notes (`null` for no cap), counted in the write's own transaction.

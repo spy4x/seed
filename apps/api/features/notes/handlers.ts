@@ -189,8 +189,9 @@ export interface NoteSearchHandlerDependencies {
 }
 
 /**
- * Searches the live notes of every group the person is a member of now. Membership is decided by
- * the search query itself, so there is no group to check first. A person past the search budget
+ * Searches the live notes of every group the person is a member of now, or of the payload's group
+ * alone. Membership is decided by the search query itself, so there is no group to check first: a
+ * group the person is not in gives no notes. A person past the search budget
  * gets `SEARCH_RATE_LIMITED`.
  */
 export function createNoteSearchHandler(
@@ -200,6 +201,13 @@ export function createNoteSearchHandler(
     if (!await searchAllowed(data.actor.userId)) {
       throw new NoteError("SEARCH_RATE_LIMITED", "Too many searches. Wait a minute")
     }
-    return { notes: await notes.searchForMember(data.actor.userId, data.q, NOTE_SEARCH_LIMIT) }
+    return {
+      notes: await notes.searchForMember(
+        data.actor.userId,
+        data.q,
+        NOTE_SEARCH_LIMIT,
+        data.groupId,
+      ),
+    }
   }
 }
