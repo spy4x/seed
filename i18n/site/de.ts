@@ -1045,6 +1045,8 @@ export default {
     "Ein Modell der Warteschlange von Seed. Die echte liegt in IndexedDB und schickt jede Änderung mit ihrem Idempotenzschlüssel.",
   "PostFigure.OfflineSyncDemo.fallback":
     "Offline wird eine neue Notiz auf dem Gerät gespeichert und als „Wartet auf Sync“ markiert. Sobald das Netz zurück ist, geht die Warteschlange in der Reihenfolge an den Server, in der sie geschrieben wurde.",
+  "PostFigure.OfflineSyncDemo.noScript":
+    "Gezeigt offline, mit einer Notiz, die auf Sync wartet. Schalte JavaScript ein, um es selbst auszuprobieren.",
   "PostFigure.CostCalculator.title": "Was der Pro-Tarif der Demo dein Team kostet",
   "PostFigure.CostCalculator.lead":
     "Pro wird pro Mitglied abgerechnet. Stell die Größe deines Teams ein.",

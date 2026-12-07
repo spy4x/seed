@@ -938,6 +938,8 @@ export default {
     "Seed 发送队列的模型。真实的队列保存在 IndexedDB 中，每次写入都带着自己的幂等键发送。",
   "PostFigure.OfflineSyncDemo.fallback":
     "离线时，新笔记会保存在设备上，并标为“等待同步”。网络恢复后，队列会按写入顺序发送到服务器。",
+  "PostFigure.OfflineSyncDemo.noScript":
+    "显示的是离线状态，有一条笔记在等待同步。开启 JavaScript 即可亲自试试。",
   "PostFigure.CostCalculator.title": "演示版 Pro 套餐的团队费用",
   "PostFigure.CostCalculator.lead": "Pro 按成员计费。设置你的团队人数。",
   "PostFigure.CostCalculator.members": "团队成员",

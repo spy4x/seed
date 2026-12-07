@@ -1073,6 +1073,8 @@ export default {
     "Un modèle de la file d’attente de Seed. La vraie file vit dans IndexedDB et envoie chaque écriture avec sa clé d’idempotence.",
   "PostFigure.OfflineSyncDemo.fallback":
     "Hors ligne, une nouvelle note est enregistrée sur l’appareil et marquée « En attente de synchro ». Quand le réseau revient, la file part vers le serveur dans l’ordre où elle a été écrite.",
+  "PostFigure.OfflineSyncDemo.noScript":
+    "Affiché hors ligne, avec une note en attente de synchro. Activez JavaScript pour l’essayer vous-même.",
   "PostFigure.CostCalculator.title": "Ce que coûte à votre équipe l’offre Pro de la démo",
   "PostFigure.CostCalculator.lead":
     "Pro est facturé par membre. Indiquez la taille de votre équipe.",

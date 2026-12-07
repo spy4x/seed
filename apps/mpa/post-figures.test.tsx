@@ -249,4 +249,35 @@ describe(`OfflineSyncDemo`, () => {
     expect(html).toContain(`Changes waiting to sync: 1`)
     expect(html).toMatch(/aria-checked="true"[^>]*>(?:<svg[\s\S]*?<\/svg>)?Offline/)
   })
+
+  it(`tells a reader without JavaScript what it shows, in the post's language, not the shared note about numbers (#759)`, () => {
+    const note = (language: `en` | `ru`) => {
+      const html = renderToString(
+        <OfflineSyncDemo
+          figure={{ id: `offline-sync-demo`, language, messages: figureCatalog(language) }}
+        />,
+      )
+      return html.match(/<noscript>[\s\S]*?<p[^>]*>([\s\S]*?)<\/p>/)?.[1]
+    }
+    const t = (language: `en` | `ru`) => siteTranslator(language)
+
+    expect(note(`en`)).toBe(t(`en`).t(`PostFigure.OfflineSyncDemo.noScript`))
+    expect(note(`ru`)).toBe(t(`ru`).t(`PostFigure.OfflineSyncDemo.noScript`))
+    expect(note(`ru`)).not.toBe(note(`en`))
+    expect(note(`en`)).not.toBe(t(`en`).t(`PostFigure.noScript`))
+  })
+})
+
+describe(`PostFigure`, () => {
+  it(`keeps the shared note about the post's numbers for a figure that names no note of its own (#759)`, () => {
+    const html = renderToString(
+      <HostingCost
+        server={`cpx32`}
+        developers={3}
+        figure={{ id: `hosting-cost`, language: `en`, messages: figureCatalog(`en`) }}
+      />,
+    )
+
+    expect(html).toMatch(/<noscript>[\s\S]*?<p[^>]*>Shown with the post's numbers\./)
+  })
 })

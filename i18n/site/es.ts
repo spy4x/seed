@@ -1048,6 +1048,8 @@ export default {
     "Un modelo de la cola de cambios de Seed. La cola real vive en IndexedDB y envía cada escritura con su clave de idempotencia.",
   "PostFigure.OfflineSyncDemo.fallback":
     "Sin conexión, una nota nueva se guarda en el dispositivo marcada como «Pendiente de sincronizar». Cuando vuelve la red, la cola llega al servidor en el orden en que se escribió.",
+  "PostFigure.OfflineSyncDemo.noScript":
+    "Se muestra sin conexión, con una nota pendiente de sincronizar. Activa JavaScript para probarlo tú.",
   "PostFigure.CostCalculator.title": "Lo que cuesta a tu equipo el plan Pro de la demo",
   "PostFigure.CostCalculator.lead": "Pro se cobra por miembro. Indica el tamaño de tu equipo.",
   "PostFigure.CostCalculator.members": "Miembros del equipo",

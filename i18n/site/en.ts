@@ -1013,6 +1013,8 @@ export default {
     "A model of Seed's outbox. The real queue lives in IndexedDB and sends each write with its idempotency key.",
   "PostFigure.OfflineSyncDemo.fallback":
     "Offline, a new note is saved on the device and marked “Waiting to sync”. When the network is back, the queue goes to the server in the order it was written.",
+  "PostFigure.OfflineSyncDemo.noScript":
+    "Shown offline, with one note waiting to sync. Turn on JavaScript to try it yourself.",
   "PostFigure.CostCalculator.title": "What the demo's Pro plan costs your team",
   "PostFigure.CostCalculator.lead": "Pro is billed per member. Set your team's size.",
   "PostFigure.CostCalculator.members": "Team members",
