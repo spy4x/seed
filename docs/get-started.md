@@ -20,9 +20,11 @@ http://app.localhost.
 
 ## Run it
 
-1. Create your product's repository from the template, and clone it:
+1. Sign the GitHub CLI in once, then create your product's repository from the template and clone
+   it:
 
    ```sh
+   gh auth login
    gh repo create my-product --template spy4x/seed --private --clone
    ```
 
@@ -52,12 +54,14 @@ http://app.localhost.
 
 ## What opens where
 
-| Address                 | What                                                                  |
-| ----------------------- | --------------------------------------------------------------------- |
-| http://app.localhost    | The product. Sign up with any address.                                |
-| http://localhost:3000   | Grafana, the metrics and logs. User `admin`, password `GRAFANA_PASS`. |
-| http://admin.localhost  | The admin app, once you turn it on (below).                           |
-| The website's own host  | The public website, once you turn it on (below).                      |
+| Address                | What                                                              |
+| ---------------------- | ----------------------------------------------------------------- |
+| http://app.localhost   | The product. Sign up with any address.                            |
+| http://localhost:3000  | Grafana, the metrics and logs. User `admin`, password below.      |
+| http://admin.localhost | The admin app, once you turn it on (below).                       |
+| http://site.localhost  | The public website, once you turn it on (below).                  |
+
+Grafana's password is the value of `GRAFANA_PASS` in `infra/envs/.env`.
 
 In development no mail leaves your machine. The worker prints each mail, with its sign-up code, in
 its log:
