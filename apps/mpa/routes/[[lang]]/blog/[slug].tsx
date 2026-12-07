@@ -260,7 +260,7 @@ function PostBody(
                       <a
                         href={post.authorUrl}
                         rel="author"
-                        class="rounded-sm underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                        class="rounded-sm underline underline-offset-4 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
                         data-e2e="blog-post-author"
                       >
                         {post.authorName}
@@ -274,7 +274,7 @@ function PostBody(
               <p class="text-sm" data-e2e="blog-post-feature">
                 <a
                   href={href(`/features/${feature.slug}`)}
-                  class="inline-flex min-h-11 items-center rounded-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus sm:min-h-0"
+                  class="inline-flex min-h-11 items-center rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus sm:min-h-0"
                 >
                   {t.t(`Blog.relatedFeature`, { name: t.t(feature.name) })}
                 </a>
@@ -347,7 +347,7 @@ function TranslationLinks(
             href={postAddress(version)}
             hreflang={version.language}
             lang={version.language}
-            class="font-medium text-primary underline"
+            class="font-medium text-primary underline underline-offset-4"
           >
             {part.value}
           </a>
@@ -411,7 +411,10 @@ function ReadNext({ posts }: { posts: readonly PublicBlogPostSummary[] }): JSX.E
             />
           </>
         )}
-        <a href={href(BLOG_PATH)} class="self-start font-medium text-primary underline">
+        <a
+          href={href(BLOG_PATH)}
+          class="self-start font-medium text-primary underline underline-offset-4"
+        >
           {t.t(`Blog.allPosts`)}
         </a>
       </div>
