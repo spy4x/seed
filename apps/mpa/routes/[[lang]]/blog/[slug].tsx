@@ -179,15 +179,18 @@ export function postAuthor(
 
 /**
  * The page's side gutter, around a post's column. The article, the newsletter and "Read next" all
- * sit in one centred column of 42 rem inside it, so the three start at one left edge.
+ * sit in one centred column of 32 rem inside it, so the three start at one left edge.
  */
 const GUTTER = `px-4 sm:px-6 lg:px-8`
 
-/** The post's reading column, inside {@link GUTTER}. */
-const COLUMN = `mx-auto w-full max-w-2xl`
+/**
+ * The post's reading column, inside {@link GUTTER}: 32 rem, about 65 characters of body text per
+ * line. Not `65ch`: the site's font measures a `ch` wider than its average letter.
+ */
+const COLUMN = `mx-auto w-full max-w-lg`
 
-/** How wide the cover is drawn: the column's 672 px from 720 px, else the screen less its gutters. */
-const COVER_SIZES = `(min-width: 720px) 672px, calc(100vw - 32px)`
+/** How wide the cover is drawn: the column's 512 px from 544 px, else the screen less its gutters. */
+const COVER_SIZES = `(min-width: 544px) 512px, calc(100vw - 32px)`
 
 /** `src` as a full address: a file cover is a path on this website. */
 function absolute(origin: string, src: string): string {
@@ -217,7 +220,7 @@ function PostBody(
         class={`${COLUMN} ${
           // The reading column stays centred, in line with the blocks below; the list sits beside it.
           toc
-            ? "xl:grid xl:max-w-7xl xl:grid-cols-[minmax(0,1fr)_42rem_minmax(0,1fr)] xl:gap-12"
+            ? "xl:grid xl:max-w-7xl xl:grid-cols-[minmax(0,1fr)_32rem_minmax(0,1fr)] xl:gap-12"
             : ""}`}
       >
         <article class="flex min-w-0 flex-col gap-6 xl:col-start-2" data-e2e="blog-post">
@@ -347,7 +350,7 @@ function TranslationLinks(
             href={postAddress(version)}
             hreflang={version.language}
             lang={version.language}
-            class="font-medium text-primary underline"
+            class="whitespace-nowrap rounded-sm font-medium text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
           >
             {part.value}
           </a>
@@ -381,14 +384,17 @@ function NewsletterBand(): JSX.Element {
   )
 }
 
-/** Up to three posts to read next, then the way back to all of them. */
+/**
+ * Up to three posts to read next, then the way back to all of them. It always follows a band (the
+ * newsletter or the demo's call to action) whose bottom padding is the one gap between the two.
+ */
 function ReadNext({ posts }: { posts: readonly PublicBlogPostSummary[] }): JSX.Element {
   const { t, href } = useSite()
   return (
     <section
       aria-labelledby={posts.length > 0 ? "read-next" : undefined}
       aria-label={posts.length > 0 ? undefined : t.t(`Blog.morePosts`)}
-      class={`${GUTTER} py-12 lg:py-16`}
+      class={`${GUTTER} pb-12 lg:pb-16`}
       data-e2e="blog-read-next"
     >
       <div class={`${COLUMN} flex flex-col gap-4`}>
