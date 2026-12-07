@@ -714,7 +714,7 @@ describe(`admin group widgets: what the operator may read`, () => {
     const groups = createAdminGroups(
       db,
       25,
-      DEFAULT_GRACE_DAYS,
+      { graceDays: DEFAULT_GRACE_DAYS },
       () => Promise.resolve({ maxFiles: null, maxBytes: null }),
       () => Promise.resolve(null),
       { definitions, readers },

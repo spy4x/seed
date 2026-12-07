@@ -397,23 +397,24 @@ export const ADMIN_WIDGETS: AdminWidgets = {
 }
 
 /**
- * The operator area's group service over the app's database. It reads nothing until called. A
- * past-due subscription shows its plan for `graceDays`, as the app grants it.
+ * The operator area's group service over the app's database. It reads nothing until called, not
+ * even `billing`. A past-due subscription shows its plan for `billing.graceDays`, as the app
+ * grants it.
  */
 export function createAdminGroups(
   db: AppDbBase,
   pageSize: number,
-  graceDays: number,
+  billing: { graceDays: number },
   fileCaps: AdminFileCaps,
   readFile: AdminGroupsService[`readFile`],
   widgets: AdminWidgets,
 ): AdminGroupsService {
   return {
     async list(filter) {
-      const { groups, total } = await db.adminGroups.list(filter, pageSize, graceDays)
+      const { groups, total } = await db.adminGroups.list(filter, pageSize, billing.graceDays)
       return { groups, total, page: filter.page, pageSize }
     },
-    detail: (groupId) => db.adminGroups.find(groupId, graceDays),
+    detail: (groupId) => db.adminGroups.find(groupId, billing.graceDays),
     revokeInvitation: (operator, groupId, invitationId) =>
       db.adminGroups.revokeInvitation(operator, groupId, invitationId),
     removeMember: (operator, groupId, userId) =>
@@ -468,7 +469,7 @@ export const groupsAdminModule: AdminApiModule = {
       groups: createAdminGroups(
         db,
         ADMIN_GROUPS_PAGE_SIZE,
-        billing.graceDays,
+        billing,
         fileCaps,
         readFile,
         ADMIN_WIDGETS,
