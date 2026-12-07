@@ -110,8 +110,7 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "このチャンネルはもう存在しません。",
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "これはデモ用の管理者アカウントです。管理画面からログインしてください。",
-  "Reason.DEMO_REFUSED":
-    "公開デモでは使えません。この操作はデモのサンプルデータの外にまで及ぶためです。",
+  "Reason.DEMO_REFUSED": "公開デモの管理者アカウントではこの操作はできません。",
   "Reason.FILE_CONTENT": "ファイルの中身が種類と一致しません。",
   "Reason.FILE_MISSING": "ファイルが届きませんでした。ファイルを選んで、もう一度お試しください。",
   "Reason.FILE_TOO_LARGE": "ファイルが大きすぎます。",
