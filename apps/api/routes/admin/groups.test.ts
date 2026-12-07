@@ -702,7 +702,6 @@ describe(`admin group widgets: what the operator may read`, () => {
     operatorView,
   })
 
-  /** A reader that records each call in `reads`. */
   const recorded = (reads: string[]): AdminWidgetReader => async () => reads.push(`read`)
 
   /** The real service over the given database, with the given readers by widget id. */
@@ -735,7 +734,6 @@ describe(`admin group widgets: what the operator may read`, () => {
     })
 
   it(`answers a counts widget from a reader of another aggregate, with no notes in the database`, async () => {
-    // A product's own aggregate: the database has its repository and no `noteOverview` at all.
     const fake = { fakeAggregate: { count: () => Promise.resolve({ current: 4 }) } }
     const app = buildWidgetApp(
       [widget(`test.counts`, `counts`)],
