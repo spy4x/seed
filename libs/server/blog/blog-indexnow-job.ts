@@ -61,6 +61,9 @@ export function blogIndexNowJob(deps: BlogIndexNowJobDeps): JobHandler {
 }
 
 /** Queues the post's `blog.indexnow` job in the write's transaction, deduplicated ({@link queueIndexNow}). */
-export function queueBlogIndexNow(sql: postgres.Sql, postId: string): Promise<void> {
+export function queueBlogIndexNow(
+  sql: postgres.Sql | postgres.TransactionSql,
+  postId: string,
+): Promise<void> {
   return queueIndexNow(sql, BLOG_INDEXNOW_JOB, postId)
 }

@@ -380,7 +380,7 @@ export async function upsertSeedPosts(
         await tx`
           UPDATE blog_posts SET
             title = ${w.title}, seo_title = ${w.seoTitle}, description = ${w.description},
-            tldr = ${tx.array(w.tldr)}::text[], topic = ${w.topic}, cover_url = ${w.coverUrl},
+            tldr = ${w.tldr}::text[], topic = ${w.topic}, cover_url = ${w.coverUrl},
             cover_alt = ${w.coverAlt}, cover_file = ${w.coverFile}, intro = ${w.intro},
             related_feature = ${w.relatedFeature}, author_url = ${w.authorUrl},
             body_md = ${w.bodyMd}, language = ${w.language},
@@ -401,7 +401,7 @@ export async function upsertSeedPosts(
             crossposted_at, created_at, updated_at
           ) VALUES (
             ${id}, ${w.slug}, ${w.title}, ${w.seoTitle}, ${w.description},
-            ${tx.array(w.tldr)}::text[], ${w.topic}, ${w.coverUrl}, ${w.coverAlt}, ${w.coverFile},
+            ${w.tldr}::text[], ${w.topic}, ${w.coverUrl}, ${w.coverAlt}, ${w.coverFile},
             ${w.intro}, ${w.relatedFeature}, ${w.authorUrl}, ${w.bodyMd}, ${w.language},
             ${w.translationOf}, ${w.status}, ${w.publishAt}, ${w.publishedAt}, NULL,
             ${w.authorName}, ${w.newsletterList}, ${w.newsletterSentAt}, ${w.crosspostedAt},

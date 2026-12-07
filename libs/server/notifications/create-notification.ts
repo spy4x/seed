@@ -23,7 +23,7 @@ export interface NotificationInput {
  * writes, so no row ever sends a person off the site.
  */
 export async function createNotification(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   input: NotificationInput,
 ): Promise<void> {
   // Stored as the checked path: spaces are encoded and `..` segments are resolved.

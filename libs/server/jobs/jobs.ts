@@ -44,7 +44,7 @@ export type JobWhen = OutboxSchedule
  * @throws RangeError when `inMs` is negative or not finite, or `at` is not a valid date.
  */
 export async function enqueueJob(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   kind: string,
   aboutId: string,
   when: JobWhen,

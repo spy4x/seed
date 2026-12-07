@@ -21,7 +21,7 @@ export const INVITATION_EVENTS = {
  * many it revoked.
  */
 export async function revokeInvitationsOf(
-  tx: postgres.Sql,
+  tx: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   creatorId: number,
   role: GroupRole | null,

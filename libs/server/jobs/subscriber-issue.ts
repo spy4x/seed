@@ -81,7 +81,7 @@ export function renderSubscriberIssue(
  * content and queues another run, which mails only whom the earlier runs did not reach.
  */
 export async function queueSubscriberIssue(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   list: string,
   issue: RenderedIssue,
 ): Promise<void> {

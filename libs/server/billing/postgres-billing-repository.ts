@@ -397,7 +397,7 @@ export class PostgresBillingRepository implements BillingRepository {
  * job checks again when it runs that its notice still holds.
  */
 async function scheduleNotices(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   occurredAt: Date,
   before: HeldRow | undefined,
@@ -435,7 +435,7 @@ function isSubscriptionEvent(event: BillingEvent): event is SubscriptionEvent {
  * never wait on each other.
  */
 async function findGroup(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   event: SubscriptionEvent,
 ): Promise<GroupOwnerRow | null> {
   const reference = event.subscription.reference

@@ -59,7 +59,7 @@ export interface AdminJobPage {
  * later in one statement; a retry's back-off, a release or an operator's action writes
  * `available_at` alone, so the two never stay that far apart otherwise.
  */
-function running(sql: postgres.Sql) {
+function running(sql: postgres.Sql | postgres.TransactionSql) {
   return sql`(claimed_at IS NOT NULL AND available_at > now()
     AND available_at = claimed_at + make_interval(secs => ${JOB_RETRY.leaseSeconds}::float8))`
 }
@@ -292,7 +292,7 @@ export async function readRepeatingRuns(
 
 /** Writes the operator's audit row for an action on the job `jobId` of `kind`. */
 async function audit(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   eventKind: string,
   jobId: string,
   kind: string,
@@ -323,7 +323,7 @@ async function lockChain(sql: postgres.Sql, kind: string, aggregateId: string): 
  * the moved row was first due. So cancel and run now give the row the time of the action, and the
  * next run (written by the worker, or by its start-up after a cancel) never collides with it.
  */
-function versionNow(sql: postgres.Sql) {
+function versionNow(sql: postgres.Sql | postgres.TransactionSql) {
   return sql`(extract(epoch FROM now()) * 1000)::bigint`
 }
 
@@ -338,7 +338,7 @@ function versionNow(sql: postgres.Sql) {
  * Inside a transaction only, so the cancel and its audit row are written together.
  */
 export async function cancelJob(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   id: string,
   operatorId: number,
   requestId: string | null,
@@ -372,7 +372,7 @@ export async function cancelJob(
  * Inside a transaction only.
  */
 export async function runJobNow(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   id: string,
   operatorId: number,
   requestId: string | null,

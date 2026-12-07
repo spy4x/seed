@@ -338,7 +338,7 @@ type ExportRowRaw = Pick<
  * The invitation's state, in the order its own refusal checks it: revoked, declined, used up,
  * expired, else pending.
  */
-function invitationState(sql: postgres.Sql) {
+function invitationState(sql: postgres.Sql | postgres.TransactionSql) {
   return sql`
     CASE
       WHEN i.revoked_at IS NOT NULL THEN 'revoked'

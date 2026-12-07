@@ -345,7 +345,7 @@ Deno.test("note attachments against Postgres", async (t) => {
         // query lands on a connection whose pipeline is full.
         const busy = postgres({
           ...buildPostgresOptions(requireDbConnection()),
-          database: sql.options.database,
+          database: sql.options.database ?? undefined,
           max: 2,
           onnotice: () => {},
         })

@@ -46,7 +46,7 @@ function notHandedOver(sql: postgres.Sql): postgres.PendingQuery<postgres.Row[]>
  * enough.
  */
 export async function queueSeatSync(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   at = new Date(),
 ): Promise<void> {

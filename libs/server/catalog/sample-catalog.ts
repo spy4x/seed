@@ -212,18 +212,17 @@ export async function seedSampleCatalog(sql: postgres.Sql, at?: Date): Promise<v
     added.push(id)
   }
   if (!at || added.length === 0) return
-  const ids = sql.array(added)
   await sql`
-    UPDATE catalog_categories SET created_at = ${at}, updated_at = ${at} WHERE id = ANY(${ids}::uuid[])
+    UPDATE catalog_categories SET created_at = ${at}, updated_at = ${at} WHERE id = ANY(${added}::uuid[])
   `
   await sql`
     UPDATE catalog_items SET created_at = ${at}, updated_at = ${at},
       published_at = CASE WHEN published_at IS NULL THEN NULL ELSE ${at}::timestamptz END
-    WHERE id = ANY(${ids}::uuid[])
+    WHERE id = ANY(${added}::uuid[])
   `
   await sql`
     UPDATE catalog_link_sources SET created_at = ${at}, updated_at = ${at}
-    WHERE id = ANY(${ids}::uuid[])
+    WHERE id = ANY(${added}::uuid[])
   `
-  await sql`UPDATE audit_events SET created_at = ${at} WHERE entity_id = ANY(${ids}::uuid[])`
+  await sql`UPDATE audit_events SET created_at = ${at} WHERE entity_id = ANY(${added}::uuid[])`
 }

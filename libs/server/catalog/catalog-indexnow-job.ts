@@ -90,6 +90,9 @@ export function catalogIndexNowJob(deps: CatalogIndexNowJobDeps): JobHandler {
 }
 
 /** Queues the item's `catalog.indexnow` job in the write's transaction, deduplicated ({@link queueIndexNow}). */
-export function queueCatalogIndexNow(sql: postgres.Sql, itemId: string): Promise<void> {
+export function queueCatalogIndexNow(
+  sql: postgres.Sql | postgres.TransactionSql,
+  itemId: string,
+): Promise<void> {
   return queueIndexNow(sql, CATALOG_INDEXNOW_JOB, itemId)
 }

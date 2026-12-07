@@ -80,7 +80,7 @@ async function readPhotos(
     FROM catalog_photos p
     JOIN images im ON im.id = p.id AND im.processed_at IS NOT NULL AND im.refused IS NULL
     JOIN image_variants v ON v.image_id = p.id
-    WHERE p.item_id = ANY(${sql.array([...itemIds])}::uuid[]) ${cover}
+    WHERE p.item_id = ANY(${[...itemIds]}::uuid[]) ${cover}
     ORDER BY p.item_id, p.position, v.content_type, v.width
   `
   const byItem = new Map<string, PublicCatalogPhoto[]>()
@@ -128,7 +128,7 @@ async function readSizes(
           >= GREATEST((SELECT count(*) FROM catalog_item_colours c WHERE c.item_id = s.item_id), 1)
           AS sold_out
       FROM catalog_item_sizes s
-      WHERE s.item_id = ANY(${sql.array([...itemIds])}::uuid[])
+      WHERE s.item_id = ANY(${[...itemIds]}::uuid[])
       ORDER BY s.item_id, s.position
     `,
   )
@@ -146,7 +146,7 @@ async function readColours(
           >= GREATEST((SELECT count(*) FROM catalog_item_sizes s WHERE s.item_id = c.item_id), 1)
           AS sold_out
       FROM catalog_item_colours c
-      WHERE c.item_id = ANY(${sql.array([...itemIds])}::uuid[])
+      WHERE c.item_id = ANY(${[...itemIds]}::uuid[])
       ORDER BY c.item_id, c.position
     `,
   )

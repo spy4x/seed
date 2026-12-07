@@ -71,7 +71,7 @@ export enum HardDeleteOutcome {
  * listed once, for its members: handing it over takes its billing along.
  */
 export async function accountDeletionBlockers(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   userId: number,
 ): Promise<AccountDeletionBlocker[]> {
   return await sql<AccountDeletionBlocker[]>`

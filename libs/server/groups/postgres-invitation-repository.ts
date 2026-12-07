@@ -21,6 +21,7 @@ import { type AuditEventInput, writeAuditEvent } from "./audit.ts"
 import { notifyInvitationReceived } from "./group-notifications.ts"
 import { INVITATION_EVENTS } from "./invitation-revocation.ts"
 import { storeSelection } from "./postgres-group-repository.ts"
+import { asPool } from "../db/as-pool.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 export { INVITATION_EVENTS } from "./invitation-revocation.ts"
@@ -113,7 +114,12 @@ interface PreviewRow extends postgres.Row, InvitationState {
  * uses: the user, then the group, then rows under it.
  */
 export class PostgresInvitationRepository {
-  constructor(private readonly sql: postgres.Sql) {}
+  private readonly sql: postgres.Sql
+
+  /** Takes the pool or a transaction handle; see {@link asPool}. */
+  constructor(sql: postgres.Sql | postgres.TransactionSql) {
+    this.sql = asPool(sql)
+  }
 
   /** The group's members, the owner included: the usage the entitlement gate checks `maxMembers` on. */
   async countMembers(groupId: string): Promise<number> {
@@ -376,9 +382,8 @@ export class PostgresInvitationRepository {
       const selected = await storeSelection(tx, userId, invitation.groupId)
       return { groupId: invitation.groupId, role: invitation.role, selected }
     }
-    return "savepoint" in this.sql
-      ? await (this.sql as postgres.TransactionSql).savepoint(run)
-      : await this.sql.begin(run)
+    // On a transaction handle `begin` opens a savepoint (see `asPool`).
+    return await this.sql.begin(run)
   }
 
   /**
@@ -407,7 +412,7 @@ export class PostgresInvitationRepository {
  * The `WHERE` of an invitation named by `ref`. By id it matches only an invitation tied to an
  * address, whose acceptance the address's owner alone can make.
  */
-function refFilter(sql: postgres.Sql, ref: InvitationLookup) {
+function refFilter(sql: postgres.Sql | postgres.TransactionSql, ref: InvitationLookup) {
   return "tokenHash" in ref
     ? sql`group_invitations.token_hash = ${ref.tokenHash}`
     : sql`group_invitations.id = ${ref.invitationId} AND group_invitations.email IS NOT NULL`
@@ -440,7 +445,10 @@ function wrongAccount(): InvitationError {
 }
 
 /** Locks the group's row while it is active and answers its name; `null` when it is not. */
-async function lockActiveGroup(sql: postgres.Sql, groupId: string): Promise<string | null> {
+async function lockActiveGroup(
+  sql: postgres.Sql | postgres.TransactionSql,
+  groupId: string,
+): Promise<string | null> {
   const [row] = await sql<{ name: string }[]>`
     SELECT name FROM groups WHERE id = ${groupId} AND deleted_at IS NULL FOR NO KEY UPDATE
   `
@@ -449,7 +457,7 @@ async function lockActiveGroup(sql: postgres.Sql, groupId: string): Promise<stri
 
 /** Locks `userId`'s membership of the group and answers its role, or `null` for a non-member. */
 async function lockRole(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   userId: number,
 ): Promise<GroupRole | null> {
@@ -480,7 +488,10 @@ async function readRole(
 }
 
 /** The group's members, the owner included: what the plan's `maxMembers` caps. */
-async function countMembers(sql: postgres.Sql, groupId: string): Promise<number> {
+async function countMembers(
+  sql: postgres.Sql | postgres.TransactionSql,
+  groupId: string,
+): Promise<number> {
   const [row] = await sql<{ count: number }[]>`
     SELECT count(*)::int AS count
     FROM group_members
@@ -491,7 +502,11 @@ async function countMembers(sql: postgres.Sql, groupId: string): Promise<number>
 }
 
 /** Whether `userId` proved `email`: the same table `provenAddressOwner` reads. */
-async function ownsAddress(sql: postgres.Sql, email: string, userId: number): Promise<boolean> {
+async function ownsAddress(
+  sql: postgres.Sql | postgres.TransactionSql,
+  email: string,
+  userId: number,
+): Promise<boolean> {
   const rows = await sql`
     SELECT 1 FROM auth_email_owners WHERE email = ${email} AND user_id = ${userId}
   `
@@ -500,7 +515,7 @@ async function ownsAddress(sql: postgres.Sql, email: string, userId: number): Pr
 
 /** The group's pending invitations, newest first; with `id`, that one whatever its state. */
 async function listInvitations(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   { id }: { id?: string },
 ): Promise<GroupInvitation[]> {
@@ -559,7 +574,7 @@ function toPreview(row: PreviewRow): InvitationPreview {
 
 /** Writes one audit row in the current transaction. */
 async function audit(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   actorId: number,
   eventKind: string,

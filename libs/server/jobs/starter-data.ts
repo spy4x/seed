@@ -27,7 +27,10 @@ export const WELCOME_NOTE_BODY = [
  * never holds up or undoes a sign-up. The outbox names a job by a UUID, so the job points at this
  * row rather than at the user.
  */
-export async function scheduleStarterData(tx: postgres.Sql, userId: number): Promise<void> {
+export async function scheduleStarterData(
+  tx: postgres.Sql | postgres.TransactionSql,
+  userId: number,
+): Promise<void> {
   const id = uuidV7()
   await tx`INSERT INTO starter_data_requests (id, user_id) VALUES (${id}, ${userId})`
   await enqueueJob(tx, STARTER_DATA_JOB, id, { inMs: 0 })

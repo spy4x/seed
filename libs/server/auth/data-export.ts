@@ -29,7 +29,7 @@ export function dataExportKey(id: string): string {
 /** The prefix every export's file shares, for the nightly safety net. */
 export const DATA_EXPORT_PREFIX = `data-exports/`
 
-const columns = (sql: postgres.Sql) =>
+const columns = (sql: postgres.Sql | postgres.TransactionSql) =>
   sql`id, requested_at, ready_at, expires_at, expired_at, size_bytes`
 
 /** The outcome of {@link requestDataExport}. */

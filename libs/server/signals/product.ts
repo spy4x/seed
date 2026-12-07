@@ -54,7 +54,9 @@ export interface ProductSignals extends Partial<ProductCounts> {
 interface CountQuery {
   table: string
   column: string
-  where?: (sql: postgres.Sql) => postgres.PendingQuery<postgres.Row[]> | postgres.Fragment
+  where?: (
+    sql: postgres.Sql | postgres.TransactionSql,
+  ) => postgres.PendingQuery<postgres.Row[]> | postgres.Fragment
 }
 
 /** Every count but the main table's. Each names only its table; values are bound parameters. */
