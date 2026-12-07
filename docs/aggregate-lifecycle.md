@@ -114,7 +114,9 @@ ones without. Nothing imports it; it is for a person to open.
 3. Add it to `PORTABLE_AGGREGATES` in `apps/api/services/db-base.ts`. The order is the order of
    the writes, so tags come before the notes that point at them. With the notes off
    (`NOTES=false`), `portableAggregatesOf` leaves the notes out and keeps the tags: an export holds
-   no notes, and an import skips a file's notes without a word, so its check lists the tags only.
+   no notes, and an import skips a file's notes unread. Its check lists the tags only under `parts`;
+   the check and the import result list the skipped notes and their count under `skipped`, and the
+   import page says they will not be imported.
 4. A change an older file cannot satisfy raises `GROUP_EXPORT_VERSION`
    (`libs/domain/groups/export-import.ts`) and still reads the older version.
 5. Add it to `tests/integration/group-files.integration.test.ts`: a round trip gives the same

@@ -120,6 +120,8 @@ export interface ParsedGroupFile {
   settings: GroupExportSettings
   /** By kind, in the order of the registry; a kind the file left out has no entries. */
   entries: ReadonlyMap<string, readonly PortableEntry[]>
+  /** The switched-off kinds the file holds entries of, counted but never read. */
+  skipped: GroupFilePart[]
 }
 
 const FILE_KEYS = ["format", "version", "exportedAt", "group", "aggregates"]
@@ -165,14 +167,15 @@ const SETTINGS: GroupImportPlace = { part: "settings" }
  * {@link GroupImportError} with the problems found. Reading stops at
  * {@link GROUP_IMPORT_PROBLEMS_MAX} problems, and a list longer than
  * {@link GROUP_IMPORT_ENTRIES_MAX} is refused unread. A file that is not an export, or is from a
- * newer version, is refused before its parts are read. A part whose kind is in `ignored` (an
- * aggregate this app has switched off, such as the notes with `NOTES=false`) is skipped unread.
+ * newer version, is refused before its parts are read. A part of an aggregate in `ignored` (one
+ * this app has switched off, such as the notes with `NOTES=false`) is not read: only its length
+ * is counted into `skipped`, and a part that is empty or not a list adds nothing there.
  * Nothing here reads the database.
  */
 export function parseGroupFile(
   value: unknown,
   aggregates: readonly PortableAggregate[],
-  ignored: readonly string[] = [],
+  ignored: readonly PortableAggregate[] = [],
 ): ParsedGroupFile {
   if (!isRecord(value) || value.format !== GROUP_EXPORT_FORMAT) {
     throw new GroupImportError([{ kind: "not_export" }])
@@ -210,15 +213,16 @@ export function parseGroupFile(
 
   const parts = value.aggregates
   const entries = new Map<string, readonly PortableEntry[]>()
+  const skipped: GroupFilePart[] = []
   if (!isRecord(parts)) {
     report("The file", "aggregates must be an object", FILE, {
       code: "notObject",
       field: "aggregates",
     })
   } else {
-    const known = new Set(aggregates.map((aggregate) => aggregate.kind))
+    const known = new Set([...aggregates, ...ignored].map((aggregate) => aggregate.kind))
     for (const kind of Object.keys(parts)) {
-      if (!known.has(kind) && !ignored.includes(kind)) {
+      if (!known.has(kind)) {
         report("The file", `it holds "${kind}", which this app does not know`, FILE, {
           code: "unknownKey",
           values: { key: kind },
@@ -229,10 +233,15 @@ export function parseGroupFile(
       if (report.full()) break
       entries.set(aggregate.kind, parseEntries(aggregate, parts[aggregate.kind] ?? [], report))
     }
+    for (const { kind, one, other } of ignored) {
+      const part = parts[kind]
+      const count = Array.isArray(part) ? part.length : 0
+      if (count > 0) skipped.push({ kind, count, one, other })
+    }
   }
 
   if (problems.length > 0) throw new GroupImportError(problems)
-  return { settings: settings!, entries }
+  return { settings: settings!, entries, skipped }
 }
 
 /**

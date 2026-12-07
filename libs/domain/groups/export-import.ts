@@ -147,16 +147,25 @@ export interface GroupFilePart {
   other: string
 }
 
-/** What a checked file holds: the group's name and how many of each kind, in display order. */
+/**
+ * What a checked file holds: the group's name and how many of each kind, in display order.
+ * `skipped` lists the kinds this app has switched off (such as the notes with `NOTES=false`) that
+ * the file holds entries of: the import leaves them out. It is empty when nothing is left out.
+ */
 export interface GroupImportSummary {
   name: string
   parts: GroupFilePart[]
+  skipped: GroupFilePart[]
 }
 
-/** The group an import created, and what went into it. */
+/**
+ * The group an import created, and what went into it. `skipped` lists what it left out, as in
+ * {@link GroupImportSummary}.
+ */
 export interface GroupImportResult {
   group: GroupSummary
   parts: GroupFilePart[]
+  skipped: GroupFilePart[]
 }
 
 /** Only the owner exports: the file holds everything the group keeps. */

@@ -2613,6 +2613,7 @@ describe("the group screens in the en-XA pseudo-language", () => {
         summary: {
           name: `Family`,
           parts: [{ kind: `notes`, count: 3, one: `note`, other: `notes` }],
+          skipped: [],
         },
       },
       {
