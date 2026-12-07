@@ -399,6 +399,14 @@ describe(`the subscribe form's ticket`, () => {
     expect(await post(foreign)).toEqual(refused)
   })
 
+  it(`refuses a ticket longer than 512 characters with 400 before checking its signature`, async () => {
+    const built = buildApp()
+    const response = await subscribe(built.app, { ...ada, ticket: `x`.repeat(513) })
+    expect(response.status).toBe(400)
+    expect(built.confirmMails).toHaveLength(0)
+    expect(built.spent.filter((name) => MAIL_BUDGETS.includes(name))).toEqual([])
+  })
+
   it(`answers an expired ticket 202 and mails nothing`, async () => {
     expect(await post(await ticketAged(SUBSCRIBE_TICKET_TTL_MS + 1_000))).toEqual(refused)
   })
