@@ -247,11 +247,16 @@ export function createNotesStore(dependencies: NotesDependencies) {
    */
   function refresh(): Promise<void> {
     if (!inFlight) return start()
-    queued ??= inFlight.catch(() => {}).then(() => {
-      queued = null
-      return start()
+    if (queued) return queued
+    const forGroup = groupId.value
+    // A group switch meanwhile empties the queue; this read then belongs to a closed group and
+    // leaves the new group's queue and reads alone.
+    const own: Promise<void> = inFlight.catch(() => {}).then(() => {
+      if (queued === own) queued = null
+      if (groupId.value === forGroup) return start()
     })
-    return queued
+    queued = own
+    return own
   }
 
   /** Reads and shows a failure under the list instead of rejecting. */
@@ -281,7 +286,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
     try {
       await readDeleted(forGroup)
     } catch (cause) {
-      listError.value = describeError(cause, NOTE_MESSAGES.load)
+      // A failed read of a group closed meanwhile is not the open group's failure.
+      if (groupId.value === forGroup) listError.value = describeError(cause, NOTE_MESSAGES.load)
     } finally {
       deletedLoading.value = false
     }
