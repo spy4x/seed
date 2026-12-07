@@ -3,7 +3,7 @@ AdminApiTokens.anyState	224776b25589e5cd
 AdminApiTokens.count	e137423bd9b3404d
 AdminApiTokens.created	6b1e0341a15e7740
 AdminApiTokens.deletedGroup	fc718110809ec04a
-AdminApiTokens.deviceRemoved	0640d8abe74b9d98
+AdminApiTokens.deviceRemoved	62d30256a7a874a2
 AdminApiTokens.expired	424a2551d356754c
 AdminApiTokens.expires	f6725f3af08a06a2
 AdminApiTokens.lastUsed	830ec7f812f9d862
@@ -22,7 +22,7 @@ AdminApiTokens.pages	5e697ba30bfc294c
 AdminApiTokens.readOnly	8ac767353080eae7
 AdminApiTokens.readWrite	822da963c0e743de
 AdminApiTokens.remove	c3812fc4acb861d5
-AdminApiTokens.removeDeviceText	98078a0c121cf21e
+AdminApiTokens.removeDeviceText	8942067922eaabde
 AdminApiTokens.removeDeviceTitle	2c0bb958c741ab75
 AdminApiTokens.removing	d4b09919ec929f15
 AdminApiTokens.revoke	87e6d00bbf53ec5a
@@ -1506,7 +1506,6 @@ AdminPersonTab.dataExports	b137932aa55f31e2
 AdminPersonTab.devices	4ba5121d4d1be174
 AdminPersonTab.notifications	788011833a5a0f22
 AdminPersonTabs.dataExportReady	a12db8047f74e8fd
-AdminPersonTabs.device	a12bd4d8564c015a
 AdminPersonTabs.deviceCount	77a3000ad23ac0de
 AdminPersonTabs.deviceDates	29e26f5c2e012f17
 AdminPersonTabs.invitationReceived	3cf54961b3f87f41
@@ -1520,7 +1519,7 @@ AdminPersonTabs.noTokens	4235f7db9c083669
 AdminPersonTabs.notificationCount	27cbfd501d0c81d0
 AdminPersonTabs.ownershipReceived	bddd5d3ceca6ecc6
 AdminPersonTabs.read	9b9a8d05a7ec353b
-AdminPersonTabs.removeDevice	aed74e3177431276
+AdminPersonTabs.removeDevice	f0af9319844d76d6
 AdminPersonTabs.removedFromGroup	5a620791eb992e9b
 AdminPersonTabs.roleChanged	6c9443bee82671ee
 AdminPersonTabs.unread	1b9f384c1436f607

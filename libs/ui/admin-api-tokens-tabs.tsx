@@ -155,44 +155,42 @@ export function AdminPersonDevicesPanel(
         count={t.t(`AdminPersonTabs.deviceCount`, { count: devices.length })}
       />
       <PanelRows empty={t.t(`AdminPersonTabs.noDevices`)} dataE2E="admin-person-devices">
-        {devices.map((device) => (
-          <li key={device.id} class={PANEL_ROW} data-e2e={`admin-person-device-${device.id}`}>
-            <span class="font-medium">
-              <Rich
-                parts={t.parts(`AdminPersonTabs.device`, { device: device.label })}
-                tags={{ device: (text) => <bdi translate={false}>{text}</bdi> }}
-              />
-            </span>
-            <span class="text-sm text-muted">
-              <Rich
-                parts={t.parts(`AdminPersonTabs.deviceDates`)}
-                tags={{
-                  added: () => <Ago at={device.createdAt} />,
-                  renewed: () => <Ago at={device.updatedAt} />,
-                }}
-              />
-            </span>
-            {!own && (
-              <span class="ms-auto">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  data-e2e={`admin-person-device-remove-${device.id}`}
-                  aria-label={t.t(`AdminPersonTabs.removeDevice`, { device: device.label })}
-                  onClick={() =>
-                    props.onAsk({
-                      kind: "remove-device",
-                      userId: props.userId,
-                      deviceId: device.id,
-                      label: device.label,
-                    })}
-                >
-                  {t.t(`AdminApiTokens.remove`)}
-                </Button>
+        {devices.map((device) => {
+          const name = device.label || t.t(`AdminUser.unknownDevice`)
+          return (
+            <li key={device.id} class={PANEL_ROW} data-e2e={`admin-person-device-${device.id}`}>
+              <bdi class="font-medium" translate={device.label ? false : undefined}>{name}</bdi>
+              <span class="text-sm text-muted">
+                <Rich
+                  parts={t.parts(`AdminPersonTabs.deviceDates`)}
+                  tags={{
+                    added: () => <Ago at={device.createdAt} />,
+                    renewed: () => <Ago at={device.updatedAt} />,
+                  }}
+                />
               </span>
-            )}
-          </li>
-        ))}
+              {!own && (
+                <span class="ms-auto">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    data-e2e={`admin-person-device-remove-${device.id}`}
+                    aria-label={t.t(`AdminPersonTabs.removeDevice`, { device: name })}
+                    onClick={() =>
+                      props.onAsk({
+                        kind: "remove-device",
+                        userId: props.userId,
+                        deviceId: device.id,
+                        label: name,
+                      })}
+                  >
+                    {t.t(`AdminApiTokens.remove`)}
+                  </Button>
+                </span>
+              )}
+            </li>
+          )
+        })}
       </PanelRows>
       <AdminTokensConfirmDialog
         confirm={props.confirm}

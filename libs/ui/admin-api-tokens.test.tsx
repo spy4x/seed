@@ -414,22 +414,43 @@ describe("the person's tabs", () => {
     expect(document.activeElement === count).toBe(true)
   })
 
-  it("lists the person's devices by label and asks to remove one", async () => {
+  it("lists the person's devices by name and asks to remove one by that name", async () => {
     const events: unknown[][] = []
     const device = {
       id: 5,
-      label: "phone123",
+      label: "Safari on iPhone",
       createdAt: "2026-10-01T10:00:00.000Z",
       updatedAt: "2026-10-14T10:00:00.000Z",
     }
     await mount(
       <AdminPersonDevicesPanel data={[device]} error={null} userId={42} {...actions(events)} />,
     )
-    expect(text(`[data-e2e="admin-person-device-5"]`)).toContain("Device phone123")
+    expect(text(`[data-e2e="admin-person-device-5"]`)).toContain("Safari on iPhone")
+    const remove = find(`[data-e2e="admin-person-device-remove-5"]`)
+    expect(remove.getAttribute("aria-label")).toBe("Remove Safari on iPhone")
+    await click(remove)
+    expect(events).toEqual([[
+      "ask",
+      { kind: "remove-device", userId: 42, deviceId: 5, label: "Safari on iPhone" },
+    ]])
+  })
+
+  it("names a device without a name Unknown device, in the row and the remove", async () => {
+    const events: unknown[][] = []
+    const at = "2026-10-01T10:00:00.000Z"
+    await mount(
+      <AdminPersonDevicesPanel
+        data={[{ id: 5, label: "", createdAt: at, updatedAt: at }]}
+        error={null}
+        userId={42}
+        {...actions(events)}
+      />,
+    )
+    expect(text(`[data-e2e="admin-person-device-5"]`)).toContain("Unknown device")
     await click(find(`[data-e2e="admin-person-device-remove-5"]`))
     expect(events).toEqual([[
       "ask",
-      { kind: "remove-device", userId: 42, deviceId: 5, label: "phone123" },
+      { kind: "remove-device", userId: 42, deviceId: 5, label: "Unknown device" },
     ]])
   })
 
@@ -450,7 +471,7 @@ describe("the person's tabs", () => {
   it("confirms a device removal in a dialog naming the device", async () => {
     const events: unknown[][] = []
     const confirm = {
-      target: { kind: "remove-device", userId: 42, deviceId: 5, label: "phone123" },
+      target: { kind: "remove-device", userId: 42, deviceId: 5, label: "Safari on iPhone" },
       error: null,
       pending: false,
     } as const
@@ -464,7 +485,9 @@ describe("the person's tabs", () => {
       />,
     )
     expect(text(`[data-e2e="admin-person-devices"]`)).toBe("No devices get push notifications.")
-    expect(text(`[data-e2e="admin-api-tokens-dialog"]`)).toContain("Device phone123")
+    expect(text(`[data-e2e="admin-api-tokens-dialog"]`)).toContain(
+      "Safari on iPhone stops getting push notifications.",
+    )
     await click(find(`[data-e2e="admin-api-tokens-confirm"]`))
     expect(events).toEqual([["confirm"]])
   })

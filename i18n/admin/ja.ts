@@ -2,7 +2,7 @@ import type { Catalog } from "@spy4x/platform/universal/i18n"
 
 export default {
   "AdminApiTokens.tokenRevoked": "{token}を取り消しました。",
-  "AdminApiTokens.deviceRemoved": "デバイス{device}を削除しました。",
+  "AdminApiTokens.deviceRemoved": "{device}を削除しました。",
   "AdminApiTokens.title": "APIトークン",
   "AdminApiTokens.subtitle": "すべてのAPIトークンと、その所有者、最終使用日時です。",
   "AdminApiTokens.state": "状態",
@@ -39,7 +39,7 @@ export default {
   "AdminApiTokens.revoking": "取り消し中…",
   "AdminApiTokens.removeDeviceTitle": "このデバイスを削除",
   "AdminApiTokens.removeDeviceText":
-    "デバイス<device>{device}</device>にはプッシュ通知が届かなくなります。所有者はそのデバイスから再びオンにできます。",
+    "<device>{device}</device>にはプッシュ通知が届かなくなります。所有者はそのデバイスから再びオンにできます。",
   "AdminApiTokens.remove": "削除",
   "AdminApiTokens.removing": "削除中…",
   "AdminApiTokens.readWrite": "読み書き",
@@ -1856,9 +1856,8 @@ export default {
     "other": "{count}台のデバイス",
   },
   "AdminPersonTabs.noDevices": "プッシュ通知を受け取るデバイスはありません。",
-  "AdminPersonTabs.device": "デバイス<device>{device}</device>",
   "AdminPersonTabs.deviceDates": "<added></added>に追加、<renewed></renewed>に更新",
-  "AdminPersonTabs.removeDevice": "デバイス{device}を削除",
+  "AdminPersonTabs.removeDevice": "{device}を削除",
   "AdminPersonTabs.loadingNotifications": "通知を読み込み中",
   "AdminPersonTabs.noNotifications": "通知はありません。",
   "AdminPersonTabs.notificationCount": {

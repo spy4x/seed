@@ -2,7 +2,7 @@ import type { Catalog } from "@spy4x/platform/universal/i18n"
 
 export default {
   "AdminApiTokens.tokenRevoked": "“{token}”已撤销。",
-  "AdminApiTokens.deviceRemoved": "设备“{device}”已移除。",
+  "AdminApiTokens.deviceRemoved": "已移除“{device}”。",
   "AdminApiTokens.title": "API 令牌",
   "AdminApiTokens.subtitle": "所有 API 令牌、它们的所有者，以及最近一次使用时间。",
   "AdminApiTokens.state": "状态",
@@ -38,7 +38,7 @@ export default {
   "AdminApiTokens.revoking": "正在撤销…",
   "AdminApiTokens.removeDeviceTitle": "移除这台设备",
   "AdminApiTokens.removeDeviceText":
-    "设备 <device>{device}</device> 将不再收到推送通知。设备的所有者可以在那台设备上重新开启。",
+    "<device>{device}</device> 将不再收到推送通知。设备的所有者可以在那台设备上重新开启。",
   "AdminApiTokens.remove": "移除",
   "AdminApiTokens.removing": "正在移除…",
   "AdminApiTokens.readWrite": "读写",
@@ -1774,9 +1774,8 @@ export default {
     "other": "{count} 台设备",
   },
   "AdminPersonTabs.noDevices": "没有接收推送通知的设备。",
-  "AdminPersonTabs.device": "设备 <device>{device}</device>",
   "AdminPersonTabs.deviceDates": "添加于<added></added>，续期于<renewed></renewed>",
-  "AdminPersonTabs.removeDevice": "移除设备 {device}",
+  "AdminPersonTabs.removeDevice": "移除 {device}",
   "AdminPersonTabs.loadingNotifications": "正在加载通知",
   "AdminPersonTabs.noNotifications": "没有通知。",
   "AdminPersonTabs.notificationCount": {
