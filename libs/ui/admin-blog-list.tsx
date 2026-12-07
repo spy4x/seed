@@ -434,7 +434,11 @@ function TitleCell(
         {post.title}
       </Link>
       {/* A path, no language changes it. The rule knows only translate="no", which Preact cannot set. */}
-      <span class="font-mono text-xs text-muted max-sm:break-all sm:truncate" translate={false}>
+      {/* Its one line would set the title column's least width; the column sets the line's instead. */}
+      <span
+        class="font-mono text-xs text-muted max-sm:break-all sm:truncate sm:contain-inline-size"
+        translate={false}
+      >
         {blogPostPath(post)}
       </span>
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
