@@ -149,8 +149,11 @@ async function liveTitles(sql: postgres.Sql, groupId: string): Promise<string[]>
 }
 
 async function stored(sql: postgres.Sql, id: string) {
-  const [row] = await sql<{ status: ImportStatus; hasFile: boolean; failure: string | null }[]>`
-    SELECT status, file IS NOT NULL AS "hasFile", failure FROM imports WHERE id = ${id}
+  const [row] = await sql<
+    { status: ImportStatus; hasFile: boolean; hasSample: boolean; failure: string | null }[]
+  >`
+    SELECT status, file IS NOT NULL AS "hasFile", sample IS NOT NULL AS "hasSample", failure
+    FROM imports WHERE id = ${id}
   `
   return row
 }
@@ -169,6 +172,7 @@ Deno.test("imports: reading a file stores its preview and guessed mapping, and a
         mapping: { title: 0, body: 1 },
       },
     })
+    expect((await stored(sql, read.id)).hasSample).toBe(true)
     const [{ count: before }] =
       await sql`SELECT count(*)::int FROM outbox_events WHERE event_kind = 'import.read'`
     await importReadJob(sql, KINDS)(job(read.id))
@@ -372,7 +376,8 @@ Deno.test("imports: saving writes every valid row as one batch, drops the file, 
       new ImportGetQuery({ actor: actor(editor), groupId, importId: id }),
     )
     expect(summary).toMatchObject({ status: ImportStatus.COMMITTED, savedCount: 2, errorCount: 1 })
-    expect((await stored(sql, id)).hasFile).toBe(false)
+    // The saved import keeps neither the file nor its first rows.
+    expect(await stored(sql, id)).toMatchObject({ hasFile: false, hasSample: false })
     const [{ count: records }] =
       await sql`SELECT count(*)::int FROM import_records WHERE import_id = ${id}`
     expect(records).toBe(2)
@@ -429,6 +434,7 @@ Deno.test("imports: a save past the plan's note cap writes none of the rows and 
     expect(await stored(sql, read.id)).toMatchObject({
       status: ImportStatus.FAILED,
       hasFile: false,
+      hasSample: false,
       failure: expect.stringContaining(`plan has no room`),
     })
     const [{ count }] = await sql`SELECT count(*)::int FROM import_records`
@@ -1142,6 +1148,7 @@ Deno.test("imports asking for input: a read that asks keeps the file and waits, 
     expect(await stored(sql, asked.id)).toEqual({
       status: ImportStatus.NEEDS_INPUT,
       hasFile: true,
+      hasSample: false,
       failure: null,
     })
     await importReadJob(sql, kinds)(job(asked.id))
