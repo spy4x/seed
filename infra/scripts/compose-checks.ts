@@ -23,6 +23,7 @@
  */
 export const PRODUCT_SERVICES: readonly string[] = [
   `db`,
+  `pgbouncer`,
   `kv`,
   `migrate`,
   `api`,
