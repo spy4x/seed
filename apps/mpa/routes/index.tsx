@@ -370,9 +370,12 @@ function Features(): JSX.Element {
             href={href(`/features/groups`)}
             linkLabel={t.t(`HomeFeatures.groupsLink`)}
             wide
+            // From lg on, the picture fills what the text leaves of the row's height, which the
+            // realtime card beside it sets with its whole loop, so neither card has an empty band.
+            class="lg:[&>:first-child]:flex-none lg:[&>:last-child]:relative lg:[&>:last-child]:min-h-40 lg:[&>:last-child]:flex-1"
             media={
-              <div class="aspect-[1280/470] overflow-hidden lg:flex lg:aspect-auto lg:h-94 lg:justify-center lg:bg-canvas">
-                {/* Members only, no plan; from lg on, as tall as the realtime card beside it. */}
+              <div class="aspect-[1280/470] overflow-hidden lg:absolute lg:inset-0 lg:flex lg:aspect-auto lg:justify-center lg:bg-canvas">
+                {/* Members only, no plan, cropped from the top to the height it gets. */}
                 <div class="lg:w-[640px] lg:shrink-0 lg:overflow-hidden" dir="ltr">
                   <div class="lg:w-[1024px] lg:-translate-x-[221.6px]">
                     <Shot
