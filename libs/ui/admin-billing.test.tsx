@@ -792,7 +792,7 @@ describe(`the groups that never paid`, () => {
     expect(row.textContent).toContain(day(`2026-10-16T09:00:00.000Z`))
   })
 
-  it(`says every group has paid when none is left, and that billing is off while it is`, async () => {
+  it(`says every group has paid when none is left, and that billing is off under an h2`, async () => {
     await mount(
       <AdminNeverPaidScreen
         {...neverPaidProps([], {
@@ -806,6 +806,11 @@ describe(`the groups that never paid`, () => {
     await mount(<AdminNeverPaidScreen {...neverPaidProps([], { list: { enabled: false } })} />)
     expect(find(`[data-e2e=admin-never-paid-off]`).textContent).toContain(`Billing is off`)
     expect(has(`[data-e2e=admin-never-paid-list]`)).toBe(false)
+    // The page's h1 is the only heading above it, so the empty state is an h2.
+    expect([...document.querySelectorAll(`h1, h2, h3, h4`)].map((h) => h.tagName)).toEqual([
+      `H1`,
+      `H2`,
+    ])
   })
 
   it(`says the list could not be read, in plain words, and reads it again on Try again`, async () => {
