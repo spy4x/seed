@@ -341,9 +341,10 @@ export interface AuthRateLimitSettings {
  * the total is spent, the request's own reserve (`signUpResend`), so strangers on four networks
  * cannot keep the owner who signed up first from a new code. A stranger's own sign-ups each have a
  * reserve too, so the hourly cap on sign-up mails to one address is no longer the total, 10: it
- * is the total plus one new code per sign-up request alive in that hour. Every request alive in it
- * was made in it, spending the total, or kept alive by a new code in the ten minutes before, so
- * the cap is about 20; and each network sends at most three, so reaching 20 takes seven or more
+ * is the total plus one new code per sign-up request alive in that hour. A request alive in it was
+ * made in it, spending the total, or made in the hour before and kept alive into it, so in the
+ * worst case 30 mails reach one address in 60 minutes: the total, 10 reserves of requests from the
+ * hour before and 10 of requests made in it. Each network sends at most three, so 30 takes ten
  * networks. Every other auth route spends one normal budget per user, else
  * per IP. Each route mounts its limiter after its cross-site check, so a
  * refused cross-site request spends nobody's budget.
