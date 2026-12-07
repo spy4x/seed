@@ -6,6 +6,8 @@ import type { APIContext } from "../../apps/api/_types.ts"
 import {
   type AuthRateLimits,
   createAuthRateLimits,
+  SIGN_UP_CODE_MAILS_PER_ADDRESS,
+  SIGN_UP_CODE_MAILS_PER_CLIENT,
 } from "../../apps/api/middlewares/auth-rate-limits.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
@@ -84,6 +86,47 @@ const cases: Case[] = [
   { name: "strict sign-in budget per IP", budget: limits.strictLimit, pick: (l) => l.strictByIp },
   { name: "one-time-code budget per user", budget: limits.otpLimit, pick: (l) => l.otpByUser },
 ]
+
+Deno.test("a sign-up request's reserve sends one new code past its address's spent total, per request", async () => {
+  const prefix = `it-auth-rate-limits-${uuidV7()}`
+  const api = await startApi(prefix)
+  /** Asks from `ip` what the route asks before a new code for request `id`, or a sign-up. */
+  const ask = async (ip: string, id: string | null) => {
+    const app = new Hono<APIContext>().post("/", async (c) => {
+      const email = "ann@example.com"
+      const decision = await (id === null
+        ? api.limits.signUpCode(c, email)
+        : api.limits.signUpResend(c, email, id))
+      return c.body(null, decision.allowed ? 200 : 429)
+    })
+    return (await app.request("http://api.test/", { method: "POST", headers: { "x-real-ip": ip } }))
+      .status
+  }
+  try {
+    const owner = uuidV7()
+    const other = uuidV7()
+    const strangers: number[] = []
+    for (let network = 1; network <= 4; network++) {
+      for (let mail = 0; mail < SIGN_UP_CODE_MAILS_PER_CLIENT; mail++) {
+        strangers.push(await ask(`192.0.2.${network}`, null))
+      }
+    }
+
+    const statuses = [
+      await ask("198.51.100.7", owner),
+      await ask("198.51.100.7", owner),
+      await ask("198.51.100.7", other),
+    ]
+
+    expect(strangers.filter((status) => status === 200)).toHaveLength(
+      SIGN_UP_CODE_MAILS_PER_ADDRESS,
+    )
+    expect(statuses).toEqual([200, 429, 200])
+  } finally {
+    await api.kv.reset()
+    api.kv.close()
+  }
+})
 
 for (const { name, budget, pick } of cases) {
   Deno.test(`a ${name} spent before an API restart is still spent after it`, async () => {

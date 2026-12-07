@@ -54,14 +54,16 @@ export const SIGN_UP_CODE_MAILS_PER_CLIENT = 3
 /**
  * Sign-up code mails all clients together may have sent to one address per
  * {@link SIGN_UP_CODE_WINDOW_MS}, so many networks together still cannot flood an inbox. Higher
- * than {@link SIGN_UP_CODE_MAILS_PER_CLIENT}, so a stranger needs several networks to reach it.
+ * than {@link SIGN_UP_CODE_MAILS_PER_CLIENT}, so a stranger needs several networks to reach it. A
+ * new code for a waiting sign-up may still go past it, from
+ * {@link SIGN_UP_RESEND_RESERVE_PER_REQUEST}.
  */
 export const SIGN_UP_CODE_MAILS_PER_ADDRESS = 10
 
 /** The window of both sign-up code budgets: one hour. */
 export const SIGN_UP_CODE_WINDOW_MS = 60 * 60_000
 
-/** The store prefix of both sign-up code budgets. */
+/** The store prefix of both sign-up code budgets and of each request's resend reserve. */
 export const SIGN_UP_CODE_STORE = `ratelimit-sign-up-code`
 
 /**
@@ -74,6 +76,23 @@ export async function signUpCodeBudgetKeys(
 ): Promise<{ address: string; client: string }> {
   const hash = await sha256Hex(email)
   return { address: `auth-sign-up-code:${hash}`, client: `auth-sign-up-code:${hash}:${client}` }
+}
+
+/**
+ * New codes one waiting sign-up request may still be sent per {@link SIGN_UP_CODE_WINDOW_MS} once
+ * its address's {@link SIGN_UP_CODE_MAILS_PER_ADDRESS} is spent, so strangers on many networks
+ * cannot leave the owner who signed up first without a new code. Only the browser holding the
+ * request's signed cookie asks for one, so no stranger can spend another request's reserve. A new
+ * sign-up never spends it.
+ */
+export const SIGN_UP_RESEND_RESERVE_PER_REQUEST = 1
+
+/**
+ * The key of one sign-up request's {@link SIGN_UP_RESEND_RESERVE_PER_REQUEST}, in
+ * {@link SIGN_UP_CODE_STORE}: a hash of the request's id.
+ */
+export async function signUpResendReserveKey(requestId: string): Promise<string> {
+  return `auth-sign-up-resend:${await sha256Hex(requestId)}`
 }
 
 /**
@@ -231,6 +250,14 @@ export interface AuthRateLimits {
    */
   signUpCode(c: Context<APIContext>, email: string): Promise<RateLimitDecision>
   /**
+   * Spends what a new code for the waiting sign-up `requestId` costs, and says whether it is
+   * allowed. First the client's share, as `signUpCode` does: refused there, nothing else is
+   * spent. Then the address's total; refused there, one of the request's own
+   * {@link SIGN_UP_RESEND_RESERVE_PER_REQUEST}. Refused by both, it waits for whichever frees
+   * first. Refuses the same way as `emailCodeByAddress` when the store fails.
+   */
+  signUpResend(c: Context<APIContext>, email: string, requestId: string): Promise<RateLimitDecision>
+  /**
    * Spends one of the client's {@link SIGN_IN_CODE_MAILS_PER_CLIENT} sign-in codes to the address,
    * then one of the address's {@link SIGN_IN_CODE_MAILS_PER_ADDRESS}, as `signUpCode` does, and
    * refuses the same way when the store fails.
@@ -310,7 +337,15 @@ export interface AuthRateLimitSettings {
  * together still cannot flood it. A sign-up and a new code for one prove nothing yet, so they spend
  * neither of those: they spend the client's share of the address's sign-up mails and the
  * address's sign-up total (`signUpCode`), so a stranger who signs an address up runs out of their
- * own share, not of its owner's. Every other auth route spends one normal budget per user, else
+ * own share, not of its owner's. A new code for a waiting sign-up spends the same two, and once
+ * the total is spent, the request's own reserve (`signUpResend`), so strangers on four networks
+ * cannot keep the owner who signed up first from a new code. A stranger's own sign-ups each have a
+ * reserve too, so the hourly cap on sign-up mails to one address is no longer the total, 10: it
+ * is the total plus one new code per sign-up request alive in that hour. A request alive in it was
+ * made in it, spending the total, or made in the hour before and kept alive into it, so in the
+ * worst case 30 mails reach one address in 60 minutes: the total, 10 reserves of requests from the
+ * hour before and 10 of requests made in it. Each network sends at most three, so 30 takes ten
+ * networks. Every other auth route spends one normal budget per user, else
  * per IP. Each route mounts its limiter after its cross-site check, so a
  * refused cross-site request spends nobody's budget.
  *
@@ -357,7 +392,8 @@ export function createAuthRateLimits(settings: AuthRateLimitSettings): AuthRateL
     clock,
   })
   // Both sign-up budgets share one store: a client's share and the whole address's, so a stranger
-  // cannot run the owner's share out, and many strangers together cannot flood the inbox.
+  // cannot run the owner's share out, and many strangers together cannot flood the inbox. Each
+  // waiting request's reserve lives there too, under a key of its own.
   const signUpStore = store(SIGN_UP_CODE_STORE)
   const signUpByClient = createStoreLimiter(signUpStore, {
     windowMs: SIGN_UP_CODE_WINDOW_MS,
@@ -367,6 +403,11 @@ export function createAuthRateLimits(settings: AuthRateLimitSettings): AuthRateL
   const signUpByAddress = createStoreLimiter(signUpStore, {
     windowMs: SIGN_UP_CODE_WINDOW_MS,
     limit: SIGN_UP_CODE_MAILS_PER_ADDRESS,
+    clock,
+  })
+  const signUpReserve = createStoreLimiter(signUpStore, {
+    windowMs: SIGN_UP_CODE_WINDOW_MS,
+    limit: SIGN_UP_RESEND_RESERVE_PER_REQUEST,
     clock,
   })
   // The same two budgets for sign-in codes, in a store of their own.
@@ -456,6 +497,15 @@ export function createAuthRateLimits(settings: AuthRateLimitSettings): AuthRateL
       const own = await signUpByClient.check(keys.client)
       if (!own.allowed) return own
       return await signUpByAddress.check(keys.address)
+    },
+    signUpResend: async (c, email, requestId) => {
+      const keys = await signUpCodeBudgetKeys(email, signUpClient(c))
+      const own = await signUpByClient.check(keys.client)
+      if (!own.allowed) return own
+      const total = await signUpByAddress.check(keys.address)
+      if (total.allowed) return total
+      const reserve = await signUpReserve.check(await signUpResendReserveKey(requestId))
+      return reserve.allowed || reserve.retryAfterMs < total.retryAfterMs ? reserve : total
     },
     signInCode: async (c, email) => {
       const keys = await signInCodeBudgetKeys(email, signUpClient(c))

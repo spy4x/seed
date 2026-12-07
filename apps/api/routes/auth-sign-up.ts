@@ -118,7 +118,8 @@ export function createSignUpRoutes(
         }
       },
     )
-    // The normal limit: the address's sign-up code budgets are what stop a flood of mails.
+    // The normal limit: the address's sign-up code budgets are what stop a flood of mails. Past
+    // the address's total, the waiting request's own reserve still sends one (`signUpResend`).
     .post(
       `/password/sign-up/resend`,
       mutationGuards.anonymous,
@@ -128,7 +129,7 @@ export function createSignUpRoutes(
         if (waiting === null) {
           return errorResponse(c, `not_found`, { message: SIGN_UP_EXPIRED, status: 410 })
         }
-        const decision = await rateLimits.signUpCode(c, waiting.email)
+        const decision = await rateLimits.signUpResend(c, waiting.email, waiting.id)
         if (!decision.allowed) return tooMany(c, decision.retryAfterMs, SIGN_UP_CODES_TOO_MANY)
         if (!(await signIn.resendSignUpCode(c))) {
           return errorResponse(c, `not_found`, { message: SIGN_UP_EXPIRED, status: 410 })
