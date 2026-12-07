@@ -164,6 +164,8 @@ export const GROUPS: TestGroup[] = [
       `--allow-read=infra/envs,infra/compose/compose.shared.yml,deno.jsonc,tests,infra/scripts/init.ts`,
       `--allow-write=tests`,
       `--allow-run=git`,
+      // vapid-keys-create.test.ts sets umask 022 so a file mode the code forgot shows up.
+      `--allow-sys=umask`,
     ],
     paths: [`infra/scripts`],
     ignore: [`infra/scripts/video-cut-flow.test.ts`, `infra/scripts/heavy.test.ts`],

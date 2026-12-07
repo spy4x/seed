@@ -2,12 +2,17 @@
 import { expect } from "@std/expect"
 import { writeVapidKeys } from "./vapid-keys-create.ts"
 
-/** Runs `body` in a fresh folder under tests/ (gitignored), removed afterwards. */
+/**
+ * Runs `body` in a fresh folder under tests/ (gitignored), removed afterwards, with umask 022, so
+ * a file written without an explicit mode would come out world-readable whatever the shell's umask.
+ */
 async function inScratch(body: (dir: string) => Promise<void>) {
   const dir = await Deno.makeTempDir({ dir: `tests`, prefix: `.scratch-vapid-` })
+  const umask = Deno.umask(0o022)
   try {
     await body(dir)
   } finally {
+    Deno.umask(umask)
     await Deno.remove(dir, { recursive: true })
   }
 }
