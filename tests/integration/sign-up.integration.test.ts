@@ -612,6 +612,29 @@ Deno.test("the owner of a sign-up gets a new code that verifies after four clien
   })
 })
 
+Deno.test("another sign-up's code of the same address counts as one wrong guess on the browser's own", async () => {
+  await withFixture(async (fixture) => {
+    const mine = browser(fixture.signIn)
+    const other = browser(fixture.signIn)
+    await mine.call("POST", "/request", { email: "ann@example.com", password: PASSWORD })
+    const myCode = await fixture.codeFor("ann@example.com")
+    await other.call("POST", "/request", { email: "ann@example.com", password: "Other-pass1" })
+    const otherCode = await fixture.codeFor("ann@example.com")
+    const attempts = async () =>
+      (await fixture.sql<{ attempts: number }[]>`
+        SELECT attempts FROM auth_challenges WHERE purpose = 'app.sign-up' ORDER BY subject
+      `).map((row) => row.attempts)
+
+    const guessed = JSON.parse((await mine.call("POST", "/verify", { code: otherCode })).text)
+    const afterGuess = await attempts()
+
+    expect(guessed).toEqual({ outcome: SignUpOutcome.WrongCode })
+    expect(afterGuess).toEqual([1, 0])
+    expect(JSON.parse((await mine.call("POST", "/verify", { code: myCode })).text).outcome)
+      .toBe(SignUpOutcome.Created)
+  })
+})
+
 Deno.test("four clients spending the address's total and guessing leave the owner's earlier code the one that works", async () => {
   await withFixture(async (fixture) => {
     const app = authApp(fixture.signIn)
