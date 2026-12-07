@@ -375,6 +375,8 @@ async function writePasskeys(
       keyId: keyOf.get(passkey.userId)!,
       userId: passkey.userId,
       publicKey: crypto.getRandomValues(new Uint8Array(77)),
+      // A device-bound key, as `backed_up` keeps its default false.
+      backupEligible: false,
       name: passkey.name,
       lastUsedAt: passkey.lastUsed,
     })))
