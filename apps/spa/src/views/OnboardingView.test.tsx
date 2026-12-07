@@ -8,8 +8,17 @@ import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render } from "preact"
 import { act } from "preact/test-utils"
+import type { ApiResult } from "@spy4x/platform/api"
+import type { Plan } from "@domain/billing"
 import type { OnboardingStatus } from "@domain/identity"
+import {
+  TEST_FREE_PLAN,
+  TEST_PRO_PLAN,
+  testLimits,
+} from "../../../../libs/domain/billing/test-plans.ts"
+import { createBillingStore } from "../state/billing.ts"
 import { createOnboardingStore } from "../state/onboarding.ts"
+import type { PlanRefusalSources } from "./plan-refusals.ts"
 import { selectionStore } from "../state/selection.ts"
 import { demoMode } from "../state/demo.ts"
 import { OnboardingView } from "./OnboardingView.tsx"
@@ -92,13 +101,16 @@ function storeOver(start: OnboardingStatus, { refuse = false } = {}) {
 }
 
 /** The card above the home page's heading, as the app's frame draws it; waits for the first read. */
-async function mount(store: ReturnType<typeof createOnboardingStore>): Promise<void> {
+async function mount(
+  store: ReturnType<typeof createOnboardingStore>,
+  planSources?: PlanRefusalSources,
+): Promise<void> {
   root = window.document.createElement("div") as unknown as HTMLElement
   window.document.body.appendChild(root as never)
   await act(async () => {
     render(
       <main>
-        <OnboardingView store={store} />
+        <OnboardingView store={store} planSources={planSources} />
         <h1 tabIndex={-1}>Profile</h1>
       </main>,
       root!,
@@ -248,5 +260,72 @@ describe("OnboardingView", () => {
       selectionStore.groupId.value = null
       window.history.replaceState(null, "", "/")
     }
+  })
+})
+
+describe("OnboardingView under a plan that refuses actions", () => {
+  const GROUP = "0190a000-0000-7000-8000-0000000000a2"
+  /** A catalog whose free plan has `limits`, and a group on it whose billing reads at once. */
+  const onFree = (limits: Plan["entitlements"]["limits"]): PlanRefusalSources => ({
+    plans: [
+      { ...TEST_FREE_PLAN, entitlements: { ...TEST_FREE_PLAN.entitlements, limits } },
+      TEST_PRO_PLAN,
+    ],
+    billing: createBillingStore(<T,>() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        data: {
+          billing: {
+            enabled: true,
+            planId: TEST_FREE_PLAN.id,
+            status: 1,
+            currentPeriodEnd: null,
+            cancelAtPeriodEnd: false,
+            trialEnd: null,
+            notice: null,
+            canManage: true,
+            subscribed: false,
+            hasCustomer: false,
+            seatPrice: null,
+            period: null,
+            gift: null,
+          },
+        },
+      } as ApiResult<T>), () => {}),
+  })
+  /** Mounts the card for a group on that free plan, and waits for the page's read of its billing. */
+  async function mountOn(
+    store: ReturnType<typeof createOnboardingStore>,
+    limits: Plan["entitlements"]["limits"],
+  ) {
+    const sources = onFree(limits)
+    await mount(store, sources)
+    // The read the page started is in flight: this shares it rather than reading again.
+    await act(() => sources.billing!.load(GROUP))
+  }
+  const text = () => root!.querySelector("[data-e2e=onboarding]")!.textContent!
+
+  beforeAll(() => void (selectionStore.groupId.value = GROUP))
+  afterAll(() => void (selectionStore.groupId.value = null))
+
+  it("leaves out the invitation step when the group's plan allows the owner alone", async () => {
+    await mountOn(storeOver(fresh).store, testLimits(null, { maxMembers: 1 }))
+
+    expect(text()).not.toContain("Invite someone to your group")
+    expect(text()).toContain("Write your first note")
+  })
+
+  it("offers Finish once the steps left are done, when the group's plan allows nothing", async () => {
+    const steps = { ...fresh.steps, emailVerified: true, notificationsOn: true, twoFactorOn: true }
+    const { store, commands } = storeOver({ ...fresh, steps })
+    await mountOn(store, testLimits(0, { maxMembers: 1 }))
+
+    expect(text()).not.toContain("Write your first note")
+    expect(text()).not.toContain("Invite someone to your group")
+    await press("Finish")
+
+    expect(cardShown()).toBe(false)
+    expect(commands).toEqual(["onboarding.dismiss"])
   })
 })
