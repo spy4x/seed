@@ -135,11 +135,16 @@ export function createTagsStore(dependencies: TagsDependencies) {
   /** Reads the open group's tags again; exactly one more read is queued behind a running one. */
   function refresh(): Promise<void> {
     if (!inFlight) return start()
-    queued ??= inFlight.catch(() => {}).then(() => {
-      queued = null
-      return start()
+    if (queued) return queued
+    const forGroup = groupId.value
+    // A group switch meanwhile empties the queue; this read then belongs to a closed group and
+    // leaves the new group's queue and reads alone.
+    const own: Promise<void> = inFlight.catch(() => {}).then(() => {
+      if (queued === own) queued = null
+      if (groupId.value === forGroup) return start()
     })
-    return queued
+    queued = own
+    return own
   }
 
   /** Shows what the device holds while the read runs, unless the read answered first. */
