@@ -184,6 +184,11 @@ export async function engineProblem(provider: string, run: Run): Promise<string 
       `then run deno task init again.`
   }
   if (result.code !== 0) {
+    if (provider === `docker` && /permission denied/i.test(`${result.stderr}${result.stdout}`)) {
+      return `docker is running, but your account may not use it. Add it to the docker group ` +
+        `with: sudo usermod -aG docker $USER. Then sign out and back in, and run deno task init ` +
+        `again.`
+    }
     const start = provider === `docker`
       ? `Start Docker Desktop, or on Linux run: sudo systemctl start docker`
       : `Start it, on macOS and Windows with: podman machine start`
