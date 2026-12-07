@@ -31,6 +31,8 @@ const REASONS: Record<ErrorReason, true> = {
   DEMO_ADMIN_ELSEWHERE: true,
   DEMO_REFUSED: true,
   expired: true,
+  FEEDBACK_NOT_FOUND: true,
+  FEEDBACK_RATE_LIMITED: true,
   FILE_CONTENT: true,
   FILE_MISSING: true,
   FILE_TOO_LARGE: true,
