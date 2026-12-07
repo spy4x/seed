@@ -8,6 +8,7 @@ import {
   type Refund,
   RefundStatus,
   type Subscription,
+  type SubscriptionEvent,
   SubscriptionStatus,
 } from "@spy4x/billing"
 import { DEFAULT_GRACE_DAYS, findPlan, PAID_PLANS, type Plan, PRO_PLAN_ID } from "@domain/billing"
@@ -256,6 +257,10 @@ function planRefs(proPriceId: string, proYearlyPriceId: string | null): PlanRef[
  * currency from `catalog`, refundable once per provider, and the subscription changes are only
  * answered. A retried refund with the same idempotency key answers the same refund. It bills Pro
  * monthly on `proPriceId` and yearly on `proYearlyPriceId`.
+ *
+ * It holds Stripe's current state: a subscription read answers the subscription of the newest
+ * verified event for it (by `occurredAt`, a tie going to the later delivery), and one on the Pro
+ * plan for a subscription no event named.
  */
 export function createFakeBilling(
   proPriceId: string,
@@ -276,6 +281,7 @@ export function createFakeBilling(
   const refunds = new Map<string, Refund>()
   const refunded = new Set<string>()
   const amounts = new Map<string, number>()
+  const latest = new Map<string, SubscriptionEvent>()
   const paymentIdOf = (subscriptionId: string) => `pi_fake_${subscriptionId}`
   const answered = (
     subscriptionId: string,
@@ -331,9 +337,12 @@ export function createFakeBilling(
         },
       })
     },
-    // No subscription is stored in development, so a read answers one on the Pro plan.
+    // Stripe's current state: the subscription of the newest event seen, else one on the Pro plan.
     readSubscription(request) {
-      return answered(request.subscriptionId, {})
+      const seen = latest.get(request.subscriptionId)
+      return seen
+        ? Promise.resolve({ ok: true, value: seen.subscription })
+        : answered(request.subscriptionId, {})
     },
     createPortalSession(request) {
       return Promise.resolve({
@@ -396,6 +405,15 @@ export function createFakeBilling(
       answered(request.subscriptionId, { status: SubscriptionStatus.Canceled }),
     setCancelAtPeriodEnd: (request) =>
       answered(request.subscriptionId, { cancelAtPeriodEnd: request.cancelAtPeriodEnd }),
-    parseEvent: (rawBody, headers) => stripe.parseEvent(rawBody, headers),
+    async parseEvent(rawBody, headers) {
+      const parsed = await stripe.parseEvent(rawBody, headers)
+      const event = parsed.ok ? parsed.event : null
+      if (event && "subscription" in event) {
+        const seen = latest.get(event.subscription.id)
+        // A tie goes to the later delivery.
+        if (!seen || seen.occurredAt <= event.occurredAt) latest.set(event.subscription.id, event)
+      }
+      return parsed
+    },
   }
 }
