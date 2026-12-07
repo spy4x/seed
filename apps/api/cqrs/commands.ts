@@ -100,7 +100,7 @@ export interface FeedbackSendPayload {
   idempotencyKey?: string
 }
 
-/** The actor sends feedback from the app (#781). */
+/** The actor sends feedback from the app. */
 export class FeedbackSendCommand implements Command<FeedbackSendPayload, FeedbackSendResult> {
   __resultType?: FeedbackSendResult
   constructor(public data: FeedbackSendPayload) {}

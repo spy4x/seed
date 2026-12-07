@@ -3,7 +3,7 @@ import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import type { FieldError, FieldErrors } from "@spy4x/validation"
 
 /**
- * In-app feedback (#781): what a signed-in person sends from the app with "Send feedback" or the
+ * In-app feedback: what a signed-in person sends from the app with "Send feedback" or the
  * `f` key, and what an operator reads and marks done in the admin app. This module holds the
  * limits, the stored and listed shapes, the request schemas, the errors and the audit kinds. The
  * SQL is `libs/server/feedback/`; the send is the `feedback.send` operation of the API.

@@ -22,7 +22,7 @@ export const DEMO_REFUSED = `Not available in the public demo`
  * - a password-reset mail reaches a real visitor's inbox, and a new operator makes the worker wipe
  *   the demo;
  * - feedback marked done or new is every visitor's shared list: one visitor would empty it for the
- *   next (#781).
+ *   next.
  */
 const REFUSED_PATHS: readonly RegExp[] = [
   /^\/blog(\/|$)/,

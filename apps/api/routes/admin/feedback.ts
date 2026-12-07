@@ -37,7 +37,7 @@ function actorOf(c: Context<APIContext>): FeedbackActor {
 }
 
 /**
- * The feedback routes of the operator area (#781), mounted at `/api/admin` behind the gate in
+ * The feedback routes of the operator area, mounted at `/api/admin` behind the gate in
  * `+routes.ts`: only an operator with a full session reaches them, and every `POST` passed the
  * same-origin guard. The public demo's admin account is refused the writes (`demo-guard.ts`) and
  * reads only the fake people's feedback.

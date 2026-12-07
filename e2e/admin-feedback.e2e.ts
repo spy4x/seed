@@ -5,7 +5,7 @@ import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
 
 /**
- * The Feedback page of the operator area (#781): a person sends feedback from the app with `f`,
+ * The Feedback page of the operator area: a person sends feedback from the app with `f`,
  * an operator finds it under New, marks it done, finds it under Done and marks it as new again.
  */
 

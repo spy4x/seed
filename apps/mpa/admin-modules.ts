@@ -54,13 +54,13 @@ export const ADMIN_TOUR_MODULES: readonly AdminTourModule[] = [
     Icon: IconChatBubble,
     text: `AdminTour.contactLinksText`,
   },
+  { id: `catalog`, name: `AdminTour.catalog`, Icon: IconPackage, text: `AdminTour.catalogText` },
   {
     id: `feedback`,
     name: `AdminTour.feedback`,
     Icon: IconLightBulb,
     text: `AdminTour.feedbackText`,
   },
-  { id: `catalog`, name: `AdminTour.catalog`, Icon: IconPackage, text: `AdminTour.catalogText` },
   { id: `audit`, name: `AdminTour.audit`, Icon: IconShieldCheck, text: `AdminTour.auditText` },
   { id: `jobs`, name: `AdminTour.jobs`, Icon: IconClock, text: `AdminTour.jobsText` },
   {

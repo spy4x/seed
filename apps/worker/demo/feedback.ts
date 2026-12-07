@@ -1,5 +1,5 @@
 /**
- * The demo's feedback (#781): a few messages the fake people sent from the app, so the admin
+ * The demo's feedback: a few messages the fake people sent from the app, so the admin
  * Feedback list has something under New and under Done, and one person agreed to be quoted.
  *
  * @module

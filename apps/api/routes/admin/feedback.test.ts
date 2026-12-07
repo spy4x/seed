@@ -75,9 +75,9 @@ const ROUTES = [
 ]
 
 describe(`operator area: feedback routes`, () => {
-  it(`is in the registry after the contact links, so the API mounts it in the rail's order`, () => {
+  it(`is in the registry after the catalog, so the API mounts it in the rail's order`, () => {
     const ids = ADMIN_API_MODULES.map((module) => module.id)
-    expect(ids.indexOf(`feedback`)).toBe(ids.indexOf(`contact-links`) + 1)
+    expect(ids.indexOf(`feedback`)).toBe(ids.indexOf(`catalog`) + 1)
   })
 
   for (const route of ROUTES) {
