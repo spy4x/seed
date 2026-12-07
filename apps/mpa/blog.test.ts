@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
 import type { PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
+import { LANGUAGES } from "@domain/identity"
 import Layout from "./routes/_layout.tsx"
 import AppWrapper from "./routes/_app.tsx"
 import Home from "./routes/index.tsx"
@@ -576,6 +577,14 @@ describe("a blog post", () => {
         "/blog/cron-jobs",
       )
       expect(body).not.toContain(`data-e2e="blog-post-feature"`)
+    }
+  })
+
+  it("names the site, not Seed, in every language's related-feature label (#833)", async () => {
+    for (const language of LANGUAGES) {
+      const { default: catalog } = await import(`@i18n/site/${language}.ts`)
+      expect(catalog[`Blog.relatedFeature`], language).toContain(`{site}`)
+      expect(catalog[`Blog.relatedFeature`], language).not.toContain(`Seed`)
     }
   })
 

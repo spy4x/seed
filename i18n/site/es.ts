@@ -1014,7 +1014,7 @@ export default {
   "Blog.published": "Publicado el <time>{date}</time>",
   "Blog.updated": "· Actualizado el <time>{date}</time>",
   "Blog.alsoIn": "También disponible en: <links></links>",
-  "Blog.relatedFeature": "Función de Seed: {name} →",
+  "Blog.relatedFeature": "Función de {site}: {name} →",
   "Blog.minutes": {
     "one": "· {count} min de lectura",
     "many": "· {count} min de lectura",
