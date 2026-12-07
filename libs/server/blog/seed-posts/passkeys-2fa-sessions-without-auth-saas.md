@@ -76,7 +76,8 @@ The cost of owning it is that you must get it right. So here is what "right" mea
    common key types, ES256 and RS256, and asks for no attestation, so it does not care which
    brand of device you own.
 4. **You are in, with no second factor to type.** A passkey is already something you have plus
-   your fingerprint or PIN. The one exception: an account waiting to be deleted, with an
+   your fingerprint or PIN. The one exception: an account
+   [waiting to be deleted](/blog/account-deletion-and-data-export-gdpr), with an
    authenticator app on, still asks for the code before it can be restored.
 
 The WebAuthn checks come from `@simplewebauthn/server`, wrapped in a small module of my shared
