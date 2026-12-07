@@ -64,8 +64,8 @@ never shows the file, its name, its cells, or the options and choices a person g
 | `COMMITTED`  | The records are written, as one batch. Rows left out are counted.               |
 | `UNDONE`     | The batch was removed the way its kind removes records (notes go to the trash). |
 
-The file's bytes are kept in `imports.file` only while they are needed. They are dropped when the
-import is saved or fails, and the nightly cleanup deletes every import not saved a day after its
+The file's bytes are kept in `imports.file` only while they are needed. They are dropped, with the
+preview's first 20 rows (`imports.sample`), when the import is saved or fails, and the nightly cleanup deletes every import not saved a day after its
 upload, with its file, one waiting in `NEEDS_INPUT` included. Saved and undone imports stay until their group or their uploader goes.
 
 ## The API
