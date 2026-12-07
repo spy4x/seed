@@ -743,6 +743,7 @@ export function longestTrialDays(plans: readonly Plan[] = PLANS): number {
 export type BillingErrorCode =
   | "ALREADY_SUBSCRIBED"
   | "BILLING_DISABLED"
+  | "GIFTED_PLAN"
   | "GROUP_NOT_FOUND"
   | "INVALID_REQUEST"
   | "NO_SUBSCRIPTION"

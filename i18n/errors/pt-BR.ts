@@ -129,6 +129,8 @@ export default {
   "Reason.FILE_MISSING": "Nenhum arquivo chegou. Escolha um arquivo e tente de novo.",
   "Reason.FILE_TOO_LARGE": "Este arquivo é grande demais.",
   "Reason.FILE_TYPE": "Este tipo de arquivo não é permitido aqui.",
+  "Reason.GIFTED_PLAN":
+    "O plano deste grupo é um presente, então não há nada a pagar até ele terminar.",
   "Reason.GROUP_NOT_FOUND": "Este grupo não existe, ou você não faz mais parte dele.",
   "Reason.GROUP_SUBSCRIBED": "Cancele a assinatura do grupo antes de excluí-lo.",
   "Reason.GUEST_NEEDS_SIGN_IN_METHOD": "Primeiro, adicione uma forma de entrar.",

@@ -132,6 +132,8 @@ export default {
   "Reason.FILE_MISSING": "Aucun fichier n’est arrivé. Choisissez un fichier et réessayez.",
   "Reason.FILE_TOO_LARGE": "Ce fichier est trop volumineux.",
   "Reason.FILE_TYPE": "Ce type de fichier n’est pas autorisé ici.",
+  "Reason.GIFTED_PLAN":
+    "Le forfait de ce groupe est offert, donc il n’y a rien à payer avant la fin de l’offre.",
   "Reason.GROUP_NOT_FOUND": "Ce groupe n’existe pas, ou vous n’en faites plus partie.",
   "Reason.GROUP_SUBSCRIBED": "Résiliez l’abonnement du groupe avant de le supprimer.",
   "Reason.GUEST_NEEDS_SIGN_IN_METHOD": "Ajoutez d’abord une méthode de connexion.",
