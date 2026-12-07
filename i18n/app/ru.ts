@@ -1006,7 +1006,7 @@ export default {
   "OverviewScreen.customRange": "Свой период",
   "OverviewScreen.rangeTooLong": "Выберите период не длиннее года.",
   "OverviewScreen.asOf": "Данные на {time}",
-  "OverviewScreen.zoneNote": "время: {city}",
+  "OverviewScreen.zoneNote": "часовой пояс: {city}",
   "OverviewScreen.hide": "Скрыть виджет",
   "OverviewView.opening": "Открываем обзор…",
   "OverviewView.saveFailed":
