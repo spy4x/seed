@@ -186,7 +186,7 @@ function groupColumns(sql: postgres.Sql, graceDays: number) {
           AND (
             s.status IN ${sql([BillingStatus.Trialing, BillingStatus.Active])}
             OR (s.status = ${BillingStatus.PastDue} AND now() < CASE
-              WHEN s.ever_active THEN s.past_due_since + ${graceDays} * interval '1 day'
+              WHEN s.ever_active THEN s.past_due_since + ${graceDays} * interval '24 hours'
               ELSE s.past_due_since
             END)
           )
