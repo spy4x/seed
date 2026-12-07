@@ -112,6 +112,9 @@ export default {
     "これはデモ用の管理者アカウントです。管理画面からログインしてください。",
   "Reason.DEMO_REFUSED":
     "公開デモでは使えません。実際のWebサイトが変わったり、実在の人にメールが届いたりするためです。",
+  "Reason.FEEDBACK_NOT_FOUND": "このフィードバックはもう存在しません。",
+  "Reason.FEEDBACK_RATE_LIMITED":
+    "今日はたくさんのフィードバックを送信しました。明日もう一度お試しください。",
   "Reason.FILE_CONTENT": "ファイルの中身が種類と一致しません。",
   "Reason.FILE_MISSING": "ファイルが届きませんでした。ファイルを選んで、もう一度お試しください。",
   "Reason.FILE_TOO_LARGE": "ファイルが大きすぎます。",

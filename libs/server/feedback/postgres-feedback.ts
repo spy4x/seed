@@ -9,6 +9,7 @@ import {
   type FeedbackFields,
   type FeedbackStatus,
 } from "@domain/feedback"
+import { EXAMPLE_ADDRESS } from "@server/subscribers/admin-newsletter.ts"
 
 /** The operator behind a write, for its audit row. */
 export interface FeedbackActor {
@@ -67,25 +68,35 @@ export class PostgresFeedback {
     `
   }
 
-  /** One page of `status`, newest first, with its sender and how many there are in all. */
-  async list(status: FeedbackStatus, page: number): Promise<AdminFeedbackListResponse> {
-    const done = status === `done`
+  /**
+   * One page of `status`, newest first, with its sender and how many there are in all. With
+   * `examplesOnly`, only feedback from senders on an example address: the public demo's admin
+   * account sees the fake people's, never a real visitor's (docs/demo.md).
+   */
+  async list(
+    status: FeedbackStatus,
+    page: number,
+    examplesOnly = false,
+  ): Promise<AdminFeedbackListResponse> {
     const rows = await this.sql<ListRow[]>`
       SELECT f.id, f.message, f.rating, f.may_quote, f.page, f.created_at, f.done_at, f.user_id,
-        u.first_name, u.last_name, (
-          SELECT COALESCE(k.email, CASE WHEN k.method = ${PASSWORD_METHOD} THEN k.subject END)
-          FROM auth_keys k
-          WHERE k.user_id = f.user_id
-          ORDER BY (k.method = ${PASSWORD_METHOD}) DESC, k.email IS NULL, k.id
-          LIMIT 1
-        ) AS email,
-        COUNT(*) OVER ()::int AS total
-      FROM feedback f JOIN users u ON u.id = f.user_id
-      WHERE (f.done_at IS NULL) = ${!done}
+        u.first_name, u.last_name, e.email, COUNT(*) OVER ()::int AS total
+      FROM feedback f
+      JOIN users u ON u.id = f.user_id
+      LEFT JOIN LATERAL (
+        SELECT COALESCE(k.email, CASE WHEN k.method = ${PASSWORD_METHOD} THEN k.subject END) AS email
+        FROM auth_keys k
+        WHERE k.user_id = f.user_id
+        ORDER BY (k.method = ${PASSWORD_METHOD}) DESC, k.email IS NULL, k.id
+        LIMIT 1
+      ) e ON true
+      WHERE (f.done_at IS NULL) = ${status === `new`}
+        AND (${!examplesOnly} OR e.email ~* ${EXAMPLE_ADDRESS})
       ORDER BY f.created_at DESC, f.id DESC
       LIMIT ${ADMIN_FEEDBACK_PAGE_SIZE} OFFSET ${(page - 1) * ADMIN_FEEDBACK_PAGE_SIZE}
     `
-    const total = rows[0]?.total ?? (page > 1 ? await this.count(done) : 0)
+    // A page past the last has no row to carry the count; it answers empty, as the newsletter does.
+    const total = rows[0]?.total ?? 0
     return { items: rows.map(toItem), status, page, pageSize: ADMIN_FEEDBACK_PAGE_SIZE, total }
   }
 
@@ -118,13 +129,5 @@ export class PostgresFeedback {
       `
       return { changed: true }
     }) as { changed: boolean }
-  }
-
-  /** How many items have `done`'s status, for a page past the last one. */
-  private async count(done: boolean): Promise<number> {
-    const [{ count }] = await this.sql<{ count: number }[]>`
-      SELECT COUNT(*)::int AS count FROM feedback WHERE (done_at IS NULL) = ${!done}
-    `
-    return count
   }
 }

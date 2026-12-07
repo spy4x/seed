@@ -117,6 +117,8 @@ export default {
     "This is the demo's admin account. Sign in with it in the admin panel instead.",
   "Reason.DEMO_REFUSED":
     "Not available in the public demo: this would change the real website or email real people.",
+  "Reason.FEEDBACK_NOT_FOUND": "This feedback no longer exists.",
+  "Reason.FEEDBACK_RATE_LIMITED": "You've sent a lot of feedback today. Try again tomorrow.",
   "Reason.FILE_CONTENT": "This file's contents don't match its type.",
   "Reason.FILE_MISSING": "No file came through. Choose a file and try again.",
   "Reason.FILE_TOO_LARGE": "This file is too large.",

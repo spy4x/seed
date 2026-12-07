@@ -9,6 +9,7 @@ import { billingAdminModule } from "./billing.ts"
 import { newsletterAdminModule } from "./newsletter.ts"
 import { blogAdminModule } from "./blog.ts"
 import { contactLinksAdminModule } from "./contact-links.ts"
+import { feedbackAdminModule } from "./feedback.ts"
 import { catalogAdminModule } from "./catalog.ts"
 import { auditAdminModule } from "./audit.ts"
 import { jobsAdminModule } from "./jobs.ts"
@@ -29,6 +30,7 @@ export const ADMIN_API_MODULES: readonly AdminApiModule[] = [
   newsletterAdminModule,
   blogAdminModule,
   contactLinksAdminModule,
+  feedbackAdminModule,
   catalogAdminModule,
   auditAdminModule,
   jobsAdminModule,

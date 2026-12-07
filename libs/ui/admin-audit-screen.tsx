@@ -17,6 +17,7 @@ import { Timeline, type TimelineTone } from "@spy4x/preact-ui/timeline"
 import { ToggleChips } from "@spy4x/preact-ui/toggle-chips"
 import { BLOG_AUDIT_KINDS, BLOG_SHARING_AUDIT_KINDS } from "@domain/blog"
 import { CONTACT_LINK_AUDIT_KINDS } from "@domain/contact-links"
+import { FEEDBACK_AUDIT_KINDS } from "@domain/feedback"
 import { CATALOG_AUDIT_KINDS } from "@domain/catalog"
 import { ACTIVITY_KINDS, PRODUCT_ACTIVITY_KINDS, type ProductActivityKind } from "@domain/groups"
 import {
@@ -120,6 +121,8 @@ const ACTIVITY_LABELS: Record<string, string> = {
   [CONTACT_LINK_AUDIT_KINDS.updated]: `AdminAuditEvent.contactLinkUpdated`,
   [CONTACT_LINK_AUDIT_KINDS.deleted]: `AdminAuditEvent.contactLinkDeleted`,
   [CONTACT_LINK_AUDIT_KINDS.reordered]: `AdminAuditEvent.contactLinksReordered`,
+  [FEEDBACK_AUDIT_KINDS.markedDone]: `AdminAuditEvent.feedbackMarkedDone`,
+  [FEEDBACK_AUDIT_KINDS.markedNew]: `AdminAuditEvent.feedbackMarkedNew`,
   [CATALOG_AUDIT_KINDS.itemCreated]: `AdminAuditEvent.catalogItemCreated`,
   [CATALOG_AUDIT_KINDS.itemUpdated]: `AdminAuditEvent.catalogItemUpdated`,
   [CATALOG_AUDIT_KINDS.itemPublished]: `AdminAuditEvent.catalogItemPublished`,
