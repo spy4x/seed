@@ -250,6 +250,22 @@ describe(`note attachments section`, () => {
     expect(has(`[data-e2e=note-attachments]`)).toBe(false)
   })
 
+  it(`offers no Attach files when the plan's file cap is 0, and keeps Remove on files already there`, async () => {
+    const remove = spy<[string], Promise<string | null>>(Promise.resolve(null))
+    await mount(
+      <NoteAttachments {...base} canAttach={false} items={[pdf]} onRemove={remove.fn} />,
+    )
+    expect(has(`#${ATTACH_BUTTON_ID}`)).toBe(false)
+    expect(has(`[data-e2e=note-attachments-quota]`)).toBe(false)
+    await click(`[aria-label="Actions for scan.pdf"]`)
+    await clickText(`Remove`)
+    await clickText(`Remove file`)
+    expect(remove.calls).toEqual([[pdf.id]])
+
+    await act(() => render(<NoteAttachments {...base} canAttach={false} />, root!))
+    expect(has(`[data-e2e=note-attachments]`)).toBe(false)
+  })
+
   it(`says in words, not only in colour, that the group's room is almost full`, async () => {
     await mount(<NoteAttachments {...base} usage={{ ...base.usage!, files: 90 }} />)
     expect(find(`[data-e2e=note-attachments-quota]`).textContent).toBe(

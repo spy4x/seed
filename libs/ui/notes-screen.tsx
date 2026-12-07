@@ -204,6 +204,16 @@ export interface NotesScreenProps {
    * note show `n`. Left out, no key is shown.
    */
   singleKeys?: boolean
+  /**
+   * Whether the group's plan lets a note be written; left out, it does. `false` (its note cap is 0)
+   * leaves New note out of the header and the empty list.
+   */
+  canCreate?: boolean
+  /**
+   * Where the owner chooses a plan, offered by the empty list in place of New note while the plan
+   * refuses notes (`canCreate` false). `null` or left out, the empty list offers nothing.
+   */
+  choosePlanHref?: string | null
   /** Drawn right under the page header, above the list: the app's offline status and first steps. */
   intro?: ComponentChildren
 }
@@ -257,6 +267,8 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
   const deletedMode = Boolean(props.showDeleted && props.onShowDeletedChange)
   const deletedNotes = props.deletedNotes ?? []
   const onRestore = group?.canWrite ? props.onRestore : undefined
+  const canCreate = Boolean(group?.canWrite) && props.canCreate !== false
+  const choosePlanHref = group?.canWrite && !canCreate ? props.choosePlanHref ?? null : null
   const rows = deletedMode ? deletedNotes : notes
   const [selecting, setSelecting] = useState(false)
   const [ticked, setTicked] = useState<readonly string[]>([])
@@ -445,7 +457,7 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
         title={t.t(`Notes.title`)}
         subtitle={group.name}
         subtitleDataE2E="notes-group"
-        action={group.canWrite && (
+        action={canCreate && (
           <PageAction
             label={t.t(`Notes.new`)}
             Icon={IconPlus}
@@ -553,17 +565,33 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
               title={loading ? t.t(`Notes.loading`) : t.t(`Notes.empty`)}
               description={loading || !group.canWrite
                 ? undefined
-                : t.t(`Notes.emptyHint`, { group: isolate(group.name) })}
-              action={!loading && group.canWrite && (
-                <Button
-                  href={NOTE_PATHS.new}
-                  navigate={navigate}
-                  variant="secondary"
-                  data-e2e="note-new-empty"
-                >
-                  {t.t(`Notes.new`)}
-                </Button>
-              )}
+                : canCreate
+                ? t.t(`Notes.emptyHint`, { group: isolate(group.name) })
+                : choosePlanHref
+                ? t.t(`OverviewScreen.choosePlanText`)
+                : undefined}
+              action={loading ? undefined : canCreate
+                ? (
+                  <Button
+                    href={NOTE_PATHS.new}
+                    navigate={navigate}
+                    variant="secondary"
+                    data-e2e="note-new-empty"
+                  >
+                    {t.t(`Notes.new`)}
+                  </Button>
+                )
+                : choosePlanHref && (
+                  <Button
+                    href={choosePlanHref}
+                    navigate={navigate}
+                    variant="secondary"
+                    class="min-h-11 sm:min-h-9"
+                    data-e2e="notes-choose-plan"
+                  >
+                    {t.t(`OverviewScreen.choosePlan`)}
+                  </Button>
+                )}
             />
           )
           : selecting
