@@ -253,6 +253,7 @@ export default {
   "GroupImport.tooLarge": "文件超过了 {size} MB。",
   "GroupImport.checking": "正在检查文件…",
   "GroupImport.contains": "包含：{contents}。",
+  "GroupImport.skipped": "以下内容不会导入，因为此应用已关闭该功能：{contents}。",
   "GroupImport.refused": "这个文件无法导入，没有保存任何内容。",
   "GroupImport.unchecked": "无法检查这个文件。",
   "GroupImport.title": "导入群组",

@@ -208,7 +208,8 @@ function switched<T>(notes: NotesSetup, aggregates: readonly T[], notesOwn: read
 
 /**
  * The aggregates a group's export file holds and an import writes: with the notes off
- * (`NOTES=false`), not notes; tags stay. An import skips the parts of the ones left out.
+ * (`NOTES=false`), not notes; tags stay. An import skips the parts of the ones left out and lists
+ * their counts under `skipped`.
  */
 export function portableAggregatesOf(notes: NotesSetup): readonly PortableAggregate[] {
   return switched(notes, PORTABLE_AGGREGATES, [notePortable])
@@ -343,10 +344,11 @@ export class AppDbBase extends DbServiceBase {
 
   /** A group's export file and the import of one. Built per access, like `group`. */
   get groupFiles(): PostgresGroupPorter {
-    // The registered aggregates switched off: an import skips their parts instead of refusing them.
+    // The registered aggregates switched off: an import skips their parts instead of refusing them,
+    // and says how many entries it skipped.
     const portable = portableAggregatesOf(this.notes)
     const ignored = PORTABLE_AGGREGATES.filter((aggregate) => !portable.includes(aggregate))
-    return new PostgresGroupPorter(this.sql, portable, ignored.map(({ kind }) => kind))
+    return new PostgresGroupPorter(this.sql, portable, ignored)
   }
 
   /** The notes repository. Built per access, like `group`, so inside `begin()` it uses the transaction. */

@@ -119,14 +119,36 @@ describe("parseGroupFile", () => {
     ).toBe(2)
   })
 
-  it("skips a part whose kind the app switched off, unread, even a broken one", () => {
+  it("skips a part whose kind the app switched off unread, even a broken one, and counts it", () => {
     const parsed = parseGroupFile(
-      file({ tags: [tag("Work")], notes: [{ title: "" }, "not a note"] }),
+      file({ tags: [tag("Work")], notes: [{ title: "" }, "not a note", note("Three")] }),
       [tagPortable],
-      ["notes"],
+      [notePortable],
     )
     expect([...parsed.entries.keys()]).toEqual(["tags"])
     expect(parsed.entries.get("tags")).toHaveLength(1)
+    expect(parsed.skipped).toEqual([{ kind: "notes", count: 3, one: "note", other: "notes" }])
+  })
+
+  it("lists nothing skipped when the app reads every kind", () => {
+    const parsed = parseGroupFile(
+      file({ tags: [tag("Work")], notes: [note("One"), note("Two"), note("Three")] }),
+      AGGREGATES,
+    )
+    expect(parsed.entries.get("notes")).toHaveLength(3)
+    expect(parsed.skipped).toEqual([])
+  })
+
+  it("lists nothing skipped when a switched-off part is empty, absent or not a list", () => {
+    for (const notes of [[], undefined, {}]) {
+      const parsed = parseGroupFile(
+        file({ tags: [tag("Work")], ...(notes !== undefined && { notes }) }),
+        [tagPortable],
+        [notePortable],
+      )
+      expect(parsed.entries.get("tags")).toHaveLength(1)
+      expect(parsed.skipped).toEqual([])
+    }
   })
 
   it("treats a kind the file leaves out as empty", () => {
@@ -471,6 +493,7 @@ describe("PostgresGroupPorter.check", () => {
         { kind: "notes", count: 1, one: "note", other: "notes" },
         { kind: "tags", count: 0, one: "tag", other: "tags" },
       ],
+      skipped: [],
     })
   })
 

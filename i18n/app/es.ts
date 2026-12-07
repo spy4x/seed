@@ -326,6 +326,7 @@ export default {
   "GroupImport.tooLarge": "El archivo ocupa más de {size} MB.",
   "GroupImport.checking": "Revisando el archivo…",
   "GroupImport.contains": "Contiene: {contents}.",
+  "GroupImport.skipped": "No se importará, porque está desactivado en esta app: {contents}.",
   "GroupImport.refused": "Este archivo no se puede importar. No se guardó nada.",
   "GroupImport.unchecked": "No pudimos revisar el archivo.",
   "GroupImport.title": "Importar un grupo",
