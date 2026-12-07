@@ -51,7 +51,7 @@ publicar nem distribuir o código sem autorização do autor.
 
 ## Comparação: Pegasus, Cookiecutter Django e Seed
 
-|                     | SaaS Pegasus                                                | Cookiecutter Django    | Seed                                                 |
+| Recurso             | SaaS Pegasus                                                | Cookiecutter Django    | Seed                                                 |
 | ------------------- | ----------------------------------------------------------- | ---------------------- | ---------------------------------------------------- |
 | Preço               | US$ 449 ou 649, uma vez                                     | Grátis                 | Grátis                                               |
 | Licença             | Paga, sem publicar o código                                 | BSD-3-Clause           | MIT                                                  |

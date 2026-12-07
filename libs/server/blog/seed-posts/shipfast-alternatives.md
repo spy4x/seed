@@ -47,16 +47,16 @@ product, they are the first month of work.
 
 ## The alternatives side by side
 
-| Starter                                                               | Price               | Licence                 | Stack                                   | Teams and roles              | Hosting                          |
-| --------------------------------------------------------------------- | ------------------- | ----------------------- | --------------------------------------- | ---------------------------- | -------------------------------- |
-| [ShipFast](https://shipfa.st/)                                        | $199 or $249 once   | Paid, no redistribution | Next.js; MongoDB or Supabase            | Not listed                   | Vercel named as the free option  |
-| [Seed](https://github.com/spy4x/seed)                                 | Free                | MIT                     | Deno, Hono, Preact; Postgres            | Yes, with per-member billing | One Linux server, Docker Compose |
-| [Open SaaS](https://github.com/wasp-lang/open-saas)                   | Free                | MIT                     | Wasp (React, Node.js, Prisma); Postgres | Not listed                   | Railway or Fly.io in one command |
-| [ShipFree](https://github.com/revokslab/shipfree)                     | Free                | MIT                     | Next.js, Bun, Drizzle; Postgres         | Not listed                   | Vercel or Docker                 |
-| [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)        | Free                | MIT                     | Next.js, Drizzle; Postgres              | Owner and Member             | Vercel                           |
-| [Ixartz SaaS Boilerplate](https://github.com/ixartz/SaaS-Boilerplate) | Free; paid editions | MIT (free edition)      | Next.js, Clerk, Drizzle                 | Yes                          | Not named; Node.js 24+           |
-| [Makerkit](https://makerkit.dev/pricing)                              | $299 or $599 once   | Paid; Lite kit is MIT   | Next.js, React Router or TanStack Start | Yes                          | Not stated                       |
-| [Supastarter](https://supastarter.dev/)                               | $349 to $1,499 once | Paid                    | Next.js, Nuxt or TanStack Start         | Yes, seat-based billing      | Vercel, serverless or Docker     |
+| Starter                                                               | Price               | Licence                 | Stack                                   | Teams and roles              | Hosting                             |
+| --------------------------------------------------------------------- | ------------------- | ----------------------- | --------------------------------------- | ---------------------------- | ----------------------------------- |
+| [ShipFast](https://shipfa.st/)                                        | $199 or $249 once   | Paid, no redistribution | Next.js; MongoDB or Supabase            | Not listed                   | Vercel named as the free option     |
+| [Seed](https://github.com/spy4x/seed)                                 | Free                | MIT                     | Deno, Hono, Preact; Postgres            | Yes, with per-member billing | One Linux server, Docker Compose    |
+| [Open SaaS](https://github.com/wasp-lang/open-saas)                   | Free                | MIT                     | Wasp (React, Node.js, Prisma); Postgres | Not listed                   | Railway or Fly.io in one command    |
+| [ShipFree](https://github.com/revokslab/shipfree)                     | Free                | MIT                     | Next.js, Bun, Drizzle; Postgres         | Not listed                   | Vercel or Docker                    |
+| [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)        | Free                | MIT                     | Next.js, Drizzle; Postgres              | Owner and Member             | Vercel                              |
+| [Ixartz SaaS Boilerplate](https://github.com/ixartz/SaaS-Boilerplate) | Free; paid editions | MIT (free edition)      | Next.js, Clerk, Drizzle                 | Yes                          | Not named; Node.js 24+              |
+| [Makerkit](https://makerkit.dev/pricing)                              | $299 or $599 once   | Paid; Lite kit is MIT   | Next.js, React Router or TanStack Start | Yes                          | Vercel, Cloudflare, Docker or a VPS |
+| [Supastarter](https://supastarter.dev/)                               | $349 to $1,499 once | Paid                    | Next.js, Nuxt or TanStack Start         | Yes, seat-based billing      | Vercel, serverless or Docker        |
 
 "Not listed" means the product's own pages do not mention it, not that it can never be added.
 Makerkit's prices are its discounted ones; the list prices are $349 and $649. The free edition of
@@ -100,8 +100,9 @@ offers five payment providers, Stripe and Lemon Squeezy among them.
   an open idea ([#584](https://github.com/spy4x/seed/issues/584)), not a plan.
 - You deploy to Vercel or serverless functions. Seed needs a server you control.
 
-And be honest with yourself about Seed's risks: it is a young project with one maintainer, and it
-runs on Deno today, with Node.js and Bun support still to come.
+And be honest with yourself about Seed's risks: it is a young project with one maintainer.
+The runtime is not one of them: the API, the worker, the migration and the website run unchanged on
+Deno, Node.js and Bun.
 
 ## How to choose in ten minutes
 

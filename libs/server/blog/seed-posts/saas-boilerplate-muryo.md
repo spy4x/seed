@@ -63,14 +63,14 @@ Stripeは[日本で利用できる][stripe-global]ので（2026年11月3日確�
 
 Seedは、チームがお金を払うプロダクトを、自分で管理するサーバーで動かすためのものです。今の `main` には、パスワード、パスキー、Google、GitHub、メールリンクでのログイン、認証アプリによる二要素認証、4つのロールと招待のあるグループ、無料プランと14日間の試用付きのメンバー単位のStripe課金、専用ドメインの管理画面、ファイルストレージ、アプリ内・Webプッシュ・ Telegramでの通知、オフラインで開けるアプリがあります。
 
-正直な弱点：決済はStripeのみ。サーバーはDeno 2で動きます（NodeとBunへの対応は[予定][runtime]ですが日付は未定）。サーバーレスには向きません。メンテナーは私ひとりです。
+正直な弱点：決済はStripeのみ。ツールとテストにはDenoが必要です（サーバー自体は[NodeとBun][runtime]でも動きます）。サーバーレスには向きません。メンテナーは私ひとりです。
 
 ## まず何をすればいい？
 
 「お金を払うのは個人かチームか」「どの技術スタックを使いたいか」の2つを決めれば、表は1〜2行に絞れます。答えが「チーム、自分のサーバー」なら、日本語に切り替えられる[デモ](https://app.seedsaas.com)を触ってみて、[有料キットとの比較](/ja/compare)を読み、[リポジトリ][seed]から始めてください。
 
 [seed]: https://github.com/spy4x/seed
-[runtime]: https://github.com/spy4x/seed/issues/623
+[runtime]: /blog/seed-deno-node-bun-taiou
 [opensaas]: https://github.com/wasp-lang/open-saas
 [next]: https://github.com/nextjs/saas-starter
 [ix]: https://github.com/ixartz/SaaS-Boilerplate

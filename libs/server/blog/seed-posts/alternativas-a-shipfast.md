@@ -56,7 +56,7 @@ de menos. Para un producto B2B, son el primer mes de trabajo.
 | [ShipFree](https://github.com/revokslab/shipfree)                     | Gratis                         | MIT                         | Next.js, Bun, Drizzle; Postgres         | No aparecen               | Vercel o Docker                          |
 | [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)        | Gratis                         | MIT                         | Next.js, Drizzle; Postgres              | Owner y Member            | Vercel                                   |
 | [Ixartz SaaS Boilerplate](https://github.com/ixartz/SaaS-Boilerplate) | Gratis; ediciones de pago      | MIT (edición gratuita)      | Next.js, Clerk, Drizzle                 | Sí                        | No lo indica; Node.js 24+                |
-| [Makerkit](https://makerkit.dev/pricing)                              | 299 o 599 USD, pago único      | De pago; Lite es MIT        | Next.js, React Router o TanStack Start  | Sí                        | No lo indica                             |
+| [Makerkit](https://makerkit.dev/pricing)                              | 299 o 599 USD, pago único      | De pago; Lite es MIT        | Next.js, React Router o TanStack Start  | Sí                        | Vercel, Cloudflare, Docker o VPS         |
 | [Supastarter](https://supastarter.dev/)                               | De 349 a 1.499 USD, pago único | De pago                     | Next.js, Nuxt o TanStack Start          | Sí, cobro por puesto      | Vercel, serverless o Docker              |
 
 «No aparecen» significa que las páginas del producto no lo mencionan, no que sea imposible
@@ -111,8 +111,9 @@ funciones en seis plantillas.
   abierta ([#584](https://github.com/spy4x/seed/issues/584)), no un plan.
 - Despliegas en Vercel o en funciones serverless. Seed necesita un servidor que controles.
 
-Y los riesgos de Seed, sin adornos: es un proyecto joven, con un solo mantenedor, y hoy funciona
-sobre Deno; el soporte de Node.js y Bun todavía no ha llegado.
+Y los riesgos de Seed, sin adornos: es un proyecto joven, con un solo mantenedor. El runtime no es
+uno de ellos: la API, el worker, la migración y el sitio funcionan sin cambios en Deno, Node.js y
+Bun.
 
 ## Cómo decidir en diez minutos
 
