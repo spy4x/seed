@@ -55,7 +55,10 @@ export async function createGuestIdentity(tx: postgres.Sql): Promise<GuestIdenti
 }
 
 /** Writes one row of the dashboard's guest counts. */
-export async function recordGuestEvent(tx: postgres.Sql, kind: GuestEventKind): Promise<void> {
+export async function recordGuestEvent(
+  tx: postgres.Sql | postgres.TransactionSql,
+  kind: GuestEventKind,
+): Promise<void> {
   await tx`INSERT INTO guest_events (id, kind) VALUES (${uuidV7()}, ${kind})`
 }
 
@@ -364,7 +367,11 @@ export async function cleanUpGuests(
 }
 
 /** The clean-up's rule for the `users` row in the query around it, as an SQL fragment. */
-function dueToCleanUp(sql: postgres.Sql, emptyBefore: Date, idleBefore: Date) {
+function dueToCleanUp(
+  sql: postgres.Sql | postgres.TransactionSql,
+  emptyBefore: Date,
+  idleBefore: Date,
+) {
   return sql`(
         COALESCE(users.last_seen_at, users.guest_since) <= ${idleBefore}
         OR (

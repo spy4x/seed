@@ -77,7 +77,7 @@ export interface ImportCreateInput {
  * The columns {@link ImportRow} names. The JSON columns are read as text: the pool's camel-case
  * transform would rename the keys inside them, and a field key is the kind's, not ours.
  */
-function columns(sql: postgres.Sql) {
+function columns(sql: postgres.Sql | postgres.TransactionSql) {
   return sql`
     imports.id, imports.group_id AS "groupId", imports.kind, imports.status,
     imports.user_id AS "userId", imports.file_name AS "fileName", imports.file_size AS "fileSize",

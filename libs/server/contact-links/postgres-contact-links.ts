@@ -131,7 +131,7 @@ export class PostgresContactLinks {
       if (ids.some((id) => !known.has(id))) throw stale()
       await tx`
         UPDATE contact_links AS link SET position = ordered.position - 1, updated_at = now()
-        FROM unnest(${tx.array([...ids])}::uuid[]) WITH ORDINALITY AS ordered(id, position)
+        FROM unnest(${[...ids]}::uuid[]) WITH ORDINALITY AS ordered(id, position)
         WHERE link.id = ordered.id AND link.position <> ordered.position - 1
       `
       await tx`

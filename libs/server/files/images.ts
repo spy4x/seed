@@ -40,7 +40,11 @@ export const IMAGE_PROCESS_TIMEOUT_MS = 120_000
  * Keeps the photo at `objectKey` as image `id` and queues its processing. Inside the transaction
  * that keeps the photo, so a rollback queues nothing.
  */
-export async function queueImage(sql: postgres.Sql, id: string, objectKey: string): Promise<void> {
+export async function queueImage(
+  sql: postgres.Sql | postgres.TransactionSql,
+  id: string,
+  objectKey: string,
+): Promise<void> {
   await sql`INSERT INTO images (id, object_key) VALUES (${id}, ${objectKey})`
   await enqueueJob(sql, IMAGE_PROCESS_JOB, id, { inMs: 0 })
 }

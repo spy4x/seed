@@ -83,3 +83,61 @@ Deno.test("transaction-bound repository rolls back writes and cache effects", as
     }
   }
 })
+
+/** Queries queued on the two connections of a `max: 2` pool before the transaction starts. */
+const BURST_QUERIES = 200
+
+// https://github.com/spy4x/seed/issues/1306: postgres.js 3 could refuse a `BEGIN` queued behind
+// other queries with `UNSAFE_TRANSACTION` and still hand its connection back to the pool inside
+// the open transaction, so later writes on it were answered and lost. In 3.4.7 that happened to
+// the `BEGIN` that filled a connection's pipeline to 100 queries (`max_pipeline`), which with two
+// connections is the 201st query.
+Deno.test("commits a transaction that starts behind 200 queued queries", async () => {
+  const tableName = `burst_test_${uuidV7().replaceAll("-", "")}`
+  const noCache: PublicAPICacheModel<TransactionRow> = {
+    key: (id) => `row_${id}`,
+    ttl: 60,
+    get: () => Promise.resolve(null),
+    set: () => Promise.resolve(),
+    delete: () => Promise.resolve(),
+    wrap: (_id, fn) => fn(),
+    wrapMany: (_prefix, fn) => fn(),
+  }
+  // A connection of its own: it reads what the pool committed, and it cleans up after a pool
+  // whose connection may still hold a transaction and a lock on the table.
+  const observer = postgres({ ...buildPostgresOptions(requireDbConnection()), max: 1 })
+  const pool = postgres({
+    ...buildPostgresOptions(requireDbConnection()),
+    max: 2,
+    connection: { application_name: tableName },
+  })
+  const db = new TransactionTestDb(tableName, noCache, pool)
+  try {
+    await observer`CREATE TABLE ${observer(tableName)} (id SERIAL PRIMARY KEY, value TEXT NOT NULL)`
+    // Both connections open first, so the burst is spread over both of them.
+    await Promise.all([pool`SELECT pg_sleep(0.1)`, pool`SELECT pg_sleep(0.1)`])
+    // A query is sent only once it is awaited or executed, so each is executed here: the `BEGIN`
+    // below then queues behind all of them.
+    const burst = Array.from({ length: BURST_QUERIES }, () => pool`SELECT pg_sleep(0)`.execute())
+    const outcome = await db
+      .begin((tx) => tx.rows.createOne({ data: { value: "written behind a burst" } }))
+      .then(() => "committed", (error: unknown) => error)
+    await Promise.all(burst)
+
+    const open = await observer<{ pid: number }[]>`
+      SELECT pid FROM pg_stat_activity
+      WHERE application_name = ${tableName} AND state = 'idle in transaction'
+    `
+    const rows = await observer<{ id: number }[]>`SELECT id FROM ${observer(tableName)}`
+    expect({
+      outcome: outcome instanceof Error ? outcome.message : outcome,
+      idleInTransaction: open.length,
+      committedIds: rows.map((row) => row.id),
+    }).toEqual({ outcome: "committed", idleInTransaction: 0, committedIds: [1] })
+  } finally {
+    // Ending the pool closes a connection left in a transaction, so the drop cannot wait on it.
+    await pool.end({ timeout: 5 })
+    await observer`DROP TABLE IF EXISTS ${observer(tableName)}`
+    await observer.end()
+  }
+})

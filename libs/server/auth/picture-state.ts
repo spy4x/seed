@@ -10,7 +10,10 @@ import { announceJson, listenJson } from "@spy4x/server/db/notify"
 export const PICTURE_STATE_CHANNEL = `user_picture`
 
 /** Announces that `userId`'s picture changed state. Call it in the transaction of the change. */
-export async function announcePictureState(sql: postgres.Sql, userId: number): Promise<void> {
+export async function announcePictureState(
+  sql: postgres.Sql | postgres.TransactionSql,
+  userId: number,
+): Promise<void> {
   await announceJson(sql, PICTURE_STATE_CHANNEL, { userId })
 }
 

@@ -42,6 +42,7 @@ import {
 import { type AuditEventInput, writeAuditEvent } from "./audit.ts"
 import { notifyOwnershipReceived, notifyRemoved, notifyRoleChanged } from "./group-notifications.ts"
 import { revokeInvitationsOf } from "./invitation-revocation.ts"
+import { asPool } from "../db/as-pool.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 interface GroupRow extends postgres.Row {
@@ -153,7 +154,12 @@ const REPLACEMENT_GROUP_NAME = "Personal"
 const RESTORABLE_LIST_LIMIT = 100
 
 export class PostgresGroupRepository implements GroupRepository {
-  constructor(private readonly sql: postgres.Sql) {}
+  private readonly sql: postgres.Sql
+
+  /** Takes the pool or a transaction handle; see {@link asPool}. */
+  constructor(sql: postgres.Sql | postgres.TransactionSql) {
+    this.sql = asPool(sql)
+  }
 
   async listForUser(userId: number, page: GroupListPage): Promise<GroupListResult> {
     const limit = Math.max(1, Math.min(100, page.limit))
@@ -1263,7 +1269,9 @@ function toSummary(
 }
 
 /** Whether `sql` is a transaction's handle; only those have `savepoint`. */
-function isTransaction(sql: postgres.Sql): sql is postgres.TransactionSql {
+function isTransaction(
+  sql: postgres.Sql | postgres.TransactionSql,
+): sql is postgres.TransactionSql {
   return "savepoint" in sql
 }
 
@@ -1273,7 +1281,7 @@ function isTransaction(sql: postgres.Sql): sql is postgres.TransactionSql {
  * the caller's transaction: an accepted invitation selects its group this way too.
  */
 export async function storeSelection(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   userId: number,
   groupId: string,
 ): Promise<SelectedGroup> {

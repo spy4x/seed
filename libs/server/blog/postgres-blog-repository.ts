@@ -257,7 +257,7 @@ export class PostgresBlogRepository {
           language, translation_of, author_id, author_name, author_url, intro, related_feature
         ) VALUES (
           ${id}, ${fields.slug}, ${fields.title}, ${fields.seoTitle}, ${fields.description},
-          ${tx.array(fields.tldr)}::text[], ${fields.topic}, ${fields.coverUrl}, ${fields.coverAlt},
+          ${fields.tldr}::text[], ${fields.topic}, ${fields.coverUrl}, ${fields.coverAlt},
           ${fields.bodyMd}, ${fields.language}, ${fields.translationOf}, ${actor.userId},
           (SELECT NULLIF(btrim(concat_ws(' ', first_name, last_name)), '')
             FROM users WHERE id = ${actor.userId}),
@@ -315,7 +315,7 @@ export class PostgresBlogRepository {
       const [row] = await tx<BlogPostRow[]>`
         UPDATE blog_posts
         SET slug = ${fields.slug}, title = ${fields.title}, seo_title = ${fields.seoTitle},
-          description = ${fields.description}, tldr = ${tx.array(fields.tldr)}::text[],
+          description = ${fields.description}, tldr = ${fields.tldr}::text[],
           topic = ${fields.topic}, cover_url = ${fields.coverUrl}, cover_alt = ${fields.coverAlt},
           author_url = ${fields.authorUrl}, intro = ${fields.intro},
           related_feature = ${fields.relatedFeature}, body_md = ${fields.bodyMd}, language = ${fields.language},

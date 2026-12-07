@@ -18,7 +18,7 @@ function groupLink(groupId: string): string {
  * the change, after the change, so the notification exists exactly when the change does.
  */
 export async function notifyRoleChanged(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   userId: number,
   from: GroupRole,
@@ -35,7 +35,7 @@ export async function notifyRoleChanged(
  * page no longer opens for them.
  */
 export async function notifyRemoved(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   userId: number,
 ): Promise<void> {
@@ -44,7 +44,7 @@ export async function notifyRemoved(
 
 /** Tells `userId` the group's owner handed the group to them. */
 export async function notifyOwnershipReceived(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   userId: number,
 ): Promise<void> {
@@ -64,7 +64,7 @@ export async function notifyOwnershipReceived(
  * and the invitation mail and link reach them.
  */
 export async function notifyInvitationReceived(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   email: string,
   role: GroupRole,
@@ -93,7 +93,7 @@ export async function notifyInvitationReceived(
 }
 
 async function notifyAboutGroup(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   userId: number,
   kind: string,

@@ -196,7 +196,7 @@ export interface ApiTokenRows {
 }
 
 /** Binds the token operations to `sql`, a client or a transaction. */
-export function apiTokenRows(sql: postgres.Sql): ApiTokenRows {
+export function apiTokenRows(sql: postgres.Sql | postgres.TransactionSql): ApiTokenRows {
   return {
     async create(input) {
       await sql`SELECT 1 FROM users WHERE id = ${input.userId} FOR UPDATE`
@@ -329,7 +329,7 @@ export function apiTokenRows(sql: postgres.Sql): ApiTokenRows {
  * characters, inside the column's 320.
  */
 export function apiTokenAuditIdentifier(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   reason: ApiTokenRevokeReason | ApiTokenRefusalReason | null,
 ): postgres.PendingQuery<postgres.Row[]> {
   const reasonPart = reason === null ? "" : ` reason=${reason}`

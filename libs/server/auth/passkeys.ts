@@ -55,7 +55,7 @@ export async function insertPasskey(sql: postgres.Sql, passkey: NewPasskey): Pro
     INSERT INTO auth_passkeys (key_id, user_id, public_key, counter, transports, backed_up, name)
     VALUES (
       ${passkey.keyId}, ${passkey.userId}, ${passkey.publicKey}, ${passkey.counter},
-      ${sql.array([...passkey.transports])}, ${passkey.backedUp}, ${passkey.name}
+      ${[...passkey.transports]}::text[],${passkey.backedUp}, ${passkey.name}
     )
   `
 }

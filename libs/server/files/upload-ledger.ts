@@ -31,7 +31,10 @@ export type UploadPurpose = { recordKind: string } | `picture`
  * How many uploads the person signed in the last {@link ATTACHMENT_PENDING_MINUTES} minutes and
  * neither confirmed nor cancelled.
  */
-export async function countPendingUploads(sql: postgres.Sql, userId: number): Promise<number> {
+export async function countPendingUploads(
+  sql: postgres.Sql | postgres.TransactionSql,
+  userId: number,
+): Promise<number> {
   const [{ count }] = await sql<{ count: number }[]>`
     SELECT count(*)::int AS count FROM file_uploads
     WHERE user_id = ${userId} AND settled_at IS NULL
@@ -42,7 +45,7 @@ export async function countPendingUploads(sql: postgres.Sql, userId: number): Pr
 
 /** The uploads the person signed in the last hour, settled or not, and their declared bytes. */
 export async function uploadsInLastHour(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   userId: number,
 ): Promise<{ files: number; bytes: number }> {
   const [row] = await sql<{ files: number; bytes: string }[]>`
@@ -56,14 +59,15 @@ export async function uploadsInLastHour(
 /**
  * Keeps the person's new signed upload, or answers why not. It locks the person's row first and
  * counts after the lock, so signs sent at once wait for each other and each counts the ones before
- * it. Nothing is written when it refuses.
+ * it. Nothing is written when it refuses. A burst of signs once left this transaction open on a
+ * busy pool (spy4x/seed#1003); postgres.js 4's `sql.begin` waits for a connection of its own.
  */
 export async function reserveUpload(
   sql: postgres.Sql,
   upload: LedgerUpload,
   budget: AttachmentUploadBudget,
 ): Promise<UploadRefusal | null> {
-  return await onOwnConnection(sql, async (tx) => {
+  return await sql.begin(async (tx) => {
     await tx`SELECT 1 FROM users WHERE id = ${upload.userId} FOR NO KEY UPDATE`
     if (await countPendingUploads(tx, upload.userId) >= ATTACHMENT_PENDING_MAX) {
       return `UPLOADS_PENDING` as const
@@ -82,33 +86,6 @@ export async function reserveUpload(
     `
     return null
   })
-}
-
-/**
- * Runs `body` in a transaction on a connection reserved for it. postgres.js 3's `sql.begin` sends
- * its `BEGIN` behind other queries on a busy connection, and when that connection's pipeline is
- * full it never reserves it: the `BEGIN` is refused with `UNSAFE_TRANSACTION`, and the connection
- * goes back to the pool inside the open transaction. A burst of signs fills the pipeline
- * (spy4x/seed#1003). `sql.reserve` waits for an idle connection instead. postgres.js 4 fixes it.
- */
-async function onOwnConnection<T>(
-  sql: postgres.Sql,
-  body: (tx: postgres.Sql) => Promise<T>,
-): Promise<T> {
-  const reserved = await sql.reserve()
-  try {
-    await reserved`BEGIN`
-    try {
-      const result = await body(reserved)
-      await reserved`COMMIT`
-      return result
-    } catch (error) {
-      await reserved`ROLLBACK`
-      throw error
-    }
-  } finally {
-    reserved.release()
-  }
 }
 
 /**
