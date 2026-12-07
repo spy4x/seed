@@ -323,7 +323,9 @@ and in "Read next": the first row of `/blog` loads at once, the others lazily.
   shares its original's. How to make one: that folder's `README.md`.
 - **A post written in the admin** names an `https://` picture as its cover.
 - **The link preview.** Each of Seed's own posts has a card, 1200×630: "Seed blog", the title and
-  the reading time on the left, the cover on the right, one per language. `deno task og:blog` in
+  the reading time on the left, the cover on the right (mirrored in Arabic), one per language. A
+  title is never cut: it shrinks, or the post's shorter `seoTitle` takes its place, and a title
+  that fits at no size fails the run. `deno task og:blog` in
   `apps/mpa` draws them into `libs/server/blog/seed-posts/og/`, and the website serves them at
   `/blog/og/<slug>.jpg` as the post's `og:image`. They are files made beforehand, so no address of
   the website draws text it was sent. Run it again after a post's title, cover or length changes;
