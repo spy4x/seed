@@ -270,7 +270,9 @@ export function AuthCard(
             <h1
               ref={heading}
               tabIndex={focusTitle ? -1 : undefined}
-              class="text-xl font-semibold"
+              // Focus lands here from code (`focusTitle` or the route announcer), never from Tab,
+              // so the heading draws no ring: the browser's outline would look like a control.
+              class="text-xl font-semibold focus:outline-hidden"
             >
               {title}
             </h1>
