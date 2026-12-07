@@ -36,7 +36,7 @@ import {
   spaLinks,
 } from "../../../site.tsx"
 import { define, type State } from "../../../utils.ts"
-import { figureCatalog, localePath, siteTranslator } from "../../../languages.ts"
+import { figureCatalog, localePath, pathLanguage, siteTranslator } from "../../../languages.ts"
 import {
   postFigures,
   resolveBody,
@@ -426,7 +426,7 @@ function renderNotFound(ctx: Context<State>): Response | Promise<Response> {
   return ctx.render(
     <SiteFrame
       state={ctx.state}
-      path={ctx.url.pathname}
+      path={pathLanguage(ctx.url.pathname).path}
       head={{ ...notFound, noindex: true }}
     >
       <section

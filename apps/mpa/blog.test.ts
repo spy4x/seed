@@ -666,6 +666,22 @@ describe("a blog post", () => {
     expect(metaContent(body, "robots")).toBe("noindex, nofollow")
   })
 
+  for (const prefix of [``, `/ru`, `/de`]) {
+    it(`names one language prefix in the canonical address and language links of a missing post at ${prefix}/blog (#759)`, async () => {
+      const { get } = await blogSite(listing([NEWER]))
+      const { status, body } = await get(`${prefix}/blog/no-such-post-xyz`)
+
+      expect(status).toBe(404)
+      expect(canonical(body)).toBe(`${site}${prefix}/blog/no-such-post-xyz`)
+      const languageLinks = [...body.matchAll(/<a [^>]*hreflang="([^"]+)"[^>]*>/g)]
+      expect(languageLinks.length).toBeGreaterThan(0)
+      for (const [link, language] of languageLinks) {
+        const own = language === `en` ? `` : `/${language}`
+        expect(link).toContain(`href="${own}/blog/no-such-post-xyz"`)
+      }
+    })
+  }
+
   it("answers 404 for an address that is no slug without asking the API", async () => {
     const { get, asked } = await blogSite(listing([NEWER]))
     const { status } = await get("/blog/Not%20A%20Slug")
