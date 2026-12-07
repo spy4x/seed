@@ -53,7 +53,7 @@ CREATE TABLE group_members (
 ```
 
 Postgres guarda dos reglas por sí mismo: un rol va del 1 al 4, y un índice único parcial permite
-exactamente un propietario por grupo. Una transferencia de propiedad degrada al antiguo propietario
+como máximo un propietario por grupo. Una transferencia de propiedad degrada al antiguo propietario
 antes de ascender al nuevo, en una transacción, porque ese índice no admite dos propietarios ni por
 un instante. Cada fila de una funcionalidad (una nota, una etiqueta, un archivo) tiene su propia
 columna `group_id`.

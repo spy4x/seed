@@ -54,7 +54,7 @@ CREATE TABLE group_members (
 ```
 
 Postgres tient lui-même deux règles : un rôle va de 1 à 4, et un index unique partiel autorise
-exactement un propriétaire par groupe. Un transfert de propriété rétrograde l’ancien propriétaire
+au plus un propriétaire par groupe. Un transfert de propriété rétrograde l’ancien propriétaire
 avant de promouvoir le nouveau, dans une transaction, car cet index refuse deux propriétaires même
 un instant. Chaque ligne d’une fonctionnalité (une note, une étiquette, un fichier) a sa propre
 colonne `group_id`.

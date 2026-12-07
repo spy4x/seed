@@ -54,7 +54,7 @@ CREATE TABLE group_members (
 ```
 
 Zwei Regeln hält Postgres selbst: Eine Rolle liegt zwischen 1 und 4, und ein partieller eindeutiger
-Index erlaubt genau einen Eigentümer pro Gruppe. Eine Eigentumsübertragung stuft den alten
+Index erlaubt höchstens einen Eigentümer pro Gruppe. Eine Eigentumsübertragung stuft den alten
 Eigentümer herab, bevor sie den neuen befördert, in einer Transaktion, denn dieser Index lässt nicht
 einmal kurz zwei Eigentümer zu. Jede Zeile einer Funktion (eine Notiz, ein Tag, eine Datei) hat ihre
 eigene Spalte `group_id`.

@@ -53,7 +53,7 @@ CREATE TABLE group_members (
 ```
 
 O próprio Postgres garante duas regras: um papel vai de 1 a 4, e um índice único parcial permite
-exatamente um dono por grupo. Uma transferência de propriedade rebaixa o dono antigo antes de
+no máximo um dono por grupo. Uma transferência de propriedade rebaixa o dono antigo antes de
 promover o novo, em uma transação, porque esse índice não aceita dois donos nem por um instante.
 Cada linha de um recurso (uma nota, uma tag, um arquivo) tem sua própria coluna `group_id`.
 
