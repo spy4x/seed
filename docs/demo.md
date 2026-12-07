@@ -161,6 +161,11 @@ updates the demo in the same PR:
 - **The contact links survive the wipe** for the same reason: `contact_links` holds the
   website's real contact channels, and the demo seeds none. `deno task db:seed` in development
   adds three sample links (`libs/server/contact-links/sample-links.ts`).
+- **Feedback is wiped and seeded again.** The wipe empties `feedback` like every other table,
+  and the seed writes four messages from the fake people (`apps/worker/demo/feedback.ts`): two
+  new and two done, one of them with the consent to be quoted, so the admin Feedback list shows
+  both of its filters. A done item names the administrator in the development seed, and no one
+  in the public demo, which has none.
 - **The newsletter survives the wipe.** `subscribers`, `subscriber_unsubscribes` and
   `subscriber_sends` are in `KEPT_TABLES`, because the website's sign-up is real: a person who
   subscribes on seedsaas.com must still be there the next morning, an address that left must not
