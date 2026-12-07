@@ -531,23 +531,24 @@ export default {
   "AdminBlogChannels.automatic": "تنشر تلقائيًا",
   "AdminBlogChannels.keyMissing":
     "بانتظار مفتاحها. اضبط <key>{key}</key> في ملف env على الخادم، ثم انشر.",
-  "AdminBlogChannels.lastFailed": "فشل آخر نشر: {reason}",
+  "AdminBlogChannels.lastFailed": "فشلت آخر مشاركة: {reason}",
   "AdminBlogChannels.signInOk": "تسجيل الدخول إلى LinkedIn صالح حتى {date}.",
   "AdminBlogChannels.signInSoon": {
     "zero":
-      "ينتهي تسجيل الدخول إلى LinkedIn خلال {count} يوم، في {date}. جدّده بالأمر <cmd>{command}</cmd>.",
+      "ينتهي تسجيل الدخول إلى LinkedIn خلال {count} يوم، في {date}. جدّده بالأمر <cmd>{command}</cmd>، والصق الأسطر التي يطبعها في ملف env على الخادم، ثم انشر.",
     "one":
-      "ينتهي تسجيل الدخول إلى LinkedIn خلال يوم واحد، في {date}. جدّده بالأمر <cmd>{command}</cmd>.",
-    "two": "ينتهي تسجيل الدخول إلى LinkedIn خلال يومين، في {date}. جدّده بالأمر <cmd>{command}</cmd>.",
+      "ينتهي تسجيل الدخول إلى LinkedIn خلال يوم واحد، في {date}. جدّده بالأمر <cmd>{command}</cmd>، والصق الأسطر التي يطبعها في ملف env على الخادم، ثم انشر.",
+    "two":
+      "ينتهي تسجيل الدخول إلى LinkedIn خلال يومين، في {date}. جدّده بالأمر <cmd>{command}</cmd>، والصق الأسطر التي يطبعها في ملف env على الخادم، ثم انشر.",
     "few":
-      "ينتهي تسجيل الدخول إلى LinkedIn خلال {count} أيام، في {date}. جدّده بالأمر <cmd>{command}</cmd>.",
+      "ينتهي تسجيل الدخول إلى LinkedIn خلال {count} أيام، في {date}. جدّده بالأمر <cmd>{command}</cmd>، والصق الأسطر التي يطبعها في ملف env على الخادم، ثم انشر.",
     "many":
-      "ينتهي تسجيل الدخول إلى LinkedIn خلال {count} يومًا، في {date}. جدّده بالأمر <cmd>{command}</cmd>.",
+      "ينتهي تسجيل الدخول إلى LinkedIn خلال {count} يومًا، في {date}. جدّده بالأمر <cmd>{command}</cmd>، والصق الأسطر التي يطبعها في ملف env على الخادم، ثم انشر.",
     "other":
-      "ينتهي تسجيل الدخول إلى LinkedIn خلال {count} يوم، في {date}. جدّده بالأمر <cmd>{command}</cmd>.",
+      "ينتهي تسجيل الدخول إلى LinkedIn خلال {count} يوم، في {date}. جدّده بالأمر <cmd>{command}</cmd>، والصق الأسطر التي يطبعها في ملف env على الخادم، ثم انشر.",
   },
   "AdminBlogChannels.signInExpired":
-    "انتهى تسجيل الدخول إلى LinkedIn في {date}. ستنتظرك التدوينات حتى تشغّل <cmd>{command}</cmd>.",
+    "انتهى تسجيل الدخول إلى LinkedIn في {date}. ستنتظرك التدوينات حتى تشغّل <cmd>{command}</cmd>، وتلصق الأسطر التي يطبعها في ملف env على الخادم، ثم تنشر.",
   "AdminBlogChannels.loading": "جارٍ تحميل قنوات المشاركة",
   "AdminBlogChannels.listError": "تعذّر تحميل قنوات المشاركة. حاول مرة أخرى بعد قليل.",
   "AdminBlogChannels.retry": "إعادة المحاولة",
@@ -666,7 +667,7 @@ export default {
   "AdminBlogSharing.link": "رابط المنشور",
   "AdminBlogSharing.linkHint": "عنوان المنشور على {channel}. اضغط Enter لتعليمها كمنشورة.",
   "AdminBlogSharing.itRan": "نُشرت؟ الصق رابطها",
-  "AdminBlogSharing.markPosted": "تعليم كمنشورة",
+  "AdminBlogSharing.markPosted": "تعليم كمُشارَكة",
   "AdminBlogSharing.enterResults": "إدخال النتائج…",
   "AdminBlogSharing.editLink": "تعديل الرابط…",
   "AdminBlogSharing.skip": "تخطٍّ…",
@@ -682,8 +683,11 @@ export default {
   "AdminBlogSharing.presetLanguage": "لغة مختلفة",
   "AdminBlogSharing.presetLater": "لاحقًا",
   "AdminBlogSharing.linkRequired": "أضف الرابط.",
-  "AdminBlogSharing.autoHint": "تُنشر تلقائيًا عندما تُنشر التدوينة.",
+  "AdminBlogSharing.autoIdle":
+    "لا شيء في الانتظار لمشاركته هنا. شاركها الآن، أو شاركها بنفسك وعلّمها كمُشارَكة.",
+  "AdminBlogSharing.postNow": "مشاركة الآن",
   "AdminBlogSharing.posting": "جارٍ النشر…",
+  "AdminBlogSharing.postingAgain": "جارٍ المشاركة مرة أخرى",
   "AdminBlogSharing.autoFailed":
     "تعذّر النشر: {reason}. حاول مرة أخرى، أو انشرها بنفسك وعلّمها كمنشورة.",
   "AdminBlogSharing.autoNoKey":

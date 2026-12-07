@@ -346,12 +346,16 @@ export function createSharingState(
 
     /**
      * Queues another automatic try of one channel's copy and reads the checklist again, so the row
-     * shows "Posting…". A refusal shows on that row.
+     * shows "Posting…". A polite announcement says "Posting again" after a failed try, "Posting…"
+     * for a first one. A refusal shows on that row.
      */
     async retryPost(channelId: string): Promise<boolean> {
       const open = sharing.value
       const postId = open.postId
       if (postId === null || open.pending !== null) return false
+      const failed = open.data?.rows.some((row) =>
+        row.channel.id === channelId && (row.share?.error ?? null) !== null
+      )
       const rowErrors = { ...open.rowErrors }
       delete rowErrors[channelId]
       sharing.value = { ...open, pending: channelId, rowErrors }
@@ -361,9 +365,13 @@ export function createSharingState(
       sharing.value = {
         ...sharing.value,
         pending: null,
-        ...(!result.ok && {
-          rowErrors: { ...sharing.value.rowErrors, [channelId]: result.error.message },
-        }),
+        ...(result.ok
+          ? {
+            announcement: adminText().t(
+              failed ? `AdminBlogSharing.postingAgain` : `AdminBlogSharing.posting`,
+            ),
+          }
+          : { rowErrors: { ...sharing.value.rowErrors, [channelId]: result.error.message } }),
       }
       return result.ok
     },

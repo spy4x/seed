@@ -586,6 +586,90 @@ describe("the sharing checklist", () => {
     expect(note.dataset.state).toBe("expired")
     expect(note.textContent).toContain("deno task linkedin:sign-in")
     expect(rowFor(linkedin).querySelector("[data-e2e=blog-share-failed]")).toBeNull()
+    expect(rowFor(linkedin).querySelector("[data-e2e=blog-share-auto-idle]")).toBeNull()
     expect(rowFor(linkedin).querySelector("[data-e2e=blog-share-retry]")).not.toBeNull()
+  })
+
+  it("says nothing is queued on a live post's automatic row that waits for nothing, and posts it on Post now", async () => {
+    const calls: unknown[][] = []
+    const auto = { ...TELEGRAM, autoPost: true }
+    const rows = [rowOf(auto, "todo", { text: "Seed is out" })]
+    await mount(<AdminBlogSharingScreen {...props(calls, { sharing: sharingOf(rows) })} />)
+    expect(find("[data-e2e=blog-share-auto-idle]", rowFor(auto)).textContent).toBe(
+      "Nothing is queued to post here. Post it now, or post it yourself and mark it posted.",
+    )
+    expect(rowFor(auto).textContent).not.toContain("Posts automatically")
+    const now = find("[data-e2e=blog-share-retry]", rowFor(auto))
+    expect(now.textContent).toBe("Post now")
+    await clickOn(now)
+    expect(calls).toEqual([["retryPost", auto.id]])
+  })
+
+  it("shows only the expiry line on an idle LinkedIn row once the sign-in expired", async () => {
+    const linkedin = channelOf("0195f0b4-3c1e-7a00-8000-000000000005", {
+      name: "LinkedIn",
+      kind: "linkedin",
+      address: "https://www.linkedin.com/in/seed",
+      autoPost: true,
+    })
+    const rows = [rowOf(linkedin, "todo", { text: "Seed is out" })]
+    const sharing = { ...sharingOf(rows), linkedinExpiresAt: "2026-10-30T00:00:00.000Z" }
+    await mount(<AdminBlogSharingScreen {...props([], { sharing, now: Date.parse(NOW) })} />)
+    expect(find("[data-e2e=blog-linkedin-sign-in]", rowFor(linkedin)).dataset.state)
+      .toBe("expired")
+    expect(rowFor(linkedin).textContent).not.toContain("Posts automatically")
+    expect(rowFor(linkedin).querySelector("[data-e2e=blog-share-auto-idle]")).toBeNull()
+    expect(rowFor(linkedin).querySelector("[data-e2e=blog-share-retry]")).toBeNull()
+  })
+
+  it("lists automatic rows after the manual ones in a group, each part in name order", async () => {
+    const named = (id: string, name: string, autoPost: boolean) =>
+      channelOf(`0195f0b4-3c1e-7a00-8000-0000000000${id}`, {
+        name,
+        kind: autoPost ? "telegram" : "reddit",
+        autoPost,
+      })
+    const channels = [
+      named("11", "Alpha", true),
+      named("12", "Bravo", false),
+      named("13", "Charlie", true),
+      named("14", "Delta", false),
+    ]
+    const rows = channels.map((channel) => rowOf(channel, "todo", { text: "Seed is out" }))
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    const shown = [...document.querySelectorAll("[data-e2e=blog-share-row] h3")]
+    expect(shown.map((name) => name.textContent)).toEqual(["Bravo", "Delta", "Alpha", "Charlie"])
+  })
+
+  it("disables Mark posted while the row's automatic post is on its way", async () => {
+    const auto = { ...TELEGRAM, autoPost: true }
+    const rows = [rowOf(auto, "todo", { text: "Seed is out", posting: true })]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    expect(find<HTMLButtonElement>("[data-e2e=blog-share-mark-posted]", rowFor(auto)).disabled)
+      .toBe(true)
+  })
+
+  it("makes Try again the row's emphasised action on a failed automatic row", async () => {
+    const auto = { ...TELEGRAM, autoPost: true }
+    const failed = shareOf(auto.id, {
+      status: "todo",
+      sharedAt: null,
+      automatic: true,
+      error: "Telegram answered 400: chat not found",
+    })
+    const rows = [rowOf(auto, "todo", { text: "Seed is out", share: failed })]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    const primary = [...rowFor(auto).querySelectorAll("button, a")]
+      .filter((control) => control.className.includes("bg-accent-900"))
+      .map((control) => control.getAttribute("data-e2e"))
+    expect(primary).toEqual(["blog-share-retry"])
+  })
+
+  it("puts each folded group's heading in an h2 inside its summary", async () => {
+    await mount(<AdminBlogSharingScreen {...props([])} />)
+    const summaries = [...document.querySelectorAll("[data-e2e=blog-sharing-group] summary")]
+    expect(summaries.map((summary) => summary.querySelector("h2")?.textContent)).toEqual([
+      "Posted 1",
+    ])
   })
 })

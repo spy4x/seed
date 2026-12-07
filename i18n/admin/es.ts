@@ -519,14 +519,14 @@ export default {
   "AdminBlogChannels.signInOk": "Sesión de LinkedIn válida hasta el {date}.",
   "AdminBlogChannels.signInSoon": {
     "one":
-      "La sesión de LinkedIn caduca en {count} día, el {date}. Renuévala con <cmd>{command}</cmd>.",
+      "La sesión de LinkedIn caduca en {count} día, el {date}. Renuévala con <cmd>{command}</cmd>, pega las líneas que muestra en el archivo env del servidor y despliega.",
     "many":
-      "La sesión de LinkedIn caduca en {count} días, el {date}. Renuévala con <cmd>{command}</cmd>.",
+      "La sesión de LinkedIn caduca en {count} días, el {date}. Renuévala con <cmd>{command}</cmd>, pega las líneas que muestra en el archivo env del servidor y despliega.",
     "other":
-      "La sesión de LinkedIn caduca en {count} días, el {date}. Renuévala con <cmd>{command}</cmd>.",
+      "La sesión de LinkedIn caduca en {count} días, el {date}. Renuévala con <cmd>{command}</cmd>, pega las líneas que muestra en el archivo env del servidor y despliega.",
   },
   "AdminBlogChannels.signInExpired":
-    "La sesión de LinkedIn caducó el {date}. Las publicaciones esperan hasta que ejecutes <cmd>{command}</cmd>.",
+    "La sesión de LinkedIn caducó el {date}. Las publicaciones esperan hasta que ejecutes <cmd>{command}</cmd>, pegues las líneas que muestra en el archivo env del servidor y despliegues.",
   "AdminBlogChannels.loading": "Cargando los canales de difusión",
   "AdminBlogChannels.listError":
     "No se pudieron cargar los canales de difusión. Inténtalo de nuevo en un momento.",
@@ -663,8 +663,11 @@ export default {
   "AdminBlogSharing.presetLanguage": "Idioma incorrecto",
   "AdminBlogSharing.presetLater": "Más tarde",
   "AdminBlogSharing.linkRequired": "Añade el enlace.",
-  "AdminBlogSharing.autoHint": "Se publica automáticamente cuando se publica la entrada.",
+  "AdminBlogSharing.autoIdle":
+    "No hay nada en cola para publicar aquí. Publícalo ahora, o publícalo tú y márcalo como publicado.",
+  "AdminBlogSharing.postNow": "Publicar ahora",
   "AdminBlogSharing.posting": "Publicando…",
+  "AdminBlogSharing.postingAgain": "Publicando de nuevo",
   "AdminBlogSharing.autoFailed":
     "No se pudo publicar: {reason}. Inténtalo de nuevo, o publícala tú y márcala como publicada.",
   "AdminBlogSharing.autoNoKey":

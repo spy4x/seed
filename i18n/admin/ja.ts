@@ -496,10 +496,10 @@ export default {
   "AdminBlogChannels.signInOk": "LinkedInのログインは{date}まで有効です。",
   "AdminBlogChannels.signInSoon": {
     "other":
-      "LinkedInのログインはあと{count}日、{date}に期限が切れます。<cmd>{command}</cmd>で更新してください。",
+      "LinkedInのログインはあと{count}日、{date}に期限が切れます。<cmd>{command}</cmd>で更新し、表示された行をサーバーのenvファイルに貼り付けてデプロイしてください。",
   },
   "AdminBlogChannels.signInExpired":
-    "LinkedInのログインは{date}に期限が切れました。<cmd>{command}</cmd>を実行するまで、投稿は保留されます。",
+    "LinkedInのログインは{date}に期限が切れました。<cmd>{command}</cmd>を実行し、表示された行をサーバーのenvファイルに貼り付けてデプロイするまで、投稿は保留されます。",
   "AdminBlogChannels.loading": "共有チャンネルを読み込み中",
   "AdminBlogChannels.listError":
     "共有チャンネルを読み込めませんでした。少し待ってから、もう一度お試しください。",
@@ -625,8 +625,11 @@ export default {
   "AdminBlogSharing.presetLanguage": "言語が違う",
   "AdminBlogSharing.presetLater": "あとで",
   "AdminBlogSharing.linkRequired": "リンクを入力してください。",
-  "AdminBlogSharing.autoHint": "記事が公開されると自動で投稿されます。",
+  "AdminBlogSharing.autoIdle":
+    "ここへの投稿は予約されていません。今すぐ投稿するか、自分で投稿してから投稿済みにしてください。",
+  "AdminBlogSharing.postNow": "今すぐ投稿",
   "AdminBlogSharing.posting": "投稿中…",
+  "AdminBlogSharing.postingAgain": "もう一度投稿しています",
   "AdminBlogSharing.autoFailed":
     "投稿できませんでした：{reason}。もう一度お試しいただくか、手動で投稿して投稿済みにしてください。",
   "AdminBlogSharing.autoNoKey":
