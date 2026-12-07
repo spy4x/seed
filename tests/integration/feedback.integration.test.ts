@@ -142,7 +142,11 @@ Deno.test(`lists new or done items only, newest first, with the sender's name an
     expect(done.items.map((item) => item.id)).toEqual([handled])
     expect(done.items[0].doneAt).not.toBeNull()
 
-    expect((await repository.list(`new`, 2)).items).toEqual([])
+    // A page past the last is empty but still counts the items, so the app can step back to them.
+    const past = await repository.list(`new`, 2)
+    expect(past.items).toEqual([])
+    expect(past.total).toBe(2)
+    expect((await repository.list(`new`, 2, true)).total).toBe(2)
   })
 })
 

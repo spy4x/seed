@@ -81,6 +81,27 @@ export class PostgresFeedback {
     const rows = await this.sql<ListRow[]>`
       SELECT f.id, f.message, f.rating, f.may_quote, f.page, f.created_at, f.done_at, f.user_id,
         u.first_name, u.last_name, e.email, COUNT(*) OVER ()::int AS total
+      ${this.shown(status, examplesOnly)}
+      ORDER BY f.created_at DESC, f.id DESC
+      LIMIT ${ADMIN_FEEDBACK_PAGE_SIZE} OFFSET ${(page - 1) * ADMIN_FEEDBACK_PAGE_SIZE}
+    `
+    // A page past the last has no row to carry the count, so it is counted apart, for the admin app
+    // to show the last page instead.
+    const total = rows[0]?.total ?? (page === 1 ? 0 : await this.count(status, examplesOnly))
+    return { items: rows.map(toItem), status, page, pageSize: ADMIN_FEEDBACK_PAGE_SIZE, total }
+  }
+
+  /** How many items of `status` there are, of senders on an example address with `examplesOnly`. */
+  private async count(status: FeedbackStatus, examplesOnly: boolean): Promise<number> {
+    const [{ total }] = await this.sql<{ total: number }[]>`
+      SELECT COUNT(*)::int AS total ${this.shown(status, examplesOnly)}
+    `
+    return total
+  }
+
+  /** The items of `status` with their sender and address: the list's and the count's `FROM`. */
+  private shown(status: FeedbackStatus, examplesOnly: boolean) {
+    return this.sql`
       FROM feedback f
       JOIN users u ON u.id = f.user_id
       LEFT JOIN LATERAL (
@@ -92,12 +113,7 @@ export class PostgresFeedback {
       ) e ON true
       WHERE (f.done_at IS NULL) = ${status === `new`}
         AND (${!examplesOnly} OR e.email ~* ${EXAMPLE_ADDRESS})
-      ORDER BY f.created_at DESC, f.id DESC
-      LIMIT ${ADMIN_FEEDBACK_PAGE_SIZE} OFFSET ${(page - 1) * ADMIN_FEEDBACK_PAGE_SIZE}
     `
-    // A page past the last has no row to carry the count; it answers empty, as the newsletter does.
-    const total = rows[0]?.total ?? 0
-    return { items: rows.map(toItem), status, page, pageSize: ADMIN_FEEDBACK_PAGE_SIZE, total }
   }
 
   /**
