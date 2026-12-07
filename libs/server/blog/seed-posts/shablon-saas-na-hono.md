@@ -19,7 +19,7 @@ publishAt: 2026-12-07T09:00:00Z
 newsletter: false
 ---
 
-Hono — это веб-фреймворк, а не шаблон SaaS: `npm create hono` даёт сервер с маршрутами и middleware, но без входа, команд и оплаты. Готовый стартер SaaS на Hono выбирайте по тому, где он будет работать. Под Cloudflare Workers самый крупный бесплатный вариант — React Starter Kit (MIT, организации, Stripe). На своём сервере — Seed: бесплатный, MIT, Hono, Preact и Postgres, запускается на Deno, Node или Bun.
+Hono — это веб-фреймворк, а не шаблон SaaS: `npm create hono` даёт сервер с маршрутами и middleware, но без входа, команд и оплаты. Готовый стартер SaaS на Hono выбирайте по тому, где он будет работать. Под Cloudflare Workers самый крупный бесплатный вариант — React Starter Kit (MIT, организации, Stripe). На своём сервере подходят SaaSWeave и Seed, оба бесплатные и под MIT, и только у Seed один и тот же код запускается на Deno, Node или Bun.
 
 Сразу честно: Seed делаю я, так что я не нейтрален. Каждый факт о чужом проекте ниже идёт со ссылкой на источник, всё проверено 7 декабря 2026 года. Что-то устарело? [Откройте issue](https://github.com/spy4x/seed/issues), я поправлю.
 
@@ -36,28 +36,40 @@ Hono — это веб-фреймворк, а не шаблон SaaS: `npm creat
 
 ## Какие бесплатные шаблоны SaaS на Hono есть?
 
-Я поискал на GitHub «hono saas starter», «hono saas boilerplate», «hono saas template» и «hono boilerplate» и оставил то, что действительно шаблон SaaS: Hono на сервере, открытая лицензия и коммиты этой осенью. Большая часть выдачи — шаблоны API без входа и оплаты.
+Я поискал на GitHub «hono saas starter», «hono saas boilerplate», «hono saas template» и «hono boilerplate» в названиях, описаниях и README репозиториев и прочитал первые 30 результатов каждого поиска. В таблицу попал каждый шаблон SaaS оттуда, у которого API на Hono, есть вход и команды или оплата, открытая лицензия, не меньше пяти звёзд и коммит с сентября 2026 года. Seed в этих поисках не нашёлся; он здесь, потому что он мой. Выдача по «hono boilerplate» — в основном шаблоны API без входа и оплаты.
 
-| Стартер                          | Где работает                    | Команды          | Оплата               | Звёзды | Последний коммит |
-| -------------------------------- | ------------------------------- | ---------------- | -------------------- | ------ | ---------------- |
-| React Starter Kit                | Cloudflare Workers              | Организации      | Stripe               | 23 738 | 2 октября 2026   |
-| Seed                             | Свой сервер: Deno, Node или Bun | Группы с ролями  | Stripe, за участника | 32     | 7 декабря 2026   |
-| Cloudflare Fullstack Boilerplate | Cloudflare Workers              | Не указаны       | Stripe и кредиты     | 39     | 25 ноября 2026   |
-| Rocketflare                      | Cloudflare Workers              | Тенанты с ролями | Нет, намеренно       | 18     | 6 декабря 2026   |
+| Стартер                          | Где работает                    | Команды               | Оплата               | Звёзды | Последний коммит |
+| -------------------------------- | ------------------------------- | --------------------- | -------------------- | ------ | ---------------- |
+| React Starter Kit                | Cloudflare Workers              | Организации           | Stripe               | 23 738 | 2 октября 2026   |
+| ZeroStarter                      | Bun, с Docker или Vercel        | Организации и команды | Не указана           | 65     | 5 декабря 2026   |
+| Svelteflare                      | Cloudflare Workers              | Не указаны            | Stripe               | 58     | 24 сентября 2026 |
+| Cloudflare Fullstack Boilerplate | Cloudflare Workers              | Не указаны            | Stripe и кредиты     | 39     | 25 ноября 2026   |
+| Seed                             | Свой сервер: Deno, Node или Bun | Группы с ролями       | Stripe, за участника | 32     | 7 декабря 2026   |
+| Rocketflare                      | Cloudflare Workers              | Тенанты с ролями      | Нет, намеренно       | 18     | 6 декабря 2026   |
+| Alchemist Template               | Deno, в контейнере              | Организации с ролями  | Stripe и кредиты     | 8      | 4 декабря 2026   |
+| SaaSWeave                        | Свой сервер: Docker Compose     | Пространства с ролями | Stripe               | 7      | 8 ноября 2026    |
 
-У всех четырёх лицензия MIT. Источники — страницы на GitHub и README: [React Starter Kit](https://github.com/kriasoft/react-starter-kit), [Seed](https://github.com/spy4x/seed), [Cloudflare Fullstack Boilerplate](https://github.com/johanguse/cloudflare-fullstack-boilerplate) и [Rocketflare](https://github.com/rocketflare-dev/rocketflare). «Не указаны» значит, что в списке возможностей команд нет, а не что их нельзя добавить.
+У всех восьми лицензия MIT. Источники — страницы на GitHub и README: [React Starter Kit](https://github.com/kriasoft/react-starter-kit), [ZeroStarter](https://github.com/nrjdalal/zerostarter), [Svelteflare](https://github.com/pinebasedev/svelteflare), [Cloudflare Fullstack Boilerplate](https://github.com/johanguse/cloudflare-fullstack-boilerplate), [Seed](https://github.com/spy4x/seed), [Rocketflare](https://github.com/rocketflare-dev/rocketflare), [Alchemist Template](https://github.com/chipp-ai/alchemist-template) и [SaaSWeave](https://github.com/mathias7799/SaaSWeave). «Не указаны» и «Не указана» значат, что в списке возможностей этого нет, а не что это нельзя добавить.
 
 **React Starter Kit** — самый крупный. Это монорепозиторий из трёх Cloudflare Workers: React 19 на фронте, Hono с tRPC в API. Вход через Better Auth с кодами на почту, passkeys, Google и организациями, база — Neon Postgres через Drizzle, оплата — подписки Stripe.
 
+**ZeroStarter** ставит API на Hono за фронт на Next.js 16, всё на Bun. Вход через Better Auth с GitHub и Google, организации и команды, база — Postgres. В комплекте конфиги для Docker и Vercel, а оплаты в списке возможностей нет.
+
+**Svelteflare** — вариант для тех, кто пишет на Svelte: приложение на SvelteKit ходит в Worker на Hono через типизированный клиент, есть Better Auth, подписки Stripe и D1, всё на Cloudflare.
+
 **Cloudflare Fullstack Boilerplate** ставит всё на Cloudflare: один Worker отдаёт и API, и React SPA, данные лежат в D1, фоновые задачи крутит Trigger.dev. В оплате подписки Stripe, система кредитов и счета.
 
-**Rocketflare** сделан для бизнес-софта со многими тенантами: роли внутри тенанта, приглашения, админка и CLI. В README прямо сказано, что оплаты нет намеренно. Его брат [Rocketpod](https://github.com/rocketflare-dev/rocketpod) работает без Cloudflare.
+**Rocketflare** сделан для бизнес-софта со многими тенантами: роли внутри тенанта, приглашения, админка и CLI. В README прямо сказано, что оплаты нет намеренно. Его брат [Rocketpod](https://github.com/rocketflare-dev/rocketpod) работает на Node в контейнере, без Cloudflare.
+
+**Alchemist Template** — это Deno, Hono, Svelte 5, Postgres и Redis, с организациями, подписками Stripe и кредитами. С него начинается каждое приложение на платформе Chipp, и к нему приложены инструкции для агентов, которые пишут код.
+
+**SaaSWeave** тоже работает на своём сервере: Hono с oRPC, фронт на TanStack Start, рабочие пространства с ролями и приглашениями, двухфакторный вход и SSO, подписки Stripe и воркеры BullMQ на Postgres и Redis, всё через Docker Compose.
 
 ## Где здесь Seed?
 
-Seed для тех, кто хочет держать приложение на Hono на арендованном сервере за фиксированную цену в месяц. Его API — обычное приложение Hono (`new Hono().basePath("/api")` в `apps/api/app.ts`), приложение и сайт на Preact, данные в Postgres. Всё поднимается через Docker Compose на одной машине, вместе с бэкапами.
+Seed для тех, кто хочет держать приложение на Hono на арендованном сервере и не привязываться к одному рантайму. Его API — обычное приложение Hono (`new Hono().basePath("/api")` в `apps/api/app.ts`), приложение и сайт на Preact, данные в Postgres. Всё поднимается через Docker Compose на одной машине, вместе с бэкапами.
 
-API, воркер и сайт запускаются без изменений на Deno, Node или Bun: одна строка в env-файле, `APP_RUNTIME=node` или `bun` ([документация](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)). Инструменты и тесты пока требуют Deno, почему — я описал в [посте про переезд](/ru/blog/seed-rabotaet-na-deno-node-i-bun).
+Это единственный шаблон в таблице, где для одного и того же кода можно выбрать Deno, Node или Bun. API, воркер и сайт запускаются без изменений на каждом: одна строка в env-файле, `APP_RUNTIME=node` или `bun` ([документация](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)). Инструменты и тесты пока требуют Deno, почему — я описал в [посте про переезд](/ru/blog/seed-rabotaet-na-deno-node-i-bun).
 
 Что уже есть:
 
@@ -71,6 +83,8 @@ API, воркер и сайт запускаются без изменений �
 ## Когда лучше взять другой шаблон?
 
 - **Вы деплоите на Cloudflare Workers.** Берите React Starter Kit, если нужны организации и Neon, или Cloudflare Fullstack Boilerplate, если хотите всё внутри Cloudflare, включая D1.
+- **Вашим клиентам нужен SAML для единого входа.** У SaaSWeave в списке есть SSO с SAML, у Seed его нет.
+- **Вы пишете на Svelte.** Svelteflare на Cloudflare или Alchemist Template на Deno оставят вас в нём.
 - **Нужно большое сообщество.** У React Starter Kit звёзд в сотни раз больше, чем у Seed, так что на вашу ошибку уже кто-то наступал.
 - **Нужен только API.** Хватит `create-hono` и шаблона под вашу платформу. Шаблон SaaS будет лишним грузом.
 - **Команда сидит на Next.js.** Тогда Hono в лучшем случае API-роут, и шаблон на Next.js подойдёт лучше; их я сравнил в [альтернативах Next.js SaaS Starter](/ru/blog/alternativy-nextjs-saas-starter).

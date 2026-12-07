@@ -10,6 +10,9 @@ in one house style, so the blog list and link previews read as one set. Each pos
 Translations share their original's cover: a post with a `translationOf` slug uses the files of
 the slug it translates and has no cover of its own.
 
+The `hono-saas-starter` cover is a hand-drawn placeholder, made without an image model: replace it
+with `deno task blog:cover` once an image-model key is available, and do not copy the approach.
+
 ## The house style
 
 `HOUSE_STYLE` in `blog-cover.ts` is the source; the script sends it before every scene.

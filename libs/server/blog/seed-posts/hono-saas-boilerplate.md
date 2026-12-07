@@ -19,7 +19,7 @@ publishAt: 2026-12-07T09:00:00Z
 newsletter: false
 ---
 
-Hono ist ein Web-Framework, kein SaaS-Boilerplate: `npm create hono` gibt Ihnen einen Server mit Routen und Middleware, aber keinen Login, keine Teams und keine Abrechnung. Für einen Hono-SaaS-Starter, der das schon mitbringt, entscheidet der Ort, an dem er laufen soll. Auf Cloudflare Workers ist React Starter Kit die größte kostenlose Option (MIT, Organisationen, Stripe). Auf Ihrem eigenen Server ist Seed kostenlos und MIT, mit Hono, Preact und Postgres, und läuft auf Deno, Node oder Bun.
+Hono ist ein Web-Framework, kein SaaS-Boilerplate: `npm create hono` gibt Ihnen einen Server mit Routen und Middleware, aber keinen Login, keine Teams und keine Abrechnung. Für einen Hono-SaaS-Starter, der das schon mitbringt, entscheidet der Ort, an dem er laufen soll. Auf Cloudflare Workers ist React Starter Kit die größte kostenlose Option (MIT, Organisationen, Stripe). Auf Ihrem eigenen Server passen SaaSWeave und Seed, beide kostenlos und MIT, und nur bei Seed läuft derselbe Code auf Deno, Node oder Bun.
 
 Ich entwickle Seed, bin also nicht neutral. Jede Angabe zu einem anderen Projekt verlinkt ihre Quelle, und ich habe alles am 7. Dezember 2026 geprüft. Etwas ist veraltet? [Eröffnen Sie ein Issue](https://github.com/spy4x/seed/issues), dann korrigiere ich es.
 
@@ -36,28 +36,40 @@ Beides ist ein gutes Fundament, und keins hat ein Konto, eine Session oder einen
 
 ## Welche kostenlosen SaaS-Boilerplates gibt es für Hono?
 
-Ich habe auf GitHub nach „hono saas starter“, „hono saas boilerplate“, „hono saas template“ und „hono boilerplate“ gesucht und behalten, was wirklich ein SaaS-Starter ist: Hono auf dem Server, eine offene Lizenz und Commits in diesem Herbst. Die meisten Treffer waren API-Vorlagen ohne Login und Abrechnung.
+Ich habe auf GitHub nach „hono saas starter“, „hono saas boilerplate“, „hono saas template“ und „hono boilerplate“ gesucht, in Namen, Beschreibungen und READMEs der Repositories, und jeweils die ersten 30 Treffer gelesen. Die Tabelle enthält jeden SaaS-Starter daraus, dessen API Hono ist und der Login plus Teams oder Abrechnung mitbringt, mit offener Lizenz, mindestens fünf Sternen und einem Commit seit September 2026. Seed kam in diesen Suchen nicht vor; es steht hier, weil es meins ist. Die meisten Treffer für „hono boilerplate“ waren API-Vorlagen ohne Login und Abrechnung.
 
-| Starter                          | Läuft auf                           | Teams              | Abrechnung           | Sterne | Letzter Commit |
-| -------------------------------- | ----------------------------------- | ------------------ | -------------------- | ------ | -------------- |
-| React Starter Kit                | Cloudflare Workers                  | Organisationen     | Stripe               | 23.738 | 2. Okt. 2026   |
-| Seed                             | Eigener Server: Deno, Node oder Bun | Gruppen mit Rollen | Stripe, pro Mitglied | 32     | 7. Dez. 2026   |
-| Cloudflare Fullstack Boilerplate | Cloudflare Workers                  | Nicht aufgeführt   | Stripe und Credits   | 39     | 25. Nov. 2026  |
-| Rocketflare                      | Cloudflare Workers                  | Tenants mit Rollen | Keine, mit Absicht   | 18     | 6. Dez. 2026   |
+| Starter                          | Läuft auf                           | Teams                     | Abrechnung           | Sterne | Letzter Commit |
+| -------------------------------- | ----------------------------------- | ------------------------- | -------------------- | ------ | -------------- |
+| React Starter Kit                | Cloudflare Workers                  | Organisationen            | Stripe               | 23.738 | 2. Okt. 2026   |
+| ZeroStarter                      | Bun, mit Docker oder Vercel         | Organisationen und Teams  | Nicht aufgeführt     | 65     | 5. Dez. 2026   |
+| Svelteflare                      | Cloudflare Workers                  | Nicht aufgeführt          | Stripe               | 58     | 24. Sep. 2026  |
+| Cloudflare Fullstack Boilerplate | Cloudflare Workers                  | Nicht aufgeführt          | Stripe und Credits   | 39     | 25. Nov. 2026  |
+| Seed                             | Eigener Server: Deno, Node oder Bun | Gruppen mit Rollen        | Stripe, pro Mitglied | 32     | 7. Dez. 2026   |
+| Rocketflare                      | Cloudflare Workers                  | Tenants mit Rollen        | Keine, mit Absicht   | 18     | 6. Dez. 2026   |
+| Alchemist Template               | Deno, im Container                  | Organisationen mit Rollen | Stripe und Credits   | 8      | 4. Dez. 2026   |
+| SaaSWeave                        | Eigener Server: Docker Compose      | Workspaces mit Rollen     | Stripe               | 7      | 8. Nov. 2026   |
 
-Alle vier stehen unter MIT. Quellen: die GitHub-Seiten und READMEs von [React Starter Kit](https://github.com/kriasoft/react-starter-kit), [Seed](https://github.com/spy4x/seed), [Cloudflare Fullstack Boilerplate](https://github.com/johanguse/cloudflare-fullstack-boilerplate) und [Rocketflare](https://github.com/rocketflare-dev/rocketflare). „Nicht aufgeführt“ heißt, die Feature-Liste erwähnt keine Teams, nicht, dass man sie nicht ergänzen kann.
+Alle acht stehen unter MIT. Quellen: die GitHub-Seiten und READMEs von [React Starter Kit](https://github.com/kriasoft/react-starter-kit), [ZeroStarter](https://github.com/nrjdalal/zerostarter), [Svelteflare](https://github.com/pinebasedev/svelteflare), [Cloudflare Fullstack Boilerplate](https://github.com/johanguse/cloudflare-fullstack-boilerplate), [Seed](https://github.com/spy4x/seed), [Rocketflare](https://github.com/rocketflare-dev/rocketflare), [Alchemist Template](https://github.com/chipp-ai/alchemist-template) und [SaaSWeave](https://github.com/mathias7799/SaaSWeave). „Nicht aufgeführt“ heißt, die Feature-Liste erwähnt es nicht, nicht, dass man es nicht ergänzen kann.
 
 **React Starter Kit** ist der Große. Ein Monorepo aus drei Cloudflare Workers, vorne React 19, in der API Hono mit tRPC. Der Login läuft über Better Auth mit E-Mail-Codes, Passkeys, Google und Organisationen, die Datenbank ist Neon Postgres über Drizzle, abgerechnet wird mit Stripe-Abos.
 
+**ZeroStarter** setzt eine Hono-API hinter ein Next.js-16-Frontend, auf Bun. Der Login läuft über Better Auth mit GitHub und Google, Organisationen und Teams, die Datenbank ist Postgres. Konfigurationen für Docker und Vercel liegen bei, Abrechnung steht nicht in der Feature-Liste.
+
+**Svelteflare** ist die Wahl für alle, die Svelte schreiben: Eine SvelteKit-App spricht über einen typisierten Client mit einem Hono-Worker, dazu Better Auth, Stripe-Abos und D1, alles bei Cloudflare.
+
 **Cloudflare Fullstack Boilerplate** setzt komplett auf Cloudflare: Ein einziger Worker liefert API und React-SPA aus, die Daten liegen in D1, und Trigger.dev erledigt Hintergrundjobs. Bei der Abrechnung gibt es Stripe-Abos, ein Credit-System und Rechnungen.
 
-**Rocketflare** ist für Business-Software mit vielen Mandanten gebaut: Rollen pro Tenant, Einladungen, ein Admin-Bereich und eine CLI. Laut README fehlt die Abrechnung mit Absicht. Ein Geschwisterprojekt, [Rocketpod](https://github.com/rocketflare-dev/rocketpod), läuft ohne Cloudflare.
+**Rocketflare** ist für Business-Software mit vielen Mandanten gebaut: Rollen pro Tenant, Einladungen, ein Admin-Bereich und eine CLI. Laut README fehlt die Abrechnung mit Absicht. Ein Geschwisterprojekt, [Rocketpod](https://github.com/rocketflare-dev/rocketpod), läuft auf Node im Container, ohne Cloudflare.
+
+**Alchemist Template** ist Deno, Hono, Svelte 5, Postgres und Redis, mit Organisationen, Stripe-Abos und Credits. Jede App auf der Plattform Chipp startet von dieser Vorlage, und sie bringt Anleitungen für programmierende Agenten mit.
+
+**SaaSWeave** läuft ebenfalls auf Ihrem eigenen Server: Hono mit oRPC, ein Frontend mit TanStack Start, Workspaces mit Rollen und Einladungen, Zwei-Faktor-Login und SSO, Stripe-Abos und BullMQ-Worker auf Postgres und Redis, alles mit Docker Compose.
 
 ## Wo passt Seed hin?
 
-Seed ist für alle, die ihre Hono-App auf einem gemieteten Server betreiben wollen, zum festen Monatspreis. Die API ist eine ganz normale Hono-App (`new Hono().basePath("/api")` in `apps/api/app.ts`), App und Website sind Preact, die Daten liegen in Postgres. Alles läuft mit Docker Compose auf einer Maschine, Backups inklusive.
+Seed ist für alle, die ihre Hono-App auf einem gemieteten Server betreiben und sich nicht auf eine Runtime festlegen wollen. Die API ist eine ganz normale Hono-App (`new Hono().basePath("/api")` in `apps/api/app.ts`), App und Website sind Preact, die Daten liegen in Postgres. Alles läuft mit Docker Compose auf einer Maschine, Backups inklusive.
 
-API, Worker und Website starten unverändert auf Deno, Node oder Bun: Eine Zeile in der env-Datei, `APP_RUNTIME=node` oder `bun`, entscheidet ([Doku](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)). Tooling und Tests brauchen weiterhin Deno; warum, steht im [Beitrag zum Umzug](/de/blog/seed-laeuft-auf-deno-node-und-bun).
+Es ist der einzige Starter in der Tabelle, bei dem Sie für denselben Code Deno, Node oder Bun wählen. API, Worker und Website starten auf jedem unverändert: Eine Zeile in der env-Datei, `APP_RUNTIME=node` oder `bun`, entscheidet ([Doku](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)). Tooling und Tests brauchen weiterhin Deno; warum, steht im [Beitrag zum Umzug](/de/blog/seed-laeuft-auf-deno-node-und-bun).
 
 Schon eingebaut:
 
@@ -71,6 +83,8 @@ Die Schwächen, damit Sie abwägen können: Seed ist jung, hat einen einzigen Ma
 ## Wann ist ein anderer Starter die bessere Wahl?
 
 - **Sie deployen auf Cloudflare Workers.** Nehmen Sie React Starter Kit für Organisationen und Neon, oder Cloudflare Fullstack Boilerplate, wenn alles bei Cloudflare bleiben soll, D1 inklusive.
+- **Ihre Kunden verlangen Single Sign-on mit SAML.** SaaSWeave führt SSO mit SAML auf, Seed hat es nicht.
+- **Sie schreiben Svelte.** Svelteflare bei Cloudflare oder Alchemist Template auf Deno halten Sie dabei.
 - **Sie wollen eine große Community.** React Starter Kit hat Hunderte Male so viele Sterne wie Seed, also ist schon jemand vor Ihnen über Ihren Bug gestolpert.
 - **Sie brauchen nur eine API.** Dann reichen `create-hono` und die Vorlage für Ihre Plattform. Ein SaaS-Starter wäre Ballast.
 - **Ihr Team ist auf Next.js festgelegt.** Hono wäre dort höchstens eine API-Route, und ein Next.js-Starter passt besser; ich vergleiche sie in [Next.js SaaS Starter Alternativen](/de/blog/nextjs-saas-starter-alternativen).
