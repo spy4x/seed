@@ -21,7 +21,6 @@ import {
 } from "@domain/notes"
 import type { LiveApiToken } from "@server/api-tokens/api-tokens.ts"
 import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
-import { TEST_PLANS, testUsage } from "../../../libs/domain/billing/test-plans.ts"
 import { useCommandMiddleware } from "../cqrs/command-middleware.ts"
 import { createEntitlementGate } from "../cqrs/entitlement-gate.ts"
 import { ENTITLEMENT_NEEDS } from "../cqrs/entitlement-needs.ts"
@@ -154,12 +153,33 @@ export const PING_RESOURCE: TokenApiResource = {
  * in `storeErrors` instead of thrown. Commands pass the idempotency store and the entitlement gate
  * as in the app; a search spends the owner's real search budget. The note widgets count the live
  * notes of the group on every day, and the group has no start day, so no period compares.
+ *
+ * The plan catalog comes from the test file (`tokenApiAppOn(TEST_PLANS, testUsage)`): only a test
+ * may import the tests' catalog (`tests/test-catalog-boundary.test.ts`).
  */
-export function buildApp(
-  limit = 100,
-  ipStoreDown = false,
-  notesSetup: NotesSetup = NOTES_ON,
-  extra: TokenApiResource[] = [],
+export function tokenApiAppOn(plans: EntitlementGate[`plans`], usage: UsageOf) {
+  return (
+    limit = 100,
+    ipStoreDown = false,
+    notesSetup: NotesSetup = NOTES_ON,
+    extra: TokenApiResource[] = [],
+  ) => buildApp(plans, usage, limit, ipStoreDown, notesSetup, extra)
+}
+
+type EntitlementGate = Parameters<typeof createEntitlementGate>[0]
+
+/** `testUsage` from the tests' catalog: every count it is not given rejects. */
+type UsageOf = (
+  counts: { maxNotes: (groupId: string) => Promise<number> },
+) => EntitlementGate[`usage`]
+
+function buildApp(
+  plans: EntitlementGate[`plans`],
+  usage: UsageOf,
+  limit: number,
+  ipStoreDown: boolean,
+  notesSetup: NotesSetup,
+  extra: TokenApiResource[],
 ) {
   const groups = roles({
     [`${groupId}:${OWNER}`]: GroupRole.OWNER,
@@ -185,10 +205,10 @@ export function buildApp(
     idempotency: createIdempotencyMiddleware({ store: new MemoryIdempotencyStore({}) }),
     entitlements: createEntitlementGate({
       billingEnabled: true,
-      plans: TEST_PLANS,
+      plans,
       planOf: () => Promise.resolve(FREE_PLAN_ID),
       roleOf: (group, user) => groups.roleOf(group, user),
-      usage: testUsage({
+      usage: usage({
         maxNotes: (group) =>
           Promise.resolve(
             [...notes.notes.values()].filter((note) => note.groupId === group).length,

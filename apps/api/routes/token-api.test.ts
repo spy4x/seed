@@ -7,9 +7,9 @@ import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
 import type { APIContext } from "../_types.ts"
 import { createTokenRateLimits } from "../middlewares/token-rate-limits.ts"
 import type { TokenApiContext, TokenApiResource } from "./token-api.ts"
+import { TEST_PLANS, testUsage } from "../../../libs/domain/billing/test-plans.ts"
 import {
   API,
-  buildApp,
   createNote,
   errorCode,
   groupId,
@@ -20,12 +20,15 @@ import {
   OWNER,
   PING_RESOURCE,
   READER,
+  tokenApiAppOn,
   TOKENS,
   VIEWER_WRITER,
   viewerGroupId,
   WRITER,
   WRITER_TWO,
 } from "../_testing/token-api-app.ts"
+
+const buildApp = tokenApiAppOn(TEST_PLANS, testUsage)
 
 /** The token API's own behaviour and the notes' first four routes; the harness says what is real. */
 

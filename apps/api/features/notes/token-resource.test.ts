@@ -2,9 +2,9 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { NOTE_SEARCH_MAX_LENGTH } from "@domain/notes"
+import { TEST_PLANS, testUsage } from "../../../../libs/domain/billing/test-plans.ts"
 import {
   API,
-  buildApp,
   errorCode,
   groupId,
   headers,
@@ -12,11 +12,14 @@ import {
   otherGroupId,
   OWNER,
   READER,
+  tokenApiAppOn,
   VIEWER_WRITER,
   viewerGroupId,
   WRITER,
 } from "../../_testing/token-api-app.ts"
 import { NOTE_SEARCHES_PER_USER } from "./search-rate-limit.ts"
+
+const buildApp = tokenApiAppOn(TEST_PLANS, testUsage)
 
 /**
  * The notes' delete, restore, search and widget routes of the token API, over the real buses, gate
