@@ -1015,6 +1015,8 @@ export default {
     "نموذج لطابور التغييرات في Seed. الطابور الحقيقي محفوظ في IndexedDB ويرسل كل كتابة مع مفتاح عدم التكرار الخاص بها.",
   "PostFigure.OfflineSyncDemo.fallback":
     "دون اتصال، تُحفظ الملاحظة الجديدة على الجهاز وتحمل علامة «بانتظار المزامنة». وعندما تعود الشبكة، يصل الطابور إلى الخادم بالترتيب الذي كُتب به.",
+  "PostFigure.OfflineSyncDemo.noScript":
+    "معروض دون اتصال، وفيه ملاحظة واحدة بانتظار المزامنة. فعّل JavaScript لتجرّبه بنفسك.",
   "PostFigure.CostCalculator.title": "كم تكلّف خطة Pro في العرض التجريبي فريقك",
   "PostFigure.CostCalculator.lead": "تُحتسب خطة Pro لكل عضو. حدّد حجم فريقك.",
   "PostFigure.CostCalculator.members": "أعضاء الفريق",
