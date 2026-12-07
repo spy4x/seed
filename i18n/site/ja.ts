@@ -817,7 +817,7 @@ export default {
   "AdminVideo.label": "Seedの管理画面の{seconds}秒の動画（{sound}）",
   "AdminVideo.stillAlt":
     "管理画面の動画を見る：ユーザーページに、架空の人物がロール、ステータス、最終アクセス日時とともに並んでいます。",
-  "Compare.title": "Seed vs ShipFast、Supastarter、Makerkit、Open SaaS",
+  "Compare.title": "SaaSボイラープレート比較：Seedとほかの5つのスターター",
   "Compare.description":
     "SaaSスターター／ボイラープレートの、日付入りの正直な比較。価格、ライセンス、ホスティング、2段階認証、グループ、メンバー単位の課金、管理画面、オフライン。出典リンク付き。",
   "CompareRow.free": "無料で使える",
@@ -906,7 +906,9 @@ export default {
   "CompareFaq.paidAnswer":
     "いいえ。購入していないため、それらの行は私が動かした結果ではなく、各公式ページに書かれている内容です。機能があっても記載がなければ「なし」になっています。",
   "Compare.crumb": "比較",
-  "Compare.heroTitle": "Seedとほかのスターターの比較",
+  "Compare.heroTitle": "SaaSボイラープレート比較：Seedとほかの5つのスターター",
+  "Compare.postsTitle": "各スターターの代替を詳しく",
+  "Compare.postLink": "{product}の代替",
   "Compare.heroLead":
     "Seedは、グループで使うプロダクトのための、無料でMITライセンスのSaaSスターターで、借りたサーバー1台で動きます。ほかの5つのSaaSスターター／ボイラープレートと並べて比べました。",
   "Compare.checked": "確認日",
