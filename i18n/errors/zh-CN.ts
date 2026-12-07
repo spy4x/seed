@@ -110,6 +110,7 @@ export default {
   "Reason.FILE_MISSING": "没有收到文件，请选择文件后重试。",
   "Reason.FILE_TOO_LARGE": "文件太大了。",
   "Reason.FILE_TYPE": "这里不允许上传此类型的文件。",
+  "Reason.GIFTED_PLAN": "这个群组的套餐是赠送的，赠送结束前无需付费。",
   "Reason.GROUP_NOT_FOUND": "这个群组不存在，或者你已不在其中。",
   "Reason.GROUP_SUBSCRIBED": "删除群组前，请先取消它的订阅。",
   "Reason.GUEST_NEEDS_SIGN_IN_METHOD": "请先添加一种登录方式。",

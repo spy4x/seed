@@ -116,6 +116,7 @@ export default {
   "Reason.FILE_MISSING": "ファイルが届きませんでした。ファイルを選んで、もう一度お試しください。",
   "Reason.FILE_TOO_LARGE": "ファイルが大きすぎます。",
   "Reason.FILE_TYPE": "この種類のファイルはここに追加できません。",
+  "Reason.GIFTED_PLAN": "このグループのプランはギフトなので、ギフトが終わるまで支払いは不要です。",
   "Reason.GROUP_NOT_FOUND": "このグループは存在しないか、すでにメンバーではありません。",
   "Reason.GROUP_SUBSCRIBED": "グループを削除する前に、サブスクリプションを解約してください。",
   "Reason.GUEST_NEEDS_SIGN_IN_METHOD": "先にログイン方法を追加してください。",

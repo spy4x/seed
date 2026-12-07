@@ -10,7 +10,9 @@ import {
   BillingPortalCommand,
   type BillingRepository,
   BillingTrialQuery,
+  findPlan,
   FREE_PLAN_ID,
+  giftIsActive,
   type GroupRoleLookup,
   handoverTrialDays,
   hasLiveSubscription,
@@ -103,11 +105,17 @@ export function createBillingCheckoutHandler(
     // paused or incomplete one that shows as the free plan. The one exception is a
     // subscription the previous owner pays after a transfer and has cancelled at its period's end:
     // the new owner checks out with a customer of their own, first charged when it ends.
-    const [current, customerId, handedOver] = await Promise.all([
+    const [current, customerId, handedOver, gift] = await Promise.all([
       dependencies.billing.get(data.groupId),
       dependencies.billing.customerOf(data.groupId),
       dependencies.billing.handedOver(data.groupId),
+      dependencies.billing.giftOf(data.groupId),
     ])
+    // A gifted group would pay for a plan it has free. As in `effectivePlanId`, a gift of a plan
+    // no longer in the catalog gives nothing, so it does not block checkout.
+    if (giftIsActive(gift, dependencies.now()) && findPlan(gift.planId, dependencies.plans)) {
+      throw new BillingError("GIFTED_PLAN", "The group has its plan as a gift")
+    }
     if (hasLiveSubscription(current) && !(handedOver && current!.cancelAtPeriodEnd)) {
       throw new BillingError("ALREADY_SUBSCRIBED", "The group already has a subscription")
     }

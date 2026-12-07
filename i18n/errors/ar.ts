@@ -152,6 +152,7 @@ export default {
   "Reason.FILE_MISSING": "لم يصلنا أي ملف. اختر ملفًا وحاول مرة أخرى.",
   "Reason.FILE_TOO_LARGE": "هذا الملف كبير جدًا.",
   "Reason.FILE_TYPE": "هذا النوع من الملفات غير مسموح به هنا.",
+  "Reason.GIFTED_PLAN": "خطة هذه المجموعة هدية، فلا شيء للدفع حتى تنتهي الهدية.",
   "Reason.GROUP_NOT_FOUND": "هذه المجموعة غير موجودة، أو لم تعد عضوًا فيها.",
   "Reason.GROUP_SUBSCRIBED": "ألغِ اشتراك المجموعة قبل حذفها.",
   "Reason.GUEST_NEEDS_SIGN_IN_METHOD": "أضف طريقة لتسجيل الدخول أولًا.",

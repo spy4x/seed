@@ -128,6 +128,8 @@ export default {
     "Es ist keine Datei angekommen. Wähle eine aus und versuche es noch einmal.",
   "Reason.FILE_TOO_LARGE": "Diese Datei ist zu groß.",
   "Reason.FILE_TYPE": "Dieser Dateityp ist hier nicht erlaubt.",
+  "Reason.GIFTED_PLAN":
+    "Der Tarif dieser Gruppe ist ein Geschenk, also gibt es bis zu seinem Ende nichts zu bezahlen.",
   "Reason.GROUP_NOT_FOUND": "Diese Gruppe gibt es nicht, oder du bist nicht mehr dabei.",
   "Reason.GROUP_SUBSCRIBED": "Kündige das Abo der Gruppe, bevor du sie löschst.",
   "Reason.GUEST_NEEDS_SIGN_IN_METHOD": "Füge zuerst eine Anmeldemethode hinzu.",
