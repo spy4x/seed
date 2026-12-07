@@ -86,6 +86,9 @@ Fuentes: [README de Open SaaS](https://github.com/wasp-lang/open-saas),
 lista son $349 y $649. «No comprobado» significa que no lo encontré en las páginas que leí, no que
 el producto no lo tenga.
 
+La [tabla comparativa completa](/es/compare) pone seis plantillas lado a lado, entre ellas Open
+SaaS.
+
 ## ¿Qué alternativa sirve para un producto de equipos?
 
 Es justo el caso para el que hice Seed. Cada persona recibe un grupo al registrarse, los grupos

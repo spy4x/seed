@@ -89,6 +89,8 @@ Sources : [README d'Open SaaS](https://github.com/wasp-lang/open-saas),
 prix catalogue sont 349 $ et 649 $. « Non vérifié » signifie que je ne l'ai pas trouvé sur les
 pages lues, pas que le produit ne l'a pas.
 
+Le [tableau comparatif complet](/fr/compare) met six starters côte à côte, dont Open SaaS.
+
 ## Quelle alternative pour un produit vendu aux équipes ?
 
 C'est précisément le cas pour lequel j'ai fait Seed. Chaque personne reçoit un groupe à
