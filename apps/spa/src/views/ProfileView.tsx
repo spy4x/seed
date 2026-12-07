@@ -763,7 +763,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         error: tokens.errors.value.list,
         revoking: tokens.pending.value.revoke,
         navigate,
-        docsHref: apiDocsHref(siteOrigin.value),
+        docsHref: apiDocsHref(siteOrigin.value, notesOn()),
         onRevoke: (id) =>
           void tokens.revoke(id).then((revoked) => {
             if (revoked) {

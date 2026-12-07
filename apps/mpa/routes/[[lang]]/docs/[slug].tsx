@@ -10,6 +10,7 @@ import { DOCS_NAV_LABELS, DocsNav } from "@spy4x/preact-ui/docs-nav"
 import { OnThisPage } from "@spy4x/preact-ui/on-this-page"
 import { PREV_NEXT_LABELS, PrevNext } from "@spy4x/preact-ui/prev-next"
 import { Prose, PROSE_LABELS } from "@spy4x/preact-ui/prose"
+import { apiDocsOn } from "@ui/progressive.tsx"
 import CodeCopy from "../../../islands/code-copy.tsx"
 import { REPOSITORY_URL } from "../../../brand.ts"
 import { CHANGELOG_FORMAT } from "../../../changelog.ts"
@@ -47,7 +48,7 @@ export const handler = define.handlers({
   GET(ctx) {
     const slug = ctx.params.slug ?? ``
     const localize = (path: string) => localePath(ctx.state.language, path)
-    const doc = readDoc(slug, localize, ctx.state.notes)
+    const doc = readDoc(slug, localize, apiDocsOn(ctx.state.notes))
     if (!doc) return renderNotFound(ctx)
     const path = `${DOCS_PATH}/${slug}`
     return ctx.render(
