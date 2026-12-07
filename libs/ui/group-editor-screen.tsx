@@ -615,9 +615,12 @@ function ExistingGroup(props: GroupEditorScreenProps & { group: GroupRow }): JSX
     content: item.id !== tab ? null : item.id === GroupTab.GENERAL
       ? (
         <Stack gap="xl">
-          {canRename(group.role)
-            ? <GroupForm {...props} />
-            : <GroupDetailsText group={group} now={props.now} />}
+          {/* One box: the gap sits above the slot, not between offline notice and form. */}
+          <div>
+            {canRename(group.role)
+              ? <GroupForm {...props} />
+              : <GroupDetailsText group={group} now={props.now} />}
+          </div>
           {settings && <div class={FORM_WIDTH} data-e2e="group-product-settings">{settings}</div>}
         </Stack>
       )

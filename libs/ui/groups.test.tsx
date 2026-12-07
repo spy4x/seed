@@ -1040,6 +1040,14 @@ describe("GroupEditorScreen tabs", () => {
       expect(slot.parentElement!.classList.contains("flex-col")).toBe(true)
       await rerender(<GroupEditorScreen {...defaults} group={{ ...team, role }} />)
       expect(has("[data-e2e=group-product-settings]")).toBe(false)
+      if (role === GroupRole.OWNER) {
+        // Offline, the notice stays right above the form: the section gap is the slot's alone.
+        await rerender(
+          <GroupEditorScreen {...defaults} group={{ ...team, role }} settings={settings} offline />,
+        )
+        const notice = find("[data-e2e=group-offline]")
+        expect(notice.parentElement!.classList.contains("gap-8")).toBe(false)
+      }
       await rerender(
         <GroupEditorScreen
           {...defaults}
