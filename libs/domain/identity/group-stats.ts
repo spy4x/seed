@@ -22,7 +22,11 @@ export const ADMIN_COHORT_COUNT = 12
 export interface AdminGroupCohort {
   /** The week's Monday (UTC), `YYYY-MM-DD`. */
   weekOf: string
-  /** Groups created that week, deleted ones included: a deleted group is one that left. */
+  /**
+   * Groups created that week, deleted ones included while their row exists: a deleted group is one
+   * that left. A group is removed for good 30 days after its deletion, or at once with its owner's
+   * account, and then drops out of this count, so a late week's share can read too high.
+   */
   groups: number
   /**
    * One count per {@link ADMIN_COHORT_WEEKS}: the cohort's groups active in week `n`, the seven

@@ -161,8 +161,12 @@ Deno.test(`the dashboard's group numbers`, async (t) => {
 
     await t.step(`an act with no actor does not make a group active`, async () => {
       await reset(sql)
+      const start = cohortStart(2)
+      const id = await group(sql, ada, at(start, HOUR))
+      await act(sql, id, null, at(start, WEEK + HOUR))
       await act(sql, await group(sql, ada, old), null, ago(DAY))
       expect((await groupStats(sql, NOW)).active.current).toBe(0)
+      expect((await cohort(sql, start)).active[0]).toBe(0)
     })
 
     await t.step(`a guest's group counts nowhere`, async () => {
