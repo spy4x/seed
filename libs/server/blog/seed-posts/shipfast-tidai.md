@@ -41,7 +41,7 @@ ShipFast 是 Marc Lou 做的 Next.js 模板。它的[销售页](https://shipfa.s
 | [ShipFree](https://github.com/revokslab/shipfree)                     | 免费                      | MIT                 | Next.js、Bun、Drizzle；Postgres          | 未提及          | Vercel 或 Docker                        |
 | [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)        | 免费                      | MIT                 | Next.js、Drizzle；Postgres               | Owner 和 Member | Vercel                                  |
 | [Ixartz SaaS Boilerplate](https://github.com/ixartz/SaaS-Boilerplate) | 免费；另有付费版          | MIT（免费版）       | Next.js、Clerk、Drizzle                  | 有              | 未说明；Node.js 24+                     |
-| [Makerkit](https://makerkit.dev/pricing)                              | 299 或 599 美元，一次性   | 付费；Lite 版为 MIT | Next.js、React Router 或 TanStack Start  | 有              | 未说明                                  |
+| [Makerkit](https://makerkit.dev/pricing)                              | 299 或 599 美元，一次性   | 付费；Lite 版为 MIT | Next.js、React Router 或 TanStack Start  | 有              | Vercel、Cloudflare、Docker 或 VPS       |
 | [Supastarter](https://supastarter.dev/)                               | 349 到 1,499 美元，一次性 | 付费                | Next.js、Nuxt 或 TanStack Start          | 有，按席位计费  | Vercel、Serverless 或 Docker            |
 
 "未提及"指产品自己的页面没有写，不代表无法加上。Makerkit 的价格是折后价，原价 349 和 649 美元。Ixartz 的免费版没有 Stripe，收款功能在付费的 Pro 和 Max 版中。

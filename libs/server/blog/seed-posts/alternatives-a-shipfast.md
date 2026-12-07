@@ -55,7 +55,7 @@ jamais manquer. Pour un produit B2B, c'est le premier mois de travail.
 | [ShipFree](https://github.com/revokslab/shipfree)                     | Gratuit                      | MIT                          | Next.js, Bun, Drizzle ; Postgres         | Non mentionnés              | Vercel ou Docker                        |
 | [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)        | Gratuit                      | MIT                          | Next.js, Drizzle ; Postgres              | Owner et Member             | Vercel                                  |
 | [Ixartz SaaS Boilerplate](https://github.com/ixartz/SaaS-Boilerplate) | Gratuit ; éditions payantes  | MIT (édition gratuite)       | Next.js, Clerk, Drizzle                  | Oui                         | Non précisé ; Node.js 24+               |
-| [Makerkit](https://makerkit.dev/pricing)                              | 299 ou 599 USD, une fois     | Payante ; Lite sous MIT      | Next.js, React Router ou TanStack Start  | Oui                         | Non précisé                             |
+| [Makerkit](https://makerkit.dev/pricing)                              | 299 ou 599 USD, une fois     | Payante ; Lite sous MIT      | Next.js, React Router ou TanStack Start  | Oui                         | Vercel, Cloudflare, Docker ou VPS       |
 | [Supastarter](https://supastarter.dev/)                               | De 349 à 1 499 USD, une fois | Payante                      | Next.js, Nuxt ou TanStack Start          | Oui, facturation par siège  | Vercel, serverless ou Docker            |
 
 « Non mentionnés » signifie que les pages du produit n'en parlent pas, pas qu'on ne peut jamais

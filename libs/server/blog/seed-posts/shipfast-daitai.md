@@ -41,7 +41,7 @@ ShipFast は Marc Lou 氏による Next.js のボイラープレートです。[
 | [ShipFree](https://github.com/revokslab/shipfree)                     | 無料                            | MIT                 | Next.js、Bun、Drizzle、Postgres          | 記載なし                   | Vercel または Docker                       |
 | [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)        | 無料                            | MIT                 | Next.js、Drizzle、Postgres               | Owner と Member            | Vercel                                     |
 | [Ixartz SaaS Boilerplate](https://github.com/ixartz/SaaS-Boilerplate) | 無料（有料版あり）              | MIT（無料版）       | Next.js、Clerk、Drizzle                  | あり                       | 記載なし、Node.js 24 以上                  |
-| [Makerkit](https://makerkit.dev/pricing)                              | 299 または 599 ドル（買い切り） | 有料（Lite は MIT） | Next.js、React Router、TanStack Start    | あり                       | 記載なし                                   |
+| [Makerkit](https://makerkit.dev/pricing)                              | 299 または 599 ドル（買い切り） | 有料（Lite は MIT） | Next.js、React Router、TanStack Start    | あり                       | Vercel、Cloudflare、Docker または VPS      |
 | [Supastarter](https://supastarter.dev/)                               | 349〜1,499 ドル（買い切り）     | 有料                | Next.js、Nuxt、TanStack Start            | あり（席数課金）           | Vercel、サーバーレス、Docker               |
 
 「記載なし」は、その製品のページに書かれていないという意味で、追加できないという意味ではありません。Makerkit は割引後の価格で、定価は 349 ドルと 649 ドルです。Ixartz の無料版には Stripe がなく、決済は有料版の Pro と Max に含まれます。
