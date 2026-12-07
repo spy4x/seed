@@ -213,6 +213,9 @@ export function oneLine(value: string): string {
   return value.replace(/[\p{Cc}\u2028\u2029]+/gu, ` `).trim()
 }
 
+/** The left-to-right mark, U+200E: invisible, it gives a run of neutral characters a direction. */
+export const LRM = String.fromCodePoint(0x200e)
+
 /** The four bidirectional isolate marks, LRI, RLI, FSI and PDI. */
 const ISOLATE_MARKS = /[\u2066-\u2069]/g
 
@@ -450,7 +453,7 @@ export function emailCodeMail(
     { key: `EmailCodeMail.valid`, values: { count: validMinutes } },
     // A left-to-right mark first: emoji have no direction of their own, so inside Arabic the
     // isolation would take the sentence's and draw the three in reverse order.
-    ...(label ? [{ key: `EmailCodeMail.label`, values: { label: isolate(`‎${label}`) } }] : []),
+    ...(label ? [{ key: `EmailCodeMail.label`, values: { label: isolate(LRM + label) } }] : []),
     { key: `EmailCodeMail.ignore` },
   ])
 }

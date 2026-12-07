@@ -16,6 +16,7 @@ import {
   dataExportReadyMail,
   emailCodeMail,
   invitationMail,
+  LRM,
   mailOffWarning,
   type MailReader,
   MailTransport,
@@ -415,10 +416,10 @@ describe("emailCodeMail", () => {
     expect(labelled.subject).toBe(mail.subject)
     expect(paragraphs[1]).toBe("a<b-C9_z")
     expect(paragraphs[3]).toBe(
-      `This code answers the sign-up marked ${iso("‎🐢🍉🍌")}. ` +
+      `This code answers the sign-up marked ${iso(`${LRM}🐢🍉🍌`)}. ` +
         "Use it only if the sign-up page shows the same mark.",
     )
-    expect(labelled.html).toContain("<bdi>‎🐢🍉🍌</bdi>")
+    expect(labelled.html).toContain(`<bdi>${LRM}🐢🍉🍌</bdi>`)
   })
 })
 

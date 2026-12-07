@@ -523,7 +523,7 @@ describe(`what the server answered, said in the screen's own words`, () => {
     const line = appAr[`SignUpCodeScreen.label`].replace(/<\/?label>/g, ``)
       .replace(`{label}`, `🐢🍉🍌`)
     // The translator isolates each value between FSI and PDI; the line is compared without them.
-    expect(step.textContent!.replace(/[⁨⁩]/g, ``)).toContain(line)
+    expect(step.textContent!.replace(/\p{Cf}/gu, ``)).toContain(line)
     const label = step.querySelector(`[data-e2e=sign-up-code-label]`)!
     expect(label.textContent).toBe(`🐢🍉🍌`)
     expect(label.getAttribute(`dir`)).toBe(`ltr`)
