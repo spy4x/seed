@@ -2,8 +2,10 @@
 <!-- Seed's own site: see docs/start-a-product.md -->
 <!--
   The link-preview card of one of Seed's own posts, 1200×630. blog-og.ts opens it with the
-  words in the query string (lang, title, footer, cover) and photographs it: the words on the left
-  600 px, the post's cover centre-cropped on the right 600 px. Self-contained: its fonts come from
+  words in the query string (lang, title, seoTitle, footer, cover) and photographs it: the words on
+  the left 600 px, the post's cover centre-cropped on the right 600 px, mirrored for Arabic. The
+  title is never cut: it shrinks, or gives way to the shorter seoTitle, until it fits; a title
+  that fits nowhere sets data-overflow, and blog-og.ts fails instead of writing the card. Self-contained: its fonts come from
   the pinned geist package that capture.ts unpacks, and nothing loads from outside.
 -->
 <html lang="en">
@@ -44,12 +46,12 @@
       /* Geist has no CJK or Arabic letters: those come from the machine's Noto fonts. */
       font-family: "Geist", "Noto Sans", "Noto Sans CJK SC", "Noto Sans Arabic", sans-serif;
     }
+    /* Logical sides: an Arabic card (dir=rtl) mirrors, the words on the right, the cover left. */
     .cover {
       position: absolute;
-      top: 0;
-      right: 0;
+      inset-block: 0;
+      inset-inline-end: 0;
       width: 600px;
-      height: 630px;
     }
     .cover img {
       display: block;
@@ -57,17 +59,22 @@
       height: 100%;
       object-fit: cover;
     }
-    /* The canvas fades into the cover over its first 120 px, so the two halves meet softly. */
+    /* The canvas fades into the cover over its inner 120 px, so the two halves meet softly. */
     .cover::before {
       content: "";
       position: absolute;
-      inset: 0 auto 0 0;
+      inset-block: 0;
+      inset-inline-start: 0;
       width: 120px;
-      background: linear-gradient(90deg, var(--bg), transparent);
+      background: linear-gradient(to right, var(--bg), transparent);
+    }
+    [dir="rtl"] .cover::before {
+      background: linear-gradient(to left, var(--bg), transparent);
     }
     .copy {
       position: absolute;
-      inset: 64px auto 56px 64px;
+      inset-block: 64px 56px;
+      inset-inline-start: 64px;
       width: 512px;
       display: flex;
       flex-direction: column;
@@ -88,17 +95,17 @@
       line-height: 1.1;
       font-weight: 600;
       letter-spacing: -0.025em;
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 3;
-      overflow: hidden;
-      overflow-wrap: anywhere;
     }
-    h1.long {
-      font-size: 48px;
+    /* Arabic letters join, so no negative spacing, and they need taller lines. */
+    :lang(ar) h1 {
+      line-height: 1.35;
+      letter-spacing: 0;
     }
-    h1.longer {
-      font-size: 40px;
+    /* Chinese and Japanese break only at the <wbr> the script puts between words. */
+    :lang(zh) h1,
+    :lang(ja) h1,
+    :lang(ko) h1 {
+      word-break: keep-all;
     }
     footer {
       margin-top: auto;
@@ -126,29 +133,46 @@
     const query = new URLSearchParams(location.search)
     const lang = query.get("lang") ?? "en"
     document.documentElement.lang = lang
+    document.documentElement.dir = lang === "ar" ? "rtl" : "ltr"
     const title = document.querySelector("h1")
-    title.textContent = query.get("title") ?? ""
-    title.dir = lang === "ar" ? "rtl" : "ltr"
-    const length = [...title.textContent].length
-    if (length > 80) title.classList.add("longer")
-    else if (length > 50) title.classList.add("long")
     document.querySelector("footer").textContent = query.get("footer") ?? ""
     const image = document.querySelector(".cover img")
-    // How many lines the title takes unclamped at its current size.
-    const lines = () => {
-      title.style.display = "block"
-      title.style.webkitLineClamp = "none"
-      const count = Math.round(title.offsetHeight / parseFloat(getComputedStyle(title).lineHeight))
-      title.style.display = ""
-      title.style.webkitLineClamp = ""
-      return count
+    // Chinese and Japanese write no spaces: a <wbr> goes between two words where one side is
+    // CJK, and `word-break: keep-all` forbids a break anywhere else, so "命令" stays whole.
+    const cjk = /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}\p{scx=Hangul}]/u
+    const show = (text) => {
+      title.replaceChildren()
+      if (!/^(zh|ja|ko)\b/.test(lang)) return title.append(text)
+      const words = [...new Intl.Segmenter(lang, { granularity: "word" }).segment(text)]
+      words.forEach(({ segment }, i) => {
+        const before = words[i - 1]?.segment.at(-1) ?? ""
+        if (i > 0 && (cjk.test(before) || cjk.test(segment[0]))) {
+          title.append(document.createElement("wbr"))
+        }
+        title.append(segment)
+      })
     }
+    // The title fits when it takes at most `max` lines and no word runs past the column.
+    const fits = (max) => {
+      const lines = Math.round(title.offsetHeight / parseFloat(getComputedStyle(title).lineHeight))
+      return lines <= max && title.scrollWidth <= title.clientWidth
+    }
+    // Never cut a title: the title at 60, 48 and 40 px in 3 lines, then the post's shorter
+    // seoTitle the same way, then the shorter of the two at 34 and 30 px in 4 lines.
     const fit = () => {
-      // A title that still needs a fourth line at its size steps down, at most to 40 px.
-      for (const size of ["long", "longer"]) {
-        if (!title.classList.contains(size) && lines() > 3) title.classList.add(size)
+      const full = query.get("title") ?? ""
+      const seo = query.get("seoTitle") ?? ""
+      const texts = seo && [...seo].length < [...full].length ? [full, seo] : [full]
+      const tries = [
+        ...texts.flatMap((text) => [60, 48, 40].map((size) => [text, size, 3])),
+        ...[34, 30].map((size) => [texts.at(-1), size, 4]),
+      ]
+      for (const [text, size, max] of tries) {
+        show(text)
+        title.style.fontSize = `${size}px`
+        if (fits(max)) return document.body.setAttribute("data-ready", "")
       }
-      document.body.setAttribute("data-ready", "")
+      document.body.setAttribute("data-overflow", "")
     }
     image.onload = () => document.fonts.ready.then(fit)
     image.onerror = () => document.body.setAttribute("data-error", query.get("cover") ?? "")

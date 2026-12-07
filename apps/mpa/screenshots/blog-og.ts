@@ -28,6 +28,8 @@ export interface BlogCard {
   slug: string
   lang: string
   title: string
+  /** The post's shorter search title: the card's fallback when `title` fits nowhere. */
+  seoTitle: string | null
   /** "seedsaas.com · 6 min read", in the post's language. */
   footer: string
   coverFile: string
@@ -44,6 +46,7 @@ export async function blogCards(): Promise<BlogCard[]> {
       slug: fields.slug,
       lang: fields.language,
       title: fields.title,
+      seoTitle: fields.seoTitle ?? null,
       footer: `seedsaas.com ${minutes}`,
       coverFile,
     }]
@@ -81,10 +84,18 @@ async function main(): Promise<void> {
         footer: card.footer,
         cover: `/covers/${card.coverFile}`,
       })
+      if (card.seoTitle) query.set(`seoTitle`, card.seoTitle)
       await page.goto(`${origin}/blog-og.html?${query}`)
-      await page.locator(`body[data-ready], body[data-error]`).waitFor({ state: `attached` })
+      await page.locator(`body[data-ready], body[data-error], body[data-overflow]`)
+        .waitFor({ state: `attached` })
       if (await page.locator(`body[data-error]`).count()) {
         failures.push(`${card.slug}: the cover ${card.coverFile} did not load`)
+        await page.close()
+        continue
+      }
+      // A cut title is never written: the card fails instead.
+      if (await page.locator(`body[data-overflow]`).count()) {
+        failures.push(`${card.slug}: the title fits the card at no size`)
         await page.close()
         continue
       }
