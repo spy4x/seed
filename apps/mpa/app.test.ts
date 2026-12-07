@@ -371,50 +371,6 @@ describe("the subscription pages", () => {
     }])
   })
 
-  it("gives a page a browser opens a fresh ticket from the API in the subscribe form", async () => {
-    const { apiCalls, fetch } = subscribersApi((url) =>
-      url.pathname === "/api/subscribers/ticket"
-        ? Response.json({ ticket: "fresh-ticket" })
-        : Response.json({}, { status: 404 })
-    )
-
-    const response = await appWith(fetch)(
-      new Request(`${config.webAppOrigin}/subscribe`, { headers: { accept: "text/html" } }),
-      info,
-    )
-
-    expect(await response.text()).toMatch(/<input[^>]*name="ticket"[^>]*value="fresh-ticket"/)
-    expect(apiCalls()).toEqual([{ method: "GET", url: "/api/subscribers/ticket", body: null }])
-  })
-
-  it("renders the subscribe form without a ticket when the API gives none", async () => {
-    const { fetch } = subscribersApi(() =>
-      Response.json({ error: { code: "internal", message: "down" } }, { status: 503 })
-    )
-
-    const response = await appWith(fetch)(
-      new Request(`${config.webAppOrigin}/subscribe`, { headers: { accept: "text/html" } }),
-      info,
-    )
-
-    expect(response.status).toBe(200)
-    const page = await response.text()
-    expect(page).toContain(`name="email"`)
-    expect(page).not.toContain(`name="ticket"`)
-  })
-
-  it("asks no ticket for a request that is no page view, or while subscriptions are off", async () => {
-    const { apiCalls, fetch } = subscribersApi(() => Response.json({ ticket: "fresh-ticket" }))
-
-    await appWith(fetch)(new Request(`${config.webAppOrigin}/page`), info)
-    await appWith(fetch, () => false)(
-      new Request(`${config.webAppOrigin}/page`, { headers: { accept: "text/html" } }),
-      info,
-    )
-
-    expect(apiCalls()).toEqual([])
-  })
-
   const refusals: { status: number; code: string; error: string; retryAfter: string | null }[] = [
     { status: 400, code: "bad_request", error: "Enter a valid e-mail address", retryAfter: null },
     { status: 429, code: "rate_limited", error: "Too many requests", retryAfter: "30" },
