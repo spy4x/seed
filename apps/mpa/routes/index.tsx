@@ -324,7 +324,7 @@ function Features(): JSX.Element {
             id="feature-sign-in"
             title={t.t(`HomeFeatures.signInTitle`)}
             Icon={IconShieldCheck}
-            href={href(`/features#sign-in`)}
+            href={href(`/features/sign-in`)}
             linkLabel={t.t(`HomeFeatures.signInLink`)}
             wide
             media={
@@ -341,7 +341,7 @@ function Features(): JSX.Element {
             id="feature-billing"
             title={t.t(`HomeFeatures.billingTitle`)}
             Icon={IconCreditCard}
-            href={href(`/features#billing`)}
+            href={href(`/features/billing`)}
             linkLabel={t.t(`HomeFeatures.billingLink`)}
             media={<BillingCrop />}
           >
@@ -351,7 +351,7 @@ function Features(): JSX.Element {
             id="feature-realtime"
             title={t.t(`HomeFeatures.realtimeTitle`)}
             Icon={IconZap}
-            href={href(`/features#realtime`)}
+            href={href(`/features/realtime`)}
             linkLabel={t.t(`HomeFeatures.realtimeLink`)}
             media={
               <FeatureLoop
@@ -367,7 +367,7 @@ function Features(): JSX.Element {
             id="feature-teams"
             title={t.t(`HomeFeatures.groupsTitle`)}
             Icon={IconUsers}
-            href={href(`/features#teams`)}
+            href={href(`/features/groups`)}
             linkLabel={t.t(`HomeFeatures.groupsLink`)}
             wide
             media={
