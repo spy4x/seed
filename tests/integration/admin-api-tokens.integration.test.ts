@@ -222,16 +222,16 @@ Deno.test("a person's devices carry no endpoint or keys; a removal deletes one, 
     const ops = await person(sql, "ops@example.com", UserRole.OPERATOR)
     const ada = await person(sql, "ada@example.com")
     const grace = await person(sql, "grace@example.com")
-    const insert = async (userId: number, deviceId: string) => {
+    const insert = async (userId: number, deviceId: string, deviceName = ``) => {
       const [row] = await sql<{ id: number }[]>`
-        INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh)
+        INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, device_name)
         VALUES (${userId}, ${deviceId}, 'https://push.example.com/capability-path',
-          'auth-key-value', 'p256dh-key-value')
+          'auth-key-value', 'p256dh-key-value', ${deviceName})
         RETURNING id
       `
       return row.id
     }
-    const phone = await insert(ada.id, "device-0000-phone123")
+    const phone = await insert(ada.id, "device-0000-phone123", "Safari on iPhone")
     const laptop = await insert(ada.id, "device-0000-laptop12")
     const graces = await insert(grace.id, "device-0000-grace123")
     const { call, emitted } = buildApp(sql, ops)
@@ -242,7 +242,10 @@ Deno.test("a person's devices carry no endpoint or keys; a removal deletes one, 
     expect(devices.map((device: { id: number }) => device.id).sort()).toEqual(
       [phone, laptop].sort(),
     )
-    expect(devices.find((device: { id: number }) => device.id === phone).label).toBe("phone123")
+    // The device's name, never its id; a device without one gets '' for the screen to translate.
+    const labelOf = (id: number) => devices.find((device: { id: number }) => device.id === id).label
+    expect(labelOf(phone)).toBe("Safari on iPhone")
+    expect(labelOf(laptop)).toBe("")
     for (const secret of ["capability-path", "auth-key-value", "p256dh-key-value", "device-0000"]) {
       expect(listed.text).not.toContain(secret)
     }

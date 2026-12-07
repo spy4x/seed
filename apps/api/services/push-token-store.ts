@@ -11,6 +11,8 @@ export interface PushTokenRecord {
   endpoint: string
   auth: string
   p256dh: string
+  /** "Firefox on Linux": the name of the session that stored the row; '' when unknown. */
+  deviceName: string
   createdAt: Date
   updatedAt: Date
 }
@@ -46,19 +48,28 @@ export interface PushTokenStore extends Pick<PushSubscriptionStore, "deleteByEnd
   remove(input: { userId: number; deviceId: string }): Promise<void>
 }
 
-/** Creates the user's subscription for this device, or replaces the one already there. */
+/**
+ * Creates the user's subscription for this device, or replaces the one already there. The row is
+ * named after session `sessionId`: the name sign-in worked out from that browser's user agent
+ * (`deviceOf` in `sign-in.ts`), never anything the client sent. No session, no name.
+ */
 async function upsertWith(
   sql: Sql,
   { userId, deviceId, endpoint, auth, p256dh }: PushTokenInput,
   sessionId: number | null = null,
 ): Promise<PushTokenRecord> {
   const rows = await sql<PushTokenRecord[]>`
-    INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, session_id)
-    VALUES (${userId}, ${deviceId}, ${endpoint}, ${auth}, ${p256dh}, ${sessionId})
+    INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, session_id,
+      device_name)
+    VALUES (${userId}, ${deviceId}, ${endpoint}, ${auth}, ${p256dh}, ${sessionId},
+      COALESCE((
+        SELECT device_name FROM auth_sessions WHERE id = ${sessionId} AND user_id = ${userId}
+      ), ''))
     ON CONFLICT (user_id, device_id) WHERE deleted_at IS NULL
     DO UPDATE SET endpoint = EXCLUDED.endpoint, auth = EXCLUDED.auth,
-      p256dh = EXCLUDED.p256dh, session_id = EXCLUDED.session_id, updated_at = NOW()
-    RETURNING id, user_id, device_id, endpoint, auth, p256dh, created_at, updated_at`
+      p256dh = EXCLUDED.p256dh, session_id = EXCLUDED.session_id,
+      device_name = EXCLUDED.device_name, updated_at = NOW()
+    RETURNING id, user_id, device_id, endpoint, auth, p256dh, device_name, created_at, updated_at`
   return rows[0]
 }
 
@@ -71,7 +82,7 @@ export function createPushTokenStore(sql: Sql): PushTokenStore {
   return {
     async listByUser(userId) {
       return await sql<PushTokenRecord[]>`
-        SELECT id, user_id, device_id, endpoint, auth, p256dh, created_at, updated_at
+        SELECT id, user_id, device_id, endpoint, auth, p256dh, device_name, created_at, updated_at
         FROM user_push_tokens
         WHERE deleted_at IS NULL AND user_id = ${userId}
         ORDER BY created_at DESC, id DESC`

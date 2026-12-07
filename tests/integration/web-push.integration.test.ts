@@ -20,8 +20,6 @@ interface CountRow extends postgres.Row {
 
 const MIGRATIONS = "libs/server/db/migrations"
 const PUSH_MIGRATION = "2026_09_30_0001_push_token_one_per_device.sql"
-const ENDPOINT_MIGRATION = "2026_11_02_0001_push_endpoint_2048.sql"
-const SESSION_MIGRATION = "2026_12_11_0001_push_token_session.sql"
 const SNAPSHOT = "libs/server/db/schema.sql"
 
 type LimitedField = keyof typeof PUSH_SUBSCRIPTION_LIMITS
@@ -62,10 +60,9 @@ const SESSION = 1
 const VAPID_JSON = JSON.stringify((await generateVapidKeyPair()).keys)
 
 /**
- * A service over `sql` whose push service is in memory and answers `failures` per endpoint. The
- * steps run on the schema of an older migration, where the session check of `upsertForSession`
- * cannot read `auth_sessions`, so it stores as `upsert` does; that check is tested in
- * `reset-push-subscriptions.integration.test.ts`.
+ * A service over `sql` whose push service is in memory and answers `failures` per endpoint. Its
+ * users have no sessions, so it skips the session check of `upsertForSession` and stores as
+ * `upsert` does; that check is tested in `reset-push-subscriptions.integration.test.ts`.
  */
 async function serviceOver(sql: postgres.Sql, failures: Record<string, number> = {}) {
   const push = fakePushService(failures)
@@ -130,10 +127,11 @@ Deno.test({
         INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, updated_at)
         VALUES (${userA}, ${"phone"}, ${"https://push.example/old"}, ${KEYS.auth}, ${KEYS.p256dh},
           '2026-09-01T00:00:00Z')`
-      await applyMigration(sql, PUSH_MIGRATION)
-      // Applied to a table that holds rows, as it is on a deployed database.
-      await applyMigration(sql, ENDPOINT_MIGRATION)
-      await applyMigration(sql, SESSION_MIGRATION)
+      // The push migrations and every later one, applied to a table that holds rows, as it is on
+      // a deployed database.
+      for (const name of names.filter((name) => name >= PUSH_MIGRATION)) {
+        await applyMigration(sql, name)
+      }
 
       await t.step(
         "the migration keeps the most recently refreshed live row of a duplicated device",
@@ -159,6 +157,44 @@ Deno.test({
           WHERE user_id = ${userB} AND device_id = ${"tablet"} AND deleted_at IS NULL`
         expect(rows[0].count).toBe(1)
       })
+
+      await t.step(
+        "a device stored again from another session keeps one row, named after that session's browser",
+        async () => {
+          const user = await insertUser(sql)
+          const [key] = await sql<IdRow[]>`
+            INSERT INTO auth_keys (user_id, method, subject)
+            VALUES (${user}, 'password', ${`named-${user}`}) RETURNING id`
+          // `device_name` is what sign-in worked out from the browser's user agent (`deviceOf`).
+          const session = async (deviceName: string) =>
+            (await sql<IdRow[]>`
+              INSERT INTO auth_sessions (user_id, key_id, token_hash, status, second_factor,
+                expires_at, device_name)
+              VALUES (${user}, ${key.id}, ${uuidV7()}, 1, 1, now() + interval '1 day',
+                ${deviceName})
+              RETURNING id`)[0].id
+          const store = createPushTokenStore(sql)
+          const input = {
+            userId: user,
+            deviceId: "named",
+            endpoint: "https://push.example/n",
+            ...KEYS,
+          }
+          const first = await store.upsertForSession({ ...input, sessionId: await session("") })
+          expect(first?.deviceName).toBe("")
+          const again = await store.upsertForSession({
+            ...input,
+            sessionId: await session("Firefox on Linux"),
+          })
+          expect(again?.deviceName).toBe("Firefox on Linux")
+          const rows = await sql<{ deviceName: string }[]>`
+            SELECT device_name FROM user_push_tokens
+            WHERE user_id = ${user} AND device_id = ${"named"} AND deleted_at IS NULL`
+          expect(rows.map((row) => row.deviceName)).toEqual(["Firefox on Linux"])
+          expect((await store.listByUser(user)).map((row) => row.deviceName))
+            .toEqual(["Firefox on Linux"])
+        },
+      )
 
       await t.step("subscriptions survive an API restart and send stays per user", async () => {
         const { service: before } = await serviceOver(sql)
@@ -264,6 +300,15 @@ Deno.test({
             },
           )
         }
+        await t.step(`${name} holds a 100-character device name and refuses 101`, async () => {
+          const named = (length: number) =>
+            client`
+              INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, device_name)
+              VALUES (${user}, ${`name-${length}`}, ${"https://push.example/name"}, ${KEYS.auth},
+                ${KEYS.p256dh}, ${"n".repeat(length)})`
+          await named(100)
+          await expect(named(101)).rejects.toThrow(/device_name/)
+        })
       }
     } finally {
       try {

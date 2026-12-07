@@ -14,12 +14,14 @@ function memoryStore(rows: PushTokenRecord[] = []): PushTokenStore & { rows: Pus
     rows: live,
     listByUser: (userId) => Promise.resolve(live.filter((row) => row.userId === userId)),
     upsert: (input) => {
-      const row = { id: live.length + 1, ...input, createdAt: NOW, updatedAt: NOW }
+      const row = { id: live.length + 1, ...input, deviceName: ``, createdAt: NOW, updatedAt: NOW }
       live.push(row)
       return Promise.resolve(row)
     },
+    // The real store names the row after the session; every session here is a Firefox on Linux.
     upsertForSession: ({ sessionId: _, ...input }) => {
-      const row = { id: live.length + 1, ...input, createdAt: NOW, updatedAt: NOW }
+      const deviceName = `Firefox on Linux`
+      const row = { id: live.length + 1, ...input, deviceName, createdAt: NOW, updatedAt: NOW }
       live.push(row)
       return Promise.resolve(row)
     },
@@ -50,6 +52,7 @@ function token(userId: number, deviceId: string): PushTokenRecord {
     deviceId,
     endpoint: `https://push.example/${userId}/${deviceId}`,
     ...KEYS,
+    deviceName: ``,
     createdAt: NOW,
     updatedAt: NOW,
   }
@@ -152,6 +155,7 @@ describe("WebPushService subscriptions", () => {
       id: 2,
       userId: 7,
       deviceId: "device-9",
+      deviceName: "Firefox on Linux",
       createdAt: NOW,
       updatedAt: NOW,
     })

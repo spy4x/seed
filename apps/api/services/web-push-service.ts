@@ -44,8 +44,8 @@ function logResult(userId: number, result: PushSendResult): PushSendResult {
 }
 
 function toPublic(token: PushTokenRecord): UserPushTokenPublic {
-  const { id, userId, deviceId, createdAt, updatedAt } = token
-  return { id, userId, deviceId, createdAt, updatedAt }
+  const { id, userId, deviceId, deviceName, createdAt, updatedAt } = token
+  return { id, userId, deviceId, deviceName, createdAt, updatedAt }
 }
 
 /**

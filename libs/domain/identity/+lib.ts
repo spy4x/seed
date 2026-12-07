@@ -372,6 +372,8 @@ export const userPushTokenSchemaBase = type({
   endpoint: `string <= ${PUSH_SUBSCRIPTION_LIMITS.endpoint} = ''`,
   auth: `string <= ${PUSH_SUBSCRIPTION_LIMITS.auth} = ''`,
   p256dh: `string <= ${PUSH_SUBSCRIPTION_LIMITS.p256dh} = ''`,
+  /** "Firefox on Linux", from the session that added the device; '' for "Unknown device". */
+  deviceName: `string <= 100 = ''`,
 })
 export type UserPushTokenBase = typeof userPushTokenSchemaBase.infer
 
@@ -1316,7 +1318,7 @@ export * from "./profile-picture.ts"
 export interface AdminPushDevice {
   /** The row's id: what the operator's remove names. */
   id: number
-  /** The device id's last eight characters, as the person's own profile names the device. */
+  /** "Firefox on Linux", as the person's own profile names the device; '' when unknown. */
   label: string
   /** ISO 8601: when the device was first registered. */
   createdAt: string

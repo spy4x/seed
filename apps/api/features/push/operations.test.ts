@@ -23,6 +23,7 @@ const device = {
   id: 1,
   userId: 7,
   deviceId: "device-1",
+  deviceName: "Firefox on Linux",
   createdAt: new Date(0),
   updatedAt: new Date(0),
 }
