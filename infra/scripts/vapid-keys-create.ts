@@ -10,9 +10,18 @@
  */
 import { generateVapidKeyPair } from "@spy4x/integrations/push"
 
-const OUTPUT_PATH = Deno.args[0] ?? "infra/configs/vapid.json"
+/**
+ * Writes a new VAPID key pair to `path`, readable by its owner only (mode 600), since the private
+ * key lets anyone send pushes as the app. A file already at `path` is replaced and gets that mode
+ * too.
+ */
+export async function writeVapidKeys(path: string): Promise<void> {
+  const { keys } = await generateVapidKeyPair()
+  await Deno.writeTextFile(path, JSON.stringify(keys), { mode: 0o600 })
+}
 
-const { keys } = await generateVapidKeyPair()
-
-await Deno.writeTextFile(OUTPUT_PATH, JSON.stringify(keys))
-console.log(`VAPID keys written to ${OUTPUT_PATH}`)
+if (import.meta.main) {
+  const outputPath = Deno.args[0] ?? `infra/configs/vapid.json`
+  await writeVapidKeys(outputPath)
+  console.log(`VAPID keys written to ${outputPath}`)
+}
