@@ -8,9 +8,11 @@ import {
   ADMIN_AUDIT_NO_FILTER,
   ADMIN_FILE_DOWNLOADED_KIND,
   ADMIN_FILE_OPENED_KIND,
+  PictureState,
   UserRole,
 } from "@domain/identity"
 import { listAdminAudit } from "@server/auth/admin-audit.ts"
+import { setUserPicture } from "@server/auth/profile-pictures.ts"
 import { writeAuditEvent } from "@server/groups/audit.ts"
 import { PostgresGroupActivityRepository } from "@server/groups/postgres-activity-repository.ts"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
@@ -263,6 +265,22 @@ Deno.test(`a group's page carries counts, members, invitations and activity but 
     expect(moved?.details).toEqual({ count: 3 })
     expect(moved?.actor.userId).toBe(admin)
     expect(await adminGroupRows(sql).find(uuidV7())).toBe(null)
+  })
+})
+
+Deno.test(`a group's page shows a member's picture only once it is ready`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId, admin, editor, viewer, onlyHere } = await team(sql)
+    const ready = { id: uuidV7(), contentType: `image/webp` }
+    await sql.begin((tx) => setUserPicture(tx, admin, ready))
+    await sql.begin((tx) => setUserPicture(tx, editor, { ...ready, id: uuidV7() }))
+    await sql.begin((tx) => setUserPicture(tx, viewer, { ...ready, id: uuidV7() }))
+    await sql`UPDATE users SET picture_state = ${PictureState.Ready} WHERE id = ${admin}`
+    await sql`UPDATE users SET picture_state = ${PictureState.Refused} WHERE id = ${viewer}`
+
+    const members = (await adminGroupRows(sql).find(groupId))?.members ?? []
+    const pictureOf = (id: number) => members.find((member) => member.id === id)?.pictureId
+    expect([admin, editor, viewer, onlyHere].map(pictureOf)).toEqual([ready.id, null, null, null])
   })
 })
 

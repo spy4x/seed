@@ -432,7 +432,9 @@ export async function readAdminGroup(
   const members = await sql<MemberRowRaw[]>`
     SELECT
       ${personColumns(sql, `u`, `member`)},
-      u.picture_id, m.role, u.role AS user_role, (u.blocked_at IS NOT NULL) AS blocked,
+      -- A picture still prepared or refused (#464) is not shown: the initials are.
+      CASE WHEN coalesce(u.picture_state, 2) = 2 THEN u.picture_id END AS picture_id,
+      m.role, u.role AS user_role, (u.blocked_at IS NOT NULL) AS blocked,
       m.created_at AS joined_at
     FROM group_members m
     JOIN users u ON u.id = m.user_id
