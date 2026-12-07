@@ -467,6 +467,17 @@ describe("the start-up reads of a page whose socket module is on", () => {
     expect(log[0]).toBe(`full`)
   })
 
+  it("reads without waiting for the deadline when the first socket closes before it opens", async () => {
+    const log: string[] = []
+    const socket = startWarm(log, { firstSyncDeadlineMs: 60_000 })
+    await pause(5)
+
+    socket.drop()
+    await until(() => log.includes(`full`))
+
+    expect(log[0]).toBe(`full`)
+  })
+
   it("pulls for a hint's gap after a warm start", async () => {
     const log: string[] = []
     const socket = startWarm(log)
