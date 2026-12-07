@@ -10,6 +10,9 @@ in one house style, so the blog list and link previews read as one set. Each pos
 Translations share their original's cover: a post with a `translationOf` slug uses the files of
 the slug it translates and has no cover of its own.
 
+The `hono-saas-starter` cover is a hand-drawn placeholder, made without an image model: replace it
+with `deno task blog:cover` once an image-model key is available, and do not copy the approach.
+
 ## The house style
 
 `HOUSE_STYLE` in `blog-cover.ts` is the source; the script sends it before every scene.
@@ -54,6 +57,7 @@ What each cover shows, in one sentence; a post's `coverAlt` takes it.
 | `ctrl-k-command-palette-offline`                   | A blank violet keyboard key glows on a desk beside an unplugged cable, and four paper cards rise from it, showing a moon, a sun, a page and a house. |
 | `deploy-saas-to-one-hetzner-server`                | A single server tower on a small grassy island with a young plant growing from its top, and a path leading to it from a seed packet.                 |
 | `free-saas-boilerplate`                            | Seven young plants in starter pots on a wooden shelf behind an open garden gate.                                                                     |
+| `hono-saas-starter`                                | A violet flame alone in a stone bowl on bare ground, beside a glass greenhouse full of violet plants with the same flame at its centre.              |
 | `install-seed-and-run-it-locally`                  | Four stepping stones leading to a small computer with a potted seedling on top, the last stone glowing.                                              |
 | `makerkit-alternatives`                            | A large violet toolbox standing open with trays full of tools, beside a small closed grey toolbox with a padlock.                                    |
 | `multi-tenant-saas-groups-roles-postgres`          | A greenhouse divided into glass rooms, each with its own plants and its own violet door, with a key hanging beside each door.                        |
