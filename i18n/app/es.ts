@@ -1865,6 +1865,7 @@ export default {
       "Pasaron más de {count} minutos o el código se escribió mal demasiadas veces. No se creó nada.",
   },
   "SignUpCodeScreen.startAgain": "Empezar de nuevo",
+  "SignUpCodeScreen.label": "Usa solo el correo marcado con <label>{label}</label>.",
   "SignedInDevices.failed": "No se pudo cerrar la sesión en ese dispositivo",
   "SignedInDevices.savedTitle": "Copia guardada de tus dispositivos",
   "SignedInDevices.savedBody":

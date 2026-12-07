@@ -1508,6 +1508,7 @@ export default {
     "other": "用时超过了 {count} 分钟，或验证码输错次数过多。没有创建任何账号。",
   },
   "SignUpCodeScreen.startAgain": "重新开始",
+  "SignUpCodeScreen.label": "只使用标记为 <label>{label}</label> 的邮件。",
   "SignedInDevices.failed": "无法让那台设备退出登录",
   "SignedInDevices.savedTitle": "设备列表的本地副本",
   "SignedInDevices.savedBody":

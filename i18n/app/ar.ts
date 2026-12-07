@@ -2012,6 +2012,7 @@ export default {
     "other": "استغرق الأمر أكثر من {count} دقيقة، أو أُدخل الرمز خطأً مرات كثيرة جدًا. لم يُنشأ شيء.",
   },
   "SignUpCodeScreen.startAgain": "البدء من جديد",
+  "SignUpCodeScreen.label": "لا تستخدم إلا الرسالة التي تحمل العلامة <label>{label}</label>.",
   "SignedInDevices.failed": "تعذّر تسجيل خروج ذلك الجهاز",
   "SignedInDevices.savedTitle": "نسخة محفوظة من أجهزتك",
   "SignedInDevices.savedBody":

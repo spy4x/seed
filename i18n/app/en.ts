@@ -1709,6 +1709,7 @@ export default {
       "It took longer than {count} minutes, or the code was entered wrong too many times. Nothing was created.",
   },
   "SignUpCodeScreen.startAgain": "Start again",
+  "SignUpCodeScreen.label": "Use only the email marked <label>{label}</label>.",
   "SignedInDevices.failed": "Could not sign that device out",
   "SignedInDevices.savedTitle": "Saved copy of your devices",
   "SignedInDevices.savedBody":

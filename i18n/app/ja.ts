@@ -1649,6 +1649,7 @@ export default {
     "other": "{count}分以上かかったか、コードの入力ミスが多すぎました。何も作成されていません。",
   },
   "SignUpCodeScreen.startAgain": "最初からやり直す",
+  "SignUpCodeScreen.label": "<label>{label}</label> のマークが付いたメールだけを使ってください。",
   "SignedInDevices.failed": "そのデバイスをログアウトできませんでした",
   "SignedInDevices.savedTitle": "保存されたデバイス一覧",
   "SignedInDevices.savedBody":
