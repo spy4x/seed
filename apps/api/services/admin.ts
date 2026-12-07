@@ -136,8 +136,8 @@ export function createAdmin(
     db: AppDbBase
     pageSize: number
     /**
-     * Spends one of the address's reset links: the budget "Forgot password" spends
-     * (`createAuthRateLimits().resetByAddress`). It throws when its store fails, so no link leaves.
+     * Spends one of the address's reset links: the address's total, which "Forgot password" spends
+     * too (`createAuthRateLimits().resetByAddress`). It throws when its store fails, so no link leaves.
      */
     resetByAddress(email: string): Promise<RateLimitDecision>
     now?: () => Date
