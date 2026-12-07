@@ -182,7 +182,7 @@ Deno.test("a temporary file left by a crash does not bring its mode along", () =
  * A `Run` that answers each command from `answers` by its words, and records what it ran. A
  * command it has no answer for could not start, as when the program is not installed.
  */
-function fakeRun(answers: Record<string, { code: number; stdout?: string }>) {
+function fakeRun(answers: Record<string, { code: number; stdout?: string; stderr?: string }>) {
   const ran: string[] = []
   const run: Run = (command) => {
     const line = command.join(` `)
@@ -216,6 +216,31 @@ Deno.test("an engine that is installed but stopped is told how to start", async 
   expect(docker).toContain(`docker is installed but not running`)
   expect(docker).toContain(`systemctl start docker`)
   expect(await engineProblem(`podman`, fakeRun(stopped).run)).toContain(`podman machine start`)
+})
+
+Deno.test("an account outside the docker group is told to join it, not to start Docker", async () => {
+  const denied = `permission denied while trying to connect to the Docker daemon socket at ` +
+    `unix:///var/run/docker.sock: Get "http://%2Fvar%2Frun%2Fdocker.sock/v1.47/info": ` +
+    `dial unix /var/run/docker.sock: connect: permission denied\n`
+  const docker = await engineProblem(
+    `docker`,
+    fakeRun({ [`docker info`]: { code: 1, stderr: denied } }).run,
+  )
+  expect(docker).toContain(`sudo usermod -aG docker $USER`)
+  expect(docker).toContain(`sign out and back in`)
+  expect(docker).toContain(`deno task init again`)
+  expect(docker).not.toContain(`systemctl start docker`)
+})
+
+Deno.test("a docker that cannot reach its daemon for another reason is told how to start", async () => {
+  const stopped = `Cannot connect to the Docker daemon at unix:///var/run/docker.sock. ` +
+    `Is the docker daemon running?\n`
+  const docker = await engineProblem(
+    `docker`,
+    fakeRun({ [`docker info`]: { code: 1, stderr: stopped } }).run,
+  )
+  expect(docker).toContain(`systemctl start docker`)
+  expect(docker).not.toContain(`usermod`)
 })
 
 Deno.test("a running engine passes the check", async () => {
