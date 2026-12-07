@@ -9,23 +9,40 @@
  *   `Idempotency-Key` header.
  * - `PATCH /groups/:groupId/notes/:noteId` updates `{ title, body, version, tagIds? }`, refused
  *   with `VERSION_CONFLICT` when the note is at another version. Accepts an `Idempotency-Key`.
+ * - `DELETE /groups/:groupId/notes/:noteId?version=<n>` deletes a note at that version, refused
+ *   with `VERSION_CONFLICT` at another one. Accepts an `Idempotency-Key`.
+ * - `POST /groups/:groupId/notes/:noteId/restore` brings a deleted note back. Accepts an
+ *   `Idempotency-Key`.
+ * - `GET /groups/:groupId/notes/search?q=…` searches the group's live notes, under the owner's
+ *   search budget.
+ * - `GET /groups/:groupId/notes/widgets/total|added|series?from=…&to=…&timeZone=…` reads one of the
+ *   group overview's note widgets.
  *
- * The same four, without the group, are its MCP tools (`mcp-tools.ts`).
+ * The first four, without the group, are its MCP tools (`mcp-tools.ts`).
  *
  * @module
  */
 
 import { Hono } from "hono"
 import type { Context } from "hono"
+import { parseBoundedInteger } from "@spy4x/platform/universal/bounded-integer"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import {
+  NoteAddedWidgetQuery,
   NoteCreateCommand,
   noteCreateRequestSchema,
+  NoteDeleteCommand,
   NoteGetQuery,
   NoteListQuery,
+  NoteRestoreCommand,
+  NoteSearchQuery,
+  NoteSeriesWidgetQuery,
+  NoteTotalWidgetQuery,
   NoteUpdateCommand,
   noteUpdateRequestSchema,
   parseNoteRequest,
+  parseNoteSearchRequest,
+  parseNoteWidgetRequest,
 } from "@domain/notes"
 import type { APIContext } from "../../_types.ts"
 import { type MessageConstructor, TokenNeed } from "../../cqrs/token-scope.ts"
@@ -47,9 +64,25 @@ export const NOTE_TOKEN_MESSAGES: ReadonlyMap<MessageConstructor, TokenNeed> = n
 >([
   [NoteListQuery, TokenNeed.READ],
   [NoteGetQuery, TokenNeed.READ],
+  [NoteSearchQuery, TokenNeed.READ],
+  [NoteTotalWidgetQuery, TokenNeed.READ],
+  [NoteAddedWidgetQuery, TokenNeed.READ],
+  [NoteSeriesWidgetQuery, TokenNeed.READ],
   [NoteCreateCommand, TokenNeed.WRITE],
   [NoteUpdateCommand, TokenNeed.WRITE],
+  [NoteDeleteCommand, TokenNeed.WRITE],
+  [NoteRestoreCommand, TokenNeed.WRITE],
 ])
+
+/** The note widget queries, by the last part of their route. */
+const WIDGET_QUERIES = {
+  total: NoteTotalWidgetQuery,
+  added: NoteAddedWidgetQuery,
+  series: NoteSeriesWidgetQuery,
+} as const
+
+/** The largest note version: the database keeps it in a 4-byte integer. */
+const MAX_NOTE_VERSION = 2_147_483_647
 
 /** The notes' token resource, signing list pages with `cursor`. */
 export function createNotesTokenResource(
@@ -70,9 +103,27 @@ export function createNotesTokenResource(
           )
           return c.json(page)
         })
+        // Before `/notes/:noteId`, so that `search` is never read as a note id.
+        .get(`/groups/:groupId/notes/search`, async (c) => {
+          const { q } = parseNoteSearchRequest({ q: c.req.query(`q`) })
+          return c.json(
+            await queryBus.execute(
+              new NoteSearchQuery({ actor: tokenActorOf(c), groupId: groupIdOf(c), q }),
+            ),
+          )
+        })
+        .get(`/groups/:groupId/notes/widgets/:widget{total|added|series}`, async (c) => {
+          const Widget = WIDGET_QUERIES[c.req.param(`widget`) as keyof typeof WIDGET_QUERIES]
+          const request = parseNoteWidgetRequest({
+            groupId: groupIdOf(c),
+            from: c.req.query(`from`),
+            to: c.req.query(`to`),
+            timeZone: c.req.query(`timeZone`),
+          })
+          return c.json(await queryBus.execute(new Widget({ actor: tokenActorOf(c), ...request })))
+        })
         .get(`/groups/:groupId/notes/:noteId`, async (c) => {
-          const noteId = c.req.param(`noteId`)
-          if (!isUuid(noteId)) throw new NoteFeatureError(`INVALID_REQUEST`, `Note id is invalid`)
+          const noteId = noteIdOf(c)
           return c.json(
             await queryBus.execute(
               new NoteGetQuery({ actor: tokenActorOf(c), groupId: groupIdOf(c), id: noteId }),
@@ -93,8 +144,7 @@ export function createNotesTokenResource(
           return c.json({ note: result.note }, result.created ? 201 : 200)
         })
         .patch(`/groups/:groupId/notes/:noteId`, async (c) => {
-          const noteId = c.req.param(`noteId`)
-          if (!isUuid(noteId)) throw new NoteFeatureError(`INVALID_REQUEST`, `Note id is invalid`)
+          const noteId = noteIdOf(c)
           const input = parseNoteRequest(noteUpdateRequestSchema, await readJson(c))
           return c.json(
             await commandBus.execute(
@@ -107,9 +157,53 @@ export function createNotesTokenResource(
               }),
             ),
           )
+        })
+        .delete(`/groups/:groupId/notes/:noteId`, async (c) => {
+          const noteId = noteIdOf(c)
+          const version = parseBoundedInteger(c.req.query(`version`) ?? ``, {
+            fallback: 1,
+            max: MAX_NOTE_VERSION,
+          })
+          if (version === null) {
+            throw new NoteFeatureError(`INVALID_REQUEST`, `Note version is invalid`)
+          }
+          return c.json(
+            await commandBus.execute(
+              new NoteDeleteCommand({
+                actor: tokenActorOf(c),
+                groupId: groupIdOf(c),
+                id: noteId,
+                version,
+                requestId: c.get(`requestId`),
+                idempotencyKey: c.req.header(`idempotency-key`),
+              }),
+            ),
+          )
+        })
+        .post(`/groups/:groupId/notes/:noteId/restore`, async (c) => {
+          const noteId = noteIdOf(c)
+          return c.json(
+            await commandBus.execute(
+              new NoteRestoreCommand({
+                actor: tokenActorOf(c),
+                groupId: groupIdOf(c),
+                id: noteId,
+                requestId: c.get(`requestId`),
+                idempotencyKey: c.req.header(`idempotency-key`),
+              }),
+            ),
+          )
         }),
     mcpTools: (buses) => createNoteMcpTools(buses, cursor),
   }
+}
+
+function noteIdOf(c: Context<TokenApiContext>): string {
+  const noteId = c.req.param(`noteId`)
+  if (!noteId || !isUuid(noteId)) {
+    throw new NoteFeatureError(`INVALID_REQUEST`, `Note id is invalid`)
+  }
+  return noteId
 }
 
 function groupIdOf(c: Context<TokenApiContext>): string {
