@@ -31,7 +31,7 @@ Deno.test("the entry point mounts the token API whatever the notes switch says, 
   expect(await read(`apps/api/features/notes/switch.ts`)).not.toContain(`createTokenApiRoute`)
   // The buses' gate reads the same list the route mounts.
   expect(await read(`apps/api/services/token-api.ts`)).toMatch(
-    /^for \(const \[message, need\] of tokenMessagesOf\(tokenApiResources\)\) tokenMessages\.set\(message, need\)$/m,
+    /^fillTokenMessages\(tokenApiResources\)$/m,
   )
   expect(await read(`apps/api/services/session-gate.ts`)).toMatch(
     /^export const sessionGate = createSessionGate\(\[\], tokenMessages\)$/m,
