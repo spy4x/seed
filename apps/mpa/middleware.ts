@@ -90,7 +90,8 @@ export async function securityHeadersMiddleware(config: MpaConfig) {
  *    newsletter is on, as `newsletter()` says. It is required, so a
  *    caller cannot leave the status out by accident: the website starts through
  *    {@link newsletterPageMiddleware}, whether the notes are on (`config.notes`, missing counts as
- *    on), and where analytics go, if anywhere;
+ *    on), and where analytics go, if anywhere. A browser's `GET` of a page while the newsletter is
+ *    on also gets a fresh form ticket from the API (`State.formTicket`), none when the call fails;
  * 4. answers a form it cannot read with the status `readFormBody` names (413, 408 or 400);
  * 5. answers any other error, the 404 of an unknown address included, with the error page inside
  *    the site's frame (`error-page.tsx`);
