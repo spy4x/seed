@@ -1,6 +1,7 @@
 /**
  * The resources of the personal-token API (`/api/v1`, docs/token-api.md): the one list the route
- * mount (`index.ts`) and the session gate both read, through `services/token-api.ts`. A product
+ * mount (`index.ts`) and the session gate both read: `services/token-api.ts` builds it and fills
+ * the gate with it (`fillTokenMessages`). A product
  * adds its own resource here (docs/token-api.md, "Adding routes for a product").
  *
  * @module
