@@ -7,7 +7,10 @@ then live.
 
 Each group has one subscription, paid by the group's owner. A group without a paid subscription is
 on the Free plan. Stripe owns the money and the subscription. The app keeps only what Stripe's
-webhooks report and never decides a plan on its own.
+webhooks report and never decides a plan on its own. For a subscription event, the webhook reads
+the subscription again from Stripe and stores that answer, not the event's copy: events arrive out
+of order and some never arrive, so only the read is current. A failed read answers 500, and Stripe
+sends the event again.
 
 **You need:**
 
@@ -117,7 +120,7 @@ the admin panel names each subscription's period.
    cannot change once the price has been used.
 
 The period an owner picks only chooses which price the checkout opens. The plan and its period are
-read from the price Stripe reports in the webhook, so a subscription is billed and stored for what
+read from the price Stripe reports for the subscription, so a subscription is billed and stored for what
 Stripe charges. A checkout for a period the plan does not sell is refused with 400
 `PERIOD_NOT_OFFERED`.
 
@@ -171,6 +174,8 @@ With `ENV=dev` and no `BILLING_PROVIDER`, the API runs a provider that calls no 
 - Webhooks are verified exactly as Stripe's are, with the public secret
   `whsec_template_development_only`. The Pro price is `price_fake_pro`, unless `STRIPE_PRICE_PRO`
   is set.
+- A subscription read answers the subscription of the newest webhook seen for it, as Stripe would,
+  and an active Pro one for a subscription no webhook named.
 
 **Never expose such a server to the internet.** Anyone can sign a webhook with that public secret.
 Production refuses the development provider, so the secret cannot sign a real event.
