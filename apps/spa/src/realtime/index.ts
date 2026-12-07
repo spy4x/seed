@@ -240,8 +240,8 @@ export function connectRealtime(
     if (ok) return
     skipHeld = false
     for (const gap of gaps) {
-      // A failed pull does not stop the next gap, as in the transport. These gaps are not marked
-      // synced, so the next reconnect pulls them again.
+      // A failed pull does not stop the next gap, as in the transport. The transport already
+      // recorded a sync when it skipped these gaps; a reconnect pulls every held cursor anyway.
       await Promise.resolve().then(() => pull(gap)).catch(() => {})
     }
   }
