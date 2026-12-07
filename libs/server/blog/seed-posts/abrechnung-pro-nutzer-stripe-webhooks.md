@@ -13,6 +13,7 @@ tldr:
 topic: Im Detail
 intro: "Abrechnung pro Nutzer wirkt wie eine einzige Zahl: Mitglieder mal Preis. Schwierig ist, dass diese Zahl stimmt, während Leute beitreten, Stripe ausfällt und Webhooks doppelt oder in falscher Reihenfolge kommen. So macht es Seed, mit dem echten Code."
 coverAlt: "Eine Reihe violetter Theatersessel, auf jedem eine Topfpflanze, während ein neuer Setzling an einer Schnur in einen weiteren Sessel gesenkt wird."
+relatedFeature: billing
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
 publishAt: 2026-11-05T09:00:00Z

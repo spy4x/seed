@@ -13,6 +13,7 @@ tldr:
 topic: 詳しく
 intro: "チーム向けのSaaSは、どのリクエストでも同じ問いに答えます。この人はこの行に触れてよいのか。Seedが一つのPostgresデータベースでどう答えているかを、実際のコードと、安全性より単純さを選んだ唯一の箇所も含めて紹介します。"
 coverAlt: "ガラスの部屋に仕切られた温室。部屋ごとに植物と紫色の扉があり、扉の横には鍵が掛かっています。"
+relatedFeature: groups
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
 publishAt: 2026-11-06T09:00:00Z

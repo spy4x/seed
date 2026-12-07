@@ -13,6 +13,7 @@ tldr:
 topic: 深入解析
 intro: "每个面向团队的 SaaS，在每个请求上都要回答同一个问题：这个人能不能动这一行？下面用真实代码讲 Seed 如何在一个 Postgres 数据库里回答它，以及它唯一一处用安全换简单的地方。"
 coverAlt: "一座被分成多个玻璃隔间的温室，每间都有自己的植物和一扇紫色的门，每扇门旁都挂着一把钥匙。"
+relatedFeature: groups
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
 publishAt: 2026-11-06T09:00:00Z

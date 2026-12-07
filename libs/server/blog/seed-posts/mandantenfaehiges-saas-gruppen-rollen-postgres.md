@@ -13,6 +13,7 @@ tldr:
 topic: Im Detail
 intro: "Jedes SaaS mit Teams beantwortet bei jeder Anfrage dieselbe Frage: Darf diese Person diese Zeile anfassen? So beantwortet Seed sie in einer einzigen Postgres-Datenbank, mit dem echten Code, und mit der einen Stelle, an der es Sicherheit gegen Einfachheit tauscht."
 coverAlt: "Ein Gewächshaus, unterteilt in gläserne Räume, jeder mit eigenen Pflanzen und eigener violetter Tür, neben jeder Tür hängt ein Schlüssel."
+relatedFeature: groups
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
 publishAt: 2026-11-06T09:00:00Z

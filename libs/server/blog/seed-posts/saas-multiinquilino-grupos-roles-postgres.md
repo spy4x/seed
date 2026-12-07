@@ -13,6 +13,7 @@ tldr:
 topic: A fondo
 intro: "Todo SaaS con equipos responde a la misma pregunta en cada petición: ¿puede esta persona tocar esta fila? Así la responde Seed en una sola base de datos Postgres, con el código real, y con el único punto en que cambia seguridad por sencillez."
 coverAlt: "Un invernadero dividido en salas de cristal, cada una con sus plantas y su puerta violeta, con una llave colgada junto a cada puerta."
+relatedFeature: groups
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
 publishAt: 2026-11-06T09:00:00Z
