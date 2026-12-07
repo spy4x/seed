@@ -451,6 +451,27 @@ describe("the public website", () => {
     }
   })
 
+  it("links each home feature card to its feature page, or to /features where it has none, in the page's language (#675)", async () => {
+    const pages = [["", (await page("/")).html], ["/de", (await page("/de", languageHome)).html]]
+    for (const [prefix, html] of pages) {
+      for (
+        const [id, path] of [
+          ["feature-sign-in", "/features/sign-in"],
+          ["feature-billing", "/features/billing"],
+          ["feature-realtime", "/features/realtime"],
+          ["feature-teams", "/features/groups"],
+          ["feature-website", "/features#website"],
+        ]
+      ) {
+        const start = html.indexOf(`aria-labelledby="${id}"`)
+        const card = html.slice(start, html.indexOf(`role="article"`, start + 1))
+        expect(hrefOf(card.match(/<a\b[^>]*>/)?.[0]), `${prefix} ${id}`).toBe(`${prefix}${path}`)
+      }
+      // The hero's runtime line keeps its anchor: runtimes have no page of their own.
+      expect(html).toContain(`href="${prefix}/features#runtime"`)
+    }
+  })
+
   it("draws the billing card from the plan-only picture, 780×416 at its widest", async () => {
     const { html } = await page("/")
     const start = html.indexOf(`aria-labelledby="feature-billing"`)

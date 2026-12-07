@@ -64,6 +64,34 @@ test("the home page fits a 375 px phone: a long quick-start command wraps inside
   expect(lines).toBeGreaterThan(1)
 })
 
+test("the home page's realtime and groups cards end on one line with no empty band, the realtime loop whole, at 1024, 1280 and 1440 px (#675)", async ({ page }) => {
+  await page.goto("/")
+  for (const width of [1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    const cards = await page.evaluate(() =>
+      [`feature-realtime`, `feature-teams`].map((id) => {
+        const card = document.querySelector(`[aria-labelledby="${id}"]`)!
+        const box = (selector: string) => card.querySelector(selector)!.getBoundingClientRect()
+        const loop = card.querySelector(`[data-e2e="loop-realtime"]`)?.getBoundingClientRect()
+        return {
+          bottom: card.getBoundingClientRect().bottom,
+          // The text column's gap is 16 px; a wider one is an empty band above the link.
+          gap: box(`a`).top - box(`p`).bottom,
+          loop: loop && { bottom: loop.bottom, width: loop.width, height: loop.height },
+        }
+      })
+    )
+    const [realtime, groups] = cards
+    expect(Math.abs(realtime.bottom - groups.bottom), `${width}`).toBeLessThanOrEqual(1)
+    for (const card of cards) expect(card.gap, `${width}`).toBeLessThanOrEqual(17)
+    // The loop fills its card to the bottom border at its own 16:10 (give or take its frame's
+    // border), so neither app window in it is cut.
+    expect(realtime.bottom - realtime.loop!.bottom, `${width}`).toBeLessThanOrEqual(2)
+    expect(Math.abs(realtime.loop!.height - realtime.loop!.width * 10 / 16), `${width}`)
+      .toBeLessThanOrEqual(4)
+  }
+})
+
 test("a keyboard user skips the header: the first Tab shows the skip link and Enter lands on the content", async ({ page }) => {
   await page.goto("/privacy")
 
