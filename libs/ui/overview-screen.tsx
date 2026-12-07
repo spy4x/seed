@@ -491,7 +491,8 @@ export function OverviewRangeRow(props: OverviewRangeRowProps): JSX.Element {
         {periods ? periodLine(t, periods, format) : t.t(`OverviewScreen.rangeTooLong`)}
         {props.viewerTimeZone && props.viewerTimeZone !== props.timeZone && (
           <span data-e2e="overview-zone-note">
-            {` · `}
+            {/* A no-break space keeps the dot on the line before it, never starting a line. */}
+            {`\xa0· `}
             {t.t(`OverviewScreen.zoneNote`, { city: isolate(zoneCity(props.timeZone)) })}
           </span>
         )}
