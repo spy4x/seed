@@ -60,7 +60,9 @@ named `proxy`, which `dev` creates when it is missing.
    deno task proxy:start
    ```
 
-3. Start the stack with `deno task dev`. Under Podman it skips Traefik and prints the hint above.
+3. Start the stack with `deno task dev`. Under Podman it never creates Traefik: when no container
+   named `traefik` exists, it prints `Traefik is not running: start it with deno task proxy:start`
+   and starts the rest of the stack.
 
 ## Choose what runs
 
@@ -73,6 +75,8 @@ example file starts `monitoring,files`.
 | `telemetry`       | Only the shippers, vmagent and Vector, which send to another monitoring server   |
 | `files`           | Garage, the file store ([files](files.md))                                       |
 | `host-monitoring` | node-exporter and cAdvisor. They watch the whole machine, so they are off        |
+| `errors`          | GlitchTip, the error tracker ([error tracking](stack.md#error-tracking))         |
+| `backup`          | A daily restic backup of the database and the files ([backups](backups.md))      |
 | `admin`, `mpa`    | The admin app and the public website ([the three apps](apps.md))                 |
 
 With `telemetry` instead of `monitoring`, set `VM_REMOTE_WRITE_URL` and `VLOGS_URL` to send

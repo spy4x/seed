@@ -3,7 +3,8 @@
 The global agent instructions own Git Flow, review and cleanup; this file adds what is specific
 to this repo. Every doc is listed in [docs/README.md](docs/README.md).
 
-In Seed's own repository, also read `AGENTS.seed.md`. A product deletes that file and this line.
+In Seed's own repository, also read `AGENTS.seed.md`. A product deletes that file, this line and
+the line in `CLAUDE.md` that names it.
 
 ## Commands
 

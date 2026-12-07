@@ -182,6 +182,12 @@ route makes it reachable over HTTP with no new handler.
 The rule behind the table: **every list a person works from is kept on the device; only content is
 queued; anything that changes who can see or do what needs the server's answer first.**
 
+> **Amended on 2026-10-18** by the owner's choice in
+> [Offline sign-out](../offline-sign-out.md#signing-out-deletes-everything): a sign-out the person
+> chooses deletes the queued writes too, after the app asks. Only a session the server ended keeps
+> its person's queue, for their next sign-in (chosen on 2026-11-01). The paragraph below is kept
+> as it was decided.
+
 **What a device keeps after its person leaves.** Signing out on the page deletes every read copy.
 Queued writes stay, as `docs/offline.md` explains: they are text that exists nowhere else, and only
 their owner's next sign-in can send or discard them. Today the read copies are deleted only by a
@@ -246,7 +252,9 @@ Reusable code is written in the libraries first, released, then imported (the ru
 - Every list now costs storage on the device and one more thing to clear at sign-out. More kinds of
   data sit on a device than before (members, tokens, devices, the plan), which is why section 4
   closes the gap of a session that ended while the app was closed. A shared browser still holds
-  one thing after sign-out: the unsent writes of the person who left, by design.
+  one thing after sign-out: the unsent writes of the person who left, by design. (Amended on
+  2026-10-18, as in section 4: only after a session the server ended; a sign-out the person chose
+  deletes them.)
 - The per-command session routes for notes and groups go away once the call route serves them.
 - The call route is a second way in to every operation. It is covered by the same gates, and the
   transport test runs every scenario through it, so the cost is one more adapter to keep thin.
