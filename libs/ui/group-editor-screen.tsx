@@ -200,7 +200,11 @@ export interface GroupEditorScreenProps {
   activity?: ComponentChildren
   /** The pending invitations (`PendingInvitations`), drawn under the members. */
   pendingInvitations?: ComponentChildren
-  /** A product's own group settings, drawn under the General tab's details for every role. */
+  /**
+   * A product's own group settings, drawn under the General tab's details for every role. Seed
+   * places them one section gap below the form and at its width, so a product adds no classes of
+   * its own.
+   */
   settings?: ComponentChildren
   /**
    * The body of the "Transfer ownership" dialog (`GroupTransferForm`), given the function that
@@ -610,12 +614,12 @@ function ExistingGroup(props: GroupEditorScreenProps & { group: GroupRow }): JSX
     label: item.label,
     content: item.id !== tab ? null : item.id === GroupTab.GENERAL
       ? (
-        <>
+        <Stack gap="xl">
           {canRename(group.role)
             ? <GroupForm {...props} />
             : <GroupDetailsText group={group} now={props.now} />}
-          {settings}
-        </>
+          {settings && <div class={FORM_WIDTH} data-e2e="group-product-settings">{settings}</div>}
+        </Stack>
       )
       : item.id === GroupTab.MEMBERS
       ? (
