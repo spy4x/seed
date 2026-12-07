@@ -9,6 +9,7 @@ import { createOnboardingOperations } from "../features/onboarding/operations.ts
 import { createPreferencesOperations } from "../features/preferences/operations.ts"
 import { createWeeklyDigestOperations } from "../features/weekly-digest/operations.ts"
 import { createProfileOperations } from "../features/profile/operations.ts"
+import { createFeedbackOperations } from "../features/feedback/operations.ts"
 import { createPushOperations } from "../features/push/operations.ts"
 import { createPictureOperations } from "../features/profile/picture.ts"
 import { createNotesOperations } from "../features/notes/switch.ts"
@@ -75,6 +76,7 @@ export const operations: Operations<Actor> = operationRateLimits.limit({
     get: (query) => queryBus.execute(query),
     save: (command) => commandBus.execute(command),
   }),
+  ...createFeedbackOperations({ send: (command) => commandBus.execute(command) }),
   ...createPushOperations({
     // A guest needs a sign-in method first, on the socket as over REST.
     register: async (command) => {

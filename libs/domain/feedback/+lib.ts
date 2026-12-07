@@ -75,7 +75,7 @@ export interface FeedbackSendResult {
 
 // #region Errors
 
-export type FeedbackErrorCode = `INVALID_REQUEST` | `FEEDBACK_NOT_FOUND`
+export type FeedbackErrorCode = `INVALID_REQUEST` | `FEEDBACK_NOT_FOUND` | `FEEDBACK_RATE_LIMITED`
 
 /** The fields of the send form, as named in the request. */
 export type FeedbackField = `message` | `rating` | `mayQuote` | `page`

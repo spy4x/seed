@@ -16,6 +16,7 @@ import { AttachmentError } from "@domain/attachments"
 import { NoteError, NoteVersionConflictError } from "@domain/notes"
 import { TagError, TagVersionConflictError } from "@domain/tags"
 import { PlanError, toPlanRefusal } from "@domain/billing"
+import { FeedbackError } from "@domain/feedback"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import { FilesOffError } from "@server/files/files.ts"
 import { actorFromAuth } from "../cqrs/actor.ts"
@@ -99,6 +100,11 @@ export function toRequestError(error: unknown): RealtimeRequestError | null {
   }
   if (error instanceof PictureError) {
     return new RealtimeRequestError(PICTURE_ERROR_CODES[error.code], error.message, {
+      code: error.code,
+    }, { reason: error.code, fields: error.fields })
+  }
+  if (error instanceof FeedbackError) {
+    return new RealtimeRequestError(FEEDBACK_ERROR_CODES[error.code], error.message, {
       code: error.code,
     }, { reason: error.code, fields: error.fields })
   }
@@ -187,6 +193,15 @@ const ATTACHMENT_ERROR_CODES: Record<
   UPLOADS_PENDING: "conflict",
   UPLOAD_BUDGET: "rate_limited",
   UPLOAD_NOT_FOUND: "not_found",
+}
+
+const FEEDBACK_ERROR_CODES: Record<
+  FeedbackError["code"],
+  "bad_request" | "not_found" | "rate_limited"
+> = {
+  INVALID_REQUEST: "bad_request",
+  FEEDBACK_NOT_FOUND: "not_found",
+  FEEDBACK_RATE_LIMITED: "rate_limited",
 }
 
 const PICTURE_ERROR_CODES: Record<
