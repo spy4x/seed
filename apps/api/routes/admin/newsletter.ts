@@ -116,7 +116,8 @@ export interface AdminNewsletterRouteDependencies {
  *
  * Each action writes an audit row on the operator before it acts, so no change goes unrecorded;
  * the row masks the address (`news:j***@e***.com`), because a removal must not keep it. The audit
- * log shows the public demo's admin account none of it (`news:***`, `audit.ts`).
+ * log and a person's page show the public demo's admin account none of it (`news:***`,
+ * `identifierForPublicDemo` in `demo-guard.ts`).
  */
 export function createAdminNewsletterRoutes(
   { limit, newsletter, list, now }: AdminNewsletterRouteDependencies,

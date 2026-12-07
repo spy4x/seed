@@ -92,10 +92,11 @@ The account is shared, so the API keeps visitors from taking it over or reaching
   server's provider live for the demo group's subscription: on a production server with billing
   on, that is a request to Stripe.
 - The newsletter's list and export show it only the subscribers on example domains (RFC 2606),
-  so the real subscribers of seedsaas.com stay hidden. The audit log shows it the newsletter's
-  remove and resend, which only the private administrator below can do, as `news:***`: the
-  subscriber's masked address (`news:j***@e***.com`) stays for the private administrator alone,
-  in the list and in its CSV export (`apps/api/routes/admin/audit.ts`).
+  so the real subscribers of seedsaas.com stay hidden. The newsletter's remove and resend, which
+  only the private administrator below can do, show to it as `news:***` in the audit log, in the
+  log's CSV export and in the audit trail on that administrator's own page. The subscriber's
+  masked address (`news:j***@e***.com`) stays visible to the private administrator alone, in the
+  same three places (`identifierForPublicDemo` in `apps/api/routes/admin/demo-guard.ts`).
 - It cannot act on the owner's private administrator below, and the reverse: the admin panel
   refuses an action on an equal or higher role.
 

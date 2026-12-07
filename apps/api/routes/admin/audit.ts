@@ -4,7 +4,6 @@ import { type } from "arktype"
 import { createKeysetCursorCodec, KeysetCursorError } from "@spy4x/platform/keyset-cursor"
 import { type CsvColumn, toCsvBytes } from "@spy4x/platform/universal/csv"
 import {
-  accountAuditEvent,
   ADMIN_AUDIT_EXPORT_MAX,
   ADMIN_AUDIT_PAGE_SIZE,
   type AdminAuditEntry,
@@ -20,6 +19,7 @@ import type { AdminAuditPageKey } from "@server/auth/admin-audit.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
 import { ADMIN_EXPORT_CROSS_SITE } from "./users.ts"
+import { identifierForPublicDemo } from "./demo-guard.ts"
 import { errorResponse } from "../../services/error-response.ts"
 
 export const ADMIN_AUDIT_BAD_CURSOR =
@@ -108,23 +108,13 @@ export function auditEventName(event: string): string {
     BILLING_EVENT_NAMES.get(parsed.eventType) ?? `account_${parsed.eventType}`
 }
 
-/** The events whose `identifier` names a newsletter subscriber: `news:j***@e***.com`. */
-const SUBSCRIBER_EVENTS = new Set([
-  accountAuditEvent(AuthAuditEventType.NEWSLETTER_SUBSCRIBER_REMOVED),
-  accountAuditEvent(AuthAuditEventType.NEWSLETTER_CONFIRMATION_RESENT),
-])
-
-/**
- * The entries as the public demo's admin account may read them: a subscriber's masked address
- * becomes `***` after the list's name. Only the private admin removes or resends (`demo-guard.ts`),
- * so each such address is a real subscriber's.
- */
+/** The entries as the public demo's admin account may read them ({@link identifierForPublicDemo}). */
 function forPublicDemo(entries: AdminAuditEntry[]): AdminAuditEntry[] {
-  return entries.map((entry) =>
-    SUBSCRIBER_EVENTS.has(entry.event) && entry.identifier
-      ? { ...entry, identifier: entry.identifier.replace(/:.*$/s, `:***`) }
-      : entry
-  )
+  return entries.map((entry) => {
+    const parsed = parseAuditEvent(entry.event)
+    const eventType = parsed?.source === `account` ? parsed.eventType : null
+    return { ...entry, identifier: identifierForPublicDemo(eventType, entry.identifier) }
+  })
 }
 
 /** One row of the file. Every text cell goes through the CSV writer's formula guard. */

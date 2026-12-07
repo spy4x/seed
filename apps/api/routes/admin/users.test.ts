@@ -1,7 +1,15 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { MiddlewareHandler } from "hono"
-import { type AdminUserFilter, type AdminUserRow, type User, UserRole } from "@domain/identity"
+import {
+  type AdminUserDetail,
+  type AdminUserFilter,
+  type AdminUserRow,
+  AuthAuditEventType,
+  DEFAULT_PREFERENCES,
+  type User,
+  UserRole,
+} from "@domain/identity"
 import { UserProfileUpdatedEvent, UserSignedOutEvent } from "@api/cqrs/events.ts"
 import {
   type AdminActInput,
@@ -64,13 +72,15 @@ function buildApp(
     exportError = undefined as Error | undefined,
     pictures = new Map<string, { contentType: string; bytes: Uint8Array }>(),
     profile = undefined as User | undefined,
+    detail = null as AdminUserDetail | null,
+    publicDemo = false,
   } = {},
 ) {
   const calls: unknown[][] = []
   const emitted: (UserSignedOutEvent | UserProfileUpdatedEvent)[] = []
   const admin: AdminService = {
     list: () => Promise.reject(new Error("not used")),
-    detail: () => Promise.resolve(null),
+    detail: () => Promise.resolve(detail),
     act: (_c, actor, id, action, input?: AdminActInput) => (
       calls.push(["act", actor.user.id, id, action, input]),
         Promise.resolve({
@@ -109,6 +119,7 @@ function buildApp(
           Promise.resolve(pictures.get(key.replace(/^pictures\//, ""))?.bytes ?? null),
       }),
     ],
+    isPublicDemoAdmin: () => Promise.resolve(publicDemo),
   })
   return { app: mountRoute("/admin", route, auth), calls, emitted }
 }
@@ -382,5 +393,55 @@ describe("the people actions of the operator area", () => {
       `42,"'=HYPERLINK(""http://x.test"")",'+1,'@evil,viewer,active,2026-10-01T10:00:00.000Z,,`,
     )
     expect(lines[2]).toBe(`42,Ada,'-2,ada@example.com,viewer,active,2026-10-01T10:00:00.000Z,,`)
+  })
+})
+
+describe("one person's page on the public demo", () => {
+  // The private admin's own audit trail holds their newsletter removals and resends, and only they
+  // can take those actions (the demo guard refuses the public account), so each address is real.
+  const audit = (id: number, eventType: AuthAuditEventType, identifier: string) => ({
+    id,
+    eventType,
+    identifier,
+    ip: null,
+    createdAt: "2026-10-15T10:00:00.000Z",
+  })
+  const detail: AdminUserDetail = {
+    user: person,
+    methods: [],
+    sessions: [],
+    groups: [],
+    audits: [
+      audit(3, AuthAuditEventType.NEWSLETTER_SUBSCRIBER_REMOVED, "news:j***@e***.com"),
+      audit(2, AuthAuditEventType.NEWSLETTER_CONFIRMATION_RESENT, "news:m***@e***.org"),
+      audit(1, AuthAuditEventType.NEWSLETTER_SUBSCRIBERS_EXPORTED, "news:12"),
+    ],
+    trialUsedAt: null,
+    preferences: {
+      value: DEFAULT_PREFERENCES,
+      version: 0,
+      updatedAt: null,
+      firstTimeZone: null,
+      firstLocale: null,
+    },
+  }
+
+  async function identifiersOn(publicDemo: boolean) {
+    const { app } = buildApp(administrator(), { detail, publicDemo })
+    const body: AdminUserDetail = await (await send(app, { method: "GET", path: "/admin/users/7" }))
+      .json()
+    return body.audits.map((row) => row.identifier)
+  }
+
+  it("hides the subscriber's address of a removal and a resend from the public admin", async () => {
+    expect(await identifiersOn(true)).toEqual(["news:***", "news:***", "news:12"])
+  })
+
+  it("shows the private admin the masked address as it is stored", async () => {
+    expect(await identifiersOn(false)).toEqual([
+      "news:j***@e***.com",
+      "news:m***@e***.org",
+      "news:12",
+    ])
   })
 })
