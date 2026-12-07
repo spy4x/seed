@@ -2,7 +2,7 @@
 /**
  * `.githooks/pre-push` in a git repository of its own, pushing to a bare remote in a temp folder.
  * A fake `deno` first on PATH records each call and exits with the status the push asks for; its
- * `install` exits with the status of `FAKE_DENO_INSTALL_STATUS`, 0 unless the lockfile is stale.
+ * `install` fails its first `FAKE_DENO_INSTALL_FAILS` calls. A fake `sleep` records its waits.
  */
 import { expect } from "@std/expect"
 
@@ -13,9 +13,17 @@ const FAKE_DENO = `#!/bin/sh
 [ -n "$FAKE_DENO_DEPTH" ] && exit 99
 export FAKE_DENO_DEPTH=1
 printf '%s LANG=%s LC_ALL=%s GIT_DIR=%s\\n' "$*" "$LANG" "$LC_ALL" "$GIT_DIR" >> "$FAKE_DENO_LOG"
-[ "$1" = install ] && exit "$FAKE_DENO_INSTALL_STATUS"
+if [ "$1" = install ]; then
+  [ "$(grep -c '^install' "$FAKE_DENO_LOG")" -le "$FAKE_DENO_INSTALL_FAILS" ] && exit 1
+  exit 0
+fi
 [ -n "$FAKE_DENO_EDIT" ] && echo edited >> "$FAKE_DENO_EDIT"
 exit "$FAKE_DENO_STATUS"
+`
+
+// Records each wait instead of waiting, so a retried install costs the test no time.
+const FAKE_SLEEP = `#!/bin/sh
+echo "$*" >> "$FAKE_SLEEP_LOG"
 `
 
 const FULL_CHECK = `task check LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 GIT_DIR=`
@@ -39,8 +47,12 @@ interface Repo {
   calls(): Promise<string[]>
   /** The fake deno's `install` calls, one line each. */
   installs(): Promise<string[]>
+  /** The fake `sleep`'s waits in seconds, one line each. */
+  sleeps(): Promise<string[]>
   /** Makes the fake `deno install --frozen` fail from now on, as a stale `deno.lock` does. */
   staleLock(): void
+  /** Makes the fake `deno install --frozen` fail its first `times` calls, as a network drop does. */
+  failInstall(times: number): void
   /** The sha the bare remote holds for a branch, or `` when it has none. */
   remoteSha(branch: string): Promise<string>
 }
@@ -51,10 +63,13 @@ async function withRepo(test: (repo: Repo) => Promise<void>) {
   try {
     for (const sub of [`bin`, `hooks`, `work`]) await Deno.mkdir(`${dir}/${sub}`)
     await Deno.writeTextFile(`${dir}/bin/deno`, FAKE_DENO, { mode: 0o755 })
+    await Deno.writeTextFile(`${dir}/bin/sleep`, FAKE_SLEEP, { mode: 0o755 })
     await Deno.copyFile(HOOK, `${dir}/hooks/pre-push`)
     const log = `${dir}/deno.log`
+    const sleepLog = `${dir}/sleep.log`
     await Deno.writeTextFile(log, ``)
-    let installStatus = 0
+    await Deno.writeTextFile(sleepLog, ``)
+    let installFails = 0
 
     const run = async (cwd: string, args: string[], checkStatus = 0, editDuringCheck = ``) => {
       const { code, stdout, stderr } = await new Deno.Command(`git`, {
@@ -73,7 +88,8 @@ async function withRepo(test: (repo: Repo) => Promise<void>) {
           FAKE_DENO_LOG: log,
           FAKE_DENO_STATUS: String(checkStatus),
           FAKE_DENO_EDIT: editDuringCheck,
-          FAKE_DENO_INSTALL_STATUS: String(installStatus),
+          FAKE_DENO_INSTALL_FAILS: String(installFails),
+          FAKE_SLEEP_LOG: sleepLog,
         },
       }).output()
       const decoder = new TextDecoder()
@@ -102,8 +118,12 @@ async function withRepo(test: (repo: Repo) => Promise<void>) {
         run(cwd, args, checkStatus, editDuringCheck),
       calls: async () => (await lines()).filter((line) => !line.startsWith(`install`)),
       installs: async () => (await lines()).filter((line) => line.startsWith(`install`)),
+      sleeps: async () => (await Deno.readTextFile(sleepLog)).split(`\n`).filter(Boolean),
       staleLock: () => {
-        installStatus = 1
+        installFails = 99
+      },
+      failInstall: (times) => {
+        installFails = times
       },
       remoteSha: async (branch) =>
         (await must(`${dir}/remote.git`, [
@@ -166,10 +186,33 @@ Deno.test(`a stale deno.lock refuses the push before the check runs`, () =>
     const push = await repo.git([`push`, `origin`, `feature`], 0)
     expect(push.code).not.toBe(0)
     expect(push.output).toContain(`Push refused: deno install --frozen failed`)
-    expect(push.output).toContain(`deno.lock`)
-    expect(await repo.installs()).toEqual([FROZEN_INSTALL])
+    expect(push.output).toContain(`network or a stale deno.lock`)
+    expect(await repo.installs()).toEqual([FROZEN_INSTALL, FROZEN_INSTALL, FROZEN_INSTALL])
+    expect(await repo.sleeps()).toEqual([`10`, `30`])
     expect(await repo.calls()).toEqual([])
     expect(await repo.remoteSha(`feature`)).toBe(``)
+  }))
+
+Deno.test(`a frozen install that fails once and then succeeds lets the push go on, as CI does`, () =>
+  withRepo(async (repo) => {
+    await change(repo)
+    repo.failInstall(1)
+    const push = await repo.git([`push`, `origin`, `feature`], 0)
+    expect(push.code).toBe(0)
+    expect(await repo.installs()).toEqual([FROZEN_INSTALL, FROZEN_INSTALL])
+    expect(await repo.sleeps()).toEqual([`10`])
+    expect(await repo.calls()).toEqual([FULL_CHECK])
+    expect(await repo.remoteSha(`feature`)).not.toBe(``)
+  }))
+
+Deno.test(`a frozen install that fails twice is tried a third time after 30 more seconds`, () =>
+  withRepo(async (repo) => {
+    await change(repo)
+    repo.failInstall(2)
+    const push = await repo.git([`push`, `origin`, `feature`], 0)
+    expect(push.code).toBe(0)
+    expect(await repo.installs()).toEqual([FROZEN_INSTALL, FROZEN_INSTALL, FROZEN_INSTALL])
+    expect(await repo.sleeps()).toEqual([`10`, `30`])
   }))
 
 Deno.test(`the full check installs with a frozen lockfile first, as CI does`, () =>
@@ -177,6 +220,7 @@ Deno.test(`the full check installs with a frozen lockfile first, as CI does`, ()
     await change(repo)
     await repo.git([`push`, `origin`, `feature`], 0)
     expect(await repo.installs()).toEqual([FROZEN_INSTALL])
+    expect(await repo.sleeps()).toEqual([])
   }))
 
 Deno.test(`a docs-only push runs no install, even with a stale deno.lock`, () =>

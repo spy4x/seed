@@ -224,8 +224,10 @@ export function withEngine(text: string, engine: ContainerProvider): string {
 }
 
 /**
- * The Seed commit a fresh copy came from: Seed's current `main`, which is what a copy made today
- * holds. `note` says why there is none: in Seed itself, without git, or offline.
+ * The Seed commit a fresh copy came from: the newest commit on Seed's `main` whose files (its
+ * tree) equal those of one of the product's root commits. When none matches, as when the product
+ * changed files in its first commit, it is Seed's current `main`. `note` says why there is none:
+ * in Seed itself, without git, or offline.
  */
 export async function seedCommit(run: Run): Promise<{ commit?: string; note?: string }> {
   const origin = await run([`git`, `remote`, `get-url`, `origin`])
@@ -235,15 +237,20 @@ export async function seedCommit(run: Run): Promise<{ commit?: string; note?: st
   if (/github\.com[:/]spy4x\/seed(?:\.git)?\/?$/i.test(origin.stdout.trim())) {
     return { note: `This is a clone of Seed itself, so ${SEED_COMMIT_PATH} is not written.` }
   }
-  const remote = await run([`git`, `ls-remote`, SEED_REPOSITORY, `refs/heads/main`])
-  const commit = /^[0-9a-f]{40}\b/.exec(remote.stdout)?.[0]
-  if (commit === undefined) {
+  const fetched = await run([`git`, `fetch`, `--quiet`, `--no-tags`, SEED_REPOSITORY, `main`])
+  const seed = fetched.success ? await run([`git`, `log`, `--format=%H %T`, `FETCH_HEAD`]) : fetched
+  const commits = seed.success ? seed.stdout.trim().split(`\n`).map((line) => line.split(` `)) : []
+  const main = /^[0-9a-f]{40}$/.test(commits[0]?.[0] ?? ``) ? commits[0][0] : undefined
+  if (main === undefined) {
     return {
       note: `Could not reach ${SEED_REPOSITORY}, so ${SEED_COMMIT_PATH} is not written. ` +
         `Run deno task init again when online.`,
     }
   }
-  return { commit }
+  // The trees of the product's root commits; none in a repository without commits.
+  const roots = await run([`git`, `log`, `--max-parents=0`, `--format=%T`, `HEAD`])
+  const trees = new Set(roots.success ? roots.stdout.trim().split(`\n`) : [])
+  return { commit: commits.find(([, tree]) => trees.has(tree))?.[0] ?? main }
 }
 
 /**
