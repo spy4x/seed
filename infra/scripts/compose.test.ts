@@ -262,6 +262,20 @@ Deno.test("a start that names a service, and any other command, asks the engine 
   }
 });
 
+Deno.test("a deploy with the files profile on starts Garage with the product; one without names no Garage", async () => {
+  // The API's health check fails while Garage is down, so Garage cannot wait for the later stage.
+  const services = { ...JSON.parse(CONFIG).services, garage: {} };
+  const cases = [
+    [JSON.stringify({ services }), "up -d --build db garage migrate api spa"],
+    [CONFIG, "up -d --build db migrate api spa"],
+  ];
+  for (const [config, product] of cases) {
+    const h = host({}, { config, ps: "" });
+    expect(await runCompose(["up", "-d", "--build"], h)).toBe(0);
+    expect(h.ran).toEqual(["proxy network", "build deno-base", product, "up -d --build"]);
+  }
+});
+
 Deno.test("with SPA=false a deploy starts the product without the SPA and keeps the SPA and its source map upload at no container", async () => {
   const base = host({}, { config: CONFIG, ps: "" });
   const h = { ...base, readEnv: () => Promise.resolve({ ...ENV, SPA: "false" }) };

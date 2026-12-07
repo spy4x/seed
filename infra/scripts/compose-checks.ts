@@ -18,12 +18,14 @@
 /**
  * The services that serve requests. `deno task compose up -d` starts these first (Compose adds
  * what they depend on), then the rest, so a monitoring container or a console that cannot start
- * never leaves these stopped. Every service that is not named here is optional; `mpa` and
- * `admin` are started only when their profile is on.
+ * never leaves these stopped. Every service that is not named here is optional; `garage` (the
+ * file store), `mpa` and `admin` are started only when their profile is on. The API's health
+ * check fails while the file store is down, so `garage` starts here, not after.
  */
 export const PRODUCT_SERVICES: readonly string[] = [
   `db`,
   `kv`,
+  `garage`,
   `migrate`,
   `api`,
   `worker`,
