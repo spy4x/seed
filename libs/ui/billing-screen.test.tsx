@@ -229,6 +229,12 @@ describe("GroupBillingPanel", () => {
     )
   })
 
+  it("starts the fine print where the text starts, at every width", async () => {
+    await mount(panel(FREE_OWNER))
+    const classes = find("[data-e2e=billing-fine-print]").className.split(" ")
+    expect(classes.filter((name) => name.endsWith("text-end"))).toEqual([])
+  })
+
   it("greets a new owner under a free plan that allows nothing with the price first and Continue to payment", async () => {
     const app = calls()
     await mount(panel(FREE_OWNER, { ...app.props, plan: FLAT_PRO, plans: PAID_FROM_SIGN_UP }))
