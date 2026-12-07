@@ -116,7 +116,8 @@ Startern. Unter den Bezahl-Kits haben **Supastarter** und **Makerkit** ebenfalls
 - Sie deployen auf Vercel oder Serverless-Funktionen. Seed braucht einen Server, den Sie steuern.
 
 Und die Risiken von Seed, ohne Schönfärberei: Es ist ein junges Projekt mit einem einzigen
-Maintainer, und es läuft heute auf Deno; Node.js und Bun kommen erst noch.
+Maintainer. Die Laufzeit gehört nicht dazu: API, Worker, Migration und Website laufen unverändert
+auf Deno, Node.js und Bun.
 
 ## In zehn Minuten entscheiden
 

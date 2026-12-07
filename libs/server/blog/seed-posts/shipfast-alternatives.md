@@ -100,8 +100,9 @@ offers five payment providers, Stripe and Lemon Squeezy among them.
   an open idea ([#584](https://github.com/spy4x/seed/issues/584)), not a plan.
 - You deploy to Vercel or serverless functions. Seed needs a server you control.
 
-And be honest with yourself about Seed's risks: it is a young project with one maintainer, and it
-runs on Deno today, with Node.js and Bun support still to come.
+And be honest with yourself about Seed's risks: it is a young project with one maintainer.
+The runtime is not one of them: the API, the worker, the migration and the website run unchanged on
+Deno, Node.js and Bun.
 
 ## How to choose in ten minutes
 

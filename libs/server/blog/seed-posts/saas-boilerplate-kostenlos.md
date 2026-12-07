@@ -84,8 +84,8 @@ Gratis-Plan und 14 Tagen Testphase, ein Admin-Panel auf eigener Domain, ein Audi
 Benachrichtigungen in der App, per Web-Push und in Telegram, eine offlinefähige App und neun
 Sprachen, Deutsch eingeschlossen.
 
-Die Grenzen, ehrlich: nur Stripe, die Server laufen auf Deno 2 (Node und Bun sind
-[geplant][runtime], ohne Datum), kein Serverless, und es gibt einen einzigen Maintainer, mich.
+Die Grenzen, ehrlich: nur Stripe, Werkzeuge und Tests brauchen Deno (die Server
+selbst laufen auch auf [Node und Bun][runtime]), kein Serverless, und es gibt einen einzigen Maintainer, mich.
 
 ## Und jetzt?
 
@@ -95,7 +95,7 @@ liegen? Wenn die Antworten „Teams“ und „auf meinem Server“ lauten, teste
 [Vergleich mit bezahlten Kits](/de/compare) und starten mit dem [Repository][seed].
 
 [seed]: https://github.com/spy4x/seed
-[runtime]: https://github.com/spy4x/seed/issues/623
+[runtime]: /blog/seed-laeuft-auf-deno-node-und-bun
 [opensaas]: https://github.com/wasp-lang/open-saas
 [next]: https://github.com/nextjs/saas-starter
 [ix]: https://github.com/ixartz/SaaS-Boilerplate

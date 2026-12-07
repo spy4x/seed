@@ -85,8 +85,8 @@ Stripe par membre avec plan gratuit et 14 jours d'essai, panneau d'administratio
 domaine, notifications dans l'application, par web push et sur Telegram, application qui marche
 hors ligne, et neuf langues, français compris.
 
-Ses limites, franchement : Stripe uniquement, serveurs sous Deno 2 (Node et Bun sont
-[prévus][runtime], sans date), pas de serverless, et un seul mainteneur : moi.
+Ses limites, franchement : Stripe uniquement, outils et tests sous Deno (les serveurs
+tournent aussi sur [Node et Bun][runtime]), pas de serverless, et un seul mainteneur : moi.
 
 ## Par où commencer ?
 
@@ -96,7 +96,7 @@ serveur », essayez la [démo](https://app.seedsaas.com) en français, lisez la
 [comparaison avec les kits payants](/fr/compare) et partez du [dépôt][seed].
 
 [seed]: https://github.com/spy4x/seed
-[runtime]: https://github.com/spy4x/seed/issues/623
+[runtime]: /blog/seed-tourne-sur-deno-node-et-bun
 [opensaas]: https://github.com/wasp-lang/open-saas
 [next]: https://github.com/nextjs/saas-starter
 [ix]: https://github.com/ixartz/SaaS-Boilerplate

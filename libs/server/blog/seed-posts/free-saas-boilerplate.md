@@ -90,8 +90,8 @@ The [live demo](https://app.seedsaas.com) runs it with made-up people.
 What it does not do, honestly:
 
 - **Stripe only.** No Paddle, Lemon Squeezy or Polar yet.
-- **Deno, not Node.** The servers run on Deno 2. Running on Node and Bun too is
-  [planned](https://github.com/spy4x/seed/issues/623), with no date.
+- **Deno for the tooling.** The servers run on Deno, Node or Bun, but the tooling and tests still
+  need Deno ([why](/blog/seed-runs-on-deno-node-and-bun)).
 - **A server, not serverless.** If you want Vercel and functions, pick a Next.js kit above.
 - **One maintainer, built in public.** That's me. Smaller community than a 16,000-star repo.
 

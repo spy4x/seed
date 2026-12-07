@@ -111,8 +111,9 @@ funciones en seis plantillas.
   abierta ([#584](https://github.com/spy4x/seed/issues/584)), no un plan.
 - Despliegas en Vercel o en funciones serverless. Seed necesita un servidor que controles.
 
-Y los riesgos de Seed, sin adornos: es un proyecto joven, con un solo mantenedor, y hoy funciona
-sobre Deno; el soporte de Node.js y Bun todavía no ha llegado.
+Y los riesgos de Seed, sin adornos: es un proyecto joven, con un solo mantenedor. El runtime no es
+uno de ellos: la API, el worker, la migración y el sitio funcionan sin cambios en Deno, Node.js y
+Bun.
 
 ## Cómo decidir en diez minutos
 

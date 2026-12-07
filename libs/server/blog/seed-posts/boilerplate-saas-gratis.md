@@ -80,8 +80,8 @@ y 14 días de prueba, panel de administración en su propio dominio, almacenamie
 notificaciones en la app, por web push y por Telegram, app que funciona sin conexión y nueve
 idiomas, español incluido.
 
-Sus límites, sin rodeos: solo Stripe, servidores en Deno 2 (Node y Bun están
-[en el plan][runtime], sin fecha), nada de serverless, y un único mantenedor, que soy yo.
+Sus límites, sin rodeos: solo Stripe, herramientas y tests en Deno (los servidores
+corren también en [Node y Bun][runtime]), nada de serverless, y un único mantenedor, que soy yo.
 
 ## ¿Por dónde empiezo?
 
@@ -92,7 +92,7 @@ prueba la [demo](https://app.seedsaas.com) en español, mira la
 
 [seed]: https://github.com/spy4x/seed
 [billing]: https://github.com/spy4x/seed/blob/main/docs/billing.md
-[runtime]: https://github.com/spy4x/seed/issues/623
+[runtime]: /blog/seed-funciona-en-deno-node-y-bun
 [opensaas]: https://github.com/wasp-lang/open-saas
 [next]: https://github.com/nextjs/saas-starter
 [ix]: https://github.com/ixartz/SaaS-Boilerplate

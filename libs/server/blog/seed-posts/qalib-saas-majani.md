@@ -80,7 +80,7 @@ Seed مصمَّم لمنتج تدفع الفرق مقابله، على خادم 
 لكل عضو مع خطة مجانية وتجربة 14 يومًا، ولوحة إدارة على نطاق خاص بها، وتخزين ملفات، وإشعارات داخل التطبيق وعبر Web
 Push وTelegram، وتطبيق يفتح دون اتصال.
 
-حدوده بصراحة: Stripe فقط، والخوادم تعمل على Deno 2 (دعم Node وBun [مخطط له][runtime] دون موعد)، ولا يناسب
+حدوده بصراحة: Stripe فقط، والأدوات والاختبارات تحتاج Deno (أما الخوادم فتعمل أيضًا على [Node وBun][runtime])، ولا يناسب
 Serverless، ويصونه شخص واحد، هو أنا.
 
 ## من أين أبدأ؟
@@ -91,7 +91,7 @@ Serverless، ويصونه شخص واحد، هو أنا.
 
 [seed]: https://github.com/spy4x/seed
 [billing]: https://github.com/spy4x/seed/blob/main/docs/billing.md
-[runtime]: https://github.com/spy4x/seed/issues/623
+[runtime]: /blog/seed-yaamal-ala-deno-wa-node-wa-bun
 [opensaas]: https://github.com/wasp-lang/open-saas
 [next]: https://github.com/nextjs/saas-starter
 [ix]: https://github.com/ixartz/SaaS-Boilerplate

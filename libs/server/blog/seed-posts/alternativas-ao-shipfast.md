@@ -111,8 +111,8 @@ pagos, **Supastarter** e **Makerkit** também têm organizações.
   ideia em aberto ([#584](https://github.com/spy4x/seed/issues/584)), não um plano.
 - Faz deploy na Vercel ou em funções serverless. O Seed precisa de um servidor que você controle.
 
-E os riscos do Seed, sem enfeite: é um projeto novo, com um único mantenedor, e hoje roda em Deno;
-o suporte a Node.js e Bun ainda está por vir.
+E os riscos do Seed, sem enfeite: é um projeto novo, com um único mantenedor. O runtime não é um
+deles: a API, o worker, a migração e o site rodam sem mudanças em Deno, Node.js e Bun.
 
 ## Como decidir em dez minutos
 

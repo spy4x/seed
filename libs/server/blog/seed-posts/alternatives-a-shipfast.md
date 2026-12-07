@@ -112,8 +112,9 @@ kits payants, **Supastarter** et **Makerkit** ont aussi des organisations.
   of record est une idée ouverte ([#584](https://github.com/spy4x/seed/issues/584)), pas un plan.
 - Vous déployez sur Vercel ou en fonctions serverless. Seed demande un serveur que vous contrôlez.
 
-Et les risques de Seed, sans fard : c'est un projet jeune, avec un seul mainteneur, qui tourne
-aujourd'hui sur Deno ; Node.js et Bun restent à venir.
+Et les risques de Seed, sans fard : c'est un projet jeune, avec un seul mainteneur. Le
+runtime n'en fait pas partie : l'API, le worker, la migration et le site tournent sans changement
+sur Deno, Node.js et Bun.
 
 ## Choisir en dix minutes
 
