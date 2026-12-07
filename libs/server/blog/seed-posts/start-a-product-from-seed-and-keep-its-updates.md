@@ -42,7 +42,9 @@ touch .seed/skip
 `.seed/commit` holds one commit id: the Seed version your copy matches. `.seed/skip` starts empty
 and lists Seed's paths, one per line, that your product never takes changes for.
 
-In the same pull request, replace `AGENTS.md` with your own (a sync never touches it), and go
+In the same pull request, keep `AGENTS.md` and add your product's own rules to it (a sync never
+touches it). Delete `AGENTS.seed.md`, which holds the rules of Seed's own repository, and the lines
+in `AGENTS.md` and `CLAUDE.md` that name it, then list `AGENTS.seed.md` in `.seed/skip`. And go
 through [what belongs to Seed's own website](/docs/start-a-product): Seed's repository is also
 seedsaas.com, so it carries my prices, my blog posts and a comparison page your product should
 not go live with.
