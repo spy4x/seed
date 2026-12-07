@@ -239,19 +239,23 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
     switches.realtime ? { userId, socket: socketCalls, socketFirstOpen } : { userId },
   )
   // The start-up pull waits for the socket's first handshake outcome, so it reads after the server
-  // adopted the socket and the transport's pulls of held cursors are skipped.
+  // adopted the socket and the transport's pulls of held cursors are skipped. It reports whether
+  // it read, so a failed read runs those pulls instead: the runner stops once the socket opens.
   let startUp = switches.realtime
   const runner = createSyncRunner({
     flush: async () => {
+      let startUpRead = (_ok: boolean) => {}
       if (startUp) {
         startUp = false
-        await waitForFirstSync(options.firstSyncDeadlineMs)
+        startUpRead = await waitForFirstSync(options.firstSyncDeadlineMs)
       }
       const full = opened.full
       opened.full = false
       try {
         await reads.check(full)
+        startUpRead(true)
       } catch (error) {
+        startUpRead(false)
         // The retry must read what this run did not.
         opened.full ||= full
         throw error

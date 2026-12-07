@@ -478,6 +478,103 @@ describe("the start-up reads of a page whose socket module is on", () => {
     expect(log[0]).toBe(`full`)
   })
 
+  it("pulls the held cursors it skipped when the start-up read fails, while the socket stays open", async () => {
+    const log: string[] = []
+    let failFirst = true
+    const reads = {
+      ...readsInto(log),
+      check: (full: boolean) => {
+        log.push(full ? `full` : `check`)
+        if (!failFirst) return Promise.resolve()
+        failFirst = false
+        return Promise.reject(new TypeError(`fetch failed`))
+      },
+    }
+    startModules(7, reads)
+    advanceGroupCursor(`g1`, 5)
+    advanceGroupCursor(`g2`, 3)
+    const socket = FakeWebSocket.opened[0]
+    socket.accept()
+
+    await acknowledge(socket)
+    await until(() => log.length >= 3)
+    await pause(30)
+
+    expect(log).toEqual([`full`, `pull g1 5-5`, `pull g2 3-3`])
+    expect(sessionState.value.wsStatus).toBe(`open`)
+  })
+
+  it("does not pull the skipped held cursors again when the socket reconnected before the start-up read failed", async () => {
+    ;(globalThis as { __REALTIME_BACKOFF__?: unknown }).__REALTIME_BACKOFF__ = {
+      baseMs: 1,
+      maxMs: 1,
+    }
+    try {
+      const log: string[] = []
+      let failStartUp = (_error: Error) => {}
+      let first = true
+      const reads = {
+        ...readsInto(log),
+        check: (full: boolean) => {
+          log.push(full ? `full` : `check`)
+          if (!first) return Promise.resolve()
+          first = false
+          return new Promise<void>((_resolve, reject) => failStartUp = reject)
+        },
+      }
+      startModules(7, reads)
+      advanceGroupCursor(`g1`, 5)
+      advanceGroupCursor(`g2`, 3)
+      const socket = FakeWebSocket.opened[0]
+      socket.accept()
+      await acknowledge(socket)
+      await until(() => log.includes(`full`))
+      await pause(30)
+
+      socket.drop()
+      await until(() => FakeWebSocket.opened.length === 2)
+      FakeWebSocket.opened[1].accept()
+      await until(() => log.filter((read) => read.startsWith(`pull`)).length >= 2)
+      failStartUp(new TypeError(`fetch failed`))
+      await pause(30)
+
+      expect(log.filter((read) => read.startsWith(`pull`))).toEqual([`pull g1 5-5`, `pull g2 3-3`])
+    } finally {
+      delete (globalThis as { __REALTIME_BACKOFF__?: unknown }).__REALTIME_BACKOFF__
+    }
+  })
+
+  it("still skips the held cursors' pulls when an error is reported while the socket stays open", async () => {
+    const log: string[] = []
+    let finishHintPull = () => {}
+    const reads = {
+      ...readsInto(log),
+      pull: (gap?: GapReport) => {
+        readsInto(log).pull(gap)
+        // The hint's pull holds the transport's queue, so its held pulls run after the error.
+        if (gap && gap.since !== gap.received) {
+          return new Promise<void>((resolve) => finishHintPull = resolve)
+        }
+      },
+    }
+    startModules(7, reads)
+    advanceGroupCursor(`g1`, 5)
+    advanceGroupCursor(`g2`, 3)
+    const socket = FakeWebSocket.opened[0]
+    socket.accept()
+    socket.receive({ kind: `change.hint`, groupId: `g1`, sequence: 9 })
+    await until(() => log.includes(`pull g1 5-9`))
+
+    await acknowledge(socket)
+    await until(() => log.includes(`full`))
+    socket.receive({ kind: `no.such.frame` })
+    finishHintPull()
+    await pause(30)
+
+    expect(sessionState.value.wsStatus).toBe(`open`)
+    expect(log).toEqual([`pull g1 5-9`, `full`])
+  })
+
   it("pulls for a hint's gap after a warm start", async () => {
     const log: string[] = []
     const socket = startWarm(log)

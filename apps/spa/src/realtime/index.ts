@@ -141,6 +141,8 @@ interface Connection {
   firstSync: Promise<void> | null
   /** Whether the start-up pull is waiting for {@link Connection.firstSync}. */
   startUpWaiting: boolean
+  /** Hears whether the start-up read succeeded ({@link waitForFirstSync}). */
+  startUpRead: (ok: boolean) => void
   cursors: PersistentCursorStore
   stopStatus: () => void
   stopWatching: () => void
@@ -194,17 +196,22 @@ export function connectRealtime(
   // app's start-up pull waits for that outcome instead ({@link waitForFirstSync}), so it reads
   // after the adoption and those pulls are skipped: one read at start-up, not one per cursor.
   // A hint's gap always has `received > since`; the user's own group is not in the full pull.
+  // The skipped gaps are kept until the start-up read settles (`null` from then on), and pulled if
+  // it failed.
   let skipHeld = false
+  let skipped: GapReport[] | null = []
   const transport = new ClientTransport({
     url: socketUrl(),
     socketFactory: socketFactoryFor(userId),
     codec: versionAwareCodec(createJsonCodec(), checkForNewVersion),
     clock: createSystemClock(),
     cursors,
-    pull: (gap) =>
-      skipHeld && gap?.since === gap?.received && gap?.groupId !== userChangeGroupId(userId)
-        ? undefined
-        : pull(gap),
+    pull: (gap) => {
+      if (!skipHeld || gap?.since !== gap?.received || gap?.groupId === userChangeGroupId(userId)) {
+        return pull(gap)
+      }
+      skipped?.push(gap)
+    },
     gate: sessionGate(userId),
     backoff: testBackoff(),
   })
@@ -223,12 +230,29 @@ export function connectRealtime(
   }
   transport.onHandshakeAcknowledged(() => firstOutcome(true))
   transport.onSyncDegraded(() => firstOutcome(transport.status === TransportStatus.Open))
-  let openedOnce = false
+  /**
+   * The start-up read settled. When it read, the held pulls stay skipped, even those still queued.
+   * When it failed, the skip ends and the gaps it skipped are pulled. Either way none are kept.
+   */
+  const startUpRead = async (ok: boolean) => {
+    const gaps = skipped ?? []
+    skipped = null
+    if (ok) return
+    skipHeld = false
+    for (const gap of gaps) {
+      // A failed pull does not stop the next gap, as in the transport. These gaps are not marked
+      // synced, so the next reconnect pulls them again.
+      await Promise.resolve().then(() => pull(gap)).catch(() => {})
+    }
+  }
   const stopStatus = transport.onStatus((snapshot) => {
     const wsStatus = STATUS_TEXT[snapshot.status]
-    // A later open is a reconnect, whose pulls always run.
-    if (wsStatus !== "open" || openedOnce) skipHeld = false
-    if (wsStatus === "open") openedOnce = true
+    // A socket that is not open ends the skip: the reconnect pulls every held cursor itself. An
+    // error reported while open emits an open status again, which keeps it.
+    if (wsStatus !== "open") {
+      skipHeld = false
+      if (skipped) skipped = []
+    }
     if (wsStatus === "closed") firstOutcome(false)
     if (wsStatus === "open" || wsStatus === "closed") settleFirstOpen()
     if (wsStatus === "open") clearResumeNotice()
@@ -270,6 +294,7 @@ export function connectRealtime(
     firstOpen,
     firstSync,
     startUpWaiting: false,
+    startUpRead: (ok) => void startUpRead(ok),
     cursors,
     stopStatus: () => {
       stopStatus()
@@ -342,15 +367,19 @@ export const FIRST_SYNC_DEADLINE_MS = 2_000
 /**
  * Waits, at most `deadlineMs`, for the first handshake outcome of the socket (see
  * {@link connectRealtime}): the start-up pull calls it before it reads. An outcome that comes
- * while it waits skips the transport's pulls of held cursors, which this read covers.
+ * while it waits skips the transport's pulls of held cursors, which this read covers. Resolves to
+ * the way to report whether that read succeeded: when it failed, the skipped pulls run.
  */
-export async function waitForFirstSync(deadlineMs = FIRST_SYNC_DEADLINE_MS): Promise<void> {
+export async function waitForFirstSync(
+  deadlineMs = FIRST_SYNC_DEADLINE_MS,
+): Promise<(ok: boolean) => void> {
   const connection = current
-  if (!connection?.firstSync) return
+  if (!connection?.firstSync) return () => {}
   connection.startUpWaiting = true
   let timer: ReturnType<typeof setTimeout> | undefined
   const deadline = new Promise<void>((resolve) => timer = setTimeout(resolve, deadlineMs))
   await Promise.race([connection.firstSync, deadline])
   clearTimeout(timer)
   connection.startUpWaiting = false
+  return connection.startUpRead
 }
