@@ -39,6 +39,21 @@ import { insertUser, withSchema } from "./group-team.ts"
 
 const NO_CAP = { maxNotes: null }
 
+/**
+ * The registered aggregates; with `notes` false, without the notes, as `NOTES=false` leaves them.
+ * Expectations derive from the registry, so an aggregate a product adds keeps these tests green.
+ */
+const registered = (notes = true) =>
+  PORTABLE_AGGREGATES.filter((aggregate) => notes || aggregate.kind !== "notes")
+/** What `seed` writes of Seed's own aggregates; one a product adds stays empty. */
+const SEEDED: Record<string, number> = { notes: 3, tags: 2 }
+/** The `[kind, count]` parts an import of `seed`'s group lists, in display order. */
+const seededParts = (notes = true) =>
+  [...registered(notes)].reverse().map(({ kind }): [string, number] => [kind, SEEDED[kind] ?? 0])
+/** The spreadsheet file names of the registered aggregates that have one, in registry order. */
+const spreadsheets = (notes = true) =>
+  registered(notes).filter((aggregate) => aggregate.csv).map(({ kind }) => `${kind}.csv`)
+
 async function seed(sql: postgres.Sql) {
   const groups = new PostgresGroupRepository(sql)
   const notes = new PostgresNoteRepository(sql)
@@ -172,7 +187,7 @@ Deno.test("an export imported by another person gives the same notes and tags un
     const copy = result.group.id
     expect(copy).not.toBe(source.groupId)
     expect(result.group.role).toBe(GroupRole.OWNER)
-    expect(result.parts.map((part) => [part.kind, part.count])).toEqual([["notes", 3], ["tags", 2]])
+    expect(result.parts.map((part) => [part.kind, part.count])).toEqual(seededParts())
     expect(await contents(sql, copy)).toEqual(await contents(sql, source.groupId))
 
     const [group] = await sql<
@@ -217,7 +232,7 @@ Deno.test("an export imported by another person gives the same notes and tags un
       WHERE group_id = ${copy} AND event_kind = 'group.imported'
     `
     expect([...imported]).toEqual([
-      { actorUserId: importer, details: { notes: 3, tags: 2, count: 5 } },
+      { actorUserId: importer, details: { ...Object.fromEntries(seededParts()), count: 5 } },
     ])
     const outbox = await sql`SELECT 1 FROM outbox_events WHERE group_id = ${copy}`
     expect(outbox.length).toBe(1)
@@ -308,7 +323,7 @@ Deno.test("the owner's spreadsheets hold the live notes under headings in the as
   await withSchema(async (sql) => {
     const source = await seed(sql)
     const files = await spreadsheetsAs(sql, source.groupId, source.owner, "ru")
-    expect(Object.keys(files).sort()).toEqual(["README.txt", "notes.csv"])
+    expect(Object.keys(files).sort()).toEqual(["README.txt", ...spreadsheets()].sort())
     expect(files["README.txt"]).toContain("\n- tags\n")
     expect(files["notes.csv"].startsWith("\uFEFF")).toBe(true)
     const parsed = parseCsv(files["notes.csv"])
@@ -376,7 +391,10 @@ Deno.test("a refused file, a file over the plan and a failure halfway write noth
     })
     await attempt(
       () =>
-        new PostgresGroupPorter(sql, [tagPortable, failing]).importGroup(
+        new PostgresGroupPorter(
+          sql,
+          PORTABLE_AGGREGATES.map((aggregate) => aggregate.kind === "notes" ? failing : aggregate),
+        ).importGroup(
           { file, name: null },
           source.owner,
           NO_CAP,
@@ -542,7 +560,7 @@ Deno.test("with the notes off, a group's export file holds its tags and no note,
     for await (const piece of (await porter.exportGroup(groupId, owner)).chunks) text += piece
     const file = JSON.parse(text)
     expect(file.group.name).toBe("Family")
-    expect(Object.keys(file.aggregates)).toEqual(["tags"])
+    expect(Object.keys(file.aggregates)).toEqual(registered(false).map(({ kind }) => kind))
     expect(file.aggregates.tags.map((tag: { id: string }) => tag.id).sort()).toEqual(
       [...tagIds].sort(),
     )
@@ -551,7 +569,7 @@ Deno.test("with the notes off, a group's export file holds its tags and no note,
     const pieces: BlobPart[] = []
     for await (const piece of sheets.chunks) pieces.push(piece as BlobPart)
     const zip = unzipSync(new Uint8Array(await new Blob(pieces).arrayBuffer()))
-    expect(Object.keys(zip)).toEqual(["README.txt"])
+    expect(Object.keys(zip)).toEqual([...spreadsheets(false), "README.txt"])
   })
 })
 
@@ -564,7 +582,7 @@ Deno.test("with the notes off, an import skips a file's notes: it writes the gro
 
     const checked = porter.check(file, NO_CAP)
     expect(checked.name).toBe("Family")
-    expect(checked.parts.map((part) => [part.kind, part.count])).toEqual([["tags", 2]])
+    expect(checked.parts.map((part) => [part.kind, part.count])).toEqual(seededParts(false))
     const importer = await insertUser(sql)
     const result = await porter.importGroup(
       { file, name: null, requestId: "req-import" },
@@ -572,7 +590,7 @@ Deno.test("with the notes off, an import skips a file's notes: it writes the gro
       NO_CAP,
     )
 
-    expect(result.parts.map((part) => [part.kind, part.count])).toEqual([["tags", 2]])
+    expect(result.parts.map((part) => [part.kind, part.count])).toEqual(seededParts(false))
     expect(await counts(sql)).toEqual({
       ...before,
       groups: before.groups + 1,
