@@ -1301,9 +1301,9 @@ export default {
     "Oui. Une sauvegarde restic quotidienne et chiffrée de la base de données, à activer, avec une procédure de restauration écrite.",
   "SiteFooter.checklist": "Checklist de lancement",
   "LaunchChecklist.seoTitle": {
-    "one": "Checklist de lancement SaaS : {count} vérification avant la mise en ligne",
-    "many": "Checklist de lancement SaaS : {count} vérifications avant la mise en ligne",
-    "other": "Checklist de lancement SaaS : {count} vérifications avant la mise en ligne",
+    "one": "Checklist de lancement SaaS : {count} point à vérifier",
+    "many": "Checklist de lancement SaaS : {count} points à vérifier",
+    "other": "Checklist de lancement SaaS : {count} points à vérifier",
   },
   "LaunchChecklist.description": {
     "one":

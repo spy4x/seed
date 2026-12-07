@@ -1272,9 +1272,9 @@ export default {
     "Sí. Una copia de seguridad diaria y cifrada de la base de datos con restic, opcional, y un procedimiento de restauración por escrito.",
   "SiteFooter.checklist": "Checklist de lanzamiento",
   "LaunchChecklist.seoTitle": {
-    "one": "Checklist para lanzar tu SaaS: {count} revisión antes de salir",
-    "many": "Checklist para lanzar tu SaaS: {count} revisiones antes de salir",
-    "other": "Checklist para lanzar tu SaaS: {count} revisiones antes de salir",
+    "one": "Checklist para lanzar tu SaaS: {count} punto a revisar",
+    "many": "Checklist para lanzar tu SaaS: {count} puntos a revisar",
+    "other": "Checklist para lanzar tu SaaS: {count} puntos a revisar",
   },
   "LaunchChecklist.description": {
     "one":
