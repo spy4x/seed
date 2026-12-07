@@ -291,7 +291,7 @@ describe("AuthScreen in the browser", () => {
     expect(root!.querySelector("[data-e2e=demo-notice]")).toBeNull()
   })
 
-  it("says on sign-in and sign-up that the demo is public, wiped nightly and starts with samples", async () => {
+  it("says on sign-in and sign-up that the demo and its admin panel are public, wiped nightly and start with samples", async () => {
     for (const screen of ["sign-in", "sign-up"] as const) {
       for (const guest of [false, true]) {
         await mount(<AuthScreen {...authDefaults} screen={screen} guest={guest} demo />)
