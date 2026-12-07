@@ -102,8 +102,12 @@ A new table that holds a person's data adds a section to the export.
 ## When it fails
 
 The worker needs the file store's settings: `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`,
-`S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. Without them, and without `FILES=false`, it warns at
-start. The export job then fails and is retried, so the request reads as failed after a day.
+`S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`. With the bundled Garage, leave `S3_ENDPOINT` and
+`S3_BUCKET` empty in the env file and keep `S3_REGION=garage`, as
+[Files](files.md#use-the-bundled-garage) says: Compose fills the empty ones with Garage's address
+and bucket, and `deno task init` writes the key and the secret. When one still
+reaches the worker empty, and `FILES=false` is not set, it warns at start. The export job then
+fails and is retried, so the request reads as failed after a day.
 
 ## In the admin panel
 

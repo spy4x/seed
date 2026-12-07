@@ -184,10 +184,11 @@ Keep a copy of the key in a password manager.
 
 ## Mailing list issues
 
-`subscribers:send` runs in the worker container. It takes a list and an issue file:
+`subscribers:send` runs in the worker container. It takes a list and the issue, read from standard
+input when the path is `-`. Run it from the project folder, with the issue file on the host:
 
 ```sh
-deno task subscribers:send news issue.json
+deno task compose exec -T worker deno task subscribers:send news - < issue.json
 ```
 
 The file's format is in [Mail subscriptions](architecture.md#mail-subscriptions).

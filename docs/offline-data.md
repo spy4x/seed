@@ -7,7 +7,8 @@ treats the server as unreachable.
 
 ## The pieces
 
-All of the layer lives in `apps/spa/src/offline/`. The queue, its rules and the read cache come
+Most of the layer lives in `apps/spa/src/offline/`; the table names the few files beside it, in
+`apps/spa/src/`. The queue, its rules and the read cache come
 from the shared library `@spy4x/realtime`.
 
 | Piece                         | What it does                                                                                |
