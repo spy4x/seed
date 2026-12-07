@@ -125,7 +125,7 @@ export default {
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "Esta es la cuenta de administración de la demo. Úsala en el panel de administración, no aquí.",
   "Reason.DEMO_REFUSED":
-    "No disponible en la demo pública: cambiaría el sitio web real o enviaría correos a personas reales.",
+    "No disponible en la demo pública: esta acción va más allá de los datos de ejemplo de la demo.",
   "Reason.FILE_CONTENT": "El contenido de este archivo no coincide con su tipo.",
   "Reason.FILE_MISSING": "No llegó ningún archivo. Elige uno y vuelve a intentarlo.",
   "Reason.FILE_TOO_LARGE": "Este archivo es demasiado grande.",
