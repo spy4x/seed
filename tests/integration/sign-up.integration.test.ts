@@ -584,6 +584,34 @@ Deno.test("a sign-up code issued before the address's total is spent still verif
   })
 })
 
+Deno.test("the owner of a sign-up gets a new code that verifies after four clients spend the address's total (#938)", async () => {
+  await withFixture(async (fixture) => {
+    const app = authApp(fixture.signIn)
+    const owner = browserAt(app, OWNER_IP)
+    await owner.call("POST", "/auth/password/sign-up", {
+      email: "ann@example.com",
+      password: PASSWORD,
+      [HONEYPOT_FIELD_NAME]: "",
+    })
+    const first = await fixture.codeFor("ann@example.com")
+    const { refusal } = await spendAddressTotal(app, "ann@example.com")
+    await fixture.codeFor("ann@example.com")
+    const queuedBefore = await fixture.count("sign_up_code_requests")
+
+    const resent = await owner.call("POST", "/auth/password/sign-up/resend")
+    const queuedAfter = await fixture.count("sign_up_code_requests")
+    const second = await fixture.codeFor("ann@example.com")
+
+    expect(refusal.status).toBe(429)
+    expect(resent.status).toBe(200)
+    expect(queuedAfter).toBe(queuedBefore + 1)
+    expect(second).not.toBe(first)
+    const verified = await owner.call("POST", "/auth/password/sign-up/verify", { code: second })
+    expect(verified.status).toBe(200)
+    expect((await owner.call("GET", "/me")).status).toBe(200)
+  })
+})
+
 Deno.test("four clients spending the address's total and guessing leave the owner's earlier code the one that works", async () => {
   await withFixture(async (fixture) => {
     const app = authApp(fixture.signIn)

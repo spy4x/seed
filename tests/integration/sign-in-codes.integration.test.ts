@@ -105,6 +105,7 @@ const openLimits: AuthRateLimits = {
   resetByAddress: allowed,
   emailCodeByAddress: allowed,
   signUpCode: allowed,
+  signUpResend: allowed,
   signInCode: allowed,
   emailChangeByUser: allowed,
   emailChangeByAddress: allowed,
