@@ -80,7 +80,7 @@ import { createDevicesStore } from "../state/devices.ts"
 import { createSignInMethodsStore } from "../state/sign-in-methods.ts"
 import { filesOn, localReads, notesOn } from "../modules.ts"
 import { groupsStore } from "../state/groups.ts"
-import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { currentPushDevice, hasPushSubscription, pushDeviceId } from "../state/push-device.ts"
 import { preferencesState } from "../state/preferences.ts"
 import { usePreferencesProps } from "./preferences-props.ts"
 
@@ -152,6 +152,8 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const [pushPublicKey, setPushPublicKey] = useState<string | null>(null)
   const [pushError, setPushError] = useState<string | null>(null)
   const [pushBusy, setPushBusy] = useState(false)
+  const [pushDevice, setPushDevice] = useState(currentPushDevice)
+  const [pushSubscribed, setPushSubscribed] = useState(false)
   const [deleteValues, setDeleteValues] = useState(NO_DELETE_VALUES)
   const [deleteErrors, setDeleteErrors] = useState(NO_DELETE_ERRORS)
   const [deleteBusy, setDeleteBusy] = useState(false)
@@ -179,6 +181,10 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   )
   // The wait for the bot stops with the page.
   useEffect(() => () => telegram.closeCode(), [])
+  // Whether this browser still holds its subscription, asked again whenever the list changes.
+  useEffect(() => void hasPushSubscription().then(setPushSubscribed), [
+    profileStore.pushDevices.value,
+  ])
   const groups = groupsStore.groups.value
   const exportPreparing = dataExport.current.value?.status === DataExportStatus.Preparing
 
@@ -513,10 +519,9 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         userVisibleOnly: true,
         applicationServerKey: decodeBase64Url(pushPublicKey),
       })
-      const result = await profileStore.registerPush(
-        uuidV7(),
-        subscriptionToPayload(subscription),
-      )
+      const deviceId = pushDeviceId()
+      setPushDevice(deviceId)
+      const result = await profileStore.registerPush(deviceId, subscriptionToPayload(subscription))
       if (!result.ok) setPushError(result.error || t.t(PROFILE_FAILURES.push))
     } catch (_error) {
       setPushError(t.t(PROFILE_FAILURES.push))
@@ -710,6 +715,8 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
       pending={{ profile: busyProfile, password: busyPassword, totp: totpBusy, push: pushBusy }}
       enrolment={enrolment}
       pushDevices={profileStore.pushDevices.value}
+      currentPushDevice={pushDevice}
+      pushSubscribed={pushSubscribed}
       onSaveProfile={submitProfile}
       onCancelProfile={() => {
         setProfileError(null)

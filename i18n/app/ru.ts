@@ -1633,9 +1633,10 @@ export default {
     "Файл можно запрашивать раз в день. Попробуйте завтра после {time}.",
   "ProfileNotifications.emptyTitle": "Устройств пока нет",
   "ProfileNotifications.emptyText": "Добавьте этот браузер, чтобы получать в нём уведомления.",
-  "ProfileNotifications.device": "Устройство {id}",
+  "ProfileNotifications.unknownDevice": "Неизвестное устройство",
+  "ProfileNotifications.thisDevice": "Это устройство",
   "ProfileNotifications.added": "Добавлено {date}",
-  "ProfileNotifications.remove": "Убрать<hidden> устройство {id}</hidden>",
+  "ProfileNotifications.remove": "Убрать<hidden> {device}, добавлено {date}</hidden>",
   "ProfileNotifications.working": "Секунду…",
   "ProfileNotifications.add": "Добавить это устройство",
   "ProfilePicture.network":
