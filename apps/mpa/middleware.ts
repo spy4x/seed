@@ -1,5 +1,5 @@
 import type { MpaConfig } from "./config.ts"
-import { createApi } from "./api.ts"
+import { type Api, createApi } from "./api.ts"
 import { renderErrorPage } from "./error-page.tsx"
 import { DEFAULT_LANGUAGE, pathLanguage, segmentLanguage } from "./languages.ts"
 import { createNewsletterStatus } from "./newsletter.ts"
@@ -142,6 +142,9 @@ export function pageMiddleware(
       fetch,
     })
     ctx.state.newsletter = newsletter()
+    if (ctx.state.newsletter && isPageView(ctx.req)) {
+      ctx.state.formTicket = await formTicket(ctx.state.api)
+    }
     ctx.state.notes = config.notes !== false
     ctx.state.analytics = config.analytics
     let response: Response
@@ -180,6 +183,18 @@ function remoteAddress(info: ServeInfo): string {
 const READS = [`GET`, `HEAD`]
 
 const NEWSLETTER_PATHS: string[] = Object.values(FORM_ACTIONS)
+
+/** A browser opening a page, the only request whose newsletter forms need a ticket. */
+function isPageView(request: Request): boolean {
+  return request.method === `GET` && (request.headers.get(`accept`) ?? ``).includes(`text/html`)
+}
+
+/** A fresh form ticket from the API, or `undefined` when it gives none: the form then posts none. */
+async function formTicket(api: Api): Promise<string | undefined> {
+  const answer = await api.call(`GET`, `/api/subscribers/ticket`)
+  const ticket = answer.status === 200 && (answer.body as { ticket?: unknown } | null)?.ticket
+  return typeof ticket === `string` ? ticket : undefined
+}
 
 function withPageHeaders(response: Response, pathname: string): Response {
   const headers = new Headers(response.headers)

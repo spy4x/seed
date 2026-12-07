@@ -328,7 +328,12 @@ describe("the subscription pages", () => {
     const app = appWith(fetch)
 
     const response = await app(
-      formPost("/subscribe", { email: "ada@example.com", list: "news", "hp-field": "" }),
+      formPost("/subscribe", {
+        email: "ada@example.com",
+        list: "news",
+        "hp-field": "",
+        ticket: "signed-ticket",
+      }),
       info,
     )
 
@@ -336,7 +341,7 @@ describe("the subscription pages", () => {
       {
         method: "POST",
         url: "/api/subscribers",
-        body: { email: "ada@example.com", list: "news", "hp-field": "" },
+        body: { email: "ada@example.com", list: "news", "hp-field": "", ticket: "signed-ticket" },
       },
     ])
     // A reload of the page the browser lands on is a GET: it asks the API for nothing.
@@ -366,13 +371,57 @@ describe("the subscription pages", () => {
     }])
   })
 
+  it("gives a page a browser opens a fresh ticket from the API in the subscribe form", async () => {
+    const { apiCalls, fetch } = subscribersApi((url) =>
+      url.pathname === "/api/subscribers/ticket"
+        ? Response.json({ ticket: "fresh-ticket" })
+        : Response.json({}, { status: 404 })
+    )
+
+    const response = await appWith(fetch)(
+      new Request(`${config.webAppOrigin}/subscribe`, { headers: { accept: "text/html" } }),
+      info,
+    )
+
+    expect(await response.text()).toMatch(/<input[^>]*name="ticket"[^>]*value="fresh-ticket"/)
+    expect(apiCalls()).toEqual([{ method: "GET", url: "/api/subscribers/ticket", body: null }])
+  })
+
+  it("renders the subscribe form without a ticket when the API gives none", async () => {
+    const { fetch } = subscribersApi(() =>
+      Response.json({ error: { code: "internal", message: "down" } }, { status: 503 })
+    )
+
+    const response = await appWith(fetch)(
+      new Request(`${config.webAppOrigin}/subscribe`, { headers: { accept: "text/html" } }),
+      info,
+    )
+
+    expect(response.status).toBe(200)
+    const page = await response.text()
+    expect(page).toContain(`name="email"`)
+    expect(page).not.toContain(`name="ticket"`)
+  })
+
+  it("asks no ticket for a request that is no page view, or while subscriptions are off", async () => {
+    const { apiCalls, fetch } = subscribersApi(() => Response.json({ ticket: "fresh-ticket" }))
+
+    await appWith(fetch)(new Request(`${config.webAppOrigin}/page`), info)
+    await appWith(fetch, () => false)(
+      new Request(`${config.webAppOrigin}/page`, { headers: { accept: "text/html" } }),
+      info,
+    )
+
+    expect(apiCalls()).toEqual([])
+  })
+
   const refusals: { status: number; code: string; error: string; retryAfter: string | null }[] = [
     { status: 400, code: "bad_request", error: "Enter a valid e-mail address", retryAfter: null },
     { status: 429, code: "rate_limited", error: "Too many requests", retryAfter: "30" },
     { status: 503, code: "internal", error: "Mail subscriptions are off", retryAfter: null },
   ]
   for (const refusal of refusals) {
-    it(`shows a subscription the API refuses with ${refusal.status} as refused: its status, its message and the address still in the form`, async () => {
+    it(`shows a subscription the API refuses with ${refusal.status} as refused: its status, its message, the address and the ticket still in the form`, async () => {
       const { fetch } = subscribersApi(() =>
         Response.json({ error: { code: refusal.code, message: refusal.error } }, {
           status: refusal.status,
@@ -381,7 +430,7 @@ describe("the subscription pages", () => {
       )
 
       const response = await appWith(fetch)(
-        formPost("/subscribe", { email: "ada@example.com", list: "news" }),
+        formPost("/subscribe", { email: "ada@example.com", list: "news", ticket: "posted-ticket" }),
         info,
       )
 
@@ -391,6 +440,7 @@ describe("the subscription pages", () => {
       const page = await response.text()
       expect(page).toContain(refusal.error)
       expect(page).toContain(`value="ada@example.com"`)
+      expect(page).toMatch(/<input[^>]*name="ticket"[^>]*value="posted-ticket"/)
       expect(page).not.toContain("Check your inbox")
     })
   }

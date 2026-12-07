@@ -12,10 +12,15 @@ function field(form: FormData, name: string): string {
   return typeof value === "string" ? value : ""
 }
 
+/** A text field the form may leave out, such as the page's language: dropped when empty. */
+function optional<Name extends string>(form: FormData, name: Name): { [key in Name]?: string } {
+  const value = field(form, name)
+  return value === "" ? {} : { [name]: value } as { [key in Name]?: string }
+}
+
 /** The page's language a form posts, left out when it posts none. */
 function language(form: FormData): { language?: string } {
-  const value = field(form, "language")
-  return value === "" ? {} : { language: value }
+  return optional(form, "language")
 }
 
 /**
@@ -33,12 +38,16 @@ function honeypot(form: FormData): Record<string, string> {
  * posts the API's field names, and the API's schemas validate every value, so no rule lives here.
  */
 export const API_BODIES = {
-  /** The address, its list, the page's language and the honeypot field, which the API checks. */
+  /**
+   * The address, its list, the page's language, and the honeypot field and the form's ticket,
+   * which the API checks.
+   */
   subscribe: (form: FormData) => ({
     email: field(form, "email"),
     list: field(form, "list"),
     ...language(form),
     ...honeypot(form),
+    ...optional(form, "ticket"),
   }),
   /** The list and token a subscription link carries, for its confirm or its unsubscribe. */
   subscriptionToken: (form: FormData) => ({

@@ -103,7 +103,7 @@ export const handler = define.handlers({
             </div>
             <p class="text-lg text-muted text-pretty lg:text-xl">{head.description}</p>
           </header>
-          {empty ? <NoPosts newsletter={offerNewsletter} /> : (
+          {empty ? <NoPosts newsletter={offerNewsletter} ticket={ctx.state.formTicket} /> : (
             <>
               <TopicLinks topics={topicsOf(all)} current={topic} />
               {posts.length === 0
@@ -179,7 +179,9 @@ function TopicLinks(
 }
 
 /** The blog before its first post: what is coming, and the newsletter while it is on. */
-function NoPosts({ newsletter }: { newsletter: boolean }): JSX.Element {
+function NoPosts(
+  { newsletter, ticket }: { newsletter: boolean; ticket?: string },
+): JSX.Element {
   const { t } = useSite()
   return (
     <section
@@ -192,7 +194,7 @@ function NoPosts({ newsletter }: { newsletter: boolean }): JSX.Element {
         ? (
           <>
             <p class="text-muted text-pretty">{t.t(`Blog.emptyNewsletter`)}</p>
-            <NewsletterForm id="blog" />
+            <NewsletterForm id="blog" ticket={ticket} />
           </>
         )
         : <p class="text-muted text-pretty">{t.t(`Blog.emptyLead`)}</p>}
