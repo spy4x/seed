@@ -309,16 +309,14 @@ interface PostRow {
 
 /** "Goes live" with the time for a scheduled post, the first publish date otherwise. */
 function PublishedCell({ post }: { post: AdminBlogPostRow }): JSX.Element {
-  // A phone's row wraps the date with the rest of its line; the table's column keeps it on one.
   const format = useFormat()
   const t = useAdminText()
   if (post.status === `scheduled` && post.publishAt) {
-    return (
-      <span class="text-sm sm:whitespace-nowrap">
-        {t.t(`AdminBlog.goesLive`, { date: format.dateTime(post.publishAt) })}
-      </span>
-    )
+    // A tight column or a phone's row breaks "Goes live" from its date, never the date itself.
+    const date = format.dateTime(post.publishAt).replaceAll(` `, ` `)
+    return <span class="text-sm">{t.t(`AdminBlog.goesLive`, { date })}</span>
   }
+  // A phone's row wraps the date with the rest of its line; the table's column keeps it on one.
   if (post.publishedAt) {
     return <span class="text-sm sm:whitespace-nowrap">{format.date(post.publishedAt)}</span>
   }
