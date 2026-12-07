@@ -1,0 +1,213 @@
+import type { JSX } from "preact"
+import { useEffect, useRef } from "preact/hooks"
+import { IconLightBulb } from "@spy4x/preact-icons"
+import { Badge } from "@spy4x/preact-ui/badge"
+import { Button } from "@spy4x/preact-ui/button"
+import { ErrorState } from "@spy4x/preact-ui/error-state"
+import { When } from "@spy4x/preact-ui/format"
+import { Link } from "@spy4x/preact-ui/link"
+import { Stack } from "@spy4x/preact-ui/layout"
+import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
+import { PageHeader } from "@spy4x/preact-ui/page-header"
+import { Pagination } from "@spy4x/preact-ui/pagination"
+import { SegmentedControl } from "@spy4x/preact-ui/segmented-control"
+import type { AdminFeedbackItem, AdminFeedbackListResponse, FeedbackStatus } from "@domain/feedback"
+import { ADMIN_PATHS } from "./admin-frame.tsx"
+import { ListCard, ListEmpty } from "./notes-screen.tsx"
+import type { Navigate } from "./progressive.tsx"
+import { useAdminText } from "./i18n.ts"
+
+export interface AdminFeedbackScreenProps {
+  /** The list shown: the new items, or the ones marked done. */
+  status: FeedbackStatus
+  /** The page of items, or `null` while it loads or when it failed. */
+  list: AdminFeedbackListResponse | null
+  /** Set when the list could not be read or a mark was refused, or `null`. */
+  error: string | null
+  /** The item being marked, or `null`: its button waits. */
+  marking: string | null
+  onStatus: (status: FeedbackStatus) => void
+  onPage: (page: number) => void
+  /** Marks the item done, or new again when `done` is `false`. */
+  onMark: (item: AdminFeedbackItem, done: boolean) => void
+  onRetry: () => void
+  navigate?: Navigate
+  /** The moment relative times count from; the clock when left out. */
+  now?: number
+}
+
+/**
+ * What people sent with "Send feedback" in the app, newest first: the new items or the ones marked
+ * done. Each item shows the message as written, who sent it with a link to their page, the rating,
+ * whether it may be quoted, the page it came from and when. "Mark done" or "Mark as new" moves the
+ * item to the other list; focus then goes to the next item's button, else the previous one's, else
+ * the count, else the empty state.
+ */
+export function AdminFeedbackScreen(props: AdminFeedbackScreenProps): JSX.Element {
+  const { status, list, navigate } = props
+  const t = useAdminText()
+  const page = useRef<HTMLDivElement>(null)
+  const count = useRef<HTMLHeadingElement>(null)
+  const empty = useRef<HTMLDivElement>(null)
+  // Where focus goes once the list is read again: the index of the item that left, or the count
+  // after a page turn.
+  const focusAt = useRef<number | null>(null)
+  useEffect(() => {
+    if (focusAt.current === null || props.marking !== null || list === null) return
+    const buttons = page.current?.querySelectorAll<HTMLElement>(`[data-e2e=admin-feedback-mark]`)
+    const index = focusAt.current
+    focusAt.current = null
+    const target = buttons?.[index] ?? buttons?.[index - 1] ?? count.current ?? empty.current
+    target?.focus()
+  }, [list, props.marking])
+
+  const pageCount = list ? Math.ceil(list.total / list.pageSize) : 0
+  return (
+    <div ref={page} class="flex flex-col gap-8">
+      <PageHeader
+        title={t.t(`AdminFeedback.title`)}
+        subtitle={t.t(`AdminFeedback.subtitle`)}
+        titleDataE2E="admin-feedback-title"
+      />
+      <Stack>
+        <SegmentedControl
+          options={[
+            { value: `new`, label: t.t(`AdminFeedback.new`) },
+            { value: `done`, label: t.t(`AdminFeedback.done`) },
+          ]}
+          value={status}
+          onChange={props.onStatus}
+          ariaLabel={t.t(`AdminFeedback.show`)}
+          class="self-start"
+        />
+        {props.error && (
+          <div class="flex flex-col items-center gap-3" data-e2e="admin-feedback-error">
+            <ErrorState message={list ? props.error : t.t(`AdminFeedback.listError`)} />
+            {!list && (
+              <Button variant="secondary" onClick={props.onRetry}>
+                {t.t(`AdminFeedback.retry`)}
+              </Button>
+            )}
+          </div>
+        )}
+        {list && list.total > 0 && (
+          <h2
+            ref={count}
+            tabIndex={-1}
+            class="text-sm text-muted"
+            data-e2e="admin-feedback-count"
+          >
+            {t.t(`AdminFeedback.count`, { count: list.total })}
+          </h2>
+        )}
+        {list === null
+          ? !props.error && (
+            <div role="status" aria-label={t.t(`AdminFeedback.loading`)}>
+              <LoadingSkeleton rows={4} />
+            </div>
+          )
+          : list.items.length === 0
+          ? (
+            <div ref={empty} tabIndex={-1} data-e2e="admin-feedback-empty">
+              <ListEmpty
+                icon={<IconLightBulb class="size-8" aria-hidden="true" />}
+                title={t.t(status === `new` ? `AdminFeedback.noneNew` : `AdminFeedback.noneDone`)}
+              />
+            </div>
+          )
+          : (
+            <ListCard dataE2E="admin-feedback-list">
+              {list.items.map((item, index) => (
+                <FeedbackRow
+                  key={item.id}
+                  item={item}
+                  marking={props.marking}
+                  now={props.now}
+                  navigate={navigate}
+                  onMark={() => {
+                    focusAt.current = index
+                    props.onMark(item, item.doneAt === null)
+                  }}
+                />
+              ))}
+            </ListCard>
+          )}
+        {list && pageCount > 1 && (
+          <Pagination
+            page={list.page}
+            pageCount={pageCount}
+            onChange={(next) => {
+              focusAt.current = -1
+              props.onPage(next)
+            }}
+            label={t.t(`AdminFeedback.pages`)}
+            class="self-center"
+          />
+        )}
+      </Stack>
+    </div>
+  )
+}
+
+/** One item: the message, then who, the rating, the consent, the page and when, then its action. */
+function FeedbackRow(
+  { item, marking, now, navigate, onMark }: {
+    item: AdminFeedbackItem
+    marking: string | null
+    now?: number
+    navigate?: Navigate
+    onMark: () => void
+  },
+): JSX.Element {
+  const t = useAdminText()
+  const { sender } = item
+  const done = item.doneAt !== null
+  return (
+    <li class="flex flex-col gap-3 px-4 py-4 sm:px-6" data-e2e="admin-feedback-item">
+      <p
+        class="whitespace-pre-wrap wrap-anywhere"
+        translate={false}
+        dir="auto"
+        data-e2e="admin-feedback-message"
+      >
+        {item.message}
+      </p>
+      <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+        <Link
+          href={ADMIN_PATHS.user(sender.id)}
+          navigate={navigate}
+          class="pc-link font-medium wrap-anywhere"
+          translate={false}
+          data-e2e="admin-feedback-sender"
+        >
+          {sender.name || sender.email || t.t(`AdminFeedback.noName`)}
+        </Link>
+        {sender.name && sender.email && (
+          <span class="wrap-anywhere" translate={false}>{sender.email}</span>
+        )}
+        {item.rating !== null && (
+          <span class="tabular-nums" data-e2e="admin-feedback-rating">
+            {t.t(`AdminFeedback.rating`, { rating: item.rating })}
+          </span>
+        )}
+        {item.mayQuote && (
+          <Badge text={t.t(`AdminFeedback.mayQuote`)} tone="neutral" variant="outline" />
+        )}
+        <code class="wrap-anywhere" translate={false} data-e2e="admin-feedback-page">
+          {item.page}
+        </code>
+        <When at={item.createdAt} now={now} class="whitespace-nowrap" />
+      </div>
+      <Button
+        variant="secondary"
+        class="self-start"
+        disabled={marking !== null && marking !== item.id}
+        busy={marking === item.id}
+        onClick={onMark}
+        data-e2e="admin-feedback-mark"
+      >
+        {t.t(done ? `AdminFeedback.markNew` : `AdminFeedback.markDone`)}
+      </Button>
+    </li>
+  )
+}
