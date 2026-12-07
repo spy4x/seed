@@ -96,8 +96,8 @@ affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without 
 variables, runs them all.
 
 `deno task hooks:install` sets `core.hooksPath`, which git keeps in the config every worktree
-shares, so run it once. Before each push the hook runs `deno install --frozen`, as CI does, and
-then `deno task check` in CI's locale (`en_US.UTF-8`) on the working tree, not on the pushed
+shares, so run it once. Before each push the hook runs `deno install --frozen`, as CI does, trying
+again after 10 and 30 seconds as CI does, and then `deno task check` in CI's locale (`en_US.UTF-8`) on the working tree, not on the pushed
 commit, in a `heavy.sh` slot when the machine has one (above). It refuses the push when either
 fails, so a stale `deno.lock` stops here instead of in CI. A push that changes only internal
 Markdown runs `deno task fmt:check` instead: root `*.md`, any
