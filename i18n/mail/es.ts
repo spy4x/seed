@@ -48,6 +48,8 @@ export default {
     "other": "Solo sirve una vez y caduca en {count} minutos.",
   },
   "EmailCodeMail.ignore": "Si no lo pediste tú, ignora este correo. No cambiará nada.",
+  "EmailCodeMail.label":
+    "Este código es del registro marcado con {label}. Úsalo solo si la página de registro muestra la misma marca.",
   "InvitationMail.subject": "Te invitaron a unirte a «{group}»",
   "InvitationMail.invited":
     "<strong>{who}</strong> te invitó a unirte a «{group}» en {host} con el rol de {role}.",
