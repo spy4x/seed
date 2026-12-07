@@ -25,7 +25,7 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [Run several projects on one server](several-projects.md): products that share one server and
   one Traefik, which services they share and which each keeps.
 - [Publish a release](releases.md): a version tag publishes the images to Docker Hub.
-- [Backups](backups.md): turn on the daily backup, and rehearse it.
+- [Backups](backups.md): turn on the daily backup, and fix it when it is unhealthy.
 - [Restore from a backup](restore.md): bring back the database, the files and the push keys.
 - [Sign in with Google and GitHub](sign-in-providers.md): registering the providers and what a
   person gets.
