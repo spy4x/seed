@@ -307,13 +307,16 @@ interface PostRow {
   post: AdminBlogPostRow
 }
 
+/** U+00A0, written as its code: the character itself looks like a plain space in the source. */
+const NO_BREAK_SPACE = String.fromCharCode(0xa0)
+
 /** "Goes live" with the time for a scheduled post, the first publish date otherwise. */
 function PublishedCell({ post }: { post: AdminBlogPostRow }): JSX.Element {
   const format = useFormat()
   const t = useAdminText()
   if (post.status === `scheduled` && post.publishAt) {
     // A tight column or a phone's row breaks "Goes live" from its date, never the date itself.
-    const date = format.dateTime(post.publishAt).replaceAll(` `, ` `)
+    const date = format.dateTime(post.publishAt).replaceAll(` `, NO_BREAK_SPACE)
     return <span class="text-sm">{t.t(`AdminBlog.goesLive`, { date })}</span>
   }
   // A phone's row wraps the date with the rest of its line; the table's column keeps it on one.
