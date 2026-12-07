@@ -517,14 +517,14 @@ export default {
   "AdminBlogChannels.signInOk": "O login no LinkedIn vale até {date}.",
   "AdminBlogChannels.signInSoon": {
     "one":
-      "O login no LinkedIn expira daqui a {count} dia, em {date}. Renove com <cmd>{command}</cmd>.",
+      "O login no LinkedIn expira daqui a {count} dia, em {date}. Renove com <cmd>{command}</cmd>, cole as linhas que ele mostra no arquivo env do servidor e faça o deploy.",
     "many":
-      "O login no LinkedIn expira daqui a {count} dias, em {date}. Renove com <cmd>{command}</cmd>.",
+      "O login no LinkedIn expira daqui a {count} dias, em {date}. Renove com <cmd>{command}</cmd>, cole as linhas que ele mostra no arquivo env do servidor e faça o deploy.",
     "other":
-      "O login no LinkedIn expira daqui a {count} dias, em {date}. Renove com <cmd>{command}</cmd>.",
+      "O login no LinkedIn expira daqui a {count} dias, em {date}. Renove com <cmd>{command}</cmd>, cole as linhas que ele mostra no arquivo env do servidor e faça o deploy.",
   },
   "AdminBlogChannels.signInExpired":
-    "O login no LinkedIn expirou em {date}. Os posts ficam esperando até você rodar <cmd>{command}</cmd>.",
+    "O login no LinkedIn expirou em {date}. Os posts ficam esperando até você rodar <cmd>{command}</cmd>, colar as linhas que ele mostra no arquivo env do servidor e fazer o deploy.",
   "AdminBlogChannels.loading": "Carregando canais de divulgação",
   "AdminBlogChannels.listError":
     "Não foi possível carregar os canais de divulgação. Tente de novo daqui a pouco.",
@@ -661,8 +661,11 @@ export default {
   "AdminBlogSharing.presetLanguage": "Idioma errado",
   "AdminBlogSharing.presetLater": "Mais tarde",
   "AdminBlogSharing.linkRequired": "Adicione o link.",
-  "AdminBlogSharing.autoHint": "Publica automaticamente quando o post for ao ar.",
+  "AdminBlogSharing.autoIdle":
+    "Nada está na fila para publicar aqui. Publique agora, ou publique você mesmo e marque como publicado.",
+  "AdminBlogSharing.postNow": "Publicar agora",
   "AdminBlogSharing.posting": "Publicando…",
+  "AdminBlogSharing.postingAgain": "Publicando de novo",
   "AdminBlogSharing.autoFailed":
     "Não foi possível publicar: {reason}. Tente de novo ou publique manualmente e marque como publicado.",
   "AdminBlogSharing.autoNoKey":

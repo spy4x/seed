@@ -9,6 +9,7 @@ import {
   BLOG_AUTO_POST_KEY_MISSING,
   BLOG_AUTO_POST_SIGN_IN_EXPIRED,
   BLOG_POST_JOBS,
+  BLOG_PUBLISH_JOB,
   type BlogChannelKind,
   type BlogPostFields,
   type BlogPostJobKind,
@@ -602,5 +603,21 @@ Deno.test(`auto-post: Try again clears the reason and the mark, queues the job a
     await expect(sharing.retryShare(postId, manual, maya)).rejects.toThrow(BlogSharingError)
     await sql`UPDATE blog_post_shares SET status = 'posted' WHERE id = ${shareId}`
     await expect(sharing.retryShare(postId, channelId, maya)).rejects.toThrow(BlogSharingError)
+  })
+})
+
+Deno.test(`auto-post: an automatic channel counts as posting while the post's publish job still waits`, async () => {
+  await withSchema(async (sql) => {
+    const maya = await operator(sql)
+    const telegram = await channel(sql, `telegram`)
+    await channel(sql, `mastodon`, { autoPost: false })
+    await channel(sql, `bluesky`, { archived: true })
+    const postId = await livePost(sql, maya, `waiting`)
+    const sharing = new PostgresSharingRepository(sql)
+
+    expect((await sharing.postSharing(postId))?.posting).toEqual(new Set([telegram]))
+
+    await sql`UPDATE outbox_events SET processed_at = now() WHERE event_kind = ${BLOG_PUBLISH_JOB}`
+    expect((await sharing.postSharing(postId))?.posting).toEqual(new Set())
   })
 })

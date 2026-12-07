@@ -8,6 +8,7 @@ import {
   BLOG_CROSSPOST_JOB,
   BLOG_POST_ENTITY,
   BLOG_POST_JOBS,
+  BLOG_PUBLISH_JOB,
   BLOG_SHARING_AUDIT_KINDS,
   type BlogChannel,
   type BlogChannelFields,
@@ -521,7 +522,11 @@ export class PostgresSharingRepository {
     })
   }
 
-  /** The channels of post `postId` whose automatic post is waiting or running. */
+  /**
+   * The channels of post `postId` whose automatic post is waiting or running. While the post's
+   * `blog.publish` job still waits (it queues the automatic posts once the website shows the
+   * post), every automatic channel counts, so its row says posting rather than offering Post now.
+   */
   private async posting(postId: string, shareIds: readonly string[]): Promise<Set<string>> {
     const rows = await this.sql<{ channelId: string }[]>`
       SELECT share.channel_id FROM blog_post_shares share
@@ -534,6 +539,12 @@ export class PostgresSharingRepository {
       JOIN outbox_events job ON job.aggregate_id = ${postId}
       WHERE channel.kind = 'devto' AND job.aggregate_type = ${JOB_AGGREGATE}
         AND job.processed_at IS NULL AND job.event_kind = ${BLOG_CROSSPOST_JOB}
+      UNION
+      SELECT channel.id FROM blog_channels channel
+      JOIN outbox_events job ON job.aggregate_id = ${postId}
+      WHERE channel.auto_post AND channel.archived_at IS NULL
+        AND job.aggregate_type = ${JOB_AGGREGATE} AND job.processed_at IS NULL
+        AND job.event_kind = ${BLOG_PUBLISH_JOB}
     `
     return new Set(rows.map((row) => row.channelId))
   }

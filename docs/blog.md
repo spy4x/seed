@@ -208,7 +208,14 @@ above it. A Hashnode translation's address ends in `-<language>`.
 
 - **A copy that lands** marks the row posted with its address, the date and "automatic", so
   [Sharing results](#sharing-results) reads its numbers. The checklist shows "Posting…" while the
-  job waits or runs, and reads itself again every 5 seconds until it is done.
+  job waits or runs, and reads itself again every 5 seconds until it is done. Every automatic row
+  also shows "Posting…" while the post's `blog.publish` job still waits for the website to show the
+  post. Its "Mark posted" waits meanwhile.
+- **A row with nothing queued**, such as a channel added or switched to automatic after the post
+  went live, or a row put back to "to do", says so and offers "Post now", which works like "Try
+  again" below. A LinkedIn row whose sign-in has expired shows only that.
+- **The checklist lists automatic rows after the manual ones** in each group, each part by name,
+  so the rows the operator posts by hand come first.
 - **A second copy is avoided, not ruled out.** A posted row is done. Each kind guards against a
   second copy after a run that may have posted, whether it failed unsure, died, or ran past its
   job lease. Mastodon sends the row's id as its idempotency key, so a repeat returns the first

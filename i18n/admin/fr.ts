@@ -522,14 +522,14 @@ export default {
   "AdminBlogChannels.signInOk": "Connexion LinkedIn valide jusqu’au {date}.",
   "AdminBlogChannels.signInSoon": {
     "one":
-      "La connexion LinkedIn expire dans {count} jour, le {date}. Renouvelez-la avec <cmd>{command}</cmd>.",
+      "La connexion LinkedIn expire dans {count} jour, le {date}. Renouvelez-la avec <cmd>{command}</cmd>, collez les lignes affichées dans le fichier env du serveur et déployez.",
     "many":
-      "La connexion LinkedIn expire dans {count} jours, le {date}. Renouvelez-la avec <cmd>{command}</cmd>.",
+      "La connexion LinkedIn expire dans {count} jours, le {date}. Renouvelez-la avec <cmd>{command}</cmd>, collez les lignes affichées dans le fichier env du serveur et déployez.",
     "other":
-      "La connexion LinkedIn expire dans {count} jours, le {date}. Renouvelez-la avec <cmd>{command}</cmd>.",
+      "La connexion LinkedIn expire dans {count} jours, le {date}. Renouvelez-la avec <cmd>{command}</cmd>, collez les lignes affichées dans le fichier env du serveur et déployez.",
   },
   "AdminBlogChannels.signInExpired":
-    "La connexion LinkedIn a expiré le {date}. Les publications restent en attente jusqu’à ce que vous exécutiez <cmd>{command}</cmd>.",
+    "La connexion LinkedIn a expiré le {date}. Les publications restent en attente jusqu’à ce que vous exécutiez <cmd>{command}</cmd>, colliez les lignes affichées dans le fichier env du serveur et déployiez.",
   "AdminBlogChannels.loading": "Chargement des canaux de partage",
   "AdminBlogChannels.listError":
     "Impossible de charger les canaux de partage. Réessayez dans un instant.",
@@ -668,8 +668,11 @@ export default {
   "AdminBlogSharing.presetLanguage": "Mauvaise langue",
   "AdminBlogSharing.presetLater": "Plus tard",
   "AdminBlogSharing.linkRequired": "Ajoutez le lien.",
-  "AdminBlogSharing.autoHint": "Publie automatiquement dès que l’article est en ligne.",
+  "AdminBlogSharing.autoIdle":
+    "Aucune publication n’est prévue ici. Publiez maintenant, ou publiez vous-même puis marquez comme publié.",
+  "AdminBlogSharing.postNow": "Publier maintenant",
   "AdminBlogSharing.posting": "Publication en cours…",
+  "AdminBlogSharing.postingAgain": "Nouvelle publication en cours",
   "AdminBlogSharing.autoFailed":
     "Publication impossible : {reason}. Réessayez, ou publiez-le vous-même et marquez-le comme publié.",
   "AdminBlogSharing.autoNoKey":

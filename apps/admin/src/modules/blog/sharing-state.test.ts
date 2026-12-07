@@ -123,6 +123,26 @@ it(`tries an automatic post again on its own route, then reads the checklist wit
   expect(state.sharing.value.pending).toBeNull()
 })
 
+it(`announces Posting again after a failed post is tried again, and Posting… for a first try`, async () => {
+  let current = sharingOf({ ...posted, status: `todo`, url: null, sharedAt: null })
+  const request = ((_path: string, init?: RequestInit) =>
+    Promise.resolve(
+      init?.method === `POST`
+        ? { ok: true, status: 202, data: { queued: true } }
+        : { ok: true, status: 200, data: current },
+    )) as unknown as AdminFetch
+  const state = createSharingState(request, createToastStore())
+  await state.loadSharing(POST_ID)
+
+  await state.retryPost(CHANNEL_ID)
+  expect(state.sharing.value.announcement).toBe(`Posting again`)
+
+  current = sharingOf({ ...posted, status: `todo`, url: null, sharedAt: null, error: null })
+  await state.loadSharing(POST_ID)
+  await state.retryPost(CHANNEL_ID)
+  expect(state.sharing.value.announcement).toBe(`Posting…`)
+})
+
 it(`shows a refused try on its row`, async () => {
   const request = ((_path: string, init?: RequestInit) =>
     Promise.resolve(

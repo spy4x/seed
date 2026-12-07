@@ -30,6 +30,7 @@ import {
   type BlogShareStatus,
   blogSharingCounts,
   channelPostsAutomatically,
+  linkedinSignInState,
 } from "@domain/blog"
 import { ADMIN_BLOG_PATHS } from "./admin-blog-list.tsx"
 import {
@@ -246,6 +247,8 @@ export function AdminBlogSharingScreen(props: AdminBlogSharingScreenProps): JSX.
   }
 
   const { post, rows } = sharing
+  const automaticRow = (row: AdminBlogShareRow) =>
+    channelPostsAutomatically(row.channel, post.translationOf !== null)
   const counts = blogSharingCounts(rows)
   const toDo = rows.filter((row) => row.state === `todo`)
   const language = languageNameIn(post.language, t.language) ?? post.language
@@ -324,7 +327,9 @@ export function AdminBlogSharingScreen(props: AdminBlogSharingScreenProps): JSX.
           />
         )
         : GROUPS.map((group) => {
+          // Manual rows first, the operator's work; the sort is stable, so each part keeps name order.
           const members = rows.filter((row) => group.states.includes(row.state))
+            .sort((a, b) => Number(automaticRow(a)) - Number(automaticRow(b)))
           if (members.length === 0) return null
           const heading = t.t(group.key, { count: members.length })
           const list = (
@@ -358,7 +363,9 @@ export function AdminBlogSharingScreen(props: AdminBlogSharingScreenProps): JSX.
                 class="flex flex-col gap-3"
                 data-e2e="blog-sharing-group"
               >
-                <summary class="cursor-pointer py-2 font-medium">{heading}</summary>
+                <summary class="cursor-pointer py-2">
+                  <h2 class="inline font-medium">{heading}</h2>
+                </summary>
                 <div class="pt-3">{list}</div>
               </details>
             )
@@ -534,9 +541,7 @@ function ShareRow(
 
       <RowFacts row={row} />
 
-      {(state === `todo` || state === `suggested`) && automatic && (
-        <AutomaticNote row={row} busy={busy} auto={auto} />
-      )}
+      {state === `todo` && automatic && <AutomaticNote row={row} busy={busy} auto={auto} />}
 
       {state === `todo` && (
         <>
@@ -595,7 +600,7 @@ function ShareRow(
           row={row}
           label={t.t(state === `todo` ? `AdminBlogSharing.link` : `AdminBlogSharing.itRan`)}
           pending={pending === channel.id}
-          disabled={busy}
+          disabled={busy || row.posting}
           error={error}
           onPost={(url) => onChange({ channelIds: ids, status: `posted`, url })}
         />
@@ -677,8 +682,10 @@ interface AutoPostContext {
 }
 
 /**
- * What an automatic channel does for a post still to do: posting now, posts by itself, waits for
- * its key or a new LinkedIn sign-in, or failed. Any of the last three offers "Try again".
+ * What an automatic channel does for a live post's row still to do: posting now (its job waits or
+ * runs), failed or waiting for its key or a new LinkedIn sign-in ("Try again", the row's emphasised
+ * action), or nothing queued at all ("Post now"), as for a channel added or switched to automatic
+ * after the post went live. An idle LinkedIn row whose sign-in has expired shows only that.
  */
 function AutomaticNote(
   { row, busy, auto }: { row: AdminBlogShareRow; busy: boolean; auto: AutoPostContext },
@@ -689,6 +696,8 @@ function AutomaticNote(
   const linkedin = channel.kind === `linkedin` && (
     <LinkedinSignIn expiresAt={auto.linkedinExpiresAt} now={auto.now} />
   )
+  const expired = channel.kind === `linkedin` &&
+    linkedinSignInState(auto.linkedinExpiresAt, auto.now).state === `expired`
   if (row.posting) {
     return (
       <div
@@ -701,32 +710,33 @@ function AutomaticNote(
       </div>
     )
   }
-  if (error === null) {
-    return (
-      <div class="flex flex-col gap-1">
-        <p class="text-sm text-muted">{t.t(`AdminBlogSharing.autoHint`)}</p>
-        {linkedin}
-      </div>
-    )
-  }
+  if (error === null && expired) return <div class="flex flex-col gap-1">{linkedin}</div>
   return (
     <div class="flex flex-col items-start gap-2">
-      <AutoPostProblem
-        kind={channel.kind}
-        error={error}
-        keyText="AdminBlogSharing.autoNoKey"
-        failedText="AdminBlogSharing.autoFailed"
-        dataE2E="blog-share"
-      />
+      {error === null
+        ? (
+          <p class="text-sm text-muted" data-e2e="blog-share-auto-idle">
+            {t.t(`AdminBlogSharing.autoIdle`)}
+          </p>
+        )
+        : (
+          <AutoPostProblem
+            kind={channel.kind}
+            error={error}
+            keyText="AdminBlogSharing.autoNoKey"
+            failedText="AdminBlogSharing.autoFailed"
+            dataE2E="blog-share"
+          />
+        )}
       {linkedin}
       <Button
-        variant="secondary"
+        variant={error === null ? `secondary` : `primary`}
         class="min-h-11 w-full sm:min-h-9 sm:w-auto"
         disabled={busy}
         data-e2e="blog-share-retry"
         onClick={() => auto.onRetry(channel.id)}
       >
-        {t.t(`AdminBlogSharing.retry`)}
+        {t.t(error === null ? `AdminBlogSharing.postNow` : `AdminBlogSharing.retry`)}
       </Button>
     </div>
   )
