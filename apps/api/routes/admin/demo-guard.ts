@@ -50,7 +50,8 @@ export function isRefusedInDemo(method: string, path: string): boolean {
 
 /**
  * Marks a request of the public demo's admin account (`publicDemoAdmin`), which the newsletter
- * reads to show only the fake subscribers, and refuses it every action {@link isRefusedInDemo}
+ * reads to show only the fake subscribers and the audit log to hide subscribers' addresses, and
+ * refuses it every action {@link isRefusedInDemo}
  * names with 403. Mount it behind the area's role check, which sets `auth`.
  */
 export function createDemoGuard(
