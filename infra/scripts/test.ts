@@ -177,7 +177,7 @@ export const GROUPS: TestGroup[] = [
   },
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-env`, `--allow-run=deno`],
-    paths: [`tests/db-reset-main.test.ts`],
+    paths: [`tests/db-reset-main.test.ts`, `tests/worker-demo-admins.test.ts`],
   },
   {
     flags: [`--allow-read=apps/spa,docs/offline.md`],
