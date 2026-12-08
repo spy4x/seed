@@ -10,7 +10,7 @@ tldr:
   - "Every write reads the role again inside its own transaction, under a lock, so a member removed a moment earlier cannot slip one last write in."
   - "There is no row-level security. A stranger gets 404, never 403, and tests check that one group never sees another's data."
 topic: Deep dive
-intro: "Every SaaS with teams has to answer the same question on every request: is this person allowed to touch this row? Here is how Seed answers it in one Postgres database, with the real code, and the one place it trades safety for simplicity."
+intro: "Every SaaS with teams has to answer the same question on every request: is this person allowed to touch this row? Seed answers it in one Postgres database with groups, roles and a check in code, and trades safety for simplicity in one place only."
 relatedFeature: groups
 cover: covers/multi-tenant-saas-groups-roles-postgres.webp
 coverAlt: "A greenhouse divided into glass rooms, each with its own plants and its own violet door, with a key hanging beside each door."
@@ -20,14 +20,13 @@ publishAt: 2026-11-06T09:00:00Z
 newsletter: true
 ---
 
-How do you build a multi-tenant SaaS on Postgres so that one team never sees another's data? In
-Seed, the tenant is a **group**. Every row that belongs to a tenant carries a `group_id`, a person's
-access is one row in `group_members` with a role, and every request checks that role in code before
-it reads or writes. Writes check it twice: once in the handler, and again inside the write's own
-transaction, under a lock. One shared database, one schema, no row-level security.
+A multi-tenant SaaS can keep each team's data apart in one shared Postgres database and one schema,
+without row-level security. Seed does it by checking a role in code on every request. The tenant is
+a **group**: every row that belongs to a tenant carries a `group_id`, and a person's access is one
+row in `group_members` with a role. Writes check the role twice: once in the handler, and again
+inside the write's own transaction, under a lock.
 
-This post is for developers building a team product who want to see a whole, working answer
-rather than a diagram. All of it is in [Seed's code](https://github.com/spy4x/seed), MIT-licensed,
+All of it is in [Seed's code](https://github.com/spy4x/seed), MIT-licensed,
 and the excerpts below are the real lines, a little trimmed.
 
 ## What is a tenant in Seed?

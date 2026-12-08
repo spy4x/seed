@@ -11,7 +11,7 @@ tldr:
   - "Cada escrita relê o papel dentro da própria transação, com trava, então alguém removido um instante antes não consegue passar uma última escrita."
   - "Não há row-level security. Um estranho recebe 404, nunca 403, e testes conferem que um grupo nunca vê os dados de outro."
 topic: Em detalhe
-intro: "Todo SaaS com equipes responde à mesma pergunta em cada requisição: essa pessoa pode mexer nessa linha? Veja como o Seed responde isso em um único banco Postgres, com o código real, e o único ponto em que troca segurança por simplicidade."
+intro: "Todo SaaS com equipes responde à mesma pergunta em cada requisição: essa pessoa pode mexer nessa linha? O Seed responde em um único banco Postgres, com grupos, papéis e uma checagem no código, e só em um ponto troca segurança por simplicidade."
 coverAlt: "Uma estufa dividida em salas de vidro, cada uma com suas plantas e sua porta roxa, com uma chave pendurada ao lado de cada porta."
 relatedFeature: groups
 author: Anton Shubin
@@ -20,15 +20,13 @@ publishAt: 2026-11-06T09:00:00Z
 newsletter: true
 ---
 
-Como construir um SaaS multi-inquilino (multi-tenant) no Postgres para que uma equipe nunca veja os
-dados de outra? No Seed, o inquilino é um **grupo**. Cada linha que pertence a um inquilino tem um
-`group_id`, o acesso de uma pessoa é uma linha em `group_members` com um papel, e cada requisição
-checa esse papel no código antes de ler ou escrever. Escritas checam duas vezes: no handler e de
-novo dentro da própria transação, com uma trava. Um banco compartilhado, um schema, sem row-level
-security.
+Um SaaS multi-inquilino (multi-tenant) pode separar os dados de cada equipe em um único banco
+Postgres compartilhado e um único schema, sem row-level security. O Seed faz isso checando um papel
+no código em cada requisição. O inquilino é um **grupo**. Cada linha que pertence a um inquilino tem
+um `group_id`, e o acesso de uma pessoa é uma linha em `group_members` com um papel. Escritas checam
+o papel duas vezes: no handler e de novo dentro da própria transação, com uma trava.
 
-Este texto é para quem está construindo um produto para equipes e quer ver uma resposta completa e
-funcionando, não um diagrama. Está tudo no [código do Seed](https://github.com/spy4x/seed), sob
+Está tudo no [código do Seed](https://github.com/spy4x/seed), sob
 licença MIT, e os trechos são as linhas reais, um pouco enxugadas.
 
 ## O que é um inquilino no Seed?

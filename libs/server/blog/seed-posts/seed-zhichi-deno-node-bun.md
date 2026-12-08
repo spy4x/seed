@@ -11,7 +11,7 @@ tldr:
   - 公开网站从 Fresh 换成了一个小巧的层，路由、页面和 island 都和原来一样，每个页面加载的 JavaScript 都更少了。
   - 任务和测试仍然跑在 Deno 上；npm 或 Bun 会帮你装好 Deno。
 topic: 更新日志
-intro: "Seed 不再绑定单一运行时。它的服务器无需改代码就能在 Deno、Node 和 Bun 上启动，用哪个由 env 文件里的一行决定。下面说明这对新产品意味着什么，以及已经在运行的产品需要做什么。"
+intro: "Seed 不再绑定单一运行时。它的服务器无需改代码就能在 Deno、Node 和 Bun 上启动，用哪个由 env 文件里的一行决定。不写这一行的产品继续用 Deno。"
 coverAlt: "山丘顶上一盆紫色的嫩芽，三条小路通向它：一条是踏脚石，一条是木板，一条是碎石。"
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -24,8 +24,8 @@ newsletter: true
 网站在三种运行时上各启动一遍。产品服务器用哪个运行时，由 env 文件里的一行决定；不写这一行，就
 全部保持在 Deno 上。
 
-这篇文章写给两类读者：一类正在挑选 SaaS 脚手架，不想把产品押在单一运行时上；另一类已经在用
-Seed 做产品，下一次同步就会拿到这项改动。每一节回答一件你可能要做的事。迁移本身的经过，包括踩过
+这件事关系到两类人：一类正在挑选 SaaS 脚手架，不想把产品押在单一运行时上；另一类已经在用
+Seed 做产品，下一次同步就会拿到这项改动。迁移本身的经过，包括踩过
 的坑，写在[我的博客](https://antonshubin.com/blog/migrate-from-deno-to-node-and-bun)上（英文）。
 
 ## 怎样在我用的运行时上新建产品？

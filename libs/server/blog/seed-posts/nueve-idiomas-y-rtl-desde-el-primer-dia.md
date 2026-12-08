@@ -11,7 +11,7 @@ tldr:
   - El idioma es un ajuste de cada persona, guardado en el servidor, y no va atado al formato de fecha, la zona horaria ni el reloj.
   - Añadir un décimo idioma es una entrada en una lista, un archivo por catálogo y unas pocas líneas de carga.
 topic: A fondo
-intro: "Seed habla nueve idiomas desde el primer commit, árabe de derecha a izquierda incluido. Este artículo muestra cómo los catálogos se mantienen completos y las pruebas que frenan una traducción que falta antes de publicarse."
+intro: "Seed habla nueve idiomas desde el primer commit, árabe de derecha a izquierda incluido. Los catálogos se mantienen completos porque las pruebas frenan una traducción que falta antes de publicarse."
 coverAlt: "Un globo terráqueo violeta rodeado de bocadillos vacíos, con flechas que giran a su alrededor en ambos sentidos."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -19,15 +19,11 @@ publishAt: 2026-11-02T20:00:00Z
 newsletter: false
 ---
 
-¿Cómo internacionalizas un SaaS, con árabe de derecha a izquierda incluido, sin tener que
-reescribirlo después? Empezando desde la primera pantalla y dejando que las pruebas vigilen. Seed
-sale en nueve idiomas: español, inglés, ruso, alemán, portugués de Brasil, árabe, francés, japonés
-y chino simplificado. Eso vale para la app, el panel de administración, la web y los correos. En
-árabe, todo el diseño se da la vuelta.
-
-Esto es para fundadores y desarrolladores que saben que «ya lo traduciremos» significa «no lo
-traduciremos nunca». Te enseño dónde viven los textos, qué atrapan las pruebas y cuánto cuesta de
-verdad el RTL.
+Para internacionalizar un SaaS, con árabe de derecha a izquierda incluido, sin tener que
+reescribirlo después, empieza desde la primera pantalla y deja que las pruebas vigilen. «Ya lo
+traduciremos» significa «no lo traduciremos nunca». Seed sale en nueve idiomas: español, inglés,
+ruso, alemán, portugués de Brasil, árabe, francés, japonés y chino simplificado. Eso vale para la
+app, el panel de administración, la web y los correos. En árabe, todo el diseño se da la vuelta.
 
 ## ¿Por qué desde el primer día?
 
