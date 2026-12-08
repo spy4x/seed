@@ -27,7 +27,7 @@ newsletter. [Seed's apps](apps.md) says which a product keeps.
 
 ## The data
 
-Postgres 18 is the source of truth; the apps reach it through PgBouncer. A browser's data is a
+Postgres 19 is the source of truth; the apps reach it through PgBouncer. A browser's data is a
 local copy in IndexedDB, filled by a pull of what changed since its cursor
 ([offline.md](offline.md)).
 

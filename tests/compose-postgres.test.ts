@@ -2,18 +2,20 @@
 /**
  * Holds the Postgres version and its data directory. Development and production
  * (`infra/compose/compose.shared.yml`), CI (`.woodpecker/ci.yml` and `.woodpecker/ci-browser.yml`)
- * and the local browser run (`infra/scripts/e2e-local.sh`) must name the same Postgres 18 minor
- * version, or a test passes on one version and production runs another. The document that prints the image must name it
- * too; `deno task test:integration:throwaway` takes it from `.woodpecker/ci.yml`. The Postgres 18 image keeps its data under `/var/lib/postgresql`, in a host directory of
- * its own: mounted at the old path, or on the Postgres 16 directory, it would start empty or not
- * at all (docs/postgres-18-upgrade.md). Its memory settings must fit the memory limit the example
- * env file gives the container, and stay settable for a server with a larger limit.
+ * and the local browser run (`infra/scripts/e2e-local.sh`) must name the same minor version of the
+ * current major ({@link CURRENT_MAJOR}), or a test passes on one version and production runs
+ * another. The document that prints the image must name it too; `deno task
+ * test:integration:throwaway` takes it from `.woodpecker/ci.yml`. The image keeps its data under
+ * `/var/lib/postgresql`, in a host directory of its own: mounted on an older version's directory,
+ * it would start empty or not at all (docs/postgres-upgrade.md). Its memory settings must fit the
+ * memory limit the example env file gives the container, and stay settable for a server with a
+ * larger limit.
  */
 
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
-import { NEW_DATA_DIR, OLD_DATA_DIR } from "../infra/scripts/postgres-data.ts"
+import { CURRENT_MAJOR, DATA_DIR, dataDir, OLDER_MAJORS } from "../infra/scripts/postgres-data.ts"
 
 const ROOT = new URL("../", import.meta.url)
 const read = (path: string) => Deno.readTextFile(fromFileUrl(new URL(path, ROOT)))
@@ -34,9 +36,13 @@ export function postgresTags(text: string): string[] {
   return [...text.matchAll(/(?<![\w-])postgres:([\w.-]+)/g)].map((match) => match[1])
 }
 
-/** `18.6` and `18.6-alpine` give `18.6`; a tag that is not an exact 18 minor gives `undefined`. */
+/**
+ * `19.0` and `19.0-alpine` give `19.0`; a tag that is not an exact minor of the current major
+ * ({@link CURRENT_MAJOR}) gives `undefined`.
+ */
 export function pinnedMinor(tag: string): string | undefined {
-  return /^(18\.\d+)(-alpine)?$/.exec(tag)?.[1]
+  const minor = /^(\d+)\.\d+(?=(-alpine)?$)/.exec(tag)
+  return minor && Number(minor[1]) === CURRENT_MAJOR ? minor[0] : undefined
 }
 
 interface DbService {
@@ -53,15 +59,26 @@ async function dbService(): Promise<DbService> {
   return db
 }
 
-Deno.test("only an exact Postgres 18 minor counts as pinned", () => {
-  expect(pinnedMinor("18.6")).toBe("18.6")
-  expect(pinnedMinor("18.6-alpine")).toBe("18.6")
-  for (const loose of ["18", "18-alpine", "latest", "16", "16.4", "17.2", "19.0", "18.x"]) {
+Deno.test("only an exact minor of the current Postgres major counts as pinned", () => {
+  expect(pinnedMinor("19.0")).toBe("19.0")
+  expect(pinnedMinor("19.0-alpine")).toBe("19.0")
+  for (
+    const loose of [
+      "19",
+      "19-alpine",
+      "latest",
+      "16.4",
+      "18.6",
+      "18.6-alpine",
+      "19.x",
+      "19.0-trixie",
+    ]
+  ) {
     expect({ tag: loose, minor: pinnedMinor(loose) }).toEqual({ tag: loose, minor: undefined })
   }
 })
 
-Deno.test("the Compose database is built on a Postgres 18 minor version", async () => {
+Deno.test("the Compose database is built on a minor version of the current Postgres major", async () => {
   const args = (await dbService()).build?.args ?? []
   const image = /^POSTGRES_IMAGE=docker\.io\/library\/(postgres:.+)$/.exec(args[0] ?? "")?.[1] ?? ""
   expect({ image, minor: pinnedMinor(image.slice("postgres:".length)) }).not.toEqual({
@@ -82,7 +99,7 @@ Deno.test("the Compose database image adds the old zone names browsers report", 
   expect(dockerfile).not.toMatch(/apt-get/)
 })
 
-Deno.test("Compose, CI, the local browser run and the docs name the same Postgres 18 minor", async () => {
+Deno.test("Compose, CI, the local browser run and the docs name the same Postgres minor", async () => {
   const minors: Record<string, (string | undefined)[]> = {}
   for (const place of IMAGE_PLACES) {
     const tags = postgresTags(await read(place))
@@ -100,12 +117,12 @@ Deno.test("Compose, CI, the local browser run and the docs name the same Postgre
   }
 })
 
-Deno.test("Postgres 18 keeps its data under /var/lib/postgresql, in a directory of its own", async () => {
+Deno.test("the current Postgres keeps its data under /var/lib/postgresql, in a directory of its own", async () => {
   const mounts = ((await dbService()).volumes ?? []).map((volume) => volume.split(":"))
   // Compose resolves the host path from infra/compose, the scripts from the root.
   const host = (dir: string) => dir.replace(/^\.\//, "../../")
-  expect(mounts).toEqual([[host(NEW_DATA_DIR), "/var/lib/postgresql", "Z"]])
-  expect(NEW_DATA_DIR).not.toBe(OLD_DATA_DIR)
+  expect(mounts).toEqual([[host(DATA_DIR), "/var/lib/postgresql", "Z"]])
+  expect(OLDER_MAJORS.map(dataDir)).not.toContain(DATA_DIR)
 })
 
 /** `512MB` and `2048m` give megabytes; anything else gives `undefined`. */

@@ -297,7 +297,7 @@
       "command": "deno run -A media/demo/recipe/record.ts",
       "description": "Records the README's demo video into media/demo; --encode re-encodes the last take (media/demo/recipe/README.md)"
     },
-    // reads .volumes to refuse starting Postgres 18 beside unmoved Postgres 16 data; binds the host ports the project publishes, for a moment, to refuse a start when one is taken
+    // reads .volumes to refuse starting the current Postgres beside an older version's unmoved data; binds the host ports the project publishes, for a moment, to refuse a start when one is taken
     "compose": {
       "command": "deno run -R=./infra,./.volumes --allow-run=docker,podman --allow-net=127.0.0.1,0.0.0.0 ./infra/scripts/compose.ts",
       "description": "Runs Compose for the project; refuses a start when a host port it needs is taken"
@@ -306,9 +306,9 @@
       "command": "deno run -R=./infra -W=infra/envs/.env,infra/envs/.env.tmp --allow-run=docker,podman ./infra/scripts/errors-setup.ts",
       "description": "With the errors profile running: makes GlitchTip's superuser and two projects, and writes their DSNs into the env file"
     },
-    "db:upgrade-18": {
-      "command": "deno run -R=./infra,./.volumes,./.db-upgrade -W=./.db-upgrade --allow-run=docker,podman ./infra/scripts/db-upgrade-18.ts",
-      "description": "Once per server: moves the data from Postgres 16 to 18 (docs/postgres-18-upgrade.md)"
+    "db:upgrade": {
+      "command": "deno run -R=./infra,./.volumes,./.db-upgrade -W=./.db-upgrade --allow-run=docker,podman ./infra/scripts/db-upgrade.ts",
+      "description": "Once per server and Postgres major version: moves the data from the older version to the current one (docs/postgres-upgrade.md)"
     },
     "proxy:network": {
       "command": "deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts",
