@@ -363,6 +363,12 @@ export function chartPoints(
   return points
 }
 
+/** How many days the last weekly point covers when that is fewer than seven, else `null`. */
+export function partialWeekDays(days: readonly WebsiteStatsDay[], weekly: boolean): number | null {
+  const left = days.length % 7
+  return weekly && left > 0 ? left : null
+}
+
 function Report(
   { report, source, onSource, navigate }: AdminStatsScreenProps & { report: WebsiteStatsReport },
 ): JSX.Element {
@@ -545,6 +551,8 @@ function VisitsChart(
   const day = format.utc()
   const weekly = chartIsWeekly(report.perDay)
   const current = chartPoints(report.perDay, weekly)
+  // The last week of 30 or 90 days is short, so its point dips: the note says so.
+  const partial = partialWeekDays(report.perDay, weekly)
   // The period before, bucketed the same way and drawn under the same days, so the lines compare.
   const previous = chartPoints(report.previousPerDay, weekly).map((point, index) => ({
     x: current[index]?.x ?? point.x,
@@ -604,6 +612,11 @@ function VisitsChart(
           ariaLabel={t.t(`AdminStats.chartLabel`, { count: report.days })}
           emptyLabel={t.t(`AdminDashboard.nothingYet`)}
         />
+        {partial !== null && (
+          <p class="mt-2 text-sm text-muted" data-e2e="admin-stats-partial-week">
+            {t.t(`AdminStats.partialWeek`, { count: partial })}
+          </p>
+        )}
       </CardBody>
     </Card>
   )

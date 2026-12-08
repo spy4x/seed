@@ -1361,6 +1361,9 @@ export default {
   "AdminStats.previousSeries": {
     "other": "前の{count}日間",
   },
+  "AdminStats.partialWeek": {
+    "other": "最後の点は{count}日分しか含みません。",
+  },
   "AdminStats.chartLabel": {
     "other": "訪問（過去{count}日間）",
   },

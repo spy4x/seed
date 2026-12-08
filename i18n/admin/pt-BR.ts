@@ -1494,6 +1494,11 @@ export default {
     "many": "{count} dias anteriores",
     "other": "{count} dias anteriores",
   },
+  "AdminStats.partialWeek": {
+    "one": "O último ponto cobre apenas {count} dia.",
+    "many": "O último ponto cobre apenas {count} dias.",
+    "other": "O último ponto cobre apenas {count} dias.",
+  },
   "AdminStats.chartLabel": {
     "one": "Visitas, no último {count} dia",
     "many": "Visitas, nos últimos {count} dias",

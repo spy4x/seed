@@ -547,6 +547,29 @@ describe("the visits chart beside the period before", () => {
       expect(rows.filter((row) => row.includes("–"))).toEqual([])
     })
   }
+
+  /** The note under a weekly chart whose last point covers fewer than seven days, or `null`. */
+  const partialNote = () =>
+    document.querySelector("[data-e2e=admin-stats-partial-week]")?.textContent ?? null
+
+  for (
+    const [name, length, visits, note] of [
+      ["says the last week of 30 days covers only 2 days", 30, 1, "covers only 2 days"],
+      ["says the last week of 90 days covers only 6 days", 90, 1, "covers only 6 days"],
+      ["adds no note when the weeks are whole", 28, 1, null],
+      ["adds no note when the chart is by day", 30, 10, null],
+    ] as const
+  ) {
+    it(name, async () => {
+      const response = ready({
+        days: length as 30,
+        perDay: days("2026-07-01", Array(length).fill(visits)),
+        previousPerDay: days("2026-04-01", Array(length).fill(visits)),
+      })
+      await mount(<AdminStatsScreen {...props([], { days: 30, response })} />)
+      expect(partialNote()).toBe(note && `The last point ${note}.`)
+    })
+  }
 })
 
 describe("the visits chart's points", () => {
