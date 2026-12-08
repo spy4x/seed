@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { createEnvReader } from "@spy4x/server/config"
-import { isSpaOn, readApiEnv, vapidKeysPath } from "./config-env.ts"
+import { isSpaOn, readApiEnv, vapidKeysPath, wholeNumber } from "./config-env.ts"
 
 const REQUIRED_ENV: Record<string, string> = {
   ENV: "dev",
@@ -167,4 +167,23 @@ Deno.test("the API reads web push keys from ./vapid.json unless VAPID_KEYS_PATH 
   expect(vapidKeysPath(env({}))).toBe(`./vapid.json`)
   expect(vapidKeysPath(env({ VAPID_KEYS_PATH: `` }))).toBe(`./vapid.json`)
   expect(vapidKeysPath(env({ VAPID_KEYS_PATH: `/tmp/run/vapid.json` }))).toBe(`/tmp/run/vapid.json`)
+})
+
+Deno.test("a whole-number setting falls back when unset, empty or blank", () => {
+  for (const value of [undefined, ``, `  `]) {
+    expect({ value, read: wholeNumber(`LIMIT`, value, 7) }).toEqual({ value, read: 7 })
+  }
+})
+
+Deno.test("a whole-number setting reads 0 and positive whole numbers", () => {
+  expect(wholeNumber(`LIMIT`, `0`, 7)).toBe(0)
+  expect(wholeNumber(`LIMIT`, `12`, 7)).toBe(12)
+})
+
+Deno.test("a whole-number setting refuses a negative, a fraction, a word or an unsafe number", () => {
+  for (const value of [`-1`, `1.5`, `abc`, `9007199254740992`]) {
+    expect(() => wholeNumber(`LIMIT`, value, 7), value).toThrow(
+      `LIMIT must be a whole number, 0 or more`,
+    )
+  }
 })
