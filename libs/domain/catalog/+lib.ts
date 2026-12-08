@@ -928,9 +928,13 @@ export function catalogPhotoContentType(file: { name: string; type: string }): s
   return /\.hei[cf]$/i.test(file.name) ? `image/heic` : file.type
 }
 
-/** Where a photo's original is kept until the worker has made its widths and deleted it. */
-export function catalogPhotoObjectKey(id: string): string {
-  return `catalog/${id}`
+/**
+ * Where one upload of a photo keeps its original until the worker has made its widths, under
+ * this key, and deleted it. Each upload has a key of its own (`uploadId`), so two uploads of one
+ * photo never write or delete each other's bytes. Photos uploaded before had `catalog/<id>`.
+ */
+export function catalogPhotoObjectKey(id: string, uploadId: string): string {
+  return `catalog/${id}/${uploadId}`
 }
 
 // #endregion

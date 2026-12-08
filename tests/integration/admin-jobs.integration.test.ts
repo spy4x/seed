@@ -441,11 +441,13 @@ Deno.test("jobs: an image job's photo names its item in the catalog's default la
     }, actor)
     const [waiting, shown] = [uuidV7(), uuidV7()]
     for (const id of [waiting, shown]) {
-      await catalog.addPhoto(item.id, id, catalogPhotoObjectKey(id), actor)
+      await catalog.addPhoto(item.id, id, catalogPhotoObjectKey(id, id), actor)
     }
     await sql`
       INSERT INTO image_variants (object_key, image_id, content_type, width, height)
-      VALUES (${`${catalogPhotoObjectKey(shown)}/480.webp`}, ${shown}, 'image/webp', 480, 640)
+      VALUES (${`${
+      catalogPhotoObjectKey(shown, shown)
+    }/480.webp`}, ${shown}, 'image/webp', 480, 640)
     `
     // An image that is no catalog photo, such as a profile picture's.
     const picture = uuidV7()

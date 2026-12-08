@@ -221,6 +221,19 @@ function slugTaken(error: unknown): unknown {
 }
 
 /**
+ * `error` as `ID_ALREADY_EXISTS` when it is a photo id's unique violation, else as is. Two uploads
+ * of one id to two items lock different items, so both can find the id free; the later insert
+ * then meets the earlier one's row.
+ */
+function photoIdTaken(error: unknown): unknown {
+  const pg = error as { code?: string; constraint_name?: string; constraint?: string }
+  const constraint = pg?.code === `23505` ? pg.constraint_name ?? pg.constraint : undefined
+  return constraint === `images_pkey` || constraint === `catalog_photos_pkey`
+    ? new CatalogError(`ID_ALREADY_EXISTS`, `A photo with this id exists already.`)
+    : error
+}
+
+/**
  * The catalog's reads and writes for the admin app. It checks no role: only the operator
  * area calls it, behind its gate. Every write runs in one transaction that locks what it changes
  * (the item, or the categories), checks the version the operator saw, and writes the operator's
@@ -423,8 +436,9 @@ export class PostgresCatalog {
 
   /**
    * Keeps the photo already stored at `objectKey` as the item's last photo and queues its
-   * processing, in one transaction. A photo retried with the same id answers the first one.
-   * Answers `null` when the item is gone, so the caller deletes the stored bytes.
+   * processing, in one transaction. A photo retried with the same id answers the first one with
+   * `added: false`. Answers `null` when the item is gone. Either way the caller deletes the bytes
+   * it stored. A photo id another item holds, or is adding at this moment, is `ID_ALREADY_EXISTS`.
    */
   async addPhoto(
     itemId: string,
@@ -463,6 +477,8 @@ export class PostgresCatalog {
         photoId,
       })
       return { photo: (await readPhoto(tx, photoId))!, added: true }
+    }).catch((error) => {
+      throw photoIdTaken(error)
     }) as { photo: CatalogPhoto; added: boolean } | null
   }
 
