@@ -177,8 +177,6 @@ export default {
   "HomeHero.demoTitle": "一分钟了解 Seed：从 git clone 到管理后台",
   "HomeHero.demoCaption": "1 分钟演示，带字幕和音乐：克隆、运行、写一条笔记、打开管理后台。",
   "HomeHero.aiPrompt": "用 https://github.com/spy4x/seed 创建我的新产品“Acme”，并在本地运行",
-  "HomeFeatures.billingAlt":
-    "演示应用中一个示例群组的套餐，按演示用的示例价格显示：Pro 套餐及其续订日期，每月 €36.00，共 4 位成员，每人 €9.00，含所有者。",
   "HomeFeatures.eyebrow": "你能得到什么",
   "HomeFeatures.title": "已经能用的功能",
   "HomeFeatures.lead":
@@ -199,8 +197,6 @@ export default {
     "改动会立即出现在每个打开的页面上。应用可以安装到手机或电脑上，没有网络也能打开，等网络恢复后再把你的改动发送出去。",
   "HomeFeatures.groupsTitle": "带角色的群组",
   "HomeFeatures.groupsLink": "群组的工作原理",
-  "HomeFeatures.groupsAlt":
-    "一个群组的成员列表，每位成员都标有角色，有一个邀请按钮，其中一位成员的菜单已打开：设为查看者、设为管理员、移出群组。",
   "HomeFeatures.groupsText":
     "每个账号一开始就有一个群组。你可以邀请他人，给每个人分配从查看者到所有者的角色，已删除的群组 30 天内还能恢复。",
   "HomeFeatures.adminTitle": "管理后台",
