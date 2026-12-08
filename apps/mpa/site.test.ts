@@ -1002,7 +1002,7 @@ describe("the public website", () => {
     expect(section).toContain(t.t(`HomeStatus.groups`))
     expect(section).toContain(t.t(`HomeStatus.notBuiltDesktop`))
     expect(hrefOf(linkNamed(section, "Follow progress on GitHub"))).toBe(`${REPOSITORY_URL}/issues`)
-    // "On this page" names the section by its own title (#1366).
+    // "On this page" names the section by its own title.
     const onThisPage = [
       ...html.matchAll(
         /<a\b[^>]*data-umami-event="on-this-page"[^>]*href="#status"[^>]*>([\s\S]*?)<\/a>/g,
