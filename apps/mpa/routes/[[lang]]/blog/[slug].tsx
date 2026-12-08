@@ -1,4 +1,4 @@
-import type { JSX } from "preact"
+import { Fragment, type JSX } from "preact"
 import { type Context, Head } from "@spy4x/preact-server"
 import type { BlogTranslation, PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
 import { Breadcrumbs } from "@spy4x/preact-ui/breadcrumbs"
@@ -328,6 +328,11 @@ function PostBody(
 /**
  * The post's live translations, each named in its own language and linked at its own address, as
  * a list in the page's language: "Deutsch, Español and Français".
+ *
+ * Each name sits in an unbreakable group with the list words around it, so no line ends on a
+ * lone "and" or Arabic "و" and none starts with a comma. A separator splits in three: leading
+ * punctuation stays with the name before it, whitespace stays outside as the place to break, and
+ * the rest ("and ", "و", "和") goes with the name after it.
  */
 function TranslationLinks(
   { translations }: { translations: readonly BlogTranslation[] },
@@ -335,22 +340,40 @@ function TranslationLinks(
   const { language } = useSite()
   const parts = new Intl.ListFormat(language, { type: `conjunction` })
     .formatToParts(translations.map(({ language }) => languageName(language)))
-  let next = 0
+  const groups: { space: string; before: string; name: string; after: string }[] = []
+  let space = ``
+  let before = ``
+  for (const part of parts) {
+    if (part.type === `element`) {
+      groups.push({ space, before, name: part.value, after: `` })
+      space = before = ``
+      continue
+    }
+    const [, punctuation, gap, rest] = part.value.match(/^(\p{P}*)(\s*)(.*)$/su)!
+    groups[groups.length - 1].after += punctuation
+    space += gap
+    before += rest
+  }
   return (
     <>
-      {parts.map((part) => {
-        if (part.type === `literal`) return part.value
-        const version = translations[next++]
+      {groups.map(({ space, before, name, after }, index) => {
+        const version = translations[index]
         return (
-          <a
-            key={version.language}
-            href={postAddress(version)}
-            hreflang={version.language}
-            lang={version.language}
-            class="font-medium text-primary underline underline-offset-4"
-          >
-            {part.value}
-          </a>
+          <Fragment key={version.language}>
+            {space}
+            <span class="whitespace-nowrap">
+              {before}
+              <a
+                href={postAddress(version)}
+                hreflang={version.language}
+                lang={version.language}
+                class="font-medium text-primary underline underline-offset-4"
+              >
+                {name}
+              </a>
+              {after}
+            </span>
+          </Fragment>
         )
       })}
     </>
