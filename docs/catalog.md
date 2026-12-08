@@ -39,7 +39,8 @@ way.
   `null` for the missing side. Lists show the stock as `in-stock`, `some-sold-out` or `sold-out`.
 - **Photos** go through the file store's image pipeline
   ([Process photos](file-uploads.md#process-photos)). The worker makes AVIF and WebP widths, and
-  the admin shows them within a few seconds of the upload. The first photo is the cover. A photo may name the colour it shows.
+  the admin shows them within a few seconds of the upload. The first photo is the cover. A photo
+  may name the colour it shows.
 
 Deleting a photo or its item deletes the stored files too.
 
