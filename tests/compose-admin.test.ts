@@ -76,5 +76,8 @@ Deno.test("the dev admin's Vite server gets a limit of its own, and production k
 
 Deno.test("the dev admin keeps the base image's dependency cache instead of an empty DENO_DIR", async () => {
   const { admin } = await services("compose.dev.yml")
-  expect(admin?.environment?.filter((entry) => entry.startsWith("DENO_DIR="))).toEqual([])
+  expect(
+    admin?.environment?.filter((entry) => entry.startsWith("DENO_DIR=")),
+    `The dev admin keeps the base image's dependency cache (tests/compose-admin.test.ts); remove DENO_DIR from the admin service in compose.dev.yml.`,
+  ).toEqual([])
 })

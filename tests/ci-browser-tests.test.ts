@@ -406,7 +406,10 @@ Deno.test("every spec of the smoke set is a file in e2e/", async () => {
   // would still pass on the other specs.
   for (const name of SMOKE_SPECS) {
     const info = await Deno.stat(fromFileUrl(new URL(`e2e/${name}`, ROOT))).catch(() => null)
-    expect({ name, isFile: info?.isFile ?? false }).toEqual({ name, isFile: true })
+    expect(
+      { name, isFile: info?.isFile ?? false },
+      `Every spec of the smoke set is a file in e2e/, or Playwright silently runs nothing for it (docs/browser-tests.md); fix or remove the name below in SMOKE_SPECS in infra/scripts/e2e-local-plan.ts.`,
+    ).toEqual({ name, isFile: true })
   }
 })
 
@@ -545,7 +548,10 @@ Deno.test("no two steps of one stage install packages into the shared checkout, 
     for (const stage of stages(ci, event, `main`, changed)) {
       const installers = stage.filter(installs)
       const most = stage.includes(`check`) ? 0 : 1
-      expect({ event, changed, installers: installers.slice(0, most) }).toEqual({
+      expect(
+        { event, changed, installers: installers.slice(0, most) },
+        `Steps of one stage share the checkout, so at most one installs packages and none beside check (tests/ci-browser-tests.test.ts); move each installer below to a later stage with depends_on in .woodpecker/ci.yml.`,
+      ).toEqual({
         event,
         changed,
         installers,
@@ -582,7 +588,10 @@ Deno.test("the browser-test guide and the CI guide name every spec of the smoke 
   for (const path of ["docs/browser-tests.md", "docs/woodpecker-ci-setup.md"]) {
     const text = await read(path)
     const missing = SMOKE_SPECS.filter((name) => !text.includes(name))
-    expect({ path, missing }).toEqual({ path, missing: [] })
+    expect(
+      { path, missing },
+      `The browser-test guide and the CI guide name every spec of the smoke set (tests/ci-browser-tests.test.ts); name each spec below in the doc below.`,
+    ).toEqual({ path, missing: [] })
   }
 })
 
@@ -721,11 +730,13 @@ Deno.test("ci-browser.yml's Markdown list and services are copies of ci.yml's", 
   const services = async (path: string) => (await workflow(path)).services ?? {}
   const { "valkey-smoke": smoke, ...browser } = await services(BROWSER)
   const ci = await services(CI)
-  expect(browser).toEqual(ci)
-  expect(smoke).toEqual(ci.valkey)
+  const fix =
+    `YAML anchors do not cross files, so ${BROWSER} copies the services and the Markdown list of ${CI} (tests/ci-browser-tests.test.ts); copy the part below from ${CI} into ${BROWSER}.`
+  expect(browser, fix).toEqual(ci)
+  expect(smoke, fix).toEqual(ci.valkey)
   const markdown = async (path: string) =>
     (parse(await read(path)) as { variables?: unknown[] }).variables?.[0]
-  expect(await markdown(BROWSER)).toEqual(await markdown(CI))
+  expect(await markdown(BROWSER), fix).toEqual(await markdown(CI))
 })
 
 Deno.test("a release waits for both CI workflows, and a deploy on a push for ci alone", async () => {
@@ -743,7 +754,10 @@ Deno.test("no CI Valkey saves a snapshot, since the services share the checkout 
     const valkeys = Object.entries(services).filter(([name]) => name.startsWith(`valkey`))
     expect(valkeys.length).toBeGreaterThan(0)
     for (const [, service] of valkeys) {
-      expect(list((service as { commands?: unknown }).commands).join(` `)).toContain(`--save ""`)
+      expect(
+        list((service as { commands?: unknown }).commands).join(` `),
+        `No CI Valkey saves a snapshot, since the services share one checkout folder (tests/ci-browser-tests.test.ts); add --save "" to the command of each Valkey service in ${path}.`,
+      ).toContain(`--save ""`)
     }
   }
 })

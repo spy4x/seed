@@ -62,8 +62,10 @@ Deno.test("no Compose file runs Prometheus, Loki or promtail", async () => {
   let checked = 0
   for (const file of COMPOSE_FILES) {
     for (const [name, service] of Object.entries(await services(file))) {
-      expect(REPLACED, `${file} has a service named ${name}`).not.toContain(name)
-      expect(REPLACED, `${file}: ${name} runs ${service.image}`).not.toContain(
+      const fix =
+        `Monitoring is VictoriaMetrics and VictoriaLogs, never Prometheus, Loki or promtail (docs/stack.md, "Monitoring"); remove or replace ${name} (${service.image}) in ${file}.`
+      expect(REPLACED, fix).not.toContain(name)
+      expect(REPLACED, fix).not.toContain(
         imageName(service.image),
       )
       checked++
@@ -75,15 +77,20 @@ Deno.test("no Compose file runs Prometheus, Loki or promtail", async () => {
 Deno.test("the databases, Grafana and the alerting run only in the monitoring profile", async () => {
   const all = await services()
   for (const name of [`victoriametrics`, `victorialogs`, `grafana`, `vmalert`, `alertmanager`]) {
-    expect(all[name]?.profiles, name).toEqual([`monitoring`])
+    expect(
+      all[name]?.profiles,
+      `The monitoring databases, Grafana and the alerting run only in the monitoring profile (docs/stack.md, "Monitoring"); give ${name} profiles: [monitoring] in compose.shared.yml.`,
+    ).toEqual([`monitoring`])
   }
 })
 
 Deno.test("vmagent, Vector and the Postgres exporter run with the telemetry or the monitoring profile", async () => {
   const all = await services()
   for (const name of [`vmagent`, `vector`, `postgres-prometheus-exporter`]) {
-    expect(all[name], `${name} exists`).toBeDefined()
-    expect(all[name].profiles, name).toEqual([`telemetry`, `monitoring`])
+    const fix =
+      `The shippers run with the telemetry or the monitoring profile (docs/stack.md, "Monitoring"); give ${name} profiles: [telemetry, monitoring] in compose.shared.yml.`
+    expect(all[name], fix).toBeDefined()
+    expect(all[name].profiles, fix).toEqual([`telemetry`, `monitoring`])
   }
 })
 
@@ -111,7 +118,10 @@ Deno.test("the API and the worker are told nothing about monitoring", async () =
   const all = await services()
   for (const name of [`api`, `worker`]) {
     const told = (all[name].environment ?? []).filter((entry) => /^(VM_|VLOGS_|ALERT_)/.test(entry))
-    expect(told, name).toEqual([])
+    expect(
+      told,
+      `The API and the worker know nothing of monitoring (docs/stack.md, "Monitoring"); remove each variable below from ${name} in compose.shared.yml.`,
+    ).toEqual([])
   }
 })
 
@@ -124,7 +134,10 @@ Deno.test("every config file a service mounts from infra/configs is in the repos
   expect(mounted.length).toBeGreaterThanOrEqual(4)
   for (const source of mounted) {
     const stat = await Deno.stat(fromFileUrl(new URL(source, COMPOSE_DIR)))
-    expect(stat.isFile, source).toBe(true)
+    expect(
+      stat.isFile,
+      `Every config file a service mounts from infra/configs is tracked (tests/compose-monitoring.test.ts); commit ${source} as a file, or drop its mount.`,
+    ).toBe(true)
   }
 })
 
@@ -302,7 +315,10 @@ Deno.test("no monitoring service except Grafana publishes a port on the host", a
   for (const file of COMPOSE_FILES) {
     for (const [name, service] of Object.entries(await services(file))) {
       if (!monitoring.includes(name)) continue
-      expect(service.ports, `${file}: ${name}`).toBeUndefined()
+      expect(
+        service.ports,
+        `No monitoring service but Grafana publishes a port on the host (docs/stack.md, "Monitoring"); remove the ports of ${name} in ${file}.`,
+      ).toBeUndefined()
       checked++
     }
   }
@@ -332,7 +348,10 @@ Deno.test("no service but the socket proxy mounts the Docker socket", async () =
       }
     }
   }
-  expect(holders.sort()).toEqual([
+  expect(
+    holders.sort(),
+    `Only the socket proxy mounts the Docker socket, and every other service reads it through that proxy (docs/stack.md, "The Docker socket"); remove the socket mount from each new service below.`,
+  ).toEqual([
     // Traefik reads the containers' labels from it; it is not behind a proxy (docs/stack.md).
     `compose.proxy.yml: traefik`,
     // The two host exporters mount the host's `/`, and cAdvisor `/var/run` too. They exist only
@@ -343,7 +362,10 @@ Deno.test("no service but the socket proxy mounts the Docker socket", async () =
   ])
   const all = await services()
   for (const name of [`cadvisor`, `nodeexporter`]) {
-    expect(all[name].profiles, name).toEqual([`host-monitoring`])
+    expect(
+      all[name].profiles,
+      `The host exporters mount the host's folders, so they run only in the host-monitoring profile (docs/stack.md, "The Docker socket"); give ${name} profiles: [host-monitoring].`,
+    ).toEqual([`host-monitoring`])
   }
   expect(all[`socket-proxy`].volumes).toEqual([`${DOCKER_SOCKET}:${DOCKER_SOCKET}:ro`])
 })
