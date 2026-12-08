@@ -27,6 +27,17 @@ export function dataDir(major: number): string {
   return major === FIRST_MAJOR ? `./.volumes/postgres` : `./.volumes/postgres${major}`
 }
 
+/**
+ * The host directory Postgres `major` keeps its data in, whose modification time moves each time
+ * it starts or stops (it creates and removes `postmaster.pid` there). Compose mounted 16's
+ * directory as its data directory. From 18 on it mounts {@link dataDir} at /var/lib/postgresql,
+ * and the image keeps the data in `<major>/docker` below it, so the mount directory itself never
+ * changes again.
+ */
+export function writtenDir(major: number): string {
+  return major === FIRST_MAJOR ? dataDir(major) : `${dataDir(major)}/${major}/docker`
+}
+
 /** Host directory of the current version: `infra/compose/compose.shared.yml` mounts it. */
 export const DATA_DIR = dataDir(CURRENT_MAJOR)
 
@@ -54,8 +65,9 @@ export interface PostgresDataFacts {
   /** The version the marker in the current directory names: the upgrade from it finished. */
   markedFrom: number | undefined
   /**
-   * The directory the marker names changed after the marker was written, so that version ran
-   * again: the server was rolled back, and the current directory misses everything written since.
+   * The version the marker names may have run again after the marker was written: its
+   * {@link writtenDir} is newer than the marker, or cannot be read while its directory exists. If
+   * it ran, the server was rolled back, and the current directory misses everything written since.
    */
   markedSourceChanged: boolean
 }
@@ -80,9 +92,9 @@ const STARTING_COMMANDS = [`up`, `start`, `restart`, `run`, `create`, `scale`, `
  * The reason `deno task compose <args>` must not run, or `undefined` when it may. It refuses a
  * command that can start the database in two cases: an older directory exists and no upgrade from
  * it has finished (the current Postgres would start empty), or the upgrade finished and the
- * version it came from ran again afterwards (the current Postgres would serve the copy from before
- * the rollback). A machine with no older directory (a fresh install) and one whose owner removed
- * the source after the upgrade are never refused, and neither is a command that starts nothing
+ * version it came from may have run again afterwards (the current Postgres would serve the copy
+ * from before the rollback). A machine with no older directory (a fresh install) and one whose
+ * owner removed the source after the upgrade are never refused, and neither is a command that starts nothing
  * (`ps`, `logs`, `stop`, `down`, `build`).
  */
 export function postgresUpgradeRefusal(
@@ -96,9 +108,11 @@ export function postgresUpgradeRefusal(
   if (finished) {
     const from = facts.markedFrom!
     return [
-      `Refusing to start: ${dataDir(from)} changed after the upgrade to Postgres ${CURRENT_MAJOR}`,
-      `finished, so Postgres ${from} ran again (a rollback) and ${DATA_DIR} misses everything`,
-      `written since. Starting now would serve that older copy. Nothing was changed.`,
+      `Refusing to start: Postgres ${from} may have run again after the upgrade to Postgres`,
+      `${CURRENT_MAJOR} finished (a rollback): ${writtenDir(from)} changed after the marker`,
+      `was written, or cannot be read to prove it did not. If it ran, ${DATA_DIR} misses`,
+      `everything written since, and starting now would serve that older copy.`,
+      `Nothing was changed.`,
       `- To upgrade again: move ${DATA_DIR} away, then deno task db:upgrade`,
       `  (docs/postgres-upgrade.md, "Rolling back").`,
     ].join(`\n`)
@@ -137,11 +151,13 @@ async function modified(stat: StatModified, path: string): Promise<Date | undefi
  * Reads the facts from the working directory, which every script takes to be the app's root.
  *
  * Postgres creates `postmaster.pid` in its data directory when it starts and removes it when it
- * stops, and each moves the directory's own modification time. The upgrade writes the marker
- * after the old Postgres has stopped, so a source directory newer than the marker means the old
- * Postgres started again. Only the directory the marker names is compared: an even older one (16
- * beside 18) is what an earlier move left behind. Reading the times needs no access to the
- * directories themselves.
+ * stops, and each moves that directory's modification time. The upgrade writes the marker after
+ * the old Postgres has stopped, so a {@link writtenDir} of the version the marker names that is
+ * newer than the marker means that Postgres started again. While its mounted directory exists, a
+ * data directory that is missing or cannot be read counts as newer: nothing proves it did not
+ * run. Only the version the marker names is compared: an even older one (16 beside 18) is what
+ * an earlier move left behind. Reading a time needs search access to the directories above it,
+ * not read access to the data.
  */
 export async function readPostgresDataFacts(
   stat: StatModified = Deno.stat,
@@ -162,12 +178,15 @@ export async function readPostgresDataFacts(
       break
     }
   }
-  const markedDir = markedFrom === undefined ? undefined : await modified(stat, dataDir(markedFrom))
+  let markedSourceChanged = false
+  if (markedFrom !== undefined && (await modified(stat, dataDir(markedFrom))) !== undefined) {
+    const written = await modified(stat, writtenDir(markedFrom))
+    markedSourceChanged = written === undefined || written > markerTime!
+  }
   return {
     source,
     dataExists: (await modified(stat, DATA_DIR)) !== undefined,
     markedFrom,
-    markedSourceChanged: markedDir !== undefined && markerTime !== undefined &&
-      markedDir > markerTime,
+    markedSourceChanged,
   }
 }

@@ -312,7 +312,7 @@ Deno.test("each refusal names the version it is about and changes nothing", asyn
   const refused = (check: UpgradeCheck) =>
     runUpgrade({ ...steps(), state: () => Promise.resolve(check) }).catch((error) => error.message)
   expect(await refused({ state: "rolled-back", from: 18, running: 18 }))
-    .toContain("but Postgres 18 ran again afterwards")
+    .toContain("but Postgres 18 may have run again afterwards")
   expect(await refused({ state: "no-database", from: 16, running: undefined }))
     .toContain("Start Postgres 16 as docs/postgres-upgrade.md says")
   expect(await refused({ state: "mismatch", from: 18, running: 16 })).toContain(

@@ -42,7 +42,8 @@ deploy and `deno task dev` run. `docker compose up` typed by hand goes around it
 the empty database: do not start this stack that way on a machine that still has an older
 directory.
 
-The same check refuses after a rollback, with a message that says "Postgres 18 ran again": see
+The same check refuses after a rollback, with a message that says "Postgres 18 may have run
+again": see
 "Rolling back".
 
 ## The upgrade
@@ -182,17 +183,22 @@ rows it had before the upgrade.
 ### Upgrading again after a rollback
 
 `.volumes/postgres19` still holds the copy from before the rollback, and its marker. Postgres
-changes its own directory every time it starts, so `deno task compose` sees that the source ran
-after the marker was written and refuses to start Postgres 19 on that older copy:
+creates and removes `postmaster.pid` in its data directory each time it starts and stops, which
+moves that directory's modification time. Postgres 18 keeps its data in
+`.volumes/postgres18/18/docker` (Compose mounts `.volumes/postgres18` at `/var/lib/postgresql`),
+so `deno task compose` sees that this directory changed after the marker was written and refuses
+to start Postgres 19 on that older copy:
 
 ```text
-Refusing to start: ./.volumes/postgres18 changed after the upgrade to Postgres 19
-finished, so Postgres 18 ran again (a rollback) and ./.volumes/postgres19 misses everything
-written since. Starting now would serve that older copy. Nothing was changed.
+Refusing to start: Postgres 18 may have run again after the upgrade to Postgres
+19 finished (a rollback): ./.volumes/postgres18/18/docker changed after the marker
+was written, or cannot be read to prove it did not. If it ran, ./.volumes/postgres19 misses
+everything written since, and starting now would serve that older copy.
+Nothing was changed.
 ```
 
 So deploying this version again stops at "Starting the app" with the old Postgres still serving,
-as on the first deploy, and `deno task db:upgrade` refuses with "this server was rolled back". On
+as on the first deploy, and `deno task db:upgrade` refuses with "may have run again afterwards". On
 the server, move the stale directory away, then upgrade:
 
 ```bash
@@ -200,9 +206,12 @@ sudo mv .volumes/postgres19 .volumes/postgres19-rolled-back-$(date +%F)
 deno task db:upgrade
 ```
 
-The check compares two modification times: the directory the marker names and the marker itself.
-If you created or removed a file directly in that directory by hand after an upgrade and the old
-Postgres never ran again, the refusal is a false alarm; `sudo touch` on the marker (such as
+The check compares two modification times: the data directory of the version the marker names
+(`.volumes/postgres18/18/docker` for 18, `.volumes/postgres` itself for 16) and the marker itself.
+It also refuses when that data directory is missing or the user running the deploy cannot look it
+up, because then nothing proves the old Postgres did not run. If you created or removed a file
+directly in that directory by hand after an upgrade and the old Postgres never ran again, the
+refusal is a false alarm; `sudo touch` on the marker (such as
 `.volumes/postgres19/upgraded-from-18`) clears it.
 
 ## Afterwards

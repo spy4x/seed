@@ -13,6 +13,8 @@ import {
 
 const V16 = dataDir(16)
 const V18 = dataDir(18)
+/** Where Postgres 18 writes: Compose mounts {@link V18} at /var/lib/postgresql, its PGDATA is below. */
+const W18 = `${V18}/18/docker`
 const marker = (from: number) => `${DATA_DIR}/${upgradeMarker(from)}`
 
 /** A disk that holds `times` (path to seconds); `unreadable` paths answer "permission denied". */
@@ -71,16 +73,40 @@ Deno.test("a failed upgrade's half-filled directory does not lift the refusal", 
 })
 
 Deno.test("Postgres 18 data marked as upgraded from 18, unchanged since, starts", async () => {
-  expect(await refusalOn(disk({ [V18]: 100, [DATA_DIR]: 110, [marker(18)]: 130 })))
+  expect(await refusalOn(disk({ [V18]: 100, [W18]: 100, [DATA_DIR]: 110, [marker(18)]: 130 })))
     .toBeUndefined()
 })
 
-Deno.test("Postgres 18 data changed after the marker was written is a rollback and refused", async () => {
-  const stat = disk({ [V18]: 131, [DATA_DIR]: 110, [marker(18)]: 130 })
+Deno.test("Postgres 18 writing below its mount after the marker is a rollback and refused", async () => {
+  // The mount directory itself never moves once Postgres 18 created its subdirectories.
+  const stat = disk({ [V18]: 100, [W18]: 131, [DATA_DIR]: 110, [marker(18)]: 130 })
   const refusal = await refusalOn(stat)
   expect(refusal).toContain(`Refusing to start`)
-  expect(refusal).toContain(`Postgres 18 ran again`)
+  expect(refusal).toContain(`Postgres 18 may have run again`)
+  expect(refusal).toContain(`${W18} changed after the marker`)
   expect(await refusalOn(stat, [`ps`])).toBeUndefined()
+})
+
+Deno.test("Postgres 18's mount directory newer than the marker starts when below it is older", async () => {
+  const stat = disk({ [V18]: 131, [W18]: 100, [DATA_DIR]: 110, [marker(18)]: 130 })
+  expect(await refusalOn(stat)).toBeUndefined()
+})
+
+Deno.test("Postgres 18's data directory that cannot be read cannot prove no rollback, so it is refused", async () => {
+  const dirs = { [V18]: 100, [W18]: 100, [DATA_DIR]: 110, [marker(18)]: 130 }
+  expect(await refusalOn(disk(dirs, [W18]))).toContain(`Postgres 18 may have run again`)
+})
+
+Deno.test("Postgres 18's data directory missing below its mount cannot prove no rollback, so it is refused", async () => {
+  const refusal = await refusalOn(disk({ [V18]: 100, [DATA_DIR]: 110, [marker(18)]: 130 }))
+  expect(refusal).toContain(`Postgres 18 may have run again`)
+})
+
+Deno.test("Postgres 16 data changed after the marker was written is a rollback and refused", async () => {
+  // Compose mounted 16's directory as its data directory, so the directory itself moves.
+  const refusal = await refusalOn(disk({ [V16]: 131, [DATA_DIR]: 110, [marker(16)]: 130 }))
+  expect(refusal).toContain(`Postgres 16 may have run again`)
+  expect(refusal).toContain(`${V16} changed after the marker`)
 })
 
 Deno.test("Postgres 16 data alone, with no marker, is refused and names db:upgrade", async () => {
@@ -102,7 +128,7 @@ Deno.test("Postgres 16 and 18 data with no marker in the new directory is refuse
 Deno.test("a stale Postgres 16 directory never counts once 18 was the source", async () => {
   // Older than the marker, and newer: only the directory the marker names is compared.
   for (const v16 of [50, 200]) {
-    const stat = disk({ [V16]: v16, [V18]: 100, [DATA_DIR]: 110, [marker(18)]: 130 })
+    const stat = disk({ [V16]: v16, [V18]: 100, [W18]: 100, [DATA_DIR]: 110, [marker(18)]: 130 })
     expect({ v16, refusal: await refusalOn(stat) }).toEqual({ v16, refusal: undefined })
   }
 })

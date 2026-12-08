@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 /**
- * Moves a server's data from an older Postgres container to the current one ({@link CURRENT_MAJOR}).
+ * Moves a server's data from an older Postgres container to the current one
+ * ({@link CURRENT_MAJOR}).
  *
  * Usage, on the server, from the app's directory, after the files of this version are there
  * (`deno task deploy` copies them and then stops at "Starting the app", see postgres-data.ts):
@@ -178,7 +179,10 @@ export function upgradeCheck(facts: PostgresDataFacts, running: number | undefin
   return { state: state(), from, running }
 }
 
-/** The upgrade's steps, replaceable so the order and the failure paths are tested without a server. */
+/**
+ * The upgrade's steps, replaceable so the order and the failure paths are tested without a
+ * server.
+ */
 export interface UpgradeSteps {
   state(): Promise<UpgradeCheck>
   /** Downloads the new Postgres image; nothing running changes. */
@@ -233,9 +237,9 @@ function refusal({ state, from, running }: UpgradeCheck): string {
       return `${DATA_DIR} exists but an upgrade never finished in it, so it may hold part of the ` +
         `data. Nothing was changed. Roll back or start over as ${DOC} says ("When it fails").`
     case `rolled-back`:
-      return `${DATA_DIR} holds a finished upgrade, but ${old} ran again afterwards: this server ` +
-        `was rolled back, and that directory misses everything written since. Nothing was ` +
-        `changed. Move it away as ${DOC} says ("Rolling back"), then run this again.`
+      return `${DATA_DIR} holds a finished upgrade, but ${old} may have run again afterwards: ` +
+        `if this server was rolled back, that directory misses everything written since. ` +
+        `Nothing was changed. Move it away as ${DOC} says ("Rolling back"), then run this again.`
     case `no-database`:
       return `The database container does not answer, so there is nothing to dump. Nothing was ` +
         `changed. Start ${old} as ${DOC} says ("When it fails"), then run this again.`
@@ -367,8 +371,8 @@ export async function runUpgrade(given: UpgradeSteps): Promise<UpgradeReport> {
     await steps.startEverything()
   } catch (cause) {
     throw new UpgradeFailedError(
-      `${describe(cause)}\nThe data is on Postgres ${CURRENT_MAJOR} and its row counts matched, but the apps ` +
-        `did not start. Fix the cause and run: deno task compose up -d`,
+      `${describe(cause)}\nThe data is on Postgres ${CURRENT_MAJOR} and its row counts ` +
+        `matched, but the apps did not start. Fix the cause and run: deno task compose up -d`,
     )
   }
   const counts = Object.values(before)
@@ -400,7 +404,10 @@ export interface UpgradeHost {
   show(args: string[]): Promise<number>
   /** Runs the engine and returns what it printed. `stdinPath` names a file to feed it. */
   capture(args: string[], stdinPath?: string): Promise<Output>
-  /** Runs the engine with its output written to a new file of that mode; resolves with the exit code. */
+  /**
+   * Runs the engine with its output written to a new file of that mode; resolves with the exit
+   * code.
+   */
   toFile(args: string[], path: string, mode: number): Promise<number>
   /** The size of a file and its last `bytes` bytes as text. */
   tail(path: string, bytes: number): Promise<{ size: number; text: string }>
@@ -690,8 +697,8 @@ async function main(): Promise<void> {
       `Upgraded to Postgres ${CURRENT_MAJOR}: ${report.rows} rows in ${report.tables} tables ` +
         `match. The apps were down for ${(report.downtimeMs! / 1000).toFixed(1)} s.`,
     )
-    say(`${dataDir(report.from!)} and ${dumpPath} are kept. Remove them by hand once you trust the new`)
-    say(`database: ${DOC} ("Afterwards").`)
+    say(`${dataDir(report.from!)} and ${dumpPath} are kept. Remove them by hand once you trust`)
+    say(`the new database: ${DOC} ("Afterwards").`)
   } catch (err) {
     unfailing(error)(err instanceof UpgradeFailedError ? err.message : describe(err))
     Deno.exit(1)
