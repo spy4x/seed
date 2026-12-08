@@ -312,7 +312,7 @@ describe("the API's app", () => {
       .toEqual({ status: 200, body: { userId: 7 } })
   })
 
-  it("reaches the operator area with the admin host's default port in the Host header", async () => {
+  it("reaches the operator area when the admin host's address carries its default port", async () => {
     const app = await createApiApp({
       write: () => {},
       parseAuth: async (_c, next) => await next(),
