@@ -41,11 +41,14 @@ A screen that fails is listed at the end and the run exits 1; the others are sti
 | `profile-security` | desktop            | 1280, 800, 640            |
 | `group-members`    | desktop            | 1280, 800, 640            |
 | `billing`          | desktop            | 1280, 800, 640            |
+| `billing-plan`     | mobile, plan only  | 780, 390                  |
 | `notifications`    | desktop            | 1280, 800, 640            |
 | `activity`         | desktop            | 1280, 800, 640            |
 | `sign-in`          | mobile             | 780, 390                  |
 
 Desktop is a 1280×800 viewport at device scale 2, mobile a 390×844 viewport at device scale 3.
+`billing-plan` keeps only the 390×208 part of the phone's billing tab that shows the plan, which is
+all the launch blog post's billing picture draws.
 
 ## Feature loops
 

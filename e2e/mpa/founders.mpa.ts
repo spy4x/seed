@@ -68,6 +68,7 @@ test.describe("without JavaScript", () => {
       const lastLine = [...range.getClientRects()].at(-1)!
       return icon.left - lastLine.right
     })
+    expect(gap).toBeGreaterThanOrEqual(0)
     expect(gap).toBeLessThanOrEqual(12)
   })
 })

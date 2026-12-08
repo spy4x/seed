@@ -1,10 +1,12 @@
 import { type ComponentChildren, Fragment, type JSX } from "preact"
 import { IconArrowRight, IconCheck, IconGitHub } from "@spy4x/preact-icons"
+import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Button } from "@spy4x/preact-ui/button"
 import { WindowFrame } from "@spy4x/preact-ui/window-frame"
 import { HIRE_PRICES, hirePrice } from "../hire.ts"
 import { DOCS_PATH } from "../docs-site.ts"
 import { REPOSITORY_URL } from "../brand.ts"
+import { SITE_AUTHOR } from "../site.tsx"
 import { TEST_FILE_COUNT } from "../repo-facts.ts"
 import { TerminalText, useSite } from "../use-site.tsx"
 import { siteEnglishText } from "@ui/site-text.ts"
@@ -146,7 +148,12 @@ function HaveMeBuildIt(): JSX.Element {
           </li>
         ))}
       </ul>
-      <div class="mt-auto flex flex-col sm:flex-row">
+      {/* Who builds it fills the space the shorter card leaves above its button. */}
+      <p class="mt-auto flex items-center gap-3 text-sm text-muted" data-e2e="home-founders-byline">
+        <Avatar src="/anton/photo-64.webp" name={SITE_AUTHOR.name} alt="" size="lg" />
+        <span>{t.t(`ForFounders.byline`)}</span>
+      </p>
+      <div class="flex flex-col sm:flex-row">
         <Button
           href={href(`/for-founders`)}
           variant="secondary"
@@ -165,8 +172,8 @@ function HaveMeBuildIt(): JSX.Element {
 /**
  * "Two ways to start", side by side from 1024 px: build it yourself (`#quick-start`) or have the
  * owner build it. A product deletes the second card, and the first then spans the row. The
- * founder's card holds less, so it gets 2 parts of 5: its text wraps more, which cuts the empty
- * space above its button (at 1440 px, 151 px instead of 219).
+ * founder's card holds less, so it gets 2 parts of 5 and its text wraps more; the owner's byline
+ * fills the rest of the space above its button.
  */
 export function TwoPaths(): JSX.Element {
   const { t } = useSite()
