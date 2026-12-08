@@ -519,6 +519,23 @@ export enum AuthAuditEventType {
   BLOG_UPLOAD_TOKEN_REVOKED = 39,
   /** A request with a revoked or expired upload token was refused (`reason=revoked|expired`). */
   BLOG_UPLOAD_TOKEN_REFUSED = 40,
+  /**
+   * The operator made an operator token (docs/operator-access.md, "Operator tokens"). Every
+   * operator token row is on the operator who made the token, and `identifier` names it:
+   * `<id>[ reason=<reason>] role=<role name> access=<read|write> name=<name>`. The number follows
+   * billing's gift events (41 to 43, `BILLING_AUDIT_EVENTS` in `@domain/billing`).
+   */
+  OPERATOR_TOKEN_CREATED = 44,
+  /**
+   * An operator token was revoked: by an operator (`reason=operator:<id>`), or by its maker's
+   * password change or reset (`reason=password-change`, `reason=password-reset`).
+   */
+  OPERATOR_TOKEN_REVOKED = 45,
+  /**
+   * A request with an operator token was refused (`reason=revoked|expired|blocked|role`): `role`
+   * when its maker's role is now below the token's or below operator.
+   */
+  OPERATOR_TOKEN_REFUSED = 46,
 }
 
 export const authAuditBaseSchema = type({
@@ -559,6 +576,9 @@ export const authAuditBaseSchema = type({
     AuthAuditEventType.BLOG_UPLOAD_TOKEN_USED,
     AuthAuditEventType.BLOG_UPLOAD_TOKEN_REVOKED,
     AuthAuditEventType.BLOG_UPLOAD_TOKEN_REFUSED,
+    AuthAuditEventType.OPERATOR_TOKEN_CREATED,
+    AuthAuditEventType.OPERATOR_TOKEN_REVOKED,
+    AuthAuditEventType.OPERATOR_TOKEN_REFUSED,
   ),
   identifier: "string <= 320 | null = null",
   ip: "string <= 45 | null = null",
