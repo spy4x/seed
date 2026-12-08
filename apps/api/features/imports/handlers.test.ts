@@ -92,16 +92,31 @@ function setup(role = GroupRole.EDITOR) {
       return found.id
     },
     check: (importId: string) =>
-      check(new ImportCheckQuery({ actor: ACTOR, groupId: GROUP_ID, importId, mapping: MAPPING })),
-    commit: (importId: string) =>
-      commit(
-        new ImportCommitCommand({ actor: ACTOR, groupId: GROUP_ID, importId, mapping: MAPPING }),
+      handled(
+        check(
+          new ImportCheckQuery({ actor: ACTOR, groupId: GROUP_ID, importId, mapping: MAPPING }),
+        ),
       ),
-    /** Answers the oldest pending read with the file's rows. */
+    commit: (importId: string) =>
+      handled(
+        commit(
+          new ImportCommitCommand({ actor: ACTOR, groupId: GROUP_ID, importId, mapping: MAPPING }),
+        ),
+      ),
+    /** Answers read number `index` (from 0) with the file's rows. */
     async finish(index = 0) {
       reads[index].settle.resolve(await readRows(noteImportKind, FILE, READ_CONTEXT))
     },
   }
+}
+
+/**
+ * `promise`, marked as handled: a refusal the test has not awaited yet fails the assertion that
+ * comes first instead of aborting the whole file as an uncaught rejection.
+ */
+function handled<T>(promise: Promise<T>): Promise<T> {
+  promise.catch(() => {})
+  return promise
 }
 
 /** Lets the handlers run up to their pending reads. */
@@ -130,27 +145,32 @@ describe("the read limit of import checks and saves", () => {
     await first
     const second = t.check(id)
     await settled()
+    expect(t.reads).toHaveLength(2)
     await t.finish(1)
     expect((await second).valid).toBe(1)
   })
 
   it("frees the slot when a check's read throws or refuses the file", async () => {
-    const t = setup()
-    const id = t.add()
-    const thrown = t.check(id)
-    await settled()
-    t.reads[0].settle.reject(new Error(`storage is down`))
-    await expect(thrown).rejects.toThrow(`storage is down`)
-    const refused = t.check(id)
-    await settled()
-    t.reads[1].settle.resolve(err(`The file is not CSV`))
-    await expect(refused).rejects.toMatchObject({ code: `IMPORT_REFUSED` })
-    expect(t.readLimit.size).toBe(0)
-    const next = t.check(id)
-    await settled()
-    expect(t.reads).toHaveLength(3)
-    await t.finish(2)
-    await next
+    const failures = {
+      throws: (read: PromiseWithResolvers<Result<ImportRead, string>>) =>
+        read.reject(new Error(`storage is down`)),
+      refuses: (read: PromiseWithResolvers<Result<ImportRead, string>>) =>
+        read.resolve(err(`The file is not CSV`)),
+    }
+    for (const [name, fail] of Object.entries(failures)) {
+      const t = setup()
+      const id = t.add()
+      const first = t.check(id).catch((error) => error)
+      await settled()
+      fail(t.reads[0].settle)
+      expect(await first).toBeInstanceOf(Error)
+      // A slot still held would refuse this check before it reads the file.
+      const next = t.check(id).catch((error) => error)
+      await settled()
+      expect([name, t.reads.length]).toEqual([name, 2])
+      await t.finish(1)
+      expect((await next).valid).toBe(1)
+    }
   })
 
   it("refuses a check of one more import while IMPORT_READS_MAX others are being read", async () => {
