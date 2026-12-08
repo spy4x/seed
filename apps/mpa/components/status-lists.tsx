@@ -29,7 +29,7 @@ export const NOT_BUILT = [`HomeStatus.notBuiltAndroid`, `HomeStatus.notBuiltDesk
 
 /**
  * The honest status: a "Works today" card and a "Not built yet" card, side by side from `md`
- * (the long one wider from `lg`, in two columns from `xl`: at `lg` a column was 178 px), and the
+ * (the long one wider from `lg`, in two columns from `xl`: at 1024 px a column was 187 px), and the
  * link to follow progress on GitHub. `/features#status` draws it.
  */
 export function StatusLists(): JSX.Element {
