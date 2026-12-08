@@ -3,14 +3,10 @@ import type { IconProps } from "@spy4x/preact-icons"
 import { type AuthCredentials, AuthForm } from "@spy4x/preact-system/auth-form"
 import { type AccountMenuLanguage, AccountTag } from "@spy4x/preact-system/account-menu"
 import { AppShell } from "@spy4x/preact-system/app-shell"
-import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
-import { Card } from "@spy4x/preact-ui/card"
-import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { Link } from "@spy4x/preact-ui/link"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { Stack } from "@spy4x/preact-ui/layout"
-import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { AuthCard } from "./auth-screen.tsx"
 import {
   type FrameShortcuts,
@@ -207,54 +203,6 @@ export function adminNavPath(
     if (under && href.length > best.length) best = href
   }
   return best || path
-}
-
-/**
- * The page of a module that has nothing yet: its title and a quiet "coming soon". It tells
- * an operator the section exists and is planned, not broken.
- */
-export function AdminComingSoon(
-  { title, description, Icon }: {
-    title: string
-    description: string
-    Icon?: ComponentType<IconProps>
-  },
-): JSX.Element {
-  const t = useAdminText()
-  return (
-    <Stack>
-      <PageHeader title={title} titleDataE2E="admin-module-title" />
-      <ComingSoonPanel
-        title={t.t("AdminFrame.comingSoon", { title })}
-        description={description}
-        Icon={Icon}
-      />
-    </Stack>
-  )
-}
-
-/** The "coming soon" panel itself, for a page and for a person tab alike. */
-export function ComingSoonPanel(
-  { title, description, Icon }: {
-    title: string
-    description: string
-    Icon?: ComponentType<IconProps>
-  },
-): JSX.Element {
-  const t = useAdminText()
-  return (
-    // A card with the empty state in its body's place: no dashed box beside the page's solid cards.
-    <Card data-e2e="admin-coming-soon">
-      <EmptyState
-        inset
-        icon={Icon && <Icon class="size-8 text-muted" aria-hidden="true" />}
-        title={title}
-        headingLevel={2}
-        description={description}
-        action={<Badge text={t.t("AdminFrame.comingSoonBadge")} tone="neutral" />}
-      />
-    </Card>
-  )
 }
 
 /**
