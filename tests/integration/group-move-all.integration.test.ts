@@ -16,7 +16,8 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 /**
  * Moving all of a group's data against a real Postgres: one transaction, rights in both groups on
  * locked rows, one change and one audit event per group, the target's cap, and nothing moved when
- * anything fails halfway. Needs `DB_*` (recipe in docs/handoff.md); it fails when they are missing.
+ * anything fails halfway. Needs `DB_*` (`test:integration:throwaway`); it fails when they are
+ * missing.
  */
 
 const NO_CAP = { maxNotes: null }

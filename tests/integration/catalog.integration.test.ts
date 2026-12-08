@@ -34,7 +34,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * their audit rows, the version check, retried creates, colours, sizes and sold-out sizes, photos
  * and their images, categories, and what the public website may read.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

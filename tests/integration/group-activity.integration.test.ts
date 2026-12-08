@@ -23,7 +23,7 @@ import { expectVersion7Ids } from "./ids.ts"
  * A group's activity log against a real Postgres built from schema.sql: every command of the group
  * writes the event the log shows, the log pages without skipping, a link exists only while the note
  * is in the group, and the worker's retention deletes old events. Needs "DB_HOST", "DB_USER",
- * "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when they are missing.
+ * "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when they are missing.
  */
 
 const NO_LIMITS = { maxMembers: null, memberRoles: true }

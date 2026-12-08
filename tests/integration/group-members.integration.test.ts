@@ -10,7 +10,7 @@ import { expectVersion7Ids } from "./ids.ts"
  * The members of a group against a real Postgres built from schema.sql: the list, role changes,
  * removal and leaving, who may do each, and what each leaves behind (audit rows, the raised
  * revision, the access-lost notification). Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME"
- * (recipe in docs/handoff.md); it fails when they are missing.
+ * (`test:integration:throwaway`); it fails when they are missing.
  */
 
 async function auditKinds(sql: postgres.Sql, groupId: string): Promise<string[]> {

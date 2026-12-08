@@ -44,7 +44,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * Sign-up that proves the address first (#142), through the exact `createSignIn`, `AppDbBase` and
  * worker job the app runs, on a schema built from every migration. The request must do the same
  * work for every address and never ask whether an account uses it; only the right code may tell.
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when
  * they are missing rather than skipping.
  */
 

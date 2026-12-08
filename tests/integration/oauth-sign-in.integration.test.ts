@@ -56,7 +56,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * answers the token and profile requests from a table, and any other request fails the test, so
  * nothing here reaches the network.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

@@ -59,7 +59,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * Personal API tokens (#167) against a real Postgres, through the real sign-in, the real token
  * service and both real routes: what the table keeps, who a token acts as and when it stops.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

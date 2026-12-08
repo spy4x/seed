@@ -14,7 +14,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * Seed's own post files against a real Postgres with every migration applied, after an operator
  * changed a post's address in the admin panel (#758).
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

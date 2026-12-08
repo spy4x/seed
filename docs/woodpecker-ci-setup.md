@@ -286,9 +286,9 @@ Deno image by tag and digest: update both. Keep them equal to `DENO_VERSION` in 
 ## Running the steps locally
 
 ```bash
-# The checks, the integration tests (recipe in docs/handoff.md) and the smoke set
+# The checks, the integration tests on a Postgres and Valkey of their own, and the smoke set
 deno task check
-deno task test:integration
+deno task test:integration:throwaway
 deno task e2e:local --smoke
 # The secrets scan of your branch
 gitleaks git . --redact --log-opts=origin/main..HEAD

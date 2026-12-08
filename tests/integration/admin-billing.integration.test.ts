@@ -36,7 +36,7 @@ import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
  * revenue figures against a hand count, the customer list's chips, order and search, a customer's
  * operator history, and the claim that audits each idempotency key once.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

@@ -13,7 +13,7 @@ import { revision, team, withSchema } from "./group-team.ts"
  * Transferring a group's ownership against a real Postgres built from schema.sql: what a transfer
  * changes and writes, what it does to the old owner's invitations, and that the group never has
  * zero or two owners, even with two transfers at once. Needs "DB_HOST", "DB_USER", "DB_PASS" and
- * "DB_NAME" (recipe in docs/handoff.md); it fails when they are missing.
+ * "DB_NAME" (`test:integration:throwaway`); it fails when they are missing.
  */
 
 async function refusal(write: Promise<unknown>): Promise<string> {

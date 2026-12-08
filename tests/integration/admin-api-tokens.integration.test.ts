@@ -23,7 +23,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * answer carries a token's hash, a device's endpoint or keys or a notification's payload, and that
  * a revoke and a removal change the row and write an audit row naming the operator.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

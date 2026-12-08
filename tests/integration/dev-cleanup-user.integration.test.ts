@@ -16,7 +16,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * The development-only `POST /test/cleanup-user` against a real Postgres, for users made through
  * `signIn.signUp`, which writes the same rows as a sign-up whose code was entered.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
