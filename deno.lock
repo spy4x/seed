@@ -116,7 +116,7 @@
     "npm:arktype@2.2.3": "2.2.3",
     "npm:fake-indexeddb@6.2.5": "6.2.5",
     "npm:fflate@0.8.2": "0.8.2",
-    "npm:happy-dom@20.14.5": "20.14.5",
+    "npm:happy-dom@21.0.4": "21.0.4",
     "npm:marked@18.1.1": "18.1.1",
     "npm:minisearch@7.2.0": "7.2.0",
     "npm:nodemailer@10.6.1": "10.6.1",
@@ -1585,8 +1585,8 @@
     "@types/estree@1.0.9": {
       "integrity": "sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg=="
     },
-    "@types/node@26.6.3": {
-      "integrity": "sha512-dsqMQQoeTLqu9wynDD00q573mNzso3IdQOAfHRJqLCcmCFPoGo9A1bDpUcv/9tnKpErQWv9uKeGfl37EIS02Yg==",
+    "@types/node@26.6.11": {
+      "integrity": "sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==",
       "dependencies": [
         "undici-types"
       ]
@@ -1794,8 +1794,8 @@
     "graceful-fs@4.2.12": {
       "integrity": "sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw=="
     },
-    "happy-dom@20.14.5": {
-      "integrity": "sha512-x/RzkpWO40bTjIoT30iQtt64FLLmH/iRcUCN2X//bLx7H3ifkdfPXyqsro/OYtqzIAhiLMMA7mmiOR9C3NOKjQ==",
+    "happy-dom@21.0.4": {
+      "integrity": "sha512-tFm+GaLBgo6o0awHnvHaNoraVo27qJ+2tZEtZ+cIa08hXbeitrxAJajLI05hsUy/2/YTKcUjQYzHe5mCcraLBw==",
       "dependencies": [
         "@types/node",
         "@types/whatwg-mimetype",
@@ -2487,7 +2487,7 @@
           "npm:@deno/vite-plugin@2.0.4",
           "npm:@preact/preset-vite@2.10.2",
           "npm:@tailwindcss/vite@4.1.18",
-          "npm:happy-dom@20.14.5",
+          "npm:happy-dom@21.0.4",
           "npm:tailwindcss@4.1.18",
           "npm:vite@7.3.8"
         ]
@@ -2511,7 +2511,7 @@
           "npm:@preact/preset-vite@2.10.2",
           "npm:@tailwindcss/vite@4.1.18",
           "npm:fake-indexeddb@6.2.5",
-          "npm:happy-dom@20.14.5",
+          "npm:happy-dom@21.0.4",
           "npm:preact-render-to-string@6.7.0",
           "npm:tailwindcss@4.1.18",
           "npm:vite@7.3.8"
@@ -2519,12 +2519,12 @@
       },
       "libs/platform": {
         "dependencies": [
-          "npm:happy-dom@20.14.5"
+          "npm:happy-dom@21.0.4"
         ]
       },
       "libs/ui": {
         "dependencies": [
-          "npm:happy-dom@20.14.5",
+          "npm:happy-dom@21.0.4",
           "npm:preact-render-to-string@6.7.0"
         ]
       }
