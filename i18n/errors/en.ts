@@ -132,6 +132,7 @@ export default {
   "Reason.IDEMPOTENCY_KEY_REUSED":
     "Something went wrong sending this. Reload the page and try again.",
   "Reason.ID_ALREADY_EXISTS": "This already exists. Reload the page and try again.",
+  "Reason.IMPORT_BUSY": "We're still working on this import. Try again in a moment.",
   "Reason.IMPORT_REFUSED": "We can't import this file. Nothing was changed.",
   "Reason.INTERNAL_ERROR": "Something went wrong on our side. Try again.",
   "Reason.INVALID_CURSOR": "The list changed. Reload the page.",

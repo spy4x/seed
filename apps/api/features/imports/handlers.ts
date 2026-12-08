@@ -1,4 +1,5 @@
 import type { CommandHandler, QueryHandler } from "@spy4x/platform/cqrs"
+import { InFlightLimit } from "@spy4x/platform/universal/concurrency"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { GroupRole } from "@domain/groups"
 import {
@@ -38,6 +39,45 @@ export interface ImportHandlerDependencies {
     "create" | "get" | "listForUser" | "read" | "review" | "requestCommit" | "requestRead" | "undo"
   >
   kinds: readonly ImportKind[]
+  /**
+   * Caps the stored-file reads of checks and saves: one check and one save per import at a time,
+   * at most {@link IMPORT_READS_MAX} in the process. Keys are `check:<id>` and `commit:<id>`.
+   */
+  readLimit: InFlightLimit
+}
+
+/**
+ * Most import files the API reads at once, per process. Each read holds a whole file's rows in
+ * memory (up to ~60 MiB for a heavy file); four keep the worst case near a quarter of a 512 MiB
+ * container while letting a few households preview at the same time.
+ */
+export const IMPORT_READS_MAX = 4
+
+/** The read gate of {@link ImportHandlerDependencies}: one per key, {@link IMPORT_READS_MAX} in all. */
+export function importReadLimit(): InFlightLimit {
+  return new InFlightLimit({ perKey: 1, total: IMPORT_READS_MAX })
+}
+
+/**
+ * Takes a read slot for one step of an import, or refuses with `IMPORT_BUSY` (429) when that step
+ * of that import already runs or the process reads {@link IMPORT_READS_MAX} files.
+ */
+function enterRead(
+  limit: InFlightLimit,
+  step: `check` | `commit`,
+  importId: string,
+): () => void {
+  const key = `${step}:${importId}`
+  const release = limit.tryEnter(key)
+  if (release) return release
+  throw new ImportError(
+    "IMPORT_BUSY",
+    limit.holders(key) > 0
+      ? `This import is already being ${
+        step === `check` ? `checked` : `saved`
+      }. Try again in a moment.`
+      : `Too many imports are being read right now. Try again in a moment.`,
+  )
 }
 
 /**
@@ -125,33 +165,39 @@ export function createImportCheckHandler(
         `Only a read import that is not saved can be checked`,
       )
     }
-    const read = await dependencies.imports.read(kind, found)
-    if (!read.ok) throw new ImportError("IMPORT_REFUSED", read.error)
-    assertMapping(kind, data.mapping, columnCount(read.value))
-    const { values, valueRows, result } = checkRows(
-      kind,
-      read.value.rows,
-      data.mapping,
-      found.options,
-    )
-    if (!kind.review) return result
-    const shown = values.slice(0, IMPORT_REVIEW_ROWS_MAX)
-    const reviews = shown.length === 0 ? [] : await dependencies.imports.review(kind, shown, {
-      importId: found.id,
-      groupId: data.groupId,
-      actorId: data.actor.userId,
-      role: role!,
-      options: found.options,
-    })
-    return {
-      ...result,
-      reviews: reviews.map(({ skip, suggestions, overridable }, index) => ({
-        row: valueRows[index],
-        cells: [...read.value.rows[valueRows[index] - 1]],
-        skip,
-        suggestions,
-        overridable: overridable === true,
-      })),
+    // The file's rows stay in memory until the answer is built, so the slot is held until then.
+    const release = enterRead(dependencies.readLimit, `check`, found.id)
+    try {
+      const read = await dependencies.imports.read(kind, found)
+      if (!read.ok) throw new ImportError("IMPORT_REFUSED", read.error)
+      assertMapping(kind, data.mapping, columnCount(read.value))
+      const { values, valueRows, result } = checkRows(
+        kind,
+        read.value.rows,
+        data.mapping,
+        found.options,
+      )
+      if (!kind.review) return result
+      const shown = values.slice(0, IMPORT_REVIEW_ROWS_MAX)
+      const reviews = shown.length === 0 ? [] : await dependencies.imports.review(kind, shown, {
+        importId: found.id,
+        groupId: data.groupId,
+        actorId: data.actor.userId,
+        role: role!,
+        options: found.options,
+      })
+      return {
+        ...result,
+        reviews: reviews.map(({ skip, suggestions, overridable }, index) => ({
+          row: valueRows[index],
+          cells: [...read.value.rows[valueRows[index] - 1]],
+          skip,
+          suggestions,
+          overridable: overridable === true,
+        })),
+      }
+    } finally {
+      release()
     }
   }
 }
@@ -169,8 +215,13 @@ export function createImportCommitHandler(
     const found = await visible(dependencies, data.groupId, data.importId, data.actor.userId)
     if (found.status === ImportStatus.READY) {
       const kind = kindOf(dependencies.kinds, found.kind)
-      const read = await dependencies.imports.read(kind, found)
-      if (read.ok) assertMapping(kind, data.mapping, columnCount(read.value))
+      const release = enterRead(dependencies.readLimit, `commit`, found.id)
+      try {
+        const read = await dependencies.imports.read(kind, found)
+        if (read.ok) assertMapping(kind, data.mapping, columnCount(read.value))
+      } finally {
+        release()
+      }
       if (data.choices) assertChoices(kind, data.choices, found.rowCount ?? 0)
       if (data.keep) assertKeep(data.keep, found.rowCount ?? 0)
     }

@@ -46,6 +46,7 @@ import {
   createImportOptionsHandler,
   createImportUndoHandler,
   type ImportHandlerDependencies,
+  importReadLimit,
 } from "../../apps/api/features/imports/handlers.ts"
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 import { team, withSchema } from "./group-team.ts"
@@ -69,6 +70,7 @@ function handlers(sql: postgres.Sql, kinds: readonly ImportKind[] = KINDS) {
       `)[0]?.role ?? null,
     imports: new PostgresImportRepository(sql, kinds),
     kinds,
+    readLimit: importReadLimit(),
   }
   return {
     create: createImportCreateHandler(dependencies),
