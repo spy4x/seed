@@ -691,6 +691,8 @@ export interface WaitingPasswordSignUp {
   email: string
   /** ISO 8601. After this the sign-up no longer works. */
   expiresAt: string
+  /** Three emoji that its code mail shows too, so the person can tell that mail from others. */
+  label: string
 }
 
 /** What `GET /api/auth/password/sign-up` answers: the sign-up that waits, or `null`. */

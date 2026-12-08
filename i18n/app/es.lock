@@ -1556,6 +1556,7 @@ SignUpCodeScreen.existsTitle	2f85548f7438cff9
 SignUpCodeScreen.existsWith	6b2f8e4cb6e13a12
 SignUpCodeScreen.expired	f26f88323fb6dbe1
 SignUpCodeScreen.expiredTitle	e380063bc1a498fc
+SignUpCodeScreen.label	e52226f458f3b060
 SignUpCodeScreen.loading	ba3bbbe10d8bef66
 SignUpCodeScreen.offline	5291d1df62983de4
 SignUpCodeScreen.resend	9200fc2f31ae11ab

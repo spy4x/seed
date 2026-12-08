@@ -1943,6 +1943,7 @@ export default {
       "Прошло больше {count} минуты или код слишком много раз ввели неверно. Аккаунт не создан.",
   },
   "SignUpCodeScreen.startAgain": "Начать заново",
+  "SignUpCodeScreen.label": "Используйте только письмо с меткой <label>{label}</label>.",
   "SignedInDevices.failed": "Не удалось выйти из аккаунта на том устройстве",
   "SignedInDevices.savedTitle": "Сохранённый список устройств",
   "SignedInDevices.savedBody":

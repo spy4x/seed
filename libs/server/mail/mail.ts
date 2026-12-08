@@ -213,6 +213,9 @@ export function oneLine(value: string): string {
   return value.replace(/[\p{Cc}\u2028\u2029]+/gu, ` `).trim()
 }
 
+/** The left-to-right mark, U+200E: invisible, it gives a run of neutral characters a direction. */
+export const LRM = String.fromCodePoint(0x200e)
+
 /** The four bidirectional isolate marks, LRI, RLI, FSI and PDI. */
 const ISOLATE_MARKS = /[\u2066-\u2069]/g
 
@@ -427,13 +430,19 @@ export function signInCodeMail(
 /**
  * The mail that carries a code proving the address it is sent to. The code is what the person
  * types; the mail holds no link, so nothing in it signs anybody in.
+ *
+ * A sign-up's mail also names the sign-up's `label`, after the code: strangers can sign up the
+ * same address, and the label tells its owner which mail answers their own page. The code stays
+ * the second paragraph and the subject stays the same.
  */
 export function emailCodeMail(
   brand: MailBrand,
-  { to, code, validMinutes, reader }: {
+  { to, code, validMinutes, label, reader }: {
     to: string
     code: string
     validMinutes: number
+    /** The waiting sign-up's label, as its page shows it; left out for any other code. */
+    label?: string
     reader: MailReader
   },
 ): EmailMessage {
@@ -442,6 +451,9 @@ export function emailCodeMail(
     { key: `EmailCodeMail.asked`, values: { host: hostOf(brand) } },
     { code },
     { key: `EmailCodeMail.valid`, values: { count: validMinutes } },
+    // A left-to-right mark first: emoji have no direction of their own, so inside Arabic the
+    // isolation would take the sentence's and draw the three in reverse order.
+    ...(label ? [{ key: `EmailCodeMail.label`, values: { label: isolate(LRM + label) } }] : []),
     { key: `EmailCodeMail.ignore` },
   ])
 }

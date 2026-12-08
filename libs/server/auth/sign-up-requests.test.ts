@@ -7,9 +7,11 @@ import {
   accountUsing,
   attemptSignUpCode,
   issueSignUpCode,
+  SIGN_UP_LABEL_EMOJI,
   SIGN_UP_MAX_GUESSES,
   SIGN_UP_TTL_MINUTES,
   signUpExpiry,
+  signUpLabel,
 } from "./sign-up-requests.ts"
 
 const NOW = new Date("2026-10-17T10:00:00Z")
@@ -113,5 +115,26 @@ describe("accountUsing", () => {
     })
 
     expect(await accountUsing(store, "ann@example.com")).toBe(null)
+  })
+})
+
+describe("signUpLabel", () => {
+  it("gives the same label for the same sign-up every time", async () => {
+    expect(await signUpLabel(REQUEST.id)).toBe(await signUpLabel(REQUEST.id))
+  })
+
+  it("picks the label from the hash of the sign-up's id, not from the id's text", async () => {
+    // Two ids that differ in their last character only get unrelated labels.
+    expect(await signUpLabel(REQUEST.id)).toBe("🐢🍉🍌")
+    expect(await signUpLabel(OTHER.id)).toBe("🍎🍉🍀")
+  })
+
+  it("is three emoji of the list, each one code point, from 32 distinct ones", async () => {
+    expect(SIGN_UP_LABEL_EMOJI).toHaveLength(32)
+    expect(new Set(SIGN_UP_LABEL_EMOJI).size).toBe(32)
+    for (const emoji of SIGN_UP_LABEL_EMOJI) expect([...emoji]).toHaveLength(1)
+    const label = [...await signUpLabel(REQUEST.id)]
+    expect(label).toHaveLength(3)
+    for (const emoji of label) expect(SIGN_UP_LABEL_EMOJI).toContain(emoji)
   })
 })

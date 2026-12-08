@@ -29,6 +29,7 @@ DataExportReadyMail.ready	fe02bf1c23ddcfbb
 DataExportReadyMail.subject	cef088a3d8242181
 EmailCodeMail.asked	16d809f8856c68da
 EmailCodeMail.ignore	78c303facc5a3afa
+EmailCodeMail.label	0c194f63655fbc51
 EmailCodeMail.subject	b847765bed49b42f
 EmailCodeMail.valid	22e888067cce47b9
 GiftEndingMail.next	7a5454099e3249a2

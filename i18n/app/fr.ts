@@ -1917,6 +1917,7 @@ export default {
       "Elle a pris plus de {count} minutes, ou le code a été mal saisi trop de fois. Rien n’a été créé.",
   },
   "SignUpCodeScreen.startAgain": "Recommencer",
+  "SignUpCodeScreen.label": "Utilisez uniquement l’e-mail marqué <label>{label}</label>.",
   "SignedInDevices.failed": "Impossible de déconnecter cet appareil",
   "SignedInDevices.savedTitle": "Copie enregistrée de vos appareils",
   "SignedInDevices.savedBody":

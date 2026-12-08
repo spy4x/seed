@@ -1853,6 +1853,7 @@ export default {
       "Levou mais de {count} minutos, ou o código foi digitado errado vezes demais. Nada foi criado.",
   },
   "SignUpCodeScreen.startAgain": "Começar de novo",
+  "SignUpCodeScreen.label": "Use só o e-mail marcado com <label>{label}</label>.",
   "SignedInDevices.failed": "Não foi possível desconectar esse dispositivo",
   "SignedInDevices.savedTitle": "Cópia salva dos seus dispositivos",
   "SignedInDevices.savedBody":

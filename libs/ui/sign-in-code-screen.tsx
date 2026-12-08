@@ -48,8 +48,8 @@ export function CodeSentence({ messageKey, email }: { messageKey: string; email:
 export interface CodeStepProps {
   /** The address the code went to. */
   email: string
-  /** The catalog key of the sentence under the heading, given `{email}`. */
-  sentence: string
+  /** The catalog key of the sentence under the heading, given `{email}`, or the sentence drawn. */
+  sentence: string | JSX.Element
   /** The catalog key of the heading; the library's "Check your inbox" when left out. */
   heading?: string
   /** How many minutes a code works. */
@@ -105,7 +105,9 @@ export function CodeStep(
   return (
     <div class="flex w-full flex-col gap-6" ref={step} data-e2e={e2e}>
       <MailedCodeStep
-        sentence={<CodeSentence messageKey={sentence} email={email} />}
+        sentence={typeof sentence === `string`
+          ? <CodeSentence messageKey={sentence} email={email} />
+          : sentence}
         minutes={minutes}
         onSubmit={onCode}
         onResend={onResend}

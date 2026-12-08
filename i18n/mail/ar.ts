@@ -55,6 +55,8 @@ export default {
     "other": "يعمل الرمز مرة واحدة فقط، وخلال {count} دقيقة.",
   },
   "EmailCodeMail.ignore": "إذا لم تطلب ذلك، فتجاهل هذه الرسالة، ولن يتغير شيء.",
+  "EmailCodeMail.label":
+    "هذا الرمز لعملية التسجيل التي تحمل العلامة {label}. لا تستخدمه إلا إذا أظهرت صفحة التسجيل العلامة نفسها.",
   "InvitationMail.subject": "دعوة للانضمام إلى «{group}»",
   "InvitationMail.invited":
     "دعاك <strong>{who}</strong> للانضمام إلى «{group}» على {host} بدور {role}.",

@@ -10,6 +10,7 @@ import { normalizeEmail } from "@spy4x/server/auth"
 import { SignUpOutcome } from "@api/services/sign-up.ts"
 import { APIContext } from "../_types.ts"
 import { readApiJson } from "@api/services/json-body.ts"
+import { signUpLabel } from "@server/auth/sign-up-requests.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
 import type { AuthRouteDependencies } from "./auth.ts"
 import {
@@ -76,8 +77,13 @@ export function createSignUpRoutes(
     })
     .get(`/password/sign-up`, rateLimits.normal, async (c) => {
       const waiting = await signIn.waitingSignUp(c)
+      // Field by field: the id names the sign-up and never leaves the server; its label does.
       const answer: WaitingPasswordSignUpResponse = {
-        pending: waiting && { email: waiting.email, expiresAt: waiting.expiresAt.toISOString() },
+        pending: waiting && {
+          email: waiting.email,
+          expiresAt: waiting.expiresAt.toISOString(),
+          label: await signUpLabel(waiting.id),
+        },
       }
       return c.json(answer)
     })
