@@ -225,6 +225,21 @@ describe("the blog list", () => {
       .toBe("/blog/0195f0b4-3c1e-7a00-8000-000000000001")
   })
 
+  it("lets a scheduled post's go-live line break only between its label and its date (#859)", async () => {
+    const post = {
+      ...listed.posts[0],
+      status: "scheduled" as const,
+      publishAt: "2031-03-04T10:00:00.000Z",
+      publishedAt: null,
+    }
+    await mount(<AdminBlogListScreen {...listProps([], { list: { ...listed, posts: [post] } })} />)
+    const line = [...document.querySelectorAll("tbody td span")]
+      .map((span) => span.textContent ?? "")
+      .find((text) => text.startsWith("Goes live "))
+    // The date's spaces are no-break ones: the one breakable space is the label's.
+    expect(line).toMatch(/^Goes live [^ ]+$/)
+  })
+
   it("toggles the posts that need sharing with its count, which drops the status", async () => {
     const calls: unknown[][] = []
     const sharing = { activeChannels: 1, needsSharing: 2, toDo: {} }
