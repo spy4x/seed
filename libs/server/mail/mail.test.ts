@@ -16,6 +16,7 @@ import {
   dataExportReadyMail,
   emailCodeMail,
   invitationMail,
+  LRM,
   mailOffWarning,
   type MailReader,
   MailTransport,
@@ -395,6 +396,31 @@ describe("emailCodeMail", () => {
     expect(mail.html).not.toContain("a<b-C9_z")
     expect(mail.text).not.toMatch(/https?:\/\//)
   })
+
+  it("names no sign-up when it is given no label", () => {
+    expect(mail.text!.trimEnd().split("\n\n")).toEqual([
+      "Enter this code at app.example.com to confirm your email.",
+      "a<b-C9_z",
+      "It works once, for 10 minutes.",
+      "If you didn't ask for this, ignore this email. Nothing will change.",
+    ])
+  })
+
+  it("names the sign-up's label in a paragraph after the code, with the same subject", () => {
+    const labelled = emailCodeMail(
+      { webAppUrl: "https://app.example.com" },
+      { to: "ann@example.com", reader: EN, code: "a<b-C9_z", validMinutes: 10, label: "🐢🍉🍌" },
+    )
+    const paragraphs = labelled.text!.split("\n\n")
+
+    expect(labelled.subject).toBe(mail.subject)
+    expect(paragraphs[1]).toBe("a<b-C9_z")
+    expect(paragraphs[3]).toBe(
+      `This code answers the sign-up marked ${iso(`${LRM}🐢🍉🍌`)}. ` +
+        "Use it only if the sign-up page shows the same mark.",
+    )
+    expect(labelled.html).toContain(`<bdi>${LRM}🐢🍉🍌</bdi>`)
+  })
 })
 
 describe("invitationMail", () => {
@@ -576,6 +602,13 @@ function everyMail(reader: MailReader) {
       reader,
     }),
     emailCodeMail(brand, { to: "a@example.com", code: "ABCD1234", validMinutes: 10, reader }),
+    emailCodeMail(brand, {
+      to: "a@example.com",
+      code: "ABCD1234",
+      validMinutes: 10,
+      label: "🐢🍉🍌",
+      reader,
+    }),
     invitationMail(brand, {
       to: "a@example.com",
       link,
@@ -705,8 +738,8 @@ describe("mail in the reader's language (#277)", () => {
 
   it("names a role and a plan as the app's screens do, in the reader's language", () => {
     const mails = everyMail({ ...EN, language: "de" })
-    expect(mails[4].text).toContain("als Bearbeiter beizutreten")
-    expect(mails[10].text).toContain("für Pro endet")
+    expect(mails[5].text).toContain("als Bearbeiter beizutreten")
+    expect(mails[11].text).toContain("für Pro endet")
   })
 })
 
@@ -805,7 +838,7 @@ describe("mail and a full stop after a date (#277)", () => {
   const DOUBLED = /\p{L}\.(?:<\/\w+>|\u2069)*\.(?!\.)/u
 
   it("writes one full stop after a Russian date that ends in «г.»", () => {
-    const [deletion] = everyMail({ ...EN, language: "ru", locale: "ru-RU" }).slice(5)
+    const [deletion] = everyMail({ ...EN, language: "ru", locale: "ru-RU" }).slice(6)
     expect(deletion.text).toContain("навсегда 15 октября 2026 г.\n")
     expect(deletion.text).not.toContain("г..")
     expect(deletion.html).toContain("<strong>15 октября 2026 г.</strong></p>")

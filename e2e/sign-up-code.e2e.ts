@@ -30,6 +30,17 @@ async function askForCode(
   return await nextCode(request, lastMailUrl, email, before)
 }
 
+/** Checks that the page shows the label written in the newest mail to `email`, its own. */
+async function expectSameLabel(page: Page, request: APIRequestContext, email: string) {
+  const label = page.locator("[data-e2e=sign-up-code-label]")
+  await expect(label).toHaveText(/^\p{Extended_Pictographic}{3}$/u)
+  const mail = await lastMail(request, lastMailUrl, email)
+  const shown = (await label.textContent())!
+  // After the code, which stays the second paragraph.
+  expect(mail!.text.split(`\n\n`).findIndex((paragraph) => paragraph.includes(shown)))
+    .toBeGreaterThan(1)
+}
+
 test("the first sign-up code makes a new one wait, also after a reload", async ({ page, request }) => {
   const email = `e2e-sign-up-wait-${uuidV7().slice(-8)}@example.com`
   await cleanup(request, email)
@@ -47,7 +58,7 @@ test("the first sign-up code makes a new one wait, also after a reload", async (
   }
 })
 
-test("two sign-ups of one address: the first code signs in, the second finds the account and hands the address to sign-in", async ({ browser, request }) => {
+test("two sign-ups of one address: each page shows its own mail's label, the first code signs in, the second finds the account and hands the address to sign-in", async ({ browser, request }) => {
   // A fresh address each run: each sign-up spends one of the client's three code mails an hour.
   const email = `e2e-sign-up-race-${uuidV7().slice(-8)}@example.com`
   await cleanup(request, email)
@@ -62,12 +73,15 @@ test("two sign-ups of one address: the first code signs in, the second finds the
       email,
       await lastMail(request, lastMailUrl, email),
     )
+    // Each page shows the label of the mail that answers it, so the owner can tell them apart.
+    await expectSameLabel(firstPage, request, email)
     const secondCode = await askForCode(
       secondPage,
       request,
       email,
       await lastMail(request, lastMailUrl, email),
     )
+    await expectSameLabel(secondPage, request, email)
 
     await firstPage.locator("[data-e2e=mailed-code-step-code]").pressSequentially(firstCode)
     await gotoApp(

@@ -1,7 +1,12 @@
 import type postgres from "postgres"
 import type { AuthStore } from "@spy4x/server/auth"
 import type { EmailSender } from "@spy4x/email/sender"
-import { issueSignUpCode, SIGN_UP_TTL_MINUTES, signUpRequests } from "../auth/sign-up-requests.ts"
+import {
+  issueSignUpCode,
+  SIGN_UP_TTL_MINUTES,
+  signUpLabel,
+  signUpRequests,
+} from "../auth/sign-up-requests.ts"
 import { emailCodeMail, type MailBrand } from "../mail/mail.ts"
 import { requestReader } from "../mail/reader.ts"
 import { enqueueJob, type JobHandler } from "./jobs.ts"
@@ -55,6 +60,8 @@ export function signUpCodeMailJob(deps: SignUpCodeMailDeps): JobHandler {
           to: signUp.email,
           code,
           validMinutes: SIGN_UP_TTL_MINUTES,
+          // The same label as the page that waits for this code, so the reader can match them.
+          label: await signUpLabel(signUp.id),
           // No account is known yet: the mail speaks the language of the page that asked.
           reader: requestReader(signUp.language),
         }),
