@@ -30,6 +30,9 @@ export const AUTH_API_PREFIX = "/api/auth"
  */
 export const DEMO_ADMIN_ELSEWHERE = `This account signs in to the admin panel only`
 
+/** Sign-out, the one account route the web app's host keeps without the SPA. */
+const SIGN_OUT_PATH = `/api/auth/sign-out`
+
 /** Whether `path` is the operator area or a route under it. */
 export function isAdminApiPath(path: string): boolean {
   return path === ADMIN_API_PREFIX || path.startsWith(`${ADMIN_API_PREFIX}/`)
@@ -50,9 +53,12 @@ function isAuthApiPath(path: string): boolean {
  * - On any other host, the operator area is 404: a session of the web app, or a script on its
  *   page, never reaches it.
  * - With no admin host configured, the operator area is 404 everywhere.
- * - Without the SPA (`spa: false`, `SPA=false`), every account route under `/api/auth` is 404 on
- *   every host but the admin host: sign-up, sign-in codes, Google and GitHub, guests and passkeys.
- *   Nobody can make or enter an account there, and the admin host keeps its own sign-in.
+ * - Without the SPA (`spa: false`, `SPA=false`), every account route under `/api/auth` but
+ *   sign-out is 404 on every host but the admin host: sign-up, sign-in codes, Google and GitHub,
+ *   guests and passkeys. Nobody can make or enter an account there, and the admin host keeps its
+ *   own sign-in. A session made before the switch reaches every other route there as no session
+ *   at all, so a route that needs one answers 401 and the website still serves its browser;
+ *   sign-out alone sees it, so the session can end.
  *
  * - On the public demo (`isPublicDemoAdmin` given), a session of its shared admin account answers
  *   401 on every host but the admin host. Its cookie is the admin host's alone in a browser, but a
@@ -60,8 +66,11 @@ function isAuthApiPath(path: string): boolean {
  *   second factor, or delete the account and so reset the whole demo.
  *
  * The path is the one the router matches, with its percent-escapes decoded, so an escaped letter
- * (`/api/%61dmin`) cannot reach a route the gate did not check. The host is the request's own, as
- * the proxy passed it on. The role check in the operator area's
+ * (`/api/%61dmin`) cannot reach a route the gate did not check. The gate checks it with repeated
+ * slashes collapsed and in lower case, so `/api//admin` or `/API/auth` stays closed should the
+ * router ever match such a spelling; what the router matches does not change. The host is the
+ * request's own, as the proxy passed it on (see {@link isAdminHost}). The role check in the
+ * operator area's
  * route still decides who may use it; this gate only decides from where.
  */
 export function createAdminHostGate(
@@ -74,11 +83,12 @@ export function createAdminHostGate(
 ): MiddlewareHandler<APIContext> {
   return async (c, next) => {
     // The decoded path, the one the router matches: `/api/%61dmin` is the operator area too.
-    const path = c.req.path
+    const path = c.req.path.replace(/\/{2,}/g, `/`).toLowerCase()
     const onAdminHost = isAdminHost(c.req.url, adminHost)
+    const signOut = path === SIGN_OUT_PATH
     const allowed = onAdminHost
       ? isAdminApiPath(path) || ADMIN_HOST_AUTH_PATHS.includes(path)
-      : !isAdminApiPath(path) && (spa || !isAuthApiPath(path))
+      : !isAdminApiPath(path) && (spa || signOut || !isAuthApiPath(path))
     if (!allowed) return errorResponse(c, `not_found`, { message: "Not found" })
     const userId = c.get(`auth`)?.user.id
     if (!onAdminHost && userId !== undefined && await isPublicDemoAdmin?.(userId)) {
@@ -87,11 +97,23 @@ export function createAdminHostGate(
         reason: `DEMO_ADMIN_ELSEWHERE`,
       })
     }
+    // Without the SPA nobody is signed in on this host: a session from before the switch is none.
+    if (!onAdminHost && !spa && !signOut) c.set(`auth`, null)
     await next()
   }
 }
 
-/** Whether the request came to the admin app's host. */
+/**
+ * Whether the request came to the admin app's host. Behind the TLS-terminating proxy the API sees
+ * `http://`, so a Host header of `admin.example.com:443` keeps its port in the URL: the default
+ * ports (`:80`, `:443`) are dropped from both sides, and any other port must match exactly.
+ */
 export function isAdminHost(url: string, adminHost: string | null): boolean {
-  return adminHost !== null && new URL(url).host.toLowerCase() === adminHost.toLowerCase()
+  return adminHost !== null &&
+    withoutDefaultPort(new URL(url).host) === withoutDefaultPort(adminHost)
+}
+
+/** `host` in lower case without a `:80` or `:443` port. */
+function withoutDefaultPort(host: string): string {
+  return host.toLowerCase().replace(/:(80|443)$/, ``)
 }
