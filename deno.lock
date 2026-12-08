@@ -126,6 +126,7 @@
     "npm:preact@10.29.8": "10.29.8_preact-render-to-string@6.7.0",
     "npm:preact@^10.29.8": "10.29.8_preact-render-to-string@6.7.0",
     "npm:reflect-metadata@~0.2.2": "0.2.2",
+    "npm:source-map-js@1.2.2": "1.2.2",
     "npm:tailwind-merge@3.7.0": "3.7.0",
     "npm:tailwindcss@4.1.18": "4.1.18",
     "npm:vite@7.3.8": "7.3.8",
@@ -2060,8 +2061,8 @@
         "kolorist"
       ]
     },
-    "source-map-js@1.2.1": {
-      "integrity": "sha512-UXWMKhLOwVKb728IUtQPXxfYU+usdybtUrK/8uGE8CQMvrhOpwvzDBwj0QhSL7MQc7vIsISBG8VQ8+IDQxpfQA=="
+    "source-map-js@1.2.2": {
+      "integrity": "sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw=="
     },
     "source-map@0.7.6": {
       "integrity": "sha512-i5uvt8C3ikiWeNZSVZNWcfZPItFQOsYTUAOkcUPGd8DqDy1uOUikjt5dG+uRlwyvR108Fb9DOd4GvXfT0N2/uQ=="
@@ -2479,6 +2480,7 @@
       "npm:postgres@3.4.7",
       "npm:preact-render-to-string@6.7.0",
       "npm:preact@10.29.8",
+      "npm:source-map-js@1.2.2",
       "npm:wouter-preact@3.9.0"
     ],
     "members": {

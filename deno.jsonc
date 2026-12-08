@@ -593,7 +593,12 @@
     "postgres": "npm:postgres@3.4.7",
 
     // server/jobs: the person's data export is a ZIP (#229); no shared library writes one.
-    "fflate": "npm:fflate@0.8.3"
+    "fflate": "npm:fflate@0.8.3",
+
+    // Nothing imports it: postcss and @tailwindcss/node ask for `^1.2.1`, and the lock keeps
+    // 1.2.1 (GHSA-68fv-2mgg-jv7q) until a direct pin makes Deno resolve both to this version.
+    // Drop it once neither of them resolves to a version below 1.2.2 without it.
+    "source-map-js": "npm:source-map-js@1.2.2"
     // #endregion Dependencies
   },
   "exclude": [
