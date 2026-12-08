@@ -9,7 +9,7 @@ import {
 } from "@domain/identity"
 import { ADMIN_STATS_PATH, AdminStatsScreen } from "@ui/admin-stats-screen.tsx"
 import type { AdminContext, AdminModule } from "../types.ts"
-import { createStatsState, type StatsModuleState } from "./state.ts"
+import { createStatsState, type StatsModuleState, unknownSource } from "./state.ts"
 
 /** One Stats state per signed-in session, so a return to the page shows the last numbers at once. */
 const states = new WeakMap<AdminContext, StatsModuleState>()
@@ -43,6 +43,13 @@ function StatsView({ context }: { context: AdminContext }): JSX.Element {
     state.load({ days, source })
   }, [state, days, source])
   const { response, pending, error } = state.stats.value
+  // A slug no source has comes back as All sources, so the address and the select follow. This
+  // runs after the load above, which marks a new address pending, so an older answer never counts.
+  useEffect(() => {
+    if (unknownSource(source, state.stats.peek())) {
+      context.navigate(statsHref(days, null), { replace: true })
+    }
+  }, [state, days, source, response, pending, error])
   return (
     <AdminStatsScreen
       days={days}
