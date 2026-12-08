@@ -291,6 +291,14 @@ describe("the blog index", () => {
     expect(textOf(nav).trim()).toBe(`All topics Engineering Product`)
   })
 
+  it("marks All topics as the current chip when no topic is chosen", async () => {
+    const { get } = await blogSite(listing([NEWER, OLDER]))
+    const { body } = await get("/blog")
+
+    expect(linkNamed(body, `All topics`)).toContain(`aria-current="page"`)
+    expect(linkNamed(body, `Product`)).toContain(`aria-current="false"`)
+  })
+
   it("renders no topic row when no post has a topic", async () => {
     const { get } = await blogSite(listing([{ ...NEWER, topic: null }]))
     const { body } = await get("/blog")
