@@ -217,7 +217,7 @@ Deno.test("an operator's revoke ends the token and audits it; their own or a pee
   })
 })
 
-Deno.test("a person's devices carry no endpoint or keys; a removal deletes one, audits it and spares a role at or above the operator's", async () => {
+Deno.test("a person's devices are named after their browser and carry no endpoint or keys; a removal deletes one, audits it and spares a role at or above the operator's", async () => {
   await withSchema(async (sql) => {
     const ops = await person(sql, "ops@example.com", UserRole.OPERATOR)
     const ada = await person(sql, "ada@example.com")
