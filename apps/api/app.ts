@@ -27,7 +27,8 @@ import {
  *
  * The admin host gate stands there too: the admin app's host reaches the operator area and its
  * own sign-in only, and no other host reaches the operator area (`createAdminHostGate`). Without
- * the SPA (`spa: false`) no host but the admin host reaches the account routes either.
+ * the SPA (`spa: false`) no host but the admin host reaches the account routes but sign-out either,
+ * and there a session from before the switch reaches every other route as no session.
  *
  * The security headers go first, so no middleware can answer in front of them: they are on a
  * route's answer, on the refusal of the page-user check, on the 404 of an unknown address and on
