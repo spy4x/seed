@@ -6,6 +6,8 @@ infra/***
 # The MPA renders the API reference and the published guides from these files
 # (apps/mpa/api-docs.ts, PUBLISHED_DOCS in apps/mpa/docs-list.ts). rsync copies a file only when
 # each folder above it is listed too: a guide in docs/<product>/ needs a docs/<product>/ line.
+# The next line only lets rsync step into docs/; without it no guide is sent at all.
+# tests/deploy-list.test.ts fails when a file the build context lets in is missing here.
 docs/
 docs/token-api.md
 docs/get-started.md
@@ -63,8 +65,10 @@ media/
 media/demo/
 media/demo/demo.webm
 media/demo/demo.mp4
-.dockerignore
-Dockerfile.base
-README.md
-deno.jsonc
-deno.lock
+# Root files: a leading / sends only the copy at the root, so README.md does not also send
+# docs/README.md.
+/.dockerignore
+/Dockerfile.base
+/README.md
+/deno.jsonc
+/deno.lock
