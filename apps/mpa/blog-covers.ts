@@ -3,7 +3,8 @@ import type { PublicBlogPostSummary } from "@domain/blog"
 /**
  * Blog post covers. A Seed post's cover is a file in the repository
  * (`libs/server/blog/seed-posts/covers/`, served at {@link COVERS_PATH}) in three widths; a
- * product's post may name an `https://` picture instead (`coverUrl`).
+ * product's post may name an `https://` picture instead (`coverUrl`). Images uploaded from the editor
+ * are for a post's body, not its cover: `apps/mpa/routes/blog/images/`.
  *
  * @module
  */
