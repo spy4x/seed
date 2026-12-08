@@ -714,7 +714,7 @@ export default {
     "Non. Seed est construit sur Postgres : ses migrations, ses requêtes et ses tests d’intégration le supposent.",
   "FeaturesFaq.nativeQuestion": "Seed peut-il être livré comme application mobile ou de bureau ?",
   "FeaturesFaq.nativeAnswer":
-    "Pas encore sous forme d’application dans les stores. Aujourd’hui, l’application web s’installe depuis le navigateur sur téléphone et ordinateur et s’ouvre sans réseau ; des applications Android et de bureau sont prévues.",
+    "Oui, sur téléphone. Seed fournit des applications Android et iOS qui ouvrent votre application web hébergée : vous les compilez depuis le dépôt et les publiez sur Google Play et l’App Store sous votre propre nom. L’application web s’installe aussi depuis le navigateur sur téléphone et ordinateur et s’ouvre sans réseau. Une application de bureau est prévue.",
   "FeatureWebsite.fact9":
     "Chaque page en neuf langues, chacune à sa propre adresse avec des liens hreflang ; les pages légales restent en anglais",
   "FeatureTeams.alt":

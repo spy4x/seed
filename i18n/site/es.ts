@@ -703,7 +703,7 @@ export default {
     "No. Seed está construido sobre Postgres: sus migraciones, consultas y pruebas de integración cuentan con él.",
   "FeaturesFaq.nativeQuestion": "¿Seed puede publicarse como app móvil o de escritorio?",
   "FeaturesFaq.nativeAnswer":
-    "Todavía no como app de tienda. Hoy la aplicación web se instala desde el navegador en teléfonos y equipos de escritorio y abre sin red; las apps de Android y de escritorio están previstas.",
+    "Sí, en el móvil. Seed incluye apps de Android e iOS que abren tu aplicación web alojada: las compilas desde el repositorio y las publicas en Google Play y en la App Store con tu propio nombre. Además, la aplicación web se instala desde el navegador en teléfonos y equipos de escritorio y abre sin red. Una app de escritorio está prevista.",
   "FeatureWebsite.fact9":
     "Cada página en nueve idiomas, cada una en su propia dirección con enlaces hreflang; las páginas legales siguen en inglés",
   "FeatureTeams.alt":

@@ -620,7 +620,7 @@ export default {
     "不能。Seed 基于 Postgres 构建：它的迁移、查询和集成测试都以 Postgres 为前提。",
   "FeaturesFaq.nativeQuestion": "Seed 能发布为移动或桌面应用吗？",
   "FeaturesFaq.nativeAnswer":
-    "暂时还不能作为应用商店里的应用发布。目前，Web 应用可以在手机和电脑上通过浏览器安装，没有网络也能打开；Android 和桌面应用已在计划中。",
+    "可以，手机端已经支持。Seed 自带 Android 和 iOS 应用，它们打开你托管的 Web 应用：你从代码仓库构建它们，并以自己的名义发布到 Google Play 和 App Store。Web 应用也可以在手机和电脑上通过浏览器安装，没有网络也能打开。桌面应用已在计划中。",
   "FeatureWebsite.fact9":
     "每个页面都支持九种语言，各有独立地址和 hreflang 链接；法律页面保留英文版",
   "FeatureTeams.alt":
