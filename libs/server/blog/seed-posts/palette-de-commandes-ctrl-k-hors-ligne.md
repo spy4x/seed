@@ -43,7 +43,7 @@ Tapez `>` tout seul, et elle liste tout ce que l’app sait faire, sous cinq tit
 (cette page), Go to (aller à), Create, Settings (réglages) et Account (compte). Les exemples
 utilisent l’app en anglais, d’où ces noms. Tapez autre chose, et les commandes qui correspondent
 partagent un seul titre, Commands (commandes), chaque ligne indiquant sa section, avec Create en
-dessous. Quelques choix qui ont payé :
+dessous. Quelques choix qui ont fait leurs preuves :
 
 - **Les réglages agissent tout de suite.** Tapez `light`, appuyez sur Enter : la page passe en
   clair et la palette reste ouverte. Tapez `dark`, Enter, et vous revoilà. Pas besoin d’aller sur
@@ -64,7 +64,7 @@ c’est la raison pour laquelle les gens gardent les mains sur le clavier.
 ## Comment trouve-t-elle malgré les fautes et la mauvaise disposition de clavier ?
 
 Tapez `notse`, et la première ligne est la page Notes. Tapez `ntvf`, et vous obtenez Theme, comme
-sur l’image plus haut. Ce deuxième-là ressemble à un chat qui a marché sur le clavier. C’est
+sur l’image plus haut. Le second a l’air tapé par un chat qui se promène sur le clavier. C’est
 « тема », le mot russe pour « thème », tapé avec la disposition anglaise encore active. Mon clavier
 a deux dispositions, et je suis dans la mauvaise assez souvent pour que `ntvf` soit devenu un cas
 de test.

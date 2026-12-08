@@ -126,8 +126,8 @@ export function quickCreateRows(context: PaletteContext, query: string): Palette
 }
 ```
 
-Um viewer, que não pode escrever, não recebe a linha "New note". A paleta só oferece o que os
-botões da página ofereceriam.
+Um leitor (viewer), sem permissão de escrita, não recebe a linha "New note". A paleta só oferece
+o que os botões da página ofereceriam.
 
 ## Como ela continua funcionando offline?
 
