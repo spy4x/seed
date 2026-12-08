@@ -57,7 +57,10 @@ Deno.test(`the age exclude names every @spy4x package in deno.lock exactly`, asy
     await Deno.readTextFile(`${ROOT}deno.lock`),
     await Deno.readTextFile(`${ROOT}deno.jsonc`),
   )
-  expect(missing).toEqual([])
+  expect(
+    missing,
+    `The Vite dev servers match minimumDependencyAge.exclude by exact name only (tests/dependency-age.test.ts); add each entry below to that list in deno.jsonc.`,
+  ).toEqual([])
 })
 
 Deno.test(`a locked @spy4x package listed by exact name in both forms is not missing`, () => {

@@ -173,7 +173,10 @@ export function nameProblems(inTree: readonly string[], onMain: readonly string[
 Deno.test("every migration file is listed, and none sorts before the newest one on main", () => {
   const inTree = [...Deno.readDirSync(MIGRATIONS_DIR)].map((entry) => entry.name)
   expect(inTree.length).toBeGreaterThan(0)
-  expect(nameProblems(inTree, ON_MAIN)).toEqual([])
+  expect(
+    nameProblems(inTree, ON_MAIN),
+    `A new migration sorts after every migration on main (docs/aggregates.md, "Naming a migration"); fix each problem below as it says.`,
+  ).toEqual([])
 })
 
 const A = "2026_10_27_0001_tags.sql"

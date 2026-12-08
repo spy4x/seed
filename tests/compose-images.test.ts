@@ -47,7 +47,10 @@ Deno.test("every image of every Compose file names its registry, the project's o
     short.push(...imagesWithoutRegistry(compose).map((image) => `${name}: ${image}`))
   }
   expect(images).toBeGreaterThan(0)
-  expect(short).toEqual([])
+  expect(
+    short,
+    `Every Compose image names its registry, so no host pulls a stranger's image (tests/compose-images.test.ts); prefix each image below with its registry, such as docker.io/.`,
+  ).toEqual([])
 })
 
 Deno.test("an image names its registry when its first part is a host, a port or localhost", () => {

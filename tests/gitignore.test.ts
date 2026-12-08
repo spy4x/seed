@@ -10,5 +10,8 @@ import { expect } from "@std/expect"
 Deno.test("ignores vapid.json in every folder, not only in infra/configs", async () => {
   const rules = (await Deno.readTextFile(new URL("../.gitignore", import.meta.url))).split("\n")
   // A pattern with no slash matches at any depth.
-  expect(rules).toContain(`vapid.json`)
+  expect(
+    rules,
+    `The Web Push key file must stay untracked in every folder (tests/gitignore.test.ts); add the line vapid.json, with no slash, to .gitignore.`,
+  ).toContain(`vapid.json`)
 })

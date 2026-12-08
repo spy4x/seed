@@ -55,10 +55,16 @@ Deno.test("docs/offline.md names every file that uses the offline layer", async 
   expect(users).toContain("apps/spa/src/modules.ts")
   expect(users).toContain("apps/spa/src/sw.ts")
   const unnamed = users.filter((file) => !removal.includes(`\`${file}\``))
-  expect(unnamed).toEqual([])
+  expect(
+    unnamed,
+    `The removal steps in docs/offline.md, "Removing the layer", name every file that uses the offline layer; name each file below there, in backticks.`,
+  ).toEqual([])
 })
 
 Deno.test("only the composition root imports the offline folder", async () => {
   const importers = (await spaFiles()).filter((entry) => entry.folder).map((entry) => entry.file)
-  expect(importers).toEqual(["apps/spa/src/modules.ts"])
+  expect(
+    importers,
+    `Only the composition root, apps/spa/src/modules.ts, imports apps/spa/src/offline/ (docs/decisions/003-swappable-transport-and-local-data.md); hand each other importer below what it needs through modules.ts.`,
+  ).toEqual(["apps/spa/src/modules.ts"])
 })
