@@ -57,6 +57,26 @@ OTHER_PROJECT=backup-test-b
 sql() { psql --no-psqlrc --quiet --tuples-only --no-align --set ON_ERROR_STOP=1 --dbname "$1" --command "$2"; }
 tables() { sql "$1" "select count(*) from pg_tables where schemaname = 'public'"; }
 notes() { sql "$1" "select string_agg(id || '=' || note, ',' order by id) from backup_probe"; }
+# The titles notes search finds for each query, in its order: the app's query
+# (libs/server/notes/note-search.ts) for the one member, user 1, through the GIN index alone.
+SEARCHES=("turtl:*" "żółw:*" "caf:* & brûlée:*" "hauptstraße:*" "missing:*")
+search() {
+  local query found=()
+  for query in "${SEARCHES[@]}"; do
+    found+=("$query=$(sql "$1" "set enable_seqscan = off;
+      select coalesce(string_agg(title, '|' order by rank desc, updated_at desc, id), '')
+      from (select notes.title, notes.updated_at, notes.id,
+          ts_rank(notes.search_vector, search.query) as rank
+        from to_tsquery('simple', '$query') as search(query)
+        join group_members on group_members.user_id = 1
+        join users on users.id = group_members.user_id and users.deleted_at is null
+        join groups on groups.id = group_members.group_id and groups.deleted_at is null
+        join notes on notes.group_id = group_members.group_id and notes.deleted_at is null
+        where notes.search_vector @@ search.query) as matched")")
+  done
+  local IFS=';'
+  echo "${found[*]}"
+}
 # The id and the time of this project's newest database snapshot.
 newest() {
   restic snapshots --json --host "$PROJECT" --tag db latest | grep -o "\"$1\":\"[^\"]*" |
@@ -85,6 +105,26 @@ createdb --maintenance-db=postgres "$SOURCE"
 psql --no-psqlrc --quiet --set ON_ERROR_STOP=1 --dbname "$SOURCE" --file "$SCHEMA" >/dev/null
 sql "$SOURCE" "create table backup_probe (id integer primary key, note text not null);
   insert into backup_probe values (1, 'first'), (2, 'it''s'), (3, 'żółw')"
+# Notes to search for, with the least the schema needs around them: one person in one group. The
+# dump leaves the generated search_vector out, so the restore computes it again and rebuilds its
+# index; a server version or locale that splits words differently would find other notes.
+sql "$SOURCE" "insert into auth_users default values;
+  insert into users (id) values (1);
+  insert into groups (id, name, owner_user_id)
+    values ('0190f000-0000-7000-8000-000000000001', 'Garden', 1);
+  insert into group_members (group_id, user_id, role)
+    values ('0190f000-0000-7000-8000-000000000001', 1, 1);
+  insert into notes (id, group_id, title, body, change_sequence, updated_at) values
+    ('0190f000-0000-7000-8000-000000000011', '0190f000-0000-7000-8000-000000000001',
+      'Turtle', 'The turtle eats lettuce. żółw is Polish for turtle.', 1, '2026-01-01'),
+    ('0190f000-0000-7000-8000-000000000012', '0190f000-0000-7000-8000-000000000001',
+      'Turtles in the garden', 'A café on Hauptstraße serves crème brûlée.', 2, '2026-01-02'),
+    ('0190f000-0000-7000-8000-000000000013', '0190f000-0000-7000-8000-000000000001',
+      'Kawiarnia', 'café, crème brûlée, żółwie ciasteczka', 3, '2026-01-03'),
+    ('0190f000-0000-7000-8000-000000000014', '0190f000-0000-7000-8000-000000000001',
+      'Deleted turtle', 'turtle on hauptstraße', 4, '2026-01-04')"
+sql "$SOURCE" "update notes set deleted_at = now() where title = 'Deleted turtle'"
+searched=$(search "$SOURCE")
 PGDATABASE=$SOURCE "$BACKUP" once
 first_snapshot=$(newest short_id)
 first_time=$(newest time)
@@ -98,6 +138,11 @@ PGDATABASE=$RESTORED "$BACKUP" restore latest
 check "a restore into an empty database brings back every table" "$(tables "$SOURCE")" "$(tables "$RESTORED")"
 check "a restore into an empty database brings back the rows of the latest backup" \
   "1=first,2=it's,3=żółw,4=later" "$(notes "$RESTORED")"
+check "notes search finds the notes it should before the backup, and no deleted one" \
+  "turtl:*=Turtle|Turtles in the garden;żółw:*=Kawiarnia|Turtle;caf:* & brûlée:*=Kawiarnia|Turtles in the garden;hauptstraße:*=Turtles in the garden;missing:*=" \
+  "$searched"
+check "after a restore, notes search finds the same notes in the same order" \
+  "$searched" "$(search "$RESTORED")"
 
 # One table the backup does not hold: nothing in the dump collides with it, so only the restore's
 # own check can stop this one.
