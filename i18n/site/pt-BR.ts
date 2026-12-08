@@ -232,7 +232,7 @@ export default {
     "Este site é o exemplo: página inicial, preços, páginas legais e uma newsletter, em nove idiomas.",
   "HomeFeatures.all": "Todos os recursos, com capturas de tela e status",
   "HomeServer.text":
-    "O Docker Compose sobe a API, o worker, o app web, o Postgres, o Valkey e o Traefik com certificados automáticos. Métricas e logs vão para o VictoriaMetrics e o VictoriaLogs, com o Grafana por cima, e um contêiner de backup salva uma cópia criptografada do banco todo dia. Vários produtos podem dividir o mesmo servidor. Nada é cobrado por requisição, então um pico de acessos não custa nada a mais.",
+    "O Docker Compose sobe a API, o worker, o app web, o Postgres, o Valkey e o Traefik com certificados automáticos. Métricas e logs vão para o VictoriaMetrics e o VictoriaLogs, com o Grafana por cima, e um contêiner de backup salva uma cópia criptografada do banco todo dia. Nada é cobrado por requisição, então um pico de acessos não custa nada a mais.",
   "HomeServer.skip":
     "Se você quer funções serverless ou a Vercel, o Seed não é para você: ele foi feito para um servidor que você controla.",
   "HomeQuickStart.agent": "Ou peça ao seu agente de IA: <prompt></prompt>.",

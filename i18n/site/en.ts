@@ -225,7 +225,7 @@ export default {
     "This site is the example: a home page, pricing, legal pages and a newsletter, in nine languages.",
   "HomeFeatures.all": "All features, with screenshots and status",
   "HomeServer.text":
-    "Docker Compose starts the API, the worker, the web app, Postgres, Valkey and Traefik with automatic certificates. Metrics and logs go to VictoriaMetrics and VictoriaLogs with Grafana on top, and a backup container saves an encrypted copy of the database every day. Several products can share one server. Nothing bills you per request, so a traffic spike costs you nothing extra.",
+    "Docker Compose starts the API, the worker, the web app, Postgres, Valkey and Traefik with automatic certificates. Metrics and logs go to VictoriaMetrics and VictoriaLogs with Grafana on top, and a backup container saves an encrypted copy of the database every day. Nothing bills you per request, so a traffic spike costs you nothing extra.",
   "HomeServer.skip":
     "Skip Seed if you want serverless functions or Vercel: it is built for a server you control.",
   "HomeQuickStart.agent": "Or ask your AI agent: <prompt></prompt>.",

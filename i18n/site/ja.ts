@@ -232,7 +232,7 @@ export default {
     "このサイトがその例です。トップページ、料金ページ、法務ページ、ニュースレターを9言語でそろえています。",
   "HomeFeatures.all": "すべての機能（スクリーンショットと対応状況付き）",
   "HomeServer.text":
-    "Docker ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。複数のプロダクトで1台のサーバーを共有することもできます。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
+    "Docker ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
   "HomeServer.skip":
     "サーバーレス関数やVercelを使いたいなら、Seedは向いていません。自分で管理するサーバー向けに作られています。",
   "HomeQuickStart.agent": "AIエージェントに頼むこともできます：<prompt></prompt>。",
@@ -675,7 +675,7 @@ export default {
   "FeaturePush.alt":
     "通知ページ。新しいグループオーナー、ロールの変更、招待についての未読のお知らせが3件あり、各行から該当する内容を開けます。",
   "FeatureBilling.catalog":
-    "プランは1つのカタログファイルにまとまっていて、<pricing>下のプラン表</pricing>もそこから作られています",
+    "プランは1つのカタログファイルにまとまっていて、<pricing>下のプラン表</pricing>はそこから作られています",
   "Features.title": "Seedの機能：認証、グループ、課金、オフライン、管理画面",
   "Features.description":
     "Seedに含まれるもの：2段階認証とソーシャルログイン、ロール付きグループ、メンバー単位のStripe課金、リアルタイム、オフラインアプリ、管理画面、監視、バックアップ。",
