@@ -110,6 +110,7 @@ AdminAuditEvent.blogChannelRestored	3167fa25ff86481c
 AdminAuditEvent.blogChannelUpdated	bf694df8ef1fa326
 AdminAuditEvent.blogCreated	b060c4e1a7ac1a3d
 AdminAuditEvent.blogDeleted	683c2bd382678c23
+AdminAuditEvent.blogImageUploaded	1839cadb9bcab6ce
 AdminAuditEvent.blogPublished	d2a47574ac09fa67
 AdminAuditEvent.blogScheduled	4dd63cc772487af5
 AdminAuditEvent.blogShareChanged	1f3f35e2e1a7c128

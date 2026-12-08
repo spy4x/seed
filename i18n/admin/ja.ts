@@ -155,6 +155,7 @@ export default {
   "AdminAuditEvent.blogUnpublished": "ブログ記事を非公開に変更",
   "AdminAuditEvent.blogUrlChanged": "ブログ記事のURLを変更",
   "AdminAuditEvent.blogDeleted": "ブログ記事を削除",
+  "AdminAuditEvent.blogImageUploaded": "ブログ画像をアップロード",
   "AdminAuditEvent.blogChannelCreated": "共有チャンネルを追加",
   "AdminAuditEvent.blogChannelUpdated": "共有チャンネルを保存",
   "AdminAuditEvent.blogChannelArchived": "共有チャンネルをアーカイブ",

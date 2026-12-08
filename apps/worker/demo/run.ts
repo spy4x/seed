@@ -5,6 +5,7 @@ import { ADMIN_MIN_ROLE, UserRole } from "@domain/identity"
 import { DEV_ADMIN_EMAIL, PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import { startRepeatingJobs } from "@server/jobs/wiring.ts"
 import { queueDueBlogJobs } from "@server/blog/blog-publish-job.ts"
+import { queueUnfinishedBlogImages } from "@server/blog/blog-images.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import type { NotesSetup } from "@server/notes/setup.ts"
 import { AppDbBase } from "../../api/services/db-base.ts"
@@ -98,4 +99,6 @@ export async function resetDemo(
   await startRepeatingJobs(sql, now)
   // The wipe keeps the blog but empties the job table: scheduled posts get their jobs back.
   await queueDueBlogJobs(sql)
+  // ...and a blog image the worker had not finished gets its processing job back.
+  await queueUnfinishedBlogImages(sql)
 }

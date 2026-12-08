@@ -567,7 +567,7 @@ app.route(
 app.route(
   "/blog",
   createPublicBlogRoute(
-    createPublicBlogReads(sql),
+    createPublicBlogReads(sql, serverFiles.read),
     createPublicReadRateLimit({
       store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
       onStoreError: (error) =>

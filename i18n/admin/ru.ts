@@ -169,6 +169,7 @@ export default {
   "AdminAuditEvent.blogUnpublished": "Пост снят с публикации",
   "AdminAuditEvent.blogUrlChanged": "Изменён адрес поста",
   "AdminAuditEvent.blogDeleted": "Пост в блоге удалён",
+  "AdminAuditEvent.blogImageUploaded": "Изображение для блога загружено",
   "AdminAuditEvent.blogChannelCreated": "Добавлен канал продвижения",
   "AdminAuditEvent.blogChannelUpdated": "Канал продвижения сохранён",
   "AdminAuditEvent.blogChannelArchived": "Канал продвижения убран в архив",

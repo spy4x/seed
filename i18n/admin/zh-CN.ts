@@ -151,6 +151,7 @@ export default {
   "AdminAuditEvent.blogUnpublished": "下线了博客文章",
   "AdminAuditEvent.blogUrlChanged": "更改了博客文章网址",
   "AdminAuditEvent.blogDeleted": "删除了博客文章",
+  "AdminAuditEvent.blogImageUploaded": "上传了博客图片",
   "AdminAuditEvent.blogChannelCreated": "添加了分享渠道",
   "AdminAuditEvent.blogChannelUpdated": "保存了分享渠道",
   "AdminAuditEvent.blogChannelArchived": "归档了分享渠道",

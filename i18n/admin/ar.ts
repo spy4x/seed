@@ -179,6 +179,7 @@ export default {
   "AdminAuditEvent.blogUnpublished": "أُلغي نشر تدوينة",
   "AdminAuditEvent.blogUrlChanged": "تغيّر رابط تدوينة",
   "AdminAuditEvent.blogDeleted": "حُذفت تدوينة",
+  "AdminAuditEvent.blogImageUploaded": "رُفعت صورة للمدونة",
   "AdminAuditEvent.blogChannelCreated": "أُضيفت قناة مشاركة",
   "AdminAuditEvent.blogChannelUpdated": "حُفظت قناة مشاركة",
   "AdminAuditEvent.blogChannelArchived": "أُرشفت قناة مشاركة",

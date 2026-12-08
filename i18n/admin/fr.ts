@@ -166,6 +166,7 @@ export default {
   "AdminAuditEvent.blogUnpublished": "Article de blog dépublié",
   "AdminAuditEvent.blogUrlChanged": "URL d’un article de blog modifiée",
   "AdminAuditEvent.blogDeleted": "Article de blog supprimé",
+  "AdminAuditEvent.blogImageUploaded": "Image de blog téléversée",
   "AdminAuditEvent.blogChannelCreated": "Canal de partage ajouté",
   "AdminAuditEvent.blogChannelUpdated": "Canal de partage enregistré",
   "AdminAuditEvent.blogChannelArchived": "Canal de partage archivé",
