@@ -1153,7 +1153,7 @@ export default {
   "NewNote.add": "Notiz hinzufügen",
   "NewNote.adding": "Wird hinzugefügt …",
   "NewNote.open": "Notiz öffnen",
-  "NewNote.keys": "<add>Enter</add> fügt hinzu · <open>Ctrl Enter</open> fügt hinzu und öffnet",
+  "NewNote.keys": "<add>Enter</add> fügt hinzu · <open>Strg Enter</open> fügt hinzu und öffnet",
   "NewNote.added": "„<title>{title}</title>“ zu <group>{group}</group> hinzugefügt.",
   "NewNote.onDevice":
     "Auf diesem Gerät gespeichert. Wird synchronisiert, sobald du wieder online bist.",

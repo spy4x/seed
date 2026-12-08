@@ -233,6 +233,15 @@ describe(`the admin billing list`, () => {
     )
   })
 
+  it(`shows no revenue as a zero in the currency the catalog sells in`, async () => {
+    const usd = TEST_PLANS.map((plan) => ({ ...plan, currency: `USD` }))
+    const none = { ...figures, monthlyRevenue: [] }
+    await mount(<AdminBillingListScreen {...listProps([], { figures: none, plans: usd })} />)
+    const text = find(`[data-e2e=admin-billing-figures]`).textContent
+    expect(text).toContain(`$0.00`)
+    expect(text).not.toContain(`€`)
+  })
+
   it(`shows each status's count in its menu and filters by a chosen one on page 1`, async () => {
     const calls: unknown[][] = []
     const third = { ...ADMIN_BILLING_NO_FILTER, page: 3 }
