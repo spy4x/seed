@@ -115,7 +115,7 @@
     "npm:@types/babel__core@7.20.5": "7.20.5",
     "npm:arktype@2.2.3": "2.2.3",
     "npm:fake-indexeddb@6.2.5": "6.2.5",
-    "npm:fflate@0.8.2": "0.8.2",
+    "npm:fflate@0.8.3": "0.8.3",
     "npm:happy-dom@21.0.4": "21.0.4",
     "npm:marked@18.1.1": "18.1.1",
     "npm:minisearch@7.2.0": "7.2.0",
@@ -1775,8 +1775,8 @@
         "picomatch@4.0.5"
       ]
     },
-    "fflate@0.8.2": {
-      "integrity": "sha512-cPJU47OaAoCbg0pBvzsgpTPhmhqI5eJjh/JIu8tPj5q+T7iLvW/JAYUqmE7KOB4R1ZyEhzBaIQpQpardBF5z8A=="
+    "fflate@0.8.3": {
+      "integrity": "sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA=="
     },
     "fsevents@2.3.2": {
       "integrity": "sha512-xiqMQR4xAeHTuB9uWm+fFRcIOgKBMiOBP+eXiyT7jsgVCq1bkVygt00oASowB7EdtpOHaaPgKt812P9ab+DDKA==",
@@ -2474,7 +2474,7 @@
       "npm:@preact/signals-core@1.12.1",
       "npm:@preact/signals@2.5.1",
       "npm:arktype@2.2.3",
-      "npm:fflate@0.8.2",
+      "npm:fflate@0.8.3",
       "npm:playwright@1.57.0",
       "npm:postgres@3.4.7",
       "npm:preact-render-to-string@6.7.0",
