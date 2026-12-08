@@ -189,6 +189,7 @@ export default {
   "Reason.REQUEST_ORIGIN_INVALID":
     "Não conseguimos confirmar de onde veio esta solicitação. Recarregue a página e tente de novo.",
   "Reason.ROLE_INSUFFICIENT": "Sua função neste grupo não permite isto.",
+  "Reason.ROLE_TOO_HIGH": "A função de um token não pode ser maior que a sua.",
   "Reason.SAME_GROUP": "Isto já está nesse grupo.",
   "Reason.SEARCH_RATE_LIMITED": "Muitas buscas. Espere um minuto e tente de novo.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED": "Confirme que cada novo membro aumenta a conta do grupo.",

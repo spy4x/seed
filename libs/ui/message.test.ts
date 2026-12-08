@@ -95,6 +95,7 @@ const REASONS: Record<ErrorReason, true> = {
   result_unknown: true,
   REVISION_NOT_FOUND: true,
   ROLE_INSUFFICIENT: true,
+  ROLE_TOO_HIGH: true,
   SAME_GROUP: true,
   SEARCH_RATE_LIMITED: true,
   SEAT_PRICE_NOT_ACCEPTED: true,

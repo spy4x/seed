@@ -69,6 +69,9 @@ const REFUSED: readonly string[] = [
   // People: role changes and password-reset mail.
   `/users/42/role`,
   `/users/42/password-reset`,
+  // Operator tokens: a token would let an agent into the operator area from anywhere.
+  `/operator-tokens`,
+  `/operator-tokens/${ID}`,
 ]
 
 /** Operator-area actions on the demo's own data, which the nightly wipe puts back. */
