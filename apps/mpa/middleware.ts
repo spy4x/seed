@@ -26,8 +26,8 @@ import { securityHeaderList, withSecurityHeaders } from "@spy4x/server/http/secu
  * With `postImages`, `img-src` also allows any `https:` image: a blog post's cover is an `https:`
  * address wherever the operator keeps it, and its body may link images elsewhere too. An image
  * uploaded from the editor is served by the site itself (`/blog/images/`), which `'self'` already
- * allows. Only operators write posts, and an image runs no code. Only the blog's post pages get it ({@link isPostPage}); every other
- * page keeps `img-src 'self' data:`.
+ * allows. Only operators write posts, and an image runs no code. Only the blog's post pages get
+ * it ({@link isPostPage}); every other page keeps `img-src 'self' data:`.
  */
 function securityHeaderSet(
   config: MpaConfig,
