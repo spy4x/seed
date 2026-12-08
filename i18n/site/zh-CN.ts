@@ -25,7 +25,6 @@ export default {
   "SiteFooter.apiDocs": "API 文档",
   "SiteFooter.docs": "文档",
   "SiteFooter.changelog": "更新日志",
-  "SiteFooter.status": "目前已完成的功能",
   "SiteFooter.company": "关于",
   "SiteFooter.hire": "面向创业者",
   "SiteFooter.about": "关于 Anton",
@@ -135,7 +134,7 @@ export default {
   "HomeStatus.guests": "访客账号：一键试用应用，添加一种登录方式即可保留账号",
   "HomeStatus.groups": "群组：成员、角色、邀请和所有权转让",
   "HomeStatus.export": "将群组导出为文件、将文件导入为新群组，以及从 CSV 导入笔记",
-  "HomeStatus.attachments": "在笔记中添加图片和 PDF 附件，容量以各套餐为准",
+  "HomeStatus.attachments": "在笔记中添加图片和 PDF 附件，上限为各套餐的存储空间",
   "HomeStatus.billing": "通过 Stripe 按成员计费，支持试用期",
   "HomeStatus.account": "头像、已登录设备列表、下载个人数据，以及可在 7 天内撤销的账号删除",
   "HomeStatus.tokens": "个人 API 令牌",
@@ -166,12 +165,12 @@ export default {
     "可以。我自己的两款产品 Pursekin 和 Ringmaster 就运行在它上面，每一处改动在合入前后都会经过测试。还有几个部分尚未完成：<status>查看清单</status>。",
   "HomeFaq.buildQuestion": "我不是开发者，你能帮我做吗？",
   "HomeFaq.buildAnswer":
-    "可以。我基于 Seed 开发产品，{price} 起，一切都在你名下。<link>看看你能得到什么</link>",
+    "可以。我基于 Seed 开发产品，{price} 起，一切都在你名下。<link>看看你能得到什么</link>。",
   "HomeHero.title": "开发第一个功能前所需的一切，都已备好",
   "HomeHero.lead":
     "Seed 是免费的 SaaS 启动模板，已经有真实的产品在用。注册、支付、群组和管理后台都已经能用，你只需开发你的产品独有的那部分。",
   "HomeHero.founders":
-    "不是开发者？我为创业者基于 Seed 开发产品。<link>看看你能得到什么、要花多少钱</link>",
+    "不是开发者？我为创业者基于 Seed 开发产品。<link>看看你能得到什么、要花多少钱</link>。",
   "HomeHero.stack": "MIT 许可证 · Deno、Node 或 Bun · 一台服务器，用 Docker Compose 部署",
   "HomeHero.github": "在 GitHub 上查看",
   "HomeHero.demoTitle": "一分钟了解 Seed：从 git clone 到管理后台",
@@ -188,7 +187,7 @@ export default {
   "HomeFeatures.signInAlt":
     "个人资料的安全页面：密码、“添加通行密钥”按钮、已开启的双重验证，以及已登录设备列表的开头部分。",
   "HomeFeatures.signInText":
-    "用户可以用邮箱、Google、GitHub 或通行密钥注册，还可以用身份验证器应用加上第二步验证，并让任意设备退出登录。",
+    "用户可以用邮箱、Google、GitHub 或通行密钥登录，还可以用身份验证器应用加上第二步验证，并让任意设备退出登录。",
   "HomeFeatures.billingTitle": "支付",
   "HomeFeatures.billingLink": "计费的工作原理",
   "HomeFeatures.billingText":
@@ -212,7 +211,7 @@ export default {
   "HomeFeatures.websiteText": "本站就是示例：首页、价格页、法律页面和邮件简报，支持九种语言。",
   "HomeFeatures.all": "全部功能，附截图和状态",
   "HomeServer.text":
-    "Seed 可以运行在你租用的任何 Linux 服务器上。Compose 会启动 API、Worker、Web 应用、Postgres、Valkey，以及自动签发证书的 Traefik。指标和日志进入 VictoriaMetrics 和 VictoriaLogs，再用 Grafana 查看；备份容器每天保存一份加密的数据库副本。多个产品可以共用一台服务器。没有任何按请求计费的服务，所以流量突增也不会让你多花一分钱。",
+    "Docker Compose 会启动 API、Worker、Web 应用、Postgres、Valkey，以及自动签发证书的 Traefik。指标和日志进入 VictoriaMetrics 和 VictoriaLogs，再用 Grafana 查看；备份容器每天保存一份加密的数据库副本。多个产品可以共用一台服务器。没有任何按请求计费的服务，所以流量突增也不会让你多花一分钱。",
   "HomeServer.skip":
     "如果你想用 Serverless 函数或 Vercel，那 Seed 不适合你：它是为你自己掌控的服务器而设计的。",
   "HomeQuickStart.agent": "也可以直接让你的 AI 编程助手来做：<prompt></prompt>。",
@@ -586,7 +585,7 @@ export default {
   "FeatureWebsite.lead":
     "就是本站：快速、服务端渲染，关闭 JavaScript 也能使用，包含价格页、法律页面、博客和邮件简报。",
   "FeatureWebsite.fact1": "服务端渲染 Preact，用 Vite 构建；每个操作都是真实的链接或表单",
-  "FeatureWebsite.fact2": "价格读取自应用的套餐目录",
+  "FeatureWebsite.fact2": "从应用套餐目录读取的套餐表，可直接用在你的价格页上",
   "FeatureWebsite.fact3": "双重确认订阅的邮件简报，一键退订，邮件以收件人的语言发送",
   "FeatureWebsite.fact4":
     "在管理后台撰写的博客，支持每种语言的文章及其译文、主题、读者可动手试用的交互图表、RSS 订阅源、文章结构化数据、文章网址变更后会自动跳转的旧链接、文章列表中的封面图、注明原文地址的可选 Dev.to 转载、自动发布到 Telegram、Mastodon、Bluesky、Hashnode 和 LinkedIn，以及在文章发布或更新时立即通知 Bing 等搜索引擎的 IndexNow 推送（设置密钥之前处于关闭状态）",
@@ -629,7 +628,8 @@ export default {
     "一个示例群组的“账单”标签页，按演示用的示例价格显示：Pro 套餐及其续订日期，每月 €36.00，共 4 位成员，每人 €9.00，含所有者，还有更换银行卡、查看发票和取消套餐的按钮。",
   "FeaturePush.alt":
     "通知页面：三条未读通知，分别关于新的群组所有者、角色变更和一份邀请，点击每一行都会打开相关内容。",
-  "FeatureBilling.catalog": "套餐保存在一个目录文件中，<pricing>价格页</pricing>直接读取它",
+  "FeatureBilling.catalog":
+    "套餐保存在一个目录文件中，<pricing>下方的套餐表</pricing>就是根据它生成的",
   "Features.title": "Seed 功能：认证、群组、计费、离线、管理后台",
   "Features.description":
     "Seed 提供的功能：双重验证和社交账号登录、带角色的群组、按成员计费的 Stripe 订阅、实时同步、离线应用、管理后台、监控和备份。",

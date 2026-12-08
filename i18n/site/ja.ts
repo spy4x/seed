@@ -25,7 +25,6 @@ export default {
   "SiteFooter.apiDocs": "APIドキュメント",
   "SiteFooter.docs": "ドキュメント",
   "SiteFooter.changelog": "変更履歴",
-  "SiteFooter.status": "現在の対応状況",
   "SiteFooter.company": "運営",
   "SiteFooter.hire": "創業者の方へ",
   "SiteFooter.about": "Antonについて",
@@ -152,7 +151,7 @@ export default {
   "HomeStatus.groups": "メンバー、ロール、招待、オーナー権限の譲渡に対応したグループ",
   "HomeStatus.export":
     "グループのファイルへのエクスポート、新しいグループとしてのインポート、CSVからのメモのインポート",
-  "HomeStatus.attachments": "メモへの画像やPDFの添付（各プランの容量内）",
+  "HomeStatus.attachments": "メモへの画像やPDFの添付（各プランの保存容量の上限まで）",
   "HomeStatus.billing": "Stripeによるメンバー単位の課金と無料トライアル",
   "HomeStatus.account":
     "プロフィール写真、ログイン中のデバイス一覧、自分のデータのダウンロード、7日間取り消せるアカウント削除",
@@ -184,12 +183,12 @@ export default {
     "はい。私自身の2つのプロダクト、PursekinとRingmasterをSeedで動かしています。すべての変更は、取り込む前と後にテストしています。まだできていない部分もいくつかあります：<status>一覧を見る</status>。",
   "HomeFaq.buildQuestion": "開発者ではありません。代わりに作ってもらえますか？",
   "HomeFaq.buildAnswer":
-    "はい。Seedを使ったプロダクト開発を{price}からお引き受けします。すべてあなたの名義です。<link>含まれる内容を見る</link>",
+    "はい。Seedを使ったプロダクト開発を{price}からお引き受けします。すべてあなたの名義です。<link>含まれる内容を見る</link>。",
   "HomeHero.title": "最初の機能を作る前に必要なものは、すべてそろっています",
   "HomeHero.lead":
     "Seedは、実際のプロダクトが動いている無料のSaaSスターターです。新規登録、決済、グループ、管理画面はもう動くので、作るのはあなたのプロダクトならではの部分だけです。",
   "HomeHero.founders":
-    "開発者でなくても大丈夫です。創業者の方のために、私がSeedでプロダクトを作ります。<link>内容と料金を見る</link>",
+    "開発者でなくても大丈夫です。創業者の方のために、私がSeedでプロダクトを作ります。<link>内容と料金を見る</link>。",
   "HomeHero.stack": "MITライセンス・Deno、Node、Bunに対応・Docker Composeでサーバー1台",
   "HomeHero.github": "GitHubで見る",
   "HomeHero.demoTitle": "1分でわかるSeed：git cloneから管理画面まで",
@@ -208,7 +207,7 @@ export default {
   "HomeFeatures.signInAlt":
     "プロフィールのセキュリティページ。パスワード、「パスキーを追加」ボタン、オンになった2段階認証、ログイン中のデバイス一覧の上部が見えます。",
   "HomeFeatures.signInText":
-    "メールアドレス、Google、GitHub、パスキーで登録できます。認証アプリでもう1段階の確認を加えたり、どのデバイスでもログアウトさせたりできます。",
+    "メールアドレス、Google、GitHub、パスキーでログインできます。認証アプリでもう1段階の確認を加えたり、どのデバイスでもログアウトさせたりできます。",
   "HomeFeatures.billingTitle": "決済",
   "HomeFeatures.billingLink": "課金のしくみ",
   "HomeFeatures.billingText":
@@ -233,7 +232,7 @@ export default {
     "このサイトがその例です。トップページ、料金ページ、法務ページ、ニュースレターを9言語でそろえています。",
   "HomeFeatures.all": "すべての機能（スクリーンショットと対応状況付き）",
   "HomeServer.text":
-    "Seedは、借りたLinuxサーバーならどこでも動きます。ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。複数のプロダクトで1台のサーバーを共有することもできます。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
+    "Docker ComposeがAPI、ワーカー、Webアプリ、Postgres、Valkey、そして証明書を自動で取得するTraefikを起動します。メトリクスとログはVictoriaMetricsとVictoriaLogsに送られ、Grafanaで見られます。バックアップ用のコンテナが毎日データベースの暗号化コピーを保存します。複数のプロダクトで1台のサーバーを共有することもできます。リクエストごとの課金はないので、アクセスが急増しても追加費用はかかりません。",
   "HomeServer.skip":
     "サーバーレス関数やVercelを使いたいなら、Seedは向いていません。自分で管理するサーバー向けに作られています。",
   "HomeQuickStart.agent": "AIエージェントに頼むこともできます：<prompt></prompt>。",
@@ -630,7 +629,8 @@ export default {
   "FeatureWebsite.lead":
     "このサイトのことです。高速で、サーバーでレンダリングされ、JavaScriptがオフでも使えます。料金ページ、法務ページ、ブログ、ニュースレター付き。",
   "FeatureWebsite.fact1": "サーバー側はPreact、ビルドはVite。すべての操作が本物のリンクかフォーム",
-  "FeatureWebsite.fact2": "料金はアプリのプランカタログから読み込み",
+  "FeatureWebsite.fact2":
+    "アプリのプランカタログから読み込むプラン表。料金ページにそのまま使えます",
   "FeatureWebsite.fact3":
     "ダブルオプトイン、ワンクリック購読解除、受信者の言語で届くメールに対応したニュースレター",
   "FeatureWebsite.fact4":
@@ -675,7 +675,7 @@ export default {
   "FeaturePush.alt":
     "通知ページ。新しいグループオーナー、ロールの変更、招待についての未読のお知らせが3件あり、各行から該当する内容を開けます。",
   "FeatureBilling.catalog":
-    "プランは1つのカタログファイルにまとまっていて、<pricing>料金ページ</pricing>もそれを読み込みます",
+    "プランは1つのカタログファイルにまとまっていて、<pricing>下のプラン表</pricing>もそこから作られています",
   "Features.title": "Seedの機能：認証、グループ、課金、オフライン、管理画面",
   "Features.description":
     "Seedに含まれるもの：2段階認証とソーシャルログイン、ロール付きグループ、メンバー単位のStripe課金、リアルタイム、オフラインアプリ、管理画面、監視、バックアップ。",

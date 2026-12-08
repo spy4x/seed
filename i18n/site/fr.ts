@@ -25,7 +25,6 @@ export default {
   "SiteFooter.apiDocs": "Documentation de l’API",
   "SiteFooter.docs": "Documentation",
   "SiteFooter.changelog": "Journal des modifications",
-  "SiteFooter.status": "Ce qui fonctionne aujourd’hui",
   "SiteFooter.company": "Entreprise",
   "SiteFooter.hire": "Pour les fondateurs",
   "SiteFooter.about": "À propos d’Anton",
@@ -152,7 +151,7 @@ export default {
   "HomeStatus.export":
     "Export d’un groupe vers un fichier, import d’un fichier comme nouveau groupe, et import de notes depuis un CSV",
   "HomeStatus.attachments":
-    "Images et PDF joints aux notes, dans la limite d’espace de chaque forfait",
+    "Images et PDF joints aux notes, jusqu’à la limite de stockage de chaque forfait",
   "HomeStatus.billing": "Facturation par membre avec périodes d’essai, via Stripe",
   "HomeStatus.account":
     "Une photo de profil, la liste des appareils connectés, le téléchargement de vos propres données, et la suppression du compte avec 7 jours pour revenir en arrière",
@@ -186,12 +185,12 @@ export default {
     "Oui. J’y fais tourner deux de mes propres produits, Pursekin et Ringmaster, et chaque modification est testée avant et après son intégration. Quelques parties ne sont pas encore construites : <status>voir la liste</status>.",
   "HomeFaq.buildQuestion": "Je ne suis pas développeur. Pouvez-vous créer mon produit à ma place ?",
   "HomeFaq.buildAnswer":
-    "Oui. Je construis des produits sur Seed à partir de {price}, avec tout à votre nom. <link>Voir ce que vous obtenez</link>",
+    "Oui. Je construis des produits sur Seed à partir de {price}, avec tout à votre nom. <link>Voir ce que vous obtenez</link>.",
   "HomeHero.title": "Tout ce qu’il faut avant votre première fonctionnalité",
   "HomeHero.lead":
     "Seed est le starter SaaS gratuit sur lequel tournent de vrais produits. Inscription, paiements, groupes et espace d’administration fonctionnent déjà : vous ne construisez que ce qui rend votre produit unique.",
   "HomeHero.founders":
-    "Vous n’êtes pas développeur ? Je construis des produits sur Seed pour les fondateurs. <link>Voir ce que vous obtenez et ce que ça coûte</link>",
+    "Vous n’êtes pas développeur ? Je construis des produits sur Seed pour les fondateurs. <link>Voir ce que vous obtenez et ce que ça coûte</link>.",
   "HomeHero.stack": "Licence MIT · Deno, Node ou Bun · un serveur avec Docker Compose",
   "HomeHero.github": "Voir sur GitHub",
   "HomeHero.demoTitle": "Seed en une minute, de git clone au panneau d’administration",
@@ -210,7 +209,7 @@ export default {
   "HomeFeatures.signInAlt":
     "La page de sécurité d’un profil : le mot de passe, un bouton Ajouter une clé d’accès, la double authentification activée, et le haut de la liste des appareils connectés.",
   "HomeFeatures.signInText":
-    "Vos utilisateurs s’inscrivent avec une adresse e-mail, Google, GitHub ou une clé d’accès. Ils peuvent ajouter une deuxième étape avec une application d’authentification et déconnecter n’importe quel appareil.",
+    "Vos utilisateurs se connectent avec une adresse e-mail, Google, GitHub ou une clé d’accès. Ils peuvent ajouter une deuxième étape avec une application d’authentification et déconnecter n’importe quel appareil.",
   "HomeFeatures.billingTitle": "Paiements",
   "HomeFeatures.billingLink": "Comment fonctionne la facturation",
   "HomeFeatures.billingText":
@@ -235,7 +234,7 @@ export default {
     "Ce site en est l’exemple : une page d’accueil, des tarifs, des pages légales et une newsletter, en neuf langues.",
   "HomeFeatures.all": "Toutes les fonctionnalités, avec captures d’écran et état",
   "HomeServer.text":
-    "Seed tourne sur n’importe quel serveur Linux que vous louez. Compose démarre l’API, le worker, l’application web, Postgres, Valkey et Traefik avec des certificats automatiques. Les métriques et les logs partent vers VictoriaMetrics et VictoriaLogs, avec Grafana par-dessus, et un conteneur de sauvegarde enregistre chaque jour une copie chiffrée de la base de données. Plusieurs produits peuvent partager un même serveur. Rien n’est facturé à la requête : un pic de trafic ne vous coûte rien de plus.",
+    "Docker Compose démarre l’API, le worker, l’application web, Postgres, Valkey et Traefik avec des certificats automatiques. Les métriques et les logs partent vers VictoriaMetrics et VictoriaLogs, avec Grafana par-dessus, et un conteneur de sauvegarde enregistre chaque jour une copie chiffrée de la base de données. Plusieurs produits peuvent partager un même serveur. Rien n’est facturé à la requête : un pic de trafic ne vous coûte rien de plus.",
   "HomeServer.skip":
     "Seed n’est pas fait pour vous si vous voulez des fonctions serverless ou Vercel : il est conçu pour un serveur que vous contrôlez.",
   "HomeQuickStart.agent": "Ou demandez à votre agent IA : <prompt></prompt>.",
@@ -673,7 +672,8 @@ export default {
     "Ce site : rapide, rendu côté serveur et utilisable sans JavaScript, avec tarifs, pages légales, blog et newsletter.",
   "FeatureWebsite.fact1":
     "Preact côté serveur, construit avec Vite ; chaque action est un vrai lien ou un vrai formulaire",
-  "FeatureWebsite.fact2": "Des tarifs lus depuis le catalogue de forfaits de l’application",
+  "FeatureWebsite.fact2":
+    "Un tableau des forfaits lu depuis le catalogue de l’application, prêt pour votre page de tarifs",
   "FeatureWebsite.fact3":
     "Une newsletter à double confirmation, désabonnement en un clic et e-mails dans la langue du lecteur",
   "FeatureWebsite.fact4":
@@ -724,7 +724,7 @@ export default {
   "FeaturePush.alt":
     "La page des notifications : trois avis non lus sur un nouveau propriétaire de groupe, un changement de rôle et une invitation, chaque ligne ouvrant l’élément concerné.",
   "FeatureBilling.catalog":
-    "Les forfaits tiennent dans un seul fichier de catalogue ; <pricing>la page des tarifs</pricing> le lit",
+    "Les forfaits tiennent dans un seul fichier de catalogue ; <pricing>le tableau des forfaits ci-dessous</pricing> en est tiré",
   "Features.title":
     "Fonctionnalités de Seed : authentification, groupes, facturation, hors ligne, administration",
   "Features.description":
