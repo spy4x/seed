@@ -154,8 +154,8 @@ Measured on 2026-12-02.
 | Hub files                  | `deno.jsonc` changed in 189 of 644 commits since 2026-10-01; `schema.sql` 89, `apps/api/index.ts` 83 |
 | API errors                 | one closed body with a code and a sentence (tested) and a request id                                 |
 | Logs                       | plain text; 73 direct `console.*` calls in the API, worker and server code carry no request id       |
-| Guard tests                | 22 files end in `toEqual([])`: a failure shows a diff, not the rule or the fix                       |
-| Red pipelines              | 17 of the last 21 list the service containers as failed next to the real step                        |
+| Guard tests                | a failure names the rule, its doc and the fix, then the offending list (since 2026-12-08)            |
+| Red pipelines              | 17 of the last 21 list the service containers as failed next to the real step (Woodpecker's view)    |
 | Operating                  | `/api/health`; the token API covers notes only; admin actions need a person's password               |
 | MCP                        | notes tools on `/api/v1/mcp` with a personal token (`docs/mcp.md`); none for operators yet (#1299)   |
 
@@ -186,10 +186,8 @@ Most valuable first:
    an MCP server, through the admin app's own checks and audit.
 2. [#1300](https://github.com/spy4x/seed/issues/1300) Structured logs that follow a request into
    its jobs, and a doc to find a failing request.
-3. [#1301](https://github.com/spy4x/seed/issues/1301) Guard tests and red pipelines that name their
-   fix.
-4. [#1302](https://github.com/spy4x/seed/issues/1302) Split the large files and the hub files.
-5. [#1303](https://github.com/spy4x/seed/issues/1303) A repeatable measure: three standard tasks,
+3. [#1302](https://github.com/spy4x/seed/issues/1302) Split the large files and the hub files.
+4. [#1303](https://github.com/spy4x/seed/issues/1303) A repeatable measure: three standard tasks,
    run by a fresh agent, recording tokens, minutes and pass or fail.
 
 ## Sources

@@ -154,8 +154,8 @@ the host with it.
   steps have a checkout and services of their own, so they never meet.
 - When a step fails, Woodpecker's pipeline view marks the services (`postgres`, `valkey`,
   `valkey-smoke`) failed or killed too, because the run stops them. The cause is the first failed
-  step that is not a service; the background lead's report of a red pipeline already leaves the
-  services out.
+  step that is not a service. A tool that reports a red pipeline should leave out the steps whose
+  `type` is `service` in Woodpecker's API.
 - Both steps stop after that many failed tests. With sign-in broken every test fails, each after
   30 s, and a step would otherwise run into the script's limit of 25 minutes.
 - A failed test is not retried: one failure fails the step, so a test that fails every second run
