@@ -124,16 +124,19 @@ export function PricingWays(): JSX.Element {
             {t.t(`PricingWays.hireText`)}
           </WayCard>
         </div>
-        <p class="max-w-3xl font-medium text-pretty" data-e2e="pricing-seed-free">
-          {t.t(`Hire.seedFree`)}
-        </p>
-        <p class="max-w-3xl text-sm text-muted text-pretty">
-          {t.t(`PricingWays.other`, {
-            session: hirePrice(HIRE_PRICES.strategySession, language),
-            hourly: hirePrice(HIRE_PRICES.hourly, language),
-            retainer: hirePrice(HIRE_PRICES.retainerFrom, language),
-          })}
-        </p>
+        {/* Under the cards as one block: two loose lines 48 px apart read as two sections. */}
+        <div class="flex max-w-3xl flex-col gap-2">
+          <p class="font-medium text-pretty" data-e2e="pricing-seed-free">
+            {t.t(`Hire.seedFree`)}
+          </p>
+          <p class="text-sm text-muted text-pretty">
+            {t.t(`PricingWays.other`, {
+              session: hirePrice(HIRE_PRICES.strategySession, language),
+              hourly: hirePrice(HIRE_PRICES.hourly, language),
+              retainer: hirePrice(HIRE_PRICES.retainerFrom, language),
+            })}
+          </p>
+        </div>
       </div>
     </Band>
   )
