@@ -1433,6 +1433,21 @@ describe("the public website", () => {
     }
   })
 
+  for (const prefix of [``, `/ru`, `/de`]) {
+    it(`names one language prefix in the canonical address and language links of a missing doc at ${prefix}/docs (#1475)`, async () => {
+      const { status, html } = await page(`${prefix}/docs/no-such-xyz`)
+
+      expect(status).toBe(404)
+      expect(html).toContain(`<link rel="canonical" href="${site}${prefix}/docs/no-such-xyz"`)
+      const languageLinks = [...html.matchAll(/<a [^>]*hreflang="([^"]+)"[^>]*>/g)]
+      expect(languageLinks.length).toBeGreaterThan(0)
+      for (const [link, language] of languageLinks) {
+        const own = language === `en` ? `` : `/${language}`
+        expect(link).toContain(`href="${own}/docs/no-such-xyz"`)
+      }
+    })
+  }
+
   it("shows the changelog's empty state when the build read no history", async () => {
     const { status, html } = await page("/changelog")
 

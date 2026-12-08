@@ -28,7 +28,7 @@ import {
   featurePath,
   tiers,
 } from "../../../features-data.tsx"
-import { localePath, siteTranslator } from "../../../languages.ts"
+import { localePath, pathLanguage, siteTranslator } from "../../../languages.ts"
 import {
   PERSON_JSON_LD,
   REPOSITORY_URL,
@@ -331,7 +331,7 @@ function renderNotFound(ctx: Context<State>): Response | Promise<Response> {
   return ctx.render(
     <SiteFrame
       state={ctx.state}
-      path={ctx.url.pathname}
+      path={pathLanguage(ctx.url.pathname).path}
       head={{
         title: t.t(FEATURE_NOT_FOUND.title),
         description: t.t(FEATURE_NOT_FOUND.description),

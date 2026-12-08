@@ -25,7 +25,7 @@ import {
   pageRows,
   useCheckedOn,
 } from "../../../compare-data.tsx"
-import { localePath, siteTranslator } from "../../../languages.ts"
+import { localePath, pathLanguage, siteTranslator } from "../../../languages.ts"
 import { PERSON_JSON_LD, SITE_NAME, SiteFrame, softwareId, spaLinks } from "../../../site.tsx"
 import { useSite } from "../../../use-site.tsx"
 import { define, type State } from "../../../utils.ts"
@@ -170,7 +170,7 @@ function renderNotFound(ctx: Context<State>): Response | Promise<Response> {
   return ctx.render(
     <SiteFrame
       state={ctx.state}
-      path={ctx.url.pathname}
+      path={pathLanguage(ctx.url.pathname).path}
       head={{
         title: t.t(`ComparePage.missingTitle`),
         description: t.t(`ComparePage.missingDescription`),

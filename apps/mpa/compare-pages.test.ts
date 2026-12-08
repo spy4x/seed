@@ -114,6 +114,21 @@ describe("the page of Seed against one alternative", () => {
     }
   })
 
+  for (const prefix of [``, `/ru`, `/de`]) {
+    it(`names one language prefix in the canonical address and language links of a missing comparison at ${prefix}/compare (#1475)`, async () => {
+      const { status, html } = await get(`${prefix}/compare/no-such-xyz`)
+
+      expect(status).toBe(404)
+      expect(html).toContain(`<link rel="canonical" href="${site}${prefix}/compare/no-such-xyz"`)
+      const languageLinks = [...html.matchAll(/<a [^>]*hreflang="([^"]+)"[^>]*>/g)]
+      expect(languageLinks.length).toBeGreaterThan(0)
+      for (const [link, language] of languageLinks) {
+        const own = language === `en` ? `` : `/${language}`
+        expect(link).toContain(`href="${own}/compare/no-such-xyz"`)
+      }
+    })
+  }
+
   it("answers another language's address in that language, its title naming the product", async () => {
     for (
       const [language, slug, product, dir] of [
