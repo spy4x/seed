@@ -3,13 +3,13 @@ slug: transformer-web-app-en-application-android-ios
 language: fr
 translationOf: turn-web-app-into-android-and-ios-apps
 title: "Comment transformer votre web app en application Android et iOS sans la réécrire"
-seoTitle: "Transformer une web app en application Android et iOS"
-description: "Transformez une web app en application Android et iOS avec un wrapper Capacitor qui ouvre le site. Connexion, API et déploiements restent. Et un piège iOS."
+seoTitle: "Transformer un site en application Android et iOS"
+description: "Transformer un site en application Android et iOS : un wrapper Capacitor ouvre le site, et connexion, API et déploiements restent. Plus un piège iOS."
 tldr:
   - "Une web app n’a pas besoin d’être réécrite pour arriver dans les stores. Un wrapper Capacitor qui ouvre l’app hébergée tient en un petit fichier de configuration et une page de secours."
   - "Ouvrir l’app hébergée au lieu d’embarquer ses fichiers garde la connexion par cookie et l’API telles quelles, et chaque déploiement arrive dans l’application aussitôt."
   - "Sur iOS, inscrivez votre domaine dans WKAppBoundDomains. Sans lui, le service worker ne démarre jamais et l’application ne marche pas du tout hors ligne."
-  - "Il y aura des trous. Connexion via Google, GitHub ou passkey, push et vente dans le wrapper ne marchent pas, et les deux stores peuvent refuser une application qui n’est presque qu’un site."
+  - "Il y aura des trous. Connexion via Google, GitHub ou passkey et push ne marchent pas dans le wrapper, l’app iOS ne vend rien, et les stores peuvent refuser une app qui n’est presque qu’un site."
 topic: En détail
 intro: "Seed a maintenant une application Android et une application iOS, et aucune n’est une réécriture : les deux ouvrent la web app par son adresse dans un petit wrapper Capacitor. Voici le wrapper entier, le réglage iOS dont dépend le hors-ligne, et ce qui ne marche pas encore."
 coverAlt: "Deux cadres en bois vides, un haut et un étroit, posés sur un rebord devant un massif, et à travers le haut on voit une seule plante violette."
@@ -19,13 +19,14 @@ publishAt: 2026-12-08T01:00:00Z
 newsletter: true
 ---
 
-Pour transformer une web app en application Android, et tant qu’à faire en application iOS, sans
-la réécrire, emballez-la dans [Capacitor](https://capacitorjs.com) et donnez au wrapper l’adresse
+Pour transformer un site ou une web app en application Android, et tant qu’à faire en application
+iOS, sans la réécrire, emballez-la dans [Capacitor](https://capacitorjs.com) et donnez au wrapper l’adresse
 de votre app hébergée. L’application devient une coque native autour du moteur de navigateur du
 téléphone, qui ouvre votre site comme le ferait un navigateur. La connexion, l’API et les
 déploiements restent exactement comme ils sont. C’est ainsi que marchent les applications de Seed :
 celle d’Android est un APK de debug d’environ 4 Mo, fait d’un fichier de configuration et d’une page
-de secours.
+de secours. Google Play et l’App Store peuvent refuser une application qui n’est qu’un site, et la
+suite dit quoi faire dans ce cas.
 
 ## Faut-il réécrire une web app pour en faire une application mobile ?
 
@@ -36,7 +37,7 @@ garder au pas de la première, pour toujours. La web app de Seed marche déjà s
 anglais) et reçoit déjà les mises à jour en temps réel. La réécrire pour une icône dans un store,
 c’était comme acheter une deuxième voiture pour le nouveau porte-clés.
 
-Les applications de Seed sont donc des wrappers. Capacitor génère un projet natif Android ou iOS
+Oui, c’est une webview, et c’est tout l’intérêt : les applications de Seed sont des wrappers. Capacitor génère un projet natif Android ou iOS
 dont le seul écran est une webview : le moteur de navigateur du système, sans barre d’adresse. Vous
 lui dites quoi charger, et Seed lui dit de charger la vraie app.
 
@@ -100,8 +101,7 @@ Une chose à savoir avant de copier ceci. La
 [documentation de Capacitor](https://capacitorjs.com/docs/config) dit en toutes lettres que
 `server.url` est prévu pour les serveurs de live reload et pas pour la production. Je l’ai lu et je
 l’ai choisi quand même, y compris pour les builds qui partent dans les stores, parce que c’est le
-seul réglage qui laisse l’application rester le site. Le reste du prix est dans la dernière
-section : le premier lancement a besoin du réseau, et les stores aiment les applications qui sont
+seul réglage qui laisse l’application rester le site. Le reste du prix vient plus bas : le premier lancement a besoin du réseau, et les stores aiment les applications qui sont
 plus qu’un site.
 
 ## Pourquoi un wrapper iOS peut-il ne pas marcher du tout hors ligne ?
@@ -156,6 +156,22 @@ ligne, sans rien dire. Personne ne signale jamais ce bug : il ressemble à un ma
 pourquoi `tests/ios-app.test.ts` échoue quand le domaine que l’application ouvre manque à la liste.
 Les détails sont dans [`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md).
 
+## Google Play et l’App Store acceptent-ils une web app dans un wrapper ?
+
+Peut-être pas. La règle [4.2](https://developer.apple.com/app-store/review/guidelines/) d’Apple dit
+qu’une application doit avoir des fonctions, du contenu et une interface qui l’élèvent au-delà
+d’un « site remballé » (« a repackaged website »). La
+[règle de Google Play](https://support.google.com/googleplay/android-developer/answer/9898783)
+n’accepte pas les « applications aux fonctionnalités et au contenu limités », et une application
+qui ne fait qu’afficher un site peut tomber dedans.
+
+Si un store dit non, la solution de repli est d’embarquer les fichiers de la web app dans
+l’application au lieu d’ouvrir l’adresse. Il faut d’abord pour cela une connexion sans cookies,
+encore [#1163](https://github.com/spy4x/seed/issues/1163).
+
+Seed lui-même est un starter et n’est dans aucun store, donc c’est le premier produit construit
+dessus qui découvrira de quel côté penchent les relecteurs.
+
 ## Qu’est-ce qui ne marche pas encore ?
 
 Ce sont les « Known gaps » de `docs/android.md` et `docs/ios.md` aujourd’hui.
@@ -169,21 +185,16 @@ Ce sont les « Known gaps » de `docs/android.md` et `docs/ios.md` aujourd’hui
   web app garde déjà ([comment Seed marche hors ligne](/fr/features/offline)), rien de plus.
 - **Pas de notifications push.** Les mises à jour en temps réel arrivent tant que l’application est
   ouverte.
-- **Pas d’abonnement dans l’application iOS.** Apple refuse une application qui vend un abonnement
-  numérique en dehors de son achat intégré (règle 3.1.1 de l’App Review). L’application iOS ne vend
-  donc rien : on s’abonne sur le site et on se connecte dans l’application. L’application Android
-  est toujours le site, pages de facturation comprises.
-- **Les stores peuvent refuser un wrapper.** La règle
-  [4.2](https://developer.apple.com/app-store/review/guidelines/) d’Apple demande des fonctions, du
-  contenu et une interface qui élèvent l’application au-delà d’un « site remballé ». Google Play
-  n’accepte pas les
-  [applications aux fonctionnalités et au contenu limités](https://support.google.com/googleplay/android-developer/answer/9898783).
-  Si un store dit non, l’étape suivante est d’embarquer les fichiers de la web app dans
-  l’application, et cela attend une connexion sans cookies, encore
-  [#1163](https://github.com/spy4x/seed/issues/1163).
+- **Pas d’abonnement dans l’application iOS.** Les règles d’Apple sur la vente d’un abonnement
+  numérique en dehors de son achat intégré dépendent de la région et changent sans cesse : sur le
+  store américain, une application peut désormais renvoyer vers un paiement sur le site, et presque
+  partout ailleurs non (règles
+  [3.1.1 et 3.1.3](https://developer.apple.com/app-store/review/guidelines/) de l’App Review).
+  L’application iOS de Seed ne vend donc rien, nulle part : on s’abonne sur le site et on se
+  connecte dans l’application. L’application Android est toujours le site, pages de facturation
+  comprises.
 
-Seed lui-même est un starter et n’est dans aucun store, donc c’est le premier produit construit
-dessus qui découvrira de quel côté penchent les relecteurs. Chaque produit
+Chaque produit
 [démarré depuis Seed](/blog/start-a-product-from-seed-and-keep-its-updates) (article en anglais)
 reçoit les deux applications, et la documentation dit quoi renommer avant de publier.
 
@@ -196,3 +207,7 @@ Android. Installez l’APK avec `adb install -r`, ouvrez-le une fois, passez en 
 ouvrez-le encore. Si vous voyez l’application, le service worker a fait son travail. Si vous voyez
 « Cannot reach the app », vous venez de rencontrer le premier trou de la liste, et sur iOS vous
 iriez maintenant vérifier une ligne dans un plist.
+
+Quand l’APK a passé le test du mode avion, les builds de release signés pour les stores sont dans
+[Publish on Google Play](https://github.com/spy4x/seed/blob/main/docs/android.md#publish-on-google-play)
+et [Publish on the App Store](https://github.com/spy4x/seed/blob/main/docs/ios.md#publish-on-the-app-store).

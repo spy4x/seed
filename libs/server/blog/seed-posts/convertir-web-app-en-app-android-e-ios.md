@@ -3,13 +3,13 @@ slug: convertir-web-app-en-app-android-e-ios
 language: es
 translationOf: turn-web-app-into-android-and-ios-apps
 title: "Cómo convertir tu aplicación web en una app para Android e iOS sin reescribirla"
-seoTitle: "Convertir tu web app en app Android e iOS sin reescribirla"
-description: "Convierte tu aplicación web en app Android e iOS con un envoltorio de Capacitor que abre tu web. Login, API y despliegues no cambian. Y una trampa de iOS."
+seoTitle: "Convertir página web en app Android e iOS sin reescribirla"
+description: "Convertir tu página web en app Android e iOS: un envoltorio de Capacitor abre tu web, y login, API y despliegues no cambian. Y una trampa de iOS."
 tldr:
   - "Una aplicación web no necesita reescribirse para llegar a las tiendas. Un envoltorio de Capacitor que abre la app alojada es un archivo de configuración pequeño y una página de respaldo."
   - "Abrir la app alojada en vez de empaquetar sus archivos mantiene el inicio de sesión con cookies y la API sin cambios, y cada despliegue llega a la app al instante."
   - "En iOS, pon tu dominio en WKAppBoundDomains. Sin eso el service worker nunca arranca y la app no funciona sin conexión en absoluto."
-  - "Habrá huecos. El login social y las passkeys, las notificaciones push y vender dentro del envoltorio no funcionan, y las dos tiendas pueden rechazar una app que es casi solo una web."
+  - "Habrá huecos. El login social, las passkeys y las notificaciones push no funcionan en el envoltorio, la app de iOS no vende nada, y las dos tiendas pueden rechazar una app que es casi solo una web."
 topic: A fondo
 intro: "Seed ya tiene app para Android y para iOS, y ninguna es una reescritura: las dos abren la aplicación web por su dirección dentro de un pequeño envoltorio de Capacitor. Aquí está el envoltorio entero, el ajuste de iOS que decide si funciona sin conexión y lo que todavía no funciona."
 coverAlt: "Dos marcos de madera vacíos, uno alto y otro estrecho, sobre un saliente delante de un parterre, y a través del alto se ve una sola planta violeta."
@@ -19,12 +19,14 @@ publishAt: 2026-12-08T01:00:00Z
 newsletter: true
 ---
 
-Para convertir una aplicación web en una app Android, y de paso en una de iOS, sin reescribirla,
-envuélvela con [Capacitor](https://capacitorjs.com) y dale al envoltorio la dirección de tu app
+Para convertir una página web o aplicación web en una app Android, y de paso en una de iOS, sin
+reescribirla, envuélvela con [Capacitor](https://capacitorjs.com) y dale al envoltorio la dirección de tu app
 alojada. La app pasa a ser una carcasa nativa alrededor del motor de navegador del propio teléfono,
 que abre tu web igual que lo haría un navegador. El inicio de sesión, la API y los despliegues se
 quedan exactamente como estaban. Así funcionan las apps de Seed: la de Android es un APK de
-depuración de unos 4 MB, hecho con un archivo de configuración y una página de respaldo.
+depuración de unos 4 MB, hecho con un archivo de configuración y una página de respaldo. Google
+Play y la App Store pueden rechazar una app que es solo una web, y más abajo cuento qué hacer
+entonces.
 
 ## ¿Hay que reescribir una aplicación web para tener una app móvil?
 
@@ -35,7 +37,7 @@ al día con la primera para siempre. La app web de Seed ya funciona en el móvil
 inglés) y ya recibe cambios en tiempo real. Reescribirla para tener un icono en una tienda me
 parecía comprarme un segundo coche por el llavero.
 
-Así que las apps de Seed son envoltorios. Capacitor genera un proyecto nativo de Android o iOS cuya
+Sí, es un webview, y de eso se trata: las apps de Seed son envoltorios. Capacitor genera un proyecto nativo de Android o iOS cuya
 única pantalla es un webview: el motor de navegador del sistema sin barra de direcciones. Tú le
 dices qué cargar, y Seed le dice que cargue la app de verdad.
 
@@ -96,7 +98,7 @@ Algo que conviene saber antes de copiar esto. La
 [documentación de Capacitor](https://capacitorjs.com/docs/config) dice claramente que
 `server.url` está pensado para servidores de live reload y no para producción. Lo leí y aun así lo
 elegí, también para las versiones que van a las tiendas, porque es el único ajuste que deja que la
-app siga siendo la web. El resto del precio está en la última sección: el primer arranque necesita
+app siga siendo la web. El resto del precio viene más abajo: el primer arranque necesita
 red, y a las tiendas les gustan las apps que son algo más que una web.
 
 ## ¿Por qué un envoltorio de iOS puede no funcionar sin conexión en absoluto?
@@ -151,6 +153,22 @@ con conexión. Nadie reporta nunca ese bug, porque parece mala wifi. Por eso
 `tests/ios-app.test.ts` falla cuando el dominio que abre la app no está en la lista. Los detalles
 están en [`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md).
 
+## ¿Aceptan Google Play y la App Store una web app dentro de un envoltorio?
+
+Puede que no. La norma [4.2](https://developer.apple.com/app-store/review/guidelines/) de Apple
+dice que una app debe tener funciones, contenido e interfaz que la eleven por encima de una «web
+reempaquetada» («a repackaged website»). La
+[política de Google Play](https://support.google.com/googleplay/android-developer/answer/9898783)
+no admite «apps con funcionalidad y contenido limitados», y una app que solo muestra una web puede
+caer ahí.
+
+Si una tienda dice que no, la salida es meter los archivos de la app web dentro de la app en vez de
+abrir la dirección. Para eso hace falta antes un login sin cookies, otra vez
+[#1163](https://github.com/spy4x/seed/issues/1163).
+
+Seed es una plantilla de inicio y no está en ninguna tienda, así que será el primer producto hecho
+con ella el que descubra hacia dónde se inclinan los revisores.
+
 ## ¿Qué no funciona todavía?
 
 Son los «Known gaps» de `docs/android.md` y `docs/ios.md` a día de hoy.
@@ -163,20 +181,15 @@ Son los «Known gaps» de `docs/android.md` y `docs/ios.md` a día de hoy.
 - **El primer arranque necesita red.** Sin conexión tienes lo que ya guarda el service worker de la
   app web ([cómo funciona Seed sin conexión](/es/features/offline)), y nada más.
 - **Sin notificaciones push.** Los cambios en tiempo real llegan mientras la app está abierta.
-- **No se puede suscribir desde la app de iOS.** Apple rechaza una app que vende una suscripción
-  digital fuera de su compra integrada (App Review, norma 3.1.1). Por eso la app de iOS no vende
-  nada: la gente se suscribe en la web y entra en la app con su cuenta. La app de Android sigue
-  siendo la web, páginas de pago incluidas.
-- **Las tiendas pueden rechazar un envoltorio.** La norma
-  [4.2](https://developer.apple.com/app-store/review/guidelines/) de Apple pide funciones,
-  contenido e interfaz que eleven la app por encima de una «web reempaquetada». Google Play no
-  admite
-  [apps con funcionalidad y contenido limitados](https://support.google.com/googleplay/android-developer/answer/9898783).
-  Si una tienda dice que no, el siguiente paso es meter los archivos de la app web dentro de la app,
-  y eso espera a un login sin cookies, otra vez [#1163](https://github.com/spy4x/seed/issues/1163).
+- **No se puede suscribir desde la app de iOS.** Las reglas de Apple sobre vender una suscripción
+  digital fuera de su compra integrada dependen de la región y no paran de cambiar: en la tienda
+  de Estados Unidos una app ya puede enlazar a un pago en la web, y en casi todas las demás no
+  (App Review, normas
+  [3.1.1 y 3.1.3](https://developer.apple.com/app-store/review/guidelines/)). Por eso la app de
+  iOS de Seed no vende nada en ningún sitio: la gente se suscribe en la web y entra en la app con su
+  cuenta. La app de Android sigue siendo la web, páginas de pago incluidas.
 
-Seed es una plantilla de inicio y no está en ninguna tienda, así que será el primer producto hecho
-con ella el que descubra hacia dónde se inclinan los revisores. Cada producto
+Cada producto
 [empezado desde Seed](/blog/start-a-product-from-seed-and-keep-its-updates) (artículo en inglés)
 recibe las dos apps, y la documentación dice qué renombrar antes de publicar.
 
@@ -188,3 +201,7 @@ La sección
 Android. Instala el APK con `adb install -r`, ábrelo una vez, activa el modo avión y ábrelo otra
 vez. Si ves la app, el service worker hizo su trabajo. Si ves «Cannot reach the app», acabas de
 conocer el primer hueco de la lista, y en iOS ahora mismo irías a revisar una línea de un plist.
+
+Cuando el APK pase la prueba del modo avión, las versiones firmadas para las tiendas están en
+[Publish on Google Play](https://github.com/spy4x/seed/blob/main/docs/android.md#publish-on-google-play)
+y [Publish on the App Store](https://github.com/spy4x/seed/blob/main/docs/ios.md#publish-on-the-app-store).

@@ -9,7 +9,7 @@ tldr:
   - "Für die Stores muss eine Web-App nicht neu geschrieben werden. Ein Capacitor-Wrapper, der die gehostete App öffnet, besteht aus einer kleinen Konfigurationsdatei und einer Ausweichseite."
   - "Wer die gehostete App öffnet, statt ihre Dateien einzupacken, behält den Login per Cookie und eine unveränderte API, und jedes Deploy ist sofort in der App."
   - "Tragen Sie unter iOS Ihre Domain in WKAppBoundDomains ein. Ohne den Eintrag startet der Service Worker nie, und die App funktioniert offline überhaupt nicht."
-  - "Es gibt Lücken. Login über Google, GitHub oder Passkey, Push und Verkäufe funktionieren im Wrapper nicht, und beide Stores können eine App ablehnen, die fast nur eine Website ist."
+  - "Es gibt Lücken. Login über Google, GitHub oder Passkey und Push funktionieren im Wrapper nicht, die iOS-App verkauft nichts, und beide Stores können eine App ablehnen, die fast nur eine Website ist."
 topic: Im Detail
 intro: "Seed hat jetzt eine Android- und eine iOS-App, und keine davon ist neu geschrieben: Beide öffnen die Web-App über ihre Adresse in einem kleinen Capacitor-Wrapper. Hier ist der ganze Wrapper, die eine iOS-Einstellung, an der das Offline-Verhalten hängt, und was noch nicht funktioniert."
 coverAlt: "Zwei leere Holzrahmen, ein hoher und ein schmaler, stehen auf einem Absatz vor einem Beet, und durch den hohen sieht man eine einzelne violette Pflanze."
@@ -24,7 +24,8 @@ schreiben, packen Sie sie in einen [Capacitor](https://capacitorjs.com)-Wrapper 
 Adresse Ihrer gehosteten App. Die App ist dann eine native Hülle um die Browser-Engine des Handys
 und öffnet Ihre Seite so, wie ein Browser es tun würde. Login, API und Deploys bleiben genau, wie
 sie sind. So funktionieren die Apps von Seed: Die Android-App ist ein Debug-APK von etwa 4 MB, gebaut
-aus einer Konfigurationsdatei und einer Ausweichseite.
+aus einer Konfigurationsdatei und einer Ausweichseite. Google Play und der App Store können eine
+App ablehnen, die nur eine Website ist, und weiter unten steht, was Sie dann tun.
 
 ## Muss eine Web-App für eine mobile App neu geschrieben werden?
 
@@ -35,7 +36,7 @@ immer mit der ersten im Gleichschritt halten. Die Web-App von Seed läuft schon 
 Englisch) und bekommt schon Live-Updates. Sie für ein Icon im Store neu zu schreiben, fühlte sich an
 wie ein zweites Auto für einen neuen Schlüsselanhänger.
 
-Also sind die Apps von Seed Wrapper. Capacitor erzeugt ein natives Android- oder iOS-Projekt, dessen
+Ja, es ist eine Webview, und genau darum geht es: Die Apps von Seed sind Wrapper. Capacitor erzeugt ein natives Android- oder iOS-Projekt, dessen
 einziger Bildschirm eine Webview ist: die Browser-Engine des Systems ohne Adressleiste. Sie sagen
 ihr, was sie laden soll, und Seed sagt: die echte App.
 
@@ -96,7 +97,7 @@ Eins sollten Sie wissen, bevor Sie das übernehmen. Die
 [Capacitor-Dokumentation](https://capacitorjs.com/docs/config) sagt klar, dass `server.url` für
 Live-Reload-Server gedacht ist und nicht für den Produktivbetrieb. Ich habe das gelesen und es
 trotzdem gewählt, auch für die Builds, die in die Stores gehen: Nur mit dieser Einstellung bleibt
-die App die Website. Der Rest des Preises steht im letzten Abschnitt: Der erste Start braucht Netz,
+die App die Website. Der Rest des Preises steht weiter unten: Der erste Start braucht Netz,
 und die Stores mögen Apps, die mehr sind als eine Website.
 
 ## Warum kann ein iOS-Wrapper überhaupt nicht offline funktionieren?
@@ -152,6 +153,22 @@ schlägt `tests/ios-app.test.ts` fehl, wenn die Domain, die die App öffnet, nic
 steht. Die Einzelheiten stehen in
 [`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md).
 
+## Nehmen Google Play und der App Store eine verpackte Web-App an?
+
+Vielleicht nicht. Apples Richtlinie [4.2](https://developer.apple.com/app-store/review/guidelines/)
+sagt, eine App solle Funktionen, Inhalte und eine Oberfläche haben, die sie über eine „umverpackte
+Website“ („a repackaged website“) hinausheben. Die
+[Richtlinie von Google Play](https://support.google.com/googleplay/android-developer/answer/9898783)
+lässt „Apps mit eingeschränkter Funktionalität und eingeschränkten Inhalten“ nicht zu, und eine
+App, die nur eine Website zeigt, kann darunter fallen.
+
+Sagt ein Store nein, ist der Ausweg, die Dateien der Web-App in die App zu packen, statt die Adresse
+zu öffnen. Dafür braucht es zuerst einen Login ohne Cookies, wieder
+[#1163](https://github.com/spy4x/seed/issues/1163).
+
+Seed selbst ist ein Starter und steht in keinem Store, also wird das erste Produkt darauf
+herausfinden, wohin die Prüfer neigen.
+
 ## Was funktioniert noch nicht?
 
 Das sind die „Known gaps“ aus `docs/android.md` und `docs/ios.md` von heute.
@@ -164,20 +181,14 @@ Das sind die „Known gaps“ aus `docs/android.md` und `docs/ios.md` von heute.
 - **Der erste Start braucht Netz.** Offline gibt es, was der Service Worker der Web-App ohnehin
   speichert ([wie Seed offline funktioniert](/de/features/offline)), und nicht mehr.
 - **Keine Push-Benachrichtigungen.** Live-Updates kommen an, solange die App offen ist.
-- **Kein Abo in der iOS-App.** Apple lehnt eine App ab, die ein digitales Abo an seinem In-App-Kauf
-  vorbei verkauft (App-Review-Richtlinie 3.1.1). Darum verkauft die iOS-App nichts: Man abonniert
-  auf der Website und meldet sich in der App an. Die Android-App ist weiterhin die Website, samt
-  Bezahlseiten.
-- **Die Stores können einen Wrapper ablehnen.** Apples Richtlinie
-  [4.2](https://developer.apple.com/app-store/review/guidelines/) verlangt Funktionen, Inhalte und
-  eine Oberfläche, die eine App über eine „umverpackte Website“ hinausheben. Google Play lässt
-  [Apps mit eingeschränkter Funktionalität und eingeschränkten Inhalten](https://support.google.com/googleplay/android-developer/answer/9898783)
-  nicht zu. Sagt ein Store nein, ist der nächste Schritt, die Dateien der Web-App in die App zu
-  packen, und das wartet auf einen Login ohne Cookies, wieder
-  [#1163](https://github.com/spy4x/seed/issues/1163).
+- **Kein Abo in der iOS-App.** Apples Regeln für den Verkauf eines digitalen Abos am In-App-Kauf
+  vorbei hängen von der Region ab und ändern sich laufend: Im US-Store darf eine App inzwischen auf
+  einen Checkout auf der Website verlinken, in fast allen anderen nicht (App-Review-Richtlinien
+  [3.1.1 und 3.1.3](https://developer.apple.com/app-store/review/guidelines/)). Darum verkauft die
+  iOS-App von Seed nirgends etwas: Man abonniert auf der Website und meldet sich in der App an. Die
+  Android-App ist weiterhin die Website, samt Bezahlseiten.
 
-Seed selbst ist ein Starter und steht in keinem Store, also wird das erste Produkt darauf
-herausfinden, wohin die Prüfer neigen. Jedes Produkt, das
+Jedes Produkt, das
 [mit Seed startet](/blog/start-a-product-from-seed-and-keep-its-updates) (Beitrag auf Englisch),
 bekommt beide Apps, und die Doku sagt, was vor der Veröffentlichung umzubenennen ist.
 
@@ -190,3 +201,7 @@ Installieren Sie das APK mit `adb install -r`, öffnen Sie es einmal, schalten S
 und öffnen Sie es wieder. Sehen Sie die App, hat der Service Worker seine Arbeit getan. Sehen Sie
 „Cannot reach the app“, haben Sie gerade die erste Lücke der Liste getroffen, und unter iOS würden
 Sie jetzt eine Zeile in einer plist prüfen.
+
+Besteht das APK den Flugmodus-Test, stehen die signierten Release-Builds für die Stores unter
+[Publish on Google Play](https://github.com/spy4x/seed/blob/main/docs/android.md#publish-on-google-play)
+und [Publish on the App Store](https://github.com/spy4x/seed/blob/main/docs/ios.md#publish-on-the-app-store).

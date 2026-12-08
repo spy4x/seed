@@ -2,14 +2,14 @@
 slug: wangye-yingyong-zhuan-anzhuo-ios-app
 language: zh-CN
 translationOf: turn-web-app-into-android-and-ios-apps
-title: "网页应用怎么打包成安卓和 iOS App，而且不用重写"
-seoTitle: "网页应用打包成安卓和 iOS App：不用重写"
-description: "把网页应用打包成安卓和 iOS App：一个打开线上网站的小 Capacitor 壳就够了，登录、API 和部署都不变。另外还有一个 iOS 的坑。"
+title: "网页/H5 怎么打包成安卓和 iOS App，而且不用重写"
+seoTitle: "网页/H5 怎么打包成安卓和 iOS App，不用重写"
+description: "网页/H5 打包成安卓和 iOS App：一个打开线上网站的小 Capacitor 壳就够了，登录、API 和部署都不变。另外还有一个 iOS 的坑。"
 tldr:
   - "网页应用上架应用商店不需要重写。一个按网址打开线上应用的 Capacitor 壳，只有一个小配置文件和一个备用页面。"
   - "打开线上应用而不是把文件打包进去，Cookie 登录和现有 API 都不用改，每次部署都会立刻到达 App。"
   - "在 iOS 上，把你的域名写进 WKAppBoundDomains。不写的话 Service Worker 永远不会运行，App 完全不能离线使用。"
-  - "缺口是有的：Google、GitHub 和通行密钥登录、推送和在壳里卖东西都不行，而且两家商店都可能拒绝一个几乎只是网站的 App。"
+  - "缺口是有的：Google、GitHub 和通行密钥登录以及推送在壳里都不行，iOS App 什么都不卖，而且两家商店都可能拒绝一个几乎只是网站的 App。"
 topic: 深入解析
 intro: "Seed 现在有了安卓 App 和 iOS App，两个都不是重写的：它们都在一个小小的 Capacitor 壳里按网址打开网页应用。这里是壳的全部内容、决定它能不能离线的那个 iOS 设置，以及还不能用的东西。"
 coverAlt: "一高一窄两个空木框立在花坛前的台沿上，透过高的那个能看到一株紫色植物。"
@@ -19,13 +19,13 @@ publishAt: 2026-12-08T01:00:00Z
 newsletter: true
 ---
 
-想把网页应用打包成安卓 App，顺便再出一个 iOS App，又不想重写，办法是用 [Capacitor](https://capacitorjs.com) 包一层壳，再把线上应用的网址交给这个壳。这样 App 就是手机自带浏览器引擎外面的一层原生外壳，像浏览器一样打开你的网站。登录、API 和部署都原样不动。Seed 的 App 就是这么做的：安卓版是一个大约 4 MB 的调试版 APK，由一个配置文件和一个备用页面组成。
+想把网页或 H5 打包成安卓 App，顺便再出一个 iOS App，又不想重写，办法是用 [Capacitor](https://capacitorjs.com) 包一层壳，再把线上应用的网址交给这个壳。这样 App 就是手机自带浏览器引擎外面的一层原生外壳，像浏览器一样打开你的网站。登录、API 和部署都原样不动。Seed 的 App 就是这么做的：安卓版是一个大约 4 MB 的调试版 APK，由一个配置文件和一个备用页面组成。不过，只是一个网站的 App，Google Play 和 App Store 都可能拒绝，被拒之后怎么办，本文后面会讲。
 
 ## 网页应用要变成手机 App，必须重写吗？
 
 如果它在手机上已经好用，就不必。有人说"要在应用商店里有个 App"，标准答案是用 React Native 或 Flutter 重写：于是多了第二套代码库，要永远和第一套保持同步。Seed 的网页应用已经能在手机上用，已经[能离线工作](/blog/offline-first-preact-signals-local-database-sync)（英文），也已经能实时更新。只为了在商店里放一个图标就重写，感觉像是为了一个新钥匙扣再买一辆车。
 
-所以 Seed 的 App 是壳。Capacitor 会生成安卓或 iOS 的原生项目，它唯一的界面是一个 WebView，也就是没有地址栏的系统浏览器引擎。加载什么由你决定，Seed 让它加载真正的应用。
+没错，它就是个 WebView，而这正是关键：Seed 的 App 是壳。Capacitor 会生成安卓或 iOS 的原生项目，它唯一的界面是一个 WebView，也就是没有地址栏的系统浏览器引擎。加载什么由你决定，Seed 让它加载真正的应用。
 
 如果你只想在主屏幕上有个图标，可安装的网页应用（PWA）不用任何商店就能做到。壳是为有人需要在 Google Play 或 App Store 上架 App 的那一天准备的。
 
@@ -61,7 +61,7 @@ Capacitor 的常见用法正好相反：把构建好的网页应用复制进 `we
 
 **每次部署立刻到达 App。** 网页应用的修复，下次加载时就已经在 App 里了。不用商店更新，也不用为了一个错别字排队等审核。
 
-照抄之前有一件事你得知道。[Capacitor 的文档](https://capacitorjs.com/docs/config)写得明明白白：`server.url` 是给热重载开发服务器用的，不是给生产环境用的。我读过这句话，还是选了它，连要上架商店的构建也一样，因为只有这个设置能让 App 一直就是那个网站。剩下的代价在最后一节：第一次启动需要联网，而商店喜欢不只是网站的 App。
+照抄之前有一件事你得知道。[Capacitor 的文档](https://capacitorjs.com/docs/config)写得明明白白：`server.url` 是给热重载开发服务器用的，不是给生产环境用的。我读过这句话，还是选了它，连要上架商店的构建也一样，因为只有这个设置能让 App 一直就是那个网站。剩下的代价在后面：第一次启动需要联网，而商店喜欢不只是网站的 App。
 
 ## 为什么 iOS 壳可能完全不能离线？
 
@@ -96,6 +96,14 @@ TypeError: Job rejected for non app-bound domain
 
 换了域名却忘了改 plist，App 照样能打开，只是悄悄地只能在线使用。这种 bug 永远没人报告，因为它看起来就像 Wi-Fi 不好。所以 App 打开的域名不在列表里时，`tests/ios-app.test.ts` 会失败。细节在 [`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md) 里。
 
+## 套壳的网页 App，Google Play 和 App Store 会让上架吗？
+
+可能不会。苹果的审核指南 [4.2](https://developer.apple.com/app-store/review/guidelines/) 说，App 的功能、内容和界面要超出"重新包装的网站"（"a repackaged website"）。[Google Play 的政策](https://support.google.com/googleplay/android-developer/answer/9898783)不允许"功能和内容有限的应用"，只显示一个网站的 App 可能就算在里面。
+
+如果商店说不，退路是不再打开网址，而是把网页应用的文件打包进 App。这要先有不靠 Cookie 的登录，又是 [#1163](https://github.com/spy4x/seed/issues/1163)。
+
+Seed 本身是个模板，不在任何商店里，所以审核员会偏向哪边，要由第一个基于它做出来的产品去发现。
+
 ## 还有什么不能用？
 
 下面是 `docs/android.md` 和 `docs/ios.md` 的"Known gaps"里目前列着的东西。
@@ -103,11 +111,12 @@ TypeError: Job rejected for non app-bound domain
 - **用 Google、GitHub 或通行密钥登录。** Capacitor 会在手机浏览器里打开任何其他主机，所以服务商的页面，以及它最后给的 Cookie，都留在浏览器里，而不是 App 里。另外 Google 拒绝在内嵌 WebView 里登录，App 的 WebView 也没有开启通行密钥。用密码或邮件验证码登录是可以的。
 - **第一次启动需要联网。** 能离线用的，只是网页应用的 Service Worker 本来就存下的东西（[Seed 的离线功能](/zh-CN/features/offline)）。
 - **没有推送通知。** 实时更新只在 App 打开时到达。
-- **iOS App 里不能订阅。** 苹果会拒绝绕过它自家应用内购买、直接卖数字订阅的 App（App 审核指南 3.1.1）。所以 iOS App 什么都不卖：大家在网站上订阅，再用账号登录 App。安卓 App 仍然就是网站，包括付费页面。
-- **商店可能拒绝壳。** 苹果的审核指南 [4.2](https://developer.apple.com/app-store/review/guidelines/) 要求 App 的功能、内容和界面要超出"重新包装的网站"。Google Play 不接受[功能和内容有限的应用](https://support.google.com/googleplay/android-developer/answer/9898783)。如果商店说不，下一步就是把网页应用的文件打包进 App，而这要先有不靠 Cookie 的登录，又是 [#1163](https://github.com/spy4x/seed/issues/1163)。
+- **iOS App 里不能订阅。** 苹果对绕过应用内购买卖数字订阅的规定，各地区不一样，而且一直在变：美国区的 App 现在可以链接到网站上的付款页，其他大多数地区还不行（App 审核指南 [3.1.1 和 3.1.3](https://developer.apple.com/app-store/review/guidelines/)）。所以 Seed 的 iOS App 在哪个地区都不卖东西：大家在网站上订阅，再用账号登录 App。安卓 App 仍然就是网站，包括付费页面。
 
-Seed 本身是个模板，不在任何商店里，所以审核员会偏向哪边，要由第一个基于它做出来的产品去发现。每个[从 Seed 起步的产品](/blog/start-a-product-from-seed-and-keep-its-updates)（英文）都会带上这两个 App，发布前要改哪些名字，文档里都写了。
+每个[从 Seed 起步的产品](/blog/start-a-product-from-seed-and-keep-its-updates)（英文）都会带上这两个 App，发布前要改哪些名字，文档里都写了。
 
 ## 怎么在我的手机上试？
 
 `docs/android.md` 的 [Build a test APK](https://github.com/spy4x/seed/blob/main/docs/android.md#build-a-test-apk) 一节里有那条唯一的命令，还有一行给没装安卓 SDK 的机器用的 Docker 命令。用 `adb install -r` 装上 APK，打开一次，开飞行模式，再打开一次。看到了应用，说明 Service Worker 干完了它的活。看到"Cannot reach the app"，你刚刚认识了列表里的第一个缺口；要是在 iOS 上，你现在大概正要去检查 plist 里的一行。
+
+APK 通过飞行模式测试之后，上架用的签名正式版怎么打，见 [Publish on Google Play](https://github.com/spy4x/seed/blob/main/docs/android.md#publish-on-google-play) 和 [Publish on the App Store](https://github.com/spy4x/seed/blob/main/docs/ios.md#publish-on-the-app-store)。
