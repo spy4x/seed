@@ -64,10 +64,10 @@ import { codeForStatus, errorResponse } from "../../services/error-response.ts"
 /** The largest JSON body a catalog route takes: an item with every colour and size it may have. */
 export const CATALOG_BODY_MAX_BYTES = 256 * 1024
 
-/** What the catalog routes call. Who may call it is the route's business. */
 /** Which width of a photo the admin asks for: the narrowest for a list, the widest for a lightbox. */
 export type CatalogPhotoSize = `thumbnail` | `full`
 
+/** What the catalog routes call. Who may call it is the route's business. */
 export interface AdminCatalogService {
   settings: CatalogSettings
   /** Whether items get tracking links: the website's address is set. */

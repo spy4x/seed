@@ -176,7 +176,7 @@ export interface CatalogCombination {
 
 /**
  * A photo's processing: `ready` once the worker stored its narrowest width, which the admin
- * shows, about a second after the upload. The website shows it once every width is made.
+ * shows, within a few seconds of the upload. The website shows it once every width is made.
  */
 export type CatalogPhotoState = `preparing` | `ready` | `refused`
 
