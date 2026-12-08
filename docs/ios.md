@@ -134,3 +134,4 @@ deletes the account after a grace period of 7 days (`ACCOUNT_DELETION_GRACE_DAYS
 
 - [Start a product](start-a-product.md): everything else a product renames.
 - [The Android app](android.md): the same wrapper for Google Play.
+- [How to turn your web app into Android and iOS apps](https://seedsaas.com/blog/turn-web-app-into-android-and-ios-apps): why the apps open the hosted SPA, and what the stores may say.
