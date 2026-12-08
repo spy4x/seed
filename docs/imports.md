@@ -44,8 +44,9 @@ shows the "Check the rows" section below, with no choice fields:
   only the choices that differ from the suggestion, with `keep`, and forgets both when another
   import opens. The save button counts the valid rows less the skipped ones plus the kept ones.
   Below `sm` each row is a card with its controls at full width. While the review shows, the
-  page takes `AppFrame`'s wide column, so every column fits; a column whose shown values have no
-  space, such as a date, stays on one line.
+  page takes `AppFrame`'s wide column, and the table scrolls sideways when its columns still do not
+  fit. From `sm`, a column whose shown values are short and have no space, such as a date, stays
+  on one line, and a choice control is at most 12 rem wide.
 
 The notes menu's "Import notes…" and the palette's "Import notes" open the picker, for an editor
 or above with the notes on. The screens are `libs/ui/import-screen.tsx`, their words per kind are

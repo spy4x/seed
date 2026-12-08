@@ -624,9 +624,12 @@ const STACKED = [
   `max-sm:[&_tbody_tr]:flex max-sm:[&_tbody_tr]:flex-col max-sm:[&_tbody_tr]:gap-3`,
   `max-sm:[&_tbody_tr]:pc-card max-sm:[&_tbody_tr]:shadow-raised max-sm:[&_tbody_tr]:p-4`,
   `max-sm:[&_tbody_td]:p-0 max-sm:[&_tbody_th]:p-0`,
-  // The library pads every cell `px-6`; half that fits the review's columns in the 48 rem page.
+  // The library pads every cell `px-6`; half that leaves the review's columns more room in its 64 rem column.
   `sm:[&_tr>*]:px-3`,
 ].join(` `)
+
+/** The longest value a review column keeps on one line: a date with its time fits. */
+const ONE_LINE_MAX = 16
 
 /** A row's line number: the row's header, and where "Show more" puts focus. */
 const LINE_HEADER = `text-start font-medium tabular-nums focus-visible:outline-hidden ` +
@@ -676,13 +679,19 @@ function ReviewRows(
   const label = (field: ImportField) => words.field(field.key, field.label)
   const cell = (review: ImportRowReview, field: ImportField) =>
     review.cells[mapping[field.key] as number] ?? ``
-  // A column whose shown values have no space (dates, amounts) stays on one line.
+  // From `sm`, a column of short values with no space (dates, amounts) stays on one line; a long
+  // value, such as a reference, may still break at its hyphens, and a phone's card always wraps.
   const oneLine = new Set(
     columns
-      .filter((field) => visible.every((review) => !/\s/.test(cell(review, field))))
+      .filter((field) =>
+        visible.every((review) => {
+          const value = cell(review, field)
+          return value.length <= ONE_LINE_MAX && !/\s/.test(value)
+        })
+      )
       .map((field) => field.key),
   )
-  const nowrap = (field: ImportField) => oneLine.has(field.key) ? `whitespace-nowrap` : ``
+  const nowrap = (field: ImportField) => oneLine.has(field.key) ? `sm:whitespace-nowrap` : ``
   // A cell with no value says so, as the mapper's preview does.
   const empty = () => <span class="text-muted">{t.t(`Import.emptyCell`)}</span>
   return (
@@ -722,9 +731,7 @@ function ReviewRows(
                 <>
                   <th scope="col" class="text-start">{t.t(`Import.line`)}</th>
                   {columns.map((field) => (
-                    <th key={field.key} scope="col" class={`text-start ${nowrap(field)}`}>
-                      {label(field)}
-                    </th>
+                    <th key={field.key} scope="col" class="text-start">{label(field)}</th>
                   ))}
                   <th scope="col" class="text-start">{t.t(`Import.status`)}</th>
                   {choiceFields.map((field) => (
@@ -807,9 +814,9 @@ function ReviewRows(
                         <td key={field.key} class={shows ? `` : `max-sm:hidden`}>
                           {!shows && empty()}
                           {shows && (
-                            // From `sm`, a kind's control is as wide as its longest value, so the
-                            // column grows to it instead of cutting the chosen value.
-                            <div class="flex flex-col gap-1 sm:[&_select]:w-auto">
+                            // From `sm`, a kind's control is as wide as its longest value, up to
+                            // 12 rem, so two choice columns still leave the file's columns room.
+                            <div class="flex flex-col gap-1 sm:[&_select]:w-auto sm:[&_select]:max-w-48">
                               <CardLabel>{label(field)}</CardLabel>
                               {control ?? <bdi data-e2e="import-suggestion">{suggestion}</bdi>}
                             </div>

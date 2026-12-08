@@ -512,17 +512,33 @@ describe("the review table's columns", () => {
     expect(has(`#${IMPORT_MAPPER_ID}-body`)).toBe(true)
   })
 
-  it("keeps a column whose values have no space on one line", async () => {
+  it("keeps a column of short values with no space on one line, from sm up only", async () => {
     await mount(bankScreen())
-    const date = reviewColumn(`Date`)
-    expect(date).toHaveLength(4)
-    for (const cell of date) expect(cell.classList.contains(`whitespace-nowrap`)).toBe(true)
+    const [, ...date] = reviewColumn(`Date`)
+    expect(date).toHaveLength(3)
+    for (const cell of date) {
+      expect(cell.classList.contains(`sm:whitespace-nowrap`)).toBe(true)
+      expect(cell.classList.contains(`whitespace-nowrap`)).toBe(false)
+    }
+  })
+
+  it("caps a choice control's width from sm up", async () => {
+    await mount(bankScreen())
+    const box = find(`#import-choice-1-category`).parentElement!
+    expect(box.classList.contains(`sm:[&_select]:max-w-48`)).toBe(true)
+  })
+
+  it("lets a column wrap when one of its values is long, even with no space", async () => {
+    await mount(bankScreen({ check: reviewedWith(1, 2, `SEPA-DD-2026-01-03-000123`) }))
+    for (const cell of reviewColumn(`Payee`).slice(1)) {
+      expect(cell.classList.contains(`sm:whitespace-nowrap`)).toBe(false)
+    }
   })
 
   it("lets a column wrap when one of its values has a space", async () => {
     await mount(bankScreen({ check: reviewedWith(1, 2, `Corner Cafe`) }))
-    for (const cell of reviewColumn(`Payee`)) {
-      expect(cell.classList.contains(`whitespace-nowrap`)).toBe(false)
+    for (const cell of reviewColumn(`Payee`).slice(1)) {
+      expect(cell.classList.contains(`sm:whitespace-nowrap`)).toBe(false)
     }
   })
 
@@ -532,11 +548,10 @@ describe("the review table's columns", () => {
       reviews: REVIEWED.reviews!.map((r) => ({ ...r, cells: [r.cells[0], r.cells[1], ``] })),
     }
     await mount(bankScreen({ check: empty }))
-    const [head, ...cells] = reviewColumn(`Payee`)
-    expect(head.classList.contains(`whitespace-nowrap`)).toBe(true)
+    const [, ...cells] = reviewColumn(`Payee`)
     for (const cell of cells) {
       expect(cell.querySelector(`bdi .text-muted`)?.textContent).toBe(`Empty`)
-      expect(cell.classList.contains(`whitespace-nowrap`)).toBe(true)
+      expect(cell.classList.contains(`sm:whitespace-nowrap`)).toBe(true)
     }
   })
 
