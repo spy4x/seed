@@ -2038,7 +2038,7 @@ export default {
   "AdminImports.ready": "جاهزة",
   "AdminImports.failed": "فشلت",
   "AdminImports.needsInput": "بانتظار إدخال",
-  "AdminImports.inputReason": "بانتظار: {reason}",
+  "AdminImports.inputReason": "بانتظار: <reason>{reason}</reason>",
   "AdminImports.committing": "قيد الحفظ",
   "AdminImports.committed": "محفوظة",
   "AdminImports.undone": "متراجَع عنها",

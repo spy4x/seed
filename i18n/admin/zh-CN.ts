@@ -1651,7 +1651,7 @@ export default {
   "AdminImports.ready": "待保存",
   "AdminImports.failed": "失败",
   "AdminImports.needsInput": "等待输入",
-  "AdminImports.inputReason": "等待：{reason}",
+  "AdminImports.inputReason": "等待：<reason>{reason}</reason>",
   "AdminImports.committing": "保存中",
   "AdminImports.committed": "已保存",
   "AdminImports.undone": "已撤销",
