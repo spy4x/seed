@@ -107,10 +107,8 @@ export const GROUPS: TestGroup[] = [
     paths: [`tests/dockerignore.test.ts`, `tests/gitignore.test.ts`],
   },
   {
-    // Walks every folder a `.dockerignore` exception lets into the build context.
-    flags: [
-      `--allow-read=.dockerignore,infra/deploy/include.txt,apps,libs,i18n,infra,docs,e2e,media,deno.jsonc,deno.lock`,
-    ],
+    // Walks whatever a `.dockerignore` exception lets into the build context, wherever it points.
+    flags: [`--allow-read=.`],
     paths: [`tests/deploy-list.test.ts`],
   },
   {
