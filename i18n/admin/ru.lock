@@ -477,9 +477,9 @@ AdminBlogChannels.retry	d8b8392e2c542950
 AdminBlogChannels.save	694a13e94ba42bbb
 AdminBlogChannels.saving	23e39291d6135814
 AdminBlogChannels.show	0df6f1cad36c49da
-AdminBlogChannels.signInExpired	e155def8c5d0fd53
+AdminBlogChannels.signInExpired	1dbe1c27465ec2c7
 AdminBlogChannels.signInOk	0416170a91a9c6da
-AdminBlogChannels.signInSoon	6da8df6a369f9bde
+AdminBlogChannels.signInSoon	d7e3043db0f0da2c
 AdminBlogChannels.source	94d27a9e759f1a8b
 AdminBlogChannels.sourceHint	fcdf7c6c8c6cc439
 AdminBlogChannels.sourcePreview	70f91fb7427bca93
@@ -667,7 +667,7 @@ AdminBlogSharing.addChannel	62f66a6abadc953a
 AdminBlogSharing.allDone	d796859033ee3dfe
 AdminBlogSharing.announcePosted	fc1d9d2853e256c4
 AdminBlogSharing.autoFailed	a9e4ee21295ae0f8
-AdminBlogSharing.autoHint	1afdf7f8cf38d051
+AdminBlogSharing.autoIdle	fcee9d97392dbdf9
 AdminBlogSharing.autoNoKey	ab22da436bdaf1f3
 AdminBlogSharing.back	10726b4108dab289
 AdminBlogSharing.cancel	19766ed6ccb2f4a3
@@ -705,9 +705,11 @@ AdminBlogSharing.numbersFrom	ec14c55293f831d9
 AdminBlogSharing.numbersFromHand	fb85d54a70aab8c9
 AdminBlogSharing.openChannel	c1d7ae27ccaff4a0
 AdminBlogSharing.openCopy	2c6d8d9c7563f4cb
+AdminBlogSharing.postNow	977eb1a3fbc88057
 AdminBlogSharing.postedAutomatically	d3a1b2fa5767b928
 AdminBlogSharing.postedOn	91d951bc1e76ec2c
 AdminBlogSharing.posting	648a2ef491ba918c
+AdminBlogSharing.postingAgain	ac502a82aa976765
 AdminBlogSharing.presetLanguage	b725e03b4197eac5
 AdminBlogSharing.presetLater	73b6e48a1b552d11
 AdminBlogSharing.presetNotFit	97a0686fe66f292b

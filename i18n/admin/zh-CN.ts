@@ -478,10 +478,11 @@ export default {
   "AdminBlogChannels.lastFailed": "上次发布失败：{reason}",
   "AdminBlogChannels.signInOk": "LinkedIn 登录有效期至 {date}。",
   "AdminBlogChannels.signInSoon": {
-    "other": "LinkedIn 登录将在 {count} 天后（{date}）过期。请运行<cmd>{command}</cmd>续期。",
+    "other":
+      "LinkedIn 登录将在 {count} 天后（{date}）过期。请运行<cmd>{command}</cmd>续期，把它输出的几行粘贴到服务器的 env 文件中，然后部署。",
   },
   "AdminBlogChannels.signInExpired":
-    "LinkedIn 登录已于 {date} 过期。在你运行<cmd>{command}</cmd>之前，文章会一直等着发到 LinkedIn。",
+    "LinkedIn 登录已于 {date} 过期。在你运行<cmd>{command}</cmd>、把输出的几行粘贴到服务器的 env 文件并部署之前，文章会一直等着发到 LinkedIn。",
   "AdminBlogChannels.loading": "正在加载分享渠道",
   "AdminBlogChannels.listError": "无法加载分享渠道，请稍后重试。",
   "AdminBlogChannels.retry": "重试",
@@ -601,8 +602,10 @@ export default {
   "AdminBlogSharing.presetLanguage": "语言不对",
   "AdminBlogSharing.presetLater": "以后再说",
   "AdminBlogSharing.linkRequired": "请添加链接。",
-  "AdminBlogSharing.autoHint": "文章发布后，会自动发到这个渠道。",
+  "AdminBlogSharing.autoIdle": "这里没有排队等待发布的内容。现在发布，或自己发布后标记为已发布。",
+  "AdminBlogSharing.postNow": "立即发布",
   "AdminBlogSharing.posting": "正在发布…",
+  "AdminBlogSharing.postingAgain": "正在重新发布",
   "AdminBlogSharing.autoFailed": "无法发布：{reason}。请重试，或自己发布后标记为已发布。",
   "AdminBlogSharing.autoNoKey":
     "在服务器的 env 文件中设置<key>{key}</key>后，会自动发布。在此之前，请自己发布。",

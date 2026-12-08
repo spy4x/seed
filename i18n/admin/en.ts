@@ -502,12 +502,12 @@ export default {
   "AdminBlogChannels.signInOk": "LinkedIn sign-in valid until {date}.",
   "AdminBlogChannels.signInSoon": {
     "one":
-      "LinkedIn sign-in expires in {count} day, on {date}. Renew it with <cmd>{command}</cmd>.",
+      "LinkedIn sign-in expires in {count} day, on {date}. Renew it with <cmd>{command}</cmd>, then paste the lines it prints into the server's env file and deploy.",
     "other":
-      "LinkedIn sign-in expires in {count} days, on {date}. Renew it with <cmd>{command}</cmd>.",
+      "LinkedIn sign-in expires in {count} days, on {date}. Renew it with <cmd>{command}</cmd>, then paste the lines it prints into the server's env file and deploy.",
   },
   "AdminBlogChannels.signInExpired":
-    "LinkedIn sign-in expired on {date}. Posts wait for you until you run <cmd>{command}</cmd>.",
+    "LinkedIn sign-in expired on {date}. Posts wait for you until you run <cmd>{command}</cmd>, paste the lines it prints into the server's env file and deploy.",
   "AdminBlogChannels.loading": "Loading sharing channels",
   "AdminBlogChannels.listError": "Couldn't load sharing channels. Try again in a moment.",
   "AdminBlogChannels.retry": "Try again",
@@ -633,8 +633,11 @@ export default {
   "AdminBlogSharing.presetLanguage": "Wrong language",
   "AdminBlogSharing.presetLater": "Later",
   "AdminBlogSharing.linkRequired": "Add the link.",
-  "AdminBlogSharing.autoHint": "Posts automatically when the post goes live.",
+  "AdminBlogSharing.autoIdle":
+    "Nothing is queued to post here. Post it now, or post it yourself and mark it posted.",
+  "AdminBlogSharing.postNow": "Post now",
   "AdminBlogSharing.posting": "Posting…",
+  "AdminBlogSharing.postingAgain": "Posting again",
   "AdminBlogSharing.autoFailed":
     "Couldn't post: {reason}. Try again, or post it yourself and mark it posted.",
   "AdminBlogSharing.autoNoKey":

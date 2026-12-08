@@ -307,18 +307,19 @@ interface PostRow {
   post: AdminBlogPostRow
 }
 
+/** U+00A0, written as its code: the character itself looks like a plain space in the source. */
+const NO_BREAK_SPACE = String.fromCharCode(0xa0)
+
 /** "Goes live" with the time for a scheduled post, the first publish date otherwise. */
 function PublishedCell({ post }: { post: AdminBlogPostRow }): JSX.Element {
-  // A phone's row wraps the date with the rest of its line; the table's column keeps it on one.
   const format = useFormat()
   const t = useAdminText()
   if (post.status === `scheduled` && post.publishAt) {
-    return (
-      <span class="text-sm sm:whitespace-nowrap">
-        {t.t(`AdminBlog.goesLive`, { date: format.dateTime(post.publishAt) })}
-      </span>
-    )
+    // A tight column or a phone's row breaks "Goes live" from its date, never the date itself.
+    const date = format.dateTime(post.publishAt).replaceAll(` `, NO_BREAK_SPACE)
+    return <span class="text-sm">{t.t(`AdminBlog.goesLive`, { date })}</span>
   }
+  // A phone's row wraps the date with the rest of its line; the table's column keeps it on one.
   if (post.publishedAt) {
     return <span class="text-sm sm:whitespace-nowrap">{format.date(post.publishedAt)}</span>
   }
@@ -434,7 +435,11 @@ function TitleCell(
         {post.title}
       </Link>
       {/* A path, no language changes it. The rule knows only translate="no", which Preact cannot set. */}
-      <span class="font-mono text-xs text-muted max-sm:break-all sm:truncate" translate={false}>
+      {/* Its one line would set the title column's least width; the column sets the line's instead. */}
+      <span
+        class="font-mono text-xs text-muted max-sm:break-all sm:truncate sm:contain-inline-size"
+        translate={false}
+      >
         {blogPostPath(post)}
       </span>
       <div class="flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">

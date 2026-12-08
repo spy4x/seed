@@ -526,16 +526,16 @@ export default {
   "AdminBlogChannels.signInOk": "Вход в LinkedIn действует до {date}",
   "AdminBlogChannels.signInSoon": {
     "one":
-      "Вход в LinkedIn истечёт {date} (через {count} день). Продлите его командой <cmd>{command}</cmd>.",
+      "Вход в LinkedIn истечёт {date} (через {count} день). Продлите его командой <cmd>{command}</cmd>, вставьте выведенные строки в env-файл сервера и выполните деплой.",
     "few":
-      "Вход в LinkedIn истечёт {date} (через {count} дня). Продлите его командой <cmd>{command}</cmd>.",
+      "Вход в LinkedIn истечёт {date} (через {count} дня). Продлите его командой <cmd>{command}</cmd>, вставьте выведенные строки в env-файл сервера и выполните деплой.",
     "many":
-      "Вход в LinkedIn истечёт {date} (через {count} дней). Продлите его командой <cmd>{command}</cmd>.",
+      "Вход в LinkedIn истечёт {date} (через {count} дней). Продлите его командой <cmd>{command}</cmd>, вставьте выведенные строки в env-файл сервера и выполните деплой.",
     "other":
-      "Вход в LinkedIn истечёт {date} (через {count} дня). Продлите его командой <cmd>{command}</cmd>.",
+      "Вход в LinkedIn истечёт {date} (через {count} дня). Продлите его командой <cmd>{command}</cmd>, вставьте выведенные строки в env-файл сервера и выполните деплой.",
   },
   "AdminBlogChannels.signInExpired":
-    "Вход в LinkedIn истёк {date} — посты подождут, пока вы не выполните <cmd>{command}</cmd>.",
+    "Вход в LinkedIn истёк {date} — посты подождут, пока вы не выполните <cmd>{command}</cmd>, не вставите выведенные строки в env-файл сервера и не сделаете деплой.",
   "AdminBlogChannels.loading": "Загружаем каналы продвижения",
   "AdminBlogChannels.listError": "Не удалось загрузить каналы продвижения. Попробуйте чуть позже.",
   "AdminBlogChannels.retry": "Повторить",
@@ -670,8 +670,11 @@ export default {
   "AdminBlogSharing.presetLanguage": "Не тот язык",
   "AdminBlogSharing.presetLater": "Позже",
   "AdminBlogSharing.linkRequired": "Добавьте ссылку.",
-  "AdminBlogSharing.autoHint": "Разместится автоматически, когда пост выйдет.",
+  "AdminBlogSharing.autoIdle":
+    "Здесь ничего не ждёт размещения. Разместите сейчас или разместите сами и отметьте размещённым.",
+  "AdminBlogSharing.postNow": "Разместить сейчас",
   "AdminBlogSharing.posting": "Размещаем…",
+  "AdminBlogSharing.postingAgain": "Размещаем снова",
   "AdminBlogSharing.autoFailed":
     "Не удалось разместить: {reason}. Попробуйте ещё раз или разместите вручную и отметьте размещённым.",
   "AdminBlogSharing.autoNoKey":
