@@ -1,6 +1,6 @@
 import { type } from "arktype"
 import { isHexColor } from "@spy4x/platform/universal/color"
-import { isCurrencyCode } from "@spy4x/platform/universal/money"
+import { isCurrencyCode } from "@spy4x/platform/universal/money-core"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
 import type { FieldError, FieldErrors } from "@spy4x/validation"
