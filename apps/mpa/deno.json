@@ -1,8 +1,8 @@
 {
   "tasks": {
-    "build": "deno run -A --node-modules-dir=auto npm:vite@7.3.6 build && deno bundle --platform deno -o dist/start.js start.ts",
+    "build": "deno run -A --node-modules-dir=auto npm:vite@7.3.8 build && deno bundle --platform deno -o dist/start.js start.ts",
     "check": "deno fmt --check . && deno lint . && deno check",
-    "dev": "deno run -A --node-modules-dir=auto npm:vite@7.3.6",
+    "dev": "deno run -A --node-modules-dir=auto npm:vite@7.3.8",
     // Needs the MPA and the API at MPA_BASE_URL (default http://app.localhost), /api going to the API.
     "e2e": "deno run -A --node-modules-dir npm:playwright@1.57.0 test --config=../../e2e/mpa/playwright.config.ts",
     // Needs the dev stack, cwebp, magick and tar: screenshots/README.md.
@@ -26,11 +26,11 @@
     "@spy4x/server/http/same-origin": "jsr:@spy4x/server@1.137.0/http/same-origin",
     "@spy4x/server/http/security-headers": "jsr:@spy4x/server@1.137.0/http/security-headers",
     "@std/media-types": "jsr:@std/media-types@1.1.0",
-    "@tailwindcss/vite": "npm:@tailwindcss/vite@4.1.12",
+    "@tailwindcss/vite": "npm:@tailwindcss/vite@4.1.18",
     "@types/babel__core": "npm:@types/babel__core@7.20.5",
     "preact": "npm:preact@10.29.8",
-    "tailwindcss": "npm:tailwindcss@4.1.12",
-    "vite": "npm:vite@7.3.6"
+    "tailwindcss": "npm:tailwindcss@4.1.18",
+    "vite": "npm:vite@7.3.8"
   },
   "compilerOptions": {
     "lib": ["dom", "dom.asynciterable", "dom.iterable", "deno.ns"],
