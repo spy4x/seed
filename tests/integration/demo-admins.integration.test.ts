@@ -170,6 +170,52 @@ Deno.test("with the administrators, any other operator still makes the worker se
   })
 })
 
+Deno.test("a demo whose private administrator's address holder is no admin is seeded again", async () => {
+  await withSchema(async (sql) => {
+    await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: DEMO_ADMINS }, DAY)
+    // A viewer is no operator, so only the count of admins can tell the demo is broken.
+    await new AppDbBase({ sql }).admin.setRoleByAddress(DEV_ADMIN_EMAIL, UserRole.VIEWER, "test")
+    expect((await accountOf(sql, DEV_ADMIN_EMAIL)).role).toBe(UserRole.VIEWER)
+    expect((await accountOf(sql, PUBLIC_DEMO_ADMIN.email)).role).toBe(UserRole.ADMIN)
+
+    expect(await isDemoSeeded(sql, DAY, BOTH)).toBe(false)
+  })
+})
+
+/** The real database, but its `admin.setRoleByAddress` answers `answer` of the real answer. */
+function withPromotion(
+  db: AppDbBase,
+  answer: (real: { id: number; previous: UserRole } | null) => unknown,
+): AppDbBase {
+  const admin = {
+    setRoleByAddress: async (address: string, role: UserRole, actor: string) =>
+      answer(await db.admin.setRoleByAddress(address, role, actor)),
+  }
+  return new Proxy(db, {
+    get: (target, key) => {
+      if (key === "admin") return admin
+      const value = Reflect.get(target, key, target)
+      return typeof value === "function" ? value.bind(target) : value
+    },
+  })
+}
+
+Deno.test("the private administrator is refused when the promotion lands on another account", async () => {
+  await withSchema(async (sql) => {
+    const db = withPromotion(new AppDbBase({ sql }), (real) => real && { ...real, id: real.id + 1 })
+
+    await expect(createAdmin(db, sql, PEPPER, PASSWORD)).rejects.toThrow(SeedRefusedError)
+  })
+})
+
+Deno.test("the private administrator is refused when the promotion finds nobody", async () => {
+  await withSchema(async (sql) => {
+    const db = withPromotion(new AppDbBase({ sql }), () => null)
+
+    await expect(createAdmin(db, sql, PEPPER, PASSWORD)).rejects.toThrow(SeedRefusedError)
+  })
+})
+
 Deno.test("a demo without the private administrator is seeded again once it is configured", async () => {
   await withSchema(async (sql) => {
     await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)

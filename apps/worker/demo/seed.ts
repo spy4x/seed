@@ -70,7 +70,10 @@ function oneUnknownPassword(pepper: string): PasswordHasher {
   return { ...real, hash: () => hashed ??= real.hash(randomBase64Url(24)) }
 }
 
-/** Raised when sign-up refuses an account the seed creates although no such account exists. */
+/**
+ * Raised when sign-up refuses an account the seed creates although no such account exists, or
+ * when an administrator's promotion reaches an account other than the one just created.
+ */
 export class SeedRefusedError extends Error {
   constructor(message: string) {
     super(message)
@@ -233,7 +236,8 @@ const DEV_ADMIN: SeedAdmin = { email: DEV_ADMIN_EMAIL, firstName: `Emma`, lastNa
  * Answers its user id. The public demo's reset calls it right after the wipe, for each of its
  * administrators. An account that holds the address already is refused, never promoted.
  *
- * @throws {SeedRefusedError} When the address has an account already.
+ * @throws {SeedRefusedError} When the address has an account already, or the promotion reaches
+ * another account or none.
  */
 export async function createAdmin(
   db: AppDbBase,
@@ -245,7 +249,10 @@ export async function createAdmin(
   const id = await signUp(db, pepper, admin.email, password)
   await setName(sql, id, admin.firstName, admin.lastName)
   await prove(db, admin.email)
-  await db.admin.setRoleByAddress(admin.email, UserRole.ADMIN, SEED_ACTOR)
+  const promoted = await db.admin.setRoleByAddress(admin.email, UserRole.ADMIN, SEED_ACTOR)
+  if (promoted?.id !== id) {
+    throw new SeedRefusedError(`the admin role for "${admin.email}" did not reach its new account`)
+  }
   return id
 }
 
