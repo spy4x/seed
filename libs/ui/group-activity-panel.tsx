@@ -18,7 +18,7 @@ import {
 } from "@domain/groups"
 import { type Navigate, NOTE_PATHS } from "./progressive.tsx"
 import { useFormat, When } from "@spy4x/preact-ui/format"
-import { formatMoney } from "@spy4x/platform/universal/money"
+import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { useAppText } from "./i18n.ts"
 import { roleName } from "./groups-screen.tsx"
 import { zoneLabel } from "@spy4x/time/tz"
