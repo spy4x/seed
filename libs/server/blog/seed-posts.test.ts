@@ -51,7 +51,7 @@ function folder(files: [string, string][]) {
 
 /**
  * Phrases that open a paragraph about the post itself ("This post is for…"), in every language
- * the posts use. A post opens with its point instead: `owner-voice`, "Every text" (#1155).
+ * the posts use. A post opens with its point instead: `owner-voice`, "Every text".
  */
 const SELF_DESCRIPTIONS = Object.values({
   en: [`This post is`, `In this post`, `I'll show`, `What is it about?`, `Who is it for?`],
