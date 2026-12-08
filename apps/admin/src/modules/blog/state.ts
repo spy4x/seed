@@ -490,7 +490,7 @@ export function createBlogState(
       if (demo.value !== null) return
       const admin = await readDemoAdmin(request)
       const email = admin ? await readOperatorEmail(request) : null
-      demo.value = admin !== null && email?.toLowerCase() === admin.email.toLowerCase()
+      demo.value = Boolean(admin?.email) && email?.toLowerCase() === admin?.email.toLowerCase()
     },
 
     openImage(): void {
