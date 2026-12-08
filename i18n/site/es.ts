@@ -481,7 +481,7 @@ export default {
   "FeatureBilling.fact3": "Un periodo de gracia tras un pago fallido, 7 días por defecto",
   "FeatureBilling.fact4": "Límites del plan comprobados en el servidor, no solo en la aplicación",
   "FeatureBilling.notYet1": "Proveedores de pago distintos de Stripe",
-  "FeatureBilling.code": "Leer docs/billing.md",
+  "FeatureBilling.code": "Leer la guía de facturación",
   "FeaturePrivacy.nav": "Privacidad",
   "FeaturePrivacy.title": "Cuentas que se pueden dejar",
   "FeaturePrivacy.lead":
@@ -557,7 +557,7 @@ export default {
   "FeatureOffline.fact2": "«Quedarme con el mío» o «Usar la del servidor» en cada conflicto",
   "FeatureOffline.fact3":
     "Desactívalo con un ajuste o quítalo: borra una carpeta y sigue una lista de pasos escrita",
-  "FeatureOffline.code": "Leer docs/offline.md",
+  "FeatureOffline.code": "Leer la guía sin conexión",
   "FeatureShortcuts.nav": "Atajos de teclado",
   "FeatureShortcuts.title": "Atajos de teclado en la aplicación y el área de administración",
   "FeatureShortcuts.lead":

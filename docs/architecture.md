@@ -69,7 +69,7 @@ sends mail, as with a password reset.
 | -------------------------- | ------------------------------------------------- | --------------------------------------------------- |
 | `subscribers.confirm-mail` | `POST /api/subscribers`, alike for any address    | Signs the confirm token, sends, deletes the request |
 | `subscribers.welcome-mail` | A successful confirm                              | Sends the welcome, if the address is still listed   |
-| `subscribers.send-issue`   | `deno task subscribers:send <list> <issue.json>`  | Sends the issue; a retry mails only who missed it   |
+| `subscribers.send-issue`   | [`subscribers:send`](development.md#mailing-list-issues), in the worker | Sends the issue; a retry mails only who missed it   |
 
 | Setting                        | What it does                                                    |
 | ------------------------------ | --------------------------------------------------------------- |

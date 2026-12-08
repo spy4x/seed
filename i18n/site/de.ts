@@ -479,7 +479,7 @@ export default {
     "Eine Schonfrist nach einer fehlgeschlagenen Zahlung, standardmäßig 7 Tage",
   "FeatureBilling.fact4": "Tariflimits werden auf dem Server geprüft, nicht nur in der App",
   "FeatureBilling.notYet1": "Andere Zahlungsanbieter als Stripe",
-  "FeatureBilling.code": "docs/billing.md lesen",
+  "FeatureBilling.code": "Abrechnungsanleitung lesen",
   "FeaturePrivacy.nav": "Datenschutz",
   "FeaturePrivacy.title": "Konten, die man auch verlassen kann",
   "FeaturePrivacy.lead":
@@ -557,7 +557,7 @@ export default {
     "„Deine Version behalten“ oder „Server-Version nehmen“ bei jedem Konflikt",
   "FeatureOffline.fact3":
     "Abschalten mit einer Einstellung oder ganz entfernen: einen Ordner löschen und einer schriftlichen Checkliste folgen",
-  "FeatureOffline.code": "docs/offline.md lesen",
+  "FeatureOffline.code": "Offline-Anleitung lesen",
   "FeatureShortcuts.nav": "Tastenkürzel",
   "FeatureShortcuts.title": "Tastenkürzel in der App und im Adminbereich",
   "FeatureShortcuts.lead":

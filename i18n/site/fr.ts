@@ -486,7 +486,7 @@ export default {
   "FeatureBilling.fact4":
     "Les limites des forfaits vérifiées sur le serveur, pas seulement dans l’application",
   "FeatureBilling.notYet1": "D’autres prestataires de paiement que Stripe",
-  "FeatureBilling.code": "Lire docs/billing.md",
+  "FeatureBilling.code": "Lire le guide de facturation",
   "FeaturePrivacy.nav": "Confidentialité",
   "FeaturePrivacy.title": "Des comptes que l’on peut quitter",
   "FeaturePrivacy.lead":
@@ -564,7 +564,7 @@ export default {
     "« Garder ma version » ou « Utiliser celle du serveur » pour chaque conflit",
   "FeatureOffline.fact3":
     "Désactivez-la avec un seul paramètre, ou retirez-la : supprimez un dossier et suivez une checklist écrite",
-  "FeatureOffline.code": "Lire docs/offline.md",
+  "FeatureOffline.code": "Lire le guide hors ligne",
   "FeatureShortcuts.nav": "Raccourcis clavier",
   "FeatureShortcuts.title":
     "Des raccourcis clavier dans l’application et l’espace d’administration",
