@@ -624,7 +624,7 @@ const STACKED = [
   `max-sm:[&_tbody_tr]:flex max-sm:[&_tbody_tr]:flex-col max-sm:[&_tbody_tr]:gap-3`,
   `max-sm:[&_tbody_tr]:pc-card max-sm:[&_tbody_tr]:shadow-raised max-sm:[&_tbody_tr]:p-4`,
   `max-sm:[&_tbody_td]:p-0 max-sm:[&_tbody_th]:p-0`,
-  // The library pads every cell `px-6`; half that leaves the review's columns more room in its 64 rem column.
+  // The library pads every cell `px-6`; half that gives the review more room in its 64 rem column.
   `sm:[&_tr>*]:px-3`,
 ].join(` `)
 
