@@ -302,7 +302,7 @@ export default {
   "Import.readFailed": "无法读取这个文件",
   "Import.chooseAnother": "选择其他文件",
   "Import.needsInput": "这个文件还需要你提供一些信息",
-  "Import.needsInputCode": "你回答之前无法读取这个文件。原因：{reason}",
+  "Import.needsInputNoForm": "这里无法读取这个文件。请选择其他文件。",
   "Import.readAgain": "重新读取",
   "Import.readingAgain": "正在重新读取…",
   "Import.match": "匹配列",
