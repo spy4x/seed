@@ -47,6 +47,7 @@ const ITEM: CatalogItem = {
 function build(
   answers: Record<string, () => AdminApiResult<unknown>> = {},
   copied: string[] | null = [],
+  newId = () => NEW,
 ) {
   const calls: string[] = []
   const request = ((path: string, init?: RequestInit) => {
@@ -68,7 +69,7 @@ function build(
   const toasts = createToastStore()
   // `null` stands for a clipboard that refuses.
   const copy = (text: string) => Promise.resolve(copied ? (copied.push(text), true) : false)
-  const state = createCatalogState(request, toasts, () => NEW, copy)
+  const state = createCatalogState(request, toasts, newId, copy)
   return { state, calls, toasts }
 }
 
@@ -275,6 +276,37 @@ it(`adds a source with a client-made id after checking it, and names a refused f
   expect(calls[0]).toBe(
     `POST /api/admin/catalog/sources {"id":"${NEW}","name":"Zalo group A","slug":"zalo-a"}`,
   )
+})
+
+it(`retries a new source with the id of its lost first try, and a new editor draws a new id`, async () => {
+  let drawn = 0
+  let lost = true
+  const { state, calls } = build(
+    {
+      [`POST /api/admin/catalog/sources`]: () =>
+        lost ? fail(0, `Network error`) : ok({ source: {} }),
+    },
+    [],
+    () => `0195f0b4-3c1e-7a00-8000-00000000020${drawn++}`,
+  )
+  await state.load()
+  state.openSource(null)
+  state.editSource({ name: `Zalo group A`, slug: `zalo-a`, slugEdited: true })
+  calls.length = 0
+  expect(await state.saveSource()).toBe(false)
+  lost = false
+  expect(await state.saveSource()).toBe(true)
+  const sent = calls.filter((call) => call.startsWith(`POST`))
+  expect(sent).toEqual([
+    `POST /api/admin/catalog/sources {"id":"0195f0b4-3c1e-7a00-8000-000000000200","name":"Zalo group A","slug":"zalo-a"}`,
+    `POST /api/admin/catalog/sources {"id":"0195f0b4-3c1e-7a00-8000-000000000200","name":"Zalo group A","slug":"zalo-a"}`,
+  ])
+
+  state.openSource(null)
+  state.editSource({ name: `Zalo group B`, slug: `zalo-b`, slugEdited: true })
+  calls.length = 0
+  expect(await state.saveSource()).toBe(true)
+  expect(calls[0]).toContain(`"id":"0195f0b4-3c1e-7a00-8000-000000000201"`)
 })
 
 it(`says a refusal of its own checks in the operator's language, under the field`, async () => {
