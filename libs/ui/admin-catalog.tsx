@@ -1,6 +1,6 @@
 import type { JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
-import { formatMoney } from "@spy4x/platform/universal/money"
+import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { asciiSlug, search, searchWords } from "@spy4x/platform/universal/text"
 import { IconEllipsisVertical, IconImage, IconPlus } from "@spy4x/preact-icons"
 import { Badge } from "@spy4x/preact-ui/badge"

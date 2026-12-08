@@ -1,6 +1,6 @@
 import type { JSX } from "preact"
 import { useMemo, useState } from "preact/hooks"
-import { formatMoney } from "@spy4x/platform/universal/money"
+import { formatMoney } from "@spy4x/platform/universal/money-core"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { MoneyDisplay } from "@spy4x/preact-ui/money-display"
 import { RadioChips } from "@spy4x/preact-ui/radio-chips"
