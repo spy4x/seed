@@ -8,6 +8,7 @@ import { generateVapidKeyPair } from "@spy4x/integrations/push"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { deviceName } from "@spy4x/net/user-agent"
 import { PUSH_SUBSCRIPTION_LIMITS } from "@spy4x/platform/model"
 
 interface IdRow extends postgres.Row {
@@ -193,6 +194,16 @@ Deno.test({
           expect(rows.map((row) => row.deviceName)).toEqual(["Firefox on Linux"])
           expect((await store.listByUser(user)).map((row) => row.deviceName))
             .toEqual(["Firefox on Linux"])
+
+          // A 400-character user agent, as a client may send: the name stays short.
+          const agent = `Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:131.0) `.padEnd(371, `x`) +
+            ` Gecko/20100101 Firefox/131.0`
+          expect(agent).toHaveLength(400)
+          const long = await store.upsertForSession({
+            ...input,
+            sessionId: await session(deviceName(agent)),
+          })
+          expect(long?.deviceName).toBe("Firefox on Windows")
         },
       )
 
