@@ -2,7 +2,8 @@
 /**
  * The website's feature loops: short silent clips of the real app, recorded once, in the dark
  * theme, by `deno task loops` (`screenshots/loops.ts`), and shown in both page themes. The clips
- * are in `media/video/` (served by `routes/video/[file].ts`), the posters in `static/video/`.
+ * are in `media/video/` (served by `routes/video/[file].ts` through `video-files.ts`), the posters
+ * in `static/video/`.
  */
 
 /** The loops, by the feature each one proves. */
