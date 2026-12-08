@@ -114,6 +114,9 @@ const AUDIT_TONES: Record<AuthAuditEventType, TimelineTone> = {
   [AuthAuditEventType.BLOG_UPLOAD_TOKEN_USED]: "neutral",
   [AuthAuditEventType.BLOG_UPLOAD_TOKEN_REVOKED]: "warning",
   [AuthAuditEventType.BLOG_UPLOAD_TOKEN_REFUSED]: "warning",
+  [AuthAuditEventType.OPERATOR_TOKEN_CREATED]: "neutral",
+  [AuthAuditEventType.OPERATOR_TOKEN_REVOKED]: "warning",
+  [AuthAuditEventType.OPERATOR_TOKEN_REFUSED]: "warning",
 }
 
 /** An audit event's tone on the Activity timeline; an event this page does not know is neutral. */
@@ -161,6 +164,9 @@ export const AUDIT_EVENTS: Record<AuthAuditEventType, string> = {
   [AuthAuditEventType.BLOG_UPLOAD_TOKEN_USED]: `AdminAuditEvent.uploadTokenUsed`,
   [AuthAuditEventType.BLOG_UPLOAD_TOKEN_REVOKED]: `AdminAuditEvent.uploadTokenRevoked`,
   [AuthAuditEventType.BLOG_UPLOAD_TOKEN_REFUSED]: `AdminAuditEvent.uploadTokenRefused`,
+  [AuthAuditEventType.OPERATOR_TOKEN_CREATED]: `AdminAuditEvent.operatorTokenCreated`,
+  [AuthAuditEventType.OPERATOR_TOKEN_REVOKED]: `AdminAuditEvent.operatorTokenRevoked`,
+  [AuthAuditEventType.OPERATOR_TOKEN_REFUSED]: `AdminAuditEvent.operatorTokenRefused`,
 }
 
 /**
