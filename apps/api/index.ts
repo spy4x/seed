@@ -91,7 +91,7 @@ import { readLinkedinExpiry } from "@server/blog/blog-post-linkedin-job.ts"
 import { readCatalogSetup } from "@server/catalog/setup.ts"
 import { createUmamiLinks, DEFAULT_ITEM_PATH, readTrackingSetup } from "@server/catalog/tracking.ts"
 import { readWebsiteStatsSetup } from "./services/website-stats.ts"
-import { createPublicCatalogReads, createPublicCatalogRoute } from "./routes/catalog.ts"
+import { createPublicCatalogReads, mountPublicCatalogRoute } from "./routes/catalog.ts"
 import { createRedisRateLimitStore } from "@spy4x/server/kv"
 import { enqueueEmailCodeMail } from "@server/jobs/email-code-mail.ts"
 import { mailOffWarning, readMailSetup } from "@server/mail/mail.ts"
@@ -578,22 +578,16 @@ app.route(
 // The public website names the contact links in its footer and its structured data.
 app.route("/contact-links", createPublicContactLinksRoute(createPublicContactLinksRead(sql)))
 // The public website shows the catalog's published items, while the catalog is on.
-if (catalogSetup.on) {
-  app.route(
-    "/catalog",
-    createPublicCatalogRoute(
-      createPublicCatalogReads(
-        sql,
-        catalogSetup.settings,
-        serverFiles.read,
-        trackingSetup && {
-          setup: trackingSetup,
-          umami: trackingSetup.umami && createUmamiLinks(trackingSetup.umami),
-        },
-      ),
-    ),
-  )
-}
+mountPublicCatalogRoute(app, catalogSetup, () =>
+  createPublicCatalogReads(
+    sql,
+    catalogSetup.settings,
+    serverFiles.read,
+    trackingSetup && {
+      setup: trackingSetup,
+      umami: trackingSetup.umami && createUmamiLinks(trackingSetup.umami),
+    },
+  ))
 const subscriberRateLimits = createSubscriberRateLimits({
   ...config.rateLimiter,
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
