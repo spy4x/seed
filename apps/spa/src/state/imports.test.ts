@@ -130,6 +130,11 @@ function manualTimer() {
   }
 }
 
+/** Lets a settled answer and the check it starts run to their next await. */
+async function ticks(): Promise<void> {
+  for (let i = 0; i < 5; i++) await Promise.resolve()
+}
+
 describe(`the imports store`, () => {
   it(`opens a read import on its saved mapping, every field listed, and checks it at once`, async () => {
     const { transport, of } = fake()
@@ -159,21 +164,68 @@ describe(`the imports store`, () => {
     ])
   })
 
-  it(`drops a check's answer once a newer check was sent`, async () => {
-    let answerOld: (value: ImportsResult<ImportCheckResult>) => void = () => {}
-    const old = new Promise<ImportsResult<ImportCheckResult>>((resolve) => (answerOld = resolve))
+  it(`waits for a running check before sending one with the latest mapping, dropping the stale answer`, async () => {
+    const first = Promise.withResolvers<ImportsResult<ImportCheckResult>>()
     const newer = { ...CHECK, valid: 0, withErrors: 1 }
-    const { transport } = fake({ check: [ok(CHECK), old, ok(newer)] })
+    const { transport, of } = fake({ check: [first.promise, ok(newer)] })
     const clock = manualTimer()
     const store = createImportsStore(transport, clock.timer)
     await store.open(GROUP, ID)
     store.map(`body`, 1)
     await clock.fire()
-    store.map(`body`, null)
-    await clock.fire()
-    answerOld(ok({ ...CHECK, valid: 99 }))
-    await Promise.resolve()
+    expect(of(`check`)).toHaveLength(1)
+    first.resolve(ok({ ...CHECK, valid: 99 }))
+    await ticks()
+    expect(of(`check`).map((c) => c.args[2])).toEqual([{ title: 0 }, { title: 0, body: 1 }])
     expect(store.check.value).toEqual(newer)
+    expect(store.checking.value).toBe(false)
+  })
+
+  it(`sends one follow-up check only, with the last mapping, after several changes during a check`, async () => {
+    const first = Promise.withResolvers<ImportsResult<ImportCheckResult>>()
+    const { transport, of } = fake({ check: [first.promise] })
+    const clock = manualTimer()
+    const store = createImportsStore(transport, clock.timer)
+    await store.open(GROUP, ID)
+    for (const column of [1, null, 0]) {
+      store.map(`body`, column)
+      await clock.fire()
+    }
+    first.resolve(ok(CHECK))
+    await ticks()
+    expect(of(`check`).map((c) => c.args[2])).toEqual([{ title: 0 }, { title: 0, body: 0 }])
+  })
+
+  it(`sends no follow-up check when nothing changed while a check ran`, async () => {
+    const first = Promise.withResolvers<ImportsResult<ImportCheckResult>>()
+    const { transport, of } = fake({ check: [first.promise] })
+    const store = createImportsStore(transport, manualTimer().timer)
+    await store.open(GROUP, ID)
+    first.resolve(ok(CHECK))
+    await ticks()
+    expect(of(`check`)).toHaveLength(1)
+    expect(store.check.value).toEqual(CHECK)
+  })
+
+  it(`sends no follow-up check for an import the page left while its check ran`, async () => {
+    const OTHER = `0190a000-0000-7000-8000-000000000002`
+    for (const leave of [`close`, `open another`]) {
+      const first = Promise.withResolvers<ImportsResult<ImportCheckResult>>()
+      const { transport, of } = fake({
+        check: [first.promise],
+        get: [ok(summary()), ok(summary({ id: OTHER }))],
+      })
+      const clock = manualTimer()
+      const store = createImportsStore(transport, clock.timer)
+      await store.open(GROUP, ID)
+      store.map(`body`, 1)
+      await clock.fire()
+      if (leave === `close`) store.close()
+      else await store.open(GROUP, OTHER)
+      first.resolve(ok(CHECK))
+      await ticks()
+      expect([leave, of(`check`).filter((c) => c.args[1] === ID).length]).toEqual([leave, 1])
+    }
   })
 
   it(`saves only the mapped fields, with one idempotency key kept until an answer comes`, async () => {
