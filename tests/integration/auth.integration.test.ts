@@ -7,6 +7,7 @@ import { AUTH_POSTGRES_SCHEMA } from "@spy4x/server/auth/postgres"
 import {
   createPasswordHasher,
   type PasswordHasher,
+  SECOND_FACTOR_REQUIRED,
   SecondFactorStatus,
   SessionStatus,
 } from "@spy4x/server/sign-in"
@@ -17,6 +18,8 @@ import { createUserProfileUpdateHandler } from "../../apps/api/features/profile/
 import { UserProfileUpdateCommand } from "../../apps/api/cqrs/commands.ts"
 import type { UserProfileUpdatedEvent } from "../../apps/api/cqrs/events.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
+import { libraryRefusals } from "../../apps/api/services/error-response.ts"
+import { apiError } from "../../apps/api/_testing/api-error.ts"
 import {
   consumePasswordReset,
   issuePasswordReset,
@@ -72,9 +75,14 @@ async function withSchema(
   }
 }
 
-/** A test app with the routes the API mounts, over `createSignIn`, and a one-user cookie jar. */
+/**
+ * A test app with the routes the API mounts, over `createSignIn`, and a one-user cookie jar. It
+ * turns the session guards' refusals into the API's one error body as `createApiApp` does
+ * (`libraryRefusals`), so a refusal here has the shape a client gets.
+ */
 function buildApp(signIn: SignIn) {
   const app = new Hono<APIContext>()
+  app.use(libraryRefusals)
   app.use(signIn.auth.parseAuth)
   app.post("/sign-up", async (c) => {
     const { email, password, groupId } = await c.req.json()
@@ -658,7 +666,10 @@ Deno.test("authenticator-app enrolment, second factor and replay", async (t) => 
       expect((await client.request("POST", "/sign-in", credentials)).status).toBe(202)
       const owed = await client.request("GET", "/me")
       expect(owed.status).toBe(401)
-      expect(await owed.json()).toEqual({ error: "Need to pass 2FA" })
+      expect(await apiError(owed)).toEqual({
+        code: `unauthorized`,
+        message: SECOND_FACTOR_REQUIRED,
+      })
       const owingId = sessionIdOf(client.saveCookies())
       expect(await signIn.entitledSession(owingId)).toBeNull()
 
@@ -689,7 +700,10 @@ Deno.test("authenticator-app enrolment, second factor and replay", async (t) => 
       `
       const response = await client.request("GET", "/me")
       expect(response.status).toBe(401)
-      expect(await response.json()).toEqual({ error: "Need to pass 2FA" })
+      expect(await apiError(response)).toEqual({
+        code: `unauthorized`,
+        message: SECOND_FACTOR_REQUIRED,
+      })
     })
 
     let password = credentials.password
