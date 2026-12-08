@@ -16,7 +16,9 @@ The SPA's two pages name no kind, so a product's kind reuses them:
 - `/imports/new?kind=notes` picks the file, refusing a wrong type or a file past the kind's size
   before the upload, and lists the person's recent imports of that kind in the selected group.
 - `/imports/:importId` follows the import through its steps. While it is ready, the person matches
-  columns to fields; every change checks all the rows again 400 ms later. Problems show on the
+  columns to fields; every change checks all the rows again 400 ms later. One check runs at a
+  time: a change while one runs waits for its answer, drops it and checks again with the latest
+  mapping. Problems show on the
   20 preview rows, and the refused rows further down are listed by line, counted as a spreadsheet
   counts them (the header is line 1). The save button names the count of rows a save writes. A
   saved import offers the kind's list and an undo behind a confirmation.
@@ -77,8 +79,8 @@ Under `/api/groups/:groupId/imports`, over HTTP only, because a file is an uploa
 | `POST /?kind=notes&name=notes.csv&options=…`, file   | 201 with the import. The body is the file, at most 5 MiB.      |
 | `GET /`                                              | The person's own imports in the group, newest first, up to 50. |
 | `GET /:importId`                                     | One import, with its preview.                                  |
-| `POST /:importId/check`, `{ mapping }`               | Every refused row (up to 100, 10 errors each). Saves nothing.  |
-| `POST /:importId/commit`, `{ mapping, choices?, keep? }` | 202 with the import. The commit job saves it.              |
+| `POST /:importId/check`, `{ mapping }`               | Every refused row (up to 100, 10 errors each). Saves nothing. 429 `IMPORT_BUSY` while another check of the import runs. |
+| `POST /:importId/commit`, `{ mapping, choices?, keep? }` | 202 with the import. The commit job saves it. 429 `IMPORT_BUSY` while another save of the import reads it. |
 | `POST /:importId/options`, `{ options }`             | 202 with the import, reading again. Only from `NEEDS_INPUT`.   |
 | `POST /:importId/undo`                               | The import, undone, in the same request.                       |
 
@@ -86,6 +88,12 @@ A mapping is the field's key to the zero-based column: `{ "title": 0, "body": 1 
 kind lacks, a column past the file and an unmapped required field are refused with 400 before
 anything is queued. `options`, `choices` and `keep` are optional, and a check of a kind with a review also
 answers `reviews`: see "Options, review and choices" below.
+
+A check and a save of a read import read the stored file and hold all its rows in memory, so the
+API caps those reads (`readLimit` in `apps/api/features/imports/handlers.ts`): one check and one
+save read per import at a time, and at most `IMPORT_READS_MAX` (4) file reads per API process. A
+request past either cap is refused at once with 429 `IMPORT_BUSY` and `Retry-After: 1`, before the
+file is read. A check and a save of the same import may run together.
 
 Every step records a change on the group's change log (`import.created`, `import.read`,
 `import.needs-input`, `import.rereading`, `import.failed`, `import.committing`,
@@ -97,7 +105,8 @@ Errors keep the API's one shape (`docs/api-errors.md`) and reuse reasons the app
 words for: `GROUP_NOT_FOUND` and `ITEM_NOT_FOUND` (404), `INVALID_REQUEST` (400, also an unknown
 kind), `IMPORT_REFUSED` (422, a file that cannot be read), `FILE_TOO_LARGE` (413),
 `VERSION_CONFLICT` (409, a step the import's status does not allow) and `ROLE_INSUFFICIENT` (403).
-The message names the exact problem.
+The one reason of their own is `IMPORT_BUSY` (429, a check or save past the read cap above). The
+message names the exact problem.
 
 ## Who may do what
 
