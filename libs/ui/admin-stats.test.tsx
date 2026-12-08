@@ -240,6 +240,17 @@ describe("stats screen", () => {
     expect(thin.getAttribute("data-low-sample")).toBe("true")
   })
 
+  it("mutes an item with too few views to judge", async () => {
+    const thin = { ...report.items!.mostOrdered[0], lowSample: true }
+    await mount(
+      <AdminStatsScreen
+        {...props([], { response: ready({ items: { ...report.items!, mostOrdered: [thin] } }) })}
+      />,
+    )
+    const row = find("[data-e2e=admin-stats-most-ordered] tbody tr")
+    expect(row.getAttribute("data-low-sample")).toBe("true")
+  })
+
   it("puts a source on the chart from its row and from the select, and All sources back", async () => {
     const calls: unknown[][] = []
     await mount(<AdminStatsScreen {...props(calls)} />)

@@ -325,6 +325,29 @@ describe(`Stats copy and failures`, () => {
     expect(answer.report).toEqual(first.report)
   })
 
+  it(`treats a 502 from Umami as an outage and shows the last numbers, marked stale`, async () => {
+    const { service, umami, later } = stats()
+    const first = await service.read(QUERY)
+    umami.reads.stats = () =>
+      Promise.resolve({ success: false, output: null, error: `HTTP 502`, status: 502 })
+    later(STATS_CACHE_MS + 1)
+    const answer = await service.read(QUERY)
+    if (answer.state !== `ready` || first.state !== `ready`) throw new Error(answer.state)
+    expect(answer.stale).toBe(true)
+    expect(answer.report).toEqual(first.report)
+  })
+
+  it(`names a refused token instead of showing the last numbers once Umami refuses it`, async () => {
+    const { service, umami, later } = stats()
+    await service.read(QUERY)
+    umami.state.token = false
+    later(STATS_CACHE_MS + 1)
+    expect(await service.read(QUERY)).toEqual({
+      state: `token-refused`,
+      umamiUrl: `${SETUP.url}/websites/${SETUP.websiteId}`,
+    })
+  })
+
   it(`answers that Umami is not answering, never zeros, when nothing is kept`, async () => {
     const { service, umami } = stats()
     umami.state.up = false
