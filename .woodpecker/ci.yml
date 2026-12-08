@@ -1,8 +1,8 @@
 # Continuous integration: runs on every pull request, every push to main, every release tag
 # `v<digit>*` (release.yml waits for it) and the nightly cron run on main
 # (docs/woodpecker-ci-setup.md, "The nightly run").
-# A push to main runs only `install`, `check`, `secrets`, the images and `android`: its pull
-# request already ran the rest. The browser steps (`browser`, `lighthouse`, `e2e-smoke`,
+# A push to main runs only `install`, `audit`, `check`, `secrets`, the images and `android`: its
+# pull request already ran the rest. The browser steps (`browser`, `lighthouse`, `e2e-smoke`,
 # `e2e-full`) are in ci-browser.yml, a workflow of its own that runs at the same time as this one,
 # in its own checkout with its own services, on every event here but a push to main
 # (https://github.com/spy4x/ringmaster-prototype/issues/297).
@@ -28,7 +28,7 @@
 # Woodpecker runs the steps in stages: a step starts only when every step of the stage before has
 # ended, not only the ones it depends on. A stage lasts as long as its slowest step, so the wall
 # time is the sum of the slowest step of each stage. `install` writes node_modules in the first
-# stage, beside `secrets` and the images; `check`, the stack's steps (`integration`,
+# stage, beside `audit`, `secrets` and the images; `check`, the stack's steps (`integration`,
 # `backup-restore`, `alert-rules`, `runtimes`) and `video` all depend on it alone, so they form the
 # second stage and none waits for another. `backup-restore`, `alert-rules` and `runtimes` use
 # nothing `install` writes: in the first stage they would hold back `check` for as long as they run.
@@ -109,6 +109,18 @@ steps:
     depends_on: []
     commands:
       - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+
+  audit:
+    # Fails when a package locked in deno.lock has a known advisory (#495), beside `install`: it
+    # reads only deno.lock and asks the npm registry, and writes nothing into the checkout. It runs
+    # `deno audit`, not `deno task audit` (deno.jsonc), because `deno task` would first install
+    # node_modules, which `install` writes at the same time. `deno audit` exits 1 both on an
+    # advisory and on a registry error, so a failure is retried twice, as `install` does: a dropped
+    # request passes on a retry, and an advisory fails all three about 40 s later.
+    image: denoland/deno:2.9.7
+    depends_on: []
+    commands:
+      - deno audit || { sleep 10; deno audit; } || { sleep 30; deno audit; }
 
   check:
     # The deploy tests (infra/scripts/deploy.test.ts) run the real `git status` in a repository of

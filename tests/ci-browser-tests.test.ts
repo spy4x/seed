@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 /**
  * Holds which browser tests CI runs. CI is two workflows that run at the same time:
- * `.woodpecker/ci.yml` (`check`, `secrets`, the stack's steps and the images) and
+ * `.woodpecker/ci.yml` (`audit`, `check`, `secrets`, the stack's steps and the images) and
  * `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`, `e2e-smoke`, `e2e-full`). A merge is
  * allowed on their pull-request checks alone, so ci-browser must run the smoke set (`SMOKE_SPECS` of `infra/scripts/e2e-local-plan.ts`), and the set
  * must keep the sign-in and the notes specs: without either, a pull request that breaks that
@@ -9,7 +9,7 @@
  * outside the product (`markdown_only` and `internal_markdown` in the workflow): it skips the
  * steps that start the stack, and runs `browser` only when it changes a published guide; ci-browser
  * still runs its `ready` step, so its required status arrives. A push to `main` runs only
- * `install`, `check`, `secrets`, the images and the Android build, and creates no ci-browser
+ * `install`, `audit`, `check`, `secrets`, the images and the Android build, and creates no ci-browser
  * workflow. A pull request builds the Android app only when it changes `apps/android`, `deno.jsonc`
  * or ci.yml, and runs the video cut's ffmpeg flow (`video`) only when it changes
  * `infra/scripts/video-cut*`, `deno.jsonc` or ci.yml. The whole suite runs in the nightly cron
@@ -430,14 +430,14 @@ Deno.test("only the nightly run runs the whole suite, and it skips the smoke set
   expect(blockingSteps(ci, SMOKE, "tag", "main")).toEqual(["e2e-smoke"])
 })
 
-Deno.test("a push to main runs only install, check, secrets, the four images and the Android build, whatever it changes", async () => {
+Deno.test("a push to main runs only install, audit, check, secrets, the four images and the Android build, whatever it changes", async () => {
   // Its pull request already ran the rest; the slow steps would be cancelled by the next merge.
   expect(runsFor(await workflow(), `push`, `main`)).toBe(true)
   for (const changed of [[], [`apps/api/x.ts`], [`apps/mpa/routes/index.tsx`, `deno.lock`]]) {
     const ran = (await ranInCi(`push`, changed)).sort()
     expect({ changed, ran }).toEqual({
       changed,
-      ran: [`install`, `check`, `secrets`, ...IMAGES, `android`].sort(),
+      ran: [`install`, `audit`, `check`, `secrets`, ...IMAGES, `android`].sort(),
     })
   }
 })
@@ -565,6 +565,7 @@ Deno.test("the nightly run on main runs every check and test step but no image a
   expect(runsFor(await browserWorkflow(), `cron`, `main`)).toBe(true)
   expect((await ranInCi(`cron`)).sort()).toEqual([
     `alert-rules`,
+    `audit`,
     `backup-restore`,
     `browser`,
     `check`,

@@ -377,6 +377,15 @@
       "command": "deno lint",
       "description": "Lints"
     },
+    // CI's `audit` step runs the same command, without `deno task`, which would first install
+    // every npm package into node_modules. It accepts no advisory: `deno audit --ignore` matches
+    // only CVE ids the npm registry does not send, so it ignores nothing
+    // (https://github.com/denoland/deno/issues/36338). Until it works, an advisory is fixed, not
+    // accepted.
+    "audit": {
+      "command": "deno audit",
+      "description": "Lists known vulnerabilities in the locked npm packages; fails on any"
+    },
     "ts:check": {
       "command": "deno run --allow-read --allow-run=deno infra/scripts/type-check.ts",
       "description": "Type check; prints only errors"

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The pipeline is two workflows: `.woodpecker/ci.yml` (`install`, `check`, `secrets`, the steps that start the
+The pipeline is two workflows: `.woodpecker/ci.yml` (`install`, `audit`, `check`, `secrets`, the steps that start the
 stack and the four image steps) and `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`,
 `e2e-smoke`, `e2e-full`). Woodpecker reads every `*.yml` file in the `.woodpecker/` folder at the
 repository root as its own workflow and runs them at the same time, each in its own checkout with
@@ -13,7 +13,7 @@ requires both.
 
 `ci.yml` runs on every pull request, every push to `main`, every release tag `v<digit>*` and the
 nightly run on `main` (below); `ci-browser.yml` on all of them but a push to `main`. A tag
-`ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). A push to `main` runs only `install`, `check`, `secrets`, the four image steps and `android`: its pull
+`ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). A push to `main` runs only `install`, `audit`, `check`, `secrets`, the four image steps and `android`: its pull
 request already ran the rest. A push to any other branch runs nothing: open a pull request to run
 the pipeline. This is the one list of CI's steps; other pages link here.
 
@@ -69,7 +69,7 @@ step shares the CPU; `ci.yml`'s steps run at the same time in their own workflow
 the host with it.
 
 - `install` runs `deno install --frozen` once, retried twice after a failure as in the
-  Dockerfiles (every `deno install` of the pipelines does), beside `secrets` and the images, and writes the npm
+  Dockerfiles (every `deno install` of the pipelines does), beside `audit`, `secrets` and the images, and writes the npm
   packages into the checkout's `node_modules`. `check`, `integration`, `backup-restore`,
   `alert-rules` and `runtimes` depend on it alone, so they start together when it ends and none
   waits for another. Steps that run at the same time share the checkout, so no two of them write
@@ -86,6 +86,17 @@ the host with it.
   shows instead of silently costing a full run. Test groups that read the source tree from disk or
   run a program always run whole. A push to `main`, a tag and the nightly run test everything.
   CI has no `heavy.sh` limiter, so `check` runs at once ([development.md](development.md)).
+- `audit` runs `deno audit` beside `install`, on every event
+  ([#495](https://github.com/spy4x/seed/issues/495)). It reads `deno.lock`, asks the npm registry
+  for known advisories and fails on any; it writes nothing into the checkout, which is why it runs
+  `deno audit` and not `deno task audit` (that would install `node_modules` first). A failure is
+  retried twice, because a registry error also exits 1, so an advisory fails the step after about
+  40 s. Run it locally with `deno task audit`. Fix an advisory by bumping the package, or the
+  package that pulls it in. `deno audit --ignore` cannot accept one yet: it matches only CVE ids,
+  which the npm registry does not send
+  ([denoland/deno#36338](https://github.com/denoland/deno/issues/36338)). Once it works, an
+  accepted advisory goes into the `audit` task and the step as `--ignore=<GHSA or CVE id>`, with
+  a comment saying why and a link to the issue that removes it.
 - `secrets` scans commits for secrets with gitleaks, beside `install`, on every event. A pull request
   scans its own commits since it left the target branch, so a key added and then removed in the
   same pull request still fails it; every other event scans the whole history. The log
@@ -165,7 +176,7 @@ does not match `deno.jsonc` fails the pipeline instead of being rewritten.
 
 ## The nightly run
 
-A cron run on `main` every night runs both workflows: `install`, `check`, `secrets`, the stack's steps
+A cron run on `main` every night runs both workflows: `install`, `audit`, `check`, `secrets`, the stack's steps
 (`integration`, `backup-restore`, `alert-rules`, `runtimes`), and in `ci-browser.yml` `browser`,
 the full `lighthouse` run and `e2e-full`. It skips the images, which the push to `main` built, and `e2e-smoke`, whose specs
 `e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes) and the full Lighthouse run
@@ -292,6 +303,8 @@ deno task test:integration
 deno task e2e:local --smoke
 # The secrets scan of your branch
 gitleaks git . --redact --log-opts=origin/main..HEAD
+# The known advisories in deno.lock
+deno task audit
 ```
 
 ## Additional Resources
