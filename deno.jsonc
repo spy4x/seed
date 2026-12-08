@@ -232,7 +232,7 @@
       "description": "Makes a blog post's cover with the OpenAI Images API: <slug> <scene> (libs/server/blog/seed-posts/covers/README.md)"
     },
     "blog:social": {
-      "command": "deno run -R=./libs/server/blog/seed-posts ./infra/scripts/blog-social.ts",
+      "command": "deno run -R=./libs/server/blog/seed-posts -E=MPA_DOMAIN ./infra/scripts/blog-social.ts",
       "description": "Prints the LinkedIn, Telegram and X texts of one of Seed's own posts: <slug> (docs/blog.md)"
     },
     "deps:check": {
