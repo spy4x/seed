@@ -306,18 +306,23 @@ describe("the public website", () => {
     )
     expect(hero).not.toContain(`<video`)
     for (const line of QUICK_START) {
-      expect(hero, line).not.toContain(`$ ${line}`)
-      expect(quickStart, line).toContain(`$ ${line}`)
+      expect(textOf(hero), line).not.toContain(`$ ${line}`)
+      expect(textOf(quickStart), line).toContain(`$ ${line}`)
     }
   })
 
-  it("wraps a long quick-start command under its own start, past the $, instead of cutting it off", async () => {
+  it("wraps a long quick-start command under its own start, past the $, and only between words, so --private stays whole (#1367)", async () => {
     const { html } = await page("/")
+    // Each command's markup: its words end in `</span>`, a space apart; the line's own close
+    // follows the last word's.
+    const lines = html.split(`class="block whitespace-pre-wrap ps-4 -indent-4">`).slice(1)
+      .map((part) => part.slice(0, part.indexOf(`</span></span>`) + `</span>`.length))
 
-    for (const line of QUICK_START) {
-      expect(html, line).toContain(
-        `class="block whitespace-pre-wrap ps-4 -indent-4">$ ${line}</span>`,
-      )
+    expect(lines.map(textOf)).toEqual(QUICK_START.map((line) => `$ ${line}`))
+    for (const line of lines) {
+      for (const word of textOf(line).split(` `)) {
+        expect(line).toContain(`<span class="whitespace-nowrap">${word}</span>`)
+      }
     }
   })
 
@@ -372,7 +377,8 @@ describe("the public website", () => {
         ? html.slice(html.indexOf(`id="hero"`), html.indexOf(`id="features"`))
         : ``
       const loops = [...html.matchAll(/data-e2e="loop-[a-z]+"[\s\S]*?<img [^>]*>/g)].map(([m]) => m)
-      expect(loops.length, path).toBeGreaterThan(0)
+      // The home page shows the hero's demo and no loop; every other page here has one.
+      if (!hero) expect(loops.length, path).toBeGreaterThan(0)
       for (const media of [hero, ...loops]) {
         expect(media, path).not.toMatch(/-light-\d+\.webp|-loop-light\./)
         // A dark `<source media>` would swap the poster by theme.
@@ -417,7 +423,8 @@ describe("the public website", () => {
         srcset: tag.match(/\bsrcset="([^"]*)"/)![1],
         sizes: tag.match(/\bsizes="([^"]*)"/)?.[1] ?? `100vw`,
       }))
-    expect(pictures.length).toBeGreaterThan(5)
+    // The hero's poster: the feature cards have no pictures since #1367.
+    expect(pictures.length).toBeGreaterThan(0)
     // A 390 px phone at device scale 2, and a 412 px one at 1.75 (Lighthouse) and 2.
     for (const [viewport, scale] of [[390, 2], [412, 1.75], [412, 2]]) {
       for (const { srcset, sizes } of pictures) {
@@ -434,21 +441,6 @@ describe("the public website", () => {
     expect(caption).toBe(
       `1-minute demo with captions and music: clone, run, write a note, open the admin panel.`,
     )
-  })
-
-  it("gives the billing card a picture of the app and the realtime card the realtime loop", async () => {
-    const { html } = await page("/")
-
-    for (
-      const [id, file] of [
-        ["feature-billing", "/shots/billing-plan-light-"],
-        ["feature-realtime", "/video/realtime-loop-dark-"],
-      ]
-    ) {
-      const start = html.indexOf(`aria-labelledby="${id}"`)
-      const card = html.slice(start, html.indexOf(`role="article"`, start + 1))
-      expect(card, id).toContain(file)
-    }
   })
 
   it("links each home feature card to its feature page, or to /features where it has none, in the page's language (#675)", async () => {
@@ -470,22 +462,6 @@ describe("the public website", () => {
       // The hero's runtime line keeps its anchor: runtimes have no page of their own.
       expect(html).toContain(`href="${prefix}/features#runtime"`)
     }
-  })
-
-  it("draws the billing card from the plan-only picture, 780×416 at its widest", async () => {
-    const { html } = await page("/")
-    const start = html.indexOf(`aria-labelledby="feature-billing"`)
-    const card = html.slice(start, html.indexOf(`role="article"`, start + 1))
-
-    // 780×416 is the plan alone; the whole phone screen it was cut from is 780×1688.
-    expect(card).toMatch(/<img[^>]*width="780"[^>]*height="416"/)
-    const files = [...new Set(card.match(/\/shots\/[a-z-]+-\d+\.webp/g))]
-    expect(files.sort()).toEqual([
-      `/shots/billing-plan-dark-390.webp`,
-      `/shots/billing-plan-dark-780.webp`,
-      `/shots/billing-plan-light-390.webp`,
-      `/shots/billing-plan-light-780.webp`,
-    ])
   })
 
   it("names a page after its own title, then the site, when the title does not name Seed", async () => {
@@ -536,7 +512,8 @@ describe("the public website", () => {
   })
 
   it("shows a picture's dark theme only with JavaScript on, as the page itself turns dark only then", async () => {
-    for (const path of ["/", "/features"]) {
+    // The home page has no screenshot since #1367: its hero's poster is dark in both themes.
+    for (const path of ["/features", "/for-founders"]) {
       const { html } = await page(path)
       const sources = [...html.matchAll(/<source\b[^>]*>/g)].map((match) => match[0])
 
@@ -1329,6 +1306,30 @@ describe("the public website", () => {
     expect(hrefOf(linkNamed(html, "What works today and what is not built yet"))).toBe(
       "/features#status",
     )
+  })
+
+  it("links both Runs on Seed titles to their product, Ringmaster's as Pursekin's (#1367)", async () => {
+    const { html } = await page("/for-founders")
+    const band = element(html.slice(html.lastIndexOf(`<ul`, html.indexOf(`"built-on-seed"`))), `ul`)
+    expect(band).toBeDefined()
+    const titles = [...band!.matchAll(/<h3\b[^>]*>([\s\S]*?)<\/h3>/g)]
+      .map(([, inner]) => ({ name: linkText(inner), href: hrefOf(inner) }))
+
+    expect(titles).toEqual([
+      { name: "Pursekin", href: "https://pursekin.com" },
+      { name: "Ringmaster", href: "https://antonshubin.com/tools/ringmaster" },
+    ])
+  })
+
+  it("draws the founder's 160 px portrait from the 320 px file first, so a phone at scale 2 fetches no more (#1367)", async () => {
+    const { html } = await page("/for-founders")
+    const photo = html.match(/<img\b[^>]*\balt="Anton Shubin"[^>]*>/)?.[0] ?? ``
+    // A file's address as written, without the build's cache-busting `?__v=`.
+    const srcset = (photo.match(/\bsrcset="([^"]*)"/)?.[1] ?? ``).replace(/\?__v=[^\s,]*/g, ``)
+
+    expect(photo.match(/\bsrc="([^"?]*)/)?.[1]).toBe(`/anton/photo-320.webp`)
+    expect(srcset.split(`,`)[0].trim()).toBe(`/anton/photo-320.webp 320w`)
+    expect(chosenFile(srcset, 160 * 2)).toBe(`/anton/photo-320.webp`)
   })
 
   it("shows the API reference from docs/token-api.md, with its sections and the footer link to it", async () => {
