@@ -38,11 +38,14 @@ shows the "Check the rows" section below, with no choice fields:
   first row it adds. Each row shows its line, its mapped values, and "Will be imported" or the
   review's reason. An overridable skip has an "Import anyway" checkbox that adds the row to
   `keep`. Each row the save writes gets `review.choice(field, { row, value, suggestion, onChange,
-  disabled, id, label })` per choice field, or the suggestion as text without one. The store sends
+  disabled, id, label })` per choice field, or the suggestion as text without one; a cell with
+  neither, a skipped row's choice cell and an empty value say "Empty". The column mapper offers no
+  choice field, since a choice is set per row here, not read from a column. The store sends
   only the choices that differ from the suggestion, with `keep`, and forgets both when another
   import opens. The save button counts the valid rows less the skipped ones plus the kept ones.
   Below `sm` each row is a card with its controls at full width. While the review shows, the
-  page takes `AppFrame`'s wide column, so every column fits.
+  page takes `AppFrame`'s wide column, so every column fits; a column whose shown values have no
+  space, such as a date, stays on one line.
 
 The notes menu's "Import notes…" and the palette's "Import notes" open the picker, for an editor
 or above with the notes on. The screens are `libs/ui/import-screen.tsx`, their words per kind are
