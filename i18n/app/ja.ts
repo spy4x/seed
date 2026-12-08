@@ -344,6 +344,7 @@ export default {
   },
   "Import.further": "ファイルのさらに先",
   "Import.line": "行",
+  "Import.emptyCell": "空",
   "Import.problem": "問題",
   "Import.more": {
     "other": "ほか{count}件",

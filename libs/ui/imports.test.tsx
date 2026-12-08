@@ -659,6 +659,90 @@ describe("one import's review", () => {
   })
 })
 
+/** The review table's header cell named `name`, then its cell in each row. */
+function reviewColumn(name: string): Element[] {
+  const heads = [...document.querySelectorAll(`[data-e2e="import-review"] thead th`)]
+  const index = heads.findIndex((head) => head.textContent!.trim() === name)
+  if (index < 0) throw new Error(`no review column ${name}`)
+  const rows = [...document.querySelectorAll(`[data-e2e="import-review-row"]`)]
+  return [heads[index], ...rows.map((row) => row.children[index])]
+}
+
+/** `REVIEWED` with row `row`'s cell `cell` set to `value`. */
+function reviewedWith(row: number, cell: number, value: string): ImportCheckResult {
+  return {
+    ...REVIEWED,
+    reviews: REVIEWED.reviews!.map((review) =>
+      review.row === row
+        ? { ...review, cells: review.cells.map((old, index) => index === cell ? value : old) }
+        : review
+    ),
+  }
+}
+
+describe("the review table's columns", () => {
+  it("offers only the file's fields in the column mapper, never a choice field", async () => {
+    await mount(bankScreen())
+    expect(has(`#${IMPORT_MAPPER_ID}-date`)).toBe(true)
+    expect(has(`#${IMPORT_MAPPER_ID}-category`)).toBe(false)
+    expect(has(`#${IMPORT_MAPPER_ID}-transfer`)).toBe(false)
+  })
+
+  it("offers every field of a kind without choice fields in the column mapper", async () => {
+    await mount(screen())
+    expect(has(`#${IMPORT_MAPPER_ID}-title`)).toBe(true)
+    expect(has(`#${IMPORT_MAPPER_ID}-body`)).toBe(true)
+  })
+
+  it("keeps a column whose values have no space on one line", async () => {
+    await mount(bankScreen())
+    const date = reviewColumn(`Date`)
+    expect(date).toHaveLength(4)
+    for (const cell of date) expect(cell.classList.contains(`whitespace-nowrap`)).toBe(true)
+  })
+
+  it("lets a column wrap when one of its values has a space", async () => {
+    await mount(bankScreen({ check: reviewedWith(1, 2, `Corner Cafe`) }))
+    for (const cell of reviewColumn(`Payee`)) {
+      expect(cell.classList.contains(`whitespace-nowrap`)).toBe(false)
+    }
+  })
+
+  it("says Empty in an empty value cell, and keeps an all-empty column on one line", async () => {
+    const empty = {
+      ...REVIEWED,
+      reviews: REVIEWED.reviews!.map((r) => ({ ...r, cells: [r.cells[0], r.cells[1], ``] })),
+    }
+    await mount(bankScreen({ check: empty }))
+    const [head, ...cells] = reviewColumn(`Payee`)
+    expect(head.classList.contains(`whitespace-nowrap`)).toBe(true)
+    for (const cell of cells) {
+      expect(cell.querySelector(`bdi .text-muted`)?.textContent).toBe(`Empty`)
+      expect(cell.classList.contains(`whitespace-nowrap`)).toBe(true)
+    }
+  })
+
+  it("says Empty in a saved row's choice cell with no control and no suggestion", async () => {
+    await mount(bankScreen())
+    const transfer = reviewColumn(`Transfer`)[1]
+    expect(transfer.textContent).toBe(`Empty`)
+    expect(transfer.querySelector(`.text-muted`)).not.toBeNull()
+  })
+
+  it("says Empty in a skipped row's choice cell, hidden on a phone's card", async () => {
+    await mount(bankScreen())
+    const category = reviewColumn(`Category`)[2]
+    expect(category.textContent).toBe(`Empty`)
+    expect(category.classList.contains(`max-sm:hidden`)).toBe(true)
+  })
+
+  it("lets a choice column take its control's width, with no minimum", async () => {
+    await mount(bankScreen())
+    const [head] = reviewColumn(`Category`)
+    expect(head.classList.contains(`min-w-40`)).toBe(false)
+  })
+})
+
 describe("one import's other states", () => {
   it("tells a failed read from a failed save, each with its way on", async () => {
     await mount(screen({

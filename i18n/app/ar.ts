@@ -447,6 +447,7 @@ export default {
   },
   "Import.further": "في أسفل الملف",
   "Import.line": "السطر",
+  "Import.emptyCell": "فارغ",
   "Import.problem": "المشكلة",
   "Import.more": {
     "zero": "ولا شيء آخر",

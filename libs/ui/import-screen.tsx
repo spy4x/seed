@@ -497,7 +497,8 @@ function Ready(
   const offset = preview?.columns ? 1 : 0
   const sample = preview?.sample ?? []
   const errorsOf = new Map(check?.rows.map((row) => [row.row, row.errors]) ?? [])
-  const fields = summary.fields.map((field) => ({
+  // A choice field is the review's, never a column of the file: the mapper leaves it out.
+  const fields = summary.fields.filter((field) => !field.choice).map((field) => ({
     key: field.key,
     label: words.field(field.key, field.label),
     required: field.required,
@@ -623,6 +624,8 @@ const STACKED = [
   `max-sm:[&_tbody_tr]:flex max-sm:[&_tbody_tr]:flex-col max-sm:[&_tbody_tr]:gap-3`,
   `max-sm:[&_tbody_tr]:pc-card max-sm:[&_tbody_tr]:shadow-raised max-sm:[&_tbody_tr]:p-4`,
   `max-sm:[&_tbody_td]:p-0 max-sm:[&_tbody_th]:p-0`,
+  // The library pads every cell `px-6`; half that fits the review's columns in the 48 rem page.
+  `sm:[&_tr>*]:px-3`,
 ].join(` `)
 
 /** A row's line number: the row's header, and where "Show more" puts focus. */
@@ -671,6 +674,17 @@ function ReviewRows(
   const visible = listed.slice(0, shown)
   const left = listed.length - visible.length
   const label = (field: ImportField) => words.field(field.key, field.label)
+  const cell = (review: ImportRowReview, field: ImportField) =>
+    review.cells[mapping[field.key] as number] ?? ``
+  // A column whose shown values have no space (dates, amounts) stays on one line.
+  const oneLine = new Set(
+    columns
+      .filter((field) => visible.every((review) => !/\s/.test(cell(review, field))))
+      .map((field) => field.key),
+  )
+  const nowrap = (field: ImportField) => oneLine.has(field.key) ? `whitespace-nowrap` : ``
+  // A cell with no value says so, as the mapper's preview does.
+  const empty = () => <span class="text-muted">{t.t(`Import.emptyCell`)}</span>
   return (
     <section aria-labelledby="import-review" class="flex flex-col gap-3" data-e2e="import-review">
       <h3 id="import-review" class="text-base font-semibold text-foreground">
@@ -708,11 +722,13 @@ function ReviewRows(
                 <>
                   <th scope="col" class="text-start">{t.t(`Import.line`)}</th>
                   {columns.map((field) => (
-                    <th key={field.key} scope="col" class="text-start">{label(field)}</th>
+                    <th key={field.key} scope="col" class={`text-start ${nowrap(field)}`}>
+                      {label(field)}
+                    </th>
                   ))}
                   <th scope="col" class="text-start">{t.t(`Import.status`)}</th>
                   {choiceFields.map((field) => (
-                    <th key={field.key} scope="col" class="min-w-40 text-start">{label(field)}</th>
+                    <th key={field.key} scope="col" class="text-start">{label(field)}</th>
                   ))}
                 </>
               }
@@ -736,12 +752,10 @@ function ReviewRows(
                     {columns.map((field) => (
                       <td
                         key={field.key}
-                        class="max-sm:flex max-sm:justify-between max-sm:gap-4"
+                        class={`max-sm:flex max-sm:justify-between max-sm:gap-4 ${nowrap(field)}`}
                       >
                         <CardLabel>{label(field)}</CardLabel>
-                        <bdi class="max-sm:text-end">
-                          {review.cells[mapping[field.key] as number] ?? ``}
-                        </bdi>
+                        <bdi class="max-sm:text-end">{cell(review, field) || empty()}</bdi>
                       </td>
                     ))}
                     <td>
@@ -786,11 +800,12 @@ function ReviewRows(
                           label: t.t(`Import.choiceLine`, { field: label(field), line }),
                         })
                         : undefined
-                      // A skipped row, or a field with neither a control nor a suggestion, shows
-                      // an empty cell, and no line at all in a phone's card.
+                      // A skipped row, or a field with neither a control nor a suggestion, says
+                      // Empty from `sm`, and shows no line at all in a phone's card.
                       const shows = saving && (control != null || !!suggestion)
                       return (
                         <td key={field.key} class={shows ? `` : `max-sm:hidden`}>
+                          {!shows && empty()}
                           {shows && (
                             // From `sm`, a kind's control is as wide as its longest value, so the
                             // column grows to it instead of cutting the chosen value.
