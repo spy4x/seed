@@ -1,4 +1,4 @@
-import type { ComponentChildren, JSX } from "preact"
+import { type ComponentChildren, Fragment, type JSX } from "preact"
 import { IconArrowRight, IconCheck, IconGitHub } from "@spy4x/preact-icons"
 import { Button } from "@spy4x/preact-ui/button"
 import { WindowFrame } from "@spy4x/preact-ui/window-frame"
@@ -30,14 +30,20 @@ export const AI_PROMPT = siteEnglishText().t(`HomeHero.aiPrompt`)
 
 /**
  * The quick start in a terminal, one command per line. A command too long for a phone wraps under
- * its own start, past the `$` (16 px, about two characters), instead of running off the edge.
+ * its own start, past the `$` (16 px, about two characters), instead of running off the edge. It
+ * wraps only between words: a browser may break after a hyphen, which split `--private` after `--`.
  */
 function QuickStartLines(): JSX.Element {
   return (
     <TerminalText>
       {QUICK_START.map((line) => (
         <span key={line} class="block whitespace-pre-wrap ps-4 -indent-4">
-          {`$ ${line}`}
+          {`$ ${line}`.split(` `).map((word, index) => (
+            <Fragment key={index}>
+              {index > 0 && ` `}
+              <span class="whitespace-nowrap">{word}</span>
+            </Fragment>
+          ))}
         </span>
       ))}
     </TerminalText>
@@ -65,7 +71,11 @@ function PathCard(
   )
 }
 
-/** The developer's way: the four commands, the AI prompt, the guide and the test count. */
+/**
+ * The developer's way: the four commands, the AI prompt, the test count and the guide. The guide's
+ * button comes last, as in the founder's card, so both buttons sit at their cards' bottom, on one
+ * line whatever wraps above them.
+ */
 function BuildItYourself(): JSX.Element {
   const { t, rich, href } = useSite()
   return (
@@ -77,21 +87,14 @@ function BuildItYourself(): JSX.Element {
       <p class="text-muted text-pretty">
         {rich(`HomeQuickStart.agent`, {
           prompt: () => (
-            <code lang="en" dir="ltr" class="font-mono text-foreground select-all">
+            // The mono face runs larger than the sentence's at one size: 0.875em matches them.
+            <code lang="en" dir="ltr" class="font-mono text-[0.875em] text-foreground select-all">
               {AI_PROMPT}
             </code>
           ),
         })}
       </p>
-      <div class="mt-auto flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <Button
-          href={href(`${DOCS_PATH}/get-started`)}
-          variant="secondary"
-          size="lg"
-          data-e2e="home-get-started"
-        >
-          {t.t(`HomeQuickStart.guide`)}
-        </Button>
+      <div class="mt-auto flex flex-col gap-4">
         <p class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
           {TEST_FILE_COUNT !== undefined && (
             <span>{t.t(`TwoPaths.tests`, { count: TEST_FILE_COUNT })}</span>
@@ -105,6 +108,16 @@ function BuildItYourself(): JSX.Element {
             <IconGitHub class="size-4" aria-hidden="true" /> {t.t(`HomeHero.github`)}
           </a>
         </p>
+        <div class="flex flex-col sm:flex-row">
+          <Button
+            href={href(`${DOCS_PATH}/get-started`)}
+            variant="secondary"
+            size="lg"
+            data-e2e="home-get-started"
+          >
+            {t.t(`HomeQuickStart.guide`)}
+          </Button>
+        </div>
       </div>
     </PathCard>
   )
@@ -151,7 +164,9 @@ function HaveMeBuildIt(): JSX.Element {
 
 /**
  * "Two ways to start", side by side from 1024 px: build it yourself (`#quick-start`) or have the
- * owner build it. A product deletes the second card, and the first then spans the row.
+ * owner build it. A product deletes the second card, and the first then spans the row. The
+ * founder's card holds less, so it gets 2 parts of 5: its text wraps more, which cuts the empty
+ * space above its button (at 1440 px, 151 px instead of 219).
  */
 export function TwoPaths(): JSX.Element {
   const { t } = useSite()
@@ -159,7 +174,7 @@ export function TwoPaths(): JSX.Element {
     <Band labelledBy="paths-title">
       <div class="flex flex-col gap-8">
         <SectionIntro id="paths-title" title={t.t(`TwoPaths.title`)} />
-        <div class="grid gap-6 lg:grid-cols-2">
+        <div class="grid gap-6 lg:grid-cols-[3fr_2fr]">
           <BuildItYourself />
           {/* Seed's own site: see docs/start-a-product.md */}
           <HaveMeBuildIt />
