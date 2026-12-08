@@ -475,7 +475,7 @@ export interface FeaturePage {
   summary: string
   /** "How it works", one or two short paragraphs. Empty, the section is not drawn. */
   how: readonly string[]
-  /** The written guide: a site path such as `/docs/billing` for a published one, else its GitHub file. */
+  /** The written guide: a site path, such as `/docs/billing`, when published; else its GitHub file. */
   guide?: string
   /** The code "Read the code" opens, when the feature's own code link is a guide. */
   code?: string

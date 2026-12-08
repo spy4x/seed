@@ -65,11 +65,11 @@ product adds more in `SUBSCRIBER_LISTS` (`libs/domain/subscribers`), with no sch
 The API writes a `subscription_requests` row and an outbox job. Only the worker signs links and
 sends mail, as with a password reset.
 
-| Job                        | Queued by                                         | The worker                                          |
-| -------------------------- | ------------------------------------------------- | --------------------------------------------------- |
-| `subscribers.confirm-mail` | `POST /api/subscribers`, alike for any address    | Signs the confirm token, sends, deletes the request |
-| `subscribers.welcome-mail` | A successful confirm                              | Sends the welcome, if the address is still listed   |
-| `subscribers.send-issue`   | [`subscribers:send`](development.md#mailing-list-issues), in the worker | Sends the issue; a retry mails only who missed it   |
+| Job                        | Queued by                                                       | The worker                                          |
+| -------------------------- | --------------------------------------------------------------- | --------------------------------------------------- |
+| `subscribers.confirm-mail` | `POST /api/subscribers`, alike for any address                  | Signs the confirm token, sends, deletes the request |
+| `subscribers.welcome-mail` | A successful confirm                                            | Sends the welcome, if the address is still listed   |
+| `subscribers.send-issue`   | `subscribers:send` ([how](development.md#mailing-list-issues))  | Sends the issue; a retry mails only who missed it   |
 
 | Setting                        | What it does                                                    |
 | ------------------------------ | --------------------------------------------------------------- |

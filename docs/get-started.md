@@ -61,8 +61,8 @@ http://app.localhost.
 | http://admin.localhost | The admin app, once you turn it on (below).                       |
 | http://site.localhost  | The public website, once you turn it on (below).                  |
 
-Grafana's password is the value of `GRAFANA_PASS` in `infra/envs/.env` on Grafana's first start.
-Grafana reads it only then, so changing it later does nothing:
+Grafana's password is the value of `GRAFANA_PASS` in `infra/envs/.env` on Grafana's first
+start. Grafana reads it only then, so changing it later does nothing:
 [Change Grafana's password](operator-access.md#change-grafanas-password) says how.
 
 In development no mail leaves your machine. The worker prints each mail, with its sign-up code, in
