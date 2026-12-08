@@ -86,8 +86,12 @@ a hidden or draft item, or of a deleted source, answers 404.
 | `CATALOG_ITEM_PATH` | The website's item address, with `{slug}` and optionally `{category}`.        | `/{category}/{slug}` |
 | `UMAMI_API_URL`     | Your self-hosted Umami, such as `https://stats.example.com`.                  | none                 |
 | `UMAMI_API_TOKEN`   | A token of an Umami user who may create links and read the website. A secret. | none                 |
+| `UMAMI_PUBLIC_URL`  | The Umami address visitors are sent to, when the server reaches it elsewhere. | `UMAMI_API_URL`      |
 
-Set `UMAMI_API_URL` and `UMAMI_API_TOKEN` together or not at all. The admin app's Stats page reads
+Set `UMAMI_API_URL` and `UMAMI_API_TOKEN` together or not at all. The server calls Umami at
+`UMAMI_API_URL` and sends visitors to `UMAMI_PUBLIC_URL`: set it when `UMAMI_API_URL` is an address
+only the server reaches, such as `http://umami:3000`. It needs the pair; set alone, the API stops
+at start. The admin app's Stats page reads
 each source's visits and order clicks back from Umami
 ([analytics.md](analytics.md#stats-in-the-admin-app)). With Stats on, the item's **Share links**
 card shows the last 30 days too: the item's views and order clicks in its header, with a **See in
