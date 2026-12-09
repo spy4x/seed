@@ -1,7 +1,7 @@
 import { ATTACHMENT_UPLOAD_BUDGET } from "@domain/attachments"
 import { OPERATION_BUDGET, type OperationBudget } from "../middlewares/operation-rate-limits.ts"
 import { processEnv } from "@spy4x/platform/server/process"
-import { isSpaOn, readApiEnv, vapidKeysPath } from "./config-env.ts"
+import { isSpaOn, readApiEnv, vapidKeysPath, wholeNumber } from "./config-env.ts"
 import { isDemoMode } from "@server/auth/demo-accounts.ts"
 import type { SignUpMode } from "./sign-up-gate.ts"
 import { readNotesSetup } from "@server/notes/setup.ts"
@@ -10,16 +10,6 @@ const env = readApiEnv(processEnv)
 // loadConfig names a failing variable but not the rule it broke, so this one says it outright.
 if (env.AUTH_COOKIE_SECRET.length < 32) {
   throw new Error("AUTH_COOKIE_SECRET must be at least 32 characters (openssl rand -hex 32)")
-}
-
-/** A setting that is a whole number, or `fallback` when it is unset or empty. */
-function wholeNumber(name: string, value: string | undefined, fallback: number): number {
-  if (value === undefined || value.trim() === "") return fallback
-  const number = Number(value)
-  if (!Number.isSafeInteger(number) || number < 0) {
-    throw new Error(`${name} must be a whole number, 0 or more`)
-  }
-  return number
 }
 
 export class Config {

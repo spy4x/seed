@@ -136,3 +136,13 @@ export function isSpaOn(env: { SPA?: string }): boolean {
 export function vapidKeysPath(env: { VAPID_KEYS_PATH?: string }): string {
   return env.VAPID_KEYS_PATH || `./vapid.json`
 }
+
+/** A setting that is a whole number, or `fallback` when it is unset or empty. */
+export function wholeNumber(name: string, value: string | undefined, fallback: number): number {
+  if (value === undefined || value.trim() === "") return fallback
+  const number = Number(value)
+  if (!Number.isSafeInteger(number) || number < 0) {
+    throw new Error(`${name} must be a whole number, 0 or more`)
+  }
+  return number
+}
