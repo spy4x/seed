@@ -60,7 +60,7 @@ import {
 } from "./admin-blog-problems.tsx"
 import { type Navigate, ScreenForm } from "./progressive.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import type { Translator } from "@spy4x/platform/universal/i18n"
+import { textDirection, type Translator } from "@spy4x/platform/universal/i18n"
 import { useAdminText } from "./i18n.ts"
 
 // #region Pure helpers
@@ -271,6 +271,14 @@ export function firstBlogError(errors: BlogFormErrors): BlogField | null {
 /** The `id` of each field's control, so a message and focus can find it. */
 export function blogFieldId(field: BlogField): string {
   return `blog-${field}`
+}
+
+/**
+ * `lang` and `dir` for an element holding the post's own text, so an English post reads left to
+ * right in an Arabic admin and the other way round. Labels keep the admin's direction.
+ */
+function postText(language: Language): { lang: Language; dir: `ltr` | `rtl` } {
+  return { lang: language, dir: textDirection(language) }
 }
 
 // #endregion
@@ -733,6 +741,7 @@ function Editor(props: AdminBlogEditorScreenProps): JSX.Element {
                 <Input
                   class="text-lg font-semibold"
                   data-e2e="admin-blog-title-field"
+                  {...postText(value.language)}
                   maxLength={BLOG_TITLE_MAX_LENGTH}
                   autocomplete="off"
                   value={value.title}
@@ -773,6 +782,7 @@ function Editor(props: AdminBlogEditorScreenProps): JSX.Element {
                         >
                           <Textarea
                             data-e2e="admin-blog-body"
+                            {...postText(value.language)}
                             class="min-h-80 font-mono text-sm field-sizing-content"
                             rows={16}
                             maxLength={BLOG_BODY_MAX_LENGTH}
@@ -849,6 +859,7 @@ function PreviewPanel(
       class="flex flex-col gap-6 rounded-primary border border-subtle bg-surface px-4 py-6 sm:px-8"
       translate={false}
       data-e2e="admin-blog-preview"
+      {...postText(value.language)}
     >
       {value.topic.trim() && (
         <p class="text-xs font-semibold uppercase tracking-wide text-muted">{value.topic.trim()}</p>
@@ -1027,6 +1038,7 @@ function Settings(
           >
             <Input
               data-e2e="admin-blog-topic"
+              {...postText(value.language)}
               list="blog-topics"
               maxLength={BLOG_TOPIC_MAX_LENGTH}
               autocomplete="off"
@@ -1056,6 +1068,7 @@ function Settings(
             <Textarea
               rows={3}
               data-e2e="admin-blog-description"
+              {...postText(value.language)}
               maxLength={BLOG_DESCRIPTION_MAX_LENGTH}
               value={value.description}
               onInput={(e) => edit({ description: e.currentTarget.value })}
@@ -1074,6 +1087,7 @@ function Settings(
           >
             <Input
               data-e2e="admin-blog-seo-title"
+              {...postText(value.language)}
               maxLength={BLOG_SEO_TITLE_MAX_LENGTH}
               autocomplete="off"
               value={value.seoTitle}
@@ -1103,6 +1117,7 @@ function Settings(
           >
             <Textarea
               data-e2e="admin-blog-intro"
+              {...postText(value.language)}
               rows={3}
               maxLength={BLOG_INTRO_MAX_LENGTH}
               value={value.intro}

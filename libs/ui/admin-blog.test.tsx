@@ -978,6 +978,66 @@ describe("the blog editor", () => {
     expect(has("[data-e2e=admin-blog-language-moves]")).toBe(false)
   })
 
+  describe("writes the post's own text in the post's direction, whatever the admin's (#1266)", () => {
+    /** The fields that hold the post's own text, then the Preview tab's article. */
+    const POST_TEXT = [
+      "admin-blog-title-field",
+      "admin-blog-body",
+      "admin-blog-topic",
+      "admin-blog-description",
+      "admin-blog-seo-title",
+      "admin-blog-intro",
+    ]
+    const preview = {
+      parts: [{ kind: "html" as const, html: "<p>It is fast.</p>" }],
+      words: 3,
+      readingMinutes: 1,
+    }
+
+    /** Each field's and the preview's `lang` and `dir`, in an Arabic admin, for `value`. */
+    async function directions(value: BlogDraft): Promise<string[]> {
+      await mount(<AdminBlogEditorScreen {...editorProps([], { value })} />)
+      const fields = POST_TEXT.map((hook) => {
+        const field = find(`[data-e2e=${hook}]`)
+        return `${hook} ${field.getAttribute("lang")} ${field.getAttribute("dir")}`
+      })
+      await clickOn(find("#preview-tab"))
+      await mount(<AdminBlogEditorScreen {...editorProps([], { value, preview })} />)
+      const article = find("[data-e2e=admin-blog-preview]")
+      return [...fields, `preview ${article.getAttribute("lang")} ${article.getAttribute("dir")}`]
+    }
+
+    const expected = (language: string, dir: string) =>
+      [...POST_TEXT, "preview"].map((hook) => `${hook} ${language} ${dir}`)
+
+    beforeAll(() => {
+      document.documentElement.lang = "ar"
+      document.documentElement.dir = "rtl"
+    })
+    afterAll(() => {
+      document.documentElement.removeAttribute("lang")
+      document.documentElement.removeAttribute("dir")
+    })
+
+    it("an English post: lang en, left to right", async () => {
+      expect(await directions(blogDraftOf(saved))).toEqual(expected("en", "ltr"))
+    })
+
+    it("an Arabic post: lang ar, right to left", async () => {
+      expect(await directions({ ...blogDraftOf(saved), language: "ar" })).toEqual(
+        expected("ar", "rtl"),
+      )
+    })
+
+    it("a post whose language changes from en to ar in the editor follows the new language", async () => {
+      await mount(<AdminBlogEditorScreen {...editorProps([], { value: blogDraftOf(saved) })} />)
+      expect(find("[data-e2e=admin-blog-body]").getAttribute("dir")).toBe("ltr")
+      expect(await directions({ ...blogDraftOf(saved), language: "ar" })).toEqual(
+        expected("ar", "rtl"),
+      )
+    })
+  })
+
   it("confirms a delete in a dialog that names the post", async () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogEditorScreen {...editorProps(calls, { dialog: "delete" })} />)

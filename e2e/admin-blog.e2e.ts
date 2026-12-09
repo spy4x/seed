@@ -263,9 +263,12 @@ for (
       await ops.locator("[data-e2e=admin-blog-title-field]").fill(`Long link`)
       await ops.locator("[data-e2e=admin-blog-body]").fill(`Read ${url} first.`)
       expect(await width()).toBeLessThanOrEqual(390)
+      // A new post is English, so its body reads left to right even in an Arabic admin.
+      await expect(ops.locator("[data-e2e=admin-blog-body]")).toHaveAttribute("dir", "ltr")
 
       await ops.getByRole("tab", { name: preview }).click()
       await expect(ops.locator("[data-e2e=admin-blog-preview]")).toContainText(url)
+      await expect(ops.locator("[data-e2e=admin-blog-preview]")).toHaveAttribute("dir", "ltr")
       expect(await width()).toBeLessThanOrEqual(390)
     } finally {
       await admin?.close()
