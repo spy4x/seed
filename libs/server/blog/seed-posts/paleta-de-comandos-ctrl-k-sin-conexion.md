@@ -129,8 +129,8 @@ export function quickCreateRows(context: PaletteContext, query: string): Palette
 }
 ```
 
-Un viewer que no puede escribir no recibe la fila «New note». La paleta solo ofrece lo que
-ofrecerían los botones de la página.
+Un lector (viewer) que no puede escribir no recibe la fila «New note». La paleta solo ofrece lo
+que ofrecerían los botones de la página.
 
 ## ¿Cómo sigue funcionando sin conexión?
 
@@ -241,9 +241,9 @@ La app la ejecuta con la misma función que llaman sus botones. A la paleta nunc
 segunda implementación de «crear una nota» que se aleje de la de verdad.
 
 Como es pura, sale barata de testear: sin navegador, solo estado que entra y filas que salen. Los
-tests se leen como la lista de funciones, por ejemplo «put Go to Notes first for notse and
-заметки» y «keep each command the server must run listed offline, dimmed with why, and dim none
-online». Están en
+tests se leen como una especificación del producto, por ejemplo «put Go to Notes first for notse
+and заметки» y «keep each command the server must run listed offline, dimmed with why, and dim
+none online». Están en
 [`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.test.ts).
 
 El panel de administración tiene la misma paleta. Sus comandos son una segunda lista de 268 líneas,

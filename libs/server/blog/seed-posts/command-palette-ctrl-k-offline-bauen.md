@@ -40,8 +40,8 @@ Bildschirm erscheinen.
 Öffnen Sie die Palette und tippen Sie nichts. Sie ist schon nützlich: Ihre letzten fünf Auswahlen
 unter Recent (zuletzt benutzt), die Befehle der Seite, auf der Sie gerade sind, Ihre neuesten
 Notizen und Create (Anlegen). Die meisten meiner eigenen Besuche in einer Palette heißen „bring mich
-zurück zu dem Ding“ oder „mach hier das Naheliegende“, und für beides sollte man nichts tippen
-müssen.
+zurück zu dem Ding“ oder „mach hier das Naheliegende“, und für beides sollten Sie nichts
+tippen müssen.
 
 Tippen Sie nur `>`, und sie listet alles auf, was die App kann, unter fünf Überschriften: This page,
 Go to, Create, Settings und Account. Tippen Sie etwas anderes, stehen die passenden Befehle
@@ -89,7 +89,7 @@ Tippfehler. Die Nachsicht bei Tippfehlern schiebt also nie eine richtige Antwort
 
 Jeder Befehl trägt außerdem die Wörter, die Menschen ausprobieren, auf Englisch und Russisch. Notes
 reagiert auf „all notes“ und „заметки“, Activity auf „history“, „log“ und „audit“. Niemand erinnert
-sich, wie Sie die Seite genannt haben. Man erinnert sich, wie man sie selbst genannt hätte.
+sich, wie Sie die Seite genannt haben. Jeder erinnert sich, wie er sie selbst genannt hätte.
 
 Die übliche Alternative ist ein Fuzzy-Matcher, der beliebige Buchstaben akzeptiert, solange sie in
 der richtigen Reihenfolge vorkommen. Für eine Dateiauswahl ist er die bessere Wahl: Dort soll `gtn`
@@ -168,7 +168,8 @@ Drei Details darin zählen:
 - Die Überschrift wird zu „Notes on this device“ (Notizen auf diesem Gerät), damit Sie wissen,
   dass die Antwort älter sein kann als die des Servers.
 - Nur ein unerreichbarer Server löst den Rückfall aus. Eine Ablehnung, etwa durch das Rate Limit,
-  erscheint als Fehler. Sie hinter lokalen Ergebnissen zu verstecken, wäre höfliches Lügen.
+  erscheint als Fehler. Die Ablehnung hinter lokalen Ergebnissen zu verstecken, wäre
+  Schönfärberei.
 - Auf dem Gerät können noch Notizen einer Gruppe liegen, die Sie verlassen haben. Die Suche schaut
   nur in die Gruppen, zu denen Sie jetzt gehören.
 

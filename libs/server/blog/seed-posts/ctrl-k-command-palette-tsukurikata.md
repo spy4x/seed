@@ -108,7 +108,7 @@ return async (query, signal) => {
 これが [`apps/spa/src/state/search.ts`](https://github.com/spy4x/seed/blob/main/apps/spa/src/state/search.ts) です。大事な点が三つあります。
 
 - 見出しが「Notes on this device」（このデバイス上のメモ）に変わるので、答えがサーバーのものより古いかもしれないとわかります。
-- フォールバックするのは、サーバーに届かないときだけです。レート制限のような拒否は、エラーとして表示します。それをローカルの結果の陰に隠すのは、丁寧な嘘になります。
+- フォールバックするのは、サーバーに届かないときだけです。レート制限のような拒否は、エラーとして表示します。それをローカルの結果の陰に隠すのは、体のいいごまかしです。
 - デバイスには、すでに抜けたグループのメモが残っているかもしれません。検索は、今所属しているグループだけを見ます。
 
 ローカル検索はデバイス上の小さなインデックスで、コマンドのマッチャーとは別のエンジンですが、同じ打ち間違いを許します。デモでネットワークを切り、lを二つにした `pallette` と入力すると、上でCtrl+Enterを使って作った「Palette demo」のメモが見つかります。同じ単語をロシア語配列で打った `зфдуееу` でも見つかります。
@@ -164,7 +164,7 @@ function kbdOf(shortcuts: readonly ShortcutRow[], key: string): string | undefin
 
 だから、パレットとKeyboard shortcutsダイアログが食い違うことはありえません。キーを2か所に書く別のやり方は、どちらかが変わる日までは動きます。ダイアログも同じレジストリを読み返し、すべてのコマンドを、それを見つける言葉とともに一覧にします。
 
-各選択肢は、`{ kind: "quick-create", entity, title }` のような小さなオブジェクト、choiceを持っています。アプリはそれを、ボタンが呼ぶのと同じ関数で実行します。本物からずれていく「メモを作成」の2つ目の実装が、パレットに生えてくることはありません。
+各選択肢は、`{ kind: "quick-create", entity, title }` のような小さなオブジェクト、choiceを持っています。アプリはそれを、ボタンが呼ぶのと同じ関数で実行します。そのため、本物からずれていく「メモを作成」の2つ目の実装が、パレットの中にできてしまうことはありません。
 
 純粋なので、テストは安く済みます。ブラウザは要らず、状態を入れて行を受け取るだけです。テストは機能一覧のように読めます。たとえば「put Go to Notes first for notse and заметки」や「keep each command the server must run listed offline, dimmed with why, and dim none online」です。テストは [`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.test.ts) にあります。
 
