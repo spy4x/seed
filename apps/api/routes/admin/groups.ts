@@ -27,12 +27,7 @@ import type { AppDbBase } from "@api/services/db-base.ts"
 import { readFeatureJson } from "@api/services/json-body.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
-import {
-  NOTE_WIDGETS,
-  NoteError,
-  type NoteOverviewRepository,
-  parseNoteWidgetRequest,
-} from "@domain/notes"
+import { NOTE_WIDGETS, NoteError, parseNoteWidgetRequest } from "@domain/notes"
 import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { entitlementsOf } from "@domain/billing"
 import { createPlanOf } from "../../features/billing/config.ts"
@@ -59,8 +54,9 @@ export interface AdminGroupsService {
     userId: number,
   ): Promise<AdminGroupActOutcome>
   /**
-   * One overview widget's data for the group, as a member reads it: counts only. `null` for a
-   * group or a widget that does not exist, and for a widget whose `operatorView` is `never`.
+   * The data of one overview widget whose `operatorView` is `counts`, read by its own reader.
+   * `null` for a group or a widget that does not exist, and for a widget whose `operatorView` is
+   * `never`.
    */
   widget(groupId: string, widgetId: string, request: NoteWidgetRequest): Promise<unknown | null>
   /**
@@ -379,21 +375,35 @@ export type AdminFileCaps = (
   groupId: string,
 ) => Promise<{ maxFiles: number | null; maxBytes: number | null }>
 
+/**
+ * Reads one widget's data for the operator's group page from its own aggregate's repository in
+ * `db`. `null` means the group does not exist: the route answers 404.
+ */
+export type AdminWidgetReader = (db: AppDbBase, request: NoteWidgetRequest) => Promise<
+  unknown | null
+>
+
 /** Every overview widget, and the readers the operator's group page may call, by widget id. */
 export interface AdminWidgets {
   definitions: readonly WidgetDefinition[]
-  readers: Readonly<
-    Record<
-      string,
-      (overview: NoteOverviewRepository, request: NoteWidgetRequest) => Promise<unknown>
-    >
-  >
+  readers: Readonly<Record<string, AdminWidgetReader>>
 }
 
-/** Every aggregate's widgets and readers: the notes' are the only ones so far. */
+/** The note readers as admin readers: each reads `db.noteOverview`, `null` for a missing group. */
+export function noteAdminReaders(
+  readers: typeof NOTE_WIDGET_READERS,
+): Record<string, AdminWidgetReader> {
+  const toAdmin = (read: (typeof readers)[string]): AdminWidgetReader => async (db, request) =>
+    await db.noteOverview.startDay(request.groupId, request.timeZone) === null
+      ? null
+      : await read(db.noteOverview, request)
+  return Object.fromEntries(Object.entries(readers).map(([id, read]) => [id, toAdmin(read)]))
+}
+
+/** Every aggregate's widgets and readers. A product adds its own aggregate's to both lists. */
 export const ADMIN_WIDGETS: AdminWidgets = {
   definitions: NOTE_WIDGETS,
-  readers: NOTE_WIDGET_READERS,
+  readers: noteAdminReaders(NOTE_WIDGET_READERS),
 }
 
 /** The operator area's group service over the app's database. It reads nothing until called. */
@@ -434,16 +444,14 @@ export function createAdminGroups(
     recordFileAccess: (operator, groupId, file, access, requestId) =>
       db.adminGroups.recordFileAccess(operator, groupId, file, access, requestId),
     removeFile: (operator, groupId, fileId) => db.adminGroups.removeFile(operator, groupId, fileId),
-    async widget(groupId, widgetId, request) {
+    async widget(_groupId, widgetId, request) {
       // Only a `counts` widget is read: a `never` one, or one without a definition, reads nothing,
       // whatever reader it has.
       const shown = operatorWidgets(widgets.definitions).some((widget) => widget.id === widgetId)
       const read = shown && Object.hasOwn(widgets.readers, widgetId)
         ? widgets.readers[widgetId]
         : undefined
-      const overview = db.noteOverview
-      if (!read || await overview.startDay(groupId, request.timeZone) === null) return null
-      return await read(overview, request)
+      return read ? await read(db, request) : null
     },
   }
 }
