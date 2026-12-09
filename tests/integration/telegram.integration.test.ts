@@ -195,6 +195,61 @@ Deno.test(`telegram: an operator unlinks a person's chat, with an audit row nami
   })
 })
 
+/** An operator's action on `targetId`, run through a request as the admin routes run it. */
+async function operatorActs(
+  sql: postgres.Sql,
+  db: AppDbBase,
+  targetId: number,
+  action: AdminActionKind,
+) {
+  const operator = await insertUser(sql)
+  await sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id = ${operator}`
+  const admin = createAdmin({
+    db,
+    pageSize: 10,
+    resetByAddress: () => Promise.reject(new Error(`unused`)),
+  })
+  const actor = { user: { id: operator, role: UserRole.OPERATOR } } as AppAuthState
+  const app = new Hono().post(`/`, async (c) => c.json(await admin.act(c, actor, targetId, action)))
+  return (await (await app.request(`http://local/`, { method: `POST` })).json()).outcome
+}
+
+Deno.test(`telegram: an operator's Unlink Telegram deletes every code and Link press made before, also for a person with no chat linked`, async () => {
+  await withSchema(async (sql) => {
+    const { db, accounts, links } = services(sql, { now: T0 })
+    const ada = await insertUser(sql)
+    await linkWith(links, (await accounts.issueCode(ada))!.code, TG)
+    const adaLater = await prepareForLater(accounts, links, ada, TG + 2)
+    expect(await operatorActs(sql, db, ada, AdminActionKind.UnlinkTelegram))
+      .toBe(AdminActOutcome.Done)
+    expect(await links.link(adaLater.press, TG + 2)).toBe(`stale`)
+    expect(await linkWith(links, adaLater.code, TG + 3)).toBe(`invalid`)
+    expect(await linkedTelegram(sql, ada)).toEqual([])
+
+    // Nothing to unlink, so the outcome is Unchanged, yet the waiting press and code are gone.
+    const bob = await insertUser(sql)
+    const bobLater = await prepareForLater(accounts, links, bob, TG + 4)
+    expect(await operatorActs(sql, db, bob, AdminActionKind.UnlinkTelegram))
+      .toBe(AdminActOutcome.Unchanged)
+    expect(await links.link(bobLater.press, TG + 4)).toBe(`stale`)
+    expect(await linkWith(links, bobLater.code, TG + 5)).toBe(`invalid`)
+    expect(await linkedTelegram(sql, bob)).toEqual([])
+  })
+})
+
+Deno.test(`telegram: an operator's End sessions deletes every code and Link press made before`, async () => {
+  await withSchema(async (sql) => {
+    const { db, accounts, links } = services(sql, { now: T0 })
+    const ada = await insertUser(sql)
+    const adaLater = await prepareForLater(accounts, links, ada, TG + 2)
+    expect(await operatorActs(sql, db, ada, AdminActionKind.EndSessions))
+      .toBe(AdminActOutcome.Done)
+    expect(await links.link(adaLater.press, TG + 2)).toBe(`stale`)
+    expect(await linkWith(links, adaLater.code, TG + 3)).toBe(`invalid`)
+    expect(await linkedTelegram(sql, ada)).toEqual([])
+  })
+})
+
 Deno.test(`telegram: a code names the account it links by first name and masked address, and only its Telegram user's press links`, async () => {
   await withSchema(async (sql) => {
     const { accounts, links } = services(sql, { now: T0 })
