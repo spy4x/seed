@@ -158,3 +158,39 @@ Deno.test(`keeps at most the website's number of links`, async () => {
     expect(list.map((link) => link.position)).toEqual([...Array(CONTACT_LINKS_MAX).keys()])
   })
 })
+
+Deno.test(`adds links sent at once one after another, up to the website's number`, async () => {
+  await withSchema(async (sql) => {
+    const links = new PostgresContactLinks(sql)
+    const actor = await operator(sql)
+    const existing = CONTACT_LINKS_MAX - 5
+    for (let i = 0; i < existing; i++) {
+      await links.create(
+        uuidV7(),
+        { ...PHONE, value: `+8491234${String(i).padStart(4, `0`)}` },
+        actor,
+      )
+    }
+    // Thirty adds over the pool's five connections, so without the table's lock two of them read
+    // the same count and the same last position.
+    const results = await Promise.allSettled(
+      Array.from(
+        { length: 30 },
+        (_, i) =>
+          links.create(
+            uuidV7(),
+            { ...TELEGRAM, value: `shop_${String(i).padStart(2, `0`)}` },
+            actor,
+          ),
+      ),
+    )
+    const refusals = results.flatMap((result) =>
+      result.status === `rejected` ? [result.reason] : []
+    )
+    expect(refusals.map((reason) => reason instanceof ContactLinkError && reason.code)).toEqual(
+      Array(30 - (CONTACT_LINKS_MAX - existing)).fill(`TOO_MANY_LINKS`),
+    )
+    const list = await links.list()
+    expect(list.map((link) => link.position)).toEqual([...Array(CONTACT_LINKS_MAX).keys()])
+  })
+})

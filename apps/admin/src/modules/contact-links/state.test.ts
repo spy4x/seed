@@ -81,6 +81,27 @@ it(`adds a link under a new id, then reads the list again with nothing left unsa
   ])
 })
 
+it(`retries an add whose answer was lost under the same id, and gives the next add a new one`, async () => {
+  const answers = [fail(0, `Check your connection.`), ok({}), ok({})]
+  const ids = [`id-1`, `id-2`, `id-3`]
+  const sent: string[] = []
+  const request = ((_path: string, init?: RequestInit) => {
+    if (init?.method !== `POST`) return Promise.resolve(ok({ links: [] }))
+    sent.push(JSON.parse(String(init.body)).id)
+    return Promise.resolve(answers.shift())
+  }) as AdminFetch
+  const state = createContactLinksState(request, createToastStore(), () => ids.shift()!)
+  state.open(null)
+  state.edit({ kind: `telegram`, value: `@my_shop`, label: `` })
+
+  expect(await state.save()).toBe(false)
+  expect(await state.save()).toBe(true)
+  state.open(null)
+  state.edit({ kind: `telegram`, value: `@other_shop`, label: `` })
+  expect(await state.save()).toBe(true)
+  expect(sent).toEqual([`id-1`, `id-1`, `id-2`])
+})
+
 it(`saves an edit with the version it read`, async () => {
   const { state, calls } = build()
   await state.load()
