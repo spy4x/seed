@@ -1266,9 +1266,9 @@ export default {
     "Sim. Um backup diário criptografado do banco de dados com restic, opcional, com instruções escritas de restauração.",
   "SiteFooter.checklist": "Checklist de lançamento",
   "LaunchChecklist.seoTitle": {
-    "one": "Checklist de lançamento de SaaS: {count} item antes de ir ao ar",
-    "many": "Checklist de lançamento de SaaS: {count} itens antes de ir ao ar",
-    "other": "Checklist de lançamento de SaaS: {count} itens antes de ir ao ar",
+    "one": "Checklist de lançamento de SaaS: {count} item a revisar",
+    "many": "Checklist de lançamento de SaaS: {count} itens a revisar",
+    "other": "Checklist de lançamento de SaaS: {count} itens a revisar",
   },
   "LaunchChecklist.description": {
     "one":

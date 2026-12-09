@@ -46,6 +46,7 @@ import { DOC_SLUGS, DOCS_INDEX, PUBLISHED_DOCS, PUBLISHED_GUIDES, readDoc } from
 import { SITE_NAME } from "./brand.ts"
 import { localePath, pathLanguage, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
 import type { MpaConfig } from "./config.ts"
+import siteDe from "@i18n/site/de.ts"
 import type { State } from "./utils.ts"
 
 /** Every address of `pages` the sitemap lists, in its order: each language of a translated page. */
@@ -88,7 +89,7 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .route("/admin", { component: view(Admin) })
     .route("/compare", { component: view(Compare) })
     .get("{/:lang}?/compare/:slug", comparePageHandler.GET!)
-    .route("/saas-launch-checklist", { component: view(Checklist) })
+    .route("{/:lang}?/saas-launch-checklist", { component: view(Checklist) })
     .route("{/:lang}?/pricing", { component: view(Pricing), handler: pricing })
     .route("{/:lang}?/for-founders", { component: view(ForFounders) })
     .get("/mvp", mvp.GET!)
@@ -518,6 +519,43 @@ describe("the public website", () => {
       expect(title.match(/Seed/g), `${path}: ${title}`).toHaveLength(1)
       expect(description.length, `${path}: ${description}`).toBeLessThanOrEqual(155)
     }
+  })
+
+  it("keeps the checklist's title within 60 characters in every language", async () => {
+    const titles = await Promise.all(SITE_LANGUAGES.map(async (language) => {
+      const path = localePath(language, `/saas-launch-checklist`)
+      const { status, html } = await page(path)
+      expect(status, path).toBe(200)
+      return html.match(/<title>([^<]*)<\/title>/)![1].replaceAll("&#39;", "'")
+    }))
+
+    expect(titles).toHaveLength(SITE_LANGUAGES.length)
+    expect(titles.filter((title) => title.length > 60)).toEqual([])
+  })
+
+  it("addresses the German checklist's reader as du, like the rest of the German site", () => {
+    // Capitalised forms only: lower-case "sie" and "ihre" mean "they" and "their".
+    const formal = /\b(Sie|Ihr|Ihre|Ihren|Ihrem|Ihrer|Ihres|Ihnen)\b/
+    const messages = Object.entries(siteDe)
+      .filter(([key]) => key.startsWith(`LaunchChecklist`))
+      .flatMap(([key, value]) =>
+        (typeof value === `string` ? [value] : Object.values(value)).map((text) => ({ key, text }))
+      )
+
+    expect(messages.length).toBeGreaterThan(100)
+    expect(messages.filter(({ text }) => formal.test(text))).toEqual([])
+  })
+
+  it("prints the checklist's address in the page's language", async () => {
+    const printLine = async (path: string) =>
+      (await page(path)).html.match(/data-e2e="checklist-print-line"[^>]*>([^<]*)/)![1]
+
+    expect(await printLine(`/fr/saas-launch-checklist`)).toContain(
+      `www.example.com/fr/saas-launch-checklist`,
+    )
+    expect(await printLine(`/saas-launch-checklist`)).toContain(
+      `www.example.com/saas-launch-checklist`,
+    )
   })
 
   it("gives every page the Seed mark as its tab icon and the canvas of the page's palette as its theme colour", async () => {
@@ -1863,7 +1901,7 @@ describe("the public website", () => {
       "/compare": "2026-10-16T00:00:00.000Z",
       "/pricing": "2026-12-03T00:00:00.000Z",
       "/for-founders": "2026-12-02T00:00:00.000Z",
-      "/saas-launch-checklist": "2026-11-06T00:00:00.000Z",
+      "/saas-launch-checklist": "2026-12-08T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
       "/privacy": "2026-11-06T00:00:00.000Z",
       "/terms": "2026-10-21T00:00:00.000Z",
