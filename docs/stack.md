@@ -220,7 +220,8 @@ VLOGS_SHIP=false
 - **Logs.** The host's own shipper (promtail in rostok's stack) already stores every container's
   log, labelled with `project`, the Compose project name. `VLOGS_SHIP=false` stops Vector from
   sending them a second time; it still reads them and makes `api_requests_total` and the backup's
-  gauge for vmagent. Query them in the host's Grafana as `project:<PROJECT>`. Any value of
+  gauge for vmagent. Query them in the host's Grafana as `project:<project>`, with the lower-case
+  `PROJECT`, because Compose lower-cases its project name. Any value of
   `VLOGS_SHIP` but empty, `true` or `false` stops Vector at its start.
 - **Alerts.** Copy `infra/configs/alerts.yml` once per host into the stack's alert folder (rostok:
   `configs/victoria-metrics/alerts/` on the server), deploy it, and restart `hl-vmalert`. Every
@@ -243,7 +244,7 @@ docker run --rm --network victoria-metrics_logs alpine:3 wget -qO- \
 ### Alerts
 
 In the bundled mode this project's vmalert evaluates `infra/configs/alerts.yml` every minute; on a
-shared host the host's vmalert does ("Shared stack on the same host" below):
+shared host the host's vmalert does ("Shared stack on the same host" above):
 
 - **ApiErrors** - the API answered 5 or more requests with a 5xx status within 5 minutes.
 - **DataDiskSpaceLow** - the disk holding `.volumes` (Postgres' data too) has under 2 GiB free
