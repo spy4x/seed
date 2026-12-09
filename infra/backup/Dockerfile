@@ -1,7 +1,7 @@
 # The backup container: the database's own Postgres image, so `pg_dump` and `pg_restore` are the
 # server's version, plus the restic binary. Compose passes POSTGRES_IMAGE (the `backup` service in
 # infra/compose/compose.shared.yml); tests/compose-exposure.test.ts holds it to the `db` image.
-ARG POSTGRES_IMAGE=docker.io/library/postgres:18.6
+ARG POSTGRES_IMAGE=docker.io/library/postgres:19.0
 FROM docker.io/restic/restic:0.18.1 AS restic
 
 FROM ${POSTGRES_IMAGE}

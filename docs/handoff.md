@@ -260,8 +260,8 @@ the new API and worker created but not started; fix the migration and deploy aga
 (`compose up -d --build`, in `infra/scripts/deploy.ts`) stops and removes the old API and worker
 before `migrate` runs, and starts the new ones only after it exits with 0, so the API is down for as
 long as the migration runs. Old code never runs against the migrated database. A server that still
-holds Postgres 16 data refuses to start until `deno task db:upgrade-18` has moved it:
-[postgres-18-upgrade.md](postgres-18-upgrade.md).
+holds an older Postgres major's data refuses to start until `deno task db:upgrade` has moved it:
+[postgres-upgrade.md](postgres-upgrade.md).
 
 To run the API for real outside compose you also need Valkey (`valkey-server --requirepass
 <KV_PASSWORD>`; the API refuses to start without `KV_PASSWORD` and sends it with `AUTH`),

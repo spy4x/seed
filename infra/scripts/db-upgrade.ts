@@ -1,30 +1,35 @@
 /// <reference lib="deno.ns" />
 /**
- * Moves a server's data from the Postgres 16 container to the Postgres 18 one.
+ * Moves a server's data from an older Postgres container to the current one
+ * ({@link CURRENT_MAJOR}).
  *
  * Usage, on the server, from the app's directory, after the files of this version are there
  * (`deno task deploy` copies them and then stops at "Starting the app", see postgres-data.ts):
- * `deno task db:upgrade-18`. The full procedure, the outage to expect and the way back are in
- * docs/postgres-18-upgrade.md.
+ * `deno task db:upgrade`. The full procedure, the outage to expect and the way back are in
+ * docs/postgres-upgrade.md.
  *
- * Postgres 18 cannot open a version 16 data directory, so this is a dump and a restore:
+ * The source is the newest older data directory on the disk (`.volumes/postgres18`, or
+ * `.volumes/postgres` for 16), and the running database must answer as that version. A new major
+ * version cannot open an older data directory, so this is a dump and a restore, which works
+ * across any number of versions:
  *
- * 1. Fetch the Postgres 18 image and build the others, while everything still runs.
+ * 1. Fetch the new Postgres image and build the others, while everything still runs.
  * 2. Stop the API and the worker, so nothing writes any more. The outage starts here.
  * 3. Count the rows of every table and dump the whole server with `pg_dumpall` into
  *    `.db-upgrade/`. When either fails, or the run is interrupted, the API and the worker start
  *    again and nothing changed.
- * 4. Stop Postgres 16 and start Postgres 18. It gets `.volumes/postgres18`; `.volumes/postgres`
- *    is not mounted any more and is never written, renamed or deleted. On a server whose
- *    project network Compose would recreate, every container of the project is removed first
- *    (the network cannot go while one runs on it); step 7 creates them again.
+ * 4. Stop the old Postgres and start the new one on {@link DATA_DIR}; the source directory is not
+ *    mounted any more and is never written, renamed or deleted. On a server whose project network
+ *    Compose would recreate, every container of the project is removed first (the network cannot
+ *    go while one runs on it); step 7 creates them again.
  * 5. Restore the dump, count the rows again and compare. Any difference fails the upgrade.
- * 6. Write the marker that lets `deno task compose` start the database from now on.
+ * 6. Write the marker, naming the source version, that lets `deno task compose` start the
+ *    database from now on.
  * 7. Start everything: the `migrate` service applies pending migrations, then the API and the
  *    worker start. The outage ends here.
  *
  * A second run finds the marker, says so and changes nothing. A run that fails after step 3
- * leaves Postgres 18 stopped and the apps down, and `deno task compose up` refused, so a
+ * leaves the new Postgres stopped and the apps down, and `deno task compose up` refused, so a
  * half-restored database is never served.
  *
  * It reads `PROJECT`, `DB_NAME`, `DB_USER`, `ENV` and `CONTAINER_PROVIDER` from
@@ -40,16 +45,18 @@ import { networksToRecreate } from "./compose-checks.ts"
 import { planCompose } from "./compose-plan.ts"
 import { describeEnvFileError, readEnvFile } from "./env-file.ts"
 import {
-  NEW_DATA_DIR,
-  OLD_DATA_DIR,
+  CURRENT_MAJOR,
+  DATA_DIR,
+  dataDir,
   type PostgresDataFacts,
   readPostgresDataFacts,
-  UPGRADE_MARKER,
+  upgradeFinished,
+  upgradeMarker,
 } from "./postgres-data.ts"
 
 const ENV_FILE = `./infra/envs/.env`
 const DUMP_DIR = `./.db-upgrade`
-const DOC = `docs/postgres-18-upgrade.md`
+const DOC = `docs/postgres-upgrade.md`
 /** The closing comment `pg_dumpall` writes; a dump without it was cut short. */
 const DUMP_END = `-- PostgreSQL database cluster dump complete`
 
@@ -124,38 +131,61 @@ export function unexpectedRestoreErrors(
 
 /** What the script finds before it changes anything. */
 export type UpgradeState =
-  /** Postgres older than 18 runs and no Postgres 18 directory exists: the upgrade can run. */
+  /** The source directory's version runs and no current directory exists: the upgrade can run. */
   | `ready`
   /** The marker is there: an earlier run finished. */
   | `upgraded`
-  /** The marker is there but Postgres 16 ran after it was written: the server was rolled back. */
+  /** The marker is there but its source version ran after it was written: a rollback. */
   | `rolled-back`
-  /** Postgres 18 runs and there is no old directory: a server that started on 18. */
+  /** The current version runs and there is no older directory: a server that started on it. */
   | `not-needed`
-  /** A Postgres 18 directory without the marker: an earlier run failed half-way. */
+  /** A current directory without the marker: an earlier run failed half-way. */
   | `incomplete`
   /** The database container does not answer. */
   | `no-database`
+  /** An older version runs, but not the one the newest older directory holds. */
+  | `mismatch`
+
+/** The state, with the versions its messages name. */
+export interface UpgradeCheck {
+  state: UpgradeState
+  /** The version the data comes from: the marker's once an upgrade finished, else the source's. */
+  from: number | undefined
+  /** The running server's major version, `undefined` when it does not answer. */
+  running: number | undefined
+}
 
 /**
  * Decides the state from the disk and from the running server's major version (`undefined` when
  * it does not answer).
  */
-export function upgradeState(facts: PostgresDataFacts, major: number | undefined): UpgradeState {
-  const runs18 = major !== undefined && major >= 18
-  if (facts.upgradeMarked) {
-    if (facts.oldDataChangedSinceUpgrade) return `rolled-back`
-    return major === undefined || runs18 ? `upgraded` : `rolled-back`
+export function upgradeCheck(facts: PostgresDataFacts, running: number | undefined): UpgradeCheck {
+  const finished = upgradeFinished(facts)
+  const from = finished ? facts.markedFrom : facts.source
+  const runsCurrent = running !== undefined && running >= CURRENT_MAJOR
+  const state = (): UpgradeState => {
+    if (finished) {
+      if (facts.markedSourceChanged) return `rolled-back`
+      return running === undefined || runsCurrent ? `upgraded` : `rolled-back`
+    }
+    if (facts.dataExists) {
+      return runsCurrent && facts.source === undefined ? `not-needed` : `incomplete`
+    }
+    if (running === undefined) return `no-database`
+    if (runsCurrent) return `not-needed`
+    // The dump must come from the data the source directory holds, not from some other server.
+    return running === facts.source ? `ready` : `mismatch`
   }
-  if (facts.newDataExists) return runs18 && !facts.oldDataExists ? `not-needed` : `incomplete`
-  if (major === undefined) return `no-database`
-  return runs18 ? `not-needed` : `ready`
+  return { state: state(), from, running }
 }
 
-/** The upgrade's steps, replaceable so the order and the failure paths are tested without a server. */
+/**
+ * The upgrade's steps, replaceable so the order and the failure paths are tested without a
+ * server.
+ */
 export interface UpgradeSteps {
-  state(): Promise<UpgradeState>
-  /** Downloads the Postgres 18 image; nothing running changes. */
+  state(): Promise<UpgradeCheck>
+  /** Downloads the new Postgres image; nothing running changes. */
   pull(): Promise<void>
   /** Builds the images; nothing running changes. */
   build(): Promise<void>
@@ -165,12 +195,12 @@ export interface UpgradeSteps {
   countRows(): Promise<RowCounts>
   /** Dumps the running server to a file. Throws when the dump fails or is cut short. */
   dump(): Promise<void>
-  /** Stops Postgres 16 and starts Postgres 18 on its own, empty directory. */
-  startPostgres18(): Promise<void>
+  /** Stops the old Postgres and starts the current one on its own, empty directory. */
+  startNewPostgres(): Promise<void>
   /** Restores the dump. Throws on any error that means lost data. */
   restore(): Promise<void>
-  /** Writes the marker into the Postgres 18 directory. */
-  mark(): Promise<void>
+  /** Writes the marker naming the source version into the current directory. */
+  mark(from: number): Promise<void>
   /** Stops the database after a failed restore, so nothing serves it. */
   stopDatabase(): Promise<void>
   /** `compose up -d`: migrations, then the API, the worker and the rest. */
@@ -191,26 +221,40 @@ export interface UpgradeReport {
   /** False when there was nothing to do. */
   changed: boolean
   state: UpgradeState
+  /** The version the data came from, when one is known. */
+  from?: number
   /** Milliseconds between stopping the apps and `compose up -d` returning. */
   downtimeMs?: number
   tables?: number
   rows?: number
 }
 
-const REFUSALS: Record<`incomplete` | `no-database` | `rolled-back`, string> = {
-  incomplete:
-    `${NEW_DATA_DIR} exists but an upgrade never finished in it, so it may hold part of the data. ` +
-    `Nothing was changed. Roll back or start over as ${DOC} says ("When it fails").`,
-  "rolled-back":
-    `${NEW_DATA_DIR} holds a finished upgrade, but Postgres 16 ran again afterwards: this server ` +
-    `was rolled back, and that directory misses everything written since. Nothing was changed. ` +
-    `Move it away as ${DOC} says ("Rolling back"), then run this again.`,
-  "no-database":
-    `The database container does not answer, so there is nothing to dump. Nothing was changed. ` +
-    `Start Postgres 16 as ${DOC} says ("When it fails"), then run this again.`,
+/** Why a state other than `ready` must not run the upgrade. */
+function refusal({ state, from, running }: UpgradeCheck): string {
+  const old = from === undefined ? `the old Postgres` : `Postgres ${from}`
+  switch (state) {
+    case `incomplete`:
+      return `${DATA_DIR} exists but an upgrade never finished in it, so it may hold part of the ` +
+        `data. Nothing was changed. Roll back or start over as ${DOC} says ("When it fails").`
+    case `rolled-back`:
+      return `${DATA_DIR} holds a finished upgrade, but ${old} may have run again afterwards: ` +
+        `if this server was rolled back, that directory misses everything written since. ` +
+        `Nothing was changed. Move it away as ${DOC} says ("Rolling back"), then run this again.`
+    case `no-database`:
+      return `The database container does not answer, so there is nothing to dump. Nothing was ` +
+        `changed. Start ${old} as ${DOC} says ("When it fails"), then run this again.`
+    default: {
+      const disk = from === undefined
+        ? `no older data directory is on this disk`
+        : `the newest older data directory, ${dataDir(from)}, holds Postgres ${from}`
+      return `The database answers as Postgres ${running}, but ${disk}, so a dump would not ` +
+        `be this server's data. Nothing was changed. Start the database on that directory as ` +
+        `${DOC} says ("When it fails"), then run this again.`
+    }
+  }
 }
 
-const INTERRUPTED = `Interrupted before Postgres 16 was stopped.`
+const INTERRUPTED = `Interrupted before the old Postgres was stopped.`
 
 const describe = (cause: unknown) => cause instanceof Error ? cause.message : String(cause)
 
@@ -229,22 +273,25 @@ export function unfailing<T extends unknown[]>(print: (...args: T) => void): (..
 }
 
 /**
- * Runs the upgrade. Resolves with `changed: false` when the server is already on Postgres 18.
+ * Runs the upgrade. Resolves with `changed: false` when the server is already on the current
+ * Postgres.
  *
  * An interruption counts until the dump is whole: the run stops there and the apps start again.
- * Once Postgres 16 is being stopped the run goes on to its end, because every later stopping
+ * Once the old Postgres is being stopped the run goes on to its end, because every later stopping
  * point leaves the server without a database to serve.
  *
  * @throws {UpgradeFailedError} When a state refuses the upgrade or the image cannot be fetched
  *   or built (nothing has run), when the count or the dump fails or the run is interrupted (the
- *   apps run again, nothing else changed), or when a later step fails (Postgres 18 and the apps
- *   are stopped, the old directory is untouched).
+ *   apps run again, nothing else changed), or when a later step fails (the new Postgres and the
+ *   apps are stopped, the old directory is untouched).
  */
 export async function runUpgrade(given: UpgradeSteps): Promise<UpgradeReport> {
   const steps: UpgradeSteps = { ...given, log: unfailing(given.log) }
-  const state = await steps.state()
-  if (state === `upgraded` || state === `not-needed`) return { changed: false, state }
-  if (state !== `ready`) throw new UpgradeFailedError(REFUSALS[state])
+  const check = await steps.state()
+  const { state, from } = check
+  if (state === `upgraded` || state === `not-needed`) return { changed: false, state, from }
+  if (state !== `ready` || from === undefined) throw new UpgradeFailedError(refusal(check))
+  const source = dataDir(from)
   const stopIfInterrupted = () => {
     if (steps.interrupted()) throw new Error(INTERRUPTED)
   }
@@ -256,7 +303,7 @@ export async function runUpgrade(given: UpgradeSteps): Promise<UpgradeReport> {
 
   try {
     // Before anything stops: a slow or failing download must not happen during the outage.
-    steps.log(`Fetching the Postgres 18 image...`)
+    steps.log(`Fetching the Postgres ${CURRENT_MAJOR} image...`)
     await steps.pull()
     stopIfInterrupted()
     steps.log(`Building the images...`)
@@ -264,7 +311,7 @@ export async function runUpgrade(given: UpgradeSteps): Promise<UpgradeReport> {
     stopIfInterrupted()
   } catch (cause) {
     throw new UpgradeFailedError(
-      `${reason(cause)}\nNothing was changed: Postgres 16, the API and the worker still run.`,
+      `${reason(cause)}\nNothing was changed: Postgres ${from}, the API and the worker still run.`,
     )
   }
 
@@ -274,7 +321,7 @@ export async function runUpgrade(given: UpgradeSteps): Promise<UpgradeReport> {
   try {
     await steps.stopApps()
     stopIfInterrupted()
-    steps.log(`Counting rows and dumping Postgres 16...`)
+    steps.log(`Counting rows and dumping Postgres ${from}...`)
     before = await steps.countRows()
     stopIfInterrupted()
     await steps.dump()
@@ -288,14 +335,16 @@ export async function runUpgrade(given: UpgradeSteps): Promise<UpgradeReport> {
         `Start them as ${DOC} says ("When it fails").`
     }
     throw new UpgradeFailedError(
-      `${reason(cause)}\nNothing was changed: Postgres 16 still runs on ${OLD_DATA_DIR}, and ` +
+      `${reason(cause)}\nNothing was changed: Postgres ${from} still runs on ${source}, and ` +
         apps,
     )
   }
 
   try {
-    steps.log(`Starting Postgres 18 on ${NEW_DATA_DIR}. From here on the run cannot be stopped.`)
-    await steps.startPostgres18()
+    steps.log(
+      `Starting Postgres ${CURRENT_MAJOR} on ${DATA_DIR}. From here on the run cannot be stopped.`,
+    )
+    await steps.startNewPostgres()
     steps.log(`Restoring the dump...`)
     await steps.restore()
     const differences = compareRowCounts(before, await steps.countRows())
@@ -304,7 +353,7 @@ export async function runUpgrade(given: UpgradeSteps): Promise<UpgradeReport> {
         `The restored database does not match the dumped one:\n${differences.join(`\n`)}`,
       )
     }
-    await steps.mark()
+    await steps.mark(from)
   } catch (cause) {
     try {
       await steps.stopDatabase()
@@ -313,7 +362,7 @@ export async function runUpgrade(given: UpgradeSteps): Promise<UpgradeReport> {
     }
     throw new UpgradeFailedError(
       `${describe(cause)}\nThe upgrade failed. The database, the API and the worker are ` +
-        `stopped, and ${OLD_DATA_DIR} is untouched. Roll back as ${DOC} says ("When it fails").`,
+        `stopped, and ${source} is untouched. Roll back as ${DOC} says ("When it fails").`,
     )
   }
 
@@ -322,14 +371,15 @@ export async function runUpgrade(given: UpgradeSteps): Promise<UpgradeReport> {
     await steps.startEverything()
   } catch (cause) {
     throw new UpgradeFailedError(
-      `${describe(cause)}\nThe data is on Postgres 18 and its row counts matched, but the apps ` +
-        `did not start. Fix the cause and run: deno task compose up -d`,
+      `${describe(cause)}\nThe data is on Postgres ${CURRENT_MAJOR} and its row counts ` +
+        `matched, but the apps did not start. Fix the cause and run: deno task compose up -d`,
     )
   }
   const counts = Object.values(before)
   return {
     changed: true,
     state,
+    from,
     downtimeMs: steps.now() - stoppedAt,
     tables: counts.length,
     rows: counts.reduce((sum, count) => sum + count, 0),
@@ -354,7 +404,10 @@ export interface UpgradeHost {
   show(args: string[]): Promise<number>
   /** Runs the engine and returns what it printed. `stdinPath` names a file to feed it. */
   capture(args: string[], stdinPath?: string): Promise<Output>
-  /** Runs the engine with its output written to a new file of that mode; resolves with the exit code. */
+  /**
+   * Runs the engine with its output written to a new file of that mode; resolves with the exit
+   * code.
+   */
   toFile(args: string[], path: string, mode: number): Promise<number>
   /** The size of a file and its last `bytes` bytes as text. */
   tail(path: string, bytes: number): Promise<{ size: number; text: string }>
@@ -436,8 +489,9 @@ export function engineSteps(
     now: host.now,
     log: host.log,
     interrupted: host.interrupted,
-    state: async () => upgradeState(await host.facts(), await majorVersion()),
-    // The database image is built on Postgres 18 (infra/postgres/Dockerfile): building it fetches it.
+    state: async () => upgradeCheck(await host.facts(), await majorVersion()),
+    // The database image is built on the new Postgres (infra/postgres/Dockerfile): building it
+    // fetches it.
     pull: () => compose(`build`, `--pull`, `db`),
     async build() {
       const { buildBase } = plan([`build`])
@@ -479,8 +533,8 @@ export function engineSteps(
       }
       host.log(`Dumped ${(size / 1024 / 1024).toFixed(2)} MB to ${dumpPath}`)
     },
-    async startPostgres18() {
-      // A long timeout: Postgres 16 must finish its shutdown checkpoint, not be killed.
+    async startNewPostgres() {
+      // A long timeout: the old Postgres must finish its shutdown checkpoint, not be killed.
       await compose(`stop`, `--timeout`, `120`, `db`)
       // A network made from an older definition is removed by the `up` below, and that fails
       // while any other container of the project still runs on it ("has active endpoints"): the
@@ -501,7 +555,9 @@ export function engineSteps(
       await compose(`up`, `-d`, `--no-deps`, `db`)
       await waitUntilReady(180_000)
       const major = await majorVersion()
-      if (major !== 18) throw new Error(`${container} runs Postgres ${major}, not 18`)
+      if (major !== CURRENT_MAJOR) {
+        throw new Error(`${container} runs Postgres ${major}, not ${CURRENT_MAJOR}`)
+      }
     },
     async restore() {
       const result = await host.capture(psql(`postgres`, `-q`), dumpPath)
@@ -511,10 +567,10 @@ export function engineSteps(
       const errors = unexpectedRestoreErrors(result.stderr, dbUser, dbName)
       if (errors.length > 0) throw new Error(`The restore reported errors:\n${errors.join(`\n`)}`)
     },
-    async mark() {
+    async mark(from) {
       // Inside the container the new directory is /var/lib/postgresql, and its user may write it.
-      const line = `Restored from ${OLD_DATA_DIR} on ${new Date(host.now()).toISOString()}`
-      const write = `printf '%s\\n' "$1" > /var/lib/postgresql/${UPGRADE_MARKER}`
+      const line = `Restored from ${dataDir(from)} on ${new Date(host.now()).toISOString()}`
+      const write = `printf '%s\\n' "$1" > /var/lib/postgresql/${upgradeMarker(from)}`
       const result = await host.capture([`exec`, container, `sh`, `-c`, write, `sh`, line])
       if (result.code !== 0) throw new Error(`Could not write the marker: ${result.stderr.trim()}`)
     },
@@ -602,7 +658,7 @@ function realHost(engine: string): UpgradeHost & { interrupt(): void } {
 
 async function main(): Promise<void> {
   const stamp = new Date().toISOString().replace(/[:.]/g, `_`)
-  const dumpPath = `${DUMP_DIR}/postgres-16-${stamp}.sql`
+  const dumpPath = `${DUMP_DIR}/before-postgres-${CURRENT_MAJOR}-${stamp}.sql`
   const signals = [`SIGINT`, `SIGTERM`, `SIGHUP`] as const
   let onSignal = () => {}
   const say = unfailing(log)
@@ -619,7 +675,7 @@ async function main(): Promise<void> {
         const first = !host.interrupted()
         host.interrupt()
         if (!first) return
-        say(`Interrupted. Before Postgres 16 stops, the run stops and the apps start again;`)
+        say(`Interrupted. Before the old Postgres stops, the run stops and the apps start again;`)
         say(`after that it goes on to its end. Please wait.`)
       }
       steps = engineSteps(values, dumpPath, host)
@@ -630,17 +686,19 @@ async function main(): Promise<void> {
     if (!report.changed) {
       unfailing(success)(
         report.state === `upgraded`
-          ? `Already upgraded: ${NEW_DATA_DIR}/${UPGRADE_MARKER} is there. Nothing was changed.`
-          : `This server already runs Postgres 18 and has no ${OLD_DATA_DIR}. Nothing was changed.`,
+          ? `Already upgraded: ${DATA_DIR}/${upgradeMarker(report.from!)} is there. ` +
+            `Nothing was changed.`
+          : `This server already runs Postgres ${CURRENT_MAJOR} and has no older data ` +
+            `directory. Nothing was changed.`,
       )
       return
     }
     unfailing(success)(
-      `Upgraded to Postgres 18: ${report.rows} rows in ${report.tables} tables match. ` +
-        `The apps were down for ${(report.downtimeMs! / 1000).toFixed(1)} s.`,
+      `Upgraded to Postgres ${CURRENT_MAJOR}: ${report.rows} rows in ${report.tables} tables ` +
+        `match. The apps were down for ${(report.downtimeMs! / 1000).toFixed(1)} s.`,
     )
-    say(`${OLD_DATA_DIR} and ${dumpPath} are kept. Remove them by hand once you trust the new`)
-    say(`database: ${DOC} ("Afterwards").`)
+    say(`${dataDir(report.from!)} and ${dumpPath} are kept. Remove them by hand once you trust`)
+    say(`the new database: ${DOC} ("Afterwards").`)
   } catch (err) {
     unfailing(error)(err instanceof UpgradeFailedError ? err.message : describe(err))
     Deno.exit(1)

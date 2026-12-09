@@ -64,10 +64,10 @@ function host(
     readEnv: () => Promise.resolve(ENV),
     facts: () =>
       Promise.resolve({
-        oldDataExists: false,
-        newDataExists: false,
-        upgradeMarked: false,
-        oldDataChangedSinceUpgrade: false,
+        source: undefined,
+        dataExists: false,
+        markedFrom: undefined,
+        markedSourceChanged: false,
         ...facts,
       }),
     exists: (path) =>
@@ -108,14 +108,14 @@ function host(
   };
 }
 
-Deno.test("deno task compose up beside unmoved Postgres 16 data exits 1 and runs nothing", async () => {
-  const h = host({ oldDataExists: true })
+Deno.test("deno task compose up beside unmoved Postgres 18 data exits 1 and runs nothing", async () => {
+  const h = host({ source: 18 })
   expect(await runCompose(["up", "-d", "--build"], h)).toBe(1)
   expect(h.ran).toEqual([])
-  expect(h.errors.join("\n")).toContain("deno task db:upgrade-18")
+  expect(h.errors.join("\n")).toContain("deno task db:upgrade (")
 })
 
-Deno.test("deno task compose up on a machine with no Postgres 16 data builds the base image, then runs", async () => {
+Deno.test("deno task compose up on a machine with no older Postgres data builds the base image, then runs", async () => {
   const h = host({})
   expect(await runCompose(["up", "-d", "--build"], h)).toBe(0)
   expect(h.ran).toEqual(["proxy network", "build deno-base", "up -d --build"])

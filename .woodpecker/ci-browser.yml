@@ -294,7 +294,7 @@ steps:
 services:
   # Copies of ci.yml's services; the reasons for the Postgres settings are there.
   postgres:
-    image: postgres:18.6-alpine
+    image: postgres:19.0-alpine
     environment:
       POSTGRES_USER: tester
       POSTGRES_PASSWORD: ci-throwaway
