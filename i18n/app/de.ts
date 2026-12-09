@@ -1504,9 +1504,10 @@ export default {
   "ProfileNotifications.emptyTitle": "Noch keine Geräte",
   "ProfileNotifications.emptyText":
     "Füge diesen Browser hinzu, um hier Benachrichtigungen zu bekommen.",
-  "ProfileNotifications.device": "Gerät {id}",
+  "ProfileNotifications.unknownDevice": "Unbekanntes Gerät",
+  "ProfileNotifications.thisDevice": "Dieses Gerät",
   "ProfileNotifications.added": "Hinzugefügt am {date}",
-  "ProfileNotifications.remove": "Entfernen<hidden>: Gerät {id}</hidden>",
+  "ProfileNotifications.remove": "Entfernen<hidden>: {device}, hinzugefügt am {date}</hidden>",
   "ProfileNotifications.working": "Einen Moment …",
   "ProfileNotifications.add": "Dieses Gerät hinzufügen",
   "ProfilePicture.network":

@@ -968,6 +968,7 @@ describe("AuthScreen", () => {
 const device = {
   id: 1,
   deviceId: "device-0123456789",
+  deviceName: "Firefox on Linux",
   createdAt: new Date("2026-01-02T03:04:05Z"),
 } as unknown as UserPushTokenPublic
 
@@ -1555,17 +1556,90 @@ describe("ProfileScreen", () => {
     expect(focused()).toBe("BODY")
   })
 
-  it("labels two devices added in the same minute differently", async () => {
-    // Version 7 ids made close together start with the same time, so the label is their end.
-    const first = { ...device, id: 1, deviceId: "0199d1c2-5a10-7b3c-8f21-6d0e4a9b1c35" }
-    const second = { ...device, id: 2, deviceId: "0199d1c2-5a11-7e4d-9a32-0c7f5b8e2d46" }
-    await mount(
-      <ProfileScreen {...profileDefaults} section="notifications" pushDevices={[first, second]} />,
-    )
+  describe("the push devices", () => {
+    const phone = { ...device, id: 2, deviceId: "device-phone", deviceName: "Safari on iPhone" }
+    const props = {
+      ...profileDefaults,
+      section: "notifications",
+      pushDevices: [device, phone],
+      onRegisterPush: () => {},
+    } as const
+    const row = (id: string) => find(`[data-e2e=push-device-${id}]`)
+    const marked = () =>
+      [...document.querySelectorAll("[data-e2e=push-this-device]")].map((badge) =>
+        badge.closest("[data-e2e^=push-device-]")?.getAttribute("data-e2e")
+      )
+    const offersAdd = () => document.querySelector("[data-e2e=push-register]") !== null
 
-    const text = (id: string) => find(`[data-e2e=push-device-${id}]`).textContent
-    expect(text(first.deviceId)).toContain("Device 4a9b1c35")
-    expect(text(second.deviceId)).toContain("Device 5b8e2d46")
+    it("names each device after its browser, and its Remove after the name and date", async () => {
+      await mount(<ProfileScreen {...props} />)
+
+      expect(row(device.deviceId).textContent).toContain("Firefox on Linux")
+      expect(row(phone.deviceId).textContent).toContain("Safari on iPhone")
+      expect(row(device.deviceId).textContent).toContain("Added")
+      expect(row(device.deviceId).textContent).not.toContain("0123456789")
+      const remove = find(`[data-e2e=push-remove-${phone.deviceId}]`).textContent
+      expect(remove).toMatch(/^Remove Safari on iPhone, added /)
+    })
+
+    it("names a device without a name Unknown device", async () => {
+      await mount(<ProfileScreen {...props} pushDevices={[{ ...device, deviceName: "" }]} />)
+
+      expect(row(device.deviceId).textContent).toContain("Unknown device")
+      expect(find(`[data-e2e=push-remove-${device.deviceId}]`).textContent)
+        .toMatch(/^Remove Unknown device, added /)
+    })
+
+    it("marks no device and offers Add this device when this browser has no device id", async () => {
+      await mount(<ProfileScreen {...props} currentPushDevice={null} pushSubscribed />)
+
+      expect(marked()).toEqual([])
+      expect(offersAdd()).toBe(true)
+    })
+
+    it("marks no device and offers Add this device when this browser's id is not listed", async () => {
+      await mount(<ProfileScreen {...props} currentPushDevice="device-gone" pushSubscribed />)
+
+      expect(marked()).toEqual([])
+      expect(offersAdd()).toBe(true)
+    })
+
+    it("marks this browser's device and hides Add this device while it is subscribed", async () => {
+      await mount(
+        <ProfileScreen {...props} currentPushDevice={phone.deviceId} pushSubscribed />,
+      )
+
+      expect(marked()).toEqual([`push-device-${phone.deviceId}`])
+      expect(row(phone.deviceId).textContent).toContain("This device")
+      expect(offersAdd()).toBe(false)
+    })
+
+    it("marks this browser's device but offers Add this device when it lost its subscription", async () => {
+      await mount(
+        <ProfileScreen {...props} currentPushDevice={phone.deviceId} pushSubscribed={false} />,
+      )
+
+      expect(marked()).toEqual([`push-device-${phone.deviceId}`])
+      expect(offersAdd()).toBe(true)
+    })
+
+    it("offers Add this device again once this browser's device is removed", async () => {
+      await mount(
+        <ProfileScreen {...props} currentPushDevice={phone.deviceId} pushSubscribed />,
+      )
+      expect(offersAdd()).toBe(false)
+
+      await rerender(
+        <ProfileScreen
+          {...props}
+          pushDevices={[]}
+          currentPushDevice={phone.deviceId}
+          pushSubscribed
+        />,
+      )
+      expect(document.body.textContent).toContain("No devices yet")
+      expect(offersAdd()).toBe(true)
+    })
   })
 
   it("offers Add this device in an empty list, and removes a device with its id", async () => {

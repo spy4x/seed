@@ -130,6 +130,28 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
     expect(counts.activeSessions).toBe(
       data.users.reduce((sum, user) => sum + user.sessions.length, 0),
     )
+    // Claire Hartley gets push notifications on each browser she is signed in on, named after
+    // it, at an address nobody can reach; nobody else has a push device.
+    const pushDevices = await sql<{ name: string; endpoint: string; ownSession: boolean }[]>`
+      SELECT p.device_name AS name, p.endpoint,
+        s.user_id IS NOT NULL AND s.user_id = p.user_id AS "ownSession"
+      FROM user_push_tokens p
+      LEFT JOIN auth_sessions s ON s.id = p.session_id AND s.device_name = p.device_name
+      ORDER BY p.device_name
+    `
+    expect(pushDevices.map(({ name, ownSession }) => ({ name, ownSession }))).toEqual([
+      { name: `Firefox on Windows`, ownSession: true },
+      { name: `Safari on iPhone`, ownSession: true },
+    ])
+    expect(
+      pushDevices.every(({ endpoint }) => endpoint.startsWith(`https://push.example.invalid/`)),
+    )
+      .toBe(true)
+    const [{ claire }] = await sql<{ claire: number }[]>`
+      SELECT COUNT(*)::int AS claire FROM user_push_tokens p JOIN users u ON u.id = p.user_id
+      WHERE u.first_name = 'Claire' AND u.last_name = 'Hartley'
+    `
+    expect(claire).toBe(2)
     // Every fake passkey is a device-bound key of method `passkey` with its row, linked in the
     // audit trail.
     expect(counts.passkeys).toBe(FAKE_PASSKEYS)

@@ -42,7 +42,7 @@ export default {
   "AdminApiTokens.revoking": "Révocation…",
   "AdminApiTokens.removeDeviceTitle": "Retirer cet appareil",
   "AdminApiTokens.removeDeviceText":
-    "L’appareil <device>{device}</device> ne recevra plus de notifications push. Son propriétaire peut les réactiver depuis cet appareil.",
+    "<device>{device}</device> ne recevra plus de notifications push. Son propriétaire peut les réactiver depuis cet appareil.",
   "AdminApiTokens.remove": "Retirer",
   "AdminApiTokens.removing": "Retrait…",
   "AdminApiTokens.readWrite": "Lecture et écriture",
@@ -2075,9 +2075,8 @@ export default {
     "other": "{count} appareils",
   },
   "AdminPersonTabs.noDevices": "Aucun appareil ne reçoit de notifications push.",
-  "AdminPersonTabs.device": "Appareil <device>{device}</device>",
   "AdminPersonTabs.deviceDates": "Ajouté <added></added>, renouvelé <renewed></renewed>",
-  "AdminPersonTabs.removeDevice": "Retirer l’appareil {device}",
+  "AdminPersonTabs.removeDevice": "Retirer {device}",
   "AdminPersonTabs.loadingNotifications": "Chargement des notifications",
   "AdminPersonTabs.noNotifications": "Aucune notification.",
   "AdminPersonTabs.notificationCount": {

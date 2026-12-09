@@ -2,7 +2,7 @@ import type { Catalog } from "@spy4x/platform/universal/i18n"
 
 export default {
   "AdminApiTokens.tokenRevoked": "تم إلغاء «{token}».",
-  "AdminApiTokens.deviceRemoved": "تمت إزالة الجهاز «{device}».",
+  "AdminApiTokens.deviceRemoved": "تمت إزالة «{device}».",
   "AdminApiTokens.title": "رموز API المميزة",
   "AdminApiTokens.subtitle": "كل رموز API المميزة: لمن كل رمز، ومتى استُخدم آخر مرة.",
   "AdminApiTokens.state": "الحالة",
@@ -44,7 +44,7 @@ export default {
   "AdminApiTokens.revoking": "جارٍ الإلغاء…",
   "AdminApiTokens.removeDeviceTitle": "إزالة هذا الجهاز",
   "AdminApiTokens.removeDeviceText":
-    "لن تصل الإشعارات الفورية بعد الآن إلى الجهاز <device>{device}</device>. ويستطيع صاحبه تشغيلها من جديد من ذلك الجهاز.",
+    "لن تصل الإشعارات الفورية بعد الآن إلى <device>{device}</device>. ويستطيع صاحبه تشغيلها من جديد من ذلك الجهاز.",
   "AdminApiTokens.remove": "إزالة",
   "AdminApiTokens.removing": "جارٍ الإزالة…",
   "AdminApiTokens.readWrite": "قراءة وكتابة",
@@ -2224,9 +2224,8 @@ export default {
     "other": "{count} جهاز",
   },
   "AdminPersonTabs.noDevices": "لا يتلقى أي جهاز إشعارات فورية.",
-  "AdminPersonTabs.device": "الجهاز <device>{device}</device>",
   "AdminPersonTabs.deviceDates": "أُضيف <added></added>، وجُدّد <renewed></renewed>",
-  "AdminPersonTabs.removeDevice": "إزالة الجهاز {device}",
+  "AdminPersonTabs.removeDevice": "إزالة {device}",
   "AdminPersonTabs.loadingNotifications": "جارٍ تحميل الإشعارات",
   "AdminPersonTabs.noNotifications": "لا إشعارات.",
   "AdminPersonTabs.notificationCount": {

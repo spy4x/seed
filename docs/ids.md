@@ -30,8 +30,8 @@ age. A version 4 id is random and scatters over the index.
 | Test fixtures         | Throwaway schemas and e-mail addresses                                         |
 
 A name cut from an id takes its end, `uuidV7().slice(-8)`. Its start is the clock and repeats for
-about a minute. For the same reason, the profile page labels a device by the last eight characters
-of its id.
+about a minute. A push device is not labelled by its id at all: the profile and the admin app name
+it after the browser of the session that added it ("Firefox on Linux").
 
 ## Who makes the id
 

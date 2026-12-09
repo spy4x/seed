@@ -110,14 +110,14 @@ it("removes the confirmed device and reads the person's devices again", async ()
   const { request, calls } = fakeRequest()
   const toasts = createToastStore()
   const state = createApiTokensState(request, toasts)
-  state.ask({ kind: "remove-device", userId: 42, deviceId: 5, label: "phone123" })
+  state.ask({ kind: "remove-device", userId: 42, deviceId: 5, label: "Safari on iPhone" })
   await state.confirmAction()
 
   expect(calls).toEqual([
     `POST /api/admin/users/42/devices/5/remove`,
     `GET /api/admin/users/42/devices`,
   ])
-  expect(toasts.list.value.map((toast) => toast.body)).toEqual([`Device phone123 removed.`])
+  expect(toasts.list.value.map((toast) => toast.body)).toEqual([`Safari on iPhone removed.`])
 })
 
 it("sends one request however often the confirm is pressed, and cannot be closed meanwhile", async () => {

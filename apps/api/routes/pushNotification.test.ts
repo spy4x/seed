@@ -34,6 +34,7 @@ function buildApp(auth: APIContext["Variables"]["auth"] = buildAuthData()) {
           id: 1,
           userId: data.actor.userId,
           deviceId: data.deviceId,
+          deviceName: "Firefox on Linux",
           createdAt: now,
           updatedAt: now,
         },

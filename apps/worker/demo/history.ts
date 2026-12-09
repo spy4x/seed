@@ -26,7 +26,7 @@ import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.t
 import type { NotesSetup } from "@server/notes/setup.ts"
 import { createListCrypto, type SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import { operatorIdentifier } from "../../api/services/admin.ts"
-import { DAY, type FakeDemoData, type FakeUser, HOUR } from "./fake-data.ts"
+import { DAY, type FakeDemoData, type FakeUser, HOUR, VIDEO_PERSON_INDEX } from "./fake-data.ts"
 
 /**
  * The history the demo's seed writes after its accounts and groups exist (docs/demo.md): when each
@@ -341,6 +341,35 @@ export async function writePeople(
   if (factors.length > 0) await sql`INSERT INTO user_totp ${sql(factors)}`
   if (sessions.length > 0) await sql`INSERT INTO auth_sessions ${sql(sessions)}`
   await insertAudits(sql, audits)
+  await writeVideoPersonPush(sql, ids[VIDEO_PERSON_INDEX])
+}
+
+/**
+ * The video person gets push notifications on each browser she is signed in on, named after it as
+ * her profile shows it. The addresses are under `.invalid`, which no push service holds, so a push
+ * to her fails to send and is logged; nobody is reached.
+ */
+async function writeVideoPersonPush(sql: postgres.Sql, userId: number): Promise<void> {
+  const sessions = await sql<{ id: number; deviceName: string; createdAt: Date }[]>`
+    SELECT id, device_name, created_at FROM auth_sessions
+    WHERE user_id = ${userId} AND status = ${SessionStatus.Active}
+  `
+  const devices = sessions.map((session) => {
+    const deviceId = uuidV7()
+    return {
+      userId,
+      deviceId,
+      deviceName: session.deviceName,
+      endpoint: `https://push.example.invalid/${deviceId}`,
+      // Not keys at all: nobody can encrypt a message to them.
+      auth: `demo-auth`,
+      p256dh: `demo-p256dh`,
+      sessionId: session.id,
+      createdAt: session.createdAt,
+      updatedAt: session.createdAt,
+    }
+  })
+  if (devices.length > 0) await sql`INSERT INTO user_push_tokens ${sql(devices)}`
 }
 
 /**

@@ -2,7 +2,7 @@ import type { Catalog } from "@spy4x/platform/universal/i18n"
 
 export default {
   "AdminApiTokens.tokenRevoked": "Токен {token} отозван.",
-  "AdminApiTokens.deviceRemoved": "Устройство {device} удалено.",
+  "AdminApiTokens.deviceRemoved": "Устройство удалено: {device}.",
   "AdminApiTokens.title": "API-токены",
   "AdminApiTokens.subtitle": "Все API-токены: чьи они и когда ими пользовались в последний раз.",
   "AdminApiTokens.state": "Состояние",
@@ -42,7 +42,7 @@ export default {
   "AdminApiTokens.revoking": "Отзываем…",
   "AdminApiTokens.removeDeviceTitle": "Удалить устройство",
   "AdminApiTokens.removeDeviceText":
-    "На устройство <device>{device}</device> перестанут приходить push-уведомления. Владелец может снова включить их на этом устройстве.",
+    "На <device>{device}</device> перестанут приходить push-уведомления. Владелец может снова включить их на этом устройстве.",
   "AdminApiTokens.remove": "Удалить",
   "AdminApiTokens.removing": "Удаляем…",
   "AdminApiTokens.readWrite": "Чтение и запись",
@@ -2119,9 +2119,8 @@ export default {
     "other": "{count} устройства",
   },
   "AdminPersonTabs.noDevices": "Push-уведомления не приходят ни на одно устройство.",
-  "AdminPersonTabs.device": "Устройство <device>{device}</device>",
   "AdminPersonTabs.deviceDates": "Добавлено <added></added>, обновлено <renewed></renewed>",
-  "AdminPersonTabs.removeDevice": "Удалить устройство {device}",
+  "AdminPersonTabs.removeDevice": "Удалить {device}",
   "AdminPersonTabs.loadingNotifications": "Загружаем уведомления",
   "AdminPersonTabs.noNotifications": "Уведомлений нет.",
   "AdminPersonTabs.notificationCount": {

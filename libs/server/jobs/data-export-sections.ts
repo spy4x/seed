@@ -130,9 +130,9 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
   {
     // The push endpoint and its keys are left out: they let anyone holding them reach the device.
     name: `push_devices`,
-    columns: [`deviceId`, `createdAt`, `removedAt`],
+    columns: [`deviceId`, `deviceName`, `createdAt`, `removedAt`],
     rows: (sql, userId) =>
-      sql`SELECT device_id, created_at, deleted_at AS removed_at
+      sql`SELECT device_id, device_name, created_at, deleted_at AS removed_at
       FROM user_push_tokens WHERE user_id = ${userId}
       ORDER BY id`,
   },

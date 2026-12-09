@@ -2,7 +2,7 @@ import type { Catalog } from "@spy4x/platform/universal/i18n"
 
 export default {
   "AdminApiTokens.tokenRevoked": "{token} revoked.",
-  "AdminApiTokens.deviceRemoved": "Device {device} removed.",
+  "AdminApiTokens.deviceRemoved": "{device} removed.",
   "AdminApiTokens.title": "API tokens",
   "AdminApiTokens.subtitle": "Every API token, who owns it and when it was last used.",
   "AdminApiTokens.state": "State",
@@ -40,7 +40,7 @@ export default {
   "AdminApiTokens.revoking": "Revoking…",
   "AdminApiTokens.removeDeviceTitle": "Remove this device",
   "AdminApiTokens.removeDeviceText":
-    "Device <device>{device}</device> stops getting push notifications. Its owner can turn them back on from that device.",
+    "<device>{device}</device> stops getting push notifications. Its owner can turn them back on from that device.",
   "AdminApiTokens.remove": "Remove",
   "AdminApiTokens.removing": "Removing…",
   "AdminApiTokens.readWrite": "Read and write",
@@ -1925,9 +1925,8 @@ export default {
     "other": "{count} devices",
   },
   "AdminPersonTabs.noDevices": "No devices get push notifications.",
-  "AdminPersonTabs.device": "Device <device>{device}</device>",
   "AdminPersonTabs.deviceDates": "Added <added></added>, renewed <renewed></renewed>",
-  "AdminPersonTabs.removeDevice": "Remove device {device}",
+  "AdminPersonTabs.removeDevice": "Remove {device}",
   "AdminPersonTabs.loadingNotifications": "Loading notifications",
   "AdminPersonTabs.noNotifications": "No notifications.",
   "AdminPersonTabs.notificationCount": {

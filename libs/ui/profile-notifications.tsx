@@ -1,5 +1,6 @@
 import type { JSX } from "preact"
 import { IconBell } from "@spy4x/preact-icons"
+import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
@@ -15,6 +16,13 @@ import { useAppText } from "./i18n.ts"
 /** What {@link PushDevicesSection} takes. */
 export interface PushDevicesSectionProps {
   devices: readonly UserPushTokenPublic[]
+  /** The device id this browser registered under: its row shows "This device". */
+  currentDevice?: string | null
+  /**
+   * This browser holds a push subscription. With it, and its device listed, there is nothing to
+   * add, so "Add this device" is hidden.
+   */
+  subscribed?: boolean
   /** Why adding or removing a device failed, above the list. */
   error: string | null
   /** An add or a remove is in flight. */
@@ -32,10 +40,13 @@ export interface PushDevicesSectionProps {
  * "Remove" (one click, since turning notifications on there adds it back), and "Add this device".
  */
 export function PushDevicesSection(
-  { devices, error, pending, onRegister, onRemove }: PushDevicesSectionProps,
+  { devices, currentDevice, subscribed, error, pending, onRegister, onRemove }:
+    PushDevicesSectionProps,
 ): JSX.Element {
   const format = useFormat()
   const t = useAppText()
+  const added = subscribed && devices.some((device) => device.deviceId === currentDevice)
+  const onAdd = added ? undefined : onRegister
   return (
     <div class="flex flex-col gap-4" data-e2e="push-devices">
       <ErrorState message={error} />
@@ -55,39 +66,55 @@ export function PushDevicesSection(
         : (
           <>
             <SettingList>
-              {devices.map((device) => (
-                <SettingRow
-                  key={device.id}
-                  dataE2E={`push-device-${device.deviceId}`}
-                  label={t.t(`ProfileNotifications.device`, { id: device.deviceId.slice(-8) })}
-                  value={t.t(`ProfileNotifications.added`, {
-                    date: format.dateTime(device.createdAt),
-                  })}
-                  action={
-                    <ScreenForm pending={pending} onSubmit={() => onRemove(device.deviceId)}>
-                      <Button
-                        type="submit"
-                        variant="ghost"
-                        size="sm"
-                        class={TOUCH_TARGET}
-                        data-e2e={`push-remove-${device.deviceId}`}
-                        disabled={pending}
+              {devices.map((device) => {
+                const name = device.deviceName || t.t(`ProfileNotifications.unknownDevice`)
+                const date = format.dateTime(device.createdAt)
+                return (
+                  <SettingRow
+                    key={device.id}
+                    dataE2E={`push-device-${device.deviceId}`}
+                    label={name}
+                    value={
+                      <span class="flex flex-col items-start gap-1">
+                        {device.deviceId === currentDevice && (
+                          <span data-e2e="push-this-device">
+                            <Badge
+                              text={t.t(`ProfileNotifications.thisDevice`)}
+                              tone="success"
+                              variant="outline"
+                            />
+                          </span>
+                        )}
+                        <span>{t.t(`ProfileNotifications.added`, { date })}</span>
+                      </span>
+                    }
+                    action={
+                      <ScreenForm
+                        pending={pending}
+                        onSubmit={() => onRemove(device.deviceId)}
                       >
-                        <Rich
-                          parts={t.parts(`ProfileNotifications.remove`, {
-                            id: device.deviceId.slice(-8),
-                          })}
-                          tags={{ hidden: (text) => <span class="sr-only">{text}</span> }}
-                        />
-                      </Button>
-                    </ScreenForm>
-                  }
-                />
-              ))}
+                        <Button
+                          type="submit"
+                          variant="ghost"
+                          size="sm"
+                          class={TOUCH_TARGET}
+                          data-e2e={`push-remove-${device.deviceId}`}
+                          disabled={pending}
+                        >
+                          <Rich
+                            parts={t.parts(`ProfileNotifications.remove`, { device: name, date })}
+                            tags={{ hidden: (text) => <span class="sr-only">{text}</span> }}
+                          />
+                        </Button>
+                      </ScreenForm>
+                    }
+                  />
+                )
+              })}
             </SettingList>
-            {onRegister && (
+            {onAdd && (
               <div>
-                <AddDevice onClick={onRegister} busy={pending} />
+                <AddDevice onClick={onAdd} busy={pending} />
               </div>
             )}
           </>

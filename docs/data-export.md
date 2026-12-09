@@ -54,7 +54,7 @@ It holds only what is about the person or made by them, never another person's d
 - their weekly digest setting, while it is on ([weekly-digest.md](weekly-digest.md));
 - their account activity, without the address and browser of an action an operator or the command
   line took on them;
-- their push devices, without the push address and its keys;
+- their push devices by name ("Firefox on Windows"), without the push address and its keys;
 - their linked Telegram account: its user id and when it was linked;
 - the groups they belong to, by name and role, never the other members;
 - the notes and tags they created in groups they still belong to, never the ones others wrote;

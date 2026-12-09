@@ -263,6 +263,24 @@ Deno.test("data export: holds no secret, token, hash or key, nor another person'
   })
 })
 
+Deno.test("data export: names each push device as the profile does", async () => {
+  await withSchema(async (sql) => {
+    const { editor } = await team(sql)
+    await sql`
+      INSERT INTO user_push_tokens (user_id, device_id, device_name, endpoint, auth, p256dh)
+      VALUES (${editor}, 'device-1', 'Safari on iPhone', 'https://push.example.invalid/1', 'a', 'k')
+    `
+
+    const files = unzip(await buildDataExport(sql, editor, new Date()))
+    const data = JSON.parse(files[`data.json`]).sections
+
+    expect(data.push_devices.map((row: { deviceName: string }) => row.deviceName))
+      .toEqual([`Safari on iPhone`])
+    expect(files[`push_devices.csv`].split(`\r\n`)[0])
+      .toBe(`﻿deviceId,deviceName,createdAt,removedAt`)
+  })
+})
+
 Deno.test("data export: lists the person's linked Telegram account and when it was linked, not as a sign-in method, and no one else's", async () => {
   await withSchema(async (sql) => {
     const { groupId, editor, owner } = await team(sql)
