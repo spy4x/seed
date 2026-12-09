@@ -13,7 +13,6 @@ import type {
   PublicCatalogResponse,
   PublicCatalogSize,
 } from "@domain/catalog"
-import { catalogPhotoObjectKey } from "@domain/catalog"
 import { STOCK_COUNTS, stockOf } from "./postgres-catalog.ts"
 
 /**
@@ -250,15 +249,16 @@ export async function readPublicPhotoFile(
   file: string,
 ): Promise<{ objectKey: string; contentType: string } | null> {
   if (!VARIANT_FILE.test(file)) return null
-  const objectKey = `${catalogPhotoObjectKey(photoId)}/${file}`
-  const [row] = await sql<{ contentType: string }[]>`
-    SELECT v.content_type
+  // The width sits under its upload's key (`catalog/<id>/<upload>/<file>`, or `catalog/<id>/<file>`
+  // for a photo uploaded before uploads had keys of their own), so it is found by its file name.
+  const [row] = await sql<{ objectKey: string; contentType: string }[]>`
+    SELECT v.object_key, v.content_type
     FROM image_variants v
     JOIN catalog_photos p ON p.id = v.image_id
     JOIN catalog_items i ON i.id = p.item_id AND i.status = 'published'
-    WHERE v.object_key = ${objectKey} AND v.image_id = ${photoId}
+    WHERE v.image_id = ${photoId} AND right(v.object_key, ${file.length + 1}) = ${`/${file}`}
   `
-  return row ? { objectKey, contentType: row.contentType } : null
+  return row ?? null
 }
 
 /** Where a tracking link leads: the published item and the source, by the link's code. */
