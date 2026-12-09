@@ -117,8 +117,10 @@ Then:
 
 - Compose runs no SPA container. The SPA's image is still built on a deploy.
 - The API keeps its route on `DOMAIN`, for the webhooks and the file store's links.
-- The API answers 404 to sign-up and every other route under `/api/auth` on every host but
-  `ADMIN_DOMAIN`. Nobody can make an account or sign in there.
+- The API answers 404 to sign-up and every other route under `/api/auth` but sign-out on every
+  host but `ADMIN_DOMAIN`. Nobody can make an account or sign in there.
+- On `DOMAIN`, a session made before the switch counts as signed out: a route that needs a session
+  answers 401, and the website answers as to any visitor. Sign-out still ends that session.
 - The admin app's sign-in works as before. Its first operator comes from
   [`deno task operator:create`](operator-access.md#the-first-operator).
 
