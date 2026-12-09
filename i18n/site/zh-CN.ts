@@ -758,7 +758,7 @@ export default {
   "AdminVideo.label": "Seed 管理后台，一段 {seconds} 秒的视频，{sound}",
   "AdminVideo.stillAlt":
     "观看管理后台视频：用户页面，列出了虚构的用户及其角色、状态和最后在线时间。",
-  "Compare.title": "Seed 与 ShipFast、Supastarter、Makerkit 和 Open SaaS 对比",
+  "Compare.title": "SaaS 启动模板对比：Seed 与另外 5 个模板",
   "Compare.description":
     "一份注明日期的 SaaS 启动模板客观对比：价格、许可证、托管、双重验证、群组、按成员计费、管理后台、离线。附来源链接。",
   "CompareRow.free": "免费使用",
@@ -844,7 +844,9 @@ export default {
   "CompareFaq.paidAnswer":
     "没有。我没有购买它们，所以它们那几行写的是其官方页面公布的内容，而不是我实际运行的结果。如果某个功能它们有但没有列出，就会显示为“否”。",
   "Compare.crumb": "对比",
-  "Compare.heroTitle": "Seed 与其他 SaaS 启动模板的对比",
+  "Compare.heroTitle": "SaaS 启动模板对比：Seed 与另外五个模板",
+  "Compare.postsTitle": "每个模板的替代方案详解",
+  "Compare.postLink": "{product} 替代方案",
   "Compare.heroLead":
     "Seed 是一个免费、MIT 许可的 SaaS 启动模板，面向多人协作的群组类产品，运行在你租用的一台服务器上。下面把它与另外五个 SaaS 启动模板放在一起对比。",
   "Compare.checked": "核对日期",

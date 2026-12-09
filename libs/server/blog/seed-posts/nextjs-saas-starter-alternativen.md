@@ -84,6 +84,9 @@ Quellen: [Next.js SaaS Starter](https://github.com/nextjs/saas-starter),
 Makerkits Preise sind die reduzierten, die Listenpreise liegen bei 349 $ und 649 $. „Nicht geprüft“
 heißt, dass ich es auf den gelesenen Seiten nicht gefunden habe, nicht, dass es fehlt.
 
+Die [vollständige Vergleichstabelle](/de/compare) stellt sechs Starter nebeneinander, darunter
+den Next.js SaaS Starter.
+
 ## Welche Alternative soll ich nehmen?
 
 **Sie wollen bei Next.js bleiben und mehr fertig haben.** Kaufen Sie Makerkit oder Supastarter.

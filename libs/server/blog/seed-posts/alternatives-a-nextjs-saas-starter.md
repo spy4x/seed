@@ -87,6 +87,9 @@ Sources : [Next.js SaaS Starter](https://github.com/nextjs/saas-starter),
 prix catalogue sont 349 $ et 649 $. « Non vérifié » signifie que je ne l'ai pas trouvé sur les
 pages lues, pas qu'il manque.
 
+Le [tableau comparatif complet](/fr/compare) met six starters côte à côte, dont le Next.js SaaS
+Starter.
+
 ## Quelle alternative choisir ?
 
 **Vous voulez rester sur Next.js avec plus de briques prêtes.** Payez Makerkit ou Supastarter. Les

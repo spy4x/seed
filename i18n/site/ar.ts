@@ -827,7 +827,7 @@ export default {
   "AdminVideo.label": "لوحة إدارة Seed، فيديو مدته {seconds} ثانية {sound}",
   "AdminVideo.stillAlt":
     "شاهد فيديو لوحة الإدارة: صفحة المستخدمين، تعرض أشخاصًا مختلقين مع دور كل منهم وحالته وآخر ظهور له.",
-  "Compare.title": "Seed مقابل ShipFast وSupastarter وMakerkit وOpen SaaS",
+  "Compare.title": "مقارنة قوالب SaaS الجاهزة: Seed وخمسة قوالب أخرى",
   "Compare.description":
     "مقارنة صريحة ومؤرخة بين قوالب SaaS الجاهزة: السعر، والترخيص، والاستضافة، والتحقق بخطوتين، والمجموعات، والفوترة لكل عضو، ولوحة الإدارة، والعمل دون اتصال. مع روابط المصادر.",
   "CompareRow.free": "مجاني الاستخدام",
@@ -916,7 +916,9 @@ export default {
   "CompareFaq.paidAnswer":
     "لا. لم أشترِها، لذا تذكر صفوفها ما تنشره صفحاتها، لا ما شغّلته أنا. والميزة الموجودة فيها لكنها غير مذكورة تظهر بـ«لا».",
   "Compare.crumb": "المقارنة",
-  "Compare.heroTitle": "كيف يُقارن Seed بقوالب SaaS الأخرى",
+  "Compare.heroTitle": "مقارنة قوالب SaaS الجاهزة: Seed وخمسة قوالب أخرى",
+  "Compare.postsTitle": "بدائل كل قالب بالتفصيل",
+  "Compare.postLink": "بدائل {product}",
   "Compare.heroLead":
     "Seed قالب SaaS جاهز ومجاني بترخيص MIT، للمنتجات التي تستخدمها مجموعات من الناس، ويعمل على خادم واحد تستأجره. وهنا تجده جنبًا إلى جنب مع خمسة قوالب SaaS جاهزة أخرى.",
   "Compare.checked": "تاريخ التحقق",

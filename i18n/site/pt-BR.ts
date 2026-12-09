@@ -854,7 +854,7 @@ export default {
   "AdminVideo.label": "O painel de administração do Seed, um vídeo de {seconds} segundos {sound}",
   "AdminVideo.stillAlt":
     "Assista ao vídeo do painel de administração: a página Usuários, com pessoas inventadas, sua função, status e quando foram vistas pela última vez.",
-  "Compare.title": "Seed vs ShipFast, Supastarter, Makerkit e Open SaaS",
+  "Compare.title": "Comparativo de boilerplates SaaS: Seed e outros 5 starters",
   "Compare.description":
     "Uma comparação honesta e datada de starter kits e boilerplates de SaaS: preço, licença, hospedagem, 2FA, grupos, cobrança por membro, admin, offline. Com fontes.",
   "CompareRow.free": "Uso gratuito",
@@ -944,7 +944,9 @@ export default {
   "CompareFaq.paidAnswer":
     "Não. Eu não comprei, então as linhas deles dizem o que as próprias páginas publicam, não o que eu rodei. Um recurso que eles têm mas não listam aparece como “Não”.",
   "Compare.crumb": "Comparar",
-  "Compare.heroTitle": "Como o Seed se compara a outros starter kits de SaaS",
+  "Compare.heroTitle": "Comparativo de boilerplates SaaS: o Seed e outros cinco starter kits",
+  "Compare.postsTitle": "Alternativas a cada starter kit, em detalhe",
+  "Compare.postLink": "Alternativas ao {product}",
   "Compare.heroLead":
     "O Seed é um starter kit de SaaS gratuito, com licença MIT, para produtos usados por grupos de pessoas, e roda num servidor que você aluga. Aqui ele aparece lado a lado com outros cinco starter kits e boilerplates de SaaS.",
   "Compare.checked": "Verificado",

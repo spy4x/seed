@@ -882,7 +882,7 @@ export default {
     "Le panneau d’administration de Seed, une vidéo de {seconds} secondes {sound}",
   "AdminVideo.stillAlt":
     "Regarder la vidéo du panneau d’administration : la page Utilisateurs, qui liste des personnes inventées avec leur rôle, leur statut et leur dernière activité.",
-  "Compare.title": "Seed face à ShipFast, Supastarter, Makerkit et Open SaaS",
+  "Compare.title": "Comparatif des boilerplates SaaS : Seed et 5 autres starters",
   "Compare.description":
     "Une comparaison honnête et datée des starters et boilerplates SaaS : prix, licence, hébergement, 2FA, groupes, facturation par membre, administration, hors ligne. Sources en lien.",
   "CompareRow.free": "Gratuit",
@@ -973,7 +973,9 @@ export default {
   "CompareFaq.paidAnswer":
     "Non. Je ne les ai pas achetés : leurs lignes reprennent ce que publient leurs propres pages, pas ce que j’ai testé. Une fonctionnalité qu’ils ont mais ne mentionnent pas apparaît comme « Non ».",
   "Compare.crumb": "Comparer",
-  "Compare.heroTitle": "Seed face aux autres starters SaaS",
+  "Compare.heroTitle": "Comparatif des boilerplates SaaS : Seed et cinq autres starters",
+  "Compare.postsTitle": "Les alternatives à chaque starter, en détail",
+  "Compare.postLink": "Alternatives à {product}",
   "Compare.heroLead":
     "Seed est un starter SaaS gratuit sous licence MIT, pour des produits utilisés par des groupes de personnes, et il tourne sur un seul serveur que vous louez. Le voici côte à côte avec cinq autres starters et boilerplates SaaS.",
   "Compare.checked": "Vérifié",

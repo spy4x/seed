@@ -854,7 +854,7 @@ export default {
   "AdminVideo.label": "Der Adminbereich von Seed, ein Video von {seconds} Sekunden {sound}",
   "AdminVideo.stillAlt":
     "Video zum Adminbereich ansehen: die Seite „Personen“ mit erfundenen Personen, ihrer Rolle, ihrem Status und wann sie zuletzt aktiv waren.",
-  "Compare.title": "Seed vs. ShipFast, Supastarter, Makerkit und Open SaaS",
+  "Compare.title": "SaaS-Boilerplate-Vergleich: Seed und 5 andere Starter",
   "Compare.description":
     "Ein ehrlicher, datierter Vergleich von SaaS-Startern und Boilerplates: Preis, Lizenz, Hosting, 2FA, Gruppen, Abrechnung pro Mitglied, Admin, offline. Mit Quellen.",
   "CompareRow.free": "Kostenlos nutzbar",
@@ -892,13 +892,13 @@ export default {
   "CompareAlt.shipfastStack": "Next.js; MongoDB oder Supabase",
   "CompareAlt.shipfastHosting": "Vercel als kostenlose Option genannt",
   "CompareAlt.shipfastPick":
-    "du dieses Wochenende eine Next.js-Landingpage mit Zahlungen und Blog live haben willst und an Einzelpersonen statt an Gruppen verkaufst.",
+    "Sie dieses Wochenende eine Next.js-Landingpage mit Zahlungen und Blog live haben wollen und an Einzelpersonen statt an Gruppen verkaufen.",
   "CompareAlt.supastarterPrice": "349 $, 799 $ oder 1.499 $ einmalig",
   "CompareAlt.supastarterLicence": "Kostenpflichtig; Weitergabe nur mit Erlaubnis des Autors",
   "CompareAlt.supastarterStack": "Next.js, Nuxt oder TanStack Start; Prisma oder Drizzle",
   "CompareAlt.supastarterHosting": "Vercel und Serverless oder Docker",
   "CompareAlt.supastarterPick":
-    "du jetzt einen anderen Zahlungsanbieter als Stripe brauchst und bezahlten Support willst.",
+    "Sie jetzt einen anderen Zahlungsanbieter als Stripe brauchen und bezahlten Support wollen.",
   "CompareAlt.makerkitPrice":
     "Heute 299 $ oder 599 $ einmalig (Listenpreis 349 $ und 649 $); kostenloses Lite-Kit",
   "CompareAlt.makerkitLicence":
@@ -907,29 +907,29 @@ export default {
     "Next.js, React Router oder TanStack Start; Supabase, Drizzle oder Prisma",
   "CompareAlt.makerkitHosting": "Auf den gelesenen Seiten nicht angegeben",
   "CompareAlt.makerkitPick":
-    "du ein mandantenfähiges Kit auf Supabase oder Next.js mit Übersetzungen und CMS willst und mit einer kostenpflichtigen Lizenz gut leben kannst.",
+    "Sie ein mandantenfähiges Kit auf Supabase oder Next.js mit Übersetzungen und CMS wollen und mit einer kostenpflichtigen Lizenz gut leben können.",
   "CompareAlt.free": "Kostenlos",
   "CompareAlt.nextStack": "Next.js, Postgres, Drizzle",
   "CompareAlt.nextHosting": "Vercel, laut Anleitung für den Produktivbetrieb",
   "CompareAlt.nextPick":
-    "du eine kleine, gut lesbare Next.js-Basis mit Stripe und Gruppen willst und den Rest selbst bauen möchtest.",
+    "Sie eine kleine, gut lesbare Next.js-Basis mit Stripe und Gruppen wollen und den Rest selbst bauen möchten.",
   "CompareAlt.openSaasStack": "Wasp: React, Node.js, Prisma",
   "CompareAlt.openSaasHosting":
     "Fly.io oder Railway mit einem Befehl, oder von Hand bei jedem Hoster",
   "CompareAlt.openSaasPick":
-    "du das Wasp-Framework magst und Datei-Uploads, eine Doku-Website und mehrere Zahlungsanbieter für Produkte für Einzelnutzer willst.",
+    "Sie das Wasp-Framework mögen und Datei-Uploads, eine Doku-Website und mehrere Zahlungsanbieter für Produkte für Einzelnutzer wollen.",
   "CompareAlt.diy": "Selbst bauen",
-  "CompareAlt.diyPrice": "Kostenloser Code, Wochen deiner Zeit",
-  "CompareAlt.diyLicence": "Deine",
-  "CompareAlt.diyChoice": "Deine Wahl",
+  "CompareAlt.diyPrice": "Kostenloser Code, Wochen Ihrer Zeit",
+  "CompareAlt.diyLicence": "Ihre",
+  "CompareAlt.diyChoice": "Ihre Wahl",
   "CompareAlt.diyPick":
-    "dein Produkt ein ungewöhnliches Anmelde-, Mandanten- oder Abrechnungsmodell braucht, zu dem kein Starter passt, oder das Fundament selbst zu bauen genau der Punkt ist.",
+    "Ihr Produkt ein ungewöhnliches Anmelde-, Mandanten- oder Abrechnungsmodell braucht, zu dem kein Starter passt, oder das Fundament selbst zu bauen genau der Punkt ist.",
   "CompareAlt.salesPage": "Verkaufsseite",
   "CompareAlt.licencePage": "Lizenz",
   "CompareAlt.docs": "Doku",
   "CompareAlt.pricing": "Preise",
   "CompareAlt.deployGuide": "Deploy-Anleitung",
-  "CompareAlt.pickWhen": "Nimm es, wenn",
+  "CompareAlt.pickWhen": "Nehmen Sie es, wenn",
   "CompareAlt.price": "Preis",
   "CompareAlt.licence": "Lizenz",
   "CompareAlt.stack": "Stack",
@@ -940,17 +940,19 @@ export default {
     "Nein. Ich baue Seed, bin also nicht neutral, und kein Produkt in der Tabelle hat für seine Zeile bezahlt oder sie gegengelesen. Deshalb verlinkt jede Zeile die Seite, aus der sie stammt.",
   "CompareFaq.wrongQuestion": "Eine Zeile ist falsch oder veraltet. Was mache ich?",
   "CompareFaq.wrongAnswer":
-    "<issue>Eröffne ein Issue auf GitHub</issue> mit der Seite, die es zeigt, und ich korrigiere die Zeile und das Prüfdatum.",
-  "CompareFaq.paidQuestion": "Hast du die kostenpflichtigen Kits ausprobiert?",
+    "<issue>Eröffnen Sie ein Issue auf GitHub</issue> mit der Seite, die es zeigt, und ich korrigiere die Zeile und das Prüfdatum.",
+  "CompareFaq.paidQuestion": "Haben Sie die kostenpflichtigen Kits ausprobiert?",
   "CompareFaq.paidAnswer":
     "Nein. Ich habe sie nicht gekauft, deshalb steht in ihren Zeilen, was ihre eigenen Seiten veröffentlichen, nicht, was ich selbst ausprobiert habe. Eine Funktion, die sie haben, aber nicht aufführen, steht dort als „Nein“.",
   "Compare.crumb": "Vergleich",
-  "Compare.heroTitle": "Seed im Vergleich mit anderen SaaS-Startern",
+  "Compare.heroTitle": "SaaS-Boilerplate-Vergleich: Seed und fünf andere Starter",
+  "Compare.postsTitle": "Alternativen zu jedem Starter im Detail",
+  "Compare.postLink": "Alternativen zu {product}",
   "Compare.heroLead":
     "Seed ist ein kostenloser SaaS-Starter unter MIT-Lizenz für Produkte, die von Gruppen von Menschen genutzt werden, und läuft auf einem gemieteten Server. Hier steht er neben fünf anderen SaaS-Startern und Boilerplates.",
   "Compare.checked": "Geprüft",
   "Compare.heroNote":
-    "Ich baue Seed, bin also nicht neutral. Jede Aussage über ein anderes Produkt verlinkt ihre Quelle, und die Tabelle zeigt, wo Seed schwächer ist. Eine Zeile ist veraltet? <issue>Eröffne ein Issue</issue>.",
+    "Ich baue Seed, bin also nicht neutral. Jede Aussage über ein anderes Produkt verlinkt ihre Quelle, und die Tabelle zeigt, wo Seed schwächer ist. Eine Zeile ist veraltet? <issue>Eröffnen Sie ein Issue</issue>.",
   "Compare.github": "Auf GitHub ansehen",
   "Compare.tableEyebrow": "Nebeneinander",
   "Compare.tableTitle": "Was jeder Starter mitbringt",
@@ -965,24 +967,24 @@ export default {
   "Compare.method":
     "Ich habe die Verkaufsseite, die Preisseite, die Lizenz und die öffentliche Doku oder das README jedes Produkts gelesen. Die Spalte von Seed folgt seinem README und Code. Die kostenpflichtigen Kits habe ich nicht gekauft, deshalb steht in ihren Zeilen, was sie veröffentlichen, nicht, was ich selbst ausprobiert habe. Jede gelesene Seite ist unter „Wann ein anderer Starter besser passt“ verlinkt.",
   "Compare.fit":
-    "Seed ist nichts für dich, wenn du auf Vercel oder als Serverless-Funktionen deployen willst, wenn du mit Next.js und React arbeitest und dabei bleiben willst oder wenn du noch diesen Monat einen anderen Zahlungsanbieter als Stripe brauchst. Außerdem ist es ein junges Projekt mit einem einzigen Maintainer und noch ohne Community-Forum, während der Next.js SaaS Starter und Open SaaS jeweils mehr als 16.000 GitHub-Sterne haben. Seed ist das Richtige für dich, wenn du ein Produkt für Gruppen von Menschen baust, Anmeldung, Rollen, Abrechnung pro Mitglied und Betrieb vor deiner ersten Funktion geklärt haben willst und den Server selbst kontrollieren und den Code ganz besitzen möchtest.",
+    "Seed ist nichts für Sie, wenn Sie auf Vercel oder als Serverless-Funktionen deployen wollen, wenn Sie mit Next.js und React arbeiten und dabei bleiben wollen oder wenn Sie noch diesen Monat einen anderen Zahlungsanbieter als Stripe brauchen. Außerdem ist es ein junges Projekt mit einem einzigen Maintainer und noch ohne Community-Forum, während der Next.js SaaS Starter und Open SaaS jeweils mehr als 16.000 GitHub-Sterne haben. Seed ist das Richtige für Sie, wenn Sie ein Produkt für Gruppen von Menschen bauen, Anmeldung, Rollen, Abrechnung pro Mitglied und Betrieb vor Ihrer ersten Funktion geklärt haben wollen und den Server selbst kontrollieren und den Code ganz besitzen möchten.",
   "Compare.gap":
-    "Die Lücke von Seed, andere Zahlungsanbieter als Stripe, ist noch nicht gebaut. Wähle Seed also heute nicht deswegen. Die <status>Statusliste</status> zeigt, was funktioniert.",
+    "Die Lücke von Seed, andere Zahlungsanbieter als Stripe, ist noch nicht gebaut. Wählen Sie Seed also heute nicht deswegen. Die <status>Statusliste</status> zeigt, was funktioniert.",
   "Compare.shipfastPrices":
     "Die Preise von ShipFast sind die, die seine <sales>Verkaufsseite</sales> am {date} gezeigt hat.",
   "Compare.more":
-    "Die Funktionen von Seed im Detail findest du auf <features>der Funktionsseite</features>, was der Betrieb kostet, unter <pricing>Preise</pricing>.",
+    "Die Funktionen von Seed im Detail finden Sie auf <features>der Funktionsseite</features>, was der Betrieb kostet, unter <pricing>Preise</pricing>.",
   "Compare.fitEyebrow": "Passt es?",
   "Compare.fitTitle": "Wann ein anderer Starter besser passt",
   "Compare.fitLead":
-    "Wenn einer davon besser zu dir passt, nimm ihn. Jede Karte nennt Preis, Lizenz, Stack und Hosting und verlinkt die Seiten, aus denen die Angaben stammen.",
+    "Wenn einer davon besser zu Ihnen passt, nehmen Sie ihn. Jede Karte nennt Preis, Lizenz, Stack und Hosting und verlinkt die Seiten, aus denen die Angaben stammen.",
   "Compare.faqEyebrow": "Fragen",
   "Compare.faqTitle": "Zu diesem Vergleich",
   "Compare.ctaTitle": "In einer Minute sehen, was Seed kann",
   "Compare.ctaLead":
-    "Die Demo ist genau die App, die du am ersten Tag bekommst. Prüf die Tabelle selbst daran.",
+    "Die Demo ist genau die App, die Sie am ersten Tag bekommen. Prüfen Sie die Tabelle selbst daran.",
   "ComparePage.vs": "Seed vs. {product}",
-  "ComparePage.title": "Seed vs. {product}: Welches SaaS-Starterkit passt zu dir?",
+  "ComparePage.title": "Seed vs. {product}: Welches SaaS-Starterkit passt zu Ihnen?",
   "ComparePage.description":
     "Seed und {product} im direkten Vergleich: Preis, Lizenz, Hosting, Anmeldung, 2FA, Gruppen, Abrechnung und Admin. Mit Datum und jeder Quelle verlinkt.",
   "ComparePage.lead":
@@ -990,7 +992,7 @@ export default {
   "ComparePage.caption": "Funktionen von Seed und {product}, geprüft am {date}",
   "ComparePage.factsTitle": "Wann {product} besser passt",
   "ComparePage.factsLead":
-    "Wenn es besser zu dir passt, nimm es. Preis, Lizenz, Stack und Hosting, mit den Seiten, von denen sie stammen.",
+    "Wenn es besser zu Ihnen passt, nehmen Sie es. Preis, Lizenz, Stack und Hosting, mit den Seiten, von denen sie stammen.",
   "ComparePage.all": "Alle Starterkits im Vergleich",
   "ComparePage.missingTitle": "Hier gibt es keinen Vergleich",
   "ComparePage.missingDescription":

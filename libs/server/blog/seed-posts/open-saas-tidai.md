@@ -60,6 +60,8 @@ Wasp 是一个全栈框架：你在一个文件 `main.wasp.ts` 里描述页面�
 
 来源：[Open SaaS README](https://github.com/wasp-lang/open-saas)、[Makerkit 价格](https://makerkit.dev/pricing)、[Supastarter](https://supastarter.dev/) 和 [Seed 的 README](https://github.com/spy4x/seed)。Makerkit 的价格是折扣价，原价为 349 和 649 美元。“未核实”表示我在读过的页面上没找到，而不是它没有这项功能。
 
+[完整对比表](/zh-CN/compare)把包括 Open SaaS 在内的六个模板放在一起对比。
+
 ## 面向团队的产品适合哪个替代方案？
 
 我做 Seed 正是为了这个。每个人注册时都会得到一个群组，群组有从查看者到所有者的角色和邮件邀请，Stripe 按成员计费：数量随成员人数变化，有免费套餐、14 天试用和付款失败后的宽限期（[计费文档](https://github.com/spy4x/seed/blob/main/docs/billing.md)）。具体效果见[群组页面](/zh-CN/features/groups)。

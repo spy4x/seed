@@ -6,8 +6,10 @@ import { Band } from "../../components/band.tsx"
 import { CompareAlternatives } from "../../components/compare-alternatives.tsx"
 import { CtaBand } from "../../components/cta-band.tsx"
 import { SectionIntro } from "../../components/section-intro.tsx"
+import { postAddress } from "../../blog.ts"
 import {
   alternatives,
+  ALTERNATIVES_POSTS,
   CHECKED_ON,
   CompareHero,
   comparePage,
@@ -137,6 +139,22 @@ function Alternatives(): JSX.Element {
           lead={t.t(`Compare.fitLead`)}
         />
         <CompareAlternatives items={items} checkedOn={checkedOn} />
+        <div class="flex flex-col gap-2">
+          <h3 class="text-lg font-semibold">{t.t(`Compare.postsTitle`)}</h3>
+          <ul class="flex flex-wrap gap-x-6">
+            {ALTERNATIVES_POSTS.map(({ id, name, slugs }) => (
+              <li key={id}>
+                <a
+                  href={postAddress({ language, slug: slugs[language] })}
+                  class="inline-flex min-h-11 items-center font-medium text-primary underline-offset-4 hover:underline sm:min-h-9"
+                  data-e2e="compare-alternatives-post"
+                >
+                  {t.t(`Compare.postLink`, { product: name })}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </Band>
   )
