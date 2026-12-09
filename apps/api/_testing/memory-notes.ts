@@ -98,7 +98,15 @@ export class MemoryNoteRepository implements NoteRepository {
     actorId: number,
     allowance: number | null,
   ): Promise<NoteWriteResult> {
-    if (this.notes.has(input.id)) throw new NoteError("ID_ALREADY_EXISTS", "taken")
+    const taken = this.notes.get(input.id)
+    if (taken) {
+      // A retry of this very request gets the note back, as in Postgres; anything else is refused.
+      if (
+        taken.groupId === input.groupId && taken.createdByUserId === actorId &&
+        taken.title === input.title && taken.body === input.body
+      ) return Promise.resolve({ note: taken, created: false })
+      throw new NoteError("ID_ALREADY_EXISTS", "taken")
+    }
     const used = [...this.notes.values()].filter((note) => note.groupId === input.groupId).length
     assertRoomFor("maxNotes", allowance, used, GroupRole.EDITOR)
     const at = new Date("2026-10-02T10:00:00.000Z")
