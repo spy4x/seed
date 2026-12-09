@@ -1552,13 +1552,11 @@ export default {
   "AdminFrame.sections": "Sections de l’administration",
   "AdminFrame.shortcuts": "Raccourcis clavier",
   "AdminFrame.signOut": "Se déconnecter",
-  "AdminFrame.comingSoon": "{title} arrive bientôt",
   "AdminFrame.noAccess": "Accès refusé",
   "AdminFrame.noAccessDescription":
     "Ce compte n’est pas un compte opérateur. Déconnectez-vous et connectez-vous avec un compte opérateur.",
   "AdminFrame.noAccessHint":
     "Un administrateur peut attribuer ce rôle avec <code>{command}</code>.",
-  "AdminFrame.comingSoonBadge": "Bientôt",
   "AdminFrame.signInTitle": "Connexion opérateur",
   "AdminFrame.signInText":
     "Pour les personnes qui gèrent ce produit. Connectez-vous avec votre compte opérateur.",

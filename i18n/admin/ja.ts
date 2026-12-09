@@ -1391,12 +1391,10 @@ export default {
   "AdminFrame.sections": "管理セクション",
   "AdminFrame.shortcuts": "キーボードショートカット",
   "AdminFrame.signOut": "ログアウト",
-  "AdminFrame.comingSoon": "{title}は近日公開予定です",
   "AdminFrame.noAccess": "アクセス権がありません",
   "AdminFrame.noAccessDescription":
     "このアカウントはオペレーターではありません。ログアウトして、オペレーターのアカウントでログインしてください。",
   "AdminFrame.noAccessHint": "管理者は<code>{command}</code>でロールを付与できます。",
-  "AdminFrame.comingSoonBadge": "近日公開",
   "AdminFrame.signInTitle": "オペレーターのログイン",
   "AdminFrame.signInText":
     "このプロダクトを運営する人向けです。オペレーターのアカウントでログインしてください。",

@@ -1438,12 +1438,10 @@ export default {
   "AdminFrame.sections": "Admin sections",
   "AdminFrame.shortcuts": "Keyboard shortcuts",
   "AdminFrame.signOut": "Sign out",
-  "AdminFrame.comingSoon": "{title} is coming soon",
   "AdminFrame.noAccess": "No access",
   "AdminFrame.noAccessDescription":
     "This account isn't an operator. Sign out and sign in with an operator account.",
   "AdminFrame.noAccessHint": "An administrator can grant the role with <code>{command}</code>.",
-  "AdminFrame.comingSoonBadge": "Coming soon",
   "AdminFrame.signInTitle": "Operator sign-in",
   "AdminFrame.signInText":
     "For the people who run this product. Sign in with your operator account.",

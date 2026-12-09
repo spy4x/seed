@@ -1542,12 +1542,10 @@ export default {
   "AdminFrame.sections": "Secciones de administración",
   "AdminFrame.shortcuts": "Atajos de teclado",
   "AdminFrame.signOut": "Cerrar sesión",
-  "AdminFrame.comingSoon": "{title} llegará pronto",
   "AdminFrame.noAccess": "Sin acceso",
   "AdminFrame.noAccessDescription":
     "Esta cuenta no es de operador. Cierra sesión e inicia sesión con una cuenta de operador.",
   "AdminFrame.noAccessHint": "Un administrador puede dar el rol con <code>{command}</code>.",
-  "AdminFrame.comingSoonBadge": "Muy pronto",
   "AdminFrame.signInTitle": "Acceso de operadores",
   "AdminFrame.signInText":
     "Para quienes gestionan este producto. Inicia sesión con tu cuenta de operador.",
