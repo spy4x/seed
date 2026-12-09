@@ -6,6 +6,7 @@ import { FORM_ACTIONS } from "@ui/progressive.tsx"
 import AppWrapper from "./routes/_app.tsx"
 import Layout from "./routes/_layout.tsx"
 import Admin from "./routes/[[lang]]/admin.tsx"
+import GetApp, { handler as getApp } from "./routes/[[lang]]/app.tsx"
 import Compare from "./routes/[[lang]]/compare.tsx"
 import Features from "./routes/[[lang]]/features.tsx"
 import Pricing, { handler as pricing } from "./routes/[[lang]]/pricing.tsx"
@@ -50,6 +51,7 @@ function siteWith(newsletter: boolean, siteConfig: MpaConfig = config) {
     .route("/admin", { component: view(Admin) })
     .route("/compare", { component: view(Compare) })
     .route("/pricing", { component: view(Pricing), handler: pricing })
+    .route("/app", { component: view(GetApp), handler: getApp })
     .get("{/:lang}?/search", searchPage.GET!)
     .get("{/:lang}?/search.json", searchJson.GET!)
     .handler()
@@ -80,13 +82,14 @@ describe("the site search index", () => {
     for (const page of SITE_PAGES) expect(hrefs, page.path).toContain(page.path)
   })
 
-  it("has an entry for every h2 and h3 with an id that Features, Pricing, Compare and /admin render", async () => {
+  it("has an entry for every h2 and h3 with an id that Features, Pricing, Compare, /admin and /app render", async () => {
     const hrefs = new Set(siteSearchEntries(everything).map((entry) => entry.href))
     expect(SECTION_PAGES.map((page) => page.path)).toEqual([
       `/features`,
       `/pricing`,
       `/compare`,
       `/admin`,
+      `/app`,
     ])
     for (const { path } of SECTION_PAGES) {
       const { body } = await get(path)

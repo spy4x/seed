@@ -1474,6 +1474,81 @@ export default {
   "SearchPage.title": "検索",
   "SearchPage.description": "{site}のサイト内を検索：ページ、機能、料金、比較。",
   "SearchPage.label": "サイト内を検索",
+  "GetApp.title": "{site}をスマートフォンやパソコンにインストール",
+  "GetApp.description":
+    "数回タップするだけで{site}をスマートフォンやパソコンに追加できます。iPhone、iPad、Android、パソコンそれぞれの手順を紹介します。アプリストアは不要で、オフラインでも使えます。",
+  "GetApp.lead":
+    "{site}はアプリストアではなく、ブラウザからインストールします。専用のアイコンができ、ほかのアプリと同じように開けます。数回タップするだけです。",
+  "GetApp.open": "{site}を開く",
+  "GetApp.benefits": "専用アイコン · 全画面で開く · オフラインで使える · アプリストア不要",
+  "GetApp.devices": "デバイス",
+  "GetApp.yourDevice": "お使いのデバイス",
+  "GetApp.notYours": "お使いのデバイスと違いますか？下から選んでください。",
+  "GetApp.unknown": "お使いのデバイスを選んで手順をご確認ください。",
+  "GetApp.navLink": "アプリを入手",
+  "GetApp.iosHeading": "iPhone・iPad",
+  "GetApp.iosSafari": "Safari",
+  "GetApp.iosStep1": "上のボタンから{site}をSafariで開きます。",
+  "GetApp.iosStep2":
+    "「共有」をタップします。iPhoneでは画面の下部、または•••ボタンの中にあります。iPadでは右上にあります。",
+  "GetApp.iosStep3":
+    "下にスクロールして「ホーム画面に追加」をタップします。「Webアプリとして開く」が表示されたら、オンのままにします。最後に「追加」をタップします。",
+  "GetApp.iosDone": "{site}がホーム画面に追加されました。ホーム画面から開けます。",
+  "GetApp.iosOther": "Chrome、Firefox、Edge",
+  "GetApp.iosOtherText":
+    "アドレスバーの横にある「共有」をタップし、「ホーム画面に追加」、「追加」の順にタップします。",
+  "GetApp.inAppTitle": "まずこのページをSafariで開いてください",
+  "GetApp.inAppText":
+    "このページはInstagramやGmailなど、ほかのアプリの中で開かれています。それらのアプリからは{site}をホーム画面に追加できません。アプリの•••または「共有」ボタンをタップし、「Safariで開く」または「ブラウザで開く」を選んでから、下の手順に進んでください。",
+  "GetApp.iosAlt": "iPhoneのSafari。「共有」ボタンに印が付いています。",
+  "GetApp.androidHeading": "Android",
+  "GetApp.androidChrome": "Chrome",
+  "GetApp.androidStep1":
+    "上のボタンから{site}をChromeで開きます。Chromeがインストールを提案したら、「インストール」をタップします。これで完了です。",
+  "GetApp.androidStep2": "提案が出ない場合は、右上の⋮メニューをタップします。",
+  "GetApp.androidStep3":
+    "「アプリをインストール」または「ホーム画面に追加」をタップし、「インストール」をタップします。",
+  "GetApp.androidDone": "{site}がほかのアプリと並びました。アプリ一覧から開けます。",
+  "GetApp.samsung": "Samsung Internet",
+  "GetApp.samsungText":
+    "アドレスバーのインストールアイコンをタップします。見当たらない場合は、≡メニューを開いて「ページを追加」、「ホーム画面」の順にタップします。ほかのブラウザでは、メニューで「インストール」または「ホーム画面に追加」を探してください。",
+  "GetApp.androidAlt": "AndroidスマートフォンのChrome。⋮メニューに印が付いています。",
+  "GetApp.desktopHeading": "パソコン",
+  "GetApp.desktopChrome": "Chrome・Edge",
+  "GetApp.desktopStep1": "上のボタンから{site}を開きます。",
+  "GetApp.desktopStep2":
+    "アドレスバーの端にあるインストールアイコンをクリックします。アイコンがない場合、Chromeでは⋮メニューから「キャスト、保存、共有」、「ページをアプリとしてインストール」の順に選びます。Edgeでは•••メニューから「アプリ」、「このサイトをアプリとしてインストール」の順に選びます。",
+  "GetApp.desktopStep3":
+    "「インストール」をクリックします。{site}が専用のウィンドウで開き、ほかのアプリと並んでアイコンが追加されます。",
+  "GetApp.macSafari": "MacのSafari",
+  "GetApp.macText":
+    "メニューバーで「ファイル」、「Dockに追加」の順に選び、「追加」をクリックします。macOS Sonoma以降が必要です。",
+  "GetApp.ipadText": "iPadをお使いですか？<link>iPhone・iPadの手順</link>をご覧ください。",
+  "GetApp.firefox": "Firefox",
+  "GetApp.firefoxText":
+    "パソコン版のFirefoxはまだアプリをインストールできません。{site}をChrome、Edge、Safariで開くか、そのままFirefoxでお使いください。",
+  "GetApp.desktopAlt": "パソコンのChrome。アドレスバーのインストールアイコンに印が付いています。",
+  "GetApp.faqHeading": "よくある質問",
+  "GetApp.faqRealQ": "本物のアプリですか？",
+  "GetApp.faqRealA":
+    "はい。専用のアイコンがあり、アドレスバーのない専用のウィンドウで開き、インターネットなしでも動きます。ストアではなくブラウザからインストールするので、先にダウンロードするものはありません。",
+  "GetApp.faqSafeQ": "安全ですか？",
+  "GetApp.faqSafeA":
+    "はい。ほかのWebサイトと同じく、ブラウザの保護機能の中で動きます。ほかのアプリやファイル、連絡先は見えず、通知を送る前には許可を求めます。送受信するデータはすべて暗号化されます。",
+  "GetApp.faqSpaceQ": "容量を使いますか？",
+  "GetApp.faqSpaceA":
+    "ごくわずかです。インターネットなしでも動くように、自身のファイルと開いたデータを保存します。ストアのアプリよりずっと小さいのが普通です。",
+  "GetApp.faqRemoveQ": "削除するには？",
+  "GetApp.faqRemoveA":
+    "スマートフォンでは、アイコンを長押しして削除を選びます。パソコンでは、アプリのメニューを開いて「アンインストール」を選ぶか、Dockからドラッグして外します。アカウントは残り、いつでもまたインストールできます。",
+  "GetApp.faqStoreQ": "App StoreやGoogle Playにアプリはありますか？",
+  "GetApp.faqStoreA":
+    "まだありません。このページからインストールするアプリが{site}のすべてで、アカウントもデータも同じです。",
+  "GetApp.faqStoreAWithLinks":
+    "はい、上にリンクがあります。ストアのアプリもこのページからインストールするアプリも同じ{site}で、アカウントも同じです。",
+  "GetApp.storesHeading": "アプリストアでも配信中",
+  "GetApp.appStore": "App Storeからダウンロード",
+  "GetApp.googlePlay": "Google Play で手に入れよう",
   "SearchPage.submit": "検索",
   "SearchPage.prompt": "探しているものを入力してください（例：「料金」「Stripe」）。",
   "SearchPage.results": "「{query}」の検索結果",

@@ -620,6 +620,7 @@ function footerGroups(
         // Seed's own site: see docs/start-a-product.md
         { label: t.t(`SiteNav.compare`), href: href(`/compare`) },
         { label: t.t(`SiteNav.pricing`), href: href(`/pricing`) },
+        { label: t.t(`GetApp.navLink`), href: href(`/app`) },
         // The library's footer links take no `rel`; the app's robots.txt keeps crawlers off `/try`.
         { label: t.t(`SiteFrame.tryDemo`), href: spa.try },
         { label: t.t(`SiteFooter.signIn`), href: spa.signIn },

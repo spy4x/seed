@@ -1515,6 +1515,80 @@ export default {
   "SearchPage.title": "بحث",
   "SearchPage.description": "ابحث في موقع {site}: الصفحات والميزات والأسعار والمقارنة.",
   "SearchPage.label": "ابحث في الموقع",
+  "GetApp.title": "ثبّت {site} على هاتفك أو حاسوبك",
+  "GetApp.description":
+    "ضع {site} على هاتفك أو حاسوبك ببضع نقرات. خطوات لـ iPhone وiPad وAndroid والحواسيب. دون متجر تطبيقات، ويعمل دون اتصال.",
+  "GetApp.lead":
+    "يُثبَّت {site} من متصفحك، لا من متجر تطبيقات. تحصل على أيقونة خاصة به ويفتح مثل أي تطبيق آخر. الأمر لا يتطلب سوى بضع نقرات.",
+  "GetApp.open": "افتح {site}",
+  "GetApp.benefits": "أيقونة خاصة · يفتح بملء الشاشة · يعمل دون اتصال · دون متجر تطبيقات",
+  "GetApp.devices": "الأجهزة",
+  "GetApp.yourDevice": "جهازك",
+  "GetApp.notYours": "ليس جهازك؟ اختر جهازك أدناه.",
+  "GetApp.unknown": "اختر جهازك لترى الخطوات.",
+  "GetApp.navLink": "احصل على التطبيق",
+  "GetApp.iosHeading": "iPhone وiPad",
+  "GetApp.iosSafari": "Safari",
+  "GetApp.iosStep1": "افتح {site} في Safari من الزر أعلاه.",
+  "GetApp.iosStep2":
+    "اضغط «مشاركة». على iPhone تجده أسفل الشاشة أو خلف الزر •••. وعلى iPad تجده في الأعلى بجانب شريط العنوان.",
+  "GetApp.iosStep3":
+    "مرّر إلى الأسفل واضغط «إضافة إلى الشاشة الرئيسية». إن رأيت «فتح كتطبيق ويب» فاتركه مفعّلًا. ثم اضغط «إضافة».",
+  "GetApp.iosDone": "أصبح {site} الآن على شاشتك الرئيسية. افتحه من هناك.",
+  "GetApp.iosOther": "Chrome أو Firefox أو Edge",
+  "GetApp.iosOtherText":
+    "اضغط «مشاركة» بجانب شريط العنوان، ثم «إضافة إلى الشاشة الرئيسية»، ثم «إضافة».",
+  "GetApp.inAppTitle": "افتح هذه الصفحة في Safari أولًا",
+  "GetApp.inAppText":
+    "فتحت هذه الصفحة داخل تطبيق آخر، مثل Instagram أو Gmail. لا تستطيع هذه التطبيقات إضافة {site} إلى شاشتك الرئيسية. اضغط زر ••• أو «مشاركة» فيها، واختر «فتح في Safari» أو «فتح في المتصفح»، ثم اتبع الخطوات أدناه.",
+  "GetApp.iosAlt": "Safari على iPhone، وزر المشاركة مميَّز.",
+  "GetApp.androidHeading": "Android",
+  "GetApp.androidChrome": "Chrome",
+  "GetApp.androidStep1":
+    "افتح {site} في Chrome من الزر أعلاه. إن عرض Chrome تثبيته، فاضغط «تثبيت». انتهيت.",
+  "GetApp.androidStep2": "لم يظهر العرض؟ اضغط القائمة ⋮ بجانب شريط العنوان.",
+  "GetApp.androidStep3": "اضغط «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»، ثم «تثبيت».",
+  "GetApp.androidDone": "أصبح {site} الآن مع تطبيقاتك الأخرى. افتحه من هناك.",
+  "GetApp.samsung": "Samsung Internet",
+  "GetApp.samsungText":
+    "اضغط أيقونة التثبيت في شريط العنوان. إن لم تجدها، افتح القائمة ≡ واضغط «إضافة صفحة إلى»، ثم «الشاشة الرئيسية». في متصفح آخر، ابحث في قائمته عن «تثبيت» أو «إضافة إلى الشاشة الرئيسية».",
+  "GetApp.androidAlt": "Chrome على هاتف Android، والقائمة ⋮ مميَّزة.",
+  "GetApp.desktopHeading": "الحاسوب",
+  "GetApp.desktopChrome": "Chrome أو Edge",
+  "GetApp.desktopStep1": "افتح {site} من الزر أعلاه.",
+  "GetApp.desktopStep2":
+    "انقر أيقونة التثبيت في نهاية شريط العنوان. لا توجد أيقونة؟ في Chrome افتح القائمة ⋮، ثم «البث والحفظ والمشاركة»، ثم «تثبيت الصفحة كتطبيق». وفي Edge افتح القائمة •••، ثم «التطبيقات»، ثم «تثبيت هذا الموقع كتطبيق».",
+  "GetApp.desktopStep3":
+    "انقر «تثبيت». يفتح {site} في نافذة خاصة به ويحصل على أيقونة مع تطبيقاتك الأخرى.",
+  "GetApp.macSafari": "Safari على Mac",
+  "GetApp.macText":
+    "من شريط القوائم اختر «ملف»، ثم «إضافة إلى Dock»، ثم انقر «إضافة». يتطلب ذلك macOS Sonoma أو أحدث.",
+  "GetApp.ipadText": "تستخدم iPad؟ اتبع <link>خطوات iPhone وiPad</link>.",
+  "GetApp.firefox": "Firefox",
+  "GetApp.firefoxText":
+    "لا يستطيع Firefox على الحاسوب تثبيت التطبيقات بعد. افتح {site} في Chrome أو Edge أو Safari، أو تابع استخدامه في Firefox.",
+  "GetApp.desktopAlt": "Chrome على حاسوب، وأيقونة التثبيت في شريط العنوان مميَّزة.",
+  "GetApp.faqHeading": "أسئلة",
+  "GetApp.faqRealQ": "هل هو تطبيق حقيقي؟",
+  "GetApp.faqRealA":
+    "نعم. له أيقونة خاصة، ويفتح في نافذة خاصة دون شريط العنوان، ويعمل دون إنترنت. يُثبَّت من متصفحك بدلًا من متجر، فلا حاجة إلى تنزيل أي شيء أولًا.",
+  "GetApp.faqSafeQ": "هل هو آمن؟",
+  "GetApp.faqSafeA":
+    "نعم. يعمل ضمن حماية متصفحك مثل أي موقع. لا يرى تطبيقاتك الأخرى ولا ملفاتك ولا جهات اتصالك، ويستأذنك قبل إرسال الإشعارات. وكل ما يرسله ويستقبله مشفّر.",
+  "GetApp.faqSpaceQ": "هل يشغل مساحة؟",
+  "GetApp.faqSpaceA":
+    "قليلة جدًا. يحتفظ بملفاته والبيانات التي فتحتها ليعمل دون إنترنت. وهذا عادةً أقل بكثير من تطبيق من المتجر.",
+  "GetApp.faqRemoveQ": "كيف أزيله؟",
+  "GetApp.faqRemoveA":
+    "على الهاتف، المس أيقونته مطولًا ثم اختر إزالته أو حذفه. على الحاسوب، افتح قائمة التطبيق واختر «إلغاء التثبيت»، أو اسحبه خارج Dock. يبقى حسابك، ويمكنك تثبيته من جديد في أي وقت.",
+  "GetApp.faqStoreQ": "هل يوجد تطبيق في App Store أو Google Play؟",
+  "GetApp.faqStoreA":
+    "ليس بعد. التطبيق الذي تثبّته من هذه الصفحة هو {site} كاملًا، بالحساب نفسه والبيانات نفسها.",
+  "GetApp.faqStoreAWithLinks":
+    "نعم، الروابط في الأعلى. تطبيق المتجر والتطبيق الذي تثبّته من هذه الصفحة هما {site} نفسه، بالحساب نفسه.",
+  "GetApp.storesHeading": "متوفر أيضًا في متاجر التطبيقات",
+  "GetApp.appStore": "تنزيل من App Store",
+  "GetApp.googlePlay": "احصل عليه من Google Play",
   "SearchPage.submit": "بحث",
   "SearchPage.prompt": "اكتب ما تبحث عنه، مثل «الأسعار» أو «Stripe».",
   "SearchPage.results": "نتائج «{query}»",

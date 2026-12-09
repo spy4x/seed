@@ -15,6 +15,7 @@ import { DEFAULT_LANGUAGE, localePath, siteTranslator } from "./languages.ts"
 import { livePages } from "./pages.ts"
 import { searchGroups } from "./search-paths.ts"
 import Admin from "./routes/[[lang]]/admin.tsx"
+import GetApp from "./routes/[[lang]]/app.tsx"
 import Compare from "./routes/[[lang]]/compare.tsx"
 import { COMPARE_PAGES, comparePath } from "./compare-data.tsx"
 import Features from "./routes/[[lang]]/features.tsx"
@@ -43,6 +44,7 @@ export const SECTION_PAGES: readonly SectionPage[] = [
   // Seed's own site: see docs/start-a-product.md
   { path: `/compare`, name: `SiteNav.compare`, page: Compare },
   { path: `/admin`, name: `SiteFooter.admin`, page: Admin },
+  { path: `/app`, name: `GetApp.navLink`, page: GetApp },
 ]
 
 /** Headings no entry gets: the closing call to action every page repeats. */

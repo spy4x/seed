@@ -1543,6 +1543,82 @@ export default {
   "SearchPage.title": "Buscar",
   "SearchPage.description": "Busque no site do {site}: páginas, recursos, preços e comparação.",
   "SearchPage.label": "Buscar no site",
+  "GetApp.title": "Instale o {site} no celular ou no computador",
+  "GetApp.description":
+    "Coloque o {site} no celular ou no computador com poucos toques. Passos para iPhone, iPad, Android e computadores. Sem loja de apps, e funciona offline.",
+  "GetApp.lead":
+    "O {site} é instalado pelo navegador, não por uma loja de apps. Ele ganha um ícone próprio e abre como qualquer outro app. Leva poucos toques.",
+  "GetApp.open": "Abrir o {site}",
+  "GetApp.benefits": "Ícone próprio · Abre em tela cheia · Funciona offline · Sem loja de apps",
+  "GetApp.devices": "Dispositivos",
+  "GetApp.yourDevice": "Seu dispositivo",
+  "GetApp.notYours": "Não é o seu dispositivo? Escolha o seu abaixo.",
+  "GetApp.unknown": "Escolha seu dispositivo para ver os passos.",
+  "GetApp.navLink": "Instalar o app",
+  "GetApp.iosHeading": "iPhone e iPad",
+  "GetApp.iosSafari": "Safari",
+  "GetApp.iosStep1": "Abra o {site} no Safari com o botão acima.",
+  "GetApp.iosStep2":
+    "Toque em “Compartilhar”. No iPhone, ele fica na parte de baixo da tela ou atrás do botão •••. No iPad, fica no canto superior direito.",
+  "GetApp.iosStep3":
+    "Role para baixo e toque em “Adicionar à Tela de Início”. Se aparecer “Abrir como App Web”, deixe ativado. Depois toque em “Adicionar”.",
+  "GetApp.iosDone": "O {site} agora está na sua Tela de Início. Abra por lá.",
+  "GetApp.iosOther": "Chrome, Firefox ou Edge",
+  "GetApp.iosOtherText":
+    "Toque em “Compartilhar” ao lado da barra de endereço, depois em “Adicionar à Tela de Início” e em “Adicionar”.",
+  "GetApp.inAppTitle": "Abra esta página no Safari primeiro",
+  "GetApp.inAppText":
+    "Você abriu esta página dentro de outro app, como Instagram ou Gmail. Esses apps não conseguem adicionar o {site} à sua Tela de Início. Toque no botão ••• ou “Compartilhar” deles, escolha “Abrir no Safari” ou “Abrir no navegador” e siga os passos abaixo.",
+  "GetApp.iosAlt": "Safari em um iPhone, com o botão Compartilhar destacado.",
+  "GetApp.androidHeading": "Android",
+  "GetApp.androidChrome": "Chrome",
+  "GetApp.androidStep1":
+    "Abra o {site} no Chrome com o botão acima. Se o Chrome oferecer a instalação, toque em “Instalar”. Pronto.",
+  "GetApp.androidStep2": "Não apareceu? Toque no menu ⋮ no canto superior direito.",
+  "GetApp.androidStep3":
+    "Toque em “Instalar app” ou “Adicionar à tela inicial” e depois em “Instalar”.",
+  "GetApp.androidDone": "O {site} agora está com seus outros apps. Abra por lá.",
+  "GetApp.samsung": "Samsung Internet",
+  "GetApp.samsungText":
+    "Toque no ícone de instalar na barra de endereço. Se não houver, abra o menu ≡ e toque em “Adicionar página a” e depois em “Tela inicial”. Em outro navegador, procure “Instalar” ou “Adicionar à tela inicial” no menu.",
+  "GetApp.androidAlt": "Chrome em um celular Android, com o menu ⋮ destacado.",
+  "GetApp.desktopHeading": "Computador",
+  "GetApp.desktopChrome": "Chrome ou Edge",
+  "GetApp.desktopStep1": "Abra o {site} com o botão acima.",
+  "GetApp.desktopStep2":
+    "Clique no ícone de instalar no fim da barra de endereço. Sem ícone? No Chrome, abra o menu ⋮, depois “Transmitir, salvar e compartilhar” e “Instalar página como app”. No Edge, abra o menu •••, depois “Aplicativos” e “Instalar este site como um aplicativo”.",
+  "GetApp.desktopStep3":
+    "Clique em “Instalar”. O {site} abre em uma janela própria e ganha um ícone junto aos seus outros apps.",
+  "GetApp.macSafari": "Safari no Mac",
+  "GetApp.macText":
+    "Na barra de menus, escolha “Arquivo”, depois “Adicionar ao Dock” e clique em “Adicionar”. Precisa do macOS Sonoma ou posterior.",
+  "GetApp.ipadText": "Está num iPad? Siga os <link>passos para iPhone e iPad</link>.",
+  "GetApp.firefox": "Firefox",
+  "GetApp.firefoxText":
+    "O Firefox no computador ainda não instala apps. Abra o {site} no Chrome, no Edge ou no Safari, ou continue usando no Firefox.",
+  "GetApp.desktopAlt":
+    "Chrome em um computador, com o ícone de instalar na barra de endereço destacado.",
+  "GetApp.faqHeading": "Perguntas",
+  "GetApp.faqRealQ": "É um app de verdade?",
+  "GetApp.faqRealA":
+    "Sim. Ele tem ícone próprio, abre em uma janela própria sem a barra de endereço e funciona sem internet. É instalado pelo navegador em vez de uma loja, então não há nada para baixar antes.",
+  "GetApp.faqSafeQ": "É seguro?",
+  "GetApp.faqSafeA":
+    "Sim. Ele roda dentro das proteções do seu navegador, como qualquer site. Não consegue ver seus outros apps, arquivos ou contatos, e pede permissão antes de enviar notificações. Tudo o que ele envia e recebe é criptografado.",
+  "GetApp.faqSpaceQ": "Ocupa espaço?",
+  "GetApp.faqSpaceA":
+    "Muito pouco. Ele guarda os próprios arquivos e os dados que você abriu, para funcionar sem internet. Costuma ser bem menos que um app de loja.",
+  "GetApp.faqRemoveQ": "Como removo?",
+  "GetApp.faqRemoveA":
+    "No celular, toque e segure o ícone e escolha remover ou apagar. No computador, abra o menu do app e escolha “Desinstalar”, ou arraste-o para fora do Dock. Sua conta continua, e você pode instalar de novo quando quiser.",
+  "GetApp.faqStoreQ": "Existe um app na App Store ou no Google Play?",
+  "GetApp.faqStoreA":
+    "Ainda não. O app que você instala por esta página é o {site} completo, com a mesma conta e os mesmos dados.",
+  "GetApp.faqStoreAWithLinks":
+    "Sim, os links estão acima. O app da loja e o que você instala por esta página são o mesmo {site}, com a mesma conta.",
+  "GetApp.storesHeading": "Também nas lojas de apps",
+  "GetApp.appStore": "Baixar na App Store",
+  "GetApp.googlePlay": "Disponível no Google Play",
   "SearchPage.submit": "Buscar",
   "SearchPage.prompt": "Digite o que você procura, como “preços” ou “Stripe”.",
   "SearchPage.results": "Resultados para “{query}”",
