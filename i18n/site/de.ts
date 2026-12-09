@@ -698,7 +698,7 @@ export default {
     "Nein. Seed ist auf Postgres gebaut: Migrationen, Abfragen und Integrationstests setzen es voraus.",
   "FeaturesFaq.nativeQuestion": "Gibt es Seed als Mobil- oder Desktop-App?",
   "FeaturesFaq.nativeAnswer":
-    "Noch nicht als App aus dem Store. Heute lässt sich die Web-App auf Handy und Desktop aus dem Browser installieren und startet ohne Netz; Apps für Android und den Desktop sind geplant.",
+    "Ja, fürs Handy. Seed bringt Apps für Android und iOS mit, die deine gehostete Web-App öffnen: Du baust sie aus dem Repository und veröffentlichst sie unter deinem eigenen Namen bei Google Play und im App Store. Die Web-App lässt sich außerdem auf Handy und Desktop aus dem Browser installieren und startet ohne Netz. Eine Desktop-App ist geplant.",
   "FeatureWebsite.fact9":
     "Jede Seite in neun Sprachen, jede unter ihrer eigenen Adresse mit hreflang-Links; die Rechtsseiten bleiben auf Englisch",
   "FeatureTeams.alt":

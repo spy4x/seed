@@ -665,7 +665,7 @@ export default {
     "いいえ。SeedはPostgresを前提に作られていて、マイグレーション、クエリ、結合テストもPostgresを想定しています。",
   "FeaturesFaq.nativeQuestion": "Seedをモバイルアプリやデスクトップアプリとして配布できますか？",
   "FeaturesFaq.nativeAnswer":
-    "ストアで配布するアプリとしてはまだです。現在、Webアプリはスマホやデスクトップのブラウザからインストールでき、ネットワークなしでも開けます。Androidアプリとデスクトップアプリは計画中です。",
+    "はい、スマホ向けには対応しています。Seedには、ホストしているWebアプリを開くAndroidアプリとiOSアプリが付属しています。リポジトリからビルドし、自分の名前でGoogle PlayとApp Storeに公開できます。Webアプリもスマホやデスクトップのブラウザからインストールでき、ネットワークなしでも開けます。デスクトップアプリは計画中です。",
   "FeatureWebsite.fact9":
     "すべてのページが9言語に対応し、それぞれ専用のアドレスとhreflangリンクを持ちます。法務ページは英語のままです",
   "FeatureTeams.alt":

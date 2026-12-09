@@ -700,7 +700,7 @@ export default {
     "Não. O Seed foi feito sobre o Postgres: as migrações, as consultas e os testes de integração contam com ele.",
   "FeaturesFaq.nativeQuestion": "O Seed pode virar um app para celular ou desktop?",
   "FeaturesFaq.nativeAnswer":
-    "Ainda não como app de loja. Hoje, o app web se instala pelo navegador em celulares e computadores e abre sem internet; apps para Android e desktop estão nos planos.",
+    "Sim, no celular. O Seed vem com apps para Android e iOS que abrem o seu app web hospedado: você os compila a partir do repositório e os publica no Google Play e na App Store com o seu próprio nome. O app web também se instala pelo navegador em celulares e computadores e abre sem internet. Um app para desktop está nos planos.",
   "FeatureWebsite.fact9":
     "Todas as páginas em nove idiomas, cada uma com endereço próprio e links hreflang; as páginas legais ficam em inglês",
   "FeatureTeams.alt":
