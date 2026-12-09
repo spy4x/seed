@@ -160,40 +160,42 @@ export default function HostingCost(
         </div>
       }
     >
-      <dl class="grid gap-4 sm:grid-cols-3">
-        <div class="flex flex-col gap-1">
-          <dt class="text-sm text-muted">{t.t(`PostFigure.HostingCost.seed`)}</dt>
-          <dd class={value}>{money(seed, HETZNER.currency)}</dd>
-        </div>
-        <div class="flex flex-col gap-1">
-          <dt class="text-sm text-muted">{t.t(`PostFigure.HostingCost.managed`)}</dt>
-          <dd class={value}>{money(managed, MANAGED.currency)}</dd>
-          <dd class="text-sm text-muted tabular-nums">
-            {t.t(`PostFigure.HostingCost.inEuro`, {
-              amount: formatMoney(toEuro(managed), HETZNER.currency, figure.language),
-            })}
-          </dd>
-        </div>
-        <div class="flex flex-col gap-1">
-          <dt class="text-sm text-muted">
-            {t.t(
-              cheaper === `seed`
-                ? `PostFigure.HostingCost.seedSaves`
-                : `PostFigure.HostingCost.managedSaves`,
-            )}
-          </dt>
-          <dd class={value}>
-            {t.t(`PostFigure.HostingCost.perMonth`, {
-              amount: formatMoney(monthly, HETZNER.currency, figure.language),
-            })}
-          </dd>
-          <dd class="text-sm text-muted tabular-nums">
-            {t.t(`PostFigure.HostingCost.perYear`, {
-              amount: formatMoney(12 * monthly, HETZNER.currency, figure.language),
-            })}
-          </dd>
-        </div>
-      </dl>
+      <div class="@container">
+        <dl class="grid gap-4 @2xl:grid-cols-3">
+          <div class="flex flex-col gap-1">
+            <dt class="text-sm text-muted">{t.t(`PostFigure.HostingCost.seed`)}</dt>
+            <dd class={value}>{money(seed, HETZNER.currency)}</dd>
+          </div>
+          <div class="flex flex-col gap-1">
+            <dt class="text-sm text-muted">{t.t(`PostFigure.HostingCost.managed`)}</dt>
+            <dd class={value}>{money(managed, MANAGED.currency)}</dd>
+            <dd class="text-sm text-muted tabular-nums">
+              {t.t(`PostFigure.HostingCost.inEuro`, {
+                amount: formatMoney(toEuro(managed), HETZNER.currency, figure.language),
+              })}
+            </dd>
+          </div>
+          <div class="flex flex-col gap-1">
+            <dt class="text-sm text-muted">
+              {t.t(
+                cheaper === `seed`
+                  ? `PostFigure.HostingCost.seedSaves`
+                  : `PostFigure.HostingCost.managedSaves`,
+              )}
+            </dt>
+            <dd class={value}>
+              {t.t(`PostFigure.HostingCost.perMonth`, {
+                amount: formatMoney(monthly, HETZNER.currency, figure.language),
+              })}
+            </dd>
+            <dd class="text-sm text-muted tabular-nums">
+              {t.t(`PostFigure.HostingCost.perYear`, {
+                amount: formatMoney(12 * monthly, HETZNER.currency, figure.language),
+              })}
+            </dd>
+          </div>
+        </dl>
+      </div>
     </PostFigure>
   )
 }
