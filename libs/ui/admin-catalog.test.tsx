@@ -28,14 +28,14 @@ import {
   catalogSettingsLine,
   filterCatalogItems,
 } from "./admin-catalog.tsx"
+import { AdminCatalogItemScreen } from "./admin-catalog-item.tsx"
 import {
-  AdminCatalogItemScreen,
   type AdminCatalogItemScreenProps,
   type CatalogItemDraft,
   catalogItemDraft,
   catalogItemFields,
   type CatalogShareLinksState,
-} from "./admin-catalog-item.tsx"
+} from "./admin-catalog-item-draft.ts"
 import {
   AdminCatalogSourceEditorScreen,
   AdminCatalogSourcesScreen,
