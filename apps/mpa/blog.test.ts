@@ -421,6 +421,32 @@ describe("a blog post", () => {
     expect(germanLine).toContain(`href="/blog/cron-jobs"`)
   })
 
+  it("keeps an Arabic post's inline code left to right and each language name on one line (#1146)", async () => {
+    const arabic = {
+      ...GERMAN_FULL,
+      slug: `marhaban`,
+      language: `ar` as const,
+      segments: [{ kind: `html` as const, html: `<p>ثبّت <code>@spy4x/platform</code> أولًا.</p>` }],
+      translations: [
+        { language: `en` as const, slug: `cron-jobs` },
+        { language: `zh-CN` as const, slug: `ni-hao` },
+      ],
+    }
+    const { get } = await blogSite({
+      ...listing([NEWER]),
+      [`/api/blog/posts/marhaban`]: () => Response.json({ post: arabic, readNext: [] }),
+    })
+    const { status, body } = await get("/ar/blog/marhaban")
+
+    expect(status).toBe(200)
+    expect(body).toContain(`<html lang="ar" dir="rtl"`)
+    expect(body).toContain(`<code dir="ltr">@spy4x/platform</code>`)
+    const line = body.match(/<p[^>]*data-e2e="blog-post-translations"[\s\S]*?<\/p>/)?.[0] ?? ``
+    const links = [...line.matchAll(/<a [^>]*>/g)].map(([tag]) => tag)
+    expect(links.length).toBe(2)
+    for (const link of links) expect(link).toMatch(/class="[^"]*\bwhitespace-nowrap\b/)
+  })
+
   it("names no other version for a post without translations (#530)", async () => {
     const { get } = await blogSite(answers(FULL))
     expect((await get("/blog/cron-jobs")).body).not.toContain(`blog-post-translations`)

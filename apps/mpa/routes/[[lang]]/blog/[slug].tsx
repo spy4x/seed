@@ -327,7 +327,8 @@ function PostBody(
 
 /**
  * The post's live translations, each named in its own language and linked at its own address, as
- * a list in the page's language: "Deutsch, Español and Français".
+ * a list in the page's language: "Deutsch, Español and Français". A name never breaks across
+ * lines, so "简体中文" stays whole at 390 px.
  */
 function TranslationLinks(
   { translations }: { translations: readonly BlogTranslation[] },
@@ -347,7 +348,7 @@ function TranslationLinks(
             href={postAddress(version)}
             hreflang={version.language}
             lang={version.language}
-            class="font-medium text-primary underline underline-offset-4"
+            class="font-medium whitespace-nowrap text-primary underline underline-offset-4"
           >
             {part.value}
           </a>
