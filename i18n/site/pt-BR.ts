@@ -25,7 +25,6 @@ export default {
   "SiteFooter.apiDocs": "Documentação da API",
   "SiteFooter.docs": "Documentação",
   "SiteFooter.changelog": "Registro de mudanças",
-  "SiteFooter.status": "O que já funciona",
   "SiteFooter.company": "Sobre",
   "SiteFooter.hire": "Para fundadores",
   "SiteFooter.about": "Quem é o Anton",
@@ -149,7 +148,8 @@ export default {
   "HomeStatus.groups": "Grupos com membros, funções, convites e transferência de dono",
   "HomeStatus.export":
     "Exportar um grupo para um arquivo, importá-lo como um grupo novo e importar notas de um CSV",
-  "HomeStatus.attachments": "Imagens e PDFs anexados às notas, dentro do espaço de cada plano",
+  "HomeStatus.attachments":
+    "Imagens e PDFs anexados às notas, até o limite de armazenamento de cada plano",
   "HomeStatus.billing": "Cobrança por membro com período de teste, pelo Stripe",
   "HomeStatus.account":
     "Foto de perfil, lista de dispositivos conectados, download dos seus dados e exclusão da conta com 7 dias para desistir",
@@ -183,12 +183,12 @@ export default {
     "Está. Dois produtos meus, o Pursekin e o Ringmaster, rodam nele, e toda alteração é testada antes e depois de entrar. Algumas partes ainda não existem: <status>veja a lista</status>.",
   "HomeFaq.buildQuestion": "Não sou desenvolvedor. Você pode criar o produto para mim?",
   "HomeFaq.buildAnswer":
-    "Posso. Eu crio produtos com o Seed a partir de {price}, com tudo no seu nome. <link>Veja o que você recebe</link>",
+    "Posso. Eu crio produtos com o Seed a partir de {price}, com tudo no seu nome. <link>Veja o que você recebe</link>.",
   "HomeHero.title": "Tudo o que seu app precisa antes do primeiro recurso",
   "HomeHero.lead":
     "O Seed é o starter kit de SaaS gratuito que já roda produtos reais. Cadastro, pagamentos, grupos e painel de administração já funcionam, então você só constrói a parte que torna o produto seu.",
   "HomeHero.founders":
-    "Não é desenvolvedor? Eu crio produtos com o Seed para fundadores. <link>Veja o que você recebe e quanto custa</link>",
+    "Não é desenvolvedor? Eu crio produtos com o Seed para fundadores. <link>Veja o que você recebe e quanto custa</link>.",
   "HomeHero.stack": "Licença MIT · Deno, Node ou Bun · um servidor com Docker Compose",
   "HomeHero.github": "Ver no GitHub",
   "HomeHero.demoTitle": "Seed em um minuto, do git clone ao painel de administração",
@@ -207,7 +207,7 @@ export default {
   "HomeFeatures.signInAlt":
     "A página de segurança de um perfil: a senha, um botão Adicionar chave de acesso, a verificação em duas etapas ativada e o começo da lista de dispositivos conectados.",
   "HomeFeatures.signInText":
-    "As pessoas criam conta com e-mail, Google, GitHub ou uma chave de acesso. Podem adicionar uma segunda etapa com um app autenticador e sair de qualquer dispositivo.",
+    "As pessoas entram com e-mail, Google, GitHub ou uma chave de acesso. Podem adicionar uma segunda etapa com um app autenticador e sair de qualquer dispositivo.",
   "HomeFeatures.billingTitle": "Pagamentos",
   "HomeFeatures.billingLink": "Como funciona a cobrança",
   "HomeFeatures.billingText":
@@ -232,7 +232,7 @@ export default {
     "Este site é o exemplo: página inicial, preços, páginas legais e uma newsletter, em nove idiomas.",
   "HomeFeatures.all": "Todos os recursos, com capturas de tela e status",
   "HomeServer.text":
-    "O Seed roda em qualquer servidor Linux que você alugar. O Compose sobe a API, o worker, o app web, o Postgres, o Valkey e o Traefik com certificados automáticos. Métricas e logs vão para o VictoriaMetrics e o VictoriaLogs, com o Grafana por cima, e um contêiner de backup salva uma cópia criptografada do banco todo dia. Vários produtos podem dividir o mesmo servidor. Nada é cobrado por requisição, então um pico de acessos não custa nada a mais.",
+    "O Docker Compose sobe a API, o worker, o app web, o Postgres, o Valkey e o Traefik com certificados automáticos. Métricas e logs vão para o VictoriaMetrics e o VictoriaLogs, com o Grafana por cima, e um contêiner de backup salva uma cópia criptografada do banco todo dia. Nada é cobrado por requisição, então um pico de acessos não custa nada a mais.",
   "HomeServer.skip":
     "Se você quer funções serverless ou a Vercel, o Seed não é para você: ele foi feito para um servidor que você controla.",
   "HomeQuickStart.agent": "Ou peça ao seu agente de IA: <prompt></prompt>.",
@@ -660,7 +660,8 @@ export default {
     "Este site: rápido, renderizado no servidor e usável com o JavaScript desligado, com preços, páginas legais, blog e newsletter.",
   "FeatureWebsite.fact1":
     "Preact no servidor, compilado com Vite; toda ação é um link ou formulário de verdade",
-  "FeatureWebsite.fact2": "Preços lidos do catálogo de planos do app",
+  "FeatureWebsite.fact2":
+    "Uma tabela de planos lida do catálogo de planos do app, pronta para a sua página de preços",
   "FeatureWebsite.fact3":
     "Uma newsletter com confirmação por e-mail, cancelamento com um clique e e-mails no idioma de quem lê",
   "FeatureWebsite.fact4":
@@ -710,7 +711,7 @@ export default {
   "FeaturePush.alt":
     "A página de notificações: três avisos não lidos sobre um novo dono de grupo, uma mudança de função e um convite, cada linha abrindo o assunto dela.",
   "FeatureBilling.catalog":
-    "Os planos ficam num só arquivo de catálogo; <pricing>a página de preços</pricing> lê dele",
+    "Os planos ficam num só arquivo de catálogo; <pricing>a tabela de planos abaixo</pricing> sai dele",
   "Features.title": "Recursos do Seed: login, grupos, cobrança, offline, admin",
   "Features.description":
     "O que vem no Seed: 2FA e login social, grupos com funções, cobrança por membro no Stripe, tempo real, app offline, painel de administração, monitoramento e backups.",

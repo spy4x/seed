@@ -89,7 +89,8 @@ sit under billing on `/features` (`FeatureDemoPlans`), as an example. A product 
 it removes `<FeatureDemoPlans />` and its `billing` line from `[[lang]]/features.tsx` and puts
 `<PricingDemoPlans />` (`components/pricing-demo-plans.tsx`) after `<PricingWays />` in
 `[[lang]]/pricing.tsx`. The table reads the plans from `libs/domain/billing`; point the
-`FeatureBilling.catalog` link in `features-data.tsx` back at `/pricing`.
+`FeatureBilling.catalog` link in `features-data.tsx` back at `/pricing`, and reword that message
+in every language so it names the pricing page instead of "the plans table below".
 
 **The blog.** The posts load only in demo mode, but they describe Seed. A product writes its posts
 in the admin app, and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script.

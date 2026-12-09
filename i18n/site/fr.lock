@@ -285,7 +285,7 @@ FeatureAdmin.notYet1	aa99b3481929000e
 FeatureAdmin.title	22c5a1a27664944c
 FeatureAdmin.watch	a083998316c74918
 FeatureBilling.alt	38e8bd57065809f6
-FeatureBilling.catalog	8a888d78cab82de1
+FeatureBilling.catalog	9c79aaeb3729345a
 FeatureBilling.code	23127fe9c071a382
 FeatureBilling.fact1	6f9b0251fc7a6475
 FeatureBilling.fact2	70b482698765a5d1
@@ -562,7 +562,7 @@ FeatureVisuals.serviceFiles	961ad90700639028
 FeatureVisuals.services	7c7ce2c64f30f927
 FeatureWebsite.code	8c3c79106391eff7
 FeatureWebsite.fact1	40ee3a3a570fbc55
-FeatureWebsite.fact2	9400679b6389018a
+FeatureWebsite.fact2	7f2e592a61d67dd5
 FeatureWebsite.fact3	48032056e3a8e4bb
 FeatureWebsite.fact4	78e7cab3ff814cfa
 FeatureWebsite.fact5	743829c03392abee
@@ -655,7 +655,7 @@ Hire.seedFree	06daae9b3b1d2afc
 Hire.weeks	6848147cd8665172
 Home.description	f9ab1c46bec291ae
 Home.title	f0ef6f7d1d04d12f
-HomeFaq.buildAnswer	4674109a76d47001
+HomeFaq.buildAnswer	5bc12ecfb11afd41
 HomeFaq.buildQuestion	97882c3b24c8e292
 HomeFaq.clientAnswer	3acb10b7e1699b78
 HomeFaq.clientQuestion	20c7396c23da96d3
@@ -690,7 +690,7 @@ HomeFeatures.realtimeText	fa3e66c0cf22e7a7
 HomeFeatures.realtimeTitle	5dfa22bdfdab3463
 HomeFeatures.signInAlt	d318f55d068d6d1f
 HomeFeatures.signInLink	a18b5a371b48646b
-HomeFeatures.signInText	46446051df92b9bd
+HomeFeatures.signInText	1db858e59a1dda74
 HomeFeatures.signInTitle	5883ea8fa96fa826
 HomeFeatures.title	6bd7ebd79554275c
 HomeFeatures.websiteLink	488c42d7ab63e652
@@ -699,7 +699,7 @@ HomeFeatures.websiteTitle	528afaa2ffbfd914
 HomeHero.aiPrompt	07be31899b349004
 HomeHero.demoCaption	66f79b2c73aef067
 HomeHero.demoTitle	d76d3dfd3acd93ac
-HomeHero.founders	a6dd011791e7edaf
+HomeHero.founders	d700ec0216d17720
 HomeHero.github	20672423d7169088
 HomeHero.lead	d34e53335c28b285
 HomeHero.stack	c3032b0b8702db4c
@@ -708,10 +708,10 @@ HomeQuickStart.agent	49c9be36e91fb9d6
 HomeQuickStart.guide	7743ca5b97270eb8
 HomeQuickStart.terminal	e0926fdac700b094
 HomeServer.skip	6e34c00d83a0f25a
-HomeServer.text	f885146b6f72feaf
+HomeServer.text	7e4af21cf4bc28f3
 HomeStatus.account	46066626f2468d77
 HomeStatus.admin	8f4c1cd9a43750a1
-HomeStatus.attachments	3a32784710abb236
+HomeStatus.attachments	f8444bc3bde89152
 HomeStatus.billing	6e73a0a721466ef6
 HomeStatus.export	8becd44783926beb
 HomeStatus.eyebrow	bea026a656036a8c
@@ -1027,7 +1027,6 @@ SiteFooter.product	fb9ef894175c3274
 SiteFooter.quickStart	0eb95fb6244c03f1
 SiteFooter.signIn	bfd402b2f6f38125
 SiteFooter.source	11506c59ef233e41
-SiteFooter.status	e34f6b7e46b13ca8
 SiteFooter.terms	ede5489964834a51
 SiteFrame.skip	ac576a66d4563e60
 SiteFrame.tryDemo	271c3b95f099b2c7
@@ -1077,7 +1076,7 @@ TwoPaths.hireRefund	b17b2627c18f1355
 TwoPaths.hireTitle	525c6eb962de92b3
 TwoPaths.selfText	ab8e2d7c130dcea3
 TwoPaths.selfTitle	72369f88c9f11b25
-TwoPaths.tests	839d8d63ca078f76
+TwoPaths.tests	6654aa8b517335d6
 TwoPaths.title	a52411b1c11cf590
 Unsubscribe.again	1e99b18aa9066241
 Unsubscribe.doneText	9ade155f2f479704

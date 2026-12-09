@@ -209,7 +209,7 @@ export default define.page(function Features({ state }) {
       tier.features.map((feature) => ({ label: feature.nav, href: `#${feature.id}` }))
     ),
     { label: t.t(`FeatureTierRuntime.nav`), href: `#runtime` },
-    { label: t.t(`SiteFooter.status`), href: `#status` },
+    { label: t.t(`HomeStatus.title`), href: `#status` },
     { label: t.t(`HomeFaq.eyebrow`), href: `#faq` },
   ]
   return (

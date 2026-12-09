@@ -627,12 +627,22 @@ describe("the public website", () => {
     expect(inner(german, "/de/for-founders")).toHaveLength(2)
   })
 
-  it("describes the home card with the words drawn on it", () => {
-    const card = OG_CARDS.find((card) => card.file === "home")!
+  it("draws a card for every Open Graph image the site describes (#1366)", () => {
+    const drawn = OG_CARDS.map((card) => card.file).filter((file) => file in OG_IMAGES)
 
-    expect(OG_IMAGES.home).toEqual({ headline: card.title, line: card.sub })
-    expect(ogImageAlt("home")).toBe(`Seed card: ${card.title}. ${card.sub}.`)
+    expect(drawn.toSorted()).toEqual(Object.keys(OG_IMAGES).toSorted())
   })
+
+  for (const card of OG_CARDS.filter((card) => card.file in OG_IMAGES)) {
+    it(`describes the ${card.file} card with the words drawn on it (#1366)`, () => {
+      const key = card.file as OgImageKey
+      // A title that ends a sentence keeps its own stop; any other gets one.
+      const stop = /[.!?]$/.test(card.title) ? `` : `.`
+
+      expect(OG_IMAGES[key]).toEqual({ headline: card.title, line: card.sub })
+      expect(ogImageAlt(key)).toBe(`Seed card: ${card.title}${stop} ${card.sub}.`)
+    })
+  }
 
   const ogCards: [string, OgImageKey][] = [
     ["/", "home"],
@@ -992,7 +1002,14 @@ describe("the public website", () => {
     expect(section).toContain(t.t(`HomeStatus.groups`))
     expect(section).toContain(t.t(`HomeStatus.notBuiltDesktop`))
     expect(hrefOf(linkNamed(section, "Follow progress on GitHub"))).toBe(`${REPOSITORY_URL}/issues`)
-    expect(html).toContain(`href="#status"`)
+    // "On this page" names the section by its own title.
+    const onThisPage = [
+      ...html.matchAll(
+        /<a\b[^>]*data-umami-event="on-this-page"[^>]*href="#status"[^>]*>([\s\S]*?)<\/a>/g,
+      ),
+    ].map((match) => linkText(match[1]))
+    expect(onThisPage.length).toBeGreaterThan(0)
+    for (const label of onThisPage) expect(label).toBe(t.t(`HomeStatus.title`))
   })
 
   it("sends every link to the status lists to /features#status in the page's language (#1341)", async () => {
@@ -1001,7 +1018,7 @@ describe("the public website", () => {
     const german = (await page("/de", languageHome)).html
 
     expect(hrefOf(linkNamed(home, "see the list"))).toBe(`/features#status`)
-    expect(hrefOf(linkNamed(element(home, `footer`)!, "What works today"))).toBe(
+    expect(hrefOf(linkNamed(element(home, `footer`)!, "Where it stands today"))).toBe(
       `/features#status`,
     )
     expect(compare).toContain(`href="/features#status"`)
