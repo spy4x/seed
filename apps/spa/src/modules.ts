@@ -12,6 +12,7 @@ import {
   disconnectRealtime,
   socketCalls,
   socketFirstOpen,
+  waitForFirstSync,
 } from "./realtime/index.ts"
 import {
   currentLayer as offlineLayer,
@@ -211,6 +212,11 @@ export interface StartOptions {
    * Defaults to {@link QUEUE_READ_DEADLINE_MS}; a test passes a short one.
    */
   queueReadDeadlineMs?: number
+  /**
+   * How long the start-up pull waits for the socket's first handshake outcome. Defaults to
+   * `FIRST_SYNC_DEADLINE_MS` (`realtime/index.ts`); a test passes its own.
+   */
+  firstSyncDeadlineMs?: number
 }
 
 /** How long a sign-out waits for the device to read the queue. */
@@ -232,13 +238,24 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
   const port = createAppCallPort(
     switches.realtime ? { userId, socket: socketCalls, socketFirstOpen } : { userId },
   )
+  // The start-up pull waits for the socket's first handshake outcome, so it reads after the server
+  // adopted the socket and the transport's pulls of held cursors are skipped. It reports whether
+  // it read, so a failed read runs those pulls instead: the runner stops once the socket opens.
+  let startUp = switches.realtime
   const runner = createSyncRunner({
     flush: async () => {
+      let startUpRead = (_ok: boolean) => {}
+      if (startUp) {
+        startUp = false
+        startUpRead = await waitForFirstSync(options.firstSyncDeadlineMs)
+      }
       const full = opened.full
       opened.full = false
       try {
         await reads.check(full)
+        startUpRead(true)
       } catch (error) {
+        startUpRead(false)
         // The retry must read what this run did not.
         opened.full ||= full
         throw error
