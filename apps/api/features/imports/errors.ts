@@ -32,6 +32,7 @@ const ERROR_DEFINITIONS: Record<ImportFeatureErrorCode, ErrorDefinition> = {
   AUTH_REQUIRED: { status: 401, message: "Authentication required" },
   GROUP_NOT_FOUND: { status: 404, message: "Group not found" },
   IMPORT_REFUSED: { status: 422, message: "The file cannot be imported" },
+  IMPORT_BUSY: { status: 429, message: "The import is busy. Try again in a moment." },
   FILE_TOO_LARGE: { status: 413, message: "The file is too large" },
   ITEM_NOT_FOUND: { status: 404, message: "Import not found" },
   VERSION_CONFLICT: { status: 409, message: "The import cannot take this step now" },
@@ -52,6 +53,7 @@ export function importErrorResponse(c: Context<APIContext>, error: unknown): Res
     ? error.code
     : "INTERNAL_ERROR"
   const definition = ERROR_DEFINITIONS[code]
+  if (code === "IMPORT_BUSY") c.header(`Retry-After`, `1`)
   return errorResponse(c, codeForStatus(definition.status), {
     message: error instanceof ImportError ? error.message : definition.message,
     reason: code,
