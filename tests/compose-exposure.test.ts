@@ -74,14 +74,17 @@ Deno.test("the proxy's only router is the health ping: none serves its dashboard
   expect(label(traefik, "traefik.http.routers.pingweb.service")).toBe("ping@internal")
   expect(
     (traefik.labels ?? []).filter((entry) => entry.includes(".loadbalancer.")),
-    "no route to the proxy's own port 8080",
+    `The proxy has no route to its own port 8080 (tests/compose-exposure.test.ts); remove each label below from traefik in compose.proxy.yml.`,
   ).toEqual([])
 })
 
 Deno.test("the proxy does not turn on Traefik's unauthenticated API", async () => {
   const { traefik } = await services("proxy")
   if (!traefik.command?.length) throw new Error("the proxy has no command to check")
-  expect(traefik.command.filter((flag) => flag.startsWith("--api"))).toEqual([])
+  expect(
+    traefik.command.filter((flag) => flag.startsWith("--api")),
+    `Traefik's API stays off, since it asks for no sign-in (tests/compose-exposure.test.ts); remove each flag below from the proxy's command in compose.proxy.yml.`,
+  ).toEqual([])
 })
 
 // In development the proxy routes to the API's /api/test/* routes (set-role, last-mail), so on all
@@ -97,7 +100,10 @@ Deno.test("the proxy publishes only its two web ports, on this machine unless th
 for (const file of ["shared", "dev", "prod"]) {
   Deno.test(`Grafana has no router in compose.${file}.yml`, async () => {
     const all = await services(file)
-    expect((all.grafana?.labels ?? []).filter((entry) => entry.startsWith("traefik."))).toEqual([])
+    expect(
+      (all.grafana?.labels ?? []).filter((entry) => entry.startsWith("traefik.")),
+      `Grafana is opened on this machine only, never through the proxy (tests/compose-exposure.test.ts); remove each label below from grafana in compose.${file}.yml.`,
+    ).toEqual([])
   })
 }
 
@@ -148,7 +154,10 @@ Deno.test("no monitoring service joins the proxy network, has a Traefik label or
       }
     }
   }
-  expect(reachable).toEqual([])
+  expect(
+    reachable,
+    `No monitoring service is reachable from outside the machine (tests/compose-exposure.test.ts); remove the proxy network, the Traefik label or the public address each line below names.`,
+  ).toEqual([])
   expect(checked).toBeGreaterThanOrEqual(MONITORING.length)
 })
 
@@ -187,7 +196,10 @@ Deno.test("in production plain HTTP for the SPA's and the MPA's hosts redirects 
   // On the API, which always runs: with SPA=false the SPA has no container and so no labels.
   expect(label(api, `traefik.http.middlewares.${middleware}.redirectscheme.scheme`)).toBe("https")
   expect(label(api, `traefik.http.middlewares.${middleware}.redirectscheme.permanent`)).toBe("true")
-  expect(spa?.labels?.filter((entry) => entry.includes("https-redirect"))).toEqual([])
+  expect(
+    spa?.labels?.filter((entry) => entry.includes("https-redirect")),
+    `The HTTPS redirect lives on the API, which always runs, and the SPA may not (tests/compose-exposure.test.ts); move each label below from spa to api in compose.prod.yml.`,
+  ).toEqual([])
   const hosts: [ComposeService, string, string][] = [
     [api, "http-${PROJECT}", "Host(`${DOMAIN}`)"],
     [mpa, "http-mpa-${PROJECT}", "Host(`${MPA_DOMAIN:-}`)"],
@@ -209,7 +221,10 @@ Deno.test("every port a project publishes is on this machine by default and move
         const match = port.match(
           /^\$\{([A-Z_]+_HOST_PORT):-127\.0\.0\.1:(\d+|\$\{[A-Z_]+\})\}:\d+$/,
         )
-        expect({ file, name, port, movable: match !== null })
+        expect(
+          { file, name, port, movable: match !== null },
+          `Every published port is on 127.0.0.1 by default and moves with a variable (docs/several-projects.md); write the port below as \${<NAME>_HOST_PORT:-127.0.0.1:<port>}:<container port>.`,
+        )
           .toEqual({ file, name, port, movable: true })
         variables.push(match![1])
       }
@@ -225,7 +240,10 @@ Deno.test("no project network claims a fixed subnet, so a second project gets a 
   for (const file of ["shared", "dev", "prod"]) {
     const networks = (await composeFile(file)).networks ?? {}
     for (const [name, network] of Object.entries(networks)) {
-      expect({ file, name, ipam: network?.ipam }).toEqual({ file, name, ipam: undefined })
+      expect(
+        { file, name, ipam: network?.ipam },
+        `No project network claims a fixed subnet, so a second project gets a free one (docs/several-projects.md, "The proxy network"); remove ipam from the network below.`,
+      ).toEqual({ file, name, ipam: undefined })
     }
     // Only the proxy's network has one name for every project, and the engine owns its addresses.
     // The one other network is Vector's way to the Docker socket proxy, named after the project.
@@ -239,21 +257,30 @@ Deno.test("every container and every image a project builds is named after the p
   const all = await services("shared")
   const base = "${PROJECT}/deno-base:${DENO_VERSION}"
   for (const [name, service] of Object.entries(all)) {
-    expect({ name, container: service.container_name })
+    expect(
+      { name, container: service.container_name },
+      `Every container is named after the project, so two projects share one host (tests/compose-exposure.test.ts); give the service below container_name: \${PROJECT}-${name} in compose.shared.yml.`,
+    )
       .toEqual({ name, container: `\${PROJECT}-${name}` })
     if (!service.build) continue
     // The database and backup images start from Postgres instead: the test below holds them to it.
     if (name === "db" || name === "backup") continue
     // The base image is the one built image with a name; every other build starts from it.
     if (name === "deno-base") expect(service.image).toBe(base)
-    else {expect({ name, args: service.build.args }).toEqual({
+    else {expect(
+        { name, args: service.build.args },
+        `Every image a project builds starts from its own base image (tests/compose-exposure.test.ts); pass BASE_IMAGE=${base} in the build args of the service below.`,
+      ).toEqual({
         name,
         args: expect.arrayContaining([`BASE_IMAGE=${base}`]),
       })}
   }
   for (const file of ["dev", "prod"]) {
     for (const [name, service] of Object.entries(await services(file))) {
-      expect({ file, name, container: service.container_name, image: service.image })
+      expect(
+        { file, name, container: service.container_name, image: service.image },
+        `Only compose.shared.yml names containers and images (tests/compose-exposure.test.ts); remove container_name and image from the service below in compose.${file}.yml.`,
+      )
         .toEqual({ file, name, container: undefined, image: undefined })
     }
   }
@@ -272,10 +299,13 @@ Deno.test("PgBouncer publishes no port and is on the project's own network only"
   for (const file of ["shared", "dev", "prod"]) {
     const pgbouncer = (await services(file)).pgbouncer
     if (file === "shared" && !pgbouncer) throw new Error("compose.shared.yml has no pgbouncer")
-    expect({ file, ports: pgbouncer?.ports }).toEqual({ file, ports: undefined })
-    expect({ file, networks: pgbouncer?.networks ?? ["default"] })
+    const fix =
+      `Only the project's own services reach PgBouncer (tests/compose-exposure.test.ts); remove its ports, every network but default and its traefik. labels in compose.${file}.yml.`
+    expect({ file, ports: pgbouncer?.ports }, fix).toEqual({ file, ports: undefined })
+    expect({ file, networks: pgbouncer?.networks ?? ["default"] }, fix)
       .toEqual({ file, networks: ["default"] })
-    expect((pgbouncer?.labels ?? []).filter((entry) => entry.startsWith("traefik."))).toEqual([])
+    expect((pgbouncer?.labels ?? []).filter((entry) => entry.startsWith("traefik.")), fix)
+      .toEqual([])
   }
 })
 
@@ -349,7 +379,10 @@ Deno.test("a container on the shared proxy network reaches no service by a name 
       }
     }
   }
-  expect(plain).toEqual([])
+  expect(
+    plain,
+    `On the shared proxy network a plain service name may answer from another project (tests/compose-exposure.test.ts); name the container instead, \${PROJECT}-<service>, in each variable below.`,
+  ).toEqual([])
 
   const shared = files[0]
   expect(shared.mpa?.environment).toContain("API_URL=http://${PROJECT}-api:${API_PORT:-8000}")

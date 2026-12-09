@@ -145,7 +145,10 @@ Deno.test("every FROM in every Dockerfile names its registry", async () => {
   for (const path of await dockerfiles()) {
     short.push(...imagesWithoutRegistry(await read(path)).map((image) => `${path}: FROM ${image}`))
   }
-  expect(short).toEqual([])
+  expect(
+    short,
+    `Every FROM names its registry, so every machine pulls the same image (tests/dockerfiles.test.ts); prefix each image below with its registry, such as docker.io/.`,
+  ).toEqual([])
 })
 
 Deno.test("every deno install and deno cache runs with --frozen, and each image's install tries three times", async () => {
@@ -153,11 +156,16 @@ Deno.test("every deno install and deno cache runs with --frozen, and each image'
   for (const path of await dockerfiles()) {
     unfrozen.push(...unfrozenInstalls(await read(path)).map((command) => `${path}: ${command}`))
   }
-  expect(unfrozen).toEqual([])
+  expect(
+    unfrozen,
+    `Every deno install and deno cache in a Dockerfile runs with --frozen, so a build never rewrites deno.lock (tests/dockerfiles.test.ts); add --frozen to each command below.`,
+  ).toEqual([])
+  const retried =
+    `An image installs its dependencies in three attempts, so one dropped download fails no build (tests/dockerfiles.test.ts); make its one install the command RETRIED_INSTALL in that file names.`
   // The base image installs the dependencies: with that line gone, nothing above would be checked.
-  expect(installs(await read("Dockerfile.base"))).toEqual([RETRIED_INSTALL])
+  expect(installs(await read("Dockerfile.base")), retried).toEqual([RETRIED_INSTALL])
   for (const path of [...NODE_BUN_DOCKERFILES, ...WEBSITE_NODE_BUN_DOCKERFILES]) {
-    expect({ path, installs: installs(await read(path)) }).toEqual({
+    expect({ path, installs: installs(await read(path)) }, retried).toEqual({
       path,
       installs: [RETRIED_INSTALL],
     })
@@ -201,7 +209,12 @@ Deno.test("every deno install of the Woodpecker pipelines tries three times, lik
   }
   // ci.yml's install step, at least, must be there to be checked.
   expect(commands.some((line) => line.startsWith(`ci.yml: `))).toBe(true)
-  expect(commands.filter((line) => !line.endsWith(`: ${RETRIED_INSTALL.slice(4)}`))).toEqual([])
+  expect(
+    commands.filter((line) => !line.endsWith(`: ${RETRIED_INSTALL.slice(4)}`)),
+    `Every deno install of a Woodpecker pipeline tries three times, as the images do (docs/woodpecker-ci-setup.md); replace each command below with: ${
+      RETRIED_INSTALL.slice(4)
+    }`,
+  ).toEqual([])
 })
 
 /** The install of the base image and the Node and Bun images: a dropped download gets two more attempts. */
@@ -237,14 +250,20 @@ export function imagesWithoutDigest(dockerfile: string): string[] {
 Deno.test("the Node and Bun images pin every image they start from by digest", async () => {
   for (const path of [...NODE_BUN_DOCKERFILES, ...WEBSITE_NODE_BUN_DOCKERFILES]) {
     const dockerfile = await read(path)
-    expect({ path, loose: imagesWithoutDigest(dockerfile) }).toEqual({ path, loose: [] })
+    expect(
+      { path, loose: imagesWithoutDigest(dockerfile) },
+      `The Node and Bun images pin every image they start from by digest (tests/dockerfiles.test.ts); add @sha256:<digest> to each image below.`,
+    ).toEqual({ path, loose: [] })
     expect(instructions(dockerfile).filter((line) => /^FROM\s/i.test(line)).length).toBe(2)
   }
 })
 
 Deno.test("the CI image of the browser steps pins the Playwright image it starts from by digest", async () => {
   const path = `infra/ci/playwright.dockerfile`
-  expect({ path, loose: imagesWithoutDigest(await read(path)) }).toEqual({ path, loose: [] })
+  expect(
+    { path, loose: imagesWithoutDigest(await read(path)) },
+    `The browser steps' CI image pins the Playwright image by digest (tests/dockerfiles.test.ts); add @sha256:<digest> to each image below.`,
+  ).toEqual({ path, loose: [] })
 })
 
 Deno.test("the Node image runs the API on Node, and the Bun image on Bun", async () => {
@@ -265,7 +284,10 @@ Deno.test("the Deno API image hands SIGTERM to the API: its shell execs every de
   const [shell, flag, script] = JSON.parse(cmd.replace(/^CMD\s+/i, ``)) as string[]
   expect([shell, flag]).toEqual([`sh`, `-c`])
   const runs = [...script.matchAll(/(\S+)\s+deno\s+task\s/g)].map((match) => match[1])
-  expect(runs).toEqual([`exec`, `exec`])
+  expect(
+    runs,
+    `The Deno API image's shell hands SIGTERM to the API, so docker stop lets it drain (tests/dockerfiles.test.ts); start each deno task in its CMD with exec.`,
+  ).toEqual([`exec`, `exec`])
 })
 
 Deno.test("the website's Node image runs it on Node, and its Bun image on Bun", async () => {
@@ -374,7 +396,10 @@ export function usesBaseImage(dockerfile: string): boolean {
 
 Deno.test("every Deno image starts from the base image, and every other Dockerfile is listed", async () => {
   // A new Dockerfile must either use the base image or join a list on purpose.
-  expect(await dockerfiles()).toEqual([
+  expect(
+    await dockerfiles(),
+    `Every Dockerfile is listed in tests/dockerfiles.test.ts; add a new one to the list it belongs to there (BASE_IMAGE_DOCKERFILES when it starts from the base image), and drop one that is gone.`,
+  ).toEqual([
     ...BASE_IMAGE_DOCKERFILES,
     ...NODE_BUN_DOCKERFILES,
     ...WEBSITE_NODE_BUN_DOCKERFILES,
@@ -384,7 +409,10 @@ Deno.test("every Deno image starts from the base image, and every other Dockerfi
   for (const path of BASE_IMAGE_DOCKERFILES) {
     if (!usesBaseImage(await read(path))) without.push(path)
   }
-  expect(without).toEqual([])
+  expect(
+    without,
+    `Every Deno image starts from the base image (tests/dockerfiles.test.ts); give each Dockerfile below an ARG BASE_IMAGE=<default> line before its FROM \${BASE_IMAGE}.`,
+  ).toEqual([])
 })
 
 Deno.test("a Dockerfile uses the base image only with its ARG before a FROM ${BASE_IMAGE}", () => {
@@ -428,7 +456,10 @@ export function unreadableCopies(dockerfile: string): string[] {
 Deno.test("the nginx images make every file they serve readable under any umask", async () => {
   for (const path of NGINX_DOCKERFILES) {
     const dockerfile = await read(path)
-    expect({ path, unreadable: unreadableCopies(dockerfile) }).toEqual({ path, unreadable: [] })
+    expect(
+      { path, unreadable: unreadableCopies(dockerfile) },
+      `nginx can read every file it serves under any umask (tests/dockerfiles.test.ts); run chmod -R a+rX on each source below in the build stage, or copy it with --chmod.`,
+    ).toEqual({ path, unreadable: [] })
     // An image that copied nothing from its build would pass without checking anything.
     expect(instructions(dockerfile).some((line) => /^COPY\s+--from=/i.test(line))).toBe(true)
   }

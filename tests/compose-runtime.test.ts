@@ -37,7 +37,10 @@ Deno.test("APP_RUNTIME knows Node and Bun besides Deno, the default", () => {
 
 Deno.test("a runtime's Compose file changes migrate, api, worker and mpa, and nothing else", async () => {
   for (const runtime of OTHER_RUNTIMES) {
-    expect(Object.keys(await servicesOf(runtime)).sort()).toEqual([
+    expect(
+      Object.keys(await servicesOf(runtime)).sort(),
+      `A runtime's Compose file changes migrate, api, worker and mpa, and nothing else (tests/compose-runtime.test.ts); move any other service of the ${runtime} file below into the shared Compose file.`,
+    ).toEqual([
       "api",
       "migrate",
       "mpa",

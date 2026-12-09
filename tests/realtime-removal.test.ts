@@ -46,7 +46,10 @@ Deno.test("only the composition root imports the WebSocket module", async () => 
   const importers = await filesImportingTheModule()
   // An empty walk would pass silently, so the one allowed importer must be found.
   expect(importers).toContain(COMPOSITION_ROOT)
-  expect(importers.filter((file) => file !== COMPOSITION_ROOT)).toEqual([])
+  expect(
+    importers.filter((file) => file !== COMPOSITION_ROOT),
+    `Only the composition root, ${COMPOSITION_ROOT}, imports ${MODULE_ROOT}, so a product can delete the socket (docs/decisions/003-swappable-transport-and-local-data.md); hand each file below what it needs through ${COMPOSITION_ROOT}.`,
+  ).toEqual([])
 })
 
 Deno.test("the WebSocket module's folder holds the socket's code", async () => {

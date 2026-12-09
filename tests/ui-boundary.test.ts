@@ -56,5 +56,11 @@ Deno.test("no app imports RailShell: every app's frame is the library's AppShell
       found.push(`${relative(appsDir, filename)}: ${violation.message}`)
     }
   }
-  if (found.length > 0) throw new Error(`RailShell is imported in:\n${found.join("\n")}`)
+  if (found.length > 0) {
+    throw new Error(
+      `Every app draws the library's AppShell through libs/ui, never RailShell (tests/ui-boundary.test.ts); replace RailShell with AppShell in each file below:\n${
+        found.join("\n")
+      }`,
+    )
+  }
 })
