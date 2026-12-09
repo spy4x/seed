@@ -425,8 +425,13 @@ export class PostgresNoteRepository implements NoteRepository {
     return row?.groupId ?? null
   }
 
-  searchForMember(userId: number, text: string, limit: number): Promise<NoteSearchHit[]> {
-    return searchNotesForMember(this.sql, userId, text, limit)
+  searchForMember(
+    userId: number,
+    text: string,
+    limit: number,
+    groupId?: string,
+  ): Promise<NoteSearchHit[]> {
+    return searchNotesForMember(this.sql, userId, text, limit, groupId)
   }
 
   /**

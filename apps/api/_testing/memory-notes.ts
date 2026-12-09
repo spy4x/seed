@@ -57,13 +57,20 @@ export class MemoryNoteRepository implements NoteRepository {
   }
 
   /**
-   * Live notes in the user's groups whose title or body contains every word of `text`, newest
-   * first. A stand-in for the full text query; the integration test covers the real one.
+   * Live notes in the user's groups (or in `groupId` alone) whose title or body contains every
+   * word of `text`, newest first. A stand-in for the full text query; the integration test covers
+   * the real one.
    */
-  async searchForMember(userId: number, text: string, limit: number): Promise<NoteSearchHit[]> {
+  async searchForMember(
+    userId: number,
+    text: string,
+    limit: number,
+    groupId?: string,
+  ): Promise<NoteSearchHit[]> {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean)
     const hits: NoteSearchHit[] = []
     for (const note of this.notes.values()) {
+      if (groupId !== undefined && note.groupId !== groupId) continue
       if (!this.groups || await this.groups.roleOf(note.groupId, userId) === null) continue
       const haystack = `${note.title} ${note.body}`.toLowerCase()
       if (!words.every((word) => haystack.includes(word))) continue

@@ -1,239 +1,36 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { Hono } from "hono"
-import { CommandBus, QueryBus } from "@spy4x/platform/cqrs"
-import { createKvStore } from "@spy4x/platform/rate-limit"
-import { ApiTokenAccess } from "@domain/api-tokens"
-import { GroupRole } from "@domain/groups"
-import { UserMFAStatus } from "@domain/identity"
-import { NoteCreateCommand, NoteGetQuery, NoteListQuery, NoteUpdateCommand } from "@domain/notes"
-import type { LiveApiToken } from "@server/api-tokens/api-tokens.ts"
-import { FREE_PLAN_ID } from "@domain/billing"
-import { type Query } from "@spy4x/platform/cqrs"
-import type { Actor } from "@domain/identity"
-import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
-import { createSessionGate } from "../cqrs/session-gate.ts"
-import { tokenMessagesOf, TokenNeed } from "../cqrs/token-scope.ts"
-import { createTokenApiResources } from "../features/token-api-resources.ts"
-import { createEntitlementGate } from "../cqrs/entitlement-gate.ts"
-import { ENTITLEMENT_NEEDS } from "../cqrs/entitlement-needs.ts"
-import { buildAuthData } from "../_testing/fake-auth.ts"
-import { MemoryNoteRepository, roles } from "../_testing/memory-notes.ts"
-import type { APIContext } from "../_types.ts"
-import {
-  createNoteCreateHandler,
-  createNoteGetHandler,
-  createNoteListHandler,
-  createNoteUpdateHandler,
-} from "../features/notes/handlers.ts"
-import { createTokenRateLimits } from "../middlewares/token-rate-limits.ts"
-import {
-  createTokenApiRoute,
-  tokenActorOf,
-  type TokenApiContext,
-  type TokenApiResource,
-} from "./token-api.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { apiError } from "../_testing/api-error.ts"
+import type { Actor } from "@domain/identity"
+import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
+import type { APIContext } from "../_types.ts"
+import { createTokenRateLimits } from "../middlewares/token-rate-limits.ts"
+import type { TokenApiContext, TokenApiResource } from "./token-api.ts"
 import { TEST_PLANS, testUsage } from "../../../libs/domain/billing/test-plans.ts"
+import {
+  API,
+  createNote,
+  errorCode,
+  groupId,
+  headers,
+  memoryKv,
+  noteId,
+  otherGroupId,
+  OWNER,
+  PING_RESOURCE,
+  READER,
+  tokenApiAppOn,
+  TOKENS,
+  VIEWER_WRITER,
+  viewerGroupId,
+  WRITER,
+  WRITER_TWO,
+} from "../_testing/token-api-app.ts"
 
-/**
- * The token API over real buses, the real session gate and the real note handlers, with notes in
- * memory: what a token may reach is decided where the SPA's requests are decided too. Only the
- * token lookup is a stand-in; `tests/integration/api-tokens.integration.test.ts` covers it.
- */
+const buildApp = tokenApiAppOn(TEST_PLANS, testUsage)
 
-const API = "http://app.example.com/api/v1"
-const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"
-/** A group the owner belongs to as well, but no token here is for. */
-const otherGroupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111003"
-/** A group where the owner is only a viewer. */
-const viewerGroupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111004"
-const noteId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111001"
-const OWNER = 1
-
-const READER = "tpl_reader000000000000000"
-const WRITER = "tpl_writer000000000000000"
-const WRITER_TWO = "tpl_writer200000000000000"
-const VIEWER_WRITER = "tpl_viewer000000000000000"
-
-function live(id: string, group: string, access: ApiTokenAccess): LiveApiToken {
-  return { id, userId: OWNER, userMfa: UserMFAStatus.NOT_CONFIGURED, groupId: group, access }
-}
-
-const TOKENS = new Map<string, LiveApiToken>([
-  [READER, live("token-reader", groupId, ApiTokenAccess.READ)],
-  [WRITER, live("token-writer", groupId, ApiTokenAccess.WRITE)],
-  [WRITER_TWO, live("token-writer-two", groupId, ApiTokenAccess.WRITE)],
-  [VIEWER_WRITER, live("token-viewer", viewerGroupId, ApiTokenAccess.WRITE)],
-])
-
-function memoryKv() {
-  const entries = new Map<string, unknown>()
-  return createKvStore({
-    backend: {
-      get: (key) => Promise.resolve(entries.get(key)),
-      set: (key, value) => Promise.resolve(void entries.set(key, value)),
-      delete: (key) => Promise.resolve(void entries.delete(key)),
-    },
-  })
-}
-
-/**
- * The token API on in-memory stores, `limit` requests a window per budget. With `ipStoreDown` the
- * address budget's store throws on every call, as when Valkey is down, and the failure is recorded
- * in `storeErrors` instead of thrown.
- */
-/** A rate-limit store whose backend fails on every call. */
-function downKv() {
-  const down = () => Promise.reject(new Error(`store down`))
-  return createKvStore({ backend: { get: down, set: down, delete: down } })
-}
-
-/** A query of a product's resource, as a test stands one in: it reads the actor it is sent with. */
-class PingQuery implements Query<{ actor: Actor; groupId: string }, { actor: Actor }> {
-  readonly __resultType?: { actor: Actor }
-  constructor(public data: { actor: Actor; groupId: string }) {}
-}
-
-/** A query no resource names: a token may never send it. */
-class UnnamedQuery implements Query<{ actor: Actor; groupId: string }, string> {
-  readonly __resultType?: string
-  constructor(public data: { actor: Actor; groupId: string }) {}
-}
-
-/** An error only the test resource knows how to answer. */
-class PingError extends Error {}
-
-/**
- * A product's resource, as a test stands one in: `GET /groups/:groupId/ping` sends `PingQuery`,
- * `/unnamed` sends a message it does not name, and `/broken` throws its own error, answered 418.
- */
-const PING_RESOURCE: TokenApiResource = {
-  messages: new Map([[PingQuery, TokenNeed.READ]]),
-  routes: ({ queryBus }) => {
-    const app = new Hono<TokenApiContext>()
-    app.get("/groups/:groupId/ping", async (c) => {
-      const query = new PingQuery({ actor: tokenActorOf(c), groupId: c.req.param("groupId") })
-      return c.json(await queryBus.execute(query))
-    })
-    app.get("/groups/:groupId/unnamed", async (c) => {
-      const query = new UnnamedQuery({ actor: tokenActorOf(c), groupId: c.req.param("groupId") })
-      return c.json(await queryBus.execute(query))
-    })
-    app.get("/groups/:groupId/broken", () => {
-      throw new PingError("broken")
-    })
-    return app
-  },
-  errorResponse: (c, error) =>
-    c.json({ ping: error instanceof PingError ? `refused` : `other` }, 418),
-}
-
-function buildApp(
-  limit = 100,
-  ipStoreDown = false,
-  notesSetup: NotesSetup = NOTES_ON,
-  extra: TokenApiResource[] = [],
-) {
-  const groups = roles({
-    [`${groupId}:${OWNER}`]: GroupRole.OWNER,
-    [`${otherGroupId}:${OWNER}`]: GroupRole.OWNER,
-    [`${viewerGroupId}:${OWNER}`]: GroupRole.VIEWER,
-  })
-  const notes = new MemoryNoteRepository(groups)
-  const dependencies = { notes, groups }
-  const resources = [
-    ...createTokenApiResources({
-      notes: notesSetup,
-      noteListCursor: {
-        encode: () => Promise.resolve("next"),
-        decode: () => Promise.resolve({ updatedAt: new Date(0), id: noteId }),
-      },
-    }),
-    ...extra,
-  ]
-  const sessionGate = createSessionGate([], tokenMessagesOf(resources))
-  const commands = new CommandBus()
-  commands.use(sessionGate)
-  commands.use(createEntitlementGate({
-    billingEnabled: true,
-    plans: TEST_PLANS,
-    planOf: () => Promise.resolve(FREE_PLAN_ID),
-    roleOf: (group, user) => groups.roleOf(group, user),
-    usage: testUsage({
-      maxNotes: (group) =>
-        Promise.resolve([...notes.notes.values()].filter((note) => note.groupId === group).length),
-    }),
-  }, ENTITLEMENT_NEEDS))
-  commands.register(NoteCreateCommand, createNoteCreateHandler(dependencies))
-  commands.register(NoteUpdateCommand, createNoteUpdateHandler(dependencies))
-  const queries = new QueryBus()
-  queries.use(sessionGate)
-  queries.register(NoteListQuery, createNoteListHandler(dependencies))
-  queries.register(NoteGetQuery, createNoteGetHandler(dependencies))
-  const handled: string[] = []
-  queries.register(PingQuery, (query) => Promise.resolve({ actor: query.data.actor }))
-  queries.register(UnnamedQuery, () => (handled.push("UnnamedQuery"), Promise.resolve("served")))
-  const refusals: string[] = []
-  const reported: unknown[] = []
-  const stores = new Map<string, ReturnType<typeof memoryKv>>()
-  const storeErrors: unknown[] = []
-  const limits = createTokenRateLimits({
-    windowMs: 60_000,
-    limit,
-    store: (name) =>
-      ipStoreDown && name === `ratelimit-api-token-ip`
-        ? downKv()
-        : stores.get(name) ?? stores.set(name, memoryKv()).get(name)!,
-    onStoreError: (error) => {
-      if (!ipStoreDown) throw error
-      storeErrors.push(error)
-    },
-  })
-  const route = createTokenApiRoute({
-    authenticate: (_c, presented) => Promise.resolve(TOKENS.get(presented ?? "") ?? null),
-    commandBus: commands,
-    queryBus: queries,
-    limitByIp: limits.failuresByIp,
-    limitByToken: limits.byToken,
-    auditRefusal: (_c, tokenId, reason) => (
-      refusals.push(`${tokenId} ${reason}`), Promise.resolve()
-    ),
-    reportError: (_c, error) => void reported.push(error),
-  }, resources)
-  // `parseAuth` sets a signed-in session here, as it would for a browser with a cookie: the token
-  // API must not use it.
-  const app = new Hono<APIContext>().basePath("/api")
-  app.use("*", async (c, next) => {
-    c.set("requestId", "req-test-1")
-    c.set("auth", buildAuthData())
-    await next()
-  })
-  app.route("/v1", route)
-  return { app, notes, refusals, limits, storeErrors, handled, reported }
-}
-
-function headers(token?: string, ip = "198.51.100.7"): Record<string, string> {
-  return {
-    "content-type": "application/json",
-    "x-real-ip": ip,
-    cookie: "sessionIdToken=1:token",
-    ...(token ? { authorization: `Bearer ${token}` } : {}),
-  }
-}
-
-function createNote(app: Hono<APIContext>, token: string | undefined, group = groupId) {
-  return app.request(`${API}/groups/${group}/notes`, {
-    method: "POST",
-    headers: headers(token),
-    body: JSON.stringify({ id: uuidV7(), title: "From a script", body: "" }),
-  })
-}
-
-async function errorCode(response: Response): Promise<string> {
-  return (await apiError(response)).reason ?? ``
-}
+/** The token API's own behaviour and the notes' first four routes; the harness says what is real. */
 
 describe("token API", () => {
   it("lists and reads the notes of its group with a read-only token", async () => {

@@ -159,5 +159,29 @@ Deno.test("the note search against Postgres", async (t) => {
         expect(hit.snippet).toBe("/usr/bin holds the tools.")
       },
     )
+
+    await t.step(
+      "a search limited to one group finds only that group's notes, and none of a stranger's",
+      async () => {
+        const { groupId, owner, stranger } = await team(sql)
+        const groupOf = async (userId: number, except = uuidV7()) =>
+          (await sql<{ groupId: string }[]>`
+            SELECT group_id FROM group_members WHERE user_id = ${userId} AND group_id <> ${except}
+          `)[0].groupId
+        const homeId = await groupOf(owner, groupId)
+        const strangersId = await groupOf(stranger)
+        await write(groupId, owner, "Team kayak")
+        await write(homeId, owner, "Home kayak")
+        await write(strangersId, stranger, "Stranger kayak")
+        const titlesIn = async (group: string) =>
+          (await notes.searchForMember(owner, "kayak", NOTE_SEARCH_LIMIT, group))
+            .map((hit) => hit.title)
+
+        expect((await titles(owner, "kayak")).sort()).toEqual(["Home kayak", "Team kayak"])
+        expect(await titlesIn(groupId)).toEqual(["Team kayak"])
+        expect(await titlesIn(homeId)).toEqual(["Home kayak"])
+        expect(await titlesIn(strangersId)).toEqual([])
+      },
+    )
   })
 })

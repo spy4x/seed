@@ -46,7 +46,8 @@ interface SearchRow {
  * The live notes matching `text` in the groups `userId` is an active member of, best first: the
  * membership join, the live-group and live-user checks and the deleted-note check are in the same
  * statement as the match and the limit, so a note of another group can never be counted, ranked or
- * returned. The snippet is built for the returned rows only.
+ * returned. The snippet is built for the returned rows only. With `groupId` the membership join
+ * keeps that one group, so a group the user is not in still gives nothing.
  *
  * A failure is rethrown without the database's error, which can carry the query's parameters,
  * the searched text among them: whatever logs it must not log what a person searched for.
@@ -56,6 +57,7 @@ export async function searchNotesForMember(
   userId: number,
   text: string,
   limit: number,
+  groupId?: string,
 ): Promise<NoteSearchHit[]> {
   const query = prefixQuery(text)
   if (query === null) return []
@@ -93,6 +95,7 @@ export async function searchNotesForMember(
             ts_rank(notes.search_vector, search.query) AS rank
           FROM to_tsquery('simple', ${query}) AS search(query)
           INNER JOIN group_members ON group_members.user_id = ${userId}
+            ${groupId === undefined ? sql`` : sql`AND group_members.group_id = ${groupId}`}
           INNER JOIN users ON users.id = group_members.user_id AND users.deleted_at IS NULL
           INNER JOIN groups ON groups.id = group_members.group_id AND groups.deleted_at IS NULL
           INNER JOIN notes
