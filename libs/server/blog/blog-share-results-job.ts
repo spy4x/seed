@@ -187,7 +187,7 @@ export function shareTarget(
         ? { kind, host: link.hostname, slug: parts[0] }
         : wrong(`a Hashnode post (https://blog.example.com/post)`)
     default:
-      return { error: `Seed reads no numbers from this kind of channel.` }
+      return { error: `No numbers can be read from this kind of channel.` }
   }
 }
 

@@ -107,7 +107,7 @@ const REASON_MAX = 200
 
 /** The reason a `once` row keeps when an earlier run was cut off before it heard back. */
 export const AUTO_POST_INTERRUPTED =
-  `the last try stopped before Seed heard back, so the post may be there already. Check the channel`
+  `the last try stopped before the channel answered, so the post may be there already. Check the channel`
 
 /** Whether a client's error says the post may exist, as `@spy4x/integrations` words it. */
 export function mayHavePosted(error: string): boolean {
