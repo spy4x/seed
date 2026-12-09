@@ -113,8 +113,8 @@ a width of their own.
   sideways on a phone (`overflow-x-auto`, `flex-nowrap`) rather than wrapping into many lines.
 - **Empty states:** `EmptyState` inside the section's own `Card`, never a dashed box beside solid
   cards: one sentence on what goes here and one primary action.
-- **Links inside rows** look like links (`text-accent underline-offset-2 hover:underline`), or the
-  whole row is the link.
+- **Links inside rows** take the link style of preact-components' `docs/design-language.md`
+  ("Colour, apart from the brand hue"), or the whole row is the link.
 - **Primary buttons** are `w-full sm:w-auto` and sit at the right of a form's footer from `sm`.
 
 ## Build
