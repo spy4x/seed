@@ -20,7 +20,7 @@ import {
   readDoc,
   type SiteDoc,
 } from "../../../docs-site.ts"
-import { DEFAULT_LANGUAGE, localePath } from "../../../languages.ts"
+import { DEFAULT_LANGUAGE, localePath, pathLanguage } from "../../../languages.ts"
 import { PERSON_JSON_LD, SITE_NAME, SiteFrame } from "../../../site.tsx"
 import { SiteLanguage, useSite } from "../../../use-site.tsx"
 import { define, type State } from "../../../utils.ts"
@@ -193,7 +193,7 @@ function renderNotFound(ctx: Context<State>): Response | Promise<Response> {
     <SiteLanguage language={ctx.state.language}>
       <SiteFrame
         state={ctx.state}
-        path={ctx.url.pathname}
+        path={pathLanguage(ctx.url.pathname).path}
         head={{ ...DOC_NOT_FOUND, noindex: true }}
       >
         <section
