@@ -7,6 +7,7 @@ import {
 } from "@spy4x/platform/universal/text"
 import type { AdminUserPreferences } from "./preferences.ts"
 import type { GuestStats } from "./guests.ts"
+import type { AdminGroupStats } from "./group-stats.ts"
 import type { PictureState } from "./profile-picture.ts"
 import { parseSort, serializeSort, type SortRule } from "@spy4x/platform/universal/sort"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
@@ -1265,6 +1266,8 @@ export interface AdminStats {
   activePerDay: AdminDailyCount[]
   /** Guest accounts started, kept and cleaned up over the same days. */
   guests?: GuestStats
+  /** Active groups, groups active together, and weekly sign-up cohorts. */
+  groupActivity?: AdminGroupStats
 }
 
 /** The roles an operator-area page may pick from, lowest first. */
@@ -1307,6 +1310,7 @@ export * from "./admin-website-stats.ts"
 export * from "./admin-jobs.ts"
 export * from "./preferences.ts"
 export * from "./guests.ts"
+export * from "./group-stats.ts"
 export * from "./data-export.ts"
 export * from "./telegram.ts"
 export * from "./profile-picture.ts"

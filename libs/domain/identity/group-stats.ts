@@ -1,0 +1,46 @@
+/**
+ * Group activity and weekly cohorts for the operator dashboard: whether groups keep using the
+ * product, and whether more than one of their members does. Counts only, never a group's name, id,
+ * member or content.
+ *
+ * A group is active in a window when a person (not an operator acting from the admin area) did
+ * something its activity log records in that window. Groups owned by a guest account count
+ * nowhere.
+ *
+ * @module
+ */
+
+import type { AdminStatChange } from "./+lib.ts"
+
+/** The weeks after its sign-up week for which a cohort counts its active groups. */
+export const ADMIN_COHORT_WEEKS = [1, 2, 4, 8] as const
+
+/** How many sign-up weeks the cohort list covers, the current week included. */
+export const ADMIN_COHORT_COUNT = 12
+
+/** The groups that signed up in one UTC week, and how many of them were active later. */
+export interface AdminGroupCohort {
+  /** The week's Monday (UTC), `YYYY-MM-DD`. */
+  weekOf: string
+  /**
+   * Groups created that week, deleted ones included while their row exists: a deleted group is one
+   * that left. A group is removed for good 30 days after its deletion, or at once with its owner's
+   * account, and then drops out of this count, so a late week's share can read too high.
+   */
+  groups: number
+  /**
+   * One count per {@link ADMIN_COHORT_WEEKS}: the cohort's groups active in week `n`, the seven
+   * days that start `7 × n` days after `weekOf`. `null` while that week has not ended.
+   */
+  active: (number | null)[]
+}
+
+/** The dashboard's group numbers. */
+export interface AdminGroupStats {
+  /** Groups active in the last 7 days, and in the 7 days before. */
+  active: AdminStatChange
+  /** Of those, groups with two or more different active people in the same 7 days. */
+  activeTogether: AdminStatChange
+  /** {@link ADMIN_COHORT_COUNT} sign-up weeks, oldest first, ending with the current week. */
+  cohorts: AdminGroupCohort[]
+}
