@@ -2168,9 +2168,9 @@ export default {
   "AccountDelete.blocked":
     "Você é dono de grupos que outras pessoas ainda usam ou pagam. Resolva cada um deles primeiro e depois volte aqui.",
   "AuthScreen.demoNote":
-    "Esta é uma demonstração pública, apagada toda noite. Contas novas já vêm com dados de exemplo para explorar.",
+    "Esta é uma demonstração pública, apagada toda noite. Contas novas já vêm com dados de exemplo para explorar. O painel de administração da demonstração também é público, então até a limpeza da noite outros visitantes podem ver seu e-mail e seu endereço IP.",
   "AuthScreen.demoGuestNote":
-    "Esta é uma demonstração pública, apagada toda noite. Toda conta nova, de visitante ou não, já vem com dados de exemplo para explorar.",
+    "Esta é uma demonstração pública, apagada toda noite. Toda conta nova, de visitante ou não, já vem com dados de exemplo para explorar. O painel de administração da demonstração também é público, então até a limpeza da noite outros visitantes podem ver seu e-mail e seu endereço IP.",
   "AuthScreen.tryFirst": "Experimente o app primeiro ou crie uma conta com seu e-mail.",
   "AuthScreen.invitedTitle": "Você foi convidado para um grupo",
   "AuthScreen.invitedSignIn": "Entre para ver o convite e participar.",

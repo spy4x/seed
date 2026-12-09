@@ -2,11 +2,13 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { MiddlewareHandler } from "hono"
 import {
+  accountAuditEvent,
   ADMIN_AUDIT_EXPORT_MAX,
   ADMIN_AUDIT_NO_FILTER,
   ADMIN_AUDIT_PAGE_SIZE,
   type AdminAuditEntry,
   type AdminAuditFilter,
+  AuthAuditEventType,
   UserRole,
 } from "@domain/identity"
 import { BILLING_AUDIT_EVENT_TYPES } from "@domain/billing"
@@ -63,6 +65,7 @@ function buildApp(
     entries = [entry],
     next = nextKey as AdminAuditPageKey | null,
     signedIn = true,
+    publicDemo = false,
   } = {},
 ) {
   const calls: unknown[][] = []
@@ -88,6 +91,7 @@ function buildApp(
       auth: testSessionGuards(),
       mutationGuards: testMutationGuards,
       modules: [route],
+      isPublicDemoAdmin: () => Promise.resolve(publicDemo),
     }),
     signedIn ? buildAuthData({ user: { id: userId, role } }) : null,
   )
@@ -272,6 +276,65 @@ describe("audit log routes", () => {
     expect(row).toContain(`'=HYPERLINK`)
     expect(row).toContain(`'+cmd`)
     expect(row).toContain(`'@SUM`)
+  })
+})
+
+describe("audit log routes on the public demo", () => {
+  // Only the private admin can remove or resend (the demo guard refuses the public account), so
+  // the address these rows mask is a real subscriber's.
+  const removed: AdminAuditEntry = {
+    ...entry,
+    key: "account-20",
+    event: accountAuditEvent(AuthAuditEventType.NEWSLETTER_SUBSCRIBER_REMOVED),
+    identifier: "news:j***@e***.com",
+  }
+  const resent: AdminAuditEntry = {
+    ...entry,
+    key: "account-21",
+    event: accountAuditEvent(AuthAuditEventType.NEWSLETTER_CONFIRMATION_RESENT),
+    identifier: "news:m***@e***.org",
+  }
+  const exported: AdminAuditEntry = {
+    ...entry,
+    key: "account-22",
+    event: accountAuditEvent(AuthAuditEventType.NEWSLETTER_SUBSCRIBERS_EXPORTED),
+    identifier: "news:12",
+  }
+  const entries = [removed, resent, exported, entry]
+
+  it("hides the subscriber's address of a removal and a resend from the public admin", async () => {
+    const { app } = buildApp({ entries, publicDemo: true })
+    const body = await (await get(app, "/audit")).json()
+
+    expect(body.entries.map((e: AdminAuditEntry) => e.identifier)).toEqual([
+      "news:***",
+      "news:***",
+      "news:12",
+      "ada@example.com",
+    ])
+  })
+
+  it("hides the subscriber's address in the public admin's CSV export", async () => {
+    const { app } = buildApp({ entries, publicDemo: true })
+    const text = await (await get(app, "/audit/export.csv")).text()
+
+    expect(text).not.toContain("j***@e***.com")
+    expect(text).not.toContain("m***@e***.org")
+    expect(text.split("\r\n").slice(1, 4).map((row) => row.split(",")[9])).toEqual([
+      "news:***",
+      "news:***",
+      "news:12",
+    ])
+  })
+
+  it("shows the private admin the masked address as it is stored", async () => {
+    const { app } = buildApp({ entries, publicDemo: false })
+    const body = await (await get(app, "/audit")).json()
+    const text = await (await get(app, "/audit/export.csv")).text()
+
+    expect(body.entries).toEqual(entries)
+    expect(text).toContain("news:j***@e***.com")
+    expect(text).toContain("news:m***@e***.org")
   })
 })
 

@@ -2004,9 +2004,9 @@ export default {
   "AccountDelete.blocked":
     "You own groups that other people still use or pay for. Sort out each one first, then come back.",
   "AuthScreen.demoNote":
-    "This is a public demo that resets every night. New accounts come with demo data to explore.",
+    "This is a public demo that resets every night. New accounts come with demo data to explore. The demo's admin panel is public too, so other visitors can see your email address and IP address until the nightly reset.",
   "AuthScreen.demoGuestNote":
-    "This is a public demo that resets every night. Every new account, guest or not, comes with demo data to explore.",
+    "This is a public demo that resets every night. Every new account, guest or not, comes with demo data to explore. The demo's admin panel is public too, so other visitors can see your email address and IP address until the nightly reset.",
   "AuthScreen.tryFirst": "Try the app first, or sign up with your email.",
   "AuthScreen.invitedTitle": "You're invited to a group",
   "AuthScreen.invitedSignIn": "Sign in to see the invitation and join.",

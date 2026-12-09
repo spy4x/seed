@@ -1775,9 +1775,10 @@ export default {
   },
   "AccountDelete.deleting": "正在删除…",
   "AccountDelete.blocked": "你拥有的一些群组仍有其他人在使用或付费。请先逐一处理，然后再回来。",
-  "AuthScreen.demoNote": "这是一个每晚重置的公开演示。新账号自带示例数据，可以随意探索。",
+  "AuthScreen.demoNote":
+    "这是一个每晚重置的公开演示。新账号自带示例数据，可以随意探索。演示的管理后台也是公开的，在每晚重置之前，其他访客都能看到你的邮箱和 IP 地址。",
   "AuthScreen.demoGuestNote":
-    "这是一个每晚重置的公开演示。每个新账号（无论是否为访客账号）都自带示例数据，可以随意探索。",
+    "这是一个每晚重置的公开演示。每个新账号（无论是否为访客账号）都自带示例数据，可以随意探索。演示的管理后台也是公开的，在每晚重置之前，其他访客都能看到你的邮箱和 IP 地址。",
   "AuthScreen.tryFirst": "先试用一下，或者用邮箱注册。",
   "AuthScreen.invitedTitle": "你收到了群组邀请",
   "AuthScreen.invitedSignIn": "登录后即可查看邀请并加入。",
