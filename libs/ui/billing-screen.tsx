@@ -685,7 +685,7 @@ export function SeatPriceConfirm(
 }
 
 /**
- * In place of `SeatPriceConfirm` where the screens may not sell (the iOS app): a neutral notice,
+ * In place of `SeatPriceConfirm` where the screens may not sell (the native apps): a neutral notice,
  * with no price and no link, that a group billed per member takes no invitation here. Focus moves to
  * it when the server refused a create for the price, so the refusal lands on no field.
  */

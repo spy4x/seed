@@ -86,7 +86,7 @@ import { NotFoundScreen } from "@ui/not-found-screen.tsx"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { SellingContext } from "@ui/selling.ts"
-import { sellingOn } from "./ios-app.ts"
+import { sellingOn } from "./native-app.ts"
 import { languages } from "./i18n.ts"
 import "./state/page-language.ts"
 
@@ -391,7 +391,7 @@ export function App() {
   ])
 
   // Every date and time on every screen is written in the person's own settings, and every word in
-  // their language. Inside the iOS app no screen sells (docs/ios.md).
+  // their language. Inside the iOS and Android apps no screen sells (docs/ios.md).
   return (
     <I18nContext.Provider value={languages.translator.value}>
       <FormatContext.Provider value={preferencesState.format.value}>
