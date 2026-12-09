@@ -465,7 +465,7 @@ export default {
   "FeatureBilling.fact3": "支払い失敗後の猶予期間（デフォルトで7日間）",
   "FeatureBilling.fact4": "プランの上限はアプリだけでなくサーバーでもチェック",
   "FeatureBilling.notYet1": "Stripe以外の決済サービス",
-  "FeatureBilling.code": "docs/billing.mdを読む",
+  "FeatureBilling.code": "課金ガイドを読む",
   "FeaturePrivacy.nav": "プライバシー",
   "FeaturePrivacy.title": "いつでも離れられるアカウント",
   "FeaturePrivacy.lead":
@@ -535,7 +535,7 @@ export default {
   "FeatureOffline.fact2": "競合ごとに「自分のバージョンを残す」か「サーバーの内容を使う」かを選択",
   "FeatureOffline.fact3":
     "設定1つでオフにでき、取り除くこともできます。フォルダを1つ削除し、用意されたチェックリストに従うだけです",
-  "FeatureOffline.code": "docs/offline.mdを読む",
+  "FeatureOffline.code": "オフラインガイドを読む",
   "FeatureShortcuts.nav": "キーボードショートカット",
   "FeatureShortcuts.title": "アプリと管理画面のキーボードショートカット",
   "FeatureShortcuts.lead":

@@ -436,7 +436,7 @@ export default {
   "FeatureBilling.fact3": "付款失败后有宽限期，默认 7 天",
   "FeatureBilling.fact4": "套餐限制在服务器端检查，而不只是在应用里",
   "FeatureBilling.notYet1": "Stripe 以外的支付服务商",
-  "FeatureBilling.code": "阅读 docs/billing.md",
+  "FeatureBilling.code": "阅读计费指南",
   "FeaturePrivacy.nav": "隐私",
   "FeaturePrivacy.title": "用户可以随时离开的账号",
   "FeaturePrivacy.lead":
@@ -497,7 +497,7 @@ export default {
   "FeatureOffline.fact1": "每个列表在 IndexedDB 中都有一份副本，写入队列带有幂等键",
   "FeatureOffline.fact2": "每个冲突都可以选择“保留我的版本”或“使用服务器版本”",
   "FeatureOffline.fact3": "改一项设置即可关闭，或者彻底移除：删除一个文件夹，再按书面清单操作",
-  "FeatureOffline.code": "阅读 docs/offline.md",
+  "FeatureOffline.code": "阅读离线指南",
   "FeatureShortcuts.nav": "键盘快捷键",
   "FeatureShortcuts.title": "应用和管理后台都支持键盘快捷键",
   "FeatureShortcuts.lead":

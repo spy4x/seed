@@ -468,7 +468,7 @@ export default {
   "FeatureBilling.fact3": "مهلة سماح بعد فشل الدفع، مدتها 7 أيام افتراضيًا",
   "FeatureBilling.fact4": "حدود الخطة تُفحص على الخادم، لا في التطبيق وحده",
   "FeatureBilling.notYet1": "مزوّدو دفع غير Stripe",
-  "FeatureBilling.code": "اقرأ docs/billing.md",
+  "FeatureBilling.code": "اقرأ دليل الفوترة",
   "FeaturePrivacy.nav": "الخصوصية",
   "FeaturePrivacy.title": "حسابات يمكن مغادرتها",
   "FeaturePrivacy.lead":
@@ -533,7 +533,7 @@ export default {
   "FeatureOffline.fact1": "نسخة IndexedDB من كل قائمة، وقائمة انتظار للكتابة بمفاتيح منع التكرار",
   "FeatureOffline.fact2": "«الاحتفاظ بنسختي» أو «استخدام نسخة الخادم» لكل تعارض",
   "FeatureOffline.fact3": "أوقفه بإعداد واحد، أو أزله: احذف مجلدًا واحدًا واتبع قائمة خطوات مكتوبة",
-  "FeatureOffline.code": "اقرأ docs/offline.md",
+  "FeatureOffline.code": "اقرأ دليل العمل دون اتصال",
   "FeatureShortcuts.nav": "اختصارات لوحة المفاتيح",
   "FeatureShortcuts.title": "اختصارات لوحة المفاتيح في التطبيق ولوحة الإدارة",
   "FeatureShortcuts.lead":

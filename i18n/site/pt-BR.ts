@@ -481,7 +481,7 @@ export default {
   "FeatureBilling.fact3": "Um prazo de tolerância após um pagamento recusado, 7 dias por padrão",
   "FeatureBilling.fact4": "Limites do plano verificados no servidor, não só no app",
   "FeatureBilling.notYet1": "Outros provedores de pagamento além do Stripe",
-  "FeatureBilling.code": "Ler docs/billing.md",
+  "FeatureBilling.code": "Ler o guia de cobrança",
   "FeaturePrivacy.nav": "Privacidade",
   "FeaturePrivacy.title": "Contas que as pessoas podem deixar",
   "FeaturePrivacy.lead":
@@ -555,7 +555,7 @@ export default {
   "FeatureOffline.fact2": "“Manter a minha versão” ou “Usar a do servidor” em cada conflito",
   "FeatureOffline.fact3":
     "Desligue com uma configuração, ou remova: apague uma pasta e siga um checklist escrito",
-  "FeatureOffline.code": "Ler docs/offline.md",
+  "FeatureOffline.code": "Ler o guia offline",
   "FeatureShortcuts.nav": "Atalhos de teclado",
   "FeatureShortcuts.title": "Atalhos de teclado no app e no painel de administração",
   "FeatureShortcuts.lead":

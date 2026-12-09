@@ -473,7 +473,7 @@ export default {
   "FeatureBilling.fact3": "Отсрочка после неудачного платежа, по умолчанию 7 дней",
   "FeatureBilling.fact4": "Лимиты тарифа проверяются на сервере, а не только в приложении",
   "FeatureBilling.notYet1": "Платёжные сервисы помимо Stripe",
-  "FeatureBilling.code": "Читать docs/billing.md",
+  "FeatureBilling.code": "Руководство по оплате",
   "FeaturePrivacy.nav": "Приватность",
   "FeaturePrivacy.title": "Аккаунты, из которых можно уйти",
   "FeaturePrivacy.lead":
@@ -547,7 +547,7 @@ export default {
   "FeatureOffline.fact2": "«Оставить моё» или «Взять с сервера» для каждого конфликта",
   "FeatureOffline.fact3":
     "Выключается одной настройкой или удаляется совсем: стираете одну папку и идёте по готовому чек-листу",
-  "FeatureOffline.code": "Читать docs/offline.md",
+  "FeatureOffline.code": "Руководство по офлайн-режиму",
   "FeatureShortcuts.nav": "Горячие клавиши",
   "FeatureShortcuts.title": "Горячие клавиши в приложении и админ-панели",
   "FeatureShortcuts.lead":

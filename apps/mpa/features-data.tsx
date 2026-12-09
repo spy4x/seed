@@ -155,7 +155,7 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
             </span>,
           ],
           notYet: [{ label: t.t(`FeatureBilling.notYet1`) }],
-          code: { label: t.t(`FeatureBilling.code`), href: source(`docs/billing.md`) },
+          code: { label: t.t(`FeatureBilling.code`), href: href(`/docs/billing`) },
           shots: true,
           visual: (
             <WindowFrame variant="browser" title={appAddress(`/groups`)}>
@@ -262,7 +262,7 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
             t.t(`FeatureOffline.fact2`),
             t.t(`FeatureOffline.fact3`),
           ],
-          code: { label: t.t(`FeatureOffline.code`), href: source(`docs/offline.md`) },
+          code: { label: t.t(`FeatureOffline.code`), href: href(`/docs/offline`) },
           visual: <FeatureLoop loop="offline" />,
         },
         {
@@ -475,7 +475,7 @@ export interface FeaturePage {
   summary: string
   /** "How it works", one or two short paragraphs. Empty, the section is not drawn. */
   how: readonly string[]
-  /** The written guide on GitHub, until the site has the docs. */
+  /** The written guide: a site path, such as `/docs/billing`, when published; else its GitHub file. */
   guide?: string
   /** The code "Read the code" opens, when the feature's own code link is a guide. */
   code?: string
@@ -580,7 +580,7 @@ export const FEATURE_PAGES: readonly FeaturePage[] = [
     answer: `FeaturePageBilling.answer`,
     summary: `FeaturePageBilling.summary`,
     how: [`FeaturePageBilling.how1`, `FeaturePageBilling.how2`],
-    guide: source(`docs/billing.md`),
+    guide: `/docs/billing`,
     code: source(`apps/api/features/billing/`),
     questions: [
       {
@@ -652,7 +652,7 @@ export const FEATURE_PAGES: readonly FeaturePage[] = [
     answer: `FeaturePageOffline.answer`,
     summary: `FeaturePageOffline.summary`,
     how: [`FeaturePageOffline.how1`, `FeaturePageOffline.how2`],
-    guide: source(`docs/offline.md`),
+    guide: `/docs/offline`,
     code: source(`apps/spa/src/offline/`),
     questions: [
       {

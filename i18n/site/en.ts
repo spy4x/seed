@@ -465,7 +465,7 @@ export default {
   "FeatureBilling.fact3": "A grace period after a failed payment, 7 days by default",
   "FeatureBilling.fact4": "Plan limits checked on the server, not only in the app",
   "FeatureBilling.notYet1": "Payment providers other than Stripe",
-  "FeatureBilling.code": "Read docs/billing.md",
+  "FeatureBilling.code": "Read the billing guide",
   "FeaturePrivacy.nav": "Privacy",
   "FeaturePrivacy.title": "Accounts people can leave",
   "FeaturePrivacy.lead":
@@ -538,7 +538,7 @@ export default {
   "FeatureOffline.fact2": "“Keep mine” or “Use the server's” for each conflict",
   "FeatureOffline.fact3":
     "Turn it off with one setting, or remove it: delete one folder and follow a written checklist",
-  "FeatureOffline.code": "Read docs/offline.md",
+  "FeatureOffline.code": "Read the offline guide",
   "FeatureShortcuts.nav": "Keyboard shortcuts",
   "FeatureShortcuts.title": "Keyboard shortcuts in the app and the admin area",
   "FeatureShortcuts.lead":
