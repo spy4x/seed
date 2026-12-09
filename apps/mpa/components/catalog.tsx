@@ -140,8 +140,14 @@ export function CatalogGrid(
               <ul aria-label={t.t(`LookTile.colors`)} class="flex gap-1">
                 {item.colours.map((colour, at) => (
                   <li key={at}>
-                    <Swatch color={colour.swatch} class="size-3" />
-                    <span class="sr-only">{catalogText(colour.name, language, settings).text}</span>
+                    <Swatch
+                      color={colour.swatch}
+                      class={colour.soldOut ? `size-3 opacity-40` : `size-3`}
+                    />
+                    <span class="sr-only">
+                      {catalogText(colour.name, language, settings).text}
+                      {colour.soldOut && `, ${t.t(`LookTile.sizeSoldOut`)}`}
+                    </span>
                   </li>
                 ))}
               </ul>
