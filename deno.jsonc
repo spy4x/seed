@@ -228,8 +228,8 @@
       "description": "Records which English each translation was made from (i18n/TRANSLATING.md)"
     },
     "blog:cover": {
-      "command": "deno run -E=OPENAI_API_KEY -N=api.openai.com -R=libs/server/blog/seed-posts/covers -W=libs/server/blog/seed-posts/covers --allow-run=magick libs/server/blog/seed-posts/covers/blog-cover.ts",
-      "description": "Makes a blog post's cover with the OpenAI Images API: <slug> <scene> (libs/server/blog/seed-posts/covers/README.md)"
+      "command": "deno run -R=libs/server/blog/seed-posts/covers -W=libs/server/blog/seed-posts/covers --allow-run=agy,magick libs/server/blog/seed-posts/covers/blog-cover.ts",
+      "description": "Makes a blog post's cover with the Antigravity CLI (agy): <slug> <scene> (libs/server/blog/seed-posts/covers/README.md)"
     },
     "blog:social": {
       "command": "deno run -R=./libs/server/blog/seed-posts -E=MPA_DOMAIN ./infra/scripts/blog-social.ts",
