@@ -15,8 +15,18 @@ The examples use `deploy@192.0.2.10` for the server and `app.example.com` for th
 
 1. Run `getent passwd 1000` as root. If it names a user (often `ubuntu`), deploy as that user:
    use its name for `deploy` from here on.
-2. Make the deploy user with uid 1000, give it root's SSH keys, and turn off password and root
-   logins. Pasting this block twice gives the same result as pasting it once:
+2. As root, install Docker with its Compose plugin, rsync and unzip, and let only SSH, 80 and 443
+   answer from outside ([The firewall](#the-firewall) says why). Do it before step 3, which turns
+   off root logins, because the deploy user has no `sudo`:
+
+   ```sh
+   curl -fsSL https://get.docker.com | sh
+   apt-get install -y rsync unzip
+   ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw --force enable
+   ```
+
+3. Make the deploy user with uid 1000, give it root's SSH keys, let it run Docker, and turn off
+   password and root logins. Pasting this block twice gives the same result as pasting it once:
 
    ```sh
    { id deploy >/dev/null 2>&1 || adduser --uid 1000 --disabled-password --gecos '' deploy; } &&
@@ -24,28 +34,21 @@ The examples use `deploy@192.0.2.10` for the server and `app.example.com` for th
    { grep -vxFf ~deploy/.ssh/authorized_keys ~/.ssh/authorized_keys \
        >> ~deploy/.ssh/authorized_keys || [ $? -eq 1 ]; } &&
    chown -R deploy:deploy ~deploy/.ssh && chmod 700 ~deploy/.ssh &&
-   chmod 600 ~deploy/.ssh/authorized_keys &&
+   chmod 600 ~deploy/.ssh/authorized_keys && usermod -aG docker deploy &&
    printf 'PasswordAuthentication no\nPermitRootLogin no\n' \
      > /etc/ssh/sshd_config.d/01-deploy.conf &&
    systemctl reload ssh &&
    sshd -T | grep -E '^(passwordauthentication|permitrootlogin) '
    ```
 
-3. Check that the last command printed `no` twice.
-4. From your machine, check that `ssh deploy@192.0.2.10` works before you close the root session.
-5. As root, install Docker with its Compose plugin, rsync and unzip, and let the deploy user run
-   Docker:
+4. Check that the last command printed `no` twice.
+5. From your machine, check that `ssh deploy@192.0.2.10` works before you close the root session.
+   From here on, every step runs as `deploy`.
+6. As `deploy`, install Deno. `-y` adds it to the `PATH` of your next SSH session; without it, an
+   install run without a terminal leaves it off:
 
    ```sh
-   curl -fsSL https://get.docker.com | sh
-   apt-get install -y rsync unzip
-   usermod -aG docker deploy
-   ```
-
-6. As `deploy`, install Deno:
-
-   ```sh
-   curl -fsSL https://deno.land/install.sh | sh
+   curl -fsSL https://deno.land/install.sh | sh -s -- -y
    ```
 
 The containers run as uid 1000 and read the web push keys, which only their owner may read. That is
@@ -55,18 +58,15 @@ group is as good as root, so keep the deploy user's key as safe as root's.
 
 ## The firewall
 
-Only SSH, 80 and 443 may answer from outside. On the server, as root:
-
-```sh
-ufw allow OpenSSH && ufw allow 80/tcp && ufw allow 443/tcp && ufw --force enable
-```
+Only SSH, 80 and 443 may answer from outside: `ufw` in step 2 of [The server](#the-server) allows
+just those.
 
 Docker opens the ports it publishes past `ufw`. Postgres, Valkey and Grafana stay private because
 they are published on `127.0.0.1` only: never change `DB_HOST_PORT`, `KV_HOST_PORT` or
 `GRAFANA_HOST_PORT` to `0.0.0.0`. The provider's firewall outside the server, such as a Hetzner
 Cloud Firewall, is the safer place for this rule, since Docker cannot open it.
 
-After the first deploy, `ss -tlnp` as root must list no address but `127.0.0.1` and `[::1]` for
+After the first deploy, `ss -tln` must list no address but `127.0.0.1` and `[::1]` for
 every port other than 22, 80 and 443.
 
 ## DNS
@@ -104,6 +104,7 @@ Let's Encrypt checks each host over port 80, so the records must resolve before 
    | `PROXY_HTTPS_HOST_PORT`                | `443`                                                               |
    | `PROXY_HTTP_HOST_PORT`                 | `80`                                                                |
    | `COMPOSE_PROFILES`                     | Add `mpa` and `admin` when you use them: [The three apps](apps.md). |
+   | `SPA_CPU_LIMIT`, `SPA_MEM_LIMIT`       | `1` and `512M`: the example's `4` fails below 4 CPUs.               |
 
    The proxy listens on `127.0.0.1` unless you set the two ports, because in development it serves
    routes that make anyone an administrator. `443` and `80` publish on every IPv4 and IPv6 address;

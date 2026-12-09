@@ -18,7 +18,7 @@ never overwritten.
 1. Stop everything that uses the database:
 
    ```sh
-   deno task compose stop api worker backup postgres-prometheus-exporter
+   deno task compose stop api worker backup postgres-prometheus-exporter pgbouncer
    ```
 
 2. Rename the current database and create an empty one:
@@ -58,11 +58,19 @@ Restore the files from the same backup run as the database. Even then, a file up
 before the backup can be named by the database but missing from the store: the store comes back as
 its newest hourly metadata copy.
 
+Garage's directory belongs to root, and the deploy user from [Deploy](deploy.md) has no `sudo`. The
+`docker` group lets it run a command as root in a throwaway container, so define `as_root` once in
+the shell you restore from:
+
+```sh
+as_root() { docker run --rm -v "$PWD:/app:z" -w /app docker.io/library/alpine:3 "$@"; }
+```
+
 1. Stop Garage and set its directory aside:
 
    ```sh
    deno task compose stop garage
-   sudo mv .volumes/garage .volumes/garage-before-restore
+   as_root mv .volumes/garage .volumes/garage-before-restore
    ```
 
 2. List the file store's snapshots, and choose the one whose time matches the database's:
@@ -83,15 +91,16 @@ its newest hourly metadata copy.
    Garage:
 
    ```sh
-   sudo mkdir -p .volumes/garage/meta
-   sudo mv restored-files/run/files/data .volumes/garage/data
-   sudo cp "$(ls -d restored-files/run/files/meta/snapshots/* | tail -n 1)/db.sqlite" \
+   as_root mkdir -p .volumes/garage/meta
+   as_root mv restored-files/run/files/data .volumes/garage/data
+   as_root cp "$(ls -d restored-files/run/files/meta/snapshots/* | tail -n 1)/db.sqlite" \
      .volumes/garage/meta/db.sqlite
-   sudo chown -R root:root .volumes/garage && rm -r restored-files
+   as_root chown -R root:root .volumes/garage && as_root rm -r restored-files
    deno task compose up -d garage
    ```
 
-5. When the files have proven right, delete `.volumes/garage-before-restore`.
+5. When the files have proven right, delete `.volumes/garage-before-restore` with
+   `as_root rm -r .volumes/garage-before-restore`.
 
 Nothing else of `meta` is needed: Garage starts a fresh layout and finds the blocks by their hash.
 
