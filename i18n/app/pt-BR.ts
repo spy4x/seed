@@ -392,6 +392,7 @@ export default {
   },
   "Import.further": "Mais abaixo no arquivo",
   "Import.line": "Linha",
+  "Import.emptyCell": "Vazio",
   "Import.problem": "Problema",
   "Import.more": {
     "one": "e mais {count}",
