@@ -99,8 +99,41 @@ caps, the clean-up, the admin's files list and the data export take every kind f
    the audit rows, at most 32 characters), its operations' prefix (`taskFile`), its payload's
    record field (`taskId`), its tables, who may read and write, and its own not-found error.
 3. **The list.** Add it to `attachmentKinds` in `libs/server/attachments/registry.ts`.
-4. **The page.** Call `<prefix>.sign`, `.confirm`, `.cancel`, `.remove`, `.list` and `.download`
-   with the record field.
+4. **The page.** The note's section and its store take any kind. Build a store from the kind's
+   prefix and record field (`apps/spa/src/state/attachments.ts`), and draw `RecordAttachments`
+   (`libs/ui/record-attachments.tsx`) with the kind's hook and wording:
+
+   ```tsx
+   const receiptsStore = createAttachmentsStore(
+     attachmentCalls({ prefix: `taskFile`, recordField: `taskId` }),
+     { recordFull: `TaskFiles.full` }, // optional: "A task can hold up to {count} files. …"
+   )
+   // On open: receiptsStore.open(groupId, taskId), or (groupId, null) before the task exists,
+   // then receiptsStore.created(task.id) once it does.
+   <RecordAttachments
+     groupId={groupId}
+     groupName={groupName}
+     hook={`receipt`} // data-e2e="receipts", id="receipts-attach", "receipt-remove-dialog"
+     labels={{ title: `Receipts`, attach: `Add receipts`, removeConfirm: `Remove receipt` }}
+     items={receiptsStore.rows.value.map((row) => ({
+       ...row,
+       error: messageText(t, row.error) ?? undefined,
+     }))}
+     usage={receiptsStore.usage.value}
+     refusals={receiptsStore.refusals.value}
+     plan={receiptsStore.plan.value}
+     announcement={receiptsStore.announcement.value}
+     onAdd={receiptsStore.add}
+     onCancel={receiptsStore.cancel}
+     onRetry={(id) => void receiptsStore.retry(id)}
+     onRemove={receiptsStore.remove}
+   />
+   ```
+
+   A label left out keeps the note's text. `apps/spa/src/views/NoteEditorView.tsx` is the full
+   wiring, with downloads and each file's author; `apps/spa/src/record-attachments.test.tsx`
+   uploads, lists and removes a file on a second kind. The browser's own refusal of a choice that
+   overflows the record (`AttachmentMessages.overflow`) still says "A note can hold".
 
 Every table and column name comes from this code and is checked at start-up, never from a
 request. A kind reads, confirms and removes only its own rows in its own group: an upload signed

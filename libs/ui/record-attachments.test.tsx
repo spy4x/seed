@@ -1,7 +1,8 @@
 /**
- * The note's attachments section, `NoteAttachments`, driven in a browser DOM (happy-dom): choosing
- * and dropping files, removing one (asked first for a stored file), where focus goes, the quota
- * line and the viewer's read-only list.
+ * A record's attachments section, `RecordAttachments`, driven in a browser DOM (happy-dom), with the
+ * note's wording unless a test says otherwise: choosing and dropping files, removing one (asked
+ * first for a stored file), where focus goes, the quota line, the viewer's read-only list, and a
+ * second kind's own labels and hooks.
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
@@ -11,10 +12,11 @@ import { act } from "preact/test-utils"
 import type { AttachmentItem } from "@spy4x/preact-ui/attachment-list"
 import {
   ATTACH_BUTTON_ID,
-  NoteAttachments,
-  type NoteAttachmentsProps,
+  attachButtonId,
   quotaLine,
-} from "./note-attachments.tsx"
+  RecordAttachments,
+  type RecordAttachmentsProps,
+} from "./record-attachments.tsx"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import app from "@i18n/app/en.ts"
@@ -124,7 +126,7 @@ const png: AttachmentItem = {
   status: `ready`,
 }
 
-const base: NoteAttachmentsProps = {
+const base: RecordAttachmentsProps = {
   groupId: `0199c3a0-0000-7000-8000-000000000001`,
   groupName: `Family`,
   items: [],
@@ -144,7 +146,7 @@ const base: NoteAttachmentsProps = {
 describe(`note attachments section`, () => {
   it(`hands a choice's accepted and refused files to onAdd as one batch`, async () => {
     const add = spy<[File[]]>()
-    await mount(<NoteAttachments {...base} onAdd={add.fn} />)
+    await mount(<RecordAttachments {...base} onAdd={add.fn} />)
     const input = find<HTMLInputElement>(`#${ATTACH_BUTTON_ID}-input`)
     const scan = new File([`x`], `scan.pdf`, { type: `application/pdf` })
     const heic = new File([`x`], `photo.heic`, { type: `image/heic` })
@@ -160,7 +162,7 @@ describe(`note attachments section`, () => {
 
   it(`attaches files dropped anywhere on the section`, async () => {
     const add = spy<[File[]]>()
-    await mount(<NoteAttachments {...base} items={[pdf]} onAdd={add.fn} />)
+    await mount(<RecordAttachments {...base} items={[pdf]} onAdd={add.fn} />)
     const scan = new File([`x`], `map.jpg`, { type: `image/jpeg` })
     const event = new window.Event(`drop`, { bubbles: true, cancelable: true })
     Object.defineProperty(event, `dataTransfer`, {
@@ -176,7 +178,7 @@ describe(`note attachments section`, () => {
   it(`asks before removing a stored file, names the group, then moves focus to Attach files`, async () => {
     const remove = spy<[string], Promise<string | null>>(Promise.resolve(null))
     const props = { ...base, items: [pdf], onRemove: remove.fn }
-    await mount(<NoteAttachments {...props} />)
+    await mount(<RecordAttachments {...props} />)
 
     await click(`[aria-label="Actions for scan.pdf"]`)
     await clickText(`Remove`)
@@ -190,7 +192,7 @@ describe(`note attachments section`, () => {
     await clickText(`Remove file`)
     expect(remove.calls).toEqual([[pdf.id]])
     // The app drops the row once the server removed it.
-    await act(() => render(<NoteAttachments {...props} items={[]} />, root!))
+    await act(() => render(<RecordAttachments {...props} items={[]} />, root!))
     await settle()
     expect(document.activeElement?.id).toBe(ATTACH_BUTTON_ID)
   })
@@ -198,7 +200,7 @@ describe(`note attachments section`, () => {
   it(`shows why a removal failed`, async () => {
     const sentence = `Could not remove scan.pdf. Check your connection and try again.`
     const remove = spy<[string], Promise<string | null>>(Promise.resolve(sentence))
-    await mount(<NoteAttachments {...base} items={[pdf]} onRemove={remove.fn} />)
+    await mount(<RecordAttachments {...base} items={[pdf]} onRemove={remove.fn} />)
     await click(`[aria-label="Actions for scan.pdf"]`)
     await clickText(`Remove`)
     await clickText(`Remove file`)
@@ -209,7 +211,7 @@ describe(`note attachments section`, () => {
   it(`forgets a waiting file at once, with no question, as nothing of it is stored`, async () => {
     const cancel = spy<[string]>()
     const waiting = { ...pdf, status: `waiting` as const }
-    await mount(<NoteAttachments {...base} items={[waiting]} onCancel={cancel.fn} />)
+    await mount(<RecordAttachments {...base} items={[waiting]} onCancel={cancel.fn} />)
     await click(`[aria-label="Remove scan.pdf"]`)
     expect(cancel.calls).toEqual([[pdf.id]])
     expect(has(`[data-e2e=note-attachment-remove-dialog]`)).toBe(false)
@@ -217,7 +219,7 @@ describe(`note attachments section`, () => {
 
   it(`says a file chosen on a new note uploads when the note is created`, async () => {
     const waiting = { ...pdf, status: `waiting` as const }
-    await mount(<NoteAttachments {...base} creating items={[waiting]} />)
+    await mount(<RecordAttachments {...base} creating items={[waiting]} />)
     expect(find(`[data-e2e=note-attachments]`).textContent).toContain(
       `Uploads when you create the note`,
     )
@@ -225,12 +227,12 @@ describe(`note attachments section`, () => {
 
   it(`counts the note's files without the failed ones, against the plan's per-note limit`, async () => {
     const failed = { ...png, status: `failed` as const }
-    await mount(<NoteAttachments {...base} items={[pdf, failed]} />)
+    await mount(<RecordAttachments {...base} items={[pdf, failed]} />)
     expect(find(`[data-e2e=note-attachments-count]`).textContent).toBe(`1 of 10`)
   })
 
   it(`shows the drop zone with the rules when the note has no files`, async () => {
-    await mount(<NoteAttachments {...base} />)
+    await mount(<RecordAttachments {...base} />)
     const empty = find(`[data-e2e=note-attachments-empty]`).textContent
     expect(empty).toContain(`Drop images or PDFs here, or choose files.`)
     expect(empty).toContain(`JPEG, PNG, WebP, GIF or PDF, up to 2 MB each.`)
@@ -238,7 +240,12 @@ describe(`note attachments section`, () => {
 
   it(`gives a viewer the list only, and nothing when the note has no files`, async () => {
     await mount(
-      <NoteAttachments {...base} readOnly items={[pdf]} onDownload={() => Promise.resolve(null)} />,
+      <RecordAttachments
+        {...base}
+        readOnly
+        items={[pdf]}
+        onDownload={() => Promise.resolve(null)}
+      />,
     )
     expect(has(`#${ATTACH_BUTTON_ID}`)).toBe(false)
     expect(has(`[data-e2e=note-attachments-quota]`)).toBe(false)
@@ -246,16 +253,16 @@ describe(`note attachments section`, () => {
     await click(`[aria-label="Actions for scan.pdf"]`)
     await expect(clickText(`Remove`)).rejects.toThrow(`no control reads Remove`)
 
-    await act(() => render(<NoteAttachments {...base} readOnly />, root!))
+    await act(() => render(<RecordAttachments {...base} readOnly />, root!))
     expect(has(`[data-e2e=note-attachments]`)).toBe(false)
   })
 
   it(`says in words, not only in colour, that the group's room is almost full`, async () => {
-    await mount(<NoteAttachments {...base} usage={{ ...base.usage!, files: 90 }} />)
+    await mount(<RecordAttachments {...base} usage={{ ...base.usage!, files: 90 }} />)
     expect(find(`[data-e2e=note-attachments-quota]`).textContent).toBe(
       `Almost full. Family uses 90 of 100 files and 41 MB of 200 MB.`,
     )
-    await act(() => render(<NoteAttachments {...base} />, root!))
+    await act(() => render(<RecordAttachments {...base} />, root!))
     expect(find(`[data-e2e=note-attachments-quota]`).textContent?.trim()).toBe(
       `Family uses 37 of 100 files and 41 MB of 200 MB.`,
     )
@@ -264,7 +271,7 @@ describe(`note attachments section`, () => {
   it(`writes the storage line's sizes in the person's language, as the file rows do`, async () => {
     await mount(
       <I18nContext.Provider value={RU}>
-        <NoteAttachments {...base} items={[pdf]} />
+        <RecordAttachments {...base} items={[pdf]} />
       </I18nContext.Provider>,
     )
     const line = find(`[data-e2e=note-attachments-quota]`).textContent ?? ``
@@ -276,7 +283,7 @@ describe(`note attachments section`, () => {
 
   it(`names each refused file and announces a finished upload`, async () => {
     await mount(
-      <NoteAttachments
+      <RecordAttachments
         {...base}
         items={[pdf]}
         refusals={[`photo.heic cannot be attached.`]}
@@ -285,6 +292,95 @@ describe(`note attachments section`, () => {
     )
     expect(find(`[data-e2e=note-attachments-refusals]`).textContent).toContain(`photo.heic`)
     expect(find(`[role=status]`).textContent).toBe(`scan.pdf uploaded`)
+  })
+})
+
+/** Every element id and `data-e2e` hook the section draws, in document order. */
+function hooks(): string[] {
+  return [...document.querySelectorAll(`[id], [data-e2e], [aria-labelledby]`)].flatMap((node) =>
+    [`id`, `data-e2e`, `aria-labelledby`].flatMap((name) => {
+      const value = node.getAttribute(name)
+      return value ? [`${name}=${value}`] : []
+    })
+  )
+}
+
+describe(`record attachments for another kind`, () => {
+  /** The labels a product with receipts on a transaction would pass. */
+  const receipts = {
+    title: `Receipts`,
+    attach: `Add receipts`,
+    empty: `Drop receipts here, or choose them.`,
+    waitingCreate: `Uploads when you save the transaction`,
+    removeTitle: `Remove this receipt?`,
+    removeMessage: (name: string, group: string) =>
+      `"${name}" will be removed from this transaction for everyone in ${group}.`,
+    removeConfirm: `Remove receipt`,
+  }
+
+  it(`draws the note's wording and hooks when no labels or hook are given`, async () => {
+    await mount(<RecordAttachments {...base} />)
+    expect(find(`h2`).textContent).toBe(`Attachments 0 of 10`)
+    expect(find(`#${ATTACH_BUTTON_ID}`).textContent).toContain(`Attach files`)
+    const seen = new Set(hooks())
+    await act(() => render(<RecordAttachments {...base} items={[pdf]} />, root!))
+    await click(`[aria-label="Actions for scan.pdf"]`)
+    await clickText(`Remove`)
+    for (const hook of hooks()) seen.add(hook)
+    // The hooks the e2e page objects and the palette read, as the note section drew them before it
+    // took a kind's hook: none may change.
+    expect([...seen].filter((hook) => hook.includes(`note-attachment`)).sort()).toEqual([
+      `aria-labelledby=note-attachments-heading`,
+      `data-e2e=note-attachment-remove-dialog`,
+      `data-e2e=note-attachments`,
+      `data-e2e=note-attachments-count`,
+      `data-e2e=note-attachments-empty`,
+      `data-e2e=note-attachments-quota`,
+      `data-e2e=note-attachments-status`,
+      `id=note-attachments-0199c3a0-0000-7000-8000-000000000101-meta`,
+      `id=note-attachments-attach`,
+      `id=note-attachments-attach-input`,
+      `id=note-attachments-heading`,
+    ])
+  })
+
+  it(`draws the given labels and hooks instead of the note's`, async () => {
+    const remove = spy<[string], Promise<string | null>>(Promise.resolve(null))
+    const waiting = { ...png, status: `waiting` as const }
+    await mount(
+      <RecordAttachments
+        {...base}
+        hook={`receipt`}
+        labels={receipts}
+        creating
+        items={[pdf, waiting]}
+        onRemove={remove.fn}
+      />,
+    )
+    const section = find(`[data-e2e=receipts]`)
+    expect(section.getAttribute(`aria-labelledby`)).toBe(`receipts-heading`)
+    expect(find(`#receipts-heading`).textContent).toBe(`Receipts 2 of 10`)
+    expect(find(`#${attachButtonId(`receipt`)}`).textContent).toContain(`Add receipts`)
+    expect(section.textContent).toContain(`Uploads when you save the transaction`)
+    expect(section.textContent).not.toContain(`note`)
+    expect(hooks().some((hook) => hook.includes(`note-attachment`))).toBe(false)
+
+    await click(`[aria-label="Actions for scan.pdf"]`)
+    await clickText(`Remove`)
+    const dialog = find(`[data-e2e=receipt-remove-dialog]`)
+    expect(dialog.textContent).toContain(`Remove this receipt?`)
+    expect(dialog.textContent).toContain(
+      `"scan.pdf" will be removed from this transaction for everyone in Family.`,
+    )
+    await clickText(`Remove receipt`)
+    expect(remove.calls).toEqual([[pdf.id]])
+  })
+
+  it(`words the empty drop zone with the given label`, async () => {
+    await mount(<RecordAttachments {...base} hook={`receipt`} labels={receipts} />)
+    expect(find(`[data-e2e=receipts-empty]`).textContent).toContain(
+      `Drop receipts here, or choose them.`,
+    )
   })
 })
 
