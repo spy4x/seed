@@ -50,7 +50,33 @@ and above open the admin app.
 Each change writes an audit row on the person naming `cli:user-role`.
 
 Taking the operator role away also stops the blog upload tokens that person made
-([blog.md](blog.md#the-upload-token)).
+([blog.md](blog.md#the-upload-token)), and a lower role stops every operator token of theirs above
+it ([below](#operator-tokens)).
+
+## Operator tokens
+
+An operator token lets an agent act in the operator area for the operator who made it. Nothing
+takes one yet: the operator MCP server that will is
+[#1557](https://github.com/spy4x/seed/issues/1557).
+
+- **Made with the password.** An operator makes one with their current password, a name, a role,
+  read or write access and a lifetime of 30, 90 or 365 days. The secret starts with `tpo_` and is
+  shown once; the server keeps only a keyed hash.
+- **Never above its maker.** The role is operator, supervisor or administrator, and no higher than
+  the maker's own when it is made.
+- **Checked on every use.** A token stops acting when it is revoked or expired, when its maker is
+  blocked, or when its maker's role drops below the token's. A deleted maker takes their tokens
+  along.
+- **Revoked by any operator**, and all of a person's at once when they change or reset their
+  password.
+- **Audited** on the maker: each create, revoke and refused use writes a row naming the token, its
+  role, its access and its name, never the secret.
+- **Closed on the public demo**: its admin account cannot make or revoke one.
+
+The routes, behind the operator's session: `GET /api/admin/operator-tokens` (the live tokens of
+every operator), `POST /api/admin/operator-tokens` (`{ name, role, access, expiresInDays, password }`
+→ 201 `{ token, secret }`, or 403 `ROLE_TOO_HIGH`), and `DELETE /api/admin/operator-tokens/:id`.
+The admin app has no screen for them yet.
 
 An administrator is made only by `operator:create`, by `user:role <address> administrator`, by the
 development seed, or on the public demo by `DEMO_ADMIN_PASSWORD` ([The public demo](demo.md)).

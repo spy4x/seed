@@ -198,6 +198,7 @@ export default {
   "Reason.REQUEST_ORIGIN_INVALID":
     "Wir konnten nicht prüfen, woher diese Anfrage kommt. Lade die Seite neu und versuche es noch einmal.",
   "Reason.ROLE_INSUFFICIENT": "Mit deiner Rolle in dieser Gruppe geht das nicht.",
+  "Reason.ROLE_TOO_HIGH": "Die Rolle eines Tokens darf nicht höher sein als deine eigene.",
   "Reason.SAME_GROUP": "Das ist schon in dieser Gruppe.",
   "Reason.SEARCH_RATE_LIMITED":
     "Zu viele Suchen. Warte eine Minute und versuche es dann noch einmal.",
