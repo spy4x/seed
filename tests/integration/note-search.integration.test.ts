@@ -9,7 +9,8 @@ import { team, withSchema } from "./group-team.ts"
  * The note search against Postgres, built from `schema.sql` (the schema-snapshot test holds it
  * equal to the migrations). What it proves is who sees what: the membership is part of the search
  * query, so these steps search as people in, out of and removed from a group. Needs `DB_HOST`,
- * `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it fails when they are missing.
+ * `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they are
+ * missing.
  */
 
 Deno.test("the note search against Postgres", async (t) => {

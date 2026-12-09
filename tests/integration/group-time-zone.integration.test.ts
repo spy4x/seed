@@ -10,8 +10,8 @@ import { applyMigrations } from "./migrations.ts"
 /**
  * A group's time zone against a real Postgres built from schema.sql: a new group takes its
  * creator's zone, a zone change writes its own audit row, and the migration gives every existing
- * group its owner's zone. Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (recipe in
- * docs/handoff.md); it fails when they are missing.
+ * group its owner's zone. Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME"
+ * (`test:integration:throwaway`); it fails when they are missing.
  */
 
 const MIGRATION = "2026_12_14_0003_group_time_zone.sql"

@@ -37,7 +37,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * software (`soft-authenticator.ts`), so every check of `@spy4x/server/webauthn` runs. The KV is a
  * map whose `take` gets and deletes in one step, as Valkey's does.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

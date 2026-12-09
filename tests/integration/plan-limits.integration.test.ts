@@ -36,8 +36,8 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /**
  * The test catalog's free cap on notes, enforced by the command bus's entitlement gate and the note
- * handlers on a real Postgres. Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (recipe in
- * docs/handoff.md); it fails when they are missing.
+ * handlers on a real Postgres. Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME"
+ * (`test:integration:throwaway`); it fails when they are missing.
  */
 
 const FREE_NOTES = TEST_FREE_PLAN.entitlements.limits.maxNotes!

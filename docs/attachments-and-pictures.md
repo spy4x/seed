@@ -61,8 +61,10 @@ A deleted record's files count until it is purged.
 
 ### Deleting and clean-up
 
-- Deleting an attachment, its record, its group or its owner's account queues its file in
-  `file_deletions`, through the trigger `queue_attachment_deletion()` on every kind's table.
+- Deleting an attachment, its record or its group queues its file in `file_deletions`, through
+  the trigger `queue_attachment_deletion()` on every kind's table. Deleting an account deletes the
+  groups it still owns, and so their files. A file it added to another group stays, with no
+  uploader: `created_by_user_id` becomes null.
 - Removing an attachment deletes its file at once when the store answers.
 - The worker's nightly clean-up deletes every queued file. It also forgets uploads signed more than
   a day ago and deletes staging files older than a day.
@@ -101,6 +103,12 @@ caps, the clean-up, the admin's files list and the data export take every kind f
 3. **The list.** Add it to `attachmentKinds` in `libs/server/attachments/registry.ts`.
 4. **The page.** Call `<prefix>.sign`, `.confirm`, `.cancel`, `.remove`, `.list` and `.download`
    with the record field.
+5. **The activity.** Adding and removing a file is recorded as `<name>.attachment.added` and
+   `.removed` (`attachmentEvents` in `libs/domain/attachments`). Register both in
+   `PRODUCT_ACTIVITY_KINDS`
+   ([Add a kind to the activity log](aggregate-extras.md#add-a-kind-to-the-activity-log)), or the
+   activity panel reads "changed something in the group". The admin audit log's event filter takes
+   only two-word kinds, so it cannot pick these.
 
 Every table and column name comes from this code and is checked at start-up, never from a
 request. A kind reads, confirms and removes only its own rows in its own group: an upload signed

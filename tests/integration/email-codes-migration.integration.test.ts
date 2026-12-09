@@ -15,7 +15,7 @@ import { applyMigrations, migrationNames } from "./migrations.ts"
 /**
  * The migration that swaps mailed links for mailed codes (#752), on a database that still holds
  * link and reset mails queued before it. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME`
- * (recipe in docs/handoff.md); it fails when they are missing rather than skipping.
+ * (`test:integration:throwaway`); it fails when they are missing rather than skipping.
  */
 
 const CODES_MIGRATION = "2026_12_14_0002_email_codes.sql"

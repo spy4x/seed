@@ -11,7 +11,7 @@ import { applyMigrations, migrationNames } from "./migrations.ts"
  * The migration that adds processed images and `users.picture_state` (#464), on a database that
  * already holds a profile picture: the picture kept before it must count as ready, or the
  * migration's own check constraint refuses the row. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and
- * `DB_NAME` (recipe in docs/handoff.md); it fails when they are missing rather than skipping.
+ * `DB_NAME` (`test:integration:throwaway`); it fails when they are missing rather than skipping.
  */
 
 const IMAGES_MIGRATION = `2026_12_06_0002_images.sql`

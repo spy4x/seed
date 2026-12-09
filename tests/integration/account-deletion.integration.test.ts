@@ -42,7 +42,7 @@ import { applyMigrations } from "./migrations.ts"
  * the person. That last check reads the catalog for every foreign key to `users` and `auth_users`,
  * so a table added later is covered without touching this file.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

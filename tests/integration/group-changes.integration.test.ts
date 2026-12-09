@@ -31,8 +31,8 @@ import { team, withSchema } from "./group-team.ts"
 /**
  * The changes pull of a group (`GET /api/groups/:groupId/changes`, socket `group.changes`) against
  * a real Postgres: what a page holds, where it ends, when a cursor is too old, and that only a
- * member is answered. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in
- * docs/handoff.md); it fails when they are missing rather than skipping.
+ * member is answered. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME`
+ * (`test:integration:throwaway`); it fails when they are missing rather than skipping.
  */
 
 function actor(userId: number): Actor {

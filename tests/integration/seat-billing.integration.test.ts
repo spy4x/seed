@@ -27,7 +27,7 @@ import { JOBS_ON_TEST_PLANS } from "./jobs-on-test-plans.ts"
 /**
  * Per-member billing (#205) against a real Postgres built from schema.sql, with the worker's outbox
  * processor and a fake provider that can be down. Needs "DB_HOST", "DB_USER", "DB_PASS" and
- * "DB_NAME" (recipe in docs/handoff.md); it fails when they are missing.
+ * "DB_NAME" (`test:integration:throwaway`); it fails when they are missing.
  */
 
 type QuantityRequest = Parameters<BillingProvider["updateQuantity"]>[0]

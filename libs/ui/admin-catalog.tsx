@@ -116,7 +116,7 @@ export const ADMIN_CATALOG_NO_FILTER: AdminCatalogFilter = {
   query: ``,
 }
 
-/** The longest search the list takes; the bar cuts a longer one. */
+/** The longest search the list takes; `CatalogList` cuts a longer one before it filters. */
 export const ADMIN_CATALOG_SEARCH_MAX_LENGTH = 100
 
 /** The items a filter shows, and the counts of its status menu and sold-out toggle. */

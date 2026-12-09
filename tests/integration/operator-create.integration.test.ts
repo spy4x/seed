@@ -20,7 +20,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * account it creates signs in with the typed password as an administrator, a second run changes
  * nothing, and an existing person is raised with one audit row and their password kept.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

@@ -24,7 +24,7 @@ import { insertUser, withSchema } from "./group-team.ts"
  * Linking a Telegram chat (#269) against a real Postgres built from schema.sql, with a fake
  * Telegram API: a code links once and only for ten minutes, a notification reaches the linked
  * chat and stops after unlinking, and an operator removes a person's link with its audit row.
- * Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when
+ * Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when
  * they are missing.
  */
 

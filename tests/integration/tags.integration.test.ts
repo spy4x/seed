@@ -54,7 +54,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 /**
  * Tags and the notes that carry them against a real Postgres built from the migrations, through
  * the same handlers and gates the API puts on its buses. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and
- * `DB_NAME` (recipe in docs/handoff.md); it fails when they are missing rather than skipping.
+ * `DB_NAME` (`test:integration:throwaway`); it fails when they are missing rather than skipping.
  */
 
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {

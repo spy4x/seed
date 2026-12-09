@@ -19,8 +19,8 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 /**
  * The sharing results job against a real Postgres: which copies it picks, and what it stores for a
  * good read, a failed one and a kind it has no reader for. The readers are fakes; nothing leaves
- * the machine. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it
- * fails when they are missing rather than skipping.
+ * the machine. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`);
+ * it fails when they are missing rather than skipping.
  */
 
 const DAY = 86_400_000

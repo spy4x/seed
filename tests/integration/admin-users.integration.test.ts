@@ -27,7 +27,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * search and filters, the role script's lookup, and a block that ends the person's sessions,
  * refuses their password and their API tokens, and writes its audit row.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

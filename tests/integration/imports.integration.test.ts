@@ -53,8 +53,8 @@ import { team, withSchema } from "./group-team.ts"
 /**
  * The import flow against a real Postgres built from schema.sql: who sees and acts on an import,
  * the read and commit jobs, a save that is whole or nothing, an undo that removes only its own
- * batch, and the cleanup. Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (recipe in
- * docs/handoff.md); it fails when they are missing.
+ * batch, and the cleanup. Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME"
+ * (`test:integration:throwaway`); it fails when they are missing.
  */
 
 const KINDS = [noteImportKind]

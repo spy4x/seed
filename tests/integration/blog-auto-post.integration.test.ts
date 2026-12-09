@@ -42,7 +42,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * The automatic posts to Telegram, Mastodon, Bluesky, Hashnode and LinkedIn against a real
  * Postgres, each kind's real poster over a fake client: which rows a live post queues, and how
  * each job posts once, records the copy, and never posts a second copy after a failure that may
- * have posted. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md);
+ * have posted. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`);
  * it fails when they are missing rather than skipping.
  */
 

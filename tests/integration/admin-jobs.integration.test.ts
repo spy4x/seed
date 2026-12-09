@@ -27,7 +27,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * state each row reads as, the list's counts and search, and run again, run now and cancel with
  * their guards and audit rows.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

@@ -16,7 +16,8 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 /**
  * The worker's purge of expired and revoked personal API tokens (#293) against a real Postgres, on a schema
  * built from the migrations, so the audit row's event type meets the migrated check. Needs the
- * `DB_*` values (recipe in docs/handoff.md); it fails when they are missing rather than skipping.
+ * `DB_*` values (`test:integration:throwaway`); it fails when they are missing rather than
+ * skipping.
  */
 
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {

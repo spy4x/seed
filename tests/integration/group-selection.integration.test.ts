@@ -9,7 +9,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * The selected group against a real Postgres built from schema.sql. Needs `DB_HOST`, `DB_USER`,
- * `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it fails when they are missing.
+ * `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they are missing.
  */
 
 interface IdRow extends postgres.Row {
