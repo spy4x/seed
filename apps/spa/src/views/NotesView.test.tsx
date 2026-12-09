@@ -14,7 +14,11 @@ import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
 import { act } from "preact/test-utils"
 import { type OnboardingStatus, UserMFAStatus, UserRole } from "@domain/identity"
+import { GroupRole } from "@domain/groups"
+import { groupsStore } from "../state/groups.ts"
+import { notesStore } from "../state/notes.ts"
 import { onboardingStore } from "../state/onboarding.ts"
+import { selectionStore } from "../state/selection.ts"
 import { sessionState } from "../state/session.ts"
 import { NotesView } from "./NotesView.tsx"
 
@@ -28,6 +32,8 @@ const NAMES = [
   "cancelAnimationFrame",
   "HTMLElement",
   "Element",
+  "HTMLInputElement",
+  "HTMLTextAreaElement",
   "fetch",
   "CSS",
   "matchMedia",
@@ -52,7 +58,8 @@ const fresh: OnboardingStatus = {
 
 beforeAll(() => {
   // Preact draws into `document`, the router reads `location` and `history`, the library's tour
-  // needs the rest (see `libs/ui/onboarding.test.tsx`), and every read the page starts is refused.
+  // needs the rest (see `libs/ui/onboarding.test.tsx`), the address filters ask whether a text
+  // field has focus (the two field classes), and every read the page starts is refused.
   const refuse = () =>
     Promise.resolve(Response.json({ error: { code: "NO", message: "No" } }, { status: 503 }))
   Object.assign(
@@ -127,5 +134,110 @@ describe("NotesView", () => {
     expect(heading).not.toBe(null)
     // The page header comes first (AGENTS.md, "One page header"); the card follows it.
     expect(heading!.compareDocumentPosition(card!) & 4).toBe(4)
+  })
+
+  describe("keeps the order's direction in the address (#452)", () => {
+    // The sort menu shows only over a group's list with notes, so the stores hold a selected group
+    // with one note. The notes store already has that group open, so the page reads nothing more.
+    const groupId = "0193a5c0-0000-7000-8000-000000000002"
+    const real = {
+      notes: notesStore.notes.value,
+      notesGroup: notesStore.groupId.value,
+      selected: selectionStore.groupId.value,
+      groups: groupsStore.groups.value,
+    }
+    beforeAll(() => {
+      selectionStore.groupId.value = groupId
+      groupsStore.groups.value = [{
+        id: groupId,
+        name: "Home",
+        role: GroupRole.VIEWER,
+        authorizationRevision: "1",
+        changeSequence: "1",
+        updatedAt: "2026-10-01T00:00:00Z",
+      }]
+      notesStore.groupId.value = groupId
+      notesStore.notes.value = [{
+        id: "0193a5c0-0000-7000-8000-000000000001",
+        groupId,
+        title: "Plan",
+        body: "",
+        tagIds: [],
+        version: 1,
+        changeSequence: "1",
+        createdByUserId: 1,
+        updatedByUserId: 1,
+        createdAt: "2026-10-01T00:00:00Z",
+        updatedAt: "2026-10-01T00:00:00Z",
+      }]
+    })
+    afterAll(() => {
+      notesStore.notes.value = real.notes
+      notesStore.groupId.value = real.notesGroup
+      selectionStore.groupId.value = real.selected
+      groupsStore.groups.value = real.groups
+    })
+
+    /** Mounts the page at `path` and returns every address it has been at, the last one current. */
+    async function mountAt(path: string): Promise<string[]> {
+      // The router reads the search from this hook too: it carries `searchHook` (wouter 3.9).
+      const { hook, history } = memoryLocation({ path, record: true })
+      root = window.document.createElement("div") as unknown as HTMLElement
+      window.document.body.appendChild(root as never)
+      await act(() =>
+        render(
+          <Router hook={hook}>
+            <NotesView />
+          </Router>,
+          root!,
+        )
+      )
+      return history!
+    }
+
+    /** The sort menu's button, found by the order it names. */
+    function sortButton(label: string): HTMLButtonElement {
+      const button = [...root!.querySelectorAll("[data-e2e=notes-filter-bar] button")]
+        .find((button) => button.textContent?.includes(label))
+      if (!button) throw new Error(`no sort button reads ${label}`)
+      return button as HTMLButtonElement
+    }
+
+    async function clickOn(element: Element) {
+      await act(() => {
+        element.dispatchEvent(
+          new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }) as never,
+        )
+      })
+    }
+
+    /** Opens the sort menu that names `label` and picks the item that reads `item`. */
+    async function pick(label: string, item: string) {
+      const button = sortButton(label)
+      await clickOn(button)
+      const found = [...button.parentElement!.querySelectorAll("[role=menuitemradio]")]
+        .find((entry) => entry.textContent === item)
+      if (!found) throw new Error(`the sort menu has no ${item}`)
+      await clickOn(found)
+    }
+
+    const dirOf = (address: string) => new URL(address, "http://app.localhost").searchParams
+
+    it("writes dir=asc for Oldest first, and drops it when Title starts in its own direction", async () => {
+      const history = await mountAt("/notes")
+      await pick("Last updated", "Oldest first")
+      expect(dirOf(history.at(-1)!).get("dir")).toBe("asc")
+
+      await pick("Last updated", "Title")
+      expect(dirOf(history.at(-1)!).get("sort")).toBe("title")
+      expect(dirOf(history.at(-1)!).has("dir")).toBe(false)
+    })
+
+    it("reads dir=desc from the address, so Title shows Z–A after a reload", async () => {
+      await mountAt("/notes?sort=title&dir=desc")
+      const button = sortButton("Title")
+      expect(button.textContent).toContain("Z–A")
+      expect(button.textContent).not.toContain("A–Z")
+    })
   })
 })
