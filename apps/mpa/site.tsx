@@ -615,6 +615,8 @@ function footerGroups(
       title: t.t(`SiteFooter.product`),
       links: [
         { label: t.t(`SiteNav.features`), href: href(`/features`) },
+        // Seed's own site: see docs/start-a-product.md
+        { label: t.t(`SiteFooter.builtWith`), href: href(`/built-with`) },
         { label: t.t(`SiteFooter.admin`), href: href(`/admin`) },
         ...(blog ? [{ label: t.t(`SiteNav.blog`), href: href(BLOG_PATH) }] : []),
         // Seed's own site: see docs/start-a-product.md

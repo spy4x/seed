@@ -135,7 +135,7 @@ export default {
     "How Seed fits together: the web app and the website call the API, the API writes every change and its events to Postgres, and the worker sends mail and push from those events. Everything runs on one server.",
   "Home.title": "Seed: the free SaaS starter built on web standards",
   "Home.description":
-    "Seed is a free, MIT-licensed SaaS starter: sign-up, groups, payments, an admin panel and an offline app. Pursekin and Ringmaster are built on it.",
+    "Seed is a free, MIT-licensed SaaS starter: sign-up, groups, payments, an admin panel and an offline app. Pursekin and Issuemill are built on it.",
   "HomeStatus.signIn":
     "Sign-up, sign-in, email verification, password reset, Google and GitHub sign-in, passkeys, email sign-in codes, 2FA with an authenticator app",
   "HomeStatus.guests":
@@ -174,7 +174,7 @@ export default {
     "Yes. MIT allows it, and that is how I use it. Your client needs no licence of their own.",
   "HomeFaq.productionQuestion": "Is it production-ready?",
   "HomeFaq.productionAnswer":
-    "Yes. I run two of my own products on it, Pursekin and Ringmaster, and every change is tested before and after it goes in. A few parts are not built yet: <status>see the list</status>.",
+    "Yes. I run two of my own products on it, Pursekin and Issuemill, and every change is tested before and after it goes in. A few parts are not built yet: <status>see the list</status>.",
   "HomeFaq.buildQuestion": "I'm not a developer. Can you build it for me?",
   "HomeFaq.buildAnswer":
     "Yes. I build products on Seed from {price}, with everything in your name. <link>See what you get</link>",
@@ -364,15 +364,47 @@ export default {
     "The server, at your host's price, plus Stripe's fee on each payment and an email service if you need one. Seed itself is free.",
   "ForFounders.endTitle": "Tell me your idea",
   "ForFounders.endText": "A free 30-minute call. If Seed is not the right fit, I'll say so.",
-  "BuiltOnSeed.eyebrow": "Runs on Seed",
+  "BuiltOnSeed.eyebrow": "Built with Seed",
   "BuiltOnSeed.title": "Two of my own products are built on it",
   "BuiltOnSeed.pursekin":
     "A finance tracker for a person or a family, in any mix of currencies. Its demo is open, and sign-up is by invitation for now.",
   "BuiltOnSeed.pursekinDemo": "Open Pursekin's demo",
-  "BuiltOnSeed.ringmaster":
-    "It runs my AI coding agents on GitHub issues, with a review before every change goes in. I use it every day, and it takes no new users yet.",
-  "BuiltOnSeed.ringmasterLink": "About Ringmaster",
   "BuiltOnSeed.status": "What works today and what is not built yet",
+  "BuiltOnSeed.issuemill":
+    "It runs my AI coding agents on GitHub issues, with a review before every change goes in. I use it every day, and it takes no new users yet.",
+  "BuiltOnSeed.issuemillLink": "About Issuemill",
+  "BuiltOnSeed.all": "Every product built with Seed",
+  "SiteFooter.builtWith": "Built with Seed",
+  "BuiltWith.title": "Built with Seed: products running on it",
+  "BuiltWith.description":
+    "Pursekin and Issuemill, two of my own products, are built on Seed, the free SaaS starter. See what Seed gave each one and what each added.",
+  "BuiltWith.crumb": "Built with Seed",
+  "BuiltWith.heading": "Products built with Seed",
+  "BuiltWith.lead":
+    "Both products here are mine. I build them on Seed, so every gap I hit gets fixed in Seed first. Here is what each one took from it and what it added.",
+  "BuiltWith.gave": "What Seed gave it",
+  "BuiltWith.added": "What it added",
+  "BuiltWith.visit": "Visit <name>{site}</name>",
+  "BuiltWith.demo": "Open the demo",
+  "BuiltWith.code": "Source on GitHub",
+  "BuiltWith.end": "Want to build yours? <link>Start a product from Seed</link>",
+  "BuiltWith.pursekin": "A finance tracker for a person or a family, in any mix of currencies.",
+  "BuiltWith.pursekinStatus":
+    "The demo opens without an account. Sign-up is by invitation until its paid cloud opens.",
+  "BuiltWith.pursekinGave":
+    "Sign-in, households as groups with roles, live sync on every device, the offline app, nine languages, the admin panel and deploy to one server.",
+  "BuiltWith.pursekinAdded":
+    "Accounts in any currency with one total, budgets, transfers, repeating payments, spreadsheet export and a Telegram bot.",
+  "BuiltWith.pursekinAlt":
+    "Pursekin's overview of a sample household for the last 30 days: €3,800.00 of income, €1,534.20 of spending, and €2,265.80 kept.",
+  "BuiltWith.issuemill":
+    "It runs my AI coding agents on GitHub issues, with a review before every change goes in.",
+  "BuiltWith.issuemillStatus":
+    "I use it every day. It takes no new users yet, and its code is private.",
+  "BuiltWith.issuemillGave":
+    "Sign-in, the admin panel, its website in nine languages and deploy to one server.",
+  "BuiltWith.issuemillAdded":
+    "Picking up issues, running the agents, the review before each merge, and a dashboard of every run.",
   "TwoPaths.title": "Two ways to start",
   "TwoPaths.selfTitle": "Build it yourself",
   "TwoPaths.selfText": "Free under the MIT licence, with every feature.",

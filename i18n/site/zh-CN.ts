@@ -129,7 +129,7 @@ export default {
     "Seed 的整体结构：Web 应用和网站调用 API，API 把每一次更改及其事件写入 Postgres，Worker 根据这些事件发送邮件和推送。所有服务都运行在一台服务器上。",
   "Home.title": "Seed：基于 Web 标准的免费 SaaS 启动模板",
   "Home.description":
-    "Seed 是一个免费、MIT 许可的 SaaS 启动模板：注册、群组、支付、管理后台和离线应用都已具备。Pursekin 和 Ringmaster 就是基于它开发的。",
+    "Seed 是一个免费、MIT 许可的 SaaS 启动模板：注册、群组、支付、管理后台和离线应用都已具备。Pursekin 和 Issuemill 就是基于它开发的。",
   "HomeStatus.signIn":
     "注册、登录、邮箱验证、重置密码、Google 和 GitHub 登录、通行密钥、邮箱登录验证码、基于身份验证器应用的双重验证",
   "HomeStatus.guests": "访客账号：一键试用应用，添加一种登录方式即可保留账号",
@@ -163,7 +163,7 @@ export default {
     "可以。MIT 许可证允许这样做，我自己就是这么用的。你的客户也不需要单独获取许可。",
   "HomeFaq.productionQuestion": "可以用于生产环境吗？",
   "HomeFaq.productionAnswer":
-    "可以。我自己的两款产品 Pursekin 和 Ringmaster 就运行在它上面，每一处改动在合入前后都会经过测试。还有几个部分尚未完成：<status>查看清单</status>。",
+    "可以。我自己的两款产品 Pursekin 和 Issuemill 就运行在它上面，每一处改动在合入前后都会经过测试。还有几个部分尚未完成：<status>查看清单</status>。",
   "HomeFaq.buildQuestion": "我不是开发者，你能帮我做吗？",
   "HomeFaq.buildAnswer":
     "可以。我基于 Seed 开发产品，{price} 起，一切都在你名下。<link>看看你能得到什么</link>",
@@ -345,15 +345,44 @@ export default {
     "服务器按你的服务商价格计费，另加每笔付款的 Stripe 手续费，如果需要，再加一项邮件服务。Seed 本身免费。",
   "ForFounders.endTitle": "跟我聊聊你的想法",
   "ForFounders.endText": "30 分钟免费通话。如果 Seed 不适合你，我会直说。",
-  "BuiltOnSeed.eyebrow": "基于 Seed 运行",
+  "BuiltOnSeed.eyebrow": "基于 Seed 开发",
   "BuiltOnSeed.title": "我自己的两款产品就是基于它开发的",
   "BuiltOnSeed.pursekin":
     "面向个人或家庭的记账应用，可以随意混用多种货币。演示已开放，目前注册需要邀请。",
   "BuiltOnSeed.pursekinDemo": "打开 Pursekin 演示",
-  "BuiltOnSeed.ringmaster":
+  "BuiltOnSeed.issuemill":
     "它让我的 AI 编程智能体处理 GitHub 上的 issue，每次改动合入前都会先经过审查。我每天都在用，目前暂不接受新用户。",
-  "BuiltOnSeed.ringmasterLink": "关于 Ringmaster",
+  "BuiltOnSeed.issuemillLink": "关于 Issuemill",
   "BuiltOnSeed.status": "哪些功能已经可用，哪些还没做",
+  "BuiltOnSeed.all": "查看所有基于 Seed 开发的产品",
+  "SiteFooter.builtWith": "基于 Seed 开发的产品",
+  "BuiltWith.title": "基于 Seed 开发的产品：已经在运行的真实项目",
+  "BuiltWith.description":
+    "Pursekin 和 Issuemill 是我自己的两款产品，都基于免费的 SaaS 启动模板 Seed 开发。看看 Seed 为它们提供了什么，它们又各自加了什么。",
+  "BuiltWith.crumb": "基于 Seed 开发",
+  "BuiltWith.heading": "基于 Seed 开发的产品",
+  "BuiltWith.lead":
+    "这里的两款产品都是我自己的。我在 Seed 上开发它们，所以遇到的每个短板都会先在 Seed 里补上。下面是它们各自从 Seed 得到了什么，又加了什么。",
+  "BuiltWith.gave": "Seed 提供的",
+  "BuiltWith.added": "自己加的",
+  "BuiltWith.visit": "访问 <name>{site}</name>",
+  "BuiltWith.demo": "打开演示",
+  "BuiltWith.code": "在 GitHub 上查看源码",
+  "BuiltWith.end": "想做你自己的产品？<link>用 Seed 开始一个产品</link>",
+  "BuiltWith.pursekin": "面向个人或家庭的记账应用，可以随意混用多种货币。",
+  "BuiltWith.pursekinStatus": "无需账号即可打开演示。在付费云版本上线前，注册需要邀请。",
+  "BuiltWith.pursekinGave":
+    "登录、以群组和角色管理的家庭、所有设备实时同步、离线应用、九种语言、管理后台，以及部署到一台服务器。",
+  "BuiltWith.pursekinAdded":
+    "支持任意货币并能汇总的账户、预算、转账、定期付款、导出表格，以及一个 Telegram 机器人。",
+  "BuiltWith.pursekinAlt":
+    "Pursekin 的概览页，显示一个示例家庭最近 30 天的情况：收入 €3,800.00，支出 €1,534.20，结余 €2,265.80。",
+  "BuiltWith.issuemill":
+    "它让我的 AI 编程智能体处理 GitHub 上的 issue，每次改动合入前都会先经过审查。",
+  "BuiltWith.issuemillStatus": "我每天都在用。目前暂不接受新用户，代码也不公开。",
+  "BuiltWith.issuemillGave": "登录、管理后台、九种语言的网站，以及部署到一台服务器。",
+  "BuiltWith.issuemillAdded":
+    "领取 issue、运行智能体、每次合并前的审查，以及记录每次运行的仪表盘。",
   "TwoPaths.title": "两种开始方式",
   "TwoPaths.selfTitle": "自己动手开发",
   "TwoPaths.selfText": "基于 MIT 许可证免费使用，包含所有功能。",

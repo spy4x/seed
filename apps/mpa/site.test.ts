@@ -37,6 +37,7 @@ import { pageMiddleware } from "./middleware.ts"
 // Seed's own site: see docs/start-a-product.md
 import { BOOK_CALL_URL, HIRE_PAGE_URL, HIRE_PRICES, hirePrice } from "./hire.ts"
 import ForFounders, { FOR_FOUNDERS_HEAD } from "./routes/[[lang]]/for-founders.tsx"
+import BuiltWith from "./routes/[[lang]]/built-with.tsx"
 import { OG_IMAGES, ogImageAlt, type OgImageKey, REPOSITORY_URL } from "./site.tsx"
 import { OG_CARDS } from "./screenshots/og-cards.ts"
 import { NotYetList } from "./components/features-section.tsx"
@@ -91,6 +92,7 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .route("/saas-launch-checklist", { component: view(Checklist) })
     .route("{/:lang}?/pricing", { component: view(Pricing), handler: pricing })
     .route("{/:lang}?/for-founders", { component: view(ForFounders) })
+    .route("{/:lang}?/built-with", { component: view(BuiltWith) })
     .get("/mvp", mvp.GET!)
     .route("/privacy", { component: view(Privacy) })
     .route("{/:lang}?/docs/api", { component: view(ApiDocs), handler: apiDocs })
@@ -243,6 +245,13 @@ function graphIds(graph: unknown): { defined: Set<string>; referenced: Set<strin
 /** The markup between the first opening `<tag` and its matching close, for a tag never nested. */
 function element(html: string, tag: string): string | undefined {
   return html.match(new RegExp(`<${tag}\\b[\\s\\S]*?</${tag}>`))?.[0]
+}
+
+/** One product's band on `/built-with`: the section its `h2` (`#<id>`) names. */
+function builtWithEntry(html: string, id: string): string {
+  const entry = html.match(new RegExp(`<section [^>]*aria-labelledby="${id}"[\\s\\S]*?</section>`))
+  expect(entry, id).not.toBeNull()
+  return entry![0]
 }
 
 /** The status lists of `/features` (`#status`): from their section to the questions after it. */
@@ -737,6 +746,16 @@ describe("the public website", () => {
       "https://antonshubin.com",
     )
     expect(linkNamed(footer, "Hire me")).toBeUndefined()
+  })
+
+  it("lists Built with Seed in the footer's Product group, right after Features", async () => {
+    const footer = element((await page("/pricing")).html, "footer")!
+    const product = [...footer.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)].map((match) =>
+      linkText(match[1])
+    )
+
+    expect(hrefOf(linkNamed(footer, "Built with Seed"))).toBe("/built-with")
+    expect(product.indexOf("Built with Seed")).toBe(product.indexOf("Features") + 1)
   })
 
   it("says /compare's check day one way, as its hero's Checked line does", async () => {
@@ -1318,17 +1337,92 @@ describe("the public website", () => {
     )
   })
 
-  it("shows the Runs on Seed band with Pursekin's demo, Ringmaster's page and the status list", async () => {
-    const { html } = await page("/for-founders")
+  it("shows the Built with Seed band with Pursekin's demo, Issuemill's site, every product and the status list", async () => {
+    for (const path of ["/", "/for-founders"]) {
+      const band =
+        (await page(path)).html.match(/<ul [^>]*data-e2e="built-on-seed"[\s\S]*?<\/section>/)
+          ?.[0] ?? ``
 
-    expect(hrefOf(linkNamed(html, "Pursekin"))).toBe("https://pursekin.com")
-    expect(hrefOf(linkNamed(html, "Open Pursekin's demo"))).toBe("https://demo.pursekin.com")
-    expect(hrefOf(linkNamed(html, "About Ringmaster"))).toBe(
-      "https://antonshubin.com/tools/ringmaster",
+      expect(hrefOf(linkNamed(band, "Pursekin")), path).toBe("https://pursekin.com")
+      expect(hrefOf(linkNamed(band, "Open Pursekin's demo")), path).toBe(
+        "https://demo.pursekin.com",
+      )
+      expect(hrefOf(linkNamed(band, "About Issuemill")), path).toBe("https://issuemill.com")
+      expect(hrefOf(linkNamed(band, "Every product built with Seed")), path).toBe("/built-with")
+      expect(hrefOf(linkNamed(band, "What works today and what is not built yet")), path).toBe(
+        "/features#status",
+      )
+    }
+    expect((await page("/de/for-founders")).html).toContain(`href="/de/built-with"`)
+  })
+
+  it("names no product by its old name, Ringmaster, on any page", async () => {
+    for (const { path } of SITE_PAGES) {
+      expect((await page(path)).html, path).not.toMatch(/ringmaster/i)
+    }
+  })
+
+  it("shows Pursekin on /built-with with its site, demo, code, what Seed gave it and a light and dark shot", async () => {
+    const { status, html } = await page("/built-with")
+    const entry = builtWithEntry(html, "pursekin")
+
+    expect(status).toBe(200)
+    expect(headingOne(html)).toBe("Products built with Seed")
+    // A translation tool leaves the name and the domain as they are.
+    expect(entry).toMatch(/<h2 id="pursekin"[^>]* translate="no"[^>]*>Pursekin<\/h2>/)
+    expect(entry).toContain(`<bdi translate="no">pursekin.com</bdi>`)
+    expect(hrefOf(linkNamed(entry, "Visit pursekin.com"))).toBe("https://pursekin.com")
+    expect(hrefOf(linkNamed(entry, "Open the demo"))).toBe("https://demo.pursekin.com")
+    expect(hrefOf(linkNamed(entry, "Source on GitHub"))).toBe("https://github.com/spy4x/pursekin")
+    expect(entry).toContain(">What Seed gave it</dt>")
+    expect(entry).toContain(">What it added</dt>")
+    expect(entry).toContain(`/shots/pursekin-overview-light-1280.webp`)
+    expect(entry).toMatch(
+      /<source [^>]*srcset="\/shots\/pursekin-overview-dark-1280\.webp\S* 1280w/,
     )
-    expect(hrefOf(linkNamed(html, "What works today and what is not built yet"))).toBe(
-      "/features#status",
-    )
+    expect(entry).toContain(`loading="lazy"`)
+  })
+
+  it("shows Issuemill on /built-with with its site only: no code link, no demo and no shot", async () => {
+    const entry = builtWithEntry((await page("/built-with")).html, "issuemill")
+
+    expect(entry).toMatch(/<h2 id="issuemill"[^>]* translate="no"[^>]*>Issuemill<\/h2>/)
+    expect(hrefOf(linkNamed(entry, "Visit issuemill.com"))).toBe("https://issuemill.com")
+    expect(entry).toContain("its code is private")
+    expect(linkNamed(entry, "Source on GitHub")).toBeUndefined()
+    expect(linkNamed(entry, "Open the demo")).toBeUndefined()
+    expect(entry).not.toContain("<img")
+    expect(entry).not.toContain("<figure")
+  })
+
+  it("ends /built-with with one quiet link to starting a product, in the page's language", async () => {
+    const { html } = await page("/built-with")
+    const german = (await page("/de/built-with")).html
+
+    expect(hrefOf(linkNamed(html, "Start a product from Seed"))).toBe("/docs/products")
+    expect(german).toContain(`href="/de/docs/products"`)
+    expect(element(html, "main")).not.toContain("<form")
+    expect(element(html, "main")).not.toContain("<button")
+  })
+
+  it("describes each product of /built-with as software based on Seed, in a list", async () => {
+    const graph = jsonLdGraph((await page("/built-with")).html)
+    const list = graph.find((entity) => isType(entity, "ItemList"))!
+    const items = list.itemListElement as { position: number; item: Record<string, unknown> }[]
+
+    expect(items.map(({ position, item }) => [position, item.name, item.url])).toEqual([
+      [1, "Pursekin", "https://pursekin.com"],
+      [2, "Issuemill", "https://issuemill.com"],
+    ])
+    for (const { item } of items) {
+      expect(isType(item, "SoftwareApplication"), `${item.name}`).toBe(true)
+      expect(item.isBasedOn, `${item.name}`).toEqual({ "@id": `${site}/#software` })
+      expect(item.author, `${item.name}`).toEqual({ "@id": "https://antonshubin.com/#person" })
+    }
+    expect(items[0].item.codeRepository).toBe("https://github.com/spy4x/pursekin")
+    expect(items[0].item.license).toBe("https://www.gnu.org/licenses/agpl-3.0.html")
+    expect(items[1].item.codeRepository).toBeUndefined()
+    expect(graph.some((entity) => isType(entity, "BreadcrumbList"))).toBe(true)
   })
 
   it("shows the API reference from docs/token-api.md, with its sections and the footer link to it", async () => {
@@ -1795,6 +1889,15 @@ describe("the public website", () => {
         "/fr/for-founders",
         "/ja/for-founders",
         "/zh-CN/for-founders",
+        "/built-with",
+        "/ru/built-with",
+        "/es/built-with",
+        "/de/built-with",
+        "/pt-BR/built-with",
+        "/ar/built-with",
+        "/fr/built-with",
+        "/ja/built-with",
+        "/zh-CN/built-with",
         "/saas-launch-checklist",
         "/ru/saas-launch-checklist",
         "/es/saas-launch-checklist",
@@ -1863,6 +1966,7 @@ describe("the public website", () => {
       "/compare": "2026-10-16T00:00:00.000Z",
       "/pricing": "2026-12-03T00:00:00.000Z",
       "/for-founders": "2026-12-02T00:00:00.000Z",
+      "/built-with": "2026-12-07T00:00:00.000Z",
       "/saas-launch-checklist": "2026-11-06T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
       "/privacy": "2026-11-06T00:00:00.000Z",

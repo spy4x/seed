@@ -37,7 +37,7 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 | Delete  | His prices and MVP offer          | `hire.ts`, and its uses (below)                               |
 | Delete  | The `/mvp` redirect               | `routes/mvp.ts`, `e2e/mpa/mvp.mpa.ts`                         |
 | Delete  | The page for founders and its photo | `[[lang]]/for-founders.tsx`, `static/anton/`, its entry in `pages.ts` and `lighthouse/lighthouserc.json`, the `founders` card (`OG_IMAGES` in `site.tsx`, `screenshots/og-cards.ts`, `static/og/founders.png`), `ForFounders.*` keys in `i18n/site/`, `e2e/mpa/founders.mpa.ts` |
-| Delete  | The "Runs on Seed" band           | `components/built-on-seed.tsx`, `BuiltOnSeed.*` keys          |
+| Delete  | The "Built with Seed" band and page | `built-with.ts`, `components/built-on-seed.tsx`, `[[lang]]/built-with.tsx`, its entry in `pages.ts` and `lighthouse/lighthouserc.json`, the footer link in `footerGroups` (`site.tsx`), `static/shots/pursekin-overview-*`, `BuiltOnSeed.*`, `BuiltWith.*` and `SiteFooter.builtWith` keys, `e2e/mpa/built-with.mpa.ts` |
 | Replace | "For founders", "About Anton", "Built in public by" | `NAV_LINKS`, `footerGroups`, `SiteFrame` in `site.tsx`; the `founders-page` line in `static/analytics.js` |
 | Replace | The author and his company in structured data | `PERSON_JSON_LD` in `site.tsx`                 |
 | Replace | The "Who builds Seed" band and its photo | `WhoBuilds` in `routes/index.tsx` (it draws `static/anton/photo-64.webp`), `HomeWho.*` keys |

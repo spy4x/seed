@@ -9,6 +9,7 @@ import { FEATURE_PAGES, featurePageIn, featurePath } from "./features-data.tsx"
 import { HOME_HEAD, HOME_UPDATED } from "./routes/index.tsx"
 import { PRICING_HEAD, PRICING_UPDATED } from "./routes/[[lang]]/pricing.tsx"
 import { FOR_FOUNDERS_HEAD, FOR_FOUNDERS_UPDATED } from "./routes/[[lang]]/for-founders.tsx"
+import { BUILT_WITH_HEAD, BUILT_WITH_UPDATED } from "./routes/[[lang]]/built-with.tsx"
 import { PRIVACY_HEAD } from "./routes/[[lang]]/privacy.tsx"
 import { TERMS_HEAD } from "./routes/[[lang]]/terms.tsx"
 import { SUBSCRIBE_HEAD, SUBSCRIBE_UPDATED } from "./subscribers.tsx"
@@ -91,6 +92,8 @@ export const SITE_PAGES: readonly SitePage[] = [
   sitePage(`/pricing`, PRICING_HEAD, PRICING_UPDATED),
   // Seed's own site: see docs/start-a-product.md
   sitePage(`/for-founders`, FOR_FOUNDERS_HEAD, FOR_FOUNDERS_UPDATED),
+  // Seed's own site: see docs/start-a-product.md
+  sitePage(`/built-with`, BUILT_WITH_HEAD, BUILT_WITH_UPDATED),
   sitePage(CHECKLIST_PATH, CHECKLIST_HEAD, CHECKLIST_UPDATED),
   sitePage(API_DOCS_PATH, API_DOCS_HEAD, API_DOCS_HEAD.updated, true),
   sitePage(DOCS_PATH, DOCS_HEAD, day(DOC_PAGES.map(({ updated }) => updated).sort().at(-1)), true),
