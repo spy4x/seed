@@ -10,8 +10,9 @@ in one house style, so the blog list and link previews read as one set. Each pos
 Translations share their original's cover: a post with a `translationOf` slug uses the files of
 the slug it translates and has no cover of its own.
 
-The `hono-saas-starter` cover is a hand-drawn placeholder, made without an image model: replace it
-with `deno task blog:cover` once an image-model key is available, and do not copy the approach.
+The `hono-saas-starter` and `account-deletion-and-data-export-gdpr` covers are hand-drawn
+placeholders, made without an image model: replace them with `deno task blog:cover` once an
+image-model key is available, and do not copy the approach.
 
 ## The house style
 
@@ -53,6 +54,7 @@ What each cover shows, in one sentence; a post's `coverAlt` takes it.
 
 | Slug                                               | Alt text                                                                                                                                             |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `account-deletion-and-data-export-gdpr`            | A raised bed of violet plants with one patch of fresh soil where a plant was lifted out, and a sealed violet crate with a leaf on its lid beside it. |
 | `admin-panel-for-every-feature`                    | A row of potted violet plants on a shelf, each with its own round gauge on the control desk in front of it.                                          |
 | `ctrl-k-command-palette-offline`                   | A blank violet keyboard key glows on a desk beside an unplugged cable, and four paper cards rise from it, showing a moon, a sun, a page and a house. |
 | `deploy-saas-to-one-hetzner-server`                | A single server tower on a small grassy island with a young plant growing from its top, and a path leading to it from a seed packet.                 |
