@@ -10,7 +10,7 @@ tldr:
   - A session is a random token the server stores only as a keyed hash, so a leaked database does not hand out sessions, and signing out works at once.
   - You can list your sessions with their device and end any of them yourself.
 topic: Deep dive
-intro: "You don't need an auth service to offer passkeys, two-factor codes and sessions you can revoke. I show how Seed does each one itself, with the limits and the code."
+intro: "You don't need an auth service to offer passkeys, two-factor codes and sessions you can revoke. Seed does each one itself, on Postgres and Valkey, with no outside service in the sign-in path."
 relatedFeature: sign-in
 cover: covers/passkeys-2fa-sessions-without-auth-saas.webp
 coverAlt: "A key with a leaf for its handle floating towards a round violet door with two locks in a garden wall."
@@ -20,13 +20,11 @@ publishAt: 2026-11-02T16:00:00Z
 newsletter: false
 ---
 
-Can you have passkeys, two-factor codes and sessions you can revoke without paying an auth SaaS?
-Yes. Seed does all three in its own API, on Postgres and Valkey, with the browser's WebCrypto and
+You can have passkeys, two-factor codes and sessions you can revoke without paying an auth SaaS.
+Seed does all three in its own API, on Postgres and Valkey, with the browser's WebCrypto and
 WebAuthn doing the hard maths. There is no outside service in the sign-in path and no bill that
-grows with your users.
-
-This post is for developers choosing between "rent auth" and "own auth". I'll walk through each
-sign-in as it really happens, step by step, so you can judge what you would be taking on.
+grows with your users. Whether to rent auth or own it comes down to what each sign-in really does,
+step by step.
 
 ## Why not just rent auth?
 

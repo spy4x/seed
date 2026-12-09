@@ -10,7 +10,7 @@ tldr:
   - Only a signed-in operator gets in, with their second factor when they have one. A signed-in person below operator gets a plain 404, and every operator action is audited.
   - Operators see account facts and counts, not people's notes.
 topic: Deep dive
-intro: "Every feature I add to Seed gets its admin screen in the same change, on a host of its own. Here is how a module is built, who may open it, and the two tests that keep the panel honest."
+intro: "Every feature I add to Seed gets its admin screen in the same change, on a host of its own. Only operators get in, and two tests keep the panel from drifting behind the product."
 cover: covers/admin-panel-for-every-feature.webp
 coverAlt: "A row of potted violet plants on a shelf, each with its own round gauge on the control desk in front of it."
 author: Anton Shubin
@@ -19,13 +19,10 @@ publishAt: 2026-11-02T18:00:00Z
 newsletter: false
 ---
 
-Does a SaaS need an admin panel from day one? In my experience, yes: the first support email
-arrives before the first invoice. Seed ships one as its own app, on its own host, with a screen for
-every feature the product has, and a rule that a feature and its admin screen ship together.
-
-This post is for founders and developers who have ever fixed a customer's account with a raw SQL
-query at midnight. I'll show what the panel covers, how one module is put together, and how it
-avoids drifting behind the product.
+A SaaS needs an admin panel from day one. In my experience the first support email arrives before
+the first invoice, and without a panel you fix that customer's account with a raw SQL query at
+midnight. Seed ships one as its own app, on its own host, with a screen for every feature the
+product has. A feature and its admin screen ship together, so the panel never drifts behind.
 
 ## Why an admin screen for every feature?
 

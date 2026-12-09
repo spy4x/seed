@@ -26,10 +26,10 @@ and Deno on it, point your domains at it, fill one production env file on your o
 migrations run and certificates arrive on their own. On 3 November 2026 that server, with backup
 storage, cost **€12.48 a month** before VAT.
 
-This post is the route from a working local copy
-([How to install Seed and run it locally](/blog/install-seed-and-run-it-locally)) to real people
-using it, and the bill at the end. The full checklist, with every command and every check, is the
-[deploy guide](/docs/deploy); here I keep what matters and why.
+The route starts from a working local copy
+([How to install Seed and run it locally](/blog/install-seed-and-run-it-locally)) and ends with real
+people using it. The full checklist, with every command and every check, is the
+[deploy guide](/docs/deploy).
 
 ## What does it cost to run a SaaS on one Hetzner server?
 

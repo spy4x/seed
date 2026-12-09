@@ -11,7 +11,7 @@ tldr:
   - "Sobreingeniería es construir una funcionalidad de forma más complicada de lo que necesita. No es construir demasiadas funcionalidades."
   - "Seed hoy construye cada funcionalidad de punta a punta con una sola forma copiada, en un solo servidor, y tiene todas las funcionalidades de producto que v1 solo planeó."
 topic: Cicatrices
-intro: "Seed tuvo una primera versión, de 2019 a 2022, y le metí sobreingeniería. Así se veía en su hoja de ruta, sus commits y sus carpetas, y esto es lo que Seed hace distinto ahora."
+intro: "Seed tuvo una primera versión, de 2019 a 2022, y le metí sobreingeniería. Se ve en su hoja de ruta, sus commits y sus carpetas, y hoy Seed se hace de otra manera."
 relatedFeature: deploy
 coverAlt: "Un alto andamio violeta levantado alrededor de un brote diminuto en una maceta, junto a una maceta sencilla donde una planta grande crece sola."
 author: Anton Shubin
@@ -21,15 +21,16 @@ newsletter: true
 devto: false
 ---
 
-¿Qué hice mal en Seed v1? Le metí sobreingeniería: levanté el andamio de un producto grande antes
-que el producto. Su propia hoja de ruta lo muestra. De 66 puntos, 33 estaban marcados, y esa mitad
-era sobre todo herramientas y fontanería del backend: un monorepo, reglas de lint estrictas, un
-hook de pre-commit, clases base de CQRS, despliegues a Google Cloud. En la otra mitad quedaba casi
-todo lo que usa una persona: grupos, pagos, actualizaciones en tiempo real, trabajo sin conexión,
-subida de archivos y el panel de administración.
+Le metí sobreingeniería a Seed v1, la primera versión de este boilerplate SaaS: levanté el andamio
+de un producto grande antes que el producto. Su propia hoja de ruta lo muestra. La mitad de sus 66
+puntos estaba marcada, y esa mitad era sobre todo herramientas y fontanería del backend: un
+monorepo, reglas de lint estrictas, un hook de pre-commit, clases base de CQRS, despliegues a
+Google Cloud. En la otra mitad quedaba casi todo lo que usa una persona: grupos, pagos,
+actualizaciones en tiempo real, trabajo sin conexión, subida de archivos y el panel de
+administración. Es una trampa fácil cuando construyes un boilerplate o tu primer SaaS: pules el
+taller en vez de fabricar los muebles.
 
-Este artículo es para desarrolladores que construyen su propio boilerplate SaaS, o su primer SaaS, y
-sospechan que están puliendo el taller en vez de fabricar los muebles. Cada número sale del código:
+Cada número sale del código:
 v1 sigue en el repositorio como la etiqueta
 [`v1-final`](https://github.com/spy4x/seed/tree/v1-final), y los comandos con los que conté están en
 el [pull request](https://github.com/spy4x/seed/pull/823) que añadió este artículo. Ningún recuerdo

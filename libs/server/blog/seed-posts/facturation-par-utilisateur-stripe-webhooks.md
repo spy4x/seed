@@ -11,7 +11,7 @@ tldr:
   - "L’id de chaque événement est enregistré dans la transaction qui l’applique : un renvoi ne change rien, et un échec annule les deux pour que Stripe réessaie."
   - "Un événement plus ancien ne fait jamais reculer un plan, et une tâche de nuit corrige tout nombre de sièges qui a dérivé."
 topic: En détail
-intro: "La facturation par utilisateur ressemble à un seul nombre : membres fois prix. Le plus dur est de garder ce nombre juste pendant que des gens arrivent, que Stripe tombe et que les webhooks arrivent en double ou dans le désordre. Voici comment Seed s’y prend, avec le vrai code."
+intro: "La facturation par utilisateur ressemble à un seul nombre : membres fois prix. Le plus dur est de garder ce nombre juste pendant que des gens arrivent, que Stripe tombe et que les webhooks arrivent en double ou dans le désordre. Seed y arrive sans se fier à un seul appel ni à un seul webhook."
 coverAlt: "Une rangée de fauteuils de théâtre violets, chacun portant une plante en pot, tandis qu’une jeune pousse descend au bout d’un fil vers un fauteuil de plus."
 relatedFeature: billing
 author: Anton Shubin
@@ -20,15 +20,14 @@ publishAt: 2026-11-05T09:00:00Z
 newsletter: true
 ---
 
-Comment facturer un SaaS par utilisateur avec Stripe sans que la facture s’éloigne de l’équipe
-réelle ? Dans Seed, la quantité de l’abonnement est tout simplement le nombre de membres du groupe,
-et l’application ne compte ni sur un seul appel ni sur un seul webhook pour l’y maintenir. Le
-changement de membres est enregistré d’abord ; une tâche relancée transmet ensuite le nouveau nombre
-à Stripe ; chaque webhook est enregistré par son id d’événement dans la transaction qui l’applique ;
-et une tâche de nuit rattrape ce qui a glissé.
+Pour facturer un SaaS par utilisateur avec Stripe sans que la facture s’éloigne de l’équipe réelle,
+ne comptez ni sur un seul appel ni sur un seul webhook pour garder le bon nombre. Dans Seed, la
+quantité de l’abonnement est tout simplement le nombre de membres du groupe. Le changement de
+membres est enregistré d’abord ; une tâche relancée transmet ensuite le nouveau nombre à Stripe ;
+chaque webhook est enregistré par son id d’événement dans la transaction qui l’applique ; et une
+tâche de nuit rattrape ce qui a glissé. Un webhook que Stripe envoie deux fois n’est appliqué
+qu’une fois.
 
-Cet article s’adresse aux développeurs qui ajoutent une facturation d’équipe à un SaaS, et à ceux
-dont le gestionnaire de webhooks marchait très bien jusqu’au jour où Stripe a renvoyé un événement.
 Tout est dans le [code de Seed](https://github.com/spy4x/seed), sous licence MIT, et je cite les
 vraies lignes.
 

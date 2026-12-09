@@ -10,7 +10,7 @@ tldr:
   - The public website left Fresh for a small layer with the same routes, pages and islands. Every page ships less JavaScript.
   - Deno stays the toolchain for tasks and tests; npm or Bun installs it for you.
 topic: Changelog
-intro: "Seed no longer depends on one runtime. Its servers start unchanged on Deno, Node and Bun, and one line in the env file picks which. Here is what that means for a new product, and what to do in one you already run."
+intro: "Seed no longer depends on one runtime. Its servers start unchanged on Deno, Node and Bun, and one line in the env file picks which. A product that sets nothing stays on Deno."
 cover: covers/seed-runs-on-deno-node-and-bun.webp
 coverAlt: "A violet seedling in a pot on top of a hill, with three paths leading up to it: stepping stones, wooden planks and gravel."
 author: Anton Shubin
@@ -24,9 +24,9 @@ migration and the public website start unchanged on each, and CI starts the API,
 the website on all three for every pull request. One line in the env file picks the runtime of a
 product's servers, and a product that sets nothing stays on Deno.
 
-This post is for two people: someone choosing a starter who does not want to bet the product on one
-runtime, and someone with a product built on Seed who is about to take this change in a sync. Each
-section answers one thing you might do. The story of how the move went, mistakes included, is
+That matters to two people: someone choosing a starter who does not want to bet the product on one
+runtime, and someone with a product built on Seed who is about to take this change in a sync. The
+story of how the move went, mistakes included, is
 [on my own blog](https://antonshubin.com/blog/migrate-from-deno-to-node-and-bun).
 
 ## How do I start a new product on my runtime?

@@ -10,7 +10,7 @@ tldr:
   - The language is a setting of the person, stored on the server, and separate from date format, time zone and clock.
   - Adding a tenth language is one list entry, one file per catalog and a few loader lines.
 topic: Deep dive
-intro: "Seed speaks nine languages from the first commit, Arabic right-to-left included. This post shows how the catalogs stay complete, and the tests that stop a missing translation before it ships."
+intro: "Seed speaks nine languages from the first commit, Arabic right-to-left included. The catalogs stay complete because tests stop a missing translation before it ships."
 cover: covers/nine-languages-and-right-to-left-from-day-one.webp
 coverAlt: "A violet globe circled by empty speech bubbles, with arrows turning both ways around it."
 author: Anton Shubin
@@ -19,15 +19,11 @@ publishAt: 2026-11-02T20:00:00Z
 newsletter: false
 ---
 
-How do you build a SaaS in several languages, right-to-left included, without it becoming a
-rewrite later? Do it from the first screen, and let tests hold the line. Seed ships its app, its
-admin panel, its website and its emails in nine languages: English, Russian, Spanish, German,
-Brazilian Portuguese, Arabic, French, Japanese and Simplified Chinese. Arabic reads right to left,
-and the whole layout turns with it.
-
-This post is for founders and developers who know that "we'll translate later" means "we'll
-never translate". I'll show where the words live, what the tests catch, and what right-to-left
-really costs.
+To build a SaaS in several languages, right-to-left included, without a rewrite later, start on the
+first screen and let tests hold the line. "We'll translate later" means "we'll never translate".
+Seed ships its app, its admin panel, its website and its emails in nine languages: English,
+Russian, Spanish, German, Brazilian Portuguese, Arabic, French, Japanese and Simplified Chinese.
+Arabic reads right to left, and the whole layout turns with it.
 
 ## Why from day one?
 

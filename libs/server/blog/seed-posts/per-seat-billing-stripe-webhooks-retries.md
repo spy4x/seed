@@ -10,7 +10,7 @@ tldr:
   - "Each webhook's event id is stored in the transaction that applies it, so a repeat changes nothing and a failure rolls both back for Stripe to retry."
   - "An older event never rolls a plan back, and a nightly job corrects any seat count that drifted."
 topic: Deep dive
-intro: "Per-seat billing looks like one number: members times price. The hard part is keeping that number right while people join, Stripe is down, and webhooks arrive twice or out of order. This is how Seed does it, with the real code."
+intro: "Per-seat billing looks like one number: members times price. The hard part is keeping that number right while people join, Stripe is down, and webhooks arrive twice or out of order. Seed does it by never trusting a single call or a single webhook."
 relatedFeature: billing
 cover: covers/per-seat-billing-stripe-webhooks-retries.webp
 coverAlt: "A row of violet theatre seats, each holding a potted plant, with a new seedling lowered on a string into one more seat."
@@ -20,15 +20,13 @@ publishAt: 2026-11-05T09:00:00Z
 newsletter: true
 ---
 
-How do you bill a SaaS per seat with Stripe without the bill drifting away from the team? In Seed,
-the subscription's quantity is simply the group's member count, and the app never trusts a single
-call or a single webhook to keep it there. A member change is saved first; a retried job then asks
-Stripe for the new count; every webhook is stored by its event id in the same transaction that
-applies it; and a nightly job fixes whatever slipped through.
+To bill a SaaS per seat with Stripe without the bill drifting away from the team, never trust a
+single call or a single webhook to keep the count right. In Seed, the subscription's quantity is
+simply the group's member count. A member change is saved first; a retried job then asks Stripe for
+the new count; every webhook is stored by its event id in the same transaction that applies it; and
+a nightly job fixes whatever slipped through. A webhook that Stripe sends twice is applied once.
 
-This post is for developers adding team billing to a SaaS, and for anyone who has been burned by a
-webhook handler that worked fine until Stripe retried it. Everything below is in
-[Seed's code](https://github.com/spy4x/seed), MIT-licensed, and I quote the real lines.
+It is all in [Seed's code](https://github.com/spy4x/seed), MIT-licensed, and I quote the real lines.
 
 ## What does per-seat billing mean in Seed?
 
