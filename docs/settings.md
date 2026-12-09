@@ -231,6 +231,7 @@ Use Stripe's test-mode keys outside production.
 | `CATALOG_ITEM_PATH` | The website's item address for tracking links and IndexNow, with `{category}` and `{slug}`. Empty: `/{category}/{slug}`. | empty   | [Catalog](catalog.md)     |
 | `UMAMI_API_URL`     | Your self-hosted Umami's address, for click counts and the admin app's Stats page.                          | empty   | [Analytics](analytics.md) |
 | `UMAMI_API_TOKEN`   | A token from that Umami's `POST /api/auth/login`. Set both or neither. Never logged.                        | empty   | [Analytics](analytics.md) |
+| `UMAMI_PUBLIC_URL`  | The Umami address tracking links send visitors to, when the server reaches it elsewhere. Empty: `UMAMI_API_URL`. | empty   | [Catalog](catalog.md)     |
 
 Tracking links are on with the catalog once `MPA_DOMAIN` is set. Without the Umami values they go
 straight to the item, still tagged with `utm_source`.

@@ -29,6 +29,7 @@ import {
 } from "@domain/catalog"
 import { queueImage } from "../files/images.ts"
 import { itemPageChanged, queueCatalogIndexNow } from "./catalog-indexnow-job.ts"
+import { newLinkCode } from "./tracking.ts"
 
 /** The operator behind a write, for its audit row. */
 export interface CatalogActor {
@@ -825,7 +826,8 @@ export class PostgresCatalog {
   /**
    * The item's link for the source, made with `id` and `code` when it has none. A second call, or
    * two at once, answer the first link: `created` says whether this call made it, and only that
-   * call writes the audit row. Answers `null` when the item or the source does not exist.
+   * call writes the audit row. A `code` another link holds is replaced by a new one once; a second
+   * clash throws. Answers `null` when the item or the source does not exist.
    */
   async trackingLink(
     itemId: string,
@@ -844,24 +846,28 @@ export class PostgresCatalog {
       `
       if (!source) return null
       const names = { item: item.name, source: source.name }
-      const [inserted] = await tx<StoredTrackingLink[]>`
-        INSERT INTO catalog_tracking_links (id, item_id, source_id, code)
-        VALUES (${made.id}, ${itemId}, ${sourceId}, ${made.code})
-        ON CONFLICT (item_id, source_id) DO NOTHING
-        RETURNING ${tx.unsafe(LINK_COLUMNS.replaceAll(`l.`, ``))}
-      `
-      if (inserted) {
-        await audit(tx, actor, CATALOG_AUDIT_KINDS.linkCreated, CATALOG_ITEM_ENTITY, itemId, {
-          source: source.slug,
-          code: made.code,
-        })
-        return { link: inserted, created: true, names }
+      // A code another link holds draws a new one once; a second clash in a row is a fault.
+      for (const code of [made.code, newLinkCode()]) {
+        const [inserted] = await tx<StoredTrackingLink[]>`
+          INSERT INTO catalog_tracking_links (id, item_id, source_id, code)
+          VALUES (${made.id}, ${itemId}, ${sourceId}, ${code})
+          ON CONFLICT DO NOTHING
+          RETURNING ${tx.unsafe(LINK_COLUMNS.replaceAll(`l.`, ``))}
+        `
+        if (inserted) {
+          await audit(tx, actor, CATALOG_AUDIT_KINDS.linkCreated, CATALOG_ITEM_ENTITY, itemId, {
+            source: source.slug,
+            code,
+          })
+          return { link: inserted, created: true, names }
+        }
+        const [existing] = await tx<StoredTrackingLink[]>`
+          SELECT ${tx.unsafe(LINK_COLUMNS)} FROM catalog_tracking_links l
+          WHERE l.item_id = ${itemId} AND l.source_id = ${sourceId}
+        `
+        if (existing) return { link: existing, created: false, names }
       }
-      const [existing] = await tx<StoredTrackingLink[]>`
-        SELECT ${tx.unsafe(LINK_COLUMNS)} FROM catalog_tracking_links l
-        WHERE l.item_id = ${itemId} AND l.source_id = ${sourceId}
-      `
-      return { link: existing, created: false, names }
+      throw new Error(`Two tracking link codes in a row were taken`)
     }) as TrackingLinkMade | null
   }
 

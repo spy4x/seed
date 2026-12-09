@@ -710,6 +710,30 @@ Deno.test(`"Copy link" makes one link per item and source, however often it is p
   })
 })
 
+Deno.test(`"Copy link" draws a new code once when another link holds the first`, async () => {
+  await withSchema(async (sql) => {
+    const actor = await operator(sql)
+    const catalog = new PostgresCatalog(sql)
+    const [zalo, insta] = [uuidV7(), uuidV7()]
+    await catalog.createSource(zalo, { name: `Zalo group A`, slug: `zalo-a` }, actor)
+    await catalog.createSource(insta, { name: `Instagram`, slug: `instagram` }, actor)
+    const item = await catalog.createItem(uuidV7(), jacket().fields, actor)
+    const code = `AbCdEfGh_-1`
+    await catalog.trackingLink(item.id, zalo, { id: uuidV7(), code }, actor)
+
+    const made = await catalog.trackingLink(item.id, insta, { id: uuidV7(), code }, actor)
+    expect(made?.created).toBe(true)
+    expect(made?.link.code).toMatch(/^[A-Za-z0-9_-]{11}$/)
+    expect(made?.link.code).not.toBe(code)
+    expect((await catalog.itemLinks(item.id)).map((link) => link.code)).toEqual([
+      code,
+      made?.link.code,
+    ])
+    expect((await auditKinds(sql)).filter((kind) => kind === CATALOG_AUDIT_KINDS.linkCreated))
+      .toHaveLength(2)
+  })
+})
+
 Deno.test(`a link leads only to a published item, by the item's own slug`, async () => {
   await withSchema(async (sql) => {
     const actor = await operator(sql)
