@@ -90,13 +90,20 @@ and the worker drops subscriber jobs.
   client's post passes, and a cross-site browser post gets 403. It accepts only the version 2
   tokens Seed signs.
 - **Rate limits.** Per address on subscribing and on every token check, three confirm mails an
-  hour per e-mail address, and 30 an hour for the whole site. Over a mail limit the answer is the
-  same 202, and nothing is sent. Valkey keys the budget by an HMAC, so it holds no address.
+  hour per e-mail address, three per form ticket, and 30 an hour for the whole site. Over a mail
+  limit the answer is the same 202, and nothing is sent. Valkey keys the address budget by an
+  HMAC and the ticket budget by a hash, so it holds no address and no ticket. The request that
+  spends the site's last mail of the hour logs a warning, without the address.
 - **Bots.** Every public form that mails an address nobody has confirmed yet (the newsletter,
   password sign-up, the sign-in code and forgot password) carries a honeypot field. A post with
   the field missing or filled gets the usual 400 and no mail. **A new form of that kind needs it
   too**: `honeypotSchema` (`@domain/identity`) in its route's schema, and `honeypotField()`
   (`@spy4x/preact-ui/honeypot`) in its form, read with `libs/ui/honeypot.tsx` in the SPA.
+- **Form tickets.** The newsletter forms also post a `ticket`: the MPA asks
+  `GET /api/subscribers/ticket` for one on each page view, and the SPA when its form opens. The
+  ticket is signed with a key derived from `SUBSCRIBERS_SECRET` and lasts a day. The API mails
+  only for a ticket at least two seconds old, so a script that posts without opening the form
+  gets a 202 and no mail.
 - **Cleanup.** The nightly cleanup removes requests older than a day.
 
 **Issues.** `subscribers:send` runs in the worker container and reads `{ id, subject, preheader?,

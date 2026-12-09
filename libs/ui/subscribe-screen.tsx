@@ -108,16 +108,31 @@ export interface SubscribeFormProps {
   localize?: LocalizePath
   /** The page's language, posted as a hidden field: the mails are written in it. */
   language?: string
+  /**
+   * The signed ticket the page got from the API, posted as a hidden field: the API mails only
+   * for a form opened at least a moment before. Left out when the page could not get one.
+   */
+  ticket?: string
 }
 
 /**
  * Asks for the address to send news to. Without `onSubmit` the form posts `{ email, list,
- * language }` and the honeypot field to its route; with it the app takes the submit over. The
+ * language, ticket }` and the honeypot field to its route; with it the app takes the submit over. The
  * answer is the same for an address already on the list, so the form never says which.
  */
 export function SubscribeForm(
-  { email, onEmailChange, list, sent, error, pending, onSubmit, localize = samePath, language }:
-    SubscribeFormProps,
+  {
+    email,
+    onEmailChange,
+    list,
+    sent,
+    error,
+    pending,
+    onSubmit,
+    localize = samePath,
+    language,
+    ticket,
+  }: SubscribeFormProps,
 ): JSX.Element {
   const { t } = useSiteText()
   const field = useFocusOnError<HTMLInputElement>(error)
@@ -148,6 +163,7 @@ export function SubscribeForm(
           {honeypotField(HONEYPOT_FIELD_NAME, t("NewsletterForm.honeypot"))}
           <input type="hidden" name="list" value={list} />
           <input type="hidden" name="language" value={language ?? ""} />
+          {ticket && <input type="hidden" name="ticket" value={ticket} />}
           <Field id="subscribe-email" label={t("SubscribeForm.email")} error={error} required>
             <Input
               ref={field}
