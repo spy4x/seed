@@ -197,8 +197,6 @@ export default {
     "字幕と音楽付きの1分デモ：クローンして起動し、メモを書き、管理画面を開きます。",
   "HomeHero.aiPrompt":
     "https://github.com/spy4x/seedから新しいプロダクト「Acme」を作成して、ローカルで動かして",
-  "HomeFeatures.billingAlt":
-    "デモアプリのサンプルグループのプラン（デモ用の価格例）。更新日の入ったProプランで、月額€36.00、オーナーを含む4人のメンバー×各€9.00。",
   "HomeFeatures.eyebrow": "含まれるもの",
   "HomeFeatures.title": "すでに動いているもの",
   "HomeFeatures.lead":
@@ -219,8 +217,6 @@ export default {
     "変更は、開いているすべての画面にすぐ表示されます。アプリはスマートフォンやパソコンにインストールでき、インターネットがなくても開けて、接続が戻ると変更を送ります。",
   "HomeFeatures.groupsTitle": "ロール付きのグループ",
   "HomeFeatures.groupsLink": "グループのしくみ",
-  "HomeFeatures.groupsAlt":
-    "グループのメンバー一覧。各メンバーのロール、招待ボタンがあり、1人のメンバーのメニュー（「閲覧者にする」「管理者にする」「グループから外す」）が開いています。",
   "HomeFeatures.groupsText":
     "どのアカウントも、グループ1つから始まります。人を招待して、閲覧者からオーナーまでのロールを一人ひとりに割り当てられます。削除したグループも30日以内なら復元できます。",
   "HomeFeatures.adminTitle": "管理画面",

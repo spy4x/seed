@@ -29,7 +29,8 @@ export const NOT_BUILT = [`HomeStatus.notBuiltAndroid`, `HomeStatus.notBuiltDesk
 
 /**
  * The honest status: a "Works today" card and a "Not built yet" card, side by side from `md`
- * (the long one wider, in two columns, from `lg`), and the link to follow progress on GitHub. `/features#status` draws it.
+ * (the long one wider from `lg`, in two columns from `xl`: at 1024 px a column was 187 px), and the
+ * link to follow progress on GitHub. `/features#status` draws it.
  */
 export function StatusLists(): JSX.Element {
   const { t, language } = useSite()
@@ -42,7 +43,7 @@ export function StatusLists(): JSX.Element {
             <h3 id="works-title" class="text-lg font-semibold">{t.t(`HomeStatus.works`)}</h3>
             <StatusMark status="ready" />
           </div>
-          <ul class="mt-4 grid gap-3 lg:grid-cols-2 lg:gap-x-8">
+          <ul class="mt-4 grid gap-3 xl:grid-cols-2 xl:gap-x-8">
             {WORKS_TODAY.map((item) => (
               <li key={item} class="flex items-start gap-2">
                 <IconCheck class="mt-1 size-4 shrink-0 text-primary" aria-hidden="true" />
@@ -70,7 +71,7 @@ export function StatusLists(): JSX.Element {
       </div>
       <a
         href={`${REPOSITORY_URL}/issues`}
-        class="inline-flex items-center gap-1 self-start font-medium text-primary hover:underline"
+        class="inline-flex min-h-11 items-center gap-1 self-start sm:min-h-9 font-medium text-primary hover:underline"
         data-e2e="status-follow"
       >
         {t.t(`HomeStatus.follow`)} <IconArrowRight class="size-4" aria-hidden="true" />

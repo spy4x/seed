@@ -196,8 +196,6 @@ export default {
     "Demo de 1 minuto com legendas e música: clonar, rodar, escrever uma nota, abrir o painel de administração.",
   "HomeHero.aiPrompt":
     "Crie meu novo produto “Acme” a partir de https://github.com/spy4x/seed e rode localmente",
-  "HomeFeatures.billingAlt":
-    "O plano de um grupo de exemplo no app de demo, com os preços de exemplo da demo: plano Pro com data de renovação, € 36,00 por mês, para 4 membros a € 9,00 cada, incluindo o dono.",
   "HomeFeatures.eyebrow": "O que vem pronto",
   "HomeFeatures.title": "O que já funciona",
   "HomeFeatures.lead":
@@ -218,8 +216,6 @@ export default {
     "Uma alteração aparece na hora em todas as telas abertas. O app pode ser instalado no celular ou no computador, abre sem internet e envia suas alterações quando a conexão volta.",
   "HomeFeatures.groupsTitle": "Grupos com funções",
   "HomeFeatures.groupsLink": "Como funcionam os grupos",
-  "HomeFeatures.groupsAlt":
-    "Os membros de um grupo, cada um com sua função, um botão para convidar pessoas e o menu de um membro aberto: “Tornar leitor”, “Tornar administrador”, “Remover do grupo”.",
   "HomeFeatures.groupsText":
     "Toda conta começa com um grupo. Convide pessoas, dê a cada uma uma função, de leitor a dono, e restaure um grupo excluído em até 30 dias.",
   "HomeFeatures.adminTitle": "Painel de administração",

@@ -48,12 +48,12 @@ A screen that fails is listed at the end and the run exits 1; the others are sti
 
 Desktop is a 1280×800 viewport at device scale 2, mobile a 390×844 viewport at device scale 3.
 `billing-plan` keeps only the 390×208 part of the phone's billing tab that shows the plan, which is
-all the home page's billing card draws.
+all the launch blog post's billing picture draws.
 
 ## Feature loops
 
 `loops.ts` (`deno task loops`, or `deno task loops offline` for one) records the four silent
-loops the feature pages and the home page play: realtime sync, offline editing, the keyboard
+loops the feature pages play: realtime sync, offline editing, the keyboard
 shortcuts and instant screens (`speed`), once, in the dark theme, which the site shows in both of its themes. It needs the same
 running stack, plus `ffmpeg` built with `libsvtav1` and `libx264`, and `cwebp`.
 
