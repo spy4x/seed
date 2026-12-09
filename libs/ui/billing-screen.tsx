@@ -54,6 +54,11 @@ export function planName(
     : findPlan(planId, plans)?.name ?? planId
 }
 
+/** A price as the tab writes it: a whole amount without its zero cents ("€4"), any other with them. */
+function price(amount: number, currency: string, locale: string): string {
+  return formatMoney(amount, currency, locale, { trailingZeroDisplay: `stripIfInteger` })
+}
+
 /** A billing date as the person's format writes it: in UTC, the same on the server and here. */
 function day(format: Formatters, date: Date): string {
   return format.utc().date(date, `long`)
@@ -246,7 +251,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
   const format = useFormat()
   const pro = paid.name
   const name = billing.planId === paid.id ? pro : planName(t, billing.planId, props.plans)
-  const money = (amount: number) => formatMoney(amount, paid.currency, format.locale)
+  const money = (amount: number) => price(amount, paid.currency, format.locale)
   const seats = billing.seatPrice
   /** The subscription bills yearly: its sentences say "a year". */
   const billedYearly = billing.period === BillingPeriod.Yearly
@@ -255,7 +260,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     ? priceOf(paid, billedYearly ? BillingPeriod.Yearly : BillingPeriod.Monthly)
     : null
   const total = seats
-    ? formatMoney(seats.amount * seats.seats, seats.currency, format.locale)
+    ? price(seats.amount * seats.seats, seats.currency, format.locale)
     : flatAmount !== null && money(flatAmount)
   const periodEnd = billing.currentPeriodEnd && day(format, billing.currentPeriodEnd)
   /** The group's name inside a sentence: the person's data, isolated and never translated. */
@@ -518,7 +523,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           </p>
         )}
         {action && <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">{action}</div>}
-        {fine && <p class="text-sm text-muted sm:text-end" data-e2e="billing-fine-print">{fine}</p>}
+        {fine && <p class="text-sm text-muted" data-e2e="billing-fine-print">{fine}</p>}
       </div>
     </Card>
   )
@@ -555,7 +560,7 @@ function PortalRows(props: GroupBillingPanelProps & { billing: GroupBilling }): 
     ? (billing.period === BillingPeriod.Yearly ? BillingPeriod.Monthly : BillingPeriod.Yearly)
     : null
   const seatCount = paid.perSeat ? billing.seatPrice?.seats ?? 1 : 1
-  const money = (amount: number) => formatMoney(amount * seatCount, paid.currency, format.locale)
+  const money = (amount: number) => price(amount * seatCount, paid.currency, format.locale)
   const portal = (label: string, dataE2E: string) => (
     <Button
       variant="outline"
@@ -654,7 +659,7 @@ export function SeatPriceConfirm(
   const { seats, amount, currency, period } = seatPrice
   const t = useAppText()
   const format = useFormat()
-  const money = (value: number) => formatMoney(value, currency, format.locale)
+  const money = (value: number) => price(value, currency, format.locale)
   return (
     <div data-e2e="seat-price">
       <Field
