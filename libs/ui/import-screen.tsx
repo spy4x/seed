@@ -918,8 +918,9 @@ function statusWord(t: Translator<string>, status: ImportStatus): string {
 }
 
 /**
- * What the read asked for: the kind's sentence for the reason (or the code, for a kind the app
- * has no form for), the kind's form and "Read again", and another file as the way out.
+ * What the read asked for: the kind's sentence for the reason (or, for a kind the app has no form
+ * for, a plain sentence that the file can't be read here, never the raw code), the kind's form and
+ * "Read again", and another file as the way out.
  */
 function NeedsInput(
   props: ImportScreenProps & { summary: ImportSummary; another: JSX.Element },
@@ -936,7 +937,7 @@ function NeedsInput(
     <>
       <Notice live={false}>
         <span data-e2e="import-input-reason" data-reason={reason}>
-          {input ? input.describe(t, reason, payload) : t.t(`Import.needsInputCode`, { reason })}
+          {input ? input.describe(t, reason, payload) : t.t(`Import.needsInputNoForm`)}
         </span>
       </Notice>
       {input && (

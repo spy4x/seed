@@ -1955,7 +1955,7 @@ export default {
   "AdminImports.ready": "Готов",
   "AdminImports.failed": "Ошибка",
   "AdminImports.needsInput": "Ждёт ответа",
-  "AdminImports.inputReason": "Ожидает: {reason}",
+  "AdminImports.inputReason": "Ожидает: <reason>{reason}</reason>",
   "AdminImports.committing": "Сохранение",
   "AdminImports.committed": "Сохранён",
   "AdminImports.undone": "Отменён",

@@ -1785,7 +1785,7 @@ export default {
   "AdminImports.ready": "Ready",
   "AdminImports.failed": "Failed",
   "AdminImports.needsInput": "Needs input",
-  "AdminImports.inputReason": "Waiting for: {reason}",
+  "AdminImports.inputReason": "Waiting for: <reason>{reason}</reason>",
   "AdminImports.committing": "Saving",
   "AdminImports.committed": "Saved",
   "AdminImports.undone": "Undone",

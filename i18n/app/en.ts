@@ -351,7 +351,7 @@ export default {
   "Import.readFailed": "Could not read this file",
   "Import.chooseAnother": "Choose another file",
   "Import.needsInput": "This file needs more from you",
-  "Import.needsInputCode": "The file can't be read until you answer. Reason: {reason}",
+  "Import.needsInputNoForm": "This file can't be read here. Choose another file.",
   "Import.readAgain": "Read again",
   "Import.readingAgain": "Reading again…",
   "Import.match": "Match the columns",

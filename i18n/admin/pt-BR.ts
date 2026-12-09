@@ -1895,7 +1895,7 @@ export default {
   "AdminImports.ready": "Pronta",
   "AdminImports.failed": "Com falha",
   "AdminImports.needsInput": "Aguarda resposta",
-  "AdminImports.inputReason": "Aguardando: {reason}",
+  "AdminImports.inputReason": "Aguardando: <reason>{reason}</reason>",
   "AdminImports.committing": "Salvando",
   "AdminImports.committed": "Salva",
   "AdminImports.undone": "Desfeita",
