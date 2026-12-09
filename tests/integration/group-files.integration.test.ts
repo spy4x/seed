@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import postgres from "postgres"
-import { PlanError } from "@domain/billing"
+import { DEFAULT_GRACE_DAYS, PlanError } from "@domain/billing"
 import {
   type AuditDetails,
   GROUP_EXPORT_VERSION,
@@ -224,8 +224,8 @@ Deno.test("an export imported by another person gives the same notes and tags un
     expect(outbox.length).toBe(1)
 
     // The admin panel says the copy was imported, and by whom; the source was created empty.
-    expect((await readAdminGroup(sql, copy))?.imported?.by?.id).toBe(importer)
-    expect((await readAdminGroup(sql, source.groupId))?.imported).toBe(null)
+    expect((await readAdminGroup(sql, copy, DEFAULT_GRACE_DAYS))?.imported?.by?.id).toBe(importer)
+    expect((await readAdminGroup(sql, source.groupId, DEFAULT_GRACE_DAYS))?.imported).toBe(null)
   })
 })
 
@@ -507,27 +507,30 @@ Deno.test("the admin page lists a group's newest exports, each format as recorde
     const exported = (groupId: string, actorId: number, details: AuditDetails) =>
       writeAuditEvent(sql, { eventKind: GROUP_FILE_EVENTS.exported, actorId, groupId, details })
 
-    expect(await readAdminGroup(sql, groupId)).toMatchObject({ exports: [], exportsMore: false })
+    expect(await readAdminGroup(sql, groupId, DEFAULT_GRACE_DAYS)).toMatchObject({
+      exports: [],
+      exportsMore: false,
+    })
 
     await exported(other.groupId, other.owner, { format: "json" })
-    expect((await readAdminGroup(sql, groupId))?.exports).toEqual([])
+    expect((await readAdminGroup(sql, groupId, DEFAULT_GRACE_DAYS))?.exports).toEqual([])
 
     await exported(groupId, owner, { format: "json" })
     await exported(groupId, owner, { format: "csv" })
     await exported(groupId, owner, {})
     await exported(groupId, owner, { format: "<b>" })
-    const formats = await readAdminGroup(sql, groupId)
+    const formats = await readAdminGroup(sql, groupId, DEFAULT_GRACE_DAYS)
     expect(formats?.exports.map((row) => row.format)).toEqual([null, null, "csv", "json"])
     expect(formats?.exports[0].actor.userId).toBe(owner)
 
     // Ten fit the list; the eleventh pushes the oldest off and says older ones exist.
     for (let row = 0; row < 6; row++) await exported(groupId, owner, { format: "csv" })
-    const ten = await readAdminGroup(sql, groupId)
+    const ten = await readAdminGroup(sql, groupId, DEFAULT_GRACE_DAYS)
     expect(ten?.exports).toHaveLength(10)
     expect(ten?.exportsMore).toBe(false)
 
     await exported(groupId, owner, { format: "json" })
-    const eleven = await readAdminGroup(sql, groupId)
+    const eleven = await readAdminGroup(sql, groupId, DEFAULT_GRACE_DAYS)
     expect(eleven?.exports).toHaveLength(10)
     expect(eleven?.exportsMore).toBe(true)
     expect(eleven?.exports[0].format).toBe("json")

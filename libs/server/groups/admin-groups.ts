@@ -156,8 +156,11 @@ function lastActivityAt(sql: postgres.Sql) {
   )`
 }
 
-/** The columns of {@link AdminGroupRow} over `groups g` joined to its owner `o`. */
-function groupColumns(sql: postgres.Sql) {
+/**
+ * The columns of {@link AdminGroupRow} over `groups g` joined to its owner `o`. A past-due
+ * subscription keeps its plan for `graceDays`.
+ */
+function groupColumns(sql: postgres.Sql, graceDays: number) {
   return sql`
     g.id, g.name, g.emoji, g.color, g.time_zone, g.created_at, g.deleted_at,
     ${personColumns(sql, `o`, `owner`)},
@@ -173,11 +176,24 @@ function groupColumns(sql: postgres.Sql) {
           AND (b.ends_at IS NULL OR b.ends_at > now())
           AND b.plan_id IN ${sql(PLANS.map((plan) => plan.id))}
       ),
+      -- As in effectivePlanId: a subscription to a plan in the catalog, trialing or active, or
+      -- past due within its grace (none when it never was active), and only until its access
+      -- end (the trial's end, or the period's end when cancelled at it).
       (
         SELECT s.plan_id FROM subscriptions s
-        WHERE s.group_id = g.id AND s.status IN ${
-    sql([BillingStatus.Trialing, BillingStatus.Active, BillingStatus.PastDue])
-  }
+        WHERE s.group_id = g.id
+          AND s.plan_id IN ${sql(PLANS.map((plan) => plan.id))}
+          AND (
+            s.status IN ${sql([BillingStatus.Trialing, BillingStatus.Active])}
+            OR (s.status = ${BillingStatus.PastDue} AND now() < CASE
+              WHEN s.ever_active THEN s.past_due_since + ${graceDays} * interval '24 hours'
+              ELSE s.past_due_since
+            END)
+          )
+          AND now() < COALESCE(LEAST(
+            CASE WHEN s.status = ${BillingStatus.Trialing} THEN s.trial_end END,
+            CASE WHEN s.cancel_at_period_end THEN s.current_period_end END
+          ), 'infinity')
       ),
       ${FREE_PLAN_ID}
     ) AS plan_id,
@@ -246,6 +262,7 @@ export async function listAdminGroups(
   sql: postgres.Sql,
   filter: AdminGroupFilter,
   pageSize: number,
+  graceDays: number,
 ): Promise<{ groups: AdminGroupRow[]; total: number }> {
   const words = filter.query.split(/\s+/).filter(Boolean)
   let where = sql`TRUE`
@@ -290,7 +307,7 @@ export async function listAdminGroups(
       LIMIT ${pageSize} OFFSET ${(filter.page - 1) * pageSize}
     )
     SELECT * FROM (
-      SELECT ${groupColumns(sql)}
+      SELECT ${groupColumns(sql, graceDays)}
       FROM page p JOIN groups g ON g.id = p.id JOIN users o ON o.id = g.owner_user_id
     ) r
     ORDER BY ${orderBy(sql, filter.sort)}
@@ -384,10 +401,11 @@ function exportFormatOf(details: AuditDetails): AdminGroupExport["format"] {
 export async function readAdminGroup(
   sql: postgres.Sql,
   groupId: string,
+  graceDays: number,
   kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
 ): Promise<AdminGroupDetail | null> {
   const [group] = await sql<GroupRowRaw[]>`
-    SELECT ${groupColumns(sql)}
+    SELECT ${groupColumns(sql, graceDays)}
     FROM groups g JOIN users o ON o.id = g.owner_user_id
     WHERE g.id = ${groupId}
   `
@@ -925,8 +943,9 @@ export function adminGroupRows(
   kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
 ) {
   return {
-    list: (filter: AdminGroupFilter, pageSize: number) => listAdminGroups(sql, filter, pageSize),
-    find: (groupId: string) => readAdminGroup(sql, groupId, kinds),
+    list: (filter: AdminGroupFilter, pageSize: number, graceDays: number) =>
+      listAdminGroups(sql, filter, pageSize, graceDays),
+    find: (groupId: string, graceDays: number) => readAdminGroup(sql, groupId, graceDays, kinds),
     revokeInvitation: (operator: AdminGroupOperator, groupId: string, invitationId: string) =>
       revokeInvitationAsOperator(sql, operator, groupId, invitationId),
     removeMember: (operator: AdminGroupOperator, groupId: string, userId: number) =>

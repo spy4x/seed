@@ -4,6 +4,7 @@ import postgres from "postgres"
 import {
   type AttachmentRules,
   attachmentRulesOf,
+  DEFAULT_GRACE_DAYS,
   type Entitlements,
   entitlementsOf,
   FREE_PLAN_ID,
@@ -409,7 +410,10 @@ Deno.test("attachments on two record kinds against Postgres", async (t) => {
       expect(files?.files.map((file) => [file.id, file.kind, file.recordTitle]).sort()).toEqual(
         [[onTask.id, `task`, `Pay rent`], [onNote.id, `note`, `Trip`]].sort(),
       )
-      expect((await rows.find(groupId))?.counts).toMatchObject({ files: 2, fileBytes: 200 })
+      expect((await rows.find(groupId, DEFAULT_GRACE_DAYS))?.counts).toMatchObject({
+        files: 2,
+        fileBytes: 200,
+      })
       expect(await rows.file(groupId, onTask.id)).toMatchObject({ kind: `task`, recordId: task })
 
       const operator = { id: editor, role: 1 } as never

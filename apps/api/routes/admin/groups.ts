@@ -396,20 +396,25 @@ export const ADMIN_WIDGETS: AdminWidgets = {
   readers: NOTE_WIDGET_READERS,
 }
 
-/** The operator area's group service over the app's database. It reads nothing until called. */
+/**
+ * The operator area's group service over the app's database. It reads nothing until called, not
+ * even `billing`. A past-due subscription shows its plan for `billing.graceDays`, as the app
+ * grants it.
+ */
 export function createAdminGroups(
   db: AppDbBase,
   pageSize: number,
+  billing: { graceDays: number },
   fileCaps: AdminFileCaps,
   readFile: AdminGroupsService[`readFile`],
   widgets: AdminWidgets,
 ): AdminGroupsService {
   return {
     async list(filter) {
-      const { groups, total } = await db.adminGroups.list(filter, pageSize)
+      const { groups, total } = await db.adminGroups.list(filter, pageSize, billing.graceDays)
       return { groups, total, page: filter.page, pageSize }
     },
-    detail: (groupId) => db.adminGroups.find(groupId),
+    detail: (groupId) => db.adminGroups.find(groupId, billing.graceDays),
     revokeInvitation: (operator, groupId, invitationId) =>
       db.adminGroups.revokeInvitation(operator, groupId, invitationId),
     removeMember: (operator, groupId, userId) =>
@@ -461,7 +466,14 @@ export const groupsAdminModule: AdminApiModule = {
     return createAdminGroupsRoutes({
       limit,
       thumbnailLimit,
-      groups: createAdminGroups(db, ADMIN_GROUPS_PAGE_SIZE, fileCaps, readFile, ADMIN_WIDGETS),
+      groups: createAdminGroups(
+        db,
+        ADMIN_GROUPS_PAGE_SIZE,
+        billing,
+        fileCaps,
+        readFile,
+        ADMIN_WIDGETS,
+      ),
       notes,
     })
   },

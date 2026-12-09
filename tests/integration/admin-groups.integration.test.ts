@@ -2,7 +2,7 @@
 import { expect } from "@std/expect"
 import type postgres from "postgres"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { BillingStatus } from "@domain/billing"
+import { BillingStatus, effectivePlanId, type StoredSubscription } from "@domain/billing"
 import { ADMIN_GROUP_NO_FILTER, GroupRole } from "@domain/groups"
 import {
   ADMIN_AUDIT_NO_FILTER,
@@ -32,6 +32,9 @@ import { insertUser, team, withSchema } from "./group-team.ts"
 
 /** Text that must never leave the API: every string written inside the group carries it. */
 const SECRET = `TOP-SECRET`
+
+/** The grace days of a past-due subscription the plan reads pass in. */
+const GRACE_DAYS = 3
 
 async function operatorUser(sql: postgres.Sql, role: UserRole): Promise<number> {
   const id = await insertUser(sql)
@@ -102,16 +105,17 @@ Deno.test(`the group list searches names and owners, sorts, pages and counts`, a
     `
     const rows = adminGroupRows(sql)
 
-    const all = await rows.list(ADMIN_GROUP_NO_FILTER, 25)
+    const all = await rows.list(ADMIN_GROUP_NO_FILTER, 25, GRACE_DAYS)
     // The owner's Home and Team, and one group of each of the other four members.
     expect(all.total).toBe(6)
 
     // Each word matches the group name, the owner's name or one of the owner's addresses.
-    const byName = await rows.list({ ...ADMIN_GROUP_NO_FILTER, query: `ADA team` }, 25)
+    const byName = await rows.list({ ...ADMIN_GROUP_NO_FILTER, query: `ADA team` }, 25, GRACE_DAYS)
     expect(byName.groups.map((group) => group.id)).toEqual([groupId])
     const byOwner = await rows.list(
       { ...ADMIN_GROUP_NO_FILTER, query: `COUNTESS@example team` },
       25,
+      GRACE_DAYS,
     )
     expect(byOwner.groups.map((group) => group.id)).toEqual([groupId])
     const [found] = byOwner.groups
@@ -122,19 +126,24 @@ Deno.test(`the group list searches names and owners, sorts, pages and counts`, a
     expect(found.lastActivityAt).not.toBe(null)
 
     // A pattern character matches itself, not anything.
-    expect((await rows.list({ ...ADMIN_GROUP_NO_FILTER, query: `%` }, 25)).total).toBe(0)
+    expect((await rows.list({ ...ADMIN_GROUP_NO_FILTER, query: `%` }, 25, GRACE_DAYS)).total).toBe(
+      0,
+    )
     // A group's id finds that group.
-    expect((await rows.list({ ...ADMIN_GROUP_NO_FILTER, query: groupId }, 25)).total).toBe(1)
+    expect((await rows.list({ ...ADMIN_GROUP_NO_FILTER, query: groupId }, 25, GRACE_DAYS)).total)
+      .toBe(1)
 
     const bySize = await rows.list(
       { ...ADMIN_GROUP_NO_FILTER, sort: [{ key: `memberCount`, direction: `desc` }] },
       2,
+      GRACE_DAYS,
     )
     expect(bySize.groups[0].id).toBe(groupId)
     expect(bySize.groups.length).toBe(2)
     const page3 = await rows.list(
       { ...ADMIN_GROUP_NO_FILTER, sort: [{ key: `memberCount`, direction: `desc` }], page: 3 },
       2,
+      GRACE_DAYS,
     )
     const seen = new Set([...bySize.groups, ...page3.groups].map((group) => group.id))
     expect(seen.size).toBe(4)
@@ -143,8 +152,10 @@ Deno.test(`the group list searches names and owners, sorts, pages and counts`, a
       UPDATE groups SET deleted_at = now()
       WHERE owner_user_id = ${editor} AND id <> ${groupId}
     `
-    expect((await rows.list({ ...ADMIN_GROUP_NO_FILTER, status: `deleted` }, 25)).total).toBe(1)
-    expect((await rows.list({ ...ADMIN_GROUP_NO_FILTER, status: `active` }, 25)).total).toBe(5)
+    expect((await rows.list({ ...ADMIN_GROUP_NO_FILTER, status: `deleted` }, 25, GRACE_DAYS)).total)
+      .toBe(1)
+    expect((await rows.list({ ...ADMIN_GROUP_NO_FILTER, status: `active` }, 25, GRACE_DAYS)).total)
+      .toBe(5)
   })
 })
 
@@ -182,7 +193,7 @@ Deno.test(`the group list and page show a gifted plan over the subscription's, a
     await gift(expired, `pro`, { endsAt: `-1 day` })
     const ended = await group(`Ended`)
     await gift(ended, `pro`, { endedAt: `1 day` })
-    await subscribe(ended, `team`)
+    // `team` is not in the catalog: the subscription gives no plan, the gift's alone shows.
     const both = await group(`Both`)
     await gift(both, `pro`, { endsAt: `1 day` })
     await subscribe(both, `team`)
@@ -190,12 +201,82 @@ Deno.test(`the group list and page show a gifted plan over the subscription's, a
     await gift(retired, `retired`)
     const rows = adminGroupRows(sql)
 
-    const { groups } = await rows.list(ADMIN_GROUP_NO_FILTER, 50)
+    const { groups } = await rows.list(ADMIN_GROUP_NO_FILTER, 50, GRACE_DAYS)
     const planOf = (id: string) => groups.find((row) => row.id === id)?.planId
 
     expect([none, paying, gifted, expired, ended, both, retired].map(planOf))
-      .toEqual([`free`, `pro`, `pro`, `free`, `team`, `pro`, `free`])
-    expect((await rows.find(gifted))?.group.planId).toBe(`pro`)
+      .toEqual([`free`, `pro`, `pro`, `free`, `free`, `pro`, `free`])
+    expect((await rows.find(gifted, GRACE_DAYS))?.group.planId).toBe(`pro`)
+  })
+})
+
+Deno.test(`the group list and page show a subscription's plan only while effectivePlanId gives it`, async () => {
+  await withSchema(async (sql) => {
+    const { repository, owner } = await team(sql)
+    const now = Date.now()
+    const at = (hours: number) => new Date(now + hours * 60 * 60 * 1000)
+    const base: Omit<StoredSubscription, `groupId` | `providerSubscriptionId`> = {
+      planId: `pro`,
+      status: BillingStatus.Active,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      pastDueSince: null,
+      trialEnd: null,
+      quantity: null,
+      period: null,
+      everActive: true,
+    }
+    const states: [string, Partial<StoredSubscription> | null, string][] = [
+      [`no subscription`, null, `free`],
+      [`active`, {}, `pro`],
+      [`active on a retired plan`, { planId: `retired` }, `free`],
+      [`trialing`, { status: BillingStatus.Trialing, trialEnd: at(24) }, `pro`],
+      [`trial ended`, { status: BillingStatus.Trialing, trialEnd: at(-24) }, `free`],
+      [
+        `cancelled at period end, ahead`,
+        { cancelAtPeriodEnd: true, currentPeriodEnd: at(24) },
+        `pro`,
+      ],
+      [`cancelled at period end, passed`, {
+        cancelAtPeriodEnd: true,
+        currentPeriodEnd: at(-24),
+      }, `free`],
+      [`past due within grace`, { status: BillingStatus.PastDue, pastDueSince: at(-24) }, `pro`],
+      [`past due past grace`, { status: BillingStatus.PastDue, pastDueSince: at(-5 * 24) }, `free`],
+      [`past due, never active`, {
+        status: BillingStatus.PastDue,
+        pastDueSince: at(-1),
+        everActive: false,
+      }, `free`],
+      [`canceled`, { status: BillingStatus.Canceled }, `free`],
+    ]
+    const groups: { label: string; id: string; stored: StoredSubscription | null; plan: string }[] =
+      []
+    for (const [label, facts, plan] of states) {
+      const id = (await repository.create({ id: uuidV7(), name: label }, owner)).group.id
+      const stored = facts &&
+        { ...base, ...facts, groupId: id, providerSubscriptionId: `sub_${id}` }
+      if (stored) {
+        await sql`
+          INSERT INTO subscriptions (group_id, provider_subscription_id, plan_id, status,
+            current_period_end, cancel_at_period_end, past_due_since, trial_end, ever_active,
+            provider_event_at, provider_event_rank)
+          VALUES (${id}, ${stored.providerSubscriptionId}, ${stored.planId}, ${stored.status},
+            ${stored.currentPeriodEnd}, ${stored.cancelAtPeriodEnd}, ${stored.pastDueSince},
+            ${stored.trialEnd}, ${stored.everActive}, now(), 1)
+        `
+      }
+      groups.push({ label, id, stored, plan })
+    }
+    const rows = adminGroupRows(sql)
+
+    const { groups: listed } = await rows.list(ADMIN_GROUP_NO_FILTER, 50, GRACE_DAYS)
+    for (const { label, id, stored, plan } of groups) {
+      const found = (await rows.find(id, GRACE_DAYS))?.group.planId
+      const shown = listed.find((row) => row.id === id)?.planId
+      expect([label, shown, found]).toEqual([label, plan, plan])
+      expect([label, effectivePlanId(stored, new Date(), GRACE_DAYS)]).toEqual([label, plan])
+    }
   })
 })
 
@@ -230,7 +311,7 @@ Deno.test(`a group's page carries counts, members, invitations and activity but 
     await insertInvitation(sql, groupId, owner, { revoked: true })
     await insertInvitation(sql, groupId, owner, { expired: true })
 
-    const detail = await adminGroupRows(sql).find(groupId)
+    const detail = await adminGroupRows(sql).find(groupId, GRACE_DAYS)
     if (!detail) throw new Error(`The group's page is missing`)
 
     expect(JSON.stringify(detail)).not.toContain(SECRET)
@@ -262,7 +343,7 @@ Deno.test(`a group's page carries counts, members, invitations and activity but 
     const moved = detail.activity.find((event) => event.kind === `note.moved_out`)
     expect(moved?.details).toEqual({ count: 3 })
     expect(moved?.actor.userId).toBe(admin)
-    expect(await adminGroupRows(sql).find(uuidV7())).toBe(null)
+    expect(await adminGroupRows(sql).find(uuidV7(), GRACE_DAYS)).toBe(null)
   })
 })
 
@@ -286,7 +367,7 @@ Deno.test(`an operator revokes a pending invitation, and the group's log names t
       entityId: invitation,
       details: { role: GroupRole.EDITOR, [OPERATOR_DETAIL]: 1 },
     }])
-    const event = (await rows.find(groupId))!.activity[0]
+    const event = (await rows.find(groupId, GRACE_DAYS))!.activity[0]
     expect(event.byOperator).toBe(true)
     expect(event.details).toEqual({ role: GroupRole.EDITOR })
 
@@ -482,7 +563,10 @@ Deno.test(`an operator sees a group's files with their names and notes, searches
     ])
     expect(files?.files.map((file) => file.uploader?.id)).toEqual([owner, editor])
     expect([files?.total, files?.all, files?.bytes]).toEqual([2, 2, 1000])
-    expect((await rows.find(groupId))?.counts).toMatchObject({ files: 2, fileBytes: 1000 })
+    expect((await rows.find(groupId, GRACE_DAYS))?.counts).toMatchObject({
+      files: 2,
+      fileBytes: 1000,
+    })
 
     // Any part of the name, any case; a pattern character matches only itself.
     const found = await rows.files(groupId, { query: `receipt`, page: 1 }, 25)
@@ -546,7 +630,7 @@ Deno.test(`a file is found only through its own group, and an operator's open or
       recordId: noteId,
     })
 
-    const before = (await rows.find(groupId))!
+    const before = (await rows.find(groupId, GRACE_DAYS))!
     await rows.recordFileAccess(operator, groupId, file!, `open`, uuidV7())
     await rows.recordFileAccess(operator, groupId, file!, `download`, uuidV7())
 
@@ -570,7 +654,7 @@ Deno.test(`a file is found only through its own group, and an operator's open or
         [`activity:${ADMIN_FILE_OPENED_KIND}`, `IMG_0001.png`, groupId],
       ])
     // A read changes nothing in the group: not its activity, not its last activity.
-    const after = (await rows.find(groupId))!
+    const after = (await rows.find(groupId, GRACE_DAYS))!
     expect(after.activity).toEqual(before.activity)
     expect(after.group.lastActivityAt).toBe(before.group.lastActivityAt)
     const members = await new PostgresGroupActivityRepository(sql).list(groupId, { limit: 50 })

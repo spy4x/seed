@@ -11,6 +11,7 @@ import {
   type WidgetDefinition,
 } from "@domain/groups"
 import { UserRole } from "@domain/identity"
+import { DEFAULT_GRACE_DAYS } from "@domain/billing"
 import { AdminGroupActOutcome, type AdminGroupStoredFile } from "@server/groups/admin-groups.ts"
 import type { APIContext } from "../../_types.ts"
 import { buildAuthData } from "../../_testing/fake-auth.ts"
@@ -713,6 +714,7 @@ describe(`admin group widgets: what the operator may read`, () => {
     const groups = createAdminGroups(
       db,
       25,
+      { graceDays: DEFAULT_GRACE_DAYS },
       () => Promise.resolve({ maxFiles: null, maxBytes: null }),
       () => Promise.resolve(null),
       { definitions, readers },
