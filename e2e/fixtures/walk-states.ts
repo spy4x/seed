@@ -1,0 +1,143 @@
+import type { APIRequestContext, APIResponse, Browser } from "@playwright/test"
+import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
+
+/**
+ * The states `deno task screens --state <name>` can prepare before its shots: the registry
+ * {@link WALK_STATES}. A product adds its own state as one more entry here.
+ *
+ * `infra/scripts/screen-walk.ts` reads the names through `parseWalkArgs` with Deno's narrow
+ * permissions, which cannot load Playwright, so this file imports Playwright's types only and each
+ * setup imports the e2e helpers it needs when it runs.
+ */
+
+/** What a state's setup gets, once per language of the walk. */
+export interface WalkStateContext {
+  /** The spec's API client, signed in as the walk's account until the setup returns. */
+  request: APIRequestContext
+  browser: Browser
+  /** The walk's account, which the browser signs in as after the setup. */
+  email: string
+  /** The password of the walk's account; give it to any account the setup signs up too. */
+  password: string
+  appBase: string
+  adminBase: string
+}
+
+/** What a state's setup answers. */
+export interface WalkStateResult {
+  /** The values of the route's `:name` placeholders, such as `{ group: "<id>" }`. */
+  params?: Record<string, string>
+  /** Other logins the setup made, which the walk deletes with its own account. */
+  cleanup?: string[]
+}
+
+/** One state of the registry. */
+export interface WalkState {
+  /** One line for the usage text and the docs. */
+  description: string
+  setup(ctx: WalkStateContext): Promise<WalkStateResult>
+}
+
+/** A supervisor: the least operator role that gives a plan. */
+const SUPERVISOR = 3
+const EDITOR = 2
+
+export const WALK_STATES: Record<string, WalkState> = {
+  gift: {
+    description: `the account owns a new group an operator gave the paid plan; :group is its id`,
+    async setup(ctx) {
+      const group = await newGroup(ctx.request, ctx.appBase, `Family`)
+      const operator = await signUp(ctx, `operator`)
+      await ok(
+        ctx.request.post(`${ctx.appBase}/api/test/set-role`, {
+          data: { login: operator, role: SUPERVISOR },
+        }),
+        `promote ${operator}`,
+      )
+      // The operator's request goes from the admin page: the browser resolves `admin.localhost`.
+      const admin = await ctx.browser.newContext({ baseURL: ctx.adminBase })
+      try {
+        const ops = await admin.newPage()
+        await ops.goto(`/sign-in`)
+        await ops.locator(`[data-e2e=auth-form-login]`).fill(operator)
+        await ops.locator(`[data-e2e=auth-form-password]`).fill(ctx.password)
+        await ops.locator(`[data-e2e=auth-form-submit]`).click()
+        await ops.locator(`[data-e2e=admin-dashboard-title]`).waitFor()
+        const endsAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString()
+        const answer = await ops.evaluate(
+          async ([url, data]) => {
+            const response = await fetch(url, {
+              method: `POST`,
+              headers: { "content-type": `application/json` },
+              body: JSON.stringify(data),
+            })
+            return `${response.status} ${await response.text()}`
+          },
+          [
+            `/api/admin/billing/${group}/gift`,
+            { idempotencyKey: uuidV7(), planId: `pro`, reason: `Family`, endsAt },
+          ] as const,
+        )
+        if (!answer.startsWith(`200 `)) throw new Error(`gift to ${group}: ${answer}`)
+      } finally {
+        await admin.close()
+      }
+      return { params: { group }, cleanup: [operator] }
+    },
+  },
+  member: {
+    description: `the account is an editor of another new account's group; :group is its id`,
+    async setup(ctx) {
+      const { payForGroup } = await import(`./sign-up.ts`)
+      const owner = await ctx.browser.newContext()
+      try {
+        const login = await signUp({ ...ctx, request: owner.request }, `owner`)
+        const group = await newGroup(owner.request, ctx.appBase, `Team`)
+        await payForGroup(owner.request, ctx.appBase, group)
+        await ok(
+          ctx.request.post(`${ctx.appBase}/api/test/add-member`, {
+            data: { login: ctx.email, groupId: group, role: EDITOR },
+          }),
+          `add ${ctx.email} to ${group}`,
+        )
+        return { params: { group }, cleanup: [login] }
+      } finally {
+        await owner.close()
+      }
+    },
+  },
+}
+
+/** Signs a new account up on `ctx.request`, which it leaves signed in, and answers its login. */
+async function signUp(ctx: WalkStateContext, who: string): Promise<string> {
+  const { signUpWithCode } = await import(`./sign-up.ts`)
+  const email = `e2e-walk-${who}-${uuidV7().slice(-8)}@example.com`
+  await ok(
+    signUpWithCode(ctx.request, `${ctx.appBase}/api/auth/password/sign-up`, {
+      headers: sameOrigin(ctx.appBase),
+      data: { email, password: ctx.password },
+    }),
+    `sign up ${email}`,
+  )
+  return email
+}
+
+/** Creates a group, on the free plan, as the account signed in on `request`; answers its id. */
+async function newGroup(request: APIRequestContext, appBase: string, name: string) {
+  const id = uuidV7()
+  await ok(
+    request.post(`${appBase}/api/groups`, { headers: sameOrigin(appBase), data: { id, name } }),
+    `create group ${name}`,
+  )
+  return id
+}
+
+function sameOrigin(appBase: string) {
+  return { origin: appBase, "sec-fetch-site": `same-origin` }
+}
+
+/** Throws with the answer's status and body unless it is a success. */
+async function ok(pending: Promise<APIResponse>, what: string): Promise<void> {
+  const response = await pending
+  if (!response.ok()) throw new Error(`${what}: ${response.status()} ${await response.text()}`)
+}
