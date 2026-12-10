@@ -1,8 +1,17 @@
-import type { APIRequestContext, Page } from "@playwright/test"
+import type { APIRequestContext, BrowserContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
-import { LANGUAGES, shotPath, THEMES, type Walk, WALK_ENV, WIDTHS } from "./fixtures/screen-walk.ts"
+import {
+  fillRoute,
+  LANGUAGES,
+  shotPath,
+  THEMES,
+  type Walk,
+  WALK_ENV,
+  WIDTHS,
+} from "./fixtures/screen-walk.ts"
+import { WALK_STATES } from "./fixtures/walk-states.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 
 /**
@@ -12,6 +21,8 @@ import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
  *
  * Each language gets a new account, signed in on a device that chose that language: a new
  * account saves the device's language on its first sign-in, and a saved one wins over the device's.
+ * A walk with a state runs that state's setup (`fixtures/walk-states.ts`) on the new account before
+ * the browser signs in, fills the route's placeholders from it and deletes the logins it made.
  */
 
 const appBase = "http://app.localhost"
@@ -23,14 +34,19 @@ const OPERATOR = 2
 const raw = process.env[WALK_ENV]
 const walk: Walk | undefined = raw ? JSON.parse(raw) : undefined
 
-/** A new account, signed out, promoted to operator when `operator` is set. */
-async function account(request: APIRequestContext, operator: boolean): Promise<string> {
+/** A new account, left signed in on `request` for {@link signOff}. */
+async function account(request: APIRequestContext): Promise<string> {
   const email = `e2e-walk-${uuidV7().slice(-8)}@example.com`
   const response = await signUpWithCode(request, `${appBase}/api/auth/password/sign-up`, {
     headers,
     data: { email, password },
   })
   expect(response.ok(), await response.text()).toBe(true)
+  return email
+}
+
+/** Signs the new account out of `request`, and promotes it to operator when `operator` is set. */
+async function signOff(request: APIRequestContext, email: string, operator: boolean) {
   const signedOut = await request.post(`${appBase}/api/auth/sign-out`, { headers })
   expect(signedOut.ok(), await signedOut.text()).toBe(true)
   if (operator) {
@@ -39,7 +55,6 @@ async function account(request: APIRequestContext, operator: boolean): Promise<s
     })
     expect(promoted.ok(), await promoted.text()).toBe(true)
   }
-  return email
 }
 
 /** Signs `email` in on the walk's app, through its form. */
@@ -66,21 +81,36 @@ async function shoot(page: Page, width: number, path: string): Promise<void> {
 }
 
 if (walk) {
-  test(`screen walk of ${walk.app} ${walk.route} as ${walk.role}`, async ({ browser, request }) => {
+  test(`screen walk of ${walk.app} ${walk.route} as ${walk.role} ${walk.state ?? ``}`, async ({ browser, request }) => {
     // Twelve screenshots and two sign-ins take longer than one spec's 60 s on a loaded machine.
     test.setTimeout(600_000)
     const base = walk.app === `spa` ? appBase : adminBase
     for (const language of LANGUAGES) {
-      const email = walk.role === `guest` ? null : await account(request, walk.role === `operator`)
-      const device = await browser.newContext({
-        locale: language === `ar` ? `ar-EG` : `en-US`,
-        timezoneId: `Etc/UTC`,
-      })
+      const email = walk.role === `guest` ? null : await account(request)
+      const logins = email ? [email] : []
+      let device: BrowserContext | undefined
       try {
+        const prepared = email && walk.state
+          ? await WALK_STATES[walk.state].setup({
+            request,
+            browser,
+            email,
+            password,
+            appBase,
+            adminBase,
+          })
+          : {}
+        logins.push(...prepared.cleanup ?? [])
+        if (email) await signOff(request, email, walk.role === `operator`)
+        const route = fillRoute(walk.route, prepared.params ?? {})
+        device = await browser.newContext({
+          locale: language === `ar` ? `ar-EG` : `en-US`,
+          timezoneId: `Etc/UTC`,
+        })
         await device.addInitScript((lang) => localStorage.setItem("language", lang), language)
         const page = await device.newPage()
         if (email) await signInTo(page, walk, email)
-        await gotoApp(page, `${base}${walk.route}`, page.locator("#app > *").first())
+        await gotoApp(page, `${base}${route}`, page.locator("#app > *").first())
         // The language's words load after the page: a cold dev server can take a while.
         await expect(page.locator("html")).toHaveAttribute("lang", language, { timeout: 60_000 })
         await page.waitForLoadState("networkidle")
@@ -91,10 +121,10 @@ if (walk) {
           }
         }
       } finally {
-        await device.close()
-        if (email) {
+        await device?.close()
+        for (const login of logins) {
           const response = await request.post(`${appBase}/api/test/cleanup-user`, {
-            data: { login: email },
+            data: { login },
           })
           expect.soft(response.status(), await response.text()).toBe(200)
         }
