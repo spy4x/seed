@@ -123,6 +123,9 @@ export default {
     "Das ist das Admin-Konto der Demo. Melde dich damit stattdessen im Adminbereich an.",
   "Reason.DEMO_REFUSED":
     "In der öffentlichen Demo nicht verfügbar: Das würde die echte Website ändern oder echten Menschen E-Mails schicken.",
+  "Reason.FEEDBACK_NOT_FOUND": "Dieses Feedback gibt es nicht mehr.",
+  "Reason.FEEDBACK_RATE_LIMITED":
+    "Du hast heute schon viel Feedback gesendet. Versuche es morgen wieder.",
   "Reason.FILE_CONTENT": "Der Inhalt dieser Datei passt nicht zu ihrem Dateityp.",
   "Reason.FILE_MISSING":
     "Es ist keine Datei angekommen. Wähle eine aus und versuche es noch einmal.",

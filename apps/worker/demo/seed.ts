@@ -17,6 +17,7 @@ import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { ImportStatus } from "@domain/imports"
 import { sampleFile } from "./sample-files.ts"
+import { writeFeedback } from "./feedback.ts"
 import { createSignIn } from "../../api/services/sign-in.ts"
 import {
   fakeDemoData,
@@ -141,6 +142,7 @@ export async function seedDemo(
   )
   const subscriptions = await writeBilling(sql, data, groupIds, at)
   if (options.subscribers) await writeNewsletter(sql, data, options.subscribers, at)
+  await writeFeedback(sql, userIds, admin?.id ?? null, at)
   // The shop's sample items, for a product that turns the catalog on (docs/catalog.md).
   await seedSampleCatalog(sql, at(0))
   if (admin) {

@@ -303,6 +303,15 @@ export const DATA_EXPORT_SECTIONS: readonly DataExportSection[] = [
       ORDER BY created_at, id`,
   },
   {
+    // The operator who marked it done is another person: left out, only when it was.
+    name: `feedback`,
+    columns: [`id`, `message`, `rating`, `mayQuote`, `page`, `createdAt`, `doneAt`],
+    rows: (sql, userId) =>
+      sql`SELECT id, message, rating, may_quote, page, created_at, done_at
+      FROM feedback WHERE user_id = ${userId}
+      ORDER BY created_at, id`,
+  },
+  {
     name: `data_exports`,
     columns: [`id`, `requestedAt`, `readyAt`, `expiresAt`],
     rows: (sql, userId) =>

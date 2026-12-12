@@ -20,11 +20,14 @@ export const DEMO_REFUSED = `Not available in the public demo`
  * - the newsletter's remove and resend drop or mail real subscribers;
  * - a job retried, run now or cancelled can send mail;
  * - a password-reset mail reaches a real visitor's inbox, and a new operator makes the worker wipe
- *   the demo.
+ *   the demo;
+ * - feedback marked done or new is every visitor's shared list: one visitor would empty it for the
+ *   next.
  */
 const REFUSED_PATHS: readonly RegExp[] = [
   /^\/blog(\/|$)/,
   /^\/contact-links(\/|$)/,
+  /^\/feedback(\/|$)/,
   /^\/catalog(\/|$)/,
   /^\/billing(\/|$)/,
   /^\/newsletter\/subscribers\/(remove|resend)$/,

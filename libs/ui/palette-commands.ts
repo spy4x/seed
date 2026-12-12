@@ -54,6 +54,8 @@ export type SearchChoice =
   | { kind: "theme"; theme: ThemePreference }
   /** Open the "Keyboard shortcuts" dialog. */
   | { kind: "shortcuts" }
+  /** Open the Send feedback dialog. */
+  | { kind: "feedback" }
   /** Sign out, as the account menu's "Sign out" does: unsent changes are asked about first. */
   | { kind: "sign-out" }
   /** Ask the browser to install the app, as the install offer's button does. */
@@ -532,6 +534,10 @@ export function paletteCommands(
         ],
       },
     ),
+    command("feedback", `Search.feedback`, heading.account, { kind: "feedback" }, {
+      aliases: [`feedback`, `suggestion`, `report a problem`, `отзыв`, `обратная связь`],
+      kbd: kbdOf(shortcuts, `Shortcuts.feedbackRow`),
+    }),
     command("sign-out", `Frame.signOut`, heading.account, { kind: "sign-out" }, {
       aliases: SIGN_OUT_ALIASES,
     }),

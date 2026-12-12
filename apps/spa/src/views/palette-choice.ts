@@ -27,6 +27,8 @@ export interface ChoicePorts {
   runPageCommand: (id: string) => void
   setTheme: (theme: ThemePreference) => void
   openShortcuts: () => void
+  /** Opens the Send feedback dialog, as `f` does. */
+  openFeedback: () => void
   /** The account menu's sign-out, which asks about unsent changes first. */
   signOut: () => void
   install: () => void
@@ -49,6 +51,8 @@ export async function runChoice(choice: SearchChoice, ports: ChoicePorts): Promi
       return ports.setTheme(choice.theme)
     case "shortcuts":
       return ports.openShortcuts()
+    case "feedback":
+      return ports.openFeedback()
     case "sign-out":
       return ports.signOut()
     case "install":

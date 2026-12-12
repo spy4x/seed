@@ -109,6 +109,7 @@ const GO_TO_ALIASES: Readonly<Record<string, readonly string[]>> = {
   newsletter: [`subscribers`, `mailing list`, `emails`, `рассылка`, `подписчики`],
   blog: [`posts`, `articles`, `write`, `блог`, `посты`, `статьи`],
   "contact-links": [`contacts`, `social links`, `links`, `контакты`, `ссылки`],
+  feedback: [`reviews`, `suggestions`, `ideas`, `отзывы`, `обратная связь`],
   catalog: [`products`, `items`, `categories`, `каталог`, `товары`],
   audit: [`history`, `log`, `changes`, `журнал`, `аудит`, `история`],
   jobs: [`queue`, `background jobs`, `tasks`, `задачи`, `очередь`],

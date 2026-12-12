@@ -26,6 +26,8 @@ import { notificationsStore } from "../state/notifications.ts"
 import { createNoteSearch } from "../state/search.ts"
 import { selectionStore } from "../state/selection.ts"
 import { newNoteStore } from "../state/new-note.ts"
+import { feedbackStore } from "../state/feedback.ts"
+import { FeedbackLayer } from "./FeedbackLayer.tsx"
 import { tagsStore } from "../state/tags.ts"
 import { toasts } from "../state/toasts.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
@@ -273,6 +275,7 @@ export function AppShell(
     navigate,
     openShortcuts: () => shortcutsOpen.value = true,
     openNewNote: newNoteStore.show,
+    openFeedback: feedbackStore.show,
     activityGroupId,
     overviewPage: overviewPageActions.value,
     benchmarkPage: benchmarkPageActions.value !== null,
@@ -328,6 +331,7 @@ export function AppShell(
       // The profile's Appearance section sets it the same way.
       setTheme: (theme) => themeStore.set(theme as Parameters<typeof themeStore.set>[0]),
       openShortcuts: () => shortcutsOpen.value = true,
+      openFeedback: feedbackStore.show,
       signOut: onSignOut,
       install: () => void install.install(),
     })
@@ -415,6 +419,7 @@ export function AppShell(
         />
       )}
       {notes && <NewNoteLayer navigate={navigate} />}
+      <FeedbackLayer />
     </AppFrame>
   )
 }

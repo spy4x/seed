@@ -108,6 +108,7 @@ import { markOnboarding, readOnboarding } from "@server/auth/onboarding.ts"
 import { preferencesStore, recordFirstDevice } from "@server/auth/preferences.ts"
 import { readWeeklyDigest, saveWeeklyDigest } from "@server/notifications/weekly-digest.ts"
 import type { WeeklyDigestSetting, WeeklyDigestState } from "@domain/notifications"
+import { PostgresFeedback } from "@server/feedback/postgres-feedback.ts"
 import { type ApiTokenRows, apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { type BlogUploadTokenRows, blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
 import { type PostVideoRows, postVideoRows } from "@server/blog/post-videos.ts"
@@ -644,6 +645,11 @@ export class AppDbBase extends DbServiceBase {
       save: (userId: number, setting: WeeklyDigestSetting): Promise<WeeklyDigestState> =>
         saveWeeklyDigest(sql, userId, setting),
     }
+  }
+
+  /** In-app feedback (`@server/feedback/postgres-feedback.ts`). Built per access. */
+  get feedback(): PostgresFeedback {
+    return new PostgresFeedback(this.sql)
   }
 
   /**

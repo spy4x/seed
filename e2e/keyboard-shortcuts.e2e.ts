@@ -203,4 +203,37 @@ test.describe("keyboard shortcuts", () => {
       await cleanup(request, email)
     }
   })
+
+  test("f sends feedback from any page, and f typed in its message stays text", async ({ page, request }) => {
+    const email = address("feedback")
+    try {
+      await signUp(request, email)
+      await signIn(page, email, password)
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+
+      await press(page, "f")
+      const dialog = page.locator("[data-e2e=feedback-dialog]")
+      await expect(dialog).toBeVisible()
+      const message = dialog.locator("[data-e2e=feedback-message]")
+      await expect(message).toBeFocused()
+      await dialog.locator("[data-e2e=feedback-send]").click()
+      await expect(dialog.getByText("Fill this in.")).toBeVisible()
+      expect(await violationsInDialog(page)).toEqual([])
+
+      // `f` typed in the message is a letter, not the shortcut.
+      await message.pressSequentially("fast and friendly")
+      await expect(message).toHaveValue("fast and friendly")
+      await dialog.getByRole("radio", { name: "4" }).check()
+      await dialog.locator("[data-e2e=feedback-may-quote]").check()
+      await dialog.locator("[data-e2e=feedback-send]").click()
+
+      await expect(page.locator("[data-e2e=feedback-sent]")).toContainText(
+        "Thanks, your feedback was sent.",
+      )
+      await expect(dialog).toBeHidden()
+      await expect(page.locator("main")).toBeFocused()
+    } finally {
+      await cleanup(request, email)
+    }
+  })
 })

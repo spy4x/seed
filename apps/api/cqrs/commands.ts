@@ -10,6 +10,7 @@ import {
   type UserPushTokenPublic,
 } from "@domain/identity"
 import type { WeeklyDigestSetting, WeeklyDigestState } from "@domain/notifications"
+import type { FeedbackFields, FeedbackSendResult } from "@domain/feedback"
 import type { PushSubscribeRequest } from "@spy4x/platform/model"
 import type { SettingsSaveResult } from "@spy4x/platform/universal/settings"
 export interface UserProfileUpdatePayload {
@@ -89,6 +90,20 @@ export class WeeklyDigestSaveCommand
   implements Command<WeeklyDigestSavePayload, WeeklyDigestState> {
   __resultType?: WeeklyDigestState
   constructor(public data: WeeklyDigestSavePayload) {}
+}
+
+export interface FeedbackSendPayload {
+  actor: Actor
+  /** Checked by `parseFeedback` before the command is made. */
+  fields: FeedbackFields
+  /** Makes a retry of this command safe; see the idempotency middleware on the command bus. */
+  idempotencyKey?: string
+}
+
+/** The actor sends feedback from the app. */
+export class FeedbackSendCommand implements Command<FeedbackSendPayload, FeedbackSendResult> {
+  __resultType?: FeedbackSendResult
+  constructor(public data: FeedbackSendPayload) {}
 }
 
 export interface PushRegisterPayload {

@@ -216,7 +216,12 @@ describe("the SPA with the notes off", () => {
   })
 
   it("binds no note shortcut: no n, Undo, g n or New note dialog keys, but keeps g t", () => {
-    const ports = { navigate: () => {}, openShortcuts: () => {}, openNewNote: () => {} }
+    const ports = {
+      navigate: () => {},
+      openShortcuts: () => {},
+      openNewNote: () => {},
+      openFeedback: () => {},
+    }
     const keys = (notes?: boolean) =>
       spaShortcutRows({ ...ports, activityGroupId: `g`, notes }).map((row) => row.keys)
 

@@ -1881,7 +1881,7 @@ describe("the public website", () => {
       "/for-founders": "2026-12-02T00:00:00.000Z",
       "/saas-launch-checklist": "2026-11-06T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
-      "/privacy": "2026-11-06T00:00:00.000Z",
+      "/privacy": "2026-12-08T00:00:00.000Z",
       "/terms": "2026-10-21T00:00:00.000Z",
     })
   })

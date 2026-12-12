@@ -13,6 +13,7 @@
 import { BLOG_AUDIT_KINDS, BLOG_SHARING_AUDIT_KINDS } from "@domain/blog"
 import { CATALOG_AUDIT_KINDS } from "@domain/catalog"
 import { CONTACT_LINK_AUDIT_KINDS } from "@domain/contact-links"
+import { FEEDBACK_AUDIT_KINDS } from "@domain/feedback"
 
 /** Which table an entry comes from: a person's trail, or group and system activity. */
 export type AdminAuditSource = "account" | "activity"
@@ -71,6 +72,7 @@ export const ADMIN_OPERATOR_ACTIVITY_KINDS: readonly string[] = [
   ...Object.values(BLOG_AUDIT_KINDS),
   ...Object.values(BLOG_SHARING_AUDIT_KINDS),
   ...Object.values(CONTACT_LINK_AUDIT_KINDS),
+  ...Object.values(FEEDBACK_AUDIT_KINDS),
   ...Object.values(CATALOG_AUDIT_KINDS),
 ]
 

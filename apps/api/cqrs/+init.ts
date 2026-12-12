@@ -38,6 +38,7 @@ import { createIdempotencyMiddleware, PostgresIdempotencyStore } from "@spy4x/se
 import { entitlementGate } from "@api/cqrs/entitlements.ts"
 import { useCommandMiddleware } from "@api/cqrs/command-middleware.ts"
 import {
+  FeedbackSendCommand,
   OnboardingMarkCommand,
   PreferencesDeviceCommand,
   PreferencesSaveCommand,
@@ -105,6 +106,7 @@ import { preferencesSaveHandler } from "@api/cqrs/command-handlers/preferences-s
 import { preferencesDeviceHandler } from "@api/cqrs/command-handlers/preferences-device.ts"
 import { weeklyDigestGetHandler } from "@api/cqrs/query-handlers/weekly-digest-get.ts"
 import { weeklyDigestSaveHandler } from "@api/cqrs/command-handlers/weekly-digest-save.ts"
+import { feedbackSendHandler } from "@api/cqrs/command-handlers/feedback-send.ts"
 import { groupCreateHandler } from "@api/cqrs/command-handlers/group-create.ts"
 import { groupExportHandler, groupImportHandler } from "@api/cqrs/command-handlers/group-files.ts"
 import { groupImportCheckHandler } from "@api/cqrs/query-handlers/group-import-check.ts"
@@ -266,6 +268,7 @@ commandBus.register(OnboardingMarkCommand, onboardingMarkHandler)
 commandBus.register(PreferencesSaveCommand, preferencesSaveHandler)
 commandBus.register(PreferencesDeviceCommand, preferencesDeviceHandler)
 commandBus.register(WeeklyDigestSaveCommand, weeklyDigestSaveHandler)
+commandBus.register(FeedbackSendCommand, feedbackSendHandler)
 commandBus.register(GroupCreateCommand, groupCreateHandler)
 commandBus.register(GroupSelectCommand, groupSelectHandler)
 commandBus.register(GroupRenameCommand, groupRenameHandler)

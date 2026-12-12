@@ -310,6 +310,7 @@ describe("operator area routes", () => {
       "blog",
       "contact-links",
       "catalog",
+      "feedback",
       "audit",
       "jobs",
       "imports",

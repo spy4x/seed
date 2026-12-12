@@ -647,6 +647,8 @@ export default {
   },
   "FeatureAdmin.fact3":
     "Les actions risquées demandent confirmation, et chaque action est écrite dans le journal d’audit",
+  "FeatureAdmin.fact4":
+    "Avis depuis l’app, les gens appuient sur F et leur message attend dans l’app d’administration",
   "FeatureAdmin.notYet1": "Se connecter à la place d’une personne pour voir ce qu’elle voit",
   "FeatureAdmin.code": "Lire le code de l’application d’administration",
   "FeatureDeploy.nav": "Déploiement et supervision",
@@ -806,6 +808,8 @@ export default {
   "AdminTour.contactLinks": "Liens de contact",
   "AdminTour.contactLinksText":
     "Où l’on vous joint, dans le pied de page du site, sans déploiement.",
+  "AdminTour.feedback": "Avis",
+  "AdminTour.feedbackText": "Ce que les gens envoient depuis l’app, avec la page et la note.",
   "AdminTour.catalog": "Catalogue",
   "AdminTour.catalogText":
     "Une boutique facultative : articles, prix, tailles, photos et liens de partage.",

@@ -15,6 +15,7 @@ import {
   fakeWorkspace,
 } from "../../apps/worker/demo/fake-data.ts"
 import { seedDemo, SeedRefusedError } from "../../apps/worker/demo/seed.ts"
+import { FAKE_FEEDBACK } from "../../apps/worker/demo/feedback.ts"
 import { BILLING_AUDIT_EVENTS } from "@domain/billing"
 import { AuthAuditEventType } from "@domain/identity"
 import { readLastBackup } from "@server/jobs/admin-system.ts"
@@ -300,5 +301,23 @@ Deno.test("the demo seed fails when sign-up refuses an account that does not exi
     await expect(seedDemo(new AppDbBase({ sql }), sql, refused)).rejects.toThrow(SeedRefusedError)
 
     expect((await count(sql)).users).toBe(0)
+  })
+})
+
+Deno.test("the demo seed shows feedback, some new, some done by the administrator, one quotable", async () => {
+  await withSchema(async (sql) => {
+    await seedDemo(new AppDbBase({ sql }), sql, DEV_OPTIONS)
+    const admin = await sql`SELECT id FROM users WHERE role = ${UserRole.ADMIN}`
+    const rows = await sql<{ done: boolean; doneBy: number | null; mayQuote: boolean }[]>`
+      SELECT done_at IS NOT NULL AS done, done_by AS "doneBy", may_quote AS "mayQuote"
+      FROM feedback ORDER BY created_at DESC
+    `
+    expect(rows.length).toBe(FAKE_FEEDBACK.length)
+    expect(rows.filter((row) => !row.done).length).toBeGreaterThan(0)
+    expect(rows.filter((row) => row.done).map((row) => row.doneBy)).toEqual([
+      admin[0].id,
+      admin[0].id,
+    ])
+    expect(rows.filter((row) => row.mayQuote).length).toBe(1)
   })
 })

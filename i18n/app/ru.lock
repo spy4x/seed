@@ -255,6 +255,17 @@ EmailScreen.sendFailed	17779707bb3c6b4f
 EmailScreen.tryAgain	d8b8392e2c542950
 EmailScreen.verified	4f7838402f37674e
 EmailScreen.verifyFailed	6330c54985ad1e1f
+Feedback.cancel	19766ed6ccb2f4a3
+Feedback.close	7d9eb7acb13e2462
+Feedback.failed	b77d4a84b4c9ce9e
+Feedback.mayQuote	951c523e55ba111b
+Feedback.message	2f77668a9dfbf8d5
+Feedback.noRating	936f84ca441362e4
+Feedback.rating	f6aa7939265dd2a8
+Feedback.send	f6f4688ff23d50c6
+Feedback.sending	b8ed5279e897be5d
+Feedback.sent	ec60843eb175fc94
+Feedback.title	8235980b80addfc7
 Frame.activity	38da1505ca837328
 Frame.groups	39bbb719fa2b9d22
 Frame.notes	8a7525b1492fb848
@@ -1450,6 +1461,7 @@ Search.downloadDetail	9ac1ea3828e84eac
 Search.downloadDetailPlain	cf3034c9dd4847af
 Search.emptyOnDevice	4909b534f1b33bd7
 Search.error	d11d89ec7e75ceee
+Search.feedback	8235980b80addfc7
 Search.groups	39bbb719fa2b9d22
 Search.importNotes	f5544a89b22d3ea4
 Search.inGroup	5fbfbf61c9c598e5
@@ -1487,6 +1499,7 @@ Shortcuts.commands	0f98cd0ee733911b
 Shortcuts.copyResults	f8387936d1b100bf
 Shortcuts.customise	ced7eaadafcdd833
 Shortcuts.dateRange	c1702dba809577b9
+Shortcuts.feedbackRow	8235980b80addfc7
 Shortcuts.general	c910d474dcd724bf
 Shortcuts.goTo	a8aa078b7ea67c00
 Shortcuts.inFields	13ecdb55cb2675a3

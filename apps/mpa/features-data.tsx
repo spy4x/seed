@@ -383,10 +383,9 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
             t.t(`FeatureAdmin.fact1`),
             t.t(`FeatureAdmin.fact2`, { count: ADMIN_TOUR_MODULES.length }),
             t.t(`FeatureAdmin.fact3`),
+            t.t(`FeatureAdmin.fact4`),
           ],
-          notYet: [
-            { label: t.t(`FeatureAdmin.notYet1`) },
-          ],
+          notYet: [{ label: t.t(`FeatureAdmin.notYet1`) }],
           code: { label: t.t(`FeatureAdmin.code`), href: source(`apps/admin/`) },
           visual: <AdminVideoStill />,
         },

@@ -1,0 +1,100 @@
+import type { BrowserContext, Page } from "@playwright/test"
+import { expect, test } from "./fixtures/stack.ts"
+import { signIn } from "./fixtures/app.ts"
+import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
+import { signUpWithCode } from "./fixtures/sign-up.ts"
+
+/**
+ * The Feedback page of the operator area: a person sends feedback from the app with `f`,
+ * an operator finds it under New, marks it done, finds it under Done and marks it as new again.
+ */
+
+const appBase = "http://app.localhost"
+const adminBase = "http://admin.localhost"
+const headers = { origin: appBase, "sec-fetch-site": "same-origin" }
+const password = "Passw0rd!"
+const OPERATOR = 2
+
+function address(name: string): string {
+  return `e2e-admin-feedback-${name}-${uuidV7().slice(-8)}@example.com`
+}
+
+/** Opens the Feedback page on the admin host, signed in as `email`. */
+async function openFeedback(admin: BrowserContext, email: string): Promise<Page> {
+  const ops = await admin.newPage()
+  await ops.goto(`${adminBase}/sign-in`)
+  await ops.locator("[data-e2e=auth-form-login]").fill(email)
+  await ops.locator("[data-e2e=auth-form-password]").fill(password)
+  await ops.locator("[data-e2e=auth-form-submit]").click()
+  await expect(ops).toHaveURL(`${adminBase}/`)
+  await ops.getByRole("navigation", { name: "Admin sections" })
+    .getByRole("link", { name: "Feedback" }).click()
+  await expect(ops).toHaveURL(`${adminBase}/feedback`)
+  await expect(ops.locator("[data-e2e=admin-feedback-title]")).toHaveText("Feedback")
+  return ops
+}
+
+test("an operator marks feedback sent from the app done, then new again", async ({ browser, page, request }) => {
+  const operatorEmail = address("ops")
+  const senderEmail = address("sender")
+  // A message of this run only, so other runs' feedback on the same stack is left out.
+  const text = `The export is quick ${uuidV7().slice(-8)}`
+  let admin: BrowserContext | null = null
+  try {
+    for (const email of [operatorEmail, senderEmail]) {
+      const signUp = await signUpWithCode(request, `${appBase}/api/auth/password/sign-up`, {
+        headers,
+        data: { email, password },
+      })
+      expect(signUp.ok(), await signUp.text()).toBe(true)
+      expect((await request.post(`${appBase}/api/auth/sign-out`, { headers })).ok()).toBe(true)
+    }
+    const promoted = await request.post(`${appBase}/api/test/set-role`, {
+      data: { login: operatorEmail, role: OPERATOR },
+    })
+    expect(promoted.ok(), await promoted.text()).toBe(true)
+
+    // The person sends feedback with `f`, agreeing to be quoted.
+    await signIn(page, senderEmail, password)
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press("f")
+    const dialog = page.locator("[data-e2e=feedback-dialog]")
+    await dialog.locator("[data-e2e=feedback-message]").fill(text)
+    await dialog.getByRole("radio", { name: "5" }).check()
+    await dialog.locator("[data-e2e=feedback-may-quote]").check()
+    await dialog.locator("[data-e2e=feedback-send]").click()
+    await expect(page.locator("[data-e2e=feedback-sent]")).toBeVisible()
+
+    // The operator finds it under New, with who sent it, the rating and the consent.
+    admin = await browser.newContext({ baseURL: adminBase })
+    const ops = await openFeedback(admin, operatorEmail)
+    await expect(ops.getByRole("radio", { name: "New" })).toHaveAttribute("aria-checked", "true")
+    const item = ops.locator("[data-e2e=admin-feedback-item]").filter({ hasText: text })
+    await expect(item).toHaveCount(1)
+    await expect(item.locator("[data-e2e=admin-feedback-sender]")).toContainText(senderEmail)
+    await expect(item.locator("[data-e2e=admin-feedback-rating]")).toHaveText("5 / 5")
+    await expect(item).toContainText("May quote")
+
+    // Mark done moves it from New to Done.
+    await item.locator("[data-e2e=admin-feedback-mark]").click()
+    await expect(ops.locator("[data-e2e=toasts]")).toContainText("Marked done.")
+    await expect(item).toHaveCount(0)
+    await ops.getByRole("radio", { name: "Done" }).click()
+    await expect(item).toHaveCount(1)
+    await expect(item.locator("[data-e2e=admin-feedback-mark]")).toHaveText("Mark as new")
+
+    // Mark as new moves it back.
+    await item.locator("[data-e2e=admin-feedback-mark]").click()
+    await expect(item).toHaveCount(0)
+    await ops.getByRole("radio", { name: "New" }).click()
+    await expect(item).toHaveCount(1)
+  } finally {
+    await admin?.close()
+    // Deleting the sender deletes their feedback with them.
+    for (const login of [senderEmail, operatorEmail]) {
+      const cleaned = await request.post(`${appBase}/api/test/cleanup-user`, { data: { login } })
+      expect.soft(cleaned.status(), await cleaned.text()).toBe(200)
+    }
+  }
+})

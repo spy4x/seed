@@ -238,6 +238,33 @@ Deno.test("data export: lists the imports the person started, never the file or 
   })
 })
 
+Deno.test("data export: holds the feedback the person sent, never another person's or who marked it done", async () => {
+  await withSchema(async (sql) => {
+    const { editor, owner } = await team(sql)
+    const [mine, theirs] = [uuidV7(), uuidV7()]
+    await sql`
+      INSERT INTO feedback (id, user_id, message, rating, may_quote, page, done_at, done_by)
+      VALUES
+        (${mine}, ${editor}, 'Mine', 4, true, '/notes', now(), ${owner}),
+        (${theirs}, ${owner}, 'Owners feedback', NULL, false, '/', NULL, NULL)
+    `
+
+    const files = unzip(await buildDataExport(sql, editor, new Date()))
+
+    const { feedback } = JSON.parse(files[`data.json`]).sections
+    expect(feedback).toEqual([expect.objectContaining({
+      id: mine,
+      message: `Mine`,
+      rating: 4,
+      mayQuote: true,
+      page: `/notes`,
+    })])
+    expect(feedback[0]).not.toHaveProperty(`doneBy`)
+    expect(feedback[0].doneAt).not.toBeNull()
+    expect(Object.values(files).join(`\n`)).not.toContain(`Owners feedback`)
+  })
+})
+
 Deno.test("data export: holds no secret, token, hash or key, nor another person's address", async () => {
   await withSchema(async (sql) => {
     const { groupId, editor } = await team(sql)
