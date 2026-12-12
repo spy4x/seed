@@ -1464,6 +1464,10 @@ export default {
     "one": "Vorheriger Tag",
     "other": "Vorherige {count} Tage",
   },
+  "AdminStats.partialWeek": {
+    "one": "Der letzte Punkt umfasst nur {count} Tag.",
+    "other": "Der letzte Punkt umfasst nur {count} Tage.",
+  },
   "AdminStats.chartLabel": {
     "one": "Besuche, letzter Tag",
     "other": "Besuche, letzte {count} Tage",

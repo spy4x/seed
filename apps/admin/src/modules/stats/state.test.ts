@@ -1,8 +1,8 @@
 import { expect } from "@std/expect"
-import { it } from "@std/testing/bdd"
+import { describe, it } from "@std/testing/bdd"
 import type { WebsiteStatsResponse } from "@domain/identity"
 import type { AdminApiResult, AdminFetch } from "../../state.ts"
-import { createStatsState, statsPath } from "./state.ts"
+import { createStatsState, statsPath, unknownSource } from "./state.ts"
 
 const ok = <T>(data: T) => ({ ok: true, status: 200, data }) as AdminApiResult<T>
 const fail = <T>(status: number, message: string) =>
@@ -56,6 +56,42 @@ it("drops an answer that a later read replaced", async () => {
 
   expect(state.stats.value.response).toEqual(off([`UMAMI_API_TOKEN`]))
   expect(state.stats.value.pending).toBe(false)
+})
+
+describe("a source in the address that no source has", () => {
+  const answer = (source: string | null): WebsiteStatsResponse =>
+    ({ state: `ready`, report: { source } }) as WebsiteStatsResponse
+  const settled = (response: WebsiteStatsResponse | null) =>
+    ({ response, pending: false, error: null }) as const
+
+  for (
+    const [name, source, stats, unknown] of [
+      ["keeps All sources with no source in the address", null, settled(answer(null)), false],
+      ["keeps a source the server knows", `zalo-a`, settled(answer(`zalo-a`)), false],
+      ["drops a source the server answered without", `bogus`, settled(answer(null)), true],
+      ["waits while the read is pending", `bogus`, {
+        ...settled(answer(null)),
+        pending: true,
+      }, false],
+      ["waits while no answer came yet", `bogus`, settled(null), false],
+      ["keeps it while Stats is off", `bogus`, settled(off([])), false],
+      [
+        "keeps it while Umami refuses the token",
+        `bogus`,
+        settled({
+          state: `token-refused`,
+          umamiUrl: `https://umami.example.com`,
+        }),
+        false,
+      ],
+      ["keeps it when our API failed and the old answer is still shown", `bogus`, {
+        ...settled(answer(null)),
+        error: `Server error`,
+      }, false],
+    ] as const
+  ) {
+    it(name, () => expect(unknownSource(source, stats)).toBe(unknown))
+  }
 })
 
 it("keeps the old numbers and shows the error when our API fails", async () => {

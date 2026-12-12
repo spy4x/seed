@@ -1294,6 +1294,9 @@ export default {
   "AdminStats.previousSeries": {
     "other": "前 {count} 天",
   },
+  "AdminStats.partialWeek": {
+    "other": "最后一个点只涵盖 {count} 天。",
+  },
   "AdminStats.chartLabel": {
     "other": "访问，最近 {count} 天",
   },

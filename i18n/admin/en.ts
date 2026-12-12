@@ -1405,6 +1405,10 @@ export default {
     "one": "Previous {count} day",
     "other": "Previous {count} days",
   },
+  "AdminStats.partialWeek": {
+    "one": "The last point covers only {count} day.",
+    "other": "The last point covers only {count} days.",
+  },
   "AdminStats.chartLabel": {
     "one": "Visits, the last {count} day",
     "other": "Visits, the last {count} days",
