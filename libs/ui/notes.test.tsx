@@ -315,6 +315,44 @@ describe("NotesScreen", () => {
     expect(html).not.toContain(`data-e2e="note-list"`)
   })
 
+  it("offers no New note, in the header or the empty list, when the plan's note cap is 0", () => {
+    const html = renderToString(
+      <NotesScreen {...listDefaults} notes={[]} canCreate={false} singleKeys />,
+    )
+
+    expect(html).toMatch(/>No notes yet</)
+    expect(html).not.toContain(`data-e2e="note-new"`)
+    expect(html).not.toContain(`data-e2e="note-new-empty"`)
+    expect(html).not.toContain(`data-e2e="notes-choose-plan"`)
+    expect(html).not.toContain("Notes you write here")
+    expect(html).not.toContain(`aria-keyshortcuts`)
+  })
+
+  it("offers the owner Choose a plan in the empty list in place of New note, when the cap is 0", () => {
+    const billing = "/groups/g-1/billing"
+    const html = renderToString(
+      <NotesScreen {...listDefaults} notes={[]} canCreate={false} choosePlanHref={billing} />,
+    )
+
+    expect(tagOf(html, "notes-choose-plan")).toContain(`href="${billing}"`)
+    expect(tagOf(html, "notes-choose-plan")).toContain("min-h-11")
+    expect(html).toContain("Choose a plan to start adding.")
+    expect(html).not.toContain(`data-e2e="note-new"`)
+    // A link the app passes while the plan allows notes is not drawn: New note is.
+    const allowed = renderToString(
+      <NotesScreen {...listDefaults} notes={[]} choosePlanHref={billing} />,
+    )
+    expect(allowed).toContain(`data-e2e="note-new-empty"`)
+    expect(allowed).not.toContain(`data-e2e="notes-choose-plan"`)
+  })
+
+  it("lists the notes with no New note when the plan's note cap is 0", () => {
+    const html = renderToString(<NotesScreen {...listDefaults} canCreate={false} />)
+
+    expect(html).toContain("Groceries")
+    expect(html).not.toContain(`data-e2e="note-new"`)
+  })
+
   it("keeps the header's New note the page's one filled button, with the empty list's New note quieter", () => {
     const html = renderToString(<NotesScreen {...listDefaults} notes={[]} />)
 

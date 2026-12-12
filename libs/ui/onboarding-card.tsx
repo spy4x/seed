@@ -5,6 +5,7 @@ import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { OnboardingChecklist, type OnboardingStep } from "@spy4x/preact-ui/onboarding-checklist"
 import { Tour, type TourStep } from "@spy4x/preact-ui/tour"
+import type { PlanRefusals } from "@domain/billing"
 import type { OnboardingSteps } from "@domain/identity"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "./i18n.ts"
@@ -29,7 +30,8 @@ export const ONBOARDING_FAILURE = `OnboardingCard.failed`
  * step opens the groups page. For a guest the e-mail step is "Keep your account", and
  * the invitation and notification steps wait until the account is kept, since both are refused.
  * With `notes` off (`SPA_NOTES=false`) there is no note step and no step names notes, so a guest
- * gets only "Keep your account". The words are `t`'s.
+ * gets only "Keep your account". A step the group's plan refuses outright (`refused`: no note at a
+ * note cap of 0, no invitation at a member cap of 1) is left out. The words are `t`'s.
  */
 export function onboardingSteps(
   t: Translator<string>,
@@ -38,6 +40,7 @@ export function onboardingSteps(
   navigate?: Navigate,
   guest = false,
   notes = true,
+  refused: Partial<PlanRefusals> = {},
 ): OnboardingStep[] {
   const every: OnboardingStep[] = [
     {
@@ -88,7 +91,9 @@ export function onboardingSteps(
       },
     },
   ]
-  const all = notes ? every : every.filter((step) => step.id !== "note")
+  const all = every.filter((step) =>
+    step.id === "note" ? notes && !refused.notes : step.id === "invite" ? !refused.members : true
+  )
   if (!guest) return all
   const keep: OnboardingStep = {
     id: "keep",
@@ -165,6 +170,8 @@ export interface OnboardingCardProps {
   guest?: boolean
   /** Whether the notes example is on; left out, it is. Off, no step or tour stop names notes. */
   notes?: boolean
+  /** What the group's plan refuses outright: those steps are left out. Left out, nothing is. */
+  refused?: Partial<PlanRefusals>
   /** Called by Dismiss and, once every step is done, by Finish. The app stops rendering the card. */
   onDismiss: () => void
   /**
@@ -205,6 +212,7 @@ export function OnboardingCard(
     navigate,
     guest = false,
     notes = true,
+    refused,
     onDismiss,
     error = null,
     tourOffered,
@@ -236,7 +244,7 @@ export function OnboardingCard(
       <Stack gap="sm">
         <OnboardingChecklist
           title={t.t(`OnboardingCard.title`)}
-          steps={onboardingSteps(t, steps, groupId, navigate, guest, notes)}
+          steps={onboardingSteps(t, steps, groupId, navigate, guest, notes, refused)}
           onDismiss={onDismiss}
           // The card never takes the screen's one primary action: on the notes list that is the
           // page header's "New note".

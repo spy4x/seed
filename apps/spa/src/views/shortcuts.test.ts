@@ -77,6 +77,18 @@ describe("SPA keyboard shortcuts", () => {
     expect(seen).toEqual({ navigated: [], newNote: 1, shortcuts: 1, range: 0, customise: 0 })
   })
 
+  it("binds no n when the group's plan lets no note be made, and keeps Undo", () => {
+    const list = spaShortcutRows({
+      navigate: () => {},
+      openShortcuts: () => {},
+      openNewNote: () => {},
+      activityGroupId: null,
+      newNote: false,
+    })
+    expect(list.some((row) => row.keys === "n")).toBe(false)
+    expect(list.some((row) => row.keys === "mod+z")).toBe(true)
+  })
+
   it("opens the range picker with d and Customise with c while the overview is open", () => {
     const { list, seen } = rows(null, true)
     const page = list.filter((row) => row.group === SHORTCUT_GROUPS.page)

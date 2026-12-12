@@ -22,7 +22,12 @@ import { groupsStore } from "./state/groups.ts"
 import { selectionStore } from "./state/selection.ts"
 import { sessionState } from "./state/session.ts"
 import { offeredNoteActions } from "./views/note-actions.ts"
-import { NoteEditorView } from "./views/NoteEditorView.tsx"
+import { noteEditorPageActions, NoteEditorView } from "./views/NoteEditorView.tsx"
+import type { PlanRefusalSources } from "./views/plan-refusals.ts"
+import { ATTACH_BUTTON_ID } from "@ui/note-attachments.tsx"
+import type { ApiResult } from "@spy4x/platform/api"
+import { TEST_FREE_PLAN, TEST_PRO_PLAN } from "../../../libs/domain/billing/test-plans.ts"
+import { createBillingStore } from "./state/billing.ts"
 
 const window = new Window({ url: "http://app.localhost/" })
 const NAMES = [
@@ -120,6 +125,16 @@ function commandIds(files?: boolean): string[] {
 
 /** Whether the New note page, in a group the person owns, draws its Attachments section. */
 async function editorHasAttachments(): Promise<boolean> {
+  return (await editorPage()).attachments
+}
+
+/**
+ * The New note page in a group the person owns, with its plan read from `planSources`: whether it
+ * draws its Attachments section and Attach files, and whether the palette offers Attach.
+ */
+async function editorPage(
+  planSources?: PlanRefusalSources,
+): Promise<{ attachments: boolean; attachButton: boolean; attachCommand: boolean }> {
   groupsStore.groups.value = [{
     id: `g-1`,
     name: `Team`,
@@ -133,9 +148,17 @@ async function editorHasAttachments(): Promise<boolean> {
   const { hook } = memoryLocation({ path: `/notes/new` })
   root = window.document.createElement(`div`) as unknown as HTMLElement
   window.document.body.appendChild(root as never)
-  await act(() => render(<Router hook={hook}>{<NoteEditorView />}</Router>, root!))
+  await act(() =>
+    render(<Router hook={hook}>{<NoteEditorView planSources={planSources} />}</Router>, root!)
+  )
   await act(() => new Promise((done) => setTimeout(done, 0)))
-  const shown = root.querySelector(`[data-e2e=note-attachments]`) !== null
+  // The plan's read in flight, which `load` shares, has answered once this has.
+  if (planSources?.billing) await act(() => planSources.billing!.load(`g-1`))
+  const shown = {
+    attachments: root.querySelector(`[data-e2e=note-attachments]`) !== null,
+    attachButton: root.querySelector(`#${ATTACH_BUTTON_ID}`) !== null,
+    attachCommand: noteEditorPageActions.value !== null && `attach` in noteEditorPageActions.value,
+  }
   await act(() => render(null, root!))
   root.remove()
   root = null
@@ -194,5 +217,58 @@ describe("the SPA with files off", () => {
 
     expect(fileCommands()).toEqual([`action-download-data`, `action-change-picture`])
     expect(fileCommands(false)).toEqual([])
+  })
+})
+
+describe("the note editor under a plan that refuses files", () => {
+  /** A catalog whose free plan has `limits`, and a group on it whose billing reads at once. */
+  const onFree = (limits: Partial<Record<string, number | null>>): PlanRefusalSources => ({
+    plans: [
+      {
+        ...TEST_FREE_PLAN,
+        entitlements: {
+          ...TEST_FREE_PLAN.entitlements,
+          limits: { ...TEST_FREE_PLAN.entitlements.limits, ...limits },
+        },
+      },
+      TEST_PRO_PLAN,
+    ],
+    billing: createBillingStore(<T,>() =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        data: {
+          billing: {
+            enabled: true,
+            planId: TEST_FREE_PLAN.id,
+            status: 1,
+            currentPeriodEnd: null,
+            cancelAtPeriodEnd: false,
+            trialEnd: null,
+            notice: null,
+            canManage: true,
+            subscribed: false,
+            hasCustomer: false,
+            seatPrice: null,
+            period: null,
+            gift: null,
+          },
+        },
+      } as ApiResult<T>), () => {}),
+  })
+  const none = { attachments: false, attachButton: false, attachCommand: false }
+
+  it("offers no Attach files and no palette Attach at a file cap or a storage cap of 0", async () => {
+    expect(await editorPage(onFree({ maxAttachments: 0 }))).toEqual(none)
+    expect(await editorPage(onFree({ storageBytes: 0 }))).toEqual(none)
+  })
+
+  it("offers both as today when the plan allows files", async () => {
+    // Only the member cap is 0, so the page reads the plan, which refuses no file.
+    expect(await editorPage(onFree({ maxMembers: 1 }))).toEqual({
+      attachments: true,
+      attachButton: true,
+      attachCommand: true,
+    })
   })
 })

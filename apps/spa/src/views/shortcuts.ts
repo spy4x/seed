@@ -30,6 +30,11 @@ export interface SpaShortcutPorts {
    * `n`, Undo, `g n` or the New note dialog's keys. `g t` stays, as the tags do.
    */
   notes?: boolean
+  /**
+   * Whether the selected group's plan lets a note be made; left out, it does. Off (a note cap of
+   * 0), `n` is neither listed nor bound, as the notes list offers no New note.
+   */
+  newNote?: boolean
 }
 
 /**
@@ -57,7 +62,14 @@ export function spaShortcutRows(ports: SpaShortcutPorts): ShortcutRow[] {
     { keys: "/", description: `Shortcuts.search`, group: general },
     ...(notes
       ? [
-        { keys: "n", description: `Shortcuts.newNoteRow`, group: general, run: ports.openNewNote },
+        ...(ports.newNote === false ? [] : [
+          {
+            keys: "n",
+            description: `Shortcuts.newNoteRow`,
+            group: general,
+            run: ports.openNewNote,
+          },
+        ]),
         { keys: "mod+z", description: `Shortcuts.undo`, group: general },
       ]
       : []),

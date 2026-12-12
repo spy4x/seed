@@ -31,6 +31,7 @@ import { toasts } from "../state/toasts.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
 import { type ActionPages, pageCommands, runActionCommand, spaShortcutRows } from "./shortcuts.ts"
 import { spaRoutePaths } from "./spa-paths.ts"
+import { usePlanRefusals } from "./plan-refusals.ts"
 import { runChoice } from "./palette-choice.ts"
 import { hasFinePointer, singleKeys, useShortcuts } from "@platform/shortcuts.ts"
 import { paletteRecent } from "@platform/palette-recent.ts"
@@ -277,6 +278,7 @@ export function AppShell(
     overviewPage: overviewPageActions.value,
     benchmarkPage: benchmarkPageActions.value !== null,
     notes,
+    newNote: !usePlanRefusals(current?.id ?? null).notes,
   })
   useShortcuts(rows, singleKeys.on.value)
   const switchGroup = (groupId: string) => {

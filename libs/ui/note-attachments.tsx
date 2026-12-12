@@ -43,6 +43,12 @@ export interface NoteAttachmentsProps {
   announcement: Message
   /** A viewer's page: the list only, with no "Attach files" and no "Remove". */
   readOnly?: boolean
+  /**
+   * Whether the group's plan lets a file be attached; left out, it does. `false` (its file or
+   * storage cap is 0) leaves out "Attach files", the drop area and the quota line, and the whole
+   * section while the note has no file.
+   */
+  canAttach?: boolean
   /** The note is not created yet: a waiting file reads "Uploads when you create the note". */
   creating?: boolean
   /** Files chosen or dropped, refused ones included: the caller checks and words each. */
@@ -117,6 +123,7 @@ export function quotaLine(
  */
 export function NoteAttachments(props: NoteAttachmentsProps): JSX.Element | null {
   const { items, usage, readOnly } = props
+  const adding = !readOnly && props.canAttach !== false
   const t = useAppText()
   const [asking, setAsking] = useState<AttachmentItem | null>(null)
   const [removingId, setRemovingId] = useState<string | null>(null)
@@ -146,10 +153,10 @@ export function NoteAttachments(props: NoteAttachmentsProps): JSX.Element | null
     () => section.current?.querySelector<HTMLElement>(`#${ATTACH_BUTTON_ID}`),
   )
 
-  if (readOnly && items.length === 0) return null
+  if (!adding && items.length === 0) return null
   const perNote = usage?.maxPerRecord ?? DEFAULT_PER_NOTE
   const placed = items.filter((item) => item.status !== "failed").length
-  const quota = usage && !readOnly ? quotaLine(props.groupName, usage, t.language) : null
+  const quota = usage && adding ? quotaLine(props.groupName, usage, t.language) : null
   const attachButton = () => section.current?.querySelector<HTMLElement>(`#${ATTACH_BUTTON_ID}`)
 
   const download = async (item: AttachmentItem) => {
@@ -163,7 +170,7 @@ export function NoteAttachments(props: NoteAttachmentsProps): JSX.Element | null
     setProblem(sentence ?? null)
     if (sentence) setRemovingId(null)
   }
-  const dropHandlers = readOnly ? {} : {
+  const dropHandlers = !adding ? {} : {
     onDragOver: (event: JSX.TargetedDragEvent<HTMLElement>) => {
       if (!event.dataTransfer?.types.includes("Files")) return
       event.preventDefault()
@@ -195,7 +202,7 @@ export function NoteAttachments(props: NoteAttachmentsProps): JSX.Element | null
             {t.t(`NoteAttachments.count`, { count: placed, max: perNote })}
           </span>
         </h2>
-        {!readOnly && (
+        {adding && (
           <FileInput
             id={ATTACH_BUTTON_ID}
             appearance="button"
@@ -207,7 +214,7 @@ export function NoteAttachments(props: NoteAttachmentsProps): JSX.Element | null
           />
         )}
       </div>
-      {items.length === 0 && !readOnly
+      {items.length === 0 && adding
         ? (
           <div
             class={`rounded-lg border-2 border-dashed px-6 py-8 text-center ${

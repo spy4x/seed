@@ -7,6 +7,7 @@ import { selectionStore } from "../state/selection.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { demoMode } from "../state/demo.ts"
 import { notesOn } from "../modules.ts"
+import { type PlanRefusalSources, usePlanRefusals } from "./plan-refusals.ts"
 
 /**
  * The first-steps card under the page header of the page a new account lands on: the notes list,
@@ -17,9 +18,19 @@ import { notesOn } from "../modules.ts"
  *
  * In the public demo (docs/demo.md) the invitation step starts done: every account owns a sample
  * group whose members are already in it, so "Invite someone" would read as a task left undone.
+ *
+ * A step the selected group's plan refuses outright is left out (`usePlanRefusals`): the note step
+ * at a note cap of 0, where the group gets no welcome note, and the invitation at a member cap of 1.
  */
-export function OnboardingView({ store = onboardingStore }: { store?: typeof onboardingStore }) {
+export function OnboardingView(
+  { store = onboardingStore, planSources }: {
+    store?: typeof onboardingStore
+    /** Where the selected group's plan is read, whose refusals leave steps out; tests replace it. */
+    planSources?: PlanRefusalSources
+  },
+) {
   const [, navigate] = useLocation()
+  const refused = usePlanRefusals(selectionStore.groupId.value, planSources)
   useEffect(() => {
     // Without an answer there is no card; the next visit to the page asks again.
     void store.open().catch(() => {})
@@ -36,6 +47,7 @@ export function OnboardingView({ store = onboardingStore }: { store?: typeof onb
       navigate={navigate}
       guest={isGuestSession()}
       notes={notesOn()}
+      refused={refused}
       onDismiss={() => {
         // The card hides at once, before the server answers, so focus moves now.
         void store.dismiss()
