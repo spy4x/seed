@@ -1,12 +1,12 @@
 {
   "tasks": {
-    "build": "deno run -A --node-modules-dir=auto npm:vite@7.3.6 build .",
+    "build": "deno run -A --node-modules-dir=auto npm:vite@7.3.8 build .",
     "check": "deno check src/main.tsx src/sw.ts vite.config.ts",
-    "dev": "deno run -A --node-modules-dir=auto npm:vite@7.3.6 ."
+    "dev": "deno run -A --node-modules-dir=auto npm:vite@7.3.8 ."
   },
   "imports": {
     // A browser DOM for the error boundary's test: the version libs/ui already uses.
-    "happy-dom": "npm:happy-dom@20.14.5",
+    "happy-dom": "npm:happy-dom@21.0.4",
     // An IndexedDB for the unit tests of the device copies (Deno has none): the version ts-libs
     // tests `createDataCache` with.
     "fake-indexeddb": "npm:fake-indexeddb@6.2.5",
@@ -17,10 +17,10 @@
     "@preact/preset-vite": "npm:@preact/preset-vite@2.10.2",
     // Server-renders a view in its test: the version libs/ui already uses.
     "preact-render-to-string": "npm:preact-render-to-string@6.7.0",
-    "@tailwindcss/vite": "npm:@tailwindcss/vite@4.1.12",
-    "tailwindcss": "npm:tailwindcss@4.1.12",
-    "tailwindcss/": "npm:/tailwindcss@4.1.12/",
-    "tailwindcss/plugin": "npm:/tailwindcss@4.1.12/plugin.js",
-    "vite": "npm:vite@7.3.6"
+    "@tailwindcss/vite": "npm:@tailwindcss/vite@4.1.18",
+    "tailwindcss": "npm:tailwindcss@4.1.18",
+    "tailwindcss/": "npm:/tailwindcss@4.1.18/",
+    "tailwindcss/plugin": "npm:/tailwindcss@4.1.18/plugin.js",
+    "vite": "npm:vite@7.3.8"
   }
 }

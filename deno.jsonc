@@ -41,7 +41,7 @@
     "./libs/ui"
   ],
   "nodeModulesDir": "auto",
-  "allowScripts": ["npm:@tailwindcss/oxide@4.1.12"],
+  "allowScripts": ["npm:@tailwindcss/oxide@4.1.18"],
   // `@deno/loader` 0.5.0, which the Vite dev servers resolve through, ignores the globs and matches
   // only exact names, so every @spy4x package in deno.lock is listed too.
   // tests/dependency-age.test.ts fails when one is missing.
@@ -377,6 +377,15 @@
       "command": "deno lint",
       "description": "Lints"
     },
+    // CI's `audit` step runs the same command, without `deno task`, which would first install
+    // every npm package into node_modules. It accepts no advisory: `deno audit --ignore` matches
+    // only CVE ids the npm registry does not send, so it ignores nothing
+    // (https://github.com/denoland/deno/issues/36338). Until it works, an advisory is fixed, not
+    // accepted.
+    "audit": {
+      "command": "deno audit",
+      "description": "Lists known vulnerabilities in the locked npm packages; fails on any"
+    },
     "ts:check": {
       "command": "deno run --allow-read --allow-run=deno infra/scripts/type-check.ts",
       "description": "Type check; prints only errors"
@@ -584,7 +593,12 @@
     "postgres": "npm:postgres@3.4.7",
 
     // server/jobs: the person's data export is a ZIP (#229); no shared library writes one.
-    "fflate": "npm:fflate@0.8.2"
+    "fflate": "npm:fflate@0.8.3",
+
+    // Nothing imports it: postcss and @tailwindcss/node ask for `^1.2.1`, and the lock keeps
+    // 1.2.1 (GHSA-68fv-2mgg-jv7q) until a direct pin makes Deno resolve both to this version.
+    // Drop it once neither of them resolves to a version below 1.2.2 without it.
+    "source-map-js": "npm:source-map-js@1.2.2"
     // #endregion Dependencies
   },
   "exclude": [
