@@ -12,8 +12,11 @@ import { act } from "preact/test-utils"
 import type { CallPort } from "@spy4x/realtime/calls"
 import { createTranslator, type Translator } from "@spy4x/platform/universal/i18n"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
+import system from "@spy4x/preact-system/i18n/en"
+import systemDe from "@spy4x/preact-system/i18n/de"
 import app from "@i18n/app/en.ts"
 import appAr from "@i18n/app/ar.ts"
+import appDe from "@i18n/app/de.ts"
 import appRu from "@i18n/app/ru.ts"
 import { conflictsToReview, OfflineStatus } from "./OfflineStatus.tsx"
 import { startOffline, stopOffline } from "./index.ts"
@@ -353,6 +356,25 @@ describe("OfflineStatus", () => {
     const theirs = root!.querySelector("[data-e2e=conflict-theirs]")
     expect(theirs?.textContent).toBe("Theirs (Blue)")
     expect(theirs?.classList.contains("text-muted")).toBe(false)
+  })
+
+  it("shows both choices in the page's language", async () => {
+    const DE = createTranslator({
+      language: `de`,
+      catalogs: [
+        { source: system, translation: systemDe },
+        { source: app, translation: appDe },
+      ],
+    })
+    const storage = createMemoryStorage()
+    await storage.of(7).tagsQueue.putEntry({
+      ...TAG_CONFLICT,
+      conflict: { reason: "version", message: `TagSync.version`, server: SERVER_TAG },
+    })
+
+    await mountStrip(storage, DE)
+
+    expect(choices()).toEqual(["Meine behalten", "Server-Version nehmen"])
   })
 
   it("draws Copy my text with the look and size of the chooser's button, 44 px tall on a phone", async () => {
