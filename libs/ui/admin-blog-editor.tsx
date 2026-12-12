@@ -62,6 +62,7 @@ import { type Navigate, ScreenForm } from "./progressive.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAdminText } from "./i18n.ts"
+import { AdminBlogImage, type AdminBlogImageProps } from "./admin-blog-image.tsx"
 
 // #region Pure helpers
 
@@ -392,6 +393,8 @@ export interface AdminBlogEditorScreenProps {
   /** The time a schedule must lie after. */
   now: Date
   navigate?: Navigate
+  /** "Insert image" beside the body; left out where the operator may not upload (the demo). */
+  image?: Omit<AdminBlogImageProps, `textarea`>
 }
 
 /**
@@ -752,35 +755,42 @@ function Editor(props: AdminBlogEditorScreenProps): JSX.Element {
                       id: `write`,
                       label: t.t(`AdminBlogEditor.write`),
                       content: (
-                        <Field
-                          id={blogFieldId(`bodyMd`)}
-                          label={<span class="sr-only">{t.t(`AdminBlogEditor.bodyLabel`)}</span>}
-                          hint={props.figureExample
-                            ? (
-                              <Rich
-                                parts={t.parts(`AdminBlogEditor.bodyHintFigures`, {
-                                  example: props.figureExample,
-                                })}
-                                tags={{
-                                  code: (text) => (
-                                    <code class="font-mono" translate={false}>{text}</code>
-                                  ),
-                                }}
-                              />
-                            )
-                            : t.t(`AdminBlogEditor.bodyHint`)}
-                          error={message(`bodyMd`)}
-                        >
-                          <Textarea
-                            data-e2e="admin-blog-body"
-                            class="min-h-80 font-mono text-sm field-sizing-content"
-                            rows={16}
-                            maxLength={BLOG_BODY_MAX_LENGTH}
-                            value={value.bodyMd}
-                            onInput={(e) => edit({ bodyMd: e.currentTarget.value })}
-                            onKeyDown={jump}
-                          />
-                        </Field>
+                        <Stack gap="sm">
+                          {props.image && (
+                            <div class="flex justify-end">
+                              <AdminBlogImage {...props.image} textarea={body} />
+                            </div>
+                          )}
+                          <Field
+                            id={blogFieldId(`bodyMd`)}
+                            label={<span class="sr-only">{t.t(`AdminBlogEditor.bodyLabel`)}</span>}
+                            hint={props.figureExample
+                              ? (
+                                <Rich
+                                  parts={t.parts(`AdminBlogEditor.bodyHintFigures`, {
+                                    example: props.figureExample,
+                                  })}
+                                  tags={{
+                                    code: (text) => (
+                                      <code class="font-mono" translate={false}>{text}</code>
+                                    ),
+                                  }}
+                                />
+                              )
+                              : t.t(`AdminBlogEditor.bodyHint`)}
+                            error={message(`bodyMd`)}
+                          >
+                            <Textarea
+                              data-e2e="admin-blog-body"
+                              class="min-h-80 font-mono text-sm field-sizing-content"
+                              rows={16}
+                              maxLength={BLOG_BODY_MAX_LENGTH}
+                              value={value.bodyMd}
+                              onInput={(e) => edit({ bodyMd: e.currentTarget.value })}
+                              onKeyDown={jump}
+                            />
+                          </Field>
+                        </Stack>
                       ),
                     },
                     {

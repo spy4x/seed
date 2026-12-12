@@ -107,9 +107,11 @@ so a refusal, a 404 and a 500 carry them too. A WebSocket upgrade passes through
 | `base-uri`                                              | `'self'`              | Always.                                                  |
 | `frame-ancestors`                                       | `'none'`              | Always.                                                  |
 
-A post's cover and the images in its body are `https:` addresses wherever the operator keeps them
-([Blog](blog.md)). Only operators write posts, and an image runs no code. Every other page, the
-blog's index included, keeps `img-src 'self' data:`.
+A post's cover is an `https:` address wherever the operator keeps it, and a body may link images
+elsewhere too ([Blog](blog.md)). Only operators write posts, and an image runs no code. Every other
+page, the blog's index included, keeps `img-src 'self' data:`. An image uploaded from the editor is
+served by the website itself, at `/blog/images/<id>/<file>`, so `'self'` covers it on every page
+([Images in a post](blog.md#images-in-a-post)).
 
 No page has an inline script: the script that wakes a page's islands is a file from the site's own
 origin, so `'self'` covers it. The pricing page's form posts to the MPA, which redirects to the

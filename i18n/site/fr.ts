@@ -673,7 +673,7 @@ export default {
   "FeatureWebsite.fact3":
     "Une newsletter à double confirmation, désabonnement en un clic et e-mails dans la langue du lecteur",
   "FeatureWebsite.fact4":
-    "Un blog rédigé dans le panneau d’administration, avec des articles dans chaque langue et leurs traductions, des thèmes, des figures interactives à essayer, un flux RSS, des données structurées d’article, des anciens liens qui redirigent quand l’URL d’un article change, des couvertures dans les listes, une copie facultative sur Dev.to qui désigne l’article comme original, la publication automatique sur Telegram, Mastodon, Bluesky, Hashnode et LinkedIn, et un signal IndexNow, désactivé tant que vous n’avez pas défini sa clé, qui prévient aussitôt Bing et d’autres moteurs de recherche d’un article nouveau ou modifié",
+    "Un blog rédigé dans le panneau d’administration, avec des articles dans chaque langue et leurs traductions, des thèmes, des figures interactives à essayer, un flux RSS, des données structurées d’article, des anciens liens qui redirigent quand l’URL d’un article change, des couvertures dans les listes, des images envoyées depuis l’éditeur, une copie facultative sur Dev.to qui désigne l’article comme original, la publication automatique sur Telegram, Mastodon, Bluesky, Hashnode et LinkedIn, et un signal IndexNow, désactivé tant que vous n’avez pas défini sa clé, qui prévient aussitôt Bing et d’autres moteurs de recherche d’un article nouveau ou modifié",
   "FeatureWebsite.fact5":
     "Des liens de contact définis dans le panneau d’administration, affichés dans le pied de page et les données structurées",
   "FeatureWebsite.fact6":

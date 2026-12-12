@@ -16,6 +16,8 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/server/blog/blog-share-results-job.ts` | The hourly `blog.share-results` job, which reads each posted copy's numbers ([below](#sharing-results)). |
 | `libs/server/blog/social-texts.ts`         | The LinkedIn, Telegram and X texts of a post, printed by `deno task blog:social` ([below](#channel-texts)). |
 | `apps/mpa/blog-covers.ts`, `apps/mpa/screenshots/blog-og.ts` | Covers as the pages draw them, and the link-preview cards of Seed's own posts ([below](#covers-and-link-previews)). |
+| `libs/domain/blog/images.ts`, `libs/server/blog/blog-images.ts`, `apps/api/routes/admin/blog-images.ts` | Images in a post: their types and addresses, storing and reading them, and the admin's upload and preview routes ([below](#images-in-a-post)). |
+| `libs/ui/admin-blog-image.tsx`, `apps/mpa/routes/blog/images/` | The editor's "Insert image" dialog, and the website's address of each image. |
 | `libs/server/blog/blog-indexnow-job.ts`    | The `blog.indexnow` job, which tells search engines about a post ([below](#indexnow)). |
 | `libs/server/blog/render.ts`               | Markdown to safe HTML and the reading time. The only place a body is rendered.        |
 | `libs/domain/blog/figures.ts`              | The check of a figure tag against the figures that exist, and the figures' ids.       |
@@ -322,6 +324,32 @@ the title. Nothing is posted for you. The links point at the website's host in `
 `https`: `MPA_DOMAIN=www.example.com deno task blog:social <slug>`. Without it, or with a scheme in
 it, the task stops with an error instead.
 
+## Images in a post
+
+On the editor's Write tab, "Insert image" beside the body opens a dialog: a JPEG, PNG, WebP or HEIC
+file up to 20 MB, and a required description that becomes the image's alt text. The dialog refuses
+another type or a larger file in words before anything is sent. Submit uploads the image and puts
+`![description](/blog/images/<id>/widest.webp)` in a paragraph of its own: over the selection, at
+the cursor, or at the end when the body never had focus. The dialog then closes and the cursor
+stands just after the image. The public demo's admin does not see the control.
+
+- **Upload.** The app makes the image's id (a UUID v7) and sends the raw bytes to
+  `POST /api/admin/blog/images?id=<id>` with the type as `content-type`. The API checks that the
+  bytes are that type, stores the original, queues it for processing and writes an audit row
+  (`blog.image_uploaded`). A retry with the same id answers the same and stores nothing. With file
+  storage off it answers 409 `FILES_OFF`.
+- **Processing.** The image becomes an `images` row and goes through the photo jobs
+  ([Process photos](file-uploads.md#process-photos)): AVIF and WebP widths with no EXIF or location,
+  then the original is deleted. No address ever serves the original.
+- **Public address.** The website serves `/blog/images/<id>/<file>`: `widest.webp`, the widest
+  width made so far, or one width such as `960.avif`. It works from the first width on and is cached
+  for a minute until every width exists, then for a day. An image is public by its address, even
+  while only a draft names it. The RSS feed and the Dev.to cross-post make the address absolute.
+- **Preview.** The admin's host does not serve the website's paths, so the Preview tab points each
+  `/blog/images/` address at `GET /api/admin/blog/images/<id>`.
+- **Errors.** The API's codes are the photo codes: `PHOTO_TYPE` (415), `PHOTO_TOO_LARGE` (413),
+  `PHOTO_CONTENT` (400, the bytes are not the type) and `PHOTO_NOT_FOUND` (404).
+
 ## Covers and link previews
 
 A post's cover shows at the top of the post, at its real size, and beside it in the blog's list
@@ -330,7 +358,8 @@ and in "Read next": the first row of `/blog` loads at once, the others lazily.
 - **Seed's own posts** keep their covers as WebP files in `libs/server/blog/seed-posts/covers/`
   (`<slug>.webp` at 1600 px and `<slug>-640.webp`), served at `/blog/covers/<file>`; a translation
   shares its original's. How to make one: that folder's `README.md`.
-- **A post written in the admin** names an `https://` picture as its cover.
+- **A post written in the admin** names an `https://` picture as its cover. An image uploaded from
+  the editor goes in the body, not the cover ([above](#images-in-a-post)).
 - **The link preview.** Each of Seed's own posts has a card, 1200×630: "Seed blog", the title and
   the reading time on the left, the cover on the right (mirrored in Arabic), one per language. A
   title is never cut: it shrinks, or the post's shorter `seoTitle` takes its place, and a title

@@ -23,10 +23,11 @@ import { securityHeaderList, withSecurityHeaders } from "@spy4x/server/http/secu
  * MPA therefore allows the SPA's origin there, and the demo's origin when `DEMO_ORIGIN` sets one. With analytics on, the Umami origin is allowed in
  * `script-src` (its tracker) and `connect-src` (the events it sends), and nowhere else.
  *
- * With `postImages`, `img-src` also allows any `https:` image: a blog post's cover and the images
- * in its body are `https:` addresses wherever the operator keeps them. Only operators write posts,
- * and an image runs no code. Only the blog's post pages get it ({@link isPostPage}); every other
- * page keeps `img-src 'self' data:`.
+ * With `postImages`, `img-src` also allows any `https:` image: a blog post's cover is an `https:`
+ * address wherever the operator keeps it, and its body may link images elsewhere too. An image
+ * uploaded from the editor is served by the site itself (`/blog/images/`), which `'self'` already
+ * allows. Only operators write posts, and an image runs no code. Only the blog's post pages get
+ * it ({@link isPostPage}); every other page keeps `img-src 'self' data:`.
  */
 function securityHeaderSet(
   config: MpaConfig,

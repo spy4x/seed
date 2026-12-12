@@ -26,6 +26,8 @@ const REFUSED: readonly string[] = [
   // Blog upload tokens: a token would let a script put a video on the real website.
   `/blog/upload-tokens`,
   `/blog/upload-tokens/${ID}`,
+  // An image for a post: it would be served from the real website.
+  `/blog/images`,
   // The contact links (the real website's footer).
   `/contact-links`,
   `/contact-links/order`,

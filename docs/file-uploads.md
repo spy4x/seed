@@ -126,7 +126,8 @@ On Deno, compose lets it run only `vips` and `vipsheader`, write only to `/tmp/i
 `/tmp/images` and `libs/server/blog/seed-posts`. On Node or Bun it has no such limits
 ([apps.md](apps.md#runtime)).
 
-The catalog's photos are processed this way too ([catalog.md](catalog.md)). Attachments are not:
+The catalog's photos are processed this way too ([catalog.md](catalog.md)), and so are the images
+a blog post's body shows ([blog.md](blog.md#images-in-a-post)). Attachments are not:
 they are kept and downloaded as uploaded.
 
 ## Next

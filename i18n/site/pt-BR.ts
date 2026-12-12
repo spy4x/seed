@@ -660,7 +660,7 @@ export default {
   "FeatureWebsite.fact3":
     "Uma newsletter com confirmação por e-mail, cancelamento com um clique e e-mails no idioma de quem lê",
   "FeatureWebsite.fact4":
-    "Um blog escrito no painel de administração, com posts em cada idioma e suas traduções, tópicos, figuras interativas que o leitor pode testar, feed RSS, dados estruturados de artigo, links antigos que redirecionam quando a URL de um post muda, capas nas listas, uma cópia opcional no Dev.to que aponta o post como original, publicação automática no Telegram, Mastodon, Bluesky, Hashnode e LinkedIn e um aviso ao IndexNow, desligado até você definir a chave, para que o Bing e outros buscadores saibam na hora de um post novo ou alterado",
+    "Um blog escrito no painel de administração, com posts em cada idioma e suas traduções, tópicos, figuras interativas que o leitor pode testar, feed RSS, dados estruturados de artigo, links antigos que redirecionam quando a URL de um post muda, capas nas listas, imagens enviadas pelo editor, uma cópia opcional no Dev.to que aponta o post como original, publicação automática no Telegram, Mastodon, Bluesky, Hashnode e LinkedIn e um aviso ao IndexNow, desligado até você definir a chave, para que o Bing e outros buscadores saibam na hora de um post novo ou alterado",
   "FeatureWebsite.fact5":
     "Links de contato definidos no painel de administração, exibidos no rodapé e nos dados estruturados",
   "FeatureWebsite.fact6":

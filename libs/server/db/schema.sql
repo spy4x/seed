@@ -1757,3 +1757,13 @@ CREATE TABLE billing_gifts (
 
 -- At most one gift per group that is not ended.
 CREATE UNIQUE INDEX idx_billing_gifts_open ON billing_gifts (group_id) WHERE ended_at IS NULL;
+
+-- #418: an image an operator uploads from the blog editor, tied to no post: a body names it by
+-- address (`/blog/images/<id>/<file>`). Its id is its `images` row's. `created_by` has no foreign
+-- key, so the image outlives the operator and the demo's nightly wipe. See migration
+-- 2026_12_28_0001_blog_images.sql.
+CREATE TABLE blog_images (
+    id UUID PRIMARY KEY REFERENCES images (id) ON DELETE CASCADE,
+    created_by INT4 NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+);

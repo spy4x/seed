@@ -41,6 +41,7 @@ import {
   type SharingGaps,
 } from "@server/blog/postgres-sharing-repository.ts"
 import { createWebsiteStats } from "../../services/website-stats.ts"
+import { createAdminBlogImageRoutes, createAdminBlogImages } from "./blog-images.ts"
 import { createAdminSharingRoutes } from "./blog-sharing.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import type { APIContext } from "../../_types.ts"
@@ -361,7 +362,7 @@ export function blogNewsletterEnabled(setup: SubscribersSetup | null): boolean {
  */
 export const blogAdminModule: AdminApiModule = {
   id: `blog`,
-  routes: ({ sql, subscribers, limit, now, siteUrl, websiteStats, linkedinExpiresAt }) => {
+  routes: ({ sql, subscribers, limit, now, siteUrl, websiteStats, linkedinExpiresAt, files }) => {
     const sharing = new PostgresSharingRepository(sql)
     const stats = createWebsiteStats({
       setup: websiteStats.setup,
@@ -385,6 +386,6 @@ export const blogAdminModule: AdminApiModule = {
         pathVisits: (path, since) => stats.pathVisits(path, since),
         linkedinExpiresAt: linkedinExpiresAt ?? null,
       }),
-    )
+    ).route(`/`, createAdminBlogImageRoutes({ limit, images: createAdminBlogImages(sql, files) }))
   },
 }

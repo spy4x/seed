@@ -4,6 +4,7 @@ import postgres from "postgres"
 import { UserRole } from "@domain/identity"
 import { DEV_ADMIN_EMAIL } from "@server/auth/demo-accounts.ts"
 import { OUTBOX_CLEANUP_JOB } from "@server/jobs/jobs.ts"
+import { IMAGE_WIDTHS_JOB } from "@server/files/images.ts"
 import { createListCrypto } from "@server/subscribers/subscribers.ts"
 import { createPostgresSubscriberStore } from "@spy4x/server/subscribers/postgres"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
@@ -93,6 +94,8 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
       VALUES (${`pictures/${picture}/480.webp`}, ${picture}, 'image/webp', 480, 480)
     `
     keys.push({ objectKey: `pictures/${picture}/480.webp` })
+    // An image a post's body shows (#418) stays, with its width, and nothing of it is queued.
+    const blogImage = await insertBlogImage(sql)
 
     const wiped = await wipeDatabase(sql)
     const queued = await sql<{ objectKey: string }[]>`SELECT object_key FROM file_deletions`
@@ -137,12 +140,26 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
         (SELECT COUNT(*)::int FROM blog_share_results) AS results
     `
     expect(shared).toEqual({ channels: SAMPLE_CHANNELS.length, shares: 2, results: 1 })
+    const images = await sql<{ id: string }[]>`SELECT id FROM images`
+    expect(images.map((row) => row.id)).toEqual([blogImage])
 
     await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)
     const [{ after }] = await sql<{ after: number }[]>`SELECT min(id) AS after FROM users`
     expect(after).toBeGreaterThan(before)
   })
 })
+
+/** A blog image the worker made only its first width of, as an upload leaves it; answers its id. */
+async function insertBlogImage(sql: postgres.Sql): Promise<string> {
+  const id = uuidV7()
+  await sql`INSERT INTO images (id, object_key) VALUES (${id}, ${`blog/${id}`})`
+  await sql`
+    INSERT INTO image_variants (object_key, image_id, content_type, width, height)
+    VALUES (${`blog/${id}/480.webp`}, ${id}, 'image/webp', 480, 320)
+  `
+  await sql`INSERT INTO blog_images (id, created_by) VALUES (${id}, 1)`
+  return id
+}
 
 /** Subscribes `email` to the newsletter as the website's confirm link does, and unsubscribes it. */
 async function websiteReader(sql: postgres.Sql, email: string, { leaves = false } = {}) {
@@ -223,5 +240,19 @@ Deno.test("the reset wipes, seeds again and schedules the nightly cleanup", asyn
     expect(await count(sql)).toEqual(first)
     const cleanup = await sql`SELECT 1 FROM outbox_events WHERE event_kind = ${OUTBOX_CLEANUP_JOB}`
     expect(cleanup.length).toBe(1)
+  })
+})
+
+Deno.test("the reset gives a blog image the worker had not finished its widths job back, once", async () => {
+  await withSchema(async (sql) => {
+    const id = await insertBlogImage(sql)
+    await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)
+    await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)
+
+    const jobs = await sql<{ kind: string }[]>`
+      SELECT event_kind AS kind FROM outbox_events
+      WHERE aggregate_id = ${id} AND processed_at IS NULL
+    `
+    expect(jobs.map((job) => job.kind)).toEqual([IMAGE_WIDTHS_JOB])
   })
 })

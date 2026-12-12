@@ -535,6 +535,7 @@ describe("the website's routes", () => {
     const expected: Record<string, string> = {
       "/blog/some-post": `./routes/[[lang]]/blog/[slug].tsx`,
       "/docs/catalog": `./routes/[[lang]]/docs/[slug].tsx`,
+      [`/blog/images/${COVER_ID}/widest.webp`]: `./routes/blog/images/[id]/[file].ts`,
       "/features/admin": `./routes/features/admin.ts`,
       "/features/realtime": `./routes/[[lang]]/features/[slug].tsx`,
       "/de/pricing": `./routes/[[lang]]/pricing.tsx`,

@@ -31,6 +31,12 @@ const post: PublicBlogPost = {
   translations: [],
 }
 
+/** An image whose widths are all made, one with only its first, and one the reads do not know. */
+const FINISHED = `019a2f6c-0c00-7000-8000-00000000b001`
+const STARTED = `019a2f6c-0c00-7000-8000-00000000b002`
+const UNKNOWN = `019a2f6c-0c00-7000-8000-00000000b003`
+const WEBP = new TextEncoder().encode(`RIFF\u0000\u0000\u0000\u0000WEBPVP8 `)
+
 /** A rate-limit store in memory, fresh for each test. */
 function memoryStore(): RateLimitStore {
   const entries = new Map<string, unknown>()
@@ -64,6 +70,13 @@ function buildApp(limit?: Parameters<typeof createPublicBlogRoute>[1]) {
       Promise.resolve(slug === `old-hello` ? { language: `de`, slug: `hallo-welt` } : null)),
     topics: () => (calls.push([`topics`]), Promise.resolve([])),
     feed: () => (calls.push([`feed`]), Promise.resolve([])),
+    image: (id, file) => {
+      calls.push([`image`, id, file])
+      const final = file !== `widest.webp` || id === FINISHED
+      return Promise.resolve(
+        id === UNKNOWN ? null : { bytes: WEBP, contentType: `image/webp`, final },
+      )
+    },
   }
   return { app: createPublicBlogRoute(reads, limit), calls }
 }
@@ -117,6 +130,44 @@ describe(`public blog routes`, () => {
 
     expect(await long.json()).toEqual({ posts: [] })
     expect(calls).toEqual([[`list`, `Product`], [`list`, null]])
+  })
+
+  it(`serves an image's widest WebP for a minute while only its first width exists`, async () => {
+    const { app, calls } = buildApp()
+    const response = await app.request(`/images/${STARTED}/widest.webp`)
+
+    expect(response.status).toBe(200)
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(WEBP)
+    expect(response.headers.get(`content-type`)).toBe(`image/webp`)
+    expect(response.headers.get(`cache-control`)).toBe(`public, max-age=60`)
+    expect(response.headers.get(`content-security-policy`)).toBe(`sandbox; default-src 'none'`)
+    expect(response.headers.get(`x-content-type-options`)).toBe(`nosniff`)
+    expect(calls).toEqual([[`image`, STARTED, `widest.webp`]])
+  })
+
+  it(`caches an image for a day once every width is made, and an exact width always`, async () => {
+    const { app } = buildApp()
+    const widest = await app.request(`/images/${FINISHED}/widest.webp`)
+    const exact = await app.request(`/images/${STARTED}/480.avif`)
+
+    expect(widest.headers.get(`cache-control`)).toBe(`public, max-age=86400`)
+    expect(exact.headers.get(`cache-control`)).toBe(`public, max-age=86400`)
+  })
+
+  it(`answers 404 to an image the reads do not answer: unknown, refused or not processed`, async () => {
+    const { app } = buildApp()
+    const response = await app.request(`/images/${UNKNOWN}/widest.webp`)
+
+    expect(response.status).toBe(404)
+    expect((await apiError(response)).code).toBe(`not_found`)
+  })
+
+  it(`answers 404 to an image id that is no UUID, without reading the database`, async () => {
+    const { app, calls } = buildApp()
+    const response = await app.request(`/images/not-a-uuid/widest.webp`)
+
+    expect(response.status).toBe(404)
+    expect(calls).toEqual([])
   })
 
   it(`refuses a client past its read limit with 429 and Retry-After, and counts each IP apart`, async () => {

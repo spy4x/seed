@@ -93,6 +93,7 @@ const blog = createPublicBlogRoute({
   moved: () => Promise.resolve(null),
   topics: () => Promise.resolve([]),
   feed: () => Promise.resolve(posts),
+  image: () => Promise.resolve(null),
 })
 
 Deno.serve(
