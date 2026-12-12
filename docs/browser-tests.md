@@ -26,6 +26,16 @@ deno task e2e:local
 | Against the `dev` stack     | `deno task e2e`, at http://app.localhost         |
 | The report of the last run  | `deno task e2e:report`                           |
 
+The worker of this stack is given a file store that is not there, on purpose: the specs check what
+a person sees while a file is still being made. So an uploaded catalog photo or profile picture
+stays on "Preparing…", and a data export never turns ready. To see them finish, use the `dev` stack
+(`deno task dev`) with `files` in `COMPOSE_PROFILES`, as `infra/envs/.env.example` has it: its
+worker has Garage and `vips`. Upload a profile picture at http://app.localhost; for a catalog photo,
+add `admin` to `COMPOSE_PROFILES` and upload at http://admin.localhost. The jobs that
+make the copies are tested in `tests/integration/images.integration.test.ts` with `vips` faked,
+serving a finished picture in `tests/integration/profile-pictures.integration.test.ts`, and the
+store in `tests/files/garage.test.ts`.
+
 Any argument that is not a spec path goes to Playwright as it is. The header of
 [`infra/scripts/e2e-local.sh`](../infra/scripts/e2e-local.sh) lists the environment variables it
 reads, and the process cap to allow when you run it under one.
