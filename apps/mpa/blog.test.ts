@@ -279,6 +279,43 @@ describe("the blog index", () => {
     expect(canonical(body)).toBe(`${site}/blog`)
   })
 
+  it("renders the topics as the library's link chips, the current one in semibold", async () => {
+    const { get } = await blogSite(listing([NEWER, OLDER]))
+    const { body } = await get("/blog?topic=Product")
+
+    const nav = body.match(/<nav aria-label="Topics"[\s\S]*?<\/nav>/)?.[0] ?? ``
+    expect(nav).toMatch(
+      /<a href="\/blog\?topic=Product" aria-current="page" class="[^"]*font-semibold/,
+    )
+    expect(nav).toMatch(/<a href="\/blog\?topic=Engineering" aria-current="false"/)
+    expect(textOf(nav).trim()).toBe(`All topics Engineering Product`)
+  })
+
+  it("marks All topics as the current chip when no topic is chosen", async () => {
+    const { get } = await blogSite(listing([NEWER, OLDER]))
+    const { body } = await get("/blog")
+
+    expect(linkNamed(body, `All topics`)).toContain(`aria-current="page"`)
+    expect(linkNamed(body, `Product`)).toContain(`aria-current="false"`)
+  })
+
+  it("renders no topic row when no post has a topic", async () => {
+    const { get } = await blogSite(listing([{ ...NEWER, topic: null }]))
+    const { body } = await get("/blog")
+
+    expect(body).toContain(`href="/blog/cron-jobs"`)
+    expect(body).not.toContain(`aria-label="Topics"`)
+  })
+
+  it("shows a feed icon, hidden from screen readers, before the RSS link's text", async () => {
+    const { get } = await blogSite(listing([NEWER]))
+    const { body } = await get("/blog")
+
+    const rss = body.match(/<a [^>]*data-e2e="blog-rss"[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? ``
+    expect(rss).toMatch(/^<svg[^>]*aria-hidden="true"/)
+    expect(textOf(rss).trim()).toBe(`RSS feed`)
+  })
+
   it("says a topic has no posts yet, links back to all posts and keeps out of search", async () => {
     const { get } = await blogSite(listing([NEWER]))
     const { status, body } = await get("/blog?topic=Nothing")

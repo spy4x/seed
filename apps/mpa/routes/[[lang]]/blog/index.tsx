@@ -1,7 +1,7 @@
 import type { JSX } from "preact"
 import type { PublicBlogPostSummary } from "@domain/blog"
-import { IconCheck } from "@spy4x/preact-icons"
-import { badgeClasses } from "@spy4x/preact-ui/badge"
+import { IconFeed } from "@spy4x/preact-icons"
+import { LinkChips } from "@spy4x/preact-ui/link-chips"
 import { PostList } from "@spy4x/preact-ui/post-list"
 import { breadcrumbListJsonLd } from "@spy4x/platform/universal/seo"
 import { BLOG_PATH, blogId, listPosts, postAddress, RSS_PATH } from "../../../blog.ts"
@@ -36,8 +36,9 @@ function topicHref(href: (path: string) => string, topic: string | null): string
 
 /**
  * The blog's index of the address's language: every live post written in it, newest first, with
- * the topics as plain links (`?topic=`), so it works without JavaScript. With no live post it says so, keeps out of search results and offers
- * the newsletter; a topic without posts links back to all posts.
+ * the topics as link chips (`?topic=`), so it works without JavaScript, and a link to the RSS
+ * feed. With no live post it says so, keeps out of search results and offers the newsletter; a
+ * topic without posts links back to all posts.
  */
 export const handler = define.handlers({
   async GET(ctx) {
@@ -47,6 +48,7 @@ export const handler = define.handlers({
     const topic = ctx.url.searchParams.get(`topic`)?.trim() || null
     const posts = topic === null ? all : all.filter((post) => post.topic === topic)
     const origin = ctx.state.webAppOrigin
+    const topics = topicsOf(all)
     const empty = all.length === 0
     const offerNewsletter = empty && ctx.state.newsletter
     const t = siteTranslator(language)
@@ -94,9 +96,10 @@ export const handler = define.handlers({
                 <a
                   href={RSS_PATH}
                   aria-label={t.t(`Blog.rssLabel`)}
-                  class="inline-flex min-h-11 items-center rounded-control font-medium text-primary hover:underline"
+                  class="inline-flex min-h-11 items-center gap-2 rounded-control font-medium text-primary hover:underline"
                   data-e2e="blog-rss"
                 >
+                  <IconFeed class="size-4" aria-hidden="true" />
                   {t.t(`Blog.rss`)}
                 </a>
               )}
@@ -105,7 +108,16 @@ export const handler = define.handlers({
           </header>
           {empty ? <NoPosts newsletter={offerNewsletter} /> : (
             <>
-              <TopicLinks topics={topicsOf(all)} current={topic} />
+              {topics.length > 0 && (
+                <LinkChips
+                  ariaLabel={t.t(`Blog.topics`)}
+                  options={[null, ...topics].map((option) => ({
+                    href: topicHref(href, option),
+                    label: option ?? t.t(`Blog.allTopics`),
+                    current: option === topic,
+                  }))}
+                />
+              )}
               {posts.length === 0
                 ? (
                   <div class="flex flex-col items-start gap-2" data-e2e="blog-topic-empty">
@@ -136,47 +148,6 @@ export const handler = define.handlers({
     )
   },
 })
-
-/** The topics as links, the current one marked: "All topics" first. Nothing without topics. */
-function TopicLinks(
-  { topics, current }: { topics: readonly string[]; current: string | null },
-): JSX.Element | null {
-  const { t, href } = useSite()
-  if (topics.length === 0) return null
-  const options = [
-    { label: t.t(`Blog.allTopics`), topic: null },
-    ...topics.map((t) => ({ label: t, topic: t })),
-  ]
-  return (
-    <nav aria-label={t.t(`Blog.topics`)} data-e2e="blog-topics">
-      <ul class="flex flex-wrap gap-2">
-        {options.map(({ label, topic }) => {
-          const here = topic === current
-          return (
-            <li key={label}>
-              <a
-                href={topicHref(href, topic)}
-                // The renderer marks every link to the current path as the page; only the chosen
-                // topic is.
-                aria-current={here ? "page" : "false"}
-                class={badgeClasses(
-                  here ? "primary" : "neutral",
-                  here ? "filled" : "outline",
-                  `normal-case gap-1 min-h-11 sm:min-h-8 px-3 focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus focus-visible:outline-hidden ${
-                    here ? "" : "bg-surface text-foreground border-subtle hover:bg-hover"
-                  }`,
-                )}
-              >
-                {here && <IconCheck class="size-3.5" aria-hidden="true" />}
-                {label}
-              </a>
-            </li>
-          )
-        })}
-      </ul>
-    </nav>
-  )
-}
 
 /** The blog before its first post: what is coming, and the newsletter while it is on. */
 function NoPosts({ newsletter }: { newsletter: boolean }): JSX.Element {
