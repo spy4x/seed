@@ -37,9 +37,10 @@ way.
 - **Colours and sizes** belong to one item, in its order. Sizes go smallest first.
 - **Sold out** is stored per colour and size combination. An item without colours or sizes uses
   `null` for the missing side. Lists show the stock as `in-stock`, `some-sold-out` or `sold-out`.
-- **Photos** go through the file store's image pipeline ([Process photos](file-uploads.md#process-photos)). The worker makes
-  AVIF and WebP widths, and the admin shows them about a second after the upload. The first photo
-  is the cover. A photo may name the colour it shows.
+- **Photos** go through the file store's image pipeline
+  ([Process photos](file-uploads.md#process-photos)). The worker makes AVIF and WebP widths, and
+  the admin shows them within a few seconds of the upload. The first photo is the cover. A photo
+  may name the colour it shows.
 
 Deleting a photo or its item deletes the stored files too.
 
