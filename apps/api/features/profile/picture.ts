@@ -5,6 +5,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { expectNoPayload } from "@spy4x/realtime"
 import {
   type Actor,
+  AuthAuditEventType,
   parsePictureRequest,
   PICTURE_AUDIT,
   PICTURE_MAX_BYTES,
@@ -25,6 +26,7 @@ import type { StoredPicture } from "@server/auth/profile-pictures.ts"
 import { FileRefusal, fileRule, type FileStore } from "@server/files/files.ts"
 import type { LedgerUpload, UploadRefusal } from "@server/files/upload-ledger.ts"
 import { UserProfileUpdatedEvent } from "../../cqrs/events.ts"
+import type { AppDbBase } from "../../services/db-base.ts"
 
 /** The `users` rows and signed uploads the picture handlers write (`AppDbBase.pictures`). */
 export interface PictureStore {
@@ -60,6 +62,46 @@ export const PICTURE_AUDIT_IDENTIFIER = PICTURE_AUDIT.changed
 /** The audit row's `identifier` for the person's own change of picture: a new one, or none. */
 export function pictureAuditIdentifier(picture: StoredPicture | null): string {
   return picture === null ? PICTURE_AUDIT.removed : PICTURE_AUDIT.changed
+}
+
+/** The transaction slice {@link createPictureStore} needs: `AppDbBase` inside `begin()`. */
+export interface PictureStoreTransaction {
+  pictures: Pick<AppDbBase[`pictures`], `set`>
+  authAudit: Pick<AppDbBase[`authAudit`], `insert`>
+}
+
+/** The database slice {@link createPictureStore} needs: `AppDbBase` in production and tests. */
+export interface PictureStoreDatabase {
+  pictures: Pick<AppDbBase[`pictures`], `reserve` | `claim` | `release` | `forgetDeletion`>
+  begin<T>(work: (tx: PictureStoreTransaction) => Promise<T>): Promise<T>
+}
+
+/**
+ * The picture store over `db`: sets or clears the person's picture and writes their `auth_audits`
+ * row in one transaction. Removing a picture when the person has none writes no audit row.
+ */
+export function createPictureStore(db: PictureStoreDatabase): PictureStore {
+  return {
+    reserve: (upload, budget) => db.pictures.reserve(upload, budget),
+    claim: (id, userId) => db.pictures.claim(id, userId),
+    release: (id, userId) => db.pictures.release(id, userId),
+    forgetDeletion: (objectKey) => db.pictures.forgetDeletion(objectKey),
+    set: (userId, picture, request) =>
+      db.begin(async (tx) => {
+        const result = await tx.pictures.set(userId, picture)
+        if (!result) return null
+        // A removal with no picture to remove changed nothing, so it leaves no audit row.
+        if (!picture && result.previous === null) return result
+        await tx.authAudit.insert({
+          userId,
+          eventType: AuthAuditEventType.PROFILE_UPDATED,
+          identifier: pictureAuditIdentifier(picture),
+          ip: request.ip || null,
+          userAgent: request.userAgent || null,
+        })
+        return result
+      }),
+  }
 }
 
 /** The file store's refusal, as the picture's error. */
