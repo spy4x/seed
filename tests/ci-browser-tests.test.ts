@@ -36,6 +36,11 @@ import { fromFileUrl, globToRegExp } from "@std/path"
 import { parse as parseJsonc } from "@std/jsonc"
 import { parse } from "@std/yaml"
 import { SMOKE_FLAG, SMOKE_SPECS } from "../infra/scripts/e2e-local-plan.ts"
+import {
+  stageInstallViolations,
+  type TaskDefinition,
+  tasksRunningDenoInstall,
+} from "./ci-stage-install.ts"
 
 const ROOT = new URL("../", import.meta.url)
 const read = (path: string) => Deno.readTextFile(fromFileUrl(new URL(path, ROOT)))
@@ -525,31 +530,29 @@ Deno.test("integration runs in the same stage as check, not after it, on every e
 
 Deno.test("no two steps of one stage install packages into the shared checkout, and none installs beside check", async () => {
   // Steps of one stage run at once in one checkout: two installs write the same files, and
-  // `check`'s walkers fail on a file that appears mid-read. A step installs when a command runs
-  // `deno install` or a task whose command does.
+  // `check`'s walkers fail on a file that appears mid-read. Before `install` has populated
+  // `node_modules`, every `deno task` writes `node_modules` under `"nodeModulesDir": "auto"`.
   const ci = await workflow()
-  type Task = string | { command?: string }
-  const { tasks = {} } = parseJsonc(await read(`deno.jsonc`)) as { tasks?: Record<string, Task> }
-  const installing = Object.entries(tasks)
-    .filter(([, task]) =>
-      (typeof task === `string` ? task : task.command ?? ``).includes(`deno install`)
-    )
-    .map(([name]) => `deno task ${name}`)
-  expect(installing).toContain(`deno task android:build`)
-  const installs = (name: string) =>
-    list(ci.steps?.[name]?.commands).some((line) =>
-      [`deno install`, ...installing].some((command) => new RegExp(`${command}(\\s|$)`).test(line))
-    )
-  expect(installs(`install`)).toBe(true)
+  const manifest = parseJsonc(await read(`deno.jsonc`)) as {
+    nodeModulesDir?: string
+    tasks?: Record<string, TaskDefinition>
+  }
+  expect(manifest.nodeModulesDir).toBe(`auto`)
+  const installing = tasksRunningDenoInstall(manifest.tasks ?? {})
+  expect(installing.has(`android:build`)).toBe(true)
   for (const [event, changed] of CI_RUNS) {
-    for (const stage of stages(ci, event, `main`, changed)) {
-      const installers = stage.filter(installs)
-      const most = stage.includes(`check`) ? 0 : 1
-      expect({ event, changed, installers: installers.slice(0, most) }).toEqual({
-        event,
-        changed,
-        installers,
-      })
+    const violations = stageInstallViolations(
+      stages(ci, event, `main`, changed),
+      ci.steps ?? {},
+      installing,
+      CI,
+    )
+    if (violations.length > 0) {
+      throw new Error(
+        `(${event}, changed: [${changed.join(`, `)}]) ${
+          violations.map((v) => v.message).join(`\n`)
+        }`,
+      )
     }
   }
 })
