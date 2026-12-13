@@ -1,8 +1,14 @@
 #!/bin/sh
-# Refuses a push while the local check is red, so CI never fails on what that check reports.
-# A push of internal Markdown runs `deno task fmt:check`; any other change runs
-# `deno install --frozen`, as CI does, then `deno task check`.
-# Both check the working tree, not the pushed commit. Install: `deno task hooks:install`.
+# Refuses a push while a quick local check is red, so CI never fails on a cheap mistake.
+# Three modes, from the files the push changes against origin/main:
+# - format: internal Markdown only. Runs `deno task fmt:check`.
+# - scoped: any other change. Runs `deno install --frozen`, as CI does, then format and lint on the
+#   whole repository, a type check of the changed TypeScript files, and the changed test files plus
+#   the test file next to each changed source file. CI runs the rest.
+# - full: `FULL_CHECK=1` in the push's environment, a change to `deno.lock` or any `deno.json(c)`,
+#   a path git quotes, or no diff against origin/main. Runs the install, then each part of
+#   `deno task check:all` in turn, in one heavy.sh slot, and records the tree when it passes.
+# Every mode checks the working tree, not the pushed commit. Install: `deno task hooks:install`.
 # Git passes one line per ref: <local ref> <local sha> <remote ref> <remote sha>.
 
 # One empty file per tree that passed the full check, shared by every linked worktree.
@@ -21,27 +27,30 @@ is_internal_markdown() {
   esac
 }
 
-# Prints what a pushed commit needs: `full`, `format`, or nothing when it changes nothing.
-# `--no-renames` lists a renamed file's old path too, so renaming code to Markdown stays code.
+# Prints the files a pushed commit changes against origin/main, one per line; fails without
+# origin/main or a shared history. `--no-renames` lists a renamed file's old path too, so renaming
+# code to Markdown stays code.
+changed_files() {
+  git rev-parse --verify -q origin/main >/dev/null &&
+    git diff --name-only --no-renames "origin/main...$1"
+}
+
+# Prints what the changed files in $1 need: `full`, `scoped`, `format`, or nothing for none.
 check_for() {
-  git rev-parse --verify -q origin/main >/dev/null || {
-    echo full
-    return
-  }
-  files=$(git diff --name-only --no-renames "origin/main...$1") || {
-    echo full
-    return
-  }
-  [ -z "$files" ] && return
+  [ -z "$1" ] && return
+  mode=format
   while IFS= read -r file; do
-    is_internal_markdown "$file" || {
-      echo full
-      return
-    }
+    case $file in
+      \"* | deno.lock | deno.json | deno.jsonc | */deno.json | */deno.jsonc)
+        echo full
+        return
+        ;;
+    esac
+    is_internal_markdown "$file" || mode=scoped
   done <<EOF
-$files
+$1
 EOF
-  echo format
+  echo $mode
 }
 
 # Prints HEAD's tree when the working tree is exactly that commit, untracked files included.
@@ -50,22 +59,35 @@ clean_tree() {
     git rev-parse --verify -q 'HEAD^{tree}'
 }
 
+nl='
+'
+# The strongest mode any ref needs, and the files every ref changes.
 needed=
+changed=
 while read -r _ local_sha _ _; do
   # A deletion's local sha is all zeros.
   case $local_sha in *[!0]*) ;; *) continue ;; esac
   # A tree that passed the full check gives the same result again.
   tree=$(git rev-parse --verify -q "$local_sha^{tree}")
   [ -n "$tree" ] && [ -e "$passed_dir/$tree" ] && continue
-  case $(check_for "$local_sha") in
+  if files=$(changed_files "$local_sha"); then
+    mode=$(check_for "$files")
+  else
+    mode=full
+  fi
+  case $mode in
     full) needed=full ;;
+    scoped) [ "$needed" = full ] || needed=scoped ;;
     format) [ -z "$needed" ] && needed=format ;;
   esac
+  changed="$changed$files$nl"
 done
 [ -z "$needed" ] && exit 0
+[ "$FULL_CHECK" = 1 ] && needed=full
 
 # Git exports GIT_DIR and friends to a hook. Left set, every git command the tests run in a temp
 # repository of their own acts on this one instead and rewrites its index.
+# shellcheck disable=SC2046
 unset $(git rev-parse --local-env-vars)
 
 # CI's locale: some tests format dates and numbers differently in another one.
@@ -88,12 +110,113 @@ if ! { deno install --frozen || { sleep 10 && deno install --frozen; } ||
   exit 1
 fi
 
-tree_before=$(clean_tree)
-deno task check
-status=$?
-if [ $status -ne 0 ]; then
-  echo "Push refused: check is red. Run \`deno task check\` to see why." >&2
-  exit $status
+# The tasks `check:all` depends on in deno.jsonc, one after another: `deno task check:all` runs
+# them in parallel and kills the others when one fails, so a test run could end before naming its
+# failure. tests/pre-push-hook.test.ts fails when this list and deno.jsonc differ.
+parts='lint:check fmt:check ts:check test'
+
+logs=$(mktemp -d) || exit 1
+trap 'find "$logs" -delete' EXIT
+
+# Runs one part: its output to the terminal and $logs/<part>.log, its exit code to
+# $logs/<part>.status, since a pipeline exits with its last command's code.
+run_part() {
+  part=$1
+  shift
+  { "$@" 2>&1; echo $? >"$logs/$part.status"; } | tee "$logs/$part.log"
+}
+
+# Only a full check records its tree.
+tree_before=
+if [ "$needed" = full ]; then
+  tree_before=$(clean_tree)
+  # All parts in one heavy.sh slot, or without one in a tree that has no heavy.sh.
+  heavy=
+  [ -f infra/scripts/heavy.sh ] && heavy='bash infra/scripts/heavy.sh'
+  # shellcheck disable=SC2016,SC2086
+  $heavy sh -c '
+    logs=$1
+    shift
+    for part in "$@"; do
+      { deno task "$part" 2>&1; echo $? >"$logs/$part.status"; } | tee "$logs/$part.log"
+    done
+  ' sh "$logs" $parts
+  # The loop's own code is tee's, so 75 comes from the limiter: it ran no part, and none is red.
+  if [ $? -eq 75 ]; then
+    echo "Push refused: no heavy.sh slot came free within HEAVY_MAX_WAIT" \
+      "(${HEAVY_MAX_WAIT:-1800} s), so the check did not run. Push again later." >&2
+    exit 75
+  fi
+else
+  # The changed TypeScript files that still exist, and the test files to run: each changed test
+  # file, and the one next to each changed source file, deleted or not. Tests under
+  # tests/integration, tests/files and infra/scripts/video-cut-flow.test.ts need services or ffmpeg,
+  # and `deno task test` refuses them.
+  ts=
+  tests=
+  while IFS= read -r file; do
+    case $file in *.ts | *.tsx) ;; *) continue ;; esac
+    [ -f "$file" ] && ts="$ts$file$nl"
+    case $file in
+      tests/integration/* | tests/files/* | infra/scripts/video-cut-flow.test.ts) ;;
+      *.test.ts | *.test.tsx) [ -f "$file" ] && tests="$tests$file$nl" ;;
+      *)
+        for path in "${file%.*}.test.ts" "${file%.*}.test.tsx"; do
+          [ -f "$path" ] && tests="$tests$path$nl"
+        done
+        ;;
+    esac
+  done <<EOF
+$changed
+EOF
+  parts='fmt:check lint:check'
+  for part in $parts; do run_part "$part" deno task "$part"; done
+  # Split the lists on newlines only, and disable globbing so bracketed routes like `[code].ts`
+  # stay literal.
+  set -f
+  IFS=$nl
+  # shellcheck disable=SC2046
+  [ -n "$ts" ] && parts="$parts ts:check" &&
+    run_part ts:check deno check --quiet $(printf '%s' "$ts" | LC_ALL=C sort -u)
+  # shellcheck disable=SC2046
+  [ -n "$tests" ] && parts="$parts test" &&
+    run_part test deno task test $(printf '%s' "$tests" | LC_ALL=C sort -u)
+  unset IFS
+  set +f
+fi
+red=
+for part in $parts; do
+  [ "$(cat "$logs/$part.status" 2>/dev/null)" = 0 ] || red="$red $part"
+done
+
+# Prints the lines of a red part's saved output that say what failed, without colour codes.
+failure_lines() {
+  esc=$(printf '\033')
+  sed "s/$esc\\[[0-9;]*m//g" "$logs/$1.log" >"$logs/plain"
+  if [ "$1" = test ]; then
+    # Passing tests log `Error:` traces too, so only Deno's failure lines and the runner's summary:
+    # each failed result, each `name => file:line:col`, each `Failed: deno …` rerun command.
+    grep -E '\.\.\. FAILED|=> .*:[0-9]+:[0-9]+$|^FAILED \||^Failed: deno |^test: FAILED' \
+      "$logs/plain"
+  else
+    # A lint or type error's location is on the line after it.
+    grep -E -A 1 'FAILED|[Ee]rror|ERROR' "$logs/plain" | grep -v '^--$'
+  fi
+}
+
+# Names each red part with its failure lines, the last ones when there are many, since the
+# summaries come last; or its last lines when none matches. Nobody reruns the check to learn why.
+if [ -n "$red" ]; then
+  {
+    echo "Push refused: check is red in:$red."
+    for part in $red; do
+      echo "--- $part:"
+      lines=$(failure_lines "$part" | tail -n 60)
+      [ -n "$lines" ] || lines=$(tail -n 20 "$logs/plain")
+      printf '%s\n' "$lines"
+    done
+  } >&2
+  exit 1
 fi
 
 # Records only the tree the check really saw: an edit made while it ran leaves no marker.
@@ -103,4 +226,6 @@ if [ -n "$tree_before" ] && [ "$tree_before" = "$(clean_tree)" ]; then
       find "$passed_dir" -type f -mtime +13 -delete
   } 2>/dev/null || true
 fi
+[ "$needed" = scoped ] &&
+  echo "Scoped check passed; CI runs the rest. \`FULL_CHECK=1 git push\` runs the full check."
 exit 0
