@@ -133,3 +133,25 @@ export async function settleUpload(
   `
   return row ?? null
 }
+
+/**
+ * Marks the person's upload of `purpose` as cancelled and settled, whether it still waits or a
+ * confirm has already claimed it to check its bytes. A confirm that has not written its attachment
+ * yet sees `cancelled_at` and stops before writing the file or its activity row.
+ */
+export async function cancelUpload(
+  sql: postgres.Sql,
+  id: string,
+  userId: number,
+  purpose: UploadPurpose,
+): Promise<void> {
+  const ofPurpose = purpose === `picture`
+    ? sql`record_kind IS NULL`
+    : sql`record_kind = ${purpose.recordKind}`
+  await sql`
+    UPDATE file_uploads
+    SET settled_at = coalesce(settled_at, now()),
+        cancelled_at = coalesce(cancelled_at, now())
+    WHERE id = ${id} AND user_id = ${userId} AND ${ofPurpose}
+  `
+}

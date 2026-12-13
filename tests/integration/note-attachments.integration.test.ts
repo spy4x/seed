@@ -7,6 +7,7 @@ import {
   ATTACHMENT_UPLOAD_BUDGET,
   AttachmentCancelCommand,
   type AttachmentCaps,
+  AttachmentConfirmCommand,
   AttachmentError,
   attachmentEvents,
   AttachmentSignCommand,
@@ -29,6 +30,7 @@ import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.t
 import type { FileStore } from "@server/files/files.ts"
 import {
   createAttachmentCancelHandler,
+  createAttachmentConfirmHandler,
   createAttachmentSignHandler,
 } from "../../apps/api/features/attachments/attachments.ts"
 import { purgeDeletedNotes } from "@server/notes/purge-deleted-notes.ts"
@@ -37,6 +39,7 @@ import { team, withSchema } from "./group-team.ts"
 const NO_CAPS: AttachmentCaps = { maxFiles: null, maxBytes: null, maxPerRecord: 10 }
 const HOUR = 60 * 60 * 1000
 const ADDED = attachmentEvents(`note`).added
+const REMOVED = attachmentEvents(`note`).removed
 
 /** The notes' attachments, as the API builds them with the notes on. */
 const noteAttachments = (sql: postgres.Sql) =>
@@ -290,6 +293,148 @@ Deno.test("note attachments against Postgres", async (t) => {
         const theirs = await files.sign(editor)
         await files.cancel(admin, theirs.id)
         expect(await context.attachments.claimUpload(theirs.id, editor)).not.toBeNull()
+      },
+    )
+
+    await t.step(
+      "a file cancelled while the server is checking it logs neither attached nor removed (#1632)",
+      async () => {
+        const context = await setUp(sql)
+        const { editor, admin, attachments, groupId, note } = context
+        const deleted: string[] = []
+        let releaseCheck!: () => void
+        let checkReady = new Promise<void>((resolve) => {
+          releaseCheck = resolve
+        })
+        let checkStarted!: () => void
+        let started = new Promise<void>((resolve) => {
+          checkStarted = resolve
+        })
+        const resetGate = () => {
+          checkReady = new Promise<void>((resolve) => {
+            releaseCheck = resolve
+          })
+          started = new Promise<void>((resolve) => {
+            checkStarted = resolve
+          })
+        }
+        const files = {
+          signUpload: (_rule: unknown, file: { contentType: string }) =>
+            Promise.resolve({
+              success: true,
+              output: {
+                url: `https://files.example.test/put`,
+                headers: { "content-type": file.contentType },
+                stagingKey: `uploads/tmp/${uuidV7()}`,
+              },
+            }),
+          confirmUpload: async (_stagingKey: string, _key: string, signed: unknown) => {
+            checkStarted()
+            await checkReady
+            return { success: true, output: signed }
+          },
+          delete: (key: string) => {
+            deleted.push(key)
+            return Promise.resolve()
+          },
+        } as unknown as FileStore
+        const dependencies = {
+          kinds: [noteAttachmentKind],
+          attachments: () => attachments,
+          files,
+          groups: { roleOf: () => Promise.resolve(GroupRole.EDITOR) },
+          plans: {
+            of: () =>
+              Promise.resolve({
+                limits: { maxAttachments: null, storageBytes: null } as never,
+                rules: { maxFileBytes: 2 * 1024 * 1024, maxPerRecord: 10 },
+              }),
+          },
+          budget: ATTACHMENT_UPLOAD_BUDGET,
+        }
+        const sign = createAttachmentSignHandler(dependencies)
+        const confirm = createAttachmentConfirmHandler(dependencies)
+        const cancel = createAttachmentCancelHandler(dependencies)
+        const actor = (userId: number) => ({ userId }) as never
+
+        const [{ sequence: before }] = await sql<{ sequence: string }[]>`
+          SELECT next_change_sequence::text AS sequence FROM groups WHERE id = ${groupId}
+        `
+        const signed = await sign(
+          new AttachmentSignCommand({
+            kind: `note`,
+            actor: actor(editor),
+            groupId,
+            recordId: note.id,
+            name: `scan.pdf`,
+            contentType: `application/pdf`,
+            size: 100,
+          }),
+        )
+        const confirming = confirm(
+          new AttachmentConfirmCommand({
+            kind: `note`,
+            actor: actor(editor),
+            groupId,
+            id: signed.id,
+          }),
+        )
+        await started
+        await cancel(
+          new AttachmentCancelCommand({
+            kind: `note`,
+            actor: actor(editor),
+            groupId,
+            id: signed.id,
+          }),
+        )
+        releaseCheck()
+
+        await expect(confirming).rejects.toMatchObject({ code: `UPLOAD_NOT_FOUND` })
+        expect(deleted).toEqual([`attachments/${signed.id}`])
+        expect(await attachments.list(groupId, note.id)).toEqual([])
+        const events = await sql<{ eventKind: string }[]>`
+          SELECT event_kind FROM audit_events
+          WHERE group_id = ${groupId} AND event_kind IN (${ADDED}, ${REMOVED})
+        `
+        expect(events).toEqual([])
+        const [{ sequence: after }] = await sql<{ sequence: string }[]>`
+          SELECT next_change_sequence::text AS sequence FROM groups WHERE id = ${groupId}
+        `
+        expect(BigInt(after) - BigInt(before)).toBe(0n)
+
+        // Another user's cancel during checking does not stop the uploader's confirm.
+        resetGate()
+        const kept = await sign(
+          new AttachmentSignCommand({
+            kind: `note`,
+            actor: actor(editor),
+            groupId,
+            recordId: note.id,
+            name: `kept.pdf`,
+            contentType: `application/pdf`,
+            size: 100,
+          }),
+        )
+        const confirmingKept = confirm(
+          new AttachmentConfirmCommand({
+            kind: `note`,
+            actor: actor(editor),
+            groupId,
+            id: kept.id,
+          }),
+        )
+        await started
+        await cancel(
+          new AttachmentCancelCommand({
+            kind: `note`,
+            actor: actor(admin),
+            groupId,
+            id: kept.id,
+          }),
+        )
+        releaseCheck()
+        expect((await confirmingKept).attachment.id).toBe(kept.id)
       },
     )
 

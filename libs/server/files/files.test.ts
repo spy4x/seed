@@ -261,6 +261,12 @@ Deno.test("a file name cannot break out of its header, and keeps its letters in 
   )
 })
 
+Deno.test("a file name with an apostrophe, parentheses or a star percent-encodes them in filename* (#1632)", () => {
+  expect(downloadDisposition(`text/plain`, `Bob's (1)*.txt`)).toBe(
+    `attachment; filename="Bob's (1)*.txt"; filename*=UTF-8''Bob%27s%20%281%29%2A.txt`,
+  )
+})
+
 Deno.test("a multipart part is signed on the browser's client for five minutes; the other calls use the internal one", async () => {
   const internal = fakeStore()
   const browser = fakeStore()

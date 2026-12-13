@@ -156,7 +156,7 @@ function breaks(rule: FileRule, file: FileFacts): FileRefusal | null {
  * other file is saved (`attachment`), since text that passed the check can still be markup. A
  * caller that must have the file saved, such as a "Download" button, passes `kind`. The name comes
  * twice: an ASCII fallback with quotes, backslashes and control characters replaced, and the full
- * name in UTF-8 (RFC 6266).
+ * name in UTF-8 (RFC 6266 / RFC 5987).
  */
 export function downloadDisposition(
   contentType: string,
@@ -166,7 +166,11 @@ export function downloadDisposition(
     : `attachment`,
 ): string {
   const fallback = filename.replace(/[^\x20-\x7e]|["\\]/g, `_`) || `file`
-  return `${kind}; filename="${fallback}"; filename*=UTF-8''${encodeURIComponent(filename)}`
+  const encoded = encodeURIComponent(filename).replace(
+    /['()*]/g,
+    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
+  )
+  return `${kind}; filename="${fallback}"; filename*=UTF-8''${encoded}`
 }
 
 /** The file store a feature uses. */
