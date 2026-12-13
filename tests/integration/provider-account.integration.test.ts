@@ -405,8 +405,9 @@ Deno.test("an account made with Google unlinks it once another method holds a pr
     const { ada, userId } = await googleAccount(app)
     expect((await ada.post("/auth/email/change", { email: "ada@new.example" })).status).toBe(200)
     await ada.post("/auth/email/verify", { code: app.codes.get("ada@new.example") })
-    const [google] = (await methodsOf(ada)).methods
-    expect([google.kind, google.canUnlink]).toEqual(["google", true])
+    const listed = await methodsOf(ada)
+    const [google] = listed.methods
+    expect([google.kind, google.canUnlink, listed.emailLink]).toEqual(["google", true, true])
 
     const unlinked = await ada.delete(`/auth/methods/${google.id}`, {})
 
