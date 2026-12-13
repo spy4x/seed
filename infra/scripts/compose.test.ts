@@ -304,3 +304,17 @@ Deno.test("commands that start no whole project run without vapid.json", async (
     expect(h.ran.at(-1)).toBe(args.join(" "));
   }
 });
+
+Deno.test(`a staged deploy starts PgBouncer in the product step, not as an optional service`, async () => {
+  const config = JSON.stringify({
+    services: { db: {}, pgbouncer: {}, migrate: {}, api: {}, grafana: {} },
+  })
+  const h = host({}, { config, ps: `` })
+  expect(await runCompose([`up`, `-d`, `--build`], h)).toBe(0)
+  expect(h.ran).toEqual([
+    `proxy network`,
+    `build deno-base`,
+    `up -d --build db pgbouncer migrate api`,
+    `up -d --build`,
+  ])
+})

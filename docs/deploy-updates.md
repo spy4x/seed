@@ -55,10 +55,12 @@ The deploy stops when one of the first two is empty.
 - It copies the env file to `infra/envs/.env` on the server, readable by the deploy user only.
 - It creates the web push keys (`infra/configs/vapid.json`) on the server when they are missing. It
   never sends yours and never replaces existing ones.
-- It starts the product first: the database, Valkey, the migrations, the API, the worker and the
-  SPA (unless `SPA=false`), and the file store (Garage), the website and the admin app when their
-  profiles are on. Everything else, such as
-  monitoring, starts after. A failed migration fails the deploy.
+- It starts the product first: the database, PgBouncer, Valkey, the migrations, the API, the worker
+  and the SPA (unless `SPA=false`), and the file store (Garage), the website and the admin app when
+  their profiles are on. Everything else, such as monitoring, starts after. When a deploy recreates
+  the database container, Compose stops PgBouncer first and starts it again once Postgres is
+  healthy, so PgBouncer never keeps a cached failed DNS lookup for `db`. A failed migration fails
+  the deploy.
 - Once the app is up, it removes the images older builds left untagged (`image prune --force`,
   with the engine `CONTAINER_PROVIDER` names), so they do not fill the disk. Images of services
   whose profile is off stay. A failed prune prints a warning and the deploy still succeeds.
