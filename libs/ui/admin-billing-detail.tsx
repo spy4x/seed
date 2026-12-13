@@ -6,6 +6,7 @@ import { Button, buttonClasses } from "@spy4x/preact-ui/button"
 import { DialogActions } from "@spy4x/preact-ui/dialog-actions"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
+import { FactList } from "@spy4x/preact-ui/fact-list"
 import { Field } from "@spy4x/preact-ui/field"
 import { Input } from "@spy4x/preact-ui/input"
 import { Cluster, Stack } from "@spy4x/preact-ui/layout"
@@ -310,62 +311,82 @@ export function AdminBillingCustomerScreen(props: AdminBillingCustomerScreenProp
       )}
       {props.waiting && <Waiting waiting={props.waiting} providerUrl={detail.providerUrl} />}
 
-      <dl
-        class="grid grid-cols-1 gap-4 rounded-xl border border-subtle bg-surface p-4 sm:grid-cols-[10rem_1fr]"
+      <div
+        class="rounded-xl border border-subtle bg-surface px-4 py-1"
         data-e2e="admin-billing-summary"
       >
-        <Fact label={t.t(`AdminBillingCustomer.status`)}>
-          <BillingStatusLine view={view} dataE2E="admin-billing-status" />
-        </Fact>
-        <Fact label={t.t(`AdminBillingCustomer.plan`)}>{planLine(t, customer, props.plans)}</Fact>
-        {customer.period !== null && (
-          <Fact label={t.t(`AdminBillingCustomer.period`)}>
-            <span data-e2e="admin-billing-period" data-period={customer.period}>
-              {t.t(
-                customer.period === BillingPeriod.Yearly
-                  ? `AdminBillingCustomer.yearly`
-                  : `AdminBillingCustomer.monthly`,
-              )}
-            </span>
-          </Fact>
-        )}
-        <Fact label={t.t(`AdminBillingCustomer.perMonth`)}>
-          <span data-e2e="admin-billing-per-month">
-            {perMonthLine(t, customer, format, props.plans)}
-          </span>
-          {yearly && (
-            <span class="block text-sm text-muted" data-e2e="admin-billing-billed-yearly">
-              {yearly}
-            </span>
-          )}
-        </Fact>
-        <Fact label={t.t(`AdminBillingCustomer.lastPayment`)}>
-          <LastPayment {...props.payment} onRetry={props.onRetryPayment} />
-        </Fact>
-        <Fact label={t.t(`AdminBillingCustomer.customerSince`)}>
-          {detail.customerSince
-            ? billingDate(detail.customerSince, format)
-            : t.t(`AdminBillingCustomer.notRecorded`)}
-        </Fact>
-        {customer.owner.email && (
-          <Fact label={t.t(`AdminBillingCustomer.ownerEmail`)}>
-            <span class="wrap-anywhere" translate={false} data-e2e="admin-billing-owner-email">
-              {customer.owner.email}
-            </span>
-          </Fact>
-        )}
-        <Fact label={t.t(`AdminBillingCustomer.group`)}>
-          <Link
-            href={ADMIN_GROUP_PATHS.group(customer.groupId)}
-            navigate={navigate}
-            class="pc-link wrap-anywhere"
-            translate={false}
-            data-e2e="admin-billing-group"
-          >
-            {customer.groupName}
-          </Link>
-        </Fact>
-      </dl>
+        <FactList
+          facts={[
+            {
+              label: t.t(`AdminBillingCustomer.status`),
+              value: <BillingStatusLine view={view} dataE2E="admin-billing-status" />,
+            },
+            {
+              label: t.t(`AdminBillingCustomer.plan`),
+              value: planLine(t, customer, props.plans),
+            },
+            ...(customer.period !== null
+              ? [{
+                label: t.t(`AdminBillingCustomer.period`),
+                value: (
+                  <span data-e2e="admin-billing-period" data-period={customer.period}>
+                    {t.t(
+                      customer.period === BillingPeriod.Yearly
+                        ? `AdminBillingCustomer.yearly`
+                        : `AdminBillingCustomer.monthly`,
+                    )}
+                  </span>
+                ),
+              }]
+              : []),
+            {
+              label: t.t(`AdminBillingCustomer.perMonth`),
+              value: (
+                <span data-e2e="admin-billing-per-month">
+                  {perMonthLine(t, customer, format, props.plans)}
+                </span>
+              ),
+              hint: yearly
+                ? <span data-e2e="admin-billing-billed-yearly">{yearly}</span>
+                : undefined,
+            },
+            {
+              label: t.t(`AdminBillingCustomer.lastPayment`),
+              value: <LastPayment {...props.payment} onRetry={props.onRetryPayment} />,
+            },
+            {
+              label: t.t(`AdminBillingCustomer.customerSince`),
+              value: detail.customerSince
+                ? billingDate(detail.customerSince, format)
+                : t.t(`AdminBillingCustomer.notRecorded`),
+            },
+            ...(customer.owner.email
+              ? [{
+                label: t.t(`AdminBillingCustomer.ownerEmail`),
+                value: (
+                  <span translate={false} data-e2e="admin-billing-owner-email">
+                    {customer.owner.email}
+                  </span>
+                ),
+              }]
+              : []),
+            {
+              label: t.t(`AdminBillingCustomer.group`),
+              value: (
+                <Link
+                  href={ADMIN_GROUP_PATHS.group(customer.groupId)}
+                  navigate={navigate}
+                  class="pc-link"
+                  translate={false}
+                  data-e2e="admin-billing-group"
+                >
+                  {customer.groupName}
+                </Link>
+              ),
+            },
+          ]}
+        />
+      </div>
 
       <section class="flex flex-col gap-3" aria-labelledby="admin-billing-history">
         <h2 id="admin-billing-history" class="text-base font-semibold">
@@ -404,16 +425,6 @@ export function AdminBillingCustomerScreen(props: AdminBillingCustomerScreenProp
 
       {props.dialog && <ActionDialog {...props} dialog={props.dialog} detail={detail} />}
     </Stack>
-  )
-}
-
-/** One fact of the summary: its label on the left, or above it on a phone. */
-function Fact({ label, children }: { label: string; children: ComponentChildren }): JSX.Element {
-  return (
-    <>
-      <dt class="text-sm text-muted">{label}</dt>
-      <dd class="min-w-0 text-sm font-medium max-sm:-mt-3">{children}</dd>
-    </>
   )
 }
 
