@@ -36,7 +36,8 @@ the record `noteId`.
    confirm, or a confirm through another kind, finds nothing. The store moves the bytes to
    `attachments/<id>` and checks them.
 4. **Keep.** The row is added under a lock on the group, after the role, the record and the limits
-   are checked again. A file refused at this point is deleted from the store.
+   are checked again. A file refused or interrupted at this point is deleted from the store, or
+   queued in `file_deletions` for the worker when the store does not answer.
 
 The page cancels a waiting upload when the person cancels it, before a retry, and when they open
 another record. It then stops counting as waiting at once.

@@ -293,9 +293,15 @@ export function createFileStore(
         return { success: false, error: FileRefusal.Missing }
       }
       await internal.copy(bucket, stagingKey, key)
-      await internal.delete(bucket, stagingKey)
-      // The checks read the copy: nothing a browser PUTs from here on can change it.
-      return await checkStored(key, signed)
+      try {
+        await internal.delete(bucket, stagingKey)
+        // The checks read the copy: nothing a browser PUTs from here on can change it.
+        return await checkStored(key, signed)
+      } catch (error) {
+        // The copy already exists: drop it best-effort so a failure after copy does not strand it.
+        await internal.delete(bucket, key).catch(() => {})
+        throw error
+      }
     },
     signDownload(key, file) {
       return browser.presignGet(bucket, key, {
@@ -316,6 +322,22 @@ export function createFileStore(
         return false
       }
     },
+  }
+}
+
+/**
+ * Deletes an unkept object at `key`, or queues it for the worker when the store does not answer.
+ * A failure to queue is swallowed so clean-up never hides the error that caused it.
+ */
+export async function deleteOrQueue(
+  files: Pick<FileStore, `delete`>,
+  key: string,
+  queue: (objectKey: string) => Promise<void>,
+): Promise<void> {
+  try {
+    await files.delete(key)
+  } catch {
+    await queue(key).catch(() => {})
   }
 }
 

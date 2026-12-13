@@ -155,3 +155,13 @@ export async function cancelUpload(
     WHERE id = ${id} AND user_id = ${userId} AND ${ofPurpose}
   `
 }
+
+/**
+ * Queues `objectKey` in `file_deletions` for the worker to remove later, when an immediate delete
+ * could not reach the store. Safe to call more than once for the same key.
+ */
+export async function queueFileDeletion(sql: postgres.Sql, objectKey: string): Promise<void> {
+  await sql`
+    INSERT INTO file_deletions (object_key) VALUES (${objectKey}) ON CONFLICT DO NOTHING
+  `
+}

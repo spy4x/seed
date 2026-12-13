@@ -225,6 +225,52 @@ Deno.test("confirming a key nothing was uploaded to reports it missing and delet
   expect(internal.calls.map((call) => call.method)).toEqual([`head`])
 })
 
+Deno.test("a store failure after the copy deletes the copied object instead of leaving it behind (#1602)", async () => {
+  const signed = { contentType: `image/png`, size: PNG.length }
+
+  for (const failingStep of [`delete-staging`, `head-copy`, `getRange-copy`] as const) {
+    const internal = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
+    const store: ObjectStore = {
+      ...internal.store,
+      delete(bucket, key) {
+        if (failingStep === `delete-staging` && key === STAGED) {
+          return Promise.reject(new StorageError(`request_failed`, `delete staging failed`))
+        }
+        return internal.store.delete(bucket, key)
+      },
+      head(bucket, key) {
+        if (failingStep === `head-copy` && key === `k`) {
+          return Promise.reject(new StorageError(`request_failed`, `head copy failed`))
+        }
+        return internal.store.head(bucket, key)
+      },
+      getRange(bucket, key, start, end) {
+        if (failingStep === `getRange-copy` && key === `k`) {
+          return Promise.reject(new StorageError(`request_failed`, `getRange copy failed`))
+        }
+        return internal.store.getRange(bucket, key, start, end)
+      },
+    }
+    const files = createFileStore(store, fakeStore().store, `app-files`)
+
+    await expect(files.confirmUpload(STAGED, `k`, signed)).rejects.toThrow(/failed/)
+    expect(internal.objects.has(`k`), failingStep).toBe(false)
+  }
+
+  const down = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
+  const storeDown: ObjectStore = {
+    ...down.store,
+    getRange: () => Promise.reject(new StorageError(`request_failed`, `getRange boom`)),
+    delete(bucket, key) {
+      if (key === `k`) return Promise.reject(new StorageError(`request_failed`, `delete boom`))
+      return down.store.delete(bucket, key)
+    },
+  }
+  const filesDown = createFileStore(storeDown, fakeStore().store, `app-files`)
+  await expect(filesDown.confirmUpload(STAGED, `k`, signed)).rejects.toThrow(`getRange boom`)
+  expect(down.objects.has(`k`)).toBe(true)
+})
+
 Deno.test("a download is signed on the browser's client with the checked type and its disposition", async () => {
   const browser = fakeStore()
   const files = createFileStore(fakeStore().store, browser.store, `app-files`)
