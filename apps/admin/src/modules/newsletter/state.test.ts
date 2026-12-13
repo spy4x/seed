@@ -10,6 +10,11 @@ const ok = <T>(data: T, status = 200) => ({ ok: true, status, data }) as AdminAp
 const fail = <T>(status: number, message: string) =>
   ({ ok: false, status, error: { message } }) as AdminApiResult<T>
 
+/** The sign-out of a test that expects none: it fails the test. */
+const stayed = () => {
+  throw new Error(`signed out`)
+}
+
 type Answer = (path: string, init?: RequestInit) => Promise<AdminApiResult<unknown>> | undefined
 
 /** A `request` that answers from `answer` (or a plain success) and records each call and body. */
@@ -47,7 +52,7 @@ function fakeExport(response: Response | Error) {
 
 it(`reads the list with the filter in a POST body, never in the URL`, async () => {
   const { request, calls } = fakeRequest()
-  const state = createNewsletterState(request, createToastStore())
+  const state = createNewsletterState(request, createToastStore(), stayed)
   await state.loadList({ query: `ann`, status: `pending`, language: `de`, page: 2 })
 
   expect(calls).toEqual([
@@ -62,7 +67,7 @@ it(`drops the answer for a filter the page has already left`, async () => {
   const { request } = fakeRequest((_path, init) =>
     String(init?.body).includes(`"q":"old"`) ? late : undefined
   )
-  const state = createNewsletterState(request, createToastStore())
+  const state = createNewsletterState(request, createToastStore(), stayed)
   const old: AdminSubscriberFilter = { ...ADMIN_SUBSCRIBERS_NO_FILTER, query: `old` }
 
   const first = state.loadList(old)
@@ -77,7 +82,7 @@ it(`drops the answer for a filter the page has already left`, async () => {
 it(`posts the dialog's address in the body, then reads the list and numbers again`, async () => {
   const { request, calls } = fakeRequest()
   const toasts = createToastStore()
-  const state = createNewsletterState(request, toasts)
+  const state = createNewsletterState(request, toasts, stayed)
   await state.loadList(ADMIN_SUBSCRIBERS_NO_FILTER)
   calls.length = 0
 
@@ -101,7 +106,7 @@ it(`keeps the dialog open with the API's reason when it refuses`, async () => {
     path.endsWith(`/resend`) ? Promise.resolve(fail(409, `Already confirmed`)) : undefined
   )
   const toasts = createToastStore()
-  const state = createNewsletterState(request, toasts)
+  const state = createNewsletterState(request, toasts, stayed)
 
   state.openDialog({ action: `resend`, email: `ann@example.com` })
   await state.confirm()
@@ -118,7 +123,7 @@ it(`keeps the dialog open with the API's reason when it refuses`, async () => {
 it(`saves the export under today's name, posting with the session cookie`, async () => {
   const { request } = fakeRequest()
   const { ports, fetched, saved } = fakeExport(new Response(`Address\r\n`, { status: 200 }))
-  const state = createNewsletterState(request, createToastStore(), ports)
+  const state = createNewsletterState(request, createToastStore(), stayed, ports)
 
   await state.exportCsv()
 
@@ -143,7 +148,7 @@ it(`says why the export failed and saves nothing`, async () => {
   ) {
     const toasts = createToastStore()
     const { ports, saved } = fakeExport(answer)
-    const state = createNewsletterState(request, toasts, ports)
+    const state = createNewsletterState(request, toasts, stayed, ports)
 
     await state.exportCsv()
 
@@ -151,6 +156,25 @@ it(`says why the export failed and saves nothing`, async () => {
     expect(toasts.list.value.map((toast) => toast.body)).toEqual([message])
     expect(state.exporting.value).toBe(false)
   }
+})
+
+it(`signs the operator out when the export gets a 401, with no toast (#1633)`, async () => {
+  const { request } = fakeRequest()
+  const toasts = createToastStore()
+  const { ports, saved } = fakeExport(
+    Response.json({ error: { code: `unauthorized`, message: `Unauthorized` } }, { status: 401 }),
+  )
+  let signOuts = 0
+  const state = createNewsletterState(request, toasts, () => {
+    signOuts++
+  }, ports)
+
+  await state.exportCsv()
+
+  expect(signOuts).toBe(1)
+  expect(saved).toEqual([])
+  expect(toasts.list.value).toEqual([])
+  expect(state.exporting.value).toBe(false)
 })
 
 it(`keeps the status, page and tab in the address, leaving out every default and the search`, () => {

@@ -61,11 +61,13 @@ const NO_DIALOG: NewsletterDialogState = { dialog: null, error: null, pending: f
 /**
  * The newsletter module's state: the numbers, the list, the sent issues, the action dialog and the
  * export. Every JSON call goes through the app's `request`, which signs the app out on a 401. The
- * export reads a file, not JSON, so it calls `fetch` itself and reports a failure as a toast.
+ * export reads a file, not JSON, so it calls `fetch` itself and calls `signedOut` on a 401 the
+ * same way.
  */
 export function createNewsletterState(
   request: AdminFetch,
   toasts: ToastStore,
+  signedOut: () => void,
   ports: NewsletterExportPorts = browserExport,
 ) {
   const stats = signal<Loaded<AdminNewsletterStats>>({ data: null, error: null })
@@ -171,6 +173,7 @@ export function createNewsletterState(
           credentials: `include`,
           headers: { "content-type": `application/json` },
         })
+        if (response.status === 401) return signedOut()
         if (!response.ok) {
           const message = refusalText(readApiError(await response.json().catch(() => null)))
           toasts.error({ body: message, dataE2E: `admin-export-error` })
