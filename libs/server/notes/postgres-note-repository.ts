@@ -174,6 +174,10 @@ async function recordNoteChange(
  * Checks, in the write's own transaction, that the actor may still change the group's notes: the
  * handler's check ran before it, and the owner may have removed or demoted the actor since. A group
  * deleted since is answered as a missing group.
+ *
+ * Lock order: `users` -> `groups` -> `group_members` (via `lockActorRole`), matching account
+ * deletion (`lockAccountForDeletion`, `hardDeleteAccount`) so note writes referencing `users(id)`
+ * never deadlock with it.
  */
 async function assertWriterNow(
   transaction: postgres.TransactionSql,
