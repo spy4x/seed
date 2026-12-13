@@ -188,9 +188,9 @@ export function TelegramLink(props: TelegramLinkProps): JSX.Element | null {
             <p class="text-sm text-muted">{t.t(`ProfileTelegram.elsewhere`, { bot })}</p>
             {/* A command reads left to right in every language; in Arabic, its "/" and "-" moved. */}
             <div data-e2e="telegram-code" dir="ltr">
-              {/* The code breaks where its box ends, not early after a "-", which reads as a hyphen. */}
+              {/* One line that scrolls sideways, so the code never wraps at a "-" or anywhere else. */}
               <CopyBlock
-                class="break-all"
+                singleLine
                 text={`/link ${code.code}`}
                 textLabel={t.t(`ProfileTelegram.message`)}
                 copyLabel={t.t(`ProfileTelegram.copy`)}

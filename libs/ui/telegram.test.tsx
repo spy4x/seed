@@ -124,13 +124,21 @@ describe("the profile's Telegram row", () => {
     )
   })
 
-  it("names the bot's Link button in the dialog's step, and keeps the code left to right, breaking where its box ends, not early at a hyphen", async () => {
-    await mount(<TelegramLink {...linkProps([], { code: CODE })} />)
+  it("names the bot's Link button in the dialog's step, and keeps the code on one left-to-right line so it never wraps at a hyphen", async () => {
+    const withHyphens: TelegramLinkCodeResponse = {
+      ...CODE,
+      code: `7_aa-bb-cc-dd-ee-ff_11-22-33-44-55-66-77-88`,
+    }
+    await mount(<TelegramLink {...linkProps([], { code: withHyphens })} />)
     expect(find("[data-e2e=telegram-code-dialog]").textContent).toContain(
       "press Start, then Link. This window closes once your account is linked.",
     )
-    // `word-break` is inherited, so the class on the block reaches the code inside it.
-    expect(find("[data-e2e=telegram-code] > div").classList.contains("break-all")).toBe(true)
+    const code = find("[data-e2e=telegram-code] code")
+    expect(code.classList.contains("whitespace-pre")).toBe(true)
+    expect(code.classList.contains("overflow-x-auto")).toBe(true)
+    expect(code.classList.contains("whitespace-pre-wrap")).toBe(false)
+    expect(find("[data-e2e=telegram-code] > div").classList.contains("break-all")).toBe(false)
+    expect(code.textContent).toBe(`/link ${withHyphens.code}`)
     expect(find("[data-e2e=telegram-code]").getAttribute("dir")).toBe("ltr")
   })
 
