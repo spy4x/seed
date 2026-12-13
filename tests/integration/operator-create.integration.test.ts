@@ -114,17 +114,42 @@ Deno.test("operator:create makes an administrator who signs in with the typed pa
   })
 })
 
-Deno.test("operator:create raises an existing person without asking for or changing their password", async () => {
+Deno.test("operator:create raises an existing unproven person and proves their address without changing their password (#1618)", async () => {
   await withSchema(async (sql) => {
     const person = await viaSignIn(sql, "signUp", "ops@example.com", PASSWORD)
+    const [before] = await sql<{ provenAt: Date | null }[]>`
+      SELECT proven_at FROM auth_keys WHERE subject = 'ops@example.com'
+    `
+    expect(before.provenAt).toBe(null)
     const ports = databasePorts(sql, PEPPER, () => Promise.reject(new Error("asked")))
 
     expect(await createOperator("ops@example.com", ports))
       .toEqual({ outcome: OperatorCreateOutcome.Raised, id: person!.id })
+    const [after] = await sql<{ provenAt: Date | null }[]>`
+      SELECT proven_at FROM auth_keys WHERE subject = 'ops@example.com'
+    `
+    expect(after.provenAt).not.toBe(null)
     expect((await viaSignIn(sql, "signIn", "ops@example.com", PASSWORD))?.role)
       .toBe(UserRole.ADMIN)
     expect(await roleChanges(sql, person!.id)).toEqual([
       "cli:operator-create from viewer to administrator",
     ])
+  })
+})
+
+Deno.test("operator:create proves an existing administrator whose address is still unproven (#1618)", async () => {
+  await withSchema(async (sql) => {
+    const person = await viaSignIn(sql, "signUp", "half@example.com", PASSWORD)
+    await sql`UPDATE users SET role = ${UserRole.ADMIN} WHERE id = ${person!.id}`
+    const ports = databasePorts(sql, PEPPER, () => Promise.reject(new Error("asked")))
+
+    expect(await createOperator("half@example.com", ports))
+      .toEqual({ outcome: OperatorCreateOutcome.Proved, id: person!.id })
+    const [key] = await sql<{ provenAt: Date | null }[]>`
+      SELECT proven_at FROM auth_keys WHERE subject = 'half@example.com'
+    `
+    expect(key.provenAt).not.toBe(null)
+    expect(await createOperator("half@example.com", ports))
+      .toEqual({ outcome: OperatorCreateOutcome.Unchanged, id: person!.id })
   })
 })
