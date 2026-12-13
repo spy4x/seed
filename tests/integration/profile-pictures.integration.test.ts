@@ -2,6 +2,7 @@
 import { expect } from "@std/expect"
 import type postgres from "postgres"
 import { ATTACHMENT_UPLOAD_BUDGET } from "@domain/attachments"
+import { AuthAuditEventType } from "@domain/identity"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { anyPicture, readablePicture, setUserPicture } from "@server/auth/profile-pictures.ts"
 import {
@@ -13,6 +14,8 @@ import {
 import { PostgresAttachmentRepository } from "@server/attachments/postgres-attachment-repository.ts"
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
+import { createPictureStore } from "../../apps/api/features/profile/picture.ts"
+import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { insertUser, team, withSchema } from "./group-team.ts"
 
 const WEBP = `image/webp`
@@ -118,6 +121,42 @@ Deno.test("profile pictures against Postgres", async (t) => {
       expect(removed?.user.id).toBe(person)
       expect(await updatedAt()).toEqual(before)
     })
+
+    await t.step(
+      "audits a picture change and removal in Postgres, and writes no audit row when removing none (#1623)",
+      async () => {
+        const person = await insertUser(sql)
+        const store = createPictureStore(new AppDbBase({ sql }))
+        const audits = () =>
+          sql<{ eventType: number; identifier: string | null; ip: string | null }[]>`
+            SELECT event_type, identifier, ip
+            FROM auth_audits
+            WHERE user_id = ${person}
+            ORDER BY id
+          `
+
+        await store.set(person, null, { ip: `192.0.2.10` })
+        expect(await audits()).toEqual([])
+
+        const pictureId = uuidV7()
+        await store.set(person, { id: pictureId, contentType: WEBP }, { ip: `192.0.2.11` })
+        await store.set(person, null, { ip: `192.0.2.12` })
+        await store.set(person, null, { ip: `192.0.2.13` })
+
+        expect(await audits()).toEqual([
+          {
+            eventType: AuthAuditEventType.PROFILE_UPDATED,
+            identifier: `picture`,
+            ip: `192.0.2.11`,
+          },
+          {
+            eventType: AuthAuditEventType.PROFILE_UPDATED,
+            identifier: `picture-removed`,
+            ip: `192.0.2.12`,
+          },
+        ])
+      },
+    )
 
     await t.step("refuses a picture type with no picture, and the other way round", async () => {
       const { onlyHere } = await team(sql)

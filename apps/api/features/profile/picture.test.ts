@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import {
+  AuthAuditEventType,
   PICTURE_MAX_BYTES,
   PictureCancelCommand,
   PictureConfirmCommand,
@@ -18,8 +19,10 @@ import {
   createPictureConfirmHandler,
   createPictureRemoveHandler,
   createPictureSignHandler,
+  createPictureStore,
   pictureAuditIdentifier,
   type PictureHandlerDependencies,
+  type PictureStoreDatabase,
 } from "./picture.ts"
 
 const OLD_PICTURE = `0190a000-0000-7000-8000-0000000000aa`
@@ -264,4 +267,106 @@ Deno.test("removing the picture deletes its file and tells the person's tabs; wi
 Deno.test("the audit row of a new picture and of a removed one say which it was (#453)", () => {
   expect(pictureAuditIdentifier({ id: OLD_PICTURE, contentType: `image/png` })).toBe(`picture`)
   expect(pictureAuditIdentifier(null)).toBe(`picture-removed`)
+})
+
+/** An in-memory database slice for {@link createPictureStore}: records every audit row written. */
+function pictureStoreDb(options: { picture?: string | null; gone?: boolean } = {}) {
+  let current: string | null = options.picture ?? null
+  let transactions = 0
+  const audits: Parameters<
+    Parameters<PictureStoreDatabase[`begin`]>[0] extends (tx: infer Tx) => unknown
+      ? Tx extends { authAudit: { insert: infer Insert } } ? Insert : never
+      : never
+  >[0][] = []
+  const db: PictureStoreDatabase = {
+    pictures: {
+      reserve: () => Promise.resolve(null),
+      claim: () => Promise.resolve(null),
+      release: () => Promise.resolve(),
+      forgetDeletion: () => Promise.resolve(),
+    },
+    begin: (work) => {
+      transactions++
+      return work({
+        pictures: {
+          set(userId, next) {
+            if (options.gone) return Promise.resolve(null)
+            const previous = current
+            current = next?.id ?? null
+            const user = { id: userId, pictureId: current } as unknown as User
+            return Promise.resolve({ user, previous })
+          },
+        },
+        authAudit: {
+          insert(row) {
+            audits.push(row)
+            return Promise.resolve({ id: audits.length } as never)
+          },
+        },
+      })
+    },
+  }
+  return {
+    store: createPictureStore(db),
+    audits,
+    transactions: () => transactions,
+  }
+}
+
+Deno.test("createPictureStore audits a new picture and a removed one, and writes no audit row when removing none (#1623)", async () => {
+  const { store, audits, transactions } = pictureStoreDb()
+
+  // Removing when the person has no picture changes nothing and writes no audit row.
+  const noop = await store.set(7, null, { ip: `192.0.2.1`, userAgent: `Firefox` })
+  expect(noop?.previous).toBe(null)
+  expect(audits).toEqual([])
+
+  // Setting a picture writes the `picture` audit row inside the transaction.
+  const added = await store.set(
+    7,
+    { id: OLD_PICTURE, contentType: `image/png` },
+    { ip: `192.0.2.2`, userAgent: `Safari` },
+  )
+  expect(added?.previous).toBe(null)
+  expect(added?.user.pictureId).toBe(OLD_PICTURE)
+  expect(audits).toEqual([
+    {
+      userId: 7,
+      eventType: AuthAuditEventType.PROFILE_UPDATED,
+      identifier: `picture`,
+      ip: `192.0.2.2`,
+      userAgent: `Safari`,
+    },
+  ])
+
+  // Removing an existing picture writes the `picture-removed` audit row inside the transaction.
+  const removed = await store.set(7, null, { ip: `192.0.2.3`, userAgent: `Chrome` })
+  expect(removed?.previous).toBe(OLD_PICTURE)
+  expect(removed?.user.pictureId).toBe(null)
+  expect(audits).toEqual([
+    {
+      userId: 7,
+      eventType: AuthAuditEventType.PROFILE_UPDATED,
+      identifier: `picture`,
+      ip: `192.0.2.2`,
+      userAgent: `Safari`,
+    },
+    {
+      userId: 7,
+      eventType: AuthAuditEventType.PROFILE_UPDATED,
+      identifier: `picture-removed`,
+      ip: `192.0.2.3`,
+      userAgent: `Chrome`,
+    },
+  ])
+  expect(transactions()).toBe(3)
+
+  // Removing again now that the picture is gone writes nothing more.
+  await store.set(7, null, {})
+  expect(audits).toHaveLength(2)
+
+  // A missing account returns null and writes no audit row.
+  const missing = pictureStoreDb({ gone: true })
+  expect(await missing.store.set(99, { id: OLD_PICTURE, contentType: `image/png` }, {})).toBe(null)
+  expect(missing.audits).toEqual([])
 })

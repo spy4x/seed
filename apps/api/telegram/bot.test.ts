@@ -34,7 +34,7 @@ function memoryLinks(linked = false, label = ADA) {
     account: (telegramUserId) =>
       Promise.resolve(
         telegramUserId === owner
-          ? { userId: USER_ID, firstName: `Ada`, mfa: UserMFAStatus.NOT_CONFIGURED }
+          ? { userId: USER_ID, firstName: label.firstName, mfa: UserMFAStatus.NOT_CONFIGURED }
           : null,
       ),
     prepare: (code, telegramUserId) => {
@@ -189,6 +189,29 @@ describe(`Seed's Telegram bot`, () => {
     await handle(`/link`, undefined, `ar`)
 
     expect(sent()[0]).toContain(`افتح ${iso(`https://app.example.com/profile/notifications`)}،`)
+  })
+
+  it(`greets a linked person on /start with their isolated name, and without one when blank`, async () => {
+    const named = bot({ links: memoryLinks(true) })
+    await named.handle(`/start`)
+    await named.handle(`/start`, undefined, `ar`)
+
+    expect(named.sent()).toEqual([
+      `Hi ${iso(`Ada`)}! Your account is linked. Send /help to see what I can do.`,
+      `مرحبًا ${iso(`Ada`)}! حسابك مرتبط. أرسل /help لترى ما يمكنني فعله.`,
+    ])
+
+    const nameless = bot({ links: memoryLinks(true, { firstName: ``, maskedAddress: null }) })
+    await nameless.handle(`/start`)
+    expect(nameless.sent()).toEqual([
+      `Hi! Your account is linked. Send /help to see what I can do.`,
+    ])
+
+    const unlinked = bot()
+    await unlinked.handle(`/start`)
+    expect(unlinked.sent()).toEqual([
+      BOT_TEXT.howToLink(`https://app.example.com/profile/notifications`),
+    ])
   })
 
   it(`answers a used Link button as a stale button, not as a mistyped code, and links nothing more`, async () => {
