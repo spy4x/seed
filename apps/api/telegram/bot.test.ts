@@ -224,6 +224,21 @@ describe(`Seed's Telegram bot`, () => {
     }
   })
 
+  it(`answers a Link press before taking the button off, so a slow edit cannot delay the reply`, async () => {
+    const links = memoryLinks()
+    const { handle, press, button, calls } = bot({ links })
+    await handle(`/link ${CODE}`)
+    const before = calls.length
+
+    await press(button())
+
+    const methods = calls.slice(before).map((call) => call.method)
+    const reply = methods.indexOf(`sendMessage`)
+    const remove = methods.indexOf(`editMessageReplyMarkup`)
+    expect(reply).toBeGreaterThanOrEqual(0)
+    expect(remove).toBeGreaterThan(reply)
+  })
+
   it(`links nothing when another Telegram user presses the Link button`, async () => {
     const links = memoryLinks()
     const { handle, press, button, sent } = bot({ links })
