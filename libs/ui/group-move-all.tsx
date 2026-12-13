@@ -20,7 +20,8 @@ export interface MoveAllResult {
   count: number
   /** Tags moved; left out or 0, the message names notes only. */
   tags?: number
-  toName: string
+  /** The target group's name, or `null` when the list no longer holds it. */
+  toName?: string | null
 }
 
 export interface GroupMoveAllFormProps {
@@ -159,19 +160,21 @@ function Done(
     box.current?.querySelector<HTMLElement>("[data-e2e=group-move-all-keep]")?.focus()
   }, [])
   const notes = t.t(`GroupMoveAll.notes`, { count: result.count })
-  const names = { from: groupName, to: result.toName }
+  const to = result.toName?.trim() || null
+  const tags = result.tags ? t.t(`GroupMoveAll.tags`, { count: result.tags }) : null
+  const parts = to
+    ? tags
+      ? t.parts(`GroupMoveAll.doneWithTags`, { from: groupName, to, notes, tags })
+      : t.parts(`GroupMoveAll.done`, { from: groupName, to, notes })
+    : tags
+    ? t.parts(`GroupMoveAll.doneWithTagsUnnamed`, { from: groupName, notes, tags })
+    : t.parts(`GroupMoveAll.doneUnnamed`, { from: groupName, notes })
   return (
     <div ref={box}>
       <Stack gap="lg">
         <p class="text-sm" role="status" data-e2e="group-move-all-done">
           <Rich
-            parts={result.tags
-              ? t.parts(`GroupMoveAll.doneWithTags`, {
-                ...names,
-                notes,
-                tags: t.t(`GroupMoveAll.tags`, { count: result.tags }),
-              })
-              : t.parts(`GroupMoveAll.done`, { ...names, notes })}
+            parts={parts}
             tags={{ value: (name) => <bdi translate={false}>{name}</bdi> }}
           />
         </p>

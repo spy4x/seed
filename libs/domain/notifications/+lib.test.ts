@@ -38,9 +38,19 @@ describe("notificationMessage", () => {
     })).toEqual({ key: "NotificationsScreen.roleChanged", group: "Family" })
   })
 
-  it("leaves the group's name to the sentence's own words when the payload lost it", () => {
+  it("picks an unnamed sentence with no group slot when the payload lost the group name", () => {
+    expect(notificationMessage({
+      kind: NotificationKind.InvitationReceived,
+      payload: { role: "editor" },
+    })).toEqual({ key: "NotificationsScreen.invitedUnnamed" })
+    expect(notificationMessage({
+      kind: NotificationKind.RoleChanged,
+      payload: { groupName: "   ", to: "admin" },
+    })).toEqual({ key: "NotificationsScreen.roleChangedUnnamed" })
     expect(notificationMessage({ kind: NotificationKind.RemovedFromGroup, payload: {} }))
-      .toEqual({ key: "NotificationsScreen.removed", group: null })
+      .toEqual({ key: "NotificationsScreen.removedUnnamed" })
+    expect(notificationMessage({ kind: NotificationKind.OwnershipReceived, payload: {} }))
+      .toEqual({ key: "NotificationsScreen.ownedUnnamed" })
   })
 
   it("names the day the export expires, when it is a date", () => {

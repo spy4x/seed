@@ -719,6 +719,26 @@ describe("GroupEditorScreen header", () => {
       )
     })
 
+    it("says the other group without quotes when the target group's name is unknown", async () => {
+      const screen = (props: Partial<GroupEditorScreenProps>) => (
+        <GroupEditorScreen {...mover} onMoveAll={() => {}} {...props} />
+      )
+      await mount(screen({}))
+      await click("[data-e2e=group-move-all-open]")
+      await rerender(screen({ moveAllResult: { count: 3, toName: null } }))
+      const done = find("[data-e2e=group-move-all-done]")
+      expect(done.textContent).toContain(`Moved 3 notes from "Team" to the other group.`)
+      expect(done.textContent).not.toContain(`"the other group"`)
+      expect([...done.querySelectorAll("bdi")].map((node) => node.textContent)).toEqual([`Team`])
+
+      await rerender(screen({ moveAllResult: { count: 3, tags: 2, toName: null } }))
+      expect(done.textContent).toContain(
+        `Moved 3 notes and 2 tags from "Team" to the other group.`,
+      )
+      expect(done.textContent).not.toContain(`"the other group"`)
+      expect([...done.querySelectorAll("bdi")].map((node) => node.textContent)).toEqual([`Team`])
+    })
+
     it("offers no delete after the move when the group cannot be deleted, and keeping the group closes", async () => {
       const closed = spy<[]>()
       const result = { count: 1, toName: "Archive" }
@@ -2481,6 +2501,15 @@ describe("the group screens in the en-XA pseudo-language", () => {
         groupName="Team"
         targets={[{ id: `g-2`, name: `Family` }]}
         result={{ count: 3, tags: 1, toName: `Family` }}
+        onDelete={() => {}}
+      />,
+      [`GroupMoveAll.keep`],
+    )
+    await expectTranslated(
+      <GroupMoveAllForm
+        groupName="Team"
+        targets={[{ id: `g-2`, name: `Family` }]}
+        result={{ count: 3, toName: null }}
         onDelete={() => {}}
       />,
       [`GroupMoveAll.keep`],

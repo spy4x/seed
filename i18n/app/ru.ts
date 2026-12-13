@@ -646,10 +646,13 @@ export default {
     "Перенесли {notes}: «<value>{from}</value>» → «<value>{to}</value>». Удалённые заметки остаются в этой группе и удалятся вместе с ней, если вы её удалите.",
   "GroupMoveAll.doneWithTags":
     "Перенесли {notes} и {tags}: «<value>{from}</value>» → «<value>{to}</value>». Удалённые заметки остаются в этой группе и удалятся вместе с ней, если вы её удалите.",
+  "GroupMoveAll.doneUnnamed":
+    "Перенесли {notes} из «<value>{from}</value>» в другую группу. Удалённые заметки остаются в этой группе и удалятся вместе с ней, если вы её удалите.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "Перенесли {notes} и {tags} из «<value>{from}</value>» в другую группу. Удалённые заметки остаются в этой группе и удалятся вместе с ней, если вы её удалите.",
   "GroupMoveAll.keep": "Оставить группу",
   "GroupMoveAll.delete": "Удалить «{name}»…",
   "GroupMoveAll.failed": "Не удалось перенести данные",
-  "GroupMoveAll.otherGroup": "другая группа",
   "GroupPicker.label": "Группа: {name}",
   "GroupPicker.choose": "Выберите группу",
   "GroupPicker.tip": "{name} · {role}",
@@ -899,10 +902,13 @@ export default {
   "NotificationsScreen.roleOwner": "Теперь вы владелец группы «<group>{group}</group>».",
   "NotificationsScreen.roleMember": "Теперь вы участник группы «<group>{group}</group>».",
   "NotificationsScreen.invited": "Вас пригласили в группу «<group>{group}</group>».",
+  "NotificationsScreen.invitedUnnamed": "Вас пригласили в группу.",
   "NotificationsScreen.roleChanged": "Ваша роль в группе «<group>{group}</group>» изменилась.",
+  "NotificationsScreen.roleChangedUnnamed": "Ваша роль в группе изменилась.",
   "NotificationsScreen.removed": "Вас исключили из группы «<group>{group}</group>».",
+  "NotificationsScreen.removedUnnamed": "Вас исключили из группы.",
   "NotificationsScreen.owned": "Теперь вы владелец группы «<group>{group}</group>».",
-  "NotificationsScreen.someGroup": "без названия",
+  "NotificationsScreen.ownedUnnamed": "Теперь вы владелец группы.",
   "NotificationsScreen.reminderFirstNote":
     "Сохраните заметку, которую только что написали: пока она есть только в этом браузере. Добавьте способ входа — и она откроется на любом устройстве.",
   "NotificationsScreen.reminderThirdVisit":
