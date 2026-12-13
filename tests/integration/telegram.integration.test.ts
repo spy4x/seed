@@ -384,3 +384,38 @@ Deno.test(`telegram: a password reset and a password change each end the link, w
       }])
   })
 })
+
+Deno.test(`telegram: blocking then unblocking a person drops waiting codes and Link presses (#1609)`, async () => {
+  await withSchema(async (sql) => {
+    const { db, accounts, links } = services(sql, { now: T0 })
+    const ada = await insertUser(sql)
+    const bob = await insertUser(sql)
+    const operator = await insertUser(sql)
+    await sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id = ${operator}`
+    const admin = createAdmin({
+      db,
+      pageSize: 10,
+      resetByAddress: () => Promise.reject(new Error(`unused`)),
+      now: () => T0,
+    })
+    const actor = { user: { id: operator, role: UserRole.OPERATOR } } as AppAuthState
+    const app = new Hono().post(
+      `/:kind`,
+      async (c) => c.json(await admin.act(c, actor, ada, Number(c.req.param(`kind`)))),
+    )
+    const act = async (kind: AdminActionKind) =>
+      await (await app.request(`http://local/${kind}`, { method: `POST` })).json()
+
+    const adaLater = await prepareForLater(accounts, links, ada, TG)
+    const bobLater = await prepareForLater(accounts, links, bob, TG + 2)
+
+    expect(await act(AdminActionKind.Block)).toMatchObject({ outcome: AdminActOutcome.Done })
+    expect(await act(AdminActionKind.Unblock)).toMatchObject({ outcome: AdminActOutcome.Done })
+
+    expect(await links.link(adaLater.press, TG)).toBe(`stale`)
+    expect(await linkWith(links, adaLater.code, TG + 1)).toBe(`invalid`)
+    expect(await linkedTelegram(sql, ada)).toEqual([])
+    expect(await linkWith(links, (await accounts.issueCode(ada))!.code, TG)).toBe(`linked`)
+    expect(await links.link(bobLater.press, TG + 2)).toBe(`linked`)
+  })
+})
