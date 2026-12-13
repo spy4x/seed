@@ -194,6 +194,10 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
   ): Promise<Attachment> {
     const kind = this.kind
     return await this.sql.begin(async (tx: postgres.TransactionSql) => {
+      // Lock order: `users` -> `groups` -> `group_members` (via `lockActorRole`), then
+      // `file_uploads`, then the record row. Taking `users` before `groups` matches account
+      // deletion (`lockAccountForDeletion`, `hardDeleteAccount`) so the INSERT's foreign-key
+      // lock on `users` cannot deadlock with it.
       const role = await lockWriter(tx, kind, groupId, actorId)
       const [uploadRow] = await tx<{ cancelledAt: Date | null }[]>`
         SELECT cancelled_at FROM file_uploads WHERE id = ${upload.id} FOR UPDATE
