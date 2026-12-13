@@ -91,7 +91,7 @@ describe("notes store quick create", () => {
       Promise.reject(new RealtimeRequestError("forbidden", "The note limit is reached", refusal))
     )
     expect(await store.quickCreate({ groupId: OPEN, id: "n-3", title: "Eleventh" })).toEqual({
-      errors: { title: null, form: "The note limit is reached", plan: refusal },
+      errors: { title: null, form: { text: "The note limit is reached" }, plan: refusal },
     })
   })
 })

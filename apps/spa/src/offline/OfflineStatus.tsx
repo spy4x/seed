@@ -63,7 +63,11 @@ function noteView(t: Translator<string>, entry: NoteEntry): ConflictView {
       ? t.t(`OfflineStatus.deletedNote`)
       : entry.payload.title || t.t(`OfflineStatus.untitledNote`),
     reason: entry.conflict?.reason ?? "version",
-    message: entry.conflict?.message ?? null,
+    message: entry.conflict?.message
+      ? entry.conflict.reason === "rejected"
+        ? { text: entry.conflict.message }
+        : entry.conflict.message
+      : null,
     mine: entry.kind === "delete"
       ? t.t(`OfflineStatus.youDeletedNote`)
       : `${entry.payload.title}\n${entry.payload.body}`.trim(),
@@ -87,7 +91,11 @@ function tagView(t: Translator<string>, entry: TagEntry): ConflictView {
       ? t.t(`OfflineStatus.tag`, { name: isolate(entry.payload.name) })
       : t.t(`OfflineStatus.tagNoName`),
     reason: entry.conflict?.reason ?? "version",
-    message: entry.conflict?.message ?? null,
+    message: entry.conflict?.message
+      ? entry.conflict.reason === "rejected"
+        ? { text: entry.conflict.message }
+        : entry.conflict.message
+      : null,
     mine: entry.kind === "delete"
       ? t.t(`OfflineStatus.youDeletedTag`)
       : `${entry.payload.name} (${colorName(entry.payload.color)})`,

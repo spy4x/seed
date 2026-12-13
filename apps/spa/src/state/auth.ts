@@ -24,6 +24,7 @@ import {
 } from "@spy4x/platform/browser/passkey"
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
+import type { ErrorAnswer } from "@ui/message.ts"
 import { languages } from "../i18n.ts"
 import { apiFetch } from "./api.ts"
 import { asUser } from "./realtime-call.ts"
@@ -173,9 +174,14 @@ export async function bootstrapSession(
 
 async function handleAuthResponse(
   result: Awaited<ReturnType<typeof apiFetch<SessionUser | PendingSecondFactor>>>,
-): Promise<{ ok: boolean; mfaRequired: boolean; error?: string }> {
+): Promise<{ ok: boolean; mfaRequired: boolean; error?: string; refusal?: ErrorAnswer }> {
   if (!result.ok) {
-    return { ok: false, mfaRequired: false, error: result.error.message }
+    return {
+      ok: false,
+      mfaRequired: false,
+      error: result.error.message,
+      refusal: result.error,
+    }
   }
   const mfaRequired = result.status === 202
   forgetOwedSignOut()
@@ -193,6 +199,7 @@ export async function signIn(login: string, password: string): Promise<{
   ok: boolean
   mfaRequired: boolean
   error?: string
+  refusal?: ErrorAnswer
 }> {
   const result = await apiFetch<SessionUser | PendingSecondFactor>("/api/auth/password/check", {
     method: "POST",
@@ -210,7 +217,7 @@ export type PasskeySignInAnswer =
    * It failed. `picked` says whether the device gave a passkey and the server refused it; before
    * that, the server's options or the device itself failed.
    */
-  | { ok: false; cancelled: false; picked: boolean; error: string }
+  | { ok: false; cancelled: false; picked: boolean; error: string; refusal?: ErrorAnswer }
 
 /**
  * Signs in with a passkey. Signed out, any passkey of the site will do, and `autofill`
@@ -233,7 +240,13 @@ export async function signInWithPasskey(
     signal,
   })
   if (!options.ok) {
-    return { ok: false, cancelled: false, picked: false, error: options.error.message }
+    return {
+      ok: false,
+      cancelled: false,
+      picked: false,
+      error: options.error.message,
+      refusal: options.error,
+    }
   }
   let credential
   try {
@@ -251,7 +264,15 @@ export async function signInWithPasskey(
     await signalUnknownPasskey(options.data.rpId, credential.id, browser)
   }
   const answer = await handleAuthResponse(result)
-  if (!answer.ok) return { ok: false, cancelled: false, picked: true, error: answer.error ?? "" }
+  if (!answer.ok) {
+    return {
+      ok: false,
+      cancelled: false,
+      picked: true,
+      error: answer.error ?? "",
+      refusal: answer.refusal,
+    }
+  }
   return { ok: true, mfaRequired: answer.mfaRequired }
 }
 
@@ -279,7 +300,7 @@ export type SignUpStepAnswer =
   /** No sign-up waits any more: the page shows "This sign-up expired". */
   | { ok: false; expired: true }
   /** Refused with a message to show; `offline` when the request never left the browser. */
-  | { ok: false; expired?: false; error?: string; offline?: boolean }
+  | { ok: false; expired?: false; error?: string; refusal?: ErrorAnswer; offline?: boolean }
 
 /**
  * The `invitation` field of a sign-up's body, or none without a token: an `invite` server needs it
@@ -315,7 +336,9 @@ export async function signUp(
         ...invitationField(invitation),
       }),
     })
-    return result.ok ? { ok: true } : { ok: false, error: result.error.message }
+    return result.ok
+      ? { ok: true }
+      : { ok: false, error: result.error.message, refusal: result.error }
   } catch (_unreachable) {
     return UNREACHED
   }
@@ -405,7 +428,7 @@ function ownMessage(result: { status: number; error: { message: string } }): str
 export type CodeRequestAnswer =
   | { ok: true }
   /** Refused: `field` when the address itself was, `offline` when the request never left. */
-  | { ok: false; error?: string; field?: boolean; offline?: boolean }
+  | { ok: false; error?: string; refusal?: ErrorAnswer; field?: boolean; offline?: boolean }
 
 /** What a step of a mailed code answered: a new code, or a code typed. */
 export type CodeStepAnswer =
@@ -413,7 +436,7 @@ export type CodeStepAnswer =
   /** The code expired, was used or took too many tries: only a new request goes on. */
   | { ok: false; dead: true }
   /** Refused with a message to show; `offline` when the request never left the browser. */
-  | { ok: false; dead?: false; error?: string; offline?: boolean }
+  | { ok: false; dead?: false; error?: string; refusal?: ErrorAnswer; offline?: boolean }
 
 /** The answer of a code step's call that never reached the API. */
 const CODE_UNREACHED: CodeStepAnswer = { ok: false, offline: true }
@@ -426,7 +449,12 @@ async function requestCode(path: string, body: object): Promise<CodeRequestAnswe
       body: JSON.stringify(body),
     })
     if (result.ok) return { ok: true }
-    return { ok: false, error: ownMessage(result), field: result.status === 400 }
+    return {
+      ok: false,
+      error: ownMessage(result),
+      refusal: result.status >= 500 ? undefined : result.error,
+      field: result.status === 400,
+    }
   } catch (_unreachable) {
     return { ok: false, offline: true }
   }
@@ -450,9 +478,11 @@ async function resendCode(path: string): Promise<CodeStepAnswer> {
   try {
     const result = await apiFetch<ApiSuccessResponse>(path, { method: `POST` })
     if (result.ok) return { ok: true }
-    return result.status === 410
-      ? { ok: false, dead: true }
-      : { ok: false, error: ownMessage(result) }
+    return result.status === 410 ? { ok: false, dead: true } : {
+      ok: false,
+      error: ownMessage(result),
+      refusal: result.status >= 500 ? undefined : result.error,
+    }
   } catch (_unreachable) {
     return CODE_UNREACHED
   }
@@ -511,9 +541,11 @@ export async function verifySignInCode(
     return { ok: false, offline: true }
   }
   if (!result.ok) {
-    return result.status === 410
-      ? { ok: false, dead: true }
-      : { ok: false, error: ownMessage(result) }
+    return result.status === 410 ? { ok: false, dead: true } : {
+      ok: false,
+      error: ownMessage(result),
+      refusal: result.status >= 500 ? undefined : result.error,
+    }
   }
   if (`guestTaken` in result.data) return { ok: false, guestTaken: true }
   forgetOwedSignOut()
@@ -648,13 +680,15 @@ export async function signOut(): Promise<void> {
   }
 }
 
-export async function checkTotp(otp: string): Promise<{ ok: boolean; error?: string }> {
+export async function checkTotp(
+  otp: string,
+): Promise<{ ok: boolean; error?: string; refusal?: ErrorAnswer }> {
   const result = await apiFetch<SessionUser>("/api/auth/totp/check", {
     method: "POST",
     body: JSON.stringify({ otp }),
   })
   if (!result.ok) {
-    return { ok: false, error: result.error.message }
+    return { ok: false, error: result.error.message, refusal: result.error }
   }
   forgetOwedSignOut()
   sessionState.value = {

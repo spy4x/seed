@@ -34,6 +34,7 @@ import {
   yearlySavingOf,
 } from "@domain/billing"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 
 /** The paid plan the tab offers. The catalog has one, Pro, billed per member. */
 const DEFAULT_PLAN = PAID_PLANS[0]
@@ -135,7 +136,7 @@ export interface GroupBillingPanelProps {
    * Why the billing could not be read, or the checkout or the portal could not be opened: one of
    * {@link BILLING_MESSAGES}, or the API's own message.
    */
-  error?: string | null
+  error?: Message | null
   /** New on every refusal, so focus moves to the message even when its text repeats. */
   errorId?: number
   /** The checkout or the portal is being opened: every button that opens one is busy. */
@@ -171,8 +172,6 @@ export const BILLING_MESSAGES = {
   portalUnreachable: `GroupBillingPanel.portalUnreachable`,
 } as const
 
-const MESSAGE_KEYS: readonly string[] = Object.values(BILLING_MESSAGES)
-
 /**
  * A group's Billing tab: what the group pays, when, and for the owner the one way to
  * change it. A free group's owner starts the trial or upgrades (the provider's checkout); a paying
@@ -183,9 +182,7 @@ const MESSAGE_KEYS: readonly string[] = Object.values(BILLING_MESSAGES)
 export function GroupBillingPanel(props: GroupBillingPanelProps): JSX.Element {
   const { billing, groupName, errorId } = props
   const t = useAppText()
-  const error = props.error && MESSAGE_KEYS.includes(props.error)
-    ? t.t(props.error)
-    : props.error ?? null
+  const error = messageText(t, props.error)
   const message = useRef<HTMLDivElement>(null)
   // A refused checkout or portal has no field to fix, so focus lands on the message.
   useEffect(() => {
@@ -635,7 +632,7 @@ export interface SeatPriceConfirmProps {
   checked: boolean
   onChange?: (checked: boolean) => void
   /** Why the create was refused for want of the confirmation, or `null`. */
-  error?: string | null
+  error?: Message | null
 }
 
 /**
@@ -645,14 +642,15 @@ export interface SeatPriceConfirmProps {
  * moves to the box when the create was refused for it.
  */
 export function SeatPriceConfirm(
-  { seatPrice, checked, onChange, error = null }: SeatPriceConfirmProps,
+  { seatPrice, checked, onChange, error: rawError = null }: SeatPriceConfirmProps,
 ): JSX.Element {
   const box = useRef<HTMLInputElement>(null)
+  const t = useAppText()
+  const error = messageText(t, rawError)
   useEffect(() => {
     if (error) box.current?.focus()
   }, [error])
   const { seats, amount, currency, period } = seatPrice
-  const t = useAppText()
   const format = useFormat()
   const money = (value: number) => formatMoney(value, currency, format.locale)
   return (

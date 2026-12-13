@@ -11,6 +11,7 @@ import {
   type SignedAttachmentUpload,
 } from "@domain/attachments"
 import type { KeyedMessage, Message } from "@ui/message.ts"
+import { describeMessage } from "../i18n.ts"
 import { callCommand, callQuery, canCall } from "../modules.ts"
 import { preferencesState } from "./preferences.ts"
 
@@ -113,7 +114,10 @@ function refusalOf(error: unknown, name: string, size: number, locale: string): 
     case `UPLOAD_BUDGET`:
       return { key: `AttachmentMessages.budget`, values: { name } }
   }
-  return error instanceof Error && error.message ? error.message : UPLOAD_FAILED
+  return describeMessage(
+    error,
+    error instanceof Error && error.message ? { text: error.message } : { key: UPLOAD_FAILED },
+  )
 }
 
 function typeError(name: string): KeyedMessage {
@@ -236,7 +240,12 @@ export function createAttachmentsStore(dependencies: AttachmentDependencies) {
       void linkImages(read, group)
     } catch (cause) {
       if (!isCurrent(read)) return
-      error.value = cause instanceof Error ? cause.message : `AttachmentMessages.load`
+      error.value = describeMessage(
+        cause,
+        cause instanceof Error && cause.message
+          ? { text: cause.message }
+          : { key: `AttachmentMessages.load` },
+      )
     } finally {
       if (isCurrent(read)) loading.value = false
     }

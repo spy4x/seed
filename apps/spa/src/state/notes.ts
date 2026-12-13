@@ -1,8 +1,9 @@
 import { computed, signal } from "@preact/signals"
-import { ConnectionLostError, describeError, RealtimeRequestError } from "@spy4x/realtime"
+import { ConnectionLostError, RealtimeRequestError } from "@spy4x/realtime"
 import { type PlanRefusal, readPlanRefusal } from "@domain/billing"
+import type { Message } from "@ui/message.ts"
 import { apiAsUser } from "./realtime-call.ts"
-import { refusedField } from "../i18n.ts"
+import { describeMessage, refusedField } from "../i18n.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { callCommand, callQuery, canCall, currentLayer, offlineNotes } from "../modules.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -86,8 +87,8 @@ interface Draft {
 }
 
 export interface FormErrors {
-  title: string | null
-  form: string | null
+  title: Message | null
+  form: Message | null
   /** The group's plan refused the write: the screen shows an upgrade prompt for it. */
   plan?: PlanRefusal | null
 }
@@ -153,7 +154,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
   const groupId = signal<string | null>(null)
   const notes = signal<readonly NoteItem[]>([])
   const loading = signal(false)
-  const listError = signal<string | null>(null)
+  const listError = signal<Message | null>(null)
   const draftId = signal(dependencies.newId())
   const draft = signal<Draft>(EMPTY_DRAFT)
   const createErrors = signal<FormErrors>(NO_ERRORS)
@@ -182,7 +183,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
    */
   const undoOutcome = signal<{ id: string; restored: boolean } | null>(null)
   /** The refusal of the last move, shown beside the move button. */
-  const moveError = signal<string | null>(null)
+  const moveError = signal<Message | null>(null)
   /** The open note is not in the open group: it is gone, or it is in another group. */
   const missing = signal(false)
   /** The open note is in another of the person's groups, with this id. Set with `missing`. */
@@ -267,7 +268,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
       await refresh()
     } catch (cause) {
       // A failed read of a group closed meanwhile is not the open group's failure.
-      if (groupId.value === forGroup) listError.value = describeError(cause, NOTE_MESSAGES.load)
+      if (groupId.value === forGroup) listError.value = describeMessage(cause, NOTE_MESSAGES.load)
     }
   }
 
@@ -287,7 +288,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
       await readDeleted(forGroup)
     } catch (cause) {
       // A failed read of a group closed meanwhile is not the open group's failure.
-      if (groupId.value === forGroup) listError.value = describeError(cause, NOTE_MESSAGES.load)
+      if (groupId.value === forGroup) listError.value = describeMessage(cause, NOTE_MESSAGES.load)
     } finally {
       deletedLoading.value = false
     }
@@ -362,7 +363,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
         if (stale()) return
         elsewhere.value = other
         missing.value = true
-      } else listError.value = describeError(cause, NOTE_MESSAGES.load)
+      } else listError.value = describeMessage(cause, NOTE_MESSAGES.load)
     }
   }
 
@@ -393,7 +394,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
       const title = refusedField(cause, "title")
       createErrors.value = {
         title,
-        form: title ? null : describeError(cause, NOTE_MESSAGES.create),
+        form: title ? null : describeMessage(cause, NOTE_MESSAGES.create),
         plan: planRefusal(cause),
       }
       return null
@@ -426,7 +427,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
       return {
         errors: {
           title,
-          form: title ? null : describeError(cause, NOTE_MESSAGES.create),
+          form: title ? null : describeMessage(cause, NOTE_MESSAGES.create),
           plan: planRefusal(cause),
         },
       }
@@ -470,7 +471,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
             ? null
             : code === "NOTE_NOT_FOUND"
             ? NOTE_MESSAGES.gone
-            : describeError(cause, NOTE_MESSAGES.save),
+            : describeMessage(cause, NOTE_MESSAGES.save),
         }
       }
       return false
@@ -505,7 +506,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
       const code = noteCode(cause)
       listError.value = code === "VERSION_CONFLICT"
         ? NOTE_MESSAGES.deleteConflict
-        : describeError(cause, NOTE_MESSAGES.delete)
+        : describeMessage(cause, NOTE_MESSAGES.delete)
       // The page of this note offers the latest version; the list is read again.
       const edit = editing.value
       if (code === "VERSION_CONFLICT" && edit?.id === note.id) {
@@ -543,7 +544,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
         form: code === "NOTE_NOT_FOUND"
           ? NOTE_MESSAGES.restoreGone
           : cause instanceof RealtimeRequestError
-          ? describeError(cause, NOTE_MESSAGES.restore)
+          ? describeMessage(cause, NOTE_MESSAGES.restore)
           : NOTE_MESSAGES.restoreOffline,
         plan: planRefusal(cause),
       }
@@ -610,7 +611,7 @@ export function createNotesStore(dependencies: NotesDependencies) {
       moveError.value = code === "NOTE_NOT_FOUND"
         ? NOTE_MESSAGES.moveGone
         : cause instanceof RealtimeRequestError
-        ? describeError(cause, NOTE_MESSAGES.move)
+        ? describeMessage(cause, NOTE_MESSAGES.move)
         : NOTE_MESSAGES.moveOffline
       // The list is stale: another member changed it first.
       if (code === "NOTE_NOT_FOUND") await refresh().catch(() => {})

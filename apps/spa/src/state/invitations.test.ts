@@ -3,6 +3,10 @@ import { afterEach, describe, it } from "@std/testing/bdd"
 import { GUEST_REFUSAL_CODE, type User } from "@domain/identity"
 import { GroupRole } from "@domain/groups"
 import { EMPTY_INVITATION_DRAFT } from "@ui/group-invitations.tsx"
+import { ENGLISH } from "@ui/i18n-testing.ts"
+import { messageText } from "@ui/message.ts"
+
+const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import { createInvitationsStore, type InvitationFetch } from "./invitations.ts"
 import { sessionState } from "./session.ts"
 import { guestRefusal } from "./guest-refusal.ts"
@@ -108,7 +112,9 @@ describe("invitations store", () => {
 
     expect(await store.create()).toBe(false)
 
-    expect(store.createError.value?.message).toBe("The group has reached its plan's limit.")
+    expect(english(store.createError.value?.message)).toBe(
+      "The group has reached its plan's limit.",
+    )
     expect(store.createError.value?.plan).toEqual(plan)
     expect(store.created.value).toBeNull()
   })
@@ -150,11 +156,11 @@ describe("invitations store", () => {
     await store.open("g-1")
 
     expect(await store.create()).toBe(false)
-    expect(store.createError.value).toEqual({
-      message: "Confirm that each new member adds to the group's bill.",
-      code: "SEAT_PRICE_NOT_ACCEPTED",
-      plan: null,
-    })
+    expect(store.createError.value?.code).toBe("SEAT_PRICE_NOT_ACCEPTED")
+    expect(store.createError.value?.plan).toBeNull()
+    expect(english(store.createError.value?.message)).toBe(
+      "Confirm that each new member adds to the group's bill.",
+    )
 
     store.acceptSeatPrice.value = true
     await store.create()
@@ -179,10 +185,10 @@ describe("invitations store", () => {
     expect(await store.revoke("i-2")).toBe(false)
 
     expect(store.invitations.value?.map((r) => r.id)).toEqual(["i-2"])
-    expect(store.revokeError.value).toEqual({
-      invitationId: "i-2",
-      message: "Your role in this group doesn't allow this.",
-    })
+    expect(store.revokeError.value?.invitationId).toBe("i-2")
+    expect(english(store.revokeError.value?.message)).toBe(
+      "Your role in this group doesn't allow this.",
+    )
   })
 
   it("words a refusal of the shared guards in its own sentence, not in theirs", async () => {
@@ -196,10 +202,10 @@ describe("invitations store", () => {
 
     expect(await store.revoke("i-1")).toBe(false)
 
-    expect(store.revokeError.value).toEqual({
-      invitationId: "i-1",
-      message: "Could not complete the invitation request. Try again.",
-    })
+    expect(store.revokeError.value?.invitationId).toBe("i-1")
+    expect(english(store.revokeError.value?.message)).toBe(
+      "Could not complete the invitation request. Try again.",
+    )
   })
 
   it("previews a link and says why it no longer works, worded by its reason", async () => {
@@ -216,7 +222,9 @@ describe("invitations store", () => {
     await store.loadPreview(token)
 
     expect(calls[0]).toEqual({ method: "POST", url: "/api/invitations/preview", body: { token } })
-    expect(store.previewError.value).toBe("This invitation has expired. Ask for a new one.")
+    expect(english(store.previewError.value)).toBe(
+      "This invitation has expired. Ask for a new one.",
+    )
     expect(store.preview.value).toBeNull()
   })
 
@@ -243,7 +251,8 @@ describe("invitations store", () => {
 
     expect(await store.accept({ token })).toBeNull()
 
-    expect(store.answerError.value).toMatchObject({ ref: token, message: /out of reach/ })
+    expect(store.answerError.value?.ref).toBe(token)
+    expect(english(store.answerError.value?.message)).toMatch(/reach/)
     expect(store.answering.value).toBeNull()
   })
 })

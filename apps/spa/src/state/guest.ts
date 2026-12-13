@@ -90,7 +90,7 @@ export async function switchFromGuest(
   } catch (_unreachable) {
     return { ok: false, error: { key: `GuestScreens.offline` } }
   }
-  if (!result.ok) return { ok: false, error: result.error.message }
+  if (!result.ok) return { ok: false, error: { error: result.error } }
   await bootstrapSession()
   return { ok: true, result: result.data }
 }
@@ -117,7 +117,7 @@ export async function deleteGuestAccount(
   } catch (_unreachable) {
     return { ok: false, error: { key: `GuestScreens.offline` } }
   }
-  if (!result.ok) return { ok: false, error: result.error.message }
+  if (!result.ok) return { ok: false, error: { error: result.error } }
   signOutChosen.value = true
   sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false }
   return { ok: true }

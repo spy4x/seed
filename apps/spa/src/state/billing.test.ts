@@ -3,6 +3,10 @@ import { describe, it } from "@std/testing/bdd"
 import type { ApiResult } from "@spy4x/platform/api"
 import { BillingPeriod } from "@domain/billing"
 import { BILLING_MESSAGES } from "@ui/billing-screen.tsx"
+import { ENGLISH } from "@ui/i18n-testing.ts"
+import { messageText } from "@ui/message.ts"
+
+const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import { createBillingStore } from "./billing.ts"
 
 const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"
@@ -104,7 +108,7 @@ describe("billing store", () => {
     await store.load(groupId)
 
     expect(store.current.value).toBeNull()
-    expect(store.error.value?.message).toBe(BILLING_MESSAGES.unreadable)
+    expect(store.error.value?.message).toEqual({ key: BILLING_MESSAGES.unreadable })
   })
 
   it("posts the chosen plan to the checkout and leaves for the provider's page", async () => {
@@ -162,10 +166,10 @@ describe("billing store", () => {
 
     await store.checkout(groupId, "pro")
 
-    expect(store.error.value).toMatchObject({
-      groupId,
-      message: "Only the owner can manage the group's billing",
-    })
+    expect(store.error.value?.groupId).toBe(groupId)
+    expect(english(store.error.value?.message)).toBe(
+      "Only the owner can manage the group's billing",
+    )
     expect(store.pending.value).toBe(false)
     expect(left).toEqual([])
   })
@@ -182,7 +186,7 @@ describe("billing store", () => {
     const first = store.error.value
     await store.checkout(groupId, "pro")
 
-    expect(store.error.value?.message).toBe(first?.message)
+    expect(store.error.value?.message).toEqual(first?.message)
     expect(store.error.value?.id).not.toBe(first?.id)
   })
 
@@ -196,7 +200,7 @@ describe("billing store", () => {
     await store.portal(groupId)
 
     expect(left).toEqual([])
-    expect(store.error.value?.message).toBe(BILLING_MESSAGES.unsafePage)
+    expect(store.error.value?.message).toEqual({ key: BILLING_MESSAGES.unsafePage })
     expect(store.pending.value).toBe(false)
   })
 
@@ -204,11 +208,11 @@ describe("billing store", () => {
     const { store } = harness(new TypeError("Failed to fetch"))
 
     await store.portal(groupId)
-    expect(store.error.value?.message).toBe(BILLING_MESSAGES.portalUnreachable)
+    expect(store.error.value?.message).toEqual({ key: BILLING_MESSAGES.portalUnreachable })
     expect(store.pending.value).toBe(false)
 
     await store.checkout(groupId, "pro")
-    expect(store.error.value?.message).toBe(BILLING_MESSAGES.checkoutUnreachable)
+    expect(store.error.value?.message).toEqual({ key: BILLING_MESSAGES.checkoutUnreachable })
     expect(store.pending.value).toBe(false)
   })
 

@@ -10,6 +10,7 @@ import { canTransfer, type GroupRole } from "@domain/groups"
 import { type GroupMemberRow, memberLabel } from "./group-members.tsx"
 import { ScreenForm } from "./progressive.tsx"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 
 /** What the owner has filled in to hand the group over. */
 export interface TransferDraft {
@@ -26,7 +27,7 @@ export const EMPTY_TRANSFER_DRAFT: TransferDraft = { userId: null, name: "", pas
 /** A refused transfer: its message, under the field it is about, or under the form for none. */
 export interface TransferError {
   field: "name" | "password" | null
-  message: string
+  message: Message
 }
 
 /** The field an API error code of a transfer is about, so both apps show it in the same place. */
@@ -109,7 +110,8 @@ export function GroupTransferForm(
 
   if (candidates.length === 0) return null
   const change = (patch: Partial<TransferDraft>) => onDraftChange?.({ ...draft, userId, ...patch })
-  const errorOf = (field: TransferError["field"]) => error?.field === field ? error.message : null
+  const errorOf = (field: TransferError["field"]) =>
+    error?.field === field ? messageText(t, error.message) : null
 
   return (
     <ScreenForm pending={transferring} onSubmit={onTransfer}>
@@ -165,7 +167,9 @@ export function GroupTransferForm(
           />
         </Field>
         <div ref={message} tabIndex={-1} data-e2e="group-transfer-error">
-          <ErrorState message={error && error.field === null ? error.message : null} />
+          <ErrorState
+            message={error && error.field === null ? messageText(t, error.message) : null}
+          />
         </div>
         <DialogActions>
           <Button type="button" variant="outline" onClick={onCancel}>

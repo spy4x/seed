@@ -16,14 +16,27 @@ import type { OAuthNotice } from "@domain/identity"
 import app from "@i18n/app/en.ts"
 import errors from "@i18n/errors/en.ts"
 
-/** A message key of the `app` catalog with the values its sentence names. */
+/** A message key of the `app` or `errors` catalog with the values its sentence names. */
 export interface KeyedMessage {
   key: string
   values?: MessageValues
 }
 
-/** A store's words: a key, a key with its values, or the API's text as it came. */
-export type Message = string | KeyedMessage
+/** Plain text that is no catalog key, such as a sentence from the server: shown as it came. */
+export interface TextMessage {
+  text: string
+}
+
+/** An API refusal translated at render in the person's language ({@link errorText}). */
+export interface RefusalMessage {
+  error: ErrorAnswer
+}
+
+/**
+ * A store's words: a catalog key, a key with its values, plain text shown as it came, or an API
+ * refusal translated at render.
+ */
+export type Message = string | KeyedMessage | TextMessage | RefusalMessage
 
 /** `message` in the translator's language; `null` for no message. */
 export function messageText(
@@ -31,7 +44,10 @@ export function messageText(
   message: Message | null | undefined,
 ): string | null {
   if (message === null || message === undefined || message === ``) return null
-  return typeof message === `string` ? t.t(message) : t.t(message.key, message.values)
+  if (typeof message === `string`) return t.t(message)
+  if (`text` in message) return message.text === `` ? null : message.text
+  if (`error` in message) return errorText(t, message.error) || null
+  return t.t(message.key, message.values)
 }
 
 /** `message` in the translator's language, or an empty string for none. */
@@ -85,25 +101,30 @@ export function known(key: string): boolean {
 }
 
 /**
- * The text of one failed field in the translator's language: `Field.<code>` of the `errors`
- * catalog with the rule filled in, or a plain "not valid" for a code the catalog lacks. A numeric
- * rule is also the plural count, so "at most 1 character" and "at most 5 characters" both read
- * right.
+ * The key and values of one failed field in the `errors` catalog, for a store to keep and a screen
+ * to render in the person's current language: `Field.<code>` with the rule filled in, or
+ * `Field.invalid` for a code the catalog lacks. A numeric rule is also the plural count, so "at
+ * most 1 character" and "at most 5 characters" both read right.
  */
-export function fieldText(t: Translator<string>, field: FieldError): string {
+export function fieldMessage(field: FieldError): KeyedMessage {
   const { code, values = {} } = field
   const rule = values.rule
   // A string that must not be empty fails `minLength` 1: say "fill this in", not "1 character".
-  if (code === `minLength` && rule === 1) return t.t(`Field.required`)
+  if (code === `minLength` && rule === 1) return { key: `Field.required` }
   const exclusive = values.exclusive === true && (code === `min` || code === `max`)
   const key = `Field.${code}${exclusive ? `Exclusive` : ``}`
-  if (!known(key)) return t.t(`Field.invalid`)
+  if (!known(key)) return { key: `Field.invalid` }
   const filled: Record<string, string | number> = {}
   for (const [name, value] of Object.entries(values)) {
     if (typeof value !== `boolean`) filled[name] = value
   }
   if (typeof rule === `number`) filled.count = rule
-  return t.t(key, filled)
+  return { key, values: filled }
+}
+
+/** The text of one failed field in the translator's language ({@link fieldMessage}). */
+export function fieldText(t: Translator<string>, field: FieldError): string {
+  return say(t, fieldMessage(field))
 }
 
 /** Each failed field's text by its path; an empty record for none. */

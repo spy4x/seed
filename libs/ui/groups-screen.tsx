@@ -15,6 +15,7 @@ import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import { GROUP_PATHS, type Navigate } from "./progressive.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 
 /** The page that creates a group: the same editor as a group's own page, with empty fields. */
 export const NEW_GROUP_PATH = GROUP_PATHS.new
@@ -57,16 +58,16 @@ export interface GroupsScreenProps {
   /** The list is being fetched. */
   loading: boolean
   /** Why the list could not be read, or `null`. */
-  error: string | null
+  error: Message | null
   /**
    * Why the last read of the list failed, or `null`. With no groups to show it takes the place of
    * the list, with "Try again" and no "New group": the person may well have groups.
    */
-  loadError?: string | null
+  loadError?: Message | null
   /** Reads the list again, from "Try again" after a failed read. */
   onRetry?: () => void
   /** Why a restore was refused, shown above the deleted groups, or `null`. */
-  restoreError?: string | null
+  restoreError?: Message | null
   /** Restores a deleted group. */
   onRestore?: (groupId: string) => void
   /** The group being restored, or `null`. */
@@ -100,17 +101,20 @@ export function GroupsScreen(
     selectedId,
     navigate,
     loading,
-    error,
-    loadError = null,
+    error: rawError,
+    loadError: rawLoadError = null,
     onRetry,
     deleted = [],
-    restoreError = null,
+    restoreError: rawRestoreError = null,
     onRestore,
     restoringId = null,
     invitations,
   }: GroupsScreenProps,
 ): JSX.Element {
   const t = useAppText()
+  const error = messageText(t, rawError)
+  const loadError = messageText(t, rawLoadError)
+  const restoreError = messageText(t, rawRestoreError)
   // A refused restore has no field to fix, so focus lands on the message above the list. The
   // disclosure opens for it, or the message would be hidden.
   const restoreMessage = useRef<HTMLDivElement>(null)

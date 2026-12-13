@@ -36,6 +36,7 @@ import { GroupMark } from "./group-appearance.tsx"
 import { type GroupRow, roleName } from "./groups-screen.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 import { useSelling } from "./selling.ts"
 import { SCROLLING_TABS } from "./tab-row.ts"
 import { type GroupMemberRow, GroupMembersSection, type MemberError } from "./group-members.tsx"
@@ -77,11 +78,11 @@ export const EMPTY_GROUP_DRAFT: GroupDraft = {
 
 /** Why the last create or save was refused: under the field it is about, or under the form. */
 export interface GroupEditorErrors {
-  name?: string | null
-  description?: string | null
-  emoji?: string | null
-  timeZone?: string | null
-  form?: string | null
+  name?: Message | null
+  description?: Message | null
+  emoji?: Message | null
+  timeZone?: Message | null
+  form?: Message | null
 }
 
 /** The tabs of a group's page, each at an address of its own (`GROUP_TAB_PATHS`). */
@@ -120,7 +121,7 @@ export interface GroupEditorScreenProps {
   /** The group is being read: an unknown group is not "missing" yet. */
   loading: boolean
   /** Why the group could not be read, or `null`. Shown instead of "loading" or "missing". */
-  error?: string | null
+  error?: Message | null
   /** What the fields show: what the person typed, or the group as saved. */
   value: GroupDraft
   onChange?: (value: GroupDraft) => void
@@ -166,7 +167,7 @@ export interface GroupEditorScreenProps {
   /** A delete is in flight. */
   deleting?: boolean
   /** Why the delete was refused, shown in its dialog, or `null`. */
-  deleteError?: string | null
+  deleteError?: Message | null
   /** Deletes the group, once the owner confirmed it. */
   onDelete?: () => void
   /** The members, oldest first; `null` while they are read. */
@@ -174,7 +175,7 @@ export interface GroupEditorScreenProps {
   /** How many members the group has; see `GroupMembersSectionProps.memberCount`. */
   memberCount?: number | null
   /** Why the members could not be read, or `null`. */
-  membersError?: string | null
+  membersError?: Message | null
   /** The member whose role change or removal is in flight, or `null`. */
   memberPendingId?: number | null
   /** The last refused member change, shown under that member, or `null`. */
@@ -186,7 +187,7 @@ export interface GroupEditorScreenProps {
   /** A leave is in flight. */
   leaving?: boolean
   /** Why the leave was refused, shown in its dialog, or `null`. */
-  leaveError?: string | null
+  leaveError?: Message | null
   /** Leaves the group, once the person confirmed it. */
   onLeave?: () => void
   /**
@@ -221,7 +222,7 @@ export interface GroupEditorScreenProps {
   /** A move of all the data is in flight. */
   movingAll?: boolean
   /** Why the move was refused, shown in its dialog, or `null`. */
-  moveAllError?: string | null
+  moveAllError?: Message | null
   /** The target group's plan refused the move; shown in the dialog as the plan notice. */
   moveAllRefusal?: PlanRefusal | null
   /** The finished move, shown in its dialog with the choice to delete the group; or `null`. */
@@ -341,7 +342,7 @@ export function GroupEditorScreen(props: GroupEditorScreenProps): JSX.Element {
     return (
       <Stack gap="xl">
         <PageHeader title={t.t(`GroupEditor.title`)} back={back(t)} navigate={navigate} />
-        {props.error ? <ErrorState message={props.error} /> : props.loading
+        {props.error ? <ErrorState message={messageText(t, props.error)} /> : props.loading
           ? (
             // Nothing for a short read, so a fast one does not flash; a placeholder after that.
             waited && (
@@ -420,10 +421,12 @@ function ExistingGroup(props: GroupEditorScreenProps & { group: GroupRow }): JSX
     if (dialog === Dialog.MOVE_ALL) onMoveAllClose?.()
     setDialog(null)
   }
-  useSucceeded(leaving, leaveError !== null, close)
-  useSucceeded(deleting, deleteError !== null, close)
-  const [freshLeaveError, leaveOpened] = useFreshError(leaveError, leaving)
-  const [freshDeleteError, deleteOpened] = useFreshError(deleteError, deleting)
+  const leaveErrorText = messageText(t, leaveError)
+  const deleteErrorText = messageText(t, deleteError)
+  useSucceeded(leaving, leaveErrorText !== null, close)
+  useSucceeded(deleting, deleteErrorText !== null, close)
+  const [freshLeaveError, leaveOpened] = useFreshError(leaveErrorText, leaving)
+  const [freshDeleteError, deleteOpened] = useFreshError(deleteErrorText, deleting)
   // A transfer that went through makes the person an admin, and the owner's dialog goes with the
   // role. Focus goes to the menu that opened it, where a closed dialog would have put it.
   const header = useRef<HTMLDivElement>(null)
@@ -916,7 +919,12 @@ function GroupForm(
       <ScreenForm pending={saving} onSubmit={onSave}>
         <div ref={box} class={FORM_WIDTH}>
           <Stack>
-            <Field id="group-name" label={t.t(`GroupEditor.name`)} error={errors.name} required>
+            <Field
+              id="group-name"
+              label={t.t(`GroupEditor.name`)}
+              error={messageText(t, errors.name)}
+              required
+            >
               <Input
                 data-e2e="group-name"
                 name="name"
@@ -930,7 +938,7 @@ function GroupForm(
             <Field
               id="group-description"
               label={<>{t.t(`GroupEditor.description`)} {optional}</>}
-              error={errors.description}
+              error={messageText(t, errors.description)}
               hint={t.t(`GroupEditor.descriptionCount`, {
                 used: Array.from(value.description).length,
                 count: GROUP_DESCRIPTION_MAX,
@@ -948,7 +956,7 @@ function GroupForm(
             <Field
               id="group-emoji"
               label={<>{t.t(`GroupEditor.emoji`)} {optional}</>}
-              error={errors.emoji}
+              error={messageText(t, errors.emoji)}
               hint={t.t(`GroupEditor.emojiHint`)}
             >
               <Input
@@ -975,7 +983,7 @@ function GroupForm(
               id={TIME_ZONE_ID}
               label={t.t(`Preferences.timeZone`)}
               hint={t.t(`GroupEditor.timeZoneHint`)}
-              error={errors.timeZone}
+              error={messageText(t, errors.timeZone)}
             >
               {(wiring) => (
                 <div data-e2e="group-time-zone">
@@ -1000,7 +1008,11 @@ function GroupForm(
             {creating && selling && trialText(t, trial) && (
               <p class="text-sm text-muted" data-e2e="group-trial">{trialText(t, trial)}</p>
             )}
-            <ErrorState focusOnAppear message={errors.form ?? null} dataE2E="group-form-error" />
+            <ErrorState
+              focusOnAppear
+              message={messageText(t, errors.form)}
+              dataE2E="group-form-error"
+            />
             {showFooter && (
               // On a phone the primary button is on top at full width; from `sm` up the two are a
               // row at the right, the primary last.

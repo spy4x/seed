@@ -17,7 +17,7 @@ import {
   SCREEN_PATHS,
 } from "@ui/progressive.tsx"
 import { TwoFactorProof } from "@ui/two-factor.ts"
-import { OAUTH_NOTICE_KEYS, say } from "@ui/message.ts"
+import { type Message, messageText, OAUTH_NOTICE_KEYS } from "@ui/message.ts"
 import { useAppText } from "@ui/i18n.ts"
 import {
   changePassword,
@@ -157,7 +157,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [blockers, setBlockers] = useState<AccountDeletionBlocker[] | null>(null)
   const [signOutOthers, setSignOutOthers] = useState(true)
-  const [guestDeleteError, setGuestDeleteError] = useState<string | null>(null)
+  const [guestDeleteError, setGuestDeleteError] = useState<Message | null>(null)
   // Both lists are kept on the device and shown, with their time, when the server is unreachable.
   const [devices] = useState(() => createDevicesStore(listSessions, localReads))
   const [devicesBusy, setDevicesBusy] = useState(false)
@@ -610,7 +610,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     setDeleteBusy(true)
     const result = await deleteGuestAccount(confirm)
     setDeleteBusy(false)
-    if (!result.ok) return setGuestDeleteError(say(t, result.error))
+    if (!result.ok) return setGuestDeleteError(result.error)
     navigate(SCREEN_PATHS.signUp, { replace: true })
     toasts.success({
       title: t.t(`ProfileView.guestDeleted`),
@@ -626,7 +626,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
       guest={isGuestSession(session.user)
         ? {
           pending: deleteBusy,
-          error: guestDeleteError,
+          error: messageText(t, guestDeleteError),
           onDelete: (confirm) => void submitGuestDelete(confirm),
         }
         : undefined}

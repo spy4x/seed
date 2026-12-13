@@ -8,7 +8,11 @@ import {
   NAME_MISSING,
   PASSWORD_MISSING,
 } from "./api-tokens.ts"
+import { ENGLISH } from "@ui/i18n-testing.ts"
+import { messageText } from "@ui/message.ts"
 import { memoryReads } from "./memory-reads.ts"
+
+const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 
 const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"
 
@@ -99,7 +103,7 @@ describe("API tokens store", () => {
     await tokens.create()
 
     expect(calls).toEqual([])
-    expect(tokens.errors.value.name).toBe("Use at most 60 characters.")
+    expect(english(tokens.errors.value.name)).toBe("Use at most 60 characters.")
   })
 
   it("asks for the password on its field and sends nothing without one", async () => {
@@ -144,7 +148,7 @@ describe("API tokens store", () => {
     tokens.setValue("password", "not it")
     await tokens.create()
 
-    expect(tokens.errors.value.password).toBe("Wrong password")
+    expect(english(tokens.errors.value.password)).toBe("Wrong password")
     expect(tokens.errors.value.form).toBe(null)
     expect(tokens.values.value.password).toBe("not it")
     expect(tokens.created.value).toBe(null)
@@ -173,7 +177,7 @@ describe("API tokens store", () => {
     tokens.setValue("password", "correct horse")
     await tokens.create()
 
-    expect(tokens.errors.value.form).toBe("Too many tokens")
+    expect(english(tokens.errors.value.form)).toBe("Too many tokens")
     expect(tokens.errors.value.password).toBe(null)
     expect(tokens.created.value).toBe(null)
     expect(tokens.pending.value.create).toBe(false)
@@ -199,7 +203,7 @@ describe("API tokens store", () => {
       revoke: () => Promise.resolve({ ok: false, error: "Token not found" }),
     })
     expect(await failing.revoke(token.id)).toBe(false)
-    expect(failing.errors.value.list).toBe("Token not found")
+    expect(english(failing.errors.value.list)).toBe("Token not found")
     expect(failing.pending.value.revoke).toBe(false)
   })
 })
@@ -225,13 +229,13 @@ describe("API tokens list", () => {
   it("shows the server's refusal above the list", async () => {
     const tokens = listing(() => Promise.resolve({ ok: false, error: "No", status: 403 }))
     await tokens.load()
-    expect(tokens.errors.value.list).toBe("No")
+    expect(english(tokens.errors.value.list)).toBe("No")
   })
 
   it("says the server cannot be reached, and resolves, when it is offline with nothing saved", async () => {
     const tokens = listing(offline)
     await tokens.load()
-    expect(tokens.errors.value.list).toBe("Can't reach the server. Try again.")
+    expect(english(tokens.errors.value.list)).toBe("Can't reach the server. Try again.")
     expect(tokens.tokens.value).toBeNull()
   })
 

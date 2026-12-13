@@ -12,6 +12,7 @@ import { InviteForm, type InviteFormProps } from "./group-invitations.tsx"
 import { GROUP_PATHS, SCREEN_PATHS } from "./progressive.tsx"
 import { FORM_WIDTH, useWaited } from "./tag-editor-screen.tsx"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 
 export interface InvitationNewScreenProps
   extends Omit<InviteFormProps, "groupId" | "actorRole" | "formError"> {
@@ -22,7 +23,7 @@ export interface InvitationNewScreenProps
   /** The groups are being read. */
   loading: boolean
   /** Why the groups could not be read, or `null`. */
-  error?: string | null
+  error?: Message | null
   /** The device has no network: creating an invitation needs one, which the page says first. */
   offline?: boolean
   /** A submit was refused while offline: the form says so above its buttons. */
@@ -101,7 +102,7 @@ export function InvitationNewScreen(props: InvitationNewScreenProps): JSX.Elemen
             </div>
           )
         : error
-        ? <ErrorState message={error} />
+        ? <ErrorState message={messageText(t, error)} />
         : loading
         ? (
           // Nothing for a short read, so a fast one does not flash; a placeholder after that.
