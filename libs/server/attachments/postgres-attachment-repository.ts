@@ -21,8 +21,23 @@ import {
   recordGroupChange,
 } from "@server/groups/group-change-log.ts"
 import { writeAuditEvent } from "@server/groups/audit.ts"
-import { cancelUpload, reserveUpload, settleUpload } from "@server/files/upload-ledger.ts"
+import {
+  cancelUpload,
+  reserveUpload,
+  settleUpload,
+  type UploadRefusal,
+} from "@server/files/upload-ledger.ts"
 import { attachmentFiles, type AttachmentKind } from "./kind.ts"
+
+/** Turns a shared upload ledger refusal into the attachment error callers see. */
+export function uploadRefusalError(refusal: UploadRefusal): AttachmentError {
+  return refusal === `UPLOADS_PENDING`
+    ? new AttachmentError(`UPLOADS_PENDING`, `Finish the uploads already started first`)
+    : new AttachmentError(
+      `UPLOAD_BUDGET`,
+      `You have uploaded as much as an hour allows. Try again later`,
+    )
+}
 
 interface AttachmentRow extends postgres.Row {
   id: string
@@ -167,15 +182,7 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
       ...upload,
       recordKind: this.kind.name,
     }, budget)
-    if (refusal === `UPLOADS_PENDING`) {
-      throw new AttachmentError("UPLOADS_PENDING", "Finish the uploads already started first")
-    }
-    if (refusal === `UPLOAD_BUDGET`) {
-      throw new AttachmentError(
-        "UPLOAD_BUDGET",
-        "You have uploaded as much as an hour allows. Try again later",
-      )
-    }
+    if (refusal) throw uploadRefusalError(refusal)
   }
 
   async claimUpload(id: string, userId: number): Promise<PendingAttachmentUpload | null> {
@@ -194,6 +201,10 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
   ): Promise<Attachment> {
     const kind = this.kind
     return await this.sql.begin(async (tx: postgres.TransactionSql) => {
+      // Lock order: `users` -> `groups` -> `group_members` (via `lockActorRole`), then
+      // `file_uploads`, then the record row. Taking `users` before `groups` matches account
+      // deletion (`lockAccountForDeletion`, `hardDeleteAccount`) so the INSERT's foreign-key
+      // lock on `users` cannot deadlock with it.
       const role = await lockWriter(tx, kind, groupId, actorId)
       const [uploadRow] = await tx<{ cancelledAt: Date | null }[]>`
         SELECT cancelled_at FROM file_uploads WHERE id = ${upload.id} FOR UPDATE
