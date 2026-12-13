@@ -23,6 +23,9 @@
  * `deno bundle` downloads esbuild on first use, and `deno.lock` does not list it, so the install
  * cannot fetch it. Every image whose build bundles fetches it first, in a step of three attempts.
  *
+ * Every `apk add` tries three times, waiting 10 and then 30 seconds, so one transient DNS or
+ * Alpine mirror drop does not fail the build.
+ *
  * These tests read the Dockerfiles and pin those lines; they do not run them.
  */
 
@@ -116,6 +119,27 @@ function installs(dockerfile: string): string[] {
   )
 }
 
+/**
+ * Every `RUN` instruction that calls `apk add` without retrying it twice (three attempts, waiting
+ * 10 and then 30 seconds, with the same `apk add` command on each attempt).
+ */
+export function unretriedApkAdds(dockerfile: string): string[] {
+  const bad: string[] = []
+  for (const raw of instructions(dockerfile)) {
+    if (!/^RUN\s/i.test(raw) || !/\bapk\s+add\b/.test(raw)) continue
+    const line = raw.replace(/^RUN\s+/i, ``).replace(/\s+/g, ` `)
+    const match =
+      /^(.+?)\s*\|\|\s*\{\s*sleep 10;\s*(.+?);\s*\}\s*\|\|\s*\{\s*sleep 30;\s*(.+?);\s*\}$/
+        .exec(line)
+    if (
+      !match || !/^apk\s+add\b/.test(match[1]) || match[1] !== match[2] || match[1] !== match[3]
+    ) {
+      bad.push(line)
+    }
+  }
+  return bad
+}
+
 const read = (path: string) => Deno.readTextFile(`${ROOT}${path}`)
 
 Deno.test("every Dockerfile of the repository is found, in any letter case", async () => {
@@ -202,6 +226,50 @@ Deno.test("every deno install of the Woodpecker pipelines tries three times, lik
   // ci.yml's install step, at least, must be there to be checked.
   expect(commands.some((line) => line.startsWith(`ci.yml: `))).toBe(true)
   expect(commands.filter((line) => !line.endsWith(`: ${RETRIED_INSTALL.slice(4)}`))).toEqual([])
+})
+
+Deno.test(`every apk add in every Dockerfile tries three times`, async () => {
+  const unretried: string[] = []
+  const seen = new Set<string>()
+  for (const path of await dockerfiles()) {
+    const text = await read(path)
+    if (instructions(text).some((line) => /^RUN\s.*\bapk\s+add\b/i.test(line))) seen.add(path)
+    unretried.push(...unretriedApkAdds(text).map((command) => `${path}: ${command}`))
+  }
+  if (unretried.length > 0) {
+    throw new Error(
+      `Every apk add in a Dockerfile must retry twice (\`<cmd> || { sleep 10; <cmd>; } || { sleep 30; <cmd>; }\`) so a transient DNS or mirror error does not fail the build. Update these lines:\n${
+        unretried.join(`\n`)
+      }`,
+    )
+  }
+  // The base and API images install Alpine packages: with those lines gone, nothing above is checked.
+  for (const path of [`Dockerfile.base`, ...NODE_BUN_DOCKERFILES]) {
+    if (!seen.has(path)) {
+      throw new Error(
+        `Expected ${path} to run apk add (for vips); update the list in tests/dockerfiles.test.ts if it no longer installs Alpine packages.`,
+      )
+    }
+  }
+})
+
+Deno.test(`an apk add is unretried without two identical fallback attempts`, () => {
+  expect(unretriedApkAdds(`
+    RUN apk add --no-cache vips-tools
+    RUN apk add --no-cache curl || { sleep 10; apk add --no-cache curl; }
+    RUN apk add --no-cache a b || { sleep 10; apk add --no-cache a; } || { sleep 30; apk add --no-cache a b; }
+    RUN echo hi && apk add --no-cache curl || { sleep 10; apk add --no-cache curl; } || { sleep 30; apk add --no-cache curl; }
+    RUN apk add --no-cache vips-tools vips-heif \\
+      || { sleep 10; apk add --no-cache vips-tools vips-heif; } \\
+      || { sleep 30; apk add --no-cache vips-tools vips-heif; }
+    RUN apk add --no-cache curl || { sleep 10; apk add --no-cache curl; } || { sleep 30; apk add --no-cache curl; }
+    # RUN apk add --no-cache ignored
+  `)).toEqual([
+    `apk add --no-cache vips-tools`,
+    `apk add --no-cache curl || { sleep 10; apk add --no-cache curl; }`,
+    `apk add --no-cache a b || { sleep 10; apk add --no-cache a; } || { sleep 30; apk add --no-cache a b; }`,
+    `echo hi && apk add --no-cache curl || { sleep 10; apk add --no-cache curl; } || { sleep 30; apk add --no-cache curl; }`,
+  ])
 })
 
 /** The install of the base image and the Node and Bun images: a dropped download gets two more attempts. */
