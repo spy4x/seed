@@ -204,6 +204,7 @@ export function createAdmin(
             await tx.sessionStore.signOutUser(targetId, null)
             // Its devices stop getting the account's notifications too.
             await tx.pushTokens.removeAllOf(targetId)
+            await tx.telegram.dropPending(targetId)
             await tx.authAudit.insert(
               auditRow(c, targetId, AuthAuditEventType.USER_BLOCKED, identifier),
             )
