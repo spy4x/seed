@@ -20,8 +20,11 @@ RUN deno bundle --platform deno -o /tmp/esbuild-fetch.js apps/healthcheck.ts || 
 # stands in.
 RUN CI_COMMIT_SHA="$(find apps libs docs deno.jsonc deno.lock -name node_modules -prune -o -type f \
       -exec sha1sum {} + | sort | sha1sum | cut -d' ' -f1)" deno task mpa:build
-# The container healthcheck runs this file; cached here so it never downloads at run time.
-RUN deno cache --frozen apps/healthcheck.ts
+# The container healthcheck runs this file; cached here so it never downloads at run time. Retried
+# twice so one transient JSR or network error does not fail the build.
+RUN deno cache --frozen apps/healthcheck.ts \
+  || { sleep 10; deno cache --frozen apps/healthcheck.ts; } \
+  || { sleep 30; deno cache --frozen apps/healthcheck.ts; }
 
 EXPOSE 8080
 CMD ["deno", "serve", "--allow-all", "--port", "8080", "apps/mpa/dist/server.js"]

@@ -16,9 +16,9 @@
  * the release pipeline and the e2e scripts all pass `BASE_IMAGE`.
  *
  * Every `deno install` and `deno cache` runs with `--frozen`, so an image build fails when
- * `deno.lock` does not match `deno.jsonc` instead of resolving versions CI never tested. The base
- * image and the Node and Bun images try the install three times, so a download dropped during the
- * install does not fail the build, and every attempt keeps `--frozen`.
+ * `deno.lock` does not match `deno.jsonc` instead of resolving versions CI never tested, and tries
+ * three times, waiting 10 and then 30 seconds, so one dropped JSR or npm download does not fail
+ * the build, with every attempt keeping `--frozen`.
  *
  * `deno bundle` downloads esbuild on first use, and `deno.lock` does not list it, so the install
  * cannot fetch it. Every image whose build bundles fetches it first, in a step of three attempts.
@@ -120,24 +120,45 @@ function installs(dockerfile: string): string[] {
 }
 
 /**
- * Every `RUN` instruction that calls `apk add` without retrying it twice (three attempts, waiting
- * 10 and then 30 seconds, with the same `apk add` command on each attempt).
+ * Every `RUN` instruction that contains `command` without running that single command and retrying
+ * it twice (three attempts, waiting 10 and then 30 seconds, with the same command on each attempt).
  */
-export function unretriedApkAdds(dockerfile: string): string[] {
+function unretriedCommands(dockerfile: string, command: RegExp, startsWith: RegExp): string[] {
   const bad: string[] = []
   for (const raw of instructions(dockerfile)) {
-    if (!/^RUN\s/i.test(raw) || !/\bapk\s+add\b/.test(raw)) continue
+    if (!/^RUN\s/i.test(raw) || !command.test(raw)) continue
     const line = raw.replace(/^RUN\s+/i, ``).replace(/\s+/g, ` `)
     const match =
       /^(.+?)\s*\|\|\s*\{\s*sleep 10;\s*(.+?);\s*\}\s*\|\|\s*\{\s*sleep 30;\s*(.+?);\s*\}$/
         .exec(line)
     if (
-      !match || !/^apk\s+add\b/.test(match[1]) || match[1] !== match[2] || match[1] !== match[3]
+      !match || !startsWith.test(match[1]) || /[;|&]/.test(match[1]) ||
+      match[1] !== match[2] || match[1] !== match[3]
     ) {
       bad.push(line)
     }
   }
   return bad
+}
+
+/**
+ * Every `RUN` instruction that calls `deno install`, `deno i` or `deno cache` without retrying it
+ * twice (three attempts, waiting 10 and then 30 seconds, with the same command on each attempt).
+ */
+export function unretriedInstalls(dockerfile: string): string[] {
+  return unretriedCommands(
+    dockerfile,
+    /\bdeno\s+(install|i|cache)\b/,
+    /^deno\s+(install|i|cache)\b/,
+  )
+}
+
+/**
+ * Every `RUN` instruction that calls `apk add` without retrying it twice (three attempts, waiting
+ * 10 and then 30 seconds, with the same `apk add` command on each attempt).
+ */
+export function unretriedApkAdds(dockerfile: string): string[] {
+  return unretriedCommands(dockerfile, /\bapk\s+add\b/, /^apk\s+add\b/)
 }
 
 const read = (path: string) => Deno.readTextFile(`${ROOT}${path}`)
@@ -186,6 +207,62 @@ Deno.test("every deno install and deno cache runs with --frozen, and each image'
       installs: [RETRIED_INSTALL],
     })
   }
+})
+
+Deno.test(`every deno install and deno cache in every Dockerfile tries three times`, async () => {
+  const unretried: string[] = []
+  const seen = new Set<string>()
+  for (const path of await dockerfiles()) {
+    const text = await read(path)
+    if (installs(text).length > 0) seen.add(path)
+    unretried.push(...unretriedInstalls(text).map((command) => `${path}: ${command}`))
+  }
+  if (unretried.length > 0) {
+    throw new Error(
+      `Every deno install and deno cache in a Dockerfile must retry twice (\`<cmd> || { sleep 10; <cmd>; } || { sleep 30; <cmd>; }\`) so a transient JSR or npm error does not fail the build. Update these lines:\n${
+        unretried.join(`\n`)
+      }`,
+    )
+  }
+  // Base, Node/Bun and MPA production images download Deno dependencies: with any missing, the
+  // loop above would pass without checking it.
+  for (
+    const path of [
+      `Dockerfile.base`,
+      ...NODE_BUN_DOCKERFILES,
+      ...WEBSITE_NODE_BUN_DOCKERFILES,
+      `apps/mpa/dockerfile.prod`,
+    ]
+  ) {
+    if (!seen.has(path)) {
+      throw new Error(
+        `Expected ${path} to run deno install or deno cache; update the list in tests/dockerfiles.test.ts if it no longer downloads Deno dependencies.`,
+      )
+    }
+  }
+})
+
+Deno.test(`a deno install or deno cache is unretried without two identical fallback attempts`, () => {
+  expect(unretriedInstalls(`
+    RUN deno cache --frozen apps/healthcheck.ts
+    RUN deno install --frozen
+    RUN deno cache --frozen apps/healthcheck.ts || { sleep 10; deno cache --frozen apps/healthcheck.ts; }
+    RUN deno cache --frozen a.ts || { sleep 10; deno cache a.ts; } || { sleep 30; deno cache --frozen a.ts; }
+    RUN echo hi && deno cache --frozen a.ts || { sleep 10; deno cache --frozen a.ts; } || { sleep 30; deno cache --frozen a.ts; }
+    RUN deno cache --frozen a.ts; true || { sleep 10; deno cache --frozen a.ts; true; } || { sleep 30; deno cache --frozen a.ts; true; }
+    RUN deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+    RUN deno cache --frozen apps/healthcheck.ts \\
+      || { sleep 10; deno cache --frozen apps/healthcheck.ts; } \\
+      || { sleep 30; deno cache --frozen apps/healthcheck.ts; }
+    # RUN deno cache --frozen ignored.ts
+  `)).toEqual([
+    `deno cache --frozen apps/healthcheck.ts`,
+    `deno install --frozen`,
+    `deno cache --frozen apps/healthcheck.ts || { sleep 10; deno cache --frozen apps/healthcheck.ts; }`,
+    `deno cache --frozen a.ts || { sleep 10; deno cache a.ts; } || { sleep 30; deno cache --frozen a.ts; }`,
+    `echo hi && deno cache --frozen a.ts || { sleep 10; deno cache --frozen a.ts; } || { sleep 30; deno cache --frozen a.ts; }`,
+    `deno cache --frozen a.ts; true || { sleep 10; deno cache --frozen a.ts; true; } || { sleep 30; deno cache --frozen a.ts; true; }`,
+  ])
 })
 
 Deno.test("the Node and Bun images fetch esbuild in three attempts between the install and the build", async () => {
