@@ -67,9 +67,7 @@ export function notificationSentence(
   if (message.group !== undefined) {
     return (
       <Rich
-        parts={t.parts(message.key, {
-          group: message.group ?? t.t(`NotificationsScreen.someGroup`),
-        })}
+        parts={t.parts(message.key, { group: message.group })}
         tags={{ group: (text) => <bdi translate={false}>{text}</bdi> }}
       />
     )

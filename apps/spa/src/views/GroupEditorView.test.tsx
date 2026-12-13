@@ -1,12 +1,19 @@
 import { expect } from "@std/expect"
-import { afterEach, describe, it } from "@std/testing/bdd"
+import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { Window } from "happy-dom"
+import { render as mountDom } from "preact"
+import { act } from "preact/test-utils"
 import { renderToString } from "preact-render-to-string"
 import { Router } from "wouter-preact"
+import { memoryLocation } from "wouter-preact/memory-location"
 import { type GroupBilling, PRO_PLAN_ID } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import { GroupTab } from "@ui/group-editor-screen.tsx"
+import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
+import appDe from "@i18n/app/de.ts"
 import appEn from "@i18n/app/en.ts"
+import appRu from "@i18n/app/ru.ts"
 import { billingStore } from "../state/billing.ts"
 import { groupsStore } from "../state/groups.ts"
 import { invitationsStore } from "../state/invitations.ts"
@@ -322,5 +329,78 @@ describe("saveAndAnnounce", () => {
 
     expect(done).toBe(false)
     expect(notices).toEqual([])
+  })
+})
+
+const DE = createTranslator({ language: `de`, catalogs: [{ source: appEn, translation: appDe }] })
+const RU = createTranslator({ language: `ru`, catalogs: [{ source: appEn, translation: appRu }] })
+
+describe("GroupEditorView move-all fallback", () => {
+  const window = new Window({ url: "http://app.localhost/" })
+  const own = {
+    document: globalThis.document,
+    window: globalThis.window,
+    getComputedStyle: globalThis.getComputedStyle,
+    fetch: globalThis.fetch,
+  }
+
+  beforeAll(() => {
+    Object.assign(globalThis, {
+      document: window.document,
+      window,
+      getComputedStyle: window.getComputedStyle.bind(window),
+    })
+  })
+
+  afterAll(async () => {
+    Object.assign(globalThis, own)
+    await window.happyDOM.close()
+  })
+
+  afterEach(() => {
+    globalThis.fetch = own.fetch
+    groupsStore.reset()
+    membersStore.reset()
+    billingStore.reset()
+    invitationsStore.reset()
+    document.body.innerHTML = ""
+  })
+
+  it("uses the unnamed move-all sentence in English, German and Russian when the target group is no longer in the list", async () => {
+    globalThis.fetch =
+      (() => Promise.resolve(Response.json({ members: [], invitations: [] }))) as typeof fetch
+    const other = { ...known, id: "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002", name: "Archive" }
+    groupsStore.groups.value = [known, other]
+    groupsStore.moved.value = { groupId: known.id, toGroupId: strangerId, count: 2, tags: 1 }
+
+    for (
+      const [translator, expected] of [
+        [EN, `Moved 2 notes and 1 tag from "Secret Team" to the other group.`],
+        [DE, `2 Notizen und 1 Tag aus „Secret Team“ in die andere Gruppe verschoben.`],
+        [RU, `Перенесли 2 заметки и 1 метку из «Secret Team» в другую группу.`],
+      ] as const
+    ) {
+      const root = document.createElement("div")
+      document.body.append(root)
+      const location = memoryLocation({ path: `/groups/${known.id}` })
+      await act(() =>
+        mountDom(
+          <I18nContext.Provider value={translator}>
+            <Router hook={location.hook}>
+              <GroupEditorView groupId={known.id} tab={GroupTab.GENERAL} />
+            </Router>
+          </I18nContext.Provider>,
+          root,
+        )
+      )
+      await act(() => (root.querySelector("[data-e2e=group-move-all-open]") as HTMLElement).click())
+      const done = document.body.querySelector("[data-e2e=group-move-all-done]")!
+      expect(done.textContent).toContain(expected)
+      expect([...done.querySelectorAll("bdi")].map((node) => node.textContent)).toEqual([
+        `Secret Team`,
+      ])
+      await act(() => mountDom(null, root))
+      root.remove()
+    }
   })
 })

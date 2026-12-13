@@ -31,4 +31,14 @@ describe(`the Telegram notification's words`, () => {
       .toBe(`Your data is ready. Download it from your profile until 30 Oct 2026.`)
     expect(telegramText({ ...ready, language: `de`, locale: null }).text).toContain(`30.10.2026`)
   })
+
+  it(`uses an unquoted sentence when a group notification lost its group name`, () => {
+    const removed = { kind: NotificationKind.RemovedFromGroup, payload: {} }
+    expect(telegramText({ ...removed, language: `en`, locale: null }).text)
+      .toBe(`You were removed from a group.`)
+    expect(telegramText({ ...removed, language: `de`, locale: null }).text)
+      .toBe(`Du wurdest aus einer Gruppe entfernt.`)
+    expect(telegramText({ ...removed, language: `ru`, locale: null }).text)
+      .toBe(`Вас исключили из группы.`)
+  })
 })
