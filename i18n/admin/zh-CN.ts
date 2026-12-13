@@ -436,6 +436,7 @@ export default {
   "AdminBlog.noMatchHint": "试试其他标题，或清除筛选条件。",
   "AdminBlog.clear": "清除筛选",
   "AdminBlog.goesLive": "{date}发布",
+  "AdminBlog.unpublished": "已下线",
   "AdminBlog.notYet": "尚未发布",
   "AdminBlog.colTitle": "标题",
   "AdminBlog.colTopic": "主题",
