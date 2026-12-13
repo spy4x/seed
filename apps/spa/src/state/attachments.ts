@@ -479,18 +479,28 @@ export function putWithProgress(
   onProgress: (percent: number) => void,
   signal: AbortSignal,
 ): Promise<void> {
+  if (signal.aborted) {
+    return Promise.reject(new DOMException(`Upload canceled`, `AbortError`))
+  }
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest()
+    const abort = () => request.abort()
+    const done = (finish: () => void) => {
+      signal.removeEventListener(`abort`, abort)
+      finish()
+    }
     request.open(`PUT`, upload.url)
     request.setRequestHeader(`content-type`, upload.headers[`content-type`])
     request.upload.onprogress = (event) => {
       if (event.lengthComputable) onProgress(Math.round((event.loaded / event.total) * 100))
     }
     request.onload = () =>
-      request.status >= 200 && request.status < 300 ? resolve() : reject(new Error(UPLOAD_FAILED))
-    request.onerror = () => reject(new Error(UPLOAD_FAILED))
-    request.onabort = () => reject(new DOMException(`Upload canceled`, `AbortError`))
-    signal.addEventListener(`abort`, () => request.abort(), { once: true })
+      done(() =>
+        request.status >= 200 && request.status < 300 ? resolve() : reject(new Error(UPLOAD_FAILED))
+      )
+    request.onerror = () => done(() => reject(new Error(UPLOAD_FAILED)))
+    request.onabort = () => done(() => reject(new DOMException(`Upload canceled`, `AbortError`)))
+    signal.addEventListener(`abort`, abort, { once: true })
     request.send(file)
   })
 }

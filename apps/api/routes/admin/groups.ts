@@ -124,7 +124,6 @@ function fileBody(
   file: AdminGroupStoredFile,
   bytes: Uint8Array,
   disposition: `inline` | `attachment`,
-  cacheControl: string,
 ): Response {
   return new Response(bytes as Uint8Array<ArrayBuffer>, {
     headers: {
@@ -132,7 +131,7 @@ function fileBody(
       "content-disposition": downloadDisposition(file.contentType, file.name, disposition),
       "x-content-type-options": `nosniff`,
       "content-security-policy": `sandbox; default-src 'none'`,
-      "cache-control": cacheControl,
+      "cache-control": `no-store`,
     },
   })
 }
@@ -257,14 +256,14 @@ export function createAdminGroupsRoutes(
     if (!file || !bytes) {
       return errorResponse(c, `not_found`, { message: ADMIN_GROUP_FILE_NOT_FOUND })
     }
-    if (access === `thumbnail`) return fileBody(file, bytes, `inline`, `private, max-age=86400`)
+    if (access === `thumbnail`) return fileBody(file, bytes, `inline`)
     // The admin app names each Download in the address, which a repeat of the request keeps; any
     // value but a UUID is ignored and the row takes this request's own id.
     const named = c.req.query(ADMIN_GROUP_FILE_REQUEST_PARAM)
     const requestId = isUuid(named) ? named : c.get(`requestId`) ?? null
     await groups.recordFileAccess(operatorOf(c), groupId, file, access, requestId)
     const disposition = access === `open` && shown ? `inline` : `attachment`
-    return fileBody(file, bytes, disposition, `no-store`)
+    return fileBody(file, bytes, disposition)
   }
 
   /** The overview widget and file routes, which read notes: mounted only with the notes on. */

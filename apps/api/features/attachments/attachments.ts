@@ -267,8 +267,9 @@ export function createAttachmentDownloadHandler(
 }
 
 /**
- * `<prefix>.cancel`: the person drops an upload they signed, so it stops counting as waiting.
- * Only their own, of this kind, and only while it waits; anything else is left as it is.
+ * `<prefix>.cancel`: the person drops an upload they signed, so it stops counting as waiting and
+ * a confirm still checking its bytes stops before attaching or logging it. Only their own, of this
+ * kind; anything else is left as it is.
  */
 export function createAttachmentCancelHandler(
   dependencies: Pick<AttachmentHandlerDependencies, "kinds" | "attachments">,
