@@ -44,6 +44,7 @@ import { notifyOwnershipReceived } from "../groups/group-notifications.ts"
 import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository.ts"
 import { handOverBilling } from "../billing/handover.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { expireAccountDataExports } from "./data-export.ts"
 
 /** One waiting request, as {@link recordAccountDeletion} wrote it. */
 export interface AccountDeletionRequest {
@@ -243,6 +244,7 @@ export async function hardDeleteAccount(
     await tx`DELETE FROM outbox_events WHERE actor_user_id = ${userId}`
     await handOverBinnedGroups(tx, userId)
     await tx`DELETE FROM groups WHERE owner_user_id = ${userId}`
+    await expireAccountDataExports(tx, userId)
     await tx`DELETE FROM auth_users WHERE id = ${userId}`
     return HardDeleteOutcome.Deleted
   })

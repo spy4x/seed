@@ -12,6 +12,12 @@ import {
   readyDataExportFile,
   requestDataExport,
 } from "@server/auth/data-export.ts"
+import {
+  hardDeleteAccount,
+  HardDeleteOutcome,
+  recordAccountDeletion,
+} from "@server/auth/account-deletion.ts"
+import { createGuestIdentity, deleteGuest } from "@server/auth/guests.ts"
 import type { ServerFiles } from "@server/files/files.ts"
 import {
   buildDataExport,
@@ -19,10 +25,13 @@ import {
   DATA_EXPORT_MAIL_JOB,
   dataExportBuildJob,
   dataExportExpireJob,
+  writeDataExport,
 } from "@server/jobs/data-export.ts"
 import { DATA_EXPORT_SECTIONS } from "@server/jobs/data-export-sections.ts"
 import { type JobDeps, JOBS } from "@server/jobs/registry.ts"
+import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
+import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
 import { team, withSchema } from "./group-team.ts"
 
 /**
@@ -495,5 +504,229 @@ Deno.test("data export: with the notes on, the build job writes the person's not
     for (const word of [`My own note`, `My own tag`, `my-scan.pdf`, `Notes and tags`]) {
       expect(text, word).toContain(word)
     }
+  })
+})
+
+Deno.test("data export: a retried build after a re-ask stores only the newer file (#1604)", async () => {
+  await withSchema(async (sql) => {
+    const { editor } = await team(sql)
+    const first = await requestDataExport(sql, editor)
+    expect(first.success).toBe(true)
+    // Simulate the first build failing for more than 24 hours so the person may ask again.
+    await sql`
+      UPDATE data_exports SET requested_at = now() - interval '25 hours'
+      WHERE id = ${first.output.id}
+    `
+    const second = await requestDataExport(sql, editor)
+    expect(second.success).toBe(true)
+
+    const { files, stored } = memoryFiles()
+    const job = dataExportBuildJob({ sql, files })
+    // The older job retries before the newer one runs.
+    await job({ aggregateId: first.output.id } as Parameters<typeof job>[0])
+    await job({ aggregateId: second.output.id } as Parameters<typeof job>[0])
+    // And retrying the older one again after the newer one finished still stores nothing.
+    await job({ aggregateId: first.output.id } as Parameters<typeof job>[0])
+
+    expect([...stored.keys()]).toEqual([dataExportKey(second.output.id)])
+    const [firstRow] = await sql<{ readyAt: Date | null }[]>`
+      SELECT ready_at FROM data_exports WHERE id = ${first.output.id}
+    `
+    expect(firstRow.readyAt).toBeNull()
+    const inbox = await sql`SELECT kind FROM notifications WHERE user_id = ${editor}`
+    expect(inbox.length).toBe(1)
+    const mailJobs = await sql<{ aggregateId: string }[]>`
+      SELECT aggregate_id FROM outbox_events WHERE event_kind = ${DATA_EXPORT_MAIL_JOB}
+    `
+    expect(mailJobs.map((row) => row.aggregateId)).toEqual([second.output.id])
+  })
+})
+
+Deno.test("data export: a build superseded while uploading drops its file and marks nothing ready (#1604)", async () => {
+  await withSchema(async (sql) => {
+    const { editor } = await team(sql)
+    const first = await requestDataExport(sql, editor)
+    await sql`
+      UPDATE data_exports SET requested_at = now() - interval '25 hours'
+      WHERE id = ${first.output.id}
+    `
+    const { files, stored } = memoryFiles()
+    let secondId = ``
+    const racingFiles: ServerFiles = {
+      ...files,
+      async put(key, body) {
+        await files.put(key, body)
+        if (!secondId) {
+          const second = await requestDataExport(sql, editor)
+          expect(second.success).toBe(true)
+          secondId = second.output.id
+        }
+      },
+    }
+    const job = dataExportBuildJob({ sql, files: racingFiles })
+    await job({ aggregateId: first.output.id } as Parameters<typeof job>[0])
+
+    expect([...stored.keys()]).toEqual([])
+    const [firstRow] = await sql<{ readyAt: Date | null }[]>`
+      SELECT ready_at FROM data_exports WHERE id = ${first.output.id}
+    `
+    expect(firstRow.readyAt).toBeNull()
+
+    await job({ aggregateId: secondId } as Parameters<typeof job>[0])
+    expect([...stored.keys()]).toEqual([dataExportKey(secondId)])
+  })
+})
+
+Deno.test("data export: deleting an account for good deletes its export ZIP right away (#1604)", async () => {
+  await withSchema(async (sql) => {
+    const { viewer } = await team(sql)
+    const { output } = await requestDataExport(sql, viewer)
+    const { files, stored } = memoryFiles()
+    await dataExportBuildJob({ sql, files })(
+      { aggregateId: output.id } as Parameters<ReturnType<typeof dataExportBuildJob>>[0],
+    )
+    expect(stored.has(dataExportKey(output.id))).toBe(true)
+
+    const deletion = await sql.begin(async (tx) => {
+      await tx`UPDATE users SET deleted_at = now() WHERE id = ${viewer}`
+      return await recordAccountDeletion(tx, viewer)
+    })
+    await sql`
+      UPDATE account_deletions SET delete_after = now() - interval '1 second'
+      WHERE id = ${deletion.id}
+    `
+    expect(await hardDeleteAccount(sql, deletion.id)).toBe(HardDeleteOutcome.Deleted)
+
+    const expireJobs = await sql<{ id: string }[]>`
+      SELECT id FROM outbox_events
+      WHERE event_kind = ${DATA_EXPORT_EXPIRE_JOB} AND aggregate_id = ${output.id}
+        AND processed_at IS NULL
+    `
+    expect(expireJobs.length).toBe(1)
+
+    const processor = createOutboxProcessor(
+      sql,
+      {
+        store: createPostgresAuthStore(sql),
+        sender: null,
+        brand: { webAppUrl: `https://example.test` },
+        log: () => {},
+      },
+      null,
+      null,
+      0,
+      true,
+      null,
+      JOBS,
+      files,
+    )
+    while ((await processor.drainOnce()).claimed > 0) continue
+    expect(stored.has(dataExportKey(output.id))).toBe(false)
+  })
+})
+
+Deno.test("data export: deleting a guest account deletes its export ZIP right away (#1604)", async () => {
+  await withSchema(async (sql) => {
+    const guestId = await sql.begin(async (tx) => {
+      const { userId } = await createGuestIdentity(tx)
+      await tx`
+        INSERT INTO users (id, guest_since) VALUES (${userId}, now())
+      `
+      return userId
+    })
+    const { output } = await requestDataExport(sql, guestId)
+    const { files, stored } = memoryFiles()
+    await dataExportBuildJob({ sql, files })(
+      { aggregateId: output.id } as Parameters<ReturnType<typeof dataExportBuildJob>>[0],
+    )
+    expect(stored.has(dataExportKey(output.id))).toBe(true)
+
+    expect(await sql.begin((tx) => deleteGuest(tx, guestId))).toBe(true)
+
+    const processor = createOutboxProcessor(
+      sql,
+      {
+        store: createPostgresAuthStore(sql),
+        sender: null,
+        brand: { webAppUrl: `https://example.test` },
+        log: () => {},
+      },
+      null,
+      null,
+      0,
+      true,
+      null,
+      JOBS,
+      files,
+    )
+    while ((await processor.drainOnce()).claimed > 0) continue
+    expect(stored.has(dataExportKey(output.id))).toBe(false)
+  })
+})
+
+Deno.test("data export: streams ZIP chunks incrementally and uses putStream when the store supports it (#1604)", async () => {
+  await withSchema(async (sql) => {
+    const { editor } = await team(sql)
+    const { output } = await requestDataExport(sql, editor)
+    let chunkCount = 0
+    const streamedParts: Uint8Array[] = []
+    const streamedBytes = await writeDataExport(
+      sql,
+      editor,
+      new Date(`2026-10-23T10:00:00Z`),
+      (chunk) => {
+        chunkCount++
+        streamedParts.push(chunk.slice())
+      },
+    )
+    expect(chunkCount).toBeGreaterThan(1)
+    const joined = new Uint8Array(streamedBytes)
+    let offset = 0
+    for (const part of streamedParts) {
+      joined.set(part, offset)
+      offset += part.length
+    }
+    expect(Object.keys(unzip(joined))).toContain(`data.json`)
+
+    let putCalled = false
+    let putStreamCalled = false
+    const stored = new Map<string, Uint8Array>()
+    const streamingFiles: ServerFiles = {
+      put: () => {
+        putCalled = true
+        return Promise.resolve()
+      },
+      async putStream(key, write) {
+        putStreamCalled = true
+        const chunks: Uint8Array[] = []
+        let total = 0
+        await write((chunk) => {
+          chunks.push(chunk.slice())
+          total += chunk.length
+          return Promise.resolve()
+        })
+        const out = new Uint8Array(total)
+        let pos = 0
+        for (const chunk of chunks) {
+          out.set(chunk, pos)
+          pos += chunk.length
+        }
+        stored.set(key, out)
+        return total
+      },
+      read: (key) => Promise.resolve(stored.get(key) ?? null),
+      delete: (key) => (stored.delete(key), Promise.resolve()),
+      deleteOlderThan: () => Promise.resolve(0),
+    }
+    await dataExportBuildJob({ sql, files: streamingFiles })(
+      { aggregateId: output.id } as Parameters<ReturnType<typeof dataExportBuildJob>>[0],
+    )
+
+    expect(putStreamCalled).toBe(true)
+    expect(putCalled).toBe(false)
+    const latest = await latestDataExport(sql, editor)
+    expect(latest).toMatchObject({ status: DataExportStatus.Ready })
+    expect(latest!.sizeBytes).toBe(stored.get(dataExportKey(output.id))!.length)
+    expect(Object.keys(unzip(stored.get(dataExportKey(output.id))!))).toContain(`data.json`)
   })
 })
