@@ -15,7 +15,7 @@
  */
 
 import type postgres from "postgres"
-import { IMAGE_WIDTHS, type ImageRefusal, processImage } from "@spy4x/server/images"
+import { IMAGE_WIDTHS, ImageRefusal, processImage } from "@spy4x/server/images"
 import { enqueueJob, type JobHandler } from "../jobs/jobs.ts"
 import type { ServerFiles } from "./files.ts"
 import { PictureState } from "@domain/identity"
@@ -78,7 +78,8 @@ interface StoredVariant {
  * Makes the image's narrowest width, stores and records it, and queues {@link IMAGE_WIDTHS_JOB}
  * in the same transaction, so the admin shows the photo while the wider widths are made. A run
  * that finds the width recorded already (a retry after that transaction) queues nothing again. A
- * refused image is finished here, as the second job would finish it.
+ * refused image, or a first run that produces no variants at all, is finished as refused here, as
+ * the second job would finish it.
  */
 export function imageProcessJob(deps: ImageProcessJobDeps): JobHandler {
   return imageJob(deps, IMAGE_FIRST_WIDTHS, true)
@@ -89,7 +90,7 @@ export function imageProcessJob(deps: ImageProcessJobDeps): JobHandler {
  * does nothing. One processed already only has its original deleted, so a run again, or one after
  * a crash between the transaction and that delete, changes nothing else. A crash before the
  * transaction stores the same variants again under the same keys. A refused image (not an image,
- * too large) is marked so, keeps no variant, and loses its original too.
+ * too large) is marked so, drops every variant the first job stored, and loses its original too.
  */
 export function imageWidthsJob(deps: ImageProcessJobDeps): JobHandler {
   return imageJob(deps, IMAGE_LATER_WIDTHS, false)
@@ -137,21 +138,31 @@ function imageJob(
         const { type: contentType, width, height } = variant
         variants.push({ objectKey, contentType, width, height })
       }
+      // A run that produced nothing while no earlier width exists cannot become ready.
+      if (result.success && variants.length === 0 && made.size === 0) {
+        refused = ImageRefusal.Unreadable
+      }
     } finally {
       await scratch.close(dir)
     }
 
     const finish = !first || refused !== null
-    const gone = await deps.sql.begin(async (tx) => {
+    const { gone, dropped } = await deps.sql.begin(async (tx) => {
       // `users` before `images`, as `setUserPicture` and account deletion take them (their trigger
       // deletes the replaced image): the opposite order deadlocks with them.
       await tx`SELECT id FROM users WHERE picture_id = ${id} ORDER BY id FOR UPDATE`
       const [row] = await tx<{ processedAt: Date | null }[]>`
         SELECT processed_at FROM images WHERE id = ${id} FOR UPDATE
       `
-      if (!row || row.processedAt) return !row
+      if (!row || row.processedAt) return { gone: !row, dropped: [] as string[] }
+      let dropped: string[] = []
       if (finish) {
         await tx`UPDATE images SET processed_at = now(), refused = ${refused} WHERE id = ${id}`
+        if (refused !== null) {
+          dropped = (await tx<{ objectKey: string }[]>`
+            DELETE FROM image_variants WHERE image_id = ${id} RETURNING object_key
+          `).map((one) => one.objectKey)
+        }
         const owners = await tx<{ id: number }[]>`
           UPDATE users SET updated_at = now(),
             picture_state = ${refused === null ? PictureState.Ready : PictureState.Refused}
@@ -171,7 +182,7 @@ function imageJob(
         added += inserted.count
       }
       if (!finish && added > 0) await enqueueJob(tx, IMAGE_WIDTHS_JOB, id, { inMs: 0 })
-      return false
+      return { gone: false, dropped }
     })
     // Its picture was replaced meanwhile: these copies belong to no row. (One another run finished
     // first keeps them: they are its variants, under the same keys.)
@@ -179,5 +190,9 @@ function imageJob(
       for (const variant of variants) await files.delete(variant.objectKey)
     }
     if (gone || finish) await files.delete(image.objectKey)
+    for (const objectKey of dropped) {
+      await files.delete(objectKey)
+      await deps.sql`DELETE FROM file_deletions WHERE object_key = ${objectKey}`
+    }
   }
 }

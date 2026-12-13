@@ -80,8 +80,8 @@ git switch --detach <commit>
 deno task deploy
 ```
 
-A rollback does not undo the database or Valkey. Before you roll back past a migration, read traps
-10 and 11 in [the handoff](handoff.md#traps-in-this-codebase).
+A rollback does not undo the database or Valkey. Before you roll back past a migration or a
+worker job split, read traps 10, 11 and 14 in [the handoff](handoff.md#traps-in-this-codebase).
 
 ## A server deployed with an older Seed
 
