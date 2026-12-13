@@ -21,8 +21,23 @@ import {
   recordGroupChange,
 } from "@server/groups/group-change-log.ts"
 import { writeAuditEvent } from "@server/groups/audit.ts"
-import { cancelUpload, reserveUpload, settleUpload } from "@server/files/upload-ledger.ts"
+import {
+  cancelUpload,
+  reserveUpload,
+  settleUpload,
+  type UploadRefusal,
+} from "@server/files/upload-ledger.ts"
 import { attachmentFiles, type AttachmentKind } from "./kind.ts"
+
+/** Turns a shared upload ledger refusal into the attachment error callers see. */
+export function uploadRefusalError(refusal: UploadRefusal): AttachmentError {
+  return refusal === `UPLOADS_PENDING`
+    ? new AttachmentError(`UPLOADS_PENDING`, `Finish the uploads already started first`)
+    : new AttachmentError(
+      `UPLOAD_BUDGET`,
+      `You have uploaded as much as an hour allows. Try again later`,
+    )
+}
 
 interface AttachmentRow extends postgres.Row {
   id: string
@@ -167,15 +182,7 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
       ...upload,
       recordKind: this.kind.name,
     }, budget)
-    if (refusal === `UPLOADS_PENDING`) {
-      throw new AttachmentError("UPLOADS_PENDING", "Finish the uploads already started first")
-    }
-    if (refusal === `UPLOAD_BUDGET`) {
-      throw new AttachmentError(
-        "UPLOAD_BUDGET",
-        "You have uploaded as much as an hour allows. Try again later",
-      )
-    }
+    if (refusal) throw uploadRefusalError(refusal)
   }
 
   async claimUpload(id: string, userId: number): Promise<PendingAttachmentUpload | null> {
