@@ -12,6 +12,7 @@ import { PlanRefusalNotice } from "./plan-refusal.tsx"
 import { type Navigate, ScreenForm } from "./progressive.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 
 /** What a finished move tells the person: how many notes and tags went, and where. */
@@ -31,7 +32,7 @@ export interface GroupMoveAllFormProps {
   /** A move is in flight. */
   moving?: boolean
   /** Why the move was refused, or `null`. */
-  error?: string | null
+  error?: Message | null
   /**
    * The target's plan refused the move: shown as the plan notice, naming that group, in place of
    * `error`. It belongs to the target that was picked then: `onTargetChange` clears it.
@@ -119,7 +120,13 @@ export function GroupMoveAllForm(
               navigate={navigate}
             />
           )
-          : <ErrorState focusOnAppear message={error} dataE2E="group-move-all-error" />}
+          : (
+            <ErrorState
+              focusOnAppear
+              message={messageText(t, error)}
+              dataE2E="group-move-all-error"
+            />
+          )}
         <DialogActions>
           <Button
             type="button"

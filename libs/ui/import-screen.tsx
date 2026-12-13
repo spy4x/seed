@@ -31,6 +31,7 @@ import {
   type ImportSummary,
 } from "@domain/imports"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 import type { ImportKindView, ImportKindWords, ImportOptions } from "./import-kinds.ts"
 import { IMPORT_PATHS, type Navigate, ScreenForm } from "./progressive.tsx"
 
@@ -56,7 +57,7 @@ export interface ImportNewScreenProps extends ImportPageProps {
   /** The name of the file being uploaded, or `null`. */
   uploading?: string | null
   /** Why the server refused the last file, in words; `null` when nothing was refused. */
-  error?: string | null
+  error?: Message | null
   /** The person's imports of this kind in the group, newest first; `null` while they load. */
   recent: readonly ImportSummary[] | null
   /**
@@ -143,7 +144,9 @@ export function ImportNewScreen(props: ImportNewScreenProps): JSX.Element {
               maxSize={kind.limits.maxBytes}
               label={t.t(`Import.file`)}
               hint={limits}
-              error={early && !ready ? t.t(`Import.optionsFirst`) : props.error ?? undefined}
+              error={early && !ready
+                ? t.t(`Import.optionsFirst`)
+                : messageText(t, props.error) ?? undefined}
               disabled={uploading !== null || offline}
               previews={false}
               labels={{
@@ -204,7 +207,7 @@ export interface ImportScreenProps extends ImportPageProps {
   /** The undo was asked for and has not answered yet. */
   undoing?: boolean
   /** Why the last save or undo failed, in words, shown over the buttons; `null` for none. */
-  error?: string | null
+  error?: Message | null
   /** Saves the rows with `mapping`. Called only with every required field mapped. */
   onCommit?: () => void
   /** Undoes the batch, once the person confirmed it. */
@@ -981,11 +984,13 @@ function megabytes(bytes: number): string {
 }
 
 /** Why the last save or undo failed, over the buttons, said at once. */
-function ActionError({ error }: { error?: string | null }): JSX.Element | null {
-  if (!error) return null
+function ActionError({ error }: { error?: Message | null }): JSX.Element | null {
+  const t = useAppText()
+  const shown = messageText(t, error)
+  if (!shown) return null
   return (
     <div data-e2e="import-error">
-      <Notice tone="danger" urgent>{error}</Notice>
+      <Notice tone="danger" urgent>{shown}</Notice>
     </div>
   )
 }

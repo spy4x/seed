@@ -20,6 +20,7 @@ import { type Navigate, NOTE_PATHS } from "./progressive.tsx"
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 import { roleName } from "./groups-screen.tsx"
 import { zoneLabel } from "@spy4x/time/tz"
 
@@ -37,7 +38,7 @@ export interface GroupActivityPanelProps {
   /** Reads the next page. Left out, the list offers no "Load more". */
   onLoadMore?: () => void
   /** The error of the read, such as an offline server. */
-  error: string | null
+  error: Message | null
   /** The person is a member, but an editor or a viewer: the log is for admins and the owner. */
   forbidden?: boolean
   /** Whether the notes are on (`SPA_NOTES`). Off, the empty hint does not name notes. Left out: on. */
@@ -54,6 +55,7 @@ export interface GroupActivityPanelProps {
 export function GroupActivityPanel(props: GroupActivityPanelProps): JSX.Element {
   const { events, navigate } = props
   const t = useAppText()
+  const error = messageText(t, props.error)
   if (props.forbidden) {
     return (
       <Card data-e2e="activity-forbidden">
@@ -68,10 +70,10 @@ export function GroupActivityPanel(props: GroupActivityPanelProps): JSX.Element 
   }
   return (
     <Stack>
-      <ErrorState message={props.error} />
+      <ErrorState message={error} />
       {events.length === 0
         ? (
-          !props.error && (
+          !error && (
             <Card>
               <EmptyState
                 headingLevel={2}
