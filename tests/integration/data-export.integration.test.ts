@@ -320,26 +320,36 @@ Deno.test("data export: holds the person's weekly digest setting, and no one els
   })
 })
 
-Deno.test("data export: keeps an operator's action on the person but not the operator's address or browser", async () => {
+Deno.test("data export: keeps an operator's or CLI action on the person but not its address or browser", async () => {
   await withSchema(async (sql) => {
     const { editor } = await team(sql)
     await sql`
       INSERT INTO auth_audits (user_id, event_type, identifier, ip, user_agent) VALUES
         (${editor}, 1, 'operator:1', '198.51.100.77', 'OperatorBrowser/1.0'),
-        (${editor}, 1, ${`own@example.com`}, '192.0.2.10', 'MyBrowser/2.0')
+        (${editor}, 2, 'cli:user-role', '203.0.113.88', 'CliTool/1.0'),
+        (${editor}, 3, ${`own@example.com`}, '192.0.2.10', 'MyBrowser/2.0')
     `
 
     const files = unzip(await buildDataExport(sql, editor, new Date()))
     const text = Object.values(files).join(`\n`)
 
-    expect(text).not.toContain(`198.51.100.77`)
-    expect(text).not.toContain(`OperatorBrowser/1.0`)
-    // The person's own sign-in keeps its address and browser, and the operator's row stays.
+    for (
+      const redacted of [`198.51.100.77`, `OperatorBrowser/1.0`, `203.0.113.88`, `CliTool/1.0`]
+    ) {
+      expect(text).not.toContain(redacted)
+    }
+    // The person's own sign-in keeps its address and browser, while operator and CLI rows stay
+    // with both fields blanked.
     const activity = JSON.parse(files[`data.json`]).sections.account_activity
     expect(activity).toContainEqual(
-      expect.objectContaining({ ip: `192.0.2.10`, userAgent: `MyBrowser/2.0` }),
+      expect.objectContaining({ eventType: 1, ip: null, userAgent: null }),
     )
-    expect(activity).toContainEqual(expect.objectContaining({ ip: null, userAgent: null }))
+    expect(activity).toContainEqual(
+      expect.objectContaining({ eventType: 2, ip: null, userAgent: null }),
+    )
+    expect(activity).toContainEqual(
+      expect.objectContaining({ eventType: 3, ip: `192.0.2.10`, userAgent: `MyBrowser/2.0` }),
+    )
   })
 })
 
