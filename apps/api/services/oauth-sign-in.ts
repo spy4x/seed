@@ -82,6 +82,7 @@ import {
   type OAuthSignInResult,
 } from "@spy4x/server/auth/oauth"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
+import { holdsProvenAddress } from "@server/auth/email-verification.ts"
 import {
   SecondFactorStatus,
   type SessionCookie,
@@ -414,7 +415,7 @@ export function createOAuthOperations(
     const entries = keys.map((key) => ({
       key,
       kind: kindOf(key),
-      provenEmail: key.email !== null && key.provenAt !== null,
+      provenEmail: holdsProvenAddress(key),
     }))
     const policy = signInMethodPolicy(
       entries.map(({ key, kind, provenEmail }) => ({ id: key.id, kind, provenEmail })),
