@@ -82,7 +82,7 @@ import {
   type OAuthSignInResult,
 } from "@spy4x/server/auth/oauth"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
-import { hasProvenAddress } from "@server/auth/email-verification.ts"
+import { hasProvenAddress, holdsProvenAddress } from "@server/auth/email-verification.ts"
 import {
   SecondFactorStatus,
   type SessionCookie,
@@ -418,7 +418,7 @@ export function createOAuthOperations(
     // A sign-in code reaches the account while another key holds its address proven: the address
     // stays the account's after `key` goes, so a code still finds it.
     const linkOutlives = (key: AuthKey) =>
-      keys.some((other) => other.id !== key.id && other.email !== null && other.provenAt !== null)
+      keys.some((other) => other.id !== key.id && holdsProvenAddress(other))
     return {
       methods: ways.map(({ key, kind }) => ({
         id: key.id,
