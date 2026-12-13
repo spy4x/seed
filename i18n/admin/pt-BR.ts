@@ -468,6 +468,7 @@ export default {
   "AdminBlog.noMatchHint": "Tente outro título ou limpe os filtros.",
   "AdminBlog.clear": "Limpar filtros",
   "AdminBlog.goesLive": "Publica em {date}",
+  "AdminBlog.unpublished": "Despublicado",
   "AdminBlog.notYet": "Ainda não",
   "AdminBlog.colTitle": "Título",
   "AdminBlog.colTopic": "Tema",

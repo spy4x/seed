@@ -12,7 +12,6 @@ import {
   AttachmentRemoveCommand,
   type AttachmentRepository,
   AttachmentSignCommand,
-  type AttachmentUploadBudget,
   type PendingAttachmentUpload,
 } from "@domain/attachments"
 import { assertCanReadNotes, assertCanWriteNotes, NoteError } from "@domain/notes"
@@ -72,6 +71,7 @@ function memoryAttachments(
   const queued: string[] = []
   const forgotten: string[] = []
   const added: string[] = []
+  const budgets: Parameters<AttachmentRepository[`createUpload`]>[1][] = []
   let failAdd: Error | null = null
   const own = () => [...stored.values()].filter((a) => a.kind === kind)
   const repository: AttachmentRepository = {
@@ -94,7 +94,8 @@ function memoryAttachments(
       if (upload?.userId === userId && upload.kind === kind) pending.delete(id)
       return Promise.resolve()
     },
-    createUpload: (upload) => {
+    createUpload: (upload, budget) => {
+      budgets.push(budget)
       pending.set(upload.id, { ...upload, kind })
       return Promise.resolve()
     },
@@ -146,6 +147,7 @@ function memoryAttachments(
     queued,
     forgotten,
     added,
+    budgets,
     failNextAdd: (error: Error) => (failAdd = error),
   }
 }
@@ -208,7 +210,6 @@ function setUp(
     failDelete?: boolean
     limits?: Partial<Entitlements["limits"]>
     rules?: Partial<AttachmentRules>
-    budget?: AttachmentUploadBudget
     /** Files are off (`FILES=false`): the handlers get `FILES_OFF_STORE`. */
     filesOff?: boolean
   } = {},
@@ -239,7 +240,7 @@ function setUp(
           rules: { ...FREE.attachments, ...options.rules },
         }),
     },
-    budget: options.budget ?? ATTACHMENT_UPLOAD_BUDGET,
+    budget: ATTACHMENT_UPLOAD_BUDGET,
   }
   const sign = createAttachmentSignHandler(dependencies)
   const confirm = createAttachmentConfirmHandler(dependencies)
@@ -267,13 +268,14 @@ function setUp(
 }
 
 Deno.test("an editor's upload is signed to a staging key and waits for its confirm", async () => {
-  const { signAs, pending, calls } = setUp()
+  const { signAs, pending, calls, budgets } = setUp()
 
   const signed = await signAs(EDITOR)
 
   expect(signed.url).toBe(`https://app.example.test/uploads/tmp/1`)
   expect(pending.get(signed.id)).toMatchObject({ userId: EDITOR, stagingKey: `uploads/tmp/1` })
   expect(calls[0].args[0]).toMatchObject({ maxBytes: 2 * MB })
+  expect(budgets).toEqual([ATTACHMENT_UPLOAD_BUDGET])
 })
 
 Deno.test("a viewer and a stranger are refused before anything is signed", async () => {
@@ -534,12 +536,36 @@ Deno.test("the per-record cap counts one record's files, not another kind's", as
   expect(setup.pending.get(signed.id)).toMatchObject({ kind: TASK_KIND.name, recordId: TASK })
 })
 
-Deno.test("a record that is not live answers with its own kind's error", async () => {
-  const { signAs } = setUp()
+Deno.test("a record that is not live answers with its own kind's error before anything is signed", async () => {
+  const { signAs, calls, pending, dependencies, actor } = setUp()
   await expect(signAs(EDITOR, {}, TASK_KIND.name, NOTE)).rejects.toThrow(`TASK_NOT_FOUND`)
   await expect(signAs(EDITOR, {}, NOTE_KIND.name, TASK)).rejects.toMatchObject({
     code: `NOTE_NOT_FOUND`,
   })
+  expect(calls).toEqual([])
+  expect(pending.size).toBe(0)
+
+  const list = createAttachmentListHandler(dependencies)
+  await expect(
+    list(
+      new AttachmentListQuery({
+        kind: TASK_KIND.name,
+        actor: actor(VIEWER),
+        groupId: GROUP,
+        recordId: NOTE,
+      }),
+    ),
+  ).rejects.toThrow(`TASK_NOT_FOUND`)
+  await expect(
+    list(
+      new AttachmentListQuery({
+        kind: NOTE_KIND.name,
+        actor: actor(VIEWER),
+        groupId: GROUP,
+        recordId: TASK,
+      }),
+    ),
+  ).rejects.toMatchObject({ code: `NOTE_NOT_FOUND` })
 })
 
 Deno.test("a kind the API does not serve is refused before anything is signed", async () => {

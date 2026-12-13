@@ -54,6 +54,23 @@ export async function uploadsInLastHour(
 }
 
 /**
+ * Whether a person's counts refuse a new upload of `size` bytes under `budget`: too many waiting
+ * uploads ({@link ATTACHMENT_PENDING_MAX}) first, then the hourly file or byte cap, or `null`
+ * when it fits.
+ */
+export function uploadLimitRefusal(
+  counts: { pending: number; hourlyFiles: number; hourlyBytes: number },
+  size: number,
+  budget: AttachmentUploadBudget,
+): UploadRefusal | null {
+  if (counts.pending >= ATTACHMENT_PENDING_MAX) return `UPLOADS_PENDING`
+  if (counts.hourlyFiles >= budget.files || counts.hourlyBytes + size > budget.bytes) {
+    return `UPLOAD_BUDGET`
+  }
+  return null
+}
+
+/**
  * Keeps the person's new signed upload, or answers why not. It locks the person's row first and
  * counts after the lock, so signs sent at once wait for each other and each counts the ones before
  * it. Nothing is written when it refuses.
@@ -65,13 +82,14 @@ export async function reserveUpload(
 ): Promise<UploadRefusal | null> {
   return await onOwnConnection(sql, async (tx) => {
     await tx`SELECT 1 FROM users WHERE id = ${upload.userId} FOR NO KEY UPDATE`
-    if (await countPendingUploads(tx, upload.userId) >= ATTACHMENT_PENDING_MAX) {
-      return `UPLOADS_PENDING` as const
-    }
+    const pending = await countPendingUploads(tx, upload.userId)
     const signed = await uploadsInLastHour(tx, upload.userId)
-    if (signed.files >= budget.files || signed.bytes + upload.size > budget.bytes) {
-      return `UPLOAD_BUDGET` as const
-    }
+    const refusal = uploadLimitRefusal(
+      { pending, hourlyFiles: signed.files, hourlyBytes: signed.bytes },
+      upload.size,
+      budget,
+    )
+    if (refusal) return refusal
     await tx`
       INSERT INTO file_uploads (
         id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes
