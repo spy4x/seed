@@ -521,6 +521,22 @@ describe("the blog editor", () => {
     expect(calls.at(-1)).toEqual(["save"])
   })
 
+  it("focuses Title when opening a new post (#1593)", async () => {
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: null })} />)
+    expect(document.activeElement?.getAttribute("data-e2e")).toBe("admin-blog-title-field")
+  })
+
+  it("does not steal focus to Title when opening an existing post (#1593)", async () => {
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: saved })} />)
+    expect(document.activeElement?.getAttribute("data-e2e")).not.toBe("admin-blog-title-field")
+  })
+
+  it("keeps the title field at its full height when empty (#1593)", async () => {
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: null })} />)
+    const classes = find("[data-e2e=admin-blog-title-field]").className.split(" ")
+    expect(classes).toContain("h-14")
+  })
+
   it("sets the post's language, and the post it translates from those in other languages, taking its cover (#527, #733)", async () => {
     const calls: unknown[][] = []
     const english = {
@@ -1369,6 +1385,9 @@ describe("figure problems in the editor (#620)", () => {
     const goTo = find("[data-e2e=admin-blog-go-to-problems]")
     // The dialog's first focus: `showModal()` focuses the control marked `autofocus`.
     expect(goTo.hasAttribute("autofocus")).toBe(true)
+    const goToClasses = goTo.className.split(" ")
+    expect(goToClasses).toContain("text-sm")
+    expect(goToClasses).not.toContain("text-xs")
     expect(
       [...find("dialog").querySelectorAll("[autofocus]")].map((element) => element.textContent),
     ).toEqual(["Go to problems"])
