@@ -25,7 +25,11 @@ import {
   resendSignInCode,
   verifySignInCode,
 } from "../state/auth.ts"
-import { handOffAddress, takeHandedOffAddress } from "../state/address-handoff.ts"
+import {
+  clearHandedOffAddress,
+  handOffAddress,
+  takeHandedOffAddress,
+} from "../state/address-handoff.ts"
 import {
   forgetSentCode,
   readSentCode,
@@ -149,6 +153,11 @@ export function SignInCodeView() {
 
   // The address form's honeypot value: a request made again for a dead code sends it too.
   const honeypot = useRef("")
+  // True only when "Back to sign in" just handed an address over for this tab's next page.
+  const handingOff = useRef(false)
+  useEffect(() => () => {
+    if (!handingOff.current) clearHandedOffAddress()
+  }, [])
 
   const submit = async (trap: string) => {
     honeypot.current = trap
@@ -237,7 +246,12 @@ export function SignInCodeView() {
       }}
       onBackToSignIn={() => {
         const typed = email.trim()
-        if (typed) handOffAddress(typed)
+        if (typed) {
+          handingOff.current = true
+          handOffAddress(typed)
+        } else {
+          clearHandedOffAddress()
+        }
       }}
       next={next}
       navigate={navigate}

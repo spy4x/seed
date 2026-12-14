@@ -466,6 +466,7 @@ export default {
   "AdminBlog.noMatchHint": "Versuche einen anderen Titel oder setze die Filter zurück.",
   "AdminBlog.clear": "Filter zurücksetzen",
   "AdminBlog.goesLive": "Erscheint am {date}",
+  "AdminBlog.unpublished": "Offline genommen",
   "AdminBlog.notYet": "Noch nicht",
   "AdminBlog.colTitle": "Titel",
   "AdminBlog.colTopic": "Thema",
