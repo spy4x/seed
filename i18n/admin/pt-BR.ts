@@ -471,6 +471,7 @@ export default {
   "AdminBlog.noMatchHint": "Tente outro título ou limpe os filtros.",
   "AdminBlog.clear": "Limpar filtros",
   "AdminBlog.goesLive": "Publica em {date}",
+  "AdminBlog.unpublished": "Despublicado",
   "AdminBlog.notYet": "Ainda não",
   "AdminBlog.colTitle": "Título",
   "AdminBlog.colTopic": "Tema",
@@ -1536,12 +1537,10 @@ export default {
   "AdminFrame.sections": "Seções do admin",
   "AdminFrame.shortcuts": "Atalhos de teclado",
   "AdminFrame.signOut": "Sair",
-  "AdminFrame.comingSoon": "{title} chega em breve",
   "AdminFrame.noAccess": "Sem acesso",
   "AdminFrame.noAccessDescription":
     "Esta conta não é de operador. Saia e entre com uma conta de operador.",
   "AdminFrame.noAccessHint": "Um administrador pode dar essa função com <code>{command}</code>.",
-  "AdminFrame.comingSoonBadge": "Em breve",
   "AdminFrame.signInTitle": "Entrada de operadores",
   "AdminFrame.signInText": "Para quem administra este produto. Entre com sua conta de operador.",
   "AdminFrame.demoNote":

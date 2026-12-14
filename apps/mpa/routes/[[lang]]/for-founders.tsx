@@ -11,7 +11,6 @@ import { faqPageJsonLd } from "@spy4x/platform/universal/seo"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { siteEnglishText } from "@ui/site-text.ts"
 import type { Language } from "@domain/identity"
-import { appAddress } from "../../brand.ts"
 import { Band } from "../../components/band.tsx"
 import { BuiltOnSeed, PURSEKIN } from "../../components/built-on-seed.tsx"
 import { SectionIntro } from "../../components/section-intro.tsx"
@@ -38,6 +37,8 @@ export const FOR_FOUNDERS_UPDATED = `2026-12-02`
 /** The owner's photo in `static/anton/`, copied from antonshubin.com, with each file's size. */
 const PHOTO = {
   small: { src: `/anton/photo-64.webp`, width: 64, height: 64 },
+  /** The 160 px portrait at device scale 2: a phone loaded the 640 px file before. */
+  portrait: { src: `/anton/photo-320.webp`, width: 320, height: 480 },
   medium: { src: `/anton/photo-mobile.webp`, width: 640, height: 960 },
   large: { src: `/anton/photo-big.webp`, width: 1200, height: 1800 },
 } as const
@@ -136,7 +137,11 @@ function forFoundersJsonLd(t: Translator<string>, origin: string, language: Lang
   ]
 }
 
-/** The booking button, the page's one filled button: at the top and at the end. */
+/**
+ * The booking button, the page's one filled button: at the top and at the end. Its label and icon
+ * are one item, the icon held to the last word by a no-break space: as two items, a label that
+ * wraps (German at 390 px) took the full width and pushed the icon to the far edge.
+ */
 function BookCall({ from }: { from: `top` | `end` }): JSX.Element {
   const { t } = useSite()
   return (
@@ -147,7 +152,11 @@ function BookCall({ from }: { from: `top` | `end` }): JSX.Element {
       data-umami-event="book-call"
       data-umami-event-from={from}
     >
-      {t.t(`ForFounders.book`)} <IconExternalLink class="size-5" aria-hidden="true" />
+      <span class="text-center">
+        {t.t(`ForFounders.book`)}
+        {` `}
+        <IconExternalLink class="inline size-5 align-text-bottom" aria-hidden="true" />
+      </span>
       <span class="sr-only">{t.t(`SiteNav.hireHint`)}</span>
     </Button>
   )
@@ -213,7 +222,7 @@ function Gets(): JSX.Element {
             items={GETS.map((key) => rich(key, bold, { languages: languageList(language) }))}
           />
         </div>
-        <WindowFrame variant="browser" title={appAddress(`/groups`)}>
+        <WindowFrame variant="plain">
           <Shot
             name="billing"
             alt={t.t(`FeatureBilling.alt`)}
@@ -281,11 +290,12 @@ function WhoBuilds(): JSX.Element {
     <Band id="who" labelledBy="who-title" width="3xl">
       <div class="flex flex-col gap-6 sm:flex-row sm:items-start sm:gap-8">
         <img
-          src={PHOTO.medium.src}
-          srcset={`${PHOTO.medium.src} ${PHOTO.medium.width}w, ${PHOTO.large.src} ${PHOTO.large.width}w`}
+          src={PHOTO.portrait.src}
+          srcset={[PHOTO.portrait, PHOTO.medium, PHOTO.large].map((p) => `${p.src} ${p.width}w`)
+            .join(`, `)}
           sizes="160px"
-          width={PHOTO.medium.width}
-          height={PHOTO.medium.height}
+          width={PHOTO.portrait.width}
+          height={PHOTO.portrait.height}
           alt={SITE_AUTHOR.name}
           loading="lazy"
           decoding="async"

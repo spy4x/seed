@@ -1186,6 +1186,7 @@ CREATE TABLE file_uploads (
     settled_at TIMESTAMPTZ(3),
     record_kind VARCHAR(40),
     record_id UUID,
+    cancelled_at TIMESTAMPTZ(3),
     CONSTRAINT file_uploads_staging_key_unique UNIQUE (staging_key),
     CONSTRAINT file_uploads_size_check CHECK (size_bytes >= 1),
     CONSTRAINT file_uploads_record_check CHECK ((record_kind IS NULL) = (record_id IS NULL))
@@ -1701,7 +1702,7 @@ CREATE TABLE blog_upload_tokens (
 CREATE INDEX idx_blog_upload_tokens_created_by ON blog_upload_tokens (created_by, created_at DESC);
 
 -- #1299: operator tokens, an agent's way into the operator area. See migration
--- 2026_12_27_0001_operator_tokens.sql.
+-- 2026_12_29_0001_operator_tokens.sql.
 CREATE TABLE operator_tokens (
     id UUID PRIMARY KEY,
     name VARCHAR(60) NOT NULL,

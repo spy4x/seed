@@ -72,6 +72,15 @@ check() {
     exit 1
   fi
 }
+# Runs `backup once` against a database and appends its output to $work/backup.log so the test can
+# prove no run logged a `backup_status` error (#1607), while still printing the output.
+run_backup() {
+  local db=$1 project=${2:-$PROJECT} rc=0 out="$work/last-backup.log"
+  PROJECT=$project PGDATABASE=$db "$BACKUP" once >"$out" 2>&1 || rc=$?
+  cat "$out"
+  cat "$out" >>"$work/backup.log"
+  return "$rc"
+}
 
 # Over TCP: while a new server sets itself up it answers on its socket only (docs/handoff.md).
 for attempt in $(seq 1 60); do
@@ -85,13 +94,15 @@ createdb --maintenance-db=postgres "$SOURCE"
 psql --no-psqlrc --quiet --set ON_ERROR_STOP=1 --dbname "$SOURCE" --file "$SCHEMA" >/dev/null
 sql "$SOURCE" "create table backup_probe (id integer primary key, note text not null);
   insert into backup_probe values (1, 'first'), (2, 'it''s'), (3, 'żółw')"
-PGDATABASE=$SOURCE "$BACKUP" once
+run_backup "$SOURCE"
+check "a backup records its success in backup_status" \
+  "1" "$(sql "$SOURCE" "select count(*) from backup_status where target = 'database'")"
 first_snapshot=$(newest short_id)
 first_time=$(newest time)
 
 # A later backup holds a change the first one does not.
 sql "$SOURCE" "insert into backup_probe values (4, 'later')"
-PGDATABASE=$SOURCE "$BACKUP" once
+run_backup "$SOURCE"
 
 createdb --maintenance-db=postgres "$RESTORED"
 PGDATABASE=$RESTORED "$BACKUP" restore latest
@@ -111,7 +122,7 @@ check "a restore into a database that holds a table is refused and adds nothing"
 # empty, before anyone restores. The newest snapshot is now that one.
 createdb --maintenance-db=postgres "$NEW_SERVER"
 psql --no-psqlrc --quiet --set ON_ERROR_STOP=1 --dbname "$NEW_SERVER" --file "$SCHEMA" >/dev/null
-PGDATABASE=$NEW_SERVER "$BACKUP" once
+run_backup "$NEW_SERVER"
 createdb --maintenance-db=postgres "$REPLACED"
 if PGDATABASE=$REPLACED "$BACKUP" restore; then refused="not refused"; else refused=refused; fi
 check "a restore that names no snapshot is refused and loads nothing" \
@@ -170,7 +181,7 @@ sql postgres "select pg_terminate_backend(pid) from pg_stat_activity where appli
 check "the killed run leaves its lock in the repository" "1" "$(ls -A "$RESTIC_REPOSITORY/locks" | wc -l)"
 rm -f "$BACKUP_OK_FILE"
 before=$(count "$PROJECT")
-if PGDATABASE=$SOURCE "$BACKUP" once; then completed=completed; else completed=failed; fi
+if run_backup "$SOURCE"; then completed=completed; else completed=failed; fi
 check "after a run killed half-way, the next run completes and touches the health file" \
   "completed, health file touched, $((before + 1)) snapshots" \
   "$completed, health file $([ -e "$BACKUP_OK_FILE" ] && echo touched || echo "not touched"), $(count "$PROJECT") snapshots"
@@ -181,14 +192,19 @@ for day in 01 02 03 04 05 06 07 08 09 10; do
   echo "old" | restic backup --quiet --host "$OTHER_PROJECT" --tag db --stdin \
     --stdin-filename db.dump --time "2025-01-$day 12:00:00"
 done
-PGDATABASE=$SOURCE "$BACKUP" once
+run_backup "$SOURCE"
 check "this project's clean-up leaves another project's snapshots in the same repository alone" \
   "10" "$(count "$OTHER_PROJECT")"
 # The other project then saves the newest snapshot in the repository.
 createdb --maintenance-db=postgres "$OTHER"
+psql --no-psqlrc --quiet --set ON_ERROR_STOP=1 --dbname "$OTHER" --file "$SCHEMA" >/dev/null
 sql "$OTHER" "create table backup_probe (id integer primary key, note text not null);
   insert into backup_probe values (1, 'other project')"
-PROJECT=$OTHER_PROJECT PGDATABASE=$OTHER "$BACKUP" once
+run_backup "$OTHER" "$OTHER_PROJECT"
+check "no backup run logs a missing backup_status table (#1607)" \
+  "0" "$(grep -Ec 'backup_status|Could not record' "$work/backup.log" || true)"
+check "the other project's backup records its success in backup_status" \
+  "1" "$(sql "$OTHER" "select count(*) from backup_status where target = 'database'")"
 createdb --maintenance-db=postgres "$SHARED"
 PGDATABASE=$SHARED "$BACKUP" restore latest
 check "with another project's newer snapshot in the repository, restore latest loads this project's" \

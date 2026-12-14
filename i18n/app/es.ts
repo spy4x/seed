@@ -603,10 +603,13 @@ export default {
     "Se movieron {notes} de «<value>{from}</value>» a «<value>{to}</value>». Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
   "GroupMoveAll.doneWithTags":
     "Se movieron {notes} y {tags} de «<value>{from}</value>» a «<value>{to}</value>». Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
+  "GroupMoveAll.doneUnnamed":
+    "Se movieron {notes} de «<value>{from}</value>» al otro grupo. Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "Se movieron {notes} y {tags} de «<value>{from}</value>» al otro grupo. Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
   "GroupMoveAll.keep": "Conservar el grupo",
   "GroupMoveAll.delete": "Eliminar «{name}»…",
   "GroupMoveAll.failed": "No se pudieron mover los datos",
-  "GroupMoveAll.otherGroup": "el otro grupo",
   "GroupPicker.label": "Grupo: {name}",
   "GroupPicker.choose": "Elige un grupo",
   "GroupPicker.tip": "{name} · {role}",
@@ -845,10 +848,13 @@ export default {
     "Ahora tienes el rol de propietario en «<group>{group}</group>».",
   "NotificationsScreen.roleMember": "Ahora eres miembro en «<group>{group}</group>».",
   "NotificationsScreen.invited": "Te invitaron a unirte a «<group>{group}</group>».",
+  "NotificationsScreen.invitedUnnamed": "Te invitaron a unirte a un grupo.",
   "NotificationsScreen.roleChanged": "Cambió tu rol en «<group>{group}</group>».",
+  "NotificationsScreen.roleChangedUnnamed": "Cambió tu rol en un grupo.",
   "NotificationsScreen.removed": "Te quitaron de «<group>{group}</group>».",
+  "NotificationsScreen.removedUnnamed": "Te quitaron de un grupo.",
   "NotificationsScreen.owned": "«<group>{group}</group>» ahora es tuyo.",
-  "NotificationsScreen.someGroup": "un grupo",
+  "NotificationsScreen.ownedUnnamed": "Ahora tienes la propiedad de un grupo.",
   "NotificationsScreen.reminderFirstNote":
     "No pierdas la nota que acabas de escribir. Por ahora solo está en este navegador. Añade un método de inicio de sesión para abrirla en cualquier dispositivo.",
   "NotificationsScreen.reminderThirdVisit":

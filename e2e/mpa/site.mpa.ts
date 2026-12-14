@@ -64,31 +64,27 @@ test("the home page fits a 375 px phone: a long quick-start command wraps inside
   expect(lines).toBeGreaterThan(1)
 })
 
-test("the home page's realtime and groups cards end on one line with no empty band, the realtime loop whole, at 1024, 1280 and 1440 px (#675)", async ({ page }) => {
+test("at 1440 px the home page is under 6,000 px tall and What already works under a quarter of it (#1367)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/")
+  const { total, features } = await page.evaluate(() => ({
+    total: document.documentElement.scrollHeight,
+    features: document.querySelector(`#features`)!.getBoundingClientRect().height,
+  }))
+  expect(total).toBeLessThan(6000)
+  expect(features / total).toBeLessThan(0.25)
+})
+
+test("the two paths' buttons sit on one line at 1024, 1280 and 1440 px (#1367)", async ({ page }) => {
   await page.goto("/")
   for (const width of [1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 })
-    const cards = await page.evaluate(() =>
-      [`feature-realtime`, `feature-teams`].map((id) => {
-        const card = document.querySelector(`[aria-labelledby="${id}"]`)!
-        const box = (selector: string) => card.querySelector(selector)!.getBoundingClientRect()
-        const loop = card.querySelector(`[data-e2e="loop-realtime"]`)?.getBoundingClientRect()
-        return {
-          bottom: card.getBoundingClientRect().bottom,
-          // The text column's gap is 16 px; a wider one is an empty band above the link.
-          gap: box(`a`).top - box(`p`).bottom,
-          loop: loop && { bottom: loop.bottom, width: loop.width, height: loop.height },
-        }
-      })
+    const [guide, hire] = await Promise.all(
+      [`home-get-started`, `home-founders`].map((id) =>
+        page.locator(`[data-e2e="${id}"]`).evaluate((node) => node.getBoundingClientRect().top)
+      ),
     )
-    const [realtime, groups] = cards
-    expect(Math.abs(realtime.bottom - groups.bottom), `${width}`).toBeLessThanOrEqual(1)
-    for (const card of cards) expect(card.gap, `${width}`).toBeLessThanOrEqual(17)
-    // The loop fills its card to the bottom border at its own 16:10 (give or take its frame's
-    // border), so neither app window in it is cut.
-    expect(realtime.bottom - realtime.loop!.bottom, `${width}`).toBeLessThanOrEqual(2)
-    expect(Math.abs(realtime.loop!.height - realtime.loop!.width * 10 / 16), `${width}`)
-      .toBeLessThanOrEqual(4)
+    expect(Math.abs(guide - hire), `${width}`).toBeLessThanOrEqual(1)
   }
 })
 
@@ -141,21 +137,4 @@ test("a legal page underlines links in its text but not a heading's anchor or a 
   expect(await line(`main article p a[href*="antonshubin.com"]`)).toBe("underline")
   expect(await line(`[data-e2e="anchor"]`)).not.toBe("underline")
   expect(await line(`[data-e2e="heading-link"]`)).not.toBe("underline")
-})
-
-test("the home page's billing card offers its plan picture at every width, each under 30 KB", async ({ page }) => {
-  await page.goto("/")
-  const image = page.getByRole("article", { name: "Payments" }).locator("picture")
-  const srcsets = await image.locator("source, img").evaluateAll((nodes) =>
-    nodes.map((node) => node.getAttribute("srcset")!)
-  )
-  const files = srcsets.flatMap((srcset) =>
-    srcset.split(",").map((part) => part.trim().split(" ")[0])
-  )
-  expect(files).toHaveLength(4)
-  for (const file of files) {
-    const response = await page.request.get(file)
-    expect(response.status(), file).toBe(200)
-    expect((await response.body()).byteLength, file).toBeLessThan(30 * 1024)
-  }
 })

@@ -469,6 +469,7 @@ export default {
   "AdminBlog.noMatchHint": "Versuche einen anderen Titel oder setze die Filter zurück.",
   "AdminBlog.clear": "Filter zurücksetzen",
   "AdminBlog.goesLive": "Erscheint am {date}",
+  "AdminBlog.unpublished": "Offline genommen",
   "AdminBlog.notYet": "Noch nicht",
   "AdminBlog.colTitle": "Titel",
   "AdminBlog.colTopic": "Thema",
@@ -1502,13 +1503,11 @@ export default {
   "AdminFrame.sections": "Module des Adminbereichs",
   "AdminFrame.shortcuts": "Tastenkürzel",
   "AdminFrame.signOut": "Abmelden",
-  "AdminFrame.comingSoon": "{title} kommt bald",
   "AdminFrame.noAccess": "Kein Zugriff",
   "AdminFrame.noAccessDescription":
     "Dieses Konto ist kein Operator. Melde dich ab und mit einem Operator-Konto wieder an.",
   "AdminFrame.noAccessHint":
     "Ein Administrator kann die Rolle mit <code>{command}</code> vergeben.",
-  "AdminFrame.comingSoonBadge": "Bald verfügbar",
   "AdminFrame.signInTitle": "Anmeldung für Operatoren",
   "AdminFrame.signInText":
     "Für alle, die dieses Produkt betreiben. Melde dich mit deinem Operator-Konto an.",

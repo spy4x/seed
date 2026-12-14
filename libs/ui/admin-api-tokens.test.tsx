@@ -15,6 +15,7 @@ import {
   type AdminApiTokenListResponse,
   ApiTokenAccess,
 } from "@domain/api-tokens"
+import { NotificationKind } from "@domain/notifications"
 import {
   AdminApiTokensScreen,
   type AdminApiTokensScreenProps,
@@ -495,6 +496,37 @@ describe("the person's tabs", () => {
     expect(text(`[data-e2e="admin-person-notification-2"]`)).toContain("Unread")
     expect(text(`[data-e2e="admin-person-notification-1"]`)).toContain("some.future_kind")
     expect(text(`[data-e2e="admin-person-notification-1"]`)).toContain("Read")
+  })
+
+  it("labels every known notification kind and shows unknown or prototype names as stored", async () => {
+    const cases: [string, string][] = [
+      [NotificationKind.InvitationReceived, `Invitation received`],
+      [NotificationKind.RoleChanged, `Group role changed`],
+      [NotificationKind.RemovedFromGroup, `Removed from a group`],
+      [NotificationKind.OwnershipReceived, `Group handed over`],
+      [NotificationKind.DataExportReady, `Data export ready`],
+      [`some.future_kind`, `some.future_kind`],
+      [`toString`, `toString`],
+    ]
+    await mount(
+      <AdminPersonNotificationsPanel
+        data={{
+          notifications: cases.map(([kind], index) => ({
+            id: String(index + 1),
+            kind,
+            createdAt: `2026-10-15T10:00:00.000Z`,
+            readAt: null,
+          })),
+          total: cases.length,
+          unread: cases.length,
+        }}
+        error={null}
+      />,
+    )
+    cases.forEach(([kind, label], index) => {
+      const row = text(`[data-e2e="admin-person-notification-${index + 1}"]`)
+      expect({ kind, label: row.startsWith(label) ? label : row }).toEqual({ kind, label })
+    })
   })
 
   it("shows a tab's read error in place of its list", async () => {

@@ -334,7 +334,10 @@ export interface AttachmentRepository {
   usage(groupId: string): Promise<{ files: number; bytes: number }>
   /** How many files the record holds. */
   countForRecord(recordId: string): Promise<number>
-  /** Settles the person's waiting upload of this kind without a file: it stops counting as waiting. */
+  /**
+   * Marks the person's upload of this kind as cancelled and settled, so it stops counting as
+   * waiting and a confirm still checking its bytes stops before adding it or logging activity.
+   */
   releaseUpload(id: string, userId: number): Promise<void>
   /**
    * Keeps the person's new waiting upload. It locks the person first and counts after the lock, so
@@ -368,6 +371,8 @@ export interface AttachmentRepository {
    * and `ATTACHMENT_NOT_FOUND`. Returns the stored key.
    */
   remove(groupId: string, id: string, actorId: number, requestId?: string): Promise<string>
+  /** Queues an object for the worker to delete when the store did not answer. */
+  queueDeletion(objectKey: string): Promise<void>
   /** Forgets a queued deletion once its object is gone. */
   forgetDeletion(objectKey: string): Promise<void>
 }
