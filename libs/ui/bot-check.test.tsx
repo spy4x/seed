@@ -10,7 +10,7 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import { renderToString } from "preact-render-to-string"
 import { BotCheck, BotCheckContext, type BotCheckSetup, type BotCheckWidget } from "./bot-check.tsx"
-import { DeadCode } from "./sign-in-code-screen.tsx"
+import { SignInCodeScreen } from "./sign-in-code-screen.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
 const own = { document: globalThis.document }
@@ -54,24 +54,33 @@ function appSetup() {
   return { setup, drawn, removed: () => removed }
 }
 
-describe(`a dead code's "Send a new code"`, () => {
+describe(`a dead sign-in code's "Send a new code"`, () => {
   it(`asks for the form's check again, since a new request needs a new token`, async () => {
     const app = appSetup()
     const nothing = () => {}
     const page = await mount(
       <BotCheckContext.Provider value={app.setup}>
-        <DeadCode
-          minutes={15}
+        <SignInCodeScreen
+          email="ada@example.com"
+          onEmailChange={nothing}
+          sentTo="ada@example.com"
+          dead
+          fieldError={null}
+          error={null}
+          pending={false}
+          onSubmit={nothing}
+          codeError={null}
+          checking={false}
+          onCode={nothing}
           resending={false}
           onResend={nothing}
           onDifferentAddress={nothing}
-          action="password-reset"
         />
       </BotCheckContext.Provider>,
     )
 
-    expect(app.drawn.map(({ widget }) => widget.action)).toEqual([`password-reset`])
-    expect(page.querySelector(`[data-e2e=bot-check]`)).not.toBeNull()
+    expect(app.drawn.map(({ widget }) => widget.action)).toEqual([`sign-in-code`])
+    expect(page.querySelector(`[data-e2e=code-dead] [data-e2e=bot-check]`)).not.toBeNull()
   })
 })
 
