@@ -49,6 +49,10 @@ and above open the admin app.
 `user:role` finds the person by the address they sign in with, and exits with 1 when nobody does.
 Each change writes an audit row on the person naming `cli:user-role`.
 
+An operator's action in the admin app writes its audit row on the person, with the operator's IP
+and user agent. So a future screen that shows a person their own activity must leave out the IP
+and user agent of those rows.
+
 Taking the operator role away also stops the blog upload tokens that person made
 ([blog.md](blog.md#the-upload-token)).
 
