@@ -44,10 +44,12 @@ export function appRuntime(envVars: Record<string, string>): AppRuntime {
  * website on that runtime ({@link appRuntime}). A non-empty `MONITORING_NETWORK` adds the file that
  * puts vmagent on that network, of a monitoring stack on the same host (docs/stack.md).
  *
- * `SPA=false` keeps the SPA off, and in production its `sourcemaps` service: every `up` scales them
- * to no container, which also stops and removes one that runs, so Traefik has no router for its
- * host and no map is uploaded. Scaling, not a profile, so a hand-typed
- * `docker compose up` and every product that never sets `SPA` start the SPA as before.
+ * `SPA=false` keeps the SPA off, and in production its `sourcemaps` service, by adding
+ * `compose.spa-off.yml` (and `compose.spa-off-prod.yml` in production), which set `scale: 0`. That
+ * stops and removes a running container in Docker Compose and works in `podman-compose` (whose
+ * `--scale` overwrites earlier flags and crashes when a scaled-to-0 service is named). Not a
+ * profile, so a hand-typed `docker compose up` and every product that never sets `SPA` start the
+ * SPA as before.
  */
 export function planCompose(
   envVars: Record<string, string>,
@@ -55,6 +57,9 @@ export function planCompose(
   envFilePath: string,
 ): ComposePlan {
   const runtime = appRuntime(envVars)
+  // Production's `sourcemaps` service uploads the SPA's maps, so it stays off with the SPA.
+  const spaOff = envVars["SPA"] === "false"
+  const off = spaOff ? (envVars["ENV"] === "prod" ? ["spa", "sourcemaps"] : ["spa"]) : []
   const compose = [
     "compose",
     "-f",
@@ -62,22 +67,24 @@ export function planCompose(
     "-f",
     `./infra/compose/compose.${envVars["ENV"]}.yml`,
     ...(runtime === "deno" ? [] : ["-f", `./infra/compose/compose.runtime-${runtime}.yml`]),
+    ...(spaOff
+      ? [
+        "-f",
+        "./infra/compose/compose.spa-off.yml",
+        ...(envVars["ENV"] === "prod" ? ["-f", "./infra/compose/compose.spa-off-prod.yml"] : []),
+      ]
+      : []),
     ...(envVars["MONITORING_NETWORK"] ? ["-f", "./infra/compose/compose.monitoring-network.yml"] : []),
     "--env-file",
     envFilePath,
   ]
   const up = args.includes("up")
-  // Production's `sourcemaps` service uploads the SPA's maps, so it stays off with the SPA.
-  const spaServices = envVars["ENV"] === "prod" ? ["spa", "sourcemaps"] : ["spa"]
-  const off = envVars["SPA"] === "false" ? spaServices : []
-  const scale = up ? off.flatMap((service) => ["--scale", `${service}=0`]) : []
-  const at = args.indexOf("up") + 1
   const ownsVolumes = envVars["ENV"] === "dev" && (up || args.includes("down"))
   return {
     engine: containerProvider(envVars),
     ensureProxyNetwork: up,
     ...(up || args.includes("build") ? { buildBase: [...compose, "build", "deno-base"] } : {}),
-    command: [...compose, ...args.slice(0, at), ...scale, ...args.slice(at)],
+    command: [...compose, ...args],
     off,
     ...(ownsVolumes
       ? {

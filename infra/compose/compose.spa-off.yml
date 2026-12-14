@@ -1,0 +1,6 @@
+# Added by `deno task compose` when `SPA=false` (infra/scripts/compose-plan.ts). Keeps the SPA at
+# no container in both Docker Compose and podman-compose without `--scale`, which podman-compose
+# overwrites when passed twice and crashes on with a positional service list.
+services:
+  spa:
+    scale: 0

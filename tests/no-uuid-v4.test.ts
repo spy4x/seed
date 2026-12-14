@@ -42,8 +42,6 @@ export const ALLOWED: ReadonlySet<string> = new Set([
  * same file is checked like every other file.
  */
 export const PENDING: ReadonlyMap<string, string> = new Map([
-  // Signs the seed script's session cookies. Waits on the owner's decision.
-  ["apps/worker/demo/seed.ts", "cookieSecret: crypto.randomUUID() + crypto.randomUUID(),"],
   // Webhook secret of a process that takes no webhooks. Waits on the owner's decision.
   ["libs/server/billing/setup.ts", ": `whsec_unused_${crypto.randomUUID()}`,"],
 ])
@@ -230,7 +228,7 @@ Deno.test("the UUID version 4 guard checks a new migration and lets the two old 
 })
 
 Deno.test("the UUID version 4 guard lets a secret that waits on the owner through on its one line only", () => {
-  const path = "apps/worker/demo/seed.ts"
+  const path = "libs/server/billing/setup.ts"
   const line = `    ${PENDING.get(path)}`
   expect(findUuidV4(path, `const a = 1\n${line}`)).toEqual([])
   // Another call in the same file, a second copy of the line, and the line in another file.
@@ -239,9 +237,8 @@ Deno.test("the UUID version 4 guard lets a secret that waits on the owner throug
   ])
   expect(findUuidV4(path, `${line}\n${line}`)).toEqual([
     `${path}:2: randomUUID`,
-    `${path}:2: randomUUID`,
   ])
-  expect(findUuidV4("apps/api/+main.ts", line)).toHaveLength(2)
+  expect(findUuidV4("apps/api/+main.ts", line)).toHaveLength(1)
 })
 
 Deno.test("the UUID version 4 guard lets version 7 ids, random tokens and any-version patterns through", () => {

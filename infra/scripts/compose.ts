@@ -210,9 +210,10 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
   const optional = project.services.filter((service) => !product.includes(service));
   if (product.length > 0 && optional.length > 0) {
     host.log(`Starting the product first: ${product.join(", ")}`);
-    // A service kept off is named too: Compose refuses `--scale <service>=0` for a service the
-    // command leaves out ("no such service"), and naming it at no container stops one that runs.
-    const productCode = await run([...plan.command, ...product, ...plan.off]);
+    // Services kept off (`SPA=false`) have `scale: 0` in their override file, so the staged start
+    // omits them (naming a 0-replica service crashes podman-compose) and the full `up` below stops
+    // any container that was running before `SPA=false`.
+    const productCode = await run([...plan.command, ...product]);
     if (productCode !== 0) {
       host.error("Error starting the product. The other services were not started.");
       return productCode;
