@@ -475,6 +475,7 @@ export default {
   "AdminBlog.noMatchHint": "Попробуйте другой заголовок или сбросьте фильтры.",
   "AdminBlog.clear": "Сбросить фильтры",
   "AdminBlog.goesLive": "Выйдет {date}",
+  "AdminBlog.unpublished": "Снят с публикации",
   "AdminBlog.notYet": "Ещё нет",
   "AdminBlog.colTitle": "Заголовок",
   "AdminBlog.colTopic": "Тема",
@@ -1582,12 +1583,10 @@ export default {
   "AdminFrame.sections": "Разделы админки",
   "AdminFrame.shortcuts": "Горячие клавиши",
   "AdminFrame.signOut": "Выйти",
-  "AdminFrame.comingSoon": "Раздел «{title}» скоро появится",
   "AdminFrame.noAccess": "Нет доступа",
   "AdminFrame.noAccessDescription":
     "Этот аккаунт не оператор. Выйдите и войдите под аккаунтом оператора.",
   "AdminFrame.noAccessHint": "Администратор может выдать роль командой <code>{command}</code>.",
-  "AdminFrame.comingSoonBadge": "Скоро",
   "AdminFrame.signInTitle": "Вход для операторов",
   "AdminFrame.signInText":
     "Для тех, кто управляет этим продуктом. Войдите под аккаунтом оператора.",

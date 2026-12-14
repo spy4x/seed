@@ -3,6 +3,7 @@ import { expect } from "@std/expect"
 import { StorageError } from "@spy4x/server/storage"
 import {
   createFileStore,
+  createServerFiles,
   downloadDisposition,
   FILE_URL_SECONDS,
   FileRefusal,
@@ -225,6 +226,52 @@ Deno.test("confirming a key nothing was uploaded to reports it missing and delet
   expect(internal.calls.map((call) => call.method)).toEqual([`head`])
 })
 
+Deno.test("a store failure after the copy deletes the copied object instead of leaving it behind (#1602)", async () => {
+  const signed = { contentType: `image/png`, size: PNG.length }
+
+  for (const failingStep of [`delete-staging`, `head-copy`, `getRange-copy`] as const) {
+    const internal = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
+    const store: ObjectStore = {
+      ...internal.store,
+      delete(bucket, key) {
+        if (failingStep === `delete-staging` && key === STAGED) {
+          return Promise.reject(new StorageError(`request_failed`, `delete staging failed`))
+        }
+        return internal.store.delete(bucket, key)
+      },
+      head(bucket, key) {
+        if (failingStep === `head-copy` && key === `k`) {
+          return Promise.reject(new StorageError(`request_failed`, `head copy failed`))
+        }
+        return internal.store.head(bucket, key)
+      },
+      getRange(bucket, key, start, end) {
+        if (failingStep === `getRange-copy` && key === `k`) {
+          return Promise.reject(new StorageError(`request_failed`, `getRange copy failed`))
+        }
+        return internal.store.getRange(bucket, key, start, end)
+      },
+    }
+    const files = createFileStore(store, fakeStore().store, `app-files`)
+
+    await expect(files.confirmUpload(STAGED, `k`, signed)).rejects.toThrow(/failed/)
+    expect(internal.objects.has(`k`), failingStep).toBe(false)
+  }
+
+  const down = fakeStore(new Map([[STAGED, { bytes: PNG, contentType: `image/png` }]]))
+  const storeDown: ObjectStore = {
+    ...down.store,
+    getRange: () => Promise.reject(new StorageError(`request_failed`, `getRange boom`)),
+    delete(bucket, key) {
+      if (key === `k`) return Promise.reject(new StorageError(`request_failed`, `delete boom`))
+      return down.store.delete(bucket, key)
+    },
+  }
+  const filesDown = createFileStore(storeDown, fakeStore().store, `app-files`)
+  await expect(filesDown.confirmUpload(STAGED, `k`, signed)).rejects.toThrow(`getRange boom`)
+  expect(down.objects.has(`k`)).toBe(true)
+})
+
 Deno.test("a download is signed on the browser's client with the checked type and its disposition", async () => {
   const browser = fakeStore()
   const files = createFileStore(fakeStore().store, browser.store, `app-files`)
@@ -258,6 +305,12 @@ Deno.test("a file name cannot break out of its header, and keeps its letters in 
   )
   expect(downloadDisposition(`text/plain`, ``)).toBe(
     `attachment; filename="file"; filename*=UTF-8''`,
+  )
+})
+
+Deno.test("a file name with an apostrophe, parentheses or a star percent-encodes them in filename* (#1632)", () => {
+  expect(downloadDisposition(`text/plain`, `Bob's (1)*.txt`)).toBe(
+    `attachment; filename="Bob's (1)*.txt"; filename*=UTF-8''Bob%27s%20%281%29%2A.txt`,
   )
 })
 
@@ -335,6 +388,7 @@ Deno.test("the store of a server with files off refuses every call with FilesOff
     [`read`, () => FILES_OFF_STORE.read(`a`)],
     [`isReachable`, () => FILES_OFF_STORE.isReachable()],
     [`put`, () => FILES_OFF_STORE.put(`a`, new Uint8Array([1]))],
+    [`putStream`, () => FILES_OFF_STORE.putStream!(`a`, async () => {})],
     [`deleteOlderThan`, () => FILES_OFF_STORE.deleteOlderThan(`a/`, new Date(0))],
     [`checkStored`, () => FILES_OFF_STORE.checkStored(`a`, { contentType: `video/mp4`, size: 1 })],
     [`startMultipart`, () => FILES_OFF_STORE.startMultipart(`a`, `video/mp4`)],
@@ -347,5 +401,131 @@ Deno.test("the store of a server with files off refuses every call with FilesOff
     const error = await call().then(() => null, (error: unknown) => error)
     expect(error, name).toBeInstanceOf(FilesOffError)
     expect((error as FilesOffError).message, name).toBe(FILES_OFF_MESSAGE)
+  }
+})
+
+/** A fake server-files object store that supports single uploads and multipart uploads. */
+function fakeServerStore(options: { failPart?: number; networkErrorPart?: number } = {}) {
+  const objects = new Map<string, Uint8Array>()
+  const parts = new Map<number, Uint8Array>()
+  const calls: string[] = []
+  const store = {
+    ...fakeStore().store,
+    upload(_bucket: string, key: string, body: Uint8Array | string) {
+      calls.push(`upload:${key}`)
+      const bytes = typeof body === `string` ? new TextEncoder().encode(body) : body.slice()
+      objects.set(key, bytes)
+      return Promise.resolve()
+    },
+    createMultipartUpload(_bucket: string, key: string) {
+      calls.push(`createMultipart:${key}`)
+      return Promise.resolve(`up-1`)
+    },
+    presignUploadPart(_bucket: string, key: string, _uploadId: string, partNumber: number) {
+      calls.push(`signPart:${partNumber}`)
+      return Promise.resolve(
+        `https://s3.example.test/${key}?partNumber=${partNumber}&X-Amz-Signature=secret123`,
+      )
+    },
+    completeMultipartUpload(
+      _bucket: string,
+      key: string,
+      _uploadId: string,
+      done: { partNumber: number; etag: string }[],
+    ) {
+      calls.push(`complete:${done.map((p) => `${p.partNumber}:${p.etag}`).join(`,`)}`)
+      const joined = done.map((p) => parts.get(p.partNumber)!)
+      const total = joined.reduce((sum, part) => sum + part.length, 0)
+      const out = new Uint8Array(total)
+      let offset = 0
+      for (const part of joined) {
+        out.set(part, offset)
+        offset += part.length
+      }
+      objects.set(key, out)
+      return Promise.resolve()
+    },
+    abortMultipartUpload(_bucket: string, key: string) {
+      calls.push(`abort:${key}`)
+      parts.clear()
+      return Promise.resolve()
+    },
+  }
+  const fetcher: typeof fetch = (input, init) => {
+    const url = new URL(typeof input === `string` ? input : input.toString())
+    const partNumber = Number(url.searchParams.get(`partNumber`))
+    if (options.networkErrorPart === partNumber) {
+      return Promise.reject(new TypeError(`fetch failed for ${url.toString()}`))
+    }
+    if (options.failPart === partNumber) {
+      return Promise.resolve(new Response(`fail`, { status: 503 }))
+    }
+    const body = (init?.body as Uint8Array).slice()
+    parts.set(partNumber, body)
+    return Promise.resolve(
+      new Response(null, { status: 200, headers: { etag: `"p${partNumber}"` } }),
+    )
+  }
+  return { store, fetcher, objects, parts, calls }
+}
+
+Deno.test("putStream uses a single upload when the stream fits inside one part (#1604)", async () => {
+  const fake = fakeServerStore()
+  const files = createServerFiles(fake.store, `app-files`, {
+    fetch: fake.fetcher,
+    partSize: 16,
+  })
+  const size = await files.putStream!(`data-exports/a.zip`, async (push) => {
+    await push(new Uint8Array([1, 2, 3, 4]))
+    await push(new Uint8Array([5, 6, 7]))
+  }, `application/zip`)
+
+  expect(size).toBe(7)
+  expect(fake.objects.get(`data-exports/a.zip`)).toEqual(new Uint8Array([1, 2, 3, 4, 5, 6, 7]))
+  expect(fake.calls).toEqual([`upload:data-exports/a.zip`])
+})
+
+Deno.test("putStream uploads fixed-size parts and completes multipart when past one part (#1604)", async () => {
+  const fake = fakeServerStore()
+  const files = createServerFiles(fake.store, `app-files`, {
+    fetch: fake.fetcher,
+    partSize: 8,
+  })
+  const expected = Uint8Array.from({ length: 20 }, (_, i) => i + 1)
+  const size = await files.putStream!(`data-exports/big.zip`, async (push) => {
+    await push(expected.subarray(0, 5))
+    await push(expected.subarray(5, 17))
+    await push(expected.subarray(17))
+  }, `application/zip`)
+
+  expect(size).toBe(20)
+  expect(fake.objects.get(`data-exports/big.zip`)).toEqual(expected)
+  expect(fake.parts.get(1)?.length).toBe(8)
+  expect(fake.parts.get(2)?.length).toBe(8)
+  expect(fake.parts.get(3)?.length).toBe(4)
+  expect(fake.calls).toEqual([
+    `createMultipart:data-exports/big.zip`,
+    `signPart:1`,
+    `signPart:2`,
+    `signPart:3`,
+    `complete:1:"p1",2:"p2",3:"p3"`,
+  ])
+})
+
+Deno.test("putStream aborts the multipart upload on failure without leaking the signed URL (#1604)", async () => {
+  for (const options of [{ failPart: 2 }, { networkErrorPart: 2 }]) {
+    const fake = fakeServerStore(options)
+    const files = createServerFiles(fake.store, `app-files`, {
+      fetch: fake.fetcher,
+      partSize: 4,
+    })
+    const error = await files.putStream!(`data-exports/bad.zip`, async (push) => {
+      await push(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]))
+    }, `application/zip`).then(() => null, (err: unknown) => err as Error)
+
+    expect(error).toBeInstanceOf(Error)
+    expect(error!.message).not.toContain(`secret123`)
+    expect(fake.calls).toContain(`abort:data-exports/bad.zip`)
+    expect(fake.objects.size).toBe(0)
   }
 })

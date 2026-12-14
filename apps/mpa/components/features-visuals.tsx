@@ -207,18 +207,19 @@ export function DeployVisual(): JSX.Element {
 }
 
 /**
- * Under the deploy section: what the one server runs and who should skip Seed, beside the
- * diagram of Seed's parts. On a phone the diagram follows the text.
+ * Under the deploy section: what the one server runs and who should skip Seed, then the diagram
+ * of Seed's parts at the text's full width (768 px at most). Beside the text it was 433 px wide at
+ * 1440 px, and its smallest label shrank to 9.5 px.
  */
 export function OneServer(): JSX.Element {
   const { t } = useSite()
   return (
-    <div class="grid items-center gap-8 xl:grid-cols-2" data-e2e="one-server">
-      <div class="flex flex-col gap-4">
+    <div class="flex flex-col gap-8" data-e2e="one-server">
+      <div class="flex max-w-3xl flex-col gap-4">
         <p class="text-muted text-pretty">{t.t(`HomeServer.text`)}</p>
         <p class="text-sm text-muted text-pretty">{t.t(`HomeServer.skip`)}</p>
       </div>
-      <div class="min-w-0">
+      <div class="w-full max-w-3xl min-w-0">
         <ArchitectureDiagram />
       </div>
     </div>

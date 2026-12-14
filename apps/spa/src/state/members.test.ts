@@ -1,6 +1,10 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
+import { ENGLISH } from "@ui/i18n-testing.ts"
+import { messageText } from "@ui/message.ts"
+
+const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import { GroupRole } from "@domain/groups"
 import {
   createMembersStore,
@@ -123,7 +127,7 @@ describe("members store", () => {
     expect(await removing).toBe(false)
     expect(store.memberError.value).toEqual({
       userId: 2,
-      message: "Only an admin can remove a member",
+      message: { text: "Only an admin can remove a member" },
       plan: null,
     })
     expect(store.members.value?.map((m) => m.userId)).toEqual([1, 2])
@@ -147,7 +151,7 @@ describe("members store", () => {
 
     expect(store.memberError.value).toEqual({
       userId: 2,
-      message: "Upgrade to change roles",
+      message: { text: "Upgrade to change roles" },
       plan: refusal,
     })
   })
@@ -178,7 +182,7 @@ describe("members store", () => {
     await store.open("g")
 
     expect(await store.leave()).toBe(false)
-    expect(store.leaveError.value).toBe("You cannot leave your only group")
+    expect(english(store.leaveError.value)).toBe("You cannot leave your only group")
 
     refuse = false
     expect(await store.leave()).toBe(true)
@@ -217,7 +221,7 @@ describe("members store", () => {
 
     expect(store.transferError.value).toEqual({
       field: "password",
-      message: "The password is incorrect",
+      message: { text: "The password is incorrect" },
     })
     expect(store.transferDraft.value).toEqual({ userId: 2, name: "Team", password: "" })
     expect(store.transferring.value).toBe(false)
@@ -276,11 +280,11 @@ describe("handing a group over by REST", () => {
       error: { code: "rate_limited", message: "Too many requests" },
     })
 
-    expect([named.message, named.code]).toEqual([
+    expect([english(named.reasonMessage), named.code]).toEqual([
       "That's not the group's name. Type it exactly as shown.",
       "NAME_MISMATCH",
     ])
-    expect([limited.message, limited.code]).toEqual([
+    expect([english(limited.reasonMessage), limited.code]).toEqual([
       "Too many attempts. Wait a few minutes, then try again.",
       undefined,
     ])

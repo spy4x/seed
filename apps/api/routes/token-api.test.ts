@@ -278,6 +278,51 @@ describe("token API", () => {
     expect(note.title).toBe("From a script")
   })
 
+  describe("a create sent again with a taken id", () => {
+    const id = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111005"
+    const send = (app: Hono<APIContext>, title: string) =>
+      app.request(`${API}/groups/${groupId}/notes`, {
+        method: "POST",
+        headers: headers(WRITER),
+        body: JSON.stringify({ id, title, body: "Same body" }),
+      })
+
+    it("answers 200 with the existing note and writes nothing when it is a retry", async () => {
+      const { app, notes } = buildApp()
+      expect((await send(app, "From a script")).status).toBe(201)
+      const writes = notes.writes
+
+      const retry = await send(app, "From a script")
+
+      expect(retry.status).toBe(200)
+      const { note } = (await retry.json()) as { note: { id: string; version: number } }
+      expect([note.id, note.version]).toEqual([id, 1])
+      expect(notes.notes.size).toBe(1)
+      expect(notes.writes).toBe(writes)
+    })
+
+    it("refuses it with 409 when the title differs", async () => {
+      const { app, notes } = buildApp()
+      expect((await send(app, "From a script")).status).toBe(201)
+
+      const response = await send(app, "Another title")
+
+      expect(response.status).toBe(409)
+      expect(await errorCode(response)).toBe("ID_ALREADY_EXISTS")
+      expect(notes.notes.get(id)?.title).toBe("From a script")
+    })
+
+    it("refuses it with 409 when another user created the note", async () => {
+      const { app, notes } = buildApp()
+      await notes.create({ groupId, id, title: "From a script", body: "Same body" }, 2, null)
+
+      const response = await send(app, "From a script")
+
+      expect(response.status).toBe(409)
+      expect(await errorCode(response)).toBe("ID_ALREADY_EXISTS")
+    })
+  })
+
   it("accepts tag ids on a created note and ignores the ones the group does not have", async () => {
     const { app, notes } = buildApp()
     const response = await app.request(`${API}/groups/${groupId}/notes`, {

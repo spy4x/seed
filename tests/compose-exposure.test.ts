@@ -27,7 +27,7 @@ interface ComposeService {
   networks?: string[]
   ports?: string[]
   user?: string
-  depends_on?: Record<string, { condition?: string }>
+  depends_on?: Record<string, { condition?: string; restart?: boolean }>
   healthcheck?: { test?: string[] }
 }
 
@@ -319,6 +319,17 @@ Deno.test("PgBouncer runs as its image's unprivileged user, from an image pinned
   expect(environment(pgbouncer)).toEqual(
     expect.arrayContaining(["POOL_MODE=transaction", "MAX_PREPARED_STATEMENTS=200"]),
   )
+})
+
+Deno.test(`PgBouncer restarts when Compose recreates db, after db is healthy`, async () => {
+  // Recreating `db` can leave a running PgBouncer stuck on a cached failed DNS lookup
+  // (`server DNS lookup failed`), leaving the API unhealthy until PgBouncer restarts
+  // (spy4x/pursekin#592).
+  const { pgbouncer } = await services(`shared`)
+  expect(
+    pgbouncer?.depends_on?.db,
+    `infra/compose/compose.shared.yml: set pgbouncer.depends_on.db to { condition: "service_healthy", restart: true } so Compose restarts PgBouncer whenever db is recreated`,
+  ).toEqual({ condition: `service_healthy`, restart: true })
 })
 
 Deno.test("the API and the worker query through PgBouncer and start once it is healthy", async () => {

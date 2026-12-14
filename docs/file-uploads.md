@@ -62,8 +62,13 @@ because both can carry script.
 - The feature's handler checks who may upload to or read a key, as for any other command.
 
 Confirmed bytes cannot be replaced. No browser ever had a URL for the final key, and a `PUT` to an
-old upload URL lands on the staging key again. A file never runs as a page of the app because of
-how it is served: the forced type, `nosniff`, the sandbox policy and the attachment download.
+old upload URL before its five minutes expire lands on the staging key again, never on the confirmed
+file. The nightly clean-up deletes staging objects older than a day
+(`libs/server/attachments/cleanup.ts`). Waiting up to a day for a late staging `PUT` is accepted:
+the upload URL expires after five minutes, a confirmed upload cannot be confirmed again, and the
+hourly upload budget already bounds how many bytes one person can write to staging. A file never
+runs as a page of the app because of how it is served: the forced type, `nosniff`, the sandbox
+policy and the attachment download.
 
 A file too large for one `PUT`, such as a blog video, goes up in parts instead: `startMultipart`,
 `signPart` for each part, `listParts` to resume, `completeMultipart`, then `checkStored` on the

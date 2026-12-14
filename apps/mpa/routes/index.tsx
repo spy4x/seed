@@ -1,5 +1,4 @@
 import type { JSX } from "preact"
-import { ShotViewer } from "../components/shot-viewer.tsx"
 import type { PublicContactLink } from "@domain/contact-links"
 import {
   IconArrowRight,
@@ -22,9 +21,8 @@ import { BuiltOnSeed } from "../components/built-on-seed.tsx"
 import { CtaBand } from "../components/cta-band.tsx"
 import { TwoPaths } from "../components/two-paths.tsx"
 import { SectionIntro } from "../components/section-intro.tsx"
-import { FeatureLoop } from "../components/feature-loop.tsx"
 import { HeroDemo } from "../islands/videos.tsx"
-import { Shot, shotSrcset } from "../components/shot.tsx"
+import { shotSrcset } from "../components/shot.tsx"
 import { asset, Head } from "@spy4x/preact-server"
 import { organizationId, organizationJsonLd } from "../contact-links.ts"
 import { HIRE_PRICES, hirePrice } from "../hire.ts"
@@ -287,27 +285,10 @@ function Hero({ demoHref }: { demoHref: string }): JSX.Element {
 }
 
 /**
- * The plan alone, captured on a phone from the empty canvas above its "Billing" heading to
- * the canvas below the "Pro plan" card: at most 390 px wide, so the card shows it whole at about its
- * real size. It sits in the middle of the card's picture area on the same canvas colour.
+ * "What already works": six short cards, three to a row from `lg`, each linking to its feature's
+ * page, then the link to `/features`, which has the pictures. No pictures here: with them the
+ * section was a third of the page.
  */
-function BillingCrop(): JSX.Element {
-  const { t } = useSite()
-  return (
-    <div class="flex h-94 items-center overflow-hidden bg-canvas">
-      <div class="w-full max-w-[390px]">
-        <Shot
-          name="billing-plan"
-          kind="mobile"
-          height={416}
-          alt={t.t(`HomeFeatures.billingAlt`)}
-          sizes="390px"
-        />
-      </div>
-    </div>
-  )
-}
-
 function Features(): JSX.Element {
   const { t, href } = useSite()
   return (
@@ -319,21 +300,13 @@ function Features(): JSX.Element {
           title={t.t(`HomeFeatures.title`)}
           lead={t.t(`HomeFeatures.lead`)}
         />
-        <div class="grid gap-6 lg:grid-cols-3">
+        <div class="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
           <FeatureCard
             id="feature-sign-in"
             title={t.t(`HomeFeatures.signInTitle`)}
             Icon={IconShieldCheck}
             href={href(`/features/sign-in`)}
             linkLabel={t.t(`HomeFeatures.signInLink`)}
-            wide
-            media={
-              <Shot
-                name="profile-security"
-                alt={t.t(`HomeFeatures.signInAlt`)}
-                sizes={`(min-width: 1024px) 640px, ${COLUMN_SIZES}`}
-              />
-            }
           >
             {t.t(`HomeFeatures.signInText`)}
           </FeatureCard>
@@ -343,7 +316,6 @@ function Features(): JSX.Element {
             Icon={IconCreditCard}
             href={href(`/features/billing`)}
             linkLabel={t.t(`HomeFeatures.billingLink`)}
-            media={<BillingCrop />}
           >
             {t.t(`HomeFeatures.billingText`)}
           </FeatureCard>
@@ -353,13 +325,6 @@ function Features(): JSX.Element {
             Icon={IconZap}
             href={href(`/features/realtime`)}
             linkLabel={t.t(`HomeFeatures.realtimeLink`)}
-            media={
-              <FeatureLoop
-                loop="realtime"
-                caption={false}
-                sizes={`(min-width: 1024px) 343px, ${COLUMN_SIZES}`}
-              />
-            }
           >
             {t.t(`HomeFeatures.realtimeText`)}
           </FeatureCard>
@@ -369,24 +334,6 @@ function Features(): JSX.Element {
             Icon={IconUsers}
             href={href(`/features/groups`)}
             linkLabel={t.t(`HomeFeatures.groupsLink`)}
-            wide
-            // From lg on, the picture fills what the text leaves of the row's height, which the
-            // realtime card beside it sets with its whole loop, so neither card has an empty band.
-            class="lg:[&>:first-child]:flex-none lg:[&>:last-child]:relative lg:[&>:last-child]:min-h-40 lg:[&>:last-child]:flex-1"
-            media={
-              <div class="aspect-[1280/470] overflow-hidden lg:absolute lg:inset-0 lg:flex lg:aspect-auto lg:justify-center lg:bg-canvas">
-                {/* Members only, no plan, cropped from the top to the height it gets. */}
-                <div class="lg:w-[640px] lg:shrink-0 lg:overflow-hidden" dir="ltr">
-                  <div class="lg:w-[1024px] lg:-translate-x-[221.6px]">
-                    <Shot
-                      name="group-members"
-                      alt={t.t(`HomeFeatures.groupsAlt`)}
-                      sizes={`(min-width: 1024px) 1024px, ${COLUMN_SIZES}`}
-                    />
-                  </div>
-                </div>
-              </div>
-            }
           >
             {t.t(`HomeFeatures.groupsText`)}
           </FeatureCard>
@@ -413,7 +360,7 @@ function Features(): JSX.Element {
           </FeatureCard>
           <a
             href={href(`/features`)}
-            class="site-lift flex items-center justify-between gap-4 rounded-card border border-dashed border-strong p-6 text-lg font-semibold hover:border-primary"
+            class="site-lift flex items-center justify-between gap-4 rounded-card border border-dashed border-strong p-6 text-lg font-semibold hover:border-primary md:col-span-2 lg:col-span-3"
             data-e2e="home-all-features"
           >
             {t.t(`HomeFeatures.all`)}
@@ -537,7 +484,6 @@ export default define.page(function Home({ state }) {
       <WhoBuilds />
       <Questions />
       <CtaBand demoHref={spa.try} />
-      <ShotViewer />
     </SiteFrame>
   )
 })

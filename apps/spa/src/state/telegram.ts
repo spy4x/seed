@@ -1,11 +1,11 @@
 import { signal } from "@preact/signals"
 import type { TelegramLinkCodeResponse, TelegramStatusResponse } from "@domain/identity"
-import type { Message } from "@ui/message.ts"
+import type { ErrorAnswer, Message } from "@ui/message.ts"
 import { TELEGRAM_FAILURES } from "@ui/profile-telegram.tsx"
 import { apiFetch } from "./api.ts"
 
 /** An answer that worked, with what it carried, or one that did not, with the server's reason. */
-type Answer<T> = { ok: true; data: T } | { ok: false; error: string }
+type Answer<T> = { ok: true; data: T } | { ok: false; error: string; refusal?: ErrorAnswer }
 
 /** The calls the Telegram row makes. The store takes them, so a test passes its own. */
 export interface TelegramHttp {
@@ -17,10 +17,17 @@ export interface TelegramHttp {
 async function call<T>(path: string, init?: RequestInit): Promise<Answer<T>> {
   try {
     const result = await apiFetch<T>(path, init)
-    return result.ok ? { ok: true, data: result.data } : { ok: false, error: result.error.message }
+    return result.ok
+      ? { ok: true, data: result.data }
+      : { ok: false, error: result.error.message, refusal: result.error }
   } catch {
     return { ok: false, error: `` }
   }
+}
+
+function failureOf(answer: Extract<Answer<unknown>, { ok: false }>, fallback: string): Message {
+  if (answer.refusal) return { error: answer.refusal }
+  return answer.error ? { text: answer.error } : { key: fallback }
 }
 
 export const telegramHttp: TelegramHttp = {
@@ -61,7 +68,7 @@ export function createTelegramStore(
       status.value = answer.data
       error.value = null
     } else {
-      error.value = answer.error || { key: TELEGRAM_FAILURES.status }
+      error.value = failureOf(answer, TELEGRAM_FAILURES.status)
     }
   }
 
@@ -87,7 +94,7 @@ export function createTelegramStore(
     const answer = await http.code()
     pending.value = false
     if (!answer.ok) {
-      error.value = answer.error || { key: TELEGRAM_FAILURES.code }
+      error.value = failureOf(answer, TELEGRAM_FAILURES.code)
       return
     }
     code.value = answer.data
@@ -105,7 +112,7 @@ export function createTelegramStore(
     const answer = await http.unlink()
     pending.value = false
     if (!answer.ok) {
-      error.value = answer.error || { key: TELEGRAM_FAILURES.unlink }
+      error.value = failureOf(answer, TELEGRAM_FAILURES.unlink)
       return
     }
     if (status.value) status.value = { ...status.value, linkedAt: null }
