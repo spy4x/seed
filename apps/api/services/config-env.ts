@@ -123,7 +123,7 @@ export function readApiEnv(reader: EnvReader = systemEnv) {
 
 /**
  * Whether the SPA runs (docs/apps.md, "Without the SPA"): on unless `SPA=false`, which closes
- * every account route on every host but the admin host, sign-up among them.
+ * every account route but sign-out on every host but the admin host, sign-up among them.
  */
 export function isSpaOn(env: { SPA?: string }): boolean {
   return env.SPA !== "false"
