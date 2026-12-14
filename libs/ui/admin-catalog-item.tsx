@@ -1295,9 +1295,10 @@ function Photos(props: AdminCatalogItemScreenProps & { item: CatalogItem }): JSX
     t.t(item.photos[0] === photo ? `AdminCatalogItem.coverLabel` : `AdminCatalogItem.photoNumber`, {
       number: item.photos.indexOf(photo) + 1,
     })
-  // The lightbox moves through the photos that can be shown, in the list's order.
+  // The lightbox follows the photo by id, so an earlier photo becoming ready never shifts what is open.
   const shown = item.photos.filter((photo) => photo.state === `ready`)
-  const [viewing, setViewing] = useState<number | null>(null)
+  const [viewing, setViewing] = useState<string | null>(null)
+  const viewingIndex = viewing === null ? -1 : shown.findIndex((photo) => photo.id === viewing)
   const lightboxImages = shown.map((photo) => ({
     src: ADMIN_CATALOG_PATHS.full(photo.id),
     alt: catalogText(photo.alt, languages) || photoLabel(photo),
@@ -1367,7 +1368,7 @@ function Photos(props: AdminCatalogItemScreenProps & { item: CatalogItem }): JSX
                               photo: photoLabel(photo),
                             })}
                             data-e2e="catalog-item-photo-open"
-                            onClick={() => setViewing(shown.indexOf(photo))}
+                            onClick={() => setViewing(photo.id)}
                           >
                             <CatalogThumbnail photoId={photo.id} size="size-16" />
                             {/* Says it opens full size where no zoom cursor shows: on a phone. */}
@@ -1487,10 +1488,10 @@ function Photos(props: AdminCatalogItemScreenProps & { item: CatalogItem }): JSX
       </CardBody>
       <Lightbox
         images={lightboxImages}
-        index={Math.min(viewing ?? 0, Math.max(lightboxImages.length - 1, 0))}
-        open={viewing !== null && lightboxImages.length > 0}
+        index={Math.max(viewingIndex, 0)}
+        open={viewingIndex >= 0}
         onClose={() => setViewing(null)}
-        onIndexChange={setViewing}
+        onIndexChange={(next) => setViewing(shown[next]?.id ?? null)}
         label={(image) => image.alt}
       />
       {editing && (

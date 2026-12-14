@@ -35,6 +35,8 @@ const OLD_PICTURE = `0190a000-0000-7000-8000-0000000000aa`
 function setUp(
   options: {
     confirm?: FileRefusal
+    confirmError?: Error
+    failSet?: Error
     refuse?: UploadRefusal
     storeDown?: boolean
     picture?: string | null
@@ -47,6 +49,7 @@ function setUp(
   const uploads = new Map<string, LedgerUpload & { settled: boolean }>()
   const emitted: UserProfileUpdatedEvent[] = []
   let picture: string | null = options.picture ?? null
+  const queued: string[] = []
   const forgotten: string[] = []
   let staged = 0
   const files: FileStore = {
@@ -75,6 +78,7 @@ function setUp(
     },
     confirmUpload(stagingKey, key, signed) {
       calls.push(`confirmUpload ${stagingKey} ${key}`)
+      if (options.confirmError) return Promise.reject(options.confirmError)
       return Promise.resolve(
         options.confirm === undefined
           ? { success: true, output: signed }
@@ -111,11 +115,16 @@ function setUp(
         return Promise.resolve()
       },
       set(userId, next) {
+        if (options.failSet) return Promise.reject(options.failSet)
         if (options.gone) return Promise.resolve(null)
         const previous = picture
         picture = next?.id ?? null
         const user = { id: userId, pictureId: picture } as unknown as User
         return Promise.resolve({ user, previous })
+      },
+      queueDeletion(key) {
+        queued.push(key)
+        return Promise.resolve()
       },
       forgetDeletion(key) {
         forgotten.push(key)
@@ -143,6 +152,7 @@ function setUp(
   return {
     calls,
     emitted,
+    queued,
     forgotten,
     uploads,
     picture: () => picture,
@@ -236,6 +246,56 @@ Deno.test("a picture confirmed after its account went away is deleted from the s
   expect(calls).toContain(`delete pictures/${id}`)
 })
 
+Deno.test("a store failure after the copy during picture confirm deletes the copy or queues its deletion (#1602)", async () => {
+  const transient = setUp({ confirmError: new Error(`getRange failed`), picture: OLD_PICTURE })
+  const first = await transient.sign()
+  await expect(transient.confirm(first.id)).rejects.toThrow(`getRange failed`)
+  expect(transient.calls).toContain(`delete pictures/${first.id}`)
+  expect(transient.queued).toEqual([])
+  expect(transient.picture()).toBe(OLD_PICTURE)
+
+  const down = setUp({
+    confirmError: new Error(`delete staging failed`),
+    storeDown: true,
+    picture: OLD_PICTURE,
+  })
+  const second = await down.sign()
+  await expect(down.confirm(second.id)).rejects.toThrow(`delete staging failed`)
+  expect(down.queued).toEqual([`pictures/${second.id}`])
+  expect(down.picture()).toBe(OLD_PICTURE)
+
+  const setFailedDown = setUp({
+    failSet: new Error(`db unavailable`),
+    storeDown: true,
+    picture: OLD_PICTURE,
+  })
+  const third = await setFailedDown.sign()
+  await expect(setFailedDown.confirm(third.id)).rejects.toThrow(`db unavailable`)
+  expect(setFailedDown.queued).toEqual([`pictures/${third.id}`])
+
+  const goneDown = setUp({ gone: true, storeDown: true })
+  const fourth = await goneDown.sign()
+  expect(await refusal(goneDown.confirm(fourth.id))).toBe(`UPLOAD_NOT_FOUND`)
+  expect(goneDown.queued).toEqual([`pictures/${fourth.id}`])
+
+  // With files off, confirm refuses before any copy and queues nothing.
+  const filesOff = setUp({ filesOff: true })
+  const offId = `0190a000-0000-7000-8000-000000000098`
+  filesOff.uploads.set(offId, {
+    id: offId,
+    recordKind: null,
+    recordId: null,
+    userId: 7,
+    stagingKey: `uploads/tmp/98`,
+    name: `picture`,
+    contentType: `image/png`,
+    size: 1000,
+    settled: false,
+  })
+  await expect(filesOff.confirm(offId)).rejects.toBeInstanceOf(FilesOffError)
+  expect(filesOff.queued).toEqual([])
+})
+
 Deno.test("a store that does not answer leaves the old picture queued for the worker", async () => {
   const { sign, confirm, forgotten } = setUp({ picture: OLD_PICTURE, storeDown: true })
   const { id } = await sign()
@@ -283,6 +343,7 @@ function pictureStoreDb(options: { picture?: string | null; gone?: boolean } = {
       reserve: () => Promise.resolve(null),
       claim: () => Promise.resolve(null),
       release: () => Promise.resolve(),
+      queueDeletion: () => Promise.resolve(),
       forgetDeletion: () => Promise.resolve(),
     },
     begin: (work) => {

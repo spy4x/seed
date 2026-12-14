@@ -29,7 +29,15 @@ import {
   parseAttachmentRequest,
   type SignedAttachmentUpload,
 } from "@domain/attachments"
-import { FileRefusal, fileRule, type FileStore } from "@server/files/files.ts"
+import {
+  deleteOrQueue,
+  type FileFacts,
+  FileRefusal,
+  type FileResult,
+  fileRule,
+  FilesOffError,
+  type FileStore,
+} from "@server/files/files.ts"
 
 /** The group's plan, as the attachment handlers need it. */
 export interface AttachmentPlans {
@@ -167,10 +175,17 @@ export function createAttachmentConfirmHandler(
     if (!upload) throw new AttachmentError("UPLOAD_NOT_FOUND", "Upload not found")
     const { limits, rules } = await plans.of(data.groupId)
     const key = attachmentObjectKey(upload.id)
-    const confirmed = await files.confirmUpload(upload.stagingKey, key, {
-      contentType: upload.contentType,
-      size: upload.size,
-    })
+    const queue = (objectKey: string) => repository.queueDeletion(objectKey)
+    let confirmed: FileResult<FileFacts>
+    try {
+      confirmed = await files.confirmUpload(upload.stagingKey, key, {
+        contentType: upload.contentType,
+        size: upload.size,
+      })
+    } catch (error) {
+      if (!(error instanceof FilesOffError)) await deleteOrQueue(files, key, queue)
+      throw error
+    }
     if (!confirmed.success) throw refusalError(confirmed.error, rules)
     try {
       const attachment = await repository.add(data.groupId, upload, key, {
@@ -180,8 +195,8 @@ export function createAttachmentConfirmHandler(
       }, data.actor.userId)
       return { attachment }
     } catch (error) {
-      // Nothing points at the moved file now, so it goes; the error says why.
-      await files.delete(key).catch(() => {})
+      // Nothing points at the moved file now, so it goes, or is queued for the worker.
+      await deleteOrQueue(files, key, queue)
       throw error
     }
   }

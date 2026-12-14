@@ -451,6 +451,7 @@ export default {
   "AdminBlog.noMatchHint": "別のタイトルで試すか、フィルターをクリアしてください。",
   "AdminBlog.clear": "フィルターをクリア",
   "AdminBlog.goesLive": "{date}に公開",
+  "AdminBlog.unpublished": "非公開",
   "AdminBlog.notYet": "未公開",
   "AdminBlog.colTitle": "タイトル",
   "AdminBlog.colTopic": "トピック",
