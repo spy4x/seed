@@ -228,6 +228,14 @@ export const GROUPS: TestGroup[] = [
   { flags: [`--allow-read=.`, `--allow-run=git`], paths: [`tests/file-size.test.ts`] },
   { flags: [`--allow-read=apps,libs,e2e`], paths: [`tests/no-issue-numbers-in-comments.test.ts`] },
   { flags: [`--allow-read=e2e`], paths: [`tests/e2e-run-scripts.test.ts`] },
+  {
+    flags: [
+      `--allow-read=infra/backup,infra/compose/compose.shared.yml,infra/scripts/e2e-local.sh,tests`,
+      `--allow-write=tests`,
+      `--allow-run=bash`,
+    ],
+    paths: [`tests/backup-and-e2e-scripts.test.ts`],
+  },
   { flags: [`--allow-read=e2e`], paths: [`tests/e2e-spec-location.test.ts`] },
   {
     flags: [`--allow-read=.`, `--allow-env`, `--allow-sys`],

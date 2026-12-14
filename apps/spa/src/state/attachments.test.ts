@@ -289,6 +289,41 @@ describe(`note attachments store`, () => {
     expect(store.rows.value).toEqual([])
   })
 
+  it(`marks a file failed with its message when too many uploads wait or the hourly budget is spent`, async () => {
+    for (
+      const [code, message] of [
+        [
+          `UPLOADS_PENDING`,
+          `scan.pdf wasn't attached: wait for the current uploads to finish, then try again.`,
+        ],
+        [
+          `UPLOAD_BUDGET`,
+          `scan.pdf wasn't attached: you've reached the hourly upload limit. Try again later.`,
+        ],
+      ] as const
+    ) {
+      const { dependencies } = fakeCalls({
+        sign: () =>
+          Promise.reject(
+            new RealtimeRequestError(
+              code === `UPLOADS_PENDING` ? `conflict` : `rate_limited`,
+              `refused`,
+              { code, limit: null },
+            ),
+          ),
+      })
+      const store = createAttachmentsStore(dependencies)
+      await store.open(GROUP, NOTE)
+
+      store.add([file(`scan.pdf`)])
+      await settle()
+
+      expect(store.rows.value).toHaveLength(1)
+      expect(store.rows.value[0].status).toBe(`failed`)
+      expect(english(store.rows.value[0].error)).toBe(message)
+    }
+  })
+
   it(`names a file whose bytes are not its type and keeps no row for it`, async () => {
     const { dependencies } = fakeCalls({
       confirm: () =>

@@ -275,7 +275,6 @@ export function SignInMethods(
                   value={
                     <MethodDetails
                       method={method}
-                      only={methods.length === 1}
                       pending={pending}
                       onRename={onRenamePasskey}
                     />
@@ -541,9 +540,8 @@ export function SignInMethods(
  * used it; and why the only one has no "Unlink" or "Remove".
  */
 function MethodDetails(
-  { method, only, pending, onRename }: {
+  { method, pending, onRename }: {
     method: SignInMethod
-    only: boolean
     pending: boolean
     onRename?: (methodId: number, name: string) => Promise<void>
   },
@@ -598,7 +596,7 @@ function MethodDetails(
           variant="outline"
         />
       )}
-      {only && method.kind !== "password" && (
+      {!method.canUnlink && method.kind !== "password" && (
         <span>
           {t.t(
             method.kind === "passkey" ? `SignInMethods.onlyPasskey` : `SignInMethods.onlyLinked`,

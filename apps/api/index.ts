@@ -24,10 +24,9 @@ import { createGroupFilesRoute } from "./routes/group-files.ts"
 import { createGroupFileRateLimits } from "./features/groups/file-rate-limits.ts"
 import { createImportsRoute } from "./routes/imports.ts"
 import { createApiTokensRoute } from "./routes/api-tokens.ts"
-import { mountNotesRoutes } from "./features/notes/switch.ts"
+import { mountFeatureRoutes } from "./features/feature-routes.ts"
 import { createTokenApiRoute } from "./routes/token-api.ts"
 import { tokenApiResources } from "./services/token-api.ts"
-import { createTagsRoute } from "./routes/tags.ts"
 import { createDataExportRoute } from "./routes/data-export.ts"
 import { createPictureRoute } from "./routes/pictures.ts"
 import {
@@ -78,7 +77,6 @@ import { listenForInboxNews } from "./services/inbox-news.ts"
 import { listenForPictureStates } from "@server/auth/picture-state.ts"
 import { listenForGroupNews } from "./services/group-news.ts"
 import { groupListCursor } from "./services/group-list-cursor.ts"
-import { noteListCursor } from "./services/note-list-cursor.ts"
 import { activityCursor } from "./services/activity-cursor.ts"
 import { operationRateLimits, operations, realtime } from "./services/realtimeHub.ts"
 import { toRequestError } from "./services/realtime.ts"
@@ -397,15 +395,15 @@ app.route(
   }),
 )
 // Before "/groups": its authentication middleware would otherwise answer for these paths too.
-// Tags stay on with NOTES=false: a product tags its own records without the notes.
-app.route("/groups/:groupId/tags", createTagsRoute({ list: (query) => queryBus.execute(query) }))
-// Off with NOTES=false: no note route is mounted, so their paths answer 404.
-mountNotesRoutes(app, config.notes, {
+// Every aggregate registers its routes from its own folder (`features/feature-routes.ts`), so
+// adding a new aggregate edits nothing here (`docs/aggregates.md`).
+mountFeatureRoutes(app, {
   commandBus,
   queryBus,
-  cursor: noteListCursor,
-  noteCreated: (userId) => signIn.guests.remind(userId, GuestReminderKind.FirstNote),
+  cursorSecret: config.authCookieSecret,
   expectedOrigin,
+  notes: config.notes,
+  remindGuest: (userId, kind) => signIn.guests.remind(userId, kind),
 })
 // The only routes that accept a token, and they accept nothing else. On whatever NOTES says: the
 // resource list (`features/token-api-resources.ts`) leaves the notes' routes out while they are off.
