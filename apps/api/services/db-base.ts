@@ -7,7 +7,12 @@ import {
   setUserPicture,
   type StoredPicture,
 } from "@server/auth/profile-pictures.ts"
-import { type LedgerUpload, reserveUpload, settleUpload } from "@server/files/upload-ledger.ts"
+import {
+  type LedgerUpload,
+  queueFileDeletion,
+  reserveUpload,
+  settleUpload,
+} from "@server/files/upload-ledger.ts"
 import { DbServiceBase, type RowCache, type Sql } from "@spy4x/server/db"
 import type { AuthSessionRecord, AuthStore } from "@spy4x/server/auth"
 import { createPostgresAuthStore, createPostgresSessionStore } from "@spy4x/server/auth/postgres"
@@ -659,6 +664,8 @@ export class AppDbBase extends DbServiceBase {
       reserve: (upload: LedgerUpload, budget: AttachmentUploadBudget) =>
         reserveUpload(sql, upload, budget),
       claim: (id: string, userId: number) => settleUpload(sql, id, userId, `picture`),
+      /** Queues an object for the worker to delete when the store did not answer. */
+      queueDeletion: (objectKey: string): Promise<void> => queueFileDeletion(sql, objectKey),
       /** Forgets a queued deletion once its object is gone. */
       forgetDeletion: async (objectKey: string): Promise<void> => {
         await sql`DELETE FROM file_deletions WHERE object_key = ${objectKey}`

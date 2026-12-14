@@ -18,21 +18,30 @@ interface ChangeSequenceRow extends postgres.Row {
 
 /**
  * Locks an active group for a write by `actorId` and reads the actor's role in it, in the write's
- * own transaction. Returns `null` when the actor is not an active member; throws
+ * own transaction. Returns `null` when the actor is deleted or not an active member; throws
  * {@link GroupNotActiveError} when the group is missing or deleted.
  *
  * A role checked before the transaction can be stale by the time the write commits: the owner may
  * remove or demote the actor in between. Every group-scoped write therefore calls this first and
- * checks the role it returns. The group row is locked first, in the order every member change
- * takes (group, then membership), so the two wait for each other instead of deadlocking; the
- * membership row is read `FOR SHARE`, so a removal or a role change committed first is seen, and
- * one that comes later waits until this write commits.
+ * checks the role it returns.
+ *
+ * Lock order: `users` (`FOR KEY SHARE`), then `groups` (`FOR NO KEY UPDATE`), then
+ * `group_members` (`FOR SHARE`). Every write that calls this inserts rows referencing `users(id)`
+ * (notes, attachments, `outbox_events`, `audit_events`), which takes `FOR KEY SHARE` on `users`.
+ * Taking `users` before `groups` matches account deletion (`lockAccountForDeletion`,
+ * `hardDeleteAccount`) and group membership changes, so concurrent writes wait for each other
+ * instead of deadlocking. The membership row is read `FOR SHARE`, so a removal or a role change
+ * committed first is seen, and one that comes later waits until this write commits.
  */
 export async function lockActorRole(
   sql: postgres.TransactionSql,
   groupId: string,
   actorId: number,
 ): Promise<GroupRole | null> {
+  const user = await sql`
+    SELECT 1 FROM users WHERE id = ${actorId} AND deleted_at IS NULL FOR KEY SHARE
+  `
+  if (user.length === 0) return null
   const active = await sql`
     SELECT 1 FROM groups WHERE id = ${groupId} AND deleted_at IS NULL FOR NO KEY UPDATE
   `

@@ -144,6 +144,42 @@ export interface SignInMethodsResponse {
   emailLink: boolean
 }
 
+/** What an auth key contributes to {@link signInMethodPolicy}. */
+export interface SignInKeySummary {
+  id: number
+  /** The sign-in method this key enables, or `null` for a key nobody signs in with directly. */
+  kind: SignInMethod["kind"] | null
+  /** Whether this key holds a proven e-mail address. */
+  provenEmail: boolean
+}
+
+/**
+ * Derives `emailLink` and each key's `canUnlink` from the same snapshot of keys.
+ *
+ * - `emailLink` is `true` when any key holds a proven e-mail address (so a mailed sign-in code
+ *   finds the account).
+ * - `canUnlink(keyId)` is `true` when that key is a provider or passkey and either another active
+ *   method remains or another key still holds a proven address after this key goes.
+ *
+ * Because both read the same `provenEmail` flag on the same keys, `emailLink` can never be `false`
+ * while a sole active method reports `canUnlink: true`.
+ */
+export function signInMethodPolicy(
+  keys: readonly SignInKeySummary[],
+): { emailLink: boolean; canUnlink: (keyId: number) => boolean } {
+  const activeCount = keys.filter((key) => key.kind !== null).length
+  const provenCount = keys.filter((key) => key.provenEmail).length
+  return {
+    emailLink: provenCount > 0,
+    canUnlink(keyId: number): boolean {
+      const key = keys.find((candidate) => candidate.id === keyId)
+      if (!key || key.kind === null || key.kind === `password`) return false
+      const otherProven = provenCount - (key.provenEmail ? 1 : 0)
+      return activeCount > 1 || otherProven > 0
+    },
+  }
+}
+
 /**
  * How a provider sign-in or a link ended, as the API's callback puts it in the `oauth` query
  * parameter of the page it sends the browser to.
