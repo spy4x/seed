@@ -23,6 +23,7 @@ import {
 import { writeAuditEvent } from "@server/groups/audit.ts"
 import {
   cancelUpload,
+  queueFileDeletion,
   reserveUpload,
   settleUpload,
   type UploadRefusal,
@@ -271,6 +272,10 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
       if (key === null) throw new AttachmentError("ATTACHMENT_NOT_FOUND", "File not found")
       return key
     })
+  }
+
+  async queueDeletion(objectKey: string): Promise<void> {
+    await queueFileDeletion(this.sql, objectKey)
   }
 
   async forgetDeletion(objectKey: string): Promise<void> {

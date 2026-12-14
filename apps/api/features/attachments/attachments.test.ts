@@ -68,6 +68,7 @@ function memoryAttachments(
   pending = new Map<string, WaitingUpload>(),
   stored = new Map<string, StoredFile>(),
 ) {
+  const queued: string[] = []
   const forgotten: string[] = []
   const added: string[] = []
   const budgets: Parameters<AttachmentRepository[`createUpload`]>[1][] = []
@@ -130,6 +131,10 @@ function memoryAttachments(
       stored.delete(id)
       return Promise.resolve(row.objectKey)
     },
+    queueDeletion: (key) => {
+      queued.push(key)
+      return Promise.resolve()
+    },
     forgetDeletion: (key) => {
       forgotten.push(key)
       return Promise.resolve()
@@ -139,6 +144,7 @@ function memoryAttachments(
     repository,
     pending,
     stored,
+    queued,
     forgotten,
     added,
     budgets,
@@ -147,7 +153,10 @@ function memoryAttachments(
 }
 
 /** A file store that records its calls; `confirm` says what the stored bytes turn out to be. */
-function fakeFiles(confirm: FileRefusal | null = null) {
+function fakeFiles(
+  confirm: FileRefusal | null = null,
+  options: { confirmError?: Error; failDelete?: boolean } = {},
+) {
   const calls: { method: string; args: unknown[] }[] = []
   const record = (method: string, ...args: unknown[]) => calls.push({ method, args })
   let staged = 0
@@ -175,6 +184,7 @@ function fakeFiles(confirm: FileRefusal | null = null) {
     },
     confirmUpload(stagingKey, key, signed) {
       record(`confirmUpload`, stagingKey, key, signed)
+      if (options.confirmError) return Promise.reject(options.confirmError)
       return Promise.resolve(
         confirm === null ? { success: true, output: signed } : { success: false, error: confirm },
       )
@@ -185,7 +195,7 @@ function fakeFiles(confirm: FileRefusal | null = null) {
     },
     delete(key) {
       record(`delete`, key)
-      return Promise.resolve()
+      return options.failDelete ? Promise.reject(new Error(`store down`)) : Promise.resolve()
     },
     read: () => Promise.resolve(null),
     isReachable: () => Promise.resolve(true),
@@ -196,6 +206,8 @@ function fakeFiles(confirm: FileRefusal | null = null) {
 function setUp(
   options: {
     confirm?: FileRefusal | null
+    confirmError?: Error
+    failDelete?: boolean
     limits?: Partial<Entitlements["limits"]>
     rules?: Partial<AttachmentRules>
     /** Files are off (`FILES=false`): the handlers get `FILES_OFF_STORE`. */
@@ -204,7 +216,10 @@ function setUp(
 ) {
   const memory = memoryAttachments(NOTE_KIND.name, NOTE)
   const tasks = memoryAttachments(TASK_KIND.name, TASK, memory.pending, memory.stored)
-  const store = fakeFiles(options.confirm ?? null)
+  const store = fakeFiles(options.confirm ?? null, {
+    confirmError: options.confirmError,
+    failDelete: options.failDelete,
+  })
   if (options.filesOff) store.files = FILES_OFF_STORE
   const roles = new Map([[EDITOR, GroupRole.EDITOR], [VIEWER, GroupRole.VIEWER], [
     OTHER_EDITOR,
@@ -353,6 +368,43 @@ Deno.test("a confirmed file the group has no room for is deleted from the store"
 
   await expect(confirmAs(EDITOR, id)).rejects.toBeInstanceOf(PlanError)
   expect(calls.at(-1)).toEqual({ method: `delete`, args: [`attachments/${id}`] })
+})
+
+Deno.test("a store failure after the copy during attachment confirm deletes the copy or queues its deletion (#1602)", async () => {
+  const transient = setUp({ confirmError: new Error(`getRange failed`) })
+  const first = await transient.signAs(EDITOR)
+  await expect(transient.confirmAs(EDITOR, first.id)).rejects.toThrow(`getRange failed`)
+  expect(transient.calls.at(-1)).toEqual({ method: `delete`, args: [`attachments/${first.id}`] })
+  expect(transient.queued).toEqual([])
+  expect(transient.stored.size).toBe(0)
+
+  const down = setUp({ confirmError: new Error(`delete staging failed`), failDelete: true })
+  const second = await down.signAs(EDITOR)
+  await expect(down.confirmAs(EDITOR, second.id)).rejects.toThrow(`delete staging failed`)
+  expect(down.queued).toEqual([`attachments/${second.id}`])
+  expect(down.stored.size).toBe(0)
+
+  const addFailedDown = setUp({ failDelete: true })
+  const third = await addFailedDown.signAs(EDITOR)
+  addFailedDown.failNextAdd(new PlanError(`PLAN_LIMIT_REACHED`, `maxAttachments`, 1, false, `full`))
+  await expect(addFailedDown.confirmAs(EDITOR, third.id)).rejects.toBeInstanceOf(PlanError)
+  expect(addFailedDown.queued).toEqual([`attachments/${third.id}`])
+
+  // With files off, confirm refuses before any copy and queues nothing.
+  const filesOff = setUp({ filesOff: true })
+  const waiting = {
+    id: `0190a000-0000-7000-8000-000000000099`,
+    recordId: NOTE,
+    userId: EDITOR,
+    stagingKey: `uploads/tmp/99`,
+    name: `scan.pdf`,
+    contentType: `application/pdf`,
+    size: 1000,
+    kind: NOTE_KIND.name,
+  }
+  filesOff.pending.set(waiting.id, waiting)
+  await expect(filesOff.confirmAs(EDITOR, waiting.id)).rejects.toBeInstanceOf(FilesOffError)
+  expect(filesOff.queued).toEqual([])
 })
 
 Deno.test("removing a file deletes its object and forgets the queued deletion", async () => {
