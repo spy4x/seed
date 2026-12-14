@@ -216,18 +216,21 @@ export function oneLine(value: string): string {
 /** The left-to-right mark, U+200E: invisible, it gives a run of neutral characters a direction. */
 export const LRM = String.fromCodePoint(0x200e)
 
-/** The four bidirectional isolate marks, LRI, RLI, FSI and PDI. */
-const ISOLATE_MARKS = /[\u2066-\u2069]/g
+/**
+ * Bidirectional formatting controls: embeddings and overrides (LRE, RLE, PDF, LRO, RLO) and
+ * isolates (LRI, RLI, FSI, PDI). Stripped so an override cannot flip the rest of a subject and a
+ * value cannot close its isolation early.
+ */
+const BIDI_CONTROLS = /[\u202a-\u202e\u2066-\u2069]/g
 
 /**
  * A value a person typed (a name, a group), on one line and isolated between FSI and PDI, so its
  * own direction cannot reorder the sentence around it: "Team (EU)!" inside Arabic keeps its
  * bracket and "!" where they were typed. The text part keeps the marks; the HTML part draws them
- * as `<bdi>`; the subject drops them. Isolate marks inside the value are removed, so it cannot
- * close its isolation early.
+ * as `<bdi>`; the subject drops them. Bidirectional controls inside the value are removed.
  */
 export function isolate(value: string): string {
-  return `\u2068${oneLine(value).replace(ISOLATE_MARKS, ``)}\u2069`
+  return `\u2068${oneLine(value).replace(BIDI_CONTROLS, ``)}\u2069`
 }
 
 /** An isolated value in escaped HTML, drawn as `<bdi>`. A stray mark stays an invisible mark. */
@@ -236,12 +239,16 @@ function isolatesAsBdi(html: string): string {
 }
 
 /**
- * A full stop the sentence puts right after a value that already ends in one, such as the Russian
- * long date's «г.», is dropped, so the reader sees one stop. A closing tag or an isolation's end
- * between the two is kept; an ellipsis is left alone.
+ * A full stop the sentence puts right after a generated value that already ends in one, such as
+ * the Russian long date's «г.», is dropped, so the reader sees one stop. A closing `<strong>` tag
+ * between the two is kept; isolated user values (`\u2068…\u2069`, `<bdi>…</bdi>`) and ellipses are
+ * left alone, so a name's own periods (such as `"Inc.."`) are never altered.
  */
 function oneStop(text: string): string {
-  return text.replace(/(?<=\p{L}\.)((?:<\/\w+>|\u2069)*)\.(?!\.)/gu, `$1`)
+  return text.replace(
+    /\u2068[^\u2068\u2069]*\u2069|<bdi>[^<]*<\/bdi>|(?<=\p{L}\.)((?:<\/strong>)*)\.(?!\.)/gu,
+    (match, closing?: string) => (closing === undefined ? match : closing),
+  )
 }
 
 /** One block of a mail's body, drawn the same way in the text part and the HTML part. */
@@ -335,7 +342,7 @@ export function compose(
   })
   return {
     to,
-    subject: oneStop(oneLine(subject).replace(ISOLATE_MARKS, ``)),
+    subject: oneStop(oneLine(subject)).replace(BIDI_CONTROLS, ``),
     text: `${text.join(`\n\n`)}\n`,
     html: mailHtml(brand, html.join(`\n`), t),
   }

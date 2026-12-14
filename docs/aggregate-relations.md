@@ -39,7 +39,7 @@ The steps of [the aggregate reference](aggregates.md), as tags fill them:
 | 2. Database   | `libs/server/db/migrations/2026_10_27_0001_tags.sql`, `schema.sql`                            |
 | 3. Repository | `libs/server/tags/postgres-tag-repository.ts`; `setNoteTags` and the move mapping in `libs/server/notes/postgres-note-repository.ts` |
 | 4. Handlers   | `apps/api/features/tags/handlers.ts`; in `apps/api/cqrs/`, the dependencies, handlers and `+init.ts` |
-| 5. Transports | `apps/api/features/tags/operations.ts`, `errors.ts`, `apps/api/routes/tags.ts`, `realtimeHub.ts` |
+| 5. Transports | `apps/api/features/tags/operations.ts`, `errors.ts`, `routes.ts`, `apps/api/routes/tags.ts`, `apps/api/features/feature-routes.ts`, `realtimeHub.ts` |
 | 6. Screens    | `libs/ui/tags-screen.tsx`, `tag-parts.tsx`, the tag parts of the two note screens, `tags.test.tsx` |
 | 7. SPA wiring | `state/tags.ts`, `offline/tags-collection.ts`, `tags-cache.ts`, `views/TagsView.tsx`, the tag parts of the note views, `pull.ts`, `OfflineStatus.tsx` |
 | 8. Tests      | `apps/api/features/tags/transports.test.ts`, `tests/integration/tags.integration.test.ts`, `state/tags.test.ts`, `offline/tags-collection.test.ts`, `e2e/tags.e2e.ts`, `e2e/tags-offline.e2e.ts`, `e2e/tags-realtime-off.e2e.ts` |
