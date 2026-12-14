@@ -208,7 +208,10 @@ export interface SignInCodeScreenProps {
   onResend: () => void
   /** "Use a different one": the app returns to the form, keeping the address. */
   onDifferentAddress: () => void
-  /** "Back to sign in" was pressed: the app hands the typed address to the sign-in form. */
+  /**
+   * "Back to sign in" navigated in this tab: the app hands the typed address to the sign-in form.
+   * Modified clicks (Ctrl, Meta, Shift, Alt) open a new tab and do not call this.
+   */
   onBackToSignIn?: () => void
   /** The page to return to after sign-in, already checked by the app. */
   next?: string | null
@@ -263,8 +266,12 @@ export function SignInCodeScreen(props: SignInCodeScreenProps): JSX.Element {
       : (
         <Link
           href={withNext(SCREEN_PATHS.signIn, next)}
-          navigate={navigate}
-          onClick={onBackToSignIn}
+          navigate={navigate
+            ? (href) => {
+              onBackToSignIn?.()
+              navigate(href)
+            }
+            : undefined}
           class="pc-link font-medium"
           data-e2e={e2e}
         >

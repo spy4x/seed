@@ -189,10 +189,10 @@ const GUEST_REMINDER_KEYS: Record<string, string> = {
 export interface NotificationMessage {
   key: string
   /**
-   * The group's name, which the sentence names as `{group}`: set for the kinds about a group, and
-   * `null` when the payload lost it (the sentence then says `NotificationsScreen.someGroup`).
+   * The group's name, which the sentence names as `{group}`: set for the kinds about a group when
+   * the payload holds one; otherwise the key names an unnamed sentence with no `{group}` slot.
    */
-  group?: string | null
+  group?: string
   /** The last day the data export can be downloaded, which the sentence names as `{date}`. */
   until?: Date
 }
@@ -208,13 +208,21 @@ export function notificationMessage(
   const role = (word: unknown) => ROLE_SENTENCES[text(word) ?? `member`]
   switch (kind) {
     case NotificationKind.InvitationReceived:
-      return { key: role(payload.role)?.invited ?? `NotificationsScreen.invited`, group }
+      return group
+        ? { key: role(payload.role)?.invited ?? `NotificationsScreen.invited`, group }
+        : { key: `NotificationsScreen.invitedUnnamed` }
     case NotificationKind.RoleChanged:
-      return { key: role(payload.to)?.role ?? `NotificationsScreen.roleChanged`, group }
+      return group
+        ? { key: role(payload.to)?.role ?? `NotificationsScreen.roleChanged`, group }
+        : { key: `NotificationsScreen.roleChangedUnnamed` }
     case NotificationKind.RemovedFromGroup:
-      return { key: `NotificationsScreen.removed`, group }
+      return group
+        ? { key: `NotificationsScreen.removed`, group }
+        : { key: `NotificationsScreen.removedUnnamed` }
     case NotificationKind.OwnershipReceived:
-      return { key: `NotificationsScreen.owned`, group }
+      return group
+        ? { key: `NotificationsScreen.owned`, group }
+        : { key: `NotificationsScreen.ownedUnnamed` }
     case NotificationKind.GuestReminder:
       return {
         key: GUEST_REMINDER_KEYS[text(payload.title) ?? ``] ?? `NotificationsScreen.reminderKeep`,

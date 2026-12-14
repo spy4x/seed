@@ -16,6 +16,7 @@ import {
   AttachmentRemoveCommand,
   AttachmentSignCommand,
 } from "@domain/attachments"
+import { GroupRole } from "@domain/groups"
 import { assertCanReadNotes, assertCanWriteNotes } from "@domain/notes"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
@@ -323,6 +324,53 @@ Deno.test("attachments on two record kinds against Postgres", async (t) => {
       await expect(sign(editor, `note`, { size: 1 })).rejects.toMatchObject(refusal)
       await expect(confirm(editor, late.id)).rejects.toMatchObject(refusal)
     })
+
+    await t.step(
+      "moving a note with an attachment counts the target group's files of every kind (#1605)",
+      async () => {
+        const target = await setUp(sql)
+        const { owner, editor, repository, groupId: toGroupId } = target
+        await target.attach(editor, `task`, 100)
+        const fromGroupId = uuidV7()
+        await repository.create({ id: fromGroupId, name: `Source` }, owner)
+        await sql`
+          INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+          VALUES (${fromGroupId}, ${editor}, ${GroupRole.EDITOR}, ${owner})
+        `
+        const notes = new PostgresNoteRepository(sql, KINDS)
+        const note = (await notes.create(
+          { groupId: fromGroupId, id: uuidV7(), title: `With file`, body: `` },
+          owner,
+          null,
+        )).note
+        const noteAttachments = new PostgresAttachmentRepository(sql, noteAttachmentKind, KINDS)
+        const id = uuidV7()
+        await noteAttachments.add(
+          fromGroupId,
+          {
+            id,
+            recordId: note.id,
+            userId: editor,
+            stagingKey: `uploads/tmp/${id}`,
+            name: `scan.pdf`,
+            contentType: `application/pdf`,
+            size: 100,
+          },
+          `attachments/${id}`,
+          { maxFiles: null, maxBytes: null, maxPerRecord: 10 },
+          editor,
+        )
+
+        const input = { fromGroupId, toGroupId, noteIds: [note.id] }
+        await expect(notes.move(input, editor, null, { maxFiles: 1, maxBytes: null })).rejects
+          .toMatchObject({ code: `PLAN_LIMIT_REACHED`, entitlement: `maxAttachments`, limit: 1 })
+        await expect(notes.move(input, editor, null, { maxFiles: null, maxBytes: 150 })).rejects
+          .toMatchObject({ code: `PLAN_LIMIT_REACHED`, entitlement: `storageBytes`, limit: 150 })
+        expect(await notes.move(input, editor, null, { maxFiles: 2, maxBytes: 200 })).toHaveLength(
+          1,
+        )
+      },
+    )
 
     await t.step("with billing off the group's caps go, and the file rules stay", async () => {
       const off = entitlementsOf(FREE_PLAN_ID, false, TEST_PLANS)

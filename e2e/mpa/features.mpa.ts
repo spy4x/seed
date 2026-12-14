@@ -81,6 +81,32 @@ test.describe(`without JavaScript`, () => {
     await page.goto(`/features`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
   })
+
+  test(`the architecture diagram's smallest label reads at 12 px or more at 1440 px (#1367)`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/features`)
+    const smallest = await page.locator(`[data-e2e=one-server] svg`).first().evaluate((svg) => {
+      const scale = svg.getBoundingClientRect().width /
+        (svg as SVGSVGElement).viewBox.baseVal.width
+      return Math.min(
+        ...[...svg.querySelectorAll(`text`)].map((text) =>
+          parseFloat(getComputedStyle(text).fontSize) * scale
+        ),
+      )
+    })
+    expect(smallest).toBeGreaterThanOrEqual(12)
+  })
+
+  test(`no Works today column is narrower than 240 px, from a phone to 1440 px (#1367)`, async ({ page }) => {
+    await page.goto(`/features`)
+    for (const width of [360, 390, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      const narrowest = await page.locator(`[aria-labelledby=works-title] li`).evaluateAll((
+        items,
+      ) => Math.min(...items.map((item) => item.getBoundingClientRect().width)))
+      expect(narrowest, `${width}`).toBeGreaterThanOrEqual(240)
+    }
+  })
 })
 
 // Through the built server's own routing: `routes/[[lang]]/admin.tsx` also fits this address, and

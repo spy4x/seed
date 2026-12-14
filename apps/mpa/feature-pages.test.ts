@@ -189,6 +189,21 @@ describe("the feature pages", () => {
     expect(html).toMatch(/<meta name="robots" content="noindex/)
   })
 
+  for (const prefix of [``, `/ru`, `/de`]) {
+    it(`names one language prefix in the canonical address and language links of a missing feature at ${prefix}/features (#1475)`, async () => {
+      const { status, html } = await get(`${prefix}/features/no-such-xyz`)
+
+      expect(status).toBe(404)
+      expect(html).toContain(`<link rel="canonical" href="${site}${prefix}/features/no-such-xyz"`)
+      const languageLinks = [...html.matchAll(/<a [^>]*hreflang="([^"]+)"[^>]*>/g)]
+      expect(languageLinks.length).toBeGreaterThan(0)
+      for (const [link, language] of languageLinks) {
+        const own = language === `en` ? `` : `/${language}`
+        expect(link).toContain(`href="${own}/features/no-such-xyz"`)
+      }
+    })
+  }
+
   it("describes each page as about Seed, with its trail and its visible questions", async () => {
     for (const page of FEATURE_PAGES) {
       const graph = jsonLdGraph((await get(`/features/${page.slug}`)).html)

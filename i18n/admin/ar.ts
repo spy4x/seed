@@ -481,6 +481,7 @@ export default {
   "AdminBlog.noMatchHint": "جرّب عنوانًا آخر، أو امسح عوامل التصفية.",
   "AdminBlog.clear": "مسح عوامل التصفية",
   "AdminBlog.goesLive": "تُنشر {date}",
+  "AdminBlog.unpublished": "أُلغي نشرها",
   "AdminBlog.notYet": "ليس بعد",
   "AdminBlog.colTitle": "العنوان",
   "AdminBlog.colTopic": "الموضوع",
@@ -1652,12 +1653,10 @@ export default {
   "AdminFrame.sections": "أقسام الإدارة",
   "AdminFrame.shortcuts": "اختصارات لوحة المفاتيح",
   "AdminFrame.signOut": "تسجيل الخروج",
-  "AdminFrame.comingSoon": "{title} قريبًا",
   "AdminFrame.noAccess": "لا صلاحية للوصول",
   "AdminFrame.noAccessDescription":
     "هذا الحساب ليس حساب مشغّل. سجّل الخروج، ثم سجّل الدخول بحساب مشغّل.",
   "AdminFrame.noAccessHint": "يستطيع المدير منح هذا الدور بالأمر <code>{command}</code>.",
-  "AdminFrame.comingSoonBadge": "قريبًا",
   "AdminFrame.signInTitle": "تسجيل دخول المشغّلين",
   "AdminFrame.signInText": "للأشخاص الذين يديرون هذا المنتج. سجّل الدخول بحساب المشغّل الخاص بك.",
   "AdminFrame.demoNote":

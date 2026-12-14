@@ -44,13 +44,24 @@ Deno.test(`a picture kept before the images migration becomes ready, and a perso
       INSERT INTO users (id, first_name) SELECT id, 'Grace' FROM auth_user RETURNING id
     `
 
-    await applyMigrations(sql, names.slice(at))
+    await applyMigrations(sql, [IMAGES_MIGRATION])
 
     const states = await sql<{ id: number; picture_state: number | null }[]>`
       SELECT id, picture_state FROM users ORDER BY id
     `
     expect(states).toEqual([
       { id: withPicture.id, picture_state: PictureState.Ready },
+      { id: without.id, picture_state: null },
+    ])
+
+    // Later migrations also apply cleanly; the backfill queues the pre-images picture.
+    await applyMigrations(sql, names.slice(at + 1))
+
+    const afterBackfill = await sql<{ id: number; picture_state: number | null }[]>`
+      SELECT id, picture_state FROM users ORDER BY id
+    `
+    expect(afterBackfill).toEqual([
+      { id: withPicture.id, picture_state: PictureState.Preparing },
       { id: without.id, picture_state: null },
     ])
   } finally {

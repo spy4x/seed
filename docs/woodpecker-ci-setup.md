@@ -112,7 +112,9 @@ the host with it.
   100 for accessibility, best practices and SEO in Lighthouse mobile. The pages are listed in
   `apps/mpa/lighthouse/lighthouserc.json`, and the nightly run and a tag measure each three times. A
   pull request measures only the pages in `apps/mpa/lighthouse/quick.ts`, one run each
-  (`LIGHTHOUSE_PAGES=quick`), against the same scores. It starts when `ready` and `browser` have
+  (`LIGHTHOUSE_PAGES=quick`), against the same scores. The full run first waits up to 8 minutes
+  for the host's 1-minute load to fall below its thread count (`apps/mpa/lighthouse/quiet.ts`),
+  then measures either way, and every run prints the load when it ends. It starts when `ready` and `browser` have
   ended, and the e2e steps wait for it, so nothing else of `ci-browser.yml` runs beside it. The nightly run and a tag
   always run it, and a push to `main` never. A pull request runs it only when it changes a file the website is built from: the
   `path` list of the step in `ci-browser.yml` (`apps/mpa`, `libs/ui`, `libs/domain`, the `libs/server`
