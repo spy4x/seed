@@ -107,6 +107,11 @@ export const GROUPS: TestGroup[] = [
     paths: [`tests/dockerignore.test.ts`, `tests/gitignore.test.ts`],
   },
   {
+    // Walks whatever a `.dockerignore` exception lets into the build context, wherever it points.
+    flags: [`--allow-read=.`],
+    paths: [`tests/deploy-list.test.ts`],
+  },
+  {
     flags: [`--allow-read=infra/compose,apps/worker/+main.ts`],
     paths: [
       `tests/compose-migrate.test.ts`,
