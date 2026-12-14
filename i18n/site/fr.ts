@@ -38,6 +38,11 @@ export default {
   "NewsletterForm.placeholder": "vous@exemple.fr",
   "NewsletterForm.submit": "S’abonner",
   "NewsletterForm.honeypot": "Laissez ce champ vide",
+  "BotCheck.label": "Vérification que vous êtes une personne",
+  "BotCheck.failed":
+    "La vérification que vous êtes une personne n'a pas fonctionné. Rechargez la page et réessayez.",
+  "BotCheck.expired":
+    "La vérification a expiré. Attendez qu'elle se termine à nouveau, puis envoyez le formulaire.",
   "LegalPage.englishOnly": "Cette page n’est disponible qu’en anglais.",
   "LegalPage.updated": "Dernière mise à jour : {date}",
   "LegalPage.noticeTitle": "Un point de départ, pas un conseil juridique",

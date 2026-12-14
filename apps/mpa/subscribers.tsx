@@ -3,6 +3,8 @@ import type { Context } from "@spy4x/preact-server"
 import { DEFAULT_SUBSCRIBER_LIST } from "@domain/subscribers"
 import { FORM_ACTIONS } from "@ui/progressive.tsx"
 import { SUBSCRIBE_FAILURES, SubscribeForm } from "@ui/subscribe-screen.tsx"
+import { BotCheckContext } from "@ui/bot-check.tsx"
+import { BOT_CHECK_FIELD } from "@domain/identity"
 import { IconCheck, IconGitHub } from "@spy4x/preact-icons"
 import { BrandMark } from "@spy4x/preact-ui/brand-mark"
 import { Button } from "@spy4x/preact-ui/button"
@@ -70,7 +72,8 @@ function speech(ctx: Context<State>) {
 /**
  * `GET` shows the subscribe form; `POST` asks the API for a confirm link, in the page's language,
  * and 303s to this page, which then says the link is sent. A refusal is shown with the API's status and message, and the
- * address stays in the form. While subscriptions are off, neither shows a form.
+ * address stays in the form. While subscriptions are off, neither shows a form. With the bot check
+ * on, a post without its field (the footer's form) shows this page's form, address filled in.
  */
 export const subscribeHandlers = define.handlers({
   GET(ctx) {
@@ -82,6 +85,10 @@ export const subscribeHandlers = define.handlers({
     if (!ctx.state.newsletter) return renderOff(ctx, FORM_ACTIONS.subscribe, subscribeHead)
     const { t, href } = speech(ctx)
     const body = API_BODIES.subscribe(await readFormBody(ctx.req, FORM_LIMITS))
+    // The footer's form has no widget: its address moves into this page's form, which has one.
+    if (ctx.state.botCheckSiteKey && !(BOT_CHECK_FIELD in body)) {
+      return renderSubscribe(ctx, { email: body.email, sent: false, error: null, status: 200 })
+    }
     const answer = await ctx.state.api.call("POST", "/api/subscribers", body)
     if (answer.status === 202) {
       return ctx.redirect(`${href(FORM_ACTIONS.subscribe)}${SENT_QUERY}`, 303)
@@ -157,16 +164,20 @@ function renderSubscribe(
               </ul>
             </section>
             <div data-analytics-submit="newsletter-subscribe">
-              <SubscribeForm
-                email={page.email}
-                onEmailChange={() => {}}
-                list={DEFAULT_SUBSCRIBER_LIST}
-                sent={page.sent}
-                error={page.error}
-                pending={false}
-                localize={href}
-                language={ctx.state.language}
-              />
+              <BotCheckContext.Provider
+                value={ctx.state.botCheckSiteKey ? { siteKey: ctx.state.botCheckSiteKey } : null}
+              >
+                <SubscribeForm
+                  email={page.email}
+                  onEmailChange={() => {}}
+                  list={DEFAULT_SUBSCRIBER_LIST}
+                  sent={page.sent}
+                  error={page.error}
+                  pending={false}
+                  localize={href}
+                  language={ctx.state.language}
+                />
+              </BotCheckContext.Provider>
             </div>
             {page.sent && <AnalyticsView name="newsletter-sent" />}
           </div>

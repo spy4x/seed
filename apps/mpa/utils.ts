@@ -23,6 +23,8 @@ export interface State {
   demoOrigin?: string
   /** Whether the API takes newsletter subscriptions; `false` hides every newsletter form. */
   newsletter: boolean
+  /** The bot check's public site key, as `MpaConfig.botCheckSiteKey`; `undefined` while off. */
+  botCheckSiteKey?: string
   /**
    * Whether the notes example is on, as `MpaConfig.notes`; `false` takes the API reference, which
    * documents the notes endpoints, off the site and out of every link, list and guide.

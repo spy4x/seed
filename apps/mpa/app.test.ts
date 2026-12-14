@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App, asset, setStaticFiles } from "@spy4x/preact-server"
 import { h } from "preact"
+import { BOT_CHECK_FIELD } from "@domain/identity"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
 import { handler as subscriptionConfirm } from "./routes/[[lang]]/subscribe/confirm.ts"
 import { handler as unsubscribe } from "./routes/[[lang]]/unsubscribe.ts"
@@ -296,6 +297,67 @@ describe("securityHeadersMiddleware", () => {
         .replace("script-src 'self'", "script-src 'self' https://stats.example.com")
         .replace("connect-src 'self'", "connect-src 'self' https://stats.example.com"),
     )
+  })
+
+  it("lets Cloudflare's bot check load its script and frame its widget while it is on", async () => {
+    const response = await (await securedApp({ ...config, botCheckSiteKey: "1x0000AA" }))(
+      new Request(`${config.webAppOrigin}/page`),
+      info,
+    )
+
+    expect(response.headers.get("content-security-policy")).toBe(
+      policy.replace("script-src 'self'", "script-src 'self' https://challenges.cloudflare.com") +
+        "; frame-src 'self' https://challenges.cloudflare.com",
+    )
+    expect(response.headers.get("x-frame-options")).toBe("DENY")
+  })
+})
+
+describe("the subscribe page with the bot check on", () => {
+  const subscription = { email: "ada@example.com", list: "news" }
+  const app = (fetch: typeof globalThis.fetch) =>
+    new App<State>()
+      .use(pageMiddleware({ ...config, botCheckSiteKey: "1x0000AA" }, fetch, () => true))
+      .get("{/:lang}?/subscribe", subscribe.GET!)
+      .post("{/:lang}?/subscribe", subscribe.POST!)
+      .handler()
+
+  it("shows Cloudflare's widget for the subscribe form", async () => {
+    const { fetch } = fakeApi(() => Response.json({}))
+
+    const page = await (await app(fetch)(new Request(`${config.webAppOrigin}/subscribe`), info))
+      .text()
+
+    expect(page).toContain(`data-sitekey="1x0000AA"`)
+    expect(page).toContain(`data-action="subscribe"`)
+    expect(page).toContain(`src="https://challenges.cloudflare.com/turnstile/v0/api.js"`)
+  })
+
+  it("sends the footer's address, which had no widget, to the form with one, not to the API", async () => {
+    const { calls, fetch } = fakeApi(() => Response.json({}, { status: 202 }))
+
+    const response = await app(fetch)(formPost("/subscribe", subscription), info)
+
+    expect(response.status).toBe(200)
+    const page = await response.text()
+    expect(page).toContain(`value="ada@example.com"`)
+    expect(page).toContain(`data-sitekey="1x0000AA"`)
+    expect(page).not.toContain(`role="alert"`)
+    expect(calls).toEqual([])
+  })
+
+  it("passes the widget's token to the API with the subscription", async () => {
+    const { calls, fetch } = fakeApi(() => Response.json({}, { status: 202 }))
+
+    const response = await app(fetch)(
+      formPost("/subscribe", { ...subscription, [BOT_CHECK_FIELD]: "token-1" }),
+      info,
+    )
+
+    expect(response.status).toBe(303)
+    expect(calls.map((call) => call.body)).toEqual([
+      expect.objectContaining({ [BOT_CHECK_FIELD]: "token-1" }),
+    ])
   })
 })
 
