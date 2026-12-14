@@ -131,7 +131,8 @@ from before languages existed, counts as the main language's. The issue stores i
 label and the footer come from the mail catalog in that language, so nobody gets a post in a
 language they did not sign up in. The publish dialog counts only those subscribers and names the
 language; with none, it offers no email (#530). An issue
-queued with `deno task subscribers:send` has no language and goes to the whole list.
+queued with `subscribers:send` in the worker container
+([Mailing list issues](development.md#mailing-list-issues)) has no language and goes to the whole list.
 
 A post is emailed **once ever**. The job sets `newsletter_sent_at` and `newsletter_recipients` (the
 confirmed subscribers of its language at that moment) in the same transaction that queues the issue, and never
