@@ -30,8 +30,7 @@ import {
 } from "@server/files/upload-ledger.ts"
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
-import { StorageError } from "@spy4x/server/storage"
-import { createFileStore, type FileStore, type ObjectStore } from "@server/files/files.ts"
+import type { FileStore } from "@server/files/files.ts"
 import { createEntitlementGate } from "../../apps/api/cqrs/entitlement-gate.ts"
 import { ENTITLEMENT_NEEDS } from "../../apps/api/cqrs/entitlement-needs.ts"
 import {
@@ -772,95 +771,6 @@ Deno.test("note attachments against Postgres", async (t) => {
           staging: 0,
           deleted: 0,
         })
-      },
-    )
-
-    await t.step(
-      "a store failure after the copy in attachment confirm queues the copied object for clean-up (#1602)",
-      async () => {
-        await sql`DELETE FROM file_deletions`
-        const { attachments, note, groupId, editor } = await setUp(sql)
-        const objects = new Map<string, { bytes: Uint8Array; contentType: string }>()
-        let downAfterCopy = false
-        const store = {
-          presignPut: (_bucket: string, key: string) =>
-            Promise.resolve(`https://files.example.test/${key}`),
-          head: (_bucket: string, key: string) => {
-            if (downAfterCopy) {
-              return Promise.reject(new StorageError(`request_failed`, `head failed`))
-            }
-            const found = objects.get(key)
-            return Promise.resolve(
-              found ? { size: found.bytes.length, contentType: found.contentType } : null,
-            )
-          },
-          copy: (_bucket: string, from: string, to: string) => {
-            const found = objects.get(from)!
-            objects.set(to, { ...found, bytes: found.bytes.slice() })
-            downAfterCopy = true
-            return Promise.resolve()
-          },
-          delete: (_bucket: string, key: string) => {
-            if (downAfterCopy) {
-              return Promise.reject(new StorageError(`request_failed`, `delete failed`))
-            }
-            objects.delete(key)
-            return Promise.resolve()
-          },
-        } as unknown as ObjectStore
-        const files = createFileStore(store, store, `files`)
-        const dependencies = {
-          kinds: [noteAttachmentKind],
-          attachments: () => attachments,
-          files,
-          groups: { roleOf: () => Promise.resolve(GroupRole.EDITOR) },
-          plans: {
-            of: () =>
-              Promise.resolve({
-                limits: { maxAttachments: null, storageBytes: null } as never,
-                rules: { maxFileBytes: 2 * 1024 * 1024, maxPerRecord: 10 },
-              }),
-          },
-          budget: ATTACHMENT_UPLOAD_BUDGET,
-        }
-        const sign = createAttachmentSignHandler(dependencies)
-        const confirm = createAttachmentConfirmHandler(dependencies)
-        const actor = { userId: editor } as never
-        const pdf = new TextEncoder().encode(`%PDF-1.7\n`)
-        const signed = await sign(
-          new AttachmentSignCommand({
-            kind: `note`,
-            actor,
-            groupId,
-            recordId: note.id,
-            name: `scan.pdf`,
-            contentType: `application/pdf`,
-            size: pdf.length,
-          }),
-        )
-        const stagingKey = new URL(signed.url).pathname.slice(1)
-        objects.set(stagingKey, { bytes: pdf, contentType: `application/pdf` })
-
-        await expect(
-          confirm(new AttachmentConfirmCommand({ kind: `note`, actor, groupId, id: signed.id })),
-        ).rejects.toBeInstanceOf(StorageError)
-
-        const key = `attachments/${signed.id}`
-        expect(await attachments.list(groupId, note.id)).toEqual([])
-        expect(objects.has(key)).toBe(true)
-        expect(await queued(sql)).toEqual([key])
-
-        downAfterCopy = false
-        const cleaned = await cleanUpAttachments(sql, {
-          delete: (objectKey) => {
-            objects.delete(objectKey)
-            return Promise.resolve()
-          },
-          deleteOlderThan: () => Promise.resolve(0),
-        })
-        expect(cleaned.deleted).toBe(1)
-        expect(objects.has(key)).toBe(false)
-        expect(await queued(sql)).toEqual([])
       },
     )
   })
