@@ -32,7 +32,7 @@ import {
   catalogItemFields,
   type CatalogPhotosState,
   sameCatalogItemDraft,
-} from "@ui/admin-catalog-item.tsx"
+} from "@ui/admin-catalog-item-draft.ts"
 import { type AdminFetch, post, refusalText } from "../../state.ts"
 import { adminText } from "../../i18n.ts"
 
