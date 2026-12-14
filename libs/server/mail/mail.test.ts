@@ -859,6 +859,32 @@ describe("mail and a full stop after a date (#277)", () => {
     const t = createTranslator({ language: "en", catalogs: [{ source: { "T.x": "Wait..." } }] })
     expect(messageHtml(t, "T.x")).toBe("Wait...")
   })
+
+  it("keeps a name's own trailing periods intact in the subject, text and HTML", () => {
+    const invite = invitationMail(brand, {
+      to: "a@example.com",
+      link: "https://app.example.com/x",
+      groupName: "Acme Inc..",
+      inviterName: "Ann",
+      role: GroupRole.VIEWER,
+      validDays: 7,
+      reader: EN,
+    })
+    expect(invite.subject).toBe(`You're invited to join "Acme Inc.."`)
+    expect(invite.text).toContain(`"${iso("Acme Inc..")}"`)
+    expect(invite.html).toContain(`<bdi>Acme Inc..</bdi>`)
+
+    const ru: MailReader = { ...EN, language: "ru", locale: "ru-RU" }
+    const unlinked = signInMethodChangedMail(brand, {
+      to: "a@example.com",
+      provider: "Acme Inc.",
+      linked: false,
+      at: AT,
+      reader: ru,
+    })
+    expect(unlinked.text).toContain(`снова привяжите ${iso("Acme Inc.")}.`)
+    expect(unlinked.html).toContain(`снова привяжите <bdi>Acme Inc.</bdi>.`)
+  })
 })
 
 describe("mail and a value in another direction (#277)", () => {
@@ -930,6 +956,28 @@ describe("mail and a value in another direction (#277)", () => {
     })
     expect(mail.html).toContain("<bdi>Team &lt;i&gt;(EU)&lt;/i&gt;!</bdi>")
     expect(mail.text).toContain("\u2068Team <i>(EU)</i>!\u2069")
+  })
+
+  it("removes bidirectional override and embedding controls from values and subjects", () => {
+    const poisoned = "Team\u202a\u202b\u202c\u202d\u202e \u2066\u2067\u2068\u2069(EU)"
+    const mail = invitationMail(brand, {
+      to: "a@example.com",
+      link: "https://app.example.com/x",
+      groupName: poisoned,
+      inviterName: "Ann\u202e",
+      role: GroupRole.VIEWER,
+      validDays: 7,
+      reader: EN,
+    })
+    expect(mail.subject).toBe(`You're invited to join "Team (EU)"`)
+    expect(mail.subject).not.toMatch(/[\u202a-\u202e\u2066-\u2069]/)
+    expect(mail.text).not.toMatch(/[\u202a-\u202e]/)
+    expect(mail.html).not.toMatch(/[\u202a-\u202e\u2066-\u2069]/)
+    expect(mail.html).toContain(`<bdi>Team (EU)</bdi>`)
+
+    const t = createTranslator({ language: "en", catalogs: [{ source: {} }] })
+    const direct = compose(brand, t, "a@example.com", `Hello \u202eWorld`, [])
+    expect(direct.subject).toBe(`Hello World`)
   })
 })
 

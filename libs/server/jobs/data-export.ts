@@ -11,7 +11,7 @@ import type { EmailSender } from "@spy4x/email/sender"
 import { type CsvColumn, csvHeaderRow, csvRow } from "@spy4x/platform/universal/csv"
 import { DATA_EXPORT_KEEP_DAYS } from "@domain/identity"
 import { NotificationKind } from "@domain/notifications"
-import { DATA_EXPORT_PREFIX, dataExportKey } from "../auth/data-export.ts"
+import { DATA_EXPORT_EXPIRE_JOB, DATA_EXPORT_PREFIX, dataExportKey } from "../auth/data-export.ts"
 import type { ServerFiles } from "../files/files.ts"
 import { dataExportReadyMail, type MailBrand } from "../mail/mail.ts"
 import { readMailReader } from "../mail/reader.ts"
@@ -19,13 +19,10 @@ import { createNotification } from "../notifications/create-notification.ts"
 import { DATA_EXPORT_SECTIONS, type DataExportSection } from "./data-export-sections.ts"
 import { enqueueJob, type JobHandler } from "./jobs.ts"
 
-export { DATA_EXPORT_BUILD_JOB } from "../auth/data-export.ts"
+export { DATA_EXPORT_BUILD_JOB, DATA_EXPORT_EXPIRE_JOB } from "../auth/data-export.ts"
 
 /** The job that mails the person that the file is ready. Its `aboutId` is the export's id. */
 export const DATA_EXPORT_MAIL_JOB = `account.data-export-mail`
-
-/** The job that deletes the file once its days are over. Its `aboutId` is the export's id. */
-export const DATA_EXPORT_EXPIRE_JOB = `account.data-export-expire`
 
 /** The JSON file's `format`, so a reader knows what it holds. */
 export const DATA_EXPORT_FORMAT = `seed.data-export`
@@ -76,23 +73,37 @@ function csvColumns(section: DataExportSection): CsvColumn<Record<string, unknow
 }
 
 /**
- * Builds user `userId`'s export as ZIP bytes: `README.txt`, `data.json` with every section, and
- * one CSV file per section. Every section is read twice, for the JSON and for its CSV file, inside
- * one read-only repeatable-read transaction, so both copies show the same moment. Rows come by
- * cursor and go into the ZIP as they arrive; only the compressed bytes are held.
+ * Streams user `userId`'s export as ZIP chunks into `write`: `README.txt`, `data.json` with every
+ * section, and one CSV file per section. Every section is read twice, for the JSON and for its CSV
+ * file, inside one read-only repeatable-read transaction, so both copies show the same moment. Rows
+ * come by cursor and compressed chunks are flushed to `write` after each batch, so the export never
+ * holds the whole ZIP in memory twice (and with a streaming store, never holds more than one upload
+ * part). Returns the total byte count written.
  */
-export async function buildDataExport(
+export async function writeDataExport(
   sql: postgres.Sql,
   userId: number,
   now: Date,
+  write: (chunk: Uint8Array) => void | Promise<void>,
   sections: readonly DataExportSection[] = DATA_EXPORT_SECTIONS,
-): Promise<Uint8Array> {
-  const chunks: Uint8Array[] = []
+): Promise<number> {
+  let pending: Uint8Array[] = []
   let failure: Error | null = null
+  let totalBytes = 0
   const zip = new Zip((error, chunk) => {
     if (error) failure = error
-    else chunks.push(chunk)
+    else if (chunk.length > 0) pending.push(chunk)
   })
+  const flush = async () => {
+    if (failure) throw failure
+    if (pending.length === 0) return
+    const batch = pending
+    pending = []
+    for (const chunk of batch) {
+      totalBytes += chunk.length
+      await write(chunk)
+    }
+  }
   const encoder = new TextEncoder()
   const file = (name: string) => {
     const entry = new ZipDeflate(name, { level: 6 })
@@ -110,6 +121,7 @@ export async function buildDataExport(
   if (holds(`notes`)) readme.write(README_NOTES)
   else if (holds(`tags`)) readme.write(README_TAGS)
   readme.end()
+  await flush()
 
   await sql.begin(`ISOLATION LEVEL REPEATABLE READ READ ONLY`, async (tx) => {
     const json = file(`data.json`)
@@ -125,32 +137,63 @@ export async function buildDataExport(
           json.write(`${first ? `` : `,`}${JSON.stringify(pick(section, row))}`)
           first = false
         }
+        await flush()
       }
       json.write(`]`)
     }
     json.write(`}}\n`)
     json.end()
+    await flush()
 
     for (const section of sections) {
       const columns = csvColumns(section)
       const csv = file(`${section.name}.csv`)
-      csv.write(`﻿${csvHeaderRow(columns)}\r\n`)
+      csv.write(`\uFEFF${csvHeaderRow(columns)}\r\n`)
       for await (const rows of section.rows(tx, userId).cursor(CURSOR_ROWS)) {
         for (const row of rows) csv.write(`${csvRow(columns, pick(section, row))}\r\n`)
+        await flush()
       }
       csv.end()
+      await flush()
     }
   })
   zip.end()
-  if (failure) throw failure
+  await flush()
+  return totalBytes
+}
 
-  const bytes = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.length, 0))
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.length
-  }
-  return bytes
+/**
+ * Builds user `userId`'s export as ZIP bytes into one growable buffer (never holding a chunk list
+ * alongside a second full copy). Prefer {@link writeDataExport} when streaming straight to storage.
+ */
+export async function buildDataExport(
+  sql: postgres.Sql,
+  userId: number,
+  now: Date,
+  sections: readonly DataExportSection[] = DATA_EXPORT_SECTIONS,
+): Promise<Uint8Array> {
+  let buffer = new ArrayBuffer(64 * 1024)
+  let view = new Uint8Array(buffer)
+  let length = 0
+  await writeDataExport(
+    sql,
+    userId,
+    now,
+    (chunk) => {
+      if (chunk.length === 0) return
+      const needed = length + chunk.length
+      if (needed > buffer.byteLength) {
+        let next = buffer.byteLength
+        while (next < needed) next *= 2
+        buffer = buffer.transfer(next)
+        view = new Uint8Array(buffer)
+      }
+      view.set(chunk, length)
+      length = needed
+    },
+    sections,
+  )
+  return new Uint8Array(buffer.transfer(length))
 }
 
 /** What the build job needs. */
@@ -166,30 +209,77 @@ export interface DataExportJobDeps {
 /**
  * Builds the export the job names and stores it, then, in one transaction, marks it ready, tells
  * the person in the inbox, and queues the mail and the file's deletion. An export that is gone (the
- * account was deleted) or already ready does nothing, so a job that runs again changes nothing; a
- * crash between the upload and the transaction only writes the same file again.
+ * account was deleted), already ready, or superseded by a newer request does nothing, so a retried
+ * job after a re-ask never stores a second file; a build superseded or deleted while uploading
+ * drops the file it just wrote.
  */
 export function dataExportBuildJob(deps: DataExportJobDeps): JobHandler {
   const now = deps.now ?? (() => new Date())
   return async (event) => {
     const id = event.aggregateId
-    const [row] = await deps.sql<{ userId: number; readyAt: Date | null }[]>`
-      SELECT user_id, ready_at FROM data_exports WHERE id = ${id}
+    const [row] = await deps.sql<{
+      userId: number
+      readyAt: Date | null
+      superseded: boolean
+    }[]>`
+      SELECT
+        user_id AS "userId",
+        ready_at AS "readyAt",
+        EXISTS (
+          SELECT 1 FROM data_exports newer
+          WHERE newer.user_id = data_exports.user_id
+            AND (newer.requested_at, newer.id) > (data_exports.requested_at, data_exports.id)
+        ) AS superseded
+      FROM data_exports
+      WHERE id = ${id}
     `
     if (!row || row.readyAt) return
+    const key = dataExportKey(id)
+    if (row.superseded) {
+      if (deps.files) await deps.files.delete(key)
+      return
+    }
     if (!deps.files) throw new Error(`the worker has no file store settings`)
     const at = now()
-    const bytes = await buildDataExport(deps.sql, row.userId, at, deps.sections)
-    await deps.files.put(dataExportKey(id), bytes)
+    const sizeBytes = deps.files.putStream
+      ? await deps.files.putStream(
+        key,
+        async (push) => {
+          await writeDataExport(deps.sql, row.userId, at, push, deps.sections)
+        },
+        `application/zip`,
+      )
+      : await (async () => {
+        const bytes = await buildDataExport(deps.sql, row.userId, at, deps.sections)
+        await deps.files!.put(key, bytes)
+        return bytes.length
+      })()
     const expiresAt = new Date(at.getTime() + DATA_EXPORT_KEEP_DAYS * DAY_MS)
+    let dropUploaded = false
     await deps.sql.begin(async (tx) => {
-      const marked = await tx`
-        UPDATE data_exports
-        SET ready_at = ${at}, expires_at = ${expiresAt}, size_bytes = ${bytes.length}
-        WHERE id = ${id} AND ready_at IS NULL
-        RETURNING id
+      await tx`SELECT 1 FROM users WHERE id = ${row.userId} FOR UPDATE`
+      const [current] = await tx<{ readyAt: Date | null; superseded: boolean }[]>`
+        SELECT
+          ready_at AS "readyAt",
+          EXISTS (
+            SELECT 1 FROM data_exports newer
+            WHERE newer.user_id = data_exports.user_id
+              AND (newer.requested_at, newer.id) > (data_exports.requested_at, data_exports.id)
+          ) AS superseded
+        FROM data_exports
+        WHERE id = ${id}
+        FOR UPDATE
       `
-      if (marked.length === 0) return
+      if (!current || current.superseded) {
+        dropUploaded = true
+        return
+      }
+      if (current.readyAt) return
+      await tx`
+        UPDATE data_exports
+        SET ready_at = ${at}, expires_at = ${expiresAt}, size_bytes = ${sizeBytes}
+        WHERE id = ${id}
+      `
       await createNotification(tx, {
         userId: row.userId,
         kind: NotificationKind.DataExportReady,
@@ -199,6 +289,7 @@ export function dataExportBuildJob(deps: DataExportJobDeps): JobHandler {
       await enqueueJob(tx, DATA_EXPORT_MAIL_JOB, id, { inMs: 0 })
       await enqueueJob(tx, DATA_EXPORT_EXPIRE_JOB, id, { at: expiresAt })
     })
+    if (dropUploaded) await deps.files.delete(key)
   }
 }
 

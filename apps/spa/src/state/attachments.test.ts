@@ -5,7 +5,11 @@ import type { Attachment, AttachmentListResult } from "@domain/attachments"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import app from "@i18n/app/en.ts"
 import { messageText } from "@ui/message.ts"
-import { type AttachmentDependencies, createAttachmentsStore } from "./attachments.ts"
+import {
+  type AttachmentDependencies,
+  createAttachmentsStore,
+  putWithProgress,
+} from "./attachments.ts"
 
 /** The store's message as an English screen shows it. */
 const EN = createTranslator({ language: `en`, catalogs: [{ source: app }] })
@@ -285,6 +289,41 @@ describe(`note attachments store`, () => {
     expect(store.rows.value).toEqual([])
   })
 
+  it(`marks a file failed with its message when too many uploads wait or the hourly budget is spent`, async () => {
+    for (
+      const [code, message] of [
+        [
+          `UPLOADS_PENDING`,
+          `scan.pdf wasn't attached: wait for the current uploads to finish, then try again.`,
+        ],
+        [
+          `UPLOAD_BUDGET`,
+          `scan.pdf wasn't attached: you've reached the hourly upload limit. Try again later.`,
+        ],
+      ] as const
+    ) {
+      const { dependencies } = fakeCalls({
+        sign: () =>
+          Promise.reject(
+            new RealtimeRequestError(
+              code === `UPLOADS_PENDING` ? `conflict` : `rate_limited`,
+              `refused`,
+              { code, limit: null },
+            ),
+          ),
+      })
+      const store = createAttachmentsStore(dependencies)
+      await store.open(GROUP, NOTE)
+
+      store.add([file(`scan.pdf`)])
+      await settle()
+
+      expect(store.rows.value).toHaveLength(1)
+      expect(store.rows.value[0].status).toBe(`failed`)
+      expect(english(store.rows.value[0].error)).toBe(message)
+    }
+  })
+
   it(`names a file whose bytes are not its type and keeps no row for it`, async () => {
     const { dependencies } = fakeCalls({
       confirm: () =>
@@ -392,6 +431,34 @@ describe(`note attachments store`, () => {
     expect(calls.at(-1)).toBe(`remove ${id}`)
   })
 
+  it(`does not call remove when a file cancelled during its check is refused by the server (#1632)`, async () => {
+    const confirming = deferred<{ attachment: Attachment }>()
+    const id = `0199c3a0-0000-7000-8000-000000000101`
+    const { dependencies, calls } = fakeCalls({
+      confirm: ({ id }) => {
+        calls.push(`confirm ${id}`)
+        return confirming.promise
+      },
+    })
+    const store = createAttachmentsStore(dependencies)
+    await store.open(GROUP, NOTE)
+    store.add([file(`scan.pdf`)])
+    await settle()
+    expect(store.rows.value[0].status).toBe(`checking`)
+
+    store.cancel(store.rows.value[0].id)
+    confirming.reject(
+      new RealtimeRequestError(`not_found`, `Upload not found`, { code: `UPLOAD_NOT_FOUND` }),
+    )
+    await settle()
+
+    expect(store.rows.value).toEqual([])
+    expect(store.usage.value).toEqual(usage)
+    expect(store.announcement.value).toBe(``)
+    expect(calls).toContain(`cancel ${id}`)
+    expect(calls.some((call) => call.startsWith(`remove `))).toBe(false)
+  })
+
   it(`lets the server go of a signed upload before a retry and on a cancel`, async () => {
     let tries = 0
     const { dependencies, calls } = fakeCalls({
@@ -494,5 +561,49 @@ describe(`note attachments store`, () => {
     fail = true
     const expired = await store.link(`abc`).then(() => null, (cause: Error) => cause.message)
     expect(english(expired)).toBe(`This link expired. Try again.`)
+  })
+})
+
+describe(`putWithProgress`, () => {
+  it(`rejects at once without starting a request when its signal is already aborted (#1632)`, async () => {
+    const original = globalThis.XMLHttpRequest
+    let constructed = 0
+    class FakeXHR {
+      upload: { onprogress: ((event: ProgressEvent) => void) | null } = { onprogress: null }
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+      onabort: (() => void) | null = null
+      status = 200
+      constructor() {
+        constructed++
+      }
+      open() {}
+      setRequestHeader() {}
+      send() {
+        this.onload?.()
+      }
+      abort() {
+        this.onabort?.()
+      }
+    }
+    globalThis.XMLHttpRequest = FakeXHR as unknown as typeof XMLHttpRequest
+    try {
+      const error = await putWithProgress(
+        {
+          id: `0199c3a0-0000-7000-8000-000000000101`,
+          url: `https://files.test/put`,
+          headers: { "content-type": `application/pdf` },
+        },
+        file(`scan.pdf`),
+        () => {},
+        AbortSignal.abort(),
+      ).then(() => null, (cause: unknown) => cause)
+
+      expect(error).toBeInstanceOf(DOMException)
+      expect((error as DOMException).name).toBe(`AbortError`)
+      expect(constructed).toBe(0)
+    } finally {
+      globalThis.XMLHttpRequest = original
+    }
   })
 })

@@ -707,10 +707,13 @@ export default {
     "نقلنا {notes} من «<value>{from}</value>» إلى «<value>{to}</value>». الملاحظات المحذوفة تبقى في هذه المجموعة، وتُحذف معها إن حذفتها.",
   "GroupMoveAll.doneWithTags":
     "نقلنا {notes} و{tags} من «<value>{from}</value>» إلى «<value>{to}</value>». الملاحظات المحذوفة تبقى في هذه المجموعة، وتُحذف معها إن حذفتها.",
+  "GroupMoveAll.doneUnnamed":
+    "نقلنا {notes} من «<value>{from}</value>» إلى المجموعة الأخرى. الملاحظات المحذوفة تبقى في هذه المجموعة، وتُحذف معها إن حذفتها.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "نقلنا {notes} و{tags} من «<value>{from}</value>» إلى المجموعة الأخرى. الملاحظات المحذوفة تبقى في هذه المجموعة، وتُحذف معها إن حذفتها.",
   "GroupMoveAll.keep": "الإبقاء على المجموعة",
   "GroupMoveAll.delete": "حذف «{name}»…",
   "GroupMoveAll.failed": "تعذّر نقل البيانات",
-  "GroupMoveAll.otherGroup": "المجموعة الأخرى",
   "GroupPicker.label": "المجموعة: {name}",
   "GroupPicker.choose": "اختر مجموعة",
   "GroupPicker.tip": "{name} · {role}",
@@ -972,10 +975,13 @@ export default {
   "NotificationsScreen.roleOwner": "أصبحت مالك «<group>{group}</group>».",
   "NotificationsScreen.roleMember": "أصبحت عضوًا في «<group>{group}</group>».",
   "NotificationsScreen.invited": "دُعيت للانضمام إلى «<group>{group}</group>».",
+  "NotificationsScreen.invitedUnnamed": "دُعيت للانضمام إلى مجموعة.",
   "NotificationsScreen.roleChanged": "تغيّر دورك في «<group>{group}</group>».",
+  "NotificationsScreen.roleChangedUnnamed": "تغيّر دورك في إحدى المجموعات.",
   "NotificationsScreen.removed": "أُزلت من «<group>{group}</group>».",
+  "NotificationsScreen.removedUnnamed": "أُزلت من إحدى المجموعات.",
   "NotificationsScreen.owned": "أصبحت مالك «<group>{group}</group>».",
-  "NotificationsScreen.someGroup": "مجموعة",
+  "NotificationsScreen.ownedUnnamed": "أصبحت مالك إحدى المجموعات.",
   "NotificationsScreen.reminderFirstNote":
     "احتفظ بالملاحظة التي كتبتها للتو. فهي حاليًا محفوظة في هذا المتصفح فقط. أضف طريقة تسجيل دخول لتفتحها من أي جهاز.",
   "NotificationsScreen.reminderThirdVisit":

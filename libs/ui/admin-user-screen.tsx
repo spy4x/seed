@@ -9,6 +9,7 @@ import { Card } from "@spy4x/preact-ui/card"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
+import { FactList } from "@spy4x/preact-ui/fact-list"
 import { Cluster, Stack } from "@spy4x/preact-ui/layout"
 import { Link } from "@spy4x/preact-ui/link"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
@@ -534,16 +535,18 @@ export function AdminUserScreen(props: AdminUserScreenProps): JSX.Element {
             {t.t(`AdminUser.guestNote`)}
           </p>
         )}
-        <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Fact label={t.t(`AdminUser.created`)}>
-            <When at={user.createdAt} />
-          </Fact>
-          <Fact label={t.t(`AdminUser.lastSeen`)}>
-            {user.lastSeenAt ? <When at={user.lastSeenAt} /> : t.t(`AdminUser.never`)}
-          </Fact>
-          <Fact label={t.t(`AdminUser.sessions`)}>{detail.sessions.length}</Fact>
-          <Fact label={t.t(`AdminUser.groups`)}>{detail.groups.length}</Fact>
-        </dl>
+        <FactList
+          class="-my-3"
+          facts={[
+            { label: t.t(`AdminUser.created`), value: <When at={user.createdAt} /> },
+            {
+              label: t.t(`AdminUser.lastSeen`),
+              value: user.lastSeenAt ? <When at={user.lastSeenAt} /> : t.t(`AdminUser.never`),
+            },
+            { label: t.t(`AdminUser.sessions`), value: detail.sessions.length },
+            { label: t.t(`AdminUser.groups`), value: detail.groups.length },
+          ]}
+        />
         {user.blockedAt && (
           <Notice tone="danger" data-e2e="admin-user-blocked-notice">
             <Rich
@@ -601,16 +604,6 @@ function TabLabel({ text, count }: { text: string; count: number }): JSX.Element
       {text}
       <span class="rounded-full bg-canvas px-2 text-xs text-muted">{count}</span>
     </span>
-  )
-}
-
-/** One fact of the header card. */
-function Fact({ label, children }: { label: string; children: ComponentChildren }): JSX.Element {
-  return (
-    <div class="flex min-w-0 flex-col gap-1">
-      <dt class="text-xs font-medium uppercase tracking-wide text-muted">{label}</dt>
-      <dd class="truncate text-sm font-medium">{children}</dd>
-    </div>
   )
 }
 
