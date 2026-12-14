@@ -86,8 +86,8 @@ function bot(
     button,
     handle: (text: string, chat?: string, language?: string) =>
       seed.handleUpdate(textUpdate(text, { chat, language })),
-    press: (data: string, from?: number, language?: string) =>
-      seed.handleUpdate(callbackUpdate(data, { from, language })),
+    press: (data: string, options?: Parameters<typeof callbackUpdate>[1]) =>
+      seed.handleUpdate(callbackUpdate(data, options)),
   }
 }
 
@@ -267,10 +267,31 @@ describe(`Seed's Telegram bot`, () => {
     const { handle, press, button, sent } = bot({ links })
     await handle(`/link ${CODE}`)
 
-    await press(button(), TELEGRAM_USER_ID + 1)
+    await press(button(), { from: TELEGRAM_USER_ID + 1 })
 
     expect(links.linked()).toBe(false)
     expect(sent().at(-1)).toBe(BOT_TEXT.stale)
+  })
+
+  it(`ignores a Link button press from a group chat, leaving the button live for a private chat`, async () => {
+    const links = memoryLinks()
+    const { handle, press, button, sent, calls } = bot({ links })
+    await handle(`/link ${CODE}`)
+    const data = button()
+    const before = calls.length
+
+    await press(data, { chat: `group` })
+
+    expect(links.linked()).toBe(false)
+    expect(
+      calls.slice(before).filter(({ method }) =>
+        method === `sendMessage` || method === `editMessageReplyMarkup`
+      ),
+    ).toEqual([])
+
+    await press(data)
+    expect(links.linked()).toBe(true)
+    expect(sent().at(-1)).toBe(BOT_TEXT.linked)
   })
 
   it(`refuses a code used once already, and offers no Link button for it`, async () => {

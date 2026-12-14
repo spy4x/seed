@@ -481,6 +481,7 @@ export default {
   "AdminBlog.noMatchHint": "جرّب عنوانًا آخر، أو امسح عوامل التصفية.",
   "AdminBlog.clear": "مسح عوامل التصفية",
   "AdminBlog.goesLive": "تُنشر {date}",
+  "AdminBlog.unpublished": "أُلغي نشرها",
   "AdminBlog.notYet": "ليس بعد",
   "AdminBlog.colTitle": "العنوان",
   "AdminBlog.colTopic": "الموضوع",
