@@ -4,6 +4,7 @@ import { MemoryAuthStore } from "@spy4x/server/auth/memory-store"
 import { EmailCodeError } from "@spy4x/server/auth/email-code"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import {
+  holdsProvenAddress,
   proveEmailCode,
   provenAddressOwner,
   readEmailStatus,
@@ -204,5 +205,24 @@ describe("releaseAddress", () => {
       [other.id, "ada@other.example"],
     ])
     expect(await provenAddressOwner(store, "ada@old.example")).toBe(null)
+  })
+})
+
+describe(`holdsProvenAddress`, () => {
+  it(`is true only when a key carries both an address and its proof time`, () => {
+    const base = {
+      id: 1,
+      userId: 1,
+      method: PASSWORD_METHOD,
+      subject: `ada@example.com`,
+      secret: null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }
+    expect(holdsProvenAddress({ ...base, email: `ada@example.com`, provenAt: new Date() }))
+      .toBe(true)
+    expect(holdsProvenAddress({ ...base, email: `ada@example.com`, provenAt: null })).toBe(false)
+    expect(holdsProvenAddress({ ...base, email: null, provenAt: new Date() })).toBe(false)
+    expect(holdsProvenAddress({ ...base, email: null, provenAt: null })).toBe(false)
   })
 })

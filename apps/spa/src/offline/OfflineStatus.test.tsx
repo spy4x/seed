@@ -236,7 +236,10 @@ describe("OfflineStatus", () => {
   it("tells the person a tag was taken off their notes, until they dismiss it", async () => {
     const layer = await mountStrip(createMemoryStorage())
     await act(() => {
-      layer.notices.value = [{ key: `OfflineStatus.tagTakenOff`, values: { count: 2 } }]
+      layer.notices.value = [{
+        id: "n-1",
+        message: { key: `OfflineStatus.tagTakenOff`, values: { count: 2 } },
+      }]
     })
     expect(root!.querySelector("[data-e2e=sync-notice]")?.textContent).toContain(
       "A tag you created offline could not be saved, so we removed it from 2 notes.",
@@ -246,6 +249,29 @@ describe("OfflineStatus", () => {
       ;(root!.querySelector("[data-e2e=sync-notice-dismiss]") as HTMLElement).click()
     })
     expect(root!.querySelector("[data-e2e=sync-notice]")).toBeNull()
+  })
+
+  it("keeps the other two notice elements when the middle of three notices is dismissed", async () => {
+    const layer = await mountStrip(createMemoryStorage())
+    await act(() => {
+      layer.notices.value = [
+        { id: "n-1", message: { key: `OfflineStatus.tagTakenOff`, values: { count: 1 } } },
+        { id: "n-2", message: { key: `OfflineStatus.tagTakenOff`, values: { count: 2 } } },
+        { id: "n-3", message: { key: `OfflineStatus.tagTakenOff`, values: { count: 3 } } },
+      ]
+    })
+    const before = [...root!.querySelectorAll("[data-e2e=sync-notice]")]
+    expect(before).toHaveLength(3)
+
+    await act(() => {
+      ;(before[1].querySelector("[data-e2e=sync-notice-dismiss]") as HTMLElement).click()
+    })
+    const after = [...root!.querySelectorAll("[data-e2e=sync-notice]")]
+    expect(after).toHaveLength(2)
+    expect(after[0] === before[0]).toBe(true)
+    expect(after[1] === before[2]).toBe(true)
+    expect(after[0].textContent).toContain("1 note")
+    expect(after[1].textContent).toContain("3 notes")
   })
   it("shows a conflict and its stored message in the person's language", async () => {
     const storage = createMemoryStorage()
@@ -540,7 +566,10 @@ describe("OfflineStatus", () => {
     const layer = await mountStrip(createMemoryStorage(), RU)
 
     await act(() => {
-      layer.notices.value = [{ key: `OfflineStatus.tagTakenOff`, values: { count: 2 } }]
+      layer.notices.value = [{
+        id: "n-ru",
+        message: { key: `OfflineStatus.tagTakenOff`, values: { count: 2 } },
+      }]
     })
     expect(root!.querySelector("[data-e2e=sync-notice]")?.textContent).toContain(
       "сняли её с 2 заметок",

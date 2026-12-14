@@ -27,6 +27,10 @@ import { catalogIndexNowJob } from "@server/catalog/catalog-indexnow-job.ts"
 import type { IndexNowSetup } from "@server/jobs/indexnow.ts"
 import { IMAGE_PROCESS_JOB } from "@server/files/images.ts"
 import { createAdminCatalog } from "../../apps/api/routes/admin/catalog.ts"
+import {
+  createPublicCatalogReads,
+  createPublicCatalogRoute,
+} from "../../apps/api/routes/catalog.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -661,6 +665,50 @@ Deno.test(`the website reads published items only, with the photos that are read
     await catalog.setStatus(live.id, 2, `hidden`, actor)
     expect((await readPublicCatalog(sql, settings)).items).toEqual([])
     expect(await readPublicPhotoFile(sql, ready, `480.webp`)).toBeNull()
+  })
+})
+
+Deno.test(`the public photo route answers 404 until the photo's image is processed`, async () => {
+  await withSchema(async (sql) => {
+    const catalog = new PostgresCatalog(sql)
+    const actor = await operator(sql)
+    const category = await catalog.createCategory(uuidV7(), {
+      slug: `coats`,
+      name: { en: `Coats` },
+    }, actor)
+    const item = await catalog.createItem(
+      uuidV7(),
+      jacket({ slug: `coat`, categoryId: category.id }).fields,
+      actor,
+    )
+    await catalog.setStatus(item.id, 1, `published`, actor)
+    const photo = uuidV7()
+    const key = original(photo)
+    const bytes = new Uint8Array([1, 2, 3])
+    await catalog.addPhoto(item.id, photo, key, actor)
+    // First job stored the narrowest width; the second has not finished the image yet.
+    await sql`
+      INSERT INTO image_variants (object_key, image_id, content_type, width, height)
+      VALUES (${`${key}/480.webp`}, ${photo}, 'image/webp', 480, 640)
+    `
+    const route = createPublicCatalogRoute(
+      createPublicCatalogReads(
+        sql,
+        { currency: `VND`, languages: [`en`] },
+        (objectKey) => Promise.resolve(objectKey === `${key}/480.webp` ? bytes : null),
+      ),
+    )
+
+    expect(await readPublicPhotoFile(sql, photo, `480.webp`)).toBeNull()
+    expect((await route.request(`/photos/${photo}/480.webp`)).status).toBe(404)
+
+    await sql`UPDATE images SET processed_at = now() WHERE id = ${photo}`
+    const ok = await route.request(`/photos/${photo}/480.webp`)
+    expect(ok.status).toBe(200)
+    expect(new Uint8Array(await ok.arrayBuffer())).toEqual(bytes)
+
+    await sql`UPDATE images SET refused = 1 WHERE id = ${photo}`
+    expect((await route.request(`/photos/${photo}/480.webp`)).status).toBe(404)
   })
 })
 

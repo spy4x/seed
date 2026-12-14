@@ -17,13 +17,12 @@ import {
   IconShieldCheck,
   IconUsers,
 } from "@spy4x/preact-icons"
-import { AdminFrame, adminPageTitle, AdminShell, ComingSoonPanel } from "./admin-frame.tsx"
+import { AdminFrame, adminPageTitle, AdminShell } from "./admin-frame.tsx"
 import { SHORTCUT_GROUPS } from "./shortcuts.tsx"
 import { PRODUCT_NAME } from "./brand.ts"
 
 /** Stand-ins for a page's content: data to the frame, so never translated. */
 const PAGE = `page`
-const SOON = { title: `Reports is coming soon`, description: `Soon.` }
 
 const window = new Window({ url: "http://admin.localhost/" })
 const own = {
@@ -348,16 +347,5 @@ describe("AdminFrame", () => {
     expect(brand.getAttribute("href")).toBe("/")
     expect(brand.textContent).toBe(`${PRODUCT_NAME}Admin`)
     expect(find("[data-e2e=admin-mark] span").className).not.toMatch(/accent|primary/)
-  })
-})
-
-describe("ComingSoonPanel", () => {
-  it("shows its message without a dashed box", async () => {
-    await mount(<ComingSoonPanel title={SOON.title} description={SOON.description} />)
-    const panel = find(`[data-e2e="admin-coming-soon"]`)
-
-    expect(panel.textContent).toContain("Reports is coming soon")
-    expect(panel.textContent).toContain("Coming soon")
-    expect(document.querySelector(".border-dashed") === null).toBe(true)
   })
 })

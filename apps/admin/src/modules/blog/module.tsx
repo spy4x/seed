@@ -113,7 +113,6 @@ function BlogEditorView(
   }, [id, context])
   useEffect(() => {
     void state.loadExtras()
-    state.loadFigures()
   }, [context])
   const editor = state.editor.value
   // The Problems panel rechecks the body about a second after typing stops.
@@ -166,7 +165,7 @@ function BlogEditorView(
         previewError={preview.error}
         onPreview={() => void state.renderPreview()}
         problems={preview.problems}
-        figureExample={state.figures.value?.example ?? null}
+        figureExample={state.figureExample}
         dialog={dialog.dialog}
         dialogPending={dialog.pending}
         dialogError={dialog.error}
