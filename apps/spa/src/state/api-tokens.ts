@@ -11,8 +11,9 @@ import {
 } from "@domain/api-tokens"
 import type { ApiTokenFormValues } from "@ui/api-token-new-screen.tsx"
 import { API_TOKEN_MESSAGES } from "@ui/api-tokens.tsx"
+import type { ErrorAnswer, Message } from "@ui/message.ts"
 import { apiFetch } from "./api.ts"
-import { apiErrorText, failureText, refusedField } from "../i18n.ts"
+import { failureMessage, refusedField } from "../i18n.ts"
 import { type LocalReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
@@ -36,6 +37,8 @@ export type ApiTokensResult<T> = { ok: true; data: T } | {
   status?: number
   /** The API's error code; absent when the answer carried none, as a proxy's does. */
   code?: string
+  /** The API's structured refusal, kept so the screen can re-translate on a language switch. */
+  refusal?: ErrorAnswer
 }
 
 /** What the store calls. Injected so tests need no network. */
@@ -63,9 +66,13 @@ async function call<T>(
   request: ReturnType<typeof apiFetch<T>>,
 ): Promise<ApiTokensResult<T>> {
   const result = await request
-  return result.ok
-    ? { ok: true, data: result.data }
-    : { ok: false, error: result.error.message, status: result.status, code: result.error.reason }
+  return result.ok ? { ok: true, data: result.data } : {
+    ok: false,
+    error: result.error.message,
+    status: result.status,
+    code: result.error.reason,
+    refusal: result.error,
+  }
 }
 
 /** The create form as it opens: the first group, read only, the default lifetime. */
@@ -92,7 +99,7 @@ export function createApiTokensStore(
   const tokens = signal<readonly ApiToken[] | null>(null)
   const values = signal<ApiTokenFormValues>(emptyApiTokenForm(""))
   const errors = signal<
-    { list: string | null; name: string | null; password: string | null; form: string | null }
+    { list: Message | null; name: Message | null; password: Message | null; form: Message | null }
   >({
     list: null,
     name: null,
@@ -142,7 +149,7 @@ export function createApiTokensStore(
       if (read !== reads) return
       // An unreachable server with no copy on the device lands here too, so the list says so
       // instead of loading for ever.
-      errors.value = { ...errors.value, list: failureText(cause, API_TOKENS_FAILURE) }
+      errors.value = { ...errors.value, list: failureMessage(cause, API_TOKENS_FAILURE) }
     }
   }
 
@@ -173,9 +180,9 @@ export function createApiTokensStore(
     async create(): Promise<void> {
       if (pending.value.create) return
       // Both fields are checked before anything shows, so an empty form names both at once.
-      const password = values.value.password === "" ? PASSWORD_MISSING : null
+      const password: Message | null = values.value.password === "" ? PASSWORD_MISSING : null
       let request: ApiTokenCreateRequest | null = null
-      let name: string | null = values.value.name.trim() === "" ? NAME_MISSING : null
+      let name: Message | null = values.value.name.trim() === "" ? NAME_MISSING : null
       if (name === null) {
         try {
           // The parser wants a password; a stand-in lets it judge the name of a form without one.
@@ -186,7 +193,7 @@ export function createApiTokensStore(
           if (!(error instanceof ApiTokenError)) throw error
           // The parser names the field that failed and why, by code: the screen's language says it.
           name = refusedField(error, "name") ??
-            apiErrorText({ message: error.message, reason: error.code, fields: error.fields })
+            { error: { message: error.message, reason: error.code, fields: error.fields } }
         }
       }
       if (request === null || password !== null) {
@@ -198,9 +205,14 @@ export function createApiTokensStore(
       const result = await dependencies.create(request)
       pending.value = { ...pending.value, create: false }
       if (!result.ok) {
+        const message: Message = result.refusal
+          ? { error: result.refusal }
+          : result.error
+          ? { text: result.error }
+          : CREATE_FAILURE
         errors.value = result.code === "PASSWORD_INVALID"
-          ? { ...errors.value, password: result.error || CREATE_FAILURE }
-          : { ...errors.value, form: result.error || CREATE_FAILURE }
+          ? { ...errors.value, password: message }
+          : { ...errors.value, form: message }
         return
       }
       values.value = { ...values.value, password: "" }
@@ -223,7 +235,12 @@ export function createApiTokensStore(
       await load()
       pending.value = { ...pending.value, revoke: false }
       if (!result.ok) {
-        errors.value = { ...errors.value, list: result.error || API_TOKENS_FAILURE }
+        const message: Message = result.refusal
+          ? { error: result.refusal }
+          : result.error
+          ? { text: result.error }
+          : API_TOKENS_FAILURE
+        errors.value = { ...errors.value, list: message }
       }
       return result.ok
     },

@@ -1186,6 +1186,7 @@ CREATE TABLE file_uploads (
     settled_at TIMESTAMPTZ(3),
     record_kind VARCHAR(40),
     record_id UUID,
+    cancelled_at TIMESTAMPTZ(3),
     CONSTRAINT file_uploads_staging_key_unique UNIQUE (staging_key),
     CONSTRAINT file_uploads_size_check CHECK (size_bytes >= 1),
     CONSTRAINT file_uploads_record_check CHECK ((record_kind IS NULL) = (record_id IS NULL))

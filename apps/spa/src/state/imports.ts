@@ -9,8 +9,8 @@ import {
   type ImportSummary,
 } from "@domain/imports"
 import { GUEST_REFUSAL_CODE } from "@domain/identity"
+import type { ErrorAnswer, Message } from "@ui/message.ts"
 import { apiFetch } from "./api.ts"
-import { appText } from "../i18n.ts"
 
 /** How long after a column change the check runs, so a run of changes costs one check. */
 export const IMPORT_CHECK_DELAY_MS = 400
@@ -23,6 +23,8 @@ export type ImportsResult<T> = { ok: true; data: T } | {
   error: string
   /** The API's error code, such as `ROLE_INSUFFICIENT`. */
   code?: string
+  /** The API's structured refusal, kept so the screen can re-translate on a language switch. */
+  refusal?: ErrorAnswer
 }
 
 /** What the person answered to a review, as a save sends it: both left out when empty. */
@@ -78,9 +80,13 @@ const one = (groupId: string, importId: string) =>
 async function call<T>(path: string, init: RequestInit): Promise<ImportsResult<T>> {
   try {
     const result = await apiFetch<T>(path, init)
-    return result.ok
-      ? { ok: true, data: result.data }
-      : { ok: false, status: result.status, error: result.error.message, code: result.error.reason }
+    return result.ok ? { ok: true, data: result.data } : {
+      ok: false,
+      status: result.status,
+      error: result.error.message,
+      code: result.error.reason,
+      refusal: result.error,
+    }
   } catch {
     return { ok: false, status: 0, error: `` }
   }
@@ -158,7 +164,7 @@ export function createImportsStore(
   const groupId = signal<string | null>(null)
   const recent = signal<readonly ImportSummary[] | null>(null)
   const uploading = signal<string | null>(null)
-  const uploadError = signal<string | null>(null)
+  const uploadError = signal<Message | null>(null)
   const current = signal<ImportSummary | null>(null)
   const gone = signal(false)
   const forbidden = signal(false)
@@ -168,7 +174,7 @@ export function createImportsStore(
   const committing = signal(false)
   const answering = signal(false)
   const undoing = signal(false)
-  const error = signal<string | null>(null)
+  const error = signal<Message | null>(null)
   /** The picker's upload options as the person set them; `null` for the kind's initial ones. */
   const options = signal<Record<string, string> | null>(null)
   /** The person's values for the review's choice fields, only those that differ from it. */
@@ -220,7 +226,11 @@ export function createImportsStore(
       forbidden.value = true
       return
     }
-    error.value = result.status === 0 || !result.error ? appText(`Import.failed`) : result.error
+    error.value = result.status === 0 || (!result.error && !result.refusal)
+      ? { key: `Import.failed` }
+      : result.refusal
+      ? { error: result.refusal }
+      : { text: result.error }
   }
 
   async function read(): Promise<void> {
@@ -332,8 +342,14 @@ export function createImportsStore(
       if (result.status !== 0) keys.upload = null
       if (result.code === GUEST_REFUSAL_CODE) return null
       if (result.status === 403 && result.code === `ROLE_INSUFFICIENT`) forbidden.value = true
-      else if (result.status === 0) uploadError.value = appText(`Import.uploadFailed`)
-      else uploadError.value = result.error
+      else if (result.status === 0) uploadError.value = { key: `Import.uploadFailed` }
+      else {
+        uploadError.value = result.refusal
+          ? { error: result.refusal }
+          : result.error
+          ? { text: result.error }
+          : { key: `Import.uploadFailed` }
+      }
       return null
     },
 
