@@ -15,7 +15,7 @@ import { sessionState } from "../state/session.ts"
 import { toasts } from "../state/toasts.ts"
 import { tagsStore } from "../state/tags.ts"
 import { selectionStore } from "../state/selection.ts"
-import { filesOn, OfflineStatus } from "../modules.ts"
+import { filesOn, OfflineStatus, watchNotesQueue } from "../modules.ts"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
 import { pageHeading } from "@spy4x/preact-system/route-announcer"
 import { isSpaPath } from "./spa-paths.ts"
@@ -50,7 +50,7 @@ function openDownload(url: string, type: string): void {
  * note in another of the person's groups names that group and offers "Switch to <group>", which
  * selects it through the group store's own command, and the note then opens. Any other note is
  * "not found", whether it does not exist or sits in a group the person is not in. Leaving with
- * unsaved text asks first.
+ * unsaved text, or with a file not uploaded yet, asks first.
  */
 export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
   const [, navigate] = useLocation()
@@ -71,6 +71,9 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
     addEventListener("online", flush)
     return () => removeEventListener("online", flush)
   }, [])
+  // Files of a note created offline wait for its create: each change to the queue sends them once
+  // it has left. Watching the layer itself covers one that starts after the page.
+  useEffect(() => watchNotesQueue(() => void attachmentsStore.flush()), [])
 
   const membership = groupId
     ? groupsStore.groups.value.find((group) => group.id === groupId)
@@ -257,7 +260,7 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
         navigate={navigate}
       />
       <UnsavedGuard
-        when={store.unsaved.value}
+        when={store.unsaved.value || (filesOn() && attachmentsStore.unsent.value)}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
         labels={{
