@@ -180,7 +180,7 @@ A new account's home page shows a first-steps checklist and offers a short tour
 stores.
 
 1. **The fact.** Add one `EXISTS (…)` to `readOnboarding` in `libs/server/auth/onboarding.ts`, and
-   its name to `OnboardingSteps` in `libs/domain/identity/+lib.ts`. Count only what the person did
+   its name to `OnboardingSteps` in `libs/domain/identity/user.ts`. Count only what the person did
    themselves, and give the read an index.
 2. **The step.** Add it to `onboardingSteps` in the card, with a link to the page that does it.
 3. **The tests.** Add a step to `tests/integration/onboarding.integration.test.ts` and its title to

@@ -259,6 +259,13 @@ function Editor(props: AdminBlogEditorScreenProps): JSX.Element {
   const saving = props.saveStatus === `saving`
   const root = useRef<HTMLDivElement>(null)
 
+  // A new post's first job is its title, so opening `/blog/new` puts focus straight in it.
+  const isNew = post === null
+  useEffect(() => {
+    if (!isNew || props.dialog !== null || firstBlogError(errors) !== null) return
+    root.current?.querySelector<HTMLElement>(`#${blogFieldId(`title`)}`)?.focus()
+  }, [isNew])
+
   // A message on a settings field opens the folded settings, then focus goes to the first field in
   // error, in the page's order, so the reader lands on what to fix.
   useEffect(() => {
@@ -520,7 +527,7 @@ function Editor(props: AdminBlogEditorScreenProps): JSX.Element {
                 error={message(`title`)}
               >
                 <Input
-                  class="text-lg font-semibold"
+                  class="h-14 text-lg font-semibold"
                   data-e2e="admin-blog-title-field"
                   maxLength={BLOG_TITLE_MAX_LENGTH}
                   autocomplete="off"

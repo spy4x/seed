@@ -536,5 +536,6 @@ is the example to copy, and `apps/mpa/post-figures.test.tsx` checks every file i
 
 The public demo's nightly wipe keeps `blog_posts`, `blog_slug_redirects` and the sharing tables
 ([demo.md](demo.md)); the demo seeds no posts and no channels.
-In development, `deno task db:seed` adds a published, a scheduled and a draft post by
-`admin@example.com`, and four sample channels (`libs/server/blog/sample-sharing.ts`).
+In development, `deno task db:seed` loads Seed's own posts, adds a draft and a scheduled post by
+`admin@example.com` (`libs/server/blog/sample-posts.ts`), and adds four sample channels
+(`libs/server/blog/sample-sharing.ts`).

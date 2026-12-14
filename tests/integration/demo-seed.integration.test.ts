@@ -18,7 +18,12 @@ import { seedDemo, SeedRefusedError } from "../../apps/worker/demo/seed.ts"
 import { BILLING_AUDIT_EVENTS } from "@domain/billing"
 import { AuthAuditEventType } from "@domain/identity"
 import { readLastBackup } from "@server/jobs/admin-system.ts"
+import { BLOG_PUBLISH_JOB } from "@domain/blog"
+import { PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
+import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
+import { NOTES_ON } from "@server/notes/setup.ts"
 import { SAMPLE_CATALOG_ITEMS, SAMPLE_CATALOG_SOURCES } from "@server/catalog/sample-catalog.ts"
+import { seedDatabase } from "../../infra/scripts/seed-data.ts"
 import {
   accountOf,
   canSignIn,
@@ -30,6 +35,7 @@ import {
   OPTIONS,
   PASSWORD,
   signUpVisitor,
+  SUBSCRIBERS,
   withSchema,
   workspaceOf,
 } from "./demo.ts"
@@ -300,5 +306,77 @@ Deno.test("the demo seed fails when sign-up refuses an account that does not exi
     await expect(seedDemo(new AppDbBase({ sql }), sql, refused)).rejects.toThrow(SeedRefusedError)
 
     expect((await count(sql)).users).toBe(0)
+  })
+})
+
+Deno.test("the development seed adds a draft and a scheduled post to the blog list, once, and the public demo seed adds neither (#1592)", async (t) => {
+  const seedOptions = { pepper: DEV_OPTIONS.pepper, password: PASSWORD }
+  await t.step(
+    "development seed shows a draft and a scheduled post and queues the publish job",
+    async () => {
+      await withSchema(async (sql) => {
+        await seedDatabase(sql, {
+          dev: true,
+          options: seedOptions,
+          subscribers: SUBSCRIBERS,
+          notes: NOTES_ON,
+          now: NOW,
+        })
+
+        const blog = new PostgresBlogRepository(sql)
+        const list = await blog.list({ status: null, query: `` })
+        expect(list.counts.draft).toBe(1)
+        expect(list.counts.scheduled).toBeGreaterThanOrEqual(1)
+        expect(list.counts.published).toBeGreaterThan(0)
+
+        const draft = list.posts.find((post) => post.status === `draft`)!
+        expect(draft.slug).toBe(`draft-pricing-notes`)
+        expect(draft.publishedAt).toBeNull()
+        expect(draft.publishAt).toBeNull()
+
+        const scheduled = list.posts.find((post) =>
+          post.status === `scheduled` && post.slug === `scheduled-jobs-explained`
+        )
+        expect(scheduled).toBeDefined()
+        expect(scheduled!.publishedAt).toBeNull()
+        expect(new Date(scheduled!.publishAt!).getTime()).toBeGreaterThan(NOW.getTime())
+
+        const jobs = await sql<{ id: string }[]>`
+          SELECT id FROM outbox_events
+          WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${scheduled!.id}
+            AND event_kind = ${BLOG_PUBLISH_JOB}
+        `
+        expect(jobs).toHaveLength(1)
+
+        // Seeding again adds no duplicate draft or scheduled post.
+        await seedDatabase(sql, {
+          dev: true,
+          options: seedOptions,
+          subscribers: SUBSCRIBERS,
+          notes: NOTES_ON,
+          now: NOW,
+        })
+        const again = await blog.list({ status: null, query: `` })
+        expect(again.counts).toEqual(list.counts)
+      })
+    },
+  )
+
+  await t.step("public demo seed adds neither the dev draft nor the scheduled post", async () => {
+    await withSchema(async (sql) => {
+      await seedDatabase(sql, {
+        dev: false,
+        options: seedOptions,
+        subscribers: SUBSCRIBERS,
+        notes: NOTES_ON,
+        now: NOW,
+      })
+
+      const blog = new PostgresBlogRepository(sql)
+      const list = await blog.list({ status: null, query: `` })
+      expect(list.counts.draft).toBe(0)
+      expect(list.posts.some((post) => post.slug === `scheduled-jobs-explained`)).toBe(false)
+      expect(list.counts.published).toBeGreaterThan(0)
+    })
   })
 })

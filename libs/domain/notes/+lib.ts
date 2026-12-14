@@ -455,15 +455,27 @@ export interface NoteMovePayload {
   idempotencyKey?: string
 }
 
+/** The target group's attachment caps for a move: `null` means no cap. */
+export interface NoteMoveAttachmentCaps {
+  maxFiles: number | null
+  maxBytes: number | null
+}
+
 /**
  * Moves notes from one group to another, all or none. A note keeps its id, text, authors and
  * dates; its version grows by one, so an edit made on the old version conflicts instead of
- * landing silently. Counts against the target group's `maxNotes`.
+ * landing silently. Counts against the target group's `maxNotes`, `maxAttachments` and
+ * `storageBytes`.
  */
 export class NoteMoveCommand implements Command<NoteMovePayload, { notes: Note[] }> {
   __resultType?: { notes: Note[] }
   /** The target group's cap on notes, set by the entitlement gate; see {@link NoteCreateCommand}. */
   allowance?: number | null
+  /**
+   * Every cap of the target group's plan (`maxNotes`, `maxAttachments`, `storageBytes`), set by
+   * the entitlement gate; `null` is no cap.
+   */
+  allowances?: Readonly<Record<string, number | null>>
   constructor(public data: NoteMovePayload) {}
 }
 
@@ -655,9 +667,15 @@ export interface NoteRepository {
    * Throws `GROUP_NOT_FOUND` or `ROLE_INSUFFICIENT` unless the actor is an editor or above in both
    * groups (checked on the locked membership rows), `NOTE_NOT_FOUND` when any note is not live in
    * the source group, and a `PlanError` when the target would pass `allowance` notes (`null` for
-   * no cap). Records one change on each group and one audit event in each.
+   * no cap) or `attachmentCaps` (`maxAttachments`, `storageBytes`). Records one change on each
+   * group and one audit event in each.
    */
-  move(input: NoteMoveInput, actorId: number, allowance: number | null): Promise<Note[]>
+  move(
+    input: NoteMoveInput,
+    actorId: number,
+    allowance: number | null,
+    attachmentCaps?: NoteMoveAttachmentCaps,
+  ): Promise<Note[]>
 }
 
 /** The actor's role in a group, or `null` when they are not an active member of an active group. */
