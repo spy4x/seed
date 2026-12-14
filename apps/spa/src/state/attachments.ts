@@ -158,8 +158,8 @@ const takesPlace = (row: AttachmentRow) => row.status !== `failed`
  * An upload is signed, PUT straight to the store with its progress, then confirmed, which checks
  * the stored bytes and the group's caps on the server. A file chosen on a note not created yet, or
  * while the page has no network, waits; {@link AttachmentsStore.flush} sends what waits once the
- * note exists, its create has left the notes queue and the network is back. The browser refuses a type, a size or a full note before
- * anything is sent, with the sentence the server would give.
+ * note exists, its create has left the notes queue and the network is back. The browser refuses a
+ * type, a size or a full note before anything is sent, with the sentence the server would give.
  *
  * It holds one note: an answer for a note the page has left is dropped.
  */
