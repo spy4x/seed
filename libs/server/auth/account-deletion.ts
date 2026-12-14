@@ -18,10 +18,13 @@
  *   at the person either goes with the auth user (keys, sessions, profile, settings, push devices,
  *   audit rows) or is emptied (authors of notes, who added a member, who acted in a group's audit
  *   log), so content in shared groups stays, by "Deleted user".
- * - **Lock order.** Every path that meets the delete for good takes its row locks in one order:
- *   the password key, then the deletion request, then the `users` row. The delete for good and a
- *   password reset take all three; a sign-in's restore takes the request, then the row. A new path
- *   that takes the key after the request or the row deadlocks against the delete.
+ * - **Lock order.** Every path that meets account deletion takes its row locks in one order:
+ *   the password key (`auth_keys`), then the deletion request (`account_deletions`), then the
+ *   `users` row, then `groups` (in id order). The delete for good and a password reset take the
+ *   first three; a sign-in's restore takes the request, then the `users` row; group writes
+ *   (`lockActorRole` — notes, attachments, tags, group edits) and membership changes take `users`
+ *   before `groups`, matching this order so concurrent writes and deletions wait instead of
+ *   deadlocking. A new path that takes these locks in a different order deadlocks against deletion.
  *
  * Reads no environment and imports no singleton: the API and the worker both use it.
  *
@@ -44,6 +47,7 @@ import { notifyOwnershipReceived } from "../groups/group-notifications.ts"
 import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository.ts"
 import { handOverBilling } from "../billing/handover.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { expireAccountDataExports } from "./data-export.ts"
 
 /** One waiting request, as {@link recordAccountDeletion} wrote it. */
 export interface AccountDeletionRequest {
@@ -123,7 +127,8 @@ export async function accountDeletionBlockers(
 }
 
 /**
- * Locks, until the transaction ends, the person's live `users` row and every group they own. The
+ * Locks, until the transaction ends, the person's live `users` row and then every group they own
+ * (`users` -> `groups` in id order, matching `lockActorRole` and group membership changes). The
  * group locks conflict with the one an invitation's acceptance takes, so nobody joins a group of
  * theirs between the check and the request. `false` when the user is gone or already deleted.
  */
@@ -200,9 +205,10 @@ export async function isAccountDeletionWaiting(
  * Nothing happens when the request is gone (the person signed in) or not due yet. When something
  * stops it again, the request is kept for the nightly run and the account stays soft-deleted.
  *
- * Locks the password key first, then the request, then the `users` row. A password change and a
- * password reset take the key before the user's row, and a reset or a sign-in removes the request
- * before the row, so each of them waits for this delete, or it for them, and Postgres never has
+ * Locks the password key first, then the request, then the `users` row, then owned `groups` in id
+ * order. A password change and a password reset take the key before the user's row, a reset or a
+ * sign-in removes the request before the row, and group writes (`lockActorRole`) take `users`
+ * before `groups`, so each of them waits for this delete, or it for them, and Postgres never has
  * to abort one of the two as a deadlock.
  */
 export async function hardDeleteAccount(
@@ -243,6 +249,7 @@ export async function hardDeleteAccount(
     await tx`DELETE FROM outbox_events WHERE actor_user_id = ${userId}`
     await handOverBinnedGroups(tx, userId)
     await tx`DELETE FROM groups WHERE owner_user_id = ${userId}`
+    await expireAccountDataExports(tx, userId)
     await tx`DELETE FROM auth_users WHERE id = ${userId}`
     return HardDeleteOutcome.Deleted
   })

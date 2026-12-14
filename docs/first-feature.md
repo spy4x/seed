@@ -71,7 +71,10 @@ deno test --no-prompt --allow-read=. tests/migration-names.test.ts
    `apps/api/features/notes/`.
 2. Copy `apps/api/routes/notes.ts`, keeping only its list (`GET /`) route. Every write goes through
    the operations.
-3. Mount the route in `apps/api/index.ts`, before `/groups`.
+3. Export a `FeatureRoute` from `apps/api/features/projects/routes.ts` (copy
+   `apps/api/features/tags/routes.ts`, or `apps/api/features/notes/routes.ts` when it pages with a
+   cursor) and add it to `FEATURE_ROUTES` in `apps/api/features/feature-routes.ts`.
+   `apps/api/index.ts` mounts that list before `/groups`, so you do not edit `apps/api/index.ts`.
 4. Spread your operations into `operations` in `apps/api/services/realtimeHub.ts`.
 5. Map your domain error in `toRequestError` (`apps/api/services/realtime.ts`).
 

@@ -371,6 +371,8 @@ export interface AttachmentRepository {
    * and `ATTACHMENT_NOT_FOUND`. Returns the stored key.
    */
   remove(groupId: string, id: string, actorId: number, requestId?: string): Promise<string>
+  /** Queues an object for the worker to delete when the store did not answer. */
+  queueDeletion(objectKey: string): Promise<void>
   /** Forgets a queued deletion once its object is gone. */
   forgetDeletion(objectKey: string): Promise<void>
 }
