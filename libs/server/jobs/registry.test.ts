@@ -40,7 +40,7 @@ import {
   SUBSCRIBER_SEND_ISSUE_JOB,
   SUBSCRIBER_WELCOME_MAIL_JOB,
 } from "./subscriber-mail.ts"
-import { defineJob, describeRepeat, jobLabel, JOBS } from "./registry.ts"
+import { defineJob, describeRepeat, type JobDeps, jobLabel, JOBS } from "./registry.ts"
 import { createOutboxProcessor, repeatSchedules } from "./wiring.ts"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "../notes/setup.ts"
 
@@ -191,5 +191,22 @@ describe(`createOutboxProcessor`, () => {
     createOutboxProcessor(sql, mail, null, null, 0, true, null, [job])
     createOutboxProcessor(sql, mail, null, null, 0, true, null, [job], ...off)
     expect(seen).toEqual([NOTES_ON, NOTES_OFF])
+  })
+
+  it(`hands every job the telegram client it was given, and null when left out`, () => {
+    const seen: JobDeps[`telegram`][] = []
+    const job = defineJob({
+      kind: `reports.daily`,
+      label: `Daily report`,
+      handler: ({ telegram }) => (seen.push(telegram), async () => {}),
+    })
+    const sql = (() => {}) as unknown as postgres.Sql
+    const mail = { store: {} as never, sender: null, brand: { webAppUrl: `` }, log: () => {} }
+    const client = {
+      sendMessage: () => Promise.resolve({ ok: true as const, value: {} }),
+    } as unknown as NonNullable<JobDeps[`telegram`]>
+    createOutboxProcessor(sql, mail, null, null, 0, true, null, [job])
+    createOutboxProcessor(sql, mail, null, null, 0, true, null, [job], null, client)
+    expect(seen).toEqual([null, client])
   })
 })

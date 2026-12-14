@@ -276,17 +276,26 @@ function SubscribersTab(props: AdminNewsletterScreenProps): JSX.Element {
   const heading = useRef<HTMLDivElement>(null)
   const t = useAdminText()
 
-  // After a page change or an action the list is new: the reader starts again at the list. The
-  // first page that arrives is no change, so focus stays where it was.
+  // When the person turns the page or finishes a row action, the reader starts again at the list
+  // once it arrives. A search, filter or clear also lands on page 1, but focus stays in the bar.
   const page = list?.page
-  const seen = useRef<{ page?: number; done: number }>({ done })
+  const turned = useRef<number | null>(null)
+  const seenDone = useRef(done)
+  const turn = (next: number) => {
+    turned.current = next
+    onPage(next)
+  }
+  const search = (next: AdminSubscriberFilter, replace?: boolean) => {
+    turned.current = null
+    onSearch(next, replace)
+  }
   useEffect(() => {
     if (page === undefined) return
-    const before = seen.current
-    if ((before.page !== undefined && before.page !== page) || before.done !== done) {
-      heading.current?.focus()
-    }
-    seen.current = { page, done }
+    const turnedPage = page === turned.current
+    const acted = done !== seenDone.current
+    if (turnedPage) turned.current = null
+    seenDone.current = done
+    if (turnedPage || acted) heading.current?.focus()
   }, [page, done])
 
   const filtered = filter.query !== "" || filter.status !== "any" || filter.language !== "any"
@@ -301,7 +310,7 @@ function SubscribersTab(props: AdminNewsletterScreenProps): JSX.Element {
             value: filter.query,
             label: t.t(`AdminNewsletter.address`),
             delay: ADMIN_SEARCH_DELAY,
-            onChange: (query) => onSearch({ ...filter, query: query.trim(), page: 1 }, true),
+            onChange: (query) => search({ ...filter, query: query.trim(), page: 1 }, true),
           }}
           filters={[
             {
@@ -311,7 +320,7 @@ function SubscribersTab(props: AdminNewsletterScreenProps): JSX.Element {
               options: STATUS_CHIPS.map((chip) => ({ value: chip.value, label: t.t(chip.key) })),
               value: filter.status === "any" ? null : filter.status,
               onChange: (value) =>
-                onSearch({
+                search({
                   ...filter,
                   status: (value ?? "any") as AdminSubscriberStatusFilter,
                   page: 1,
@@ -327,10 +336,10 @@ function SubscribersTab(props: AdminNewsletterScreenProps): JSX.Element {
               })),
               value: filter.language === "any" ? null : filter.language,
               onChange: (value) =>
-                onSearch({ ...filter, language: (value ?? "any") as Language | "any", page: 1 }),
+                search({ ...filter, language: (value ?? "any") as Language | "any", page: 1 }),
             },
           ]}
-          onClear={() => onSearch({ ...filter, status: "any", language: "any", page: 1 })}
+          onClear={() => search({ ...filter, status: "any", language: "any", page: 1 })}
           clearLabel={t.t(`AdminNewsletter.clear`)}
           count={list
             ? (
@@ -390,7 +399,7 @@ function SubscribersTab(props: AdminNewsletterScreenProps): JSX.Element {
                 page: list.page,
                 pageSize: list.pageSize,
                 total: list.total,
-                onChange: onPage,
+                onChange: turn,
                 label: t.t(`AdminNewsletter.pages`),
               }}
             />

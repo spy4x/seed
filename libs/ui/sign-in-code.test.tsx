@@ -24,6 +24,7 @@ const own = {
   document: globalThis.document,
   FormData: globalThis.FormData,
   getComputedStyle: globalThis.getComputedStyle,
+  location: globalThis.location,
 }
 
 beforeAll(() => {
@@ -31,6 +32,7 @@ beforeAll(() => {
     document: window.document,
     FormData: window.FormData,
     getComputedStyle: window.getComputedStyle.bind(window),
+    location: window.location,
   })
 })
 
@@ -185,11 +187,37 @@ describe("SignInCodeScreen's address form in the browser", () => {
 
   it("tells the app when Back to sign in is pressed, so it can hand the address over", async () => {
     const back = spy<[]>()
-    await mount(<SignInCodeScreen {...codeDefaults} onBackToSignIn={back.fn} navigate={() => {}} />)
+    const went = spy<[string]>()
+    await mount(<SignInCodeScreen {...codeDefaults} onBackToSignIn={back.fn} navigate={went.fn} />)
 
     await press("[data-e2e=sign-in-code-back]")
 
     expect(back.calls).toHaveLength(1)
+    expect(went.calls).toEqual([["/sign-in"]])
+  })
+
+  it("does not hand the address over when Back to sign in is opened in another tab (#1606)", async () => {
+    const back = spy<[]>()
+    const went = spy<[string]>()
+    await mount(<SignInCodeScreen {...codeDefaults} onBackToSignIn={back.fn} navigate={went.fn} />)
+    const link = find("[data-e2e=sign-in-code-back]")
+
+    for (
+      const mod of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]
+    ) {
+      await act(() => {
+        link.dispatchEvent(
+          new window.MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            ...mod,
+          }) as unknown as Event,
+        )
+      })
+    }
+
+    expect(back.calls).toHaveLength(0)
+    expect(went.calls).toEqual([])
   })
 })
 

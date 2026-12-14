@@ -511,6 +511,23 @@ describe(`one customer in the admin app`, () => {
     expect(find(`[data-e2e=admin-billing-stripe]`).getAttribute(`target`)).toBe(`_blank`)
   })
 
+  it(`draws the summary with FactList`, async () => {
+    await mount(<AdminBillingCustomerScreen {...customerProps([])} />)
+    const list = find(`[data-e2e=admin-billing-summary] [data-e2e=fact-list]`)
+    expect(list.tagName).toBe(`DL`)
+    const terms = [...list.querySelectorAll(`dt`)].map((term) => term.textContent?.trim())
+    expect(terms).toEqual([
+      `Status`,
+      `Plan`,
+      `Billing period`,
+      `Per month`,
+      `Last payment`,
+      `Customer since`,
+      `Owner's email`,
+      `Group`,
+    ])
+  })
+
   it(`names a yearly subscription's period, its twelfth and what the year bills`, async () => {
     const yearly = detail({ customer: customer({ period: BillingPeriod.Yearly }) })
     await mount(

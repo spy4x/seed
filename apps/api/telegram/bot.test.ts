@@ -34,7 +34,7 @@ function memoryLinks(linked = false, label = ADA) {
     account: (telegramUserId) =>
       Promise.resolve(
         telegramUserId === owner
-          ? { userId: USER_ID, firstName: `Ada`, mfa: UserMFAStatus.NOT_CONFIGURED }
+          ? { userId: USER_ID, firstName: label.firstName, mfa: UserMFAStatus.NOT_CONFIGURED }
           : null,
       ),
     prepare: (code, telegramUserId) => {
@@ -86,8 +86,8 @@ function bot(
     button,
     handle: (text: string, chat?: string, language?: string) =>
       seed.handleUpdate(textUpdate(text, { chat, language })),
-    press: (data: string, from?: number, language?: string) =>
-      seed.handleUpdate(callbackUpdate(data, { from, language })),
+    press: (data: string, options?: Parameters<typeof callbackUpdate>[1]) =>
+      seed.handleUpdate(callbackUpdate(data, options)),
   }
 }
 
@@ -191,6 +191,29 @@ describe(`Seed's Telegram bot`, () => {
     expect(sent()[0]).toContain(`افتح ${iso(`https://app.example.com/profile/notifications`)}،`)
   })
 
+  it(`greets a linked person on /start with their isolated name, and without one when blank`, async () => {
+    const named = bot({ links: memoryLinks(true) })
+    await named.handle(`/start`)
+    await named.handle(`/start`, undefined, `ar`)
+
+    expect(named.sent()).toEqual([
+      `Hi ${iso(`Ada`)}! Your account is linked. Send /help to see what I can do.`,
+      `مرحبًا ${iso(`Ada`)}! حسابك مرتبط. أرسل /help لترى ما يمكنني فعله.`,
+    ])
+
+    const nameless = bot({ links: memoryLinks(true, { firstName: ``, maskedAddress: null }) })
+    await nameless.handle(`/start`)
+    expect(nameless.sent()).toEqual([
+      `Hi! Your account is linked. Send /help to see what I can do.`,
+    ])
+
+    const unlinked = bot()
+    await unlinked.handle(`/start`)
+    expect(unlinked.sent()).toEqual([
+      BOT_TEXT.howToLink(`https://app.example.com/profile/notifications`),
+    ])
+  })
+
   it(`answers a used Link button as a stale button, not as a mistyped code, and links nothing more`, async () => {
     const links = memoryLinks()
     const { handle, press, button, sent } = bot({ links })
@@ -244,10 +267,31 @@ describe(`Seed's Telegram bot`, () => {
     const { handle, press, button, sent } = bot({ links })
     await handle(`/link ${CODE}`)
 
-    await press(button(), TELEGRAM_USER_ID + 1)
+    await press(button(), { from: TELEGRAM_USER_ID + 1 })
 
     expect(links.linked()).toBe(false)
     expect(sent().at(-1)).toBe(BOT_TEXT.stale)
+  })
+
+  it(`ignores a Link button press from a group chat, leaving the button live for a private chat`, async () => {
+    const links = memoryLinks()
+    const { handle, press, button, sent, calls } = bot({ links })
+    await handle(`/link ${CODE}`)
+    const data = button()
+    const before = calls.length
+
+    await press(data, { chat: `group` })
+
+    expect(links.linked()).toBe(false)
+    expect(
+      calls.slice(before).filter(({ method }) =>
+        method === `sendMessage` || method === `editMessageReplyMarkup`
+      ),
+    ).toEqual([])
+
+    await press(data)
+    expect(links.linked()).toBe(true)
+    expect(sent().at(-1)).toBe(BOT_TEXT.linked)
   })
 
   it(`refuses a code used once already, and offers no Link button for it`, async () => {
