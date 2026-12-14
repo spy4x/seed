@@ -26,7 +26,7 @@ const round = (load: number) => Math.round(load * 100) / 100
 
 /**
  * Waits until the host's 1-minute load is below its thread count, so the full Lighthouse run
- * measures the website, not the other jobs on the host (#1702): lab performance falls on a busy
+ * measures the website, not the other jobs on the host: lab performance falls on a busy
  * CPU. Never throws: at the deadline it returns `quiet: false` and the run measures anyway, so a
  * real regression still fails the budget. Logs one line when it starts and one when it ends, each
  * naming the load and the thread count, so a red run's log says whether the host was busy.
