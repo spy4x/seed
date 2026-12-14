@@ -1881,7 +1881,7 @@ describe("the public website", () => {
       "/for-founders": "2026-12-02T00:00:00.000Z",
       "/saas-launch-checklist": "2026-11-06T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",
-      "/privacy": "2026-11-06T00:00:00.000Z",
+      "/privacy": "2026-12-15T00:00:00.000Z",
       "/terms": "2026-10-21T00:00:00.000Z",
     })
   })
@@ -2082,6 +2082,15 @@ describe("the public website", () => {
     expect(html).toContain("It sets no cookies")
     expect(html).toContain("If your browser sends Do Not Track, nothing is counted.")
     expect(html).not.toContain("There are no advertising cookies, no analytics")
+  })
+
+  it("says on the privacy page that site searches are counted with nothing that identifies the visitor", async () => {
+    const { html } = await page("/privacy", withAnalytics)
+
+    expect(html).toContain(
+      "It counts the searches made on this website too: the words searched for and how many " +
+        "results they found, with nothing that identifies you.",
+    )
   })
 
   it("says on the privacy page that no visits are counted while analytics is off", async () => {
