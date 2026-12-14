@@ -65,7 +65,7 @@ if (import.meta.main) {
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     now: () => Date.now(),
     log: (line) => console.log(line),
-    deadlineMs: 15 * 60_000,
+    deadlineMs: 8 * 60_000,
     pollMs: 15_000,
   })
 }
