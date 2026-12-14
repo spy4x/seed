@@ -30,6 +30,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
   rehearse it.
 - [Sign in with Google and GitHub](sign-in-providers.md): registering the providers and what a
   person gets.
+- [Bot check](bot-check.md): Cloudflare Turnstile on the forms that mail a typed address, off
+  until its two keys are set.
 - [Guest accounts](guests.md): "Try it now" without signing up, keeping the account, the limits
   and the clean-up.
 - [Set up billing](billing.md): paid plans through Stripe, test mode first, then live.

@@ -39,6 +39,7 @@ over plain HTTP, so development is not affected.
 | `base-uri`        | `'self'`                                                                                        | An injected `<base>` cannot move the app's relative addresses to another site.                                           |
 | `form-action`     | `'self'`                                                                                        | A form posts to the app only.                                                                                            |
 | `frame-ancestors` | `'none'`                                                                                        | No framing.                                                                                                              |
+| `script-src`, `frame-src` | also `https://challenges.cloudflare.com` when `SPA_TURNSTILE_SITE_KEY` is set | Cloudflare's bot-check script and widget ([Bot check](bot-check.md)). |
 
 There is no `'unsafe-inline'` and no `'unsafe-eval'`. The service worker and the web manifest need
 no directive of their own: `worker-src` falls back to `script-src`, and `manifest-src` to
@@ -66,7 +67,8 @@ nginx serves the SPA, so the library's middleware cannot run there. Two files ca
 - **At container start:** `apps/spa/csp-connect.sh` sets the error tracker's origin from
   `SPA_ERROR_REPORT_DSN`, the only part of the policy that differs between environments. It accepts
   an `http` or `https` address of letters, digits and `.:/@_-` only. Anything else stops the
-  container, naming the variable but not its value.
+  container, naming the variable but not its value. The same script allows Cloudflare's origin in
+  `script-src` and `frame-src` when `SPA_TURNSTILE_SITE_KEY` is set ([Bot check](bot-check.md)).
 
 nginx drops every inherited `add_header` in a block that has one of its own. So a new `location`
 with an `add_header` must include the header file again; `e2e/spa/security-headers.spa.ts` checks
@@ -100,6 +102,7 @@ so a refusal, a 404 and a 500 carry them too. A WebSocket upgrade passes through
 | `img-src`                                               | `'self'`, `data:`     | Always.                                                  |
 | `img-src`                                               | also `https:`         | On a blog post's page, `/blog/<slug>` in any language.   |
 | `script-src`, `connect-src`                             | also the Umami origin | With `MPA_UMAMI_ORIGIN` set ([Analytics](analytics.md)). |
+| `script-src`, `frame-src` | also `https://challenges.cloudflare.com` | With `TURNSTILE_SITE_KEY` set ([Bot check](bot-check.md)). |
 | `form-action`                                           | `'self'`              | Always.                                                  |
 | `form-action`                                           | also the SPA's origin | When `MPA_DOMAIN` differs from `DOMAIN`.                 |
 | `form-action` | also the demo's origin | When `DEMO_ORIGIN` is set ([demo](demo.md#a-demo-on-its-own-host)). |
