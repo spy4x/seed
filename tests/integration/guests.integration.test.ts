@@ -87,6 +87,7 @@ const openLimits: AuthRateLimits = {
   strictByUser: passThrough,
   otpByUser: passThrough,
   guestStart: allowed,
+  guestSwitchTarget: allowed,
   normal: passThrough,
   thumbnail: passThrough,
   resetCode: allowed,
