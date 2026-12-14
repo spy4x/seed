@@ -6,6 +6,7 @@ import { AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
 import { FORM_ACTIONS, SCREEN_PATHS } from "./progressive.tsx"
 import { ForgotPasswordScreen, ResetPasswordScreen } from "./password-reset-screen.tsx"
 import { subscribeSchema, subscriptionConfirmSchema, unsubscribeSchema } from "@domain/subscribers"
+import { BOT_CHECK_FIELD } from "@domain/identity"
 import { SubscribeForm, SubscriptionConfirmScreen, UnsubscribeScreen } from "./subscribe-screen.tsx"
 
 /** One `<form>` in rendered HTML: its attributes and the names of the fields it submits. */
@@ -152,9 +153,9 @@ describe("SubscribeForm without JavaScript", () => {
   it("posts the address and the list to the subscribe route", () => {
     const node = <SubscribeForm {...props} sent={false} />
     const surface = noScriptSurface(node)
-    expect(surface.forms).toEqual([
-      { action: FORM_ACTIONS.subscribe, method: "post", fields: schemaKeys(subscribeSchema) },
-    ])
+    // The bot-check token is the one field the page does not render: Cloudflare's script adds it.
+    const fields = schemaKeys(subscribeSchema).filter((key) => key !== BOT_CHECK_FIELD)
+    expect(surface.forms).toEqual([{ action: FORM_ACTIONS.subscribe, method: "post", fields }])
     expect(surface.scriptOnlyButtons).toEqual([])
     expect(renderToString(node)).toContain(`name="list" value="news"`)
   })

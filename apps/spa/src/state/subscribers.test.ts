@@ -1,5 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { BOT_CHECK_FIELD } from "@domain/identity"
+import { startPassedBotCheck } from "./bot-check-testing.ts"
 import { createSubscribersApi, type SubscribersFetch } from "./subscribers.ts"
 
 /** A fake API that answers every call with `answer` and records each request. */
@@ -19,6 +21,20 @@ function harness(answer: () => Response | Promise<Response>) {
 }
 
 describe("subscribers api", () => {
+  it("sends the bot check's token with a subscription, once", async () => {
+    const stop = await startPassedBotCheck("token-1")
+    try {
+      const { api, calls } = harness(() => Response.json({ success: true }))
+
+      await api.subscribe("ann@example.com", "news", "")
+      await api.subscribe("ann@example.com", "news", "")
+
+      expect(calls.map((call) => JSON.parse(call.body!)[BOT_CHECK_FIELD])).toEqual(["token-1", ""])
+    } finally {
+      stop()
+    }
+  })
+
   it("reads a refused confirm link's state from the reason of its 400", async () => {
     const { api } = harness(() =>
       Response.json(

@@ -10,6 +10,8 @@ import { honeypotField } from "@spy4x/preact-ui/honeypot"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { AuthCard } from "./auth-screen.tsx"
 import { honeypotOf } from "./honeypot.tsx"
+import { BotCheck } from "./bot-check.tsx"
+import { BOT_CHECK_ACTIONS } from "@domain/identity"
 import { FORM_ACTIONS, type Navigate, SCREEN_PATHS, ScreenForm } from "./progressive.tsx"
 import { useSiteText } from "./site-text.ts"
 
@@ -119,7 +121,8 @@ export function SubscribeForm(
   { email, onEmailChange, list, sent, error, pending, onSubmit, localize = samePath, language }:
     SubscribeFormProps,
 ): JSX.Element {
-  const { t } = useSiteText()
+  const text = useSiteText()
+  const { t } = text
   const field = useFocusOnError<HTMLInputElement>(error)
   const status = useFocusOnChange<HTMLParagraphElement>(sent ? "sent" : "form")
   if (sent) {
@@ -160,6 +163,7 @@ export function SubscribeForm(
               required
             />
           </Field>
+          <BotCheck action={BOT_CHECK_ACTIONS.subscribe} text={text} />
           <Button
             type="submit"
             data-e2e="subscribe-submit"

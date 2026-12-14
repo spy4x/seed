@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
-import { PASSWORD_RESET_CODE_MINUTES } from "@domain/identity"
+import { BOT_CHECK_ACTIONS, PASSWORD_RESET_CODE_MINUTES } from "@domain/identity"
 import {
   ForgotPasswordScreen,
   PASSWORD_RESET_FAILURES,
@@ -158,6 +158,7 @@ export function ForgotPasswordView() {
         onResend={() => void resend()}
         onDifferentAddress={differentAddress}
         after={<RememberedIt navigate={navigate} />}
+        action={BOT_CHECK_ACTIONS.passwordReset}
       />
     )
   }

@@ -2333,6 +2333,10 @@ export default {
   "AuthScreen.passkey": "Войти по ключу доступа",
   "AuthScreen.continueWith": "Продолжить через {provider}",
   "Honeypot.label": "Оставьте это поле пустым",
+  "BotCheck.label": "Проверка, что вы человек",
+  "BotCheck.failed":
+    "Проверка, что вы человек, не сработала. Обновите страницу и попробуйте ещё раз.",
+  "BotCheck.expired": "Срок проверки истёк. Дождитесь, пока она пройдёт снова, и отправьте форму.",
   "ConfirmSignUpScreen.failed": "Не удалось создать аккаунт",
   "ConfirmSignUpScreen.title": "Создать новый аккаунт?",
   "ConfirmSignUpScreen.goneTitle": "Нечего подтверждать",

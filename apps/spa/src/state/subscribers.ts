@@ -2,6 +2,7 @@ import type { SubscriptionConfirmState, UnsubscribeState } from "@domain/subscri
 import { readApiError } from "@domain/errors"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { apiErrorText, languages } from "../i18n.ts"
+import { spendBotCheck } from "./bot-check.ts"
 
 /** The `fetch` these calls use; tests pass a fake. */
 export type SubscribersFetch = (url: string, init?: RequestInit) => Promise<Response>
@@ -64,6 +65,7 @@ export function createSubscribersApi(fetcher: SubscribersFetch = (url, init) => 
             list,
             language: languages.translator.peek().language,
             [HONEYPOT_FIELD_NAME]: honeypot,
+            ...spendBotCheck(),
           }),
         })
         if (response.ok) return { ok: true }

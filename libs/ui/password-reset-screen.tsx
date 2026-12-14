@@ -8,9 +8,10 @@ import { useFocusOnError } from "@spy4x/preact-ui/use-focus-on-error"
 import { Link } from "@spy4x/preact-ui/link"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
-import { PASSWORD_RESET_CODE_MINUTES } from "@domain/identity"
+import { BOT_CHECK_ACTIONS, PASSWORD_RESET_CODE_MINUTES } from "@domain/identity"
 import { AuthCard } from "./auth-screen.tsx"
 import { HoneypotField, honeypotOf } from "./honeypot.tsx"
+import { BotCheck } from "./bot-check.tsx"
 import { useAppText } from "./i18n.ts"
 import { type Navigate, SCREEN_PATHS, ScreenForm } from "./progressive.tsx"
 
@@ -98,6 +99,7 @@ export function ForgotPasswordScreen(
               required
             />
           </Field>
+          <BotCheck action={BOT_CHECK_ACTIONS.passwordReset} />
           <Button
             type="submit"
             data-e2e="forgot-password-submit"

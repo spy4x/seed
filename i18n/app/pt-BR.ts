@@ -2229,6 +2229,11 @@ export default {
   "AuthScreen.passkey": "Entrar com chave de acesso",
   "AuthScreen.continueWith": "Continuar com {provider}",
   "Honeypot.label": "Deixe este campo em branco",
+  "BotCheck.label": "Verificação de que você é uma pessoa",
+  "BotCheck.failed":
+    "A verificação de que você é uma pessoa não funcionou. Recarregue a página e tente de novo.",
+  "BotCheck.expired":
+    "A verificação expirou. Espere ela terminar de novo e depois envie o formulário.",
   "ConfirmSignUpScreen.failed": "Não foi possível criar sua conta",
   "ConfirmSignUpScreen.title": "Criar uma conta nova?",
   "ConfirmSignUpScreen.goneTitle": "Nada para confirmar",

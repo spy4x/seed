@@ -5,11 +5,17 @@ import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { Link } from "@spy4x/preact-ui/link"
 import { Notice } from "@spy4x/preact-ui/notice"
-import { OAUTH_PROVIDER_NAMES, type OAuthProviderId, type SignInMethod } from "@domain/identity"
+import {
+  BOT_CHECK_ACTIONS,
+  OAUTH_PROVIDER_NAMES,
+  type OAuthProviderId,
+  type SignInMethod,
+} from "@domain/identity"
 import { isInvitationPath, type Navigate, SCREEN_PATHS, withNext } from "./progressive.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAppText } from "./i18n.ts"
 import { useHoneypot } from "./honeypot.tsx"
+import { BotCheck } from "./bot-check.tsx"
 import { NoAccountYet, TryItNow, type TryLegalLinks, WordDivider } from "./guest-screens.tsx"
 
 /** The public demo's one line on sign-in and sign-up (docs/demo.md), by its key in `app`. */
@@ -471,6 +477,14 @@ export function AuthScreen(
         // Beside the form, not in its footer: the footer's box would add a gap under the submit.
         // Sign-up and "Email me a code" send its value; a sign-in by password ignores it.
         screen !== "one-time-code" && honeypot.field
+      }
+      {
+        // Sign-up mails its address; on sign-in only "Email me a code" does, so only it needs one.
+        (screen === "sign-up" || (screen === "sign-in" && onEmailLink !== undefined)) && (
+          <BotCheck
+            action={screen === "sign-up" ? BOT_CHECK_ACTIONS.signUp : BOT_CHECK_ACTIONS.signInCode}
+          />
+        )
       }
       {screen !== "one-time-code" && (providers.length > 0 || passkeyButton || linkButton) && (
         <ul

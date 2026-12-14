@@ -9,10 +9,16 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { useFocusOnError } from "@spy4x/preact-ui/use-focus-on-error"
 import { MailedCodeStep } from "@spy4x/preact-system/mailed-code-step"
-import { MAILED_CODE_PATTERN, SIGN_IN_CODE_MINUTES } from "@domain/identity"
+import {
+  BOT_CHECK_ACTIONS,
+  type BotCheckAction,
+  MAILED_CODE_PATTERN,
+  SIGN_IN_CODE_MINUTES,
+} from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { AuthCard } from "./auth-screen.tsx"
 import { HoneypotField, honeypotOf } from "./honeypot.tsx"
+import { BotCheck } from "./bot-check.tsx"
 import { useAppText } from "./i18n.ts"
 import { type Navigate, SCREEN_PATHS, ScreenForm, withNext } from "./progressive.tsx"
 
@@ -127,15 +133,17 @@ export function CodeStep(
 
 /**
  * "This code no longer works": it expired, was used or took too many tries. Its one primary action
- * sends a new code to the same address; a different address is the way back.
+ * sends a new code to the same address; a different address is the way back. That new request
+ * passes the bot check of `action`'s form again, since the first one's token is spent.
  */
 export function DeadCode(
-  { minutes, resending, onResend, onDifferentAddress, after }: {
+  { minutes, resending, onResend, onDifferentAddress, after, action }: {
     minutes: number
     resending: boolean
     onResend: () => void
     onDifferentAddress: () => void
     after?: ComponentChildren
+    action?: BotCheckAction
   },
 ): JSX.Element {
   const primary = useRef<HTMLDivElement>(null)
@@ -164,7 +172,8 @@ export function DeadCode(
         </span>
       }
     >
-      <div ref={primary}>
+      <div ref={primary} class="flex flex-col gap-4">
+        {action && <BotCheck action={action} />}
         <Button
           type="button"
           class="w-full"
@@ -301,6 +310,7 @@ export function SignInCodeScreen(props: SignInCodeScreenProps): JSX.Element {
         onResend={props.onResend}
         onDifferentAddress={props.onDifferentAddress}
         after={back("sign-in-code-dead-back")}
+        action={BOT_CHECK_ACTIONS.signInCode}
       />
     )
   }
@@ -334,6 +344,7 @@ export function SignInCodeScreen(props: SignInCodeScreenProps): JSX.Element {
         <ScreenForm pending={pending} onSubmit={(data) => onSubmit(honeypotOf(data))}>
           <div ref={confirm} class="flex flex-col gap-4">
             <HoneypotField />
+            <BotCheck action={BOT_CHECK_ACTIONS.signInCode} />
             <Button
               type="submit"
               data-e2e="sign-in-code-submit"
@@ -384,6 +395,7 @@ export function SignInCodeScreen(props: SignInCodeScreenProps): JSX.Element {
           {guest && (
             <p class="text-sm" data-e2e="sign-in-code-guest">{t.t(`SignInCodeScreen.guest`)}</p>
           )}
+          <BotCheck action={BOT_CHECK_ACTIONS.signInCode} />
           <Button
             type="submit"
             data-e2e="sign-in-code-submit"

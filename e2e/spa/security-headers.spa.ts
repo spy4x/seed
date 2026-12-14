@@ -34,8 +34,11 @@ function expectSecurityHeaders(response: APIResponse) {
   expect(policy).not.toContain("font-src")
   // The origin of the container's SPA_ERROR_REPORT_DSN, and nothing else beyond the app itself.
   expect(directives).toContain(`connect-src 'self' ${TRACKER}`)
-  // The app's own files and the two inline blocks of the built page, each by its hash.
-  expect(policy).toMatch(/(^|; )script-src 'self' 'sha256-[A-Za-z0-9+/]{43}='(;|$)/)
+  // The app's own files and the two inline blocks of the built page, each by its hash. The bot
+  // check is off here, so its nginx variable adds only a blank and no Cloudflare origin
+  // (docs/bot-check.md).
+  expect(policy).toMatch(/(^|; )script-src 'self' 'sha256-[A-Za-z0-9+/]{43}=' ?(;|$)/)
+  expect(policy).not.toContain("challenges.cloudflare.com")
   expect(policy).toMatch(
     /(^|; )style-src 'self' 'sha256-[A-Za-z0-9+/]{43}='(;|$)/,
   )

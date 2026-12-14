@@ -16,6 +16,7 @@ import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import type { ErrorAnswer } from "@ui/message.ts"
 import { languages } from "../i18n.ts"
 import { apiFetch } from "./api.ts"
+import { spendBotCheck } from "./bot-check.ts"
 import {
   forgetOwedSignOut,
   type OwedSignOutOutcome,
@@ -277,6 +278,7 @@ export async function signUp(
         password,
         language: languages.translator.peek().language,
         [HONEYPOT_FIELD_NAME]: honeypot,
+        ...spendBotCheck(),
         ...invitationField(invitation),
       }),
     })
