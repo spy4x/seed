@@ -475,6 +475,7 @@ export default {
   "AdminBlog.noMatchHint": "Попробуйте другой заголовок или сбросьте фильтры.",
   "AdminBlog.clear": "Сбросить фильтры",
   "AdminBlog.goesLive": "Выйдет {date}",
+  "AdminBlog.unpublished": "Снят с публикации",
   "AdminBlog.notYet": "Ещё нет",
   "AdminBlog.colTitle": "Заголовок",
   "AdminBlog.colTopic": "Тема",

@@ -310,7 +310,10 @@ interface PostRow {
 /** U+00A0, written as its code: the character itself looks like a plain space in the source. */
 const NO_BREAK_SPACE = String.fromCharCode(0xa0)
 
-/** "Goes live" with the time for a scheduled post, the first publish date otherwise. */
+/**
+ * "Goes live" with the time for a scheduled post, the first publish date for a live one,
+ * "Unpublished" for a draft that was once published, and "Not yet" for a draft that never was.
+ */
 function PublishedCell({ post }: { post: AdminBlogPostRow }): JSX.Element {
   const format = useFormat()
   const t = useAdminText()
@@ -319,9 +322,12 @@ function PublishedCell({ post }: { post: AdminBlogPostRow }): JSX.Element {
     const date = format.dateTime(post.publishAt).replaceAll(` `, NO_BREAK_SPACE)
     return <span class="text-sm">{t.t(`AdminBlog.goesLive`, { date })}</span>
   }
-  // A phone's row wraps the date with the rest of its line; the table's column keeps it on one.
-  if (post.publishedAt) {
+  if (post.status === `published` && post.publishedAt) {
+    // A phone's row wraps the date with the rest of its line; the table's column keeps it on one.
     return <span class="text-sm sm:whitespace-nowrap">{format.date(post.publishedAt)}</span>
+  }
+  if (post.status === `draft` && post.publishedAt) {
+    return <span class="text-sm text-muted">{t.t(`AdminBlog.unpublished`)}</span>
   }
   return <span class="text-sm text-muted">{t.t(`AdminBlog.notYet`)}</span>
 }

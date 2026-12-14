@@ -26,7 +26,12 @@ import {
   setUserPicture,
   type StoredPicture,
 } from "@server/auth/profile-pictures.ts"
-import { type LedgerUpload, reserveUpload, settleUpload } from "@server/files/upload-ledger.ts"
+import {
+  type LedgerUpload,
+  queueFileDeletion,
+  reserveUpload,
+  settleUpload,
+} from "@server/files/upload-ledger.ts"
 import { signUpRequests } from "@server/auth/sign-up-requests.ts"
 import { signInCodeRequests } from "@server/auth/sign-in-codes.ts"
 import { enqueueSignInCodeMail } from "@server/jobs/sign-in-code-mail.ts"
@@ -286,6 +291,8 @@ export function picturesAccess(sql: Sql, cache: RowCache<User>) {
     reserve: (upload: LedgerUpload, budget: AttachmentUploadBudget) =>
       reserveUpload(sql, upload, budget),
     claim: (id: string, userId: number) => settleUpload(sql, id, userId, `picture`),
+    /** Queues an object for the worker to delete when the store did not answer. */
+    queueDeletion: (objectKey: string): Promise<void> => queueFileDeletion(sql, objectKey),
     /** Forgets a queued deletion once its object is gone. */
     forgetDeletion: async (objectKey: string): Promise<void> => {
       await sql`DELETE FROM file_deletions WHERE object_key = ${objectKey}`

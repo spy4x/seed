@@ -9,7 +9,7 @@ import type { Context } from "hono"
 import type { AuthKey, AuthSessionRecord, AuthStore, AuthUser } from "@spy4x/server/auth"
 import type { ConfirmableOAuthSignIn, OAuthProviderConfig } from "@spy4x/server/auth/oauth"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
-import { hasProvenAddress } from "@server/auth/email-verification.ts"
+import { holdsProvenAddress } from "@server/auth/email-verification.ts"
 import type {
   SecondFactorStatus,
   SessionCookie,
@@ -23,6 +23,7 @@ import {
   PROVIDER_PROOF_MINUTES,
   SIGN_IN_LINK_METHOD,
   type SignInMethod,
+  signInMethodPolicy,
   type SignInMethodsResponse,
 } from "@domain/identity"
 import { PASSKEY_METHOD, passkeyIdentifier, type PasskeySummary } from "@server/auth/passkeys.ts"
@@ -77,7 +78,7 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
     keys: AuthKey[],
     currentKeyId: number,
     passkeys: readonly PasskeySummary[],
-  ): Omit<SignInMethodsResponse, "providerProofUntil" | "emailLink"> {
+  ): Omit<SignInMethodsResponse, "providerProofUntil"> {
     const passkeyOf = (keyId: number) => {
       const found = passkeys.find((passkey) => passkey.keyId === keyId)
       return found
@@ -88,14 +89,17 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
         }
         : undefined
     }
-    const ways = keys.flatMap((key) => {
-      const kind = kindOf(key)
-      return kind === null ? [] : [{ key, kind }]
-    })
-    // A sign-in code reaches the account while another key holds its address proven: the address
-    // stays the account's after `key` goes, so a code still finds it.
-    const linkOutlives = (key: AuthKey) =>
-      keys.some((other) => other.id !== key.id && other.email !== null && other.provenAt !== null)
+    const entries = keys.map((key) => ({
+      key,
+      kind: kindOf(key),
+      provenEmail: holdsProvenAddress(key),
+    }))
+    const policy = signInMethodPolicy(
+      entries.map(({ key, kind, provenEmail }) => ({ id: key.id, kind, provenEmail })),
+    )
+    const ways = entries.filter((entry): entry is typeof entry & { kind: SignInMethod["kind"] } =>
+      entry.kind !== null
+    )
     return {
       methods: ways.map(({ key, kind }) => ({
         id: key.id,
@@ -103,10 +107,11 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
         // An older account's password key carries a username and no address.
         email: key.email ?? (kind === "password" ? key.subject : null),
         current: key.id === currentKeyId,
-        canUnlink: kind !== "password" && (ways.length > 1 || linkOutlives(key)),
+        canUnlink: policy.canUnlink(key.id),
         passkey: kind === "passkey" ? passkeyOf(key.id) : undefined,
       })),
       available: [...enabled.keys()].filter((id) => !ways.some((way) => way.kind === id)),
+      emailLink: policy.emailLink,
     }
   }
 
@@ -135,7 +140,6 @@ export function createOAuthMethods(deps: OAuthMethodsDeps) {
         await db.passkeys.list(user.id),
       ),
       providerProofUntil: (await proofUntil(state))?.toISOString() ?? null,
-      emailLink: await hasProvenAddress(db.authStore, user.id),
     }
   }
 
