@@ -385,7 +385,7 @@ export default {
   "Import.readFailed": "No se pudo leer este archivo",
   "Import.chooseAnother": "Elegir otro archivo",
   "Import.needsInput": "Este archivo necesita algo más de ti",
-  "Import.needsInputCode": "No se puede leer el archivo hasta que respondas. Motivo: {reason}",
+  "Import.needsInputNoForm": "Este archivo no se puede leer aquí. Elige otro archivo.",
   "Import.readAgain": "Leer de nuevo",
   "Import.readingAgain": "Leyendo de nuevo…",
   "Import.match": "Relaciona las columnas",

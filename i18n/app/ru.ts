@@ -407,7 +407,7 @@ export default {
   "Import.readFailed": "Не удалось прочитать этот файл",
   "Import.chooseAnother": "Выбрать другой файл",
   "Import.needsInput": "Этому файлу нужно кое-что от вас",
-  "Import.needsInputCode": "Файл нельзя прочитать, пока вы не ответите. Причина: {reason}",
+  "Import.needsInputNoForm": "Этот файл здесь прочитать не получится. Выберите другой файл.",
   "Import.readAgain": "Прочитать снова",
   "Import.readingAgain": "Читаем снова…",
   "Import.match": "Сопоставьте столбцы",

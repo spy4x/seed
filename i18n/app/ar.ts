@@ -433,7 +433,7 @@ export default {
   "Import.readFailed": "تعذّرت قراءة هذا الملف",
   "Import.chooseAnother": "اختيار ملف آخر",
   "Import.needsInput": "يحتاج هذا الملف إلى المزيد منك",
-  "Import.needsInputCode": "لا يمكن قراءة الملف حتى تجيب. السبب: {reason}",
+  "Import.needsInputNoForm": "لا يمكن قراءة هذا الملف هنا. اختر ملفًا آخر.",
   "Import.readAgain": "إعادة القراءة",
   "Import.readingAgain": "جارٍ إعادة القراءة…",
   "Import.match": "طابِق الأعمدة",
