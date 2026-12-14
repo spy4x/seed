@@ -2,6 +2,7 @@
 import { expect } from "@std/expect"
 import { Hono } from "hono"
 import postgres from "postgres"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import {
@@ -124,6 +125,7 @@ async function buildApp(sql: postgres.Sql) {
     createAuthRoute({
       signIn,
       emit: () => {},
+      botCheck: BOT_CHECK_OFF,
       mutationGuards: createMutationGuards(WEB_APP_URL),
       rateLimits: createAuthRateLimits({
         windowMs: 60_000,

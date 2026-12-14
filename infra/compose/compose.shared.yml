@@ -1015,6 +1015,9 @@ services:
       # Mail subscriptions: the API checks the links the worker signs. Unset → off in production.
       - SUBSCRIBERS_SECRET=${SUBSCRIBERS_SECRET:-}
       - SUBSCRIBERS_PREVIOUS_SECRETS=${SUBSCRIBERS_PREVIOUS_SECRETS:-}
+      # The bot check on the forms that mail a typed address (docs/bot-check.md): both, or neither.
+      - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
+      - TURNSTILE_SECRET_KEY=${TURNSTILE_SECRET_KEY:-}
       # The website's host, when it is deployed: the mailed confirm and unsubscribe links open there.
       - MPA_DOMAIN=${MPA_DOMAIN:-}
       # The admin app's host, when it is deployed: the operator area (/api/admin) answers there only.
@@ -1227,6 +1230,8 @@ services:
       - SPA_SIGN_UP=${SIGN_UP:-}
       # The website's host, for the legal pages the line under "Try it now" links to (#224).
       - SPA_SITE=${MPA_DOMAIN:-}
+      # The bot check's public key (docs/bot-check.md); the secret one stays with the API.
+      - SPA_TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
     volumes:
       - ../../apps:/app/apps:z
       - ../../libs:/app/libs:z
@@ -1287,6 +1292,8 @@ services:
       - MPA_UMAMI_WEBSITE_ID=${MPA_UMAMI_WEBSITE_ID:-}
       # IndexNow (docs/blog.md): served at /<key>.txt, the same key the worker pings with.
       - INDEXNOW_KEY=${INDEXNOW_KEY:-}
+      # The bot check's public key, for the subscribe form (docs/bot-check.md).
+      - TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
       # The public demo (docs/demo.md): the `/admin` page publishes the demo's admin account and
       # links to the admin app's host.
       - DEMO_MODE=${DEMO_MODE:-}

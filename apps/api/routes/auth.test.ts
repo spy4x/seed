@@ -23,6 +23,7 @@ import { createAuthRoute } from "./auth.ts"
 import { DEMO_ADMIN_ELSEWHERE } from "../middlewares/admin-host.ts"
 import { PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import { apiError } from "../_testing/api-error.ts"
+import { BOT_CHECK_OFF } from "../_testing/bot-check.ts"
 import {
   anonymousRoutes,
   brokenStore,
@@ -268,6 +269,7 @@ describe("auth routes rate-limit", () => {
         signInDevice: testSignInDevice,
         emailCodeFailures: fakeTotpFailures([]),
         requestEmailCode: () => Promise.resolve(),
+        botCheck: BOT_CHECK_OFF,
       }),
       buildAuthData(),
     )

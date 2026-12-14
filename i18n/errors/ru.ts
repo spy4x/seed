@@ -12,6 +12,7 @@ export default {
   "Code.unauthorized": "Войдите, чтобы продолжить.",
   "Field.after": "Укажите дату позже {rule}.",
   "Field.before": "Укажите дату раньше {rule}.",
+  "Field.botCheck": "Подтвердите, что вы человек, и попробуйте ещё раз.",
   "Field.categorySlugTaken": "Этот адрес уже занят другой категорией. Выберите другой.",
   "Field.channelAddress": "Укажите адрес.",
   "Field.channelHttps": "Ссылка должна начинаться с https://.",
@@ -125,6 +126,8 @@ export default {
   "Reason.ATTACHMENT_NOT_FOUND": "Этого файла больше нет.",
   "Reason.AUTH_REQUIRED": "Сеанс закончился. Войдите снова.",
   "Reason.BILLING_DISABLED": "Оплата отключена.",
+  "Reason.BOT_CHECK_UNAVAILABLE":
+    "Сейчас не получается проверить этот запрос. Попробуйте ещё раз через минуту.",
   "Reason.CATEGORY_NOT_EMPTY":
     "В этой категории ещё есть товары. Сначала перенесите или удалите их.",
   "Reason.CATEGORY_NOT_FOUND": "Этой категории больше нет. Выберите другую.",

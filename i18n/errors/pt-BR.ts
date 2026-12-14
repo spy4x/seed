@@ -11,6 +11,7 @@ export default {
   "Code.unauthorized": "Entre para continuar.",
   "Field.after": "Use uma data depois de {rule}.",
   "Field.before": "Use uma data antes de {rule}.",
+  "Field.botCheck": "Confirme que você é uma pessoa e tente de novo.",
   "Field.categorySlugTaken": "Outra categoria já usa este endereço. Escolha outro.",
   "Field.channelAddress": "Adicione um endereço.",
   "Field.channelHttps": "Comece o link com https://.",
@@ -116,6 +117,8 @@ export default {
   "Reason.ATTACHMENT_NOT_FOUND": "Este arquivo não existe mais.",
   "Reason.AUTH_REQUIRED": "Sua sessão terminou. Entre de novo.",
   "Reason.BILLING_DISABLED": "A cobrança está desligada.",
+  "Reason.BOT_CHECK_UNAVAILABLE":
+    "Não conseguimos verificar este pedido agora. Tente de novo daqui a um minuto.",
   "Reason.CATEGORY_NOT_EMPTY": "Esta categoria ainda tem itens. Mova ou exclua os itens primeiro.",
   "Reason.CATEGORY_NOT_FOUND": "Esta categoria não existe mais. Escolha outra.",
   "Reason.CATEGORY_REQUIRED":

@@ -18,6 +18,7 @@ import {
   GuestReminderKind,
   type GuestSwitchResponse,
 } from "@domain/identity"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { createGuestRoute } from "../../apps/api/routes/auth-guest.ts"
@@ -176,6 +177,7 @@ async function withFixture(
       createAuthRoute({
         signIn,
         emit: () => {},
+        botCheck: BOT_CHECK_OFF,
         mutationGuards,
         rateLimits,
         totpFailures: openLockout,

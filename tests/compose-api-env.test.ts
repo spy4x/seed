@@ -255,3 +255,17 @@ Deno.test("in development, docker stop sends SIGINT to the api and the worker, w
 Deno.test("the api container receives the SPA switch", async () => {
   expect(await environmentOf("api")).toContain("SPA")
 })
+
+// The bot check (docs/bot-check.md): the API verifies with the secret key; the pages that draw
+// the widget get the public site key only.
+Deno.test("only the api container receives the bot check's secret key", async () => {
+  expect(await environmentOf("api")).toEqual(
+    expect.arrayContaining(["TURNSTILE_SITE_KEY", "TURNSTILE_SECRET_KEY"]),
+  )
+  const pages = [["spa", "SPA_TURNSTILE_SITE_KEY"], ["mpa", "TURNSTILE_SITE_KEY"]]
+  for (const [service, siteKey] of pages) {
+    const names = await environmentOf(service)
+    expect(names, service).toContain(siteKey)
+    expect(names, service).not.toContain("TURNSTILE_SECRET_KEY")
+  }
+})

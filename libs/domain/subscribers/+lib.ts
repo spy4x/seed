@@ -4,10 +4,10 @@ import {
   type AdminDailyCount,
   type AdminStatChange,
   EMAIL_INPUT_MAX_LENGTH,
-  honeypotSchema,
   isLanguage,
   type Language,
   LANGUAGES,
+  publicMailFormSchema,
 } from "@domain/identity"
 
 /**
@@ -36,13 +36,13 @@ const pageLanguage = { "language?": type.enumerated(...LANGUAGES) } as const
 
 /**
  * The body of a subscribe request: the address to confirm, the list to join, the page's language,
- * and the empty honeypot field every form renders.
+ * the empty honeypot field every form renders, and the bot check's token while it is on.
  */
 export const subscribeSchema = type({
   email: `string <= ${EMAIL_INPUT_MAX_LENGTH}`,
   list: `string <= 64`,
   ...pageLanguage,
-}).and(honeypotSchema)
+}).and(publicMailFormSchema)
 export type Subscribe = typeof subscribeSchema.infer
 
 /** The fields of the unsubscribe form: the list and the token from the unsubscribe link. */

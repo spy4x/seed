@@ -11,11 +11,14 @@ import { PasswordResetOutcome } from "@api/services/password-reset.ts"
 import { APIContext } from "../_types.ts"
 import { readApiJson } from "@api/services/json-body.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
+import { botCheckRefusal } from "../services/bot-check.ts"
 import type { AuthRouteDependencies } from "./auth.ts"
 import {
   authEmailCodeSchema,
   authPasswordForgotSchema,
   authPasswordResetSchema,
+  BOT_CHECK_ACTIONS,
+  BOT_CHECK_FIELD,
   type PasswordResetVerified,
   type WaitingCodeResponse,
 } from "@domain/identity"
@@ -39,6 +42,7 @@ export function createPasswordResetRoutes(
     signIn,
     mutationGuards,
     rateLimits,
+    botCheck,
   }: AuthRouteDependencies,
 ): Hono<APIContext> {
   return new Hono<APIContext>()
@@ -50,6 +54,9 @@ export function createPasswordResetRoutes(
       if (validationResult.error) {
         return validationResponse(c, validationResult.error.details)
       }
+      const token = validationResult.data[BOT_CHECK_FIELD]
+      const refusal = await botCheckRefusal(c, botCheck, BOT_CHECK_ACTIONS.passwordReset, token)
+      if (refusal) return refusal
       const email = normalizeEmail(validationResult.data.email)
       if (email === null) {
         return errorResponse(c, `bad_request`, { message: "Enter a valid e-mail address" })

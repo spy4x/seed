@@ -12,6 +12,7 @@ export default {
   "Code.unauthorized": "続けるにはログインしてください。",
   "Field.after": "{rule}より後の日付を指定してください。",
   "Field.before": "{rule}より前の日付を指定してください。",
+  "Field.botCheck": "人間であることを確認してから、もう一度お試しください。",
   "Field.categorySlugTaken":
     "このアドレスは別のカテゴリーで使われています。別のものを選んでください。",
   "Field.channelAddress": "アドレスを入力してください。",
@@ -102,6 +103,8 @@ export default {
   "Reason.ATTACHMENT_NOT_FOUND": "このファイルはもう存在しません。",
   "Reason.AUTH_REQUIRED": "セッションが終了しました。もう一度ログインしてください。",
   "Reason.BILLING_DISABLED": "請求機能はオフになっています。",
+  "Reason.BOT_CHECK_UNAVAILABLE":
+    "現在このリクエストを確認できません。1分後にもう一度お試しください。",
   "Reason.CATEGORY_NOT_EMPTY":
     "このカテゴリーにはまだアイテムがあります。先に移動または削除してください。",
   "Reason.CATEGORY_NOT_FOUND": "このカテゴリーはもう存在しません。別のものを選んでください。",

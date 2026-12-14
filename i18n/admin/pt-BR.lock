@@ -1638,6 +1638,9 @@ AdminSystem.applied	0c79a9c222840ed0
 AdminSystem.appliedAt	4c68b5f2ddeaaaca
 AdminSystem.backup	838557924a5cdfb2
 AdminSystem.backupHint	f5c61aae9987bf7d
+AdminSystem.botCheck	1a941e606bf309b4
+AdminSystem.botCheckOff	ca7981b46ecf2c17
+AdminSystem.botCheckOn	130011756125313c
 AdminSystem.build	5642095ff8a08759
 AdminSystem.cache	b04a7af59e20632b
 AdminSystem.checkAgain	fb7099ad8e818d42

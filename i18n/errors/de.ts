@@ -13,6 +13,7 @@ export default {
   "Code.unauthorized": "Melde dich an, um weiterzumachen.",
   "Field.after": "Wähle ein Datum nach {rule}.",
   "Field.before": "Wähle ein Datum vor {rule}.",
+  "Field.botCheck": "Bestätige, dass du ein Mensch bist, und versuche es noch einmal.",
   "Field.categorySlugTaken":
     "Diese Adresse hat schon eine andere Kategorie. Nimm bitte eine andere.",
   "Field.channelAddress": "Gib eine Adresse ein.",
@@ -113,6 +114,8 @@ export default {
   "Reason.ATTACHMENT_NOT_FOUND": "Diese Datei gibt es nicht mehr.",
   "Reason.AUTH_REQUIRED": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
   "Reason.BILLING_DISABLED": "Die Abrechnung ist ausgeschaltet.",
+  "Reason.BOT_CHECK_UNAVAILABLE":
+    "Wir können diese Anfrage gerade nicht prüfen. Versuche es in einer Minute noch einmal.",
   "Reason.CATEGORY_NOT_EMPTY":
     "In dieser Kategorie sind noch Artikel. Verschiebe oder lösche sie zuerst.",
   "Reason.CATEGORY_NOT_FOUND": "Diese Kategorie gibt es nicht mehr. Wähle eine andere.",
