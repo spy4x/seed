@@ -81,6 +81,8 @@ function categoryDraft(category: CatalogCategory | null): CatalogCategoryDraft {
 
 export interface CatalogSourceEditorState {
   id: string | null
+  /** The id a new source is created with, drawn on its first save and kept for every retry. */
+  createId?: string
   value: CatalogSourceDraft
   errors: CatalogFormErrors
   saving: boolean
@@ -630,9 +632,10 @@ export function createCatalogState(
         }
         return false
       }
-      sourceEditor.value = { ...open, errors: {}, saving: true }
       const source = open.id === null ? null : state.findSource(open.id)
-      const id = source?.id ?? newId()
+      // A retry after a lost answer sends the same id, so the API answers the source it made.
+      const id = source?.id ?? open.createId ?? newId()
+      sourceEditor.value = { ...open, createId: source ? undefined : id, errors: {}, saving: true }
       const result = source
         ? await request(`${API}/sources/${id}`, post({ ...body, version: source.version }))
         : await request(`${API}/sources`, post({ id, ...body }))

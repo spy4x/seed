@@ -280,7 +280,8 @@ export class PostgresCatalog {
   /**
    * The item's link for the source, made with `id` and `code` when it has none. A second call, or
    * two at once, answer the first link: `created` says whether this call made it, and only that
-   * call writes the audit row. Answers `null` when the item or the source does not exist.
+   * call writes the audit row. A `code` another link holds is replaced by a new one once; a second
+   * clash throws. Answers `null` when the item or the source does not exist.
    */
   trackingLink(
     itemId: string,
