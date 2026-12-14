@@ -550,10 +550,13 @@ export default {
     'Moved {notes} from "<value>{from}</value>" to "<value>{to}</value>". Deleted notes stay in this group and go with it if you delete it.',
   "GroupMoveAll.doneWithTags":
     'Moved {notes} and {tags} from "<value>{from}</value>" to "<value>{to}</value>". Deleted notes stay in this group and go with it if you delete it.',
+  "GroupMoveAll.doneUnnamed":
+    'Moved {notes} from "<value>{from}</value>" to the other group. Deleted notes stay in this group and go with it if you delete it.',
+  "GroupMoveAll.doneWithTagsUnnamed":
+    'Moved {notes} and {tags} from "<value>{from}</value>" to the other group. Deleted notes stay in this group and go with it if you delete it.',
   "GroupMoveAll.keep": "Keep the group",
   "GroupMoveAll.delete": 'Delete "{name}"…',
   "GroupMoveAll.failed": "Could not move the data",
-  "GroupMoveAll.otherGroup": "the other group",
   "GroupPicker.label": "Group: {name}",
   "GroupPicker.choose": "Choose a group",
   "GroupPicker.tip": "{name} · {role}",
@@ -771,10 +774,13 @@ export default {
   "NotificationsScreen.roleOwner": "You're now an owner in “<group>{group}</group>”.",
   "NotificationsScreen.roleMember": "You're now a member in “<group>{group}</group>”.",
   "NotificationsScreen.invited": "You were invited to join “<group>{group}</group>”.",
+  "NotificationsScreen.invitedUnnamed": "You were invited to join a group.",
   "NotificationsScreen.roleChanged": "Your role in “<group>{group}</group>” changed.",
+  "NotificationsScreen.roleChangedUnnamed": "Your role in a group changed.",
   "NotificationsScreen.removed": "You were removed from “<group>{group}</group>”.",
+  "NotificationsScreen.removedUnnamed": "You were removed from a group.",
   "NotificationsScreen.owned": "You now own “<group>{group}</group>”.",
-  "NotificationsScreen.someGroup": "a group",
+  "NotificationsScreen.ownedUnnamed": "You now own a group.",
   "NotificationsScreen.reminderFirstNote":
     "Keep the note you just wrote. For now, it lives only in this browser. Add a sign-in method to open it on any device.",
   "NotificationsScreen.reminderThirdVisit":

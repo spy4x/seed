@@ -122,6 +122,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+        # Recreating `db` can leave a running PgBouncer stuck on a cached failed DNS lookup
+        # (`server DNS lookup failed`), so Compose stops PgBouncer first and starts it again once
+        # `db` is healthy.
+        restart: true
     healthcheck:
       # PgBouncer answers once it listens; Postgres behind it is `db`'s own healthcheck.
       test: [ 'CMD', 'pg_isready', '-h', '127.0.0.1', '-p', '5432', '-d', '${DB_NAME}', '-U', '${DB_USER}' ]

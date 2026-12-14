@@ -516,10 +516,13 @@ export default {
     "{notes}を「<value>{from}</value>」から「<value>{to}</value>」に移動しました。削除済みのメモはこのグループに残り、グループを削除すると一緒に削除されます。",
   "GroupMoveAll.doneWithTags":
     "{notes}と{tags}を「<value>{from}</value>」から「<value>{to}</value>」に移動しました。削除済みのメモはこのグループに残り、グループを削除すると一緒に削除されます。",
+  "GroupMoveAll.doneUnnamed":
+    "{notes}を「<value>{from}</value>」から別のグループに移動しました。削除済みのメモはこのグループに残り、グループを削除すると一緒に削除されます。",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "{notes}と{tags}を「<value>{from}</value>」から別のグループに移動しました。削除済みのメモはこのグループに残り、グループを削除すると一緒に削除されます。",
   "GroupMoveAll.keep": "グループを残す",
   "GroupMoveAll.delete": "「{name}」を削除…",
   "GroupMoveAll.failed": "データを移動できませんでした",
-  "GroupMoveAll.otherGroup": "移動先のグループ",
   "GroupPicker.label": "グループ：{name}",
   "GroupPicker.choose": "グループを選択",
   "GroupPicker.tip": "{name} · {role}",
@@ -721,10 +724,13 @@ export default {
   "NotificationsScreen.roleOwner": "「<group>{group}</group>」のオーナーになりました。",
   "NotificationsScreen.roleMember": "「<group>{group}</group>」のメンバーになりました。",
   "NotificationsScreen.invited": "「<group>{group}</group>」に招待されました。",
+  "NotificationsScreen.invitedUnnamed": "グループに招待されました。",
   "NotificationsScreen.roleChanged": "「<group>{group}</group>」でのロールが変更されました。",
+  "NotificationsScreen.roleChangedUnnamed": "グループでのロールが変更されました。",
   "NotificationsScreen.removed": "「<group>{group}</group>」から外されました。",
+  "NotificationsScreen.removedUnnamed": "グループから外されました。",
   "NotificationsScreen.owned": "「<group>{group}</group>」のオーナーになりました。",
-  "NotificationsScreen.someGroup": "あるグループ",
+  "NotificationsScreen.ownedUnnamed": "グループのオーナーになりました。",
   "NotificationsScreen.reminderFirstNote":
     "書いたばかりのメモを残しておきましょう。今はこのブラウザにしか保存されていません。ログイン方法を追加すると、どのデバイスからでも開けます。",
   "NotificationsScreen.reminderThirdVisit":

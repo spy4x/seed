@@ -112,7 +112,9 @@ connections to Postgres among them, lending one for each transaction.
 
 PgBouncer accepts up to `PGBOUNCER_MAX_CLIENT_CONN` (200) connections from the apps. 20 to
 PgBouncer plus the direct ones leave a few of Postgres' 30 free for a `psql` session; raise
-`max_connections` before raising `PGBOUNCER_POOL_SIZE`. The API reads PgBouncer's address from
+`max_connections` before raising `PGBOUNCER_POOL_SIZE`. PgBouncer restarts with `db`
+(`depends_on.db.restart: true` in `compose.shared.yml`), so recreating the database container clears
+PgBouncer's DNS cache before the API and worker connect. The API reads PgBouncer's address from
 `DB_HOST` and Postgres' from `DB_DIRECT_HOST` and `DB_DIRECT_PORT`; with those unset, as in the
 local browser run and CI, which have no PgBouncer, the listener uses `DB_HOST`.
 

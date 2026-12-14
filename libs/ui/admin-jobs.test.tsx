@@ -7,6 +7,7 @@ import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
 import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
+import { useState } from "preact/hooks"
 import { act } from "preact/test-utils"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
@@ -18,6 +19,7 @@ import {
   type AdminRepeatingJob,
 } from "@domain/identity"
 import {
+  type AdminJobAction,
   AdminJobScreen,
   type AdminJobScreenProps,
   AdminJobsScreen,
@@ -456,6 +458,102 @@ describe("admin job page", () => {
     await mount(jobPage({ dialog: "retry", pending: true }).node)
     await mount(jobPage({ dialog: "retry", dialogError: "That did not work." }).node)
     expect(document.activeElement === find(`[data-e2e="admin-job-facts"]`)).toBe(false)
+  })
+
+  for (
+    const scenario of [
+      {
+        name: "r opens Run again",
+        job: failedJob,
+        key: "r",
+        code: "KeyR",
+        button: `[data-e2e="admin-job-retry"]`,
+      },
+      {
+        name: "n opens Run now",
+        job: {
+          ...failedJob,
+          state: AdminJobState.Scheduled,
+          finishedAt: null,
+          errorCode: null,
+        },
+        key: "n",
+        code: "KeyN",
+        button: `[data-e2e="admin-job-run-now"]`,
+      },
+    ]
+  ) {
+    it(`returns focus to the trigger button when ${scenario.name} and Escape closes it (#1591)`, async () => {
+      function StatefulJob(): VNode {
+        const [dialog, setDialog] = useState<AdminJobAction | null>(null)
+        return (
+          <AdminJobScreen
+            job={scenario.job}
+            error={null}
+            onReload={() => {}}
+            dialog={dialog}
+            pending={false}
+            dialogError={null}
+            onOpenDialog={setDialog}
+            onCloseDialog={() => setDialog(null)}
+            onAction={() => {}}
+            onCopyId={() => {}}
+          />
+        )
+      }
+
+      // Chromium/Firefox honour `closedby`, so Modal routes Escape via `keydown` on `<dialog>`.
+      const dialogProto = window.HTMLDialogElement.prototype as unknown as Record<string, unknown>
+      const hadClosedBy = "closedBy" in dialogProto
+      const prevDialog = globalThis.HTMLDialogElement
+      Object.assign(globalThis, { HTMLDialogElement: window.HTMLDialogElement })
+      if (!hadClosedBy) dialogProto.closedBy = "none"
+
+      try {
+        await mount(<StatefulJob />)
+        const button = find<HTMLButtonElement>(scenario.button)
+        // happy-dom has no layout engine, so `clickByHotkey` needs a box to treat it as visible.
+        button.getClientRects = () => [{ width: 80, height: 36 }] as unknown as DOMRectList
+        document.body.focus()
+
+        await act(() => {
+          document.body.dispatchEvent(
+            new window.KeyboardEvent("keydown", {
+              key: scenario.key,
+              code: scenario.code,
+              bubbles: true,
+              cancelable: true,
+            }) as unknown as Event,
+          )
+        })
+        const dialog = find<HTMLDialogElement>(`[data-e2e="admin-job-dialog"]`)
+        expect(dialog.open).toBe(true)
+
+        await act(() => {
+          dialog.dispatchEvent(
+            new window.KeyboardEvent("keydown", {
+              key: "Escape",
+              code: "Escape",
+              bubbles: true,
+              cancelable: true,
+            }) as unknown as Event,
+          )
+        })
+        expect(has(`[data-e2e="admin-job-dialog"]`)).toBe(false)
+        expect(document.activeElement === button).toBe(true)
+      } finally {
+        if (!hadClosedBy) delete dialogProto.closedBy
+        Object.assign(globalThis, { HTMLDialogElement: prevDialog })
+      }
+    })
+  }
+
+  it("caps the timeline card width and keeps it top-aligned beside the facts at desktop width (#1591)", async () => {
+    await mount(jobPage().node)
+    const timeline = find(`[data-e2e="admin-job-timeline"]`)
+    const classes = (timeline.parentElement?.getAttribute("class") ?? "").split(/\s+/)
+    expect(classes).toContain("items-start")
+    expect(classes).toContain("lg:grid-cols-[minmax(0,1fr)_20rem]")
   })
 })
 
