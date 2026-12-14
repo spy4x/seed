@@ -1,8 +1,8 @@
 /**
  * The screen walk (`deno task screens`): one route of the SPA, the admin app or the public website
  * saved as screenshots in English and Arabic, light and dark, at every width of {@link WIDTHS}, so
- * looking at a screen needs no spec of its own. `infra/scripts/screen-walk.ts` parses the arguments with
- * {@link parseWalkArgs} and hands the result to `e2e/screen-walk.e2e.ts` in {@link WALK_ENV}.
+ * looking at a screen needs no spec of its own. `infra/scripts/screen-walk.ts` parses the arguments
+ * with {@link parseWalkArgs} and hands the result to `e2e/screen-walk.e2e.ts` in {@link WALK_ENV}.
  */
 
 /** Who looks at the route: nobody signed in, a new account, or a new operator. */
@@ -34,7 +34,8 @@ export const WALK_USAGE =
   <route>   the path to open, such as /notes
   --admin   open it in the admin app; the default role is then operator
   --site    open it on the public website, as a guest; Arabic is the route under /ar,
-            so a page whose Arabic address differs (a translated blog post) is not found
+            so a page whose Arabic address differs (a translated blog post) shows
+            what that /ar path answers
   --as      who is signed in: guest (nobody), user (the SPA's default) or operator`
 
 const ROLES: WalkRole[] = [`guest`, `user`, `operator`]
