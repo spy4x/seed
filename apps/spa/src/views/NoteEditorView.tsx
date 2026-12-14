@@ -1,5 +1,5 @@
 import { signal, useSignal } from "@preact/signals"
-import { useEffect, useRef } from "preact/hooks"
+import { useEffect, useMemo, useRef } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { canMutateNotes } from "@domain/groups"
 import { type NoteDialog, NoteEditorScreen } from "@ui/note-editor-screen.tsx"
@@ -16,7 +16,7 @@ import { toasts } from "../state/toasts.ts"
 import { tagsStore } from "../state/tags.ts"
 import { selectionStore } from "../state/selection.ts"
 import { filesOn, OfflineStatus, watchNotesQueue } from "../modules.ts"
-import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
+import { createLeaveGuard, UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
 import { pageHeading } from "@spy4x/preact-system/route-announcer"
 import { isSpaPath } from "./spa-paths.ts"
 import { personName } from "./note-people.ts"
@@ -57,6 +57,8 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
   const t = useAppText()
   const store = notesStore
   const groupId = selectionStore.groupId.value
+  // Leaving after a save asks too while a file is not uploaded: the next note opened drops it.
+  const leaveGuard = useMemo(createLeaveGuard, [])
   useEffect(() => {
     if (groupId) {
       void store.open(groupId, noteId)
@@ -235,7 +237,9 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
               body: t.t(`NoteEditorView.saved`, { title: isolate(title) }),
               dataE2E: "note-saved",
             })
-            navigate(NOTE_PATHS.list)
+            const toList = () => navigate(NOTE_PATHS.list)
+            if (filesOn() && attachmentsStore.unsent.peek()) leaveGuard.navigate(toList)
+            else toList()
           }
         }}
         onReloadLatest={() => void store.reloadLatest()}
@@ -263,6 +267,7 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
         when={store.unsaved.value || (filesOn() && attachmentsStore.unsent.value)}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
+        leaveGuard={leaveGuard}
         labels={{
           message: t.t(`NoteEditorView.unsaved`),
         }}
