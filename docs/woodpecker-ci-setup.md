@@ -95,8 +95,10 @@ the host with it.
   package that pulls it in. When the package that pulls it in has no release with the fix, force
   the fixed version under `overrides` in `package.json`. Deno applies an override only when it
   resolves the package again, so bump the parent in the same change. Today `css-what` is forced to
-  8.1.0: `@preact/preset-vite` pulls an older one in through `vite-prerender-plugin`, a prerender
-  step Seed does not turn on. `deno audit --ignore` cannot accept one yet: it matches only CVE ids,
+  8.1.0: `@preact/preset-vite` pulls an older one in through `vite-prerender-plugin` and
+  `css-select` 5, which works with 8.1.0. Drop that override once `node-html-parser` or
+  `css-select` pulls a fixed `css-what`. `deno audit --ignore` cannot accept an advisory yet: it
+  matches only CVE ids,
   which the npm registry does not send
   ([denoland/deno#36338](https://github.com/denoland/deno/issues/36338)). Once it works, an
   accepted advisory goes into the `audit` task and the step as `--ignore=<GHSA or CVE id>`, with
