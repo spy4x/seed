@@ -129,8 +129,9 @@ export class PostgresCatalog {
 
   /**
    * Keeps the photo already stored at `objectKey` as the item's last photo and queues its
-   * processing, in one transaction. A photo retried with the same id answers the first one.
-   * Answers `null` when the item is gone, so the caller deletes the stored bytes.
+   * processing, in one transaction. A photo retried with the same id answers the first one with
+   * `added: false`. Answers `null` when the item is gone. Either way the caller deletes the bytes
+   * it stored. A photo id another item holds, or is adding at this moment, is `ID_ALREADY_EXISTS`.
    */
   addPhoto(
     itemId: string,
