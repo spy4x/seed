@@ -19,9 +19,8 @@
 #     address headers itself, as Traefik does (`e2e-local-proxy.ts`);
 #   - the admin app's Vite dev server, and a second proxy that serves it with the API at
 #     `http://admin.localhost:<port>`, the admin host (`ADMIN_DOMAIN`) the operator area answers on;
-#   - with `E2E_SITE=1` only, the public website: built (`deno task mpa:build`, a minute or so) and
-#     served at `http://site.localhost:<port>` against this stack's API. `deno task screens --site`
-#     sets it; without it nothing of the website is built or started.
+#   - with `E2E_SITE=1` only, the public website: built (`deno task mpa:build`) and served at
+#     `http://site.localhost:<port>` against this stack's API. `deno task screens --site` sets it; without it nothing of the website is built or started.
 #
 # The specs name `http://app.localhost`, `http://admin.localhost` and `http://site.localhost`
 # without a port, so they run from a copy that names the ports, under `e2e/results/` (ignored by git). Line numbers in a report match the tracked specs.
