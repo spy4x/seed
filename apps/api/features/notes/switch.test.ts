@@ -9,12 +9,9 @@ import { buildAuthData } from "../../_testing/fake-auth.ts"
 import { API_URL, sameOriginHeaders, WEB_APP_URL } from "../../_testing/mutation-requests.ts"
 import { createCallRoute } from "../../routes/call.ts"
 import { toRequestError } from "../../services/realtime.ts"
-import {
-  createNotesOperations,
-  mountNotesRoutes,
-  type NotesFeatureDependencies,
-  type NotesRoutesDependencies,
-} from "./switch.ts"
+import { mountFeatureRoutes } from "../feature-routes.ts"
+import { notesFeatureRoute } from "./routes.ts"
+import { createNotesOperations, type NotesFeatureDependencies } from "./switch.ts"
 
 const USER = 7
 const GROUP = `0190f3a0-0000-7000-8000-000000000001`
@@ -42,17 +39,20 @@ function fakeBuses() {
 /** The API's path prefix and the stand-in for `parseAuth`, with the notes' routes mounted. */
 function routesApp(setup: NotesSetup) {
   const { dependencies, dispatched } = fakeBuses()
-  const routes: NotesRoutesDependencies = {
-    ...dependencies,
-    expectedOrigin: WEB_APP_URL,
-  }
   const app = new Hono<APIContext>().basePath(`/api`)
   app.use(`*`, async (c, next) => {
     c.set(`requestId`, `req-test-1`)
     c.set(`auth`, buildAuthData({ user: { id: USER }, session: { userId: USER } }))
     await next()
   })
-  mountNotesRoutes(app, setup, routes)
+  mountFeatureRoutes(app, {
+    commandBus: dependencies.commandBus,
+    queryBus: dependencies.queryBus,
+    cursorSecret: `test-cookie-secret-for-notes-switch-0123456789`,
+    expectedOrigin: WEB_APP_URL,
+    notes: setup,
+    remindGuest: (userId) => dependencies.noteCreated(userId),
+  }, [notesFeatureRoute])
   return { app, dispatched }
 }
 

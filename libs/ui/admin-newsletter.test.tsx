@@ -81,6 +81,11 @@ function has(selector: string): boolean {
   return document.querySelector(selector) !== null
 }
 
+function focused(): string | null | undefined {
+  const element = document.activeElement
+  return element?.getAttribute(`data-e2e`) ?? element?.tagName
+}
+
 async function clickOn(element: Element): Promise<void> {
   await act(() => {
     element.dispatchEvent(
@@ -251,6 +256,90 @@ describe("operator area: newsletter page", () => {
     )
     await clickOn(find("[data-e2e=filter-clear]"))
     expect(calls).toEqual([["search", { ...ADMIN_SUBSCRIBERS_NO_FILTER, query: "x" }]])
+  })
+
+  it(`moves focus to the search field after Clear filters and keeps it when page 1 arrives (#1594)`, async () => {
+    const calls: unknown[][] = []
+    const page2 = { subscribers: [cat], total: 30, page: 2, pageSize: 25 }
+    const page1 = { subscribers: [cat, ann], total: 30, page: 1, pageSize: 25 }
+    await mount(
+      <AdminNewsletterScreen
+        {...props(calls, {
+          filter: { query: ``, status: `pending`, language: `de`, page: 2 },
+          list: page2,
+        })}
+      />,
+    )
+
+    const clear = find(`[data-e2e=filter-clear]`)
+    clear.focus()
+    expect(focused()).toBe(`filter-clear`)
+    await clickOn(clear)
+    expect(calls).toEqual([[`search`, ADMIN_SUBSCRIBERS_NO_FILTER]])
+
+    await mount(
+      <AdminNewsletterScreen
+        {...props(calls, { filter: ADMIN_SUBSCRIBERS_NO_FILTER, list: page2, pending: true })}
+      />,
+    )
+    expect(has(`[data-e2e=filter-clear]`)).toBe(false)
+    expect(focused()).toBe(`filter-search`)
+
+    await mount(
+      <AdminNewsletterScreen
+        {...props(calls, { filter: ADMIN_SUBSCRIBERS_NO_FILTER, list: page1, pending: false })}
+      />,
+    )
+    expect(focused()).toBe(`filter-search`)
+  })
+
+  it(`keeps focus in the search field when a search from page 2 brings back page 1`, async () => {
+    const calls: unknown[][] = []
+    using time = new FakeTime()
+    const page2 = { subscribers: [cat], total: 30, page: 2, pageSize: 25 }
+    const page1 = { subscribers: [cat], total: 1, page: 1, pageSize: 25 }
+    await mount(
+      <AdminNewsletterScreen
+        {...props(calls, {
+          filter: { ...ADMIN_SUBSCRIBERS_NO_FILTER, page: 2 },
+          list: page2,
+        })}
+      />,
+    )
+
+    find(SEARCH).focus()
+    await type(SEARCH, `cat`)
+    await act(() => time.tick(ADMIN_SEARCH_DELAY))
+    expect(calls).toEqual([[`search`, { ...ADMIN_SUBSCRIBERS_NO_FILTER, query: `cat` }, true]])
+
+    await mount(
+      <AdminNewsletterScreen
+        {...props(calls, {
+          filter: { ...ADMIN_SUBSCRIBERS_NO_FILTER, query: `cat` },
+          list: page1,
+        })}
+      />,
+    )
+    expect(focused()).toBe(`filter-search`)
+  })
+
+  it(`asks for the next page and moves focus to the list once it arrives, not on initial load`, async () => {
+    const calls: unknown[][] = []
+    const page1 = { subscribers: [cat, ann], total: 30, page: 1, pageSize: 25 }
+    const page2 = { subscribers: [cat], total: 30, page: 2, pageSize: 25 }
+    await mount(<AdminNewsletterScreen {...props(calls, { list: null })} />)
+    find(SEARCH).focus()
+    await mount(<AdminNewsletterScreen {...props(calls, { list: page1 })} />)
+    expect(focused()).toBe(`filter-search`)
+
+    const next = [...document.querySelectorAll(`nav button`)]
+      .find((button) => button.textContent?.trim() === `2`)
+    if (!next) throw new Error(`the pagination has no page 2`)
+    await clickOn(next)
+    expect(calls).toEqual([[`page`, 2]])
+
+    await mount(<AdminNewsletterScreen {...props(calls, { list: page2 })} />)
+    expect(focused()).toBe(`admin-newsletter-list`)
   })
 
   it("shows each address's language, and filters by language from its menu (#527)", async () => {

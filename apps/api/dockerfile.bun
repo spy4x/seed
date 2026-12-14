@@ -19,8 +19,11 @@ RUN deno task server:build
 
 FROM docker.io/oven/bun:1.4.4-alpine@sha256:4cf82f5686b196504fe119db3fcd9185b191f82ece82c40680e597228ec6070a
 # `vips-tools` (libvips 8.15 or newer), `vips-heif` to read HEIC and `libheif-aom` to write AVIF,
-# as in Dockerfile.base (docs/files.md).
-RUN apk add --no-cache vips-tools vips-heif libheif-aom
+# as in Dockerfile.base (docs/files.md). Retried twice so one transient DNS or Alpine mirror drop
+# does not fail the build.
+RUN apk add --no-cache vips-tools vips-heif libheif-aom \
+  || { sleep 10; apk add --no-cache vips-tools vips-heif libheif-aom; } \
+  || { sleep 30; apk add --no-cache vips-tools vips-heif libheif-aom; }
 WORKDIR /app
 COPY --from=build --chown=1000:1000 /app/dist/server ./dist/server
 # The migration reads them from here (infra/scripts/db-migrate.ts), as on Deno.
