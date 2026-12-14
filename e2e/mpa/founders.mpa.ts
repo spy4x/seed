@@ -56,6 +56,21 @@ test.describe("without JavaScript", () => {
     const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth)
     expect(pageWidth).toBeLessThanOrEqual(375)
   })
+
+  test("the German booking button keeps its icon right after its label at 390 px (#1367)", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto("/de/for-founders")
+
+    const gap = await page.locator("[data-e2e=founders-book-top]").evaluate((button) => {
+      const icon = button.querySelector("svg")!.getBoundingClientRect()
+      const range = document.createRange()
+      range.selectNodeContents(button.querySelector("span")!.firstChild!)
+      const lastLine = [...range.getClientRects()].at(-1)!
+      return icon.left - lastLine.right
+    })
+    expect(gap).toBeGreaterThanOrEqual(0)
+    expect(gap).toBeLessThanOrEqual(12)
+  })
 })
 
 // The dark theme needs the theme script, so these run with JavaScript, in both colour schemes.

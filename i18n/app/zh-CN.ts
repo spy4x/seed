@@ -479,10 +479,13 @@ export default {
     "已将 {notes} 从“<value>{from}</value>”移到“<value>{to}</value>”。已删除的笔记会留在本群组，如果你删除本群组，它们也会一并删除。",
   "GroupMoveAll.doneWithTags":
     "已将 {notes} 和 {tags} 从“<value>{from}</value>”移到“<value>{to}</value>”。已删除的笔记会留在本群组，如果你删除本群组，它们也会一并删除。",
+  "GroupMoveAll.doneUnnamed":
+    "已将 {notes} 从“<value>{from}</value>”移到另一个群组。已删除的笔记会留在本群组，如果你删除本群组，它们也会一并删除。",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "已将 {notes} 和 {tags} 从“<value>{from}</value>”移到另一个群组。已删除的笔记会留在本群组，如果你删除本群组，它们也会一并删除。",
   "GroupMoveAll.keep": "保留群组",
   "GroupMoveAll.delete": "删除“{name}”…",
   "GroupMoveAll.failed": "无法移动数据",
-  "GroupMoveAll.otherGroup": "另一个群组",
   "GroupPicker.label": "群组：{name}",
   "GroupPicker.choose": "选择群组",
   "GroupPicker.tip": "{name} · {role}",
@@ -666,10 +669,13 @@ export default {
   "NotificationsScreen.roleOwner": "你现在是“<group>{group}</group>”的所有者。",
   "NotificationsScreen.roleMember": "你现在是“<group>{group}</group>”的成员。",
   "NotificationsScreen.invited": "你被邀请加入“<group>{group}</group>”。",
+  "NotificationsScreen.invitedUnnamed": "你被邀请加入一个群组。",
   "NotificationsScreen.roleChanged": "你在“<group>{group}</group>”中的角色已变更。",
+  "NotificationsScreen.roleChangedUnnamed": "你在一个群组中的角色已变更。",
   "NotificationsScreen.removed": "你已被移出“<group>{group}</group>”。",
+  "NotificationsScreen.removedUnnamed": "你已被移出一个群组。",
   "NotificationsScreen.owned": "你现在是“<group>{group}</group>”的所有者。",
-  "NotificationsScreen.someGroup": "某个群组",
+  "NotificationsScreen.ownedUnnamed": "你现在是一个群组的所有者。",
   "NotificationsScreen.reminderFirstNote":
     "留住你刚写的笔记。目前它只保存在这个浏览器里。添加一种登录方式，就能在任何设备上打开它。",
   "NotificationsScreen.reminderThirdVisit":
