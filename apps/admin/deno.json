@@ -7,7 +7,7 @@
   // The versions apps/spa uses, so both apps build and test with the same tools.
   "imports": {
     "@deno/vite-plugin": "npm:@deno/vite-plugin@2.0.4",
-    "@preact/preset-vite": "npm:@preact/preset-vite@2.10.2",
+    "@preact/preset-vite": "npm:@preact/preset-vite@2.10.6",
     "@tailwindcss/vite": "npm:@tailwindcss/vite@4.1.18",
     "happy-dom": "npm:happy-dom@21.0.4",
     "tailwindcss": "npm:tailwindcss@4.1.18",

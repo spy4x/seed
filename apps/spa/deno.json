@@ -14,7 +14,7 @@
     // import, about 80 at once: under a cap on processes and threads some could not start, the
     // build failed with "Rollup failed to resolve import" and the rest never exited.
     "@deno/vite-plugin": "npm:@deno/vite-plugin@2.0.4",
-    "@preact/preset-vite": "npm:@preact/preset-vite@2.10.2",
+    "@preact/preset-vite": "npm:@preact/preset-vite@2.10.6",
     // Server-renders a view in its test: the version libs/ui already uses.
     "preact-render-to-string": "npm:preact-render-to-string@6.7.0",
     "@tailwindcss/vite": "npm:@tailwindcss/vite@4.1.18",

@@ -92,7 +92,11 @@ the host with it.
   `deno audit` and not `deno task audit` (that would install `node_modules` first). A failure is
   retried twice, because a registry error also exits 1, so an advisory fails the step after about
   40 s. Run it locally with `deno task audit`. Fix an advisory by bumping the package, or the
-  package that pulls it in. `deno audit --ignore` cannot accept one yet: it matches only CVE ids,
+  package that pulls it in. When the package that pulls it in has no release with the fix, force
+  the fixed version under `overrides` in `package.json`. Deno applies an override only when it
+  resolves the package again, so bump the parent in the same change. Today `css-what` is forced to
+  8.1.0: `@preact/preset-vite` pulls an older one in through `vite-prerender-plugin`, a prerender
+  step Seed does not turn on. `deno audit --ignore` cannot accept one yet: it matches only CVE ids,
   which the npm registry does not send
   ([denoland/deno#36338](https://github.com/denoland/deno/issues/36338)). Once it works, an
   accepted advisory goes into the `audit` task and the step as `--ignore=<GHSA or CVE id>`, with
