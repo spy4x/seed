@@ -54,7 +54,9 @@
  * - **Every link and unlink is mailed** to the account's proven address, naming the
  *   provider and the time, from the same transaction as its audit row (`recordMethodChange`).
  *
- * Reads no environment and imports no singleton, like `sign-in.ts`.
+ * Held sign-up confirmation lives in `oauth-pending-sign-up.ts`, sign-in methods/unlinking in
+ * `oauth-methods.ts`, and audit/claim proxies in `oauth-audit.ts`. Reads no environment and
+ * imports no singleton, like `sign-in.ts`.
  *
  * @module
  */
@@ -63,14 +65,7 @@ import type { Context } from "hono"
 import { deleteCookie, getCookie, setCookie } from "hono/cookie"
 import { type Type, type } from "arktype"
 import { validate } from "@spy4x/validation"
-import {
-  type AuthKey,
-  type AuthSessionRecord,
-  type AuthStore,
-  type AuthUser,
-  type NewAuthKey,
-  normalizeEmail,
-} from "@spy4x/server/auth"
+import type { AuthKey, AuthSessionRecord, AuthStore, AuthUser } from "@spy4x/server/auth"
 import {
   type ConfirmableOAuthSignIn,
   createMemoryOAuthFlowStore,
@@ -82,7 +77,6 @@ import {
   type OAuthSignInResult,
 } from "@spy4x/server/auth/oauth"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
-import { hasProvenAddress } from "@server/auth/email-verification.ts"
 import {
   SecondFactorStatus,
   type SessionCookie,
@@ -93,28 +87,28 @@ import {
 import {
   type AuthAuditBase,
   AuthAuditEventType,
-  OAUTH_PROVIDERS,
   type OAuthNotice,
   type OAuthProviderId,
   oauthProviderId,
   type PendingSignUp,
-  PROVIDER_PROOF_MINUTES,
-  providerAvatarUrl,
-  SIGN_IN_LINK_METHOD,
-  type SignInMethod,
   type SignInMethodsResponse,
   type User,
-  UserMFAStatus,
-  UserRole,
 } from "@domain/identity"
-import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
-import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { safeRedirectPath } from "@spy4x/net/redirect-path"
-import type { SignInMethodChange } from "@server/jobs/sign-in-method-mail.ts"
-import { PASSKEY_METHOD, passkeyIdentifier, type PasskeySummary } from "@server/auth/passkeys.ts"
 import type { AppDbBase } from "./db-base.ts"
 import type { AppAuthState, SignedIn } from "./sign-in.ts"
 import type { GuestKeeper, KeptGuest } from "./guest-sign-in.ts"
+import {
+  notingFoundKeys,
+  recordMethodChange,
+  reportingTakenClaims,
+  writeSignInAudit,
+  writeTakenClaims,
+} from "./oauth-audit.ts"
+import { createOAuthMethods, UnlinkOutcome } from "./oauth-methods.ts"
+import { createPendingSignUp } from "./oauth-pending-sign-up.ts"
+
+export { UnlinkOutcome }
 
 /** How long a started flow and its cookie live: the package's default, in seconds. */
 const FLOW_SECONDS = 600
@@ -127,24 +121,6 @@ const stateCookie = (id: OAuthProviderId) => `oauth_state_${id}`
 
 /** Holds the `state` of a link started on the profile: a flow of its own kind, so a cookie of its own. */
 const connectCookie = (id: OAuthProviderId) => `oauth_connect_${id}`
-
-/**
- * Holds the token of a sign-up that waits for its confirmation, and what the page shows, as a
- * value signed with the cookie secret.
- */
-const SIGN_UP_COOKIE = "oauth_sign_up"
-
-/** What the sign-up cookie's signature is for: a value signed for anything else is refused. */
-const SIGN_UP_COOKIE_PURPOSE = "oauth.sign-up"
-
-/** Longest address the confirmation page is given to show. */
-const MAX_SHOWN_EMAIL = 320
-
-/**
- * Longest picture address the confirmation page is given to show; a longer one shows initials.
- * Keeps the signed cookie that carries it well under a browser's 4 KB limit.
- */
-const MAX_SHOWN_AVATAR_URL = 1024
 
 const stateCookieSchema = type({
   state: "string > 0",
@@ -162,21 +138,6 @@ export function pageOrNull(next: string | null | undefined): string | null {
   if (!next) return null
   return safeRedirectPath(next, { fallback: "", refuse: ["/api"] }) || null
 }
-
-const signUpCookieSchema = type({
-  provider: type.enumerated(...OAUTH_PROVIDERS),
-  token: "string > 0",
-  /** Where the flow store keeps the held profile, so "go back" can take it out. */
-  held: "string > 0",
-  email: "string | null",
-  /** Whether the provider vouches for `email`. */
-  verified: "boolean",
-  /** The provider's name of the person, already cut to a length by the library. */
-  "name?": "string | null",
-  /** The provider's picture, kept only on `PROVIDER_AVATAR_ORIGINS`. */
-  "avatarUrl?": "string | null",
-  expiresAt: "string.date.iso",
-})
 
 /** The JSON value of cookie `name` when it fits `schema`, else `null`. */
 function readJsonCookie<T>(c: Context, name: string, schema: Type<T>): T | null {
@@ -265,17 +226,6 @@ export type OAuthCallbackResult =
   /** Nothing to continue with: `notice` says why, `linking` whether it started on the profile. */
   | { kind: "notice"; notice: OAuthNotice; linking: boolean }
 
-/** What {@link OAuthOperations.unlink} did. */
-export enum UnlinkOutcome {
-  Unlinked = 1,
-  /** Unlinked, and it was the method this device signed in with: the cookie is cleared. */
-  UnlinkedAndSignedOut = 2,
-  /** No provider method or passkey with this id on the account. The password is never unlinked. */
-  NotFound = 3,
-  /** It is the only way in. Nothing changed. */
-  LastMethod = 4,
-}
-
 /** The provider sign-in operations the routes call. */
 export interface OAuthOperations {
   /** The providers that are on. */
@@ -351,12 +301,6 @@ export function createOAuthOperations(
     sameSite: "Lax",
     path: COOKIE_PATH,
   } as const
-  const signUpCookie = createSignedPayloadCodec({
-    secret: own.cookieSecret,
-    purpose: SIGN_UP_COOKIE_PURPOSE,
-    version: 1,
-    schema: signUpCookieSchema,
-  })
 
   /** The package's sign-in with `id` over these stores. Cheap: it only checks its options. */
   function signInWith(
@@ -388,135 +332,6 @@ export function createOAuthOperations(
     })
   }
 
-  /** Which way in a key is, or `null` for a key nobody can sign in with now. */
-  function kindOf(key: AuthKey): SignInMethod["kind"] | null {
-    if (key.method === PASSWORD_METHOD) return key.secret ? "password" : null
-    if (key.method === PASSKEY_METHOD) return "passkey"
-    const id = key.method.startsWith("oauth:") ? oauthProviderId(key.method.slice(6)) : null
-    return id !== null && enabled.has(id) ? id : null
-  }
-
-  function describe(
-    keys: AuthKey[],
-    currentKeyId: number,
-    passkeys: readonly PasskeySummary[],
-  ): Omit<SignInMethodsResponse, "providerProofUntil" | "emailLink"> {
-    const passkeyOf = (keyId: number) => {
-      const found = passkeys.find((passkey) => passkey.keyId === keyId)
-      return found
-        ? {
-          name: found.name,
-          createdAt: found.createdAt.toISOString(),
-          lastUsedAt: found.lastUsedAt?.toISOString() ?? null,
-        }
-        : undefined
-    }
-    const ways = keys.flatMap((key) => {
-      const kind = kindOf(key)
-      return kind === null ? [] : [{ key, kind }]
-    })
-    // A sign-in code reaches the account while another key holds its address proven: the address
-    // stays the account's after `key` goes, so a code still finds it.
-    const linkOutlives = (key: AuthKey) =>
-      keys.some((other) => other.id !== key.id && other.email !== null && other.provenAt !== null)
-    return {
-      methods: ways.map(({ key, kind }) => ({
-        id: key.id,
-        kind,
-        // An older account's password key carries a username and no address.
-        email: key.email ?? (kind === "password" ? key.subject : null),
-        current: key.id === currentKeyId,
-        canUnlink: kind !== "password" && (ways.length > 1 || linkOutlives(key)),
-        passkey: kind === "passkey" ? passkeyOf(key.id) : undefined,
-      })),
-      available: [...enabled.keys()].filter((id) => !ways.some((way) => way.kind === id)),
-    }
-  }
-
-  /**
-   * The password key that claims the waiting sign-up's address without having proven it, or
-   * `null`. Only an address the provider vouches for can take such a claim away. This is what the
-   * question warns about; what was really taken is read by {@link reportingTakenClaims}.
-   */
-  async function unconfirmedClaim(
-    store: AuthStore,
-    waiting: typeof signUpCookieSchema.infer,
-  ): Promise<AuthKey | null> {
-    const email = waiting.verified ? normalizeEmail(waiting.email) : null
-    const key = email === null ? null : await store.findKey(PASSWORD_METHOD, email)
-    return key && key.provenAt === null ? key : null
-  }
-
-  /**
-   * `store`, noting in `taken` each password claim to an address that a write took away. The
-   * package deletes every other user's unproven claim to an address as it writes a key that
-   * proves it (a new user's first key, or a key added to a user) and reports nothing. So the
-   * claim is read before the write and looked for again after. That it is gone afterwards is the
-   * fact the audit row records: only another user's unproven claim is ever deleted by the write.
-   */
-  /** `store`, noting in `found` every key a lookup by method and subject answered. */
-  function notingFoundKeys(store: AuthStore, found: AuthKey[]): AuthStore {
-    return new Proxy(store, {
-      get(target, name, receiver) {
-        if (name === "findKey") {
-          return async (method: string, subject: string) => {
-            const key = await target.findKey(method, subject)
-            if (key) found.push(key)
-            return key
-          }
-        }
-        const value = Reflect.get(target, name, receiver)
-        return typeof value === "function" ? value.bind(target) : value
-      },
-    })
-  }
-
-  function reportingTakenClaims(store: AuthStore, taken: AuthKey[]): AuthStore {
-    const noting = async <T>(key: NewAuthKey, write: () => Promise<T>): Promise<T> => {
-      const claim = key.email === null ? null : await store.findKey(PASSWORD_METHOD, key.email)
-      const written = await write()
-      if (claim && await store.findKeyById(claim.id) === null) taken.push(claim)
-      return written
-    }
-    return new Proxy(store, {
-      get(target, name, receiver) {
-        if (name === "addKey") {
-          return (userId: number, key: NewAuthKey) => noting(key, () => target.addKey(userId, key))
-        }
-        if (name === "createUserWithKey") {
-          return (key: NewAuthKey) => noting(key, () => target.createUserWithKey(key))
-        }
-        const value = Reflect.get(target, name, receiver)
-        return typeof value === "function" ? value.bind(target) : value
-      },
-    })
-  }
-
-  /** One audit row for each account whose unconfirmed claim to an address a new `method` key took. */
-  async function writeTakenClaims(
-    c: Context,
-    tx: AppDbBase,
-    taken: AuthKey[],
-    method: string,
-  ): Promise<void> {
-    for (const claim of taken) {
-      await tx.authAudit.insert(
-        own.auditRow(c, claim.userId, AuthAuditEventType.UNCONFIRMED_ADDRESS_TAKEN, method),
-      )
-    }
-  }
-
-  /**
-   * The waiting sign-up in the request's cookie, token included, or `null`. A cookie this API did
-   * not sign, or one changed since, is no cookie.
-   */
-  async function readSignUp(c: Context): Promise<typeof signUpCookieSchema.infer | null> {
-    const raw = getCookie(c, SIGN_UP_COOKIE)
-    const read = raw ? await signUpCookie.verify(raw) : null
-    if (!read?.ok || !enabled.has(read.value.provider)) return null
-    return Date.parse(read.value.expiresAt) > clock.now() ? read.value : null
-  }
-
   /**
    * After the package signed an existing user in: the last sign-in time and the audit rows, in one
    * transaction, then the cookie. When they cannot be written the session is deleted again.
@@ -533,7 +348,7 @@ export function createOAuthOperations(
           data: { lastLoginAt: new Date() },
         })
         if (!row) throw new Error("User not found")
-        await writeSignInAudit(c, tx, result)
+        await writeSignInAudit(c, tx, result, own.auditRow)
         return row
       })
     } catch (error) {
@@ -544,50 +359,34 @@ export function createOAuthOperations(
     return { user, session }
   }
 
-  /**
-   * A sign-in method linked to or unlinked from user `userId`: its audit row, and the mail that
-   * tells the person, both in the change's transaction `tx`, so the mail goes exactly when
-   * the change stands.
-   */
-  async function recordMethodChange(
-    c: Context,
-    tx: AppDbBase,
-    userId: number,
-    change: SignInMethodChange,
-    method: string,
-    identifier: string = method,
-  ): Promise<void> {
-    await tx.authAudit.insert(own.auditRow(c, userId, change, identifier))
-    await tx.signInMethodMail.queue(userId, change, method)
-  }
+  const pending = createPendingSignUp({
+    db,
+    enabled,
+    flows,
+    clock,
+    cookie,
+    cookieSecret: own.cookieSecret,
+    cookieOptions,
+    sessionsOver: own.sessionsOver,
+    secondFactorAtSignUp: own.secondFactorAtSignUp,
+    deviceOf: own.deviceOf,
+    auditRow: own.auditRow,
+    joinInvitedGroup: own.joinInvitedGroup,
+    endReplaced: own.endReplaced,
+    signInWith,
+  })
 
-  /** The audit rows of a provider sign-in of an existing user: the link, when one was made, then the sign-in. */
-  async function writeSignInAudit(
-    c: Context,
-    tx: AppDbBase,
-    { user, key, outcome }: OAuthSignInResult,
-  ): Promise<void> {
-    if (outcome === OAuthOutcome.Linked) {
-      await recordMethodChange(c, tx, user.id, AuthAuditEventType.SIGN_IN_METHOD_LINKED, key.method)
-    }
-    await tx.authAudit.insert(own.auditRow(c, user.id, AuthAuditEventType.SIGNED_IN, key.method))
-  }
-
-  async function proofUntil({ session }: AppAuthState): Promise<Date | null> {
-    const key = await db.authStore.findKeyById(session.keyId)
-    // A passkey sign-in proves as much as a provider's: the device verified the person. A
-    // sign-in code proves the mailbox, which is what a reset code proves too.
-    const proves = key &&
-      (key.method.startsWith("oauth:") || key.method === PASSKEY_METHOD ||
-        key.method === SIGN_IN_LINK_METHOD)
-    if (!proves) return null
-    // The session row the request carries has no start time; the devices list has it.
-    const started = (await sessions.listForUser(session.userId))
-      .find((row) => row.id === session.id)?.createdAt
-    if (!started) return null
-    const until = started.getTime() + PROVIDER_PROOF_MINUTES * 60_000
-    return until > clock.now() ? new Date(until) : null
-  }
+  const accountMethods = createOAuthMethods({
+    db,
+    enabled,
+    sessions,
+    sessionsOver: own.sessionsOver,
+    secondFactorAtSignUp: own.secondFactorAtSignUp,
+    cookie,
+    clock,
+    auditRow: own.auditRow,
+    signInWith,
+  })
 
   return {
     providers: () => [...enabled.keys()],
@@ -660,8 +459,9 @@ export function createOAuthOperations(
               key.userId,
               AuthAuditEventType.SIGN_IN_METHOD_LINKED,
               key.method,
+              own.auditRow,
             )
-            await writeTakenClaims(c, tx, taken, key.method)
+            await writeTakenClaims(c, tx, taken, key.method, own.auditRow)
             return await own.guests?.keep(c, tx, key.userId, key.id, key.method) ?? true
           })
         } catch (error) {
@@ -706,22 +506,7 @@ export function createOAuthOperations(
       }
 
       if (result.outcome === OAuthOutcome.PendingSignUp) {
-        const { email, name, avatarUrl } = result.profile
-        const picture = providerAvatarUrl(avatarUrl)
-        const shown: typeof signUpCookieSchema.infer = {
-          provider: id,
-          token: result.token,
-          held,
-          email: typeof email === "string" && email.length <= MAX_SHOWN_EMAIL ? email : null,
-          verified: result.profile.emailVerified === true,
-          name: name || null,
-          avatarUrl: picture && picture.length <= MAX_SHOWN_AVATAR_URL ? picture : null,
-          expiresAt: result.expiresAt.toISOString(),
-        }
-        setCookie(c, SIGN_UP_COOKIE, await signUpCookie.sign(shown), {
-          ...cookieOptions,
-          expires: result.expiresAt,
-        })
+        await pending.hold(c, id, held, result)
         return { kind: "confirm" }
       }
 
@@ -731,154 +516,11 @@ export function createOAuthOperations(
       return { kind: "signed-in", signedIn, next: pageOrNull(kept?.next) }
     },
 
-    async pendingSignUp(c) {
-      const waiting = await readSignUp(c)
-      if (!waiting) return null
-      return {
-        provider: waiting.provider,
-        email: waiting.email,
-        name: waiting.name ?? null,
-        avatarUrl: providerAvatarUrl(waiting.avatarUrl),
-        expiresAt: waiting.expiresAt,
-        unconfirmedAccount: await unconfirmedClaim(db.authStore, waiting) !== null,
-      }
-    },
-
-    async confirmSignUp(c, current, invitation = null, firstGroupId = uuidV7()) {
-      const waiting = await readSignUp(c)
-      deleteCookie(c, SIGN_UP_COOKIE, cookieOptions)
-      if (!waiting) return null
-      let created
-      try {
-        created = await db.begin(async (tx) => {
-          const taken: AuthKey[] = []
-          // Built over the transaction's stores, so the auth user, key and session join it.
-          const result = await signInWith(waiting.provider, {
-            store: reportingTakenClaims(tx.authStore, taken),
-            sessions: own.sessionsOver(tx.sessionStore),
-            secondFactorFor: own.secondFactorAtSignUp,
-          }).confirmSignUp(waiting.token, own.deviceOf(c))
-          let user: User | undefined
-          if (result.outcome === OAuthOutcome.SignedUp) {
-            user = await tx.user.createForAuthUser(result.user.id, {
-              firstName: "",
-              lastName: "",
-              mfa: UserMFAStatus.NOT_CONFIGURED,
-              role: UserRole.VIEWER,
-              lastLoginAt: new Date(),
-            })
-            await tx.group.createFirst({ id: firstGroupId, name: "Personal" }, user.id)
-            // Here, not before, so a confirm that signs an existing user in is never refused;
-            // throwing undoes the auth user and key the package just wrote. The key keeps only an
-            // address the provider verified, so no other can match an address-bound invitation.
-            await own.joinInvitedGroup(tx, invitation, user.id)
-            await tx.starterData.queue(user.id)
-            await tx.authAudit.insert(
-              own.auditRow(
-                c,
-                user.id,
-                AuthAuditEventType.SIGNED_UP,
-                result.key.email ?? result.key.method,
-              ),
-            )
-          } else {
-            // Someone signed up with this provider account, or proved its address, while the
-            // question was open: the package signed that user in instead of making a second one.
-            // A blocked user is refused as a deleted one is, and the session goes with
-            // the transaction.
-            if (await tx.admin.isBlocked(result.user.id)) throw new OAuthSignInError("user-deleted")
-            user = await tx.user.updateOne({
-              id: result.user.id,
-              data: { lastLoginAt: new Date() },
-            })
-            if (!user) throw new OAuthSignInError("user-deleted")
-            await writeSignInAudit(c, tx, result)
-          }
-          // The package took an unproven claim to this address away: say so where the owner of
-          // the product will look when that account's person asks what happened.
-          await writeTakenClaims(c, tx, taken, result.key.method)
-          return { user, ...result.session }
-        })
-      } catch (error) {
-        if (error instanceof OAuthSignInError) return null
-        throw error
-      }
-      await cookie.set(c, created.session, created.cookieValue)
-      if (current) await db.begin((tx) => own.endReplaced(tx, current, created.session))
-      return { user: created.user, session: created.session }
-    },
-
-    async cancelSignUp(c) {
-      const waiting = await readSignUp(c)
-      deleteCookie(c, SIGN_UP_COOKIE, cookieOptions)
-      if (waiting) await flows.take(waiting.held)
-    },
-
-    async methods(state) {
-      const { user, session } = state
-      return {
-        ...describe(
-          await db.authStore.listKeys(user.id),
-          session.keyId,
-          await db.passkeys.list(user.id),
-        ),
-        providerProofUntil: (await proofUntil(state))?.toISOString() ?? null,
-        emailLink: await hasProvenAddress(db.authStore, user.id),
-      }
-    },
-
-    proofUntil,
-
-    async unlink(c, { user, session }, keyId) {
-      const outcome = await db.begin(async (tx) => {
-        // Two unlinks at once each see the other's method as the one that remains; the lock makes
-        // the second read after the first has finished.
-        await tx.lockUser(user.id)
-        const { methods } = describe(
-          await tx.authStore.listKeys(user.id),
-          session.keyId,
-          await tx.passkeys.list(user.id),
-        )
-        const method = methods.find((candidate) => candidate.id === keyId)
-        if (!method || method.kind === "password") return UnlinkOutcome.NotFound
-        if (!method.canUnlink) return UnlinkOutcome.LastMethod
-        // The devices that signed in with this method stop getting the account's notifications.
-        // Their sessions go with the key, so their subscriptions are found first; a
-        // refusal below rolls this back with the rest.
-        await tx.pushTokens.removeOfKey(user.id, keyId)
-        if (method.kind === "passkey") {
-          // The key's sessions go with it (`auth_sessions` cascades), and so does its passkey row.
-          if (!(await tx.authStore.deleteKey(user.id, keyId))) return UnlinkOutcome.NotFound
-          await recordMethodChange(
-            c,
-            tx,
-            user.id,
-            AuthAuditEventType.SIGN_IN_METHOD_UNLINKED,
-            PASSKEY_METHOD,
-            passkeyIdentifier(method.passkey?.name ?? ""),
-          )
-          return method.current ? UnlinkOutcome.UnlinkedAndSignedOut : UnlinkOutcome.Unlinked
-        }
-        const removed = await signInWith(method.kind, {
-          store: tx.authStore,
-          sessions: own.sessionsOver(tx.sessionStore),
-          secondFactorFor: own.secondFactorAtSignUp,
-        }).disconnect(user.id, keyId)
-        if (!removed) return UnlinkOutcome.NotFound
-        await recordMethodChange(
-          c,
-          tx,
-          user.id,
-          AuthAuditEventType.SIGN_IN_METHOD_UNLINKED,
-          `oauth:${method.kind}`,
-        )
-        return method.current ? UnlinkOutcome.UnlinkedAndSignedOut : UnlinkOutcome.Unlinked
-      })
-      if (outcome === UnlinkOutcome.UnlinkedAndSignedOut) {
-        cookie.clear(c)
-        c.set("auth", null)
-      }
-      return outcome
-    },
+    pendingSignUp: pending.pendingSignUp,
+    confirmSignUp: pending.confirmSignUp,
+    cancelSignUp: pending.cancelSignUp,
+    methods: accountMethods.methods,
+    proofUntil: accountMethods.proofUntil,
+    unlink: accountMethods.unlink,
   }
 }

@@ -522,6 +522,15 @@ describe("SignInMethods", () => {
     expect(row.textContent).toContain("This is your only way to sign in")
   })
 
+  it("does not say a single unlinkable method cannot be unlinked when emailLink covers the account (#1606)", async () => {
+    const removable = { ...google, current: true, canUnlink: true }
+    await mount(<SignInMethods {...methodsProps([], { methods: [removable], emailLink: true })} />)
+
+    const row = find("[data-e2e=sign-in-method-google]")
+    expect(find("[data-e2e=sign-in-method-unlink-google]").textContent).toBe("Unlink Google")
+    expect(row.textContent).not.toContain("This is your only way to sign in")
+  })
+
   it("asks before unlinking, and unlinks nothing when the person cancels", async () => {
     const asked: (string | number)[] = []
     await mount(<SignInMethods {...methodsProps(asked)} />)

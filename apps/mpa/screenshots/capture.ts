@@ -490,7 +490,7 @@ const SCREENS: Screen[] = [
     open: openBilling,
   },
   {
-    // The home page's billing card: the plan alone, on a phone, from the canvas above its
+    // The launch blog post's billing picture: the plan alone, on a phone, from the canvas above its
     // "Billing" title to the canvas below the "Pro plan" card.
     name: "billing-plan",
     forms: ["mobile"],

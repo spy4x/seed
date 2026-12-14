@@ -421,6 +421,63 @@ describe("a blog post", () => {
     expect(germanLine).toContain(`href="/blog/cron-jobs"`)
   })
 
+  describe("keeps each list word on the line of the name it joins (#1476)", () => {
+    type Tag = PublicBlogPost["language"]
+    /**
+     * The "Also in" line of a post in `language` translated into `tags`: its exact text, and its
+     * shape with each unbreakable group in brackets and the links' tags left out.
+     */
+    const line = async (language: Tag, tags: Tag[]) => {
+      const post = {
+        ...FULL,
+        language,
+        translations: tags.map((tag) => ({ language: tag, slug: `post-${tag}` })),
+      }
+      const { get } = await blogSite({
+        ...listing([]),
+        [`/api/blog/posts/cron-jobs`]: () => Response.json({ post, readNext: [] }),
+      })
+      const prefix = language === `en` ? `` : `/${language}`
+      const html = (await get(`${prefix}/blog/cron-jobs`)).body
+        .match(/<p[^>]*data-e2e="blog-post-translations"[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? ``
+      return {
+        text: html.replace(/<[^>]+>/g, ``),
+        shape: html
+          .replace(/<span class="whitespace-nowrap">/g, `[`)
+          .replace(/<\/span>/g, `]`)
+          .replace(/<\/?a\b[^>]*>/g, ``),
+      }
+    }
+
+    it("puts a lone name in a group of its own with nothing else", async () => {
+      expect(await line(`en`, [`de`])).toEqual({
+        text: `Also in: Deutsch`,
+        shape: `Also in: [Deutsch]`,
+      })
+    })
+
+    it("keeps the space before and outside the group, and the word after it with the next name", async () => {
+      expect(await line(`en`, [`de`, `es`])).toEqual({
+        text: `Also in: Deutsch and Español`,
+        shape: `Also in: [Deutsch] [and Español]`,
+      })
+    })
+
+    it("keeps a comma with the name before it, so no line starts with one", async () => {
+      expect(await line(`en`, [`de`, `es`, `fr`])).toEqual({
+        text: `Also in: Deutsch, Español, and Français`,
+        shape: `Also in: [Deutsch,] [Español,] [and Français]`,
+      })
+    })
+
+    it("keeps each Arabic و with the name after it, so none ends a line alone", async () => {
+      const { text, shape } = await line(`ar`, [`de`, `es`, `fr`])
+
+      expect(text).toContain(`Deutsch وEspañol وFrançais`)
+      expect(shape).toContain(`[Deutsch] [وEspañol] [وFrançais]`)
+    })
+  })
+
   it("names no other version for a post without translations (#530)", async () => {
     const { get } = await blogSite(answers(FULL))
     expect((await get("/blog/cron-jobs")).body).not.toContain(`blog-post-translations`)

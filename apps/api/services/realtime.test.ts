@@ -548,6 +548,19 @@ describe("toRequestError", () => {
     expect(error?.details).toEqual({ code: "FILES_OFF" })
   })
 
+  it("maps attachment upload limit refusals to conflict and rate_limited with their codes", () => {
+    expect(toRequestError(new AttachmentError("UPLOADS_PENDING", "wait"))).toMatchObject({
+      code: "conflict",
+      reason: "UPLOADS_PENDING",
+      details: { code: "UPLOADS_PENDING", limit: null },
+    })
+    expect(toRequestError(new AttachmentError("UPLOAD_BUDGET", "later"))).toMatchObject({
+      code: "rate_limited",
+      reason: "UPLOAD_BUDGET",
+      details: { code: "UPLOAD_BUDGET", limit: null },
+    })
+  })
+
   it("does not describe an unexpected failure", () => {
     expect(toRequestError(new Error("boom"))).toBeNull()
   })

@@ -1,0 +1,182 @@
+import {
+  type AccountDeletionBlocker,
+  type AccountDeletionStatus,
+  type ApiSuccessResponse,
+  type SignedInDevice,
+  type SignedInDevicesResponse,
+  type TotpConnectStartResponse,
+  UserMFAStatus,
+} from "@domain/identity"
+import { apiFetch } from "./api.ts"
+import { sessionState, signOutChosen } from "./session.ts"
+
+/**
+ * Changes the password; `signOutOthers` also ends every other session of the person. The change
+ * revokes every API token of the person: `revokedTokens` says how many.
+ */
+export async function changePassword(
+  password: string,
+  newPassword: string,
+  signOutOthers = true,
+): Promise<{ ok: boolean; error?: string; revokedTokens?: number }> {
+  const result = await apiFetch<
+    ApiSuccessResponse & { revokedTokens?: number }
+  >(`/api/auth/password/change`, {
+    method: `POST`,
+    body: JSON.stringify({ password, newPassword, signOutOthers }),
+  })
+  if (!result.ok) {
+    return { ok: false, error: result.error.message }
+  }
+  return { ok: true, revokedTokens: result.data.revokedTokens ?? 0 }
+}
+
+/**
+ * Sets the first password of an account that has none. The server takes it only after a sign-in
+ * with a provider a moment ago.
+ */
+export async function setPassword(
+  newPassword: string,
+  otp?: string,
+): Promise<{ ok: boolean; error?: string }> {
+  const result = await apiFetch<ApiSuccessResponse>(`/api/auth/password/set`, {
+    method: `POST`,
+    // With two-factor on, the authenticator code goes along.
+    body: JSON.stringify(otp === undefined ? { newPassword } : { newPassword, otp }),
+  })
+  return result.ok ? { ok: true } : { ok: false, error: result.error.message }
+}
+
+/** The devices the person is signed in on, this one first. */
+export async function listSessions(): Promise<
+  { ok: true; sessions: SignedInDevice[] } | {
+    ok: false
+    error: string
+    status?: number
+    code?: string
+  }
+> {
+  const result = await apiFetch<SignedInDevicesResponse>(`/api/auth/sessions`)
+  if (!result.ok) {
+    return {
+      ok: false,
+      error: result.error.message,
+      status: result.status,
+      code: result.error.reason,
+    }
+  }
+  return { ok: true, sessions: result.data.sessions }
+}
+
+/** Signs one other device out. */
+export async function endSession(sessionId: number): Promise<{ ok: boolean; error?: string }> {
+  const result = await apiFetch<ApiSuccessResponse>(`/api/auth/sessions/${sessionId}`, {
+    method: `DELETE`,
+  })
+  if (!result.ok) return { ok: false, error: result.error.message }
+  return { ok: true }
+}
+
+/** Signs out every device but this one. */
+export async function endOtherSessions(): Promise<{ ok: boolean; error?: string }> {
+  const result = await apiFetch<ApiSuccessResponse>(`/api/auth/sessions/others`, {
+    method: `DELETE`,
+  })
+  if (!result.ok) return { ok: false, error: result.error.message }
+  return { ok: true }
+}
+
+/**
+ * Starts turning two-factor on. The API asks for proof that it is the account's owner: the
+ * password, or for an account without one, which sends none, a provider sign-in a moment ago.
+ */
+export async function totpConnectStart(password: string | undefined): Promise<
+  | { ok: true; qrcode: string; secret: string }
+  | { ok: false; error: string }
+> {
+  const result = await apiFetch<TotpConnectStartResponse>(
+    `/api/auth/totp/connect/start`,
+    // `JSON.stringify` leaves out the password an account does not have.
+    { method: `POST`, body: JSON.stringify({ password }) },
+  )
+  if (!result.ok) {
+    return { ok: false, error: result.error.message }
+  }
+  return { ok: true, qrcode: result.data.qrcode, secret: result.data.secret }
+}
+
+export async function totpConnectFinish(otp: string): Promise<{ ok: boolean; error?: string }> {
+  const result = await apiFetch<ApiSuccessResponse>(`/api/auth/totp/connect/finish`, {
+    method: `POST`,
+    body: JSON.stringify({ otp }),
+  })
+  if (!result.ok) {
+    return { ok: false, error: result.error.message }
+  }
+  setUserMfa(UserMFAStatus.CONFIGURED)
+  return { ok: true }
+}
+
+/**
+ * Turns two-factor off. The API asks for proof that it is the account's owner: the password, or a
+ * current authenticator code for an account that has no password.
+ */
+export async function totpDisconnect(
+  proof: { password: string } | { otp: string },
+): Promise<{ ok: boolean; error?: string }> {
+  const result = await apiFetch<ApiSuccessResponse>(`/api/auth/totp/disconnect`, {
+    method: `POST`,
+    body: JSON.stringify(proof),
+  })
+  if (!result.ok) {
+    return { ok: false, error: result.error.message }
+  }
+  setUserMfa(UserMFAStatus.NOT_CONFIGURED)
+  return { ok: true }
+}
+
+/** The groups that stop the signed-in person from deleting their account. */
+export async function readAccountDeletionBlockers(): Promise<
+  | { ok: true; blockers: AccountDeletionBlocker[] }
+  | { ok: false; error: string }
+> {
+  const result = await apiFetch<AccountDeletionStatus>(`/api/auth/account/deletion`)
+  if (!result.ok) return { ok: false, error: result.error.message }
+  return { ok: true, blockers: result.data.blockers }
+}
+
+/**
+ * Asks the server to delete the account, with the password and, when two-factor is on, a code.
+ * On success the server has ended every session of this person, so the page is signed out too,
+ * after `leave` has moved it to a page open to anyone: signed out on a page for signed-in people,
+ * the app would send it to sign-in with that page as next.
+ * `blocked` means groups stop it: {@link readAccountDeletionBlockers} names them.
+ */
+export async function deleteAccount(
+  password: string | undefined,
+  otp?: string,
+  leave?: () => void,
+): Promise<
+  | { ok: true; deleteAfter: Date }
+  | { ok: false; blocked: boolean; error: string }
+> {
+  const result = await apiFetch<{ deleteAfter: string }>(`/api/auth/account/delete`, {
+    method: `POST`,
+    // `JSON.stringify` leaves out an undefined code, and the password an account does not have.
+    body: JSON.stringify({ password, otp }),
+  })
+  if (!result.ok) {
+    return { ok: false, blocked: result.status === 409, error: result.error.message }
+  }
+  leave?.()
+  signOutChosen.value = true
+  sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false }
+  return { ok: true, deleteAfter: new Date(result.data.deleteAfter) }
+}
+
+/** Records the signed-in user's new MFA status, so the profile page shows the right control. */
+function setUserMfa(mfa: UserMFAStatus): void {
+  const user = sessionState.value.user
+  if (!user) return
+  sessionState.value = { ...sessionState.value, user: { ...user, mfa } }
+}
