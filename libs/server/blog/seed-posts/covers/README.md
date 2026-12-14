@@ -11,7 +11,7 @@ Translations share their original's cover: a post with a `translationOf` slug us
 the slug it translates and has no cover of its own.
 
 The `hono-saas-starter` cover is a hand-drawn placeholder, made without an image model: replace it
-with `deno task blog:cover` once an image-model key is available, and do not copy the approach.
+with `deno task blog:cover`, and do not copy the approach.
 
 ## The house style
 
@@ -30,16 +30,16 @@ with `deno task blog:cover` once an image-model key is available, and do not cop
 ## Making a cover for a new post
 
 Read the post, pick one scene that shows its point as a metaphor, and run, from the repository
-root, with your OpenAI key in `OPENAI_API_KEY`:
+root, on a machine where the Antigravity CLI (`agy`) is installed and signed in:
 
 ```sh
 deno task blog:cover <slug> "A sealed glass terrarium with a thriving plant inside, sitting on a table, while a faded cloud floats above it."
 ```
 
-The script asks `COVER_MODEL` (`gpt-image-2`) for a landscape 1536×1024 picture at high
-quality, crops it to 16:9 from the middle with ImageMagick (`magick` must be installed), and
-writes the three files here at WebP quality 80 with all metadata stripped. A picture takes a minute
-or two.
+The script asks `agy` to make a 16:9 picture with its image tool, which answers 1344×756 and
+takes no size, so ImageMagick (`magick` must be installed) enlarges and crops it from the middle.
+It writes the three files here at WebP quality 80 with all metadata stripped. A picture takes a
+minute or two, and needs no API key: the Google AI plan `agy` is signed in to pays for it.
 
 Look at the result before you commit it, beside the other covers
 (`magick montage *-640.webp -tile 3x -geometry 400x225+8+8 sheet.png`). Run it again with a
