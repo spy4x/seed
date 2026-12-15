@@ -139,6 +139,7 @@ export default {
     "Algo deu errado no envio. Recarregue a página e tente de novo.",
   "Reason.IDEMPOTENCY_KEY_REUSED": "Algo deu errado no envio. Recarregue a página e tente de novo.",
   "Reason.ID_ALREADY_EXISTS": "Isto já existe. Recarregue a página e tente de novo.",
+  "Reason.IMPORT_BUSY": "Ainda estamos cuidando desta importação. Tente de novo daqui a pouco.",
   "Reason.IMPORT_REFUSED": "Não conseguimos importar este arquivo. Nada foi alterado.",
   "Reason.INTERNAL_ERROR": "Algo deu errado do nosso lado. Tente de novo.",
   "Reason.INVALID_CURSOR": "A lista mudou. Recarregue a página.",

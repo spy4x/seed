@@ -143,6 +143,8 @@ export default {
   "Reason.IDEMPOTENCY_KEY_REUSED":
     "Un problème est survenu lors de l’envoi. Rechargez la page et réessayez.",
   "Reason.ID_ALREADY_EXISTS": "Cet élément existe déjà. Rechargez la page et réessayez.",
+  "Reason.IMPORT_BUSY":
+    "Cette importation est encore en cours de traitement. Réessayez dans un instant.",
   "Reason.IMPORT_REFUSED": "Impossible d’importer ce fichier. Rien n’a été modifié.",
   "Reason.INTERNAL_ERROR": "Un problème est survenu de notre côté. Réessayez.",
   "Reason.INVALID_CURSOR": "La liste a changé. Rechargez la page.",

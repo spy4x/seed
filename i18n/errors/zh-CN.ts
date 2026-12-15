@@ -118,6 +118,7 @@ export default {
   "Reason.IDEMPOTENCY_KEY_INVALID": "发送时出了点问题，请刷新页面后重试。",
   "Reason.IDEMPOTENCY_KEY_REUSED": "发送时出了点问题，请刷新页面后重试。",
   "Reason.ID_ALREADY_EXISTS": "该内容已存在，请刷新页面后重试。",
+  "Reason.IMPORT_BUSY": "这次导入仍在处理中，请稍后再试。",
   "Reason.IMPORT_REFUSED": "无法导入这个文件，没有任何内容被更改。",
   "Reason.INTERNAL_ERROR": "我们这边出了点问题，请重试。",
   "Reason.INVALID_CURSOR": "列表已有变化，请刷新页面。",
