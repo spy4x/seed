@@ -231,6 +231,16 @@ ConfirmSignUpScreen.title	114894e960b76b34
 ConfirmSignUpScreen.unconfirmed	60f30d4864e9238e
 ConfirmSignUpScreen.unknown	b6b0c203ede3c12c
 ConfirmSignUpScreen.unknownColon	76a71d075ec143ba
+DigestUnsubscribe.doneText	76bd7ce07453d929
+DigestUnsubscribe.doneTitle	b23da1a9729f407c
+DigestUnsubscribe.invalidText	5b23f9ae5a28b8a1
+DigestUnsubscribe.invalidTitle	947afc829497fbe5
+DigestUnsubscribe.question	c85224c78cb19518
+DigestUnsubscribe.settings	63568f0582af1e88
+DigestUnsubscribe.submit	1160ac5dc178be43
+DigestUnsubscribe.title	eae6e735a6783fd1
+DigestUnsubscribe.unavailable	b179f1f58db53640
+DigestUnsubscribe.unsubscribing	bbe8574175aba84f
 EmailScreen.addTitle	ca8aa4030a3408ff
 EmailScreen.banner	a2391b04cb0a0cfc
 EmailScreen.cancel	19766ed6ccb2f4a3

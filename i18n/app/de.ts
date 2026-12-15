@@ -1514,6 +1514,18 @@ export default {
     "Du kannst eine Datei pro Tag anfordern. Versuche es heute nach {time} noch einmal.",
   "ProfileExport.tooSoonTomorrow":
     "Du kannst eine Datei pro Tag anfordern. Versuche es morgen nach {time} noch einmal.",
+  "DigestUnsubscribe.title": "Wöchentliche Zusammenfassung beenden",
+  "DigestUnsubscribe.question": "Damit endet die wöchentliche Zusammenfassung per E-Mail.",
+  "DigestUnsubscribe.submit": "Zusammenfassung beenden",
+  "DigestUnsubscribe.unsubscribing": "Wird beendet …",
+  "DigestUnsubscribe.unavailable":
+    "Die Zusammenfassung konnte nicht beendet werden. Prüfe deine Verbindung und versuche es erneut.",
+  "DigestUnsubscribe.doneTitle": "Die Zusammenfassung ist aus",
+  "DigestUnsubscribe.doneText": "Du bekommst keine wöchentliche Zusammenfassung mehr per E-Mail.",
+  "DigestUnsubscribe.settings": "Benachrichtigungseinstellungen",
+  "DigestUnsubscribe.invalidTitle": "Dieser Link funktioniert nicht",
+  "DigestUnsubscribe.invalidText":
+    "Der Link ist unvollständig oder funktioniert nicht mehr. Öffne den Link in der letzten Zusammenfassung per E-Mail.",
   "ProfileNotifications.emptyTitle": "Noch keine Geräte",
   "ProfileNotifications.emptyText":
     "Füge diesen Browser hinzu, um hier Benachrichtigungen zu bekommen.",

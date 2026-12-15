@@ -33,6 +33,8 @@ export const SPA_ROUTES = {
   "/subscribe": { open: true, title: "SubscribeForm.title" },
   "/subscribe/confirm": { open: true, title: "SubscriptionConfirm.title" },
   "/unsubscribe": { open: true, title: "Unsubscribe.title" },
+  // The weekly digest's unsubscribe link lands here, from the API's redirect.
+  "/digest/unsubscribe": { open: true, title: "DigestUnsubscribe.title" },
   "/groups": { open: false, title: "Groups.title" },
   // Before `/groups/:groupId`, which would take "new" for a group's id.
   "/groups/new": { open: false, title: "GroupEditor.newTitle" },
