@@ -1,5 +1,6 @@
 /// <reference lib="deno.ns" />
 import postgres from "postgres"
+import { BILLING_EVENTS } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import {
   type GroupAccessLoss,
@@ -87,6 +88,25 @@ export async function revision(sql: postgres.Sql, groupId: string): Promise<stri
   return (await sql<{ revision: string }[]>`
     SELECT authorization_revision::text AS revision FROM groups WHERE id = ${groupId}
   `)[0].revision
+}
+
+/**
+ * The group's next change sequence and the actor of each "plan changed" outbox row about it, oldest
+ * first: what an open tab of the group sees move when its plan changes.
+ */
+export async function planStamps(
+  sql: postgres.Sql,
+  groupId: string,
+): Promise<{ sequence: number; actors: number[] }> {
+  const [group] = await sql<{ sequence: string }[]>`
+    SELECT next_change_sequence::text AS sequence FROM groups WHERE id = ${groupId}
+  `
+  const rows = await sql<{ actorUserId: number }[]>`
+    SELECT actor_user_id FROM outbox_events
+    WHERE aggregate_id = ${groupId} AND event_kind = ${BILLING_EVENTS.planChanged}
+    ORDER BY id
+  `
+  return { sequence: Number(group.sequence), actors: rows.map((row) => row.actorUserId) }
 }
 
 /**
