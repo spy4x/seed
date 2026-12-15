@@ -12,7 +12,7 @@ import {
   type SeriesWidgetResult,
   type WidgetDefinition,
 } from "@domain/groups"
-import { NoteError } from "./+lib.ts"
+import { NoteError } from "./errors.ts"
 import { fieldErrors } from "@spy4x/validation"
 
 /**

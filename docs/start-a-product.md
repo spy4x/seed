@@ -263,7 +263,7 @@ counts, and a tag's delete confirmation names no notes. A group's empty
 Activity tab does not mention notes. A new account's
 first steps sit on the overview instead, with no note step and no tour stop on the notes, and "Download
 my data" names the profile and groups only. The app's billing screen shows no plan lines, but the
-plans in `libs/domain/billing/+lib.ts` still list notes and files (`features`, `limits`), and the
+plans in `libs/domain/billing/plans.ts` still list notes and files (`features`, `limits`), and the
 website's plans table shows them: write your own. The personal API tokens stay, as their API does:
 the profile, the palette and `/tokens/new` still offer them. The notes import is hidden:
 the notes menu and the palette offer no "Import notes…", and `/imports/new?kind=notes` shows the

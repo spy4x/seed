@@ -1,7 +1,7 @@
 import type { Query } from "@spy4x/platform/cqrs"
 import { pluralize } from "@spy4x/platform/universal/text"
 import type { Actor } from "@domain/identity"
-import { GroupError, GroupRole } from "./+lib.ts"
+import { GroupError, GroupRole } from "./group.ts"
 import { PRODUCT_ACTIVITY_KINDS, type ProductEntityType } from "./product-activity.ts"
 
 /**
