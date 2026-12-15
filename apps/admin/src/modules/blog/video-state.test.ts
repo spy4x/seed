@@ -167,8 +167,10 @@ it(`approves the cut on screen, saving the edited text first`, async () => {
 })
 
 it(`approves without a save when nothing was edited`, async () => {
-  const { request, calls } = fakeRequest(() => [draft], (call) =>
-    call.endsWith(`/approve`) ? ok({ video: approved }) : undefined)
+  const { request, calls } = fakeRequest(
+    () => [draft],
+    (call) => call.endsWith(`/approve`) ? ok({ video: approved }) : undefined,
+  )
   const state = createVideoState(request, createToastStore())
   await state.load(POST_ID)
   await state.approve(PostVideoKind.VIDEO)
@@ -178,16 +180,19 @@ it(`approves without a save when nothing was edited`, async () => {
 })
 
 it(`a refused save approves nothing and puts each field's error under its field`, async () => {
-  const { request, calls } = fakeRequest(() => [draft], (call) =>
-    call.startsWith(`PUT`)
-      ? fail(400, {
-        message: `title must be non-empty`,
-        fields: {
-          title: { code: `minLength`, values: { rule: 1 } },
-          "chapters.0.title": { code: `minLength`, values: { rule: 1 } },
-        },
-      })
-      : undefined)
+  const { request, calls } = fakeRequest(
+    () => [draft],
+    (call) =>
+      call.startsWith(`PUT`)
+        ? fail(400, {
+          message: `title must be non-empty`,
+          fields: {
+            title: { code: `minLength`, values: { rule: 1 } },
+            "chapters.0.title": { code: `minLength`, values: { rule: 1 } },
+          },
+        })
+        : undefined,
+  )
   const state = createVideoState(request, createToastStore())
   await state.load(POST_ID)
   state.edit(PostVideoKind.VIDEO, { ...state.form(PostVideoKind.VIDEO)!, title: `` })
@@ -204,7 +209,8 @@ it(`a refused save approves nothing and puts each field's error under its field`
 
 it(`a cut that changed since it was read approves nothing: the cuts are read again and the reason shown`, async () => {
   let current = draft
-  const message = `A new cut arrived since you watched this one. Watch the new cut, then approve it.`
+  const message =
+    `A new cut arrived since you watched this one. Watch the new cut, then approve it.`
   const { request, calls } = fakeRequest(() => [current], (call) => {
     if (!call.endsWith(`/approve`)) return undefined
     current = { ...draft, cutVersion: 3, title: `Third cut` }

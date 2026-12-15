@@ -226,7 +226,9 @@ export function AdminBlogVideoScreen(props: AdminBlogVideoScreenProps): JSX.Elem
               )}
             tabs={KINDS.map((one, index) => ({
               id: POST_VIDEO_KIND_NAMES[one],
-              label: t.t(one === PostVideoKind.VIDEO ? `AdminBlogVideo.video` : `AdminBlogVideo.short`),
+              label: t.t(
+                one === PostVideoKind.VIDEO ? `AdminBlogVideo.video` : `AdminBlogVideo.short`,
+              ),
               hotkey: String(index + 1),
               content: one === kind && <KindPanel {...props} video={video} />,
             }))}
@@ -274,7 +276,9 @@ function KindPanel(
         <EmptyState
           icon={<IconVideo />}
           headingLevel={2}
-          title={t.t(kind === PostVideoKind.VIDEO ? `AdminBlogVideo.noVideo` : `AdminBlogVideo.noShort`)}
+          title={t.t(
+            kind === PostVideoKind.VIDEO ? `AdminBlogVideo.noVideo` : `AdminBlogVideo.noShort`,
+          )}
           description={t.t(`AdminBlogVideo.noCutHint`)}
         />
       </div>
@@ -328,8 +332,11 @@ function DraftForm(
   const box = useRef<HTMLDivElement>(null)
   const ids = fieldIds(form)
   const known = new Set([`form`, ...ids.map(([path]) => path)])
-  const other = [errors.form, ...Object.entries(errors).filter(([path]) => !known.has(path))
-    .map(([, message]) => message)].filter(Boolean).join(` `)
+  const other = [
+    errors.form,
+    ...Object.entries(errors).filter(([path]) => !known.has(path))
+      .map(([, message]) => message),
+  ].filter(Boolean).join(` `)
 
   // A refused submit lands the operator on the first field to fix; a message tied to no field
   // takes focus itself.

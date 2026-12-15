@@ -77,8 +77,11 @@ function has(selector: string): boolean {
 async function click(selector: string): Promise<void> {
   await act(() => {
     find(selector).dispatchEvent(
-      new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 }) as unknown as
-        Event,
+      new window.MouseEvent("click", {
+        bubbles: true,
+        cancelable: true,
+        button: 0,
+      }) as unknown as Event,
     )
   })
 }
@@ -454,8 +457,10 @@ describe("AdminBlogVideoScreen", () => {
     await mount(<AdminBlogVideoScreen {...read({ ...approved, sends })} />)
     expect(has("[data-e2e=admin-blog-video-sends-empty]")).toBe(false)
     const rows = [...document.querySelectorAll("[data-e2e=admin-blog-video-send]")]
-    expect(rows.map((row) => row.querySelector("[data-e2e=admin-blog-video-send-status]")
-      ?.textContent)).toEqual(["Queued", "Sent", "Withdrawn", "Failed"])
+    expect(rows.map((row) =>
+      row.querySelector("[data-e2e=admin-blog-video-send-status]")
+        ?.textContent
+    )).toEqual(["Queued", "Sent", "Withdrawn", "Failed"])
     expect(rows[0]!.textContent).toContain("Channel 1")
     expect(rows[1]!.querySelector("a")?.getAttribute("href")).toBe(
       "https://video.example.com/watch/1",

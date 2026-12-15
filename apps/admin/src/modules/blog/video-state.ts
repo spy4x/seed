@@ -117,9 +117,7 @@ export function createVideoState(request: AdminFetch, toasts: ToastStore) {
   }
 
   const readVideos = async () => {
-    const result = await attempt(() =>
-      request<{ videos: PostVideoDetail[] }>(`${api()}/videos`)
-    )
+    const result = await attempt(() => request<{ videos: PostVideoDetail[] }>(`${api()}/videos`))
     if (result.ok) show(result.data.videos)
     return result
   }
