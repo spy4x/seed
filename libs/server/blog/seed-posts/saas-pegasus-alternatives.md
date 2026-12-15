@@ -52,7 +52,7 @@ let you publish your app's source or give it away without the maker's consent.
 
 ## Which alternatives are there?
 
-|                    | SaaS Pegasus                                           | Cookiecutter Django    | Seed                                 |
+| Feature            | SaaS Pegasus                                           | Cookiecutter Django    | Seed                                 |
 | ------------------ | ------------------------------------------------------ | ---------------------- | ------------------------------------ |
 | Price              | $449 or $649, once                                     | Free                   | Free                                 |
 | Licence            | Paid, no publishing the code                           | BSD-3-Clause           | MIT                                  |

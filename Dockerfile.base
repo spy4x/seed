@@ -10,8 +10,11 @@ WORKDIR /app
 
 # Install common system dependencies. The worker processes uploaded images with the `vips` command
 # line (docs/files.md, #464): `vips-tools` (libvips 8.15 or newer), `vips-heif` to read HEIC, and
-# `libheif-aom` to write AVIF.
-RUN apk add --no-cache git curl bash libstdc++ libgcc vips-tools vips-heif libheif-aom
+# `libheif-aom` to write AVIF. Retried twice so one transient DNS or Alpine mirror drop does not
+# fail the build.
+RUN apk add --no-cache git curl bash libstdc++ libgcc vips-tools vips-heif libheif-aom \
+  || { sleep 10; apk add --no-cache git curl bash libstdc++ libgcc vips-tools vips-heif libheif-aom; } \
+  || { sleep 30; apk add --no-cache git curl bash libstdc++ libgcc vips-tools vips-heif libheif-aom; }
 
 # Copy dependency manifests for better layer caching. Every workspace member of deno.jsonc needs a
 # line here, or older Deno versions fail `deno install` (tests/dockerfile-base.test.ts checks it).
@@ -31,6 +34,7 @@ COPY libs/domain/groups/deno.json ./libs/domain/groups/deno.json
 COPY libs/domain/identity/deno.json ./libs/domain/identity/deno.json
 COPY libs/domain/imports/deno.json ./libs/domain/imports/deno.json
 COPY libs/domain/notes/deno.json ./libs/domain/notes/deno.json
+COPY libs/domain/operator-tokens/deno.json ./libs/domain/operator-tokens/deno.json
 COPY libs/domain/tags/deno.json ./libs/domain/tags/deno.json
 COPY libs/domain/notifications/deno.json ./libs/domain/notifications/deno.json
 COPY libs/domain/subscribers/deno.json ./libs/domain/subscribers/deno.json

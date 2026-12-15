@@ -1,5 +1,5 @@
 import { signal } from "@preact/signals"
-import { describeError, RealtimeRequestError } from "@spy4x/realtime"
+import { RealtimeRequestError } from "@spy4x/realtime"
 import {
   GROUP_DEFAULT_TIME_ZONE,
   GROUP_DESCRIPTION_MAX,
@@ -31,7 +31,8 @@ import {
   type GroupDraft,
   type GroupEditorErrors,
 } from "@ui/group-editor-screen.tsx"
-import { appText } from "../i18n.ts"
+import type { Message } from "@ui/message.ts"
+import { describeMessage } from "../i18n.ts"
 import { preferencesState } from "./preferences.ts"
 
 /** A group as the API sends it: dates are ISO strings, the sequence a decimal string. */
@@ -95,7 +96,7 @@ export type GroupAction = "save" | "delete" | "restore" | "moveAll"
 
 export { EMPTY_GROUP_DRAFT, type GroupDraft, type GroupEditorErrors }
 
-/** The keys of the editor's own messages in the `app` catalog; {@link appText} reads them. */
+/** The keys of the editor's own messages in the `app` catalog. */
 export const GROUP_MESSAGES = {
   nameRequired: `GroupEditor.nameRequired`,
   nameInvalid: `GroupEditor.nameInvalid`,
@@ -163,13 +164,13 @@ export function checkGroupDraft(
       name: name
         ? null
         : draft.name.trim() === ""
-        ? appText(GROUP_MESSAGES.nameRequired)
-        : appText(GROUP_MESSAGES.nameInvalid),
+        ? { key: GROUP_MESSAGES.nameRequired }
+        : { key: GROUP_MESSAGES.nameInvalid },
       description: description
         ? null
-        : appText(GROUP_MESSAGES.descriptionTooLong, { count: GROUP_DESCRIPTION_MAX }),
-      emoji: emoji ? null : appText(GROUP_MESSAGES.emojiInvalid),
-      timeZone: timeZone ? null : appText(GROUP_MESSAGES.timeZoneInvalid),
+        : { key: GROUP_MESSAGES.descriptionTooLong, values: { count: GROUP_DESCRIPTION_MAX } },
+      emoji: emoji ? null : { key: GROUP_MESSAGES.emojiInvalid },
+      timeZone: timeZone ? null : { key: GROUP_MESSAGES.timeZoneInvalid },
     },
   }
 }
@@ -213,7 +214,7 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
     {
       groupId: string
       action: GroupAction
-      message: string
+      message: Message
       plan?: PlanRefusal
       /** The server refused the group's time zone. */
       zone?: boolean
@@ -232,9 +233,9 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
    */
   const loading = signal(true)
   const creating = signal(false)
-  const error = signal<string | null>(null)
+  const error = signal<Message | null>(null)
   /** The last list read failed; cleared by the next read that succeeds. */
-  const loadError = signal<string | null>(null)
+  const loadError = signal<Message | null>(null)
   let inFlight: Promise<void> | null = null
   let queued: Promise<void> | null = null
 
@@ -271,7 +272,7 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
         loadError.value = null
       },
       (cause) => {
-        loadError.value = describeError(cause, appText(`Groups.loadFailed`))
+        loadError.value = describeMessage(cause, { key: `Groups.loadFailed` })
         throw cause
       },
     ).finally(() => {
@@ -301,7 +302,7 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
     try {
       await refresh("socket")
     } catch (cause) {
-      error.value = describeError(cause, appText(`Groups.loadFailed`))
+      error.value = describeMessage(cause, { key: `Groups.loadFailed` })
     }
   }
 
@@ -415,11 +416,11 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
       return group
     } catch (cause) {
       editorErrors.value = refusedZone(cause)
-        ? { timeZone: appText(GROUP_MESSAGES.timeZoneInvalid) }
+        ? { timeZone: { key: GROUP_MESSAGES.timeZoneInvalid } }
         : {
           form: cause instanceof RealtimeRequestError
-            ? describeError(cause, appText(GROUP_MESSAGES.create))
-            : appText(GROUP_MESSAGES.createOffline),
+            ? describeMessage(cause, { key: GROUP_MESSAGES.create })
+            : { key: GROUP_MESSAGES.createOffline },
         }
       return null
     } finally {
@@ -435,7 +436,7 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
     groupId: string,
     action: GroupAction,
     run: () => Promise<void>,
-    fallback: string,
+    fallback: Message,
   ): Promise<boolean> {
     if (working.value) return false
     working.value = { groupId, action }
@@ -448,7 +449,7 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
       actionError.value = {
         groupId,
         action,
-        message: describeError(cause, fallback),
+        message: describeMessage(cause, fallback),
         ...(plan && { plan }),
         ...(refusedZone(cause) && { zone: true }),
       }
@@ -494,13 +495,13 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
         merge((await dependencies.updateDetails(update)).group)
       }
       // A failure that is not the server's answer means the server was not reached.
-    }, appText(GROUP_MESSAGES.saveOffline))
+    }, { key: GROUP_MESSAGES.saveOffline })
     const failure = actionError.value
     if (done) {
       if (editor.value?.groupId === groupId) editor.value = null
     } else if (failure?.groupId === groupId && failure.action === "save") {
       editorErrors.value = failure.zone
-        ? { timeZone: appText(GROUP_MESSAGES.timeZoneInvalid) }
+        ? { timeZone: { key: GROUP_MESSAGES.timeZoneInvalid } }
         : { form: failure.message }
     }
     return done
@@ -512,7 +513,7 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
       const { group } = await dependencies.remove({ groupId })
       groups.value = groups.value.filter((existing) => existing.id !== groupId)
       deleted.value = [group, ...deleted.value.filter((existing) => existing.id !== groupId)]
-    }, appText(`Groups.deleteFailed`))
+    }, { key: `Groups.deleteFailed` })
   }
 
   async function restore(groupId: string): Promise<boolean> {
@@ -520,7 +521,7 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
       const { group } = await dependencies.restore({ groupId })
       deleted.value = deleted.value.filter((existing) => existing.id !== groupId)
       groups.value = [group, ...groups.value.filter((existing) => existing.id !== groupId)]
-    }, appText(`Groups.restoreFailed`))
+    }, { key: `Groups.restoreFailed` })
   }
 
   /**
@@ -537,7 +538,7 @@ export function createGroupsStore(dependencies: GroupsDependencies) {
         count: result.counts.notes ?? 0,
         tags: result.counts.tags ?? 0,
       }
-    }, appText(`GroupMoveAll.failed`))
+    }, { key: `GroupMoveAll.failed` })
   }
 
   /** Forgets a finished move and a refused one, when their dialog closes. */

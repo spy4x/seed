@@ -34,5 +34,8 @@ Deno.test("no compose service overrides the image's prefilled Deno cache", async
   const overrides = services
     .filter(([, service]) => names(service.environment).includes(`DENO_DIR`))
     .map(([name]) => name)
-  expect(overrides).toEqual([])
+  expect(
+    overrides,
+    `A service runs on the Deno cache its image already holds (tests/compose-deno-dir.test.ts); remove DENO_DIR from the environment of each service below in infra/compose/compose.shared.yml.`,
+  ).toEqual([])
 })

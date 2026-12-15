@@ -126,16 +126,22 @@ export async function hasProvenAddress(store: AuthStore, userId: number): Promis
   return isProven(addressKeyOf(await store.listKeys(userId)))
 }
 
+/** Whether `key` holds a proven e-mail address. */
+export function holdsProvenAddress(key: AuthKey): boolean {
+  return key.email !== null && key.provenAt !== null
+}
+
 /** The key that holds the user's address, in the order `readEmailStatus` describes. */
 function addressKeyOf(keys: AuthKey[]): AuthKey | undefined {
-  const held = (candidate: AuthKey) => candidate.email !== null && candidate.provenAt !== null
   return keys.find((candidate) => candidate.method === PASSWORD_METHOD) ??
-    keys.find((candidate) => candidate.method === EMAIL_CODE_METHOD && held(candidate)) ??
-    keys.find(held)
+    keys.find((candidate) =>
+      candidate.method === EMAIL_CODE_METHOD && holdsProvenAddress(candidate)
+    ) ??
+    keys.find(holdsProvenAddress)
 }
 
 function isProven(key: AuthKey | undefined): boolean {
-  return key?.email != null && key.provenAt !== null
+  return key !== undefined && holdsProvenAddress(key)
 }
 
 /**

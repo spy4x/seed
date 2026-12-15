@@ -163,13 +163,13 @@ export const PUBLISHED_DOCS: readonly PublishedDocGroup[] = [
         file: `docs/backups.md`,
         slug: `backups`,
         text: backups,
-        summary: `Turn on the daily backup, and rehearse it.`,
+        summary: `Turn on the daily backup, and fix it when it is unhealthy.`,
       },
       {
         file: `docs/restore.md`,
         slug: `restore`,
         text: restore,
-        summary: `Bring back the database, the files and the push keys.`,
+        summary: `Bring back the database, the files and the push keys, and rehearse it.`,
       },
       {
         file: `docs/sign-in-providers.md`,

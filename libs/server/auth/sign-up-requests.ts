@@ -66,6 +66,60 @@ export interface SignUpRequest {
   language?: string | null
 }
 
+/**
+ * The emoji a sign-up's label is made of: 32 animals, plants, food and objects, each one code
+ * point from Unicode 6.0 or earlier that draws as an emoji with no variation selector, and no
+ * faces, hands, people or flags, so no two look alike and every mail client draws them.
+ */
+export const SIGN_UP_LABEL_EMOJI = [
+  "🍎",
+  "🍌",
+  "🍇",
+  "🍉",
+  "🍓",
+  "🍍",
+  "🍄",
+  "🌵",
+  "🌻",
+  "🍀",
+  "🐢",
+  "🐙",
+  "🐝",
+  "🐘",
+  "🐧",
+  "🐌",
+  "🐳",
+  "🐞",
+  "🐍",
+  "🚲",
+  "🚀",
+  "⚽",
+  "🎈",
+  "🎸",
+  "🔑",
+  "🔔",
+  "💎",
+  "🎁",
+  "⛵",
+  "🌈",
+  "🍩",
+  "🏠",
+] as const
+
+/**
+ * The label of the waiting sign-up `id`: three emoji, shown in its code mail and on the page
+ * waiting for its code, so the owner of an address that strangers also sign up can tell which
+ * mail answers their own page. Emoji read the same in every language and time zone, are never
+ * mistaken for characters of the code, and are picked by a hash of the id, so the raw id never
+ * reaches the browser.
+ */
+export async function signUpLabel(id: string): Promise<string> {
+  const hash = await sha256Hex(`app.sign-up-label\n${id}`)
+  return [0, 1, 2]
+    .map((byte) => SIGN_UP_LABEL_EMOJI[parseInt(hash.slice(byte * 2, byte * 2 + 2), 16) % 32])
+    .join("")
+}
+
 /** When a sign-up asked for at `now`, or given a new code at `now`, stops working. */
 export function signUpExpiry(now: Date): Date {
   return new Date(now.getTime() + SIGN_UP_TTL_MINUTES * 60_000)

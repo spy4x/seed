@@ -56,7 +56,8 @@ and the rest of the [open issues](https://github.com/spy4x/seed/issues).
   reads right to left.
 - **A file store.** Garage, a bundled S3 store, keeps images and PDFs on notes and profile
   pictures. Uploads go through signed links, and photos become small AVIF and WebP copies with
-  their metadata removed: [docs/files.md](docs/files.md).
+  their metadata removed: [docs/files.md](docs/files.md) for the store,
+  [docs/file-uploads.md](docs/file-uploads.md) for uploads and photos.
 - **Notifications.** In the app, by web push on a phone or desktop, and in Telegram once a person
   links the bot: [docs/telegram.md](docs/telegram.md).
 - **Offline-first SPA.** The SPA keeps the last notes and groups in IndexedDB (the shared data
@@ -204,7 +205,8 @@ app, and [`docs/screenshots/admin-video.ts`](docs/screenshots/admin-video.ts)
 - [Guest accounts](docs/guests.md)
 - [Sign in with Google and GitHub](docs/sign-in-providers.md)
 - [Backups](docs/backups.md): set up, and [restore and rehearse](docs/restore.md).
-- [The file store](docs/files.md): Garage or another S3 store, signed uploads and downloads.
+- [The file store](docs/files.md): Garage or another S3 store, and
+  [file uploads](docs/file-uploads.md): signed uploads and downloads, processed photos.
 - [Every task](docs/development.md) and [the browser tests](docs/browser-tests.md).
 - [Add your first feature](docs/first-feature.md), then
   [the aggregate reference](docs/aggregates.md).
