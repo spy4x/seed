@@ -433,7 +433,7 @@ export default {
   "Import.readFailed": "تعذّرت قراءة هذا الملف",
   "Import.chooseAnother": "اختيار ملف آخر",
   "Import.needsInput": "يحتاج هذا الملف إلى المزيد منك",
-  "Import.needsInputCode": "لا يمكن قراءة الملف حتى تجيب. السبب: {reason}",
+  "Import.needsInputNoForm": "لا يمكن قراءة هذا الملف هنا. اختر ملفًا آخر.",
   "Import.readAgain": "إعادة القراءة",
   "Import.readingAgain": "جارٍ إعادة القراءة…",
   "Import.match": "طابِق الأعمدة",
@@ -447,6 +447,7 @@ export default {
   },
   "Import.further": "في أسفل الملف",
   "Import.line": "السطر",
+  "Import.emptyCell": "فارغ",
   "Import.problem": "المشكلة",
   "Import.more": {
     "zero": "ولا شيء آخر",
@@ -1935,7 +1936,7 @@ export default {
     "سنرسل رمزًا إلى <email>{email}</email>. اكتبه في الخطوة التالية لتأكيد هويتك.",
   "CodeStep.sent": "أرسلنا رمزًا إلى <email>{email}</email>.",
   "CodeStep.invalid":
-    "يتكوّن الرمز من 8 خانات: حروف لاتينية أو أرقام أو - أو _. تحقّق منه وحاول مرة أخرى.",
+    "يتكوّن الرمز من 8 خانات: حروف لاتينية أو أرقام أو «-» أو «_». تحقّق منه وحاول مرة أخرى.",
   "SignInCodeScreen.guest":
     "أنت تستخدم التطبيق كضيف. عند تسجيل الدخول نحفظ ما أنشأته هنا في حساب بهذا البريد. وإن كان لهذا البريد حساب بالفعل، فسنسألك أولًا.",
   "CodeStep.deadTitle": "هذا الرمز لم يعد صالحًا",

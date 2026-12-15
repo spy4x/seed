@@ -335,7 +335,8 @@ export default {
   "Import.readFailed": "このファイルを読み込めませんでした",
   "Import.chooseAnother": "別のファイルを選択",
   "Import.needsInput": "このファイルには追加の情報が必要です",
-  "Import.needsInputCode": "回答するまでファイルを読み込めません。理由: {reason}",
+  "Import.needsInputNoForm":
+    "このファイルはここでは読み込めません。別のファイルを選択してください。",
   "Import.readAgain": "もう一度読み込む",
   "Import.readingAgain": "もう一度読み込んでいます…",
   "Import.match": "列を対応付けてください",
@@ -344,6 +345,7 @@ export default {
   },
   "Import.further": "ファイルのさらに先",
   "Import.line": "行",
+  "Import.emptyCell": "空",
   "Import.problem": "問題",
   "Import.more": {
     "other": "ほか{count}件",

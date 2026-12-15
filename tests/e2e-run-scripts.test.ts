@@ -21,7 +21,13 @@ async function playwrightLines(path: string): Promise<string[]> {
 for (const path of [`e2e/spa/run.sh`, `e2e/mpa/run.sh`]) {
   Deno.test(`${path} passes its arguments to Playwright`, async () => {
     const lines = await playwrightLines(path)
-    expect(lines.length).toBe(1)
-    expect(lines[0]).toMatch(/ "\$@"$/)
+    expect(
+      lines.length,
+      `${path} starts Playwright on exactly one "deno task e2e" line (tests/e2e-run-scripts.test.ts); keep one such line.`,
+    ).toBe(1)
+    expect(
+      lines[0],
+      `${path} passes its arguments to Playwright (tests/e2e-run-scripts.test.ts); end its "deno task e2e" line with "$@".`,
+    ).toMatch(/ "\$@"$/)
   })
 }

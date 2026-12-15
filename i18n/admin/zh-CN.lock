@@ -181,6 +181,9 @@ AdminAuditEvent.noteDeleted	81f7d1888d5a03be
 AdminAuditEvent.noteRestored	d9ea9371955cef7a
 AdminAuditEvent.notesMovedIn	b443c28b1f04f864
 AdminAuditEvent.notesMovedOut	730dde4c93bf9b70
+AdminAuditEvent.operatorTokenCreated	db76e37c328d3938
+AdminAuditEvent.operatorTokenRefused	f23402f4f5bb86f2
+AdminAuditEvent.operatorTokenRevoked	9a41a0e3650bc4f1
 AdminAuditEvent.ownershipTransferred	6ab930808007e75b
 AdminAuditEvent.passkeyRenamed	9bfc231dbfa35fde
 AdminAuditEvent.paymentRefunded	64968a25ab1bd3b6
@@ -1282,7 +1285,7 @@ AdminImports.committing	096b73624b092bdc
 AdminImports.count	1f037cbc3b8fffa5
 AdminImports.failed	031a8f0f659df890
 AdminImports.import	2cff9baabf56ca00
-AdminImports.inputReason	47b5ed072de152e2
+AdminImports.inputReason	3a36b498fa94ec81
 AdminImports.leftOut	10644aeb401d10bf
 AdminImports.loadError	ea32861f24e78436
 AdminImports.loading	994115153e17198d

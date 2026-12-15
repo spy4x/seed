@@ -72,8 +72,9 @@ What else to know:
   English. Its words are the `TelegramBot.*` keys of the `app` catalog.
 
 A link ends with `/unlink` in the chat, "Unlink" on the profile, or "Unlink Telegram" in the admin
-panel. Each writes an audit row. A password reset or change ends it too, and deletes every waiting
-code and "Link" press of the person.
+panel. Each writes an audit row. A password reset or change ends it too. Those two, and the
+admin panel's "Unlink Telegram" and "End sessions", delete every waiting code and
+"Link" press of the person, even when no chat is linked.
 
 A linked account cannot sign in: it only receives notifications and runs commands.
 
@@ -83,6 +84,10 @@ Every notification of a person with a linked chat goes to the chat too. The mess
 button when the app runs on `https`. A person who unlinked, was blocked or was deleted by then gets
 nothing. When the person blocked the bot, the message is dropped; any other failure is retried
 like every job.
+
+A message can arrive twice: when the send succeeds but the job fails before it deletes its row,
+the retry sends it again. Telegram has no idempotency key, and a rare duplicate beats a lost
+message.
 
 ## Add a product's commands
 
@@ -122,8 +127,9 @@ the webhook handling come from `@spy4x/integrations/telegram`.
   enough to use up their tries.
 - Making a code needs a full session, second factor included, and spends the stricter per-user
   rate limit.
-- A password reset or change deletes waiting codes and presses. So one prepared with a stolen
-  session cannot link after the owner has recovered the account.
+- A password reset or change, and an operator's "Unlink Telegram" or "End sessions", delete
+  waiting codes and presses. So one prepared with a stolen session cannot link after the owner or
+  an operator has cleaned up the account.
 - A linked chat acts as its person, with the second factor counted as passed. Unlike an API token,
   it has no group and no read-only scope.
 - So a product must not offer in the bot any command the app guards with a fresh password or code,

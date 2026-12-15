@@ -764,6 +764,7 @@ Import.checked	2d44d3ee66c6c1d6
 Import.choiceLine	e846dae9d02b4360
 Import.chooseAnother	26eac8f8c95b6a86
 Import.committing	c01c4324f1fa14fc
+Import.emptyCell	c6c094bc0054f9cb
 Import.failed	208b06896e2bcd8e
 Import.file	50009ce1da4d15e1
 Import.fileHint	82aee40a5b5ec169
@@ -783,7 +784,7 @@ Import.line	d7852cd0d2453e8c
 Import.match	631fba58db64e6bf
 Import.more	6435d1217d36fd0b
 Import.needsInput	50bc22d9c6020e37
-Import.needsInputCode	95215494d4151186
+Import.needsInputNoForm	2e65367877633a9f
 Import.noValid	4db02786cc59529a
 Import.offline	fa6f334979fde537
 Import.optionsFirst	68de2bf7b5acbd37
