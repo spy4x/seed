@@ -382,7 +382,10 @@ export interface AutoPostSetup {
   posters: Partial<Record<BlogPostJobKind, AutoPoster | null>>
 }
 
-/** A post's cover as an absolute address: its file on the website, else its own address, else `null`. */
+/**
+ * A post's cover as an absolute address: its file on the website, else its own address, else
+ * `null`.
+ */
 export function blogCoverUrl(
   post: { coverFile: string | null; coverUrl: string | null },
   siteUrl: string,

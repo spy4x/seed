@@ -82,8 +82,9 @@ export interface RenderedIssue {
 }
 
 /**
- * Renders `issue` under the app's icon and name, with its buttons in the brand colour, the app's footer, in `language` (`null`: the main language, for an issue to
- * the whole list), and the placeholder `sendIssue` fills per recipient.
+ * Renders `issue` under the app's icon and name, with its buttons in the brand colour and the
+ * app's footer, in `language` (`null`: the main language, for an issue to the whole list), and the
+ * placeholder `sendIssue` fills per recipient.
  */
 export function renderSubscriberIssue(
   brand: MailBrand,
