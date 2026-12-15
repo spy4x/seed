@@ -243,6 +243,15 @@ describe(`parsePostVideoDraftText`, () => {
       body: { ...TEXT, description: `d`.repeat(5001) },
       field: `description`,
     },
+    {
+      name: `a description of lines, as video:cut writes it`,
+      body: { ...TEXT, description: `One. Two.\n\n0:00 Start here\r\n1:15 The fix\tend` },
+    },
+    {
+      name: `a line break in the title`,
+      body: { ...TEXT, title: `a\nb` },
+      field: `title`,
+    },
     { name: `a null character in the title`, body: { ...TEXT, title: NUL }, field: `title` },
     {
       name: `a null character in the description`,
@@ -300,6 +309,16 @@ describe(`parsePostVideoReview`, () => {
   const ROWS: { name: string; body: unknown; field: string }[] = [
     { name: `a full review`, body: body(REVIEW), field: `` },
     { name: `cut version 0`, body: { cutVersion: 0, review: REVIEW }, field: `cutVersion` },
+    {
+      name: `the largest cut version`,
+      body: { cutVersion: 2 ** 31 - 1, review: REVIEW },
+      field: ``,
+    },
+    {
+      name: `a cut version past the column`,
+      body: { cutVersion: 2 ** 31, review: REVIEW },
+      field: `cutVersion`,
+    },
     { name: `a key it does not know`, body: { ...body(REVIEW), x: 1 }, field: `x` },
     { name: `a key the review does not know`, body: with_({ x: 1 }), field: `review.x` },
     {

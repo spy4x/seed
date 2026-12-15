@@ -243,9 +243,12 @@ function checked<T>(result: T | type.errors): T {
   return result
 }
 
-/** Throws `INVALID_REQUEST` naming `field` when `value` holds a character it must not. */
-function refuseUnsafe(field: string, value: string): void {
-  if (hasUnsafeTextCharacters(value)) {
+/**
+ * Throws `INVALID_REQUEST` naming `field` when `value` holds a character it must not. A
+ * `multiline` value may hold line breaks and tabs.
+ */
+function refuseUnsafe(field: string, value: string, multiline = false): void {
+  if (hasUnsafeTextCharacters(value, { multiline })) {
     throw new BlogVideoError(`INVALID_REQUEST`, `${field} holds a character it must not`, {
       [field]: { code: `unsafeCharacters` },
     })
@@ -255,7 +258,7 @@ function refuseUnsafe(field: string, value: string): void {
 /** `text`, or `INVALID_REQUEST` when its title, description or a chapter title is unsafe. */
 function checkedTitle<T extends PostVideoDraftText>(text: T): T {
   refuseUnsafe(`title`, text.title)
-  refuseUnsafe(`description`, text.description)
+  refuseUnsafe(`description`, text.description, true)
   text.chapters.forEach((chapter, i) => refuseUnsafe(`chapters[${i}].title`, chapter.title))
   return text
 }
@@ -293,7 +296,8 @@ const reviewRange = { start: `number >= 0`, end: `number >= 0`, "+": `reject` } 
  * checks every range against `recordingSeconds`.
  */
 export const postVideoReviewSchema = type({
-  cutVersion: `number.integer >= 1`,
+  // An INT4 column: a larger number would reach Postgres and answer 500.
+  cutVersion: `1 <= number.integer <= 2147483647`,
   review: {
     recordingSeconds: `0 < number <= ${POST_VIDEO_REVIEW_MAX_RECORDING_SECONDS}`,
     words: type({ ...reviewRange, text: reviewText }).array()
