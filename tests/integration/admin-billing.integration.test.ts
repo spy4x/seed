@@ -13,6 +13,7 @@ import { PostgresGroupRepository } from "@server/groups/postgres-group-repositor
 import {
   ADMIN_BILLING_CLAIM_LEASE_MS,
   AdminBillingClaimOutcome,
+  type AdminBillingClaimResult,
   auditAdminBillingAction,
   claimAdminBillingAction,
   isOwnerOrMember,
@@ -274,14 +275,39 @@ Deno.test(`admin billing: of two retries racing for a stale claim, one takes it 
 
     await claimAdminBillingAction(sql, claim)
     await expireClaim(sql, claim.idempotencyKey)
-    const outcomes = (await Promise.all([
-      claimAdminBillingAction(sql, claim),
-      claimAdminBillingAction(sql, claim),
-    ])).map((result) => result.outcome).sort()
+    // A third connection locks the row, so both claims read it stale and then both wait at their
+    // takeover UPDATE; only then is the lock let go, and the two UPDATEs run one after the other.
+    let racing: Promise<AdminBillingClaimResult[]> | undefined
+    await sql.begin(async (holder) => {
+      await holder`
+        SELECT 1 FROM admin_billing_actions
+        WHERE idempotency_key = ${claim.idempotencyKey} FOR UPDATE
+      `
+      racing = Promise.all([
+        claimAdminBillingAction(sql, claim),
+        claimAdminBillingAction(sql, claim),
+      ])
+      await waitForTakeovers(sql, 2)
+    })
+    const outcomes = (await racing!).map((result) => result.outcome).sort()
 
     expect(outcomes).toEqual([AdminBillingClaimOutcome.Retry, AdminBillingClaimOutcome.InFlight])
   })
 })
+
+/** Waits, for at most 10 s, until `count` takeover UPDATEs wait for a row lock; throws past it. */
+async function waitForTakeovers(sql: postgres.Sql, count: number): Promise<void> {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const [row] = await sql<{ waiting: number }[]>`
+      SELECT count(*)::int AS waiting FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock'
+        AND query LIKE '%UPDATE admin_billing_actions SET claim_token%'
+    `
+    if (row.waiting >= count) return
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  throw new Error(`${count} takeover UPDATEs never waited for the row lock`)
+}
 
 Deno.test(`admin billing: a key acts and audits once, and is refused for another group`, async () => {
   await withSchema(async (sql) => {
