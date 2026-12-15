@@ -436,6 +436,19 @@ them. `:kind` is `video` or `short`.
 | `PUT /blog/posts/:id/videos/:kind`          | Writes a draft's `{ title, description, chapters, publishAt? }`. An approved or published cut answers 409 `VIDEO_NOT_DRAFT`. |
 | `POST /blog/posts/:id/videos/:kind/approve` | `{ cutVersion, publishAt? }`: approves the cut the operator watched. Another cut answers 409 `VIDEO_CUT_CHANGED`.        |
 | `POST /blog/posts/:id/videos/:kind/withdraw` | Makes the cut a draft again and stops its queued sends. Once a channel sent it, 409 `VIDEO_ALREADY_SENT`.              |
+| `PUT /blog/posts/:id/videos/:kind/captions`  | The raw body is a WebVTT file (`text/vtt`), at most 1 MiB; it replaces the cut's captions.                             |
+| `PUT /blog/posts/:id/videos/:kind/thumbnail` | The raw body is a JPEG or PNG image (`image/jpeg`, `image/png`), at most 2,000,000 bytes; it replaces the thumbnail.   |
+
+- **Captions and thumbnail.** Both routes answer `{ video }`, whose `captions` and `thumbnail` say
+  whether the cut has one. Another type answers 415 `FILE_TYPE`, a body over the cap 413
+  `FILE_TOO_LARGE` (refused from `Content-Length` before reading it when the header says so), and an
+  empty body or bytes that are not the declared type, such as SRT sent as `text/vtt`, 422
+  `FILE_CONTENT`. The server stores the file under a key it makes,
+  `blog/videos/<post id>/<uuid>.vtt|.jpg|.png`, and the old file is queued for deletion. Replacing
+  either on an approved cut makes it a draft again and withdraws its queued sends, since the
+  approval covered the old file; once a channel sent the cut, or it is published, the route answers
+  409 `VIDEO_ALREADY_SENT` and the new file is deleted. Files off answer 409 `FILES_OFF`. Each
+  replace writes one audit row (`blog.video_captions_replaced`, `blog.video_thumbnail_replaced`).
 
 - **Only a draft is edited.** To change an approved cut's text, withdraw it first, then approve it
   again. A new cut is always a draft.
@@ -472,7 +485,7 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: captions and thumbnail uploads ([#1763](https://github.com/spy4x/seed/issues/1763)),
+Next: the captions and thumbnail buttons ([#1799](https://github.com/spy4x/seed/issues/1799)),
 reviewing the cut ([#1195](https://github.com/spy4x/seed/issues/1195)), showing it on the post page
 ([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on this page
 ([#1775](https://github.com/spy4x/seed/issues/1775)) and a demo post with a video

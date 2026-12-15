@@ -128,6 +128,8 @@ const draft: PostVideoDetail = {
   description: "Words",
   chapters: [{ start: 0, title: "Intro" }],
   publishAt: null,
+  captions: false,
+  thumbnail: false,
   sends: [],
 }
 const approved: PostVideoDetail = {
