@@ -1,0 +1,452 @@
+/**
+ * The SQL of a video's approval and its sends (docs/blog.md, "Approval"): the operator's draft
+ * edit, approve and withdraw on `post_videos`, and the `post_video_sends` rows the `blog.video-send`
+ * job reads. Every write locks the video row first and its send rows second, the order the job
+ * keeps too, so a withdraw waits for a send in flight and then sees it sent.
+ *
+ * @module
+ */
+import type postgres from "postgres"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import {
+  BLOG_POST_ENTITY,
+  BLOG_VIDEO_AUDIT_KINDS,
+  BLOG_VIDEO_SEND_JOB,
+  type BlogChannelKind,
+  type BlogVideoErrorCode,
+  channelListsPost,
+  type PostVideoApproval,
+  type PostVideoChapter,
+  type PostVideoDetail,
+  type PostVideoDraftEdit,
+  type PostVideoKind,
+  type PostVideoSend,
+  PostVideoSendStatus,
+  PostVideoStatus,
+  type PostVideoType,
+} from "@domain/blog"
+import type { Language } from "@domain/identity"
+import { enqueueJob } from "../jobs/jobs.ts"
+import type { BlogActor } from "./postgres-blog-repository.ts"
+
+/** Why a write changed nothing; the service turns it into its error. */
+export type VideoRefusal = Extract<
+  BlogVideoErrorCode,
+  | `VIDEO_NOT_FOUND`
+  | `VIDEO_NOT_DRAFT`
+  | `VIDEO_CUT_CHANGED`
+  | `VIDEO_NOT_APPROVED`
+  | `VIDEO_ALREADY_SENT`
+>
+
+/** A write that changed nothing, and why. */
+export type Refused = { refused: VideoRefusal }
+
+/** One send as the job reads it at send time, with its channel, video and post. */
+export interface VideoSendRow {
+  id: string
+  status: PostVideoSendStatus
+  cutVersion: number
+  channel: { id: string; name: string; kind: BlogChannelKind; address: string; archived: boolean }
+  video: {
+    id: string
+    kind: PostVideoKind
+    status: PostVideoStatus
+    cutVersion: number
+    fileKey: string
+    contentType: PostVideoType
+    size: number
+    title: string | null
+    description: string | null
+    chapters: PostVideoChapter[]
+    captionsKey: string | null
+    thumbnailKey: string | null
+    publishAt: Date | null
+  }
+  post: { id: string; slug: string; language: Language; title: string }
+}
+
+/** The approval and send operations, bound to one transaction. */
+export interface PostVideoSendRows {
+  /** The post's cuts with their text and every send, the video before the Short. */
+  list(postId: string): Promise<PostVideoDetail[]>
+  /**
+   * Writes the draft's text, and its publish time unless `edit.publishAt` is left out. Refuses
+   * `VIDEO_NOT_FOUND`, or `VIDEO_NOT_DRAFT` for an approved or published cut.
+   */
+  editDraft(
+    postId: string,
+    kind: PostVideoKind,
+    edit: PostVideoDraftEdit,
+    actor: BlogActor,
+  ): Promise<PostVideoDetail | Refused>
+  /**
+   * Approves the draft at `approval.cutVersion`, sets its publish time, and queues one send and
+   * its job, at that time, for each channel of `kinds` that lists the post. Refuses
+   * `VIDEO_NOT_FOUND`, `VIDEO_NOT_DRAFT` or `VIDEO_CUT_CHANGED` and then changes nothing.
+   */
+  approve(
+    postId: string,
+    kind: PostVideoKind,
+    approval: PostVideoApproval,
+    kinds: ReadonlySet<BlogChannelKind>,
+    actor: BlogActor,
+  ): Promise<PostVideoDetail | Refused>
+  /**
+   * Makes an approved cut a draft again and marks its queued sends withdrawn; the publish time
+   * stays. Refuses `VIDEO_NOT_FOUND`, `VIDEO_NOT_APPROVED` for a draft, or `VIDEO_ALREADY_SENT`
+   * when a channel sent the cut, and then changes nothing.
+   */
+  withdraw(
+    postId: string,
+    kind: PostVideoKind,
+    actor: BlogActor,
+  ): Promise<PostVideoDetail | Refused>
+  /** Marks every queued send of video `videoId` withdrawn: a new cut needs a new approval. */
+  withdrawQueued(videoId: string): Promise<void>
+  /** Send `sendId` with what it sends, locked until the transaction ends; `null` when gone. */
+  lockSend(sendId: string): Promise<VideoSendRow | null>
+  /** Settles send `sendId`: sent at `url`, or withdrawn or failed with `error`. */
+  settle(
+    sendId: string,
+    status: PostVideoSendStatus,
+    outcome?: { url: string } | { error: string },
+  ): Promise<void>
+}
+
+interface LockedVideo {
+  id: string
+  status: PostVideoStatus
+  cutVersion: number
+  publishAt: Date | null
+  slug: string
+  postPublishAt: Date | null
+  postPublishedAt: Date | null
+  language: Language
+  translationOf: string | null
+}
+
+/** Binds the operations to `sql`, which must be a transaction for the writes and `lockSend`. */
+export function postVideoSendRows(sql: postgres.Sql): PostVideoSendRows {
+  /** The post's cut of `kind` and the post's times, locked; `null` when there is none. */
+  async function lockVideo(postId: string, kind: PostVideoKind): Promise<LockedVideo | null> {
+    const [row] = await sql<LockedVideo[]>`
+      SELECT v.id, v.status, v.cut_version, v.publish_at, p.slug, p.publish_at AS post_publish_at,
+        p.published_at AS post_published_at, p.language, p.translation_of
+      FROM post_videos v JOIN blog_posts p ON p.id = v.post_id
+      WHERE v.post_id = ${postId} AND v.kind = ${kind}
+      FOR UPDATE OF v
+    `
+    return row ?? null
+  }
+
+  async function audit(
+    kind: string,
+    actor: BlogActor,
+    postId: string,
+    details: Record<string, string | number | null>,
+  ): Promise<void> {
+    await sql`
+      INSERT INTO audit_events
+        (event_kind, actor_user_id, request_id, entity_type, entity_id, details)
+      VALUES (${kind}, ${actor.userId}, ${actor.requestId}, ${BLOG_POST_ENTITY}, ${postId},
+        ${sql.json(details)})
+    `
+  }
+
+  async function detail(postId: string, kind: PostVideoKind): Promise<PostVideoDetail> {
+    const [video] = (await rows.list(postId)).filter((v) => v.kind === kind)
+    return video
+  }
+
+  const rows: PostVideoSendRows = {
+    async list(postId) {
+      const videos = await sql<VideoDetailRow[]>`
+        SELECT id, post_id, kind, content_type, size, status, cut_version, approved_at,
+          approved_by_name, created_at, updated_at, title, description, chapters, publish_at
+        FROM post_videos WHERE post_id = ${postId} ORDER BY kind
+      `
+      const sends = await sql<SendRow[]>`
+        SELECT s.id, s.video_id, s.channel_id, c.name AS channel_name, c.kind AS channel_kind,
+          s.cut_version, s.status, s.url, s.error, s.updated_at
+        FROM post_video_sends s
+        JOIN post_videos v ON v.id = s.video_id
+        JOIN blog_channels c ON c.id = s.channel_id
+        WHERE v.post_id = ${postId}
+        ORDER BY s.cut_version DESC, s.id DESC
+      `
+      return videos.map((v) => toDetail(v, sends.filter((s) => s.videoId === v.id)))
+    },
+
+    async editDraft(postId, kind, edit, actor) {
+      const video = await lockVideo(postId, kind)
+      if (!video) return { refused: `VIDEO_NOT_FOUND` }
+      if (video.status !== PostVideoStatus.DRAFT) return { refused: `VIDEO_NOT_DRAFT` }
+      await sql`
+        UPDATE post_videos SET title = ${edit.title}, description = ${edit.description},
+          chapters = ${sql.json(edit.chapters as postgres.JSONValue)},
+          publish_at = ${edit.publishAt === undefined ? video.publishAt : edit.publishAt},
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ${video.id}
+      `
+      await audit(BLOG_VIDEO_AUDIT_KINDS.draftEdited, actor, postId, {
+        slug: video.slug,
+        kind,
+        cutVersion: video.cutVersion,
+      })
+      return await detail(postId, kind)
+    },
+
+    async approve(postId, kind, approval, kinds, actor) {
+      const video = await lockVideo(postId, kind)
+      if (!video) return { refused: `VIDEO_NOT_FOUND` }
+      if (video.status !== PostVideoStatus.DRAFT) return { refused: `VIDEO_NOT_DRAFT` }
+      if (video.cutVersion !== approval.cutVersion) return { refused: `VIDEO_CUT_CHANGED` }
+      const [{ publishAt }] = await sql<{ publishAt: Date }[]>`
+        UPDATE post_videos SET status = ${PostVideoStatus.APPROVED},
+          approved_at = CURRENT_TIMESTAMP, approved_by_id = ${actor.userId},
+          approved_by_name = (
+            SELECT NULLIF(btrim(concat_ws(' ', first_name, last_name)), '')
+            FROM users WHERE id = ${actor.userId}
+          ),
+          publish_at = coalesce(${approval.publishAt}::timestamptz, ${video.publishAt}::timestamptz,
+            ${video.postPublishAt}::timestamptz, ${video.postPublishedAt}::timestamptz,
+            CURRENT_TIMESTAMP),
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ${video.id}
+        RETURNING publish_at
+      `
+      const channels = await sql<ChannelRow[]>`
+        SELECT id, languages, starts_at, archived_at FROM blog_channels
+        WHERE kind = ANY(${[...kinds]}) AND archived_at IS NULL ORDER BY id
+      `
+      // The post as it will be when the video goes out: a scheduled post is live by then.
+      const live = {
+        id: postId,
+        language: video.language,
+        translationOf: video.translationOf,
+        status: `published` as const,
+        publishedAt: (video.postPublishedAt ?? publishAt).toISOString(),
+      }
+      // A send of this cut withdrawn or failed before is replaced by a new row, so its old job,
+      // still waiting or not, finds it gone and does nothing.
+      await sql`
+        DELETE FROM post_video_sends
+        WHERE video_id = ${video.id} AND cut_version = ${video.cutVersion}
+          AND status <> ${PostVideoSendStatus.SENT}
+      `
+      for (const channel of channels) {
+        const listed = channelListsPost({
+          id: channel.id,
+          languages: channel.languages,
+          startsAt: channel.startsAt?.toISOString() ?? null,
+          archivedAt: null,
+        }, live)
+        if (!listed) continue
+        const [send] = await sql<{ id: string }[]>`
+          INSERT INTO post_video_sends (id, video_id, channel_id, cut_version)
+          VALUES (${uuidV7()}, ${video.id}, ${channel.id}, ${video.cutVersion})
+          ON CONFLICT (video_id, channel_id, cut_version) DO NOTHING
+          RETURNING id
+        `
+        if (send) await enqueueJob(sql, BLOG_VIDEO_SEND_JOB, send.id, { at: publishAt })
+      }
+      await audit(BLOG_VIDEO_AUDIT_KINDS.approved, actor, postId, {
+        slug: video.slug,
+        kind,
+        cutVersion: video.cutVersion,
+        publishAt: publishAt.toISOString(),
+      })
+      return await detail(postId, kind)
+    },
+
+    async withdraw(postId, kind, actor) {
+      const video = await lockVideo(postId, kind)
+      if (!video) return { refused: `VIDEO_NOT_FOUND` }
+      if (video.status === PostVideoStatus.DRAFT) return { refused: `VIDEO_NOT_APPROVED` }
+      const sends = await sql<{ status: PostVideoSendStatus }[]>`
+        SELECT status FROM post_video_sends
+        WHERE video_id = ${video.id} AND cut_version = ${video.cutVersion}
+        FOR UPDATE
+      `
+      if (sends.some((s) => s.status === PostVideoSendStatus.SENT)) {
+        return { refused: `VIDEO_ALREADY_SENT` }
+      }
+      await sql`
+        UPDATE post_videos SET status = ${PostVideoStatus.DRAFT}, approved_at = NULL,
+          approved_by_id = NULL, approved_by_name = NULL, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ${video.id}
+      `
+      await rows.withdrawQueued(video.id)
+      await audit(BLOG_VIDEO_AUDIT_KINDS.withdrawn, actor, postId, {
+        slug: video.slug,
+        kind,
+        cutVersion: video.cutVersion,
+      })
+      return await detail(postId, kind)
+    },
+
+    async withdrawQueued(videoId) {
+      await sql`
+        UPDATE post_video_sends SET status = ${PostVideoSendStatus.WITHDRAWN},
+          updated_at = CURRENT_TIMESTAMP
+        WHERE video_id = ${videoId} AND status = ${PostVideoSendStatus.QUEUED}
+      `
+    },
+
+    async lockSend(sendId) {
+      const [row] = await sql<LockedSendRow[]>`
+        SELECT s.id, s.status, s.cut_version,
+          c.id AS channel_id, c.name AS channel_name, c.kind AS channel_kind,
+          c.address AS channel_address, c.archived_at IS NOT NULL AS channel_archived,
+          v.id AS video_id, v.kind AS video_kind, v.status AS video_status,
+          v.cut_version AS video_cut_version, v.file_key, v.content_type, v.size, v.title,
+          v.description, v.chapters, v.captions_key, v.thumbnail_key, v.publish_at,
+          p.id AS post_id, p.slug, p.language, p.title AS post_title
+        FROM post_video_sends s
+        JOIN blog_channels c ON c.id = s.channel_id
+        JOIN post_videos v ON v.id = s.video_id
+        JOIN blog_posts p ON p.id = v.post_id
+        WHERE s.id = ${sendId}
+        FOR UPDATE OF s
+      `
+      if (!row) return null
+      return {
+        id: row.id,
+        status: row.status,
+        cutVersion: row.cutVersion,
+        channel: {
+          id: row.channelId,
+          name: row.channelName,
+          kind: row.channelKind,
+          address: row.channelAddress,
+          archived: row.channelArchived,
+        },
+        video: {
+          id: row.videoId,
+          kind: row.videoKind,
+          status: row.videoStatus,
+          cutVersion: row.videoCutVersion,
+          fileKey: row.fileKey,
+          contentType: row.contentType,
+          size: Number(row.size),
+          title: row.title,
+          description: row.description,
+          chapters: row.chapters ?? [],
+          captionsKey: row.captionsKey,
+          thumbnailKey: row.thumbnailKey,
+          publishAt: row.publishAt,
+        },
+        post: { id: row.postId, slug: row.slug, language: row.language, title: row.postTitle },
+      }
+    },
+
+    async settle(sendId, status, outcome) {
+      const url = outcome && `url` in outcome ? outcome.url.slice(0, 2000) : null
+      const error = outcome && `error` in outcome ? outcome.error.slice(0, 500) : null
+      await sql`
+        UPDATE post_video_sends SET status = ${status}, url = ${url}, error = ${error},
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ${sendId}
+      `
+    },
+  }
+  return rows
+}
+
+interface ChannelRow {
+  id: string
+  languages: Language[]
+  startsAt: Date | null
+  archivedAt: Date | null
+}
+
+interface VideoDetailRow {
+  id: string
+  postId: string
+  kind: PostVideoKind
+  contentType: PostVideoType
+  size: string | number | bigint
+  status: PostVideoStatus
+  cutVersion: number
+  approvedAt: Date | null
+  approvedByName: string | null
+  createdAt: Date
+  updatedAt: Date
+  title: string | null
+  description: string | null
+  chapters: PostVideoChapter[] | null
+  publishAt: Date | null
+}
+
+interface SendRow {
+  id: string
+  videoId: string
+  channelId: string
+  channelName: string
+  channelKind: BlogChannelKind
+  cutVersion: number
+  status: PostVideoSendStatus
+  url: string | null
+  error: string | null
+  updatedAt: Date
+}
+
+interface LockedSendRow {
+  id: string
+  status: PostVideoSendStatus
+  cutVersion: number
+  channelId: string
+  channelName: string
+  channelKind: BlogChannelKind
+  channelAddress: string
+  channelArchived: boolean
+  videoId: string
+  videoKind: PostVideoKind
+  videoStatus: PostVideoStatus
+  videoCutVersion: number
+  fileKey: string
+  contentType: PostVideoType
+  size: string | number | bigint
+  title: string | null
+  description: string | null
+  chapters: PostVideoChapter[] | null
+  captionsKey: string | null
+  thumbnailKey: string | null
+  publishAt: Date | null
+  postId: string
+  slug: string
+  language: Language
+  postTitle: string
+}
+
+function toDetail(row: VideoDetailRow, sends: SendRow[]): PostVideoDetail {
+  return {
+    id: row.id,
+    postId: row.postId,
+    kind: row.kind,
+    contentType: row.contentType,
+    size: Number(row.size),
+    status: row.status,
+    cutVersion: row.cutVersion,
+    approvedAt: row.approvedAt?.toISOString() ?? null,
+    approvedByName: row.approvedByName,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
+    title: row.title,
+    description: row.description,
+    chapters: row.chapters ?? [],
+    publishAt: row.publishAt?.toISOString() ?? null,
+    sends: sends.map((s): PostVideoSend => ({
+      id: s.id,
+      channelId: s.channelId,
+      channelName: s.channelName,
+      channelKind: s.channelKind,
+      cutVersion: s.cutVersion,
+      status: s.status,
+      url: s.url,
+      error: s.error,
+      updatedAt: s.updatedAt.toISOString(),
+    })),
+  }
+}

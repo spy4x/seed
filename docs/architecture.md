@@ -100,7 +100,9 @@ and the worker drops subscriber jobs.
 - **Cleanup.** The nightly cleanup removes requests older than a day.
 
 **Issues.** `subscribers:send` runs in the worker container and reads `{ id, subject, preheader?,
-blocks }`. Each block is a `heading`, a `paragraph`, a `list` or a `button`. Rerunning the same
+blocks }`. Each block is a `heading`, a `paragraph`, a `list`, a `button` or an `image`
+(`{ src, alt, href }`: a picture linked to `href`; `src` is an `https:` or `http:` address in plain
+ASCII, or the send stops with an error). Rerunning the same
 `id` mails only who has not got it. In development the mail lands in `dev_mail`, without the
 `List-Unsubscribe` header.
 

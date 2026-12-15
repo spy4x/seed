@@ -24,6 +24,7 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/server/blog/seed-posts.ts`, `seed-posts/` | Seed's own posts as Markdown files, loaded only in demo mode and by `deno task db:seed` ([demo.md](demo.md#seeds-own-blog-posts)). |
 | `apps/api/routes/admin/blog.ts`            | `/api/admin/blog/*`, behind the operator gate.                                        |
 | `libs/domain/blog/videos.ts`, `apps/api/services/blog-videos.ts`, `apps/api/services/blog-upload-tokens.ts` | A post's video and Short, and the upload tokens that send them ([below](#videos)). |
+| `libs/server/blog/post-video-sends.ts`, `libs/server/blog/blog-video-send-job.ts`, `apps/api/routes/admin/blog-video-approval.ts` | A video's approval, its sends and the `blog.video-send` job ([below](#approval)). |
 | `apps/admin/src/modules/blog/`             | The admin pages: the list (`/blog`), the editor (`/blog/new`, `/blog/:id`), the channels (`/blog/channels`) and a post's sharing page (`/blog/:id/sharing`). |
 | `libs/ui/admin-blog-*.tsx`                 | Their screens: the list, the editor and its dialogs.                                  |
 | `apps/api/routes/blog.ts`                  | `/api/blog/*`, public: `posts?topic=`, `posts/:slug`, `topics`, `feed`.               |
@@ -114,9 +115,11 @@ next crawl. Without the key nothing is sent.
 ## The newsletter send
 
 Publishing with a list ("Also email this post") stores `newsletter_list`. When the post is live,
-the `blog.publish` job queues a newsletter issue: the title, the intro (or, without one, the
-description), the key points and a "Read the post" button to the post's own address on
-`MPA_DOMAIN`. The issue id is the post's id.
+the `blog.publish` job queues a newsletter issue. Under the app's icon and name come the post's
+cover linked to the post (when it has one), the intro (or, without one, the description), "In
+short" with the key points (when there are any) and a "Read the post" button to the post's own
+address on `MPA_DOMAIN`. The subject is the title, so the body does not repeat it. The issue id is
+the post's id.
 
 **Nothing goes out before the website shows the post** (#733). Before it queues the issue or the
 Dev.to cross-post, the job asks the website for the post's address: it must answer 200, without a
@@ -420,8 +423,43 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
 - **Without a file store** every route answers 409 `FILES_OFF`.
 - **Limits.** The token API's rate limits apply, and a request body is at most 1 KiB.
 
-Next: editing, approving and scheduling the video in the admin
-([#1194](https://github.com/spy4x/seed/issues/1194)), reviewing the cut
+### Approval
+
+Nothing goes out before an operator approves the cut. The check sits in the job that sends, not
+only behind the route, so a send queued for a cut that is no longer approved sends nothing. The
+operator routes sit in the operator area, behind its session gate; an upload token opens none of
+them. `:kind` is `video` or `short`.
+
+| Route                                       | What                                                                                                                   |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `GET /blog/posts/:id/videos`                | Each cut with its title, description, chapters, publish time and sends.                                                |
+| `PUT /blog/posts/:id/videos/:kind`          | Writes a draft's `{ title, description, chapters, publishAt? }`. An approved or published cut answers 409 `VIDEO_NOT_DRAFT`. |
+| `POST /blog/posts/:id/videos/:kind/approve` | `{ cutVersion, publishAt? }`: approves the cut the operator watched. Another cut answers 409 `VIDEO_CUT_CHANGED`.        |
+| `POST /blog/posts/:id/videos/:kind/withdraw` | Makes the cut a draft again and stops its queued sends. Once a channel sent it, 409 `VIDEO_ALREADY_SENT`.              |
+
+- **Only a draft is edited.** To change an approved cut's text, withdraw it first, then approve it
+  again. A new cut is always a draft.
+- **The publish time** is the one the approval sends, else the one set on the draft, else the
+  post's publish time, else when the post last went live, else now. A withdraw keeps it.
+- **The sends.** An approval writes one `post_video_sends` row per channel that takes the kind,
+  is not archived and lists the post as it will be when live, and queues one `blog.video-send` job
+  for each at the publish time, in the same transaction. A row is queued, sent (with the channel's
+  address), withdrawn or failed (with the reason). A withdraw and a new cut mark the queued rows
+  withdrawn. The demo's nightly wipe keeps the rows, like the videos.
+- **The job** (`libs/server/blog/blog-video-send-job.ts`) locks its row, sends only a queued row
+  whose video is still approved at the same cut on a channel that is not archived, and marks any
+  other queued row withdrawn. It reads the file, title, description, chapters, captions and
+  thumbnail when it sends, so a sender gets what the row holds then. A channel kind without a
+  sender fails the row with a clear error. Each sender must be idempotent: a retry after a crash
+  may call it twice for one send.
+- **No channel takes a video yet.** `BLOG_VIDEO_CHANNEL_KINDS` is empty until the YouTube upload
+  ([#1133](https://github.com/spy4x/seed/issues/1133)) and the Short on social networks
+  ([#1134](https://github.com/spy4x/seed/issues/1134)) add their kinds and senders
+  (`JobDeps.videoSenders`).
+
+Next: the admin screen that edits, approves and withdraws the video
+([#1762](https://github.com/spy4x/seed/issues/1762)), captions and thumbnail uploads
+([#1763](https://github.com/spy4x/seed/issues/1763)), reviewing the cut
 ([#1195](https://github.com/spy4x/seed/issues/1195)) and showing it on the post page
 ([#1196](https://github.com/spy4x/seed/issues/1196)).
 

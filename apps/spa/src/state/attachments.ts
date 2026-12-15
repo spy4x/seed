@@ -1,4 +1,4 @@
-import { signal } from "@preact/signals"
+import { computed, signal } from "@preact/signals"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { formatBytes } from "@spy4x/platform/universal/format-number"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -12,7 +12,7 @@ import {
 } from "@domain/attachments"
 import type { KeyedMessage, Message } from "@ui/message.ts"
 import { describeMessage } from "../i18n.ts"
-import { callCommand, callQuery, canCall } from "../modules.ts"
+import { callCommand, callQuery, canCall, currentLayer } from "../modules.ts"
 import { preferencesState } from "./preferences.ts"
 
 /** Where a row stands: the same words as preact-ui's `AttachmentList`. */
@@ -66,6 +66,11 @@ export interface AttachmentDependencies {
   download(input: { groupId: string; id: string }): Promise<{ url: string }>
   /** Whether a call made now reaches the server. */
   canCall(): boolean
+  /**
+   * Whether the record's create still waits in its offline queue: the server does not have the
+   * record yet, so a file signed for it now would be refused.
+   */
+  recordQueued(recordId: string): boolean
   /** The locale sizes are written in: the one the person's dates follow. */
   locale(): string
 }
@@ -172,8 +177,8 @@ export interface AttachmentsStoreOptions {
  * An upload is signed, PUT straight to the store with its progress, then confirmed, which checks
  * the stored bytes and the group's caps on the server. A file chosen on a record not created yet,
  * or while the page has no network, waits; {@link AttachmentsStore.flush} sends what waits once the
- * record exists and the network is back. The browser refuses a type, a size or a full record
- * before anything is sent, with the sentence the server would give.
+ * record exists, its create has left its queue and the network is back. The browser refuses a
+ * type, a size or a full record before anything is sent, with the sentence the server would give.
  *
  * It holds one record: an answer for a record the page has left is dropped.
  */
@@ -194,6 +199,8 @@ export function createAttachmentsStore(
   const plan = signal<PlanRefusal | null>(null)
   /** The last finished upload, for one `role="status"` region: "scan.pdf uploaded". */
   const announcement = signal<Message>(``)
+  /** Some file is not on the server yet: leaving the page now would lose it. */
+  const unsent = computed(() => rows.value.some((row) => row.status !== `ready`))
   const files = new Map<string, File>()
   const aborts = new Map<string, AbortController>()
   /** The signed upload of each row that has one and is not confirmed yet. */
@@ -333,7 +340,10 @@ export function createAttachmentsStore(
     void flush()
   }
 
-  /** Uploads every waiting file, once the record exists and the page can reach the server. */
+  /**
+   * Uploads every waiting file, once the record exists, its create is no longer queued and the
+   * page can reach the server.
+   */
   async function flush(): Promise<void> {
     if (recordId.value === null || !dependencies.canCall()) return
     const waiting = rows.value.filter((row) => row.status === `waiting`)
@@ -347,6 +357,11 @@ export function createAttachmentsStore(
     const record = recordId.value
     const read = opened
     if (!file || group === null || record === null) return
+    // The server has no record to attach to before its queued create is sent: the file waits, and
+    // the next flush (the page runs one on every change to the queue) sends it.
+    if (dependencies.recordQueued(record)) {
+      return update(id, { status: `waiting`, error: undefined })
+    }
     // A retry signs anew: the failed try's upload is let go first.
     release(id)
     const abort = new AbortController()
@@ -488,6 +503,7 @@ export function createAttachmentsStore(
     refusals,
     plan,
     announcement,
+    unsent,
     open,
     created,
     add,
@@ -546,6 +562,11 @@ export interface AttachmentKind {
   prefix: string
   /** The payload field that names the record in `list` and `sign`: `noteId`. */
   recordField: string
+  /**
+   * Whether the record's create still waits in its offline queue; a kind with no queue leaves it
+   * out, and its records are never queued.
+   */
+  recordQueued?: (recordId: string) => boolean
 }
 
 /** How {@link attachmentCalls} reaches the server; tests pass one that records the calls. */
@@ -561,7 +582,7 @@ const APP_PORT: AttachmentCallPort = { query: callQuery, command: callCommand }
  * out as the kind's own record field.
  */
 export function attachmentCalls(
-  { prefix, recordField }: AttachmentKind,
+  { prefix, recordField, recordQueued = () => false }: AttachmentKind,
   port: AttachmentCallPort = APP_PORT,
 ): AttachmentDependencies {
   return {
@@ -575,11 +596,21 @@ export function attachmentCalls(
     remove: (input) => port.command(`${prefix}.remove`, input),
     download: (input) => port.query(`${prefix}.download`, input),
     canCall,
+    recordQueued,
     locale: () => preferencesState.format.peek().locale,
   }
 }
 
 /** The files of the note the page shows. */
 export const noteAttachmentsStore = createAttachmentsStore(
-  attachmentCalls({ prefix: `attachment`, recordField: `noteId` }),
+  attachmentCalls({
+    prefix: `attachment`,
+    recordField: `noteId`,
+    // A conflicted create stays in the queue too: the server refused it, so the note is not there.
+    // An edit merged into a create that may not have arrived (`ownCreate`) sends it again if needed.
+    recordQueued: (noteId) =>
+      currentLayer()?.notes.outbox.entries().some((entry) =>
+        entry.entityId === noteId && (entry.kind === `create` || entry.ownCreate === true)
+      ) ?? false,
+  }),
 )

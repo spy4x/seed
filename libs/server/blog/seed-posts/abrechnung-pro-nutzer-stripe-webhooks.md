@@ -34,7 +34,7 @@ Webhook-Handler gut lief, bis Stripe ein Ereignis wiederholt hat. Alles steht im
 ## Was bedeutet Abrechnung pro Nutzer in Seed?
 
 Die Abrechnung gehört einer Gruppe, dem Team in Seed. Jede Gruppe hat ein Abo, das ihr Eigentümer
-bezahlt. Der Katalog hat zwei Pläne ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/+lib.ts)):
+bezahlt. Der Katalog hat zwei Pläne ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/plans.ts)):
 
 | Plan | Preis                         | Mitglieder | Testphase |
 | ---- | ----------------------------- | ---------- | --------- |

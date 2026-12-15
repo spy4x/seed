@@ -32,7 +32,7 @@ webhook بمعرّف حدثه في المعاملة نفسها التي تطبّ
 ## ماذا تعني الفوترة لكل مستخدم في Seed؟
 
 الفوترة تخصّ المجموعة، وهي الفريق في Seed. لكل مجموعة اشتراك واحد يدفعه مالكها. في الكتالوج خطتان
-([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/+lib.ts)):
+([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/plans.ts)):
 
 | الخطة | السعر                | الأعضاء | التجربة |
 | ----- | -------------------- | ------- | ------- |

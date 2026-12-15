@@ -6,6 +6,7 @@ import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
 import type { Actor } from "@domain/identity"
 import {
   IMPORT_FILE_MAX_BYTES,
+  ImportCancelCommand,
   ImportCheckQuery,
   type ImportCheckResult,
   importCommitBodySchema,
@@ -38,6 +39,7 @@ export interface ImportsRouteDependencies {
   commit(command: ImportCommitCommand): Promise<ImportSummary>
   options(command: ImportOptionsCommand): Promise<ImportSummary>
   undo(command: ImportUndoCommand): Promise<ImportSummary>
+  cancel(command: ImportCancelCommand): Promise<void>
   /** See `NotesRouteDependencies.expectedOrigin`. */
   expectedOrigin?: string
 }
@@ -57,6 +59,8 @@ export interface ImportsRouteDependencies {
  * - `POST /:importId/options` takes `{ options }`, the same object an upload's `options` query
  *   takes, answers an import that needs input and queues its read again; 202 with the import.
  * - `POST /:importId/undo` removes the records the save made.
+ * - `DELETE /:importId` cancels an import that is read but not saved: deletes it with its file;
+ *   204 with no body.
  *
  * Writes need the web app's origin and accept an `Idempotency-Key` header.
  */
@@ -147,6 +151,16 @@ export function createImportsRoute(dependencies: ImportsRouteDependencies): Hono
         }),
       )
       return c.json(result)
+    })
+    .delete("/:importId", requireSameOrigin, async (c) => {
+      await dependencies.cancel(
+        new ImportCancelCommand({
+          ...refOf(c),
+          requestId: c.get("requestId"),
+          idempotencyKey: c.req.header("idempotency-key"),
+        }),
+      )
+      return c.body(null, 204)
     })
 }
 
