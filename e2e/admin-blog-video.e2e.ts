@@ -83,7 +83,17 @@ async function sendCut(page: Page, request: APIRequestContext, postId: string) {
   expect(done.status, JSON.stringify(done.json)).toBe(200)
 }
 
+/**
+ * Scans the page at rest. A toast fades in over 300 ms, and axe measures its text's contrast
+ * against a half-transparent box while it does, so the scan waits for every finite animation.
+ */
 async function expectNoAxeViolations(page: Page) {
+  await page.waitForFunction(() =>
+    document.getAnimations().every((animation) =>
+      animation.playState !== `running` ||
+      animation.effect?.getComputedTiming().endTime === Infinity
+    )
+  )
   const axe = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
     .analyze()
@@ -92,6 +102,8 @@ async function expectNoAxeViolations(page: Page) {
 }
 
 test("an operator edits a sent cut's title, approves it and withdraws the approval", async ({ browser, request }) => {
+  // Sign-up, a saved post, an upload token, a multipart upload and two axe scans.
+  test.setTimeout(120_000)
   const email = `e2e-blog-video-${uuidV7().slice(-8)}@example.com`
   let admin: BrowserContext | null = null
   try {
@@ -113,12 +125,14 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     await ops.locator("[data-e2e=auth-form-submit]").click()
     await expect(ops).toHaveURL(`${adminBase}/`)
 
-    // A new draft post, saved so it has an id.
+    // A new draft post, saved so it has an id. The editor saves no post without a description.
     const postTitle = `Video post ${uuidV7().slice(-6)}`
     await ops.goto(`${adminBase}/blog/new`)
     await ops.locator("[data-e2e=admin-blog-title-field]").fill(postTitle)
+    await ops.locator("[data-e2e=admin-blog-description]").fill("A post with a video.")
     await ops.locator("[data-e2e=admin-blog-body]").fill("A post with a video.")
     await ops.keyboard.press("ControlOrMeta+s")
+    await expect(ops.locator("[data-e2e=admin-blog-saved]")).toHaveText("Saved")
     await expect(ops).toHaveURL(/\/blog\/[0-9a-f-]{36}$/)
     const postId = new URL(ops.url()).pathname.split("/").at(-1)!
 
