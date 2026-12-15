@@ -617,7 +617,7 @@ describe(`one group in the admin app`, () => {
     await mount(<AdminGroupScreen {...groupProps([])} />)
 
     const zone = find(`[data-e2e=admin-group-time-zone]`)
-    expect(zone.textContent).toMatch(/^Berlin, Europe · GMT\+[12]$/)
+    expect(zone.textContent).toMatch(/^Berlin, Europe\u00a0· GMT\+[12]$/)
     const facts = [...root!.querySelectorAll(`dt`)].map((term) => term.textContent?.trim())
     expect(facts.indexOf(`Time zone`)).toBe(facts.indexOf(`Created`) + 1)
     // A zone name runs past a phone's column; cut short, its offset would be lost.

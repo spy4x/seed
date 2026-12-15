@@ -481,7 +481,7 @@ describe("GroupEditorScreen header", () => {
       )
       const fact = find("[data-e2e=group-general-time-zone]").textContent
       expect(fact).toContain("Time zone")
-      expect(fact).toContain("Berlin, Europe · GMT+1")
+      expect(fact).toContain("Berlin, Europe\u00a0· GMT+1")
       expect(fact).toContain("Days and months start at midnight here, for everyone in the group.")
       expect(has("#group-time-zone")).toBe(false)
       await act(() => render(null, root!))
@@ -2162,7 +2162,7 @@ describe("GroupEditorScreen form", () => {
       />,
     )
     const zone = find<HTMLInputElement>("#group-time-zone")
-    expect(zone.value).toBe("Berlin, Europe · GMT+1")
+    expect(zone.value).toBe("Berlin, Europe\u00a0· GMT+1")
     expect(
       find("[data-e2e=group-color]").compareDocumentPosition(zone) &
         window.Node.DOCUMENT_POSITION_FOLLOWING,
@@ -2202,7 +2202,7 @@ describe("GroupEditorScreen form", () => {
 
     expect(find("[data-e2e=group-time-zone-elsewhere]").textContent).toBe(
       // The zone is isolated, so a right-to-left sentence keeps it whole.
-      "Someone else changed this to \u2068Bangkok, Asia · GMT+7\u2069 while you were editing. Save to use yours, or Discard.",
+      "Someone else changed this to \u2068Bangkok, Asia\u00a0· GMT+7\u2069 while you were editing. Save to use yours, or Discard.",
     )
   })
 
