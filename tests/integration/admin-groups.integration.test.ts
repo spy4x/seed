@@ -19,7 +19,7 @@ import {
   adminGroupRows,
   OPERATOR_DETAIL,
 } from "@server/groups/admin-groups.ts"
-import { insertUser, team, withSchema } from "./group-team.ts"
+import { auditRows, insertUser, operatorUser, team, withSchema } from "./group-team.ts"
 
 /**
  * The operator area's groups module (#426) against a real Postgres built from schema.sql: the
@@ -35,12 +35,6 @@ const SECRET = `TOP-SECRET`
 
 /** The grace days of a past-due subscription the plan reads pass in. */
 const GRACE_DAYS = 3
-
-async function operatorUser(sql: postgres.Sql, role: UserRole): Promise<number> {
-  const id = await insertUser(sql)
-  await sql`UPDATE users SET role = ${role} WHERE id = ${id}`
-  return id
-}
 
 async function name(sql: postgres.Sql, userId: number, first: string, email: string) {
   await sql`UPDATE users SET first_name = ${first} WHERE id = ${userId}`
@@ -72,21 +66,6 @@ async function insertInvitation(
     )
   `
   return id
-}
-
-async function auditRows(sql: postgres.Sql, groupId: string, kind: string) {
-  return await sql<
-    {
-      actorUserId: number
-      targetUserId: number | null
-      entityId: string | null
-      details: Record<string, unknown>
-    }[]
-  >`
-    SELECT actor_user_id, target_user_id, entity_id, details FROM audit_events
-    WHERE group_id = ${groupId} AND event_kind = ${kind}
-    ORDER BY id
-  `
 }
 
 Deno.test(`the group list searches names and owners, sorts, pages and counts`, async () => {

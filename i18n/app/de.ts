@@ -319,6 +319,7 @@ export default {
   "GroupImport.tooLarge": "Die Datei ist größer als {size} MB.",
   "GroupImport.checking": "Datei wird geprüft …",
   "GroupImport.contains": "Enthält: {contents}.",
+  "GroupImport.skipped": "Nicht importiert, weil sie in dieser App ausgeschaltet sind: {contents}.",
   "GroupImport.refused": "Diese Datei lässt sich nicht importieren. Es wurde nichts gespeichert.",
   "GroupImport.unchecked": "Die Datei konnte nicht geprüft werden.",
   "GroupImport.title": "Gruppe importieren",
@@ -376,8 +377,8 @@ export default {
   "Import.readFailed": "Diese Datei konnte nicht gelesen werden",
   "Import.chooseAnother": "Andere Datei auswählen",
   "Import.needsInput": "Diese Datei braucht noch etwas von dir",
-  "Import.needsInputCode":
-    "Die Datei kann erst gelesen werden, wenn du antwortest. Grund: {reason}",
+  "Import.needsInputNoForm":
+    "Diese Datei lässt sich hier nicht lesen. Wähle eine andere Datei aus.",
   "Import.readAgain": "Erneut lesen",
   "Import.readingAgain": "Wird erneut gelesen…",
   "Import.match": "Spalten zuordnen",
@@ -387,6 +388,7 @@ export default {
   },
   "Import.further": "Weiter unten in der Datei",
   "Import.line": "Zeile",
+  "Import.emptyCell": "Leer",
   "Import.problem": "Problem",
   "Import.more": {
     "one": "und {count} weitere",
@@ -429,6 +431,12 @@ export default {
   "Import.undo": "Import rückgängig machen",
   "Import.undoing": "Wird rückgängig gemacht…",
   "Import.cancel": "Abbrechen",
+  "Import.cancelImport": "Import abbrechen",
+  "Import.cancelling": "Wird abgebrochen…",
+  "Import.cancelTitle": "Diesen Import abbrechen?",
+  "Import.cancelText":
+    "Die Datei und ihre Vorschau werden gelöscht. Daraus wurde nichts gespeichert.",
+  "Import.cancelKeep": "Behalten",
   "Import.undone": "Import rückgängig gemacht",
   "Import.gone": "Diesen Import gibt es nicht mehr",
   "Import.goneText": "Eine Datei, die nie importiert wurde, wird nach einem Tag entfernt.",
@@ -579,10 +587,13 @@ export default {
     "{notes} von „<value>{from}</value>“ nach „<value>{to}</value>“ verschoben. Gelöschte Notizen bleiben in dieser Gruppe und verschwinden mit ihr, wenn du sie löschst.",
   "GroupMoveAll.doneWithTags":
     "{notes} und {tags} von „<value>{from}</value>“ nach „<value>{to}</value>“ verschoben. Gelöschte Notizen bleiben in dieser Gruppe und verschwinden mit ihr, wenn du sie löschst.",
+  "GroupMoveAll.doneUnnamed":
+    "{notes} aus „<value>{from}</value>“ in die andere Gruppe verschoben. Gelöschte Notizen bleiben in dieser Gruppe und verschwinden mit ihr, wenn du sie löschst.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "{notes} und {tags} aus „<value>{from}</value>“ in die andere Gruppe verschoben. Gelöschte Notizen bleiben in dieser Gruppe und verschwinden mit ihr, wenn du sie löschst.",
   "GroupMoveAll.keep": "Gruppe behalten",
   "GroupMoveAll.delete": "„{name}“ löschen …",
   "GroupMoveAll.failed": "Die Daten konnten nicht verschoben werden",
-  "GroupMoveAll.otherGroup": "die andere Gruppe",
   "GroupPicker.label": "Gruppe: {name}",
   "GroupPicker.choose": "Gruppe auswählen",
   "GroupPicker.tip": "{name} · {role}",
@@ -811,10 +822,13 @@ export default {
   "NotificationsScreen.roleOwner": "Du bist jetzt Inhaber von „<group>{group}</group>“.",
   "NotificationsScreen.roleMember": "Du bist jetzt Mitglied in „<group>{group}</group>“.",
   "NotificationsScreen.invited": "Du wurdest in „<group>{group}</group>“ eingeladen.",
+  "NotificationsScreen.invitedUnnamed": "Du wurdest in eine Gruppe eingeladen.",
   "NotificationsScreen.roleChanged": "Deine Rolle in „<group>{group}</group>“ hat sich geändert.",
+  "NotificationsScreen.roleChangedUnnamed": "Deine Rolle in einer Gruppe hat sich geändert.",
   "NotificationsScreen.removed": "Du wurdest aus „<group>{group}</group>“ entfernt.",
+  "NotificationsScreen.removedUnnamed": "Du wurdest aus einer Gruppe entfernt.",
   "NotificationsScreen.owned": "„<group>{group}</group>“ gehört jetzt dir.",
-  "NotificationsScreen.someGroup": "eine Gruppe",
+  "NotificationsScreen.ownedUnnamed": "Dir gehört jetzt eine Gruppe.",
   "NotificationsScreen.reminderFirstNote":
     "Behalte die Notiz, die du gerade geschrieben hast. Noch liegt sie nur in diesem Browser. Füge eine Anmeldemethode hinzu, um sie auf jedem Gerät zu öffnen.",
   "NotificationsScreen.reminderThirdVisit":
@@ -1808,6 +1822,7 @@ export default {
       "Es hat länger als {count} Minuten gedauert, oder der Code wurde zu oft falsch eingegeben. Es wurde nichts erstellt.",
   },
   "SignUpCodeScreen.startAgain": "Neu beginnen",
+  "SignUpCodeScreen.label": "Verwende nur die E-Mail mit der Markierung <label>{label}</label>.",
   "SignedInDevices.failed": "Das Gerät konnte nicht abgemeldet werden",
   "SignedInDevices.savedTitle": "Gespeicherte Kopie deiner Geräte",
   "SignedInDevices.savedBody":

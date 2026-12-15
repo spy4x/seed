@@ -13,6 +13,7 @@ tldr:
 topic: A fondo
 intro: "Todo SaaS con equipos responde a la misma pregunta en cada petición: ¿puede esta persona tocar esta fila? Así la responde Seed en una sola base de datos Postgres, con el código real, y con el único punto en que cambia seguridad por sencillez."
 coverAlt: "Un invernadero dividido en salas de cristal, cada una con sus plantas y su puerta violeta, con una llave colgada junto a cada puerta."
+relatedFeature: groups
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
 publishAt: 2026-11-06T09:00:00Z
@@ -52,7 +53,7 @@ CREATE TABLE group_members (
 ```
 
 Postgres guarda dos reglas por sí mismo: un rol va del 1 al 4, y un índice único parcial permite
-exactamente un propietario por grupo. Una transferencia de propiedad degrada al antiguo propietario
+como máximo un propietario por grupo. Una transferencia de propiedad degrada al antiguo propietario
 antes de ascender al nuevo, en una transacción, porque ese índice no admite dos propietarios ni por
 un instante. Cada fila de una funcionalidad (una nota, una etiqueta, un archivo) tiene su propia
 columna `group_id`.

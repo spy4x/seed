@@ -17,7 +17,7 @@ import { localePath, SITE_LANGUAGES } from "../languages.ts"
  * updated; with no live post, or while the API cannot answer, the blog is left out. The catalog's
  * page, each category's and each item's follow, in every language both the site and the catalog
  * keep, each item with its cover photo; while the catalog is off, has no published item, or the
- * API cannot answer, the catalog is left out. The admin panel video has its own sitemap, `/video-sitemap.xml`.
+ * API cannot answer, the catalog is left out. The home and admin panel videos have their own sitemap, `/video-sitemap.xml`.
  */
 export const handler = define.handlers({
   async GET(ctx) {

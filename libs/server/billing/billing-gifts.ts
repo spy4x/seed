@@ -1,12 +1,13 @@
 /**
  * Gifts of a paid plan over Postgres (`billing_gifts`): reading a group's active gift, giving one
- * and ending one. Each operator write runs in one transaction with its audit row and the mark on
- * its idempotency key (`admin_billing_actions`), so a retry with the same key writes nothing twice.
- * No provider is called. The routes check the operator's role and the body before calling here.
+ * and ending one. Each operator write runs in one transaction with its audit row, the mark on its
+ * idempotency key (`admin_billing_actions`) and a plan change stamped on the group by its owner, so
+ * open tabs reload the plan and a retry with the same key writes nothing twice. No provider is
+ * called. The routes check the operator's role and the body before calling here.
  *
  * The daily gift endings job's two steps live here too: queueing the mail a week before a gift
- * ends, and closing a gift past its end date with its audit row. Each marks what it did on the
- * gift's row in the same transaction, so a rerun does nothing twice.
+ * ends, and closing a gift past its end date with its audit row and plan change. Each marks what it
+ * did on the gift's row in the same transaction, so a rerun does nothing twice.
  *
  * @module
  */
@@ -17,10 +18,12 @@ import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constant
 import {
   type AdminBillingGift,
   BILLING_AUDIT_EVENTS,
+  BILLING_EVENTS,
   billingAuditIdentifier,
   BillingStatus,
   GIFT_NOTICE_DAYS,
 } from "@domain/billing"
+import { recordGroupChange } from "@server/groups/group-change-log.ts"
 import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
 
 /** The daily job that warns of gifts ending soon and closes the ones past their end date. */
@@ -130,7 +133,8 @@ async function audit(
 /**
  * Gives the group the plan free, under the group's row lock. Refused while the group has a
  * subscription that is not cancelled, so nobody is charged and gifted at once, and while it has an
- * active gift. A gift past its end date that nobody ended is closed at that date first.
+ * active gift. A gift past its end date that nobody ended is closed at that date first. A gift given
+ * stamps one plan change by the owner, after the close's own.
  */
 export function giveBillingGift(
   sql: postgres.Sql,
@@ -138,8 +142,10 @@ export function giveBillingGift(
 ): Promise<BillingGiftOutcome> {
   return sql.begin(async (tx) => {
     if (await alreadyAudited(tx, gift.idempotencyKey)) return BillingGiftOutcome.AlreadyDone
-    const [group] = await tx`
-      SELECT id FROM groups WHERE id = ${gift.groupId} AND deleted_at IS NULL FOR UPDATE
+    const [group] = await tx<{ ownerUserId: number }[]>`
+      SELECT owner_user_id FROM groups
+      WHERE id = ${gift.groupId} AND deleted_at IS NULL
+      FOR UPDATE
     `
     if (!group) return BillingGiftOutcome.GroupGone
     const [live] = await tx`
@@ -178,27 +184,38 @@ export function giveBillingGift(
         note: reason,
       }),
     )
+    await recordGroupChange(tx, gift.groupId, group.ownerUserId, BILLING_EVENTS.planChanged)
     return BillingGiftOutcome.Done
   })
 }
 
 /**
  * Closes every gift past its end date that nobody ended (only `groupId`'s when given): sets
- * `ended_at` to the end date and writes one "gift expired" row on the group owner's trail, in the
- * caller's transaction. The update is the mark: a gift it closed is never found again, so the daily
- * job and the next gift write one row per gift between them. A trashed group's gift is closed too.
- * Returns how many it closed.
+ * `ended_at` to the end date, writes one "gift expired" row on the group owner's trail and stamps
+ * one plan change by the owner, in the caller's transaction. The update is the mark: a gift it
+ * closed is never found again, so the daily job and the next gift write one row per gift between
+ * them. A trashed group's gift is closed and stamped too. Returns how many it closed.
  */
 export async function closeExpiredGifts(
   tx: postgres.TransactionSql,
   now: Date,
   groupId: string | null = null,
 ): Promise<number> {
+  const ofGroup = groupId === null ? tx`` : tx`AND g.group_id = ${groupId}`
+  // The groups' rows before the gifts', as a gift given takes them: the other order deadlocks.
+  await tx`
+    SELECT 1 FROM groups
+    WHERE id IN (
+      SELECT g.group_id FROM billing_gifts g
+      WHERE g.ended_at IS NULL AND g.ends_at <= ${now} ${ofGroup}
+    )
+    ORDER BY id
+    FOR NO KEY UPDATE
+  `
   const closed = await tx<{ id: string; groupId: string; endsAt: Date; ownerUserId: number }[]>`
     UPDATE billing_gifts g SET ended_at = g.ends_at
     FROM groups
-    WHERE groups.id = g.group_id AND g.ended_at IS NULL AND g.ends_at <= ${now}
-      ${groupId === null ? tx`` : tx`AND g.group_id = ${groupId}`}
+    WHERE groups.id = g.group_id AND g.ended_at IS NULL AND g.ends_at <= ${now} ${ofGroup}
     RETURNING g.id, g.group_id, g.ends_at, groups.owner_user_id
   `
   for (const gift of closed) {
@@ -212,6 +229,9 @@ export async function closeExpiredGifts(
       INSERT INTO auth_audits (user_id, event_type, identifier)
       VALUES (${gift.ownerUserId}, ${BILLING_AUDIT_EVENTS.giftExpired}, ${identifier})
     `
+    await recordGroupChange(tx, gift.groupId, gift.ownerUserId, BILLING_EVENTS.planChanged, {
+      allowDeleted: true,
+    })
   }
   return closed.length
 }
@@ -247,7 +267,10 @@ export function queueGiftEndingMails(sql: postgres.Sql, now: Date): Promise<numb
   })
 }
 
-/** Ends the group's active gift now. A gift already past its end date has nothing left to end. */
+/**
+ * Ends the group's active gift now and stamps one plan change by the owner, even in a trashed
+ * group. A gift already past its end date has nothing left to end.
+ */
 export function endBillingGift(
   sql: postgres.Sql,
   end: EndBillingGift,
@@ -255,6 +278,11 @@ export function endBillingGift(
   return sql.begin(async (tx) => {
     if (await alreadyAudited(tx, end.idempotencyKey)) return BillingGiftOutcome.AlreadyDone
     const note = end.note.trim()
+    // The group's row before the gift's, as a gift given takes them: the other order deadlocks.
+    const [group] = await tx<{ ownerUserId: number }[]>`
+      SELECT owner_user_id FROM groups WHERE id = ${end.groupId} FOR NO KEY UPDATE
+    `
+    if (!group) return BillingGiftOutcome.NoGift
     const [ended] = await tx<{ id: string }[]>`
       UPDATE billing_gifts
       SET ended_at = ${end.now}, ended_by = ${end.operatorId}, end_note = ${note || null}
@@ -269,6 +297,9 @@ export function endBillingGift(
       BILLING_AUDIT_EVENTS.giftEnded,
       billingAuditIdentifier({ groupId: end.groupId, objectId: ended.id, note }),
     )
+    await recordGroupChange(tx, end.groupId, group.ownerUserId, BILLING_EVENTS.planChanged, {
+      allowDeleted: true,
+    })
     return BillingGiftOutcome.Done
   })
 }

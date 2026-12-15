@@ -13,6 +13,7 @@ tldr:
 topic: En détail
 intro: "La facturation par utilisateur ressemble à un seul nombre : membres fois prix. Le plus dur est de garder ce nombre juste pendant que des gens arrivent, que Stripe tombe et que les webhooks arrivent en double ou dans le désordre. Voici comment Seed s’y prend, avec le vrai code."
 coverAlt: "Une rangée de fauteuils de théâtre violets, chacun portant une plante en pot, tandis qu’une jeune pousse descend au bout d’un fil vers un fauteuil de plus."
+relatedFeature: billing
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
 publishAt: 2026-11-05T09:00:00Z
@@ -34,7 +35,7 @@ vraies lignes.
 ## Que veut dire facturer par utilisateur dans Seed ?
 
 La facturation appartient à un groupe, l’équipe de Seed. Chaque groupe a un abonnement, payé par son
-propriétaire. Le catalogue compte deux plans ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/+lib.ts)) :
+propriétaire. Le catalogue compte deux plans ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/plans.ts)) :
 
 | Plan | Prix                          | Membres    | Essai    |
 | ---- | ----------------------------- | ---------- | -------- |

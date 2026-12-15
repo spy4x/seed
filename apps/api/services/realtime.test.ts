@@ -5,6 +5,7 @@ import { RealtimeRequestError } from "@spy4x/realtime"
 import { GroupError } from "@domain/groups"
 import { AttachmentError } from "@domain/attachments"
 import { NoteError, NoteVersionConflictError } from "@domain/notes"
+import { TagError, TagVersionConflictError } from "@domain/tags"
 import {
   AccessError,
   type Actor,
@@ -520,6 +521,10 @@ describe("toRequestError", () => {
   it("names each domain failure's own code as the reason, and a field failure's fields", () => {
     const reason = (error: unknown) => toRequestError(error)?.reason
     expect(reason(new GroupError("GROUP_NOT_FOUND", "x"))).toBe("GROUP_NOT_FOUND")
+    expect(reason(new NoteError("NOTE_NOT_FOUND", "x"))).toBe("NOTE_NOT_FOUND")
+    expect(reason(new NoteVersionConflictError(5))).toBe("VERSION_CONFLICT")
+    expect(reason(new TagError("TAG_NAME_TAKEN", "x"))).toBe("TAG_NAME_TAKEN")
+    expect(reason(new TagVersionConflictError(5))).toBe("VERSION_CONFLICT")
     expect(reason(new AttachmentError("FILE_TOO_LARGE", "x", 10))).toBe("FILE_TOO_LARGE")
     expect(reason(new IdempotencyError("KEY_REUSED", "x"))).toBe("IDEMPOTENCY_KEY_REUSED")
     expect(reason(new PictureError("UPLOAD_BUDGET", "x"))).toBe("UPLOAD_BUDGET")
@@ -546,6 +551,19 @@ describe("toRequestError", () => {
       message: FILES_OFF_MESSAGE,
     })
     expect(error?.details).toEqual({ code: "FILES_OFF" })
+  })
+
+  it("maps attachment upload limit refusals to conflict and rate_limited with their codes", () => {
+    expect(toRequestError(new AttachmentError("UPLOADS_PENDING", "wait"))).toMatchObject({
+      code: "conflict",
+      reason: "UPLOADS_PENDING",
+      details: { code: "UPLOADS_PENDING", limit: null },
+    })
+    expect(toRequestError(new AttachmentError("UPLOAD_BUDGET", "later"))).toMatchObject({
+      code: "rate_limited",
+      reason: "UPLOAD_BUDGET",
+      details: { code: "UPLOAD_BUDGET", limit: null },
+    })
   })
 
   it("does not describe an unexpected failure", () => {

@@ -29,6 +29,7 @@ DataExportReadyMail.ready	fe02bf1c23ddcfbb
 DataExportReadyMail.subject	cef088a3d8242181
 EmailCodeMail.asked	16d809f8856c68da
 EmailCodeMail.ignore	78c303facc5a3afa
+EmailCodeMail.label	0c194f63655fbc51
 EmailCodeMail.subject	b847765bed49b42f
 EmailCodeMail.valid	22e888067cce47b9
 GiftEndingMail.next	7a5454099e3249a2
@@ -76,6 +77,7 @@ SubscriberConfirmMail.button	eebdd24a77d9ad32
 SubscriberConfirmMail.ignore	c0a81faaced672f3
 SubscriberConfirmMail.subject	f2f7c8e87cb2adb4
 SubscriberConfirmMail.within	5e83f92a8d9e1df9
+SubscriberIssue.inShort	9e90b1ac82acf529
 SubscriberIssue.readPost	0846eef7573ef713
 SubscriberIssue.reason	ff188eec5d993f37
 SubscriberWelcomeMail.reason	ff188eec5d993f37

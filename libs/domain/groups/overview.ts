@@ -1,5 +1,5 @@
 import { type DateRange, formatIsoDate, isValidDateRange, parseIsoDate } from "@spy4x/time/date"
-import type { GroupRole } from "./+lib.ts"
+import type { GroupRole } from "./group.ts"
 
 /**
  * The group overview: a page of widgets, each a number or a chart about the group over a

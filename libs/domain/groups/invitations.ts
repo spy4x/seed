@@ -2,7 +2,8 @@ import type { Command, Query } from "@spy4x/platform/cqrs"
 import { isRecord } from "@spy4x/platform/universal/is-record"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import type { Actor } from "@domain/identity"
-import { canManageMember, GroupError, GroupRole, type SelectedGroup } from "./+lib.ts"
+import { GroupError, GroupRole, type SelectedGroup } from "./group.ts"
+import { canManageMember } from "./permissions.ts"
 
 /** How long an invitation works when its creator picks nothing else. */
 export const INVITATION_DEFAULT_DAYS = 7

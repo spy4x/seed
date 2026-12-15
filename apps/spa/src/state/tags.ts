@@ -1,8 +1,9 @@
 import { computed, signal } from "@preact/signals"
-import { describeError, RealtimeRequestError } from "@spy4x/realtime"
+import { RealtimeRequestError } from "@spy4x/realtime"
 import { DEFAULT_TAG_COLOR, TAG_NAME_MAX_LENGTH, type TagColor } from "@domain/tags"
+import type { Message } from "@ui/message.ts"
 import { apiAsUser } from "./realtime-call.ts"
-import { refusedField } from "../i18n.ts"
+import { describeMessage, refusedField } from "../i18n.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
 import { callCommand, currentLayer, offlineTags } from "../modules.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -70,8 +71,8 @@ export interface TagForm {
 
 /** The error text of a form: for the name, or for the whole form. */
 export interface TagFormErrors {
-  name: string | null
-  form: string | null
+  name: Message | null
+  form: Message | null
 }
 
 const NO_ERRORS: TagFormErrors = { name: null, form: null }
@@ -99,7 +100,7 @@ export function createTagsStore(dependencies: TagsDependencies) {
   const groupId = signal<string | null>(null)
   const tags = signal<readonly TagItem[]>([])
   const loading = signal(false)
-  const listError = signal<string | null>(null)
+  const listError = signal<Message | null>(null)
   const form = signal<TagForm | null>(null)
   const formErrors = signal<TagFormErrors>(NO_ERRORS)
   const saving = signal(false)
@@ -166,7 +167,7 @@ export function createTagsStore(dependencies: TagsDependencies) {
       await refresh()
     } catch (cause) {
       // A failed read of a group closed meanwhile is not the open group's failure.
-      if (groupId.value === nextGroupId) listError.value = describeError(cause, TAG_MESSAGES.load)
+      if (groupId.value === nextGroupId) listError.value = describeMessage(cause, TAG_MESSAGES.load)
     }
   }
 
@@ -278,7 +279,7 @@ export function createTagsStore(dependencies: TagsDependencies) {
           name,
           form: name
             ? null
-            : describeError(cause, current.id === null ? TAG_MESSAGES.create : TAG_MESSAGES.save),
+            : describeMessage(cause, current.id === null ? TAG_MESSAGES.create : TAG_MESSAGES.save),
         }
       }
       return null
@@ -305,7 +306,7 @@ export function createTagsStore(dependencies: TagsDependencies) {
         ? TAG_MESSAGES.conflict
         : code === "TAG_NOT_FOUND"
         ? TAG_MESSAGES.gone
-        : describeError(cause, TAG_MESSAGES.delete)
+        : describeMessage(cause, TAG_MESSAGES.delete)
       if (code === "VERSION_CONFLICT" || code === "TAG_NOT_FOUND") await refresh().catch(() => {})
       return false
     } finally {

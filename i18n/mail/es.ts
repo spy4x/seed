@@ -48,6 +48,8 @@ export default {
     "other": "Solo sirve una vez y caduca en {count} minutos.",
   },
   "EmailCodeMail.ignore": "Si no lo pediste tú, ignora este correo. No cambiará nada.",
+  "EmailCodeMail.label":
+    "Este código es del registro marcado con {label}. Úsalo solo si la página de registro muestra la misma marca.",
   "InvitationMail.subject": "Te invitaron a unirte a «{group}»",
   "InvitationMail.invited":
     "<strong>{who}</strong> te invitó a unirte a «{group}» en {host} con el rol de {role}.",
@@ -142,6 +144,7 @@ export default {
   "SubscriberWelcomeMail.unsubscribe": "Darme de baja",
   "SubscriberIssue.reason": "Recibes este correo porque te suscribiste en {host}.",
   "SubscriberIssue.readPost": "Leer la entrada",
+  "SubscriberIssue.inShort": "En resumen",
   "WeeklyDigestMail.subject": "Tu semana en tus grupos",
   "WeeklyDigestMail.intro":
     "Esto es lo que han hecho otros en tus grupos de {host} desde tu último resumen.",

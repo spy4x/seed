@@ -57,7 +57,7 @@ Resend, блог и заготовки для SEO.
 | [ShipFree](https://github.com/revokslab/shipfree)                     | Бесплатно                      | MIT                          | Next.js, Bun, Drizzle; Postgres          | Не указаны                 | Vercel или Docker                      |
 | [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)        | Бесплатно                      | MIT                          | Next.js, Drizzle; Postgres               | Owner и Member             | Vercel                                 |
 | [Ixartz SaaS Boilerplate](https://github.com/ixartz/SaaS-Boilerplate) | Бесплатно; есть платные версии | MIT (бесплатная версия)      | Next.js, Clerk, Drizzle                  | Да                         | Не указан; Node.js 24+                 |
-| [Makerkit](https://makerkit.dev/pricing)                              | $299 или $599 разово           | Платная; Lite под MIT        | Next.js, React Router или TanStack Start | Да                         | Не указан                              |
+| [Makerkit](https://makerkit.dev/pricing)                              | $299 или $599 разово           | Платная; Lite под MIT        | Next.js, React Router или TanStack Start | Да                         | Vercel, Cloudflare, Docker или VPS     |
 | [Supastarter](https://supastarter.dev/)                               | от $349 до $1 499 разово       | Платная                      | Next.js, Nuxt или TanStack Start         | Да, оплата за места        | Vercel, serverless или Docker          |
 
 «Не указаны» значит, что на страницах продукта об этом не сказано, а не что это невозможно
@@ -109,8 +109,8 @@ Seed бесплатен и выпущен под MIT: продукт на нём
 - Нужен Lemon Squeezy прямо сейчас: Seed умеет только Stripe.
 - Деплоите на Vercel или в serverless-функции. Seed нужен сервер, которым вы управляете.
 
-И честно о рисках Seed: проект молодой, сопровождающий один, работает сегодня на Deno, а поддержка
-Node.js и Bun ещё впереди.
+И честно о рисках Seed: проект молодой, сопровождающий один. Среда выполнения к
+рискам не относится: API, воркер, миграции и сайт без изменений работают на Deno, Node.js и Bun.
 
 ## Как выбрать за десять минут
 

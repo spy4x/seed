@@ -87,13 +87,19 @@ Deno.test("Compose, CI, the local browser run and the docs name the same Postgre
   for (const place of IMAGE_PLACES) {
     const tags = postgresTags(await read(place))
     // A place that stops naming the image must leave this list, not pass unseen.
-    expect({ place, images: tags.length > 0 }).toEqual({ place, images: true })
+    expect(
+      { place, images: tags.length > 0 },
+      `Every place in IMAGE_PLACES names the Postgres image (tests/compose-postgres.test.ts); remove the place below from IMAGE_PLACES if it no longer does.`,
+    ).toEqual({ place, images: true })
     minors[place] = tags.map(pinnedMinor)
   }
   const expected = pinnedMinor(postgresTags(await read(COMPOSE))[0])
   expect(expected).toBeDefined()
   for (const place of IMAGE_PLACES) {
-    expect({ place, minors: minors[place] }).toEqual({
+    expect(
+      { place, minors: minors[place] },
+      `Every place names the Postgres 18 minor of ${COMPOSE} (tests/compose-postgres.test.ts); change the postgres: tag in the place below to ${expected}.`,
+    ).toEqual({
       place,
       minors: minors[place].map(() => expected),
     })

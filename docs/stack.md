@@ -112,7 +112,9 @@ connections to Postgres among them, lending one for each transaction.
 
 PgBouncer accepts up to `PGBOUNCER_MAX_CLIENT_CONN` (200) connections from the apps. 20 to
 PgBouncer plus the direct ones leave a few of Postgres' 30 free for a `psql` session; raise
-`max_connections` before raising `PGBOUNCER_POOL_SIZE`. The API reads PgBouncer's address from
+`max_connections` before raising `PGBOUNCER_POOL_SIZE`. PgBouncer restarts with `db`
+(`depends_on.db.restart: true` in `compose.shared.yml`), so recreating the database container clears
+PgBouncer's DNS cache before the API and worker connect. The API reads PgBouncer's address from
 `DB_HOST` and Postgres' from `DB_DIRECT_HOST` and `DB_DIRECT_PORT`; with those unset, as in the
 local browser run and CI, which have no PgBouncer, the listener uses `DB_HOST`.
 
@@ -153,8 +155,8 @@ and `VM_REMOTE_WRITE_URL` and `VLOGS_URL` are empty. Compose then runs the shipp
 VictoriaMetrics, VictoriaLogs, Grafana, vmalert and Alertmanager, and vmagent and Vector send to
 them. Grafana is on
 `127.0.0.1:3000` of the machine, with no public address (docs/operator-access.md, "Admin consoles"; user
-`admin`, password `GRAFANA_PASS`), with both data sources already there
-(`infra/configs/grafana-datasources.yml`); it downloads the VictoriaLogs data source plugin, at the
+`admin`, password: the value of `GRAFANA_PASS` in the env file), with both data sources already
+there (`infra/configs/grafana-datasources.yml`); it downloads the VictoriaLogs data source plugin, at the
 version pinned in the Compose file, at its first start. Both databases keep 14 days, under
 `.volumes/victoriametrics` and `.volumes/victorialogs`.
 

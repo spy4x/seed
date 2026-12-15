@@ -298,6 +298,7 @@ describe("the automatic channels on the list", () => {
     expect(signIn()?.dataset.state).toBe("soon")
     expect(signIn()?.textContent).toContain("14 days")
     expect(signIn()?.textContent).toContain("deno task linkedin:sign-in")
+    expect(signIn()?.textContent).toContain("paste the lines it prints into the server's env file")
   })
 
   it("says the LinkedIn sign-in expired instead of a failure, and hides it when the channel is manual", async () => {
@@ -309,6 +310,7 @@ describe("the automatic channels on the list", () => {
       />,
     )
     expect(signIn()?.dataset.state).toBe("expired")
+    expect(signIn()?.textContent).toContain("paste the lines it prints into the server's env file")
     expect(document.querySelector("[data-e2e=blog-channel-failed]")).toBeNull()
     const manual = linkedin({ autoPost: false })
     await mount(

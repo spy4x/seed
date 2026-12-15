@@ -1,0 +1,145 @@
+/**
+ * `SignInCodeView` in a browser DOM (happy-dom): address handoff on plain navigation back to
+ * sign-in, and never leaving a handoff behind on a modified click or any other navigation away
+ * (spy4x/seed#1606).
+ */
+import { expect } from "@std/expect"
+import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
+import { Window } from "happy-dom"
+import { render, type VNode } from "preact"
+import { act } from "preact/test-utils"
+import { Router } from "wouter-preact"
+import { memoryLocation } from "wouter-preact/memory-location"
+import { memoryStorage } from "@spy4x/platform/browser/storage"
+import { handOffAddress, takeHandedOffAddress } from "../state/address-handoff.ts"
+import { forgetSentCode } from "../state/sign-in-code.ts"
+import { sessionState } from "../state/session.ts"
+import { SignInCodeView } from "./SignInCodeView.tsx"
+
+const window = new Window({ url: "http://app.localhost/" })
+const own = {
+  document: globalThis.document,
+  FormData: globalThis.FormData,
+  getComputedStyle: globalThis.getComputedStyle,
+  HTMLElement: globalThis.HTMLElement,
+  location: globalThis.location,
+  fetch: globalThis.fetch,
+  sessionStorage: Object.getOwnPropertyDescriptor(globalThis, "sessionStorage"),
+}
+let tabKept = memoryStorage()
+const signedOut = sessionState.value
+
+beforeAll(() => {
+  Object.assign(globalThis, {
+    document: window.document,
+    FormData: window.FormData,
+    getComputedStyle: window.getComputedStyle.bind(window),
+    HTMLElement: window.HTMLElement,
+    location: window.location,
+  })
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, get: () => tabKept })
+})
+
+afterAll(async () => {
+  const { sessionStorage, ...rest } = own
+  Object.assign(globalThis, rest)
+  if (sessionStorage) Object.defineProperty(globalThis, "sessionStorage", sessionStorage)
+  await window.happyDOM.close()
+})
+
+let root: HTMLElement | null = null
+
+afterEach(async () => {
+  if (root) await act(() => render(null, root!))
+  document.body.innerHTML = ""
+  root = null
+  sessionState.value = signedOut
+  globalThis.fetch = own.fetch
+  tabKept = memoryStorage()
+  forgetSentCode()
+  takeHandedOffAddress()
+})
+
+const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+
+async function open(view: VNode, path = "/sign-in/code") {
+  globalThis.fetch =
+    (() => Promise.resolve(Response.json({ email: null }, { status: 200 }))) as typeof fetch
+  const { hook, history } = memoryLocation({ path, record: true })
+  root = document.createElement("div")
+  document.body.append(root)
+  await act(() => render(<Router hook={hook}>{view}</Router>, root!))
+  await act(settle)
+  return history
+}
+
+async function typeEmail(value: string): Promise<void> {
+  const field = root!.querySelector<HTMLInputElement>("[data-e2e=sign-in-code-email]")!
+  field.value = value
+  await act(() => {
+    field.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
+  })
+}
+
+describe("SignInCodeView address handoff (#1606)", () => {
+  it("leaves no handoff behind when Back to sign in is ctrl-clicked into a new tab", async () => {
+    const history = await open(<SignInCodeView />)
+    await typeEmail("ada@example.com")
+    const back = root!.querySelector<HTMLElement>("[data-e2e=sign-in-code-back]")!
+
+    for (
+      const mod of [{ ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }]
+    ) {
+      await act(() => {
+        back.dispatchEvent(
+          new window.MouseEvent("click", {
+            bubbles: true,
+            cancelable: true,
+            ...mod,
+          }) as unknown as Event,
+        )
+      })
+    }
+
+    expect(history).toEqual(["/sign-in/code"])
+    expect(takeHandedOffAddress()).toBe(null)
+  })
+
+  it("hands the typed address over on a plain click on Back to sign in", async () => {
+    const history = await open(<SignInCodeView />)
+    await typeEmail("  ada@example.com  ")
+    const back = root!.querySelector<HTMLElement>("[data-e2e=sign-in-code-back]")!
+
+    await act(() => {
+      back.dispatchEvent(
+        new window.MouseEvent("click", { bubbles: true, cancelable: true }) as unknown as Event,
+      )
+    })
+
+    expect(history).toEqual(["/sign-in/code", "/sign-in"])
+    expect(takeHandedOffAddress()).toBe("ada@example.com")
+  })
+
+  it("clears any leftover handoff when leaving the screen by any other means", async () => {
+    await open(<SignInCodeView />)
+    handOffAddress("stale@example.com")
+
+    await act(() => render(null, root!))
+
+    expect(takeHandedOffAddress()).toBe(null)
+  })
+
+  it("clears a prior handoff when Back to sign in is clicked with an empty field", async () => {
+    await open(<SignInCodeView />)
+    handOffAddress("stale@example.com")
+    const back = root!.querySelector<HTMLElement>("[data-e2e=sign-in-code-back]")!
+
+    await act(() => {
+      back.dispatchEvent(
+        new window.MouseEvent("click", { bubbles: true, cancelable: true }) as unknown as Event,
+      )
+    })
+
+    expect(takeHandedOffAddress()).toBe(null)
+  })
+})

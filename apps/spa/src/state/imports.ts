@@ -9,8 +9,8 @@ import {
   type ImportSummary,
 } from "@domain/imports"
 import { GUEST_REFUSAL_CODE } from "@domain/identity"
+import type { ErrorAnswer, Message } from "@ui/message.ts"
 import { apiFetch } from "./api.ts"
-import { appText } from "../i18n.ts"
 
 /** How long after a column change the check runs, so a run of changes costs one check. */
 export const IMPORT_CHECK_DELAY_MS = 400
@@ -23,6 +23,8 @@ export type ImportsResult<T> = { ok: true; data: T } | {
   error: string
   /** The API's error code, such as `ROLE_INSUFFICIENT`. */
   code?: string
+  /** The API's structured refusal, kept so the screen can re-translate on a language switch. */
+  refusal?: ErrorAnswer
 }
 
 /** What the person answered to a review, as a save sends it: both left out when empty. */
@@ -62,6 +64,8 @@ export interface ImportsTransport {
     key: string,
   ): Promise<ImportsResult<ImportSummary>>
   undo(groupId: string, importId: string, key: string): Promise<ImportsResult<ImportSummary>>
+  /** Deletes an import that is read but not saved, with its file; answers no body. */
+  cancel(groupId: string, importId: string, key: string): Promise<ImportsResult<null>>
 }
 
 /** The timer the check waits on. Injected so tests run without waiting. */
@@ -78,9 +82,13 @@ const one = (groupId: string, importId: string) =>
 async function call<T>(path: string, init: RequestInit): Promise<ImportsResult<T>> {
   try {
     const result = await apiFetch<T>(path, init)
-    return result.ok
-      ? { ok: true, data: result.data }
-      : { ok: false, status: result.status, error: result.error.message, code: result.error.reason }
+    return result.ok ? { ok: true, data: result.data } : {
+      ok: false,
+      status: result.status,
+      error: result.error.message,
+      code: result.error.reason,
+      refusal: result.error,
+    }
   } catch {
     return { ok: false, status: 0, error: `` }
   }
@@ -120,6 +128,8 @@ export const importsHttp: ImportsTransport = {
   answer: (groupId, importId, options, key) =>
     call(`${one(groupId, importId)}/options`, post({ options }, key)),
   undo: (groupId, importId, key) => call(`${one(groupId, importId)}/undo`, post({}, key)),
+  cancel: (groupId, importId, key) =>
+    call(one(groupId, importId), { method: `DELETE`, headers: { "idempotency-key": key } }),
 }
 
 const browserTimer: ImportsTimer = {
@@ -157,7 +167,7 @@ export function createImportsStore(
   const groupId = signal<string | null>(null)
   const recent = signal<readonly ImportSummary[] | null>(null)
   const uploading = signal<string | null>(null)
-  const uploadError = signal<string | null>(null)
+  const uploadError = signal<Message | null>(null)
   const current = signal<ImportSummary | null>(null)
   const gone = signal(false)
   const forbidden = signal(false)
@@ -167,7 +177,8 @@ export function createImportsStore(
   const committing = signal(false)
   const answering = signal(false)
   const undoing = signal(false)
-  const error = signal<string | null>(null)
+  const cancelling = signal(false)
+  const error = signal<Message | null>(null)
   /** The picker's upload options as the person set them; `null` for the kind's initial ones. */
   const options = signal<Record<string, string> | null>(null)
   /** The person's values for the review's choice fields, only those that differ from it. */
@@ -184,6 +195,7 @@ export function createImportsStore(
     commit: null as string | null,
     answer: null as string | null,
     undo: null as string | null,
+    cancel: null as string | null,
   }
 
   /** Shows `summary`; a newly read import gets its saved or guessed mapping and its first check. */
@@ -215,7 +227,11 @@ export function createImportsStore(
       forbidden.value = true
       return
     }
-    error.value = result.status === 0 || !result.error ? appText(`Import.failed`) : result.error
+    error.value = result.status === 0 || (!result.error && !result.refusal)
+      ? { key: `Import.failed` }
+      : result.refusal
+      ? { error: result.refusal }
+      : { text: result.error }
   }
 
   async function read(): Promise<void> {
@@ -226,7 +242,8 @@ export function createImportsStore(
     const result = await transport.get(group, id)
     if (mine !== opened) return
     if (result.ok) show(result.data)
-    else if (result.status === 404) gone.value = true
+    // While a cancel waits for its answer, the import being gone is that cancel's doing.
+    else if (result.status === 404 && !cancelling.value) gone.value = true
   }
 
   async function runCheck(): Promise<void> {
@@ -261,6 +278,7 @@ export function createImportsStore(
     committing,
     answering,
     undoing,
+    cancelling,
     error,
     options,
     choices,
@@ -310,8 +328,14 @@ export function createImportsStore(
       if (result.status !== 0) keys.upload = null
       if (result.code === GUEST_REFUSAL_CODE) return null
       if (result.status === 403 && result.code === `ROLE_INSUFFICIENT`) forbidden.value = true
-      else if (result.status === 0) uploadError.value = appText(`Import.uploadFailed`)
-      else uploadError.value = result.error
+      else if (result.status === 0) uploadError.value = { key: `Import.uploadFailed` }
+      else {
+        uploadError.value = result.refusal
+          ? { error: result.refusal }
+          : result.error
+          ? { text: result.error }
+          : { key: `Import.uploadFailed` }
+      }
       return null
     },
 
@@ -331,12 +355,14 @@ export function createImportsStore(
       committing.value = false
       answering.value = false
       undoing.value = false
+      cancelling.value = false
       error.value = null
       choices.value = {}
       keep.value = []
       keys.commit = null
       keys.answer = null
       keys.undo = null
+      keys.cancel = null
       await read()
     },
 
@@ -434,6 +460,31 @@ export function createImportsStore(
       else refused(result)
     },
 
+    /**
+     * Cancels the open import, read but not saved: the server deletes it with its file. Resolves
+     * to `true` once it is gone, cancelled now or already gone (a 404), with it dropped from the
+     * recent list, so the page can leave it; any other refusal shows as a save's would.
+     */
+    async cancel(): Promise<boolean> {
+      const group = groupId.value
+      const id = openId
+      if (group === null || id === null || cancelling.value) return false
+      const mine = opened
+      cancelling.value = true
+      error.value = null
+      keys.cancel ??= uuidV7()
+      const result = await transport.cancel(group, id, keys.cancel)
+      if (mine !== opened) return false
+      cancelling.value = false
+      if (result.ok || result.status !== 0) keys.cancel = null
+      if (result.ok || result.status === 404) {
+        recent.value = recent.value?.filter((one) => one.id !== id) ?? null
+        return true
+      }
+      refused(result)
+      return false
+    },
+
     /** Leaves the import page: nothing more is read for it. */
     close(): void {
       opened++
@@ -458,6 +509,8 @@ export function createImportsStore(
       keys.commit = null
       keys.answer = null
       keys.undo = null
+      keys.cancel = null
+      cancelling.value = false
     },
   }
 }

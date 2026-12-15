@@ -31,6 +31,7 @@ import { writeAuditEvent } from "../groups/audit.ts"
 import { recordAccessChange } from "../groups/group-change-log.ts"
 import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository.ts"
 import { accountDeletionBlockers } from "./account-deletion.ts"
+import { expireAccountDataExports } from "./data-export.ts"
 
 const DAY_MS = 24 * 60 * 60_000
 
@@ -318,6 +319,7 @@ export async function deleteGuest(tx: postgres.TransactionSql, userId: number): 
   if ((await accountDeletionBlockers(tx, userId)).length > 0) return false
   await tx`DELETE FROM outbox_events WHERE actor_user_id = ${userId}`
   await tx`DELETE FROM groups WHERE owner_user_id = ${userId}`
+  await expireAccountDataExports(tx, userId)
   await tx`DELETE FROM auth_users WHERE id = ${userId}`
   return true
 }
