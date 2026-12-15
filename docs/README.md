@@ -75,7 +75,7 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
   tasks and how to read its results.
 - [Run the browser tests](browser-tests.md): the Playwright specs in e2e/, and which of them CI
   runs.
-- [Postgres 18 upgrade](postgres-18-upgrade.md): once per server that ran Postgres 16.
+- [Postgres upgrade](postgres-upgrade.md): once per server that ran an older Postgres major.
 
 ## Concepts
 

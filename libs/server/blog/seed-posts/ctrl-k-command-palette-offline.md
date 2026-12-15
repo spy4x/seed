@@ -10,7 +10,7 @@ tldr:
   - Never end at "No results". Offer to create what was typed, search the copy on the device when the server is out of reach, and dim what needs a connection.
   - Keep it one pure list, with the app's state in and commands out. The keys come from the app's one shortcut list, so the palette and the shortcuts dialog never disagree.
 topic: Deep dive
-intro: "Seed's Ctrl+K palette runs the whole app, finds things through typos and the wrong keyboard layout, and keeps working with no network. Here is what it does and the one file it is built from."
+intro: "Seed's Ctrl+K palette runs the whole app, finds things through typos and the wrong keyboard layout, and keeps working with no network. All of it comes from one file."
 relatedFeature: shortcuts
 cover: covers/ctrl-k-command-palette-offline.webp
 coverAlt: "A blank violet keyboard key glows on a desk beside an unplugged cable, and four paper cards rise from it, showing a moon, a sun, a page and a house."
@@ -26,9 +26,6 @@ things. It runs the app: every page, every "New…" and every setting is a comma
 people really type: a typo, half a word, the wrong keyboard layout. And it never leaves you at a
 dead end: when nothing matches it offers to create what you typed, and with no network it searches
 the copy on your device. In Seed all of that comes from one list of commands in one file.
-
-This post is for developers who are adding Ctrl+K to their own web app. I'll show what the
-palette does first, then the file it is built from, with the real code.
 
 ![Seed's command palette with "ntvf" typed in the search field. The first row, highlighted under the Commands heading, is Theme, with its section, Settings, on a second line and its current value "System" beside it.](/shots/palette-dark-800.webp)
 

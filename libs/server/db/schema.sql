@@ -863,7 +863,13 @@ CREATE TABLE admin_billing_actions (
     -- the same request; `NULL` for the other actions.
     until TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    audited_at TIMESTAMPTZ
+    audited_at TIMESTAMPTZ,
+    -- The request that holds the claim: only it gives the key back, and a duplicate while it runs
+    -- is refused. A claim older than the lease, or one its request ended without an audit
+    -- (`claimed_at = '-infinity'`), is taken over with a new token.
+    -- See migration 2027_01_03_0001_admin_billing_claim_token.sql.
+    claim_token UUID,
+    claimed_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 -- #142: a sign-up waits here for the code mailed to its address; the account is created only

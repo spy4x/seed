@@ -16,7 +16,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * name only when it exists with `created_at`, a missing table left out, and that it reads in a
  * read-only transaction.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
