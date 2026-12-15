@@ -473,7 +473,7 @@ export default {
   "Import.undoing": "Отменяем…",
   "Import.cancel": "Отмена",
   "Import.cancelImport": "Отказаться от импорта",
-  "Import.cancelling": "Удаляем…",
+  "Import.cancelling": "Отказываемся…",
   "Import.cancelTitle": "Отказаться от этого импорта?",
   "Import.cancelText": "Файл и его предпросмотр будут удалены. Из него ничего не сохранено.",
   "Import.cancelKeep": "Оставить",

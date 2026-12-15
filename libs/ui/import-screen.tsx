@@ -577,11 +577,13 @@ function NeedsInput(
           </ScreenForm>
         </div>
       )}
-      <CancelImport
-        cancelling={props.cancelling}
-        disabled={props.offline || props.answering}
-        onCancel={props.onCancel}
-      />
+      <div>
+        <CancelImport
+          cancelling={props.cancelling}
+          disabled={props.offline || props.answering}
+          onCancel={props.onCancel}
+        />
+      </div>
       {props.another}
     </>
   )
