@@ -40,6 +40,7 @@ function setup(options: Options = {}) {
   const uploads = new Map<string, PostVideoUpload>()
   const upserts: PostVideoCompleted[] = []
   const texts: unknown[] = []
+  const reviews: unknown[] = []
   const audits: unknown[][] = []
   const store: string[] = []
   const errors: string[] = []
@@ -80,6 +81,13 @@ function setup(options: Options = {}) {
       if (!video) return Promise.resolve(null)
       if (video.status !== PostVideoStatus.DRAFT) return Promise.resolve({ notDraft: true })
       texts.push(text)
+      return Promise.resolve(video)
+    },
+    writeReview: (_postId: string, kind: PostVideoKind, cutVersion: number, review: unknown) => {
+      const video = options.videos?.find((v) => v.kind === kind)
+      if (!video) return Promise.resolve(null)
+      if (video.cutVersion !== cutVersion) return Promise.resolve({ cutChanged: true })
+      reviews.push(review)
       return Promise.resolve(video)
     },
   }
@@ -127,7 +135,7 @@ function setup(options: Options = {}) {
     files,
     logError: (message) => errors.push(message),
   })
-  return { videos, uploads, upserts, audits, store, errors, texts }
+  return { videos, uploads, upserts, audits, store, errors, texts, reviews }
 }
 
 /** The code `run` rejects with, or `ok`. */
@@ -416,5 +424,47 @@ describe(`what video:send reads and writes`, () => {
     expect(await outcome(() => videos.writeDraftText(VIDEO, { ...TEXT, status: 2 })))
       .toBe(`INVALID_REQUEST`)
     expect(texts).toEqual([])
+  })
+})
+
+describe(`what video:send writes about a cut's review`, () => {
+  const cut = (status: PostVideoStatus) =>
+    ({ kind: PostVideoKind.VIDEO, status, cutVersion: 3 }) as PostVideo
+  const REVIEW = {
+    recordingSeconds: 60,
+    words: [],
+    keeps: [{ start: 0, end: 60 }],
+    cuts: [],
+    chapters: [],
+    shorts: [],
+    titles: [],
+  }
+  const BODY = { cutVersion: 3, review: REVIEW }
+
+  for (
+    const status of [PostVideoStatus.DRAFT, PostVideoStatus.APPROVED, PostVideoStatus.PUBLISHED]
+  ) {
+    it(`writes the review of the current cut in status ${PostVideoStatus[status]}`, async () => {
+      const { videos, reviews } = setup({ videos: [cut(status)] })
+      expect(await videos.writeReview(VIDEO, BODY)).toEqual({ video: cut(status) })
+      expect(reviews).toEqual([REVIEW])
+    })
+  }
+
+  it(`refuses a review of another cut with VIDEO_CUT_CHANGED and writes nothing`, async () => {
+    const { videos, reviews } = setup({ videos: [cut(PostVideoStatus.DRAFT)] })
+    expect(await outcome(() => videos.writeReview(VIDEO, { ...BODY, cutVersion: 2 })))
+      .toBe(`VIDEO_CUT_CHANGED`)
+    expect(reviews).toEqual([])
+  })
+
+  it(`refuses a post with no cut as VIDEO_NOT_FOUND, the Short and a wrong shape as INVALID_REQUEST`, async () => {
+    const { videos, reviews } = setup({ videos: [cut(PostVideoStatus.DRAFT)] })
+    expect(await outcome(() => setup().videos.writeReview(VIDEO, BODY))).toBe(`VIDEO_NOT_FOUND`)
+    const short = { ...VIDEO, kind: PostVideoKind.SHORT }
+    expect(await outcome(() => videos.writeReview(short, BODY))).toBe(`INVALID_REQUEST`)
+    expect(await outcome(() => videos.writeReview(VIDEO, { ...BODY, cutVersion: 0 })))
+      .toBe(`INVALID_REQUEST`)
+    expect(reviews).toEqual([])
   })
 })
