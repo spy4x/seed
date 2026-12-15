@@ -26,5 +26,8 @@ Deno.test("no file but a test imports the test plan catalog", async () => {
   }
   // An empty walk would pass silently.
   expect(read).toBeGreaterThan(100)
-  expect(importers).toEqual([])
+  expect(
+    importers,
+    `Only a test may import the test plan catalog, libs/domain/billing/test-plans.ts (docs/billing-plans.md); make each file below read PLANS instead.`,
+  ).toEqual([])
 })

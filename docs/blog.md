@@ -131,7 +131,8 @@ from before languages existed, counts as the main language's. The issue stores i
 label and the footer come from the mail catalog in that language, so nobody gets a post in a
 language they did not sign up in. The publish dialog counts only those subscribers and names the
 language; with none, it offers no email (#530). An issue
-queued with `deno task subscribers:send` has no language and goes to the whole list.
+queued with `subscribers:send` in the worker container
+([Mailing list issues](development.md#mailing-list-issues)) has no language and goes to the whole list.
 
 A post is emailed **once ever**. The job sets `newsletter_sent_at` and `newsletter_recipients` (the
 confirmed subscribers of its language at that moment) in the same transaction that queues the issue, and never
@@ -318,7 +319,9 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
 for one of Seed's own posts once it is live: the title, the intro, the key points and the address,
 in the post's language, with a clean address; the sharing page's copies of the same texts carry
 each channel's `utm_source`. The X text keeps to 280 characters: it drops the intro first, then cuts
-the title. Nothing is posted for you.
+the title. Nothing is posted for you. The links point at the website's host in `MPA_DOMAIN`, as
+`https`: `MPA_DOMAIN=www.example.com deno task blog:social <slug>`. Without it, or with a scheme in
+it, the task stops with an error instead.
 
 ## Covers and link previews
 
@@ -534,5 +537,6 @@ is the example to copy, and `apps/mpa/post-figures.test.tsx` checks every file i
 
 The public demo's nightly wipe keeps `blog_posts`, `blog_slug_redirects` and the sharing tables
 ([demo.md](demo.md)); the demo seeds no posts and no channels.
-In development, `deno task db:seed` adds a published, a scheduled and a draft post by
-`admin@example.com`, and four sample channels (`libs/server/blog/sample-sharing.ts`).
+In development, `deno task db:seed` loads Seed's own posts, adds a draft and a scheduled post by
+`admin@example.com` (`libs/server/blog/sample-posts.ts`), and adds four sample channels
+(`libs/server/blog/sample-sharing.ts`).

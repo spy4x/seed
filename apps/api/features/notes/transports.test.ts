@@ -46,7 +46,12 @@ import {
 import { createNoteOperations } from "./operations.ts"
 import { isUuid, uuidV7 } from "@spy4x/platform/universal/uuid"
 import { checkedError } from "../../_testing/api-error.ts"
-import { TEST_PLANS, testUsage } from "../../../../libs/domain/billing/test-plans.ts"
+import {
+  TEST_FREE_PLAN,
+  TEST_PLANS,
+  TEST_PRO_PLAN,
+  testUsage,
+} from "../../../../libs/domain/billing/test-plans.ts"
 
 /**
  * Every transport over one pair of buses, as the API wires them. The socket and the call route
@@ -766,6 +771,62 @@ for (const [via, open] of TRANSPORTS) {
           kind: "server.error",
           code: "forbidden",
           details: { code: "PLAN_LIMIT_REACHED" },
+        })
+        expect(notes.writes).toBe(0)
+        as.shutdown()
+      })
+
+      it("refuses a move when the note's attachments pass the target group's file cap", async () => {
+        const { notes, buses } = stack(FREE_PLAN_ID, { [groupId]: PRO_PLAN_ID })
+        await seedTwo(notes)
+        await fillTarget(notes, 1)
+        const targetNote = (await notes.list(editableGroupId, { limit: 1 })).notes[0]
+        const maxFiles = TEST_FREE_PLAN.entitlements.limits.maxAttachments!
+        notes.attachments.set(targetNote.id, Array.from({ length: maxFiles }, () => 10))
+        notes.attachments.set(noteId, [10])
+        const as = open(buses, OWNER)
+
+        const refused = await as.command("note.move", {
+          groupId,
+          toGroupId: editableGroupId,
+          noteIds: [noteId],
+        })
+        expect(refused).toMatchObject({
+          kind: "server.error",
+          code: "forbidden",
+          details: { code: "PLAN_LIMIT_REACHED", entitlement: "maxAttachments", limit: maxFiles },
+        })
+        expect(notes.writes).toBe(0)
+
+        // A plain note with no attachments still moves into that group.
+        const allowed = await as.command("note.move", {
+          groupId,
+          toGroupId: editableGroupId,
+          noteIds: [second],
+        })
+        expect(allowed).toMatchObject({ kind: "server.result" })
+        as.shutdown()
+      })
+
+      it("refuses a move into a Pro group when the note's attachments pass its byte cap", async () => {
+        const { notes, buses } = stack(PRO_PLAN_ID)
+        await seedTwo(notes)
+        await fillTarget(notes, 1)
+        const targetNote = (await notes.list(editableGroupId, { limit: 1 })).notes[0]
+        const maxBytes = TEST_PRO_PLAN.entitlements.limits.storageBytes!
+        notes.attachments.set(targetNote.id, [maxBytes])
+        notes.attachments.set(noteId, [1])
+        const as = open(buses, OWNER)
+
+        const refused = await as.command("note.move", {
+          groupId,
+          toGroupId: editableGroupId,
+          noteIds: [noteId],
+        })
+        expect(refused).toMatchObject({
+          kind: "server.error",
+          code: "forbidden",
+          details: { code: "PLAN_LIMIT_REACHED", entitlement: "storageBytes", limit: maxBytes },
         })
         expect(notes.writes).toBe(0)
         as.shutdown()

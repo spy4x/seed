@@ -185,8 +185,6 @@ export default {
     "عرض مدته دقيقة واحدة مع ترجمة وموسيقى: استنسخ، شغّل، اكتب ملاحظة، افتح لوحة الإدارة.",
   "HomeHero.aiPrompt":
     "أنشئ منتجي الجديد «Acme» انطلاقًا من https://github.com/spy4x/seed وشغّله محليًا",
-  "HomeFeatures.billingAlt":
-    "خطة مجموعة تجريبية في تطبيق العرض، بأسعار العرض التوضيحية: خطة Pro مع تاريخ تجديدها، 36.00 € شهريًا، لأربعة أعضاء بسعر 9.00 € لكل عضو، بمن فيهم المالك.",
   "HomeFeatures.eyebrow": "ما تحصل عليه",
   "HomeFeatures.title": "ما يعمل بالفعل",
   "HomeFeatures.lead":
@@ -207,8 +205,6 @@ export default {
     "يظهر أي تغيير فورًا على كل شاشة مفتوحة. ويُثبَّت التطبيق على الهاتف أو الكمبيوتر، ويفتح دون إنترنت، ويرسل تغييراتك حين يعود الاتصال.",
   "HomeFeatures.groupsTitle": "مجموعات بأدوار",
   "HomeFeatures.groupsLink": "كيف تعمل المجموعات",
-  "HomeFeatures.groupsAlt":
-    "أعضاء مجموعة مع دور كل منهم، وزر لدعوة الآخرين، وقائمة أحد الأعضاء مفتوحة: «تعيين قارئًا»، «تعيين مسؤولًا»، «إزالة من المجموعة».",
   "HomeFeatures.groupsText":
     "يبدأ كل حساب بمجموعة. ادعُ الآخرين، وامنح كلًّا منهم دورًا من قارئ إلى مالك، واستعد أي مجموعة محذوفة خلال 30 يومًا.",
   "HomeFeatures.adminTitle": "لوحة إدارة",
@@ -467,7 +463,7 @@ export default {
   "FeatureBilling.fact3": "مهلة سماح بعد فشل الدفع، مدتها 7 أيام افتراضيًا",
   "FeatureBilling.fact4": "حدود الخطة تُفحص على الخادم، لا في التطبيق وحده",
   "FeatureBilling.notYet1": "مزوّدو دفع غير Stripe",
-  "FeatureBilling.code": "اقرأ docs/billing.md",
+  "FeatureBilling.code": "اقرأ دليل الفوترة",
   "FeaturePrivacy.nav": "الخصوصية",
   "FeaturePrivacy.title": "حسابات يمكن مغادرتها",
   "FeaturePrivacy.lead":
@@ -532,7 +528,7 @@ export default {
   "FeatureOffline.fact1": "نسخة IndexedDB من كل قائمة، وقائمة انتظار للكتابة بمفاتيح منع التكرار",
   "FeatureOffline.fact2": "«الاحتفاظ بنسختي» أو «استخدام نسخة الخادم» لكل تعارض",
   "FeatureOffline.fact3": "أوقفه بإعداد واحد، أو أزله: احذف مجلدًا واحدًا واتبع قائمة خطوات مكتوبة",
-  "FeatureOffline.code": "اقرأ docs/offline.md",
+  "FeatureOffline.code": "اقرأ دليل العمل دون اتصال",
   "FeatureShortcuts.nav": "اختصارات لوحة المفاتيح",
   "FeatureShortcuts.title": "اختصارات لوحة المفاتيح في التطبيق ولوحة الإدارة",
   "FeatureShortcuts.lead":
