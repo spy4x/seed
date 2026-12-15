@@ -2,6 +2,10 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { NOTIFICATION_MESSAGES, type NotificationRow } from "@ui/notifications-screen.tsx"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
+import { ENGLISH } from "@ui/i18n-testing.ts"
+import { messageText } from "@ui/message.ts"
+
+const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import { memoryReads } from "./memory-reads.ts"
 import {
   createNotificationsStore,
@@ -159,7 +163,7 @@ describe("notifications store", () => {
 
     expect(store.notifications.value[0].readAt).toBeNull()
     expect(store.unreadCount.value).toBe(1)
-    expect(store.error.value).toBe("Notification not found")
+    expect(store.error.value).toEqual({ key: `Reason.NOTIFICATION_NOT_FOUND` })
   })
 
   it("marks every notification read and zeroes the bell", async () => {
@@ -195,7 +199,7 @@ describe("notifications store", () => {
     )
     await store.open()
 
-    expect(store.error.value).toBe("Can't reach the server. Try again.")
+    expect(english(store.error.value)).toBe("Can't reach the server. Try again.")
     expect(store.loading.value).toBe(false)
   })
 
@@ -216,7 +220,7 @@ describe("notifications store", () => {
     await store.loadMore()
 
     expect(store.notifications.value.map((n) => n.id)).toEqual(["2"])
-    expect(store.error.value).toBe("Can't reach the server. Try again.")
+    expect(english(store.error.value)).toBe("Can't reach the server. Try again.")
     expect(entries.get(`notifications:`)?.value).toEqual(first)
   })
 
@@ -237,7 +241,7 @@ describe("notifications store", () => {
     await store.loadMore()
 
     expect(store.notifications.value.map((n) => n.id)).toEqual(["2"])
-    expect(store.error.value).toBe("Session expired")
+    expect(english(store.error.value)).toBe("Session expired")
     expect(entries.get(`notifications:`)?.value).toEqual(first)
   })
 
@@ -273,7 +277,7 @@ describe("notifications store", () => {
     await store.markAllRead()
 
     expect(store.notifications.value[0].readAt).toBeNull()
-    expect(store.error.value).toBe("Can't reach the server. Try again.")
+    expect(english(store.error.value)).toBe("Can't reach the server. Try again.")
   })
 
   it("keeps its own message key when the read fails for another reason", async () => {

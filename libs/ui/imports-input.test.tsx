@@ -151,11 +151,13 @@ const ASKING: ImportKindView = {
 }
 
 describe("one import that needs an answer", () => {
-  it("says the file needs an answer and names the reason when the kind draws no form", async () => {
+  it("says in plain words that the file can't be read here, never the raw reason code, when the kind draws no form", async () => {
     await mount(screen())
     expect(find(`[data-e2e="import-heading"]`).textContent).toBe(`This file needs more from you`)
-    expect(find(`[data-e2e="import-input-reason"]`).textContent)
-      .toBe(`The file can't be read until you answer. Reason: pick-account`)
+    const reason = find(`[data-e2e="import-input-reason"]`)
+    expect(reason.textContent).toBe(`This file can't be read here. Choose another file.`)
+    expect(reason.textContent).not.toContain(`pick-account`)
+    expect(reason.getAttribute(`data-reason`)).toBe(`pick-account`)
     expect(has(`[data-e2e="import-input"]`)).toBe(false)
     expect(find(`[data-e2e="import-another"]`).textContent).toBe(`Choose another file`)
   })

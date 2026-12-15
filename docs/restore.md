@@ -5,8 +5,10 @@
 How to bring back the database, the file store and the web push keys from the backup, on the same
 server or a new one, and how to rehearse it.
 
-**You need** a backup set up as [Backups](backups.md) says. Run every command on the server, in the
-app's directory. `<db>` is `DB_NAME` and `<project>` is `PROJECT` from the env file.
+**You need** a backup: the bundled one set up as [Backups](backups.md) says, or a copy made by your
+own tool ([From a copy made by another tool](#from-a-copy-made-by-another-tool)). Run every command
+on the server, in the app's directory. `<db>` is `DB_NAME` and `<project>` is `PROJECT` from the
+env file.
 
 ## Restore
 
@@ -117,6 +119,38 @@ newest snapshot.
 4. Finish the database restore from step 6.
 5. Restore the file store as above, from the same night as the database.
 6. Put `backup` back into `COMPOSE_PROFILES` and deploy again.
+
+## From a copy made by another tool
+
+The steps above read restic snapshots. With a copy your own tool made, as
+[Using your own backup tool](backups.md#using-your-own-backup-tool) says, first take `db.dump` and
+`vapid.json` from your tool into the app's directory, then:
+
+1. Set the database aside, as [Restore](#restore) steps 1 and 2 say.
+2. Load the dump into the empty database:
+
+   ```sh
+   deno task compose cp ./db.dump db:/tmp/db.dump
+   deno task compose exec -T db pg_restore --no-owner --exit-on-error --single-transaction \
+     -d <db> /tmp/db.dump
+   deno task compose exec -T db rm /tmp/db.dump
+   ```
+
+3. Put the web push keys back, owned by uid 1000, as the containers are:
+
+   ```sh
+   sudo install -m 600 -o 1000 -g 1000 vapid.json infra/configs/vapid.json
+   ```
+
+4. Finish as [Restore](#restore) steps 6 and 7 say.
+5. Put the file store back as [The file store](#the-file-store) steps 1, 4 and 5 say, with your
+   copy in place of `restored-files/run/files`: the blocks go to `.volumes/garage/data`, and the
+   newest `meta/snapshots/*/db.sqlite` to `.volumes/garage/meta/db.sqlite`. Leave out the
+   `rm -r restored-files` there, and delete your copy once the files have proven right.
+
+To rehearse, load the dump into a spare database instead, as
+[Rehearse a restore](#rehearse-a-restore) says, with the `pg_restore` line above and
+`-d <db>_restore_test`.
 
 ## Rehearse a restore
 
