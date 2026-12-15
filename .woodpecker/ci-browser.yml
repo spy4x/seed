@@ -39,6 +39,12 @@ when:
     ref: refs/tags/v[0-9]*
   - event: cron
 
+# No secret reaches these steps, so any agent may take them, including one on a machine shared with
+# other people, which takes only workflows with this label. A label no agent reports would leave the
+# workflow waiting.
+labels:
+  size: small
+
 variables:
   # Markdown that only `check` (in ci.yml), Lighthouse and the browser tests read. A pull request
   # that changes only these skips `e2e-smoke`. A copy of ci.yml's list.
