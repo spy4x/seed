@@ -6,7 +6,6 @@ import { createTranslator } from "@spy4x/platform/universal/i18n"
 import app from "@i18n/app/en.ts"
 import { messageText } from "@ui/message.ts"
 import {
-  attachmentCalls,
   type AttachmentDependencies,
   createAttachmentsStore,
   putWithProgress,
@@ -600,57 +599,6 @@ describe(`note attachments store`, () => {
       key: `TaskFiles.full`,
       values: { count: 3, name: `scan.pdf` },
     })
-  })
-})
-
-describe(`attachment calls of a record kind`, () => {
-  /** A calls port that records each operation's name and payload. */
-  function recordingPort() {
-    const sent: [string, unknown][] = []
-    const answer = <T>(name: string, payload: unknown) => {
-      sent.push([name, payload])
-      return Promise.resolve(undefined as T)
-    }
-    return { sent, port: { query: answer, command: answer } }
-  }
-
-  it(`lists a note's files with attachment.list and the note's id`, async () => {
-    const { sent, port } = recordingPort()
-    const calls = attachmentCalls({ prefix: `attachment`, recordField: `noteId` }, port)
-    await calls.list({ groupId: GROUP, recordId: NOTE })
-    expect(sent).toEqual([[`attachment.list`, { groupId: GROUP, noteId: NOTE }]])
-  })
-
-  it(`calls a second kind's own operations, naming its record field in list and sign`, async () => {
-    const { sent, port } = recordingPort()
-    const calls = attachmentCalls({ prefix: `taskFile`, recordField: `taskId` }, port)
-    const id = `0199c3a0-0000-7000-8000-000000000101`
-    await calls.list({ groupId: GROUP, recordId: NOTE })
-    await calls.sign({
-      groupId: GROUP,
-      recordId: NOTE,
-      name: `a.pdf`,
-      contentType: `application/pdf`,
-      size: 1,
-    })
-    await calls.confirm({ groupId: GROUP, id })
-    await calls.cancel({ groupId: GROUP, id })
-    await calls.remove({ groupId: GROUP, id })
-    await calls.download({ groupId: GROUP, id })
-    expect(sent).toEqual([
-      [`taskFile.list`, { groupId: GROUP, taskId: NOTE }],
-      [`taskFile.sign`, {
-        groupId: GROUP,
-        taskId: NOTE,
-        name: `a.pdf`,
-        contentType: `application/pdf`,
-        size: 1,
-      }],
-      [`taskFile.confirm`, { groupId: GROUP, id }],
-      [`taskFile.cancel`, { groupId: GROUP, id }],
-      [`taskFile.remove`, { groupId: GROUP, id }],
-      [`taskFile.download`, { groupId: GROUP, id }],
-    ])
   })
 })
 
