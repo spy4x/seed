@@ -968,6 +968,15 @@ describe("the blog editor", () => {
     expect(has("[data-e2e=admin-blog-emailed]")).toBe(false)
   })
 
+  it("links a saved post, a draft too, to its video page; a new post has none", async () => {
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: saved })} />)
+    expect(find("[data-e2e=admin-blog-video-link]").getAttribute("href")).toBe(
+      `/blog/${saved.id}/video`,
+    )
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: null })} />)
+    expect(has("[data-e2e=admin-blog-video-link]")).toBe(false)
+  })
+
   it("refuses a time in the past before it asks the API", async () => {
     const calls: unknown[][] = []
     await mount(

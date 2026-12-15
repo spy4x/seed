@@ -91,6 +91,16 @@ export function BlogEditorSettings(
         data-e2e="admin-blog-settings"
       >
         {post && <PublishingFacts {...props} />}
+        {post && (
+          <Link
+            href={`${ADMIN_BLOG_PATHS.post(post.id)}/video`}
+            navigate={props.navigate}
+            class="pc-link text-sm"
+            data-e2e="admin-blog-video-link"
+          >
+            {t.t(`AdminBlogEditor.videoLink`)}
+          </Link>
+        )}
         <SettingsGroup
           title={t.t(`AdminBlogEditor.groupAddress`)}
           data-e2e="admin-blog-group-address"
