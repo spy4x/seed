@@ -98,8 +98,7 @@ it. A part marked **open** is not met yet; its issue says what is missing.
 - **A failure says what to do.** An API error carries a code, one sentence and, over REST, the
   request id ([docs/api-errors.md](docs/api-errors.md)), and a log line carries the request id. A
   test that guards a repository rule follows the global `tests` skill, "Writing a check". **Open:**
-  logs ([#1300](https://github.com/spy4x/seed/issues/1300)), older guards
-  ([#1301](https://github.com/spy4x/seed/issues/1301)).
+  logs ([#1300](https://github.com/spy4x/seed/issues/1300)).
 - **An agent goes through a person's door.** An action an agent takes on the running product is an
   API call with a scoped token that runs the same permission checks and writes the same audit row
   as the admin app, naming the token. Never a database shortcut or a token above its creator's
