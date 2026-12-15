@@ -333,9 +333,9 @@ row may live up to a day longer. A token that never expires stays until it is re
 Every request with a live token, served or refused (403, 404 and 429 too), adds one to its group's
 row in `api_calls_daily` for the UTC day by the database clock (`countApiCall`); a request without
 a live token counts nowhere, and no path, body or token is kept. A failed count is reported and the
-request is answered as usual. The nightly cleanup (`purgeOldApiCallCounts`) deletes the days more
-than `API_CALL_RETENTION_DAYS` (732: the overview's longest range and the period before it) before
-today.
+request is answered as usual. The same nightly job runs `purgeOldApiCallCounts`, which deletes the
+days more than `API_CALL_RETENTION_DAYS` (732: the overview's longest range and the period before
+it) before today.
 
 Every token row in `auth_audits` (created 8, used 9, revoked 10, purged 11, refused 12) names the
 token in `identifier`: `<id> group=<group id> access=<read|write>[ reason=<why>] name=<name>`,
@@ -350,8 +350,8 @@ revoke row.
 ## Adding routes for a product
 
 For whoever builds a product on Seed. `/api/v1` is mounted whatever `NOTES` says: the token lookup,
-the two rate limits, `WWW-Authenticate`, the refusal audit and the error body are the shell
-(`apps/api/routes/token-api.ts`). The routes come from resources, listed in one file,
+the two rate limits, `WWW-Authenticate`, the refusal audit, the call count and the error body are
+the shell (`apps/api/routes/token-api.ts`). The routes come from resources, listed in one file,
 `apps/api/features/token-api-resources.ts`. The notes are one resource, listed only while the notes
 are on. A resource names three things, and a fourth if it has MCP tools:
 
