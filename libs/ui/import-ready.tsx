@@ -7,6 +7,7 @@ import type { JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { Checkbox } from "@spy4x/preact-ui/checkbox"
+import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { useFormat } from "@spy4x/preact-ui/format"
 import { type ColumnMap, ImportMapper, type ImportPreviewRow } from "@spy4x/preact-ui/import-mapper"
 import { Notice } from "@spy4x/preact-ui/notice"
@@ -77,12 +78,59 @@ export interface ImportReadyProps {
   keep?: readonly number[]
   onChoose?: (row: number, field: string, value: string) => void
   onKeep?: (row: number, on: boolean) => void
+  /** The cancel was asked for and has not answered yet. */
+  cancelling?: boolean
+  /** Deletes the import with its file, once the person confirmed it. */
+  onCancel?: () => void
+}
+
+/**
+ * "Cancel import" behind a confirmation, for an import read but not saved: the server deletes it
+ * with its file. Dismissing the dialog returns focus to the button (the dialog restores it).
+ */
+export function CancelImport(
+  props: { cancelling?: boolean; disabled?: boolean; onCancel?: () => void },
+): JSX.Element {
+  const t = useAppText()
+  const [confirming, setConfirming] = useState(false)
+  return (
+    <>
+      <Button
+        type="button"
+        variant="secondary"
+        class={IMPORT_WIDE_BUTTON}
+        busy={props.cancelling}
+        busyLabel={t.t(`Import.cancelling`)}
+        disabled={props.disabled}
+        data-e2e="import-cancel"
+        onClick={() => setConfirming(true)}
+      >
+        {t.t(`Import.cancelImport`)}
+      </Button>
+      {confirming && (
+        <ConfirmDialog
+          title={t.t(`Import.cancelTitle`)}
+          message={t.t(`Import.cancelText`)}
+          confirmLabel={t.t(`Import.cancelImport`)}
+          cancelLabel={t.t(`Import.cancelKeep`)}
+          tone="danger"
+          dataE2E="import-cancel-dialog"
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false)
+            props.onCancel?.()
+          }}
+        />
+      )}
+    </>
+  )
 }
 
 /**
  * A read import: the mapper, the check's line, the review's rows when the kind has a review, the
- * refused rows past the preview, and the main button. The button is never disabled: with a required
- * field unmapped it moves focus to that field, and with no row to save it says why.
+ * refused rows past the preview, the main button and "Cancel import". The main button is disabled
+ * only offline or while a cancel runs: with a required field unmapped it moves focus to that field,
+ * and with no row to save it says why.
  */
 export function ImportReadyStep(props: ImportReadyProps): JSX.Element {
   const { summary, words, check, mapping, committing = false, keep = [] } = props
@@ -100,7 +148,8 @@ export function ImportReadyStep(props: ImportReadyProps): JSX.Element {
   const offset = preview?.columns ? 1 : 0
   const sample = preview?.sample ?? []
   const errorsOf = new Map(check?.rows.map((row) => [row.row, row.errors]) ?? [])
-  const fields = summary.fields.map((field) => ({
+  // A choice field is the review's, never a column of the file: the mapper leaves it out.
+  const fields = summary.fields.filter((field) => !field.choice).map((field) => ({
     key: field.key,
     label: words.field(field.key, field.label),
     required: field.required,
@@ -176,13 +225,18 @@ export function ImportReadyStep(props: ImportReadyProps): JSX.Element {
             </Notice>
           </div>
         )}
-        <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
+        <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <CancelImport
+            cancelling={props.cancelling}
+            disabled={props.offline || committing}
+            onCancel={props.onCancel}
+          />
           <Button
             type="submit"
             class={IMPORT_WIDE_BUTTON}
             busy={committing}
             busyLabel={t.t(`Import.committing`)}
-            disabled={props.offline}
+            disabled={props.offline || props.cancelling}
             data-e2e="import-submit"
           >
             {words.submit(check ? toSave(check, keep) : total)}
@@ -209,7 +263,12 @@ const STACKED = [
   `max-sm:[&_tbody_tr]:flex max-sm:[&_tbody_tr]:flex-col max-sm:[&_tbody_tr]:gap-3`,
   `max-sm:[&_tbody_tr]:pc-card max-sm:[&_tbody_tr]:shadow-raised max-sm:[&_tbody_tr]:p-4`,
   `max-sm:[&_tbody_td]:p-0 max-sm:[&_tbody_th]:p-0`,
+  // The library pads every cell `px-6`; half that gives the review more room in its 64 rem column.
+  `sm:[&_tr>*]:px-3`,
 ].join(` `)
+
+/** The longest value a review column keeps on one line: a date with its time fits. */
+const ONE_LINE_MAX = 16
 
 /** A row's line number: the row's header, and where "Show more" puts focus. */
 const LINE_HEADER = `text-start font-medium tabular-nums focus-visible:outline-hidden ` +
@@ -256,6 +315,23 @@ function ReviewRows(
   const visible = listed.slice(0, shown)
   const left = listed.length - visible.length
   const label = (field: ImportField) => words.field(field.key, field.label)
+  const cell = (review: ImportRowReview, field: ImportField) =>
+    review.cells[mapping[field.key] as number] ?? ``
+  // From `sm`, a column of short values with no space (dates, amounts) stays on one line; a long
+  // value, such as a reference, may still break at its hyphens, and a phone's card always wraps.
+  const oneLine = new Set(
+    columns
+      .filter((field) =>
+        visible.every((review) => {
+          const value = cell(review, field)
+          return value.length <= ONE_LINE_MAX && !/\s/.test(value)
+        })
+      )
+      .map((field) => field.key),
+  )
+  const nowrap = (field: ImportField) => oneLine.has(field.key) ? `sm:whitespace-nowrap` : ``
+  // A cell with no value says so, as the mapper's preview does.
+  const empty = () => <span class="text-muted">{t.t(`Import.emptyCell`)}</span>
   return (
     <section aria-labelledby="import-review" class="flex flex-col gap-3" data-e2e="import-review">
       <h3 id="import-review" class="text-base font-semibold text-foreground">
@@ -297,7 +373,7 @@ function ReviewRows(
                   ))}
                   <th scope="col" class="text-start">{t.t(`Import.status`)}</th>
                   {choiceFields.map((field) => (
-                    <th key={field.key} scope="col" class="min-w-40 text-start">{label(field)}</th>
+                    <th key={field.key} scope="col" class="text-start">{label(field)}</th>
                   ))}
                 </>
               }
@@ -321,12 +397,10 @@ function ReviewRows(
                     {columns.map((field) => (
                       <td
                         key={field.key}
-                        class="max-sm:flex max-sm:justify-between max-sm:gap-4"
+                        class={`max-sm:flex max-sm:justify-between max-sm:gap-4 ${nowrap(field)}`}
                       >
                         <CardLabel>{label(field)}</CardLabel>
-                        <bdi class="max-sm:text-end">
-                          {review.cells[mapping[field.key] as number] ?? ``}
-                        </bdi>
+                        <bdi class="max-sm:text-end">{cell(review, field) || empty()}</bdi>
                       </td>
                     ))}
                     <td>
@@ -371,15 +445,16 @@ function ReviewRows(
                           label: t.t(`Import.choiceLine`, { field: label(field), line }),
                         })
                         : undefined
-                      // A skipped row, or a field with neither a control nor a suggestion, shows
-                      // an empty cell, and no line at all in a phone's card.
+                      // A skipped row, or a field with neither a control nor a suggestion, says
+                      // Empty from `sm`, and shows no line at all in a phone's card.
                       const shows = saving && (control != null || !!suggestion)
                       return (
                         <td key={field.key} class={shows ? `` : `max-sm:hidden`}>
+                          {!shows && empty()}
                           {shows && (
-                            // From `sm`, a kind's control is as wide as its longest value, so the
-                            // column grows to it instead of cutting the chosen value.
-                            <div class="flex flex-col gap-1 sm:[&_select]:w-auto">
+                            // From `sm`, a kind's control is as wide as its longest value, up to
+                            // 12 rem, so two choice columns still leave the file's columns room.
+                            <div class="flex flex-col gap-1 sm:[&_select]:w-auto sm:[&_select]:max-w-48">
                               <CardLabel>{label(field)}</CardLabel>
                               {control ?? <bdi data-e2e="import-suggestion">{suggestion}</bdi>}
                             </div>

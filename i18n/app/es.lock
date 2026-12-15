@@ -760,10 +760,16 @@ Honeypot.label	a0958dac523e8c03
 Import.allSkipped	4d780c25c9a003bc
 Import.browse	3e10c3cd6e0d1448
 Import.cancel	19766ed6ccb2f4a3
+Import.cancelImport	6dd6cafb0d3f5ef8
+Import.cancelKeep	fdce5da2cec2ff02
+Import.cancelText	bca426f37ef0963f
+Import.cancelTitle	5268245d7f4f08d6
+Import.cancelling	91b104db05da1b2d
 Import.checked	2d44d3ee66c6c1d6
 Import.choiceLine	e846dae9d02b4360
 Import.chooseAnother	26eac8f8c95b6a86
 Import.committing	c01c4324f1fa14fc
+Import.emptyCell	c6c094bc0054f9cb
 Import.failed	208b06896e2bcd8e
 Import.file	50009ce1da4d15e1
 Import.fileHint	82aee40a5b5ec169
@@ -783,7 +789,7 @@ Import.line	d7852cd0d2453e8c
 Import.match	631fba58db64e6bf
 Import.more	6435d1217d36fd0b
 Import.needsInput	50bc22d9c6020e37
-Import.needsInputCode	95215494d4151186
+Import.needsInputNoForm	2e65367877633a9f
 Import.noValid	4db02786cc59529a
 Import.offline	fa6f334979fde537
 Import.optionsFirst	68de2bf7b5acbd37

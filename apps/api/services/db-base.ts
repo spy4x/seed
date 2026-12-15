@@ -39,7 +39,9 @@ import {
 import { touchUserSeen } from "@server/auth/sessions.ts"
 import { type ApiTokenRows, apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { type BlogUploadTokenRows, blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
+import { type OperatorTokenRows, operatorTokenRows } from "@server/api-tokens/operator-tokens.ts"
 import { type PostVideoRows, postVideoRows } from "@server/blog/post-videos.ts"
+import { type PostVideoSendRows, postVideoSendRows } from "@server/blog/post-video-sends.ts"
 import { type TelegramLinks, telegramLinks } from "@server/auth/telegram.ts"
 import {
   accountDeletionAccess,
@@ -300,9 +302,25 @@ export class AppDbBase extends DbServiceBase {
     return blogUploadTokenRows(this.sql)
   }
 
+  /**
+   * Operator tokens (`@server/api-tokens/operator-tokens.ts`). Built per access, like
+   * `blogUploadTokens`, so a password change revokes them in its own transaction.
+   */
+  get operatorTokens(): OperatorTokenRows {
+    return operatorTokenRows(this.sql)
+  }
+
   /** A blog post's video and Short and their uploads (`@server/blog/post-videos.ts`). */
   get postVideos(): PostVideoRows {
     return postVideoRows(this.sql)
+  }
+
+  /**
+   * A video's approval and its sends (`@server/blog/post-video-sends.ts`). Its writes lock rows,
+   * so call them inside `begin()`.
+   */
+  get postVideoSends(): PostVideoSendRows {
+    return postVideoSendRows(this.sql)
   }
 
   /**

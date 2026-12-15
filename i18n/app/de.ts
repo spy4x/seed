@@ -377,8 +377,8 @@ export default {
   "Import.readFailed": "Diese Datei konnte nicht gelesen werden",
   "Import.chooseAnother": "Andere Datei auswählen",
   "Import.needsInput": "Diese Datei braucht noch etwas von dir",
-  "Import.needsInputCode":
-    "Die Datei kann erst gelesen werden, wenn du antwortest. Grund: {reason}",
+  "Import.needsInputNoForm":
+    "Diese Datei lässt sich hier nicht lesen. Wähle eine andere Datei aus.",
   "Import.readAgain": "Erneut lesen",
   "Import.readingAgain": "Wird erneut gelesen…",
   "Import.match": "Spalten zuordnen",
@@ -388,6 +388,7 @@ export default {
   },
   "Import.further": "Weiter unten in der Datei",
   "Import.line": "Zeile",
+  "Import.emptyCell": "Leer",
   "Import.problem": "Problem",
   "Import.more": {
     "one": "und {count} weitere",
@@ -430,6 +431,12 @@ export default {
   "Import.undo": "Import rückgängig machen",
   "Import.undoing": "Wird rückgängig gemacht…",
   "Import.cancel": "Abbrechen",
+  "Import.cancelImport": "Import abbrechen",
+  "Import.cancelling": "Wird abgebrochen…",
+  "Import.cancelTitle": "Diesen Import abbrechen?",
+  "Import.cancelText":
+    "Die Datei und ihre Vorschau werden gelöscht. Daraus wurde nichts gespeichert.",
+  "Import.cancelKeep": "Behalten",
   "Import.undone": "Import rückgängig gemacht",
   "Import.gone": "Diesen Import gibt es nicht mehr",
   "Import.goneText": "Eine Datei, die nie importiert wurde, wird nach einem Tag entfernt.",

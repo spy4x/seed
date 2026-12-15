@@ -28,7 +28,7 @@ import {
   readBillingGift,
 } from "@server/billing/billing-gifts.ts"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
-import { insertUser, team, withSchema } from "./group-team.ts"
+import { insertUser, planStamps, team, withSchema } from "./group-team.ts"
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 
 /**
@@ -325,9 +325,9 @@ const giftAudits = (sql: postgres.Sql) =>
     ORDER BY id
   `
 
-Deno.test(`admin billing: a gift writes its row and one audit naming the operator and the reason`, async () => {
+Deno.test(`admin billing: a gift writes its row, one audit naming the operator and the reason, and one plan change by the owner`, async () => {
   await withSchema(async (sql) => {
-    const { groupId } = await team(sql)
+    const { groupId, owner } = await team(sql)
     const operator = await insertUser(sql)
     await sql`UPDATE users SET first_name = 'Grace', last_name = 'Hopper' WHERE id = ${operator}`
     const endsAt = new Date(NOW.getTime() + 30 * DAY)
@@ -337,10 +337,13 @@ Deno.test(`admin billing: a gift writes its row and one audit naming the operato
       reason: `  a partner  `,
       endsAt,
     }
+    const { sequence } = await planStamps(sql, groupId)
 
     expect(await giveBillingGift(sql, request)).toBe(BillingGiftOutcome.Done)
+    expect(await planStamps(sql, groupId)).toEqual({ sequence: sequence + 1, actors: [owner] })
     // The same key again writes nothing twice.
     expect(await giveBillingGift(sql, request)).toBe(BillingGiftOutcome.AlreadyDone)
+    expect(await planStamps(sql, groupId)).toEqual({ sequence: sequence + 1, actors: [owner] })
 
     const rows = await sql`SELECT id, plan_id, reason, given_by FROM billing_gifts`
     expect(rows).toHaveLength(1)
@@ -373,9 +376,9 @@ Deno.test(`admin billing: a gift writes its row and one audit naming the operato
   })
 })
 
-Deno.test(`admin billing: a second gift waits for the first to end, and an expired one is closed at its end date`, async () => {
+Deno.test(`admin billing: a second gift waits for the first to end, and an expired one is closed at its end date as its own plan change`, async () => {
   await withSchema(async (sql) => {
-    const { groupId } = await team(sql)
+    const { groupId, owner } = await team(sql)
     const operator = await insertUser(sql)
     const give = async (now: Date, endsAt: Date | null) =>
       giveBillingGift(sql, {
@@ -385,11 +388,18 @@ Deno.test(`admin billing: a second gift waits for the first to end, and an expir
         endsAt,
       })
     const endsAt = new Date(NOW.getTime() + DAY)
+    const { sequence } = await planStamps(sql, groupId)
 
     expect(await give(NOW, endsAt)).toBe(BillingGiftOutcome.Done)
     expect(await give(NOW, null)).toBe(BillingGiftOutcome.AlreadyGifted)
+    expect(await planStamps(sql, groupId)).toEqual({ sequence: sequence + 1, actors: [owner] })
     const later = new Date(endsAt.getTime() + DAY)
     expect(await give(later, null)).toBe(BillingGiftOutcome.Done)
+    // Closing the expired gift and giving the new one are two changes.
+    expect(await planStamps(sql, groupId)).toEqual({
+      sequence: sequence + 3,
+      actors: [owner, owner, owner],
+    })
 
     const rows = await sql<{ endsAt: Date | null; endedAt: Date | null }[]>`
       SELECT ends_at, ended_at FROM billing_gifts ORDER BY given_at
@@ -399,10 +409,11 @@ Deno.test(`admin billing: a second gift waits for the first to end, and an expir
       BillingGiftOutcome.AlreadyGifted,
     )
     expect(await giftAudits(sql)).toHaveLength(2)
+    expect((await planStamps(sql, groupId)).sequence).toBe(sequence + 3)
   })
 })
 
-Deno.test(`admin billing: a group a subscription may still charge, or a trashed group, gets no gift`, async () => {
+Deno.test(`admin billing: a group a subscription may still charge, or a trashed group, gets no gift and no plan change`, async () => {
   await withSchema(async (sql) => {
     const repository = new PostgresGroupRepository(sql)
     const owner = await insertUser(sql)
@@ -414,6 +425,12 @@ Deno.test(`admin billing: a group a subscription may still charge, or a trashed 
         reason: `a partner`,
         endsAt: null,
       })
+    /** Asks for a gift the group must be refused, and checks its plan did not change. */
+    const refused = async (groupId: string, outcome: BillingGiftOutcome) => {
+      const before = await planStamps(sql, groupId)
+      expect(await give(groupId)).toBe(outcome)
+      expect(await planStamps(sql, groupId)).toEqual(before)
+    }
 
     for (
       const status of [
@@ -424,7 +441,7 @@ Deno.test(`admin billing: a group a subscription may still charge, or a trashed 
       ]
     ) {
       const groupId = await subscribe(sql, repository, owner, { name: `Live ${status}`, status })
-      expect(await give(groupId)).toBe(BillingGiftOutcome.Subscribed)
+      await refused(groupId, BillingGiftOutcome.Subscribed)
     }
     const cancelled = await subscribe(sql, repository, owner, {
       name: `Cancelled`,
@@ -433,7 +450,7 @@ Deno.test(`admin billing: a group a subscription may still charge, or a trashed 
     expect(await give(cancelled)).toBe(BillingGiftOutcome.Done)
     const { group: trashed } = await repository.create({ id: uuidV7(), name: `Trashed` }, owner)
     await sql`UPDATE groups SET deleted_at = ${NOW} WHERE id = ${trashed.id}`
-    expect(await give(trashed.id)).toBe(BillingGiftOutcome.GroupGone)
+    await refused(trashed.id, BillingGiftOutcome.GroupGone)
     expect(await give(uuidV7())).toBe(BillingGiftOutcome.GroupGone)
 
     expect(await sql`SELECT 1 FROM billing_gifts`).toHaveLength(1)
@@ -441,9 +458,9 @@ Deno.test(`admin billing: a group a subscription may still charge, or a trashed 
   })
 })
 
-Deno.test(`admin billing: ending a gift writes one audit, and there is nothing to end after it or its end date`, async () => {
+Deno.test(`admin billing: ending a gift writes one audit and one plan change by the owner, and there is nothing to end after it or its end date`, async () => {
   await withSchema(async (sql) => {
-    const { groupId } = await team(sql)
+    const { groupId, owner } = await team(sql)
     const operator = await insertUser(sql)
     const endsAt = new Date(NOW.getTime() + DAY)
     await giveBillingGift(sql, {
@@ -456,13 +473,18 @@ Deno.test(`admin billing: ending a gift writes one audit, and there is nothing t
       ...await giftRequest(sql, `end_gift`, groupId, operator, now),
       note: `partnership over`,
     })
+    const given = await planStamps(sql, groupId)
 
     expect(await endBillingGift(sql, await end(new Date(endsAt.getTime() + 1))))
       .toBe(BillingGiftOutcome.NoGift)
+    expect(await planStamps(sql, groupId)).toEqual(given)
     const request = await end()
     expect(await endBillingGift(sql, request)).toBe(BillingGiftOutcome.Done)
+    const ended = { sequence: given.sequence + 1, actors: [...given.actors, owner] }
+    expect(await planStamps(sql, groupId)).toEqual(ended)
     expect(await endBillingGift(sql, request)).toBe(BillingGiftOutcome.AlreadyDone)
     expect(await endBillingGift(sql, await end())).toBe(BillingGiftOutcome.NoGift)
+    expect(await planStamps(sql, groupId)).toEqual(ended)
 
     const [row] = await sql`SELECT id, ended_at, ended_by, end_note FROM billing_gifts`
     expect(row).toMatchObject({ endedAt: NOW, endedBy: operator, endNote: `partnership over` })
@@ -476,5 +498,31 @@ Deno.test(`admin billing: ending a gift writes one audit, and there is nothing t
     )
     expect(await readBillingGift(sql, groupId, NOW)).toBeNull()
     expect(await new PostgresBillingRepository(sql).giftOf(groupId)).toBeNull()
+  })
+})
+
+Deno.test(`admin billing: ending a trashed group's gift still records one plan change by the owner`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId, owner } = await team(sql)
+    const operator = await insertUser(sql)
+    await giveBillingGift(sql, {
+      ...await giftRequest(sql, `gift`, groupId, operator),
+      planId: PRO_PLAN_ID,
+      reason: `a partner`,
+      endsAt: null,
+    })
+    await sql`UPDATE groups SET deleted_at = ${NOW} WHERE id = ${groupId}`
+    const given = await planStamps(sql, groupId)
+
+    expect(
+      await endBillingGift(sql, {
+        ...await giftRequest(sql, `end_gift`, groupId, operator),
+        note: ``,
+      }),
+    ).toBe(BillingGiftOutcome.Done)
+    expect(await planStamps(sql, groupId)).toEqual({
+      sequence: given.sequence + 1,
+      actors: [...given.actors, owner],
+    })
   })
 })

@@ -106,6 +106,7 @@ export function ImportView({ importId }: { importId: string }) {
       committing={store.committing.value}
       answering={store.answering.value}
       undoing={store.undoing.value}
+      cancelling={store.cancelling.value}
       error={store.error.value}
       choices={store.choices.value}
       keep={store.keep.value}
@@ -114,6 +115,10 @@ export function ImportView({ importId }: { importId: string }) {
       onCommit={() => void store.commit()}
       onAnswer={(options) => void store.answer(options)}
       onUndo={() => void store.undo()}
+      onCancel={() =>
+        void store.cancel().then((done) => {
+          if (done) navigate(IMPORT_PATHS.new(summary.kind), { replace: true })
+        })}
       onShowRemoved={() => {
         void kind.removed.show?.()
         navigate(kind.removed.href)

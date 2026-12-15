@@ -201,6 +201,7 @@ export default {
   "Reason.REQUEST_ORIGIN_INVALID":
     "Impossible de vérifier l’origine de cette requête. Rechargez la page et réessayez.",
   "Reason.ROLE_INSUFFICIENT": "Votre rôle dans ce groupe ne le permet pas.",
+  "Reason.ROLE_TOO_HIGH": "Le rôle d’un jeton ne peut pas dépasser le vôtre.",
   "Reason.SAME_GROUP": "C’est déjà dans ce groupe.",
   "Reason.SEARCH_RATE_LIMITED": "Trop de recherches. Patientez une minute et réessayez.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED":
@@ -239,6 +240,12 @@ export default {
   "Reason.USER_NOT_ACTIVE": "Ce compte n’est pas actif.",
   "Reason.VERSION_CONFLICT":
     "Quelqu’un d’autre a modifié cet élément. Rechargez pour voir ses modifications.",
+  "Reason.VIDEO_ALREADY_SENT":
+    "Un canal a déjà envoyé cette vidéo, elle ne peut donc plus être retirée.",
+  "Reason.VIDEO_CUT_CHANGED":
+    "Une nouvelle version est arrivée depuis que vous avez regardé celle-ci. Regardez la nouvelle, puis approuvez-la.",
+  "Reason.VIDEO_NOT_APPROVED":
+    "Cette vidéo est un brouillon, il n’y a donc pas d’approbation à retirer.",
   "Reason.VIDEO_NOT_DRAFT":
     "Cette vidéo est approuvée ou publiée. Envoyez une nouvelle version pour modifier son texte.",
   "Reason.VIDEO_NOT_FOUND":

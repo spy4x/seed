@@ -728,7 +728,21 @@ describe(`one group in the admin app`, () => {
   })
 
   it(`names each file with its kind, size, uploader, date and note, and a thumbnail for an image`, async () => {
-    await mount(<AdminGroupScreen {...groupProps([], { tab: `files` })} />)
+    // happy-dom loads no image, so every `<img>` reads as broken (`naturalWidth` 0) and the list
+    // swaps it for the file icon. A loaded thumbnail has a width.
+    const naturalWidth = Object.getOwnPropertyDescriptor(
+      window.HTMLImageElement.prototype,
+      `naturalWidth`,
+    )!
+    Object.defineProperty(window.HTMLImageElement.prototype, `naturalWidth`, {
+      get: () => 1,
+      configurable: true,
+    })
+    try {
+      await mount(<AdminGroupScreen {...groupProps([], { tab: `files` })} />)
+    } finally {
+      Object.defineProperty(window.HTMLImageElement.prototype, `naturalWidth`, naturalWidth)
+    }
     const list = find(`[role=tabpanel] [data-e2e=admin-group-files] ul[aria-label=Files]`)
     const [pdf, image] = [...list.querySelectorAll(`li`)]
     const pdfButton = pdf.querySelector(`button`)!

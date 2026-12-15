@@ -182,6 +182,7 @@ export default {
   "Reason.REQUEST_ORIGIN_INVALID":
     "このリクエストの送信元を確認できませんでした。ページを再読み込みして、もう一度お試しください。",
   "Reason.ROLE_INSUFFICIENT": "このグループでのロールでは、この操作はできません。",
+  "Reason.ROLE_TOO_HIGH": "トークンのロールを自分のロールより高くすることはできません。",
   "Reason.SAME_GROUP": "すでにそのグループにあります。",
   "Reason.SEARCH_RATE_LIMITED": "検索回数が多すぎます。1分ほど待ってから、もう一度お試しください。",
   "Reason.SEAT_PRICE_NOT_ACCEPTED":
@@ -220,6 +221,10 @@ export default {
   "Reason.USER_NOT_ACTIVE": "このアカウントは有効ではありません。",
   "Reason.VERSION_CONFLICT":
     "ほかの人がこの内容を変更しました。再読み込みすると変更内容を確認できます。",
+  "Reason.VIDEO_ALREADY_SENT": "すでにチャンネルがこの動画を送信したため、取り下げできません。",
+  "Reason.VIDEO_CUT_CHANGED":
+    "この版を見た後に新しい版が届きました。新しい版を見てから承認してください。",
+  "Reason.VIDEO_NOT_APPROVED": "この動画は下書きなので、取り下げる承認がありません。",
   "Reason.VIDEO_NOT_DRAFT":
     "この動画は承認済みか公開済みです。テキストを変えるには新しい版をアップロードしてください。",
   "Reason.VIDEO_NOT_FOUND":

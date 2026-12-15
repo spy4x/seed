@@ -110,6 +110,7 @@ const REASONS: Record<ErrorReason, true> = {
   result_unknown: true,
   REVISION_NOT_FOUND: true,
   ROLE_INSUFFICIENT: true,
+  ROLE_TOO_HIGH: true,
   SAME_GROUP: true,
   SEARCH_RATE_LIMITED: true,
   SEAT_PRICE_NOT_ACCEPTED: true,
@@ -142,6 +143,9 @@ const REASONS: Record<ErrorReason, true> = {
   UTM_SOURCE_TAKEN: true,
   validation: true,
   VERSION_CONFLICT: true,
+  VIDEO_ALREADY_SENT: true,
+  VIDEO_CUT_CHANGED: true,
+  VIDEO_NOT_APPROVED: true,
   VIDEO_NOT_DRAFT: true,
   VIDEO_NOT_FOUND: true,
 }

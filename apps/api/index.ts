@@ -41,7 +41,12 @@ import { adminModuleRoutes } from "./routes/admin/registry.ts"
 import { createAdminOwnPreferencesRoute } from "./routes/admin/own-preferences.ts"
 import { createAdminBlogUploadTokensRoute } from "./routes/admin/blog-upload-tokens.ts"
 import { createBlogVideosRoute } from "./routes/admin/blog-videos.ts"
-import { createBlogUploadTokens } from "./services/blog-upload-tokens.ts"
+import {
+  type BlogUploadTokensOptions,
+  createBlogUploadTokens,
+} from "./services/blog-upload-tokens.ts"
+import { createOperatorTokens } from "./services/operator-tokens.ts"
+import { createAdminOperatorTokensRoute } from "./routes/admin/operator-tokens.ts"
 import { createBlogVideos } from "./services/blog-videos.ts"
 import { preferencesDefinition } from "@domain/identity"
 import { createApiTokens } from "./services/api-tokens.ts"
@@ -89,7 +94,7 @@ import { readLinkedinExpiry } from "@server/blog/blog-post-linkedin-job.ts"
 import { readCatalogSetup } from "@server/catalog/setup.ts"
 import { createUmamiLinks, DEFAULT_ITEM_PATH, readTrackingSetup } from "@server/catalog/tracking.ts"
 import { readWebsiteStatsSetup } from "./services/website-stats.ts"
-import { createPublicCatalogReads, createPublicCatalogRoute } from "./routes/catalog.ts"
+import { createPublicCatalogReads, mountPublicCatalogRoute } from "./routes/catalog.ts"
 import { createRedisRateLimitStore } from "@spy4x/server/kv"
 import { enqueueEmailCodeMail } from "@server/jobs/email-code-mail.ts"
 import { mailOffWarning, readMailSetup } from "@server/mail/mail.ts"
@@ -303,8 +308,9 @@ const websiteStats = {
 }
 const serverFiles = config.files ? s3ServerFiles(config.files) : FILES_OFF_STORE
 // Blog upload tokens let a script upload a post's video and Short, and nothing else. Their own
-// prefix and table; the hash key is the personal tokens' own.
-const blogUploadTokens = createBlogUploadTokens({
+// prefix and table; the hash key is the personal tokens' own. Operator tokens
+// (docs/operator-access.md) take the same options.
+const scopedTokenOptions = {
   db,
   key: await deriveSecret(config.authPepper, "api-tokens"),
   checkPassword: async (tx, userId, password) =>
@@ -313,8 +319,10 @@ const blogUploadTokens = createBlogUploadTokens({
       : null,
   countPasswordCheck: signIn.countPasswordCheck,
   mayAuditRefusal: tokenRateLimits.refusalAudit,
-  logError: (message, error) => log(message, error),
-})
+  logError: (message: string, error: unknown) => log(message, error),
+} satisfies BlogUploadTokensOptions
+const blogUploadTokens = createBlogUploadTokens(scopedTokenOptions)
+const operatorTokens = createOperatorTokens(scopedTokenOptions)
 // Mounted before the operator area, so these routes answer first and its session gate never runs
 // for them: they take an upload token only. Every other `/admin/blog` path falls through to it.
 app.route(
@@ -359,6 +367,11 @@ app.route(
         limit: rateLimits.normal,
         passwordLimit: rateLimits.strictByUser,
         tokens: blogUploadTokens,
+      }),
+      createAdminOperatorTokensRoute({
+        limit: rateLimits.normal,
+        passwordLimit: rateLimits.strictByUser,
+        tokens: operatorTokens,
       }),
       createAdminOwnPreferencesRoute({
         limit: rateLimits.normal,
@@ -436,6 +449,7 @@ app.route(
     commit: (command) => commandBus.execute(command),
     options: (command) => commandBus.execute(command),
     undo: (command) => commandBus.execute(command),
+    cancel: (command) => commandBus.execute(command),
     expectedOrigin,
   }),
 )
@@ -576,22 +590,16 @@ app.route(
 // The public website names the contact links in its footer and its structured data.
 app.route("/contact-links", createPublicContactLinksRoute(createPublicContactLinksRead(sql)))
 // The public website shows the catalog's published items, while the catalog is on.
-if (catalogSetup.on) {
-  app.route(
-    "/catalog",
-    createPublicCatalogRoute(
-      createPublicCatalogReads(
-        sql,
-        catalogSetup.settings,
-        serverFiles.read,
-        trackingSetup && {
-          setup: trackingSetup,
-          umami: trackingSetup.umami && createUmamiLinks(trackingSetup.umami),
-        },
-      ),
-    ),
-  )
-}
+mountPublicCatalogRoute(app, catalogSetup, () =>
+  createPublicCatalogReads(
+    sql,
+    catalogSetup.settings,
+    serverFiles.read,
+    trackingSetup && {
+      setup: trackingSetup,
+      umami: trackingSetup.umami && createUmamiLinks(trackingSetup.umami),
+    },
+  ))
 const subscriberRateLimits = createSubscriberRateLimits({
   ...config.rateLimiter,
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
