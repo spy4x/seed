@@ -206,6 +206,9 @@ export default {
   "AdminAuditEvent.uploadTokenUsed": "Blog video uploaded with a token",
   "AdminAuditEvent.uploadTokenRevoked": "Blog upload token revoked",
   "AdminAuditEvent.uploadTokenRefused": "Blog upload token refused",
+  "AdminAuditEvent.operatorTokenCreated": "Operator token created",
+  "AdminAuditEvent.operatorTokenRevoked": "Operator token revoked",
+  "AdminAuditEvent.operatorTokenRefused": "Operator token refused",
   "AdminAuditEvent.pictureChanged": "Profile picture changed",
   "AdminAuditEvent.pictureRemovedByPerson": "Profile picture removed",
   "AdminAuditEvent.signedInWithLink": "Signed in with an email link",
@@ -455,6 +458,7 @@ export default {
   "AdminBlog.noMatchHint": "Try another title, or clear the filters.",
   "AdminBlog.clear": "Clear filters",
   "AdminBlog.goesLive": "Goes live {date}",
+  "AdminBlog.unpublished": "Unpublished",
   "AdminBlog.notYet": "Not yet",
   "AdminBlog.colTitle": "Title",
   "AdminBlog.colTopic": "Topic",
@@ -502,12 +506,12 @@ export default {
   "AdminBlogChannels.signInOk": "LinkedIn sign-in valid until {date}.",
   "AdminBlogChannels.signInSoon": {
     "one":
-      "LinkedIn sign-in expires in {count} day, on {date}. Renew it with <cmd>{command}</cmd>.",
+      "LinkedIn sign-in expires in {count} day, on {date}. Renew it with <cmd>{command}</cmd>, then paste the lines it prints into the server's env file and deploy.",
     "other":
-      "LinkedIn sign-in expires in {count} days, on {date}. Renew it with <cmd>{command}</cmd>.",
+      "LinkedIn sign-in expires in {count} days, on {date}. Renew it with <cmd>{command}</cmd>, then paste the lines it prints into the server's env file and deploy.",
   },
   "AdminBlogChannels.signInExpired":
-    "LinkedIn sign-in expired on {date}. Posts wait for you until you run <cmd>{command}</cmd>.",
+    "LinkedIn sign-in expired on {date}. Posts wait for you until you run <cmd>{command}</cmd>, paste the lines it prints into the server's env file and deploy.",
   "AdminBlogChannels.loading": "Loading sharing channels",
   "AdminBlogChannels.listError": "Couldn't load sharing channels. Try again in a moment.",
   "AdminBlogChannels.retry": "Try again",
@@ -633,8 +637,11 @@ export default {
   "AdminBlogSharing.presetLanguage": "Wrong language",
   "AdminBlogSharing.presetLater": "Later",
   "AdminBlogSharing.linkRequired": "Add the link.",
-  "AdminBlogSharing.autoHint": "Posts automatically when the post goes live.",
+  "AdminBlogSharing.autoIdle":
+    "Nothing is queued to post here. Post it now, or post it yourself and mark it posted.",
+  "AdminBlogSharing.postNow": "Post now",
   "AdminBlogSharing.posting": "Posting…",
+  "AdminBlogSharing.postingAgain": "Posting again",
   "AdminBlogSharing.autoFailed":
     "Couldn't post: {reason}. Try again, or post it yourself and mark it posted.",
   "AdminBlogSharing.autoNoKey":
@@ -1435,12 +1442,10 @@ export default {
   "AdminFrame.sections": "Admin sections",
   "AdminFrame.shortcuts": "Keyboard shortcuts",
   "AdminFrame.signOut": "Sign out",
-  "AdminFrame.comingSoon": "{title} is coming soon",
   "AdminFrame.noAccess": "No access",
   "AdminFrame.noAccessDescription":
     "This account isn't an operator. Sign out and sign in with an operator account.",
   "AdminFrame.noAccessHint": "An administrator can grant the role with <code>{command}</code>.",
-  "AdminFrame.comingSoonBadge": "Coming soon",
   "AdminFrame.signInTitle": "Operator sign-in",
   "AdminFrame.signInText":
     "For the people who run this product. Sign in with your operator account.",
@@ -1782,7 +1787,7 @@ export default {
   "AdminImports.ready": "Ready",
   "AdminImports.failed": "Failed",
   "AdminImports.needsInput": "Needs input",
-  "AdminImports.inputReason": "Waiting for: {reason}",
+  "AdminImports.inputReason": "Waiting for: <reason>{reason}</reason>",
   "AdminImports.committing": "Saving",
   "AdminImports.committed": "Saved",
   "AdminImports.undone": "Undone",

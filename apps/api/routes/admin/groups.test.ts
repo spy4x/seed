@@ -495,6 +495,14 @@ describe(`operator area group routes`, () => {
     expect(calls).toEqual([[`file`, GROUP_ID, IMAGE_ID], [`readFile`, `attachments/${IMAGE_ID}`]])
   })
 
+  it(`does not cache an image's thumbnail, so a removed image is not served from cache (#1632)`, async () => {
+    const { app } = buildApp()
+    const response = await send(app, ROUTES[9])
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get(`cache-control`)).toBe(`no-store`)
+  })
+
   it(`has no thumbnail for a PDF or an SVG, without reading the store`, async () => {
     for (const id of [FILE_ID, SVG_ID]) {
       const { app, calls } = buildApp()

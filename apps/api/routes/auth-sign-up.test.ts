@@ -20,6 +20,7 @@ import type { RateLimitStore } from "@spy4x/platform/rate-limit"
 import { EMAIL_CODE_REFUSED } from "./auth-answers.ts"
 import { SIGN_UP_CODES_TOO_MANY, SIGN_UP_EXPIRED, SIGN_UP_REQUESTED } from "./auth-sign-up.ts"
 import { apiError } from "../_testing/api-error.ts"
+import { signUpLabel } from "@server/auth/sign-up-requests.ts"
 import {
   anonymousRoutes,
   buildApp,
@@ -306,13 +307,24 @@ describe("auth routes prove the address before a sign-up creates anything (#142)
     expect(response.status).toBe(429)
   })
 
-  it("reads back the waiting sign-up's address, never its id, for the page that asks for the code", async () => {
+  it("reads back the waiting sign-up's address and label, never its id, for the page that asks for the code", async () => {
     const { app } = buildApp(null)
     const response = await app.request(`${API_URL}/auth/password/sign-up`)
 
     expect(await response.json()).toEqual({
-      pending: { email: "alice@example.com", expiresAt: WAITING_UNTIL.toISOString() },
+      pending: {
+        email: "alice@example.com",
+        expiresAt: WAITING_UNTIL.toISOString(),
+        label: await signUpLabel(WAITING_SIGN_UP_ID),
+      },
     })
+  })
+
+  it("answers no waiting sign-up as null", async () => {
+    const { app } = buildApp(null, { signIn: { waitingSignUp: () => Promise.resolve(null) } })
+    const response = await app.request(`${API_URL}/auth/password/sign-up`)
+
+    expect(await response.json()).toEqual({ pending: null })
   })
 })
 

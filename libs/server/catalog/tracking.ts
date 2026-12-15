@@ -14,7 +14,10 @@ export const UMAMI_CHECK_TIMEOUT_MS = 1_500
 
 /** Where the self-hosted Umami is, and the token that creates links. The token is never logged. */
 export interface UmamiSetup {
+  /** The address the server calls (`UMAMI_API_URL`). */
   url: string
+  /** The address visitors are sent to (`UMAMI_PUBLIC_URL`, default `UMAMI_API_URL`). */
+  publicUrl: string
   token: string
 }
 
@@ -46,10 +49,11 @@ export function readCatalogItemPath(env: { get(name: string): string | undefined
 
 /**
  * Reads how tracking links are made: `CATALOG_ITEM_PATH` (default {@link DEFAULT_ITEM_PATH}),
- * and the pair `UMAMI_API_URL` and `UMAMI_API_TOKEN`. Answers `null` while the website has no
- * address (`siteUrl`, from `MPA_DOMAIN`): a link needs one. Throws, so the API stops at start, on a
- * path that does not start with `/` or lacks `{slug}`, an Umami address that is no `http`/`https`
- * URL, or one of the Umami pair without the other. No error names the token.
+ * the pair `UMAMI_API_URL` and `UMAMI_API_TOKEN`, and `UMAMI_PUBLIC_URL`, the address visitors are
+ * sent to (default `UMAMI_API_URL`). Answers `null` while the website has no address (`siteUrl`,
+ * from `MPA_DOMAIN`): a link needs one. Throws, so the API stops at start, on a path that does not
+ * start with `/` or lacks `{slug}`, an Umami address that is no `http`/`https` URL, one of the
+ * Umami pair without the other, or `UMAMI_PUBLIC_URL` without the pair. No error names the token.
  */
 export function readTrackingSetup(
   env: { get(name: string): string | undefined },
@@ -58,24 +62,26 @@ export function readTrackingSetup(
   const itemPath = readCatalogItemPath(env)
   const url = env.get(`UMAMI_API_URL`)?.trim() ?? ``
   const token = env.get(`UMAMI_API_TOKEN`)?.trim() ?? ``
+  const publicUrl = env.get(`UMAMI_PUBLIC_URL`)?.trim() || url
   if ((url === ``) !== (token === ``)) {
     throw new Error(`Set both UMAMI_API_URL and UMAMI_API_TOKEN, or neither`)
   }
-  if (url !== ``) {
-    let parsed: URL | null = null
-    try {
-      parsed = new URL(url)
-    } catch {
-      // Named below.
-    }
-    if (!parsed || (parsed.protocol !== `https:` && parsed.protocol !== `http:`)) {
-      throw new Error(
-        `UMAMI_API_URL must be an http or https address, such as https://stats.example.com`,
-      )
-    }
+  if (url === `` && publicUrl !== ``) {
+    throw new Error(`UMAMI_PUBLIC_URL needs UMAMI_API_URL and UMAMI_API_TOKEN set too`)
   }
+  checkHttpUrl(`UMAMI_API_URL`, url)
+  checkHttpUrl(`UMAMI_PUBLIC_URL`, publicUrl)
   if (siteUrl === null) return null
-  return { siteUrl, itemPath, umami: url === `` ? null : { url, token } }
+  return { siteUrl, itemPath, umami: url === `` ? null : { url, publicUrl, token } }
+}
+
+/** Throws, naming the variable `name`, when `value` is set and is no `http`/`https` URL. */
+function checkHttpUrl(name: string, value: string): void {
+  if (value === ``) return
+  const protocol = URL.parse(value)?.protocol
+  if (protocol !== `https:` && protocol !== `http:`) {
+    throw new Error(`${name} must be an http or https address, such as https://stats.example.com`)
+  }
 }
 
 /** A new link's code: 11 random URL-safe characters, public, so no secret. */
@@ -117,7 +123,7 @@ export function createUmamiLinks(
       if (!result.success) log(`Umami link ${link.id} not created: ${result.error}`)
       return result.success
     },
-    address: (slug) => umamiLinkUrl(setup.url, slug),
+    address: (slug) => umamiLinkUrl(setup.publicUrl, slug),
     isUp() {
       if (checked === null || now() - checked.at >= UMAMI_CHECK_TTL_MS) {
         // Every redirect in the minute shares this one answer, a pending one included.
