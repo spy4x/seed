@@ -11,7 +11,7 @@ tldr:
   - "Cada escritura vuelve a leer el rol dentro de su transacción, con un bloqueo, así que alguien a quien acaban de quitar no puede colar una última escritura."
   - "No hay row-level security. Un desconocido recibe 404, nunca 403, y hay tests que comprueban que un grupo nunca ve los datos de otro."
 topic: A fondo
-intro: "Todo SaaS con equipos responde a la misma pregunta en cada petición: ¿puede esta persona tocar esta fila? Así la responde Seed en una sola base de datos Postgres, con el código real, y con el único punto en que cambia seguridad por sencillez."
+intro: "Todo SaaS con equipos responde a la misma pregunta en cada petición: ¿puede esta persona tocar esta fila? Seed la responde en una sola base de datos Postgres con grupos, roles y una comprobación en el código, y solo en un punto cambia seguridad por sencillez."
 coverAlt: "Un invernadero dividido en salas de cristal, cada una con sus plantas y su puerta violeta, con una llave colgada junto a cada puerta."
 relatedFeature: groups
 author: Anton Shubin
@@ -20,15 +20,14 @@ publishAt: 2026-11-06T09:00:00Z
 newsletter: true
 ---
 
-¿Cómo se construye un SaaS multiinquilino (multi-tenant) sobre Postgres para que un equipo nunca vea
-los datos de otro? En Seed, el inquilino es un **grupo**. Cada fila que pertenece a un inquilino
-lleva un `group_id`, el acceso de una persona es una fila en `group_members` con un rol, y cada
-petición comprueba ese rol en el código antes de leer o escribir. Las escrituras lo comprueban dos
-veces: en el handler y otra vez dentro de su propia transacción, con un bloqueo. Una base de datos
-compartida, un esquema, sin row-level security.
+Un SaaS multiinquilino (multi-tenant) puede separar los datos de cada equipo en una sola base de
+datos Postgres compartida y un solo esquema, sin row-level security. Seed lo consigue comprobando un
+rol en el código en cada petición. El inquilino es un **grupo**. Cada fila que pertenece a un
+inquilino lleva un `group_id`, y el acceso de una persona es una fila en `group_members` con un rol.
+Las escrituras comprueban el rol dos veces: en el handler y otra vez dentro de su propia
+transacción, con un bloqueo.
 
-Este artículo es para quien construye un producto para equipos y quiere ver una respuesta completa
-que funciona, no un diagrama. Todo está en el [código de Seed](https://github.com/spy4x/seed), con
+Todo está en el [código de Seed](https://github.com/spy4x/seed), con
 licencia MIT, y los fragmentos son las líneas reales, algo recortadas.
 
 ## ¿Qué es un inquilino en Seed?

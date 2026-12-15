@@ -11,7 +11,7 @@ tldr:
   - "Nie bei „No results“ enden. Anbieten, das Getippte anzulegen, die Kopie auf dem Gerät durchsuchen, wenn der Server nicht erreichbar ist, und abblenden, was eine Verbindung braucht."
   - "Eine reine Liste: Zustand der App hinein, Befehle heraus. Die Tasten kommen aus der einen Kürzelliste der App, sodass Palette und Kürzel-Dialog nie voneinander abweichen."
 topic: Im Detail
-intro: "Die Ctrl+K-Palette von Seed bedient die ganze App, findet Dinge trotz Tippfehlern und falschem Tastaturlayout und funktioniert auch ohne Netz weiter. Hier steht, was sie kann, und die eine Datei, aus der sie gebaut ist."
+intro: "Die Ctrl+K-Palette von Seed bedient die ganze App, findet Dinge trotz Tippfehlern und falschem Tastaturlayout und funktioniert auch ohne Netz weiter. Gebaut ist sie aus einer einzigen Datei."
 relatedFeature: shortcuts
 coverAlt: "Eine leere violette Taste leuchtet auf einem Schreibtisch neben einem ausgesteckten Kabel, und vier Papierkarten steigen von ihr auf, mit einem Mond, einer Sonne, einer Seite und einem Haus."
 author: Anton Shubin
@@ -26,9 +26,6 @@ Sie verzeiht, wie Menschen wirklich tippen: einen Tippfehler, ein halbes Wort, d
 Tastaturlayout. Und sie führt nie in eine Sackgasse: Passt nichts, bietet sie an, das Getippte
 anzulegen, und ohne Netz durchsucht sie die Kopie auf Ihrem Gerät. In Seed kommt all das aus einer
 einzigen Liste von Befehlen in einer Datei.
-
-Dieser Beitrag ist für Entwickler, die Ctrl+K in ihre eigene Web-App einbauen. Ich zeige zuerst,
-was die Palette kann, und dann die Datei, aus der sie gebaut ist, mit dem echten Code.
 
 ![Die Command Palette von Seed mit „ntvf“ im Suchfeld. Die erste Zeile, hervorgehoben unter der Überschrift Commands, ist Theme, mit ihrem Abschnitt Settings in einer zweiten Zeile und ihrem aktuellen Wert „System“ daneben.](/shots/palette-dark-800.webp)
 

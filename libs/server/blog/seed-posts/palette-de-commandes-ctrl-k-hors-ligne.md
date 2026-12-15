@@ -11,7 +11,7 @@ tldr:
   - "Ne jamais finir sur « No results ». Proposer de créer ce qui a été tapé, chercher dans la copie locale quand le serveur est injoignable, griser ce qui exige une connexion."
   - "Une seule liste pure : l’état de l’app entre, les commandes sortent. Les touches viennent de l’unique liste de raccourcis de l’app, donc la palette et la fenêtre des raccourcis concordent."
 topic: En détail
-intro: "La palette Ctrl+K de Seed pilote toute l’app, retrouve ce qu’on cherche malgré les fautes de frappe et la mauvaise disposition de clavier, et continue de marcher sans réseau. Voici ce qu’elle fait et le seul fichier dont elle est faite."
+intro: "La palette Ctrl+K de Seed pilote toute l’app, retrouve ce qu’on cherche malgré les fautes de frappe et la mauvaise disposition de clavier, et continue de marcher sans réseau. Tout cela tient dans un seul fichier."
 relatedFeature: shortcuts
 coverAlt: "Une touche de clavier violette, vierge, brille sur un bureau à côté d’un câble débranché, et quatre cartes en papier s’en élèvent : une lune, un soleil, une page et une maison."
 author: Anton Shubin
@@ -26,9 +26,6 @@ commande. Elle pardonne la façon dont on tape vraiment : une faute, un demi-mot
 disposition de clavier. Et elle ne vous laisse jamais dans une impasse : quand rien ne correspond,
 elle propose de créer ce que vous avez tapé, et sans réseau, elle cherche dans la copie stockée sur
 votre appareil. Dans Seed, tout cela vient d’une seule liste de commandes, dans un seul fichier.
-
-Cet article s’adresse aux développeurs qui ajoutent Ctrl+K à leur propre application web. Je
-montre d’abord ce que fait la palette, puis le fichier dont elle est faite, avec le vrai code.
 
 ![La palette de commandes de Seed avec « ntvf » tapé dans le champ de recherche. La première ligne, en surbrillance sous le titre Commands, est Theme, avec sa section, Settings, sur une deuxième ligne et sa valeur actuelle « System » à côté.](/shots/palette-dark-800.webp)
 

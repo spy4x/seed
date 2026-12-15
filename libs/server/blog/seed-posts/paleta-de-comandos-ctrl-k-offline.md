@@ -11,7 +11,7 @@ tldr:
   - "Nunca termine em \"No results\". Ofereça criar o que foi digitado, busque na cópia do dispositivo quando o servidor estiver fora de alcance e esmaeça o que precisa de conexão."
   - "Mantenha tudo em uma lista pura: o estado do app entra, comandos saem. As teclas vêm da única lista de atalhos do app, então a paleta e o diálogo de atalhos nunca discordam."
 topic: Em detalhe
-intro: "A paleta Ctrl+K do Seed roda o app inteiro, acha as coisas apesar de erros de digitação e do layout de teclado errado, e continua funcionando sem rede. Veja o que ela faz e o único arquivo de onde ela sai."
+intro: "A paleta Ctrl+K do Seed roda o app inteiro, acha as coisas apesar de erros de digitação e do layout de teclado errado, e continua funcionando sem rede. Tudo isso sai de um único arquivo."
 relatedFeature: shortcuts
 coverAlt: "Uma tecla roxa em branco brilha sobre uma mesa ao lado de um cabo desconectado, e dela sobem quatro cartões de papel com uma lua, um sol, uma página e uma casa."
 author: Anton Shubin
@@ -26,9 +26,6 @@ e cada configuração é um comando. Ela perdoa o jeito como as pessoas digitam 
 de digitação, meia palavra, o layout de teclado errado. E ela nunca te deixa num beco sem saída:
 quando nada bate, ela oferece criar o que você digitou, e sem rede ela busca na cópia que está no
 seu dispositivo. No Seed, tudo isso sai de uma lista de comandos em um único arquivo.
-
-Este texto é para quem está colocando Ctrl+K no próprio app web. Primeiro mostro o que a paleta
-faz, depois o arquivo de onde ela sai, com o código real.
 
 ![A paleta de comandos do Seed com "ntvf" digitado no campo de busca. A primeira linha, destacada sob o título Commands, é Theme, com a seção dela, Settings, numa segunda linha e o valor atual "System" ao lado.](/shots/palette-dark-800.webp)
 

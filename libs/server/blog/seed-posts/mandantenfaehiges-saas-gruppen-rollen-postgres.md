@@ -11,7 +11,7 @@ tldr:
   - "Jeder Schreibvorgang liest die Rolle in seiner eigenen Transaktion unter einer Sperre neu, sodass ein gerade entferntes Mitglied keinen letzten Schreibvorgang mehr durchbringt."
   - "Es gibt keine Row-Level Security. Fremde bekommen 404, nie 403, und Tests prüfen, dass eine Gruppe nie die Daten einer anderen sieht."
 topic: Im Detail
-intro: "Jedes SaaS mit Teams beantwortet bei jeder Anfrage dieselbe Frage: Darf diese Person diese Zeile anfassen? So beantwortet Seed sie in einer einzigen Postgres-Datenbank, mit dem echten Code, und mit der einen Stelle, an der es Sicherheit gegen Einfachheit tauscht."
+intro: "Jedes SaaS mit Teams beantwortet bei jeder Anfrage dieselbe Frage: Darf diese Person diese Zeile anfassen? Seed beantwortet sie in einer einzigen Postgres-Datenbank mit Gruppen, Rollen und einer Prüfung im Code, und an genau einer Stelle tauscht es Sicherheit gegen Einfachheit."
 coverAlt: "Ein Gewächshaus, unterteilt in gläserne Räume, jeder mit eigenen Pflanzen und eigener violetter Tür, neben jeder Tür hängt ein Schlüssel."
 relatedFeature: groups
 author: Anton Shubin
@@ -20,17 +20,15 @@ publishAt: 2026-11-06T09:00:00Z
 newsletter: true
 ---
 
-Wie baut man ein mandantenfähiges SaaS (Multi-Tenant) auf Postgres, sodass ein Team nie die Daten
-eines anderen sieht? In Seed ist der Mandant eine **Gruppe**. Jede Zeile, die einem Mandanten
-gehört, trägt eine `group_id`, der Zugang einer Person ist eine Zeile in `group_members` mit einer
-Rolle, und jede Anfrage prüft diese Rolle im Code, bevor sie liest oder schreibt. Schreibvorgänge
-prüfen zweimal: im Handler und noch einmal in ihrer eigenen Transaktion, unter einer Sperre. Eine
-gemeinsame Datenbank, ein Schema, keine Row-Level Security.
+Ein mandantenfähiges SaaS (Multi-Tenant) kann die Daten jedes Teams in einer gemeinsamen
+Postgres-Datenbank mit einem Schema trennen, ohne Row-Level Security. Seed prüft dafür bei jeder
+Anfrage eine Rolle im Code. Der Mandant ist eine **Gruppe**. Jede Zeile, die einem Mandanten gehört,
+trägt eine `group_id`, und der Zugang einer Person ist eine Zeile in `group_members` mit einer
+Rolle. Schreibvorgänge prüfen die Rolle zweimal: im Handler und noch einmal in ihrer eigenen
+Transaktion, unter einer Sperre.
 
-Dieser Artikel ist für alle, die ein Produkt für Teams bauen und eine vollständige, funktionierende
-Antwort sehen wollen statt eines Diagramms. Alles steht im
-[Code von Seed](https://github.com/spy4x/seed) unter MIT-Lizenz, und die Auszüge sind die echten
-Zeilen, leicht gekürzt.
+Alles steht im [Code von Seed](https://github.com/spy4x/seed) unter MIT-Lizenz, und die Auszüge
+sind die echten Zeilen, leicht gekürzt.
 
 ## Was ist ein Mandant in Seed?
 
