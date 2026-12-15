@@ -21,7 +21,8 @@ import { generateVapidKeyPair } from "@spy4x/integrations/push"
  * built from schema.sql. The case it closes: somebody signs up first with the owner's address and
  * switches notifications on in their own browser; after the owner takes the account back with a
  * reset link, that browser must not get the account's notifications any more. Needs "DB_HOST",
- * "DB_USER", "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when they are missing.
+ * "DB_USER", "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when they are
+ * missing.
  */
 
 // Test-only secrets, long enough for the package's 32-character minimum.

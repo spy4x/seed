@@ -38,6 +38,7 @@ import {
   type BlogOriginal,
   blogWordCount,
   firstBlogError,
+  postText,
 } from "./admin-blog-draft.ts"
 import { Dialogs } from "./admin-blog-dialogs.tsx"
 import type { BlogHistoryState } from "./admin-blog-history.tsx"
@@ -529,6 +530,7 @@ function Editor(props: AdminBlogEditorScreenProps): JSX.Element {
                 <Input
                   class="h-14 text-lg font-semibold"
                   data-e2e="admin-blog-title-field"
+                  {...postText(value.language)}
                   maxLength={BLOG_TITLE_MAX_LENGTH}
                   autocomplete="off"
                   value={value.title}
@@ -569,6 +571,7 @@ function Editor(props: AdminBlogEditorScreenProps): JSX.Element {
                         >
                           <Textarea
                             data-e2e="admin-blog-body"
+                            {...postText(value.language)}
                             class="min-h-80 font-mono text-sm field-sizing-content"
                             rows={16}
                             maxLength={BLOG_BODY_MAX_LENGTH}
@@ -645,6 +648,7 @@ function PreviewPanel(
       class="flex flex-col gap-6 rounded-primary border border-subtle bg-surface px-4 py-6 sm:px-8"
       translate={false}
       data-e2e="admin-blog-preview"
+      {...postText(value.language)}
     >
       {value.topic.trim() && (
         <p class="text-xs font-semibold uppercase tracking-wide text-muted">{value.topic.trim()}</p>

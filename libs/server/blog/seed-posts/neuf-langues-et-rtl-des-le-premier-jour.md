@@ -11,7 +11,7 @@ tldr:
   - La langue est un réglage de la personne, enregistré sur le serveur, indépendant du format de date, du fuseau horaire et de l’horloge.
   - Ajouter une dixième langue, c’est une entrée dans une liste, un fichier par catalogue et quelques lignes de chargement.
 topic: En détail
-intro: "Seed parle neuf langues dès le premier commit, arabe de droite à gauche compris. Cet article montre comment les catalogues restent complets, et les tests qui bloquent une traduction manquante avant sa mise en ligne."
+intro: "Seed parle neuf langues dès le premier commit, arabe de droite à gauche compris. Les catalogues restent complets, car des tests bloquent une traduction manquante avant sa mise en ligne."
 coverAlt: "Un globe violet entouré de bulles de dialogue vides, avec des flèches qui tournent autour dans les deux sens."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -19,15 +19,11 @@ publishAt: 2026-11-02T20:00:00Z
 newsletter: false
 ---
 
-Comment internationaliser un SaaS, arabe de droite à gauche compris, sans devoir tout réécrire plus
-tard ? En commençant dès le premier écran, et en laissant les tests monter la garde. Seed sort en
-neuf langues : français, anglais, russe, espagnol, allemand, portugais du Brésil, arabe, japonais
+Pour internationaliser un SaaS, arabe de droite à gauche compris, sans devoir tout réécrire plus
+tard, commencez dès le premier écran et laissez les tests monter la garde. « On traduira plus
+tard » veut dire « on ne traduira jamais ». Seed sort en neuf langues : français, anglais, russe, espagnol, allemand, portugais du Brésil, arabe, japonais
 et chinois simplifié. Cela vaut pour l’application, le panneau d’administration, le site et les
 e-mails. En arabe, toute la mise en page se retourne.
-
-Cet article s’adresse aux fondateurs et aux développeurs qui savent que « on traduira plus tard »
-veut dire « on ne traduira jamais ». Je vous montre où vivent les textes, ce que les tests
-attrapent, et ce que coûte vraiment le RTL.
 
 ## Pourquoi dès le premier jour ?
 

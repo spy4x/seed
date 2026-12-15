@@ -11,7 +11,7 @@ tldr:
   - "Die Id jedes Ereignisses wird in derselben Transaktion gespeichert, die es anwendet: Eine Wiederholung ändert nichts, und ein Fehler rollt beides zurück, damit Stripe es erneut schickt."
   - "Ein älteres Ereignis setzt nie einen Plan zurück, und ein nächtlicher Job korrigiert jede abgewichene Platzzahl."
 topic: Im Detail
-intro: "Abrechnung pro Nutzer wirkt wie eine einzige Zahl: Mitglieder mal Preis. Schwierig ist, dass diese Zahl stimmt, während Leute beitreten, Stripe ausfällt und Webhooks doppelt oder in falscher Reihenfolge kommen. So macht es Seed, mit dem echten Code."
+intro: "Abrechnung pro Nutzer wirkt wie eine einzige Zahl: Mitglieder mal Preis. Schwierig ist, dass diese Zahl stimmt, während Leute beitreten, Stripe ausfällt und Webhooks doppelt oder in falscher Reihenfolge kommen. Seed schafft das, weil es keinem einzelnen Aufruf und keinem einzelnen Webhook vertraut."
 coverAlt: "Eine Reihe violetter Theatersessel, auf jedem eine Topfpflanze, während ein neuer Setzling an einer Schnur in einen weiteren Sessel gesenkt wird."
 relatedFeature: billing
 author: Anton Shubin
@@ -20,15 +20,14 @@ publishAt: 2026-11-05T09:00:00Z
 newsletter: true
 ---
 
-Wie rechnet man ein SaaS pro Nutzer mit Stripe ab, ohne dass die Rechnung vom Team abweicht? In
-Seed ist die Menge des Abos einfach die Zahl der Gruppenmitglieder, und die App verlässt sich
-weder auf einen einzelnen Aufruf noch auf einen einzelnen Webhook, um sie dort zu halten. Eine
-Mitgliederänderung wird zuerst gespeichert; ein wiederholter Job meldet Stripe dann die neue Zahl;
-jeder Webhook wird mit seiner Ereignis-Id in derselben Transaktion gespeichert, die ihn anwendet;
-und ein nächtlicher Job behebt, was durchgerutscht ist.
+Wer ein SaaS pro Nutzer mit Stripe abrechnet und nicht will, dass die Rechnung vom Team abweicht,
+verlässt sich weder auf einen einzelnen Aufruf noch auf einen einzelnen Webhook. In Seed ist die
+Menge des Abos einfach die Zahl der Gruppenmitglieder. Eine Mitgliederänderung wird zuerst
+gespeichert; ein wiederholter Job meldet Stripe dann die neue Zahl; jeder Webhook wird mit seiner
+Ereignis-Id in derselben Transaktion gespeichert, die ihn anwendet; und ein nächtlicher Job behebt,
+was durchgerutscht ist. Ein Webhook, den Stripe doppelt schickt, wirkt nur einmal.
 
-Dieser Artikel ist für alle, die Teamabrechnung in ein SaaS einbauen, und für alle, deren
-Webhook-Handler gut lief, bis Stripe ein Ereignis wiederholt hat. Alles steht im
+Alles steht im
 [Code von Seed](https://github.com/spy4x/seed) unter MIT-Lizenz, und ich zitiere die echten Zeilen.
 
 ## Was bedeutet Abrechnung pro Nutzer in Seed?

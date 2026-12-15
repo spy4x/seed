@@ -233,6 +233,7 @@ export type ImportErrorCode =
   | "FILE_TOO_LARGE"
   | "VERSION_CONFLICT"
   | "ROLE_INSUFFICIENT"
+  | "IMPORT_BUSY"
 
 export class ImportError extends Error {
   constructor(

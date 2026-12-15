@@ -1,6 +1,7 @@
 import { type } from "arktype"
 import { hasUnsafeTextCharacters } from "@spy4x/platform/universal/text"
 import { type FieldErrors, fieldErrors } from "@spy4x/validation"
+import type { BlogChannelKind } from "./sharing.ts"
 
 /**
  * A blog post's video and Short (docs/blog.md, "Videos"): at most one of each per post, uploaded
@@ -149,33 +150,157 @@ export interface PostVideoSendState {
 /** The most chapters a video's draft holds. */
 export const POST_VIDEO_MAX_CHAPTERS = 100
 
-/**
- * `PUT …/videos/:kind/draft`: the cut's title, description and chapters, as `video:cut` drafts
- * them. A chapter starts `start` seconds into the cut. Lengths fit the table's columns.
- */
-export const postVideoDraftTextSchema = type({
+/** The fields of a draft's text, shared by the upload token's and the operator's edit. */
+const draftTextFields = {
   title: `0 < string <= 100`,
   description: `string <= 5000`,
   chapters: type({ start: `number >= 0`, title: `0 < string <= 100`, "+": `reject` })
     .array()
     .atMostLength(POST_VIDEO_MAX_CHAPTERS),
-  "+": `reject`,
-})
+} as const
+
+/**
+ * `PUT …/videos/:kind/draft`: the cut's title, description and chapters, as `video:cut` drafts
+ * them. A chapter starts `start` seconds into the cut. Lengths fit the table's columns.
+ */
+export const postVideoDraftTextSchema = type({ ...draftTextFields, "+": `reject` })
 export type PostVideoDraftText = typeof postVideoDraftTextSchema.infer
 
 /** Reads a draft text, or throws `INVALID_REQUEST`. */
 export function parsePostVideoDraftText(body: unknown): PostVideoDraftText {
-  const result = postVideoDraftTextSchema(body)
+  return checkedTitle(checked(postVideoDraftTextSchema(body)))
+}
+
+/**
+ * The operator's `PUT /blog/posts/:id/videos/:kind`: a draft's text, as {@link
+ * postVideoDraftTextSchema}, and when it goes out. `publishAt` left out keeps the time the draft
+ * has; `null` clears it.
+ */
+export const postVideoDraftEditSchema = type({
+  ...draftTextFields,
+  "publishAt?": `string.date.iso | null`,
+  "+": `reject`,
+})
+
+/** A draft edit as the rows take it, its publish time a date. */
+export interface PostVideoDraftEdit extends PostVideoDraftText {
+  /** Left out keeps the draft's time; `null` clears it. */
+  publishAt?: Date | null
+}
+
+/** Reads an operator's draft edit, or throws `INVALID_REQUEST`. */
+export function parsePostVideoDraftEdit(body: unknown): PostVideoDraftEdit {
+  const { publishAt, ...text } = checkedTitle(checked(postVideoDraftEditSchema(body)))
+  if (publishAt === undefined) return text
+  return { ...text, publishAt: publishAt === null ? null : new Date(publishAt) }
+}
+
+/**
+ * `POST /blog/posts/:id/videos/:kind/approve`: the cut the operator watched, so a cut that
+ * arrived since is never approved unseen, and when it goes out.
+ */
+export const postVideoApproveSchema = type({
+  cutVersion: `number.integer >= 1`,
+  "publishAt?": `string.date.iso`,
+  "+": `reject`,
+})
+
+/** An approval as the rows take it: `publishAt` `null` lets the post's time decide. */
+export interface PostVideoApproval {
+  cutVersion: number
+  publishAt: Date | null
+}
+
+/** Reads an approval, or throws `INVALID_REQUEST`. */
+export function parsePostVideoApprove(body: unknown): PostVideoApproval {
+  const { cutVersion, publishAt } = checked(postVideoApproveSchema(body))
+  return { cutVersion, publishAt: publishAt === undefined ? null : new Date(publishAt) }
+}
+
+/** The body arktype read, or `INVALID_REQUEST` with its field errors. */
+function checked<T>(result: T | type.errors): T {
   if (result instanceof type.errors) {
     throw new BlogVideoError(`INVALID_REQUEST`, result.summary, fieldErrors(result))
   }
-  if (hasUnsafeTextCharacters(result.title)) {
+  return result
+}
+
+/** `text`, or `INVALID_REQUEST` when its one-line title holds a character it must not. */
+function checkedTitle<T extends { title: string }>(text: T): T {
+  if (hasUnsafeTextCharacters(text.title)) {
     throw new BlogVideoError(`INVALID_REQUEST`, `The title holds a character it must not`, {
       title: { code: `unsafeCharacters` },
     })
   }
-  return result
+  return text
 }
+
+/** Where one send of an approved cut to one channel stands. */
+export enum PostVideoSendStatus {
+  /** Waits for its `blog.video-send` job at the video's publish time. */
+  QUEUED = 1,
+  SENT = 2,
+  /** Stopped before it went out: withdrawn, a new cut, or an archived channel. */
+  WITHDRAWN = 3,
+  FAILED = 4,
+}
+
+/** The job that sends one approved cut to one channel, about one `post_video_sends` row. */
+export const BLOG_VIDEO_SEND_JOB = `blog.video-send`
+
+/**
+ * Which channel kinds take each kind of video: an approval queues one send for each channel of
+ * these kinds that lists the post. Both are empty until a sender lands: the YouTube upload
+ * (spy4x/seed#1133) and the Short on social networks (spy4x/seed#1134) add their kinds here.
+ */
+export const BLOG_VIDEO_CHANNEL_KINDS: Readonly<
+  Record<PostVideoKind, ReadonlySet<BlogChannelKind>>
+> = {
+  [PostVideoKind.VIDEO]: new Set(),
+  [PostVideoKind.SHORT]: new Set(),
+}
+
+/** One send of a video to a channel, as the operator's list shows it. */
+export interface PostVideoSend {
+  /** A UUID. */
+  id: string
+  channelId: string
+  channelName: string
+  channelKind: BlogChannelKind
+  /** The cut this send was approved for. */
+  cutVersion: number
+  status: PostVideoSendStatus
+  /** Where the channel shows it, once sent. */
+  url: string | null
+  /** Why it failed. */
+  error: string | null
+  /** ISO 8601. */
+  updatedAt: string
+}
+
+/** One chapter of a cut: its title, `start` seconds in. */
+export interface PostVideoChapter {
+  start: number
+  title: string
+}
+
+/** A post's video as the operator's approval screen reads it: the cut, its text and its sends. */
+export interface PostVideoDetail extends PostVideo {
+  title: string | null
+  description: string | null
+  chapters: PostVideoChapter[]
+  /** ISO 8601: when the approved cut goes out; `null` until set. */
+  publishAt: string | null
+  /** Every send of every cut, newest first. */
+  sends: PostVideoSend[]
+}
+
+/** The `audit_events.event_kind` of each operator action on a post's video; the entity is the post. */
+export const BLOG_VIDEO_AUDIT_KINDS = {
+  draftEdited: `blog.video_draft_edited`,
+  approved: `blog.video_approved`,
+  withdrawn: `blog.video_withdrawn`,
+} as const
 
 /**
  * The start of every upload token, so a secret scanner recognises one and it can never pass as a
@@ -226,8 +351,14 @@ export type BlogVideoErrorCode =
   | `UPLOAD_NOT_FOUND`
   /** The post has no cut of this kind yet. */
   | `VIDEO_NOT_FOUND`
-  /** The cut is approved or published: its text changes only with a new cut. */
+  /** The cut is approved or published: its text changes only with a new cut, or after a withdraw. */
   | `VIDEO_NOT_DRAFT`
+  /** The cut the operator approved is no longer the current one. */
+  | `VIDEO_CUT_CHANGED`
+  /** A channel already sent the cut, so it cannot be withdrawn. */
+  | `VIDEO_ALREADY_SENT`
+  /** A withdraw of a draft: there is no approval to take back. */
+  | `VIDEO_NOT_APPROVED`
   /** Over the kind's cap, or not the size the start declared. */
   | `FILE_TOO_LARGE`
   | `FILE_TYPE`

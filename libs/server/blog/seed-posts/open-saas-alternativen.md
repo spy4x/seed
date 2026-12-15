@@ -89,6 +89,9 @@ Quellen: [Open-SaaS-README](https://github.com/wasp-lang/open-saas),
 Listenpreise liegen bei 349 $ und 649 $. „Nicht geprüft“ heißt, dass ich es auf den gelesenen
 Seiten nicht gefunden habe, nicht, dass es fehlt.
 
+Die [vollständige Vergleichstabelle](/de/compare) stellt sechs Starter nebeneinander, darunter
+Open SaaS.
+
 ## Welche Alternative passt zu einem Produkt für Teams?
 
 Genau dafür habe ich Seed gebaut. Jede Person bekommt bei der Registrierung eine Gruppe, Gruppen

@@ -33,7 +33,7 @@ import { insertUser, withSchema } from "./group-team.ts"
 /**
  * A group's export file and the import of one against a real Postgres: the round trip under new
  * ids into a group the importer owns, the owner-only export, and nothing written for a file the
- * import refuses or an import that fails halfway. Needs `DB_*` (recipe in docs/handoff.md); it
+ * import refuses or an import that fails halfway. Needs `DB_*` (`test:integration:throwaway`); it
  * fails when they are missing.
  */
 

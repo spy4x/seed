@@ -37,6 +37,7 @@ import {
   ADMIN_BILLING_GIFT_EXISTS,
   ADMIN_BILLING_GIFT_SUBSCRIBED,
   ADMIN_BILLING_GIFT_SUPERVISOR,
+  ADMIN_BILLING_IN_FLIGHT,
   ADMIN_BILLING_KEY_REUSED,
   ADMIN_BILLING_MEMBER,
   ADMIN_BILLING_NO_GIFT,
@@ -55,6 +56,8 @@ import { apiError } from "../../_testing/api-error.ts"
 const GROUP = `0199f0a0-0000-7000-8000-000000000001`
 const NOW = new Date(`2026-10-17T12:00:00.000Z`)
 const OPERATOR_ID = 7
+/** The token the fake store hands to the request that holds the key. */
+const CLAIM_TOKEN = `0199f0a0-0000-7000-8000-0000000000aa`
 
 const customer: AdminBillingCustomer = {
   groupId: GROUP,
@@ -104,6 +107,10 @@ interface Setup {
   stored?: AdminBillingRecord
   gift?: AdminBillingGift
   giftOutcome?: BillingGiftOutcome
+  /** The claim's token; by default the fake hands `CLAIM_TOKEN` to `Claimed` and `Retry`. */
+  token?: string | null
+  /** A store write that throws, as a lost database connection would. */
+  throws?: `audit` | `give`
 }
 
 function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth"]) {
@@ -126,16 +133,26 @@ function buildApp(setup: Setup = {}, auth?: APIContext["Variables"]["auth"]) {
     claim: (claim) => {
       claims.push(claim)
       const outcome = setup.claim ?? AdminBillingClaimOutcome.Claimed
+      const holds = outcome === AdminBillingClaimOutcome.Claimed ||
+        outcome === AdminBillingClaimOutcome.Retry
       return Promise.resolve({
         outcome,
         until: setup.claimedUntil === undefined ? claim.until ?? null : setup.claimedUntil,
+        token: setup.token !== undefined ? setup.token : holds ? CLAIM_TOKEN : null,
       })
     },
-    release: (key) => (calls.push([`release`, key]), Promise.resolve()),
-    audit: (_key, row) => (audits.push(row), Promise.resolve(true)),
+    release: (key, token) => (calls.push([`release`, key, token]), Promise.resolve()),
+    end: (key, token) => (calls.push([`end`, key, token]), Promise.resolve()),
+    audit: (_key, row) =>
+      setup.throws === `audit`
+        ? Promise.reject(new Error(`connection lost`))
+        : (audits.push(row), Promise.resolve(true)),
     gift: () => Promise.resolve(setup.gift ?? null),
     give: (gift) => (
-      calls.push([`give`, gift]), Promise.resolve(setup.giftOutcome ?? BillingGiftOutcome.Done)
+      calls.push([`give`, gift]),
+        setup.throws === `give`
+          ? Promise.reject(new Error(`connection lost`))
+          : Promise.resolve(setup.giftOutcome ?? BillingGiftOutcome.Done)
     ),
     endGift: (end) => (
       calls.push([`endGift`, end]), Promise.resolve(setup.giftOutcome ?? BillingGiftOutcome.Done)
@@ -410,7 +427,93 @@ describe(`operator billing routes`, () => {
     const response = await post(app, `cancel`, body)
 
     expect(response.status).toBe(409)
-    expect(calls).toEqual([[`release`, body.idempotencyKey]])
+    expect(calls).toEqual([[`release`, body.idempotencyKey, CLAIM_TOKEN]])
+  })
+
+  // https://github.com/spy4x/seed/issues/1699: a double-submit while the first try still runs
+  // must not call Stripe past the state checks, where no audit row could follow.
+  for (const { path, body } of ACTIONS().slice(0, 5)) {
+    const name = `when` in body ? `${path} ${body.when}` : path
+    it(`answers 409 to the ${name} action while its first try still runs, and calls nothing`, async () => {
+      const { app, calls, audits } = buildApp({
+        role: UserRole.SUPERVISOR,
+        claim: AdminBillingClaimOutcome.InFlight,
+      })
+      const response = await post(app, path, body)
+
+      expect(response.status).toBe(409)
+      expect((await apiError(response)).message).toBe(ADMIN_BILLING_IN_FLIGHT)
+      expect(calls).toEqual([])
+      expect(audits).toEqual([])
+    })
+  }
+
+  it(`keeps the key of a retry that a refund's payment check refuses`, async () => {
+    const { app, calls, audits } = buildApp({
+      role: UserRole.SUPERVISOR,
+      claim: AdminBillingClaimOutcome.Retry,
+    })
+    const response = await post(app, `refund`, { idempotencyKey: uuidV7(), paymentId: `pi_other` })
+
+    expect(response.status).toBe(409)
+    expect(calls.filter(([name]) => name === `release`)).toEqual([])
+    expect(audits).toEqual([])
+  })
+
+  it(`gives the key back with its own token when a refund's payment check refuses it`, async () => {
+    const { app, calls } = buildApp({ role: UserRole.SUPERVISOR })
+    const body = { idempotencyKey: uuidV7(), paymentId: `pi_other` }
+    const response = await post(app, `refund`, body)
+
+    expect(response.status).toBe(409)
+    expect(calls.at(-1)).toEqual([`release`, body.idempotencyKey, CLAIM_TOKEN])
+  })
+
+  // https://github.com/spy4x/seed/issues/1699: the retry the answer invites must not wait 5 min.
+  for (const { path, body } of ACTIONS().slice(0, 5)) {
+    const name = `when` in body ? `${path} ${body.when}` : path
+    it(`ends its claim without giving the key back when Stripe gives the ${name} action no answer`, async () => {
+      const { app, calls, audits } = buildApp({
+        role: UserRole.SUPERVISOR,
+        stored: { ...record, customer: { ...customer, cancelAtPeriodEnd: path === `undo-cancel` } },
+        failure: { code: `network_error`, message: `timed out`, status: null },
+      })
+      const response = await post(app, path, body)
+
+      expect(response.status).toBe(502)
+      expect((await apiError(response)).reason).toBe(`result_unknown`)
+      expect(calls.filter(([name]) => name === `end` || name === `release`)).toEqual([
+        [`end`, body.idempotencyKey, CLAIM_TOKEN],
+      ])
+      expect(audits).toEqual([])
+    })
+  }
+
+  for (
+    const [name, setup, status] of [
+      [`Stripe refuses the action`, {
+        failure: { code: `provider_error`, message: `No`, status: 400 },
+      }, 502],
+      [`the audit row cannot be written`, { throws: `audit` }, 500],
+      [`the gift write throws`, { role: UserRole.SUPERVISOR, throws: `give` }, 500],
+    ] as const
+  ) {
+    it(`ends its claim when ${name}`, async () => {
+      const { app, calls } = buildApp(setup)
+      const { path, body } = ACTIONS()[`role` in setup ? 5 : 1]
+      expect((await post(app, path, body)).status).toBe(status)
+      expect(calls.at(-1)).toEqual([`end`, body.idempotencyKey, CLAIM_TOKEN])
+    })
+  }
+
+  it(`ends nothing for a retry of an audited key that Stripe gives no answer`, async () => {
+    const { app, calls } = buildApp({
+      claim: AdminBillingClaimOutcome.Retry,
+      token: null,
+      failure: { code: `network_error`, message: `timed out`, status: null },
+    })
+    expect((await post(app, `time`, ACTIONS()[1].body)).status).toBe(502)
+    expect(calls.filter(([name]) => name === `end` || name === `release`)).toEqual([])
   })
 
   it(`answers that billing is not set up while it is off`, async () => {
@@ -610,9 +713,42 @@ describe(`operator billing gift routes`, () => {
 
       expect(response.status).toBe(status)
       expect((await apiError(response)).message).toBe(message)
-      expect(calls.at(-1)).toEqual([`release`, body.idempotencyKey])
+      expect(calls.at(-1)).toEqual([`release`, body.idempotencyKey, CLAIM_TOKEN])
     })
   }
+
+  for (const path of [`gift`, `end-gift`]) {
+    it(`answers 409 to the ${path} action while its first try still runs, and writes nothing`, async () => {
+      const { app, calls } = buildApp({
+        role: UserRole.SUPERVISOR,
+        claim: AdminBillingClaimOutcome.InFlight,
+      })
+      const response = await post(
+        app,
+        path,
+        path === `gift` ? giveBody() : { idempotencyKey: uuidV7() },
+      )
+
+      expect(response.status).toBe(409)
+      expect((await apiError(response)).message).toBe(ADMIN_BILLING_IN_FLIGHT)
+      expect(calls).toEqual([])
+    })
+  }
+
+  it(`keeps the key of a retry whose gift write is refused, ending the claim it took over`, async () => {
+    const { app, calls } = buildApp({
+      role: UserRole.SUPERVISOR,
+      claim: AdminBillingClaimOutcome.Retry,
+      giftOutcome: BillingGiftOutcome.AlreadyGifted,
+    })
+    const body = giveBody()
+    const response = await post(app, `gift`, body)
+
+    expect(response.status).toBe(409)
+    expect(calls.filter(([name]) => name === `release` || name === `end`)).toEqual([
+      [`end`, body.idempotencyKey, CLAIM_TOKEN],
+    ])
+  })
 
   it(`answers a retry whose first try already gave the gift with the gift, keeping the key`, async () => {
     const { app, calls } = buildApp({
@@ -625,7 +761,7 @@ describe(`operator billing gift routes`, () => {
 
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ gift })
-    expect(calls.filter(([name]) => name === `release`)).toEqual([])
+    expect(calls.filter(([name]) => name === `release` || name === `end`)).toEqual([])
   })
 
   it(`refuses a key already used for another group or action, before writing`, async () => {

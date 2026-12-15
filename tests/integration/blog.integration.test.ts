@@ -63,7 +63,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * show a draft or a scheduled post, and the `blog.publish` job that publishes at the time and
  * queues the newsletter issue once ever.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

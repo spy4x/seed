@@ -149,14 +149,19 @@ describe("ResetPasswordScreen links", () => {
 describe("SubscribeForm without JavaScript", () => {
   const props = { email: "", onEmailChange: () => {}, list: "news", error: null, pending: false }
 
-  it("posts the address and the list to the subscribe route", () => {
-    const node = <SubscribeForm {...props} sent={false} />
+  it("posts the address, the list and the page's ticket to the subscribe route", () => {
+    const node = <SubscribeForm {...props} ticket="signed-ticket" sent={false} />
     const surface = noScriptSurface(node)
     expect(surface.forms).toEqual([
       { action: FORM_ACTIONS.subscribe, method: "post", fields: schemaKeys(subscribeSchema) },
     ])
     expect(surface.scriptOnlyButtons).toEqual([])
     expect(renderToString(node)).toContain(`name="list" value="news"`)
+    expect(renderToString(node)).toContain(`name="ticket" value="signed-ticket"`)
+  })
+
+  it("renders no ticket field when the page could not get one", () => {
+    expect(renderToString(<SubscribeForm {...props} sent={false} />)).not.toContain(`"ticket"`)
   })
 
   it("says the link is on its way and asks nothing more once it is sent", () => {

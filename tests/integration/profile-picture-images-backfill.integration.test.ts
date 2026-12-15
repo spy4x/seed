@@ -23,8 +23,8 @@ import { applyMigrations, migrationNames } from "./migrations.ts"
 /**
  * Backfill migration for profile pictures kept before #467 (spy4x/seed#1611): every existing
  * picture without an `images` row is queued once for image processing, marked preparing, and
- * ignored on any rerun. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in
- * docs/handoff.md); it fails when they are missing rather than skipping.
+ * ignored on any rerun. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME`
+ * (`test:integration:throwaway`); it fails when they are missing rather than skipping.
  */
 
 const BACKFILL_MIGRATION = `2026_12_27_0001_profile_picture_images_backfill.sql`
