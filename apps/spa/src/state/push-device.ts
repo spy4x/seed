@@ -10,7 +10,7 @@ import { browserStorage } from "@spy4x/platform/browser/storage"
 import type { KeyValueStore } from "@spy4x/platform/universal/key-value-store"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
-/** Not in `KEPT_KEYS` (`modules.ts`): a sign-out forgets it, as it removes the device's row. */
+/** Not in `KEPT_KEYS` (`browser-storage.ts`): a sign-out forgets it, as it removes the row. */
 export const PUSH_DEVICE_KEY = `push:device-id`
 
 const browser = browserStorage()
