@@ -167,7 +167,8 @@ deno task video:send <slug> <folder>             # the post's slug, the folder v
   `SEED_ADMIN_URL`. The token is never printed.
 - **Not sent yet.** The captions (`long.srt`), thumbnails, `transcript.md` and `edit-list.json`
   wait for the review step ([#1195](https://github.com/spy4x/seed/issues/1195)), which decides
-  where they live.
+  where they live. Until then an operator uploads WebVTT captions and a thumbnail through the
+  approval routes ([blog.md, "Approval"](blog.md#approval)).
 
 The tests (`infra/scripts/video-send.test.ts`) drive the whole command against a fake server.
 
