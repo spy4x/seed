@@ -117,6 +117,70 @@ describe("tags store", () => {
     })
   })
 
+  describe("when a read is asked for while another still runs", () => {
+    /** A store whose every read, counted per group, answers only when the test says so. */
+    function controlled() {
+      const reads: { groupId: string; answer: PromiseWithResolvers<TagItem[]> }[] = []
+      const { store } = harness({
+        fetchList(forGroup) {
+          const answer = Promise.withResolvers<TagItem[]>()
+          reads.push({ groupId: forGroup, answer })
+          return answer.promise
+        },
+      })
+      const readsOf = (forGroup: string) => reads.filter((read) => read.groupId === forGroup)
+      const turn = () => new Promise((resolve) => setTimeout(resolve, 0))
+      return { store, readsOf, turn }
+    }
+
+    it("runs exactly one more read after it, shared by every refresh asked for meanwhile", async () => {
+      const { store, readsOf, turn } = controlled()
+      const opening = store.open("g-1")
+      const first = store.refresh()
+      expect(store.refresh()).toBe(first)
+
+      readsOf("g-1")[0].answer.resolve([])
+      await turn()
+      expect(readsOf("g-1")).toHaveLength(2)
+      readsOf("g-1")[1].answer.resolve([])
+      await Promise.all([opening, first])
+      expect(readsOf("g-1")).toHaveLength(2)
+    })
+
+    it("reads the new group only once when a refresh was queued in the old group before a switch", async () => {
+      const { store, readsOf, turn } = controlled()
+      void store.open("g-1")
+      void store.refresh()
+      const opening = store.open("g-2")
+
+      readsOf("g-1")[0].answer.resolve([])
+      await turn()
+      readsOf("g-2")[0].answer.resolve([])
+      await opening
+      await turn()
+      expect(readsOf("g-1")).toHaveLength(1)
+      expect(readsOf("g-2")).toHaveLength(1)
+    })
+
+    it("keeps the new group's queued refresh when the old group's queued one settles", async () => {
+      const { store, readsOf, turn } = controlled()
+      void store.open("g-1")
+      void store.refresh()
+      const opening = store.open("g-2")
+      const queued = store.refresh()
+
+      readsOf("g-1")[0].answer.resolve([])
+      await turn()
+      expect(store.refresh()).toBe(queued)
+      readsOf("g-2")[0].answer.resolve([])
+      await turn()
+      expect(readsOf("g-2")).toHaveLength(2)
+      readsOf("g-2")[1].answer.resolve([])
+      await Promise.all([opening, queued])
+      expect(readsOf("g-2")).toHaveLength(2)
+    })
+  })
+
   it("creates a tag with a new id, keeps the list sorted by name and goes on editing the new tag", async () => {
     const { store, calls } = harness()
     await store.open(groupId)

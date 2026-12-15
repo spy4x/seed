@@ -51,7 +51,9 @@ export function BuiltOnSeed({ id, tone = "alt" }: BuiltOnSeedProps): JSX.Element
             </a>
           </li>
           <li class="flex flex-col gap-3 rounded-card border border-subtle bg-surface p-6">
-            <h3 class="text-lg font-semibold" translate={false}>{RINGMASTER.name}</h3>
+            <h3 class="text-lg font-semibold" translate={false}>
+              <a href={RINGMASTER.page} class="underline underline-offset-4">{RINGMASTER.name}</a>
+            </h3>
             <p class="text-muted text-pretty">{t.t(`BuiltOnSeed.ringmaster`)}</p>
             <a href={RINGMASTER.page} class={`mt-auto ${link}`}>
               {t.t(`BuiltOnSeed.ringmasterLink`)}{" "}

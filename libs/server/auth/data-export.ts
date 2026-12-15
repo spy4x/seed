@@ -16,10 +16,13 @@ import {
   type DataExportView,
   dataExportView,
 } from "@domain/identity"
-import { enqueueJob } from "../jobs/jobs.ts"
+import { enqueueJob, JOB_AGGREGATE } from "../jobs/jobs.ts"
 
 /** The job that builds one export's file. Its `aboutId` is the export's id. */
 export const DATA_EXPORT_BUILD_JOB = `account.data-export`
+
+/** The job that deletes the file once its days are over. Its `aboutId` is the export's id. */
+export const DATA_EXPORT_EXPIRE_JOB = `account.data-export-expire`
 
 /** Where an export's file is kept in the file store. */
 export function dataExportKey(id: string): string {
@@ -78,7 +81,7 @@ export async function latestDataExport(
   const [row] = await sql<DataExportRow[]>`
     SELECT ${columns(sql)} FROM data_exports
     WHERE user_id = ${userId}
-    ORDER BY requested_at DESC
+    ORDER BY requested_at DESC, id DESC
     LIMIT 1
   `
   return row ? dataExportView(row, now) : null
@@ -96,7 +99,7 @@ export async function listDataExports(
   const rows = await sql<DataExportRow[]>`
     SELECT ${columns(sql)} FROM data_exports
     WHERE user_id = ${userId}
-    ORDER BY requested_at DESC
+    ORDER BY requested_at DESC, id DESC
     LIMIT ${ADMIN_DATA_EXPORTS_LIMIT}
   `
   return rows.map((row) => dataExportView(row, now))
@@ -120,9 +123,38 @@ export async function readyDataExportFile(
   const [row] = await sql<DataExportRow[]>`
     SELECT ${columns(sql)} FROM data_exports
     WHERE user_id = ${userId}
-    ORDER BY requested_at DESC
+    ORDER BY requested_at DESC, id DESC
     LIMIT 1
   `
   if (!row || dataExportView(row, now).status !== DataExportStatus.Ready) return null
   return { key: dataExportKey(row.id), filename: dataExportFileName(row.readyAt!) }
+}
+
+/**
+ * Moves every non-expired ready export of `userId` to expire right away, inside the caller's
+ * transaction, before the account row is removed. An already-scheduled expiry job is brought
+ * forward to `now()` so no second job is left behind; one whose job is missing gets a fresh one.
+ */
+export async function expireAccountDataExports(
+  tx: postgres.TransactionSql,
+  userId: number,
+): Promise<void> {
+  const rows = await tx<{ id: string }[]>`
+    SELECT id FROM data_exports
+    WHERE user_id = ${userId} AND ready_at IS NOT NULL AND expired_at IS NULL
+  `
+  for (const { id } of rows) {
+    const moved = await tx`
+      UPDATE outbox_events
+      SET available_at = LEAST(available_at, now())
+      WHERE event_kind = ${DATA_EXPORT_EXPIRE_JOB}
+        AND aggregate_type = ${JOB_AGGREGATE}
+        AND aggregate_id = ${id}
+        AND processed_at IS NULL
+      RETURNING id
+    `
+    if (moved.length === 0) {
+      await enqueueJob(tx, DATA_EXPORT_EXPIRE_JOB, id, { inMs: 0 })
+    }
+  }
 }

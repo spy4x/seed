@@ -195,6 +195,163 @@ describe("admin host gate on the public demo (docs/demo.md)", () => {
   })
 })
 
+describe("admin host gate and an old session", () => {
+  const USER_ID = 7
+  const DEMO_ADMIN_ID = 42
+
+  /**
+   * The gate behind a session of user `userId` (`null`: none), in front of a route that requires a
+   * session (`/api/groups`) and one that answers whose session it sees on every other path.
+   */
+  function buildSessionApp(
+    { spa, userId = USER_ID }: { spa: boolean; userId?: number | null },
+  ) {
+    const app = new Hono<APIContext>()
+    app.use("*", async (c, next) => {
+      c.set("auth", userId === null ? null : buildAuthData({ user: { id: userId } }))
+      await next()
+    })
+    app.use(
+      "*",
+      createAdminHostGate(ADMIN_HOST, {
+        spa,
+        isPublicDemoAdmin: (id) => Promise.resolve(id === DEMO_ADMIN_ID),
+      }),
+    )
+    app.get("/api/groups", (c) => {
+      const auth = c.get("auth")
+      return auth ? c.json({ userId: auth.user.id }) : c.json({ error: "signed out" }, 401)
+    })
+    app.all("*", (c) => c.json({ userId: c.get("auth")?.user.id ?? null }))
+    return app
+  }
+
+  async function answerOf(app: Hono<APIContext>, url: string, method = "GET") {
+    const response = await app.request(url, { method })
+    return { status: response.status, body: await response.json() }
+  }
+
+  it("ends the old session at sign-out on the web app's host without the SPA", async () => {
+    const app = buildSessionApp({ spa: false })
+    expect(await answerOf(app, "http://app.example.com/api/auth/sign-out", "POST"))
+      .toEqual({ status: 200, body: { userId: USER_ID } })
+  })
+
+  it("answers sign-out without a session on the web app's host without the SPA", async () => {
+    const app = buildSessionApp({ spa: false, userId: null })
+    expect(await answerOf(app, "http://app.example.com/api/auth/sign-out", "POST"))
+      .toEqual({ status: 200, body: { userId: null } })
+  })
+
+  it("answers 404 to every other account route without the SPA, with a session or without", async () => {
+    for (const userId of [USER_ID, null]) {
+      const app = buildSessionApp({ spa: false, userId })
+      for (
+        const [method, path] of [
+          ["POST", "/api/auth/password/sign-up"],
+          ["GET", "/api/auth/me"],
+          ["POST", "/api/auth/guest"],
+        ]
+      ) {
+        const { status } = await answerOf(app, `http://app.example.com${path}`, method)
+        expect({ userId, path, status }).toEqual({ userId, path, status: 404 })
+      }
+    }
+  })
+
+  it("treats the old session as signed out on a protected route without the SPA", async () => {
+    const app = buildSessionApp({ spa: false })
+    expect((await answerOf(app, "http://app.example.com/api/groups")).status).toBe(401)
+  })
+
+  it("serves the website to a browser that still holds an old session, without the SPA", async () => {
+    const app = buildSessionApp({ spa: false })
+    expect(await answerOf(app, "http://app.example.com/api/blog"))
+      .toEqual({ status: 200, body: { userId: null } })
+  })
+
+  it("answers 404 to the operator area on the web app's host with a session, without the SPA", async () => {
+    const app = buildSessionApp({ spa: false })
+    expect((await answerOf(app, "http://app.example.com/api/admin/users")).status).toBe(404)
+  })
+
+  it("answers the demo's admin account 401 on the web app's host without the SPA, as before", async () => {
+    const app = buildSessionApp({ spa: false, userId: DEMO_ADMIN_ID })
+    for (const path of ["/api/blog", "/api/groups"]) {
+      const response = await app.request(`http://app.example.com${path}`)
+      expect({ path, status: response.status, error: await apiError(response) }).toEqual({
+        path,
+        status: 401,
+        error: expect.objectContaining({ reason: "DEMO_ADMIN_ELSEWHERE" }),
+      })
+    }
+  })
+
+  it("keeps the session on the web app's host with the SPA on", async () => {
+    const app = buildSessionApp({ spa: true })
+    expect(await answerOf(app, "http://app.example.com/api/groups"))
+      .toEqual({ status: 200, body: { userId: USER_ID } })
+    expect(await answerOf(app, "http://app.example.com/api/auth/sign-out", "POST"))
+      .toEqual({ status: 200, body: { userId: USER_ID } })
+  })
+
+  it("keeps the session on the admin host without the SPA", async () => {
+    const app = buildSessionApp({ spa: false })
+    for (const path of ["/api/admin/users", "/api/auth/me"]) {
+      expect({ path, ...await answerOf(app, `http://${ADMIN_HOST}${path}`) })
+        .toEqual({ path, status: 200, body: { userId: USER_ID } })
+    }
+  })
+})
+
+describe("admin host gate and a port in the host", () => {
+  it("takes the admin host with the default port for the admin host", async () => {
+    const app = buildApp()
+    for (const origin of [`http://${ADMIN_HOST}:443`, `https://${ADMIN_HOST}:80`]) {
+      expect({ origin, status: await statusOf(app, `${origin}/api/admin/users`) })
+        .toEqual({ origin, status: 200 })
+    }
+    // The configured host may carry a default port too.
+    expect(await statusOf(buildApp(`${ADMIN_HOST}:443`), `http://${ADMIN_HOST}/api/admin/users`))
+      .toBe(200)
+  })
+
+  it("does not take the admin host on another port", async () => {
+    const app = buildApp()
+    expect(await statusOf(app, `http://${ADMIN_HOST}:8443/api/admin/users`)).toBe(404)
+  })
+
+  it("takes a configured admin host with its own port on that port only", async () => {
+    const app = buildApp("admin.localhost:5174")
+    expect(await statusOf(app, "http://admin.localhost:5174/api/admin/users")).toBe(200)
+    expect(await statusOf(app, "http://admin.localhost/api/admin/users")).toBe(404)
+  })
+})
+
+describe("admin host gate and the path's spelling", () => {
+  it("answers 404 to an account route spelled with doubled slashes or capitals, without the SPA", async () => {
+    const app = new Hono<APIContext>()
+    app.use("*", createAdminHostGate(ADMIN_HOST, { spa: false }))
+    app.all("*", (c) => c.text("reached"))
+    for (const path of ["/api//auth/me", "/API/auth/me", "/api/Auth/sign-up"]) {
+      expect({ path, status: await statusOf(app, `http://app.example.com${path}`) })
+        .toEqual({ path, status: 404 })
+    }
+  })
+
+  it("answers 404 to the operator area spelled with doubled slashes or capitals on another host", async () => {
+    for (const spa of [true, false]) {
+      const app = new Hono<APIContext>()
+      app.use("*", createAdminHostGate(ADMIN_HOST, { spa }))
+      app.all("*", (c) => c.text("reached"))
+      for (const path of ["/api//admin/users", "/API/admin/users"]) {
+        expect({ spa, path, status: await statusOf(app, `http://app.example.com${path}`) })
+          .toEqual({ spa, path, status: 404 })
+      }
+    }
+  })
+})
+
 describe("mutation guards with an admin app", () => {
   function guarded() {
     const guards = createMutationGuards("https://app.example.com", `https://${ADMIN_HOST}`)

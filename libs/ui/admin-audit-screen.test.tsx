@@ -421,6 +421,73 @@ describe("audit log screen", () => {
       .toContain('From "\u2068Work laptop\u2069" to "\u2068MacBook Air\u2069"')
   })
 
+  it("titles a person's picture change or removal without repeating the identifier in the detail", async () => {
+    const changed: AdminAuditEntry = {
+      ...signedIn,
+      key: "account-10",
+      event: accountAuditEvent(AuthAuditEventType.PROFILE_UPDATED),
+      identifier: "picture",
+    }
+    const removed: AdminAuditEntry = {
+      ...signedIn,
+      key: "account-11",
+      event: accountAuditEvent(AuthAuditEventType.PROFILE_UPDATED),
+      identifier: "picture-removed",
+    }
+    const entries = [changed, removed]
+    const mounted = await mount(<AdminAuditScreen {...props([], { entries })} />)
+    const rows = [...find("[data-e2e=admin-audit-table]").querySelectorAll("tbody tr")]
+
+    expect(rows.map((row) => row.querySelector("[data-e2e=admin-audit-event-label]")?.textContent))
+      .toEqual([
+        "Profile picture changed",
+        "Profile picture removed",
+      ])
+    expect(
+      rows.map((row) =>
+        row.querySelector("[data-e2e=admin-audit-detail]")?.firstElementChild?.textContent
+      ),
+    ).toEqual(["—", "—"])
+
+    await act(() =>
+      render(<AdminAuditScreen {...props([], { entries, view: "timeline" })} />, mounted)
+    )
+    const changedItem = find("[data-e2e=admin-audit-entry-account-10]").textContent ?? ""
+    const removedItem = find("[data-e2e=admin-audit-entry-account-11]").textContent ?? ""
+    expect(changedItem).toContain("Profile picture changed")
+    expect(changedItem).not.toContain("· picture")
+    expect(removedItem).toContain("Profile picture removed")
+    expect(removedItem).not.toContain("picture-removed")
+  })
+
+  it("shows the isolated file name in the detail of a file audit entry, in the table and the timeline", async () => {
+    const downloaded: AdminAuditEntry = {
+      ...retried,
+      key: "activity-12",
+      event: activityAuditEvent(ADMIN_FILE_DOWNLOADED_KIND),
+      jobKind: null,
+      fileName: "contract.pdf",
+    }
+    const mounted = await mount(<AdminAuditScreen {...props([], { entries: [downloaded] })} />)
+
+    expect(find("[data-e2e=admin-audit-event-label]").textContent).toBe(
+      "File downloaded by an operator",
+    )
+    expect(find("[data-e2e=admin-audit-detail]").firstElementChild?.textContent).toBe(
+      "File “\u2068contract.pdf\u2069”",
+    )
+
+    await act(() =>
+      render(
+        <AdminAuditScreen {...props([], { entries: [downloaded], view: "timeline" })} />,
+        mounted,
+      )
+    )
+    expect(find("[data-e2e=admin-audit-entry-activity-12]").textContent).toContain(
+      "File “\u2068contract.pdf\u2069”",
+    )
+  })
+
   it("tells an empty log from a filter that matches nothing, without a dashed box", async () => {
     await mount(<AdminAuditScreen {...props([], { entries: [] })} />)
     expect(find("[data-e2e=admin-audit-empty]").textContent).toContain("Nothing recorded yet")

@@ -45,7 +45,10 @@ Deno.test("every app service starts only after the migrations succeed", async ()
   )
   expect(apps.map(([name]) => name).sort()).toEqual(["api", "worker"])
   for (const [name, service] of apps) {
-    expect({ name, condition: service.depends_on?.migrate?.condition }).toEqual({
+    expect(
+      { name, condition: service.depends_on?.migrate?.condition },
+      `An app service starts only after the migrations succeed (tests/compose-migrate.test.ts); give the service below depends_on: migrate: condition: service_completed_successfully in infra/compose/compose.shared.yml.`,
+    ).toEqual({
       name,
       condition: "service_completed_successfully",
     })
@@ -56,7 +59,10 @@ Deno.test("the database counts as healthy only once it accepts TCP connections",
   // Without -h, pg_isready asks initdb's temporary socket-only server, which says ready and then
   // shuts down, so a migrate that starts on that answer fails (docs/handoff.md trap 3).
   const test = (await services()).db?.healthcheck?.test
-  expect(test?.slice(0, 4)).toEqual(["CMD", "pg_isready", "-h", "127.0.0.1"])
+  expect(
+    test?.slice(0, 4),
+    `The database's healthcheck must ask over TCP (docs/handoff.md, trap 3); start the db service's healthcheck test with CMD pg_isready -h 127.0.0.1.`,
+  ).toEqual(["CMD", "pg_isready", "-h", "127.0.0.1"])
 })
 
 Deno.test("every long-running service starts again after a reboot", async () => {
@@ -69,5 +75,8 @@ Deno.test("every long-running service starts again after a reboot", async () => 
       service.restart !== `unless-stopped`
     )
     .map(([name]) => name)
-  expect(missing).toEqual([])
+  expect(
+    missing,
+    `Every long-running service starts again after a reboot (tests/compose-migrate.test.ts); give each service below restart: unless-stopped in infra/compose/compose.shared.yml.`,
+  ).toEqual([])
 })

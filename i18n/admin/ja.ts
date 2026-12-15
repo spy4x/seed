@@ -201,6 +201,9 @@ export default {
   "AdminAuditEvent.uploadTokenUsed": "トークンでブログの動画をアップロード",
   "AdminAuditEvent.uploadTokenRevoked": "ブログのアップロード用トークンを取り消し",
   "AdminAuditEvent.uploadTokenRefused": "ブログのアップロード用トークンを拒否",
+  "AdminAuditEvent.operatorTokenCreated": "オペレーター用トークンを作成",
+  "AdminAuditEvent.operatorTokenRevoked": "オペレーター用トークンを取り消し",
+  "AdminAuditEvent.operatorTokenRefused": "オペレーター用トークンを拒否",
   "AdminAuditEvent.pictureChanged": "プロフィール写真を変更",
   "AdminAuditEvent.pictureRemovedByPerson": "プロフィール写真を削除",
   "AdminAuditEvent.signedInWithLink": "メールのリンクでログイン",
@@ -451,6 +454,7 @@ export default {
   "AdminBlog.noMatchHint": "別のタイトルで試すか、フィルターをクリアしてください。",
   "AdminBlog.clear": "フィルターをクリア",
   "AdminBlog.goesLive": "{date}に公開",
+  "AdminBlog.unpublished": "非公開",
   "AdminBlog.notYet": "未公開",
   "AdminBlog.colTitle": "タイトル",
   "AdminBlog.colTopic": "トピック",
@@ -496,10 +500,10 @@ export default {
   "AdminBlogChannels.signInOk": "LinkedInのログインは{date}まで有効です。",
   "AdminBlogChannels.signInSoon": {
     "other":
-      "LinkedInのログインはあと{count}日、{date}に期限が切れます。<cmd>{command}</cmd>で更新してください。",
+      "LinkedInのログインはあと{count}日、{date}に期限が切れます。<cmd>{command}</cmd>で更新し、表示された行をサーバーのenvファイルに貼り付けてデプロイしてください。",
   },
   "AdminBlogChannels.signInExpired":
-    "LinkedInのログインは{date}に期限が切れました。<cmd>{command}</cmd>を実行するまで、投稿は保留されます。",
+    "LinkedInのログインは{date}に期限が切れました。<cmd>{command}</cmd>を実行し、表示された行をサーバーのenvファイルに貼り付けてデプロイするまで、投稿は保留されます。",
   "AdminBlogChannels.loading": "共有チャンネルを読み込み中",
   "AdminBlogChannels.listError":
     "共有チャンネルを読み込めませんでした。少し待ってから、もう一度お試しください。",
@@ -625,8 +629,11 @@ export default {
   "AdminBlogSharing.presetLanguage": "言語が違う",
   "AdminBlogSharing.presetLater": "あとで",
   "AdminBlogSharing.linkRequired": "リンクを入力してください。",
-  "AdminBlogSharing.autoHint": "記事が公開されると自動で投稿されます。",
+  "AdminBlogSharing.autoIdle":
+    "ここへの投稿は予約されていません。今すぐ投稿するか、自分で投稿してから投稿済みにしてください。",
+  "AdminBlogSharing.postNow": "今すぐ投稿",
   "AdminBlogSharing.posting": "投稿中…",
+  "AdminBlogSharing.postingAgain": "もう一度投稿しています",
   "AdminBlogSharing.autoFailed":
     "投稿できませんでした：{reason}。もう一度お試しいただくか、手動で投稿して投稿済みにしてください。",
   "AdminBlogSharing.autoNoKey":
@@ -838,7 +845,7 @@ export default {
     "ブログページで記事をまとめる単位です。一覧から選ぶか、新しく入力してください。",
   "AdminBlogEditor.authorUrl": "著者のリンク",
   "AdminBlogEditor.authorUrlHint":
-    "記事に表示される著者名のリンク先です。「自己紹介」ページなどを指定すると、読者や検索エンジンに誰が書いたかが伝わります。リンクが不要なら空欄のままにします。",
+    "記事の著者名のリンク先です（「自己紹介」ページなど）。不要なら空欄のままにします。",
   "AdminBlogEditor.relatedFeature": "関連する機能",
   "AdminBlogEditor.relatedFeatureHint":
     "この記事が扱うサイトの機能ページです。たとえば /features/realtime なら realtime。記事の著者行の下にリンクされます。なければ空欄のままにします。",
@@ -1388,12 +1395,10 @@ export default {
   "AdminFrame.sections": "管理セクション",
   "AdminFrame.shortcuts": "キーボードショートカット",
   "AdminFrame.signOut": "ログアウト",
-  "AdminFrame.comingSoon": "{title}は近日公開予定です",
   "AdminFrame.noAccess": "アクセス権がありません",
   "AdminFrame.noAccessDescription":
     "このアカウントはオペレーターではありません。ログアウトして、オペレーターのアカウントでログインしてください。",
   "AdminFrame.noAccessHint": "管理者は<code>{command}</code>でロールを付与できます。",
-  "AdminFrame.comingSoonBadge": "近日公開",
   "AdminFrame.signInTitle": "オペレーターのログイン",
   "AdminFrame.signInText":
     "このプロダクトを運営する人向けです。オペレーターのアカウントでログインしてください。",
@@ -1727,7 +1732,7 @@ export default {
   "AdminImports.ready": "保存待ち",
   "AdminImports.failed": "失敗",
   "AdminImports.needsInput": "入力待ち",
-  "AdminImports.inputReason": "待機中: {reason}",
+  "AdminImports.inputReason": "待機中: <reason>{reason}</reason>",
   "AdminImports.committing": "保存中",
   "AdminImports.committed": "保存済み",
   "AdminImports.undone": "取り消し済み",

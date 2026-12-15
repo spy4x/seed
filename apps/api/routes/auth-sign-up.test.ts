@@ -11,17 +11,25 @@ import {
   createAuthRateLimits,
   SIGN_UP_CODE_MAILS_PER_ADDRESS,
   SIGN_UP_CODE_MAILS_PER_CLIENT,
+  SIGN_UP_CODE_STORE,
+  SIGN_UP_CODE_WINDOW_MS,
+  signUpCodeBudgetKeys,
+  signUpResendReserveKey,
 } from "../middlewares/auth-rate-limits.ts"
+import type { RateLimitStore } from "@spy4x/platform/rate-limit"
 import { EMAIL_CODE_REFUSED } from "./auth-answers.ts"
 import { SIGN_UP_CODES_TOO_MANY, SIGN_UP_EXPIRED, SIGN_UP_REQUESTED } from "./auth-sign-up.ts"
 import { apiError } from "../_testing/api-error.ts"
+import { signUpLabel } from "@server/auth/sign-up-requests.ts"
 import {
   anonymousRoutes,
   buildApp,
   generousLimits,
+  memoryStore,
   send,
   sessionRoutes,
   signUpBody,
+  WAITING_SIGN_UP_ID,
   WAITING_UNTIL,
 } from "../_testing/auth-routes.ts"
 
@@ -299,12 +307,188 @@ describe("auth routes prove the address before a sign-up creates anything (#142)
     expect(response.status).toBe(429)
   })
 
-  it("reads back the waiting sign-up's address for the page that asks for the code", async () => {
+  it("reads back the waiting sign-up's address and label, never its id, for the page that asks for the code", async () => {
     const { app } = buildApp(null)
     const response = await app.request(`${API_URL}/auth/password/sign-up`)
 
     expect(await response.json()).toEqual({
-      pending: { email: "alice@example.com", expiresAt: WAITING_UNTIL.toISOString() },
+      pending: {
+        email: "alice@example.com",
+        expiresAt: WAITING_UNTIL.toISOString(),
+        label: await signUpLabel(WAITING_SIGN_UP_ID),
+      },
     })
+  })
+
+  it("answers no waiting sign-up as null", async () => {
+    const { app } = buildApp(null, { signIn: { waitingSignUp: () => Promise.resolve(null) } })
+    const response = await app.request(`${API_URL}/auth/password/sign-up`)
+
+    expect(await response.json()).toEqual({ pending: null })
+  })
+})
+
+describe("auth routes keep a waiting sign-up one new code after strangers spend its address's total (#938)", () => {
+  const route = (path: string) => anonymousRoutes.find((candidate) => candidate.path === path)!
+  const signUp = route("/auth/password/sign-up")
+  const resend = route("/auth/password/sign-up/resend")
+  const OWNER_IP = "198.51.100.7"
+  const from = (ip: string) => ({ ...sameOriginWithoutCookieHeaders, "x-real-ip": ip })
+  const OTHER_REQUEST_ID = "0199f2a0-0000-7000-8000-000000000002"
+
+  /**
+   * Auth limits over in-process stores, a clock the test moves, and a way to count what the
+   * sign-up store holds under a key. `failReserve` makes the store fail on any reserve key.
+   */
+  function limits({ failReserve = false } = {}) {
+    const clock = { now: 1_000_000 }
+    const stores = new Map<string, RateLimitStore>()
+    const reservePrefix = `auth-sign-up-resend:`
+    const store = (name: string): RateLimitStore => {
+      const inner = memoryStore()
+      const down = (key: string) =>
+        failReserve && key.startsWith(reservePrefix)
+          ? Promise.reject(new Error("valkey is down"))
+          : null
+      const wrapped: RateLimitStore = {
+        read: (key, now) => down(key) ?? inner.read(key, now),
+        write: (key, ...rest) => down(key) ?? inner.write(key, ...rest),
+        delete: (key) => down(key) ?? inner.delete(key),
+      }
+      stores.set(name, wrapped)
+      return wrapped
+    }
+    const rateLimits = createAuthRateLimits({ ...generousLimits, store, clock: () => clock.now })
+    const held = async (key: string) =>
+      (await stores.get(SIGN_UP_CODE_STORE)!.read(key, clock.now))?.length ?? 0
+    return {
+      rateLimits,
+      clock,
+      addressSpent: async () =>
+        held((await signUpCodeBudgetKeys(`alice@example.com`, OWNER_IP)).address),
+      reserveSpent: async (id = WAITING_SIGN_UP_ID) => held(await signUpResendReserveKey(id)),
+    }
+  }
+
+  /** Strangers on networks of their own sign the address up until its total is spent. */
+  async function spendAddressTotal(app: ReturnType<typeof buildApp>["app"]) {
+    for (let network = 1; network <= 4; network++) {
+      for (let mail = 0; mail < SIGN_UP_CODE_MAILS_PER_CLIENT; mail++) {
+        await send(app, signUp, from(`192.0.2.${network}`))
+      }
+    }
+  }
+
+  it("sends a new code from the address's total while it lasts, leaving the reserve whole", async () => {
+    const { rateLimits, addressSpent, reserveSpent } = limits()
+    const { app, calls } = buildApp(null, { rateLimits })
+
+    const response = await send(app, resend, from(OWNER_IP))
+
+    expect(response.status).toBe(200)
+    expect(calls).toEqual(["resendSignUpCode"])
+    expect(await addressSpent()).toBe(1)
+    expect(await reserveSpent()).toBe(0)
+  })
+
+  it("refuses a new code past the client's own share and spends neither the total nor the reserve", async () => {
+    const { rateLimits, addressSpent, reserveSpent } = limits()
+    const { app, calls } = buildApp(null, { rateLimits })
+    for (let mail = 0; mail < SIGN_UP_CODE_MAILS_PER_CLIENT; mail++) {
+      await send(app, resend, from(OWNER_IP))
+    }
+    await spendAddressTotal(app)
+    const totalBefore = await addressSpent()
+
+    const refused = await send(app, resend, from(OWNER_IP))
+
+    expect(refused.status).toBe(429)
+    expect(totalBefore).toBe(SIGN_UP_CODE_MAILS_PER_ADDRESS)
+    expect(await addressSpent()).toBe(totalBefore)
+    expect(await reserveSpent()).toBe(0)
+    expect(calls.filter((call) => call === "resendSignUpCode")).toHaveLength(
+      SIGN_UP_CODE_MAILS_PER_CLIENT,
+    )
+  })
+
+  it("sends a new code from the request's reserve once the address's total is spent", async () => {
+    const { rateLimits, reserveSpent } = limits()
+    const { app, calls } = buildApp(null, { rateLimits })
+    await spendAddressTotal(app)
+
+    const response = await send(app, resend, from(OWNER_IP))
+
+    expect(response.status).toBe(200)
+    expect(calls.at(-1)).toBe("resendSignUpCode")
+    expect(await reserveSpent()).toBe(1)
+  })
+
+  it("refuses a second new code once the total and the reserve are both spent, until the sooner frees", async () => {
+    const { rateLimits, clock } = limits()
+    const { app, calls } = buildApp(null, { rateLimits })
+    await spendAddressTotal(app)
+    // The reserve is spent ten minutes after the total, so the total frees first.
+    clock.now += 10 * 60_000
+    await send(app, resend, from(OWNER_IP))
+
+    const refused = await send(app, resend, from(OWNER_IP))
+
+    expect(refused.status).toBe(429)
+    expect((await apiError(refused)).message).toBe(SIGN_UP_CODES_TOO_MANY)
+    expect(refused.headers.get("retry-after")).toBe(
+      String((SIGN_UP_CODE_WINDOW_MS - 10 * 60_000) / 1000),
+    )
+    expect(calls.filter((call) => call === "resendSignUpCode")).toHaveLength(1)
+  })
+
+  it("keeps a reserve per sign-up request, so one request's spent reserve leaves another's", async () => {
+    const { rateLimits, reserveSpent } = limits()
+    const first = buildApp(null, { rateLimits })
+    const second = buildApp(null, {
+      rateLimits,
+      signIn: {
+        waitingSignUp: () =>
+          Promise.resolve({
+            id: OTHER_REQUEST_ID,
+            email: "alice@example.com",
+            expiresAt: WAITING_UNTIL,
+          }),
+      },
+    })
+    await spendAddressTotal(first.app)
+    await send(first.app, resend, from(OWNER_IP))
+    const firstAgain = await send(first.app, resend, from(OWNER_IP))
+
+    const response = await send(second.app, resend, from(OWNER_IP))
+
+    expect(firstAgain.status).toBe(429)
+    expect(response.status).toBe(200)
+    expect(second.calls).toEqual(["resendSignUpCode"])
+    expect(await reserveSpent(OTHER_REQUEST_ID)).toBe(1)
+  })
+
+  it("refuses a new code with 500 and sends none while the reserve's store is down", async () => {
+    const { rateLimits } = limits({ failReserve: true })
+    const { app, calls } = buildApp(null, { rateLimits })
+    await spendAddressTotal(app)
+    const before = calls.length
+
+    const response = await send(app, resend, from(OWNER_IP))
+
+    expect(response.status).toBe(500)
+    expect(calls.slice(before)).toEqual([])
+  })
+
+  it("refuses a new sign-up once the address's total is spent: the reserve is for new codes only", async () => {
+    const { rateLimits, reserveSpent } = limits()
+    const { app, calls } = buildApp(null, { rateLimits })
+    await spendAddressTotal(app)
+    const before = calls.length
+
+    const response = await send(app, signUp, from(OWNER_IP))
+
+    expect(response.status).toBe(429)
+    expect(calls.slice(before)).toEqual([])
+    expect(await reserveSpent()).toBe(0)
   })
 })

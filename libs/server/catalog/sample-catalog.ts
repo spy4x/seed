@@ -184,9 +184,9 @@ const SEED: CatalogActor = { userId: null, requestId: null }
 
 /**
  * Adds {@link SAMPLE_CATALOG_CATEGORIES}, {@link SAMPLE_CATALOG_ITEMS} and
- * {@link SAMPLE_CATALOG_SOURCES} through the admin's own repository, skipping the ones that exist, and publishes the published ones. With `at`, the rows
- * it adds and their audit rows are dated then: the demo's seed writes its past at a `now` of its
- * own, and no row may be later than it.
+ * {@link SAMPLE_CATALOG_SOURCES} through the admin's own repository, skipping the ones that exist,
+ * and publishes the published ones. With `at`, the rows it adds and their audit rows are dated
+ * then: the demo's seed writes its past at a `now` of its own, and no row may be later than it.
  */
 export async function seedSampleCatalog(sql: postgres.Sql, at?: Date): Promise<void> {
   const catalog = new PostgresCatalog(sql)
@@ -213,7 +213,8 @@ export async function seedSampleCatalog(sql: postgres.Sql, at?: Date): Promise<v
   }
   if (!at || added.length === 0) return
   await sql`
-    UPDATE catalog_categories SET created_at = ${at}, updated_at = ${at} WHERE id = ANY(${added}::uuid[])
+    UPDATE catalog_categories SET created_at = ${at}, updated_at = ${at}
+    WHERE id = ANY(${added}::uuid[])
   `
   await sql`
     UPDATE catalog_items SET created_at = ${at}, updated_at = ${at},

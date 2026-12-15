@@ -79,6 +79,7 @@ export function AdminNeverPaidScreen(props: AdminNeverPaidScreenProps): JSX.Elem
         <Card data-e2e="admin-never-paid-off">
           <EmptyState
             inset
+            headingLevel={2}
             icon={<IconCreditCard class="size-8" aria-hidden="true" />}
             title={t.t(`AdminBilling.off`)}
             description={t.t(`AdminBilling.offText`)}

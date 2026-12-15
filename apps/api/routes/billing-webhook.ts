@@ -23,6 +23,10 @@ export interface BillingWebhookDependencies {
  * - A bad or missing signature, or one outside the time window: 400, nothing applied.
  * - A verified event this app does not handle, or a body it cannot read: 200, so the provider stops
  *   sending it.
+ * - A verified subscription event: the subscription is read again from the provider, and that
+ *   answer is applied instead of the event's copy, since events arrive out of order and some never
+ *   arrive. A provider without `readSubscription` applies the event's copy. A read that fails or
+ *   throws: 500, nothing applied, so the provider retries.
  * - A verified event: applied once (a repeat changes nothing), then 200. A canceled, incomplete or
  *   paused one on a price no plan maps to applies too and puts the group on Free. A trialing, active
  *   or past-due one on such a price is logged, also 200: its status applies, but it changes no
@@ -50,15 +54,32 @@ export function createBillingWebhookRoute(
       return errorResponse(c, `bad_request`, { message: "Signature rejected" })
     }
     if (parsed.event === null) return c.json({ received: true })
-    try {
-      const outcome = await dependencies.applyEvent(parsed.event)
-      if (outcome === "ignored" && "subscription" in parsed.event) {
-        dependencies.log("warn: billing event names no group", parsed.event.id)
+    let event = parsed.event
+    if ("subscription" in event && provider.readSubscription) {
+      const subscriptionId = event.subscription.id
+      const read = await provider.readSubscription({ subscriptionId }).catch((error: unknown) => ({
+        ok: false as const,
+        error: { message: error instanceof Error ? error.message : String(error) },
+      }))
+      if (!read.ok) {
+        dependencies.log(`error: billing subscription could not be read`, {
+          eventId: event.id,
+          subscriptionId,
+          message: read.error.message,
+        })
+        return errorResponse(c, `internal`, { message: `Not applied` })
       }
-      if (outcome === "unknown_price" && "subscription" in parsed.event) {
+      event = { ...event, subscription: read.value }
+    }
+    try {
+      const outcome = await dependencies.applyEvent(event)
+      if (outcome === "ignored" && "subscription" in event) {
+        dependencies.log("warn: billing event names no group", event.id)
+      }
+      if (outcome === "unknown_price" && "subscription" in event) {
         dependencies.log("warn: billing event bills a price no plan maps to", {
-          eventId: parsed.event.id,
-          priceId: parsed.event.subscription.priceId,
+          eventId: event.id,
+          priceId: event.subscription.priceId,
         })
       }
       return c.json({ received: true, outcome })

@@ -110,8 +110,8 @@ UMAMI_API_TOKEN=<a token of an Umami user who may read the website>
 MPA_UMAMI_WEBSITE_ID=<the website id, the same as above>
 ```
 
-`UMAMI_API_URL` and `UMAMI_API_TOKEN` are the ones tracking links use
-([catalog.md](catalog.md)); the token is a secret, read by the API only and never sent to the
+`UMAMI_API_URL` and `UMAMI_API_TOKEN` are the ones tracking links use, with an optional
+`UMAMI_PUBLIC_URL` for the address visitors are sent to ([catalog.md](catalog.md)); the token is a secret, read by the API only and never sent to the
 browser. The page also names a refused token and an unknown website id.
 
 - **What it shows**: visits, order clicks and the order rate over 7, 30 or 90 days, each against

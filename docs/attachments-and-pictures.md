@@ -36,7 +36,8 @@ the record `noteId`.
    confirm, or a confirm through another kind, finds nothing. The store moves the bytes to
    `attachments/<id>` and checks them.
 4. **Keep.** The row is added under a lock on the group, after the role, the record and the limits
-   are checked again. A file refused at this point is deleted from the store.
+   are checked again. A file refused or interrupted at this point is deleted from the store, or
+   queued in `file_deletions` for the worker when the store does not answer.
 
 The page cancels a waiting upload when the person cancels it, before a retry, and when they open
 another record. It then stops counting as waiting at once.
@@ -51,13 +52,22 @@ another record. It then stops counting as waiting at once.
   ([files.md](files.md#upload-budget)). Signs sent at once wait for each other, so each counts the
   ones before it.
 - **Plan limits.** The group's plan (`PLANS` in `libs/domain/billing`) sets `maxAttachments` and
-  `storageBytes` for the group, counting the files of every kind. Its `attachments` rule sets
-  `maxFileBytes` for one file and `maxPerRecord` for one record; a full record refuses with
-  `RECORD_FULL`.
+  `storageBytes` per group, counting the files of every kind. Both are checked when a file is signed
+  or confirmed, and when notes carrying files move into the group (`note.move` and `group.moveAll`):
+  a move that would take the target group over either cap is refused whole, while moving notes with
+  no files is still allowed. Its `attachments` rule sets `maxFileBytes` for one file and
+  `maxPerRecord` for one record; a full record refuses with `RECORD_FULL`.
 - **Billing off.** The group's caps are lifted like every other cap. The file and record rules
   stay.
-
-A deleted record's files count until it is purged.
+- **Many groups (accepted trade-off).** Plan caps are per group, as billing and `maxNotes` are:
+  opening additional free groups gives each group its own free-plan quota. Per-person storage
+  protection across groups comes from the hourly upload budget above, which bounds how fast one
+  account writes to the store regardless of how many groups they open.
+- **Deleted records (accepted trade-off).** A deleted record's files stay in the store for 30 days
+  so the record can be restored intact, so they keep counting against the group's quota until the
+  record is purged (leaving them out would let deleted records store files past the cap). To free
+  room right away, remove the files before deleting the record, or restore the record and remove
+  them.
 
 ### Deleting and clean-up
 

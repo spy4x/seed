@@ -54,6 +54,8 @@ export default {
   },
   "EmailCodeMail.ignore":
     "Если это были не вы, просто не обращайте внимания на письмо. Ничего не изменится.",
+  "EmailCodeMail.label":
+    "Этот код относится к регистрации с меткой {label}. Используйте его, только если на странице регистрации та же метка.",
   "InvitationMail.subject": "Вас приглашают в группу «{group}»",
   "InvitationMail.invited":
     "<strong>{who}</strong> приглашает вас в группу «{group}» на {host} с ролью «{role}».",

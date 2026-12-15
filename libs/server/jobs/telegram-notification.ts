@@ -69,9 +69,7 @@ export function telegramText(
   const t = translatorFor(language)
   const message = notificationMessage(row)
   const values: Record<string, string> = {}
-  if (message.group !== undefined) {
-    values.group = message.group ?? t.t(`NotificationsScreen.someGroup`)
-  }
+  if (message.group !== undefined) values.group = message.group
   if (message.until) {
     const locale = row.locale ?? language
     values.date = createFormatters({ locale, timeZone: `UTC` }, {
