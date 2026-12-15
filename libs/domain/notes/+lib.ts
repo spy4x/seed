@@ -5,8 +5,10 @@ import type { ImportKindLimits } from "@domain/imports"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
 import { canMutateNotes, canRead, GroupRole, plainEntryProblem } from "@domain/groups"
-import { type FieldErrors, fieldErrors } from "@spy4x/validation"
+import { fieldErrors } from "@spy4x/validation"
+import { NoteError } from "./errors.ts"
 
+export * from "./errors.ts"
 export * from "./overview.ts"
 
 /**
@@ -67,40 +69,6 @@ export const NOTE_SEARCH_MAX_LENGTH = 200
 
 /** The most notes one search answers, best first. There is no next page: typing more narrows it. */
 export const NOTE_SEARCH_LIMIT = 20
-
-export type NoteErrorCode =
-  | "GROUP_NOT_FOUND"
-  | "ID_ALREADY_EXISTS"
-  | "INVALID_CURSOR"
-  | "INVALID_REQUEST"
-  | "NOTE_NOT_FOUND"
-  | "SAME_GROUP"
-  | "ROLE_INSUFFICIENT"
-  | "SEARCH_RATE_LIMITED"
-  | "VERSION_CONFLICT"
-
-export class NoteError extends Error {
-  constructor(
-    public readonly code: NoteErrorCode,
-    message: string,
-    /** Each failed field's code and rule, when a schema refused the request. */
-    public readonly fields?: FieldErrors,
-  ) {
-    super(message)
-    this.name = "NoteError"
-  }
-}
-
-/**
- * An update or delete named a version the note has moved past. It carries the version the note
- * is at now, so the client can reread it and decide, instead of overwriting a change it never saw.
- */
-export class NoteVersionConflictError extends NoteError {
-  constructor(public readonly currentVersion: number) {
-    super("VERSION_CONFLICT", "The note was changed by someone else")
-    this.name = "NoteVersionConflictError"
-  }
-}
 
 /** One note as the API returns it. */
 export interface Note {

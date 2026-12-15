@@ -2,7 +2,15 @@ import type { APIRequestContext, Page } from "@playwright/test"
 import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
-import { LANGUAGES, shotPath, THEMES, type Walk, WALK_ENV, WIDTHS } from "./fixtures/screen-walk.ts"
+import {
+  LANGUAGES,
+  shotPath,
+  siteRoute,
+  THEMES,
+  type Walk,
+  WALK_ENV,
+  WIDTHS,
+} from "./fixtures/screen-walk.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 
 /**
@@ -12,10 +20,12 @@ import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
  *
  * Each language gets a new account, signed in on a device that chose that language: a new
  * account saves the device's language on its first sign-in, and a saved one wins over the device's.
+ * The website (`--site`) has no sign-in: each language is its own address (`siteRoute`).
  */
 
 const appBase = "http://app.localhost"
 const adminBase = "http://admin.localhost"
+const siteBase = "http://site.localhost"
 const headers = { origin: appBase, "sec-fetch-site": "same-origin" }
 const password = "Passw0rd!"
 const OPERATOR = 2
@@ -80,7 +90,9 @@ if (walk) {
         await device.addInitScript((lang) => localStorage.setItem("language", lang), language)
         const page = await device.newPage()
         if (email) await signInTo(page, walk, email)
-        await gotoApp(page, `${base}${walk.route}`, page.locator("#app > *").first())
+        // The website renders on the server and has no `#app`; its language is in the path.
+        if (walk.app === `site`) await page.goto(`${siteBase}${siteRoute(walk.route, language)}`)
+        else await gotoApp(page, `${base}${walk.route}`, page.locator("#app > *").first())
         // The language's words load after the page: a cold dev server can take a while.
         await expect(page.locator("html")).toHaveAttribute("lang", language, { timeout: 60_000 })
         await page.waitForLoadState("networkidle")

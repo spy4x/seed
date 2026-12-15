@@ -16,7 +16,7 @@ import {
   type GroupDetails,
   GroupError,
   GroupRole,
-} from "./+lib.ts"
+} from "./group.ts"
 
 const GROUP_ID_KEYS = ["groupId"]
 const CREATE_KEYS = ["id", "name"]

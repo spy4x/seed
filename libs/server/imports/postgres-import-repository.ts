@@ -395,6 +395,22 @@ export class PostgresImportRepository {
   }
 
   /**
+   * Deletes a read but unsaved import (`READY` or `NEEDS_INPUT`) with its file, in one transaction,
+   * for those who may save it; its `import_records` go by cascade (there are none before a save).
+   * Cancelling again finds no import.
+   */
+  async cancel(groupId: string, id: string, actorId: number): Promise<void> {
+    await this.sql.begin(async (tx) => {
+      const { row } = await this.lockVisible(tx, groupId, id, actorId)
+      if (row.status !== ImportStatus.READY && row.status !== ImportStatus.NEEDS_INPUT) {
+        throw notReady(row.status)
+      }
+      await announceImport(tx, groupId, actorId, IMPORT_EVENTS.cancelled)
+      await tx`DELETE FROM imports WHERE id = ${id} AND group_id = ${groupId}`
+    })
+  }
+
+  /**
    * Locks import `id` for a write after checking, on the locked group, that the actor may see it
    * and create its kind's records. A missing import and one the actor may not see read alike.
    */

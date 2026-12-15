@@ -4,6 +4,7 @@ import type { GroupRole } from "@domain/groups"
 import {
   assertCanSeeImport,
   IMPORT_REVIEW_ROWS_MAX,
+  ImportCancelCommand,
   ImportCheckQuery,
   ImportCommitCommand,
   ImportCreateCommand,
@@ -35,7 +36,15 @@ export interface ImportHandlerDependencies {
   roleOf(groupId: string, userId: number): Promise<GroupRole | null>
   imports: Pick<
     PostgresImportRepository,
-    "create" | "get" | "listForUser" | "read" | "review" | "requestCommit" | "requestRead" | "undo"
+    | "create"
+    | "get"
+    | "listForUser"
+    | "read"
+    | "review"
+    | "requestCommit"
+    | "requestRead"
+    | "undo"
+    | "cancel"
   >
   kinds: readonly ImportKind[]
 }
@@ -217,6 +226,19 @@ export function createImportUndoHandler(
   return async ({ data }) => {
     await visible(dependencies, data.groupId, data.importId, data.actor.userId)
     return await dependencies.imports.undo(data.groupId, data.importId, data.actor.userId)
+  }
+}
+
+/**
+ * Deletes an unsaved import with its file. The repository checks who may cancel it (who may save
+ * it) and its status again, on the locked group.
+ */
+export function createImportCancelHandler(
+  dependencies: ImportHandlerDependencies,
+): CommandHandler<ImportCancelCommand> {
+  return async ({ data }) => {
+    await visible(dependencies, data.groupId, data.importId, data.actor.userId)
+    await dependencies.imports.cancel(data.groupId, data.importId, data.actor.userId)
   }
 }
 

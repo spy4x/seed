@@ -19,7 +19,9 @@ The SPA's two pages name no kind, so a product's kind reuses them:
   columns to fields; every change checks all the rows again 400 ms later. Problems show on the
   20 preview rows, and the refused rows further down are listed by line, counted as a spreadsheet
   counts them (the header is line 1). The save button names the count of rows a save writes. A
-  saved import offers the kind's list and an undo behind a confirmation.
+  ready import, and one that asks the person for something, offers "Cancel import" behind a
+  confirmation: it deletes the import with its file and returns to the kind's picker. A saved
+  import offers the kind's list and an undo behind a confirmation.
 
 A kind's `ImportKindView` may add two parts. The notes kind adds neither, yet its server review
 shows the "Check the rows" section below, with no choice fields:
@@ -70,7 +72,9 @@ never shows the file, its name, its cells, or the options and choices a person g
 
 The file's bytes are kept in `imports.file` only while they are needed. They are dropped, with the
 preview's first 20 rows (`imports.sample`), when the import is saved or fails, and the nightly cleanup deletes every import not saved a day after its
-upload, with its file, one waiting in `NEEDS_INPUT` included. Saved and undone imports stay until their group or their uploader goes.
+upload, with its file, one waiting in `NEEDS_INPUT` included. A `READY` or `NEEDS_INPUT` import
+the person cancels is deleted at once, with its file; no job waits on either status, so none is
+left behind. Saved and undone imports stay until their group or their uploader goes.
 
 ## The API
 
@@ -85,6 +89,7 @@ Under `/api/groups/:groupId/imports`, over HTTP only, because a file is an uploa
 | `POST /:importId/commit`, `{ mapping, choices?, keep? }` | 202 with the import. The commit job saves it.              |
 | `POST /:importId/options`, `{ options }`             | 202 with the import, reading again. Only from `NEEDS_INPUT`.   |
 | `POST /:importId/undo`                               | The import, undone, in the same request.                       |
+| `DELETE /:importId`                                  | 204. Cancels a `READY` or `NEEDS_INPUT` import: deletes it and its file. |
 
 A mapping is the field's key to the zero-based column: `{ "title": 0, "body": 1 }`. A field the
 kind lacks, a column past the file and an unmapped required field are refused with 400 before
@@ -93,7 +98,7 @@ answers `reviews`: see "Options, review and choices" below.
 
 Every step records a change on the group's change log (`import.created`, `import.read`,
 `import.needs-input`, `import.rereading`, `import.failed`, `import.committing`,
-`import.committed`, `import.undone`). Each member's socket
+`import.committed`, `import.undone`, `import.cancelled`). Each member's socket
 gets the hint; the import's screen then reads the import again with `GET /:importId`. Imports are
 not part of the changes pull, because it would show them to every member.
 
@@ -106,8 +111,8 @@ The message names the exact problem.
 ## Who may do what
 
 - **Upload, check, save and undo**: a member whose role may create the kind's records. For notes,
-  an editor or above. Answering what a read asked for (`/options`) follows the same rule as a save:
-  the uploader, or an admin whose role may create the kind's records.
+  an editor or above. Answering what a read asked for (`/options`) and cancelling follow the same
+  rule as a save: the uploader, or an admin whose role may create the kind's records.
 - **See an import**: the person who started it, and the group's admins and owner. Anyone else, a
   member of another group included, gets the API's usual not-found answer.
 - Every write checks the role again inside its own transaction, on the locked group. The commit
