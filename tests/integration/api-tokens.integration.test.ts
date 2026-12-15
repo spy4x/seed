@@ -16,6 +16,7 @@ import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.t
 import { createNoteListCursor } from "@server/notes/note-list-cursor.ts"
 import { API_TOKEN_USE_RESOLUTION_MS } from "@server/api-tokens/api-tokens.ts"
 import { purgeExpiredApiTokens } from "@server/api-tokens/purge-expired-api-tokens.ts"
+import { countApiCall } from "@server/api-tokens/api-call-counts.ts"
 import { blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
 import { operatorTokenRows } from "@server/api-tokens/operator-tokens.ts"
 import { API_TOKEN_CREATED_MAIL_JOB, apiTokenCreatedMailJob } from "@server/jobs/api-token-mail.ts"
@@ -256,6 +257,7 @@ async function buildApp(sql: postgres.Sql, { countPasswords = true } = {}) {
       reportError: (_c, error) => {
         throw error
       },
+      countCall: (_c, groupId) => countApiCall(sql, groupId),
     }, resources),
   )
   return { app, clock, groups, sql, db, signIn, logged, hooks }
@@ -448,6 +450,11 @@ Deno.test("a revoked token and an expired token are refused on the very next req
     expect((await listNotes(app, ada.groupId, expiring.secret)).status).toBe(401)
     // Neither is in the owner's list any more.
     expect(await listed(app, ada)).toBe(0)
+    // Only the two requests made while the tokens were live count.
+    const counts = await sql<{ calls: number }[]>`
+      SELECT calls FROM api_calls_daily WHERE group_id = ${ada.groupId}
+    `
+    expect(counts.map((row) => row.calls)).toEqual([2])
   })
 })
 

@@ -37,6 +37,7 @@ import {
 import { createAdminRoute } from "./routes/admin/+routes.ts"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
+import { countApiCall } from "@server/api-tokens/api-call-counts.ts"
 import { adminModuleRoutes } from "./routes/admin/registry.ts"
 import { createAdminOwnPreferencesRoute } from "./routes/admin/own-preferences.ts"
 import { createAdminBlogUploadTokensRoute } from "./routes/admin/blog-upload-tokens.ts"
@@ -429,9 +430,11 @@ app.route(
     auditRefusal: (c, tokenId, reason) => apiTokens.auditRefusal(c, tokenId, reason),
     limitByIp: tokenRateLimits.failuresByIp,
     limitByToken: tokenRateLimits.byToken,
-    // As the request log reports a route's 500 (`createApiApp`), for a tool's error answered 200.
+    countCall: (_c, groupId) => countApiCall(sql, groupId),
+    // As the request log reports a route's 500 (`createApiApp`), for a tool's error answered 200
+    // and a failed call count.
     reportError: (c, error) => {
-      log(`error: unhandled exception in an MCP tool on ${c.req.method} ${c.req.path}`, error)
+      log(`error: the token API answered ${c.req.method} ${c.req.path} despite an error`, error)
       void errorReporter.report(error, {
         tags: { request_id: c.get("requestId") ?? "" },
         request: { method: c.req.method, path: c.req.path },
