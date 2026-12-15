@@ -3,7 +3,8 @@
  * `deno task video:send <slug> [folder]`: sends the cut `deno task video:cut` wrote to the blog post
  * at `<slug>` as a draft (docs/video.md, "Sending the cut"). The long video and the Short go up in
  * parts through the upload routes (`apps/api/routes/admin/blog-videos.ts`), straight to the file
- * store; then the long video's title, description and chapters. It never approves or publishes.
+ * store; then the long video's title, description and chapters, and its `review.json`. It never
+ * approves or publishes.
  *
  * A rerun resumes: it asks the server for the upload this token left open and sends only the
  * missing parts, and skips a file the server already holds as the current cut (same size and
