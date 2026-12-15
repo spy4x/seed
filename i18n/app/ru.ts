@@ -344,6 +344,8 @@ export default {
   "GroupImport.tooLarge": "Файл больше {size} МБ.",
   "GroupImport.checking": "Проверяем файл…",
   "GroupImport.contains": "Внутри: {contents}.",
+  "GroupImport.skipped":
+    "Не будет импортировано, потому что в этом приложении это выключено: {contents}.",
   "GroupImport.refused": "Этот файл нельзя импортировать. Ничего не сохранено.",
   "GroupImport.unchecked": "Не удалось проверить файл.",
   "GroupImport.title": "Импорт группы",
@@ -405,7 +407,7 @@ export default {
   "Import.readFailed": "Не удалось прочитать этот файл",
   "Import.chooseAnother": "Выбрать другой файл",
   "Import.needsInput": "Этому файлу нужно кое-что от вас",
-  "Import.needsInputCode": "Файл нельзя прочитать, пока вы не ответите. Причина: {reason}",
+  "Import.needsInputNoForm": "Этот файл здесь прочитать не получится. Выберите другой файл.",
   "Import.readAgain": "Прочитать снова",
   "Import.readingAgain": "Читаем снова…",
   "Import.match": "Сопоставьте столбцы",
@@ -417,6 +419,7 @@ export default {
   },
   "Import.further": "Дальше в файле",
   "Import.line": "Строка",
+  "Import.emptyCell": "Пусто",
   "Import.problem": "Проблема",
   "Import.more": {
     "one": "и ещё {count}",
@@ -644,10 +647,13 @@ export default {
     "Перенесли {notes}: «<value>{from}</value>» → «<value>{to}</value>». Удалённые заметки остаются в этой группе и удалятся вместе с ней, если вы её удалите.",
   "GroupMoveAll.doneWithTags":
     "Перенесли {notes} и {tags}: «<value>{from}</value>» → «<value>{to}</value>». Удалённые заметки остаются в этой группе и удалятся вместе с ней, если вы её удалите.",
+  "GroupMoveAll.doneUnnamed":
+    "Перенесли {notes} из «<value>{from}</value>» в другую группу. Удалённые заметки остаются в этой группе и удалятся вместе с ней, если вы её удалите.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "Перенесли {notes} и {tags} из «<value>{from}</value>» в другую группу. Удалённые заметки остаются в этой группе и удалятся вместе с ней, если вы её удалите.",
   "GroupMoveAll.keep": "Оставить группу",
   "GroupMoveAll.delete": "Удалить «{name}»…",
   "GroupMoveAll.failed": "Не удалось перенести данные",
-  "GroupMoveAll.otherGroup": "другая группа",
   "GroupPicker.label": "Группа: {name}",
   "GroupPicker.choose": "Выберите группу",
   "GroupPicker.tip": "{name} · {role}",
@@ -798,6 +804,8 @@ export default {
   "GroupBillingPanel.endingNoDate":
     "Тариф {plan} закончится вместе с текущим периодом, и группа перейдёт на бесплатный.",
   "GroupBillingPanel.renew": "Продлить {plan}",
+  "GroupBillingPanel.gift": "До {date} этот тариф у вас в подарок.",
+  "GroupBillingPanel.giftNoEnd": "Этот тариф подарен вам бессрочно.",
   "GroupBillingPanel.planHeading": "Тариф <plan>{plan}</plan>",
   "GroupBillingPanel.confirming": "Stripe подтверждает оплату. Страница обновится сама.",
   "GroupBillingPanel.paymentMethod": "Способ оплаты",
@@ -895,10 +903,13 @@ export default {
   "NotificationsScreen.roleOwner": "Теперь вы владелец группы «<group>{group}</group>».",
   "NotificationsScreen.roleMember": "Теперь вы участник группы «<group>{group}</group>».",
   "NotificationsScreen.invited": "Вас пригласили в группу «<group>{group}</group>».",
+  "NotificationsScreen.invitedUnnamed": "Вас пригласили в группу.",
   "NotificationsScreen.roleChanged": "Ваша роль в группе «<group>{group}</group>» изменилась.",
+  "NotificationsScreen.roleChangedUnnamed": "Ваша роль в группе изменилась.",
   "NotificationsScreen.removed": "Вас исключили из группы «<group>{group}</group>».",
+  "NotificationsScreen.removedUnnamed": "Вас исключили из группы.",
   "NotificationsScreen.owned": "Теперь вы владелец группы «<group>{group}</group>».",
-  "NotificationsScreen.someGroup": "без названия",
+  "NotificationsScreen.ownedUnnamed": "Теперь вы владелец группы.",
   "NotificationsScreen.reminderFirstNote":
     "Сохраните заметку, которую только что написали: пока она есть только в этом браузере. Добавьте способ входа — и она откроется на любом устройстве.",
   "NotificationsScreen.reminderThirdVisit":
@@ -1004,7 +1015,7 @@ export default {
   "OverviewScreen.customRange": "Свой период",
   "OverviewScreen.rangeTooLong": "Выберите период не длиннее года.",
   "OverviewScreen.asOf": "Данные на {time}",
-  "OverviewScreen.zoneNote": "время: {city}",
+  "OverviewScreen.zoneNote": "часовой пояс: {city}",
   "OverviewScreen.hide": "Скрыть виджет",
   "OverviewView.opening": "Открываем обзор…",
   "OverviewView.saveFailed":
@@ -1516,6 +1527,14 @@ export default {
   },
   "OfflineStatus.mine": "Ваша версия",
   "OfflineStatus.noteGone": "Этой заметки больше нет в группе.",
+  "OfflineStatus.otherGroup": {
+    "one": "{count} изменение в {group} ждёт вашего выбора.",
+    "few": "{count} изменения в {group} ждут вашего выбора.",
+    "many": "{count} изменений в {group} ждут вашего выбора.",
+    "other": "{count} изменения в {group} ждут вашего выбора.",
+  },
+  "OfflineStatus.review": "Посмотреть изменения",
+  "OfflineStatus.reviewIn": "Посмотреть изменения в {group}",
   "OfflineStatus.sync": "Синхронизация",
   "OfflineStatus.tag": "Метка {name}",
   "OfflineStatus.tagGone": "Этой метки больше нет в группе.",
@@ -1931,6 +1950,7 @@ export default {
       "Прошло больше {count} минуты или код слишком много раз ввели неверно. Аккаунт не создан.",
   },
   "SignUpCodeScreen.startAgain": "Начать заново",
+  "SignUpCodeScreen.label": "Используйте только письмо с меткой <label>{label}</label>.",
   "SignedInDevices.failed": "Не удалось выйти из аккаунта на том устройстве",
   "SignedInDevices.savedTitle": "Сохранённый список устройств",
   "SignedInDevices.savedBody":

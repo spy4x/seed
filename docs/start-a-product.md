@@ -53,7 +53,7 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 
 | Do      | What                                   | Where                                                    |
 | ------- | -------------------------------------- | -------------------------------------------------------- |
-| Delete  | `/compare`, named competitors' prices  | `[[lang]]/compare.tsx`, `components/compare-alternatives.tsx` |
+| Delete  | `/compare` and each `/compare/<slug>`, named competitors' prices | `[[lang]]/compare.tsx`, `[[lang]]/compare/[slug].tsx`, `compare-data.tsx`, `components/compare-alternatives.tsx`, `compare-pages.test.ts` |
 | Delete  | `/saas-launch-checklist`, with its footer link and privacy line | `[[lang]]/saas-launch-checklist.tsx`, `launch-checklist.ts`, `islands/launch-checklist.tsx`, `islands/checklist-actions.tsx`, `LaunchChecklist*` keys in `i18n/site/` |
 | Delete  | Seed's blog posts, except `README.md`  | `libs/server/blog/seed-posts/`                           |
 | Delete  | The link cards of Seed's posts         | `libs/server/blog/seed-posts/og/`, drawn by `screenshots/blog-og.ts` and `screenshots/blog-og.html` |
@@ -75,8 +75,12 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 
 **`/compare` has more parts.** Also delete:
 
-- its entry in `pages.ts`, and its `OG_IMAGES` key and image `static/og/compare.png`;
-- the `compare-source` event in `docs/analytics.md` and `e2e/mpa/compare.mpa.ts`;
+- its entries in `pages.ts` (`/compare` and the `COMPARE_PAGES` ones), and its `OG_IMAGES` key and
+  image `static/og/compare.png`;
+- its `SECTION_PAGES` entry and its `SEARCH_ALIASES` in `search.ts`, and the compare routes and
+  paths in `site.test.ts`, `search.test.ts` and `rtl.test.ts`;
+- the `compare-source` event in `docs/analytics.md`, and `e2e/mpa/compare.mpa.ts`, which also
+  walks `/compare/shipfast`;
 - the links to it: "Compare" in `site.tsx`, "How Seed compares" in `[[lang]]/features.tsx` and
   `[[lang]]/features/[slug].tsx`, and "the comparison" in `routes/index.tsx`.
 
@@ -95,12 +99,14 @@ needs no change.
 **The Lighthouse pages.** `lighthouse/lighthouserc.json` measures Seed's own addresses besides the
 shared ones. Delete those of pages the product deleted, and point the rest at the product's own:
 
-- `/compare` and `/pt-BR/compare`, gone with `/compare`;
+- `/compare`, `/compare/shipfast` and `/pt-BR/compare`, gone with `/compare`;
 - `/admin`, if the product drops the admin panel's page;
 - `/features/sign-in`, `/features/realtime` and `/features/shortcuts`: the product's own feature
   slugs from `features-data.tsx`;
-- `/docs/api`, `/docs/get-started` and `/docs/capacity`: guides listed in the product's
-  `docs-list.ts`. With `NOTES=false`, `/docs/api` answers 404, so delete it.
+- `/docs/get-started` and `/docs/capacity`: Seed's own guides. Replace them with guides from the
+  product's `docs-list.ts`;
+- `/docs/api`: the token API's reference page, not a guide. With `NOTES=false` it answers 404, so
+  delete it.
 
 A pull request measures only `QUICK_PATHS` in `lighthouse/quick.ts` (the home page, `/pricing`,
 the fixture blog post and `/docs`); each must stay in `lighthouserc.json`, or the check fails.
@@ -128,7 +134,8 @@ taking their fixes.
 4. Replace the `!docs/…` lines in `/.dockerignore` and the `docs/…` lines in
    `/infra/deploy/include.txt` with the product's files; keep `docs/token-api.md` in both. For a
    guide in a folder, `include.txt` also needs a line for the folder, such as `docs/<product>/`,
-   since rsync skips a file whose folder it was not told to enter. A sync that changes these two
+   since rsync skips a file whose folder it was not told to enter. `tests/deploy-list.test.ts`
+   fails when a file `.dockerignore` lets in is missing from `include.txt`. A sync that changes these two
    lists may conflict; keep the product's lines.
 5. In `/.woodpecker/ci-browser.yml`, add the folder, such as `docs/<product>/*.md`, to the Lighthouse
    step's `path` list next to `docs/*.md`, so a pull request that changes a guide measures the
@@ -229,9 +236,11 @@ there.
 | Set    | The Stats guide link                     | `ADMIN_STATS_SETUP_URL` in `libs/ui/admin-stats-screen.tsx` |
 
 `NOTES=false` turns the notes example off while its files stay as Seed has them, so later syncs
-merge cleanly. The API then answers 404 to every note and note attachment route and to the
-personal-token API (`/api/v1`), which serves notes only, and refuses their operations over the
-socket and `/api/call` as unknown ones. Tags stay on: a product tags its own records without the
+merge cleanly. The API then answers 404 to every note and note attachment route, including the
+personal-token API's note routes, and refuses their operations over the socket and `/api/call` as
+unknown ones. The personal-token API (`/api/v1`) itself stays on, for the product's own routes
+([Adding routes for a product](token-api.md#adding-routes-for-a-product)), and a token may no longer
+send a note message. Tags stay on: a product tags its own records without the
 notes, so `/api/groups/:groupId/tags` and the `tag.*` operations keep working (a tag's note count is
 0). The changes pull and the Telegram bot's `/notes` leave the notes out too, and the admin app's group page shows no note widgets, no Files tab and no note
 or file counts, but keeps the tag count ([admin-modules.md](admin-modules.md#what-an-operator-may-see)); its dashboard
@@ -255,9 +264,8 @@ Activity tab does not mention notes. A new account's
 first steps sit on the overview instead, with no note step and no tour stop on the notes, and "Download
 my data" names the profile and groups only. The app's billing screen shows no plan lines, but the
 plans in `libs/domain/billing/+lib.ts` still list notes and files (`features`, `limits`), and the
-website's plans table shows them: write your own. The personal API tokens are hidden, since their
-API serves the notes only: the profile and the palette offer no API tokens, `/tokens/new` shows the
-not-found page and `/profile/api-tokens` opens the profile. The notes import is hidden too:
+website's plans table shows them: write your own. The personal API tokens stay, as their API does:
+the profile, the palette and `/tokens/new` still offer them. The notes import is hidden:
 the notes menu and the palette offer no "Import notes…", and `/imports/new?kind=notes` shows the
 not-found page. The demo still names notes.
 

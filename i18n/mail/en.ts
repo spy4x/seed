@@ -40,6 +40,8 @@ export default {
     "other": "It works once, for {count} minutes.",
   },
   "EmailCodeMail.ignore": "If you didn't ask for this, ignore this email. Nothing will change.",
+  "EmailCodeMail.label":
+    "This code answers the sign-up marked {label}. Use it only if the sign-up page shows the same mark.",
   "InvitationMail.subject": 'You\'re invited to join "{group}"',
   "InvitationMail.invited":
     '<strong>{who}</strong> invited you to join "{group}" at {host} as {role}.',
@@ -112,6 +114,11 @@ export default {
   "BillingNoticeMail.planWhat":
     'The {plan} plan of "{group}" was cancelled and ends on <strong>{date}</strong>. Then the group moves to the free plan.',
   "BillingNoticeMail.planNext": "Changed your mind? Renew it on the group's page before then.",
+  "GiftEndingMail.subject": "Your free {plan} plan ends on {date}",
+  "GiftEndingMail.what":
+    'The {plan} plan of "{group}" is a gift, free of charge, and it ends on <strong>{date}</strong>.',
+  "GiftEndingMail.next":
+    "Then the group goes back to its own plan: the free plan, unless you subscribe on the group's page.",
   "SubscriberConfirmMail.subject": "Confirm your subscription to {host}",
   "SubscriberConfirmMail.asked": "Someone signed this email up for news from {host}.",
   "SubscriberConfirmMail.within": "Confirm within three days to start getting it.",

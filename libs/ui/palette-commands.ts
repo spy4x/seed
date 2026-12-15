@@ -20,9 +20,9 @@ import {
   IMPORT_PATHS,
   NOTE_PATHS,
   OVERVIEW_PATHS,
+  PROFILE_SECTIONS,
   profilePath,
   type ProfileSectionId,
-  profileSections,
   SCREEN_PATHS,
   TAG_PATHS,
 } from "./progressive.tsx"
@@ -148,8 +148,8 @@ export interface PaletteContext {
   /** Whether two-factor sign-in is on: "Turn off two-factor sign-in" is listed only then. */
   twoFactor?: boolean
   /**
-   * Whether the notes example is on; left out, it is. Off, no command names notes, and Settings
-   * has no API tokens, whose API serves the notes only. Tags and New tag stay.
+   * Whether the notes example is on; left out, it is. Off, no command names notes. Tags, New tag
+   * and the API tokens setting stay: the token API serves a product's own routes too.
    */
   notes?: boolean
   /**
@@ -296,8 +296,8 @@ export function shortcutKeys(keys: string | undefined): Pick<PaletteOption, "kbd
  * them: This page, Go to, Create, Settings, Account. Go to comes before Create, so a typo that
  * fits both ("notse") finds the page first. A command the person cannot take is left out
  * ("New note" without a group they may write to, Activity while the rail hides it, "Install app"
- * while the browser offers no install, Notes, New note, Import notes and API tokens with the notes
- * off, Download my data and Change profile picture with files off); one that needs
+ * while the browser offers no install, Notes, New note and Import notes with the notes off,
+ * Download my data and Change profile picture with files off); one that needs
  * the server ({@link SERVER_ONLY}: Import notes, New group, Keep your account, Download my data,
  * Change profile picture, Delete my account, Turn off two-factor sign-in, Sign out of all other
  * devices) stays listed offline, dimmed, with why it cannot run. Each is found by its label, by its
@@ -427,7 +427,7 @@ export function paletteCommands(
 
   const settings: PaletteOption[] = [
     themeCommand(t, context.theme, heading.settings, (theme) => select({ kind: "theme", theme })),
-    ...profileSections(context.notes).map((section) =>
+    ...PROFILE_SECTIONS.map((section) =>
       command(
         `settings-${section}`,
         PROFILE_SECTION_TEXT[section].label,

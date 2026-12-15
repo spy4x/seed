@@ -752,6 +752,12 @@ function Time({ at }: { at: string | null }): JSX.Element {
   return at ? <When at={at} /> : <span class="text-muted">{t.t(`AdminJobs.notYet`)}</span>
 }
 
+/** Primary action buttons that open a confirmation when a job sends mail. */
+const PRIMARY_TRIGGERS: Record<`retry` | `runNow`, string> = {
+  retry: `[data-e2e="admin-job-retry"]`,
+  runNow: `[data-e2e="admin-job-run-now"]`,
+}
+
 /**
  * One run of a job: its state and the action that fits it as the page's primary action
  * (Run again for a failed run, Run now for a waiting one), its facts, what it is about and when it
@@ -762,6 +768,7 @@ export function AdminJobScreen(props: AdminJobScreenProps): JSX.Element {
   const { job, error, navigate } = props
   const t = useAdminText()
   const back = { href: ADMIN_JOB_PATHS.list, label: t.t(`AdminJobs.title`) }
+  const page = useRef<HTMLDivElement>(null)
   const facts = useRef<HTMLElement>(null)
   useFocusAfterAction(props.dialog !== null, props.pending, props.dialogError, facts)
 
@@ -787,8 +794,14 @@ export function AdminJobScreen(props: AdminJobScreenProps): JSX.Element {
 
   const waits = jobWaits(job.state)
   const failed = job.state === AdminJobState.Failed
-  const start = (action: AdminJobAction) =>
-    job.sendsMail ? props.onOpenDialog(action) : props.onAction(action)
+  const start = (action: `retry` | `runNow`) => {
+    if (!job.sendsMail) return props.onAction(action)
+    // A hotkey clicks the button without moving focus to it, so Modal would otherwise capture
+    // `document.body` and return focus there on Escape. Focusing the button first gives both the
+    // browser's `<dialog>` restore and Modal's own restore the right target.
+    page.current?.querySelector<HTMLElement>(PRIMARY_TRIGGERS[action])?.focus()
+    props.onOpenDialog(action)
+  }
   const primary = failed
     ? (
       <PageAction
@@ -840,117 +853,127 @@ export function AdminJobScreen(props: AdminJobScreenProps): JSX.Element {
   }
 
   return (
-    <Stack>
-      <PageHeader
-        title={job.label}
-        // The header truncates its subtitle; a long code name wraps instead, so a phone shows it
-        // whole.
-        subtitle={
-          <span class="flex flex-wrap items-center gap-2 whitespace-normal">
-            <JobStateBadge state={job.state} />
-            <span class="min-w-0 font-mono text-xs wrap-anywhere">{job.kind}</span>
-          </span>
-        }
-        back={back}
-        navigate={navigate}
-        action={primary}
-        menu={
-          <>
-            {waits && job.cancellable && (
-              <DropdownItem
-                danger
-                dataE2E="admin-job-cancel"
-                onClick={() => props.onOpenDialog(`cancel`)}
-              >
-                {t.t(`AdminJobs.cancelJob`)}
+    <div ref={page}>
+      <Stack>
+        <PageHeader
+          title={job.label}
+          // The header truncates its subtitle; a long code name wraps instead, so a phone shows it
+          // whole.
+          subtitle={
+            <span class="flex flex-wrap items-center gap-2 whitespace-normal">
+              <JobStateBadge state={job.state} />
+              <span class="min-w-0 font-mono text-xs wrap-anywhere">{job.kind}</span>
+            </span>
+          }
+          back={back}
+          navigate={navigate}
+          action={primary}
+          menu={
+            <>
+              {waits && job.cancellable && (
+                <DropdownItem
+                  danger
+                  dataE2E="admin-job-cancel"
+                  onClick={() => props.onOpenDialog(`cancel`)}
+                >
+                  {t.t(`AdminJobs.cancelJob`)}
+                </DropdownItem>
+              )}
+              <DropdownItem dataE2E="admin-job-copy-id" onClick={() => props.onCopyId(job.id)}>
+                {t.t(`AdminJobs.copyId`)}
               </DropdownItem>
-            )}
-            <DropdownItem dataE2E="admin-job-copy-id" onClick={() => props.onCopyId(job.id)}>
-              {t.t(`AdminJobs.copyId`)}
-            </DropdownItem>
-          </>
-        }
-        menuDataE2E="admin-job-menu"
-        titleDataE2E="admin-job-title"
-      />
+            </>
+          }
+          menuDataE2E="admin-job-menu"
+          titleDataE2E="admin-job-title"
+        />
 
-      <div class="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <section
-          ref={facts as RefObject<HTMLElement>}
-          tabIndex={-1}
-          aria-label={t.t(`AdminJobs.details`)}
-          class="rounded-xl border border-subtle bg-surface px-4 py-1"
-          data-e2e="admin-job-facts"
-        >
-          <FactList
-            facts={[
-              { label: t.t(`AdminJobs.job`), value: job.label },
-              { label: t.t(`AdminJobs.status`), value: <JobStateBadge state={job.state} /> },
-              { label: t.t(`AdminJobs.repeats`), value: job.repeats ?? t.t(`AdminJobs.no`) },
-              { label: t.t(`AdminJobs.created`), value: <Time at={job.createdAt} /> },
-              ...(jobFinished(job.state)
-                ? []
-                : [{ label: t.t(`AdminJobs.dueAt`), value: <Time at={job.dueAt} /> }]),
-              { label: t.t(`AdminJobs.started`), value: <Time at={job.startedAt} /> },
-              { label: t.t(`AdminJobs.finished`), value: <Time at={job.finishedAt} /> },
-              { label: t.t(`AdminJobs.attemptsHeader`), value: attemptsLine(t, job) },
-              {
-                label: t.t(`AdminJobs.lastError`),
-                value: job.errorCode
-                  ? <span class="font-mono" data-e2e="admin-job-error-code">{job.errorCode}</span>
-                  : <span class="text-muted">{t.t(`AdminJobs.none`)}</span>,
-                hint: t.t(`AdminJobs.errorHint`),
-              },
-              {
-                label: t.t(`AdminJobs.about`),
-                value: job.photo
-                  ? (
-                    <span class="flex items-center gap-3">
-                      <CatalogThumbnail
-                        photoId={job.photo.ready ? job.photo.id : null}
-                        size="size-12"
-                      />
-                      <PhotoOf photo={job.photo} t={t} navigate={navigate} />
-                    </span>
-                  )
-                  : job.about
-                  ? (
-                    <Link
-                      href={job.about.type === `user`
-                        ? ADMIN_PATHS.user(job.about.id)
-                        : ADMIN_GROUP_PATHS.group(job.about.id)}
-                      navigate={navigate}
-                      class="pc-link"
-                      translate={false}
-                      data-e2e="admin-job-about"
-                    >
-                      {job.about.name}
-                      {` `}
-                      <IconArrowRight aria-hidden="true" class="inline size-4 align-text-bottom" />
-                    </Link>
-                  )
-                  : <span class="text-muted">{t.t(`AdminJobs.nothingLinked`)}</span>,
-              },
-            ]}
-          />
-        </section>
-        <section
-          aria-label={t.t(`AdminJobs.whatHappened`)}
-          class="rounded-xl border border-subtle bg-surface p-4"
-        >
-          <Timeline items={timeline} label={t.t(`AdminJobs.whatHappened`)} />
-        </section>
-      </div>
-      {job.keptUntil && (
-        <p class="text-xs text-muted" data-e2e="admin-job-kept">
-          <Rich
-            parts={t.parts(`AdminJobs.keptUntil`)}
-            tags={{ day: () => <OnDay at={job.keptUntil!} /> }}
-          />
-        </p>
-      )}
-      {props.dialog && <JobConfirm {...props} job={job} dialog={props.dialog} />}
-    </Stack>
+        <div class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <section
+            ref={facts as RefObject<HTMLElement>}
+            tabIndex={-1}
+            aria-label={t.t(`AdminJobs.details`)}
+            class="rounded-xl border border-subtle bg-surface px-4 py-1"
+            data-e2e="admin-job-facts"
+          >
+            <FactList
+              facts={[
+                { label: t.t(`AdminJobs.job`), value: job.label },
+                { label: t.t(`AdminJobs.status`), value: <JobStateBadge state={job.state} /> },
+                { label: t.t(`AdminJobs.repeats`), value: job.repeats ?? t.t(`AdminJobs.no`) },
+                { label: t.t(`AdminJobs.created`), value: <Time at={job.createdAt} /> },
+                ...(jobFinished(job.state)
+                  ? []
+                  : [{ label: t.t(`AdminJobs.dueAt`), value: <Time at={job.dueAt} /> }]),
+                { label: t.t(`AdminJobs.started`), value: <Time at={job.startedAt} /> },
+                { label: t.t(`AdminJobs.finished`), value: <Time at={job.finishedAt} /> },
+                { label: t.t(`AdminJobs.attemptsHeader`), value: attemptsLine(t, job) },
+                {
+                  label: t.t(`AdminJobs.lastError`),
+                  value: job.errorCode
+                    ? (
+                      <span class="font-mono" data-e2e="admin-job-error-code">
+                        {job.errorCode}
+                      </span>
+                    )
+                    : <span class="text-muted">{t.t(`AdminJobs.none`)}</span>,
+                  hint: t.t(`AdminJobs.errorHint`),
+                },
+                {
+                  label: t.t(`AdminJobs.about`),
+                  value: job.photo
+                    ? (
+                      <span class="flex items-center gap-3">
+                        <CatalogThumbnail
+                          photoId={job.photo.ready ? job.photo.id : null}
+                          size="size-12"
+                        />
+                        <PhotoOf photo={job.photo} t={t} navigate={navigate} />
+                      </span>
+                    )
+                    : job.about
+                    ? (
+                      <Link
+                        href={job.about.type === `user`
+                          ? ADMIN_PATHS.user(job.about.id)
+                          : ADMIN_GROUP_PATHS.group(job.about.id)}
+                        navigate={navigate}
+                        class="pc-link"
+                        translate={false}
+                        data-e2e="admin-job-about"
+                      >
+                        {job.about.name}
+                        {` `}
+                        <IconArrowRight
+                          aria-hidden="true"
+                          class="inline size-4 align-text-bottom"
+                        />
+                      </Link>
+                    )
+                    : <span class="text-muted">{t.t(`AdminJobs.nothingLinked`)}</span>,
+                },
+              ]}
+            />
+          </section>
+          <section
+            aria-label={t.t(`AdminJobs.whatHappened`)}
+            class="rounded-xl border border-subtle bg-surface p-4"
+            data-e2e="admin-job-timeline"
+          >
+            <Timeline items={timeline} label={t.t(`AdminJobs.whatHappened`)} />
+          </section>
+        </div>
+        {job.keptUntil && (
+          <p class="text-xs text-muted" data-e2e="admin-job-kept">
+            <Rich
+              parts={t.parts(`AdminJobs.keptUntil`)}
+              tags={{ day: () => <OnDay at={job.keptUntil!} /> }}
+            />
+          </p>
+        )}
+        {props.dialog && <JobConfirm {...props} job={job} dialog={props.dialog} />}
+      </Stack>
+    </div>
   )
 }
 

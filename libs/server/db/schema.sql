@@ -68,6 +68,8 @@ CREATE TABLE auth_passkeys (
     backed_up BOOLEAN DEFAULT false NOT NULL,
     name TEXT NOT NULL,
     last_used_at TIMESTAMPTZ,
+    -- See migration 2026_12_25_0001_passkey_backup_eligible.sql. NULL: unknown, not checked.
+    backup_eligible BOOLEAN,
     CONSTRAINT auth_passkeys_key_fkey FOREIGN KEY (key_id, user_id)
         REFERENCES auth_keys (id, user_id) ON DELETE CASCADE,
     CONSTRAINT auth_passkeys_public_key_check CHECK (octet_length(public_key) BETWEEN 1 AND 2048),
@@ -773,7 +775,7 @@ CREATE TABLE auth_audits (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
     CONSTRAINT auth_audits_event_type_check
-        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42]))
+        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46]))
 );
 
 CREATE INDEX idx_auth_audits_user_created_at ON auth_audits (user_id, created_at DESC);
@@ -1184,6 +1186,7 @@ CREATE TABLE file_uploads (
     settled_at TIMESTAMPTZ(3),
     record_kind VARCHAR(40),
     record_id UUID,
+    cancelled_at TIMESTAMPTZ(3),
     CONSTRAINT file_uploads_staging_key_unique UNIQUE (staging_key),
     CONSTRAINT file_uploads_size_check CHECK (size_bytes >= 1),
     CONSTRAINT file_uploads_record_check CHECK ((record_kind IS NULL) = (record_id IS NULL))
@@ -1698,6 +1701,29 @@ CREATE TABLE blog_upload_tokens (
 -- The cascade from a deleted operator, and a password change revoking that operator's tokens.
 CREATE INDEX idx_blog_upload_tokens_created_by ON blog_upload_tokens (created_by, created_at DESC);
 
+-- #1299: operator tokens, an agent's way into the operator area. See migration
+-- 2026_12_29_0001_operator_tokens.sql.
+CREATE TABLE operator_tokens (
+    id UUID PRIMARY KEY,
+    name VARCHAR(60) NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    created_by INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role INT2 NOT NULL,
+    access INT2 NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    last_used_at TIMESTAMPTZ,
+    revoked_at TIMESTAMPTZ,
+    CONSTRAINT operator_tokens_token_hash_key UNIQUE (token_hash),
+    CONSTRAINT operator_tokens_name_check CHECK (length(btrim(name)) BETWEEN 1 AND 60),
+    CONSTRAINT operator_tokens_token_hash_check CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT operator_tokens_role_check CHECK (role IN (2, 3, 4)),
+    CONSTRAINT operator_tokens_access_check CHECK (access IN (1, 2))
+);
+
+-- The cascade from a deleted operator, and a password change revoking that operator's tokens.
+CREATE INDEX idx_operator_tokens_created_by ON operator_tokens (created_by, created_at DESC);
+
 -- #210: the opt-in weekly digest e-mail. See migration 2026_12_19_0001_weekly_digests.sql.
 CREATE TABLE weekly_digests (
     user_id INT4 PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -1730,9 +1756,12 @@ LANGUAGE sql STABLE AS $$
 $$;
 
 -- A gift of a paid plan: an operator gives a group the plan free, with no provider and no card. It
--- gives its plan while `ended_at` is unset and `ends_at`, if any, has not come; nothing runs at the
--- end date. The operator columns have no foreign key, so the row outlives the operator.
--- See migration 2026_12_21_0001_billing_gifts.sql.
+-- gives its plan while `ended_at` is unset and `ends_at`, if any, has not come: the plan check
+-- compares the end date with the clock. The daily `billing.gift-endings` job mails the owner
+-- within seven days of the end (`end_warned_at`) and, once the end date passes, sets `ended_at` to
+-- it with one audit row. The operator columns have no foreign key, so the row outlives the
+-- operator. See migrations 2026_12_21_0001_billing_gifts.sql and
+-- 2026_12_23_0001_billing_gift_endings.sql.
 CREATE TABLE billing_gifts (
     id UUID PRIMARY KEY,
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
@@ -1744,6 +1773,7 @@ CREATE TABLE billing_gifts (
     ended_at TIMESTAMPTZ,
     ended_by INT4,
     end_note TEXT,
+    end_warned_at TIMESTAMPTZ,
     CONSTRAINT billing_gifts_reason_check CHECK (length(btrim(reason)) BETWEEN 1 AND 200),
     CONSTRAINT billing_gifts_end_note_check CHECK (end_note IS NULL OR length(end_note) <= 200),
     CONSTRAINT billing_gifts_ends_at_check CHECK (ends_at IS NULL OR ends_at > given_at)

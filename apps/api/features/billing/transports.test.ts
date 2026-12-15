@@ -13,6 +13,7 @@ import {
   BillingStatus,
   BillingTrialQuery,
   type Plan,
+  type StoredGift,
   type StoredSubscription,
 } from "@domain/billing"
 import { createSessionGate } from "../../cqrs/session-gate.ts"
@@ -78,7 +79,10 @@ function stack(
     handedOver = false,
     trialGroup = null,
     plans = TEST_PLANS,
+    gift = null,
   }: {
+    /** The group's latest gift, as `giftOf` reads it. */
+    gift?: StoredGift | null
     /** The plan catalog: the test catalog unless a test needs another. */
     plans?: readonly Plan[]
     /** The group each person's one trial went to, as `users.trial_group_id` holds it. */
@@ -117,7 +121,7 @@ function stack(
       customerOf: () => Promise.resolve(customer),
       membersOf: () => Promise.resolve(members),
       handedOver: () => Promise.resolve(handedOver),
-      giftOf: () => Promise.resolve(null),
+      giftOf: () => Promise.resolve(gift),
     },
     groups,
     provider: enabled ? fakeProvider(recorder) : null,
@@ -414,6 +418,49 @@ describe("billing over REST", () => {
   })
 
   for (
+    const [name, gift] of [
+      ["with no end date", { planId: "pro", endsAt: null, endedAt: null }],
+      ["that ends later", { planId: "pro", endsAt: new Date(NOW.getTime() + 1000), endedAt: null }],
+    ] as const
+  ) {
+    it(`refuses checkout while the group has a gift ${name}, and claims no trial`, async () => {
+      const { recorder, call, trials } = stack({ gift })
+
+      const response = await call(OWNER, "POST", "/checkout", { planId: "pro" })
+
+      expect([response.status, await code(response)]).toEqual([409, "GIFTED_PLAN"])
+      expect(recorder.checkouts).toEqual([])
+      expect(trials.size).toBe(0)
+    })
+  }
+
+  for (
+    const [name, gift] of [
+      ["has reached its end date", { planId: "pro", endsAt: NOW, endedAt: null }],
+      ["was ended by an operator", { planId: "pro", endsAt: null, endedAt: NOW }],
+      ["is of a plan no longer sold", { planId: "retired", endsAt: null, endedAt: null }],
+    ] as const
+  ) {
+    it(`opens checkout when the group's gift ${name}`, async () => {
+      const { recorder, call } = stack({ gift })
+
+      const response = await call(OWNER, "POST", "/checkout", { planId: "pro" })
+
+      expect(response.status).toBe(200)
+      expect(recorder.checkouts.length).toBe(1)
+    })
+  }
+
+  it("refuses checkout of a gifted group to a non-owner for their role first", async () => {
+    const { recorder, call } = stack({ gift: { planId: "pro", endsAt: null, endedAt: null } })
+
+    const response = await call(ADMIN, "POST", "/checkout", { planId: "pro" })
+
+    expect([response.status, await code(response)]).toEqual([403, "ROLE_INSUFFICIENT"])
+    expect(recorder.checkouts).toEqual([])
+  })
+
+  for (
     const [name, subscription] of [
       ["paused", { ...PRO, status: BillingStatus.Paused }],
       ["incomplete", { ...PRO, status: BillingStatus.Incomplete }],
@@ -603,6 +650,7 @@ describe("billing over REST", () => {
       hasCustomer: false,
       seatPrice: null,
       period: null,
+      gift: null,
     })
     expect([checkout.status, await code(checkout)]).toEqual([404, "BILLING_DISABLED"])
   })

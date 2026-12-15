@@ -11,8 +11,8 @@ import {
 import type { GroupImportState } from "@ui/group-import-screen.tsx"
 import { downloadResponseAsFile } from "@spy4x/platform/browser/download"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import type { Message } from "@ui/message.ts"
 import { fetchAsUser } from "./realtime-call.ts"
-import { appText } from "../i18n.ts"
 
 /** What the export and import stores need from the platform; tests pass fakes. */
 export interface GroupFilePorts {
@@ -108,7 +108,7 @@ export function createGroupExportStore(ports: GroupFilePorts = browserPorts) {
 export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
   const state = signal<GroupImportState>({ step: "choose" })
   const name = signal("")
-  const nameError = signal<string | null>(null)
+  const nameError = signal<Message | null>(null)
   const importing = signal(false)
   const importFailed = signal(false)
   /** Counts the page's fresh starts, so the picker forgets its file. */
@@ -201,7 +201,7 @@ export function createGroupImportStore(ports: GroupFilePorts = browserPorts) {
       if (response.ok) return body as unknown as GroupImportResult
       const error = readApiError(body)
       if (error?.reason === "INVALID_REQUEST") {
-        nameError.value = appText(`GroupImport.nameInvalid`)
+        nameError.value = { key: `GroupImport.nameInvalid` }
         return null
       }
       const refused = refusal(error)

@@ -670,7 +670,7 @@ describe(`one group in the admin app`, () => {
     )
 
     expect(boxed).toEqual([])
-    expect(find(`[data-e2e=admin-group-counts]`).tagName).toBe(`DL`)
+    expect(find(`[data-e2e=admin-group-counts] [data-e2e=fact-list]`).tagName).toBe(`DL`)
   })
 
   it(`shows members with their roles, invitations with their states, and the activity`, async () => {

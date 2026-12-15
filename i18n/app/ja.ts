@@ -282,6 +282,7 @@ export default {
   "GroupImport.tooLarge": "ファイルが{size} MBを超えています。",
   "GroupImport.checking": "ファイルを確認しています…",
   "GroupImport.contains": "内容：{contents}。",
+  "GroupImport.skipped": "このアプリではオフになっているため、インポートされません：{contents}。",
   "GroupImport.refused": "このファイルはインポートできません。何も保存されていません。",
   "GroupImport.unchecked": "ファイルを確認できませんでした。",
   "GroupImport.title": "グループをインポート",
@@ -334,7 +335,8 @@ export default {
   "Import.readFailed": "このファイルを読み込めませんでした",
   "Import.chooseAnother": "別のファイルを選択",
   "Import.needsInput": "このファイルには追加の情報が必要です",
-  "Import.needsInputCode": "回答するまでファイルを読み込めません。理由: {reason}",
+  "Import.needsInputNoForm":
+    "このファイルはここでは読み込めません。別のファイルを選択してください。",
   "Import.readAgain": "もう一度読み込む",
   "Import.readingAgain": "もう一度読み込んでいます…",
   "Import.match": "列を対応付けてください",
@@ -343,6 +345,7 @@ export default {
   },
   "Import.further": "ファイルのさらに先",
   "Import.line": "行",
+  "Import.emptyCell": "空",
   "Import.problem": "問題",
   "Import.more": {
     "other": "ほか{count}件",
@@ -514,10 +517,13 @@ export default {
     "{notes}を「<value>{from}</value>」から「<value>{to}</value>」に移動しました。削除済みのメモはこのグループに残り、グループを削除すると一緒に削除されます。",
   "GroupMoveAll.doneWithTags":
     "{notes}と{tags}を「<value>{from}</value>」から「<value>{to}</value>」に移動しました。削除済みのメモはこのグループに残り、グループを削除すると一緒に削除されます。",
+  "GroupMoveAll.doneUnnamed":
+    "{notes}を「<value>{from}</value>」から別のグループに移動しました。削除済みのメモはこのグループに残り、グループを削除すると一緒に削除されます。",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "{notes}と{tags}を「<value>{from}</value>」から別のグループに移動しました。削除済みのメモはこのグループに残り、グループを削除すると一緒に削除されます。",
   "GroupMoveAll.keep": "グループを残す",
   "GroupMoveAll.delete": "「{name}」を削除…",
   "GroupMoveAll.failed": "データを移動できませんでした",
-  "GroupMoveAll.otherGroup": "移動先のグループ",
   "GroupPicker.label": "グループ：{name}",
   "GroupPicker.choose": "グループを選択",
   "GroupPicker.tip": "{name} · {role}",
@@ -640,6 +646,8 @@ export default {
   "GroupBillingPanel.endingNoDate":
     "{plan}は今の期間の終わりに終了し、その後グループは無料プランに切り替わります。",
   "GroupBillingPanel.renew": "{plan}を更新",
+  "GroupBillingPanel.gift": "このプランは{date}までギフトとして提供されています。",
+  "GroupBillingPanel.giftNoEnd": "このプランはギフトとして提供されています。終了日はありません。",
   "GroupBillingPanel.planHeading": "<plan>{plan}</plan>プラン",
   "GroupBillingPanel.confirming":
     "Stripeがプランを確認しています。このページは自動で更新されます。",
@@ -717,10 +725,13 @@ export default {
   "NotificationsScreen.roleOwner": "「<group>{group}</group>」のオーナーになりました。",
   "NotificationsScreen.roleMember": "「<group>{group}</group>」のメンバーになりました。",
   "NotificationsScreen.invited": "「<group>{group}</group>」に招待されました。",
+  "NotificationsScreen.invitedUnnamed": "グループに招待されました。",
   "NotificationsScreen.roleChanged": "「<group>{group}</group>」でのロールが変更されました。",
+  "NotificationsScreen.roleChangedUnnamed": "グループでのロールが変更されました。",
   "NotificationsScreen.removed": "「<group>{group}</group>」から外されました。",
+  "NotificationsScreen.removedUnnamed": "グループから外されました。",
   "NotificationsScreen.owned": "「<group>{group}</group>」のオーナーになりました。",
-  "NotificationsScreen.someGroup": "あるグループ",
+  "NotificationsScreen.ownedUnnamed": "グループのオーナーになりました。",
   "NotificationsScreen.reminderFirstNote":
     "書いたばかりのメモを残しておきましょう。今はこのブラウザにしか保存されていません。ログイン方法を追加すると、どのデバイスからでも開けます。",
   "NotificationsScreen.reminderThirdVisit":
@@ -1258,6 +1269,11 @@ export default {
   },
   "OfflineStatus.mine": "自分のバージョン",
   "OfflineStatus.noteGone": "このメモはもうこのグループにありません。",
+  "OfflineStatus.otherGroup": {
+    "other": "{group} の変更{count}件があなたの選択を待っています。",
+  },
+  "OfflineStatus.review": "変更を確認",
+  "OfflineStatus.reviewIn": "{group} の変更を確認",
   "OfflineStatus.sync": "同期",
   "OfflineStatus.tag": "タグ「{name}」",
   "OfflineStatus.tagGone": "このタグはもうこのグループにありません。",
@@ -1642,6 +1658,7 @@ export default {
     "other": "{count}分以上かかったか、コードの入力ミスが多すぎました。何も作成されていません。",
   },
   "SignUpCodeScreen.startAgain": "最初からやり直す",
+  "SignUpCodeScreen.label": "<label>{label}</label> のマークが付いたメールだけを使ってください。",
   "SignedInDevices.failed": "そのデバイスをログアウトできませんでした",
   "SignedInDevices.savedTitle": "保存されたデバイス一覧",
   "SignedInDevices.savedBody":

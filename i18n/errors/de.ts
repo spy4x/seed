@@ -128,6 +128,8 @@ export default {
     "Es ist keine Datei angekommen. Wähle eine aus und versuche es noch einmal.",
   "Reason.FILE_TOO_LARGE": "Diese Datei ist zu groß.",
   "Reason.FILE_TYPE": "Dieser Dateityp ist hier nicht erlaubt.",
+  "Reason.GIFTED_PLAN":
+    "Der Tarif dieser Gruppe ist ein Geschenk, also gibt es bis zu seinem Ende nichts zu bezahlen.",
   "Reason.GROUP_NOT_FOUND": "Diese Gruppe gibt es nicht, oder du bist nicht mehr dabei.",
   "Reason.GROUP_SUBSCRIBED": "Kündige das Abo der Gruppe, bevor du sie löschst.",
   "Reason.GUEST_NEEDS_SIGN_IN_METHOD": "Füge zuerst eine Anmeldemethode hinzu.",
@@ -196,6 +198,7 @@ export default {
   "Reason.REQUEST_ORIGIN_INVALID":
     "Wir konnten nicht prüfen, woher diese Anfrage kommt. Lade die Seite neu und versuche es noch einmal.",
   "Reason.ROLE_INSUFFICIENT": "Mit deiner Rolle in dieser Gruppe geht das nicht.",
+  "Reason.ROLE_TOO_HIGH": "Die Rolle eines Tokens darf nicht höher sein als deine eigene.",
   "Reason.SAME_GROUP": "Das ist schon in dieser Gruppe.",
   "Reason.SEARCH_RATE_LIMITED":
     "Zu viele Suchen. Warte eine Minute und versuche es dann noch einmal.",

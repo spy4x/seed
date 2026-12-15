@@ -124,7 +124,12 @@ Let's Encrypt checks each host over port 80, so the records must resolve before 
    deno task env:encrypt
    ```
 
-Mail, billing and the rest are optional. The deploy refuses a file that does not set `ENV=prod`,
+Set up mail ([Mail](settings.md#mail)) before anyone signs up. A password sign-up, a sign-in code,
+a password reset and an address change all wait for a code mailed to the address, so without mail
+only guest accounts, Google and GitHub sign-in once you set them up
+([Sign in with Google and GitHub](sign-in-providers.md)), and an operator made with
+`operator:create` ([Operator access](operator-access.md)) get in. Billing and the rest are
+optional. The deploy refuses a file that does not set `ENV=prod`,
 or that keeps a secret from the example, sets Grafana's built-in password (`GRAFANA_PASS=admin`) or
 leaves a secret empty, and names each. It also refuses `MPA_DOMAIN` without the `mpa` profile in
 `COMPOSE_PROFILES`, and the profile without `MPA_DOMAIN`.
@@ -160,6 +165,9 @@ provider buttons stay, and every way of signing up sends the invitation's token.
 then opens the app with the invitation's group selected.
 
 Any value other than `open` or `invite` stops the API at start-up with a message naming `SIGN_UP`.
+
+To confirm which mode a running server has, open the admin app's System page: its "API build"
+card shows "Sign-up" as "Open to anyone" or "By invitation only".
 
 ## The first deploy
 

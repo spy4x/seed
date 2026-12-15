@@ -343,6 +343,7 @@ export default {
   "GroupImport.tooLarge": "Le fichier dépasse {size} Mo.",
   "GroupImport.checking": "Vérification du fichier…",
   "GroupImport.contains": "Contenu : {contents}.",
+  "GroupImport.skipped": "Non importé, car désactivé dans cette application : {contents}.",
   "GroupImport.refused": "Ce fichier ne peut pas être importé. Rien n’a été enregistré.",
   "GroupImport.unchecked": "Impossible de vérifier le fichier.",
   "GroupImport.title": "Importer un groupe",
@@ -401,8 +402,7 @@ export default {
   "Import.readFailed": "Impossible de lire ce fichier",
   "Import.chooseAnother": "Choisir un autre fichier",
   "Import.needsInput": "Ce fichier a besoin de précisions de votre part",
-  "Import.needsInputCode":
-    "Le fichier ne peut pas être lu tant que vous n’avez pas répondu. Motif : {reason}",
+  "Import.needsInputNoForm": "Impossible de lire ce fichier ici. Choisissez un autre fichier.",
   "Import.readAgain": "Relire",
   "Import.readingAgain": "Nouvelle lecture…",
   "Import.match": "Associez les colonnes",
@@ -413,6 +413,7 @@ export default {
   },
   "Import.further": "Plus loin dans le fichier",
   "Import.line": "Ligne",
+  "Import.emptyCell": "Vide",
   "Import.problem": "Problème",
   "Import.more": {
     "one": "et {count} autre",
@@ -623,10 +624,13 @@ export default {
     "Vous avez déplacé {notes} de « <value>{from}</value> » vers « <value>{to}</value> ». Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
   "GroupMoveAll.doneWithTags":
     "Vous avez déplacé {notes} et {tags} de « <value>{from}</value> » vers « <value>{to}</value> ». Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
+  "GroupMoveAll.doneUnnamed":
+    "Vous avez déplacé {notes} de « <value>{from}</value> » vers l’autre groupe. Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "Vous avez déplacé {notes} et {tags} de « <value>{from}</value> » vers l’autre groupe. Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
   "GroupMoveAll.keep": "Garder le groupe",
   "GroupMoveAll.delete": "Supprimer « {name} »…",
   "GroupMoveAll.failed": "Impossible de déplacer les données",
-  "GroupMoveAll.otherGroup": "l’autre groupe",
   "GroupPicker.label": "Groupe : {name}",
   "GroupPicker.choose": "Choisir un groupe",
   "GroupPicker.tip": "{name} · {role}",
@@ -771,6 +775,8 @@ export default {
   "GroupBillingPanel.endingNoDate":
     "{plan} se termine à la fin de la période en cours. Le groupe passera ensuite au forfait Gratuit.",
   "GroupBillingPanel.renew": "Renouveler {plan}",
+  "GroupBillingPanel.gift": "Ce forfait vous est offert jusqu’au {date}.",
+  "GroupBillingPanel.giftNoEnd": "Ce forfait vous est offert, sans date de fin.",
   "GroupBillingPanel.planHeading": "Forfait <plan>{plan}</plan>",
   "GroupBillingPanel.confirming":
     "Stripe confirme votre forfait. Cette page se mettra à jour d’elle-même.",
@@ -867,10 +873,13 @@ export default {
     "Vous êtes maintenant propriétaire de « <group>{group}</group> ».",
   "NotificationsScreen.roleMember": "Vous êtes maintenant membre de « <group>{group}</group> ».",
   "NotificationsScreen.invited": "Vous êtes invité à rejoindre « <group>{group}</group> ».",
+  "NotificationsScreen.invitedUnnamed": "Vous êtes invité à rejoindre un groupe.",
   "NotificationsScreen.roleChanged": "Votre rôle dans « <group>{group}</group> » a changé.",
+  "NotificationsScreen.roleChangedUnnamed": "Votre rôle dans un groupe a changé.",
   "NotificationsScreen.removed": "Vous avez été retiré de « <group>{group}</group> ».",
+  "NotificationsScreen.removedUnnamed": "Vous avez été retiré d’un groupe.",
   "NotificationsScreen.owned": "Vous êtes maintenant propriétaire de « <group>{group}</group> ».",
-  "NotificationsScreen.someGroup": "un groupe",
+  "NotificationsScreen.ownedUnnamed": "Vous êtes maintenant propriétaire d’un groupe.",
   "NotificationsScreen.reminderFirstNote":
     "Gardez la note que vous venez d’écrire. Pour l’instant, elle n’existe que dans ce navigateur. Ajoutez une méthode de connexion pour l’ouvrir sur n’importe quel appareil.",
   "NotificationsScreen.reminderThirdVisit":
@@ -1485,6 +1494,13 @@ export default {
   },
   "OfflineStatus.mine": "Votre version",
   "OfflineStatus.noteGone": "La note ne fait plus partie de ce groupe.",
+  "OfflineStatus.otherGroup": {
+    "one": "{count} modification dans {group} attend votre choix.",
+    "many": "{count} modifications dans {group} attendent votre choix.",
+    "other": "{count} modifications dans {group} attendent votre choix.",
+  },
+  "OfflineStatus.review": "Examiner les modifications",
+  "OfflineStatus.reviewIn": "Examiner les modifications dans {group}",
   "OfflineStatus.sync": "Synchroniser",
   "OfflineStatus.tag": "Étiquette {name}",
   "OfflineStatus.tagGone": "L’étiquette ne fait plus partie de ce groupe.",
@@ -1907,6 +1923,7 @@ export default {
       "Elle a pris plus de {count} minutes, ou le code a été mal saisi trop de fois. Rien n’a été créé.",
   },
   "SignUpCodeScreen.startAgain": "Recommencer",
+  "SignUpCodeScreen.label": "Utilisez uniquement l’e-mail marqué <label>{label}</label>.",
   "SignedInDevices.failed": "Impossible de déconnecter cet appareil",
   "SignedInDevices.savedTitle": "Copie enregistrée de vos appareils",
   "SignedInDevices.savedBody":

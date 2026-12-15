@@ -515,6 +515,14 @@ describe("one person in the admin app", () => {
     expect(find("[role=tabpanel]").textContent).toContain("ada@example.com")
   })
 
+  it(`draws the header card's facts with FactList`, async () => {
+    await mount(<AdminUserScreen {...userProps([])} />)
+    const list = find(`[data-e2e=admin-user-card] [data-e2e=fact-list]`)
+    expect(list.tagName).toBe(`DL`)
+    const terms = [...list.querySelectorAll(`dt`)].map((term) => term.textContent?.trim())
+    expect(terms).toEqual([`Created`, `Last seen`, `Sessions`, `Groups`])
+  })
+
   it("says on the Overview whether the person has used their billing trial", async () => {
     await mount(<AdminUserScreen {...userProps([])} />)
     expect(find("[role=tabpanel]").textContent).toContain("Billing trialNot used")

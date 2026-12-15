@@ -226,7 +226,7 @@ describe(`action bodies`, () => {
 
 describe(`audit event numbers`, () => {
   it(`continue the account audit log from 25, then from 41 for gifts, one per action`, () => {
-    expect(BILLING_AUDIT_EVENT_TYPES).toEqual([25, 26, 27, 28, 29, 41, 42])
+    expect(BILLING_AUDIT_EVENT_TYPES).toEqual([25, 26, 27, 28, 29, 41, 42, 43])
   })
 })
 

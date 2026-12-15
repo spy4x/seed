@@ -122,6 +122,10 @@ services:
     depends_on:
       db:
         condition: service_healthy
+        # Recreating `db` can leave a running PgBouncer stuck on a cached failed DNS lookup
+        # (`server DNS lookup failed`), so Compose stops PgBouncer first and starts it again once
+        # `db` is healthy.
+        restart: true
     healthcheck:
       # PgBouncer answers once it listens; Postgres behind it is `db`'s own healthcheck.
       test: [ 'CMD', 'pg_isready', '-h', '127.0.0.1', '-p', '5432', '-d', '${DB_NAME}', '-U', '${DB_USER}' ]
@@ -928,7 +932,7 @@ services:
       - GUEST_MODE=${GUEST_MODE:-}
       - SIGN_UP=${SIGN_UP:-}
       # The SPA (docs/apps.md, "Without the SPA"): `false` closes sign-up and every other
-      # account route on every host but the admin host. On unless `false`.
+      # account route but sign-out on every host but the admin host. On unless `false`.
       - SPA=${SPA:-}
       # The notes example (docs/start-a-product.md): `false` turns its API off. On unless `false`.
       - NOTES=${NOTES:-}
@@ -1001,6 +1005,8 @@ services:
       - CATALOG_ITEM_PATH=${CATALOG_ITEM_PATH:-}
       - UMAMI_API_URL=${UMAMI_API_URL:-}
       - UMAMI_API_TOKEN=${UMAMI_API_TOKEN:-}
+      # The Umami address visitors are sent to; unset → UMAMI_API_URL.
+      - UMAMI_PUBLIC_URL=${UMAMI_PUBLIC_URL:-}
       # The website's id in Umami: with the two above, the admin app's Stats page (docs/analytics.md).
       - MPA_UMAMI_WEBSITE_ID=${MPA_UMAMI_WEBSITE_ID:-}
       # When the LinkedIn sign-in runs out (docs/blog.md): the admin warns 14 days before. Only the
@@ -1287,7 +1293,7 @@ services:
       - ADMIN_DOMAIN=${ADMIN_DOMAIN:-}
       # A demo on its own host (docs/demo.md): the try links go to its /try. Empty: the app's.
       - DEMO_ORIGIN=${DEMO_ORIGIN:-}
-      # The notes example (docs/start-a-product.md): `false` takes the token API's reference away.
+      # The notes example (docs/start-a-product.md): `false` takes the notes' token-API reference away.
       - NOTES=${NOTES:-}
       # Not `http://api`: on the shared `proxy` network that name is any project's API.
       - API_URL=http://${PROJECT}-api:${API_PORT:-8000}

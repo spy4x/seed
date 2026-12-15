@@ -129,8 +129,8 @@ describe("the site search index", () => {
     expect(best(`self-host`)).toBe(`/features#deploy-title`)
   })
 
-  it("answers a compared starter's name with its section of Compare", () => {
-    expect(best(`supastarter`)).toBe(`/compare#supastarter-title`)
+  it("answers a compared starter's name with its own page against Seed", () => {
+    expect(best(`supastarter`)).toBe(`/compare/supastarter`)
   })
 
   it("finds a section by its text, not only its heading", () => {

@@ -3,7 +3,8 @@
 The global agent instructions own Git Flow, review and cleanup; this file adds what is specific
 to this repo. Every doc is listed in [docs/README.md](docs/README.md).
 
-In Seed's own repository, also read `AGENTS.seed.md`. A product deletes that file and this line.
+In Seed's own repository, also read `AGENTS.seed.md`. A product deletes that file, this line and
+the line in `CLAUDE.md` that names it.
 
 ## Commands
 
@@ -16,6 +17,11 @@ deno task test libs/ui/notes.test.tsx # one test file, with its group's grants
 ```
 
 [docs/development.md](docs/development.md) lists every task.
+
+To try an unreleased `preact-components` change in Seed, link its checkout's root in `deno.jsonc`
+and run the task, such as `deno task mpa:build`:
+[Trying a library change before its release](docs/development.md#trying-a-library-change-before-its-release)
+gives the steps and what to undo before you commit.
 
 ## Three layers of UI
 
@@ -92,15 +98,18 @@ it. A part marked **open** is not met yet; its issue says what is missing.
 - **A failure says what to do.** An API error carries a code, one sentence and, over REST, the
   request id ([docs/api-errors.md](docs/api-errors.md)), and a log line carries the request id. A
   test that guards a repository rule follows the global `tests` skill, "Writing a check". **Open:**
-  logs ([#1300](https://github.com/spy4x/seed/issues/1300)), older guards
-  ([#1301](https://github.com/spy4x/seed/issues/1301)).
+  logs ([#1300](https://github.com/spy4x/seed/issues/1300)).
 - **An agent goes through a person's door.** An action an agent takes on the running product is an
   API call with a scoped token that runs the same permission checks and writes the same audit row
   as the admin app, naming the token. Never a database shortcut or a token above its creator's
-  role. **Open:** operator tokens and MCP ([#1299](https://github.com/spy4x/seed/issues/1299)).
+  role. A person's assistant reaches the notes the same way, over MCP with a personal token
+  ([docs/mcp.md](docs/mcp.md)). An operator makes an operator token for an agent
+  ([docs/operator-access.md](docs/operator-access.md#operator-tokens)). **Open:** the operator MCP
+  server that takes it ([#1557](https://github.com/spy4x/seed/issues/1557)).
 - **User text is data.** Text a person wrote reaches an agent marked as user content, and no
   secret (a password hash, a token, an env value) reaches it at all, so a note cannot steer an
-  agent. **Open:** the MCP server marks it ([#1299](https://github.com/spy4x/seed/issues/1299)).
+  agent. The personal-token MCP server marks note text so; **open:** the operator side
+  ([#1557](https://github.com/spy4x/seed/issues/1557)).
 - **Files small enough to read whole.** No change adds a TypeScript file over 800 lines outside an
   `i18n/` folder: `tests/file-size.test.ts` holds the count, and a change that splits a file
   lowers it.

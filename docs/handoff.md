@@ -97,7 +97,7 @@ ADR 002 is recent and reverses part of ADR 001. In short:
   are built (`apps/api/services/commandBus.ts` and `queryBus.ts`), and refuses a
   message whose session still owes a second factor. It denies by default: a
   message without an actor is refused unless it is listed as anonymous in
-  `session-gate.ts`. A new transport gets the check by dispatching
+  `apps/api/services/session-gate.ts`, the gate the buses use. A new transport gets the check by dispatching
   through the buses; it must not add its own. An `Actor` is a snapshot of the
   session: a long-lived transport such as the WebSocket must re-validate the
   session instead of trusting an actor it built at upgrade.
@@ -229,6 +229,18 @@ The stock Debian `postgres` image refuses those in `AT TIME ZONE`, because Debia
 `infra/postgres/Dockerfile`, which copies the names Debian lacks from the Alpine image of the same
 release, so no build needs a Debian mirror. CI and `e2e:local` run the Alpine image, which has the
 old names, so they never showed the failure.
+
+### 14. A rollback past the two-step image jobs strands `files.image-widths` originals (PR spy4x/seed#515)
+
+Since PR spy4x/seed#515, image processing runs in two jobs: `files.image-process` makes the
+narrowest width and queues `files.image-widths`, which makes the wider ones and deletes the
+original (which may carry location metadata). Older code registers no handler for
+`files.image-widths`, so any pending run left in `outbox_events` fails and its original stays in
+the file store. Before rolling back past #515, wait until
+`SELECT count(*) FROM outbox_events WHERE event_kind = 'files.image-widths' AND processed_at IS NULL;`
+is `0`, or rename those rows back to the single-step job with
+`UPDATE outbox_events SET event_kind = 'files.image-process' WHERE event_kind = 'files.image-widths' AND processed_at IS NULL;`
+so the older worker finishes them and deletes their originals. Going forward is safe.
 
 ## Running it
 

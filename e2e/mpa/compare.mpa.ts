@@ -130,3 +130,20 @@ for (const scheme of ["light", "dark"] as const) {
     }
   })
 }
+
+test.describe("a starter's own page", () => {
+  test.use({ javaScriptEnabled: true })
+
+  test("a visitor follows ShipFast's card from /compare to Seed vs ShipFast, which axe-core passes", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 900 })
+    await page.goto("/compare")
+    await page.locator("#shipfast").getByRole("link", { name: "Seed vs ShipFast" }).click()
+
+    await expect(page).toHaveURL(/\/compare\/shipfast$/)
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Seed vs ShipFast")
+    const table = page.getByRole("table")
+    await expect(table.locator("thead th[scope=col]")).toHaveCount(3)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+    expect(await axeViolations(page)).toEqual([])
+  })
+})

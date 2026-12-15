@@ -44,6 +44,8 @@ export default {
   },
   "EmailCodeMail.ignore":
     "Warst du das nicht? Dann ignoriere diese E-Mail einfach. Es ändert sich nichts.",
+  "EmailCodeMail.label":
+    "Dieser Code gehört zur Registrierung mit der Markierung {label}. Verwende ihn nur, wenn die Registrierungsseite dieselbe Markierung zeigt.",
   "InvitationMail.subject": "Du bist zu „{group}“ eingeladen",
   "InvitationMail.invited":
     "<strong>{who}</strong> hat dich eingeladen, „{group}“ bei {host} als {role} beizutreten.",
@@ -122,6 +124,11 @@ export default {
     "Das Abo von „{group}“ für {plan} wurde gekündigt und endet am <strong>{date}</strong>. Danach wechselt die Gruppe in den kostenlosen Tarif.",
   "BillingNoticeMail.planNext":
     "Doch anders überlegt? Verlängere es bis dahin auf der Seite der Gruppe.",
+  "GiftEndingMail.subject": "Dein geschenkter Tarif {plan} endet am {date}",
+  "GiftEndingMail.what":
+    "Der Tarif {plan} von „{group}“ ist ein Geschenk und kostet nichts. Das Geschenk endet am <strong>{date}</strong>.",
+  "GiftEndingMail.next":
+    "Danach kehrt die Gruppe zu ihrem eigenen Tarif zurück: dem kostenlosen, es sei denn, du schließt auf der Seite der Gruppe ein Abo ab.",
   "SubscriberConfirmMail.subject": "Bestätige dein Abo des Newsletters von {host}",
   "SubscriberConfirmMail.asked":
     "Jemand hat diese E-Mail-Adresse für Neuigkeiten von {host} angemeldet.",

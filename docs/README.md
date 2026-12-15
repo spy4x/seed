@@ -23,10 +23,11 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [Give operators access](operator-access.md): the first administrator, roles, and opening
   Grafana.
 - [Run several projects on one server](several-projects.md): products that share one server and
-  one Traefik.
+  one Traefik, which services they share and which each keeps.
 - [Publish a release](releases.md): a version tag publishes the images to Docker Hub.
-- [Backups](backups.md): turn on the daily backup, and rehearse it.
-- [Restore from a backup](restore.md): bring back the database, the files and the push keys.
+- [Backups](backups.md): turn on the daily backup, and fix it when it is unhealthy.
+- [Restore from a backup](restore.md): bring back the database, the files and the push keys, and
+  rehearse it.
 - [Sign in with Google and GitHub](sign-in-providers.md): registering the providers and what a
   person gets.
 - [Guest accounts](guests.md): "Try it now" without signing up, keeping the account, the limits
@@ -104,6 +105,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [Writing the docs](writing-docs.md): how a guide here is written and published.
 - [API errors](api-errors.md): the one error body every API answer that is not a success has.
 - [API reference](token-api.md): personal API tokens and the notes API they reach.
+- [Connect an AI assistant](mcp.md): the MCP endpoint, its notes tools, and Claude Desktop, Claude
+  Code or another MCP client set up with a personal token.
 - [Security headers](security-headers.md)
 - [Woodpecker CI setup](woodpecker-ci-setup.md)
 - [Handoff](handoff.md): the map of the repository, decisions made, traps.

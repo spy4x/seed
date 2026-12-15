@@ -1,0 +1,143 @@
+import { type } from "arktype"
+import { BillingPeriod } from "@spy4x/billing"
+import type { Command, Query } from "@spy4x/platform/cqrs"
+import type { Actor } from "@domain/identity"
+import type { GroupRole } from "@domain/groups"
+import type { GroupBilling, PersonTrial } from "./group-billing.ts"
+import type { StoredGift, StoredSubscription } from "./subscription.ts"
+
+/**
+ * Billing request schemas, CQRS commands and queries, and repository ports.
+ *
+ * @module
+ */
+
+// #region Request schemas
+/**
+ * `POST /api/groups/:groupId/billing/checkout`, from the Billing tab: the plan chosen, and how
+ * often to bill it ({@link BillingPeriod}, monthly when left out).
+ */
+export const billingCheckoutRequestSchema = type({
+  planId: "0 < string <= 64",
+  "period?": type.enumerated(BillingPeriod.Monthly, BillingPeriod.Yearly),
+  "+": "reject",
+})
+export type BillingCheckoutRequest = typeof billingCheckoutRequestSchema.infer
+// #endregion Request schemas
+
+// #region Commands and queries
+export interface BillingCheckoutPayload {
+  actor: Actor
+  groupId: string
+  planId: string
+  /** How often to bill the plan; the checkout refuses a period the plan is not sold for. */
+  period: BillingPeriod
+  idempotencyKey?: string
+}
+
+/** Where to send the person: the provider's hosted page. */
+export interface BillingRedirect {
+  url: string
+}
+
+export class BillingCheckoutCommand implements Command<BillingCheckoutPayload, BillingRedirect> {
+  __resultType?: BillingRedirect
+  constructor(public data: BillingCheckoutPayload) {}
+}
+
+export interface BillingPortalPayload {
+  actor: Actor
+  groupId: string
+  idempotencyKey?: string
+}
+
+export class BillingPortalCommand implements Command<BillingPortalPayload, BillingRedirect> {
+  __resultType?: BillingRedirect
+  constructor(public data: BillingPortalPayload) {}
+}
+
+export interface BillingGetPayload {
+  actor: Actor
+  groupId: string
+}
+
+export class BillingGetQuery implements Query<BillingGetPayload, { billing: GroupBilling }> {
+  __resultType?: { billing: GroupBilling }
+  constructor(public data: BillingGetPayload) {}
+}
+
+export interface BillingTrialPayload {
+  actor: Actor
+}
+
+/** Whether the actor's trial is still to be used; see {@link PersonTrial}. */
+export class BillingTrialQuery implements Query<BillingTrialPayload, { trial: PersonTrial }> {
+  __resultType?: { trial: PersonTrial }
+  constructor(public data: BillingTrialPayload) {}
+}
+// #endregion Commands and queries
+
+// #region Ports
+/** What applying one webhook event did. */
+export type BillingApplyOutcome =
+  /** The event was stored and the group's subscription changed. */
+  | "applied"
+  /** This event id was stored before: nothing changed. */
+  | "duplicate"
+  /** Stored, but older than what the group's subscription already says: nothing changed. */
+  | "stale"
+  /** Stored, but it names no group of this app, or is not about a subscription. */
+  | "ignored"
+  /**
+   * A trialing, active or past-due subscription on a price no plan maps to. Its status applies like
+   * any other, but the subscription the group holds keeps its plan and any other one gets none, so
+   * a group without a live subscription stores it on the free plan and a second checkout is
+   * refused. The event id is not stored, so a resend applies once the operator adds the price; the
+   * webhook logs it. A canceled, incomplete or paused event on such a price is `applied` instead
+   * (`docs/billing.md`).
+   */
+  | "unknown_price"
+
+/**
+ * Where billing is kept. `applyEvent` stores the provider's event id and applies the event in one
+ * transaction, so a second delivery of the same event changes nothing.
+ */
+export interface BillingRepository {
+  get(groupId: string): Promise<StoredSubscription | null>
+  /**
+   * The actor's role in the group, read the way a group write reads it (`lockActorRole`): a removal
+   * or a role change committed first is seen, and `null` answers a stranger or a deleted group.
+   */
+  lockedRoleOf(groupId: string, userId: number): Promise<GroupRole | null>
+  /**
+   * The provider customer of the group's current owner, or `null` before its first checkout and
+   * after a transfer of ownership, until the new owner checks out with a customer of their own.
+   */
+  customerOf(groupId: string): Promise<string | null>
+  /**
+   * Whether the group's provider customer belongs to an owner who has since transferred the group.
+   * Nobody can open its portal through the app, and the new owner checks out with a new customer.
+   */
+  handedOver(groupId: string): Promise<boolean>
+  /** The group's members, the owner included: the count `maxMembers` caps and seats bill. */
+  membersOf(groupId: string): Promise<number>
+  /**
+   * Gives the person's one trial to the group, in one conditional write: `true` when the trial is
+   * unused or already went to this group, `false` when another group has it. Two checkouts of two
+   * groups at once never both get it.
+   */
+  claimTrial(userId: number, groupId: string): Promise<boolean>
+  /** The group the person's trial went to, or `null` while it is unused. */
+  trialGroupOf(userId: number): Promise<string | null>
+  /**
+   * The group's gift that is not ended (`ended_at` unset), or `null`. One past its end date is
+   * returned too; {@link giftIsActive} decides whether it still gives its plan.
+   */
+  giftOf(groupId: string): Promise<StoredGift | null>
+}
+
+/** The actor's role in a group, or `null` when they are not an active member of an active group. */
+export interface GroupRoleLookup {
+  roleOf(groupId: string, userId: number): Promise<GroupRole | null>
+}
+// #endregion Ports

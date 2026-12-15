@@ -367,6 +367,7 @@ export default {
   "GroupImport.tooLarge": "حجم الملف أكبر من {size} ميغابايت.",
   "GroupImport.checking": "جارٍ فحص الملف…",
   "GroupImport.contains": "يحتوي على: {contents}.",
+  "GroupImport.skipped": "لن يُستورد ما يلي لأنه مُعطَّل في هذا التطبيق: {contents}.",
   "GroupImport.refused": "لا يمكن استيراد هذا الملف. لم يُحفظ شيء.",
   "GroupImport.unchecked": "تعذّر علينا فحص الملف.",
   "GroupImport.title": "استيراد مجموعة",
@@ -432,7 +433,7 @@ export default {
   "Import.readFailed": "تعذّرت قراءة هذا الملف",
   "Import.chooseAnother": "اختيار ملف آخر",
   "Import.needsInput": "يحتاج هذا الملف إلى المزيد منك",
-  "Import.needsInputCode": "لا يمكن قراءة الملف حتى تجيب. السبب: {reason}",
+  "Import.needsInputNoForm": "لا يمكن قراءة هذا الملف هنا. اختر ملفًا آخر.",
   "Import.readAgain": "إعادة القراءة",
   "Import.readingAgain": "جارٍ إعادة القراءة…",
   "Import.match": "طابِق الأعمدة",
@@ -446,6 +447,7 @@ export default {
   },
   "Import.further": "في أسفل الملف",
   "Import.line": "السطر",
+  "Import.emptyCell": "فارغ",
   "Import.problem": "المشكلة",
   "Import.more": {
     "zero": "ولا شيء آخر",
@@ -706,10 +708,13 @@ export default {
     "نقلنا {notes} من «<value>{from}</value>» إلى «<value>{to}</value>». الملاحظات المحذوفة تبقى في هذه المجموعة، وتُحذف معها إن حذفتها.",
   "GroupMoveAll.doneWithTags":
     "نقلنا {notes} و{tags} من «<value>{from}</value>» إلى «<value>{to}</value>». الملاحظات المحذوفة تبقى في هذه المجموعة، وتُحذف معها إن حذفتها.",
+  "GroupMoveAll.doneUnnamed":
+    "نقلنا {notes} من «<value>{from}</value>» إلى المجموعة الأخرى. الملاحظات المحذوفة تبقى في هذه المجموعة، وتُحذف معها إن حذفتها.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "نقلنا {notes} و{tags} من «<value>{from}</value>» إلى المجموعة الأخرى. الملاحظات المحذوفة تبقى في هذه المجموعة، وتُحذف معها إن حذفتها.",
   "GroupMoveAll.keep": "الإبقاء على المجموعة",
   "GroupMoveAll.delete": "حذف «{name}»…",
   "GroupMoveAll.failed": "تعذّر نقل البيانات",
-  "GroupMoveAll.otherGroup": "المجموعة الأخرى",
   "GroupPicker.label": "المجموعة: {name}",
   "GroupPicker.choose": "اختر مجموعة",
   "GroupPicker.tip": "{name} · {role}",
@@ -868,6 +873,8 @@ export default {
   "GroupBillingPanel.endingNoDate":
     "تنتهي خطة {plan} مع نهاية هذه الفترة، ثم تنتقل المجموعة إلى الخطة المجانية.",
   "GroupBillingPanel.renew": "تجديد خطة {plan}",
+  "GroupBillingPanel.gift": "هذه الخطة هدية حتى {date}.",
+  "GroupBillingPanel.giftNoEnd": "هذه الخطة هدية بلا تاريخ انتهاء.",
   "GroupBillingPanel.planHeading": "خطة <plan>{plan}</plan>",
   "GroupBillingPanel.confirming": "تؤكد Stripe خطتك الآن. ستتحدّث هذه الصفحة تلقائيًا.",
   "GroupBillingPanel.paymentMethod": "طريقة الدفع",
@@ -969,10 +976,13 @@ export default {
   "NotificationsScreen.roleOwner": "أصبحت مالك «<group>{group}</group>».",
   "NotificationsScreen.roleMember": "أصبحت عضوًا في «<group>{group}</group>».",
   "NotificationsScreen.invited": "دُعيت للانضمام إلى «<group>{group}</group>».",
+  "NotificationsScreen.invitedUnnamed": "دُعيت للانضمام إلى مجموعة.",
   "NotificationsScreen.roleChanged": "تغيّر دورك في «<group>{group}</group>».",
+  "NotificationsScreen.roleChangedUnnamed": "تغيّر دورك في إحدى المجموعات.",
   "NotificationsScreen.removed": "أُزلت من «<group>{group}</group>».",
+  "NotificationsScreen.removedUnnamed": "أُزلت من إحدى المجموعات.",
   "NotificationsScreen.owned": "أصبحت مالك «<group>{group}</group>».",
-  "NotificationsScreen.someGroup": "مجموعة",
+  "NotificationsScreen.ownedUnnamed": "أصبحت مالك إحدى المجموعات.",
   "NotificationsScreen.reminderFirstNote":
     "احتفظ بالملاحظة التي كتبتها للتو. فهي حاليًا محفوظة في هذا المتصفح فقط. أضف طريقة تسجيل دخول لتفتحها من أي جهاز.",
   "NotificationsScreen.reminderThirdVisit":
@@ -1603,6 +1613,16 @@ export default {
   },
   "OfflineStatus.mine": "نسختك",
   "OfflineStatus.noteGone": "لم تعد الملاحظة في هذه المجموعة.",
+  "OfflineStatus.otherGroup": {
+    "zero": "لا تغييرات في {group} تحتاج إلى اختيارك.",
+    "one": "تغيير واحد في {group} يحتاج إلى اختيارك.",
+    "two": "تغييران في {group} يحتاجان إلى اختيارك.",
+    "few": "{count} تغييرات في {group} تحتاج إلى اختيارك.",
+    "many": "{count} تغييرًا في {group} يحتاج إلى اختيارك.",
+    "other": "{count} تغيير في {group} يحتاج إلى اختيارك.",
+  },
+  "OfflineStatus.review": "مراجعة التغييرات",
+  "OfflineStatus.reviewIn": "مراجعة التغييرات في {group}",
   "OfflineStatus.sync": "مزامنة",
   "OfflineStatus.tag": "الوسم {name}",
   "OfflineStatus.tagGone": "لم يعد الوسم في هذه المجموعة.",
@@ -1916,7 +1936,7 @@ export default {
     "سنرسل رمزًا إلى <email>{email}</email>. اكتبه في الخطوة التالية لتأكيد هويتك.",
   "CodeStep.sent": "أرسلنا رمزًا إلى <email>{email}</email>.",
   "CodeStep.invalid":
-    "يتكوّن الرمز من 8 خانات: حروف لاتينية أو أرقام أو - أو _. تحقّق منه وحاول مرة أخرى.",
+    "يتكوّن الرمز من 8 خانات: حروف لاتينية أو أرقام أو «-» أو «_». تحقّق منه وحاول مرة أخرى.",
   "SignInCodeScreen.guest":
     "أنت تستخدم التطبيق كضيف. عند تسجيل الدخول نحفظ ما أنشأته هنا في حساب بهذا البريد. وإن كان لهذا البريد حساب بالفعل، فسنسألك أولًا.",
   "CodeStep.deadTitle": "هذا الرمز لم يعد صالحًا",
@@ -2000,6 +2020,7 @@ export default {
     "other": "استغرق الأمر أكثر من {count} دقيقة، أو أُدخل الرمز خطأً مرات كثيرة جدًا. لم يُنشأ شيء.",
   },
   "SignUpCodeScreen.startAgain": "البدء من جديد",
+  "SignUpCodeScreen.label": "لا تستخدم إلا الرسالة التي تحمل العلامة <label>{label}</label>.",
   "SignedInDevices.failed": "تعذّر تسجيل خروج ذلك الجهاز",
   "SignedInDevices.savedTitle": "نسخة محفوظة من أجهزتك",
   "SignedInDevices.savedBody":
