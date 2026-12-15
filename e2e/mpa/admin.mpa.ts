@@ -122,7 +122,7 @@ test.describe(`without JavaScript`, () => {
     )
     const xml = await (await request.get(`/video-sitemap.xml`)).text()
     expect(xml).toContain(`xmlns:video="http://www.google.com/schemas/sitemap-video/1.1"`)
-    const entry = xml.match(new RegExp(`<url><loc>${origin}/admin</loc>.*?</url>`))?.[0]
+    const entry = xml.match(new RegExp(`<loc>${origin}/admin</loc>[\\s\\S]*?</url>`))?.[0]
     expect(entry).toBeDefined()
     expect(entry).toContain(
       `<video:thumbnail_loc>${origin}/video/admin-panel-poster-1920.webp</video:thumbnail_loc>`,
