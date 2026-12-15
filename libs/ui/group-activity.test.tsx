@@ -84,7 +84,9 @@ describe("group activity panel", () => {
       ],
     })
     const text = page.replaceAll(/<\/?bdi[^>]*>/g, "")
-    expect(text).toContain("Ada changed the time zone from UTC · GMT+0 to Berlin, Europe · GMT+1")
+    expect(text).toContain(
+      "Ada changed the time zone from UTC\u00a0· GMT+0 to Berlin, Europe\u00a0· GMT+1",
+    )
   })
 
   it("links a note that is still in the group and leaves a gone one as text", () => {
