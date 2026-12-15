@@ -58,6 +58,7 @@ export default {
   "ErrorPage.report":
     "Se um link deste site trouxe você até aqui, <issues>me avise no GitHub</issues>.",
   "ErrorPage.retry": "Tentar de novo",
+  "ErrorPage.suggestions": "Talvez você estivesse procurando",
   "SubscribeFailure.subscribe": "Não conseguimos enviar o link",
   "SubscribeFailure.confirm":
     "Não conseguimos confirmar sua inscrição. Tente de novo daqui a pouco.",
@@ -729,7 +730,7 @@ export default {
     "Não. O Seed foi feito sobre o Postgres: as migrações, as consultas e os testes de integração contam com ele.",
   "FeaturesFaq.nativeQuestion": "O Seed pode virar um app para celular ou desktop?",
   "FeaturesFaq.nativeAnswer":
-    "Ainda não como app de loja. Hoje, o app web se instala pelo navegador em celulares e computadores e abre sem internet; apps para Android e desktop estão nos planos.",
+    "Sim, no celular. O Seed vem com apps para Android e iOS que abrem o seu app web hospedado: você os compila a partir do repositório e os publica no Google Play e na App Store com o seu próprio nome. O app web também se instala pelo navegador em celulares e computadores e abre sem internet. Um app para desktop está nos planos.",
   "FeatureWebsite.fact9":
     "Todas as páginas em nove idiomas, cada uma com endereço próprio e links hreflang; as páginas legais ficam em inglês",
   "FeatureTeams.alt":
@@ -883,7 +884,7 @@ export default {
   "AdminVideo.label": "O painel de administração do Seed, um vídeo de {seconds} segundos {sound}",
   "AdminVideo.stillAlt":
     "Assista ao vídeo do painel de administração: a página Usuários, com pessoas inventadas, sua função, status e quando foram vistas pela última vez.",
-  "Compare.title": "Seed vs ShipFast, Supastarter, Makerkit e Open SaaS",
+  "Compare.title": "Comparativo de boilerplates SaaS: Seed e outros 5 starters",
   "Compare.description":
     "Uma comparação honesta e datada de starter kits e boilerplates de SaaS: preço, licença, hospedagem, 2FA, grupos, cobrança por membro, admin, offline. Com fontes.",
   "CompareRow.free": "Uso gratuito",
@@ -973,7 +974,9 @@ export default {
   "CompareFaq.paidAnswer":
     "Não. Eu não comprei, então as linhas deles dizem o que as próprias páginas publicam, não o que eu rodei. Um recurso que eles têm mas não listam aparece como “Não”.",
   "Compare.crumb": "Comparar",
-  "Compare.heroTitle": "Como o Seed se compara a outros starter kits de SaaS",
+  "Compare.heroTitle": "Comparativo de boilerplates SaaS: o Seed e outros cinco starter kits",
+  "Compare.postsTitle": "Alternativas a cada starter kit, em detalhe",
+  "Compare.postLink": "Alternativas ao {product}",
   "Compare.heroLead":
     "O Seed é um starter kit de SaaS gratuito, com licença MIT, para produtos usados por grupos de pessoas, e roda num servidor que você aluga. Aqui ele aparece lado a lado com outros cinco starter kits e boilerplates de SaaS.",
   "Compare.checked": "Verificado",
@@ -1041,7 +1044,7 @@ export default {
   "Blog.published": "Publicado em <time>{date}</time>",
   "Blog.updated": "· Atualizado em <time>{date}</time>",
   "Blog.alsoIn": "Também disponível em: <links></links>",
-  "Blog.relatedFeature": "Recurso do Seed: {name} →",
+  "Blog.relatedFeature": "Recurso do {site}: {name} →",
   "Blog.minutes": {
     "one": "· {count} min de leitura",
     "many": "· {count} min de leitura",
@@ -1295,9 +1298,9 @@ export default {
     "Sim. Um backup diário criptografado do banco de dados com restic, opcional, com instruções escritas de restauração.",
   "SiteFooter.checklist": "Checklist de lançamento",
   "LaunchChecklist.seoTitle": {
-    "one": "Checklist de lançamento de SaaS: {count} item antes de ir ao ar",
-    "many": "Checklist de lançamento de SaaS: {count} itens antes de ir ao ar",
-    "other": "Checklist de lançamento de SaaS: {count} itens antes de ir ao ar",
+    "one": "Checklist de lançamento de SaaS: {count} item a revisar",
+    "many": "Checklist de lançamento de SaaS: {count} itens a revisar",
+    "other": "Checklist de lançamento de SaaS: {count} itens a revisar",
   },
   "LaunchChecklist.description": {
     "one":

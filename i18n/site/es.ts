@@ -57,6 +57,7 @@ export default {
   "ErrorPage.report":
     "Si llegaste aquí desde un enlace de este sitio, <issues>avísame en GitHub</issues>.",
   "ErrorPage.retry": "Reintentar",
+  "ErrorPage.suggestions": "Quizás buscabas",
   "SubscribeFailure.subscribe": "No pudimos enviar el enlace",
   "SubscribeFailure.confirm":
     "No pudimos confirmar tu suscripción. Vuelve a intentarlo en un minuto.",
@@ -732,7 +733,7 @@ export default {
     "No. Seed está construido sobre Postgres: sus migraciones, consultas y pruebas de integración cuentan con él.",
   "FeaturesFaq.nativeQuestion": "¿Seed puede publicarse como app móvil o de escritorio?",
   "FeaturesFaq.nativeAnswer":
-    "Todavía no como app de tienda. Hoy la aplicación web se instala desde el navegador en teléfonos y equipos de escritorio y abre sin red; las apps de Android y de escritorio están previstas.",
+    "Sí, en el móvil. Seed incluye apps de Android e iOS que abren tu aplicación web alojada: las compilas desde el repositorio y las publicas en Google Play y en la App Store con tu propio nombre. Además, la aplicación web se instala desde el navegador en teléfonos y equipos de escritorio y abre sin red. Una app de escritorio está prevista.",
   "FeatureWebsite.fact9":
     "Cada página en nueve idiomas, cada una en su propia dirección con enlaces hreflang; las páginas legales siguen en inglés",
   "FeatureTeams.alt":
@@ -887,7 +888,7 @@ export default {
   "AdminVideo.label": "El panel de administración de Seed, un video de {seconds} segundos {sound}",
   "AdminVideo.stillAlt":
     "Mira el video del panel de administración: la página de usuarios, con personas inventadas, su rol, su estado y cuándo se las vio por última vez.",
-  "Compare.title": "Seed frente a ShipFast, Supastarter, Makerkit y Open SaaS",
+  "Compare.title": "Comparativa de boilerplates SaaS: Seed y otros 5 starters",
   "Compare.description":
     "Una comparativa honesta y fechada de starters y boilerplates SaaS: precio, licencia, alojamiento, 2FA, grupos, facturación por miembro, administración, modo sin conexión. Con fuentes enlazadas.",
   "CompareRow.free": "Uso gratuito",
@@ -976,7 +977,9 @@ export default {
   "CompareFaq.paidAnswer":
     "No. No los compré, así que sus filas dicen lo que publican sus propias páginas, no lo que yo ejecuté. Una función que tienen pero no mencionan aparece como «No».",
   "Compare.crumb": "Comparar",
-  "Compare.heroTitle": "Cómo se compara Seed con otros starters SaaS",
+  "Compare.heroTitle": "Comparativa de boilerplates SaaS: Seed y otros cinco starters",
+  "Compare.postsTitle": "Alternativas a cada starter, en detalle",
+  "Compare.postLink": "Alternativas a {product}",
   "Compare.heroLead":
     "Seed es un starter SaaS gratuito con licencia MIT para productos que usan grupos de personas, y funciona en un servidor que alquilas. Aquí lo tienes junto a otros cinco starters y boilerplates SaaS.",
   "Compare.checked": "Revisado",
@@ -1043,7 +1046,7 @@ export default {
   "Blog.published": "Publicado el <time>{date}</time>",
   "Blog.updated": "· Actualizado el <time>{date}</time>",
   "Blog.alsoIn": "También disponible en: <links></links>",
-  "Blog.relatedFeature": "Función de Seed: {name} →",
+  "Blog.relatedFeature": "Función de {site}: {name} →",
   "Blog.minutes": {
     "one": "· {count} min de lectura",
     "many": "· {count} min de lectura",
@@ -1301,9 +1304,9 @@ export default {
     "Sí. Una copia de seguridad diaria y cifrada de la base de datos con restic, opcional, y un procedimiento de restauración por escrito.",
   "SiteFooter.checklist": "Checklist de lanzamiento",
   "LaunchChecklist.seoTitle": {
-    "one": "Checklist para lanzar tu SaaS: {count} revisión antes de salir",
-    "many": "Checklist para lanzar tu SaaS: {count} revisiones antes de salir",
-    "other": "Checklist para lanzar tu SaaS: {count} revisiones antes de salir",
+    "one": "Checklist para lanzar tu SaaS: {count} punto a revisar",
+    "many": "Checklist para lanzar tu SaaS: {count} puntos a revisar",
+    "other": "Checklist para lanzar tu SaaS: {count} puntos a revisar",
   },
   "LaunchChecklist.description": {
     "one":

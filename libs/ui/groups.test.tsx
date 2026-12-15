@@ -692,7 +692,7 @@ describe("GroupEditorScreen header", () => {
       // The name keeps its own direction in a right-to-left sentence, and the button's name stays
       // plain: a `<bdi>`, not invisible marks.
       const deleteButton = find("[data-e2e=group-move-all-delete]")
-      expect(deleteButton.innerHTML).toContain(`<bdi>Team</bdi>`)
+      expect(deleteButton.innerHTML).toContain(`<bdi translate="no">Team</bdi>`)
       expect(deleteButton.textContent).toBe(`Delete "Team"…`)
 
       await click("[data-e2e=group-move-all-delete]")
@@ -1722,12 +1722,12 @@ describe("SeatPriceConfirm", () => {
   it("says what one more member adds a month, or a year for a group billed yearly", async () => {
     await mount(<SeatPriceConfirm seatPrice={seatPrice} checked={false} />)
     expect(find("[data-e2e=seat-price]").textContent).toContain(
-      "Each new member adds €9.00 a month, so one more member takes the group from €18.00 to €27.00.",
+      "Each new member adds €9 a month, so one more member takes the group from €18 to €27.",
     )
     const yearly = { ...seatPrice, amount: 4000, period: BillingPeriod.Yearly }
     await rerender(<SeatPriceConfirm seatPrice={yearly} checked={false} />)
     expect(find("[data-e2e=seat-price]").textContent).toContain(
-      "Each new member adds €40.00 a year, so one more member takes the group from €80.00 to €120.00.",
+      "Each new member adds €40 a year, so one more member takes the group from €80 to €120.",
     )
   })
 
@@ -2009,7 +2009,7 @@ describe("GroupEditorScreen form", () => {
     expect(fieldset.querySelectorAll("input[type=radio][name=color]")).toHaveLength(18)
     const names = texts("[data-e2e=group-color] label")
     expect(names[0]).toBe("No colour")
-    expect(names.slice(1, 3)).toEqual(["Gray", "Red"])
+    expect(names.slice(1, 3)).toEqual(["Grey", "Red"])
     expect(names.at(-1)).toBe("Pick a custom colour")
   })
 
@@ -2338,7 +2338,7 @@ describe("group editor, as the server draws it", () => {
     // No colour, the 16 presets and Custom.
     expect(radios.length).toBe(18)
     for (const radio of radios) expect(radio).toContain(`name="color"`)
-    for (const name of ["No colour", "Gray", "Yellow", "Pink", "Pick a custom colour"]) {
+    for (const name of ["No colour", "Grey", "Yellow", "Pink", "Pick a custom colour"]) {
       expect(form).toMatch(new RegExp(`>${name}</`))
     }
   })
@@ -2754,5 +2754,16 @@ describe("the group screens in the en-XA pseudo-language", () => {
         `GroupActivity.openNote`,
       ],
     )
+  })
+})
+
+describe("GroupMoveAllForm with no group to move to", () => {
+  it("moves nothing when submitted", async () => {
+    const move = spy<[string]>()
+    await mount(<GroupMoveAllForm groupName="Team" targets={[]} onMove={move.fn} />)
+
+    await submit("[data-e2e=group-move-all-to]")
+
+    expect(move.calls).toEqual([])
   })
 })

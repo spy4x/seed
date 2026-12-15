@@ -56,6 +56,7 @@ export default {
   "ErrorPage.hire": "دعني أبني منتجك",
   "ErrorPage.report": "إذا أوصلك إلى هنا رابطٌ في هذا الموقع، <issues>فأخبرني على GitHub</issues>.",
   "ErrorPage.retry": "إعادة المحاولة",
+  "ErrorPage.suggestions": "ربما كنت تبحث عن",
   "SubscribeFailure.subscribe": "تعذّر إرسال الرابط",
   "SubscribeFailure.confirm": "تعذّر تأكيد اشتراكك. حاول مرة أخرى بعد دقيقة.",
   "SubscribeFailure.unsubscribe": "تعذّر إلغاء اشتراكك. حاول مرة أخرى بعد دقيقة.",
@@ -703,7 +704,7 @@ export default {
     "لا. Seed مبني على Postgres: ترحيلاته واستعلاماته واختبارات التكامل فيه تفترض وجوده.",
   "FeaturesFaq.nativeQuestion": "هل يمكن إصدار Seed كتطبيق للهاتف أو لسطح المكتب؟",
   "FeaturesFaq.nativeAnswer":
-    "ليس كتطبيق في المتاجر بعد. اليوم يُثبَّت تطبيق الويب من المتصفح على الهواتف وأجهزة سطح المكتب ويفتح دون شبكة، وتطبيقات Android وسطح المكتب مخطط لها.",
+    "نعم، على الهواتف. يأتي Seed مع تطبيقَي Android وiOS يفتحان تطبيق الويب المستضاف لديك: تبنيهما من المستودع وتنشرهما على Google Play وApp Store باسمك. ويُثبَّت تطبيق الويب أيضًا من المتصفح على الهواتف وأجهزة سطح المكتب ويفتح دون شبكة. تطبيق سطح المكتب مخطط له.",
   "FeatureWebsite.fact9":
     "كل صفحة بتسع لغات، ولكل منها عنوان خاص مع روابط hreflang، أما الصفحات القانونية فتبقى بالإنجليزية",
   "FeatureTeams.alt": "سجل نشاط مجموعة: من أضاف أي ملاحظة أو وسم ومتى، مع رابط لفتح كل ملاحظة.",
@@ -853,7 +854,7 @@ export default {
   "AdminVideo.label": "لوحة إدارة Seed، فيديو مدته {seconds} ثانية {sound}",
   "AdminVideo.stillAlt":
     "شاهد فيديو لوحة الإدارة: صفحة المستخدمين، تعرض أشخاصًا مختلقين مع دور كل منهم وحالته وآخر ظهور له.",
-  "Compare.title": "Seed مقابل ShipFast وSupastarter وMakerkit وOpen SaaS",
+  "Compare.title": "مقارنة قوالب SaaS الجاهزة: Seed وخمسة قوالب أخرى",
   "Compare.description":
     "مقارنة صريحة ومؤرخة بين قوالب SaaS الجاهزة: السعر، والترخيص، والاستضافة، والتحقق بخطوتين، والمجموعات، والفوترة لكل عضو، ولوحة الإدارة، والعمل دون اتصال. مع روابط المصادر.",
   "CompareRow.free": "مجاني الاستخدام",
@@ -942,7 +943,9 @@ export default {
   "CompareFaq.paidAnswer":
     "لا. لم أشترِها، لذا تذكر صفوفها ما تنشره صفحاتها، لا ما شغّلته أنا. والميزة الموجودة فيها لكنها غير مذكورة تظهر بـ«لا».",
   "Compare.crumb": "المقارنة",
-  "Compare.heroTitle": "كيف يُقارن Seed بقوالب SaaS الأخرى",
+  "Compare.heroTitle": "مقارنة قوالب SaaS الجاهزة: Seed وخمسة قوالب أخرى",
+  "Compare.postsTitle": "بدائل كل قالب بالتفصيل",
+  "Compare.postLink": "بدائل {product}",
   "Compare.heroLead":
     "Seed قالب SaaS جاهز ومجاني بترخيص MIT، للمنتجات التي تستخدمها مجموعات من الناس، ويعمل على خادم واحد تستأجره. وهنا تجده جنبًا إلى جنب مع خمسة قوالب SaaS جاهزة أخرى.",
   "Compare.checked": "تاريخ التحقق",
@@ -1006,7 +1009,7 @@ export default {
   "Blog.published": "نُشر في <time>{date}</time>",
   "Blog.updated": "· حُدّث في <time>{date}</time>",
   "Blog.alsoIn": "متوفرة أيضًا باللغات: <links></links>",
-  "Blog.relatedFeature": "ميزة في Seed: {name} ←",
+  "Blog.relatedFeature": "ميزة في {site}: {name} ←",
   "Blog.minutes": {
     "zero": "· قراءة في أقل من دقيقة",
     "one": "· قراءة في دقيقة واحدة",

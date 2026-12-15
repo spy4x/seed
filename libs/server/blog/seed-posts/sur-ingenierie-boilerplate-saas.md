@@ -11,7 +11,7 @@ tldr:
   - "La sur-ingénierie, c'est construire une fonctionnalité de façon plus compliquée qu'il ne faut. Ce n'est pas construire trop de fonctionnalités."
   - "Seed construit aujourd'hui chaque fonctionnalité de bout en bout sur un seul modèle copié, sur un seul serveur, et a toutes les fonctionnalités produit que v1 n'avait que prévues."
 topic: Cicatrices
-intro: "Seed a eu une première version, de 2019 à 2022, et je l'ai sur-conçue. Voici à quoi cela ressemblait dans sa feuille de route, ses commits et ses dossiers, et ce que Seed fait autrement aujourd'hui."
+intro: "Seed a eu une première version, de 2019 à 2022, et je l'ai sur-conçue. Sa feuille de route, ses commits et ses dossiers le montrent, et Seed se construit autrement aujourd'hui."
 relatedFeature: deploy
 coverAlt: "Un grand échafaudage violet monté autour d'une minuscule pousse en pot, à côté d'un pot tout simple où une grande plante pousse toute seule."
 author: Anton Shubin
@@ -21,16 +21,16 @@ newsletter: true
 devto: false
 ---
 
-Qu'est-ce que j'ai raté dans Seed v1 ? La sur-ingénierie : j'ai monté l'échafaudage d'un gros
-produit avant le produit. Sa propre feuille de route le montre. Sur 66 points, 33 étaient cochés,
-et cette moitié-là, c'était surtout de l'outillage et de la plomberie backend : un monorepo, des
-règles de lint strictes, un hook de pre-commit, des classes de base CQRS, des déploiements sur
-Google Cloud. L'autre moitié contenait presque tout ce qu'une personne utilise : les groupes, les
-paiements, le temps réel, le hors-ligne, l'envoi de fichiers et le panneau d'administration.
+J'ai sur-conçu Seed v1, la première version de ce boilerplate SaaS : j'ai monté l'échafaudage d'un
+gros produit avant le produit. Sa propre feuille de route le montre. La moitié de ses 66 points
+était cochée, et cette moitié-là, c'était surtout de l'outillage et de la plomberie backend : un
+monorepo, des règles de lint strictes, un hook de pre-commit, des classes de base CQRS, des
+déploiements sur Google Cloud. L'autre moitié contenait presque tout ce qu'une personne utilise :
+les groupes, les paiements, le temps réel, le hors-ligne, l'envoi de fichiers et le panneau
+d'administration. C'est un piège facile quand on construit un boilerplate ou son premier SaaS : on
+polit l'atelier au lieu de fabriquer les meubles.
 
-Cet article s'adresse aux développeurs qui construisent leur propre boilerplate SaaS, ou leur
-premier SaaS, et qui se demandent s'ils ne sont pas en train de polir l'atelier au lieu de fabriquer
-les meubles. Chaque chiffre ci-dessous vient du code : v1 est toujours dans le dépôt, sous le tag
+Chaque chiffre ci-dessous vient du code : v1 est toujours dans le dépôt, sous le tag
 [`v1-final`](https://github.com/spy4x/seed/tree/v1-final), et les commandes qui m'ont servi à
 compter sont dans la [pull request](https://github.com/spy4x/seed/pull/823) qui a ajouté cet
 article. Aucun souvenir n'a été maltraité : j'ai compté.

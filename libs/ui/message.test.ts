@@ -59,6 +59,7 @@ const REASONS: Record<ErrorReason, true> = {
   IDEMPOTENCY_IN_PROGRESS: true,
   IDEMPOTENCY_KEY_INVALID: true,
   IDEMPOTENCY_KEY_REUSED: true,
+  IMPORT_BUSY: true,
   IMPORT_REFUSED: true,
   INTERNAL_ERROR: true,
   invalid: true,
@@ -142,6 +143,9 @@ const REASONS: Record<ErrorReason, true> = {
   UTM_SOURCE_TAKEN: true,
   validation: true,
   VERSION_CONFLICT: true,
+  VIDEO_ALREADY_SENT: true,
+  VIDEO_CUT_CHANGED: true,
+  VIDEO_NOT_APPROVED: true,
   VIDEO_NOT_DRAFT: true,
   VIDEO_NOT_FOUND: true,
 }

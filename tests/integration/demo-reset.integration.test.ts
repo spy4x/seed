@@ -70,6 +70,12 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
     // Where the posts were shared, seeded twice: the second run adds nothing.
     await seedSampleSharing(sql)
     await seedSampleSharing(sql)
+    // Where that video was sent (#1194): the website's too.
+    await sql`
+      INSERT INTO post_video_sends (id, video_id, channel_id, cut_version, status)
+      SELECT ${uuidV7()}, v.id, c.id, 1, 3
+      FROM post_videos v, blog_channels c ORDER BY c.id LIMIT 1
+    `
     // A website reader who left: the seed writes no unsubscribes, so this is the kept row.
     await websiteReader(sql, `left@seed.test`, { leaves: true })
     // A visitor's sample groups, whose files' objects the wipe queues for deletion.

@@ -8,7 +8,7 @@
 
 import type postgres from "postgres"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
-import { isUuid } from "@spy4x/platform/universal/uuid"
+import { isUuid, uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   type AdminBillingCounts,
   type AdminBillingCustomer,
@@ -406,56 +406,124 @@ export interface AdminBillingClaim {
 export enum AdminBillingClaimOutcome {
   /** The key is new; it now belongs to this request. */
   Claimed = 1,
-  /** The same operator sent the same action for the same group before: a retry. */
+  /**
+   * The same operator sent the same action for the same group before, and that try was audited or
+   * stopped answering longer than the lease ago: a retry, which skips the state checks.
+   */
   Retry = 2,
   /** The key was used for another group, action or operator. Nothing may act on it. */
   Conflict = 3,
+  /** The same request's first try still runs. Nothing may act on it until that try ends. */
+  InFlight = 4,
+}
+
+/** What claiming a key answers. `token` names the claim this request holds, if it holds one. */
+export interface AdminBillingClaimResult {
+  outcome: AdminBillingClaimOutcome
+  until: Date | null
+  token: string | null
 }
 
 /**
- * Claims the key for this action before the provider is called. A retry of the same request finds
- * its own claim and goes on with the trial end the first try stored, so the provider gets the same
- * request and acts once for the key. A key reused for anything else is refused, so it never acts
- * without an audit row.
+ * How long a claim belongs to the request that made it. Past it, a retry takes the claim over. One
+ * action makes at most two provider calls (a refund reads the payment, then refunds it), each cut
+ * off after 15 s by the Stripe client (10 s for the answer, 5 s for its body); the lease is ten
+ * times that, so a running request is never taken over.
+ */
+export const ADMIN_BILLING_CLAIM_LEASE_MS = 5 * 60 * 1000
+
+/**
+ * Claims the key for this action before the provider is called, with a token that names this
+ * request. A duplicate sent while the first try runs is `InFlight` and must not act, since the first
+ * try may still be refused and give the key back. A retry of an audited key, or of a claim older
+ * than the lease (which it takes over with a new token), goes on with the trial end the first try
+ * stored, so the provider gets the same request and acts once for the key. A key reused for
+ * anything else is refused, so it never acts without an audit row. The database's clock stamps and
+ * ages every claim.
  */
 export async function claimAdminBillingAction(
   sql: postgres.Sql,
   claim: AdminBillingClaim,
-): Promise<{ outcome: AdminBillingClaimOutcome; until: Date | null }> {
+): Promise<AdminBillingClaimResult> {
   const until = claim.until ?? null
+  const token = uuidV7()
   const inserted = await sql`
-    INSERT INTO admin_billing_actions (idempotency_key, action, group_id, operator_id, until)
-    VALUES (
-      ${claim.idempotencyKey}, ${claim.action}, ${claim.groupId}, ${claim.operatorId}, ${until}
+    INSERT INTO admin_billing_actions (
+      idempotency_key, action, group_id, operator_id, until, claim_token, claimed_at
+    ) VALUES (
+      ${claim.idempotencyKey}, ${claim.action}, ${claim.groupId}, ${claim.operatorId}, ${until},
+      ${token}, now()
     )
     ON CONFLICT (idempotency_key) DO NOTHING
     RETURNING idempotency_key
   `
-  if (inserted.length > 0) return { outcome: AdminBillingClaimOutcome.Claimed, until }
+  if (inserted.length > 0) return { outcome: AdminBillingClaimOutcome.Claimed, until, token }
   const [existing] = await sql<
-    { action: string; groupId: string; operatorId: number; until: Date | null }[]
+    {
+      action: string
+      groupId: string
+      operatorId: number
+      until: Date | null
+      audited: boolean
+      stale: boolean
+    }[]
   >`
-    SELECT action, group_id, operator_id, until FROM admin_billing_actions
+    SELECT action, group_id, operator_id, until, audited_at IS NOT NULL AS audited,
+      claimed_at < now() - ${ADMIN_BILLING_CLAIM_LEASE_MS}::int * interval '1 millisecond' AS stale
+    FROM admin_billing_actions
     WHERE idempotency_key = ${claim.idempotencyKey}
   `
-  const same = existing !== undefined && existing.action === claim.action &&
-    existing.groupId === claim.groupId && existing.operatorId === claim.operatorId
-  return same
-    ? { outcome: AdminBillingClaimOutcome.Retry, until: existing.until }
-    : { outcome: AdminBillingClaimOutcome.Conflict, until: null }
+  const inFlight = { outcome: AdminBillingClaimOutcome.InFlight, until: null, token: null }
+  // The row was given back between the insert and the read: its request was just running.
+  if (existing === undefined) return inFlight
+  const same = existing.action === claim.action && existing.groupId === claim.groupId &&
+    existing.operatorId === claim.operatorId
+  if (!same) return { outcome: AdminBillingClaimOutcome.Conflict, until: null, token: null }
+  if (existing.audited) {
+    return { outcome: AdminBillingClaimOutcome.Retry, until: existing.until, token: null }
+  }
+  if (!existing.stale) return inFlight
+  const [taken] = await sql<{ until: Date | null }[]>`
+    UPDATE admin_billing_actions SET claim_token = ${token}, claimed_at = now()
+    WHERE idempotency_key = ${claim.idempotencyKey} AND audited_at IS NULL
+      AND claimed_at < now() - ${ADMIN_BILLING_CLAIM_LEASE_MS}::int * interval '1 millisecond'
+    RETURNING until
+  `
+  return taken === undefined
+    ? inFlight
+    : { outcome: AdminBillingClaimOutcome.Retry, until: taken.until, token }
 }
 
 /**
  * Gives a claimed key back when the action was refused before the provider was called, so nothing
- * of it stays. A key whose action was audited is kept.
+ * of it stays. Only the claim `token` names is given back: a key audited, or taken over by a retry
+ * since, is kept.
  */
 export async function releaseAdminBillingAction(
   sql: postgres.Sql,
   idempotencyKey: string,
+  token: string,
 ): Promise<void> {
   await sql`
     DELETE FROM admin_billing_actions
-    WHERE idempotency_key = ${idempotencyKey} AND audited_at IS NULL
+    WHERE idempotency_key = ${idempotencyKey} AND claim_token = ${token} AND audited_at IS NULL
+  `
+}
+
+/**
+ * Marks the claim `token` names as no longer running when its request stops without an audit row
+ * after the provider may have acted (an unclear answer, a failed audit), so the next try with the
+ * key takes it over at once as a retry instead of waiting out the lease. The row stays, so that
+ * retry skips the state checks and the provider replays the first try's result.
+ */
+export async function endAdminBillingClaim(
+  sql: postgres.Sql,
+  idempotencyKey: string,
+  token: string,
+): Promise<void> {
+  await sql`
+    UPDATE admin_billing_actions SET claimed_at = '-infinity'
+    WHERE idempotency_key = ${idempotencyKey} AND claim_token = ${token} AND audited_at IS NULL
   `
 }
 

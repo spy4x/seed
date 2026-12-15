@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
 import type { PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
+import { LANGUAGES } from "@domain/identity"
 import Layout from "./routes/_layout.tsx"
 import AppWrapper from "./routes/_app.tsx"
 import Home from "./routes/index.tsx"
@@ -151,8 +152,8 @@ async function blogSite(answers: Answers, { newsletter = true } = {}) {
     .get("/sitemap.xml", sitemap.GET!)
     .get("/llms.txt", llms.GET!)
     .handler()
-  const get = async (path: string) => {
-    const response = await handler(new Request(`${site}${path}`), info)
+  const get = async (path: string, headers?: HeadersInit) => {
+    const response = await handler(new Request(`${site}${path}`, { headers }), info)
     return {
       status: response.status,
       type: response.headers.get("content-type"),
@@ -421,6 +422,31 @@ describe("a blog post", () => {
     expect(germanLine).toContain(`href="/blog/cron-jobs"`)
   })
 
+  it("keeps an Arabic post's inline code left to right and each language name on one line (#1146)", async () => {
+    const arabic = {
+      ...GERMAN_FULL,
+      slug: `marhaban`,
+      language: `ar` as const,
+      segments: [{ kind: `html` as const, html: `<p>ثبّت <code>@spy4x/platform</code> أولًا.</p>` }],
+      translations: [
+        { language: `en` as const, slug: `cron-jobs` },
+        { language: `zh-CN` as const, slug: `ni-hao` },
+      ],
+    }
+    const { get } = await blogSite({
+      ...listing([NEWER]),
+      [`/api/blog/posts/marhaban`]: () => Response.json({ post: arabic, readNext: [] }),
+    })
+    const { status, body } = await get("/ar/blog/marhaban")
+
+    expect(status).toBe(200)
+    expect(body).toContain(`<html lang="ar" dir="rtl"`)
+    expect(body).toContain(`<code dir="ltr">@spy4x/platform</code>`)
+    const line = body.match(/<p[^>]*data-e2e="blog-post-translations"[\s\S]*?<\/p>/)?.[0] ?? ``
+    expect(line.match(/<a /g)?.length).toBe(2)
+    expect(line.match(/<span class="whitespace-nowrap">[^<]*<a /g)?.length).toBe(2)
+  })
+
   describe("keeps each list word on the line of the name it joins (#1476)", () => {
     type Tag = PublicBlogPost["language"]
     /**
@@ -636,6 +662,14 @@ describe("a blog post", () => {
     }
   })
 
+  it("names the site, not Seed, in every language's related-feature label (#833)", async () => {
+    for (const language of LANGUAGES) {
+      const { default: catalog } = await import(`@i18n/site/${language}.ts`)
+      expect(catalog[`Blog.relatedFeature`], language).toContain(`{site}`)
+      expect(catalog[`Blog.relatedFeature`], language).not.toContain(`Seed`)
+    }
+  })
+
   it("shares the site's own image when the post has no cover", async () => {
     const { get } = await blogSite(answers(LONG))
     const { body } = await get("/blog/cron-jobs")
@@ -671,6 +705,18 @@ describe("a blog post", () => {
     expect(body).toContain(`data-e2e="post-subscribe-email"`)
     expect(body).not.toContain(`data-e2e="footer-subscribe-email"`)
     expect(body).not.toContain(`data-e2e="cta-github"`)
+  })
+
+  it("puts the page view's form ticket in the post's newsletter form and in the footer's", async () => {
+    const { get } = await blogSite({
+      ...answers(FULL),
+      "/api/subscribers/ticket": () => Response.json({ ticket: `page-ticket` }),
+    })
+    const html = { accept: `text/html` }
+    const hiddenTicket = /<input[^>]*name="ticket"[^>]*value="page-ticket"/g
+
+    expect((await get("/blog/cron-jobs", html)).body.match(hiddenTicket)).toHaveLength(1)
+    expect((await get("/", html)).body.match(hiddenTicket)).toHaveLength(1)
   })
 
   it("puts the newsletter and read next in the post's column, under a heading smaller than the title (#416)", async () => {

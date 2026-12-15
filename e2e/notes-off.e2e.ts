@@ -105,6 +105,36 @@ test.describe("the notes switched off", () => {
     }
   })
 
+  test.describe("with a website named", () => {
+    // The service worker would answer `/config.json` from its copy instead of the test's.
+    test.use({ serviceWorkers: "block" })
+
+    test("the API token screens link no API reference, since the website answers 404 for it", async ({ page, request }) => {
+      test.setTimeout(120_000)
+      const email = `e2e-notes-off-tokens-${uuidV7().slice(-8)}@example.com`
+      const docsLink = `a[href*="/docs/api"]`
+      // The stack names no website, and a product without one links no docs either: name one, so
+      // the link is left out for the notes and not for the missing website.
+      await page.route(`**/config.json`, async (route) => {
+        const config = await (await route.fetch()).json()
+        await route.fulfill({ json: { ...config, site: `www.example.com` } })
+      })
+      try {
+        await signUpInPage(page, email, password, page.locator(`[data-e2e=shell-ws-status]`))
+
+        const tokens = page.locator(`[data-e2e=api-tokens]`)
+        await gotoApp(page, `${appBase}/profile/api-tokens`, tokens)
+        await expect(page.locator(`[data-e2e=api-token-create-open]`)).toBeVisible()
+        await expect(page.locator(docsLink)).toHaveCount(0)
+
+        await gotoApp(page, `${appBase}/tokens/new`, page.locator(`[data-e2e=api-token-name]`))
+        await expect(page.locator(docsLink)).toHaveCount(0)
+      } finally {
+        await cleanup(request, email)
+      }
+    })
+  })
+
   test("/tags opens with no note count, and a tag can be made", async ({ page, request }) => {
     test.setTimeout(120_000)
     const email = `e2e-notes-off-tags-${uuidV7().slice(-8)}@example.com`

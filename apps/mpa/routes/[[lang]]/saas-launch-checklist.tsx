@@ -43,7 +43,7 @@ export const CHECKLIST_PUBLISHED = `2026-11-06`
  * The day the list or its wording last changed: the hero's "Updated" line, the structured data and
  * the sitemap's `lastmod`. Change it with them.
  */
-export const CHECKLIST_UPDATED = `2026-11-06`
+export const CHECKLIST_UPDATED = `2026-12-08`
 
 /** The numbers every sentence of the page fills in. */
 const COUNTS = {
@@ -231,7 +231,9 @@ export default define.page(function LaunchChecklistPage({ state }) {
           class="mx-auto hidden max-w-6xl px-4 text-sm sm:px-6 lg:px-8 print:block"
           data-e2e="checklist-print-line"
         >
-          {t.t(`LaunchChecklist.printLine`, { address: `${host}${CHECKLIST_PATH}` })}
+          {t.t(`LaunchChecklist.printLine`, {
+            address: `${host}${localePath(language, CHECKLIST_PATH)}`,
+          })}
           <span data-checklist-printed />
         </p>
         <PageHero

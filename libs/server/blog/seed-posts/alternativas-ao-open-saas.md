@@ -86,6 +86,9 @@ Fontes: [README do Open SaaS](https://github.com/wasp-lang/open-saas),
 tabela são US$ 349 e US$ 649. "Não verifiquei" quer dizer que não achei nas páginas que li, não
 que o produto não tenha.
 
+A [tabela comparativa completa](/pt-BR/compare) coloca seis templates lado a lado, entre eles o
+Open SaaS.
+
 ## Qual alternativa serve para um produto de equipes?
 
 Foi exatamente para isso que fiz o Seed. Cada pessoa ganha um grupo no cadastro, os grupos têm

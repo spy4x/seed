@@ -11,7 +11,7 @@ tldr:
   - Le site public a quitté Fresh pour une petite couche aux mêmes routes, pages et îlots. Chaque page charge moins de JavaScript.
   - Les tâches et les tests restent sur Deno ; npm ou Bun l'installent pour vous.
 topic: Nouveautés
-intro: "Seed ne dépend plus d'un seul runtime. Ses serveurs démarrent sans modification sur Deno, Node et Bun, et une ligne du fichier env choisit lequel. Voici ce que cela change pour un nouveau produit, et quoi faire dans celui qui tourne déjà."
+intro: "Seed ne dépend plus d'un seul runtime. Ses serveurs démarrent sans modification sur Deno, Node et Bun, et une ligne du fichier env choisit lequel. Un produit qui ne la renseigne pas reste sur Deno."
 coverAlt: "Une pousse violette dans un pot au sommet d'une colline, vers laquelle montent trois chemins : en pas japonais, en planches de bois et en gravier."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -24,9 +24,9 @@ arrière-plan, la migration de la base et le site public démarrent sur chacun s
 de code, et la CI lance l'API, le worker et le site sur les trois à chaque pull request. Une ligne du
 fichier env choisit le runtime des serveurs de votre produit ; sans elle, tout reste sur Deno.
 
-Ce billet s'adresse à deux personnes : celle qui choisit un starter et ne veut pas lier son produit à
-un seul runtime, et celle qui fait déjà tourner un produit sur Seed et va recevoir ce changement à la
-prochaine synchronisation. Chaque section répond à une chose que vous voulez faire. Le récit de la
+Cela compte pour deux personnes : celle qui choisit un starter et ne veut pas lier son produit à un
+seul runtime, et celle qui fait déjà tourner un produit sur Seed et va recevoir ce changement à la
+prochaine synchronisation. Le récit de la
 migration, erreurs comprises, est
 [sur mon blog](https://antonshubin.com/blog/migrate-from-deno-to-node-and-bun) (en anglais).
 
