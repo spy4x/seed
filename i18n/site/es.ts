@@ -57,6 +57,7 @@ export default {
   "ErrorPage.report":
     "Si llegaste aquí desde un enlace de este sitio, <issues>avísame en GitHub</issues>.",
   "ErrorPage.retry": "Reintentar",
+  "ErrorPage.suggestions": "Quizás buscabas",
   "SubscribeFailure.subscribe": "No pudimos enviar el enlace",
   "SubscribeFailure.confirm":
     "No pudimos confirmar tu suscripción. Vuelve a intentarlo en un minuto.",

@@ -56,6 +56,7 @@ export default {
   "ErrorPage.hire": "دعني أبني منتجك",
   "ErrorPage.report": "إذا أوصلك إلى هنا رابطٌ في هذا الموقع، <issues>فأخبرني على GitHub</issues>.",
   "ErrorPage.retry": "إعادة المحاولة",
+  "ErrorPage.suggestions": "ربما كنت تبحث عن",
   "SubscribeFailure.subscribe": "تعذّر إرسال الرابط",
   "SubscribeFailure.confirm": "تعذّر تأكيد اشتراكك. حاول مرة أخرى بعد دقيقة.",
   "SubscribeFailure.unsubscribe": "تعذّر إلغاء اشتراكك. حاول مرة أخرى بعد دقيقة.",

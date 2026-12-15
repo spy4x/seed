@@ -55,6 +55,7 @@ export default {
   "ErrorPage.hire": "请我开发你的产品",
   "ErrorPage.report": "如果是本站的某个链接把你带到这里的，请<issues>在 GitHub 上告诉我</issues>。",
   "ErrorPage.retry": "重试",
+  "ErrorPage.suggestions": "你可能在找",
   "SubscribeFailure.subscribe": "无法发送链接",
   "SubscribeFailure.confirm": "无法确认你的订阅，请过一分钟再试。",
   "SubscribeFailure.unsubscribe": "无法为你退订，请过一分钟再试。",
