@@ -1,10 +1,14 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import {
+  BLOG_VIDEO_CHANNEL_KINDS,
   BlogVideoError,
   parseBlogUploadTokenCreate,
+  parsePostVideoApprove,
+  parsePostVideoDraftEdit,
   parsePostVideoUploadStart,
   POST_VIDEO_MAX_BYTES,
+  POST_VIDEO_MAX_CHAPTERS,
   POST_VIDEO_MIN_PART_BYTES,
   PostVideoKind,
   postVideoPartBytes,
@@ -148,5 +152,77 @@ describe(`parseBlogUploadTokenCreate`, () => {
   it(`accepts a name of 60 characters, counted as characters`, () => {
     expect(outcome(() => parseBlogUploadTokenCreate({ ...VALID, name: `😀`.repeat(60) })))
       .toBe(`ok`)
+  })
+})
+
+describe(`parsePostVideoApprove`, () => {
+  it(`reads the cut number and the publish time as a date`, () => {
+    expect(parsePostVideoApprove({ cutVersion: 3, publishAt: `2027-01-05T09:00:00.000Z` }))
+      .toEqual({ cutVersion: 3, publishAt: new Date(`2027-01-05T09:00:00.000Z`) })
+  })
+
+  it(`leaves the publish time null when the body has none`, () => {
+    expect(parsePostVideoApprove({ cutVersion: 1 })).toEqual({ cutVersion: 1, publishAt: null })
+  })
+
+  const ROWS = [
+    { name: `no cut number`, body: {} },
+    { name: `a cut number of 0`, body: { cutVersion: 0 } },
+    { name: `a cut number that is not whole`, body: { cutVersion: 1.5 } },
+    { name: `a cut number as text`, body: { cutVersion: `1` } },
+    { name: `a publish time that is no date`, body: { cutVersion: 1, publishAt: `soon` } },
+    { name: `a key it does not know`, body: { cutVersion: 1, channels: [] } },
+    { name: `a body that is no object`, body: [1] },
+  ]
+  for (const row of ROWS) {
+    it(`refuses ${row.name} as INVALID_REQUEST`, () => {
+      expect(outcome(() => parsePostVideoApprove(row.body))).toBe(`INVALID_REQUEST`)
+    })
+  }
+})
+
+describe(`parsePostVideoDraftEdit`, () => {
+  const TEXT = { title: `Seed in 5 minutes`, description: `What it does.`, chapters: [] }
+
+  it(`reads the text, and a publish time as a date`, () => {
+    expect(parsePostVideoDraftEdit({ ...TEXT, publishAt: `2027-01-05T09:00:00.000Z` }))
+      .toEqual({ ...TEXT, publishAt: new Date(`2027-01-05T09:00:00.000Z`) })
+  })
+
+  it(`reads a null publish time as a clear, and none as a keep`, () => {
+    expect(parsePostVideoDraftEdit({ ...TEXT, publishAt: null })).toEqual({
+      ...TEXT,
+      publishAt: null,
+    })
+    expect(parsePostVideoDraftEdit(TEXT)).toEqual(TEXT)
+  })
+
+  const ROWS = [
+    { name: `an empty title`, body: { ...TEXT, title: `` } },
+    { name: `a title with a control character`, body: { ...TEXT, title: `a\u0007b` } },
+    {
+      name: `${POST_VIDEO_MAX_CHAPTERS + 1} chapters`,
+      body: {
+        ...TEXT,
+        chapters: Array.from({ length: POST_VIDEO_MAX_CHAPTERS + 1 }, (_, i) => ({
+          start: i,
+          title: `Part ${i}`,
+        })),
+      },
+    },
+    { name: `a publish time that is no date`, body: { ...TEXT, publishAt: `tomorrow` } },
+    { name: `a key it does not know`, body: { ...TEXT, status: 2 } },
+  ]
+  for (const row of ROWS) {
+    it(`refuses ${row.name} as INVALID_REQUEST`, () => {
+      expect(outcome(() => parsePostVideoDraftEdit(row.body))).toBe(`INVALID_REQUEST`)
+    })
+  }
+})
+
+describe(`which channels take a video`, () => {
+  it(`is no channel kind for either video until a sender lands (#1133, #1134)`, () => {
+    expect(BLOG_VIDEO_CHANNEL_KINDS[PostVideoKind.VIDEO].size).toBe(0)
+    expect(BLOG_VIDEO_CHANNEL_KINDS[PostVideoKind.SHORT].size).toBe(0)
   })
 })
