@@ -32,6 +32,7 @@ import {
   type BlogDraft,
   blogErrorText,
   blogFieldId,
+  postText,
   translationPatch,
 } from "./admin-blog-draft.ts"
 import type { AdminBlogEditorScreenProps } from "./admin-blog-editor.tsx"
@@ -177,6 +178,7 @@ export function BlogEditorSettings(
           >
             <Input
               data-e2e="admin-blog-topic"
+              {...postText(value.language)}
               list="blog-topics"
               maxLength={BLOG_TOPIC_MAX_LENGTH}
               autocomplete="off"
@@ -206,6 +208,7 @@ export function BlogEditorSettings(
             <Textarea
               rows={3}
               data-e2e="admin-blog-description"
+              {...postText(value.language)}
               maxLength={BLOG_DESCRIPTION_MAX_LENGTH}
               value={value.description}
               onInput={(e) => edit({ description: e.currentTarget.value })}
@@ -224,6 +227,7 @@ export function BlogEditorSettings(
           >
             <Input
               data-e2e="admin-blog-seo-title"
+              {...postText(value.language)}
               maxLength={BLOG_SEO_TITLE_MAX_LENGTH}
               autocomplete="off"
               value={value.seoTitle}
@@ -253,6 +257,7 @@ export function BlogEditorSettings(
           >
             <Textarea
               data-e2e="admin-blog-intro"
+              {...postText(value.language)}
               rows={3}
               maxLength={BLOG_INTRO_MAX_LENGTH}
               value={value.intro}

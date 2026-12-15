@@ -14,7 +14,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * leaves one group, a half-built group is built again, and the removal deletes what the generator
  * made and nothing else.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

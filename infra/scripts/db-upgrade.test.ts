@@ -10,10 +10,11 @@ import {
   unexpectedRestoreErrors,
   UpgradeFailedError,
   type UpgradeHost,
+  type UpgradeCheck,
+  upgradeCheck,
   type UpgradeState,
-  upgradeState,
   type UpgradeSteps,
-} from "./db-upgrade-18.ts"
+} from "./db-upgrade.ts"
 import type { PostgresDataFacts } from "./postgres-data.ts"
 
 const COUNTS: RowCounts = { "app/public.notes": 120, "app/public.users": 7 }
@@ -29,8 +30,9 @@ function steps(
     after?: RowCounts
     interruptDuring?: string
   } = {},
-): UpgradeSteps & { calls: string[] } {
+): UpgradeSteps & { calls: string[]; marked: number[] } {
   const calls: string[] = []
+  const marked: number[] = []
   let counted = 0
   let clock = 1000
   let interrupted = false
@@ -42,7 +44,8 @@ function steps(
   }
   return {
     calls,
-    state: () => Promise.resolve(options.state ?? "ready"),
+    marked,
+    state: () => Promise.resolve({ state: options.state ?? "ready", from: 18, running: 18 }),
     pull: step("pull"),
     build: step("build"),
     stopApps: step("stopApps"),
@@ -52,9 +55,12 @@ function steps(
       return counted++ === 0 ? COUNTS : options.after ?? COUNTS
     },
     dump: step("dump"),
-    startPostgres18: step("startPostgres18"),
+    startNewPostgres: step("startNewPostgres"),
     restore: step("restore"),
-    mark: step("mark"),
+    mark: (from) => {
+      marked.push(from)
+      return step("mark")()
+    },
     stopDatabase: step("stopDatabase"),
     startEverything: step("startEverything"),
     interrupted: () => interrupted,
@@ -63,7 +69,7 @@ function steps(
   }
 }
 
-Deno.test("fetches and builds, stops the apps, dumps, moves to Postgres 18, restores, compares, marks, then starts the apps", async () => {
+Deno.test("fetches and builds, stops the apps, dumps, moves to the new Postgres, restores, compares, marks the source, then starts the apps", async () => {
   const s = steps()
   const report = await runUpgrade(s)
   expect(s.calls).toEqual([
@@ -72,25 +78,33 @@ Deno.test("fetches and builds, stops the apps, dumps, moves to Postgres 18, rest
     "stopApps",
     "countRows",
     "dump",
-    "startPostgres18",
+    "startNewPostgres",
     "restore",
     "countRows",
     "mark",
     "startEverything",
   ])
-  expect(report).toEqual({ changed: true, state: "ready", downtimeMs: 2500, tables: 2, rows: 127 })
+  expect(s.marked).toEqual([18])
+  expect(report).toEqual({
+    changed: true,
+    state: "ready",
+    from: 18,
+    downtimeMs: 2500,
+    tables: 2,
+    rows: 127,
+  })
 })
 
 Deno.test("a second run on an upgraded server changes nothing", async () => {
   for (const state of ["upgraded", "not-needed"] as const) {
     const s = steps({ state })
-    expect(await runUpgrade(s)).toEqual({ changed: false, state })
+    expect(await runUpgrade(s)).toEqual({ changed: false, state, from: 18 })
     expect(s.calls).toEqual([])
   }
 })
 
-Deno.test("refuses before any step after a half-finished run, after a rollback, or when no database answers", async () => {
-  for (const state of ["incomplete", "no-database", "rolled-back"] as const) {
+Deno.test("refuses before any step after a half-finished run, after a rollback, when no database answers, or when another version answers", async () => {
+  for (const state of ["incomplete", "no-database", "rolled-back", "mismatch"] as const) {
     const s = steps({ state })
     await expect(runUpgrade(s)).rejects.toThrow(UpgradeFailedError)
     await expect(runUpgrade(s)).rejects.toThrow("Nothing was changed")
@@ -119,13 +133,13 @@ Deno.test("an interruption before the apps stop ends the run with everything sti
   }
 })
 
-Deno.test("an interruption before Postgres 16 stops starts the apps again and changes nothing else", async () => {
+Deno.test("an interruption before the old Postgres stops starts the apps again and changes nothing else", async () => {
   for (const interruptDuring of ["stopApps", "countRows", "dump"]) {
     const s = steps({ interruptDuring })
     await expect(runUpgrade(s)).rejects.toThrow("Interrupted")
     // The step that was running ends, then the apps start; no other step runs.
     expect(s.calls.slice(-2)).toEqual([interruptDuring, "startApps"])
-    expect(s.calls).not.toContain("startPostgres18")
+    expect(s.calls).not.toContain("startNewPostgres")
   }
 })
 
@@ -142,12 +156,12 @@ Deno.test("an interruption on a terminal that is gone still starts the apps agai
 Deno.test("a dump that Ctrl-C broke is reported as an interruption, with the dump's own error", async () => {
   const s = steps({ interruptDuring: "dump", fail: "dump" })
   const failure = await runUpgrade(s).catch((error) => error)
-  expect(failure.message).toContain("Interrupted before Postgres 16 was stopped. dump broke")
+  expect(failure.message).toContain("Interrupted before the old Postgres was stopped. dump broke")
   expect(s.calls.slice(-2)).toEqual(["dump", "startApps"])
 })
 
-Deno.test("an interruption after Postgres 16 stopped does not stop the upgrade half-way", async () => {
-  for (const interruptDuring of ["startPostgres18", "restore", "mark"]) {
+Deno.test("an interruption after the old Postgres stopped does not stop the upgrade half-way", async () => {
+  for (const interruptDuring of ["startNewPostgres", "restore", "mark"]) {
     const s = steps({ interruptDuring })
     expect((await runUpgrade(s)).changed).toBe(true)
     expect(s.calls.slice(-2)).toEqual(["mark", "startEverything"])
@@ -162,19 +176,21 @@ Deno.test("apps that will not start again after a failed dump are reported besid
   expect(failure.message).toContain("could not be started again (startApps broke)")
 })
 
-Deno.test("apps that do not start after the move fail the run and say the data is on Postgres 18", async () => {
+Deno.test("apps that do not start after the move fail the run and say the data is on the new Postgres", async () => {
   const s = steps({ fail: "startEverything" })
-  await expect(runUpgrade(s)).rejects.toThrow("startEverything broke\nThe data is on Postgres 18")
+  await expect(runUpgrade(s)).rejects.toThrow("startEverything broke\nThe data is on Postgres 19")
   expect(s.calls).toContain("mark")
   expect(s.calls).not.toContain("stopDatabase")
 })
 
-Deno.test("a failed dump leaves Postgres 16 running and starts the apps again", async () => {
+Deno.test("a failed dump leaves the old Postgres running and starts the apps again", async () => {
   for (const fail of ["countRows", "dump"]) {
     const s = steps({ fail })
-    await expect(runUpgrade(s)).rejects.toThrow(`${fail} broke\nNothing was changed`)
+    await expect(runUpgrade(s)).rejects.toThrow(
+      `${fail} broke\nNothing was changed: Postgres 18 still runs on ./.volumes/postgres18`,
+    )
     expect(s.calls.slice(-1)).toEqual(["startApps"])
-    expect(s.calls).not.toContain("startPostgres18")
+    expect(s.calls).not.toContain("startNewPostgres")
     expect(s.calls).not.toContain("mark")
   }
 })
@@ -188,7 +204,7 @@ Deno.test("a row count that differs after the restore fails the upgrade and serv
 })
 
 Deno.test("a failed restore stops the database and neither marks nor starts the apps", async () => {
-  for (const fail of ["startPostgres18", "restore"]) {
+  for (const fail of ["startNewPostgres", "restore"]) {
     const s = steps({ fail })
     await expect(runUpgrade(s)).rejects.toThrow(`${fail} broke\nThe upgrade failed`)
     expect(s.calls.slice(-1)).toEqual(["stopDatabase"])
@@ -237,44 +253,78 @@ Deno.test("a restore's errors pass only for the role and the database a fresh se
 
 Deno.test("the state comes from the marker first, then the directories and the running version", () => {
   const facts: PostgresDataFacts = {
-    oldDataExists: true,
-    newDataExists: false,
-    upgradeMarked: false,
-    oldDataChangedSinceUpgrade: false,
+    source: 18,
+    dataExists: false,
+    markedFrom: undefined,
+    markedSourceChanged: false,
   }
-  expect(upgradeState(facts, 16)).toBe("ready")
-  expect(upgradeState(facts, undefined)).toBe("no-database")
-  expect(upgradeState({ ...facts, newDataExists: true }, 16)).toBe("incomplete")
-  expect(upgradeState({ ...facts, newDataExists: true }, 18)).toBe("incomplete")
-  const marked = { ...facts, newDataExists: true, upgradeMarked: true }
-  expect(upgradeState(marked, 18)).toBe("upgraded")
-  expect(upgradeState(marked, undefined)).toBe("upgraded")
-  const fresh = { ...facts, oldDataExists: false, newDataExists: true }
-  expect(upgradeState(fresh, 18)).toBe("not-needed")
-  expect(upgradeState(fresh, undefined)).toBe("incomplete")
+  const state = (f: PostgresDataFacts, running: number | undefined) =>
+    upgradeCheck(f, running).state
+  expect(upgradeCheck(facts, 18)).toEqual({ state: "ready", from: 18, running: 18 })
+  expect(upgradeCheck({ ...facts, source: 16 }, 16)).toEqual({
+    state: "ready",
+    from: 16,
+    running: 16,
+  })
+  expect(state(facts, undefined)).toBe("no-database")
+  expect(state({ ...facts, dataExists: true }, 18)).toBe("incomplete")
+  expect(state({ ...facts, dataExists: true }, 19)).toBe("incomplete")
+  const marked = { ...facts, dataExists: true, markedFrom: 18 }
+  expect(upgradeCheck(marked, 19)).toEqual({ state: "upgraded", from: 18, running: 19 })
+  expect(state(marked, undefined)).toBe("upgraded")
+  // A marker from a version older than the source: the source holds data it never read.
+  expect(state({ ...marked, markedFrom: 16 }, 19)).toBe("incomplete")
+  const fresh = { ...facts, source: undefined, dataExists: true }
+  expect(state(fresh, 19)).toBe("not-needed")
+  expect(state(fresh, undefined)).toBe("incomplete")
+})
+
+Deno.test("only the version the newest older directory holds may be dumped", () => {
+  const facts: PostgresDataFacts = {
+    source: 18,
+    dataExists: false,
+    markedFrom: undefined,
+    markedSourceChanged: false,
+  }
+  // A stale 16 directory beside 18 is not the source: Postgres 16 answering is some other server.
+  expect(upgradeCheck(facts, 16)).toEqual({ state: "mismatch", from: 18, running: 16 })
+  expect(upgradeCheck({ ...facts, source: undefined }, 18).state).toBe("mismatch")
 })
 
 Deno.test("a rolled-back server is never reported as upgraded, whatever runs now", () => {
   const marked: PostgresDataFacts = {
-    oldDataExists: true,
-    newDataExists: true,
-    upgradeMarked: true,
-    oldDataChangedSinceUpgrade: false,
+    source: 18,
+    dataExists: true,
+    markedFrom: 18,
+    markedSourceChanged: false,
   }
-  // Postgres 16 answers beside a marked directory: rolled back, and still on the old version.
-  expect(upgradeState(marked, 16)).toBe("rolled-back")
-  // Postgres 16 ran after the marker, then this version was deployed again over it: the stale
-  // Postgres 18 directory may be running, or nothing at all.
-  const stale = { ...marked, oldDataChangedSinceUpgrade: true }
-  expect(upgradeState(stale, 18)).toBe("rolled-back")
-  expect(upgradeState(stale, undefined)).toBe("rolled-back")
-  expect(upgradeState(stale, 16)).toBe("rolled-back")
+  // Postgres 18 answers beside a marked directory: rolled back, and still on the old version.
+  expect(upgradeCheck(marked, 18)).toEqual({ state: "rolled-back", from: 18, running: 18 })
+  // Postgres 18 ran after the marker, then this version was deployed again over it: the stale
+  // Postgres 19 directory may be running, or nothing at all.
+  const stale = { ...marked, markedSourceChanged: true }
+  expect(upgradeCheck(stale, 19).state).toBe("rolled-back")
+  expect(upgradeCheck(stale, undefined).state).toBe("rolled-back")
+  expect(upgradeCheck(stale, 18).state).toBe("rolled-back")
+})
+
+Deno.test("each refusal names the version it is about and changes nothing", async () => {
+  const refused = (check: UpgradeCheck) =>
+    runUpgrade({ ...steps(), state: () => Promise.resolve(check) }).catch((error) => error.message)
+  expect(await refused({ state: "rolled-back", from: 18, running: 18 }))
+    .toContain("but Postgres 18 may have run again afterwards")
+  expect(await refused({ state: "no-database", from: 16, running: undefined }))
+    .toContain("Start Postgres 16 as docs/postgres-upgrade.md says")
+  expect(await refused({ state: "mismatch", from: 18, running: 16 })).toContain(
+    "answers as Postgres 16, but the newest older data directory, ./.volumes/postgres18, holds " +
+      "Postgres 18",
+  )
 })
 
 // --- The real steps, against a host that plays the container engine. ---
 
 const VALUES = { PROJECT: "shop", DB_NAME: "app", DB_USER: "owner", ENV: "prod" }
-const DUMP = "./.db-upgrade/postgres-16-test.sql"
+const DUMP = "./.db-upgrade/before-postgres-19-test.sql"
 const COMPOSE =
   "compose -f ./infra/compose/compose.shared.yml -f ./infra/compose/compose.prod.yml --env-file ./infra/envs/.env"
 const WHOLE = "\n--\n-- PostgreSQL database cluster dump complete\n--\n\n"
@@ -385,33 +435,46 @@ Deno.test("fetching the image builds the db service only, fetching its base, and
   await expect(engineSteps(VALUES, DUMP, offline).pull()).rejects.toThrow("build --pull db failed (exit 1)")
 })
 
-Deno.test("Postgres 16 is stopped with time to finish, then Postgres 18 starts alone and must answer as 18", async () => {
+Deno.test("the old Postgres is stopped with time to finish, then the new one starts alone and must answer as 19", async () => {
   const version = (num: string) => (line: string) =>
     line.includes("server_version_num") ? { stdout: `${num}\n` } : {}
-  const h = host({ capture: version("180006") })
-  await engineSteps(VALUES, DUMP, h).startPostgres18()
+  const h = host({ capture: version("190000") })
+  await engineSteps(VALUES, DUMP, h).startNewPostgres()
   expect(h.ran.slice(0, 3)).toEqual([
     "stop --timeout 120 db",
     `${COMPOSE} --dry-run up -d`,
     "up -d --no-deps db",
   ])
-  const still16 = host({ capture: version("160011") })
-  await expect(engineSteps(VALUES, DUMP, still16).startPostgres18()).rejects.toThrow(
-    "shop-db runs Postgres 16, not 18",
+  const still18 = host({ capture: version("180006") })
+  await expect(engineSteps(VALUES, DUMP, still18).startNewPostgres()).rejects.toThrow(
+    "shop-db runs Postgres 18, not 19",
   )
 })
 
-Deno.test("on a server whose network Compose would recreate, every container is removed before Postgres 18 starts", async () => {
+Deno.test("the marker is written inside the new directory and names the source version", async () => {
+  const h = host()
+  await engineSteps(VALUES, DUMP, h).mark(18)
+  expect(h.ran).toEqual([
+    "exec shop-db sh -c printf '%s\\n' \"$1\" > /var/lib/postgresql/upgraded-from-18 sh " +
+    "Restored from ./.volumes/postgres18 on 1970-01-01T00:00:00.000Z",
+  ])
+  const refused = host({ capture: () => ({ code: 1, stderr: "read-only" }) })
+  await expect(engineSteps(VALUES, DUMP, refused).mark(18)).rejects.toThrow(
+    "Could not write the marker: read-only",
+  )
+})
+
+Deno.test("on a server whose network Compose would recreate, every container is removed before the new Postgres starts", async () => {
   const answers = (dryRun: Partial<Output>) => (line: string) =>
     line.includes("--dry-run")
       ? dryRun
       : line.includes("server_version_num")
-      ? { stdout: "180006\n" }
+      ? { stdout: "190000\n" }
       : {}
   const recreated = host({
     capture: answers({ stderr: " Network shop_default Removing \n Network shop_default Removed \n" }),
   })
-  await engineSteps(VALUES, DUMP, recreated).startPostgres18()
+  await engineSteps(VALUES, DUMP, recreated).startNewPostgres()
   expect(recreated.ran.slice(0, 4)).toEqual([
     "stop --timeout 120 db",
     `${COMPOSE} --dry-run up -d`,
@@ -421,6 +484,6 @@ Deno.test("on a server whose network Compose would recreate, every container is 
 
   // A dry run that fails proves nothing, whatever it printed: the upgrade goes on as before.
   const unknown = host({ capture: answers({ code: 1, stderr: " Network shop_default Removing \n" }) })
-  await engineSteps(VALUES, DUMP, unknown).startPostgres18()
+  await engineSteps(VALUES, DUMP, unknown).startNewPostgres()
   expect(unknown.ran.filter((line) => line.includes("down"))).toEqual([])
 })

@@ -119,7 +119,7 @@ the app's directory. `<db>` is `DB_NAME` from the env file. Your tool must save:
    ```
 
    Let your tool save `db.dump`. It holds every user's data, so only its owner may read it.
-   Do not copy `.volumes/postgres18` while the database runs: the files change under the copy, and
+   Do not copy `.volumes/postgres19` while the database runs: the files change under the copy, and
    it may not start again.
 2. **The web push keys**, `infra/configs/vapid.json`. They exist on the server only. Without them,
    every push subscription stops working.
