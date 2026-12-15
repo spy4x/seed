@@ -13,6 +13,7 @@ tldr:
 topic: 詳しく
 intro: "ユーザー数課金は「人数×単価」という一つの数字に見えます。難しいのは、人が参加し、Stripeが落ち、Webhookが二重に届いたり順番が入れ替わったりする中で、その数字を正しく保つことです。Seedでのやり方を、実際のコードで紹介します。"
 coverAlt: "鉢植えの植物が一つずつ置かれた紫色の劇場の座席の列と、もう一つの座席へ糸で下ろされていく新しい苗。"
+relatedFeature: billing
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
 publishAt: 2026-11-05T09:00:00Z
@@ -25,7 +26,7 @@ Stripeでユーザー数課金（シート課金）を作るとき、請求額�
 
 ## Seedのユーザー数課金とは？
 
-課金はグループ（Seedでのチーム）に属します。グループごとにサブスクリプションが一つあり、オーナーが支払います。プランは二つです（[`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/+lib.ts)）。
+課金はグループ（Seedでのチーム）に属します。グループごとにサブスクリプションが一つあり、オーナーが支払います。プランは二つです（[`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/plans.ts)）。
 
 | プラン | 料金                     | メンバー | 無料トライアル |
 | ------ | ------------------------ | -------- | -------------- |

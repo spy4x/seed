@@ -49,6 +49,8 @@ export default {
   },
   "EmailCodeMail.ignore":
     "Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail. Rien ne changera.",
+  "EmailCodeMail.label":
+    "Ce code correspond à l’inscription marquée {label}. Utilisez-le uniquement si la page d’inscription affiche la même marque.",
   "InvitationMail.subject": "Vous êtes invité à rejoindre « {group} »",
   "InvitationMail.invited":
     "<strong>{who}</strong> vous invite à rejoindre « {group} » sur {host} en tant que {role}.",
@@ -148,6 +150,7 @@ export default {
   "SubscriberWelcomeMail.unsubscribe": "Se désabonner",
   "SubscriberIssue.reason": "Vous recevez cet e-mail parce que vous vous êtes abonné sur {host}.",
   "SubscriberIssue.readPost": "Lire l’article",
+  "SubscriberIssue.inShort": "En bref",
   "WeeklyDigestMail.subject": "Votre semaine dans vos groupes",
   "WeeklyDigestMail.intro":
     "Voici ce que les autres ont fait dans vos groupes sur {host} depuis votre dernier récapitulatif.",

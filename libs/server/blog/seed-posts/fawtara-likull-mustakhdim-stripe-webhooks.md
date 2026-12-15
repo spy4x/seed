@@ -13,6 +13,7 @@ tldr:
 topic: بالتفصيل
 intro: "تبدو الفوترة لكل مستخدم رقمًا واحدًا: الأعضاء مضروبين في السعر. الصعب أن يبقى هذا الرقم صحيحًا بينما ينضم الناس، ويتعطل Stripe، وتصل الـwebhooks مرتين أو بغير ترتيبها. هكذا يفعلها Seed، بالكود الحقيقي."
 coverAlt: "صف من مقاعد المسرح البنفسجية، على كل مقعد نبتة في أصيص، وشتلة جديدة تُنزَل بخيط نحو مقعد إضافي."
+relatedFeature: billing
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
 publishAt: 2026-11-05T09:00:00Z
@@ -31,7 +32,7 @@ webhook بمعرّف حدثه في المعاملة نفسها التي تطبّ
 ## ماذا تعني الفوترة لكل مستخدم في Seed؟
 
 الفوترة تخصّ المجموعة، وهي الفريق في Seed. لكل مجموعة اشتراك واحد يدفعه مالكها. في الكتالوج خطتان
-([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/+lib.ts)):
+([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/plans.ts)):
 
 | الخطة | السعر                | الأعضاء | التجربة |
 | ----- | -------------------- | ------- | ------- |

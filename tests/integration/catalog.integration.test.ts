@@ -27,6 +27,10 @@ import { catalogIndexNowJob } from "@server/catalog/catalog-indexnow-job.ts"
 import type { IndexNowSetup } from "@server/jobs/indexnow.ts"
 import { IMAGE_PROCESS_JOB } from "@server/files/images.ts"
 import { createAdminCatalog } from "../../apps/api/routes/admin/catalog.ts"
+import {
+  createPublicCatalogReads,
+  createPublicCatalogRoute,
+} from "../../apps/api/routes/catalog.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
@@ -114,9 +118,28 @@ function jacket(patch: Partial<CatalogItemFields> = {}) {
   return { fields, red, blue, small, medium }
 }
 
-/** Marks the photo processed, with one AVIF and one WebP width, as the worker would. */
+/** The upload every photo added straight through the repository is stored under. */
+const UPLOAD = `019a2f6c-0c00-7000-8000-0000000000a1`
+
+/** Where a photo added straight through the repository keeps its original. */
+function original(photoId: string): string {
+  return catalogPhotoObjectKey(photoId, UPLOAD)
+}
+
+/** The key the photo's image row points at: the original the worker makes its widths from. */
+async function imageKey(sql: postgres.Sql, photoId: string): Promise<string | undefined> {
+  const [row] = await sql<{ objectKey: string }[]>`
+    SELECT object_key FROM images WHERE id = ${photoId}
+  `
+  return row?.objectKey
+}
+
+/**
+ * Marks the photo processed, with one AVIF and one WebP width under its original's key, as the
+ * worker would.
+ */
 async function process(sql: postgres.Sql, photoId: string): Promise<void> {
-  const key = catalogPhotoObjectKey(photoId)
+  const key = await imageKey(sql, photoId)
   await sql`UPDATE images SET processed_at = now() WHERE id = ${photoId}`
   await sql`
     INSERT INTO image_variants (object_key, image_id, content_type, width, height) VALUES
@@ -168,7 +191,7 @@ Deno.test(`a save names the version it saw, and keeps only the sold-out sizes it
     const { fields, blue, small } = jacket()
     const item = await catalog.createItem(uuidV7(), fields, actor)
     const photo = uuidV7()
-    await catalog.addPhoto(item.id, photo, catalogPhotoObjectKey(photo), actor)
+    await catalog.addPhoto(item.id, photo, original(photo), actor)
     await catalog.updatePhoto(item.id, photo, { alt: {}, colourId: fields.colours[0].id }, actor)
 
     const onlyBlue = {
@@ -252,11 +275,11 @@ Deno.test(`a photo queues its processing, keeps its order, and takes its image w
     const item = await catalog.createItem(uuidV7(), jacket().fields, actor)
     const [a, b, c] = [uuidV7(), uuidV7(), uuidV7()]
     for (const id of [a, b, c]) {
-      const added = await catalog.addPhoto(item.id, id, catalogPhotoObjectKey(id), actor)
+      const added = await catalog.addPhoto(item.id, id, original(id), actor)
       expect(added).toMatchObject({ added: true, photo: { id, state: `preparing` } })
     }
     // A retried upload answers the photo it made.
-    expect(await catalog.addPhoto(item.id, a, catalogPhotoObjectKey(a), actor)).toMatchObject({
+    expect(await catalog.addPhoto(item.id, a, original(a), actor)).toMatchObject({
       added: false,
     })
     const jobs = await sql<{ aggregateId: string }[]>`
@@ -271,7 +294,7 @@ Deno.test(`a photo queues its processing, keeps its order, and takes its image w
     await process(sql, c)
     expect((await catalog.listItems())[0]).toMatchObject({ coverId: c, photoCount: 3 })
     expect(await catalog.photoWidth(c, `narrowest`)).toEqual({
-      objectKey: `${catalogPhotoObjectKey(c)}/480.webp`,
+      objectKey: `${original(c)}/480.webp`,
       contentType: `image/webp`,
       final: true,
     })
@@ -284,9 +307,9 @@ Deno.test(`a photo queues its processing, keeps its order, and takes its image w
       SELECT object_key FROM file_deletions ORDER BY object_key
     `
     expect(queued.map((row) => row.objectKey)).toEqual([
-      catalogPhotoObjectKey(c),
-      `${catalogPhotoObjectKey(c)}/480.avif`,
-      `${catalogPhotoObjectKey(c)}/480.webp`,
+      original(c),
+      `${original(c)}/480.avif`,
+      `${original(c)}/480.webp`,
     ])
 
     // Deleting the item takes the rest of its photos and their images along.
@@ -311,11 +334,11 @@ Deno.test(`a photo is ready for the admin once its narrowest width is stored, be
       actor,
     )
     const photo = uuidV7()
-    await catalog.addPhoto(item.id, photo, catalogPhotoObjectKey(photo), actor)
+    await catalog.addPhoto(item.id, photo, original(photo), actor)
     await catalog.setStatus(item.id, item.version, `published`, actor)
 
     // What the first image job stores: the narrowest width, with the image not processed yet.
-    const key = catalogPhotoObjectKey(photo)
+    const key = original(photo)
     await sql`
       INSERT INTO image_variants (object_key, image_id, content_type, width, height) VALUES
         (${`${key}/480.webp`}, ${photo}, 'image/webp', 480, 640)
@@ -345,50 +368,252 @@ Deno.test(`an item keeps ${CATALOG_PHOTOS_MAX} photos at most`, async () => {
     const item = await catalog.createItem(uuidV7(), jacket().fields, actor)
     for (let n = 0; n < CATALOG_PHOTOS_MAX; n++) {
       const id = uuidV7()
-      await catalog.addPhoto(item.id, id, catalogPhotoObjectKey(id), actor)
+      await catalog.addPhoto(item.id, id, original(id), actor)
     }
     const extra = uuidV7()
     expect(
-      await refusal(() => catalog.addPhoto(item.id, extra, catalogPhotoObjectKey(extra), actor)),
+      await refusal(() => catalog.addPhoto(item.id, extra, original(extra), actor)),
     ).toBe(`TOO_MANY`)
-    expect(await catalog.addPhoto(uuidV7(), extra, catalogPhotoObjectKey(extra), actor)).toBeNull()
+    expect(await catalog.addPhoto(uuidV7(), extra, original(extra), actor)).toBeNull()
   })
 })
 
-Deno.test(`an uploaded photo's bytes are stored once, and deleted when the photo is not kept`, async () => {
+/**
+ * The admin's catalog service over `sql`, with a file store that records every key stored and
+ * deleted. `onPut` runs inside each put, so a test can act while bytes are being stored. With
+ * `deleteFails` every delete is recorded, then rejected, as by a store that does not answer.
+ */
+function uploads(
+  sql: postgres.Sql,
+  onPut: () => Promise<unknown> = () => Promise.resolve(),
+  deleteFails = false,
+) {
+  const stored: string[] = []
+  const deleted: string[] = []
+  const files = {
+    put: async (key: string) => {
+      stored.push(key)
+      await onPut()
+    },
+    delete: (key: string) => (
+      deleted.push(key), deleteFails ? Promise.reject(new Error(`store down`)) : Promise.resolve()
+    ),
+    read: () => Promise.resolve(null),
+  }
+  const settings = { currency: `USD`, languages: [`en`, `vi`] }
+  return { catalog: createAdminCatalog(sql, { settings, files }), stored, deleted }
+}
+
+/** A put that waits until `count` puts have started, so parallel uploads all store, then insert. */
+function together(count: number): () => Promise<void> {
+  let arrived = 0
+  const { promise, resolve } = Promise.withResolvers<void>()
+  return () => {
+    if (++arrived === count) resolve()
+    return promise
+  }
+}
+
+/** How many rows `catalog_photos` has for `photoId`. */
+async function photoRows(sql: postgres.Sql, photoId: string): Promise<number> {
+  const [{ count }] = await sql<{ count: number }[]>`
+    SELECT count(*)::int AS count FROM catalog_photos WHERE id = ${photoId}
+  `
+  return count
+}
+
+const BYTES = new Uint8Array([1])
+
+Deno.test(`a photo for a missing item stores nothing, and one whose item goes meanwhile deletes its bytes`, async () => {
   await withSchema(async (sql) => {
-    const stored: string[] = []
-    const deleted: string[] = []
-    const files = {
-      put: (key: string) => (stored.push(key), Promise.resolve()),
-      delete: (key: string) => (deleted.push(key), Promise.resolve()),
-      read: () => Promise.resolve(null),
-    }
-    const settings = { currency: `USD`, languages: [`en`, `vi`] }
-    const catalog = createAdminCatalog(sql, { settings, files })
     const actor = await operator(sql)
-    const bytes = new Uint8Array([1])
-    const first = uuidV7()
+    const missing = uploads(sql)
+    expect(await missing.catalog.addPhoto(uuidV7(), uuidV7(), BYTES, actor)).toBeNull()
+    expect(missing.stored).toEqual([])
 
-    expect(await catalog.addPhoto(uuidV7(), first, bytes, actor)).toBeNull()
-    expect(stored).toEqual([])
+    const item = await missing.catalog.createItem(uuidV7(), jacket().fields, actor)
+    const gone = uploads(sql, () => sql`DELETE FROM catalog_items WHERE id = ${item.id}`)
+    expect(await gone.catalog.addPhoto(item.id, uuidV7(), BYTES, actor)).toBeNull()
+    expect(gone.stored).toHaveLength(1)
+    expect(gone.deleted).toEqual(gone.stored)
+  })
+})
 
+Deno.test(`a new photo keeps the bytes it stored under a key of its own upload`, async () => {
+  await withSchema(async (sql) => {
+    const { catalog, stored, deleted } = uploads(sql)
+    const actor = await operator(sql)
     const item = await catalog.createItem(uuidV7(), jacket().fields, actor)
-    expect(await catalog.addPhoto(item.id, first, bytes, actor)).toMatchObject({ id: first })
-    // A retry answers the same photo and leaves the first bytes alone.
-    expect(await catalog.addPhoto(item.id, first, bytes, actor)).toMatchObject({ id: first })
-    expect({ stored, deleted }).toEqual({ stored: [catalogPhotoObjectKey(first)], deleted: [] })
+    const id = uuidV7()
+    expect(await catalog.addPhoto(item.id, id, BYTES, actor)).toMatchObject({ id })
+    expect(stored).toHaveLength(1)
+    expect(stored[0]).toMatch(new RegExp(`^catalog/${id}/[0-9a-f-]{36}$`))
+    expect(await imageKey(sql, id)).toBe(stored[0])
+    expect(deleted).toEqual([])
+  })
+})
 
-    for (let n = 1; n < CATALOG_PHOTOS_MAX; n++) {
-      await catalog.addPhoto(item.id, uuidV7(), bytes, actor)
-    }
-    const extra = uuidV7()
-    stored.length = 0
-    await expect(catalog.addPhoto(item.id, extra, bytes, actor)).rejects.toThrow(CatalogError)
-    expect({ stored, deleted }).toEqual({
-      stored: [catalogPhotoObjectKey(extra)],
-      deleted: [catalogPhotoObjectKey(extra)],
+Deno.test(`a retried upload answers the same photo, keeps the first bytes and deletes its own`, async () => {
+  await withSchema(async (sql) => {
+    const { catalog, stored, deleted } = uploads(sql)
+    const actor = await operator(sql)
+    const item = await catalog.createItem(uuidV7(), jacket().fields, actor)
+    const id = uuidV7()
+    const first = await catalog.addPhoto(item.id, id, BYTES, actor)
+    expect(await catalog.addPhoto(item.id, id, BYTES, actor)).toEqual(first)
+    expect(stored).toHaveLength(2)
+    expect(stored[0]).not.toBe(stored[1])
+    expect(await imageKey(sql, id)).toBe(stored[0])
+    expect(deleted).toEqual([stored[1]])
+    expect(await photoRows(sql, id)).toBe(1)
+  })
+})
+
+Deno.test(`two parallel uploads of one photo to one item keep one photo with bytes that exist`, async () => {
+  await withSchema(async (sql) => {
+    const { catalog, stored, deleted } = uploads(sql, together(2))
+    const actor = await operator(sql)
+    const item = await catalog.createItem(uuidV7(), jacket().fields, actor)
+    const id = uuidV7()
+    const answers = await Promise.all([
+      catalog.addPhoto(item.id, id, BYTES, actor),
+      catalog.addPhoto(item.id, id, BYTES, actor),
+    ])
+    expect(answers.map((photo) => photo?.id)).toEqual([id, id])
+    expect(await photoRows(sql, id)).toBe(1)
+    const kept = await imageKey(sql, id)
+    expect(stored).toHaveLength(2)
+    expect(stored).toContain(kept)
+    expect(deleted).toEqual(stored.filter((key) => key !== kept))
+  })
+})
+
+Deno.test(`two parallel uploads of one photo id to two items keep one, and refuse the other as taken`, async () => {
+  await withSchema(async (sql) => {
+    const { catalog, stored, deleted } = uploads(sql, together(2))
+    const actor = await operator(sql)
+    const items = [
+      await catalog.createItem(uuidV7(), jacket().fields, actor),
+      await catalog.createItem(uuidV7(), jacket({ slug: `linen-shirt` }).fields, actor),
+    ]
+    const id = uuidV7()
+    const answers = await Promise.allSettled(
+      items.map((item) => catalog.addPhoto(item.id, id, BYTES, actor)),
+    )
+    const won = answers.findIndex((answer) => answer.status === `fulfilled`)
+    const lost = answers.find((answer) => answer.status === `rejected`)
+    expect(won).not.toBe(-1)
+    expect(lost?.reason).toBeInstanceOf(CatalogError)
+    expect((lost?.reason as CatalogError).code).toBe(`ID_ALREADY_EXISTS`)
+
+    const [row] = await sql<
+      { itemId: string }[]
+    >`SELECT item_id FROM catalog_photos WHERE id = ${id}`
+    expect(row.itemId).toBe(items[won].id)
+    const kept = await imageKey(sql, id)
+    expect(stored).toHaveLength(2)
+    expect(stored).toContain(kept)
+    expect(deleted).toEqual(stored.filter((key) => key !== kept))
+  })
+})
+
+Deno.test(`a photo id another item is inserting meanwhile is refused as taken, not as a database error`, async () => {
+  await withSchema(async (sql) => {
+    const catalog = new PostgresCatalog(sql)
+    const actor = await operator(sql)
+    const mine = await catalog.createItem(uuidV7(), jacket().fields, actor)
+    const theirs = await catalog.createItem(uuidV7(), jacket({ slug: `other` }).fields, actor)
+    const id = uuidV7()
+
+    // The other upload has inserted its rows and not committed yet, so this one sees no photo.
+    const inserted = Promise.withResolvers<void>()
+    const commit = Promise.withResolvers<void>()
+    const other = sql.begin(async (tx) => {
+      await tx`INSERT INTO images (id, object_key) VALUES (${id}, ${`catalog/${id}/theirs`})`
+      await tx`INSERT INTO catalog_photos (id, item_id, position) VALUES (${id}, ${theirs.id}, 0)`
+      inserted.resolve()
+      await commit.promise
     })
+    await inserted.promise
+    const refused = refusal(() => catalog.addPhoto(mine.id, id, original(id), actor))
+
+    // Commit only once this upload waits on the other's row, so it meets the unique key.
+    const deadline = Date.now() + 10_000
+    while (Date.now() < deadline) {
+      const [{ waiting }] = await sql<{ waiting: number }[]>`
+        SELECT count(*)::int AS waiting FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'
+      `
+      if (waiting > 0) break
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+    expect(Date.now()).toBeLessThan(deadline)
+    commit.resolve()
+    await other
+    expect(await refused).toBe(`ID_ALREADY_EXISTS`)
+  })
+})
+
+Deno.test(`a photo over the item's limit is refused, and its bytes deleted`, async () => {
+  await withSchema(async (sql) => {
+    const { catalog, stored, deleted } = uploads(sql)
+    const actor = await operator(sql)
+    const item = await catalog.createItem(uuidV7(), jacket().fields, actor)
+    for (let n = 0; n < CATALOG_PHOTOS_MAX; n++) {
+      await catalog.addPhoto(item.id, uuidV7(), BYTES, actor)
+    }
+    stored.length = 0
+    expect(await refusal(() => catalog.addPhoto(item.id, uuidV7(), BYTES, actor))).toBe(`TOO_MANY`)
+    expect(stored).toHaveLength(1)
+    expect(deleted).toEqual(stored)
+  })
+})
+
+/** The object keys waiting in `file_deletions`, in order. */
+async function queuedDeletions(sql: postgres.Sql): Promise<string[]> {
+  const rows = await sql<{ objectKey: string }[]>`
+    SELECT object_key FROM file_deletions ORDER BY object_key
+  `
+  return rows.map((row) => row.objectKey)
+}
+
+Deno.test(`bytes no photo keeps are queued for the worker when the store fails to delete them`, async () => {
+  await withSchema(async (sql) => {
+    const actor = await operator(sql)
+    const failing = uploads(sql, undefined, true)
+    const item = await failing.catalog.createItem(uuidV7(), jacket().fields, actor)
+    const id = uuidV7()
+    const first = await failing.catalog.addPhoto(item.id, id, BYTES, actor)
+    // A retry of a kept photo still answers that photo.
+    expect(await failing.catalog.addPhoto(item.id, id, BYTES, actor)).toEqual(first)
+    expect(failing.deleted).toEqual([failing.stored[1]])
+
+    // An item that goes while its photo is stored still answers null.
+    const other = await failing.catalog.createItem(
+      uuidV7(),
+      jacket({ slug: `other` }).fields,
+      actor,
+    )
+    const gone = uploads(sql, () => sql`DELETE FROM catalog_items WHERE id = ${other.id}`, true)
+    expect(await gone.catalog.addPhoto(other.id, uuidV7(), BYTES, actor)).toBeNull()
+    expect(gone.deleted).toEqual(gone.stored)
+
+    expect(await queuedDeletions(sql)).toEqual([failing.stored[1], gone.stored[0]].sort())
+  })
+})
+
+Deno.test(`a refused photo whose bytes the store fails to delete is queued, and still refused`, async () => {
+  await withSchema(async (sql) => {
+    const { catalog, stored, deleted } = uploads(sql, undefined, true)
+    const actor = await operator(sql)
+    const item = await catalog.createItem(uuidV7(), jacket().fields, actor)
+    for (let n = 0; n < CATALOG_PHOTOS_MAX; n++) {
+      await catalog.addPhoto(item.id, uuidV7(), BYTES, actor)
+    }
+    stored.length = 0
+    expect(await refusal(() => catalog.addPhoto(item.id, uuidV7(), BYTES, actor))).toBe(`TOO_MANY`)
+    expect(deleted).toEqual(stored)
+    expect(await queuedDeletions(sql)).toEqual(stored)
   })
 })
 
@@ -442,13 +667,17 @@ Deno.test(`the website reads published items only, with the photos that are read
       actor,
     )
     const [ready, waiting, drafted, later] = [uuidV7(), uuidV7(), uuidV7(), uuidV7()]
-    await catalog.addPhoto(live.id, waiting, catalogPhotoObjectKey(waiting), actor)
-    await catalog.addPhoto(live.id, ready, catalogPhotoObjectKey(ready), actor)
-    await catalog.addPhoto(live.id, later, catalogPhotoObjectKey(later), actor)
-    await catalog.addPhoto(draft.id, drafted, catalogPhotoObjectKey(drafted), actor)
+    await catalog.addPhoto(live.id, waiting, original(waiting), actor)
+    await catalog.addPhoto(live.id, ready, original(ready), actor)
+    await catalog.addPhoto(live.id, later, original(later), actor)
+    await catalog.addPhoto(draft.id, drafted, original(drafted), actor)
+    // Uploaded before each upload had a key of its own: its widths are at `catalog/<id>/<file>`.
+    const older = uuidV7()
+    await catalog.addPhoto(live.id, older, `catalog/${older}`, actor)
     await process(sql, ready)
     await process(sql, drafted)
     await process(sql, later)
+    await process(sql, older)
 
     const settings = { currency: `VND`, languages: [`vi`, `en`] }
     const site = await readPublicCatalog(sql, settings)
@@ -470,20 +699,71 @@ Deno.test(`the website reads published items only, with the photos that are read
     expect(JSON.stringify(site)).not.toContain(live.id)
 
     const page = await readPublicItem(sql, `zip-jacket`)
-    expect(page?.photos.map((photo) => photo.id)).toEqual([ready, later])
+    expect(page?.photos.map((photo) => photo.id)).toEqual([ready, later, older])
     expect(page?.sizes.map((size) => size.label)).toEqual([`S`, `M`])
     expect(await readPublicItem(sql, `draft`)).toBeNull()
 
+    // A width is found by its photo and file name, under whichever key its upload was stored.
     expect(await readPublicPhotoFile(sql, ready, `480.webp`)).toEqual({
-      objectKey: `${catalogPhotoObjectKey(ready)}/480.webp`,
+      objectKey: `${original(ready)}/480.webp`,
       contentType: `image/webp`,
+    })
+    expect(await readPublicPhotoFile(sql, older, `480.avif`)).toEqual({
+      objectKey: `catalog/${older}/480.avif`,
+      contentType: `image/avif`,
     })
     expect(await readPublicPhotoFile(sql, drafted, `480.webp`)).toBeNull()
     expect(await readPublicPhotoFile(sql, ready, `../480.webp`)).toBeNull()
+    expect(await readPublicPhotoFile(sql, ready, `80.webp`)).toBeNull()
+    expect(await readPublicPhotoFile(sql, ready, `960.webp`)).toBeNull()
 
     await catalog.setStatus(live.id, 2, `hidden`, actor)
     expect((await readPublicCatalog(sql, settings)).items).toEqual([])
     expect(await readPublicPhotoFile(sql, ready, `480.webp`)).toBeNull()
+  })
+})
+
+Deno.test(`the public photo route answers 404 until the photo's image is processed`, async () => {
+  await withSchema(async (sql) => {
+    const catalog = new PostgresCatalog(sql)
+    const actor = await operator(sql)
+    const category = await catalog.createCategory(uuidV7(), {
+      slug: `coats`,
+      name: { en: `Coats` },
+    }, actor)
+    const item = await catalog.createItem(
+      uuidV7(),
+      jacket({ slug: `coat`, categoryId: category.id }).fields,
+      actor,
+    )
+    await catalog.setStatus(item.id, 1, `published`, actor)
+    const photo = uuidV7()
+    const key = original(photo)
+    const bytes = new Uint8Array([1, 2, 3])
+    await catalog.addPhoto(item.id, photo, key, actor)
+    // First job stored the narrowest width; the second has not finished the image yet.
+    await sql`
+      INSERT INTO image_variants (object_key, image_id, content_type, width, height)
+      VALUES (${`${key}/480.webp`}, ${photo}, 'image/webp', 480, 640)
+    `
+    const route = createPublicCatalogRoute(
+      createPublicCatalogReads(
+        sql,
+        { currency: `VND`, languages: [`en`] },
+        (objectKey) => Promise.resolve(objectKey === `${key}/480.webp` ? bytes : null),
+      ),
+    )
+
+    expect(await readPublicPhotoFile(sql, photo, `480.webp`)).toBeNull()
+    expect((await route.request(`/photos/${photo}/480.webp`)).status).toBe(404)
+
+    await sql`UPDATE images SET processed_at = now() WHERE id = ${photo}`
+    const ok = await route.request(`/photos/${photo}/480.webp`)
+    expect(ok.status).toBe(200)
+    expect(new Uint8Array(await ok.arrayBuffer())).toEqual(bytes)
+
+    await sql`UPDATE images SET refused = 1 WHERE id = ${photo}`
+    expect((await route.request(`/photos/${photo}/480.webp`)).status).toBe(404)
   })
 })
 
@@ -707,6 +987,30 @@ Deno.test(`"Copy link" makes one link per item and source, however often it is p
     // A source or item that is gone makes no link.
     expect(await service.trackingLink(item.id, uuidV7(), actor)).toBeNull()
     expect(await service.trackingLink(uuidV7(), source, actor)).toBeNull()
+  })
+})
+
+Deno.test(`"Copy link" draws a new code once when another link holds the first`, async () => {
+  await withSchema(async (sql) => {
+    const actor = await operator(sql)
+    const catalog = new PostgresCatalog(sql)
+    const [zalo, insta] = [uuidV7(), uuidV7()]
+    await catalog.createSource(zalo, { name: `Zalo group A`, slug: `zalo-a` }, actor)
+    await catalog.createSource(insta, { name: `Instagram`, slug: `instagram` }, actor)
+    const item = await catalog.createItem(uuidV7(), jacket().fields, actor)
+    const code = `AbCdEfGh_-1`
+    await catalog.trackingLink(item.id, zalo, { id: uuidV7(), code }, actor)
+
+    const made = await catalog.trackingLink(item.id, insta, { id: uuidV7(), code }, actor)
+    expect(made?.created).toBe(true)
+    expect(made?.link.code).toMatch(/^[A-Za-z0-9_-]{11}$/)
+    expect(made?.link.code).not.toBe(code)
+    expect((await catalog.itemLinks(item.id)).map((link) => link.code)).toEqual([
+      code,
+      made?.link.code,
+    ])
+    expect((await auditKinds(sql)).filter((kind) => kind === CATALOG_AUDIT_KINDS.linkCreated))
+      .toHaveLength(2)
   })
 })
 

@@ -40,6 +40,8 @@ export default {
     "other": "It works once, for {count} minutes.",
   },
   "EmailCodeMail.ignore": "If you didn't ask for this, ignore this email. Nothing will change.",
+  "EmailCodeMail.label":
+    "This code answers the sign-up marked {label}. Use it only if the sign-up page shows the same mark.",
   "InvitationMail.subject": 'You\'re invited to join "{group}"',
   "InvitationMail.invited":
     '<strong>{who}</strong> invited you to join "{group}" at {host} as {role}.',
@@ -129,6 +131,7 @@ export default {
   "SubscriberWelcomeMail.unsubscribe": "Unsubscribe",
   "SubscriberIssue.reason": "You're getting this email because you subscribed at {host}.",
   "SubscriberIssue.readPost": "Read the post",
+  "SubscriberIssue.inShort": "In short",
   "WeeklyDigestMail.subject": "Your week in your groups",
   "WeeklyDigestMail.intro":
     "Here's what others did in your groups at {host} since your last digest.",

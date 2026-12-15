@@ -19,7 +19,7 @@ import {
   adminGroupRows,
   OPERATOR_DETAIL,
 } from "@server/groups/admin-groups.ts"
-import { insertUser, team, withSchema } from "./group-team.ts"
+import { auditRows, insertUser, operatorUser, team, withSchema } from "./group-team.ts"
 
 /**
  * The operator area's groups module (#426) against a real Postgres built from schema.sql: the
@@ -32,12 +32,6 @@ import { insertUser, team, withSchema } from "./group-team.ts"
 
 /** Text that must never leave the API: every string written inside the group carries it. */
 const SECRET = `TOP-SECRET`
-
-async function operatorUser(sql: postgres.Sql, role: UserRole): Promise<number> {
-  const id = await insertUser(sql)
-  await sql`UPDATE users SET role = ${role} WHERE id = ${id}`
-  return id
-}
 
 async function name(sql: postgres.Sql, userId: number, first: string, email: string) {
   await sql`UPDATE users SET first_name = ${first} WHERE id = ${userId}`
@@ -69,21 +63,6 @@ async function insertInvitation(
     )
   `
   return id
-}
-
-async function auditRows(sql: postgres.Sql, groupId: string, kind: string) {
-  return await sql<
-    {
-      actorUserId: number
-      targetUserId: number | null
-      entityId: string | null
-      details: Record<string, unknown>
-    }[]
-  >`
-    SELECT actor_user_id, target_user_id, entity_id, details FROM audit_events
-    WHERE group_id = ${groupId} AND event_kind = ${kind}
-    ORDER BY id
-  `
 }
 
 Deno.test(`the group list searches names and owners, sorts, pages and counts`, async () => {
@@ -145,6 +124,57 @@ Deno.test(`the group list searches names and owners, sorts, pages and counts`, a
     `
     expect((await rows.list({ ...ADMIN_GROUP_NO_FILTER, status: `deleted` }, 25)).total).toBe(1)
     expect((await rows.list({ ...ADMIN_GROUP_NO_FILTER, status: `active` }, 25)).total).toBe(5)
+  })
+})
+
+Deno.test(`the group list and page show a gifted plan over the subscription's, and free once the gift ends`, async () => {
+  await withSchema(async (sql) => {
+    const { repository, owner } = await team(sql)
+    const group = async (name: string) =>
+      (await repository.create({ id: uuidV7(), name }, owner)).group.id
+    const subscribe = (groupId: string, planId: string) =>
+      sql`
+        INSERT INTO subscriptions (group_id, provider_subscription_id, plan_id, status,
+          provider_event_at, provider_event_rank)
+        VALUES (${groupId}, ${`sub_${groupId}`}, ${planId}, ${BillingStatus.Active}, now(), 1)
+      `
+    const gift = (
+      groupId: string,
+      planId: string,
+      ends: { givenAt?: string; endsAt?: string | null; endedAt?: string | null } = {},
+    ) =>
+      sql`
+        INSERT INTO billing_gifts (id, group_id, plan_id, reason, given_by, given_at, ends_at,
+          ended_at)
+        VALUES (
+          ${uuidV7()}, ${groupId}, ${planId}, 'a partner', ${owner},
+          now() - ${ends.givenAt ?? `2 days`}::interval,
+          now() + ${ends.endsAt ?? null}::interval, now() - ${ends.endedAt ?? null}::interval
+        )
+      `
+    const none = await group(`None`)
+    const paying = await group(`Paying`)
+    await subscribe(paying, `pro`)
+    const gifted = await group(`Gifted`)
+    await gift(gifted, `pro`)
+    const expired = await group(`Expired`)
+    await gift(expired, `pro`, { endsAt: `-1 day` })
+    const ended = await group(`Ended`)
+    await gift(ended, `pro`, { endedAt: `1 day` })
+    await subscribe(ended, `team`)
+    const both = await group(`Both`)
+    await gift(both, `pro`, { endsAt: `1 day` })
+    await subscribe(both, `team`)
+    const retired = await group(`Retired`)
+    await gift(retired, `retired`)
+    const rows = adminGroupRows(sql)
+
+    const { groups } = await rows.list(ADMIN_GROUP_NO_FILTER, 50)
+    const planOf = (id: string) => groups.find((row) => row.id === id)?.planId
+
+    expect([none, paying, gifted, expired, ended, both, retired].map(planOf))
+      .toEqual([`free`, `pro`, `pro`, `free`, `team`, `pro`, `free`])
+    expect((await rows.find(gifted))?.group.planId).toBe(`pro`)
   })
 })
 

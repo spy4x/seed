@@ -57,7 +57,7 @@ Seed 是我开发的，所以我不是中立的一方。下面关于其他项目
 
 Seed 面向“按团队付费”的产品，部署在你自己掌控的服务器上。目前 `main` 分支已有：密码、通行密钥、Google、GitHub 和邮箱链接登录，身份验证器 App 的双因素认证，带四种角色和邀请功能的群组，按成员计费的 Stripe 订阅（含免费套餐和 14 天试用），独立域名上的管理后台，文件存储，应用内、Web 推送和 Telegram 通知，可离线打开的应用，以及包括简体中文在内的九种语言。
 
-坦白说它的短板：只支持 Stripe；服务端运行在 Deno 2 上（支持 Node 和 Bun 已在[计划中][runtime]，暂无日期）；不适合 Serverless；目前只有一位维护者，就是我。
+坦白说它的短板：只支持 Stripe；工具链和测试需要 Deno（服务端本身也能跑在 [Node 和 Bun][runtime] 上）；不适合 Serverless；目前只有一位维护者，就是我。
 
 ## 从哪里开始？
 
@@ -65,7 +65,7 @@ Seed 面向“按团队付费”的产品，部署在你自己掌控的服务器
 
 [seed]: https://github.com/spy4x/seed
 [billing]: https://github.com/spy4x/seed/blob/main/docs/billing.md
-[runtime]: https://github.com/spy4x/seed/issues/623
+[runtime]: /blog/seed-zhichi-deno-node-bun
 [opensaas]: https://github.com/wasp-lang/open-saas
 [next]: https://github.com/nextjs/saas-starter
 [ix]: https://github.com/ixartz/SaaS-Boilerplate

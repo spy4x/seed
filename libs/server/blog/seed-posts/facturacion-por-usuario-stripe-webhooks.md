@@ -13,6 +13,7 @@ tldr:
 topic: A fondo
 intro: "Cobrar por usuario parece un solo número: miembros por precio. Lo difícil es que ese número siga siendo correcto mientras la gente entra, Stripe se cae y los webhooks llegan dos veces o desordenados. Así lo hace Seed, con el código real."
 coverAlt: "Una fila de butacas de teatro violetas, cada una con una planta en maceta, mientras un brote nuevo baja colgado de un hilo hacia una butaca más."
+relatedFeature: billing
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
 publishAt: 2026-11-05T09:00:00Z
@@ -32,7 +33,7 @@ handler de webhooks que funcionaba bien hasta que Stripe lo reintentó. Todo est
 ## ¿Qué significa facturar por usuario en Seed?
 
 La facturación pertenece a un grupo, el equipo de Seed. Cada grupo tiene una suscripción, que paga
-su propietario. El catálogo tiene dos planes ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/+lib.ts)):
+su propietario. El catálogo tiene dos planes ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/plans.ts)):
 
 | Plan | Precio                    | Miembros | Prueba  |
 | ---- | ------------------------- | -------- | ------- |

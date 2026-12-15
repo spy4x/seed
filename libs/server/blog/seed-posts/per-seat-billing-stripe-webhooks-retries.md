@@ -33,7 +33,7 @@ webhook handler that worked fine until Stripe retried it. Everything below is in
 ## What does per-seat billing mean in Seed?
 
 Billing belongs to a group, Seed's team. Each group has one subscription, paid by its owner. The
-catalog has two plans ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/+lib.ts)):
+catalog has two plans ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/plans.ts)):
 
 | Plan | Price                    | Members  | Trial   |
 | ---- | ------------------------ | -------- | ------- |

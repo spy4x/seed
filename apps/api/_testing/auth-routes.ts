@@ -32,6 +32,9 @@ import { createSignInDevice } from "../services/sign-in-device.ts"
 /** When the fake sign-in's waiting sign-up stops working. */
 export const WAITING_UNTIL = new Date("2026-10-17T10:10:00.000Z")
 
+/** The id of the fake sign-in's waiting sign-up. */
+export const WAITING_SIGN_UP_ID = "0199f2a0-0000-7000-8000-000000000001"
+
 /** When the fake sign-in says a deleted account goes for good. */
 export const DELETE_AFTER = new Date("2026-10-11T08:00:00.000Z")
 
@@ -90,7 +93,12 @@ export function fakeSignIn(
     requestSignUp: (_c, email) => (
       calls.push("requestSignUp"), logins.push(email), Promise.resolve(succeed)
     ),
-    waitingSignUp: () => Promise.resolve({ email: "alice@example.com", expiresAt: WAITING_UNTIL }),
+    waitingSignUp: () =>
+      Promise.resolve({
+        id: WAITING_SIGN_UP_ID,
+        email: "alice@example.com",
+        expiresAt: WAITING_UNTIL,
+      }),
     resendSignUpCode: () => (calls.push("resendSignUpCode"), Promise.resolve(succeed)),
     cancelSignUp: () => (calls.push("cancelSignUp"), Promise.resolve()),
     completeSignUp: async () => {

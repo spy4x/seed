@@ -343,6 +343,7 @@ export default {
   "GroupImport.tooLarge": "Le fichier dépasse {size} Mo.",
   "GroupImport.checking": "Vérification du fichier…",
   "GroupImport.contains": "Contenu : {contents}.",
+  "GroupImport.skipped": "Non importé, car désactivé dans cette application : {contents}.",
   "GroupImport.refused": "Ce fichier ne peut pas être importé. Rien n’a été enregistré.",
   "GroupImport.unchecked": "Impossible de vérifier le fichier.",
   "GroupImport.title": "Importer un groupe",
@@ -401,8 +402,7 @@ export default {
   "Import.readFailed": "Impossible de lire ce fichier",
   "Import.chooseAnother": "Choisir un autre fichier",
   "Import.needsInput": "Ce fichier a besoin de précisions de votre part",
-  "Import.needsInputCode":
-    "Le fichier ne peut pas être lu tant que vous n’avez pas répondu. Motif : {reason}",
+  "Import.needsInputNoForm": "Impossible de lire ce fichier ici. Choisissez un autre fichier.",
   "Import.readAgain": "Relire",
   "Import.readingAgain": "Nouvelle lecture…",
   "Import.match": "Associez les colonnes",
@@ -413,6 +413,7 @@ export default {
   },
   "Import.further": "Plus loin dans le fichier",
   "Import.line": "Ligne",
+  "Import.emptyCell": "Vide",
   "Import.problem": "Problème",
   "Import.more": {
     "one": "et {count} autre",
@@ -460,6 +461,11 @@ export default {
   "Import.undo": "Annuler l’import",
   "Import.undoing": "Annulation…",
   "Import.cancel": "Annuler",
+  "Import.cancelImport": "Abandonner l’import",
+  "Import.cancelling": "Abandon en cours…",
+  "Import.cancelTitle": "Abandonner cet import ?",
+  "Import.cancelText": "Le fichier et son aperçu sont supprimés. Rien n’en a été enregistré.",
+  "Import.cancelKeep": "Le garder",
   "Import.undone": "Import annulé",
   "Import.gone": "Cet import n’existe plus",
   "Import.goneText": "Un fichier jamais importé est supprimé au bout d’un jour.",
@@ -623,10 +629,13 @@ export default {
     "Vous avez déplacé {notes} de « <value>{from}</value> » vers « <value>{to}</value> ». Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
   "GroupMoveAll.doneWithTags":
     "Vous avez déplacé {notes} et {tags} de « <value>{from}</value> » vers « <value>{to}</value> ». Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
+  "GroupMoveAll.doneUnnamed":
+    "Vous avez déplacé {notes} de « <value>{from}</value> » vers l’autre groupe. Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "Vous avez déplacé {notes} et {tags} de « <value>{from}</value> » vers l’autre groupe. Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
   "GroupMoveAll.keep": "Garder le groupe",
   "GroupMoveAll.delete": "Supprimer « {name} »…",
   "GroupMoveAll.failed": "Impossible de déplacer les données",
-  "GroupMoveAll.otherGroup": "l’autre groupe",
   "GroupPicker.label": "Groupe : {name}",
   "GroupPicker.choose": "Choisir un groupe",
   "GroupPicker.tip": "{name} · {role}",
@@ -869,10 +878,13 @@ export default {
     "Vous êtes maintenant propriétaire de « <group>{group}</group> ».",
   "NotificationsScreen.roleMember": "Vous êtes maintenant membre de « <group>{group}</group> ».",
   "NotificationsScreen.invited": "Vous êtes invité à rejoindre « <group>{group}</group> ».",
+  "NotificationsScreen.invitedUnnamed": "Vous êtes invité à rejoindre un groupe.",
   "NotificationsScreen.roleChanged": "Votre rôle dans « <group>{group}</group> » a changé.",
+  "NotificationsScreen.roleChangedUnnamed": "Votre rôle dans un groupe a changé.",
   "NotificationsScreen.removed": "Vous avez été retiré de « <group>{group}</group> ».",
+  "NotificationsScreen.removedUnnamed": "Vous avez été retiré d’un groupe.",
   "NotificationsScreen.owned": "Vous êtes maintenant propriétaire de « <group>{group}</group> ».",
-  "NotificationsScreen.someGroup": "un groupe",
+  "NotificationsScreen.ownedUnnamed": "Vous êtes maintenant propriétaire d’un groupe.",
   "NotificationsScreen.reminderFirstNote":
     "Gardez la note que vous venez d’écrire. Pour l’instant, elle n’existe que dans ce navigateur. Ajoutez une méthode de connexion pour l’ouvrir sur n’importe quel appareil.",
   "NotificationsScreen.reminderThirdVisit":
@@ -1916,6 +1928,7 @@ export default {
       "Elle a pris plus de {count} minutes, ou le code a été mal saisi trop de fois. Rien n’a été créé.",
   },
   "SignUpCodeScreen.startAgain": "Recommencer",
+  "SignUpCodeScreen.label": "Utilisez uniquement l’e-mail marqué <label>{label}</label>.",
   "SignedInDevices.failed": "Impossible de déconnecter cet appareil",
   "SignedInDevices.savedTitle": "Copie enregistrée de vos appareils",
   "SignedInDevices.savedBody":

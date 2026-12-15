@@ -56,7 +56,8 @@ import {
   umamiTargetUrl,
 } from "@server/catalog/tracking.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import type { ServerFiles } from "@server/files/files.ts"
+import { deleteOrQueue, type ServerFiles } from "@server/files/files.ts"
+import { queueFileDeletion } from "@server/files/upload-ledger.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
 import { codeForStatus, errorResponse } from "../../services/error-response.ts"
@@ -521,15 +522,18 @@ export function createAdminCatalog(
     deleteItem: (id, version, actor) => repository.deleteItem(id, version, actor),
     async addPhoto(itemId, photoId, bytes, actor) {
       if (!await repository.hasItem(itemId)) return null
-      const key = catalogPhotoObjectKey(photoId)
-      // A retried upload keeps the bytes of the first: the worker made its widths from those.
-      const [known] = await sql`SELECT 1 FROM catalog_photos WHERE id = ${photoId}`
-      if (!known) await files.put(key, bytes)
-      const forget = () => known ? Promise.resolve() : files.delete(key).catch(() => {})
+      // Each upload stores under a key of its own, so two uploads of one photo, retried or in
+      // parallel, never overwrite or delete the bytes the kept photo points at.
+      const key = catalogPhotoObjectKey(photoId, newId())
+      await files.put(key, bytes)
+      // Bytes the store fails to delete wait in `file_deletions` for the worker.
+      const forget = () =>
+        deleteOrQueue(files, key, (objectKey) => queueFileDeletion(sql, objectKey))
       try {
         const kept = await repository.addPhoto(itemId, photoId, key, actor)
-        // The item went away meanwhile: nothing points at the bytes.
-        if (!kept) await forget()
+        // The item went away meanwhile, or an earlier upload of this photo was kept: nothing
+        // points at these bytes.
+        if (!kept?.added) await forget()
         return kept?.photo ?? null
       } catch (error) {
         await forget()

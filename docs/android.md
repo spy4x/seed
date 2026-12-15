@@ -116,3 +116,4 @@ reaches CI or the repository.
 
 - [Start a product](start-a-product.md): everything else a product renames.
 - [CI setup](woodpecker-ci-setup.md): the `android` step among the others.
+- [How to turn your web app into Android and iOS apps](https://seedsaas.com/blog/turn-web-app-into-android-and-ios-apps): why the apps open the hosted SPA, and what the stores may say.

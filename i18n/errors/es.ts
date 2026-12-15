@@ -130,6 +130,8 @@ export default {
   "Reason.FILE_MISSING": "No llegó ningún archivo. Elige uno y vuelve a intentarlo.",
   "Reason.FILE_TOO_LARGE": "Este archivo es demasiado grande.",
   "Reason.FILE_TYPE": "Aquí no se admite este tipo de archivo.",
+  "Reason.GIFTED_PLAN":
+    "El plan de este grupo es un regalo, así que no hay nada que pagar hasta que termine.",
   "Reason.GROUP_NOT_FOUND": "Este grupo no existe o ya no formas parte de él.",
   "Reason.GROUP_SUBSCRIBED": "Cancela la suscripción del grupo antes de eliminarlo.",
   "Reason.GUEST_NEEDS_SIGN_IN_METHOD": "Primero añade un método de inicio de sesión.",
@@ -192,6 +194,7 @@ export default {
   "Reason.REQUEST_ORIGIN_INVALID":
     "No pudimos comprobar de dónde venía esta solicitud. Recarga la página y vuelve a intentarlo.",
   "Reason.ROLE_INSUFFICIENT": "Tu rol en este grupo no te permite hacer esto.",
+  "Reason.ROLE_TOO_HIGH": "El rol de un token no puede ser más alto que el tuyo.",
   "Reason.SAME_GROUP": "Esto ya está en ese grupo.",
   "Reason.SEARCH_RATE_LIMITED": "Demasiadas búsquedas. Espera un minuto y vuelve a intentarlo.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED": "Confirma que cada miembro nuevo aumenta la factura del grupo.",

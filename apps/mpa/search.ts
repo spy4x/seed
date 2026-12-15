@@ -2,8 +2,8 @@
  * The website's search index: what Ctrl/⌘+K in the header (`islands/site-search.tsx`), `/search.json`
  * and the `/search` page search. A product changes its search results here: the pages come from
  * `SITE_PAGES`, the sections from the pages in {@link SECTION_PAGES} as they render, and the extra
- * words people search by from {@link SEARCH_ALIASES}. The texts are English in every language for
- * now; the links go to the visitor's language.
+ * words people search by from {@link SEARCH_ALIASES}. The texts and links are in the visitor's
+ * language, except a page that is English everywhere; the aliases are English words.
  *
  * @module
  */
@@ -11,7 +11,7 @@ import { type FunctionComponent, h } from "preact"
 import { renderToString } from "preact-render-to-string"
 import { createIndex, type SearchEntry, type SearchIndex } from "@spy4x/search"
 import type { Language } from "@domain/identity"
-import { DEFAULT_LANGUAGE, localePath, siteTranslator } from "./languages.ts"
+import { localePath, siteTranslator } from "./languages.ts"
 import { livePages } from "./pages.ts"
 import { searchGroups } from "./search-paths.ts"
 import Admin from "./routes/[[lang]]/admin.tsx"
@@ -115,35 +115,39 @@ export function pageSections(html: string): PageSection[] {
   })
 }
 
-/** The state the indexed pages render with: the texts do not depend on it. */
+/** The state the indexed pages render with, besides the language: the texts do not depend on it. */
 const RENDER_STATE = {
-  language: DEFAULT_LANGUAGE,
   webAppOrigin: `https://www.example.com`,
   spaOrigin: `https://app.example.com`,
   newsletter: false,
   notes: true,
 } as State
 
-/** Each section page's sections, rendered once, in English. */
-let renderedSections: { page: SectionPage; sections: PageSection[] }[] | undefined
+/** Each section page's sections, rendered once per language. */
+const renderedSections = new Map<Language, { page: SectionPage; sections: PageSection[] }[]>()
 
-/** {@link SECTION_PAGES} with their sections, rendered on the first call. */
-function sectionPages(): { page: SectionPage; sections: PageSection[] }[] {
-  renderedSections ??= SECTION_PAGES.map((page) => ({
-    page,
-    sections: pageSections(
-      renderToString(
-        h(SiteLanguage, {
-          language: DEFAULT_LANGUAGE,
-          children: h(page.page as FunctionComponent<{ state: State }>, { state: RENDER_STATE }),
-        }),
+/** {@link SECTION_PAGES} with their sections in `language`, rendered on its first call. */
+function sectionPages(language: Language): { page: SectionPage; sections: PageSection[] }[] {
+  let rendered = renderedSections.get(language)
+  if (!rendered) {
+    const state = { ...RENDER_STATE, language }
+    rendered = SECTION_PAGES.map((page) => ({
+      page,
+      sections: pageSections(
+        renderToString(
+          h(SiteLanguage, {
+            language,
+            children: h(page.page as FunctionComponent<{ state: State }>, { state }),
+          }),
+        ),
       ),
-    ),
-  }))
-  return renderedSections
+    }))
+    renderedSections.set(language, rendered)
+  }
+  return rendered
 }
 
-/** What the index depends on: the visitor's language, for the links, and what is switched on. */
+/** What the index depends on: the visitor's language, for the texts and links, and the switches. */
 export interface SiteSearchScope {
   language: Language
   newsletter: boolean
@@ -152,22 +156,25 @@ export interface SiteSearchScope {
 
 /**
  * The website's entries for `scope`: every live page, then every section of the section pages.
- * Each links to the page's address in `scope.language`, or its English one for a page that is
- * English everywhere.
+ * Each is worded in `scope.language` and links to the page's address in it, or is English and
+ * links to the English address for a page that is English everywhere.
  *
  * @param scope The visitor's language and the switches the request state holds.
  */
 export function siteSearchEntries(scope: SiteSearchScope): SearchEntry[] {
   const t = siteTranslator(scope.language)
   const groups = searchGroups(t)
-  const pages = livePages(scope).map((page): SearchEntry => ({
-    label: page.title,
-    aliases: [...SEARCH_ALIASES[page.path] ?? []],
-    detail: page.description,
-    group: groups.pages,
-    href: page.oneLanguage ? page.path : localePath(scope.language, page.path),
-  }))
-  const sections = sectionPages().flatMap(({ page, sections }) =>
+  const pages = livePages(scope).map((page): SearchEntry => {
+    const head = page.headIn?.(t) ?? page
+    return {
+      label: head.title,
+      aliases: [...SEARCH_ALIASES[page.path] ?? []],
+      detail: head.description,
+      group: groups.pages,
+      href: page.oneLanguage ? page.path : localePath(scope.language, page.path),
+    }
+  })
+  const sections = sectionPages(scope.language).flatMap(({ page, sections }) =>
     sections.map((section): SearchEntry => ({
       label: section.heading,
       aliases: [...SEARCH_ALIASES[`${page.path}#${section.id}`] ?? []],

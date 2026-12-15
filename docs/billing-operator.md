@@ -68,8 +68,13 @@ plan. The admin API offers it; its page in the admin panel is not built yet.
 - While it lasts, the group's Billing tab tells every member the plan is a gift, and until when,
   and offers no checkout, period choice or price. An owner whose group has a Stripe customer keeps
   the rows that open Stripe (card, invoices). Once the gift ends, the tab offers checkout again.
+  A checkout asked for anyway, from a stale page or over the API, is refused with 409
+  `GIFTED_PLAN`, and the owner's trial stays unused.
 - Both actions write the audit log, a retry with the same key acts once, and an operator who owns or
   belongs to the group is refused, as for the actions above.
+- Giving a gift, ending one and closing one past its end date each record `group.plan.changed` in
+  the outbox, by the group's owner, so every open page of the group reads the plan again. A gift
+  whose end date passed reloads open pages only once the daily job or a new gift closes it.
 
 ## Who may do what in the product
 
