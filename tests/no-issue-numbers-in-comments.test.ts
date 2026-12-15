@@ -84,7 +84,10 @@ Deno.test(`no comment under apps, libs or e2e cites an issue number`, async () =
   }
   // A wrong root or a too-greedy skip must not pass by reading nothing: over 1,100 sources today.
   expect(parsed).toBeGreaterThan(1100)
-  expect(found).toEqual([])
+  expect(
+    found,
+    `A comment cites no issue number, since many named another repository's issues (tests/no-issue-numbers-in-comments.test.ts); replace each citation below with its reason in words, or drop it.`,
+  ).toEqual([])
 })
 
 Deno.test(`a citation counts in a comment and not in a string`, () => {

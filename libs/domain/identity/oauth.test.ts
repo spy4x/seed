@@ -1,6 +1,12 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { OAUTH_NOTICES, oauthNotice, oauthProviderId, providerAvatarUrl } from "./+lib.ts"
+import {
+  OAUTH_NOTICES,
+  oauthNotice,
+  oauthProviderId,
+  providerAvatarUrl,
+  signInMethodPolicy,
+} from "./+lib.ts"
 
 describe("oauthProviderId", () => {
   it("accepts the two providers by their exact name", () => {
@@ -54,5 +60,43 @@ describe("providerAvatarUrl", () => {
     ) {
       expect(providerAvatarUrl(url)).toBe(null)
     }
+  })
+})
+
+describe("signInMethodPolicy (#1606)", () => {
+  it("keeps emailLink false and canUnlink false when a sole method has no proven address", () => {
+    const policy = signInMethodPolicy([{ id: 1, kind: "passkey", provenEmail: false }])
+
+    expect(policy.emailLink).toBe(false)
+    expect(policy.canUnlink(1)).toBe(false)
+  })
+
+  it("refuses unlinking the sole method when it holds the only proven address", () => {
+    const policy = signInMethodPolicy([{ id: 1, kind: "google", provenEmail: true }])
+
+    expect(policy.emailLink).toBe(true)
+    expect(policy.canUnlink(1)).toBe(false)
+  })
+
+  it("allows unlinking the sole active method when another key holds a proven address", () => {
+    const policy = signInMethodPolicy([
+      { id: 1, kind: "google", provenEmail: false },
+      { id: 2, kind: null, provenEmail: true },
+    ])
+
+    expect(policy.emailLink).toBe(true)
+    expect(policy.canUnlink(1)).toBe(true)
+    expect(policy.canUnlink(2)).toBe(false)
+  })
+
+  it("never allows unlinking the password even when other methods and proven keys exist", () => {
+    const policy = signInMethodPolicy([
+      { id: 1, kind: "password", provenEmail: false },
+      { id: 2, kind: "google", provenEmail: true },
+    ])
+
+    expect(policy.emailLink).toBe(true)
+    expect(policy.canUnlink(1)).toBe(false)
+    expect(policy.canUnlink(2)).toBe(true)
   })
 })
