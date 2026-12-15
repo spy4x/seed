@@ -71,7 +71,6 @@ const fakeFigures: FigurePreview = {
     },
     problems: body.problems,
   }),
-  example: `<CostCalculator />`,
 }
 
 /** The API's preview answer for `html`, with `problems`. */
@@ -86,6 +85,7 @@ function build(answer?: Answer) {
     newId: () => ID,
     now: () => new Date(`2026-10-23T10:00:00.000Z`),
     open: (url) => void opened.push(url),
+    figureExample: `<CostCalculator />`,
     figures: () => Promise.resolve(fakeFigures),
   })
   return { state, calls, toasts, opened }
@@ -288,10 +288,11 @@ it(`answers a missing post as not found`, async () => {
   expect(state.unsaved()).toBe(false)
 })
 
-it(`renders the preview once per text`, async () => {
+it(`renders the preview once per text and knows the figure example before loading (#1593)`, async () => {
   const { state, calls } = build((path) =>
     path.endsWith(`/preview`) ? Promise.resolve(rendered(`<p>Text.</p>`)) : undefined
   )
+  expect(state.figureExample).toBe(`<CostCalculator />`)
   await state.openPost(ID)
   await state.renderPreview()
   await state.renderPreview()
@@ -299,7 +300,7 @@ it(`renders the preview once per text`, async () => {
     `POST /api/admin/blog/preview {"bodyMd":"Text."}`,
   ])
   expect(state.preview.value.preview?.parts).toEqual([{ kind: `html`, html: `<p>Text.</p>` }])
-  expect(state.figures.value?.example).toBe(`<CostCalculator />`)
+  expect(state.figureExample).toBe(`<CostCalculator />`)
 })
 
 it(`keeps the last figure problems when a later check fails (#620)`, async () => {

@@ -1,0 +1,114 @@
+/// <reference lib="deno.ns" />
+/**
+ * Guards the local backup test script (`infra/backup/test-local.sh`) and the local browser test
+ * runner (`infra/scripts/e2e-local.sh`):
+ * - `test-local.sh` reads only the first `POSTGRES_IMAGE` line from `compose.shared.yml`, even
+ *   though both the `db` and `backup` services name it;
+ * - `e2e-local.sh` picks all spare ports through `e2e-local-ports.ts` in one call, matching the
+ *   number of port variables it reads, and only after the containers have started so their
+ *   published ports are already held.
+ */
+
+import { expect } from "@std/expect"
+import { fromFileUrl } from "@std/path"
+
+const ROOT = new URL(`../`, import.meta.url)
+const read = (path: string) => Deno.readTextFile(fromFileUrl(new URL(path, ROOT)))
+
+/**
+ * A scratch folder under `tests/`, which the task grants: the OS temp folder moves with `TMPDIR`,
+ * which a permission flag cannot follow.
+ */
+function tempDir(): Promise<string> {
+  return Deno.makeTempDir({ dir: fromFileUrl(new URL(`.`, import.meta.url)), prefix: `.scratch-` })
+}
+
+/** Parses records written as NUL-separated arguments terminated by `\x1e`. */
+function parseCalls(log: string): string[][] {
+  return log.split(`\x1e`).filter(Boolean).map((record) => record.split(`\0`).slice(0, -1))
+}
+
+Deno.test(`infra/backup/test-local.sh passes one single-line POSTGRES_IMAGE to build and run`, async () => {
+  const compose = await read(`infra/compose/compose.shared.yml`)
+  const matches = [...compose.matchAll(/^ *- POSTGRES_IMAGE=(.+)$/gm)].map((match) => match[1])
+  // The regression only bites when compose.shared.yml names POSTGRES_IMAGE more than once.
+  expect(matches.length).toBeGreaterThanOrEqual(2)
+  const expectedImage = matches[0]
+
+  const dir = await tempDir()
+  try {
+    const logPath = `${dir}/engine.log`
+    const fakeEngine = `${dir}/fake-engine.sh`
+    await Deno.writeTextFile(
+      fakeEngine,
+      `#!/usr/bin/env bash\nprintf '%s\\0' "$@" >> "${logPath}"\nprintf '\\x1e' >> "${logPath}"\n`,
+    )
+    await Deno.chmod(fakeEngine, 0o755)
+
+    const script = fromFileUrl(new URL(`infra/backup/test-local.sh`, ROOT))
+    const result = await new Deno.Command(`bash`, {
+      args: [script],
+      clearEnv: true,
+      env: { PATH: `/usr/bin:/bin`, CONTAINER_PROVIDER: fakeEngine },
+    }).output()
+    const stderr = new TextDecoder().decode(result.stderr)
+    expect({ code: result.code, stderr }).toEqual({ code: 0, stderr: `` })
+
+    const calls = parseCalls(await Deno.readTextFile(logPath))
+    const build = calls.find((args) => args[0] === `build`)
+    const run = calls.find((args) => args[0] === `run`)
+    expect(build).toBeDefined()
+    expect(run).toBeDefined()
+
+    const buildArgIndex = build!.indexOf(`--build-arg`)
+    expect(buildArgIndex).toBeGreaterThan(-1)
+    expect(build![buildArgIndex + 1]).toBe(`POSTGRES_IMAGE=${expectedImage}`)
+    expect(build![buildArgIndex + 1]).not.toContain(`\n`)
+    expect(run!.at(-1)).toBe(expectedImage)
+    expect(run!.at(-1)).not.toContain(`\n`)
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+})
+
+Deno.test(`infra/scripts/e2e-local.sh picks all distinct ports via e2e-local-ports.ts after containers start`, async () => {
+  const script = await read(`infra/scripts/e2e-local.sh`)
+  const lines = script.split(`\n`)
+
+  const fnMatch = /^spare_ports\(\)\s*\{\n([\s\S]*?)^\}$/m.exec(script)
+  expect(
+    fnMatch?.[1].trim(),
+    `infra/scripts/e2e-local.sh must delegate spare_ports() to infra/scripts/e2e-local-ports.ts`,
+  ).toBe(`deno run --allow-net=127.0.0.1 infra/scripts/e2e-local-ports.ts "$1"`)
+
+  const pickLines = lines
+    .map((line, index) => ({ line, index }))
+    .filter(({ line }) => /\bspare_ports\s+\d+/.test(line))
+  expect(pickLines).toHaveLength(1)
+
+  const pickIndex = pickLines[0].index
+  const count = Number(/spare_ports\s+(\d+)/.exec(pickLines[0].line)![1])
+  const readLine = lines[pickIndex + 1] ?? ``
+  const readMatch = /^read -r ([A-Z0-9_ ]+) <<<"\$PORTS"$/.exec(readLine.trim())
+  expect(readMatch).not.toBeNull()
+  expect(readMatch![1].trim().split(/\s+/)).toHaveLength(count)
+
+  // The Postgres and Valkey container-start block must close before `spare_ports` runs, so
+  // published container ports are already bound.
+  const pgRun = lines.findIndex((line) =>
+    line.includes(`"$CONTAINER" run`) && line.includes(`"$PG_NAME"`)
+  )
+  const kvRun = lines.findIndex((line) =>
+    line.includes(`"$CONTAINER" run`) && line.includes(`"$KV_NAME"`)
+  )
+  expect(pgRun).toBeGreaterThan(-1)
+  expect(kvRun).toBeGreaterThan(-1)
+  const containersEnd = lines.findIndex(
+    (line, index) => index > Math.max(pgRun, kvRun) && line === `fi`,
+  )
+  expect(containersEnd).toBeGreaterThan(Math.max(pgRun, kvRun))
+  expect(
+    pickIndex,
+    `infra/scripts/e2e-local.sh must call spare_ports after the Postgres/Valkey container block closes`,
+  ).toBeGreaterThan(containersEnd)
+})

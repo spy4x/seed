@@ -1,21 +1,17 @@
 import type { ComponentChildren, JSX, RefObject } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { IconLink, IconMail } from "@spy4x/preact-icons"
-import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Button } from "@spy4x/preact-ui/button"
-import { Card, CardBody } from "@spy4x/preact-ui/card"
+import { Card } from "@spy4x/preact-ui/card"
 import { Checkbox } from "@spy4x/preact-ui/checkbox"
 import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { CopyBlock } from "@spy4x/preact-ui/copy-block"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
-import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Field } from "@spy4x/preact-ui/field"
 import { Input, Select } from "@spy4x/preact-ui/input"
-import { Link } from "@spy4x/preact-ui/link"
 import { Notice } from "@spy4x/preact-ui/notice"
-import { Cluster, Stack } from "@spy4x/preact-ui/layout"
-import { SettingGroup } from "@spy4x/preact-ui/setting-row"
+import { Stack } from "@spy4x/preact-ui/layout"
 import type { PlanRefusal } from "@domain/billing"
 import {
   canManageInvitations,
@@ -29,6 +25,7 @@ import {
 import { roleName } from "./groups-screen.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 import { useSelling } from "./selling.ts"
 import { useSucceeded } from "@spy4x/preact-ui/use-succeeded"
 import { useFreshError } from "@spy4x/preact-ui/use-fresh-error"
@@ -36,6 +33,14 @@ import { useFocusAfterRemoval } from "@spy4x/preact-ui/use-focus-after-removal"
 import { MoreMenu } from "@spy4x/preact-ui/page-header"
 import { PlanRefusalNotice } from "./plan-refusal.tsx"
 import { GROUP_PATHS, type Navigate, SCREEN_PATHS, ScreenForm } from "./progressive.tsx"
+
+export {
+  type InvitationPreviewRow,
+  InvitationScreen,
+  type InvitationScreenProps,
+  MyInvitationsSection,
+  type MyInvitationsSectionProps,
+} from "./invitation-answer.tsx"
 
 /** A pending invitation as the group's Invitations section lists it. */
 export interface InvitationRow {
@@ -96,16 +101,16 @@ export interface InviteFormProps {
   onDraftChange?: (draft: InvitationDraft) => void
   creating?: boolean
   /** Why the create was refused, shown under the address field, or `null`. */
-  createError?: string | null
+  createError?: Message | null
   /** The group's plan refused the create: shown as a notice in place of `createError`. */
   createRefusal?: PlanRefusal | null
   /** Why the create did not start, when no field owns it (offline): shown above the buttons. */
-  formError?: string | null
+  formError?: Message | null
   /**
    * The create was refused because the creator's own address is not verified: the message, shown
    * above the buttons as a notice with a way to the profile's Account section.
    */
-  addressRefusal?: string | null
+  addressRefusal?: Message | null
   /** Creates an invitation from the draft. */
   onCreate?: () => void
   /**
@@ -146,11 +151,14 @@ export function InviteForm(
   }: InviteFormProps,
 ): JSX.Element {
   const t = useAppText()
+  const createErrorText = messageText(t, createError)
+  const formErrorText = messageText(t, formError)
+  const addressRefusalText = messageText(t, addressRefusal)
   const selling = useSelling()
   const emailInput = useRef<HTMLInputElement>(null)
   useEffect(() => {
-    if (createError && !createRefusal) emailInput.current?.focus()
-  }, [createError, createRefusal])
+    if (createErrorText && !createRefusal) emailInput.current?.focus()
+  }, [createErrorText, createRefusal])
   const createdBox = useRef<HTMLDivElement>(null)
   // The new link is the next thing to act on, so focus moves to its copy button.
   useEffect(() => {
@@ -220,7 +228,7 @@ export function InviteForm(
           id="invitation-email"
           label={t.t(`GroupInvitations.email`)}
           hint={t.t(`GroupInvitations.emailHint`)}
-          error={createRefusal ? null : createError}
+          error={createRefusal ? null : createErrorText}
         >
           <Input
             ref={emailInput}
@@ -278,8 +286,10 @@ export function InviteForm(
         {createRefusal && (
           <PlanRefusalNotice groupId={groupId} refusal={createRefusal} navigate={navigate} />
         )}
-        {addressRefusal && <AddressRefusalNotice message={addressRefusal} navigate={navigate} />}
-        <ErrorState focusOnAppear message={formError} dataE2E="invitation-error" />
+        {addressRefusalText && (
+          <AddressRefusalNotice message={addressRefusalText} navigate={navigate} />
+        )}
+        <ErrorState focusOnAppear message={formErrorText} dataE2E="invitation-error" />
         {
           // On a phone the primary button is on top at full width, Cancel under it; from `sm` up
           // they are a row at the right, the primary button last.
@@ -315,11 +325,11 @@ export interface PendingInvitationsProps {
   /** The pending invitations, newest first; `null` while they are read. */
   invitations: readonly InvitationRow[] | null
   /** Why the invitations could not be read, or `null`. */
-  error?: string | null
+  error?: Message | null
   /** The invitation whose revoke is in flight, or `null`. */
   revokingId?: string | null
   /** The last refused revoke, shown in its dialog, or `null`. */
-  revokeError?: { invitationId: string; message: string } | null
+  revokeError?: { invitationId: string; message: Message } | null
   /** Revokes an invitation, once the person confirmed it. */
   onRevoke?: (invitationId: string) => void
 }
@@ -332,6 +342,7 @@ export function PendingInvitations(
   { actorRole, invitations, error = null, revokingId = null, revokeError = null, onRevoke }:
     PendingInvitationsProps,
 ): JSX.Element | null {
+  const t = useAppText()
   const wrapper = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLUListElement>(null)
   // A revoked invitation's menu goes with its row: focus moves to the next row's menu, else to the
@@ -349,11 +360,12 @@ export function PendingInvitations(
     },
   )
   if (!canManageInvitations(actorRole)) return null
+  const errorText = messageText(t, error)
   // The wrapper draws no box of its own, and stays when the last row goes, for the focus above.
   return (
     <div ref={wrapper} class="contents">
-      {error
-        ? <ErrorState message={error} />
+      {errorText
+        ? <ErrorState message={errorText} />
         : invitations && invitations.length > 0 && (
           <InvitationList
             list={list}
@@ -392,7 +404,9 @@ function InvitationList(
               // Revoking is not a plan feature: whoever could give the role may withdraw it.
               canRevoke={invitableRoles(actorRole).includes(invitation.role)}
               pending={revokingId === invitation.id}
-              error={revokeError?.invitationId === invitation.id ? revokeError.message : null}
+              error={revokeError?.invitationId === invitation.id
+                ? messageText(t, revokeError.message)
+                : null}
               onRevoke={onRevoke}
             />
           ))}
@@ -512,291 +526,6 @@ function InvitationItem(
   )
 }
 
-/** An invitation as the person invited sees it. */
-export interface InvitationPreviewRow {
-  id: string
-  groupId: string
-  groupName: string
-  /** Empty when the inviter set no name. */
-  inviterName: string
-  role: GroupRole
-  /** Tied to one e-mail address. */
-  addressed: boolean
-  /** The person looking may accept it. */
-  forYou: boolean
-  /** When it stops working, as an ISO string. */
-  expiresAt: string
-}
-
-export interface InvitationScreenProps {
-  /** The invitation, or `null` while it is read or when it no longer works. */
-  invitation: InvitationPreviewRow | null
-  loading: boolean
-  /** Why the invitation cannot be used (expired, revoked, used up, missing), or `null`. */
-  error?: string | null
-  /** An accept or decline is in flight. */
-  answering?: boolean
-  /** Why the accept or decline was refused, or `null`. */
-  answerError?: string | null
-  /** The group's plan refused the accept: shown as a notice in place of `answerError`. */
-  answerRefusal?: PlanRefusal | null
-  onAccept?: () => void
-  onDecline?: () => void
-  navigate?: Navigate
-}
-
-/**
- * The page an invitation's link opens: one centred card with the group's name, who invited and the
- * role, Accept as the primary button and Decline as a quiet one.
- */
-export function InvitationScreen(
-  {
-    invitation,
-    loading,
-    error = null,
-    answering = false,
-    answerError = null,
-    answerRefusal = null,
-    onAccept,
-    onDecline,
-    navigate,
-  }: InvitationScreenProps,
-): JSX.Element {
-  const t = useAppText()
-  if (!invitation) {
-    return (
-      <Card>
-        <EmptyState
-          headingLevel={1}
-          inset
-          title={loading ? t.t(`GroupInvitations.opening`) : t.t(`GroupInvitations.unusable`)}
-          description={loading ? undefined : error ?? undefined}
-          action={!loading && (
-            <Button
-              href={SCREEN_PATHS.groups}
-              navigate={navigate}
-              variant="outline"
-              class="min-h-11 sm:min-h-9"
-            >
-              {t.t(`GroupInvitations.toGroups`)}
-            </Button>
-          )}
-        />
-      </Card>
-    )
-  }
-  const inviter = invitation.inviterName.trim()
-  return (
-    <Card>
-      <CardBody>
-        <div
-          class="flex flex-col items-center gap-6 text-center"
-          data-e2e="invitation-card"
-          data-invitation-id={invitation.id}
-        >
-          <Avatar name={invitation.groupName} alt="" size="lg" />
-          <div class="flex w-full min-w-0 flex-col gap-2">
-            <p class="text-sm text-muted">
-              <Rich
-                parts={t.parts(
-                  inviter ? `GroupInvitations.invitedYou` : `GroupInvitations.invitedYouSomeone`,
-                  { name: inviter },
-                )}
-                tags={{
-                  name: (name) => (
-                    <bdi translate={inviter ? false : undefined} data-e2e="invitation-inviter">
-                      {name}
-                    </bdi>
-                  ),
-                }}
-              />
-            </p>
-            <h1
-              class="break-words text-xl font-semibold"
-              translate={false}
-              data-e2e="invitation-group"
-            >
-              {invitation.groupName}
-            </h1>
-            <p class="text-sm text-muted">
-              <Rich
-                parts={t.parts(`GroupInvitations.asRole`, {
-                  role: roleName(t, invitation.role),
-                  date: invitation.expiresAt.slice(0, 10),
-                })}
-                tags={{
-                  role: (role) => <span class="font-medium text-foreground">{role}</span>,
-                  value: (date) => <time dateTime={invitation.expiresAt}>{date}</time>,
-                }}
-              />
-            </p>
-          </div>
-          {invitation.forYou
-            ? (
-              <div class="flex w-full flex-col gap-2 sm:flex-row sm:justify-center">
-                <Button
-                  type="button"
-                  class="min-h-11 w-full justify-center sm:min-h-9 sm:w-auto"
-                  data-e2e="invitation-accept"
-                  busy={answering}
-                  busyLabel={t.t(`GroupInvitations.joining`)}
-                  onClick={() => !answering && onAccept?.()}
-                >
-                  {t.t(`GroupInvitations.accept`)}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  class="min-h-11 w-full justify-center sm:min-h-9 sm:w-auto"
-                  data-e2e="invitation-decline"
-                  disabled={answering}
-                  onClick={onDecline}
-                >
-                  {t.t(`GroupInvitations.decline`)}
-                </Button>
-              </div>
-            )
-            : <NotForYou navigate={navigate} />}
-          <AnswerError
-            groupId={invitation.groupId}
-            error={answerError}
-            refusal={answerRefusal}
-            navigate={navigate}
-          />
-        </div>
-      </CardBody>
-    </Card>
-  )
-}
-
-export interface MyInvitationsSectionProps {
-  /** Pending invitations sent to an address the person proved; the section hides when empty. */
-  invitations: readonly InvitationPreviewRow[]
-  /** The invitation whose accept or decline is in flight, or `null`. */
-  answeringId?: string | null
-  /** The last refused answer, shown under that invitation, or `null`. */
-  answerError?: { invitationId: string; message: string; plan?: PlanRefusal | null } | null
-  onAccept?: (invitationId: string) => void
-  onDecline?: (invitationId: string) => void
-  navigate?: Navigate
-}
-
-/**
- * The invitations sent to the person's e-mail address, on their groups page: one row each. An
- * answered invitation's row leaves with its buttons: focus moves to the next invitation, else to
- * the first link or button of the page around the section ("New group" on the groups page).
- */
-export function MyInvitationsSection(
-  { invitations, answeringId = null, answerError = null, onAccept, onDecline, navigate }:
-    MyInvitationsSectionProps,
-): JSX.Element | null {
-  const t = useAppText()
-  const list = useRef<HTMLUListElement>(null)
-  // The section goes with its last row, so what holds it is remembered while it is drawn.
-  const around = useRef<Element | null>(null)
-  useEffect(() => {
-    const section = list.current?.closest("section")
-    if (section) around.current = section.parentElement
-  })
-  useFocusAfterRemoval(list, invitations.map((invitation) => invitation.id), answeringId, {
-    fallback: () => around.current?.querySelector<HTMLElement>("a[href], button"),
-  })
-  if (invitations.length === 0) return null
-  return (
-    <SettingGroup title={t.t(`GroupInvitations.forYou`)} dataE2E="my-invitations">
-      <Card>
-        <ul ref={list} class="divide-y divide-subtle">
-          {invitations.map((invitation) => {
-            const failed = answerError?.invitationId === invitation.id ? answerError : null
-            const answering = answeringId === invitation.id
-            const inviter = invitation.inviterName.trim()
-            return (
-              <li
-                key={invitation.id}
-                class="flex min-h-14 flex-col justify-center gap-3 px-4 py-3 sm:px-6"
-                data-e2e="invitation-card"
-                data-invitation-id={invitation.id}
-              >
-                <div class="flex flex-wrap items-center gap-3">
-                  <div class="flex min-w-0 flex-1 flex-col gap-1">
-                    <h3
-                      class="line-clamp-2 break-words text-sm font-medium"
-                      title={invitation.groupName}
-                      translate={false}
-                      data-e2e="invitation-group"
-                    >
-                      {invitation.groupName}
-                    </h3>
-                    <p class="text-sm text-muted">
-                      <Rich
-                        parts={t.parts(
-                          inviter
-                            ? `GroupInvitations.invitedYouAs`
-                            : `GroupInvitations.invitedYouAsSomeone`,
-                          { name: inviter, role: roleName(t, invitation.role) },
-                        )}
-                        tags={{
-                          name: (name) => (
-                            <bdi
-                              translate={inviter ? false : undefined}
-                              data-e2e="invitation-inviter"
-                            >
-                              {name}
-                            </bdi>
-                          ),
-                        }}
-                      />
-                    </p>
-                  </div>
-                  {invitation.forYou && (
-                    <Cluster gap="sm">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        class="min-h-11 sm:min-h-9"
-                        data-e2e="invitation-decline"
-                        aria-label={t.t(`GroupInvitations.declineNamed`, {
-                          name: invitation.groupName,
-                        })}
-                        disabled={answering}
-                        onClick={() => onDecline?.(invitation.id)}
-                      >
-                        {t.t(`GroupInvitations.decline`)}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        class="min-h-11 sm:min-h-9"
-                        data-e2e="invitation-accept"
-                        aria-label={t.t(`GroupInvitations.acceptNamed`, {
-                          name: invitation.groupName,
-                        })}
-                        busy={answering}
-                        busyLabel={t.t(`GroupInvitations.joining`)}
-                        onClick={() => !answering && onAccept?.(invitation.id)}
-                      >
-                        {t.t(`GroupInvitations.acceptShort`)}
-                      </Button>
-                    </Cluster>
-                  )}
-                </div>
-                {!invitation.forYou && <NotForYou navigate={navigate} />}
-                <AnswerError
-                  groupId={invitation.groupId}
-                  error={failed?.message ?? null}
-                  refusal={failed?.plan ?? null}
-                  navigate={navigate}
-                />
-              </li>
-            )
-          })}
-        </ul>
-      </Card>
-    </SettingGroup>
-  )
-}
-
 /**
  * A create refused because the creator's own address is not verified: the API's sentence and the
  * way to the profile's Account section. It takes focus when it appears, as `PlanRefusalNotice` does.
@@ -828,35 +557,4 @@ function AddressRefusalNotice(
       </Notice>
     </div>
   )
-}
-
-/** Why the person cannot answer an invitation sent to another address. */
-function NotForYou({ navigate }: { navigate?: Navigate }): JSX.Element {
-  const t = useAppText()
-  return (
-    <p class="text-sm text-muted" data-e2e="invitation-not-for-you">
-      <Rich
-        parts={t.parts(`GroupInvitations.notForYou`)}
-        tags={{
-          link: (text) => (
-            <Link href={SCREEN_PATHS.email} navigate={navigate} class="pc-link">{text}</Link>
-          ),
-        }}
-      />
-    </p>
-  )
-}
-
-/** A refused answer: the plan's notice, or the message, which takes focus. */
-function AnswerError(
-  { groupId, error, refusal, navigate }: {
-    groupId: string
-    error: string | null
-    refusal: PlanRefusal | null
-    navigate?: Navigate
-  },
-): JSX.Element {
-  return refusal
-    ? <PlanRefusalNotice groupId={groupId} refusal={refusal} navigate={navigate} />
-    : <ErrorState focusOnAppear message={error} dataE2E="invitation-answer-error" />
 }
