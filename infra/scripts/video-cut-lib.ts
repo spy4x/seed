@@ -35,6 +35,7 @@ export {
   MAX_REPLY_CHARS,
   MAX_WHISPER_CHARS,
   mergeRanges,
+  ms,
   type Range,
   type Rect,
   type RetakeCandidate,
