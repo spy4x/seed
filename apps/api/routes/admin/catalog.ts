@@ -56,7 +56,8 @@ import {
   umamiTargetUrl,
 } from "@server/catalog/tracking.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import type { ServerFiles } from "@server/files/files.ts"
+import { deleteOrQueue, type ServerFiles } from "@server/files/files.ts"
+import { queueFileDeletion } from "@server/files/upload-ledger.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
 import { codeForStatus, errorResponse } from "../../services/error-response.ts"
@@ -525,7 +526,9 @@ export function createAdminCatalog(
       // parallel, never overwrite or delete the bytes the kept photo points at.
       const key = catalogPhotoObjectKey(photoId, newId())
       await files.put(key, bytes)
-      const forget = () => files.delete(key).catch(() => {})
+      // Bytes the store fails to delete wait in `file_deletions` for the worker.
+      const forget = () =>
+        deleteOrQueue(files, key, (objectKey) => queueFileDeletion(sql, objectKey))
       try {
         const kept = await repository.addPhoto(itemId, photoId, key, actor)
         // The item went away meanwhile, or an earlier upload of this photo was kept: nothing
