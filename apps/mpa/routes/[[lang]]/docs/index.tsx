@@ -4,6 +4,7 @@
 import type { JSX } from "preact"
 import { Breadcrumbs } from "@spy4x/preact-ui/breadcrumbs"
 import { Button } from "@spy4x/preact-ui/button"
+import { apiDocsOn } from "@ui/progressive.tsx"
 import { API_DOCS_PATH } from "../../../api-docs.ts"
 import { DOC_SLUGS, DOCS_INDEX, DOCS_PATH, PUBLISHED_DOCS, readDoc } from "../../../docs-site.ts"
 import { DEFAULT_LANGUAGE } from "../../../languages.ts"
@@ -26,7 +27,8 @@ export const FIRST_DOC = DOC_SLUGS[0]
 
 /**
  * `/docs`: the first published guide, as a band with one link, then every other published guide
- * as a card under its group, with the API reference last under Reference while the notes are on.
+ * as a card under its group, with the API reference last under Reference while it has content
+ * (`apiDocsOn`).
  */
 export default define.page(function DocsIndex({ state }) {
   const { t, language, href } = useSite()
@@ -40,7 +42,7 @@ export default define.page(function DocsIndex({ state }) {
         title: readDoc(slug, href)!.title,
         summary,
       })),
-      ...(index === PUBLISHED_DOCS.length - 1 && state.notes
+      ...(index === PUBLISHED_DOCS.length - 1 && apiDocsOn(state.notes)
         ? [{
           href: href(API_DOCS_PATH),
           title: `API reference`,

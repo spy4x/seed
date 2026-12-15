@@ -74,7 +74,10 @@ project, so one project's failure, upgrade or restore never reaches another. A p
 
 Each project gets its own network with a free subnet. Its database, Valkey and monitoring are on
 that network only. The API, the SPA and the website of every project also join the `proxy`
-network, so the one Traefik can reach them. Traefik must keep the container name `traefik`.
+network, so the one Traefik can reach them. The API trusts forwarded client addresses only from
+`traefik`, so Traefik must answer to that name on the `proxy` network: as its container name, or,
+for a Traefik named otherwise, as a network alias (`docker network connect --alias traefik proxy
+<container>`, or `aliases: [traefik]` under the `proxy` network in its compose file).
 
 A container on the `proxy` network can call any project's API directly, past the proxy. The API
 refuses such a request when it names a client address (`X-Real-IP` and the like). Only Traefik and

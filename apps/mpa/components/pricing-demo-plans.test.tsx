@@ -47,7 +47,7 @@ describe("demoPlans", () => {
 describe("demoSavings", () => {
   it("gives both prices and the saving for a plan sold yearly", () => {
     expect(demoSavings(t, YEARLY)).toEqual([
-      `Pro costs $4.00 a month or $40.00 a year: $8.00 less than paying monthly.`,
+      `Pro costs $4 a month or $40 a year: $8 less than paying monthly.`,
     ])
   })
 

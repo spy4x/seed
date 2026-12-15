@@ -110,8 +110,7 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "このチャンネルはもう存在しません。",
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "これはデモ用の管理者アカウントです。管理画面からログインしてください。",
-  "Reason.DEMO_REFUSED":
-    "公開デモでは使えません。実際のWebサイトが変わったり、実在の人にメールが届いたりするためです。",
+  "Reason.DEMO_REFUSED": "公開デモの管理者アカウントではこの操作はできません。",
   "Reason.FILE_CONTENT": "ファイルの中身が種類と一致しません。",
   "Reason.FILE_MISSING": "ファイルが届きませんでした。ファイルを選んで、もう一度お試しください。",
   "Reason.FILE_TOO_LARGE": "ファイルが大きすぎます。",
@@ -126,6 +125,7 @@ export default {
   "Reason.IDEMPOTENCY_KEY_REUSED":
     "送信中に問題が発生しました。ページを再読み込みして、もう一度お試しください。",
   "Reason.ID_ALREADY_EXISTS": "すでに存在します。ページを再読み込みして、もう一度お試しください。",
+  "Reason.IMPORT_BUSY": "このインポートはまだ処理中です。少し待ってから、もう一度お試しください。",
   "Reason.IMPORT_REFUSED": "このファイルはインポートできません。何も変更されていません。",
   "Reason.INTERNAL_ERROR": "サーバー側で問題が発生しました。もう一度お試しください。",
   "Reason.INVALID_CURSOR": "リストが変更されました。ページを再読み込みしてください。",

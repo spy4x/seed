@@ -4,6 +4,7 @@
  * looking at a screen needs no spec of its own. `infra/scripts/screen-walk.ts` parses the arguments
  * with {@link parseWalkArgs} and hands the result to `e2e/screen-walk.e2e.ts` in {@link WALK_ENV}.
  */
+import { WALK_STATES } from "./walk-states.ts"
 
 /** Who looks at the route: nobody signed in, a new account, or a new operator. */
 export type WalkRole = `guest` | `user` | `operator`
@@ -19,6 +20,8 @@ export interface Walk {
   role: WalkRole
   /** The absolute folder the screenshots go to. */
   out: string
+  /** The name of the state, in `WALK_STATES`, to prepare before the shots. */
+  state?: string
 }
 
 /** The variable that carries a {@link Walk} as JSON from the task to the spec. */
@@ -29,14 +32,18 @@ export const THEMES = [`light`, `dark`] as const
 /** Two phone widths and a desktop width. */
 export const WIDTHS = [390, 360, 1440] as const
 
+const STATES = Object.keys(WALK_STATES)
+
 export const WALK_USAGE =
-  `Usage: deno task screens <route> [--admin | --site] [--as guest|user|operator]
-  <route>   the path to open, such as /notes
+  `Usage: deno task screens <route> [--admin | --site] [--as guest|user|operator] [--state <name>]
+  <route>   the path to open, such as /notes or /groups/:group/billing
   --admin   open it in the admin app; the default role is then operator
   --site    open it on the public website, as a guest; Arabic is the route under /ar,
             so a page whose Arabic address differs (a translated blog post) shows
             what that /ar path answers
-  --as      who is signed in: guest (nobody), user (the SPA's default) or operator`
+  --as      who is signed in: guest (nobody), user (the SPA's default) or operator
+  --state   prepare the account first; its :name values fill the route's placeholders
+${STATES.map((name) => `    ${name}: ${WALK_STATES[name].description}`).join(`\n`)}`
 
 const ROLES: WalkRole[] = [`guest`, `user`, `operator`]
 
@@ -50,11 +57,15 @@ export function parseWalkArgs(args: string[], root: string, now: Date): Walk {
   let route = ``
   let app: WalkApp = `spa`
   let role: WalkRole | undefined
+  let state: string | undefined
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
     if (arg === `--admin` || arg === `--site`) {
       if (app !== `spa`) fail(`--admin or --site, not both`)
       app = arg === `--admin` ? `admin` : `site`
+    } else if (arg === `--state`) {
+      state = args[++i]
+      if (!STATES.includes(state ?? ``)) fail(`--state takes one of: ${STATES.join(`, `)}`)
     } else if (arg === `--as`) {
       const value = args[++i]
       if (!ROLES.includes(value as WalkRole)) fail(`--as takes guest, user or operator`)
@@ -66,7 +77,20 @@ export function parseWalkArgs(args: string[], root: string, now: Date): Walk {
   role ??= app === `admin` ? `operator` : app === `site` ? `guest` : `user`
   if (app === `admin` && role === `user`) fail(`the admin app lets only an operator in`)
   if (app === `site` && role !== `guest`) fail(`the website has no sign-in; leave --as out`)
-  return { route, app, role, out: walkFolder(root, app, route, now) }
+  if (state && role === `guest`) fail(`a state needs a signed-in account, not a guest`)
+  const walk: Walk = { route, app, role, out: walkFolder(root, app, route, now) }
+  return state ? { ...walk, state } : walk
+}
+
+/**
+ * The route with each `:name` replaced by `params[name]`, URL-encoded: `/groups/:group/billing`.
+ * Throws naming a placeholder that has no value.
+ */
+export function fillRoute(route: string, params: Record<string, string>): string {
+  return route.replace(/:([a-zA-Z_]\w*)/g, (_, name: string) => {
+    if (!(name in params)) throw new Error(`the route's :${name} has no value from the state`)
+    return encodeURIComponent(params[name])
+  })
 }
 
 /**
