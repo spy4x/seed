@@ -218,6 +218,10 @@ export default {
   "Reason.UTM_SOURCE_TAKEN": "Another channel already uses this source tag.",
   "Reason.USER_NOT_ACTIVE": "This account isn't active.",
   "Reason.VERSION_CONFLICT": "Someone else changed this. Reload to see their changes.",
+  "Reason.VIDEO_ALREADY_SENT": "A channel already sent this video, so it can't be withdrawn.",
+  "Reason.VIDEO_CUT_CHANGED":
+    "A new cut arrived since you watched this one. Watch the new cut, then approve it.",
+  "Reason.VIDEO_NOT_APPROVED": "This video is a draft, so there is no approval to withdraw.",
   "Reason.VIDEO_NOT_DRAFT":
     "This video is approved or published. Upload a new cut to change its text.",
   "Reason.VIDEO_NOT_FOUND": "This post has no video of this kind yet. Upload one first.",

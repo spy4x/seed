@@ -224,6 +224,10 @@ export default {
   "Reason.UTM_SOURCE_TAKEN": "Outro canal já usa esta etiqueta de origem.",
   "Reason.USER_NOT_ACTIVE": "Esta conta não está ativa.",
   "Reason.VERSION_CONFLICT": "Outra pessoa alterou isto. Recarregue para ver as mudanças.",
+  "Reason.VIDEO_ALREADY_SENT": "Um canal já enviou este vídeo, então ele não pode ser retirado.",
+  "Reason.VIDEO_CUT_CHANGED":
+    "Chegou uma nova versão depois que você viu esta. Veja a nova e depois aprove.",
+  "Reason.VIDEO_NOT_APPROVED": "Este vídeo é um rascunho, então não há aprovação para retirar.",
   "Reason.VIDEO_NOT_DRAFT":
     "Este vídeo já foi aprovado ou publicado. Envie uma nova versão para mudar o texto.",
   "Reason.VIDEO_NOT_FOUND": "Este post ainda não tem um vídeo deste tipo. Envie um primeiro.",

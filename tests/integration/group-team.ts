@@ -11,6 +11,7 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import type { UserRole } from "@domain/identity"
 
 /**
  * What the group integration tests share: a database of their own built from schema.sql, users, a
@@ -180,4 +181,27 @@ export async function runBlockedOnLock<T>(
     holder.release()
   }
   return await Promise.all(started)
+}
+
+/** A user with the operator-area role `role`. */
+export async function operatorUser(sql: postgres.Sql, role: UserRole): Promise<number> {
+  const id = await insertUser(sql)
+  await sql`UPDATE users SET role = ${role} WHERE id = ${id}`
+  return id
+}
+
+/** The audit rows of kind `kind` in `groupId`, oldest first. */
+export async function auditRows(sql: postgres.Sql, groupId: string, kind: string) {
+  return await sql<
+    {
+      actorUserId: number
+      targetUserId: number | null
+      entityId: string | null
+      details: Record<string, unknown>
+    }[]
+  >`
+    SELECT actor_user_id, target_user_id, entity_id, details FROM audit_events
+    WHERE group_id = ${groupId} AND event_kind = ${kind}
+    ORDER BY id
+  `
 }
