@@ -530,11 +530,11 @@
     "@spy4x/net": "jsr:@spy4x/net@1.141.0",
     "@spy4x/billing": "jsr:@spy4x/billing@1.141.0",
     // preact-components 18.1.4 imports these as caret ranges (`time` ^1.139.0, `search` ^1.126.0).
-    // Keep them on a version inside those ranges, so Seed's own imports and theirs share one copy
-    // and the screens' `Formatters` match theirs. While `@spy4x/platform` is ahead (1.143.1, for
-    // its `ws` fix), it asks for `time`, `email`, `net` and `validation` at ^1.143.1, so the lock
-    // resolves every caret range of those four to 1.146.0: the libraries load that copy and Seed's
-    // own imports 1.141.0. Moving all `@spy4x/*` pins to one version makes it one copy again.
+    // Keep them on a version inside those ranges, so the screens' `Formatters` match theirs.
+    // Today `@spy4x/platform` is ahead (1.143.1, for its `ws` fix) and asks for `time`, `email`,
+    // `net` and `validation` at ^1.143.1, so the lock resolves their ranges from ^1.139.0 up to
+    // 1.146.0: the libraries load that copy, Seed's own imports load 1.141.0. Moving every
+    // `@spy4x/*` pin to one version makes it one copy again.
     "@spy4x/time": "jsr:@spy4x/time@1.141.0",
     "@spy4x/search": "jsr:@spy4x/search@1.141.0",
 
