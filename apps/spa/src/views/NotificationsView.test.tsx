@@ -102,6 +102,11 @@ describe("NotificationsView", () => {
   it("opens the store on mount and closes it on unmount", async () => {
     await mount()
     expect(calls).toEqual([`open`])
+    // A later render keeps the store open: it neither closes nor opens it again.
+    await act(() => {
+      notificationsStore.unreadCount.value = 3
+    })
+    expect(calls).toEqual([`open`])
 
     await act(() => render(null, root!))
     expect(calls).toEqual([`open`, `close`])

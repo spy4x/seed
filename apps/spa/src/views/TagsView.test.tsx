@@ -151,8 +151,22 @@ describe("TagsView", () => {
 
   it("opens the selected group's tags once", async () => {
     await mount()
+    // A later render of the same group opens nothing again.
+    await act(() => {
+      tagsStore.tags.value = []
+    })
 
+    expect(text()).toContain("No tags yet")
     expect(opened).toEqual([groupId])
+  })
+
+  it("shows the tags loading while the tags are read", async () => {
+    tagsStore.loading.value = true
+    tagsStore.tags.value = []
+    await mount()
+
+    expect(text()).toContain("Loading tags…")
+    expect(text()).not.toContain("No tags yet")
   })
 
   it("shows the tags loading while the groups are read", async () => {
