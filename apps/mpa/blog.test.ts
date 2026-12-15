@@ -442,9 +442,11 @@ describe("a blog post", () => {
     expect(classes.length).toBe(2)
     for (const names of classes) {
       expect(names).toEqual(expect.arrayContaining([
-        `focus-visible:outline-none`,
+        `focus-visible:outline-hidden`,
         `focus-visible:ring-2`,
         `focus-visible:ring-focus`,
+        `focus-visible:ring-offset-2`,
+        `focus-visible:ring-offset-focus`,
       ]))
     }
   })

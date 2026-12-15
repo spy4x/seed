@@ -370,7 +370,7 @@ function TranslationLinks(
                 href={postAddress(version)}
                 hreflang={version.language}
                 lang={version.language}
-                class="rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                class="rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus"
               >
                 {name}
               </a>
