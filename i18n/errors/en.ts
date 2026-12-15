@@ -115,8 +115,7 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "This channel no longer exists.",
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "This is the demo's admin account. Sign in with it in the admin panel instead.",
-  "Reason.DEMO_REFUSED":
-    "Not available in the public demo: this would change the real website or email real people.",
+  "Reason.DEMO_REFUSED": "The public demo's admin account can't do this.",
   "Reason.FILE_CONTENT": "This file's contents don't match its type.",
   "Reason.FILE_MISSING": "No file came through. Choose a file and try again.",
   "Reason.FILE_TOO_LARGE": "This file is too large.",
@@ -132,6 +131,7 @@ export default {
   "Reason.IDEMPOTENCY_KEY_REUSED":
     "Something went wrong sending this. Reload the page and try again.",
   "Reason.ID_ALREADY_EXISTS": "This already exists. Reload the page and try again.",
+  "Reason.IMPORT_BUSY": "We're still working on this import. Try again in a moment.",
   "Reason.IMPORT_REFUSED": "We can't import this file. Nothing was changed.",
   "Reason.INTERNAL_ERROR": "Something went wrong on our side. Try again.",
   "Reason.INVALID_CURSOR": "The list changed. Reload the page.",

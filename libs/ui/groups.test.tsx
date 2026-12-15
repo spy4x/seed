@@ -1722,12 +1722,12 @@ describe("SeatPriceConfirm", () => {
   it("says what one more member adds a month, or a year for a group billed yearly", async () => {
     await mount(<SeatPriceConfirm seatPrice={seatPrice} checked={false} />)
     expect(find("[data-e2e=seat-price]").textContent).toContain(
-      "Each new member adds €9.00 a month, so one more member takes the group from €18.00 to €27.00.",
+      "Each new member adds €9 a month, so one more member takes the group from €18 to €27.",
     )
     const yearly = { ...seatPrice, amount: 4000, period: BillingPeriod.Yearly }
     await rerender(<SeatPriceConfirm seatPrice={yearly} checked={false} />)
     expect(find("[data-e2e=seat-price]").textContent).toContain(
-      "Each new member adds €40.00 a year, so one more member takes the group from €80.00 to €120.00.",
+      "Each new member adds €40 a year, so one more member takes the group from €80 to €120.",
     )
   })
 
@@ -2754,5 +2754,16 @@ describe("the group screens in the en-XA pseudo-language", () => {
         `GroupActivity.openNote`,
       ],
     )
+  })
+})
+
+describe("GroupMoveAllForm with no group to move to", () => {
+  it("moves nothing when submitted", async () => {
+    const move = spy<[string]>()
+    await mount(<GroupMoveAllForm groupName="Team" targets={[]} onMove={move.fn} />)
+
+    await submit("[data-e2e=group-move-all-to]")
+
+    expect(move.calls).toEqual([])
   })
 })

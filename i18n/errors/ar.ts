@@ -146,8 +146,7 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "هذه القناة لم تعد موجودة.",
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "هذا حساب المسؤول في العرض التجريبي. سجّل الدخول به في لوحة الإدارة بدلًا من هنا.",
-  "Reason.DEMO_REFUSED":
-    "غير متاح في العرض العام: هذا الإجراء سيغيّر الموقع الحقيقي أو يرسل بريدًا إلى أشخاص حقيقيين.",
+  "Reason.DEMO_REFUSED": "لا يستطيع حساب المسؤول في العرض العام القيام بهذا.",
   "Reason.FILE_CONTENT": "محتوى هذا الملف لا يطابق نوعه.",
   "Reason.FILE_MISSING": "لم يصلنا أي ملف. اختر ملفًا وحاول مرة أخرى.",
   "Reason.FILE_TOO_LARGE": "هذا الملف كبير جدًا.",
@@ -160,6 +159,7 @@ export default {
   "Reason.IDEMPOTENCY_KEY_INVALID": "حدث خطأ أثناء الإرسال. أعد تحميل الصفحة وحاول مرة أخرى.",
   "Reason.IDEMPOTENCY_KEY_REUSED": "حدث خطأ أثناء الإرسال. أعد تحميل الصفحة وحاول مرة أخرى.",
   "Reason.ID_ALREADY_EXISTS": "هذا موجود بالفعل. أعد تحميل الصفحة وحاول مرة أخرى.",
+  "Reason.IMPORT_BUSY": "ما زلنا نعمل على هذا الاستيراد. حاول مرة أخرى بعد قليل.",
   "Reason.IMPORT_REFUSED": "لا يمكننا استيراد هذا الملف. لم يتغير شيء.",
   "Reason.INTERNAL_ERROR": "حدث خطأ من جهتنا. حاول مرة أخرى.",
   "Reason.INVALID_CURSOR": "تغيّرت القائمة. أعد تحميل الصفحة.",

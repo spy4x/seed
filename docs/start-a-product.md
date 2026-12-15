@@ -53,7 +53,7 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 
 | Do      | What                                   | Where                                                    |
 | ------- | -------------------------------------- | -------------------------------------------------------- |
-| Delete  | `/compare` and each `/compare/<slug>`, named competitors' prices | `[[lang]]/compare.tsx`, `[[lang]]/compare/[slug].tsx`, `compare-data.tsx`, `components/compare-alternatives.tsx`, `compare-pages.test.ts` |
+| Delete  | `/compare` and each `/compare/<slug>`, named competitors' prices | `[[lang]]/compare.tsx`, `[[lang]]/compare/[slug].tsx`, `compare-data.tsx`, `components/compare-alternatives.tsx`, `compare-pages.test.ts`, `compare-posts.test.ts` |
 | Delete  | `/saas-launch-checklist`, with its footer link and privacy line | `[[lang]]/saas-launch-checklist.tsx`, `launch-checklist.ts`, `islands/launch-checklist.tsx`, `islands/checklist-actions.tsx`, `LaunchChecklist*` keys in `i18n/site/` |
 | Delete  | Seed's blog posts, except `README.md`  | `libs/server/blog/seed-posts/`                           |
 | Delete  | The link cards of Seed's posts         | `libs/server/blog/seed-posts/og/`, drawn by `screenshots/blog-og.ts` and `screenshots/blog-og.html` |
@@ -105,8 +105,9 @@ shared ones. Delete those of pages the product deleted, and point the rest at th
   slugs from `features-data.tsx`;
 - `/docs/get-started` and `/docs/capacity`: Seed's own guides. Replace them with guides from the
   product's `docs-list.ts`;
-- `/docs/api`: the token API's reference page, not a guide. With `NOTES=false` it answers 404, so
-  delete it.
+- `/docs/api`: the token API's reference page, not a guide. With `NOTES=false` it answers 404,
+  so delete it until the product documents its own token routes
+  ([Adding routes for a product](token-api.md#adding-routes-for-a-product)).
 
 A pull request measures only `QUICK_PATHS` in `lighthouse/quick.ts` (the home page, `/pricing`,
 the fixture blog post and `/docs`); each must stay in `lighthouserc.json`, or the check fails.
@@ -258,7 +259,8 @@ links it. The tables and migrations stay, as the catalog's do. Unset or anything
 
 Set `SPA_NOTES=false` with it, for the app's screens: the rail, the palette and the keyboard
 shortcuts then offer no notes, `/notes` shows the not-found page, sign-in and an
-accepted invitation open the overview, and the overview shows no note widgets. The tags stay:
+accepted invitation open the overview, the overview shows no note widgets, and the API token
+screens show no link to the website's API reference, which answers 404 then. The tags stay:
 `/tags`, the account menu's Tags, the palette's Tags and New tag, `g t`, and the tags' device copy
 and queue, so a tag made offline is sent later; the tags page and the tag editor show no note
 counts, and a tag's delete confirmation names no notes. A group's empty

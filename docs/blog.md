@@ -457,11 +457,26 @@ them. `:kind` is `video` or `short`.
   ([#1134](https://github.com/spy4x/seed/issues/1134)) add their kinds and senders
   (`JobDeps.videoSenders`).
 
-Next: the admin screen that edits, approves and withdraws the video
-([#1762](https://github.com/spy4x/seed/issues/1762)), captions and thumbnail uploads
-([#1763](https://github.com/spy4x/seed/issues/1763)), reviewing the cut
-([#1195](https://github.com/spy4x/seed/issues/1195)) and showing it on the post page
-([#1196](https://github.com/spy4x/seed/issues/1196)).
+### The video page
+
+A saved post's settings link to its video page, `/blog/<id>/video` in the admin app
+(`libs/ui/admin-blog-video.tsx`). It shows one kind at a time, the Video or the Short, as tabs kept
+in the address (`?kind=short`). For each kind it shows the cut's status and number, then:
+
+- **No cut yet:** how to send one, with `deno task video:send`.
+- **A draft:** its title, description, chapters and publish time, editable, with Save draft and the
+  one primary action, Approve and schedule. Approve sends the cut number on screen, so a newer cut
+  that arrived meanwhile answers 409 `VIDEO_CUT_CHANGED`; the page then reloads and says so.
+- **Approved or published:** the same text, read-only. While approved, Withdraw approval sits in
+  "More actions" behind a confirmation, and is disabled with its reason once a channel sent it.
+- **The sends,** each with its channel, status, address and error, or a note while no channel takes
+  videos.
+
+Next: captions and thumbnail uploads ([#1763](https://github.com/spy4x/seed/issues/1763)),
+reviewing the cut ([#1195](https://github.com/spy4x/seed/issues/1195)), showing it on the post page
+([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on this page
+([#1775](https://github.com/spy4x/seed/issues/1775)) and a demo post with a video
+([#1776](https://github.com/spy4x/seed/issues/1776)).
 
 ## On the public website
 

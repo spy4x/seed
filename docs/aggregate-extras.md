@@ -119,8 +119,9 @@ group page shows only the `"counts"` widgets.
 6. **Registry.** Add the list and the drawings to `OVERVIEW_WIDGETS` and `OVERVIEW_VIEWS` in
    `libs/ui/overview-widgets.ts`. The SPA and the admin group page both read it.
 7. **Admin.** For a `"counts"` widget, add the list and the readers to `ADMIN_WIDGETS` in
-   `apps/api/routes/admin/groups.ts`. Without them the admin card shows its error. A `"never"`
-   widget needs nothing there.
+   `apps/api/routes/admin/groups.ts`. A reader receives the database and the request, reads its
+   own aggregate's repository, and returns `null` when the group does not exist. Without them the
+   admin card shows its error. A `"never"` widget needs nothing there.
 8. **Tests.** Copy `widgets.test.ts`, `tests/integration/note-overview.integration.test.ts` and the
    drawing's case in `libs/ui/overview.test.tsx`. Include another group's rows that must not count.
 
