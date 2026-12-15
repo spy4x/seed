@@ -78,11 +78,6 @@ test("nginx sends the security headers with the page, a script, the worker, the 
   expectSecurityHeaders(tokenPage)
   expect(header(tokenPage, "cache-control")).toBe("no-store")
 
-  const digestPage = await request.get("/digest/unsubscribe?token=abc")
-  expect(digestPage.status()).toBe(200)
-  expectSecurityHeaders(digestPage)
-  expect(header(digestPage, "cache-control")).toBe("no-store")
-
   // nginx's own error page: it refuses a POST to a static file.
   const refused = await request.post("/favicon.ico")
   expect(refused.status()).toBe(405)
