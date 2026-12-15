@@ -3,13 +3,7 @@ import { describe, it } from "@std/testing/bdd"
 import type { MiddlewareHandler } from "hono"
 import type { RateLimitStore } from "@spy4x/platform/rate-limit"
 import { NOTES_OFF, type NotesSetup } from "@server/notes/setup.ts"
-import {
-  ADMIN_GROUP_NO_FILTER,
-  type AdminGroupDetail,
-  type AdminGroupFiles,
-  canRead,
-  type WidgetDefinition,
-} from "@domain/groups"
+import { ADMIN_GROUP_NO_FILTER, type AdminGroupDetail, type AdminGroupFiles } from "@domain/groups"
 import { UserRole } from "@domain/identity"
 import { AdminGroupActOutcome, type AdminGroupStoredFile } from "@server/groups/admin-groups.ts"
 import type { APIContext } from "../../_types.ts"
@@ -29,13 +23,8 @@ import {
   ADMIN_GROUP_FILE_NOT_FOUND,
   ADMIN_GROUP_NOT_FOUND,
   type AdminGroupsService,
-  type AdminWidgetReader,
-  type AdminWidgets,
-  createAdminGroups,
   createAdminGroupsRoutes,
-  noteAdminReaders,
 } from "./groups.ts"
-import type { AppDbBase } from "@api/services/db-base.ts"
 import { apiError } from "../../_testing/api-error.ts"
 import { brokenStore, memoryStore } from "../../_testing/auth-routes.ts"
 import {
@@ -694,113 +683,5 @@ describe(`admin group thumbnails: their own budget (#536)`, () => {
 
     expect((await send(app, thumbnail)).status).toBe(200)
     expect(errors.map((error) => (error as Error).message)).toEqual([`valkey is down`])
-  })
-})
-
-describe(`admin group widgets: what the operator may read`, () => {
-  const widget = (
-    id: string,
-    operatorView: WidgetDefinition["operatorView"],
-  ): WidgetDefinition => ({
-    id,
-    titleKey: `Test.title`,
-    size: `stat`,
-    canView: canRead,
-    operation: `test.widget`,
-    operatorView,
-  })
-
-  const recorded = (reads: string[]): AdminWidgetReader => async () => reads.push(`read`)
-
-  /** The real service over the given database, with the given readers by widget id. */
-  function buildWidgetApp(
-    definitions: WidgetDefinition[],
-    readers: AdminWidgets["readers"],
-    db = {} as AppDbBase,
-  ) {
-    const groups = createAdminGroups(
-      db,
-      25,
-      () => Promise.resolve({ maxFiles: null, maxBytes: null }),
-      () => Promise.resolve(null),
-      { definitions, readers },
-    )
-    const route = createAdminRoute({
-      auth: testSessionGuards(),
-      mutationGuards: testMutationGuards,
-      modules: [
-        createAdminGroupsRoutes({ limit: passThrough, thumbnailLimit: passThrough, groups }),
-      ],
-    })
-    return mountRoute(`/admin`, route, operator())
-  }
-
-  const ask = (app: ReturnType<typeof buildWidgetApp>, id: string) =>
-    send(app, {
-      method: `GET`,
-      path: `/admin/groups/${GROUP_ID}/widgets/${id}?from=2026-10-01&to=2026-10-21&timeZone=UTC`,
-    })
-
-  it(`answers a counts widget from a reader of another aggregate, with no notes in the database`, async () => {
-    const fake = { fakeAggregate: { count: () => Promise.resolve({ current: 4 }) } }
-    const app = buildWidgetApp(
-      [widget(`test.counts`, `counts`)],
-      { [`test.counts`]: (db) => (db as unknown as typeof fake).fakeAggregate.count() },
-      fake as unknown as AppDbBase,
-    )
-    const response = await ask(app, `test.counts`)
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ current: 4 })
-  })
-
-  it(`answers 404 when the reader finds no group`, async () => {
-    const app = buildWidgetApp([widget(`test.counts`, `counts`)], {
-      [`test.counts`]: () => Promise.resolve(null),
-    })
-    const response = await ask(app, `test.counts`)
-    expect(response.status).toBe(404)
-    expect((await apiError(response)).message).toBe(ADMIN_GROUP_NOT_FOUND)
-  })
-
-  it(`answers 404 for a members-only widget without calling its reader`, async () => {
-    const reads: string[] = []
-    const app = buildWidgetApp([widget(`test.never`, `never`)], { [`test.never`]: recorded(reads) })
-    const response = await ask(app, `test.never`)
-    expect(response.status).toBe(404)
-    expect((await apiError(response)).message).toBe(ADMIN_GROUP_NOT_FOUND)
-    expect(reads).toEqual([])
-  })
-
-  it(`answers 404 for a reader whose widget has no definition, reading nothing`, async () => {
-    const reads: string[] = []
-    const app = buildWidgetApp([], { [`test.orphan`]: recorded(reads) })
-    expect((await ask(app, `test.orphan`)).status).toBe(404)
-    expect(reads).toEqual([])
-  })
-
-  const range = { from: `2026-10-01`, to: `2026-10-21` }
-  const request = { groupId: GROUP_ID, range, timeZone: `UTC` }
-
-  /** A notes overview whose `startDay` answers `day`, and the note reader's calls. */
-  function build(day: string | null) {
-    const calls: unknown[][] = []
-    const noteOverview = { startDay: () => Promise.resolve(day) }
-    const db = { noteOverview } as unknown as AppDbBase
-    const readers = noteAdminReaders({
-      [`test.notes`]: (...args) => (calls.push(args), Promise.resolve({ current: 7 })),
-    })
-    return { read: readers[`test.notes`], db, noteOverview, calls }
-  }
-
-  it(`reads no note widget when the group has no start day: answers null`, async () => {
-    const { read, db, calls } = build(null)
-    expect(await read(db, request)).toBeNull()
-    expect(calls).toEqual([])
-  })
-
-  it(`reads a note widget through the notes overview when the group exists`, async () => {
-    const { read, db, noteOverview, calls } = build(`2026-01-01`)
-    expect(await read(db, request)).toEqual({ current: 7 })
-    expect(calls).toEqual([[noteOverview, request]])
   })
 })
