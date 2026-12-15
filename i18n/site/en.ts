@@ -56,6 +56,7 @@ export default {
   "ErrorPage.hire": "Have me build your product",
   "ErrorPage.report": "If a link on this site sent you here, <issues>tell me on GitHub</issues>.",
   "ErrorPage.retry": "Try again",
+  "ErrorPage.suggestions": "Maybe you were looking for",
   "SubscribeFailure.subscribe": "Couldn't send the link",
   "SubscribeFailure.confirm": "Couldn't confirm your subscription. Try again in a minute.",
   "SubscribeFailure.unsubscribe": "Couldn't unsubscribe you. Try again in a minute.",
