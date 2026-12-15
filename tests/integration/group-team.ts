@@ -1,7 +1,6 @@
 /// <reference lib="deno.ns" />
 import postgres from "postgres"
 import { GroupRole } from "@domain/groups"
-import type { UserRole } from "@domain/identity"
 import {
   type GroupAccessLoss,
   listenForGroupAccessLoss,
@@ -11,6 +10,7 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import type { UserRole } from "@domain/identity"
 
 /**
  * What the group integration tests share: a database of their own built from schema.sql, users, a
