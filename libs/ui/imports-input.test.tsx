@@ -70,6 +70,14 @@ async function submit(selector: string): Promise<void> {
   })
 }
 
+async function click(selector: string): Promise<void> {
+  const event = new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })
+  await act(async () => {
+    find(selector).dispatchEvent(event as unknown as Event)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
+
 const NOTES = importKindView(`notes`, { notes: true })!
 
 const WORDS = { account: `Account` }
@@ -184,5 +192,21 @@ describe("one import that needs an answer", () => {
     await mount(screen({ kind: ASKING, answering: true }))
     expect(find(`[data-e2e="import-read-again"]`).textContent).toBe(`Reading again…`)
     expect(find<HTMLSelectElement>(`#asked-account`).disabled).toBe(true)
+  })
+
+  it("cancels the import under the kind's question only after the person confirms it", async () => {
+    let cancels = 0
+    await mount(screen({ kind: ASKING, onCancel: () => cancels++ }))
+    const cancel = find(`[data-e2e="import-cancel"]`)
+    expect(cancel.textContent).toBe(`Cancel import`)
+    expect(cancel.closest(`form`)).toBe(null)
+    await click(`[data-e2e="import-cancel"]`)
+    await click(`[data-e2e="confirm-dialog-cancel"]`)
+    expect(cancels).toBe(0)
+    expect(has(`[data-e2e="import-cancel-dialog"]`)).toBe(false)
+    await click(`[data-e2e="import-cancel"]`)
+    expect(find(`[data-e2e="import-cancel-dialog"]`).textContent).toContain(`Cancel this import?`)
+    await click(`[data-e2e="confirm-dialog-confirm"]`)
+    expect(cancels).toBe(1)
   })
 })

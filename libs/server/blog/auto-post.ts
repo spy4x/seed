@@ -335,7 +335,7 @@ export function autoPostJob(kind: BlogPostJobKind, deps: AutoPostJobDeps): JobHa
         siteUrl: deps.siteUrl,
         canonical,
         link: withUtmSource(canonical, channelUtmSource(fits)),
-        cover: post.coverFile ? `${deps.siteUrl}/blog/covers/${post.coverFile}` : post.coverUrl,
+        cover: blogCoverUrl(post, deps.siteUrl),
       }
       return { context, lookFirst: attempted }
     })
@@ -380,4 +380,15 @@ export interface AutoPostSetup {
   /** `null` without `MPA_DOMAIN`: every row stays manual. */
   siteUrl: string | null
   posters: Partial<Record<BlogPostJobKind, AutoPoster | null>>
+}
+
+/**
+ * A post's cover as an absolute address: its file on the website, else its own address, else
+ * `null`.
+ */
+export function blogCoverUrl(
+  post: { coverFile: string | null; coverUrl: string | null },
+  siteUrl: string,
+): string | null {
+  return post.coverFile ? `${siteUrl}/blog/covers/${post.coverFile}` : post.coverUrl
 }

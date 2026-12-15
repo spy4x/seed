@@ -233,6 +233,11 @@ describe(`blog video upload routes: who may call them`, () => {
         [`GET`, `/admin/users`],
         [`GET`, `/admin/blog/upload-tokens`],
         [`POST`, `/admin/blog/posts`],
+        // The operator-only approval routes of the same post's video.
+        [`GET`, `/admin/blog/posts/${POST_ID}/videos`],
+        [`PUT`, `/admin/blog/posts/${POST_ID}/videos/video`],
+        [`POST`, `/admin/blog/posts/${POST_ID}/videos/video/approve`],
+        [`POST`, `/admin/blog/posts/${POST_ID}/videos/video/withdraw`],
       ]
     ) {
       const withToken = await send(buildApp().app, path, { method, token: live.secret })

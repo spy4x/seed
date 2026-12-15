@@ -58,6 +58,9 @@ export const BLOG_VIDEO_STATUS: Record<BlogVideoErrorCode, ContentfulStatusCode>
   TOKEN_NOT_FOUND: 404,
   PARTS_MISSING: 409,
   VIDEO_NOT_DRAFT: 409,
+  VIDEO_NOT_APPROVED: 409,
+  VIDEO_CUT_CHANGED: 409,
+  VIDEO_ALREADY_SENT: 409,
   TOKEN_ALREADY_REVOKED: 409,
   FILE_TOO_LARGE: 413,
   FILE_TYPE: 415,
@@ -133,11 +136,11 @@ export function createBlogVideosRoute(
       return c.json(await dependencies.videos.sendState(slug, c.get(`uploadToken`).id))
     })
     .put(`/posts/:postId/videos/:kind/draft`, gate, async (c) => {
-      const body = await readBody(c, BLOG_VIDEO_DRAFT_BODY_MAX_BYTES)
+      const body = await readVideoBody(c, BLOG_VIDEO_DRAFT_BODY_MAX_BYTES)
       return c.json(await dependencies.videos.writeDraftText(targetOf(c), body))
     })
     .post(uploads, gate, async (c) => {
-      const started = await dependencies.videos.start(targetOf(c), await readBody(c))
+      const started = await dependencies.videos.start(targetOf(c), await readVideoBody(c))
       return c.json(started, 201)
     })
     .get(`${uploads}/:uploadId/parts`, gate, async (c) => {
@@ -171,8 +174,9 @@ function uploadIdOf(c: Context<BlogUploadContext>): string {
   return uploadId
 }
 
-async function readBody(
-  c: Context<BlogUploadContext>,
+/** The JSON body of a video route, at most `maxBytes`, or `INVALID_REQUEST`. */
+export async function readVideoBody(
+  c: Context,
   maxBytes = BLOG_VIDEO_BODY_MAX_BYTES,
 ): Promise<unknown> {
   let refused: BlogVideoError | undefined
