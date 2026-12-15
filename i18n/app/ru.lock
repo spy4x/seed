@@ -760,6 +760,11 @@ Honeypot.label	a0958dac523e8c03
 Import.allSkipped	4d780c25c9a003bc
 Import.browse	3e10c3cd6e0d1448
 Import.cancel	19766ed6ccb2f4a3
+Import.cancelImport	6dd6cafb0d3f5ef8
+Import.cancelKeep	fdce5da2cec2ff02
+Import.cancelText	bca426f37ef0963f
+Import.cancelTitle	5268245d7f4f08d6
+Import.cancelling	91b104db05da1b2d
 Import.checked	2d44d3ee66c6c1d6
 Import.choiceLine	e846dae9d02b4360
 Import.chooseAnother	26eac8f8c95b6a86

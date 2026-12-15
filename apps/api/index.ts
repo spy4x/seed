@@ -449,6 +449,7 @@ app.route(
     commit: (command) => commandBus.execute(command),
     options: (command) => commandBus.execute(command),
     undo: (command) => commandBus.execute(command),
+    cancel: (command) => commandBus.execute(command),
     expectedOrigin,
   }),
 )
