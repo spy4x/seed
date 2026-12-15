@@ -36,7 +36,7 @@ export function BuiltOnSeed({ id, tone = "alt" }: BuiltOnSeedProps): JSX.Element
               class="flex flex-col gap-3 rounded-card border border-subtle bg-surface p-6"
             >
               <h3 class="text-lg font-semibold" {...NO_TRANSLATE}>
-                {/* Every card's name links to its product's site, so the cards match (#1367). */}
+                {/* Every card's name links to its product's site, so all cards look and work alike. */}
                 <a href={product.site} class="underline underline-offset-4">{product.name}</a>
               </h3>
               <p class="text-muted text-pretty">{t.t(product.band.text)}</p>
