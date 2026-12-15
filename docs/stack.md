@@ -78,7 +78,7 @@ shared by several projects on the host) and **off** (nothing of it runs and noth
 | Error tracking ("Error tracking" below) | `errors` in `COMPOSE_PROFILES` and `ERRORS_DOMAIN=errors.example.com`, then `deno task errors:setup` once, which fills both DSNs; for readable SPA traces, the four `SOURCEMAPS_*` settings ("Source maps" below) | `ERROR_REPORT_DSN=https://…` and `SPA_ERROR_REPORT_DSN=https://…`, and the `SOURCEMAPS_*` settings | both DSNs and `SOURCEMAPS_URL` empty |
 | Files ([files.md](files.md)) | `files` in `COMPOSE_PROFILES`; `S3_ENDPOINT=`, `S3_PUBLIC_ENDPOINT=`, `S3_BUCKET=` empty | leave `files` out; the six `S3_*` settings name the store | leave `files` out; `FILES=false` |
 | Backup ([backups.md](backups.md)) | `backup` in `COMPOSE_PROFILES`; `BACKUP_RESTIC_REPOSITORY=…`, `BACKUP_RESTIC_PASSWORD=…` | none | leave `backup` out |
-| Traefik | `deno task proxy:start` (`compose.proxy.yml`); `deno task dev` starts it too | a container named `traefik` already on the `proxy` network | none: the apps need a proxy |
+| Traefik | `deno task proxy:start` (`compose.proxy.yml`); `deno task dev` starts it too | a Traefik already on the `proxy` network, named `traefik` or with that network alias ([Several projects](several-projects.md#the-proxy-network)) | none: the apps need a proxy |
 | Website ([apps.md](apps.md)) | `mpa` in `COMPOSE_PROFILES`; `MPA_DOMAIN=…` | none | leave `mpa` out |
 | Admin app ([apps.md](apps.md)) | `admin` in `COMPOSE_PROFILES`; `ADMIN_DOMAIN=…` | none | leave `admin` out |
 
@@ -222,7 +222,8 @@ VLOGS_SHIP=false
 - **Logs.** The host's own shipper (promtail in rostok's stack) already stores every container's
   log, labelled with `project`, the Compose project name. `VLOGS_SHIP=false` stops Vector from
   sending them a second time; it still reads them and makes `api_requests_total` and the backup's
-  gauge for vmagent. Query them in the host's Grafana as `project:<PROJECT>`. Any value of
+  gauge for vmagent. Query them in the host's Grafana as `project:<project>`, with the lower-case
+  `PROJECT`, because Compose lower-cases its project name. Any value of
   `VLOGS_SHIP` but empty, `true` or `false` stops Vector at its start.
 - **Alerts.** Copy `infra/configs/alerts.yml` once per host into the stack's alert folder (rostok:
   `configs/victoria-metrics/alerts/` on the server), deploy it, and restart `hl-vmalert`. Every
@@ -245,7 +246,7 @@ docker run --rm --network victoria-metrics_logs alpine:3 wget -qO- \
 ### Alerts
 
 In the bundled mode this project's vmalert evaluates `infra/configs/alerts.yml` every minute; on a
-shared host the host's vmalert does ("Shared stack on the same host" below):
+shared host the host's vmalert does ("Shared stack on the same host" above):
 
 - **ApiErrors** - the API answered 5 or more requests with a 5xx status within 5 minutes.
 - **DataDiskSpaceLow** - the disk holding `.volumes` (Postgres' data too) has under 2 GiB free

@@ -440,6 +440,11 @@ export default {
   "Import.undo": "Desfazer a importação",
   "Import.undoing": "Desfazendo…",
   "Import.cancel": "Cancelar",
+  "Import.cancelImport": "Cancelar a importação",
+  "Import.cancelling": "Cancelando…",
+  "Import.cancelTitle": "Cancelar esta importação?",
+  "Import.cancelText": "O arquivo e a prévia dele são excluídos. Nada dele foi salvo.",
+  "Import.cancelKeep": "Manter",
   "Import.undone": "Importação desfeita",
   "Import.gone": "Esta importação não existe mais",
   "Import.goneText": "Um arquivo que nunca foi importado é removido depois de um dia.",
@@ -1556,9 +1561,10 @@ export default {
     "Você pode pedir um arquivo por dia. Tente de novo amanhã, depois das {time}.",
   "ProfileNotifications.emptyTitle": "Nenhum dispositivo ainda",
   "ProfileNotifications.emptyText": "Adicione este navegador para receber notificações nele.",
-  "ProfileNotifications.device": "Dispositivo {id}",
+  "ProfileNotifications.unknownDevice": "Dispositivo desconhecido",
+  "ProfileNotifications.thisDevice": "Este dispositivo",
   "ProfileNotifications.added": "Adicionado em {date}",
-  "ProfileNotifications.remove": "Remover<hidden> dispositivo {id}</hidden>",
+  "ProfileNotifications.remove": "Remover<hidden> {device}, adicionado em {date}</hidden>",
   "ProfileNotifications.working": "Aguarde…",
   "ProfileNotifications.add": "Adicionar este dispositivo",
   "ProfilePicture.network":
@@ -2175,9 +2181,9 @@ export default {
   "AccountDelete.blocked":
     "Você é dono de grupos que outras pessoas ainda usam ou pagam. Resolva cada um deles primeiro e depois volte aqui.",
   "AuthScreen.demoNote":
-    "Esta é uma demonstração pública, apagada toda noite. Contas novas já vêm com dados de exemplo para explorar.",
+    "Esta é uma demonstração pública, apagada toda noite. Contas novas já vêm com dados de exemplo para explorar. O painel de administração da demonstração também é público, então até a limpeza da noite outros visitantes podem ver seu e-mail e seu endereço IP.",
   "AuthScreen.demoGuestNote":
-    "Esta é uma demonstração pública, apagada toda noite. Toda conta nova, de visitante ou não, já vem com dados de exemplo para explorar.",
+    "Esta é uma demonstração pública, apagada toda noite. Toda conta nova, de visitante ou não, já vem com dados de exemplo para explorar. O painel de administração da demonstração também é público, então até a limpeza da noite outros visitantes podem ver seu e-mail e seu endereço IP.",
   "AuthScreen.tryFirst": "Experimente o app primeiro ou crie uma conta com seu e-mail.",
   "AuthScreen.invitedTitle": "Você foi convidado para um grupo",
   "AuthScreen.invitedSignIn": "Entre para ver o convite e participar.",

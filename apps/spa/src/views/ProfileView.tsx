@@ -426,6 +426,8 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
       pending={{ profile: busyProfile, password: busyPassword, totp: totpBusy, push: push.busy }}
       enrolment={enrolment}
       pushDevices={profileStore.pushDevices.value}
+      currentPushDevice={push.device}
+      pushSubscribed={push.subscribed}
       onSaveProfile={submitProfile}
       onCancelProfile={() => {
         setProfileError(null)
@@ -479,7 +481,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         error: tokens.errors.value.list,
         revoking: tokens.pending.value.revoke,
         navigate,
-        docsHref: apiDocsHref(siteOrigin.value),
+        docsHref: apiDocsHref(siteOrigin.value, notesOn()),
         onRevoke: (id) =>
           void tokens.revoke(id).then((revoked) => {
             if (revoked) {

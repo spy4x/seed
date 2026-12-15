@@ -11,9 +11,12 @@ import {
 } from "@domain/billing"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import {
+  ADMIN_BILLING_CLAIM_LEASE_MS,
   AdminBillingClaimOutcome,
+  type AdminBillingClaimResult,
   auditAdminBillingAction,
   claimAdminBillingAction,
+  endAdminBillingClaim,
   isOwnerOrMember,
   listAdminBillingCustomers,
   listNeverPaidGroups,
@@ -28,7 +31,7 @@ import {
   readBillingGift,
 } from "@server/billing/billing-gifts.ts"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
-import { insertUser, team, withSchema } from "./group-team.ts"
+import { insertUser, planStamps, team, withSchema } from "./group-team.ts"
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 
 /**
@@ -36,7 +39,7 @@ import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
  * revenue figures against a hand count, the customer list's chips, order and search, a customer's
  * operator history, and the claim that audits each idempotency key once.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -171,20 +174,185 @@ Deno.test(`admin billing: the list shows paying customers past due first, and co
   })
 })
 
-Deno.test(`admin billing: a retry keeps the trial end the first try computed`, async () => {
+/** Moves a key's claim back past the lease, as if its request had stopped answering long ago. */
+async function expireClaim(sql: postgres.Sql, idempotencyKey: string): Promise<void> {
+  await sql`
+    UPDATE admin_billing_actions
+    SET claimed_at = now() - ${
+    ADMIN_BILLING_CLAIM_LEASE_MS + 60_000
+  }::int * interval '1 millisecond'
+    WHERE idempotency_key = ${idempotencyKey}
+  `
+}
+
+/** The audit rows written for one key's action, by the note in their identifier. */
+async function auditsNoted(sql: postgres.Sql, note: string): Promise<number> {
+  const [row] = await sql<{ count: number }[]>`
+    SELECT count(*)::int AS count FROM auth_audits WHERE identifier LIKE ${`%note:${note}`}
+  `
+  return row.count
+}
+
+Deno.test(`admin billing: a retry after the lease keeps the trial end the first try computed`, async () => {
   await withSchema(async (sql) => {
     const { groupId } = await team(sql)
     const operator = await insertUser(sql)
     const claim = { idempotencyKey: uuidV7(), action: `time`, groupId, operatorId: operator }
     const first = new Date(`2026-11-30T00:00:00.000Z`)
 
-    await claimAdminBillingAction(sql, { ...claim, until: first })
+    const claimed = await claimAdminBillingAction(sql, { ...claim, until: first })
+    await expireClaim(sql, claim.idempotencyKey)
     const retry = await claimAdminBillingAction(sql, {
       ...claim,
       until: new Date(`2027-01-30T00:00:00.000Z`),
     })
 
-    expect(retry).toEqual({ outcome: AdminBillingClaimOutcome.Retry, until: first })
+    expect(claimed.outcome).toBe(AdminBillingClaimOutcome.Claimed)
+    expect(retry.outcome).toBe(AdminBillingClaimOutcome.Retry)
+    expect(retry.until).toEqual(first)
+    expect(retry.token).not.toBeNull()
+    expect(retry.token).not.toBe(claimed.token)
+  })
+})
+
+// https://github.com/spy4x/seed/issues/1699: a double-submit while the first try still runs
+// used to get `Retry`, skip the state checks and call Stripe after the first try gave the key
+// back, so the audit found no row and wrote nothing.
+Deno.test(`admin billing: a duplicate of a running action waits, then claims afresh once the first is refused`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const operator = await insertUser(sql)
+    const claim = { idempotencyKey: uuidV7(), action: `cancel_now`, groupId, operatorId: operator }
+
+    const first = await claimAdminBillingAction(sql, claim)
+    const duplicate = await claimAdminBillingAction(sql, claim)
+    await releaseAdminBillingAction(sql, claim.idempotencyKey, first.token!)
+    const after = await claimAdminBillingAction(sql, claim)
+
+    expect(first.outcome).toBe(AdminBillingClaimOutcome.Claimed)
+    expect(duplicate).toEqual({
+      outcome: AdminBillingClaimOutcome.InFlight,
+      until: null,
+      token: null,
+    })
+    expect(after.outcome).toBe(AdminBillingClaimOutcome.Claimed)
+    expect(after.token).not.toBe(first.token)
+  })
+})
+
+Deno.test(`admin billing: a request that took over a stale claim keeps it, and audits once`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const operator = await insertUser(sql)
+    const key = uuidV7()
+    const claim = { idempotencyKey: key, action: `refund`, groupId, operatorId: operator }
+    const note = `takeover ${key}`
+    const row = {
+      operatorId: operator,
+      eventType: BILLING_AUDIT_EVENTS.paymentRefunded,
+      identifier: billingAuditIdentifier({ groupId, objectId: `pi_1`, note }),
+      ip: null,
+      userAgent: null,
+    }
+
+    const stale = await claimAdminBillingAction(sql, claim)
+    await expireClaim(sql, key)
+    const takeover = await claimAdminBillingAction(sql, claim)
+    // The stale request wakes up, is refused, and gives back a key that is no longer its own.
+    await releaseAdminBillingAction(sql, key, stale.token!)
+    const audited = await auditAdminBillingAction(sql, key, row)
+
+    expect(takeover.outcome).toBe(AdminBillingClaimOutcome.Retry)
+    expect(audited).toBe(true)
+    expect(await auditsNoted(sql, note)).toBe(1)
+  })
+})
+
+Deno.test(`admin billing: of two retries racing for a stale claim, one takes it and the other waits`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const operator = await insertUser(sql)
+    const claim = { idempotencyKey: uuidV7(), action: `time`, groupId, operatorId: operator }
+
+    await claimAdminBillingAction(sql, claim)
+    await expireClaim(sql, claim.idempotencyKey)
+    // A third connection locks the row, so both claims read it stale and then both wait at their
+    // takeover UPDATE; only then is the lock let go, and the two UPDATEs run one after the other.
+    let racing: Promise<AdminBillingClaimResult[]> | undefined
+    await sql.begin(async (holder) => {
+      await holder`
+        SELECT 1 FROM admin_billing_actions
+        WHERE idempotency_key = ${claim.idempotencyKey} FOR UPDATE
+      `
+      racing = Promise.all([
+        claimAdminBillingAction(sql, claim),
+        claimAdminBillingAction(sql, claim),
+      ])
+      await waitForTakeovers(sql, 2)
+    })
+    const outcomes = (await racing!).map((result) => result.outcome).sort()
+
+    expect(outcomes).toEqual([AdminBillingClaimOutcome.Retry, AdminBillingClaimOutcome.InFlight])
+  })
+})
+
+/** Waits, for at most 10 s, until `count` takeover UPDATEs wait for a row lock; throws past it. */
+async function waitForTakeovers(sql: postgres.Sql, count: number): Promise<void> {
+  for (let attempt = 0; attempt < 200; attempt++) {
+    const [row] = await sql<{ waiting: number }[]>`
+      SELECT count(*)::int AS waiting FROM pg_stat_activity
+      WHERE datname = current_database() AND wait_event_type = 'Lock'
+        AND query LIKE '%UPDATE admin_billing_actions SET claim_token%'
+    `
+    if (row.waiting >= count) return
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  throw new Error(`${count} takeover UPDATEs never waited for the row lock`)
+}
+
+Deno.test(`admin billing: a claim its holder ended is retried at once, and audits once`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const operator = await insertUser(sql)
+    const key = uuidV7()
+    const until = new Date(`2026-11-30T00:00:00.000Z`)
+    const claim = { idempotencyKey: key, action: `time`, groupId, operatorId: operator }
+    const note = `ended ${key}`
+
+    const first = await claimAdminBillingAction(sql, { ...claim, until })
+    // Stripe gave no clear answer: the request ends its claim, and the operator tries again.
+    await endAdminBillingClaim(sql, key, first.token!)
+    const retry = await claimAdminBillingAction(sql, claim)
+    const duplicate = await claimAdminBillingAction(sql, claim)
+    const audited = await auditAdminBillingAction(sql, key, {
+      operatorId: operator,
+      eventType: BILLING_AUDIT_EVENTS.timeGiven,
+      identifier: billingAuditIdentifier({ groupId, objectId: `sub_1`, note }),
+      ip: null,
+      userAgent: null,
+    })
+
+    expect(retry.outcome).toBe(AdminBillingClaimOutcome.Retry)
+    expect(retry.until).toEqual(until)
+    expect(retry.token).not.toBeNull()
+    expect(retry.token).not.toBe(first.token)
+    expect(duplicate.outcome).toBe(AdminBillingClaimOutcome.InFlight)
+    expect(audited).toBe(true)
+    expect(await auditsNoted(sql, note)).toBe(1)
+  })
+})
+
+Deno.test(`admin billing: ending a claim with another request's token leaves it running`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const operator = await insertUser(sql)
+    const claim = { idempotencyKey: uuidV7(), action: `cancel_now`, groupId, operatorId: operator }
+
+    await claimAdminBillingAction(sql, claim)
+    await endAdminBillingClaim(sql, claim.idempotencyKey, uuidV7())
+    const duplicate = await claimAdminBillingAction(sql, claim)
+
+    expect(duplicate.outcome).toBe(AdminBillingClaimOutcome.InFlight)
   })
 })
 
@@ -212,11 +380,11 @@ Deno.test(`admin billing: a key acts and audits once, and is refused for another
       userAgent: null,
     }
 
+    const first = await claimAdminBillingAction(sql, claim)
+    expect(first.outcome).toBe(AdminBillingClaimOutcome.Claimed)
+    expect(first.token).not.toBeNull()
     expect((await claimAdminBillingAction(sql, claim)).outcome).toBe(
-      AdminBillingClaimOutcome.Claimed,
-    )
-    expect((await claimAdminBillingAction(sql, claim)).outcome).toBe(
-      AdminBillingClaimOutcome.Retry,
+      AdminBillingClaimOutcome.InFlight,
     )
     expect((await claimAdminBillingAction(sql, { ...claim, groupId: uuidV7() })).outcome).toBe(
       AdminBillingClaimOutcome.Conflict,
@@ -236,13 +404,15 @@ Deno.test(`admin billing: a key acts and audits once, and is refused for another
     })
 
     // A key refused before the provider was called is given back; an audited one is kept.
-    await releaseAdminBillingAction(sql, key)
-    expect((await claimAdminBillingAction(sql, claim)).outcome).toBe(
-      AdminBillingClaimOutcome.Retry,
-    )
+    await releaseAdminBillingAction(sql, key, first.token!)
+    expect(await claimAdminBillingAction(sql, claim)).toEqual({
+      outcome: AdminBillingClaimOutcome.Retry,
+      until: null,
+      token: null,
+    })
     const refused = { ...claim, idempotencyKey: uuidV7() }
-    await claimAdminBillingAction(sql, refused)
-    await releaseAdminBillingAction(sql, refused.idempotencyKey)
+    const refusedClaim = await claimAdminBillingAction(sql, refused)
+    await releaseAdminBillingAction(sql, refused.idempotencyKey, refusedClaim.token!)
     expect((await claimAdminBillingAction(sql, refused)).outcome).toBe(
       AdminBillingClaimOutcome.Claimed,
     )
@@ -325,9 +495,9 @@ const giftAudits = (sql: postgres.Sql) =>
     ORDER BY id
   `
 
-Deno.test(`admin billing: a gift writes its row and one audit naming the operator and the reason`, async () => {
+Deno.test(`admin billing: a gift writes its row, one audit naming the operator and the reason, and one plan change by the owner`, async () => {
   await withSchema(async (sql) => {
-    const { groupId } = await team(sql)
+    const { groupId, owner } = await team(sql)
     const operator = await insertUser(sql)
     await sql`UPDATE users SET first_name = 'Grace', last_name = 'Hopper' WHERE id = ${operator}`
     const endsAt = new Date(NOW.getTime() + 30 * DAY)
@@ -337,10 +507,13 @@ Deno.test(`admin billing: a gift writes its row and one audit naming the operato
       reason: `  a partner  `,
       endsAt,
     }
+    const { sequence } = await planStamps(sql, groupId)
 
     expect(await giveBillingGift(sql, request)).toBe(BillingGiftOutcome.Done)
+    expect(await planStamps(sql, groupId)).toEqual({ sequence: sequence + 1, actors: [owner] })
     // The same key again writes nothing twice.
     expect(await giveBillingGift(sql, request)).toBe(BillingGiftOutcome.AlreadyDone)
+    expect(await planStamps(sql, groupId)).toEqual({ sequence: sequence + 1, actors: [owner] })
 
     const rows = await sql`SELECT id, plan_id, reason, given_by FROM billing_gifts`
     expect(rows).toHaveLength(1)
@@ -373,9 +546,9 @@ Deno.test(`admin billing: a gift writes its row and one audit naming the operato
   })
 })
 
-Deno.test(`admin billing: a second gift waits for the first to end, and an expired one is closed at its end date`, async () => {
+Deno.test(`admin billing: a second gift waits for the first to end, and an expired one is closed at its end date as its own plan change`, async () => {
   await withSchema(async (sql) => {
-    const { groupId } = await team(sql)
+    const { groupId, owner } = await team(sql)
     const operator = await insertUser(sql)
     const give = async (now: Date, endsAt: Date | null) =>
       giveBillingGift(sql, {
@@ -385,11 +558,18 @@ Deno.test(`admin billing: a second gift waits for the first to end, and an expir
         endsAt,
       })
     const endsAt = new Date(NOW.getTime() + DAY)
+    const { sequence } = await planStamps(sql, groupId)
 
     expect(await give(NOW, endsAt)).toBe(BillingGiftOutcome.Done)
     expect(await give(NOW, null)).toBe(BillingGiftOutcome.AlreadyGifted)
+    expect(await planStamps(sql, groupId)).toEqual({ sequence: sequence + 1, actors: [owner] })
     const later = new Date(endsAt.getTime() + DAY)
     expect(await give(later, null)).toBe(BillingGiftOutcome.Done)
+    // Closing the expired gift and giving the new one are two changes.
+    expect(await planStamps(sql, groupId)).toEqual({
+      sequence: sequence + 3,
+      actors: [owner, owner, owner],
+    })
 
     const rows = await sql<{ endsAt: Date | null; endedAt: Date | null }[]>`
       SELECT ends_at, ended_at FROM billing_gifts ORDER BY given_at
@@ -399,10 +579,11 @@ Deno.test(`admin billing: a second gift waits for the first to end, and an expir
       BillingGiftOutcome.AlreadyGifted,
     )
     expect(await giftAudits(sql)).toHaveLength(2)
+    expect((await planStamps(sql, groupId)).sequence).toBe(sequence + 3)
   })
 })
 
-Deno.test(`admin billing: a group a subscription may still charge, or a trashed group, gets no gift`, async () => {
+Deno.test(`admin billing: a group a subscription may still charge, or a trashed group, gets no gift and no plan change`, async () => {
   await withSchema(async (sql) => {
     const repository = new PostgresGroupRepository(sql)
     const owner = await insertUser(sql)
@@ -414,6 +595,12 @@ Deno.test(`admin billing: a group a subscription may still charge, or a trashed 
         reason: `a partner`,
         endsAt: null,
       })
+    /** Asks for a gift the group must be refused, and checks its plan did not change. */
+    const refused = async (groupId: string, outcome: BillingGiftOutcome) => {
+      const before = await planStamps(sql, groupId)
+      expect(await give(groupId)).toBe(outcome)
+      expect(await planStamps(sql, groupId)).toEqual(before)
+    }
 
     for (
       const status of [
@@ -424,7 +611,7 @@ Deno.test(`admin billing: a group a subscription may still charge, or a trashed 
       ]
     ) {
       const groupId = await subscribe(sql, repository, owner, { name: `Live ${status}`, status })
-      expect(await give(groupId)).toBe(BillingGiftOutcome.Subscribed)
+      await refused(groupId, BillingGiftOutcome.Subscribed)
     }
     const cancelled = await subscribe(sql, repository, owner, {
       name: `Cancelled`,
@@ -433,7 +620,7 @@ Deno.test(`admin billing: a group a subscription may still charge, or a trashed 
     expect(await give(cancelled)).toBe(BillingGiftOutcome.Done)
     const { group: trashed } = await repository.create({ id: uuidV7(), name: `Trashed` }, owner)
     await sql`UPDATE groups SET deleted_at = ${NOW} WHERE id = ${trashed.id}`
-    expect(await give(trashed.id)).toBe(BillingGiftOutcome.GroupGone)
+    await refused(trashed.id, BillingGiftOutcome.GroupGone)
     expect(await give(uuidV7())).toBe(BillingGiftOutcome.GroupGone)
 
     expect(await sql`SELECT 1 FROM billing_gifts`).toHaveLength(1)
@@ -441,9 +628,9 @@ Deno.test(`admin billing: a group a subscription may still charge, or a trashed 
   })
 })
 
-Deno.test(`admin billing: ending a gift writes one audit, and there is nothing to end after it or its end date`, async () => {
+Deno.test(`admin billing: ending a gift writes one audit and one plan change by the owner, and there is nothing to end after it or its end date`, async () => {
   await withSchema(async (sql) => {
-    const { groupId } = await team(sql)
+    const { groupId, owner } = await team(sql)
     const operator = await insertUser(sql)
     const endsAt = new Date(NOW.getTime() + DAY)
     await giveBillingGift(sql, {
@@ -456,13 +643,18 @@ Deno.test(`admin billing: ending a gift writes one audit, and there is nothing t
       ...await giftRequest(sql, `end_gift`, groupId, operator, now),
       note: `partnership over`,
     })
+    const given = await planStamps(sql, groupId)
 
     expect(await endBillingGift(sql, await end(new Date(endsAt.getTime() + 1))))
       .toBe(BillingGiftOutcome.NoGift)
+    expect(await planStamps(sql, groupId)).toEqual(given)
     const request = await end()
     expect(await endBillingGift(sql, request)).toBe(BillingGiftOutcome.Done)
+    const ended = { sequence: given.sequence + 1, actors: [...given.actors, owner] }
+    expect(await planStamps(sql, groupId)).toEqual(ended)
     expect(await endBillingGift(sql, request)).toBe(BillingGiftOutcome.AlreadyDone)
     expect(await endBillingGift(sql, await end())).toBe(BillingGiftOutcome.NoGift)
+    expect(await planStamps(sql, groupId)).toEqual(ended)
 
     const [row] = await sql`SELECT id, ended_at, ended_by, end_note FROM billing_gifts`
     expect(row).toMatchObject({ endedAt: NOW, endedBy: operator, endNote: `partnership over` })
@@ -476,5 +668,31 @@ Deno.test(`admin billing: ending a gift writes one audit, and there is nothing t
     )
     expect(await readBillingGift(sql, groupId, NOW)).toBeNull()
     expect(await new PostgresBillingRepository(sql).giftOf(groupId)).toBeNull()
+  })
+})
+
+Deno.test(`admin billing: ending a trashed group's gift still records one plan change by the owner`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId, owner } = await team(sql)
+    const operator = await insertUser(sql)
+    await giveBillingGift(sql, {
+      ...await giftRequest(sql, `gift`, groupId, operator),
+      planId: PRO_PLAN_ID,
+      reason: `a partner`,
+      endsAt: null,
+    })
+    await sql`UPDATE groups SET deleted_at = ${NOW} WHERE id = ${groupId}`
+    const given = await planStamps(sql, groupId)
+
+    expect(
+      await endBillingGift(sql, {
+        ...await giftRequest(sql, `end_gift`, groupId, operator),
+        note: ``,
+      }),
+    ).toBe(BillingGiftOutcome.Done)
+    expect(await planStamps(sql, groupId)).toEqual({
+      sequence: given.sequence + 1,
+      actors: [...given.actors, owner],
+    })
   })
 })

@@ -12,7 +12,7 @@ import type {
   GroupRole,
   GroupSummary,
   SelectedGroup,
-} from "./+lib.ts"
+} from "./group.ts"
 
 export interface GroupCreatePayload extends Partial<GroupDetails> {
   actor: Actor

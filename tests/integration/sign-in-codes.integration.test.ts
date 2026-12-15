@@ -57,7 +57,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * account, keeps a guest, still asks for an authenticator code, and leaves alone an account that
  * never proved the address.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

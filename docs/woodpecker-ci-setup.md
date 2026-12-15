@@ -95,12 +95,12 @@ the host with it.
   is already pushed goes into `.gitleaksignore` instead, as the fingerprint gitleaks prints, under
   a `#` comment that says why it is no secret. A real secret is revoked first: removing it from
   the history does not help once it is public.
-- `integration` runs `deno task test:integration --parallel`, four test files at a time, against a throw-away `postgres:18.6-alpine`
+- `integration` runs `deno task test:integration --parallel`, four test files at a time, against a throw-away `postgres:19.0-alpine`
   service (user `tester`, password `ci-throwaway`, database `template_test`, reachable as host
   `postgres`) and a `valkey/valkey:8.1` service (password `ci-throwaway`, host `valkey`). It waits
   over TCP for both servers, see docs/handoff.md trap 3. The Postgres service runs with `fsync`,
   `synchronous_commit` and `full_page_writes` off: its data is thrown away with the run.
-- `backup-restore` runs `infra/backup/restore.test.sh` in the `postgres:18.6` image against the same
+- `backup-restore` runs `infra/backup/restore.test.sh` in the `postgres:19.0` image against the same
   Postgres service: it backs a database up with restic, restores it into an empty one and compares
   them (docs/backups.md).
 - `browser` runs three checks, one after another:
@@ -292,9 +292,9 @@ Deno image by tag and digest: update both. Keep them equal to `DENO_VERSION` in 
 ## Running the steps locally
 
 ```bash
-# The checks, the integration tests (recipe in docs/handoff.md) and the smoke set
+# The checks, the integration tests on a Postgres and Valkey of their own, and the smoke set
 deno task check
-deno task test:integration
+deno task test:integration:throwaway
 deno task e2e:local --smoke
 # The secrets scan of your branch
 gitleaks git . --redact --log-opts=origin/main..HEAD

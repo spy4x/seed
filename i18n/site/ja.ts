@@ -58,6 +58,7 @@ export default {
   "ErrorPage.report":
     "このサイト内のリンクからここに来た場合は、<issues>GitHubで教えてください</issues>。",
   "ErrorPage.retry": "もう一度試す",
+  "ErrorPage.suggestions": "お探しのページはこちらかもしれません",
   "SubscribeFailure.subscribe": "リンクを送信できませんでした",
   "SubscribeFailure.confirm":
     "購読を確認できませんでした。少し時間をおいて、もう一度お試しください。",
@@ -661,7 +662,7 @@ export default {
     "いいえ。SeedはPostgresを前提に作られていて、マイグレーション、クエリ、結合テストもPostgresを想定しています。",
   "FeaturesFaq.nativeQuestion": "Seedをモバイルアプリやデスクトップアプリとして配布できますか？",
   "FeaturesFaq.nativeAnswer":
-    "ストアで配布するアプリとしてはまだです。現在、Webアプリはスマホやデスクトップのブラウザからインストールでき、ネットワークなしでも開けます。Androidアプリとデスクトップアプリは計画中です。",
+    "はい、スマホ向けには対応しています。Seedには、ホストしているWebアプリを開くAndroidアプリとiOSアプリが付属しています。リポジトリからビルドし、自分の名前でGoogle PlayとApp Storeに公開できます。Webアプリもスマホやデスクトップのブラウザからインストールでき、ネットワークなしでも開けます。デスクトップアプリは計画中です。",
   "FeatureWebsite.fact9":
     "すべてのページが9言語に対応し、それぞれ専用のアドレスとhreflangリンクを持ちます。法務ページは英語のままです",
   "FeatureTeams.alt":
@@ -813,7 +814,7 @@ export default {
   "AdminVideo.label": "Seedの管理画面の{seconds}秒の動画（{sound}）",
   "AdminVideo.stillAlt":
     "管理画面の動画を見る：ユーザーページに、架空の人物がロール、ステータス、最終アクセス日時とともに並んでいます。",
-  "Compare.title": "Seed vs ShipFast、Supastarter、Makerkit、Open SaaS",
+  "Compare.title": "SaaSボイラープレート比較：Seedとほかの5つのスターター",
   "Compare.description":
     "SaaSスターター／ボイラープレートの、日付入りの正直な比較。価格、ライセンス、ホスティング、2段階認証、グループ、メンバー単位の課金、管理画面、オフライン。出典リンク付き。",
   "CompareRow.free": "無料で使える",
@@ -902,7 +903,9 @@ export default {
   "CompareFaq.paidAnswer":
     "いいえ。購入していないため、それらの行は私が動かした結果ではなく、各公式ページに書かれている内容です。機能があっても記載がなければ「なし」になっています。",
   "Compare.crumb": "比較",
-  "Compare.heroTitle": "Seedとほかのスターターの比較",
+  "Compare.heroTitle": "SaaSボイラープレート比較：Seedとほかの5つのスターター",
+  "Compare.postsTitle": "各スターターの代替を詳しく",
+  "Compare.postLink": "{product}の代替",
   "Compare.heroLead":
     "Seedは、グループで使うプロダクトのための、無料でMITライセンスのSaaSスターターで、借りたサーバー1台で動きます。ほかの5つのSaaSスターター／ボイラープレートと並べて比べました。",
   "Compare.checked": "確認日",
@@ -969,7 +972,7 @@ export default {
   "Blog.published": "公開日：<time>{date}</time>",
   "Blog.updated": "· 更新日：<time>{date}</time>",
   "Blog.alsoIn": "他の言語：<links></links>",
-  "Blog.relatedFeature": "Seed の機能：{name} →",
+  "Blog.relatedFeature": "{site} の機能：{name} →",
   "Blog.minutes": {
     "other": "· {count}分で読めます",
   },
@@ -1001,6 +1004,8 @@ export default {
     "Seedの送信キューを再現したモデルです。実際のキューはIndexedDBにあり、書き込みごとに冪等キーを付けて送信します。",
   "PostFigure.OfflineSyncDemo.fallback":
     "オフラインでは、新しいメモは端末に保存され「同期待ち」と表示されます。ネットワークが戻ると、キューは書いた順にサーバーへ送られます。",
+  "PostFigure.OfflineSyncDemo.noScript":
+    "オフラインで、同期待ちのメモが1件ある状態を表示しています。自分で試すにはJavaScriptを有効にしてください。",
   "PostFigure.CostCalculator.title": "デモのProプランでチームにかかる費用",
   "PostFigure.CostCalculator.lead": "Proはメンバーごとの課金です。チームの人数を設定してください。",
   "PostFigure.CostCalculator.members": "チームのメンバー",

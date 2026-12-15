@@ -49,6 +49,12 @@ when:
     ref: refs/tags/v[0-9]*
   - event: cron
 
+# No secret reaches these steps, so any agent may take them, including one on a machine shared with
+# other people, which takes only workflows with this label. A label no agent reports would leave the
+# workflow waiting.
+labels:
+  size: small
+
 variables:
   # Markdown that only `check`, Lighthouse and the browser tests read. A pull request that
   # changes only these skips the steps that start the stack (integration, backup-restore,
@@ -208,7 +214,7 @@ steps:
     # Backs a database up and restores it (infra/backup/restore.test.sh) with the database image's
     # own pg_dump, in databases it creates and drops. The image has no restic; Debian's package is
     # of the same 0.18 line as the one in the backup image (infra/backup/Dockerfile).
-    image: postgres:18.6
+    image: postgres:19.0
     when: *stack_when
     environment:
       PGHOST: postgres
@@ -397,7 +403,7 @@ steps:
 
 services:
   postgres:
-    image: postgres:18.6-alpine
+    image: postgres:19.0-alpine
     environment:
       POSTGRES_USER: tester
       POSTGRES_PASSWORD: ci-throwaway

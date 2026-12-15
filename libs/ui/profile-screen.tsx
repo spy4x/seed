@@ -141,6 +141,10 @@ export interface ProfileScreenProps {
   pending: ProfilePending
   enrolment: TotpEnrolment | null
   pushDevices: readonly UserPushTokenPublic[]
+  /** The push device id this browser registered under, which the list marks "This device". */
+  currentPushDevice?: string | null
+  /** This browser holds a push subscription. */
+  pushSubscribed?: boolean
   onSaveProfile?: () => void
   /** Drops what was typed in the name dialog and its errors, when the person closes it. */
   onCancelProfile?: () => void
@@ -456,6 +460,8 @@ function ProfileSection(
           >
             <PushDevicesSection
               devices={props.pushDevices}
+              currentDevice={props.currentPushDevice}
+              subscribed={props.pushSubscribed}
               error={errors.push}
               pending={pending.push}
               onRegister={props.onRegisterPush}

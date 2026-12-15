@@ -10,7 +10,7 @@ tldr:
   - A write the server refuses becomes a conflict you settle yourself. Nothing is overwritten behind your back.
   - The whole layer sits in one folder, behind one switch. A product that doesn't want it deletes the folder.
 topic: Deep dive
-intro: "Seed's app keeps working when the network doesn't: lists load from a local database and writes wait in a queue. Here is how signals, IndexedDB and a numbered pull fit together."
+intro: "Seed's app keeps working when the network doesn't: lists load from a local database and writes wait in a queue. Preact signals, IndexedDB and a pull by change number do the work."
 relatedFeature: offline
 cover: covers/offline-first-preact-signals-local-database-sync.webp
 coverAlt: "A plant thriving inside a glass terrarium on a table, linked to a cloud above by a dashed line with arrows both ways."
@@ -20,14 +20,11 @@ publishAt: 2026-11-02T14:00:00Z
 newsletter: false
 ---
 
-How do you make a Preact app offline-first? In Seed it takes three pieces. Preact signals hold what
-the screen shows. IndexedDB holds a copy of every list and a queue of writes. And a pull by change
-number keeps that copy in step with Postgres. The app opens with no network, shows what it last
-saw, lets you write and edit notes, and sends them when the connection is back.
-
-This post is for developers who want that in their own SaaS and want to know where the sharp
-edges are before they start. I'll show the moving parts, the rules that keep data safe, and the
-bits I deliberately left online-only.
+An offline-first Preact app takes three pieces in Seed. Preact signals hold what the screen shows.
+IndexedDB holds a copy of every list and a queue of writes. And a pull by change number keeps that
+copy in step with Postgres. The app opens with no network, shows what it last saw, lets you write
+and edit notes, and sends them when the connection is back. A few parts stay online-only, on
+purpose.
 
 ## What does "offline-first" mean here?
 

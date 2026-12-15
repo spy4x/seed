@@ -124,8 +124,7 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "Este canal ya no existe.",
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "Esta es la cuenta de administración de la demo. Úsala en el panel de administración, no aquí.",
-  "Reason.DEMO_REFUSED":
-    "No disponible en la demo pública: cambiaría el sitio web real o enviaría correos a personas reales.",
+  "Reason.DEMO_REFUSED": "La cuenta de administrador de la demo pública no puede hacer esto.",
   "Reason.FILE_CONTENT": "El contenido de este archivo no coincide con su tipo.",
   "Reason.FILE_MISSING": "No llegó ningún archivo. Elige uno y vuelve a intentarlo.",
   "Reason.FILE_TOO_LARGE": "Este archivo es demasiado grande.",
@@ -141,6 +140,7 @@ export default {
   "Reason.IDEMPOTENCY_KEY_REUSED":
     "Algo falló al enviar esto. Recarga la página y vuelve a intentarlo.",
   "Reason.ID_ALREADY_EXISTS": "Esto ya existe. Recarga la página y vuelve a intentarlo.",
+  "Reason.IMPORT_BUSY": "Todavía estamos con esta importación. Vuelve a intentarlo en un momento.",
   "Reason.IMPORT_REFUSED": "No podemos importar este archivo. No se cambió nada.",
   "Reason.INTERNAL_ERROR": "Algo falló por nuestra parte. Vuelve a intentarlo.",
   "Reason.INVALID_CURSOR": "La lista cambió. Recarga la página.",
@@ -229,6 +229,10 @@ export default {
   "Reason.UTM_SOURCE_TAKEN": "Otro canal ya usa esta etiqueta de origen.",
   "Reason.USER_NOT_ACTIVE": "Esta cuenta no está activa.",
   "Reason.VERSION_CONFLICT": "Otra persona cambió esto. Recarga para ver sus cambios.",
+  "Reason.VIDEO_ALREADY_SENT": "Un canal ya envió este video, así que no se puede retirar.",
+  "Reason.VIDEO_CUT_CHANGED":
+    "Llegó una versión nueva después de que viste esta. Mira la nueva y luego apruébala.",
+  "Reason.VIDEO_NOT_APPROVED": "Este video es un borrador, así que no hay aprobación que retirar.",
   "Reason.VIDEO_NOT_DRAFT":
     "Este video ya está aprobado o publicado. Sube una nueva versión para cambiar su texto.",
   "Reason.VIDEO_NOT_FOUND":

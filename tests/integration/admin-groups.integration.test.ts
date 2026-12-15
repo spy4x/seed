@@ -8,9 +8,11 @@ import {
   ADMIN_AUDIT_NO_FILTER,
   ADMIN_FILE_DOWNLOADED_KIND,
   ADMIN_FILE_OPENED_KIND,
+  PictureState,
   UserRole,
 } from "@domain/identity"
 import { listAdminAudit } from "@server/auth/admin-audit.ts"
+import { setUserPicture } from "@server/auth/profile-pictures.ts"
 import { writeAuditEvent } from "@server/groups/audit.ts"
 import { PostgresGroupActivityRepository } from "@server/groups/postgres-activity-repository.ts"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
@@ -19,25 +21,19 @@ import {
   adminGroupRows,
   OPERATOR_DETAIL,
 } from "@server/groups/admin-groups.ts"
-import { insertUser, team, withSchema } from "./group-team.ts"
+import { auditRows, insertUser, operatorUser, team, withSchema } from "./group-team.ts"
 
 /**
  * The operator area's groups module (#426) against a real Postgres built from schema.sql: the
  * list's search, sort and paging, a group's page that carries counts and never content, and the
  * three operator actions with their audit rows and refusals.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
 /** Text that must never leave the API: every string written inside the group carries it. */
 const SECRET = `TOP-SECRET`
-
-async function operatorUser(sql: postgres.Sql, role: UserRole): Promise<number> {
-  const id = await insertUser(sql)
-  await sql`UPDATE users SET role = ${role} WHERE id = ${id}`
-  return id
-}
 
 async function name(sql: postgres.Sql, userId: number, first: string, email: string) {
   await sql`UPDATE users SET first_name = ${first} WHERE id = ${userId}`
@@ -69,21 +65,6 @@ async function insertInvitation(
     )
   `
   return id
-}
-
-async function auditRows(sql: postgres.Sql, groupId: string, kind: string) {
-  return await sql<
-    {
-      actorUserId: number
-      targetUserId: number | null
-      entityId: string | null
-      details: Record<string, unknown>
-    }[]
-  >`
-    SELECT actor_user_id, target_user_id, entity_id, details FROM audit_events
-    WHERE group_id = ${groupId} AND event_kind = ${kind}
-    ORDER BY id
-  `
 }
 
 Deno.test(`the group list searches names and owners, sorts, pages and counts`, async () => {
@@ -263,6 +244,22 @@ Deno.test(`a group's page carries counts, members, invitations and activity but 
     expect(moved?.details).toEqual({ count: 3 })
     expect(moved?.actor.userId).toBe(admin)
     expect(await adminGroupRows(sql).find(uuidV7())).toBe(null)
+  })
+})
+
+Deno.test(`a group's page shows a member's picture only once it is ready`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId, admin, editor, viewer, onlyHere } = await team(sql)
+    const ready = { id: uuidV7(), contentType: `image/webp` }
+    await sql.begin((tx) => setUserPicture(tx, admin, ready))
+    await sql.begin((tx) => setUserPicture(tx, editor, { ...ready, id: uuidV7() }))
+    await sql.begin((tx) => setUserPicture(tx, viewer, { ...ready, id: uuidV7() }))
+    await sql`UPDATE users SET picture_state = ${PictureState.Ready} WHERE id = ${admin}`
+    await sql`UPDATE users SET picture_state = ${PictureState.Refused} WHERE id = ${viewer}`
+
+    const members = (await adminGroupRows(sql).find(groupId))?.members ?? []
+    const pictureOf = (id: number) => members.find((member) => member.id === id)?.pictureId
+    expect([admin, editor, viewer, onlyHere].map(pictureOf)).toEqual([ready.id, null, null, null])
   })
 })
 

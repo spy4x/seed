@@ -19,7 +19,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * Ending a session must leave nothing the realtime hub could keep a socket open on:
  * `entitledSession` is what the hub asks.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -98,6 +98,10 @@ function buildApp(sql: postgres.Sql, db: AppDbBase = new AppDbBase({ sql })) {
   })
   app.post("/end-others", signIn.auth.isAuthenticated2FA, async (c) => {
     return c.json({ ended: await signIn.endOtherSessions(c, c.get("auth")!) })
+  })
+  app.post("/sign-out", async (c) => {
+    await signIn.signOut(c)
+    return c.json({ success: true })
   })
   app.post("/password", signIn.auth.isAuthenticated2FA, async (c) => {
     const { password, newPassword, signOutOthers } = await c.req.json()
@@ -308,6 +312,26 @@ Deno.test("a device signed out from another one stops getting the account's noti
     await app.request("/end-others", laptop, { cookie: onLaptop.cookie })
 
     expect(await notified(sql, ada)).toEqual([laptopPush])
+    // Someone else's notifications are untouched.
+    expect(await notified(sql, await userIdOf(sql, bob.id))).toEqual([bobPush])
+  })
+})
+
+Deno.test("signing out stops this browser's notifications, and only this browser's", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const onLaptop = await signUp(app, "ada@example.com", laptop)
+    const onPhone = await signIn(app, "ada@example.com", phone)
+    const bob = await signUp(app, "bob@example.com", phone)
+    const ada = await userIdOf(sql, onLaptop.id)
+    await subscribe(sql, ada, onLaptop.id)
+    const phonePush = await subscribe(sql, ada, onPhone.id)
+    const bobPush = await subscribe(sql, await userIdOf(sql, bob.id), bob.id)
+
+    const out = await app.request("/sign-out", laptop, { cookie: onLaptop.cookie })
+    expect(out.status).toBe(200)
+
+    expect(await notified(sql, ada)).toEqual([phonePush])
     // Someone else's notifications are untouched.
     expect(await notified(sql, await userIdOf(sql, bob.id))).toEqual([bobPush])
   })

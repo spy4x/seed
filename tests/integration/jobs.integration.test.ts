@@ -441,9 +441,10 @@ Deno.test("delayed and repeating jobs in Postgres", async (t) => {
         await insertChange(2, "1 day") // recent and processed: kept
         await insertChange(3, null) // not processed: kept
 
-        // The worker's own start-up and processor, so what the worker wires is what is tested.
-        await startRepeatingJobs(sql, twoDaysAgo())
-        await startRepeatingJobs(sql, twoDaysAgo())
+        // The worker's own start-up and processor, so what the worker wires is what is tested. The
+        // cleanup alone: a product's repeating job may need a network these steps do not have.
+        await startRepeatingJobs(sql, twoDaysAgo(), CLEANUP_ONLY)
+        await startRepeatingJobs(sql, twoDaysAgo(), CLEANUP_ONLY)
         const [{ count: queued }] = await sql<{ count: number }[]>`
           SELECT count(*)::int AS count FROM outbox_events WHERE event_kind = ${OUTBOX_CLEANUP_JOB}
         `

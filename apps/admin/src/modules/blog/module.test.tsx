@@ -98,6 +98,7 @@ const ok = <T,>(data: T) => Promise.resolve({ ok: true, status: 200, data } as A
 const request = ((path: string) => {
   if (path.endsWith(`/topics`)) return ok({ topics: [] })
   if (path.endsWith(`/newsletter`)) return ok({ enabled: false, lists: [], siteUrl: null })
+  if (path.endsWith(`/videos`)) return ok({ videos: [] })
   if (/\/posts(\?|$)/.test(path)) {
     return ok({ posts: [], counts: { all: 0, draft: 0, scheduled: 0, published: 0 } })
   }
@@ -261,4 +262,16 @@ it(`puts focus in Title when opening /blog/new after editing an existing post (#
   await act(() => memory.navigate(`/blog`))
   await act(() => memory.navigate(`/blog/new`))
   expect(document.activeElement?.getAttribute(`data-e2e`)).toBe(`admin-blog-title-field`)
+})
+
+it(`opens a post's video page on the tab its address names, and keeps a tab change in the address`, async () => {
+  const { memory } = await openEditor(`/blog/${ID}/video?kind=short`)
+  expect(document.querySelector(`[data-e2e=admin-blog-video-title]`)).not.toBe(null)
+  expect(titleField()).toBe(null)
+  expect(document.querySelector(`[data-e2e=admin-blog-video-empty]`)?.textContent).toContain(
+    `No Short for this post yet`,
+  )
+  const [video] = [...document.querySelectorAll(`[data-e2e=admin-blog-video-tab]`)]
+  await click(video!)
+  expect(memory.history.at(-1)).toBe(`/blog/${ID}/video`)
 })

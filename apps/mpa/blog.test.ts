@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
 import type { PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
+import { LANGUAGES } from "@domain/identity"
 import Layout from "./routes/_layout.tsx"
 import AppWrapper from "./routes/_app.tsx"
 import Home from "./routes/index.tsx"
@@ -151,8 +152,8 @@ async function blogSite(answers: Answers, { newsletter = true } = {}) {
     .get("/sitemap.xml", sitemap.GET!)
     .get("/llms.txt", llms.GET!)
     .handler()
-  const get = async (path: string) => {
-    const response = await handler(new Request(`${site}${path}`), info)
+  const get = async (path: string, headers?: HeadersInit) => {
+    const response = await handler(new Request(`${site}${path}`, { headers }), info)
     return {
       status: response.status,
       type: response.headers.get("content-type"),
@@ -421,6 +422,61 @@ describe("a blog post", () => {
     expect(germanLine).toContain(`href="/blog/cron-jobs"`)
   })
 
+  it("gives each Also in link the site's focus ring (#759)", async () => {
+    const english = {
+      ...FULL,
+      translations: [
+        { language: `ja` as const, slug: `hello-ja` },
+        { language: `de` as const, slug: `hallo-welt` },
+      ],
+    }
+    const { get } = await blogSite({
+      ...listing([NEWER]),
+      [`/api/blog/posts/cron-jobs`]: () => Response.json({ post: english, readNext: [] }),
+    })
+    const line = (await get("/blog/cron-jobs")).body
+      .match(/<p[^>]*data-e2e="blog-post-translations"[\s\S]*?<\/p>/)?.[0] ?? ``
+    const classes = [...line.matchAll(/<a [^>]*class="([^"]*)"/g)].map((match) =>
+      match[1].split(` `)
+    )
+
+    expect(classes.length).toBe(2)
+    for (const names of classes) {
+      expect(names).toEqual(expect.arrayContaining([
+        `focus-visible:outline-hidden`,
+        `focus-visible:ring-2`,
+        `focus-visible:ring-focus`,
+        `focus-visible:ring-offset-2`,
+        `focus-visible:ring-offset-focus`,
+      ]))
+    }
+  })
+
+  it("keeps an Arabic post's inline code left to right and each language name on one line (#1146)", async () => {
+    const arabic = {
+      ...GERMAN_FULL,
+      slug: `marhaban`,
+      language: `ar` as const,
+      segments: [{ kind: `html` as const, html: `<p>ثبّت <code>@spy4x/platform</code> أولًا.</p>` }],
+      translations: [
+        { language: `en` as const, slug: `cron-jobs` },
+        { language: `zh-CN` as const, slug: `ni-hao` },
+      ],
+    }
+    const { get } = await blogSite({
+      ...listing([NEWER]),
+      [`/api/blog/posts/marhaban`]: () => Response.json({ post: arabic, readNext: [] }),
+    })
+    const { status, body } = await get("/ar/blog/marhaban")
+
+    expect(status).toBe(200)
+    expect(body).toContain(`<html lang="ar" dir="rtl"`)
+    expect(body).toContain(`<code dir="ltr">@spy4x/platform</code>`)
+    const line = body.match(/<p[^>]*data-e2e="blog-post-translations"[\s\S]*?<\/p>/)?.[0] ?? ``
+    expect(line.match(/<a /g)?.length).toBe(2)
+    expect(line.match(/<span class="whitespace-nowrap">[^<]*<a /g)?.length).toBe(2)
+  })
+
   describe("keeps each list word on the line of the name it joins (#1476)", () => {
     type Tag = PublicBlogPost["language"]
     /**
@@ -600,7 +656,7 @@ describe("a blog post", () => {
     expect(img).toContain(
       `srcset="/blog/covers/cron-jobs-640.webp 640w, /blog/covers/cron-jobs-960.webp 960w, /blog/covers/cron-jobs.webp 1600w"`,
     )
-    expect(img).toContain(`sizes="(min-width: 720px) 672px, calc(100vw - 32px)"`)
+    expect(img).toContain(`sizes="(min-width: 544px) 512px, calc(100vw - 32px)"`)
     expect(img).toContain(`width="1600" height="900"`)
     expect(img).toContain(`alt="A clock over a server rack"`)
     expect(metaContent(body, "og:image")).toBe(`${site}/blog/og/cron-jobs.jpg`)
@@ -633,6 +689,14 @@ describe("a blog post", () => {
         "/blog/cron-jobs",
       )
       expect(body).not.toContain(`data-e2e="blog-post-feature"`)
+    }
+  })
+
+  it("names the site, not Seed, in every language's related-feature label (#833)", async () => {
+    for (const language of LANGUAGES) {
+      const { default: catalog } = await import(`@i18n/site/${language}.ts`)
+      expect(catalog[`Blog.relatedFeature`], language).toContain(`{site}`)
+      expect(catalog[`Blog.relatedFeature`], language).not.toContain(`Seed`)
     }
   })
 
@@ -673,11 +737,23 @@ describe("a blog post", () => {
     expect(body).not.toContain(`data-e2e="cta-github"`)
   })
 
+  it("puts the page view's form ticket in the post's newsletter form and in the footer's", async () => {
+    const { get } = await blogSite({
+      ...answers(FULL),
+      "/api/subscribers/ticket": () => Response.json({ ticket: `page-ticket` }),
+    })
+    const html = { accept: `text/html` }
+    const hiddenTicket = /<input[^>]*name="ticket"[^>]*value="page-ticket"/g
+
+    expect((await get("/blog/cron-jobs", html)).body.match(hiddenTicket)).toHaveLength(1)
+    expect((await get("/", html)).body.match(hiddenTicket)).toHaveLength(1)
+  })
+
   it("puts the newsletter and read next in the post's column, under a heading smaller than the title (#416)", async () => {
     const { get } = await blogSite(answers(FULL))
     const { body } = await get("/blog/cron-jobs")
 
-    // Each block is the same gutter around the same centred 42 rem column, so at any width the
+    // Each block is the same gutter around the same centred 32 rem column, so at any width the
     // article, the newsletter and "Read next" start at one left edge.
     const column = (hook: string) =>
       body.match(new RegExp(`<div class="([^"]*)"[^>]*data-e2e="${hook}"`))?.[1] ??
@@ -685,7 +761,7 @@ describe("a blog post", () => {
     const article = body.match(/<div class="(mx-auto[^"]*)"[^>]*>\s*<article/)?.[1]
     for (const classes of [article, column(`blog-post-newsletter`), column(`blog-read-next`)]) {
       expect(classes?.split(` `)).toEqual(
-        expect.arrayContaining([`mx-auto`, `w-full`, `max-w-2xl`]),
+        expect.arrayContaining([`mx-auto`, `w-full`, `max-w-lg`]),
       )
     }
     const heading = body.match(/<h2 id="post-news" class="([^"]*)"/)?.[1] ?? ``
@@ -711,6 +787,22 @@ describe("a blog post", () => {
     expect(linkNamed(readNext, `All posts`)).toContain(`href="/blog"`)
   })
 
+  for (const newsletter of [true, false]) {
+    it(`leaves one band's bottom padding between the call to action and read next, newsletter ${newsletter ? `on` : `off`} (#759)`, async () => {
+      const { get } = await blogSite(answers(FULL), { newsletter })
+      const { body } = await get("/blog/cron-jobs")
+
+      const sections = [...body.matchAll(/<section\b[^>]*>/g)].map((match) => match[0])
+      const at = sections.findIndex((tag) => tag.includes(`data-e2e="blog-read-next"`))
+      const spacing = (tag: string) =>
+        (tag.match(/class="([^"]*)"/)?.[1] ?? ``).split(` `).filter((name) =>
+          /^(lg:)?p[tby]-/.test(name)
+        )
+      expect(spacing(sections[at - 1])).toEqual([`py-12`, `lg:py-16`])
+      expect(spacing(sections[at])).toEqual([`pb-12`, `lg:pb-16`])
+    })
+  }
+
   it("answers 404 This post isn't here for a post that is not live", async () => {
     const { get, asked } = await blogSite(listing([NEWER]))
     const { status, body } = await get("/blog/draft-pricing-notes")
@@ -722,6 +814,22 @@ describe("a blog post", () => {
     expect(body).toContain(`href="/blog"`)
     expect(metaContent(body, "robots")).toBe("noindex, nofollow")
   })
+
+  for (const prefix of [``, `/ru`, `/de`]) {
+    it(`names one language prefix in the canonical address and language links of a missing post at ${prefix}/blog (#759)`, async () => {
+      const { get } = await blogSite(listing([NEWER]))
+      const { status, body } = await get(`${prefix}/blog/no-such-post-xyz`)
+
+      expect(status).toBe(404)
+      expect(canonical(body)).toBe(`${site}${prefix}/blog/no-such-post-xyz`)
+      const languageLinks = [...body.matchAll(/<a [^>]*hreflang="([^"]+)"[^>]*>/g)]
+      expect(languageLinks.length).toBeGreaterThan(0)
+      for (const [link, language] of languageLinks) {
+        const own = language === `en` ? `` : `/${language}`
+        expect(link).toContain(`href="${own}/blog/no-such-post-xyz"`)
+      }
+    })
+  }
 
   it("answers 404 for an address that is no slug without asking the API", async () => {
     const { get, asked } = await blogSite(listing([NEWER]))

@@ -20,7 +20,7 @@ command, `group.updateDetails`.
    [Naming a migration](aggregates.md#2-database-libsserverdb) says, with a default or a nullable
    type so existing rows stay valid.
    Add a `CHECK` for a limit the database can hold. Mirror it in `libs/server/db/schema.sql`.
-2. **Domain.** Add the field to `Group` and `GroupSummary` in `libs/domain/groups/+lib.ts`. Write
+2. **Domain.** Add the field to `Group` and `GroupSummary` in `libs/domain/groups/group.ts`. Write
    one parser per field that throws `GroupError` with `INVALID_REQUEST`. Settings that change
    together share one command, so one request is one audit row.
 3. **Repository.** Add the column to the selects, `toGroup` and `toSummary`. The write locks the
@@ -119,8 +119,9 @@ group page shows only the `"counts"` widgets.
 6. **Registry.** Add the list and the drawings to `OVERVIEW_WIDGETS` and `OVERVIEW_VIEWS` in
    `libs/ui/overview-widgets.ts`. The SPA and the admin group page both read it.
 7. **Admin.** For a `"counts"` widget, add the list and the readers to `ADMIN_WIDGETS` in
-   `apps/api/routes/admin/groups.ts`. Without them the admin card shows its error. A `"never"`
-   widget needs nothing there.
+   `apps/api/routes/admin/groups.ts`. A reader receives the database and the request, reads its
+   own aggregate's repository, and returns `null` when the group does not exist. Without them the
+   admin card shows its error. A `"never"` widget needs nothing there.
 8. **Tests.** Copy `widgets.test.ts`, `tests/integration/note-overview.integration.test.ts` and the
    drawing's case in `libs/ui/overview.test.tsx`. Include another group's rows that must not count.
 

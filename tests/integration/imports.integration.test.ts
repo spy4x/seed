@@ -7,6 +7,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { GroupRole } from "@domain/groups"
 import type { Actor } from "@domain/identity"
 import {
+  ImportCancelCommand,
   ImportCheckQuery,
   ImportCommitCommand,
   ImportCreateCommand,
@@ -38,6 +39,7 @@ import { importKinds } from "@server/imports/registry.ts"
 import { NOTE_TITLE_TAKEN, noteImportKind } from "@server/notes/note-import.ts"
 import { NOTES_OFF } from "@server/notes/setup.ts"
 import {
+  createImportCancelHandler,
   createImportCheckHandler,
   createImportCommitHandler,
   createImportCreateHandler,
@@ -46,6 +48,7 @@ import {
   createImportOptionsHandler,
   createImportUndoHandler,
   type ImportHandlerDependencies,
+  importReadLimit,
 } from "../../apps/api/features/imports/handlers.ts"
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 import { team, withSchema } from "./group-team.ts"
@@ -53,8 +56,8 @@ import { team, withSchema } from "./group-team.ts"
 /**
  * The import flow against a real Postgres built from schema.sql: who sees and acts on an import,
  * the read and commit jobs, a save that is whole or nothing, an undo that removes only its own
- * batch, and the cleanup. Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (recipe in
- * docs/handoff.md); it fails when they are missing.
+ * batch, and the cleanup. Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME"
+ * (`test:integration:throwaway`); it fails when they are missing.
  */
 
 const KINDS = [noteImportKind]
@@ -69,6 +72,7 @@ function handlers(sql: postgres.Sql, kinds: readonly ImportKind[] = KINDS) {
       `)[0]?.role ?? null,
     imports: new PostgresImportRepository(sql, kinds),
     kinds,
+    readLimit: importReadLimit(),
   }
   return {
     create: createImportCreateHandler(dependencies),
@@ -78,6 +82,7 @@ function handlers(sql: postgres.Sql, kinds: readonly ImportKind[] = KINDS) {
     commit: createImportCommitHandler(dependencies),
     options: createImportOptionsHandler(dependencies),
     undo: createImportUndoHandler(dependencies),
+    cancel: createImportCancelHandler(dependencies),
   }
 }
 
@@ -1297,3 +1302,201 @@ Deno.test("imports of notes: a title a live note of the group has is skipped unt
 })
 
 // #endregion The notes kind's review
+
+// #region Cancelling an unsaved import
+
+/** Cancels import `importId` as `userId` through the handler: the refusal's code, or `null`. */
+function cancelAs(
+  sql: postgres.Sql,
+  groupId: string,
+  userId: number,
+  importId: string,
+  kinds: readonly ImportKind[] = KINDS,
+): Promise<string | null> {
+  const command = new ImportCancelCommand({ actor: actor(userId), groupId, importId })
+  return codeOf(() => handlers(sql, kinds).cancel(command))
+}
+
+/** Whether the imports table still holds `id`. */
+async function kept(sql: postgres.Sql, id: string): Promise<boolean> {
+  return (await sql`SELECT id FROM imports WHERE id = ${id}`).length === 1
+}
+
+/** How many `import.cancelled` changes the group's log holds. */
+async function cancelledEvents(sql: postgres.Sql): Promise<number> {
+  const [{ count }] =
+    await sql`SELECT count(*)::int FROM outbox_events WHERE event_kind = 'import.cancelled'`
+  return count
+}
+
+/** Asserts that cancelling `id` as `userId` is a 409 in the status's words and keeps the import. */
+async function refusedForStatus(
+  sql: postgres.Sql,
+  groupId: string,
+  userId: number,
+  id: string,
+  status: ImportStatus,
+): Promise<void> {
+  expect(await stored(sql, id)).toMatchObject({ status })
+  expect(await cancelAs(sql, groupId, userId, id)).toBe(`VERSION_CONFLICT`)
+  expect(await stored(sql, id)).toMatchObject({ status })
+  expect(await cancelledEvents(sql)).toBe(0)
+}
+
+Deno.test("imports cancel: the uploader cancels a ready import, and its row and file are gone", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const read = await uploaded(sql, groupId, editor, csv(`One`))
+    expect(read.status).toBe(ImportStatus.READY)
+
+    expect(await cancelAs(sql, groupId, editor, read.id)).toBeNull()
+    expect(await kept(sql, read.id)).toBe(false)
+    expect(await cancelledEvents(sql)).toBe(1)
+  })
+})
+
+Deno.test("imports cancel: the uploader cancels an import that needs input, and its row is gone", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const kinds = [askingKind([])]
+    const asked = await uploadedAsking(sql, kinds, groupId, editor, undefined, `A`)
+    expect(asked.status).toBe(ImportStatus.NEEDS_INPUT)
+
+    expect(await cancelAs(sql, groupId, editor, asked.id, kinds)).toBeNull()
+    expect(await kept(sql, asked.id)).toBe(false)
+  })
+})
+
+Deno.test("imports cancel: an import still being read cannot be cancelled", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const created = await handlers(sql).create(
+      new ImportCreateCommand({
+        actor: actor(editor),
+        groupId,
+        kind: `notes`,
+        fileName: `notes.csv`,
+        file: await importUpload(csv(`One`)),
+      }),
+    )
+    await refusedForStatus(sql, groupId, editor, created.id, ImportStatus.READING)
+  })
+})
+
+Deno.test("imports cancel: a failed import cannot be cancelled", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const failed = await uploaded(sql, groupId, editor, new TextEncoder().encode(`title\n"open\n`))
+    await refusedForStatus(sql, groupId, editor, failed.id, ImportStatus.FAILED)
+  })
+})
+
+Deno.test("imports cancel: an import being saved cannot be cancelled", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const read = await uploaded(sql, groupId, editor, csv(`One`))
+    await handlers(sql).commit(
+      new ImportCommitCommand({
+        actor: actor(editor),
+        groupId,
+        importId: read.id,
+        mapping: { title: 0 },
+      }),
+    )
+    await refusedForStatus(sql, groupId, editor, read.id, ImportStatus.COMMITTING)
+  })
+})
+
+Deno.test("imports cancel: a saved import cannot be cancelled", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const id = await saved(sql, groupId, editor, `One`)
+    await refusedForStatus(sql, groupId, editor, id, ImportStatus.COMMITTED)
+    expect(await liveTitles(sql, groupId)).toEqual([`One`])
+  })
+})
+
+Deno.test("imports cancel: an undone import cannot be cancelled", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const id = await saved(sql, groupId, editor, `One`)
+    await handlers(sql).undo(new ImportUndoCommand({ actor: actor(editor), groupId, importId: id }))
+    await refusedForStatus(sql, groupId, editor, id, ImportStatus.UNDONE)
+  })
+})
+
+Deno.test("imports cancel: cancelling again finds no import", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const read = await uploaded(sql, groupId, editor, csv(`One`))
+    expect(await cancelAs(sql, groupId, editor, read.id)).toBeNull()
+
+    expect(await cancelAs(sql, groupId, editor, read.id)).toBe(`ITEM_NOT_FOUND`)
+    expect(await cancelledEvents(sql)).toBe(1)
+  })
+})
+
+Deno.test("imports cancel: neither a stranger nor another plain member can cancel an import", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor, onlyHere, stranger } = await team(sql)
+    const read = await uploaded(sql, groupId, editor, csv(`One`))
+    // The repository's own check, on the locked group, without the handler's in front of it.
+    const imports = new PostgresImportRepository(sql, KINDS)
+
+    expect(await cancelAs(sql, groupId, stranger, read.id)).toBe(`GROUP_NOT_FOUND`)
+    expect(await codeOf(() => imports.cancel(groupId, read.id, stranger))).toBe(`GROUP_NOT_FOUND`)
+    expect(await cancelAs(sql, groupId, onlyHere, read.id)).toBe(`ITEM_NOT_FOUND`)
+    expect(await codeOf(() => imports.cancel(groupId, read.id, onlyHere))).toBe(`ITEM_NOT_FOUND`)
+    expect(await stored(sql, read.id)).toMatchObject({ status: ImportStatus.READY, hasFile: true })
+  })
+})
+
+Deno.test("imports cancel: another group's id in the request finds no import and keeps it", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor, stranger } = await team(sql)
+    const read = await uploaded(sql, groupId, editor, csv(`One`))
+    // The stranger owns a group of their own, so their role there would allow a cancel.
+    const [own] = await sql<{ groupId: string }[]>`
+      SELECT group_id FROM group_members WHERE user_id = ${stranger}
+    `
+    const imports = new PostgresImportRepository(sql, KINDS)
+
+    expect(await cancelAs(sql, own.groupId, stranger, read.id)).toBe(`ITEM_NOT_FOUND`)
+    expect(await codeOf(() => imports.cancel(own.groupId, read.id, stranger)))
+      .toBe(`ITEM_NOT_FOUND`)
+    expect(await kept(sql, read.id)).toBe(true)
+  })
+})
+
+Deno.test("imports cancel: a group admin cancels a member's import", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor, admin } = await team(sql)
+    const read = await uploaded(sql, groupId, editor, csv(`One`))
+
+    expect(await cancelAs(sql, groupId, admin, read.id)).toBeNull()
+    expect(await kept(sql, read.id)).toBe(false)
+  })
+})
+
+Deno.test("imports cancel: an uploader whose role no longer creates the kind's records is refused as a save is", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const read = await uploaded(sql, groupId, editor, csv(`One`))
+    await sql`
+      UPDATE group_members SET role = ${GroupRole.VIEWER}
+      WHERE group_id = ${groupId} AND user_id = ${editor}
+    `
+    const commit = new ImportCommitCommand({
+      actor: actor(editor),
+      groupId,
+      importId: read.id,
+      mapping: { title: 0 },
+    })
+
+    expect(await cancelAs(sql, groupId, editor, read.id)).toBe(`ROLE_INSUFFICIENT`)
+    expect(await codeOf(() => handlers(sql).commit(commit))).toBe(`ROLE_INSUFFICIENT`)
+    expect(await stored(sql, read.id)).toMatchObject({ status: ImportStatus.READY, hasFile: true })
+  })
+})
+
+// #endregion Cancelling an unsaved import
