@@ -68,3 +68,4 @@ Dockerfile.base
 README.md
 deno.jsonc
 deno.lock
+package.json

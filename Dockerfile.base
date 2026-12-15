@@ -18,7 +18,7 @@ RUN apk add --no-cache git curl bash libstdc++ libgcc vips-tools vips-heif libhe
 
 # Copy dependency manifests for better layer caching. Every workspace member of deno.jsonc needs a
 # line here, or older Deno versions fail `deno install` (tests/dockerfile-base.test.ts checks it).
-COPY deno.jsonc deno.lock ./
+COPY deno.jsonc deno.lock package.json ./
 COPY apps/admin/deno.json ./apps/admin/deno.json
 COPY apps/api/deno.json ./apps/api/deno.json
 COPY apps/mpa/deno.json ./apps/mpa/deno.json
@@ -59,10 +59,10 @@ COPY libs/server/telegram/deno.json ./libs/server/telegram/deno.json
 COPY libs/platform/deno.json ./libs/platform/deno.json
 COPY libs/ui/deno.json ./libs/ui/deno.json
 
-# Install dependencies. --frozen fails the build when deno.lock does not match deno.jsonc, so the
-# image holds the versions CI tested (this layer is cached until a manifest above changes). A
-# failed install is retried twice, so one dropped download does not fail the build; a stale
-# deno.lock fails all three attempts.
+# Install dependencies. --frozen fails the build when deno.lock does not match deno.jsonc and the
+# npm overrides in package.json, so the image holds the versions CI tested (this layer is cached
+# until a manifest above changes). A failed install is retried twice, so one dropped download does
+# not fail the build; a stale deno.lock fails all three attempts.
 RUN deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
 
 # Set ownership for non-root user and ensure deno cache is writable

@@ -69,6 +69,8 @@ e2e/*/**
 !media/demo/demo.webm
 !media/demo/demo.mp4
 !deno.lock
+# deno install --frozen compares deno.lock with the npm overrides in package.json.
+!package.json
 
 # 3. Bonus step: ignore any unnecessary files that may be inside those allowed directories in Step #2
 **/.DS_Store
