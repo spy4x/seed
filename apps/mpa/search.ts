@@ -145,7 +145,7 @@ function sectionPages(language: Language): { page: SectionPage; sections: PageSe
   return rendered
 }
 
-/** What the index depends on: the visitor's language, for the links, and what is switched on. */
+/** What the index depends on: the visitor's language, for the texts and links, and the switches. */
 export interface SiteSearchScope {
   language: Language
   newsletter: boolean
@@ -154,8 +154,8 @@ export interface SiteSearchScope {
 
 /**
  * The website's entries for `scope`: every live page, then every section of the section pages.
- * Each links to the page's address in `scope.language`, or its English one for a page that is
- * English everywhere.
+ * Each is worded in `scope.language` and links to the page's address in it, or is English and
+ * links to the English address for a page that is English everywhere.
  *
  * @param scope The visitor's language and the switches the request state holds.
  */
@@ -163,7 +163,7 @@ export function siteSearchEntries(scope: SiteSearchScope): SearchEntry[] {
   const t = siteTranslator(scope.language)
   const groups = searchGroups(t)
   const pages = livePages(scope).map((page): SearchEntry => {
-    const head = (page.oneLanguage ? undefined : page.headIn?.(t)) ?? page
+    const head = page.headIn?.(t) ?? page
     return {
       label: head.title,
       aliases: [...SEARCH_ALIASES[page.path] ?? []],
