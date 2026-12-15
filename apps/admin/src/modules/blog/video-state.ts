@@ -249,12 +249,12 @@ export function createVideoState(request: AdminFetch, toasts: ToastStore) {
      */
     async approve(kind: PostVideoKind): Promise<boolean> {
       const open = begin(kind, `approve`)
-      if (!open || !await store(kind, open)) return false
-      const video = videoOf(kind)
-      if (!video) return false
+      // The cut on screen, read before the save: a save lands on whatever cut is stored now.
+      const cutVersion = videoOf(kind)?.cutVersion
+      if (!open || cutVersion === undefined || !await store(kind, open)) return false
       const path = `${api()}/videos/${POST_VIDEO_KIND_NAMES[kind]}/approve`
       const result = await attempt(() =>
-        request<{ video: PostVideoDetail }>(path, post({ cutVersion: video.cutVersion }))
+        request<{ video: PostVideoDetail }>(path, post({ cutVersion }))
       )
       if (!result.ok) {
         await refuse(result)

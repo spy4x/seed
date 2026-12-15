@@ -556,7 +556,7 @@ function Sends({ sends, takesVideo }: { sends: PostVideoSend[]; takesVideo: bool
         )
         : (
           <Card>
-            <ul class="divide-y divide-border">
+            <ul class="divide-y divide-subtle">
               {sends.map((send) => {
                 const status = SEND_STATUS[send.status]
                 return (

@@ -166,6 +166,19 @@ it(`approves the cut on screen, saving the edited text first`, async () => {
   expect(toasts.list.value.at(-1)?.body).toBe(`Approved and scheduled.`)
 })
 
+it(`approves the cut on screen even when the save lands on a newer cut`, async () => {
+  const newer = { ...draft, cutVersion: draft.cutVersion + 1, title: `New title` }
+  const { request, bodies } = fakeRequest(() => [draft], (call) => {
+    if (call.startsWith(`PUT`)) return ok({ video: newer })
+    if (call.endsWith(`/approve`)) return ok({ video: approved })
+  })
+  const state = createVideoState(request, createToastStore())
+  await state.load(POST_ID)
+  state.edit(PostVideoKind.VIDEO, { ...state.form(PostVideoKind.VIDEO)!, title: `New title` })
+  await state.approve(PostVideoKind.VIDEO)
+  expect(bodies.at(-1)).toEqual({ cutVersion: draft.cutVersion })
+})
+
 it(`approves without a save when nothing was edited`, async () => {
   const { request, calls } = fakeRequest(
     () => [draft],
