@@ -11,6 +11,7 @@ import {
 } from "@domain/billing"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import {
+  ADMIN_BILLING_CLAIM_LEASE_MS,
   AdminBillingClaimOutcome,
   auditAdminBillingAction,
   claimAdminBillingAction,
@@ -171,20 +172,114 @@ Deno.test(`admin billing: the list shows paying customers past due first, and co
   })
 })
 
-Deno.test(`admin billing: a retry keeps the trial end the first try computed`, async () => {
+/** Moves a key's claim back past the lease, as if its request had stopped answering long ago. */
+async function expireClaim(sql: postgres.Sql, idempotencyKey: string): Promise<void> {
+  await sql`
+    UPDATE admin_billing_actions
+    SET claimed_at = now() - ${
+    ADMIN_BILLING_CLAIM_LEASE_MS + 60_000
+  }::int * interval '1 millisecond'
+    WHERE idempotency_key = ${idempotencyKey}
+  `
+}
+
+/** The audit rows written for one key's action, by the note in their identifier. */
+async function auditsNoted(sql: postgres.Sql, note: string): Promise<number> {
+  const [row] = await sql<{ count: number }[]>`
+    SELECT count(*)::int AS count FROM auth_audits WHERE identifier LIKE ${`%note:${note}`}
+  `
+  return row.count
+}
+
+Deno.test(`admin billing: a retry after the lease keeps the trial end the first try computed`, async () => {
   await withSchema(async (sql) => {
     const { groupId } = await team(sql)
     const operator = await insertUser(sql)
     const claim = { idempotencyKey: uuidV7(), action: `time`, groupId, operatorId: operator }
     const first = new Date(`2026-11-30T00:00:00.000Z`)
 
-    await claimAdminBillingAction(sql, { ...claim, until: first })
+    const claimed = await claimAdminBillingAction(sql, { ...claim, until: first })
+    await expireClaim(sql, claim.idempotencyKey)
     const retry = await claimAdminBillingAction(sql, {
       ...claim,
       until: new Date(`2027-01-30T00:00:00.000Z`),
     })
 
-    expect(retry).toEqual({ outcome: AdminBillingClaimOutcome.Retry, until: first })
+    expect(claimed.outcome).toBe(AdminBillingClaimOutcome.Claimed)
+    expect(retry.outcome).toBe(AdminBillingClaimOutcome.Retry)
+    expect(retry.until).toEqual(first)
+    expect(retry.token).not.toBeNull()
+    expect(retry.token).not.toBe(claimed.token)
+  })
+})
+
+// https://github.com/spy4x/seed/issues/1699: a double-submit while the first try still runs
+// used to get `Retry`, skip the state checks and call Stripe after the first try gave the key
+// back, so the audit found no row and wrote nothing.
+Deno.test(`admin billing: a duplicate of a running action waits, then claims afresh once the first is refused`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const operator = await insertUser(sql)
+    const claim = { idempotencyKey: uuidV7(), action: `cancel_now`, groupId, operatorId: operator }
+
+    const first = await claimAdminBillingAction(sql, claim)
+    const duplicate = await claimAdminBillingAction(sql, claim)
+    await releaseAdminBillingAction(sql, claim.idempotencyKey, first.token!)
+    const after = await claimAdminBillingAction(sql, claim)
+
+    expect(first.outcome).toBe(AdminBillingClaimOutcome.Claimed)
+    expect(duplicate).toEqual({
+      outcome: AdminBillingClaimOutcome.InFlight,
+      until: null,
+      token: null,
+    })
+    expect(after.outcome).toBe(AdminBillingClaimOutcome.Claimed)
+    expect(after.token).not.toBe(first.token)
+  })
+})
+
+Deno.test(`admin billing: a request that took over a stale claim keeps it, and audits once`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const operator = await insertUser(sql)
+    const key = uuidV7()
+    const claim = { idempotencyKey: key, action: `refund`, groupId, operatorId: operator }
+    const note = `takeover ${key}`
+    const row = {
+      operatorId: operator,
+      eventType: BILLING_AUDIT_EVENTS.paymentRefunded,
+      identifier: billingAuditIdentifier({ groupId, objectId: `pi_1`, note }),
+      ip: null,
+      userAgent: null,
+    }
+
+    const stale = await claimAdminBillingAction(sql, claim)
+    await expireClaim(sql, key)
+    const takeover = await claimAdminBillingAction(sql, claim)
+    // The stale request wakes up, is refused, and gives back a key that is no longer its own.
+    await releaseAdminBillingAction(sql, key, stale.token!)
+    const audited = await auditAdminBillingAction(sql, key, row)
+
+    expect(takeover.outcome).toBe(AdminBillingClaimOutcome.Retry)
+    expect(audited).toBe(true)
+    expect(await auditsNoted(sql, note)).toBe(1)
+  })
+})
+
+Deno.test(`admin billing: of two retries racing for a stale claim, one takes it and the other waits`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const operator = await insertUser(sql)
+    const claim = { idempotencyKey: uuidV7(), action: `time`, groupId, operatorId: operator }
+
+    await claimAdminBillingAction(sql, claim)
+    await expireClaim(sql, claim.idempotencyKey)
+    const outcomes = (await Promise.all([
+      claimAdminBillingAction(sql, claim),
+      claimAdminBillingAction(sql, claim),
+    ])).map((result) => result.outcome).sort()
+
+    expect(outcomes).toEqual([AdminBillingClaimOutcome.Retry, AdminBillingClaimOutcome.InFlight])
   })
 })
 
@@ -212,11 +307,11 @@ Deno.test(`admin billing: a key acts and audits once, and is refused for another
       userAgent: null,
     }
 
+    const first = await claimAdminBillingAction(sql, claim)
+    expect(first.outcome).toBe(AdminBillingClaimOutcome.Claimed)
+    expect(first.token).not.toBeNull()
     expect((await claimAdminBillingAction(sql, claim)).outcome).toBe(
-      AdminBillingClaimOutcome.Claimed,
-    )
-    expect((await claimAdminBillingAction(sql, claim)).outcome).toBe(
-      AdminBillingClaimOutcome.Retry,
+      AdminBillingClaimOutcome.InFlight,
     )
     expect((await claimAdminBillingAction(sql, { ...claim, groupId: uuidV7() })).outcome).toBe(
       AdminBillingClaimOutcome.Conflict,
@@ -236,13 +331,15 @@ Deno.test(`admin billing: a key acts and audits once, and is refused for another
     })
 
     // A key refused before the provider was called is given back; an audited one is kept.
-    await releaseAdminBillingAction(sql, key)
-    expect((await claimAdminBillingAction(sql, claim)).outcome).toBe(
-      AdminBillingClaimOutcome.Retry,
-    )
+    await releaseAdminBillingAction(sql, key, first.token!)
+    expect(await claimAdminBillingAction(sql, claim)).toEqual({
+      outcome: AdminBillingClaimOutcome.Retry,
+      until: null,
+      token: null,
+    })
     const refused = { ...claim, idempotencyKey: uuidV7() }
-    await claimAdminBillingAction(sql, refused)
-    await releaseAdminBillingAction(sql, refused.idempotencyKey)
+    const refusedClaim = await claimAdminBillingAction(sql, refused)
+    await releaseAdminBillingAction(sql, refused.idempotencyKey, refusedClaim.token!)
     expect((await claimAdminBillingAction(sql, refused)).outcome).toBe(
       AdminBillingClaimOutcome.Claimed,
     )

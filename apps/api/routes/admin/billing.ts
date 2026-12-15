@@ -34,6 +34,7 @@ import {
   type AdminBillingAuditRow,
   type AdminBillingClaim,
   AdminBillingClaimOutcome,
+  type AdminBillingClaimResult,
   type AdminBillingRecord,
   auditAdminBillingAction,
   claimAdminBillingAction,
@@ -68,6 +69,9 @@ export const ADMIN_BILLING_SUPERVISOR = {
 } as const
 export const ADMIN_BILLING_KEY_REUSED =
   `This request was already used for another action. Close the dialog and open it again.`
+/** A duplicate of an action whose first try still runs: nothing was done for it. */
+export const ADMIN_BILLING_IN_FLIGHT =
+  `This action is still running. Wait a moment, then check the customer before trying again.`
 export const ADMIN_BILLING_NO_PAYMENT = `This subscription has no payment to refund.`
 export const ADMIN_BILLING_ALREADY_REFUNDED = `This payment is already refunded in full.`
 export const ADMIN_BILLING_PAYMENT_CHANGED =
@@ -102,7 +106,7 @@ export interface AdminBillingStore {
   record(groupId: string): Promise<AdminBillingRecord | null>
   isOwnerOrMember(groupId: string, userId: number): Promise<boolean>
   claim(claim: AdminBillingClaim): ReturnType<typeof claimAdminBillingAction>
-  release(idempotencyKey: string): Promise<void>
+  release(idempotencyKey: string, token: string): Promise<void>
   audit(idempotencyKey: string, row: AdminBillingAuditRow): Promise<boolean>
   gift(groupId: string, now: Date): Promise<AdminBillingGift | null>
   give(gift: GiveBillingGift): Promise<BillingGiftOutcome>
@@ -125,7 +129,7 @@ export function createAdminBillingStore(sql: postgres.Sql): AdminBillingStore {
     record: (groupId) => readAdminBillingRecord(sql, groupId),
     isOwnerOrMember: (groupId, userId) => isOwnerOrMember(sql, groupId, userId),
     claim: (claim) => claimAdminBillingAction(sql, claim),
-    release: (idempotencyKey) => releaseAdminBillingAction(sql, idempotencyKey),
+    release: (idempotencyKey, token) => releaseAdminBillingAction(sql, idempotencyKey, token),
     audit: (idempotencyKey, row) => auditAdminBillingAction(sql, idempotencyKey, row),
     gift: (groupId, now) => readBillingGift(sql, groupId, now),
     give: (gift) => giveBillingGift(sql, gift),
@@ -149,6 +153,22 @@ function paymentOf(payment: PaidPayment): AdminBillingPayment {
     amountRefunded: payment.amountRefunded,
     refunded: payment.refunded,
   }
+}
+
+/**
+ * Gives the key back for a refused action, only when this request made the claim fresh: a retry may
+ * follow a first try that acted, so it keeps the key, and the token leaves a claim another request
+ * took over since alone.
+ */
+function releaseOf(
+  store: AdminBillingStore,
+  idempotencyKey: string,
+  claim: AdminBillingClaimResult,
+): () => Promise<void> {
+  return () =>
+    claim.outcome === AdminBillingClaimOutcome.Claimed && claim.token !== null
+      ? store.release(idempotencyKey, claim.token)
+      : Promise.resolve()
 }
 
 /**
@@ -247,8 +267,9 @@ export function createAdminBillingRoutes(
 
   /**
    * Every action's path: the checks in order (billing on, body, role, a subscription, not the
-   * operator's own group, the key not used elsewhere, the state), then the provider call through
-   * `act`, then the audit row and the answer. `act` answers the plan, or a `Response` to send.
+   * operator's own group, the key not used elsewhere or still running, the state), then the
+   * provider call through `act`, then the audit row and the answer. `act` answers the plan, or a
+   * `Response` to send after `release` gave a fresh claim's key back.
    */
   async function runAction<T extends { idempotencyKey: string; note?: string }>(
     c: Context<APIContext>,
@@ -260,6 +281,7 @@ export function createAdminBillingRoutes(
       settings: AdminBillingSettings
       key: string
       claimed: boolean
+      release: () => Promise<void>
       until: Date | null
     }) => Promise<ActionPlan | Response>,
     untilOf?: (body: T, record: AdminBillingRecord) => Date,
@@ -290,12 +312,16 @@ export function createAdminBillingRoutes(
     if (claim.outcome === AdminBillingClaimOutcome.Conflict) {
       return errorResponse(c, `conflict`, { message: ADMIN_BILLING_KEY_REUSED })
     }
+    if (claim.outcome === AdminBillingClaimOutcome.InFlight) {
+      return errorResponse(c, `conflict`, { message: ADMIN_BILLING_IN_FLIGHT })
+    }
     const claimed = claim.outcome === AdminBillingClaimOutcome.Claimed
+    const release = releaseOf(store, body.idempotencyKey, claim)
     // A retry skips the state check: the first try may have changed the state already, and the
     // provider answers the retry with the first try's result.
     const refusal = claimed ? adminBillingActionRefusal(kind, record.customer) : null
     if (refusal !== null) {
-      await store.release(body.idempotencyKey)
+      await release()
       return errorResponse(c, `conflict`, { message: refusal })
     }
     const plan = await act({
@@ -304,6 +330,7 @@ export function createAdminBillingRoutes(
       settings: billing,
       key: providerKey(kind, groupId, body.idempotencyKey),
       claimed,
+      release,
       until: claim.until,
     })
     if (plan instanceof Response) return plan
@@ -367,6 +394,9 @@ export function createAdminBillingRoutes(
     if (claim.outcome === AdminBillingClaimOutcome.Conflict) {
       return errorResponse(c, `conflict`, { message: ADMIN_BILLING_KEY_REUSED })
     }
+    if (claim.outcome === AdminBillingClaimOutcome.InFlight) {
+      return errorResponse(c, `conflict`, { message: ADMIN_BILLING_IN_FLIGHT })
+    }
     const request = requestInfoFromContext(c, { trustedProxy: true })
     const outcome = await write(body, {
       idempotencyKey: body.idempotencyKey,
@@ -377,7 +407,7 @@ export function createAdminBillingRoutes(
       userAgent: request.userAgent?.slice(0, 300) || null,
     })
     if (outcome !== BillingGiftOutcome.Done && outcome !== BillingGiftOutcome.AlreadyDone) {
-      await store.release(body.idempotencyKey)
+      await releaseOf(store, body.idempotencyKey, claim)()
       const [code, message] = GIFT_REFUSALS[outcome]
       return errorResponse(c, code, { message })
     }
@@ -469,14 +499,14 @@ export function createAdminBillingRoutes(
         c,
         adminBillingRefundSchema,
         () => `refund`,
-        async ({ body, record, settings, key, claimed }) => {
+        async ({ body, record, settings, key, claimed, release }) => {
           // The payment is read here, for this group's subscription; the body's id only confirms
           // that the dialog showed this payment.
           const read = await settings.provider.readLastPayment({
             subscriptionId: record.providerSubscriptionId,
           })
           if (!read.ok) {
-            if (claimed) await store.release(body.idempotencyKey)
+            await release()
             return errorResponse(c, `internal`, {
               message: `Stripe did not give the last payment, so nothing was refunded. Try again.`,
               reason: `provider_refused`,
@@ -492,7 +522,7 @@ export function createAdminBillingRoutes(
             ? ADMIN_BILLING_ALREADY_REFUNDED
             : null
           if (refusal !== null || payment === null) {
-            if (claimed) await store.release(body.idempotencyKey)
+            await release()
             return errorResponse(c, `conflict`, { message: refusal ?? ADMIN_BILLING_NO_PAYMENT })
           }
           const refund = await settings.provider.refundPayment({
