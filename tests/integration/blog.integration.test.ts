@@ -271,8 +271,10 @@ Deno.test(`blog: writes, audit rows and the checks every write makes`, async (t)
     const maya = await operator(sql)
     const id = uuidV7()
 
+    let created: unknown
     await t.step(`creates a draft by the operator, with their name, and audits it`, async () => {
       const post = await blog.create(id, fields(`hello-world`), maya)
+      created = post
       expect(post).toMatchObject({
         status: `draft`,
         version: 1,
@@ -287,7 +289,7 @@ Deno.test(`blog: writes, audit rows and the checks every write makes`, async (t)
       `answers a retried create with the first post and writes nothing more`,
       async () => {
         const again = await blog.create(id, fields(`hello-world`), maya)
-        expect(again.version).toBe(1)
+        expect(again).toEqual(created)
         expect(await auditKinds(sql, id)).toEqual([BLOG_AUDIT_KINDS.created])
         const other = await operator(sql, `Lee Park`)
         expect((await rejection(blog.create(id, fields(`hello-world`), other))).code).toBe(

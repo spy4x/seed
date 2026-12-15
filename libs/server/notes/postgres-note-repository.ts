@@ -479,19 +479,21 @@ export class PostgresNoteRepository implements NoteRepository {
       const repository = new PostgresNoteRepository(transaction)
       const role = await assertWriterNow(transaction, input.groupId, actorId)
       // `change_sequence` is set below, once the change is recorded: recording it before the insert
-      // would announce a change for a retry that inserts nothing.
-      const inserted = (
-        await transaction<{ id: string }[]>`
+      // would announce a change for a retry that inserts nothing. A taken id answers the note
+      // already there, only when it is a live note of this group.
+      const row = (
+        await transaction<(NoteRow & { created: boolean })[]>`
           INSERT INTO notes (
             id, group_id, title, body, change_sequence, created_by_user_id, updated_by_user_id
           ) VALUES (
             ${input.id}, ${input.groupId}, ${input.title}, ${input.body}, 1, ${actorId}, ${actorId}
           )
-          ON CONFLICT (id) DO NOTHING
-          RETURNING id
+          ON CONFLICT (id) DO SELECT
+            WHERE notes.group_id = EXCLUDED.group_id AND notes.deleted_at IS NULL
+          RETURNING ${repository.columns()}, old.id IS NULL AS created
         `
       )[0]
-      if (inserted) {
+      if (row?.created) {
         await setNoteTags(transaction, input.groupId, input.id, input.tagIds ?? [])
         if (allowance !== null) {
           const used = await repository.count(input.groupId) - 1
@@ -517,14 +519,13 @@ export class PostgresNoteRepository implements NoteRepository {
       }
 
       // The id is taken. A retry of this very request gets the note back; anything else is refused.
-      const existing = await repository.get(input.groupId, input.id)
       if (
-        existing &&
-        existing.createdByUserId === actorId &&
-        existing.title === input.title &&
-        existing.body === input.body
+        row &&
+        row.createdByUserId === actorId &&
+        row.title === input.title &&
+        row.body === input.body
       ) {
-        return { note: existing, created: false }
+        return { note: toNote(row), created: false }
       }
       throw new NoteError("ID_ALREADY_EXISTS", "Note id is already in use")
     })
