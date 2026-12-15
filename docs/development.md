@@ -23,7 +23,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `db:migrate`                 | Applies the SQL migrations in `libs/server/db/migrations`                                       |
 | `db:seed`                    | Adds the demo data and the development administrator                                           |
 | `db:reset`                   | Drops, migrates and seeds a development database (`ENV=dev` only)                               |
-| `db:upgrade-18`              | Once per server: moves the data from Postgres 16 to 18 ([guide](postgres-18-upgrade.md))        |
+| `db:upgrade`                 | Once per server: moves the data from an older Postgres to 19 ([guide](postgres-upgrade.md))     |
 | `errors:setup`               | With the `errors` profile: makes GlitchTip's projects and fills the two DSNs ([guide](stack.md#error-tracking)) |
 | **Checks and tests**         |                                                                                                 |
 | `check`                      | `check:all` in a slot of `heavy.sh` (below the table)                                           |

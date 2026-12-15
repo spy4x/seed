@@ -70,7 +70,7 @@ test.describe("the admin System page", () => {
       await expect(badge("admin-system-database")).toHaveAttribute("data-health", "ok")
       await expect(badge("admin-system-cache")).toHaveAttribute("data-health", "ok")
       await expect(badge("admin-system-migrations")).toHaveAttribute("data-health", "ok")
-      await expect(ops.locator("[data-e2e=admin-system-database]")).toContainText("Postgres 18")
+      await expect(ops.locator("[data-e2e=admin-system-database]")).toContainText("Postgres 19")
       await expect(ops.locator("[data-e2e=admin-system-migrations]")).toContainText(
         await newestMigration(),
       )
