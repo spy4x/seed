@@ -15,13 +15,11 @@ import type postgres from "postgres"
 import type { AdminPushDevice, UserPushTokenPublic } from "@domain/identity"
 import type { AdminNotification, AdminNotificationsResponse } from "@domain/notifications"
 
-/** How many characters of a device id name it, as the person's own profile shows it. */
-const DEVICE_LABEL_LENGTH = 8
-
 interface DeviceRaw {
   id: number
   userId: number
   deviceId: string
+  deviceName: string
   createdAt: Date
   updatedAt: Date
 }
@@ -29,7 +27,7 @@ interface DeviceRaw {
 /** The live devices of `userId`, newest first, without anything that can push to them. */
 async function liveDevices(sql: postgres.Sql, userId: number): Promise<DeviceRaw[]> {
   return await sql<DeviceRaw[]>`
-    SELECT id, user_id, device_id, created_at, updated_at
+    SELECT id, user_id, device_id, device_name, created_at, updated_at
     FROM user_push_tokens
     WHERE user_id = ${userId} AND deleted_at IS NULL
     ORDER BY created_at DESC, id DESC
@@ -43,7 +41,7 @@ export async function listAdminPushDevices(
 ): Promise<AdminPushDevice[]> {
   return (await liveDevices(sql, userId)).map((row) => ({
     id: row.id,
-    label: row.deviceId.slice(-DEVICE_LABEL_LENGTH),
+    label: row.deviceName,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   }))

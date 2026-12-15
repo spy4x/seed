@@ -762,6 +762,40 @@ describe("ProfileView", () => {
       expect(text()).toContain(UNAVAILABLE)
     })
 
+    it("registers this browser under the device id it stored before, not a new one", async () => {
+      const subscription = {
+        toJSON: () => ({
+          endpoint: `https://push.example.invalid/kept`,
+          keys: { auth: `auth`, p256dh: `p256dh` },
+        }),
+      }
+      const registration = { pushManager: { subscribe: () => Promise.resolve(subscription) } }
+      Object.defineProperty(navigator, `serviceWorker`, {
+        configurable: true,
+        value: {
+          ready: Promise.resolve(registration),
+          getRegistration: () => Promise.resolve(undefined),
+        },
+      })
+      localStorage.setItem(`push:device-id`, `device-kept`)
+      const real = profileStore.registerPush
+      const ids: string[] = []
+      profileStore.registerPush = (deviceId) => {
+        ids.push(deviceId)
+        return Promise.resolve({ ok: true })
+      }
+      try {
+        await pushSection(() => Promise.resolve(Response.json({ publicKey: `AQAB` })))
+        await press()
+        await settle()
+        expect(ids).toEqual([`device-kept`])
+      } finally {
+        profileStore.registerPush = real
+        localStorage.removeItem(`push:device-id`)
+        delete (navigator as { serviceWorker?: unknown }).serviceWorker
+      }
+    })
+
     it("says no device can be added when the server cannot be reached for the key", async () => {
       const text = await pushSection(() => Promise.reject(new TypeError("Failed to fetch")))
       expect(text()).toContain(UNAVAILABLE)

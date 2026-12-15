@@ -2,7 +2,14 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { MiddlewareHandler } from "hono"
 import { UserRole } from "@domain/identity"
-import { BlogVideoError, type PostVideoDetail, PostVideoKind, PostVideoStatus } from "@domain/blog"
+import {
+  BlogVideoError,
+  POST_VIDEO_ASSETS,
+  type PostVideoDetail,
+  PostVideoKind,
+  PostVideoStatus,
+} from "@domain/blog"
+import { FilesOffError } from "@server/files/files.ts"
 import type { APIContext } from "../../_types.ts"
 import { buildAuthData } from "../../_testing/fake-auth.ts"
 import {
@@ -37,6 +44,8 @@ const VIDEO: PostVideoDetail = {
   description: null,
   chapters: [],
   publishAt: null,
+  captions: false,
+  thumbnail: false,
   sends: [],
 }
 
@@ -59,6 +68,7 @@ function buildApp(
     editDraft: answer(`editDraft`),
     approve: answer(`approve`),
     withdraw: answer(`withdraw`),
+    replaceAsset: answer(`replaceAsset`),
   }
   const route = createAdminRoute({
     auth: testSessionGuards(),
@@ -68,6 +78,7 @@ function buildApp(
   return { app: mountRoute(`/admin`, route, auth), calls }
 }
 
+/** Sends `body` as JSON, or as it is when it is bytes. */
 function request(
   app: ReturnType<typeof buildApp>[`app`],
   method: string,
@@ -78,27 +89,59 @@ function request(
   return app.request(`${API_URL}/admin/blog${path}`, {
     method,
     headers: { ...headers },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined
+      ? undefined
+      : body instanceof Uint8Array
+      ? body as Uint8Array<ArrayBuffer>
+      : JSON.stringify(body),
   })
 }
 
 const BASE = `/posts/${POST_ID}/videos`
 const TEXT = { title: `A title`, description: `Words`, chapters: [] }
+const bytes = (text: string) => new TextEncoder().encode(text)
+const VTT = bytes(`WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n`)
+const SRT = bytes(`1\n00:00:00,000 --> 00:00:01,000\nHello\n`)
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13])
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1])
+const as = (type: string) => ({ ...sameOriginHeaders, "content-type": type })
 
 /** Every approval path, each with a body it accepts. */
-const ROUTES: { method: string; path: string; body?: unknown }[] = [
+const ROUTES: { method: string; path: string; body?: unknown; type?: string }[] = [
   { method: `GET`, path: BASE },
   { method: `PUT`, path: `${BASE}/video`, body: TEXT },
   { method: `POST`, path: `${BASE}/video/approve`, body: { cutVersion: 1 } },
   { method: `POST`, path: `${BASE}/video/withdraw` },
+  { method: `PUT`, path: `${BASE}/video/captions`, body: VTT, type: `text/vtt` },
+  { method: `PUT`, path: `${BASE}/video/thumbnail`, body: PNG, type: `image/png` },
 ]
+
+/**
+ * A body of `size` bytes as a stream, with the count of bytes the server pulled from it, so a test
+ * can prove a refusal read none of it.
+ */
+function counted(size: number) {
+  const read = { bytes: 0 }
+  let left = size
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (left === 0) return controller.close()
+      const chunk = new Uint8Array(Math.min(64 * 1024, left))
+      left -= chunk.length
+      read.bytes += chunk.length
+      controller.enqueue(chunk)
+    },
+  }, { highWaterMark: 0 })
+  return { body, read }
+}
 
 describe(`operator area: video approval routes`, () => {
   for (const route of ROUTES) {
+    const headers = route.type ? as(route.type) : sameOriginHeaders
     it(`answers 404 to a viewer on ${route.method} ${route.path} and calls nothing`, async () => {
       const viewer = buildAuthData({ user: { id: 7, role: UserRole.VIEWER } })
       const { app, calls } = buildApp(viewer)
-      const response = await request(app, route.method, route.path, route.body)
+      const response = await request(app, route.method, route.path, route.body, headers)
 
       expect(response.status).toBe(404)
       expect(calls).toEqual([])
@@ -108,6 +151,7 @@ describe(`operator area: video approval routes`, () => {
       const { app, calls } = buildApp(null)
       const response = await request(app, route.method, route.path, route.body, {
         ...sameOriginWithoutCookieHeaders,
+        ...(route.type ? { "content-type": route.type } : {}),
         authorization: `Bearer tpu_${`a`.repeat(43)}`,
       })
 
@@ -117,11 +161,163 @@ describe(`operator area: video approval routes`, () => {
 
     it(`answers an operator on ${route.method} ${route.path}`, async () => {
       const { app } = buildApp()
-      const response = await request(app, route.method, route.path, route.body)
+      const response = await request(app, route.method, route.path, route.body, headers)
 
       expect(response.status).toBe(200)
     })
+
+    if (route.method !== `GET`) {
+      it(`refuses an operator's cross-site ${route.method} ${route.path} with 403`, async () => {
+        const { app, calls } = buildApp()
+        const response = await request(app, route.method, route.path, route.body, {
+          ...crossSiteHeaders,
+          ...(route.type ? { "content-type": route.type } : {}),
+        })
+
+        expect(response.status).toBe(403)
+        expect(calls).toEqual([])
+      })
+    }
   }
+
+  it(`passes the captions' bytes and bare type, and a thumbnail's, to the service`, async () => {
+    const { app, calls } = buildApp()
+    const captions = await request(
+      app,
+      `PUT`,
+      `${BASE}/short/captions`,
+      VTT,
+      as(`text/vtt; charset=utf-8`),
+    )
+    const png = await request(app, `PUT`, `${BASE}/video/thumbnail`, PNG, as(`image/png`))
+    const jpeg = await request(app, `PUT`, `${BASE}/video/thumbnail`, JPEG, as(`Image/JPEG`))
+
+    expect([captions.status, png.status, jpeg.status]).toEqual([200, 200, 200])
+    expect(await captions.json()).toEqual({ video: VIDEO })
+    expect(calls).toEqual([
+      [`replaceAsset`, POST_ID, PostVideoKind.SHORT, `captions`, {
+        bytes: VTT,
+        contentType: `text/vtt`,
+      }, ACTOR],
+      [`replaceAsset`, POST_ID, PostVideoKind.VIDEO, `thumbnail`, {
+        bytes: PNG,
+        contentType: `image/png`,
+      }, ACTOR],
+      [`replaceAsset`, POST_ID, PostVideoKind.VIDEO, `thumbnail`, {
+        bytes: JPEG,
+        contentType: `image/jpeg`,
+      }, ACTOR],
+    ])
+  })
+
+  for (
+    const [name, path, body, type] of [
+      [`captions without a type`, `captions`, VTT, ``],
+      [`captions sent as SRT's type`, `captions`, VTT, `application/x-subrip`],
+      [`a thumbnail sent as WebP`, `thumbnail`, PNG, `image/webp`],
+      [`a thumbnail sent as captions`, `thumbnail`, VTT, `text/vtt`],
+    ] as const
+  ) {
+    it(`refuses ${name} with 415 FILE_TYPE and calls nothing`, async () => {
+      const { app, calls } = buildApp()
+      const response = await request(app, `PUT`, `${BASE}/video/${path}`, body, as(type))
+
+      expect([response.status, (await apiError(response)).reason]).toEqual([415, `FILE_TYPE`])
+      expect(calls).toEqual([])
+    })
+  }
+
+  for (
+    const [name, path, body, type] of [
+      [`SRT bytes sent as text/vtt`, `captions`, SRT, `text/vtt`],
+      [`a PNG sent as image/jpeg`, `thumbnail`, PNG, `image/jpeg`],
+      [`an empty captions body`, `captions`, new Uint8Array(), `text/vtt`],
+      [`an empty thumbnail body`, `thumbnail`, new Uint8Array(), `image/png`],
+    ] as const
+  ) {
+    it(`refuses ${name} with 422 FILE_CONTENT and calls nothing`, async () => {
+      const { app, calls } = buildApp()
+      const response = await request(app, `PUT`, `${BASE}/video/${path}`, body, as(type))
+
+      expect([response.status, (await apiError(response)).reason]).toEqual([422, `FILE_CONTENT`])
+      expect(calls).toEqual([])
+    })
+  }
+
+  for (const [asset, type] of [[`captions`, `text/vtt`], [`thumbnail`, `image/png`]] as const) {
+    const cap = POST_VIDEO_ASSETS[asset].maxBytes
+
+    it(`refuses ${asset} whose Content-Length is over ${cap} bytes with 413 without reading the body`, async () => {
+      const { app, calls } = buildApp()
+      const { body, read } = counted(cap + 1)
+      const response = await app.request(`${API_URL}/admin/blog${BASE}/video/${asset}`, {
+        method: `PUT`,
+        headers: { ...as(type), "content-length": String(cap + 1) },
+        body,
+      })
+
+      expect([response.status, (await apiError(response)).reason]).toEqual([
+        413,
+        `FILE_TOO_LARGE`,
+      ])
+      expect(read.bytes).toBe(0)
+      expect(calls).toEqual([])
+    })
+
+    it(`refuses ${asset} over ${cap} bytes sent without a Content-Length with 413`, async () => {
+      const { app, calls } = buildApp()
+      const response = await app.request(`${API_URL}/admin/blog${BASE}/video/${asset}`, {
+        method: `PUT`,
+        headers: as(type),
+        body: counted(cap + 1).body,
+      })
+
+      expect([response.status, (await apiError(response)).reason]).toEqual([
+        413,
+        `FILE_TOO_LARGE`,
+      ])
+      expect(calls).toEqual([])
+    })
+  }
+
+  it(`refuses captions for a kind other than video or short with 400 and calls nothing`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(app, `PUT`, `${BASE}/film/captions`, VTT, as(`text/vtt`))
+
+    expect([response.status, (await apiError(response)).reason]).toEqual([400, `INVALID_REQUEST`])
+    expect(calls).toEqual([])
+  })
+
+  it(`refuses captions for a post id that is no UUID with 404 POST_NOT_FOUND`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(
+      app,
+      `PUT`,
+      `/posts/not-a-uuid/videos/video/captions`,
+      VTT,
+      as(`text/vtt`),
+    )
+
+    expect([response.status, (await apiError(response)).reason]).toEqual([404, `POST_NOT_FOUND`])
+    expect(calls).toEqual([])
+  })
+
+  it(`answers a thumbnail while files are off with 409 FILES_OFF`, async () => {
+    const { app } = buildApp(undefined, new FilesOffError())
+    const response = await request(app, `PUT`, `${BASE}/video/thumbnail`, PNG, as(`image/png`))
+
+    expect([response.status, (await apiError(response)).reason]).toEqual([409, `FILES_OFF`])
+  })
+
+  it(`answers the service's VIDEO_ALREADY_SENT on captions with 409 and that reason`, async () => {
+    const { app } = buildApp(undefined, new BlogVideoError(`VIDEO_ALREADY_SENT`, `Refused`))
+    const response = await request(app, `PUT`, `${BASE}/video/captions`, VTT, as(`text/vtt`))
+
+    expect([response.status, (await apiError(response)).reason]).toEqual([
+      409,
+      `VIDEO_ALREADY_SENT`,
+    ])
+  })
 
   it(`passes the post, kind, body and operator to the service`, async () => {
     const { app, calls } = buildApp()

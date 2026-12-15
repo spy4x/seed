@@ -99,18 +99,40 @@ reaches CI or the repository.
 5. Upload `app-release.aab` to the internal testing track first, install it from there, and sign
    in. Play Console lists what a new account must do before production, such as a closed test.
 
+## Passkeys
+
+The app turns passkeys on in its webview where the phone's WebView supports them (`MainActivity`).
+A passkey made on the website then signs in inside the app, once the site names the app:
+
+1. Set two variables in the env file (`infra/envs/.env.example` describes both):
+   - `ANDROID_APP_ID`: the app id, such as `com.example.app`.
+   - `ANDROID_CERT_FINGERPRINTS`: the SHA-256 fingerprints of every key that signs the app,
+     comma-separated, as printed (`AB:CD:…`). Each key gives a different one. The app signing key
+     and the upload key are on Play Console's app signing page, under App integrity.
+     The debug key, for a test APK:
+     `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`.
+2. Deploy. The API refuses to start when only one of the two is set or a value is malformed, and
+   says which.
+3. Open `https://<DOMAIN>/.well-known/assetlinks.json`: it lists the app id and the fingerprints.
+   Without the two variables it answers 404.
+
+The API then accepts a passkey from the app's origin (`android:apk-key-hash:` and the key's
+fingerprint) next to the website's. A phone whose WebView lacks passkey support shows the same
+error as a browser without passkeys; password and email code still work.
+
 ## Known gaps
 
-- **Sign-in with Google, GitHub or a passkey does not work in the app.** Capacitor opens any other
-  host in the phone's browser, so the provider's page and the cookie it leads to end up there, not
-  in the app. Google also refuses its sign-in inside an embedded webview. Passkeys are not turned
-  on in the app's webview. The app supports sign-in with a password and with an email code.
+- **Sign-in with Google or GitHub does not work in the app.** Capacitor opens any other host in
+  the phone's browser, so the provider's page and the cookie it leads to end up there, not in the
+  app. Google also refuses its sign-in inside an embedded webview
+  ([#1420](https://github.com/spy4x/seed/issues/1420)). The app supports sign-in with a password,
+  an email code and a passkey.
 - **Offline is what the SPA's service worker already keeps.** The first start needs the network;
   after that the app opens what the hosted SPA cached ([Offline in the SPA](offline.md)).
 - **No push notifications.** The app shows the SPA's live updates while it is open.
 - **Play may refuse a wrapper.** Google Play rejects apps that only show a website. If it refuses
   this one, the next step is to ship the SPA's files inside the app, which needs sign-in without
-  cookies first ([#1163](https://github.com/spy4x/seed/issues/1163)).
+  cookies first ([#202](https://github.com/spy4x/seed/issues/202) holds the plan).
 
 ## Next
 
