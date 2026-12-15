@@ -25,6 +25,11 @@ import {
   PASSKEY_UNKNOWN,
 } from "../../apps/api/routes/auth-passkeys.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
+import {
+  type AndroidApp,
+  apkKeyHashOrigin,
+  passkeyOrigins,
+} from "../../apps/api/services/android-app.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { SoftPasskey } from "./soft-authenticator.ts"
 import { apiError } from "../../apps/api/_testing/api-error.ts"
@@ -89,8 +94,11 @@ function memoryKv(): OAuthFlowKv & { keys(): string[] } {
 
 const pass = (_c: unknown, next: () => Promise<void>) => next()
 
-/** The real passkey and sign-in method routes over `sql`, with the password routes beside them. */
-function buildApp(sql: postgres.Sql) {
+/**
+ * The real passkey and sign-in method routes over `sql`, with the password routes beside them.
+ * `android` is the Android app whose WebView may sign in too, as `ANDROID_*` would set it.
+ */
+function buildApp(sql: postgres.Sql, android: AndroidApp | null = null) {
   const logged: string[] = []
   const db = new AppDbBase({ sql })
   const url = new URL(ORIGIN)
@@ -103,7 +111,7 @@ function buildApp(sql: postgres.Sql) {
     sessionMinutes: 60,
     totpIssuer: "example.test",
     passkeys: {
-      rp: { id: url.hostname, name: "Example", origins: [url.origin] },
+      rp: { id: url.hostname, name: "Example", origins: passkeyOrigins(ORIGIN, android) },
       kv,
       log: (message) => void logged.push(message),
     },
@@ -250,6 +258,48 @@ Deno.test("a person adds a passkey, named after the browser, and signs in with i
       [AuthAuditEventType.SIGN_IN_METHOD_LINKED, "passkey name=Firefox on Linux"],
       [AuthAuditEventType.SIGNED_IN, "passkey name=Firefox on Linux"],
     ]))
+  })
+})
+
+/** The Android app's release key and the debug key, as `ANDROID_CERT_FINGERPRINTS` names them. */
+const RELEASE_KEY =
+  "32:A2:FC:74:D7:31:10:58:59:E5:A8:5D:F1:6D:95:F1:02:D8:5B:22:09:9B:80:64:C5:D8:91:5C:61:DA:D1:E0"
+const OTHER_KEY =
+  "AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99:AA:BB:CC:DD:EE:FF:00:11:22:33:44:55:66:77:88:99"
+
+Deno.test("a passkey made on the web signs in inside the Android app signed with a listed key", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, { id: "com.example.app", fingerprints: [RELEASE_KEY] })
+    const { id, visitor } = await passwordAccount(app, "ada@example.com")
+    const passkey = new SoftPasskey(ORIGIN)
+    expect((await addPasskey(visitor, passkey)).status).toBe(201)
+
+    const phone = browser(app)
+    const options = await phone.post("/auth/passkeys/sign-in/options")
+    const assertion = await passkey.get(await options.json(), apkKeyHashOrigin(RELEASE_KEY))
+    const signedIn = await phone.post("/auth/passkeys/sign-in", assertion)
+
+    expect(signedIn.status).toBe(200)
+    expect((await signedIn.json()).id).toBe(id)
+  })
+})
+
+Deno.test("an app signed with a key that is not listed cannot sign in with the passkey", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql, { id: "com.example.app", fingerprints: [RELEASE_KEY] })
+    const { visitor } = await passwordAccount(app, "ada@example.com")
+    const passkey = new SoftPasskey(ORIGIN)
+    expect((await addPasskey(visitor, passkey)).status).toBe(201)
+
+    const phone = browser(app)
+    const options = await phone.post("/auth/passkeys/sign-in/options")
+    const assertion = await passkey.get(await options.json(), apkKeyHashOrigin(OTHER_KEY))
+    const refused = await phone.post("/auth/passkeys/sign-in", assertion)
+
+    expect(refused.status).toBe(400)
+    expect(await apiError(refused)).toMatchObject({ message: PASSKEY_REFUSED })
+    expect((await phone.get("/auth/methods")).status).toBe(401)
+    expect(app.logged.join("\n")).toContain("wrong_origin")
   })
 })
 

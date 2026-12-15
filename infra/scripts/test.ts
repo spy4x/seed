@@ -123,6 +123,7 @@ export const GROUPS: TestGroup[] = [
       `tests/compose-deno-dir.test.ts`,
       `tests/compose-profiles.test.ts`,
       `tests/compose-images.test.ts`,
+      `tests/compose-assetlinks.test.ts`,
     ],
   },
   {
