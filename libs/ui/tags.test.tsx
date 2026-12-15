@@ -921,3 +921,18 @@ describe("NoteEditorScreen tags", () => {
     expect(find("[data-e2e=note-tags]").textContent).toContain("Urgent")
   })
 })
+
+describe("TagsScreen after a refused delete", () => {
+  it("leaves focus where the person put it when the refused tag disappears later in a live change", async () => {
+    await mount(<TagsScreen {...tagsDefaults} />)
+    await click(`[data-e2e=tag-${home.id}] [data-e2e=tag-menu]`)
+    await click(`[data-e2e=tag-${home.id}] [data-e2e=tag-delete]`)
+    await clickText("Delete tag", "[data-e2e=tag-delete-dialog]")
+    await rerender(<TagsScreen {...tagsDefaults} listError="Could not delete the tag" />)
+    find(`[data-e2e=tag-${urgent.id}] [data-e2e=tag-edit]`).focus()
+
+    await rerender(<TagsScreen {...tagsDefaults} tags={[urgent]} />)
+
+    expect(focused()).toBe("tag-edit")
+  })
+})
