@@ -8,6 +8,7 @@ import { ForgotPasswordScreen, ResetPasswordScreen } from "./password-reset-scre
 import { subscribeSchema, subscriptionConfirmSchema, unsubscribeSchema } from "@domain/subscribers"
 import { BOT_CHECK_FIELD } from "@domain/identity"
 import { SubscribeForm, SubscriptionConfirmScreen, UnsubscribeScreen } from "./subscribe-screen.tsx"
+import { SignInCodeScreen } from "./sign-in-code-screen.tsx"
 
 /** One `<form>` in rendered HTML: its attributes and the names of the fields it submits. */
 interface RenderedForm {
@@ -428,5 +429,29 @@ describe("the bot check's widget", () => {
       />,
     )
     expect(at(html, `type="submit"`)).toBeGreaterThan(at(html, WIDGET))
+  })
+
+  it("asks for the check again on a dead code, since a new request needs a new token", () => {
+    const nothing = () => {}
+    const html = renderToString(
+      <SignInCodeScreen
+        email="ada@example.com"
+        onEmailChange={nothing}
+        sentTo="ada@example.com"
+        dead
+        fieldError={null}
+        error={null}
+        pending={false}
+        onSubmit={nothing}
+        codeError={null}
+        checking={false}
+        onCode={nothing}
+        resending={false}
+        onResend={nothing}
+        onDifferentAddress={nothing}
+        botCheck={botCheck}
+      />,
+    )
+    expect(at(html, `data-e2e="code-dead-new"`)).toBeGreaterThan(at(html, WIDGET))
   })
 })
