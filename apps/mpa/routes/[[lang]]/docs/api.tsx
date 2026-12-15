@@ -2,6 +2,7 @@
 // This page is English at every language's address: a translated reference could say something the
 // English does not, so it is not translated. The frame around it is.
 import { HttpError } from "@spy4x/preact-server"
+import { apiDocsOn } from "@ui/progressive.tsx"
 import { Prose, PROSE_LABELS } from "@spy4x/preact-ui/prose"
 import CodeCopy from "../../../islands/code-copy.tsx"
 import { API_DOCS_HEAD, API_DOCS_PATH, API_DOCS_SOURCE, renderApiDocs } from "../../../api-docs.ts"
@@ -11,12 +12,13 @@ import { LegalPage, REPOSITORY_URL } from "../../../site.tsx"
 import { define } from "../../../utils.ts"
 
 /**
- * The reference documents the notes' routes only, so with the notes off (`NOTES=false`) the page is
- * the site's 404. A product that adds its own token routes documents them here.
+ * The page is the site's 404 while `apiDocsOn` is false: Seed's reference documents the notes'
+ * routes only, so that is with the notes off (`NOTES=false`). A product that documents its own
+ * token routes in `docs/token-api.md` makes `apiDocsOn` true for them.
  */
 export const handler = define.handlers({
   GET(ctx) {
-    if (!ctx.state.notes) throw new HttpError(404)
+    if (!apiDocsOn(ctx.state.notes)) throw new HttpError(404)
     return { data: undefined }
   },
 })
