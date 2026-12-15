@@ -5,13 +5,16 @@ import {
   type DigestUnsubscribeState,
 } from "@ui/digest-unsubscribe-screen.tsx"
 import { digestTokenUsable, weeklyDigestApi } from "../state/weekly-digest.ts"
+import { useNoReferrer } from "./SubscribeViews.tsx"
 
 /**
  * Wires `DigestUnsubscribeScreen` to the digest link's token. Nothing is posted until the person
- * submits, and once the digest is off the token leaves the address bar and history.
+ * submits, its requests send no Referer, and once the digest is off the token leaves the address
+ * bar and history.
  */
 export function DigestUnsubscribeView() {
   const [, navigate] = useLocation()
+  useNoReferrer()
   const [token] = useState(() => new URLSearchParams(location.search).get(`token`) ?? ``)
   const [state, setState] = useState<DigestUnsubscribeState>(
     digestTokenUsable(token) ? `ask` : `not-recognised`,
