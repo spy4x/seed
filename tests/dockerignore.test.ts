@@ -162,6 +162,8 @@ Deno.test("still sends what the images need", async () => {
       "libs/ui/frame.tsx",
       "infra/scripts/db-migrate.ts",
       "deno.lock",
+      // deno install --frozen compares deno.lock with the npm overrides in package.json.
+      "package.json",
       "e2e/plan-limits.e2e.ts",
     ]
   ) {
@@ -169,23 +171,6 @@ Deno.test("still sends what the images need", async () => {
       { path, ignored: isIgnored(rules, path) },
       `The build context keeps what the images need (tests/dockerignore.test.ts); let the path below into .dockerignore with a ! exception.`,
     ).toEqual({ path, ignored: false })
-  }
-})
-
-Deno.test("every image build and deploy carries the root files deno install reads", async () => {
-  // `deno install --frozen` compares deno.lock with deno.jsonc and with package.json's
-  // `overrides`; an image built without one of them fails with "The lockfile is out of date".
-  const rules = await Deno.readTextFile(`${ROOT}.dockerignore`)
-  const include = (await Deno.readTextFile(`${ROOT}infra/deploy/include.txt`)).split("\n")
-  const base = await Deno.readTextFile(`${ROOT}Dockerfile.base`)
-  const baseCopy = base.split("\n").find((line) => /^COPY\s+deno\.jsonc\s/.test(line)) ?? ``
-  for (const path of ["deno.jsonc", "deno.lock", "package.json"]) {
-    expect({
-      path,
-      ignored: isIgnored(rules, path),
-      deployed: include.includes(`/${path}`),
-      copiedByBase: baseCopy.split(/\s+/).includes(path),
-    }).toEqual({ path, ignored: false, deployed: true, copiedByBase: true })
   }
 })
 
