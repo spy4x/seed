@@ -38,6 +38,7 @@ import {
   type AdminBillingRecord,
   auditAdminBillingAction,
   claimAdminBillingAction,
+  endAdminBillingClaim,
   isOwnerOrMember,
   listAdminBillingCustomers,
   listNeverPaidGroups,
@@ -107,6 +108,7 @@ export interface AdminBillingStore {
   isOwnerOrMember(groupId: string, userId: number): Promise<boolean>
   claim(claim: AdminBillingClaim): ReturnType<typeof claimAdminBillingAction>
   release(idempotencyKey: string, token: string): Promise<void>
+  end(idempotencyKey: string, token: string): Promise<void>
   audit(idempotencyKey: string, row: AdminBillingAuditRow): Promise<boolean>
   gift(groupId: string, now: Date): Promise<AdminBillingGift | null>
   give(gift: GiveBillingGift): Promise<BillingGiftOutcome>
@@ -130,6 +132,7 @@ export function createAdminBillingStore(sql: postgres.Sql): AdminBillingStore {
     isOwnerOrMember: (groupId, userId) => isOwnerOrMember(sql, groupId, userId),
     claim: (claim) => claimAdminBillingAction(sql, claim),
     release: (idempotencyKey, token) => releaseAdminBillingAction(sql, idempotencyKey, token),
+    end: (idempotencyKey, token) => endAdminBillingClaim(sql, idempotencyKey, token),
     audit: (idempotencyKey, row) => auditAdminBillingAction(sql, idempotencyKey, row),
     gift: (groupId, now) => readBillingGift(sql, groupId, now),
     give: (gift) => giveBillingGift(sql, gift),
@@ -156,19 +159,27 @@ function paymentOf(payment: PaidPayment): AdminBillingPayment {
 }
 
 /**
- * Gives the key back for a refused action, only when this request made the claim fresh: a retry may
- * follow a first try that acted, so it keeps the key, and the token leaves a claim another request
- * took over since alone.
+ * How a request lets go of the claim it holds, by its token, at most once. `release` gives the key
+ * back for an action refused before the provider was called, only when this request made the claim
+ * fresh: a retry may follow a first try that acted, so it keeps the key. `end` marks a claim still
+ * held as no longer running, for a request that stops without an audit row (an unclear answer, a
+ * thrown error), so the retry the answer invites takes it over at once. A settled retry holds no
+ * token, and the token leaves a claim another request took over since alone.
  */
-function releaseOf(
-  store: AdminBillingStore,
-  idempotencyKey: string,
-  claim: AdminBillingClaimResult,
-): () => Promise<void> {
-  return () =>
-    claim.outcome === AdminBillingClaimOutcome.Claimed && claim.token !== null
-      ? store.release(idempotencyKey, claim.token)
-      : Promise.resolve()
+function holdOf(store: AdminBillingStore, idempotencyKey: string, claim: AdminBillingClaimResult) {
+  let token = claim.token
+  const letGo = async (step: (held: string) => Promise<void>) => {
+    if (token === null) return
+    await step(token)
+    token = null
+  }
+  return {
+    release: () =>
+      claim.outcome === AdminBillingClaimOutcome.Claimed
+        ? letGo((held) => store.release(idempotencyKey, held))
+        : Promise.resolve(),
+    end: () => letGo((held) => store.end(idempotencyKey, held)),
+  }
 }
 
 /**
@@ -316,34 +327,40 @@ export function createAdminBillingRoutes(
       return errorResponse(c, `conflict`, { message: ADMIN_BILLING_IN_FLIGHT })
     }
     const claimed = claim.outcome === AdminBillingClaimOutcome.Claimed
-    const release = releaseOf(store, body.idempotencyKey, claim)
+    const hold = holdOf(store, body.idempotencyKey, claim)
     // A retry skips the state check: the first try may have changed the state already, and the
     // provider answers the retry with the first try's result.
     const refusal = claimed ? adminBillingActionRefusal(kind, record.customer) : null
     if (refusal !== null) {
-      await release()
+      await hold.release()
       return errorResponse(c, `conflict`, { message: refusal })
     }
-    const plan = await act({
-      body,
-      record,
-      settings: billing,
-      key: providerKey(kind, groupId, body.idempotencyKey),
-      claimed,
-      release,
-      until: claim.until,
-    })
-    if (plan instanceof Response) return plan
-    const request = requestInfoFromContext(c, { trustedProxy: true })
-    await store.audit(body.idempotencyKey, {
-      operatorId: user.id,
-      eventType: plan.event,
-      identifier: billingAuditIdentifier({ ...plan.facts, note: body.note?.trim() ?? `` }),
-      ip: request.ip || null,
-      userAgent: request.userAgent?.slice(0, 300) || null,
-    })
-    const after = (await store.record(groupId)) ?? record
-    return c.json({ detail: await detailOf(after, billing, user.id), ...plan.extra })
+    let audited = false
+    try {
+      const plan = await act({
+        body,
+        record,
+        settings: billing,
+        key: providerKey(kind, groupId, body.idempotencyKey),
+        claimed,
+        release: hold.release,
+        until: claim.until,
+      })
+      if (plan instanceof Response) return plan
+      const request = requestInfoFromContext(c, { trustedProxy: true })
+      await store.audit(body.idempotencyKey, {
+        operatorId: user.id,
+        eventType: plan.event,
+        identifier: billingAuditIdentifier({ ...plan.facts, note: body.note?.trim() ?? `` }),
+        ip: request.ip || null,
+        userAgent: request.userAgent?.slice(0, 300) || null,
+      })
+      audited = true
+      const after = (await store.record(groupId)) ?? record
+      return c.json({ detail: await detailOf(after, billing, user.id), ...plan.extra })
+    } finally {
+      if (!audited) await hold.end()
+    }
   }
 
   /** What a refused gift write answers. The key is given back first, so a fixed retry may act. */
@@ -397,21 +414,29 @@ export function createAdminBillingRoutes(
     if (claim.outcome === AdminBillingClaimOutcome.InFlight) {
       return errorResponse(c, `conflict`, { message: ADMIN_BILLING_IN_FLIGHT })
     }
+    const hold = holdOf(store, body.idempotencyKey, claim)
     const request = requestInfoFromContext(c, { trustedProxy: true })
-    const outcome = await write(body, {
-      idempotencyKey: body.idempotencyKey,
-      groupId,
-      operatorId: user.id,
-      now: at,
-      ip: request.ip || null,
-      userAgent: request.userAgent?.slice(0, 300) || null,
-    })
-    if (outcome !== BillingGiftOutcome.Done && outcome !== BillingGiftOutcome.AlreadyDone) {
-      await releaseOf(store, body.idempotencyKey, claim)()
-      const [code, message] = GIFT_REFUSALS[outcome]
-      return errorResponse(c, code, { message })
+    let audited = false
+    try {
+      const outcome = await write(body, {
+        idempotencyKey: body.idempotencyKey,
+        groupId,
+        operatorId: user.id,
+        now: at,
+        ip: request.ip || null,
+        userAgent: request.userAgent?.slice(0, 300) || null,
+      })
+      if (outcome !== BillingGiftOutcome.Done && outcome !== BillingGiftOutcome.AlreadyDone) {
+        await hold.release()
+        const [code, message] = GIFT_REFUSALS[outcome]
+        return errorResponse(c, code, { message })
+      }
+      // The write audits in its own transaction, or found the key audited by an earlier try.
+      audited = true
+      return c.json({ gift: await store.gift(groupId, at) })
+    } finally {
+      if (!audited) await hold.end()
     }
-    return c.json({ gift: await store.gift(groupId, at) })
   }
 
   return new Hono<APIContext>()

@@ -16,6 +16,7 @@ import {
   type AdminBillingClaimResult,
   auditAdminBillingAction,
   claimAdminBillingAction,
+  endAdminBillingClaim,
   isOwnerOrMember,
   listAdminBillingCustomers,
   listNeverPaidGroups,
@@ -308,6 +309,52 @@ async function waitForTakeovers(sql: postgres.Sql, count: number): Promise<void>
   }
   throw new Error(`${count} takeover UPDATEs never waited for the row lock`)
 }
+
+Deno.test(`admin billing: a claim its holder ended is retried at once, and audits once`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const operator = await insertUser(sql)
+    const key = uuidV7()
+    const until = new Date(`2026-11-30T00:00:00.000Z`)
+    const claim = { idempotencyKey: key, action: `time`, groupId, operatorId: operator }
+    const note = `ended ${key}`
+
+    const first = await claimAdminBillingAction(sql, { ...claim, until })
+    // Stripe gave no clear answer: the request ends its claim, and the operator tries again.
+    await endAdminBillingClaim(sql, key, first.token!)
+    const retry = await claimAdminBillingAction(sql, claim)
+    const duplicate = await claimAdminBillingAction(sql, claim)
+    const audited = await auditAdminBillingAction(sql, key, {
+      operatorId: operator,
+      eventType: BILLING_AUDIT_EVENTS.timeGiven,
+      identifier: billingAuditIdentifier({ groupId, objectId: `sub_1`, note }),
+      ip: null,
+      userAgent: null,
+    })
+
+    expect(retry.outcome).toBe(AdminBillingClaimOutcome.Retry)
+    expect(retry.until).toEqual(until)
+    expect(retry.token).not.toBeNull()
+    expect(retry.token).not.toBe(first.token)
+    expect(duplicate.outcome).toBe(AdminBillingClaimOutcome.InFlight)
+    expect(audited).toBe(true)
+    expect(await auditsNoted(sql, note)).toBe(1)
+  })
+})
+
+Deno.test(`admin billing: ending a claim with another request's token leaves it running`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId } = await team(sql)
+    const operator = await insertUser(sql)
+    const claim = { idempotencyKey: uuidV7(), action: `cancel_now`, groupId, operatorId: operator }
+
+    await claimAdminBillingAction(sql, claim)
+    await endAdminBillingClaim(sql, claim.idempotencyKey, uuidV7())
+    const duplicate = await claimAdminBillingAction(sql, claim)
+
+    expect(duplicate.outcome).toBe(AdminBillingClaimOutcome.InFlight)
+  })
+})
 
 Deno.test(`admin billing: a key acts and audits once, and is refused for another group`, async () => {
   await withSchema(async (sql) => {

@@ -510,6 +510,23 @@ export async function releaseAdminBillingAction(
   `
 }
 
+/**
+ * Marks the claim `token` names as no longer running when its request stops without an audit row
+ * after the provider may have acted (an unclear answer, a failed audit), so the next try with the
+ * key takes it over at once as a retry instead of waiting out the lease. The row stays, so that
+ * retry skips the state checks and the provider replays the first try's result.
+ */
+export async function endAdminBillingClaim(
+  sql: postgres.Sql,
+  idempotencyKey: string,
+  token: string,
+): Promise<void> {
+  await sql`
+    UPDATE admin_billing_actions SET claimed_at = '-infinity'
+    WHERE idempotency_key = ${idempotencyKey} AND claim_token = ${token} AND audited_at IS NULL
+  `
+}
+
 /** The audit row of an action, as `auth_audits` stores it on the operator's own trail. */
 export interface AdminBillingAuditRow {
   operatorId: number
