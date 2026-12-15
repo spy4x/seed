@@ -60,6 +60,7 @@ afterEach(async () => {
 
 const { total, added, series } = NOTE_WIDGET_IDS
 const NOW = new Date("2026-10-21T10:00:00Z")
+const NO_BREAK_SPACE = String.fromCharCode(0xa0)
 const LAST_30 = { preset: "last-30-days" as const, range: { from: "2026-09-22", to: "2026-10-21" } }
 const DAYS = ["2026-10-19", "2026-10-20", "2026-10-21"]
 
@@ -202,7 +203,11 @@ describe("the group overview", () => {
 
   it("ends the range line with the group's city when the group's zone is not the viewer's", async () => {
     await mount(READY, { timeZone: "Europe/Berlin", viewerTimeZone: "Asia/Tokyo" })
-    expect(text("[data-e2e=overview-period]")).toMatch(/ · \u2068Berlin\u2069 time$/)
+    expect(text("[data-e2e=overview-period]")).toMatch(/\s·\s\u2068Berlin\u2069 time$/)
+    // A no-break space before the dot keeps it on the line of the text before it, so a narrow
+    // screen never starts a line with "· Berlin time".
+    expect(find("[data-e2e=overview-zone-note]").textContent?.startsWith(`${NO_BREAK_SPACE}· `))
+      .toBe(true)
 
     await act(() => render(null, root!))
     await mount(READY, { timeZone: "Europe/Berlin", viewerTimeZone: "Europe/Berlin" })

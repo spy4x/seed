@@ -85,8 +85,8 @@ Seed рассчитан на продукт, за который платят к
 хранилище файлов, уведомления в приложении, через web push и в Telegram, офлайн-режим и девять
 языков интерфейса, включая русский.
 
-Честно о минусах: только Stripe, сервер на Deno 2 (поддержка Node и Bun
-[в планах][runtime], без даты), нужен свой сервер, а не serverless, и мейнтейнер пока один, это я.
+Честно о минусах: только Stripe, инструменты и тесты на Deno (сами серверы
+работают и на [Node и Bun][runtime]), нужен свой сервер, а не serverless, и мейнтейнер пока один, это я.
 
 ## С чего начать?
 
@@ -97,7 +97,7 @@ Seed рассчитан на продукт, за который платят к
 
 [seed]: https://github.com/spy4x/seed
 [billing]: https://github.com/spy4x/seed/blob/main/docs/billing.md
-[runtime]: https://github.com/spy4x/seed/issues/623
+[runtime]: /blog/seed-rabotaet-na-deno-node-i-bun
 [opensaas]: https://github.com/wasp-lang/open-saas
 [next]: https://github.com/nextjs/saas-starter
 [ix]: https://github.com/ixartz/SaaS-Boilerplate

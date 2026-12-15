@@ -57,7 +57,7 @@ Für ein B2B-Produkt ist es der erste Monat Arbeit.
 | [ShipFree](https://github.com/revokslab/shipfree)                     | Kostenlos                  | MIT                               | Next.js, Bun, Drizzle; Postgres           | Nicht genannt                   | Vercel oder Docker                       |
 | [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)        | Kostenlos                  | MIT                               | Next.js, Drizzle; Postgres                | Owner und Member                | Vercel                                   |
 | [Ixartz SaaS Boilerplate](https://github.com/ixartz/SaaS-Boilerplate) | Kostenlos; Bezahlversionen | MIT (kostenlose Version)          | Next.js, Clerk, Drizzle                   | Ja                              | Nicht genannt; Node.js 24+               |
-| [Makerkit](https://makerkit.dev/pricing)                              | 299 oder 599 USD einmalig  | Kostenpflichtig; Lite unter MIT   | Next.js, React Router oder TanStack Start | Ja                              | Nicht genannt                            |
+| [Makerkit](https://makerkit.dev/pricing)                              | 299 oder 599 USD einmalig  | Kostenpflichtig; Lite unter MIT   | Next.js, React Router oder TanStack Start | Ja                              | Vercel, Cloudflare, Docker oder VPS      |
 | [Supastarter](https://supastarter.dev/)                               | 349 bis 1.499 USD einmalig | Kostenpflichtig                   | Next.js, Nuxt oder TanStack Start         | Ja, Abrechnung pro Platz        | Vercel, Serverless oder Docker           |
 
 „Nicht genannt“ heißt: Die Seiten des Produkts erwähnen es nicht, nicht, dass es sich nie
@@ -116,7 +116,8 @@ Startern. Unter den Bezahl-Kits haben **Supastarter** und **Makerkit** ebenfalls
 - Sie deployen auf Vercel oder Serverless-Funktionen. Seed braucht einen Server, den Sie steuern.
 
 Und die Risiken von Seed, ohne Schönfärberei: Es ist ein junges Projekt mit einem einzigen
-Maintainer, und es läuft heute auf Deno; Node.js und Bun kommen erst noch.
+Maintainer. Die Laufzeit gehört nicht dazu: API, Worker, Migration und Website laufen unverändert
+auf Deno, Node.js und Bun.
 
 ## In zehn Minuten entscheiden
 

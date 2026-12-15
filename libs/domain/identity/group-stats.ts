@@ -10,7 +10,7 @@
  * @module
  */
 
-import type { AdminStatChange } from "./+lib.ts"
+import type { AdminStatChange } from "./admin-users.ts"
 
 /** The weeks after its sign-up week for which a cohort counts its active groups. */
 export const ADMIN_COHORT_WEEKS = [1, 2, 4, 8] as const

@@ -9,6 +9,7 @@ import {
   restoreWhileReachable,
 } from "./notes.ts"
 import { languages } from "../i18n.ts"
+import { messageText } from "@ui/message.ts"
 
 const groupId = "g-1"
 
@@ -413,7 +414,7 @@ describe("notes store", () => {
 
     expect(store.createErrors.value).toEqual({
       title: null,
-      form: "The note limit is reached",
+      form: { text: "The note limit is reached" },
       plan: refusal,
     })
     expect(store.draft.value.title).toBe("Eleventh")
@@ -432,15 +433,18 @@ describe("notes store", () => {
     expect(await languages.use("ru")).toBe(true)
     try {
       expect(await store.create()).toBe(null)
+      expect(messageText(languages.translator.value, store.createErrors.value.title)).toBe(
+        "Не больше 200 символов.",
+      )
     } finally {
       await languages.use("en")
     }
 
-    expect(store.createErrors.value).toEqual({
-      title: "Не больше 200 символов.",
-      form: null,
-      plan: null,
-    })
+    expect(messageText(languages.translator.value, store.createErrors.value.title)).toBe(
+      "Use at most 200 characters.",
+    )
+    expect(store.createErrors.value.form).toBeNull()
+    expect(store.createErrors.value.plan).toBeNull()
   })
 
   it("saves the edit with the version it started from", async () => {
@@ -775,7 +779,7 @@ describe("notes store", () => {
 
       expect(await store.move("g-2", ["a"])).toBe(false)
 
-      expect(store.moveError.value).toBe("Not an editor there")
+      expect(store.moveError.value).toEqual({ text: "Not an editor there" })
       expect(store.notes.value).toHaveLength(3)
     })
 

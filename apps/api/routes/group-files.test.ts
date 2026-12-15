@@ -285,6 +285,7 @@ describe("group import routes", () => {
         { kind: "notes", count: 2, one: "note", other: "notes" },
         { kind: "tags", count: 0, one: "tag", other: "tags" },
       ],
+      skipped: [],
     })
   })
 
@@ -327,7 +328,7 @@ describe("group import routes", () => {
       porter: {
         importGroup: (input) => {
           given = input
-          return Promise.resolve({ group: { id: GROUP_ID } as never, parts: [] })
+          return Promise.resolve({ group: { id: GROUP_ID } as never, parts: [], skipped: [] })
         },
       },
     }).request(post("/import", JSON.stringify({ name: "Ours", file: exportFile([]) })))
@@ -371,7 +372,8 @@ describe("group import routes", () => {
     const limited = app({
       limits: createGroupFileRateLimits({ store: () => store }),
       porter: {
-        importGroup: () => Promise.resolve({ group: { id: GROUP_ID } as never, parts: [] }),
+        importGroup: () =>
+          Promise.resolve({ group: { id: GROUP_ID } as never, parts: [], skipped: [] }),
       },
     })
     const body = JSON.stringify({ file: exportFile([]) })
