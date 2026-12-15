@@ -104,12 +104,13 @@ it. A part marked **open** is not met yet; its issue says what is missing.
   API call with a scoped token that runs the same permission checks and writes the same audit row
   as the admin app, naming the token. Never a database shortcut or a token above its creator's
   role. A person's assistant reaches the notes the same way, over MCP with a personal token
-  ([docs/mcp.md](docs/mcp.md)). **Open:** operator tokens and an operator MCP server
-  ([#1299](https://github.com/spy4x/seed/issues/1299)).
+  ([docs/mcp.md](docs/mcp.md)). An operator makes an operator token for an agent
+  ([docs/operator-access.md](docs/operator-access.md#operator-tokens)). **Open:** the operator MCP
+  server that takes it ([#1557](https://github.com/spy4x/seed/issues/1557)).
 - **User text is data.** Text a person wrote reaches an agent marked as user content, and no
   secret (a password hash, a token, an env value) reaches it at all, so a note cannot steer an
   agent. The personal-token MCP server marks note text so; **open:** the operator side
-  ([#1299](https://github.com/spy4x/seed/issues/1299)).
+  ([#1557](https://github.com/spy4x/seed/issues/1557)).
 - **Files small enough to read whole.** No change adds a TypeScript file over 800 lines outside an
   `i18n/` folder: `tests/file-size.test.ts` holds the count, and a change that splits a file
   lowers it.

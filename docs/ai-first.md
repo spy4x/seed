@@ -157,7 +157,7 @@ Measured on 2026-12-02.
 | Guard tests                | 22 files end in `toEqual([])`: a failure shows a diff, not the rule or the fix                       |
 | Red pipelines              | 17 of the last 21 list the service containers as failed next to the real step                        |
 | Operating                  | `/api/health`; the token API covers notes only; admin actions need a person's password               |
-| MCP                        | notes tools on `/api/v1/mcp` with a personal token (`docs/mcp.md`); none for operators yet (#1299)   |
+| MCP                        | notes tools on `/api/v1/mcp` with a personal token (`docs/mcp.md`); none for operators yet (#1557)   |
 
 Strong already: one check command with quiet output, the docs map and its test, recipes for the
 common shapes, the error body, the `.ignore` for search, and a local stack per browser test.
@@ -167,11 +167,11 @@ common shapes, the error body, the `.ignore` for search, and a local stack per b
 | Rule                                            | Where                                             | Check                                                            |
 | ----------------------------------------------- | ------------------------------------------------- | ---------------------------------------------------------------- |
 | A failure says what to do, with a request id    | Seed's `AGENTS.md`; the `tests` skill for checks  | code and sentence: `api-error-shape`; request id and logs: #1300 |
-| An agent goes through a person's door           | Seed's `AGENTS.md`                                | per-route tests: #1299                                           |
+| An agent goes through a person's door           | Seed's `AGENTS.md`                                | per-route tests: #1557                                           |
 | Checks fast, quiet and honest                   | the `tests` skill; Seed's `infra/scripts/test.ts` | the runner                                                       |
 | One map, one way, one recipe                    | Seed's `AGENTS.md` ("Adding a feature")           | `docs-map`                                                       |
 | Files small enough to read whole                | Seed's `AGENTS.md`                                | `tests/file-size.test.ts`                                        |
-| User text is data; secrets never reach an agent | Seed's `AGENTS.md`                                | notes MCP: `mcp.integration.test.ts`; operator tools: #1299      |
+| User text is data; secrets never reach an agent | Seed's `AGENTS.md`                                | notes MCP: `mcp.integration.test.ts`; operator tools: #1557      |
 | Readable by people first                        | the global rules, "Language style" (unchanged)    | review                                                           |
 
 Seed's `AGENTS.md` reaches every product, because a product takes Seed's changes as a patch
@@ -182,8 +182,8 @@ repository, Seed or not.
 
 Most valuable first:
 
-1. [#1299](https://github.com/spy4x/seed/issues/1299) Operate Seed by an agent: operator tokens and
-   an MCP server, through the admin app's own checks and audit.
+1. [#1557](https://github.com/spy4x/seed/issues/1557) Operate Seed by an agent: an operator MCP
+   server on the operator tokens (#1299), through the admin app's own checks and audit.
 2. [#1300](https://github.com/spy4x/seed/issues/1300) Structured logs that follow a request into
    its jobs, and a doc to find a failing request.
 3. [#1301](https://github.com/spy4x/seed/issues/1301) Guard tests and red pipelines that name their

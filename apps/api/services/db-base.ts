@@ -39,6 +39,7 @@ import {
 import { touchUserSeen } from "@server/auth/sessions.ts"
 import { type ApiTokenRows, apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { type BlogUploadTokenRows, blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
+import { type OperatorTokenRows, operatorTokenRows } from "@server/api-tokens/operator-tokens.ts"
 import { type PostVideoRows, postVideoRows } from "@server/blog/post-videos.ts"
 import { type TelegramLinks, telegramLinks } from "@server/auth/telegram.ts"
 import {
@@ -298,6 +299,14 @@ export class AppDbBase extends DbServiceBase {
    */
   get blogUploadTokens(): BlogUploadTokenRows {
     return blogUploadTokenRows(this.sql)
+  }
+
+  /**
+   * Operator tokens (`@server/api-tokens/operator-tokens.ts`). Built per access, like
+   * `blogUploadTokens`, so a password change revokes them in its own transaction.
+   */
+  get operatorTokens(): OperatorTokenRows {
+    return operatorTokenRows(this.sql)
   }
 
   /** A blog post's video and Short and their uploads (`@server/blog/post-videos.ts`). */
