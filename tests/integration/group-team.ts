@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 import postgres from "postgres"
 import { GroupRole } from "@domain/groups"
+import type { UserRole } from "@domain/identity"
 import {
   type GroupAccessLoss,
   listenForGroupAccessLoss,
@@ -160,4 +161,27 @@ export async function runBlockedOnLock<T>(
     holder.release()
   }
   return await Promise.all(started)
+}
+
+/** A user with the operator-area role `role`. */
+export async function operatorUser(sql: postgres.Sql, role: UserRole): Promise<number> {
+  const id = await insertUser(sql)
+  await sql`UPDATE users SET role = ${role} WHERE id = ${id}`
+  return id
+}
+
+/** The audit rows of kind `kind` in `groupId`, oldest first. */
+export async function auditRows(sql: postgres.Sql, groupId: string, kind: string) {
+  return await sql<
+    {
+      actorUserId: number
+      targetUserId: number | null
+      entityId: string | null
+      details: Record<string, unknown>
+    }[]
+  >`
+    SELECT actor_user_id, target_user_id, entity_id, details FROM audit_events
+    WHERE group_id = ${groupId} AND event_kind = ${kind}
+    ORDER BY id
+  `
 }
