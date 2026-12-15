@@ -22,6 +22,7 @@ import {
   type VideoSendInput,
   type VideoSendResult,
 } from "@server/blog/blog-video-send-job.ts"
+import { FILES_OFF_STORE } from "@server/files/files.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createBlogVideoApproval } from "../../apps/api/services/blog-video-approval.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
@@ -89,7 +90,12 @@ async function setup(sql: postgres.Sql) {
   const actor = { userId, requestId: `req-${postId}` }
   await new PostgresBlogRepository(sql).create(postId, fields, actor)
   const video = await newCut(sql, postId)
-  const approval = createBlogVideoApproval({ db: new AppDbBase({ sql }), channelKinds: KINDS })
+  const approval = createBlogVideoApproval({
+    db: new AppDbBase({ sql }),
+    sql,
+    files: FILES_OFF_STORE,
+    channelKinds: KINDS,
+  })
   return { postId, videoId: video.id, actor, approval }
 }
 
