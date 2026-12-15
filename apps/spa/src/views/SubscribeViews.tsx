@@ -22,11 +22,16 @@ export function SubscribeView() {
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const [sent, setSent] = useState(false)
+  // Asked for when the form opens: the API mails only for a ticket at least a moment old.
+  const [ticket, setTicket] = useState<string | null>(null)
+  useEffect(() => {
+    subscribersApi.ticket().then(setTicket)
+  }, [])
 
   const submit = async (honeypot: string) => {
     setError(null)
     setPending(true)
-    const result = await subscribersApi.subscribe(email, DEFAULT_SUBSCRIBER_LIST, honeypot)
+    const result = await subscribersApi.subscribe(email, DEFAULT_SUBSCRIBER_LIST, honeypot, ticket)
     setPending(false)
     if (!result.ok) {
       setError(result.error || t(SUBSCRIBE_FAILURES.subscribe))
