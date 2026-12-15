@@ -311,6 +311,7 @@ export default {
   },
   "Import.further": "文件后面的行",
   "Import.line": "行号",
+  "Import.emptyCell": "空",
   "Import.problem": "问题",
   "Import.more": {
     "other": "以及另外 {count} 行",

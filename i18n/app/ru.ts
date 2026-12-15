@@ -419,6 +419,7 @@ export default {
   },
   "Import.further": "Дальше в файле",
   "Import.line": "Строка",
+  "Import.emptyCell": "Пусто",
   "Import.problem": "Проблема",
   "Import.more": {
     "one": "и ещё {count}",
