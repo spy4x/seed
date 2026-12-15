@@ -104,6 +104,30 @@ cursor is the later optimisation ADR 002 already allows for; it would sit behind
 no store would change. The limit of full reads is the size of one list: 2 000 notes per group
 today (20 pages of 100). A product past that adds the delta pull.
 
+> **Amended on 2026-12-15** (spy4x/seed#1208): the delta pull is built for notes and tags, and
+> declined for every other list. The paragraph above is kept as it was decided.
+>
+> **Notes and tags: the changes pull.** A device keeps each group's notes and tags with the change
+> sequence the copy is complete through, and asks only for what changed after it (`group.changes`,
+> or `GET /api/groups/:groupId/changes?after=<sequence>`). A page holds up to 500 changes; deleted
+> or moved rows come as tombstones, kept for 90 days. A cursor older than that is answered "too
+> old", and the device reads the group in full from `0`. It sits behind the local-data port, as
+> planned: no store changed. The 2 000-note limit above no longer applies.
+> [offline-data.md](../offline-data.md#notes-and-tags-the-changes-pull) has the rules and
+> [aggregate-offline.md](../aggregate-offline.md#take-part-in-the-changes-pull) the recipe for
+> another level 3 aggregate.
+>
+> **Every other list keeps the full read.** Each one is a single bounded read: the groups list
+> (pages of 100; one page for any real account), members (at most 1 000 rows, and 50 on the
+> largest plan Seed ships), invitations (at most 100), and the first page of notifications and of
+> activity (at most 100 each; later pages are read live and not kept). Rereading such a list costs
+> about what one changes page costs, so a delta pull would add a change log, tombstones and a
+> cursor per list to save almost nothing. Groups and members also decide who can see what, and a
+> full read can never keep a row the person has lost access to. The groups list's change
+> sequences already let the timer skip a group whose notes did not change. A list gets a changes
+> pull once a product's real use makes one read of it take more than one page, and then it follows
+> the recipe above.
+
 ### 2. One place chooses the modules
 
 `apps/spa/src/modules.ts` is the composition root: the only file that imports the WebSocket module
@@ -266,7 +290,8 @@ Reusable code is written in the libraries first, released, then imported (the ru
 - **Switching the selected group with no network.** It needs a rule for a setting that two devices
   change in opposite ways. Until then a person offline reads the group that was selected when the
   connection dropped.
-- **Delta pulls.** See "Local data" above.
+- **Delta pulls.** Decided on 2026-12-15: built for notes and tags, declined for the other lists.
+  See the amendment under "Local data" above.
 - **Moving the REST-only aggregates into the operations table.** Each moves when it needs to.
 
 ## Maintenance

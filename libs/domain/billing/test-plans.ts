@@ -1,4 +1,4 @@
-import { FREE_PLAN_ID, type LimitKey, type Plan, PRO_PLAN_ID, UNLIMITED } from "./+lib.ts"
+import { FREE_PLAN_ID, type LimitKey, type Plan, PRO_PLAN_ID, UNLIMITED } from "./plans.ts"
 
 type Limits = Record<LimitKey, number | null>
 

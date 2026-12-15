@@ -76,6 +76,9 @@ plan. The admin API offers it; its page in the admin panel is not built yet.
 - Both actions write the audit log, a retry with the same key acts once, a duplicate sent while the
   first try is still running is refused, and an operator who owns or belongs to the group is
   refused, as for the actions above.
+- Giving a gift, ending one and closing one past its end date each record `group.plan.changed` in
+  the outbox, by the group's owner, so every open page of the group reads the plan again. A gift
+  whose end date passed reloads open pages only once the daily job or a new gift closes it.
 
 ## Who may do what in the product
 

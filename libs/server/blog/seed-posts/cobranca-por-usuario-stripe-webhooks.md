@@ -33,7 +33,7 @@ de webhook funcionar bem até o Stripe reenviar um evento. Está tudo no
 ## O que significa cobrança por usuário no Seed?
 
 A cobrança pertence a um grupo, a equipe no Seed. Cada grupo tem uma assinatura, paga pelo dono. O
-catálogo tem dois planos ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/+lib.ts)):
+catálogo tem dois planos ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/plans.ts)):
 
 | Plano | Preço                    | Membros | Teste   |
 | ----- | ------------------------ | ------- | ------- |

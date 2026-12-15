@@ -1,6 +1,6 @@
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import type { BillingPeriod } from "@spy4x/billing"
-import { findPlan, FREE_PLAN_ID, type Plan, PLANS } from "./+lib.ts"
+import { findPlan, FREE_PLAN_ID, type Plan, PLANS } from "./plans.ts"
 import type { BillingRepository } from "./commands.ts"
 
 /**

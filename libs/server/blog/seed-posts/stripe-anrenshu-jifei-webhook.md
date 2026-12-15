@@ -26,7 +26,7 @@ newsletter: true
 
 ## Seed 里的按人数计费是什么意思？
 
-计费属于群组，也就是 Seed 里的团队。每个群组有一个订阅，由所有者付款。目录里有两个套餐（[`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/+lib.ts)）：
+计费属于群组，也就是 Seed 里的团队。每个群组有一个订阅，由所有者付款。目录里有两个套餐（[`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/plans.ts)）：
 
 | 套餐 | 价格               | 成员       | 试用  |
 | ---- | ------------------ | ---------- | ----- |
