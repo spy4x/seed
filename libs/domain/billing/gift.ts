@@ -3,7 +3,7 @@ import {
   ADMIN_BILLING_NOTE_MAX_LENGTH,
   adminBillingIdempotencyKey as idempotencyKey,
 } from "./admin-fields.ts"
-import { FREE_PLAN_ID, type Plan, PLANS } from "./+lib.ts"
+import { FREE_PLAN_ID, type Plan, PLANS } from "./plans.ts"
 
 /**
  * A gift of a paid plan: an operator gives a group the plan free, stored in this app with no
