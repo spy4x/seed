@@ -194,6 +194,27 @@ describe("the catalog page", () => {
     expect(content).toContain(`href="/catalog/jackets"`)
   })
 
+  it("dims a sold-out colour's dot on a tile and says it is sold out, an available one as is", async () => {
+    const [jacket, shirt] = CATALOG.items
+    const blackSoldOut = {
+      ...CATALOG,
+      items: [{
+        ...jacket,
+        colours: [jacket.colours[0], { ...jacket.colours[1], soldOut: true }],
+      }, shirt],
+    }
+    const answers = { ...catalogOn(), "/api/catalog": () => Response.json(blackSoldOut) }
+    const content = main((await catalogSite(answers).get(`/catalog`)).body)
+
+    const dots = content.match(/<li\s*><span aria-hidden="true"[\s\S]*?<\/li>/g) ?? []
+    const black = dots.find((dot) => dot.includes(`fill="#111111"`))
+    const brown = dots.find((dot) => dot.includes(`fill="#7a5230"`))
+    expect(black).toContain(`opacity-40`)
+    expect(black).toContain(`<span class="sr-only">Black, sold out</span>`)
+    expect(brown).not.toContain(`opacity-40`)
+    expect(brown).toContain(`<span class="sr-only">Brown</span>`)
+  })
+
   it("publishes an ItemList of every item's page and a BreadcrumbList", async () => {
     const { body } = await catalogSite(catalogOn()).get(`/catalog`)
 
@@ -294,6 +315,52 @@ describe("an item page", () => {
     expect(text).toContain(`Material Wool Care Dry clean only`)
     expect(text).not.toContain(`Fit`)
     expect(content).toContain(`href="/catalog/jackets"`)
+  })
+
+  it("puts the name and price after the cover and before the other photos, as a phone shows them", async () => {
+    const content = main((await catalogSite(catalogOn()).get(`/jackets/zip-jacket`)).body)
+    const heading = content.indexOf(`<h1`)
+
+    expect(content.indexOf(`/catalog/photos/${COVER_ID}/`)).toBeLessThan(heading)
+    expect(content.indexOf(`/catalog/photos/${BACK_ID}/`)).toBeGreaterThan(heading)
+    expect(content.match(/aria-label="Photos"/g)).toHaveLength(1)
+  })
+
+  it("shows the name and price with only a cover, and with no photo at all", async () => {
+    for (const photos of [[cover], []]) {
+      const { body } = await catalogSite(catalogOn({ ...JACKET, photos })).get(
+        `/jackets/zip-jacket`,
+      )
+      const content = main(body)
+
+      expect(textOf(content)).toContain(`Brown zip jacket US$19.99`)
+      expect(content.match(/<img [^>]*>/g)).toHaveLength(1)
+      expect(content).not.toContain(`aria-label="Photos"`)
+    }
+  })
+
+  it("marks the picked colour and size with a fill and a check, which unpicked ones lack", async () => {
+    const { body } = await catalogSite(catalogOn()).get(
+      `/jackets/zip-jacket?colour=${BROWN}&size=${SMALL}`,
+    )
+    const chips = main(body).match(/<a [^>]*#options"[^>]*>[\s\S]*?<\/a>/g) ?? []
+    const picked = chips.filter((chip) => chip.includes(`aria-current="true"`))
+    const others = chips.filter((chip) => !chip.includes(`aria-current="true"`))
+    const icons = (chip: string) => chip.match(/<svg/g)?.length ?? 0
+
+    expect(picked).toHaveLength(2)
+    expect(others).toHaveLength(2)
+    // The colour chip draws its swatch as an SVG too: a check is one SVG more than that.
+    const [colour, size] = picked
+    expect(colour).toContain(`bg-selected-soft`)
+    expect(icons(colour)).toBe(2)
+    expect(size).toContain(`bg-selected-soft`)
+    expect(icons(size)).toBe(1)
+    const [black, medium] = others
+    expect(black).not.toContain(`bg-selected-soft`)
+    expect(icons(black)).toBe(1)
+    expect(medium).not.toContain(`bg-selected-soft`)
+    expect(icons(medium)).toBe(0)
   })
 
   it("publishes a ProductGroup with the fields Google's product result requires", async () => {

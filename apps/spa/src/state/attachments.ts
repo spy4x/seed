@@ -1,4 +1,4 @@
-import { signal } from "@preact/signals"
+import { computed, signal } from "@preact/signals"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { formatBytes } from "@spy4x/platform/universal/format-number"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -12,7 +12,7 @@ import {
 } from "@domain/attachments"
 import type { KeyedMessage, Message } from "@ui/message.ts"
 import { describeMessage } from "../i18n.ts"
-import { callCommand, callQuery, canCall } from "../modules.ts"
+import { callCommand, callQuery, canCall, currentLayer } from "../modules.ts"
 import { preferencesState } from "./preferences.ts"
 
 /** Where a row stands: the same words as preact-ui's `AttachmentList`. */
@@ -66,6 +66,11 @@ export interface AttachmentDependencies {
   download(input: { groupId: string; id: string }): Promise<{ url: string }>
   /** Whether a call made now reaches the server. */
   canCall(): boolean
+  /**
+   * Whether the note's create still waits in the notes queue: the server does not have the note
+   * yet, so a file signed for it now would be refused.
+   */
+  noteQueued(noteId: string): boolean
   /** The locale sizes are written in: the one the person's dates follow. */
   locale(): string
 }
@@ -153,8 +158,8 @@ const takesPlace = (row: AttachmentRow) => row.status !== `failed`
  * An upload is signed, PUT straight to the store with its progress, then confirmed, which checks
  * the stored bytes and the group's caps on the server. A file chosen on a note not created yet, or
  * while the page has no network, waits; {@link AttachmentsStore.flush} sends what waits once the
- * note exists and the network is back. The browser refuses a type, a size or a full note before
- * anything is sent, with the sentence the server would give.
+ * note exists, its create has left the notes queue and the network is back. The browser refuses a
+ * type, a size or a full note before anything is sent, with the sentence the server would give.
  *
  * It holds one note: an answer for a note the page has left is dropped.
  */
@@ -171,6 +176,8 @@ export function createAttachmentsStore(dependencies: AttachmentDependencies) {
   const plan = signal<PlanRefusal | null>(null)
   /** The last finished upload, for one `role="status"` region: "scan.pdf uploaded". */
   const announcement = signal<Message>(``)
+  /** Some file is not on the server yet: leaving the page now would lose it. */
+  const unsent = computed(() => rows.value.some((row) => row.status !== `ready`))
   const files = new Map<string, File>()
   const aborts = new Map<string, AbortController>()
   /** The signed upload of each row that has one and is not confirmed yet. */
@@ -310,7 +317,10 @@ export function createAttachmentsStore(dependencies: AttachmentDependencies) {
     void flush()
   }
 
-  /** Uploads every waiting file, once the note exists and the page can reach the server. */
+  /**
+   * Uploads every waiting file, once the note exists, its create is no longer queued and the page
+   * can reach the server.
+   */
   async function flush(): Promise<void> {
     if (noteId.value === null || !dependencies.canCall()) return
     const waiting = rows.value.filter((row) => row.status === `waiting`)
@@ -324,6 +334,9 @@ export function createAttachmentsStore(dependencies: AttachmentDependencies) {
     const note = noteId.value
     const read = opened
     if (!file || group === null || note === null) return
+    // The server has no note to attach to before its queued create is sent: the file waits, and
+    // the next flush (the page runs one on every change to the queue) sends it.
+    if (dependencies.noteQueued(note)) return update(id, { status: `waiting`, error: undefined })
     // A retry signs anew: the failed try's upload is let go first.
     release(id)
     const abort = new AbortController()
@@ -465,6 +478,7 @@ export function createAttachmentsStore(dependencies: AttachmentDependencies) {
     refusals,
     plan,
     announcement,
+    unsent,
     open,
     created,
     add,
@@ -524,6 +538,12 @@ export const attachmentsCalls: AttachmentDependencies = {
   remove: (input) => callCommand(`attachment.remove`, input),
   download: (input) => callQuery(`attachment.download`, input),
   canCall,
+  // A conflicted create stays in the queue too: the server refused it, so the note is not there.
+  // An edit merged into a create that may not have arrived (`ownCreate`) sends it again if needed.
+  noteQueued: (noteId) =>
+    currentLayer()?.notes.outbox.entries().some((entry) =>
+      entry.entityId === noteId && (entry.kind === `create` || entry.ownCreate === true)
+    ) ?? false,
   locale: () => preferencesState.format.peek().locale,
 }
 

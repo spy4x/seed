@@ -15,6 +15,7 @@ import {
   PostVideoStatus,
   type PostVideoType,
 } from "@domain/blog"
+import { postVideoSendRows } from "./post-video-sends.ts"
 
 /** The multipart upload in progress for one post and kind. */
 export interface PostVideoUpload {
@@ -165,6 +166,8 @@ export function postVideoRows(sql: postgres.Sql): PostVideoRows {
         RETURNING id, post_id, kind, content_type, size, status, cut_version, approved_at,
           approved_by_name, created_at, updated_at
       `
+      // A new cut needs a new approval: no send queued for an older cut goes out.
+      await postVideoSendRows(sql).withdrawQueued(row.id)
       return toVideo(row)
     },
 

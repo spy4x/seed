@@ -26,7 +26,7 @@ import { expectVersion7Ids } from "./ids.ts"
 /**
  * Rename, delete and restore of a group against a real Postgres built from schema.sql: who may do
  * what, the rule that a person keeps one group, what members see, the 30 days and the purge. Needs
- * "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when they
+ * "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when they
  * are missing.
  */
 

@@ -10,7 +10,7 @@ tldr:
   - Without a socket, the page pulls on start, when the network returns, when the tab is shown, after its own writes and every 30 seconds while visible.
   - "The rule behind it: delete every line of WebSocket code and the app must still end up correct. Tests run the app exactly that way."
 topic: Deep dive
-intro: "Every screen in Seed updates live over a WebSocket, yet the app stays correct with the socket gone. This is the design that makes both true, and the tests that hold it to that."
+intro: "Every screen in Seed updates live over a WebSocket, yet the app stays correct with the socket gone. Correctness lives in one pull over plain HTTP, and tests hold the app to that."
 relatedFeature: realtime
 cover: covers/realtime-websocket-with-http-fallback.webp
 coverAlt: "Two rocky islands joined by a bright bridge, with a small ferry waiting on the water below as a second way across."
@@ -20,17 +20,15 @@ publishAt: 2026-11-02T22:00:00Z
 newsletter: false
 ---
 
-How do you add realtime over WebSocket without your app breaking when the socket does? In Seed,
-the WebSocket makes changes arrive sooner and does nothing else. Every call can also go over
-plain HTTP, and correctness lives in one place: a pull of everything after the last change number
-the page holds. Lose the socket, and the app gets slower to notice changes, not wrong.
+To add realtime over WebSocket without your app breaking when the connection drops, let the socket
+only make changes arrive sooner. In Seed, every call can also go over plain HTTP, and correctness
+lives in one place: a pull of everything after the last change number the page holds. Lose the
+socket, and the app gets slower to notice changes, not wrong.
 
-This post is for developers adding realtime to a SaaS who have been bitten by "it works until the
-connection drops". It walks through the two decisions behind Seed's transport,
+Two decisions behind Seed's transport are written down as
 [ADR 002](https://github.com/spy4x/seed/blob/main/docs/decisions/002-realtime-transport-and-sync.md)
 and
-[ADR 003](https://github.com/spy4x/seed/blob/main/docs/decisions/003-swappable-transport-and-local-data.md),
-in plain words.
+[ADR 003](https://github.com/spy4x/seed/blob/main/docs/decisions/003-swappable-transport-and-local-data.md).
 
 ## What goes wrong with realtime apps?
 

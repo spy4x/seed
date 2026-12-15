@@ -10,7 +10,7 @@ tldr:
   - "Over-engineering means building a feature in a more complicated way than it needs. It does not mean building too many features."
   - "Seed today builds each feature end to end in one copied shape, on one server, and has every product feature v1 only planned."
 topic: Scars
-intro: "Seed had a first version, from 2019 to 2022, and I over-engineered it. This is what that looked like in its roadmap, its commits and its folders, and what Seed does differently now."
+intro: "Seed had a first version, from 2019 to 2022, and I over-engineered it. Its roadmap, its commits and its folders show it, and Seed is built differently now."
 relatedFeature: deploy
 cover: covers/over-engineering-a-saas-boilerplate.webp
 coverAlt: "A tall violet scaffolding tower built around a tiny seedling in a pot, next to a plain pot where a full plant grows on its own."
@@ -21,15 +21,15 @@ newsletter: true
 devto: false
 ---
 
-What did I get wrong in Seed v1? I over-engineered it: I built the scaffolding of a big product
-before the product. Its own roadmap shows it. Of 66 items, 33 were ticked, and the ticked half was
-mostly tooling and backend plumbing: a monorepo, strict lint rules, a pre-commit hook, CQRS base
-classes, deploys to Google Cloud. The other half held almost everything a person would use: groups,
-payments, realtime updates, offline work, file uploads and the admin panel.
+I over-engineered Seed v1, the first version of this SaaS boilerplate: I built the scaffolding of a
+big product before the product. Its own roadmap shows it. Half of its 66 items were ticked, and
+that half was mostly tooling and backend plumbing: a monorepo, strict lint rules, a pre-commit
+hook, CQRS base classes, deploys to Google Cloud. The other half held almost everything a person
+would use: groups, payments, realtime updates, offline work, file uploads and the admin panel. It is
+an easy trap when you build a boilerplate or your first SaaS: you polish the workshop instead of
+building the furniture.
 
-This post is for developers building a SaaS boilerplate, or their own first SaaS, who suspect they
-are polishing the workshop instead of building the furniture. Every number below comes from the
-code: v1 is still in the repository as the tag
+Every number below comes from the code: v1 is still in the repository as the tag
 [`v1-final`](https://github.com/spy4x/seed/tree/v1-final), and the commands are in the
 [pull request](https://github.com/spy4x/seed/pull/823) that
 added this post. No memories were harmed in the making of these numbers; I counted.

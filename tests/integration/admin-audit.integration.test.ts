@@ -25,7 +25,7 @@ import { applyMigrations, migrationNames } from "./migrations.ts"
  * tables as one list, its keyset pages across entries written in the same microsecond, each
  * filter, and that a group entry's details never leave the database.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

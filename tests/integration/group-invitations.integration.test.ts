@@ -17,7 +17,8 @@ import { insertUser, team, withSchema } from "./group-team.ts"
 /**
  * Group invitations against a real Postgres built from schema.sql: what a create stores, who may
  * invite with which role, accepting, and every reason an invitation is refused. Needs "DB_HOST",
- * "DB_USER", "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when they are missing.
+ * "DB_USER", "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when they are
+ * missing.
  */
 
 /** A plan with no member cap that allows every role: billing off. */

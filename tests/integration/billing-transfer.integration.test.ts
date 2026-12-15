@@ -41,7 +41,7 @@ import { team, withSchema } from "./group-team.ts"
  * A transfer of ownership of a subscribed group (#250) against a real Postgres built from
  * schema.sql: the billing handlers and the webhook repository the API uses, the worker's outbox
  * processor, and a provider that only records what it is asked. Needs "DB_HOST", "DB_USER",
- * "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when they are missing.
+ * "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when they are missing.
  */
 
 const DAY = 24 * 60 * 60 * 1000

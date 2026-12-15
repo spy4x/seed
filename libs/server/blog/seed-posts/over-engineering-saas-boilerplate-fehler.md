@@ -11,7 +11,7 @@ tldr:
   - "Over-Engineering heißt, ein Feature komplizierter zu bauen, als es nötig ist. Es heißt nicht, zu viele Features zu bauen."
   - "Seed baut heute jedes Feature von vorn bis hinten nach einer kopierten Form, auf einem Server, und hat jedes Produkt-Feature, das v1 nur geplant hatte."
 topic: Lehrgeld
-intro: "Seed hatte eine erste Version, von 2019 bis 2022, und ich habe sie überkonstruiert. So sah das in ihrer Roadmap, ihren Commits und ihren Ordnern aus, und das macht Seed heute anders."
+intro: "Seed hatte eine erste Version, von 2019 bis 2022, und ich habe sie überkonstruiert. Ihre Roadmap, ihre Commits und ihre Ordner zeigen es, und Seed ist heute anders gebaut."
 relatedFeature: deploy
 coverAlt: "Ein hohes violettes Baugerüst rund um einen winzigen Setzling im Topf, daneben ein schlichter Topf, in dem eine große Pflanze von allein wächst."
 author: Anton Shubin
@@ -21,15 +21,15 @@ newsletter: true
 devto: false
 ---
 
-Was habe ich bei Seed v1 falsch gemacht? Over-Engineering: Ich habe das Gerüst eines großen
-Produkts gebaut, bevor es das Produkt gab. Die eigene Roadmap zeigt es. Von 66 Punkten waren 33
-abgehakt, und diese Hälfte bestand vor allem aus Werkzeugen und Backend-Unterbau: ein Monorepo,
-strenge Lint-Regeln, ein Pre-Commit-Hook, CQRS-Basisklassen, Deployments in die Google Cloud. In
-der anderen Hälfte lag fast alles, was ein Mensch benutzt: Gruppen, Zahlungen, Echtzeit-Updates,
-Offline-Betrieb, Datei-Uploads und der Admin-Bereich.
+Ich habe Seed v1, die erste Version dieses SaaS-Boilerplates, überkonstruiert: Ich habe das Gerüst
+eines großen Produkts gebaut, bevor es das Produkt gab. Die eigene Roadmap zeigt es. Die Hälfte
+ihrer 66 Punkte war abgehakt, und diese Hälfte bestand vor allem aus Werkzeugen und
+Backend-Unterbau: ein Monorepo, strenge Lint-Regeln, ein Pre-Commit-Hook, CQRS-Basisklassen,
+Deployments in die Google Cloud. In der anderen Hälfte lag fast alles, was ein Mensch benutzt:
+Gruppen, Zahlungen, Echtzeit-Updates, Offline-Betrieb, Datei-Uploads und der Admin-Bereich. In diese
+Falle tappt man leicht, wenn man ein Boilerplate oder sein erstes SaaS baut: Man poliert die
+Werkstatt, statt Möbel zu bauen.
 
-Dieser Beitrag ist für Entwicklerinnen und Entwickler, die ein eigenes SaaS-Boilerplate oder ihr
-erstes SaaS bauen und den Verdacht haben, dass sie die Werkstatt polieren, statt Möbel zu bauen.
 Jede Zahl unten stammt aus dem Code: v1 liegt noch immer im Repository, als Tag
 [`v1-final`](https://github.com/spy4x/seed/tree/v1-final), und die Befehle, mit denen ich gezählt
 habe, stehen im [Pull Request](https://github.com/spy4x/seed/pull/823) zu diesem Beitrag. Keine

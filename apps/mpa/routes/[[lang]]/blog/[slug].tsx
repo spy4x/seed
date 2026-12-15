@@ -103,7 +103,7 @@ export const handler = define.handlers({
           {post.topic && <meta property="article:section" content={post.topic} />}
         </Head>
         <PostBody post={post} parts={body.parts} />
-        {ctx.state.newsletter ? <NewsletterBand /> : (
+        {ctx.state.newsletter ? <NewsletterBand ticket={ctx.state.formTicket} /> : (
           <CtaBand
             title={t.t(`Blog.ctaTitle`, { site: SITE_NAME })}
             demoHref={spaLinks(ctx.state).try}
@@ -279,7 +279,7 @@ function PostBody(
                   href={href(`/features/${feature.slug}`)}
                   class="inline-flex min-h-11 items-center rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus sm:min-h-0"
                 >
-                  {t.t(`Blog.relatedFeature`, { name: t.t(feature.name) })}
+                  {t.t(`Blog.relatedFeature`, { site: SITE_NAME, name: t.t(feature.name) })}
                 </a>
               </p>
             )}
@@ -387,7 +387,7 @@ function TranslationLinks(
  * The newsletter as the post's one call to action: in the post's column, under a heading the size
  * of "Read next", so it reads as part of the post and not as a second title.
  */
-function NewsletterBand(): JSX.Element {
+function NewsletterBand({ ticket }: { ticket?: string }): JSX.Element {
   const { t } = useSite()
   return (
     <section
@@ -400,7 +400,7 @@ function NewsletterBand(): JSX.Element {
         </h2>
         <p class="text-muted text-pretty">{t.t(`Blog.newsLead`)}</p>
         <div class="max-w-md">
-          <NewsletterForm id="post" />
+          <NewsletterForm id="post" ticket={ticket} />
         </div>
       </div>
     </section>

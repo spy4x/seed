@@ -8,6 +8,7 @@ import {
   BLOG_POST_JOBS,
   BLOG_PUBLISH_JOB,
   BLOG_SHARE_RESULTS_JOB,
+  BLOG_VIDEO_SEND_JOB,
 } from "@domain/blog"
 import { CATALOG_INDEXNOW_JOB } from "@domain/catalog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
@@ -76,6 +77,7 @@ const QUEUED_KINDS = [
   BLOG_INDEXNOW_JOB,
   CATALOG_INDEXNOW_JOB,
   BLOG_CROSSPOST_JOB,
+  BLOG_VIDEO_SEND_JOB,
   BLOG_SHARE_RESULTS_JOB,
   ...Object.values(BLOG_POST_JOBS),
   IMPORT_READ_JOB,

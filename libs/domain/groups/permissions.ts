@@ -1,4 +1,4 @@
-import { GroupError, GroupRole } from "./+lib.ts"
+import { GroupError, GroupRole } from "./group.ts"
 
 export function canRead(role: GroupRole): boolean {
   return isGroupRole(role)

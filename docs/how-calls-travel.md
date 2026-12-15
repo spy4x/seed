@@ -57,8 +57,8 @@ out from elsewhere gets no more notifications: "sign out other devices", ending 
 password change or first password that signs the others out, turning on two-factor, an address
 change, an administrator's block or sign-out, a reset (every subscription), unlinking a sign-in
 method (the subscriptions of the sessions that method signed in, found before its key is deleted,
-#572), and a sign-in by password, link, provider or passkey that replaces this browser's earlier
-session of another person. Account deletion and a plain sign-out remove none. A step that gives this
+#572), signing out on this browser (#1700), and a sign-in by password, link, provider or passkey
+that replaces this browser's earlier session of another person. Account deletion removes none. A step that gives this
 device a new session of the same person (a password change, an address move, signing in again over
 its own session) moves its subscription to it.
 

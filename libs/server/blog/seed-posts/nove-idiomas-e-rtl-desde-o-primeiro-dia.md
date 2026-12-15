@@ -11,7 +11,7 @@ tldr:
   - O idioma é uma configuração da pessoa, salva no servidor, separada do formato de data, do fuso horário e do relógio.
   - Um décimo idioma é uma entrada numa lista, um arquivo por catálogo e algumas linhas de carregamento.
 topic: Em detalhe
-intro: "O Seed fala nove idiomas desde o primeiro commit, incluindo o árabe da direita para a esquerda. Este post mostra como os catálogos ficam completos e os testes que barram uma tradução faltando antes de ir ao ar."
+intro: "O Seed fala nove idiomas desde o primeiro commit, incluindo o árabe da direita para a esquerda. Os catálogos ficam completos porque os testes barram uma tradução faltando antes de ir ao ar."
 coverAlt: "Um globo violeta cercado de balões de fala vazios, com setas girando ao redor nos dois sentidos."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -19,15 +19,11 @@ publishAt: 2026-11-02T20:00:00Z
 newsletter: false
 ---
 
-Como fazer um SaaS em vários idiomas, com árabe da direita para a esquerda, sem precisar reescrever
-tudo depois? Começando pela primeira tela e deixando os testes tomarem conta. O Seed sai em nove
-idiomas: português do Brasil, inglês, russo, espanhol, alemão, árabe, francês, japonês e chinês
-simplificado. Isso vale para o app, o painel de administração, o site e os e-mails. Em árabe, o
-layout inteiro vira do avesso.
-
-Este texto é para fundadores e desenvolvedores que sabem que “a gente traduz depois” quer dizer “a
-gente nunca traduz”. Vou mostrar onde ficam os textos, o que os testes pegam e quanto o RTL custa
-de verdade.
+Para fazer um SaaS em vários idiomas, com árabe da direita para a esquerda, sem precisar reescrever
+tudo depois, comece pela primeira tela e deixe os testes tomarem conta. “A gente traduz depois”
+quer dizer “a gente nunca traduz”. O Seed sai em nove idiomas: português do Brasil, inglês, russo,
+espanhol, alemão, árabe, francês, japonês e chinês simplificado. Isso vale para o app, o painel de
+administração, o site e os e-mails. Em árabe, o layout inteiro vira do avesso.
 
 ## Por que desde o primeiro dia?
 

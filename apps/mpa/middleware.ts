@@ -1,5 +1,5 @@
 import type { MpaConfig } from "./config.ts"
-import { createApi } from "./api.ts"
+import { type Api, createApi } from "./api.ts"
 import { renderErrorPage } from "./error-page.tsx"
 import { DEFAULT_LANGUAGE, pathLanguage, segmentLanguage } from "./languages.ts"
 import { createNewsletterStatus } from "./newsletter.ts"
@@ -90,7 +90,8 @@ export async function securityHeadersMiddleware(config: MpaConfig) {
  *    newsletter is on, as `newsletter()` says. It is required, so a
  *    caller cannot leave the status out by accident: the website starts through
  *    {@link newsletterPageMiddleware}, whether the notes are on (`config.notes`, missing counts as
- *    on), and where analytics go, if anywhere;
+ *    on), and where analytics go, if anywhere. A browser's `GET` of a page while the newsletter is
+ *    on also gets a fresh form ticket from the API (`State.formTicket`), none when the call fails;
  * 4. answers a form it cannot read with the status `readFormBody` names (413, 408 or 400);
  * 5. answers any other error, the 404 of an unknown address included, with the error page inside
  *    the site's frame (`error-page.tsx`);
@@ -142,6 +143,9 @@ export function pageMiddleware(
       fetch,
     })
     ctx.state.newsletter = newsletter()
+    if (ctx.state.newsletter && isPageView(ctx.req)) {
+      ctx.state.formTicket = await formTicket(ctx.state.api)
+    }
     ctx.state.notes = config.notes !== false
     ctx.state.analytics = config.analytics
     let response: Response
@@ -180,6 +184,18 @@ function remoteAddress(info: ServeInfo): string {
 const READS = [`GET`, `HEAD`]
 
 const NEWSLETTER_PATHS: string[] = Object.values(FORM_ACTIONS)
+
+/** A browser opening a page, the only request whose newsletter forms need a ticket. */
+function isPageView(request: Request): boolean {
+  return request.method === `GET` && (request.headers.get(`accept`) ?? ``).includes(`text/html`)
+}
+
+/** A fresh form ticket from the API, or `undefined` when it gives none: the form then posts none. */
+async function formTicket(api: Api): Promise<string | undefined> {
+  const answer = await api.call(`GET`, `/api/subscribers/ticket`)
+  const ticket = answer.status === 200 && (answer.body as { ticket?: unknown } | null)?.ticket
+  return typeof ticket === `string` ? ticket : undefined
+}
 
 function withPageHeaders(response: Response, pathname: string): Response {
   const headers = new Headers(response.headers)

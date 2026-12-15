@@ -18,6 +18,7 @@ import type { APIContext } from "../_types.ts"
 import { buildAuthData } from "../_testing/fake-auth.ts"
 import { apiError } from "../_testing/api-error.ts"
 import {
+  createImportCancelHandler,
   createImportCheckHandler,
   createImportCommitHandler,
   createImportCreateHandler,
@@ -26,6 +27,7 @@ import {
   createImportOptionsHandler,
   createImportUndoHandler,
   type ImportHandlerDependencies,
+  importReadLimit,
 } from "../features/imports/handlers.ts"
 import { createImportsRoute } from "./imports.ts"
 
@@ -91,12 +93,17 @@ function readImport(): ImportSummary {
 }
 
 /** The route on the real handlers, over an in-memory store that records every write. */
-function app(userId: number | null = STARTER, kind = noteImportKind) {
+function app(
+  userId: number | null = STARTER,
+  kind = noteImportKind,
+  readLimit = importReadLimit(),
+) {
   const writes: string[] = []
   const stored = readImport()
   const dependencies: ImportHandlerDependencies = {
     roleOf: (groupId, user) => Promise.resolve(groupId === GROUP_ID ? ROLES[user] ?? null : null),
     kinds: [kind],
+    readLimit,
     imports: {
       create: (input) => {
         writes.push(`create ${input.fileName} ${input.file.byteLength}`)
@@ -123,6 +130,10 @@ function app(userId: number | null = STARTER, kind = noteImportKind) {
         writes.push(`undo`)
         return Promise.resolve({ ...stored, status: ImportStatus.UNDONE })
       },
+      cancel: (groupId, id) => {
+        writes.push(`cancel ${groupId === GROUP_ID && id === IMPORT_ID}`)
+        return Promise.resolve()
+      },
     },
   }
   const hono = new Hono<APIContext>()
@@ -141,6 +152,7 @@ function app(userId: number | null = STARTER, kind = noteImportKind) {
       commit: createImportCommitHandler(dependencies),
       options: createImportOptionsHandler(dependencies),
       undo: createImportUndoHandler(dependencies),
+      cancel: createImportCancelHandler(dependencies),
     }),
   )
   return { hono, writes }
@@ -315,6 +327,20 @@ describe("checking and saving", () => {
     expect(writes).toEqual([])
   })
 
+  it("answers 429 IMPORT_BUSY with Retry-After while the same import is being checked", async () => {
+    const readLimit = importReadLimit()
+    const release = readLimit.tryEnter(`check:${IMPORT_ID}`)
+    const { hono } = app(STARTER, noteImportKind, readLimit)
+    const response = await hono.request(`${base}/${IMPORT_ID}/check`, {
+      method: `POST`,
+      headers: json,
+      body: JSON.stringify({ mapping: { title: 0, body: 1 } }),
+    })
+    release?.()
+    expect([response.status, response.headers.get(`retry-after`)]).toEqual([429, `1`])
+    expect(await apiError(response)).toMatchObject({ reason: `IMPORT_BUSY` })
+  })
+
   it("refuses a mapping to a column the file lacks before queueing the save", async () => {
     const { hono, writes } = app()
     const response = await hono.request(`${base}/${IMPORT_ID}/commit`, {
@@ -377,6 +403,48 @@ describe("checking and saving", () => {
   })
 })
 
+describe("cancelling an unsaved import", () => {
+  const cancel = (hono: Hono<APIContext>, id = IMPORT_ID, headers: HeadersInit = origin) =>
+    hono.request(`${base}/${id}`, { method: `DELETE`, headers })
+
+  it("deletes it and answers 204 with no body", async () => {
+    const { hono, writes } = app()
+    const response = await cancel(hono)
+    expect(response.status).toBe(204)
+    expect(await response.text()).toBe(``)
+    expect(writes).toEqual([`cancel true`])
+  })
+
+  it("refuses an import id that is not a UUID with 400 before anything runs", async () => {
+    const { hono, writes } = app()
+    const response = await cancel(hono, `not-an-id`)
+    expect([response.status, (await apiError(response)).reason]).toEqual([400, `INVALID_REQUEST`])
+    expect(writes).toEqual([])
+  })
+
+  it("refuses a request from another origin with 403", async () => {
+    const { hono, writes } = app()
+    const response = await cancel(hono, IMPORT_ID, {
+      ...origin,
+      origin: `http://evil.example`,
+      "sec-fetch-site": `cross-site`,
+    })
+    expect([response.status, (await apiError(response)).reason])
+      .toEqual([403, `REQUEST_ORIGIN_INVALID`])
+    expect(writes).toEqual([])
+  })
+
+  it("tells another editor and a stranger it does not exist, deleting nothing", async () => {
+    for (const user of [OTHER_EDITOR, STRANGER]) {
+      const { hono, writes } = app(user)
+      const response = await cancel(hono)
+      expect([user, response.status]).toEqual([user, 404])
+      expect([`GROUP_NOT_FOUND`, `ITEM_NOT_FOUND`]).toContain((await apiError(response)).reason)
+      expect(writes).toEqual([])
+    }
+  })
+})
+
 describe("a check of a kind with a review", () => {
   it("reviews and answers only the first valid rows, numbered as in the file", async () => {
     const rows = [[``], ...Array.from({ length: IMPORT_REVIEW_ROWS_MAX + 1 }, (_, i) => [`T${i}`])]
@@ -389,6 +457,7 @@ describe("a check of a kind with a review", () => {
     const dependencies = {
       roleOf: () => Promise.resolve(GroupRole.EDITOR),
       kinds: [kind],
+      readLimit: importReadLimit(),
       imports: {
         get: () => Promise.resolve(readImport()),
         read: (kind: Parameters<typeof readRows>[0]) => readRows(kind, FILE, READ_CONTEXT),
