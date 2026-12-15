@@ -330,6 +330,13 @@ The nightly `outbox.cleanup` job runs `purgeExpiredApiTokens`, which deletes a r
 `API_TOKEN_PURGE_GRACE_DAYS` (30) days after it expired or was revoked, by the database clock, so a
 row may live up to a day longer. A token that never expires stays until it is revoked.
 
+Every request with a live token, served or refused (403, 404 and 429 too), adds one to its group's
+row in `api_calls_daily` for the UTC day by the database clock (`countApiCall`); a request without
+a live token counts nowhere, and no path, body or token is kept. A failed count is reported and the
+request is answered as usual. The nightly cleanup (`purgeOldApiCallCounts`) deletes the days more
+than `API_CALL_RETENTION_DAYS` (732: the overview's longest range and the period before it) before
+today.
+
 Every token row in `auth_audits` (created 8, used 9, revoked 10, purged 11, refused 12) names the
 token in `identifier`: `<id> group=<group id> access=<read|write>[ reason=<why>] name=<name>`,
 built in SQL by `apiTokenAuditIdentifier`, so a row still says which token after the token's row is
