@@ -2756,3 +2756,14 @@ describe("the group screens in the en-XA pseudo-language", () => {
     )
   })
 })
+
+describe("GroupMoveAllForm with no group to move to", () => {
+  it("moves nothing when submitted", async () => {
+    const move = spy<[string]>()
+    await mount(<GroupMoveAllForm groupName="Team" targets={[]} onMove={move.fn} />)
+
+    await submit("[data-e2e=group-move-all-to]")
+
+    expect(move.calls).toEqual([])
+  })
+})
