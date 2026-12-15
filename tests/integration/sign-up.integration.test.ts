@@ -15,7 +15,7 @@ import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { SignUpOutcome } from "../../apps/api/services/sign-up.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { createOutboxProcessor } from "../../libs/server/jobs/wiring.ts"
-import { SIGN_UP_MAX_GUESSES } from "../../libs/server/auth/sign-up-requests.ts"
+import { SIGN_UP_MAX_GUESSES, signUpLabel } from "../../libs/server/auth/sign-up-requests.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -232,6 +232,8 @@ interface Fixture {
   blind: { on: boolean }
   hasher: PasswordHasher & { hashes: number }
   signIn: SignIn
+  /** Runs the worker once and answers the newest code mail to `email`. */
+  mailTo(email: string): Promise<EmailMessage>
   /** Runs the worker once and answers the code of the newest code mail to `email`. */
   codeFor(email: string): Promise<string>
   count(table: string): Promise<number>
@@ -253,16 +255,20 @@ async function withFixture(body: (fixture: Fixture) => Promise<void>): Promise<v
     const sender = recordingSender()
     const store = createPostgresAuthStore(sql)
     const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+    const mailTo = async (email: string) => {
+      await processor.drainOnce()
+      const mail = sender.sent.findLast((sent) => sent.to === email)
+      if (!mail) throw new Error(`no code mail to ${email}`)
+      return mail
+    }
     await body({
       sql,
       blind,
       hasher,
       signIn,
+      mailTo,
       async codeFor(email) {
-        await processor.drainOnce()
-        const mail = sender.sent.findLast((sent) => sent.to === email)
-        if (!mail) throw new Error(`no code mail to ${email}`)
-        return mail.text!.split("\n\n")[1].trim()
+        return (await mailTo(email)).text!.split("\n\n")[1].trim()
       },
       count: async (table) =>
         (await sql<{ count: number }[]>`SELECT count(*)::int AS count FROM ${sql(table)}`)[0]
@@ -327,6 +333,23 @@ Deno.test("a sign-up request does the same work for a free and a taken address",
     expect(await fixture.count("auth_users")).toBe(1)
     expect(await fixture.count("groups")).toBe(0)
     expect(await fixture.count("auth_audits")).toBe(0)
+  })
+})
+
+Deno.test("the code mail carries the label of its own sign-up, after the code", async () => {
+  await withFixture(async (fixture) => {
+    const person = browser(fixture.signIn)
+    await person.call("POST", "/request", { email: "ann@example.com", password: PASSWORD })
+    const [request] = await fixture.sql<{ id: string }[]>`
+      SELECT id FROM sign_up_requests WHERE email = 'ann@example.com'
+    `
+    const label = await signUpLabel(request.id)
+
+    const mail = await fixture.mailTo("ann@example.com")
+
+    const paragraphs = mail.text!.split("\n\n")
+    expect(paragraphs[1].trim()).toMatch(/^[A-Za-z0-9_-]{8}$/)
+    expect(paragraphs.findIndex((paragraph) => paragraph.includes(label))).toBeGreaterThan(1)
   })
 })
 
@@ -581,6 +604,57 @@ Deno.test("a sign-up code issued before the address's total is spent still verif
     expect(JSON.parse(verified.text).id).toBe(key.userId)
     expect((await owner.call("GET", "/me")).status).toBe(200)
     expect(await fixture.count("auth_users")).toBe(1)
+  })
+})
+
+Deno.test("the owner of a sign-up gets a new code that verifies after four clients spend the address's total (#938)", async () => {
+  await withFixture(async (fixture) => {
+    const app = authApp(fixture.signIn)
+    const owner = browserAt(app, OWNER_IP)
+    await owner.call("POST", "/auth/password/sign-up", {
+      email: "ann@example.com",
+      password: PASSWORD,
+      [HONEYPOT_FIELD_NAME]: "",
+    })
+    const first = await fixture.codeFor("ann@example.com")
+    const { refusal } = await spendAddressTotal(app, "ann@example.com")
+    await fixture.codeFor("ann@example.com")
+    const queuedBefore = await fixture.count("sign_up_code_requests")
+
+    const resent = await owner.call("POST", "/auth/password/sign-up/resend")
+    const queuedAfter = await fixture.count("sign_up_code_requests")
+    const second = await fixture.codeFor("ann@example.com")
+
+    expect(refusal.status).toBe(429)
+    expect(resent.status).toBe(200)
+    expect(queuedAfter).toBe(queuedBefore + 1)
+    expect(second).not.toBe(first)
+    const verified = await owner.call("POST", "/auth/password/sign-up/verify", { code: second })
+    expect(verified.status).toBe(200)
+    expect((await owner.call("GET", "/me")).status).toBe(200)
+  })
+})
+
+Deno.test("another sign-up's code of the same address counts as one wrong guess on the browser's own", async () => {
+  await withFixture(async (fixture) => {
+    const mine = browser(fixture.signIn)
+    const other = browser(fixture.signIn)
+    await mine.call("POST", "/request", { email: "ann@example.com", password: PASSWORD })
+    const myCode = await fixture.codeFor("ann@example.com")
+    await other.call("POST", "/request", { email: "ann@example.com", password: "Other-pass1" })
+    const otherCode = await fixture.codeFor("ann@example.com")
+    const attempts = async () =>
+      (await fixture.sql<{ attempts: number }[]>`
+        SELECT attempts FROM auth_challenges WHERE purpose = 'app.sign-up' ORDER BY subject
+      `).map((row) => row.attempts)
+
+    const guessed = JSON.parse((await mine.call("POST", "/verify", { code: otherCode })).text)
+    const afterGuess = await attempts()
+
+    expect(guessed).toEqual({ outcome: SignUpOutcome.WrongCode })
+    expect(afterGuess).toEqual([1, 0])
+    expect(JSON.parse((await mine.call("POST", "/verify", { code: myCode })).text).outcome)
+      .toBe(SignUpOutcome.Created)
   })
 })
 

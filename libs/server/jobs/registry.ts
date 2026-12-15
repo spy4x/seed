@@ -30,6 +30,7 @@ import {
   type BlogPostJobKind,
 } from "@domain/blog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
+import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { SEAT_SYNC_JOB, seatSyncJob } from "../billing/seat-sync.ts"
 import { blogPublishJob } from "../blog/blog-publish-job.ts"
 import { blogIndexNowJob } from "../blog/blog-indexnow-job.ts"
@@ -60,7 +61,7 @@ import {
   dataExportExpireJob,
   dataExportMailJob,
 } from "./data-export.ts"
-import { billingNoticeMailJob } from "./billing-notice-mail.ts"
+import { billingNoticeMailJob, giftEndingMailJob, giftEndingsJob } from "./billing-notice-mail.ts"
 import { cleanupSteps } from "./cleanup.ts"
 import { EMAIL_CODE_MAIL_JOB, emailCodeMailJob } from "./email-code-mail.ts"
 import { type JobHandler, OUTBOX_CLEANUP_JOB } from "./jobs.ts"
@@ -399,6 +400,20 @@ export const JOBS: readonly JobDefinition[] = [
           billingNoticeMailJob(notice, { sql, ...mail, graceDays, trialRequiresCard }),
       })
     ),
+  // Marks each gift it warns or closes in the same transaction: a rerun does nothing twice.
+  defineJob({
+    kind: GIFT_ENDINGS_JOB,
+    label: `Gift endings`,
+    repeat: { cron: `30 3 * * *` },
+    handler: ({ sql }) => giftEndingsJob({ sql }),
+  }),
+  defineJob({
+    kind: GIFT_ENDING_MAIL_JOB,
+    label: `Gift ending email`,
+    sendsMail: true,
+    about: { group: true },
+    handler: ({ sql, mail, plans }) => giftEndingMailJob({ sql, ...mail, plans }),
+  }),
   defineJob({
     kind: SUBSCRIBER_CONFIRM_MAIL_JOB,
     label: `Newsletter confirmation email`,

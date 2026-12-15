@@ -273,6 +273,73 @@ for (
   })
 }
 
+test("the list's table stays inside its card and shows a scheduled post's whole go-live date, at 1440 and 390 px (#859)", async ({ browser, request }) => {
+  let admin: BrowserContext | null = null
+  try {
+    const signedIn = await operatorPage(browser, request, {
+      viewport: { width: 1440, height: 900 },
+    })
+    admin = signedIn.admin
+    const ops = signedIn.ops
+    // Every column a real list has: an active channel adds Sharing, a long topic fills its
+    // column, and a long title gives a long address under it.
+    const suffix = uuidV7().slice(-6)
+    const title = `How we back up and restore a self-hosted SaaS in minutes ${suffix}`
+    const slug = title.toLowerCase().replaceAll(" ", "-")
+    await ops.goto(`${adminBase}/blog/channels/new`)
+    await ops.locator("[data-e2e=blog-channel-name]").fill(`E2E Mastodon ${suffix}`)
+    await ops.locator("[data-e2e=blog-channel-address]").fill("https://mastodon.example/@e2e")
+    await ops.locator("[data-e2e=blog-channel-save]").click()
+    await expect(ops).toHaveURL(`${adminBase}/blog/channels`)
+
+    await ops.goto(`${adminBase}/blog/new`)
+    await ops.locator("[data-e2e=admin-blog-title-field]").fill(title)
+    await ops.locator("[data-e2e=admin-blog-topic]").fill("Self-hosting and backups")
+    await ops.locator("[data-e2e=admin-blog-description]").fill("A post for later.")
+    await ops.locator("[data-e2e=admin-blog-body]").fill("Coming soon.")
+    await ops.getByRole("button", { name: "Add point" }).click()
+    await ops.getByLabel("Key point 1", { exact: true }).fill("Coming soon")
+    await ops.keyboard.press("ControlOrMeta+s")
+    await expect(ops).toHaveURL(/\/blog\/[0-9a-f-]{36}$/)
+    await ops.locator("[data-e2e=admin-blog-publish]").click()
+    const schedule = ops.getByRole("radio", { name: "Schedule" })
+    await ops.locator("label", { has: schedule }).click()
+    await ops.getByLabel("Date and time").fill("2031-03-04T10:00")
+    await ops.getByRole("button", { name: "Schedule" }).click()
+    await expect(ops.locator("[data-e2e=toasts]")).toContainText("Scheduled for")
+
+    await ops.goto(`${adminBase}/blog`)
+    await ops.locator("[data-e2e=admin-blog-filters] [data-e2e=filter-search]").fill(slug)
+    await ops.keyboard.press("Enter")
+    await expect(ops.locator("[data-e2e=admin-blog-list] tbody tr")).toHaveCount(1)
+
+    for (const width of [1440, 390]) {
+      await ops.setViewportSize({ width, height: 900 })
+      const goesLive = ops.locator("[data-e2e=admin-blog-list] tbody span:visible", {
+        hasText: /^Goes live /,
+      })
+      await expect(goesLive).toHaveCount(1)
+      // Each value is how many pixels stick out: the table past its scrolling frame, the frame
+      // past the card, the date past the frame's visible box, the page past the window.
+      const over = await goesLive.evaluate((date) => {
+        const frame = date.closest("table")!.parentElement!
+        const card = frame.closest("[data-e2e=admin-blog-list]")!
+        const box = (node: Element) => node.getBoundingClientRect()
+        const px = (...overs: number[]) => Math.max(0, Math.round(Math.max(...overs)))
+        return {
+          table: px(frame.scrollWidth - frame.clientWidth),
+          frame: px(box(frame).right - box(card).right, box(card).left - box(frame).left),
+          date: px(box(date).right - box(frame).right, box(frame).left - box(date).left),
+          page: px(document.documentElement.scrollWidth - innerWidth),
+        }
+      })
+      expect(over, `at ${width} px`).toEqual({ table: 0, frame: 0, date: 0, page: 0 })
+    }
+  } finally {
+    await admin?.close()
+  }
+})
+
 test("an operator adds a sharing channel, pastes a live post's link on it, and the list's to-do count drops", async ({ browser, request }) => {
   let admin: BrowserContext | null = null
   try {

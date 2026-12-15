@@ -101,8 +101,9 @@ The session gate and the idempotency middleware need nothing from you: a command
 | `apps/api/features/notes/operations.ts` | Every operation by name: parse the payload, dispatch               |
 | `apps/api/features/notes/list.ts`       | One page of the list, with its cursor. Both transports call it     |
 | `apps/api/features/notes/errors.ts`     | REST error codes and statuses ([API errors](api-errors.md))        |
+| `apps/api/features/notes/routes.ts`     | The `FeatureRoute`: mount path, optional switch and Hono router    |
 | `apps/api/routes/notes.ts`              | The REST routes under `/api/groups/:groupId/notes`                 |
-| `apps/api/services/note-list-cursor.ts` | The cursor codec, keyed from the cookie secret                     |
+| `apps/api/services/note-list-cursor.ts` | The cursor codec for the socket and token API, keyed from the cookie secret |
 
 The notes operations are the commands `note.create`, `note.update`, `note.delete`, `note.restore`
 and `note.move`, and the queries `note.list`, `note.get`, `note.locate` and `note.search`.
@@ -115,7 +116,11 @@ copy them. Every route under `/api` refuses a request whose page names another u
 
 Wire it up:
 
-1. Mount the route in `apps/api/index.ts`, before `/groups`.
+1. Export a `FeatureRoute` from `apps/api/features/<name>/routes.ts` (copy
+   `apps/api/features/tags/routes.ts` for a plain list route, or `apps/api/features/notes/routes.ts`
+   when it builds a cursor from `cursorSecret` or uses a switch) and add it to `FEATURE_ROUTES` in
+   `apps/api/features/feature-routes.ts`. `apps/api/index.ts` mounts that list before `/groups`, so
+   a new aggregate does not edit `apps/api/index.ts`.
 2. Spread the aggregate's operations into `operations` in `apps/api/services/realtimeHub.ts`.
 3. Map its domain error in `toRequestError` (`apps/api/services/realtime.ts`). The client then gets
    `forbidden`, `not_found` or `conflict`, with the domain code and the current version.
@@ -194,7 +199,7 @@ example of a whole field change.
 3. **Repository.** The reads and writes in `libs/server/notes/postgres-note-repository.ts`, and
    the in-memory twin the API tests use, `apps/api/_testing/memory-notes.ts`.
 4. **Handlers.** The command's fields in `apps/api/features/notes/handlers.ts`. The token API
-   (`apps/api/routes/token-api.ts`) only when it should show the field.
+   resource (`apps/api/features/notes/token-resource.ts`) only when it should show the field.
 5. **Export, import and move.** `libs/server/notes/note-portable.ts`,
    `libs/domain/groups/export-import.ts` and the person's data export,
    `libs/server/jobs/data-export-sections.ts`.

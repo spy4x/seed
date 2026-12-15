@@ -206,6 +206,9 @@ export default {
   "AdminAuditEvent.uploadTokenUsed": "Blog video uploaded with a token",
   "AdminAuditEvent.uploadTokenRevoked": "Blog upload token revoked",
   "AdminAuditEvent.uploadTokenRefused": "Blog upload token refused",
+  "AdminAuditEvent.operatorTokenCreated": "Operator token created",
+  "AdminAuditEvent.operatorTokenRevoked": "Operator token revoked",
+  "AdminAuditEvent.operatorTokenRefused": "Operator token refused",
   "AdminAuditEvent.pictureChanged": "Profile picture changed",
   "AdminAuditEvent.pictureRemovedByPerson": "Profile picture removed",
   "AdminAuditEvent.signedInWithLink": "Signed in with an email link",
@@ -217,6 +220,7 @@ export default {
   "AdminAuditEvent.cancellationUndone": "Cancellation undone by an operator",
   "AdminAuditEvent.planGiven": "Paid plan given free by an operator",
   "AdminAuditEvent.giftEnded": "Gift ended by an operator",
+  "AdminAuditEvent.giftExpired": "Gift reached its end date",
   "AdminAuditEvent.catalogItemCreated": "Catalog item added",
   "AdminAuditEvent.catalogItemUpdated": "Catalog item saved",
   "AdminAuditEvent.catalogItemPublished": "Catalog item published",
@@ -375,6 +379,8 @@ export default {
   "AdminBillingCustomer.cancellationUndone": "Cancellation undone",
   "AdminBillingCustomer.planGiven": "Paid plan given free",
   "AdminBillingCustomer.giftEnded": "Gift ended",
+  "AdminBillingCustomer.giftExpired": "Gift expired",
+  "AdminBillingCustomer.onEndDate": "Automatically, on its end date.",
   "AdminBillingCustomer.by": "By {operator}.",
   "AdminBillingCustomer.byRemoved": "By a removed operator.",
   "AdminBillingCustomer.note": "Note: {note}",
@@ -452,6 +458,7 @@ export default {
   "AdminBlog.noMatchHint": "Try another title, or clear the filters.",
   "AdminBlog.clear": "Clear filters",
   "AdminBlog.goesLive": "Goes live {date}",
+  "AdminBlog.unpublished": "Unpublished",
   "AdminBlog.notYet": "Not yet",
   "AdminBlog.colTitle": "Title",
   "AdminBlog.colTopic": "Topic",
@@ -499,12 +506,12 @@ export default {
   "AdminBlogChannels.signInOk": "LinkedIn sign-in valid until {date}.",
   "AdminBlogChannels.signInSoon": {
     "one":
-      "LinkedIn sign-in expires in {count} day, on {date}. Renew it with <cmd>{command}</cmd>.",
+      "LinkedIn sign-in expires in {count} day, on {date}. Renew it with <cmd>{command}</cmd>, then paste the lines it prints into the server's env file and deploy.",
     "other":
-      "LinkedIn sign-in expires in {count} days, on {date}. Renew it with <cmd>{command}</cmd>.",
+      "LinkedIn sign-in expires in {count} days, on {date}. Renew it with <cmd>{command}</cmd>, then paste the lines it prints into the server's env file and deploy.",
   },
   "AdminBlogChannels.signInExpired":
-    "LinkedIn sign-in expired on {date}. Posts wait for you until you run <cmd>{command}</cmd>.",
+    "LinkedIn sign-in expired on {date}. Posts wait for you until you run <cmd>{command}</cmd>, paste the lines it prints into the server's env file and deploy.",
   "AdminBlogChannels.loading": "Loading sharing channels",
   "AdminBlogChannels.listError": "Couldn't load sharing channels. Try again in a moment.",
   "AdminBlogChannels.retry": "Try again",
@@ -630,8 +637,11 @@ export default {
   "AdminBlogSharing.presetLanguage": "Wrong language",
   "AdminBlogSharing.presetLater": "Later",
   "AdminBlogSharing.linkRequired": "Add the link.",
-  "AdminBlogSharing.autoHint": "Posts automatically when the post goes live.",
+  "AdminBlogSharing.autoIdle":
+    "Nothing is queued to post here. Post it now, or post it yourself and mark it posted.",
+  "AdminBlogSharing.postNow": "Post now",
   "AdminBlogSharing.posting": "Posting…",
+  "AdminBlogSharing.postingAgain": "Posting again",
   "AdminBlogSharing.autoFailed":
     "Couldn't post: {reason}. Try again, or post it yourself and mark it posted.",
   "AdminBlogSharing.autoNoKey":
@@ -850,7 +860,7 @@ export default {
   "AdminBlogEditor.topicHint": "Groups posts on the blog page. Pick one or type a new one.",
   "AdminBlogEditor.authorUrl": "Author link",
   "AdminBlogEditor.authorUrlHint":
-    "The author's name on the post links here, such as their About page, so readers and search engines can tell who wrote it. Leave empty for no link.",
+    "Links the author's name on the post, such as their About page. Leave empty for none.",
   "AdminBlogEditor.relatedFeature": "Related feature",
   "AdminBlogEditor.relatedFeatureHint":
     "The website's feature page this post is about, such as realtime for /features/realtime. The post links it under the byline. Leave empty for none.",
@@ -1432,12 +1442,10 @@ export default {
   "AdminFrame.sections": "Admin sections",
   "AdminFrame.shortcuts": "Keyboard shortcuts",
   "AdminFrame.signOut": "Sign out",
-  "AdminFrame.comingSoon": "{title} is coming soon",
   "AdminFrame.noAccess": "No access",
   "AdminFrame.noAccessDescription":
     "This account isn't an operator. Sign out and sign in with an operator account.",
   "AdminFrame.noAccessHint": "An administrator can grant the role with <code>{command}</code>.",
-  "AdminFrame.comingSoonBadge": "Coming soon",
   "AdminFrame.signInTitle": "Operator sign-in",
   "AdminFrame.signInText":
     "For the people who run this product. Sign in with your operator account.",
@@ -1779,7 +1787,7 @@ export default {
   "AdminImports.ready": "Ready",
   "AdminImports.failed": "Failed",
   "AdminImports.needsInput": "Needs input",
-  "AdminImports.inputReason": "Waiting for: {reason}",
+  "AdminImports.inputReason": "Waiting for: <reason>{reason}</reason>",
   "AdminImports.committing": "Saving",
   "AdminImports.committed": "Saved",
   "AdminImports.undone": "Undone",
@@ -2041,6 +2049,9 @@ export default {
   "AdminSystem.developmentBuild": "Development build",
   "AdminSystem.commit": "Commit",
   "AdminSystem.runtime": "Runtime",
+  "AdminSystem.signUp": "Sign-up",
+  "AdminSystem.signUpOpen": "Open to anyone",
+  "AdminSystem.signUpInvite": "By invitation only",
   "AdminUser.notFound": "User not found",
   "AdminUser.thePerson": "The person",
   "AdminUser.doneBlock": "{name} is blocked and signed out everywhere.",

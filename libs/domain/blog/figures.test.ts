@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { type } from "arktype"
-import { blogFigureIds, checkBlogFigure, closestName } from "./figures.ts"
+import { blogFigureExample, blogFigureIds, checkBlogFigure, closestName } from "./figures.ts"
 
 const FIGURES = new Map([
   // A default, so the schema's output differs from what the post wrote.
@@ -86,5 +86,22 @@ describe(`blogFigureIds`, () => {
 
   it(`skips an id a heading already has`, () => {
     expect(blogFigureIds([`Chart`, `Chart`], [`chart`])).toEqual([`chart-2`, `chart-3`])
+  })
+})
+
+describe(`blogFigureExample`, () => {
+  it(`returns the first sorted PascalCase figure tag, skipping helpers and tests`, () => {
+    expect(blogFigureExample([
+      `./islands/post/helper.ts`,
+      `./islands/post/OfflineSyncDemo.tsx`,
+      `./islands/post/CostCalculator.test.tsx`,
+      `./islands/post/CostCalculator.tsx`,
+      `HostingCost.tsx`,
+    ])).toBe(`<CostCalculator />`)
+  })
+
+  it(`returns null when no figure file matches`, () => {
+    expect(blogFigureExample([`README.md`, `helper.tsx`])).toBeNull()
+    expect(blogFigureExample([])).toBeNull()
   })
 })

@@ -128,6 +128,7 @@ describe("InvitationNewView", () => {
       notice: null,
       seatPrice: null,
       period: null,
+      gift: null,
     })
     const hint = appEn["GroupInvitations.viewersOnly"]
 
@@ -157,6 +158,7 @@ describe("InvitationNewView", () => {
         notice: null,
         seatPrice: { seats: 2, amount: 900, currency: "EUR", period: BillingPeriod.Monthly },
         period: BillingPeriod.Monthly,
+        gift: null,
       },
     }
     const box = (html: string) => html.match(/<input[^>]*name="acceptSeatPrice"[^>]*>/)?.[0] ?? ""
@@ -240,6 +242,7 @@ describe("InvitationNewView", () => {
           notice: null,
           seatPrice: { seats: 2, amount: 900, currency: "EUR", period: BillingPeriod.Monthly },
           period: BillingPeriod.Monthly,
+          gift: null,
         },
       }
     }
@@ -386,6 +389,7 @@ describe("InvitationNewView in the browser", () => {
         notice: null,
         seatPrice: null,
         period: null,
+        gift: null,
       },
     }
     await mount()

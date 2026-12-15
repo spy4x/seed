@@ -1,6 +1,7 @@
 /**
  * Queues one issue for a mailing list: `deno task subscribers:send <list> <issue.json | ->`, run in
- * the worker container (`docker exec -i <worker> deno task subscribers:send news - < issue.json`).
+ * the worker container. From the project folder, with the issue on the host:
+ * `deno task compose exec -T worker deno task subscribers:send news - < issue.json`.
  * The issue's shape is `subscriberIssueSchema` (libs/server/jobs/subscriber-issue.ts). The worker's
  * `subscribers.send-issue` job then mails it; running the same issue again mails only the
  * subscribers the earlier runs missed.

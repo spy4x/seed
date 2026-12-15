@@ -10,6 +10,9 @@ in one house style, so the blog list and link previews read as one set. Each pos
 Translations share their original's cover: a post with a `translationOf` slug uses the files of
 the slug it translates and has no cover of its own.
 
+The `hono-saas-starter` cover is a hand-drawn placeholder, made without an image model: replace it
+with `deno task blog:cover`, and do not copy the approach.
+
 ## The house style
 
 `HOUSE_STYLE` in `blog-cover.ts` is the source; the script sends it before every scene.
@@ -27,16 +30,16 @@ the slug it translates and has no cover of its own.
 ## Making a cover for a new post
 
 Read the post, pick one scene that shows its point as a metaphor, and run, from the repository
-root, with your OpenAI key in `OPENAI_API_KEY`:
+root, on a machine where the Antigravity CLI (`agy`) is installed and signed in:
 
 ```sh
 deno task blog:cover <slug> "A sealed glass terrarium with a thriving plant inside, sitting on a table, while a faded cloud floats above it."
 ```
 
-The script asks `COVER_MODEL` (`gpt-image-2`) for a landscape 1536×1024 picture at high
-quality, crops it to 16:9 from the middle with ImageMagick (`magick` must be installed), and
-writes the three files here at WebP quality 80 with all metadata stripped. A picture takes a minute
-or two.
+The script asks `agy` to make a 16:9 picture with its image tool, which answers 1344×756 and
+takes no size, so ImageMagick (`magick` must be installed) enlarges and crops it from the middle.
+It writes the three files here at WebP quality 80 with all metadata stripped. A picture takes a
+minute or two, and needs no API key: the Google AI plan `agy` is signed in to pays for it.
 
 Look at the result before you commit it, beside the other covers
 (`magick montage *-640.webp -tile 3x -geometry 400x225+8+8 sheet.png`). Run it again with a
@@ -54,6 +57,7 @@ What each cover shows, in one sentence; a post's `coverAlt` takes it.
 | `ctrl-k-command-palette-offline`                   | A blank violet keyboard key glows on a desk beside an unplugged cable, and four paper cards rise from it, showing a moon, a sun, a page and a house. |
 | `deploy-saas-to-one-hetzner-server`                | A single server tower on a small grassy island with a young plant growing from its top, and a path leading to it from a seed packet.                 |
 | `free-saas-boilerplate`                            | Seven young plants in starter pots on a wooden shelf behind an open garden gate.                                                                     |
+| `hono-saas-starter`                                | A violet flame alone in a stone bowl on bare ground, beside a glass greenhouse full of violet plants with the same flame at its centre.              |
 | `install-seed-and-run-it-locally`                  | Four stepping stones leading to a small computer with a potted seedling on top, the last stone glowing.                                              |
 | `makerkit-alternatives`                            | A large violet toolbox standing open with trays full of tools, beside a small closed grey toolbox with a padlock.                                    |
 | `multi-tenant-saas-groups-roles-postgres`          | A greenhouse divided into glass rooms, each with its own plants and its own violet door, with a key hanging beside each door.                        |
@@ -72,6 +76,7 @@ What each cover shows, in one sentence; a post's `coverAlt` takes it.
 | `shipfast-alternatives`                            | Seven sailboats of different shapes lined up on calm water, one of them violet.                                                                      |
 | `start-a-product-from-seed-and-keep-its-updates`   | A large violet plant and a young cutting of it in a separate pot, joined by a thin line carrying drops from one to the other.                        |
 | `supastarter-alternatives`                         | A long violet rowing boat with many oars and empty seats, tied to a pier where a grey yacht with a blank price tag is moored.                        |
+| `turn-web-app-into-android-and-ios-apps`           | Two empty wooden frames, a tall one and a narrow one, stand on a ledge in front of a garden bed, with one violet plant seen through the tall frame.  |
 | `welcome-to-the-seed-blog`                         | A violet seedling in a pot beside an open envelope from which leaves drift out like letters.                                                         |
 | `whats-new-in-seed-october-2026`                   | A tree whose new branches end in buds shaped like a key, a coin, a globe, a house and a gear, with leaves falling around it.                         |
 | `why-seed-free-saas-starter-web-standards`         | A violet sprout growing from a violet cube on top of a stepped pile of plain grey cubes.                                                             |

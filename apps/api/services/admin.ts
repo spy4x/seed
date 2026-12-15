@@ -136,8 +136,8 @@ export function createAdmin(
     db: AppDbBase
     pageSize: number
     /**
-     * Spends one of the address's reset links: the budget "Forgot password" spends
-     * (`createAuthRateLimits().resetByAddress`). It throws when its store fails, so no link leaves.
+     * Spends one of the address's reset links: the address's total, which "Forgot password" spends
+     * too (`createAuthRateLimits().resetByAddress`). It throws when its store fails, so no link leaves.
      */
     resetByAddress(email: string): Promise<RateLimitDecision>
     now?: () => Date
@@ -204,6 +204,7 @@ export function createAdmin(
             await tx.sessionStore.signOutUser(targetId, null)
             // Its devices stop getting the account's notifications too.
             await tx.pushTokens.removeAllOf(targetId)
+            await tx.telegram.dropPending(targetId)
             await tx.authAudit.insert(
               auditRow(c, targetId, AuthAuditEventType.USER_BLOCKED, identifier),
             )
@@ -219,6 +220,8 @@ export function createAdmin(
             await tx.sessionStore.signOutUser(targetId, null)
             // Its devices stop getting the account's notifications too.
             await tx.pushTokens.removeAllOf(targetId)
+            // A "Link" press prepared with an ended session must not link Telegram later.
+            await tx.telegram.dropPending(targetId)
             await tx.authAudit.insert(
               auditRow(c, targetId, AuthAuditEventType.SESSIONS_ENDED, identifier),
             )
@@ -271,6 +274,8 @@ export function createAdmin(
             break
           }
           case AdminActionKind.UnlinkTelegram: {
+            // Also with no chat linked: returning Unchanged still commits, so the drop stays.
+            await tx.telegram.dropPending(targetId)
             const telegramUserId = await tx.telegram.unlink(targetId)
             if (telegramUserId === null) return AdminActOutcome.Unchanged
             await tx.authAudit.insert(

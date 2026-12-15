@@ -150,6 +150,7 @@ AdminAuditEvent.fileDownloaded	2d6c4e0bf30ce1e5
 AdminAuditEvent.fileOpened	17e560d64bbc5255
 AdminAuditEvent.fileRemoved	ca2bf6634825ce35
 AdminAuditEvent.giftEnded	4fda81eff77fc287
+AdminAuditEvent.giftExpired	3771ed0bbd5de3b0
 AdminAuditEvent.groupCreated	52dbe4ab97f200b4
 AdminAuditEvent.groupDataMovedIn	ac16b2a876788374
 AdminAuditEvent.groupDataMovedOut	e4c844fa17ea4d88
@@ -180,6 +181,9 @@ AdminAuditEvent.noteDeleted	81f7d1888d5a03be
 AdminAuditEvent.noteRestored	d9ea9371955cef7a
 AdminAuditEvent.notesMovedIn	b443c28b1f04f864
 AdminAuditEvent.notesMovedOut	730dde4c93bf9b70
+AdminAuditEvent.operatorTokenCreated	db76e37c328d3938
+AdminAuditEvent.operatorTokenRefused	f23402f4f5bb86f2
+AdminAuditEvent.operatorTokenRevoked	9a41a0e3650bc4f1
 AdminAuditEvent.ownershipTransferred	6ab930808007e75b
 AdminAuditEvent.passkeyRenamed	9bfc231dbfa35fde
 AdminAuditEvent.paymentRefunded	64968a25ab1bd3b6
@@ -297,6 +301,7 @@ AdminBillingCustomer.doneUndo	97f8ee341ff8e259
 AdminBillingCustomer.doneUndoOn	8735cca05dd567e7
 AdminBillingCustomer.duringTrial	fe80c6268cdfd5a7
 AdminBillingCustomer.giftEnded	09ff9fb5ae67f273
+AdminBillingCustomer.giftExpired	dd5a74b35a467aa9
 AdminBillingCustomer.giveTime	22f859d02a593354
 AdminBillingCustomer.group	34ca0e76608842ff
 AdminBillingCustomer.history	9aa99a0fb494e1a8
@@ -330,6 +335,7 @@ AdminBillingCustomer.noteLabel	b3e2c94b53fb9543
 AdminBillingCustomer.nothingRecorded	000b3ce1f9af47af
 AdminBillingCustomer.now	fe18013d93d22f4f
 AdminBillingCustomer.nowHelp	21e3bf8e0ea2d848
+AdminBillingCustomer.onEndDate	31a7e702b141766e
 AdminBillingCustomer.openStripe	d1f9c67395944322
 AdminBillingCustomer.openStripeLabel	c6d63afaddbad813
 AdminBillingCustomer.ownedBy	9f2f4550d59de6ad
@@ -412,6 +418,7 @@ AdminBlog.showAll	aa7d01a62d3f8f26
 AdminBlog.status	920e413c7d411b61
 AdminBlog.subtitle	0924087be40fb003
 AdminBlog.title	8c6bc099534a0251
+AdminBlog.unpublished	b6e07310433505db
 AdminBlogChannels.actionsFor	aac6defa1846338b
 AdminBlogChannels.add	62f66a6abadc953a
 AdminBlogChannels.addUtm	4d9d9953eeef70b7
@@ -474,9 +481,9 @@ AdminBlogChannels.retry	d8b8392e2c542950
 AdminBlogChannels.save	694a13e94ba42bbb
 AdminBlogChannels.saving	23e39291d6135814
 AdminBlogChannels.show	0df6f1cad36c49da
-AdminBlogChannels.signInExpired	e155def8c5d0fd53
+AdminBlogChannels.signInExpired	1dbe1c27465ec2c7
 AdminBlogChannels.signInOk	0416170a91a9c6da
-AdminBlogChannels.signInSoon	6da8df6a369f9bde
+AdminBlogChannels.signInSoon	d7e3043db0f0da2c
 AdminBlogChannels.source	94d27a9e759f1a8b
 AdminBlogChannels.sourceHint	fcdf7c6c8c6cc439
 AdminBlogChannels.sourcePreview	70f91fb7427bca93
@@ -538,7 +545,7 @@ AdminBlogEditor.addSlug	02839bf12c2dca7f
 AdminBlogEditor.addTitle	399c6d6930d36e0f
 AdminBlogEditor.allPosts	3a2e5c2c34923fd5
 AdminBlogEditor.authorUrl	98e8d7a3950491eb
-AdminBlogEditor.authorUrlHint	6e93b538c88f21eb
+AdminBlogEditor.authorUrlHint	811ef0a51bdb7cca
 AdminBlogEditor.back	69f7dcf78f3c3cd6
 AdminBlogEditor.bodyHint	faf9a03ce812c730
 AdminBlogEditor.bodyHintFigures	3c7e543ffca20a1e
@@ -664,7 +671,7 @@ AdminBlogSharing.addChannel	62f66a6abadc953a
 AdminBlogSharing.allDone	d796859033ee3dfe
 AdminBlogSharing.announcePosted	fc1d9d2853e256c4
 AdminBlogSharing.autoFailed	a9e4ee21295ae0f8
-AdminBlogSharing.autoHint	1afdf7f8cf38d051
+AdminBlogSharing.autoIdle	fcee9d97392dbdf9
 AdminBlogSharing.autoNoKey	ab22da436bdaf1f3
 AdminBlogSharing.back	10726b4108dab289
 AdminBlogSharing.cancel	19766ed6ccb2f4a3
@@ -702,9 +709,11 @@ AdminBlogSharing.numbersFrom	ec14c55293f831d9
 AdminBlogSharing.numbersFromHand	fb85d54a70aab8c9
 AdminBlogSharing.openChannel	c1d7ae27ccaff4a0
 AdminBlogSharing.openCopy	2c6d8d9c7563f4cb
+AdminBlogSharing.postNow	977eb1a3fbc88057
 AdminBlogSharing.postedAutomatically	d3a1b2fa5767b928
 AdminBlogSharing.postedOn	91d951bc1e76ec2c
 AdminBlogSharing.posting	648a2ef491ba918c
+AdminBlogSharing.postingAgain	ac502a82aa976765
 AdminBlogSharing.presetLanguage	b725e03b4197eac5
 AdminBlogSharing.presetLater	73b6e48a1b552d11
 AdminBlogSharing.presetNotFit	97a0686fe66f292b
@@ -1103,8 +1112,6 @@ AdminDataExports.requested	e3d04e0df202f152
 AdminFrame.codeHint	c8880d111c448d83
 AdminFrame.codeText	ea90c87d6651fe98
 AdminFrame.codeTitle	62fd9988e2dff052
-AdminFrame.comingSoon	a4ed4cab31b1d7ec
-AdminFrame.comingSoonBadge	4f7d64017689437e
 AdminFrame.continue	31fbef162594de01
 AdminFrame.demoEmail	969ccbd3cf6300ec
 AdminFrame.demoNote	847dd11f41e46a29
@@ -1278,7 +1285,7 @@ AdminImports.committing	096b73624b092bdc
 AdminImports.count	1f037cbc3b8fffa5
 AdminImports.failed	031a8f0f659df890
 AdminImports.import	2cff9baabf56ca00
-AdminImports.inputReason	47b5ed072de152e2
+AdminImports.inputReason	3a36b498fa94ec81
 AdminImports.leftOut	10644aeb401d10bf
 AdminImports.loadError	ea32861f24e78436
 AdminImports.loading	994115153e17198d
@@ -1665,6 +1672,9 @@ AdminSystem.running	f4ccae29e1bb0c20
 AdminSystem.runtime	1093115897879aa3
 AdminSystem.scheduled	4724f344c1c0e4a1
 AdminSystem.services	604dce445e326d95
+AdminSystem.signUp	3cc08ebe9d5f9c11
+AdminSystem.signUpInvite	68a84dc81d09a800
+AdminSystem.signUpOpen	2fabbac9e3d97d2e
 AdminSystem.size	1af851907331c0ed
 AdminSystem.subtitle	a6b7f58b41d60e86
 AdminSystem.summaryError	823d84519db5a1d0

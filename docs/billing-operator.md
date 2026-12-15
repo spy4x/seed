@@ -53,9 +53,23 @@ plan. The admin API offers it; its page in the admin panel is not built yet.
 - A group with a subscription that is not cancelled gets no gift (409): Stripe may still charge it.
   Cancel the group's subscription first. A group with an active gift gets no second one (409): end
   the first.
-- At its end date the gift stops giving the plan at once; no job runs. The next gift closes it.
+- At its end date the gift stops giving the plan at once: the plan check compares the date with
+  the clock.
+- A daily job, `billing.gift-endings` at 03:30 UTC, does two things. It mails the group's owner
+  once, at their first proven address, when the gift ends within 7 days: the plan, the end date,
+  and that the group then goes back to its own plan. A gift given with less than a week left is
+  warned on the next run, and a gift with no end date never is. The mail is not sent when the gift
+  was ended before it ran, or while the group is in the trash. Then the job closes every gift past
+  its end date and writes one "Gift reached its end date" row on the owner's trail, which the
+  customer page lists as "Gift expired". A new gift given before the job ran closes the old one
+  and writes the same row, so each gift gets exactly one.
 - A gift whose plan leaves the catalog gives nothing, and the group's own subscription decides.
 - No billing notice mail is sent while a gift is active, since the plan does not end.
+- While it lasts, the group's Billing tab tells every member the plan is a gift, and until when,
+  and offers no checkout, period choice or price. An owner whose group has a Stripe customer keeps
+  the rows that open Stripe (card, invoices). Once the gift ends, the tab offers checkout again.
+  A checkout asked for anyway, from a stale page or over the API, is refused with 409
+  `GIFTED_PLAN`, and the owner's trial stays unused.
 - Both actions write the audit log, a retry with the same key acts once, and an operator who owns or
   belongs to the group is refused, as for the actions above.
 

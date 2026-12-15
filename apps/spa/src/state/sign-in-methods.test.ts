@@ -2,6 +2,10 @@ import { expect } from "@std/expect"
 import { afterEach, describe, it } from "@std/testing/bdd"
 import type { SignInMethod } from "@domain/identity"
 import type { PasskeyBrowser } from "@spy4x/platform/browser/passkey"
+import { ENGLISH } from "@ui/i18n-testing.ts"
+import { messageText } from "@ui/message.ts"
+
+const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import {
   createSignInMethodsStore,
   listProviders,
@@ -188,7 +192,7 @@ describe("the sign-in methods store", () => {
 
     expect(store.providerProofUntil.value).toBe(null)
     // The refusal stays shown: the read after it does not clear it.
-    expect(store.error.value).toBe("Sign in with your provider again")
+    expect(english(store.error.value)).toBe("Sign in with your provider again")
     expect(store.pending.value).toBe(false)
   })
 
@@ -202,7 +206,7 @@ describe("the sign-in methods store", () => {
     await store.link("github")
 
     expect(left).toHaveLength(0)
-    expect(store.error.value).toBe("This sign-in method is not available.")
+    expect(english(store.error.value)).toBe("This sign-in method is not available.")
     expect(store.pending.value).toBe(false)
   })
 
@@ -237,7 +241,7 @@ describe("the sign-in methods store", () => {
 
     expect(await store.unlink(8)).toBe("failed")
 
-    expect(store.error.value).toBe("This is your only way to sign in.")
+    expect(english(store.error.value)).toBe("This is your only way to sign in.")
     expect(store.methods.value).toEqual([google])
     expect(http.calls).toEqual(["list", "unlink 8", "list"])
   })
@@ -272,7 +276,7 @@ describe("the sign-in methods store", () => {
 
     expect(store.providerProofUntil.value).toBe(null)
     // The refusal stays shown: the read after it does not clear it.
-    expect(store.error.value).toBe("Sign in with your provider again")
+    expect(english(store.error.value)).toBe("Sign in with your provider again")
     expect(store.pending.value).toBe(false)
   })
 
@@ -428,7 +432,7 @@ describe("adding and renaming passkeys", () => {
     })
     const store = createSignInMethodsStore(refused, () => {}, { browser: fakeDevice("create") })
     await store.addPasskey("wrong")
-    expect(store.error.value).toBe("Invalid password")
+    expect(english(store.error.value)).toBe("Invalid password")
     expect(store.passkeyStatus.value).toBe(null)
 
     const notSaved = fakeHttp([password], {
@@ -483,7 +487,7 @@ describe("adding and renaming passkeys", () => {
     expect(store.error.value).toBe(null)
     answer = { ok: false, error: "That passkey did not work." }
     await store.confirmWithPasskey()
-    expect(store.error.value).toBe("That passkey did not work.")
+    expect(english(store.error.value)).toBe("That passkey did not work.")
     expect(http.calls).toEqual(["list"])
   })
 })

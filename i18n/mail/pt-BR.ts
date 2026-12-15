@@ -47,6 +47,8 @@ export default {
     "other": "Ele vale uma única vez, por {count} minutos.",
   },
   "EmailCodeMail.ignore": "Se não foi você, ignore este e-mail. Nada vai mudar.",
+  "EmailCodeMail.label":
+    "Este código é do cadastro marcado com {label}. Use-o só se a página de cadastro mostrar a mesma marca.",
   "InvitationMail.subject": "Um convite para o grupo “{group}”",
   "InvitationMail.invited":
     "<strong>{who}</strong> convidou você para entrar no grupo “{group}” em {host} como {role}.",
@@ -122,6 +124,11 @@ export default {
   "BillingNoticeMail.planWhat":
     "O plano {plan} do grupo “{group}” foi cancelado e termina em <strong>{date}</strong>. Depois disso, o grupo passa para o plano gratuito.",
   "BillingNoticeMail.planNext": "Mudou de ideia? Renove na página do grupo antes dessa data.",
+  "GiftEndingMail.subject": "Seu plano {plan} de presente termina em {date}",
+  "GiftEndingMail.what":
+    "O plano {plan} do grupo “{group}” é um presente, sem custo, e termina em <strong>{date}</strong>.",
+  "GiftEndingMail.next":
+    "Depois disso, o grupo volta ao próprio plano: o gratuito, a menos que você assine na página do grupo.",
   "SubscriberConfirmMail.subject": "Confirme sua inscrição em {host}",
   "SubscriberConfirmMail.asked": "Alguém inscreveu este e-mail para receber novidades de {host}.",
   "SubscriberConfirmMail.within": "Confirme em até três dias para começar a receber.",

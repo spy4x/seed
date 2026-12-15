@@ -6,6 +6,7 @@ import {
   type AdminSystemSnapshot,
   backupHealth,
   queueHealth,
+  type SignUpMode,
   worstHealth,
 } from "@domain/identity"
 import type { DatabaseFacts, QueueCounts } from "@server/jobs/admin-system.ts"
@@ -38,6 +39,8 @@ export interface AdminSystemRouteDependencies {
   /** `null` while files are off (`FILES=false`): the page shows the store as off and never asks it. */
   fileStoreReachable: (() => Promise<boolean>) | null
   build: { version: string | null; commit: string | null }
+  /** Who may make an account (`SIGN_UP`). */
+  signUp: SignUpMode
   now(): Date
   /** The runtime's name and version; `navigator.userAgent` by default, such as `Deno/2.9.7`. */
   runtime?: string
@@ -154,6 +157,7 @@ export async function readSystemSnapshot(
       runtime: dependencies.runtime ?? navigator.userAgent,
       startedAt: (dependencies.startedAt ?? PROCESS_STARTED_AT).toISOString(),
     },
+    signUp: dependencies.signUp,
   }
 }
 
@@ -176,13 +180,14 @@ export function createAdminSystemRoutes(
 /** The System module: the health of the stack and the job queue. */
 export const systemAdminModule: AdminApiModule = {
   id: `system`,
-  routes: ({ db, limit, now, cacheConnected, fileStoreReachable, build }) =>
+  routes: ({ db, limit, now, cacheConnected, fileStoreReachable, build, signUp }) =>
     createAdminSystemRoutes({
       limit,
       now,
       cacheConnected,
       fileStoreReachable,
       build,
+      signUp,
       // Read at call time: the routes are built before any request, and with no database in tests.
       system: {
         databaseConnected: () => db.isConnected(),

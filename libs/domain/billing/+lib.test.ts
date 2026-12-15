@@ -197,6 +197,7 @@ describe("billing domain", () => {
         hasCustomer: false,
         seatPrice: null,
         period: null,
+        gift: null,
       })
   })
 
@@ -683,5 +684,72 @@ describe("a gift of a paid plan", () => {
     expect(read(true).planId).toBe(PRO_PLAN_ID)
     expect(read(true).subscribed).toBe(false)
     expect(read(false).planId).toBe(FREE_PLAN_ID)
+  })
+
+  describe("on the billing read", () => {
+    /** The billing read of a group with no subscription and `given`, as `role` reads it. */
+    const view = (
+      given: StoredGift | null,
+      now = at(-1),
+      { enabled = true, role = GroupRole.OWNER, plans = TEST_PLANS as readonly Plan[] } = {},
+    ) =>
+      toGroupBillingOf(null, role, enabled, false, now, DEFAULT_GRACE_DAYS, 1, false, plans, given)
+
+    it("names no gift for a group that has none", () => {
+      expect(view(null).gift).toBeNull()
+    })
+
+    it("names the gift's plan and no end date for a gift with no end", () => {
+      expect(view(gift({ endsAt: null }), at(365 * DAY)).gift)
+        .toEqual({ planId: PRO_PLAN_ID, endsAt: null })
+    })
+
+    it("names the gift's plan and its end date before the end", () => {
+      expect(view(gift(), at(-1)).gift).toEqual({ planId: PRO_PLAN_ID, endsAt: ENDS_AT })
+    })
+
+    it("names no gift from its end date on, and gives the free plan back", () => {
+      expect(view(gift(), at(0))).toMatchObject({ gift: null, planId: FREE_PLAN_ID })
+    })
+
+    it("names no gift once an operator ended it", () => {
+      expect(view(gift({ endedAt: NOW }), at(-DAY)).gift).toBeNull()
+    })
+
+    it("names no gift while billing is off", () => {
+      expect(view(gift(), at(-1), { enabled: false }).gift).toBeNull()
+    })
+
+    it("names no gift whose plan left the catalog", () => {
+      expect(view(gift({ planId: "retired" }), at(-1)).gift).toBeNull()
+    })
+
+    it("shows a member who is not the owner the gift, with no way to manage billing", () => {
+      expect(view(gift(), at(-1), { role: GroupRole.VIEWER })).toMatchObject({
+        gift: { planId: PRO_PLAN_ID, endsAt: ENDS_AT },
+        canManage: false,
+      })
+    })
+
+    it("reads the gift back from the API's JSON, with or without an end date", () => {
+      for (const given of [null, gift(), gift({ endsAt: null })]) {
+        const sent = view(given)
+        expect(readGroupBilling(JSON.parse(JSON.stringify(sent)))).toEqual(sent)
+      }
+    })
+
+    it("reads no billing whose gift is missing or of the wrong kind", () => {
+      const json = JSON.parse(JSON.stringify(view(gift())))
+      const broken = [
+        { ...json, gift: undefined },
+        { ...json, gift: { ...json.gift, endsAt: "not a date" } },
+        { ...json, gift: { ...json.gift, endsAt: undefined } },
+        { ...json, gift: { ...json.gift, planId: 5 } },
+        { ...json, gift: PRO_PLAN_ID },
+      ]
+      for (const value of broken) {
+        expect({ value, read: readGroupBilling(value) }).toEqual({ value, read: null })
+      }
+    })
   })
 })

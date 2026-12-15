@@ -6,7 +6,7 @@ import { useFormat } from "@spy4x/preact-ui/format"
 import { canMutateNotes, canViewActivity } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { ImportStatus } from "@domain/imports"
-import { homePath, NOTE_PATHS, profilePath, SCREEN_PATHS, TAG_PATHS } from "@ui/progressive.tsx"
+import { NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/progressive.tsx"
 import { AppFrame, type ConnectionStatus, PublicFrame as PublicFrameScreen } from "@ui/frame.tsx"
 import { EmailBanner, showsEmailBanner } from "@ui/email-screen.tsx"
 import {
@@ -41,7 +41,6 @@ import {
   currentLayer,
   filesOn,
   notesOn,
-  reviewConflicts,
   type UnsentWait,
   watchUnsentChanges,
 } from "../modules.ts"
@@ -49,6 +48,7 @@ import { signOutRedirect } from "./sign-in-gate.ts"
 import { languageChoice } from "./language-choice.ts"
 import { shellUser } from "./shell-user.ts"
 import { UnsentSignOut } from "./UnsentSignOut.tsx"
+import { reviewChanges } from "./review-changes.ts"
 import { createSignOutCheck } from "./sign-out-check.ts"
 import { GUEST_PATHS, GuestBanner, GuestSignOutDialog } from "@ui/guest-screens.tsx"
 import {
@@ -178,13 +178,7 @@ function useSignOut(guest: boolean): { onSignOut: () => void; dialog: ComponentC
           onCancel={close}
           onReview={(groupId) => {
             close()
-            // The notes page of that group shows the conflicts with their choices; focus lands on
-            // them. With the notes off only tags are queued, and the tags page shows them.
-            if (groupId) {
-              reviewConflicts(groupId)
-              void selectionStore.select(groupId)
-            }
-            navigate(notesOn() ? homePath() : TAG_PATHS.list)
+            reviewChanges(groupId, navigate)
           }}
         />
       )

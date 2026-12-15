@@ -18,8 +18,8 @@ describe(`npmFileIds`, () => {
   })
 
   it(`keeps a JSR module's Deno id`, async () => {
-    const id = `\0deno::TypeScript::jsr:@spy4x/preact-ui@17.0.0/button::https://jsr.io/@spy4x/` +
-      `preact-ui/17.0.0/button.tsx#deno`
+    const id = `\0deno::TypeScript::jsr:@spy4x/preact-ui@18.1.3/button::https://jsr.io/@spy4x/` +
+      `preact-ui/18.1.3/button.tsx#deno`
     expect(await resolveTo(id)).toEqual({ id, external: false })
   })
 

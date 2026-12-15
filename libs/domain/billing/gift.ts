@@ -8,13 +8,16 @@ import { FREE_PLAN_ID, type Plan, PLANS } from "./+lib.ts"
 /**
  * A gift of a paid plan: an operator gives a group the plan free, stored in this app with no
  * provider and no card. The shapes the operator API reads and answers, and its rules. Which plan a
- * gift gives, and until when, is `effectivePlanId`'s rule in `+lib.ts`.
+ * gift gives, and until when, is `effectivePlanId`'s rule in `subscription.ts`.
  *
  * @module
  */
 
 /** The longest gift an operator may give with an end date: ten years. A gift may also have none. */
 export const BILLING_GIFT_MAX_YEARS = 10
+
+/** Days before a gift's end date that the group's owner is told it ends. */
+export const GIFT_NOTICE_DAYS = 7
 
 /** A group's gift as the operator area shows it. */
 export interface AdminBillingGift {

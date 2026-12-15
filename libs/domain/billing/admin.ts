@@ -53,6 +53,12 @@ export const BILLING_AUDIT_EVENTS = {
   planGiven: 41,
   /** An operator ended a group's gift before its end date. */
   giftEnded: 42,
+  /**
+   * A gift reached its end date. Nobody acted, so the row is on the group owner's trail, written
+   * by the daily `billing.gift-endings` job or by the next gift, whichever closes it first.
+   * Migration `2026_12_23_0001_billing_gift_endings.sql` lets the table take it.
+   */
+  giftExpired: 43,
 } as const
 
 export type BillingAuditEvent = typeof BILLING_AUDIT_EVENTS[keyof typeof BILLING_AUDIT_EVENTS]
@@ -216,12 +222,15 @@ export type AdminBillingFiguresResponse =
   | { enabled: false }
   | { enabled: true; figures: AdminBillingFigures }
 
-/** One operator action on a customer's page, from the audit log. */
+/** One operator action, or a gift's end date passing, on a customer's page, from the audit log. */
 export interface AdminBillingHistoryEntry {
   id: number
   event: BillingAuditEvent
   at: string
-  /** The operator's name, or their address before they set one; `null` once their account is gone. */
+  /**
+   * The operator's name, or their address before they set one; `null` once their account is gone,
+   * and for an expired gift, which no operator ended.
+   */
   operator: string | null
   /** The refunded amount, for a refund. */
   amount: (Money & { decimals: number }) | null

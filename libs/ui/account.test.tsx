@@ -32,6 +32,7 @@ import {
   GROUP_PATHS,
   NOTE_PATHS,
   OVERVIEW_PATHS,
+  PROFILE_SECTIONS,
   profilePath,
   SCREEN_PATHS,
   TAG_PATHS,
@@ -440,6 +441,41 @@ describe("AppFrame", () => {
     expect(marked("true")).toEqual(["/notes"])
     await rerender(at("/groups/abc/pricing"))
     expect(marked("true")).toEqual(["/groups"])
+  })
+
+  it("marks Notes as the section of the tags pages while the notes are on, and nothing when off", async () => {
+    const at = (path: string, notes = true) => (
+      <AppFrame user={ada} onSignOut={() => {}} currentPath={path} notes={notes} unreadCount={0}>
+        page
+      </AppFrame>
+    )
+    const marked = (value: string) =>
+      [...document.querySelectorAll(`[data-e2e=rail-shell-rail] [aria-current="${value}"]`)]
+        .map((link) => link.getAttribute("href"))
+    const current = "[aria-current]:not([aria-current=false])"
+
+    await mount(at(TAG_PATHS.list))
+    expect(marked("true")).toEqual(["/notes"])
+    expect(marked("page")).toEqual([])
+    for (const path of [TAG_PATHS.new, TAG_PATHS.tag("abc")]) {
+      await rerender(at(path))
+      expect(marked("true")).toEqual(["/notes"])
+    }
+    await rerender(at("/tagsx"))
+    expect(document.querySelectorAll(current)).toHaveLength(0)
+    await rerender(at(TAG_PATHS.list, false))
+    expect(document.querySelectorAll(current)).toHaveLength(0)
+    await rerender(at(NOTE_PATHS.list))
+    expect(marked("page")).toEqual(["/notes"])
+    await rerender(at(SCREEN_PATHS.profile))
+    expect(document.querySelectorAll(current)).toHaveLength(0)
+
+    // The bell keeps its own state: the page on its own page, nothing on a tags page.
+    const bell = () => find(`[data-e2e=rail-shell-bottom] a[href="/notifications"]`)
+    await rerender(at(SCREEN_PATHS.notifications))
+    expect(bell()?.getAttribute("aria-current")).toBe("page")
+    await rerender(at(TAG_PATHS.list))
+    expect(bell()?.getAttribute("aria-current") ?? "false").toBe("false")
   })
 
   it("says the connection in one live region always, and shows it only while it is down", async () => {
@@ -1012,17 +1048,11 @@ describe("ProfileScreen", () => {
     expect(find("[data-e2e=settings-heading]").textContent).toBe("Sign-in and security")
   })
 
-  it("lists no API tokens section with the notes off, and every other section", async () => {
-    const hrefs = () =>
-      [...document.querySelectorAll<HTMLAnchorElement>("[data-e2e=settings-nav] a")]
-        .map((link) => link.getAttribute("href"))
-    await mount(<ProfileScreen {...profileDefaults} section={null} notes />)
-    const on = hrefs()
-
-    await rerender(<ProfileScreen {...profileDefaults} section={null} notes={false} />)
-
-    expect(on).toContain("/profile/api-tokens")
-    expect(hrefs()).toEqual(on.filter((href) => href !== "/profile/api-tokens"))
+  it("lists every section, API tokens included", async () => {
+    await mount(<ProfileScreen {...profileDefaults} section={null} />)
+    const hrefs = [...document.querySelectorAll<HTMLAnchorElement>("[data-e2e=settings-nav] a")]
+      .map((link) => link.getAttribute("href"))
+    expect(hrefs).toEqual(PROFILE_SECTIONS.map((section) => profilePath(section)))
   })
 
   it("shows only the open section, and on the list's own address Account, headed, where a phone hides it", async () => {

@@ -177,8 +177,6 @@ export default {
   "HomeHero.demoTitle": "一分钟了解 Seed：从 git clone 到管理后台",
   "HomeHero.demoCaption": "1 分钟演示，带字幕和音乐：克隆、运行、写一条笔记、打开管理后台。",
   "HomeHero.aiPrompt": "用 https://github.com/spy4x/seed 创建我的新产品“Acme”，并在本地运行",
-  "HomeFeatures.billingAlt":
-    "演示应用中一个示例群组的套餐，按演示用的示例价格显示：Pro 套餐及其续订日期，每月 €36.00，共 4 位成员，每人 €9.00，含所有者。",
   "HomeFeatures.eyebrow": "你能得到什么",
   "HomeFeatures.title": "已经能用的功能",
   "HomeFeatures.lead":
@@ -199,8 +197,6 @@ export default {
     "改动会立即出现在每个打开的页面上。应用可以安装到手机或电脑上，没有网络也能打开，等网络恢复后再把你的改动发送出去。",
   "HomeFeatures.groupsTitle": "带角色的群组",
   "HomeFeatures.groupsLink": "群组的工作原理",
-  "HomeFeatures.groupsAlt":
-    "一个群组的成员列表，每位成员都标有角色，有一个邀请按钮，其中一位成员的菜单已打开：设为查看者、设为管理员、移出群组。",
   "HomeFeatures.groupsText":
     "每个账号一开始就有一个群组。你可以邀请他人，给每个人分配从查看者到所有者的角色，已删除的群组 30 天内还能恢复。",
   "HomeFeatures.adminTitle": "管理后台",
@@ -436,7 +432,7 @@ export default {
   "FeatureBilling.fact3": "付款失败后有宽限期，默认 7 天",
   "FeatureBilling.fact4": "套餐限制在服务器端检查，而不只是在应用里",
   "FeatureBilling.notYet1": "Stripe 以外的支付服务商",
-  "FeatureBilling.code": "阅读 docs/billing.md",
+  "FeatureBilling.code": "阅读计费指南",
   "FeaturePrivacy.nav": "隐私",
   "FeaturePrivacy.title": "用户可以随时离开的账号",
   "FeaturePrivacy.lead":
@@ -497,7 +493,7 @@ export default {
   "FeatureOffline.fact1": "每个列表在 IndexedDB 中都有一份副本，写入队列带有幂等键",
   "FeatureOffline.fact2": "每个冲突都可以选择“保留我的版本”或“使用服务器版本”",
   "FeatureOffline.fact3": "改一项设置即可关闭，或者彻底移除：删除一个文件夹，再按书面清单操作",
-  "FeatureOffline.code": "阅读 docs/offline.md",
+  "FeatureOffline.code": "阅读离线指南",
   "FeatureShortcuts.nav": "键盘快捷键",
   "FeatureShortcuts.title": "应用和管理后台都支持键盘快捷键",
   "FeatureShortcuts.lead":
@@ -877,6 +873,20 @@ export default {
   "Compare.faqTitle": "关于这份对比",
   "Compare.ctaTitle": "一分钟看看 Seed 能做什么",
   "Compare.ctaLead": "演示就是你第一天就能拿到的应用。你可以亲自对照表格检验一下。",
+  "ComparePage.vs": "Seed 对比 {product}",
+  "ComparePage.title": "Seed 对比 {product}：哪个 SaaS 起步模板适合你",
+  "ComparePage.description":
+    "Seed 与 {product} 并排对比：价格、许可证、托管、登录、2FA、群组、计费和管理后台。标明核对日期，每个来源都附有链接。",
+  "ComparePage.lead":
+    "Seed 是一个免费、采用 MIT 许可证的 SaaS 起步模板，面向多人协作使用的产品；这里逐行把它与 {product} 对比，每条说法都附有来源。",
+  "ComparePage.caption": "Seed 与 {product} 的功能，核对于 {date}",
+  "ComparePage.factsTitle": "什么时候 {product} 更合适",
+  "ComparePage.factsLead":
+    "如果它更适合你，就用它。下面是它的价格、许可证、技术栈和托管方式，并附上出处页面。",
+  "ComparePage.all": "所有起步模板的对比",
+  "ComparePage.missingTitle": "这里没有对比",
+  "ComparePage.missingDescription":
+    "这个地址没有把 Seed 与任何产品对比。对比页列出了与 Seed 对比的所有起步模板。",
   "Blog.title": "博客",
   "Blog.intro": "我们在做什么，以及一路上学到了什么。",
   "Blog.rssLabel": "订阅博客的 RSS",

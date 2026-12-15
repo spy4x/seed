@@ -13,6 +13,7 @@ tldr:
 topic: Em detalhe
 intro: "Cobrar por usuário parece um número só: membros vezes preço. O difícil é manter esse número certo enquanto as pessoas entram, o Stripe cai e os webhooks chegam duas vezes ou fora de ordem. Veja como o Seed faz isso, com o código real."
 coverAlt: "Uma fileira de poltronas de teatro roxas, cada uma com uma planta em vaso, enquanto uma muda nova desce presa a um fio para mais uma poltrona."
+relatedFeature: billing
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
 publishAt: 2026-11-05T09:00:00Z

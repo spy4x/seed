@@ -196,8 +196,6 @@ export default {
     "Demo de 1 minuto com legendas e música: clonar, rodar, escrever uma nota, abrir o painel de administração.",
   "HomeHero.aiPrompt":
     "Crie meu novo produto “Acme” a partir de https://github.com/spy4x/seed e rode localmente",
-  "HomeFeatures.billingAlt":
-    "O plano de um grupo de exemplo no app de demo, com os preços de exemplo da demo: plano Pro com data de renovação, € 36,00 por mês, para 4 membros a € 9,00 cada, incluindo o dono.",
   "HomeFeatures.eyebrow": "O que vem pronto",
   "HomeFeatures.title": "O que já funciona",
   "HomeFeatures.lead":
@@ -218,8 +216,6 @@ export default {
     "Uma alteração aparece na hora em todas as telas abertas. O app pode ser instalado no celular ou no computador, abre sem internet e envia suas alterações quando a conexão volta.",
   "HomeFeatures.groupsTitle": "Grupos com funções",
   "HomeFeatures.groupsLink": "Como funcionam os grupos",
-  "HomeFeatures.groupsAlt":
-    "Os membros de um grupo, cada um com sua função, um botão para convidar pessoas e o menu de um membro aberto: “Tornar leitor”, “Tornar administrador”, “Remover do grupo”.",
   "HomeFeatures.groupsText":
     "Toda conta começa com um grupo. Convide pessoas, dê a cada uma uma função, de leitor a dono, e restaure um grupo excluído em até 30 dias.",
   "HomeFeatures.adminTitle": "Painel de administração",
@@ -481,7 +477,7 @@ export default {
   "FeatureBilling.fact3": "Um prazo de tolerância após um pagamento recusado, 7 dias por padrão",
   "FeatureBilling.fact4": "Limites do plano verificados no servidor, não só no app",
   "FeatureBilling.notYet1": "Outros provedores de pagamento além do Stripe",
-  "FeatureBilling.code": "Ler docs/billing.md",
+  "FeatureBilling.code": "Ler o guia de cobrança",
   "FeaturePrivacy.nav": "Privacidade",
   "FeaturePrivacy.title": "Contas que as pessoas podem deixar",
   "FeaturePrivacy.lead":
@@ -555,7 +551,7 @@ export default {
   "FeatureOffline.fact2": "“Manter a minha versão” ou “Usar a do servidor” em cada conflito",
   "FeatureOffline.fact3":
     "Desligue com uma configuração, ou remova: apague uma pasta e siga um checklist escrito",
-  "FeatureOffline.code": "Ler docs/offline.md",
+  "FeatureOffline.code": "Ler o guia offline",
   "FeatureShortcuts.nav": "Atalhos de teclado",
   "FeatureShortcuts.title": "Atalhos de teclado no app e no painel de administração",
   "FeatureShortcuts.lead":
@@ -981,6 +977,20 @@ export default {
   "Compare.ctaTitle": "Veja o que o Seed faz em um minuto",
   "Compare.ctaLead":
     "A demo é o app que você recebe no primeiro dia. Confira a tabela com ela você mesmo.",
+  "ComparePage.vs": "Seed vs {product}",
+  "ComparePage.title": "Seed vs {product}: qual starter de SaaS combina com você",
+  "ComparePage.description":
+    "Seed e {product} lado a lado: preço, licença, hospedagem, login, 2FA, grupos, cobrança e admin. Com data e cada fonte linkada.",
+  "ComparePage.lead":
+    "O Seed é um starter de SaaS gratuito, com licença MIT, para produtos usados por grupos de pessoas; aqui ele aparece linha por linha ao lado do {product}, com uma fonte para cada afirmação.",
+  "ComparePage.caption": "Recursos do Seed e do {product}, verificados em {date}",
+  "ComparePage.factsTitle": "Quando o {product} combina mais",
+  "ComparePage.factsLead":
+    "Se ele combina mais com você, use-o. Preço, licença, stack e hospedagem, com as páginas de onde vêm.",
+  "ComparePage.all": "Todos os starters comparados",
+  "ComparePage.missingTitle": "Não há comparação aqui",
+  "ComparePage.missingDescription":
+    "Este endereço não compara o Seed com nada. A página de comparação lista todos os starters ao lado dos quais ele aparece.",
   "Blog.title": "Blog",
   "Blog.intro": "O que estamos construindo e o que aprendemos no caminho.",
   "Blog.rssLabel": "Assinar o feed RSS do blog",

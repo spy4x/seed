@@ -178,7 +178,7 @@ export function translatorFor(language: Language): Translator<string> {
 }
 
 /** What a builder writes with: the reader's words and the reader's date formats. */
-interface Writer {
+export interface Writer {
   t: Translator<string>
   format: Formatters
   /** A moment with its time of day, in the reader's zone; in UTC, said so, when it is unknown. */
@@ -187,7 +187,8 @@ interface Writer {
   day(at: Date): string
 }
 
-function writerFor(reader: MailReader): Writer {
+/** The words and formats of `reader`, for a mail built in a module of its own. */
+export function writerFor(reader: MailReader): Writer {
   const t = translatorFor(reader.language)
   // `device` keeps the host's own locale and zone out of the mail: the reader's or UTC, never ours.
   const format = createFormatters(
@@ -212,18 +213,24 @@ export function oneLine(value: string): string {
   return value.replace(/[\p{Cc}\u2028\u2029]+/gu, ` `).trim()
 }
 
-/** The four bidirectional isolate marks, LRI, RLI, FSI and PDI. */
-const ISOLATE_MARKS = /[\u2066-\u2069]/g
+/** The left-to-right mark, U+200E: invisible, it gives a run of neutral characters a direction. */
+export const LRM = String.fromCodePoint(0x200e)
+
+/**
+ * Bidirectional formatting controls: embeddings and overrides (LRE, RLE, PDF, LRO, RLO) and
+ * isolates (LRI, RLI, FSI, PDI). Stripped so an override cannot flip the rest of a subject and a
+ * value cannot close its isolation early.
+ */
+const BIDI_CONTROLS = /[\u202a-\u202e\u2066-\u2069]/g
 
 /**
  * A value a person typed (a name, a group), on one line and isolated between FSI and PDI, so its
  * own direction cannot reorder the sentence around it: "Team (EU)!" inside Arabic keeps its
  * bracket and "!" where they were typed. The text part keeps the marks; the HTML part draws them
- * as `<bdi>`; the subject drops them. Isolate marks inside the value are removed, so it cannot
- * close its isolation early.
+ * as `<bdi>`; the subject drops them. Bidirectional controls inside the value are removed.
  */
 export function isolate(value: string): string {
-  return `\u2068${oneLine(value).replace(ISOLATE_MARKS, ``)}\u2069`
+  return `\u2068${oneLine(value).replace(BIDI_CONTROLS, ``)}\u2069`
 }
 
 /** An isolated value in escaped HTML, drawn as `<bdi>`. A stray mark stays an invisible mark. */
@@ -232,12 +239,16 @@ function isolatesAsBdi(html: string): string {
 }
 
 /**
- * A full stop the sentence puts right after a value that already ends in one, such as the Russian
- * long date's «г.», is dropped, so the reader sees one stop. A closing tag or an isolation's end
- * between the two is kept; an ellipsis is left alone.
+ * A full stop the sentence puts right after a generated value that already ends in one, such as
+ * the Russian long date's «г.», is dropped, so the reader sees one stop. A closing `<strong>` tag
+ * between the two is kept; isolated user values (`\u2068…\u2069`, `<bdi>…</bdi>`) and ellipses are
+ * left alone, so a name's own periods (such as `"Inc.."`) are never altered.
  */
 function oneStop(text: string): string {
-  return text.replace(/(?<=\p{L}\.)((?:<\/\w+>|\u2069)*)\.(?!\.)/gu, `$1`)
+  return text.replace(
+    /\u2068[^\u2068\u2069]*\u2069|<bdi>[^<]*<\/bdi>|(?<=\p{L}\.)((?:<\/strong>)*)\.(?!\.)/gu,
+    (match, closing?: string) => (closing === undefined ? match : closing),
+  )
 }
 
 /** One block of a mail's body, drawn the same way in the text part and the HTML part. */
@@ -331,7 +342,7 @@ export function compose(
   })
   return {
     to,
-    subject: oneStop(oneLine(subject).replace(ISOLATE_MARKS, ``)),
+    subject: oneStop(oneLine(subject)).replace(BIDI_CONTROLS, ``),
     text: `${text.join(`\n\n`)}\n`,
     html: mailHtml(brand, html.join(`\n`), t),
   }
@@ -426,13 +437,19 @@ export function signInCodeMail(
 /**
  * The mail that carries a code proving the address it is sent to. The code is what the person
  * types; the mail holds no link, so nothing in it signs anybody in.
+ *
+ * A sign-up's mail also names the sign-up's `label`, after the code: strangers can sign up the
+ * same address, and the label tells its owner which mail answers their own page. The code stays
+ * the second paragraph and the subject stays the same.
  */
 export function emailCodeMail(
   brand: MailBrand,
-  { to, code, validMinutes, reader }: {
+  { to, code, validMinutes, label, reader }: {
     to: string
     code: string
     validMinutes: number
+    /** The waiting sign-up's label, as its page shows it; left out for any other code. */
+    label?: string
     reader: MailReader
   },
 ): EmailMessage {
@@ -441,6 +458,9 @@ export function emailCodeMail(
     { key: `EmailCodeMail.asked`, values: { host: hostOf(brand) } },
     { code },
     { key: `EmailCodeMail.valid`, values: { count: validMinutes } },
+    // A left-to-right mark first: emoji have no direction of their own, so inside Arabic the
+    // isolation would take the sentence's and draw the three in reverse order.
+    ...(label ? [{ key: `EmailCodeMail.label`, values: { label: isolate(LRM + label) } }] : []),
     { key: `EmailCodeMail.ignore` },
   ])
 }
