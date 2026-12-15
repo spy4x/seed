@@ -1,3 +1,4 @@
+/// <reference lib="deno.ns" />
 import { type APIRequestContext, expect, test } from "@playwright/test"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 
