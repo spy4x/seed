@@ -5,8 +5,8 @@
  * `deno task video:admin` (`docs/screenshots/admin-video.ts`) records the files and prints their
  * length and sizes; a new recording updates this module in the same change.
  *
- * The videos are in `media/video/` (served by `routes/video/[file].ts`), the posters in
- * `static/video/`.
+ * The videos are in `media/video/` (served by `routes/video/[file].ts` through `video-files.ts`),
+ * the posters in `static/video/`.
  */
 export const ADMIN_VIDEO = {
   webm: `/video/admin-panel.webm`,
