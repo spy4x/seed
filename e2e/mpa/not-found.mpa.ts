@@ -30,7 +30,7 @@ test.describe(`the 404 page with JavaScript`, () => {
   test.use({ viewport: { width: 1440, height: 900 } })
 
   test(`“Search the site” opens the search palette with the address's words`, async ({ page }) => {
-    await page.goto(`/compare/shipfst`)
+    await page.goto(`/compare-shipfst`)
     // The header's trigger is a button once the search island has hydrated; the network goes quiet
     // once this page's island has loaded too, so the click below is the island's, not the link's.
     await expect(page.locator(`button[data-e2e=site-search-open]`)).toBeVisible()
@@ -40,7 +40,7 @@ test.describe(`the 404 page with JavaScript`, () => {
     await expect(palette).toBeVisible()
     await expect(palette.getByRole(`combobox`)).toHaveValue(`compare shipfst`)
     await expect(palette.getByRole(`option`).first()).toBeVisible()
-    await expect(page).toHaveURL(/\/compare\/shipfst$/)
+    await expect(page).toHaveURL(/\/compare-shipfst$/)
   })
 
   for (const colorScheme of [`light`, `dark`] as const) {
