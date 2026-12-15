@@ -2022,8 +2022,11 @@ describe("the public website", () => {
     const xml = await response.text()
 
     expect(response.headers.get("content-type")).toBe("application/xml; charset=utf-8")
-    expect(xml).toContain(`<url><loc>${site}/admin</loc><video:video>`)
+    expect(xml).toMatch(new RegExp(`<loc>${site}/admin</loc>\\s*<video:video>`))
     expect(xml).toContain(`<video:content_loc>${site}/`)
+    expect(xml).toContain(
+      `<video:publication_date>2026-12-04T12:50:36.000Z</video:publication_date>`,
+    )
   })
 
   it("loads no tracker and no script of its own while analytics is off", async () => {
