@@ -1,0 +1,520 @@
+/// <reference lib="deno.ns" />
+import { expect } from "@std/expect"
+import postgres from "postgres"
+import { buildPostgresOptions } from "@spy4x/server/db/postgres"
+import { requireDbConnection } from "@spy4x/server/db/testing"
+import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import {
+  BLOG_VIDEO_AUDIT_KINDS,
+  BLOG_VIDEO_SEND_JOB,
+  type BlogChannelKind,
+  type BlogPostFields,
+  PostVideoKind,
+  PostVideoSendStatus,
+  PostVideoStatus,
+} from "@domain/blog"
+import { UserRole } from "@domain/identity"
+import { PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
+import { postVideoRows } from "@server/blog/post-videos.ts"
+import {
+  blogVideoSendJob,
+  type VideoSender,
+  type VideoSendInput,
+  type VideoSendResult,
+} from "@server/blog/blog-video-send-job.ts"
+import { AppDbBase } from "../../apps/api/services/db-base.ts"
+import { createBlogVideoApproval } from "../../apps/api/services/blog-video-approval.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+
+/**
+ * A post's video approval and its sends (#1194) against a real Postgres: what approve, withdraw
+ * and a new cut write, and what the `blog.video-send` job sends, with a fake sender that counts
+ * its calls. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it
+ * fails when they are missing rather than skipping.
+ */
+
+const VIDEO = PostVideoKind.VIDEO
+/** Telegram channels take the video in these tests; production's map is still empty. */
+const KINDS = {
+  [VIDEO]: new Set<BlogChannelKind>([`telegram`]),
+  [PostVideoKind.SHORT]: new Set<BlogChannelKind>(),
+}
+const AT = new Date(`2030-03-01T09:00:00.000Z`)
+
+async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
+  const settings = buildPostgresOptions(requireDbConnection())
+  const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
+  const schema = `blog_video_send_test_${uuidV7().replaceAll(`-`, ``)}`
+  const sql = postgres({
+    ...settings,
+    max: 5,
+    transform: postgres.camel,
+    database: schema,
+    onnotice: () => {},
+  })
+  try {
+    await createTestDatabase(admin, schema)
+    await body(sql)
+  } finally {
+    await sql.end({ timeout: 5 })
+    await dropTestDatabase(admin, schema)
+    await admin.end({ timeout: 5 })
+  }
+}
+
+/** An operator named Maya Chen, a post in English with a draft video at cut 1, and the service. */
+async function setup(sql: postgres.Sql) {
+  const [{ id: userId }] = await sql<{ id: number }[]>`
+    WITH auth_user AS (INSERT INTO auth_users DEFAULT VALUES RETURNING id)
+    INSERT INTO users (id, first_name, last_name, role)
+    SELECT id, 'Maya', 'Chen', ${UserRole.OPERATOR} FROM auth_user RETURNING id
+  `
+  const postId = uuidV7()
+  const fields: BlogPostFields = {
+    title: `Post`,
+    slug: `post-${postId.slice(-8)}`,
+    description: `About it.`,
+    seoTitle: null,
+    tldr: [],
+    topic: null,
+    coverUrl: null,
+    coverAlt: null,
+    authorUrl: null,
+    intro: null,
+    relatedFeature: null,
+    bodyMd: `Hello.`,
+    language: `en`,
+    translationOf: null,
+  }
+  const actor = { userId, requestId: `req-${postId}` }
+  await new PostgresBlogRepository(sql).create(postId, fields, actor)
+  const video = await newCut(sql, postId)
+  const approval = createBlogVideoApproval({ db: new AppDbBase({ sql }), channelKinds: KINDS })
+  return { postId, videoId: video.id, actor, approval }
+}
+
+async function newCut(sql: postgres.Sql, postId: string) {
+  return await sql.begin((tx) =>
+    postVideoRows(tx).upsertCompleted({
+      postId,
+      kind: VIDEO,
+      fileKey: `blog/videos/${postId}/${uuidV7()}.mp4`,
+      contentType: `video/mp4`,
+      size: 1000,
+    })
+  )
+}
+
+async function channel(
+  sql: postgres.Sql,
+  kind: BlogChannelKind,
+  extra: { languages?: string[]; archived?: boolean; startsAt?: Date } = {},
+): Promise<string> {
+  const id = uuidV7()
+  await sql`
+    INSERT INTO blog_channels (id, name, kind, address, utm_source, languages, starts_at, archived_at)
+    VALUES (${id}, ${`${kind} ${id.slice(-6)}`}, ${kind}, ${`https://example.com/${id}`},
+      ${`${kind}-${id.slice(-6)}`}, ${extra.languages ?? [`en`]}, ${extra.startsAt ?? null},
+      ${extra.archived ? new Date() : null})
+  `
+  return id
+}
+
+/** The error code a call was refused with, or `null` when it answered. */
+async function refusal(call: Promise<unknown>): Promise<string | null> {
+  return await call.then(() => null, (error) => (error as { code: string }).code)
+}
+
+/** A sender that answers `result` and keeps every input it got. */
+function fakeSender(result: VideoSendResult = { url: `https://t.me/example/1` }) {
+  const calls: VideoSendInput[] = []
+  const send: VideoSender = (input) => {
+    calls.push(input)
+    return Promise.resolve(result)
+  }
+  return { calls, send }
+}
+
+async function runJob(sql: postgres.Sql, sendId: string, sender?: VideoSender): Promise<void> {
+  const job = blogVideoSendJob({ sql, senders: sender ? { telegram: sender } : {} })
+  await job({ aggregateId: sendId } as Parameters<typeof job>[0])
+}
+
+async function sends(sql: postgres.Sql) {
+  return await sql<
+    { id: string; channelId: string; status: number; url: string | null; error: string | null }[]
+  >`
+    SELECT id, channel_id, status, url, error FROM post_video_sends ORDER BY channel_id
+  `
+}
+
+async function videoRow(sql: postgres.Sql, videoId: string) {
+  const [row] = await sql<
+    {
+      status: number
+      approvedAt: Date | null
+      approvedById: number | null
+      approvedByName: string | null
+      publishAt: Date | null
+      cutVersion: number
+    }[]
+  >`
+    SELECT status, approved_at, approved_by_id, approved_by_name, publish_at, cut_version
+    FROM post_videos WHERE id = ${videoId}
+  `
+  return row
+}
+
+async function jobs(sql: postgres.Sql) {
+  return await sql<{ aggregateId: string; availableAt: Date }[]>`
+    SELECT aggregate_id, available_at FROM outbox_events
+    WHERE event_kind = ${BLOG_VIDEO_SEND_JOB} ORDER BY aggregate_id
+  `
+}
+
+/** One approved cut with one queued send to a Telegram channel. */
+async function approvedSend(sql: postgres.Sql) {
+  const context = await setup(sql)
+  const channelId = await channel(sql, `telegram`)
+  await context.approval.approve(context.postId, VIDEO, {
+    cutVersion: 1,
+    publishAt: AT.toISOString(),
+  }, context.actor)
+  const [send] = await sends(sql)
+  return { ...context, channelId, sendId: send.id }
+}
+
+Deno.test(`approve: a post without a video is refused with VIDEO_NOT_FOUND`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, actor, approval } = await setup(sql)
+    await sql`DELETE FROM post_videos WHERE post_id = ${postId}`
+    expect(await refusal(approval.approve(postId, VIDEO, { cutVersion: 1 }, actor))).toBe(
+      `VIDEO_NOT_FOUND`,
+    )
+  })
+})
+
+Deno.test(
+  `approve: the watched draft cut is approved by the operator with one queued send and job per channel that takes it`,
+  async () => {
+    await withSchema(async (sql) => {
+      const { postId, videoId, actor, approval } = await setup(sql)
+      const listed = await channel(sql, `telegram`)
+      await channel(sql, `telegram`, { archived: true })
+      await channel(sql, `telegram`, { languages: [`de`] })
+      await channel(sql, `telegram`, { startsAt: new Date(`2031-01-01T00:00:00Z`) })
+      await channel(sql, `mastodon`)
+      const { video } = await approval.approve(
+        postId,
+        VIDEO,
+        { cutVersion: 1, publishAt: AT.toISOString() },
+        actor,
+      )
+      expect(video.status).toBe(PostVideoStatus.APPROVED)
+      expect(video.publishAt).toBe(AT.toISOString())
+      expect(video.sends.map((s) => [s.channelId, s.status])).toEqual([
+        [listed, PostVideoSendStatus.QUEUED],
+      ])
+      const row = await videoRow(sql, videoId)
+      expect([row.approvedById, row.approvedByName]).toEqual([actor.userId, `Maya Chen`])
+      expect(row.approvedAt).not.toBeNull()
+      const queued = await sends(sql)
+      expect(await jobs(sql)).toEqual([{ aggregateId: queued[0].id, availableAt: AT }])
+      const [audit] = await sql`
+        SELECT actor_user_id, entity_id FROM audit_events
+        WHERE event_kind = ${BLOG_VIDEO_AUDIT_KINDS.approved}
+      `
+      expect(audit).toEqual({ actorUserId: actor.userId, entityId: postId })
+    })
+  },
+)
+
+Deno.test(
+  `approve: without a time the video goes out at the post's publish time, else when it last went live, else now`,
+  async () => {
+    await withSchema(async (sql) => {
+      const { postId, videoId, actor, approval } = await setup(sql)
+      const withdrawAndApprove = async () => {
+        await sql`
+          UPDATE post_videos SET status = 1, approved_at = NULL, publish_at = NULL
+          WHERE id = ${videoId}
+        `
+        await approval.approve(postId, VIDEO, { cutVersion: 1 }, actor)
+        return (await videoRow(sql, videoId)).publishAt
+      }
+      await sql`UPDATE blog_posts SET status = 'scheduled', publish_at = ${AT} WHERE id = ${postId}`
+      expect(await withdrawAndApprove()).toEqual(AT)
+      const live = new Date(`2026-01-02T03:04:05.000Z`)
+      await sql`
+        UPDATE blog_posts SET status = 'draft', publish_at = NULL, published_at = ${live}
+        WHERE id = ${postId}
+      `
+      expect(await withdrawAndApprove()).toEqual(live)
+      await sql`UPDATE blog_posts SET published_at = NULL WHERE id = ${postId}`
+      const before = Date.now()
+      const now = await withdrawAndApprove()
+      expect(now!.getTime()).toBeGreaterThanOrEqual(before - 60_000)
+    })
+  },
+)
+
+Deno.test(
+  `approve: a scheduled post's video takes the time the operator set on the draft`,
+  async () => {
+    await withSchema(async (sql) => {
+      const { postId, actor, approval } = await setup(sql)
+      await sql`UPDATE blog_posts SET status = 'scheduled', publish_at = ${AT} WHERE id = ${postId}`
+      const later = new Date(`2030-03-02T09:00:00.000Z`)
+      await approval.editDraft(
+        postId,
+        VIDEO,
+        { title: `Edited`, description: `Words`, chapters: [], publishAt: later.toISOString() },
+        actor,
+      )
+      const { video } = await approval.approve(postId, VIDEO, { cutVersion: 1 }, actor)
+      expect(video.publishAt).toBe(later.toISOString())
+    })
+  },
+)
+
+Deno.test(`approve: another cut than the current one is refused and changes nothing`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, videoId, actor, approval } = await setup(sql)
+    await channel(sql, `telegram`)
+    expect(await refusal(approval.approve(postId, VIDEO, { cutVersion: 2 }, actor))).toBe(
+      `VIDEO_CUT_CHANGED`,
+    )
+    expect((await videoRow(sql, videoId)).status).toBe(PostVideoStatus.DRAFT)
+    expect(await sends(sql)).toEqual([])
+    expect(await jobs(sql)).toEqual([])
+  })
+})
+
+Deno.test(`approve: an approved or published cut is refused with VIDEO_NOT_DRAFT`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, videoId, actor, approval } = await approvedSend(sql)
+    expect(await refusal(approval.approve(postId, VIDEO, { cutVersion: 1 }, actor))).toBe(
+      `VIDEO_NOT_DRAFT`,
+    )
+    await sql`UPDATE post_videos SET status = ${PostVideoStatus.PUBLISHED} WHERE id = ${videoId}`
+    expect(await refusal(approval.approve(postId, VIDEO, { cutVersion: 1 }, actor))).toBe(
+      `VIDEO_NOT_DRAFT`,
+    )
+    expect(await jobs(sql)).toHaveLength(1)
+  })
+})
+
+Deno.test(`approve: a body with an extra key is refused with INVALID_REQUEST`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, actor, approval } = await setup(sql)
+    expect(
+      await refusal(approval.approve(postId, VIDEO, { cutVersion: 1, status: 2 }, actor)),
+    ).toBe(`INVALID_REQUEST`)
+  })
+})
+
+Deno.test(`withdraw: a post without a video is refused with VIDEO_NOT_FOUND`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, actor, approval } = await setup(sql)
+    await sql`DELETE FROM post_videos WHERE post_id = ${postId}`
+    expect(await refusal(approval.withdraw(postId, VIDEO, actor))).toBe(`VIDEO_NOT_FOUND`)
+  })
+})
+
+Deno.test(`withdraw: a draft is refused with VIDEO_NOT_APPROVED`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, actor, approval } = await setup(sql)
+    expect(await refusal(approval.withdraw(postId, VIDEO, actor))).toBe(`VIDEO_NOT_APPROVED`)
+  })
+})
+
+Deno.test(
+  `withdraw: an approval nothing sent yet becomes a draft again, its queued sends withdrawn, and the job sends nothing`,
+  async () => {
+    await withSchema(async (sql) => {
+      const { postId, videoId, sendId, actor, approval } = await approvedSend(sql)
+      const { video } = await approval.withdraw(postId, VIDEO, actor)
+      expect(video.status).toBe(PostVideoStatus.DRAFT)
+      const row = await videoRow(sql, videoId)
+      expect([row.approvedAt, row.approvedById, row.approvedByName]).toEqual([null, null, null])
+      expect(row.publishAt).toEqual(AT)
+      expect((await sends(sql)).map((s) => s.status)).toEqual([PostVideoSendStatus.WITHDRAWN])
+      const sender = fakeSender()
+      await runJob(sql, sendId, sender.send)
+      expect(sender.calls).toHaveLength(0)
+    })
+  },
+)
+
+Deno.test(
+  `withdraw: a cut a channel already sent is refused with VIDEO_ALREADY_SENT and changes nothing`,
+  async () => {
+    await withSchema(async (sql) => {
+      const { postId, videoId, sendId, actor, approval } = await approvedSend(sql)
+      await runJob(sql, sendId, fakeSender().send)
+      const before = await sends(sql)
+      expect(before.map((s) => s.status)).toEqual([PostVideoSendStatus.SENT])
+      expect(await refusal(approval.withdraw(postId, VIDEO, actor))).toBe(`VIDEO_ALREADY_SENT`)
+      expect((await videoRow(sql, videoId)).status).toBe(PostVideoStatus.APPROVED)
+      expect(await sends(sql)).toEqual(before)
+    })
+  },
+)
+
+Deno.test(
+  `a new cut after an approval withdraws the queued sends and needs a new approval`,
+  async () => {
+    await withSchema(async (sql) => {
+      const { postId, videoId, sendId, actor, approval } = await approvedSend(sql)
+      await newCut(sql, postId)
+      expect((await videoRow(sql, videoId)).status).toBe(PostVideoStatus.DRAFT)
+      expect((await sends(sql)).map((s) => s.status)).toEqual([PostVideoSendStatus.WITHDRAWN])
+      const sender = fakeSender()
+      await runJob(sql, sendId, sender.send)
+      expect(sender.calls).toHaveLength(0)
+      expect(await refusal(approval.approve(postId, VIDEO, { cutVersion: 1 }, actor))).toBe(
+        `VIDEO_CUT_CHANGED`,
+      )
+      await approval.approve(postId, VIDEO, { cutVersion: 2 }, actor)
+      expect((await sends(sql)).map((s) => s.status).sort()).toEqual([
+        PostVideoSendStatus.QUEUED,
+        PostVideoSendStatus.WITHDRAWN,
+      ])
+    })
+  },
+)
+
+Deno.test(`job: a send that is gone sends nothing`, async () => {
+  await withSchema(async (sql) => {
+    await approvedSend(sql)
+    const sender = fakeSender()
+    await runJob(sql, uuidV7(), sender.send)
+    expect(sender.calls).toHaveLength(0)
+  })
+})
+
+Deno.test(`job: a send already sent, withdrawn or failed is left as it is`, async () => {
+  await withSchema(async (sql) => {
+    const { sendId } = await approvedSend(sql)
+    for (
+      const status of [
+        PostVideoSendStatus.SENT,
+        PostVideoSendStatus.WITHDRAWN,
+        PostVideoSendStatus.FAILED,
+      ]
+    ) {
+      await sql`UPDATE post_video_sends SET status = ${status} WHERE id = ${sendId}`
+      const sender = fakeSender()
+      await runJob(sql, sendId, sender.send)
+      expect(sender.calls).toHaveLength(0)
+      expect((await sends(sql))[0].status).toBe(status)
+    }
+  })
+})
+
+Deno.test(`job: a channel job for an unapproved video sends nothing and withdraws the send`, async () => {
+  await withSchema(async (sql) => {
+    const { videoId, sendId } = await approvedSend(sql)
+    // Made a draft behind the rows' back, so only the job's own check stands in the way.
+    await sql`
+      UPDATE post_videos SET status = ${PostVideoStatus.DRAFT}, approved_at = NULL WHERE id = ${videoId}
+    `
+    const sender = fakeSender()
+    await runJob(sql, sendId, sender.send)
+    expect(sender.calls).toHaveLength(0)
+    expect((await sends(sql))[0].status).toBe(PostVideoSendStatus.WITHDRAWN)
+  })
+})
+
+Deno.test(`job: a send of another cut than the video's sends nothing and is withdrawn`, async () => {
+  await withSchema(async (sql) => {
+    const { videoId, sendId } = await approvedSend(sql)
+    // A later cut approved behind the rows' back: only the job's cut check stands in the way.
+    await sql`UPDATE post_videos SET cut_version = 2 WHERE id = ${videoId}`
+    const sender = fakeSender()
+    await runJob(sql, sendId, sender.send)
+    expect(sender.calls).toHaveLength(0)
+    expect((await sends(sql))[0].status).toBe(PostVideoSendStatus.WITHDRAWN)
+  })
+})
+
+Deno.test(`job: a send to an archived channel sends nothing and is withdrawn`, async () => {
+  await withSchema(async (sql) => {
+    const { channelId, sendId } = await approvedSend(sql)
+    await sql`UPDATE blog_channels SET archived_at = now() WHERE id = ${channelId}`
+    const sender = fakeSender()
+    await runJob(sql, sendId, sender.send)
+    expect(sender.calls).toHaveLength(0)
+    expect((await sends(sql))[0].status).toBe(PostVideoSendStatus.WITHDRAWN)
+  })
+})
+
+Deno.test(`job: a channel kind without a sender fails the send with a clear error`, async () => {
+  await withSchema(async (sql) => {
+    const { sendId } = await approvedSend(sql)
+    await runJob(sql, sendId)
+    const [send] = await sends(sql)
+    expect([send.status, send.error]).toEqual([
+      PostVideoSendStatus.FAILED,
+      `No sender for telegram channels`,
+    ])
+  })
+})
+
+Deno.test(
+  `job: the sender is called once with the title and description read at send time, and its address is kept`,
+  async () => {
+    await withSchema(async (sql) => {
+      const { postId, videoId, actor, approval } = await setup(sql)
+      await channel(sql, `telegram`)
+      await approval.editDraft(
+        postId,
+        VIDEO,
+        {
+          title: `Draft title`,
+          description: `Draft words`,
+          chapters: [{ start: 0, title: `Intro` }],
+        },
+        actor,
+      )
+      await approval.approve(postId, VIDEO, { cutVersion: 1, publishAt: AT.toISOString() }, actor)
+      // Changed after the approval: the sender must get what the row holds when it runs.
+      await sql`
+        UPDATE post_videos SET title = 'Edited title', description = 'Edited words'
+        WHERE id = ${videoId}
+      `
+      const [{ id: sendId }] = await sends(sql)
+      const sender = fakeSender({ url: `https://t.me/example/9` })
+      await runJob(sql, sendId, sender.send)
+      expect(sender.calls).toHaveLength(1)
+      const { video, post, channel: target } = sender.calls[0]
+      expect([video.title, video.description, video.cutVersion]).toEqual([
+        `Edited title`,
+        `Edited words`,
+        1,
+      ])
+      expect(video.chapters).toEqual([{ start: 0, title: `Intro` }])
+      expect([video.size, video.contentType, video.publishAt]).toEqual([1000, `video/mp4`, AT])
+      expect([post.id, target.kind]).toEqual([postId, `telegram`])
+      const [send] = await sends(sql)
+      expect([send.status, send.url, send.error]).toEqual([
+        PostVideoSendStatus.SENT,
+        `https://t.me/example/9`,
+        null,
+      ])
+    })
+  },
+)
+
+Deno.test(`job: a sender's problem fails the send with that problem`, async () => {
+  await withSchema(async (sql) => {
+    const { sendId } = await approvedSend(sql)
+    await runJob(sql, sendId, fakeSender({ problem: `The channel refused the file` }).send)
+    const [send] = await sends(sql)
+    expect([send.status, send.url, send.error]).toEqual([
+      PostVideoSendStatus.FAILED,
+      null,
+      `The channel refused the file`,
+    ])
+  })
+})

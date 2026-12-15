@@ -1,3 +1,4 @@
+import { effect, untracked } from "@preact/signals"
 import { ConnectionLostError, type GapReport } from "@spy4x/realtime"
 import { type CallPort, type RetryOptions, sendCommand, sendQuery } from "@spy4x/realtime/calls"
 import { createOnlineStatus } from "@spy4x/preact-signals/online"
@@ -12,6 +13,7 @@ import {
   socketFirstOpen,
 } from "./realtime/index.ts"
 import {
+  activeLayer,
   currentLayer as offlineLayer,
   flushOutbox as flushOfflineOutbox,
   type OfflineLayer,
@@ -415,6 +417,17 @@ export interface BenchmarkLocalData {
 /** The running layer, or `null` when the module is off or nobody is signed in. */
 export function currentLayer(): OfflineLayer | null {
   return offlineLayer()
+}
+
+/**
+ * Calls `listener` now, after every change to the notes queue (a sent write leaves it) and when
+ * the layer starts or stops. Returns the function that stops the calls.
+ */
+export function watchNotesQueue(listener: () => void): () => void {
+  return effect(() => {
+    void activeLayer.value?.entries.value
+    untracked(listener)
+  })
 }
 
 /**

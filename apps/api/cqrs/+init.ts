@@ -161,6 +161,7 @@ import {
   TagUpdateCommand,
 } from "@domain/tags"
 import {
+  ImportCancelCommand,
   ImportCheckQuery,
   ImportCommitCommand,
   ImportCreateCommand,
@@ -170,6 +171,7 @@ import {
   ImportUndoCommand,
 } from "@domain/imports"
 import {
+  importCancelHandler,
   importCommitHandler,
   importCreateHandler,
   importOptionsHandler,
@@ -303,6 +305,7 @@ commandBus.register(ImportCreateCommand, importCreateHandler)
 commandBus.register(ImportCommitCommand, importCommitHandler)
 commandBus.register(ImportOptionsCommand, importOptionsHandler)
 commandBus.register(ImportUndoCommand, importUndoHandler)
+commandBus.register(ImportCancelCommand, importCancelHandler)
 queryBus.register(ImportGetQuery, importGetHandler)
 queryBus.register(ImportListQuery, importListHandler)
 queryBus.register(ImportCheckQuery, importCheckHandler)

@@ -27,6 +27,8 @@ import {
   BLOG_POST_JOBS,
   BLOG_PUBLISH_JOB,
   BLOG_SHARE_RESULTS_JOB,
+  BLOG_VIDEO_SEND_JOB,
+  type BlogChannelKind,
   type BlogPostJobKind,
 } from "@domain/blog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
@@ -39,6 +41,7 @@ import { CATALOG_DEFAULT_SETTINGS, CATALOG_INDEXNOW_JOB } from "@domain/catalog"
 import { catalogIndexNowJob, type CatalogPages } from "../catalog/catalog-indexnow-job.ts"
 import { DEFAULT_ITEM_PATH } from "../catalog/tracking.ts"
 import { blogCrosspostJob, type BlogCrosspostSetup } from "../blog/blog-crosspost-job.ts"
+import { blogVideoSendJob, type VideoSender } from "../blog/blog-video-send-job.ts"
 import { blogShareResultsJob, type ShareResultsSetup } from "../blog/blog-share-results-job.ts"
 import { autoPostJob, type AutoPostSetup } from "../blog/auto-post.ts"
 import type { SubscribersSetup } from "../subscribers/subscribers.ts"
@@ -129,6 +132,11 @@ export interface JobDeps {
   shareResults: ShareResultsSetup | null
   /** The posters of the automatic posts whose keys are set; none when left out. */
   autoPost?: AutoPostSetup
+  /**
+   * The sender of each channel kind that takes a post's video (`blog.video-send`); none when left
+   * out, so every send fails with a clear error until spy4x/seed#1133 and #1134 add them.
+   */
+  videoSenders?: Partial<Record<BlogChannelKind, VideoSender>>
   /** How jobs ask the public website something, such as whether a post is live. */
   fetch: typeof fetch
   /** The plan catalog the billing jobs read, `PLANS` unless a test passes its own. */
@@ -453,6 +461,13 @@ export const JOBS: readonly JobDefinition[] = [
     label: `Cross-post a blog post to Dev.to`,
     handler: ({ sql, mail, crosspost }) =>
       blogCrosspostJob({ sql, setup: crosspost, log: mail.log }),
+  }),
+  // Sends once: the send row stays locked through the call, and each sender is idempotent for a
+  // retry after a crash (libs/server/blog/blog-video-send-job.ts).
+  defineJob({
+    kind: BLOG_VIDEO_SEND_JOB,
+    label: `Send an approved blog video to a channel`,
+    handler: ({ sql, videoSenders }) => blogVideoSendJob({ sql, senders: videoSenders ?? {} }),
   }),
   // Posts once: a run after one that may have posted asks the channel first, sends the same
   // idempotency key, or leaves the row to the operator (libs/server/blog/auto-post.ts).

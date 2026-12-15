@@ -9,6 +9,8 @@ const signedIn = {
   user: { id: 1, firstName: "Ada", lastName: "", mfa: 1 },
   isMfaRequired: false,
 } as unknown as Parameters<typeof signInRedirect>[2]
+// A known user whose session still owes its one-time code: the user alone does not sign them in.
+const knownCodeOwed = { ...signedIn, isMfaRequired: true }
 
 describe("where a visit goes before sign-in is finished", () => {
   it("sends a signed-out visit to a note to sign-in, with the note as next", () => {
@@ -62,6 +64,10 @@ describe("where a visit goes before sign-in is finished", () => {
 
   it("sends a session that owes its code to the code page, with the page as next", () => {
     expect(signInRedirect("/notes/abc", "", codeOwed)).toBe("/totp?next=%2Fnotes%2Fabc")
+  })
+
+  it("sends a known user who still owes the code to the code page, with the page as next", () => {
+    expect(signInRedirect("/notes/abc", "", knownCodeOwed)).toBe("/totp?next=%2Fnotes%2Fabc")
   })
 
   it("leaves the pages open to anyone where they are", () => {

@@ -26,7 +26,7 @@ Stripeでユーザー数課金（シート課金）を作るとき、請求額�
 
 ## Seedのユーザー数課金とは？
 
-課金はグループ（Seedでのチーム）に属します。グループごとにサブスクリプションが一つあり、オーナーが支払います。プランは二つです（[`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/+lib.ts)）。
+課金はグループ（Seedでのチーム）に属します。グループごとにサブスクリプションが一つあり、オーナーが支払います。プランは二つです（[`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/plans.ts)）。
 
 | プラン | 料金                     | メンバー | 無料トライアル |
 | ------ | ------------------------ | -------- | -------------- |

@@ -383,6 +383,12 @@ export default {
   "Import.undo": "インポートを取り消す",
   "Import.undoing": "取り消し中…",
   "Import.cancel": "キャンセル",
+  "Import.cancelImport": "インポートを中止",
+  "Import.cancelling": "中止しています…",
+  "Import.cancelTitle": "このインポートを中止しますか？",
+  "Import.cancelText":
+    "ファイルとプレビューは削除されます。このファイルからはまだ何も保存されていません。",
+  "Import.cancelKeep": "残す",
   "Import.undone": "インポートを取り消しました",
   "Import.gone": "このインポートはもうありません",
   "Import.goneText": "インポートされなかったファイルは 1 日後に削除されます。",

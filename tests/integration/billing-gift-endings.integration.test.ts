@@ -19,7 +19,7 @@ import {
 } from "@server/billing/billing-gifts.ts"
 import { giftEndingMailJob, giftEndingsJob } from "@server/jobs/billing-notice-mail.ts"
 import type { JobHandler } from "@server/jobs/jobs.ts"
-import { insertUser, team, withSchema } from "./group-team.ts"
+import { insertUser, planStamps, team, withSchema } from "./group-team.ts"
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 
 /**
@@ -96,18 +96,20 @@ const daily = (sql: postgres.Sql, now = NOW) =>
 const mailEvent = (groupId: string, version: string) =>
   ({ aggregateId: groupId, aggregateVersion: version }) as Parameters<JobHandler>[0]
 
-Deno.test(`gift endings: a gift with no end date is never warned and never audited`, async () => {
+Deno.test(`gift endings: a gift with no end date is never warned, audited or closed`, async () => {
   await withSchema(async (sql) => {
     const { groupId } = await team(sql)
     await gift(sql, groupId, null)
+    const before = await planStamps(sql, groupId)
     await daily(sql)
     await daily(sql, new Date(NOW.getTime() + 3650 * DAY))
     expect(await queued(sql)).toEqual([])
     expect(await expiredAudits(sql)).toEqual([])
+    expect(await planStamps(sql, groupId)).toEqual(before)
   })
 })
 
-Deno.test(`gift endings: a gift is warned once it ends within 7 days, and never twice`, async () => {
+Deno.test(`gift endings: a gift is warned once it ends within 7 days, never twice, and its plan stays until then`, async () => {
   await withSchema(async (sql) => {
     const far = await team(sql)
     const week = await team(sql)
@@ -115,8 +117,10 @@ Deno.test(`gift endings: a gift is warned once it ends within 7 days, and never 
     await gift(sql, far.groupId, 8 * DAY)
     await gift(sql, week.groupId, 7 * DAY)
     await gift(sql, soon.groupId, 3 * DAY)
+    const before = await planStamps(sql, soon.groupId)
 
     await daily(sql)
+    expect(await planStamps(sql, soon.groupId)).toEqual(before)
     expect(await queued(sql)).toEqual([
       { aggregateId: soon.groupId, aggregateVersion: String(NOW.getTime() + 3 * DAY) },
       { aggregateId: week.groupId, aggregateVersion: String(NOW.getTime() + 7 * DAY) },
@@ -139,7 +143,7 @@ Deno.test(`gift endings: a gift is warned once it ends within 7 days, and never 
   })
 })
 
-Deno.test(`gift endings: a gift an operator ended, or one in a trashed group, gets no mail`, async () => {
+Deno.test(`gift endings: a gift an operator ended, or one in a trashed group, gets no mail, and the trashed one is still closed as a plan change`, async () => {
   await withSchema(async (sql) => {
     const ended = await team(sql)
     const trashed = await team(sql)
@@ -147,12 +151,18 @@ Deno.test(`gift endings: a gift an operator ended, or one in a trashed group, ge
     await gift(sql, trashed.groupId, 3 * DAY)
     await sql`UPDATE billing_gifts SET ended_at = ${NOW} WHERE group_id = ${ended.groupId}`
     await sql`UPDATE groups SET deleted_at = ${NOW} WHERE id = ${trashed.groupId}`
+    const before = await planStamps(sql, trashed.groupId)
 
     await daily(sql)
     expect(await queued(sql)).toEqual([])
     await daily(sql, new Date(NOW.getTime() + 4 * DAY))
-    // The trashed group's gift is still closed and audited; the operator's one has its own row.
+    // The trashed group's gift is still closed, audited and announced as a plan change by its
+    // owner; the operator's one has its own row.
     expect((await expiredAudits(sql)).map((row) => row.userId)).toEqual([trashed.owner])
+    expect(await planStamps(sql, trashed.groupId)).toEqual({
+      sequence: before.sequence + 1,
+      actors: [trashed.owner],
+    })
   })
 })
 
@@ -233,14 +243,16 @@ Deno.test(`gift endings: a failed send throws so the job is retried, and no addr
   })
 })
 
-Deno.test(`gift endings: a gift past its end date is closed at that date with one audit row, once`, async () => {
+Deno.test(`gift endings: a gift past its end date is closed at that date with one audit row and one plan change, once`, async () => {
   await withSchema(async (sql) => {
     const { groupId, owner } = await team(sql)
     const id = await gift(sql, groupId, -DAY)
     const endsAt = new Date(NOW.getTime() - DAY)
+    const { sequence } = await planStamps(sql, groupId)
 
     await daily(sql)
     await daily(sql)
+    expect(await planStamps(sql, groupId)).toEqual({ sequence: sequence + 1, actors: [owner] })
     const [row] = await sql`SELECT ended_at, ended_by FROM billing_gifts WHERE id = ${id}`
     expect(row).toEqual({ endedAt: endsAt, endedBy: null })
     expect(await expiredAudits(sql)).toEqual([{
@@ -270,6 +282,7 @@ Deno.test(`gift endings: a new gift closes an expired one with its audit row, an
       groupId,
       operatorId: operator,
     })
+    const { sequence } = await planStamps(sql, groupId)
 
     expect(
       await giveBillingGift(sql, {
@@ -294,6 +307,11 @@ Deno.test(`gift endings: a new gift closes an expired one with its audit row, an
       [operator, BILLING_AUDIT_EVENTS.planGiven],
     ])
     expect(rows[0].identifier).toContain(old)
+    // The close and the new gift are two plan changes, both by the owner.
+    expect(await planStamps(sql, groupId)).toEqual({
+      sequence: sequence + 2,
+      actors: [owner, owner],
+    })
   })
 })
 
