@@ -94,7 +94,7 @@ TypeError: Job rejected for non app-bound domain
 
 リストにはアプリが開くドメインと`localhost`を入れます。Capacitorは予備のページを`localhost`から配信し、[Capacitorのドキュメント](https://capacitorjs.com/docs/config)もそれを求めているからです。WebKitが受け付けるドメインは最大十個です。`limitsNavigationsToAppBoundDomains`で制限を有効にします。`appendUserAgent`はオフラインとは関係ありません。WebアプリにiOSアプリの中で動いていることを知らせ、販売に関わるものをすべて隠させるためのものです。
 
-ドメインを変えてplistを忘れると、アプリは開くものの、黙ってオンラインでしか動かなくなります。このバグは誰も報告しません。ただWi-Fiが悪いように見えるからです。だから`tests/ios-app.test.ts`は、アプリが開くドメインがリストにないと失敗します。詳しくは[`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md)にあります。
+ドメインを変えてplistを忘れると、アプリは開くものの、黙ってオンラインでしか動かなくなります。このバグは誰も報告しません。ただWi-Fiが悪いように見えるからです。だから`tests/native-apps.test.ts`は、アプリが開くドメインがリストにないと失敗します。詳しくは[`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md)にあります。
 
 ## Webアプリを包んだだけのアプリは、Google PlayとApp Storeの審査に通る？
 
