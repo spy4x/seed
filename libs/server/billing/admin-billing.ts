@@ -18,6 +18,7 @@ import {
   type AdminBillingStatusFilter,
   type AdminNeverPaidGroup,
   BILLING_AUDIT_EVENT_TYPES,
+  BILLING_AUDIT_EVENTS,
   type BillingAuditEvent,
   billingAuditPrefix,
   type BillingPeriod,
@@ -364,7 +365,8 @@ export async function readAdminBillingRecord(
         id: entry.id,
         event: entry.eventType,
         at: entry.createdAt.toISOString(),
-        operator: entry.operatorName,
+        // An expired gift's row is on the owner's trail, and no operator acted.
+        operator: entry.eventType === BILLING_AUDIT_EVENTS.giftExpired ? null : entry.operatorName,
         amount: facts?.amount ?? null,
         until: facts?.until ?? null,
         note: facts?.note ?? ``,

@@ -1,6 +1,6 @@
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
-import { formatMoney } from "@spy4x/platform/universal/money"
+import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { Kpi, KpiGrid } from "@spy4x/preact-charts/kpi"
 import { IconClock, IconCreditCard, IconExternalLink } from "@spy4x/preact-icons"
 import { Badge, type BadgeTone } from "@spy4x/preact-ui/badge"
@@ -68,6 +68,7 @@ export const BILLING_AUDIT_LABELS: Record<BillingAuditEvent, string> = {
   [BILLING_AUDIT_EVENTS.cancellationUndone]: `AdminAuditEvent.cancellationUndone`,
   [BILLING_AUDIT_EVENTS.planGiven]: `AdminAuditEvent.planGiven`,
   [BILLING_AUDIT_EVENTS.giftEnded]: `AdminAuditEvent.giftEnded`,
+  [BILLING_AUDIT_EVENTS.giftExpired]: `AdminAuditEvent.giftExpired`,
 }
 
 // "All" comes first, where the other lists' "Any …" item sits. It is a choice of its own, not

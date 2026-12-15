@@ -291,6 +291,7 @@ describe("auditEventName", () => {
       "cancellation_undone",
       "plan_given",
       "gift_ended",
+      "gift_expired",
     ])
   })
 })

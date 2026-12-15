@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { Hono } from "hono"
+import { type Context, Hono } from "hono"
 import postgres from "postgres"
 import { AuthAuditEventType, GuestEventKind, PictureState, UserRole } from "@domain/identity"
 import { ADMIN_NO_FILTER, type AdminUserFilter } from "@domain/identity"
@@ -14,7 +14,10 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { USER_ROLE_ACTOR } from "../../apps/worker/user-role.ts"
 import { createKvStore } from "@spy4x/platform/rate-limit"
-import { createAuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
+import {
+  createAuthRateLimits,
+  RESET_MAILS_PER_CLIENT,
+} from "../../apps/api/middlewares/auth-rate-limits.ts"
 import { readAdminStats } from "@server/auth/admin-stats.ts"
 import { setUserPicture } from "@server/auth/profile-pictures.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
@@ -63,6 +66,12 @@ function buildSignIn(sql: postgres.Sql): SignIn {
     sessionMinutes: 60,
     totpIssuer: "example.test",
   })
+}
+
+/** A request from `ip` as `resetCode` reads it: Traefik's `X-Real-IP`. */
+function from(ip: string): Context<APIContext> {
+  const raw = new Request(`http://api.example.test/`, { headers: { "x-real-ip": ip } })
+  return { req: { raw }, env: {} } as unknown as Context<APIContext>
 }
 
 /** The auth limits with an in-process store per limiter, as Valkey keeps them per prefix. */
@@ -674,17 +683,25 @@ Deno.test("an address gets no more reset links than Forgot password allows, whoe
     const sendReset = (actor: typeof operator) =>
       actor.request("POST", `/act/${target.id}/${AdminActionKind.SendPasswordReset}`)
 
-    // "Forgot password" spends the address's budget too: twice from the sign-in page here.
-    for (let i = 0; i < 2; i++) {
-      expect((await app.rateLimits.resetByAddress("ada@example.com")).allowed).toBe(true)
+    // "Forgot password" spends the address's total too: three networks spend their whole share,
+    // 9 of the address's 10, so the admin's link is the last one this hour.
+    for (let network = 1; network <= 3; network++) {
+      for (let i = 0; i < RESET_MAILS_PER_CLIENT; i++) {
+        const decision = await app.rateLimits.resetCode(
+          from(`192.0.2.${network}`),
+          "ada@example.com",
+        )
+        expect(decision.allowed).toBe(true)
+      }
     }
     expect(await (await sendReset(operator)).json()).toEqual({ outcome: AdminActOutcome.Done })
-    // The budget is spent: another operator is refused, and so is the sign-in page.
+    // The total is spent: another operator is refused, and so is a network with its share left.
     expect(await (await sendReset(supervisor)).json())
       .toEqual({ outcome: AdminActOutcome.TooManyResets })
     expect(await (await sendReset(operator)).json())
       .toEqual({ outcome: AdminActOutcome.TooManyResets })
-    expect((await app.rateLimits.resetByAddress("ada@example.com")).allowed).toBe(false)
+    expect((await app.rateLimits.resetCode(from(`198.51.100.7`), "ada@example.com")).allowed)
+      .toBe(false)
 
     expect((await sql`SELECT email FROM password_reset_requests`).length).toBe(1)
     expect(await auditsOf(sql, target.id, AuthAuditEventType.PASSWORD_RESET_SENT)).toEqual([

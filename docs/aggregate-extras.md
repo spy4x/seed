@@ -16,7 +16,9 @@ A setting belongs to the group itself, such as its description, colour and emoji
 aggregate: the group already has the table, the repository and the change event. Copy the details
 command, `group.updateDetails`.
 
-1. **Migration.** Add the column, with a default or a nullable type so existing rows stay valid.
+1. **Migration.** Add the column in a new migration, named as
+   [Naming a migration](aggregates.md#2-database-libsserverdb) says, with a default or a nullable
+   type so existing rows stay valid.
    Add a `CHECK` for a limit the database can hold. Mirror it in `libs/server/db/schema.sql`.
 2. **Domain.** Add the field to `Group` and `GroupSummary` in `libs/domain/groups/+lib.ts`. Write
    one parser per field that throws `GroupError` with `INVALID_REQUEST`. Settings that change
@@ -178,7 +180,7 @@ A new account's home page shows a first-steps checklist and offers a short tour
 stores.
 
 1. **The fact.** Add one `EXISTS (…)` to `readOnboarding` in `libs/server/auth/onboarding.ts`, and
-   its name to `OnboardingSteps` in `libs/domain/identity/+lib.ts`. Count only what the person did
+   its name to `OnboardingSteps` in `libs/domain/identity/user.ts`. Count only what the person did
    themselves, and give the read an index.
 2. **The step.** Add it to `onboardingSteps` in the card, with a link to the page that does it.
 3. **The tests.** Add a step to `tests/integration/onboarding.integration.test.ts` and its title to

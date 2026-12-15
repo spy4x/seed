@@ -197,8 +197,6 @@ export default {
     "字幕と音楽付きの1分デモ：クローンして起動し、メモを書き、管理画面を開きます。",
   "HomeHero.aiPrompt":
     "https://github.com/spy4x/seedから新しいプロダクト「Acme」を作成して、ローカルで動かして",
-  "HomeFeatures.billingAlt":
-    "デモアプリのサンプルグループのプラン（デモ用の価格例）。更新日の入ったProプランで、月額€36.00、オーナーを含む4人のメンバー×各€9.00。",
   "HomeFeatures.eyebrow": "含まれるもの",
   "HomeFeatures.title": "すでに動いているもの",
   "HomeFeatures.lead":
@@ -219,8 +217,6 @@ export default {
     "変更は、開いているすべての画面にすぐ表示されます。アプリはスマートフォンやパソコンにインストールでき、インターネットがなくても開けて、接続が戻ると変更を送ります。",
   "HomeFeatures.groupsTitle": "ロール付きのグループ",
   "HomeFeatures.groupsLink": "グループのしくみ",
-  "HomeFeatures.groupsAlt":
-    "グループのメンバー一覧。各メンバーのロール、招待ボタンがあり、1人のメンバーのメニュー（「閲覧者にする」「管理者にする」「グループから外す」）が開いています。",
   "HomeFeatures.groupsText":
     "どのアカウントも、グループ1つから始まります。人を招待して、閲覧者からオーナーまでのロールを一人ひとりに割り当てられます。削除したグループも30日以内なら復元できます。",
   "HomeFeatures.adminTitle": "管理画面",
@@ -465,7 +461,7 @@ export default {
   "FeatureBilling.fact3": "支払い失敗後の猶予期間（デフォルトで7日間）",
   "FeatureBilling.fact4": "プランの上限はアプリだけでなくサーバーでもチェック",
   "FeatureBilling.notYet1": "Stripe以外の決済サービス",
-  "FeatureBilling.code": "docs/billing.mdを読む",
+  "FeatureBilling.code": "課金ガイドを読む",
   "FeaturePrivacy.nav": "プライバシー",
   "FeaturePrivacy.title": "いつでも離れられるアカウント",
   "FeaturePrivacy.lead":
@@ -535,7 +531,7 @@ export default {
   "FeatureOffline.fact2": "競合ごとに「自分のバージョンを残す」か「サーバーの内容を使う」かを選択",
   "FeatureOffline.fact3":
     "設定1つでオフにでき、取り除くこともできます。フォルダを1つ削除し、用意されたチェックリストに従うだけです",
-  "FeatureOffline.code": "docs/offline.mdを読む",
+  "FeatureOffline.code": "オフラインガイドを読む",
   "FeatureShortcuts.nav": "キーボードショートカット",
   "FeatureShortcuts.title": "アプリと管理画面のキーボードショートカット",
   "FeatureShortcuts.lead":
@@ -942,6 +938,20 @@ export default {
   "Compare.ctaTitle": "Seedでできることを1分で確認",
   "Compare.ctaLead":
     "デモは、初日から手に入るアプリそのものです。表の内容を、ご自身で確かめてください。",
+  "ComparePage.vs": "Seed と {product} の比較",
+  "ComparePage.title": "Seed と {product} の比較：どちらの SaaS スターターが合うか",
+  "ComparePage.description":
+    "Seed と {product} を並べて比較します。価格、ライセンス、ホスティング、サインイン、2FA、グループ、課金、管理画面。確認日付きで、すべての出典にリンクしています。",
+  "ComparePage.lead":
+    "Seed は、グループで使うプロダクトのための、MIT ライセンスの無料 SaaS スターターです。ここでは {product} と 1 行ずつ比べ、すべての記述に出典を付けています。",
+  "ComparePage.caption": "Seed と {product} の機能（{date} 確認）",
+  "ComparePage.factsTitle": "{product} のほうが合う場合",
+  "ComparePage.factsLead":
+    "そちらが合うなら、ぜひ使ってください。価格、ライセンス、技術スタック、ホスティングを、出典ページとともに示します。",
+  "ComparePage.all": "すべてのスターターの比較",
+  "ComparePage.missingTitle": "この比較はありません",
+  "ComparePage.missingDescription":
+    "このアドレスには、Seed と比べる相手がありません。比較ページに、Seed と比べているすべてのスターターがあります。",
   "Blog.title": "ブログ",
   "Blog.intro": "今作っているもの、そしてその過程で学んだこと。",
   "Blog.rssLabel": "ブログのRSSフィードを購読",

@@ -1,3 +1,4 @@
+/// <reference lib="deno.ns" />
 import { expect, type Page, test } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
 
@@ -33,18 +34,25 @@ test.describe(`without JavaScript`, () => {
     }
   })
 
-  test(`every code link points at a file or folder that exists in the repository`, async ({ page }) => {
+  test(`every code link opens a site docs page or a repository file or folder that exists`, async ({ page }) => {
     await page.goto(`/features`)
     const hrefs = await page.locator(`[data-e2e=feature-code-link]`)
       .evaluateAll((links) => links.map((link) => link.getAttribute(`href`)!))
     expect(hrefs.length).toBeGreaterThanOrEqual(10)
     for (const href of hrefs) {
+      const doc = href.match(/^\/docs\/([a-z0-9-]+)$/)
+      if (doc) {
+        expect(Deno.statSync(new URL(`docs/${doc[1]}.md`, ROOT)).isFile, href).toBe(true)
+        expect((await page.request.get(href)).status(), href).toBe(200)
+        continue
+      }
       const match = href.match(new RegExp(`^${REPOSITORY}/(tree|blob)/main/(.+)$`))
       expect(match, href).not.toBeNull()
       const info = Deno.statSync(new URL(match![2], ROOT))
       expect(info.isDirectory, href).toBe(match![1] === `tree`)
     }
-    expect(hrefs.every((href) => href.startsWith(REPOSITORY))).toBe(true)
+    expect(hrefs).toContain(`/docs/billing`)
+    expect(hrefs).toContain(`/docs/offline`)
   })
 
   test(`the demo button opens the app's /try, which starts a guest account`, async ({ page }) => {
@@ -63,7 +71,7 @@ test.describe(`without JavaScript`, () => {
     const src = (await still.locator(`img`).getAttribute(`src`))!
     expect((await page.request.get(src)).status(), src).toBe(200)
     const watch = section.locator(`[data-e2e=features-admin-watch]`)
-    await expect(watch).toHaveText(`Watch it in 59 seconds`)
+    await expect(watch).toHaveText(`Watch it in 54 seconds`)
     await expect(watch).toHaveAttribute(`href`, `/admin`)
   })
 
@@ -80,6 +88,32 @@ test.describe(`without JavaScript`, () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto(`/features`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375)
+  })
+
+  test(`the architecture diagram's smallest label reads at 12 px or more at 1440 px (#1367)`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(`/features`)
+    const smallest = await page.locator(`[data-e2e=one-server] svg`).first().evaluate((svg) => {
+      const scale = svg.getBoundingClientRect().width /
+        (svg as SVGSVGElement).viewBox.baseVal.width
+      return Math.min(
+        ...[...svg.querySelectorAll(`text`)].map((text) =>
+          parseFloat(getComputedStyle(text).fontSize) * scale
+        ),
+      )
+    })
+    expect(smallest).toBeGreaterThanOrEqual(12)
+  })
+
+  test(`no Works today column is narrower than 240 px, from a phone to 1440 px (#1367)`, async ({ page }) => {
+    await page.goto(`/features`)
+    for (const width of [360, 390, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 })
+      const narrowest = await page.locator(`[aria-labelledby=works-title] li`).evaluateAll((
+        items,
+      ) => Math.min(...items.map((item) => item.getBoundingClientRect().width)))
+      expect(narrowest, `${width}`).toBeGreaterThanOrEqual(240)
+    }
   })
 })
 

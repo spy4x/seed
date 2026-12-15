@@ -93,7 +93,7 @@ export function importReadJob(sql: postgres.Sql, kinds: readonly ImportKind[]): 
 /**
  * Saves a `COMMITTING` import: reads its file again, checks every row under the saved mapping and
  * writes every valid row through the kind's `commit`, its batch in `import_records`, in one
- * transaction, then drops the file. Rows with errors are left out and counted. A kind with a
+ * transaction, then drops the file and its preview rows (`sample`). Rows with errors are left out and counted. A kind with a
  * `review` is asked again here, in this transaction, and the rows it skips are left out and
  * counted too, unless the review marks the skip overridable and the person kept the row; each value
  * goes to `commit` with its suggestions overlaid with the person's choices. A refusal (the
@@ -165,7 +165,7 @@ export function importCommitJob(sql: postgres.Sql, setup: ImportJobSetup): JobHa
           `
         }
         await tx`
-          UPDATE imports SET status = ${ImportStatus.COMMITTED}, file = NULL,
+          UPDATE imports SET status = ${ImportStatus.COMMITTED}, file = NULL, sample = NULL,
             saved_count = ${ids.length}, error_count = ${checked.result.withErrors},
             skipped_count = ${kind.review ? skipped : null},
             committed_at = CURRENT_TIMESTAMP
@@ -260,10 +260,10 @@ export async function deleteStaleImports(sql: postgres.Sql, now = new Date()): P
   return deleted.length
 }
 
-/** Marks an import `FAILED` with `text` and drops its file. */
+/** Marks an import `FAILED` with `text` and drops its file and its preview rows (`sample`). */
 async function fail(tx: postgres.TransactionSql, id: string, text: string): Promise<void> {
   await tx`
-    UPDATE imports SET status = ${ImportStatus.FAILED}, file = NULL,
+    UPDATE imports SET status = ${ImportStatus.FAILED}, file = NULL, sample = NULL,
       failure = ${Array.from(text).slice(0, FAILURE_MAX).join(``)}, failed_at = CURRENT_TIMESTAMP
     WHERE id = ${id}
   `

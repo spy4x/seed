@@ -3,7 +3,8 @@
 > Also on the website: [seedsaas.com/docs/backups](https://seedsaas.com/docs/backups).
 
 How to turn on the daily backup of the database, the web push keys and the file store, and what to
-do when it fails.
+do when it fails. If you back up with a tool of your own instead, read
+[Using your own backup tool](#using-your-own-backup-tool) for what it must save.
 
 **You need:**
 
@@ -99,6 +100,47 @@ deno task compose run --rm backup restic unlock
 The alert resolves by itself 14 days after the last complete backup, because the bundled
 VictoriaMetrics keeps 14 days of data. A "resolved" with no new `Backup done.` line in the log
 means the backup is still broken. A project that never turned the profile on gets no alert.
+
+## Using your own backup tool
+
+You can leave the `backup` profile off and save the server with a tool you already run, such as
+borg, your host's snapshots or a restic job of your own. Run every command below on the server, in
+the app's directory. `<db>` is `DB_NAME` from the env file. Your tool must save:
+
+1. **The database**, as a `pg_dump` in Postgres's custom format, which `pg_restore` can load. Write
+   it inside the `db` container, then copy it out, since `deno task compose` prints its own lines
+   on the terminal and would corrupt a dump sent there:
+
+   ```sh
+   deno task compose exec -T db pg_dump --format=custom -d <db> -f /tmp/db.dump
+   deno task compose cp db:/tmp/db.dump ./db.dump
+   deno task compose exec -T db rm /tmp/db.dump
+   chmod 600 db.dump
+   ```
+
+   Let your tool save `db.dump`. It holds every user's data, so only its owner may read it.
+   Do not copy `.volumes/postgres18` while the database runs: the files change under the copy, and
+   it may not start again.
+2. **The web push keys**, `infra/configs/vapid.json`. They exist on the server only. Without them,
+   every push subscription stops working.
+3. **The bundled file store** ([Files](files.md)): `.volumes/garage/data`, which holds the files,
+   and `.volumes/garage/meta/snapshots`, where Garage writes a copy of its metadata every hour.
+   Leave out the rest of `.volumes/garage/meta`: that database changes under a copy. The folders
+   belong to root, so your tool must read as root. A product on another S3 store relies on that
+   store's own backups instead.
+4. **The env file**. It holds the file store's key, and no backup on the server saves it. It stays
+   on your machine as `infra/envs/.env.prod`, and every deploy copies it to `infra/envs/.env` on
+   the server ([Deploy to a server](deploy.md#the-env-file)). Keep a copy of it away from the
+   server.
+
+Valkey (`kv`) is a cache: it need not be saved.
+
+Rehearse a restore once, as
+[Restore from a backup](restore.md#from-a-copy-made-by-another-tool) says, so you know your copy
+can be read before you need it.
+
+The `BackupMissing` alert watches the bundled container only. Give your own tool an alert of its
+own, or a failed backup goes unnoticed.
 
 ## Next
 

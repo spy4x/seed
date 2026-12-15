@@ -14,6 +14,7 @@ import { useFormat, When } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 
 /** One notification as the API sends it: the times are ISO timestamps, `readAt` is `null` unread. */
 export type NotificationRow =
@@ -39,7 +40,7 @@ export interface NotificationsScreenProps {
    * The error of the last read or write, such as an offline server: one of
    * {@link NOTIFICATION_MESSAGES}, or the API's own message.
    */
-  error: string | null
+  error: Message | null
   navigate?: Navigate
 }
 
@@ -50,8 +51,6 @@ export const NOTIFICATION_MESSAGES = {
   read: `NotificationsScreen.readFailed`,
   readAll: `NotificationsScreen.readAllFailed`,
 } as const
-
-const MESSAGE_KEYS: readonly string[] = Object.values(NOTIFICATION_MESSAGES)
 
 /**
  * One notification in the person's language: `You were invited to join «Family» as an editor.` The
@@ -67,9 +66,7 @@ export function notificationSentence(
   if (message.group !== undefined) {
     return (
       <Rich
-        parts={t.parts(message.key, {
-          group: message.group ?? t.t(`NotificationsScreen.someGroup`),
-        })}
+        parts={t.parts(message.key, { group: message.group })}
         tags={{ group: (text) => <bdi translate={false}>{text}</bdi> }}
       />
     )
@@ -93,9 +90,7 @@ export function NotificationsScreen(props: NotificationsScreenProps): JSX.Elemen
   const readAllPressed = useRef(false)
   const anyUnread = props.unreadCount > 0
   const t = useAppText()
-  const error = props.error !== null && MESSAGE_KEYS.includes(props.error)
-    ? t.t(props.error)
-    : props.error
+  const error = messageText(t, props.error)
   useEffect(() => {
     if (anyUnread || !readAllPressed.current) return
     readAllPressed.current = false

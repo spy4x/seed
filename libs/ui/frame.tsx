@@ -265,7 +265,7 @@ export function AppFrame(
   return (
     <AppShell
       items={navItems(activityGroupId, t, notes, keys)}
-      currentPath={currentPath}
+      currentPath={notes ? inNotesSection(currentPath) : currentPath}
       navigate={navigate}
       switcher={groupPicker || hasSearch
         ? ((place) =>
@@ -312,6 +312,17 @@ export function AppFrame(
       {shortcuts && <ShortcutsList {...shortcuts} />}
     </AppShell>
   )
+}
+
+/**
+ * The address the navigation marks while the notes are on. Tags lives in Notes' "More actions", so
+ * a tags page is read as a page inside the Notes section: the rail marks Notes as its section
+ * (`aria-current="true"`), never as the page. Any other address, `/tagsx` included, stays as it is.
+ */
+function inNotesSection(currentPath: string | undefined): string | undefined {
+  if (currentPath === undefined) return currentPath
+  const tags = currentPath === TAG_PATHS.list || currentPath.startsWith(`${TAG_PATHS.list}/`)
+  return tags ? `${NOTE_PATHS.list}${currentPath}` : currentPath
 }
 
 /**

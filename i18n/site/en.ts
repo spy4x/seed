@@ -190,8 +190,6 @@ export default {
     "1-minute demo with captions and music: clone, run, write a note, open the admin panel.",
   "HomeHero.aiPrompt":
     'Create my new product "Acme" from https://github.com/spy4x/seed and run it locally',
-  "HomeFeatures.billingAlt":
-    "A sample group's plan in the demo app, at the demo's example prices: Pro plan with its renewal date, €36.00 a month, for 4 members at €9.00 each, the owner included.",
   "HomeFeatures.eyebrow": "What you get",
   "HomeFeatures.title": "What already works",
   "HomeFeatures.lead":
@@ -212,8 +210,6 @@ export default {
     "A change shows up at once on every open screen. The app installs on a phone or computer, opens without internet and sends your changes when the connection is back.",
   "HomeFeatures.groupsTitle": "Groups with roles",
   "HomeFeatures.groupsLink": "How groups work",
-  "HomeFeatures.groupsAlt":
-    "The members of a group, each with their role, a button to invite people, and one member's menu open: Make Viewer, Make Admin, Remove from group.",
   "HomeFeatures.groupsText":
     "Every account starts with a group. Invite people, give each one a role from viewer to owner, and restore a deleted group within 30 days.",
   "HomeFeatures.adminTitle": "Admin panel",
@@ -465,7 +461,7 @@ export default {
   "FeatureBilling.fact3": "A grace period after a failed payment, 7 days by default",
   "FeatureBilling.fact4": "Plan limits checked on the server, not only in the app",
   "FeatureBilling.notYet1": "Payment providers other than Stripe",
-  "FeatureBilling.code": "Read docs/billing.md",
+  "FeatureBilling.code": "Read the billing guide",
   "FeaturePrivacy.nav": "Privacy",
   "FeaturePrivacy.title": "Accounts people can leave",
   "FeaturePrivacy.lead":
@@ -538,7 +534,7 @@ export default {
   "FeatureOffline.fact2": "“Keep mine” or “Use the server's” for each conflict",
   "FeatureOffline.fact3":
     "Turn it off with one setting, or remove it: delete one folder and follow a written checklist",
-  "FeatureOffline.code": "Read docs/offline.md",
+  "FeatureOffline.code": "Read the offline guide",
   "FeatureShortcuts.nav": "Keyboard shortcuts",
   "FeatureShortcuts.title": "Keyboard shortcuts in the app and the admin area",
   "FeatureShortcuts.lead":
@@ -951,6 +947,20 @@ export default {
   "Compare.faqTitle": "About this comparison",
   "Compare.ctaTitle": "See what Seed does in a minute",
   "Compare.ctaLead": "The demo is the app you get on day one. Check the table against it yourself.",
+  "ComparePage.vs": "Seed vs {product}",
+  "ComparePage.title": "Seed vs {product}: which SaaS starter fits you",
+  "ComparePage.description":
+    "Seed and {product} side by side: price, licence, hosting, sign-in, 2FA, groups, billing and admin. Dated, with every source linked.",
+  "ComparePage.lead":
+    "Seed is a free, MIT-licensed SaaS starter for products used by groups of people; here it is row by row against {product}, with a source for every claim.",
+  "ComparePage.caption": "Capabilities of Seed and {product}, checked on {date}",
+  "ComparePage.factsTitle": "When {product} fits better",
+  "ComparePage.factsLead":
+    "If it fits you better, use it. Its price, licence, stack and hosting, with the pages they come from.",
+  "ComparePage.all": "All starters compared",
+  "ComparePage.missingTitle": "No comparison here",
+  "ComparePage.missingDescription":
+    "This address compares Seed with nothing. The comparison page lists every starter it is set beside.",
   "Blog.title": "Blog",
   "Blog.intro": "What we are building, and what we learn on the way.",
   "Blog.rssLabel": "Subscribe to the blog's RSS feed",

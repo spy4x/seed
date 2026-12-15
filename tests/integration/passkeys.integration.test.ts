@@ -612,3 +612,90 @@ Deno.test("a passkey's stored counter never goes down, even when two sign-ins fi
       .toEqual([{ counter: "5" }])
   })
 })
+
+/** What `keyId`'s row stores about backups: `null` is a passkey whose eligibility is unknown. */
+async function backupFlags(sql: postgres.Sql, keyId: number) {
+  const [row] = await sql`
+    SELECT backup_eligible, backed_up FROM auth_passkeys WHERE key_id = ${keyId}`
+  return row
+}
+
+Deno.test("an added passkey stores that it is backup eligible", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await passwordAccount(app, "ada@example.com")
+    const { keyId } = await (await addPasskey(ada.visitor, new SoftPasskey(ORIGIN))).json()
+
+    expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: true, backedUp: true })
+  })
+})
+
+Deno.test("a backup-eligible passkey that still says so signs in and stays backup eligible", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await passwordAccount(app, "ada@example.com")
+    const passkey = new SoftPasskey(ORIGIN)
+    const { keyId } = await (await addPasskey(ada.visitor, passkey)).json()
+
+    expect((await passkeySignIn(browser(app), passkey)).status).toBe(200)
+    expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: true, backedUp: true })
+  })
+})
+
+Deno.test("a sign-in whose backup-eligible flag differs from the stored one is refused, with no session", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await passwordAccount(app, "ada@example.com")
+    const passkey = new SoftPasskey(ORIGIN)
+    const { keyId } = await (await addPasskey(ada.visitor, passkey)).json()
+    passkey.synced = false
+
+    const laptop = browser(app)
+    const refused = await passkeySignIn(laptop, passkey)
+    expect(refused.status).toBe(400)
+    expect(await apiError(refused)).toMatchObject({ message: PASSKEY_REFUSED })
+    expect((await laptop.get("/auth/methods")).status).toBe(401)
+    expect(app.logged).toContain(
+      `warn: a passkey sign-in was refused: malformed key=${keyId} user=${ada.id}`,
+    )
+    expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: true, backedUp: true })
+  })
+})
+
+Deno.test("a known backup eligibility is kept when a sign-in is not backed up", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await passwordAccount(app, "ada@example.com")
+    const { keyId } = await (await addPasskey(ada.visitor, new SoftPasskey(ORIGIN))).json()
+
+    await app.db.passkeys.recordUse(keyId, { counter: 1, backedUp: false })
+    expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: true, backedUp: false })
+  })
+})
+
+Deno.test("a passkey stored before backup eligibility was kept signs in unchecked and stays unknown when not backed up", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await passwordAccount(app, "ada@example.com")
+    const passkey = new SoftPasskey(ORIGIN)
+    const { keyId } = await (await addPasskey(ada.visitor, passkey)).json()
+    await sql`UPDATE auth_passkeys SET backup_eligible = NULL WHERE key_id = ${keyId}`
+    passkey.synced = false
+
+    expect((await passkeySignIn(browser(app), passkey)).status).toBe(200)
+    expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: null, backedUp: false })
+  })
+})
+
+Deno.test("a passkey stored before backup eligibility was kept becomes backup eligible at a backed-up sign-in", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await passwordAccount(app, "ada@example.com")
+    const passkey = new SoftPasskey(ORIGIN)
+    const { keyId } = await (await addPasskey(ada.visitor, passkey)).json()
+    await sql`UPDATE auth_passkeys SET backup_eligible = NULL WHERE key_id = ${keyId}`
+
+    expect((await passkeySignIn(browser(app), passkey)).status).toBe(200)
+    expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: true, backedUp: true })
+  })
+})

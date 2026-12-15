@@ -82,8 +82,8 @@ com quatro papéis e convites, cobrança por membro no Stripe com plano grátis 
 painel admin em domínio próprio, armazenamento de arquivos, notificações no app, por web push e no
 Telegram, app que funciona offline e nove idiomas, português do Brasil incluído.
 
-Os limites, sem rodeio: só Stripe, servidores em Deno 2 (Node e Bun estão [nos planos][runtime],
-sem data), nada de serverless, e um mantenedor só, que sou eu.
+Os limites, sem rodeio: só Stripe, ferramentas e testes em Deno (os servidores também rodam em
+[Node e Bun][runtime]), nada de serverless, e um mantenedor só, que sou eu.
 
 ## Por onde começar?
 
@@ -94,7 +94,7 @@ boleto via Stripe, ou outro gateway. A tabela cai para uma ou duas opções. Se 
 
 [seed]: https://github.com/spy4x/seed
 [billing]: https://github.com/spy4x/seed/blob/main/docs/billing.md
-[runtime]: https://github.com/spy4x/seed/issues/623
+[runtime]: /blog/seed-roda-em-deno-node-e-bun
 [opensaas]: https://github.com/wasp-lang/open-saas
 [next]: https://github.com/nextjs/saas-starter
 [ix]: https://github.com/ixartz/SaaS-Boilerplate

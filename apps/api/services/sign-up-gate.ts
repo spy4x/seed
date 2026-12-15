@@ -12,15 +12,14 @@
 import { normalizeEmail } from "@spy4x/server/auth"
 import { PlanError } from "@domain/billing"
 import { GroupError, InvitationError } from "@domain/groups"
-import { SIGN_UP_CLOSED_MESSAGE } from "@domain/identity"
+import { SIGN_UP_CLOSED_MESSAGE, type SignUpMode } from "@domain/identity"
 import {
   invitationLookup,
   type InvitationPlan,
   type PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
 
-/** `open`: anyone may make an account. `invite`: only a person a member invited. */
-export type SignUpMode = `open` | `invite`
+export type { SignUpMode }
 
 /** Thrown by a flow that would make an account the gate refused; routes answer `SIGN_UP_CLOSED`. */
 export class SignUpClosedError extends Error {

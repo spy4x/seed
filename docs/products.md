@@ -22,31 +22,39 @@ product's first pull request:
 1. Record the Seed commit the copy came from, in `.seed/commit`. That is the Seed commit whose
    files are exactly those of the product's first commit. Seed's newest commit is not always it: a
    commit that lands in Seed between the copy and this step would be skipped by every later sync,
-   without an error. `deno task init` writes Seed's current `main` when the file is missing, so
-   check it, and write the right one yourself:
+   without an error. When the file is missing, `deno task init` writes the Seed commit whose files
+   match one of the product's first commits, and Seed's current `main` only when none matches. So
+   check it, and write the right one yourself when it is wrong:
 
    ```sh
    git fetch --quiet https://github.com/spy4x/seed main
    COPY=$(git rev-list --max-parents=0 HEAD)  # the product's first commit
-   mkdir -p .seed && git log --format='%H %T' FETCH_HEAD \
-     | awk -v t="$(git rev-parse "$COPY^{tree}")" '$2 == t { print $1; exit }' > .seed/commit
-   cat .seed/commit
+   if TREE=$(git rev-parse --verify --quiet "$COPY^{tree}"); then
+     mkdir -p .seed && git log --format='%H %T' FETCH_HEAD \
+       | awk -v t="$TREE" '$2 == t { print $1; exit }' > .seed/commit
+     cat .seed/commit
+   else
+     echo "$(echo "$COPY" | wc -l) root commits: set COPY to the one that brought Seed in"
+   fi
    ```
 
    `%T` is a commit's tree: two commits with the same tree hold the same files. If the product
-   brought Seed in with a commit of its own rather than the template, set `COPY` to that commit.
+   brought Seed in with a commit of its own rather than the template, or the command finds more
+   than one first commit, set `COPY` to that commit and run the lines from `if` on again.
 
    When nothing is printed, no Seed commit matches: the product changed files before its first
    commit. Then take the newest Seed commit older than the copy, and take Seed's changes once
-   right away (below), so whatever Seed changed after it arrives now:
+   right away (below), so whatever Seed changed after it arrives now. The author date (`%aI`)
+   is used because amending the first commit keeps it:
 
    ```sh
-   git log -1 --first-parent --format=%H --before="$(git log -1 --format=%cI "$COPY")" FETCH_HEAD \
+   git log -1 --first-parent --format=%H --before="$(git log -1 --format=%aI "$COPY")" FETCH_HEAD \
      > .seed/commit
    ```
 
-   Pursekin is that case: its first commit on Seed ([pursekin#83](https://github.com/spy4x/pursekin/pull/83)) copied Seed's files at
-   `fc379655` and changed some of them in the same commit.
+   Pursekin is that case: its first commit on Seed
+   ([pursekin#83](https://github.com/spy4x/pursekin/pull/83)) copied Seed's files at `fc379655`
+   and changed some of them in the same commit.
 
 2. Create an empty `.seed/skip`. It lists Seed's paths, one per line, that the product never takes
    changes for. Those are the files it deleted and the files that are entirely its own, such as its
@@ -73,7 +81,13 @@ Each sync is one pull request in the product, on its own branch.
 
    ```sh
    git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
+   cat .seed/commit
+   git rev-parse FETCH_HEAD
    ```
+
+   The two lines must print the same commit. When they differ, the patch did not apply and
+   `.seed/commit` still names the old Seed commit: see
+   [When the patch does not apply](#when-the-patch-does-not-apply).
 
 3. Run every check before opening the pull request:
 
@@ -104,6 +118,10 @@ Some files are slots that Seed ships empty for the product to replace, such as t
 kinds of group activity, `libs/domain/groups/product-activity.ts`
 ([Connect a feature to the app](aggregate-extras.md#add-a-kind-to-the-activity-log)). Replace the
 file and list it in `.seed/skip` too.
+
+A product's own personal-token API routes go into one list, `apps/api/features/token-api-resources.ts`
+([Adding routes for a product](token-api.md#adding-routes-for-a-product)). Add a line there and keep
+Seed's; do not skip the file.
 
 ## Give back to Seed
 

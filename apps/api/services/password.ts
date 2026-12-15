@@ -157,6 +157,7 @@ export function createPasswordOperations(own: SignInParts): PasswordOperations {
           )
           // An operator's blog upload tokens go too: one minted with a stolen session ends here.
           await tx.blogUploadTokens.revokeAllOf(user.id, "password-change", auditedRequest)
+          await tx.operatorTokens.revokeAllOf(user.id, "password-change", auditedRequest)
           await unlinkTelegramOf(tx, c, user.id, "password-change")
           return { session, revokedTokens }
         })

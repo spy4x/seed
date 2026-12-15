@@ -211,6 +211,9 @@ export default {
   "AdminAuditEvent.uploadTokenUsed": "Vídeo do blog enviado com um token",
   "AdminAuditEvent.uploadTokenRevoked": "Token de envio do blog revogado",
   "AdminAuditEvent.uploadTokenRefused": "Token de envio do blog recusado",
+  "AdminAuditEvent.operatorTokenCreated": "Token de operador criado",
+  "AdminAuditEvent.operatorTokenRevoked": "Token de operador revogado",
+  "AdminAuditEvent.operatorTokenRefused": "Token de operador recusado",
   "AdminAuditEvent.pictureChanged": "Foto de perfil alterada",
   "AdminAuditEvent.pictureRemovedByPerson": "Foto de perfil removida",
   "AdminAuditEvent.signedInWithLink": "Entrou com um link por e-mail",
@@ -222,6 +225,7 @@ export default {
   "AdminAuditEvent.cancellationUndone": "Cancelamento desfeito por um operador",
   "AdminAuditEvent.planGiven": "Plano pago dado de presente por um operador",
   "AdminAuditEvent.giftEnded": "Presente encerrado por um operador",
+  "AdminAuditEvent.giftExpired": "Presente chegou à data de término",
   "AdminAuditEvent.catalogItemCreated": "Item do catálogo adicionado",
   "AdminAuditEvent.catalogItemUpdated": "Item do catálogo salvo",
   "AdminAuditEvent.catalogItemPublished": "Item do catálogo publicado",
@@ -386,6 +390,8 @@ export default {
   "AdminBillingCustomer.cancellationUndone": "Cancelamento desfeito",
   "AdminBillingCustomer.planGiven": "Plano pago dado de presente",
   "AdminBillingCustomer.giftEnded": "Presente encerrado",
+  "AdminBillingCustomer.giftExpired": "Presente expirado",
+  "AdminBillingCustomer.onEndDate": "Automaticamente, na data de término.",
   "AdminBillingCustomer.by": "Por {operator}.",
   "AdminBillingCustomer.byRemoved": "Por um operador que já foi removido.",
   "AdminBillingCustomer.note": "Observação: {note}",
@@ -465,6 +471,7 @@ export default {
   "AdminBlog.noMatchHint": "Tente outro título ou limpe os filtros.",
   "AdminBlog.clear": "Limpar filtros",
   "AdminBlog.goesLive": "Publica em {date}",
+  "AdminBlog.unpublished": "Despublicado",
   "AdminBlog.notYet": "Ainda não",
   "AdminBlog.colTitle": "Título",
   "AdminBlog.colTopic": "Tema",
@@ -514,14 +521,14 @@ export default {
   "AdminBlogChannels.signInOk": "O login no LinkedIn vale até {date}.",
   "AdminBlogChannels.signInSoon": {
     "one":
-      "O login no LinkedIn expira daqui a {count} dia, em {date}. Renove com <cmd>{command}</cmd>.",
+      "O login no LinkedIn expira daqui a {count} dia, em {date}. Renove com <cmd>{command}</cmd>, cole as linhas que ele mostra no arquivo env do servidor e faça o deploy.",
     "many":
-      "O login no LinkedIn expira daqui a {count} dias, em {date}. Renove com <cmd>{command}</cmd>.",
+      "O login no LinkedIn expira daqui a {count} dias, em {date}. Renove com <cmd>{command}</cmd>, cole as linhas que ele mostra no arquivo env do servidor e faça o deploy.",
     "other":
-      "O login no LinkedIn expira daqui a {count} dias, em {date}. Renove com <cmd>{command}</cmd>.",
+      "O login no LinkedIn expira daqui a {count} dias, em {date}. Renove com <cmd>{command}</cmd>, cole as linhas que ele mostra no arquivo env do servidor e faça o deploy.",
   },
   "AdminBlogChannels.signInExpired":
-    "O login no LinkedIn expirou em {date}. Os posts ficam esperando até você rodar <cmd>{command}</cmd>.",
+    "O login no LinkedIn expirou em {date}. Os posts ficam esperando até você rodar <cmd>{command}</cmd>, colar as linhas que ele mostra no arquivo env do servidor e fazer o deploy.",
   "AdminBlogChannels.loading": "Carregando canais de divulgação",
   "AdminBlogChannels.listError":
     "Não foi possível carregar os canais de divulgação. Tente de novo daqui a pouco.",
@@ -658,8 +665,11 @@ export default {
   "AdminBlogSharing.presetLanguage": "Idioma errado",
   "AdminBlogSharing.presetLater": "Mais tarde",
   "AdminBlogSharing.linkRequired": "Adicione o link.",
-  "AdminBlogSharing.autoHint": "Publica automaticamente quando o post for ao ar.",
+  "AdminBlogSharing.autoIdle":
+    "Nada está na fila para publicar aqui. Publique agora, ou publique você mesmo e marque como publicado.",
+  "AdminBlogSharing.postNow": "Publicar agora",
   "AdminBlogSharing.posting": "Publicando…",
+  "AdminBlogSharing.postingAgain": "Publicando de novo",
   "AdminBlogSharing.autoFailed":
     "Não foi possível publicar: {reason}. Tente de novo ou publique manualmente e marque como publicado.",
   "AdminBlogSharing.autoNoKey":
@@ -897,7 +907,7 @@ export default {
   "AdminBlogEditor.topicHint": "Agrupa os posts na página do blog. Escolha um ou digite um novo.",
   "AdminBlogEditor.authorUrl": "Link do autor",
   "AdminBlogEditor.authorUrlHint":
-    "O nome do autor no post vai levar para cá, como a página “Sobre mim”, para que leitores e buscadores saibam quem o escreveu. Deixe em branco se não quiser link.",
+    "Link no nome do autor no post, como a página “Sobre mim”. Deixe em branco se não quiser link.",
   "AdminBlogEditor.relatedFeature": "Recurso relacionado",
   "AdminBlogEditor.relatedFeatureHint":
     "A página de recurso do site de que o post trata, como realtime para /features/realtime. O post leva a ela abaixo da linha do autor. Deixe em branco se não houver.",
@@ -1527,12 +1537,10 @@ export default {
   "AdminFrame.sections": "Seções do admin",
   "AdminFrame.shortcuts": "Atalhos de teclado",
   "AdminFrame.signOut": "Sair",
-  "AdminFrame.comingSoon": "{title} chega em breve",
   "AdminFrame.noAccess": "Sem acesso",
   "AdminFrame.noAccessDescription":
     "Esta conta não é de operador. Saia e entre com uma conta de operador.",
   "AdminFrame.noAccessHint": "Um administrador pode dar essa função com <code>{command}</code>.",
-  "AdminFrame.comingSoonBadge": "Em breve",
   "AdminFrame.signInTitle": "Entrada de operadores",
   "AdminFrame.signInText": "Para quem administra este produto. Entre com sua conta de operador.",
   "AdminFrame.demoNote":
@@ -1889,7 +1897,7 @@ export default {
   "AdminImports.ready": "Pronta",
   "AdminImports.failed": "Com falha",
   "AdminImports.needsInput": "Aguarda resposta",
-  "AdminImports.inputReason": "Aguardando: {reason}",
+  "AdminImports.inputReason": "Aguardando: <reason>{reason}</reason>",
   "AdminImports.committing": "Salvando",
   "AdminImports.committed": "Salva",
   "AdminImports.undone": "Desfeita",
@@ -2171,6 +2179,9 @@ export default {
   "AdminSystem.developmentBuild": "Build de desenvolvimento",
   "AdminSystem.commit": "Commit",
   "AdminSystem.runtime": "Runtime",
+  "AdminSystem.signUp": "Cadastro",
+  "AdminSystem.signUpOpen": "Aberto a todos",
+  "AdminSystem.signUpInvite": "Somente por convite",
   "AdminUser.notFound": "Usuário não encontrado",
   "AdminUser.thePerson": "A pessoa",
   "AdminUser.doneBlock": "A conta de {name} foi bloqueada e desconectada de todos os dispositivos.",

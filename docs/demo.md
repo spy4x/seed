@@ -75,7 +75,7 @@ The account is shared, so the API keeps visitors from taking it over or reaching
   every other host. Nobody can change its password, address or second factor, or delete it.
 - A wrong password never locks it, so one visitor cannot lock the others out. The sign-in's
   limit per network address still holds: its sign-in never sets or honours a device cookie
-  ([several-projects.md](several-projects.md#what-the-projects-share)).
+  ([several-projects.md](several-projects.md#the-proxy-network)).
 - `apps/api/routes/admin/demo-guard.ts` refuses it the actions that outlive the nightly wipe or
   reach real people or services, with 403 and `DEMO_REFUSED`: the blog (posts, sharing channels
   and shares) and contact links (seedsaas.com's own content, which the wipe keeps), the catalog
@@ -218,14 +218,17 @@ They are reviewed in pull requests like code, and a product built on Seed delete
   version; with demo mode off it reads no file. `deno task db:seed` loads them too, in
   development and in the demo. A broken file is logged and loads nothing; `deno task check`
   refuses one first (`seed-posts.test.ts`).
-- **Matched by slug.** A file matches the post at its slug, or the post from a file that a
-  "Change URL" moved away from that slug; that post keeps its new address, and the old one
-  redirects to it. A missing post is created, one that differs from its file is changed to match
-  it as a new version, and one that matches is left alone, so loading twice writes nothing. A
-  post no file names stays. The file wins: an operator's edit to one of these posts in the admin
-  app is undone at the next start. Only a post renamed before it was ever published comes back
-  as a copy at the file's slug, since no redirect was kept for it. An operator's own post that
-  moved away from a slug is never matched by a file that later takes that slug.
+- **Matched by slug.** A file matches only a post that a file created: the one at its slug, or
+  the one a "Change URL" moved away from that slug; that post keeps its new address, and the old
+  one redirects to it. A missing post is created, one that differs from its file is changed to
+  match it as a new version, and one that matches is left alone, so loading twice writes nothing.
+  A post no file names stays. The file wins: an operator's edit to one of these posts in the
+  admin app is undone at the next start. Only a post renamed before it was ever published comes
+  back as a copy at the file's slug, since no redirect was kept for it.
+- **An operator's own post is never overwritten.** When one holds a file's slug, the file is
+  skipped and the worker logs a warning naming it. So is a file whose post moved to the slug of
+  another file (that file owns the post), and a translation whose original was skipped or is no
+  post from a file.
 - **Dated by `publishAt`.** A date in the past publishes the post with that date; one in the
   future schedules it, and the `blog.publish` job publishes it then.
 - **Mailed only when asked.** `newsletter: true` stores the `news` list, and the `blog.publish`

@@ -13,6 +13,7 @@ tldr:
 topic: En détail
 intro: "Tout SaaS pour équipes répond à la même question à chaque requête : cette personne a-t-elle le droit de toucher cette ligne ? Voici comment Seed y répond dans une seule base Postgres, avec le vrai code, et le seul endroit où il échange de la sûreté contre de la simplicité."
 coverAlt: "Une serre divisée en pièces de verre, chacune avec ses plantes et sa porte violette, une clé suspendue à côté de chaque porte."
+relatedFeature: groups
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
 publishAt: 2026-11-06T09:00:00Z
@@ -53,7 +54,7 @@ CREATE TABLE group_members (
 ```
 
 Postgres tient lui-même deux règles : un rôle va de 1 à 4, et un index unique partiel autorise
-exactement un propriétaire par groupe. Un transfert de propriété rétrograde l’ancien propriétaire
+au plus un propriétaire par groupe. Un transfert de propriété rétrograde l’ancien propriétaire
 avant de promouvoir le nouveau, dans une transaction, car cet index refuse deux propriétaires même
 un instant. Chaque ligne d’une fonctionnalité (une note, une étiquette, un fichier) a sa propre
 colonne `group_id`.
