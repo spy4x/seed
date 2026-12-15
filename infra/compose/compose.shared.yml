@@ -12,7 +12,10 @@ services:
       args:
         - POSTGRES_IMAGE=docker.io/library/postgres:19.0
     restart: unless-stopped
-    command: [ 
+    # Compose kills a container 10 s after asking it to stop; a recreate on deploy can need longer
+    # for the shutdown checkpoint of a large shared_buffers.
+    stop_grace_period: 60s
+    command: [
         'postgres', 
         '-c', 
         'shared_preload_libraries=pg_stat_statements',
@@ -1045,6 +1048,8 @@ services:
       db:
         condition: service_healthy
       pgbouncer:
+        condition: service_healthy
+      kv:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
