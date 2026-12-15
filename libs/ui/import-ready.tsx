@@ -7,6 +7,7 @@ import type { JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { Checkbox } from "@spy4x/preact-ui/checkbox"
+import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { useFormat } from "@spy4x/preact-ui/format"
 import { type ColumnMap, ImportMapper, type ImportPreviewRow } from "@spy4x/preact-ui/import-mapper"
 import { Notice } from "@spy4x/preact-ui/notice"
@@ -77,12 +78,59 @@ export interface ImportReadyProps {
   keep?: readonly number[]
   onChoose?: (row: number, field: string, value: string) => void
   onKeep?: (row: number, on: boolean) => void
+  /** The cancel was asked for and has not answered yet. */
+  cancelling?: boolean
+  /** Deletes the import with its file, once the person confirmed it. */
+  onCancel?: () => void
+}
+
+/**
+ * "Cancel import" behind a confirmation, for an import read but not saved: the server deletes it
+ * with its file. Dismissing the dialog returns focus to the button (the dialog restores it).
+ */
+export function CancelImport(
+  props: { cancelling?: boolean; disabled?: boolean; onCancel?: () => void },
+): JSX.Element {
+  const t = useAppText()
+  const [confirming, setConfirming] = useState(false)
+  return (
+    <>
+      <Button
+        type="button"
+        variant="secondary"
+        class={IMPORT_WIDE_BUTTON}
+        busy={props.cancelling}
+        busyLabel={t.t(`Import.cancelling`)}
+        disabled={props.disabled}
+        data-e2e="import-cancel"
+        onClick={() => setConfirming(true)}
+      >
+        {t.t(`Import.cancelImport`)}
+      </Button>
+      {confirming && (
+        <ConfirmDialog
+          title={t.t(`Import.cancelTitle`)}
+          message={t.t(`Import.cancelText`)}
+          confirmLabel={t.t(`Import.cancelImport`)}
+          cancelLabel={t.t(`Import.cancelKeep`)}
+          tone="danger"
+          dataE2E="import-cancel-dialog"
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false)
+            props.onCancel?.()
+          }}
+        />
+      )}
+    </>
+  )
 }
 
 /**
  * A read import: the mapper, the check's line, the review's rows when the kind has a review, the
- * refused rows past the preview, and the main button. The button is never disabled: with a required
- * field unmapped it moves focus to that field, and with no row to save it says why.
+ * refused rows past the preview, the main button and "Cancel import". The main button is disabled
+ * only offline or while a cancel runs: with a required field unmapped it moves focus to that field,
+ * and with no row to save it says why.
  */
 export function ImportReadyStep(props: ImportReadyProps): JSX.Element {
   const { summary, words, check, mapping, committing = false, keep = [] } = props
@@ -183,11 +231,16 @@ export function ImportReadyStep(props: ImportReadyProps): JSX.Element {
             class={IMPORT_WIDE_BUTTON}
             busy={committing}
             busyLabel={t.t(`Import.committing`)}
-            disabled={props.offline}
+            disabled={props.offline || props.cancelling}
             data-e2e="import-submit"
           >
             {words.submit(check ? toSave(check, keep) : total)}
           </Button>
+          <CancelImport
+            cancelling={props.cancelling}
+            disabled={props.offline}
+            onCancel={props.onCancel}
+          />
         </div>
       </div>
     </ScreenForm>
