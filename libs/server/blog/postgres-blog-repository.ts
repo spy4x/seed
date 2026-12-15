@@ -251,7 +251,8 @@ export class PostgresBlogRepository {
   async create(id: string, fields: BlogPostFields, actor: BlogActor): Promise<BlogPost> {
     return await this.write(async (tx) => {
       await checkTranslation(tx, id, fields)
-      const [row] = await tx<BlogPostRow[]>`
+      // A taken id answers the post already there, so a retry is told apart without a second read.
+      const [{ created, ...row }] = await tx<(BlogPostRow & { created: boolean })[]>`
         INSERT INTO blog_posts (
           id, slug, title, seo_title, description, tldr, topic, cover_url, cover_alt, body_md,
           language, translation_of, author_id, author_name, author_url, intro, related_feature
@@ -263,15 +264,13 @@ export class PostgresBlogRepository {
             FROM users WHERE id = ${actor.userId}),
           ${fields.authorUrl}, ${fields.intro}, ${fields.relatedFeature}
         )
-        ON CONFLICT (id) DO NOTHING
-        RETURNING *
+        ON CONFLICT (id) DO SELECT
+        RETURNING *, old.id IS NULL AS created
       `
-      if (!row) {
-        const [first] = await tx<BlogPostRow[]>`SELECT * FROM blog_posts WHERE id = ${id}`
-        if (
-          first && first.version === 1 && first.slug === fields.slug &&
-          first.authorId === actor.userId
-        ) return toBlogPost(first)
+      if (!created) {
+        if (row.version === 1 && row.slug === fields.slug && row.authorId === actor.userId) {
+          return toBlogPost(row)
+        }
         throw new BlogError(`ID_ALREADY_EXISTS`, `A post with this id exists already.`)
       }
       await keepRevision(tx, id, actor)

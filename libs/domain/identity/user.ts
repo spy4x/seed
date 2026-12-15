@@ -144,6 +144,8 @@ export const userPushTokenSchemaBase = type({
   endpoint: `string <= ${PUSH_SUBSCRIPTION_LIMITS.endpoint} = ''`,
   auth: `string <= ${PUSH_SUBSCRIPTION_LIMITS.auth} = ''`,
   p256dh: `string <= ${PUSH_SUBSCRIPTION_LIMITS.p256dh} = ''`,
+  /** "Firefox on Linux", from the session that added the device; '' for "Unknown device". */
+  deviceName: `string <= 100 = ''`,
 })
 export type UserPushTokenBase = typeof userPushTokenSchemaBase.infer
 

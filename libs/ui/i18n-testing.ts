@@ -74,9 +74,11 @@ const DATA_PLACES = `script, style, time, [translate="no"]`
 
 /**
  * A time zone's label, `Berlin, Europe · GMT+1` or `St. John’s, America · GMT-3:30`: a place and
- * an offset, data and not a message.
+ * an offset, data and not a message. From `@spy4x/time` 1.143.1 a no-break space comes before the
+ * dot, so the dot stays on the place's line.
  */
-export const ZONE_LABEL = /(?:[\p{L}'’. _-]+, )*[\p{L}'’. _-]+ · GMT(?:[+−-]\d{1,2}(?::\d\d)?)?/gu
+export const ZONE_LABEL =
+  /(?:[\p{L}'’. _-]+, )*[\p{L}'’. _-]+[ \u00a0]· GMT(?:[+−-]\d{1,2}(?::\d\d)?)?/gu
 
 /**
  * The English words a person reads under `root` outside the pseudo-language's marks: its text and

@@ -34,6 +34,19 @@ Deno.test("Dockerfile.base copies the deno.json of every workspace member", asyn
   ).toEqual([])
 })
 
+Deno.test("Dockerfile.base copies the root files deno install reads", async () => {
+  // `deno install --frozen` compares deno.lock with deno.jsonc and package.json's `overrides`.
+  const dockerfile = await Deno.readTextFile(`${ROOT}Dockerfile.base`)
+  const copy = dockerfile.split("\n").find((line) => /^COPY\s+deno\.jsonc\s/.test(line)) ?? ``
+  const missing = [`deno.jsonc`, `deno.lock`, `package.json`].filter((path) =>
+    !copy.split(/\s+/).includes(path)
+  )
+  expect(
+    missing,
+    `Dockerfile.base copies every root file deno install reads before it runs, or the install fails with "The lockfile is out of date" (tests/dockerfile-base.test.ts); add each file below to the COPY deno.jsonc line.`,
+  ).toEqual([])
+})
+
 Deno.test("Dockerfile.base copies no config of a directory that is not a workspace member", async () => {
   const members = workspaceMembers(await Deno.readTextFile(`${ROOT}deno.jsonc`))
   const copied = copiedConfigs(await Deno.readTextFile(`${ROOT}Dockerfile.base`))

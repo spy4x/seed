@@ -1,10 +1,19 @@
 import { type Context, Hono } from "hono"
 import type { MiddlewareHandler } from "hono"
 import { isUuid } from "@spy4x/platform/universal/uuid"
-import { BlogVideoError, type PostVideoKind, postVideoKindOf } from "@domain/blog"
+import { PayloadTooLargeError, readBoundedBody, readContentLength } from "@spy4x/net/bounded-body"
+import { matchesContentType, SNIFF_BYTES } from "@spy4x/server/storage"
+import {
+  BlogVideoError,
+  POST_VIDEO_ASSETS,
+  type PostVideoAsset,
+  type PostVideoKind,
+  postVideoKindOf,
+} from "@domain/blog"
 import type { BlogActor } from "@server/blog/postgres-blog-repository.ts"
+import { FilesOffError } from "@server/files/files.ts"
 import type { APIContext } from "../../_types.ts"
-import type { BlogVideoApproval } from "../../services/blog-video-approval.ts"
+import type { BlogVideoApproval, PostVideoAssetFile } from "../../services/blog-video-approval.ts"
 import {
   BLOG_VIDEO_BODY_MAX_BYTES,
   BLOG_VIDEO_DRAFT_BODY_MAX_BYTES,
@@ -29,6 +38,10 @@ export interface BlogVideoApprovalRouteDependencies {
  * - `POST …/:kind/approve` approves `{ cutVersion, publishAt? }` and queues its sends; another
  *   cut answers 409 `VIDEO_CUT_CHANGED`.
  * - `POST …/:kind/withdraw` makes it a draft again; 409 `VIDEO_ALREADY_SENT` once a channel sent it.
+ * - `PUT …/:kind/captions` (raw WebVTT, `text/vtt`, at most 1 MiB) and `PUT …/:kind/thumbnail`
+ *   (raw `image/jpeg` or `image/png`, at most 2,000,000 bytes) replace the cut's file → `{ video }`;
+ *   an approved cut becomes a draft again. Refusals: 415 `FILE_TYPE`, 413 `FILE_TOO_LARGE`, 422
+ *   `FILE_CONTENT`, 409 `VIDEO_ALREADY_SENT`, 409 `FILES_OFF`.
  *
  * `:kind` is `video` or `short`.
  */
@@ -38,7 +51,9 @@ export function createBlogVideoApprovalRoutes(
   const one = `/blog/posts/:id/videos/:kind`
   return new Hono<APIContext>()
     .onError((error, c) => {
-      if (error instanceof BlogVideoError) return blogVideoErrorResponse(c, error)
+      if (error instanceof BlogVideoError || error instanceof FilesOffError) {
+        return blogVideoErrorResponse(c, error)
+      }
       throw error
     })
     .get(`/blog/posts/:id/videos`, limit, async (c) => {
@@ -56,6 +71,44 @@ export function createBlogVideoApprovalRoutes(
     .post(`${one}/withdraw`, limit, async (c) => {
       return c.json(await approval.withdraw(postIdOf(c), kindOf(c), actorOf(c)))
     })
+    .put(`${one}/:asset{captions|thumbnail}`, limit, async (c) => {
+      const postId = postIdOf(c)
+      const kind = kindOf(c)
+      const asset = c.req.param(`asset`) as PostVideoAsset
+      const file = await readAsset(c, asset)
+      return c.json(await approval.replaceAsset(postId, kind, asset, file, actorOf(c)))
+    })
+}
+
+/**
+ * The raw body of a captions or thumbnail upload, checked against `POST_VIDEO_ASSETS[asset]`:
+ * `FILE_TYPE` for another declared type, `FILE_TOO_LARGE` over the cap (before reading anything
+ * when `Content-Length` says so), and `FILE_CONTENT` for an empty body or bytes that are not the
+ * declared type.
+ */
+async function readAsset(
+  c: Context<APIContext>,
+  asset: PostVideoAsset,
+): Promise<PostVideoAssetFile> {
+  const rule = POST_VIDEO_ASSETS[asset]
+  const contentType = (c.req.header(`content-type`) ?? ``).split(`;`)[0].trim().toLowerCase()
+  if (!rule.types.includes(contentType)) {
+    throw new BlogVideoError(`FILE_TYPE`, `The ${asset} must be ${rule.types.join(` or `)}.`)
+  }
+  const tooLarge = () =>
+    new BlogVideoError(`FILE_TOO_LARGE`, `The ${asset} may be at most ${rule.maxBytes} bytes.`)
+  if ((readContentLength(c.req.raw.headers) ?? 0) > rule.maxBytes) throw tooLarge()
+  let bytes: Uint8Array
+  try {
+    bytes = await readBoundedBody(c.req.raw, { maxBytes: rule.maxBytes })
+  } catch (error) {
+    if (error instanceof PayloadTooLargeError) throw tooLarge()
+    throw new BlogVideoError(`INVALID_REQUEST`, `The file did not arrive whole. Try again.`)
+  }
+  if (bytes.length === 0 || !matchesContentType(bytes.subarray(0, SNIFF_BYTES), contentType)) {
+    throw new BlogVideoError(`FILE_CONTENT`, `This file is not the ${contentType} its type says.`)
+  }
+  return { bytes, contentType }
 }
 
 /** The post id of the path; an id that is no UUID is no post. */
