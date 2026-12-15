@@ -1402,7 +1402,7 @@ describe("the public website", () => {
     expect(graph.some((entity) => isType(entity, "BreadcrumbList"))).toBe(true)
   })
 
-  it("links both Runs on Seed titles to their product, Ringmaster's as Pursekin's (#1367)", async () => {
+  it("links every Built with Seed title to its product's site, Issuemill's as Pursekin's (#1367)", async () => {
     const { html } = await page("/for-founders")
     const band = element(html.slice(html.lastIndexOf(`<ul`, html.indexOf(`"built-on-seed"`))), `ul`)
     expect(band).toBeDefined()
@@ -1411,7 +1411,7 @@ describe("the public website", () => {
 
     expect(titles).toEqual([
       { name: "Pursekin", href: "https://pursekin.com" },
-      { name: "Ringmaster", href: "https://antonshubin.com/tools/ringmaster" },
+      { name: "Issuemill", href: "https://issuemill.com" },
     ])
   })
 

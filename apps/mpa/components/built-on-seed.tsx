@@ -36,10 +36,8 @@ export function BuiltOnSeed({ id, tone = "alt" }: BuiltOnSeedProps): JSX.Element
               class="flex flex-col gap-3 rounded-card border border-subtle bg-surface p-6"
             >
               <h3 class="text-lg font-semibold" {...NO_TRANSLATE}>
-                {/* The name links to the product's site unless the card's own link already does. */}
-                {product.band.href === product.site
-                  ? product.name
-                  : <a href={product.site} class="underline underline-offset-4">{product.name}</a>}
+                {/* Every card's name links to its product's site, so the cards match (#1367). */}
+                <a href={product.site} class="underline underline-offset-4">{product.name}</a>
               </h3>
               <p class="text-muted text-pretty">{t.t(product.band.text)}</p>
               <a href={product.band.href} class={`mt-auto ${link}`}>
