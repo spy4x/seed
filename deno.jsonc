@@ -298,7 +298,7 @@
       "command": "deno run -A media/demo/recipe/record.ts",
       "description": "Records the README's demo video into media/demo; --encode re-encodes the last take (media/demo/recipe/README.md)"
     },
-    // reads .volumes to refuse starting Postgres 18 beside unmoved Postgres 16 data; binds the host ports the project publishes, for a moment, to refuse a start when one is taken
+    // reads .volumes to refuse starting the current Postgres beside an older version's unmoved data; binds the host ports the project publishes, for a moment, to refuse a start when one is taken
     "compose": {
       "command": "deno run -R=./infra,./.volumes --allow-run=docker,podman --allow-net=127.0.0.1,0.0.0.0 ./infra/scripts/compose.ts",
       "description": "Runs Compose for the project; refuses a start when a host port it needs is taken"
@@ -307,9 +307,9 @@
       "command": "deno run -R=./infra -W=infra/envs/.env,infra/envs/.env.tmp --allow-run=docker,podman ./infra/scripts/errors-setup.ts",
       "description": "With the errors profile running: makes GlitchTip's superuser and two projects, and writes their DSNs into the env file"
     },
-    "db:upgrade-18": {
-      "command": "deno run -R=./infra,./.volumes,./.db-upgrade -W=./.db-upgrade --allow-run=docker,podman ./infra/scripts/db-upgrade-18.ts",
-      "description": "Once per server: moves the data from Postgres 16 to 18 (docs/postgres-18-upgrade.md)"
+    "db:upgrade": {
+      "command": "deno run -R=./infra,./.volumes,./.db-upgrade -W=./.db-upgrade --allow-run=docker,podman ./infra/scripts/db-upgrade.ts",
+      "description": "Once per server and Postgres major version: moves the data from the older version to the current one (docs/postgres-upgrade.md)"
     },
     "proxy:network": {
       "command": "deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts",
@@ -509,7 +509,7 @@
     // #endregion Aliases
 
     // #region Dependencies
-    // spy4x/ts-libs 1.141.0 (cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
+    // spy4x/ts-libs 1.143.1 (cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
     // outbox and its channel to other tabs, e-mail proof, the redirect-path check of sign-in's
     // `next`, the password check without a session, billing, the provider's name and picture,
     // the healthcheck's HTTP mode, a key giving up its address, safe Markdown and reading time, copying an object inside the S3
@@ -518,25 +518,24 @@
     // group, process adapters for Node and Bun, signals, the port-only healthcheck, and the default
     // environment, `runCommand` and file storage on Node and Bun, serving HTTP and WebSockets,
     // Redis and DNS on Node and Bun, a billing period per plan price, the locale an "Automatic"
-    // region format means).
+    // region format means, a cap on work in flight per key and in total).
     // hono, postgres and arktype below must stay on the exact versions these packages were
-    // published with, or two copies load and their types stop matching.
-    "@spy4x/validation": "jsr:@spy4x/validation@1.141.0",
+    // published with, or two copies load and their types stop matching. `@spy4x/server` stays on
+    // 1.141.0: from 1.142.0 it is built on postgres 4, whose transaction type no longer passes
+    // where Seed's code expects `Sql`.
+    "@spy4x/validation": "jsr:@spy4x/validation@1.143.1",
     "@spy4x/platform": "jsr:@spy4x/platform@1.143.1",
     "@spy4x/server": "jsr:@spy4x/server@1.141.0",
-    "@spy4x/realtime": "jsr:@spy4x/realtime@1.141.0",
-    "@spy4x/integrations": "jsr:@spy4x/integrations@1.141.0",
-    "@spy4x/email": "jsr:@spy4x/email@1.141.0",
-    "@spy4x/net": "jsr:@spy4x/net@1.141.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.141.0",
-    // preact-components 18.1.4 imports these as caret ranges (`time` ^1.139.0, `search` ^1.126.0).
-    // Keep them on a version inside those ranges, so the screens' `Formatters` match theirs.
-    // Today `@spy4x/platform` is ahead (1.143.1, for its `ws` fix) and asks for `time`, `email`,
-    // `net` and `validation` at ^1.143.1, so the lock resolves their ranges from ^1.139.0 up to
-    // 1.146.0: the libraries load that copy, Seed's own imports load 1.141.0. Moving every
-    // `@spy4x/*` pin to one version makes it one copy again.
-    "@spy4x/time": "jsr:@spy4x/time@1.141.0",
-    "@spy4x/search": "jsr:@spy4x/search@1.141.0",
+    "@spy4x/realtime": "jsr:@spy4x/realtime@1.143.1",
+    "@spy4x/integrations": "jsr:@spy4x/integrations@1.143.1",
+    "@spy4x/email": "jsr:@spy4x/email@1.143.1",
+    "@spy4x/net": "jsr:@spy4x/net@1.143.1",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.143.1",
+    // preact-components 18.1.4 imports these as caret ranges (^1.126.0), which resolve to this
+    // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
+    // theirs. Keep them on a version inside those ranges.
+    "@spy4x/time": "jsr:@spy4x/time@1.143.1",
+    "@spy4x/search": "jsr:@spy4x/search@1.143.1",
 
     // apps/api
     "hono": "jsr:@hono/hono@4.13.8",

@@ -25,7 +25,7 @@ import { insertUser, withSchema } from "./group-team.ts"
  * lock `users` before `groups`, so running them concurrently on the same account and group never
  * deadlocks (Postgres 40P01).
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md).
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`).
  */
 
 const NO_CAPS: AttachmentCaps = { maxFiles: null, maxBytes: null, maxPerRecord: 10 }

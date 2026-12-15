@@ -60,6 +60,8 @@ Wasp إطار متكامل: تصف الصفحات والمسارات والدخ�
 
 المصادر: [README الخاص بـ Open SaaS](https://github.com/wasp-lang/open-saas)، و[أسعار Makerkit](https://makerkit.dev/pricing)، و[Supastarter](https://supastarter.dev/)، و[README الخاص بـ Seed](https://github.com/spy4x/seed). أسعار Makerkit هي المخفّضة، وأسعاره الأصلية 349 و649 دولارًا. «لم أتحقق» تعني أنني لم أجده في الصفحات التي قرأتها، لا أنه غير موجود.
 
+يضع [جدول المقارنة الكامل](/ar/compare) ستة قوالب جنبًا إلى جنب، ومنها Open SaaS.
+
 ## أي بديل يناسب منتجًا للفرق؟
 
 لهذا بنيتُ Seed تحديدًا. يحصل كل شخص عند التسجيل على مجموعة، وللمجموعات أدوار من القارئ إلى المالك ودعوات بالبريد، ويحاسب Stripe لكل عضو: تتبع الكمية عدد الأعضاء، مع خطة مجانية وتجربة 14 يومًا ومهلة بعد فشل الدفع ([توثيق الدفع](https://github.com/spy4x/seed/blob/main/docs/billing.md)). شاهد كيف يبدو ذلك في [صفحة المجموعات](/ar/features/groups).

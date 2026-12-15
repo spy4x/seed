@@ -121,8 +121,7 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "Diesen Kanal gibt es nicht mehr.",
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "Das ist das Admin-Konto der Demo. Melde dich damit stattdessen im Adminbereich an.",
-  "Reason.DEMO_REFUSED":
-    "In der öffentlichen Demo nicht verfügbar: Das würde die echte Website ändern oder echten Menschen E-Mails schicken.",
+  "Reason.DEMO_REFUSED": "Das Admin-Konto der öffentlichen Demo kann das nicht.",
   "Reason.FILE_CONTENT": "Der Inhalt dieser Datei passt nicht zu ihrem Dateityp.",
   "Reason.FILE_MISSING":
     "Es ist keine Datei angekommen. Wähle eine aus und versuche es noch einmal.",
@@ -139,6 +138,7 @@ export default {
   "Reason.IDEMPOTENCY_KEY_REUSED":
     "Beim Senden ist etwas schiefgelaufen. Lade die Seite neu und versuche es noch einmal.",
   "Reason.ID_ALREADY_EXISTS": "Das gibt es schon. Lade die Seite neu und versuche es noch einmal.",
+  "Reason.IMPORT_BUSY": "Wir arbeiten noch an diesem Import. Versuche es gleich noch einmal.",
   "Reason.IMPORT_REFUSED": "Diese Datei können wir nicht importieren. Es wurde nichts geändert.",
   "Reason.INTERNAL_ERROR": "Bei uns ist etwas schiefgelaufen. Versuche es noch einmal.",
   "Reason.INVALID_CURSOR": "Die Liste hat sich geändert. Lade die Seite neu.",

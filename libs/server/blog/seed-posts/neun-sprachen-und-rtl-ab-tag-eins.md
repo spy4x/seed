@@ -11,7 +11,7 @@ tldr:
   - Die Sprache ist eine Einstellung der Person, auf dem Server gespeichert und unabhängig von Datumsformat, Zeitzone und Uhr.
   - Eine zehnte Sprache ist ein Listeneintrag, eine Datei pro Katalog und ein paar Ladezeilen.
 topic: Im Detail
-intro: "Seed spricht ab dem ersten Commit neun Sprachen, Arabisch von rechts nach links eingeschlossen. Dieser Beitrag zeigt, wie die Kataloge vollständig bleiben, und die Tests, die eine fehlende Übersetzung vor dem Release stoppen."
+intro: "Seed spricht ab dem ersten Commit neun Sprachen, Arabisch von rechts nach links eingeschlossen. Die Kataloge bleiben vollständig, weil Tests eine fehlende Übersetzung vor dem Release stoppen."
 coverAlt: "Ein violetter Globus, umgeben von leeren Sprechblasen, mit Pfeilen, die in beide Richtungen um ihn kreisen."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -19,15 +19,12 @@ publishAt: 2026-11-02T20:00:00Z
 newsletter: false
 ---
 
-Wie baust du ein SaaS mehrsprachig, mit Arabisch von rechts nach links, ohne es später neu
-schreiben zu müssen? Indem du beim ersten Screen anfängst und Tests aufpassen lässt. Seed läuft
-in neun Sprachen: Deutsch, Englisch, Russisch, Spanisch, brasilianisches Portugiesisch, Arabisch,
-Französisch, Japanisch und vereinfachtes Chinesisch. Das gilt für die App, das Admin-Panel, die
-Website und die E-Mails. Auf Arabisch dreht sich das ganze Layout um.
-
-Dieser Text ist für Gründerinnen, Gründer und Entwickler, die wissen: „Übersetzen wir später“
-heißt „übersetzen wir nie“. Ich zeige dir, wo die Texte liegen, was die Tests abfangen und was
-Rechts-nach-links wirklich kostet.
+Wer ein SaaS mehrsprachig bauen will, mit Arabisch von rechts nach links, und es später nicht neu
+schreiben möchte, fängt beim ersten Screen an und lässt Tests aufpassen. „Übersetzen wir später“
+heißt „übersetzen wir nie“. Seed läuft in neun Sprachen: Deutsch, Englisch, Russisch, Spanisch,
+brasilianisches Portugiesisch, Arabisch, Französisch, Japanisch und vereinfachtes Chinesisch. Das
+gilt für die App, das Admin-Panel, die Website und die E-Mails. Auf Arabisch dreht sich das ganze
+Layout um.
 
 ## Warum ab Tag eins?
 

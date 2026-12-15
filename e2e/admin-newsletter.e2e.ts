@@ -39,6 +39,8 @@ async function mailedLink(request: APIRequestContext, email: string, subject: st
 async function subscribeAndConfirm(page: Page, request: APIRequestContext, email: string) {
   await gotoApp(page, "/subscribe", page.locator("[data-e2e=subscribe-email]"))
   await page.locator("[data-e2e=subscribe-email]").fill(email)
+  // The API mails only for a form opened at least two seconds before its post.
+  await page.waitForTimeout(2_000)
   await page.locator("[data-e2e=subscribe-submit]").click()
   await expect(page.locator("[data-e2e=subscribe-sent]")).toBeVisible()
   const confirmLink = await mailedLink(request, email, "Confirm your subscription")

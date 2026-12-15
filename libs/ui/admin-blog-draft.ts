@@ -1,5 +1,5 @@
 import { asciiSlug } from "@spy4x/platform/universal/text"
-import type { Translator } from "@spy4x/platform/universal/i18n"
+import { textDirection, type Translator } from "@spy4x/platform/universal/i18n"
 import {
   BLOG_DESCRIPTION_MAX_LENGTH,
   BLOG_SLUG_MAX_LENGTH,
@@ -216,6 +216,14 @@ export function firstBlogError(errors: BlogFormErrors): BlogField | null {
 /** The `id` of each field's control, so a message and focus can find it. */
 export function blogFieldId(field: BlogField): string {
   return `blog-${field}`
+}
+
+/**
+ * `lang` and `dir` for an element holding the post's own text, so an English post reads left to
+ * right in an Arabic admin and the other way round. Labels keep the admin's direction.
+ */
+export function postText(language: Language): { lang: Language; dir: `ltr` | `rtl` } {
+  return { lang: language, dir: textDirection(language) }
 }
 
 /** A post another one may translate, as the "Translation of" field names it. */

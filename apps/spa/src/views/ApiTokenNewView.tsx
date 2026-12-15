@@ -10,6 +10,7 @@ import { apiDocsHref } from "./api-docs-href.ts"
 import { apiTokensHttp, type ApiTokensStore, createApiTokensStore } from "../state/api-tokens.ts"
 import { groupsStore } from "../state/groups.ts"
 import { isSpaPath } from "./spa-paths.ts"
+import { notesOn } from "../modules.ts"
 import { GuestRefusalDialog } from "@ui/guest-profile.tsx"
 import { isGuestSession } from "../state/guest.ts"
 
@@ -84,7 +85,7 @@ export function ApiTokenNewView(
         }}
         onDone={done}
         navigate={navigate}
-        docsHref={apiDocsHref(siteOrigin.value)}
+        docsHref={apiDocsHref(siteOrigin.value, notesOn())}
       />
       <UnsavedGuard
         when={created !== null || filledIn}

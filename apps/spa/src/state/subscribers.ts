@@ -44,14 +44,30 @@ const UNSUBSCRIBE_STATES = ["confirm", "done", "not-recognised"] as const
 export function createSubscribersApi(fetcher: SubscribersFetch = (url, init) => fetch(url, init)) {
   return {
     /**
-     * Asks for a confirm link, sending the form's honeypot value. The API answers the same for
-     * every address, so `ok` says only that the request was accepted; `error` is the API's message
-     * for a refused one.
+     * A fresh form ticket for the subscribe form, or `null` when the API gives none. The API mails
+     * only for a ticket at least a moment old, so the page asks for it when the form opens.
+     */
+    async ticket(): Promise<string | null> {
+      try {
+        const response = await fetcher("/api/subscribers/ticket", { credentials: "include" })
+        if (!response.ok) return null
+        const { ticket } = await response.json() as { ticket?: unknown }
+        return typeof ticket === "string" ? ticket : null
+      } catch {
+        return null
+      }
+    },
+
+    /**
+     * Asks for a confirm link, sending the form's honeypot value and its ticket, if it has one.
+     * The API answers the same for every address, so `ok` says only that the request was
+     * accepted; `error` is the API's message for a refused one.
      */
     async subscribe(
       email: string,
       list: string,
       honeypot: string,
+      ticket: string | null,
     ): Promise<{ ok: true } | { ok: false; error: string }> {
       try {
         const response = await fetcher("/api/subscribers", {
@@ -64,6 +80,7 @@ export function createSubscribersApi(fetcher: SubscribersFetch = (url, init) => 
             list,
             language: languages.translator.peek().language,
             [HONEYPOT_FIELD_NAME]: honeypot,
+            ...(ticket === null ? {} : { ticket }),
           }),
         })
         if (response.ok) return { ok: true }
