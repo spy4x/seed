@@ -81,7 +81,13 @@ Each sync is one pull request in the product, on its own branch.
 
    ```sh
    git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
+   cat .seed/commit
+   git rev-parse FETCH_HEAD
    ```
+
+   The two lines must print the same commit. When they differ, the patch did not apply and
+   `.seed/commit` still names the old Seed commit: see
+   [When the patch does not apply](#when-the-patch-does-not-apply).
 
 3. Run every check before opening the pull request:
 

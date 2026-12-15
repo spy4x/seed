@@ -152,7 +152,7 @@ function Operator(
     : found
     ? adminPageTitle(navItems, path, tag)
     : pageTitle(t.t(`AdminNotFound.title`), tag)
-  useRouteAnnouncer({ path, title })
+  useRouteAnnouncer({ path, title, keepPageFocus: true })
   // A new page starts at its top; the router keeps the old page's scroll, so a person opened from
   // far down the list would show with their header under the top bar. A tab change (`?tab=`) keeps
   // the path and so the scroll.

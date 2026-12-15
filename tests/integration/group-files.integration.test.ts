@@ -188,6 +188,7 @@ Deno.test("an export imported by another person gives the same notes and tags un
     expect(copy).not.toBe(source.groupId)
     expect(result.group.role).toBe(GroupRole.OWNER)
     expect(result.parts.map((part) => [part.kind, part.count])).toEqual(seededParts())
+    expect(result.skipped).toEqual([])
     expect(await contents(sql, copy)).toEqual(await contents(sql, source.groupId))
 
     const [group] = await sql<
@@ -573,7 +574,7 @@ Deno.test("with the notes off, a group's export file holds its tags and no note,
   })
 })
 
-Deno.test("with the notes off, an import skips a file's notes: it writes the group and its tags, no note, and lists the tags only", async () => {
+Deno.test("with the notes off, an import skips a file's notes: it writes the group and its tags, no note, and lists the tags only, its notes as skipped", async () => {
   await withSchema(async (sql) => {
     const source = await seed(sql)
     const file = await exportAs(sql, source.groupId, source.owner)
@@ -583,6 +584,8 @@ Deno.test("with the notes off, an import skips a file's notes: it writes the gro
     const checked = porter.check(file, NO_CAP)
     expect(checked.name).toBe("Family")
     expect(checked.parts.map((part) => [part.kind, part.count])).toEqual(seededParts(false))
+    const skipped = [{ kind: "notes", count: 3, one: "note", other: "notes" }]
+    expect(checked.skipped).toEqual(skipped)
     const importer = await insertUser(sql)
     const result = await porter.importGroup(
       { file, name: null, requestId: "req-import" },
@@ -591,6 +594,7 @@ Deno.test("with the notes off, an import skips a file's notes: it writes the gro
     )
 
     expect(result.parts.map((part) => [part.kind, part.count])).toEqual(seededParts(false))
+    expect(result.skipped).toEqual(skipped)
     expect(await counts(sql)).toEqual({
       ...before,
       groups: before.groups + 1,

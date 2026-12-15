@@ -35,12 +35,19 @@ to work too.
 Right after you create the repository, in its first pull request:
 
 ```sh
-mkdir -p .seed && git ls-remote https://github.com/spy4x/seed refs/heads/main | cut -f1 > .seed/commit
+git fetch --quiet https://github.com/spy4x/seed main
+TREE=$(git rev-parse "$(git rev-list --max-parents=0 HEAD)^{tree}")  # your first commit's files
+mkdir -p .seed && git log --format='%H %T' FETCH_HEAD \
+  | awk -v t="$TREE" '$2 == t { print $1; exit }' > .seed/commit
 touch .seed/skip
 ```
 
-`.seed/commit` holds one commit id: the Seed version your copy matches. `.seed/skip` starts empty
-and lists Seed's paths, one per line, that your product never takes changes for.
+`.seed/commit` holds one commit id: the Seed version your copy matches, found as the Seed commit
+whose files are exactly those of your first commit. Seed's newest commit is not always it, and a
+commit that landed in between would be skipped by every later sync. If the file stays empty, you
+changed files before your first commit: [docs/products.md](https://github.com/spy4x/seed/blob/main/docs/products.md)
+says what to record then. `.seed/skip` starts empty and lists Seed's paths, one per line, that
+your product never takes changes for.
 
 In the same pull request, keep `AGENTS.md` and add your product's own rules to it (a sync never
 touches it). Delete `AGENTS.seed.md`, which holds the rules of Seed's own repository, and the lines

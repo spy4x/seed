@@ -12,9 +12,25 @@ import {
   requireComponentCss,
 } from "@spy4x/preact-theme/vite"
 import { nginxAddHeaders, securityHeaderList } from "@spy4x/server/http/security-headers"
+import { blogFigureExample } from "@domain/blog"
 
 const BUILT_PAGE = fromFileUrl(new URL("./dist/index.html", import.meta.url))
 const SECURITY_HEADERS = fromFileUrl(new URL("./security-headers.conf", import.meta.url))
+const FIGURE_FOLDER = new URL("../mpa/islands/post/", import.meta.url)
+
+/** First figure tag for the blog editor's body hint, known at build time so the hint never jumps. */
+async function figureExample(): Promise<string | null> {
+  const names: string[] = []
+  try {
+    for await (const entry of Deno.readDir(FIGURE_FOLDER)) {
+      if (entry.isFile) names.push(entry.name)
+    }
+  } catch (error) {
+    if (error instanceof Deno.errors.NotFound) return null
+    throw error
+  }
+  return blogFigureExample(names)
+}
 
 /**
  * What the admin app loads from another origin, added to the defaults of the library's policy:
@@ -38,6 +54,9 @@ const REQUIRED_SELECTORS = [
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: {
+    __BLOG_FIGURE_EXAMPLE__: JSON.stringify(await figureExample()),
+  },
   plugins: [
     // One id per Deno module, as in the SPA (apps/spa/vite.config.ts says why). Before `deno()`.
     denoModuleIds(),

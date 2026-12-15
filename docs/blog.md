@@ -131,7 +131,8 @@ from before languages existed, counts as the main language's. The issue stores i
 label and the footer come from the mail catalog in that language, so nobody gets a post in a
 language they did not sign up in. The publish dialog counts only those subscribers and names the
 language; with none, it offers no email (#530). An issue
-queued with `deno task subscribers:send` has no language and goes to the whole list.
+queued with `subscribers:send` in the worker container
+([Mailing list issues](development.md#mailing-list-issues)) has no language and goes to the whole list.
 
 A post is emailed **once ever**. The job sets `newsletter_sent_at` and `newsletter_recipients` (the
 confirmed subscribers of its language at that moment) in the same transaction that queues the issue, and never
@@ -208,7 +209,14 @@ above it. A Hashnode translation's address ends in `-<language>`.
 
 - **A copy that lands** marks the row posted with its address, the date and "automatic", so
   [Sharing results](#sharing-results) reads its numbers. The checklist shows "Posting…" while the
-  job waits or runs, and reads itself again every 5 seconds until it is done.
+  job waits or runs, and reads itself again every 5 seconds until it is done. Every automatic row
+  also shows "Posting…" while the post's `blog.publish` job still waits for the website to show the
+  post. Its "Mark posted" waits meanwhile.
+- **A row with nothing queued**, such as a channel added or switched to automatic after the post
+  went live, or a row put back to "to do", says so and offers "Post now", which works like "Try
+  again" below. A LinkedIn row whose sign-in has expired shows only that.
+- **The checklist lists automatic rows after the manual ones** in each group, each part by name,
+  so the rows the operator posts by hand come first.
 - **A second copy is avoided, not ruled out.** A posted row is done. Each kind guards against a
   second copy after a run that may have posted, whether it failed unsure, died, or ran past its
   job lease. Mastodon sends the row's id as its idempotency key, so a repeat returns the first
@@ -311,7 +319,9 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
 for one of Seed's own posts once it is live: the title, the intro, the key points and the address,
 in the post's language, with a clean address; the sharing page's copies of the same texts carry
 each channel's `utm_source`. The X text keeps to 280 characters: it drops the intro first, then cuts
-the title. Nothing is posted for you.
+the title. Nothing is posted for you. The links point at the website's host in `MPA_DOMAIN`, as
+`https`: `MPA_DOMAIN=www.example.com deno task blog:social <slug>`. Without it, or with a scheme in
+it, the task stops with an error instead.
 
 ## Covers and link previews
 
@@ -323,7 +333,9 @@ and in "Read next": the first row of `/blog` loads at once, the others lazily.
   shares its original's. How to make one: that folder's `README.md`.
 - **A post written in the admin** names an `https://` picture as its cover.
 - **The link preview.** Each of Seed's own posts has a card, 1200×630: "Seed blog", the title and
-  the reading time on the left, the cover on the right, one per language. `deno task og:blog` in
+  the reading time on the left, the cover on the right (mirrored in Arabic), one per language. A
+  title is never cut: it shrinks, or the post's shorter `seoTitle` takes its place, and a title
+  that fits at no size fails the run. `deno task og:blog` in
   `apps/mpa` draws them into `libs/server/blog/seed-posts/og/`, and the website serves them at
   `/blog/og/<slug>.jpg` as the post's `og:image`. They are files made beforehand, so no address of
   the website draws text it was sent. Run it again after a post's title, cover or length changes;
@@ -525,5 +537,6 @@ is the example to copy, and `apps/mpa/post-figures.test.tsx` checks every file i
 
 The public demo's nightly wipe keeps `blog_posts`, `blog_slug_redirects` and the sharing tables
 ([demo.md](demo.md)); the demo seeds no posts and no channels.
-In development, `deno task db:seed` adds a published, a scheduled and a draft post by
-`admin@example.com`, and four sample channels (`libs/server/blog/sample-sharing.ts`).
+In development, `deno task db:seed` loads Seed's own posts, adds a draft and a scheduled post by
+`admin@example.com` (`libs/server/blog/sample-posts.ts`), and adds four sample channels
+(`libs/server/blog/sample-sharing.ts`).

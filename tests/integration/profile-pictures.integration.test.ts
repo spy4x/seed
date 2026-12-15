@@ -2,8 +2,12 @@
 import { expect } from "@std/expect"
 import type postgres from "postgres"
 import { ATTACHMENT_UPLOAD_BUDGET } from "@domain/attachments"
+import { AuthAuditEventType, PictureConfirmCommand, PictureSignCommand } from "@domain/identity"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { StorageError } from "@spy4x/server/storage"
 import { anyPicture, readablePicture, setUserPicture } from "@server/auth/profile-pictures.ts"
+import { cleanUpAttachments } from "@server/attachments/cleanup.ts"
+import { createFileStore, type ObjectStore } from "@server/files/files.ts"
 import {
   type LedgerUpload,
   reserveUpload,
@@ -13,6 +17,12 @@ import {
 import { PostgresAttachmentRepository } from "@server/attachments/postgres-attachment-repository.ts"
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
+import {
+  createPictureConfirmHandler,
+  createPictureSignHandler,
+  createPictureStore,
+} from "../../apps/api/features/profile/picture.ts"
+import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { insertUser, team, withSchema } from "./group-team.ts"
 
 const WEBP = `image/webp`
@@ -119,6 +129,42 @@ Deno.test("profile pictures against Postgres", async (t) => {
       expect(await updatedAt()).toEqual(before)
     })
 
+    await t.step(
+      "audits a picture change and removal in Postgres, and writes no audit row when removing none (#1623)",
+      async () => {
+        const person = await insertUser(sql)
+        const store = createPictureStore(new AppDbBase({ sql }))
+        const audits = () =>
+          sql<{ eventType: number; identifier: string | null; ip: string | null }[]>`
+            SELECT event_type, identifier, ip
+            FROM auth_audits
+            WHERE user_id = ${person}
+            ORDER BY id
+          `
+
+        await store.set(person, null, { ip: `192.0.2.10` })
+        expect(await audits()).toEqual([])
+
+        const pictureId = uuidV7()
+        await store.set(person, { id: pictureId, contentType: WEBP }, { ip: `192.0.2.11` })
+        await store.set(person, null, { ip: `192.0.2.12` })
+        await store.set(person, null, { ip: `192.0.2.13` })
+
+        expect(await audits()).toEqual([
+          {
+            eventType: AuthAuditEventType.PROFILE_UPDATED,
+            identifier: `picture`,
+            ip: `192.0.2.11`,
+          },
+          {
+            eventType: AuthAuditEventType.PROFILE_UPDATED,
+            identifier: `picture-removed`,
+            ip: `192.0.2.12`,
+          },
+        ])
+      },
+    )
+
     await t.step("refuses a picture type with no picture, and the other way round", async () => {
       const { onlyHere } = await team(sql)
       const refused = await sql`
@@ -177,6 +223,87 @@ Deno.test("profile pictures against Postgres", async (t) => {
         expect((await settleUpload(sql, picture.id, editor, `picture`))?.id).toBe(picture.id)
         expect(await settleUpload(sql, picture.id, editor, `picture`)).toBe(null)
         expect((await settleUpload(sql, attachment.id, editor, asNote))?.id).toBe(attachment.id)
+      },
+    )
+
+    await t.step(
+      "a store failure after the copy in picture confirm queues the copied object for clean-up (#1602)",
+      async () => {
+        await sql`DELETE FROM file_deletions`
+        const person = await insertUser(sql)
+        const pictures = createPictureStore(new AppDbBase({ sql }))
+        const objects = new Map<string, { bytes: Uint8Array; contentType: string }>()
+        let downAfterCopy = false
+        const store = {
+          presignPut: (_bucket: string, key: string) =>
+            Promise.resolve(`https://files.example.test/${key}`),
+          head: (_bucket: string, key: string) => {
+            if (downAfterCopy) {
+              return Promise.reject(new StorageError(`request_failed`, `head failed`))
+            }
+            const found = objects.get(key)
+            return Promise.resolve(
+              found ? { size: found.bytes.length, contentType: found.contentType } : null,
+            )
+          },
+          copy: (_bucket: string, from: string, to: string) => {
+            const found = objects.get(from)!
+            objects.set(to, { ...found, bytes: found.bytes.slice() })
+            downAfterCopy = true
+            return Promise.resolve()
+          },
+          delete: (_bucket: string, key: string) => {
+            if (downAfterCopy) {
+              return Promise.reject(new StorageError(`request_failed`, `delete failed`))
+            }
+            objects.delete(key)
+            return Promise.resolve()
+          },
+        } as unknown as ObjectStore
+        const files = createFileStore(store, store, `files`)
+        const dependencies = {
+          pictures,
+          files,
+          budget: ATTACHMENT_UPLOAD_BUDGET,
+          emit: () => {},
+        }
+        const sign = createPictureSignHandler(dependencies)
+        const confirm = createPictureConfirmHandler(dependencies)
+        const actor = { userId: person } as never
+        const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d])
+        const signed = await sign(
+          new PictureSignCommand({ actor, contentType: `image/png`, size: png.length }),
+        )
+        const stagingKey = new URL(signed.url).pathname.slice(1)
+        objects.set(stagingKey, { bytes: png, contentType: `image/png` })
+
+        await expect(
+          confirm(new PictureConfirmCommand({ actor, id: signed.id, request: {} })),
+        ).rejects.toBeInstanceOf(StorageError)
+
+        const key = `pictures/${signed.id}`
+        const [row] = await sql<{ pictureId: string | null }[]>`
+          SELECT picture_id FROM users WHERE id = ${person}
+        `
+        expect(row.pictureId).toBe(null)
+        expect(objects.has(key)).toBe(true)
+        expect(await queued(sql)).toEqual([key])
+
+        // Queueing the same key twice is idempotent.
+        await pictures.queueDeletion(key)
+        expect(await queued(sql)).toEqual([key])
+
+        downAfterCopy = false
+        const cleaned = await cleanUpAttachments(sql, {
+          delete: (objectKey) => {
+            objects.delete(objectKey)
+            return Promise.resolve()
+          },
+          deleteOlderThan: () => Promise.resolve(0),
+        })
+        expect(cleaned.deleted).toBe(1)
+        expect(objects.has(key)).toBe(false)
+        expect(await queued(sql)).toEqual([])
       },
     )
   })

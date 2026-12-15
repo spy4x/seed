@@ -47,7 +47,7 @@ Seed は SPA、管理画面、公開サイト、メールが最初から日本�
 
 ## Pegasus、Cookiecutter Django、Seed の比較
 
-|                  | SaaS Pegasus                                          | Cookiecutter Django    | Seed                                   |
+| 機能             | SaaS Pegasus                                          | Cookiecutter Django    | Seed                                   |
 | ---------------- | ----------------------------------------------------- | ---------------------- | -------------------------------------- |
 | 価格             | 449 ドルか 649 ドル（買い切り）                       | 無料                   | 無料                                   |
 | ライセンス       | 有料、コードの公開は不可                              | BSD-3-Clause           | MIT                                    |

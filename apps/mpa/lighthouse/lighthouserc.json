@@ -14,6 +14,7 @@
         "http://127.0.0.1:48411/saas-launch-checklist",
         "http://127.0.0.1:48411/admin",
         "http://127.0.0.1:48411/privacy",
+        "http://127.0.0.1:48411/terms",
         "http://127.0.0.1:48411/docs/api",
         "http://127.0.0.1:48411/docs",
         "http://127.0.0.1:48411/docs/get-started",
