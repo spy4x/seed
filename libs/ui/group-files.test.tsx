@@ -22,6 +22,8 @@ import { GROUP_PATHS } from "./progressive.tsx"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import appEn from "@i18n/app/en.ts"
 import appRu from "@i18n/app/ru.ts"
+import appAr from "@i18n/app/ar.ts"
+import { I18nContext } from "@spy4x/preact-ui/i18n"
 import errorsEn from "@i18n/errors/en.ts"
 import errorsRu from "@i18n/errors/ru.ts"
 
@@ -128,7 +130,18 @@ const parts = [
   { kind: "notes", count: 124, one: "note", other: "notes" },
   { kind: "tags", count: 1, one: "tag", other: "tags" },
 ]
-const checked: GroupImportState = { step: "checked", summary: { name: "Family", parts } }
+const checked: GroupImportState = {
+  step: "checked",
+  summary: { name: "Family", parts, skipped: [] },
+}
+const notesOff: GroupImportState = {
+  step: "checked",
+  summary: {
+    name: "Family",
+    parts: [{ kind: "tags", count: 1, one: "tag", other: "tags" }],
+    skipped: [{ kind: "notes", count: 3, one: "note", other: "notes" }],
+  },
+}
 
 describe("GroupImportScreen", () => {
   const defaults: GroupImportScreenProps = {
@@ -177,6 +190,36 @@ describe("GroupImportScreen", () => {
     )
     expect(focused()).toBe("group-import-heading")
     expect(find<HTMLInputElement>("[data-e2e=group-import-name]").value).toBe("Family")
+    expect(has("[data-e2e=group-import-skipped]")).toBe(false)
+  })
+
+  it("says under what the file holds which of its notes this app will not import", async () => {
+    await mount(<GroupImportScreen {...defaults} state={notesOff} name="Family" />)
+    expect(find("[data-e2e=group-import-heading]").textContent).toBe(
+      "Contains: 1 tag, settings.",
+    )
+    expect(find("[data-e2e=group-import-skipped]").textContent).toBe(
+      "Not imported, because this app has them turned off: 3 notes.",
+    )
+  })
+
+  it("says the skipped notes in Arabic with their count whole, before the full stop", async () => {
+    const AR = createTranslator({
+      language: `ar`,
+      catalogs: [{ source: appEn, translation: appAr }],
+    })
+    await mount(
+      <I18nContext.Provider value={AR}>
+        <GroupImportScreen {...defaults} state={notesOff} name="Family" />
+      </I18nContext.Provider>,
+    )
+    const line = find("[data-e2e=group-import-skipped]").textContent!
+    const contents = AR.t(`GroupImport.notes`, { count: 3 })
+    expect(contents).toMatch(/[3٣]/)
+    // The translator isolates the inserted list (U+2068 … U+2069), so the right-to-left sentence
+    // keeps "3 notes" in its own order.
+    expect(line.endsWith(`⁨${contents}⁩.`)).toBe(true)
+    expect(line).not.toContain(`{contents}`)
   })
 
   it("imports through the app's callback with the name the person typed", async () => {

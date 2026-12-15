@@ -215,6 +215,9 @@ export default {
   "AdminAuditEvent.uploadTokenUsed": "Видео для блога загружено по токену",
   "AdminAuditEvent.uploadTokenRevoked": "Токен загрузки для блога отозван",
   "AdminAuditEvent.uploadTokenRefused": "Токен загрузки для блога отклонён",
+  "AdminAuditEvent.operatorTokenCreated": "Создан токен оператора",
+  "AdminAuditEvent.operatorTokenRevoked": "Токен оператора отозван",
+  "AdminAuditEvent.operatorTokenRefused": "Токен оператора отклонён",
   "AdminAuditEvent.pictureChanged": "Изменено фото профиля",
   "AdminAuditEvent.pictureRemovedByPerson": "Фото профиля убрано",
   "AdminAuditEvent.signedInWithLink": "Вход по ссылке из письма",
@@ -475,6 +478,7 @@ export default {
   "AdminBlog.noMatchHint": "Попробуйте другой заголовок или сбросьте фильтры.",
   "AdminBlog.clear": "Сбросить фильтры",
   "AdminBlog.goesLive": "Выйдет {date}",
+  "AdminBlog.unpublished": "Снят с публикации",
   "AdminBlog.notYet": "Ещё нет",
   "AdminBlog.colTitle": "Заголовок",
   "AdminBlog.colTopic": "Тема",
@@ -526,16 +530,16 @@ export default {
   "AdminBlogChannels.signInOk": "Вход в LinkedIn действует до {date}",
   "AdminBlogChannels.signInSoon": {
     "one":
-      "Вход в LinkedIn истечёт {date} (через {count} день). Продлите его командой <cmd>{command}</cmd>.",
+      "Вход в LinkedIn истечёт {date} (через {count} день). Продлите его командой <cmd>{command}</cmd>, вставьте выведенные строки в env-файл сервера и выполните деплой.",
     "few":
-      "Вход в LinkedIn истечёт {date} (через {count} дня). Продлите его командой <cmd>{command}</cmd>.",
+      "Вход в LinkedIn истечёт {date} (через {count} дня). Продлите его командой <cmd>{command}</cmd>, вставьте выведенные строки в env-файл сервера и выполните деплой.",
     "many":
-      "Вход в LinkedIn истечёт {date} (через {count} дней). Продлите его командой <cmd>{command}</cmd>.",
+      "Вход в LinkedIn истечёт {date} (через {count} дней). Продлите его командой <cmd>{command}</cmd>, вставьте выведенные строки в env-файл сервера и выполните деплой.",
     "other":
-      "Вход в LinkedIn истечёт {date} (через {count} дня). Продлите его командой <cmd>{command}</cmd>.",
+      "Вход в LinkedIn истечёт {date} (через {count} дня). Продлите его командой <cmd>{command}</cmd>, вставьте выведенные строки в env-файл сервера и выполните деплой.",
   },
   "AdminBlogChannels.signInExpired":
-    "Вход в LinkedIn истёк {date} — посты подождут, пока вы не выполните <cmd>{command}</cmd>.",
+    "Вход в LinkedIn истёк {date} — посты подождут, пока вы не выполните <cmd>{command}</cmd>, не вставите выведенные строки в env-файл сервера и не сделаете деплой.",
   "AdminBlogChannels.loading": "Загружаем каналы продвижения",
   "AdminBlogChannels.listError": "Не удалось загрузить каналы продвижения. Попробуйте чуть позже.",
   "AdminBlogChannels.retry": "Повторить",
@@ -670,8 +674,11 @@ export default {
   "AdminBlogSharing.presetLanguage": "Не тот язык",
   "AdminBlogSharing.presetLater": "Позже",
   "AdminBlogSharing.linkRequired": "Добавьте ссылку.",
-  "AdminBlogSharing.autoHint": "Разместится автоматически, когда пост выйдет.",
+  "AdminBlogSharing.autoIdle":
+    "Здесь ничего не ждёт размещения. Разместите сейчас или разместите сами и отметьте размещённым.",
+  "AdminBlogSharing.postNow": "Разместить сейчас",
   "AdminBlogSharing.posting": "Размещаем…",
+  "AdminBlogSharing.postingAgain": "Размещаем снова",
   "AdminBlogSharing.autoFailed":
     "Не удалось разместить: {reason}. Попробуйте ещё раз или разместите вручную и отметьте размещённым.",
   "AdminBlogSharing.autoNoKey":
@@ -917,7 +924,7 @@ export default {
     "По темам посты группируются на странице блога. Выберите тему или впишите новую.",
   "AdminBlogEditor.authorUrl": "Ссылка на автора",
   "AdminBlogEditor.authorUrlHint":
-    "Имя автора в посте будет вести сюда — например, на страницу «Обо мне». Так читатели и поисковики поймут, кто написал пост. Если ссылка не нужна, оставьте поле пустым.",
+    "Ссылка с имени автора в посте, например на страницу «Обо мне». Если ссылка не нужна, оставьте поле пустым.",
   "AdminBlogEditor.relatedFeature": "Связанная возможность",
   "AdminBlogEditor.relatedFeatureHint":
     "Страница возможности на сайте, о которой этот пост, например realtime для /features/realtime. Пост ссылается на неё под строкой с автором. Оставьте пустым, если такой нет.",
@@ -1579,12 +1586,10 @@ export default {
   "AdminFrame.sections": "Разделы админки",
   "AdminFrame.shortcuts": "Горячие клавиши",
   "AdminFrame.signOut": "Выйти",
-  "AdminFrame.comingSoon": "Раздел «{title}» скоро появится",
   "AdminFrame.noAccess": "Нет доступа",
   "AdminFrame.noAccessDescription":
     "Этот аккаунт не оператор. Выйдите и войдите под аккаунтом оператора.",
   "AdminFrame.noAccessHint": "Администратор может выдать роль командой <code>{command}</code>.",
-  "AdminFrame.comingSoonBadge": "Скоро",
   "AdminFrame.signInTitle": "Вход для операторов",
   "AdminFrame.signInText":
     "Для тех, кто управляет этим продуктом. Войдите под аккаунтом оператора.",
@@ -1952,7 +1957,7 @@ export default {
   "AdminImports.ready": "Готов",
   "AdminImports.failed": "Ошибка",
   "AdminImports.needsInput": "Ждёт ответа",
-  "AdminImports.inputReason": "Ожидает: {reason}",
+  "AdminImports.inputReason": "Ожидает: <reason>{reason}</reason>",
   "AdminImports.committing": "Сохранение",
   "AdminImports.committed": "Сохранён",
   "AdminImports.undone": "Отменён",

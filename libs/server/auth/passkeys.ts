@@ -36,6 +36,8 @@ export interface StoredPasskey {
   counter: number
   transports: string[]
   name: string
+  /** The backup-eligible flag a sign-in must carry; `null` is unknown and not checked. */
+  backupEligible: boolean | null
 }
 
 /** What {@link insertPasskey} stores beside a key the caller just added. */
@@ -46,16 +48,20 @@ export interface NewPasskey {
   counter: number
   transports: readonly string[]
   backedUp: boolean
+  backupEligible: boolean
   name: string
 }
 
 /** Stores the passkey part of key `keyId`, which must be a {@link PASSKEY_METHOD} key of `userId`. */
 export async function insertPasskey(sql: postgres.Sql, passkey: NewPasskey): Promise<void> {
   await sql`
-    INSERT INTO auth_passkeys (key_id, user_id, public_key, counter, transports, backed_up, name)
+    INSERT INTO auth_passkeys (
+      key_id, user_id, public_key, counter, transports, backed_up, backup_eligible, name
+    )
     VALUES (
       ${passkey.keyId}, ${passkey.userId}, ${passkey.publicKey}, ${passkey.counter},
-      ${sql.array([...passkey.transports])}, ${passkey.backedUp}, ${passkey.name}
+      ${sql.array([...passkey.transports])}, ${passkey.backedUp}, ${passkey.backupEligible},
+      ${passkey.name}
     )
   `
 }
@@ -90,7 +96,7 @@ export async function findPasskey(
 ): Promise<StoredPasskey | null> {
   const [row] = await sql<(StoredPasskey & { counter: string } & postgres.Row)[]>`
     SELECT p.key_id, p.user_id, k.subject AS credential_id, p.public_key, p.counter,
-      p.transports, p.name
+      p.transports, p.name, p.backup_eligible
     FROM auth_keys k JOIN auth_passkeys p ON p.key_id = k.id AND p.user_id = k.user_id
     WHERE k.method = ${PASSKEY_METHOD} AND k.subject = ${credentialId}
   `
@@ -102,7 +108,8 @@ export async function findPasskey(
 /**
  * Records a sign-in with passkey `keyId`: the counter the verified response carried, whether it is
  * backed up now, and the time. The counter never goes down here, so two sign-ins that race keep
- * the higher one.
+ * the higher one. A backed-up passkey is backup eligible, so an unknown eligibility becomes true
+ * then; a known one is never changed here.
  */
 export async function recordPasskeyUse(
   sql: postgres.Sql,
@@ -112,6 +119,7 @@ export async function recordPasskeyUse(
   await sql`
     UPDATE auth_passkeys
     SET counter = GREATEST(counter, ${use.counter}), backed_up = ${use.backedUp},
+      backup_eligible = COALESCE(backup_eligible, CASE WHEN ${use.backedUp}::boolean THEN true END),
       last_used_at = CURRENT_TIMESTAMP
     WHERE key_id = ${keyId}
   `

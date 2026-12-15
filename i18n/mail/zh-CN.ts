@@ -33,6 +33,7 @@ export default {
     "other": "验证码只能使用一次，{count} 分钟内有效。",
   },
   "EmailCodeMail.ignore": "如果这不是你本人的操作，请忽略这封邮件，什么都不会改变。",
+  "EmailCodeMail.label": "此验证码属于标记为 {label} 的注册。只有注册页面显示相同标记时才使用它。",
   "InvitationMail.subject": "你受邀加入“{group}”",
   "InvitationMail.invited": "<strong>{who}</strong>邀请你以{role}身份加入 {host} 上的“{group}”。",
   "InvitationMail.invitedNoName": "你受邀以{role}身份加入 {host} 上的“{group}”。",

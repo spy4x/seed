@@ -13,6 +13,7 @@ tldr:
 topic: Em detalhe
 intro: "Todo SaaS com equipes responde à mesma pergunta em cada requisição: essa pessoa pode mexer nessa linha? Veja como o Seed responde isso em um único banco Postgres, com o código real, e o único ponto em que troca segurança por simplicidade."
 coverAlt: "Uma estufa dividida em salas de vidro, cada uma com suas plantas e sua porta roxa, com uma chave pendurada ao lado de cada porta."
+relatedFeature: groups
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
 publishAt: 2026-11-06T09:00:00Z
@@ -52,7 +53,7 @@ CREATE TABLE group_members (
 ```
 
 O próprio Postgres garante duas regras: um papel vai de 1 a 4, e um índice único parcial permite
-exatamente um dono por grupo. Uma transferência de propriedade rebaixa o dono antigo antes de
+no máximo um dono por grupo. Uma transferência de propriedade rebaixa o dono antigo antes de
 promover o novo, em uma transação, porque esse índice não aceita dois donos nem por um instante.
 Cada linha de um recurso (uma nota, uma tag, um arquivo) tem sua própria coluna `group_id`.
 

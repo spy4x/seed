@@ -217,6 +217,19 @@ describe(`HostingCost`, () => {
       `The managed stack saves €36.36 a month, €436.32 a year.`,
     )
   })
+
+  it(`puts its three sums side by side from its own width, not the screen's, so a narrow post column stacks them (#1476)`, () => {
+    const html = renderToString(
+      <HostingCost
+        server={`cx23`}
+        developers={1}
+        figure={{ id: `hosting-cost`, language: `en`, messages: figureCatalog(`en`) }}
+      />,
+    )
+
+    expect(html).toMatch(/<div class="@container">\s*<dl class="grid gap-4 @2xl:grid-cols-3">/)
+    expect(html).not.toContain(`sm:grid-cols-3`)
+  })
 })
 
 describe(`OfflineSyncDemo`, () => {

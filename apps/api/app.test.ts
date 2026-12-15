@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { Hono } from "hono"
+import { type Context, Hono } from "hono"
 import { buildAuthData } from "./_testing/fake-auth.ts"
 import { createApiApp } from "./app.ts"
 import { createNotesRoute, type NotesRouteDependencies } from "./routes/notes.ts"
@@ -281,5 +281,50 @@ describe("the API's app", () => {
     expect(await status("http://local/api/auth/password/check")).toBe(404)
     expect(await status("http://admin.local/api/auth/password/check")).toBe(200)
     expect((await app.request("http://local/api/blog")).status).toBe(200)
+  })
+
+  it("treats a session from before the switch as none without the SPA, and lets it sign out", async () => {
+    const app = await createApiApp({
+      write: () => {},
+      parseAuth: async (c, next) => {
+        c.set("auth", buildAuthData({ user: { id: 7 } }))
+        await next()
+      },
+      adminHost: "admin.local",
+      spa: false,
+      isProxyPeer: noProxy,
+    })
+    const seen = (c: Context<APIContext>) => c.json({ userId: c.get("auth")?.user.id ?? null })
+    app.get("/groups", (c) => c.get("auth") ? seen(c) : c.json({ error: "signed out" }, 401))
+    app.get("/blog", seen)
+    app.post("/auth/sign-out", seen)
+    app.get("/admin/users", seen)
+    const answer = async (url: string, method = "GET") => {
+      const response = await app.request(url, { method })
+      return { status: response.status, body: await response.json() }
+    }
+
+    expect((await answer("http://local/api/groups")).status).toBe(401)
+    expect(await answer("http://local/api/blog")).toEqual({ status: 200, body: { userId: null } })
+    expect(await answer("http://local/api/auth/sign-out", "POST"))
+      .toEqual({ status: 200, body: { userId: 7 } })
+    expect(await answer("http://admin.local/api/admin/users"))
+      .toEqual({ status: 200, body: { userId: 7 } })
+  })
+
+  it("reaches the operator area when the admin host's address carries its default port", async () => {
+    const app = await createApiApp({
+      write: () => {},
+      parseAuth: async (_c, next) => await next(),
+      adminHost: "admin.local",
+      isProxyPeer: noProxy,
+    })
+    app.get("/admin/users", (c) => c.json({ users: [] }))
+    // Behind the TLS-terminating proxy the API sees `http://` and the Host header's port.
+    const status = async (host: string) =>
+      (await app.request(`http://${host}/api/admin/users`)).status
+
+    expect(await status("admin.local:443")).toBe(200)
+    expect(await status("admin.local:8443")).toBe(404)
   })
 })

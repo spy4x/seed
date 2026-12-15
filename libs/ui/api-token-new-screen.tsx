@@ -15,6 +15,7 @@ import { RadioChips } from "@spy4x/preact-ui/radio-chips"
 import { API_TOKEN_EXPIRY_DAYS, type ApiToken, ApiTokenAccess } from "@domain/api-tokens"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { API_TOKEN_MESSAGES, ApiDocsLink, tokenMessage } from "./api-tokens.tsx"
+import type { Message } from "./message.ts"
 import { useAppText } from "./i18n.ts"
 import { type Navigate, profilePath, ScreenForm } from "./progressive.tsx"
 import { FORM_WIDTH, useWaited } from "./tag-editor-screen.tsx"
@@ -42,11 +43,11 @@ export interface ApiTokenGroupOption {
  * {@link API_TOKEN_MESSAGES}, shown in the person's language, or the API's own message.
  */
 export interface ApiTokenFormErrors {
-  name: string | null
+  name: Message | null
   /** The password is missing or not the current one. */
-  password: string | null
+  password: Message | null
   /** Why the create failed, when no field owns it; shown under the form. */
-  form: string | null
+  form: Message | null
 }
 
 export interface ApiTokenNewScreenProps {

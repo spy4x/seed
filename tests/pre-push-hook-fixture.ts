@@ -1,0 +1,263 @@
+/// <reference lib="deno.ns" />
+/**
+ * Shared fixture for `tests/pre-push-hook.test.ts`: a git repository of its own pushing to a bare
+ * remote in a temp folder, with fake `deno`, `sleep` and `heavy.sh` limiter binaries on PATH.
+ *
+ * The fake `deno` records every call and exits with the status the push asks for; its `install`
+ * fails its first `FAKE_DENO_INSTALL_FAILS` calls, then passes. With `FAKE_DENO_RED` set, only
+ * that task (or `check`, the scoped type check) fails instead, printing `FAKE_DENO_RED_OUTPUT`,
+ * on stderr for `lint:check` and on stdout for the others. The repository holds the real
+ * `infra/scripts/heavy.sh`, pointed at a fake limiter that counts its slots.
+ */
+import { parse } from "@std/jsonc"
+
+const HOOK = new URL(`../.githooks/pre-push`, import.meta.url)
+const HEAVY = new URL(`../infra/scripts/heavy.sh`, import.meta.url)
+
+// Never calls the real deno; the depth variable stops it from running itself. SLOT says whether
+// the call ran inside the fake limiter's slot.
+const FAKE_DENO = `#!/bin/sh
+[ -n "$FAKE_DENO_DEPTH" ] && exit 99
+export FAKE_DENO_DEPTH=1
+printf '%s LANG=%s LC_ALL=%s GIT_DIR=%s SLOT=%s\\n' "$*" "$LANG" "$LC_ALL" "$GIT_DIR" \\
+  "$FAKE_HEAVY_SLOT" >> "$FAKE_DENO_LOG"
+if [ "$1" = install ]; then
+  [ "$(grep -c '^install' "$FAKE_DENO_LOG")" -le "$FAKE_DENO_INSTALL_FAILS" ] && exit 1
+  exit 0
+fi
+[ -n "$FAKE_DENO_EDIT" ] && echo edited >> "$FAKE_DENO_EDIT"
+# As a test making a scratch repository does: with the hook's GIT_DIR it hits the pushing one.
+git init -q "$FAKE_DENO_SCRATCH" || exit 98
+if [ -n "$FAKE_DENO_RED" ]; then
+  [ "$2" = "$FAKE_DENO_RED" ] || [ "$1" = "$FAKE_DENO_RED" ] || exit 0
+  # deno lint reports on stderr.
+  if [ "$2" = lint:check ]; then printf '%s\\n' "$FAKE_DENO_RED_OUTPUT" >&2
+  else printf '%s\\n' "$FAKE_DENO_RED_OUTPUT"; fi
+  exit 1
+fi
+exit "$FAKE_DENO_STATUS"
+`
+
+// The limiter heavy.sh runs when HEAVY_SH names it: logs one line per slot. With FAKE_HEAVY_EXIT
+// set, it exits with that code without running the command, as the real one does with 75.
+const FAKE_HEAVY = `#!/bin/sh
+[ -n "$FAKE_HEAVY_EXIT" ] && exit "$FAKE_HEAVY_EXIT"
+echo slot >> "$FAKE_HEAVY_LOG"
+export FAKE_HEAVY_SLOT=1
+exec "$@"
+`
+
+// Records each wait instead of waiting, so a retried install costs the test no time.
+const FAKE_SLEEP = `#!/bin/sh
+printf '%s\\n' "$*" >> "$FAKE_SLEEP_LOG"
+`
+
+/** Formats one expected fake-deno `deno task` call line. */
+export const call = (task: string, slot = ``) =>
+  `task ${task} LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 GIT_DIR= SLOT=${slot}`
+
+/** The scoped check's type check of `files`, outside any heavy.sh slot. */
+export const typeCheck = (...files: string[]) =>
+  `check --quiet ${files.join(` `)} LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 GIT_DIR= SLOT=`
+
+/** The scoped check's run of the test files `files`. */
+export const testRun = (...files: string[]) => call(`test ${files.join(` `)}`)
+
+/** The scoped check's whole-repository parts, outside any heavy.sh slot. */
+export const SCOPED_CHECK = [`fmt:check`, `lint:check`].map((task) => call(task))
+
+const config = parse(await Deno.readTextFile(new URL(`../deno.jsonc`, import.meta.url))) as {
+  tasks: { [`check:all`]: { dependencies: string[] } }
+}
+
+/** Every task `check:all` depends on in deno.jsonc, in its order. */
+export const PARTS = config.tasks[`check:all`].dependencies
+
+/** The full check's calls: each part, in one heavy.sh slot. */
+export const FULL_CHECK = PARTS.map((task) => call(task, `1`))
+export const FORMAT_CHECK = call(`fmt:check`)
+export const FROZEN_INSTALL = `install --frozen LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8 GIT_DIR= SLOT=`
+
+/** Handle to the temporary repository and fake-binary logs for one hook test. */
+export interface Repo {
+  /** The work tree's path. */
+  work: string
+  /**
+   * Runs git in the work tree, or in `cwd`; `checkStatus` is what the fake `deno task` exits with,
+   * and the fake appends a line to the file `editDuringCheck` while it runs.
+   */
+  git(
+    args: string[],
+    checkStatus?: number,
+    cwd?: string,
+    editDuringCheck?: string,
+  ): Promise<{ code: number; output: string }>
+  /** The fake deno's calls other than `install`, one line each. */
+  calls(): Promise<string[]>
+  /** The fake deno's `install` calls, one line each. */
+  installs(): Promise<string[]>
+  /** The fake `sleep`'s waits in seconds, one line each. */
+  sleeps(): Promise<string[]>
+  /** Makes the fake `deno install --frozen` fail from now on, as a stale `deno.lock` does. */
+  staleLock(): void
+  /** Makes the fake `deno install --frozen` fail its first `times` calls, as a network drop does. */
+  failInstall(times: number): void
+  /** From now on only `task` (or `check`) fails, printing `output`; the other tasks pass. */
+  red(task: string, output: string): void
+  /** Makes the fake limiter exit with `code` from now on, without running the check. */
+  limiterExits(code: number): void
+  /** Sets `FULL_CHECK=1` in the environment of every push from now on. */
+  fullCheck(): void
+  /** How many heavy.sh slots the pushes took. */
+  slots(): Promise<number>
+  /** The sha the bare remote holds for a branch, or `` when it has none. */
+  remoteSha(branch: string): Promise<string>
+}
+
+/** A work tree whose `main` is pushed to a bare remote, with the hook installed afterwards. */
+export async function withRepo(test: (repo: Repo) => Promise<void>) {
+  const dir = await Deno.makeTempDir({ prefix: `pre-push-` })
+  try {
+    for (const sub of [`bin`, `hooks`, `work`]) await Deno.mkdir(`${dir}/${sub}`)
+    await Deno.writeTextFile(`${dir}/bin/deno`, FAKE_DENO, { mode: 0o755 })
+    await Deno.writeTextFile(`${dir}/bin/heavy`, FAKE_HEAVY, { mode: 0o755 })
+    await Deno.writeTextFile(`${dir}/bin/sleep`, FAKE_SLEEP, { mode: 0o755 })
+    await Deno.copyFile(HOOK, `${dir}/hooks/pre-push`)
+    const log = `${dir}/deno.log`
+    const sleepLog = `${dir}/sleep.log`
+    const heavyLog = `${dir}/heavy.log`
+    await Deno.writeTextFile(log, ``)
+    await Deno.writeTextFile(sleepLog, ``)
+    await Deno.writeTextFile(heavyLog, ``)
+    let installFails = 0
+    let red = { task: ``, output: `` }
+    let limiterExit = ``
+    let fullCheck = ``
+
+    const run = async (cwd: string, args: string[], checkStatus = 0, editDuringCheck = ``) => {
+      const { code, stdout, stderr } = await new Deno.Command(`git`, {
+        args,
+        cwd,
+        clearEnv: true,
+        env: {
+          PATH: `${dir}/bin:${Deno.env.get(`PATH`)}`,
+          HOME: dir,
+          GIT_CONFIG_NOSYSTEM: `1`,
+          GIT_CONFIG_GLOBAL: `/dev/null`,
+          GIT_AUTHOR_NAME: `Test`,
+          GIT_AUTHOR_EMAIL: `test@example.com`,
+          GIT_COMMITTER_NAME: `Test`,
+          GIT_COMMITTER_EMAIL: `test@example.com`,
+          FAKE_DENO_LOG: log,
+          FAKE_DENO_STATUS: String(checkStatus),
+          FAKE_DENO_EDIT: editDuringCheck,
+          FAKE_DENO_SCRATCH: `${dir}/scratch`,
+          FAKE_DENO_INSTALL_FAILS: String(installFails),
+          FAKE_SLEEP_LOG: sleepLog,
+          FAKE_DENO_RED: red.task,
+          FAKE_DENO_RED_OUTPUT: red.output,
+          HEAVY_SH: `${dir}/bin/heavy`,
+          FAKE_HEAVY_LOG: heavyLog,
+          FAKE_HEAVY_EXIT: limiterExit,
+          FULL_CHECK: fullCheck,
+        },
+      }).output()
+      const decoder = new TextDecoder()
+      return { code, output: decoder.decode(stdout) + decoder.decode(stderr) }
+    }
+    const must = async (cwd: string, args: string[]) => {
+      const result = await run(cwd, args)
+      if (result.code !== 0) throw new Error(`git ${args.join(` `)}: ${result.output}`)
+      return result.output
+    }
+
+    const lines = async () => (await Deno.readTextFile(log)).split(`\n`).filter(Boolean)
+    const work = `${dir}/work`
+    await must(dir, [`init`, `-q`, `--bare`, `remote.git`])
+    await must(work, [`init`, `-q`, `-b`, `main`])
+    await Deno.writeTextFile(`${work}/a.txt`, `one\n`)
+    await Deno.mkdir(`${work}/infra/scripts`, { recursive: true })
+    await Deno.copyFile(HEAVY, `${work}/infra/scripts/heavy.sh`)
+    await must(work, [`add`, `a.txt`, `infra`])
+    await must(work, [`commit`, `-qm`, `one`])
+    await must(work, [`remote`, `add`, `origin`, `${dir}/remote.git`])
+    await must(work, [`push`, `-q`, `origin`, `main`])
+    await must(work, [`config`, `core.hooksPath`, `${dir}/hooks`])
+
+    await test({
+      work,
+      git: (args, checkStatus, cwd = work, editDuringCheck) =>
+        run(cwd, args, checkStatus, editDuringCheck),
+      calls: async () => (await lines()).filter((line) => !line.startsWith(`install`)),
+      installs: async () => (await lines()).filter((line) => line.startsWith(`install`)),
+      sleeps: async () => (await Deno.readTextFile(sleepLog)).split(`\n`).filter(Boolean),
+      staleLock: () => {
+        installFails = 99
+      },
+      failInstall: (times) => {
+        installFails = times
+      },
+      red: (task, output) => {
+        red = { task, output }
+      },
+      limiterExits: (code) => {
+        limiterExit = String(code)
+      },
+      fullCheck: () => {
+        fullCheck = `1`
+      },
+      slots: async () => (await Deno.readTextFile(heavyLog)).split(`\n`).filter(Boolean).length,
+      remoteSha: async (branch) =>
+        (await must(`${dir}/remote.git`, [
+          `for-each-ref`,
+          `--format=%(objectname)`,
+          `refs/heads/${branch}`,
+        ])).trim(),
+    })
+  } finally {
+    await Deno.remove(dir, { recursive: true })
+  }
+}
+
+/** Commits a change to deno.lock, which runs the full check, on a new branch `feature`. */
+export async function change(repo: Repo) {
+  await repo.git([`switch`, `-qc`, `feature`])
+  await commitFiles(repo, [`deno.lock`])
+}
+
+/** Commits files, each holding `base`, on main and makes that commit origin/main. */
+export async function onMain(repo: Repo, paths: string[]) {
+  for (const path of paths) {
+    const file = `${repo.work}/${path}`
+    await Deno.mkdir(file.slice(0, file.lastIndexOf(`/`)), { recursive: true })
+    await Deno.writeTextFile(file, `base\n`)
+  }
+  await repo.git([`add`, `.`])
+  await repo.git([`commit`, `-qm`, `base`])
+  await repo.git([`update-ref`, `refs/remotes/origin/main`, `HEAD`])
+}
+
+/** Commits new files, each holding its own path, on the current branch. */
+export async function commitFiles(repo: Repo, paths: string[]) {
+  for (const path of paths) {
+    const file = `${repo.work}/${path}`
+    await Deno.mkdir(file.slice(0, file.lastIndexOf(`/`)), { recursive: true })
+    await Deno.writeTextFile(file, `${path}\n`)
+  }
+  await repo.git([`add`, `.`])
+  await repo.git([`commit`, `-qm`, `files`])
+}
+
+/** Commits new files on a new branch `feature` and pushes it with a green check. */
+export async function pushFiles(repo: Repo, paths: string[]) {
+  await repo.git([`switch`, `-qc`, `feature`])
+  await commitFiles(repo, paths)
+  return repo.git([`push`, `origin`, `feature`], 0)
+}
+
+/** Pushes HEAD's tree again, in a new commit on a new branch, with a red check. */
+export async function pushSameTree(repo: Repo, branch = `again`) {
+  await repo.git([`switch`, `-qc`, branch])
+  await repo.git([`commit`, `-q`, `--allow-empty`, `-m`, `same tree`])
+  return repo.git([`push`, `origin`, branch], 1)
+}

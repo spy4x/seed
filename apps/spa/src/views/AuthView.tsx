@@ -3,7 +3,13 @@ import { supportsPasskeyAutofill, supportsPasskeys } from "@spy4x/platform/brows
 import { useLocation, useSearch } from "wouter-preact"
 import type { AuthCredentials } from "@spy4x/preact-system/auth-form"
 import { AUTH_PATHS, authFailureKey, AuthScreen, type AuthScreenKind } from "@ui/auth-screen.tsx"
-import { OAUTH_NOTICE_KEYS } from "@ui/message.ts"
+import {
+  type ErrorAnswer,
+  type KeyedMessage,
+  type Message,
+  messageText,
+  OAUTH_NOTICE_KEYS,
+} from "@ui/message.ts"
 import { useAppText } from "@ui/i18n.ts"
 import {
   afterSignIn,
@@ -25,7 +31,7 @@ import {
   signUp,
 } from "../state/auth.ts"
 import { rememberSentCode } from "../state/sign-in-code.ts"
-import { codeFailure } from "./SignInCodeView.tsx"
+import { codeFailureMessage } from "./SignInCodeView.tsx"
 import { listProviders } from "../state/sign-in-methods.ts"
 import { lastSignIn, lastSignInHint } from "../state/last-sign-in.ts"
 import { takeHandedOffAddress } from "../state/address-handoff.ts"
@@ -46,11 +52,11 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
   const query = new URLSearchParams(useSearch())
   const next = readNext(query, homePath(notesOn()))
   const t = useAppText()
-  const failed = () => t.t(authFailureKey(screen))
+  const failed = (): KeyedMessage => ({ key: authFailureKey(screen) })
   // A provider sign-in that failed comes back here with `?oauth=`, and the page says so.
-  const [error, setError] = useState<string | null>(() => {
+  const [error, setError] = useState<Message | null>(() => {
     const notice = oauthNotice(query.get(OAUTH_NOTICE_PARAM))
-    return notice && t.t(OAUTH_NOTICE_KEYS[notice])
+    return notice ? { key: OAUTH_NOTICE_KEYS[notice] } : null
   })
   const [busy, setBusy] = useState(false)
   const [last, setLast] = useState(() => lastSignInHint())
@@ -99,7 +105,15 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
         : afterSignIn(next)
       return true
     }
-    if (!answer.cancelled) setError(answer.error || failed())
+    if (!answer.cancelled) {
+      setError(
+        answer.refusal
+          ? { error: answer.refusal }
+          : answer.error
+          ? { text: answer.error }
+          : failed(),
+      )
+    }
     return false
   }
   // Bitwarden, and any extension that stands in for `navigator.credentials` like it, brings the
@@ -162,14 +176,25 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
 
   /** Runs one attempt: a failure shows its message, a success reloads onto the next page. */
   const attempt = async (
-    run: () => Promise<{ ok: boolean; error?: string; mfaRequired?: boolean }>,
+    run: () => Promise<{
+      ok: boolean
+      error?: string
+      refusal?: ErrorAnswer
+      mfaRequired?: boolean
+    }>,
   ) => {
     setError(null)
     setBusy(true)
     const result = await run()
     setBusy(false)
     if (!result.ok) {
-      setError(result.error || failed())
+      setError(
+        result.refusal
+          ? { error: result.refusal }
+          : result.error
+          ? { text: result.error }
+          : failed(),
+      )
       return
     }
     location.href = result.mfaRequired
@@ -190,8 +215,12 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     }
     setError(
       !answer.expired && answer.offline
-        ? t.t(SIGN_UP_OFFLINE)
-        : (!answer.expired && answer.error) || failed(),
+        ? { key: SIGN_UP_OFFLINE }
+        : !answer.expired && answer.refusal
+        ? { error: answer.refusal }
+        : !answer.expired && answer.error
+        ? { text: answer.error }
+        : failed(),
     )
   }
 
@@ -210,7 +239,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     const answer = await requestSignInCode(login, next, honeypot)
     setLinkBusy(false)
     if (!answer.ok) {
-      setError(codeFailure(t, answer))
+      setError(codeFailureMessage(answer))
       return
     }
     rememberSentCode({ email: login, sentAt: Date.now() })
@@ -223,7 +252,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       isSignedIn={session.user !== null && !session.isMfaRequired}
       isMfaRequired={session.isMfaRequired}
       busy={busy}
-      error={error}
+      error={messageText(t, error)}
       navigate={navigate}
       next={next}
       providers={providers}

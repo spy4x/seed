@@ -71,7 +71,7 @@ export function ogCard(
 }
 
 /** How wide a cover is drawn in a post list: beside the text from 640 px, full width below. */
-export const LIST_COVER_SIZES = `(min-width: 640px) 192px, calc(100vw - 32px)`
+export const LIST_COVER_SIZES = `(min-width: 640px) 224px, calc(100vw - 32px)`
 
 /** The cover of `post` as a `PostList` row draws it, or `undefined` when it has none. */
 export function listCoverImage(

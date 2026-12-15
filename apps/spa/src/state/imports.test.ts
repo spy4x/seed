@@ -7,6 +7,8 @@ import {
   type ImportSummary,
 } from "@domain/imports"
 import { GUEST_REFUSAL_CODE } from "@domain/identity"
+import { ENGLISH } from "@ui/i18n-testing.ts"
+import { messageText } from "@ui/message.ts"
 import {
   createImportsStore,
   IMPORT_CHECK_DELAY_MS,
@@ -15,6 +17,8 @@ import {
   type ImportsTimer,
   type ImportsTransport,
 } from "./imports.ts"
+
+const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 
 const GROUP = `0190a000-0000-7000-8000-0000000000aa`
 const ID = `0190a000-0000-7000-8000-000000000001`
@@ -183,7 +187,7 @@ describe(`the imports store`, () => {
     const store = createImportsStore(transport, manualTimer().timer)
     await store.open(GROUP, ID)
     await store.commit()
-    expect(store.error.value).toBe(`Something went wrong, and nothing changed. Try again.`)
+    expect(english(store.error.value)).toBe(`Something went wrong, and nothing changed. Try again.`)
     await store.commit()
     const [first, retry] = of(`commit`)
     expect(first.args[2]).toEqual({ title: 0 })
@@ -248,7 +252,7 @@ describe(`the imports store`, () => {
     )
     await store.open(GROUP, ID)
     await store.commit()
-    expect(store.error.value).toBe(`The plan has no room.`)
+    expect(english(store.error.value)).toBe(`The plan has no room.`)
   })
 
   it(`uploads a file and gives its id, or says why it was refused`, async () => {
@@ -262,9 +266,9 @@ describe(`the imports store`, () => {
     })
     const store = createImportsStore(transport, manualTimer().timer)
     expect(await store.upload(GROUP, `notes`, file)).toBeNull()
-    expect(store.uploadError.value).toBe(`The file is larger than 2 MB.`)
+    expect(english(store.uploadError.value)).toBe(`The file is larger than 2 MB.`)
     expect(await store.upload(GROUP, `notes`, file)).toBeNull()
-    expect(store.uploadError.value).toBe(`Could not upload the file. Try again.`)
+    expect(english(store.uploadError.value)).toBe(`Could not upload the file. Try again.`)
     // A guest's refusal is the frame's to say: the picker shows nothing of its own.
     expect(await store.upload(GROUP, `notes`, file)).toBeNull()
     expect(store.uploadError.value).toBeNull()

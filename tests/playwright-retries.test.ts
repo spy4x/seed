@@ -26,7 +26,10 @@ async function loadConfigs(): Promise<Record<string, { default: { retries?: numb
 
 Deno.test("no browser test configuration retries a failed test in CI", async () => {
   for (const [path, config] of Object.entries(await loadConfigs())) {
-    expect({ path, retries: config.default.retries }).toEqual({ path, retries: 0 })
+    expect(
+      { path, retries: config.default.retries },
+      `CI never retries a failed browser test (docs/woodpecker-ci-setup.md); set retries to 0 under CI in the configuration below.`,
+    ).toEqual({ path, retries: 0 })
   }
 })
 
@@ -40,5 +43,8 @@ Deno.test("every Playwright configuration of the repository is checked", async (
       skip: SKIPPED_PATHS,
     })
   ) found.push(relative(ROOT, entry.path))
-  expect(found.sort()).toEqual(Object.keys(await loadConfigs()).sort())
+  expect(
+    found.sort(),
+    `Every Playwright configuration is checked for retries (tests/playwright-retries.test.ts); list each one in loadConfigs in that file, and drop one that is gone.`,
+  ).toEqual(Object.keys(await loadConfigs()).sort())
 })
