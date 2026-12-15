@@ -51,6 +51,24 @@ export const POST_VIDEO_MAX_BYTES: Readonly<Record<PostVideoKind, number>> = {
   [PostVideoKind.SHORT]: 512 * MIB,
 }
 
+/** A file that goes out with a cut: its captions or its thumbnail. */
+export type PostVideoAsset = `captions` | `thumbnail`
+
+/** What each asset may be: the types the store can confirm by their first bytes, and a cap. */
+export interface PostVideoAssetRule {
+  types: readonly string[]
+  maxBytes: number
+}
+
+/**
+ * Captions are one WebVTT file of at most 1 MiB; a thumbnail is a JPEG or PNG image of at most
+ * 2,000,000 bytes, YouTube's "2 MB".
+ */
+export const POST_VIDEO_ASSETS: Readonly<Record<PostVideoAsset, PostVideoAssetRule>> = {
+  captions: { types: [`text/vtt`], maxBytes: MIB },
+  thumbnail: { types: [`image/jpeg`, `image/png`], maxBytes: 2_000_000 },
+}
+
 /**
  * The smallest part the server hands out: 8 MiB. S3 needs at least 5 MiB for every part but the
  * last, and a lost connection costs at most one part.
@@ -291,6 +309,10 @@ export interface PostVideoDetail extends PostVideo {
   chapters: PostVideoChapter[]
   /** ISO 8601: when the approved cut goes out; `null` until set. */
   publishAt: string | null
+  /** Whether the cut has captions; never the key. */
+  captions: boolean
+  /** Whether the cut has a thumbnail; never the key. */
+  thumbnail: boolean
   /** Every send of every cut, newest first. */
   sends: PostVideoSend[]
 }
@@ -300,6 +322,8 @@ export const BLOG_VIDEO_AUDIT_KINDS = {
   draftEdited: `blog.video_draft_edited`,
   approved: `blog.video_approved`,
   withdrawn: `blog.video_withdrawn`,
+  captionsReplaced: `blog.video_captions_replaced`,
+  thumbnailReplaced: `blog.video_thumbnail_replaced`,
 } as const
 
 /**

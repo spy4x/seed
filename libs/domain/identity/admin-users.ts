@@ -306,7 +306,7 @@ export function adminUsersExportPath(filter: AdminUserFilter): string {
 export interface AdminPushDevice {
   /** The row's id: what the operator's remove names. */
   id: number
-  /** The device id's last eight characters, as the person's own profile names the device. */
+  /** "Firefox on Linux", as the person's own profile names the device; '' when unknown. */
   label: string
   /** ISO 8601: when the device was first registered. */
   createdAt: string

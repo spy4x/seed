@@ -16,6 +16,7 @@ import {
   type BlogVideoErrorCode,
   channelListsPost,
   type PostVideoApproval,
+  type PostVideoAsset,
   type PostVideoChapter,
   type PostVideoDetail,
   type PostVideoDraftEdit,
@@ -102,6 +103,19 @@ export interface PostVideoSendRows {
     kind: PostVideoKind,
     actor: BlogActor,
   ): Promise<PostVideoDetail | Refused>
+  /**
+   * Points the cut's captions or thumbnail at `key`; the table's trigger queues the old object for
+   * deletion. An approved cut no channel sent yet becomes a draft again and its queued sends are
+   * withdrawn, since the operator approved other files. Refuses `VIDEO_NOT_FOUND`, or
+   * `VIDEO_ALREADY_SENT` for a published cut or one a channel sent, and then changes nothing.
+   */
+  replaceAsset(
+    postId: string,
+    kind: PostVideoKind,
+    asset: PostVideoAsset,
+    key: string,
+    actor: BlogActor,
+  ): Promise<PostVideoDetail | Refused>
   /** Marks every queued send of video `videoId` withdrawn: a new cut needs a new approval. */
   withdrawQueued(videoId: string): Promise<void>
   /** Send `sendId` with what it sends, locked until the transaction ends; `null` when gone. */
@@ -154,6 +168,26 @@ export function postVideoSendRows(sql: postgres.Sql): PostVideoSendRows {
     `
   }
 
+  /** Whether a channel already sent the locked cut; locks the cut's sends. */
+  async function sentThisCut(video: LockedVideo): Promise<boolean> {
+    const sends = await sql<{ status: PostVideoSendStatus }[]>`
+      SELECT status FROM post_video_sends
+      WHERE video_id = ${video.id} AND cut_version = ${video.cutVersion}
+      FOR UPDATE
+    `
+    return sends.some((s) => s.status === PostVideoSendStatus.SENT)
+  }
+
+  /** Makes the locked cut a draft again and withdraws its queued sends. */
+  async function unapprove(video: LockedVideo): Promise<void> {
+    await sql`
+      UPDATE post_videos SET status = ${PostVideoStatus.DRAFT}, approved_at = NULL,
+        approved_by_id = NULL, approved_by_name = NULL, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ${video.id}
+    `
+    await rows.withdrawQueued(video.id)
+  }
+
   async function detail(postId: string, kind: PostVideoKind): Promise<PostVideoDetail> {
     const [video] = (await rows.list(postId)).filter((v) => v.kind === kind)
     return video
@@ -163,7 +197,8 @@ export function postVideoSendRows(sql: postgres.Sql): PostVideoSendRows {
     async list(postId) {
       const videos = await sql<VideoDetailRow[]>`
         SELECT id, post_id, kind, content_type, size, status, cut_version, approved_at,
-          approved_by_name, created_at, updated_at, title, description, chapters, publish_at
+          approved_by_name, created_at, updated_at, title, description, chapters, publish_at,
+          captions_key IS NOT NULL AS captions, thumbnail_key IS NOT NULL AS thumbnail
         FROM post_videos WHERE post_id = ${postId} ORDER BY kind
       `
       const sends = await sql<SendRow[]>`
@@ -264,21 +299,30 @@ export function postVideoSendRows(sql: postgres.Sql): PostVideoSendRows {
       const video = await lockVideo(postId, kind)
       if (!video) return { refused: `VIDEO_NOT_FOUND` }
       if (video.status === PostVideoStatus.DRAFT) return { refused: `VIDEO_NOT_APPROVED` }
-      const sends = await sql<{ status: PostVideoSendStatus }[]>`
-        SELECT status FROM post_video_sends
-        WHERE video_id = ${video.id} AND cut_version = ${video.cutVersion}
-        FOR UPDATE
-      `
-      if (sends.some((s) => s.status === PostVideoSendStatus.SENT)) {
-        return { refused: `VIDEO_ALREADY_SENT` }
+      if (await sentThisCut(video)) return { refused: `VIDEO_ALREADY_SENT` }
+      await unapprove(video)
+      await audit(BLOG_VIDEO_AUDIT_KINDS.withdrawn, actor, postId, {
+        slug: video.slug,
+        kind,
+        cutVersion: video.cutVersion,
+      })
+      return await detail(postId, kind)
+    },
+
+    async replaceAsset(postId, kind, asset, key, actor) {
+      const video = await lockVideo(postId, kind)
+      if (!video) return { refused: `VIDEO_NOT_FOUND` }
+      if (video.status === PostVideoStatus.PUBLISHED) return { refused: `VIDEO_ALREADY_SENT` }
+      if (video.status === PostVideoStatus.APPROVED) {
+        if (await sentThisCut(video)) return { refused: `VIDEO_ALREADY_SENT` }
+        await unapprove(video)
       }
       await sql`
-        UPDATE post_videos SET status = ${PostVideoStatus.DRAFT}, approved_at = NULL,
-          approved_by_id = NULL, approved_by_name = NULL, updated_at = CURRENT_TIMESTAMP
+        UPDATE post_videos SET ${sql(ASSET_COLUMNS[asset])} = ${key},
+          updated_at = CURRENT_TIMESTAMP
         WHERE id = ${video.id}
       `
-      await rows.withdrawQueued(video.id)
-      await audit(BLOG_VIDEO_AUDIT_KINDS.withdrawn, actor, postId, {
+      await audit(ASSET_AUDIT_KINDS[asset], actor, postId, {
         slug: video.slug,
         kind,
         cutVersion: video.cutVersion,
@@ -354,6 +398,17 @@ export function postVideoSendRows(sql: postgres.Sql): PostVideoSendRows {
   return rows
 }
 
+/** The `post_videos` column of each asset; never built from input. */
+const ASSET_COLUMNS: Readonly<Record<PostVideoAsset, string>> = {
+  captions: `captions_key`,
+  thumbnail: `thumbnail_key`,
+}
+
+const ASSET_AUDIT_KINDS: Readonly<Record<PostVideoAsset, string>> = {
+  captions: BLOG_VIDEO_AUDIT_KINDS.captionsReplaced,
+  thumbnail: BLOG_VIDEO_AUDIT_KINDS.thumbnailReplaced,
+}
+
 interface ChannelRow {
   id: string
   languages: Language[]
@@ -377,6 +432,8 @@ interface VideoDetailRow {
   description: string | null
   chapters: PostVideoChapter[] | null
   publishAt: Date | null
+  captions: boolean
+  thumbnail: boolean
 }
 
 interface SendRow {
@@ -437,6 +494,8 @@ function toDetail(row: VideoDetailRow, sends: SendRow[]): PostVideoDetail {
     description: row.description,
     chapters: row.chapters ?? [],
     publishAt: row.publishAt?.toISOString() ?? null,
+    captions: row.captions,
+    thumbnail: row.thumbnail,
     sends: sends.map((s): PostVideoSend => ({
       id: s.id,
       channelId: s.channelId,

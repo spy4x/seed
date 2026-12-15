@@ -9,6 +9,7 @@ import { createInvitationPlanOf } from "../features/billing/config.ts"
 import { billingSetup } from "./billing.ts"
 import { kv } from "./cache.ts"
 import { config } from "./config.ts"
+import { passkeyOrigins } from "./android-app.ts"
 import { db } from "./db.ts"
 import { enabledOAuthProviders } from "./oauth-providers.ts"
 import { createSignIn } from "./sign-in.ts"
@@ -30,12 +31,13 @@ export const signIn = createSignIn({
     // In Valkey, so a flow started on one API process finishes on another.
     flows: createKvOAuthFlowStore(kv),
   },
-  // The passkeys belong to the web app's host; the API answers on the same site.
+  // The passkeys belong to the web app's host; the API answers on the same site. The Android app's
+  // WebView signs with its own origin, one per signing key (docs/android.md, "Passkeys").
   passkeys: {
     rp: {
       id: new URL(config.webAppUrl).hostname,
       name: config.domain,
-      origins: [new URL(config.webAppUrl).origin],
+      origins: passkeyOrigins(config.webAppUrl, config.androidApp),
     },
     // In Valkey, whose `take` is atomic: a challenge is answered once, on any API process.
     kv,

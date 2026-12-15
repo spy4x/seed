@@ -72,3 +72,4 @@ media/demo/demo.mp4
 /README.md
 /deno.jsonc
 /deno.lock
+/package.json

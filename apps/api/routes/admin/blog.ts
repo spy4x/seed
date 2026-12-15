@@ -364,7 +364,9 @@ export function blogNewsletterEnabled(setup: SubscribersSetup | null): boolean {
  */
 export const blogAdminModule: AdminApiModule = {
   id: `blog`,
-  routes: ({ db, sql, subscribers, limit, now, siteUrl, websiteStats, linkedinExpiresAt }) => {
+  routes: (
+    { db, sql, files, subscribers, limit, now, siteUrl, websiteStats, linkedinExpiresAt },
+  ) => {
     const sharing = new PostgresSharingRepository(sql)
     const stats = createWebsiteStats({
       setup: websiteStats.setup,
@@ -390,7 +392,10 @@ export const blogAdminModule: AdminApiModule = {
       }),
     ).route(
       `/`,
-      createBlogVideoApprovalRoutes({ limit, approval: createBlogVideoApproval({ db }) }),
+      createBlogVideoApprovalRoutes({
+        limit,
+        approval: createBlogVideoApproval({ db, sql, files }),
+      }),
     )
   },
 }

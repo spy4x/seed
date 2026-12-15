@@ -572,8 +572,42 @@ Deno.test("notes against Postgres", async (t) => {
         const retry = await commands.execute(command())
 
         expect([first.created, retry.created]).toEqual([true, false])
-        expect(retry.note.id).toBe(first.note.id)
+        expect(retry.note).toEqual(first.note)
         expect((await outbox(sql, groupId)).length).toBe(1)
+      },
+    )
+
+    await t.step(
+      "a create that reuses an id with other content, in another group or of a deleted note is refused",
+      async () => {
+        const { groupId, owner, editor } = await seedGroup(sql)
+        const other = await seedGroup(sql)
+        await sql`
+          INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+          VALUES (${other.groupId}, ${editor}, ${GroupRole.EDITOR}, ${other.owner})
+        `
+        const id = uuidV7()
+        const create = (userId: number, inGroup: string, title: string) =>
+          commands.execute(
+            new NoteCreateCommand({ actor: actor(userId), groupId: inGroup, id, title, body: "" }),
+          )
+        await create(editor, groupId, "Once")
+
+        const refused = [
+          await refusal(create(editor, groupId, "Other title")),
+          await refusal(create(owner, groupId, "Once")),
+          await refusal(create(editor, other.groupId, "Once")),
+        ]
+        await commands.execute(
+          new NoteDeleteCommand({ actor: actor(editor), groupId, id, version: 1 }),
+        )
+        refused.push(await refusal(create(editor, groupId, "Once")))
+
+        expect(refused.map((error) => (error as { code?: string } | null)?.code)).toEqual(
+          Array(4).fill("ID_ALREADY_EXISTS"),
+        )
+        expect((await outbox(sql, groupId)).length).toBe(2)
+        expect((await outbox(sql, other.groupId)).length).toBe(0)
       },
     )
 
