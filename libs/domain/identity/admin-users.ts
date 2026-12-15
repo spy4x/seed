@@ -10,6 +10,7 @@
 import { type } from "arktype"
 import { parseSort, serializeSort, type SortRule } from "@spy4x/platform/universal/sort"
 import type { AuthAuditEventType } from "./auth-audit.ts"
+import type { AdminGroupStats } from "./group-stats.ts"
 import type { GuestStats } from "./guests.ts"
 import type { AdminUserPreferences } from "./preferences.ts"
 import type { PictureState } from "./profile-picture.ts"
@@ -261,6 +262,8 @@ export interface AdminStats {
   activePerDay: AdminDailyCount[]
   /** Guest accounts started, kept and cleaned up over the same days. */
   guests?: GuestStats
+  /** Active groups, groups active together, and weekly sign-up cohorts. */
+  groupActivity?: AdminGroupStats
 }
 
 /** The roles an operator-area page may pick from, lowest first. */

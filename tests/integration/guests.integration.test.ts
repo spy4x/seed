@@ -45,7 +45,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * user id, the switch when the address belongs to another account, the limits, the reminders, the
  * deletion and the nightly clean-up with a clock the test sets.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

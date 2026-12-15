@@ -169,6 +169,13 @@ describe("the site search index", () => {
     expect(best(`supastarter`)).toBe(`/compare/supastarter`)
   })
 
+  it("finds a page by the words of its English address in every language", () => {
+    for (const language of SITE_LANGUAGES) {
+      const hits = siteSearchIndex({ ...everything, language }).index.search(`pricing`).hits
+      expect(hits[0]?.entry.href, language).toBe(localePath(language, `/pricing`))
+    }
+  })
+
   it("finds a section by its text, not only its heading", () => {
     const entry = siteSearchEntries(everything).find((entry) => entry.href === `/pricing#way-run`)
     expect(entry?.label).toBe(`Run it in production`)

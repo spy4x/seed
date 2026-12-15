@@ -168,7 +168,7 @@ export function siteSearchEntries(scope: SiteSearchScope): SearchEntry[] {
     const head = page.headIn?.(t) ?? page
     return {
       label: head.title,
-      aliases: [...SEARCH_ALIASES[page.path] ?? []],
+      aliases: [...SEARCH_ALIASES[page.path] ?? [], ...pathAlias(page.path)],
       detail: head.description,
       group: groups.pages,
       href: page.oneLanguage ? page.path : localePath(scope.language, page.path),
@@ -185,6 +185,16 @@ export function siteSearchEntries(scope: SiteSearchScope): SearchEntry[] {
     }))
   )
   return [...pages, ...sections]
+}
+
+/**
+ * The words of a page's English address as one alias, `/docs/file-uploads` as `docs file uploads`,
+ * so a page is found by its address in every language: by a reader who types it, and by the 404
+ * page, which searches the words of the missing address (`error-page.tsx`). None for the home page.
+ */
+function pathAlias(path: string): string[] {
+  const words = path.split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(` `)
+  return words === `` ? [] : [words]
 }
 
 /** A built index and its JSON, per scope. */

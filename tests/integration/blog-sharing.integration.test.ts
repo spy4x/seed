@@ -27,7 +27,7 @@ import { applyMigrations, migrationNames } from "./migrations.ts"
 /**
  * Sharing channels against a real Postgres: the migration that turns Dev.to cross-posts into
  * shares, the Dev.to job's share row, the channel writes and the gap counts. Needs `DB_HOST`,
- * `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it fails when they are missing
+ * `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they are missing
  * rather than skipping.
  */
 

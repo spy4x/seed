@@ -19,6 +19,7 @@ import type { AdminAuditPageKey } from "@server/auth/admin-audit.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
 import { ADMIN_EXPORT_CROSS_SITE } from "./users.ts"
+import { identifierForPublicDemo } from "./demo-guard.ts"
 import { errorResponse } from "../../services/error-response.ts"
 
 export const ADMIN_AUDIT_BAD_CURSOR =
@@ -107,6 +108,15 @@ export function auditEventName(event: string): string {
     BILLING_EVENT_NAMES.get(parsed.eventType) ?? `account_${parsed.eventType}`
 }
 
+/** The entries as the public demo's admin account may read them ({@link identifierForPublicDemo}). */
+function forPublicDemo(entries: AdminAuditEntry[]): AdminAuditEntry[] {
+  return entries.map((entry) => {
+    const parsed = parseAuditEvent(entry.event)
+    const eventType = parsed?.source === `account` ? parsed.eventType : null
+    return { ...entry, identifier: identifierForPublicDemo(eventType, entry.identifier) }
+  })
+}
+
 /** One row of the file. Every text cell goes through the CSV writer's formula guard. */
 interface AuditCsvRow {
   at: string
@@ -177,6 +187,8 @@ function csvRowOf(entry: AdminAuditEntry): AuditCsvRow {
  *
  * A filter value that is not well formed is dropped, as on the people list: an edited address
  * shows more, never an error. Group activity leaves its details (a note's title) in the database.
+ * The public demo's admin account (docs/demo.md) gets the page and the export without the masked
+ * address of the newsletter subscriber a removal or a resend names: `news:***`.
  */
 export function createAdminAuditRoutes(
   dependencies: AdminAuditRouteDependencies,
@@ -196,7 +208,7 @@ export function createAdminAuditRoutes(
       }
       const page = await audit.list(filter, ADMIN_AUDIT_PAGE_SIZE, after)
       return c.json({
-        entries: page.entries,
+        entries: c.get(`publicDemoAdmin`) ? forPublicDemo(page.entries) : page.entries,
         next: page.next ? await cursor.encode(operatorId, scope, page.next) : null,
       })
     })
@@ -208,7 +220,8 @@ export function createAdminAuditRoutes(
         return errorResponse(c, `forbidden`, { message: ADMIN_EXPORT_CROSS_SITE })
       }
       const filter = parseAdminAuditFilter(new URL(c.req.url).searchParams)
-      const { entries } = await audit.list(filter, ADMIN_AUDIT_EXPORT_MAX, null)
+      const { entries: stored } = await audit.list(filter, ADMIN_AUDIT_EXPORT_MAX, null)
+      const entries = c.get(`publicDemoAdmin`) ? forPublicDemo(stored) : stored
       await audit.recordExport(c.get(`auth`)!.user.id, entries.length, c.get(`requestId`) ?? null)
       const day = dependencies.now().toISOString().slice(0, 10)
       return c.body(toCsvBytes(CSV_COLUMNS, entries.map(csvRowOf)), 200, {

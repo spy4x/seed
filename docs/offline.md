@@ -111,7 +111,8 @@ from these steps.
    - delete `wipeSignedOut`, and the `flushOutbox` line of `reads`.
 6. In `apps/spa/src/state/notes.ts`, delete the `currentLayer` and `offlineNotes` imports, and
    export `createNotesStore(onlineNotes)`. The optional `readLocal` dependency and its `showLocal`
-   call can go too.
+   call can go too. In `apps/spa/src/state/attachments.ts`, delete the `currentLayer` import, and
+   make `noteQueued` in `attachmentsCalls` answer `false`.
 7. In `apps/spa/src/state/tags.ts`, delete the `currentLayer` and `offlineTags` imports, and export
    `createTagsStore(onlineTags)`.
 8. In `apps/spa/src/views/AppShell.tsx`:
@@ -120,7 +121,8 @@ from these steps.
      imports, and pass `useSignOutNow()` as `onSignOut`.
 9. Delete `apps/spa/src/views/UnsentSignOut.tsx` and `apps/spa/src/views/UnsentSignOut.test.tsx`.
 10. In `apps/spa/src/views/NotesView.tsx`, `apps/spa/src/views/NoteEditorView.tsx` and
-    `apps/spa/src/views/TagsView.tsx`, delete the `OfflineStatus` import and element.
+    `apps/spa/src/views/TagsView.tsx`, delete the `OfflineStatus` import and element. In
+    `NoteEditorView.tsx`, also delete the `watchNotesQueue` import and the effect that calls it.
 11. Delete the specs `e2e/offline.e2e.ts`, `e2e/local-data.e2e.ts`, `e2e/search-offline.e2e.ts`,
     `e2e/tags-offline.e2e.ts` and `e2e/notes-restore-offline.e2e.ts`, and their names in
     `OFFLINE_SPECS` of `infra/scripts/e2e-local-plan.ts`.

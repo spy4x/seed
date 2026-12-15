@@ -37,8 +37,8 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * Webhook events applied to a real Postgres built from the migrations. Needs `DB_HOST`, `DB_USER`,
- * `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it fails when they are missing rather than
- * skipping.
+ * `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they are missing rather
+ * than skipping.
  */
 
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {

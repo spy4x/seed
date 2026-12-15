@@ -291,13 +291,20 @@ describe("AuthScreen in the browser", () => {
     expect(root!.querySelector("[data-e2e=demo-notice]")).toBeNull()
   })
 
-  it("says on sign-in and sign-up that the demo is public, wiped nightly and starts with samples", async () => {
+  it("says on sign-in and sign-up that the demo and its admin panel are public, wiped nightly and start with samples", async () => {
     for (const screen of ["sign-in", "sign-up"] as const) {
+      for (const guest of [false, true]) {
+        await mount(<AuthScreen {...authDefaults} screen={screen} guest={guest} demo />)
+        const notice = find("[data-e2e=demo-notice]")
+        expect(notice.textContent).toContain("public demo")
+        expect(notice.textContent).toContain("resets every night")
+        expect(notice.textContent).toContain("demo data")
+        // The public admin panel lists every account, so a visitor learns it before signing up.
+        expect(notice.textContent).toContain("admin panel is public")
+        expect(notice.textContent).toContain("your email address and IP address")
+      }
       await mount(<AuthScreen {...authDefaults} screen={screen} demo />)
       const notice = find("[data-e2e=demo-notice]")
-      expect(notice.textContent).toContain("public demo")
-      expect(notice.textContent).toContain("resets every night")
-      expect(notice.textContent).toContain("demo data")
       // Standing information, found while reading: no live region announces it.
       expect(notice.getAttribute("role")).toBeNull()
       // The line comes before the form, which keeps the page's one primary action.

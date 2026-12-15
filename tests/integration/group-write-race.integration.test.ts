@@ -12,7 +12,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
  * A write that passed the handler's role check, racing the owner who removes or demotes the
  * writer. The member change is held open until the write is waiting on it; once it commits, the
  * write must be refused, because every group write checks the role again in its own transaction.
- * Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when
+ * Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when
  * they are missing.
  */
 

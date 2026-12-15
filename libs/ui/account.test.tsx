@@ -2176,3 +2176,80 @@ describe("EmailBanner", () => {
     expect(showsEmailBanner(null)).toBe(false)
   })
 })
+
+describe("the profile's pending forms, focus and push devices", () => {
+  const twoFactorOn = { ...profileDefaults.user!, mfa: UserMFAStatus.CONFIGURED }
+  const enrolling = { qrcode: "<svg/>", secret: "ABC" }
+
+  it("refuses a second Send again while the first code is being sent", async () => {
+    const send = spy<[]>()
+    const pending = { ...emailDefaults.pending, send: true }
+    await mount(account({ openEmailCode: true, pending, onSend: send.fn }))
+
+    expect(await submit("[data-e2e=email-send]")).toBe(true)
+    expect(send.calls).toEqual([])
+  })
+
+  it("moves focus to Turn on once an enrolment is cancelled", async () => {
+    await mount(<ProfileScreen {...profileDefaults} />)
+    await rerender(<ProfileScreen {...profileDefaults} enrolment={enrolling} />)
+    expect(focused()).toBe("totp-connect-otp")
+
+    await rerender(<ProfileScreen {...profileDefaults} enrolment={null} />)
+
+    expect(focused()).toBe("totp-start")
+  })
+
+  it("refuses a second password change while the first is pending", async () => {
+    const change = spy<[]>()
+    const props = { ...profileDefaults, onChangePassword: change.fn }
+    await mount(<ProfileScreen {...props} />)
+    await click("[data-e2e=password-open]")
+    await rerender(<ProfileScreen {...props} pending={{ ...props.pending, password: true }} />)
+
+    expect(await submit("[data-e2e=password-new]")).toBe(true)
+    expect(change.calls).toEqual([])
+  })
+
+  it("refuses a second enrolment code while the first is being checked", async () => {
+    const finish = spy<[]>()
+    const pending = { ...profileDefaults.pending, totp: true }
+    await mount(
+      <ProfileScreen
+        {...profileDefaults}
+        enrolment={enrolling}
+        pending={pending}
+        onFinishTotp={finish.fn}
+      />,
+    )
+
+    expect(await submit("[data-e2e=totp-connect-otp]")).toBe(true)
+    expect(finish.calls).toEqual([])
+  })
+
+  it("offers no Add this device where the browser cannot register one, with or without devices", async () => {
+    // Counts, not elements: a failed check on a DOM node prints its whole graph.
+    const count = (selector: string) => document.querySelectorAll(selector).length
+    const props = { ...profileDefaults, section: "notifications" } as const
+    await mount(<ProfileScreen {...props} pushDevices={[]} />)
+    expect(document.body.textContent).toContain("No devices yet")
+    expect(count("[data-e2e=push-register]")).toBe(0)
+
+    await rerender(<ProfileScreen {...props} />)
+    expect(count(`[data-e2e=push-device-${device.deviceId}]`)).toBe(1)
+    expect(count("[data-e2e=push-register]")).toBe(0)
+
+    await rerender(<ProfileScreen {...props} onRegisterPush={() => {}} />)
+    expect(count("[data-e2e=push-register]")).toBe(1)
+  })
+
+  it("moves focus to a refused password before a refused code when deleting the account", async () => {
+    await mount(withDeletion({}, { user: twoFactorOn }))
+    await openDeletion()
+
+    const errors = { form: null, password: "Invalid password", otp: "Enter the code" }
+    await rerender(withDeletion({ errors }, { user: twoFactorOn }))
+
+    expect(focused()).toBe("account-delete-password")
+  })
+})

@@ -11,7 +11,7 @@ tldr:
   - "El id de cada evento se guarda en la misma transacción que lo aplica: una repetición no cambia nada y un fallo deshace ambas cosas para que Stripe lo reintente."
   - "Un evento antiguo nunca devuelve un plan atrás, y una tarea nocturna corrige cualquier número de asientos que se haya desviado."
 topic: A fondo
-intro: "Cobrar por usuario parece un solo número: miembros por precio. Lo difícil es que ese número siga siendo correcto mientras la gente entra, Stripe se cae y los webhooks llegan dos veces o desordenados. Así lo hace Seed, con el código real."
+intro: "Cobrar por usuario parece un solo número: miembros por precio. Lo difícil es que ese número siga siendo correcto mientras la gente entra, Stripe se cae y los webhooks llegan dos veces o desordenados. Seed lo consigue sin confiar en una sola llamada ni en un solo webhook."
 coverAlt: "Una fila de butacas de teatro violetas, cada una con una planta en maceta, mientras un brote nuevo baja colgado de un hilo hacia una butaca más."
 relatedFeature: billing
 author: Anton Shubin
@@ -20,14 +20,14 @@ publishAt: 2026-11-05T09:00:00Z
 newsletter: true
 ---
 
-¿Cómo cobras un SaaS por usuario con Stripe sin que la factura se aleje del equipo real? En Seed,
-la cantidad de la suscripción es simplemente el número de miembros del grupo, y la app no confía en
-una sola llamada ni en un solo webhook para mantenerla. El cambio de miembros se guarda primero;
-una tarea que se reintenta pide a Stripe la nueva cantidad; cada webhook se registra por su id de
-evento en la misma transacción que lo aplica; y una tarea nocturna arregla lo que se haya escapado.
+Para cobrar un SaaS por usuario con Stripe sin que la factura se aleje del equipo real, no confíes
+en una sola llamada ni en un solo webhook para mantener la cuenta. En Seed, la cantidad de la
+suscripción es simplemente el número de miembros del grupo. El cambio de miembros se guarda
+primero; una tarea que se reintenta pide a Stripe la nueva cantidad; cada webhook se registra por
+su id de evento en la misma transacción que lo aplica; y una tarea nocturna arregla lo que se haya
+escapado. Un webhook que Stripe envía dos veces se aplica una sola vez.
 
-Este artículo es para quien añade facturación por equipos a un SaaS, y para quien ya sufrió un
-handler de webhooks que funcionaba bien hasta que Stripe lo reintentó. Todo está en el
+Todo está en el
 [código de Seed](https://github.com/spy4x/seed), con licencia MIT, y cito las líneas reales.
 
 ## ¿Qué significa facturar por usuario en Seed?
