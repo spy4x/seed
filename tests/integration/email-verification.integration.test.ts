@@ -20,7 +20,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 /**
  * Proving an address with a code (#140), through the exact `createSignIn` and `AppDbBase` the API
  * runs, on a schema built from every migration. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME`
- * (recipe in docs/handoff.md); it fails when they are missing rather than skipping.
+ * (`test:integration:throwaway`); it fails when they are missing rather than skipping.
  */
 
 // Test-only secrets, long enough for the package's 32-character minimum.

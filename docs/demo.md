@@ -46,7 +46,8 @@ start. Sign-in and sign-up links stay on the production app.
 the population and the sample groups get no notes, tags or attachments: no group's notes, nobody's
 own notes, no welcome note for the fake people, no notes import and no sample files. The groups,
 members, invitations, billing and newsletter stay, and the nightly wipe runs as before. The tables
-stay too.
+stay too. Tags stay on in the product, so a visitor can still make them; the seed writes none,
+since its sample tags label its sample notes.
 
 **Why a job, not sign-up itself.** Every sign-up (password, Google, GitHub, a guest) already
 queues the starter-data job in its own transaction, and the worker runs it within a second. While

@@ -27,7 +27,7 @@ import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
  * days before a gift ends, queued once per gift, and the one "gift expired" audit row on the
  * owner's trail when the end date passes, whichever path closes the gift.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
