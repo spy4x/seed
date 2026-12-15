@@ -4,7 +4,6 @@ import { IconArrowRight } from "@spy4x/preact-icons"
 import { PageHero } from "@spy4x/preact-ui/page-hero"
 import { WindowFrame } from "@spy4x/preact-ui/window-frame"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { siteEnglishText } from "@ui/site-text.ts"
 import type { Language } from "@domain/identity"
 import { BUILT_WITH, type BuiltWithProduct, NO_TRANSLATE } from "../../built-with.ts"
 import { Band } from "../../components/band.tsx"
@@ -26,9 +25,6 @@ export const BUILT_WITH_UPDATED = `2026-12-07`
 export function builtWithHead(t: Translator<string>): { title: string; description: string } {
   return { title: t.t(`BuiltWith.title`), description: t.t(`BuiltWith.description`) }
 }
-
-/** The page's head in English, for the page list. */
-export const BUILT_WITH_HEAD = builtWithHead(siteEnglishText())
 
 /** The link to a product's own site: the entry's main link. */
 const MAIN_LINK = `inline-flex min-h-11 items-center gap-1 font-medium text-primary hover:underline`

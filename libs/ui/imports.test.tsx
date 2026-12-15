@@ -664,3 +664,59 @@ describe("one import's other states", () => {
     expect(find<HTMLButtonElement>(`[data-e2e="import-submit"]`).disabled).toBe(true)
   })
 })
+
+describe("cancelling an unsaved import", () => {
+  it("cancels a ready import only after the person confirms it", async () => {
+    let cancels = 0
+    await mount(screen({ onCancel: () => cancels++ }))
+    await click(`[data-e2e="import-cancel"]`)
+    const dialog = find(`[data-e2e="import-cancel-dialog"]`)
+    expect(dialog.textContent).toContain(`Cancel this import?`)
+    expect(dialog.textContent).toContain(
+      `The file and its preview are deleted. Nothing from it was saved.`,
+    )
+    expect(cancels).toBe(0)
+    await click(`[data-e2e="confirm-dialog-confirm"]`)
+    expect(cancels).toBe(1)
+    expect(has(`[data-e2e="import-cancel-dialog"]`)).toBe(false)
+  })
+
+  it("keeps the import when the dialog is dismissed, and focus goes back to the button", async () => {
+    let cancels = 0
+    await mount(screen({ onCancel: () => cancels++ }))
+    find(`[data-e2e="import-cancel"]`).focus()
+    await click(`[data-e2e="import-cancel"]`)
+    await click(`[data-e2e="confirm-dialog-cancel"]`)
+    expect(cancels).toBe(0)
+    expect(has(`[data-e2e="import-cancel-dialog"]`)).toBe(false)
+    expect(document.activeElement?.getAttribute(`data-e2e`)).toBe(`import-cancel`)
+  })
+
+  it("says it is cancelling, and the save waits meanwhile", async () => {
+    await mount(screen({ cancelling: true }))
+    expect(find(`[data-e2e="import-cancel"]`).textContent).toContain(`Cancelling…`)
+    expect(find<HTMLButtonElement>(`[data-e2e="import-submit"]`).disabled).toBe(true)
+  })
+
+  it("offers no cancel once the import is being read, failed, saved or undone", async () => {
+    for (
+      const status of [
+        ImportStatus.READING,
+        ImportStatus.FAILED,
+        ImportStatus.COMMITTING,
+        ImportStatus.COMMITTED,
+        ImportStatus.UNDONE,
+      ]
+    ) {
+      await mount(screen({ summary: summary({ status, savedCount: 27 }) }))
+      expect(has(`[data-e2e="import-cancel"]`)).toBe(false)
+      await act(() => render(null, root!))
+      document.body.innerHTML = ""
+    }
+  })
+
+  it("offers no cancel to a viewer", async () => {
+    await mount(screen({ forbidden: true }))
+    expect(has(`[data-e2e="import-cancel"]`)).toBe(false)
+  })
+})

@@ -218,7 +218,9 @@ The pictures carry no mark. Replace each with the product's own, at the same siz
 
 **The brand colour.** Seed's purple, hue 305°, is `--color-primary` and `--color-accent` in
 `libs/ui/brand.css`, which the app, the admin app and the website all load. Set the product's own
-there.
+there, and its hex value as `MAIL_ACCENT` in `libs/server/jobs/subscriber-issue.ts`: mail clients
+read no `oklch()`, and the newsletter's buttons take it. The newsletter's header shows
+`PRODUCT_NAME` and the app's `favicon-96x96.png`.
 
 ## Settings
 
@@ -263,7 +265,7 @@ counts, and a tag's delete confirmation names no notes. A group's empty
 Activity tab does not mention notes. A new account's
 first steps sit on the overview instead, with no note step and no tour stop on the notes, and "Download
 my data" names the profile and groups only. The app's billing screen shows no plan lines, but the
-plans in `libs/domain/billing/+lib.ts` still list notes and files (`features`, `limits`), and the
+plans in `libs/domain/billing/plans.ts` still list notes and files (`features`, `limits`), and the
 website's plans table shows them: write your own. The personal API tokens stay, as their API does:
 the profile, the palette and `/tokens/new` still offer them. The notes import is hidden:
 the notes menu and the palette offer no "Import notes…", and `/imports/new?kind=notes` shows the

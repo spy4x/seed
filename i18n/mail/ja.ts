@@ -138,6 +138,7 @@ export default {
   "SubscriberWelcomeMail.unsubscribe": "購読解除",
   "SubscriberIssue.reason": "このメールは、{host}で購読を申し込まれた方にお送りしています。",
   "SubscriberIssue.readPost": "記事を読む",
+  "SubscriberIssue.inShort": "要点",
   "WeeklyDigestMail.subject": "今週のグループの動き",
   "WeeklyDigestMail.intro":
     "前回のまとめ以降に、{host}のあなたのグループでほかのメンバーが行ったことです。",

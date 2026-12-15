@@ -309,6 +309,56 @@ Deno.test("a picture replaced while it is processed leaves no copy behind", asyn
   })
 })
 
+/** The object keys waiting in `file_deletions`, in order. */
+async function queuedDeletions(sql: postgres.Sql): Promise<string[]> {
+  const rows = await sql<{ objectKey: string }[]>`
+    SELECT object_key FROM file_deletions ORDER BY object_key
+  `
+  return rows.map((row) => row.objectKey)
+}
+
+/** `files` with every delete refused, as by a store that does not answer. */
+function failingDeletes(files: ServerFiles): ServerFiles {
+  return { ...files, delete: () => Promise.reject(new Error(`store down`)) }
+}
+
+Deno.test("an original the store fails to delete once processed is queued, on every run, and the picture is ready", async () => {
+  await withSchema(async (sql) => {
+    const { files, stored } = memoryFiles()
+    const { scratch, written } = memoryScratch()
+    const { userId, id, event } = await personWithPicture(sql, stored)
+    const deps = { sql, files: failingDeletes(files), scratch, process: fakeProcess(written) }
+
+    await processBoth(deps, event)
+    expect(await stateOf(sql, userId)).toBe(PictureState.Ready)
+    expect(await queuedDeletions(sql)).toEqual([`pictures/${id}`])
+
+    // A run again after the image was processed queues the original again.
+    await sql`DELETE FROM file_deletions`
+    await imageWidthsJob(deps)(event)
+    expect(await queuedDeletions(sql)).toEqual([`pictures/${id}`])
+    expect(stored.has(`pictures/${id}`)).toBe(true)
+  })
+})
+
+Deno.test("a picture replaced while it is processed queues every copy the store fails to delete", async () => {
+  await withSchema(async (sql) => {
+    const { files, stored } = memoryFiles()
+    const { scratch, written } = memoryScratch()
+    const { userId, id, event } = await personWithPicture(sql, stored)
+    const replace = () => sql.begin((tx) => setUserPicture(tx, userId, null)).then(() => {})
+    const process = fakeProcess(written, null, replace)
+
+    await imageProcessJob({ sql, files: failingDeletes(files), scratch, process })(event)
+
+    expect(await queuedDeletions(sql)).toEqual([
+      `pictures/${id}`,
+      `pictures/${id}/480.avif`,
+      `pictures/${id}/480.webp`,
+    ])
+  })
+})
+
 Deno.test("a picture replaced while the last job finishes waits on the person, not the image, and never deadlocks", async () => {
   await withSchema(async (sql) => {
     const { files, stored } = memoryFiles()

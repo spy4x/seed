@@ -8,7 +8,7 @@ This page shows how to change a plan, add one, or add a new limit that a plan se
 
 ## The plans
 
-The catalog is `PLANS` in `libs/domain/billing/+lib.ts`:
+The catalog is `PLANS` in `libs/domain/billing/plans.ts`:
 
 | Plan id | Name | Price                    | Yearly price | Trial   | Stripe price       |
 | ------- | ---- | ------------------------ | ------------ | ------- | ------------------ |
@@ -150,7 +150,7 @@ owner.
 
 ## Add a limit or a feature
 
-1. Add the key to `FeatureKey` or `LimitKey` in `libs/domain/billing/+lib.ts`. TypeScript then asks
+1. Add the key to `FeatureKey` or `LimitKey` in `libs/domain/billing/plans.ts`. TypeScript then asks
    for it in every plan and in `UNLIMITED`.
 2. Give it a refusal message: its wording in `REFUSAL_KEYS` (`libs/ui/plan-refusal.tsx`), and
    those keys in the app's catalogs in `i18n/app/`. TypeScript asks for the entry; without it the

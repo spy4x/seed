@@ -17,7 +17,8 @@
 import type postgres from "postgres"
 import { IMAGE_WIDTHS, ImageRefusal, processImage } from "@spy4x/server/images"
 import { enqueueJob, type JobHandler } from "../jobs/jobs.ts"
-import type { ServerFiles } from "./files.ts"
+import { deleteOrQueue, type ServerFiles } from "./files.ts"
+import { queueFileDeletion } from "./upload-ledger.ts"
 import { PictureState } from "@domain/identity"
 import { announcePictureState } from "../auth/picture-state.ts"
 
@@ -112,7 +113,10 @@ function imageJob(
     if (!files) throw new Error(`the worker has no file store settings`)
     const scratch = deps.scratch
     if (!scratch) throw new Error(`the worker has no folder to process images in`)
-    if (image.processedAt) return await files.delete(image.objectKey)
+    // Objects the store fails to delete wait in `file_deletions` for the worker.
+    const forget = (key: string) =>
+      deleteOrQueue(files, key, (objectKey) => queueFileDeletion(deps.sql, objectKey))
+    if (image.processedAt) return await forget(image.objectKey)
     const bytes = await files.read(image.objectKey)
     if (bytes === null) throw new Error(`the image's original is not in the store`)
     // A photo narrower than a later width gets it at its own width, which the first job made.
@@ -187,9 +191,9 @@ function imageJob(
     // Its picture was replaced meanwhile: these copies belong to no row. (One another run finished
     // first keeps them: they are its variants, under the same keys.)
     if (gone) {
-      for (const variant of variants) await files.delete(variant.objectKey)
+      for (const variant of variants) await forget(variant.objectKey)
     }
-    if (gone || finish) await files.delete(image.objectKey)
+    if (gone || finish) await forget(image.objectKey)
     for (const objectKey of dropped) {
       await files.delete(objectKey)
       await deps.sql`DELETE FROM file_deletions WHERE object_key = ${objectKey}`

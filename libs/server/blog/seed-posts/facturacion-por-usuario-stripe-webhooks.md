@@ -33,7 +33,7 @@ handler de webhooks que funcionaba bien hasta que Stripe lo reintentó. Todo est
 ## ¿Qué significa facturar por usuario en Seed?
 
 La facturación pertenece a un grupo, el equipo de Seed. Cada grupo tiene una suscripción, que paga
-su propietario. El catálogo tiene dos planes ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/+lib.ts)):
+su propietario. El catálogo tiene dos planes ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/plans.ts)):
 
 | Plan | Precio                    | Miembros | Prueba  |
 | ---- | ------------------------- | -------- | ------- |

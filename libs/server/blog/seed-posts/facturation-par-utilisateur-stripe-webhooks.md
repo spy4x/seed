@@ -35,7 +35,7 @@ vraies lignes.
 ## Que veut dire facturer par utilisateur dans Seed ?
 
 La facturation appartient à un groupe, l’équipe de Seed. Chaque groupe a un abonnement, payé par son
-propriétaire. Le catalogue compte deux plans ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/+lib.ts)) :
+propriétaire. Le catalogue compte deux plans ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/plans.ts)) :
 
 | Plan | Prix                          | Membres    | Essai    |
 | ---- | ----------------------------- | ---------- | -------- |
