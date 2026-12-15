@@ -16,6 +16,7 @@
     "./libs/domain/catalog",
     "./libs/domain/imports",
     "./libs/domain/notes",
+    "./libs/domain/operator-tokens",
     "./libs/domain/tags",
     "./libs/domain/notifications",
     "./libs/domain/subscribers",
@@ -228,8 +229,8 @@
       "description": "Records which English each translation was made from (i18n/TRANSLATING.md)"
     },
     "blog:cover": {
-      "command": "deno run -E=OPENAI_API_KEY -N=api.openai.com -R=libs/server/blog/seed-posts/covers -W=libs/server/blog/seed-posts/covers --allow-run=magick libs/server/blog/seed-posts/covers/blog-cover.ts",
-      "description": "Makes a blog post's cover with the OpenAI Images API: <slug> <scene> (libs/server/blog/seed-posts/covers/README.md)"
+      "command": "deno run -R=libs/server/blog/seed-posts/covers -W=libs/server/blog/seed-posts/covers --allow-run=agy,magick libs/server/blog/seed-posts/covers/blog-cover.ts",
+      "description": "Makes a blog post's cover with the Antigravity CLI (agy): <slug> <scene> (libs/server/blog/seed-posts/covers/README.md)"
     },
     "blog:social": {
       "command": "deno run -R=./libs/server/blog/seed-posts -E=MPA_DOMAIN ./infra/scripts/blog-social.ts",
@@ -471,6 +472,7 @@
     "@domain/catalog": "./libs/domain/catalog/+lib.ts",
     "@domain/imports": "./libs/domain/imports/+lib.ts",
     "@domain/notes": "./libs/domain/notes/+lib.ts",
+    "@domain/operator-tokens": "./libs/domain/operator-tokens/+lib.ts",
     "@domain/tags": "./libs/domain/tags/+lib.ts",
     "@domain/notifications": "./libs/domain/notifications/+lib.ts",
     "@domain/subscribers": "./libs/domain/subscribers/+lib.ts",
@@ -498,7 +500,7 @@
     // #endregion Aliases
 
     // #region Dependencies
-    // spy4x/ts-libs 1.137.0 (cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
+    // spy4x/ts-libs 1.141.0 (cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
     // outbox and its channel to other tabs, e-mail proof, the redirect-path check of sign-in's
     // `next`, the password check without a session, billing, the provider's name and picture,
     // the healthcheck's HTTP mode, a key giving up its address, safe Markdown and reading time, copying an object inside the S3
@@ -510,19 +512,19 @@
     // region format means).
     // hono, postgres and arktype below must stay on the exact versions these packages were
     // published with, or two copies load and their types stop matching.
-    "@spy4x/validation": "jsr:@spy4x/validation@1.137.0",
-    "@spy4x/platform": "jsr:@spy4x/platform@1.137.0",
-    "@spy4x/server": "jsr:@spy4x/server@1.137.0",
-    "@spy4x/realtime": "jsr:@spy4x/realtime@1.137.0",
-    "@spy4x/integrations": "jsr:@spy4x/integrations@1.137.0",
-    "@spy4x/email": "jsr:@spy4x/email@1.137.0",
-    "@spy4x/net": "jsr:@spy4x/net@1.137.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.137.0",
-    // preact-components 18.1.3 imports these as caret ranges (^1.126.0), which resolve to this
+    "@spy4x/validation": "jsr:@spy4x/validation@1.141.0",
+    "@spy4x/platform": "jsr:@spy4x/platform@1.141.0",
+    "@spy4x/server": "jsr:@spy4x/server@1.141.0",
+    "@spy4x/realtime": "jsr:@spy4x/realtime@1.141.0",
+    "@spy4x/integrations": "jsr:@spy4x/integrations@1.141.0",
+    "@spy4x/email": "jsr:@spy4x/email@1.141.0",
+    "@spy4x/net": "jsr:@spy4x/net@1.141.0",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.141.0",
+    // preact-components 18.1.4 imports these as caret ranges (^1.126.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.
-    "@spy4x/time": "jsr:@spy4x/time@1.137.0",
-    "@spy4x/search": "jsr:@spy4x/search@1.137.0",
+    "@spy4x/time": "jsr:@spy4x/time@1.141.0",
+    "@spy4x/search": "jsr:@spy4x/search@1.141.0",
 
     // apps/api
     "hono": "jsr:@hono/hono@4.13.8",
@@ -532,18 +534,18 @@
     // apps/tgbot
 
     // client
-    // spy4x/preact-components 18.1.3. Every package is published at one version together, so all
+    // spy4x/preact-components 18.1.4. Every package is published at one version together, so all
     // seven move in one change, and so does the npm copy of `@spy4x/preact-system` further down
     // (the Playwright config imports it under that name). They take preact and the signals
     // packages as caret ranges, so the versions below are the one copy that loads. wouter-preact
     // must stay on the version they pin, or two copies load.
-    "@spy4x/preact-charts": "jsr:@spy4x/preact-charts@18.1.3",
-    "@spy4x/preact-icons": "jsr:@spy4x/preact-icons@18.1.3",
-    "@spy4x/preact-server": "jsr:@spy4x/preact-server@18.1.3",
-    "@spy4x/preact-signals": "jsr:@spy4x/preact-signals@18.1.3",
-    "@spy4x/preact-system": "jsr:@spy4x/preact-system@18.1.3",
-    "@spy4x/preact-theme": "jsr:@spy4x/preact-theme@18.1.3",
-    "@spy4x/preact-ui": "jsr:@spy4x/preact-ui@18.1.3",
+    "@spy4x/preact-charts": "jsr:@spy4x/preact-charts@18.1.4",
+    "@spy4x/preact-icons": "jsr:@spy4x/preact-icons@18.1.4",
+    "@spy4x/preact-server": "jsr:@spy4x/preact-server@18.1.4",
+    "@spy4x/preact-signals": "jsr:@spy4x/preact-signals@18.1.4",
+    "@spy4x/preact-system": "jsr:@spy4x/preact-system@18.1.4",
+    "@spy4x/preact-theme": "jsr:@spy4x/preact-theme@18.1.4",
+    "@spy4x/preact-ui": "jsr:@spy4x/preact-ui@18.1.4",
     "preact": "npm:preact@10.29.8",
     "wouter-preact": "npm:wouter-preact@3.9.0",
     "@preact/signals": "npm:@preact/signals@2.5.1",
@@ -568,10 +570,10 @@
     // The website's browser tests check each page with axe-core (e2e/mpa).
     "@axe-core/playwright": "npm:@axe-core/playwright@4.13.0",
     // The npm name of `@spy4x/preact-system` above, for Playwright's loader; it moves with the seven.
-    "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@18.1.3",
+    "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@18.1.4",
     // The npm name of `@spy4x/platform` above, for the same reason: every e2e spec takes `uuidV7`
     // from it. It moves with the `@spy4x/*` packages.
-    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.137.0",
+    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.141.0",
 
     // shared/types — 2.2.3 matches spy4x/ts-libs and spy4x/preact-components
     // (spy4x/preact-components#121)

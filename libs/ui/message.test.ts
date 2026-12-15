@@ -3,14 +3,28 @@ import { describe, it } from "@std/testing/bdd"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import type { ErrorReason } from "@domain/errors"
 import { REALTIME_ERROR_CODES } from "@spy4x/realtime"
+import app from "@i18n/app/en.ts"
+import appDe from "@i18n/app/de.ts"
 import errors from "@i18n/errors/en.ts"
+import errorsDe from "@i18n/errors/de.ts"
 import errorsRu from "@i18n/errors/ru.ts"
-import { errorText, fieldText, fieldTexts, known } from "./message.ts"
+import { errorText, fieldText, fieldTexts, known, messageText } from "./message.ts"
 
 const ENGLISH = createTranslator({ language: `en`, catalogs: [{ source: errors }] })
 const RUSSIAN = createTranslator({
   language: `ru`,
   catalogs: [{ source: errors, translation: errorsRu }],
+})
+const APP_ENGLISH = createTranslator({
+  language: `en`,
+  catalogs: [{ source: app }, { source: errors }],
+})
+const APP_GERMAN = createTranslator({
+  language: `de`,
+  catalogs: [
+    { source: app, translation: appDe },
+    { source: errors, translation: errorsDe },
+  ],
 })
 
 /**
@@ -95,6 +109,7 @@ const REASONS: Record<ErrorReason, true> = {
   result_unknown: true,
   REVISION_NOT_FOUND: true,
   ROLE_INSUFFICIENT: true,
+  ROLE_TOO_HIGH: true,
   SAME_GROUP: true,
   SEARCH_RATE_LIMITED: true,
   SEAT_PRICE_NOT_ACCEPTED: true,
@@ -127,6 +142,9 @@ const REASONS: Record<ErrorReason, true> = {
   UTM_SOURCE_TAKEN: true,
   validation: true,
   VERSION_CONFLICT: true,
+  VIDEO_ALREADY_SENT: true,
+  VIDEO_CUT_CHANGED: true,
+  VIDEO_NOT_APPROVED: true,
   VIDEO_NOT_DRAFT: true,
   VIDEO_NOT_FOUND: true,
 }
@@ -221,5 +239,31 @@ describe(`errors`, () => {
     const refusal = { code: `bad_request`, message: `Field.required` }
     expect(errorText(ENGLISH, refusal)).toBe(`Field.required`)
     expect(errorText(ENGLISH, { ...refusal, reason: `__proto__` })).toBe(`Field.required`)
+  })
+})
+
+describe(`messageText (#1630)`, () => {
+  it(`renders literal server text equal to a catalog key as the server text, never as the key's sentence`, () => {
+    expect(messageText(APP_ENGLISH, { text: `NoteMessages.titleRequired` })).toBe(
+      `NoteMessages.titleRequired`,
+    )
+    expect(messageText(APP_GERMAN, { text: `Field.required` })).toBe(`Field.required`)
+    expect(messageText(APP_ENGLISH, { text: `` })).toBeNull()
+  })
+
+  it(`translates keyed messages and API refusals in the translator's current language`, () => {
+    const keyed = { key: `GroupActivity.loadFailed` }
+    expect(messageText(APP_ENGLISH, keyed)).toBe(`Could not load the activity`)
+    expect(messageText(APP_GERMAN, keyed)).toBe(`Die Aktivität konnte nicht geladen werden`)
+
+    const refusal = {
+      error: { code: `not_found`, reason: `GROUP_NOT_FOUND`, message: `Group not found` },
+    }
+    expect(messageText(APP_ENGLISH, refusal)).toBe(
+      `This group doesn't exist, or you're no longer in it.`,
+    )
+    expect(messageText(APP_GERMAN, refusal)).toBe(
+      `Diese Gruppe gibt es nicht, oder du bist nicht mehr dabei.`,
+    )
   })
 })

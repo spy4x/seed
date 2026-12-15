@@ -692,7 +692,7 @@ describe("GroupEditorScreen header", () => {
       // The name keeps its own direction in a right-to-left sentence, and the button's name stays
       // plain: a `<bdi>`, not invisible marks.
       const deleteButton = find("[data-e2e=group-move-all-delete]")
-      expect(deleteButton.innerHTML).toContain(`<bdi>Team</bdi>`)
+      expect(deleteButton.innerHTML).toContain(`<bdi translate="no">Team</bdi>`)
       expect(deleteButton.textContent).toBe(`Delete "Team"…`)
 
       await click("[data-e2e=group-move-all-delete]")
@@ -717,6 +717,26 @@ describe("GroupEditorScreen header", () => {
       expect(find("[data-e2e=group-move-all-done]").textContent).toContain(
         `Moved 0 notes and 1 tag from "Team"`,
       )
+    })
+
+    it("says the other group without quotes when the target group's name is unknown", async () => {
+      const screen = (props: Partial<GroupEditorScreenProps>) => (
+        <GroupEditorScreen {...mover} onMoveAll={() => {}} {...props} />
+      )
+      await mount(screen({}))
+      await click("[data-e2e=group-move-all-open]")
+      await rerender(screen({ moveAllResult: { count: 3, toName: null } }))
+      const done = find("[data-e2e=group-move-all-done]")
+      expect(done.textContent).toContain(`Moved 3 notes from "Team" to the other group.`)
+      expect(done.textContent).not.toContain(`"the other group"`)
+      expect([...done.querySelectorAll("bdi")].map((node) => node.textContent)).toEqual([`Team`])
+
+      await rerender(screen({ moveAllResult: { count: 3, tags: 2, toName: null } }))
+      expect(done.textContent).toContain(
+        `Moved 3 notes and 2 tags from "Team" to the other group.`,
+      )
+      expect(done.textContent).not.toContain(`"the other group"`)
+      expect([...done.querySelectorAll("bdi")].map((node) => node.textContent)).toEqual([`Team`])
     })
 
     it("offers no delete after the move when the group cannot be deleted, and keeping the group closes", async () => {
@@ -1989,7 +2009,7 @@ describe("GroupEditorScreen form", () => {
     expect(fieldset.querySelectorAll("input[type=radio][name=color]")).toHaveLength(18)
     const names = texts("[data-e2e=group-color] label")
     expect(names[0]).toBe("No colour")
-    expect(names.slice(1, 3)).toEqual(["Gray", "Red"])
+    expect(names.slice(1, 3)).toEqual(["Grey", "Red"])
     expect(names.at(-1)).toBe("Pick a custom colour")
   })
 
@@ -2318,7 +2338,7 @@ describe("group editor, as the server draws it", () => {
     // No colour, the 16 presets and Custom.
     expect(radios.length).toBe(18)
     for (const radio of radios) expect(radio).toContain(`name="color"`)
-    for (const name of ["No colour", "Gray", "Yellow", "Pink", "Pick a custom colour"]) {
+    for (const name of ["No colour", "Grey", "Yellow", "Pink", "Pick a custom colour"]) {
       expect(form).toMatch(new RegExp(`>${name}</`))
     }
   })
@@ -2481,6 +2501,15 @@ describe("the group screens in the en-XA pseudo-language", () => {
         groupName="Team"
         targets={[{ id: `g-2`, name: `Family` }]}
         result={{ count: 3, tags: 1, toName: `Family` }}
+        onDelete={() => {}}
+      />,
+      [`GroupMoveAll.keep`],
+    )
+    await expectTranslated(
+      <GroupMoveAllForm
+        groupName="Team"
+        targets={[{ id: `g-2`, name: `Family` }]}
+        result={{ count: 3, toName: null }}
         onDelete={() => {}}
       />,
       [`GroupMoveAll.keep`],

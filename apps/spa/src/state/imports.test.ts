@@ -7,6 +7,8 @@ import {
   type ImportSummary,
 } from "@domain/imports"
 import { GUEST_REFUSAL_CODE } from "@domain/identity"
+import { ENGLISH } from "@ui/i18n-testing.ts"
+import { messageText } from "@ui/message.ts"
 import {
   createImportsStore,
   IMPORT_CHECK_DELAY_MS,
@@ -15,6 +17,8 @@ import {
   type ImportsTimer,
   type ImportsTransport,
 } from "./imports.ts"
+
+const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 
 const GROUP = `0190a000-0000-7000-8000-0000000000aa`
 const ID = `0190a000-0000-7000-8000-000000000001`
@@ -98,6 +102,11 @@ function fake(answers: Partial<{ [K in keyof ImportsTransport]: unknown[] }> = {
     undo: (...args) => {
       calls.push({ name: `undo`, args })
       return Promise.resolve(next(`undo`, ok(summary({ status: ImportStatus.UNDONE }))) as never)
+    },
+    cancel: (...args) => {
+      calls.push({ name: `cancel`, args })
+      const answer = next(`cancel`, ok(null))
+      return answer instanceof Promise ? answer as never : Promise.resolve(answer as never)
     },
   }
   return { transport, calls, of: (name: string) => calls.filter((c) => c.name === name) }
@@ -183,7 +192,7 @@ describe(`the imports store`, () => {
     const store = createImportsStore(transport, manualTimer().timer)
     await store.open(GROUP, ID)
     await store.commit()
-    expect(store.error.value).toBe(`Something went wrong, and nothing changed. Try again.`)
+    expect(english(store.error.value)).toBe(`Something went wrong, and nothing changed. Try again.`)
     await store.commit()
     const [first, retry] = of(`commit`)
     expect(first.args[2]).toEqual({ title: 0 })
@@ -194,6 +203,59 @@ describe(`the imports store`, () => {
     await store.undo()
     const [undo1, undo2] = of(`undo`)
     expect(undo2.args[2]).not.toBe(undo1.args[2])
+  })
+
+  it(`cancels with one key kept until an answer comes, then drops the import from the recent list`, async () => {
+    const { transport, of } = fake({
+      list: [ok({ imports: [summary(), summary({ id: `other` })] })],
+      cancel: [refusal(0)],
+    })
+    const store = createImportsStore(transport, manualTimer().timer)
+    await store.loadRecent(GROUP)
+    await store.open(GROUP, ID)
+    expect(await store.cancel()).toBe(false)
+    expect(english(store.error.value)).toBe(`Something went wrong, and nothing changed. Try again.`)
+    expect(await store.cancel()).toBe(true)
+    const [first, retry] = of(`cancel`)
+    expect(first.args.slice(0, 2)).toEqual([GROUP, ID])
+    expect(retry.args[2]).toBe(first.args[2])
+    expect(String(first.args[2])[14]).toBe(`7`)
+    expect(store.cancelling.value).toBe(false)
+    expect(store.recent.value?.map((one) => one.id)).toEqual([`other`])
+  })
+
+  it(`counts a cancel answered 404 as done, and shows no gone page while a cancel waits`, async () => {
+    let answer: (value: ImportsResult<null>) => void = () => {}
+    const waiting = new Promise<ImportsResult<null>>((resolve) => (answer = resolve))
+    const { transport } = fake({
+      get: [ok(summary()), refusal(404)],
+      cancel: [waiting, refusal(404, `ITEM_NOT_FOUND`)],
+    })
+    const store = createImportsStore(transport, manualTimer().timer)
+    await store.open(GROUP, ID)
+    const first = store.cancel()
+    expect(store.cancelling.value).toBe(true)
+    // The change feed's hint of the cancel arrives before its answer.
+    await store.refresh()
+    expect(store.gone.value).toBe(false)
+    answer(ok(null))
+    expect(await first).toBe(true)
+    expect(await store.cancel()).toBe(true)
+    expect(store.gone.value).toBe(false)
+    expect(store.error.value).toBeNull()
+  })
+
+  it(`reads the import again when a cancel meets a status changed first (409)`, async () => {
+    const { transport, of } = fake({
+      cancel: [refusal(409, `VERSION_CONFLICT`)],
+      get: [ok(summary()), ok(summary({ status: ImportStatus.COMMITTING }))],
+    })
+    const store = createImportsStore(transport, manualTimer().timer)
+    await store.open(GROUP, ID)
+    expect(await store.cancel()).toBe(false)
+    await Promise.resolve()
+    expect(of(`get`).length).toBe(2)
+    expect(store.current.value?.status).toBe(ImportStatus.COMMITTING)
   })
 
   it(`sends the answer to what the read asked for with one key kept until an answer comes`, async () => {
@@ -248,7 +310,7 @@ describe(`the imports store`, () => {
     )
     await store.open(GROUP, ID)
     await store.commit()
-    expect(store.error.value).toBe(`The plan has no room.`)
+    expect(english(store.error.value)).toBe(`The plan has no room.`)
   })
 
   it(`uploads a file and gives its id, or says why it was refused`, async () => {
@@ -262,9 +324,9 @@ describe(`the imports store`, () => {
     })
     const store = createImportsStore(transport, manualTimer().timer)
     expect(await store.upload(GROUP, `notes`, file)).toBeNull()
-    expect(store.uploadError.value).toBe(`The file is larger than 2 MB.`)
+    expect(english(store.uploadError.value)).toBe(`The file is larger than 2 MB.`)
     expect(await store.upload(GROUP, `notes`, file)).toBeNull()
-    expect(store.uploadError.value).toBe(`Could not upload the file. Try again.`)
+    expect(english(store.uploadError.value)).toBe(`Could not upload the file. Try again.`)
     // A guest's refusal is the frame's to say: the picker shows nothing of its own.
     expect(await store.upload(GROUP, `notes`, file)).toBeNull()
     expect(store.uploadError.value).toBeNull()
@@ -316,6 +378,29 @@ describe(`the imports store`, () => {
       keep: [3],
     })
     expect(JSON.parse(String(sent[3].body))).toEqual({ mapping: { title: 0 } })
+  })
+
+  it(`sends a cancel as a DELETE of the import with its idempotency key, and reads its 204`, async () => {
+    const sent: { method?: string; url: string; key: string | null }[] = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), `http://x`)
+      const key = new Headers(init?.headers).get(`idempotency-key`)
+      sent.push({ method: init?.method, url: url.pathname, key })
+      return Promise.resolve(new Response(null, { status: 204 }))
+    }
+    let result: ImportsResult<null>
+    try {
+      result = await importsHttp.cancel(GROUP, ID, `k1`)
+    } finally {
+      globalThis.fetch = realFetch
+    }
+    expect(sent).toEqual([{
+      method: `DELETE`,
+      url: `/api/groups/${GROUP}/imports/${ID}`,
+      key: `k1`,
+    }])
+    expect(result).toEqual({ ok: true, data: null })
   })
 
   it(`forgets the options the person set when the picker opens again`, () => {

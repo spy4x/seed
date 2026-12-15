@@ -144,6 +144,7 @@ export default {
   "SubscriberWelcomeMail.unsubscribe": "Darme de baja",
   "SubscriberIssue.reason": "Recibes este correo porque te suscribiste en {host}.",
   "SubscriberIssue.readPost": "Leer la entrada",
+  "SubscriberIssue.inShort": "En resumen",
   "WeeklyDigestMail.subject": "Tu semana en tus grupos",
   "WeeklyDigestMail.intro":
     "Esto es lo que han hecho otros en tus grupos de {host} desde tu último resumen.",

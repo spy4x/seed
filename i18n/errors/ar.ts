@@ -208,6 +208,7 @@ export default {
   "Reason.REQUEST_ORIGIN_INVALID":
     "لم نتمكن من التحقق من مصدر هذا الطلب. أعد تحميل الصفحة وحاول مرة أخرى.",
   "Reason.ROLE_INSUFFICIENT": "دورك في هذه المجموعة لا يسمح بذلك.",
+  "Reason.ROLE_TOO_HIGH": "لا يمكن أن يكون دور الرمز المميز أعلى من دورك.",
   "Reason.SAME_GROUP": "هذا موجود في تلك المجموعة بالفعل.",
   "Reason.SEARCH_RATE_LIMITED": "عمليات بحث كثيرة. انتظر دقيقة وحاول مرة أخرى.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED": "أكّد أن كل عضو جديد يزيد فاتورة المجموعة.",
@@ -239,6 +240,10 @@ export default {
   "Reason.UTM_SOURCE_TAKEN": "وسم المصدر هذا مستخدم لقناة أخرى.",
   "Reason.USER_NOT_ACTIVE": "هذا الحساب غير نشط.",
   "Reason.VERSION_CONFLICT": "عدّل شخص آخر هذا المحتوى. أعد التحميل لترى تعديلاته.",
+  "Reason.VIDEO_ALREADY_SENT": "أرسلت قناة هذا الفيديو بالفعل، لذا لا يمكن سحبه.",
+  "Reason.VIDEO_CUT_CHANGED":
+    "وصلت نسخة جديدة بعد أن شاهدت هذه النسخة. شاهد النسخة الجديدة ثم وافق عليها.",
+  "Reason.VIDEO_NOT_APPROVED": "هذا الفيديو مسودة، فلا توجد موافقة لسحبها.",
   "Reason.VIDEO_NOT_DRAFT": "تمت الموافقة على هذا الفيديو أو نشره. ارفع نسخة جديدة لتغيير نصه.",
   "Reason.VIDEO_NOT_FOUND": "لا يحتوي هذا المنشور على فيديو من هذا النوع بعد. ارفع واحدًا أولًا.",
   "Reason.expired": "انتهت صلاحية هذا الرابط.",

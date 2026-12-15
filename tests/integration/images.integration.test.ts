@@ -241,6 +241,57 @@ Deno.test("a refused image keeps no variant, loses its original and is marked re
   })
 })
 
+Deno.test("a first job that succeeds with no variants refuses the image instead of leaving it preparing", async () => {
+  await withSchema(async (sql) => {
+    const { files, stored } = memoryFiles()
+    const { scratch } = memoryScratch()
+    const { userId, id, event } = await personWithPicture(sql, stored)
+    const emptyProcess: typeof processImage = () => Promise.resolve({ success: true, output: [] })
+
+    await imageProcessJob({ sql, files, scratch, process: emptyProcess })(event)
+
+    expect(await stateOf(sql, userId)).toBe(PictureState.Refused)
+    expect(stored.size).toBe(0)
+    expect(await variantsOf(sql, id)).toEqual([])
+    expect(await widthsQueued(sql, id)).toBe(0)
+    const [image] = await sql<{ processedAt: Date | null; refused: number | null }[]>`
+      SELECT processed_at, refused FROM images WHERE id = ${id}
+    `
+    expect(image.processedAt).not.toBeNull()
+    expect(image.refused).toBe(ImageRefusal.Unreadable)
+  })
+})
+
+Deno.test("a second job that refuses an image the first accepted drops its narrow width and original", async () => {
+  await withSchema(async (sql) => {
+    const { files, stored } = memoryFiles()
+    const { scratch, written } = memoryScratch()
+    const { userId, id, event } = await personWithPicture(sql, stored)
+
+    await imageProcessJob({ sql, files, scratch, process: fakeProcess(written) })(event)
+    expect((await variantsOf(sql, id)).length).toBe(2)
+
+    await imageWidthsJob({
+      sql,
+      files,
+      scratch,
+      process: fakeProcess(written, ImageRefusal.Format),
+    })(event)
+
+    expect(await stateOf(sql, userId)).toBe(PictureState.Refused)
+    expect(stored.size).toBe(0)
+    expect(await variantsOf(sql, id)).toEqual([])
+    expect(await readablePicture(sql, id, userId)).toBeNull()
+    const [image] = await sql<{ processedAt: Date | null; refused: number | null }[]>`
+      SELECT processed_at, refused FROM images WHERE id = ${id}
+    `
+    expect(image.processedAt).not.toBeNull()
+    expect(image.refused).toBe(ImageRefusal.Format)
+    const queued = await sql<{ objectKey: string }[]>`SELECT object_key FROM file_deletions`
+    expect(queued).toEqual([])
+  })
+})
+
 Deno.test("a picture replaced while it is processed leaves no copy behind", async () => {
   await withSchema(async (sql) => {
     const { files, stored } = memoryFiles()
@@ -255,6 +306,56 @@ Deno.test("a picture replaced while it is processed leaves no copy behind", asyn
     expect([...stored.keys()]).toEqual([])
     const [image] = await sql`SELECT 1 FROM images WHERE id = ${id}`
     expect(image).toBeUndefined()
+  })
+})
+
+/** The object keys waiting in `file_deletions`, in order. */
+async function queuedDeletions(sql: postgres.Sql): Promise<string[]> {
+  const rows = await sql<{ objectKey: string }[]>`
+    SELECT object_key FROM file_deletions ORDER BY object_key
+  `
+  return rows.map((row) => row.objectKey)
+}
+
+/** `files` with every delete refused, as by a store that does not answer. */
+function failingDeletes(files: ServerFiles): ServerFiles {
+  return { ...files, delete: () => Promise.reject(new Error(`store down`)) }
+}
+
+Deno.test("an original the store fails to delete once processed is queued, on every run, and the picture is ready", async () => {
+  await withSchema(async (sql) => {
+    const { files, stored } = memoryFiles()
+    const { scratch, written } = memoryScratch()
+    const { userId, id, event } = await personWithPicture(sql, stored)
+    const deps = { sql, files: failingDeletes(files), scratch, process: fakeProcess(written) }
+
+    await processBoth(deps, event)
+    expect(await stateOf(sql, userId)).toBe(PictureState.Ready)
+    expect(await queuedDeletions(sql)).toEqual([`pictures/${id}`])
+
+    // A run again after the image was processed queues the original again.
+    await sql`DELETE FROM file_deletions`
+    await imageWidthsJob(deps)(event)
+    expect(await queuedDeletions(sql)).toEqual([`pictures/${id}`])
+    expect(stored.has(`pictures/${id}`)).toBe(true)
+  })
+})
+
+Deno.test("a picture replaced while it is processed queues every copy the store fails to delete", async () => {
+  await withSchema(async (sql) => {
+    const { files, stored } = memoryFiles()
+    const { scratch, written } = memoryScratch()
+    const { userId, id, event } = await personWithPicture(sql, stored)
+    const replace = () => sql.begin((tx) => setUserPicture(tx, userId, null)).then(() => {})
+    const process = fakeProcess(written, null, replace)
+
+    await imageProcessJob({ sql, files: failingDeletes(files), scratch, process })(event)
+
+    expect(await queuedDeletions(sql)).toEqual([
+      `pictures/${id}`,
+      `pictures/${id}/480.avif`,
+      `pictures/${id}/480.webp`,
+    ])
   })
 })
 

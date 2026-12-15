@@ -74,7 +74,9 @@ The website refuses to start without any of them.
   `apps/mpa/docs-list.ts`, its line in `.dockerignore` and in `infra/deploy/include.txt`, and the
   pointer line. For every page in `PUBLISHED_DOCS`, `apps/mpa/docs-site.test.ts` checks that the
   import reads the file the entry names and that the file starts with the pointer line, and
-  `tests/dockerignore.test.ts` checks its `.dockerignore` and `include.txt` lines. A page left out
+  `tests/dockerignore.test.ts` checks its `.dockerignore` and `include.txt` lines;
+  `tests/deploy-list.test.ts` fails when a file `.dockerignore` lets in is missing from
+  `include.txt`. A page left out
   of `PUBLISHED_DOCS` fails only `tests/dockerignore.test.ts`, and only when `.dockerignore`
   lists it. List it in `docs/README.md` too: `tests/docs-map.test.ts`
   checks that.

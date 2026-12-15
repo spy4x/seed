@@ -246,7 +246,11 @@ function FeaturePageBody({ page, demo }: { page: FeaturePage; demo: string }): J
               {feature.visual && <div class="min-w-0">{feature.visual}</div>}
               <div class="flex flex-wrap gap-x-6">
                 {page.guide && (
-                  <a href={page.guide} class={LINK} data-e2e="feature-page-guide">
+                  <a
+                    href={page.guide.startsWith(`/`) ? href(page.guide) : page.guide}
+                    class={LINK}
+                    data-e2e="feature-page-guide"
+                  >
                     {t.t(`FeaturePage.guide`)} <IconArrowRight class="size-4" aria-hidden="true" />
                   </a>
                 )}

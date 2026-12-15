@@ -189,6 +189,7 @@ export default {
   "Reason.REQUEST_ORIGIN_INVALID":
     "Não conseguimos confirmar de onde veio esta solicitação. Recarregue a página e tente de novo.",
   "Reason.ROLE_INSUFFICIENT": "Sua função neste grupo não permite isto.",
+  "Reason.ROLE_TOO_HIGH": "A função de um token não pode ser maior que a sua.",
   "Reason.SAME_GROUP": "Isto já está nesse grupo.",
   "Reason.SEARCH_RATE_LIMITED": "Muitas buscas. Espere um minuto e tente de novo.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED": "Confirme que cada novo membro aumenta a conta do grupo.",
@@ -223,6 +224,10 @@ export default {
   "Reason.UTM_SOURCE_TAKEN": "Outro canal já usa esta etiqueta de origem.",
   "Reason.USER_NOT_ACTIVE": "Esta conta não está ativa.",
   "Reason.VERSION_CONFLICT": "Outra pessoa alterou isto. Recarregue para ver as mudanças.",
+  "Reason.VIDEO_ALREADY_SENT": "Um canal já enviou este vídeo, então ele não pode ser retirado.",
+  "Reason.VIDEO_CUT_CHANGED":
+    "Chegou uma nova versão depois que você viu esta. Veja a nova e depois aprove.",
+  "Reason.VIDEO_NOT_APPROVED": "Este vídeo é um rascunho, então não há aprovação para retirar.",
   "Reason.VIDEO_NOT_DRAFT":
     "Este vídeo já foi aprovado ou publicado. Envie uma nova versão para mudar o texto.",
   "Reason.VIDEO_NOT_FOUND": "Este post ainda não tem um vídeo deste tipo. Envie um primeiro.",

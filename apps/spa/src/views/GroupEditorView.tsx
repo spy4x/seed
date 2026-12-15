@@ -351,7 +351,7 @@ function ExistingGroup({ groupId, tab }: { groupId: string; tab: GroupTab }) {
         {
           count: movedAll.count,
           tags: movedAll.tags,
-          toName: movedTo?.name ?? t.t(`GroupMoveAll.otherGroup`),
+          toName: movedTo?.name ?? null,
         }}
       moveAllRefusal={failure?.action === "moveAll" ? failure.plan ?? null : null}
       onMoveAllTargetChange={() => store.forgetMoveAll()}

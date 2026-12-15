@@ -71,6 +71,7 @@ Deno.test("limits only the groups whose files depend on nothing but their import
     ...groupOf(`apps/spa/src/offline/index.test.ts`)!.paths,
     `tests/dependency-age.test.ts`,
     `tests/migration-names.test.ts`,
+    `tests/ci-stage-install.test.ts`,
     `tests/load/group-plan.test.ts`,
   ])
   const related = [`--related=libs/ui/notes.tsx`]

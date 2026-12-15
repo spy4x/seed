@@ -257,8 +257,8 @@ export function createSeedBot(deps: SeedBotDeps): TelegramBot {
     .callback(LINK_CALLBACK, async (ctx) => {
       if (!ctx.from || !isPrivate(ctx)) return
       const result = await links.link(ctx.args, ctx.from.id)
-      await removeButton(ctx)
       await ctx.reply(textOf(ctx)[result])
+      await removeButton(ctx)
     })
     .command(`start`, async (ctx) => {
       // `t.me/<bot>?start=<code>` sends the code this way.

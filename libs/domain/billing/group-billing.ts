@@ -1,0 +1,248 @@
+import { type } from "arktype"
+import { BillingPeriod } from "@spy4x/billing"
+import { canManageBilling, type GroupRole } from "@domain/groups"
+import {
+  findPlan,
+  FREE_PLAN_ID,
+  freePlanAllowsNothing,
+  type Plan,
+  PLANS,
+  priceOf,
+} from "./plans.ts"
+import {
+  type BillingNotice,
+  BillingNoticeKind,
+  billingNoticeOf,
+  BillingStatus,
+  effectivePlanId,
+  giftIsActive,
+  hasLiveSubscription,
+  isSeatBilled,
+  type SeatPrice,
+  type StoredGift,
+  type StoredSubscription,
+} from "./subscription.ts"
+
+/**
+ * Client-facing billing views (`GroupBilling`, `PersonTrial`), how they are assembled from stored
+ * state, and their JSON decoders.
+ *
+ * @module
+ */
+
+/** A group's billing, as the API returns it to any member. */
+export interface GroupBilling {
+  /** `false` when this deployment takes no payments: every group is on the free plan. */
+  enabled: boolean
+  planId: string
+  /** The subscription's status, or `null` when the group never had one. */
+  status: BillingStatus | null
+  currentPeriodEnd: Date | null
+  cancelAtPeriodEnd: boolean
+  /** When the trial ends, or `null` when there is none. */
+  trialEnd: Date | null
+  /**
+   * How often the group's live subscription bills, or `null` when it has none or its price is in no
+   * plan. Every member reads it, like the plan.
+   */
+  period: BillingPeriod | null
+  /** What the owner is told about the subscription; always `null` for anyone else. */
+  notice: BillingNotice | null
+  /** Whether the person asking may open checkout or the portal: billing is on and they own it. */
+  canManage: boolean
+  /**
+   * The group has a subscription that is not cancelled and that its owner pays, so it cannot check
+   * out again. A subscription the previous owner still pays after a transfer of ownership does not
+   * count: the new owner may check out (see {@link handoverTrialDays}).
+   */
+  subscribed: boolean
+  /** The group has a provider customer, so its portal (invoices, card, plan) can be opened. */
+  hasCustomer: boolean
+  /** What the group pays per member, while it is billed per member (see {@link isSeatBilled}). */
+  seatPrice: SeatPrice | null
+  /**
+   * The gift that gives the group its plan now, or `null`: none, ended, past its end date, its plan
+   * gone from the catalog, or billing off. Every member reads it, like the plan.
+   */
+  gift: GroupGift | null
+}
+
+/** A gift as the billing read shows it: the plan it gives, and when it stops (`null`: never). */
+export interface GroupGift {
+  planId: string
+  endsAt: Date | null
+}
+
+/**
+ * Builds the {@link GroupBilling} view of one group for one member, with the plan it is on at `now`
+ * (see {@link effectivePlanId}). `members` is the group's member count, the owner included.
+ * `handedOver` is true when the group's provider customer belongs to an owner who has since
+ * transferred the group: the subscription then is not the current owner's to manage, so the view
+ * offers a checkout instead and gives no notice about it. `plans` is the catalog, {@link PLANS}
+ * unless a test passes its own. `gift` is the group's gift ({@link StoredGift}): while it is active,
+ * `planId` is its plan.
+ */
+export function toGroupBilling(
+  subscription: StoredSubscription | null,
+  role: GroupRole,
+  enabled: boolean,
+  hasCustomer: boolean,
+  now: Date,
+  graceDays: number,
+  members: number,
+  handedOver = false,
+  plans: readonly Plan[] = PLANS,
+  gift: StoredGift | null = null,
+): GroupBilling {
+  const live = enabled && hasLiveSubscription(subscription) ? subscription : null
+  const seatPlan = enabled && isSeatBilled(subscription, plans)
+    ? findPlan(subscription!.planId!, plans)
+    : null
+  const seatPeriod = subscription?.period ?? BillingPeriod.Monthly
+  const seatAmount = seatPlan && priceOf(seatPlan, seatPeriod)
+  const giving = enabled && giftIsActive(gift, now) && findPlan(gift.planId, plans) ? gift : null
+  return {
+    enabled,
+    planId: enabled ? effectivePlanId(subscription, now, graceDays, plans, gift) : FREE_PLAN_ID,
+    status: enabled ? subscription?.status ?? null : null,
+    currentPeriodEnd: enabled ? subscription?.currentPeriodEnd ?? null : null,
+    cancelAtPeriodEnd: enabled ? subscription?.cancelAtPeriodEnd ?? false : false,
+    trialEnd: enabled ? subscription?.trialEnd ?? null : null,
+    period: live?.period ?? null,
+    notice: enabled && canManageBilling(role) && !handedOver
+      ? billingNoticeOf(subscription, now, graceDays)
+      : null,
+    canManage: enabled && canManageBilling(role),
+    subscribed: enabled && hasLiveSubscription(subscription) && !handedOver,
+    hasCustomer: enabled && hasCustomer,
+    // A period the plan no longer sells has no price to show.
+    seatPrice: seatPlan && seatAmount !== null
+      ? { seats: members, amount: seatAmount, currency: seatPlan.currency, period: seatPeriod }
+      : null,
+    gift: giving && { planId: giving.planId, endsAt: giving.endsAt },
+  }
+}
+
+/**
+ * Whether the group's owner should choose a plan before anything else: the free plan allows nothing
+ * ({@link freePlanAllowsNothing}), billing is on, the person reading is the owner, and the group is
+ * on the free plan and never had a subscription. An abandoned checkout leaves no subscription, so
+ * this stays true after it; a group that paid once and lapsed is not new and gets `false`.
+ */
+export function needsFirstPlan(billing: GroupBilling, plans: readonly Plan[] = PLANS): boolean {
+  return billing.enabled && billing.canManage && billing.planId === FREE_PLAN_ID &&
+    billing.status === null && !billing.subscribed && freePlanAllowsNothing(plans)
+}
+
+/** A date as JSON carries it, an ISO string, back to a date; `undefined` for anything else. */
+function jsonDate(value: unknown): Date | null | undefined {
+  if (value === null) return null
+  if (typeof value !== "string") return undefined
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? undefined : date
+}
+
+function readSeatPrice(value: unknown): SeatPrice | null | undefined {
+  if (value === null) return null
+  if (typeof value !== "object" || value === undefined) return undefined
+  const { seats, amount, currency, period } = value as Record<string, unknown>
+  const whole = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 0
+  if (!whole(seats) || !whole(amount) || typeof currency !== "string") return undefined
+  if (!isBillingPeriod(period)) return undefined
+  return { seats, amount, currency, period }
+}
+
+function readGift(value: unknown): GroupGift | null | undefined {
+  if (value === null) return null
+  if (typeof value !== "object" || value === undefined) return undefined
+  const { planId, endsAt } = value as Record<string, unknown>
+  const end = jsonDate(endsAt)
+  if (typeof planId !== "string" || end === undefined) return undefined
+  return { planId, endsAt: end }
+}
+
+/** Whether `value` is one of the {@link BillingPeriod} numbers. */
+function isBillingPeriod(value: unknown): value is BillingPeriod {
+  return value === BillingPeriod.Monthly || value === BillingPeriod.Yearly
+}
+
+function readNotice(value: unknown): BillingNotice | null | undefined {
+  if (value === null) return null
+  if (typeof value !== "object" || value === undefined) return undefined
+  const { kind, at, daysLeft } = value as Record<string, unknown>
+  const date = jsonDate(at)
+  if (typeof kind !== "number" || !(kind in BillingNoticeKind) || !date) return undefined
+  if (typeof daysLeft !== "number" || !Number.isInteger(daysLeft) || daysLeft < 0) return undefined
+  return { kind, at: date, daysLeft }
+}
+
+/**
+ * Reads a {@link GroupBilling} back from the API's JSON, its dates included; `null` when any field
+ * is missing or of the wrong kind. Both web apps read the billing through it.
+ */
+export function readGroupBilling(value: unknown): GroupBilling | null {
+  if (typeof value !== "object" || value === null) return null
+  const billing = value as Record<string, unknown>
+  const { enabled, planId, status, cancelAtPeriodEnd, canManage, subscribed, hasCustomer } = billing
+  const currentPeriodEnd = jsonDate(billing.currentPeriodEnd)
+  const trialEnd = jsonDate(billing.trialEnd)
+  const notice = readNotice(billing.notice)
+  const seatPrice = readSeatPrice(billing.seatPrice)
+  const gift = readGift(billing.gift)
+  const period = billing.period
+  if (
+    typeof enabled !== "boolean" || typeof planId !== "string" ||
+    typeof cancelAtPeriodEnd !== "boolean" || typeof canManage !== "boolean" ||
+    typeof subscribed !== "boolean" || typeof hasCustomer !== "boolean" ||
+    !(status === null || (typeof status === "number" && status in BillingStatus)) ||
+    currentPeriodEnd === undefined || trialEnd === undefined || notice === undefined ||
+    seatPrice === undefined || gift === undefined || !(period === null || isBillingPeriod(period))
+  ) {
+    return null
+  }
+  return {
+    enabled,
+    planId,
+    status: status as BillingStatus | null,
+    currentPeriodEnd,
+    cancelAtPeriodEnd,
+    trialEnd,
+    period,
+    notice,
+    canManage,
+    subscribed,
+    hasCustomer,
+    seatPrice,
+    gift,
+  }
+}
+
+/**
+ * The trial a person may still start (`GET /api/billing/trial`). A trial is given once per person:
+ * the first group whose checkout they open gets it, and their later groups check out
+ * without one. The create-group page says which.
+ */
+export interface PersonTrial {
+  /** `false` when this deployment takes no payments. */
+  enabled: boolean
+  /** The person's trial went to a group already. */
+  used: boolean
+  /** The group the trial went to, or `null` while it is unused. */
+  groupId: string | null
+  /** The longest trial of a paid plan, in days; 0 when no plan has one. */
+  days: number
+}
+
+const personTrialSchema = type({
+  enabled: "boolean",
+  used: "boolean",
+  groupId: "string | null",
+  days: "number.integer >= 0",
+})
+
+/** Reads a {@link PersonTrial} back from the API's JSON; `null` when it is not one. */
+export function readPersonTrial(value: unknown): PersonTrial | null {
+  const trial = personTrialSchema(value)
+  if (trial instanceof type.errors) return null
+  return { enabled: trial.enabled, used: trial.used, groupId: trial.groupId, days: trial.days }
+}

@@ -385,7 +385,7 @@ export default {
   "Import.readFailed": "No se pudo leer este archivo",
   "Import.chooseAnother": "Elegir otro archivo",
   "Import.needsInput": "Este archivo necesita algo más de ti",
-  "Import.needsInputCode": "No se puede leer el archivo hasta que respondas. Motivo: {reason}",
+  "Import.needsInputNoForm": "Este archivo no se puede leer aquí. Elige otro archivo.",
   "Import.readAgain": "Leer de nuevo",
   "Import.readingAgain": "Leyendo de nuevo…",
   "Import.match": "Relaciona las columnas",
@@ -396,6 +396,7 @@ export default {
   },
   "Import.further": "Más abajo en el archivo",
   "Import.line": "Línea",
+  "Import.emptyCell": "Vacío",
   "Import.problem": "Problema",
   "Import.more": {
     "one": "y {count} más",
@@ -443,6 +444,11 @@ export default {
   "Import.undo": "Deshacer la importación",
   "Import.undoing": "Deshaciendo…",
   "Import.cancel": "Cancelar",
+  "Import.cancelImport": "Cancelar la importación",
+  "Import.cancelling": "Cancelando…",
+  "Import.cancelTitle": "¿Cancelar esta importación?",
+  "Import.cancelText": "Se borran el archivo y su vista previa. No se guardó nada de él.",
+  "Import.cancelKeep": "Conservarla",
   "Import.undone": "Importación deshecha",
   "Import.gone": "Esta importación ya no existe",
   "Import.goneText": "Un archivo que nunca se importó se borra al cabo de un día.",
@@ -603,10 +609,13 @@ export default {
     "Se movieron {notes} de «<value>{from}</value>» a «<value>{to}</value>». Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
   "GroupMoveAll.doneWithTags":
     "Se movieron {notes} y {tags} de «<value>{from}</value>» a «<value>{to}</value>». Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
+  "GroupMoveAll.doneUnnamed":
+    "Se movieron {notes} de «<value>{from}</value>» al otro grupo. Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "Se movieron {notes} y {tags} de «<value>{from}</value>» al otro grupo. Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
   "GroupMoveAll.keep": "Conservar el grupo",
   "GroupMoveAll.delete": "Eliminar «{name}»…",
   "GroupMoveAll.failed": "No se pudieron mover los datos",
-  "GroupMoveAll.otherGroup": "el otro grupo",
   "GroupPicker.label": "Grupo: {name}",
   "GroupPicker.choose": "Elige un grupo",
   "GroupPicker.tip": "{name} · {role}",
@@ -845,10 +854,13 @@ export default {
     "Ahora tienes el rol de propietario en «<group>{group}</group>».",
   "NotificationsScreen.roleMember": "Ahora eres miembro en «<group>{group}</group>».",
   "NotificationsScreen.invited": "Te invitaron a unirte a «<group>{group}</group>».",
+  "NotificationsScreen.invitedUnnamed": "Te invitaron a unirte a un grupo.",
   "NotificationsScreen.roleChanged": "Cambió tu rol en «<group>{group}</group>».",
+  "NotificationsScreen.roleChangedUnnamed": "Cambió tu rol en un grupo.",
   "NotificationsScreen.removed": "Te quitaron de «<group>{group}</group>».",
+  "NotificationsScreen.removedUnnamed": "Te quitaron de un grupo.",
   "NotificationsScreen.owned": "«<group>{group}</group>» ahora es tuyo.",
-  "NotificationsScreen.someGroup": "un grupo",
+  "NotificationsScreen.ownedUnnamed": "Ahora tienes la propiedad de un grupo.",
   "NotificationsScreen.reminderFirstNote":
     "No pierdas la nota que acabas de escribir. Por ahora solo está en este navegador. Añade un método de inicio de sesión para abrirla en cualquier dispositivo.",
   "NotificationsScreen.reminderThirdVisit":

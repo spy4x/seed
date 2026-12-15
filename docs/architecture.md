@@ -65,11 +65,11 @@ product adds more in `SUBSCRIBER_LISTS` (`libs/domain/subscribers`), with no sch
 The API writes a `subscription_requests` row and an outbox job. Only the worker signs links and
 sends mail, as with a password reset.
 
-| Job                        | Queued by                                         | The worker                                          |
-| -------------------------- | ------------------------------------------------- | --------------------------------------------------- |
-| `subscribers.confirm-mail` | `POST /api/subscribers`, alike for any address    | Signs the confirm token, sends, deletes the request |
-| `subscribers.welcome-mail` | A successful confirm                              | Sends the welcome, if the address is still listed   |
-| `subscribers.send-issue`   | `deno task subscribers:send <list> <issue.json>`  | Sends the issue; a retry mails only who missed it   |
+| Job                        | Queued by                                                       | The worker                                          |
+| -------------------------- | --------------------------------------------------------------- | --------------------------------------------------- |
+| `subscribers.confirm-mail` | `POST /api/subscribers`, alike for any address                  | Signs the confirm token, sends, deletes the request |
+| `subscribers.welcome-mail` | A successful confirm                                            | Sends the welcome, if the address is still listed   |
+| `subscribers.send-issue`   | `subscribers:send` ([how](development.md#mailing-list-issues))  | Sends the issue; a retry mails only who missed it   |
 
 | Setting                        | What it does                                                    |
 | ------------------------------ | --------------------------------------------------------------- |
@@ -100,7 +100,9 @@ and the worker drops subscriber jobs.
 - **Cleanup.** The nightly cleanup removes requests older than a day.
 
 **Issues.** `subscribers:send` runs in the worker container and reads `{ id, subject, preheader?,
-blocks }`. Each block is a `heading`, a `paragraph`, a `list` or a `button`. Rerunning the same
+blocks }`. Each block is a `heading`, a `paragraph`, a `list`, a `button` or an `image`
+(`{ src, alt, href }`: a picture linked to `href`; `src` is an `https:` or `http:` address in plain
+ASCII, or the send stops with an error). Rerunning the same
 `id` mails only who has not got it. In development the mail lands in `dev_mail`, without the
 `List-Unsubscribe` header.
 

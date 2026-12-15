@@ -6,6 +6,7 @@ import {
   fillRoute,
   LANGUAGES,
   shotPath,
+  siteRoute,
   THEMES,
   type Walk,
   WALK_ENV,
@@ -23,10 +24,12 @@ import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
  * account saves the device's language on its first sign-in, and a saved one wins over the device's.
  * A walk with a state runs that state's setup (`fixtures/walk-states.ts`) on the new account before
  * the browser signs in, fills the route's placeholders from it and deletes the logins it made.
+ * The website (`--site`) has no sign-in: each language is its own address (`siteRoute`).
  */
 
 const appBase = "http://app.localhost"
 const adminBase = "http://admin.localhost"
+const siteBase = "http://site.localhost"
 const headers = { origin: appBase, "sec-fetch-site": "same-origin" }
 const password = "Passw0rd!"
 const OPERATOR = 2
@@ -110,7 +113,9 @@ if (walk) {
         await device.addInitScript((lang) => localStorage.setItem("language", lang), language)
         const page = await device.newPage()
         if (email) await signInTo(page, walk, email)
-        await gotoApp(page, `${base}${route}`, page.locator("#app > *").first())
+        // The website renders on the server and has no `#app`; its language is in the path.
+        if (walk.app === `site`) await page.goto(`${siteBase}${siteRoute(route, language)}`)
+        else await gotoApp(page, `${base}${route}`, page.locator("#app > *").first())
         // The language's words load after the page: a cold dev server can take a while.
         await expect(page.locator("html")).toHaveAttribute("lang", language, { timeout: 60_000 })
         await page.waitForLoadState("networkidle")

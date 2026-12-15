@@ -33,7 +33,7 @@ newsletter: true
 ## Что значит оплата за пользователя в Seed?
 
 Оплата принадлежит группе, то есть команде в Seed. У каждой группы одна подписка, её оплачивает
-владелец. В каталоге два плана ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/+lib.ts)):
+владелец. В каталоге два плана ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/domain/billing/plans.ts)):
 
 | План | Цена                        | Участники | Пробный период |
 | ---- | --------------------------- | --------- | -------------- |

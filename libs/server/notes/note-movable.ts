@@ -4,7 +4,8 @@ import { moveNoteRows } from "./postgres-note-repository.ts"
 /**
  * Notes in "move all of a group's data": every live note of the source moves to the target through
  * the same code as a move of chosen notes (`PostgresNoteRepository.move`), counted against the
- * target's `maxNotes`. Deleted notes stay behind and go with the group.
+ * target's `maxNotes`, `maxAttachments` and `storageBytes`. Deleted notes stay behind and go with
+ * the group.
  */
 export const noteMovable: MovableAggregate = {
   kind: "notes",
@@ -16,6 +17,10 @@ export const noteMovable: MovableAggregate = {
       actorId: context.actorId,
       changeSequence: context.changeSequence,
       allowance: context.allowances.maxNotes ?? null,
+      attachmentCaps: {
+        maxFiles: context.allowances.maxAttachments ?? null,
+        maxBytes: context.allowances.storageBytes ?? null,
+      },
       targetRole: context.targetRole,
       requestId: context.requestId,
     }),
