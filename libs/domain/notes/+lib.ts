@@ -5,8 +5,10 @@ import type { ImportKindLimits } from "@domain/imports"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
 import { canMutateNotes, canRead, GroupRole, plainEntryProblem } from "@domain/groups"
-import { type FieldErrors, fieldErrors } from "@spy4x/validation"
+import { fieldErrors } from "@spy4x/validation"
+import { NoteError } from "./errors.ts"
 
+export * from "./errors.ts"
 export * from "./overview.ts"
 
 /**
@@ -67,40 +69,6 @@ export const NOTE_SEARCH_MAX_LENGTH = 200
 
 /** The most notes one search answers, best first. There is no next page: typing more narrows it. */
 export const NOTE_SEARCH_LIMIT = 20
-
-export type NoteErrorCode =
-  | "GROUP_NOT_FOUND"
-  | "ID_ALREADY_EXISTS"
-  | "INVALID_CURSOR"
-  | "INVALID_REQUEST"
-  | "NOTE_NOT_FOUND"
-  | "SAME_GROUP"
-  | "ROLE_INSUFFICIENT"
-  | "SEARCH_RATE_LIMITED"
-  | "VERSION_CONFLICT"
-
-export class NoteError extends Error {
-  constructor(
-    public readonly code: NoteErrorCode,
-    message: string,
-    /** Each failed field's code and rule, when a schema refused the request. */
-    public readonly fields?: FieldErrors,
-  ) {
-    super(message)
-    this.name = "NoteError"
-  }
-}
-
-/**
- * An update or delete named a version the note has moved past. It carries the version the note
- * is at now, so the client can reread it and decide, instead of overwriting a change it never saw.
- */
-export class NoteVersionConflictError extends NoteError {
-  constructor(public readonly currentVersion: number) {
-    super("VERSION_CONFLICT", "The note was changed by someone else")
-    this.name = "NoteVersionConflictError"
-  }
-}
 
 /** One note as the API returns it. */
 export interface Note {
@@ -455,15 +423,27 @@ export interface NoteMovePayload {
   idempotencyKey?: string
 }
 
+/** The target group's attachment caps for a move: `null` means no cap. */
+export interface NoteMoveAttachmentCaps {
+  maxFiles: number | null
+  maxBytes: number | null
+}
+
 /**
  * Moves notes from one group to another, all or none. A note keeps its id, text, authors and
  * dates; its version grows by one, so an edit made on the old version conflicts instead of
- * landing silently. Counts against the target group's `maxNotes`.
+ * landing silently. Counts against the target group's `maxNotes`, `maxAttachments` and
+ * `storageBytes`.
  */
 export class NoteMoveCommand implements Command<NoteMovePayload, { notes: Note[] }> {
   __resultType?: { notes: Note[] }
   /** The target group's cap on notes, set by the entitlement gate; see {@link NoteCreateCommand}. */
   allowance?: number | null
+  /**
+   * Every cap of the target group's plan (`maxNotes`, `maxAttachments`, `storageBytes`), set by
+   * the entitlement gate; `null` is no cap.
+   */
+  allowances?: Readonly<Record<string, number | null>>
   constructor(public data: NoteMovePayload) {}
 }
 
@@ -561,11 +541,17 @@ export interface NoteSearchPayload {
   actor: Actor
   /** The text, trimmed and of a valid length (`parseNoteSearchRequest`). */
   q: string
+  /**
+   * Limits the search to this group, still only while the actor is a member of it. An API token
+   * sends its own group; the SPA sends none and searches every group of the person.
+   */
+  groupId?: string
 }
 
 /**
- * The live notes, in every group the actor is a member of now, whose title or body hold every word
- * of the text, each as a word or the start of one; at most {@link NOTE_SEARCH_LIMIT}, best first.
+ * The live notes, in every group the actor is a member of now (or in `groupId` alone), whose title
+ * or body hold every word of the text, each as a word or the start of one; at most
+ * {@link NOTE_SEARCH_LIMIT}, best first.
  */
 export class NoteSearchQuery implements Query<NoteSearchPayload, { notes: NoteSearchHit[] }> {
   __resultType?: { notes: NoteSearchHit[] }
@@ -630,8 +616,14 @@ export interface NoteRepository {
   /**
    * The live notes matching `text` in the groups the user is an active member of, at most `limit`,
    * best first. Membership is part of the one query that finds them, never a filter after it.
+   * With `groupId`, only that group's notes, and none when the user is not a member of it.
    */
-  searchForMember(userId: number, text: string, limit: number): Promise<NoteSearchHit[]>
+  searchForMember(
+    userId: number,
+    text: string,
+    limit: number,
+    groupId?: string,
+  ): Promise<NoteSearchHit[]>
   /**
    * Throws `ID_ALREADY_EXISTS` when the id holds a different note, and a `PlanError` when the group
    * already holds `allowance` notes (`null` for no cap), counted in the write's own transaction.
@@ -655,9 +647,15 @@ export interface NoteRepository {
    * Throws `GROUP_NOT_FOUND` or `ROLE_INSUFFICIENT` unless the actor is an editor or above in both
    * groups (checked on the locked membership rows), `NOTE_NOT_FOUND` when any note is not live in
    * the source group, and a `PlanError` when the target would pass `allowance` notes (`null` for
-   * no cap). Records one change on each group and one audit event in each.
+   * no cap) or `attachmentCaps` (`maxAttachments`, `storageBytes`). Records one change on each
+   * group and one audit event in each.
    */
-  move(input: NoteMoveInput, actorId: number, allowance: number | null): Promise<Note[]>
+  move(
+    input: NoteMoveInput,
+    actorId: number,
+    allowance: number | null,
+    attachmentCaps?: NoteMoveAttachmentCaps,
+  ): Promise<Note[]>
 }
 
 /** The actor's role in a group, or `null` when they are not an active member of an active group. */

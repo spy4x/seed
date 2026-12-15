@@ -2,7 +2,7 @@
 
 Read `AGENTS.md` first. This file adds the rules that hold only in Seed's own repository: its
 website, its screenshots and videos, its blog, its live demo server and Pursekin. A product
-deletes this file and the line in `AGENTS.md` that names it.
+deletes this file and the lines in `AGENTS.md` and `CLAUDE.md` that name it.
 
 ## Product screenshots
 

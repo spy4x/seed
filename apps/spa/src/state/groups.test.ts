@@ -1,6 +1,10 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { RealtimeRequestError } from "@spy4x/realtime"
+import { ENGLISH } from "@ui/i18n-testing.ts"
+import { messageText } from "@ui/message.ts"
+
+const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import type { ReadCache } from "@spy4x/realtime/read-cache"
 import { type GroupDetails, GroupRole } from "@domain/groups"
 import {
@@ -105,7 +109,7 @@ describe("groups store", () => {
     })
 
     await store.refresh().catch(() => {})
-    expect(store.loadError.value).toBe("network down")
+    expect(english(store.loadError.value)).toBe("network down")
     expect(store.error.value).toBeNull()
 
     fail = false
@@ -186,7 +190,7 @@ describe("groups store", () => {
       newId: () => "x",
     })
     await failing.refreshFromUser()
-    expect(failing.error.value).toBe("Session ended")
+    expect(english(failing.error.value)).toBe("Session ended")
     expect(failing.loading.value).toBe(false)
   })
 
@@ -231,7 +235,7 @@ describe("groups store", () => {
 
     expect(await store.create()).toBeNull()
 
-    expect(store.editorErrors.value).toEqual({ form: "Group id is in use" })
+    expect(store.editorErrors.value).toEqual({ form: { text: "Group id is in use" } })
     expect(store.draft(null).name).toBe("Trip")
     expect(store.groups.value).toEqual([])
   })
@@ -260,7 +264,7 @@ describe("groups store", () => {
     store.openEditor(null)
 
     expect(store.draft(null).name).toBe("groceries")
-    expect(store.editorErrors.value).toEqual({ form: "Group id is in use" })
+    expect(store.editorErrors.value).toEqual({ form: { text: "Group id is in use" } })
   })
 
   it("says a create needs a connection when the server was not reached", async () => {
@@ -269,7 +273,7 @@ describe("groups store", () => {
 
     await store.create()
 
-    expect(store.editorErrors.value.form).toBe(
+    expect(english(store.editorErrors.value.form)).toBe(
       "You need a connection to create a group. Try again when you're back online.",
     )
   })
@@ -287,7 +291,12 @@ describe("groups store", () => {
     expect(await store.create()).toBeNull()
 
     expect(created).toEqual([])
-    expect(store.editorErrors.value).toEqual({
+    expect({
+      name: english(store.editorErrors.value.name),
+      description: english(store.editorErrors.value.description),
+      emoji: english(store.editorErrors.value.emoji),
+      timeZone: store.editorErrors.value.timeZone,
+    }).toEqual({
       name: "Enter a name.",
       description: "Use at most 500 characters.",
       emoji: "Use a single emoji, such as 🏕️, or leave it empty.",
@@ -345,7 +354,7 @@ describe("groups store", () => {
   it("drops a refusal when an editor opens with nothing typed for it", async () => {
     const { store } = harness({})
     await store.create()
-    expect(store.editorErrors.value.name).toBe("Enter a name.")
+    expect(english(store.editorErrors.value.name)).toBe("Enter a name.")
 
     store.openEditor(null)
 
@@ -466,7 +475,7 @@ describe("groups store", () => {
     expect(await store.create()).toBeNull()
 
     expect(created).toEqual([])
-    expect(store.editorErrors.value.timeZone).toBe(
+    expect(english(store.editorErrors.value.timeZone)).toBe(
       "We don't know this time zone. Pick another from the list.",
     )
   })
@@ -489,9 +498,10 @@ describe("groups store", () => {
 
     expect(await store.save("a")).toBe(false)
 
-    expect(store.editorErrors.value).toEqual({
-      timeZone: "We don't know this time zone. Pick another from the list.",
-    })
+    expect(Object.keys(store.editorErrors.value)).toEqual(["timeZone"])
+    expect(english(store.editorErrors.value.timeZone)).toBe(
+      "We don't know this time zone. Pick another from the list.",
+    )
     expect(store.draft("a").timeZone).toBe("Asia/Tokyo")
   })
 
@@ -505,7 +515,7 @@ describe("groups store", () => {
 
     expect(await store.save("a")).toBe(false)
 
-    expect(store.editorErrors.value).toEqual({ form: "Only an admin can" })
+    expect(store.editorErrors.value).toEqual({ form: { text: "Only an admin can" } })
     expect(store.draft("a").name).toBe("New")
     expect(store.unsaved("a")).toBe(true)
   })
@@ -539,7 +549,7 @@ describe("groups store", () => {
     store.edit("a", { ...store.draft("a"), name: "   " })
 
     expect(await store.save("a")).toBe(false)
-    expect(store.editorErrors.value.name).toBe("Enter a name.")
+    expect(english(store.editorErrors.value.name)).toBe("Enter a name.")
     store.edit("other", { ...store.draft("a"), name: "Other" })
     expect(await store.save("other")).toBe(false)
 
@@ -575,7 +585,7 @@ describe("groups store", () => {
     expect(done).toBe(false)
     expect(store.groups.value.map((group) => group.id)).toEqual(["a"])
     expect(store.deleted.value).toEqual([])
-    expect(store.actionError.value?.message).toBe("A person must keep at least one group")
+    expect(english(store.actionError.value?.message)).toBe("A person must keep at least one group")
   })
 
   it("moves all of a group's data and remembers how many notes and tags went", async () => {
@@ -610,7 +620,7 @@ describe("groups store", () => {
     expect(store.actionError.value).toEqual({
       groupId: "a",
       action: "moveAll",
-      message: "This group has nothing to move.",
+      message: { text: "This group has nothing to move." },
     })
     store.forgetMoveAll()
     expect(store.actionError.value).toBeNull()
@@ -635,7 +645,7 @@ describe("groups store", () => {
     expect(store.actionError.value).toEqual({
       groupId: "a",
       action: "moveAll",
-      message: "Free groups hold 10 notes.",
+      message: { text: "Free groups hold 10 notes." },
       plan: refusal,
     })
   })

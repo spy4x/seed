@@ -1,7 +1,8 @@
 import { type } from "arktype"
 import { parseSort, serializeSort, type SortRule } from "@spy4x/platform/universal/sort"
 import { UserRole } from "@domain/identity"
-import type { GroupColor, GroupExportFormat, GroupRole } from "./+lib.ts"
+import type { GroupColor, GroupRole } from "./group.ts"
+import type { GroupExportFormat } from "./export-import.ts"
 
 // ---------------------------------------------------------------------------------------------
 // The operator area's groups module: `/api/admin/groups/...`. Counts and account facts

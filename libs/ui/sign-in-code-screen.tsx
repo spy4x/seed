@@ -48,8 +48,8 @@ export function CodeSentence({ messageKey, email }: { messageKey: string; email:
 export interface CodeStepProps {
   /** The address the code went to. */
   email: string
-  /** The catalog key of the sentence under the heading, given `{email}`. */
-  sentence: string
+  /** The catalog key of the sentence under the heading, given `{email}`, or the sentence drawn. */
+  sentence: string | JSX.Element
   /** The catalog key of the heading; the library's "Check your inbox" when left out. */
   heading?: string
   /** How many minutes a code works. */
@@ -105,7 +105,9 @@ export function CodeStep(
   return (
     <div class="flex w-full flex-col gap-6" ref={step} data-e2e={e2e}>
       <MailedCodeStep
-        sentence={<CodeSentence messageKey={sentence} email={email} />}
+        sentence={typeof sentence === `string`
+          ? <CodeSentence messageKey={sentence} email={email} />
+          : sentence}
         minutes={minutes}
         onSubmit={onCode}
         onResend={onResend}
@@ -206,7 +208,10 @@ export interface SignInCodeScreenProps {
   onResend: () => void
   /** "Use a different one": the app returns to the form, keeping the address. */
   onDifferentAddress: () => void
-  /** "Back to sign in" was pressed: the app hands the typed address to the sign-in form. */
+  /**
+   * "Back to sign in" navigated in this tab: the app hands the typed address to the sign-in form.
+   * Modified clicks (Ctrl, Meta, Shift, Alt) open a new tab and do not call this.
+   */
   onBackToSignIn?: () => void
   /** The page to return to after sign-in, already checked by the app. */
   next?: string | null
@@ -261,8 +266,12 @@ export function SignInCodeScreen(props: SignInCodeScreenProps): JSX.Element {
       : (
         <Link
           href={withNext(SCREEN_PATHS.signIn, next)}
-          navigate={navigate}
-          onClick={onBackToSignIn}
+          navigate={navigate
+            ? (href) => {
+              onBackToSignIn?.()
+              navigate(href)
+            }
+            : undefined}
           class="pc-link font-medium"
           data-e2e={e2e}
         >

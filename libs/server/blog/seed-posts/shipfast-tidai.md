@@ -41,7 +41,7 @@ ShipFast 是 Marc Lou 做的 Next.js 模板。它的[销售页](https://shipfa.s
 | [ShipFree](https://github.com/revokslab/shipfree)                     | 免费                      | MIT                 | Next.js、Bun、Drizzle；Postgres          | 未提及          | Vercel 或 Docker                        |
 | [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)        | 免费                      | MIT                 | Next.js、Drizzle；Postgres               | Owner 和 Member | Vercel                                  |
 | [Ixartz SaaS Boilerplate](https://github.com/ixartz/SaaS-Boilerplate) | 免费；另有付费版          | MIT（免费版）       | Next.js、Clerk、Drizzle                  | 有              | 未说明；Node.js 24+                     |
-| [Makerkit](https://makerkit.dev/pricing)                              | 299 或 599 美元，一次性   | 付费；Lite 版为 MIT | Next.js、React Router 或 TanStack Start  | 有              | 未说明                                  |
+| [Makerkit](https://makerkit.dev/pricing)                              | 299 或 599 美元，一次性   | 付费；Lite 版为 MIT | Next.js、React Router 或 TanStack Start  | 有              | Vercel、Cloudflare、Docker 或 VPS       |
 | [Supastarter](https://supastarter.dev/)                               | 349 到 1,499 美元，一次性 | 付费                | Next.js、Nuxt 或 TanStack Start          | 有，按席位计费  | Vercel、Serverless 或 Docker            |
 
 "未提及"指产品自己的页面没有写，不代表无法加上。Makerkit 的价格是折后价，原价 349 和 649 美元。Ixartz 的免费版没有 Stripe，收款功能在付费的 Pro 和 Max 版中。
@@ -77,7 +77,7 @@ Seed 目前只支持 Stripe；merchant of record 类型的收款服务只是一�
 - 现在就需要 Lemon Squeezy。
 - 你部署在 Vercel 或 Serverless 函数上。Seed 需要一台你自己掌控的服务器。
 
-Seed 的风险也直说：项目还很新，只有一位维护者，目前运行在 Deno 上，对 Node.js 和 Bun 的支持还没完成。
+Seed 的风险也直说：项目还很新，只有一位维护者。运行时不在风险之列：API、worker、迁移和网站无需改动即可在 Deno、Node.js 和 Bun 上运行。
 
 ## 十分钟做决定
 

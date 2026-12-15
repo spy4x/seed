@@ -112,7 +112,7 @@ Signing and uploading happen by hand in Xcode, so no certificate reaches CI or t
 Apple requires that an app which lets people create an account also lets them delete it from inside
 the app. The SPA does: Profile has a "Delete account" section (`libs/ui/account-delete.tsx`), which
 deletes the account after a grace period of 7 days (`ACCOUNT_DELETION_GRACE_DAYS` in
-`libs/domain/identity/+lib.ts`). Name it in the review notes.
+`libs/domain/identity/auth.ts`). Name it in the review notes.
 
 ## Known gaps
 
@@ -134,3 +134,4 @@ deletes the account after a grace period of 7 days (`ACCOUNT_DELETION_GRACE_DAYS
 
 - [Start a product](start-a-product.md): everything else a product renames.
 - [The Android app](android.md): the same wrapper for Google Play.
+- [How to turn your web app into Android and iOS apps](https://seedsaas.com/blog/turn-web-app-into-android-and-ios-apps): why the apps open the hosted SPA, and what the stores may say.

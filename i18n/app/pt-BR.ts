@@ -322,6 +322,7 @@ export default {
   "GroupImport.tooLarge": "O arquivo tem mais de {size} MB.",
   "GroupImport.checking": "Verificando o arquivo…",
   "GroupImport.contains": "Contém: {contents}.",
+  "GroupImport.skipped": "Não será importado, porque está desativado neste app: {contents}.",
   "GroupImport.refused": "Não dá para importar este arquivo. Nada foi salvo.",
   "GroupImport.unchecked": "Não conseguimos verificar o arquivo.",
   "GroupImport.title": "Importar um grupo",
@@ -380,7 +381,7 @@ export default {
   "Import.readFailed": "Não foi possível ler este arquivo",
   "Import.chooseAnother": "Escolher outro arquivo",
   "Import.needsInput": "Este arquivo precisa de mais informações suas",
-  "Import.needsInputCode": "O arquivo só pode ser lido depois que você responder. Motivo: {reason}",
+  "Import.needsInputNoForm": "Não dá para ler este arquivo aqui. Escolha outro arquivo.",
   "Import.readAgain": "Ler de novo",
   "Import.readingAgain": "Lendo de novo…",
   "Import.match": "Associe as colunas",
@@ -391,6 +392,7 @@ export default {
   },
   "Import.further": "Mais abaixo no arquivo",
   "Import.line": "Linha",
+  "Import.emptyCell": "Vazio",
   "Import.problem": "Problema",
   "Import.more": {
     "one": "e mais {count}",
@@ -599,10 +601,13 @@ export default {
     "Movemos {notes} de “<value>{from}</value>” para “<value>{to}</value>”. As notas excluídas ficam neste grupo e vão junto com ele se você o excluir.",
   "GroupMoveAll.doneWithTags":
     "Movemos {notes} e {tags} de “<value>{from}</value>” para “<value>{to}</value>”. As notas excluídas ficam neste grupo e vão junto com ele se você o excluir.",
+  "GroupMoveAll.doneUnnamed":
+    "Movemos {notes} de “<value>{from}</value>” para o outro grupo. As notas excluídas ficam neste grupo e vão junto com ele se você o excluir.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "Movemos {notes} e {tags} de “<value>{from}</value>” para o outro grupo. As notas excluídas ficam neste grupo e vão junto com ele se você o excluir.",
   "GroupMoveAll.keep": "Manter o grupo",
   "GroupMoveAll.delete": "Excluir “{name}”…",
   "GroupMoveAll.failed": "Não foi possível mover os dados",
-  "GroupMoveAll.otherGroup": "o outro grupo",
   "GroupPicker.label": "Grupo: {name}",
   "GroupPicker.choose": "Escolha um grupo",
   "GroupPicker.tip": "{name} · {role}",
@@ -838,10 +843,13 @@ export default {
   "NotificationsScreen.roleOwner": "Agora você é dono de “<group>{group}</group>”.",
   "NotificationsScreen.roleMember": "Agora você é membro de “<group>{group}</group>”.",
   "NotificationsScreen.invited": "Você foi convidado para o grupo “<group>{group}</group>”.",
+  "NotificationsScreen.invitedUnnamed": "Você foi convidado para um grupo.",
   "NotificationsScreen.roleChanged": "Sua função em “<group>{group}</group>” mudou.",
+  "NotificationsScreen.roleChangedUnnamed": "Sua função em um grupo mudou.",
   "NotificationsScreen.removed": "Você foi removido de “<group>{group}</group>”.",
+  "NotificationsScreen.removedUnnamed": "Você foi removido de um grupo.",
   "NotificationsScreen.owned": "Agora o grupo “<group>{group}</group>” é seu.",
-  "NotificationsScreen.someGroup": "um grupo",
+  "NotificationsScreen.ownedUnnamed": "Agora você é dono de um grupo.",
   "NotificationsScreen.reminderFirstNote":
     "Não perca a nota que você acabou de escrever. Por enquanto, ela só existe neste navegador. Adicione uma forma de entrar para abri-la em qualquer dispositivo.",
   "NotificationsScreen.reminderThirdVisit":
@@ -1852,6 +1860,7 @@ export default {
       "Levou mais de {count} minutos, ou o código foi digitado errado vezes demais. Nada foi criado.",
   },
   "SignUpCodeScreen.startAgain": "Começar de novo",
+  "SignUpCodeScreen.label": "Use só o e-mail marcado com <label>{label}</label>.",
   "SignedInDevices.failed": "Não foi possível desconectar esse dispositivo",
   "SignedInDevices.savedTitle": "Cópia salva dos seus dispositivos",
   "SignedInDevices.savedBody":

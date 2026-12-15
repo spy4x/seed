@@ -20,7 +20,8 @@ export const DEMO_REFUSED = `Not available in the public demo`
  * - the newsletter's remove and resend drop or mail real subscribers;
  * - a job retried, run now or cancelled can send mail;
  * - a password-reset mail reaches a real visitor's inbox, and a new operator makes the worker wipe
- *   the demo.
+ *   the demo;
+ * - an operator token would let an agent into the operator area from anywhere.
  */
 const REFUSED_PATHS: readonly RegExp[] = [
   /^\/blog(\/|$)/,
@@ -30,6 +31,7 @@ const REFUSED_PATHS: readonly RegExp[] = [
   /^\/newsletter\/subscribers\/(remove|resend)$/,
   /^\/jobs(\/|$)/,
   /^\/users\/[^/]+\/(role|password-reset)$/,
+  /^\/operator-tokens(\/|$)/,
 ]
 
 /** Whether the public demo's admin account is refused `method` on `path` (the full API path). */

@@ -1,6 +1,6 @@
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
-import { formatMoney } from "@spy4x/platform/universal/money"
+import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { Kpi, KpiGrid } from "@spy4x/preact-charts/kpi"
 import { IconClock, IconCreditCard, IconExternalLink } from "@spy4x/preact-icons"
 import { Badge, type BadgeTone } from "@spy4x/preact-ui/badge"
