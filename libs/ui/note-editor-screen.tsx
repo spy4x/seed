@@ -25,7 +25,7 @@ import { useAppText } from "./i18n.ts"
 import { type Message, messageText } from "./message.ts"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { PlanRefusalNotice } from "./plan-refusal.tsx"
-import { NoteAttachments, type NoteAttachmentsProps } from "./note-attachments.tsx"
+import { RecordAttachments, type RecordAttachmentsProps } from "./record-attachments.tsx"
 import { NoteTags, TagChips, type TagRow } from "./tag-parts.tsx"
 import { type Navigate, NOTE_PATHS, ScreenForm } from "./progressive.tsx"
 import { isolate } from "@spy4x/preact-ui/bdi"
@@ -119,10 +119,13 @@ export interface NoteEditorScreenProps {
 /** A dialog of the note page's menu that the app may open: see `requestDialog`. */
 export type NoteDialog = "delete" | "move"
 
-/** What the page passes on to {@link NoteAttachments}; the group and the mode come from the page. */
+/**
+ * What the page passes on to {@link RecordAttachments}; the group and the mode come from the page,
+ * and the note's wording and hooks are the component's defaults.
+ */
 export type NoteAttachmentsSlot = Omit<
-  NoteAttachmentsProps,
-  "groupId" | "groupName" | "readOnly" | "creating" | "navigate"
+  RecordAttachmentsProps,
+  "groupId" | "groupName" | "readOnly" | "creating" | "navigate" | "labels" | "hook"
 >
 
 /**
@@ -289,7 +292,7 @@ function ReadOnlyNote(
       )}
       {note && <NoteTags tagIds={value.tagIds} tags={tags ?? []} />}
       {note && group && attachments && (
-        <NoteAttachments
+        <RecordAttachments
           {...attachments}
           groupId={group.id}
           groupName={group.name}
@@ -406,7 +409,7 @@ function Editor(props: WithGroup): JSX.Element {
             navigate={navigate}
           />
           {props.attachments && (
-            <NoteAttachments
+            <RecordAttachments
               {...props.attachments}
               groupId={group.id}
               groupName={group.name}
