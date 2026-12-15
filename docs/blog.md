@@ -114,9 +114,11 @@ next crawl. Without the key nothing is sent.
 ## The newsletter send
 
 Publishing with a list ("Also email this post") stores `newsletter_list`. When the post is live,
-the `blog.publish` job queues a newsletter issue: the title, the intro (or, without one, the
-description), the key points and a "Read the post" button to the post's own address on
-`MPA_DOMAIN`. The issue id is the post's id.
+the `blog.publish` job queues a newsletter issue. Under the app's icon and name come the post's
+cover linked to the post (when it has one), the intro (or, without one, the description), "In
+short" with the key points (when there are any) and a "Read the post" button to the post's own
+address on `MPA_DOMAIN`. The subject is the title, so the body does not repeat it. The issue id is
+the post's id.
 
 **Nothing goes out before the website shows the post** (#733). Before it queues the issue or the
 Dev.to cross-post, the job asks the website for the post's address: it must answer 200, without a

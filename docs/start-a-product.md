@@ -219,7 +219,9 @@ The pictures carry no mark. Replace each with the product's own, at the same siz
 
 **The brand colour.** Seed's purple, hue 305°, is `--color-primary` and `--color-accent` in
 `libs/ui/brand.css`, which the app, the admin app and the website all load. Set the product's own
-there.
+there, and its hex value as `MAIL_ACCENT` in `libs/server/jobs/subscriber-issue.ts`: mail clients
+read no `oklch()`, and the newsletter's buttons take it. The newsletter's header shows
+`PRODUCT_NAME` and the app's `favicon-96x96.png`.
 
 ## Settings
 

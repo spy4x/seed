@@ -1,5 +1,6 @@
 /// <reference lib="deno.ns" />
 import postgres from "postgres"
+import { BILLING_EVENTS } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import {
   type GroupAccessLoss,
@@ -10,6 +11,7 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import type { UserRole } from "@domain/identity"
 
 /**
  * What the group integration tests share: a database of their own built from schema.sql, users, a
@@ -90,6 +92,25 @@ export async function revision(sql: postgres.Sql, groupId: string): Promise<stri
 }
 
 /**
+ * The group's next change sequence and the actor of each "plan changed" outbox row about it, oldest
+ * first: what an open tab of the group sees move when its plan changes.
+ */
+export async function planStamps(
+  sql: postgres.Sql,
+  groupId: string,
+): Promise<{ sequence: number; actors: number[] }> {
+  const [group] = await sql<{ sequence: string }[]>`
+    SELECT next_change_sequence::text AS sequence FROM groups WHERE id = ${groupId}
+  `
+  const rows = await sql<{ actorUserId: number }[]>`
+    SELECT actor_user_id FROM outbox_events
+    WHERE aggregate_id = ${groupId} AND event_kind = ${BILLING_EVENTS.planChanged}
+    ORDER BY id
+  `
+  return { sequence: Number(group.sequence), actors: rows.map((row) => row.actorUserId) }
+}
+
+/**
  * Listens for the access losses of one group. Each is stored with whether the group read as
  * deleted on another connection the moment it arrived, which says if it came after the commit.
  */
@@ -160,4 +181,27 @@ export async function runBlockedOnLock<T>(
     holder.release()
   }
   return await Promise.all(started)
+}
+
+/** A user with the operator-area role `role`. */
+export async function operatorUser(sql: postgres.Sql, role: UserRole): Promise<number> {
+  const id = await insertUser(sql)
+  await sql`UPDATE users SET role = ${role} WHERE id = ${id}`
+  return id
+}
+
+/** The audit rows of kind `kind` in `groupId`, oldest first. */
+export async function auditRows(sql: postgres.Sql, groupId: string, kind: string) {
+  return await sql<
+    {
+      actorUserId: number
+      targetUserId: number | null
+      entityId: string | null
+      details: Record<string, unknown>
+    }[]
+  >`
+    SELECT actor_user_id, target_user_id, entity_id, details FROM audit_events
+    WHERE group_id = ${groupId} AND event_kind = ${kind}
+    ORDER BY id
+  `
 }
