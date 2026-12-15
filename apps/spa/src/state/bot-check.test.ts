@@ -1,174 +1,76 @@
 import { expect } from "@std/expect"
-import { describe, it } from "@std/testing/bdd"
-import { BOT_CHECK_FIELD } from "@domain/identity"
-import type { BotCheckProblem } from "@ui/bot-check.tsx"
-import {
-  type AppBotCheck,
-  botCheck,
-  createBotCheck,
-  spendBotCheck,
-  startBotCheck,
-  type Turnstile,
-} from "./bot-check.ts"
+import { afterEach, describe, it } from "@std/testing/bdd"
+import { ENGLISH } from "@ui/i18n-testing.ts"
+import { BOT_CHECK_ACTIONS, BOT_CHECK_FIELD, BOT_CHECK_FIELD_CODE } from "@domain/identity"
+import { botCheckProps, refuseBotCheck, spendBotCheck, startBotCheck } from "./bot-check.ts"
+import { themeStore } from "./theme.ts"
 
-/** A fake Turnstile that records what it draws, resets and removes, and lets a test answer. */
-function fakeTurnstile() {
-  const drawn: Record<string, unknown>[] = []
-  const reset: string[] = []
-  const removed: string[] = []
-  const turnstile: Turnstile = {
-    render(_box, options) {
-      drawn.push(options)
-      return `widget-${drawn.length}`
-    },
-    reset: (id) => void reset.push(id),
-    remove: (id) => void removed.push(id),
-  }
-  /** Calls the named callback of the last widget drawn, as Cloudflare would. */
-  const answer = (callback: string, ...values: unknown[]) =>
-    (drawn.at(-1)![callback] as (...values: unknown[]) => void)(...values)
-  return { turnstile, drawn, reset, removed, answer }
-}
+const SITE_KEY = `1x00000000000000000000AA`
+const { signUp, subscribe } = BOT_CHECK_ACTIONS
 
-/** Draws one widget for `action` and waits for the script to load. */
-async function draw(
-  check: AppBotCheck,
-  problems: (BotCheckProblem | null)[] = [],
-) {
-  const remove = check.setup!.render!({} as HTMLElement, {
-    action: `subscribe`,
-    onProblem: (problem) => problems.push(problem),
-  })
-  await Promise.resolve()
-  await Promise.resolve()
-  return remove
+/** The API's 400 for a token Cloudflare refused. */
+const REFUSED = {
+  message: `Confirm you are a person and try again.`,
+  fields: { [BOT_CHECK_FIELD]: { code: BOT_CHECK_FIELD_CODE } },
 }
 
 describe(`the app's bot check`, () => {
-  it(`is off and adds no field without a site key`, () => {
-    const check = createBotCheck({
-      siteKey: ` `,
-      load: () => Promise.reject(),
-      theme: () => `light`,
-    })
+  afterEach(() => startBotCheck(undefined))
 
-    expect(check.setup).toBeNull()
-    expect(check.field()).toEqual({})
+  it(`draws no widget and sends no field without a site key`, () => {
+    startBotCheck(`  `)
+
+    expect(botCheckProps(subscribe, ENGLISH)).toBeNull()
+    expect(spendBotCheck()).toEqual({})
   })
 
-  it(`draws the widget for the form in the app's theme and sends its token`, async () => {
-    const cloudflare = fakeTurnstile()
-    const check = createBotCheck({
-      siteKey: `1x00000000000000000000AA`,
-      load: () => Promise.resolve(cloudflare.turnstile),
-      theme: () => `dark`,
-    })
+  it(`draws the widget for the form's action in the app's theme and language`, () => {
+    startBotCheck(SITE_KEY)
 
-    await draw(check)
-    cloudflare.answer(`callback`, `token-1`)
-
-    expect(cloudflare.drawn[0]).toMatchObject({
-      sitekey: `1x00000000000000000000AA`,
-      action: `subscribe`,
-      theme: `dark`,
-      size: `flexible`,
+    expect(botCheckProps(signUp, ENGLISH)).toMatchObject({
+      siteKey: SITE_KEY,
+      action: signUp,
+      theme: themeStore.actual.value,
+      language: ENGLISH.language,
     })
-    expect(check.field()).toEqual({ [BOT_CHECK_FIELD]: `token-1` })
   })
 
-  it(`sends an empty token before the check passes, which the API refuses`, async () => {
-    const cloudflare = fakeTurnstile()
-    const check = createBotCheck({
-      siteKey: `key`,
-      load: () => Promise.resolve(cloudflare.turnstile),
-      theme: () => `light`,
-    })
+  it(`sends a passed token once and resets the widget for the next request`, () => {
+    startBotCheck(SITE_KEY)
+    const before = botCheckProps(subscribe, ENGLISH)!
+    before.onToken!(`token-1`)
 
-    await draw(check)
-
-    expect(check.field()).toEqual({ [BOT_CHECK_FIELD]: `` })
+    expect(spendBotCheck()).toEqual({ [BOT_CHECK_FIELD]: `token-1` })
+    expect(botCheckProps(subscribe, ENGLISH)!.resetKey).not.toBe(before.resetKey)
+    expect(spendBotCheck()).toEqual({ [BOT_CHECK_FIELD]: `` })
   })
 
-  it(`spends a token once: a reset asks Cloudflare for a new one`, async () => {
-    const cloudflare = fakeTurnstile()
-    const check = createBotCheck({
-      siteKey: `key`,
-      load: () => Promise.resolve(cloudflare.turnstile),
-      theme: () => `light`,
-    })
-    await draw(check)
-    cloudflare.answer(`callback`, `token-1`)
+  it(`drops a token the widget withdrew`, () => {
+    startBotCheck(SITE_KEY)
+    const props = botCheckProps(subscribe, ENGLISH)!
+    props.onToken!(`token-1`)
+    props.onToken!(null)
 
-    check.reset()
-
-    expect(cloudflare.reset).toEqual([`widget-1`])
-    expect(check.field()).toEqual({ [BOT_CHECK_FIELD]: `` })
+    expect(spendBotCheck()).toEqual({ [BOT_CHECK_FIELD]: `` })
   })
 
-  it(`hands a request the app's token once, then asks Cloudflare for a new one`, async () => {
-    const cloudflare = fakeTurnstile()
-    startBotCheck({
-      siteKey: `key`,
-      load: () => Promise.resolve(cloudflare.turnstile),
-      theme: () => `light`,
-    })
-    try {
-      await draw(botCheck)
-      cloudflare.answer(`callback`, `token-1`)
+  it(`shows a refused token on the widget of the form that sent it until a new token`, () => {
+    startBotCheck(SITE_KEY)
 
-      expect(spendBotCheck()).toEqual({ [BOT_CHECK_FIELD]: `token-1` })
-      expect(cloudflare.reset).toEqual([`widget-1`])
-      expect(spendBotCheck()).toEqual({ [BOT_CHECK_FIELD]: `` })
-    } finally {
-      startBotCheck({ siteKey: undefined, load: () => Promise.reject(), theme: () => `light` })
-    }
+    expect(refuseBotCheck(signUp, REFUSED)).toBe(true)
+    expect(botCheckProps(signUp, ENGLISH)!.error).toBe(`Confirm you are a person, then try again.`)
+    expect(botCheckProps(subscribe, ENGLISH)!.error).toBeUndefined()
+
+    botCheckProps(signUp, ENGLISH)!.onToken!(`token-2`)
+    expect(botCheckProps(signUp, ENGLISH)!.error).toBeUndefined()
   })
 
-  it(`reports a failed and an expired check, and clears both once it passes`, async () => {
-    const cloudflare = fakeTurnstile()
-    const problems: (BotCheckProblem | null)[] = []
-    const check = createBotCheck({
-      siteKey: `key`,
-      load: () => Promise.resolve(cloudflare.turnstile),
-      theme: () => `light`,
-    })
-    await draw(check, problems)
+  it(`leaves a refusal of another field to the form`, () => {
+    startBotCheck(SITE_KEY)
 
-    cloudflare.answer(`callback`, `token-1`)
-    cloudflare.answer(`expired-callback`)
-    expect(check.field()).toEqual({ [BOT_CHECK_FIELD]: `` })
-    cloudflare.answer(`error-callback`, `300030`)
-    cloudflare.answer(`callback`, `token-2`)
-
-    expect(problems).toEqual([null, `expired`, `failed`, null])
-  })
-
-  it(`reports a script that cannot load as a failed check`, async () => {
-    const problems: (BotCheckProblem | null)[] = []
-    const check = createBotCheck({
-      siteKey: `key`,
-      load: () => Promise.reject(new Error(`blocked`)),
-      theme: () => `light`,
-    })
-
-    await draw(check, problems)
-
-    expect(problems).toEqual([`failed`])
-  })
-
-  it(`removes the widget and forgets its token when the form goes`, async () => {
-    const cloudflare = fakeTurnstile()
-    const check = createBotCheck({
-      siteKey: `key`,
-      load: () => Promise.resolve(cloudflare.turnstile),
-      theme: () => `light`,
-    })
-    const remove = await draw(check)
-    cloudflare.answer(`callback`, `token-1`)
-
-    remove()
-
-    expect(cloudflare.removed).toEqual([`widget-1`])
-    expect(check.field()).toEqual({ [BOT_CHECK_FIELD]: `` })
+    expect(refuseBotCheck(signUp, { message: `Bad`, fields: { email: { code: `email` } } }))
+      .toBe(false)
+    expect(refuseBotCheck(signUp, undefined)).toBe(false)
+    expect(botCheckProps(signUp, ENGLISH)!.error).toBeUndefined()
   })
 })

@@ -27,7 +27,7 @@ import {
   subscriptionConfirmSchema,
 } from "@domain/subscribers"
 import { BOT_CHECK_ACTIONS, BOT_CHECK_FIELD, type Language } from "@domain/identity"
-import type { BotCheck } from "@server/auth/bot-check.ts"
+import type { TurnstileCheck } from "@spy4x/server/http/turnstile"
 import {
   createListCrypto,
   isCurrentSubscriberToken,
@@ -82,7 +82,7 @@ export interface SubscribersRouteDependencies {
   /** Where the library's flows write; they redact every address first. */
   log: SubscriberLog
   /** Cloudflare Turnstile, asked before a confirm mail is queued (docs/bot-check.md). */
-  botCheck: BotCheck
+  botCheck: TurnstileCheck
 }
 
 /**

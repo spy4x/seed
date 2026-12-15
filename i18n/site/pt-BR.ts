@@ -38,11 +38,6 @@ export default {
   "NewsletterForm.placeholder": "voce@exemplo.com",
   "NewsletterForm.submit": "Inscrever-se",
   "NewsletterForm.honeypot": "Deixe este campo em branco",
-  "BotCheck.label": "Verificação de que você é uma pessoa",
-  "BotCheck.failed":
-    "A verificação de que você é uma pessoa não funcionou. Recarregue a página e tente de novo.",
-  "BotCheck.expired":
-    "A verificação expirou. Espere ela terminar de novo e depois envie o formulário.",
   "LegalPage.englishOnly": "Esta página só está disponível em inglês.",
   "LegalPage.updated": "Atualizada em {date}",
   "LegalPage.noticeTitle": "Um ponto de partida, não uma orientação jurídica",
@@ -77,6 +72,10 @@ export default {
   "SubscribeForm.email": "E-mail",
   "SubscribeForm.sending": "Enviando…",
   "SubscribeForm.submit": "Inscrever-se",
+  "SubscribeForm.botCheckHandoff":
+    "Só mais um passo: marque a caixa abaixo e toque em “Inscrever-se” de novo.",
+  "SubscribeForm.botCheckNoScript":
+    "A verificação anti-robô precisa de JavaScript. Ative-o no navegador para se inscrever.",
   "SubscriptionConfirm.askAgain": "Pedir um link novo",
   "SubscriptionConfirm.doneTitle": "Inscrição confirmada",
   "SubscriptionConfirm.doneText":

@@ -22,7 +22,7 @@ function harness(answer: () => Response | Promise<Response>) {
 
 describe("subscribers api", () => {
   it("sends the bot check's token with a subscription, once", async () => {
-    const stop = await startPassedBotCheck("token-1")
+    const stop = startPassedBotCheck("token-1")
     try {
       const { api, calls } = harness(() => Response.json({ success: true }))
 

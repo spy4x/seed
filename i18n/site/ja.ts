@@ -38,11 +38,6 @@ export default {
   "NewsletterForm.placeholder": "you@example.com",
   "NewsletterForm.submit": "購読する",
   "NewsletterForm.honeypot": "この欄は空欄のままにしてください",
-  "BotCheck.label": "人間であることの確認",
-  "BotCheck.failed":
-    "人間であることの確認がうまくいきませんでした。ページを再読み込みして、もう一度お試しください。",
-  "BotCheck.expired":
-    "確認の有効期限が切れました。もう一度完了するのを待ってから、フォームを送信してください。",
   "LegalPage.englishOnly": "このページは英語のみでご覧いただけます。",
   "LegalPage.updated": "最終更新日：{date}",
   "LegalPage.noticeTitle": "法的助言ではなく、たたき台です",
@@ -77,6 +72,10 @@ export default {
   "SubscribeForm.email": "メールアドレス",
   "SubscribeForm.sending": "送信中…",
   "SubscribeForm.submit": "購読する",
+  "SubscribeForm.botCheckHandoff":
+    "あと一歩です。下のチェックボックスにチェックを入れてから、もう一度「購読する」を押してください。",
+  "SubscribeForm.botCheckNoScript":
+    "ボット対策の確認にはJavaScriptが必要です。購読するには、ブラウザでJavaScriptを有効にしてください。",
   "SubscriptionConfirm.askAgain": "新しいリンクをリクエスト",
   "SubscriptionConfirm.doneTitle": "購読が完了しました",
   "SubscriptionConfirm.doneText":

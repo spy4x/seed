@@ -12,12 +12,17 @@ import {
   UnsubscribeScreen,
 } from "@ui/subscribe-screen.tsx"
 import { useSiteText } from "@ui/site-text.ts"
+import { Turnstile } from "@spy4x/preact-ui/turnstile"
+import { BOT_CHECK_ACTIONS } from "@domain/identity"
+import { botCheckProps, refuseBotCheck } from "../state/bot-check.ts"
 import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
 import { subscribersApi, type TokenStep } from "../state/subscribers.ts"
 
 /** Wires `SubscribeForm` to `subscribersApi.subscribe`, for the default list. */
 export function SubscribeView() {
-  const { t } = useSiteText()
+  const text = useSiteText()
+  const { t } = text
+  const botCheck = botCheckProps(BOT_CHECK_ACTIONS.subscribe, text)
   const [email, setEmail] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
@@ -29,7 +34,9 @@ export function SubscribeView() {
     const result = await subscribersApi.subscribe(email, DEFAULT_SUBSCRIBER_LIST, honeypot)
     setPending(false)
     if (!result.ok) {
-      setError(result.error || t(SUBSCRIBE_FAILURES.subscribe))
+      if (!refuseBotCheck(BOT_CHECK_ACTIONS.subscribe, result.refusal)) {
+        setError(result.error || t(SUBSCRIBE_FAILURES.subscribe))
+      }
       return
     }
     setSent(true)
@@ -44,6 +51,7 @@ export function SubscribeView() {
       error={error}
       pending={pending}
       onSubmit={submit}
+      botCheck={botCheck && <Turnstile {...botCheck} />}
     />
   )
 }

@@ -1,4 +1,4 @@
-import { type BotCheck, createBotCheck } from "@server/auth/bot-check.ts"
+import { createTurnstileCheck, type TurnstileCheck } from "@spy4x/server/http/turnstile"
 
 /** The token Cloudflare's testing site keys hand every widget. */
 export const TEST_BOT_CHECK_TOKEN = `XXXX.DUMMY.TOKEN.XXXX`
@@ -28,7 +28,7 @@ const ANSWERS = {
  * fields.
  */
 export function testBotCheck(cloudflare: `pass` | `fail` | `down` | { action: string }): {
-  botCheck: BotCheck
+  botCheck: TurnstileCheck
   asked: Record<string, string>[]
 } {
   const asked: Record<string, string>[] = []
@@ -40,13 +40,15 @@ export function testBotCheck(cloudflare: `pass` | `fail` | `down` | { action: st
       : { success: true, "error-codes": [], hostname: `app.example.com`, ...cloudflare }
     return Promise.resolve(Response.json(answer))
   }
-  const botCheck = createBotCheck({
+  const botCheck = createTurnstileCheck({
     setup: { siteKey: `1x00000000000000000000AA`, secretKey: `test-secret` },
     hostnames: [`app.example.com`],
     fetch,
+    // `down` is expected here; the library's log of it would only clutter the test output.
+    onError: () => {},
   })
   return { botCheck, asked }
 }
 
 /** The bot check with its keys unset, as every product has it until it sets them. */
-export const BOT_CHECK_OFF: BotCheck = createBotCheck({ setup: null, hostnames: [] })
+export const BOT_CHECK_OFF: TurnstileCheck = createTurnstileCheck({ setup: null, hostnames: [] })

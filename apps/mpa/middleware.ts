@@ -10,8 +10,7 @@ import { FORM_ACTIONS } from "@ui/progressive.tsx"
 import { HTTPException } from "hono/http-exception"
 import { createSameOriginCheck } from "@spy4x/server/http/same-origin"
 import { securityHeaderList, withSecurityHeaders } from "@spy4x/server/http/security-headers"
-import { TURNSTILE_ORIGIN } from "@domain/identity"
-import { withFrameSources } from "@server/auth/bot-check.ts"
+import { TURNSTILE_ORIGIN } from "@spy4x/server/http/turnstile"
 
 /**
  * The header set `securityHeaders` of `@spy4x/server` sends; the helper itself is Hono middleware
@@ -46,18 +45,18 @@ async function securityHeaderSet(
   const dev: boolean = import.meta.env?.DEV ?? false
   const botCheck = config.botCheckSiteKey ? [TURNSTILE_ORIGIN] : []
   const scriptSrc = [...(umami ? [umami] : []), ...botCheck]
-  const headers = await securityHeaderList({
+  return await securityHeaderList({
     extraSources: {
       ...(formAction.length ? { formAction } : {}),
       ...(postImages ? { imgSrc: [`https:`] } : {}),
       ...(scriptSrc.length ? { scriptSrc } : {}),
+      ...(botCheck.length ? { frameSrc: botCheck } : {}),
       ...(umami ? { connectSrc: [umami] } : {}),
       ...(dev
         ? { styleSrc: [`'unsafe-inline'`], connectSrc: [...(umami ? [umami] : []), `ws:`] }
         : {}),
     },
   })
-  return botCheck.length ? withFrameSources(headers, botCheck) : headers
 }
 
 /** Whether `pathname` is under `/blog/` in any language: a post's page, which shows its images. */

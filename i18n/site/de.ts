@@ -38,11 +38,6 @@ export default {
   "NewsletterForm.placeholder": "du@example.com",
   "NewsletterForm.submit": "Abonnieren",
   "NewsletterForm.honeypot": "Lass dieses Feld leer",
-  "BotCheck.label": "Prüfung, dass du ein Mensch bist",
-  "BotCheck.failed":
-    "Die Prüfung, dass du ein Mensch bist, hat nicht funktioniert. Lade die Seite neu und versuche es noch einmal.",
-  "BotCheck.expired":
-    "Die Prüfung ist abgelaufen. Warte, bis sie erneut fertig ist, und sende dann das Formular.",
   "LegalPage.englishOnly": "Diese Seite gibt es nur auf Englisch.",
   "LegalPage.updated": "Zuletzt aktualisiert am {date}",
   "LegalPage.noticeTitle": "Ein Ausgangspunkt, keine Rechtsberatung",
@@ -77,6 +72,10 @@ export default {
   "SubscribeForm.email": "E-Mail-Adresse",
   "SubscribeForm.sending": "Wird gesendet …",
   "SubscribeForm.submit": "Abonnieren",
+  "SubscribeForm.botCheckHandoff":
+    "Noch ein Schritt: Setze unten das Häkchen und klicke dann noch einmal auf „Abonnieren“.",
+  "SubscribeForm.botCheckNoScript":
+    "Die Bot-Prüfung braucht JavaScript. Schalte es in deinem Browser ein, um zu abonnieren.",
   "SubscriptionConfirm.askAgain": "Neuen Link anfordern",
   "SubscriptionConfirm.doneTitle": "Du bist dabei",
   "SubscriptionConfirm.doneText":

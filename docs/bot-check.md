@@ -46,16 +46,23 @@ A token counts only when it was solved on `DOMAIN` or `MPA_DOMAIN`. Each token w
 
 ## What a visitor sees
 
-The widget sits next to the form's button, in the app's light or dark theme. Most visitors only see
-it tick. When the widget fails or expires, the web app says so under it in the page's language.
+The widget sits right above the button that sends the mail, in the page's language and, in the web
+app, its light or dark theme. On sign-in it sits above "Email me a sign-in code", since signing in
+with a password mails nothing. Most visitors only see it tick. When the widget fails or expires, a
+line under it says so.
 
-- **Missing or refused token:** the form shows "Confirm you are a person, then try again." and no
-  mail goes out.
+Both apps draw it with `Turnstile` and `turnstileField` from `@spy4x/preact-ui/turnstile`; the API
+checks the token with `createTurnstileCheck` from `@spy4x/server/http/turnstile`.
+
+- **Missing or refused token:** the line under the widget says "Confirm you are a person, then try
+  again.", the widget runs again, and no mail goes out. The address field shows no error.
 - **Cloudflare does not answer within 5 seconds:** the API answers 503 with "We can't check this
   request right now. Try again in a minute." Nothing is mailed: the check fails closed.
 - **The website's footer form:** it has no widget, so sending it opens the subscribe page with
-  the address filled in and the widget below it.
+  the address filled in, the widget below it, and a message, which takes focus: "One more step:
+  check the box below, then press Subscribe again."
 - **No JavaScript:** the widget cannot run, so these forms cannot be sent while the check is on.
+  The website's subscribe page says so where the widget would be.
 
 ## Find the sender in the logs
 

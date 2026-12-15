@@ -1996,11 +1996,6 @@ export default {
   "AuthScreen.passkey": "パスキーでログイン",
   "AuthScreen.continueWith": "{provider}で続行",
   "Honeypot.label": "この欄は空欄のままにしてください",
-  "BotCheck.label": "人間であることの確認",
-  "BotCheck.failed":
-    "人間であることの確認がうまくいきませんでした。ページを再読み込みして、もう一度お試しください。",
-  "BotCheck.expired":
-    "確認の有効期限が切れました。もう一度完了するのを待ってから、フォームを送信してください。",
   "ConfirmSignUpScreen.failed": "アカウントを作成できませんでした",
   "ConfirmSignUpScreen.title": "新しいアカウントを作成しますか？",
   "ConfirmSignUpScreen.goneTitle": "確認するものはありません",

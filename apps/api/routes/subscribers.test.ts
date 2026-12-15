@@ -7,7 +7,10 @@ import type { SubscriberStore } from "@spy4x/server/subscribers"
 import { createMemorySubscriberStore } from "@spy4x/server/subscribers/memory"
 import type { SubscriberList } from "@domain/subscribers"
 import { BOT_CHECK_FIELD, BOT_CHECK_FIELD_CODE, type Language } from "@domain/identity"
-import { type BotCheck, BotCheckResult } from "@server/auth/bot-check.ts"
+import {
+  type TurnstileCheck as BotCheck,
+  TurnstileResult as BotCheckResult,
+} from "@spy4x/server/http/turnstile"
 import { BOT_CHECK_OFF, TEST_BOT_CHECK_TOKEN, testBotCheck } from "../_testing/bot-check.ts"
 import {
   createListCrypto,

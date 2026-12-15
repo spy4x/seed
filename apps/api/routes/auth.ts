@@ -19,7 +19,7 @@ import { passwordFailureSubject } from "@api/services/password-failures.ts"
 import { deviceFailureSubject, type SignInDevice } from "@api/services/sign-in-device.ts"
 import { PasswordLockedError, passwordLockedMessage } from "@api/services/password-locked.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
-import type { BotCheck } from "@server/auth/bot-check.ts"
+import type { TurnstileCheck } from "@spy4x/server/http/turnstile"
 import { DEMO_ADMIN_ELSEWHERE, isAdminHost } from "../middlewares/admin-host.ts"
 import { isPublicDemoAdminLogin, PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import { authSignInSchema } from "@domain/identity"
@@ -69,7 +69,7 @@ export interface AuthRouteDependencies {
    * Cloudflare Turnstile, asked before sign-up, a sign-in code or a reset code is mailed
    * (docs/bot-check.md).
    */
-  botCheck: BotCheck
+  botCheck: TurnstileCheck
 }
 
 /** The answer to a wrong password. */

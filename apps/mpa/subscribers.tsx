@@ -3,8 +3,9 @@ import type { Context } from "@spy4x/preact-server"
 import { DEFAULT_SUBSCRIBER_LIST } from "@domain/subscribers"
 import { FORM_ACTIONS } from "@ui/progressive.tsx"
 import { SUBSCRIBE_FAILURES, SubscribeForm } from "@ui/subscribe-screen.tsx"
-import { BotCheckContext } from "@ui/bot-check.tsx"
-import { BOT_CHECK_FIELD } from "@domain/identity"
+import { turnstileField } from "@spy4x/preact-ui/turnstile"
+import { BOT_CHECK_ACTIONS, BOT_CHECK_FIELD } from "@domain/identity"
+import { readApiError } from "@domain/errors"
 import { IconCheck, IconGitHub } from "@spy4x/preact-icons"
 import { BrandMark } from "@spy4x/preact-ui/brand-mark"
 import { Button } from "@spy4x/preact-ui/button"
@@ -85,18 +86,29 @@ export const subscribeHandlers = define.handlers({
     if (!ctx.state.newsletter) return renderOff(ctx, FORM_ACTIONS.subscribe, subscribeHead)
     const { t, href } = speech(ctx)
     const body = API_BODIES.subscribe(await readFormBody(ctx.req, FORM_LIMITS))
-    // The footer's form has no widget: its address moves into this page's form, which has one.
+    // The footer's form has no widget: its address moves into this page's form, which has one,
+    // and the page says what to do next.
     if (ctx.state.botCheckSiteKey && !(BOT_CHECK_FIELD in body)) {
-      return renderSubscribe(ctx, { email: body.email, sent: false, error: null, status: 200 })
+      return renderSubscribe(ctx, {
+        email: body.email,
+        sent: false,
+        error: null,
+        handoff: true,
+        status: 200,
+      })
     }
     const answer = await ctx.state.api.call("POST", "/api/subscribers", body)
     if (answer.status === 202) {
       return ctx.redirect(`${href(FORM_ACTIONS.subscribe)}${SENT_QUERY}`, 303)
     }
+    const message = errorMessage(answer, t.t(SUBSCRIBE_FAILURES.subscribe))
+    // A refused token is the widget's problem, not the address's: it shows under the widget.
+    const tokenRefused = Boolean(readApiError(answer.body)?.fields?.[BOT_CHECK_FIELD])
     return renderSubscribe(ctx, {
       email: body.email,
       sent: false,
-      error: errorMessage(answer, t.t(SUBSCRIBE_FAILURES.subscribe)),
+      error: tokenRefused ? null : message,
+      botCheckError: tokenRefused ? message : undefined,
       status: answer.status,
       retryAfter: answer.retryAfter,
     })
@@ -134,7 +146,15 @@ function NewsletterBand(
 
 function renderSubscribe(
   ctx: Context<State>,
-  page: PageStatus & { email: string; sent: boolean; error: string | null },
+  page: PageStatus & {
+    email: string
+    sent: boolean
+    error: string | null
+    /** The footer's post came without the bot check: the page asks for it and takes focus. */
+    handoff?: boolean
+    /** The API refused the bot check's token: shown on the widget's problem line. */
+    botCheckError?: string
+  },
 ): Response | Promise<Response> {
   const { t, href } = speech(ctx)
   return ctx.render(
@@ -164,20 +184,41 @@ function renderSubscribe(
               </ul>
             </section>
             <div data-analytics-submit="newsletter-subscribe">
-              <BotCheckContext.Provider
-                value={ctx.state.botCheckSiteKey ? { siteKey: ctx.state.botCheckSiteKey } : null}
-              >
-                <SubscribeForm
-                  email={page.email}
-                  onEmailChange={() => {}}
-                  list={DEFAULT_SUBSCRIBER_LIST}
-                  sent={page.sent}
-                  error={page.error}
-                  pending={false}
-                  localize={href}
-                  language={ctx.state.language}
-                />
-              </BotCheckContext.Provider>
+              <SubscribeForm
+                email={page.email}
+                onEmailChange={() => {}}
+                list={DEFAULT_SUBSCRIBER_LIST}
+                sent={page.sent}
+                error={page.error}
+                pending={false}
+                localize={href}
+                language={ctx.state.language}
+                botCheck={ctx.state.botCheckSiteKey && (
+                  <div class="flex flex-col gap-2">
+                    {page.handoff && (
+                      <p
+                        class="text-sm font-medium outline-none"
+                        tabIndex={-1}
+                        autofocus
+                        data-e2e="subscribe-bot-check-handoff"
+                      >
+                        {t.t(`SubscribeForm.botCheckHandoff`)}
+                      </p>
+                    )}
+                    {turnstileField(ctx.state.botCheckSiteKey, {
+                      action: BOT_CHECK_ACTIONS.subscribe,
+                      language: ctx.state.language,
+                      label: t.t(`Turnstile.label`),
+                      error: page.botCheckError,
+                    })}
+                    <noscript>
+                      <p class="text-sm text-danger" data-e2e="subscribe-bot-check-noscript">
+                        {t.t(`SubscribeForm.botCheckNoScript`)}
+                      </p>
+                    </noscript>
+                  </div>
+                )}
+              />
             </div>
             {page.sent && <AnalyticsView name="newsletter-sent" />}
           </div>

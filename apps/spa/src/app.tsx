@@ -86,8 +86,6 @@ import { NotFoundScreen } from "@ui/not-found-screen.tsx"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { SellingContext } from "@ui/selling.ts"
-import { BotCheckContext } from "@ui/bot-check.tsx"
-import { botCheck } from "./state/bot-check.ts"
 import { sellingOn } from "./ios-app.ts"
 import { languages } from "./i18n.ts"
 import "./state/page-language.ts"
@@ -404,11 +402,7 @@ export function App() {
                 <LoadingSpinner size="lg" label="Loading…" class="min-h-dvh bg-canvas" />
               </main>
             )
-            : (
-              <BotCheckContext.Provider value={botCheck.setup}>
-                <Frame />
-              </BotCheckContext.Provider>
-            )}
+            : <Frame />}
           <Toastr
             toasts={toasts.list.value}
             onDismiss={toasts.remove}

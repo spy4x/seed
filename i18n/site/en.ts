@@ -38,9 +38,6 @@ export default {
   "NewsletterForm.placeholder": "you@example.com",
   "NewsletterForm.submit": "Subscribe",
   "NewsletterForm.honeypot": "Leave this field blank",
-  "BotCheck.label": "Check that you are a person",
-  "BotCheck.failed": "The check that you are a person did not work. Reload the page and try again.",
-  "BotCheck.expired": "The check expired. Wait for it to finish again, then send the form.",
   "LegalPage.englishOnly": "This page is available in English only.",
   "LegalPage.updated": "Last updated {date}",
   "LegalPage.noticeTitle": "A starting point, not legal advice",
@@ -71,6 +68,10 @@ export default {
   "SubscribeForm.email": "Email",
   "SubscribeForm.sending": "Sending…",
   "SubscribeForm.submit": "Subscribe",
+  "SubscribeForm.botCheckHandoff":
+    "One more step: check the box below, then press Subscribe again.",
+  "SubscribeForm.botCheckNoScript":
+    "The bot check needs JavaScript. Turn it on in your browser to subscribe.",
   "SubscriptionConfirm.askAgain": "Ask for a new link",
   "SubscriptionConfirm.doneTitle": "You're subscribed",
   "SubscriptionConfirm.doneText":

@@ -38,9 +38,6 @@ export default {
   "NewsletterForm.placeholder": "you@example.com",
   "NewsletterForm.submit": "اشترك",
   "NewsletterForm.honeypot": "اترك هذا الحقل فارغًا",
-  "BotCheck.label": "التحقق من أنك إنسان",
-  "BotCheck.failed": "لم ينجح التحقق من أنك إنسان. أعد تحميل الصفحة وحاول مرة أخرى.",
-  "BotCheck.expired": "انتهت صلاحية التحقق. انتظر حتى يكتمل مرة أخرى، ثم أرسل النموذج.",
   "LegalPage.englishOnly": "هذه الصفحة متاحة بالإنجليزية فقط.",
   "LegalPage.updated": "آخر تحديث: {date}",
   "LegalPage.noticeTitle": "نقطة انطلاق، لا استشارة قانونية",
@@ -70,6 +67,9 @@ export default {
   "SubscribeForm.email": "البريد الإلكتروني",
   "SubscribeForm.sending": "جارٍ الإرسال…",
   "SubscribeForm.submit": "اشترك",
+  "SubscribeForm.botCheckHandoff": "خطوة أخيرة: حدّد المربع أدناه، ثم اضغط «اشترك» مرة أخرى.",
+  "SubscribeForm.botCheckNoScript":
+    "يحتاج التحقق من الروبوتات إلى JavaScript. فعّله في متصفحك لتشترك.",
   "SubscriptionConfirm.askAgain": "اطلب رابطًا جديدًا",
   "SubscriptionConfirm.doneTitle": "تم اشتراكك",
   "SubscriptionConfirm.doneText":

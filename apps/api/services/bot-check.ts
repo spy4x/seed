@@ -1,6 +1,9 @@
 import type { Context } from "hono"
 import { BOT_CHECK_FIELD, BOT_CHECK_FIELD_CODE, type BotCheckAction } from "@domain/identity"
-import { type BotCheck, BotCheckResult } from "@server/auth/bot-check.ts"
+import {
+  type TurnstileCheck as BotCheck,
+  TurnstileResult as BotCheckResult,
+} from "@spy4x/server/http/turnstile"
 import { errorResponse } from "./error-response.ts"
 import { requestClientIp } from "./client-ip.ts"
 

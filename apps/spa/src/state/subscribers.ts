@@ -1,5 +1,5 @@
 import type { SubscriptionConfirmState, UnsubscribeState } from "@domain/subscribers"
-import { readApiError } from "@domain/errors"
+import { type ApiErrorAnswer, readApiError } from "@domain/errors"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { apiErrorText, languages } from "../i18n.ts"
 import { spendBotCheck } from "./bot-check.ts"
@@ -47,13 +47,13 @@ export function createSubscribersApi(fetcher: SubscribersFetch = (url, init) => 
     /**
      * Asks for a confirm link, sending the form's honeypot value. The API answers the same for
      * every address, so `ok` says only that the request was accepted; `error` is the API's message
-     * for a refused one.
+     * for a refused one, and `refusal` the refusal itself.
      */
     async subscribe(
       email: string,
       list: string,
       honeypot: string,
-    ): Promise<{ ok: true } | { ok: false; error: string }> {
+    ): Promise<{ ok: true } | { ok: false; error: string; refusal?: ApiErrorAnswer }> {
       try {
         const response = await fetcher("/api/subscribers", {
           method: "POST",
@@ -70,7 +70,9 @@ export function createSubscribersApi(fetcher: SubscribersFetch = (url, init) => 
         })
         if (response.ok) return { ok: true }
         const refusal = readApiError(await response.json().catch(() => null))
-        return { ok: false, error: refusal ? apiErrorText(refusal) : "" }
+        return refusal
+          ? { ok: false, error: apiErrorText(refusal), refusal }
+          : { ok: false, error: "" }
       } catch {
         return { ok: false, error: "" }
       }

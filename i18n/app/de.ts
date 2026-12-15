@@ -2182,11 +2182,6 @@ export default {
   "AuthScreen.passkey": "Mit Passkey anmelden",
   "AuthScreen.continueWith": "Weiter mit {provider}",
   "Honeypot.label": "Lass dieses Feld leer",
-  "BotCheck.label": "Prüfung, dass du ein Mensch bist",
-  "BotCheck.failed":
-    "Die Prüfung, dass du ein Mensch bist, hat nicht funktioniert. Lade die Seite neu und versuche es noch einmal.",
-  "BotCheck.expired":
-    "Die Prüfung ist abgelaufen. Warte, bis sie erneut fertig ist, und sende dann das Formular.",
   "ConfirmSignUpScreen.failed": "Dein Konto konnte nicht erstellt werden",
   "ConfirmSignUpScreen.title": "Ein neues Konto erstellen?",
   "ConfirmSignUpScreen.goneTitle": "Nichts zu bestätigen",

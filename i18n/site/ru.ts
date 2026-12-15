@@ -38,10 +38,6 @@ export default {
   "NewsletterForm.placeholder": "you@example.com",
   "NewsletterForm.submit": "Подписаться",
   "NewsletterForm.honeypot": "Оставьте это поле пустым",
-  "BotCheck.label": "Проверка, что вы человек",
-  "BotCheck.failed":
-    "Проверка, что вы человек, не сработала. Обновите страницу и попробуйте ещё раз.",
-  "BotCheck.expired": "Срок проверки истёк. Дождитесь, пока она пройдёт снова, и отправьте форму.",
   "LegalPage.englishOnly": "Эта страница есть только на английском.",
   "LegalPage.updated": "Обновлено {date}",
   "LegalPage.noticeTitle": "Это отправная точка, а не юридическая консультация",
@@ -73,6 +69,10 @@ export default {
   "SubscribeForm.email": "Почта",
   "SubscribeForm.sending": "Отправляем…",
   "SubscribeForm.submit": "Подписаться",
+  "SubscribeForm.botCheckHandoff":
+    "Ещё один шаг: отметьте флажок ниже и снова нажмите «Подписаться».",
+  "SubscribeForm.botCheckNoScript":
+    "Для проверки на робота нужен JavaScript. Включите его в браузере, чтобы подписаться.",
   "SubscriptionConfirm.askAgain": "Получить новую ссылку",
   "SubscriptionConfirm.doneTitle": "Вы подписались",
   "SubscriptionConfirm.doneText":

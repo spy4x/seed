@@ -123,7 +123,7 @@ import {
   subscribersOffWarning,
 } from "@server/subscribers/subscribers.ts"
 import { createPostgresSubscriberStore } from "@spy4x/server/subscribers/postgres"
-import { createBotCheck, readBotCheckSetup } from "@server/auth/bot-check.ts"
+import { createTurnstileCheck, readTurnstileSetup } from "@spy4x/server/http/turnstile"
 import { createErrorReporter } from "@spy4x/platform"
 import { processEnv } from "@spy4x/platform/server/process"
 import { readTelegramSetup, telegramOffNote } from "@server/telegram/setup.ts"
@@ -215,8 +215,8 @@ app.route("/auth", createGuestRoute({ signIn, mutationGuards, rateLimits }))
 const siteUrl = readSiteUrl(processEnv, config.isDev ? "dev" : "prod")
 // The bot check on the forms that mail an address (docs/bot-check.md): off until both Turnstile
 // keys are set. A token counts only when solved on the web app or the website.
-const botCheck = createBotCheck({
-  setup: readBotCheckSetup(processEnv),
+const botCheck = createTurnstileCheck({
+  setup: readTurnstileSetup(processEnv),
   hostnames: [config.webAppUrl, siteUrl].flatMap((url) => url ? [new URL(url).hostname] : []),
 })
 app.route(

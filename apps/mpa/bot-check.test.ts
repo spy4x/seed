@@ -1,11 +1,12 @@
 /**
  * The website's subscribe page with the bot check on (docs/bot-check.md): Cloudflare's widget on
- * the page, the footer's post sent on to that page, and the widget's token passed to the API.
+ * the page, the footer's post sent on to that page, the widget's token passed to the API, and a
+ * refused token shown on the widget.
  */
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
-import { BOT_CHECK_FIELD } from "@domain/identity"
+import { BOT_CHECK_FIELD, BOT_CHECK_FIELD_CODE } from "@domain/identity"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { MpaConfig } from "./config.ts"
@@ -22,13 +23,14 @@ const info = {
   completed: Promise.resolve(),
 } as Deno.ServeHandlerInfo<Deno.NetAddr>
 const subscription = { email: "ada@example.com", list: "news" }
+const REFUSED = "Confirm you are a person and try again."
 
-/** The subscribe page in front of a fake API that answers 202 and records each JSON body. */
-function subscribePage() {
+/** The subscribe page in front of a fake API that gives `answer` and records each JSON body. */
+function subscribePage(answer = () => Response.json({}, { status: 202 })) {
   const bodies: unknown[] = []
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
     bodies.push(await new Request(input, init).json())
-    return Response.json({}, { status: 202 })
+    return answer()
   }
   const app = new App<State>()
     .use(pageMiddleware(config, fetch as typeof globalThis.fetch, () => true))
@@ -47,7 +49,7 @@ function formPost(fields: Record<string, string>): Request {
 }
 
 describe("the subscribe page with the bot check on", () => {
-  it("shows Cloudflare's widget for the subscribe form", async () => {
+  it("shows Cloudflare's widget for the subscribe form, and says without JavaScript that it needs it", async () => {
     const { app } = subscribePage()
 
     const page = await (await app(new Request(`${config.webAppOrigin}/subscribe`))).text()
@@ -55,9 +57,11 @@ describe("the subscribe page with the bot check on", () => {
     expect(page).toContain(`data-sitekey="1x0000AA"`)
     expect(page).toContain(`data-action="subscribe"`)
     expect(page).toContain(`src="https://challenges.cloudflare.com/turnstile/v0/api.js"`)
+    expect(page).toMatch(/<noscript><p [^>]*>The bot check needs JavaScript\./)
+    expect(page).not.toContain(`subscribe-bot-check-handoff`)
   })
 
-  it("sends the footer's address, which had no widget, to the form with one, not to the API", async () => {
+  it("sends the footer's address, which had no widget, to the form with one, and says why, not to the API", async () => {
     const { app, bodies } = subscribePage()
 
     const response = await app(formPost(subscription))
@@ -66,7 +70,11 @@ describe("the subscribe page with the bot check on", () => {
     const page = await response.text()
     expect(page).toContain(`value="ada@example.com"`)
     expect(page).toContain(`data-sitekey="1x0000AA"`)
-    expect(page).not.toContain(`role="alert"`)
+    // The message takes focus on load, so a screen reader reads it first.
+    expect(page).toMatch(
+      /<p [^>]*tabindex="-1" autofocus[^>]*>One more step: check the box below, then press Subscribe again\./,
+    )
+    expect(page).not.toContain(`id="subscribe-email-error"`)
     expect(bodies).toEqual([])
   })
 
@@ -77,5 +85,42 @@ describe("the subscribe page with the bot check on", () => {
 
     expect(response.status).toBe(303)
     expect(bodies).toEqual([expect.objectContaining({ [BOT_CHECK_FIELD]: "token-1" })])
+  })
+
+  it("shows a refused token on the widget's problem line, not under the address", async () => {
+    const { app } = subscribePage(() =>
+      Response.json({
+        error: {
+          code: "validation",
+          message: REFUSED,
+          fields: { [BOT_CHECK_FIELD]: { code: BOT_CHECK_FIELD_CODE } },
+        },
+      }, { status: 400 })
+    )
+
+    const response = await app(formPost({ ...subscription, [BOT_CHECK_FIELD]: "token-1" }))
+
+    expect(response.status).toBe(400)
+    const page = await response.text()
+    expect(page).toMatch(new RegExp(`<p role="alert"[^>]*>${REFUSED}</p>`))
+    expect(page).not.toContain(`id="subscribe-email-error"`)
+  })
+
+  it("shows another refusal under the address", async () => {
+    const { app } = subscribePage(() =>
+      Response.json({
+        error: {
+          code: "validation",
+          message: "Enter an email address.",
+          fields: { email: { code: "email" } },
+        },
+      }, { status: 400 })
+    )
+
+    const page = await (await app(formPost({ ...subscription, [BOT_CHECK_FIELD]: "t" }))).text()
+
+    expect(page).toContain(`id="subscribe-email-error"`)
+    // The widget's problem line stays empty.
+    expect(page).toMatch(/<p role="alert" class="[^"]*empty:mt-0"><\/p>/)
   })
 })

@@ -585,14 +585,14 @@ describe("a sign-up from an invitation link", () => {
   })
 
   it("sends the bot check's token with each request that mails a code, once", async () => {
-    const stop = await startPassedBotCheck("token-1")
+    const stop = startPassedBotCheck("token-1")
     try {
       const sent = recording()
       await signUp("ann@example.com", "long-enough", "")
       await signUp("ann@example.com", "long-enough", "")
-      await startPassedBotCheck("token-2")
+      startPassedBotCheck("token-2")
       await requestSignInCode("ann@example.com", null, "")
-      await startPassedBotCheck("token-3")
+      startPassedBotCheck("token-3")
       await requestPasswordReset("ann@example.com", "")
 
       expect(sent.map(({ path, body }) => [path, body?.[BOT_CHECK_FIELD]])).toEqual([

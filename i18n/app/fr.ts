@@ -2303,11 +2303,6 @@ export default {
   "AuthScreen.passkey": "Se connecter avec une clé d’accès",
   "AuthScreen.continueWith": "Continuer avec {provider}",
   "Honeypot.label": "Laissez ce champ vide",
-  "BotCheck.label": "Vérification que vous êtes une personne",
-  "BotCheck.failed":
-    "La vérification que vous êtes une personne n'a pas fonctionné. Rechargez la page et réessayez.",
-  "BotCheck.expired":
-    "La vérification a expiré. Attendez qu'elle se termine à nouveau, puis envoyez le formulaire.",
   "ConfirmSignUpScreen.failed": "Impossible de créer votre compte",
   "ConfirmSignUpScreen.title": "Créer un nouveau compte ?",
   "ConfirmSignUpScreen.goneTitle": "Rien à confirmer",

@@ -378,3 +378,55 @@ describe("signed-out cards' layout", () => {
     }
   })
 })
+
+describe("the bot check's widget", () => {
+  const botCheck = { siteKey: "1x00000000000000000000AA", label: "Bot check" }
+  const WIDGET = `aria-label="Bot check"`
+  /** Where `marker` first appears in `html`, failing loudly when it does not. */
+  const at = (html: string, marker: string) => {
+    const index = html.indexOf(marker)
+    if (index < 0) throw new Error(`${marker} is not on the page`)
+    return index
+  }
+
+  it("sits in the sign-up form, before its submit button", () => {
+    const html = renderToString(
+      <AuthScreen {...authDefaults} screen="sign-up" botCheck={botCheck} />,
+    )
+    const slot = at(html, `data-e2e="auth-form-before-submit"`)
+    expect(at(html, WIDGET)).toBeGreaterThan(slot)
+    expect(at(html, `type="submit"`)).toBeGreaterThan(at(html, WIDGET))
+  })
+
+  it("sits on sign-in right before the button that mails a code, outside the password form", () => {
+    const html = renderToString(
+      <AuthScreen {...authDefaults} botCheck={botCheck} onEmailLink={() => {}} />,
+    )
+    expect(html).not.toContain(`data-e2e="auth-form-before-submit"`)
+    expect(at(html, `data-e2e="link-sign-in"`)).toBeGreaterThan(at(html, WIDGET))
+    expect(at(html, WIDGET)).toBeGreaterThan(at(html, `</form>`))
+  })
+
+  it("stays off sign-in without a mailed code and off the one-time code step", () => {
+    expect(renderToString(<AuthScreen {...authDefaults} botCheck={botCheck} />))
+      .not.toContain(WIDGET)
+    expect(
+      renderToString(
+        <AuthScreen {...authDefaults} screen="one-time-code" isMfaRequired botCheck={botCheck} />,
+      ),
+    ).not.toContain(WIDGET)
+  })
+
+  it("sits before the forgot-password form's submit button", () => {
+    const html = renderToString(
+      <ForgotPasswordScreen
+        email=""
+        onEmailChange={() => {}}
+        error={null}
+        pending={false}
+        botCheck={botCheck}
+      />,
+    )
+    expect(at(html, `type="submit"`)).toBeGreaterThan(at(html, WIDGET))
+  })
+})

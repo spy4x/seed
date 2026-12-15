@@ -26,7 +26,7 @@ import {
 import { type AuthRateLimits, createAuthRateLimits } from "../middlewares/auth-rate-limits.ts"
 import type { Lockout } from "@spy4x/server/lockout"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
-import type { BotCheck } from "@server/auth/bot-check.ts"
+import type { TurnstileCheck } from "@spy4x/server/http/turnstile"
 import { createAuthRoute } from "../routes/auth.ts"
 import { BOT_CHECK_OFF } from "./bot-check.ts"
 import { createSignInDevice } from "../services/sign-in-device.ts"
@@ -240,7 +240,7 @@ export function buildApp(
     botCheck = BOT_CHECK_OFF,
   }: {
     /** The bot check of the mailing routes; off unless a test turns it on. */
-    botCheck?: BotCheck
+    botCheck?: TurnstileCheck
     /** The public demo's setting, as `index.ts` passes it; left out means the demo is off. */
     demo?: { adminHost: string | null } | null
     rateLimits?: AuthRateLimits

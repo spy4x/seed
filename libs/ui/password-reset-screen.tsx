@@ -8,10 +8,10 @@ import { useFocusOnError } from "@spy4x/preact-ui/use-focus-on-error"
 import { Link } from "@spy4x/preact-ui/link"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
-import { BOT_CHECK_ACTIONS, PASSWORD_RESET_CODE_MINUTES } from "@domain/identity"
+import { Turnstile, type TurnstileProps } from "@spy4x/preact-ui/turnstile"
+import { PASSWORD_RESET_CODE_MINUTES } from "@domain/identity"
 import { AuthCard } from "./auth-screen.tsx"
 import { HoneypotField, honeypotOf } from "./honeypot.tsx"
-import { BotCheck } from "./bot-check.tsx"
 import { useAppText } from "./i18n.ts"
 import { type Navigate, SCREEN_PATHS, ScreenForm } from "./progressive.tsx"
 
@@ -53,6 +53,8 @@ export interface ForgotPasswordScreenProps {
   /** Called with the honeypot field's value, which the request carries (`./honeypot.tsx`). */
   onSubmit?: (honeypot: string) => void
   navigate?: Navigate
+  /** The bot check (docs/bot-check.md) before the submit button; left out, no widget. */
+  botCheck?: TurnstileProps | null
 }
 
 /**
@@ -61,7 +63,7 @@ export interface ForgotPasswordScreenProps {
  * address, so the code step that follows never says which.
  */
 export function ForgotPasswordScreen(
-  { email, onEmailChange, error, pending, onSubmit, navigate }: ForgotPasswordScreenProps,
+  { email, onEmailChange, error, pending, onSubmit, navigate, botCheck }: ForgotPasswordScreenProps,
 ): JSX.Element {
   const field = useFocusOnError(error)
   const t = useAppText()
@@ -99,7 +101,7 @@ export function ForgotPasswordScreen(
               required
             />
           </Field>
-          <BotCheck action={BOT_CHECK_ACTIONS.passwordReset} />
+          {botCheck && <Turnstile {...botCheck} />}
           <Button
             type="submit"
             data-e2e="forgot-password-submit"

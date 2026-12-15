@@ -1,4 +1,4 @@
-import type { JSX, Ref } from "preact"
+import type { ComponentChildren, JSX, Ref } from "preact"
 import { Button } from "@spy4x/preact-ui/button"
 import { Field } from "@spy4x/preact-ui/field"
 import { Input } from "@spy4x/preact-ui/input"
@@ -10,8 +10,6 @@ import { honeypotField } from "@spy4x/preact-ui/honeypot"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { AuthCard } from "./auth-screen.tsx"
 import { honeypotOf } from "./honeypot.tsx"
-import { BotCheck } from "./bot-check.tsx"
-import { BOT_CHECK_ACTIONS } from "@domain/identity"
 import { FORM_ACTIONS, type Navigate, SCREEN_PATHS, ScreenForm } from "./progressive.tsx"
 import { useSiteText } from "./site-text.ts"
 
@@ -110,6 +108,11 @@ export interface SubscribeFormProps {
   localize?: LocalizePath
   /** The page's language, posted as a hidden field: the mails are written in it. */
   language?: string
+  /**
+   * The bot check (docs/bot-check.md), drawn before the submit button: the app's `Turnstile`, or
+   * the website's `turnstileField`. Left out, no widget.
+   */
+  botCheck?: ComponentChildren
 }
 
 /**
@@ -118,11 +121,20 @@ export interface SubscribeFormProps {
  * answer is the same for an address already on the list, so the form never says which.
  */
 export function SubscribeForm(
-  { email, onEmailChange, list, sent, error, pending, onSubmit, localize = samePath, language }:
-    SubscribeFormProps,
+  {
+    email,
+    onEmailChange,
+    list,
+    sent,
+    error,
+    pending,
+    onSubmit,
+    localize = samePath,
+    language,
+    botCheck,
+  }: SubscribeFormProps,
 ): JSX.Element {
-  const text = useSiteText()
-  const { t } = text
+  const { t } = useSiteText()
   const field = useFocusOnError<HTMLInputElement>(error)
   const status = useFocusOnChange<HTMLParagraphElement>(sent ? "sent" : "form")
   if (sent) {
@@ -163,7 +175,7 @@ export function SubscribeForm(
               required
             />
           </Field>
-          <BotCheck action={BOT_CHECK_ACTIONS.subscribe} text={text} />
+          {botCheck}
           <Button
             type="submit"
             data-e2e="subscribe-submit"
