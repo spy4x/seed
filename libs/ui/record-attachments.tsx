@@ -15,8 +15,14 @@ import { useAppText } from "./i18n.ts"
 import { type KeyedMessage, type Message, messageText } from "./message.ts"
 import { userValue } from "./notes-screen.tsx"
 
+/** The note's hook, from which every id and `data-e2e` hook of its section is made. */
+const NOTE_HOOK = "note-attachment"
+
+/** The id of a kind's "Attach files" button: `note-attachments-attach` for a note. */
+export const attachButtonId = (hook = NOTE_HOOK) => `${hook}s-attach`
+
 /** The id of the "Attach files" button, which the palette's "Attach files to this note" presses. */
-export const ATTACH_BUTTON_ID = "note-attachments-attach"
+export const ATTACH_BUTTON_ID = attachButtonId()
 
 /** The file types the chooser offers; the browser and the API refuse any other. */
 const ACCEPT = ATTACHMENT_TYPES.join(",")
@@ -25,13 +31,42 @@ const ACCEPT = ATTACHMENT_TYPES.join(",")
 const INLINE_ERROR = "mx-0 max-w-none whitespace-pre-line text-start text-sm"
 
 /** Each plan's file rules, for the count before the group's room is read. */
-const DEFAULT_PER_NOTE = 10
+const DEFAULT_PER_RECORD = 10
 
-export interface NoteAttachmentsProps {
+/**
+ * The sentences that name the record or its files, so a product can say "receipt" instead of
+ * "file". Each left out is the note's, from the `app` catalog.
+ */
+export interface RecordAttachmentsLabels {
+  /** The heading: "Attachments". */
+  title?: string
+  /** The chooser's button: "Attach files". */
+  attach?: string
+  /** The empty drop zone: "Drop images or PDFs here, or choose files." */
+  empty?: string
+  /** A waiting file on a record not created yet: "Uploads when you create the note". */
+  waitingCreate?: string
+  /** The removal's question: "Remove this file?" */
+  removeTitle?: string
+  /** The removal's sentence: `"scan.pdf" will be removed from this note for everyone in Family.` */
+  removeMessage?: (name: string, group: string) => string
+  /** The removal's confirm button: "Remove file". */
+  removeConfirm?: string
+}
+
+export interface RecordAttachmentsProps {
   groupId: string
   /** The group's name, which the quota line and the confirmation name. */
   groupName: string
-  /** The note's files, in the order shown: `AttachmentList`'s rows. */
+  /**
+   * The kind's hook, singular: the section is `data-e2e="<hook>s"`, its parts `<hook>s-heading`,
+   * `<hook>s-count` and so on, and the removal dialog `<hook>-remove-dialog`. `note-attachment`
+   * when left out.
+   */
+  hook?: string
+  /** The kind's own wording; the note's for each one left out. */
+  labels?: RecordAttachmentsLabels
+  /** The record's files, in the order shown: `AttachmentList`'s rows. */
   items: readonly AttachmentItem[]
   /** The group's room and its plan's rules; `null` until read. */
   usage: AttachmentUsage | null
@@ -43,7 +78,7 @@ export interface NoteAttachmentsProps {
   announcement: Message
   /** A viewer's page: the list only, with no "Attach files" and no "Remove". */
   readOnly?: boolean
-  /** The note is not created yet: a waiting file reads "Uploads when you create the note". */
+  /** The record is not created yet: a waiting file reads "Uploads when you create the note". */
   creating?: boolean
   /** Files chosen or dropped, refused ones included: the caller checks and words each. */
   onAdd?: (files: File[]) => void
@@ -109,15 +144,16 @@ export function quotaLine(
 }
 
 /**
- * The note's attachments, under its text: a heading row with the count ("3 of 10") and "Attach
- * files", the files as `AttachmentList` rows, what was refused, and the group's room. Dropping
- * files anywhere on the section attaches them too. A ready file's removal asks first; a waiting or
- * failed one goes at once, as nothing of it is stored. A viewer sees the list only, and nothing
- * when the note has no files.
+ * A record's attachments, such as a note's under its text: a heading row with the count ("3 of
+ * 10") and "Attach files", the files as `AttachmentList` rows, what was refused, and the group's
+ * room. Dropping files anywhere on the section attaches them too. A ready file's removal asks
+ * first; a waiting or failed one goes at once, as nothing of it is stored. A viewer sees the list
+ * only, and nothing when the record has no files. Without `hook` and `labels` it is the note's.
  */
-export function NoteAttachments(props: NoteAttachmentsProps): JSX.Element | null {
-  const { items, usage, readOnly } = props
+export function RecordAttachments(props: RecordAttachmentsProps): JSX.Element | null {
+  const { items, usage, readOnly, hook = NOTE_HOOK, labels = {} } = props
   const t = useAppText()
+  const attachId = attachButtonId(hook)
   const [asking, setAsking] = useState<AttachmentItem | null>(null)
   const [removingId, setRemovingId] = useState<string | null>(null)
   const [problem, setProblem] = useState<Message | null>(null)
@@ -143,14 +179,14 @@ export function NoteAttachments(props: NoteAttachmentsProps): JSX.Element | null
   // focus to "Attach files". Inside the list, the list itself moves focus to the next row first.
   useFocusFallback(
     section,
-    () => section.current?.querySelector<HTMLElement>(`#${ATTACH_BUTTON_ID}`),
+    () => section.current?.querySelector<HTMLElement>(`#${attachId}`),
   )
 
   if (readOnly && items.length === 0) return null
-  const perNote = usage?.maxPerRecord ?? DEFAULT_PER_NOTE
+  const perRecord = usage?.maxPerRecord ?? DEFAULT_PER_RECORD
   const placed = items.filter((item) => item.status !== "failed").length
   const quota = usage && !readOnly ? quotaLine(props.groupName, usage, t.language) : null
-  const attachButton = () => section.current?.querySelector<HTMLElement>(`#${ATTACH_BUTTON_ID}`)
+  const attachButton = () => section.current?.querySelector<HTMLElement>(`#${attachId}`)
 
   const download = async (item: AttachmentItem) => {
     const sentence = await props.onDownload?.(item.id)
@@ -183,25 +219,25 @@ export function NoteAttachments(props: NoteAttachmentsProps): JSX.Element | null
   return (
     <section
       ref={section}
-      aria-labelledby="note-attachments-heading"
-      data-e2e="note-attachments"
+      aria-labelledby={`${hook}s-heading`}
+      data-e2e={`${hook}s`}
       class={`flex flex-col gap-3 rounded-lg ${dragging ? "ring-2 ring-focus ring-offset-4" : ""}`}
       {...dropHandlers}
     >
       <div class="flex min-h-11 items-center justify-between gap-3">
-        <h2 id="note-attachments-heading" class="text-sm font-medium">
-          {t.t(`NoteAttachments.title`)}{" "}
-          <span class="font-normal text-muted" data-e2e="note-attachments-count">
-            {t.t(`NoteAttachments.count`, { count: placed, max: perNote })}
+        <h2 id={`${hook}s-heading`} class="text-sm font-medium">
+          {labels.title ?? t.t(`NoteAttachments.title`)}{" "}
+          <span class="font-normal text-muted" data-e2e={`${hook}s-count`}>
+            {t.t(`NoteAttachments.count`, { count: placed, max: perRecord })}
           </span>
         </h2>
         {!readOnly && (
           <FileInput
-            id={ATTACH_BUTTON_ID}
+            id={attachId}
             appearance="button"
             multiple
             accept={ACCEPT}
-            label={t.t(`NoteAttachments.attach`)}
+            label={labels.attach ?? t.t(`NoteAttachments.attach`)}
             onFiles={take}
             onReject={(refused) => take(refused.map((rejection) => rejection.file))}
           />
@@ -213,9 +249,9 @@ export function NoteAttachments(props: NoteAttachmentsProps): JSX.Element | null
             class={`rounded-lg border-2 border-dashed px-6 py-8 text-center ${
               dragging ? "border-info bg-info-soft" : "border-control"
             }`}
-            data-e2e="note-attachments-empty"
+            data-e2e={`${hook}s-empty`}
           >
-            <p class="text-sm">{t.t(`NoteAttachments.empty`)}</p>
+            <p class="text-sm">{labels.empty ?? t.t(`NoteAttachments.empty`)}</p>
             <p class="mt-1 text-sm text-muted">
               {t.t(`NoteAttachments.types`, {
                 size: formatBytes(usage?.maxFileBytes ?? 2 * 1024 ** 2, t.language),
@@ -225,7 +261,7 @@ export function NoteAttachments(props: NoteAttachmentsProps): JSX.Element | null
         )
         : (
           <AttachmentList
-            id="note-attachments"
+            id={`${hook}s`}
             items={items}
             onDownload={props.onDownload && ((item) => void download(item))}
             onRemove={readOnly ? undefined : (item) => {
@@ -236,13 +272,15 @@ export function NoteAttachments(props: NoteAttachmentsProps): JSX.Element | null
             onRetry={readOnly ? undefined : (item) => props.onRetry?.(item.id)}
             removingId={removingId}
             focusAfterLast={attachButton}
-            labels={props.creating ? { waiting: t.t(`NoteAttachments.waitingCreate`) } : undefined}
+            labels={props.creating
+              ? { waiting: labels.waitingCreate ?? t.t(`NoteAttachments.waitingCreate`) }
+              : undefined}
           />
         )}
       <ErrorState
         message={props.refusals.map((refusal) => messageText(t, refusal)).join("\n")}
         class={INLINE_ERROR}
-        dataE2E="note-attachments-refusals"
+        dataE2E={`${hook}s-refusals`}
       />
       <ErrorState message={messageText(t, problem)} class={INLINE_ERROR} focusOnAppear />
       {props.plan && (
@@ -256,7 +294,7 @@ export function NoteAttachments(props: NoteAttachmentsProps): JSX.Element | null
       {quota && (
         <p
           class={`text-sm ${quota.warn ? "text-warning" : "text-muted"}`}
-          data-e2e="note-attachments-quota"
+          data-e2e={`${hook}s-quota`}
         >
           {quota.warn && <strong class="font-medium">{t.t(`NoteAttachments.almostFull`)}</strong>}
           {quota.warn && " "}
@@ -266,20 +304,18 @@ export function NoteAttachments(props: NoteAttachmentsProps): JSX.Element | null
           />
         </p>
       )}
-      <p role="status" class="sr-only" data-e2e="note-attachments-status">
+      <p role="status" class="sr-only" data-e2e={`${hook}s-status`}>
         {messageText(t, props.announcement)}
       </p>
       {asking && (
         <ConfirmDialog
-          title={t.t(`NoteAttachments.removeTitle`)}
-          message={t.t(`NoteAttachments.removeMessage`, {
-            name: asking.name,
-            group: props.groupName,
-          })}
-          confirmLabel={t.t(`NoteAttachments.removeConfirm`)}
+          title={labels.removeTitle ?? t.t(`NoteAttachments.removeTitle`)}
+          message={labels.removeMessage?.(asking.name, props.groupName) ??
+            t.t(`NoteAttachments.removeMessage`, { name: asking.name, group: props.groupName })}
+          confirmLabel={labels.removeConfirm ?? t.t(`NoteAttachments.removeConfirm`)}
           cancelLabel={t.t(`NoteAttachments.cancel`)}
           tone="danger"
-          dataE2E="note-attachment-remove-dialog"
+          dataE2E={`${hook}-remove-dialog`}
           onConfirm={() => void remove(asking)}
           onCancel={() => setAsking(null)}
         />
