@@ -41,6 +41,12 @@ dark, at 390, 360 and 1440 px, on the same stack of its own, and prints the fold
 | An SPA page, as a new user | `deno task screens /notes`                    |
 | A page nobody signed in to | `deno task screens /sign-in --as guest`       |
 | An admin page, as operator | `deno task screens /users --admin`            |
+| A website page             | `deno task screens /features --site`          |
+
+With `--site` the stack also builds and serves the public website, and nobody is signed in. The
+website's Arabic page is the same path under `/ar` (`/features` → `/ar/features`), so a page
+whose Arabic address differs, such as a translated blog post, gets Arabic shots of what that
+`/ar` path answers instead.
 
 ## The two passes
 
