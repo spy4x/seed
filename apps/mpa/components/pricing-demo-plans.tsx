@@ -73,7 +73,8 @@ export function demoSavings(t: Translator<string>, catalog: readonly Plan[] = PL
   return catalog.flatMap((plan) => {
     const saving = yearlySavingOf(plan)
     if (plan.yearlyAmount === null || saving === 0) return []
-    const money = (amount: number) => formatMoney(amount, plan.currency, t.language)
+    const money = (amount: number) =>
+      formatMoney(amount, plan.currency, t.language, { trailingZeroDisplay: `stripIfInteger` })
     return [t.t(`Pricing.saving`, {
       plan: plan.name,
       monthly: money(plan.amount),
