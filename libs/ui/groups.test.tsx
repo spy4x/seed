@@ -692,7 +692,7 @@ describe("GroupEditorScreen header", () => {
       // The name keeps its own direction in a right-to-left sentence, and the button's name stays
       // plain: a `<bdi>`, not invisible marks.
       const deleteButton = find("[data-e2e=group-move-all-delete]")
-      expect(deleteButton.innerHTML).toContain(`<bdi>Team</bdi>`)
+      expect(deleteButton.innerHTML).toContain(`<bdi translate="no">Team</bdi>`)
       expect(deleteButton.textContent).toBe(`Delete "Team"…`)
 
       await click("[data-e2e=group-move-all-delete]")
@@ -2009,7 +2009,7 @@ describe("GroupEditorScreen form", () => {
     expect(fieldset.querySelectorAll("input[type=radio][name=color]")).toHaveLength(18)
     const names = texts("[data-e2e=group-color] label")
     expect(names[0]).toBe("No colour")
-    expect(names.slice(1, 3)).toEqual(["Gray", "Red"])
+    expect(names.slice(1, 3)).toEqual(["Grey", "Red"])
     expect(names.at(-1)).toBe("Pick a custom colour")
   })
 
@@ -2338,7 +2338,7 @@ describe("group editor, as the server draws it", () => {
     // No colour, the 16 presets and Custom.
     expect(radios.length).toBe(18)
     for (const radio of radios) expect(radio).toContain(`name="color"`)
-    for (const name of ["No colour", "Gray", "Yellow", "Pink", "Pick a custom colour"]) {
+    for (const name of ["No colour", "Grey", "Yellow", "Pink", "Pick a custom colour"]) {
       expect(form).toMatch(new RegExp(`>${name}</`))
     }
   })

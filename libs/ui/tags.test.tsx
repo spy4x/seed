@@ -521,7 +521,7 @@ describe("TagEditorScreen", () => {
     const labels = [...document.querySelectorAll("[data-e2e=tag-color] label")]
       .map((label) => label.textContent?.trim())
     expect(labels).toHaveLength(17)
-    expect(labels.slice(0, 3)).toEqual(["Gray", "Red", "Orange"])
+    expect(labels.slice(0, 3)).toEqual(["Grey", "Red", "Orange"])
     expect(labels.at(-1)).toBe("Pick a custom colour")
     expect(find("[data-e2e=tag-color] legend").textContent).toBe("Colour")
   })
