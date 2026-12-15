@@ -179,16 +179,17 @@ describe("the admin imports list", () => {
       .toBe("Read in 2s · saved in 5.5s")
   })
 
-  it("says why an import failed, and shows no count it never had", async () => {
+  it("says why an import failed, and shows no count or answer it never had", async () => {
     await mount(page().node)
     const row = find(`[data-e2e="admin-import-${failed.id}"]`).closest("tr")!
     expect(row.querySelector(`[data-e2e="admin-import-failure"]`)?.textContent)
       .toBe("The file is not text.")
     expect(row.querySelector(`[data-e2e="admin-import-counts"]`)?.textContent).toBe("—")
     expect(row.querySelector(`[data-e2e="admin-import-timing"]`)?.textContent).toBe("Read in 1s")
+    expect(row.querySelector(`[data-e2e="admin-import-input"]`)).toBeNull()
   })
 
-  it("marks an import waiting for an answer and names only its reason code", async () => {
+  it("marks an import waiting for an answer and names only its reason code, isolated for right-to-left text", async () => {
     const waiting: AdminImportRow = {
       ...failed,
       status: ImportStatus.NEEDS_INPUT,
@@ -203,6 +204,8 @@ describe("the admin imports list", () => {
     expect(row.querySelector(`[data-e2e="admin-import-status"]`)?.textContent).toBe("Needs input")
     expect(row.querySelector(`[data-e2e="admin-import-input"]`)?.textContent)
       .toBe("Waiting for: pick-account")
+    expect(row.querySelector(`[data-e2e="admin-import-input"] bdi`)?.textContent)
+      .toBe("pick-account")
     expect(find(`[data-e2e="admin-imports-chip-needs-input"]`)).toBeTruthy()
   })
 

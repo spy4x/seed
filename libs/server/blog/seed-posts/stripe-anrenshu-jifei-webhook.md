@@ -13,6 +13,7 @@ tldr:
 topic: 深入解析
 intro: "按人数计费看起来只是一个数字：成员数乘以单价。难的是在有人加入、Stripe 宕机、Webhook 重复或乱序到达时，让这个数字一直正确。下面用真实代码讲 Seed 是怎么做的。"
 coverAlt: "一排紫色剧院座椅，每张椅子上放着一盆植物，一株新苗正被细绳吊着放进另一张座椅。"
+relatedFeature: billing
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
 publishAt: 2026-11-05T09:00:00Z

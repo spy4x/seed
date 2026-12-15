@@ -34,11 +34,17 @@ async function mapLinks(): Promise<Set<string>> {
 Deno.test(`docs map: links every Markdown file under docs/`, async () => {
   const links = await mapLinks()
   const missing = (await docFiles()).filter((file) => !links.has(file))
-  expect(missing).toEqual([])
+  expect(
+    missing,
+    `Every Markdown file under docs/ needs a link in the docs map, docs/README.md (docs/writing-docs.md); add one for each file below.`,
+  ).toEqual([])
 })
 
 Deno.test(`docs map: every Markdown file it links to exists`, async () => {
   const files = new Set(await docFiles())
   const dead = [...await mapLinks()].filter((link) => !files.has(link))
-  expect(dead).toEqual([])
+  expect(
+    dead,
+    `Every Markdown file the docs map, docs/README.md, links to must exist (tests/docs-map.test.ts); fix or remove each link below.`,
+  ).toEqual([])
 })

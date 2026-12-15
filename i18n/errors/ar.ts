@@ -208,6 +208,7 @@ export default {
   "Reason.REQUEST_ORIGIN_INVALID":
     "لم نتمكن من التحقق من مصدر هذا الطلب. أعد تحميل الصفحة وحاول مرة أخرى.",
   "Reason.ROLE_INSUFFICIENT": "دورك في هذه المجموعة لا يسمح بذلك.",
+  "Reason.ROLE_TOO_HIGH": "لا يمكن أن يكون دور الرمز المميز أعلى من دورك.",
   "Reason.SAME_GROUP": "هذا موجود في تلك المجموعة بالفعل.",
   "Reason.SEARCH_RATE_LIMITED": "عمليات بحث كثيرة. انتظر دقيقة وحاول مرة أخرى.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED": "أكّد أن كل عضو جديد يزيد فاتورة المجموعة.",

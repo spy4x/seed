@@ -11,6 +11,7 @@ import {
   NoteError,
   type NoteListPage,
   type NoteListResult,
+  type NoteMoveAttachmentCaps,
   type NoteMoveInput,
   type NoteRepository,
   type NoteRestoreInput,
@@ -27,8 +28,12 @@ import {
 } from "@server/groups/group-change-log.ts"
 import { recordTombstones } from "@server/groups/group-changes.ts"
 import { writeAuditEvent } from "@server/groups/audit.ts"
+import type { AttachmentKind } from "@server/attachments/kind.ts"
+import { groupAttachmentUsage } from "@server/attachments/postgres-attachment-repository.ts"
+import { attachmentKinds } from "@server/attachments/registry.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { searchNotesForMember } from "./note-search.ts"
+import { NOTES_ON } from "./setup.ts"
 
 /** The longest note title an audit event keeps, so the log never holds more than a line of text. */
 const AUDIT_TITLE_MAX = 100
@@ -174,6 +179,10 @@ async function recordNoteChange(
  * Checks, in the write's own transaction, that the actor may still change the group's notes: the
  * handler's check ran before it, and the owner may have removed or demoted the actor since. A group
  * deleted since is answered as a missing group.
+ *
+ * Lock order: `users` -> `groups` -> `group_members` (via `lockActorRole`), matching account
+ * deletion (`lockAccountForDeletion`, `hardDeleteAccount`) so note writes referencing `users(id)`
+ * never deadlock with it.
  */
 async function assertWriterNow(
   transaction: postgres.TransactionSql,
@@ -203,6 +212,10 @@ export interface MoveNoteRowsInput {
   changeSequence: string
   /** The target's cap on notes, `null` for none. */
   allowance: number | null
+  /** The target's caps on attachments, omitted for none. */
+  attachmentCaps?: NoteMoveAttachmentCaps
+  /** Attachment kinds counted against `attachmentCaps`; defaults to the registered kinds. */
+  attachmentKinds?: readonly AttachmentKind[]
   /** The actor's role in the target, which a plan refusal needs. */
   targetRole: GroupRole
   /** The request the move came from, kept on the audit event of each tag the move creates. */
@@ -212,11 +225,12 @@ export interface MoveNoteRowsInput {
 /**
  * The part of a move that moving chosen notes and moving a whole group share, in the caller's
  * transaction (which has locked both groups and checked the roles): the notes change group, their
- * version grows by one so an edit made on the old version conflicts, and the target's cap is
- * counted after the update. The notes' tags follow by name (`mapTagsOnMove`). Throws
- * `NOTE_NOT_FOUND` when a named note is not live in the source, a `PlanError` when the target
- * would pass its cap on notes, and `TagError("TAG_LIMIT_REACHED")` when the notes' tags would pass
- * its cap on tags; the caller's transaction takes the move back. Returns how many notes moved.
+ * version grows by one so an edit made on the old version conflicts, and the target's caps
+ * (`maxNotes`, `maxAttachments`, `storageBytes`) are counted after the update. The notes' tags
+ * follow by name (`mapTagsOnMove`). Throws `NOTE_NOT_FOUND` when a named note is not live in the
+ * source, a `PlanError` when the target would pass a cap, and `TagError("TAG_LIMIT_REACHED")` when
+ * the notes' tags would pass its cap on tags; the caller's transaction takes the move back.
+ * Returns how many notes moved.
  */
 export async function moveNoteRows(
   transaction: postgres.TransactionSql,
@@ -240,10 +254,24 @@ export async function moveNoteRows(
   if (input.noteIds !== null && moved.length !== input.noteIds.length) {
     throw new NoteError("NOTE_NOT_FOUND", "Note not found")
   }
-  await mapTagsOnMove(transaction, input, moved.map((row) => row.id))
+  const movedIds = moved.map((row) => row.id)
+  await mapTagsOnMove(transaction, input, movedIds)
   if (moved.length > 0 && input.allowance !== null) {
     const used = await new PostgresNoteRepository(transaction).count(input.toGroupId) - 1
     assertRoomFor("maxNotes", input.allowance, used, input.targetRole)
+  }
+  const caps = input.attachmentCaps
+  if (moved.length > 0 && caps && (caps.maxFiles !== null || caps.maxBytes !== null)) {
+    const [{ count: movedFiles }] = await transaction<{ count: number }[]>`
+      SELECT count(*)::int AS count FROM note_attachments
+      WHERE note_id IN ${transaction(movedIds)}
+    `
+    if (movedFiles > 0) {
+      const kinds = input.attachmentKinds ?? attachmentKinds(NOTES_ON)
+      const usage = await groupAttachmentUsage(transaction, kinds, input.toGroupId)
+      assertRoomFor("maxAttachments", caps.maxFiles, usage.files - 1, input.targetRole)
+      assertRoomFor("storageBytes", caps.maxBytes, usage.bytes - 1, input.targetRole)
+    }
   }
   return moved.length
 }
@@ -344,7 +372,10 @@ async function auditNoteRows(
  * group's sequence moves and an outbox row is written, or neither happens.
  */
 export class PostgresNoteRepository implements NoteRepository {
-  constructor(private readonly sql: postgres.Sql) {}
+  constructor(
+    private readonly sql: postgres.Sql,
+    private readonly kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
+  ) {}
 
   async list(groupId: string, page: NoteListPage, deleted = false): Promise<NoteListResult> {
     const limit = Math.max(1, Math.min(100, page.limit))
@@ -425,8 +456,13 @@ export class PostgresNoteRepository implements NoteRepository {
     return row?.groupId ?? null
   }
 
-  searchForMember(userId: number, text: string, limit: number): Promise<NoteSearchHit[]> {
-    return searchNotesForMember(this.sql, userId, text, limit)
+  searchForMember(
+    userId: number,
+    text: string,
+    limit: number,
+    groupId?: string,
+  ): Promise<NoteSearchHit[]> {
+    return searchNotesForMember(this.sql, userId, text, limit, groupId)
   }
 
   /**
@@ -626,7 +662,12 @@ export class PostgresNoteRepository implements NoteRepository {
    * recorded first, so the moved rows carry the target's new sequence; the cap is counted after
    * the update, in the same transaction, like a create's.
    */
-  async move(input: NoteMoveInput, actorId: number, allowance: number | null): Promise<Note[]> {
+  async move(
+    input: NoteMoveInput,
+    actorId: number,
+    allowance: number | null,
+    attachmentCaps?: NoteMoveAttachmentCaps,
+  ): Promise<Note[]> {
     return await this.sql.begin(async (transaction: postgres.TransactionSql) => {
       const roles = new Map<string, GroupRole>()
       for (const groupId of [input.fromGroupId, input.toGroupId].sort()) {
@@ -651,6 +692,8 @@ export class PostgresNoteRepository implements NoteRepository {
         actorId,
         changeSequence: sequence,
         allowance,
+        attachmentCaps,
+        attachmentKinds: this.kinds,
         targetRole: roles.get(input.toGroupId)!,
         requestId: input.requestId,
       })

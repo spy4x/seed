@@ -183,6 +183,7 @@ export default {
   "Reason.REQUEST_ORIGIN_INVALID":
     "We couldn't verify where this request came from. Reload the page and try again.",
   "Reason.ROLE_INSUFFICIENT": "Your role in this group doesn't allow this.",
+  "Reason.ROLE_TOO_HIGH": "A token's role can't be higher than your own.",
   "Reason.SAME_GROUP": "This is already in that group.",
   "Reason.SEARCH_RATE_LIMITED": "Too many searches. Wait a minute and try again.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED": "Confirm that each new member adds to the group's bill.",

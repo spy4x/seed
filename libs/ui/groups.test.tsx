@@ -34,6 +34,7 @@ import {
 } from "./group-members.tsx"
 import { groupLabel, GroupMark } from "./group-appearance.tsx"
 import { GroupPicker } from "./group-picker.tsx"
+import { FORM_WIDTH } from "./tag-editor-screen.tsx"
 import {
   EMPTY_GROUP_DRAFT,
   type GroupDialog,
@@ -718,6 +719,26 @@ describe("GroupEditorScreen header", () => {
       )
     })
 
+    it("says the other group without quotes when the target group's name is unknown", async () => {
+      const screen = (props: Partial<GroupEditorScreenProps>) => (
+        <GroupEditorScreen {...mover} onMoveAll={() => {}} {...props} />
+      )
+      await mount(screen({}))
+      await click("[data-e2e=group-move-all-open]")
+      await rerender(screen({ moveAllResult: { count: 3, toName: null } }))
+      const done = find("[data-e2e=group-move-all-done]")
+      expect(done.textContent).toContain(`Moved 3 notes from "Team" to the other group.`)
+      expect(done.textContent).not.toContain(`"the other group"`)
+      expect([...done.querySelectorAll("bdi")].map((node) => node.textContent)).toEqual([`Team`])
+
+      await rerender(screen({ moveAllResult: { count: 3, tags: 2, toName: null } }))
+      expect(done.textContent).toContain(
+        `Moved 3 notes and 2 tags from "Team" to the other group.`,
+      )
+      expect(done.textContent).not.toContain(`"the other group"`)
+      expect([...done.querySelectorAll("bdi")].map((node) => node.textContent)).toEqual([`Team`])
+    })
+
     it("offers no delete after the move when the group cannot be deleted, and keeping the group closes", async () => {
       const closed = spy<[]>()
       const result = { count: 1, toName: "Archive" }
@@ -1031,6 +1052,22 @@ describe("GroupEditorScreen tabs", () => {
     for (const role of [GroupRole.OWNER, GroupRole.VIEWER]) {
       await mount(<GroupEditorScreen {...defaults} group={{ ...team, role }} settings={settings} />)
       expect(has("[role=tabpanel] [data-e2e=product-settings]")).toBe(true)
+      // Seed sizes the slot to the form and keeps one section gap above it, so a product adds
+      // no classes of its own.
+      const slot = find("[data-e2e=group-product-settings]")
+      expect(slot.classList.contains(FORM_WIDTH)).toBe(true)
+      expect(slot.parentElement!.classList.contains("gap-8")).toBe(true)
+      expect(slot.parentElement!.classList.contains("flex-col")).toBe(true)
+      await rerender(<GroupEditorScreen {...defaults} group={{ ...team, role }} />)
+      expect(has("[data-e2e=group-product-settings]")).toBe(false)
+      if (role === GroupRole.OWNER) {
+        // Offline, the notice stays right above the form: the section gap is the slot's alone.
+        await rerender(
+          <GroupEditorScreen {...defaults} group={{ ...team, role }} settings={settings} offline />,
+        )
+        const notice = find("[data-e2e=group-offline]")
+        expect(notice.parentElement!.classList.contains("gap-8")).toBe(false)
+      }
       await rerender(
         <GroupEditorScreen
           {...defaults}
@@ -2468,6 +2505,15 @@ describe("the group screens in the en-XA pseudo-language", () => {
       />,
       [`GroupMoveAll.keep`],
     )
+    await expectTranslated(
+      <GroupMoveAllForm
+        groupName="Team"
+        targets={[{ id: `g-2`, name: `Family` }]}
+        result={{ count: 3, toName: null }}
+        onDelete={() => {}}
+      />,
+      [`GroupMoveAll.keep`],
+    )
   })
 
   it("the members, with an owner's menu, a cut-off list and the pending invitations", async () => {
@@ -2613,6 +2659,7 @@ describe("the group screens in the en-XA pseudo-language", () => {
         summary: {
           name: `Family`,
           parts: [{ kind: `notes`, count: 3, one: `note`, other: `notes` }],
+          skipped: [],
         },
       },
       {
