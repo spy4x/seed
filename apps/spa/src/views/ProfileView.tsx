@@ -426,6 +426,8 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
       pending={{ profile: busyProfile, password: busyPassword, totp: totpBusy, push: push.busy }}
       enrolment={enrolment}
       pushDevices={profileStore.pushDevices.value}
+      currentPushDevice={push.device}
+      pushSubscribed={push.subscribed}
       onSaveProfile={submitProfile}
       onCancelProfile={() => {
         setProfileError(null)
