@@ -1,9 +1,9 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import postgres from "postgres"
-import { createPushTokenStore } from "../../apps/api/services/push-token-store.ts"
-import { createWebPushService } from "../../apps/api/services/web-push-service.ts"
-import { browserKeys, fakePushService } from "../../apps/api/_testing/web-push.ts"
+import { createPushTokenStore } from "@server/push/push-token-store.ts"
+import { createWebPushService } from "@server/push/web-push-service.ts"
+import { browserKeys, fakePushService } from "@server/push/testing.ts"
 import { generateVapidKeyPair } from "@spy4x/integrations/push"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"

@@ -292,7 +292,7 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
           ],
           code: {
             label: t.t(`FeaturePush.code`),
-            href: source(`apps/api/services/web-push-service.ts`),
+            href: source(`libs/server/push/web-push-service.ts`),
           },
           shots: true,
           visual: (
