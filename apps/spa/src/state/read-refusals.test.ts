@@ -12,6 +12,8 @@ import { createInvitationsStore } from "./invitations.ts"
 import { createMembersStore, membersHttp } from "./members.ts"
 import { memoryReads } from "./memory-reads.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
+import { ENGLISH } from "@ui/i18n-testing.ts"
+import { messageText } from "@ui/message.ts"
 import { createNotificationsStore, notificationsHttp } from "./notifications.ts"
 import { sessionState } from "./session.ts"
 
@@ -284,7 +286,9 @@ describe("a saved copy and the answer of the server", () => {
     await store.load()
 
     expect(store.tokens.value).toBeNull()
-    expect(store.errors.value.list).toBe("Something went wrong on our side. Try again.")
+    expect(messageText(ENGLISH, store.errors.value.list)).toBe(
+      "Something went wrong on our side. Try again.",
+    )
   })
 })
 

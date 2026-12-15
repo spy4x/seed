@@ -1,6 +1,6 @@
 import { signal } from "@preact/signals"
 import type { ToastStore } from "@spy4x/preact-signals/toast"
-import { formatMoney } from "@spy4x/platform/universal/money"
+import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
   type AdminBillingActionResponse,

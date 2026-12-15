@@ -199,6 +199,7 @@ export default {
   "Reason.REQUEST_ORIGIN_INVALID":
     "Impossible de vérifier l’origine de cette requête. Rechargez la page et réessayez.",
   "Reason.ROLE_INSUFFICIENT": "Votre rôle dans ce groupe ne le permet pas.",
+  "Reason.ROLE_TOO_HIGH": "Le rôle d’un jeton ne peut pas dépasser le vôtre.",
   "Reason.SAME_GROUP": "C’est déjà dans ce groupe.",
   "Reason.SEARCH_RATE_LIMITED": "Trop de recherches. Patientez une minute et réessayez.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED":

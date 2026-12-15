@@ -49,6 +49,8 @@ export default {
   },
   "EmailCodeMail.ignore":
     "Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail. Rien ne changera.",
+  "EmailCodeMail.label":
+    "Ce code correspond à l’inscription marquée {label}. Utilisez-le uniquement si la page d’inscription affiche la même marque.",
   "InvitationMail.subject": "Vous êtes invité à rejoindre « {group} »",
   "InvitationMail.invited":
     "<strong>{who}</strong> vous invite à rejoindre « {group} » sur {host} en tant que {role}.",

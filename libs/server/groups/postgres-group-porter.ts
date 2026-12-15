@@ -33,14 +33,15 @@ import {
  * A group's export file and the import of one, over the registered aggregates
  * (`PORTABLE_AGGREGATES` in `apps/api/services/db-base.ts`). The handlers check who may do what
  * first; this checks the file, counts it against a new group's plan and writes the import in one
- * transaction. A part of a file whose kind is in `ignored` (an aggregate switched off, such as the
- * notes with `NOTES=false`) is neither checked, counted nor written.
+ * transaction. A part of a file whose aggregate is in `ignored` (one switched off, such as the
+ * notes with `NOTES=false`) is neither checked nor written; the check and the import list its
+ * count under `skipped`.
  */
 export class PostgresGroupPorter implements GroupFilePorter {
   constructor(
     private readonly sql: postgres.Sql,
     private readonly aggregates: readonly PortableAggregate[],
-    private readonly ignored: readonly string[] = [],
+    private readonly ignored: readonly PortableAggregate[] = [],
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -95,7 +96,11 @@ export class PostgresGroupPorter implements GroupFilePorter {
 
   check(file: unknown, allowances: MoveAllAllowances): GroupImportSummary {
     const parsed = this.parse(file, allowances)
-    return { name: parsed.settings.name, parts: groupFileParts(parsed, this.aggregates) }
+    return {
+      name: parsed.settings.name,
+      parts: groupFileParts(parsed, this.aggregates),
+      skipped: parsed.skipped,
+    }
   }
 
   async importGroup(
@@ -131,7 +136,7 @@ export class PostgresGroupPorter implements GroupFilePorter {
           count: parts.reduce((sum, part) => sum + part.count, 0),
         },
       })
-      return { group, parts }
+      return { group, parts, skipped: file.skipped }
     })
   }
 

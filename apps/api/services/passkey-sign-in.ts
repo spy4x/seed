@@ -262,6 +262,8 @@ export function createPasskeyOperations(
             counter: credential.counter,
             transports: credential.transports ?? [],
             backedUp: checked.backedUp,
+            // The backup-eligible flag; `credential.backupEligible` holds it too, typed optional.
+            backupEligible: checked.multiDevice,
             name,
           })
           // A guest's first passkey is the account's first way in: it is a guest no more.
@@ -332,7 +334,7 @@ export function createPasskeyOperations(
       if (!stored) return { kind: "unknown" }
       // Signed in already, the person is known: `userId` makes the library refuse a passkey of
       // anyone else. Signed out, the passkey says who signs in; the user handle, when the response
-      // carries one, must still be the stored owner's.
+      // carries one, must still be the stored owner's. A known backup-eligible flag must match.
       const checked = await verifyAuthentication(rp, {
         response,
         challenge,
@@ -341,6 +343,7 @@ export function createPasskeyOperations(
           publicKey: stored.publicKey,
           counter: stored.counter,
           userId: String(stored.userId),
+          ...(stored.backupEligible === null ? {} : { backupEligible: stored.backupEligible }),
         },
         ...(current ? { userId: String(current.user.id) } : {}),
         now,
