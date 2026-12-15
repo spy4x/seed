@@ -36,6 +36,7 @@ const ERROR_DEFINITIONS: Record<BillingFeatureErrorCode, ErrorDefinition> = {
   ALREADY_SUBSCRIBED: { status: 409, message: "The group already has a paid plan" },
   AUTH_REQUIRED: { status: 401, message: "Authentication required" },
   BILLING_DISABLED: { status: 404, message: "Billing is off" },
+  GIFTED_PLAN: { status: 409, message: "The group has its plan as a gift" },
   GROUP_NOT_FOUND: { status: 404, message: "Group not found" },
   IDEMPOTENCY_IN_PROGRESS: {
     status: 409,

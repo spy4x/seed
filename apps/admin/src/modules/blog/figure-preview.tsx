@@ -30,11 +30,9 @@ export interface CheckedPreview {
   problems: BlogProblem[]
 }
 
-/** What the editor needs of the figures: a check of a rendered body, and a tag for the hint. */
+/** What the editor needs of the figures: a check of a rendered body. */
 export interface FigurePreview {
   check: (body: BlogPreviewBody) => CheckedPreview
-  /** A tag that exists, such as `<CostCalculator />`, or `null` when the site has no figure. */
-  example: string | null
 }
 
 /**
@@ -79,9 +77,7 @@ export function checkPreview(
 /** Loads the website's figures and returns the editor's check against them. */
 export async function loadFigurePreview(): Promise<FigurePreview> {
   const figures = await postFigures()
-  const first = [...figures.keys()].sort()[0]
   return {
     check: (body) => checkPreview(body, figures),
-    example: first ? `<${first} />` : null,
   }
 }

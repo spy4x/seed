@@ -103,8 +103,10 @@ shared ones. Delete those of pages the product deleted, and point the rest at th
 - `/admin`, if the product drops the admin panel's page;
 - `/features/sign-in`, `/features/realtime` and `/features/shortcuts`: the product's own feature
   slugs from `features-data.tsx`;
-- `/docs/api`, `/docs/get-started` and `/docs/capacity`: guides listed in the product's
-  `docs-list.ts`. With `NOTES=false`, `/docs/api` answers 404, so delete it.
+- `/docs/get-started` and `/docs/capacity`: Seed's own guides. Replace them with guides from the
+  product's `docs-list.ts`;
+- `/docs/api`: the token API's reference page, not a guide. With `NOTES=false` it answers 404, so
+  delete it.
 
 A pull request measures only `QUICK_PATHS` in `lighthouse/quick.ts` (the home page, `/pricing`,
 the fixture blog post and `/docs`); each must stay in `lighthouserc.json`, or the check fails.
@@ -132,7 +134,8 @@ taking their fixes.
 4. Replace the `!docs/…` lines in `/.dockerignore` and the `docs/…` lines in
    `/infra/deploy/include.txt` with the product's files; keep `docs/token-api.md` in both. For a
    guide in a folder, `include.txt` also needs a line for the folder, such as `docs/<product>/`,
-   since rsync skips a file whose folder it was not told to enter. A sync that changes these two
+   since rsync skips a file whose folder it was not told to enter. `tests/deploy-list.test.ts`
+   fails when a file `.dockerignore` lets in is missing from `include.txt`. A sync that changes these two
    lists may conflict; keep the product's lines.
 5. In `/.woodpecker/ci-browser.yml`, add the folder, such as `docs/<product>/*.md`, to the Lighthouse
    step's `path` list next to `docs/*.md`, so a pull request that changes a guide measures the

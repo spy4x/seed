@@ -25,6 +25,8 @@ Later changes, such as a renewal, a failed payment or a cancellation, arrive the
 The webhook keeps these rules:
 
 - A repeated event id changes nothing, so Stripe's retries are safe.
+- A subscription event stores the subscription as Stripe reads it now, not the event's copy, so a
+  late or lost event leaves no stale state. A failed read gets 500, so Stripe retries.
 - An older event never rolls the plan back. Events are ordered by Stripe's `created` second, then by
   kind: created, updated, deleted.
 - A new subscription replaces the held one when it pays (trialing or active), or when the held one
@@ -120,9 +122,6 @@ nothing is sent.
 - The end of a grace period, a trial or a cancelled period sends no event. Every check reads the
   plan with the current time, so the cut-off holds. An open page shows the old plan until it reads
   the billing again.
-- Two events of the same kind in the same second that arrive out of order leave the older one
-  stored. The next event, or a change in the portal, corrects it. The fix waits on
-  [spy4x/ts-libs#380](https://github.com/spy4x/ts-libs/issues/380).
 - The trial is claimed when the owner opens Stripe's checkout. An owner who opens one group's
   checkout, closes it, and checks out another group gets no trial there. The first group keeps it,
   even when it is deleted later.

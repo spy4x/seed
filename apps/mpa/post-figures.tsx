@@ -3,6 +3,7 @@ import { type } from "arktype"
 import { escapeHtml } from "@spy4x/email/html"
 import type { Catalog, Translator } from "@spy4x/platform/universal/i18n"
 import {
+  BLOG_FIGURE_FILE,
   blogFigureIds,
   type BlogFigureSchema,
   type BlogHeading,
@@ -39,9 +40,6 @@ export interface PostFigureModule {
   fallback?: (props: any, t: Translator<string>) => string
 }
 
-/** A file name the folder accepts: a tag name, then `.tsx`. Tests and helpers are skipped. */
-const FIGURE_FILE = /^([A-Z][A-Za-z0-9]*)\.tsx$/
-
 /**
  * The figures by tag, from a record of modules keyed by file path. Throws on a file that does not
  * export an island and its `props` schema, so a broken figure fails the build and the tests.
@@ -51,7 +49,7 @@ export function figureRegistry(
 ): ReadonlyMap<string, PostFigureModule> {
   const figures = new Map<string, PostFigureModule>()
   for (const [path, module] of Object.entries(modules)) {
-    const tag = FIGURE_FILE.exec(path.split(`/`).pop() ?? ``)?.[1]
+    const tag = BLOG_FIGURE_FILE.exec(path.split(`/`).pop() ?? ``)?.[1]
     if (!tag) continue
     const { default: island, props, fallback } = module as Record<string, unknown>
     if (
@@ -75,7 +73,7 @@ export async function readFigureFolder(folder: URL): Promise<Record<string, unkn
   const modules: Record<string, unknown> = {}
   const { Deno } = globalThis as unknown as { Deno: FolderReader }
   for await (const entry of Deno.readDir(folder)) {
-    if (!entry.isFile || !FIGURE_FILE.test(entry.name)) continue
+    if (!entry.isFile || !BLOG_FIGURE_FILE.test(entry.name)) continue
     modules[entry.name] = await import(/* @vite-ignore */ new URL(entry.name, folder).href)
   }
   return modules

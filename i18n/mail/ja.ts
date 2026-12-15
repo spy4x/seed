@@ -40,6 +40,8 @@ export default {
   },
   "EmailCodeMail.ignore":
     "お心当たりがない場合は、このメールを無視してください。何も変更されません。",
+  "EmailCodeMail.label":
+    "このコードは、{label} のマークが付いた登録用です。登録ページに同じマークが表示されている場合にのみ使ってください。",
   "InvitationMail.subject": "「{group}」への招待が届いています",
   "InvitationMail.invited":
     "<strong>{who}</strong>さんから、{host}の「{group}」に{role}として招待されました。",

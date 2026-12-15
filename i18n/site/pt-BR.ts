@@ -196,8 +196,6 @@ export default {
     "Demo de 1 minuto com legendas e música: clonar, rodar, escrever uma nota, abrir o painel de administração.",
   "HomeHero.aiPrompt":
     "Crie meu novo produto “Acme” a partir de https://github.com/spy4x/seed e rode localmente",
-  "HomeFeatures.billingAlt":
-    "O plano de um grupo de exemplo no app de demo, com os preços de exemplo da demo: plano Pro com data de renovação, € 36,00 por mês, para 4 membros a € 9,00 cada, incluindo o dono.",
   "HomeFeatures.eyebrow": "O que vem pronto",
   "HomeFeatures.title": "O que já funciona",
   "HomeFeatures.lead":
@@ -218,8 +216,6 @@ export default {
     "Uma alteração aparece na hora em todas as telas abertas. O app pode ser instalado no celular ou no computador, abre sem internet e envia suas alterações quando a conexão volta.",
   "HomeFeatures.groupsTitle": "Grupos com funções",
   "HomeFeatures.groupsLink": "Como funcionam os grupos",
-  "HomeFeatures.groupsAlt":
-    "Os membros de um grupo, cada um com sua função, um botão para convidar pessoas e o menu de um membro aberto: “Tornar leitor”, “Tornar administrador”, “Remover do grupo”.",
   "HomeFeatures.groupsText":
     "Toda conta começa com um grupo. Convide pessoas, dê a cada uma uma função, de leitor a dono, e restaure um grupo excluído em até 30 dias.",
   "HomeFeatures.adminTitle": "Painel de administração",
@@ -514,7 +510,7 @@ export default {
   "FeatureBilling.fact3": "Um prazo de tolerância após um pagamento recusado, 7 dias por padrão",
   "FeatureBilling.fact4": "Limites do plano verificados no servidor, não só no app",
   "FeatureBilling.notYet1": "Outros provedores de pagamento além do Stripe",
-  "FeatureBilling.code": "Ler docs/billing.md",
+  "FeatureBilling.code": "Ler o guia de cobrança",
   "FeaturePrivacy.nav": "Privacidade",
   "FeaturePrivacy.title": "Contas que as pessoas podem deixar",
   "FeaturePrivacy.lead":
@@ -588,7 +584,7 @@ export default {
   "FeatureOffline.fact2": "“Manter a minha versão” ou “Usar a do servidor” em cada conflito",
   "FeatureOffline.fact3":
     "Desligue com uma configuração, ou remova: apague uma pasta e siga um checklist escrito",
-  "FeatureOffline.code": "Ler docs/offline.md",
+  "FeatureOffline.code": "Ler o guia offline",
   "FeatureShortcuts.nav": "Atalhos de teclado",
   "FeatureShortcuts.title": "Atalhos de teclado no app e no painel de administração",
   "FeatureShortcuts.lead":

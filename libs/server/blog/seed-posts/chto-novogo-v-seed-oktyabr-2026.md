@@ -121,7 +121,7 @@ JavaScript.
 ## Что дальше
 
 Работа на ноябрь — в [открытых задачах](https://github.com/spy4x/seed/issues), среди них
-приложения для Android и десктопа и запуск без изменений на Node и Bun. Если вы уже начали продукт на
+приложения для [Android](/ru/blog/veb-prilozhenie-v-android-i-ios) и десктопа и запуск без изменений на Node и Bun. Если вы уже начали продукт на
 Seed, [заберите эти изменения синхронизацией](/blog/start-a-product-from-seed-and-keep-its-updates)
 (пост на английском). Если ещё нет, [живое демо](https://app.seedsaas.com) — самый быстрый способ
 увидеть всё перечисленное.

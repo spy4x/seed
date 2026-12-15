@@ -10,6 +10,23 @@ import { convertToKebabCase, levenshtein } from "@spy4x/platform/universal/text"
  * @module
  */
 
+/** A file name the figure folder accepts: a tag name, then `.tsx`. Tests and helpers are skipped. */
+export const BLOG_FIGURE_FILE = /^([A-Z][A-Za-z0-9]*)\.tsx$/
+
+/**
+ * The first figure tag in `fileNames` for the editor's body hint (such as `<CostCalculator />`),
+ * or `null` when the folder holds none.
+ */
+export function blogFigureExample(fileNames: Iterable<string>): string | null {
+  const names: string[] = []
+  for (const path of fileNames) {
+    const tag = BLOG_FIGURE_FILE.exec(path.split(`/`).pop() ?? ``)?.[1]
+    if (tag) names.push(tag)
+  }
+  const first = names.sort()[0]
+  return first ? `<${first} />` : null
+}
+
 /** A piece of a rendered body: a chunk of safe HTML, or a component tag between two chunks. */
 export type BlogSegment =
   | { kind: `html`; html: string }

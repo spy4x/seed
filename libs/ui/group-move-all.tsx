@@ -12,6 +12,7 @@ import { PlanRefusalNotice } from "./plan-refusal.tsx"
 import { type Navigate, ScreenForm } from "./progressive.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 import { Isolated } from "@spy4x/preact-ui/bdi"
 
 /** What a finished move tells the person: how many notes and tags went, and where. */
@@ -20,7 +21,8 @@ export interface MoveAllResult {
   count: number
   /** Tags moved; left out or 0, the message names notes only. */
   tags?: number
-  toName: string
+  /** The target group's name, or `null` when the list no longer holds it. */
+  toName?: string | null
 }
 
 export interface GroupMoveAllFormProps {
@@ -30,7 +32,7 @@ export interface GroupMoveAllFormProps {
   /** A move is in flight. */
   moving?: boolean
   /** Why the move was refused, or `null`. */
-  error?: string | null
+  error?: Message | null
   /**
    * The target's plan refused the move: shown as the plan notice, naming that group, in place of
    * `error`. It belongs to the target that was picked then: `onTargetChange` clears it.
@@ -118,7 +120,13 @@ export function GroupMoveAllForm(
               navigate={navigate}
             />
           )
-          : <ErrorState focusOnAppear message={error} dataE2E="group-move-all-error" />}
+          : (
+            <ErrorState
+              focusOnAppear
+              message={messageText(t, error)}
+              dataE2E="group-move-all-error"
+            />
+          )}
         <DialogActions>
           <Button
             type="button"
@@ -159,19 +167,21 @@ function Done(
     box.current?.querySelector<HTMLElement>("[data-e2e=group-move-all-keep]")?.focus()
   }, [])
   const notes = t.t(`GroupMoveAll.notes`, { count: result.count })
-  const names = { from: groupName, to: result.toName }
+  const to = result.toName?.trim() || null
+  const tags = result.tags ? t.t(`GroupMoveAll.tags`, { count: result.tags }) : null
+  const parts = to
+    ? tags
+      ? t.parts(`GroupMoveAll.doneWithTags`, { from: groupName, to, notes, tags })
+      : t.parts(`GroupMoveAll.done`, { from: groupName, to, notes })
+    : tags
+    ? t.parts(`GroupMoveAll.doneWithTagsUnnamed`, { from: groupName, notes, tags })
+    : t.parts(`GroupMoveAll.doneUnnamed`, { from: groupName, notes })
   return (
     <div ref={box}>
       <Stack gap="lg">
         <p class="text-sm" role="status" data-e2e="group-move-all-done">
           <Rich
-            parts={result.tags
-              ? t.parts(`GroupMoveAll.doneWithTags`, {
-                ...names,
-                notes,
-                tags: t.t(`GroupMoveAll.tags`, { count: result.tags }),
-              })
-              : t.parts(`GroupMoveAll.done`, { ...names, notes })}
+            parts={parts}
             tags={{ value: (name) => <bdi translate={false}>{name}</bdi> }}
           />
         </p>

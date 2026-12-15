@@ -31,6 +31,7 @@ describe("openImported", () => {
           { kind: "notes", count: 3, one: "note", other: "notes" },
           { kind: "tags", count: 1, one: "tag", other: "tags" },
         ],
+        skipped: [],
       },
       { refreshFromUser: () => Promise.resolve(void steps.push("refresh")) },
       { select: (id) => Promise.resolve(void steps.push(`select ${id}`)) },

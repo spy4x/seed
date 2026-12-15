@@ -54,8 +54,12 @@ export type SignUpCompletion =
   | { outcome: SignUpOutcome.GuestKept; signedIn: SignedIn }
   | { outcome: SignUpOutcome.WrongCode | SignUpOutcome.Expired | SignUpOutcome.GuestTaken }
 
-/** A sign-up waiting for its code, as the page that asks for the code reads it back. */
+/**
+ * A sign-up waiting for its code. The page that asks for the code reads back its address and
+ * expiry; `id` keys its own new-code reserve and never reaches the browser.
+ */
 export interface WaitingSignUp {
+  id: string
   email: string
   expiresAt: Date
 }
@@ -105,7 +109,7 @@ export interface SignUpOperations {
   waitingSignUp(c: Context): Promise<WaitingSignUp | null>
   /**
    * Queues a new code for the waiting sign-up and gives it a fresh lifetime. `false` when none
-   * waits. The caller spends the address's code budget first.
+   * waits. The caller spends the sign-up's code budgets first (`signUpResend`).
    */
   resendSignUpCode(c: Context): Promise<boolean>
   /** Forgets the waiting sign-up, its password hash included, and clears the cookie. */
@@ -324,7 +328,7 @@ export function createSignUpOperations(own: SignInParts): SignUpOperations {
     async waitingSignUp(c) {
       const id = await signUpIdOf(c)
       const request = id === null ? null : await db.signUpRequest.find(id)
-      return request && { email: request.email, expiresAt: request.expiresAt }
+      return request && { id: request.id, email: request.email, expiresAt: request.expiresAt }
     },
 
     async resendSignUpCode(c) {
