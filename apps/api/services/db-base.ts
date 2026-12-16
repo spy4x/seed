@@ -19,6 +19,7 @@ import type { PortableAggregate } from "@server/groups/portable.ts"
 import { PostgresGroupPorter } from "@server/groups/postgres-group-porter.ts"
 import { notePortable } from "@server/notes/note-portable.ts"
 import { tagPortable } from "@server/tags/tag-portable.ts"
+import { importMovable } from "@server/imports/import-movable.ts"
 import { noteMovable } from "@server/notes/note-movable.ts"
 import { tagMovable } from "@server/tags/tag-movable.ts"
 import { PostgresTagRepository } from "@server/tags/postgres-tag-repository.ts"
@@ -77,7 +78,11 @@ export type { UserTotp }
  * joins here (`docs/aggregate-lifecycle.md`, "Make it movable"): put one that other aggregates
  * point at before the ones that point at it.
  */
-export const MOVABLE_AGGREGATES: readonly MovableAggregate[] = [tagMovable, noteMovable]
+export const MOVABLE_AGGREGATES: readonly MovableAggregate[] = [
+  tagMovable,
+  noteMovable,
+  importMovable,
+]
 
 /**
  * The aggregates a group's export file holds, in the order an import writes them. A new aggregate

@@ -85,7 +85,7 @@ import {
   removePushTokensOfKey,
   removePushTokensOfOtherSessions,
   removePushTokensOfSession,
-} from "./push-token-store.ts"
+} from "@server/push/push-token-store.ts"
 
 /** A user's authenticator-app enrolment, one row of `user_totp`. */
 export interface UserTotp {

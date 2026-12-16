@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 import type postgres from "postgres"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { createPushTokenStore } from "../../apps/api/services/push-token-store.ts"
+import { createPushTokenStore } from "@server/push/push-token-store.ts"
 
 /**
  * Switches notifications on in the browser that last signed in as `userId`, as `POST /push` stores
