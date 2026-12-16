@@ -22,8 +22,8 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * answers `PING`, `GET`, `SET` and `DEL` (no docker needed); stopping it closes the listener and
  * every open connection, which is what the store sees when Valkey goes down.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in HANDOFF.md). It fails when they
- * are missing rather than skipping.
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
+ * they are missing rather than skipping.
  */
 
 const RETRY_MS = 50

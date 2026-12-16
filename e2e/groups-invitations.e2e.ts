@@ -82,9 +82,13 @@ test.describe("group invitations", () => {
       const seat: { seats: number; amount: number; currency: string } | null = billing.seatPrice
       if (seat) {
         expect(seat.seats, "the owner and the admin").toBe(2)
+        // The screen drops a whole amount's zero cents ("€18"), as libs/ui/billing-screen.tsx does.
         const money = (cents: number) =>
-          new Intl.NumberFormat("en", { style: "currency", currency: seat.currency })
-            .format(cents / 100)
+          new Intl.NumberFormat("en", {
+            style: "currency",
+            currency: seat.currency,
+            trailingZeroDisplay: "stripIfInteger",
+          }).format(cents / 100)
         await expect(seatPrice).toContainText(
           `so one more member takes the group from ${money(seat.amount * 2)} to ${
             money(seat.amount * 3)

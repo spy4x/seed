@@ -381,7 +381,7 @@ export default {
   "Import.readFailed": "Não foi possível ler este arquivo",
   "Import.chooseAnother": "Escolher outro arquivo",
   "Import.needsInput": "Este arquivo precisa de mais informações suas",
-  "Import.needsInputCode": "O arquivo só pode ser lido depois que você responder. Motivo: {reason}",
+  "Import.needsInputNoForm": "Não dá para ler este arquivo aqui. Escolha outro arquivo.",
   "Import.readAgain": "Ler de novo",
   "Import.readingAgain": "Lendo de novo…",
   "Import.match": "Associe as colunas",
@@ -392,6 +392,7 @@ export default {
   },
   "Import.further": "Mais abaixo no arquivo",
   "Import.line": "Linha",
+  "Import.emptyCell": "Vazio",
   "Import.problem": "Problema",
   "Import.more": {
     "one": "e mais {count}",
@@ -439,6 +440,11 @@ export default {
   "Import.undo": "Desfazer a importação",
   "Import.undoing": "Desfazendo…",
   "Import.cancel": "Cancelar",
+  "Import.cancelImport": "Cancelar a importação",
+  "Import.cancelling": "Cancelando…",
+  "Import.cancelTitle": "Cancelar esta importação?",
+  "Import.cancelText": "O arquivo e a prévia dele são excluídos. Nada dele foi salvo.",
+  "Import.cancelKeep": "Manter",
   "Import.undone": "Importação desfeita",
   "Import.gone": "Esta importação não existe mais",
   "Import.goneText": "Um arquivo que nunca foi importado é removido depois de um dia.",
@@ -600,10 +606,13 @@ export default {
     "Movemos {notes} de “<value>{from}</value>” para “<value>{to}</value>”. As notas excluídas ficam neste grupo e vão junto com ele se você o excluir.",
   "GroupMoveAll.doneWithTags":
     "Movemos {notes} e {tags} de “<value>{from}</value>” para “<value>{to}</value>”. As notas excluídas ficam neste grupo e vão junto com ele se você o excluir.",
+  "GroupMoveAll.doneUnnamed":
+    "Movemos {notes} de “<value>{from}</value>” para o outro grupo. As notas excluídas ficam neste grupo e vão junto com ele se você o excluir.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "Movemos {notes} e {tags} de “<value>{from}</value>” para o outro grupo. As notas excluídas ficam neste grupo e vão junto com ele se você o excluir.",
   "GroupMoveAll.keep": "Manter o grupo",
   "GroupMoveAll.delete": "Excluir “{name}”…",
   "GroupMoveAll.failed": "Não foi possível mover os dados",
-  "GroupMoveAll.otherGroup": "o outro grupo",
   "GroupPicker.label": "Grupo: {name}",
   "GroupPicker.choose": "Escolha um grupo",
   "GroupPicker.tip": "{name} · {role}",
@@ -839,10 +848,13 @@ export default {
   "NotificationsScreen.roleOwner": "Agora você é dono de “<group>{group}</group>”.",
   "NotificationsScreen.roleMember": "Agora você é membro de “<group>{group}</group>”.",
   "NotificationsScreen.invited": "Você foi convidado para o grupo “<group>{group}</group>”.",
+  "NotificationsScreen.invitedUnnamed": "Você foi convidado para um grupo.",
   "NotificationsScreen.roleChanged": "Sua função em “<group>{group}</group>” mudou.",
+  "NotificationsScreen.roleChangedUnnamed": "Sua função em um grupo mudou.",
   "NotificationsScreen.removed": "Você foi removido de “<group>{group}</group>”.",
+  "NotificationsScreen.removedUnnamed": "Você foi removido de um grupo.",
   "NotificationsScreen.owned": "Agora o grupo “<group>{group}</group>” é seu.",
-  "NotificationsScreen.someGroup": "um grupo",
+  "NotificationsScreen.ownedUnnamed": "Agora você é dono de um grupo.",
   "NotificationsScreen.reminderFirstNote":
     "Não perca a nota que você acabou de escrever. Por enquanto, ela só existe neste navegador. Adicione uma forma de entrar para abri-la em qualquer dispositivo.",
   "NotificationsScreen.reminderThirdVisit":
@@ -1549,9 +1561,10 @@ export default {
     "Você pode pedir um arquivo por dia. Tente de novo amanhã, depois das {time}.",
   "ProfileNotifications.emptyTitle": "Nenhum dispositivo ainda",
   "ProfileNotifications.emptyText": "Adicione este navegador para receber notificações nele.",
-  "ProfileNotifications.device": "Dispositivo {id}",
+  "ProfileNotifications.unknownDevice": "Dispositivo desconhecido",
+  "ProfileNotifications.thisDevice": "Este dispositivo",
   "ProfileNotifications.added": "Adicionado em {date}",
-  "ProfileNotifications.remove": "Remover<hidden> dispositivo {id}</hidden>",
+  "ProfileNotifications.remove": "Remover<hidden> {device}, adicionado em {date}</hidden>",
   "ProfileNotifications.working": "Aguarde…",
   "ProfileNotifications.add": "Adicionar este dispositivo",
   "ProfilePicture.network":
@@ -2168,9 +2181,9 @@ export default {
   "AccountDelete.blocked":
     "Você é dono de grupos que outras pessoas ainda usam ou pagam. Resolva cada um deles primeiro e depois volte aqui.",
   "AuthScreen.demoNote":
-    "Esta é uma demonstração pública, apagada toda noite. Contas novas já vêm com dados de exemplo para explorar.",
+    "Esta é uma demonstração pública, apagada toda noite. Contas novas já vêm com dados de exemplo para explorar. O painel de administração da demonstração também é público, então até a limpeza da noite outros visitantes podem ver seu e-mail e seu endereço IP.",
   "AuthScreen.demoGuestNote":
-    "Esta é uma demonstração pública, apagada toda noite. Toda conta nova, de visitante ou não, já vem com dados de exemplo para explorar.",
+    "Esta é uma demonstração pública, apagada toda noite. Toda conta nova, de visitante ou não, já vem com dados de exemplo para explorar. O painel de administração da demonstração também é público, então até a limpeza da noite outros visitantes podem ver seu e-mail e seu endereço IP.",
   "AuthScreen.tryFirst": "Experimente o app primeiro ou crie uma conta com seu e-mail.",
   "AuthScreen.invitedTitle": "Você foi convidado para um grupo",
   "AuthScreen.invitedSignIn": "Entre para ver o convite e participar.",

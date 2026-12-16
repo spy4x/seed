@@ -1,7 +1,7 @@
 import type { JSX } from "preact"
 import { FREE_PLAN_ID, type Plan, PLANS, PRO_PLAN_ID, yearlySavingOf } from "@domain/billing"
 import type { Translator } from "@spy4x/platform/universal/i18n"
-import { formatMoney } from "@spy4x/platform/universal/money"
+import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { BillingInterval, type PricingPlan, PricingTable } from "@spy4x/preact-ui/billing"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { code, useSite } from "../use-site.tsx"
@@ -73,7 +73,8 @@ export function demoSavings(t: Translator<string>, catalog: readonly Plan[] = PL
   return catalog.flatMap((plan) => {
     const saving = yearlySavingOf(plan)
     if (plan.yearlyAmount === null || saving === 0) return []
-    const money = (amount: number) => formatMoney(amount, plan.currency, t.language)
+    const money = (amount: number) =>
+      formatMoney(amount, plan.currency, t.language, { trailingZeroDisplay: `stripIfInteger` })
     return [t.t(`Pricing.saving`, {
       plan: plan.name,
       monthly: money(plan.amount),

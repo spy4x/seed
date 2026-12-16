@@ -19,7 +19,7 @@ export const TELEGRAM_NOTIFICATION_JOB = `telegram.notification`
  * an account without one gets no row and no job.
  */
 export async function enqueueTelegramNotification(
-  tx: postgres.Sql,
+  tx: postgres.Sql | postgres.TransactionSql,
   userId: number,
   notificationId: string,
 ): Promise<void> {
@@ -69,9 +69,7 @@ export function telegramText(
   const t = translatorFor(language)
   const message = notificationMessage(row)
   const values: Record<string, string> = {}
-  if (message.group !== undefined) {
-    values.group = message.group ?? t.t(`NotificationsScreen.someGroup`)
-  }
+  if (message.group !== undefined) values.group = message.group
   if (message.until) {
     const locale = row.locale ?? language
     values.date = createFormatters({ locale, timeZone: `UTC` }, {

@@ -31,6 +31,7 @@ import { writeAuditEvent } from "../groups/audit.ts"
 import { recordAccessChange } from "../groups/group-change-log.ts"
 import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository.ts"
 import { accountDeletionBlockers } from "./account-deletion.ts"
+import { expireAccountDataExports } from "./data-export.ts"
 
 const DAY_MS = 24 * 60 * 60_000
 
@@ -44,7 +45,9 @@ export interface GuestIdentity {
  * Writes the `auth_users` row and the guest key of a new guest in the caller's transaction. The
  * caller writes the `users` row (with `guest_since`), the first group and the session after it.
  */
-export async function createGuestIdentity(tx: postgres.Sql): Promise<GuestIdentity> {
+export async function createGuestIdentity(
+  tx: postgres.Sql | postgres.TransactionSql,
+): Promise<GuestIdentity> {
   const [user] = await tx<{ id: number }[]>`INSERT INTO auth_users DEFAULT VALUES RETURNING id`
   const [key] = await tx<{ id: number }[]>`
     INSERT INTO auth_keys (user_id, method, subject)
@@ -55,7 +58,10 @@ export async function createGuestIdentity(tx: postgres.Sql): Promise<GuestIdenti
 }
 
 /** Writes one row of the dashboard's guest counts. */
-export async function recordGuestEvent(tx: postgres.Sql, kind: GuestEventKind): Promise<void> {
+export async function recordGuestEvent(
+  tx: postgres.Sql | postgres.TransactionSql,
+  kind: GuestEventKind,
+): Promise<void> {
   await tx`INSERT INTO guest_events (id, kind) VALUES (${uuidV7()}, ${kind})`
 }
 
@@ -318,6 +324,7 @@ export async function deleteGuest(tx: postgres.TransactionSql, userId: number): 
   if ((await accountDeletionBlockers(tx, userId)).length > 0) return false
   await tx`DELETE FROM outbox_events WHERE actor_user_id = ${userId}`
   await tx`DELETE FROM groups WHERE owner_user_id = ${userId}`
+  await expireAccountDataExports(tx, userId)
   await tx`DELETE FROM auth_users WHERE id = ${userId}`
   return true
 }
@@ -364,7 +371,11 @@ export async function cleanUpGuests(
 }
 
 /** The clean-up's rule for the `users` row in the query around it, as an SQL fragment. */
-function dueToCleanUp(sql: postgres.Sql, emptyBefore: Date, idleBefore: Date) {
+function dueToCleanUp(
+  sql: postgres.Sql | postgres.TransactionSql,
+  emptyBefore: Date,
+  idleBefore: Date,
+) {
   return sql`(
         COALESCE(users.last_seen_at, users.guest_since) <= ${idleBefore}
         OR (

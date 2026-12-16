@@ -41,7 +41,9 @@ export function Swatch({ color, class: className }: { color: string; class: stri
 
 /**
  * A price in the catalog's currency, as the page's language writes it: `$19.99`, `250.000 ₫`.
- * English is British English, like the rest of the site.
+ * English is British English, like the rest of the site. A right-to-left price (one `Intl` starts
+ * with a right-to-left mark, as Arabic's `8,000 US$`) ends with a left-to-right mark, so the
+ * browser keeps a closing symbol beside the Latin letters before it instead of drawing `$US`.
  */
 export function catalogPrice(
   price: number,
@@ -49,7 +51,8 @@ export function catalogPrice(
   language: string,
   options?: MoneyOptions,
 ): string {
-  return formatMoney(price, currency, language === `en` ? `en-GB` : language, options)
+  const text = formatMoney(price, currency, language === `en` ? `en-GB` : language, options)
+  return text.startsWith(`\u200f`) ? `${text}\u200e` : text
 }
 
 /**
@@ -140,8 +143,14 @@ export function CatalogGrid(
               <ul aria-label={t.t(`LookTile.colors`)} class="flex gap-1">
                 {item.colours.map((colour, at) => (
                   <li key={at}>
-                    <Swatch color={colour.swatch} class="size-3" />
-                    <span class="sr-only">{catalogText(colour.name, language, settings).text}</span>
+                    <Swatch
+                      color={colour.swatch}
+                      class={colour.soldOut ? `size-3 opacity-40` : `size-3`}
+                    />
+                    <span class="sr-only">
+                      {catalogText(colour.name, language, settings).text}
+                      {colour.soldOut && `, ${t.t(`LookTile.sizeSoldOut`)}`}
+                    </span>
                   </li>
                 ))}
               </ul>

@@ -5,15 +5,15 @@ import type postgres from "postgres"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
-import { createPushTokenStore } from "../../apps/api/services/push-token-store.ts"
+import { createPushTokenStore } from "@server/push/push-token-store.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { issuePasswordReset } from "../../libs/server/auth/password-reset.ts"
 import { insertUser, withSchema } from "./group-team.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import { createPushNotificationRoute } from "../../apps/api/routes/pushNotification.ts"
 import { createPushRegisterHandler } from "../../apps/api/features/push/handlers.ts"
-import { createWebPushService } from "../../apps/api/services/web-push-service.ts"
-import { browserKeys, fakePushService } from "../../apps/api/_testing/web-push.ts"
+import { createWebPushService } from "@server/push/web-push-service.ts"
+import { browserKeys, fakePushService } from "@server/push/testing.ts"
 import { generateVapidKeyPair } from "@spy4x/integrations/push"
 
 /**
@@ -21,7 +21,8 @@ import { generateVapidKeyPair } from "@spy4x/integrations/push"
  * built from schema.sql. The case it closes: somebody signs up first with the owner's address and
  * switches notifications on in their own browser; after the owner takes the account back with a
  * reset link, that browser must not get the account's notifications any more. Needs "DB_HOST",
- * "DB_USER", "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when they are missing.
+ * "DB_USER", "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when they are
+ * missing.
  */
 
 // Test-only secrets, long enough for the package's 32-character minimum.

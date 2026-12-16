@@ -1,6 +1,6 @@
 import type { JSX } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
-import { formatMoney } from "@spy4x/platform/universal/money"
+import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { asciiSlug, search, searchWords } from "@spy4x/platform/universal/text"
 import { IconEllipsisVertical, IconImage, IconPlus } from "@spy4x/preact-icons"
 import { Badge } from "@spy4x/preact-ui/badge"
@@ -116,7 +116,7 @@ export const ADMIN_CATALOG_NO_FILTER: AdminCatalogFilter = {
   query: ``,
 }
 
-/** The longest search the list takes; the bar cuts a longer one. */
+/** The longest search the list takes; `CatalogList` cuts a longer one before it filters. */
 export const ADMIN_CATALOG_SEARCH_MAX_LENGTH = 100
 
 /** The items a filter shows, and the counts of its status menu and sold-out toggle. */

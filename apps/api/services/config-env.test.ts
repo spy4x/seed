@@ -1,7 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { createEnvReader } from "@spy4x/server/config"
-import { isSpaOn, readApiEnv, vapidKeysPath } from "./config-env.ts"
+import { isSpaOn, readApiEnv, vapidKeysPath, wholeNumber } from "./config-env.ts"
 
 const REQUIRED_ENV: Record<string, string> = {
   ENV: "dev",
@@ -77,6 +77,59 @@ Deno.test("the API environment starts without any sign-in provider and carries o
   }))
   expect([set.GOOGLE_CLIENT_ID, set.GOOGLE_CLIENT_SECRET]).toEqual([`g-id`, `g-secret`])
   expect([set.GITHUB_CLIENT_ID, set.GITHUB_CLIENT_SECRET]).toEqual([`h-id`, `h-secret`])
+})
+
+const FINGERPRINT =
+  `32:A2:FC:74:D7:31:10:58:59:E5:A8:5D:F1:6D:95:F1:02:D8:5B:22:09:9B:80:64:C5:D8:91:5C:61:DA:D1:E0`
+
+Deno.test("the API environment starts without the Android app and carries it through when set", () => {
+  const withKv = { ...REQUIRED_ENV, KV_PASSWORD: `kv-secret` }
+
+  expect(readApiEnv(createEnvReader(withKv)).android).toBeNull()
+  const set = readApiEnv(createEnvReader({
+    ...withKv,
+    ANDROID_APP_ID: `com.example.app`,
+    ANDROID_CERT_FINGERPRINTS: FINGERPRINT,
+  }))
+  expect(set.android).toEqual({ id: `com.example.app`, fingerprints: [FINGERPRINT] })
+})
+
+Deno.test("the API environment is refused with only one of the two Android variables set", () => {
+  const withKv = { ...REQUIRED_ENV, KV_PASSWORD: `kv-secret` }
+
+  expect(() => readApiEnv(createEnvReader({ ...withKv, ANDROID_APP_ID: `com.example.app` })))
+    .toThrow(`ANDROID_CERT_FINGERPRINTS must be set when ANDROID_APP_ID is`)
+})
+
+Deno.test("the API environment refuses an Android app id not in reverse-domain form, and says the form", () => {
+  const withKv = {
+    ...REQUIRED_ENV,
+    KV_PASSWORD: `kv-secret`,
+    ANDROID_CERT_FINGERPRINTS: FINGERPRINT,
+  }
+
+  for (const id of [`app`, `com.example.`, `1com.example`, `com.example app`]) {
+    expect(() => readApiEnv(createEnvReader({ ...withKv, ANDROID_APP_ID: id })), id).toThrow(
+      `ANDROID_APP_ID must be the app id in reverse-domain form, such as com.example.app`,
+    )
+  }
+})
+
+Deno.test("the API environment refuses a fingerprint that is not 32 bytes of hex, and says the form", () => {
+  const withKv = { ...REQUIRED_ENV, KV_PASSWORD: `kv-secret`, ANDROID_APP_ID: `com.example.app` }
+  const malformed = [
+    FINGERPRINT.slice(0, -3), // 31 bytes
+    `${FINGERPRINT}:00`, // 33 bytes
+    FINGERPRINT.replace(`32`, `G2`), // not hex
+    FINGERPRINT.replaceAll(`:`, ``).slice(0, -2), // 31 bytes without colons
+    `${FINGERPRINT},`, // an empty entry
+  ]
+  for (const value of malformed) {
+    expect(
+      () => readApiEnv(createEnvReader({ ...withKv, ANDROID_CERT_FINGERPRINTS: value })),
+      value,
+    ).toThrow(`ANDROID_CERT_FINGERPRINTS must be SHA-256 certificate fingerprints`)
+  }
 })
 
 Deno.test("the API environment is refused without each file store setting, and names it", () => {
@@ -167,4 +220,23 @@ Deno.test("the API reads web push keys from ./vapid.json unless VAPID_KEYS_PATH 
   expect(vapidKeysPath(env({}))).toBe(`./vapid.json`)
   expect(vapidKeysPath(env({ VAPID_KEYS_PATH: `` }))).toBe(`./vapid.json`)
   expect(vapidKeysPath(env({ VAPID_KEYS_PATH: `/tmp/run/vapid.json` }))).toBe(`/tmp/run/vapid.json`)
+})
+
+Deno.test("a whole-number setting falls back when unset, empty or blank", () => {
+  for (const value of [undefined, ``, `  `]) {
+    expect({ value, read: wholeNumber(`LIMIT`, value, 7) }).toEqual({ value, read: 7 })
+  }
+})
+
+Deno.test("a whole-number setting reads 0 and positive whole numbers", () => {
+  expect(wholeNumber(`LIMIT`, `0`, 7)).toBe(0)
+  expect(wholeNumber(`LIMIT`, `12`, 7)).toBe(12)
+})
+
+Deno.test("a whole-number setting refuses a negative, a fraction, a word or an unsafe number", () => {
+  for (const value of [`-1`, `1.5`, `abc`, `9007199254740992`]) {
+    expect(() => wholeNumber(`LIMIT`, value, 7), value).toThrow(
+      `LIMIT must be a whole number, 0 or more`,
+    )
+  }
 })

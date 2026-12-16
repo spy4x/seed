@@ -7,6 +7,7 @@ import { AuthAuditEventType, TELEGRAM_METHOD, UserRole } from "@domain/identity"
 import { NotificationKind } from "@domain/notifications"
 import { createNotification } from "@server/notifications/create-notification.ts"
 import { telegramNotificationJob } from "@server/jobs/telegram-notification.ts"
+import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { AdminActionKind, AdminActOutcome, createAdmin } from "../../apps/api/services/admin.ts"
 import type { AppAuthState } from "../../apps/api/services/sign-in.ts"
@@ -24,7 +25,7 @@ import { insertUser, withSchema } from "./group-team.ts"
  * Linking a Telegram chat (#269) against a real Postgres built from schema.sql, with a fake
  * Telegram API: a code links once and only for ten minutes, a notification reaches the linked
  * chat and stops after unlinking, and an operator removes a person's link with its audit row.
- * Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when
+ * Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when
  * they are missing.
  */
 
@@ -162,6 +163,51 @@ Deno.test(`telegram: a notification reaches the linked chat, and none is sent af
   })
 })
 
+Deno.test(`telegram: the outbox processor sends a queued notification through the telegram client it was given, and drops it without one`, async () => {
+  await withSchema(async (sql) => {
+    const { db, accounts, links } = services(sql, { now: T0 })
+    const ada = await insertUser(sql)
+    await linkWith(links, (await accounts.issueCode(ada))!.code, TG)
+    const mail = {
+      store: db.authStore,
+      sender: null,
+      brand: { webAppUrl: `https://app.example.com` },
+      log: () => {},
+    }
+    const notify = () =>
+      sql.begin((tx) =>
+        createNotification(tx, {
+          userId: ada,
+          kind: NotificationKind.RoleChanged,
+          payload: { groupName: `Team`, from: `editor`, to: `viewer` },
+          link: `/groups`,
+        })
+      )
+
+    const telegram = fakeTelegram()
+    await notify()
+    await createOutboxProcessor(
+      sql,
+      mail,
+      null,
+      null,
+      0,
+      true,
+      null,
+      undefined,
+      null,
+      telegram.client,
+    ).drainOnce()
+    expect(telegram.sent()).toEqual([`You're now a viewer in “Team”.`])
+    expect(await sql`SELECT 1 FROM telegram_messages`).toHaveLength(0)
+
+    await notify()
+    await createOutboxProcessor(sql, mail).drainOnce()
+    expect(telegram.sent()).toHaveLength(1)
+    expect(await sql`SELECT 1 FROM telegram_messages`).toHaveLength(0)
+  })
+})
+
 Deno.test(`telegram: an operator unlinks a person's chat, with an audit row naming both`, async () => {
   await withSchema(async (sql) => {
     const { db, accounts, links } = services(sql, { now: T0 })
@@ -192,6 +238,61 @@ Deno.test(`telegram: an operator unlinks a person's chat, with an audit row nami
       eventType: AuthAuditEventType.TELEGRAM_UNLINKED,
       identifier: `operator:${operator} telegram:${TG}`,
     })
+  })
+})
+
+/** An operator's action on `targetId`, run through a request as the admin routes run it. */
+async function operatorActs(
+  sql: postgres.Sql,
+  db: AppDbBase,
+  targetId: number,
+  action: AdminActionKind,
+) {
+  const operator = await insertUser(sql)
+  await sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id = ${operator}`
+  const admin = createAdmin({
+    db,
+    pageSize: 10,
+    resetByAddress: () => Promise.reject(new Error(`unused`)),
+  })
+  const actor = { user: { id: operator, role: UserRole.OPERATOR } } as AppAuthState
+  const app = new Hono().post(`/`, async (c) => c.json(await admin.act(c, actor, targetId, action)))
+  return (await (await app.request(`http://local/`, { method: `POST` })).json()).outcome
+}
+
+Deno.test(`telegram: an operator's Unlink Telegram deletes every code and Link press made before, also for a person with no chat linked`, async () => {
+  await withSchema(async (sql) => {
+    const { db, accounts, links } = services(sql, { now: T0 })
+    const ada = await insertUser(sql)
+    await linkWith(links, (await accounts.issueCode(ada))!.code, TG)
+    const adaLater = await prepareForLater(accounts, links, ada, TG + 2)
+    expect(await operatorActs(sql, db, ada, AdminActionKind.UnlinkTelegram))
+      .toBe(AdminActOutcome.Done)
+    expect(await links.link(adaLater.press, TG + 2)).toBe(`stale`)
+    expect(await linkWith(links, adaLater.code, TG + 3)).toBe(`invalid`)
+    expect(await linkedTelegram(sql, ada)).toEqual([])
+
+    // Nothing to unlink, so the outcome is Unchanged, yet the waiting press and code are gone.
+    const bob = await insertUser(sql)
+    const bobLater = await prepareForLater(accounts, links, bob, TG + 4)
+    expect(await operatorActs(sql, db, bob, AdminActionKind.UnlinkTelegram))
+      .toBe(AdminActOutcome.Unchanged)
+    expect(await links.link(bobLater.press, TG + 4)).toBe(`stale`)
+    expect(await linkWith(links, bobLater.code, TG + 5)).toBe(`invalid`)
+    expect(await linkedTelegram(sql, bob)).toEqual([])
+  })
+})
+
+Deno.test(`telegram: an operator's End sessions deletes every code and Link press made before`, async () => {
+  await withSchema(async (sql) => {
+    const { db, accounts, links } = services(sql, { now: T0 })
+    const ada = await insertUser(sql)
+    const adaLater = await prepareForLater(accounts, links, ada, TG + 2)
+    expect(await operatorActs(sql, db, ada, AdminActionKind.EndSessions))
+      .toBe(AdminActOutcome.Done)
+    expect(await links.link(adaLater.press, TG + 2)).toBe(`stale`)
+    expect(await linkWith(links, adaLater.code, TG + 3)).toBe(`invalid`)
+    expect(await linkedTelegram(sql, ada)).toEqual([])
   })
 })
 
@@ -314,7 +415,7 @@ async function prepareForLater(
   return { press: press!.token, code: (await accounts.issueCode(userId))!.code }
 }
 
-Deno.test(`telegram: a password reset and a password change each end the link, with an audit row, and every code and Link press made before`, async () => {
+Deno.test(`telegram: a password reset and a password change each end the link, with an audit row, and every code and Link press made before, leaving another person's intact`, async () => {
   await withSchema(async (sql) => {
     const { db, accounts, links } = services(sql, { now: T0 })
     const signIn = createSignIn({
@@ -347,6 +448,13 @@ Deno.test(`telegram: a password reset and a password change each end the link, w
       })).json()) as { id: number }).id
 
     const ada = await signUp(`ada@example.com`)
+    const bob = await signUp(`bob@example.com`)
+    // A bystander whose numeric id starts with Ada's digits (e.g. 10 beside 1), so a `LIKE`
+    // missing its `:` separator would wipe their pending code and Link press too.
+    let carol = await insertUser(sql)
+    while (!String(carol).startsWith(String(ada))) carol = await insertUser(sql)
+    const carolLater = await prepareForLater(accounts, links, carol, TG + 6)
+
     await linkWith(links, (await accounts.issueCode(ada))!.code, TG)
     // A proven address, so the reset's clean-up of an unproven one does not remove the link too.
     const [key] = await sql<
@@ -365,7 +473,6 @@ Deno.test(`telegram: a password reset and a password change each end the link, w
     expect(await linkWith(links, adaLater.code, TG + 3)).toBe(`invalid`)
     expect(await linkedTelegram(sql, ada)).toEqual([])
 
-    const bob = await signUp(`bob@example.com`)
     await linkWith(links, (await accounts.issueCode(bob))!.code, TG + 1)
     const bobLater = await prepareForLater(accounts, links, bob, TG + 4)
     expect((await app.request(`http://local/change/${bob}`, { method: `POST` })).status).toBe(200)
@@ -382,5 +489,44 @@ Deno.test(`telegram: a password reset and a password change each end the link, w
         eventType: AuthAuditEventType.TELEGRAM_UNLINKED,
         identifier: `password-change telegram:${TG + 1}`,
       }])
+
+    expect(await links.link(carolLater.press, TG + 6)).toBe(`linked`)
+    await links.unlink(TG + 6)
+    expect(await linkWith(links, carolLater.code, TG + 7)).toBe(`linked`)
+  })
+})
+
+Deno.test(`telegram: blocking then unblocking a person drops waiting codes and Link presses (#1609)`, async () => {
+  await withSchema(async (sql) => {
+    const { db, accounts, links } = services(sql, { now: T0 })
+    const ada = await insertUser(sql)
+    const bob = await insertUser(sql)
+    const operator = await insertUser(sql)
+    await sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id = ${operator}`
+    const admin = createAdmin({
+      db,
+      pageSize: 10,
+      resetByAddress: () => Promise.reject(new Error(`unused`)),
+      now: () => T0,
+    })
+    const actor = { user: { id: operator, role: UserRole.OPERATOR } } as AppAuthState
+    const app = new Hono().post(
+      `/:kind`,
+      async (c) => c.json(await admin.act(c, actor, ada, Number(c.req.param(`kind`)))),
+    )
+    const act = async (kind: AdminActionKind) =>
+      await (await app.request(`http://local/${kind}`, { method: `POST` })).json()
+
+    const adaLater = await prepareForLater(accounts, links, ada, TG)
+    const bobLater = await prepareForLater(accounts, links, bob, TG + 2)
+
+    expect(await act(AdminActionKind.Block)).toMatchObject({ outcome: AdminActOutcome.Done })
+    expect(await act(AdminActionKind.Unblock)).toMatchObject({ outcome: AdminActOutcome.Done })
+
+    expect(await links.link(adaLater.press, TG)).toBe(`stale`)
+    expect(await linkWith(links, adaLater.code, TG + 1)).toBe(`invalid`)
+    expect(await linkedTelegram(sql, ada)).toEqual([])
+    expect(await linkWith(links, (await accounts.issueCode(ada))!.code, TG)).toBe(`linked`)
+    expect(await links.link(bobLater.press, TG + 2)).toBe(`linked`)
   })
 })

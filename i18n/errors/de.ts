@@ -121,8 +121,7 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "Diesen Kanal gibt es nicht mehr.",
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "Das ist das Admin-Konto der Demo. Melde dich damit stattdessen im Adminbereich an.",
-  "Reason.DEMO_REFUSED":
-    "In der öffentlichen Demo nicht verfügbar: Das würde die echte Website ändern oder echten Menschen E-Mails schicken.",
+  "Reason.DEMO_REFUSED": "Das Admin-Konto der öffentlichen Demo kann das nicht.",
   "Reason.FILE_CONTENT": "Der Inhalt dieser Datei passt nicht zu ihrem Dateityp.",
   "Reason.FILE_MISSING":
     "Es ist keine Datei angekommen. Wähle eine aus und versuche es noch einmal.",
@@ -139,6 +138,7 @@ export default {
   "Reason.IDEMPOTENCY_KEY_REUSED":
     "Beim Senden ist etwas schiefgelaufen. Lade die Seite neu und versuche es noch einmal.",
   "Reason.ID_ALREADY_EXISTS": "Das gibt es schon. Lade die Seite neu und versuche es noch einmal.",
+  "Reason.IMPORT_BUSY": "Wir arbeiten noch an diesem Import. Versuche es gleich noch einmal.",
   "Reason.IMPORT_REFUSED": "Diese Datei können wir nicht importieren. Es wurde nichts geändert.",
   "Reason.INTERNAL_ERROR": "Bei uns ist etwas schiefgelaufen. Versuche es noch einmal.",
   "Reason.INVALID_CURSOR": "Die Liste hat sich geändert. Lade die Seite neu.",
@@ -198,6 +198,7 @@ export default {
   "Reason.REQUEST_ORIGIN_INVALID":
     "Wir konnten nicht prüfen, woher diese Anfrage kommt. Lade die Seite neu und versuche es noch einmal.",
   "Reason.ROLE_INSUFFICIENT": "Mit deiner Rolle in dieser Gruppe geht das nicht.",
+  "Reason.ROLE_TOO_HIGH": "Die Rolle eines Tokens darf nicht höher sein als deine eigene.",
   "Reason.SAME_GROUP": "Das ist schon in dieser Gruppe.",
   "Reason.SEARCH_RATE_LIMITED":
     "Zu viele Suchen. Warte eine Minute und versuche es dann noch einmal.",
@@ -237,6 +238,12 @@ export default {
   "Reason.USER_NOT_ACTIVE": "Dieses Konto ist nicht aktiv.",
   "Reason.VERSION_CONFLICT":
     "Jemand anderes hat das geändert. Lade die Seite neu, um die Änderungen zu sehen.",
+  "Reason.VIDEO_ALREADY_SENT":
+    "Ein Kanal hat dieses Video schon gesendet, deshalb lässt es sich nicht zurückziehen.",
+  "Reason.VIDEO_CUT_CHANGED":
+    "Seit du diese Fassung angesehen hast, ist eine neue gekommen. Sieh dir die neue an und gib sie dann frei.",
+  "Reason.VIDEO_NOT_APPROVED":
+    "Dieses Video ist ein Entwurf, es gibt also keine Freigabe zum Zurückziehen.",
   "Reason.VIDEO_NOT_DRAFT":
     "Dieses Video ist freigegeben oder veröffentlicht. Lade eine neue Fassung hoch, um den Text zu ändern.",
   "Reason.VIDEO_NOT_FOUND": "Dieser Beitrag hat noch kein Video dieser Art. Lade zuerst eins hoch.",

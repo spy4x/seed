@@ -60,7 +60,7 @@ export async function insertPasskey(sql: postgres.Sql, passkey: NewPasskey): Pro
     )
     VALUES (
       ${passkey.keyId}, ${passkey.userId}, ${passkey.publicKey}, ${passkey.counter},
-      ${sql.array([...passkey.transports])}, ${passkey.backedUp}, ${passkey.backupEligible},
+      ${[...passkey.transports]}::text[], ${passkey.backedUp}, ${passkey.backupEligible},
       ${passkey.name}
     )
   `

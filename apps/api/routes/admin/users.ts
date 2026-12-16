@@ -27,6 +27,7 @@ import type { FileStore } from "@server/files/files.ts"
 import { PICTURE_NOT_FOUND, pictureBody } from "../pictures.ts"
 import type { APIContext } from "../../_types.ts"
 import type { AdminApiModule } from "./module.ts"
+import { identifierForPublicDemo } from "./demo-guard.ts"
 import { codeForStatus, errorResponse, validationResponse } from "../../services/error-response.ts"
 
 /** What the people routes call. */
@@ -137,7 +138,8 @@ function serialIdOf(raw: string): number | null {
  *
  * - `GET /users?q=&role=&blocked=&sort=&page=` lists people: `{ users, total, page, pageSize }`.
  *   `sort` is `key:direction` rules, such as `name:asc,createdAt:desc`.
- * - `GET /users/:id` is one person: `{ user, methods, sessions, groups, audits }`.
+ * - `GET /users/:id` is one person: `{ user, methods, sessions, groups, audits }`. The public
+ *   demo's admin account reads no subscriber's address in `audits` (`identifierForPublicDemo`).
  * - `GET /users/pictures/:pictureId` is any person's profile picture, for the avatars of
  *   the operator area. It answers the bytes, not a redirect: the store is on the product's host,
  *   which this host's `img-src 'self'` does not allow.
@@ -262,7 +264,12 @@ export function createAdminUsersRoutes(
       const id = serialIdOf(c.req.param("id"))
       const detail = id === null ? null : await admin.detail(id)
       if (!detail) return errorResponse(c, `not_found`, { message: ADMIN_USER_NOT_FOUND })
-      return c.json(detail)
+      if (!c.get(`publicDemoAdmin`)) return c.json(detail)
+      const audits = detail.audits.map((row) => ({
+        ...row,
+        identifier: identifierForPublicDemo(row.eventType, row.identifier),
+      }))
+      return c.json({ ...detail, audits })
     })
     .get(`/users/pictures/:pictureId`, dependencies.limit, async (c) => {
       const pictureId = c.req.param(`pictureId`)

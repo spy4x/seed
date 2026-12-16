@@ -230,6 +230,18 @@ The stock Debian `postgres` image refuses those in `AT TIME ZONE`, because Debia
 release, so no build needs a Debian mirror. CI and `e2e:local` run the Alpine image, which has the
 old names, so they never showed the failure.
 
+### 14. A rollback past the two-step image jobs strands `files.image-widths` originals (PR spy4x/seed#515)
+
+Since PR spy4x/seed#515, image processing runs in two jobs: `files.image-process` makes the
+narrowest width and queues `files.image-widths`, which makes the wider ones and deletes the
+original (which may carry location metadata). Older code registers no handler for
+`files.image-widths`, so any pending run left in `outbox_events` fails and its original stays in
+the file store. Before rolling back past #515, wait until
+`SELECT count(*) FROM outbox_events WHERE event_kind = 'files.image-widths' AND processed_at IS NULL;`
+is `0`, or rename those rows back to the single-step job with
+`UPDATE outbox_events SET event_kind = 'files.image-process' WHERE event_kind = 'files.image-widths' AND processed_at IS NULL;`
+so the older worker finishes them and deletes their originals. Going forward is safe.
+
 ## Running it
 
 ```sh
@@ -260,8 +272,8 @@ the new API and worker created but not started; fix the migration and deploy aga
 (`compose up -d --build`, in `infra/scripts/deploy.ts`) stops and removes the old API and worker
 before `migrate` runs, and starts the new ones only after it exits with 0, so the API is down for as
 long as the migration runs. Old code never runs against the migrated database. A server that still
-holds Postgres 16 data refuses to start until `deno task db:upgrade-18` has moved it:
-[postgres-18-upgrade.md](postgres-18-upgrade.md).
+holds an older Postgres major's data refuses to start until `deno task db:upgrade` has moved it:
+[postgres-upgrade.md](postgres-upgrade.md).
 
 To run the API for real outside compose you also need Valkey (`valkey-server --requirepass
 <KV_PASSWORD>`; the API refuses to start without `KV_PASSWORD` and sends it with `AUTH`),

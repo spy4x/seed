@@ -29,8 +29,11 @@ A group's page shows its plan, seats, dates and last payment, and offers five ac
 | Undo cancellation    | Takes back a cancellation that waits for period end. | Any operator         |
 
 Every action takes an optional note of up to 200 characters, and writes it to the audit log. A
-retried action acts once. An operator who owns or belongs to the group is refused: another operator
-handles it.
+retried action acts once. The same action sent again while its first try is still running is
+refused with 409 and does nothing, so it never skips the checks or the audit log. A try that ended
+without a clear answer from Stripe can be retried at once, and a try that stopped answering more
+than 5 minutes ago (`ADMIN_BILLING_CLAIM_LEASE_MS`) is retried too. An operator who owns or belongs
+to the group is refused: another operator handles it.
 
 Time at no charge counts from the later of now and the time already covered. Only a trialing,
 active or past-due subscription can get it.
@@ -70,8 +73,12 @@ plan. The admin API offers it; its page in the admin panel is not built yet.
   the rows that open Stripe (card, invoices). Once the gift ends, the tab offers checkout again.
   A checkout asked for anyway, from a stale page or over the API, is refused with 409
   `GIFTED_PLAN`, and the owner's trial stays unused.
-- Both actions write the audit log, a retry with the same key acts once, and an operator who owns or
-  belongs to the group is refused, as for the actions above.
+- Both actions write the audit log, a retry with the same key acts once, a duplicate sent while the
+  first try is still running is refused, and an operator who owns or belongs to the group is
+  refused, as for the actions above.
+- Giving a gift, ending one and closing one past its end date each record `group.plan.changed` in
+  the outbox, by the group's owner, so every open page of the group reads the plan again. A gift
+  whose end date passed reloads open pages only once the daily job or a new gift closes it.
 
 ## Who may do what in the product
 

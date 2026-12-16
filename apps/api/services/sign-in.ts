@@ -654,12 +654,15 @@ export function createSignIn(options: SignInOptions): SignIn {
     async signOut(c) {
       // What `auth.endSession` does, with the audit row in the sign-out's transaction. A request
       // without a valid session writes no row, as before; a failed row keeps the session and cookie.
+      // The browser's notifications end with its session: on a shared or borrowed browser, the
+      // next person must not receive this person's.
       const state: AppAuthState | null = c.get("auth") ?? null
       const value = await cookie.read(c)
       if (value !== null || state !== null) {
         await db.begin(async (tx) => {
           if (value !== null) await sessionsOver(tx.sessionStore).signOut(value)
           if (state) {
+            await tx.pushTokens.removeOfSession(state.user.id, state.session.id)
             await tx.authAudit.insert(auditRow(c, state.user.id, AuthAuditEventType.SIGNED_OUT))
           }
         })

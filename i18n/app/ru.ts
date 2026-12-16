@@ -407,7 +407,7 @@ export default {
   "Import.readFailed": "Не удалось прочитать этот файл",
   "Import.chooseAnother": "Выбрать другой файл",
   "Import.needsInput": "Этому файлу нужно кое-что от вас",
-  "Import.needsInputCode": "Файл нельзя прочитать, пока вы не ответите. Причина: {reason}",
+  "Import.needsInputNoForm": "Этот файл здесь прочитать не получится. Выберите другой файл.",
   "Import.readAgain": "Прочитать снова",
   "Import.readingAgain": "Читаем снова…",
   "Import.match": "Сопоставьте столбцы",
@@ -419,6 +419,7 @@ export default {
   },
   "Import.further": "Дальше в файле",
   "Import.line": "Строка",
+  "Import.emptyCell": "Пусто",
   "Import.problem": "Проблема",
   "Import.more": {
     "one": "и ещё {count}",
@@ -471,6 +472,11 @@ export default {
   "Import.undo": "Отменить импорт",
   "Import.undoing": "Отменяем…",
   "Import.cancel": "Отмена",
+  "Import.cancelImport": "Отказаться от импорта",
+  "Import.cancelling": "Отказываемся…",
+  "Import.cancelTitle": "Отказаться от этого импорта?",
+  "Import.cancelText": "Файл и его предпросмотр будут удалены. Из него ничего не сохранено.",
+  "Import.cancelKeep": "Оставить",
   "Import.undone": "Импорт отменён",
   "Import.gone": "Этого импорта больше нет",
   "Import.goneText": "Файл, который так и не импортировали, удаляется через сутки.",
@@ -646,10 +652,13 @@ export default {
     "Перенесли {notes}: «<value>{from}</value>» → «<value>{to}</value>». Удалённые заметки остаются в этой группе и удалятся вместе с ней, если вы её удалите.",
   "GroupMoveAll.doneWithTags":
     "Перенесли {notes} и {tags}: «<value>{from}</value>» → «<value>{to}</value>». Удалённые заметки остаются в этой группе и удалятся вместе с ней, если вы её удалите.",
+  "GroupMoveAll.doneUnnamed":
+    "Перенесли {notes} из «<value>{from}</value>» в другую группу. Удалённые заметки остаются в этой группе и удалятся вместе с ней, если вы её удалите.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "Перенесли {notes} и {tags} из «<value>{from}</value>» в другую группу. Удалённые заметки остаются в этой группе и удалятся вместе с ней, если вы её удалите.",
   "GroupMoveAll.keep": "Оставить группу",
   "GroupMoveAll.delete": "Удалить «{name}»…",
   "GroupMoveAll.failed": "Не удалось перенести данные",
-  "GroupMoveAll.otherGroup": "другая группа",
   "GroupPicker.label": "Группа: {name}",
   "GroupPicker.choose": "Выберите группу",
   "GroupPicker.tip": "{name} · {role}",
@@ -899,10 +908,13 @@ export default {
   "NotificationsScreen.roleOwner": "Теперь вы владелец группы «<group>{group}</group>».",
   "NotificationsScreen.roleMember": "Теперь вы участник группы «<group>{group}</group>».",
   "NotificationsScreen.invited": "Вас пригласили в группу «<group>{group}</group>».",
+  "NotificationsScreen.invitedUnnamed": "Вас пригласили в группу.",
   "NotificationsScreen.roleChanged": "Ваша роль в группе «<group>{group}</group>» изменилась.",
+  "NotificationsScreen.roleChangedUnnamed": "Ваша роль в группе изменилась.",
   "NotificationsScreen.removed": "Вас исключили из группы «<group>{group}</group>».",
+  "NotificationsScreen.removedUnnamed": "Вас исключили из группы.",
   "NotificationsScreen.owned": "Теперь вы владелец группы «<group>{group}</group>».",
-  "NotificationsScreen.someGroup": "без названия",
+  "NotificationsScreen.ownedUnnamed": "Теперь вы владелец группы.",
   "NotificationsScreen.reminderFirstNote":
     "Сохраните заметку, которую только что написали: пока она есть только в этом браузере. Добавьте способ входа — и она откроется на любом устройстве.",
   "NotificationsScreen.reminderThirdVisit":
@@ -1633,9 +1645,10 @@ export default {
     "Файл можно запрашивать раз в день. Попробуйте завтра после {time}.",
   "ProfileNotifications.emptyTitle": "Устройств пока нет",
   "ProfileNotifications.emptyText": "Добавьте этот браузер, чтобы получать в нём уведомления.",
-  "ProfileNotifications.device": "Устройство {id}",
+  "ProfileNotifications.unknownDevice": "Неизвестное устройство",
+  "ProfileNotifications.thisDevice": "Это устройство",
   "ProfileNotifications.added": "Добавлено {date}",
-  "ProfileNotifications.remove": "Убрать<hidden> устройство {id}</hidden>",
+  "ProfileNotifications.remove": "Убрать<hidden> {device}, добавлено {date}</hidden>",
   "ProfileNotifications.working": "Секунду…",
   "ProfileNotifications.add": "Добавить это устройство",
   "ProfilePicture.network":
@@ -2275,9 +2288,9 @@ export default {
   "AccountDelete.blocked":
     "У вас есть группы, которыми пользуются или за которые платят другие люди. Сначала разберитесь с каждой из них, а потом возвращайтесь.",
   "AuthScreen.demoNote":
-    "Это публичное демо, оно сбрасывается каждую ночь. В новых аккаунтах уже есть демо-данные, чтобы всё посмотреть.",
+    "Это публичное демо, оно сбрасывается каждую ночь. В новых аккаунтах уже есть демо-данные, чтобы всё посмотреть. Панель администратора демо тоже открыта всем, так что до ночного сброса другие посетители видят ваш e-mail и IP-адрес.",
   "AuthScreen.demoGuestNote":
-    "Это публичное демо, оно сбрасывается каждую ночь. В каждом новом аккаунте, гостевом или обычном, уже есть демо-данные.",
+    "Это публичное демо, оно сбрасывается каждую ночь. В каждом новом аккаунте, гостевом или обычном, уже есть демо-данные. Панель администратора демо тоже открыта всем, так что до ночного сброса другие посетители видят ваш e-mail и IP-адрес.",
   "AuthScreen.tryFirst": "Сначала попробуйте приложение или зарегистрируйтесь по почте.",
   "AuthScreen.invitedTitle": "Вас пригласили в группу",
   "AuthScreen.invitedSignIn": "Войдите, чтобы увидеть приглашение и вступить в группу.",

@@ -351,7 +351,7 @@ export default {
   "Import.readFailed": "Could not read this file",
   "Import.chooseAnother": "Choose another file",
   "Import.needsInput": "This file needs more from you",
-  "Import.needsInputCode": "The file can't be read until you answer. Reason: {reason}",
+  "Import.needsInputNoForm": "This file can't be read here. Choose another file.",
   "Import.readAgain": "Read again",
   "Import.readingAgain": "Reading again…",
   "Import.match": "Match the columns",
@@ -361,6 +361,7 @@ export default {
   },
   "Import.further": "Further down the file",
   "Import.line": "Line",
+  "Import.emptyCell": "Empty",
   "Import.problem": "Problem",
   "Import.more": {
     "one": "and {count} more",
@@ -403,6 +404,11 @@ export default {
   "Import.undo": "Undo import",
   "Import.undoing": "Undoing…",
   "Import.cancel": "Cancel",
+  "Import.cancelImport": "Cancel import",
+  "Import.cancelling": "Cancelling…",
+  "Import.cancelTitle": "Cancel this import?",
+  "Import.cancelText": "The file and its preview are deleted. Nothing from it was saved.",
+  "Import.cancelKeep": "Keep it",
   "Import.undone": "Import undone",
   "Import.gone": "This import is gone",
   "Import.goneText": "A file that was never imported is removed after a day.",
@@ -549,10 +555,13 @@ export default {
     'Moved {notes} from "<value>{from}</value>" to "<value>{to}</value>". Deleted notes stay in this group and go with it if you delete it.',
   "GroupMoveAll.doneWithTags":
     'Moved {notes} and {tags} from "<value>{from}</value>" to "<value>{to}</value>". Deleted notes stay in this group and go with it if you delete it.',
+  "GroupMoveAll.doneUnnamed":
+    'Moved {notes} from "<value>{from}</value>" to the other group. Deleted notes stay in this group and go with it if you delete it.',
+  "GroupMoveAll.doneWithTagsUnnamed":
+    'Moved {notes} and {tags} from "<value>{from}</value>" to the other group. Deleted notes stay in this group and go with it if you delete it.',
   "GroupMoveAll.keep": "Keep the group",
   "GroupMoveAll.delete": 'Delete "{name}"…',
   "GroupMoveAll.failed": "Could not move the data",
-  "GroupMoveAll.otherGroup": "the other group",
   "GroupPicker.label": "Group: {name}",
   "GroupPicker.choose": "Choose a group",
   "GroupPicker.tip": "{name} · {role}",
@@ -770,10 +779,13 @@ export default {
   "NotificationsScreen.roleOwner": "You're now an owner in “<group>{group}</group>”.",
   "NotificationsScreen.roleMember": "You're now a member in “<group>{group}</group>”.",
   "NotificationsScreen.invited": "You were invited to join “<group>{group}</group>”.",
+  "NotificationsScreen.invitedUnnamed": "You were invited to join a group.",
   "NotificationsScreen.roleChanged": "Your role in “<group>{group}</group>” changed.",
+  "NotificationsScreen.roleChangedUnnamed": "Your role in a group changed.",
   "NotificationsScreen.removed": "You were removed from “<group>{group}</group>”.",
+  "NotificationsScreen.removedUnnamed": "You were removed from a group.",
   "NotificationsScreen.owned": "You now own “<group>{group}</group>”.",
-  "NotificationsScreen.someGroup": "a group",
+  "NotificationsScreen.ownedUnnamed": "You now own a group.",
   "NotificationsScreen.reminderFirstNote":
     "Keep the note you just wrote. For now, it lives only in this browser. Add a sign-in method to open it on any device.",
   "NotificationsScreen.reminderThirdVisit":
@@ -1427,9 +1439,10 @@ export default {
     "You can request one file a day. Try again after {time} tomorrow.",
   "ProfileNotifications.emptyTitle": "No devices yet",
   "ProfileNotifications.emptyText": "Add this browser to get notifications on it.",
-  "ProfileNotifications.device": "Device {id}",
+  "ProfileNotifications.unknownDevice": "Unknown device",
+  "ProfileNotifications.thisDevice": "This device",
   "ProfileNotifications.added": "Added {date}",
-  "ProfileNotifications.remove": "Remove<hidden> device {id}</hidden>",
+  "ProfileNotifications.remove": "Remove<hidden> {device}, added {date}</hidden>",
   "ProfileNotifications.working": "Working…",
   "ProfileNotifications.add": "Add this device",
   "ProfilePicture.network": "Could not upload your picture. Check your connection and try again.",
@@ -2004,9 +2017,9 @@ export default {
   "AccountDelete.blocked":
     "You own groups that other people still use or pay for. Sort out each one first, then come back.",
   "AuthScreen.demoNote":
-    "This is a public demo that resets every night. New accounts come with demo data to explore.",
+    "This is a public demo that resets every night. New accounts come with demo data to explore. The demo's admin panel is public too, so other visitors can see your email address and IP address until the nightly reset.",
   "AuthScreen.demoGuestNote":
-    "This is a public demo that resets every night. Every new account, guest or not, comes with demo data to explore.",
+    "This is a public demo that resets every night. Every new account, guest or not, comes with demo data to explore. The demo's admin panel is public too, so other visitors can see your email address and IP address until the nightly reset.",
   "AuthScreen.tryFirst": "Try the app first, or sign up with your email.",
   "AuthScreen.invitedTitle": "You're invited to a group",
   "AuthScreen.invitedSignIn": "Sign in to see the invitation and join.",

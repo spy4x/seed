@@ -402,8 +402,7 @@ export default {
   "Import.readFailed": "Impossible de lire ce fichier",
   "Import.chooseAnother": "Choisir un autre fichier",
   "Import.needsInput": "Ce fichier a besoin de précisions de votre part",
-  "Import.needsInputCode":
-    "Le fichier ne peut pas être lu tant que vous n’avez pas répondu. Motif : {reason}",
+  "Import.needsInputNoForm": "Impossible de lire ce fichier ici. Choisissez un autre fichier.",
   "Import.readAgain": "Relire",
   "Import.readingAgain": "Nouvelle lecture…",
   "Import.match": "Associez les colonnes",
@@ -414,6 +413,7 @@ export default {
   },
   "Import.further": "Plus loin dans le fichier",
   "Import.line": "Ligne",
+  "Import.emptyCell": "Vide",
   "Import.problem": "Problème",
   "Import.more": {
     "one": "et {count} autre",
@@ -461,6 +461,11 @@ export default {
   "Import.undo": "Annuler l’import",
   "Import.undoing": "Annulation…",
   "Import.cancel": "Annuler",
+  "Import.cancelImport": "Abandonner l’import",
+  "Import.cancelling": "Abandon en cours…",
+  "Import.cancelTitle": "Abandonner cet import ?",
+  "Import.cancelText": "Le fichier et son aperçu sont supprimés. Rien n’en a été enregistré.",
+  "Import.cancelKeep": "Le garder",
   "Import.undone": "Import annulé",
   "Import.gone": "Cet import n’existe plus",
   "Import.goneText": "Un fichier jamais importé est supprimé au bout d’un jour.",
@@ -624,10 +629,13 @@ export default {
     "Vous avez déplacé {notes} de « <value>{from}</value> » vers « <value>{to}</value> ». Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
   "GroupMoveAll.doneWithTags":
     "Vous avez déplacé {notes} et {tags} de « <value>{from}</value> » vers « <value>{to}</value> ». Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
+  "GroupMoveAll.doneUnnamed":
+    "Vous avez déplacé {notes} de « <value>{from}</value> » vers l’autre groupe. Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "Vous avez déplacé {notes} et {tags} de « <value>{from}</value> » vers l’autre groupe. Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
   "GroupMoveAll.keep": "Garder le groupe",
   "GroupMoveAll.delete": "Supprimer « {name} »…",
   "GroupMoveAll.failed": "Impossible de déplacer les données",
-  "GroupMoveAll.otherGroup": "l’autre groupe",
   "GroupPicker.label": "Groupe : {name}",
   "GroupPicker.choose": "Choisir un groupe",
   "GroupPicker.tip": "{name} · {role}",
@@ -870,10 +878,13 @@ export default {
     "Vous êtes maintenant propriétaire de « <group>{group}</group> ».",
   "NotificationsScreen.roleMember": "Vous êtes maintenant membre de « <group>{group}</group> ».",
   "NotificationsScreen.invited": "Vous êtes invité à rejoindre « <group>{group}</group> ».",
+  "NotificationsScreen.invitedUnnamed": "Vous êtes invité à rejoindre un groupe.",
   "NotificationsScreen.roleChanged": "Votre rôle dans « <group>{group}</group> » a changé.",
+  "NotificationsScreen.roleChangedUnnamed": "Votre rôle dans un groupe a changé.",
   "NotificationsScreen.removed": "Vous avez été retiré de « <group>{group}</group> ».",
+  "NotificationsScreen.removedUnnamed": "Vous avez été retiré d’un groupe.",
   "NotificationsScreen.owned": "Vous êtes maintenant propriétaire de « <group>{group}</group> ».",
-  "NotificationsScreen.someGroup": "un groupe",
+  "NotificationsScreen.ownedUnnamed": "Vous êtes maintenant propriétaire d’un groupe.",
   "NotificationsScreen.reminderFirstNote":
     "Gardez la note que vous venez d’écrire. Pour l’instant, elle n’existe que dans ce navigateur. Ajoutez une méthode de connexion pour l’ouvrir sur n’importe quel appareil.",
   "NotificationsScreen.reminderThirdVisit":
@@ -1602,9 +1613,10 @@ export default {
     "Vous pouvez demander un fichier par jour. Réessayez demain après {time}.",
   "ProfileNotifications.emptyTitle": "Aucun appareil pour l’instant",
   "ProfileNotifications.emptyText": "Ajoutez ce navigateur pour y recevoir des notifications.",
-  "ProfileNotifications.device": "Appareil {id}",
+  "ProfileNotifications.unknownDevice": "Appareil inconnu",
+  "ProfileNotifications.thisDevice": "Cet appareil",
   "ProfileNotifications.added": "Ajouté {date}",
-  "ProfileNotifications.remove": "Retirer<hidden> l’appareil {id}</hidden>",
+  "ProfileNotifications.remove": "Retirer<hidden> {device}, ajouté {date}</hidden>",
   "ProfileNotifications.working": "En cours…",
   "ProfileNotifications.add": "Ajouter cet appareil",
   "ProfilePicture.network":
@@ -2239,9 +2251,9 @@ export default {
   "AccountDelete.blocked":
     "Vous êtes propriétaire de groupes que d’autres personnes utilisent ou paient encore. Réglez d’abord la situation de chacun, puis revenez.",
   "AuthScreen.demoNote":
-    "Ceci est une démo publique réinitialisée chaque nuit. Les nouveaux comptes contiennent des données d’exemple à explorer.",
+    "Ceci est une démo publique réinitialisée chaque nuit. Les nouveaux comptes contiennent des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’à la réinitialisation de la nuit, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
   "AuthScreen.demoGuestNote":
-    "Ceci est une démo publique réinitialisée chaque nuit. Chaque nouveau compte, invité ou non, contient des données d’exemple à explorer.",
+    "Ceci est une démo publique réinitialisée chaque nuit. Chaque nouveau compte, invité ou non, contient des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’à la réinitialisation de la nuit, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
   "AuthScreen.tryFirst":
     "Essayez d’abord l’application, ou créez un compte avec votre adresse e-mail.",
   "AuthScreen.invitedTitle": "Vous êtes invité dans un groupe",

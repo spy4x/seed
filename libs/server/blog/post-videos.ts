@@ -12,9 +12,11 @@ import {
   type PostVideo,
   type PostVideoDraftText,
   type PostVideoKind,
+  type PostVideoReviewRequest,
   PostVideoStatus,
   type PostVideoType,
 } from "@domain/blog"
+import { postVideoSendRows } from "./post-video-sends.ts"
 
 /** The multipart upload in progress for one post and kind. */
 export interface PostVideoUpload {
@@ -66,7 +68,7 @@ export interface PostVideoRows {
   ): Promise<PostVideoUpload | null>
   /**
    * Writes a finished upload as the post's draft cut of its kind: a new row at cut 1, or the old
-   * row with the new file, its cut number one higher and its approval cleared. The trigger queues
+   * row with the new file, its cut number one higher, its approval and review cleared. The trigger queues
    * the replaced file for deletion.
    */
   upsertCompleted(video: PostVideoCompleted): Promise<PostVideo>
@@ -86,6 +88,17 @@ export interface PostVideoRows {
     kind: PostVideoKind,
     text: PostVideoDraftText,
   ): Promise<PostVideo | { notDraft: true } | null>
+  /**
+   * Writes `review` as what is known about the post's cut of `kind` (only the video has one; the
+   * table refuses another kind) in any status, when the cut is number `cutVersion`, and answers
+   * it; `null` when there is no cut, or `{ cutChanged: true }` when another cut is current.
+   */
+  writeReview(
+    postId: string,
+    kind: PostVideoKind,
+    cutVersion: number,
+    review: PostVideoReviewRequest[`review`],
+  ): Promise<PostVideo | { cutChanged: true } | null>
 }
 
 interface PostVideoRow {
@@ -103,7 +116,7 @@ interface PostVideoRow {
 }
 
 /** Binds the video operations to `sql`, a client or a transaction. */
-export function postVideoRows(sql: postgres.Sql): PostVideoRows {
+export function postVideoRows(sql: postgres.Sql | postgres.TransactionSql): PostVideoRows {
   return {
     async postExists(postId) {
       const [row] = await sql`SELECT 1 FROM blog_posts WHERE id = ${postId}`
@@ -160,11 +173,13 @@ export function postVideoRows(sql: postgres.Sql): PostVideoRows {
           file_key = EXCLUDED.file_key, content_type = EXCLUDED.content_type,
           size = EXCLUDED.size, status = ${PostVideoStatus.DRAFT},
           cut_version = post_videos.cut_version + 1,
-          approved_at = NULL, approved_by_id = NULL, approved_by_name = NULL,
+          approved_at = NULL, approved_by_id = NULL, approved_by_name = NULL, review = NULL,
           updated_at = CURRENT_TIMESTAMP
         RETURNING id, post_id, kind, content_type, size, status, cut_version, approved_at,
           approved_by_name, created_at, updated_at
       `
+      // A new cut needs a new approval: no send queued for an older cut goes out.
+      await postVideoSendRows(sql).withdrawQueued(row.id)
       return toVideo(row)
     },
 
@@ -205,6 +220,20 @@ export function postVideoRows(sql: postgres.Sql): PostVideoRows {
         SELECT 1 FROM post_videos WHERE post_id = ${postId} AND kind = ${kind}
       `
       return exists ? { notDraft: true } : null
+    },
+
+    async writeReview(postId, kind, cutVersion, review) {
+      const [row] = await sql<PostVideoRow[]>`
+        UPDATE post_videos SET review = ${sql.json(review as postgres.JSONValue)}
+        WHERE post_id = ${postId} AND kind = ${kind} AND cut_version = ${cutVersion}
+        RETURNING id, post_id, kind, content_type, size, status, cut_version, approved_at,
+          approved_by_name, created_at, updated_at
+      `
+      if (row) return toVideo(row)
+      const [exists] = await sql`
+        SELECT 1 FROM post_videos WHERE post_id = ${postId} AND kind = ${kind}
+      `
+      return exists ? { cutChanged: true } : null
     },
   }
 }

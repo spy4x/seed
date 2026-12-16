@@ -31,6 +31,7 @@ function fakeServer(options: { storeRefuses?: boolean } = {}) {
   const videos = new Map<number, { size: number; status: number; cutVersion: number }>()
   const uploads = new Map<number, Upload>()
   const drafts: unknown[] = []
+  const reviews: unknown[] = []
   const puts: string[] = []
   const starts: string[] = []
   let ids = 0
@@ -94,6 +95,15 @@ function fakeServer(options: { storeRefuses?: boolean } = {}) {
       drafts.push(JSON.parse(String(init?.body)))
       return json({ video })
     }
+    m = path.match(/^\/posts\/[^/]+\/videos\/(video|short)\/review$/)
+    if (m && method === `PUT`) {
+      const video = videos.get(kindOf(m[1]))
+      if (!video) return refuse(404, `VIDEO_NOT_FOUND`)
+      const body = JSON.parse(String(init?.body))
+      if (body.cutVersion !== video.cutVersion) return refuse(409, `VIDEO_CUT_CHANGED`)
+      reviews.push(body)
+      return json({ video })
+    }
     m = path.match(/^\/posts\/[^/]+\/videos\/(video|short)\/uploads(?:\/([^/]+)\/(parts|complete))?$/)
     if (!m) return refuse(404, `NOT_FOUND`)
     const kind = kindOf(m[1])
@@ -118,6 +128,7 @@ function fakeServer(options: { storeRefuses?: boolean } = {}) {
     videos,
     uploads,
     drafts,
+    reviews,
     puts,
     starts,
     dropPutNumber: (n: number) => (dropPut = putCount + n),
@@ -138,6 +149,8 @@ function cutFolder(files: Record<string, string | Uint8Array> = {}) {
   const port: SendPorts[`files`] = {
     size: (path) => {
       const file = all[name(path)]
+      // A text file counts only when it is review.json: the other strings stand for missing files.
+      if (typeof file === `string` && name(path) === `review.json`) return Promise.resolve(file.length)
       return Promise.resolve(file instanceof Uint8Array ? file.byteLength : null)
     },
     read: (path, offset, length) => {
@@ -252,6 +265,52 @@ describe(`video:send`, () => {
     expect(server.drafts).toEqual([])
     expect(server.videos.get(1)).toEqual({ size: 10, status: 2, cutVersion: 4 })
     expect(lines).toContain(`video: the cut is approved or published; its text is left as it is.`)
+  })
+
+  const REVIEW = JSON.stringify({ recordingSeconds: 60 })
+
+  it(`sends review.json with the cut version of the long cut it just sent`, async () => {
+    const server = fakeServer()
+    await run(server, cutFolder({ "review.json": REVIEW }).port).done
+
+    expect(server.reviews).toEqual([{ cutVersion: 1, review: { recordingSeconds: 60 } }])
+  })
+
+  it(`sends it again on a rerun, for the cut the server already holds`, async () => {
+    const server = fakeServer()
+    const files = cutFolder({ "review.json": REVIEW }).port
+    await run(server, files).done
+    await run(server, cutFolder({ "long.mp4": new Uint8Array(6), "review.json": REVIEW }).port).done
+    const again = run(server, cutFolder({ "long.mp4": new Uint8Array(6), "review.json": REVIEW }).port)
+    await again.done
+
+    expect(server.reviews.map((r) => (r as { cutVersion: number }).cutVersion)).toEqual([1, 2, 2])
+    expect(again.lines).toContain(`video: wrote the review of cut 2.`)
+  })
+
+  it(`sends it for an approved cut too, which its text is not`, async () => {
+    const server = fakeServer()
+    server.videos.set(1, { size: 10, status: 2, cutVersion: 4 })
+    await run(server, cutFolder({ "review.json": REVIEW }).port).done
+
+    expect(server.drafts).toEqual([])
+    expect(server.reviews).toEqual([{ cutVersion: 4, review: { recordingSeconds: 60 } }])
+  })
+
+  it(`logs one line and succeeds when the folder has no review.json`, async () => {
+    const server = fakeServer()
+    const { done, lines } = run(server)
+    await done
+
+    expect(server.reviews).toEqual([])
+    expect(lines).toContain(`video: no review.json in /cut; the review material is not sent.`)
+  })
+
+  it(`refuses a review.json over 4 MiB by name before reading it, and one that is not JSON`, async () => {
+    const big = run(fakeServer(), cutFolder({ "review.json": `x`.repeat(4 * 1024 * 1024 + 1) }).port)
+    await expect(big.done).rejects.toThrow(`/cut/review.json is 4194305 bytes, over the 4194304`)
+    const bad = run(fakeServer(), cutFolder({ "review.json": `{` }).port)
+    await expect(bad.done).rejects.toThrow(`/cut/review.json is not valid JSON`)
   })
 
   it(`stops with a message naming SEED_UPLOAD_TOKEN when the server refuses the token, never showing it`, async () => {

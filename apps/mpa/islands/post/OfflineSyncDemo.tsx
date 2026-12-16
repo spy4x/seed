@@ -71,6 +71,7 @@ export default function OfflineSyncDemo({ figure }: { figure: FigureFrame }): JS
       title={t.t(`PostFigure.OfflineSyncDemo.title`)}
       lead={t.t(`PostFigure.OfflineSyncDemo.lead`)}
       caption={t.t(`PostFigure.OfflineSyncDemo.caption`)}
+      noScriptNote={t.t(`PostFigure.OfflineSyncDemo.noScript`)}
       controls={
         <div class="flex flex-wrap items-center gap-3">
           <SegmentedControl<Network>

@@ -231,6 +231,7 @@ Use Stripe's test-mode keys outside production.
 | `CATALOG_ITEM_PATH` | The website's item address for tracking links and IndexNow, with `{category}` and `{slug}`. Empty: `/{category}/{slug}`. | empty   | [Catalog](catalog.md)     |
 | `UMAMI_API_URL`     | Your self-hosted Umami's address, for click counts and the admin app's Stats page.                          | empty   | [Analytics](analytics.md) |
 | `UMAMI_API_TOKEN`   | A token from that Umami's `POST /api/auth/login`. Set both or neither. Never logged.                        | empty   | [Analytics](analytics.md) |
+| `UMAMI_PUBLIC_URL`  | The Umami address tracking links send visitors to, when the server reaches it elsewhere. Empty: `UMAMI_API_URL`. | empty   | [Catalog](catalog.md)     |
 
 Tracking links are on with the catalog once `MPA_DOMAIN` is set. Without the Umami values they go
 straight to the item, still tagged with `utm_source`.
@@ -268,6 +269,16 @@ routes answer 404. Register `https://<DOMAIN>/api/auth/google/callback`, or `/gi
 | `GITHUB_CLIENT_ID`     | GitHub's client id.     | [Sign-in providers](sign-in-providers.md) |
 | `GITHUB_CLIENT_SECRET` | GitHub's client secret. | [Sign-in providers](sign-in-providers.md) |
 
+## Passkeys in the Android app
+
+Set both or neither; one alone, or a malformed value, stops the API at start. Set, the site
+publishes `/.well-known/assetlinks.json` for the app and the API accepts the app's passkeys.
+
+| Variable                    | What it does                                                                             | Guide                                  |
+| --------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------- |
+| `ANDROID_APP_ID`            | The Android app's id, such as `com.example.app`.                                         | [The Android app](android.md#passkeys) |
+| `ANDROID_CERT_FINGERPRINTS` | The SHA-256 fingerprints of the keys that sign the app, comma-separated, colons optional. | [The Android app](android.md#passkeys) |
+
 ## Telegram
 
 | Variable                  | What it does                                                                                               | Guide                   |
@@ -292,7 +303,7 @@ routes answer 404. Register `https://<DOMAIN>/api/auth/google/callback`, or `/gi
 | `SPA_REALTIME`                   | `false` or `0` turns the WebSocket off: the page uses HTTP and checks for changes every 30 seconds. | [Offline](offline.md)                |
 | `SPA_OFFLINE`                    | `false` or `0` turns the offline layer off: no device copy and no queue of writes.                  | [Offline](offline.md)                |
 | `SPA_NOTES`                      | `false` or `0` hides the notes example's screens, with the API's `NOTES=false`.                     | [Start a product](start-a-product.md#settings) |
-| `SPA_CPU_LIMIT`, `SPA_MEM_LIMIT` | The SPA container's limits. Example: `4`, `4G`, which the development Vite server needs.            |                                      |
+| `SPA_CPU_LIMIT`, `SPA_MEM_LIMIT` | The SPA container's limits. Example: `4`, `4G`, which the development Vite server needs. On a server, `1` and `512M`: Docker refuses more CPUs than the server has. |                                      |
 | `ADMIN_DEV_MEM_LIMIT` | The development admin container's memory limit, for its Vite server. `1G` when empty. |  |
 
 ## Backups

@@ -115,8 +115,7 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "This channel no longer exists.",
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "This is the demo's admin account. Sign in with it in the admin panel instead.",
-  "Reason.DEMO_REFUSED":
-    "Not available in the public demo: this would change the real website or email real people.",
+  "Reason.DEMO_REFUSED": "The public demo's admin account can't do this.",
   "Reason.FILE_CONTENT": "This file's contents don't match its type.",
   "Reason.FILE_MISSING": "No file came through. Choose a file and try again.",
   "Reason.FILE_TOO_LARGE": "This file is too large.",
@@ -132,6 +131,7 @@ export default {
   "Reason.IDEMPOTENCY_KEY_REUSED":
     "Something went wrong sending this. Reload the page and try again.",
   "Reason.ID_ALREADY_EXISTS": "This already exists. Reload the page and try again.",
+  "Reason.IMPORT_BUSY": "We're still working on this import. Try again in a moment.",
   "Reason.IMPORT_REFUSED": "We can't import this file. Nothing was changed.",
   "Reason.INTERNAL_ERROR": "Something went wrong on our side. Try again.",
   "Reason.INVALID_CURSOR": "The list changed. Reload the page.",
@@ -183,6 +183,7 @@ export default {
   "Reason.REQUEST_ORIGIN_INVALID":
     "We couldn't verify where this request came from. Reload the page and try again.",
   "Reason.ROLE_INSUFFICIENT": "Your role in this group doesn't allow this.",
+  "Reason.ROLE_TOO_HIGH": "A token's role can't be higher than your own.",
   "Reason.SAME_GROUP": "This is already in that group.",
   "Reason.SEARCH_RATE_LIMITED": "Too many searches. Wait a minute and try again.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED": "Confirm that each new member adds to the group's bill.",
@@ -217,6 +218,10 @@ export default {
   "Reason.UTM_SOURCE_TAKEN": "Another channel already uses this source tag.",
   "Reason.USER_NOT_ACTIVE": "This account isn't active.",
   "Reason.VERSION_CONFLICT": "Someone else changed this. Reload to see their changes.",
+  "Reason.VIDEO_ALREADY_SENT": "A channel already sent this video, so it can't be withdrawn.",
+  "Reason.VIDEO_CUT_CHANGED":
+    "A new cut arrived since you watched this one. Watch the new cut, then approve it.",
+  "Reason.VIDEO_NOT_APPROVED": "This video is a draft, so there is no approval to withdraw.",
   "Reason.VIDEO_NOT_DRAFT":
     "This video is approved or published. Upload a new cut to change its text.",
   "Reason.VIDEO_NOT_FOUND": "This post has no video of this kind yet. Upload one first.",

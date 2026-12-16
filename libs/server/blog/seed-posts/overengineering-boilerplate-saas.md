@@ -11,7 +11,7 @@ tldr:
   - "Overengineering é construir uma funcionalidade de um jeito mais complicado do que ela precisa. Não é construir funcionalidades demais."
   - "O Seed de hoje constrói cada funcionalidade de ponta a ponta num único formato copiado, num só servidor, e tem todas as funcionalidades de produto que o v1 só planejou."
 topic: Cicatrizes
-intro: "O Seed teve uma primeira versão, de 2019 a 2022, e eu exagerei na engenharia. É assim que isso aparecia no roadmap, nos commits e nas pastas, e é isto que o Seed faz diferente agora."
+intro: "O Seed teve uma primeira versão, de 2019 a 2022, e eu exagerei na engenharia. O roadmap, os commits e as pastas mostram isso, e o Seed hoje é feito de outro jeito."
 relatedFeature: deploy
 coverAlt: "Um andaime roxo alto montado em volta de uma muda minúscula num vaso, ao lado de um vaso simples onde uma planta grande cresce sozinha."
 author: Anton Shubin
@@ -21,16 +21,16 @@ newsletter: true
 devto: false
 ---
 
-O que eu errei no Seed v1? Overengineering: montei o andaime de um produto grande antes de existir
-o produto. O próprio roadmap mostra isso. De 66 itens, 33 estavam marcados, e essa metade era
-quase toda ferramenta e encanamento de backend: um monorepo, regras de lint rígidas, um hook de
-pre-commit, classes base de CQRS, deploys no Google Cloud. Na outra metade ficou quase tudo o que
-uma pessoa usa: grupos, pagamentos, atualizações em tempo real, uso offline, upload de arquivos e o
-painel de administração.
+Eu exagerei na engenharia do Seed v1, a primeira versão deste boilerplate SaaS: montei o andaime de
+um produto grande antes de existir o produto. O próprio roadmap mostra isso. Metade dos seus 66
+itens estava marcada, e essa metade era quase toda ferramenta e encanamento de backend: um
+monorepo, regras de lint rígidas, um hook de pre-commit, classes base de CQRS, deploys no Google
+Cloud. Na outra metade ficou quase tudo o que uma pessoa usa: grupos, pagamentos, atualizações em
+tempo real, uso offline, upload de arquivos e o painel de administração. É uma armadilha fácil
+quando você constrói um boilerplate ou o seu primeiro SaaS: você pole a oficina em vez de fazer os
+móveis.
 
-Este post é para quem está construindo o próprio boilerplate SaaS, ou o primeiro SaaS, e desconfia
-que está polindo a oficina em vez de fazer os móveis. Cada número abaixo vem do código: o v1
-continua no repositório como a tag [`v1-final`](https://github.com/spy4x/seed/tree/v1-final), e os
+Cada número abaixo vem do código: o v1 continua no repositório como a tag [`v1-final`](https://github.com/spy4x/seed/tree/v1-final), e os
 comandos que usei para contar estão no [pull request](https://github.com/spy4x/seed/pull/823) que
 adicionou este post. Nenhuma lembrança foi ferida: eu só contei.
 

@@ -115,6 +115,108 @@ export function rows({ t, language }: Site): readonly CompareRow[] {
   ]
 }
 
+/** One product's "alternatives" blog post: the slug of its version in each language. */
+export interface AlternativesPost {
+  /** The English original's slug without `-alternatives`, such as `shipfast`. */
+  id: string
+  name: string
+  slugs: Readonly<Record<Language, string>>
+}
+
+/** The "<product> alternatives" posts `/compare` links to, one version per language. */
+export const ALTERNATIVES_POSTS: readonly AlternativesPost[] = [
+  {
+    id: `shipfast`,
+    name: `ShipFast`,
+    slugs: {
+      en: `shipfast-alternatives`,
+      de: `shipfast-alternative`,
+      es: `alternativas-a-shipfast`,
+      fr: `alternatives-a-shipfast`,
+      "pt-BR": `alternativas-ao-shipfast`,
+      ru: `alternativy-shipfast`,
+      ja: `shipfast-daitai`,
+      "zh-CN": `shipfast-tidai`,
+      ar: `badail-shipfast`,
+    },
+  },
+  {
+    id: `supastarter`,
+    name: `Supastarter`,
+    slugs: {
+      en: `supastarter-alternatives`,
+      de: `supastarter-alternative`,
+      es: `alternativas-a-supastarter`,
+      fr: `alternatives-a-supastarter`,
+      "pt-BR": `alternativas-ao-supastarter`,
+      ru: `alternativy-supastarter`,
+      ja: `supastarter-daitai`,
+      "zh-CN": `supastarter-tidai`,
+      ar: `badail-supastarter`,
+    },
+  },
+  {
+    id: `makerkit`,
+    name: `Makerkit`,
+    slugs: {
+      en: `makerkit-alternatives`,
+      de: `makerkit-alternative`,
+      es: `alternativas-a-makerkit`,
+      fr: `alternatives-a-makerkit`,
+      "pt-BR": `alternativas-ao-makerkit`,
+      ru: `alternativy-makerkit`,
+      ja: `makerkit-daitai`,
+      "zh-CN": `makerkit-tidai`,
+      ar: `badail-makerkit`,
+    },
+  },
+  {
+    id: `nextjs-saas-starter`,
+    name: `Next.js SaaS Starter`,
+    slugs: {
+      en: `nextjs-saas-starter-alternatives`,
+      de: `nextjs-saas-starter-alternativen`,
+      es: `alternativas-a-nextjs-saas-starter`,
+      fr: `alternatives-a-nextjs-saas-starter`,
+      "pt-BR": `alternativas-ao-nextjs-saas-starter`,
+      ru: `alternativy-nextjs-saas-starter`,
+      ja: `nextjs-saas-starter-daitai`,
+      "zh-CN": `nextjs-saas-starter-tidai`,
+      ar: `badail-nextjs-saas-starter`,
+    },
+  },
+  {
+    id: `open-saas`,
+    name: `Open SaaS`,
+    slugs: {
+      en: `open-saas-alternatives`,
+      de: `open-saas-alternativen`,
+      es: `alternativas-a-open-saas`,
+      fr: `alternatives-a-open-saas`,
+      "pt-BR": `alternativas-ao-open-saas`,
+      ru: `alternativy-open-saas`,
+      ja: `open-saas-daitai`,
+      "zh-CN": `open-saas-tidai`,
+      ar: `badail-open-saas`,
+    },
+  },
+  {
+    id: `saas-pegasus`,
+    name: `SaaS Pegasus`,
+    slugs: {
+      en: `saas-pegasus-alternatives`,
+      de: `saas-pegasus-alternativen`,
+      es: `alternativas-a-saas-pegasus`,
+      fr: `alternative-a-saas-pegasus`,
+      "pt-BR": `alternativas-ao-saas-pegasus`,
+      ru: `alternativy-saas-pegasus`,
+      ja: `saas-pegasus-daitai`,
+      "zh-CN": `saas-pegasus-tidai`,
+      ar: `badael-saas-pegasus`,
+    },
+  },
+]
+
 /** The facts that are not a yes or a no, and when each alternative is the better pick. */
 export function alternatives(t: Translator<string>): readonly Alternative[] {
   return [

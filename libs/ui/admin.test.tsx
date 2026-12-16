@@ -515,6 +515,14 @@ describe("one person in the admin app", () => {
     expect(find("[role=tabpanel]").textContent).toContain("ada@example.com")
   })
 
+  it(`draws the header card's facts with FactList`, async () => {
+    await mount(<AdminUserScreen {...userProps([])} />)
+    const list = find(`[data-e2e=admin-user-card] [data-e2e=fact-list]`)
+    expect(list.tagName).toBe(`DL`)
+    const terms = [...list.querySelectorAll(`dt`)].map((term) => term.textContent?.trim())
+    expect(terms).toEqual([`Created`, `Last seen`, `Sessions`, `Groups`])
+  })
+
   it("says on the Overview whether the person has used their billing trial", async () => {
     await mount(<AdminUserScreen {...userProps([])} />)
     expect(find("[role=tabpanel]").textContent).toContain("Billing trialNot used")
@@ -535,7 +543,7 @@ describe("one person in the admin app", () => {
     expect(find("[data-e2e=admin-user-preferences-theme]").textContent).toContain("Dark")
     expect(find("[data-e2e=admin-user-preferences-time-zone]").textContent).toContain(
       // The zone keeps its own direction inside an Arabic sentence, its parentheses in place.
-      "\u2068Berlin, Europe · GMT+2\u2069",
+      "\u2068Berlin, Europe\u00a0· GMT+2\u2069",
     )
     expect(find("[data-e2e=admin-user-preferences-time-zone]").textContent).toMatch(
       /(14:05|2:05\spm) there now/i,

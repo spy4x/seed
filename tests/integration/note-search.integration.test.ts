@@ -9,7 +9,8 @@ import { team, withSchema } from "./group-team.ts"
  * The note search against Postgres, built from `schema.sql` (the schema-snapshot test holds it
  * equal to the migrations). What it proves is who sees what: the membership is part of the search
  * query, so these steps search as people in, out of and removed from a group. Needs `DB_HOST`,
- * `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it fails when they are missing.
+ * `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they are
+ * missing.
  */
 
 Deno.test("the note search against Postgres", async (t) => {
@@ -157,6 +158,30 @@ Deno.test("the note search against Postgres", async (t) => {
         const [hit] = await notes.searchForMember(owner, "paths", NOTE_SEARCH_LIMIT)
 
         expect(hit.snippet).toBe("/usr/bin holds the tools.")
+      },
+    )
+
+    await t.step(
+      "a search limited to one group finds only that group's notes, and none of a stranger's",
+      async () => {
+        const { groupId, owner, stranger } = await team(sql)
+        const groupOf = async (userId: number, except = uuidV7()) =>
+          (await sql<{ groupId: string }[]>`
+            SELECT group_id FROM group_members WHERE user_id = ${userId} AND group_id <> ${except}
+          `)[0].groupId
+        const homeId = await groupOf(owner, groupId)
+        const strangersId = await groupOf(stranger)
+        await write(groupId, owner, "Team kayak")
+        await write(homeId, owner, "Home kayak")
+        await write(strangersId, stranger, "Stranger kayak")
+        const titlesIn = async (group: string) =>
+          (await notes.searchForMember(owner, "kayak", NOTE_SEARCH_LIMIT, group))
+            .map((hit) => hit.title)
+
+        expect((await titles(owner, "kayak")).sort()).toEqual(["Home kayak", "Team kayak"])
+        expect(await titlesIn(groupId)).toEqual(["Team kayak"])
+        expect(await titlesIn(homeId)).toEqual(["Home kayak"])
+        expect(await titlesIn(strangersId)).toEqual([])
       },
     )
   })

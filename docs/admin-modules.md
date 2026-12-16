@@ -86,8 +86,7 @@ other module's.
 
 ## Add a module
 
-1. Write the files above. `apps/admin/src/modules/coming-soon.tsx` holds a placeholder page while
-   the views are not built.
+1. Write the files above.
 2. Add one import and one line to `ADMIN_MODULES` in `apps/admin/src/modules/registry.ts`.
 3. Add the same line, in the same place, to `ADMIN_API_MODULES` in
    `apps/api/routes/admin/registry.ts`.

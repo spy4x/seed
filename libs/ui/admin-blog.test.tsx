@@ -240,6 +240,66 @@ describe("the blog list", () => {
     expect(line).toMatch(/^Goes live [^ ]+$/)
   })
 
+  it('shows "Unpublished" in the Published column for a once-published draft (#1592)', async () => {
+    const base = listed.posts[0]
+    const posts = [
+      {
+        ...base,
+        id: "0195f0b4-3c1e-7a00-8000-000000000010",
+        slug: "unpublished-draft",
+        title: "Unpublished draft",
+        status: "draft" as const,
+        publishAt: null,
+        publishedAt: "2026-10-01T10:00:00.000Z",
+      },
+      {
+        ...base,
+        id: "0195f0b4-3c1e-7a00-8000-000000000011",
+        slug: "fresh-draft",
+        title: "Fresh draft",
+        status: "draft" as const,
+        publishAt: null,
+        publishedAt: null,
+      },
+      {
+        ...base,
+        id: "0195f0b4-3c1e-7a00-8000-000000000012",
+        slug: "live-post",
+        title: "Live post",
+        status: "published" as const,
+        publishAt: "2026-10-01T10:00:00.000Z",
+        publishedAt: "2026-10-01T10:00:00.000Z",
+      },
+      {
+        ...base,
+        id: "0195f0b4-3c1e-7a00-8000-000000000013",
+        slug: "rescheduled-post",
+        title: "Rescheduled post",
+        status: "scheduled" as const,
+        publishAt: "2031-03-04T10:00:00.000Z",
+        publishedAt: "2026-10-01T10:00:00.000Z",
+      },
+    ]
+    await mount(
+      <AdminBlogListScreen
+        {...listProps([], {
+          list: { posts, counts: { all: 4, draft: 2, scheduled: 1, published: 1 } },
+        })}
+      />,
+    )
+    const headers = [...document.querySelectorAll("thead th")].map((th) => th.textContent?.trim())
+    const publishedCol = headers.indexOf("Published")
+    expect(publishedCol).toBeGreaterThan(-1)
+    const cells = [...document.querySelectorAll("tbody tr")].map(
+      (tr) => tr.querySelectorAll("td")[publishedCol]?.textContent?.trim() ?? "",
+    )
+    expect(cells[0]).toBe("Unpublished")
+    expect(cells[1]).toBe("Not yet")
+    expect(cells[2]).toContain("2026")
+    expect(cells[2]).not.toBe("Unpublished")
+    expect(cells[3]).toMatch(/^Goes live /)
+  })
+
   it("toggles the posts that need sharing with its count, which drops the status", async () => {
     const calls: unknown[][] = []
     const sharing = { activeChannels: 1, needsSharing: 2, toDo: {} }
@@ -459,6 +519,22 @@ describe("the blog editor", () => {
     expect(calls).toEqual([["change", { ...blogDraftOf(saved), title: "Jobs, explained" }]])
     await submit("[data-e2e=admin-blog-title-field]")
     expect(calls.at(-1)).toEqual(["save"])
+  })
+
+  it("focuses Title when opening a new post (#1593)", async () => {
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: null })} />)
+    expect(document.activeElement?.getAttribute("data-e2e")).toBe("admin-blog-title-field")
+  })
+
+  it("does not steal focus to Title when opening an existing post (#1593)", async () => {
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: saved })} />)
+    expect(document.activeElement?.getAttribute("data-e2e")).not.toBe("admin-blog-title-field")
+  })
+
+  it("keeps the title field at its full height when empty (#1593)", async () => {
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: null })} />)
+    const classes = find("[data-e2e=admin-blog-title-field]").className.split(" ")
+    expect(classes).toContain("h-14")
   })
 
   it("sets the post's language, and the post it translates from those in other languages, taking its cover (#527, #733)", async () => {
@@ -892,6 +968,15 @@ describe("the blog editor", () => {
     expect(has("[data-e2e=admin-blog-emailed]")).toBe(false)
   })
 
+  it("links a saved post, a draft too, to its video page; a new post has none", async () => {
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: saved })} />)
+    expect(find("[data-e2e=admin-blog-video-link]").getAttribute("href")).toBe(
+      `/blog/${saved.id}/video`,
+    )
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: null })} />)
+    expect(has("[data-e2e=admin-blog-video-link]")).toBe(false)
+  })
+
   it("refuses a time in the past before it asks the API", async () => {
     const calls: unknown[][] = []
     await mount(
@@ -976,6 +1061,66 @@ describe("the blog editor", () => {
     expect(has("[data-e2e=admin-blog-language-moves]")).toBe(false)
     await mount(<AdminBlogEditorScreen {...editorProps([], { value })} />)
     expect(has("[data-e2e=admin-blog-language-moves]")).toBe(false)
+  })
+
+  describe("writes the post's own text in the post's direction, whatever the admin's (#1266)", () => {
+    /** The fields that hold the post's own text, then the Preview tab's article. */
+    const POST_TEXT = [
+      "admin-blog-title-field",
+      "admin-blog-body",
+      "admin-blog-topic",
+      "admin-blog-description",
+      "admin-blog-seo-title",
+      "admin-blog-intro",
+    ]
+    const preview = {
+      parts: [{ kind: "html" as const, html: "<p>It is fast.</p>" }],
+      words: 3,
+      readingMinutes: 1,
+    }
+
+    /** Each field's and the preview's `lang` and `dir`, in an Arabic admin, for `value`. */
+    async function directions(value: BlogDraft): Promise<string[]> {
+      await mount(<AdminBlogEditorScreen {...editorProps([], { value })} />)
+      const fields = POST_TEXT.map((hook) => {
+        const field = find(`[data-e2e=${hook}]`)
+        return `${hook} ${field.getAttribute("lang")} ${field.getAttribute("dir")}`
+      })
+      await clickOn(find("#preview-tab"))
+      await mount(<AdminBlogEditorScreen {...editorProps([], { value, preview })} />)
+      const article = find("[data-e2e=admin-blog-preview]")
+      return [...fields, `preview ${article.getAttribute("lang")} ${article.getAttribute("dir")}`]
+    }
+
+    const expected = (language: string, dir: string) =>
+      [...POST_TEXT, "preview"].map((hook) => `${hook} ${language} ${dir}`)
+
+    beforeAll(() => {
+      document.documentElement.lang = "ar"
+      document.documentElement.dir = "rtl"
+    })
+    afterAll(() => {
+      document.documentElement.removeAttribute("lang")
+      document.documentElement.removeAttribute("dir")
+    })
+
+    it("an English post: lang en, left to right", async () => {
+      expect(await directions(blogDraftOf(saved))).toEqual(expected("en", "ltr"))
+    })
+
+    it("an Arabic post: lang ar, right to left", async () => {
+      expect(await directions({ ...blogDraftOf(saved), language: "ar" })).toEqual(
+        expected("ar", "rtl"),
+      )
+    })
+
+    it("a post whose language changes from en to ar in the editor follows the new language", async () => {
+      await mount(<AdminBlogEditorScreen {...editorProps([], { value: blogDraftOf(saved) })} />)
+      expect(find("[data-e2e=admin-blog-body]").getAttribute("dir")).toBe("ltr")
+      expect(await directions({ ...blogDraftOf(saved), language: "ar" })).toEqual(
+        expected("ar", "rtl"),
+      )
+    })
   })
 
   it("confirms a delete in a dialog that names the post", async () => {
@@ -1309,6 +1454,9 @@ describe("figure problems in the editor (#620)", () => {
     const goTo = find("[data-e2e=admin-blog-go-to-problems]")
     // The dialog's first focus: `showModal()` focuses the control marked `autofocus`.
     expect(goTo.hasAttribute("autofocus")).toBe(true)
+    const goToClasses = goTo.className.split(" ")
+    expect(goToClasses).toContain("text-sm")
+    expect(goToClasses).not.toContain("text-xs")
     expect(
       [...find("dialog").querySelectorAll("[autofocus]")].map((element) => element.textContent),
     ).toEqual(["Go to problems"])

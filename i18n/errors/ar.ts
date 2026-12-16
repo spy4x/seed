@@ -146,8 +146,7 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "هذه القناة لم تعد موجودة.",
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "هذا حساب المسؤول في العرض التجريبي. سجّل الدخول به في لوحة الإدارة بدلًا من هنا.",
-  "Reason.DEMO_REFUSED":
-    "غير متاح في العرض العام: هذا الإجراء سيغيّر الموقع الحقيقي أو يرسل بريدًا إلى أشخاص حقيقيين.",
+  "Reason.DEMO_REFUSED": "لا يستطيع حساب المسؤول في العرض العام القيام بهذا.",
   "Reason.FILE_CONTENT": "محتوى هذا الملف لا يطابق نوعه.",
   "Reason.FILE_MISSING": "لم يصلنا أي ملف. اختر ملفًا وحاول مرة أخرى.",
   "Reason.FILE_TOO_LARGE": "هذا الملف كبير جدًا.",
@@ -160,6 +159,7 @@ export default {
   "Reason.IDEMPOTENCY_KEY_INVALID": "حدث خطأ أثناء الإرسال. أعد تحميل الصفحة وحاول مرة أخرى.",
   "Reason.IDEMPOTENCY_KEY_REUSED": "حدث خطأ أثناء الإرسال. أعد تحميل الصفحة وحاول مرة أخرى.",
   "Reason.ID_ALREADY_EXISTS": "هذا موجود بالفعل. أعد تحميل الصفحة وحاول مرة أخرى.",
+  "Reason.IMPORT_BUSY": "ما زلنا نعمل على هذا الاستيراد. حاول مرة أخرى بعد قليل.",
   "Reason.IMPORT_REFUSED": "لا يمكننا استيراد هذا الملف. لم يتغير شيء.",
   "Reason.INTERNAL_ERROR": "حدث خطأ من جهتنا. حاول مرة أخرى.",
   "Reason.INVALID_CURSOR": "تغيّرت القائمة. أعد تحميل الصفحة.",
@@ -208,6 +208,7 @@ export default {
   "Reason.REQUEST_ORIGIN_INVALID":
     "لم نتمكن من التحقق من مصدر هذا الطلب. أعد تحميل الصفحة وحاول مرة أخرى.",
   "Reason.ROLE_INSUFFICIENT": "دورك في هذه المجموعة لا يسمح بذلك.",
+  "Reason.ROLE_TOO_HIGH": "لا يمكن أن يكون دور الرمز المميز أعلى من دورك.",
   "Reason.SAME_GROUP": "هذا موجود في تلك المجموعة بالفعل.",
   "Reason.SEARCH_RATE_LIMITED": "عمليات بحث كثيرة. انتظر دقيقة وحاول مرة أخرى.",
   "Reason.SEAT_PRICE_NOT_ACCEPTED": "أكّد أن كل عضو جديد يزيد فاتورة المجموعة.",
@@ -239,6 +240,10 @@ export default {
   "Reason.UTM_SOURCE_TAKEN": "وسم المصدر هذا مستخدم لقناة أخرى.",
   "Reason.USER_NOT_ACTIVE": "هذا الحساب غير نشط.",
   "Reason.VERSION_CONFLICT": "عدّل شخص آخر هذا المحتوى. أعد التحميل لترى تعديلاته.",
+  "Reason.VIDEO_ALREADY_SENT": "أرسلت قناة هذا الفيديو بالفعل، لذا لا يمكن سحبه.",
+  "Reason.VIDEO_CUT_CHANGED":
+    "وصلت نسخة جديدة بعد أن شاهدت هذه النسخة. شاهد النسخة الجديدة ثم وافق عليها.",
+  "Reason.VIDEO_NOT_APPROVED": "هذا الفيديو مسودة، فلا توجد موافقة لسحبها.",
   "Reason.VIDEO_NOT_DRAFT": "تمت الموافقة على هذا الفيديو أو نشره. ارفع نسخة جديدة لتغيير نصه.",
   "Reason.VIDEO_NOT_FOUND": "لا يحتوي هذا المنشور على فيديو من هذا النوع بعد. ارفع واحدًا أولًا.",
   "Reason.expired": "انتهت صلاحية هذا الرابط.",

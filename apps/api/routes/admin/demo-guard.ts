@@ -1,4 +1,5 @@
 import type { MiddlewareHandler } from "hono"
+import { AuthAuditEventType } from "@domain/identity"
 import type { APIContext } from "../../_types.ts"
 import { ADMIN_API_PREFIX } from "../../middlewares/admin-host.ts"
 import { errorResponse } from "../../services/error-response.ts"
@@ -20,7 +21,8 @@ export const DEMO_REFUSED = `Not available in the public demo`
  * - the newsletter's remove and resend drop or mail real subscribers;
  * - a job retried, run now or cancelled can send mail;
  * - a password-reset mail reaches a real visitor's inbox, and a new operator makes the worker wipe
- *   the demo.
+ *   the demo;
+ * - an operator token would let an agent into the operator area from anywhere.
  */
 const REFUSED_PATHS: readonly RegExp[] = [
   /^\/blog(\/|$)/,
@@ -30,6 +32,7 @@ const REFUSED_PATHS: readonly RegExp[] = [
   /^\/newsletter\/subscribers\/(remove|resend)$/,
   /^\/jobs(\/|$)/,
   /^\/users\/[^/]+\/(role|password-reset)$/,
+  /^\/operator-tokens(\/|$)/,
 ]
 
 /** Whether the public demo's admin account is refused `method` on `path` (the full API path). */
@@ -48,10 +51,31 @@ export function isRefusedInDemo(method: string, path: string): boolean {
   return REFUSED_PATHS.some((pattern) => pattern.test(inArea))
 }
 
+/** The audit events whose `identifier` names a newsletter subscriber: `news:j***@e***.com`. */
+const SUBSCRIBER_EVENTS: ReadonlySet<number> = new Set([
+  AuthAuditEventType.NEWSLETTER_SUBSCRIBER_REMOVED,
+  AuthAuditEventType.NEWSLETTER_CONFIRMATION_RESENT,
+])
+
+/**
+ * An audit row's `identifier` as the public demo's admin account may read it, in the audit log
+ * and on a person's page: a subscriber's masked address becomes `***` after the list's name. Only
+ * the private admin removes or resends ({@link REFUSED_PATHS}), so each such address is real.
+ */
+export function identifierForPublicDemo(
+  eventType: number | null,
+  identifier: string | null,
+): string | null {
+  return eventType !== null && SUBSCRIBER_EVENTS.has(eventType) && identifier
+    ? identifier.replace(/:.*$/s, `:***`)
+    : identifier
+}
+
 /**
  * Marks a request of the public demo's admin account (`publicDemoAdmin`), which the newsletter
- * reads to show only the fake subscribers, and refuses it every action {@link isRefusedInDemo}
- * names with 403. Mount it behind the area's role check, which sets `auth`.
+ * reads to show only the fake subscribers and the audit log and a person's page to hide
+ * subscribers' addresses ({@link identifierForPublicDemo}), and refuses it every action
+ * {@link isRefusedInDemo} names with 403. Mount it behind the area's role check, which sets `auth`.
  */
 export function createDemoGuard(
   isPublicDemoAdmin: (userId: number) => Promise<boolean>,

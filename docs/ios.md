@@ -28,18 +28,20 @@ Two settings make the app work offline:
   [Capacitor's config docs](https://capacitorjs.com/docs/config) ask; WebKit takes at most ten.
   `ios.limitsNavigationsToAppBoundDomains` in `capacitor.config.json` turns the restriction on.
 - **The user-agent marker.** `ios.appendUserAgent` adds `SeedApp-iOS` to the webview's user agent.
-  The SPA reads it once (`apps/spa/src/ios-app.ts`) to sell nothing inside the app, as the next
+  The SPA reads it once (`apps/spa/src/native-app.ts`) to sell nothing inside the app, as the next
   section says. Keep the marker as it is: the SPA looks for that string.
 
-`tests/ios-app.test.ts` checks these settings, and that the iOS and Android apps open the same
+`tests/native-apps.test.ts` checks these settings, and that the iOS and Android apps open the same
 address under the same id and name.
 
 ## The app sells nothing
 
 The App Store refuses an app that sells a digital subscription outside Apple's in-app purchase, or
 points people to such a purchase (App Review guideline 3.1.1). So the iOS app sells nothing: people
-subscribe on the website and sign in to the app with their account. With the marker in the user
-agent, the SPA's root turns `SellingContext` (`libs/ui/selling.ts`) off, and:
+subscribe on the website and sign in to the app with their account. The Android app sells nothing
+the same way, with its own marker ([The Android app](android.md#the-app-sells-nothing)), so this
+section holds for both. With the marker in the user agent, the SPA's root turns `SellingContext`
+(`libs/ui/selling.ts`) off, and:
 
 - the group page has no Billing tab, and its member count is no longer a link to it;
 - `/groups/:id/billing` and `/groups/:id/pricing` open the group's General tab instead;
@@ -112,7 +114,7 @@ Signing and uploading happen by hand in Xcode, so no certificate reaches CI or t
 Apple requires that an app which lets people create an account also lets them delete it from inside
 the app. The SPA does: Profile has a "Delete account" section (`libs/ui/account-delete.tsx`), which
 deletes the account after a grace period of 7 days (`ACCOUNT_DELETION_GRACE_DAYS` in
-`libs/domain/identity/+lib.ts`). Name it in the review notes.
+`libs/domain/identity/auth.ts`). Name it in the review notes.
 
 ## Known gaps
 
@@ -128,9 +130,10 @@ deletes the account after a grace period of 7 days (`ACCOUNT_DELETION_GRACE_DAYS
 - **Apple may refuse a wrapper.** App Review guideline 4.2, "Minimum Functionality", rejects apps
   that are little more than a website. If it refuses this one, the next step is to ship the SPA's
   files inside the app, which needs sign-in without cookies first
-  ([#1163](https://github.com/spy4x/seed/issues/1163)).
+  ([#202](https://github.com/spy4x/seed/issues/202) holds the plan).
 
 ## Next
 
 - [Start a product](start-a-product.md): everything else a product renames.
 - [The Android app](android.md): the same wrapper for Google Play.
+- [How to turn your web app into Android and iOS apps](https://seedsaas.com/blog/turn-web-app-into-android-and-ios-apps): why the apps open the hosted SPA, and what the stores may say.

@@ -77,7 +77,7 @@ export interface ImportCreateInput {
  * The columns {@link ImportRow} names. The JSON columns are read as text: the pool's camel-case
  * transform would rename the keys inside them, and a field key is the kind's, not ours.
  */
-function columns(sql: postgres.Sql) {
+function columns(sql: postgres.Sql | postgres.TransactionSql) {
   return sql`
     imports.id, imports.group_id AS "groupId", imports.kind, imports.status,
     imports.user_id AS "userId", imports.file_name AS "fileName", imports.file_size AS "fileSize",
@@ -391,6 +391,22 @@ export class PostgresImportRepository {
         RETURNING ${columns(tx)}
       `
       return toSummary(updated, this.kinds)
+    })
+  }
+
+  /**
+   * Deletes a read but unsaved import (`READY` or `NEEDS_INPUT`) with its file, in one transaction,
+   * for those who may save it; its `import_records` go by cascade (there are none before a save).
+   * Cancelling again finds no import.
+   */
+  async cancel(groupId: string, id: string, actorId: number): Promise<void> {
+    await this.sql.begin(async (tx) => {
+      const { row } = await this.lockVisible(tx, groupId, id, actorId)
+      if (row.status !== ImportStatus.READY && row.status !== ImportStatus.NEEDS_INPUT) {
+        throw notReady(row.status)
+      }
+      await announceImport(tx, groupId, actorId, IMPORT_EVENTS.cancelled)
+      await tx`DELETE FROM imports WHERE id = ${id} AND group_id = ${groupId}`
     })
   }
 

@@ -30,7 +30,7 @@ test.describe("without JavaScript", () => {
   test("a visitor reads the comparison: its title, check date, a captioned table with headers, and the sources", async ({ page }) => {
     await page.goto("/compare")
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "How Seed compares to other SaaS starters",
+      "SaaS boilerplate comparison: Seed and five other starters",
     )
     await expect(page.locator("[data-e2e=page-hero-meta] time[datetime='2026-10-16']"))
       .toHaveText("16 Oct 2026")

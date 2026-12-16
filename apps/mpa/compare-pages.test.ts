@@ -6,7 +6,7 @@ import Layout from "./routes/_layout.tsx"
 import Compare from "./routes/[[lang]]/compare.tsx"
 import { handler as comparePageHandler } from "./routes/[[lang]]/compare/[slug].tsx"
 import { handler as sitemap } from "./routes/sitemap.xml.ts"
-import { CHECKED_ON, COMPARE_PAGES, comparePageHead } from "./compare-data.tsx"
+import { ALTERNATIVES_POSTS, CHECKED_ON, COMPARE_PAGES, comparePageHead } from "./compare-data.tsx"
 import { localePath, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
@@ -114,6 +114,21 @@ describe("the page of Seed against one alternative", () => {
     }
   })
 
+  for (const prefix of [``, `/ru`, `/de`]) {
+    it(`names one language prefix in the canonical address and language links of a missing comparison at ${prefix}/compare (#1475)`, async () => {
+      const { status, html } = await get(`${prefix}/compare/no-such-xyz`)
+
+      expect(status).toBe(404)
+      expect(html).toContain(`<link rel="canonical" href="${site}${prefix}/compare/no-such-xyz"`)
+      const languageLinks = [...html.matchAll(/<a [^>]*hreflang="([^"]+)"[^>]*>/g)]
+      expect(languageLinks.length).toBeGreaterThan(0)
+      for (const [link, language] of languageLinks) {
+        const own = language === `en` ? `` : `/${language}`
+        expect(link).toContain(`href="${own}/compare/no-such-xyz"`)
+      }
+    })
+  }
+
   it("answers another language's address in that language, its title naming the product", async () => {
     for (
       const [language, slug, product, dir] of [
@@ -178,6 +193,20 @@ describe("the page of Seed against one alternative", () => {
         ),
         "build-it-yourself": undefined,
       })
+    }
+  })
+
+  it("links /compare to each alternatives post at its address in the page's language", async () => {
+    for (const [path, language] of [[`/compare`, `en`], [`/de/compare`, `de`]] as const) {
+      const { html } = await get(path)
+      const links = [
+        ...html.matchAll(/<a href="([^"]+)"[^>]*data-e2e="compare-alternatives-post"/g),
+      ]
+        .map((match) => match[1])
+
+      expect(links, path).toEqual(
+        ALTERNATIVES_POSTS.map(({ slugs }) => localePath(language, `/blog/${slugs[language]}`)),
+      )
     }
   })
 

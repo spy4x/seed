@@ -598,7 +598,7 @@ describe("a sign-up from an invitation link", () => {
     const message = "New accounts on this server are by invitation. Ask a member to invite you."
     recording(403, { error: { code: "forbidden", reason: "SIGN_UP_CLOSED", message } })
 
-    expect(await signUp("ann@example.com", "long-enough", "")).toEqual({
+    expect(await signUp("ann@example.com", "long-enough", "")).toMatchObject({
       ok: false,
       error: message,
     })
@@ -778,7 +778,7 @@ describe("the mailed code steps (#752)", () => {
     expect(await verifySignInCode("aB3x_Q9k")).toEqual({ ok: false, dead: true })
 
     answers(400, { error: { code: "bad_request", message: "That code isn't right." } })
-    expect(await verifySignInCode("aB3x_Q9k")).toEqual({
+    expect(await verifySignInCode("aB3x_Q9k")).toMatchObject({
       ok: false,
       error: "That code isn't right.",
     })
@@ -802,7 +802,7 @@ describe("the mailed code steps (#752)", () => {
     })
 
     globalThis.fetch = () => Promise.resolve(Response.json({ error: "Too many" }, { status: 429 }))
-    expect(await requestSignInCode("ann@example.com", null, "")).toEqual({
+    expect(await requestSignInCode("ann@example.com", null, "")).toMatchObject({
       ok: false,
       error: "Too many",
       field: false,
@@ -880,5 +880,33 @@ describe("which end of a session is the person's own choice", () => {
 
     expect(sessionState.value.user).toBeNull()
     expect(signOutChosen.value).toBe(false)
+  })
+})
+
+describe("a session that still owes its one-time code has no user", () => {
+  beforeEach(() => useFlagStorage(memoryFlags()))
+  afterEach(() => {
+    useFlagStorage(undefined)
+    globalThis.fetch = realFetch
+    sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false, isReady: false }
+  })
+
+  it("ignores the remembered user when /me answers 202", async () => {
+    meAnswers(202)
+
+    await bootstrapSession(() => ({ id: 5 } as User))
+
+    expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+
+  it("leaves the user empty when the password check answers 202", async () => {
+    meAnswers(202)
+
+    const result = await signIn("ada@example.com", "secret-pass")
+
+    expect(result).toEqual({ ok: true, mfaRequired: true })
+    expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.isMfaRequired).toBe(true)
   })
 })

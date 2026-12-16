@@ -36,7 +36,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * the real sign-in route, the real sign-in and the real counter over `password_failures`, with a
  * clock the test moves. The limit per network address is switched off, so only the lock can refuse.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -348,16 +348,23 @@ Deno.test("wrong passwords at every signed-in step share one lock per account (#
     await t.step(
       "the right password is then refused with the time to wait, at any step",
       async () => {
+        // The signed-in lock runs on the wall clock (60 s from the sixth guess), so a loaded
+        // runner can read a second or two less by the time these requests arrive.
         const locked = {
           status: 429,
-          retryAfter: "60",
           body: {
             code: "rate_limited",
             message: "Too many wrong passwords. Try again in 1 minute.",
           },
         }
-        expect(await post("/auth/totp/disconnect", { password: PASSWORD })).toEqual(locked)
-        expect(await post("/auth/totp/connect/start", { password: PASSWORD })).toEqual(locked)
+        for (const path of ["/auth/totp/disconnect", "/auth/totp/connect/start"]) {
+          const answer = await post(path, { password: PASSWORD })
+          expect({ status: answer.status, body: answer.body }).toEqual(locked)
+          expect(answer.retryAfter).toMatch(/^\d+$/)
+          const seconds = Number(answer.retryAfter)
+          expect(seconds).toBeGreaterThanOrEqual(55)
+          expect(seconds).toBeLessThanOrEqual(60)
+        }
         expect(await sql`SELECT 1 FROM user_totp`).toEqual([])
       },
     )

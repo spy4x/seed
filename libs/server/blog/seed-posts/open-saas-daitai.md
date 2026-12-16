@@ -60,6 +60,8 @@ Wasp はフルスタックフレームワークです。ページ、ルート、
 
 出典：[Open SaaS の README](https://github.com/wasp-lang/open-saas)、[Makerkit の価格](https://makerkit.dev/pricing)、[Supastarter](https://supastarter.dev/)、[Seed の README](https://github.com/spy4x/seed)。Makerkit の価格は割引後のもので、定価は 349 ドルと 649 ドルです。「未確認」は、私が読んだページに記載が見つからなかったという意味で、機能がないという意味ではありません。
 
+[完全な比較表](/ja/compare)では、Open SaaS を含む 6 つのスターターを並べて比べています。
+
 ## チーム向けプロダクトに合う代替は？
 
 まさにこのために Seed を作りました。登録すると全員にグループができ、グループには閲覧者からオーナーまでのロールとメールでの招待があります。Stripe の課金はメンバー単位で、数量はメンバー数に合わせて変わります。無料プラン、14 日間のトライアル、支払い失敗後の猶予期間もあります（[課金のドキュメント](https://github.com/spy4x/seed/blob/main/docs/billing.md)）。仕組みは[グループのページ](/ja/features/groups)で見られます。
