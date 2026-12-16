@@ -3,12 +3,23 @@ import { live } from "@server/blog/public-blog.ts"
 import { PostgresBlogComments } from "@server/blog/postgres-comments.ts"
 
 /** The sample comments: who writes (an index into the fake people), when, and the text. */
-const SAMPLE_COMMENTS: readonly { author: number; ago: number; approved: boolean; body: string }[] = [
-  { author: 0, ago: 3 * 24 * 60, approved: true, body: `Clear and short. The part on setup saved me an hour.` },
-  { author: 1, ago: 2 * 24 * 60, approved: true, body: `Thanks for writing this down. Will you cover backups next?` },
-  { author: 2, ago: 90, approved: false, body: `Is this safe to run on a small server?` },
-  { author: 3, ago: 20, approved: false, body: `Great read, I shared it with my team.` },
-]
+const SAMPLE_COMMENTS: readonly { author: number; ago: number; approved: boolean; body: string }[] =
+  [
+    {
+      author: 0,
+      ago: 3 * 24 * 60,
+      approved: true,
+      body: `Clear and short. The part on setup saved me an hour.`,
+    },
+    {
+      author: 1,
+      ago: 2 * 24 * 60,
+      approved: true,
+      body: `Thanks for writing this down. Will you cover backups next?`,
+    },
+    { author: 2, ago: 90, approved: false, body: `Is this safe to run on a small server?` },
+    { author: 3, ago: 20, approved: false, body: `Great read, I shared it with my team.` },
+  ]
 
 /**
  * Writes a few comments on the website's first live posts, some approved and some waiting, so the

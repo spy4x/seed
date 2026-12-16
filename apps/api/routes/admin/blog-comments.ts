@@ -6,13 +6,10 @@ import {
   ADMIN_BLOG_COMMENTS_DEFAULT_LIMIT,
   ADMIN_BLOG_COMMENTS_MAX_LIMIT,
   type AdminBlogComment,
-  blogCommentStatusSchema,
   type BlogCommentStatus,
+  blogCommentStatusSchema,
 } from "@domain/blog"
-import {
-  type BlogCommentActor,
-  PostgresBlogComments,
-} from "@server/blog/postgres-comments.ts"
+import { type BlogCommentActor, PostgresBlogComments } from "@server/blog/postgres-comments.ts"
 import type { APIContext } from "../../_types.ts"
 import { errorResponse, validationResponse } from "../../services/error-response.ts"
 

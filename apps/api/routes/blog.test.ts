@@ -73,8 +73,7 @@ function buildApp(limit?: Parameters<typeof createPublicBlogRoute>[1]) {
     feed: () => (calls.push([`feed`]), Promise.resolve([])),
     comments: (
       slug,
-    ) => (calls.push([`comments`, slug]),
-      Promise.resolve(slug === post.slug ? [comment] : null)),
+    ) => (calls.push([`comments`, slug]), Promise.resolve(slug === post.slug ? [comment] : null)),
   }
   return { app: createPublicBlogRoute(reads, limit), calls }
 }

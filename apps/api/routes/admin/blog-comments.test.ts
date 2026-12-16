@@ -46,7 +46,11 @@ function buildApp(role: UserRole = UserRole.OPERATOR) {
   const calls: unknown[][] = []
   const comments: AdminBlogCommentsService = {
     list: (status, limit) => (calls.push([`list`, status, limit]), Promise.resolve([comment])),
-    moderate: (id, to, actor) => (calls.push([`moderate`, id, to, actor]),
+    moderate: (
+      id,
+      to,
+      actor,
+    ) => (calls.push([`moderate`, id, to, actor]),
       Promise.resolve(id === ID ? { ...comment, status: to } : null)),
   }
   const route = createAdminRoute({
@@ -70,7 +74,9 @@ describe(`operator area: blog comment routes`, () => {
   it(`answers 404 to a viewer on every path and calls nothing`, async () => {
     const { app, calls } = buildApp(UserRole.VIEWER)
 
-    for (const [method, path] of [[`GET`, ``], [`POST`, `/${ID}/approve`], [`POST`, `/${ID}/remove`]]) {
+    for (
+      const [method, path] of [[`GET`, ``], [`POST`, `/${ID}/approve`], [`POST`, `/${ID}/remove`]]
+    ) {
       expect((await request(app, path, method)).status).toBe(404)
     }
     expect(calls).toEqual([])

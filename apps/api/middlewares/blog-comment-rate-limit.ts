@@ -1,9 +1,5 @@
 import type { MiddlewareHandler } from "hono"
-import {
-  type Clock,
-  createStoreLimiter,
-  type RateLimitStore,
-} from "@spy4x/platform/rate-limit"
+import { type Clock, createStoreLimiter, type RateLimitStore } from "@spy4x/platform/rate-limit"
 import {
   createRateLimitMiddleware,
   type RateLimitContext,

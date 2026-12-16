@@ -84,7 +84,13 @@ Deno.test(`a new comment waits and names its author by first and last name, trim
     expect(created?.status).toBe(`pending`)
     expect(created?.authorName).toBe(`Maya Chen`)
     expect(created?.body).toBe(`Nice post.`)
-    expect(Object.keys(created!).sort()).toEqual([`authorName`, `body`, `createdAt`, `id`, `status`])
+    expect(Object.keys(created!).sort()).toEqual([
+      `authorName`,
+      `body`,
+      `createdAt`,
+      `id`,
+      `status`,
+    ])
     expect(await comments.listApproved(`hello`)).toEqual([])
   })
 })

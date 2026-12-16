@@ -38,7 +38,9 @@ export interface BlogCommentsRouteDependencies {
  * the slug (the answer of the public blog), 415 for a body not declared as JSON, 413 over the byte
  * cap, 400 for a body that is not JSON or not `{ body }`.
  */
-export function createBlogCommentsRoute(dependencies: BlogCommentsRouteDependencies): Hono<APIContext> {
+export function createBlogCommentsRoute(
+  dependencies: BlogCommentsRouteDependencies,
+): Hono<APIContext> {
   return new Hono<APIContext>()
     .use(dependencies.auth.isAuthenticated2FA)
     .use(dependencies.mutationGuards.signedIn)
@@ -49,7 +51,10 @@ export function createBlogCommentsRoute(dependencies: BlogCommentsRouteDependenc
         return errorResponse(c, `not_found`, { message: BLOG_POST_NOT_FOUND })
       }
       const input = blogCommentCreateSchema(
-        await readJsonBody(c, { maxBytes: BLOG_COMMENT_BODY_MAX_BYTES, requireJsonContentType: true }),
+        await readJsonBody(c, {
+          maxBytes: BLOG_COMMENT_BODY_MAX_BYTES,
+          requireJsonContentType: true,
+        }),
       )
       if (input instanceof type.errors) return validationResponse(c, input)
       const comment = await dependencies.create(slug, c.get(`auth`)!.user.id, input.body)
