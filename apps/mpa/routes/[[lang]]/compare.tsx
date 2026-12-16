@@ -17,7 +17,7 @@ import {
   CompareTable,
   link,
   PRODUCTS,
-  rows,
+  tableRows,
   useCheckedOn,
 } from "../../compare-data.tsx"
 import {
@@ -101,7 +101,7 @@ function Table(): JSX.Element {
         <CompareTable
           caption={t.t(`Compare.caption`, { date: checkedOn })}
           products={PRODUCTS}
-          rows={rows(site)}
+          rows={tableRows(site)}
         />
         <ul class="flex max-w-3xl list-disc flex-col gap-2 ps-6 text-sm text-muted">
           <li>{rich(`Compare.gap`, { status: link(href(`/features#status`)) })}</li>
