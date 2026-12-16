@@ -1,6 +1,6 @@
 import { publicFetch, type SubscribersFetch } from "./subscribers.ts"
 
-/** What an e-mail's unsubscribe link ended in; see `UnsubscribeState` for the page. */
+/** What an e-mail's unsubscribe link ended in; see `EmailUnsubscribeState` for the page. */
 export type UnsubscribeResult = "done" | "not-recognised" | "unavailable"
 
 /** The call behind one kind of e-mail's unsubscribe page: its API `path` and its token's cap. */
@@ -8,7 +8,7 @@ export function createUnsubscribeApi(
   { path, maxLength }: { path: string; maxLength: number },
   fetcher: SubscribersFetch = publicFetch,
 ) {
-  /** Whether `token` is worth posting: the API reads no token longer than `maxLength`, none is empty. */
+  /** Whether `token` is worth posting: not empty and no longer than the API reads (`maxLength`). */
   const usable = (token: string): boolean => token !== `` && token.length <= maxLength
   return {
     usable,

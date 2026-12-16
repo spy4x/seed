@@ -1,6 +1,6 @@
 /**
- * The unsubscribe page, here for the weekly digest, driven in a browser DOM (happy-dom): the one question, the
- * app's callback on submit, each outcome and where focus goes.
+ * The unsubscribe page of any kind of e-mail, driven in a browser DOM (happy-dom) with the weekly
+ * digest's words: the one question, the callback on submit, each outcome and where focus goes.
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
