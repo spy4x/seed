@@ -774,11 +774,11 @@ services:
         - POSTGRES_IMAGE=docker.io/library/postgres:19.0
     restart: unless-stopped
     # The owner of infra/configs/vapid.json, which `deno task deploy` makes readable by its owner
-    # only; the api service reads it as the same user.
+    # only; the api and worker services read it as the same user.
     user: "1000:1000"
     volumes:
       # Long form, as in the api service: a missing file fails the start instead of Docker creating
-      # an empty directory there. Shared label (`z`), so both containers can read it.
+      # an empty directory there. Shared label (`z`), so every container that mounts it can read it.
       - type: bind
         source: ../../infra/configs/vapid.json
         target: /run/vapid.json
@@ -916,7 +916,8 @@ services:
       - ../../deno.jsonc:/app/deno.jsonc:z
       # Long form so a missing file fails the start with an error instead of Docker creating an
       # empty directory there. `deno task deploy` generates the file on the server. Shared label
-      # (`z`): the backup service reads it too, and a private one would lock either out.
+      # (`z`): the worker and backup services read it too, and a private one would lock the others
+      # out.
       - type: bind
         source: ../../infra/configs/vapid.json
         target: /app/vapid.json
@@ -1113,11 +1114,20 @@ services:
       args:
         - DENO_VERSION=${DENO_VERSION}
         - BASE_IMAGE=${PROJECT}/deno-base:${DENO_VERSION}
-    command: [ 'deno', 'run', '--allow-sys', '--allow-env', '--allow-net', '--allow-read=/tmp/images,libs/server/blog/seed-posts', '--allow-write=/tmp/images', '--allow-run=vips,vipsheader', 'apps/worker/+main.ts' ]
+    command: [ 'deno', 'run', '--allow-sys', '--allow-env', '--allow-net', '--allow-read=/tmp/images,libs/server/blog/seed-posts,vapid.json', '--allow-write=/tmp/images', '--allow-run=vips,vipsheader', 'apps/worker/+main.ts' ]
     volumes:
       - ../../apps:/app/apps:z
       - ../../libs:/app/libs:z
       - ../../deno.jsonc:/app/deno.jsonc:z
+      # The API's web push keys, as the api service mounts them, but read-only: the worker only
+      # signs with them. A missing file fails the start.
+      - type: bind
+        source: ../../infra/configs/vapid.json
+        target: /app/vapid.json
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z
     user: "1000:1000"
     environment:
       - HOME=/home/deno
@@ -1199,6 +1209,9 @@ services:
       - TELEGRAM_BOT_USERNAME=${TELEGRAM_BOT_USERNAME:-}
       - TELEGRAM_POLLING=${TELEGRAM_POLLING:-}
       - TELEGRAM_API_URL=${TELEGRAM_API_URL:-}
+      # Web push (docs/aggregate-extras.md): the worker signs a notification's push as this address,
+      # with the keys in /app/vapid.json, as the API does.
+      - DEV_EMAIL=${DEV_EMAIL}
     deploy:
       resources:
         limits:

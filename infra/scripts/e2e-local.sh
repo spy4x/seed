@@ -82,7 +82,8 @@
 # Playwright workers passes 500.
 #   systemd-run --user --scope --quiet -p TasksMax=3000 -p MemoryMax=8G deno task e2e:local
 #
-# The API reads its web push keys from this run's scratch folder (`VAPID_KEYS_PATH`), a copy of
+# The API and the worker read their web push keys from this run's scratch folder
+# (`VAPID_KEYS_PATH`), a copy of
 # infra/configs/vapid.json or new keys, so nothing is written to the checkout's root or
 # infra/configs/. It never prints a secret.
 set -euo pipefail

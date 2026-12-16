@@ -13,6 +13,7 @@ import {
   type WebPushSender,
   type WebPushSenderOptions,
 } from "@spy4x/integrations/push"
+import type { FileSystemPort } from "@spy4x/platform/server"
 import { AccessError, type UserPushTokenPublic } from "@domain/identity"
 import type { PushTokenRecord, PushTokenStore } from "./push-token-store.ts"
 
@@ -154,4 +155,19 @@ export async function createWebPushService(
     await vapidPublicKey(vapidKeys),
     sender,
   )
+}
+
+/**
+ * Builds the service from the VAPID key file at `path`, as the API and the worker do at start-up.
+ * Throws, naming the path, when the file is missing, so a process without it stops there.
+ */
+export async function readWebPushService(
+  fs: Pick<FileSystemPort, `readText`>,
+  path: string,
+  senderOptions: PushSenderOptions,
+  store: PushTokenStore,
+): Promise<WebPushService> {
+  const keys = await fs.readText(path)
+  if (keys === null) throw new Error(`The VAPID keys file is missing: ${path}`)
+  return await createWebPushService(keys, senderOptions, store)
 }

@@ -51,7 +51,8 @@ SPA_CONTAINER="template-e2e-spa-$$"
 ERROR_TRACKER_ORIGIN=https://errors.example.com
 export ERROR_TRACKER_ORIGIN
 
-# The API reads vapid.json from its working directory. Reuse existing keys; never replace them, and
+# The API and the worker read vapid.json from their working directory. Reuse existing keys; never
+# replace them, and
 # never leave a file in infra/configs/ that was not there. Checked before the trap below, which
 # deletes the root vapid.json: only one this script made.
 if [ -e vapid.json ]; then

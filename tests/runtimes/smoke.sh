@@ -38,7 +38,8 @@ RUNTIMES=${RUNTIMES:-deno node bun}
 API_PORT=${API_PORT:-8000}
 MPA_PORT=${MPA_PORT:-8001}
 
-# The API reads vapid.json from its working directory. Reuse existing keys; never replace them, and
+# The API and the worker read vapid.json from their working directory. Reuse existing keys; never
+# replace them, and
 # never leave a file in infra/configs/ that was not there.
 if [ -e vapid.json ]; then
   echo "vapid.json exists in the repository root; move it away first"
