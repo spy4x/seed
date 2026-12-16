@@ -136,21 +136,6 @@ const telegram = telegramSetup
   ? new TelegramClient({ token: telegramSetup.token, apiBaseUrl: telegramSetup.apiBaseUrl })
   : null
 
-// A notification written with `{ push: true }` goes to every device of its person
-// (docs/aggregate-extras.md), signed with the API's keys file, which compose mounts here too. A
-// missing file, or no DEV_EMAIL to sign as, stops the worker, as it stops the API.
-const devEmail = processEnv.get("DEV_EMAIL")
-if (!devEmail) {
-  console.error("❌ Missing environment variable: DEV_EMAIL")
-  exitProcess(1)
-}
-const push = await readWebPushService(
-  runtimeFileSystem,
-  vapidKeysPath({ VAPID_KEYS_PATH: processEnv.get("VAPID_KEYS_PATH") }),
-  { subject: `mailto:${devEmail}` },
-  createPushTokenStore(sql),
-)
-
 // IndexNow (docs/blog.md): with `INDEXNOW_KEY` and `MPA_DOMAIN`, a blog post that goes live,
 // changes, moves or leaves is announced to the search engines. A malformed key stops the worker.
 const indexNow = readIndexNowSetup(processEnv, processEnv.get("ENV") === "dev" ? "dev" : "prod")
@@ -207,6 +192,21 @@ try {
   console.error(`❌ ${(error as Error).message}`)
   exitProcess(1)
 }
+
+// A notification written with `{ push: true }` goes to every device of its person
+// (docs/aggregate-extras.md), signed with the API's keys file, which compose mounts here too. A
+// missing file, or no DEV_EMAIL to sign as, stops the worker, as it stops the API.
+const devEmail = processEnv.get("DEV_EMAIL")
+if (!devEmail) {
+  console.error("❌ Missing environment variable: DEV_EMAIL")
+  exitProcess(1)
+}
+const push = await readWebPushService(
+  runtimeFileSystem,
+  vapidKeysPath({ VAPID_KEYS_PATH: processEnv.get("VAPID_KEYS_PATH") }),
+  { subject: `mailto:${devEmail}` },
+  createPushTokenStore(sql),
+)
 
 // A committed group change is announced on a Postgres channel; the API process, which holds the
 // sockets, turns it into a hint for the group's members. The same table holds jobs: a row that
