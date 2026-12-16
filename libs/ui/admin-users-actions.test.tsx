@@ -429,6 +429,7 @@ describe("one person in the admin app, with the people actions", () => {
       [AuthAuditEventType.PASSWORD_RESET_SENT, "operator:7"],
       [AuthAuditEventType.USERS_EXPORTED, "operator:7 q=ada"],
       [AuthAuditEventType.PICTURE_REMOVED_BY_OPERATOR, "operator:7"],
+      [AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR, "operator:7"],
     ] as const
     await mount(
       <AdminUserScreen
@@ -455,6 +456,7 @@ describe("one person in the admin app, with the people actions", () => {
         "Password-reset email sent by an operator",
         "User list exported",
         "Profile picture removed by an operator",
+        "Weekly digest turned off by an operator",
         "operator:7 q=ada",
       ]
     ) {
