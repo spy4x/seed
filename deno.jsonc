@@ -38,6 +38,7 @@
     "./libs/server/notifications",
     "./libs/server/subscribers",
     "./libs/server/telegram",
+    "./libs/server/push",
     "./libs/server/signals",
     "./libs/ui"
   ],
@@ -503,6 +504,7 @@
     "@server/notifications/": "./libs/server/notifications/",
     "@server/subscribers/": "./libs/server/subscribers/",
     "@server/telegram/": "./libs/server/telegram/",
+    "@server/push/": "./libs/server/push/",
     "@server/signals/": "./libs/server/signals/",
     "@platform/": "./libs/platform/",
     "@i18n/": "./i18n/",
