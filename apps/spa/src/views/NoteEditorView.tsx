@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef } from "preact/hooks"
 import { useLocation } from "wouter-preact"
 import { canMutateNotes } from "@domain/groups"
 import { type NoteDialog, NoteEditorScreen } from "@ui/note-editor-screen.tsx"
-import { ATTACH_BUTTON_ID } from "@ui/note-attachments.tsx"
-import { attachmentsStore } from "../state/attachments.ts"
+import { ATTACH_BUTTON_ID } from "@ui/record-attachments.tsx"
+import { noteAttachmentsStore } from "../state/attachments.ts"
 import { moveTargetsOf } from "@ui/notes-screen.tsx"
 import { NOTE_PATHS } from "@ui/progressive.tsx"
 import { groupsStore } from "../state/groups.ts"
@@ -64,18 +64,18 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
       void store.open(groupId, noteId)
       void tagsStore.open(groupId)
       void membersStore.open(groupId)
-      if (filesOn()) void attachmentsStore.open(groupId, noteId)
+      if (filesOn()) void noteAttachmentsStore.open(groupId, noteId)
     }
   }, [groupId, noteId])
   // Files that waited for the network upload once it is back.
   useEffect(() => {
-    const flush = () => void attachmentsStore.flush()
+    const flush = () => void noteAttachmentsStore.flush()
     addEventListener("online", flush)
     return () => removeEventListener("online", flush)
   }, [])
   // Files of a note created offline wait for its create: each change to the queue sends them once
   // it has left. Watching the layer itself covers one that starts after the page.
-  useEffect(() => watchNotesQueue(() => void attachmentsStore.flush()), [])
+  useEffect(() => watchNotesQueue(() => void noteAttachmentsStore.flush()), [])
 
   const membership = groupId
     ? groupsStore.groups.value.find((group) => group.id === groupId)
@@ -101,8 +101,8 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
   const members = membersStore.groupId.value === groupId ? membersStore.members.value : null
   const canWrite = membership !== undefined && canMutateNotes(membership.role)
   // With files off the editor draws no Attachments section: every upload would only fail.
-  const attachments = filesOn() && attachmentsStore.groupId.value === groupId
-    ? attachmentsStore
+  const attachments = filesOn() && noteAttachmentsStore.groupId.value === groupId
+    ? noteAttachmentsStore
     : null
   const moveTargets = membership && canMutateNotes(membership.role)
     ? moveTargetsOf(groupsStore.groups.value, membership.id)
@@ -222,7 +222,7 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
           if (creating) {
             const note = await store.create()
             if (!note) return
-            void attachmentsStore.created(note.id)
+            void noteAttachmentsStore.created(note.id)
             toasts.success({
               title: t.t(`NoteEditorView.createdTitle`),
               body: t.t(`NoteEditorView.created`, { title: isolate(note.title) }),
@@ -238,7 +238,7 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
               dataE2E: "note-saved",
             })
             const toList = () => navigate(NOTE_PATHS.list)
-            if (filesOn() && attachmentsStore.unsent.peek()) leaveGuard.navigate(toList)
+            if (filesOn() && noteAttachmentsStore.unsent.peek()) leaveGuard.navigate(toList)
             else toList()
           }
         }}
@@ -264,7 +264,7 @@ export function NoteEditorView({ noteId = null }: { noteId?: string | null }) {
         navigate={navigate}
       />
       <UnsavedGuard
-        when={store.unsaved.value || (filesOn() && attachmentsStore.unsent.value)}
+        when={store.unsaved.value || (filesOn() && noteAttachmentsStore.unsent.value)}
         owns={(url) => isSpaPath(url.pathname)}
         navigate={navigate}
         leaveGuard={leaveGuard}

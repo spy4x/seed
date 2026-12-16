@@ -60,8 +60,8 @@ function fakeCalls(overrides: Partial<AttachmentDependencies> = {}) {
   let online = true
   const queued = new Set<string>()
   const dependencies: AttachmentDependencies = {
-    list: ({ noteId }) => {
-      calls.push(`list ${noteId}`)
+    list: ({ recordId }) => {
+      calls.push(`list ${recordId}`)
       return Promise.resolve<AttachmentListResult>({ attachments: [], usage })
     },
     sign: ({ name }) => {
@@ -96,7 +96,7 @@ function fakeCalls(overrides: Partial<AttachmentDependencies> = {}) {
       return Promise.resolve({ url: `https://files.test/get/${id}` })
     },
     canCall: () => online,
-    noteQueued: (noteId) => queued.has(noteId),
+    recordQueued: (recordId) => queued.has(recordId),
     locale: () => `en-GB`,
     ...overrides,
   }
@@ -224,7 +224,10 @@ describe(`note attachments store`, () => {
   })
 
   it(`keeps files chosen for a new note waiting, and uploads them once the note is created`, async () => {
+    const signedFor: string[] = []
     const { dependencies, calls } = fakeCalls()
+    const sign = dependencies.sign
+    dependencies.sign = (input) => (signedFor.push(input.recordId), sign(input))
     const store = createAttachmentsStore(dependencies)
     await store.open(GROUP, null)
 
@@ -237,6 +240,7 @@ describe(`note attachments store`, () => {
     await settle()
     expect(store.rows.value.map((row) => row.status)).toEqual([`ready`])
     expect(calls).toContain(`sign scan.pdf`)
+    expect(signedFor).toEqual([NOTE])
     expect(store.usage.value).toMatchObject({ maxFiles: 100 })
   })
 
@@ -541,8 +545,8 @@ describe(`note attachments store`, () => {
     const late = deferred<AttachmentListResult>()
     const other = `0199c3a0-0000-7000-8000-000000000009`
     const { dependencies } = fakeCalls({
-      list: ({ noteId }) =>
-        noteId === NOTE ? late.promise : Promise.resolve({ attachments: [], usage }),
+      list: ({ recordId }) =>
+        recordId === NOTE ? late.promise : Promise.resolve({ attachments: [], usage }),
     })
     const store = createAttachmentsStore(dependencies)
     const first = store.open(GROUP, NOTE)
@@ -552,7 +556,7 @@ describe(`note attachments store`, () => {
       usage,
     })
     await first
-    expect(store.noteId.value).toBe(other)
+    expect(store.recordId.value).toBe(other)
     expect(store.rows.value).toEqual([])
   })
 
@@ -570,6 +574,31 @@ describe(`note attachments store`, () => {
     fail = true
     const expired = await store.link(`abc`).then(() => null, (cause: Error) => cause.message)
     expect(english(expired)).toBe(`This link expired. Try again.`)
+  })
+
+  it(`says a full record is a full note when the server refuses a file for that reason`, async () => {
+    const full = new RealtimeRequestError(`bad_request`, `full`, { code: `RECORD_FULL`, limit: 10 })
+    const { dependencies } = fakeCalls({ sign: () => Promise.reject(full) })
+    const store = createAttachmentsStore(dependencies)
+    await store.open(GROUP, NOTE)
+    store.add([file(`scan.pdf`)])
+    await settle()
+    expect(english(store.rows.value[0].error!)).toBe(
+      `A note can hold up to 10 files. scan.pdf wasn't attached.`,
+    )
+  })
+
+  it(`words a full record with the kind's own sentence when one is given`, async () => {
+    const full = new RealtimeRequestError(`bad_request`, `full`, { code: `RECORD_FULL`, limit: 3 })
+    const { dependencies } = fakeCalls({ sign: () => Promise.reject(full) })
+    const store = createAttachmentsStore(dependencies, { recordFull: `TaskFiles.full` })
+    await store.open(GROUP, NOTE)
+    store.add([file(`scan.pdf`)])
+    await settle()
+    expect(store.rows.value[0].error).toEqual({
+      key: `TaskFiles.full`,
+      values: { count: 3, name: `scan.pdf` },
+    })
   })
 })
 
