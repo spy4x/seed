@@ -165,7 +165,7 @@ it("turns the digest off, says so, and reads the person's digest again", async (
   expect(toasts.list.value.map((toast) => toast.body)).toEqual([`Weekly digest turned off.`])
 })
 
-it("keeps the API's reason and says nothing when turning the digest off is refused", async () => {
+it("keeps the API's reason, says nothing and reads the digest again when turning it off is refused", async () => {
   const { request, calls } = fakeRequest((path) =>
     path.endsWith(`/off`)
       ? Promise.resolve(fail(409, "This weekly digest is already off"))
@@ -174,12 +174,17 @@ it("keeps the API's reason and says nothing when turning the digest off is refus
   const toasts = createToastStore()
   const state = createApiTokensState(request, toasts)
   await state.turnOffWeeklyDigest(42)
-  expect(calls).toEqual([`POST /api/admin/users/42/weekly-digest/off`])
+  expect(calls).toEqual([
+    `POST /api/admin/users/42/weekly-digest/off`,
+    `GET /api/admin/users/42/weekly-digest`,
+  ])
   expect(state.digestAction.value).toEqual({
     pending: false,
     error: "This weekly digest is already off",
   })
   expect(toasts.list.value).toEqual([])
+  await state.loadWeeklyDigest(43)
+  expect(state.digestAction.value.error).toBeNull()
 })
 
 it("sends one turn-off however often the button is pressed", async () => {

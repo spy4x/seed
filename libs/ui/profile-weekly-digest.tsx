@@ -73,7 +73,7 @@ export function WeeklyDigestSection(
                 : { on: false },
             )}
         >
-          <Stack gap="md">
+          <Stack gap="md" class="max-w-md">
             <div data-e2e="digest-on">
               <ToggleField
                 id="digest-on"

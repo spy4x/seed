@@ -120,6 +120,11 @@ export function createApiTokensState(request: AdminFetch, toasts: ToastStore) {
     },
 
     loadWeeklyDigest(userId: number): Promise<void> {
+      // Another person's refusal must not show in this person's dialog.
+      const shown = digest.value.userId
+      if (shown !== null && shown !== userId && !digestAction.value.pending) {
+        digestAction.value = { pending: false, error: null }
+      }
       return loadPanel(
         digest,
         userId,
@@ -141,7 +146,8 @@ export function createApiTokensState(request: AdminFetch, toasts: ToastStore) {
       )
       if (!result.ok) {
         digestAction.value = { pending: false, error: result.error.message }
-        return
+        // A 409 means it is off already: read it again so the panel stops offering "Turn off".
+        return await state.loadWeeklyDigest(userId)
       }
       digestAction.value = { pending: false, error: null }
       toasts.success({
