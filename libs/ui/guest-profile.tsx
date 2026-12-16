@@ -183,6 +183,8 @@ export const GUEST_REFUSALS: Record<GuestLimitedAction | "other", { title: strin
     upload: { title: `GuestProfile.uploadTitle`, text: `GuestProfile.uploadText` },
     billing: { title: `GuestProfile.billingTitle`, text: `GuestProfile.billingText` },
     telegram: { title: `GuestProfile.telegramTitle`, text: `GuestProfile.telegramText` },
+    // The reader UI (#1818) gives comments their own wording; until then the generic one.
+    comment: { title: `GuestProfile.otherTitle`, text: `GuestProfile.otherText` },
     other: { title: `GuestProfile.otherTitle`, text: `GuestProfile.otherText` },
   }
 
