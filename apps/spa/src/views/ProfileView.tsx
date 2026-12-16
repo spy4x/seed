@@ -52,6 +52,7 @@ import { createDataExportStore, DATA_EXPORT_DOWNLOAD_PATH } from "../state/data-
 import { notificationsStore } from "../state/notifications.ts"
 import { createPictureStore, pictureCalls } from "../state/profile-picture.ts"
 import { createTelegramStore, telegramHttp } from "../state/telegram.ts"
+import { createWeeklyDigestStore, weeklyDigestCalls } from "../state/weekly-digest.ts"
 import { passwordChangedMessage } from "./password-changed-message.ts"
 import { isProviderProofFresh, withPasskeyProof } from "./provider-proof-fresh.ts"
 import { supportsPasskeys } from "@spy4x/platform/browser/passkey"
@@ -131,6 +132,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
         }),
     })
   )
+  const [weeklyDigest] = useState(() => createWeeklyDigestStore(weeklyDigestCalls))
   // The wait for the bot stops with the page.
   useEffect(() => () => telegram.closeCode(), [])
   const groups = groupsStore.groups.value
@@ -184,6 +186,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     // With files off the export answers `FILES_OFF`: its row is not drawn, so nothing to read.
     if (filesOn()) void dataExport.load()
     void telegram.load()
+    void weeklyDigest.load()
   }, [session.user?.id, session.isMfaRequired])
 
   // While the file is prepared: the inbox notice the worker writes moves the bell's count, which
@@ -543,6 +546,12 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
           downloadHref: DATA_EXPORT_DOWNLOAD_PATH,
         }
         : undefined}
+      weeklyDigest={{
+        value: weeklyDigest.state.value,
+        error: weeklyDigest.error.value,
+        pending: weeklyDigest.pending.value,
+        onSave: (setting) => void weeklyDigest.save(setting),
+      }}
       telegram={{
         status: telegram.status.value,
         code: telegram.code.value,
