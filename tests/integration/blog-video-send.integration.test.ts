@@ -524,3 +524,92 @@ Deno.test(`job: a sender's problem fails the send with that problem`, async () =
     ])
   })
 })
+
+/** A send's `attempted_at`, which the job writes before it calls the sender. */
+async function attemptedAt(sql: postgres.Sql, sendId: string): Promise<Date | null> {
+  const [row] = await sql<{ attemptedAt: Date | null }[]>`
+    SELECT attempted_at FROM post_video_sends WHERE id = ${sendId}
+  `
+  return row.attemptedAt
+}
+
+const CUT_OFF = `An earlier run stopped before the channel answered and may have sent the video. ` +
+  `Check the channel before sending it again.`
+
+Deno.test(`job: a queued send is marked attempted before the sender is called once, then sent`, async () => {
+  await withSchema(async (sql) => {
+    const { sendId } = await approvedSend(sql)
+    expect(await attemptedAt(sql, sendId)).toBeNull()
+    let markedWhenCalled: Date | null = null
+    const sender = fakeSender()
+    await runJob(sql, sendId, async (input) => {
+      markedWhenCalled = await attemptedAt(sql, sendId)
+      return await sender.send(input)
+    })
+    expect(markedWhenCalled).not.toBeNull()
+    expect(sender.calls).toHaveLength(1)
+    expect((await sends(sql)).map((s) => s.status)).toEqual([PostVideoSendStatus.SENT])
+    expect(await attemptedAt(sql, sendId)).not.toBeNull()
+  })
+})
+
+Deno.test(`job: a send marked attempted by a cut-off run is not sent again and fails with a check-the-channel error`, async () => {
+  await withSchema(async (sql) => {
+    const { sendId } = await approvedSend(sql)
+    await sql`UPDATE post_video_sends SET attempted_at = CURRENT_TIMESTAMP WHERE id = ${sendId}`
+    const sender = fakeSender()
+    await runJob(sql, sendId, sender.send)
+    expect(sender.calls).toHaveLength(0)
+    const [send] = await sends(sql)
+    expect([send.status, send.url, send.error]).toEqual([
+      PostVideoSendStatus.FAILED,
+      null,
+      CUT_OFF,
+    ])
+  })
+})
+
+Deno.test(`job: a sender that throws fails the run, and the retry fails the send without calling it again`, async () => {
+  await withSchema(async (sql) => {
+    const { sendId } = await approvedSend(sql)
+    let calls = 0
+    const throwing: VideoSender = () => {
+      calls++
+      return Promise.reject(new Error(`connection reset`))
+    }
+    await expect(runJob(sql, sendId, throwing)).rejects.toThrow(`connection reset`)
+    expect((await sends(sql)).map((s) => s.status)).toEqual([PostVideoSendStatus.QUEUED])
+    expect(await attemptedAt(sql, sendId)).not.toBeNull()
+    await runJob(sql, sendId, throwing)
+    expect(calls).toBe(1)
+    const [send] = await sends(sql)
+    expect([send.status, send.error]).toEqual([PostVideoSendStatus.FAILED, CUT_OFF])
+  })
+})
+
+Deno.test(`withdraw: a send in flight (queued and attempted) is refused with VIDEO_ALREADY_SENT`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, videoId, sendId, actor, approval } = await approvedSend(sql)
+    await sql`UPDATE post_video_sends SET attempted_at = CURRENT_TIMESTAMP WHERE id = ${sendId}`
+    expect(await refusal(approval.withdraw(postId, VIDEO, actor))).toBe(`VIDEO_ALREADY_SENT`)
+    expect((await videoRow(sql, videoId)).status).toBe(PostVideoStatus.APPROVED)
+    expect((await sends(sql)).map((s) => s.status)).toEqual([PostVideoSendStatus.QUEUED])
+  })
+})
+
+Deno.test(`a new cut withdraws the unmarked queued sends and leaves a queued send marked attempted alone`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, actor, approval } = await setup(sql)
+    await channel(sql, `telegram`)
+    await channel(sql, `telegram`)
+    await approval.approve(postId, VIDEO, { cutVersion: 1 }, actor)
+    const [{ id: sendId }] = await sends(sql)
+    await sql`UPDATE post_video_sends SET attempted_at = CURRENT_TIMESTAMP WHERE id = ${sendId}`
+    await newCut(sql, postId)
+    const after = await sends(sql)
+    expect(after.find((s) => s.id === sendId)!.status).toBe(PostVideoSendStatus.QUEUED)
+    expect(after.filter((s) => s.id !== sendId).map((s) => s.status)).toEqual([
+      PostVideoSendStatus.WITHDRAWN,
+    ])
+  })
+})
