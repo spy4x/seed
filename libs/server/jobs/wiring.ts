@@ -16,18 +16,26 @@ import type { PasswordResetMailDeps } from "./password-reset-mail.ts"
 import type { SubscribersSetup } from "../subscribers/subscribers.ts"
 import { JOB_RETRY } from "./job-failures.ts"
 import { JOB_AGGREGATE, JOB_AGGREGATE_ID, LEGACY_JOB_AGGREGATE_ID } from "./jobs.ts"
-import { type JobDefinition, type JobDeps, JOBS, SLOW_JOB_KINDS } from "./registry.ts"
+import {
+  BULK_JOB_KINDS,
+  type JobDefinition,
+  type JobDeps,
+  JOBS,
+  SLOW_JOB_KINDS,
+} from "./registry.ts"
 import type { ServerFiles } from "../files/files.ts"
 import { NOTES_ON } from "../notes/setup.ts"
 
 /**
- * The worker's outbox lanes, one processor each (docs/jobs.md, "Lanes"): the slow jobs, and every
- * other row, group changes included. Each lane runs one row at a time, so a batch of photos never
- * holds a sign-in code back. Together they claim every kind exactly once.
+ * The worker's outbox lanes, one processor each (docs/jobs.md, "Lanes"): the image jobs, the bulk
+ * jobs, and every other row, group changes included. Each lane runs one row at a time, so a batch
+ * of photos or a newsletter send never holds a sign-in code back. Together they claim every kind
+ * exactly once.
  */
 export const OUTBOX_LANES: readonly OutboxKindFilter[] = [
   { only: SLOW_JOB_KINDS },
-  { except: SLOW_JOB_KINDS },
+  { only: BULK_JOB_KINDS },
+  { except: [...SLOW_JOB_KINDS, ...BULK_JOB_KINDS] },
 ]
 
 /**

@@ -15,8 +15,10 @@ import {
   OUTBOX_CLEANUP_JOB,
 } from "@server/jobs/jobs.ts"
 import { createOutboxProcessor, OUTBOX_LANES, startRepeatingJobs } from "@server/jobs/wiring.ts"
-import { defineJob, JOBS, SLOW_JOB_KINDS } from "@server/jobs/registry.ts"
+import { BULK_JOB_KINDS, defineJob, JOBS, SLOW_JOB_KINDS } from "@server/jobs/registry.ts"
 import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "@server/files/images.ts"
+import { SIGN_IN_CODE_MAIL_JOB } from "@server/jobs/sign-in-code-mail.ts"
+import { SUBSCRIBER_SEND_ISSUE_JOB } from "@server/jobs/subscriber-mail.ts"
 import { JOB_RETRY } from "@server/jobs/job-failures.ts"
 import { passwordResetExpiry, passwordResetRequests } from "@server/auth/password-reset.ts"
 import {
@@ -839,8 +841,8 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
 })
 
 /**
- * Every kind of {@link JOBS} with a handler that records the kind it ran. A slow kind waits for
- * `slow` before it returns, as an image does for `vips`.
+ * Every kind of {@link JOBS} with a handler that records the kind it ran. An image or bulk kind
+ * waits for `slow` before it returns, as an image does for `vips`.
  */
 function recordingJobs(seen: string[], slow: Promise<void> = Promise.resolve()) {
   return JOBS.map((job) =>
@@ -849,7 +851,9 @@ function recordingJobs(seen: string[], slow: Promise<void> = Promise.resolve()) 
       label: job.label,
       handler: () => async (event) => {
         seen.push(event.eventKind)
-        if (SLOW_JOB_KINDS.includes(event.eventKind)) await slow
+        if (SLOW_JOB_KINDS.includes(event.eventKind) || BULK_JOB_KINDS.includes(event.eventKind)) {
+          await slow
+        }
       },
     })
   )
@@ -875,7 +879,7 @@ function lane(sql: postgres.Sql, jobs: ReturnType<typeof recordingJobs>, index: 
 Deno.test("the worker's lanes", async (t) => {
   await withSchema(async (sql) => {
     await t.step(
-      "the image lane runs both image jobs, the other lane every other job, none both",
+      "the image lane runs both image jobs, the bulk lane the long jobs, the main lane the rest, none twice",
       async () => {
         const seen = OUTBOX_LANES.map(() => [] as string[])
         // Each lane gets a full table of its own, so one lane cannot hide what the other claims.
@@ -886,10 +890,41 @@ Deno.test("the worker's lanes", async (t) => {
         }
 
         const images = [IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB]
+        const bulk = [...BULK_JOB_KINDS].sort()
         expect(seen.map((kinds) => [...kinds].sort())).toEqual([
           images,
-          JOBS.map((job) => job.kind).filter((kind) => !images.includes(kind)).sort(),
+          bulk,
+          JOBS.map((job) => job.kind)
+            .filter((kind) => !images.includes(kind) && !bulk.includes(kind)).sort(),
         ])
+      },
+    )
+
+    await t.step(
+      "a sign-in code queued during a newsletter send is sent while the send runs",
+      async () => {
+        let release = () => {}
+        const slow = new Promise<void>((resolve) => release = resolve)
+        const seen: string[] = []
+        const jobs = recordingJobs(seen, slow)
+        await enqueueJob(sql, SUBSCRIBER_SEND_ISSUE_JOB, uuidV7(), { inMs: 0 })
+        await enqueueJob(sql, SIGN_IN_CODE_MAIL_JOB, uuidV7(), { inMs: 0 })
+        const stop = new AbortController()
+        const runs = OUTBOX_LANES.map((_, index) => lane(sql, jobs, index).run(stop.signal, 20))
+        try {
+          const deadline = Date.now() + 3_000
+          while (seen.length < 2 && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 20))
+          }
+          // The send is still blocked, so the code did not wait for it.
+          expect([...seen].sort()).toEqual(
+            [SIGN_IN_CODE_MAIL_JOB, SUBSCRIBER_SEND_ISSUE_JOB].sort(),
+          )
+        } finally {
+          release()
+          stop.abort()
+          await Promise.all(runs)
+        }
       },
     )
 
@@ -906,11 +941,12 @@ Deno.test("the worker's lanes", async (t) => {
       const runs = OUTBOX_LANES.map((_, index) => lane(sql, jobs, index).run(stop.signal, 20))
       try {
         const deadline = Date.now() + 3_000
-        while (!seen.includes(PASSWORD_RESET_MAIL_JOB) && Date.now() < deadline) {
+        while (seen.length < 2 && Date.now() < deadline) {
           await new Promise((resolve) => setTimeout(resolve, 20))
         }
-        // The first photo is still being processed, and the other nine wait behind it.
-        expect(seen).toEqual([SLOW_JOB_KINDS[0], PASSWORD_RESET_MAIL_JOB])
+        // The first photo is still being processed, and the other nine wait behind it. The lanes
+        // start side by side, so the order of the two is not fixed.
+        expect([...seen].sort()).toEqual([SLOW_JOB_KINDS[0], PASSWORD_RESET_MAIL_JOB].sort())
       } finally {
         release()
         stop.abort()
