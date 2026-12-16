@@ -1,5 +1,5 @@
 import { WEEKLY_DIGEST_TOKEN_MAX_LENGTH } from "@domain/notifications"
-import type { SubscribersFetch } from "./subscribers.ts"
+import { publicFetch, type SubscribersFetch } from "./subscribers.ts"
 
 /** What the digest's unsubscribe link ended in; see `DigestUnsubscribeState` for the page. */
 export type DigestUnsubscribeResult = "done" | "not-recognised" | "unavailable"
@@ -10,9 +10,7 @@ export function digestTokenUsable(token: string): boolean {
 }
 
 /** The call behind the weekly digest's unsubscribe page. */
-export function createWeeklyDigestApi(
-  fetcher: SubscribersFetch = (url, init) => fetch(url, init),
-) {
+export function createWeeklyDigestApi(fetcher: SubscribersFetch = publicFetch) {
   return {
     /**
      * Turns the digest off for the person a link's token names. The token goes in the form body,
