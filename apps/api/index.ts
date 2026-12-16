@@ -40,6 +40,10 @@ import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import { adminModuleRoutes } from "./routes/admin/registry.ts"
 import { createAdminOwnPreferencesRoute } from "./routes/admin/own-preferences.ts"
+import {
+  createAdminBlogComments,
+  createAdminBlogCommentsRoutes,
+} from "./routes/admin/blog-comments.ts"
 import { createAdminBlogUploadTokensRoute } from "./routes/admin/blog-upload-tokens.ts"
 import { createBlogVideosRoute } from "./routes/admin/blog-videos.ts"
 import {
@@ -103,6 +107,9 @@ import { createSubscribersRoute } from "./routes/subscribers.ts"
 import { createWeeklyDigestRoute } from "./routes/weekly-digest.ts"
 import { createWeeklyDigestTokens } from "@server/notifications/weekly-digest.ts"
 import { createPublicBlogReads, createPublicBlogRoute } from "./routes/blog.ts"
+import { createBlogCommentsRoute } from "./routes/blog-comments.ts"
+import { createBlogCommentRateLimit } from "./middlewares/blog-comment-rate-limit.ts"
+import { PostgresBlogComments } from "@server/blog/postgres-comments.ts"
 import {
   createPublicContactLinksRead,
   createPublicContactLinksRoute,
@@ -366,6 +373,10 @@ app.route(
       files: serverFiles,
       websiteStats,
     }).concat(
+      createAdminBlogCommentsRoutes({
+        limit: rateLimits.normal,
+        comments: createAdminBlogComments(sql),
+      }),
       createAdminBlogUploadTokensRoute({
         limit: rateLimits.normal,
         passwordLimit: rateLimits.strictByUser,
@@ -589,6 +600,18 @@ app.route(
         log("error: public read rate limit store failed and was let pass", error),
     }),
   ),
+)
+// A signed-in person writes a comment; it waits for an operator before anyone reads it.
+app.route(
+  "/blog/posts/:slug/comments",
+  createBlogCommentsRoute({
+    auth: signIn.auth,
+    mutationGuards,
+    limit: createBlogCommentRateLimit({
+      store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
+    }),
+    create: (slug, userId, body) => new PostgresBlogComments(sql).create(slug, userId, body),
+  }),
 )
 // The public website names the contact links in its footer and its structured data.
 app.route("/contact-links", createPublicContactLinksRoute(createPublicContactLinksRead(sql)))

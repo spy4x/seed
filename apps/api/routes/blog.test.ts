@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import type { PublicBlogPost } from "@domain/blog"
+import type { PublicBlogComment, PublicBlogPost } from "@domain/blog"
 import { BLOG_POST_NOT_FOUND, createPublicBlogRoute, type PublicBlogReads } from "./blog.ts"
 import { apiError } from "../_testing/api-error.ts"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
@@ -29,6 +29,13 @@ const post: PublicBlogPost = {
   authorName: `Maya Chen`,
   authorUrl: null,
   translations: [],
+}
+
+const comment: PublicBlogComment = {
+  id: `019a2f6c-0c00-7000-8000-00000000d001`,
+  authorName: `Maya Chen`,
+  body: `Nice post.`,
+  createdAt: `2026-12-16T10:00:00.000Z`,
 }
 
 /** A rate-limit store in memory, fresh for each test. */
@@ -64,11 +71,34 @@ function buildApp(limit?: Parameters<typeof createPublicBlogRoute>[1]) {
       Promise.resolve(slug === `old-hello` ? { language: `de`, slug: `hallo-welt` } : null)),
     topics: () => (calls.push([`topics`]), Promise.resolve([])),
     feed: () => (calls.push([`feed`]), Promise.resolve([])),
+    comments: (
+      slug,
+    ) => (calls.push([`comments`, slug]), Promise.resolve(slug === post.slug ? [comment] : null)),
   }
   return { app: createPublicBlogRoute(reads, limit), calls }
 }
 
 describe(`public blog routes`, () => {
+  it(`answers the approved comments of a live post`, async () => {
+    const { app, calls } = buildApp()
+    const response = await app.request(`/posts/hello-world/comments`)
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ comments: [comment] })
+    expect(calls).toEqual([[`comments`, `hello-world`]])
+  })
+
+  it(`answers 404 for the comments of a post that is not live or has no valid slug`, async () => {
+    const { app, calls } = buildApp()
+
+    for (const slug of [`a-draft`, `Not_A_Slug`]) {
+      const response = await app.request(`/posts/${slug}/comments`)
+      expect(response.status).toBe(404)
+      expect((await apiError(response)).message).toBe(BLOG_POST_NOT_FOUND)
+    }
+    expect(calls).toEqual([[`comments`, `a-draft`]])
+  })
+
   it(`answers a live post by its slug`, async () => {
     const { app } = buildApp()
     const response = await app.request(`/posts/hello-world`)
