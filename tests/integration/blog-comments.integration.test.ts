@@ -308,7 +308,7 @@ Deno.test(`the database refuses an empty body, a body over the cap and an unknow
   })
 })
 
-Deno.test(`the demo seed writes two approved and two waiting comments on live posts only`, async () => {
+Deno.test(`the demo seed writes only waiting comments, on live posts only`, async () => {
   await withSchema(async (sql, comments) => {
     await post(sql, `a-draft`, `draft`)
     await post(sql, `hello`, `live`)
@@ -320,7 +320,7 @@ Deno.test(`the demo seed writes two approved and two waiting comments on live po
     const rows = await sql<{ status: string; slug: string }[]>`
       SELECT c.status, p.slug FROM blog_comments c JOIN blog_posts p ON p.id = c.post_id`
     expect(rows.map((row) => row.slug)).toEqual([`hello`, `hello`, `hello`, `hello`])
-    expect(rows.filter((row) => row.status === `approved`).length).toBe(2)
-    expect((await comments.list(`pending`, 10)).length).toBe(2)
+    expect(rows.map((row) => row.status)).toEqual([`pending`, `pending`, `pending`, `pending`])
+    expect(await comments.list(`approved`, 10)).toEqual([])
   })
 })
