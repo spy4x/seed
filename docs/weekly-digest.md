@@ -65,7 +65,7 @@ and can only turn the digest off.
 `/api/weekly-digest/unsubscribe` needs no session:
 
 - `GET` redirects to the app's page `/digest/unsubscribe?token=…`, which asks before it posts
-  (`DigestUnsubscribeScreen`, open to a signed-out person, served `no-store`). It posts the token
+  (`EmailUnsubscribeScreen`, open to a signed-out person, served `no-store`). It posts the token
   in a form body and shows one of four states: the question, "the digest is off" with a link to
   the profile's notifications, "this link doesn't work" (a 404, no token, or one over
   `WEEKLY_DIGEST_TOKEN_MAX_LENGTH`, which is never posted) and "unavailable" (a 503 or a network
@@ -75,6 +75,25 @@ and can only turn the digest off.
   about an account. Any other token gets 404 and changes nothing. It shares the newsletter's
   per-address budget for token links.
 - Without `SUBSCRIBERS_SECRET` both answer 503.
+
+### The same page for another kind of e-mail
+
+`EmailUnsubscribeScreen` (`libs/ui/unsubscribe-screen.tsx`), `EmailUnsubscribeView`
+(`apps/spa/src/views/UnsubscribeView.tsx`) and `createUnsubscribeApi`
+(`apps/spa/src/state/unsubscribe.ts`) hold nothing of the digest. A product adds the page for
+another e-mail in five steps:
+
+1. The API route answers `GET` with a redirect to an app page, such as `/reminders/unsubscribe?token=…`,
+   and `POST` with `{ "state": "done" }` or a 404, as above.
+2. `apps/spa/src/app.tsx` gets a route that renders `EmailUnsubscribeView` with
+   `createUnsubscribeApi({ path, maxLength })`, the ten i18n keys (`UnsubscribeText`), an `e2e`
+   prefix and, if the done state should link anywhere, `settingsHref`. The digest's is the example.
+3. `apps/spa/src/views/spa-paths.ts` gets the path with `open: true`, so a signed-out person sees it.
+4. The `no-store` pattern in `apps/spa/nginx.conf` (`location ~ ^/(subscribe/confirm|unsubscribe|digest/unsubscribe)$`)
+   gets the path.
+5. All nine catalogs in `i18n/app/` get the ten words (`title`, `question`, `submit`,
+   `unsubscribing`, `unavailable`, `doneTitle`, `doneText`, `invalidTitle`, `invalidText`,
+   `settings`).
 
 ## Account deletion, export and the demo
 

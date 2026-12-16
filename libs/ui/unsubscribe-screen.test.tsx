@@ -1,6 +1,6 @@
 /**
- * The weekly digest's unsubscribe page driven in a browser DOM (happy-dom): the one question, the
- * app's callback on submit, each outcome and where focus goes.
+ * The unsubscribe page of any kind of e-mail, driven in a browser DOM (happy-dom) with the weekly
+ * digest's words: the one question, the callback on submit, each outcome and where focus goes.
  */
 import { expect } from "@std/expect"
 import { afterAll, afterEach, beforeAll, describe, it } from "@std/testing/bdd"
@@ -8,9 +8,10 @@ import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import {
-  DigestUnsubscribeScreen,
-  type DigestUnsubscribeScreenProps,
-} from "./digest-unsubscribe-screen.tsx"
+  EmailUnsubscribeScreen,
+  type EmailUnsubscribeScreenProps,
+  type UnsubscribeText,
+} from "./unsubscribe-screen.tsx"
 import { profilePath } from "./progressive.tsx"
 
 const window = new Window({ url: "http://app.localhost/" })
@@ -65,11 +66,29 @@ function focused(): string | undefined {
   return element?.getAttribute("data-e2e") ?? element?.tagName
 }
 
-const defaults: DigestUnsubscribeScreenProps = { state: "ask", pending: false }
+const text: UnsubscribeText = {
+  title: `DigestUnsubscribe.title`,
+  question: `DigestUnsubscribe.question`,
+  submit: `DigestUnsubscribe.submit`,
+  unsubscribing: `DigestUnsubscribe.unsubscribing`,
+  unavailable: `DigestUnsubscribe.unavailable`,
+  doneTitle: `DigestUnsubscribe.doneTitle`,
+  doneText: `DigestUnsubscribe.doneText`,
+  invalidTitle: `DigestUnsubscribe.invalidTitle`,
+  invalidText: `DigestUnsubscribe.invalidText`,
+  settings: `DigestUnsubscribe.settings`,
+}
+const defaults: EmailUnsubscribeScreenProps = {
+  state: "ask",
+  pending: false,
+  text,
+  e2e: "digest-unsubscribe",
+  settingsHref: profilePath("notifications"),
+}
 
-describe("DigestUnsubscribeScreen in the browser", () => {
+describe("EmailUnsubscribeScreen in the browser", () => {
   it("asks once, with a heading, a sentence and one submit button", async () => {
-    await mount(<DigestUnsubscribeScreen {...defaults} />)
+    await mount(<EmailUnsubscribeScreen {...defaults} />)
 
     expect(find("h1, h2").textContent).not.toBe("")
     expect(find("[data-e2e=digest-unsubscribe]").textContent).toContain("weekly digest")
@@ -78,7 +97,7 @@ describe("DigestUnsubscribeScreen in the browser", () => {
 
   it("posts nothing until the person submits, then calls the app's callback", async () => {
     const calls: number[] = []
-    await mount(<DigestUnsubscribeScreen {...defaults} onSubmit={() => calls.push(1)} />)
+    await mount(<EmailUnsubscribeScreen {...defaults} onSubmit={() => calls.push(1)} />)
     expect(calls).toHaveLength(0)
 
     const form = find<HTMLFormElement>("form")
@@ -93,33 +112,62 @@ describe("DigestUnsubscribeScreen in the browser", () => {
   })
 
   it("disables the form while a submit is pending", async () => {
-    await mount(<DigestUnsubscribeScreen {...defaults} pending />)
+    await mount(<EmailUnsubscribeScreen {...defaults} pending />)
 
     expect(find<HTMLFieldSetElement>("fieldset").disabled).toBe(true)
   })
 
   it("says the digest is off, links to the notifications section and moves focus to the text", async () => {
-    await mount(<DigestUnsubscribeScreen {...defaults} />)
+    await mount(<EmailUnsubscribeScreen {...defaults} />)
     find("[data-e2e=digest-unsubscribe-submit]").focus()
 
-    await rerender(<DigestUnsubscribeScreen {...defaults} state="done" />)
+    await rerender(<EmailUnsubscribeScreen {...defaults} state="done" />)
 
     expect(focused()).toBe("digest-unsubscribe-done-status")
     expect(find<HTMLAnchorElement>("a").getAttribute("href")).toBe(profilePath("notifications"))
   })
 
+  it("offers no link once it is off when the page has no settings address", async () => {
+    await mount(<EmailUnsubscribeScreen {...defaults} state="done" settingsHref={undefined} />)
+
+    expect(find("[data-e2e=digest-unsubscribe-done-status]").textContent).not.toBe("")
+    expect(root!.querySelector("a")).toBe(null)
+  })
+
+  it("names every hook after the e2e prefix it is given", async () => {
+    await mount(<EmailUnsubscribeScreen {...defaults} e2e="reminders-unsubscribe" />)
+    find("[data-e2e=reminders-unsubscribe]")
+    find("[data-e2e=reminders-unsubscribe-submit]")
+    expect(root!.querySelector("[data-e2e^=digest-unsubscribe]")).toBe(null)
+
+    await rerender(
+      <EmailUnsubscribeScreen {...defaults} e2e="reminders-unsubscribe" state="unavailable" />,
+    )
+    find("[data-e2e=reminders-unsubscribe-unavailable]")
+
+    await rerender(
+      <EmailUnsubscribeScreen {...defaults} e2e="reminders-unsubscribe" state="done" />,
+    )
+    find("[data-e2e=reminders-unsubscribe-done]")
+
+    await rerender(
+      <EmailUnsubscribeScreen {...defaults} e2e="reminders-unsubscribe" state="not-recognised" />,
+    )
+    find("[data-e2e=reminders-unsubscribe-not-recognised]")
+  })
+
   it("says the link is not recognised and offers no submit", async () => {
-    await mount(<DigestUnsubscribeScreen {...defaults} state="not-recognised" />)
+    await mount(<EmailUnsubscribeScreen {...defaults} state="not-recognised" />)
 
     expect(find("[data-e2e=digest-unsubscribe-not-recognised-status]").textContent).not.toBe("")
     expect(root!.querySelector("button[type=submit]")).toBe(null)
   })
 
   it("says the page is unavailable and keeps the submit button for a retry", async () => {
-    await mount(<DigestUnsubscribeScreen {...defaults} />)
+    await mount(<EmailUnsubscribeScreen {...defaults} />)
     find("[data-e2e=digest-unsubscribe-submit]").focus()
 
-    await rerender(<DigestUnsubscribeScreen {...defaults} state="unavailable" />)
+    await rerender(<EmailUnsubscribeScreen {...defaults} state="unavailable" />)
 
     expect(find("[data-e2e=digest-unsubscribe-unavailable]").textContent).not.toBe("")
     expect(focused()).toBe("digest-unsubscribe-unavailable")
