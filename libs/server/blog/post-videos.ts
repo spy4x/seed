@@ -116,7 +116,7 @@ interface PostVideoRow {
 }
 
 /** Binds the video operations to `sql`, a client or a transaction. */
-export function postVideoRows(sql: postgres.Sql): PostVideoRows {
+export function postVideoRows(sql: postgres.Sql | postgres.TransactionSql): PostVideoRows {
   return {
     async postExists(postId) {
       const [row] = await sql`SELECT 1 FROM blog_posts WHERE id = ${postId}`

@@ -28,11 +28,14 @@ export interface DataExportSection {
   /** The columns, in order: the JSON keys of every row and the CSV header. */
   columns: readonly string[]
   /** The person's rows, oldest first, with exactly {@link columns} as fields. */
-  rows(sql: postgres.Sql, userId: number): postgres.PendingQuery<postgres.Row[]>
+  rows(
+    sql: postgres.Sql | postgres.TransactionSql,
+    userId: number,
+  ): postgres.PendingQuery<postgres.Row[]>
 }
 
 /** Groups the person belongs to now: the only groups whose notes and tags the export reads. */
-const memberOf = (sql: postgres.Sql, userId: number) =>
+const memberOf = (sql: postgres.Sql | postgres.TransactionSql, userId: number) =>
   sql`SELECT group_members.group_id FROM group_members
     JOIN groups ON groups.id = group_members.group_id AND groups.deleted_at IS NULL
     WHERE group_members.user_id = ${userId}`

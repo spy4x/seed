@@ -144,7 +144,7 @@ export async function reorderSources(
     assertSameSet(rows.map((row) => row.id), ids, `sources`)
     await tx`
       UPDATE catalog_link_sources AS source SET position = ordered.position - 1
-      FROM unnest(${tx.array([...ids])}::uuid[]) WITH ORDINALITY AS ordered(id, position)
+      FROM unnest(${[...ids]}::uuid[]) WITH ORDINALITY AS ordered(id, position)
       WHERE source.id = ordered.id AND source.position <> ordered.position - 1
     `
     await tx`
@@ -229,7 +229,10 @@ async function writeSources<T>(sql: postgres.Sql, body: (tx: Tx) => Promise<T>):
   })
 }
 
-async function readSources(sql: postgres.Sql, id?: string): Promise<CatalogLinkSource[]> {
+async function readSources(
+  sql: postgres.Sql | postgres.TransactionSql,
+  id?: string,
+): Promise<CatalogLinkSource[]> {
   const rows = await sql<(Omit<CatalogLinkSource, `createdAt` | `updatedAt`> & {
     createdAt: Date
     updatedAt: Date

@@ -29,6 +29,7 @@ import {
   type UploadRefusal,
 } from "@server/files/upload-ledger.ts"
 import { attachmentFiles, type AttachmentKind } from "./kind.ts"
+import { asPool } from "../db/as-pool.ts"
 
 /** Turns a shared upload ledger refusal into the attachment error callers see. */
 export function uploadRefusalError(refusal: UploadRefusal): AttachmentError {
@@ -52,7 +53,7 @@ interface AttachmentRow extends postgres.Row {
 }
 
 /** The columns every read returns, from the kind's table as `a`. */
-function columns(sql: postgres.Sql, kind: AttachmentKind) {
+function columns(sql: postgres.Sql | postgres.TransactionSql, kind: AttachmentKind) {
   return sql`a.id, a.${sql(kind.records.key)} AS record_id, a.name, a.content_type,
     a.size_bytes AS size, a.created_by_user_id, a.created_at, a.object_key`
 }
@@ -93,7 +94,7 @@ async function lockWriter(
  * they keep their room until the records are purged.
  */
 export async function groupAttachmentUsage(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   kinds: readonly AttachmentKind[],
   groupId: string,
 ): Promise<{ files: number; bytes: number }> {
@@ -118,12 +119,17 @@ export async function groupAttachmentUsage(
  * `file_deletions` (the trigger `queue_attachment_deletion`), which the worker empties.
  */
 export class PostgresAttachmentRepository implements AttachmentRepository {
+  private readonly sql: postgres.Sql
+
+  /** Takes the pool or a transaction handle; see {@link asPool}. */
   constructor(
-    private readonly sql: postgres.Sql,
+    sql: postgres.Sql | postgres.TransactionSql,
     private readonly kind: AttachmentKind,
     /** Every kind the product serves, this one included: the group's caps count them all. */
     private readonly kinds: readonly AttachmentKind[],
-  ) {}
+  ) {
+    this.sql = asPool(sql)
+  }
 
   async hasLiveRecord(groupId: string, recordId: string): Promise<boolean> {
     const sql = this.sql

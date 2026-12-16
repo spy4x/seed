@@ -19,7 +19,7 @@ export const TELEGRAM_NOTIFICATION_JOB = `telegram.notification`
  * an account without one gets no row and no job.
  */
 export async function enqueueTelegramNotification(
-  tx: postgres.Sql,
+  tx: postgres.Sql | postgres.TransactionSql,
   userId: number,
   notificationId: string,
 ): Promise<void> {

@@ -45,7 +45,9 @@ export interface GuestIdentity {
  * Writes the `auth_users` row and the guest key of a new guest in the caller's transaction. The
  * caller writes the `users` row (with `guest_since`), the first group and the session after it.
  */
-export async function createGuestIdentity(tx: postgres.Sql): Promise<GuestIdentity> {
+export async function createGuestIdentity(
+  tx: postgres.Sql | postgres.TransactionSql,
+): Promise<GuestIdentity> {
   const [user] = await tx<{ id: number }[]>`INSERT INTO auth_users DEFAULT VALUES RETURNING id`
   const [key] = await tx<{ id: number }[]>`
     INSERT INTO auth_keys (user_id, method, subject)
@@ -56,7 +58,10 @@ export async function createGuestIdentity(tx: postgres.Sql): Promise<GuestIdenti
 }
 
 /** Writes one row of the dashboard's guest counts. */
-export async function recordGuestEvent(tx: postgres.Sql, kind: GuestEventKind): Promise<void> {
+export async function recordGuestEvent(
+  tx: postgres.Sql | postgres.TransactionSql,
+  kind: GuestEventKind,
+): Promise<void> {
   await tx`INSERT INTO guest_events (id, kind) VALUES (${uuidV7()}, ${kind})`
 }
 
@@ -366,7 +371,11 @@ export async function cleanUpGuests(
 }
 
 /** The clean-up's rule for the `users` row in the query around it, as an SQL fragment. */
-function dueToCleanUp(sql: postgres.Sql, emptyBefore: Date, idleBefore: Date) {
+function dueToCleanUp(
+  sql: postgres.Sql | postgres.TransactionSql,
+  emptyBefore: Date,
+  idleBefore: Date,
+) {
   return sql`(
         COALESCE(users.last_seen_at, users.guest_since) <= ${idleBefore}
         OR (

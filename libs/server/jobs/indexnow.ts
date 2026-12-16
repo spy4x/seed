@@ -36,7 +36,7 @@ export function readIndexNowSetup(
  * no worker has taken yet: that one reads its row when it runs, so it sends this change too.
  */
 export async function queueIndexNow(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   kind: string,
   aboutId: string,
 ): Promise<void> {

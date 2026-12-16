@@ -132,7 +132,9 @@ export function toSummary(
 }
 
 /** Whether `sql` is a transaction's handle; only those have `savepoint`. */
-export function isTransaction(sql: postgres.Sql): sql is postgres.TransactionSql {
+export function isTransaction(
+  sql: postgres.Sql | postgres.TransactionSql,
+): sql is postgres.TransactionSql {
   return `savepoint` in sql
 }
 
@@ -140,7 +142,9 @@ export function isTransaction(sql: postgres.Sql): sql is postgres.TransactionSql
  * The transaction handle of `sql`. A change is recorded in the transaction of its write, so a
  * handle built on the pool refuses to record one.
  */
-export function requireTransaction(sql: postgres.Sql): postgres.TransactionSql {
+export function requireTransaction(
+  sql: postgres.Sql | postgres.TransactionSql,
+): postgres.TransactionSql {
   if (!isTransaction(sql)) {
     throw new Error(`A group change must be recorded inside a transaction`)
   }
@@ -149,7 +153,7 @@ export function requireTransaction(sql: postgres.Sql): postgres.TransactionSql {
 
 /** Writes one audit row in the current transaction. It outlives the group (see the purge). */
 export async function auditGroupEvent(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   actorId: number,
   eventKind: string,
@@ -161,7 +165,7 @@ export async function auditGroupEvent(
 
 /** Records a change on a group in the current transaction; see {@link recordGroupChange}. */
 export async function recordTxGroupChange(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   actorId: number,
   eventKind: string,
@@ -201,7 +205,7 @@ export async function getGroupSummaryForMember(
 }
 
 export async function getGroupForMember(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   userId: number,
 ): Promise<GroupAccess | null> {
@@ -239,7 +243,7 @@ export async function getGroupForMember(
 
 /** Whether the user belongs to an active group, other than `except` when it is given. */
 export async function hasActiveGroup(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   userId: number,
   except?: string,
 ): Promise<boolean> {
@@ -258,7 +262,10 @@ export async function hasActiveGroup(
  * The zone a group the person creates starts in: the one in their preferences, else the one
  * their first device reported, else `UTC`. A stored zone the group's parser refuses is skipped.
  */
-export async function creatorTimeZone(sql: postgres.Sql, userId: number): Promise<string> {
+export async function creatorTimeZone(
+  sql: postgres.Sql | postgres.TransactionSql,
+  userId: number,
+): Promise<string> {
   const [row] = await sql<{ saved: string | null; first: string | null }[]>`
     SELECT value ->> 'timeZone' AS saved, first_time_zone AS first
     FROM user_preferences
@@ -281,7 +288,7 @@ export async function creatorTimeZone(sql: postgres.Sql, userId: number): Promis
  * caller's transaction (a sign-up with a taken group id leaves no half-made account).
  */
 export async function insertGroup(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   input: { id: string; name: string } & Partial<GroupDetails>,
   ownerId: number,
   ignoreConflict: boolean,
@@ -329,7 +336,7 @@ export async function insertGroup(
 
 /** Inserts a person's first or replacement group and records its creation change. */
 export async function insertFirstGroup(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   input: FirstGroupInput,
   userId: number,
 ): Promise<void> {
@@ -338,7 +345,10 @@ export async function insertFirstGroup(
 }
 
 /** Locks the group's row while it is active; `false` when it is missing or deleted. */
-export async function lockActiveGroup(sql: postgres.Sql, groupId: string): Promise<boolean> {
+export async function lockActiveGroup(
+  sql: postgres.Sql | postgres.TransactionSql,
+  groupId: string,
+): Promise<boolean> {
   const rows = await sql`
     SELECT 1 FROM groups WHERE id = ${groupId} AND deleted_at IS NULL FOR NO KEY UPDATE
   `
@@ -347,7 +357,7 @@ export async function lockActiveGroup(sql: postgres.Sql, groupId: string): Promi
 
 /** Locks the memberships of `userIds` in the group, in id order; the role of each active one. */
 export async function lockMemberRoles(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   userIds: number[],
 ): Promise<Map<number, GroupRole>> {
@@ -365,7 +375,7 @@ export async function lockMemberRoles(
 
 /** Locks the rows of `userIds` in id order; throws `USER_NOT_ACTIVE` when `actorId` is not active. */
 export async function lockUsers(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   userIds: number[],
   actorId: number,
 ): Promise<void> {
@@ -387,7 +397,7 @@ export async function lockUsers(
  * deletes. Id order keeps two such waits from deadlocking.
  */
 export async function lockMembersAndActor(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   actorId: number,
 ): Promise<void> {
@@ -412,7 +422,7 @@ export async function lockMembersAndActor(
  * deleted inside the restore window. `null` when it is neither, or the actor is not its owner.
  */
 export async function lockOwnedGroup(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   actorId: number,
   restorable: boolean,
@@ -442,7 +452,10 @@ export async function lockOwnedGroup(
 }
 
 /** Locks an active user's row; throws `USER_NOT_ACTIVE` when missing or deleted. */
-export async function assertActiveUser(sql: postgres.Sql, userId: number): Promise<void> {
+export async function assertActiveUser(
+  sql: postgres.Sql | postgres.TransactionSql,
+  userId: number,
+): Promise<void> {
   const active = (
     await sql<ActiveUserRow[]>`
       SELECT users.id
