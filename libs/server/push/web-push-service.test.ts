@@ -1,10 +1,14 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { decodeBase64Url, encodeBase64Url } from "@std/encoding"
-import { generateVapidKeyPair } from "@spy4x/integrations/push"
+import { generateVapidKeyPair, vapidPublicKey } from "@spy4x/integrations/push"
 import { browserKeys, fakePushService } from "./testing.ts"
 import type { PushTokenRecord, PushTokenStore } from "./push-token-store.ts"
-import { createWebPushService, type PushSenderOptions } from "./web-push-service.ts"
+import {
+  createWebPushService,
+  type PushSenderOptions,
+  readWebPushService,
+} from "./web-push-service.ts"
 
 const NOW = new Date("2026-09-30T10:00:00.000Z")
 
@@ -222,5 +226,24 @@ describe("createWebPushService with today's key file", () => {
       )
       expect(verified).toBe(true)
     }
+  })
+})
+
+describe("readWebPushService", () => {
+  const files = (texts: Record<string, string>) => ({
+    readText: (path: string) => Promise.resolve(texts[path] ?? null),
+  })
+
+  it("builds the service from the keys file at the path", async () => {
+    const fs = files({ "./vapid.json": JSON.stringify(VAPID.keys) })
+    const options = fakePushService().options
+    const webPush = await readWebPushService(fs, "./vapid.json", options, memoryStore())
+    expect(webPush.getPublicKey()).toBe(await vapidPublicKey(VAPID.keys))
+  })
+
+  it("stops start-up with an error naming the path when the keys file is missing", async () => {
+    const options = fakePushService().options
+    await expect(readWebPushService(files({}), "/app/vapid.json", options, memoryStore()))
+      .rejects.toThrow("The VAPID keys file is missing: /app/vapid.json")
   })
 })
