@@ -149,7 +149,7 @@ der iOS-App läuft, damit sie alles ausblendet, was verkauft.
 
 Ändern Sie die Domain und vergessen die plist, dann öffnet sich die App weiterhin, funktioniert aber
 still nur noch online. Diesen Bug meldet nie jemand, er sieht aus wie schlechtes WLAN. Deshalb
-schlägt `tests/ios-app.test.ts` fehl, wenn die Domain, die die App öffnet, nicht in der Liste
+schlägt `tests/native-apps.test.ts` fehl, wenn die Domain, die die App öffnet, nicht in der Liste
 steht. Die Einzelheiten stehen in
 [`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md).
 

@@ -150,7 +150,7 @@ ejecutando dentro de la app de iOS, para que oculte todo lo que vende.
 
 Cambia de dominio, olvida el plist, y la app seguirá abriéndose, pero en silencio solo funcionará
 con conexión. Nadie reporta nunca ese bug, porque parece mala wifi. Por eso
-`tests/ios-app.test.ts` falla cuando el dominio que abre la app no está en la lista. Los detalles
+`tests/native-apps.test.ts` falla cuando el dominio que abre la app no está en la lista. Los detalles
 están en [`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md).
 
 ## ¿Aceptan Google Play y la App Store una web app dentro de un envoltorio?

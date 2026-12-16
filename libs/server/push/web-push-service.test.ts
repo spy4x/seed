@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { decodeBase64Url, encodeBase64Url } from "@std/encoding"
 import { generateVapidKeyPair } from "@spy4x/integrations/push"
-import { browserKeys, fakePushService } from "../_testing/web-push.ts"
+import { browserKeys, fakePushService } from "./testing.ts"
 import type { PushTokenRecord, PushTokenStore } from "./push-token-store.ts"
 import { createWebPushService, type PushSenderOptions } from "./web-push-service.ts"
 

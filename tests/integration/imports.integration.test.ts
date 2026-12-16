@@ -1,11 +1,9 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import type postgres from "postgres"
-import type { OutboxEvent } from "@spy4x/server/outbox"
 import { err, ok } from "@spy4x/platform/universal/result"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { GroupRole } from "@domain/groups"
-import type { Actor } from "@domain/identity"
 import {
   ImportCancelCommand,
   ImportCheckQuery,
@@ -31,25 +29,12 @@ import {
   deleteStaleImports,
   IMPORT_STALE_MS,
   importCommitJob,
-  type ImportJobSetup,
   importReadJob,
 } from "@server/imports/import-jobs.ts"
 import { PostgresImportRepository } from "@server/imports/postgres-import-repository.ts"
 import { importKinds } from "@server/imports/registry.ts"
 import { NOTE_TITLE_TAKEN, noteImportKind } from "@server/notes/note-import.ts"
 import { NOTES_OFF } from "@server/notes/setup.ts"
-import {
-  createImportCancelHandler,
-  createImportCheckHandler,
-  createImportCommitHandler,
-  createImportCreateHandler,
-  createImportGetHandler,
-  createImportListHandler,
-  createImportOptionsHandler,
-  createImportUndoHandler,
-  type ImportHandlerDependencies,
-  importReadLimit,
-} from "../../apps/api/features/imports/handlers.ts"
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 import { team, withSchema } from "./group-team.ts"
 
@@ -60,80 +45,7 @@ import { team, withSchema } from "./group-team.ts"
  * (`test:integration:throwaway`); it fails when they are missing.
  */
 
-const KINDS = [noteImportKind]
-const NO_BILLING: ImportJobSetup = { kinds: KINDS, billingEnabled: false, graceDays: 0 }
-
-/** The handlers the API registers, on this database. */
-function handlers(sql: postgres.Sql, kinds: readonly ImportKind[] = KINDS) {
-  const dependencies: ImportHandlerDependencies = {
-    roleOf: async (groupId, userId) =>
-      (await sql<{ role: GroupRole }[]>`
-        SELECT role FROM group_members WHERE group_id = ${groupId} AND user_id = ${userId}
-      `)[0]?.role ?? null,
-    imports: new PostgresImportRepository(sql, kinds),
-    kinds,
-    readLimit: importReadLimit(),
-  }
-  return {
-    create: createImportCreateHandler(dependencies),
-    get: createImportGetHandler(dependencies),
-    list: createImportListHandler(dependencies),
-    check: createImportCheckHandler(dependencies),
-    commit: createImportCommitHandler(dependencies),
-    options: createImportOptionsHandler(dependencies),
-    undo: createImportUndoHandler(dependencies),
-    cancel: createImportCancelHandler(dependencies),
-  }
-}
-
-const actor = (userId: number) => ({ userId }) as Actor
-
-function job(id: string): OutboxEvent {
-  return { id: uuidV7(), aggregateId: id } as OutboxEvent
-}
-
-/** A notes CSV with a header and one note per title. */
-function csv(...titles: string[]): Uint8Array {
-  return new TextEncoder().encode(
-    `title,body\n${titles.map((t) => `${t},Body of ${t}`).join(`\n`)}\n`,
-  )
-}
-
-/** Uploads `file` as `userId` and runs the read job: the import, read. */
-async function uploaded(
-  sql: postgres.Sql,
-  groupId: string,
-  userId: number,
-  file: Uint8Array,
-): Promise<ImportSummary> {
-  const api = handlers(sql)
-  const created = await api.create(
-    new ImportCreateCommand({
-      actor: actor(userId),
-      groupId,
-      kind: `notes`,
-      fileName: `notes.csv`,
-      file: await importUpload(file),
-    }),
-  )
-  await importReadJob(sql, KINDS)(job(created.id))
-  return await api.get(new ImportGetQuery({ actor: actor(userId), groupId, importId: created.id }))
-}
-
-/** Uploads, reads and saves `titles` as `userId`: the saved import. */
-async function saved(sql: postgres.Sql, groupId: string, userId: number, ...titles: string[]) {
-  const read = await uploaded(sql, groupId, userId, csv(...titles))
-  await handlers(sql).commit(
-    new ImportCommitCommand({
-      actor: actor(userId),
-      groupId,
-      importId: read.id,
-      mapping: { title: 0, body: 1 },
-    }),
-  )
-  await importCommitJob(sql, NO_BILLING)(job(read.id))
-  return read.id
-}
+import { actor, csv, handlers, job, KINDS, NO_BILLING, saved, uploaded } from "./import-helpers.ts"
 
 /** The code of the `ImportError` that `run` rejects with, or `null` when it resolves. */
 async function codeOf(run: () => Promise<unknown>): Promise<string | null> {

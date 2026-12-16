@@ -1,5 +1,5 @@
 import { encodeBase64Url } from "@std/encoding"
-import type { PushSenderOptions } from "../services/web-push-service.ts"
+import type { PushSenderOptions } from "./web-push-service.ts"
 
 /** Browser-side subscription keys that encrypt for real: a P-256 public key and an auth secret. */
 export async function browserKeys(): Promise<{ auth: string; p256dh: string }> {

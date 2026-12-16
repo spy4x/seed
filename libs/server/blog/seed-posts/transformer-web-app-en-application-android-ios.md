@@ -153,7 +153,7 @@ tourne dans l’application iOS, pour qu’elle cache tout ce qui vend.
 
 Changez de domaine, oubliez le plist, et l’application s’ouvre toujours, mais ne marche plus qu’en
 ligne, sans rien dire. Personne ne signale jamais ce bug : il ressemble à un mauvais Wi-Fi. C’est
-pourquoi `tests/ios-app.test.ts` échoue quand le domaine que l’application ouvre manque à la liste.
+pourquoi `tests/native-apps.test.ts` échoue quand le domaine que l’application ouvre manque à la liste.
 Les détails sont dans [`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md).
 
 ## Google Play et l’App Store acceptent-ils une web app dans un wrapper ?
