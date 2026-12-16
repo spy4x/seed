@@ -726,18 +726,22 @@ describe("ProfileView", () => {
 
   describe("push key", () => {
     const UNAVAILABLE = "Can't add this device right now. Try again later."
-    /** The push section once the page's reads settled, with `key` answering the key's read. */
+    let refuse: typeof fetch | null = null
+    afterEach(() => {
+      if (refuse) globalThis.fetch = refuse
+      refuse = null
+    })
+    /**
+     * The push section once the page's reads settled, with `key` answering every read of the key
+     * until the test ends.
+     */
     async function pushSection(key: () => Promise<Response>) {
-      const refuse = globalThis.fetch
+      const others = refuse = globalThis.fetch
       globalThis.fetch = (input, init) =>
-        String(input).endsWith("/api/push/public-key") ? key() : refuse(input, init)
-      try {
-        await open("/profile/notifications", <ProfileView section="notifications" />)
-        await settle()
-        return () => root!.querySelector("[data-e2e=push-devices]")!.textContent
-      } finally {
-        globalThis.fetch = refuse
-      }
+        String(input).endsWith("/api/push/public-key") ? key() : others(input, init)
+      await open("/profile/notifications", <ProfileView section="notifications" />)
+      await settle()
+      return () => root!.querySelector("[data-e2e=push-devices]")!.textContent
     }
     const press = () =>
       act(() => root!.querySelector<HTMLElement>("[data-e2e=push-register]")!.click())
@@ -759,7 +763,26 @@ describe("ProfileView", () => {
       expect(text()).toContain(UNAVAILABLE)
 
       await press()
+      await settle()
       expect(text()).toContain(UNAVAILABLE)
+    })
+
+    it("reads the key again when Add this device is pressed after a failed read", async () => {
+      let reads = 0
+      const text = await pushSection(() => {
+        reads++
+        return reads === 1
+          ? Promise.reject(new TypeError("Failed to fetch"))
+          : Promise.resolve(Response.json({ publicKey: "AQAB" }))
+      })
+      expect(text()).toContain(UNAVAILABLE)
+
+      // The second read answers, so the browser is asked; this DOM has no service worker.
+      await press()
+      await settle()
+      expect(reads).toBe(2)
+      expect(text()).not.toContain(UNAVAILABLE)
+      expect(text()).toContain("Could not add this device.")
     })
 
     it("registers this browser under the device id it stored before, not a new one", async () => {
