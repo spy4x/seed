@@ -10,7 +10,7 @@ import type { APIContext } from "../../apps/api/_types.ts"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { createPushTokenStore } from "../../apps/api/services/push-token-store.ts"
+import { createPushTokenStore } from "@server/push/push-token-store.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**

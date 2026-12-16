@@ -766,7 +766,7 @@ CREATE INDEX idx_api_tokens_group_id ON api_tokens (group_id);
 -- How many requests each group's API tokens sent to the token API, per UTC day. Counts only: no
 -- path, body or token. The token API adds one per request with an upsert on the key; the worker's
 -- nightly cleanup deletes the days past the overview's longest range and the period before it.
--- See migration 2027_01_06_0001_api_calls_daily.sql.
+-- See migration 2027_01_09_0001_api_calls_daily.sql.
 CREATE TABLE api_calls_daily (
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
     day DATE NOT NULL,
@@ -1640,12 +1640,16 @@ CREATE TABLE post_videos (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     publish_at TIMESTAMPTZ,
+    -- #1195: what `video:cut` knows about the long video's cut; see migration
+    -- 2027_01_07_0001_post_video_review.sql.
+    review JSONB,
     CONSTRAINT post_videos_post_kind_key UNIQUE (post_id, kind),
     CONSTRAINT post_videos_kind_check CHECK (kind IN (1, 2)),
     CONSTRAINT post_videos_status_check CHECK (status IN (1, 2, 3)),
     CONSTRAINT post_videos_content_type_check CHECK (content_type IN ('video/mp4', 'video/webm')),
     CONSTRAINT post_videos_size_check CHECK (size > 0),
     CONSTRAINT post_videos_cut_version_check CHECK (cut_version >= 1),
+    CONSTRAINT post_videos_review_check CHECK (review IS NULL OR kind = 1),
     -- A draft has no approval; an approved or published cut has one.
     CONSTRAINT post_videos_approval_check CHECK ((status = 1) = (approved_at IS NULL))
 );

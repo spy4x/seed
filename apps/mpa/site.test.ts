@@ -37,6 +37,7 @@ import { pageMiddleware } from "./middleware.ts"
 // Seed's own site: see docs/start-a-product.md
 import { BOOK_CALL_URL, HIRE_PAGE_URL, HIRE_PRICES, hirePrice } from "./hire.ts"
 import ForFounders, { FOR_FOUNDERS_HEAD } from "./routes/[[lang]]/for-founders.tsx"
+import GetApp, { handler as getApp } from "./routes/[[lang]]/app.tsx"
 import BuiltWith from "./routes/[[lang]]/built-with.tsx"
 import { OG_IMAGES, ogImageAlt, type OgImageKey, REPOSITORY_URL } from "./site.tsx"
 import { OG_CARDS } from "./screenshots/og-cards.ts"
@@ -93,6 +94,7 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .route("{/:lang}?/saas-launch-checklist", { component: view(Checklist) })
     .route("{/:lang}?/pricing", { component: view(Pricing), handler: pricing })
     .route("{/:lang}?/for-founders", { component: view(ForFounders) })
+    .route("{/:lang}?/app", { component: view(GetApp), handler: getApp })
     .route("{/:lang}?/built-with", { component: view(BuiltWith) })
     .get("/mvp", mvp.GET!)
     .route("/privacy", { component: view(Privacy) })
@@ -613,6 +615,7 @@ describe("the public website", () => {
     ]))
     expect(linkNamed(header, "Sign in")).toBeUndefined()
     expect(hrefOf(linkNamed(footer, "Sign in"))).toBe(`${spa}/sign-in`)
+    expect(hrefOf(linkNamed(footer, "Get the app"))).toBe(`/app`)
     expect(header).not.toContain(`href="${site}/sign-`)
   })
 
@@ -1943,6 +1946,15 @@ describe("the public website", () => {
         "/fr/for-founders",
         "/ja/for-founders",
         "/zh-CN/for-founders",
+        "/app",
+        "/ru/app",
+        "/es/app",
+        "/de/app",
+        "/pt-BR/app",
+        "/ar/app",
+        "/fr/app",
+        "/ja/app",
+        "/zh-CN/app",
         "/built-with",
         "/ru/built-with",
         "/es/built-with",
@@ -2020,6 +2032,7 @@ describe("the public website", () => {
       "/compare": "2026-10-16T00:00:00.000Z",
       "/pricing": "2026-12-03T00:00:00.000Z",
       "/for-founders": "2026-12-02T00:00:00.000Z",
+      "/app": "2026-12-07T00:00:00.000Z",
       "/built-with": "2026-12-07T00:00:00.000Z",
       "/saas-launch-checklist": "2026-12-08T00:00:00.000Z",
       "/subscribe": "2026-10-30T00:00:00.000Z",

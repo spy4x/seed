@@ -218,7 +218,8 @@ locks both groups in id order, checks edit rights in both on the locked rows, re
 each (`group.data_moved_out`, `group.data_moved_in`), runs every aggregate in `MOVABLE_AGGREGATES`
 (`apps/api/services/db-base.ts`) and writes one audit event per group; any failure rolls back the
 lot. A group with nothing to move is refused (`NOTHING_TO_MOVE`), moving into the same group is
-`SAME_GROUP`, and notes deleted earlier stay behind. The target's note cap is read by the gate and
+`SAME_GROUP`, and notes deleted earlier stay behind. Import records move whatever their status,
+so a saved import's Undo works in the target. The target's note cap is read by the gate and
 counted by the repository, which refuses with the plan refusal. The settings menu offers it as "Move
 all data to...", then the delete confirmation. A new aggregate registers as described in
 [Delete, move and export an aggregate](aggregate-lifecycle.md), "Register it for move all data".

@@ -34,6 +34,7 @@ import {
   measureArgs,
   type MediaInfo,
   mergeRanges,
+  ms,
   parseArgs,
   parseClaudeReply,
   parseEnergy,
@@ -485,7 +486,33 @@ export async function videoCut(o: CutOptions, ports: Ports): Promise<CutResult> 
 
   const cutWords = keptWords(words, keeps)
   const fullText = cutWords.map((w) => w.text).join(` `)
-  await write(`titles.md`, titlesDraft(titleOptions(list, fullText)))
+  const titles = titleOptions(list, fullText)
+  await write(`titles.md`, titlesDraft(titles))
+  // What the review screen shows (docs/video.md): every time is in recording seconds.
+  const total = ms(media.seconds)
+  await write(
+    `review.json`,
+    `${
+      JSON.stringify({
+        recordingSeconds: total,
+        words: words.map((w) => ({
+          start: Math.min(ms(w.start), total),
+          end: Math.min(ms(w.end), total),
+          text: w.text,
+        })),
+        keeps,
+        cuts: [...silences, ...list.cuts].sort((a, b) => a.start - b.start).map((c) => ({
+          start: ms(c.start),
+          end: ms(c.end),
+          reason: c.reason,
+          ...c.note === undefined ? {} : { note: c.note },
+        })),
+        chapters: list.chapters.map((c) => ({ start: ms(c.start), title: c.title })),
+        shorts: list.shorts.map((s) => ({ start: ms(s.start), end: ms(s.end), title: s.title })),
+        titles,
+      })
+    }\n`,
+  )
   await write(`description.md`, descriptionDraft(list, fullText, chapters))
   await write(`transcript.md`, transcriptDraft(o.slug, cutWords, chapters))
   return { status: `done`, files: written }

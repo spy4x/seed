@@ -1,8 +1,8 @@
 import { runtimeFileSystem } from "@spy4x/platform/server/runtime-fs"
 import { config } from "./config.ts"
-import { createPushTokenStore } from "./push-token-store.ts"
+import { createPushTokenStore } from "@server/push/push-token-store.ts"
 import { sql } from "./db.ts"
-import { createWebPushService, type WebPushService } from "./web-push-service.ts"
+import { createWebPushService, type WebPushService } from "@server/push/web-push-service.ts"
 
 let service: Promise<WebPushService> | undefined
 

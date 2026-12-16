@@ -77,7 +77,8 @@ leave a reference in the old group.
 
 A person can move everything a group holds to another group, usually before deleting the empty
 one (`group.moveAll`). One transaction moves every registered aggregate. An aggregate that does not
-register stays behind and is lost with the group.
+register stays behind and is lost with the group. Import records move too (`importMovable`, every
+status), so a saved import's Undo works in the target.
 
 1. Write a `MovableAggregate` (`libs/server/groups/movable.ts`): a `kind` and
    `moveAll(sql, context)`. It moves the live rows inside the mover's transaction and returns how
