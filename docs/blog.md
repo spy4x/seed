@@ -210,6 +210,15 @@ Bluesky, Hashnode and LinkedIn post to the account the keys belong to. Telegram 
 the photo's caption, or, over Telegram's 1,024 characters, as a message with the post's own preview
 above it. A Hashnode translation's address ends in `-<language>`.
 
+**A Short on Telegram.** An approved Short (see [Approval](#approval)) goes to each Telegram
+channel that lists the post, at the video's publish time, as an uploaded video with the channel's
+Telegram text as its caption (the bold title and the link alone when the text passes 1,024
+characters). The bot uploads the file once, so a file over 50 MB, Telegram's limit for a bot, fails
+the send with its size and the limit, and no link is posted in its place. A video is never posted
+twice: the job marks the send before it uploads, and a run cut off after that fails the send for
+the operator to check the channel. A Telegram error that may still have sent the video says so.
+The video list shows each send's address or failure.
+
 - **A copy that lands** marks the row posted with its address, the date and "automatic", so
   [Sharing results](#sharing-results) reads its numbers. The checklist shows "Posting…" while the
   job waits or runs, and reads itself again every 5 seconds until it is done. Every automatic row
@@ -469,16 +478,23 @@ them. `:kind` is `video` or `short`.
   for each at the publish time, in the same transaction. A row is queued, sent (with the channel's
   address), withdrawn or failed (with the reason). A withdraw and a new cut mark the queued rows
   withdrawn. The demo's nightly wipe keeps the rows, like the videos.
-- **The job** (`libs/server/blog/blog-video-send-job.ts`) locks its row, sends only a queued row
-  whose video is still approved at the same cut on a channel that is not archived, and marks any
-  other queued row withdrawn. It reads the file, title, description, chapters, captions and
-  thumbnail when it sends, so a sender gets what the row holds then. A channel kind without a
-  sender fails the row with a clear error. Each sender must be idempotent: a retry after a crash
-  may call it twice for one send.
-- **No channel takes a video yet.** `BLOG_VIDEO_CHANNEL_KINDS` is empty until the YouTube upload
-  ([#1133](https://github.com/spy4x/seed/issues/1133)) and the Short on social networks
-  ([#1134](https://github.com/spy4x/seed/issues/1134)) add their kinds and senders
-  (`JobDeps.videoSenders`).
+- **The job** (`libs/server/blog/blog-video-send-job.ts`) sends only a queued row whose video is
+  still approved at the same cut on a channel that is not archived, and marks any other queued row
+  withdrawn. It reads the file, title, description, chapters, captions and thumbnail when it
+  sends, so a sender gets what the row holds then. A channel kind without a sender fails the row
+  with a clear error. A channel may have no lookup or idempotency key, so the job writes
+  `attempted_at` on the row and commits before it calls the sender, holding no lock during the
+  call. A queued row with `attempted_at` set belongs to a run that stopped before the channel
+  answered: the job fails it with "An earlier run stopped before the channel answered and may
+  have sent the video", and never calls the sender again. So a sender is called at most once per
+  send. While such a row is queued, a withdraw or a replaced caption or thumbnail answers 409
+  `VIDEO_ALREADY_SENT`, and a new cut leaves the row alone.
+- **Which channels take a video.** `BLOG_VIDEO_CHANNEL_KINDS` lists Telegram for a Short and no
+  kind for the video, until the YouTube upload
+  ([#1133](https://github.com/spy4x/seed/issues/1133)) and the other social networks
+  ([#1134](https://github.com/spy4x/seed/issues/1134)) add theirs (`JobDeps.videoSenders`). The
+  worker adds the Telegram sender when the bot, file storage and `MPA_DOMAIN` are set; without
+  them a Telegram send fails with "No sender for telegram channels".
 
 ### The video page
 

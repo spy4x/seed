@@ -94,6 +94,7 @@ export function createOutboxProcessor(
   catalogPages: JobDeps["catalogPages"] = undefined,
   notes: JobDeps["notes"] = NOTES_ON,
   lane?: OutboxKindFilter,
+  videoSenders: JobDeps["videoSenders"] = undefined,
 ): OutboxProcessor {
   const notifier = new GroupChangeNotifier(sql)
   const deps: JobDeps = {
@@ -113,6 +114,7 @@ export function createOutboxProcessor(
     autoPost,
     catalogPages,
     notes,
+    videoSenders,
     fetch: fetcher,
   }
   const kinds = jobs.map((job) => job.kind)

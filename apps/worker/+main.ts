@@ -9,6 +9,7 @@ import { TelegramClient } from "@spy4x/integrations/telegram"
 import { readTelegramSetup } from "@server/telegram/setup.ts"
 import { queueDueBlogJobs } from "@server/blog/blog-publish-job.ts"
 import { readIndexNowSetup } from "@server/jobs/indexnow.ts"
+import type { JobDeps } from "@server/jobs/registry.ts"
 import { readCatalogSetup } from "@server/catalog/setup.ts"
 import { readCatalogItemPath } from "@server/catalog/tracking.ts"
 import { readCrosspostSetup } from "@server/blog/blog-crosspost-job.ts"
@@ -16,6 +17,7 @@ import { readShareResultsSetup } from "@server/blog/blog-share-results-job.ts"
 import { readNotesSetup } from "@server/notes/setup.ts"
 import type { AutoPostSetup } from "@server/blog/auto-post.ts"
 import { telegramPoster } from "@server/blog/blog-post-telegram-job.ts"
+import { telegramVideoSender } from "@server/blog/blog-video-telegram.ts"
 import { readMastodonPoster } from "@server/blog/blog-post-mastodon-job.ts"
 import { readBlueskyPoster } from "@server/blog/blog-post-bluesky-job.ts"
 import { readHashnodePoster } from "@server/blog/blog-post-hashnode-job.ts"
@@ -177,6 +179,19 @@ const autoPost: AutoPostSetup = {
   },
 }
 
+// Approved Shorts (docs/blog.md, "Approval") go to a Telegram channel as an uploaded video by the
+// same bot, while file storage and the website's address are set.
+const videoSenders: JobDeps["videoSenders"] = telegram && telegramSetup && files && autoPost.siteUrl
+  ? {
+    telegram: telegramVideoSender({
+      client: telegram,
+      files,
+      siteUrl: autoPost.siteUrl,
+      token: telegramSetup.token,
+    }),
+  }
+  : undefined
+
 // The public demo (docs/demo.md) gives every new account its own sample groups.
 const demo = isDemoMode(readEnvRecord([`DEMO_MODE`]))
 // The demo's administrators: the visitors' public one, and the owner's private one when
@@ -233,6 +248,7 @@ const outboxLane = (kinds: OutboxKindFilter) =>
     // export holds no notes.
     readNotesSetup(processEnv),
     kinds,
+    videoSenders,
   )
 
 // Each lane runs one row at a time, so image processing (about ten seconds a photo) gets its own,

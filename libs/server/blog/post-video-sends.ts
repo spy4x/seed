@@ -1,8 +1,8 @@
 /**
  * The SQL of a video's approval and its sends (docs/blog.md, "Approval"): the operator's draft
  * edit, approve and withdraw on `post_videos`, and the `post_video_sends` rows the `blog.video-send`
- * job reads. Every write locks the video row first and its send rows second, the order the job
- * keeps too, so a withdraw waits for a send in flight and then sees it sent.
+ * job reads. Every write locks the video row first and its send rows second, and a send the job
+ * marked attempted counts as sent, so a withdraw never races a send in flight.
  *
  * @module
  */
@@ -48,7 +48,15 @@ export interface VideoSendRow {
   id: string
   status: PostVideoSendStatus
   cutVersion: number
-  channel: { id: string; name: string; kind: BlogChannelKind; address: string; archived: boolean }
+  channel: {
+    id: string
+    name: string
+    kind: BlogChannelKind
+    address: string
+    utmSource: string
+    addUtm: boolean
+    archived: boolean
+  }
   video: {
     id: string
     kind: PostVideoKind
@@ -64,7 +72,17 @@ export interface VideoSendRow {
     thumbnailKey: string | null
     publishAt: Date | null
   }
-  post: { id: string; slug: string; language: Language; title: string }
+  post: {
+    id: string
+    slug: string
+    language: Language
+    title: string
+    description: string
+    intro: string | null
+    tldr: string[]
+  }
+  /** When a run marked the send before calling the channel; `null` while none has. */
+  attemptedAt: Date | null
 }
 
 /** The approval and send operations, bound to one transaction. */
@@ -116,11 +134,16 @@ export interface PostVideoSendRows {
     key: string,
     actor: BlogActor,
   ): Promise<PostVideoDetail | Refused>
-  /** Marks every queued send of video `videoId` withdrawn: a new cut needs a new approval. */
+  /**
+   * Marks every queued send of video `videoId` withdrawn: a new cut needs a new approval. A send
+   * a run marked as attempted stays: the channel may have it already.
+   */
   withdrawQueued(videoId: string): Promise<void>
   /** Send `sendId` with what it sends, locked until the transaction ends; `null` when gone. */
   lockSend(sendId: string): Promise<VideoSendRow | null>
-  /** Settles send `sendId`: sent at `url`, or withdrawn or failed with `error`. */
+  /** Marks send `sendId` as about to call its channel (`attempted_at`). */
+  markAttempted(sendId: string): Promise<void>
+  /** Settles queued send `sendId`: sent at `url`, or withdrawn or failed with `error`. */
   settle(
     sendId: string,
     status: PostVideoSendStatus,
@@ -168,14 +191,20 @@ export function postVideoSendRows(sql: postgres.Sql): PostVideoSendRows {
     `
   }
 
-  /** Whether a channel already sent the locked cut; locks the cut's sends. */
+  /**
+   * Whether a channel already has the locked cut, or a run is sending it (a queued send marked
+   * attempted); locks the cut's sends.
+   */
   async function sentThisCut(video: LockedVideo): Promise<boolean> {
-    const sends = await sql<{ status: PostVideoSendStatus }[]>`
-      SELECT status FROM post_video_sends
+    const sends = await sql<{ status: PostVideoSendStatus; attemptedAt: Date | null }[]>`
+      SELECT status, attempted_at FROM post_video_sends
       WHERE video_id = ${video.id} AND cut_version = ${video.cutVersion}
       FOR UPDATE
     `
-    return sends.some((s) => s.status === PostVideoSendStatus.SENT)
+    return sends.some((s) =>
+      s.status === PostVideoSendStatus.SENT ||
+      (s.status === PostVideoSendStatus.QUEUED && s.attemptedAt !== null)
+    )
   }
 
   /** Makes the locked cut a draft again and withdraws its queued sends. */
@@ -335,18 +364,21 @@ export function postVideoSendRows(sql: postgres.Sql): PostVideoSendRows {
         UPDATE post_video_sends SET status = ${PostVideoSendStatus.WITHDRAWN},
           updated_at = CURRENT_TIMESTAMP
         WHERE video_id = ${videoId} AND status = ${PostVideoSendStatus.QUEUED}
+          AND attempted_at IS NULL
       `
     },
 
     async lockSend(sendId) {
       const [row] = await sql<LockedSendRow[]>`
-        SELECT s.id, s.status, s.cut_version,
+        SELECT s.id, s.status, s.cut_version, s.attempted_at,
           c.id AS channel_id, c.name AS channel_name, c.kind AS channel_kind,
-          c.address AS channel_address, c.archived_at IS NOT NULL AS channel_archived,
+          c.address AS channel_address, c.utm_source AS channel_utm_source,
+          c.add_utm AS channel_add_utm, c.archived_at IS NOT NULL AS channel_archived,
           v.id AS video_id, v.kind AS video_kind, v.status AS video_status,
           v.cut_version AS video_cut_version, v.file_key, v.content_type, v.size, v.title,
           v.description, v.chapters, v.captions_key, v.thumbnail_key, v.publish_at,
-          p.id AS post_id, p.slug, p.language, p.title AS post_title
+          p.id AS post_id, p.slug, p.language, p.title AS post_title,
+          p.description AS post_description, p.intro AS post_intro, p.tldr AS post_tldr
         FROM post_video_sends s
         JOIN blog_channels c ON c.id = s.channel_id
         JOIN post_videos v ON v.id = s.video_id
@@ -364,6 +396,8 @@ export function postVideoSendRows(sql: postgres.Sql): PostVideoSendRows {
           name: row.channelName,
           kind: row.channelKind,
           address: row.channelAddress,
+          utmSource: row.channelUtmSource,
+          addUtm: row.channelAddUtm,
           archived: row.channelArchived,
         },
         video: {
@@ -381,8 +415,25 @@ export function postVideoSendRows(sql: postgres.Sql): PostVideoSendRows {
           thumbnailKey: row.thumbnailKey,
           publishAt: row.publishAt,
         },
-        post: { id: row.postId, slug: row.slug, language: row.language, title: row.postTitle },
+        post: {
+          id: row.postId,
+          slug: row.slug,
+          language: row.language,
+          title: row.postTitle,
+          description: row.postDescription,
+          intro: row.postIntro,
+          tldr: row.postTldr,
+        },
+        attemptedAt: row.attemptedAt,
       }
+    },
+
+    async markAttempted(sendId) {
+      await sql`
+        UPDATE post_video_sends SET attempted_at = CURRENT_TIMESTAMP,
+          updated_at = CURRENT_TIMESTAMP
+        WHERE id = ${sendId}
+      `
     },
 
     async settle(sendId, status, outcome) {
@@ -391,7 +442,7 @@ export function postVideoSendRows(sql: postgres.Sql): PostVideoSendRows {
       await sql`
         UPDATE post_video_sends SET status = ${status}, url = ${url}, error = ${error},
           updated_at = CURRENT_TIMESTAMP
-        WHERE id = ${sendId}
+        WHERE id = ${sendId} AND status = ${PostVideoSendStatus.QUEUED}
       `
     },
   }
@@ -453,10 +504,13 @@ interface LockedSendRow {
   id: string
   status: PostVideoSendStatus
   cutVersion: number
+  attemptedAt: Date | null
   channelId: string
   channelName: string
   channelKind: BlogChannelKind
   channelAddress: string
+  channelUtmSource: string
+  channelAddUtm: boolean
   channelArchived: boolean
   videoId: string
   videoKind: PostVideoKind
@@ -475,6 +529,9 @@ interface LockedSendRow {
   slug: string
   language: Language
   postTitle: string
+  postDescription: string
+  postIntro: string | null
+  postTldr: string[]
 }
 
 function toDetail(row: VideoDetailRow, sends: SendRow[]): PostVideoDetail {
