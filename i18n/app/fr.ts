@@ -1611,6 +1611,18 @@ export default {
     "Vous pouvez demander un fichier par jour. Réessayez aujourd’hui après {time}.",
   "ProfileExport.tooSoonTomorrow":
     "Vous pouvez demander un fichier par jour. Réessayez demain après {time}.",
+  "DigestUnsubscribe.title": "Arrêter le résumé hebdomadaire",
+  "DigestUnsubscribe.question": "Vous ne recevrez plus le résumé hebdomadaire par e-mail.",
+  "DigestUnsubscribe.submit": "Arrêter le résumé",
+  "DigestUnsubscribe.unsubscribing": "Un instant…",
+  "DigestUnsubscribe.unavailable":
+    "Impossible d'arrêter le résumé. Vérifiez votre connexion et réessayez.",
+  "DigestUnsubscribe.doneTitle": "Le résumé est arrêté",
+  "DigestUnsubscribe.doneText": "Vous ne recevrez plus le résumé hebdomadaire par e-mail.",
+  "DigestUnsubscribe.settings": "Réglages des notifications",
+  "DigestUnsubscribe.invalidTitle": "Ce lien ne fonctionne pas",
+  "DigestUnsubscribe.invalidText":
+    "Le lien est incomplet ou ne fonctionne plus. Ouvrez le lien du dernier résumé reçu par e-mail.",
   "ProfileNotifications.emptyTitle": "Aucun appareil pour l’instant",
   "ProfileNotifications.emptyText": "Ajoutez ce navigateur pour y recevoir des notifications.",
   "ProfileNotifications.unknownDevice": "Appareil inconnu",

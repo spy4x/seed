@@ -23,7 +23,7 @@ export function trialNoticeAt(trialEnd: Date): Date {
  * duplicate never fails the webhook.
  */
 export async function scheduleBillingNotice(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   kind: BillingNoticeKind,
   groupId: string,
   at: Date,

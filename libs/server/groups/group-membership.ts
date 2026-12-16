@@ -96,7 +96,7 @@ export async function listGroupMembers(
  * `lastSeenAt`.
  */
 async function readGroupMembers(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   actorId: number,
   { emails, lastSeen, only }: { emails: boolean; lastSeen: boolean; only?: number },

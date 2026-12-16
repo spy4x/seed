@@ -41,15 +41,25 @@ export function useProfilePush(
     profileStore.pushDevices.value,
   ])
 
+  /** Reads the key and keeps it; `null` when the server refused it or could not be reached. */
+  const readKey = async (): Promise<string | null> => {
+    try {
+      const res = await apiFetch<PushPublicKeyResponse>(`/api/push/public-key`)
+      if (!res.ok) return null
+      setPublicKey(res.data.publicKey)
+      return res.data.publicKey
+    } catch {
+      return null
+    }
+  }
+
   useEffect(() => {
     if (userId === undefined || isMfaRequired) return
     // Without the key no device can be added: the push section says so rather than offering a
     // button that does nothing.
-    const pushUnavailable = () => setError(t.t(PROFILE_FAILURES.pushUnavailable))
-    apiFetch<PushPublicKeyResponse>(`/api/push/public-key`).then((res) => {
-      if (res.ok) setPublicKey(res.data.publicKey)
-      else pushUnavailable()
-    }, pushUnavailable)
+    void readKey().then((key) => {
+      if (!key) setError(t.t(PROFILE_FAILURES.pushUnavailable))
+    })
   }, [userId, isMfaRequired])
 
   const register = async () => {
@@ -58,14 +68,16 @@ export function useProfilePush(
       guestRefusal.value = `push`
       return
     }
-    if (!publicKey) return setError(t.t(PROFILE_FAILURES.pushUnavailable))
     setError(null)
     setBusy(true)
     try {
+      // A failed read on opening the page is tried again, so "Try again later" holds.
+      const key = publicKey ?? await readKey()
+      if (!key) return setError(t.t(PROFILE_FAILURES.pushUnavailable))
       const registration = await navigator.serviceWorker.ready
       const subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: decodeBase64Url(publicKey),
+        applicationServerKey: decodeBase64Url(key),
       })
       const deviceId = pushDeviceId()
       setDevice(deviceId)

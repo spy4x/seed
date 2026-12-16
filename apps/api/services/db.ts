@@ -18,7 +18,7 @@ export const sql: Sql = (() => {
     applicationName: "app-backend",
     // In Compose these are connections to PgBouncer, which holds the connections to Postgres
     // (docs/stack.md, "Database connections"). 10 is the driver's own default
-    // (postgres@3.4.7 src/index.js:449), kept explicitly over the package's 15.
+    // (postgres@4.2.0 src/index.js:516), kept explicitly over the package's 15.
     max: 10,
   })
   if (!client) {

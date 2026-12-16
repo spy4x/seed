@@ -6,6 +6,7 @@ import { FORM_ACTIONS } from "@ui/progressive.tsx"
 import AppWrapper from "./routes/_app.tsx"
 import Layout from "./routes/_layout.tsx"
 import Admin from "./routes/[[lang]]/admin.tsx"
+import GetApp, { handler as getApp } from "./routes/[[lang]]/app.tsx"
 import Compare from "./routes/[[lang]]/compare.tsx"
 import Features from "./routes/[[lang]]/features.tsx"
 import Pricing, { handler as pricing } from "./routes/[[lang]]/pricing.tsx"
@@ -51,6 +52,7 @@ function siteWith(newsletter: boolean, siteConfig: MpaConfig = config) {
     .route("{/:lang}?/admin", { component: view(Admin) })
     .route("{/:lang}?/compare", { component: view(Compare) })
     .route("{/:lang}?/pricing", { component: view(Pricing), handler: pricing })
+    .route("{/:lang}?/app", { component: view(GetApp), handler: getApp })
     .get("{/:lang}?/search", searchPage.GET!)
     .get("{/:lang}?/search.json", searchJson.GET!)
     .handler()
@@ -86,12 +88,13 @@ describe("the site search index", () => {
     }
   })
 
-  it("has an entry for every h2 and h3 with an id that Features, Pricing, Compare and /admin render, in every language", async () => {
+  it("has an entry for every h2 and h3 with an id that Features, Pricing, Compare, /admin and /app render, in every language", async () => {
     expect(SECTION_PAGES.map((page) => page.path)).toEqual([
       `/features`,
       `/pricing`,
       `/compare`,
       `/admin`,
+      `/app`,
     ])
     for (const language of SITE_LANGUAGES) {
       const entries = siteSearchEntries({ ...everything, language })

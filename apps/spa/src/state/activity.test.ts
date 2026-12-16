@@ -91,6 +91,34 @@ describe("activity store", () => {
     expect(store.loadingMore.value).toBe(false)
   })
 
+  it("keeps the events and says why when the server refuses the next page", async () => {
+    const store = createActivityStore({
+      list: ({ cursor }) =>
+        cursor === null
+          ? Promise.resolve({ events: [row(2)], nextCursor: "c1" })
+          : Promise.reject(new ReadRefused("Group role is insufficient", 403, "FORBIDDEN")),
+    }, memoryReads())
+    await store.open("g")
+    await store.loadMore()
+    expect(store.events.value.length).toBe(1)
+    expect(english(store.error.value)).toBe("Group role is insufficient")
+    expect(store.nextCursor.value).toBe("c1")
+    expect(store.loadingMore.value).toBe(false)
+  })
+
+  it("says the server cannot be reached, not the proxy's words, when a proxy answers the next page", async () => {
+    const store = createActivityStore({
+      list: ({ cursor }) =>
+        cursor === null
+          ? Promise.resolve({ events: [row(2)], nextCursor: "c1" })
+          : Promise.reject(new ReadRefused("Bad gateway", 502)),
+    }, memoryReads())
+    await store.open("g")
+    await store.loadMore()
+    expect(store.events.value.length).toBe(1)
+    expect(english(store.error.value)).toBe("Can't reach the server. Try again.")
+  })
+
   it("saves the first page on the device and reads a later page without saving it", async () => {
     const entries = new Map<string, { value: unknown; savedAt: number }>()
     const store = createActivityStore({

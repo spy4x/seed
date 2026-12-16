@@ -9,6 +9,7 @@ import { FEATURE_PAGES, featurePageIn, featurePath } from "./features-data.tsx"
 import { HOME_UPDATED, homeHead } from "./routes/index.tsx"
 import { PRICING_UPDATED, pricingHead } from "./routes/[[lang]]/pricing.tsx"
 import { FOR_FOUNDERS_UPDATED, forFoundersHead } from "./routes/[[lang]]/for-founders.tsx"
+import { GET_APP_PATH, GET_APP_UPDATED, getAppHead } from "./routes/[[lang]]/app.tsx"
 import { BUILT_WITH_UPDATED, builtWithHead } from "./routes/[[lang]]/built-with.tsx"
 import { PRIVACY_HEAD } from "./routes/[[lang]]/privacy.tsx"
 import { TERMS_HEAD } from "./routes/[[lang]]/terms.tsx"
@@ -101,11 +102,12 @@ export const SITE_PAGES: readonly SitePage[] = [
   // Seed's own site: see docs/start-a-product.md
   sitePage(`/compare`, compareHead, CHECKED_ON),
   ...COMPARE_PAGES.map((page) =>
-    sitePage(comparePath(page.slug), (t) => comparePageHead(t, page), CHECKED_ON)
+    sitePage(comparePath(page.slug), (t) => comparePageHead(t, page), page.checkedOn)
   ),
   sitePage(`/pricing`, pricingHead, PRICING_UPDATED),
   // Seed's own site: see docs/start-a-product.md
   sitePage(`/for-founders`, forFoundersHead, FOR_FOUNDERS_UPDATED),
+  sitePage(GET_APP_PATH, getAppHead, GET_APP_UPDATED),
   // Seed's own site: see docs/start-a-product.md
   sitePage(`/built-with`, builtWithHead, BUILT_WITH_UPDATED),
   sitePage(CHECKLIST_PATH, checklistHead, CHECKLIST_UPDATED),

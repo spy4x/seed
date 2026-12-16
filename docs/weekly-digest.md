@@ -2,8 +2,9 @@
 
 A person can turn on one e-mail a week that says what others changed in their groups: notes
 created, notes edited and people who joined. It is off until they turn it on. The setting's screen
-is [#1172](https://github.com/spy4x/seed/issues/1172); this page is the server
-([#210](https://github.com/spy4x/seed/issues/210)).
+is [#1803](https://github.com/spy4x/seed/issues/1803); this page is the server
+([#210](https://github.com/spy4x/seed/issues/210)) and the unsubscribe page
+([#1172](https://github.com/spy4x/seed/issues/1172)).
 
 ## The setting
 
@@ -55,7 +56,12 @@ and can only turn the digest off.
 
 `/api/weekly-digest/unsubscribe` needs no session:
 
-- `GET` redirects to the app's page `/digest/unsubscribe?token=…`, which asks before it posts.
+- `GET` redirects to the app's page `/digest/unsubscribe?token=…`, which asks before it posts
+  (`DigestUnsubscribeScreen`, open to a signed-out person, served `no-store`). It posts the token
+  in a form body and shows one of four states: the question, "the digest is off" with a link to
+  the profile's notifications, "this link doesn't work" (a 404, no token, or one over
+  `WEEKLY_DIGEST_TOKEN_MAX_LENGTH`, which is never posted) and "unavailable" (a 503 or a network
+  failure) with the button kept for a retry. Once it is off the token leaves the address bar.
 - `POST` (a mail client's one-click, or that page's form) turns the digest off and answers
   `{ "state": "done" }` for any valid token, whether the digest was on or not, so it tells nothing
   about an account. Any other token gets 404 and changes nothing. It shares the newsletter's

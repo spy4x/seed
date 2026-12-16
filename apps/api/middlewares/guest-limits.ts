@@ -51,4 +51,5 @@ export const GUEST_LIMITED_PATHS: Record<GuestLimitedAction, readonly string[]> 
   upload: ["/groups/import", "/groups/import/check", "/groups/:groupId/imports"],
   billing: ["/groups/:groupId/billing/checkout"],
   telegram: ["/telegram/code"],
+  comment: ["/blog/posts/:slug/comments"],
 }

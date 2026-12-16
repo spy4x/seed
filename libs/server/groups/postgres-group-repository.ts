@@ -44,6 +44,7 @@ import {
   type GroupSummaryRow,
   toGroup,
 } from "./group-store.ts"
+import { asPool } from "../db/as-pool.ts"
 
 export { OWNERSHIP_TRANSFERRED_EVENT }
 
@@ -65,7 +66,12 @@ interface SelectionRow extends postgres.Row {
 const RESTORABLE_LIST_LIMIT = 100
 
 export class PostgresGroupRepository implements GroupRepository {
-  constructor(private readonly sql: postgres.Sql) {}
+  private readonly sql: postgres.Sql
+
+  /** Takes the pool or a transaction handle; see {@link asPool}. */
+  constructor(sql: postgres.Sql | postgres.TransactionSql) {
+    this.sql = asPool(sql)
+  }
 
   async listForUser(userId: number, page: GroupListPage): Promise<GroupListResult> {
     const limit = Math.max(1, Math.min(100, page.limit))
@@ -363,7 +369,7 @@ export class PostgresGroupRepository implements GroupRepository {
  * the caller's transaction: an accepted invitation selects its group this way too.
  */
 export async function storeSelection(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   userId: number,
   groupId: string,
 ): Promise<SelectedGroup> {

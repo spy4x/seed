@@ -280,14 +280,14 @@ describe("a saved copy and the answer of the server", () => {
     expect(store.errors.value.list).toBeNull()
   })
 
-  it("show the error of a proxy's 502 when the device holds nothing", async () => {
+  it("say the server cannot be reached on a proxy's 502 when the device holds nothing", async () => {
     answer = { proxy: 502 }
     const store = createApiTokensStore(apiTokensHttp, memoryReads())
     await store.load()
 
     expect(store.tokens.value).toBeNull()
     expect(messageText(ENGLISH, store.errors.value.list)).toBe(
-      "Something went wrong on our side. Try again.",
+      "Can't reach the server. Try again.",
     )
   })
 })

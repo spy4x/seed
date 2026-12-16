@@ -1559,6 +1559,18 @@ export default {
     "Você pode pedir um arquivo por dia. Tente de novo hoje, depois das {time}.",
   "ProfileExport.tooSoonTomorrow":
     "Você pode pedir um arquivo por dia. Tente de novo amanhã, depois das {time}.",
+  "DigestUnsubscribe.title": "Parar o resumo semanal",
+  "DigestUnsubscribe.question": "Você deixará de receber o resumo semanal por e-mail.",
+  "DigestUnsubscribe.submit": "Parar o resumo",
+  "DigestUnsubscribe.unsubscribing": "Parando…",
+  "DigestUnsubscribe.unavailable":
+    "Não foi possível parar o resumo. Verifique sua conexão e tente de novo.",
+  "DigestUnsubscribe.doneTitle": "O resumo foi desativado",
+  "DigestUnsubscribe.doneText": "Você não vai mais receber o resumo semanal por e-mail.",
+  "DigestUnsubscribe.settings": "Configurações de notificações",
+  "DigestUnsubscribe.invalidTitle": "Este link não funciona",
+  "DigestUnsubscribe.invalidText":
+    "O link está incompleto ou não funciona mais. Abra o link do último resumo que você recebeu por e-mail.",
   "ProfileNotifications.emptyTitle": "Nenhum dispositivo ainda",
   "ProfileNotifications.emptyText": "Adicione este navegador para receber notificações nele.",
   "ProfileNotifications.unknownDevice": "Dispositivo desconhecido",

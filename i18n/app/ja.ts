@@ -1380,6 +1380,18 @@ export default {
     "ファイルのリクエストは1日1回までです。今日の{time}以降にもう一度お試しください。",
   "ProfileExport.tooSoonTomorrow":
     "ファイルのリクエストは1日1回までです。明日の{time}以降にもう一度お試しください。",
+  "DigestUnsubscribe.title": "週次ダイジェストを停止",
+  "DigestUnsubscribe.question": "週次ダイジェストのメールが届かなくなります。",
+  "DigestUnsubscribe.submit": "ダイジェストを停止",
+  "DigestUnsubscribe.unsubscribing": "停止しています…",
+  "DigestUnsubscribe.unavailable":
+    "ダイジェストを停止できませんでした。接続を確認して、もう一度お試しください。",
+  "DigestUnsubscribe.doneTitle": "ダイジェストを停止しました",
+  "DigestUnsubscribe.doneText": "週次ダイジェストのメールは届かなくなります。",
+  "DigestUnsubscribe.settings": "通知設定",
+  "DigestUnsubscribe.invalidTitle": "このリンクは使えません",
+  "DigestUnsubscribe.invalidText":
+    "リンクが不完全か、すでに無効です。最新のダイジェストメールにあるリンクを開いてください。",
   "ProfileNotifications.emptyTitle": "まだデバイスがありません",
   "ProfileNotifications.emptyText": "このブラウザを追加すると、ここで通知を受け取れます。",
   "ProfileNotifications.unknownDevice": "不明なデバイス",

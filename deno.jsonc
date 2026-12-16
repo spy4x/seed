@@ -511,7 +511,7 @@
     // #endregion Aliases
 
     // #region Dependencies
-    // spy4x/ts-libs 1.143.1 (cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
+    // spy4x/ts-libs 1.143.1 (postgres.js 4, whose transactions survive a busy pool, cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
     // outbox and its channel to other tabs, e-mail proof, the redirect-path check of sign-in's
     // `next`, the password check without a session, billing, the provider's name and picture,
     // the healthcheck's HTTP mode, a key giving up its address, safe Markdown and reading time, copying an object inside the S3
@@ -522,12 +522,10 @@
     // Redis and DNS on Node and Bun, a billing period per plan price, the locale an "Automatic"
     // region format means, a cap on work in flight per key and in total).
     // hono, postgres and arktype below must stay on the exact versions these packages were
-    // published with, or two copies load and their types stop matching. `@spy4x/server` stays on
-    // 1.141.0: from 1.142.0 it is built on postgres 4, whose transaction type no longer passes
-    // where Seed's code expects `Sql`.
+    // published with, or two copies load and their types stop matching.
     "@spy4x/validation": "jsr:@spy4x/validation@1.143.1",
     "@spy4x/platform": "jsr:@spy4x/platform@1.143.1",
-    "@spy4x/server": "jsr:@spy4x/server@1.141.0",
+    "@spy4x/server": "jsr:@spy4x/server@1.143.1",
     "@spy4x/realtime": "jsr:@spy4x/realtime@1.143.1",
     "@spy4x/integrations": "jsr:@spy4x/integrations@1.147.1",
     "@spy4x/email": "jsr:@spy4x/email@1.143.1",
@@ -596,7 +594,7 @@
     "@iuioiua/redis": "jsr:@iuioiua/redis@1.1.10",
 
     // server/db
-    "postgres": "npm:postgres@3.4.7",
+    "postgres": "npm:postgres@4.2.0",
 
     // server/jobs: the person's data export is a ZIP (#229); no shared library writes one.
     "fflate": "npm:fflate@0.8.3",
