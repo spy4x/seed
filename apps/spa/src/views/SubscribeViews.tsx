@@ -54,12 +54,10 @@ export function SubscribeView() {
 }
 
 /**
- * The list and token of the link that opened the page, read once. While the page is open its
- * requests send no Referer: nginx sends the same policy, but a page the service worker serves from
- * its cache comes without it.
+ * While a page whose address holds a token is open, its requests send no Referer: nginx sends the
+ * same policy, but a page the service worker serves from its cache comes without it.
  */
-function useTokenLink() {
-  const [link] = useState(() => new URLSearchParams(location.search))
+export function useNoReferrer() {
   useEffect(() => {
     const meta = document.createElement("meta")
     meta.name = "referrer"
@@ -67,6 +65,14 @@ function useTokenLink() {
     document.head.append(meta)
     return () => meta.remove()
   }, [])
+}
+
+/**
+ * The list and token of the link that opened the page, read once (see {@link useNoReferrer}).
+ */
+function useTokenLink() {
+  const [link] = useState(() => new URLSearchParams(location.search))
+  useNoReferrer()
   return { list: link.get("list") ?? "", token: link.get("token") ?? "" }
 }
 
