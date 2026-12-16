@@ -67,7 +67,8 @@ export const OUTBOX_LANES: readonly OutboxKindFilter[] = [
  * `jobs` is {@link JOBS} unless a test passes its own list. `files` is where the data export jobs
  * keep the person's file; without it they fail and are retried (docs/data-export.md). With
  * `telegram`, a notification also goes to the person's linked Telegram chat; without it,
- * those jobs send nothing. `imageScratch` is where image processing writes its files;
+ * those jobs send nothing. With `push`, a notification written with `{ push: true }` goes to every
+ * device of its person; without it, those jobs send nothing. `imageScratch` is where image processing writes its files;
  * without it, those jobs fail and are retried. With `indexNow`, the `blog.indexnow` job tells
  * IndexNow that a post's addresses changed, and the `catalog.indexnow` job those of an item, named
  * as `catalogPages` says; without it, those jobs send nothing. With
@@ -101,6 +102,7 @@ export function createOutboxProcessor(
   autoPost: JobDeps["autoPost"] = undefined,
   catalogPages: JobDeps["catalogPages"] = undefined,
   notes: JobDeps["notes"] = NOTES_ON,
+  push: JobDeps["push"] = null,
   lane?: OutboxKindFilter,
 ): OutboxProcessor {
   const notifier = new GroupChangeNotifier(sql)
@@ -114,6 +116,7 @@ export function createOutboxProcessor(
     sampleData,
     files,
     telegram,
+    push,
     imageScratch,
     indexNow,
     crosspost,
