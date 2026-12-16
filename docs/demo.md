@@ -184,6 +184,10 @@ updates the demo in the same PR:
   send skips every address on those domains (`isExampleAddress` from `@spy4x/email/address`),
   so a blog post's mail never goes to a fake subscriber. The pending confirm requests
   (`subscription_requests`) are wiped with the job table that would mail them.
+- **Blog comments are demo data.** `blog_comments` references the kept `blog_posts` and the
+  wiped `users`, so the wipe empties it, and the seed writes four again on the website's first
+  two live posts (`apps/worker/demo/blog-comments.ts`): two approved, two waiting. The demo's
+  admin may read the queue but not approve or remove, as the whole blog is refused to it.
 - **The catalog is demo data**: the wipe empties its tables (its photos' files are queued with
   every other image's), and the seed writes the sample catalog again
   (`libs/server/catalog/sample-catalog.ts`): three categories and six items with colours, sizes and

@@ -28,6 +28,7 @@ Operators write posts in the admin app; the public website shows the published o
 | `apps/admin/src/modules/blog/`             | The admin pages: the list (`/blog`), the editor (`/blog/new`, `/blog/:id`), the channels (`/blog/channels`) and a post's sharing page (`/blog/:id/sharing`). |
 | `libs/ui/admin-blog-*.tsx`                 | Their screens: the list, the editor and its dialogs.                                  |
 | `apps/api/routes/blog.ts`                  | `/api/blog/*`, public: `posts?topic=`, `posts/:slug`, `topics`, `feed`.               |
+| `libs/domain/blog/comments.ts`, `libs/server/blog/postgres-comments.ts`, `apps/api/routes/blog-comments.ts`, `apps/api/routes/admin/blog-comments.ts` | Comments under posts ([below](#comments)). |
 | `apps/mpa/routes/[[lang]]/blog/`, `apps/mpa/blog.ts` | The public pages, below.                                                             |
 
 ## The life of a post
@@ -608,6 +609,31 @@ Nothing else lists the figures. The file exports:
 
 Its words go in `i18n/site/` under `PostFigure.<Tag>.*`, in every language. `CostCalculator.tsx`
 is the example to copy, and `apps/mpa/post-figures.test.tsx` checks every file in the folder.
+
+## Comments
+
+A signed-in person may comment on a live post; an operator reads every comment before anyone else
+does. The storage and the API are built; the operator's queue ([#1817](https://github.com/spy4x/seed/issues/1817))
+and the reader's form and list ([#1818](https://github.com/spy4x/seed/issues/1818)) come next.
+
+- **States.** A comment is `pending`, `approved` or `removed` (table `blog_comments`). It starts
+  `pending`, and only `approved` comments are ever answered publicly.
+- **Reading.** `GET /api/blog/posts/:slug/comments` answers `{ comments }`, the approved ones
+  oldest first, 200 at most, each with the author's first name and last name (`authorName`, or
+  `null`), never an address. A post that is not live answers 404 `BLOG_POST_NOT_FOUND`.
+- **Writing.** `POST /api/blog/posts/:slug/comments` takes `{ body }` (1 to 2000 characters after
+  trimming) and answers 201 with the comment, `pending`. It needs a full session: 401 without
+  one, 403 across sites, 403 to a guest account (`GUEST_LIMITED_PATHS.comment`), 429 past 5
+  comments per person in 10 minutes (every attempt counts; a failing store refuses), 404 for a
+  post that is not live.
+- **Moderating.** Under the operator gate: `GET /api/admin/blog/comments?status=&limit=` (default
+  `pending`, oldest first; the others newest first; 50 by default, 100 at most) and
+  `POST /api/admin/blog/comments/:id/approve` or `/remove`, each with an audit row
+  (`blog.comment_approved`, `blog.comment_removed`). Repeating a move changes nothing. The public
+  demo's admin may read the queue but not moderate. The routes are not in `ADMIN_API_MODULES`
+  yet, because the admin app's registry must list the same ids; #1817 registers them with its
+  pages.
+- A deleted post or person takes their comments with them.
 
 ## Demo and development
 
