@@ -2,7 +2,12 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { Hono, type MiddlewareHandler } from "hono"
 import { AuthAuditEventType, UserRole } from "@domain/identity"
-import { BlogVideoError, type PostVideo, PostVideoKind } from "@domain/blog"
+import {
+  BlogVideoError,
+  type BlogVideoErrorCode,
+  type PostVideo,
+  PostVideoKind,
+} from "@domain/blog"
 import { mintApiToken } from "@server/api-tokens/api-tokens.ts"
 import type { FoundBlogUploadToken } from "@server/blog/upload-tokens.ts"
 import { FilesOffError } from "@server/files/files.ts"
@@ -18,6 +23,7 @@ import { createAdminRoute } from "./+routes.ts"
 import {
   BLOG_VIDEO_BODY_MAX_BYTES,
   BLOG_VIDEO_DRAFT_BODY_MAX_BYTES,
+  BLOG_VIDEO_REVIEW_BODY_MAX_BYTES,
   createBlogVideosRoute,
 } from "./blog-videos.ts"
 
@@ -95,6 +101,13 @@ function buildApp(session: APIContext["Variables"]["auth"] = null) {
       body,
     ) => (calls.push([`writeDraftText`, target, body]),
       Promise.resolve({ video: {} as PostVideo })),
+    writeReview: (target, body) => {
+      calls.push([`writeReview`, target, body])
+      const code = (body as { fail?: BlogVideoErrorCode }).fail
+      return code
+        ? Promise.reject(new BlogVideoError(code, code))
+        : Promise.resolve({ video: {} as PostVideo })
+    },
   }
   const limit = (name: string): MiddlewareHandler => async (_c, next) => {
     limits.push(name)
@@ -314,12 +327,18 @@ describe(`blog video upload routes: requests`, () => {
     })
   }
 
-  it(`refuses the slug lookup and the draft text without a live upload token, before the service`, async () => {
+  it(`refuses the slug lookup, the draft text and the review without a live upload token, before the service`, async () => {
+    const slug = `/admin/blog/posts/by-slug/weekly-1/videos`
+    const draft = `/admin/blog/posts/${POST_ID}/videos/video/draft`
+    const review = `/admin/blog/posts/${POST_ID}/videos/video/review`
     for (
       const [method, path, session] of [
-        [`GET`, `/admin/blog/posts/by-slug/weekly-1/videos`, false],
-        [`PUT`, `/admin/blog/posts/${POST_ID}/videos/video/draft`, false],
-        [`PUT`, `/admin/blog/posts/${POST_ID}/videos/video/draft`, true],
+        [`GET`, slug, false],
+        [`GET`, slug, true],
+        [`PUT`, draft, false],
+        [`PUT`, draft, true],
+        [`PUT`, review, false],
+        [`PUT`, review, true],
       ] as const
     ) {
       const { app, calls, limits } = buildApp(session ? operator() : null)
@@ -392,6 +411,60 @@ describe(`blog video upload routes: requests`, () => {
 
     expect((await apiError(response)).reason).toBe(`INVALID_REQUEST`)
     expect(calls).toEqual([])
+  })
+
+  const REVIEW_PATH = `/admin/blog/posts/${POST_ID}/videos/video/review`
+
+  it(`passes a review the post, kind, token and body, spending the token's budget`, async () => {
+    const { app, calls, limits } = buildApp()
+    const body = { cutVersion: 3, review: {} }
+    const response = await send(app, REVIEW_PATH, {
+      method: `PUT`,
+      token: live.secret,
+      body: JSON.stringify(body),
+    })
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ video: {} })
+    expect(calls).toEqual([[`writeReview`, {
+      postId: POST_ID,
+      kind: PostVideoKind.VIDEO,
+      tokenId: TOKEN_ID,
+    }, body]])
+    expect(limits).toEqual([`token`])
+  })
+
+  // The service's refusals, and the status each gets.
+  for (
+    const [code, status] of [[`INVALID_REQUEST`, 400], [`VIDEO_NOT_FOUND`, 404], [
+      `VIDEO_CUT_CHANGED`,
+      409,
+    ]] as const
+  ) {
+    it(`answers a review the service refuses with ${code} as ${status}`, async () => {
+      const { app } = buildApp()
+      const response = await send(app, REVIEW_PATH, {
+        method: `PUT`,
+        token: live.secret,
+        body: JSON.stringify({ fail: code }),
+      })
+
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).reason).toBe(code)
+    })
+  }
+
+  it(`takes a review of 1 MiB, over the draft's cap, and refuses one over ${BLOG_VIDEO_REVIEW_BODY_MAX_BYTES} bytes`, async () => {
+    const put = (pad: number) =>
+      send(buildApp().app, REVIEW_PATH, {
+        method: `PUT`,
+        token: live.secret,
+        body: JSON.stringify({ pad: `x`.repeat(pad) }),
+      })
+    expect((await put(1024 * 1024)).status).toBe(200)
+    const refused = await put(BLOG_VIDEO_REVIEW_BODY_MAX_BYTES)
+    expect(refused.status).toBe(400)
+    expect((await apiError(refused)).reason).toBe(`INVALID_REQUEST`)
   })
 
   it(`answers files off as 409 FILES_OFF, not a server error`, async () => {

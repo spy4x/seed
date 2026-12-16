@@ -363,7 +363,7 @@ website does not show them yet.
   The store checks the size and the first bytes once the parts are joined; a file that fails is
   deleted.
 - **A new cut** becomes the post's draft of its kind: `cut_version` goes up by one and an approval
-  of the old cut is cleared.
+  of the old cut and its review are cleared.
 
 ### The upload token
 
@@ -376,8 +376,9 @@ demo's admin sees the list without New token or Revoke.
 
 - A token starts with `tpu_` and lasts 30, 90 or 365 days. It never works as a personal API token,
   and a personal token (`tpl_`) never works here.
-- It opens only the four upload routes below and the two `video:send` uses besides them (a post's
-  cuts by slug, and a draft cut's title, description and chapters), only on the admin host. A
+- It opens only the four upload routes below and the three `video:send` uses besides them (a post's
+  cuts by slug, a draft cut's title, description and chapters, and the long video's review), only
+  on the admin host. A
   session cookie opens none of them, and the token opens no other admin route.
 - Every operator sees every live token and may revoke any of them. A token also stops when its
   maker changes or resets their password, is blocked or deleted, or is no longer an operator.
@@ -422,6 +423,15 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   token that started an upload can see, complete or abort it; any other gets 404.
 - **Without a file store** every route answers 409 `FILES_OFF`.
 - **Limits.** The token API's rate limits apply, and a request body is at most 1 KiB.
+- **The review.** `PUT /posts/<post-id>/videos/video/review` with `{ "cutVersion", "review" }`
+  stores what `video:cut` knows about the long video's cut (`review.json`: the transcript's words,
+  the ranges kept and removed with each reason, the chapters, the Short and the title options, all
+  in recording seconds) and answers `{ video }`. Any status takes it, approved or published too:
+  it describes the cut and changes nothing that goes out. It is at most 4 MiB, with at most
+  60,000 words, and every range must lie inside the recording (400 `INVALID_REQUEST` with the
+  field otherwise). The Short has none (400 `INVALID_REQUEST`); a post with no cut answers 404
+  `VIDEO_NOT_FOUND`; a `cutVersion` that is not the current cut answers 409 `VIDEO_CUT_CHANGED`.
+  Sending it again overwrites it, and a new cut clears it. The limits are in `libs/domain/blog/videos.ts`.
 
 ### Approval
 
@@ -486,7 +496,7 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
   videos.
 
 Next: the captions and thumbnail buttons ([#1799](https://github.com/spy4x/seed/issues/1799)),
-reviewing the cut ([#1195](https://github.com/spy4x/seed/issues/1195)), showing it on the post page
+reviewing the cut ([#1810](https://github.com/spy4x/seed/issues/1810)), showing it on the post page
 ([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on this page
 ([#1775](https://github.com/spy4x/seed/issues/1775)) and a demo post with a video
 ([#1776](https://github.com/spy4x/seed/issues/1776)).

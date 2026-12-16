@@ -36,6 +36,12 @@ export const BLOG_VIDEO_BODY_MAX_BYTES = 1024
  */
 export const BLOG_VIDEO_DRAFT_BODY_MAX_BYTES = 64 * 1024
 
+/**
+ * The largest body of a cut's review: 60,000 words of at most 100 characters in JSON are about
+ * 3.5 MiB at worst; a real hour of talk is a few hundred KB.
+ */
+export const BLOG_VIDEO_REVIEW_BODY_MAX_BYTES = 4 * 1024 * 1024
+
 /** What the upload routes need. */
 export interface BlogVideosRouteDependencies {
   /** The live upload token a request presents, or `null`. Reads the database on every call. */
@@ -99,6 +105,10 @@ export function blogVideoErrorResponse(c: Context, error: unknown): Response {
  *   videos, uploads }`: its cuts, and only the uploads in progress this token started.
  * - `PUT /posts/:postId/videos/:kind/draft` writes a draft cut's `{ title, description, chapters }`
  *   → `{ video }`; an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
+ * - `PUT /posts/:postId/videos/:kind/review` writes what `video:cut` knows about the long video's
+ *   cut, `{ cutVersion, review }` (at most 4 MiB), → `{ video }`, in any status. The Short has none
+ *   (400 `INVALID_REQUEST`); no cut is 404 `VIDEO_NOT_FOUND`; another current cut is 409
+ *   `VIDEO_CUT_CHANGED`.
  *
  * `:kind` is `video` or `short`. A request without a live upload token gets 401 `TOKEN_INVALID`
  * and spends its address's budget; a live token spends only its own.
@@ -138,6 +148,10 @@ export function createBlogVideosRoute(
     .put(`/posts/:postId/videos/:kind/draft`, gate, async (c) => {
       const body = await readVideoBody(c, BLOG_VIDEO_DRAFT_BODY_MAX_BYTES)
       return c.json(await dependencies.videos.writeDraftText(targetOf(c), body))
+    })
+    .put(`/posts/:postId/videos/:kind/review`, gate, async (c) => {
+      const body = await readVideoBody(c, BLOG_VIDEO_REVIEW_BODY_MAX_BYTES)
+      return c.json(await dependencies.videos.writeReview(targetOf(c), body))
     })
     .post(uploads, gate, async (c) => {
       const started = await dependencies.videos.start(targetOf(c), await readVideoBody(c))
