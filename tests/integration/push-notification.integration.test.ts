@@ -10,7 +10,7 @@ import { NotificationKind } from "@domain/notifications"
 import { createNotification } from "@server/notifications/create-notification.ts"
 import { PUSH_NOTIFICATION_JOB, pushNotificationJob } from "@server/jobs/push-notification.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
-import { createPushTokenStore } from "@server/push/push-token-store.ts"
+import { createPushTokenStore, removeAllPushTokensOf } from "@server/push/push-token-store.ts"
 import { createWebPushService } from "@server/push/web-push-service.ts"
 import { browserKeys, fakePushService } from "@server/push/testing.ts"
 import { insertUser, withSchema } from "./group-team.ts"
@@ -18,7 +18,8 @@ import { insertUser, withSchema } from "./group-team.ts"
 /**
  * A notification written with `{ push: true }` (#1807) against a real Postgres built from
  * schema.sql, with real VAPID keys and an in-memory push service: the job is queued with the
- * notification and only when it commits, and it pushes the inbox's sentence, in the person's saved
+ * notification and only when it commits and the person has a live device, naming its
+ * `push_messages` row, and it pushes the inbox's sentence, in the person's saved
  * language, to each of their devices, or to nobody when the person or the notification is gone.
  * Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails
  * when they are missing.
@@ -72,6 +73,10 @@ async function queuedPushJobs(sql: postgres.Sql) {
   `
 }
 
+async function pushRows(sql: postgres.Sql) {
+  return await sql<{ id: string }[]>`SELECT id::text FROM push_messages`
+}
+
 /** Runs the job for every queued push row, as the worker would. */
 async function runJobs(sql: postgres.Sql, job: JobHandler) {
   for (const { aggregateId } of await queuedPushJobs(sql)) {
@@ -79,18 +84,40 @@ async function runJobs(sql: postgres.Sql, job: JobHandler) {
   }
 }
 
-Deno.test(`push notification: a committed notification asked to push queues one job, and without push none`, async () => {
+Deno.test(`push notification: a committed notification asked to push writes one row and queues one job naming it`, async () => {
   await withSchema(async (sql) => {
     const ada = await insertUser(sql)
-    await notify(sql, ada)
-    expect(await queuedPushJobs(sql)).toHaveLength(0)
-
+    await addDevice(sql, ada)
     await notify(sql, ada, { push: true })
-    expect(await queuedPushJobs(sql)).toHaveLength(1)
+    const rows = await pushRows(sql)
+    expect(rows).toHaveLength(1)
+    expect(await queuedPushJobs(sql)).toEqual([{ aggregateId: rows[0].id }])
   })
 })
 
-Deno.test(`push notification: a rolled-back notification queues no job and pushes nothing`, async () => {
+Deno.test(`push notification: a notification without push writes no row and queues no job`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await insertUser(sql)
+    await addDevice(sql, ada)
+    await notify(sql, ada)
+    expect(await pushRows(sql)).toHaveLength(0)
+    expect(await queuedPushJobs(sql)).toHaveLength(0)
+  })
+})
+
+Deno.test(`push notification: a person with no live device gets no row and no job`, async () => {
+  await withSchema(async (sql) => {
+    const ada = await insertUser(sql)
+    await notify(sql, ada, { push: true })
+    await addDevice(sql, ada)
+    await removeAllPushTokensOf(sql, ada)
+    await notify(sql, ada, { push: true })
+    expect(await pushRows(sql)).toHaveLength(0)
+    expect(await queuedPushJobs(sql)).toHaveLength(0)
+  })
+})
+
+Deno.test(`push notification: a rolled-back notification writes no row, queues no job and pushes nothing`, async () => {
   await withSchema(async (sql) => {
     const ada = await insertUser(sql)
     await addDevice(sql, ada)
@@ -105,6 +132,7 @@ Deno.test(`push notification: a rolled-back notification queues no job and pushe
     }).catch(() => {})
     const { push, requests } = await pushVia(sql)
     await runJobs(sql, pushNotificationJob({ sql, push, log: () => {} }))
+    expect(await pushRows(sql)).toHaveLength(0)
     expect(await queuedPushJobs(sql)).toHaveLength(0)
     expect(requests).toHaveLength(0)
   })
@@ -151,21 +179,25 @@ Deno.test(`push notification: the worker pushes the sentence in the saved langua
       body: null,
       url: `/groups`,
     }])
+    expect(await pushRows(sql)).toHaveLength(0)
   })
 })
 
-Deno.test(`push notification: a person with no device gets no push, and the job ends`, async () => {
+Deno.test(`push notification: a person whose devices are gone by the time the job runs gets no push, and the row goes`, async () => {
   await withSchema(async (sql) => {
     const ada = await insertUser(sql)
+    await addDevice(sql, ada)
     await notify(sql, ada, { push: true })
+    await removeAllPushTokensOf(sql, ada)
     const { push, requests } = await pushVia(sql)
     await runJobs(sql, pushNotificationJob({ sql, push, log: () => {} }))
     expect(requests).toHaveLength(0)
+    expect(await pushRows(sql)).toHaveLength(0)
   })
 })
 
 for (const column of [`deleted_at`, `blocked_at`]) {
-  Deno.test(`push notification: a person whose ${column} is set by the time the job runs gets no push`, async () => {
+  Deno.test(`push notification: a person whose ${column} is set by the time the job runs gets no push, and the row goes`, async () => {
     await withSchema(async (sql) => {
       const ada = await insertUser(sql)
       await addDevice(sql, ada)
@@ -174,6 +206,7 @@ for (const column of [`deleted_at`, `blocked_at`]) {
       const { push, requests } = await pushVia(sql)
       await runJobs(sql, pushNotificationJob({ sql, push, log: () => {} }))
       expect(requests).toHaveLength(0)
+      expect(await pushRows(sql)).toHaveLength(0)
     })
   })
 }
@@ -190,7 +223,7 @@ Deno.test(`push notification: a notification deleted before the job runs is not 
   })
 })
 
-Deno.test(`push notification: with push off the job sends nothing and ends`, async () => {
+Deno.test(`push notification: with push off the job sends nothing, and the row goes`, async () => {
   await withSchema(async (sql) => {
     const ada = await insertUser(sql)
     await addDevice(sql, ada)
@@ -198,10 +231,11 @@ Deno.test(`push notification: with push off the job sends nothing and ends`, asy
     const { requests } = await pushVia(sql)
     await runJobs(sql, pushNotificationJob({ sql, push: null, log: () => {} }))
     expect(requests).toHaveLength(0)
+    expect(await pushRows(sql)).toHaveLength(0)
   })
 })
 
-Deno.test(`push notification: a device the push service refuses is logged without its address, and the job ends without a retry`, async () => {
+Deno.test(`push notification: a device the push service refuses is logged without its address, and the job ends without a retry, and the row goes`, async () => {
   await withSchema(async (sql) => {
     const ada = await insertUser(sql)
     const refused = await addDevice(sql, ada)
@@ -214,5 +248,6 @@ Deno.test(`push notification: a device the push service refuses is logged withou
     expect(lines).toHaveLength(1)
     expect(lines[0]).not.toContain(`push.example`)
     expect(lines[0]).not.toContain(`Team`)
+    expect(await pushRows(sql)).toHaveLength(0)
   })
 })

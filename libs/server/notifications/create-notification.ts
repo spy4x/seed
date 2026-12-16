@@ -41,6 +41,6 @@ export async function createNotification(
     RETURNING id::text
   `
   await enqueueTelegramNotification(sql, input.userId, row.id)
-  if (options.push) await enqueuePushNotification(sql, row.id)
+  if (options.push) await enqueuePushNotification(sql, input.userId, row.id)
   await announceNotificationChange(sql, input.userId)
 }

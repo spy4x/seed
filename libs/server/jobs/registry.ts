@@ -390,10 +390,10 @@ export const JOBS: readonly JobDefinition[] = [
         log: mail.log,
       }),
   }),
-  // Its aggregate id encodes a notification's number, not a row id the admin could look up.
   defineJob({
     kind: PUSH_NOTIFICATION_JOB,
     label: `Web push notification`,
+    about: { userIn: `push_messages` },
     handler: ({ sql, mail, push }) => pushNotificationJob({ sql, push, log: mail.log }),
   }),
   // Claims each due digest and moves it a week on in one transaction: a rerun queues nothing.

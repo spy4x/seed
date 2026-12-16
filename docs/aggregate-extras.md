@@ -156,9 +156,10 @@ and the API turns it into a hint on the person's sockets. The inbox and Telegram
 sentence, in the person's language.
 
 To also reach the person's phone or desktop, pass `{ push: true }`:
-`createNotification(tx, input, { push: true })`. It queues the `push.notification` job
-(`libs/server/jobs/push-notification.ts`) in the same transaction, so a rollback sends nothing. The
-worker then pushes the same sentence, in the person's saved language, to every device that has
+`createNotification(tx, input, { push: true })`. When the person has a device, it writes a row of
+`push_messages` and queues the `push.notification` job (`libs/server/jobs/push-notification.ts`)
+that names it, in the same transaction, so a rollback sends nothing; the job deletes the row when
+it is done, and the nightly cleanup removes one left by a job given up. The worker then pushes the same sentence, in the person's saved language, to every device that has
 notifications on, opening the notification's link. A sentence longer than a push title's 120
 characters is cut there with `…` and carried whole in the body. Nothing is sent when the person
 has no device, has been deleted or blocked, or the notification is gone by then. A device the push
