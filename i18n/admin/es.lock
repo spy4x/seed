@@ -216,6 +216,7 @@ AdminAuditEvent.uploadTokenUsed	bcc82dc53ea8944c
 AdminAuditEvent.userBlocked	2855e6b22e22c7b1
 AdminAuditEvent.userUnblocked	77f772b34446bda9
 AdminAuditEvent.usersExported	3a78277f4b5b91eb
+AdminAuditEvent.weeklyDigestOff	034e9b6e4a7d764e
 AdminBilling.active	92340695899bd2d8
 AdminBilling.all	a52ace420f2175d0
 AdminBilling.billedYearly	f6f60960af8077cc
@@ -1560,6 +1561,17 @@ AdminNewsletter.unknown	b764cdc0eab71374
 AdminNotFound.description	ea2a4431e58fa165
 AdminNotFound.title	a469ab4ca4e55bf5
 AdminNotFound.toDashboard	7a9470bc1c1b8e8e
+AdminPersonDigest.hour	33b93476cf597a33
+AdminPersonDigest.loading	3e7a266f72ea4239
+AdminPersonDigest.next	ae0482dc552c666c
+AdminPersonDigest.off	c398f2e9e9bde1c3
+AdminPersonDigest.timeZone	b9fe1464783e1c0d
+AdminPersonDigest.turnOff	06f0e210b27d4d62
+AdminPersonDigest.turnOffText	5d8f682af6a83862
+AdminPersonDigest.turnOffTitle	6537b9e4e31ccba4
+AdminPersonDigest.turnedOff	6dedd4a555d364e2
+AdminPersonDigest.turningOff	c62412a208e1fbbd
+AdminPersonDigest.weekday	8f2364e11b8be3ff
 AdminPersonTab.apiTokens	fa884c0e7a4a72f3
 AdminPersonTab.dataExports	b137932aa55f31e2
 AdminPersonTab.devices	4ba5121d4d1be174

@@ -32,6 +32,7 @@ import { AccountSection, EmailLoading } from "./profile-account.tsx"
 import type { DataExportRowProps } from "./profile-export.tsx"
 import { PushDevicesSection } from "./profile-notifications.tsx"
 import { TelegramLink, type TelegramLinkProps } from "./profile-telegram.tsx"
+import { WeeklyDigestSection, type WeeklyDigestSectionProps } from "./profile-weekly-digest.tsx"
 import { SecuritySection } from "./profile-security.tsx"
 import {
   type Navigate,
@@ -227,6 +228,8 @@ export interface ProfileScreenProps {
   onRemovePush: (deviceId: string) => void
   /** Telegram, under Notifications. Without it, or while the bot is off, no row shows. */
   telegram?: TelegramLinkProps
+  /** The weekly digest setting under Notifications; left out, nothing is drawn. */
+  weeklyDigest?: WeeklyDigestSectionProps
   /**
    * The "Delete account" section. Without it the section is empty. `twoFactor` and `navigate`
    * come from this screen's own props.
@@ -468,6 +471,11 @@ function ProfileSection(
               onRemove={props.onRemovePush}
             />
           </SettingGroup>
+          {props.weeklyDigest && (
+            <SettingGroup title={t.t(`ProfileWeeklyDigest.title`)}>
+              <WeeklyDigestSection {...props.weeklyDigest} />
+            </SettingGroup>
+          )}
           {props.telegram && <TelegramLink {...props.telegram} />}
         </>
       )

@@ -159,6 +159,11 @@ export enum AuthAuditEventType {
    * when its maker's role is now below the token's or below operator.
    */
   OPERATOR_TOKEN_REFUSED = 46,
+  /**
+   * An operator turned off the person's weekly digest e-mail (docs/weekly-digest.md). The row is
+   * on the person; `identifier` is `operator:<id>`.
+   */
+  WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR = 47,
 }
 
 export const authAuditBaseSchema = type({
@@ -202,6 +207,7 @@ export const authAuditBaseSchema = type({
     AuthAuditEventType.OPERATOR_TOKEN_CREATED,
     AuthAuditEventType.OPERATOR_TOKEN_REVOKED,
     AuthAuditEventType.OPERATOR_TOKEN_REFUSED,
+    AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR,
   ),
   identifier: "string <= 320 | null = null",
   ip: "string <= 45 | null = null",

@@ -1579,6 +1579,17 @@ export default {
   "ProfileNotifications.remove": "Remover<hidden> {device}, adicionado em {date}</hidden>",
   "ProfileNotifications.working": "Aguarde…",
   "ProfileNotifications.add": "Adicionar este dispositivo",
+  "ProfileWeeklyDigest.title": "Resumo semanal",
+  "ProfileWeeklyDigest.on": "Resumo semanal por e-mail",
+  "ProfileWeeklyDigest.onHint": "O que outras pessoas mudaram nos seus grupos, uma vez por semana.",
+  "ProfileWeeklyDigest.weekday": "Dia",
+  "ProfileWeeklyDigest.hour": "Hora",
+  "ProfileWeeklyDigest.save": "Salvar",
+  "ProfileWeeklyDigest.next": "Próximo resumo: {date}",
+  "ProfileWeeklyDigest.loadFailed":
+    "Não foi possível ler sua configuração do resumo agora. Tente novamente mais tarde.",
+  "ProfileWeeklyDigest.saveFailed":
+    "Não foi possível salvar sua configuração do resumo agora. Tente novamente mais tarde.",
   "ProfilePicture.network":
     "Não foi possível enviar sua foto. Confira sua conexão e tente de novo.",
   "ProfilePicture.offline": "Você está offline. Envie sua foto quando estiver online de novo.",

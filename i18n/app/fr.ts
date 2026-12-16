@@ -1631,6 +1631,18 @@ export default {
   "ProfileNotifications.remove": "Retirer<hidden> {device}, ajouté {date}</hidden>",
   "ProfileNotifications.working": "En cours…",
   "ProfileNotifications.add": "Ajouter cet appareil",
+  "ProfileWeeklyDigest.title": "Résumé hebdomadaire",
+  "ProfileWeeklyDigest.on": "Résumé hebdomadaire par e-mail",
+  "ProfileWeeklyDigest.onHint":
+    "Ce que les autres ont modifié dans vos groupes, une fois par semaine.",
+  "ProfileWeeklyDigest.weekday": "Jour",
+  "ProfileWeeklyDigest.hour": "Heure",
+  "ProfileWeeklyDigest.save": "Enregistrer",
+  "ProfileWeeklyDigest.next": "Prochain résumé : {date}",
+  "ProfileWeeklyDigest.loadFailed":
+    "Impossible de lire votre réglage du résumé pour le moment. Réessayez plus tard.",
+  "ProfileWeeklyDigest.saveFailed":
+    "Impossible d’enregistrer votre réglage du résumé pour le moment. Réessayez plus tard.",
   "ProfilePicture.network":
     "Impossible d’importer votre photo. Vérifiez votre connexion et réessayez.",
   "ProfilePicture.offline":

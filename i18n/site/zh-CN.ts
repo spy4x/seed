@@ -141,6 +141,7 @@ export default {
   "HomeStatus.account": "头像、已登录设备列表、下载个人数据，以及可在 7 天内撤销的账号删除",
   "HomeStatus.tokens": "个人 API 令牌",
   "HomeStatus.realtime": "实时同步、离线应用和 Web 推送",
+  "HomeStatus.digest": "每周一封邮件摘要，汇总你的群组里有什么变化，本人开启之前保持关闭",
   "HomeStatus.telegram": "Telegram 机器人：在聊天中接收通知，在一个文件里编写你自己的命令",
   "HomeStatus.admin": "管理后台",
   "HomeStatus.website": "Outbox Worker、邮件简报和本网站",
@@ -535,7 +536,7 @@ export default {
   "FeatureShortcuts.fact4": "在管理后台中，先按 G 再按一个字母即可打开各个模块",
   "FeatureShortcuts.code": "阅读快捷键代码",
   "FeaturePush.nav": "通知",
-  "FeaturePush.title": "应用内、手机、桌面和 Telegram 通知",
+  "FeaturePush.title": "应用内、手机、桌面和 Telegram 通知，以及每周摘要",
   "FeaturePush.lead":
     "用户在受到邀请、获得新角色或被转让群组时会收到通知：在应用内、通过手机或桌面上的 Web 推送，以及关联 Telegram 后在 Telegram 中。",
   "FeaturePush.fact1": "使用你自己密钥的 Web 推送，一条任务即可生成：deno task vapid-key:create",
@@ -543,6 +544,8 @@ export default {
   "FeaturePush.fact3": "个人资料中列出每台设备的推送订阅",
   "FeaturePush.fact4":
     "Telegram 机器人，设置令牌之前处于关闭状态：通过一次性验证码关联，你的产品自己的命令只需在一个文件中添加",
+  "FeaturePush.fact5":
+    "每周一封邮件摘要，汇总你的群组里有什么变化，本人开启之前保持关闭：星期几、几点和时区都在个人资料里选择",
   "FeaturePush.code": "阅读 Web 推送服务代码",
   "FeatureWorker.nav": "后台任务",
   "FeatureWorker.title": "崩溃也不会丢失的任务",

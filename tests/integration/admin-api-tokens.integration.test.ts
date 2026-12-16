@@ -290,6 +290,52 @@ Deno.test("a person's devices are named after their browser and carry no endpoin
   })
 })
 
+Deno.test("an operator reads a person's weekly digest and turns it off: the row goes, one audit row names the operator, and a role at or above theirs, themselves, a missing person and an off digest are refused", async () => {
+  await withSchema(async (sql) => {
+    const ops = await person(sql, "ops@example.com", UserRole.OPERATOR)
+    const ada = await person(sql, "ada@example.com")
+    const grace = await person(sql, "grace@example.com")
+    const db = new AppDbBase({ sql })
+    const setting = { on: true, weekday: 3, hour: 18, timeZone: "Europe/Berlin" } as const
+    await db.weeklyDigest.save(ada.id, setting)
+    await db.weeklyDigest.save(ops.id, setting)
+    const { call } = buildApp(sql, ops)
+    const rows = (userId: number) =>
+      sql<{ n: number }[]>`SELECT count(*)::int AS n FROM weekly_digests WHERE user_id = ${userId}`
+        .then(([row]) => row.n)
+
+    const read = JSON.parse((await call("GET", `/users/${ada.id}/weekly-digest`)).text)
+    expect(read.weeklyDigest).toMatchObject({ on: true, weekday: 3, hour: 18 })
+    expect(JSON.parse((await call("GET", `/users/${grace.id}/weekly-digest`)).text))
+      .toEqual({ weeklyDigest: { on: false } })
+    expect((await call("GET", `/users/999999/weekly-digest`)).status).toBe(404)
+
+    expect((await call("POST", `/users/${ada.id}/weekly-digest/off`)).status).toBe(200)
+    expect(await rows(ada.id)).toBe(0)
+    expect(await auditsOf(sql, ada.id, AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR))
+      .toEqual([{ identifier: `operator:${ops.id}`, ip: "203.0.113.9" }])
+
+    // Off already: 409, and no second audit row.
+    expect((await call("POST", `/users/${ada.id}/weekly-digest/off`)).status).toBe(409)
+    expect(await auditsOf(sql, ada.id, AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR))
+      .toHaveLength(1)
+
+    expect((await call("POST", `/users/999999/weekly-digest/off`)).status).toBe(404)
+    // Their own digest is the person's to change.
+    expect((await call("POST", `/users/${ops.id}/weekly-digest/off`)).status).toBe(403)
+    expect(await rows(ops.id)).toBe(1)
+    for (const role of [UserRole.OPERATOR, UserRole.SUPERVISOR]) {
+      const above = await person(sql, `role-${role}@example.com`, role)
+      await db.weeklyDigest.save(above.id, setting)
+      expect((await call("POST", `/users/${above.id}/weekly-digest/off`)).status).toBe(403)
+      expect(await rows(above.id)).toBe(1)
+      expect(
+        await auditsOf(sql, above.id, AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR),
+      ).toEqual([])
+    }
+  })
+})
+
 Deno.test("a person's notifications show kind and read state with counts, never the payload", async () => {
   await withSchema(async (sql) => {
     const ops = await person(sql, "ops@example.com", UserRole.OPERATOR)

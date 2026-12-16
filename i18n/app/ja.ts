@@ -1400,6 +1400,17 @@ export default {
   "ProfileNotifications.remove": "<hidden>{date}に追加した{device}を</hidden>削除",
   "ProfileNotifications.working": "処理しています…",
   "ProfileNotifications.add": "このデバイスを追加",
+  "ProfileWeeklyDigest.title": "週次ダイジェスト",
+  "ProfileWeeklyDigest.on": "週次ダイジェストのメール",
+  "ProfileWeeklyDigest.onHint": "グループで他の人が変更した内容を、週に1回お届けします。",
+  "ProfileWeeklyDigest.weekday": "曜日",
+  "ProfileWeeklyDigest.hour": "時刻",
+  "ProfileWeeklyDigest.save": "保存",
+  "ProfileWeeklyDigest.next": "次のダイジェスト: {date}",
+  "ProfileWeeklyDigest.loadFailed":
+    "ダイジェストの設定を今は読み込めません。しばらくしてからもう一度お試しください。",
+  "ProfileWeeklyDigest.saveFailed":
+    "ダイジェストの設定を今は保存できません。しばらくしてからもう一度お試しください。",
   "ProfilePicture.network":
     "写真をアップロードできませんでした。接続を確認して、もう一度お試しください。",
   "ProfilePicture.offline":

@@ -1,10 +1,18 @@
 # The weekly digest
 
 A person can turn on one e-mail a week that says what others changed in their groups: notes
-created, notes edited and people who joined. It is off until they turn it on. The setting's screen
-is [#1803](https://github.com/spy4x/seed/issues/1803); this page is the server
-([#210](https://github.com/spy4x/seed/issues/210)) and the unsubscribe page
+created, notes edited and people who joined. It is off until they turn it on. A person sets it in
+the Notifications section of their profile (`libs/ui/profile-weekly-digest.tsx`): a switch, then
+the weekday, the hour and the time zone. An operator sees it on the person's Notifications tab in
+the admin app (`libs/ui/admin-person-weekly-digest.tsx`) and can turn it off there after a
+confirm; that writes the audit event `WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR`, on the person with
+the identifier `operator:<id>`. The operator cannot turn it on or change it. This page is the
+server ([#210](https://github.com/spy4x/seed/issues/210)) and the unsubscribe page
 ([#1172](https://github.com/spy4x/seed/issues/1172)).
+
+Admin routes (`apps/api/routes/admin/api-tokens.ts`): `GET /api/admin/users/:id/weekly-digest`
+and `POST /api/admin/users/:id/weekly-digest/off`, which refuses the operator's own account and a
+role at or above theirs (403), a missing person (404) and a digest that is off already (409).
 
 ## The setting
 

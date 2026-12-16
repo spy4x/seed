@@ -1453,6 +1453,15 @@ ProfileView.tokensRevoked	5f7fd0f86dc4642b
 ProfileView.unlinked	4d340d33ccc770e5
 ProfileView.unlinkedBody	30e4c508d78dc127
 ProfileView.usePassword	bd9ffe945ef02ba1
+ProfileWeeklyDigest.hour	33b93476cf597a33
+ProfileWeeklyDigest.loadFailed	f254982ce2bbf354
+ProfileWeeklyDigest.next	3044ff0283b37f75
+ProfileWeeklyDigest.on	efa4caeb9886170d
+ProfileWeeklyDigest.onHint	d51648bce259f450
+ProfileWeeklyDigest.save	1509f561f2416598
+ProfileWeeklyDigest.saveFailed	c248bc43dc5b2cad
+ProfileWeeklyDigest.title	b134b14f1ccfff6f
+ProfileWeeklyDigest.weekday	8f2364e11b8be3ff
 ProviderProof.fresh	22c3f7815d68891d
 ProviderProof.link	362ca8dc24aeb1ca
 ProviderProof.needed	0356907757c84d7d

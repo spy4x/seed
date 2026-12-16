@@ -87,6 +87,7 @@ const ALLOWED: readonly string[] = [
   `/users/42/telegram/unlink`,
   `/users/42/picture/remove`,
   `/users/42/devices/7/remove`,
+  `/users/42/weekly-digest/off`,
   `/api-tokens/${ID}/revoke`,
   `/groups/${ID}/files/${ID}/remove`,
   `/groups/${ID}/invitations/${ID}/revoke`,
