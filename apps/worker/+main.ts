@@ -7,6 +7,9 @@ import { createOutboxProcessor, OUTBOX_LANES, startRepeatingJobs } from "@server
 import type { OutboxKindFilter } from "@spy4x/server/outbox"
 import { TelegramClient } from "@spy4x/integrations/telegram"
 import { readTelegramSetup } from "@server/telegram/setup.ts"
+import { readWebPushService } from "@server/push/web-push-service.ts"
+import { createPushTokenStore } from "@server/push/push-token-store.ts"
+import { vapidKeysPath } from "../api/services/config-env.ts"
 import { queueDueBlogJobs } from "@server/blog/blog-publish-job.ts"
 import { readIndexNowSetup } from "@server/jobs/indexnow.ts"
 import { readCatalogSetup } from "@server/catalog/setup.ts"
@@ -190,6 +193,21 @@ try {
   exitProcess(1)
 }
 
+// A notification written with `{ push: true }` goes to every device of its person
+// (docs/aggregate-extras.md), signed with the API's keys file, which compose mounts here too. A
+// missing file, or no DEV_EMAIL to sign as, stops the worker, as it stops the API.
+const devEmail = processEnv.get("DEV_EMAIL")
+if (!devEmail) {
+  console.error("❌ Missing environment variable: DEV_EMAIL")
+  exitProcess(1)
+}
+const push = await readWebPushService(
+  runtimeFileSystem,
+  vapidKeysPath({ VAPID_KEYS_PATH: processEnv.get("VAPID_KEYS_PATH") }),
+  { subject: `mailto:${devEmail}` },
+  createPushTokenStore(sql),
+)
+
 // A committed group change is announced on a Postgres channel; the API process, which holds the
 // sockets, turns it into a hint for the group's members. The same table holds jobs: a row that
 // belongs to no group and runs when its time has come.
@@ -232,6 +250,7 @@ const outboxLane = (kinds: OutboxKindFilter) =>
     // The API reads the same switch: with the notes off, no import job creates a note, and a data
     // export holds no notes.
     readNotesSetup(processEnv),
+    push,
     kinds,
   )
 

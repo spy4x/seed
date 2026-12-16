@@ -87,6 +87,11 @@ import {
   telegramNotificationJob,
 } from "./telegram-notification.ts"
 import {
+  PUSH_NOTIFICATION_JOB,
+  type PushNotificationDeps,
+  pushNotificationJob,
+} from "./push-notification.ts"
+import {
   WEEKLY_DIGEST_MAIL_JOB,
   WEEKLY_DIGEST_SCHEDULE_JOB,
   weeklyDigestMailJob,
@@ -117,6 +122,8 @@ export interface JobDeps {
   files: ServerFiles | null
   /** Sends to Telegram, or `null` while the bot is off. */
   telegram: TelegramNotificationDeps["client"]
+  /** Sends web pushes, or `null` without a push service. */
+  push: PushNotificationDeps["push"]
   /** Where image processing works on disk, or `null` when the worker has none. */
   imageScratch: ImageScratch | null
   /** IndexNow's key and the website's origin, or `null` while IndexNow is off. */
@@ -382,6 +389,12 @@ export const JOBS: readonly JobDefinition[] = [
         webAppUrl: mail.brand.webAppUrl,
         log: mail.log,
       }),
+  }),
+  defineJob({
+    kind: PUSH_NOTIFICATION_JOB,
+    label: `Web push notification`,
+    about: { userIn: `push_messages` },
+    handler: ({ sql, mail, push }) => pushNotificationJob({ sql, push, log: mail.log }),
   }),
   // Claims each due digest and moves it a week on in one transaction: a rerun queues nothing.
   defineJob({

@@ -178,7 +178,26 @@ interface CheckedService {
   labels?: string[]
   stop_signal?: string
   command?: string[]
+  volumes?: (string | { source?: string; target?: string; read_only?: boolean })[]
 }
+
+// Without them the worker stops at start: it signs a notification's web push with the API's keys
+// as `mailto:DEV_EMAIL` (apps/worker/+main.ts), from the working directory, as the API reads them.
+Deno.test("the worker container reads the API's web push keys, read-only, and receives DEV_EMAIL", async () => {
+  expect(await environmentOf("worker")).toContain("DEV_EMAIL")
+  const worker = await checkedService("compose.shared.yml", "worker")
+  expect(worker.volumes).toContainEqual(expect.objectContaining({
+    source: "../../infra/configs/vapid.json",
+    target: "/app/vapid.json",
+    read_only: true,
+  }))
+  for (const file of ["compose.shared.yml", "compose.dev.yml"]) {
+    const read = (await checkedService(file, "worker")).command?.find((flag) =>
+      flag.startsWith("--allow-read=")
+    )
+    expect(read?.slice("--allow-read=".length).split(","), file).toContain("vapid.json")
+  }
+})
 
 async function checkedService(file: string, name: string): Promise<CheckedService> {
   const path = fromFileUrl(new URL(`../infra/compose/${file}`, import.meta.url))
