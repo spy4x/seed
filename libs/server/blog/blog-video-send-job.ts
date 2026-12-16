@@ -39,8 +39,8 @@ const CUT_OFF = `An earlier run stopped before the channel answered and may have
  * lock is held while a large file uploads. The first fails a queued row an earlier run already
  * marked attempted, before any other check. It marks withdrawn a queued row whose video is no
  * longer approved at the same cut, or whose channel is archived, and marks any other row attempted
- * before the call. The second settles the row as sent or failed. A sender that throws fails the run, and the retry
- * fails the send (docs/jobs.md).
+ * before the call. The second settles the row as sent or failed. A sender that throws fails the
+ * run, and the retry fails the send (docs/jobs.md).
  */
 export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHandler {
   return async (event) => {
