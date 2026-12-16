@@ -136,6 +136,7 @@ const ON_MAIN: readonly string[] = [
   "2027_01_02_0001_post_video_sends.sql",
   "2027_01_03_0001_admin_billing_claim_token.sql",
   "2027_01_04_0001_push_device_name.sql",
+  "2027_01_07_0001_post_video_review.sql",
   "2027_01_08_0001_post_video_send_attempted.sql",
 ]
 

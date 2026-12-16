@@ -1,6 +1,7 @@
 /**
  * Shared types, limits and range helpers for `deno task video:cut` (docs/video.md).
  */
+import { POST_VIDEO_CUT_REASONS, type PostVideoCutReason } from "@domain/blog"
 
 /** A time range in seconds. */
 export interface Range {
@@ -17,9 +18,10 @@ export interface Segment extends Range {
   text: string
 }
 
-export type CutReason = `silence` | `filler` | `retake` | `off-topic`
+/** The server's list (`libs/domain/blog/videos.ts`), so a reason the script writes is accepted. */
+export type CutReason = PostVideoCutReason
 
-export const CUT_REASONS: readonly CutReason[] = [`silence`, `filler`, `retake`, `off-topic`]
+export const CUT_REASONS: readonly CutReason[] = POST_VIDEO_CUT_REASONS
 
 export interface Cut extends Range {
   reason: CutReason
