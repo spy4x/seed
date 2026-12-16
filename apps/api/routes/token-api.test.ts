@@ -498,3 +498,72 @@ describe("token API MCP endpoint", () => {
     expect(reported).toHaveLength(1)
   })
 })
+
+describe("token API call counts", () => {
+  const list = (app: Hono<APIContext>, token: string) =>
+    app.request(`${API}/groups/${groupId}/notes`, { headers: headers(token) })
+
+  it("counts nothing for a request without a token, with an unknown one or a malformed header", async () => {
+    const { app, counted } = buildApp()
+    const malformed = { ...headers(), authorization: `Basic ${READER}` }
+    const requests = [
+      app.request(`${API}/groups/${groupId}/notes`, { headers: headers() }),
+      list(app, "tpl_unknown00000000000000"),
+      list(app, "not-a-token"),
+      app.request(`${API}/groups/${groupId}/notes`, { headers: malformed }),
+      mcp(app, undefined, LIST_TOOLS),
+    ]
+    for (const response of await Promise.all(requests)) expect(response.status).toBe(401)
+    expect(counted).toEqual([])
+  })
+
+  it("counts a served request once for its token's group", async () => {
+    const { app, counted } = buildApp()
+    expect((await createNote(app, WRITER)).status).toBe(201)
+    expect(counted).toEqual([groupId])
+  })
+
+  it("counts a live token's request to a path no resource serves", async () => {
+    const { app, counted } = buildApp()
+    const response = await app.request(`${API}/nothing-here`, { headers: headers(READER) })
+    expect(response.status).toBe(404)
+    expect(counted).toEqual([groupId])
+  })
+
+  it("counts a request refused for the token's scope", async () => {
+    const { app, counted } = buildApp()
+    expect((await createNote(app, READER)).status).toBe(403)
+    expect(counted).toEqual([groupId])
+  })
+
+  it("counts a request the token's own budget refuses with 429", async () => {
+    const { app, counted } = buildApp(1)
+    expect((await list(app, READER)).status).toBe(200)
+    expect((await list(app, READER)).status).toBe(429)
+    expect(counted).toEqual([groupId, groupId])
+  })
+
+  it("counts each MCP request once", async () => {
+    const { app, counted } = buildApp()
+    expect((await mcp(app, READER, LIST_TOOLS)).status).toBe(200)
+    expect((await mcp(app, READER, call("list_notes"))).status).toBe(200)
+    expect(counted).toEqual([groupId, groupId])
+  })
+
+  it("counts each request for its own token's group", async () => {
+    const { app, counted } = buildApp()
+    expect((await list(app, READER)).status).toBe(200)
+    expect((await list(app, VIEWER_WRITER)).status).toBe(403)
+    expect(counted).toEqual([groupId, viewerGroupId])
+  })
+
+  it("answers the request as usual and reports the error when the count fails", async () => {
+    const failure = new Error(`count store down`)
+    const { app, notes, reported } = buildApp(100, false, NOTES_ON, [], failure)
+
+    expect((await createNote(app, WRITER)).status).toBe(201)
+
+    expect(notes.notes.size).toBe(1)
+    expect(reported).toEqual([failure])
+  })
+})

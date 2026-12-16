@@ -198,6 +198,9 @@ updates the demo in the same PR:
   `billing_*`, `subscriber*`, `user_totp`, `backup_status`); fix it there. The seed dates rows after
   writing them, so it then renumbers the `audit_events` and `auth_audits` rows written since it
   started to follow their times (`orderIdsByTime`), because feeds sort by id.
+- **The token API's call counts** (`api_calls_daily`, [token-api.md](token-api.md)) are demo data:
+  the wipe empties them, and the seed gives three themed groups calls on the last 30 UTC days, one
+  of them thousands a day (`apps/worker/demo/api-calls.ts`).
 - **Imports** (`imports`, `import_records`, [imports.md](imports.md)) are demo data: the wipe
   empties both, and the seed writes one saved notes import in the first themed group, whose
   batch is a few of its owner's notes (`fromFile` in `fake-data.ts`, `seedImport` in `seed.ts`).
