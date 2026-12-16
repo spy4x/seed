@@ -917,7 +917,8 @@ export default {
   "CompareAlt.openSaasHosting": "Fly.io أو Railway بأمر واحد، أو يدويًا على أي استضافة",
   "CompareAlt.openSaasPick":
     "معجبًا بإطار Wasp، وتريد رفع الملفات وموقع توثيق وعدة مزوّدي دفع لمنتجات المستخدم الواحد.",
-  "CompareAlt.t3Stack": "Next.js وtRPC وTailwind CSS؛ أما Prisma أو Drizzle وNextAuth.js فاختيارية",
+  "CompareAlt.t3Stack":
+    "Next.js وTypeScript؛ أما tRPC وTailwind CSS وPrisma أو Drizzle وNextAuth.js فاختيارية",
   "CompareAlt.t3Hosting": "توثيق لـ Vercel وNetlify وDocker",
   "CompareAlt.t3Pick":
     "تريد أساسًا صغيرًا وآمن الأنواع على Next.js، وتفضّل اختيار الفوترة والمجموعات وبقية الأجزاء بنفسك.",

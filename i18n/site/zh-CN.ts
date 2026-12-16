@@ -844,7 +844,8 @@ export default {
   "CompareAlt.openSaasHosting": "一条命令部署到 Fly.io 或 Railway，或手动部署到任意主机",
   "CompareAlt.openSaasPick":
     "你喜欢 Wasp 框架，想为面向个人用户的产品获得文件上传、文档站点和多种支付服务商支持。",
-  "CompareAlt.t3Stack": "Next.js、tRPC、Tailwind CSS；Prisma 或 Drizzle 和 NextAuth.js 为可选",
+  "CompareAlt.t3Stack":
+    "Next.js 和 TypeScript；tRPC、Tailwind CSS、Prisma 或 Drizzle 和 NextAuth.js 为可选",
   "CompareAlt.t3Hosting": "提供 Vercel、Netlify 和 Docker 的文档",
   "CompareAlt.t3Pick":
     "你想要一个小巧、类型安全的 Next.js 基础项目，并且更愿意自己选择计费、群组等其余部分。",

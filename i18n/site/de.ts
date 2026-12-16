@@ -951,7 +951,7 @@ export default {
   "CompareAlt.openSaasPick":
     "Sie das Wasp-Framework mögen und Datei-Uploads, eine Doku-Website und mehrere Zahlungsanbieter für Produkte für Einzelnutzer wollen.",
   "CompareAlt.t3Stack":
-    "Next.js, tRPC, Tailwind CSS; Prisma oder Drizzle und NextAuth.js sind optional",
+    "Next.js und TypeScript; tRPC, Tailwind CSS, Prisma oder Drizzle und NextAuth.js sind optional",
   "CompareAlt.t3Hosting": "Doku für Vercel, Netlify und Docker",
   "CompareAlt.t3Pick":
     "Sie eine kleine, typsichere Next.js-Basis wollen und Abrechnung, Gruppen und den Rest lieber selbst wählen.",

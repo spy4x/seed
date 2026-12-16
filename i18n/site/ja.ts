@@ -909,7 +909,8 @@ export default {
   "CompareAlt.openSaasHosting": "Fly.ioやRailwayにコマンド1つで、または任意のホストに手動で",
   "CompareAlt.openSaasPick":
     "Waspフレームワークが好きで、個人ユーザー向けプロダクトにファイルアップロード、ドキュメントサイト、複数の決済サービスが欲しい場合。",
-  "CompareAlt.t3Stack": "Next.js、tRPC、Tailwind CSS。PrismaまたはDrizzle、NextAuth.jsは任意",
+  "CompareAlt.t3Stack":
+    "Next.jsとTypeScript。tRPC、Tailwind CSS、PrismaまたはDrizzle、NextAuth.jsは任意",
   "CompareAlt.t3Hosting": "Vercel、Netlify、Dockerのドキュメントあり",
   "CompareAlt.t3Pick":
     "小さく型安全なNext.jsのベースが欲しく、課金やグループなどその他は自分で選びたい場合。",
