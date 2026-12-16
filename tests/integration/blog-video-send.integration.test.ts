@@ -569,6 +569,19 @@ Deno.test(`job: a send marked attempted by a cut-off run is not sent again and f
   })
 })
 
+Deno.test(`job: a cut-off send whose cut changed since fails with the check-the-channel error, not withdrawn`, async () => {
+  await withSchema(async (sql) => {
+    const { videoId, sendId } = await approvedSend(sql)
+    await sql`UPDATE post_video_sends SET attempted_at = CURRENT_TIMESTAMP WHERE id = ${sendId}`
+    await sql`UPDATE post_videos SET cut_version = 2 WHERE id = ${videoId}`
+    const sender = fakeSender()
+    await runJob(sql, sendId, sender.send)
+    expect(sender.calls).toHaveLength(0)
+    const [send] = await sends(sql)
+    expect([send.status, send.error]).toEqual([PostVideoSendStatus.FAILED, CUT_OFF])
+  })
+})
+
 Deno.test(`job: a sender that throws fails the run, and the retry fails the send without calling it again`, async () => {
   await withSchema(async (sql) => {
     const { sendId } = await approvedSend(sql)

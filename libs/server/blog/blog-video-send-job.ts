@@ -36,10 +36,10 @@ const CUT_OFF = `An earlier run stopped before the channel answered and may have
 
 /**
  * The job, about one `post_video_sends` row, in two short transactions around the call, so no row
- * lock is held while a large file uploads. The first sends only a queued row whose video is still
- * approved at the same cut on a channel that is not archived (any other queued row is marked
- * withdrawn), fails a row an earlier run already marked attempted, and otherwise marks the row.
- * The second settles the row as sent or failed. A sender that throws fails the run, and the retry
+ * lock is held while a large file uploads. The first fails a queued row an earlier run already
+ * marked attempted, before any other check. It marks withdrawn a queued row whose video is no
+ * longer approved at the same cut, or whose channel is archived, and marks any other row attempted
+ * before the call. The second settles the row as sent or failed. A sender that throws fails the run, and the retry
  * fails the send (docs/jobs.md).
  */
 export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHandler {
@@ -48,6 +48,11 @@ export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHan
       const rows = postVideoSendRows(tx)
       const send = await rows.lockSend(event.aggregateId)
       if (!send || send.status !== PostVideoSendStatus.QUEUED) return null
+      // Checked first: a send that may be on the channel is never quietly withdrawn.
+      if (send.attemptedAt) {
+        await rows.settle(send.id, PostVideoSendStatus.FAILED, { error: CUT_OFF })
+        return null
+      }
       const { channel, post, video } = send
       if (
         video.status === PostVideoStatus.DRAFT || video.cutVersion !== send.cutVersion ||
@@ -61,10 +66,6 @@ export function blogVideoSendJob({ sql, senders }: BlogVideoSendJobDeps): JobHan
         await rows.settle(send.id, PostVideoSendStatus.FAILED, {
           error: `No sender for ${channel.kind} channels`,
         })
-        return null
-      }
-      if (send.attemptedAt) {
-        await rows.settle(send.id, PostVideoSendStatus.FAILED, { error: CUT_OFF })
         return null
       }
       await rows.markAttempted(send.id)
