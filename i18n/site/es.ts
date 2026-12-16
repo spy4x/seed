@@ -155,6 +155,8 @@ export default {
     "Foto de perfil, lista de dispositivos con sesión iniciada, descarga de tus propios datos y eliminación de la cuenta, que puedes deshacer durante 7 días",
   "HomeStatus.tokens": "Tokens personales de API",
   "HomeStatus.realtime": "Tiempo real, la aplicación sin conexión y notificaciones web push",
+  "HomeStatus.digest":
+    "Un resumen semanal por correo de lo que cambió en tus grupos, desactivado hasta que alguien lo activa",
   "HomeStatus.telegram":
     "Un bot de Telegram: notificaciones en un chat y tus propios comandos en un solo archivo",
   "HomeStatus.admin": "El panel de administración",
@@ -600,7 +602,8 @@ export default {
   "FeatureShortcuts.fact4": "En el área de administración, G seguida de una letra abre cada módulo",
   "FeatureShortcuts.code": "Ver el código de los atajos",
   "FeaturePush.nav": "Notificaciones",
-  "FeaturePush.title": "Notificaciones en la aplicación, el teléfono, el escritorio y Telegram",
+  "FeaturePush.title":
+    "Notificaciones en la aplicación, el teléfono, el escritorio y Telegram, más un resumen semanal",
   "FeaturePush.lead":
     "La gente recibe un aviso cuando la invitan, le cambian el rol o le ceden un grupo: en la aplicación, por web push en el teléfono o el escritorio, y en Telegram si lo vincula.",
   "FeaturePush.fact1":
@@ -609,6 +612,8 @@ export default {
   "FeaturePush.fact3": "La suscripción push de cada dispositivo, listada en el perfil",
   "FeaturePush.fact4":
     "Un bot de Telegram, desactivado hasta que configures su token: se vincula con un código de un solo uso, y los comandos propios de tu producto se añaden en un archivo",
+  "FeaturePush.fact5":
+    "Un resumen semanal por correo de lo que cambió en tus grupos, desactivado hasta que alguien lo activa: elige el día, la hora y la zona horaria en su perfil",
   "FeaturePush.code": "Ver el servicio de web push",
   "FeatureWorker.nav": "Trabajo en segundo plano",
   "FeatureWorker.title": "Trabajo que sobrevive a una caída",

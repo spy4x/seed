@@ -159,6 +159,7 @@ export default {
     "プロフィール写真、ログイン中のデバイス一覧、自分のデータのダウンロード、7日間取り消せるアカウント削除",
   "HomeStatus.tokens": "個人用APIトークン",
   "HomeStatus.realtime": "リアルタイム更新、オフラインアプリ、Webプッシュ",
+  "HomeStatus.digest": "グループの変更をまとめた週次ダイジェストメール。本人がオンにするまでオフ",
   "HomeStatus.telegram": "Telegramボット：チャットへの通知と、1ファイルで書ける独自コマンド",
   "HomeStatus.admin": "管理画面",
   "HomeStatus.website": "アウトボックスワーカー、ニュースレター、このWebサイト",
@@ -577,7 +578,7 @@ export default {
   "FeatureShortcuts.fact4": "管理画面では、Gキーに続けて文字キーを押すと各モジュールが開きます",
   "FeatureShortcuts.code": "ショートカットのコードを読む",
   "FeaturePush.nav": "通知",
-  "FeaturePush.title": "アプリ、スマホ、デスクトップ、Telegramへの通知",
+  "FeaturePush.title": "アプリ、スマホ、デスクトップ、Telegramへの通知と、週次ダイジェスト",
   "FeaturePush.lead":
     "招待されたとき、新しいロールを割り当てられたとき、グループを譲渡されたときに通知が届きます。アプリ内、スマホやデスクトップへのWebプッシュ、そして連携していればTelegramにも。",
   "FeaturePush.fact1": "自分の鍵を使うWebプッシュ。鍵はタスク1つで作成：deno task vapid-key:create",
@@ -585,6 +586,8 @@ export default {
   "FeaturePush.fact3": "各デバイスのプッシュ購読をプロフィールに一覧表示",
   "FeaturePush.fact4":
     "Telegramボットはトークンを設定するまでオフ。ワンタイムコードで連携し、プロダクト独自のコマンドは1ファイルで追加できます",
+  "FeaturePush.fact5":
+    "グループの変更をまとめた週次ダイジェストメール。本人がオンにするまでオフで、曜日・時刻・タイムゾーンはプロフィールで選べます",
   "FeaturePush.code": "Webプッシュのサービスを読む",
   "FeatureWorker.nav": "バックグラウンド処理",
   "FeatureWorker.title": "クラッシュしても失われない処理",

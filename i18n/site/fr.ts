@@ -159,6 +159,8 @@ export default {
     "Une photo de profil, la liste des appareils connectés, le téléchargement de vos propres données, et la suppression du compte avec 7 jours pour revenir en arrière",
   "HomeStatus.tokens": "Jetons d’API personnels",
   "HomeStatus.realtime": "Le temps réel, l’application hors ligne et les notifications push web",
+  "HomeStatus.digest":
+    "Un résumé hebdomadaire par e-mail de ce qui a changé dans vos groupes, désactivé tant qu’une personne ne l’active pas",
   "HomeStatus.telegram":
     "Un bot Telegram : des notifications dans une conversation, et vos propres commandes dans un seul fichier",
   "HomeStatus.admin": "L’espace d’administration",
@@ -610,7 +612,7 @@ export default {
   "FeatureShortcuts.code": "Lire le code des raccourcis",
   "FeaturePush.nav": "Notifications",
   "FeaturePush.title":
-    "Des notifications dans l’application, sur le téléphone, l’ordinateur et Telegram",
+    "Des notifications dans l’application, sur le téléphone, l’ordinateur et Telegram, plus un résumé hebdomadaire",
   "FeaturePush.lead":
     "Les utilisateurs sont notifiés quand ils sont invités, reçoivent un nouveau rôle ou se voient confier un groupe : dans l’application, par notification push web sur leur téléphone ou leur ordinateur, et dans Telegram une fois le compte associé.",
   "FeaturePush.fact1":
@@ -619,6 +621,8 @@ export default {
   "FeaturePush.fact3": "L’abonnement push de chaque appareil listé dans le profil",
   "FeaturePush.fact4":
     "Un bot Telegram, désactivé tant que vous n’avez pas défini son jeton : associé avec un code à usage unique, et les commandes de votre produit ajoutées dans un seul fichier",
+  "FeaturePush.fact5":
+    "Un résumé hebdomadaire par e-mail de ce qui a changé dans vos groupes, désactivé tant qu’une personne ne l’active pas : elle choisit le jour, l’heure et le fuseau horaire dans son profil",
   "FeaturePush.code": "Lire le service de notifications push web",
   "FeatureWorker.nav": "Tâches en arrière-plan",
   "FeatureWorker.title": "Des tâches qui survivent à un plantage",

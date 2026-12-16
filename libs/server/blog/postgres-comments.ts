@@ -166,7 +166,7 @@ export class PostgresBlogComments {
  * password key's (its subject, the username of an older account), else the first address any key
  * holds, as the admin Users list reads it.
  */
-function adminSelect(sql: postgres.Sql) {
+function adminSelect(sql: postgres.Sql | postgres.TransactionSql) {
   return sql`
     SELECT c.id, ${sql.unsafe(AUTHOR_NAME)} AS author_name, c.body, c.status, c.created_at,
       c.moderated_at, c.post_id, p.title AS post_title, p.slug AS post_slug, u.id AS author_id,

@@ -1,10 +1,18 @@
 # The weekly digest
 
 A person can turn on one e-mail a week that says what others changed in their groups: notes
-created, notes edited and people who joined. It is off until they turn it on. The setting's screen
-is [#1803](https://github.com/spy4x/seed/issues/1803); this page is the server
-([#210](https://github.com/spy4x/seed/issues/210)) and the unsubscribe page
+created, notes edited and people who joined. It is off until they turn it on. A person sets it in
+the Notifications section of their profile (`libs/ui/profile-weekly-digest.tsx`): a switch, then
+the weekday, the hour and the time zone. An operator sees it on the person's Notifications tab in
+the admin app (`libs/ui/admin-person-weekly-digest.tsx`) and can turn it off there after a
+confirm; that writes the audit event `WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR`, on the person with
+the identifier `operator:<id>`. The operator cannot turn it on or change it. This page is the
+server ([#210](https://github.com/spy4x/seed/issues/210)) and the unsubscribe page
 ([#1172](https://github.com/spy4x/seed/issues/1172)).
+
+Admin routes (`apps/api/routes/admin/api-tokens.ts`): `GET /api/admin/users/:id/weekly-digest`
+and `POST /api/admin/users/:id/weekly-digest/off`, which refuses the operator's own account and a
+role at or above theirs (403), a missing person (404) and a digest that is off already (409).
 
 ## The setting
 
@@ -57,7 +65,7 @@ and can only turn the digest off.
 `/api/weekly-digest/unsubscribe` needs no session:
 
 - `GET` redirects to the app's page `/digest/unsubscribe?token=…`, which asks before it posts
-  (`DigestUnsubscribeScreen`, open to a signed-out person, served `no-store`). It posts the token
+  (`EmailUnsubscribeScreen`, open to a signed-out person, served `no-store`). It posts the token
   in a form body and shows one of four states: the question, "the digest is off" with a link to
   the profile's notifications, "this link doesn't work" (a 404, no token, or one over
   `WEEKLY_DIGEST_TOKEN_MAX_LENGTH`, which is never posted) and "unavailable" (a 503 or a network
@@ -67,6 +75,25 @@ and can only turn the digest off.
   about an account. Any other token gets 404 and changes nothing. It shares the newsletter's
   per-address budget for token links.
 - Without `SUBSCRIBERS_SECRET` both answer 503.
+
+### The same page for another kind of e-mail
+
+`EmailUnsubscribeScreen` (`libs/ui/unsubscribe-screen.tsx`), `EmailUnsubscribeView`
+(`apps/spa/src/views/UnsubscribeView.tsx`) and `createUnsubscribeApi`
+(`apps/spa/src/state/unsubscribe.ts`) hold nothing of the digest. A product adds the page for
+another e-mail in five steps:
+
+1. The API route answers `GET` with a redirect to an app page, such as `/reminders/unsubscribe?token=…`,
+   and `POST` with `{ "state": "done" }` or a 404, as above.
+2. `apps/spa/src/app.tsx` gets a route that renders `EmailUnsubscribeView` with
+   `createUnsubscribeApi({ path, maxLength })`, the ten i18n keys (`UnsubscribeText`), an `e2e`
+   prefix and, if the done state should link anywhere, `settingsHref`. The digest's is the example.
+3. `apps/spa/src/views/spa-paths.ts` gets the path with `open: true`, so a signed-out person sees it.
+4. The `no-store` pattern in `apps/spa/nginx.conf` (`location ~ ^/(subscribe/confirm|unsubscribe|digest/unsubscribe)$`)
+   gets the path.
+5. All nine catalogs in `i18n/app/` get the ten words (`title`, `question`, `submit`,
+   `unsubscribing`, `unavailable`, `doneTitle`, `doneText`, `invalidTitle`, `invalidText`,
+   `settings`).
 
 ## Account deletion, export and the demo
 

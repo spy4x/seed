@@ -1662,6 +1662,17 @@ export default {
   "ProfileNotifications.remove": "Убрать<hidden> {device}, добавлено {date}</hidden>",
   "ProfileNotifications.working": "Секунду…",
   "ProfileNotifications.add": "Добавить это устройство",
+  "ProfileWeeklyDigest.title": "Недельная сводка",
+  "ProfileWeeklyDigest.on": "Недельная сводка на почту",
+  "ProfileWeeklyDigest.onHint": "Что другие изменили в ваших группах, раз в неделю.",
+  "ProfileWeeklyDigest.weekday": "День",
+  "ProfileWeeklyDigest.hour": "Время",
+  "ProfileWeeklyDigest.save": "Сохранить",
+  "ProfileWeeklyDigest.next": "Следующая сводка: {date}",
+  "ProfileWeeklyDigest.loadFailed":
+    "Сейчас не удаётся прочитать настройку сводки. Попробуйте позже.",
+  "ProfileWeeklyDigest.saveFailed":
+    "Сейчас не удаётся сохранить настройку сводки. Попробуйте позже.",
   "ProfilePicture.network":
     "Не удалось загрузить фото. Проверьте подключение к интернету и попробуйте ещё раз.",
   "ProfilePicture.offline": "Нет сети. Загрузите фото, когда снова будете в сети.",

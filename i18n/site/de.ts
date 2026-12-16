@@ -160,6 +160,8 @@ export default {
     "Profilbild, Liste der angemeldeten Geräte, Download der eigenen Daten und Kontolöschung, die sich 7 Tage lang rückgängig machen lässt",
   "HomeStatus.tokens": "Persönliche API-Tokens",
   "HomeStatus.realtime": "Echtzeit, die Offline-App und Web-Push",
+  "HomeStatus.digest":
+    "Eine wöchentliche E-Mail-Zusammenfassung dessen, was sich in deinen Gruppen geändert hat, aus, bis jemand sie einschaltet",
   "HomeStatus.telegram":
     "Ein Telegram-Bot: Benachrichtigungen im Chat und eigene Befehle in einer einzigen Datei",
   "HomeStatus.admin": "Der Adminbereich",
@@ -600,7 +602,8 @@ export default {
   "FeatureShortcuts.fact4": "Im Adminbereich öffnet G gefolgt von einem Buchstaben jedes Modul",
   "FeatureShortcuts.code": "Code der Tastenkürzel lesen",
   "FeaturePush.nav": "Benachrichtigungen",
-  "FeaturePush.title": "Benachrichtigungen in der App, auf Handy und Desktop und in Telegram",
+  "FeaturePush.title":
+    "Benachrichtigungen in der App, auf Handy und Desktop und in Telegram, dazu eine wöchentliche Zusammenfassung",
   "FeaturePush.lead":
     "Leute werden benachrichtigt, wenn sie eingeladen werden, eine neue Rolle bekommen oder eine Gruppe übertragen bekommen: in der App, per Web-Push auf Handy oder Desktop und in Telegram, sobald sie es verknüpft haben.",
   "FeaturePush.fact1":
@@ -609,6 +612,8 @@ export default {
   "FeaturePush.fact3": "Das Push-Abo jedes Geräts steht im Profil",
   "FeaturePush.fact4":
     "Ein Telegram-Bot, der aus bleibt, bis du sein Token setzt: verknüpft mit einem Einmalcode, und die eigenen Befehle deines Produkts kommen in eine einzige Datei",
+  "FeaturePush.fact5":
+    "Eine wöchentliche E-Mail-Zusammenfassung dessen, was sich in deinen Gruppen geändert hat, aus, bis jemand sie einschaltet: Wochentag, Uhrzeit und Zeitzone wählt die Person in ihrem Profil",
   "FeaturePush.code": "Code des Web-Push-Dienstes lesen",
   "FeatureWorker.nav": "Hintergrundarbeit",
   "FeatureWorker.title": "Arbeit, die einen Absturz übersteht",

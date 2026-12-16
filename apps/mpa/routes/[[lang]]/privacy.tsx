@@ -143,6 +143,10 @@ export default define.page(function Privacy({ state }) {
         <li>
           Your browser's push address, only if you allow notifications. Turning them off removes it.
         </li>
+        <li>
+          Your weekly digest setting, only if you turn it on: the weekday, the hour and your time
+          zone. It is kept until you turn it off or delete your account.
+        </li>
         <li>Your email address, if you subscribe to the newsletter.</li>
         <li>
           If billing is on and you choose a paid plan, Stripe takes the payment. The demo keeps only
