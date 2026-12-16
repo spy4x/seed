@@ -1570,11 +1570,11 @@ export default {
   "ProfileExport.tooSoonTomorrow":
     "Puedes solicitar un archivo al día. Vuelve a intentarlo mañana después de las {time}.",
   "DigestUnsubscribe.title": "Dejar de recibir el resumen semanal",
-  "DigestUnsubscribe.question": "Así dejarás de recibir el resumen semanal por correo.",
+  "DigestUnsubscribe.question": "¿Dejar de recibir el resumen semanal por correo?",
   "DigestUnsubscribe.submit": "Dejar de recibir el resumen",
   "DigestUnsubscribe.unsubscribing": "Un momento…",
   "DigestUnsubscribe.unavailable":
-    "No pudimos desactivar el resumen. Revisa tu conexión e inténtalo de nuevo.",
+    "No pudimos desactivar el resumen ahora mismo. Inténtalo de nuevo más tarde.",
   "DigestUnsubscribe.doneTitle": "El resumen está desactivado",
   "DigestUnsubscribe.doneText": "Ya no recibirás el resumen semanal por correo.",
   "DigestUnsubscribe.settings": "Ajustes de notificaciones",
