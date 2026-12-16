@@ -6,46 +6,30 @@ import {
 } from "@domain/notifications"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import type { Message } from "@ui/message.ts"
+import type { UnsubscribeText } from "@ui/unsubscribe-screen.tsx"
 import { failureMessage } from "../i18n.ts"
 import { callCommand, callQuery } from "../modules.ts"
-import { publicFetch, type SubscribersFetch } from "./subscribers.ts"
+import { createUnsubscribeApi } from "./unsubscribe.ts"
 
-/** What the digest's unsubscribe link ended in; see `DigestUnsubscribeState` for the page. */
-export type DigestUnsubscribeResult = "done" | "not-recognised" | "unavailable"
-
-/** Whether `token` is worth posting: the API reads no token longer than this, and none is empty. */
-export function digestTokenUsable(token: string): boolean {
-  return token !== `` && token.length <= WEEKLY_DIGEST_TOKEN_MAX_LENGTH
+/** The words of the weekly digest's unsubscribe page, as i18n keys. */
+export const WEEKLY_DIGEST_UNSUBSCRIBE_TEXT: UnsubscribeText = {
+  title: `DigestUnsubscribe.title`,
+  question: `DigestUnsubscribe.question`,
+  submit: `DigestUnsubscribe.submit`,
+  unsubscribing: `DigestUnsubscribe.unsubscribing`,
+  unavailable: `DigestUnsubscribe.unavailable`,
+  doneTitle: `DigestUnsubscribe.doneTitle`,
+  doneText: `DigestUnsubscribe.doneText`,
+  invalidTitle: `DigestUnsubscribe.invalidTitle`,
+  invalidText: `DigestUnsubscribe.invalidText`,
+  settings: `DigestUnsubscribe.settings`,
 }
 
 /** The call behind the weekly digest's unsubscribe page. */
-export function createWeeklyDigestApi(fetcher: SubscribersFetch = publicFetch) {
-  return {
-    /**
-     * Turns the digest off for the person a link's token names. The token goes in the form body,
-     * not the URL. A 404 is a link nobody recognises; a 503 (links off), any other answer and a
-     * network failure are `unavailable`, which a retry may fix.
-     */
-    async unsubscribe(token: string): Promise<DigestUnsubscribeResult> {
-      if (!digestTokenUsable(token)) return `not-recognised`
-      try {
-        const response = await fetcher(`/api/weekly-digest/unsubscribe`, {
-          method: `POST`,
-          credentials: `include`,
-          body: new URLSearchParams({ token }),
-        })
-        if (response.status === 404) return `not-recognised`
-        if (!response.ok) return `unavailable`
-        const body = await response.json() as { state?: unknown }
-        return body.state === `done` ? `done` : `unavailable`
-      } catch {
-        return `unavailable`
-      }
-    },
-  }
-}
-
-export const weeklyDigestApi = createWeeklyDigestApi()
+export const weeklyDigestUnsubscribe = createUnsubscribeApi({
+  path: `/api/weekly-digest/unsubscribe`,
+  maxLength: WEEKLY_DIGEST_TOKEN_MAX_LENGTH,
+})
 
 /** What the digest setting store needs from the outside. Injected so tests need no network. */
 export interface WeeklyDigestDependencies {
