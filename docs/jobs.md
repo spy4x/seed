@@ -8,12 +8,23 @@ the admin's Jobs module.
 
 ## Lanes
 
-The worker runs two outbox processors side by side, and each runs one row at a time. Image
-processing, about ten seconds a phone photo, has a lane of its own; every other job and every group
-change shares the other lane. So a batch of photos never holds a sign-in code or a reset mail back.
-The slow kinds are listed in `SLOW_JOB_KINDS` (`libs/server/jobs/registry.ts`), and
-`OUTBOX_LANES` (`libs/server/jobs/wiring.ts`) gives each kind to exactly one lane. A new job that
-takes seconds belongs in `SLOW_JOB_KINDS`.
+The worker runs three outbox processors side by side, and each runs one row at a time. Image
+processing, about ten seconds a phone photo, has a lane of its own, and so has long work: a whole
+mailing list, a person's whole data, an import file, a nightly sweep. Every other job and every
+group change shares the main lane. So a batch of photos or a newsletter send never holds a sign-in
+code or a reset mail back. `SLOW_JOB_KINDS` and `BULK_JOB_KINDS` (`libs/server/jobs/registry.ts`)
+list the kinds of the first two, and `OUTBOX_LANES` (`libs/server/jobs/wiring.ts`) gives each kind
+to exactly one lane.
+
+| Lane  | Kinds                                                                                  |
+| ----- | -------------------------------------------------------------------------------------- |
+| Image | `files.image-process`, `files.image-widths` (`SLOW_JOB_KINDS`)                          |
+| Bulk  | the newsletter send, the data export build, the import read and commit, the blog share-results read, the blog video send and the outbox clean-up (`BULK_JOB_KINDS`) |
+| Main  | every other job, and every group change                                                |
+
+The bulk jobs run one at a time among themselves, so an import's read still comes before its
+commit. A new job that takes seconds belongs in `SLOW_JOB_KINDS` if it processes images, and
+otherwise in `BULK_JOB_KINDS`.
 
 ## Add a job
 
@@ -36,7 +47,7 @@ takes seconds belongs in `SLOW_JOB_KINDS`.
    `{ group: true }` when the `aggregateId` is a group's id. `cannotCancel` (why, and what to do
    instead) hides Cancel for a kind whose own page stops it. The worker refuses to start with two
    jobs of one kind or an invalid definition. A job that takes seconds also goes in
-   `SLOW_JOB_KINDS` ([Lanes](#lanes)).
+   `SLOW_JOB_KINDS` (images) or `BULK_JOB_KINDS` ([Lanes](#lanes)).
 3. Queue it with `enqueueJob` where the change happens (below).
 4. Test the handler next to it, and add the kind to `libs/server/jobs/registry.test.ts` if the test
    lists kinds.

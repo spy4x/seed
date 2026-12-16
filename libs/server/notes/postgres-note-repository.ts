@@ -34,6 +34,7 @@ import { attachmentKinds } from "@server/attachments/registry.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { searchNotesForMember } from "./note-search.ts"
 import { NOTES_ON } from "./setup.ts"
+import { asPool } from "../db/as-pool.ts"
 
 /** The longest note title an audit event keeps, so the log never holds more than a line of text. */
 const AUDIT_TITLE_MAX = 100
@@ -372,10 +373,15 @@ async function auditNoteRows(
  * group's sequence moves and an outbox row is written, or neither happens.
  */
 export class PostgresNoteRepository implements NoteRepository {
+  private readonly sql: postgres.Sql
+
+  /** Takes the pool or a transaction handle; see {@link asPool}. */
   constructor(
-    private readonly sql: postgres.Sql,
+    sql: postgres.Sql | postgres.TransactionSql,
     private readonly kinds: readonly AttachmentKind[] = attachmentKinds(NOTES_ON),
-  ) {}
+  ) {
+    this.sql = asPool(sql)
+  }
 
   async list(groupId: string, page: NoteListPage, deleted = false): Promise<NoteListResult> {
     const limit = Math.max(1, Math.min(100, page.limit))

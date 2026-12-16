@@ -887,6 +887,7 @@ export default {
   "CompareRow.offlineNote": "يحفظ التعديلات دون اتصال في قائمة انتظار",
   "CompareRow.ops": "المراقبة والنسخ الاحتياطي",
   "CompareRow.opsNote": "Supastarter وMakerkit: Sentry، دون ذكر للنسخ الاحتياطي",
+  "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate: Sentry وCheckly، دون ذكر للنسخ الاحتياطي",
   "CompareAlt.shipfastPrice": "199 $ أو 249 $ مرة واحدة، و299 $ مع CodeFast",
   "CompareAlt.shipfastLicence": "مدفوع، ولا يُسمح بإعادة توزيع القالب",
   "CompareAlt.shipfastStack": "Next.js، وMongoDB أو Supabase",
@@ -916,6 +917,22 @@ export default {
   "CompareAlt.openSaasHosting": "Fly.io أو Railway بأمر واحد، أو يدويًا على أي استضافة",
   "CompareAlt.openSaasPick":
     "معجبًا بإطار Wasp، وتريد رفع الملفات وموقع توثيق وعدة مزوّدي دفع لمنتجات المستخدم الواحد.",
+  "CompareAlt.t3Stack":
+    "Next.js وTypeScript؛ أما tRPC وTailwind CSS وPrisma أو Drizzle وNextAuth.js فاختيارية",
+  "CompareAlt.t3Hosting": "توثيق لـ Vercel وNetlify وDocker",
+  "CompareAlt.t3Pick":
+    "تريد أساسًا صغيرًا وآمن الأنواع على Next.js، وتفضّل اختيار الفوترة والمجموعات وبقية الأجزاء بنفسك.",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails وPostgreSQL وRedis وTailwind CSS",
+  "CompareAlt.bulletTrainHosting":
+    "نشر بنقرة واحدة على Render بنحو 30 $ شهريًا، أو على Heroku بنحو 140 $ شهريًا",
+  "CompareAlt.bulletTrainPick":
+    "تعمل بـ Ruby on Rails وتريد المجموعات والأدوار وفوترة Stripe وواجهة REST API وخطّافات الويب جاهزة لك.",
+  "CompareAlt.ixartzPrice": "مجاني؛ مع نسخ مدفوعة هي Plus وPro وMax",
+  "CompareAlt.ixartzStack":
+    "Next.js وتسجيل الدخول عبر Clerk وDrizzle مع PostgreSQL أو SQLite أو MySQL",
+  "CompareAlt.ixartzHosting": "نسخة إنتاج تشغّلها بـ npm؛ ويُقترح Neon لقاعدة البيانات",
+  "CompareAlt.ixartzPick":
+    "تريد أساسًا مجانيًا على Next.js مع المجموعات والأدوار والترجمات وتسجيل الدخول المستضاف من Clerk، وستضيف الدفع بنفسك أو تشتري نسخة مدفوعة.",
   "CompareAlt.diy": "ابنه بنفسك",
   "CompareAlt.diyPrice": "شيفرة مجانية، وأسابيع من وقتك",
   "CompareAlt.diyLicence": "ملكك",

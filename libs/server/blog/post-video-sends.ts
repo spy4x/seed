@@ -141,7 +141,9 @@ interface LockedVideo {
 }
 
 /** Binds the operations to `sql`, which must be a transaction for the writes and `lockSend`. */
-export function postVideoSendRows(sql: postgres.Sql): PostVideoSendRows {
+export function postVideoSendRows(
+  sql: postgres.Sql | postgres.TransactionSql,
+): PostVideoSendRows {
   /** The post's cut of `kind` and the post's times, locked; `null` when there is none. */
   async function lockVideo(postId: string, kind: PostVideoKind): Promise<LockedVideo | null> {
     const [row] = await sql<LockedVideo[]>`

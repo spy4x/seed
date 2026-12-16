@@ -48,7 +48,7 @@ const sql = createSqlFromEnv(postgresEnv(), {
   applicationName: "app-backend",
   // In Compose these are connections to PgBouncer, which holds the connections to Postgres
   // (docs/stack.md, "Database connections"). 10 is the driver's own default
-  // (postgres@3.4.7 src/index.js:449), kept explicitly over the package's 15.
+  // (postgres@4.2.0 src/index.js:516), kept explicitly over the package's 15.
   max: 10,
 })
 if (!sql) {
@@ -235,8 +235,9 @@ const outboxLane = (kinds: OutboxKindFilter) =>
     kinds,
   )
 
-// Each lane runs one row at a time, so image processing (about ten seconds a photo) gets its own,
-// beside every other job and group change: a batch of photos never holds a sign-in code back.
+// Each lane runs one row at a time, so image processing (about ten seconds a photo) and bulk work
+// (a newsletter send, a data export) get a lane each, beside every other job and group change: a
+// batch of photos or a long send never holds a sign-in code back.
 const lanes = OUTBOX_LANES.map(outboxLane)
 
 // Starts the nightly chain the first time; a restart finds the waiting row and adds nothing. A run

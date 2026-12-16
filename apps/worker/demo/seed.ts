@@ -16,6 +16,7 @@ import { attachmentObjectKey } from "@domain/attachments"
 import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { ImportStatus } from "@domain/imports"
+import { seedBlogComments } from "./blog-comments.ts"
 import { sampleFile } from "./sample-files.ts"
 import { createSignIn } from "../../api/services/sign-in.ts"
 import {
@@ -145,6 +146,7 @@ export async function seedDemo(
   if (options.subscribers) await writeNewsletter(sql, data, options.subscribers, at)
   // The shop's sample items, for a product that turns the catalog on (docs/catalog.md).
   await seedSampleCatalog(sql, at(0))
+  await seedBlogComments(sql, userIds, now)
   if (admin) {
     await writeOperator(sql, admin.id, admin.created, data, userIds, subscriptions, at, notes)
     await writeDevelopmentBackup(sql, at)

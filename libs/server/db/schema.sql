@@ -766,7 +766,7 @@ CREATE INDEX idx_api_tokens_group_id ON api_tokens (group_id);
 -- How many requests each group's API tokens sent to the token API, per UTC day. Counts only: no
 -- path, body or token. The token API adds one per request with an upsert on the key; the worker's
 -- nightly cleanup deletes the days past the overview's longest range and the period before it.
--- See migration 2027_01_09_0001_api_calls_daily.sql.
+-- See migration 2027_01_10_0001_api_calls_daily.sql.
 CREATE TABLE api_calls_daily (
     group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
     day DATE NOT NULL,
@@ -1826,3 +1826,21 @@ CREATE TABLE billing_gifts (
 
 -- At most one gift per group that is not ended.
 CREATE UNIQUE INDEX idx_billing_gifts_open ON billing_gifts (group_id) WHERE ended_at IS NULL;
+
+-- #625: comments under blog posts; a comment waits for an operator before the public sees it. See
+-- migration 2027_01_09_0001_blog_comments.sql.
+CREATE TABLE blog_comments (
+    id UUID PRIMARY KEY,
+    post_id UUID NOT NULL REFERENCES blog_posts(id) ON DELETE CASCADE,
+    user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    status VARCHAR(16) DEFAULT 'pending' NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    moderated_at TIMESTAMPTZ,
+    moderated_by INT4,
+    CONSTRAINT blog_comments_body_check CHECK (length(btrim(body)) >= 1 AND length(body) <= 2000),
+    CONSTRAINT blog_comments_status_check CHECK (status IN ('pending', 'approved', 'removed'))
+);
+
+CREATE INDEX idx_blog_comments_post_status_created ON blog_comments (post_id, status, created_at);
+CREATE INDEX idx_blog_comments_status_created ON blog_comments (status, created_at);

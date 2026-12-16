@@ -22,6 +22,7 @@ import {
 } from "@server/groups/group-change-log.ts"
 import { recordTombstones } from "@server/groups/group-changes.ts"
 import { writeAuditEvent } from "@server/groups/audit.ts"
+import { asPool } from "../db/as-pool.ts"
 
 interface TagRow extends postgres.Row, Tag {}
 
@@ -86,7 +87,12 @@ function isNameTaken(error: unknown): boolean {
  * note's version or sequence moves (ADR 003, section 5, rule 3).
  */
 export class PostgresTagRepository implements TagRepository {
-  constructor(private readonly sql: postgres.Sql) {}
+  private readonly sql: postgres.Sql
+
+  /** Takes the pool or a transaction handle; see {@link asPool}. */
+  constructor(sql: postgres.Sql | postgres.TransactionSql) {
+    this.sql = asPool(sql)
+  }
 
   /** Counts each tag's live notes through `idx_note_tags_tag`; a deleted note does not count. */
   async list(groupId: string): Promise<ListedTag[]> {

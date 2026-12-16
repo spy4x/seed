@@ -889,6 +889,7 @@ export default {
   "CompareRow.offlineNote": "Queues writes made offline",
   "CompareRow.ops": "Monitoring and backups",
   "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, no backups listed",
+  "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate: Sentry and Checkly, no backups listed",
   "CompareAlt.shipfastPrice": "$199 or $249 one-time; $299 with CodeFast",
   "CompareAlt.shipfastLicence": "Paid; you may not redistribute the boilerplate",
   "CompareAlt.shipfastStack": "Next.js; MongoDB or Supabase",
@@ -919,6 +920,22 @@ export default {
   "CompareAlt.openSaasHosting": "Fly.io or Railway in one command, or by hand to any host",
   "CompareAlt.openSaasPick":
     "you like the Wasp framework and want file uploads, a docs site and several payment providers for single-user products.",
+  "CompareAlt.t3Stack":
+    "Next.js and TypeScript; tRPC, Tailwind CSS, Prisma or Drizzle and NextAuth.js are optional",
+  "CompareAlt.t3Hosting": "Docs for Vercel, Netlify and Docker",
+  "CompareAlt.t3Pick":
+    "you want a small, typesafe Next.js base and prefer to choose billing, groups and the rest yourself.",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails, PostgreSQL, Redis, Tailwind CSS",
+  "CompareAlt.bulletTrainHosting":
+    "One-click Render, about $30 a month, or Heroku, about $140 a month",
+  "CompareAlt.bulletTrainPick":
+    "you work in Ruby on Rails and want groups, roles, Stripe billing, a REST API and webhooks generated for you.",
+  "CompareAlt.ixartzPrice": "Free; paid Plus, Pro and Max versions",
+  "CompareAlt.ixartzStack": "Next.js, Clerk sign-in, Drizzle with PostgreSQL, SQLite or MySQL",
+  "CompareAlt.ixartzHosting":
+    "A production build you start with npm; Neon suggested for the database",
+  "CompareAlt.ixartzPick":
+    "you want a free Next.js starter with groups, roles, translations and Clerk's hosted sign-in, and will add payments yourself or buy a paid version.",
   "CompareAlt.diy": "Build it yourself",
   "CompareAlt.diyPrice": "Free code, weeks of your time",
   "CompareAlt.diyLicence": "Yours",

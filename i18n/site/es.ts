@@ -921,6 +921,8 @@ export default {
   "CompareRow.offlineNote": "Pone en cola lo que se escribe sin conexión",
   "CompareRow.ops": "Monitorización y copias de seguridad",
   "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, sin copias de seguridad indicadas",
+  "CompareRow.opsNoteIxartz":
+    "ixartz SaaS Boilerplate: Sentry y Checkly, sin copias de seguridad indicadas",
   "CompareAlt.shipfastPrice": "199 $ o 249 $ en un solo pago; 299 $ con CodeFast",
   "CompareAlt.shipfastLicence": "De pago; no se permite redistribuir el boilerplate",
   "CompareAlt.shipfastStack": "Next.js; MongoDB o Supabase",
@@ -950,6 +952,23 @@ export default {
   "CompareAlt.openSaasHosting": "Fly.io o Railway con un comando, o a mano en cualquier proveedor",
   "CompareAlt.openSaasPick":
     "te gusta el framework Wasp y quieres subida de archivos, un sitio de documentación y varios proveedores de pago para productos de un solo usuario.",
+  "CompareAlt.t3Stack":
+    "Next.js y TypeScript; tRPC, Tailwind CSS, Prisma o Drizzle y NextAuth.js son opcionales",
+  "CompareAlt.t3Hosting": "Documentación para Vercel, Netlify y Docker",
+  "CompareAlt.t3Pick":
+    "quieres una base de Next.js pequeña y con tipado seguro, y prefieres elegir tú la facturación, los grupos y el resto.",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails, PostgreSQL, Redis, Tailwind CSS",
+  "CompareAlt.bulletTrainHosting":
+    "Render con un clic, unos 30 $ al mes, o Heroku, unos 140 $ al mes",
+  "CompareAlt.bulletTrainPick":
+    "trabajas con Ruby on Rails y quieres grupos, roles, facturación con Stripe, una API REST y webhooks ya generados.",
+  "CompareAlt.ixartzPrice": "Gratis; versiones de pago Plus, Pro y Max",
+  "CompareAlt.ixartzStack":
+    "Next.js, inicio de sesión con Clerk, Drizzle con PostgreSQL, SQLite o MySQL",
+  "CompareAlt.ixartzHosting":
+    "Una compilación de producción que arrancas con npm; se sugiere Neon para la base de datos",
+  "CompareAlt.ixartzPick":
+    "quieres una base gratuita de Next.js con grupos, roles, traducciones y el inicio de sesión alojado de Clerk, y añadirás los pagos tú o comprarás una versión de pago.",
   "CompareAlt.diy": "Constrúyelo tú",
   "CompareAlt.diyPrice": "Código gratis, semanas de tu tiempo",
   "CompareAlt.diyLicence": "La tuya",

@@ -13,6 +13,7 @@ import {
 import type { BlogPreviewSegment, BlogProblem, BlogSegment } from "./figures.ts"
 import type { AdminBlogSharingSummary } from "./sharing.ts"
 
+export * from "./comments.ts"
 export * from "./figures.ts"
 export * from "./sharing.ts"
 export * from "./videos.ts"

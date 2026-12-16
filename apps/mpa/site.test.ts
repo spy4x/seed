@@ -779,14 +779,16 @@ describe("the public website", () => {
   it("says /compare's check day one way, as its hero's Checked line does", async () => {
     const { html } = await page("/compare")
     const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")
-    const day = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
-      .format(new Date(`2026-10-16T00:00:00Z`))
+    const format = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" })
+    const day = format.format(new Date(`2026-10-16T00:00:00Z`))
+    // The cards of the starters that only have a page of their own say the day that page was read.
+    const laterDay = format.format(new Date(`2026-12-16T00:00:00Z`))
 
     const days = text.match(
       /\b\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]* \d{4}\b/g,
     )
     expect(days?.length).toBeGreaterThan(2)
-    expect(new Set(days)).toEqual(new Set([day]))
+    expect(new Set(days)).toEqual(new Set([day, laterDay]))
   })
 
   it("sends founders from the hero, the two paths, who builds it and the questions to /for-founders, each counted by where it sits", async () => {
@@ -1928,6 +1930,33 @@ describe("the public website", () => {
         "/fr/compare/open-saas",
         "/ja/compare/open-saas",
         "/zh-CN/compare/open-saas",
+        "/compare/create-t3-app",
+        "/ru/compare/create-t3-app",
+        "/es/compare/create-t3-app",
+        "/de/compare/create-t3-app",
+        "/pt-BR/compare/create-t3-app",
+        "/ar/compare/create-t3-app",
+        "/fr/compare/create-t3-app",
+        "/ja/compare/create-t3-app",
+        "/zh-CN/compare/create-t3-app",
+        "/compare/bullet-train",
+        "/ru/compare/bullet-train",
+        "/es/compare/bullet-train",
+        "/de/compare/bullet-train",
+        "/pt-BR/compare/bullet-train",
+        "/ar/compare/bullet-train",
+        "/fr/compare/bullet-train",
+        "/ja/compare/bullet-train",
+        "/zh-CN/compare/bullet-train",
+        "/compare/ixartz-saas-boilerplate",
+        "/ru/compare/ixartz-saas-boilerplate",
+        "/es/compare/ixartz-saas-boilerplate",
+        "/de/compare/ixartz-saas-boilerplate",
+        "/pt-BR/compare/ixartz-saas-boilerplate",
+        "/ar/compare/ixartz-saas-boilerplate",
+        "/fr/compare/ixartz-saas-boilerplate",
+        "/ja/compare/ixartz-saas-boilerplate",
+        "/zh-CN/compare/ixartz-saas-boilerplate",
         "/pricing",
         "/ru/pricing",
         "/es/pricing",
@@ -2023,6 +2052,9 @@ describe("the public website", () => {
       "/compare/makerkit": "2026-10-16T00:00:00.000Z",
       "/compare/nextjs-saas-starter": "2026-10-16T00:00:00.000Z",
       "/compare/open-saas": "2026-10-16T00:00:00.000Z",
+      "/compare/create-t3-app": "2026-12-16T00:00:00.000Z",
+      "/compare/bullet-train": "2026-12-16T00:00:00.000Z",
+      "/compare/ixartz-saas-boilerplate": "2026-12-16T00:00:00.000Z",
       "/docs/api": "2026-12-07T00:00:00.000Z",
       // With no history to read, as under `deno test`, the guides and the changelog carry the day
       // they were first published.

@@ -90,7 +90,7 @@ export async function seedSamplePosts(
         publish_at, published_at, author_id, author_name, created_at, updated_at
       ) VALUES (
         ${post.id}, ${post.slug}, ${post.title}, ${post.description},
-        ${sql.array(post.tldr)}::text[], ${post.topic}, ${post.bodyMd}, ${post.language}, NULL,
+        ${post.tldr}::text[], ${post.topic}, ${post.bodyMd}, ${post.language}, NULL,
         ${post.status}, ${publishAt}, NULL, ${authorId},
         (SELECT NULLIF(btrim(concat_ws(' ', first_name, last_name)), '')
           FROM users WHERE id = ${authorId}),

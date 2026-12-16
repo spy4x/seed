@@ -183,6 +183,9 @@ Compare.tableLead	3b72c24843ac980f
 Compare.tableTitle	2447f0179748914a
 Compare.title	50023703243a2370
 Compare.yesMeaning	b81fab12ff407527
+CompareAlt.bulletTrainHosting	ec6ea7b3be2a9f17
+CompareAlt.bulletTrainPick	724a26eea3c022c7
+CompareAlt.bulletTrainStack	329ec558c8769f10
 CompareAlt.deployGuide	3cecb5814ebe6306
 CompareAlt.diy	72369f88c9f11b25
 CompareAlt.diyChoice	5bf4a92fb60d2717
@@ -192,6 +195,10 @@ CompareAlt.diyPrice	7aaa52792fdacc10
 CompareAlt.docs	7af023c43013b9a5
 CompareAlt.free	f411a1fb62758b4c
 CompareAlt.hosting	b4ec9bba800b2844
+CompareAlt.ixartzHosting	1cc915f7a381e189
+CompareAlt.ixartzPick	44ce69f180cefdcc
+CompareAlt.ixartzPrice	d4dc14499374a4bf
+CompareAlt.ixartzStack	394ae1fcd16667ca
 CompareAlt.licence	f3ec8e880a46c8a6
 CompareAlt.licencePage	f3ec8e880a46c8a6
 CompareAlt.makerkitHosting	bfc76753c6db877a
@@ -221,6 +228,9 @@ CompareAlt.supastarterLicence	78d998e9a72d68fc
 CompareAlt.supastarterPick	96c83071ccf51400
 CompareAlt.supastarterPrice	466e57c57e08cda4
 CompareAlt.supastarterStack	b043157e6f828b64
+CompareAlt.t3Hosting	0f189d04d27fae67
+CompareAlt.t3Pick	244d6b4bbe616e67
+CompareAlt.t3Stack	3400cb8b357d86ac
 CompareFaq.neutralAnswer	1aae448c1808e65b
 CompareFaq.neutralQuestion	1d61670a2a4744d1
 CompareFaq.paidAnswer	611a5e6ce0b2a5d1
@@ -257,6 +267,7 @@ CompareRow.offlineNote	09f8810e5f94ebe6
 CompareRow.openSource	d932aff0ea99567b
 CompareRow.ops	a1fe5f6e46786f01
 CompareRow.opsNote	ffeadf33729564d3
+CompareRow.opsNoteIxartz	ea3bf66347312c31
 CompareRow.passkeys	c87ccdb428e6e24c
 CompareRow.password	cbbb95be6cf545df
 CompareRow.perMember	137c8b19e4d984a5

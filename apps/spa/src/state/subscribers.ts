@@ -6,6 +6,9 @@ import { apiErrorText, languages } from "../i18n.ts"
 /** The `fetch` these calls use; tests pass a fake. */
 export type SubscribersFetch = (url: string, init?: RequestInit) => Promise<Response>
 
+/** The browser's `fetch`, for the public routes that have no session and so no user to name. */
+export const publicFetch: SubscribersFetch = (url, init) => fetch(url, init)
+
 /** A token step's answer: its state, and the address while it still asks for the click. */
 export interface TokenStep<S extends string> {
   state: S
@@ -41,7 +44,7 @@ const CONFIRM_STATES = ["confirm", "done", "expired", "invalid"] as const
 const UNSUBSCRIBE_STATES = ["confirm", "done", "not-recognised"] as const
 
 /** The calls behind the subscribe, confirm and unsubscribe pages. */
-export function createSubscribersApi(fetcher: SubscribersFetch = (url, init) => fetch(url, init)) {
+export function createSubscribersApi(fetcher: SubscribersFetch = publicFetch) {
   return {
     /**
      * A fresh form ticket for the subscribe form, or `null` when the API gives none. The API mails

@@ -917,6 +917,7 @@ export default {
   "CompareRow.offlineNote": "Guarda numa fila o que é feito offline",
   "CompareRow.ops": "Monitoramento e backups",
   "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, nenhum backup citado",
+  "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate: Sentry e Checkly, nenhum backup citado",
   "CompareAlt.shipfastPrice": "US$ 199 ou US$ 249, pagamento único; US$ 299 com o CodeFast",
   "CompareAlt.shipfastLicence": "Pago; você não pode redistribuir o boilerplate",
   "CompareAlt.shipfastStack": "Next.js; MongoDB ou Supabase",
@@ -947,6 +948,22 @@ export default {
   "CompareAlt.openSaasHosting": "Fly.io ou Railway com um comando, ou à mão em qualquer host",
   "CompareAlt.openSaasPick":
     "você gosta do framework Wasp e quer upload de arquivos, um site de documentação e vários provedores de pagamento para produtos de usuário individual.",
+  "CompareAlt.t3Stack":
+    "Next.js e TypeScript; tRPC, Tailwind CSS, Prisma ou Drizzle e NextAuth.js são opcionais",
+  "CompareAlt.t3Hosting": "Documentação para Vercel, Netlify e Docker",
+  "CompareAlt.t3Pick":
+    "você quer uma base pequena e com tipagem segura em Next.js e prefere escolher cobrança, grupos e o resto por conta própria.",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails, PostgreSQL, Redis, Tailwind CSS",
+  "CompareAlt.bulletTrainHosting":
+    "Render com um clique, cerca de US$ 30 por mês, ou Heroku, cerca de US$ 140 por mês",
+  "CompareAlt.bulletTrainPick":
+    "você trabalha com Ruby on Rails e quer grupos, funções, cobrança com Stripe, uma API REST e webhooks já gerados.",
+  "CompareAlt.ixartzPrice": "Gratuito; versões pagas Plus, Pro e Max",
+  "CompareAlt.ixartzStack": "Next.js, login com Clerk, Drizzle com PostgreSQL, SQLite ou MySQL",
+  "CompareAlt.ixartzHosting":
+    "Um build de produção que você inicia com npm; Neon sugerido para o banco de dados",
+  "CompareAlt.ixartzPick":
+    "você quer um starter gratuito de Next.js com grupos, funções, traduções e o login hospedado do Clerk, e vai adicionar os pagamentos por conta própria ou comprar uma versão paga.",
   "CompareAlt.diy": "Construir você mesmo",
   "CompareAlt.diyPrice": "Código grátis, semanas do seu tempo",
   "CompareAlt.diyLicence": "Sua",

@@ -54,7 +54,7 @@ function summaryColumns(sql: postgres.Sql) {
  * The condition every public read starts from. A post in a language the apps no longer ship is
  * left out, so the website, which reads only those, never fails on it.
  */
-function live(sql: postgres.Sql) {
+export function live(sql: postgres.Sql) {
   return sql`status = 'published' AND publish_at <= now() AND published_at IS NOT NULL
     AND language IN ${sql([...LANGUAGES])}`
 }

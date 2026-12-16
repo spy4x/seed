@@ -878,6 +878,7 @@ export default {
   "CompareRow.offlineNote": "オフライン中の書き込みをキューにためる",
   "CompareRow.ops": "監視とバックアップ",
   "CompareRow.opsNote": "Supastarter、Makerkit：Sentryあり、バックアップの記載なし",
+  "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate：SentryとCheckly、バックアップの記載なし",
   "CompareAlt.shipfastPrice": "買い切り$199または$249。CodeFast付きで$299",
   "CompareAlt.shipfastLicence": "有料。ボイラープレートの再配布は不可",
   "CompareAlt.shipfastStack": "Next.js、MongoDBまたはSupabase",
@@ -908,6 +909,20 @@ export default {
   "CompareAlt.openSaasHosting": "Fly.ioやRailwayにコマンド1つで、または任意のホストに手動で",
   "CompareAlt.openSaasPick":
     "Waspフレームワークが好きで、個人ユーザー向けプロダクトにファイルアップロード、ドキュメントサイト、複数の決済サービスが欲しい場合。",
+  "CompareAlt.t3Stack":
+    "Next.jsとTypeScript。tRPC、Tailwind CSS、PrismaまたはDrizzle、NextAuth.jsは任意",
+  "CompareAlt.t3Hosting": "Vercel、Netlify、Dockerのドキュメントあり",
+  "CompareAlt.t3Pick":
+    "小さく型安全なNext.jsのベースが欲しく、課金やグループなどその他は自分で選びたい場合。",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails、PostgreSQL、Redis、Tailwind CSS",
+  "CompareAlt.bulletTrainHosting": "ワンクリックのRender（月額約$30）またはHeroku（月額約$140）",
+  "CompareAlt.bulletTrainPick":
+    "Ruby on Railsで開発していて、グループ、ロール、Stripe課金、REST API、Webhookを生成して使いたい場合。",
+  "CompareAlt.ixartzPrice": "無料。有料のPlus、Pro、Maxもあり",
+  "CompareAlt.ixartzStack": "Next.js、Clerkによるログイン、Drizzle（PostgreSQL、SQLite、MySQL）",
+  "CompareAlt.ixartzHosting": "npmで起動する本番ビルド。データベースにはNeonを推奨",
+  "CompareAlt.ixartzPick":
+    "グループ、ロール、翻訳、Clerkのホスト型ログインを備えた無料のNext.jsスターターが欲しく、決済は自分で追加するか有料版を購入する場合。",
   "CompareAlt.diy": "自分で作る",
   "CompareAlt.diyPrice": "コードは無料、ただし数週間の時間",
   "CompareAlt.diyLicence": "自分のもの",
