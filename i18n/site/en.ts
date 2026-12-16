@@ -150,6 +150,8 @@ export default {
     "A profile picture, the list of signed-in devices, a download of your own data, and account deletion with a 7‑day undo",
   "HomeStatus.tokens": "Personal API tokens",
   "HomeStatus.realtime": "Realtime, the offline app and web push",
+  "HomeStatus.digest":
+    "A weekly e-mail digest of what changed in your groups, off until a person turns it on",
   "HomeStatus.telegram":
     "A Telegram bot: notifications in a chat, and your own commands in one file",
   "HomeStatus.admin": "The admin panel",
@@ -580,7 +582,8 @@ export default {
   "FeatureShortcuts.fact4": "In the admin area, G then a letter opens each module",
   "FeatureShortcuts.code": "Read the shortcuts code",
   "FeaturePush.nav": "Notifications",
-  "FeaturePush.title": "Notifications in the app, on the phone, the desktop and Telegram",
+  "FeaturePush.title":
+    "Notifications in the app, on the phone, the desktop and Telegram, plus a weekly digest",
   "FeaturePush.lead":
     "People are notified when they're invited, given a new role or handed a group: in the app, by web push on their phone or desktop, and in Telegram once they link it.",
   "FeaturePush.fact1": "Web push with your own keys, made by one task: deno task vapid-key:create",
@@ -588,6 +591,8 @@ export default {
   "FeaturePush.fact3": "Each device's push subscription listed on the profile",
   "FeaturePush.fact4":
     "A Telegram bot, off until you set its token: linked with a one-time code, and your product's own commands added in one file",
+  "FeaturePush.fact5":
+    "A weekly e-mail digest of what changed in your groups, off until a person turns it on: they pick the weekday, the hour and the time zone in their profile",
   "FeaturePush.code": "Read the web push service",
   "FeatureWorker.nav": "Background work",
   "FeatureWorker.title": "Work that survives a crash",
