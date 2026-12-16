@@ -910,6 +910,8 @@ export default {
   "CompareRow.offlineNote": "Копит изменения, сделанные офлайн",
   "CompareRow.ops": "Мониторинг и резервные копии",
   "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, о резервных копиях не сказано",
+  "CompareRow.opsNoteIxartz":
+    "ixartz SaaS Boilerplate: Sentry и Checkly, о резервных копиях не сказано",
   "CompareAlt.shipfastPrice": "$199 или $249 разово; $299 с CodeFast",
   "CompareAlt.shipfastLicence": "Платная; распространять шаблон нельзя",
   "CompareAlt.shipfastStack": "Next.js; MongoDB или Supabase",
@@ -940,6 +942,22 @@ export default {
   "CompareAlt.openSaasHosting": "Fly.io или Railway одной командой либо вручную на любой хостинг",
   "CompareAlt.openSaasPick":
     "вам нравится фреймворк Wasp и нужны загрузка файлов, сайт документации и несколько платёжных сервисов для продуктов, где один пользователь — один аккаунт.",
+  "CompareAlt.t3Stack":
+    "Next.js, tRPC, Tailwind CSS; Prisma или Drizzle и NextAuth.js — по желанию",
+  "CompareAlt.t3Hosting": "Есть документация для Vercel, Netlify и Docker",
+  "CompareAlt.t3Pick":
+    "вам нужна небольшая основа на Next.js с типобезопасностью, а оплату, группы и остальное вы предпочитаете выбрать сами.",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails, PostgreSQL, Redis, Tailwind CSS",
+  "CompareAlt.bulletTrainHosting":
+    "Render в один клик, около $30 в месяц, или Heroku, около $140 в месяц",
+  "CompareAlt.bulletTrainPick":
+    "вы работаете на Ruby on Rails и хотите получить готовые группы, роли, оплату через Stripe, REST API и вебхуки.",
+  "CompareAlt.ixartzPrice": "Бесплатно; есть платные версии Plus, Pro и Max",
+  "CompareAlt.ixartzStack": "Next.js, вход через Clerk, Drizzle с PostgreSQL, SQLite или MySQL",
+  "CompareAlt.ixartzHosting":
+    "Продакшен-сборка, которую вы запускаете через npm; для базы данных предлагается Neon",
+  "CompareAlt.ixartzPick":
+    "вам нужна бесплатная основа на Next.js с группами, ролями, переводами и размещённым входом от Clerk, а платежи вы добавите сами или купите платную версию.",
   "CompareAlt.diy": "Сделать самому",
   "CompareAlt.diyPrice": "Код бесплатно, недели вашего времени",
   "CompareAlt.diyLicence": "Ваша",

@@ -917,6 +917,8 @@ export default {
   "CompareRow.offlineNote": "Merkt sich offline gemachte Änderungen",
   "CompareRow.ops": "Monitoring und Backups",
   "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, keine Backups aufgeführt",
+  "CompareRow.opsNoteIxartz":
+    "ixartz SaaS Boilerplate: Sentry und Checkly, keine Backups aufgeführt",
   "CompareAlt.shipfastPrice": "199 $ oder 249 $ einmalig; 299 $ mit CodeFast",
   "CompareAlt.shipfastLicence": "Kostenpflichtig; die Boilerplate darf nicht weitergegeben werden",
   "CompareAlt.shipfastStack": "Next.js; MongoDB oder Supabase",
@@ -948,6 +950,23 @@ export default {
     "Fly.io oder Railway mit einem Befehl, oder von Hand bei jedem Hoster",
   "CompareAlt.openSaasPick":
     "Sie das Wasp-Framework mögen und Datei-Uploads, eine Doku-Website und mehrere Zahlungsanbieter für Produkte für Einzelnutzer wollen.",
+  "CompareAlt.t3Stack":
+    "Next.js, tRPC, Tailwind CSS; Prisma oder Drizzle und NextAuth.js sind optional",
+  "CompareAlt.t3Hosting": "Doku für Vercel, Netlify und Docker",
+  "CompareAlt.t3Pick":
+    "Sie eine kleine, typsichere Next.js-Basis wollen und Abrechnung, Gruppen und den Rest lieber selbst wählen.",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails, PostgreSQL, Redis, Tailwind CSS",
+  "CompareAlt.bulletTrainHosting":
+    "Render mit einem Klick, etwa 30 $ im Monat, oder Heroku, etwa 140 $ im Monat",
+  "CompareAlt.bulletTrainPick":
+    "Sie mit Ruby on Rails arbeiten und Gruppen, Rollen, Stripe-Abrechnung, eine REST-API und Webhooks fertig generiert bekommen wollen.",
+  "CompareAlt.ixartzPrice": "Kostenlos; dazu kostenpflichtige Versionen Plus, Pro und Max",
+  "CompareAlt.ixartzStack":
+    "Next.js, Anmeldung über Clerk, Drizzle mit PostgreSQL, SQLite oder MySQL",
+  "CompareAlt.ixartzHosting":
+    "Ein Produktions-Build, den Sie mit npm starten; Neon wird für die Datenbank vorgeschlagen",
+  "CompareAlt.ixartzPick":
+    "Sie ein kostenloses Next.js-Starterkit mit Gruppen, Rollen, Übersetzungen und der gehosteten Anmeldung von Clerk wollen und Zahlungen selbst ergänzen oder eine kostenpflichtige Version kaufen.",
   "CompareAlt.diy": "Selbst bauen",
   "CompareAlt.diyPrice": "Kostenloser Code, Wochen Ihrer Zeit",
   "CompareAlt.diyLicence": "Ihre",

@@ -816,6 +816,7 @@ export default {
   "CompareRow.offlineNote": "离线写入会排队等待",
   "CompareRow.ops": "监控和备份",
   "CompareRow.opsNote": "Supastarter、Makerkit：Sentry，未列出备份",
+  "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate：Sentry 和 Checkly，未列出备份",
   "CompareAlt.shipfastPrice": "一次性 $199 或 $249；含 CodeFast 为 $299",
   "CompareAlt.shipfastLicence": "付费；不得再分发该模板",
   "CompareAlt.shipfastStack": "Next.js；MongoDB 或 Supabase",
@@ -843,6 +844,19 @@ export default {
   "CompareAlt.openSaasHosting": "一条命令部署到 Fly.io 或 Railway，或手动部署到任意主机",
   "CompareAlt.openSaasPick":
     "你喜欢 Wasp 框架，想为面向个人用户的产品获得文件上传、文档站点和多种支付服务商支持。",
+  "CompareAlt.t3Stack": "Next.js、tRPC、Tailwind CSS；Prisma 或 Drizzle 和 NextAuth.js 为可选",
+  "CompareAlt.t3Hosting": "提供 Vercel、Netlify 和 Docker 的文档",
+  "CompareAlt.t3Pick":
+    "你想要一个小巧、类型安全的 Next.js 基础项目，并且更愿意自己选择计费、群组等其余部分。",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails、PostgreSQL、Redis、Tailwind CSS",
+  "CompareAlt.bulletTrainHosting": "一键部署到 Render（约每月 $30）或 Heroku（约每月 $140）",
+  "CompareAlt.bulletTrainPick":
+    "你使用 Ruby on Rails，并希望直接生成群组、角色、Stripe 计费、REST API 和 Webhook。",
+  "CompareAlt.ixartzPrice": "免费；另有付费的 Plus、Pro 和 Max 版本",
+  "CompareAlt.ixartzStack": "Next.js、Clerk 登录、Drizzle 搭配 PostgreSQL、SQLite 或 MySQL",
+  "CompareAlt.ixartzHosting": "用 npm 启动的生产构建；数据库推荐 Neon",
+  "CompareAlt.ixartzPick":
+    "你想要一个免费的 Next.js 起步项目，带群组、角色、多语言和 Clerk 托管的登录，支付自己添加或购买付费版。",
   "CompareAlt.diy": "自己从零搭建",
   "CompareAlt.diyPrice": "代码免费，但要花上你几周时间",
   "CompareAlt.diyLicence": "归你所有",

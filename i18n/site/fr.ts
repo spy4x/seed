@@ -945,6 +945,8 @@ export default {
   "CompareRow.offlineNote": "Met en file d’attente les écritures faites hors ligne",
   "CompareRow.ops": "Supervision et sauvegardes",
   "CompareRow.opsNote": "Supastarter, Makerkit : Sentry, aucune sauvegarde mentionnée",
+  "CompareRow.opsNoteIxartz":
+    "ixartz SaaS Boilerplate : Sentry et Checkly, aucune sauvegarde mentionnée",
   "CompareAlt.shipfastPrice": "199 $ ou 249 $ en paiement unique ; 299 $ avec CodeFast",
   "CompareAlt.shipfastLicence": "Payant ; vous ne pouvez pas redistribuer le boilerplate",
   "CompareAlt.shipfastStack": "Next.js ; MongoDB ou Supabase",
@@ -976,6 +978,23 @@ export default {
     "Fly.io ou Railway en une commande, ou à la main chez n’importe quel hébergeur",
   "CompareAlt.openSaasPick":
     "vous aimez le framework Wasp et voulez l’import de fichiers, un site de documentation et plusieurs prestataires de paiement pour des produits à utilisateur unique.",
+  "CompareAlt.t3Stack":
+    "Next.js, tRPC, Tailwind CSS ; Prisma ou Drizzle et NextAuth.js sont facultatifs",
+  "CompareAlt.t3Hosting": "Documentation pour Vercel, Netlify et Docker",
+  "CompareAlt.t3Pick":
+    "vous voulez une petite base Next.js à typage sûr et préférez choisir vous-même la facturation, les groupes et le reste.",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails, PostgreSQL, Redis, Tailwind CSS",
+  "CompareAlt.bulletTrainHosting":
+    "Render en un clic, environ 30 $ par mois, ou Heroku, environ 140 $ par mois",
+  "CompareAlt.bulletTrainPick":
+    "vous travaillez avec Ruby on Rails et voulez des groupes, des rôles, la facturation Stripe, une API REST et des webhooks déjà générés.",
+  "CompareAlt.ixartzPrice": "Gratuit ; versions payantes Plus, Pro et Max",
+  "CompareAlt.ixartzStack":
+    "Next.js, connexion via Clerk, Drizzle avec PostgreSQL, SQLite ou MySQL",
+  "CompareAlt.ixartzHosting":
+    "Un build de production que vous lancez avec npm ; Neon suggéré pour la base de données",
+  "CompareAlt.ixartzPick":
+    "vous voulez un starter Next.js gratuit avec groupes, rôles, traductions et la connexion hébergée de Clerk, et ajouterez les paiements vous-même ou achèterez une version payante.",
   "CompareAlt.diy": "Tout construire vous-même",
   "CompareAlt.diyPrice": "Code gratuit, des semaines de votre temps",
   "CompareAlt.diyLicence": "La vôtre",
