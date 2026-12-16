@@ -72,7 +72,9 @@ describe("DigestUnsubscribeScreen in the browser", () => {
     await mount(<DigestUnsubscribeScreen {...defaults} />)
 
     expect(find("h1, h2").textContent).not.toBe("")
-    expect(find("[data-e2e=digest-unsubscribe]").textContent).toContain("weekly digest")
+    expect(find("[data-e2e=digest-unsubscribe]").textContent).toContain(
+      "Stop getting the weekly digest email?",
+    )
     expect(root!.querySelectorAll("button[type=submit]")).toHaveLength(1)
   })
 
@@ -121,7 +123,10 @@ describe("DigestUnsubscribeScreen in the browser", () => {
 
     await rerender(<DigestUnsubscribeScreen {...defaults} state="unavailable" />)
 
-    expect(find("[data-e2e=digest-unsubscribe-unavailable]").textContent).not.toBe("")
+    // A 503 (links switched off) lands here too, so the text never blames the connection.
+    expect(find("[data-e2e=digest-unsubscribe-unavailable]").textContent).toBe(
+      "We couldn't stop the digest right now. Try again later.",
+    )
     expect(focused()).toBe("digest-unsubscribe-unavailable")
     expect(root!.querySelectorAll("button[type=submit]")).toHaveLength(1)
   })

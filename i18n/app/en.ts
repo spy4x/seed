@@ -1438,17 +1438,16 @@ export default {
   "ProfileExport.tooSoonTomorrow":
     "You can request one file a day. Try again after {time} tomorrow.",
   "DigestUnsubscribe.title": "Stop the weekly digest",
-  "DigestUnsubscribe.question": "This stops the weekly digest e-mail.",
+  "DigestUnsubscribe.question": "Stop getting the weekly digest email?",
   "DigestUnsubscribe.submit": "Stop the digest",
   "DigestUnsubscribe.unsubscribing": "Stopping…",
-  "DigestUnsubscribe.unavailable":
-    "We couldn't stop the digest. Check your connection and try again.",
+  "DigestUnsubscribe.unavailable": "We couldn't stop the digest right now. Try again later.",
   "DigestUnsubscribe.doneTitle": "The digest is off",
-  "DigestUnsubscribe.doneText": "You won't get the weekly digest e-mail any more.",
+  "DigestUnsubscribe.doneText": "You won't get the weekly digest email any more.",
   "DigestUnsubscribe.settings": "Notification settings",
   "DigestUnsubscribe.invalidTitle": "This link doesn't work",
   "DigestUnsubscribe.invalidText":
-    "The link is incomplete or no longer works. Open the link in the latest digest e-mail.",
+    "The link is incomplete or no longer works. Open the link in the latest digest email.",
   "ProfileNotifications.emptyTitle": "No devices yet",
   "ProfileNotifications.emptyText": "Add this browser to get notifications on it.",
   "ProfileNotifications.unknownDevice": "Unknown device",

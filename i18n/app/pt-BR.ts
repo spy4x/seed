@@ -1560,11 +1560,11 @@ export default {
   "ProfileExport.tooSoonTomorrow":
     "Você pode pedir um arquivo por dia. Tente de novo amanhã, depois das {time}.",
   "DigestUnsubscribe.title": "Parar o resumo semanal",
-  "DigestUnsubscribe.question": "Você deixará de receber o resumo semanal por e-mail.",
+  "DigestUnsubscribe.question": "Parar de receber o resumo semanal por e-mail?",
   "DigestUnsubscribe.submit": "Parar o resumo",
   "DigestUnsubscribe.unsubscribing": "Parando…",
   "DigestUnsubscribe.unavailable":
-    "Não foi possível parar o resumo. Verifique sua conexão e tente de novo.",
+    "Não foi possível parar o resumo agora. Tente de novo mais tarde.",
   "DigestUnsubscribe.doneTitle": "O resumo foi desativado",
   "DigestUnsubscribe.doneText": "Você não vai mais receber o resumo semanal por e-mail.",
   "DigestUnsubscribe.settings": "Configurações de notificações",

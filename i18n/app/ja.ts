@@ -1381,11 +1381,11 @@ export default {
   "ProfileExport.tooSoonTomorrow":
     "ファイルのリクエストは1日1回までです。明日の{time}以降にもう一度お試しください。",
   "DigestUnsubscribe.title": "週次ダイジェストを停止",
-  "DigestUnsubscribe.question": "週次ダイジェストのメールが届かなくなります。",
+  "DigestUnsubscribe.question": "週次ダイジェストのメールを停止しますか？",
   "DigestUnsubscribe.submit": "ダイジェストを停止",
   "DigestUnsubscribe.unsubscribing": "停止しています…",
   "DigestUnsubscribe.unavailable":
-    "ダイジェストを停止できませんでした。接続を確認して、もう一度お試しください。",
+    "現在ダイジェストを停止できません。しばらくしてからもう一度お試しください。",
   "DigestUnsubscribe.doneTitle": "ダイジェストを停止しました",
   "DigestUnsubscribe.doneText": "週次ダイジェストのメールは届かなくなります。",
   "DigestUnsubscribe.settings": "通知設定",
