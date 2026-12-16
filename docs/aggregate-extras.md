@@ -155,6 +155,16 @@ Nothing else is needed. `createNotification` sends `user_notification` in the sa
 and the API turns it into a hint on the person's sockets. The inbox and Telegram say the same
 sentence, in the person's language.
 
+To also reach the person's phone or desktop, pass `{ push: true }`:
+`createNotification(tx, input, { push: true })`. It queues the `push.notification` job
+(`libs/server/jobs/push-notification.ts`) in the same transaction, so a rollback sends nothing. The
+worker then pushes the same sentence, in the person's saved language, to every device that has
+notifications on, opening the notification's link. A sentence longer than a push title's 120
+characters is cut there with `…` and carried whole in the body. Nothing is sent when the person
+has no device, has been deleted or blocked, or the notification is gone by then. A device the push
+service refuses is logged and not retried, since a retry would push again to the devices that
+already got it. Without `push`, nothing is pushed: the kinds Seed itself writes leave it out.
+
 ## Give a new account starter data
 
 A new account should not open onto an empty app. Sign-up queues one worker job per account with

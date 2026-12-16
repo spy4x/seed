@@ -278,7 +278,7 @@ holds an older Postgres major's data refuses to start until `deno task db:upgrad
 To run the API for real outside compose you also need Valkey (`valkey-server --requirepass
 <KV_PASSWORD>`; the API refuses to start without `KV_PASSWORD` and sends it with `AUTH`),
 migrations applied (`deno task db:migrate`), and `infra/configs/vapid.json` present
-(`deno task vapid-key:create`) copied to `./vapid.json`, since the API reads it
+(`deno task vapid-key:create`) copied to `./vapid.json`, since the API and the worker read it
 from the working directory while compose bind-mounts it, or named by `VAPID_KEYS_PATH`. Compose fails the start when the file is
 missing; `deno task deploy` generates it on the server.
 
