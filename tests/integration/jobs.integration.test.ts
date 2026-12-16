@@ -15,7 +15,10 @@ import {
   OUTBOX_CLEANUP_JOB,
 } from "@server/jobs/jobs.ts"
 import { createOutboxProcessor, OUTBOX_LANES, startRepeatingJobs } from "@server/jobs/wiring.ts"
-import { BULK_JOB_KINDS, defineJob, JOBS, SLOW_JOB_KINDS } from "@server/jobs/registry.ts"
+import { defineJob, JOBS, SLOW_JOB_KINDS } from "@server/jobs/registry.ts"
+import { BLOG_SHARE_RESULTS_JOB, BLOG_VIDEO_SEND_JOB } from "@domain/blog"
+import { DATA_EXPORT_BUILD_JOB } from "@server/auth/data-export.ts"
+import { IMPORT_COMMIT_JOB, IMPORT_READ_JOB } from "@server/imports/postgres-import-repository.ts"
 import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "@server/files/images.ts"
 import { SIGN_IN_CODE_MAIL_JOB } from "@server/jobs/sign-in-code-mail.ts"
 import { SUBSCRIBER_SEND_ISSUE_JOB } from "@server/jobs/subscriber-mail.ts"
@@ -840,6 +843,17 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
   })
 })
 
+/** The kinds the bulk lane must claim, listed here so a kind dropped from the registry fails. */
+const BULK_KINDS = [
+  SUBSCRIBER_SEND_ISSUE_JOB,
+  DATA_EXPORT_BUILD_JOB,
+  IMPORT_READ_JOB,
+  IMPORT_COMMIT_JOB,
+  BLOG_SHARE_RESULTS_JOB,
+  BLOG_VIDEO_SEND_JOB,
+  OUTBOX_CLEANUP_JOB,
+]
+
 /**
  * Every kind of {@link JOBS} with a handler that records the kind it ran. An image or bulk kind
  * waits for `slow` before it returns, as an image does for `vips`.
@@ -851,7 +865,7 @@ function recordingJobs(seen: string[], slow: Promise<void> = Promise.resolve()) 
       label: job.label,
       handler: () => async (event) => {
         seen.push(event.eventKind)
-        if (SLOW_JOB_KINDS.includes(event.eventKind) || BULK_JOB_KINDS.includes(event.eventKind)) {
+        if (SLOW_JOB_KINDS.includes(event.eventKind) || BULK_KINDS.includes(event.eventKind)) {
           await slow
         }
       },
@@ -890,7 +904,7 @@ Deno.test("the worker's lanes", async (t) => {
         }
 
         const images = [IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB]
-        const bulk = [...BULK_JOB_KINDS].sort()
+        const bulk = [...BULK_KINDS].sort()
         expect(seen.map((kinds) => [...kinds].sort())).toEqual([
           images,
           bulk,
