@@ -236,6 +236,10 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
    * opens the code step; with a username or nothing, it opens the code page with the field to fill.
    */
   const [linkBusy, setLinkBusy] = useState(false)
+  // The screen's one widget: "Email me a code" spends its token, so a refusal belongs to it.
+  const botCheckAction = screen === `sign-up`
+    ? BOT_CHECK_ACTIONS.signUp
+    : BOT_CHECK_ACTIONS.signInCode
   const emailLink = async (login: string, honeypot: string) => {
     if (!login.includes("@")) {
       navigate(withNext(SCREEN_PATHS.signInCode, next))
@@ -246,7 +250,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     const answer = await requestSignInCode(login, next, honeypot)
     setLinkBusy(false)
     if (!answer.ok) {
-      if (!refuseBotCheck(BOT_CHECK_ACTIONS.signInCode, answer.refusal)) {
+      if (!refuseBotCheck(botCheckAction, answer.refusal)) {
         setError(codeFailureMessage(answer))
       }
       return
@@ -281,10 +285,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       passkeyAutofill={autofill}
       onEmailLink={(login, honeypot) => void emailLink(login, honeypot)}
       linkBusy={linkBusy}
-      botCheck={screen === `one-time-code` ? null : botCheckProps(
-        screen === `sign-up` ? BOT_CHECK_ACTIONS.signUp : BOT_CHECK_ACTIONS.signInCode,
-        t,
-      )}
+      botCheck={screen === `one-time-code` ? null : botCheckProps(botCheckAction, t)}
       defaultLogin={handed ?? undefined}
       onSignIn={({ login, password }: AuthCredentials) => attempt(() => signIn(login, password))}
       onSignUp={({ login, password }: AuthCredentials, honeypot) =>
