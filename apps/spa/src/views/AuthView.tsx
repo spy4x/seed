@@ -21,7 +21,13 @@ import {
 } from "@ui/progressive.tsx"
 import { keepInvitationNext } from "../state/invitation-next.ts"
 import { SIGN_UP_OFFLINE } from "@ui/sign-up-code-screen.tsx"
-import { OAUTH_NOTICE_PARAM, oauthNotice, type OAuthProviderId } from "@domain/identity"
+import {
+  BOT_CHECK_ACTIONS,
+  OAUTH_NOTICE_PARAM,
+  oauthNotice,
+  type OAuthProviderId,
+} from "@domain/identity"
+import { botCheckProps, refuseBotCheck } from "../state/bot-check.ts"
 import {
   checkTotp,
   type PasskeySignInAnswer,
@@ -213,6 +219,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       navigate(withNext(SCREEN_PATHS.signUpCode, next))
       return
     }
+    if (!answer.expired && refuseBotCheck(BOT_CHECK_ACTIONS.signUp, answer.refusal)) return
     setError(
       !answer.expired && answer.offline
         ? { key: SIGN_UP_OFFLINE }
@@ -229,6 +236,10 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
    * opens the code step; with a username or nothing, it opens the code page with the field to fill.
    */
   const [linkBusy, setLinkBusy] = useState(false)
+  // The screen's one widget: "Email me a code" spends its token, so a refusal belongs to it.
+  const botCheckAction = screen === `sign-up`
+    ? BOT_CHECK_ACTIONS.signUp
+    : BOT_CHECK_ACTIONS.signInCode
   const emailLink = async (login: string, honeypot: string) => {
     if (!login.includes("@")) {
       navigate(withNext(SCREEN_PATHS.signInCode, next))
@@ -239,7 +250,9 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     const answer = await requestSignInCode(login, next, honeypot)
     setLinkBusy(false)
     if (!answer.ok) {
-      setError(codeFailureMessage(answer))
+      if (!refuseBotCheck(botCheckAction, answer.refusal)) {
+        setError(codeFailureMessage(answer))
+      }
       return
     }
     rememberSentCode({ email: login, sentAt: Date.now() })
@@ -272,6 +285,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       passkeyAutofill={autofill}
       onEmailLink={(login, honeypot) => void emailLink(login, honeypot)}
       linkBusy={linkBusy}
+      botCheck={screen === `one-time-code` ? null : botCheckProps(botCheckAction, t)}
       defaultLogin={handed ?? undefined}
       onSignIn={({ login, password }: AuthCredentials) => attempt(() => signIn(login, password))}
       onSignUp={({ login, password }: AuthCredentials, honeypot) =>

@@ -29,9 +29,16 @@ const SECURITY_HEADERS = fromFileUrl(new URL("./security-headers.conf", import.m
 const ERROR_TRACKER_VARIABLE = "$csp_error_tracker"
 
 /**
+ * The nginx variable that holds Cloudflare's origin while the bot check is on, or nothing
+ * (`csp-connect.sh`, docs/bot-check.md): the page loads Turnstile's script and frames its widget.
+ */
+const BOT_CHECK_VARIABLE = "$csp_bot_check"
+
+/**
  * What the SPA loads from another origin, added to the defaults of the library's policy:
  *
  * - the error tracker the reporter posts to, when the deployment has one;
+ * - Cloudflare's Turnstile script, and its widget's frame, when the bot check is on;
  * - the Google and GitHub image hosts, for the provider's picture of the person on "Create a new
  *   account?". The API drops a picture from any other host before it reaches the page.
  *
@@ -41,6 +48,8 @@ const ERROR_TRACKER_VARIABLE = "$csp_error_tracker"
  */
 const EXTRA_SOURCES = {
   connectSrc: [ERROR_TRACKER_VARIABLE],
+  scriptSrc: [BOT_CHECK_VARIABLE],
+  frameSrc: [BOT_CHECK_VARIABLE],
   imgSrc: [...PROVIDER_AVATAR_ORIGINS],
 }
 
@@ -139,7 +148,9 @@ export default defineConfig({
           SECURITY_HEADERS,
           "# Written by the SPA's build (apps/spa/vite.config.ts) from the built index.html.\n" +
             "# Do not edit: change EXTRA_SOURCES in apps/spa/vite.config.ts and build again.\n" +
-            nginxAddHeaders(headers, { allowedVariables: [ERROR_TRACKER_VARIABLE] }),
+            nginxAddHeaders(headers, {
+              allowedVariables: [ERROR_TRACKER_VARIABLE, BOT_CHECK_VARIABLE],
+            }),
         )
       },
     },

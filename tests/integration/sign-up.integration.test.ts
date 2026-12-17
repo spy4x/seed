@@ -10,6 +10,7 @@ import type { EmailSender } from "@spy4x/email/sender"
 import type { EmailMessage } from "@spy4x/email/message"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { AuthAuditEventType } from "@domain/identity"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { SignUpOutcome } from "../../apps/api/services/sign-up.ts"
@@ -209,6 +210,7 @@ function authApp(signIn: SignIn): Hono<APIContext> {
     createAuthRoute({
       signIn,
       emit: () => {},
+      botCheck: BOT_CHECK_OFF,
       mutationGuards: testMutationGuards,
       rateLimits: createAuthRateLimits(generousLimits),
       totpFailures: fakeTotpFailures([]),

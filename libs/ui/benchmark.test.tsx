@@ -172,7 +172,7 @@ describe("BenchmarkScreen", () => {
   it("makes Copy results the one primary button of a finished run", async () => {
     await mount(screen({ state: "done", steps: done, json }))
     const primary = [...document.querySelectorAll("button")]
-      .filter((button) => button.classList.contains("bg-accent-900"))
+      .filter((button) => button.classList.contains("bg-primary-fill"))
       .map((button) => button.getAttribute("data-e2e"))
     expect(primary).toEqual(["benchmark-copy"])
   })

@@ -1,6 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
+import { BOT_CHECK_FIELD } from "@domain/identity"
 import { API_BODIES } from "./forms.ts"
 
 function form(fields: Record<string, string>): FormData {
@@ -24,6 +25,13 @@ describe("API_BODIES", () => {
     expect(API_BODIES.subscribe(form({ ...fields, [HONEYPOT_FIELD_NAME]: "Ada" })))
       .toEqual({ ...fields, [HONEYPOT_FIELD_NAME]: "Ada" })
     // Left out, not sent empty: the API refuses a post that skipped the field.
+    expect(API_BODIES.subscribe(form(fields))).toEqual(fields)
+  })
+
+  it("forwards the bot check's token as posted, and leaves it out when the form had no widget", () => {
+    const fields = { email: "ada@example.com", list: "news" }
+    expect(API_BODIES.subscribe(form({ ...fields, [BOT_CHECK_FIELD]: "token-1" })))
+      .toEqual({ ...fields, [BOT_CHECK_FIELD]: "token-1" })
     expect(API_BODIES.subscribe(form(fields))).toEqual(fields)
   })
 

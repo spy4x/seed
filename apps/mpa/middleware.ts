@@ -10,6 +10,7 @@ import { FORM_ACTIONS } from "@ui/progressive.tsx"
 import { HTTPException } from "hono/http-exception"
 import { createSameOriginCheck } from "@spy4x/server/http/same-origin"
 import { securityHeaderList, withSecurityHeaders } from "@spy4x/server/http/security-headers"
+import { TURNSTILE_ORIGIN } from "@spy4x/server/http/turnstile"
 
 /**
  * The header set `securityHeaders` of `@spy4x/server` sends; the helper itself is Hono middleware
@@ -21,14 +22,16 @@ import { securityHeaderList, withSecurityHeaders } from "@spy4x/server/http/secu
  * Two things widen it. The pricing page's form posts to the MPA, which redirects to the SPA's
  * sign-up, and a browser applies `form-action` to that redirect too: on a domain of its own the
  * MPA therefore allows the SPA's origin there, and the demo's origin when `DEMO_ORIGIN` sets one. With analytics on, the Umami origin is allowed in
- * `script-src` (its tracker) and `connect-src` (the events it sends), and nowhere else.
+ * `script-src` (its tracker) and `connect-src` (the events it sends), and nowhere else. With the
+ * bot check on (docs/bot-check.md), Cloudflare's origin is allowed in `script-src` (Turnstile's
+ * script) and `frame-src` (its widget); framing the site itself stays forbidden.
  *
  * With `postImages`, `img-src` also allows any `https:` image: a blog post's cover and the images
  * in its body are `https:` addresses wherever the operator keeps them. Only operators write posts,
  * and an image runs no code. Only the blog's post pages get it ({@link isPostPage}); every other
  * page keeps `img-src 'self' data:`.
  */
-function securityHeaderSet(
+async function securityHeaderSet(
   config: MpaConfig,
   { postImages }: { postImages: boolean },
 ): Promise<[string, string][]> {
@@ -40,11 +43,15 @@ function securityHeaderSet(
   ]
   // Vite's dev server injects the styles it hot-reloads and talks to the page over a WebSocket.
   const dev: boolean = import.meta.env?.DEV ?? false
-  return securityHeaderList({
+  const botCheck = config.botCheckSiteKey ? [TURNSTILE_ORIGIN] : []
+  const scriptSrc = [...(umami ? [umami] : []), ...botCheck]
+  return await securityHeaderList({
     extraSources: {
       ...(formAction.length ? { formAction } : {}),
       ...(postImages ? { imgSrc: [`https:`] } : {}),
-      ...(umami ? { scriptSrc: [umami], connectSrc: [umami] } : {}),
+      ...(scriptSrc.length ? { scriptSrc } : {}),
+      ...(botCheck.length ? { frameSrc: botCheck } : {}),
+      ...(umami ? { connectSrc: [umami] } : {}),
       ...(dev
         ? { styleSrc: [`'unsafe-inline'`], connectSrc: [...(umami ? [umami] : []), `ws:`] }
         : {}),
@@ -148,6 +155,7 @@ export function pageMiddleware(
     }
     ctx.state.notes = config.notes !== false
     ctx.state.analytics = config.analytics
+    ctx.state.botCheckSiteKey = config.botCheckSiteKey
     let response: Response
     try {
       response = await ctx.next()

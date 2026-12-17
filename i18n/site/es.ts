@@ -71,6 +71,11 @@ export default {
   "SubscribeForm.email": "Correo electrónico",
   "SubscribeForm.sending": "Enviando…",
   "SubscribeForm.submit": "Suscribirme",
+  "SubscribeForm.botCheckHandoff":
+    "Un paso más: cuando la verificación de abajo se complete, vuelve a pulsar «Suscribirme».",
+  "SubscribeForm.botCheckRefused": "Confirma que eres una persona y vuelve a intentarlo.",
+  "SubscribeForm.botCheckNoScript":
+    "La verificación anti-bots necesita JavaScript. Actívalo en tu navegador para suscribirte.",
   "SubscriptionConfirm.askAgain": "Pedir un enlace nuevo",
   "SubscriptionConfirm.doneTitle": "Suscripción confirmada",
   "SubscriptionConfirm.doneText":

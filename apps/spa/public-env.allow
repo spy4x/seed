@@ -21,3 +21,6 @@ SPA_SIGN_UP signUp
 # The public website's host (MPA_DOMAIN), such as `www.example.com`: the legal pages the line under
 # "Try it now" links to. Unset: the line names them without links.
 SPA_SITE site
+# The bot check (docs/bot-check.md): compose sets it from TURNSTILE_SITE_KEY, Cloudflare's public
+# site key. Unset or blank: the forms show no widget. The secret key stays with the API.
+SPA_TURNSTILE_SITE_KEY turnstileSiteKey

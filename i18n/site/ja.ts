@@ -73,6 +73,11 @@ export default {
   "SubscribeForm.email": "メールアドレス",
   "SubscribeForm.sending": "送信中…",
   "SubscribeForm.submit": "購読する",
+  "SubscribeForm.botCheckHandoff":
+    "あと一歩です。下の確認が完了したら、もう一度「購読する」を押してください。",
+  "SubscribeForm.botCheckRefused": "人間であることを確認してから、もう一度お試しください。",
+  "SubscribeForm.botCheckNoScript":
+    "ボット対策の確認にはJavaScriptが必要です。購読するには、ブラウザでJavaScriptを有効にしてください。",
   "SubscriptionConfirm.askAgain": "新しいリンクをリクエスト",
   "SubscriptionConfirm.doneTitle": "購読が完了しました",
   "SubscriptionConfirm.doneText":

@@ -11,6 +11,7 @@ export default {
   "Code.unauthorized": "Sign in to continue.",
   "Field.after": "Use a date after {rule}.",
   "Field.before": "Use a date before {rule}.",
+  "Field.botCheck": "Confirm you are a person, then try again.",
   "Field.categorySlugTaken": "Another category uses this address. Pick a different one.",
   "Field.channelAddress": "Add an address.",
   "Field.channelHttps": "Start the link with https://.",
@@ -108,6 +109,7 @@ export default {
   "Reason.ATTACHMENT_NOT_FOUND": "This file no longer exists.",
   "Reason.AUTH_REQUIRED": "Your session has ended. Sign in again.",
   "Reason.BILLING_DISABLED": "Billing is turned off.",
+  "Reason.BOT_CHECK_UNAVAILABLE": "We can't check this request right now. Try again in a minute.",
   "Reason.CATEGORY_NOT_EMPTY": "This category still has items. Move or delete them first.",
   "Reason.CATEGORY_NOT_FOUND": "This category no longer exists. Pick another one.",
   "Reason.CATEGORY_REQUIRED":

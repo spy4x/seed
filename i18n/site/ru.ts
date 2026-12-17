@@ -70,6 +70,11 @@ export default {
   "SubscribeForm.email": "Почта",
   "SubscribeForm.sending": "Отправляем…",
   "SubscribeForm.submit": "Подписаться",
+  "SubscribeForm.botCheckHandoff":
+    "Ещё один шаг: когда проверка ниже будет пройдена, снова нажмите «Подписаться».",
+  "SubscribeForm.botCheckRefused": "Подтвердите, что вы человек, и попробуйте ещё раз.",
+  "SubscribeForm.botCheckNoScript":
+    "Для проверки на робота нужен JavaScript. Включите его в браузере, чтобы подписаться.",
   "SubscriptionConfirm.askAgain": "Получить новую ссылку",
   "SubscriptionConfirm.doneTitle": "Вы подписались",
   "SubscriptionConfirm.doneText":

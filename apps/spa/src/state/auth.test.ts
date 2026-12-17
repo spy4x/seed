@@ -1,10 +1,11 @@
 import { expect } from "@std/expect"
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
-import { type User, UserMFAStatus } from "@domain/identity"
+import { BOT_CHECK_FIELD, type User, UserMFAStatus } from "@domain/identity"
 import {
   bootstrapSession,
   confirmProviderSignUp,
   deleteAccount,
+  requestPasswordReset,
   requestSignInCode,
   resendResetCode,
   resetPassword,
@@ -19,6 +20,7 @@ import {
   verifySignInCode,
   verifySignUp,
 } from "./auth.ts"
+import { startPassedBotCheck } from "./bot-check-testing.ts"
 import { sessionState, signOutChosen } from "./session.ts"
 
 const realFetch = globalThis.fetch
@@ -580,6 +582,28 @@ describe("a sign-up from an invitation link", () => {
     await confirmProviderSignUp("AbC_9")
 
     expect(sent).toEqual([{ path: "/api/auth/sign-up/confirm", body: { invitation: "AbC_9" } }])
+  })
+
+  it("sends the bot check's token with each request that mails a code, once", async () => {
+    const stop = startPassedBotCheck("token-1")
+    try {
+      const sent = recording()
+      await signUp("ann@example.com", "long-enough", "")
+      await signUp("ann@example.com", "long-enough", "")
+      startPassedBotCheck("token-2")
+      await requestSignInCode("ann@example.com", null, "")
+      startPassedBotCheck("token-3")
+      await requestPasswordReset("ann@example.com", "")
+
+      expect(sent.map(({ path, body }) => [path, body?.[BOT_CHECK_FIELD]])).toEqual([
+        ["/api/auth/password/sign-up", "token-1"],
+        ["/api/auth/password/sign-up", ""],
+        ["/api/auth/code", "token-2"],
+        ["/api/auth/password/forgot", "token-3"],
+      ])
+    } finally {
+      stop()
+    }
   })
 
   it("sends no invitation field without one", async () => {

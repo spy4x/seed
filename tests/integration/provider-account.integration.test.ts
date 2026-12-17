@@ -16,6 +16,7 @@ import type { EmailSender } from "@spy4x/email/sender"
 import type { EmailMessage } from "@spy4x/email/message"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
@@ -170,6 +171,7 @@ function buildApp(sql: postgres.Sql, people: Record<string, ProviderPerson>) {
     createAuthRoute({
       signIn,
       emit: () => {},
+      botCheck: BOT_CHECK_OFF,
       mutationGuards,
       rateLimits: createAuthRateLimits({
         windowMs: 60_000,

@@ -490,7 +490,8 @@ baked into the build; the container writes them to `/config.json` when it starts
   module off"; the notes example's `SPA_NOTES` as `notes`; `docs/start-a-product.md`;
   `SPA_FILES` as `files`, set from `FILES`; `docs/files.md`; and `SPA_DEMO` as `demo`, set from
   `DEMO_MODE`; `docs/demo.md`; and `SPA_SIGN_UP` as `signUp`, set from `SIGN_UP`;
-  `docs/deploy.md`, "Who may sign up"). Anything else in the container's
+  `docs/deploy.md`, "Who may sign up"; and `SPA_TURNSTILE_SITE_KEY` as `turnstileSiteKey`, set
+  from `TURNSTILE_SITE_KEY`; `docs/bot-check.md`). Anything else in the container's
   environment is ignored. The file goes to every visitor's browser, so list a public
   value only; `tests/spa-runtime-config.test.ts` fails if a name looks like a secret.
 - **Start-up:** nginx's entrypoint runs `apps/spa/runtime-config.sh`, which writes
@@ -502,7 +503,8 @@ baked into the build; the container writes them to `/config.json` when it starts
 - **Offline:** the service worker stores `/config.json` with the app shell and answers from that
   copy when the network fails (`docs/offline-app-shell.md`).
 - **The content security policy:** the same start-up runs `apps/spa/csp-connect.sh`, which lets the
-  page post to the origin of `SPA_ERROR_REPORT_DSN` and to no other site
+  page post to the origin of `SPA_ERROR_REPORT_DSN` and to no other site, and lets it load
+  Cloudflare's bot check while `SPA_TURNSTILE_SITE_KEY` is set
   ([security-headers.md](security-headers.md)).
 - **Adding a setting:** add a line to the allow list, a key to the schema, and pass the variable to
   the `spa` service in `infra/compose/compose.shared.yml`. Changing a value needs a container

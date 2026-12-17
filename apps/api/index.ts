@@ -131,6 +131,7 @@ import {
   subscribersOffWarning,
 } from "@server/subscribers/subscribers.ts"
 import { createPostgresSubscriberStore } from "@spy4x/server/subscribers/postgres"
+import { createTurnstileCheck, readTurnstileSetup } from "@spy4x/server/http/turnstile"
 import { createErrorReporter } from "@spy4x/platform"
 import { processEnv } from "@spy4x/platform/server/process"
 import { readTelegramSetup, telegramOffNote } from "@server/telegram/setup.ts"
@@ -220,6 +221,14 @@ app.route(
 )
 app.route("/auth", createPasskeyRoute({ signIn, mutationGuards, rateLimits }))
 app.route("/auth", createGuestRoute({ signIn, mutationGuards, rateLimits }))
+// The website's address: its forms carry the bot check, and the catalog's links point at it.
+const siteUrl = readSiteUrl(processEnv, config.isDev ? "dev" : "prod")
+// The bot check on the forms that mail an address (docs/bot-check.md): off until both Turnstile
+// keys are set. A token counts only when solved on the web app or the website.
+const botCheck = createTurnstileCheck({
+  setup: readTurnstileSetup(processEnv),
+  hostnames: [config.webAppUrl, siteUrl].flatMap((url) => url ? [new URL(url).hostname] : []),
+})
 app.route(
   "/auth",
   createAuthRoute({
@@ -238,6 +247,7 @@ app.route(
     emailCodeFailures: createEmailCodeFailures({ sql }),
     requestEmailCode: (userId, email) => enqueueEmailCodeMail(sql, userId, email),
     demo: config.demo ? { adminHost: config.adminDomain } : null,
+    botCheck,
   }),
 )
 app.route(
@@ -306,7 +316,6 @@ const subscribersWarning = subscribersOffWarning(subscribersSetup)
 if (subscribersWarning) log(subscribersWarning)
 // The catalog: off unless CATALOG=true. Its photos pass through the API to the file store.
 // Its tracking links need the website's address, and count visits in Umami when it is set.
-const siteUrl = readSiteUrl(processEnv, config.isDev ? "dev" : "prod")
 const catalogSwitch = readCatalogSetup(processEnv)
 const trackingSetup = catalogSwitch.on ? readTrackingSetup(processEnv, siteUrl) : null
 const catalogSetup = { ...catalogSwitch, tracking: trackingSetup }
@@ -367,6 +376,7 @@ app.route(
       readFile: files.read,
       build: config.build,
       signUp: config.signUp,
+      botCheck: botCheck.enabled,
       billing: billingSetup,
       catalog: catalogSetup,
       notes: config.notes,
@@ -649,6 +659,7 @@ app.route(
     rememberLanguage: (list, email, language) =>
       rememberSubscriberLanguage(sql, list, email, language),
     log: console,
+    botCheck,
   }),
 )
 // The weekly digest's one-click unsubscribe: the worker signs the link, this checks it.

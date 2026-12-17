@@ -26,7 +26,8 @@ import {
   subscribeSchema,
   subscriptionConfirmSchema,
 } from "@domain/subscribers"
-import type { Language } from "@domain/identity"
+import { BOT_CHECK_ACTIONS, BOT_CHECK_FIELD, type Language } from "@domain/identity"
+import type { TurnstileCheck } from "@spy4x/server/http/turnstile"
 import {
   createFormTickets,
   createListCrypto,
@@ -43,8 +44,12 @@ import {
   type SubscriberRateLimits,
 } from "../middlewares/subscriber-rate-limits.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
+import { botCheckRefusal } from "../services/bot-check.ts"
 
-/** A subscribe body is an address and a list name: 4 KiB holds any real one. */
+/**
+ * A subscribe body is an address, a list name, the form's ticket and the bot check's token (at
+ * most 2,048 characters): 4 KiB holds any real one.
+ */
 export const SUBSCRIBE_MAX_BYTES = 4 * 1024
 
 export const SUBSCRIBE_INVALID_ADDRESS = `Enter a valid e-mail address`
@@ -81,6 +86,8 @@ export interface SubscribersRouteDependencies {
   rememberLanguage: (list: SubscriberList, email: string, language: Language) => Promise<void>
   /** Where the library's flows write; they redact every address first. */
   log: SubscriberLog
+  /** Cloudflare Turnstile, asked before a confirm mail is queued (docs/bot-check.md). */
+  botCheck: TurnstileCheck
   /** The clock of the form tickets, in Unix milliseconds. Injected by tests. */
   now?: () => number
 }
@@ -177,6 +184,10 @@ export function createSubscribersRoute(deps: SubscribersRouteDependencies): Hono
       const body = await readJsonBody(c, { maxBytes: SUBSCRIBE_MAX_BYTES })
       const checked = validate(subscribeSchema, body)
       if (checked.error) return validationResponse(c, checked.error.details)
+      // Before any budget is spent, so a bot without a token cannot use up an inbox's share.
+      const token = checked.data[BOT_CHECK_FIELD]
+      const refusal = await botCheckRefusal(c, deps.botCheck, BOT_CHECK_ACTIONS.subscribe, token)
+      if (refusal) return refusal
       const { list, language = null } = checked.data
       if (!isSubscriberList(list)) {
         return errorResponse(c, `bad_request`, { message: SUBSCRIBE_UNKNOWN_LIST })

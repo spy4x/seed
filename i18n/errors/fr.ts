@@ -12,6 +12,7 @@ export default {
   "Code.unauthorized": "Connectez-vous pour continuer.",
   "Field.after": "Choisissez une date après {rule}.",
   "Field.before": "Choisissez une date avant {rule}.",
+  "Field.botCheck": "Confirmez que vous êtes une personne, puis réessayez.",
   "Field.categorySlugTaken":
     "Une autre catégorie utilise déjà cette adresse. Choisissez-en une autre.",
   "Field.channelAddress": "Ajoutez une adresse.",
@@ -118,6 +119,8 @@ export default {
   "Reason.ATTACHMENT_NOT_FOUND": "Ce fichier n’existe plus.",
   "Reason.AUTH_REQUIRED": "Votre session a expiré. Reconnectez-vous.",
   "Reason.BILLING_DISABLED": "La facturation est désactivée.",
+  "Reason.BOT_CHECK_UNAVAILABLE":
+    "Nous ne pouvons pas vérifier cette demande pour le moment. Réessayez dans une minute.",
   "Reason.CATEGORY_NOT_EMPTY":
     "Cette catégorie contient encore des articles. Déplacez-les ou supprimez-les d’abord.",
   "Reason.CATEGORY_NOT_FOUND": "Cette catégorie n’existe plus. Choisissez-en une autre.",

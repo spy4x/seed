@@ -9,6 +9,7 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { useFocusOnError } from "@spy4x/preact-ui/use-focus-on-error"
 import { MailedCodeStep } from "@spy4x/preact-system/mailed-code-step"
+import { Turnstile, type TurnstileProps } from "@spy4x/preact-ui/turnstile"
 import { MAILED_CODE_PATTERN, SIGN_IN_CODE_MINUTES } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { AuthCard } from "./auth-screen.tsx"
@@ -127,15 +128,17 @@ export function CodeStep(
 
 /**
  * "This code no longer works": it expired, was used or took too many tries. Its one primary action
- * sends a new code to the same address; a different address is the way back.
+ * sends a new code to the same address; a different address is the way back. That new request
+ * passes the bot check (`botCheck`) again, since the first one's token is spent.
  */
 export function DeadCode(
-  { minutes, resending, onResend, onDifferentAddress, after }: {
+  { minutes, resending, onResend, onDifferentAddress, after, botCheck }: {
     minutes: number
     resending: boolean
     onResend: () => void
     onDifferentAddress: () => void
     after?: ComponentChildren
+    botCheck?: TurnstileProps | null
   },
 ): JSX.Element {
   const primary = useRef<HTMLDivElement>(null)
@@ -164,7 +167,8 @@ export function DeadCode(
         </span>
       }
     >
-      <div ref={primary}>
+      <div ref={primary} class="flex flex-col gap-4">
+        {botCheck && <Turnstile {...botCheck} />}
         <Button
           type="button"
           class="w-full"
@@ -224,6 +228,8 @@ export interface SignInCodeScreenProps {
    * address is being read.
    */
   fixedEmail?: string | null
+  /** The bot check (docs/bot-check.md) on every request that mails a code; left out, no widget. */
+  botCheck?: TurnstileProps | null
 }
 
 /**
@@ -301,6 +307,7 @@ export function SignInCodeScreen(props: SignInCodeScreenProps): JSX.Element {
         onResend={props.onResend}
         onDifferentAddress={props.onDifferentAddress}
         after={back("sign-in-code-dead-back")}
+        botCheck={props.botCheck}
       />
     )
   }
@@ -334,6 +341,7 @@ export function SignInCodeScreen(props: SignInCodeScreenProps): JSX.Element {
         <ScreenForm pending={pending} onSubmit={(data) => onSubmit(honeypotOf(data))}>
           <div ref={confirm} class="flex flex-col gap-4">
             <HoneypotField />
+            {props.botCheck && <Turnstile {...props.botCheck} />}
             <Button
               type="submit"
               data-e2e="sign-in-code-submit"
@@ -384,6 +392,7 @@ export function SignInCodeScreen(props: SignInCodeScreenProps): JSX.Element {
           {guest && (
             <p class="text-sm" data-e2e="sign-in-code-guest">{t.t(`SignInCodeScreen.guest`)}</p>
           )}
+          {props.botCheck && <Turnstile {...props.botCheck} />}
           <Button
             type="submit"
             data-e2e="sign-in-code-submit"

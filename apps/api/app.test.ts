@@ -98,6 +98,27 @@ const POLICY = "default-src 'self'; script-src 'self'; style-src 'self'; img-src
   "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; " +
   "frame-ancestors 'none'"
 
+describe("the API's request log", () => {
+  it("names the client's address, as the rate limits read it, on each request's line", async () => {
+    const lines: string[] = []
+    const app = await createApiApp({
+      write: (...data) => void lines.push(data.map(String).join(" ")),
+      parseAuth: async (_c, next) => await next(),
+      isProxyPeer: (peer) => Promise.resolve(peer === "172.18.0.2"),
+    })
+    app.get("/ping", (c) => c.json({}))
+    const env = { remoteAddr: { transport: "tcp", hostname: "172.18.0.2", port: 40000 } }
+
+    await app.request("http://local/api/ping", { headers: { "x-real-ip": "192.0.2.44" } }, env)
+    await app.request("http://local/api/ping", {}, env)
+
+    expect(lines.filter((line) => line.startsWith("--> GET /api/ping"))).toEqual([
+      expect.stringMatching(/ ip=192\.0\.2\.44$/),
+      expect.stringMatching(/ ip=172\.18\.0\.2$/),
+    ])
+  })
+})
+
 describe("the API's app", () => {
   it("refuses every read whose page names another user than the session's, and reads nothing", async () => {
     const { get, effects } = await buildApp()

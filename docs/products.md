@@ -119,6 +119,13 @@ kinds of group activity, `libs/domain/groups/product-activity.ts`
 ([Connect a feature to the app](aggregate-extras.md#add-a-kind-to-the-activity-log)). Replace the
 file and list it in `.seed/skip` too.
 
+The sync that brings the bot check ([Bot check](bot-check.md)) changes nothing until the product
+sets `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` in its env. A product that rewrote its
+content security policy must allow `https://challenges.cloudflare.com` in `script-src` and
+`frame-src` while the check is on, as Seed's apps do. A product that took over a subscribe or
+sign-in screen adds the library's `Turnstile` widget (`@spy4x/preact-ui/turnstile`; on the
+website, its `turnstileField`) to it, or that form is refused once the keys are set.
+
 A product's own personal-token API routes go into one list, `apps/api/features/token-api-resources.ts`
 ([Adding routes for a product](token-api.md#adding-routes-for-a-product)). Add a line there and keep
 Seed's; do not skip the file.

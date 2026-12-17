@@ -8,12 +8,32 @@ import { requireBoundUser } from "./middlewares/bound-user.ts"
 import { createAdminHostGate } from "./middlewares/admin-host.ts"
 import { type IsProxyPeer, requireProxyForForwardedHeaders } from "@spy4x/server/http/trusted-proxy"
 import { serveRemoteAddr } from "@spy4x/platform/rate-limit/hono"
+import { getContext } from "hono/context-storage"
 import type { APIContext } from "./_types.ts"
+import { requestClientIp } from "./services/client-ip.ts"
 import {
   errorResponse,
   libraryRefusals,
   unhandledErrorResponse,
 } from "./services/error-response.ts"
+
+/**
+ * Adds the client's address (`ip=…`, read as the per-IP rate limits read it) to each line the
+ * request log writes, so abuse can be traced to a network. The log keeps its retention. A forged
+ * `X-Real-IP` from a peer that is not the proxy still shows on its line: the request is refused
+ * (403) after the log has started it.
+ */
+function withClientIp(write: (...data: unknown[]) => void): (...data: unknown[]) => void {
+  return (...data) => {
+    let ip: string | undefined
+    try {
+      ip = requestClientIp(getContext())
+    } catch {
+      // Outside a request: nothing to add.
+    }
+    write(...data, ...(ip === undefined ? [] : [`ip=${ip}`]))
+  }
+}
 
 /**
  * The API's app before any route is mounted: the base path, the security headers, the request log
@@ -53,7 +73,7 @@ export async function createApiApp(
   const app = new Hono<APIContext>().basePath("/api")
   app.use("*", await securityHeaders())
   app.use("*", libraryRefusals)
-  applyBaseMiddleware(app, base)
+  applyBaseMiddleware(app, { ...base, write: withClientIp(base.write) })
   // After the base middleware, which sets a plain-text handler of its own.
   app.onError((error, c) => unhandledErrorResponse(c, error))
   app.notFound((c) => errorResponse(c, `not_found`, { message: `Not found` }))

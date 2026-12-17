@@ -58,7 +58,8 @@ function comparisonTable(html: string) {
   const body = table.match(/<tbody\b[\s\S]*?<\/tbody>/)?.[0] ?? ""
   const headers = [...head.matchAll(/<th\b[^>]*>([\s\S]*?)<\/th>/g)]
     .slice(1)
-    .map((match) => textOf(match[1].replace(/<span\b[\s\S]*?<\/span>/g, "")))
+    // Drops the "Ours" note; a dense table wraps each name in a span of its own.
+    .map((match) => textOf(match[1].replace(/<span\b[^>]*\btext-xs\b[\s\S]*?<\/span>/g, "")))
   const rows = [...body.matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map(([, row]) => {
     const th = row.match(/<th\b[^>]*>([\s\S]*?)<\/th>/)?.[1] ?? ""
     return {

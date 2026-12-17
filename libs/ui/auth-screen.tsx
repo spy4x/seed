@@ -5,6 +5,7 @@ import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { Link } from "@spy4x/preact-ui/link"
 import { Notice } from "@spy4x/preact-ui/notice"
+import { Turnstile, type TurnstileProps } from "@spy4x/preact-ui/turnstile"
 import { OAUTH_PROVIDER_NAMES, type OAuthProviderId, type SignInMethod } from "@domain/identity"
 import { isInvitationPath, type Navigate, SCREEN_PATHS, withNext } from "./progressive.tsx"
 import { Rich } from "@spy4x/preact-ui/i18n"
@@ -160,6 +161,11 @@ export interface AuthScreenProps {
    * page otherwise. Left out: no such button.
    */
   onEmailLink?: (login: string, honeypot: string) => void
+  /**
+   * The bot check (docs/bot-check.md) for the requests that mail the address: on sign-up before
+   * the submit button, on sign-in before "Email me a sign-in code". Left out: no widget.
+   */
+  botCheck?: TurnstileProps | null
   /** The code is being sent: its button says so. */
   linkBusy?: boolean
   /** The login field's starting value, such as an address another page handed back. */
@@ -329,6 +335,7 @@ export function AuthScreen(
     guest: guestOn = false,
     inviteOnly = false,
     onEmailLink,
+    botCheck,
     linkBusy = false,
     defaultLogin,
   }: AuthScreenProps,
@@ -406,6 +413,7 @@ export function AuthScreen(
 
   // A passkey signs in to an account that exists: sign-up offers none.
   const passkeyButton = screen === "sign-in" && onPasskey !== undefined
+  const widget = screen !== "one-time-code" && botCheck ? <Turnstile {...botCheck} /> : null
   const linkButton = screen !== "one-time-code" && onEmailLink !== undefined && (
     <li>
       <Button
@@ -457,6 +465,7 @@ export function AuthScreen(
         onSignIn={onSignIn}
         onSignUp={onSignUp && ((credentials) => onSignUp(credentials, honeypot.value()))}
         onOneTimeCode={onOneTimeCode}
+        beforeSubmit={screen === "sign-up" ? widget : null}
         footer={screen === "sign-in"
           ? (
             <p class="text-center text-sm">
@@ -494,6 +503,10 @@ export function AuthScreen(
               </Button>
             </li>
           )}
+          {
+            // A sign-in by password mails nothing: only "Email me a sign-in code" needs the check.
+            screen === "sign-in" && linkButton && widget && <li>{widget}</li>
+          }
           {screen === "sign-in" && linkButton}
           {providers.map((provider) => (
             <li key={provider}>

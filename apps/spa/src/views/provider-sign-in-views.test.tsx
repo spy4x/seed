@@ -2,7 +2,8 @@
  * The three pages of sign-in with a provider, drawn by the real views over a fake API in a
  * browser DOM (happy-dom): what each asks the API for, and what it shows for the answer. The
  * screens' own tests cannot show that a view makes its request at all. Also the sign-in page's
- * passkey autofill request, and when it starts again.
+ * passkey autofill request, and when it starts again, and where the sign-up page shows a refused
+ * bot-check token.
  */
 
 import { expect } from "@std/expect"
@@ -13,8 +14,17 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import { Router } from "wouter-preact"
 import { memoryLocation } from "wouter-preact/memory-location"
-import { OAUTH_NOTICES, type SignInMethod, UserMFAStatus } from "@domain/identity"
+import {
+  BOT_CHECK_FIELD,
+  BOT_CHECK_FIELD_CODE,
+  OAUTH_NOTICES,
+  type SignInMethod,
+  UserMFAStatus,
+} from "@domain/identity"
 import { memoryStorage } from "@spy4x/platform/browser/storage"
+import { I18nContext } from "@spy4x/preact-ui/i18n"
+import { languages } from "../i18n.ts"
+import { startBotCheck } from "../state/bot-check.ts"
 import { lastSignIn } from "../state/last-sign-in.ts"
 import { sessionState } from "../state/session.ts"
 import { signUpMode } from "../state/demo.ts"
@@ -252,6 +262,34 @@ describe("the question before a provider creates an account", () => {
     expect(calls.slice(1)).toEqual(["POST /api/auth/sign-up/confirm"])
     expect(text("[data-e2e=confirm-sign-up-error]")).toContain("This took too long.")
     expect(history.at(-1)).toBe("/sign-up/confirm")
+  })
+})
+
+describe("the bot check on the sign-up page", () => {
+  afterEach(() => startBotCheck(undefined))
+
+  it("shows a refused token from Email me a sign-up code on the sign-up page's widget", async () => {
+    startBotCheck(`1x00000000000000000000AA`)
+    api({
+      "POST /api/auth/code": [400, {
+        error: {
+          code: `bad_request`,
+          message: `Confirm you are a person and try again.`,
+          fields: { [BOT_CHECK_FIELD]: { code: BOT_CHECK_FIELD_CODE } },
+        },
+      }],
+    })
+    // The app's own catalog, which holds the refusal's sentence.
+    await open(
+      "/sign-up",
+      <I18nContext.Provider value={languages.translator.value}>
+        <AuthView screen="sign-up" />
+      </I18nContext.Provider>,
+    )
+    await type("input[name=email]", "ada@example.com")
+    await press("[data-e2e=link-sign-up]")
+
+    expect(text("[aria-label='Bot check']")).toContain(`Confirm you are a person, then try again.`)
   })
 })
 

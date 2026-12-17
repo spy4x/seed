@@ -660,7 +660,7 @@ describe("the sharing checklist", () => {
     const rows = [rowOf(auto, "todo", { text: "Seed is out", share: failed })]
     await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
     const primary = [...rowFor(auto).querySelectorAll("button, a")]
-      .filter((control) => control.className.includes("bg-accent-900"))
+      .filter((control) => control.className.includes("bg-primary-fill"))
       .map((control) => control.getAttribute("data-e2e"))
     expect(primary).toEqual(["blog-share-retry"])
   })

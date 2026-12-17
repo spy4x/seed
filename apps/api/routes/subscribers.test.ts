@@ -6,7 +6,12 @@ import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import type { SubscriberStore } from "@spy4x/server/subscribers"
 import { createMemorySubscriberStore } from "@spy4x/server/subscribers/memory"
 import type { SubscriberList } from "@domain/subscribers"
-import type { Language } from "@domain/identity"
+import { BOT_CHECK_FIELD, BOT_CHECK_FIELD_CODE, type Language } from "@domain/identity"
+import {
+  type TurnstileCheck as BotCheck,
+  TurnstileResult as BotCheckResult,
+} from "@spy4x/server/http/turnstile"
+import { BOT_CHECK_OFF, TEST_BOT_CHECK_TOKEN, testBotCheck } from "../_testing/bot-check.ts"
 import {
   createFormTickets,
   createListCrypto,
@@ -93,10 +98,16 @@ interface Built {
 }
 
 function buildApp(
-  { setup = SETUP, strictLimit = 1_000, store = createMemorySubscriberStore() }: {
+  {
+    setup = SETUP,
+    strictLimit = 1_000,
+    store = createMemorySubscriberStore(),
+    botCheck = BOT_CHECK_OFF,
+  }: {
     setup?: SubscribersSetup | null
     strictLimit?: number
     store?: SubscriberStore
+    botCheck?: BotCheck
   } = {},
 ): Built {
   const confirmMails: Built["confirmMails"] = []
@@ -124,6 +135,7 @@ function buildApp(
     rememberLanguage: (list, email, language) =>
       Promise.resolve(void remembered.push([list, email, language])),
     log: { error: line, warn: line },
+    botCheck,
   })
   return {
     app: mountRoute(`/subscribers`, route, null),
@@ -367,6 +379,87 @@ describe(`POST /api/subscribers`, () => {
     const off = await buildApp({ setup: null }).app.request(`${API_URL}/subscribers`)
     expect(off.status).toBe(200)
     expect(await off.json()).toEqual({ enabled: false })
+  })
+})
+
+describe(`POST /api/subscribers with the bot check on`, () => {
+  const ada = { email: `ada@example.com`, list: `news` }
+  const fromClient = { ...sameOriginWithoutCookieHeaders, "x-real-ip": `192.0.2.7` }
+
+  it(`queues the confirm mail for a token Cloudflare passes, sending the client's address`, async () => {
+    const { botCheck, asked } = testBotCheck(`pass`)
+    const { app, confirmMails } = buildApp({ botCheck })
+
+    const response = await subscribe(
+      app,
+      { ...ada, [BOT_CHECK_FIELD]: TEST_BOT_CHECK_TOKEN },
+      fromClient,
+    )
+
+    expect(response.status).toBe(202)
+    expect(confirmMails).toEqual([[`news`, `ada@example.com`, null]])
+    expect(asked).toEqual([{
+      secret: `test-secret`,
+      response: TEST_BOT_CHECK_TOKEN,
+      remoteip: `192.0.2.7`,
+    }])
+  })
+
+  it(`refuses a body without a token as a bad field, queueing nothing`, async () => {
+    const { botCheck, asked } = testBotCheck(`pass`)
+    const { app, confirmMails } = buildApp({ botCheck })
+
+    const response = await subscribe(app, ada)
+
+    expect(response.status).toBe(400)
+    const error = await apiError(response)
+    expect(error.reason).toBe(`validation`)
+    expect(error.fields).toEqual({ [BOT_CHECK_FIELD]: { code: BOT_CHECK_FIELD_CODE } })
+    expect(confirmMails).toEqual([])
+    expect(asked).toEqual([])
+  })
+
+  it(`refuses a token Cloudflare fails with the same answer, queueing nothing`, async () => {
+    const { botCheck } = testBotCheck(`fail`)
+    const { app, confirmMails } = buildApp({ botCheck })
+
+    const response = await subscribe(app, { ...ada, [BOT_CHECK_FIELD]: TEST_BOT_CHECK_TOKEN })
+
+    expect(response.status).toBe(400)
+    expect((await apiError(response)).fields).toEqual({
+      [BOT_CHECK_FIELD]: { code: BOT_CHECK_FIELD_CODE },
+    })
+    expect(confirmMails).toEqual([])
+  })
+
+  it(`answers 503 and queues nothing while Cloudflare cannot be reached`, async () => {
+    const { botCheck } = testBotCheck(`down`)
+    const { app, confirmMails } = buildApp({ botCheck })
+
+    const response = await subscribe(app, { ...ada, [BOT_CHECK_FIELD]: TEST_BOT_CHECK_TOKEN })
+
+    expect(response.status).toBe(503)
+    expect((await apiError(response)).reason).toBe(`BOT_CHECK_UNAVAILABLE`)
+    expect(confirmMails).toEqual([])
+  })
+
+  it(`spends no mail budget of the address on a refused token`, async () => {
+    let cloudflarePasses = false
+    const botCheck = {
+      enabled: true,
+      verify: () =>
+        Promise.resolve(cloudflarePasses ? BotCheckResult.Passed : BotCheckResult.Refused),
+    }
+    const { app, confirmMails } = buildApp({ botCheck })
+    for (let attempt = 0; attempt <= SUBSCRIBE_MAILS_PER_RECIPIENT; attempt++) {
+      await subscribe(app, ada)
+    }
+
+    cloudflarePasses = true
+    const response = await subscribe(app, { ...ada, [BOT_CHECK_FIELD]: TEST_BOT_CHECK_TOKEN })
+
+    expect(response.status).toBe(202)
+    expect(confirmMails).toEqual([[`news`, `ada@example.com`, null]])
   })
 })
 

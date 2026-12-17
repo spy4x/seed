@@ -41,6 +41,14 @@ describe("the SPA's runtime configuration", () => {
     expect(urls).toEqual(["/config.json"])
   })
 
+  it("reads the Turnstile site key the bot check runs with", async () => {
+    const { fetcher } = serving(`{"turnstileSiteKey":"1x00000000000000000000AA"}`)
+
+    expect(await loadRuntimeConfig(fetcher)).toEqual({
+      turnstileSiteKey: "1x00000000000000000000AA",
+    })
+  })
+
   it("asks the network, not the browser's HTTP cache", async () => {
     const { fetcher, inits } = serving(`{}`)
 

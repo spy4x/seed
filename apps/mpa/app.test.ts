@@ -297,6 +297,19 @@ describe("securityHeadersMiddleware", () => {
         .replace("connect-src 'self'", "connect-src 'self' https://stats.example.com"),
     )
   })
+
+  it("lets Cloudflare's bot check load its script and frame its widget while it is on", async () => {
+    const response = await (await securedApp({ ...config, botCheckSiteKey: "1x0000AA" }))(
+      new Request(`${config.webAppOrigin}/page`),
+      info,
+    )
+
+    expect(response.headers.get("content-security-policy")).toBe(
+      policy.replace("script-src 'self'", "script-src 'self' https://challenges.cloudflare.com") +
+        "; frame-src 'self' https://challenges.cloudflare.com",
+    )
+    expect(response.headers.get("x-frame-options")).toBe("DENY")
+  })
 })
 
 describe("the subscription pages", () => {
