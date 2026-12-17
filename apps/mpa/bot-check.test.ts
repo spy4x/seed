@@ -91,7 +91,7 @@ describe("the subscribe page with the bot check on", () => {
     const { app } = subscribePage(() =>
       Response.json({
         error: {
-          code: "validation",
+          code: "bad_request",
           message: REFUSED,
           fields: { [BOT_CHECK_FIELD]: { code: BOT_CHECK_FIELD_CODE } },
         },
@@ -110,7 +110,7 @@ describe("the subscribe page with the bot check on", () => {
     const { app } = subscribePage(() =>
       Response.json({
         error: {
-          code: "validation",
+          code: "bad_request",
           message: "Enter an email address.",
           fields: { email: { code: "email" } },
         },
