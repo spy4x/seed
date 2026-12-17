@@ -34,13 +34,13 @@ export const SEED_POSTS_DIR = fromFileUrl(new URL(`./seed-posts/`, import.meta.u
 const NOT_A_POST = `README.md`
 
 /**
- * The folder of the posts' covers, inside {@link SEED_POSTS_DIR}: `<name>.webp`, `<name>-960.webp`
- * and `<name>-640.webp`.
+ * The folder of the posts' covers, inside {@link SEED_POSTS_DIR}: `<name>.svg`, or a product's
+ * older `<name>.webp`, `<name>-960.webp` and `<name>-640.webp`.
  */
 export const SEED_COVERS_DIR = join(SEED_POSTS_DIR, `covers`)
 
-/** A post file's `cover`: a WebP file in `covers/`, named as a slug. */
-const COVER_PATTERN = /^covers\/([a-z0-9]+(?:-[a-z0-9]+)*\.webp)$/
+/** A post file's `cover`: an SVG or WebP file in `covers/`, named as a slug. */
+const COVER_PATTERN = /^covers\/([a-z0-9]+(?:-[a-z0-9]+)*\.(?:svg|webp))$/
 
 /** How many "In short" points a Seed post has: two to four. */
 export const SEED_TLDR_MIN = 2
@@ -102,7 +102,7 @@ const frontMatterSchema = type({
 /**
  * Parses one post file named `file`. Throws {@link SeedPostError} for missing or unknown front
  * matter, a field the blog's own checks refuse, a name other than `<slug>.md`, an empty body, a
- * `cover` that is no WebP file in `covers/`, or fewer than {@link SEED_TLDR_MIN} or more than
+ * `cover` that is no SVG or WebP file in `covers/`, or fewer than {@link SEED_TLDR_MIN} or more than
  * {@link SEED_TLDR_MAX} "In short" points. A cover, its description and an intro are required
  * of Seed's own posts, unlike the admin app's; a translation names no cover, it shares its
  * original's.
@@ -122,12 +122,15 @@ export function parseSeedPost(file: string, text: string): SeedPost {
   if (front.cover !== undefined) {
     const match = COVER_PATTERN.exec(front.cover)
     if (!match) {
-      throw new SeedPostError(file, `cover: a WebP file in covers/, such as covers/<slug>.webp`)
+      throw new SeedPostError(
+        file,
+        `cover: an SVG or WebP file in covers/, such as covers/<slug>.svg`,
+      )
     }
     coverFile = match[1]
   }
   if (translationOf === null && coverFile === null) {
-    throw new SeedPostError(file, `cover: every post has one, such as covers/<slug>.webp`)
+    throw new SeedPostError(file, `cover: every post has one, such as covers/<slug>.svg`)
   }
   if (translationOf !== null && coverFile !== null) {
     throw new SeedPostError(file, `cover: a translation shares its original's; remove it`)

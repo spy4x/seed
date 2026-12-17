@@ -29,9 +29,9 @@ Seed's own posts (seedsaas.com) are Markdown files in `libs/server/blog/seed-pos
 
 - **Changelog.** A monthly "What's new in Seed" post, and a post of its own for a major change: a
   new module, or something products must act on when they sync.
-- **A cover on every post.** Each post gets one AI-made illustration in Seed's violet and the one
-  house style of `seed-posts/covers/README.md`, never a meme, made with `deno task blog:cover` into
-  `seed-posts/covers/`; a translation shares its original's. Then run `deno task og:blog` in
+- **A cover on every post.** Each post gets one SVG illustration, hand-written as code by Codex,
+  in Seed's violet and the one house style of `seed-posts/covers/README.md`, never a meme, made
+  with `deno task blog:cover` into `seed-posts/covers/`; a translation shares its original's. Then run `deno task og:blog` in
   `apps/mpa` for its link-preview card.
 - **Ideas** are proposed and filed as the shared `blog-post` skill says, without waiting for a yes.
 

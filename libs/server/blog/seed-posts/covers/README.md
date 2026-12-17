@@ -1,18 +1,24 @@
 # Covers of Seed's blog posts
 
-Every post of seedsaas.com's blog has one cover: an editorial illustration made by an image model
-in one house style, so the blog list and link previews read as one set. Each post has three files:
+Every post of seedsaas.com's blog has one cover: an editorial illustration hand-written as SVG
+code in one house style, so the blog list and link previews read as one set. Each post has one
+file, `<slug>.svg`, with `viewBox="0 0 1600 900"` (16:9): sharp at every width, so the pages
+need no smaller copies.
 
-- `<slug>.webp`: 1600×900 (16:9), for the post page and link previews;
-- `<slug>-960.webp`: 960×540, for a phone's full-width cover;
-- `<slug>-640.webp`: 640×360, for the post list.
-
-Translations share their original's cover: a post with a `translationOf` slug uses the files of
+Translations share their original's cover: a post with a `translationOf` slug uses the file of
 the slug it translates and has no cover of its own.
 
-The `hono-saas-starter` and `account-deletion-and-data-export-gdpr` covers are hand-drawn
-placeholders, made without an image model: replace them with `deno task blog:cover`, and do not
-copy the approach.
+The website serves a cover from its own origin, so an SVG opened at its address could run script.
+Two locks stop it. `checkCoverSvg` in `blog-cover.ts` searches the text for what it refuses:
+script, event attributes, `<foreignObject>`, `<image>`, `<text>`, `<meta>`, a namespace other
+than SVG and xlink, `javascript:`, `@import`, an `href` or `url(` that does not start with `#`,
+a `<!DOCTYPE`, numeric character references and backslash escapes. It is a list of patterns, not
+a parser, so a reviewer still looks at each cover. `blog-cover.test.ts` runs it over every
+committed cover, so a hand edit that adds one fails the check. The covers route sends each SVG
+with a Content-Security-Policy that blocks script.
+
+`webp-route-fixture.webp` is no post's cover: it is one white pixel that proves the covers route
+still serves WebP, the format of covers that products drew before SVG.
 
 ## The house style
 
@@ -31,22 +37,29 @@ copy the approach.
 ## Making a cover for a new post
 
 Read the post, pick one scene that shows its point as a metaphor, and run, from the repository
-root, on a machine where the Antigravity CLI (`agy`) is installed and signed in:
+root, on a machine where the Codex CLI (`codex`) is installed and signed in:
 
 ```sh
 deno task blog:cover <slug> "A sealed glass terrarium with a thriving plant inside, sitting on a table, while a faded cloud floats above it."
 ```
 
-The script asks `agy` to make a 16:9 picture with its image tool, which answers 1344×756 and
-takes no size, so ImageMagick (`magick` must be installed) enlarges and crops it from the middle.
-It writes the three files here at WebP quality 80 with all metadata stripped. A picture takes a
-minute or two, and needs no API key: the Google AI plan `agy` is signed in to pays for it.
+The script runs `codex exec` in this folder, where its sandbox lets it write, and asks it to
+hand-write the house style and the scene as one SVG, with no image tool, no download and no
+`<text>`, into `.<slug>.draft.svg`. It checks the draft with `checkCoverSvg`, keeps it as
+`<slug>.svg` and removes the draft either way; a draft that breaks a rule fails the run and names
+the rule. A cover takes three to five minutes, and each CLI stops after ten. The script prints the
+cover's path and which CLI drew it.
 
-Look at the result before you commit it, beside the other covers
-(`magick montage *-640.webp -tile 3x -geometry 400x225+8+8 sheet.png`). Run it again with a
-clearer scene when the picture shows text, a colour outside the palette, or a style the set does
-not share. Then add the post's alt text to the table below and set the post's `cover`
-(`covers/<slug>.webp`) and `coverAlt`; each translation sets `coverAlt` in its own language.
+When Codex cannot draw (it is not installed, its run fails, or it saves no draft), the script
+sends the same request to Claude on Opus (`claude -p … --model opus`), then to Gemini through
+the Antigravity CLI (`agy -p … --model "Gemini 4 Neon (Medium)"`); one of the three must be
+installed and signed in. A draft that breaks a rule is not handed on: the run fails with it.
+
+Look at the result before you commit it, beside the other covers: open it in a browser, or
+render it to a PNG at 1600×900. Run it again with a clearer scene when the picture is empty or
+broken, shows a colour outside the palette, a style the set does not share, or not its scene.
+Then add the post's alt text to the table below and set the post's `cover` (`covers/<slug>.svg`)
+and `coverAlt`; each translation sets `coverAlt` in its own language.
 
 ## Alt text
 

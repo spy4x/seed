@@ -11,7 +11,7 @@ tldr:
   - Try the live demo with one click, or run it locally in four commands.
 topic: Seed
 intro: "Seed, the free SaaS starter I build in public, is usable today. Here is a tour of what you get on day one, screen by screen, what is still missing, and how to try it in a minute."
-cover: covers/welcome-to-the-seed-blog.webp
+cover: covers/welcome-to-the-seed-blog.svg
 coverAlt: "A violet seedling in a pot beside an open envelope from which leaves drift out like letters."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

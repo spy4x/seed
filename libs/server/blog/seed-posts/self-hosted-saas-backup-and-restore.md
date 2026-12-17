@@ -12,7 +12,7 @@ tldr:
 topic: Guides
 intro: "Self-hosting a SaaS on one server is cheap until the disk dies. Here is what to back up, where to keep it and how to prove the restore works, with the backup Seed ships as the worked example."
 relatedFeature: deploy
-cover: covers/self-hosted-saas-backup-and-restore.webp
+cover: covers/self-hosted-saas-backup-and-restore.svg
 coverAlt: "A violet plant on a server on one island, and on another a sealed jar with a cutting of it beside a pot it is replanted into."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

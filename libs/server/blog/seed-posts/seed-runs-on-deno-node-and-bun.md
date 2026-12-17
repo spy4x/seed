@@ -11,7 +11,7 @@ tldr:
   - Deno stays the toolchain for tasks and tests; npm or Bun installs it for you.
 topic: Changelog
 intro: "Seed no longer depends on one runtime. Its servers start unchanged on Deno, Node and Bun, and one line in the env file picks which. A product that sets nothing stays on Deno."
-cover: covers/seed-runs-on-deno-node-and-bun.webp
+cover: covers/seed-runs-on-deno-node-and-bun.svg
 coverAlt: "A violet seedling in a pot on top of a hill, with three paths leading up to it: stepping stones, wooden planks and gravel."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

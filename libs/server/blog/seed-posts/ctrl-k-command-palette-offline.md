@@ -12,7 +12,7 @@ tldr:
 topic: Deep dive
 intro: "Seed's Ctrl+K palette runs the whole app, finds things through typos and the wrong keyboard layout, and keeps working with no network. All of it comes from one file."
 relatedFeature: shortcuts
-cover: covers/ctrl-k-command-palette-offline.webp
+cover: covers/ctrl-k-command-palette-offline.svg
 coverAlt: "A blank violet keyboard key glows on a desk beside an unplugged cable, and four paper cards rise from it, showing a moon, a sun, a page and a house."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

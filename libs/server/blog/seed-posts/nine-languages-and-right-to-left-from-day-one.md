@@ -11,7 +11,7 @@ tldr:
   - Adding a tenth language is one list entry, one file per catalog and a few loader lines.
 topic: Deep dive
 intro: "Seed speaks nine languages from the first commit, Arabic right-to-left included. The catalogs stay complete because tests stop a missing translation before it ships."
-cover: covers/nine-languages-and-right-to-left-from-day-one.webp
+cover: covers/nine-languages-and-right-to-left-from-day-one.svg
 coverAlt: "A violet globe circled by empty speech bubbles, with arrows turning both ways around it."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

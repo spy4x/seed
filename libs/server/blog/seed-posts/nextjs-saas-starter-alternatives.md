@@ -12,7 +12,7 @@ tldr:
 topic: Questions
 intro: "The Next.js SaaS Starter is a clean, small base, and its own README says it is meant for learning. Here is what it leaves out, and which starter to take when you need those parts built."
 relatedFeature: sign-in
-cover: covers/nextjs-saas-starter-alternatives.webp
+cover: covers/nextjs-saas-starter-alternatives.svg
 coverAlt: "A small wooden frame around a single seedling, in front of a finished glass greenhouse full of violet plants."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

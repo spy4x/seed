@@ -11,7 +11,7 @@ tldr:
   - Every write takes a version and an idempotency key, so nothing is overwritten or done twice.
 topic: Guides
 intro: "The quickest way to learn Seed is to add a feature to it. Copy the notes aggregate layer by layer, from the database to the admin screen, and rename it to yours."
-cover: covers/your-first-feature-copy-the-notes-aggregate.webp
+cover: covers/your-first-feature-copy-the-notes-aggregate.svg
 coverAlt: "A stack of translucent violet and grey layers beside a copy of it being built, one more layer hovering into place."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

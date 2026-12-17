@@ -12,7 +12,7 @@ tldr:
 topic: Deep dive
 intro: "Per-seat billing looks like one number: members times price. The hard part is keeping that number right while people join, Stripe is down, and webhooks arrive twice or out of order. Seed does it by never trusting a single call or a single webhook."
 relatedFeature: billing
-cover: covers/per-seat-billing-stripe-webhooks-retries.webp
+cover: covers/per-seat-billing-stripe-webhooks-retries.svg
 coverAlt: "A row of violet theatre seats, each holding a potted plant, with a new seedling lowered on a string into one more seat."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

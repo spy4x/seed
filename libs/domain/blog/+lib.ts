@@ -106,7 +106,7 @@ export interface BlogPost {
   /** Set whenever `coverUrl` or `coverFile` is. */
   coverAlt: string | null
   /**
-   * A cover kept as a file beside Seed's own posts (`seed-posts/covers/<name>.webp`), which the
+   * A cover kept as a file beside Seed's own posts (`seed-posts/covers/<name>.svg`), which the
    * website serves. Only the post files set it; the admin app reads it and never writes it.
    */
   coverFile: string | null
