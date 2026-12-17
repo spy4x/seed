@@ -11,7 +11,7 @@ tldr:
   - A team set on Next.js, Django or Laravel is better served by a starter in its own framework.
 topic: Questions
 intro: "You picked Hono for the API, and now you want the boring parts done: sign-in, teams, billing, an admin area. Hono does not ship those, on purpose. Here is what does, and when to pick each."
-cover: covers/hono-saas-starter.webp
+cover: covers/hono-saas-starter.svg
 coverAlt: "A violet flame alone in a stone bowl on bare ground, beside a glass greenhouse full of violet plants with the same flame at its centre."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

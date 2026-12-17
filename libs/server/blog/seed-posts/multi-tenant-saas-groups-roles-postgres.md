@@ -12,7 +12,7 @@ tldr:
 topic: Deep dive
 intro: "Every SaaS with teams has to answer the same question on every request: is this person allowed to touch this row? Seed answers it in one Postgres database with groups, roles and a check in code, and trades safety for simplicity in one place only."
 relatedFeature: groups
-cover: covers/multi-tenant-saas-groups-roles-postgres.webp
+cover: covers/multi-tenant-saas-groups-roles-postgres.svg
 coverAlt: "A greenhouse divided into glass rooms, each with its own plants and its own violet door, with a key hanging beside each door."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

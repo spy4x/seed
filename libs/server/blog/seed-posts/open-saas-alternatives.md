@@ -12,7 +12,7 @@ tldr:
 topic: Questions
 intro: "Open SaaS is one of the best free SaaS starters, and I mean that. It also makes two choices for you: one person per subscription, and the Wasp framework. Here is what to use when either one does not suit you."
 relatedFeature: groups
-cover: covers/open-saas-alternatives.webp
+cover: covers/open-saas-alternatives.svg
 coverAlt: "A glass greenhouse with a shared planter of violet plants inside and a row of five single small pots by its open door."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

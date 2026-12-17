@@ -12,7 +12,7 @@ tldr:
 topic: Scars
 intro: "Seed had a first version, from 2019 to 2022, and I over-engineered it. Its roadmap, its commits and its folders show it, and Seed is built differently now."
 relatedFeature: deploy
-cover: covers/over-engineering-a-saas-boilerplate.webp
+cover: covers/over-engineering-a-saas-boilerplate.svg
 coverAlt: "A tall violet scaffolding tower built around a tiny seedling in a pot, next to a plain pot where a full plant grows on its own."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
