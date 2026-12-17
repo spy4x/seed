@@ -58,6 +58,13 @@ const FORBIDDEN: [RegExp, string][] = [
   [/href\s*=(?!\s*["']?#)/i, `no href that does not start with #`],
   [/url\((?!\s*["']?#)/i, `no url( that does not point to #…`],
   [/@import/i, `no @import`],
+  [/<([\w.-]+:)?meta\b/i, `no <meta`],
+  [
+    /xmlns(:[\w.-]+)?\s*=\s*(?!["']http:\/\/www\.w3\.org\/(2000\/svg|1999\/xlink)["'])/i,
+    `no xmlns but the SVG and xlink namespaces`,
+  ],
+  [/&#/, `no &# character reference`],
+  [/\\/, `no backslash escape`],
 ]
 
 /**
@@ -116,7 +123,7 @@ const PROVIDERS: [string, (request: string) => string[]][] = [
 /**
  * Draws the cover of `slug` from `scene` and writes `<slug>.svg` into `deps.dir`; answers its
  * path and the CLI that drew it. The CLI writes a draft, `.<slug>.draft.svg`, in the same folder,
- * removed at the end. A CLI that is missing, fails or saves no draft hands over to the next of
+ * removed before each CLI runs and at the end. A CLI that is missing, fails or saves no draft hands over to the next of
  * {@link PROVIDERS}; a draft that breaks a rule of {@link checkCoverSvg} ends the run.
  */
 export async function makeCover(
@@ -135,6 +142,7 @@ export async function makeCover(
   const failures: string[] = []
   try {
     for (const [provider, command] of PROVIDERS) {
+      await deps.fs.remove(draft)
       const result = await deps.run(command(request))
       if (!result.success) {
         failures.push(`${provider} failed: ${result.stderr || result.stdout}`)

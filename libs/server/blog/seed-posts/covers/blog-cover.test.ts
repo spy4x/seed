@@ -18,8 +18,11 @@ const GOOD_SVG =
   `<defs><linearGradient id="g"/></defs><rect fill="url(#g)" width="1600" height="900"/>` +
   `<use href="#g"/></svg>`
 
-/** How a stand-in CLI ends: not installed, a failed run, a run that saves nothing, or a draft. */
-type Outcome = `missing` | `fails` | `nothing` | `draws`
+/**
+ * How a stand-in CLI ends: not installed, a failed run, a failed run that leaves a partial draft,
+ * a run that saves nothing, or a draft.
+ */
+type Outcome = `missing` | `fails` | `partial` | `nothing` | `draws`
 
 /**
  * Stand-ins for the three CLIs and the file system, recording what the run asked of each. A CLI
@@ -39,13 +42,14 @@ function deps(options: { outcomes?: Record<string, Outcome>; draft?: string } = 
       },
       remove: (path: string) => {
         calls.removed.push(path)
+        if (path === DRAFT) drawn = false
         return Promise.resolve()
       },
     } as unknown as FileSystemPort,
     run: (command) => {
       calls.run.push([...command])
       const outcome = outcomes[command[0]] ?? `missing`
-      if (outcome === `draws`) drawn = true
+      if (outcome === `draws` || outcome === `partial`) drawn = true
       const ran = outcome === `draws` || outcome === `nothing`
       return Promise.resolve(
         outcome === `missing`
@@ -88,7 +92,7 @@ describe(`blog cover script`, () => {
     })
     expect(calls.run.map(([cli]) => cli)).toEqual([`codex`])
     expect(calls.renamed).toEqual([[DRAFT, `/covers/hello.svg`]])
-    expect(calls.removed).toEqual([DRAFT])
+    expect(calls.removed.at(-1)).toBe(DRAFT)
   })
 
   it(`keeps no cover from a draft that breaks a rule, tries no other CLI, and removes the draft`, async () => {
@@ -96,7 +100,7 @@ describe(`blog cover script`, () => {
     await expect(makeCover(`hello`, `A seedling.`, d)).rejects.toThrow(`<script`)
     expect(calls.run.map(([cli]) => cli)).toEqual([`codex`])
     expect(calls.renamed).toEqual([])
-    expect(calls.removed).toEqual([DRAFT])
+    expect(calls.removed.at(-1)).toBe(DRAFT)
   })
 
   it(`falls back to claude on Opus, with the same request, when codex is missing`, async () => {
@@ -132,6 +136,14 @@ describe(`blog cover script`, () => {
     ])
   })
 
+  it(`never credits a partial draft left by a failed CLI to the next one`, async () => {
+    const { deps: d, calls } = deps({ outcomes: { codex: `partial`, claude: `nothing` } })
+    const error = await makeCover(`hello`, `A seedling.`, d).catch((error) => error)
+    expect(error).toBeInstanceOf(CoverError)
+    expect(error.message).toContain(`claude saved no SVG`)
+    expect(calls.renamed).toEqual([])
+  })
+
   it(`reports each CLI's failure when none draws, and removes the draft`, async () => {
     const { deps: d, calls } = deps({
       outcomes: { codex: `fails`, claude: `nothing`, agy: `missing` },
@@ -142,7 +154,7 @@ describe(`blog cover script`, () => {
     expect(error.message).toContain(`claude saved no SVG`)
     expect(error.message).toContain(`agy failed: not found`)
     expect(calls.renamed).toEqual([])
-    expect(calls.removed).toEqual([DRAFT])
+    expect(calls.removed.at(-1)).toBe(DRAFT)
   })
 
   it(`refuses a slug that is no slug and an empty scene before running codex`, async () => {
@@ -154,8 +166,11 @@ describe(`blog cover script`, () => {
 })
 
 describe(`checkCoverSvg`, () => {
-  it(`accepts a self-contained SVG, with or without an XML declaration`, () => {
+  it(`accepts a self-contained SVG, also with an XML declaration, the xlink namespace or metadata`, () => {
     expect(() => checkCoverSvg(GOOD_SVG)).not.toThrow()
+    const xlink = GOOD_SVG.replace(`<svg `, `<svg xmlns:xlink="http://www.w3.org/1999/xlink" `)
+    expect(() => checkCoverSvg(xlink)).not.toThrow()
+    expect(() => checkCoverSvg(GOOD_SVG.replace(`<defs>`, `<metadata/><defs>`))).not.toThrow()
     expect(() => checkCoverSvg(`<?xml version="1.0" encoding="UTF-8"?>\n${GOOD_SVG}`)).not
       .toThrow()
   })
@@ -180,6 +195,11 @@ describe(`checkCoverSvg`, () => {
       [GOOD_SVG.replace(`url(#g)`, `url(https://example.com/a.png)`), `url(`],
       [inside(`<style>rect{fill:url( 'https://example.com/a.png')}</style>`), `url(`],
       [inside(`<style>@import "https://example.com/a.css";</style>`), `@import`],
+      [inside(`<meta http-equiv="refresh" content="0;url=https://example.com/"/>`), `<meta`],
+      [inside(`<g xmlns="http://www.w3.org/1999/xhtml"/>`), `xmlns`],
+      [inside(`<g xmlns:h='http://www.w3.org/1999/xhtml'/>`), `xmlns`],
+      [inside(`<a href="#g"><animate to="&#106;avascript:x"/></a>`), `&#`],
+      [inside(`<style>rect{fill:u\\72l(https://example.com/a.png)}</style>`), `backslash`],
     ]
     for (const [svg, rule] of cases) {
       expect(() => checkCoverSvg(svg), rule).toThrow(CoverError)
