@@ -187,7 +187,7 @@ describe(`checkCoverSvg`, () => {
     }
   })
 
-  it(`passes every committed cover, so a hand edit that adds script fails`, async () => {
+  it(`passes every committed cover, so a hand edit that breaks a rule fails`, async () => {
     const names = (await denoFileSystem.readDir(SEED_COVERS_DIR))
       .map(({ name }) => name).filter((name) => name.endsWith(`.svg`))
     // A test that finds no cover proves nothing.
