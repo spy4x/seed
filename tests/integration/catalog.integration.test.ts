@@ -38,7 +38,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * their audit rows, the version check, retried creates, colours, sizes and sold-out sizes, photos
  * and their images, categories, and what the public website may read.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -380,9 +380,14 @@ Deno.test(`an item keeps ${CATALOG_PHOTOS_MAX} photos at most`, async () => {
 
 /**
  * The admin's catalog service over `sql`, with a file store that records every key stored and
- * deleted. `onPut` runs inside each put, so a test can act while bytes are being stored.
+ * deleted. `onPut` runs inside each put, so a test can act while bytes are being stored. With
+ * `deleteFails` every delete is recorded, then rejected, as by a store that does not answer.
  */
-function uploads(sql: postgres.Sql, onPut: () => Promise<unknown> = () => Promise.resolve()) {
+function uploads(
+  sql: postgres.Sql,
+  onPut: () => Promise<unknown> = () => Promise.resolve(),
+  deleteFails = false,
+) {
   const stored: string[] = []
   const deleted: string[] = []
   const files = {
@@ -390,7 +395,9 @@ function uploads(sql: postgres.Sql, onPut: () => Promise<unknown> = () => Promis
       stored.push(key)
       await onPut()
     },
-    delete: (key: string) => (deleted.push(key), Promise.resolve()),
+    delete: (key: string) => (
+      deleted.push(key), deleteFails ? Promise.reject(new Error(`store down`)) : Promise.resolve()
+    ),
     read: () => Promise.resolve(null),
   }
   const settings = { currency: `USD`, languages: [`en`, `vi`] }
@@ -559,6 +566,54 @@ Deno.test(`a photo over the item's limit is refused, and its bytes deleted`, asy
     expect(await refusal(() => catalog.addPhoto(item.id, uuidV7(), BYTES, actor))).toBe(`TOO_MANY`)
     expect(stored).toHaveLength(1)
     expect(deleted).toEqual(stored)
+  })
+})
+
+/** The object keys waiting in `file_deletions`, in order. */
+async function queuedDeletions(sql: postgres.Sql): Promise<string[]> {
+  const rows = await sql<{ objectKey: string }[]>`
+    SELECT object_key FROM file_deletions ORDER BY object_key
+  `
+  return rows.map((row) => row.objectKey)
+}
+
+Deno.test(`bytes no photo keeps are queued for the worker when the store fails to delete them`, async () => {
+  await withSchema(async (sql) => {
+    const actor = await operator(sql)
+    const failing = uploads(sql, undefined, true)
+    const item = await failing.catalog.createItem(uuidV7(), jacket().fields, actor)
+    const id = uuidV7()
+    const first = await failing.catalog.addPhoto(item.id, id, BYTES, actor)
+    // A retry of a kept photo still answers that photo.
+    expect(await failing.catalog.addPhoto(item.id, id, BYTES, actor)).toEqual(first)
+    expect(failing.deleted).toEqual([failing.stored[1]])
+
+    // An item that goes while its photo is stored still answers null.
+    const other = await failing.catalog.createItem(
+      uuidV7(),
+      jacket({ slug: `other` }).fields,
+      actor,
+    )
+    const gone = uploads(sql, () => sql`DELETE FROM catalog_items WHERE id = ${other.id}`, true)
+    expect(await gone.catalog.addPhoto(other.id, uuidV7(), BYTES, actor)).toBeNull()
+    expect(gone.deleted).toEqual(gone.stored)
+
+    expect(await queuedDeletions(sql)).toEqual([failing.stored[1], gone.stored[0]].sort())
+  })
+})
+
+Deno.test(`a refused photo whose bytes the store fails to delete is queued, and still refused`, async () => {
+  await withSchema(async (sql) => {
+    const { catalog, stored, deleted } = uploads(sql, undefined, true)
+    const actor = await operator(sql)
+    const item = await catalog.createItem(uuidV7(), jacket().fields, actor)
+    for (let n = 0; n < CATALOG_PHOTOS_MAX; n++) {
+      await catalog.addPhoto(item.id, uuidV7(), BYTES, actor)
+    }
+    stored.length = 0
+    expect(await refusal(() => catalog.addPhoto(item.id, uuidV7(), BYTES, actor))).toBe(`TOO_MANY`)
+    expect(deleted).toEqual(stored)
+    expect(await queuedDeletions(sql)).toEqual(stored)
   })
 })
 

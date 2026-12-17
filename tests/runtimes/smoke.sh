@@ -22,7 +22,14 @@ if [ -z "${RUNTIMES_SMOKE_COPY:-}" ]; then
   git ls-files -z --cached --others --exclude-standard |
     tar --null --ignore-failed-read -T - -cf - | tar -xf - -C "$COPY"
   cd "$COPY"
-  deno install --frozen
+  # The copy has no node_modules, so this downloads every npm package again. A dropped connection
+  # failed two nightly runs in a row, so it gets three tries.
+  for try in 1 2 3; do
+    deno install --frozen && break
+    [ "$try" = 3 ] && exit 1
+    echo "deno install failed (try $try of 3); retrying in 10 s"
+    sleep 10
+  done
   RUNTIMES_SMOKE_COPY=1 bash tests/runtimes/smoke.sh
   exit
 fi
@@ -31,7 +38,8 @@ RUNTIMES=${RUNTIMES:-deno node bun}
 API_PORT=${API_PORT:-8000}
 MPA_PORT=${MPA_PORT:-8001}
 
-# The API reads vapid.json from its working directory. Reuse existing keys; never replace them, and
+# The API and the worker read vapid.json from their working directory. Reuse existing keys; never
+# replace them, and
 # never leave a file in infra/configs/ that was not there.
 if [ -e vapid.json ]; then
   echo "vapid.json exists in the repository root; move it away first"

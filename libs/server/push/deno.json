@@ -1,0 +1,6 @@
+{
+  "tasks": {
+    "check": "deno check web-push-service.ts push-token-store.ts testing.ts",
+    "test": "deno test web-push-service.test.ts"
+  }
+}

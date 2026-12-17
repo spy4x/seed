@@ -906,3 +906,31 @@ describe("which end of a session is the person's own choice", () => {
     expect(signOutChosen.value).toBe(false)
   })
 })
+
+describe("a session that still owes its one-time code has no user", () => {
+  beforeEach(() => useFlagStorage(memoryFlags()))
+  afterEach(() => {
+    useFlagStorage(undefined)
+    globalThis.fetch = realFetch
+    sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false, isReady: false }
+  })
+
+  it("ignores the remembered user when /me answers 202", async () => {
+    meAnswers(202)
+
+    await bootstrapSession(() => ({ id: 5 } as User))
+
+    expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+
+  it("leaves the user empty when the password check answers 202", async () => {
+    meAnswers(202)
+
+    const result = await signIn("ada@example.com", "secret-pass")
+
+    expect(result).toEqual({ ok: true, mfaRequired: true })
+    expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+})

@@ -34,4 +34,11 @@ describe("API_BODIES", () => {
       .toEqual({ ...fields, [BOT_CHECK_FIELD]: "token-1" })
     expect(API_BODIES.subscribe(form(fields))).toEqual(fields)
   })
+
+  it("forwards the subscribe form's ticket, and leaves an empty one out", () => {
+    const fields = { email: "ada@example.com", list: "news" }
+    expect(API_BODIES.subscribe(form({ ...fields, ticket: "signed-ticket" })))
+      .toEqual({ ...fields, ticket: "signed-ticket" })
+    expect(API_BODIES.subscribe(form({ ...fields, ticket: "" }))).toEqual(fields)
+  })
 })

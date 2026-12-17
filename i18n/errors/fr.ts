@@ -129,8 +129,7 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "Ce canal n’existe plus.",
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "C’est le compte administrateur de la démo. Connectez-vous plutôt avec lui dans le panneau d’administration.",
-  "Reason.DEMO_REFUSED":
-    "Indisponible dans la démo publique : cette action modifierait le vrai site web ou enverrait des e-mails à de vraies personnes.",
+  "Reason.DEMO_REFUSED": "Le compte administrateur de la démo publique ne peut pas faire ça.",
   "Reason.FILE_CONTENT": "Le contenu de ce fichier ne correspond pas à son type.",
   "Reason.FILE_MISSING": "Aucun fichier n’est arrivé. Choisissez un fichier et réessayez.",
   "Reason.FILE_TOO_LARGE": "Ce fichier est trop volumineux.",
@@ -146,6 +145,8 @@ export default {
   "Reason.IDEMPOTENCY_KEY_REUSED":
     "Un problème est survenu lors de l’envoi. Rechargez la page et réessayez.",
   "Reason.ID_ALREADY_EXISTS": "Cet élément existe déjà. Rechargez la page et réessayez.",
+  "Reason.IMPORT_BUSY":
+    "Cette importation est encore en cours de traitement. Réessayez dans un instant.",
   "Reason.IMPORT_REFUSED": "Impossible d’importer ce fichier. Rien n’a été modifié.",
   "Reason.INTERNAL_ERROR": "Un problème est survenu de notre côté. Réessayez.",
   "Reason.INVALID_CURSOR": "La liste a changé. Rechargez la page.",
@@ -241,6 +242,12 @@ export default {
   "Reason.USER_NOT_ACTIVE": "Ce compte n’est pas actif.",
   "Reason.VERSION_CONFLICT":
     "Quelqu’un d’autre a modifié cet élément. Rechargez pour voir ses modifications.",
+  "Reason.VIDEO_ALREADY_SENT":
+    "Un canal a déjà envoyé cette vidéo, elle ne peut donc plus être retirée.",
+  "Reason.VIDEO_CUT_CHANGED":
+    "Une nouvelle version est arrivée depuis que vous avez regardé celle-ci. Regardez la nouvelle, puis approuvez-la.",
+  "Reason.VIDEO_NOT_APPROVED":
+    "Cette vidéo est un brouillon, il n’y a donc pas d’approbation à retirer.",
   "Reason.VIDEO_NOT_DRAFT":
     "Cette vidéo est approuvée ou publiée. Envoyez une nouvelle version pour modifier son texte.",
   "Reason.VIDEO_NOT_FOUND":

@@ -123,6 +123,7 @@ export const GROUPS: TestGroup[] = [
       `tests/compose-deno-dir.test.ts`,
       `tests/compose-profiles.test.ts`,
       `tests/compose-images.test.ts`,
+      `tests/compose-assetlinks.test.ts`,
     ],
   },
   {
@@ -149,7 +150,7 @@ export const GROUPS: TestGroup[] = [
     flags: [
       `--allow-read=apps/android/capacitor.config.json,apps/ios/capacitor.config.json,apps/ios/ios/App/App/Info.plist`,
     ],
-    paths: [`tests/ios-app.test.ts`],
+    paths: [`tests/native-apps.test.ts`],
   },
   {
     flags: [`--allow-read=libs/server/db/migrations`],
@@ -230,7 +231,10 @@ export const GROUPS: TestGroup[] = [
     paths: [`tests/no-uuid-v4.test.ts`],
   },
   // Reads every TypeScript file git tracks, which `git ls-files` lists.
-  { flags: [`--allow-read=.`, `--allow-run=git`], paths: [`tests/file-size.test.ts`] },
+  {
+    flags: [`--allow-read=.`, `--allow-run=git`],
+    paths: [`tests/file-size.test.ts`, `tests/no-lib-back-imports.test.ts`],
+  },
   { flags: [`--allow-read=apps,libs,e2e`], paths: [`tests/no-issue-numbers-in-comments.test.ts`] },
   { flags: [`--allow-read=e2e`], paths: [`tests/e2e-run-scripts.test.ts`] },
   {

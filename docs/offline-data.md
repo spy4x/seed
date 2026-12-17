@@ -118,7 +118,9 @@ The API's feature routes put a `reason` in every error ([api-errors.md](api-erro
 | 401 or 403           | A refusal: the copy is deleted.         |
 
 The rule is `isForeignAnswer` in `@spy4x/realtime`. The rate limiter's 429 and the auth routes'
-errors carry no reason, so with a saved copy, those show the copy too.
+errors carry no reason, so with a saved copy, those show the copy too. Without one, the screen
+says the server cannot be reached for each of these answers, as it does offline (`failureMessage`
+in `apps/spa/src/i18n.ts`).
 
 ## Next
 

@@ -57,8 +57,8 @@ out from elsewhere gets no more notifications: "sign out other devices", ending 
 password change or first password that signs the others out, turning on two-factor, an address
 change, an administrator's block or sign-out, a reset (every subscription), unlinking a sign-in
 method (the subscriptions of the sessions that method signed in, found before its key is deleted,
-#572), and a sign-in by password, link, provider or passkey that replaces this browser's earlier
-session of another person. Account deletion and a plain sign-out remove none. A step that gives this
+#572), signing out on this browser (#1700), and a sign-in by password, link, provider or passkey
+that replaces this browser's earlier session of another person. Account deletion removes none. A step that gives this
 device a new session of the same person (a password change, an address move, signing in again over
 its own session) moves its subscription to it.
 
@@ -218,7 +218,8 @@ locks both groups in id order, checks edit rights in both on the locked rows, re
 each (`group.data_moved_out`, `group.data_moved_in`), runs every aggregate in `MOVABLE_AGGREGATES`
 (`apps/api/services/db-base.ts`) and writes one audit event per group; any failure rolls back the
 lot. A group with nothing to move is refused (`NOTHING_TO_MOVE`), moving into the same group is
-`SAME_GROUP`, and notes deleted earlier stay behind. The target's note cap is read by the gate and
+`SAME_GROUP`, and notes deleted earlier stay behind. Import records move whatever their status,
+so a saved import's Undo works in the target. The target's note cap is read by the gate and
 counted by the repository, which refuses with the plan refusal. The settings menu offers it as "Move
 all data to...", then the delete confirmation. A new aggregate registers as described in
 [Delete, move and export an aggregate](aggregate-lifecycle.md), "Register it for move all data".

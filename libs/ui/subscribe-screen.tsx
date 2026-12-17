@@ -37,7 +37,7 @@ const samePath: LocalizePath = (path) => path
  * through `statusRef` when the card replaces a form on the same page, and through `autofocus` when
  * the server draws it as the page's result, so a screen reader reads the outcome either way. `class` is only for the subscribe page, which the website places in a wide column.
  */
-function Outcome(
+export function Outcome(
   { title, text, link, navigate, statusRef, e2e, class: className }: {
     title: string
     text: string
@@ -77,7 +77,9 @@ function Outcome(
 const SUBSCRIBE_WIDTH = "max-w-md"
 
 /** An error under a form that the API tied to no field. It takes focus when it appears. */
-function FormError({ error, e2e }: { error: string | null; e2e: string }): JSX.Element | null {
+export function FormError(
+  { error, e2e }: { error: string | null; e2e: string },
+): JSX.Element | null {
   const message = useFocusOnError<HTMLParagraphElement>(error)
   if (!error) return null
   return (
@@ -109,6 +111,11 @@ export interface SubscribeFormProps {
   /** The page's language, posted as a hidden field: the mails are written in it. */
   language?: string
   /**
+   * The signed ticket the page got from the API, posted as a hidden field: the API mails only
+   * for a form opened at least a moment before. Left out when the page could not get one.
+   */
+  ticket?: string
+  /**
    * The bot check (docs/bot-check.md), drawn before the submit button: the app's `Turnstile`, or
    * the website's `turnstileField`. Left out, no widget.
    */
@@ -117,7 +124,7 @@ export interface SubscribeFormProps {
 
 /**
  * Asks for the address to send news to. Without `onSubmit` the form posts `{ email, list,
- * language }` and the honeypot field to its route; with it the app takes the submit over. The
+ * language, ticket }` and the honeypot field to its route; with it the app takes the submit over. The
  * answer is the same for an address already on the list, so the form never says which.
  */
 export function SubscribeForm(
@@ -131,6 +138,7 @@ export function SubscribeForm(
     onSubmit,
     localize = samePath,
     language,
+    ticket,
     botCheck,
   }: SubscribeFormProps,
 ): JSX.Element {
@@ -163,6 +171,7 @@ export function SubscribeForm(
           {honeypotField(HONEYPOT_FIELD_NAME, t("NewsletterForm.honeypot"))}
           <input type="hidden" name="list" value={list} />
           <input type="hidden" name="language" value={language ?? ""} />
+          {ticket && <input type="hidden" name="ticket" value={ticket} />}
           <Field id="subscribe-email" label={t("SubscribeForm.email")} error={error} required>
             <Input
               ref={field}

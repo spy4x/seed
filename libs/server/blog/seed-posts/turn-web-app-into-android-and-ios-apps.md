@@ -147,7 +147,7 @@ most ten domains. `limitsNavigationsToAppBoundDomains` turns the restriction on.
 app, so it can hide everything that sells.
 
 Change your domain and forget the plist, and the app still opens, but it quietly works only
-online. Nobody ever reports that bug, because it looks like bad Wi-Fi. So `tests/ios-app.test.ts`
+online. Nobody ever reports that bug, because it looks like bad Wi-Fi. So `tests/native-apps.test.ts`
 fails when the host the app opens is missing from the list. The details are in
 [`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md).
 

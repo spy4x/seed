@@ -33,7 +33,8 @@ one group. Every member reads notes; an editor or above writes them.
 
 | File           | What it holds                                                                                |
 | -------------- | -------------------------------------------------------------------------------------------- |
-| `+lib.ts`      | The `Note` shape, request schemas, errors, commands, queries, event kinds, the authorization rule and the `NoteRepository` port |
+| `+lib.ts`      | The `Note` shape, request schemas, commands, queries, event kinds, the authorization rule and the `NoteRepository` port |
+| `errors.ts`    | `NoteError` and its codes. A module beside `+lib.ts` imports a value from the module that defines it, never from `+lib.ts`: the Vite dev server would load `+lib.ts` twice and `instanceof` would fail (`tests/no-lib-back-imports.test.ts`) |
 | `+lib.test.ts` | Tests of the schemas and the authorization rule                                              |
 
 The request schemas are arktype. Their field names are also the form's field names and the socket

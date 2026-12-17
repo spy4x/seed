@@ -8,6 +8,7 @@ import {
   BLOG_POST_JOBS,
   BLOG_PUBLISH_JOB,
   BLOG_SHARE_RESULTS_JOB,
+  BLOG_VIDEO_SEND_JOB,
 } from "@domain/blog"
 import { CATALOG_INDEXNOW_JOB } from "@domain/catalog"
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
@@ -33,6 +34,7 @@ import { SIGN_IN_CODE_MAIL_JOB } from "./sign-in-code-mail.ts"
 import { STARTER_DATA_JOB } from "./starter-data.ts"
 import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "../files/images.ts"
 import { TELEGRAM_NOTIFICATION_JOB } from "./telegram-notification.ts"
+import { PUSH_NOTIFICATION_JOB } from "./push-notification.ts"
 import { WEEKLY_DIGEST_MAIL_JOB, WEEKLY_DIGEST_SCHEDULE_JOB } from "./weekly-digest-mail.ts"
 import { IMPORT_COMMIT_JOB, IMPORT_READ_JOB } from "../imports/postgres-import-repository.ts"
 import {
@@ -64,6 +66,7 @@ const QUEUED_KINDS = [
   DATA_EXPORT_MAIL_JOB,
   DATA_EXPORT_EXPIRE_JOB,
   TELEGRAM_NOTIFICATION_JOB,
+  PUSH_NOTIFICATION_JOB,
   WEEKLY_DIGEST_SCHEDULE_JOB,
   WEEKLY_DIGEST_MAIL_JOB,
   ...Object.values(BILLING_NOTICE_JOBS),
@@ -76,6 +79,7 @@ const QUEUED_KINDS = [
   BLOG_INDEXNOW_JOB,
   CATALOG_INDEXNOW_JOB,
   BLOG_CROSSPOST_JOB,
+  BLOG_VIDEO_SEND_JOB,
   BLOG_SHARE_RESULTS_JOB,
   ...Object.values(BLOG_POST_JOBS),
   IMPORT_READ_JOB,
@@ -208,5 +212,32 @@ describe(`createOutboxProcessor`, () => {
     createOutboxProcessor(sql, mail, null, null, 0, true, null, [job])
     createOutboxProcessor(sql, mail, null, null, 0, true, null, [job], null, client)
     expect(seen).toEqual([null, client])
+  })
+
+  it(`hands every job the push service it was given, and null when left out`, () => {
+    const seen: JobDeps[`push`][] = []
+    const job = defineJob({
+      kind: `reports.daily`,
+      label: `Daily report`,
+      handler: ({ push }) => (seen.push(push), async () => {}),
+    })
+    const sql = (() => {}) as unknown as postgres.Sql
+    const mail = { store: {} as never, sender: null, brand: { webAppUrl: `` }, log: () => {} }
+    const push = { send: () => Promise.reject(new Error(`unused`)) }
+    const off = [
+      null,
+      null,
+      null,
+      null,
+      null,
+      undefined,
+      null,
+      undefined,
+      undefined,
+      undefined,
+    ] as const
+    createOutboxProcessor(sql, mail, null, null, 0, true, null, [job])
+    createOutboxProcessor(sql, mail, null, null, 0, true, null, [job], ...off, push)
+    expect(seen).toEqual([null, push])
   })
 })

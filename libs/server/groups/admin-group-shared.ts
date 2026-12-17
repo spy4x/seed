@@ -70,7 +70,7 @@ export function toPerson(id: number, name: string | null, email: string | null):
  * The invitation's state, in the order its own refusal checks it: revoked, declined, used up,
  * expired, else pending.
  */
-export function invitationState(sql: postgres.Sql) {
+export function invitationState(sql: postgres.Sql | postgres.TransactionSql) {
   return sql`
     CASE
       WHEN i.revoked_at IS NOT NULL THEN 'revoked'

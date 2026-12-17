@@ -162,6 +162,8 @@ Deno.test("still sends what the images need", async () => {
       "libs/ui/frame.tsx",
       "infra/scripts/db-migrate.ts",
       "deno.lock",
+      // deno install --frozen compares deno.lock with the npm overrides in package.json.
+      "package.json",
       "e2e/plan-limits.e2e.ts",
     ]
   ) {

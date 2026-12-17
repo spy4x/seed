@@ -3,7 +3,7 @@ import { useEffect, useMemo } from "preact/hooks"
 import { useLocation, useSearch } from "wouter-preact"
 import { IconPencilSquare } from "@spy4x/preact-icons"
 import { UnsavedGuard } from "@spy4x/preact-ui/unsaved-guard"
-import { parseBlogStatusFilter } from "@domain/blog"
+import { parseBlogStatusFilter, PostVideoKind, postVideoKindOf } from "@domain/blog"
 import {
   ADMIN_BLOG_PATHS,
   type AdminBlogFilter,
@@ -16,10 +16,12 @@ import {
   AdminBlogChannelsScreen,
 } from "@ui/admin-blog-channels.tsx"
 import { AdminBlogSharingScreen } from "@ui/admin-blog-sharing.tsx"
+import { ADMIN_BLOG_VIDEO_PATH, AdminBlogVideoScreen } from "@ui/admin-blog-video.tsx"
 import { useAdminText } from "@ui/i18n.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { type BlogState, createBlogState } from "./state.ts"
 import { createSharingState, type SharingState } from "./sharing-state.ts"
+import { createVideoState, type VideoState } from "./video-state.ts"
 
 /** How long after the last keystroke the Problems panel checks the body again, in ms. */
 const PROBLEMS_CHECK_DELAY = 1_000
@@ -312,6 +314,71 @@ function BlogSharingView(
   )
 }
 
+/** One video state per signed-in session, as for the blog's own. */
+const videoStates = new WeakMap<AdminContext, VideoState>()
+
+function videoState(context: AdminContext): VideoState {
+  let state = videoStates.get(context)
+  if (!state) {
+    state = createVideoState(context.request, context.toasts)
+    videoStates.set(context, state)
+  }
+  return state
+}
+
+/** A post's video and Short, at `/blog/:id/video`; `?kind=short` opens the Short's tab. */
+function BlogVideoView(
+  { context, params }: { context: AdminContext; params: Record<string, string> },
+): JSX.Element {
+  const state = videoState(context)
+  const t = useAdminText()
+  const [, go] = useLocation()
+  const postId = params.id
+  const kind = postVideoKindOf(new URLSearchParams(useSearch()).get(`kind`) ?? ``) ??
+    PostVideoKind.VIDEO
+  useEffect(() => {
+    void state.load(postId)
+  }, [postId, context])
+  const page = state.page.value
+  const current = page.postId === postId
+  return (
+    <>
+      <AdminBlogVideoScreen
+        postId={postId}
+        postTitle={current ? page.postTitle : null}
+        kind={kind}
+        onKindChange={(next) =>
+          context.navigate(ADMIN_BLOG_VIDEO_PATH(postId, next), { replace: true })}
+        videos={current ? page.videos : null}
+        loadError={current ? page.loadError : null}
+        onRetry={() => void state.load(postId)}
+        form={current ? state.form(kind) : null}
+        errors={page.errors}
+        pending={page.pending}
+        withdrawError={page.withdrawError}
+        onChange={(form) => state.edit(kind, form)}
+        onSave={() => void state.save(kind)}
+        onApprove={() => void state.approve(kind)}
+        onWithdraw={() => void state.withdraw(kind)}
+        onWithdrawClose={state.closeWithdraw}
+        navigate={context.navigate}
+      />
+      <UnsavedGuard
+        when={state.unsaved()}
+        owns={(url) => url.origin === globalThis.location?.origin}
+        navigate={go}
+        leaveGuard={context.leaveGuard}
+        labels={{
+          title: t.t(`AdminApp.leaveTitle`),
+          message: t.t(`AdminBlogVideo.leaveMessage`),
+          leave: t.t(`AdminApp.leave`),
+          stay: t.t(`AdminApp.keepEditing`),
+        }}
+      />
+    </>
+  )
+}
+
 /** Posts on the public website: the list, the editor, the sharing channels and checklists. */
 export const blogModule: AdminModule = {
   id: `blog`,
@@ -322,6 +389,7 @@ export const blogModule: AdminModule = {
     { path: ADMIN_BLOG_SHARING_PATHS.channels, View: BlogChannelsView },
     { path: `/blog/channels/:id`, View: BlogChannelView },
     { path: `/blog/:id/sharing`, View: BlogSharingView },
+    { path: `/blog/:id/video`, View: BlogVideoView },
     // One route for `/blog/new` and `/blog/:id`, so the first save's move to the post's address
     // keeps the same editor mounted, and with it the field and caret being typed in.
     { path: `/blog/:id`, View: BlogEditorView },

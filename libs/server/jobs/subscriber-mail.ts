@@ -191,7 +191,7 @@ interface IssueRow {
  * one, or one whose page named none) counts as the main language's.
  */
 export async function subscribersInLanguage(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   list: string,
   language: Language,
 ): Promise<Set<string>> {

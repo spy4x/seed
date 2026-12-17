@@ -18,10 +18,14 @@
 #   - a proxy that serves them at one origin, `http://app.localhost:<port>`, and sets the client
 #     address headers itself, as Traefik does (`e2e-local-proxy.ts`);
 #   - the admin app's Vite dev server, and a second proxy that serves it with the API at
-#     `http://admin.localhost:<port>`, the admin host (`ADMIN_DOMAIN`) the operator area answers on.
+#     `http://admin.localhost:<port>`, the admin host (`ADMIN_DOMAIN`) the operator area answers on;
+#   - with `E2E_SITE=1` only, the public website: built (`deno task mpa:build`) and served at
+#     `http://site.localhost:<port>` against this stack's API. `deno task screens --site` sets it;
+#     without it nothing of the website is built or started.
 #
-# The specs name `http://app.localhost` and `http://admin.localhost` without a port, so they run
-# from a copy that names the ports, under `e2e/results/` (ignored by git). Line numbers in a report match the tracked specs.
+# The specs name `http://app.localhost`, `http://admin.localhost` and `http://site.localhost`
+# without a port, so they run from a copy that names the ports, under `e2e/results/` (ignored by
+# git). Line numbers in a report match the tracked specs.
 #
 # `E2E_SPA` says what serves the SPA:
 #   - `dev`: the Vite dev server, which compiles each module when a page asks for it;
@@ -78,7 +82,8 @@
 # Playwright workers passes 500.
 #   systemd-run --user --scope --quiet -p TasksMax=3000 -p MemoryMax=8G deno task e2e:local
 #
-# The API reads its web push keys from this run's scratch folder (`VAPID_KEYS_PATH`), a copy of
+# The API and the worker read their web push keys from this run's scratch folder
+# (`VAPID_KEYS_PATH`), a copy of
 # infra/configs/vapid.json or new keys, so nothing is written to the checkout's root or
 # infra/configs/. It never prints a secret.
 set -euo pipefail
@@ -164,7 +169,8 @@ cleanup() {
   trap - EXIT
   trap '' INT TERM
   log "cleaning up"
-  # Last started, first stopped: Playwright, the proxy, the dev server, the worker, the API.
+  # Last started, first stopped: Playwright, the website, the proxies and dev servers, the
+  # worker, the API, the files server.
   for ((i = ${#PIDS[@]} - 1; i >= 0; i--)); do stop_group "${PIDS[i]}"; done
   for name in "${CONTAINERS[@]}"; do
     timeout 60 "$CONTAINER" rm --force --volumes "$name" >/dev/null 2>&1
@@ -230,7 +236,7 @@ if [ "$SERVICES" = containers ]; then
   CONTAINERS+=("$PG_NAME")
   timeout 300 "$CONTAINER" run --detach --name "$PG_NAME" --pids-limit=500 --memory=2g \
     -e POSTGRES_USER=tester -e POSTGRES_PASSWORD="$DB_PASS" -e POSTGRES_DB=template_e2e \
-    -p 127.0.0.1::5432 docker.io/library/postgres:18.6-alpine >/dev/null
+    -p 127.0.0.1::5432 docker.io/library/postgres:19.0-alpine >/dev/null
   CONTAINERS+=("$KV_NAME")
   # REDISCLI_AUTH lets the `valkey-cli ping` below authenticate.
   timeout 300 "$CONTAINER" run --detach --name "$KV_NAME" --pids-limit=500 --memory=1g \
@@ -291,8 +297,8 @@ else
 fi
 
 # After the containers start: an engine that listens on the ports it publishes holds them by now.
-PORTS=$(spare_ports 6)
-read -r API_PORT SPA_PORT FRONT_PORT ADMIN_PORT ADMIN_FRONT_PORT FILES_PORT <<<"$PORTS"
+PORTS=$(spare_ports 7)
+read -r API_PORT SPA_PORT FRONT_PORT ADMIN_PORT ADMIN_FRONT_PORT FILES_PORT SITE_PORT <<<"$PORTS"
 # The installed nginx listens where apps/spa/nginx.conf says.
 [ "$BUILT_SERVER" = nginx ] && SPA_PORT=8080
 
@@ -470,6 +476,15 @@ start admin-proxy env FRONT_PORT="$ADMIN_FRONT_PORT" API_PORT="$API_PORT" SPA_PO
   infra/scripts/e2e-local-proxy.ts
 wait_for admin-proxy "${PIDS[-1]}" 30 answers "http://127.0.0.1:$ADMIN_FRONT_PORT/"
 
+if [ "${E2E_SITE:-}" = 1 ]; then
+  log "building the website"
+  timeout 600 deno task mpa:build
+  log "starting the website on 127.0.0.1:$SITE_PORT"
+  start site env API_URL="http://127.0.0.1:$API_PORT" MPA_DOMAIN="site.localhost:$SITE_PORT" \
+    deno serve --allow-all --port "$SITE_PORT" --host 127.0.0.1 apps/mpa/dist/server.js
+  wait_for site "${PIDS[-1]}" 60 answers "http://127.0.0.1:$SITE_PORT/health"
+fi
+
 # Chromium resolves *.localhost itself; Playwright's own requests ask the system resolver.
 getent hosts app.localhost >/dev/null 2>&1 ||
   log "warning: app.localhost does not resolve here; requests the specs make outside the browser will fail"
@@ -515,7 +530,8 @@ copy_specs() { # <all|offline|other>
     [ "$1" = all ] || [ "$1" = "$kind" ] || continue
     sed -e "s#http://app.localhost\"#http://app.localhost:$FRONT_PORT\"#g" \
       -e 's#from "\.\./#from "../../../#' \
-      -e "s#http://admin.localhost\"#http://admin.localhost:$ADMIN_FRONT_PORT\"#g" "$spec" \
+      -e "s#http://admin.localhost\"#http://admin.localhost:$ADMIN_FRONT_PORT\"#g" \
+      -e "s#http://site.localhost\"#http://site.localhost:$SITE_PORT\"#g" "$spec" \
       >"$COPY_DIR/$name"
   done
 }

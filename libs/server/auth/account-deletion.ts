@@ -75,7 +75,7 @@ export enum HardDeleteOutcome {
  * listed once, for its members: handing it over takes its billing along.
  */
 export async function accountDeletionBlockers(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   userId: number,
 ): Promise<AccountDeletionBlocker[]> {
   return await sql<AccountDeletionBlocker[]>`
@@ -132,7 +132,10 @@ export async function accountDeletionBlockers(
  * group locks conflict with the one an invitation's acceptance takes, so nobody joins a group of
  * theirs between the check and the request. `false` when the user is gone or already deleted.
  */
-export async function lockAccountForDeletion(tx: postgres.Sql, userId: number): Promise<boolean> {
+export async function lockAccountForDeletion(
+  tx: postgres.Sql | postgres.TransactionSql,
+  userId: number,
+): Promise<boolean> {
   const [user] = await tx`
     SELECT id FROM users WHERE id = ${userId} AND deleted_at IS NULL FOR UPDATE
   `
@@ -148,7 +151,7 @@ export async function lockAccountForDeletion(tx: postgres.Sql, userId: number): 
  * restore does not bring the invitations back: they are made again in a moment.
  */
 export async function recordAccountDeletion(
-  tx: postgres.Sql,
+  tx: postgres.Sql | postgres.TransactionSql,
   userId: number,
 ): Promise<AccountDeletionRequest> {
   const [request] = await tx<AccountDeletionRequest[]>`

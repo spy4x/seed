@@ -23,7 +23,8 @@ SPA_PORT=${SPA_PORT:-8002}
 SITE_PORT=$SPA_PORT
 export FRONT_PORT API_PORT MPA_PORT SPA_PORT SITE_PORT
 
-# The API reads vapid.json from its working directory. Reuse existing keys; never replace them, and
+# The API and the worker read vapid.json from their working directory. Reuse existing keys; never
+# replace them, and
 # never leave a file in infra/configs/ that was not there. Checked before the trap below, which
 # deletes the root vapid.json: only one this script made.
 if [ -e vapid.json ]; then

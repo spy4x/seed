@@ -19,8 +19,8 @@ default, never a value to keep for a secret.
 | `CONTAINER_PROVIDER`   | The container engine: `docker` or `podman`. Empty means Docker; anything else is refused.                    | `docker`           | [Deploy an update](deploy-updates.md)          |
 | `DEV_USER`             | The user the development containers run as, so what they write into the checkout is yours. Empty: `1000:1000`; `0:0` under rootless Podman. | `1000:1000` | [Local stack](local-stack.md#use-podman) |
 | `DOMAIN`               | The product's host: the SPA, the API and the bundled file store.                                             | `app.localhost`    | [Deploy](deploy.md#dns)                        |
-| `DEV_EMAIL`            | The contact address sent with web push messages. The API refuses to start without it.                        | `dev@example.com`  |                                                |
-| `VAPID_KEYS_PATH` | Where the API reads its web push keys. Empty: `./vapid.json`, where compose mounts `infra/configs/vapid.json`; `deno task e2e:local` points it at a file of its own. | empty | |
+| `DEV_EMAIL`            | The contact address sent with web push messages. The API and the worker refuse to start without it.          | `dev@example.com`  |                                                |
+| `VAPID_KEYS_PATH` | Where the API and the worker read their web push keys. Empty: `./vapid.json`, where compose mounts `infra/configs/vapid.json`; `deno task e2e:local` points it at a file of its own. | empty | |
 | `DENO_LOG`             | How much the API and the worker log: `info`, or `debug`, which logs every request.                           | `info`             | [Load tests](load-tests.md)                    |
 | `COMPOSE_BAKE`         | Docker Compose's own setting: build the images with Bake.                                                    | `true`             |                                                |
 | `COMPOSE_PROFILES`     | The optional parts Compose starts, comma-separated; empty starts only the must-haves. Profiles below. | `monitoring,files` |                                                |
@@ -269,6 +269,16 @@ routes answer 404. Register `https://<DOMAIN>/api/auth/google/callback`, or `/gi
 | `GITHUB_CLIENT_ID`     | GitHub's client id.     | [Sign-in providers](sign-in-providers.md) |
 | `GITHUB_CLIENT_SECRET` | GitHub's client secret. | [Sign-in providers](sign-in-providers.md) |
 
+## Passkeys in the Android app
+
+Set both or neither; one alone, or a malformed value, stops the API at start. Set, the site
+publishes `/.well-known/assetlinks.json` for the app and the API accepts the app's passkeys.
+
+| Variable                    | What it does                                                                             | Guide                                  |
+| --------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------- |
+| `ANDROID_APP_ID`            | The Android app's id, such as `com.example.app`.                                         | [The Android app](android.md#passkeys) |
+| `ANDROID_CERT_FINGERPRINTS` | The SHA-256 fingerprints of the keys that sign the app, comma-separated, colons optional. | [The Android app](android.md#passkeys) |
+
 ## Telegram
 
 | Variable                  | What it does                                                                                               | Guide                   |
@@ -293,7 +303,7 @@ routes answer 404. Register `https://<DOMAIN>/api/auth/google/callback`, or `/gi
 | `SPA_REALTIME`                   | `false` or `0` turns the WebSocket off: the page uses HTTP and checks for changes every 30 seconds. | [Offline](offline.md)                |
 | `SPA_OFFLINE`                    | `false` or `0` turns the offline layer off: no device copy and no queue of writes.                  | [Offline](offline.md)                |
 | `SPA_NOTES`                      | `false` or `0` hides the notes example's screens, with the API's `NOTES=false`.                     | [Start a product](start-a-product.md#settings) |
-| `SPA_CPU_LIMIT`, `SPA_MEM_LIMIT` | The SPA container's limits. Example: `4`, `4G`, which the development Vite server needs.            |                                      |
+| `SPA_CPU_LIMIT`, `SPA_MEM_LIMIT` | The SPA container's limits. Example: `4`, `4G`, which the development Vite server needs. On a server, `1` and `512M`: Docker refuses more CPUs than the server has. |                                      |
 | `ADMIN_DEV_MEM_LIMIT` | The development admin container's memory limit, for its Vite server. `1G` when empty. |  |
 
 ## Backups

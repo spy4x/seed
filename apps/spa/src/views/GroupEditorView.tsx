@@ -29,7 +29,7 @@ import { GroupBillingView } from "./BillingViews.tsx"
 import { GroupActivityView } from "./GroupActivityView.tsx"
 import { toasts } from "../state/toasts.ts"
 import { isSpaPath } from "./spa-paths.ts"
-import { sellingOn } from "../ios-app.ts"
+import { sellingOn } from "../native-app.ts"
 import { currentLayer } from "../modules.ts"
 import { languages } from "../i18n.ts"
 import { isolate } from "@spy4x/preact-ui/bdi"
@@ -139,8 +139,8 @@ export function GroupTransfer(
 /**
  * `/groups/:groupId/:tab?`: the group's page on the tab its address names. The old plans page
  * (`/pricing`) opens the Billing tab, and an address with any other last part opens the
- * General tab, both in place of the address they came with. Inside the iOS app, which sells nothing,
- * the Billing tab and `/pricing` open the General tab too.
+ * General tab, both in place of the address they came with. Inside the iOS and Android apps, which sell
+ * nothing, the Billing tab and `/pricing` open the General tab too.
  */
 export function GroupPage({ groupId, tab }: { groupId: string; tab?: string }) {
   const [, navigate] = useLocation()

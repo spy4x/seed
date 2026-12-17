@@ -41,6 +41,29 @@ dark, at 390, 360 and 1440 px, on the same stack of its own, and prints the fold
 | An SPA page, as a new user | `deno task screens /notes`                    |
 | A page nobody signed in to | `deno task screens /sign-in --as guest`       |
 | An admin page, as operator | `deno task screens /users --admin`            |
+| A website page             | `deno task screens /features --site`          |
+
+With `--site` the stack also builds and serves the public website, and nobody is signed in. The
+website's Arabic page is the same path under `/ar` (`/features` → `/ar/features`), so a page
+whose Arabic address differs, such as a translated blog post, gets Arabic shots of what that
+`/ar` path answers instead.
+
+A screen that needs data takes `--state <name>`: before the browser signs in, the walk prepares
+its new account, and the values the state answers fill the route's `:name` placeholders. It works
+with `--admin` too, but not with `--as guest` or `--site`, where nobody has an account.
+
+```sh
+deno task screens /groups/:group/billing --state gift  # a group an operator gave the paid plan
+deno task screens /groups/:group --state member        # a group the account is an editor of
+```
+
+- `gift`: the account owns a new group that an operator gave the paid plan; `:group` is its id.
+- `member`: the account is an editor, not the owner, of another new account's group; `:group` is
+  its id.
+
+A product adds its own state as one more entry of `WALK_STATES` in
+[`e2e/fixtures/walk-states.ts`](../e2e/fixtures/walk-states.ts): a description and a setup that
+answers the placeholders' values and the extra logins to delete.
 
 ## The two passes
 

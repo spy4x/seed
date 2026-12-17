@@ -24,7 +24,7 @@ export interface AuditEventInput {
  * file reads use it, whose index makes a repeated request write one row.
  */
 export async function writeAuditEvent(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   event: AuditEventInput,
   options: { ignoreRepeat?: boolean } = {},
 ): Promise<void> {

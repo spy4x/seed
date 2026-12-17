@@ -4,6 +4,7 @@ import postgres from "postgres"
 import {
   type AttachmentRules,
   attachmentRulesOf,
+  DEFAULT_GRACE_DAYS,
   type Entitlements,
   entitlementsOf,
   FREE_PLAN_ID,
@@ -47,8 +48,8 @@ import { applyMigrations, migrationNames } from "./migrations.ts"
  * Attachments on two kinds of record against Postgres (#1180): the notes' kind and a second kind
  * this test adds the way a product would, with its own record table, attachment table and the
  * shared deletion trigger. One step per state of the issue's table. Needs `DB_HOST`, `DB_USER`,
- * `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it fails when they are missing rather than
- * skipping.
+ * `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they are missing rather
+ * than skipping.
  */
 
 const TASK_NOT_FOUND = `TASK_NOT_FOUND`
@@ -457,7 +458,10 @@ Deno.test("attachments on two record kinds against Postgres", async (t) => {
       expect(files?.files.map((file) => [file.id, file.kind, file.recordTitle]).sort()).toEqual(
         [[onTask.id, `task`, `Pay rent`], [onNote.id, `note`, `Trip`]].sort(),
       )
-      expect((await rows.find(groupId))?.counts).toMatchObject({ files: 2, fileBytes: 200 })
+      expect((await rows.find(groupId, DEFAULT_GRACE_DAYS))?.counts).toMatchObject({
+        files: 2,
+        fileBytes: 200,
+      })
       expect(await rows.file(groupId, onTask.id)).toMatchObject({ kind: `task`, recordId: task })
 
       const operator = { id: editor, role: 1 } as never

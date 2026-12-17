@@ -443,7 +443,7 @@ describe(`AdminPreferencesGroup`, () => {
     expect($(`[data-e2e="admin-user-preferences-formats"]`)?.textContent).toContain(
       `German (Germany)`,
     )
-    expect(document.body.textContent).toContain(`Tokyo, Asia · GMT+9`)
+    expect(document.body.textContent).toContain(`Tokyo, Asia\u00a0· GMT+9`)
     expect(document.body.textContent).toContain(`21:05 there now`)
     expect($(`[data-e2e="admin-user-preferences-first-day"] dd`)?.textContent).toBe(`Sunday`)
     expect(document.querySelector(`button`)).toBeNull()

@@ -80,7 +80,8 @@ export const subscribeHandlers = define.handlers({
   GET(ctx) {
     if (!ctx.state.newsletter) return renderOff(ctx, FORM_ACTIONS.subscribe, subscribeHead)
     const sent = ctx.url.searchParams.get("state") === "sent"
-    return renderSubscribe(ctx, { email: "", sent, error: null, status: 200 })
+    const ticket = ctx.state.formTicket
+    return renderSubscribe(ctx, { email: "", sent, error: null, status: 200, ticket })
   },
   async POST(ctx) {
     if (!ctx.state.newsletter) return renderOff(ctx, FORM_ACTIONS.subscribe, subscribeHead)
@@ -91,6 +92,8 @@ export const subscribeHandlers = define.handlers({
     if (ctx.state.botCheckSiteKey && !(BOT_CHECK_FIELD in body)) {
       return renderSubscribe(ctx, {
         email: body.email,
+        // The footer's ticket, already aged, so the next press counts as a person's.
+        ticket: body.ticket,
         sent: false,
         error: null,
         handoff: true,
@@ -106,6 +109,8 @@ export const subscribeHandlers = define.handlers({
     const tokenRefused = Boolean(readApiError(answer.body)?.fields?.[BOT_CHECK_FIELD])
     return renderSubscribe(ctx, {
       email: body.email,
+      // The posted ticket, already aged: a retry right away still counts as a person's.
+      ticket: body.ticket,
       sent: false,
       error: tokenRefused ? null : message,
       botCheckError: tokenRefused ? message : undefined,
@@ -150,6 +155,7 @@ function renderSubscribe(
     email: string
     sent: boolean
     error: string | null
+    ticket?: string
     /** The footer's post came without the bot check: the page asks for it and takes focus. */
     handoff?: boolean
     /** The API refused the bot check's token: shown on the widget's problem line. */
@@ -193,6 +199,7 @@ function renderSubscribe(
                 pending={false}
                 localize={href}
                 language={ctx.state.language}
+                ticket={page.ticket}
                 botCheck={ctx.state.botCheckSiteKey && (
                   <div class="flex flex-col gap-2">
                     {page.handoff && (

@@ -27,18 +27,9 @@ import { Shot } from "./components/shot.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { Language } from "@domain/identity"
 import { DEFAULT_LANGUAGE, languageList, localePath } from "./languages.ts"
-import { BROWSER_SUITE_COUNT } from "./repo-facts.ts"
+import { qualityLead } from "./repo-facts.ts"
 import { REPOSITORY_URL } from "./site.tsx"
 import type { Site } from "./use-site.tsx"
-
-/**
- * The Quality section's lead, with the browser suites counted at build (`repo-facts.ts`), or none.
- */
-function qualityLead(t: Site["t"]): string {
-  return BROWSER_SUITE_COUNT === undefined
-    ? t.t(`FeatureQuality.leadUncounted`)
-    : t.t(`FeatureQuality.lead`, { count: BROWSER_SUITE_COUNT })
-}
 
 /** A file or folder of the repository on GitHub, for the "where in the code" links. */
 export function source(path: string): string {
@@ -289,10 +280,11 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
             t.t(`FeaturePush.fact2`),
             t.t(`FeaturePush.fact3`),
             t.t(`FeaturePush.fact4`),
+            t.t(`FeaturePush.fact5`),
           ],
           code: {
             label: t.t(`FeaturePush.code`),
-            href: source(`apps/api/services/web-push-service.ts`),
+            href: source(`libs/server/push/web-push-service.ts`),
           },
           shots: true,
           visual: (

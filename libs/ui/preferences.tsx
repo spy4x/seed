@@ -157,7 +157,7 @@ function weekdayName(language: string, day: number): string {
 }
 
 /** {@link weekdayName} as a choice or a value on its own: capitalised, `Dimanche`. */
-function weekdayTitle(language: string, day: number): string {
+export function weekdayTitle(language: string, day: number): string {
   const name = weekdayName(language, day)
   return name.charAt(0).toLocaleUpperCase(language) + name.slice(1)
 }

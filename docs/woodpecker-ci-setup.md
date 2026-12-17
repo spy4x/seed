@@ -2,7 +2,7 @@
 
 ## Overview
 
-The pipeline is two workflows: `.woodpecker/ci.yml` (`install`, `check`, `secrets`, the steps that start the
+The pipeline is two workflows: `.woodpecker/ci.yml` (`install`, `audit`, `check`, `secrets`, the steps that start the
 stack and the four image steps) and `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`,
 `e2e-smoke`, `e2e-full`). Woodpecker reads every `*.yml` file in the `.woodpecker/` folder at the
 repository root as its own workflow and runs them at the same time, each in its own checkout with
@@ -13,7 +13,7 @@ requires both.
 
 `ci.yml` runs on every pull request, every push to `main`, every release tag `v<digit>*` and the
 nightly run on `main` (below); `ci-browser.yml` on all of them but a push to `main`. A tag
-`ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). A push to `main` runs only `install`, `check`, `secrets`, the four image steps and `android`: its pull
+`ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). A push to `main` runs only `install`, `audit`, `check`, `secrets`, the four image steps and `android`: its pull
 request already ran the rest. A push to any other branch runs nothing: open a pull request to run
 the pipeline. This is the one list of CI's steps; other pages link here.
 
@@ -69,7 +69,7 @@ step shares the CPU; `ci.yml`'s steps run at the same time in their own workflow
 the host with it.
 
 - `install` runs `deno install --frozen` once, retried twice after a failure as in the
-  Dockerfiles (every `deno install` of the pipelines does), beside `secrets` and the images, and writes the npm
+  Dockerfiles (every `deno install` of the pipelines does), beside `audit`, `secrets` and the images, and writes the npm
   packages into the checkout's `node_modules`. `check`, `integration`, `backup-restore`,
   `alert-rules` and `runtimes` depend on it alone, so they start together when it ends and none
   waits for another. Steps that run at the same time share the checkout, so no two of them write
@@ -86,6 +86,23 @@ the host with it.
   shows instead of silently costing a full run. Test groups that read the source tree from disk or
   run a program always run whole. A push to `main`, a tag and the nightly run test everything.
   CI has no `heavy.sh` limiter, so `check` runs at once ([development.md](development.md)).
+- `audit` runs `deno audit` beside `install`, on every event
+  ([#495](https://github.com/spy4x/seed/issues/495)). It reads `deno.lock`, asks the npm registry
+  for known advisories and fails on any; it writes nothing into the checkout, which is why it runs
+  `deno audit` and not `deno task audit` (that would install `node_modules` first). A failure is
+  retried twice, because a registry error also exits 1, so an advisory fails the step after about
+  40 s. Run it locally with `deno task audit`. Fix an advisory by bumping the package, or the
+  package that pulls it in. When the package that pulls it in has no release with the fix, force
+  the fixed version under `overrides` in `package.json`. Deno applies an override only when it
+  resolves the package again, so bump the parent in the same change. Today `css-what` is forced to
+  8.1.0: `@preact/preset-vite` pulls an older one in through `vite-prerender-plugin` and
+  `css-select` 5, which works with 8.1.0. Drop that override once `node-html-parser` or
+  `css-select` pulls a fixed `css-what`. `deno audit --ignore` cannot accept an advisory yet: it
+  matches only CVE ids,
+  which the npm registry does not send
+  ([denoland/deno#36338](https://github.com/denoland/deno/issues/36338)). Once it works, an
+  accepted advisory goes into the `audit` task and the step as `--ignore=<GHSA or CVE id>`, with
+  a comment saying why and a link to the issue that removes it.
 - `secrets` scans commits for secrets with gitleaks, beside `install`, on every event. A pull request
   scans its own commits since it left the target branch, so a key added and then removed in the
   same pull request still fails it; every other event scans the whole history. The log
@@ -95,12 +112,12 @@ the host with it.
   is already pushed goes into `.gitleaksignore` instead, as the fingerprint gitleaks prints, under
   a `#` comment that says why it is no secret. A real secret is revoked first: removing it from
   the history does not help once it is public.
-- `integration` runs `deno task test:integration --parallel`, four test files at a time, against a throw-away `postgres:18.6-alpine`
+- `integration` runs `deno task test:integration --parallel`, four test files at a time, against a throw-away `postgres:19.0-alpine`
   service (user `tester`, password `ci-throwaway`, database `template_test`, reachable as host
   `postgres`) and a `valkey/valkey:8.1` service (password `ci-throwaway`, host `valkey`). It waits
   over TCP for both servers, see docs/handoff.md trap 3. The Postgres service runs with `fsync`,
   `synchronous_commit` and `full_page_writes` off: its data is thrown away with the run.
-- `backup-restore` runs `infra/backup/restore.test.sh` in the `postgres:18.6` image against the same
+- `backup-restore` runs `infra/backup/restore.test.sh` in the `postgres:19.0` image against the same
   Postgres service: it backs a database up with restic, restores it into an empty one and compares
   them (docs/backups.md).
 - `browser` runs three checks, one after another:
@@ -171,7 +188,7 @@ does not match `deno.jsonc` fails the pipeline instead of being rewritten.
 
 ## The nightly run
 
-A cron run on `main` every night runs both workflows: `install`, `check`, `secrets`, the stack's steps
+A cron run on `main` every night runs both workflows: `install`, `audit`, `check`, `secrets`, the stack's steps
 (`integration`, `backup-restore`, `alert-rules`, `runtimes`), and in `ci-browser.yml` `browser`,
 the full `lighthouse` run and `e2e-full`. It skips the images, which the push to `main` built, and `e2e-smoke`, whose specs
 `e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes) and the full Lighthouse run
@@ -292,12 +309,14 @@ Deno image by tag and digest: update both. Keep them equal to `DENO_VERSION` in 
 ## Running the steps locally
 
 ```bash
-# The checks, the integration tests (recipe in docs/handoff.md) and the smoke set
+# The checks, the integration tests on a Postgres and Valkey of their own, and the smoke set
 deno task check
-deno task test:integration
+deno task test:integration:throwaway
 deno task e2e:local --smoke
 # The secrets scan of your branch
 gitleaks git . --redact --log-opts=origin/main..HEAD
+# The known advisories in deno.lock
+deno task audit
 ```
 
 ## Additional Resources

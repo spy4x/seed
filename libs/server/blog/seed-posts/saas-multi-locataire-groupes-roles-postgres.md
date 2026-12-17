@@ -11,7 +11,7 @@ tldr:
   - "Chaque écriture relit le rôle dans sa propre transaction, sous verrou : un membre retiré un instant plus tôt ne peut pas glisser une dernière écriture."
   - "Pas de row-level security. Un inconnu reçoit 404, jamais 403, et des tests vérifient qu’un groupe ne voit jamais les données d’un autre."
 topic: En détail
-intro: "Tout SaaS pour équipes répond à la même question à chaque requête : cette personne a-t-elle le droit de toucher cette ligne ? Voici comment Seed y répond dans une seule base Postgres, avec le vrai code, et le seul endroit où il échange de la sûreté contre de la simplicité."
+intro: "Tout SaaS pour équipes répond à la même question à chaque requête : cette personne a-t-elle le droit de toucher cette ligne ? Seed y répond dans une seule base Postgres, avec des groupes, des rôles et une vérification dans le code, et n’échange de la sûreté contre de la simplicité qu’à un seul endroit."
 coverAlt: "Une serre divisée en pièces de verre, chacune avec ses plantes et sa porte violette, une clé suspendue à côté de chaque porte."
 relatedFeature: groups
 author: Anton Shubin
@@ -20,15 +20,14 @@ publishAt: 2026-11-06T09:00:00Z
 newsletter: true
 ---
 
-Comment construire un SaaS multi-locataire (multi-tenant) sur Postgres pour qu’une équipe ne voie
-jamais les données d’une autre ? Dans Seed, le locataire est un **groupe**. Chaque ligne qui
-appartient à un locataire porte un `group_id`, l’accès d’une personne est une ligne de
-`group_members` avec un rôle, et chaque requête vérifie ce rôle dans le code avant de lire ou
-d’écrire. Les écritures le vérifient deux fois : dans le gestionnaire, puis dans leur propre
-transaction, sous verrou. Une base partagée, un schéma, pas de row-level security.
+Un SaaS multi-locataire (multi-tenant) peut séparer les données de chaque équipe dans une seule base
+Postgres partagée et un seul schéma, sans row-level security. Seed y arrive en vérifiant un rôle
+dans le code à chaque requête. Le locataire est un **groupe**. Chaque ligne qui appartient à un
+locataire porte un `group_id`, et l’accès d’une personne est une ligne de `group_members` avec un
+rôle. Les écritures vérifient le rôle deux fois : dans le gestionnaire, puis dans leur propre
+transaction, sous verrou.
 
-Cet article s’adresse aux développeurs d’un produit pour équipes qui veulent voir une réponse
-complète qui fonctionne, pas un schéma au tableau. Tout est dans le
+Tout est dans le
 [code de Seed](https://github.com/spy4x/seed), sous licence MIT, et les extraits sont les vraies
 lignes, un peu raccourcies.
 

@@ -21,12 +21,15 @@ import { type Site, useSite } from "./use-site.tsx"
  */
 export const CHECKED_ON = `2026-10-16`
 
-/** {@link CHECKED_ON} as the hero's "Checked" line shows it, so the page names the day one way. */
-export function useCheckedOn(): string {
-  return useFormat().utc().date(CHECKED_ON)
+/** The day the pages of {@link PAGE_PRODUCTS} were read: each page and card says so itself. */
+const MORE_STARTERS_CHECKED_ON = `2026-12-16`
+
+/** `day` (by default {@link CHECKED_ON}) as the hero's "Checked" line shows it, so a page names a day one way. */
+export function useCheckedOn(day = CHECKED_ON): string {
+  return useFormat().utc().date(day)
 }
 
-/** The columns of the table, Seed first: the table highlights the first one as ours. */
+/** The columns of the table on `/compare`, Seed first: the table highlights the first one as ours. */
 export const PRODUCTS = [
   SITE_NAME,
   `ShipFast`,
@@ -36,16 +39,28 @@ export const PRODUCTS = [
   `Open SaaS`,
 ] as const
 
-/** One column of {@link PRODUCTS}. */
-type Product = typeof PRODUCTS[number]
+/** The starters that have a page of their own and no column on `/compare`, whose table is full. */
+const PAGE_PRODUCTS = [`create-t3-app`, `Bullet Train`, `ixartz SaaS Boilerplate`] as const
 
-/** A row of the table, with the columns its note explains. */
-export interface CompareRow extends ComparisonRow {
+/** Every product with values in {@link rows}: the columns of {@link PRODUCTS}, then these. */
+const ALL_PRODUCTS = [...PRODUCTS, ...PAGE_PRODUCTS] as const
+
+/** One product of {@link ALL_PRODUCTS}. */
+type Product = typeof ALL_PRODUCTS[number]
+
+/** A row's note and the products it explains. */
+interface RowNote {
+  text: string
   /**
    * The products whose value the note explains, such as Makerkit for "Makerkit: the Lite kit
    * only". Left out, the note explains the capability itself and holds for every product.
    */
   about?: readonly Product[]
+}
+
+/** A row of the table: its values and notes, from which a page picks the note of its columns. */
+export interface CompareRow extends Omit<ComparisonRow, `note`> {
+  notes: readonly RowNote[]
 }
 
 /** A row's note: its catalog key, the products it explains and the values its message fills in. */
@@ -56,68 +71,179 @@ interface Note {
 }
 
 /**
- * One row per capability, one value per product in the order of {@link PRODUCTS}. "No" means the
- * product's own pages do not list it; every "Partial" is
+ * One row per capability, one value per product in the order of {@link ALL_PRODUCTS}. "No" means
+ * the product's own pages do not list it; every "Partial" is
  * explained in the row's note. Seed's values match the README and the code on the check date.
  */
 export function rows({ t, language }: Site): readonly CompareRow[] {
-  const row = (key: string, values: ComparisonRow[`values`], note?: Note): CompareRow => ({
+  const row = (key: string, values: ComparisonRow[`values`], ...notes: Note[]): CompareRow => ({
     capability: t.t(key),
-    note: note ? t.t(note.key, note.values) : undefined,
     values,
-    about: note?.about,
+    notes: notes.map(({ key, about, values }) => ({ text: t.t(key, values), about })),
   })
   const makerkitLite: Note = { key: `CompareRow.makerkitLite`, about: [`Makerkit`] }
   return [
-    row(`CompareRow.free`, [`yes`, `no`, `no`, `partial`, `yes`, `yes`], makerkitLite),
-    row(`CompareRow.openSource`, [`yes`, `no`, `no`, `partial`, `yes`, `yes`], makerkitLite),
-    row(`CompareRow.password`, [`yes`, `no`, `yes`, `yes`, `yes`, `yes`]),
-    row(`CompareRow.magicLinks`, [`yes`, `yes`, `yes`, `yes`, `no`, `no`]),
-    row(`CompareRow.social`, [`yes`, `yes`, `yes`, `yes`, `no`, `yes`], {
+    row(
+      `CompareRow.free`,
+      [`yes`, `no`, `no`, `partial`, `yes`, `yes`, `yes`, `yes`, `yes`],
+      makerkitLite,
+    ),
+    row(
+      `CompareRow.openSource`,
+      [`yes`, `no`, `no`, `partial`, `yes`, `yes`, `yes`, `yes`, `yes`],
+      makerkitLite,
+    ),
+    row(`CompareRow.password`, [`yes`, `no`, `yes`, `yes`, `yes`, `yes`, `no`, `yes`, `yes`]),
+    row(`CompareRow.magicLinks`, [`yes`, `yes`, `yes`, `yes`, `no`, `no`, `no`, `no`, `yes`]),
+    row(`CompareRow.social`, [`yes`, `yes`, `yes`, `yes`, `no`, `yes`, `yes`, `yes`, `yes`], {
       key: `CompareRow.socialNote`,
       about: [SITE_NAME],
     }),
-    row(`CompareRow.totp`, [`yes`, `no`, `yes`, `yes`, `no`, `no`]),
-    row(`CompareRow.passkeys`, [`yes`, `no`, `yes`, `yes`, `no`, `no`]),
-    row(`CompareRow.groups`, [`yes`, `no`, `yes`, `yes`, `partial`, `no`], {
+    row(`CompareRow.totp`, [`yes`, `no`, `yes`, `yes`, `no`, `no`, `no`, `yes`, `yes`]),
+    row(`CompareRow.passkeys`, [`yes`, `no`, `yes`, `yes`, `no`, `no`, `no`, `no`, `yes`]),
+    row(`CompareRow.groups`, [`yes`, `no`, `yes`, `yes`, `partial`, `no`, `no`, `yes`, `yes`], {
       key: `CompareRow.groupsNote`,
       about: [`Next.js SaaS Starter`],
     }),
-    row(`CompareRow.perMember`, [`yes`, `no`, `yes`, `yes`, `no`, `no`]),
-    row(`CompareRow.nonStripe`, [`no`, `yes`, `yes`, `yes`, `no`, `yes`]),
-    row(`CompareRow.admin`, [`yes`, `no`, `yes`, `yes`, `partial`, `yes`], {
+    row(`CompareRow.perMember`, [`yes`, `no`, `yes`, `yes`, `no`, `no`, `no`, `yes`, `no`]),
+    row(`CompareRow.nonStripe`, [`no`, `yes`, `yes`, `yes`, `no`, `yes`, `no`, `no`, `no`]),
+    row(`CompareRow.admin`, [`yes`, `no`, `yes`, `yes`, `partial`, `yes`, `no`, `no`, `no`], {
       key: `CompareRow.adminNote`,
       about: [`Next.js SaaS Starter`],
     }),
-    row(`CompareRow.i18n`, [`yes`, `no`, `yes`, `yes`, `no`, `no`], {
+    row(`CompareRow.i18n`, [`yes`, `no`, `yes`, `yes`, `no`, `no`, `no`, `yes`, `yes`], {
       key: `CompareRow.i18nNote`,
       about: [SITE_NAME],
       values: { languages: languageList(language) },
     }),
-    row(`CompareRow.jobs`, [`yes`, `no`, `yes`, `no`, `no`, `yes`]),
-    row(`CompareRow.uploads`, [`yes`, `no`, `yes`, `partial`, `no`, `yes`], {
+    row(`CompareRow.jobs`, [`yes`, `no`, `yes`, `no`, `no`, `yes`, `no`, `yes`, `no`]),
+    row(`CompareRow.uploads`, [`yes`, `no`, `yes`, `partial`, `no`, `yes`, `no`, `yes`, `no`], {
       key: `CompareRow.uploadsNote`,
       about: [SITE_NAME, `Makerkit`],
     }),
-    row(`CompareRow.blog`, [`yes`, `yes`, `yes`, `yes`, `no`, `yes`]),
-    row(`CompareRow.audit`, [`yes`, `no`, `no`, `no`, `yes`, `no`]),
-    row(`CompareRow.realtime`, [`yes`, `no`, `no`, `no`, `no`, `no`]),
-    row(`CompareRow.instant`, [`yes`, `no`, `no`, `no`, `no`, `no`], {
+    row(`CompareRow.blog`, [`yes`, `yes`, `yes`, `yes`, `no`, `yes`, `no`, `no`, `no`]),
+    row(`CompareRow.audit`, [`yes`, `no`, `no`, `no`, `yes`, `no`, `no`, `yes`, `no`]),
+    row(`CompareRow.realtime`, [`yes`, `no`, `no`, `no`, `no`, `no`, `no`, `yes`, `no`]),
+    row(`CompareRow.instant`, [`yes`, `no`, `no`, `no`, `no`, `no`, `no`, `no`, `no`], {
       key: `CompareRow.instantNote`,
     }),
-    row(`CompareRow.offline`, [`yes`, `no`, `no`, `no`, `no`, `no`], {
+    row(`CompareRow.offline`, [`yes`, `no`, `no`, `no`, `no`, `no`, `no`, `no`, `no`], {
       key: `CompareRow.offlineNote`,
     }),
-    row(`CompareRow.ops`, [`yes`, `no`, `partial`, `partial`, `no`, `no`], {
-      key: `CompareRow.opsNote`,
-      about: [`Supastarter`, `Makerkit`],
-    }),
+    row(
+      `CompareRow.ops`,
+      [`yes`, `no`, `partial`, `partial`, `no`, `no`, `no`, `no`, `partial`],
+      { key: `CompareRow.opsNote`, about: [`Supastarter`, `Makerkit`] },
+      { key: `CompareRow.opsNoteIxartz`, about: [`ixartz SaaS Boilerplate`] },
+    ),
   ]
 }
 
+/** One product's "alternatives" blog post: the slug of its version in each language. */
+export interface AlternativesPost {
+  /** The English original's slug without `-alternatives`, such as `shipfast`. */
+  id: string
+  name: string
+  slugs: Readonly<Record<Language, string>>
+}
+
+/** The "<product> alternatives" posts `/compare` links to, one version per language. */
+export const ALTERNATIVES_POSTS: readonly AlternativesPost[] = [
+  {
+    id: `shipfast`,
+    name: `ShipFast`,
+    slugs: {
+      en: `shipfast-alternatives`,
+      de: `shipfast-alternative`,
+      es: `alternativas-a-shipfast`,
+      fr: `alternatives-a-shipfast`,
+      "pt-BR": `alternativas-ao-shipfast`,
+      ru: `alternativy-shipfast`,
+      ja: `shipfast-daitai`,
+      "zh-CN": `shipfast-tidai`,
+      ar: `badail-shipfast`,
+    },
+  },
+  {
+    id: `supastarter`,
+    name: `Supastarter`,
+    slugs: {
+      en: `supastarter-alternatives`,
+      de: `supastarter-alternative`,
+      es: `alternativas-a-supastarter`,
+      fr: `alternatives-a-supastarter`,
+      "pt-BR": `alternativas-ao-supastarter`,
+      ru: `alternativy-supastarter`,
+      ja: `supastarter-daitai`,
+      "zh-CN": `supastarter-tidai`,
+      ar: `badail-supastarter`,
+    },
+  },
+  {
+    id: `makerkit`,
+    name: `Makerkit`,
+    slugs: {
+      en: `makerkit-alternatives`,
+      de: `makerkit-alternative`,
+      es: `alternativas-a-makerkit`,
+      fr: `alternatives-a-makerkit`,
+      "pt-BR": `alternativas-ao-makerkit`,
+      ru: `alternativy-makerkit`,
+      ja: `makerkit-daitai`,
+      "zh-CN": `makerkit-tidai`,
+      ar: `badail-makerkit`,
+    },
+  },
+  {
+    id: `nextjs-saas-starter`,
+    name: `Next.js SaaS Starter`,
+    slugs: {
+      en: `nextjs-saas-starter-alternatives`,
+      de: `nextjs-saas-starter-alternativen`,
+      es: `alternativas-a-nextjs-saas-starter`,
+      fr: `alternatives-a-nextjs-saas-starter`,
+      "pt-BR": `alternativas-ao-nextjs-saas-starter`,
+      ru: `alternativy-nextjs-saas-starter`,
+      ja: `nextjs-saas-starter-daitai`,
+      "zh-CN": `nextjs-saas-starter-tidai`,
+      ar: `badail-nextjs-saas-starter`,
+    },
+  },
+  {
+    id: `open-saas`,
+    name: `Open SaaS`,
+    slugs: {
+      en: `open-saas-alternatives`,
+      de: `open-saas-alternativen`,
+      es: `alternativas-a-open-saas`,
+      fr: `alternatives-a-open-saas`,
+      "pt-BR": `alternativas-ao-open-saas`,
+      ru: `alternativy-open-saas`,
+      ja: `open-saas-daitai`,
+      "zh-CN": `open-saas-tidai`,
+      ar: `badail-open-saas`,
+    },
+  },
+  {
+    id: `saas-pegasus`,
+    name: `SaaS Pegasus`,
+    slugs: {
+      en: `saas-pegasus-alternatives`,
+      de: `saas-pegasus-alternativen`,
+      es: `alternativas-a-saas-pegasus`,
+      fr: `alternative-a-saas-pegasus`,
+      "pt-BR": `alternativas-ao-saas-pegasus`,
+      ru: `alternativy-saas-pegasus`,
+      ja: `saas-pegasus-daitai`,
+      "zh-CN": `saas-pegasus-tidai`,
+      ar: `badael-saas-pegasus`,
+    },
+  },
+]
+
 /** The facts that are not a yes or a no, and when each alternative is the better pick. */
 export function alternatives(t: Translator<string>): readonly Alternative[] {
-  return [
+  const cards: readonly Alternative[] = [
     {
       id: `shipfast`,
       name: `ShipFast`,
@@ -188,6 +314,47 @@ export function alternatives(t: Translator<string>): readonly Alternative[] {
       ],
     },
     {
+      id: `create-t3-app`,
+      name: `create-t3-app`,
+      price: t.t(`CompareAlt.free`),
+      licence: `MIT`,
+      stack: t.t(`CompareAlt.t3Stack`),
+      hosting: t.t(`CompareAlt.t3Hosting`),
+      pickWhen: t.t(`CompareAlt.t3Pick`),
+      sources: [
+        { label: `README`, href: `https://github.com/t3-oss/create-t3-app` },
+        { label: t.t(`CompareAlt.docs`), href: `https://create.t3.gg/en/usage/next-auth` },
+        {
+          label: t.t(`CompareAlt.deployGuide`),
+          href: `https://create.t3.gg/en/deployment/vercel`,
+        },
+      ],
+    },
+    {
+      id: `bullet-train`,
+      name: `Bullet Train`,
+      price: t.t(`CompareAlt.free`),
+      licence: `MIT`,
+      stack: t.t(`CompareAlt.bulletTrainStack`),
+      hosting: t.t(`CompareAlt.bulletTrainHosting`),
+      pickWhen: t.t(`CompareAlt.bulletTrainPick`),
+      sources: [
+        { label: t.t(`CompareAlt.salesPage`), href: `https://bullettrain.co/` },
+        { label: `README`, href: `https://github.com/bullet-train-co/bullet_train` },
+        { label: t.t(`CompareAlt.docs`), href: `https://bullettrain.co/docs/authentication` },
+      ],
+    },
+    {
+      id: `ixartz-saas-boilerplate`,
+      name: `ixartz SaaS Boilerplate`,
+      price: t.t(`CompareAlt.ixartzPrice`),
+      licence: `MIT`,
+      stack: t.t(`CompareAlt.ixartzStack`),
+      hosting: t.t(`CompareAlt.ixartzHosting`),
+      pickWhen: t.t(`CompareAlt.ixartzPick`),
+      sources: [{ label: `README`, href: `https://github.com/ixartz/SaaS-Boilerplate` }],
+    },
+    {
       id: `build-it-yourself`,
       name: t.t(`CompareAlt.diy`),
       price: t.t(`CompareAlt.diyPrice`),
@@ -198,26 +365,38 @@ export function alternatives(t: Translator<string>): readonly Alternative[] {
       sources: [],
     },
   ]
+  // A card read on another day than the table says so.
+  return cards.map((card) => ({ ...card, checkedOn: comparePage(card.id)?.checkedOn }))
 }
 
 /** One page of Seed against one alternative: `/compare/<slug>`. */
 export interface ComparePage {
   /** The page's address and the id of the alternative's card in {@link alternatives}. Never renamed. */
   slug: string
-  /** The alternative's column in {@link PRODUCTS}. */
+  /** The alternative's column in {@link ALL_PRODUCTS}. */
   product: Exclude<Product, typeof SITE_NAME>
+  /** The day its pages were read: the page's "Checked" line, `dateModified` and sitemap `lastmod`. */
+  checkedOn: string
 }
 
 /**
- * The alternatives with a page of their own: each one with a column in the table. "Build it
- * yourself" has none, as it has no values to set beside Seed's.
+ * The alternatives with a page of their own: each one with values in the table, a column on
+ * `/compare` for those of {@link PRODUCTS}. "Build it yourself" has none, as it has no values to
+ * set beside Seed's.
  */
 export const COMPARE_PAGES: readonly ComparePage[] = [
-  { slug: `shipfast`, product: `ShipFast` },
-  { slug: `supastarter`, product: `Supastarter` },
-  { slug: `makerkit`, product: `Makerkit` },
-  { slug: `nextjs-saas-starter`, product: `Next.js SaaS Starter` },
-  { slug: `open-saas`, product: `Open SaaS` },
+  { slug: `shipfast`, product: `ShipFast`, checkedOn: CHECKED_ON },
+  { slug: `supastarter`, product: `Supastarter`, checkedOn: CHECKED_ON },
+  { slug: `makerkit`, product: `Makerkit`, checkedOn: CHECKED_ON },
+  { slug: `nextjs-saas-starter`, product: `Next.js SaaS Starter`, checkedOn: CHECKED_ON },
+  { slug: `open-saas`, product: `Open SaaS`, checkedOn: CHECKED_ON },
+  { slug: `create-t3-app`, product: `create-t3-app`, checkedOn: MORE_STARTERS_CHECKED_ON },
+  { slug: `bullet-train`, product: `Bullet Train`, checkedOn: MORE_STARTERS_CHECKED_ON },
+  {
+    slug: `ixartz-saas-boilerplate`,
+    product: `ixartz SaaS Boilerplate`,
+    checkedOn: MORE_STARTERS_CHECKED_ON,
+  },
 ]
 
 /** The page at `/compare/<slug>`, or `undefined` for an address that has none. */
@@ -242,19 +421,34 @@ export function comparePageHead(
 }
 
 /**
+ * The first of a row's notes that explains a product in `shown` or the capability itself (no
+ * `about`); a note that explains only other products is left out, as the table shows no column it
+ * could explain.
+ */
+function noteOf({ notes }: CompareRow, shown: readonly Product[]): string | undefined {
+  return notes.find(({ about }) => !about || about.some((product) => shown.includes(product)))
+    ?.text
+}
+
+/** The table of `/compare`: {@link rows} cut to the columns of {@link PRODUCTS}. */
+export function tableRows(site: Site): readonly ComparisonRow[] {
+  return rows(site).map((row) => ({
+    capability: row.capability,
+    values: row.values.slice(0, PRODUCTS.length),
+    note: noteOf(row, PRODUCTS),
+  }))
+}
+
+/**
  * The table of {@link rows} cut to two columns, Seed's and the page's product, each value taken
- * from the full table. A row keeps its note when the note explains Seed, the page's product or the
- * capability itself (no `about`); a note that explains only other products is left out, as the
- * page shows no column it could explain.
+ * from the full table, with the notes that explain Seed or the page's product.
  */
 export function pageRows(site: Site, page: ComparePage): readonly ComparisonRow[] {
-  const column = PRODUCTS.indexOf(page.product)
-  return rows(site).map(({ about, ...row }) => ({
-    ...row,
+  const column = ALL_PRODUCTS.indexOf(page.product)
+  return rows(site).map((row) => ({
+    capability: row.capability,
     values: [row.values[0], row.values[column]],
-    note: !about || about.includes(SITE_NAME) || about.includes(page.product)
-      ? row.note
-      : undefined,
+    note: noteOf(row, [SITE_NAME, page.product]),
   }))
 }
 
@@ -268,7 +462,12 @@ export function link(href: string): (text: string) => JSX.Element {
  * where to report a wrong row, and the demo and GitHub buttons.
  */
 export function CompareHero(
-  { title, lead, demoHref }: { title: string; lead: string; demoHref: string },
+  { title, lead, demoHref, checkedOn = CHECKED_ON }: {
+    title: string
+    lead: string
+    demoHref: string
+    checkedOn?: string
+  },
 ): JSX.Element {
   const { t, rich } = useSite()
   return (
@@ -278,7 +477,7 @@ export function CompareHero(
       title={title}
       lead={lead}
       author={SITE_AUTHOR}
-      updated={CHECKED_ON}
+      updated={checkedOn}
       labels={{ updated: t.t(`Compare.checked`) }}
       note={rich(`Compare.heroNote`, { issue: link(`${REPOSITORY_URL}/issues`) })}
     >
@@ -309,20 +508,22 @@ export function CompareHero(
 
 /** The comparison table with the method, the fit and the legend every comparison page shows. */
 export function CompareTable(
-  { caption, products, rows }: {
+  { caption, products, rows, day = CHECKED_ON }: {
     caption: ComponentChildren
     products: readonly string[]
     rows: readonly ComparisonRow[]
+    /** The day the rows were read. */
+    day?: string
   },
 ): JSX.Element {
   const { t, language } = useSite()
-  const checkedOn = useCheckedOn()
+  const checkedOn = useCheckedOn(day)
   return (
     <ComparisonTable
       caption={caption}
       products={products}
       rows={rows}
-      checkedOn={new Date(`${CHECKED_ON}T00:00:00Z`)}
+      checkedOn={new Date(`${day}T00:00:00Z`)}
       locale={language === DEFAULT_LANGUAGE ? `en-GB` : language}
       labels={{
         // The table formats its own date in long form; the page's one form replaces it.

@@ -33,14 +33,16 @@ async function firstGuideWith(page: Page, selector: string): Promise<string> {
   throw new Error(`no published guide holds ${selector}`)
 }
 
-/** The parts of the page's English column that lie outside a 390 px screen, as `left..right`. */
-function partsOutside(page: Page): Promise<string[]> {
+/** The parts of the page's English column that lie outside a `width` px screen, as `left..right`. */
+function partsOutside(page: Page, width = 390): Promise<string[]> {
   // A right-to-left page clips what overflows to the right instead of scrolling to it, so the
   // English column's parts are measured too: each must lie inside the screen.
-  return page.locator(`main [lang="en"] > *`).evaluateAll((parts) =>
-    parts.map((part) => part.getBoundingClientRect())
-      .filter(({ left, right }) => left < 0 || right > 390)
-      .map(({ left, right }) => `${left}..${right}`)
+  return page.locator(`main [lang="en"] > *`).evaluateAll(
+    (parts, width) =>
+      parts.map((part) => part.getBoundingClientRect())
+        .filter(({ left, right }) => left < 0 || right > width)
+        .map(({ left, right }) => `${left}..${right}`),
+    width,
   )
 }
 
@@ -54,26 +56,23 @@ for (const path of ["/changelog", "/docs"]) {
   })
 }
 
-test("the first guide and the one with the widest table fit a 390 px phone, in both directions", async ({ page }) => {
-  test.setTimeout(180_000)
-  await page.setViewportSize({ width: 390, height: 844 })
-  const paths = await guidePaths(page)
-  let widest = { path: paths[0], width: -1 }
-  for (const path of paths) {
-    await page.goto(path)
-    const table = await page.locator("main table").evaluateAll((tables) =>
-      Math.max(-1, ...tables.map((table) => table.scrollWidth))
-    )
-    if (table > widest.width) widest = { path, width: table }
-  }
-  // The guide with the widest table is the first guide when none has a table; /ar/ is the
-  // right-to-left frame around English.
+test("every guide fits a 375 px and a 390 px phone, in both directions", async ({ page }) => {
+  test.setTimeout(300_000)
+  // Any part of a guide can widen the page, even text only a screen reader hears (spy4x/seed#1338),
+  // so every guide is measured. /ar/ is the right-to-left frame around English.
   const misfits: string[] = []
-  for (const path of new Set([paths[0], widest.path, `/ar${widest.path}`])) {
-    await page.goto(path)
-    const width = await page.evaluate(() => document.documentElement.scrollWidth)
-    if (width > 390) misfits.push(`${path}: ${width} px`)
-    misfits.push(...(await partsOutside(page)).map((part) => `${path}: ${part}`))
+  for (const guide of await guidePaths(page)) {
+    for (const path of [guide, `/ar${guide}`]) {
+      await page.goto(path)
+      for (const width of [375, 390]) {
+        await page.setViewportSize({ width, height: 844 })
+        const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth)
+        if (scrollWidth > width) misfits.push(`${path} at ${width}: ${scrollWidth} px`)
+        misfits.push(
+          ...(await partsOutside(page, width)).map((part) => `${path} at ${width}: ${part}`),
+        )
+      }
+    }
   }
 
   expect(misfits).toEqual([])
