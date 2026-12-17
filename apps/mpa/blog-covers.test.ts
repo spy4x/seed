@@ -16,8 +16,8 @@ const get = (name: string) =>
 
 describe("the blog's cover files (#733)", () => {
   it("serves each cover as SVG that may run no script, with a month in caches and an ETag", async () => {
-    const [name] = [...COVERS.names]
-    expect(name).toMatch(/\.svg$/)
+    const name = [...COVERS.names].find((name) => name.endsWith(`.svg`))!
+    expect(name).toBeDefined()
     const response = await get(name)
     expect(response.status).toBe(200)
     expect(response.headers.get(`content-type`)).toBe(`image/svg+xml`)
