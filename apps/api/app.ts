@@ -18,6 +18,24 @@ import {
 } from "./services/error-response.ts"
 
 /**
+ * Adds the client's address (`ip=…`, read as the per-IP rate limits read it) to each line the
+ * request log writes, so abuse can be traced to a network. The log keeps its retention. A forged
+ * `X-Real-IP` from a peer that is not the proxy still shows on its line: the request is refused
+ * (403) after the log has started it.
+ */
+function withClientIp(write: (...data: unknown[]) => void): (...data: unknown[]) => void {
+  return (...data) => {
+    let ip: string | undefined
+    try {
+      ip = requestClientIp(getContext())
+    } catch {
+      // Outside a request: nothing to add.
+    }
+    write(...data, ...(ip === undefined ? [] : [`ip=${ip}`]))
+  }
+}
+
+/**
  * The API's app before any route is mounted: the base path, the security headers, the request log
  * and session parser, and the one check every route stands behind (`requireBoundUser`): a request
  * whose page names another user than the session's is refused, whatever it asks for (ADR 003). It
@@ -41,24 +59,6 @@ import {
  * error body too (docs/api-errors.md), and so does every refusal of a shared library's middleware
  * (`libraryRefusals`), so a client never meets a second error shape.
  */
-/**
- * Adds the client's address (`ip=…`, read as the per-IP rate limits read it) to each line the
- * request log writes, so abuse can be traced to a network. The log keeps its retention. A forged
- * `X-Real-IP` from a peer that is not the proxy still shows on its line: the request is refused
- * (403) after the log has started it.
- */
-function withClientIp(write: (...data: unknown[]) => void): (...data: unknown[]) => void {
-  return (...data) => {
-    let ip: string | undefined
-    try {
-      ip = requestClientIp(getContext())
-    } catch {
-      // Outside a request: nothing to add.
-    }
-    write(...data, ...(ip === undefined ? [] : [`ip=${ip}`]))
-  }
-}
-
 export async function createApiApp(
   options: BaseMiddlewareOptions & {
     adminHost?: string | null
