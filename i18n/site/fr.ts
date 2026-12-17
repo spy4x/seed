@@ -72,7 +72,8 @@ export default {
   "SubscribeForm.sending": "Envoi…",
   "SubscribeForm.submit": "S’abonner",
   "SubscribeForm.botCheckHandoff":
-    "Encore une étape. Cochez la case ci-dessous, puis appuyez de nouveau sur le bouton S’abonner.",
+    "Encore une étape. Une fois la vérification ci-dessous réussie, appuyez de nouveau sur le bouton S’abonner.",
+  "SubscribeForm.botCheckRefused": "Confirmez que vous êtes une personne, puis réessayez.",
   "SubscribeForm.botCheckNoScript":
     "La vérification anti-robot a besoin de JavaScript. Activez-le dans votre navigateur pour vous abonner.",
   "SubscriptionConfirm.askAgain": "Demander un nouveau lien",

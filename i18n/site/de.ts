@@ -74,7 +74,9 @@ export default {
   "SubscribeForm.sending": "Wird gesendet …",
   "SubscribeForm.submit": "Abonnieren",
   "SubscribeForm.botCheckHandoff":
-    "Noch ein Schritt: Setze unten das Häkchen und klicke dann noch einmal auf „Abonnieren“.",
+    "Noch ein Schritt: Sobald die Prüfung unten bestanden ist, klicke noch einmal auf „Abonnieren“.",
+  "SubscribeForm.botCheckRefused":
+    "Bestätige, dass du ein Mensch bist, und versuche es noch einmal.",
   "SubscribeForm.botCheckNoScript":
     "Die Bot-Prüfung braucht JavaScript. Schalte es in deinem Browser ein, um zu abonnieren.",
   "SubscriptionConfirm.askAgain": "Neuen Link anfordern",

@@ -40,8 +40,8 @@ function subscribePage(answer = () => Response.json({}, { status: 202 })) {
   return { bodies, app: (request: Request) => app(request, info) }
 }
 
-function formPost(fields: Record<string, string>): Request {
-  return new Request(`${config.webAppOrigin}/subscribe`, {
+function formPost(fields: Record<string, string>, path = "/subscribe"): Request {
+  return new Request(`${config.webAppOrigin}${path}`, {
     method: "POST",
     headers: { origin: config.webAppOrigin, "sec-fetch-site": "same-origin" },
     body: new URLSearchParams(fields),
@@ -59,6 +59,8 @@ describe("the subscribe page with the bot check on", () => {
     expect(page).toContain(`src="https://challenges.cloudflare.com/turnstile/v0/api.js"`)
     expect(page).toMatch(/<noscript><p [^>]*>The bot check needs JavaScript\./)
     expect(page).not.toContain(`subscribe-bot-check-handoff`)
+    // Tells this form's post from the footer's, which has no widget.
+    expect(page).toMatch(/<input [^>]*name="bot-check-shown"/)
   })
 
   it("sends the footer's address and ticket, which had no widget, to the form with one, and says why, not to the API", async () => {
@@ -74,7 +76,7 @@ describe("the subscribe page with the bot check on", () => {
     expect(page).toContain(`data-sitekey="1x0000AA"`)
     // The message takes focus on load, so a screen reader reads it first.
     expect(page).toMatch(
-      /<p [^>]*tabindex="-1" autofocus[^>]*>One more step: check the box below, then press Subscribe again\./,
+      /<p [^>]*tabindex="-1" autofocus[^>]*>One more step: once the bot check below passes, press Subscribe again\./,
     )
     expect(page).not.toContain(`id="subscribe-email-error"`)
     expect(bodies).toEqual([])
@@ -89,7 +91,7 @@ describe("the subscribe page with the bot check on", () => {
     expect(bodies).toEqual([expect.objectContaining({ [BOT_CHECK_FIELD]: "token-1" })])
   })
 
-  it("shows a refused token on the widget's problem line, not under the address", async () => {
+  it("shows a refused token under the widget in the page's language, focused, not under the address", async () => {
     const { app } = subscribePage(() =>
       Response.json({
         error: {
@@ -100,12 +102,33 @@ describe("the subscribe page with the bot check on", () => {
       }, { status: 400 })
     )
 
-    const response = await app(formPost({ ...subscription, [BOT_CHECK_FIELD]: "token-1" }))
+    const response = await app(
+      formPost({ ...subscription, [BOT_CHECK_FIELD]: "token-1" }, "/de/subscribe"),
+    )
 
     expect(response.status).toBe(400)
     const page = await response.text()
-    expect(page).toMatch(new RegExp(`<p role="alert"[^>]*>${REFUSED}</p>`))
+    expect(page).toMatch(
+      /<p role="alert" [^>]*autofocus[^>]*>Bestätige, dass du ein Mensch bist, und versuche es noch einmal\.<\/p>/,
+    )
+    // The API's own message is English whatever the page's language.
+    expect(page).not.toContain(REFUSED)
     expect(page).not.toContain(`id="subscribe-email-error"`)
+  })
+
+  it("says the bot check did not load when this page's form comes without a token, instead of asking again", async () => {
+    const { app, bodies } = subscribePage()
+
+    const response = await app(formPost({ ...subscription, "bot-check-shown": "1" }))
+
+    expect(response.status).toBe(400)
+    const page = await response.text()
+    expect(page).toMatch(
+      /<p role="alert" [^>]*autofocus[^>]*>The bot check did not load\. Reload the page to try again\.<\/p>/,
+    )
+    expect(page).not.toContain(`subscribe-bot-check-handoff`)
+    expect(page).toContain(`value="ada@example.com"`)
+    expect(bodies).toEqual([])
   })
 
   it("shows another refusal under the address", async () => {

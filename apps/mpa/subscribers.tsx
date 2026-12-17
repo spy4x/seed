@@ -48,6 +48,9 @@ function tokenPageHead(t: Translator<string>): SitePageHead {
 /** The query a taken subscribe request redirects to, so a reload does not send it again. */
 const SENT_QUERY = "?state=sent"
 
+/** A field only this page's form sends, beside the widget: the footer's form has no widget. */
+const BOT_CHECK_SHOWN = "bot-check-shown"
+
 /** The subscribe page's title and description in the language of `t`. */
 export function subscribeHead(t: Translator<string>): SitePageHead {
   return {
@@ -74,7 +77,8 @@ function speech(ctx: Context<State>) {
  * `GET` shows the subscribe form; `POST` asks the API for a confirm link, in the page's language,
  * and 303s to this page, which then says the link is sent. A refusal is shown with the API's status and message, and the
  * address stays in the form. While subscriptions are off, neither shows a form. With the bot check
- * on, a post without its field (the footer's form) shows this page's form, address filled in.
+ * on, a post without its field (the footer's form) shows this page's form, address filled in; the
+ * same post from this page's form means Cloudflare's script did not load, and the page says so.
  */
 export const subscribeHandlers = define.handlers({
   GET(ctx) {
@@ -86,18 +90,22 @@ export const subscribeHandlers = define.handlers({
   async POST(ctx) {
     if (!ctx.state.newsletter) return renderOff(ctx, FORM_ACTIONS.subscribe, subscribeHead)
     const { t, href } = speech(ctx)
-    const body = API_BODIES.subscribe(await readFormBody(ctx.req, FORM_LIMITS))
-    // The footer's form has no widget: its address moves into this page's form, which has one,
-    // and the page says what to do next.
+    const form = await readFormBody(ctx.req, FORM_LIMITS)
+    const body = API_BODIES.subscribe(form)
+    // No token: Cloudflare's script, which adds the field, never ran on this page's form. The
+    // footer's form has no widget: its address moves into this page's form, which has one, and the
+    // page says what to do next.
     if (ctx.state.botCheckSiteKey && !(BOT_CHECK_FIELD in body)) {
+      const widgetFailed = form.has(BOT_CHECK_SHOWN)
       return renderSubscribe(ctx, {
         email: body.email,
         // The footer's ticket, already aged, so the next press counts as a person's.
         ticket: body.ticket,
         sent: false,
         error: null,
-        handoff: true,
-        status: 200,
+        ...(widgetFailed
+          ? { botCheckError: t.t(`Turnstile.loadError`), status: 400 }
+          : { handoff: true, status: 200 }),
       })
     }
     const answer = await ctx.state.api.call("POST", "/api/subscribers", body)
@@ -113,7 +121,8 @@ export const subscribeHandlers = define.handlers({
       ticket: body.ticket,
       sent: false,
       error: tokenRefused ? null : message,
-      botCheckError: tokenRefused ? message : undefined,
+      // The catalog's sentence: the API's message is English whatever the page's language.
+      botCheckError: tokenRefused ? t.t(`SubscribeForm.botCheckRefused`) : undefined,
       status: answer.status,
       retryAfter: answer.retryAfter,
     })
@@ -158,7 +167,7 @@ function renderSubscribe(
     ticket?: string
     /** The footer's post came without the bot check: the page asks for it and takes focus. */
     handoff?: boolean
-    /** The API refused the bot check's token: shown on the widget's problem line. */
+    /** The bot check's token was refused, or its script did not load: shown under the widget. */
     botCheckError?: string
   },
 ): Response | Promise<Response> {
@@ -212,12 +221,25 @@ function renderSubscribe(
                         {t.t(`SubscribeForm.botCheckHandoff`)}
                       </p>
                     )}
+                    <input type="hidden" name={BOT_CHECK_SHOWN} value="1" />
                     {turnstileField(ctx.state.botCheckSiteKey, {
                       action: BOT_CHECK_ACTIONS.subscribe,
                       language: ctx.state.language,
                       label: t.t(`Turnstile.label`),
-                      error: page.botCheckError,
                     })}
+                    {page.botCheckError && (
+                      // Under the widget, and focused: the page loads again with nothing else
+                      // focused, so a screen reader starts here.
+                      <p
+                        role="alert"
+                        class="text-sm text-danger outline-none"
+                        tabIndex={-1}
+                        autofocus
+                        data-e2e="subscribe-bot-check-error"
+                      >
+                        {page.botCheckError}
+                      </p>
+                    )}
                     <noscript>
                       <p class="text-sm text-danger" data-e2e="subscribe-bot-check-noscript">
                         {t.t(`SubscribeForm.botCheckNoScript`)}
