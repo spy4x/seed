@@ -61,14 +61,16 @@ describe("the subscribe page with the bot check on", () => {
     expect(page).not.toContain(`subscribe-bot-check-handoff`)
   })
 
-  it("sends the footer's address, which had no widget, to the form with one, and says why, not to the API", async () => {
+  it("sends the footer's address and ticket, which had no widget, to the form with one, and says why, not to the API", async () => {
     const { app, bodies } = subscribePage()
 
-    const response = await app(formPost(subscription))
+    const response = await app(formPost({ ...subscription, ticket: "footer-ticket" }))
 
     expect(response.status).toBe(200)
     const page = await response.text()
     expect(page).toContain(`value="ada@example.com"`)
+    // Already aged, so the next press counts as a person's.
+    expect(page).toContain(`name="ticket" value="footer-ticket"`)
     expect(page).toContain(`data-sitekey="1x0000AA"`)
     // The message takes focus on load, so a screen reader reads it first.
     expect(page).toMatch(
