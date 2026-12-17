@@ -9,10 +9,16 @@ Translations share their original's cover: a post with a `translationOf` slug us
 the slug it translates and has no cover of its own.
 
 The website serves a cover from its own origin, so an SVG opened at its address could run script.
-Two locks stop it: `checkCoverSvg` in `blog-cover.ts` refuses script, event attributes,
-`<foreignObject>`, `<image>`, `<text>` and any reference outside the file, and
-`blog-cover.test.ts` runs it over every committed cover, so a hand edit that adds one fails the
-check; the covers route sends each SVG with a Content-Security-Policy that blocks script.
+Two locks stop it. `checkCoverSvg` in `blog-cover.ts` searches the text for what it refuses:
+script, event attributes, `<foreignObject>`, `<image>`, `<text>`, `<meta>`, a namespace other
+than SVG and xlink, `javascript:`, `@import`, an `href` or `url(` that does not start with `#`,
+a `<!DOCTYPE`, numeric character references and backslash escapes. It is a list of patterns, not
+a parser, so a reviewer still looks at each cover. `blog-cover.test.ts` runs it over every
+committed cover, so a hand edit that adds one fails the check. The covers route sends each SVG
+with a Content-Security-Policy that blocks script.
+
+`webp-route-fixture.webp` is no post's cover: it is one white pixel that proves the covers route
+still serves WebP, the format of covers that products drew before SVG.
 
 ## The house style
 

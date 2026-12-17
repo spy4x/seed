@@ -3,7 +3,6 @@ import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
 import { COVERS, handler } from "./routes/blog/covers/[file].ts"
 import { coverImage } from "./blog-covers.ts"
-import { seedPostFiles } from "./seed-post-files.ts"
 import type { State } from "./utils.ts"
 
 const info = {
@@ -31,11 +30,7 @@ describe("the blog's cover files (#733)", () => {
   })
 
   it("still serves a WebP picture, without the SVG's policy, for a product that has not redrawn its covers", async () => {
-    const files = await seedPostFiles(new URL(`./static/video/`, import.meta.url), `svg`, `webp`)
-    const response = await files.serve(
-      new Request(`https://www.example.com/x`),
-      `admin-panel-poster-1280.webp`,
-    )
+    const response = await get(`webp-route-fixture.webp`)
     expect(response.status).toBe(200)
     expect(response.headers.get(`content-type`)).toBe(`image/webp`)
     expect(response.headers.get(`content-security-policy`)).toBeNull()
