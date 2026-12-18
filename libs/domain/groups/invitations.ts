@@ -1,6 +1,7 @@
 import type { Command, Query } from "@spy4x/platform/cqrs"
 import { isRecord } from "@spy4x/platform/universal/is-record"
 import { isUuid } from "@spy4x/platform/universal/uuid"
+import type { FieldErrors } from "@spy4x/validation"
 import type { Actor } from "@domain/identity"
 import { GroupError, GroupRole, type SelectedGroup } from "./group.ts"
 import { canManageMember } from "./permissions.ts"
@@ -312,12 +313,14 @@ export function parseInvitationCreateBody(value: unknown): InvitationCreateInput
   }
   const rawEmail = value.email ?? ""
   if (typeof rawEmail !== "string" || rawEmail.length > 254) {
-    throw invalid("The e-mail address is invalid")
+    throw invalid("The e-mail address is invalid", AT_EMAIL)
   }
   const email = rawEmail.trim() === "" ? null : rawEmail.trim()
   const sendEmail = value.sendEmail ?? false
   if (typeof sendEmail !== "boolean") throw invalid("sendEmail must be true or false")
-  if (sendEmail && email === null) throw invalid("Enter the e-mail address to send the link to")
+  if (sendEmail && email === null) {
+    throw invalid("Enter the e-mail address to send the link to", AT_EMAIL)
+  }
   if (email !== null && maxUses !== 1) {
     throw invalid("An invitation for one e-mail address lets in one person")
   }
@@ -360,9 +363,12 @@ export function parseInvitationRef(value: unknown): InvitationRef {
   throw invalid("Expected exactly token or exactly invitationId")
 }
 
-function invalid(message: string): GroupError {
-  return new GroupError("INVALID_REQUEST", message)
+function invalid(message: string, fields?: FieldErrors): GroupError {
+  return new GroupError("INVALID_REQUEST", message, fields)
 }
+
+/** The refusal is about the invitee's address, so the form shows it at that field. */
+const AT_EMAIL: FieldErrors = { email: { code: "email" } }
 
 function isWholeBetween(value: unknown, min: number, max: number): value is number {
   return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max
