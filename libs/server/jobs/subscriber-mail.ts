@@ -222,7 +222,8 @@ const SEND_RUN_MS = SEND_LEASE_MS - 20_000
  * for examples (`isExampleAddress`), through `sendIssue`, which records
  * each recipient in the Postgres send log. A rerun mails only the audience members the log
  * does not list as reached. A run stops at {@link SEND_RUN_MS} and queues the next run at once,
- * which is not a failed attempt. Throws when any mail failed or another run holds the send lock
+ * which is not a failed attempt, unless it sent no mail by then (a slow relay): that run throws, so
+ * the worker backs off. Throws when any mail failed or another run holds the send lock
  * (which frees after one lease if its holder died), so the job is retried; the issue row stays for
  * that rerun.
  */
@@ -268,6 +269,11 @@ export function subscriberSendIssueJob(deps: SubscriberMailDeps): JobHandler {
       console.log(
         `Issue ${issue.issueId}: deadline reached, ${result.sent} sent, ${result.failed} failed, ${result.skipped} skipped, ${result.remaining} remaining`,
       )
+      if (result.sent === 0) {
+        throw new Error(
+          `issue ${issue.issueId}: deadline reached with no mail sent, ${result.failed} failed`,
+        )
+      }
       await enqueueJob(
         sql,
         SUBSCRIBER_SEND_ISSUE_JOB,

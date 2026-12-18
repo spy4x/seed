@@ -103,7 +103,8 @@ attempt and the last one as `abandoned`. A run whose worker died is taken again 
 A long newsletter send is split so it never outlives that lease. Each run of `subscribers.send-issue`
 mails until 40 seconds after it started, stops, and queues the next run at once; the next run mails
 only the people the send log does not list as reached. A run that stops at its deadline is not a
-failed attempt: it ends normally and the queued run carries on. A run that mailed everyone but
+failed attempt: it ends normally and the queued run carries on. A run that sent no mail by its
+deadline (a slow relay) is a failed attempt, so the worker backs off instead of retrying at once. A run that mailed everyone but
 failed for some people still fails, and its retry mails those people again.
 
 The nightly cleanup removes finished rows after 7 days.

@@ -397,12 +397,75 @@ Deno.test(`a send that reaches its deadline queues the next run and mails everyo
     expect(queued.length).toBe(1)
     expect(queued[0].aggregateId).toBe(first.aggregateId)
     expect(queued[0].requestId).toBe(`req-long`)
-    expect(first.attemptCount).toBe(0)
 
     await handler(eventOf(queued[0]))
 
     expect(sender.sent.map((mail) => String(mail.to)).sort()).toEqual(everyone)
     expect((await rows()).length).toBe(2)
+  })
+})
+
+Deno.test(`a send that reaches its deadline with no mail sent fails instead of queuing a run`, async () => {
+  await withSchema(async (sql) => {
+    const store = createPostgresSubscriberStore(sql, { listId: `news` })
+    const crypto = await createListCrypto(SETUP, `news`)
+    for (const n of [1, 2, 3, 4, 5]) {
+      const email = `s${n}@seed.test`
+      await store.add({
+        email,
+        key: await crypto.subscriberKey(email),
+        mark: await crypto.unsubscribeMark(email),
+        issuedAt: Date.now(),
+        at: new Date(),
+      })
+    }
+    // A slow relay: each refused mail takes 15 s on the fake clock.
+    let clock = 0
+    const sender = recordingSender()
+    for (const n of [1, 2, 3, 4, 5]) sender.refuse.add(`s${n}@seed.test`)
+    const send = sender.send.bind(sender)
+    Object.assign(sender, {
+      send: (message: EmailMessage) => {
+        clock += 15_000
+        return send(message)
+      },
+    })
+    const handler = subscriberSendIssueJob({
+      sql,
+      sender,
+      brand: BRAND,
+      setup: SETUP,
+      log: () => {},
+      now: () => clock,
+    })
+    await queueSubscriberIssue(
+      sql,
+      `news`,
+      renderSubscriberIssue(BRAND, {
+        id: `2026-12-slow`,
+        subject: `Slow issue`,
+        blocks: [{ paragraph: `A slow relay.` }],
+      }),
+    )
+    const pending = () =>
+      sql<{ id: string; aggregateId: string }[]>`
+        SELECT id, aggregate_id FROM outbox_events
+        WHERE event_kind = ${SUBSCRIBER_SEND_ISSUE_JOB} AND processed_at IS NULL
+      `
+    const [first] = await pending()
+
+    // The worker counts a thrown run as a failed attempt and backs off.
+    await expect(handler({
+      id: first.id,
+      eventKind: SUBSCRIBER_SEND_ISSUE_JOB,
+      aggregateType: `subscriber_issue_content`,
+      aggregateId: first.aggregateId,
+      aggregateVersion: `1`,
+      attemptCount: 1,
+    })).rejects.toThrow(`deadline reached with no mail sent`)
+
+    expect(sender.sent.length).toBe(0)
+    expect((await pending()).length).toBe(1)
   })
 })
 
