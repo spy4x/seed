@@ -13,10 +13,11 @@ import {
 import type { APIContext } from "../_types.ts"
 
 /**
- * Reads of the public blog one client IP may make per {@link PUBLIC_READS_WINDOW_MS}. Every
- * page of the blog is one read, and the website forwards the visitor's IP, so a person reading
- * fast, a feed reader and a search engine's crawler stay far below it; a script fetching every
- * post over and over does not.
+ * Reads of the public routes (the blog, the catalog with its photos, the contact links) one client
+ * IP may make per {@link PUBLIC_READS_WINDOW_MS}, in one budget for all of them. Every page is one
+ * read, and the website forwards the visitor's IP, so a person reading fast, a feed reader and a
+ * search engine's crawler stay far below it; a script fetching every post or photo over and over
+ * does not.
  */
 export const PUBLIC_READS_PER_IP = 300
 
@@ -35,7 +36,7 @@ export interface PublicReadRateLimitSettings {
 /**
  * The limit of the public read routes, per client IP from `X-Real-IP`, which only a trusted proxy
  * may send. It answers 429 with `Retry-After` past the limit, and fails open: an outage of Valkey
- * must not take the public blog down.
+ * must not take the public routes down.
  */
 export function createPublicReadRateLimit(
   settings: PublicReadRateLimitSettings,

@@ -16,8 +16,14 @@ const adminBase = "http://admin.localhost"
 const headers = { origin: appBase, "sec-fetch-site": "same-origin" }
 const password = "Passw0rd!"
 const OPERATOR = 2
-/** The smallest MP4 the store takes: an `ftyp` box (tests/files/garage.test.ts). */
-const MP4 = Buffer.from([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d])
+/**
+ * A 734-byte WebM that plays: two seconds of a blue 16 x 16 frame, made with ffmpeg and libvpx-vp9.
+ * It is WebM because the browser Playwright drives has no H.264.
+ */
+const WEBM = Buffer.from(
+  `GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAKuEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHGTbuMU6uEElTDZ1OsggEiTbuMU6uEHFO7a1OsggKG7AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmoCrXsYMPQkBNgIRMYXZmV0GETGF2ZkSJiECfQAAAAAAAFlSua9euAQAAAAAAAE7XgQFzxYgAAAAAAAAAAZyBACK1nIN1bmSIgQCGhVZfVlA5g4EBI+ODhAvrwgDgkLCBELqBEJqBAlWwhFW5gQFV7oEA7AEAAAAAAAACAAASVMNn1HNz0WPAi2PFiAAAAAAAAAABZ8icRaOHRU5DT0RFUkSHj0xhdmMgbGlidnB4LXZwOWfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDIuMDAwMDAwMDAwAB9DtnVBBeeBAKOrgQAAgIJJg0IAAPAA9gA4JBwYQgAAMGAAABC///w6xP////+frH///22QAKOTgQDIAIYAQJKcAElAAAMgAABCQKOTgQGQAIYAQJKcAErAAAMgAABCQKOTgQJYAIYAQJKcAEnAAAMgAABCQKOTgQMgAIYAQJKcAEigAAMgAABCQKOrgQPogIJJg0IAAPAA9gA4JBwYQgAAMGAAABC///w6xP////+frH///22QAKOTgQSwAIYAQJKcAEeAAAMgAABCQKOTgQV4AIYAQJKcAEbgAAMgAABCQKOTgQZAAIYAQJKcAEZAAAMgAABCQKOTgQcIAIYAQJKcAEXAAAMgAABCQBxTu2uju4+zgQC3iveBAfGCAXvwgQO7kLOCA+i3iveBAfGCAXvwgYQ=`,
+  `base64`,
+)
 
 async function cleanup(request: APIRequestContext, email: string) {
   const response = await request.post(`${appBase}/api/test/cleanup-user`, {
@@ -53,7 +59,7 @@ async function callAdmin(
   }, { method, route, body, secret })
 }
 
-/** Sends a one-part MP4 cut to `postId` with a new upload token, as `video:send` would. */
+/** Sends a one-part WebM cut to `postId` with a new upload token, as `video:send` would. */
 async function sendCut(page: Page, request: APIRequestContext, postId: string) {
   const token = await callAdmin(page, `POST`, `/api/admin/blog/upload-tokens`, {
     name: `Studio ${uuidV7().slice(-6)}`,
@@ -67,7 +73,7 @@ async function sendCut(page: Page, request: APIRequestContext, postId: string) {
     page,
     `POST`,
     uploads,
-    { contentType: `video/mp4`, size: MP4.length },
+    { contentType: `video/webm`, size: WEBM.length },
     secret,
   )
   expect(started.status, JSON.stringify(started.json)).toBe(201)
@@ -77,7 +83,7 @@ async function sendCut(page: Page, request: APIRequestContext, postId: string) {
   const missing = parts.json.missing as { partNumber: number; url: string }[]
   expect(missing).toHaveLength(1)
   // The signed URL names the store's public host on app.localhost, which Node resolves.
-  const put = await request.put(missing[0].url, { data: MP4 })
+  const put = await request.put(missing[0].url, { data: WEBM })
   expect(put.ok(), await put.text()).toBe(true)
   const done = await callAdmin(page, `POST`, `${uploads}/${uploadId}/complete`, {}, secret)
   expect(done.status, JSON.stringify(done.json)).toBe(200)
@@ -145,10 +151,28 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     )
 
     await sendCut(ops, request, postId)
+    const ranged = ops.waitForResponse((response) =>
+      response.url().includes(`/videos/video/file?v=1`) && response.status() === 206
+    )
     await ops.reload()
     const status = ops.locator("[data-e2e=admin-blog-video-status]")
     await expect(status).toContainText("Draft")
     await expect(status).toContainText("Cut 1")
+
+    // The operator watches the cut before approving it: the store answers a range, and the
+    // player loads its length and seeks.
+    const range = (await ranged).headers()["content-range"]
+    expect(range).toBe(`bytes 0-${WEBM.length - 1}/${WEBM.length}`)
+    const player = ops.locator("[data-e2e=admin-blog-video-player]")
+    await expect(player).toHaveAttribute("aria-label", "Video, Cut 1")
+    await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.duration)).toBe(2)
+    await player.evaluate((video: HTMLVideoElement) =>
+      new Promise<void>((resolve) => {
+        video.addEventListener(`seeked`, () => resolve(), { once: true })
+        video.currentTime = 1
+      })
+    )
+    expect(await player.evaluate((video: HTMLVideoElement) => video.currentTime)).toBe(1)
     await expectNoAxeViolations(ops)
 
     // The title is editable while the cut is a draft; approve saves it, then approves.

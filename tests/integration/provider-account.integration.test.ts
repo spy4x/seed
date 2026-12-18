@@ -24,6 +24,7 @@ import { createTotpFailures } from "../../apps/api/services/totp-failures.ts"
 import { createEmailCodeFailures } from "../../apps/api/services/email-code-failures.ts"
 import { createPasswordFailures } from "../../apps/api/services/password-failures.ts"
 import { createOAuthRoute, METHOD_IS_LAST } from "../../apps/api/routes/auth-oauth.ts"
+import { memoryAppHandOff } from "./app-hand-off.ts"
 import { PROVIDER_PROOF_REQUIRED } from "../../apps/api/routes/auth-answers.ts"
 import { EMAIL_ALREADY_CARRIED } from "../../apps/api/routes/auth-email-change.ts"
 import {
@@ -164,6 +165,7 @@ function buildApp(sql: postgres.Sql, people: Record<string, ProviderPerson>) {
       rateLimits: { strictByIp: pass, strictByUser: pass, normal: pass },
       origin: ORIGIN,
       logError: () => {},
+      appHandOff: memoryAppHandOff(),
     }),
   )
   app.route(

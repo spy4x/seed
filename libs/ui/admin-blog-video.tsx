@@ -85,6 +85,8 @@ export interface AdminBlogVideoScreenProps {
   onApprove: () => void
   onWithdraw: () => void
   onWithdrawClose: () => void
+  /** The address of the cut's file of `kind`, which the player loads. */
+  fileUrl: (kind: PostVideoKind) => string
   /** Whether any channel kind takes `kind`'s cut. Defaults to {@link BLOG_VIDEO_CHANNEL_KINDS}. */
   takesVideo?: boolean
   navigate?: Navigate
@@ -285,8 +287,17 @@ function KindPanel(
     )
   }
   const status = STATUS[video.status]
+  const src = `${props.fileUrl(kind)}?v=${video.cutVersion}`
   return (
     <Stack class="gap-8">
+      <CutPlayer
+        key={src}
+        src={src}
+        label={`${
+          t.t(kind === PostVideoKind.VIDEO ? `AdminBlogVideo.video` : `AdminBlogVideo.short`)
+        }, ${t.t(`AdminBlogVideo.cut`, { number: video.cutVersion })}`}
+        portrait={kind === PostVideoKind.SHORT}
+      />
       <div
         id="blog-video-status"
         tabIndex={-1}
@@ -319,6 +330,37 @@ function KindPanel(
         takesVideo={props.takesVideo ?? BLOG_VIDEO_CHANNEL_KINDS[kind].size > 0}
       />
     </Stack>
+  )
+}
+
+/**
+ * The cut's player, which the operator watches before approving it. A file that cannot be played
+ * (the file store is off, or it lost the file) is replaced by a message. A new cut has a new `key`,
+ * so it starts with a player again.
+ */
+function CutPlayer(
+  { src, label, portrait }: { src: string; label: string; portrait: boolean },
+): JSX.Element {
+  const t = useAdminText()
+  const [failed, setFailed] = useState(false)
+  if (failed) {
+    return (
+      <ErrorState
+        message={t.t(`AdminBlogVideo.playerError`)}
+        dataE2E="admin-blog-video-player-error"
+      />
+    )
+  }
+  return (
+    <video
+      controls
+      preload="metadata"
+      src={src}
+      aria-label={label}
+      data-e2e="admin-blog-video-player"
+      class={`max-w-full rounded-md bg-black ${portrait ? `max-h-[70vh]` : `w-full max-w-3xl`}`}
+      onError={() => setFailed(true)}
+    />
   )
 }
 

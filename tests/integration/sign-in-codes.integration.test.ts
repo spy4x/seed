@@ -32,6 +32,7 @@ import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import type { SignUpMode } from "../../apps/api/services/sign-up-gate.ts"
 import { createGuestRoute } from "../../apps/api/routes/auth-guest.ts"
 import { createOAuthRoute } from "../../apps/api/routes/auth-oauth.ts"
+import { memoryAppHandOff } from "./app-hand-off.ts"
 import { MAILED_CODE_DEAD, MAILED_CODE_WRONG } from "../../apps/api/routes/auth-answers.ts"
 import { PASSWORD_RESET_REFUSED } from "../../apps/api/routes/auth-password-reset.ts"
 import { SIGN_IN_CODE_UNCONFIRMED } from "../../apps/api/routes/auth-sign-in-codes.ts"
@@ -200,6 +201,7 @@ async function withFixture(
         rateLimits: openLimits,
         origin: WEB_APP_URL,
         logError: () => {},
+        appHandOff: memoryAppHandOff(),
       }),
     )
     app.route(

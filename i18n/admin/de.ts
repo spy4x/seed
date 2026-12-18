@@ -1001,6 +1001,8 @@ export default {
   "AdminBlogVideo.short": "Short",
   "AdminBlogVideo.noVideo": "Noch kein Video für diesen Beitrag",
   "AdminBlogVideo.noShort": "Noch kein Short für diesen Beitrag",
+  "AdminBlogVideo.playerError":
+    "Das Video konnte nicht abgespielt werden. Vielleicht ist der Dateispeicher aus, oder die Datei fehlt.",
   "AdminBlogVideo.noCutHint":
     "Sende einen Schnitt mit deno task video:send und gib ihn dann hier frei.",
   "AdminBlogVideo.draft": "Entwurf",

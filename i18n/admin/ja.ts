@@ -943,6 +943,8 @@ export default {
   "AdminBlogVideo.short": "ショート",
   "AdminBlogVideo.noVideo": "この記事にはまだ動画がありません",
   "AdminBlogVideo.noShort": "この記事にはまだショートがありません",
+  "AdminBlogVideo.playerError":
+    "動画を再生できませんでした。ファイルストレージがオフか、ファイルが見つからない可能性があります。",
   "AdminBlogVideo.noCutHint":
     "deno task video:send でカットを送信してから、ここで承認してください。",
   "AdminBlogVideo.draft": "下書き",

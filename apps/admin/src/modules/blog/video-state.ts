@@ -193,6 +193,9 @@ export function createVideoState(request: AdminFetch, toasts: ToastStore) {
   return {
     page,
 
+    /** The address of the file of the post's cut of `kind`, which the screen's player loads. */
+    fileUrl: (kind: PostVideoKind): string => `${api()}/videos/${POST_VIDEO_KIND_NAMES[kind]}/file`,
+
     /** Reads post `postId`'s cuts and the post; a new post starts with nothing shown. */
     async load(postId: string): Promise<void> {
       if (page.value.postId !== postId) {

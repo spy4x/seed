@@ -1025,6 +1025,8 @@ export default {
   "AdminBlogVideo.short": "Short",
   "AdminBlogVideo.noVideo": "Pas encore de vidéo pour cet article",
   "AdminBlogVideo.noShort": "Pas encore de Short pour cet article",
+  "AdminBlogVideo.playerError":
+    "La vidéo n’a pas pu être lue. Le stockage de fichiers est peut-être désactivé, ou le fichier est introuvable.",
   "AdminBlogVideo.noCutHint":
     "Envoyez un montage avec deno task video:send, puis approuvez-le ici.",
   "AdminBlogVideo.draft": "Brouillon",
