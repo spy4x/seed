@@ -44,6 +44,7 @@ import { takeHandedOffAddress } from "../state/address-handoff.ts"
 import { sessionState } from "../state/session.ts"
 import { demoMode, guestMode, signUpMode, siteOrigin } from "../state/demo.ts"
 import { notesOn } from "../modules.ts"
+import { appSignInAvailable, startAppSignIn, takeAppSignInRefusal } from "../app-sign-in.ts"
 
 /** How long an autofill passkey request waits before it starts again with a fresh challenge. */
 const PASSKEY_AUTOFILL_RENEW_MS = 4.5 * 60_000
@@ -60,7 +61,10 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
   const t = useAppText()
   const failed = (): KeyedMessage => ({ key: authFailureKey(screen) })
   // A provider sign-in that failed comes back here with `?oauth=`, and the page says so.
+  // So does a sign-in from the Android app that the API refused (`AppSignInView`), with its reason.
   const [error, setError] = useState<Message | null>(() => {
+    const refused = takeAppSignInRefusal()
+    if (refused) return refused
     const notice = oauthNotice(query.get(OAUTH_NOTICE_PARAM))
     return notice ? { key: OAUTH_NOTICE_KEYS[notice] } : null
   })
@@ -269,6 +273,9 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       navigate={navigate}
       next={next}
       providers={providers}
+      onProviderStart={appSignInAvailable()
+        ? (provider) => void startAppSignIn(provider, next)
+        : undefined}
       lastSignIn={last}
       demo={demoMode.value}
       guest={guestMode.value}

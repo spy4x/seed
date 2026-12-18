@@ -5,6 +5,7 @@ import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import {
   type ExistingAccountAnswer,
   OAUTH_PROVIDER_NAMES,
+  type OAuthProviderId,
   type WaitingPasswordSignUp,
 } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
@@ -52,6 +53,8 @@ export interface SignUpCodeScreenProps {
   /** The page to return to after sign-in, already checked by the app. Every link keeps it. */
   next?: string | null
   navigate?: Navigate
+  /** Starts a provider's sign-in instead of following its link, as `AuthScreen`'s prop does. */
+  onProviderStart?: (provider: OAuthProviderId) => void
 }
 
 /**
@@ -155,9 +158,11 @@ function CheckInbox(
 
 /** "You already have an account": the right code, an address an account already uses. */
 function AccountExists(
-  { account, next = null, onSignInInstead, onForgotPassword }: SignUpCodeScreenProps & {
-    account: ExistingAccountAnswer
-  },
+  { account, next = null, onSignInInstead, onForgotPassword, onProviderStart }:
+    & SignUpCodeScreenProps
+    & {
+      account: ExistingAccountAnswer
+    },
 ): JSX.Element {
   const primary = useRef<HTMLDivElement>(null)
   const t = useAppText()
@@ -205,6 +210,10 @@ function AccountExists(
             <Button
               key={provider}
               href={providerStartPath(provider, next)}
+              onClick={onProviderStart && ((event) => {
+                event.preventDefault()
+                onProviderStart(provider)
+              })}
               variant={index === 0 ? "primary" : "secondary"}
               class="w-full"
               data-e2e={`sign-up-exists-${provider}`}
