@@ -1827,8 +1827,8 @@ describe("GroupTransferForm", () => {
         onTransfer={transfer.fn}
       />,
     )
-    expect(root!.querySelector("[data-e2e=group-transfer-password]")).toBeNull()
-    expect(root!.querySelector("[data-e2e=provider-proof-fresh]")).not.toBeNull()
+    expect(root!.querySelector("[data-e2e=group-transfer-password]") === null).toBe(true)
+    expect(root!.querySelector("[data-e2e=provider-proof-fresh]") === null).toBe(false)
     expect(await submit("[data-e2e=group-transfer]")).toBe(true)
     expect(transfer.calls).toHaveLength(1)
   })
@@ -1841,8 +1841,8 @@ describe("GroupTransferForm", () => {
         proofNext="/groups/g-1"
       />,
     )
-    expect(root!.querySelector("[data-e2e=group-transfer-password]")).toBeNull()
-    expect(root!.querySelector("[data-e2e=group-transfer]")).toBeNull()
+    expect(root!.querySelector("[data-e2e=group-transfer-password]") === null).toBe(true)
+    expect(root!.querySelector("[data-e2e=group-transfer]") === null).toBe(true)
     expect(root!.querySelector("[data-e2e=provider-proof-google]")?.getAttribute("href"))
       .toBe("/api/auth/google/start?next=%2Fgroups%2Fg-1")
     expect(texts("[data-e2e=group-section-transfer] button")).toEqual(["Cancel"])
