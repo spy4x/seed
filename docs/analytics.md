@@ -2,7 +2,8 @@
 
 The public website (`apps/mpa`) can count visits and clicks in a self-hosted
 [Umami](https://umami.is). It is off until you turn it on. Umami sets no cookies and stores no
-personal data, and the tracker honours Do Not Track. The demo app (the SPA) counts nothing.
+personal data, and the tracker honours Do Not Track. The app (the SPA) sends four events of its
+own, and only when you set its own website id ([The app's events](#the-apps-events)).
 
 ## Turn it on
 
@@ -142,6 +143,37 @@ browser. The page also names a refused token and an unknown website id.
 - **Freshness**: the API keeps each answer for 5 minutes, one copy for every operator, and shows the
   last one with a warning while Umami does not answer. "Refresh numbers" reads past it.
 
+## The app's events
+
+The app (the SPA) sends four events, so a founder can see whether people who sign up reach a first
+useful action. Each counts people, not clicks. They are off until you turn them on.
+
+1. In the same Umami, add a second website for the app and copy its id.
+2. Set `SPA_UMAMI_WEBSITE_ID=<the app's website id>` in the env file and deploy. The app posts to
+   `MPA_UMAMI_ORIGIN`, the website's Umami, so that value must be set too. With either one empty the
+   app sends nothing and makes no request. The content security policy then allows that origin in
+   `connect-src` ([security-headers.md](security-headers.md)).
+
+| Event            | Fires                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------- |
+| `signed-up`      | A sign-up succeeds: a sign-in code that makes an account (or keeps a guest's), a password sign-up's code, or a provider's "Create a new account". Not a guest start, not a sign-in. |
+| `first-note`     | This tab reads the onboarding answer and the "note created" step (the welcome note does not count) is done now, and the tab's last answer for the same person had it open. |
+| `invited-member` | The same for the "member invited" step.                                                                 |
+| `upgraded`       | The Billing tab shows the "You're on Pro" toast after the checkout (`?checkout=done`). A reload does not send it again, because the query is gone. |
+
+Sent: the event's name, the host name, the browser's language and the address `/`. The address is
+always `/`, never the real one, because a real address can hold an invitation token or a group's id.
+Never sent: properties, the page's title, the referrer, the screen size, a name or an address.
+The app sets no cookie and stores nothing. A blocked or failed request is ignored.
+
+Known limit: the two onboarding events compare the answers of one tab. Two tabs of the same person
+that both saw the step open each send the event once, so `first-note` and `invited-member` can count
+a person twice. A step that was already done when the tab first read it sends nothing, and so does
+a person who dismissed the checklist, because the app stops reading it.
+
+The admin Stats page will show each event as a share of `signed-up`
+([#1474](https://github.com/spy4x/seed/issues/1474)).
+
 ## Where the code is
 
 | What                                          | File                                     |
@@ -151,6 +183,9 @@ browser. The page also names a refused token and an unknown website id.
 | The two script tags                           | `apps/mpa/routes/_app.tsx`               |
 | Forms, pages shown, the video, unnamed links  | `apps/mpa/static/analytics.js`           |
 | The header search's events                    | `apps/mpa/islands/site-search.tsx`       |
+| The app's events: the sender                  | `apps/spa/src/analytics.ts`              |
+| The app's events: where they fire             | `apps/spa/src/state/auth.ts`, `apps/spa/src/state/auth-codes.ts`, `apps/spa/src/state/onboarding.ts`, `apps/spa/src/views/BillingViews.tsx` |
+| The app's policy origin                       | `apps/spa/csp-connect.sh`                |
 | The admin Stats page: reads and cache         | `apps/api/services/website-stats.ts`, `apps/api/routes/admin/stats.ts` |
 | The admin Stats page: the screen              | `libs/ui/admin-stats-screen.tsx`, `apps/admin/src/modules/stats/` |
 | Tests                                         | `apps/mpa/config.test.ts`, `apps/mpa/app.test.ts`, `apps/mpa/site.test.ts`, `apps/mpa/islands/site-search.test.ts`, `e2e/mpa/analytics.mpa.ts` |
