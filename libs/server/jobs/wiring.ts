@@ -2,6 +2,7 @@ import type postgres from "postgres"
 import {
   attemptFailureLine,
   ensureScheduledOutboxEvent,
+  type JobHandler,
   JobPublisher,
   type OutboxKindFilter,
   OutboxProcessor,
@@ -15,7 +16,8 @@ import type { StarterDataPlan } from "./starter-data.ts"
 import type { PasswordResetMailDeps } from "./password-reset-mail.ts"
 import type { SubscribersSetup } from "../subscribers/subscribers.ts"
 import { JOB_RETRY } from "./job-failures.ts"
-import { JOB_AGGREGATE, JOB_AGGREGATE_ID, LEGACY_JOB_AGGREGATE_ID } from "./jobs.ts"
+import { JOB_AGGREGATE, JOB_AGGREGATE_ID, jobTrace, LEGACY_JOB_AGGREGATE_ID } from "./jobs.ts"
+import type { EmailMessage } from "@spy4x/email/message"
 import {
   BULK_JOB_KINDS,
   type JobDefinition,
@@ -134,7 +136,9 @@ export function createOutboxProcessor(
     new PostgresOutboxRepository(sql, { kinds: lane }),
     new JobPublisher({
       aggregateType: JOB_AGGREGATE,
-      handlers: Object.fromEntries(jobs.map((job) => [job.kind, job.handler(deps)])),
+      handlers: Object.fromEntries(
+        jobs.map((job) => [job.kind, job.sendsMail ? tracedMailJob(job, deps) : job.handler(deps)]),
+      ),
       fallback: provider ? new SeatSyncPublisher(sql, notifier) : notifier,
     }),
     {
@@ -145,6 +149,20 @@ export function createOutboxProcessor(
       ...JOB_RETRY,
     },
   )
+}
+
+/**
+ * A mail job's handler, built for each run with a sender that stamps every mail with the trace of
+ * the request that queued the run (`enqueueJob`'s `trace`). A run no request queued sends without
+ * one, and the SMTP sender makes a request id of its own.
+ */
+function tracedMailJob(job: JobDefinition, deps: JobDeps): JobHandler {
+  const { sender } = deps.mail
+  return async (event) => {
+    const trace = await jobTrace(deps.sql, event.id)
+    const traced = sender && { send: (message: EmailMessage) => sender.send({ ...message, trace }) }
+    await job.handler({ ...deps, mail: { ...deps.mail, sender: traced } })(event)
+  }
 }
 
 /** The repeating jobs' schedules, split the way the processor takes them. */
