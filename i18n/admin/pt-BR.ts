@@ -754,7 +754,7 @@ export default {
   },
   "AdminBlogDialogs.publish": "Publicar",
   "AdminBlogDialogs.figuresHidden": {
-    "one": "1 figura não vai aparecer",
+    "one": "{count} figura não vai aparecer",
     "many": "{count} figuras não vão aparecer",
     "other": "{count} figuras não vão aparecer",
   },
@@ -860,14 +860,14 @@ export default {
   "AdminBlogEditor.bodyHintFigures":
     "Escrito em Markdown. Para adicionar uma figura interativa, coloque a tag dela em uma linha só: <code>{example}</code>",
   "AdminBlogEditor.problemsTitle": {
-    "one": "1 problema neste post",
+    "one": "{count} problema neste post",
     "many": "{count} problemas neste post",
     "other": "{count} problemas neste post",
   },
   "AdminBlogEditor.problemsLine":
     "Os leitores não verão estas linhas. O resto do post aparece como foi escrito.",
   "AdminBlogEditor.problemsCount": {
-    "one": "1 problema",
+    "one": "{count} problema",
     "many": "{count} problemas",
     "other": "{count} problemas",
   },
@@ -1322,7 +1322,7 @@ export default {
   "AdminCatalogSource.slugHint":
     "As estatísticas usam esse código para diferenciar suas fontes: letras minúsculas, números e hifens. Acompanha o nome até você mudá-lo.",
   "AdminCatalogSource.linksNote": {
-    "one": "O link continua o mesmo; o novo código conta a partir da próxima visita.",
+    "one": "{count} link continua o mesmo; o novo código conta a partir da próxima visita.",
     "many": "Os {count} links continuam os mesmos; o novo código conta a partir da próxima visita.",
     "other":
       "Os {count} links continuam os mesmos; o novo código conta a partir da próxima visita.",
@@ -1355,7 +1355,7 @@ export default {
   "AdminCatalogSources.deleteNoLinks": "Nenhum item tem link para ela ainda.",
   "AdminCatalogSources.deleteLinks": {
     "one":
-      "O link dela para de funcionar: quem abrir vai ver “Página não encontrada”. Não dá para desfazer.",
+      "{count} link dela para de funcionar: quem abrir vai ver “Página não encontrada”. Não dá para desfazer.",
     "many":
       "Os {count} links dela param de funcionar: quem abrir um deles vai ver “Página não encontrada”. Não dá para desfazer.",
     "other":
@@ -1898,7 +1898,7 @@ export default {
   "AdminJobs.noRepeatsHint":
     "Uma tarefa passa a se repetir quando a definição dela tem uma agenda.",
   "AdminJobs.retryAllTitle": {
-    "one": "Executar de novo a tarefa que falhou?",
+    "one": "Executar de novo {count} tarefa que falhou?",
     "many": "Executar de novo as {count} tarefas que falharam?",
     "other": "Executar de novo as {count} tarefas que falharam?",
   },
@@ -2130,7 +2130,7 @@ export default {
     "other": "{count} notificações, {unread} não lidas.",
   },
   "AdminPersonTabs.newestShown": {
-    "one": "A mais recente está abaixo.",
+    "one": "{count} mais recente está abaixo.",
     "many": "As {count} mais recentes estão abaixo.",
     "other": "As {count} mais recentes estão abaixo.",
   },
