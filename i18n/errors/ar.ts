@@ -207,6 +207,8 @@ export default {
   "Reason.POST_NOT_FOUND": "هذا المقال لم يعد موجودًا.",
   "Reason.REVISION_NOT_FOUND": "هذه النسخة السابقة لم تعد موجودة.",
   "Reason.PROVIDER_ERROR": "لم يستجب مزوّد الدفع. حاول مرة أخرى.",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "سجّل الدخول مرة أخرى بإحدى طرق تسجيل الدخول لديك، ثم انقل الملكية خلال بضع دقائق.",
   "Reason.REQUEST_ORIGIN_INVALID":
     "لم نتمكن من التحقق من مصدر هذا الطلب. أعد تحميل الصفحة وحاول مرة أخرى.",
   "Reason.ROLE_INSUFFICIENT": "دورك في هذه المجموعة لا يسمح بذلك.",

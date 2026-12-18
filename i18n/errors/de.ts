@@ -198,6 +198,8 @@ export default {
   "Reason.POST_NOT_FOUND": "Diesen Beitrag gibt es nicht mehr.",
   "Reason.REVISION_NOT_FOUND": "Diese frühere Fassung gibt es nicht mehr.",
   "Reason.PROVIDER_ERROR": "Der Zahlungsanbieter antwortet nicht. Versuche es noch einmal.",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "Melde dich mit einer deiner Anmeldemethoden erneut an und übertrage die Inhaberschaft dann innerhalb weniger Minuten.",
   "Reason.REQUEST_ORIGIN_INVALID":
     "Wir konnten nicht prüfen, woher diese Anfrage kommt. Lade die Seite neu und versuche es noch einmal.",
   "Reason.ROLE_INSUFFICIENT": "Mit deiner Rolle in dieser Gruppe geht das nicht.",

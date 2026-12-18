@@ -349,6 +349,8 @@ describe("transferring ownership", () => {
   it("parses exactly a member, a name and a password", () => {
     expect(parseTransferBody({ userId: 7, name: "Team", password: "pw" }))
       .toEqual({ userId: 7, name: "Team", password: "pw" })
+    // An owner with no password sends an empty one.
+    expect(parseTransferBody({ userId: 7, name: "Team", password: "" }).password).toBe("")
     const bad = [
       { userId: 7, name: "Team" },
       { userId: 7, name: "Team", password: "pw", role: 4 },

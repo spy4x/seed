@@ -200,6 +200,8 @@ export default {
   "Reason.POST_NOT_FOUND": "Cet article de blog n’existe plus.",
   "Reason.REVISION_NOT_FOUND": "Cette version précédente n’existe plus.",
   "Reason.PROVIDER_ERROR": "Le prestataire de paiement n’a pas répondu. Réessayez.",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "Reconnectez-vous avec l’une de vos méthodes de connexion, puis transférez la propriété dans les minutes qui suivent.",
   "Reason.REQUEST_ORIGIN_INVALID":
     "Impossible de vérifier l’origine de cette requête. Rechargez la page et réessayez.",
   "Reason.ROLE_INSUFFICIENT": "Votre rôle dans ce groupe ne le permet pas.",

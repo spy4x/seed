@@ -109,6 +109,7 @@ function dependencies(): GroupsRouteDependencies & {
     transfer: () => Promise.reject(new Error("not used")),
     moveAll: () => Promise.reject(new Error("not used")),
     passwordLimit: (_c, next) => next(),
+    confirmedByProvider: () => Promise.reject(new Error("not used")),
     list(query) {
       this.listQuery = query
       return Promise.resolve({ groups: [], nextPageKey: null })

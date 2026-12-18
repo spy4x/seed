@@ -189,6 +189,8 @@ export default {
   "Reason.POST_NOT_FOUND": "Este post não existe mais.",
   "Reason.REVISION_NOT_FOUND": "Esta versão anterior não existe mais.",
   "Reason.PROVIDER_ERROR": "O provedor de pagamento não respondeu. Tente de novo.",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "Entre de novo com uma das suas formas de entrar e transfira o grupo em poucos minutos.",
   "Reason.REQUEST_ORIGIN_INVALID":
     "Não conseguimos confirmar de onde veio esta solicitação. Recarregue a página e tente de novo.",
   "Reason.ROLE_INSUFFICIENT": "Sua função neste grupo não permite isto.",

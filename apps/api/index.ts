@@ -598,6 +598,7 @@ app.route(
     transfer: (command) => commandBus.execute(command),
     moveAll: (command) => commandBus.execute(command),
     passwordLimit: rateLimits.strictByUser,
+    confirmedByProvider: (state) => signIn.confirmedByProvider(state),
     cursor: groupListCursor,
     expectedOrigin,
   }),

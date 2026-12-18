@@ -194,6 +194,8 @@ export default {
   "Reason.POST_NOT_FOUND": "Esta entrada ya no existe.",
   "Reason.REVISION_NOT_FOUND": "Esta versión anterior ya no existe.",
   "Reason.PROVIDER_ERROR": "El proveedor de pagos no respondió. Vuelve a intentarlo.",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "Vuelve a iniciar sesión con una de tus formas de iniciar sesión y transfiere la propiedad en los próximos minutos.",
   "Reason.REQUEST_ORIGIN_INVALID":
     "No pudimos comprobar de dónde venía esta solicitud. Recarga la página y vuelve a intentarlo.",
   "Reason.ROLE_INSUFFICIENT": "Tu rol en este grupo no te permite hacer esto.",
