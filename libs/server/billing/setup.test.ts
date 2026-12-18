@@ -45,6 +45,7 @@ describe("billing configuration", () => {
       graceDays: DEFAULT_GRACE_DAYS,
       trialRequiresCard: true,
       promotionCodes: false,
+      tax: false,
     })
   })
 
@@ -203,6 +204,27 @@ describe("billing configuration", () => {
 
       expect(() => readBillingSetup(env, "prod", API)).toThrow(
         new BillingConfigError("BILLING_PROMOTION_CODES must be true or false"),
+      )
+    }
+  })
+
+  it("reads whether checkout collects tax, no when unset or blank", () => {
+    const tax = (value?: string) =>
+      readBillingSetup(
+        createEnvReader(value === undefined ? {} : { BILLING_TAX: value }),
+        "dev",
+        API,
+      ).tax
+
+    expect([tax(), tax(""), tax("false"), tax("true")]).toEqual([false, false, false, true])
+  })
+
+  it("stops start-up on a tax setting that is not true or false", () => {
+    for (const value of ["yes", "1", "TRUE", " true"]) {
+      const env = createEnvReader({ BILLING_TAX: value })
+
+      expect(() => readBillingSetup(env, "prod", API)).toThrow(
+        new BillingConfigError("BILLING_TAX must be true or false"),
       )
     }
   })
