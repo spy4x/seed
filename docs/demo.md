@@ -168,8 +168,8 @@ updates the demo in the same PR:
   in progress, `post_video_uploads`, reference only `blog_posts`, and name the approver and the
   upload token without a foreign key. The upload tokens themselves (`blog_upload_tokens`) belong
   to operators and are wiped with them, so a script's token stops working after the night. The
-  demo seeds no token. It gives one post, "Welcome to the Seed blog" (`welcome-to-the-seed-blog`),
-  a video and a Short (`apps/worker/demo/videos.ts`), as drafts, from `demo-video.mp4` and
+  demo seeds no token. It gives one post, "Seed is out: a tour of the free SaaS starter, screen
+  by screen" (`welcome-to-the-seed-blog`), a video and a Short (`apps/worker/demo/videos.ts`), as drafts, from `demo-video.mp4` and
   `demo-short.mp4` in `libs/server/blog/seed-posts/videos/` (its `README.md` says how they were
   made). The reset stores both in the file store, so without one (`FILES` off) the demo has no
   video and the screen shows its empty state. A kind that already has a cut, such as one an
