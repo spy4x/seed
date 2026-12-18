@@ -1050,7 +1050,7 @@ describe("the admin dashboard", () => {
       expect(note.textContent).toContain(`Week 8 is the one that counts`)
     })
 
-    it("reads in Arabic: Not yet and the share in the Arabic digits, in the week's order", async () => {
+    it("reads in Arabic: Not yet in Arabic and the share in the Arabic locale's format, in the week's order", async () => {
       const translator = createTranslator({
         language: `ar`,
         catalogs: [{ source: adminEn, translation: adminAr }],
