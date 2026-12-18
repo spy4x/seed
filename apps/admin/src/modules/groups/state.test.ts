@@ -354,6 +354,18 @@ it(`leaves the dialog the operator opened on the next group alone when the old a
   expect(state.dialog.value).toEqual({ dialog: { kind: `transfer` }, error: null, pending: false })
 })
 
+it(`leaves the dialog the operator opened on the next group alone when the old action succeeds`, async () => {
+  const { state, answer } = await pendingPost()
+  state.openDialog({ kind: `remove`, userId: 43 })
+  const late = state.act({ kind: `remove`, userId: 43 })
+  state.leaveDialog()
+  await state.loadGroup(OTHER_ID)
+  state.openDialog({ kind: `transfer` })
+  answer(ok({ group: after }))
+  await late
+  expect(state.dialog.value).toEqual({ dialog: { kind: `transfer` }, error: null, pending: false })
+})
+
 it(`toasts a member removal that finishes after a switch and keeps the next group shown`, async () => {
   const { state, toasts, answer } = await pendingPost()
   state.openDialog({ kind: `remove`, userId: 43 })
