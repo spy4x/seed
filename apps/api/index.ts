@@ -600,18 +600,14 @@ app.route(
     expectedOrigin,
   }),
 )
+// One budget per client IP for the blog, the contact links and the catalog.
+const publicReadLimit = createPublicReadRateLimit({
+  store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
+  onStoreError: (error) =>
+    log("error: public read rate limit store failed and was let pass", error),
+})
 // The public website reads the blog's live posts; drafts and scheduled posts are never answered.
-app.route(
-  "/blog",
-  createPublicBlogRoute(
-    createPublicBlogReads(sql),
-    createPublicReadRateLimit({
-      store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
-      onStoreError: (error) =>
-        log("error: public read rate limit store failed and was let pass", error),
-    }),
-  ),
-)
+app.route("/blog", createPublicBlogRoute(createPublicBlogReads(sql), publicReadLimit))
 // A signed-in person writes a comment; it waits for an operator before anyone reads it.
 app.route(
   "/blog/posts/:slug/comments",
@@ -625,18 +621,26 @@ app.route(
   }),
 )
 // The public website names the contact links in its footer and its structured data.
-app.route("/contact-links", createPublicContactLinksRoute(createPublicContactLinksRead(sql)))
+app.route(
+  "/contact-links",
+  createPublicContactLinksRoute(createPublicContactLinksRead(sql), publicReadLimit),
+)
 // The public website shows the catalog's published items, while the catalog is on.
-mountPublicCatalogRoute(app, catalogSetup, () =>
-  createPublicCatalogReads(
-    sql,
-    catalogSetup.settings,
-    serverFiles.read,
-    trackingSetup && {
-      setup: trackingSetup,
-      umami: trackingSetup.umami && createUmamiLinks(trackingSetup.umami),
-    },
-  ))
+mountPublicCatalogRoute(
+  app,
+  catalogSetup,
+  () =>
+    createPublicCatalogReads(
+      sql,
+      catalogSetup.settings,
+      serverFiles.read,
+      trackingSetup && {
+        setup: trackingSetup,
+        umami: trackingSetup.umami && createUmamiLinks(trackingSetup.umami),
+      },
+    ),
+  publicReadLimit,
+)
 const subscriberRateLimits = createSubscriberRateLimits({
   ...config.rateLimiter,
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
