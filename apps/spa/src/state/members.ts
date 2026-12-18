@@ -154,7 +154,9 @@ export function createMembersStore(
       return true
     } catch (cause) {
       const plan = cause instanceof RealtimeRequestError ? readPlanRefusal(cause.details) : null
-      memberError.value = { userId, message: describeMessage(cause, fallback), plan }
+      if (groupId.value === id) {
+        memberError.value = { userId, message: describeMessage(cause, fallback), plan }
+      }
       return false
     } finally {
       pendingUserId.value = null
@@ -165,6 +167,7 @@ export function createMembersStore(
   function changeRole(userId: number, role: GroupRole): Promise<boolean> {
     return change(userId, async (id) => {
       const { member } = await dependencies.setRole({ groupId: id, userId, role })
+      if (groupId.value !== id) return
       members.value = members.value?.map((m) => m.userId === userId ? member : m) ?? null
     }, { key: `GroupMembers.roleFailed` })
   }
@@ -173,6 +176,7 @@ export function createMembersStore(
   function remove(userId: number): Promise<boolean> {
     return change(userId, async (id) => {
       await dependencies.removeMember({ groupId: id, userId })
+      if (groupId.value !== id) return
       const waiting = members.value?.find((m) => m.userId === userId)?.waitingForDeletion
       members.value = members.value?.filter((m) => m.userId !== userId) ?? null
       if (memberCount.value !== null && !waiting) memberCount.value--

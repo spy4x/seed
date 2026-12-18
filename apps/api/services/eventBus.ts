@@ -1,6 +1,6 @@
 import { EventBus } from "@spy4x/platform/cqrs"
 import type { Event, EventConstructor } from "@spy4x/platform/cqrs"
-import { log } from "./log.ts"
+import { logger } from "./log.ts"
 import { createCounter } from "@spy4x/platform/universal/metrics"
 
 /** Counts every listener that threw, by event and listener name. */
@@ -20,14 +20,11 @@ function reportListenerFailure(eventClass: EventConstructor<Event<unknown>>, err
   const failure = error instanceof ListenerFailure ? error : new ListenerFailure("unknown", error)
   const cause = failure.original
   eventListenerFailures.increment({ event: eventClass.name, listener: failure.listener })
-  // "log" prefixes the request id when the event was raised inside a request.
-  log(JSON.stringify({
-    level: "error",
-    message: "event listener failed",
+  logger.error(`event listener failed`, {
     event: eventClass.name,
     listener: failure.listener,
-    error: cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause),
-  }))
+    error: cause,
+  })
 }
 
 export const eventBus = new EventBus(reportListenerFailure)

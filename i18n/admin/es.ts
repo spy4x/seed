@@ -1009,6 +1009,24 @@ export default {
   "AdminBlogUploadTokens.stay": "Quedarme",
   "AdminBlogUploadTokens.discardMessage":
     "El token aún no se ha creado y perderás lo que has escrito.",
+  "AdminOperatorTokens.title": "Tokens de operador",
+  "AdminOperatorTokens.subtitle":
+    "Tokens con los que un agente trabaja en el panel de administración.",
+  "AdminOperatorTokens.back": "Volver a los tokens de API",
+  "AdminOperatorTokens.new": "Nuevo token",
+  "AdminOperatorTokens.loading": "Cargando tokens de operador",
+  "AdminOperatorTokens.none": "Aún no hay tokens de operador",
+  "AdminOperatorTokens.noneHint":
+    "Con un token, un agente trabaja en el panel de administración con el rol y el acceso que elijas.",
+  "AdminOperatorTokens.role": "Rol",
+  "AdminOperatorTokens.roleHint": "El token actúa con este rol. No puede ser más alto que el tuyo.",
+  "AdminOperatorTokens.access": "Acceso",
+  "AdminOperatorTokens.revokeTitle": "Revocar este token de operador",
+  "AdminOperatorTokens.revokeText":
+    "<token>{token}</token> deja de funcionar al instante y se rechazará a cualquier agente que lo use. No se puede deshacer, pero puedes crear un token nuevo.",
+  "AdminOperatorTokens.newTitle": "Nuevo token de operador",
+  "AdminOperatorTokens.newBack": "Volver a los tokens de operador",
+  "AdminOperatorTokens.nameHint": "El agente que lo usa, por ejemplo «Bot de soporte».",
   "AdminBlogVideo.title": "Video y Short",
   "AdminBlogVideo.back": "Volver a la entrada",
   "AdminBlogVideo.loading": "Cargando el video",
@@ -2184,6 +2202,7 @@ export default {
   "AdminShortcuts.newPost": "Nueva entrada",
   "AdminShortcuts.sharingChannels": "Ir a los canales de difusión",
   "AdminShortcuts.newUploadToken": "Nuevo token de subida",
+  "AdminShortcuts.newOperatorToken": "Nuevo token de operador",
   "AdminShortcuts.addChannel": "Añadir canal de difusión",
   "AdminShortcuts.needsSharing": "Entradas por compartir",
   "AdminShortcuts.nextRow": "Siguiente canal",

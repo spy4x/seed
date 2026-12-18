@@ -1,3 +1,4 @@
+import { logger } from "./log.ts"
 import type { Context } from "hono"
 import type { AuthKey, AuthSessionRecord } from "@spy4x/server/auth"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
@@ -257,7 +258,7 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
       try {
         await db.guests.remind(userId, kind)
       } catch (error) {
-        console.error("error: cannot send a guest reminder", error)
+        logger.error(`cannot send a guest reminder`, { error })
       }
     },
 

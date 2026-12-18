@@ -147,6 +147,10 @@ export type UnlinkResult = "unlinked" | "signed-out" | "failed"
 /**
  * The account's sign-in methods, for the profile page: the list, linking a provider and unlinking
  * one. `leave` sends the browser to the provider; a test passes its own.
+ *
+ * `page` is where the browser says the page came back from its back-forward cache (`pageshow`,
+ * `persisted`): the person pressed Back on the provider's page, so the buttons are freed again.
+ * `dispose` stops listening; a view calls it when it unmounts.
  */
 export function createSignInMethodsStore(
   http: SignInMethodsHttp = signInMethodsHttp,
@@ -158,6 +162,7 @@ export function createSignInMethodsStore(
       { ok: boolean; error?: string; refusal?: ErrorAnswer; cancelled?: boolean }
     >
   } = {},
+  page: EventTarget = globalThis,
 ) {
   /** `null` until the first read answers. */
   const methods = signal<readonly SignInMethod[] | null>(null)
@@ -179,6 +184,10 @@ export function createSignInMethodsStore(
   /** A read of the list is in flight. */
   const loading = signal(false)
   const pending = signal(false)
+  const restored = (event: Event) => {
+    if ((event as PageTransitionEvent).persisted) pending.value = false
+  }
+  page.addEventListener(`pageshow`, restored)
   /** The last passkey add: waiting for the device, cancelled there, or added. */
   const passkeyStatus = signal<PasskeyAddStatus | null>(null)
 
@@ -225,7 +234,7 @@ export function createSignInMethodsStore(
       error.value = failureMessageOf(answer)
       return
     }
-    // Still pending: the page is about to be left.
+    // Still pending: the page is about to be left. A back-forward restore frees it.
     leave(answer.url)
   }
 
@@ -349,6 +358,7 @@ export function createSignInMethodsStore(
     addPasskey,
     renamePasskey,
     confirmWithPasskey,
+    dispose: () => page.removeEventListener(`pageshow`, restored),
   }
 }
 

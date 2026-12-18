@@ -32,7 +32,7 @@ import { attachmentDependencies } from "./attachment-dependencies.ts"
 import { queryBus } from "@api/services/queryBus.ts"
 import { subscribe } from "@api/services/eventBus.ts"
 import { sql } from "@api/services/db.ts"
-import { log } from "@api/services/log.ts"
+import { log, logger } from "@api/services/log.ts"
 import { config } from "@api/services/config.ts"
 import { createIdempotencyMiddleware, PostgresIdempotencyStore } from "@spy4x/server/idempotency"
 import { entitlementGate } from "@api/cqrs/entitlements.ts"
@@ -381,4 +381,4 @@ if (attachmentDependencies.kinds.length > 0) {
   )
 }
 
-console.log("✅ CQRS handlers initialized")
+logger.info("✅ CQRS handlers initialized")
