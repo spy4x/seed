@@ -222,6 +222,22 @@ describe(`operator billing routes`, () => {
     expect(calls).toEqual([[`release`, body.idempotencyKey, CLAIM_TOKEN]])
   })
 
+  // https://github.com/spy4x/seed/issues/1791
+  it(`refuses to undo the cancellation of a previous owner's subscription, before calling Stripe`, async () => {
+    const stored = {
+      ...record,
+      customer: { ...customer, cancelAtPeriodEnd: true, handedOver: true },
+    }
+    const { app, calls, audits } = buildApp({ stored })
+    const body = { idempotencyKey: uuidV7() }
+    const response = await post(app, `undo-cancel`, body)
+
+    expect(response.status).toBe(409)
+    expect((await apiError(response)).message).toContain(`previous owner`)
+    expect(calls).toEqual([[`release`, body.idempotencyKey, CLAIM_TOKEN]])
+    expect(audits).toEqual([])
+  })
+
   // https://github.com/spy4x/seed/issues/1699: a double-submit while the first try still runs
   // must not call Stripe past the state checks, where no audit row could follow.
   for (const { path, body } of ACTIONS().slice(0, 5)) {

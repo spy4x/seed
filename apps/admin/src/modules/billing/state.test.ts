@@ -23,6 +23,7 @@ function detail(updatedAt: string, overrides: Partial<AdminBillingDetail[`custom
       trialEnd: null,
       pastDueSince: null,
       everActive: true,
+      handedOver: false,
       period: BillingPeriod.Monthly,
       updatedAt,
       ...overrides,

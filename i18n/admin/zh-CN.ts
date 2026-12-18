@@ -341,6 +341,8 @@ export default {
   "AdminBillingCustomer.ownedBy": "所有者：{owner}",
   "AdminBillingCustomer.member": "你是这个群组的所有者或成员，所以它的账单由其他运营人员处理。",
   "AdminBillingCustomer.deleted": "这个群组已在回收站中，但它的订阅仍在扣款。请取消订阅。",
+  "AdminBillingCustomer.handedOver":
+    "这个订阅由群组的前所有者付费，而不是上面显示的所有者。它无法续订，新所有者需要自行订阅套餐。",
   "AdminBillingCustomer.status": "状态",
   "AdminBillingCustomer.plan": "套餐",
   "AdminBillingCustomer.perMonth": "每月",

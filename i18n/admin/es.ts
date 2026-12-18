@@ -366,6 +366,8 @@ export default {
     "Perteneces a este grupo, así que su facturación la gestiona otro operador.",
   "AdminBillingCustomer.deleted":
     "Este grupo está en la papelera, pero su suscripción sigue cobrándose. Cancela la suscripción.",
+  "AdminBillingCustomer.handedOver":
+    "Esta suscripción la paga el propietario anterior del grupo, no el que aparece arriba. No se puede renovar: el nuevo propietario contrata un plan propio.",
   "AdminBillingCustomer.status": "Estado",
   "AdminBillingCustomer.plan": "Plan",
   "AdminBillingCustomer.perMonth": "Al mes",

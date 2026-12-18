@@ -375,6 +375,8 @@ export default {
   "AdminBillingCustomer.member": "أنت مالك هذه المجموعة أو عضو فيها، لذا يتولى مشغّل آخر فوترتها.",
   "AdminBillingCustomer.deleted":
     "هذه المجموعة في سلة المهملات، لكن اشتراكها ما زال يُحاسَب. ألغِ الاشتراك.",
+  "AdminBillingCustomer.handedOver":
+    "يدفع المالك السابق للمجموعة ثمن هذا الاشتراك، وليس المالك المذكور أعلاه. لا يمكن تجديده: يشترك المالك الجديد بخطة خاصة به.",
   "AdminBillingCustomer.status": "الحالة",
   "AdminBillingCustomer.plan": "الخطة",
   "AdminBillingCustomer.perMonth": "شهريًا",

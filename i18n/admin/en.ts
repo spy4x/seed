@@ -355,6 +355,8 @@ export default {
     "You own or belong to this group, so another operator handles its billing.",
   "AdminBillingCustomer.deleted":
     "This group is in the trash, but its subscription is still being charged. Cancel the subscription.",
+  "AdminBillingCustomer.handedOver":
+    "The group's previous owner pays for this subscription, not the owner named above. It cannot be renewed: the new owner subscribes with a plan of their own.",
   "AdminBillingCustomer.status": "Status",
   "AdminBillingCustomer.plan": "Plan",
   "AdminBillingCustomer.perMonth": "Per month",

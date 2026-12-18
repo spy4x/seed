@@ -370,6 +370,8 @@ export default {
     "Вы владелец или участник этой группы, поэтому её оплатой занимается другой оператор.",
   "AdminBillingCustomer.deleted":
     "Группа в корзине, но деньги по подписке всё ещё списываются. Отмените подписку.",
+  "AdminBillingCustomer.handedOver":
+    "Эту подписку оплачивает прежний владелец группы, а не указанный выше. Продлить её нельзя: новый владелец оформляет собственную подписку.",
   "AdminBillingCustomer.status": "Статус",
   "AdminBillingCustomer.plan": "Тариф",
   "AdminBillingCustomer.perMonth": "В месяц",

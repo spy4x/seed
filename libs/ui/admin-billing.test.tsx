@@ -165,6 +165,7 @@ function customer(overrides: Partial<AdminBillingCustomer> = {}): AdminBillingCu
     trialEnd: null,
     pastDueSince: null,
     everActive: true,
+    handedOver: false,
     period: BillingPeriod.Monthly,
     updatedAt: `2026-10-12T12:00:00.000Z`,
     ...overrides,
@@ -607,6 +608,17 @@ describe(`one customer in the admin app`, () => {
     )
     for (const dialog of [`refund`, `time`, `cancel`]) expect(item(dialog).disabled).toBe(true)
     expect(has(`[data-e2e=admin-billing-member]`)).toBe(true)
+  })
+
+  // https://github.com/spy4x/seed/issues/1791
+  it(`says a handed-over subscription is the previous owner's, and offers no undo for it`, async () => {
+    const handedOver = detail({ customer: customer({ cancelAtPeriodEnd: true, handedOver: true }) })
+    await mount(<AdminBillingCustomerScreen {...customerProps([], { detail: handedOver })} />)
+    expect(find(`[data-e2e=admin-billing-handed-over]`).textContent).toContain(`previous owner`)
+    expect(has(`[data-e2e=admin-billing-open-undo]`)).toBe(false)
+
+    await mount(<AdminBillingCustomerScreen {...customerProps([])} />)
+    expect(has(`[data-e2e=admin-billing-handed-over]`)).toBe(false)
   })
 
   it(`names the amount in the refund's title and button, and sends the payment it showed`, async () => {
