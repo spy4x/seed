@@ -90,6 +90,12 @@ Deno.test("the demo seed's history fills the admin panel's screens", async (t) =
           25,
         )
         expect(cancelled.total).toBe(1)
+        // The dashboard's Retention section shows a group that started paying this week and the
+        // cancelled one.
+        const groups = (await readAdminStats(sql, NOW)).groupActivity!
+        expect(groups.paying).toBe(7)
+        expect(groups.newPaying.current).toBe(1)
+        expect(groups.cancelled.current).toBe(1)
         // Every provider id is marked as fake.
         const ids = await sql<{ id: string }[]>`
         SELECT provider_subscription_id AS id FROM subscriptions
