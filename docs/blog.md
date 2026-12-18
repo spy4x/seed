@@ -496,11 +496,15 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
   that arrived meanwhile answers 409 `VIDEO_CUT_CHANGED`; the page then reloads and says so.
 - **Approved or published:** the same text, read-only. While approved, Withdraw approval sits in
   "More actions" behind a confirmation, and is disabled with its reason once a channel sent it.
+- **Captions and thumbnail,** for every cut: each shows Added or Missing, with a button to upload
+  or replace it (WebVTT up to 1 MiB; JPEG or PNG up to 2,000,000 bytes). The page sends the file
+  as chosen and shows the server's refusal next to its row. On an approved cut a hint says that a
+  replacement makes it a draft again; once a channel sent the cut, or it is published, the
+  buttons go and the files are locked.
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: the captions and thumbnail buttons ([#1799](https://github.com/spy4x/seed/issues/1799)),
-reviewing the cut ([#1810](https://github.com/spy4x/seed/issues/1810)), showing it on the post page
+Next: reviewing the cut ([#1810](https://github.com/spy4x/seed/issues/1810)), showing it on the post page
 ([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on this page
 ([#1775](https://github.com/spy4x/seed/issues/1775)) and a demo post with a video
 ([#1776](https://github.com/spy4x/seed/issues/1776)).

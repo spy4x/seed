@@ -22,12 +22,14 @@ import {
   BLOG_VIDEO_CHANNEL_KINDS,
   POST_VIDEO_KIND_NAMES,
   POST_VIDEO_MAX_CHAPTERS,
+  type PostVideoAsset,
   type PostVideoDetail,
   PostVideoKind,
   type PostVideoSend,
   PostVideoSendStatus,
   PostVideoStatus,
 } from "@domain/blog"
+import { AdminBlogVideoAssets } from "./admin-blog-video-assets.tsx"
 import { ADMIN_BLOG_PATHS } from "./admin-blog-list.tsx"
 import { useAdminText } from "./i18n.ts"
 import { type Navigate, ScreenForm } from "./progressive.tsx"
@@ -55,7 +57,7 @@ export interface AdminBlogVideoForm {
 export type AdminBlogVideoErrors = Record<string, string>
 
 /** The action on its way. */
-export type AdminBlogVideoAction = `save` | `approve` | `withdraw`
+export type AdminBlogVideoAction = `save` | `approve` | `withdraw` | PostVideoAsset
 
 /** The video page of post `postId`, on `kind`'s tab: the Short's tab is kept in the address. */
 export const ADMIN_BLOG_VIDEO_PATH = (postId: string, kind = PostVideoKind.VIDEO): string =>
@@ -78,6 +80,9 @@ export interface AdminBlogVideoScreenProps {
   form: AdminBlogVideoForm | null
   errors: AdminBlogVideoErrors
   pending: AdminBlogVideoAction | null
+  /** The server's reason for each asset's last refused upload. */
+  assetErrors: Partial<Record<PostVideoAsset, string>>
+  onUpload: (asset: PostVideoAsset, file: File) => void
   /** Why the last confirmed withdraw was refused, shown in its dialog. */
   withdrawError: string | null
   onChange: (form: AdminBlogVideoForm) => void
@@ -151,12 +156,14 @@ export function AdminBlogVideoScreen(props: AdminBlogVideoScreenProps): JSX.Elem
     if (!approved) setAsking(false)
   }, [approved])
 
-  // A finished action moves focus to what changed; a refused one leaves it to the messages.
+  // A finished action moves focus to what changed; a refused one leaves it to the messages. An
+  // upload leaves it on its button.
   const was = useRef(pending)
   useEffect(() => {
     const before = was.current
     was.current = pending
     if (before === null || pending !== null || Object.keys(props.errors).length) return
+    if (before === `captions` || before === `thumbnail`) return
     const target = before === `withdraw` ? `#blog-video-title` : `#blog-video-status`
     if (before !== `withdraw` || !props.withdrawError) {
       page.current?.querySelector<HTMLElement>(target)?.focus()
@@ -324,6 +331,12 @@ function KindPanel(
             : null}
         </p>
       </div>
+      <AdminBlogVideoAssets
+        video={video}
+        errors={props.assetErrors}
+        pending={props.pending}
+        onUpload={props.onUpload}
+      />
       {props.form ? <DraftForm {...props} form={props.form} /> : <ReadOnly video={video} />}
       <Sends
         sends={video.sends}
