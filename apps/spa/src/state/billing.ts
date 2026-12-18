@@ -38,11 +38,15 @@ function billingPath(groupId: string, action = ""): string {
  * `leave` opens the provider's page; tests pass a stand-in for `location.assign`. The plan last
  * read is kept on the device (`device`) and shown when the server is unreachable; checkout and the
  * portal need the server.
+ *
+ * `page` is where the browser says the page came back from its back-forward cache (`pageshow`,
+ * `persisted`): the person pressed Back on the provider's page, so the buttons are freed again.
  */
 export function createBillingStore(
   fetch: BillingFetch = apiFetch,
   leave: (url: string) => void = (url) => globalThis.location.assign(url),
   device: LocalReads = noLocalReads,
+  page: EventTarget = globalThis,
 ) {
   /** The billing of the group last read, with its id, so another group's page shows none of it. */
   const current = signal<{ groupId: string; billing: GroupBilling } | null>(null)
@@ -54,6 +58,9 @@ export function createBillingStore(
   let refusals = 0
   /** A checkout or portal call is in flight. */
   const pending = signal(false)
+  page.addEventListener(`pageshow`, (event) => {
+    if ((event as PageTransitionEvent).persisted) pending.value = false
+  })
 
   async function load(groupId: string): Promise<void> {
     try {
@@ -95,7 +102,8 @@ export function createBillingStore(
     if (pending.value) return
     pending.value = true
     error.value = null
-    // Once the provider's page is opening, the buttons stay disabled until the page is left.
+    // Once the provider's page is opening, the buttons stay disabled until the page is left;
+    // a back-forward restore frees them.
     let leaving = false
     try {
       const result = await fetch<{ url: string }>(billingPath(groupId, action), {

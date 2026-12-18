@@ -22,6 +22,7 @@ function harness(...answers: (ApiResult<unknown> | Error)[]) {
   const calls: Call[] = []
   const left: string[] = []
   let release: () => void = () => {}
+  const page = new EventTarget()
   const store = createBillingStore(
     <T>(url: string, init?: RequestInit) => {
       calls.push({
@@ -37,12 +38,15 @@ function harness(...answers: (ApiResult<unknown> | Error)[]) {
       })
     },
     (url) => left.push(url),
+    undefined,
+    page,
   )
   let held = false
   return {
     store,
     calls,
     left,
+    page,
     hold: () => (held = true),
     release: () => release(),
   }
@@ -126,6 +130,31 @@ describe("billing store", () => {
       body: { planId: "pro", period: BillingPeriod.Monthly },
     }])
     expect(left).toEqual(["https://checkout.stripe.com/c/pay/cs_1"])
+    expect(store.pending.value).toBe(true)
+  })
+
+  it("frees the buttons when the browser brings the page back from its cache", async () => {
+    const leaveFor = { ok: true, status: 200, data: { url: "https://pay.example/p" } } as const
+    const { store, calls, page } = harness(leaveFor, leaveFor)
+    await store.checkout(groupId, "pro")
+
+    page.dispatchEvent(Object.assign(new Event(`pageshow`), { persisted: true }))
+    expect(store.pending.value).toBe(false)
+    await store.checkout(groupId, "pro")
+
+    expect(calls).toHaveLength(2)
+  })
+
+  it("keeps the buttons disabled when the page is shown fresh, not from the cache", async () => {
+    const { store, page } = harness({
+      ok: true,
+      status: 200,
+      data: { url: "https://pay.example/p" },
+    })
+    await store.checkout(groupId, "pro")
+
+    page.dispatchEvent(Object.assign(new Event(`pageshow`), { persisted: false }))
+
     expect(store.pending.value).toBe(true)
   })
 

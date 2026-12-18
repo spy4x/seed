@@ -196,6 +196,37 @@ describe("the sign-in methods store", () => {
     expect(store.pending.value).toBe(false)
   })
 
+  it("frees the buttons when the browser brings the page back from its cache", async () => {
+    const page = new EventTarget()
+    const store = createSignInMethodsStore(fakeHttp([password]), () => {}, {}, page)
+    await store.link("github")
+
+    page.dispatchEvent(Object.assign(new Event(`pageshow`), { persisted: true }))
+
+    expect(store.pending.value).toBe(false)
+  })
+
+  it("keeps the buttons disabled when the page is shown fresh, not from the cache", async () => {
+    const page = new EventTarget()
+    const store = createSignInMethodsStore(fakeHttp([password]), () => {}, {}, page)
+    await store.link("github")
+
+    page.dispatchEvent(Object.assign(new Event(`pageshow`), { persisted: false }))
+
+    expect(store.pending.value).toBe(true)
+  })
+
+  it("stops listening for the page coming back once disposed", async () => {
+    const page = new EventTarget()
+    const store = createSignInMethodsStore(fakeHttp([password]), () => {}, {}, page)
+    await store.link("github")
+
+    store.dispose()
+    page.dispatchEvent(Object.assign(new Event(`pageshow`), { persisted: true }))
+
+    expect(store.pending.value).toBe(true)
+  })
+
   it("stays on the page with the reason when a link is refused", async () => {
     const left: string[] = []
     const http = fakeHttp([password], {
