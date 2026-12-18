@@ -105,6 +105,8 @@ export function createTagsStore(dependencies: TagsDependencies) {
   const formErrors = signal<TagFormErrors>(NO_ERRORS)
   const saving = signal(false)
   const deleting = signal<string | null>(null)
+  /** Counts group changes: an answer that was asked in an earlier one is dropped. */
+  let session = 0
   /** The tag by id, for the chips a note shows. */
   const byId = computed(() => new Map(tags.value.map((tag) => [tag.id, tag])))
   /** The person changed the name or the colour, and no save has taken it yet. */
@@ -237,6 +239,7 @@ export function createTagsStore(dependencies: TagsDependencies) {
     }
     saving.value = true
     formErrors.value = NO_ERRORS
+    const mine = session
     try {
       const { tag } = current.id === null
         ? await dependencies.create({
@@ -252,21 +255,26 @@ export function createTagsStore(dependencies: TagsDependencies) {
           color: current.color,
           version: current.version,
         })
+      if (mine !== session) return null
       const known = byId.value.get(tag.id)?.noteCount ?? (current.id === null ? 0 : undefined)
       const saved = known === undefined ? tag : { ...tag, noteCount: known }
       tags.value = sorted([saved, ...tags.value.filter((existing) => existing.id !== tag.id)])
-      form.value = toForm(saved)
+      if (form.value?.id === current.id) form.value = toForm(saved)
       // The list's message was about an earlier change; this one went through.
       listError.value = null
       return saved
     } catch (cause) {
+      if (mine !== session) return null
       const code = tagCode(cause)
+      const conflicted = code === "VERSION_CONFLICT" || code === "TAG_NOT_FOUND"
+      // Saving would write over the other change: read the latest and show it instead of what
+      // was typed. A deleted tag leaves the list, and the editor says so.
+      if (conflicted) await refresh().catch(() => {})
+      // The person may have left the group meanwhile, or opened another tag's form.
+      if (mine !== session || form.value?.id !== current.id) return null
       if (code === "TAG_NAME_TAKEN") {
         formErrors.value = { name: TAG_MESSAGES.nameTaken, form: null }
-      } else if (code === "VERSION_CONFLICT" || code === "TAG_NOT_FOUND") {
-        // Saving would write over the other change: read the latest and show it instead of what
-        // was typed. A deleted tag leaves the list, and the editor says so.
-        await refresh().catch(() => {})
+      } else if (conflicted) {
         const latest = current.id === null ? undefined : byId.value.get(current.id)
         form.value = latest ? toForm(latest) : null
         formErrors.value = {
@@ -284,7 +292,7 @@ export function createTagsStore(dependencies: TagsDependencies) {
       }
       return null
     } finally {
-      saving.value = false
+      if (mine === session) saving.value = false
     }
   }
 
@@ -295,12 +303,15 @@ export function createTagsStore(dependencies: TagsDependencies) {
     if (!forGroup || !tag || deleting.value) return false
     deleting.value = id
     listError.value = null
+    const mine = session
     try {
       await dependencies.delete({ groupId: forGroup, id, version: tag.version })
+      if (mine !== session) return false
       tags.value = tags.value.filter((existing) => existing.id !== id)
       if (form.value?.id === id) closeForm()
       return true
     } catch (cause) {
+      if (mine !== session) return false
       const code = tagCode(cause)
       listError.value = code === "VERSION_CONFLICT"
         ? TAG_MESSAGES.conflict
@@ -310,11 +321,12 @@ export function createTagsStore(dependencies: TagsDependencies) {
       if (code === "VERSION_CONFLICT" || code === "TAG_NOT_FOUND") await refresh().catch(() => {})
       return false
     } finally {
-      deleting.value = null
+      if (mine === session) deleting.value = null
     }
   }
 
   function reset(): void {
+    session++
     groupId.value = null
     tags.value = []
     loading.value = false
