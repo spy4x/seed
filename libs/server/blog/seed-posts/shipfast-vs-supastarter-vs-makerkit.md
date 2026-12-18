@@ -8,14 +8,14 @@ tldr:
   - ShipFast costs $199 to $299 once and suits a Next.js product that single people pay for.
   - Supastarter ($249 to $1,499) and MakerKit ($349 or $649) are built for teams, with organizations, roles and seat billing.
   - All three are paid and closed source. Seed is free and MIT-licensed, with teams and per-member Stripe billing, on your own server.
-  - Two of the three showed discounts on 19 December 2026, so check the price on the day you buy.
+  - Two of the three showed discounts on 18 December 2026, so check the price on the day you buy.
 topic: Questions
 intro: "Three paid SaaS kits, one question: which one is worth the money? I put ShipFast, Supastarter and MakerKit in one table, with a source and a date for every fact, and added the free one I build."
 cover: covers/shipfast-vs-supastarter-vs-makerkit.svg
 coverAlt: "Three toolboxes of different sizes on a wooden shelf, each with a blank price tag, beside an open violet seed packet and a sprouting seedling."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
-publishAt: 2026-12-19T09:00:00Z
+publishAt: 2026-12-18T09:00:00Z
 newsletter: false
 ---
 
@@ -28,30 +28,32 @@ billing is Seed, an MIT-licensed starter on Hono, Preact and Postgres.
 
 I build Seed, so I am not neutral. That is why every fact about the three kits links to the
 vendor's own page, and why each of them gets a section on when it is the better pick. I read
-every page on 19 December 2026. Something changed since?
+every page on 18 December 2026. Something changed since?
 [Open an issue](https://github.com/spy4x/seed/issues) and I will fix it.
 
 ## ShipFast, Supastarter, MakerKit and Seed side by side
 
-|                  | [ShipFast](https://shipfa.st/)               | [Supastarter](https://supastarter.dev/pricing)                | [MakerKit](https://makerkit.dev/pricing)                 | [Seed](https://github.com/spy4x/seed)                          |
+| Feature          | [ShipFast](https://shipfa.st/)               | [Supastarter](https://supastarter.dev/pricing)                | [MakerKit](https://makerkit.dev/pricing)                 | [Seed](https://github.com/spy4x/seed)                          |
 | ---------------- | -------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------- |
 | Price            | $199, $249 or $299 once                      | $249 (sale), $799 or $1,499 once                              | $349 or $649 once (shown at $226.85 or $421.85)          | Free                                                           |
 | Licence          | Paid; no reselling or redistributing the kit | Paid; no redistribution; a public repository needs permission | Paid; no open-sourcing; one licence per freelance client | MIT                                                            |
 | Framework        | Next.js                                      | Next.js or TanStack Start, sold separately                    | Next.js 16, TanStack Start or React Router 8             | Hono API, Preact apps; Deno, Node.js or Bun                    |
 | Database         | MongoDB or Supabase                          | PostgreSQL with Prisma or Drizzle                             | Supabase, or any Postgres with Drizzle or Prisma         | Postgres                                                       |
 | Sign-in          | Google and magic links                       | Password, passkeys, magic links, OAuth, 2FA                   | Password, magic links, passkeys, OAuth, MFA              | Password, passkeys, Google, GitHub, email codes, second factor |
-| Billing          | Stripe or Lemon Squeezy                      | Stripe, Polar, Creem or Dodo Payments                         | Stripe (flat, per seat or metered); Polar named          | Stripe, per member                                             |
+| Billing          | Stripe or Lemon Squeezy                      | Stripe, Polar, Creem or Dodo Payments                         | Stripe, Lemon Squeezy or Paddle; flat, per seat, metered | Stripe, per member                                             |
 | Teams and roles  | Not listed                                   | Organizations, roles, seat-based billing                      | Teams, roles, invitations                                | Groups, roles, invitations                                     |
 | Languages (i18n) | Not listed                                   | Yes                                                           | Yes                                                      | Nine, Arabic right to left                                     |
 | Hosting          | Vercel named as a free option                | Vercel and serverless, or Docker                              | Vercel, Cloudflare, Docker, a VPS or Railway, by kit     | One Linux server, Docker Compose                               |
 | Source code      | Private repository                           | Private repository                                            | Private repository; the free Lite kit is public          | Public repository                                              |
 | GitHub stars     | Private repository                           | Private repository                                            | Private repository (Lite: 469)                           | 33                                                             |
 
-Checked on 19 December 2026. "Not listed" means the vendor's pages do not mention it, not that
+Checked on 18 December 2026. "Not listed" means the vendor's pages do not mention it, not that
 nobody could add it. The licence rows quote the
 [ShipFast licence](https://shipfa.st/license), the
 [Supastarter licence](https://supastarter.dev/legal/license) and the
-[MakerKit pricing FAQ](https://makerkit.dev/pricing). The star counts come from GitHub's API:
+[MakerKit pricing FAQ](https://makerkit.dev/pricing). MakerKit's billing row comes from its
+[billing docs](https://makerkit.dev/docs/next-supabase-turbo/billing/overview); its home page
+shows Polar too. The star counts come from GitHub's API:
 [MakerKit Lite](https://github.com/makerkit/nextjs-saas-starter-kit-lite) and
 [Seed](https://github.com/spy4x/seed).
 
@@ -64,7 +66,7 @@ Prices on all three pages move, and two of them were on sale when I checked. The
 - **Supastarter**: Solo is $249, "reduced from $349, through December 31, 2026", for one
   developer. Startup is $799 for up to five developers, Agency $1,499 for up to ten, with white
   label and client projects. "One-time purchase. Lifetime access."
-- **MakerKit**: Pro (one developer) lists $349 and Teams (up to five) $649, but on 19 December the
+- **MakerKit**: Pro (one developer) lists $349 and Teams (up to five) $649, but on 18 December the
   page showed $226.85 and $421.85, without saying why or until when. A separate Cloudflare kit
   launches at $199 and $399. "No subscription, no per-app fees."
 
@@ -89,7 +91,7 @@ My verdict, as fair as someone with a horse in the race can be:
 
 - Selling to single people, on Next.js, and want to launch this weekend: **ShipFast**. It is the
   cheapest and the smallest, and it does not pretend to be more.
-- Selling to companies and want the most payment providers: **Supastarter**.
+- Building products for clients, or paid through Creem or Dodo Payments: **Supastarter**.
 - Selling to companies on Supabase, or want the most framework choice: **MakerKit**.
 - Selling to companies and want no licence fee, no closed code and a fixed hosting bill:
   **Seed**.
@@ -104,13 +106,14 @@ If you want a longer list for one kit, I compared each with its alternatives:
 ## When is each paid kit the better pick?
 
 **ShipFast** wins when you want Next.js and its ecosystem, a landing page, payments and a blog
-live fast, and a big crowd to ask: the page counts 8,456 makers and a Discord of 5,000+. It also
-wins if you need Lemon Squeezy, or MongoDB.
+live fast, and a big crowd to ask: the page counts 8,456 makers and a Discord of 5,000+. It is
+also the only one of the four that runs on MongoDB.
 
-**Supastarter** wins when Stripe is not your payment provider: it takes Polar, Creem and Dodo
-Payments, where Seed takes only Stripe and MakerKit's page names Stripe and Polar. It wins for an agency, since the Agency
-licence covers client projects and white label for up to ten developers. And it deploys to
-Vercel or serverless, which Seed does not.
+**Supastarter** wins when you get paid through Creem or Dodo Payments. It takes both, plus Stripe
+and Polar, while Seed takes only Stripe and MakerKit's
+[billing docs](https://makerkit.dev/docs/next-supabase-turbo/billing/overview) name Stripe, Lemon
+Squeezy and Paddle. It wins for an agency, since the Agency licence covers client projects and
+white label for up to ten developers. And it deploys to Vercel or serverless, which Seed does not.
 
 **MakerKit** wins when you want Supabase, with permissions enforced in the database policies as
 well as in the app, or metered billing, which Seed does not have. It also has the widest choice
