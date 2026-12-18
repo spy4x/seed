@@ -145,7 +145,9 @@ export class PostgresSharingRepository {
   constructor(private readonly sql: postgres.Sql) {}
 
   /** Every channel with its counts, and every live post's language and time. */
-  async channels(): Promise<Omit<AdminBlogChannelsResponse, `linkedinExpiresAt`>> {
+  async channels(): Promise<
+    Omit<AdminBlogChannelsResponse, `linkedinExpiresAt` | `autoPostMissingKeys`>
+  > {
     const [channels, posts, shares, counts] = await Promise.all([
       this.listChannels(this.sql),
       this.livePosts(),
