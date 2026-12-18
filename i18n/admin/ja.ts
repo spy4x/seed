@@ -934,6 +934,24 @@ export default {
   "AdminBlogUploadTokens.stay": "このページに残る",
   "AdminBlogUploadTokens.discardMessage":
     "トークンはまだ作成されておらず、入力した内容は失われます。",
+  "AdminOperatorTokens.title": "オペレーター用トークン",
+  "AdminOperatorTokens.subtitle": "エージェントが管理パネルで作業するためのトークンです。",
+  "AdminOperatorTokens.back": "APIトークンに戻る",
+  "AdminOperatorTokens.new": "新しいトークン",
+  "AdminOperatorTokens.loading": "オペレーター用トークンを読み込んでいます",
+  "AdminOperatorTokens.none": "オペレーター用トークンはまだありません",
+  "AdminOperatorTokens.noneHint":
+    "トークンがあれば、エージェントは選んだ役割とアクセス権で管理パネルを操作できます。",
+  "AdminOperatorTokens.role": "役割",
+  "AdminOperatorTokens.roleHint":
+    "トークンはこの役割で動作します。あなたの役割より高くはできません。",
+  "AdminOperatorTokens.access": "アクセス権",
+  "AdminOperatorTokens.revokeTitle": "このオペレーター用トークンを取り消す",
+  "AdminOperatorTokens.revokeText":
+    "<token>{token}</token>はすぐに使えなくなり、これを使うエージェントはすべて拒否されます。この操作は元に戻せませんが、新しいトークンを作成できます。",
+  "AdminOperatorTokens.newTitle": "新しいオペレーター用トークン",
+  "AdminOperatorTokens.newBack": "オペレーター用トークンに戻る",
+  "AdminOperatorTokens.nameHint": "使うエージェントを書きます。例:「サポートボット」",
   "AdminBlogVideo.title": "動画とショート",
   "AdminBlogVideo.back": "記事に戻る",
   "AdminBlogVideo.loading": "動画を読み込んでいます",
@@ -1977,6 +1995,7 @@ export default {
   "AdminShortcuts.newPost": "新しい記事",
   "AdminShortcuts.sharingChannels": "共有チャンネルへ移動",
   "AdminShortcuts.newUploadToken": "新しいアップロード用トークン",
+  "AdminShortcuts.newOperatorToken": "新しいオペレーター用トークン",
   "AdminShortcuts.addChannel": "共有チャンネルを追加",
   "AdminShortcuts.needsSharing": "共有待ちの記事",
   "AdminShortcuts.nextRow": "次のチャンネル",
