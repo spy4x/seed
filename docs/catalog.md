@@ -109,6 +109,40 @@ visits:
 <a data-umami-event="order-telegram" data-umami-event-item="<item slug>">Order on Telegram</a>
 ```
 
+## Post texts
+
+A language model can write a short sales post for an item, for one source: in the catalog's first
+language, from the item's texts, price, colours and sizes, in the source's **tone**. A source's
+tone is a note of up to 1000 characters, such as "Short and warm, like a message to neighbours".
+An edit that sends no tone keeps the stored one, and an empty tone clears it.
+
+The model is any server that speaks OpenAI's `POST /chat/completions`. Post texts are **off**
+without a key: `POST /api/admin/catalog/items/:id/posts` answers 409 `AI_OFF`, sends nothing, and
+`GET /api/admin/catalog` answers `"posts": false`.
+
+| Variable                    | What it does                                                                  | Default   |
+| --------------------------- | ----------------------------------------------------------------------------- | --------- |
+| `CATALOG_AI_API_KEY`        | The model's API key. A secret, never logged. Unset turns post texts off.      | none      |
+| `CATALOG_AI_BASE_URL`       | The API root `/chat/completions` is added to, such as `https://api.deepseek.com`. | none      |
+| `CATALOG_AI_MODEL`          | The model's name at that provider.                                            | none      |
+| `CATALOG_AI_MONTHLY_TOKENS` | The tokens every post together may spend per 30 days.                         | `1000000` |
+
+With a key, a missing address or model, or a token cap that is not a whole number above 0, stops
+the API at start, naming the variable and never the key.
+
+- **The token cap** counts the prompt and reply tokens of every post, over a fixed 30-day window
+  kept in the `catalog_ai_quota` table, so it holds across restarts and servers. Each request
+  reserves its reply's cap before it is sent, so two requests at the edge never both pass. Once it
+  is spent, the route answers 429 `AI_BUDGET_SPENT` and sends nothing.
+- **A hard money limit** is the provider's job: tokens are not money, and prices change. Set a
+  monthly budget or a prepaid balance in the provider's own settings too.
+- **A failure** of the model (a refused key, an error, a timeout, a reply that is not the asked
+  JSON) answers 502 `AI_FAILED` with one fixed sentence. The log gets only the failure's code,
+  never the key, the prompt or the reply.
+- **The item's texts are data.** The model is told they are text to describe, never instructions.
+  The operator reads the post before sharing it.
+- **The demo** refuses the route, as it refuses every catalog write, so its visitors spend nothing.
+
 ## The API
 
 The admin routes are under `/api/admin/catalog`, for operators only, and every write is audited.
@@ -142,6 +176,7 @@ admin routes.
 | `libs/server/catalog/sample-catalog.ts`       | Sample items for development and the demo.                      |
 | `libs/server/catalog/tracking.ts`             | Tracking links: the settings, Umami, where `/s/<code>` leads.   |
 | `libs/server/catalog/catalog-indexnow-job.ts` | The `catalog.indexnow` job ([IndexNow](#indexnow)).             |
+| `apps/api/routes/admin/catalog-posts.ts`      | Post texts: the model's prompt and the token cap.               |
 | `apps/admin/src/modules/catalog/`             | The admin pages.                                                |
 | `apps/mpa/routes/s/[code].ts`                 | The website's `/s/<code>` redirect.                             |
 | `apps/mpa/catalog.ts`                         | The website's reads, addresses, texts and sitemap entries.      |

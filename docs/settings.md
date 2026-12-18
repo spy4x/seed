@@ -228,6 +228,10 @@ Use Stripe's test-mode keys outside production.
 | `CATALOG`           | `true` turns the catalog on.                                                                                | empty   | [Catalog](catalog.md)     |
 | `CATALOG_CURRENCY`  | The ISO 4217 code of every price. Empty: `USD`.                                                             | empty   | [Catalog](catalog.md)     |
 | `CATALOG_LANGUAGES` | The languages of its texts, comma-separated, the default first. Empty: `en`.                                | empty   | [Catalog](catalog.md)     |
+| `CATALOG_AI_API_KEY` | The language model's key for post texts. A secret, never logged. Empty: post texts off.            | empty   | [Catalog](catalog.md#post-texts) |
+| `CATALOG_AI_BASE_URL` | The model's API root, such as `https://api.deepseek.com`. Needed with the key.                    | empty   | [Catalog](catalog.md#post-texts) |
+| `CATALOG_AI_MODEL`  | The model's name at that provider. Needed with the key.                                                     | empty   | [Catalog](catalog.md#post-texts) |
+| `CATALOG_AI_MONTHLY_TOKENS` | The tokens every post together may spend per 30 days. Empty: `1000000`.                             | empty   | [Catalog](catalog.md#post-texts) |
 | `CATALOG_ITEM_PATH` | The website's item address for tracking links and IndexNow, with `{category}` and `{slug}`. Empty: `/{category}/{slug}`. | empty   | [Catalog](catalog.md)     |
 | `UMAMI_API_URL`     | Your self-hosted Umami's address, for click counts and the admin app's Stats page.                          | empty   | [Analytics](analytics.md) |
 | `UMAMI_API_TOKEN`   | A token from that Umami's `POST /api/auth/login`. Set both or neither. Never logged.                        | empty   | [Analytics](analytics.md) |
