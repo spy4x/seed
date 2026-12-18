@@ -5,13 +5,14 @@ import { startIdempotencySweep } from "./idempotency-sweep.ts"
 
 /** Timers that never fire by themselves: the test fires a tick by hand. */
 function fakeTimers() {
-  const pending = new Map<number, () => void>()
+  const pending = new Map<ReturnType<TimerPort[`set`]>, () => void>()
   const calls = { set: 0, clear: 0 }
-  let next = 1
   const timers: TimerPort = {
     set(fn) {
       calls.set++
-      const handle = next++
+      // A host timer cleared at once: a unique handle of the port's type that never fires.
+      const handle = setTimeout(() => {}, 0)
+      clearTimeout(handle)
       pending.set(handle, () => {
         pending.delete(handle)
         fn()

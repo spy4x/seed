@@ -405,6 +405,9 @@ export function createFakeBilling(
       answered(request.subscriptionId, { status: SubscriptionStatus.Canceled }),
     setCancelAtPeriodEnd: (request) =>
       answered(request.subscriptionId, { cancelAtPeriodEnd: request.cancelAtPeriodEnd }),
+    // Seed calls neither; they answer as Stripe's adapter does when its network refuses the call.
+    readFirstPayment: (request) => stripe.readFirstPayment(request),
+    creditBalance: (request) => stripe.creditBalance(request),
     async parseEvent(rawBody, headers) {
       const parsed = await stripe.parseEvent(rawBody, headers)
       const event = parsed.ok ? parsed.event : null
