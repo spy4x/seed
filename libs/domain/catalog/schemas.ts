@@ -85,7 +85,7 @@ export const catalogCategoryUpdateSchema = type({
   "+": `reject`,
 })
 
-const sourceFields = { slug: `string`, name: `string` } as const
+const sourceFields = { slug: `string`, name: `string`, "tone?": `string` } as const
 
 /** `POST /api/admin/catalog/sources`: a client-made id, so a retry cannot add a second one. */
 export const catalogSourceCreateSchema = type({ id: uuid, ...sourceFields, "+": `reject` })

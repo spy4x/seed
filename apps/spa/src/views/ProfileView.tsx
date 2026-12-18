@@ -117,6 +117,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const [devices] = useState(() => createDevicesStore(listSessions, localReads))
   const [devicesBusy, setDevicesBusy] = useState(false)
   const [methods] = useState(() => createSignInMethodsStore())
+  useEffect(() => methods.dispose, [])
   const [passkeysSupported] = useState(() => supportsPasskeys())
   const online = network.online.value
   const [tokens] = useState(() => createApiTokensStore(apiTokensHttp, localReads))

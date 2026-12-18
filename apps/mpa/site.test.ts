@@ -2056,7 +2056,7 @@ describe("the public website", () => {
       "/compare/create-t3-app": "2026-12-16T00:00:00.000Z",
       "/compare/bullet-train": "2026-12-16T00:00:00.000Z",
       "/compare/ixartz-saas-boilerplate": "2026-12-16T00:00:00.000Z",
-      "/docs/api": "2026-12-07T00:00:00.000Z",
+      "/docs/api": "2026-12-18T00:00:00.000Z",
       // With no history to read, as under `deno test`, the guides and the changelog carry the day
       // they were first published.
       "/docs": "2026-11-01T00:00:00.000Z",

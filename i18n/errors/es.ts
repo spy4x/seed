@@ -227,6 +227,11 @@ export default {
   "Reason.FILES_OFF":
     "Los archivos no están configurados en este servidor, así que no se puede subir ni descargar nada.",
   "Reason.TRACKING_OFF": "Los enlaces de seguimiento necesitan la dirección del sitio web.",
+  "Reason.AI_OFF":
+    "Para escribir publicaciones hace falta un modelo de lenguaje, y este servidor no tiene ninguno.",
+  "Reason.AI_BUDGET_SPENT":
+    "Se agotaron los tokens de este mes para escribir publicaciones. Inténtalo más tarde.",
+  "Reason.AI_FAILED": "El modelo no escribió la publicación. Inténtalo más tarde.",
   "Reason.UNKNOWN_PLAN": "Este plan no existe.",
   "Reason.UPLOADS_PENDING": "Espera a que terminen de subirse los archivos.",
   "Reason.UPLOAD_BUDGET": "Llegaste al límite de subidas por hora. Vuelve a intentarlo más tarde.",

@@ -247,6 +247,7 @@ describe("the catalog list", () => {
     items: [ROW],
     sources: [],
     tracking: true,
+    posts: false,
     ...patch,
   })
 
@@ -539,6 +540,7 @@ function sourceOf(overrides: Partial<CatalogLinkSource> = {}): CatalogLinkSource
     id: ZALO,
     name: "Zalo group A",
     slug: "zalo-a",
+    tone: "",
     position: 0,
     linkCount: 3,
     createdAt: NOW,
@@ -1040,7 +1042,14 @@ describe("the catalog in en-XA", () => {
     await mount(
       <I18nContext.Provider value={ADMIN_PSEUDO}>
         <ListScreen
-          catalog={{ settings: SETTINGS, categories, items: ROWS, sources: [], tracking: true }}
+          catalog={{
+            settings: SETTINGS,
+            categories,
+            items: ROWS,
+            sources: [],
+            tracking: true,
+            posts: false,
+          }}
         />
         <AdminCatalogCategoriesScreen
           categories={categories}
