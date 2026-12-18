@@ -67,6 +67,7 @@ function fakeFiles() {
     deleted,
     put: (key: string, bytes: Uint8Array) => (stored.set(key, bytes), Promise.resolve()),
     delete: (key: string) => (stored.delete(key), deleted.push(key), Promise.resolve()),
+    readRange: () => Promise.resolve(null),
   }
 }
 
