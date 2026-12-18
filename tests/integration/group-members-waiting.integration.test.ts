@@ -170,7 +170,7 @@ Deno.test(`a group cannot be handed to a member waiting for deletion`, async () 
   })
 })
 
-Deno.test(`a person waiting for deletion cannot remove, change, transfer or leave`, async () => {
+Deno.test(`a person waiting for deletion cannot remove, transfer or leave`, async () => {
   await withSchema(async (sql) => {
     const { repository, groupId, owner, admin, viewer } = await team(sql)
     await waitForDeletion(sql, owner)
