@@ -1590,6 +1590,10 @@ export default {
   "AdminFrame.demoEmail": "E-Mail-Adresse",
   "AdminFrame.demoPassword": "Passwort",
   "AdminFrame.demoSignIn": "Als Demo-Admin anmelden",
+  "AdminFrame.demoCopyEmail": "E-Mail-Adresse kopieren",
+  "AdminFrame.demoCopyPassword": "Passwort kopieren",
+  "AdminFrame.demoCopied": "Kopiert",
+  "AdminFrame.demoCopyFailed": "Kopieren hat nicht geklappt",
   "AdminFrame.codeTitle": "Code eingeben",
   "AdminFrame.codeText":
     "Öffne deine Authenticator-App und gib die sechs Ziffern ein, die sie anzeigt.",

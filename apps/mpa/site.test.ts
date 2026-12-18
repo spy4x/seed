@@ -497,6 +497,20 @@ describe("the public website", () => {
     expect(off).not.toContain(PUBLIC_DEMO_ADMIN.password)
   })
 
+  it("draws the /admin band's button differently from the header's primary demo button", async () => {
+    const demo = siteWith(() => true, { ...config, demoAdminOrigin: `https://admin.example.com` })
+    const { html } = await page("/admin", demo)
+    const classOf = (e2e: string) =>
+      html.match(new RegExp(`<a[^>]*class="([^"]*)"[^>]*data-e2e="${e2e}"`))?.[1] ??
+        html.match(new RegExp(`<a[^>]*data-e2e="${e2e}"[^>]*class="([^"]*)"`))?.[1]
+
+    const header = classOf("site-try-demo")
+    const band = classOf("admin-demo-open")
+    expect(header).toContain("bg-primary")
+    expect(band).toBeDefined()
+    expect(band).not.toContain("bg-primary")
+  })
+
   it("keeps every title within 60 characters and naming Seed once, and every description within 155", async () => {
     for (const { path } of SITE_PAGES) {
       const { html } = await page(path)

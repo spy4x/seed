@@ -1169,6 +1169,10 @@ AdminFrame.codeHint	c8880d111c448d83
 AdminFrame.codeText	ea90c87d6651fe98
 AdminFrame.codeTitle	62fd9988e2dff052
 AdminFrame.continue	31fbef162594de01
+AdminFrame.demoCopied	8d525e5f158b9afe
+AdminFrame.demoCopyEmail	1449d5fb47172cac
+AdminFrame.demoCopyFailed	53b17a4b1b5af467
+AdminFrame.demoCopyPassword	e8cd8b5d57c96e15
 AdminFrame.demoEmail	969ccbd3cf6300ec
 AdminFrame.demoNote	847dd11f41e46a29
 AdminFrame.demoPassword	e7cf3ef4f17c3999

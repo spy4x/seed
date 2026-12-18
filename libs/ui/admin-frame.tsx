@@ -1,9 +1,11 @@
 import type { ComponentChildren, ComponentType, JSX } from "preact"
+import { useState } from "preact/hooks"
 import type { IconProps } from "@spy4x/preact-icons"
 import { type AuthCredentials, AuthForm } from "@spy4x/preact-system/auth-form"
 import { type AccountMenuLanguage, AccountTag } from "@spy4x/preact-system/account-menu"
 import { AppShell } from "@spy4x/preact-system/app-shell"
 import { Button } from "@spy4x/preact-ui/button"
+import { CopyButton } from "@spy4x/preact-ui/copy-button"
 import { Link } from "@spy4x/preact-ui/link"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { Stack } from "@spy4x/preact-ui/layout"
@@ -273,6 +275,9 @@ export function AdminSignInScreen(
 ): JSX.Element {
   const credentials = step === "credentials"
   const t = useAdminText()
+  // Where the last sign-in came from decides where its error shows: beside the button pressed.
+  const [fromDemo, setFromDemo] = useState(false)
+  const demoError = !!demoAdmin && credentials && fromDemo ? error : null
   const card = (
     <AuthCard
       title={t.t(credentials ? "AdminFrame.signInTitle" : "AdminFrame.codeTitle")}
@@ -283,14 +288,17 @@ export function AdminSignInScreen(
         mode="sign-in"
         step={step}
         busy={busy}
-        error={error}
+        error={demoError ? null : error}
         labels={{
           login: t.t("AdminFrame.login"),
           submitCode: t.t("AdminFrame.continue"),
           codeHint: t.t("AdminFrame.codeHint"),
         }}
         names={{ login: "login", code: "otp" }}
-        onSignIn={onSignIn}
+        onSignIn={(credentials) => {
+          setFromDemo(false)
+          onSignIn(credentials)
+        }}
         onOneTimeCode={onOneTimeCode}
       />
     </AuthCard>
@@ -305,23 +313,47 @@ export function AdminSignInScreen(
           <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
             <dt class="text-muted">{t.t("AdminFrame.demoEmail")}</dt>
             <dd>
-              <code data-e2e="admin-demo-email">{demoAdmin.email}</code>
+              <span class="flex items-center gap-2">
+                <code dir="ltr" data-e2e="admin-demo-email">{demoAdmin.email}</code>
+                <CopyButton
+                  textToCopy={demoAdmin.email}
+                  copyLabel={t.t("AdminFrame.demoCopyEmail")}
+                  copiedLabel={t.t("AdminFrame.demoCopied")}
+                  failedLabel={t.t("AdminFrame.demoCopyFailed")}
+                  data-e2e="admin-demo-copy-email"
+                />
+              </span>
             </dd>
             <dt class="text-muted">{t.t("AdminFrame.demoPassword")}</dt>
             <dd>
-              <code data-e2e="admin-demo-password">{demoAdmin.password}</code>
+              <span class="flex items-center gap-2">
+                <code dir="ltr" data-e2e="admin-demo-password">{demoAdmin.password}</code>
+                <CopyButton
+                  textToCopy={demoAdmin.password}
+                  copyLabel={t.t("AdminFrame.demoCopyPassword")}
+                  copiedLabel={t.t("AdminFrame.demoCopied")}
+                  failedLabel={t.t("AdminFrame.demoCopyFailed")}
+                  data-e2e="admin-demo-copy-password"
+                />
+              </span>
             </dd>
           </dl>
           <div>
             <Button
               variant="secondary"
-              disabled={busy}
-              onClick={() => onSignIn({ login: demoAdmin.email, password: demoAdmin.password })}
+              busy={busy}
+              onClick={() => {
+                setFromDemo(true)
+                onSignIn({ login: demoAdmin.email, password: demoAdmin.password })
+              }}
               data-e2e="admin-demo-sign-in"
             >
               {t.t("AdminFrame.demoSignIn")}
             </Button>
           </div>
+          {demoError && (
+            <Notice tone="danger" urgent data-e2e="admin-demo-error">{demoError}</Notice>
+          )}
         </Stack>
       </Notice>
       {card}
