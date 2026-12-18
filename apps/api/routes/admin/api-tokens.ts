@@ -18,7 +18,7 @@ import {
 } from "@domain/notifications"
 import { PushDevicesUpdatedEvent } from "@api/cqrs/events.ts"
 import type { AppDbBase } from "@api/services/db-base.ts"
-import { operatorIdentifier } from "@api/services/admin.ts"
+import { lockOperatorAndTarget, operatorIdentifier } from "@api/services/admin.ts"
 import { requestOf } from "@api/services/api-tokens.ts"
 import { type AppAuthState, auditRow } from "@api/services/sign-in.ts"
 import type { APIContext } from "../../_types.ts"
@@ -64,7 +64,8 @@ export interface AdminApiTokensService {
   ): Promise<AdminApiTokensOutcome>
   /**
    * Revokes the token `tokenId` on behalf of `actor`, with its audit row on the owner naming the
-   * operator, in one statement. The owner's role is read under a lock, in the same transaction.
+   * operator, in one statement. The owner's role and the operator's own are read under a lock, in
+   * the same transaction.
    */
   revoke(c: Context, actor: AppAuthState, tokenId: string): Promise<AdminApiTokensOutcome>
   /**
@@ -90,9 +91,9 @@ export function createAdminApiTokens(
 ): AdminApiTokensService {
   /** Locks the live person and says whether `actor` may act on them, inside `tx`. */
   async function mayActOn(tx: AppDbBase, actor: AppAuthState, userId: number) {
-    const target = await tx.admin.lockTarget(userId)
+    const { target, operatorRole } = await lockOperatorAndTarget(tx, actor.user.id, userId)
     if (!target) return AdminApiTokensOutcome.UserNotFound
-    if (target.role >= actor.user.role) return AdminApiTokensOutcome.Outranked
+    if (target.role >= operatorRole) return AdminApiTokensOutcome.Outranked
     return AdminApiTokensOutcome.Done
   }
 
