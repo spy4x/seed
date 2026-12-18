@@ -15,6 +15,20 @@ import { useAdminText } from "./i18n.ts"
 
 const ASSETS = [`captions`, `thumbnail`] as const
 
+/** Each asset's catalog keys, written out so the catalog test finds every one in the code. */
+const KEYS: Record<PostVideoAsset, { name: string; upload: string; replace: string }> = {
+  captions: {
+    name: `AdminBlogVideo.captions`,
+    upload: `AdminBlogVideo.uploadCaptions`,
+    replace: `AdminBlogVideo.replaceCaptions`,
+  },
+  thumbnail: {
+    name: `AdminBlogVideo.thumbnail`,
+    upload: `AdminBlogVideo.uploadThumbnail`,
+    replace: `AdminBlogVideo.replaceThumbnail`,
+  },
+}
+
 export interface AdminBlogVideoAssetsProps {
   video: PostVideoDetail
   /** The server's reason for each asset's last refused upload. */
@@ -48,12 +62,8 @@ export function AdminBlogVideoAssets(
           <ul class="divide-y divide-subtle">
             {ASSETS.map((asset) => {
               const present = video[asset]
-              const name = asset === `captions`
-                ? `AdminBlogVideo.captions`
-                : `AdminBlogVideo.thumbnail`
-              const action = `AdminBlogVideo.${present ? `replace` : `upload`}${
-                asset === `captions` ? `Captions` : `Thumbnail`
-              }`
+              const { name, upload, replace } = KEYS[asset]
+              const action = present ? replace : upload
               const error = errors[asset]
               const id = `blog-video-${asset}`
               return (

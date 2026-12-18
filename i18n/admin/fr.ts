@@ -1089,7 +1089,7 @@ export default {
   "AdminBlogVideo.assetsApprovedHint":
     "Remplacer l’un ou l’autre fichier remet cette version en brouillon. Elle doit alors être approuvée de nouveau.",
   "AdminBlogVideo.assetsLockedHint":
-    "Un canal a envoyé cette version : ses fichiers sont verrouillés.",
+    "Un canal a envoyé cette version : ses fichiers sont verrouillés.",
   "AdminBlogVideo.doneCaptions": "Sous-titres enregistrés.",
   "AdminBlogVideo.doneThumbnail": "Miniature enregistrée.",
   "AdminCatalog.doneItemSaved": "Produit enregistré.",
