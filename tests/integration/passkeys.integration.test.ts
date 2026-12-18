@@ -15,6 +15,7 @@ import {
   METHOD_IS_LAST,
   METHOD_NOT_FOUND,
 } from "../../apps/api/routes/auth-oauth.ts"
+import { memoryAppHandOff } from "./app-hand-off.ts"
 import {
   createPasskeyRoute,
   PASSKEY_ALREADY_YOURS,
@@ -130,6 +131,7 @@ function buildApp(sql: postgres.Sql, android: AndroidApp | null = null) {
       rateLimits,
       origin: ORIGIN,
       logError: (message) => void logged.push(message),
+      appHandOff: memoryAppHandOff(),
     }),
   )
   app.post("/guest", async (c) => {

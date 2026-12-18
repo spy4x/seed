@@ -273,7 +273,8 @@ routes answer 404. Register `https://<DOMAIN>/api/auth/google/callback`, or `/gi
 ## Passkeys in the Android app
 
 Set both or neither; one alone, or a malformed value, stops the API at start. Set, the site
-publishes `/.well-known/assetlinks.json` for the app and the API accepts the app's passkeys.
+publishes `/.well-known/assetlinks.json` for the app, so the app opens the provider sign-in's app
+link, and the API accepts the app's passkeys.
 
 | Variable                    | What it does                                                                             | Guide                                  |
 | --------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------- |
