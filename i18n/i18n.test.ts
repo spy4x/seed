@@ -66,6 +66,21 @@ Deno.test(`i18n ru: no screen puts a full stop right after a date`, async () => 
   expect(doubled).toEqual([])
 })
 
+// German keyboards print Ctrl as "Strg" (TRANSLATING.md), so a German shortcut hint says that.
+Deno.test(`i18n de: every Ctrl key is written Strg`, async () => {
+  const english: string[] = []
+  for (const namespace of NAMESPACES) {
+    const { languages } = await readCatalogs(new URL(`${namespace}/`, import.meta.url))
+    const catalog = languages.de
+    if (!catalog) throw new Error(`i18n/${namespace} has no de catalog.`)
+    for (const [key, message] of Object.entries(catalog)) {
+      const text = typeof message === `string` ? message : Object.values(message).join(`\n`)
+      if (/\bCtrl\b/.test(text)) english.push(`${namespace}: ${key}`)
+    }
+  }
+  expect(english).toEqual([])
+})
+
 // French puts a non-breaking space before `: ; ! ?` (TRANSLATING.md), so the mark never wraps onto
 // a line of its own.
 Deno.test(`i18n fr: every space before : ; ! ? is a non-breaking one`, async () => {

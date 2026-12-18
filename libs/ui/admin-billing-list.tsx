@@ -33,6 +33,7 @@ import {
   type Money,
   monthlyRevenueOf,
   type Plan,
+  PLANS,
   seatsOf,
 } from "@domain/billing"
 import { adminGroupPersonName } from "./admin-groups-list.tsx"
@@ -199,11 +200,14 @@ export function perMonth(
   }
 }
 
-/** Monthly recurring revenue per currency, never added across currencies: `€54.00 · $12.00`. */
-function revenueText(revenue: readonly Money[]): string {
-  return revenue.length === 0
-    ? money({ amount: 0, currency: `EUR` })
-    : revenue.map(money).join(` · `)
+/**
+ * Monthly recurring revenue per currency, never added across currencies: `€54.00 · $12.00`. With
+ * no revenue, a zero in the currency the catalog sells in: its first paid plan's.
+ */
+function revenueText(revenue: readonly Money[], plans: readonly Plan[] = PLANS): string {
+  if (revenue.length > 0) return revenue.map(money).join(` · `)
+  const currency = (plans.find((plan) => plan.amount > 0) ?? plans[0]).currency
+  return money({ amount: 0, currency })
 }
 
 export interface AdminBillingListScreenProps {
@@ -444,7 +448,7 @@ export function AdminBillingListScreen(props: AdminBillingListScreenProps): JSX.
  * failed list still shows them, and a failure here leaves the list.
  */
 function Figures(
-  { figures, figuresError, onRetry }: AdminBillingListScreenProps,
+  { figures, figuresError, onRetry, plans }: AdminBillingListScreenProps,
 ): JSX.Element {
   const t = useAdminText()
   const format = useFormat()
@@ -474,7 +478,7 @@ function Figures(
         <Kpi
           class="min-w-0 wrap-anywhere"
           label={t.t(`AdminBilling.mrr`)}
-          value={revenueText(figures.monthlyRevenue)}
+          value={revenueText(figures.monthlyRevenue, plans)}
           sub={t.t(`AdminBilling.mrrHint`)}
           tone="neutral"
         />
