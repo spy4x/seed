@@ -80,6 +80,22 @@ describe("product events", () => {
     })
   }
 
+  it("reads nothing from the page while it is off", () => {
+    const page = Object.getOwnPropertyDescriptor(globalThis, "location")!
+    Object.defineProperty(globalThis, "location", {
+      get: () => {
+        throw new Error("the page was read")
+      },
+      configurable: true,
+    })
+    try {
+      configureAnalytics({ origin: "https://stats.example.com", websiteId: "" })
+      expect(track("signed-up")).toBeUndefined()
+    } finally {
+      Object.defineProperty(globalThis, "location", page)
+    }
+  })
+
   it("ignores a request that rejects", async () => {
     const fetcher = (() => Promise.reject(new TypeError("offline"))) as typeof fetch
     configureAnalytics({ origin: "https://stats.example.com", websiteId: ID }, fetcher)
