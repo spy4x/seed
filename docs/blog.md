@@ -502,8 +502,8 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 Next: the captions and thumbnail buttons ([#1799](https://github.com/spy4x/seed/issues/1799)),
 reviewing the cut ([#1810](https://github.com/spy4x/seed/issues/1810)), showing it on the post page
 ([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on this page
-([#1775](https://github.com/spy4x/seed/issues/1775)) and a demo post with a video
-([#1776](https://github.com/spy4x/seed/issues/1776)).
+([#1775](https://github.com/spy4x/seed/issues/1775)). The demo's welcome post already has a video
+and a Short ([demo.md](demo.md)).
 
 ## On the public website
 
