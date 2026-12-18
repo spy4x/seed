@@ -1,8 +1,8 @@
 # API reference
 
 A personal API token lets a script or another service work with one of your groups without your
-password. The API covers notes for now: list, read, search, create, update, delete and restore
-them, and read their counts. An AI assistant can use the same token through the MCP endpoint:
+password. The API covers notes and tags for now: list, read, search, create, update, delete and
+restore notes, read their counts, and list, read, create, update and delete tags. An AI assistant can use the same token through the MCP endpoint:
 [Connect an AI assistant](mcp.md).
 
 ## Quick start
@@ -55,9 +55,9 @@ The answer is the first page of notes:
 ## Your token
 
 - **One group.** A token works in the group you made it for and nowhere else.
-- **Access.** _Read only_ can list and read notes. _Read and write_ can also create them.
+- **Access.** _Read only_ can list and read notes and tags. _Read and write_ can also change them.
 - **Your role still applies.** A token acts as you, so it can never do more than your role in the
-  group allows. A viewer's token cannot create notes, whatever its access.
+  group allows. A viewer's token cannot create notes or tags, whatever its access.
 - **Expiry.** A token lasts 30, 90 or 365 days, or never expires. You choose when you create it.
 - **Up to 25 tokens.** Revoke one to create another.
 - **Your password.** Creating a token asks for it, so an account with no password cannot create
@@ -239,6 +239,117 @@ curl -H "Authorization: Bearer $API_TOKEN" \
   "https://app.example.com/api/v1/groups/<group-id>/notes/widgets/series?from=2026-12-01&to=2026-12-07&timeZone=Europe/Berlin"
 ```
 
+## List tags
+
+`GET /api/v1/groups/{groupId}/tags`
+
+Answers `{ "tags": [...] }`: every tag of the group, sorted by name, each with `noteCount`, the
+number of live notes that carry it. A group holds at most 100 tags, so there is one page. The tags
+work whether or not the service has notes.
+
+```sh
+curl -H "Authorization: Bearer $API_TOKEN" \
+  "https://app.example.com/api/v1/groups/<group-id>/tags"
+```
+
+```json
+{
+  "tags": [
+    {
+      "id": "01a16904-e753-72b4-aff2-62493acda61c",
+      "groupId": "<group-id>",
+      "name": "Work",
+      "color": "#4b5563",
+      "version": 1,
+      "changeSequence": "43",
+      "createdByUserId": 7,
+      "updatedByUserId": 7,
+      "createdAt": "2026-10-23T13:48:11.000Z",
+      "updatedAt": "2026-10-23T13:48:11.000Z",
+      "noteCount": 3
+    }
+  ]
+}
+```
+
+## Get one tag
+
+`GET /api/v1/groups/{groupId}/tags/{tagId}`
+
+Answers `{ "tag": {...} }`, without `noteCount`. A tag the group does not have answers `404`
+`TAG_NOT_FOUND`.
+
+```sh
+curl -H "Authorization: Bearer $API_TOKEN" \
+  "https://app.example.com/api/v1/groups/<group-id>/tags/<tag-id>"
+```
+
+## Create a tag
+
+`POST /api/v1/groups/{groupId}/tags`, with a _Read and write_ token.
+
+The body:
+
+- `id`: the new tag's id, a UUID version 7 that you make.
+- `name`: 1 to 40 characters, unique in the group without regard to case.
+- `color`: `#rrggbb`, such as `#4b5563`.
+
+Answers `201` with `{ "tag": {...} }`. A name the group already has answers `409`
+`TAG_NAME_TAKEN`; a group that holds 100 tags answers `409` `TAG_LIMIT_REACHED`.
+
+```sh
+curl -X POST \
+  -H "Authorization: Bearer $API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"id":"<new-uuid-v7>","name":"Work","color":"#4b5563"}' \
+  "https://app.example.com/api/v1/groups/<group-id>/tags"
+```
+
+Retrying is safe, as for a note: the same create again answers `200` with the tag that exists, and
+an `Idempotency-Key` header works as it does on a note's create. Then pass the tag's id in a note's
+`tagIds`.
+
+## Update a tag
+
+`PATCH /api/v1/groups/{groupId}/tags/{tagId}`, with a _Read and write_ token.
+
+The body:
+
+- `name` and `color`: the new ones, as for a create.
+- `version`: the tag's `version` you read. A tag changed since then is not overwritten.
+
+Answers `200` with `{ "tag": {...} }`, its `version` one higher. When the tag is at another
+version, the answer is `409` `VERSION_CONFLICT` with `details.currentVersion`, as for a note.
+
+```sh
+curl -X PATCH \
+  -H "Authorization: Bearer $API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Office","color":"#4b5563","version":1}' \
+  "https://app.example.com/api/v1/groups/<group-id>/tags/<tag-id>"
+```
+
+An `Idempotency-Key` header works as it does on a create.
+
+## Delete a tag
+
+`DELETE /api/v1/groups/{groupId}/tags/{tagId}?version={version}`, with a _Read and write_ token.
+
+- `version`: the tag's `version` you read, a whole number from 1. A tag changed since then is not
+  deleted.
+
+Answers `200` with `{ "tag": { "id", "groupId", "version", "changeSequence" } }`. When the tag is
+at another version, the answer is `409` `VERSION_CONFLICT`. The tag leaves every note that carried
+it; the notes themselves are not changed. A deleted tag cannot be restored.
+
+```sh
+curl -X DELETE \
+  -H "Authorization: Bearer $API_TOKEN" \
+  "https://app.example.com/api/v1/groups/<group-id>/tags/<tag-id>?version=1"
+```
+
+An `Idempotency-Key` header works as it does on a create.
+
 ## Too many requests
 
 Each token can make up to 100 requests a minute, and each address up to 100 requests a minute
@@ -277,13 +388,16 @@ failed field's path with its code and rule.
 - **401** `TOKEN_INVALID`: The token is missing, revoked or expired. Check the header, or create a new token.
 - **402** `PLAN_LIMIT_REACHED`: The group has reached its plan's limit. An owner of the group can change the plan.
 - **403** `TOKEN_SCOPE`: The token cannot do that: it is read only, or it was made for another group.
-- **403** `ROLE_INSUFFICIENT`: Your role in the group cannot change notes. Ask an owner to make you an editor.
+- **403** `ROLE_INSUFFICIENT`: Your role in the group cannot change notes or tags. Ask an owner to make you an editor.
 - **404** `GROUP_NOT_FOUND`: No group with this id.
 - **404** `NOTE_NOT_FOUND`: No note with this id in this group.
-- **409** `ID_ALREADY_EXISTS`: Another note already has this id, or the note was changed after you
-  created it. For a new note, make a new UUID version 7.
-- **409** `VERSION_CONFLICT`: The note was changed since you read it. `details.currentVersion` is
-  its version now: read it again and send your change on top of it.
+- **404** `TAG_NOT_FOUND`: No tag with this id in this group.
+- **409** `ID_ALREADY_EXISTS`: Another note or tag already has this id, or it was changed after you
+  created it. For a new one, make a new UUID version 7.
+- **409** `VERSION_CONFLICT`: The note or tag was changed since you read it. `details.currentVersion`
+  is its version now: read it again and send your change on top of it.
+- **409** `TAG_NAME_TAKEN`: The group already has a tag of this name. Pick another name.
+- **409** `TAG_LIMIT_REACHED`: The group already holds 100 tags. Delete one first.
 - **409** `IDEMPOTENCY_IN_PROGRESS`: The first request with this key is still running. Wait a moment, then retry.
 - **422** `IDEMPOTENCY_KEY_REUSED`: This key was already used for a different request. Use a new key for each new note.
 - **429** `SEARCH_RATE_LIMITED`: Too many searches. Wait a minute.
@@ -293,9 +407,9 @@ Every error carries a `requestId`. Quote it when you ask for help.
 
 ## Not available yet
 
-- Tags, a note's files and a group's own details cannot be read or changed through the API, and
-  a note cannot be moved to another group.
-- Seed's API covers notes only. A product built on Seed adds its own routes
+- A note's files and a group's own details cannot be read or changed through the API, and a note
+  cannot be moved to another group.
+- Seed's API covers notes and tags only. A product built on Seed adds its own routes
   ([Adding routes for a product](#adding-routes-for-a-product)).
 - There is no OpenAPI file.
 - A token cannot be edited after it is created: revoke it and create a new one.
@@ -346,7 +460,8 @@ For whoever builds a product on Seed. `/api/v1` is mounted whatever `NOTES` says
 the two rate limits, `WWW-Authenticate`, the refusal audit and the error body are the shell
 (`apps/api/routes/token-api.ts`). The routes come from resources, listed in one file,
 `apps/api/features/token-api-resources.ts`. The notes are one resource, listed only while the notes
-are on. A resource names three things, and a fourth if it has MCP tools:
+are on; the tags are another, listed always, since tags stay on with `NOTES=false`
+(`features/tags/token-resource.ts`, which has no MCP tools). A resource names three things, and a fourth if it has MCP tools:
 
 - `messages`: the commands and queries its routes send, each with `TokenNeed.READ` or `WRITE`. The
   session gate builds a token's scope from the same list, so a token is refused (`TOKEN_SCOPE`)
