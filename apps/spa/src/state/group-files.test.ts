@@ -244,4 +244,74 @@ describe("group import store", () => {
     expect(store.attempt.value).toBe(1)
     expect(await store.importNow()).toBe(null)
   })
+
+  describe("an import answered after the person left the page", () => {
+    /** A store whose imports answer only when told to; the check answers at once. */
+    function importing() {
+      const imports: PromiseWithResolvers<Response>[] = []
+      const store = createGroupImportStore({
+        fetch: (url) => {
+          if (url !== "/api/groups/import") {
+            return Promise.resolve(new Response(JSON.stringify(summary), { status: 200 }))
+          }
+          const request = Promise.withResolvers<Response>()
+          imports.push(request)
+          return request.promise
+        },
+        save: () => Promise.resolve(),
+      })
+      return { store, imports }
+    }
+    const created = { group: { id: "g-2", name: "Ours" }, parts: summary.parts }
+
+    it("resolves null for a created group, so the page does not open it", async () => {
+      const { store, imports } = importing()
+      await store.choose(file())
+      const imported = store.importNow()
+      store.reset()
+      expect(store.importing.value).toBe(false)
+
+      imports[0].resolve(new Response(JSON.stringify(created), { status: 201 }))
+
+      expect(await imported).toBe(null)
+      expect(store.state.value).toEqual({ step: "choose" })
+    })
+
+    it("shows no failure for an import that failed or was refused after the reset", async () => {
+      const { store, imports } = importing()
+      await store.choose(file())
+      const failed = store.importNow()
+      store.reset()
+      imports[0].reject(new TypeError("Failed to fetch"))
+      expect(await failed).toBe(null)
+      expect(store.importFailed.value).toBe(false)
+
+      await store.choose(file())
+      const refused = store.importNow()
+      store.reset()
+      imports[1].resolve(
+        new Response(JSON.stringify({ error: { reason: "INVALID_REQUEST" } }), { status: 400 }),
+      )
+      expect(await refused).toBe(null)
+      expect(store.nameError.value).toBe(null)
+    })
+
+    it("keeps the new import's flag when the old import ends", async () => {
+      const { store, imports } = importing()
+      await store.choose(file())
+      const old = store.importNow()
+      store.reset()
+      await store.choose(file())
+      const fresh = store.importNow()
+      expect(store.importing.value).toBe(true)
+
+      imports[0].resolve(new Response(JSON.stringify(created), { status: 201 }))
+      await old
+
+      expect(store.importing.value).toBe(true)
+      imports[1].resolve(new Response(JSON.stringify(created), { status: 201 }))
+      expect(await fresh).toEqual(created)
+      expect(store.importing.value).toBe(false)
+    })
+  })
 })

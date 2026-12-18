@@ -532,4 +532,35 @@ describe(`the imports store`, () => {
     await store.refresh()
     expect(of(`get`).length).toBe(2)
   })
+
+  it(`drops the recent imports of a group the picker was left for another`, async () => {
+    const first = Promise.withResolvers<ImportsResult<{ imports: ImportSummary[] }>>()
+    const { transport } = fake({
+      list: [first.promise, ok({ imports: [summary({ id: `in-b` })] })],
+    })
+    const store = createImportsStore(transport, manualTimer().timer)
+    store.startNew()
+    const stale = store.loadRecent(GROUP)
+    store.startNew()
+    await store.loadRecent(`g-2`)
+
+    first.resolve(ok({ imports: [summary({ id: `in-a` })] }))
+    await stale
+
+    expect(store.recent.value?.map((one) => one.id)).toEqual([`in-b`])
+  })
+
+  it(`shows no guest refusal for a group the picker was left for another`, async () => {
+    const first = Promise.withResolvers<ImportsResult<{ imports: ImportSummary[] }>>()
+    const { transport } = fake({ list: [first.promise, ok({ imports: [] })] })
+    const store = createImportsStore(transport, manualTimer().timer)
+    const stale = store.loadRecent(GROUP)
+    store.startNew()
+    await store.loadRecent(`g-2`)
+
+    first.resolve(refusal(403, `ROLE_INSUFFICIENT`))
+    await stale
+
+    expect(store.forbidden.value).toBe(false)
+  })
 })
