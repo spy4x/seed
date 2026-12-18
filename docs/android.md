@@ -51,6 +51,7 @@ CI signs nothing and keeps no APK.
 | What                                      | Where                                                                                          |
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | The address it opens                      | `server.url` in `apps/android/capacitor.config.json`: `https://` and the product's `DOMAIN`    |
+| The host of its sign-in link              | `android:host` of the `/app-sign-in` intent filter in `apps/android/android/app/src/main/AndroidManifest.xml`: the host of `server.url` |
 | The app id, which Play knows the app by   | `appId` in `capacitor.config.json` and `applicationId` in `apps/android/android/app/build.gradle` |
 | The name under the icon                   | `appName` in `capacitor.config.json`, `app_name` and `title_activity_main` in `apps/android/android/app/src/main/res/values/strings.xml` |
 | The version                               | `versionCode` and `versionName` in `app/build.gradle`; every upload needs a higher `versionCode` |
@@ -135,13 +136,35 @@ too (`delegate_permission/common.handle_all_urls`). The link carries a one-time 
 redeems at `POST /api/auth/app-sign-in` with its PKCE verifier, within 60 seconds, for the cookies
 the sign-in set.
 
+## Sign-in with Google or GitHub
+
+Google refuses its sign-in inside an embedded webview, and a cookie set in the phone's browser
+never reaches the app ([#1420](https://github.com/spy4x/seed/issues/1420)). So the app signs in
+with a provider in three steps (`apps/spa/src/app-sign-in.ts`):
+
+1. **A Custom Tab.** "Continue with Google" or "Continue with GitHub" opens the API's start route in
+   a Chrome Custom Tab (`@capacitor/browser`), with the S256 challenge of a verifier the app keeps
+   in its storage.
+2. **The app link.** After the provider, the API sends the tab to `https://<DOMAIN>/app-sign-in`
+   with a one-time code. Android hands that link to the app (`@capacitor/app` and the
+   `intent-filter` on `MainActivity` in `AndroidManifest.xml`), which closes the tab.
+3. **The exchange.** The app's `/app-sign-in` page posts the code and the verifier to
+   `POST /api/auth/app-sign-in`, which sets the session's cookies in the app and names the page to
+   open next: a second factor, the question before a new account, or the page the sign-in started
+   on. A refused or expired code shows the API's sentence under the sign-in form.
+
+Android hands the link to the app only when it verified the site, which needs the two `ANDROID_*`
+variables from [Passkeys](#passkeys) with the fingerprint of the key that signed the installed
+app. Without them the link stays in the Custom Tab, which shows the site's `/app-sign-in` page: it
+asks the person to go back to the app, or to sign in in the browser instead. The app id and the
+intent filter's host change with the product (the table in
+[Make it the product's app](#make-it-the-products-app)).
+
 ## Known gaps
 
-- **Sign-in with Google or GitHub does not work in the app.** Capacitor opens any other host in
-  the phone's browser, so the provider's page and the cookie it leads to end up there, not in the
-  app. Google also refuses its sign-in inside an embedded webview
-  ([#1420](https://github.com/spy4x/seed/issues/1420)). The app supports sign-in with a password,
-  an email code and a passkey.
+- **Linking Google or GitHub from the profile does not work in the app.** The profile's "Link Google"
+  or "Link GitHub" opens the provider in the phone's browser, which has no session of the app's. Sign-in with
+  either works; link one from the website.
 - **Offline is what the SPA's service worker already keeps.** The first start needs the network;
   after that the app opens what the hosted SPA cached ([Offline in the SPA](offline.md)).
 - **No push notifications.** The app shows the SPA's live updates while it is open.

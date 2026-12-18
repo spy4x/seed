@@ -148,7 +148,7 @@ export const GROUPS: TestGroup[] = [
   },
   {
     flags: [
-      `--allow-read=apps/android/capacitor.config.json,apps/ios/capacitor.config.json,apps/ios/ios/App/App/Info.plist`,
+      `--allow-read=apps/android/capacitor.config.json,apps/ios/capacitor.config.json,apps/ios/ios/App/App/Info.plist,apps/android/android/app/src/main/AndroidManifest.xml`,
     ],
     paths: [`tests/native-apps.test.ts`],
   },
