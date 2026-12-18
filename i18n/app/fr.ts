@@ -1477,7 +1477,7 @@ export default {
   "NoteWidgets.seriesFrom": "De {first} à {last}",
   "NoteWidgets.seriesCurrent": "Cette période",
   "NoteWidgets.seriesPrevious": {
-    "one": "Le {count} jour précédent",
+    "one": "{count} jour précédent",
     "many": "Les {count} jours précédents",
     "other": "Les {count} jours précédents",
   },

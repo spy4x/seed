@@ -2130,7 +2130,7 @@ export default {
     "other": "{count} notificações, {unread} não lidas.",
   },
   "AdminPersonTabs.newestShown": {
-    "one": "{count} mais recente está abaixo.",
+    "one": "A mais recente ({count}) está abaixo.",
     "many": "As {count} mais recentes estão abaixo.",
     "other": "As {count} mais recentes estão abaixo.",
   },
