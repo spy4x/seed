@@ -336,6 +336,51 @@ Deno.test("an operator reads a person's weekly digest and turns it off: the row 
   })
 })
 
+Deno.test("an operator the session calls ADMIN but who is now demoted, blocked or deleted is refused on a revoke, a device removal and a digest turn-off, and nothing changes", async () => {
+  await withSchema(async (sql) => {
+    const ada = await person(sql, "ada@example.com")
+    const token = await tokenOf(sql, ada, "a".repeat(64))
+    const [{ id: device }] = await sql<{ id: number }[]>`
+      INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, device_name)
+      VALUES (${ada.id}, 'device-0000-phone123', 'https://push.example.com/path', 'auth', 'key', '')
+      RETURNING id
+    `
+    await new AppDbBase({ sql }).weeklyDigest.save(ada.id, {
+      on: true,
+      weekday: 3,
+      hour: 18,
+      timeZone: "Europe/Berlin",
+    })
+    const states = {
+      demoted: (id: number) => sql`UPDATE users SET role = ${UserRole.VIEWER} WHERE id = ${id}`,
+      blocked: (id: number) => sql`UPDATE users SET blocked_at = now() WHERE id = ${id}`,
+      deleted: (id: number) => sql`UPDATE users SET deleted_at = now() WHERE id = ${id}`,
+    }
+    for (const [state, change] of Object.entries(states)) {
+      const ops = await person(sql, `${state}@example.com`, UserRole.ADMIN)
+      await change(ops.id)
+      const { call } = buildApp(sql, ops)
+      const refused = [
+        await call("POST", `/api-tokens/${token}/revoke`),
+        await call("POST", `/users/${ada.id}/devices/${device}/remove`),
+        await call("POST", `/users/${ada.id}/weekly-digest/off`),
+      ].map((response) => response.status)
+      expect({ state, refused }).toEqual({ state, refused: [403, 403, 403] })
+    }
+    const [left] = await sql<
+      { tokens: number; devices: number; digests: number; audits: number }[]
+    >`
+      SELECT
+        (SELECT count(*) FROM api_tokens WHERE id = ${token} AND revoked_at IS NULL)::int AS tokens,
+        (SELECT count(*) FROM user_push_tokens WHERE id = ${device} AND deleted_at IS NULL)::int
+          AS devices,
+        (SELECT count(*) FROM weekly_digests WHERE user_id = ${ada.id})::int AS digests,
+        (SELECT count(*) FROM auth_audits WHERE identifier LIKE '%operator:%')::int AS audits
+    `
+    expect(left).toEqual({ tokens: 1, devices: 1, digests: 1, audits: 0 })
+  })
+})
+
 Deno.test("a person's notifications show kind and read state with counts, never the payload", async () => {
   await withSchema(async (sql) => {
     const ops = await person(sql, "ops@example.com", UserRole.OPERATOR)
