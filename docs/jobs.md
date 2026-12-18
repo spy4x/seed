@@ -100,6 +100,12 @@ its message (`JOB_RETRY` in `libs/server/jobs/job-failures.ts`). The worker logs
 attempt and the last one as `abandoned`. A run whose worker died is taken again after its lease of
 60 seconds.
 
+A long newsletter send is split so it never outlives that lease. Each run of `subscribers.send-issue`
+mails until 40 seconds after it started, stops, and queues the next run at once; the next run mails
+only the people the send log does not list as reached. A run that stops at its deadline is not a
+failed attempt: it ends normally and the queued run carries on. A run that mailed everyone but
+failed for some people still fails, and its retry mails those people again.
+
 The nightly cleanup removes finished rows after 7 days.
 
 ## In the admin
