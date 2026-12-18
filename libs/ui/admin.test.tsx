@@ -10,6 +10,7 @@ import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import {
   ADMIN_NO_FILTER,
+  type AdminGroupCohort,
   type AdminStats,
   type AdminUserDetail,
   type AdminUserFilter,
@@ -29,6 +30,9 @@ import {
 import { ADMIN_ENGLISH, ADMIN_PSEUDO, englishLeft } from "./i18n-testing.ts"
 
 import { I18nContext } from "@spy4x/preact-ui/i18n"
+import { createTranslator } from "@spy4x/platform/universal/i18n"
+import adminEn from "@i18n/admin/en.ts"
+import adminAr from "@i18n/admin/ar.ts"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { createFormatters } from "@spy4x/time/format"
 const window = new Window({ url: "http://admin.localhost/" })
@@ -942,6 +946,153 @@ describe("the admin dashboard", () => {
       expect(cards()).toContain(text)
     }
     for (const text of ["1,300 in 30 days", "Busiest day: 1,500"]) expect(charts()).toContain(text)
+  })
+
+  describe("the retention section", () => {
+    const WEEKS = [1, 2, 4, 8]
+    const cohort = (groups: number, active: (number | null)[], weekOf = `2026-09-07`) => ({
+      weekOf,
+      groups,
+      active,
+    })
+    const withGroups = (cohorts: AdminGroupCohort[]): AdminStats => ({
+      ...stats,
+      groupActivity: {
+        active: { current: 7, previous: 5 },
+        activeTogether: { current: 3, previous: 3 },
+        cohorts,
+      },
+    })
+    const show = (value: AdminStats, locale = `en-US`) =>
+      mount(
+        inRegion(locale, <AdminDashboardScreen stats={value} error={null} onRetry={() => {}} />),
+      )
+    const rows = () => [...document.querySelectorAll(`[data-e2e=admin-retention-row]`)]
+    const share = (row: Element, week: number) =>
+      (row.querySelector(`[data-week="${week}"]`)?.textContent ?? ``).replace(`Week ${week}`, ``)
+
+    it("leaves the section out when the API sends no group numbers", async () => {
+      await show(stats)
+      expect(has(`[data-e2e=admin-dashboard-retention]`)).toBe(false)
+      expect(document.body.textContent).not.toContain(`Retention`)
+    })
+
+    it("shows active groups and groups used together, each beside last week's number", async () => {
+      await show(withGroups([]))
+      const text = find(`[data-e2e=admin-dashboard-retention]`).textContent
+      for (
+        const part of [
+          `Retention`,
+          `Active groups`,
+          `+2 vs previous 7 days`,
+          `Used together`,
+          `No change vs previous 7 days`,
+        ]
+      ) expect(text).toContain(part)
+    })
+
+    it("reads a week that has not ended as Not yet, never 0 %", async () => {
+      await show(withGroups([cohort(4, [null, null, null, null])]))
+      const [row] = rows()
+      expect(WEEKS.map((week) => share(row, week))).toEqual(Array(4).fill(`Not yet`))
+      expect(row.textContent).not.toContain(`0%`)
+    })
+
+    it("shows the share of a week that ended, then Not yet for the next one", async () => {
+      await show(withGroups([cohort(4, [3, null, null, null])]))
+      expect(WEEKS.map((week) => share(rows()[0], week))).toEqual([
+        `75%`,
+        `Not yet`,
+        `Not yet`,
+        `Not yet`,
+      ])
+    })
+
+    it("rounds a share to a whole percent and reads all active groups as 100%", async () => {
+      await show(withGroups([cohort(3, [1, 3, 2, 0], `2026-09-07`)]))
+      expect(WEEKS.map((week) => share(rows()[0], week))).toEqual([`33%`, `100%`, `67%`, `0%`])
+    })
+
+    it("shows a dash and No groups for a week with no sign-ups, never 0 % or NaN", async () => {
+      await show(
+        withGroups([cohort(0, [0, 0, 0, 0]), cohort(0, [null, null, null, null], `2026-09-14`)]),
+      )
+      const [ended, current] = rows()
+      expect(ended.textContent).not.toContain(`0%`)
+      expect(ended.textContent).not.toContain(`NaN`)
+      expect(WEEKS.map((week) => share(ended, week))).toEqual(Array(4).fill(`–No groups`))
+      expect(share(current, 1)).toBe(`Not yet`)
+    })
+
+    it("groups a large count in the operator's region format, one row per week in order", async () => {
+      await show(
+        withGroups([
+          cohort(12_345, [6_000, 5_000, 4_000, 3_000], `2026-09-07`),
+          cohort(2, [1, 1, null, null], `2026-09-14`),
+        ]),
+      )
+      expect(rows().map((row) => row.querySelector(`th`)?.textContent)).toEqual([
+        `Sep 7`,
+        `Sep 14`,
+      ])
+      expect(rows()[0].textContent).toContain(`12,345`)
+      expect(share(rows()[0], 1)).toBe(`49%`)
+    })
+
+    it("marks week 8, its header and every cell, for a reader who sees no colour", async () => {
+      await show(withGroups([cohort(4, [1, 1, 1, 1]), cohort(4, [1, 1, 1, null], `2026-09-14`)]))
+      const marked = [...document.querySelectorAll(`[data-highlight]`)]
+      expect(marked.length).toBe(3)
+      expect(marked[0].tagName).toBe(`TH`)
+      expect(marked[0].textContent).toBe(`Week 8`)
+      expect(marked.slice(1).map((cell) => cell.getAttribute(`data-week`))).toEqual([`8`, `8`])
+      const note = find(`#${marked[0].getAttribute(`aria-describedby`)}`)
+      expect(note.textContent).toContain(`Week 8 is the one that counts`)
+    })
+
+    it("lines up the counts and shares by their last digit on a wide screen", async () => {
+      await show(withGroups([cohort(1240, [1, 1, 1, 1])]))
+      const ends = (selector: string) =>
+        [...document.querySelectorAll(selector)].map((cell) =>
+          cell.classList.contains(`sm:text-end`)
+        )
+      expect(ends(`[data-e2e=admin-dashboard-retention] thead th`)).toEqual([
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+      ])
+      expect(ends(`[data-e2e=admin-retention-row] td`)).toEqual([true, true, true, true, true])
+    })
+
+    it("reads in Arabic: Not yet in Arabic and the share in the Arabic locale's format, in the week's order", async () => {
+      const translator = createTranslator({
+        language: `ar`,
+        catalogs: [{ source: adminEn, translation: adminAr }],
+      })
+      await mount(
+        <I18nContext.Provider value={translator}>
+          {inRegion(
+            `ar`,
+            <AdminDashboardScreen
+              stats={withGroups([cohort(4, [3, null, null, null])])}
+              error={null}
+              onRetry={() => {}}
+            />,
+          )}
+        </I18nContext.Provider>,
+      )
+      const text = find(`[data-e2e=admin-dashboard-retention]`).textContent
+      expect(text).toContain(adminAr[`AdminDashboard.retentionNotYet`])
+      expect(text).not.toContain(`Not yet`)
+      const percent = new Intl.NumberFormat(`ar`, { style: `percent` }).format(0.75)
+      expect(rows()[0].querySelector(`[data-week="1"]`)?.textContent).toContain(percent)
+      expect(rows()[0].querySelector(`[data-week="2"]`)?.textContent).toContain(
+        adminAr[`AdminDashboard.retentionNotYet`],
+      )
+    })
   })
 
   it("shows a loading state, then the API's message with a Try again that reads again", async () => {
