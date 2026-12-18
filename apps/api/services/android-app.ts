@@ -1,8 +1,9 @@
 /**
- * The Android app's passkeys (docs/android.md, "Passkeys"). The app's WebView signs passkey
- * ceremonies with the origin `android:apk-key-hash:<SHA-256 of the signing certificate>`, and the
- * phone lets it use this site's passkeys only when the site's `/.well-known/assetlinks.json` names
- * the app. Both come from two optional variables: `ANDROID_APP_ID` and `ANDROID_CERT_FINGERPRINTS`.
+ * The Android app's passkeys and app links (docs/android.md, "Passkeys"). The app's WebView signs
+ * passkey ceremonies with the origin `android:apk-key-hash:<SHA-256 of the signing certificate>`,
+ * and the phone lets it use this site's passkeys, and open the site's links in the app, only when
+ * the site's `/.well-known/assetlinks.json` names the app. Both come from two optional variables:
+ * `ANDROID_APP_ID` and `ANDROID_CERT_FINGERPRINTS`.
  *
  * @module
  */
@@ -73,10 +74,16 @@ export function passkeyOrigins(webAppUrl: string, app: AndroidApp | null): strin
   return [new URL(webAppUrl).origin, ...(app?.fingerprints.map(apkKeyHashOrigin) ?? [])]
 }
 
-/** The Digital Asset Links statements that let `app` use this site's passkeys. */
+/**
+ * The Digital Asset Links statements that let `app` use this site's passkeys and open this site's
+ * links as verified app links, such as the `/app-sign-in` link provider sign-in ends on.
+ */
 export function assetLinks(app: AndroidApp) {
   return [{
-    relation: [`delegate_permission/common.get_login_creds`],
+    relation: [
+      `delegate_permission/common.get_login_creds`,
+      `delegate_permission/common.handle_all_urls`,
+    ],
     target: {
       namespace: `android_app`,
       package_name: app.id,
