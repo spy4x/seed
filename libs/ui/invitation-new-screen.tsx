@@ -14,8 +14,7 @@ import { FORM_WIDTH, useWaited } from "./tag-editor-screen.tsx"
 import { useAppText } from "./i18n.ts"
 import { type Message, messageText } from "./message.ts"
 
-export interface InvitationNewScreenProps
-  extends Omit<InviteFormProps, "groupId" | "actorRole"> {
+export interface InvitationNewScreenProps extends Omit<InviteFormProps, "groupId" | "actorRole"> {
   /** The group's id, from the address. */
   groupId: string
   /** The group and the person's role in it, once known; `null` while read or when not found. */

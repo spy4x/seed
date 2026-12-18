@@ -1632,7 +1632,9 @@ describe("InvitationNewScreen", () => {
   it("shows a refusal that is not about the address under the form, with the address not marked invalid", async () => {
     await mount(<InvitationNewScreen {...page} />)
     await rerender(<InvitationNewScreen {...page} formError="No connection to the server." />)
-    expect(find("[data-e2e=invitation-error]").textContent).toContain("No connection to the server.")
+    expect(find("[data-e2e=invitation-error]").textContent).toContain(
+      "No connection to the server.",
+    )
     expect(find("[data-e2e=invitation-email]").getAttribute("aria-invalid")).toBe(null)
     expect(focused()).toBe("invitation-error")
   })

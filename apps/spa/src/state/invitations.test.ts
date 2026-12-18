@@ -120,9 +120,10 @@ describe("invitations store", () => {
   })
 
   it("keeps whether a refused create names the email field, and not for a refusal about nothing in the form", async () => {
-    const refusal = (fields?: unknown) => [400, {
-      error: { code: "bad_request", message: "No", reason: "INVALID_REQUEST", fields },
-    }] as [number, unknown]
+    const refusal = (fields?: unknown) =>
+      [400, {
+        error: { code: "bad_request", message: "No", reason: "INVALID_REQUEST", fields },
+      }] as [number, unknown]
     const routes: Record<string, [number, unknown]> = {
       "GET /api/groups/g-1/invitations": [200, { invitations: [] }],
       "POST /api/groups/g-1/invitations": refusal({ email: { code: "email" } }),
