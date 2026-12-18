@@ -1263,6 +1263,9 @@ services:
       - SPA_SITE=${MPA_DOMAIN:-}
       # The bot check's public key (docs/bot-check.md); the secret one stays with the API.
       - SPA_TURNSTILE_SITE_KEY=${TURNSTILE_SITE_KEY:-}
+      # The app's events (docs/analytics.md): the website's Umami, under a website id of its own.
+      - SPA_UMAMI_ORIGIN=${MPA_UMAMI_ORIGIN:-}
+      - SPA_UMAMI_WEBSITE_ID=${SPA_UMAMI_WEBSITE_ID:-}
     volumes:
       - ../../apps:/app/apps:z
       - ../../libs:/app/libs:z
