@@ -104,7 +104,7 @@ export interface InviteFormProps {
   createError?: Message | null
   /** The group's plan refused the create: shown as a notice in place of `createError`. */
   createRefusal?: PlanRefusal | null
-  /** Why the create did not start, when no field owns it (offline): shown above the buttons. */
+  /** A refusal no field owns (offline, a role, a rate limit, a server error), above the buttons. */
   formError?: Message | null
   /**
    * The create was refused because the creator's own address is not verified: the message, shown

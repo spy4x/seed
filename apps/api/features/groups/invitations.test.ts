@@ -6,6 +6,7 @@ import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { ENGLISH_READER } from "@server/mail/mail.ts"
 import { type Actor, UserMFAStatus } from "@domain/identity"
 import {
+  GroupError,
   type GroupInvitation,
   GroupInvitationAcceptCommand,
   GroupInvitationCreateCommand,
@@ -142,6 +143,16 @@ describe("invitation handlers", () => {
     expect(calls.created[0].tokenHash).toBe(await sha256Hex(result.token))
     expect(JSON.stringify(calls.created)).not.toContain(result.token)
     expect(result.mailSent).toBe(false)
+  })
+
+  it("refuses an address that cannot be normalised at the email field", async () => {
+    const create = createInvitationCreateHandler(dependencies(fakeStore().store).deps)
+
+    const refusal = await create(createCommand({ email: "nobody" })).catch((error) => error)
+
+    expect(refusal).toBeInstanceOf(GroupError)
+    expect(refusal.code).toBe("INVALID_REQUEST")
+    expect(refusal.fields).toEqual({ email: { code: "email" } })
   })
 
   it("mails the same link the creator sees, to the normalised address, only when asked", async () => {

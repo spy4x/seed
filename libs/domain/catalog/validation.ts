@@ -19,6 +19,7 @@ import {
   CATALOG_SLUG_MAX_LENGTH,
   CATALOG_SLUG_PATTERN,
   CATALOG_SOURCE_NAME_MAX_LENGTH,
+  CATALOG_SOURCE_TONE_MAX_LENGTH,
   CATALOG_WEIGHT_MAX_KG,
   type CatalogCategoryFields,
   type CatalogColour,
@@ -366,7 +367,20 @@ export function parseCatalogSourceFields(
   const slug = input.slug.trim()
   const slugProblem = catalogSlugProblem(slug)
   if (slugProblem) invalid(`slug`, slugProblem, slugFailure(slug) ?? { code: `slug` })
-  return { name, slug }
+  if (input.tone === undefined) return { name, slug }
+  const tone = input.tone.trim()
+  if (hasUnstorableTextCharacters(tone)) {
+    invalid(`tone`, `Remove the NUL or broken character from this field.`, {
+      code: `unstorableCharacters`,
+    })
+  }
+  if (characters(tone) > CATALOG_SOURCE_TONE_MAX_LENGTH) {
+    invalid(`tone`, `Keep the tone note to ${CATALOG_SOURCE_TONE_MAX_LENGTH} characters.`, {
+      code: `maxLength`,
+      values: { rule: CATALOG_SOURCE_TONE_MAX_LENGTH },
+    })
+  }
+  return { name, slug, tone }
 }
 
 /**

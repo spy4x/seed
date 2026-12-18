@@ -4,6 +4,7 @@
  *
  * @module
  */
+import { logger } from "./log.ts"
 import { createKvOAuthFlowStore } from "@spy4x/server/auth/oauth"
 import { createInvitationPlanOf } from "../features/billing/config.ts"
 import { billingSetup } from "./billing.ts"
@@ -41,7 +42,7 @@ export const signIn = createSignIn({
     },
     // In Valkey, whose `take` is atomic: a challenge is answered once, on any API process.
     kv,
-    log: (message) => console.warn(message),
+    log: (message) => logger.warn(message),
   },
 })
 
