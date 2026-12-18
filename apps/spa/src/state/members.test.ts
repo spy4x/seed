@@ -256,7 +256,7 @@ describe("members store", () => {
   })
 
   describe("a change answered after the person opened another group", () => {
-    const other = { members: [member(7)], memberCount: 1 }
+    const other = { members: [member(2), member(7)], memberCount: 2 }
     const listOf = ({ groupId }: { groupId: string }) =>
       Promise.resolve(groupId === "a" ? { members: [member(1), member(2)], memberCount: 2 } : other)
 
@@ -288,7 +288,7 @@ describe("members store", () => {
 
       expect(await removing).toBe(true)
       expect(store.members.value).toEqual(other.members)
-      expect(store.memberCount.value).toBe(1)
+      expect(store.memberCount.value).toBe(2)
     })
 
     it("shows no error in the other group when the change failed", async () => {
