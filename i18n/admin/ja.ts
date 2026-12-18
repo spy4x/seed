@@ -217,6 +217,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "オペレーター用トークンを作成",
   "AdminAuditEvent.operatorTokenRevoked": "オペレーター用トークンを取り消し",
   "AdminAuditEvent.operatorTokenRefused": "オペレーター用トークンを拒否",
+  "AdminAuditEvent.operatorTokenMcpCall": "エージェントがオペレーター用トークンでツールを使用",
   "AdminAuditEvent.pictureChanged": "プロフィール写真を変更",
   "AdminAuditEvent.pictureRemovedByPerson": "プロフィール写真を削除",
   "AdminAuditEvent.signedInWithLink": "メールのリンクでログイン",

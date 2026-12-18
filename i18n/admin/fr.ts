@@ -228,6 +228,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "Jeton d’opérateur créé",
   "AdminAuditEvent.operatorTokenRevoked": "Jeton d’opérateur révoqué",
   "AdminAuditEvent.operatorTokenRefused": "Jeton d’opérateur refusé",
+  "AdminAuditEvent.operatorTokenMcpCall": "Un agent a utilisé un outil avec un jeton d’opérateur",
   "AdminAuditEvent.pictureChanged": "Photo de profil modifiée",
   "AdminAuditEvent.pictureRemovedByPerson": "Photo de profil retirée",
   "AdminAuditEvent.signedInWithLink": "Connexion par lien e-mail",

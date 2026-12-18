@@ -118,6 +118,7 @@ const AUDIT_TONES: Record<AuthAuditEventType, TimelineTone> = {
   [AuthAuditEventType.OPERATOR_TOKEN_CREATED]: "neutral",
   [AuthAuditEventType.OPERATOR_TOKEN_REVOKED]: "warning",
   [AuthAuditEventType.OPERATOR_TOKEN_REFUSED]: "warning",
+  [AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL]: "neutral",
   [AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR]: "warning",
 }
 
@@ -169,6 +170,7 @@ export const AUDIT_EVENTS: Record<AuthAuditEventType, string> = {
   [AuthAuditEventType.OPERATOR_TOKEN_CREATED]: `AdminAuditEvent.operatorTokenCreated`,
   [AuthAuditEventType.OPERATOR_TOKEN_REVOKED]: `AdminAuditEvent.operatorTokenRevoked`,
   [AuthAuditEventType.OPERATOR_TOKEN_REFUSED]: `AdminAuditEvent.operatorTokenRefused`,
+  [AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL]: `AdminAuditEvent.operatorTokenMcpCall`,
   [AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR]: `AdminAuditEvent.weeklyDigestOff`,
 }
 
