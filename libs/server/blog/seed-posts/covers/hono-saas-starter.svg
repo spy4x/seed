@@ -36,10 +36,6 @@
     <filter id="blur" x="-50%" y="-100%" width="200%" height="300%">
       <feGaussianBlur stdDeviation="15" />
     </filter>
-    <filter id="grain">
-      <feTurbulence type="fractalNoise" baseFrequency=".73" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="saturate" values="0" />
-    </filter>
     <g id="bowl">
       <ellipse cy="69" rx="74" ry="19" fill="#443748" opacity=".35" filter="url(#blur)" />
       <path d="M-55 50v14a55 17 0 0 0 110 0V50" fill="url(#stone)" />
@@ -186,6 +182,4 @@
     <circle cx="1185" cy="419" r="2.5" />
     <circle cx="1270" cy="383" r="2.5" />
   </g>
-  <path fill="#777" filter="url(#grain)" opacity=".085" style="mix-blend-mode:multiply"
-    d="M0 0H1600V900H0Z" />
 </svg>

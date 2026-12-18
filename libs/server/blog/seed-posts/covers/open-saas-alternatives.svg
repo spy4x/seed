@@ -32,10 +32,6 @@
     <filter id="contact" x="-60%" y="-100%" width="240%" height="300%">
       <feGaussianBlur stdDeviation="4" />
     </filter>
-    <filter id="grain" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency=".64" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="saturate" values="0" />
-    </filter>
     <g id="leaf">
       <path d="M0 0C-24-10-32-43 0-79C29-51 26-15 0 0" fill="currentColor" />
       <path d="M0 0Q-6-34 0-79C29-51 26-15 0 0" fill="#321447" opacity=".25" />
@@ -207,5 +203,4 @@
     <use xlink:href="#pot" />
     <use xlink:href="#spray" transform="rotate(7) scale(.43 .49)" />
   </g>
-  <path d="M0 0H1600V900H0Z" filter="url(#grain)" opacity=".065" />
 </svg>

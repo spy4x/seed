@@ -28,10 +28,6 @@
     <filter id="soft" x="-50%" y="-100%" width="200%" height="300%">
       <feGaussianBlur stdDeviation="4" />
     </filter>
-    <filter id="fibre">
-      <feTurbulence type="fractalNoise" baseFrequency=".66" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="saturate" values="0" />
-    </filter>
     <g id="leaf">
       <path fill="currentColor" d="M0 0C-3-36 25-60 78-62 66-18 43 5 0 0Z" />
       <path fill="#36164e" opacity=".28" d="M0 0Q39-21 78-62C66-18 43 5 0 0" />
@@ -203,5 +199,4 @@
   <use xlink:href="#curl" color="#8252ac" transform="translate(1045 742) rotate(6) scale(1 .69)" />
   <use xlink:href="#leaf" color="#a57eca"
     transform="translate(1214 708) scale(-.56 .33) rotate(17)" />
-  <path d="M0 0H1600V900H0Z" opacity=".075" filter="url(#fibre)" />
 </svg>

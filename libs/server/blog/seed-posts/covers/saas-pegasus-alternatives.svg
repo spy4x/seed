@@ -50,10 +50,6 @@
     <filter id="contact" x="-50%" y="-100%" width="200%" height="300%">
       <feGaussianBlur stdDeviation="5" />
     </filter>
-    <filter id="grain" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency=".69" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="saturate" values="0" />
-    </filter>
     <g id="pan">
       <path d="M0-304V-52" stroke="#93899f" stroke-width="4" />
       <path d="M-192 0C-180 98 177 105 192 0Z" fill="url(#enamel)" />
@@ -245,5 +241,4 @@
     <use xlink:href="#seed" transform="translate(43 31) rotate(-14)" />
     <use xlink:href="#cords" />
   </g>
-  <path d="M0 0H1600V900H0Z" opacity=".065" filter="url(#grain)" />
 </svg>

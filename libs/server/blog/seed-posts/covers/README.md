@@ -24,8 +24,9 @@ still serves WebP, the format of covers that products drew before SVG.
 
 `HOUSE_STYLE` in `blog-cover.ts` is the source; the script sends it before every scene.
 
-- Flat vector shapes in a gentle isometric view, soft paper grain, soft shadows and generous empty
-  space: calm editorial art, like a technology magazine's.
+- Flat vector shapes in a gentle isometric view, soft shadows and generous empty space: calm
+  editorial art, like a technology magazine's. No paper grain or other full-canvas filter: an
+  `feTurbulence` overlay cost 175-300 ms of paint per cover on a slow phone.
 - One accent, Seed's violet (`#59168B`, the brand's `oklch(0.381 0.176 305)` from
   `libs/ui/brand.css`), with its lavender tints, warm greys and charcoal, on a muted lavender-grey
   background of its own, so the picture sits well on the site's light and dark themes alike.

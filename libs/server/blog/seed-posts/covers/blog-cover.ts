@@ -12,10 +12,11 @@ import { processArgs, runCommand, runtimeFileSystem } from "@spy4x/platform/serv
 /** What every cover looks like, so the set reads as one. The scene is added after it. */
 export const HOUSE_STYLE = [
   `An editorial illustration for the blog of Seed, a free software starter kit.`,
-  `Style: flat vector shapes in a gentle isometric perspective, clean geometric forms, soft`,
-  `paper grain, subtle soft shadows, generous empty space, calm and modern, like the cover art`,
-  `of a premium technology magazine. One clear subject, slightly right of centre, in a wide`,
-  `16:9 framing, with nothing important near the top or bottom edge.`,
+  `Style: flat vector shapes in a gentle isometric perspective, clean geometric forms, subtle`,
+  `soft shadows, generous empty space, calm and modern, like the cover art of a premium`,
+  `technology magazine. No grain: use no feTurbulence noise or full-canvas filter, which costs`,
+  `175-300 ms of paint per cover on a slow phone. One clear subject in a wide 16:9 framing,`,
+  `with nothing important near the top or bottom edge.`,
   `Palette: one accent hue, deep violet (#59168B), with its lighter lavender tints, on a calm`,
   `muted lavender-grey background, plus warm neutral greys and charcoal. No other saturated`,
   `colour.`,

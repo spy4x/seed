@@ -50,10 +50,6 @@
     <filter id="soft" x="-60%" y="-100%" width="220%" height="300%">
       <feGaussianBlur stdDeviation="5" />
     </filter>
-    <filter id="grain">
-      <feTurbulence type="fractalNoise" baseFrequency=".69" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="saturate" values="0" />
-    </filter>
 
     <g id="standard">
       <path d="M-89 141l104-38 24 5q10 4 0 10l-101 39q-10 4-26-4-10-6-1-12" fill="#282532" />
@@ -194,5 +190,4 @@
     <path d="M3-133Q-2-166 33-177 37-140 3-133" fill="#59168B" />
     <path d="M3-133Q21-148 33-177 37-140 3-133" fill="#9e64c6" />
   </g>
-  <path d="M0 0h1600v900H0z" filter="url(#grain)" opacity=".076" />
 </svg>
