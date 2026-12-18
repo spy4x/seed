@@ -2,6 +2,7 @@ import { type Context, Hono } from "hono"
 import type { MiddlewareHandler } from "hono"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import { PayloadTooLargeError, readBoundedBody, readContentLength } from "@spy4x/net/bounded-body"
+import { parseRange } from "@spy4x/server/http/range"
 import { matchesContentType, SNIFF_BYTES } from "@spy4x/server/storage"
 import {
   BlogVideoError,
@@ -21,6 +22,9 @@ import {
   readVideoBody,
 } from "./blog-videos.ts"
 
+/** The most bytes one answer of the file route holds, so no request puts a whole video in memory. */
+export const BLOG_VIDEO_CHUNK_MAX_BYTES = 4 * 1024 * 1024
+
 /** What the approval routes need. */
 export interface BlogVideoApprovalRouteDependencies {
   /** The normal per-user budget every operator route spends. */
@@ -35,6 +39,10 @@ export interface BlogVideoApprovalRouteDependencies {
  * - `GET /blog/posts/:id/videos` → `{ videos }`: each cut with its text, publish time and sends.
  * - `PUT /blog/posts/:id/videos/:kind` writes a draft's `{ title, description, chapters,
  *   publishAt? }` → `{ video }`; an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
+ * - `GET …/:kind/file` answers the cut's bytes for the screen's player: 206 with `Content-Range`
+ *   and at most {@link BLOG_VIDEO_CHUNK_MAX_BYTES} bytes per answer, 416 for a range past the end.
+ *   No `Range`, a malformed one and several ranges all count as `bytes=0-`. 404 `POST_NOT_FOUND`,
+ *   404 `VIDEO_NOT_FOUND` (also for a file the store lost), 409 `FILES_OFF`.
  * - `POST …/:kind/approve` approves `{ cutVersion, publishAt? }` and queues its sends; another
  *   cut answers 409 `VIDEO_CUT_CHANGED`.
  * - `POST …/:kind/withdraw` makes it a draft again; 409 `VIDEO_ALREADY_SENT` once a channel sent it.
@@ -59,6 +67,36 @@ export function createBlogVideoApprovalRoutes(
     .get(`/blog/posts/:id/videos`, limit, async (c) => {
       c.header(`Cache-Control`, `no-store`)
       return c.json(await approval.list(postIdOf(c)))
+    })
+    .get(`${one}/file`, limit, async (c) => {
+      const header = c.req.header(`range`) ?? null
+      const slice = await approval.readFile(postIdOf(c), kindOf(c), (size) => {
+        const asked = parseRange(header, size)
+        if (asked === `unsatisfiable`) return null
+        const { start, end } = asked ?? { start: 0, end: size - 1 }
+        return { start, end: Math.min(end, start + BLOG_VIDEO_CHUNK_MAX_BYTES - 1) }
+      })
+      const headers = {
+        "accept-ranges": `bytes`,
+        "content-type": slice.contentType,
+        "x-content-type-options": `nosniff`,
+        "content-security-policy": `sandbox; default-src 'none'`,
+        "cache-control": `no-store`,
+      }
+      if (slice.range === null) {
+        return new Response(null, {
+          status: 416,
+          headers: { ...headers, "content-range": `bytes */${slice.size}` },
+        })
+      }
+      return new Response(slice.bytes as Uint8Array<ArrayBuffer>, {
+        status: 206,
+        headers: {
+          ...headers,
+          "content-length": String(slice.bytes.length),
+          "content-range": `bytes ${slice.range.start}-${slice.range.end}/${slice.size}`,
+        },
+      })
     })
     .put(one, limit, async (c) => {
       const body = await readVideoBody(c, BLOG_VIDEO_DRAFT_BODY_MAX_BYTES)
