@@ -106,7 +106,7 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [Settings](settings.md): every variable of the env file.
 - [Writing the docs](writing-docs.md): how a guide here is written and published.
 - [API errors](api-errors.md): the one error body every API answer that is not a success has.
-- [API reference](token-api.md): personal API tokens and the notes and tags API they reach.
+- [API reference](token-api.md): personal API tokens and the notes, files and tags API they reach.
 - [Connect an AI assistant](mcp.md): the MCP endpoint, its notes tools, and Claude Desktop, Claude
   Code or another MCP client set up with a personal token.
 - [Security headers](security-headers.md)
