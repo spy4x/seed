@@ -1,3 +1,4 @@
+/// <reference lib="deno.ns" />
 import { type APIResponse, expect, test } from "@playwright/test"
 import { watchCspViolations } from "../fixtures/csp.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
