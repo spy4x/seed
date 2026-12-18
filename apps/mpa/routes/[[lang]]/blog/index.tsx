@@ -4,6 +4,7 @@ import { IconFeed } from "@spy4x/preact-icons"
 import { LinkChips } from "@spy4x/preact-ui/link-chips"
 import { PostList } from "@spy4x/preact-ui/post-list"
 import { breadcrumbListJsonLd } from "@spy4x/platform/universal/seo"
+import LinkChipsScroll from "../../../islands/link-chips-scroll.tsx"
 import { BLOG_PATH, blogId, listPosts, postAddress, RSS_PATH } from "../../../blog.ts"
 import { listCoverImage } from "../../../blog-covers.ts"
 import { NewsletterForm, PERSON_JSON_LD, SITE_NAME, SiteFrame } from "../../../site.tsx"
@@ -36,8 +37,8 @@ function topicHref(href: (path: string) => string, topic: string | null): string
 
 /**
  * The blog's index of the address's language: every live post written in it, newest first, with
- * the topics as link chips (`?topic=`), so it works without JavaScript, and a link to the RSS
- * feed. With no live post it says so, keeps out of search results and offers the newsletter; a
+ * the topics as link chips (`?topic=`), so it works without JavaScript, wired by the
+ * `LinkChipsScroll` island, and a link to the RSS feed. With no live post it says so, keeps out of search results and offers the newsletter; a
  * topic without posts links back to all posts.
  */
 export const handler = define.handlers({
@@ -109,14 +110,17 @@ export const handler = define.handlers({
           {empty ? <NoPosts newsletter={offerNewsletter} ticket={ctx.state.formTicket} /> : (
             <>
               {topics.length > 0 && (
-                <LinkChips
-                  ariaLabel={t.t(`Blog.topics`)}
-                  options={[null, ...topics].map((option) => ({
-                    href: topicHref(href, option),
-                    label: option ?? t.t(`Blog.allTopics`),
-                    current: option === topic,
-                  }))}
-                />
+                <>
+                  <LinkChips
+                    ariaLabel={t.t(`Blog.topics`)}
+                    options={[null, ...topics].map((option) => ({
+                      href: topicHref(href, option),
+                      label: option ?? t.t(`Blog.allTopics`),
+                      current: option === topic,
+                    }))}
+                  />
+                  <LinkChipsScroll />
+                </>
               )}
               {posts.length === 0
                 ? (

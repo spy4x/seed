@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { App } from "@spy4x/preact-server"
+import { App, registerIslands } from "@spy4x/preact-server"
 import type { PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
 import { LANGUAGES } from "@domain/identity"
 import Layout from "./routes/_layout.tsx"
@@ -14,6 +14,10 @@ import { handler as llms } from "./routes/llms.txt.ts"
 import { blogLinkMiddleware } from "./blog.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
+import LinkChipsScroll from "./islands/link-chips-scroll.tsx"
+
+// The build registers every island; a test registers the one it looks for.
+registerIslands({ "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll } })
 
 const config = {
   apiUrl: "http://api:8000",
@@ -306,6 +310,14 @@ describe("the blog index", () => {
 
     expect(body).toContain(`href="/blog/cron-jobs"`)
     expect(body).not.toContain(`aria-label="Topics"`)
+    expect(body).not.toContain(`<!--island:`)
+  })
+
+  it("wires the topic chips with the link chips scroll island, which the page never hydrates otherwise", async () => {
+    const { get } = await blogSite(listing([NEWER, OLDER]))
+    const { body } = await get("/blog?topic=Product")
+
+    expect(body.match(/<!--island:\d+-->/g)).toHaveLength(1)
   })
 
   it("shows a feed icon, hidden from screen readers, before the RSS link's text", async () => {
