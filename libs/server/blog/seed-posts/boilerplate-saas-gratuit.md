@@ -83,7 +83,7 @@ Sur `main` aujourd'hui, on se connecte par mot de passe, passkey, Google, GitHub
 avec une application d'authentification comme second facteur. On travaille en groupes à quatre
 rôles, et on s'y invite.
 
-Stripe facture chaque membre du groupe, avec un plan gratuit et 14 jours d'essai.
+Stripe facture chaque groupe par membre, avec un plan gratuit et 14 jours d'essai.
 
 Le panneau d'administration a son propre domaine. Il y a aussi les notifications dans
 l'application, par web push et sur Telegram, et une application qui marche hors ligne.
