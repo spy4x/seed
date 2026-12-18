@@ -108,7 +108,7 @@ describe("the palette's note search", () => {
     expect(ids(await search("тщеу", signal))).toEqual(["n-1"])
   })
 
-  it("finds the blog post's Palette demo note offline by pallette and зфдуееу", async () => {
+  it("finds the blog post's Palette demo note offline by pallette, paltete and зфдуееу", async () => {
     const search = createNoteSearch(sources({
       canCall: () => false,
       deviceNotes: () => Promise.resolve([note("n-1", HOME, "Palette demo", "")]),
@@ -116,7 +116,9 @@ describe("the palette's note search", () => {
 
     expect(ids(await search("pallette", signal))).toEqual(["n-1"])
     expect(ids(await search("зфдуееу", signal))).toEqual(["n-1"])
-    expect(ids(await search("paltete", signal))).toEqual([])
+    // A swap of two letters counts as one edit since ts-libs#1318.
+    expect(ids(await search("paltete", signal))).toEqual(["n-1"])
+    expect(ids(await search("pistachio", signal))).toEqual([])
   })
 
   it("ranks the best match first offline, the newest first among equal matches", async () => {
