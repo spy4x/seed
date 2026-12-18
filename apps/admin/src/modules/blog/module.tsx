@@ -361,6 +361,7 @@ function BlogVideoView(
         onApprove={() => void state.approve(kind)}
         onWithdraw={() => void state.withdraw(kind)}
         onWithdrawClose={state.closeWithdraw}
+        fileUrl={state.fileUrl}
         navigate={context.navigate}
       />
       <UnsavedGuard

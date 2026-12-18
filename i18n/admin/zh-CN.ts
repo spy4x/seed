@@ -895,6 +895,7 @@ export default {
   "AdminBlogVideo.short": "短视频",
   "AdminBlogVideo.noVideo": "这篇文章还没有视频",
   "AdminBlogVideo.noShort": "这篇文章还没有短视频",
+  "AdminBlogVideo.playerError": "无法播放视频。文件存储可能已关闭，或文件已丢失。",
   "AdminBlogVideo.noCutHint": "用 deno task video:send 发送一个版本，然后在这里批准。",
   "AdminBlogVideo.draft": "草稿",
   "AdminBlogVideo.approved": "已批准",
