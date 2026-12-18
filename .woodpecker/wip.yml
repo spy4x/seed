@@ -34,11 +34,14 @@ steps:
       - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
 
   check:
-    image: denoland/deno:2.9.7
-    depends_on: [install]
+    image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+    depends_on: [install, secrets]
     commands:
-      - apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
-      - deno task check
+      - |
+          if [ "$${CI_PIPELINE_EVENT}" != pull_request_metadata ] ||
+             ! deno run --allow-env --allow-net infra/scripts/ci-check.ts; then
+            deno task check
+          fi
 
   secrets:
     image: ghcr.io/gitleaks/gitleaks:v8.30.0@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9
