@@ -371,6 +371,18 @@ export function createFakeBilling(
         },
       }
     },
+    // Nothing is billed in development: no customer has a first payment, and a credit is echoed.
+    readFirstPayment: () => Promise.resolve({ ok: true, value: null }),
+    creditBalance: (request) =>
+      Promise.resolve({
+        ok: true,
+        value: {
+          id: `cbtxn_fake_${uuidV7()}`,
+          amount: request.amount,
+          currency: request.currency.toUpperCase(),
+          decimals: currencyDecimals(request.currency.toUpperCase()),
+        },
+      }),
     refundPayment(request) {
       const again = refunds.get(request.idempotencyKey)
       if (again) return Promise.resolve({ ok: true, value: again })
