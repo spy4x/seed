@@ -21,8 +21,25 @@ import {
   recordGroupChange,
 } from "@server/groups/group-change-log.ts"
 import { writeAuditEvent } from "@server/groups/audit.ts"
-import { reserveUpload, settleUpload } from "@server/files/upload-ledger.ts"
+import {
+  cancelUpload,
+  queueFileDeletion,
+  reserveUpload,
+  settleUpload,
+  type UploadRefusal,
+} from "@server/files/upload-ledger.ts"
 import { attachmentFiles, type AttachmentKind } from "./kind.ts"
+import { asPool } from "../db/as-pool.ts"
+
+/** Turns a shared upload ledger refusal into the attachment error callers see. */
+export function uploadRefusalError(refusal: UploadRefusal): AttachmentError {
+  return refusal === `UPLOADS_PENDING`
+    ? new AttachmentError(`UPLOADS_PENDING`, `Finish the uploads already started first`)
+    : new AttachmentError(
+      `UPLOAD_BUDGET`,
+      `You have uploaded as much as an hour allows. Try again later`,
+    )
+}
 
 interface AttachmentRow extends postgres.Row {
   id: string
@@ -36,7 +53,7 @@ interface AttachmentRow extends postgres.Row {
 }
 
 /** The columns every read returns, from the kind's table as `a`. */
-function columns(sql: postgres.Sql, kind: AttachmentKind) {
+function columns(sql: postgres.Sql | postgres.TransactionSql, kind: AttachmentKind) {
   return sql`a.id, a.${sql(kind.records.key)} AS record_id, a.name, a.content_type,
     a.size_bytes AS size, a.created_by_user_id, a.created_at, a.object_key`
 }
@@ -77,7 +94,7 @@ async function lockWriter(
  * they keep their room until the records are purged.
  */
 export async function groupAttachmentUsage(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   kinds: readonly AttachmentKind[],
   groupId: string,
 ): Promise<{ files: number; bytes: number }> {
@@ -102,12 +119,17 @@ export async function groupAttachmentUsage(
  * `file_deletions` (the trigger `queue_attachment_deletion`), which the worker empties.
  */
 export class PostgresAttachmentRepository implements AttachmentRepository {
+  private readonly sql: postgres.Sql
+
+  /** Takes the pool or a transaction handle; see {@link asPool}. */
   constructor(
-    private readonly sql: postgres.Sql,
+    sql: postgres.Sql | postgres.TransactionSql,
     private readonly kind: AttachmentKind,
     /** Every kind the product serves, this one included: the group's caps count them all. */
     private readonly kinds: readonly AttachmentKind[],
-  ) {}
+  ) {
+    this.sql = asPool(sql)
+  }
 
   async hasLiveRecord(groupId: string, recordId: string): Promise<boolean> {
     const sql = this.sql
@@ -156,7 +178,7 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
   }
 
   async releaseUpload(id: string, userId: number): Promise<void> {
-    await settleUpload(this.sql, id, userId, { recordKind: this.kind.name })
+    await cancelUpload(this.sql, id, userId, { recordKind: this.kind.name })
   }
 
   async createUpload(
@@ -167,15 +189,7 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
       ...upload,
       recordKind: this.kind.name,
     }, budget)
-    if (refusal === `UPLOADS_PENDING`) {
-      throw new AttachmentError("UPLOADS_PENDING", "Finish the uploads already started first")
-    }
-    if (refusal === `UPLOAD_BUDGET`) {
-      throw new AttachmentError(
-        "UPLOAD_BUDGET",
-        "You have uploaded as much as an hour allows. Try again later",
-      )
-    }
+    if (refusal) throw uploadRefusalError(refusal)
   }
 
   async claimUpload(id: string, userId: number): Promise<PendingAttachmentUpload | null> {
@@ -194,7 +208,17 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
   ): Promise<Attachment> {
     const kind = this.kind
     return await this.sql.begin(async (tx: postgres.TransactionSql) => {
+      // Lock order: `users` -> `groups` -> `group_members` (via `lockActorRole`), then
+      // `file_uploads`, then the record row. Taking `users` before `groups` matches account
+      // deletion (`lockAccountForDeletion`, `hardDeleteAccount`) so the INSERT's foreign-key
+      // lock on `users` cannot deadlock with it.
       const role = await lockWriter(tx, kind, groupId, actorId)
+      const [uploadRow] = await tx<{ cancelledAt: Date | null }[]>`
+        SELECT cancelled_at FROM file_uploads WHERE id = ${upload.id} FOR UPDATE
+      `
+      if (uploadRow?.cancelledAt) {
+        throw new AttachmentError("UPLOAD_NOT_FOUND", "Upload not found")
+      }
       const record = (
         await tx<{ title: string }[]>`
           SELECT ${tx(kind.records.title)}::text AS title FROM ${tx(kind.records.table)}
@@ -254,6 +278,10 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
       if (key === null) throw new AttachmentError("ATTACHMENT_NOT_FOUND", "File not found")
       return key
     })
+  }
+
+  async queueDeletion(objectKey: string): Promise<void> {
+    await queueFileDeletion(this.sql, objectKey)
   }
 
   async forgetDeletion(objectKey: string): Promise<void> {

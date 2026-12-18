@@ -23,6 +23,9 @@ const REFUSED: readonly string[] = [
   `/blog/channels/${ID}/archive`,
   `/blog/channels/${ID}/restore`,
   `/blog/channels/${ID}/delete`,
+  // A video's captions and thumbnail go out to the real channels with the video.
+  `/blog/posts/${ID}/videos/video/captions`,
+  `/blog/posts/${ID}/videos/short/thumbnail`,
   // Blog upload tokens: a token would let a script put a video on the real website.
   `/blog/upload-tokens`,
   `/blog/upload-tokens/${ID}`,
@@ -37,6 +40,8 @@ const REFUSED: readonly string[] = [
   `/catalog/items/${ID}/status`,
   `/catalog/items/${ID}/delete`,
   `/catalog/items/${ID}/links`,
+  // Writing a post spends the model's tokens, which a demo visitor must never do.
+  `/catalog/items/${ID}/posts`,
   `/catalog/items/${ID}/photos`,
   `/catalog/items/${ID}/photos/order`,
   `/catalog/items/${ID}/photos/${ID}`,
@@ -69,6 +74,9 @@ const REFUSED: readonly string[] = [
   // People: role changes and password-reset mail.
   `/users/42/role`,
   `/users/42/password-reset`,
+  // Operator tokens: a token would let an agent into the operator area from anywhere.
+  `/operator-tokens`,
+  `/operator-tokens/${ID}`,
 ]
 
 /** Operator-area actions on the demo's own data, which the nightly wipe puts back. */
@@ -81,6 +89,7 @@ const ALLOWED: readonly string[] = [
   `/users/42/telegram/unlink`,
   `/users/42/picture/remove`,
   `/users/42/devices/7/remove`,
+  `/users/42/weekly-digest/off`,
   `/api-tokens/${ID}/revoke`,
   `/groups/${ID}/files/${ID}/remove`,
   `/groups/${ID}/invitations/${ID}/revoke`,

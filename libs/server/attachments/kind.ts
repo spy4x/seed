@@ -70,7 +70,7 @@ export function attachmentKindList(kinds: readonly AttachmentKind[]): readonly A
  * Filter it by `group_id` outside: Postgres pushes the filter into each branch.
  */
 export function attachmentFiles(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   kinds: readonly AttachmentKind[],
 ): postgres.PendingQuery<postgres.Row[]> {
   const branches = kinds.map((kind) =>

@@ -335,7 +335,8 @@ export default {
   "Import.readFailed": "このファイルを読み込めませんでした",
   "Import.chooseAnother": "別のファイルを選択",
   "Import.needsInput": "このファイルには追加の情報が必要です",
-  "Import.needsInputCode": "回答するまでファイルを読み込めません。理由: {reason}",
+  "Import.needsInputNoForm":
+    "このファイルはここでは読み込めません。別のファイルを選択してください。",
   "Import.readAgain": "もう一度読み込む",
   "Import.readingAgain": "もう一度読み込んでいます…",
   "Import.match": "列を対応付けてください",
@@ -344,6 +345,7 @@ export default {
   },
   "Import.further": "ファイルのさらに先",
   "Import.line": "行",
+  "Import.emptyCell": "空",
   "Import.problem": "問題",
   "Import.more": {
     "other": "ほか{count}件",
@@ -381,6 +383,12 @@ export default {
   "Import.undo": "インポートを取り消す",
   "Import.undoing": "取り消し中…",
   "Import.cancel": "キャンセル",
+  "Import.cancelImport": "インポートを中止",
+  "Import.cancelling": "中止しています…",
+  "Import.cancelTitle": "このインポートを中止しますか？",
+  "Import.cancelText":
+    "ファイルとプレビューは削除されます。このファイルからはまだ何も保存されていません。",
+  "Import.cancelKeep": "残す",
   "Import.undone": "インポートを取り消しました",
   "Import.gone": "このインポートはもうありません",
   "Import.goneText": "インポートされなかったファイルは 1 日後に削除されます。",
@@ -515,10 +523,13 @@ export default {
     "{notes}を「<value>{from}</value>」から「<value>{to}</value>」に移動しました。削除済みのメモはこのグループに残り、グループを削除すると一緒に削除されます。",
   "GroupMoveAll.doneWithTags":
     "{notes}と{tags}を「<value>{from}</value>」から「<value>{to}</value>」に移動しました。削除済みのメモはこのグループに残り、グループを削除すると一緒に削除されます。",
+  "GroupMoveAll.doneUnnamed":
+    "{notes}を「<value>{from}</value>」から別のグループに移動しました。削除済みのメモはこのグループに残り、グループを削除すると一緒に削除されます。",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "{notes}と{tags}を「<value>{from}</value>」から別のグループに移動しました。削除済みのメモはこのグループに残り、グループを削除すると一緒に削除されます。",
   "GroupMoveAll.keep": "グループを残す",
   "GroupMoveAll.delete": "「{name}」を削除…",
   "GroupMoveAll.failed": "データを移動できませんでした",
-  "GroupMoveAll.otherGroup": "移動先のグループ",
   "GroupPicker.label": "グループ：{name}",
   "GroupPicker.choose": "グループを選択",
   "GroupPicker.tip": "{name} · {role}",
@@ -720,10 +731,13 @@ export default {
   "NotificationsScreen.roleOwner": "「<group>{group}</group>」のオーナーになりました。",
   "NotificationsScreen.roleMember": "「<group>{group}</group>」のメンバーになりました。",
   "NotificationsScreen.invited": "「<group>{group}</group>」に招待されました。",
+  "NotificationsScreen.invitedUnnamed": "グループに招待されました。",
   "NotificationsScreen.roleChanged": "「<group>{group}</group>」でのロールが変更されました。",
+  "NotificationsScreen.roleChangedUnnamed": "グループでのロールが変更されました。",
   "NotificationsScreen.removed": "「<group>{group}</group>」から外されました。",
+  "NotificationsScreen.removedUnnamed": "グループから外されました。",
   "NotificationsScreen.owned": "「<group>{group}</group>」のオーナーになりました。",
-  "NotificationsScreen.someGroup": "あるグループ",
+  "NotificationsScreen.ownedUnnamed": "グループのオーナーになりました。",
   "NotificationsScreen.reminderFirstNote":
     "書いたばかりのメモを残しておきましょう。今はこのブラウザにしか保存されていません。ログイン方法を追加すると、どのデバイスからでも開けます。",
   "NotificationsScreen.reminderThirdVisit":
@@ -1366,13 +1380,37 @@ export default {
     "ファイルのリクエストは1日1回までです。今日の{time}以降にもう一度お試しください。",
   "ProfileExport.tooSoonTomorrow":
     "ファイルのリクエストは1日1回までです。明日の{time}以降にもう一度お試しください。",
+  "DigestUnsubscribe.title": "週次ダイジェストを停止",
+  "DigestUnsubscribe.question": "週次ダイジェストのメールを停止しますか？",
+  "DigestUnsubscribe.submit": "ダイジェストを停止",
+  "DigestUnsubscribe.unsubscribing": "停止しています…",
+  "DigestUnsubscribe.unavailable":
+    "現在ダイジェストを停止できません。しばらくしてからもう一度お試しください。",
+  "DigestUnsubscribe.doneTitle": "ダイジェストを停止しました",
+  "DigestUnsubscribe.doneText": "週次ダイジェストのメールは届かなくなります。",
+  "DigestUnsubscribe.settings": "通知設定",
+  "DigestUnsubscribe.invalidTitle": "このリンクは使えません",
+  "DigestUnsubscribe.invalidText":
+    "リンクが不完全か、すでに無効です。最新のダイジェストメールにあるリンクを開いてください。",
   "ProfileNotifications.emptyTitle": "まだデバイスがありません",
   "ProfileNotifications.emptyText": "このブラウザを追加すると、ここで通知を受け取れます。",
-  "ProfileNotifications.device": "デバイス{id}",
+  "ProfileNotifications.unknownDevice": "不明なデバイス",
+  "ProfileNotifications.thisDevice": "このデバイス",
   "ProfileNotifications.added": "{date}に追加",
-  "ProfileNotifications.remove": "<hidden>デバイス{id}を</hidden>削除",
+  "ProfileNotifications.remove": "<hidden>{date}に追加した{device}を</hidden>削除",
   "ProfileNotifications.working": "処理しています…",
   "ProfileNotifications.add": "このデバイスを追加",
+  "ProfileWeeklyDigest.title": "週次ダイジェスト",
+  "ProfileWeeklyDigest.on": "週次ダイジェストのメール",
+  "ProfileWeeklyDigest.onHint": "グループで他の人が変更した内容を、週に1回お届けします。",
+  "ProfileWeeklyDigest.weekday": "曜日",
+  "ProfileWeeklyDigest.hour": "時刻",
+  "ProfileWeeklyDigest.save": "保存",
+  "ProfileWeeklyDigest.next": "次のダイジェスト: {date}",
+  "ProfileWeeklyDigest.loadFailed":
+    "ダイジェストの設定を今は読み込めません。しばらくしてからもう一度お試しください。",
+  "ProfileWeeklyDigest.saveFailed":
+    "ダイジェストの設定を今は保存できません。しばらくしてからもう一度お試しください。",
   "ProfilePicture.network":
     "写真をアップロードできませんでした。接続を確認して、もう一度お試しください。",
   "ProfilePicture.offline":
@@ -1937,9 +1975,9 @@ export default {
   "AccountDelete.blocked":
     "他の人がまだ使っている、または料金を支払っているグループのオーナーになっています。それぞれのグループを先に整理してから、ここに戻ってください。",
   "AuthScreen.demoNote":
-    "これは毎晩リセットされる公開デモです。新しいアカウントには、自由に試せるサンプルデータが入っています。",
+    "これは毎晩リセットされる公開デモです。新しいアカウントには、自由に試せるサンプルデータが入っています。デモの管理画面も公開されているため、毎晩のリセットまでは、ほかの訪問者もあなたのメールアドレスとIPアドレスを見られます。",
   "AuthScreen.demoGuestNote":
-    "これは毎晩リセットされる公開デモです。ゲストかどうかにかかわらず、新しいアカウントにはすべて、自由に試せるサンプルデータが入っています。",
+    "これは毎晩リセットされる公開デモです。ゲストかどうかにかかわらず、新しいアカウントにはすべて、自由に試せるサンプルデータが入っています。デモの管理画面も公開されているため、毎晩のリセットまでは、ほかの訪問者もあなたのメールアドレスとIPアドレスを見られます。",
   "AuthScreen.tryFirst": "まずはアプリを試すか、メールアドレスで新規登録してください。",
   "AuthScreen.invitedTitle": "グループに招待されています",
   "AuthScreen.invitedSignIn": "ログインして招待を確認し、参加してください。",

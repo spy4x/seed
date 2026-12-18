@@ -158,6 +158,11 @@ describe("securityHeadersMiddleware", () => {
       .use(pageMiddleware(appConfig, fetch, () => true))
       .get("/page", (ctx) => ctx.html("<p>page</p>"))
       .get("/rendered", (ctx) => ctx.render(h("p", null, "page")))
+      .get("/image.webp", () => new Response("x", { headers: { "content-type": "image/webp" } }))
+      .get("/image.svg", () => new Response("x", { headers: { "content-type": "image/svg+xml" } }))
+      .get("/image-upper", () => new Response("x", { headers: { "content-type": "IMAGE/PNG" } }))
+      .get("/style.css", () => new Response("x", { headers: { "content-type": "text/css" } }))
+      .get("/no-type", () => new Response(null))
       .get("/broken", () => {
         throw new Error("a route failed")
       })
@@ -179,7 +184,7 @@ describe("securityHeadersMiddleware", () => {
     )
   }
 
-  it("allows https: images on a blog post's page in every language, and nowhere else (#416)", async () => {
+  it("allows https: images on the blog's list and a post's page in every language, and nowhere else (#416, #1724)", async () => {
     const app = await securedApp()
     const imgSrc = async (path: string) => {
       const response = await app(new Request(`${config.webAppOrigin}${path}`), info)
@@ -187,11 +192,27 @@ describe("securityHeadersMiddleware", () => {
       return response.headers.get("content-security-policy")?.match(/img-src [^;]*/)?.[0]
     }
 
-    for (const path of ["/blog/a-post", "/de/blog/a-post"]) {
+    for (const path of ["/blog", "/de/blog", "/blog/a-post", "/de/blog/a-post"]) {
       expect(await imgSrc(path)).toBe("img-src 'self' data: https:")
     }
-    for (const path of ["/", "/page", "/blog", "/de/blog", "/pricing", "/blogs/a-post"]) {
+    for (const path of ["/", "/page", "/pricing", "/blogs/a-post"]) {
       expect(await imgSrc(path)).toBe("img-src 'self' data:")
+    }
+  })
+
+  it("lets other origins embed an image of any path, and no other answer (#1724)", async () => {
+    const app = await securedApp()
+    const corp = async (path: string) => {
+      const response = await app(new Request(`${config.webAppOrigin}${path}`), info)
+      await response.body?.cancel()
+      return response.headers.get("cross-origin-resource-policy")
+    }
+
+    for (const path of ["/image.webp", "/image.svg", "/image-upper"]) {
+      expect(await corp(path)).toBe("cross-origin")
+    }
+    for (const path of ["/page", "/style.css", "/no-type", "/broken"]) {
+      expect(await corp(path)).toBe("same-origin")
     }
   })
 
@@ -297,6 +318,19 @@ describe("securityHeadersMiddleware", () => {
         .replace("connect-src 'self'", "connect-src 'self' https://stats.example.com"),
     )
   })
+
+  it("lets Cloudflare's bot check load its script and frame its widget while it is on", async () => {
+    const response = await (await securedApp({ ...config, botCheckSiteKey: "1x0000AA" }))(
+      new Request(`${config.webAppOrigin}/page`),
+      info,
+    )
+
+    expect(response.headers.get("content-security-policy")).toBe(
+      policy.replace("script-src 'self'", "script-src 'self' https://challenges.cloudflare.com") +
+        "; frame-src 'self' https://challenges.cloudflare.com",
+    )
+    expect(response.headers.get("x-frame-options")).toBe("DENY")
+  })
 })
 
 describe("the subscription pages", () => {
@@ -328,7 +362,12 @@ describe("the subscription pages", () => {
     const app = appWith(fetch)
 
     const response = await app(
-      formPost("/subscribe", { email: "ada@example.com", list: "news", "hp-field": "" }),
+      formPost("/subscribe", {
+        email: "ada@example.com",
+        list: "news",
+        "hp-field": "",
+        ticket: "signed-ticket",
+      }),
       info,
     )
 
@@ -336,7 +375,7 @@ describe("the subscription pages", () => {
       {
         method: "POST",
         url: "/api/subscribers",
-        body: { email: "ada@example.com", list: "news", "hp-field": "" },
+        body: { email: "ada@example.com", list: "news", "hp-field": "", ticket: "signed-ticket" },
       },
     ])
     // A reload of the page the browser lands on is a GET: it asks the API for nothing.
@@ -372,7 +411,7 @@ describe("the subscription pages", () => {
     { status: 503, code: "internal", error: "Mail subscriptions are off", retryAfter: null },
   ]
   for (const refusal of refusals) {
-    it(`shows a subscription the API refuses with ${refusal.status} as refused: its status, its message and the address still in the form`, async () => {
+    it(`shows a subscription the API refuses with ${refusal.status} as refused: its status, its message, the address and the ticket still in the form`, async () => {
       const { fetch } = subscribersApi(() =>
         Response.json({ error: { code: refusal.code, message: refusal.error } }, {
           status: refusal.status,
@@ -381,7 +420,7 @@ describe("the subscription pages", () => {
       )
 
       const response = await appWith(fetch)(
-        formPost("/subscribe", { email: "ada@example.com", list: "news" }),
+        formPost("/subscribe", { email: "ada@example.com", list: "news", ticket: "posted-ticket" }),
         info,
       )
 
@@ -391,6 +430,7 @@ describe("the subscription pages", () => {
       const page = await response.text()
       expect(page).toContain(refusal.error)
       expect(page).toContain(`value="ada@example.com"`)
+      expect(page).toMatch(/<input[^>]*name="ticket"[^>]*value="posted-ticket"/)
       expect(page).not.toContain("Check your inbox")
     })
   }

@@ -70,6 +70,14 @@ async function submit(selector: string): Promise<void> {
   })
 }
 
+async function click(selector: string): Promise<void> {
+  const event = new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })
+  await act(async () => {
+    find(selector).dispatchEvent(event as unknown as Event)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+  })
+}
+
 const NOTES = importKindView(`notes`, { notes: true })!
 
 const WORDS = { account: `Account` }
@@ -151,11 +159,13 @@ const ASKING: ImportKindView = {
 }
 
 describe("one import that needs an answer", () => {
-  it("says the file needs an answer and names the reason when the kind draws no form", async () => {
+  it("says in plain words that the file can't be read here, never the raw reason code, when the kind draws no form", async () => {
     await mount(screen())
     expect(find(`[data-e2e="import-heading"]`).textContent).toBe(`This file needs more from you`)
-    expect(find(`[data-e2e="import-input-reason"]`).textContent)
-      .toBe(`The file can't be read until you answer. Reason: pick-account`)
+    const reason = find(`[data-e2e="import-input-reason"]`)
+    expect(reason.textContent).toBe(`This file can't be read here. Choose another file.`)
+    expect(reason.textContent).not.toContain(`pick-account`)
+    expect(reason.getAttribute(`data-reason`)).toBe(`pick-account`)
     expect(has(`[data-e2e="import-input"]`)).toBe(false)
     expect(find(`[data-e2e="import-another"]`).textContent).toBe(`Choose another file`)
   })
@@ -182,5 +192,21 @@ describe("one import that needs an answer", () => {
     await mount(screen({ kind: ASKING, answering: true }))
     expect(find(`[data-e2e="import-read-again"]`).textContent).toBe(`Reading again…`)
     expect(find<HTMLSelectElement>(`#asked-account`).disabled).toBe(true)
+  })
+
+  it("cancels the import under the kind's question only after the person confirms it", async () => {
+    let cancels = 0
+    await mount(screen({ kind: ASKING, onCancel: () => cancels++ }))
+    const cancel = find(`[data-e2e="import-cancel"]`)
+    expect(cancel.textContent).toBe(`Cancel import`)
+    expect(cancel.closest(`form`)).toBe(null)
+    await click(`[data-e2e="import-cancel"]`)
+    await click(`[data-e2e="confirm-dialog-cancel"]`)
+    expect(cancels).toBe(0)
+    expect(has(`[data-e2e="import-cancel-dialog"]`)).toBe(false)
+    await click(`[data-e2e="import-cancel"]`)
+    expect(find(`[data-e2e="import-cancel-dialog"]`).textContent).toContain(`Cancel this import?`)
+    await click(`[data-e2e="confirm-dialog-confirm"]`)
+    expect(cancels).toBe(1)
   })
 })

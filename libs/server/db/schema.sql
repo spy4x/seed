@@ -250,6 +250,9 @@ CREATE TABLE user_push_tokens (
     -- #181: the session that stored the row, so ending that session removes it. No foreign key:
     -- some steps delete the session before they remove its rows.
     session_id INT4,
+    -- #1097: "Firefox on Linux", copied from the session that stored the row; '' when unknown.
+    device_name text NOT NULL DEFAULT '',
+    CONSTRAINT user_push_tokens_device_name_check CHECK (length(device_name) <= 100),
     -- The limits of `PUSH_SUBSCRIPTION_LIMITS` (`@spy4x/platform/model`). `endpoint` has no index,
     -- and must never get a btree one: 2048 characters can be 8192 bytes, past what an index row
     -- holds.
@@ -306,6 +309,8 @@ CREATE TABLE outbox_events (
     last_error_code VARCHAR(64),
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     cancelled_at TIMESTAMPTZ,
+    request_id TEXT,
+    client_ip TEXT,
     CONSTRAINT outbox_events_kind_check CHECK (length(btrim(event_kind)) BETWEEN 1 AND 64),
     CONSTRAINT outbox_events_aggregate_type_check CHECK (
         length(btrim(aggregate_type)) BETWEEN 1 AND 64
@@ -632,6 +637,14 @@ CREATE TABLE subscriber_sends (
   PRIMARY KEY (list_id, issue)
 );
 
+CREATE TABLE subscriber_send_locks (
+  list_id text NOT NULL,
+  issue text NOT NULL,
+  owner text NOT NULL,
+  expires_at timestamptz NOT NULL,
+  PRIMARY KEY (list_id, issue)
+);
+
 -- One row per mail the worker has not sent yet: a confirm link after POST /api/subscribers, or a
 -- welcome mail after a confirm. A job in outbox_events carries no payload, so the job points at
 -- this row by id. The API writes the row and the job the same way for a known and a new address,
@@ -775,7 +788,7 @@ CREATE TABLE auth_audits (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
     CONSTRAINT auth_audits_event_type_check
-        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43]))
+        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]))
 );
 
 CREATE INDEX idx_auth_audits_user_created_at ON auth_audits (user_id, created_at DESC);
@@ -860,7 +873,13 @@ CREATE TABLE admin_billing_actions (
     -- the same request; `NULL` for the other actions.
     until TIMESTAMPTZ,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    audited_at TIMESTAMPTZ
+    audited_at TIMESTAMPTZ,
+    -- The request that holds the claim: only it gives the key back, and a duplicate while it runs
+    -- is refused. A claim older than the lease, or one its request ended without an audit
+    -- (`claimed_at = '-infinity'`), is taken over with a new token.
+    -- See migration 2027_01_03_0001_admin_billing_claim_token.sql.
+    claim_token UUID,
+    claimed_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
 );
 
 -- #142: a sign-up waits here for the code mailed to its address; the account is created only
@@ -1042,7 +1061,7 @@ CREATE TABLE blog_posts (
         CHECK (related_feature IS NULL OR related_feature ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     CONSTRAINT blog_posts_cover_file_check
         CHECK (cover_file IS NULL OR
-            (cover_file ~ '^[a-z0-9]+(-[a-z0-9]+)*\.webp$' AND cover_alt IS NOT NULL)),
+            (cover_file ~ '^[a-z0-9]+(-[a-z0-9]+)*\.(svg|webp)$' AND cover_alt IS NOT NULL)),
     CONSTRAINT blog_posts_devto_url_check
         CHECK (devto_url IS NULL OR (devto_url LIKE 'https://%' AND crossposted_at IS NOT NULL))
 );
@@ -1145,6 +1164,19 @@ CREATE TABLE telegram_messages (
 CREATE INDEX idx_telegram_messages_user_id ON telegram_messages (user_id);
 CREATE INDEX idx_telegram_messages_notification_id ON telegram_messages (notification_id);
 
+-- #1807: a notification on its way to the person's devices as a web push. See migration
+-- 2027_01_10_0001_push_messages.sql. The worker's job names this row, reads the notification when
+-- it runs, and deletes the row once it is done.
+CREATE TABLE push_messages (
+    id UUID PRIMARY KEY,
+    user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    notification_id BIGINT NOT NULL REFERENCES notifications(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+CREATE INDEX idx_push_messages_user_id ON push_messages (user_id);
+CREATE INDEX idx_push_messages_notification_id ON push_messages (notification_id);
+
 -- Note attachments (docs/files.md). A file is kept in the file store under `object_key`;
 -- this table says which note it belongs to. A note's group is the file's group, so a file moves
 -- with its note and needs no group column of its own. Deleting the note (its purge, its group's,
@@ -1186,6 +1218,7 @@ CREATE TABLE file_uploads (
     settled_at TIMESTAMPTZ(3),
     record_kind VARCHAR(40),
     record_id UUID,
+    cancelled_at TIMESTAMPTZ(3),
     CONSTRAINT file_uploads_staging_key_unique UNIQUE (staging_key),
     CONSTRAINT file_uploads_size_check CHECK (size_bytes >= 1),
     CONSTRAINT file_uploads_record_check CHECK ((record_kind IS NULL) = (record_id IS NULL))
@@ -1428,6 +1461,9 @@ CREATE TABLE catalog_link_sources (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     version INT4 DEFAULT 1 NOT NULL,
+    -- #484: how a written post for this source sounds; '' for no note.
+    tone TEXT DEFAULT '' NOT NULL,
+    CONSTRAINT catalog_link_sources_tone_check CHECK (char_length(tone) <= 1000),
     CONSTRAINT catalog_link_sources_slug_unique UNIQUE (slug),
     CONSTRAINT catalog_link_sources_slug_check CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     CONSTRAINT catalog_link_sources_position_check CHECK (position >= 0),
@@ -1618,12 +1654,17 @@ CREATE TABLE post_videos (
     cut_version INT4 DEFAULT 1 NOT NULL,
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    publish_at TIMESTAMPTZ,
+    -- #1195: what `video:cut` knows about the long video's cut; see migration
+    -- 2027_01_07_0001_post_video_review.sql.
+    review JSONB,
     CONSTRAINT post_videos_post_kind_key UNIQUE (post_id, kind),
     CONSTRAINT post_videos_kind_check CHECK (kind IN (1, 2)),
     CONSTRAINT post_videos_status_check CHECK (status IN (1, 2, 3)),
     CONSTRAINT post_videos_content_type_check CHECK (content_type IN ('video/mp4', 'video/webm')),
     CONSTRAINT post_videos_size_check CHECK (size > 0),
     CONSTRAINT post_videos_cut_version_check CHECK (cut_version >= 1),
+    CONSTRAINT post_videos_review_check CHECK (review IS NULL OR kind = 1),
     -- A draft has no approval; an approved or published cut has one.
     CONSTRAINT post_videos_approval_check CHECK ((status = 1) = (approved_at IS NULL))
 );
@@ -1700,6 +1741,49 @@ CREATE TABLE blog_upload_tokens (
 -- The cascade from a deleted operator, and a password change revoking that operator's tokens.
 CREATE INDEX idx_blog_upload_tokens_created_by ON blog_upload_tokens (created_by, created_at DESC);
 
+-- #1299: operator tokens, an agent's way into the operator area. See migration
+-- 2026_12_29_0001_operator_tokens.sql.
+CREATE TABLE operator_tokens (
+    id UUID PRIMARY KEY,
+    name VARCHAR(60) NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    created_by INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role INT2 NOT NULL,
+    access INT2 NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    last_used_at TIMESTAMPTZ,
+    revoked_at TIMESTAMPTZ,
+    CONSTRAINT operator_tokens_token_hash_key UNIQUE (token_hash),
+    CONSTRAINT operator_tokens_name_check CHECK (length(btrim(name)) BETWEEN 1 AND 60),
+    CONSTRAINT operator_tokens_token_hash_check CHECK (token_hash ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT operator_tokens_role_check CHECK (role IN (2, 3, 4)),
+    CONSTRAINT operator_tokens_access_check CHECK (access IN (1, 2))
+);
+
+-- The cascade from a deleted operator, and a password change revoking that operator's tokens.
+CREATE INDEX idx_operator_tokens_created_by ON operator_tokens (created_by, created_at DESC);
+
+-- #1194: where an approved video goes, one row per channel and cut. See migration
+-- 2027_01_02_0001_post_video_sends.sql.
+CREATE TABLE post_video_sends (
+    id UUID PRIMARY KEY,
+    video_id UUID NOT NULL REFERENCES post_videos(id) ON DELETE CASCADE,
+    channel_id UUID NOT NULL REFERENCES blog_channels(id) ON DELETE CASCADE,
+    cut_version INT4 NOT NULL,
+    status INT2 DEFAULT 1 NOT NULL,
+    url VARCHAR(2000),
+    error VARCHAR(500),
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    CONSTRAINT post_video_sends_video_channel_cut_key UNIQUE (video_id, channel_id, cut_version),
+    CONSTRAINT post_video_sends_cut_version_check CHECK (cut_version >= 1),
+    CONSTRAINT post_video_sends_status_check CHECK (status IN (1, 2, 3, 4))
+);
+
+-- The cascade from a deleted channel.
+CREATE INDEX idx_post_video_sends_channel ON post_video_sends (channel_id);
+
 -- #210: the opt-in weekly digest e-mail. See migration 2026_12_19_0001_weekly_digests.sql.
 CREATE TABLE weekly_digests (
     user_id INT4 PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -1757,3 +1841,30 @@ CREATE TABLE billing_gifts (
 
 -- At most one gift per group that is not ended.
 CREATE UNIQUE INDEX idx_billing_gifts_open ON billing_gifts (group_id) WHERE ended_at IS NULL;
+
+-- #625: comments under blog posts; a comment waits for an operator before the public sees it. See
+-- migration 2027_01_09_0001_blog_comments.sql.
+CREATE TABLE blog_comments (
+    id UUID PRIMARY KEY,
+    post_id UUID NOT NULL REFERENCES blog_posts(id) ON DELETE CASCADE,
+    user_id INT4 NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    status VARCHAR(16) DEFAULT 'pending' NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    moderated_at TIMESTAMPTZ,
+    moderated_by INT4,
+    CONSTRAINT blog_comments_body_check CHECK (length(btrim(body)) >= 1 AND length(body) <= 2000),
+    CONSTRAINT blog_comments_status_check CHECK (status IN ('pending', 'approved', 'removed'))
+);
+
+CREATE INDEX idx_blog_comments_post_status_created ON blog_comments (post_id, status, created_at);
+CREATE INDEX idx_blog_comments_status_created ON blog_comments (status, created_at);
+
+-- #484: the catalog's AI token cap, in the shape `@spy4x/server/quota/postgres` reads. See
+-- migration 2027_01_11_0001_catalog_ai.sql.
+CREATE TABLE catalog_ai_quota (
+    principal TEXT NOT NULL,
+    period TEXT NOT NULL,
+    used BIGINT DEFAULT 0 NOT NULL,
+    PRIMARY KEY (principal, period)
+);

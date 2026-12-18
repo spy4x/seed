@@ -385,7 +385,7 @@ export default {
   "Import.readFailed": "No se pudo leer este archivo",
   "Import.chooseAnother": "Elegir otro archivo",
   "Import.needsInput": "Este archivo necesita algo más de ti",
-  "Import.needsInputCode": "No se puede leer el archivo hasta que respondas. Motivo: {reason}",
+  "Import.needsInputNoForm": "Este archivo no se puede leer aquí. Elige otro archivo.",
   "Import.readAgain": "Leer de nuevo",
   "Import.readingAgain": "Leyendo de nuevo…",
   "Import.match": "Relaciona las columnas",
@@ -396,6 +396,7 @@ export default {
   },
   "Import.further": "Más abajo en el archivo",
   "Import.line": "Línea",
+  "Import.emptyCell": "Vacío",
   "Import.problem": "Problema",
   "Import.more": {
     "one": "y {count} más",
@@ -443,6 +444,11 @@ export default {
   "Import.undo": "Deshacer la importación",
   "Import.undoing": "Deshaciendo…",
   "Import.cancel": "Cancelar",
+  "Import.cancelImport": "Cancelar la importación",
+  "Import.cancelling": "Cancelando…",
+  "Import.cancelTitle": "¿Cancelar esta importación?",
+  "Import.cancelText": "Se borran el archivo y su vista previa. No se guardó nada de él.",
+  "Import.cancelKeep": "Conservarla",
   "Import.undone": "Importación deshecha",
   "Import.gone": "Esta importación ya no existe",
   "Import.goneText": "Un archivo que nunca se importó se borra al cabo de un día.",
@@ -603,10 +609,13 @@ export default {
     "Se movieron {notes} de «<value>{from}</value>» a «<value>{to}</value>». Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
   "GroupMoveAll.doneWithTags":
     "Se movieron {notes} y {tags} de «<value>{from}</value>» a «<value>{to}</value>». Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
+  "GroupMoveAll.doneUnnamed":
+    "Se movieron {notes} de «<value>{from}</value>» al otro grupo. Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "Se movieron {notes} y {tags} de «<value>{from}</value>» al otro grupo. Las notas eliminadas se quedan en este grupo y se irán con él si lo eliminas.",
   "GroupMoveAll.keep": "Conservar el grupo",
   "GroupMoveAll.delete": "Eliminar «{name}»…",
   "GroupMoveAll.failed": "No se pudieron mover los datos",
-  "GroupMoveAll.otherGroup": "el otro grupo",
   "GroupPicker.label": "Grupo: {name}",
   "GroupPicker.choose": "Elige un grupo",
   "GroupPicker.tip": "{name} · {role}",
@@ -845,10 +854,13 @@ export default {
     "Ahora tienes el rol de propietario en «<group>{group}</group>».",
   "NotificationsScreen.roleMember": "Ahora eres miembro en «<group>{group}</group>».",
   "NotificationsScreen.invited": "Te invitaron a unirte a «<group>{group}</group>».",
+  "NotificationsScreen.invitedUnnamed": "Te invitaron a unirte a un grupo.",
   "NotificationsScreen.roleChanged": "Cambió tu rol en «<group>{group}</group>».",
+  "NotificationsScreen.roleChangedUnnamed": "Cambió tu rol en un grupo.",
   "NotificationsScreen.removed": "Te quitaron de «<group>{group}</group>».",
+  "NotificationsScreen.removedUnnamed": "Te quitaron de un grupo.",
   "NotificationsScreen.owned": "«<group>{group}</group>» ahora es tuyo.",
-  "NotificationsScreen.someGroup": "un grupo",
+  "NotificationsScreen.ownedUnnamed": "Ahora tienes la propiedad de un grupo.",
   "NotificationsScreen.reminderFirstNote":
     "No pierdas la nota que acabas de escribir. Por ahora solo está en este navegador. Añade un método de inicio de sesión para abrirla en cualquier dispositivo.",
   "NotificationsScreen.reminderThirdVisit":
@@ -1557,13 +1569,37 @@ export default {
     "Puedes solicitar un archivo al día. Vuelve a intentarlo hoy después de las {time}.",
   "ProfileExport.tooSoonTomorrow":
     "Puedes solicitar un archivo al día. Vuelve a intentarlo mañana después de las {time}.",
+  "DigestUnsubscribe.title": "Dejar de recibir el resumen semanal",
+  "DigestUnsubscribe.question": "¿Dejar de recibir el resumen semanal por correo?",
+  "DigestUnsubscribe.submit": "Dejar de recibir el resumen",
+  "DigestUnsubscribe.unsubscribing": "Un momento…",
+  "DigestUnsubscribe.unavailable":
+    "No pudimos desactivar el resumen ahora mismo. Inténtalo de nuevo más tarde.",
+  "DigestUnsubscribe.doneTitle": "El resumen está desactivado",
+  "DigestUnsubscribe.doneText": "Ya no recibirás el resumen semanal por correo.",
+  "DigestUnsubscribe.settings": "Ajustes de notificaciones",
+  "DigestUnsubscribe.invalidTitle": "Este enlace no funciona",
+  "DigestUnsubscribe.invalidText":
+    "El enlace está incompleto o ya no funciona. Abre el enlace del último resumen que recibiste por correo.",
   "ProfileNotifications.emptyTitle": "Todavía no hay dispositivos",
   "ProfileNotifications.emptyText": "Añade este navegador para recibir notificaciones en él.",
-  "ProfileNotifications.device": "Dispositivo {id}",
+  "ProfileNotifications.unknownDevice": "Dispositivo desconocido",
+  "ProfileNotifications.thisDevice": "Este dispositivo",
   "ProfileNotifications.added": "Añadido el {date}",
-  "ProfileNotifications.remove": "Quitar<hidden> el dispositivo {id}</hidden>",
+  "ProfileNotifications.remove": "Quitar<hidden> {device}, añadido el {date}</hidden>",
   "ProfileNotifications.working": "Un momento…",
   "ProfileNotifications.add": "Añadir este dispositivo",
+  "ProfileWeeklyDigest.title": "Resumen semanal",
+  "ProfileWeeklyDigest.on": "Resumen semanal por correo",
+  "ProfileWeeklyDigest.onHint": "Lo que otros cambiaron en tus grupos, una vez por semana.",
+  "ProfileWeeklyDigest.weekday": "Día",
+  "ProfileWeeklyDigest.hour": "Hora",
+  "ProfileWeeklyDigest.save": "Guardar",
+  "ProfileWeeklyDigest.next": "Próximo resumen: {date}",
+  "ProfileWeeklyDigest.loadFailed":
+    "Ahora no se puede leer tu ajuste del resumen. Inténtalo de nuevo más tarde.",
+  "ProfileWeeklyDigest.saveFailed":
+    "Ahora no se puede guardar tu ajuste del resumen. Inténtalo de nuevo más tarde.",
   "ProfilePicture.network": "No se pudo subir tu foto. Revisa tu conexión y vuelve a intentarlo.",
   "ProfilePicture.offline": "Estás sin conexión. Sube tu foto cuando vuelvas a tener conexión.",
   "ProfilePicture.removeFailed":
@@ -2184,9 +2220,9 @@ export default {
   "AccountDelete.blocked":
     "Tienes grupos que otras personas todavía usan o pagan. Resuelve cada uno primero y luego vuelve.",
   "AuthScreen.demoNote":
-    "Esta es una demo pública que se reinicia cada noche. Las cuentas nuevas traen datos de ejemplo para explorar.",
+    "Esta es una demo pública que se reinicia cada noche. Las cuentas nuevas traen datos de ejemplo para explorar. El panel de administración de la demo también es público, así que otros visitantes pueden ver tu correo electrónico y tu dirección IP hasta el reinicio de la noche.",
   "AuthScreen.demoGuestNote":
-    "Esta es una demo pública que se reinicia cada noche. Todas las cuentas nuevas, de invitado o no, traen datos de ejemplo para explorar.",
+    "Esta es una demo pública que se reinicia cada noche. Todas las cuentas nuevas, de invitado o no, traen datos de ejemplo para explorar. El panel de administración de la demo también es público, así que otros visitantes pueden ver tu correo electrónico y tu dirección IP hasta el reinicio de la noche.",
   "AuthScreen.tryFirst": "Prueba la app primero o regístrate con tu correo electrónico.",
   "AuthScreen.invitedTitle": "Te invitaron a un grupo",
   "AuthScreen.invitedSignIn": "Inicia sesión para ver la invitación y unirte.",

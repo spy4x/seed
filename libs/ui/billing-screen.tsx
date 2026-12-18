@@ -34,6 +34,7 @@ import {
   yearlySavingOf,
 } from "@domain/billing"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 
 /** The paid plan the tab offers. The catalog has one, Pro, billed per member. */
 const DEFAULT_PLAN = PAID_PLANS[0]
@@ -52,6 +53,11 @@ export function planName(
   return planId === FREE_PLAN_ID
     ? t.t(`GroupBillingPanel.planFree`)
     : findPlan(planId, plans)?.name ?? planId
+}
+
+/** A price as the tab writes it: a whole amount without its zero cents ("€4"), any other with them. */
+function price(amount: number, currency: string, locale: string): string {
+  return formatMoney(amount, currency, locale, { trailingZeroDisplay: `stripIfInteger` })
 }
 
 /** A billing date as the person's format writes it: in UTC, the same on the server and here. */
@@ -135,7 +141,7 @@ export interface GroupBillingPanelProps {
    * Why the billing could not be read, or the checkout or the portal could not be opened: one of
    * {@link BILLING_MESSAGES}, or the API's own message.
    */
-  error?: string | null
+  error?: Message | null
   /** New on every refusal, so focus moves to the message even when its text repeats. */
   errorId?: number
   /** The checkout or the portal is being opened: every button that opens one is busy. */
@@ -171,8 +177,6 @@ export const BILLING_MESSAGES = {
   portalUnreachable: `GroupBillingPanel.portalUnreachable`,
 } as const
 
-const MESSAGE_KEYS: readonly string[] = Object.values(BILLING_MESSAGES)
-
 /**
  * A group's Billing tab: what the group pays, when, and for the owner the one way to
  * change it. A free group's owner starts the trial or upgrades (the provider's checkout); a paying
@@ -183,9 +187,7 @@ const MESSAGE_KEYS: readonly string[] = Object.values(BILLING_MESSAGES)
 export function GroupBillingPanel(props: GroupBillingPanelProps): JSX.Element {
   const { billing, groupName, errorId } = props
   const t = useAppText()
-  const error = props.error && MESSAGE_KEYS.includes(props.error)
-    ? t.t(props.error)
-    : props.error ?? null
+  const error = messageText(t, props.error)
   const message = useRef<HTMLDivElement>(null)
   // A refused checkout or portal has no field to fix, so focus lands on the message.
   useEffect(() => {
@@ -246,7 +248,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
   const format = useFormat()
   const pro = paid.name
   const name = billing.planId === paid.id ? pro : planName(t, billing.planId, props.plans)
-  const money = (amount: number) => formatMoney(amount, paid.currency, format.locale)
+  const money = (amount: number) => price(amount, paid.currency, format.locale)
   const seats = billing.seatPrice
   /** The subscription bills yearly: its sentences say "a year". */
   const billedYearly = billing.period === BillingPeriod.Yearly
@@ -255,7 +257,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     ? priceOf(paid, billedYearly ? BillingPeriod.Yearly : BillingPeriod.Monthly)
     : null
   const total = seats
-    ? formatMoney(seats.amount * seats.seats, seats.currency, format.locale)
+    ? price(seats.amount * seats.seats, seats.currency, format.locale)
     : flatAmount !== null && money(flatAmount)
   const periodEnd = billing.currentPeriodEnd && day(format, billing.currentPeriodEnd)
   /** The group's name inside a sentence: the person's data, isolated and never translated. */
@@ -518,7 +520,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           </p>
         )}
         {action && <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">{action}</div>}
-        {fine && <p class="text-sm text-muted sm:text-end" data-e2e="billing-fine-print">{fine}</p>}
+        {fine && <p class="text-sm text-muted" data-e2e="billing-fine-print">{fine}</p>}
       </div>
     </Card>
   )
@@ -555,7 +557,7 @@ function PortalRows(props: GroupBillingPanelProps & { billing: GroupBilling }): 
     ? (billing.period === BillingPeriod.Yearly ? BillingPeriod.Monthly : BillingPeriod.Yearly)
     : null
   const seatCount = paid.perSeat ? billing.seatPrice?.seats ?? 1 : 1
-  const money = (amount: number) => formatMoney(amount * seatCount, paid.currency, format.locale)
+  const money = (amount: number) => price(amount * seatCount, paid.currency, format.locale)
   const portal = (label: string, dataE2E: string) => (
     <Button
       variant="outline"
@@ -635,7 +637,7 @@ export interface SeatPriceConfirmProps {
   checked: boolean
   onChange?: (checked: boolean) => void
   /** Why the create was refused for want of the confirmation, or `null`. */
-  error?: string | null
+  error?: Message | null
 }
 
 /**
@@ -645,16 +647,17 @@ export interface SeatPriceConfirmProps {
  * moves to the box when the create was refused for it.
  */
 export function SeatPriceConfirm(
-  { seatPrice, checked, onChange, error = null }: SeatPriceConfirmProps,
+  { seatPrice, checked, onChange, error: rawError = null }: SeatPriceConfirmProps,
 ): JSX.Element {
   const box = useRef<HTMLInputElement>(null)
+  const t = useAppText()
+  const error = messageText(t, rawError)
   useEffect(() => {
     if (error) box.current?.focus()
   }, [error])
   const { seats, amount, currency, period } = seatPrice
-  const t = useAppText()
   const format = useFormat()
-  const money = (value: number) => formatMoney(value, currency, format.locale)
+  const money = (value: number) => price(value, currency, format.locale)
   return (
     <div data-e2e="seat-price">
       <Field
@@ -685,7 +688,7 @@ export function SeatPriceConfirm(
 }
 
 /**
- * In place of `SeatPriceConfirm` where the screens may not sell (the iOS app): a neutral notice,
+ * In place of `SeatPriceConfirm` where the screens may not sell (the native apps): a neutral notice,
  * with no price and no link, that a group billed per member takes no invitation here. Focus moves to
  * it when the server refused a create for the price, so the refusal lands on no field.
  */

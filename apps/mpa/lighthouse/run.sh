@@ -4,7 +4,10 @@
 # accessibility, best practices and SEO, the median of three runs ("Design gate" in the global
 # agent rules). `LIGHTHOUSE_PAGES=quick`, which pull requests set (.woodpecker/ci-browser.yml), measures
 # only the pages in quick.ts, one run each, against the same scores; `all`, the default, measures
-# every page. Starts the blog API stand-in (blog-api.ts) on 48412, the built MPA (`deno task
+# every page. Lab performance falls on a busy CPU, so the full run first waits up to 8 minutes
+# for the host's 1-minute load to fall below its thread count (quiet.ts), then measures
+# either way; every run prints the load again when Lighthouse ends, so a red run's log says
+# whether the host was busy. Starts the blog API stand-in (blog-api.ts) on 48412, the built MPA (`deno task
 # mpa:build` first) on port 48410, nginx with gzip in
 # front of it on 48411 (nginx.conf), and Lighthouse CI. Reports land in .lighthouseci/.
 # CI runs this script (.woodpecker/ci-browser.yml); run it the same way on a machine, from the repository
@@ -25,6 +28,10 @@ if [ -z "${CHROME_PATH:-}" ]; then
   [ -n "$CHROME_PATH" ] || { echo "no Chromium found: set CHROME_PATH"; exit 1; }
 fi
 export CHROME_PATH
+
+# Before the servers start, so the wait does not eat into their 2400-second lifetime. A pull
+# request's quick run does not wait: it is short, and its author waits on it.
+[ "$PAGES" = all ] && deno run --allow-sys=loadavg "$HERE/quiet.ts"
 
 SCRATCH=$(mktemp -d)
 PIDS=()
@@ -94,5 +101,9 @@ fi
 ROOT=$PWD
 case "$CONFIG" in /*) ;; *) CONFIG="$ROOT/$CONFIG" ;; esac
 mkdir "$SCRATCH/lhci"
+STATUS=0
 (cd "$SCRATCH/lhci" && deno run -A --no-config --no-lock --node-modules-dir=auto \
-  npm:@lhci/cli@0.15.1 autorun --config="$CONFIG" --upload.outputDir="$ROOT/.lighthouseci/reports")
+  npm:@lhci/cli@0.15.1 autorun --config="$CONFIG" --upload.outputDir="$ROOT/.lighthouseci/reports") ||
+  STATUS=$?
+echo "host load $(cut -d ' ' -f 1 /proc/loadavg) on $(nproc) threads after Lighthouse"
+exit "$STATUS"

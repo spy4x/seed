@@ -14,6 +14,7 @@ import type { TrackingTarget } from "./public-catalog.ts"
 
 const SITE = `https://shop.example`
 const TOKEN = `umami-secret-token-0123456789`
+const UMAMI = `https://stats.example`
 const env = (values: Record<string, string>) => ({ get: (name: string) => values[name] })
 
 describe(`tracking links: setup`, () => {
@@ -48,7 +49,23 @@ describe(`tracking links: setup`, () => {
     ).toEqual({
       siteUrl: SITE,
       itemPath: `/items/{slug}`,
-      umami: { url: `https://stats.example`, token: TOKEN },
+      umami: { url: `https://stats.example`, publicUrl: `https://stats.example`, token: TOKEN },
+    })
+  })
+
+  it(`sends visitors to UMAMI_PUBLIC_URL when it is set`, () => {
+    const setup = readTrackingSetup(
+      env({
+        UMAMI_API_URL: `http://umami:3000`,
+        UMAMI_API_TOKEN: TOKEN,
+        UMAMI_PUBLIC_URL: ` https://stats.example `,
+      }),
+      SITE,
+    )
+    expect(setup?.umami).toEqual({
+      url: `http://umami:3000`,
+      publicUrl: `https://stats.example`,
+      token: TOKEN,
     })
   })
 
@@ -69,6 +86,14 @@ describe(`tracking links: setup`, () => {
     const badUrl = fails({ UMAMI_API_URL: `stats.example`, UMAMI_API_TOKEN: TOKEN })
     expect(badUrl).toContain(`UMAMI_API_URL`)
     expect(badUrl).not.toContain(TOKEN)
+    const pair = { UMAMI_API_URL: `https://stats.example`, UMAMI_API_TOKEN: TOKEN }
+    const badPublic = fails({ ...pair, UMAMI_PUBLIC_URL: `stats.example` })
+    expect(badPublic).toContain(`UMAMI_PUBLIC_URL`)
+    expect(badPublic).not.toContain(TOKEN)
+    expect(fails({ ...pair, UMAMI_PUBLIC_URL: `ftp://stats.example` })).toContain(
+      `UMAMI_PUBLIC_URL`,
+    )
+    expect(fails({ UMAMI_PUBLIC_URL: `https://stats.example` })).toContain(`UMAMI_API_URL`)
   })
 })
 
@@ -121,6 +146,28 @@ describe(`tracking links: where /s/<code> leads`, () => {
 })
 
 describe(`tracking links: Umami`, () => {
+  it(`sends visitors to the public address while create and heartbeat call the API address`, async () => {
+    const called: string[] = []
+    const fetch = ((input: string | URL | Request) => {
+      called.push(String(input instanceof Request ? input.url : input))
+      return Promise.resolve(Response.json({ ok: true, id: `x` }))
+    }) as typeof globalThis.fetch
+    const links = createUmamiLinks(
+      { url: `http://umami:3000`, publicUrl: `https://stats.example`, token: TOKEN },
+      { fetch, log: () => {} },
+    )
+    expect(links.address(`AbCdEfGh_-1`)).toMatch(/^https:\/\/stats\.example\/.*AbCdEfGh_-1$/)
+    await links.create({
+      id: `019a2f6c-0c00-7000-8000-00000000c009`,
+      name: `Linen · Zalo`,
+      url: `${SITE}/s/AbCdEfGh_-1?counted=1`,
+      slug: `AbCdEfGh_-1`,
+    })
+    await links.isUp()
+    expect(called.length).toBeGreaterThanOrEqual(2)
+    expect(called.every((url) => url.startsWith(`http://umami:3000/`))).toBe(true)
+  })
+
   it(`asks the heartbeat at most once a minute, the redirects in between share its answer`, async () => {
     let clock = 0
     let beats = 0
@@ -128,7 +175,7 @@ describe(`tracking links: Umami`, () => {
       if (String(input).endsWith(`/api/heartbeat`)) beats++
       return Promise.resolve(Response.json({ ok: true }))
     }) as typeof globalThis.fetch
-    const links = createUmamiLinks({ url: `https://stats.example`, token: TOKEN }, {
+    const links = createUmamiLinks({ url: UMAMI, publicUrl: UMAMI, token: TOKEN }, {
       fetch,
       now: () => clock,
     })
@@ -147,7 +194,7 @@ describe(`tracking links: Umami`, () => {
       Promise.resolve(
         Response.json({ error: { message: `bad ${TOKEN}` } }, { status: 401 }),
       )) as typeof globalThis.fetch
-    const links = createUmamiLinks({ url: `https://stats.example`, token: TOKEN }, {
+    const links = createUmamiLinks({ url: UMAMI, publicUrl: UMAMI, token: TOKEN }, {
       fetch,
       log: (line) => lines.push(line),
     })

@@ -11,7 +11,7 @@ tldr:
   - "Nunca acabes en «No results». Ofrece crear lo que se ha escrito, busca en la copia del dispositivo si el servidor no responde y atenúa lo que necesita conexión."
   - "Que sea una sola lista pura: entra el estado de la app y salen comandos. Las teclas vienen de la única lista de atajos de la app, así que la paleta y el diálogo de atajos nunca discrepan."
 topic: A fondo
-intro: "La paleta Ctrl+K de Seed maneja toda la app, encuentra cosas a pesar de las erratas y de la distribución de teclado equivocada, y sigue funcionando sin red. Esto es lo que hace y el único archivo del que sale."
+intro: "La paleta Ctrl+K de Seed maneja toda la app, encuentra cosas a pesar de las erratas y de la distribución de teclado equivocada, y sigue funcionando sin red. Todo eso sale de un solo archivo."
 relatedFeature: shortcuts
 coverAlt: "Una tecla violeta sin rotular brilla sobre un escritorio junto a un cable desenchufado, y de ella se elevan cuatro tarjetas de papel con una luna, un sol, una página y una casa."
 author: Anton Shubin
@@ -25,10 +25,7 @@ que cumpla tres cosas. Maneja la app: cada página, cada «New…» y cada ajust
 cómo escribe la gente de verdad: una errata, media palabra, la distribución de teclado equivocada. Y
 nunca te deja en un callejón sin salida: si nada coincide, ofrece crear lo que has escrito, y sin
 red busca en la copia que hay en tu dispositivo. En Seed todo eso sale de una sola lista de comandos
-en un solo archivo.
-
-Este artículo es para quien está añadiendo Ctrl+K a su propia app web. Primero enseño lo que hace la
-paleta y después el archivo del que sale, con el código real. Los ejemplos usan la app en inglés.
+en un solo archivo. Los ejemplos usan la app en inglés.
 
 ![La paleta de comandos de Seed con «ntvf» escrito en el campo de búsqueda. La primera fila, resaltada bajo el encabezado Commands, es Theme, con su sección, Settings, en una segunda línea y su valor actual «System» al lado.](/shots/palette-dark-800.webp)
 
@@ -129,8 +126,8 @@ export function quickCreateRows(context: PaletteContext, query: string): Palette
 }
 ```
 
-Un viewer que no puede escribir no recibe la fila «New note». La paleta solo ofrece lo que
-ofrecerían los botones de la página.
+Un lector (viewer) que no puede escribir no recibe la fila «New note». La paleta solo ofrece lo
+que ofrecerían los botones de la página.
 
 ## ¿Cómo sigue funcionando sin conexión?
 
@@ -241,9 +238,9 @@ La app la ejecuta con la misma función que llaman sus botones. A la paleta nunc
 segunda implementación de «crear una nota» que se aleje de la de verdad.
 
 Como es pura, sale barata de testear: sin navegador, solo estado que entra y filas que salen. Los
-tests se leen como la lista de funciones, por ejemplo «put Go to Notes first for notse and
-заметки» y «keep each command the server must run listed offline, dimmed with why, and dim none
-online». Están en
+tests se leen como una especificación del producto, por ejemplo «put Go to Notes first for notse
+and заметки» y «keep each command the server must run listed offline, dimmed with why, and dim
+none online». Están en
 [`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.test.ts).
 
 El panel de administración tiene la misma paleta. Sus comandos son una segunda lista de 268 líneas,

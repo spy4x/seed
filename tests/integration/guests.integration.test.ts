@@ -18,6 +18,7 @@ import {
   GuestReminderKind,
   type GuestSwitchResponse,
 } from "@domain/identity"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { createGuestRoute } from "../../apps/api/routes/auth-guest.ts"
@@ -45,7 +46,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * user id, the switch when the address belongs to another account, the limits, the reminders, the
  * deletion and the nightly clean-up with a clock the test sets.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -176,6 +177,7 @@ async function withFixture(
       createAuthRoute({
         signIn,
         emit: () => {},
+        botCheck: BOT_CHECK_OFF,
         mutationGuards,
         rateLimits,
         totpFailures: openLockout,

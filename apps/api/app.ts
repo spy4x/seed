@@ -1,4 +1,4 @@
-import { Hono } from "hono"
+import { Hono, type MiddlewareHandler } from "hono"
 import {
   applyBaseMiddleware,
   type BaseMiddlewareOptions,
@@ -8,12 +8,46 @@ import { requireBoundUser } from "./middlewares/bound-user.ts"
 import { createAdminHostGate } from "./middlewares/admin-host.ts"
 import { type IsProxyPeer, requireProxyForForwardedHeaders } from "@spy4x/server/http/trusted-proxy"
 import { serveRemoteAddr } from "@spy4x/platform/rate-limit/hono"
+import { getContext } from "hono/context-storage"
 import type { APIContext } from "./_types.ts"
+import { requestClientIp } from "./services/client-ip.ts"
 import {
   errorResponse,
   libraryRefusals,
   unhandledErrorResponse,
 } from "./services/error-response.ts"
+
+/**
+ * Adds the client's address (`ip=…`, read as the per-IP rate limits read it) to each line the
+ * request log writes, so abuse can be traced to a network. The log keeps its retention. A forged
+ * `X-Real-IP` from a peer that is not the proxy still shows on its line: the request is refused
+ * (403) after the log has started it.
+ */
+function withClientIp(write: (...data: unknown[]) => void): (...data: unknown[]) => void {
+  return (...data) => {
+    let ip: string | undefined
+    try {
+      ip = requestClientIp(getContext())
+    } catch {
+      // Outside a request: nothing to add.
+    }
+    write(...data, ...(ip === undefined ? [] : [`ip=${ip}`]))
+  }
+}
+
+/**
+ * Drops a client's `X-Request-Id` before the base middleware reads it, so every request id is one
+ * the server made (a version 7 UUID): a caller cannot give many requests, or the mails they cause,
+ * one id of its choosing. The request is copied, since an incoming request's headers are read-only.
+ */
+const dropClientRequestId: MiddlewareHandler = async (c, next) => {
+  if (c.req.raw.headers.has(`x-request-id`)) {
+    const headers = new Headers(c.req.raw.headers)
+    headers.delete(`x-request-id`)
+    c.req.raw = new Request(c.req.raw, { headers })
+  }
+  await next()
+}
 
 /**
  * The API's app before any route is mounted: the base path, the security headers, the request log
@@ -27,7 +61,8 @@ import {
  *
  * The admin host gate stands there too: the admin app's host reaches the operator area and its
  * own sign-in only, and no other host reaches the operator area (`createAdminHostGate`). Without
- * the SPA (`spa: false`) no host but the admin host reaches the account routes either.
+ * the SPA (`spa: false`) no host but the admin host reaches the account routes but sign-out either,
+ * and there a session from before the switch reaches every other route as no session.
  *
  * The security headers go first, so no middleware can answer in front of them: they are on a
  * route's answer, on the refusal of the page-user check, on the 404 of an unknown address and on
@@ -52,7 +87,8 @@ export async function createApiApp(
   const app = new Hono<APIContext>().basePath("/api")
   app.use("*", await securityHeaders())
   app.use("*", libraryRefusals)
-  applyBaseMiddleware(app, base)
+  app.use("*", dropClientRequestId)
+  applyBaseMiddleware(app, { ...base, write: withClientIp(base.write) })
   // After the base middleware, which sets a plain-text handler of its own.
   app.onError((error, c) => unhandledErrorResponse(c, error))
   app.notFound((c) => errorResponse(c, `not_found`, { message: `Not found` }))

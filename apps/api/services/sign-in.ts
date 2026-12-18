@@ -35,6 +35,7 @@
  * @module
  */
 
+import { logger } from "./log.ts"
 import type { Context, MiddlewareHandler } from "hono"
 import {
   type Auth,
@@ -348,11 +349,11 @@ export function createSignIn(options: SignInOptions): SignIn {
    */
   function touchSession(sessionId: number, userId: number): void {
     sessions.touch(userId, sessionId).catch((error) => {
-      console.error("error: cannot record when a session was last used", error)
+      logger.error(`cannot record when a session was last used`, { error })
     })
     // The person's own "last seen": the same activity, throttled per person in the query.
     db.userSeen.touch(userId).catch((error) => {
-      console.error("error: cannot record when a user was last seen", error)
+      logger.error(`cannot record when a user was last seen`, { error })
     })
   }
 
@@ -368,7 +369,7 @@ export function createSignIn(options: SignInOptions): SignIn {
         // A guest's session is the only way back in, so a day of use renews it to a year.
         if (state.user.guestSince) {
           await guests.renew(c, state).catch((error) => {
-            console.error("error: cannot renew a guest's session", error)
+            logger.error(`cannot renew a guest session`, { error })
           })
         }
       }
@@ -654,12 +655,15 @@ export function createSignIn(options: SignInOptions): SignIn {
     async signOut(c) {
       // What `auth.endSession` does, with the audit row in the sign-out's transaction. A request
       // without a valid session writes no row, as before; a failed row keeps the session and cookie.
+      // The browser's notifications end with its session: on a shared or borrowed browser, the
+      // next person must not receive this person's.
       const state: AppAuthState | null = c.get("auth") ?? null
       const value = await cookie.read(c)
       if (value !== null || state !== null) {
         await db.begin(async (tx) => {
           if (value !== null) await sessionsOver(tx.sessionStore).signOut(value)
           if (state) {
+            await tx.pushTokens.removeOfSession(state.user.id, state.session.id)
             await tx.authAudit.insert(auditRow(c, state.user.id, AuthAuditEventType.SIGNED_OUT))
           }
         })

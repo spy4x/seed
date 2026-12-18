@@ -77,7 +77,8 @@ leave a reference in the old group.
 
 A person can move everything a group holds to another group, usually before deleting the empty
 one (`group.moveAll`). One transaction moves every registered aggregate. An aggregate that does not
-register stays behind and is lost with the group.
+register stays behind and is lost with the group. Import records move too (`importMovable`, every
+status), so a saved import's Undo works in the target.
 
 1. Write a `MovableAggregate` (`libs/server/groups/movable.ts`): a `kind` and
    `moveAll(sql, context)`. It moves the live rows inside the mover's transaction and returns how
@@ -119,8 +120,10 @@ ones without. Nothing imports it; it is for a person to open.
    import page says they will not be imported.
 4. A change an older file cannot satisfy raises `GROUP_EXPORT_VERSION`
    (`libs/domain/groups/export-import.ts`) and still reads the older version.
-5. Add it to `tests/integration/group-files.integration.test.ts`: a round trip gives the same
-   contents under new ids, and a failure halfway writes nothing.
+5. Test that a round trip gives the same contents under new ids, and a failure halfway writes
+   nothing. Seed's own `tests/integration/group-files.integration.test.ts` reads the registry and
+   expects a new aggregate's part empty, so a product tests its aggregate in a file of its own and
+   leaves Seed's unedited.
 6. **Spreadsheet.** Give it a `csv` part: the columns of `CsvColumn` (`@spy4x/platform/universal/csv`),
    each a field of the entry, its `header` an `app` catalog key such as `NoteSpreadsheet.title`
    (add the key to `i18n/app/*.ts` in every language, `i18n/TRANSLATING.md`), and a `format` for a

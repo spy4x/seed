@@ -3,7 +3,13 @@ import { supportsPasskeyAutofill, supportsPasskeys } from "@spy4x/platform/brows
 import { useLocation, useSearch } from "wouter-preact"
 import type { AuthCredentials } from "@spy4x/preact-system/auth-form"
 import { AUTH_PATHS, authFailureKey, AuthScreen, type AuthScreenKind } from "@ui/auth-screen.tsx"
-import { OAUTH_NOTICE_KEYS } from "@ui/message.ts"
+import {
+  type ErrorAnswer,
+  type KeyedMessage,
+  type Message,
+  messageText,
+  OAUTH_NOTICE_KEYS,
+} from "@ui/message.ts"
 import { useAppText } from "@ui/i18n.ts"
 import {
   afterSignIn,
@@ -15,7 +21,13 @@ import {
 } from "@ui/progressive.tsx"
 import { keepInvitationNext } from "../state/invitation-next.ts"
 import { SIGN_UP_OFFLINE } from "@ui/sign-up-code-screen.tsx"
-import { OAUTH_NOTICE_PARAM, oauthNotice, type OAuthProviderId } from "@domain/identity"
+import {
+  BOT_CHECK_ACTIONS,
+  OAUTH_NOTICE_PARAM,
+  oauthNotice,
+  type OAuthProviderId,
+} from "@domain/identity"
+import { botCheckProps, refuseBotCheck } from "../state/bot-check.ts"
 import {
   checkTotp,
   type PasskeySignInAnswer,
@@ -25,7 +37,7 @@ import {
   signUp,
 } from "../state/auth.ts"
 import { rememberSentCode } from "../state/sign-in-code.ts"
-import { codeFailure } from "./SignInCodeView.tsx"
+import { codeFailureMessage } from "./SignInCodeView.tsx"
 import { listProviders } from "../state/sign-in-methods.ts"
 import { lastSignIn, lastSignInHint } from "../state/last-sign-in.ts"
 import { takeHandedOffAddress } from "../state/address-handoff.ts"
@@ -46,11 +58,11 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
   const query = new URLSearchParams(useSearch())
   const next = readNext(query, homePath(notesOn()))
   const t = useAppText()
-  const failed = () => t.t(authFailureKey(screen))
+  const failed = (): KeyedMessage => ({ key: authFailureKey(screen) })
   // A provider sign-in that failed comes back here with `?oauth=`, and the page says so.
-  const [error, setError] = useState<string | null>(() => {
+  const [error, setError] = useState<Message | null>(() => {
     const notice = oauthNotice(query.get(OAUTH_NOTICE_PARAM))
-    return notice && t.t(OAUTH_NOTICE_KEYS[notice])
+    return notice ? { key: OAUTH_NOTICE_KEYS[notice] } : null
   })
   const [busy, setBusy] = useState(false)
   const [last, setLast] = useState(() => lastSignInHint())
@@ -99,7 +111,17 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
         : afterSignIn(next)
       return true
     }
-    if (!answer.cancelled) setError(answer.error || failed())
+    if (!answer.cancelled) {
+      setError(
+        answer.offline
+          ? { key: SIGN_UP_OFFLINE }
+          : answer.refusal
+          ? { error: answer.refusal }
+          : answer.error
+          ? { text: answer.error }
+          : failed(),
+      )
+    }
     return false
   }
   // Bitwarden, and any extension that stands in for `navigator.credentials` like it, brings the
@@ -155,21 +177,43 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     stopAutofill()
     setError(null)
     setPasskeyBusy(true)
-    const answer = await signInWithPasskey()
-    setPasskeyBusy(false)
+    let answer
+    try {
+      answer = await signInWithPasskey()
+    } finally {
+      setPasskeyBusy(false)
+    }
     if (!finishPasskey(answer) && resume) waitForAutofill()
   }
 
   /** Runs one attempt: a failure shows its message, a success reloads onto the next page. */
   const attempt = async (
-    run: () => Promise<{ ok: boolean; error?: string; mfaRequired?: boolean }>,
+    run: () => Promise<{
+      ok: boolean
+      error?: string
+      refusal?: ErrorAnswer
+      mfaRequired?: boolean
+      offline?: boolean
+    }>,
   ) => {
     setError(null)
     setBusy(true)
-    const result = await run()
-    setBusy(false)
+    let result
+    try {
+      result = await run()
+    } finally {
+      setBusy(false)
+    }
     if (!result.ok) {
-      setError(result.error || failed())
+      setError(
+        result.offline
+          ? { key: SIGN_UP_OFFLINE }
+          : result.refusal
+          ? { error: result.refusal }
+          : result.error
+          ? { text: result.error }
+          : failed(),
+      )
       return
     }
     location.href = result.mfaRequired
@@ -181,17 +225,26 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
   const requestSignUp = async (email: string, password: string, honeypot: string) => {
     setError(null)
     setBusy(true)
-    const answer = await signUp(email, password, honeypot, invitationTokenOf(next))
-    setBusy(false)
+    let answer
+    try {
+      answer = await signUp(email, password, honeypot, invitationTokenOf(next))
+    } finally {
+      setBusy(false)
+    }
     if (answer.ok) {
       rememberSentCode({ email, sentAt: Date.now() }, "sign-up")
       navigate(withNext(SCREEN_PATHS.signUpCode, next))
       return
     }
+    if (!answer.expired && refuseBotCheck(BOT_CHECK_ACTIONS.signUp, answer.refusal)) return
     setError(
       !answer.expired && answer.offline
-        ? t.t(SIGN_UP_OFFLINE)
-        : (!answer.expired && answer.error) || failed(),
+        ? { key: SIGN_UP_OFFLINE }
+        : !answer.expired && answer.refusal
+        ? { error: answer.refusal }
+        : !answer.expired && answer.error
+        ? { text: answer.error }
+        : failed(),
     )
   }
 
@@ -200,6 +253,10 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
    * opens the code step; with a username or nothing, it opens the code page with the field to fill.
    */
   const [linkBusy, setLinkBusy] = useState(false)
+  // The screen's one widget: "Email me a code" spends its token, so a refusal belongs to it.
+  const botCheckAction = screen === `sign-up`
+    ? BOT_CHECK_ACTIONS.signUp
+    : BOT_CHECK_ACTIONS.signInCode
   const emailLink = async (login: string, honeypot: string) => {
     if (!login.includes("@")) {
       navigate(withNext(SCREEN_PATHS.signInCode, next))
@@ -210,7 +267,9 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     const answer = await requestSignInCode(login, next, honeypot)
     setLinkBusy(false)
     if (!answer.ok) {
-      setError(codeFailure(t, answer))
+      if (!refuseBotCheck(botCheckAction, answer.refusal)) {
+        setError(codeFailureMessage(answer))
+      }
       return
     }
     rememberSentCode({ email: login, sentAt: Date.now() })
@@ -223,7 +282,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       isSignedIn={session.user !== null && !session.isMfaRequired}
       isMfaRequired={session.isMfaRequired}
       busy={busy}
-      error={error}
+      error={messageText(t, error)}
       navigate={navigate}
       next={next}
       providers={providers}
@@ -243,6 +302,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       passkeyAutofill={autofill}
       onEmailLink={(login, honeypot) => void emailLink(login, honeypot)}
       linkBusy={linkBusy}
+      botCheck={screen === `one-time-code` ? null : botCheckProps(botCheckAction, t)}
       defaultLogin={handed ?? undefined}
       onSignIn={({ login, password }: AuthCredentials) => attempt(() => signIn(login, password))}
       onSignUp={({ login, password }: AuthCredentials, honeypot) =>

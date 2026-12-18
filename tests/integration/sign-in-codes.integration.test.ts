@@ -26,11 +26,13 @@ import {
   newInvitationToken,
   PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import type { SignUpMode } from "../../apps/api/services/sign-up-gate.ts"
 import { createGuestRoute } from "../../apps/api/routes/auth-guest.ts"
 import { createOAuthRoute } from "../../apps/api/routes/auth-oauth.ts"
+import { memoryAppHandOff } from "./app-hand-off.ts"
 import { MAILED_CODE_DEAD, MAILED_CODE_WRONG } from "../../apps/api/routes/auth-answers.ts"
 import { PASSWORD_RESET_REFUSED } from "../../apps/api/routes/auth-password-reset.ts"
 import { SIGN_IN_CODE_UNCONFIRMED } from "../../apps/api/routes/auth-sign-in-codes.ts"
@@ -57,7 +59,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * account, keeps a guest, still asks for an authenticator code, and leaves alone an account that
  * never proved the address.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -199,6 +201,7 @@ async function withFixture(
         rateLimits: openLimits,
         origin: WEB_APP_URL,
         logError: () => {},
+        appHandOff: memoryAppHandOff(),
       }),
     )
     app.route(
@@ -206,6 +209,7 @@ async function withFixture(
       createAuthRoute({
         signIn,
         emit: () => {},
+        botCheck: BOT_CHECK_OFF,
         mutationGuards,
         rateLimits: openLimits,
         totpFailures: openLockout,

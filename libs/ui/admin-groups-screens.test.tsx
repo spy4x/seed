@@ -617,7 +617,7 @@ describe(`one group in the admin app`, () => {
     await mount(<AdminGroupScreen {...groupProps([])} />)
 
     const zone = find(`[data-e2e=admin-group-time-zone]`)
-    expect(zone.textContent).toMatch(/^Berlin, Europe · GMT\+[12]$/)
+    expect(zone.textContent).toMatch(/^Berlin, Europe\u00a0· GMT\+[12]$/)
     const facts = [...root!.querySelectorAll(`dt`)].map((term) => term.textContent?.trim())
     expect(facts.indexOf(`Time zone`)).toBe(facts.indexOf(`Created`) + 1)
     // A zone name runs past a phone's column; cut short, its offset would be lost.
@@ -670,7 +670,7 @@ describe(`one group in the admin app`, () => {
     )
 
     expect(boxed).toEqual([])
-    expect(find(`[data-e2e=admin-group-counts]`).tagName).toBe(`DL`)
+    expect(find(`[data-e2e=admin-group-counts] [data-e2e=fact-list]`).tagName).toBe(`DL`)
   })
 
   it(`shows members with their roles, invitations with their states, and the activity`, async () => {
@@ -728,7 +728,21 @@ describe(`one group in the admin app`, () => {
   })
 
   it(`names each file with its kind, size, uploader, date and note, and a thumbnail for an image`, async () => {
-    await mount(<AdminGroupScreen {...groupProps([], { tab: `files` })} />)
+    // happy-dom loads no image, so every `<img>` reads as broken (`naturalWidth` 0) and the list
+    // swaps it for the file icon. A loaded thumbnail has a width.
+    const naturalWidth = Object.getOwnPropertyDescriptor(
+      window.HTMLImageElement.prototype,
+      `naturalWidth`,
+    )!
+    Object.defineProperty(window.HTMLImageElement.prototype, `naturalWidth`, {
+      get: () => 1,
+      configurable: true,
+    })
+    try {
+      await mount(<AdminGroupScreen {...groupProps([], { tab: `files` })} />)
+    } finally {
+      Object.defineProperty(window.HTMLImageElement.prototype, `naturalWidth`, naturalWidth)
+    }
     const list = find(`[role=tabpanel] [data-e2e=admin-group-files] ul[aria-label=Files]`)
     const [pdf, image] = [...list.querySelectorAll(`li`)]
     const pdfButton = pdf.querySelector(`button`)!

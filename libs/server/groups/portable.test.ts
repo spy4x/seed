@@ -502,4 +502,14 @@ describe("PostgresGroupPorter.check", () => {
     expect(() => porter.check(file({ notes }), { maxNotes: 2 })).toThrow(PlanError)
     expect(porter.check(file({ notes }), { maxNotes: 3 }).parts[0].count).toBe(3)
   })
+
+  it("counts aggregates under one cap together", () => {
+    const shared = new PostgresGroupPorter(null as unknown as postgres.Sql, [
+      { ...tagPortable, limit: `maxNotes` },
+      notePortable,
+    ])
+    const content = file({ tags: [tag(`Blue`), tag(`Red`)], notes: [note(`A`), note(`B`)] })
+    expect(() => shared.check(content, { maxNotes: 3 })).toThrow(PlanError)
+    expect(shared.check(content, { maxNotes: 4 }).parts.map((part) => part.count)).toEqual([2, 2])
+  })
 })

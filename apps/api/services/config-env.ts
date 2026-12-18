@@ -2,6 +2,7 @@ import { type EnvReader, loadConfig, systemEnv } from "@spy4x/server/config"
 import { type } from "arktype"
 import type { FileStoreSettings } from "@server/files/files.ts"
 import { isFilesOn } from "@server/files/settings.ts"
+import { readAndroidApp } from "./android-app.ts"
 
 /** An http:// or https:// address with a host, such as `http://app-garage:3900`. */
 const HTTP_URL = /^https?:\/\/\S+$/
@@ -79,6 +80,9 @@ export const envSchema = type({
   /** Sign-in with GitHub is on only when both are set. */
   "GITHUB_CLIENT_ID?": "string",
   "GITHUB_CLIENT_SECRET?": "string",
+  /** Passkeys in the Android app, on only when both are set (`readAndroidApp`, docs/android.md). */
+  "ANDROID_APP_ID?": "string",
+  "ANDROID_CERT_FINGERPRINTS?": "string",
 })
 
 /** The file store's settings, which `FILES=false` leaves out. */
@@ -97,10 +101,14 @@ const filesOffEnvSchema = envSchema.omit(...S3_KEYS)
 /**
  * Reads and checks the API's environment. Throws a `ConfigError` naming every bad variable.
  * `files` is the file store's settings, or `null` with `FILES=false` (`isFilesOn`): then no
- * `S3_*` is needed, and none is read.
+ * `S3_*` is needed, and none is read. `android` is the Android app whose WebView may use passkeys,
+ * or `null` (`readAndroidApp`).
  */
 export function readApiEnv(reader: EnvReader = systemEnv) {
-  if (!isFilesOn(reader)) return { ...loadConfig(filesOffEnvSchema, reader), files: null }
+  if (!isFilesOn(reader)) {
+    const env = loadConfig(filesOffEnvSchema, reader)
+    return { ...env, files: null, android: readAndroidApp(env) }
+  }
   const {
     S3_ENDPOINT,
     S3_PUBLIC_ENDPOINT,
@@ -118,12 +126,12 @@ export function readApiEnv(reader: EnvReader = systemEnv) {
     accessKeyId: S3_ACCESS_KEY_ID,
     secretAccessKey: S3_SECRET_ACCESS_KEY,
   }
-  return { ...env, files }
+  return { ...env, files, android: readAndroidApp(env) }
 }
 
 /**
  * Whether the SPA runs (docs/apps.md, "Without the SPA"): on unless `SPA=false`, which closes
- * every account route on every host but the admin host, sign-up among them.
+ * every account route but sign-out on every host but the admin host, sign-up among them.
  */
 export function isSpaOn(env: { SPA?: string }): boolean {
   return env.SPA !== "false"
@@ -135,4 +143,14 @@ export function isSpaOn(env: { SPA?: string }): boolean {
  */
 export function vapidKeysPath(env: { VAPID_KEYS_PATH?: string }): string {
   return env.VAPID_KEYS_PATH || `./vapid.json`
+}
+
+/** A setting that is a whole number, or `fallback` when it is unset or empty. */
+export function wholeNumber(name: string, value: string | undefined, fallback: number): number {
+  if (value === undefined || value.trim() === "") return fallback
+  const number = Number(value)
+  if (!Number.isSafeInteger(number) || number < 0) {
+    throw new Error(`${name} must be a whole number, 0 or more`)
+  }
+  return number
 }

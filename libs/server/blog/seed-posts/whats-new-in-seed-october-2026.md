@@ -10,7 +10,7 @@ tldr:
   - Nine languages, an offline app, an admin panel on its own host and a public website arrived.
 topic: Changelog
 intro: "October was Seed's biggest month yet, with 356 commits on main. Here is what changed, from passkeys and per-member billing to offline sync and nine languages."
-cover: covers/whats-new-in-seed-october-2026.webp
+cover: covers/whats-new-in-seed-october-2026.svg
 coverAlt: "A tree whose new branches end in buds shaped like a key, a coin, a globe, a house and a gear, with leaves falling around it."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -119,8 +119,8 @@ and works with JavaScript off.
 
 ## What's next
 
-November's work is on [the open issues](https://github.com/spy4x/seed/issues), with the Android
-and desktop apps and running unchanged on Node and Bun among them. If you already started a product
+November's work is on [the open issues](https://github.com/spy4x/seed/issues), with the
+[Android](/blog/turn-web-app-into-android-and-ios-apps) and desktop apps and running unchanged on Node and Bun among them. If you already started a product
 from Seed, [take these changes with a sync](/blog/start-a-product-from-seed-and-keep-its-updates).
 If you haven't, [the live demo](https://app.seedsaas.com) is the fastest way to see all of the
 above.

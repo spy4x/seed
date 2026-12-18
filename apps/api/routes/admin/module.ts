@@ -53,6 +53,8 @@ export interface AdminModuleContext {
   build: { version: string | null; commit: string | null }
   /** Who may make an account (`SIGN_UP`), for the System page. */
   signUp: SignUpMode
+  /** Whether the bot check is on (both `TURNSTILE_*` keys set), for the System page. */
+  botCheck: boolean
   /**
    * The public website's address from `MPA_DOMAIN` (`readSiteUrl`), or `null` while it is not
    * deployed. Read on its own, so it holds while the newsletter is off.
@@ -74,7 +76,7 @@ export interface AdminModuleContext {
   /** Whether the notes are on (`readNotesSetup`); left out, they are. */
   notes?: NotesSetup
   /** The file store's server-side writes, for files that pass through the API. */
-  files: Pick<ServerFiles, `put` | `read` | `delete`>
+  files: Pick<ServerFiles, `put` | `read` | `readRange` | `delete`>
   /** Stats' Umami settings, or which are missing, and the website's item address. */
   websiteStats: WebsiteStatsContext
 }

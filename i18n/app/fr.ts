@@ -402,8 +402,7 @@ export default {
   "Import.readFailed": "Impossible de lire ce fichier",
   "Import.chooseAnother": "Choisir un autre fichier",
   "Import.needsInput": "Ce fichier a besoin de précisions de votre part",
-  "Import.needsInputCode":
-    "Le fichier ne peut pas être lu tant que vous n’avez pas répondu. Motif : {reason}",
+  "Import.needsInputNoForm": "Impossible de lire ce fichier ici. Choisissez un autre fichier.",
   "Import.readAgain": "Relire",
   "Import.readingAgain": "Nouvelle lecture…",
   "Import.match": "Associez les colonnes",
@@ -414,6 +413,7 @@ export default {
   },
   "Import.further": "Plus loin dans le fichier",
   "Import.line": "Ligne",
+  "Import.emptyCell": "Vide",
   "Import.problem": "Problème",
   "Import.more": {
     "one": "et {count} autre",
@@ -461,6 +461,11 @@ export default {
   "Import.undo": "Annuler l’import",
   "Import.undoing": "Annulation…",
   "Import.cancel": "Annuler",
+  "Import.cancelImport": "Abandonner l’import",
+  "Import.cancelling": "Abandon en cours…",
+  "Import.cancelTitle": "Abandonner cet import ?",
+  "Import.cancelText": "Le fichier et son aperçu sont supprimés. Rien n’en a été enregistré.",
+  "Import.cancelKeep": "Le garder",
   "Import.undone": "Import annulé",
   "Import.gone": "Cet import n’existe plus",
   "Import.goneText": "Un fichier jamais importé est supprimé au bout d’un jour.",
@@ -488,7 +493,7 @@ export default {
     "other": "{count} notes importées",
   },
   "ImportNotes.undoTitle": {
-    "one": "Supprimer la note de cet import ?",
+    "one": "Supprimer {count} note de cet import ?",
     "many": "Supprimer les {count} notes de cet import ?",
     "other": "Supprimer les {count} notes de cet import ?",
   },
@@ -624,10 +629,13 @@ export default {
     "Vous avez déplacé {notes} de « <value>{from}</value> » vers « <value>{to}</value> ». Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
   "GroupMoveAll.doneWithTags":
     "Vous avez déplacé {notes} et {tags} de « <value>{from}</value> » vers « <value>{to}</value> ». Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
+  "GroupMoveAll.doneUnnamed":
+    "Vous avez déplacé {notes} de « <value>{from}</value> » vers l’autre groupe. Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
+  "GroupMoveAll.doneWithTagsUnnamed":
+    "Vous avez déplacé {notes} et {tags} de « <value>{from}</value> » vers l’autre groupe. Les notes supprimées restent dans ce groupe et disparaissent avec lui si vous le supprimez.",
   "GroupMoveAll.keep": "Garder le groupe",
   "GroupMoveAll.delete": "Supprimer « {name} »…",
   "GroupMoveAll.failed": "Impossible de déplacer les données",
-  "GroupMoveAll.otherGroup": "l’autre groupe",
   "GroupPicker.label": "Groupe : {name}",
   "GroupPicker.choose": "Choisir un groupe",
   "GroupPicker.tip": "{name} · {role}",
@@ -870,10 +878,13 @@ export default {
     "Vous êtes maintenant propriétaire de « <group>{group}</group> ».",
   "NotificationsScreen.roleMember": "Vous êtes maintenant membre de « <group>{group}</group> ».",
   "NotificationsScreen.invited": "Vous êtes invité à rejoindre « <group>{group}</group> ».",
+  "NotificationsScreen.invitedUnnamed": "Vous êtes invité à rejoindre un groupe.",
   "NotificationsScreen.roleChanged": "Votre rôle dans « <group>{group}</group> » a changé.",
+  "NotificationsScreen.roleChangedUnnamed": "Votre rôle dans un groupe a changé.",
   "NotificationsScreen.removed": "Vous avez été retiré de « <group>{group}</group> ».",
+  "NotificationsScreen.removedUnnamed": "Vous avez été retiré d’un groupe.",
   "NotificationsScreen.owned": "Vous êtes maintenant propriétaire de « <group>{group}</group> ».",
-  "NotificationsScreen.someGroup": "un groupe",
+  "NotificationsScreen.ownedUnnamed": "Vous êtes maintenant propriétaire d’un groupe.",
   "NotificationsScreen.reminderFirstNote":
     "Gardez la note que vous venez d’écrire. Pour l’instant, elle n’existe que dans ce navigateur. Ajoutez une méthode de connexion pour l’ouvrir sur n’importe quel appareil.",
   "NotificationsScreen.reminderThirdVisit":
@@ -952,7 +963,7 @@ export default {
   "OverviewScreen.lastMonth": "Le mois dernier",
   "OverviewScreen.custom": "Personnalisée…",
   "OverviewScreen.period": {
-    "one": "{range}, comparé à la veille",
+    "one": "{range}, comparé à la période précédente ({count} jour)",
     "many": "{range}, comparé aux {count} jours précédents",
     "other": "{range}, comparé aux {count} jours précédents",
   },
@@ -1431,17 +1442,17 @@ export default {
     "other": "Notes déplacées",
   },
   "NoteToasts.moved": {
-    "one": "La note a été déplacée vers {group}.",
+    "one": "{count} note a été déplacée vers {group}.",
     "many": "{count} notes ont été déplacées vers {group}.",
     "other": "{count} notes ont été déplacées vers {group}.",
   },
   "NoteToasts.movedElsewhere": {
-    "one": "La note a été déplacée vers l’autre groupe.",
+    "one": "{count} note a été déplacée vers l’autre groupe.",
     "many": "{count} notes ont été déplacées vers l’autre groupe.",
     "other": "{count} notes ont été déplacées vers l’autre groupe.",
   },
   "NoteWidgets.previousPeriod": {
-    "one": "jour précédent",
+    "one": "la période précédente ({count} jour)",
     "many": "{count} jours précédents",
     "other": "{count} jours précédents",
   },
@@ -1466,7 +1477,7 @@ export default {
   "NoteWidgets.seriesFrom": "De {first} à {last}",
   "NoteWidgets.seriesCurrent": "Cette période",
   "NoteWidgets.seriesPrevious": {
-    "one": "La veille",
+    "one": "La période précédente ({count} jour)",
     "many": "Les {count} jours précédents",
     "other": "Les {count} jours précédents",
   },
@@ -1480,7 +1491,8 @@ export default {
   "OfflineStatus.deletedTag": "Étiquette supprimée",
   "OfflineStatus.dismiss": "Fermer",
   "OfflineStatus.held": {
-    "one": "Une note attend votre décision au sujet d’une étiquette ci-dessous. Rien n’est perdu.",
+    "one":
+      "{count} note attend votre décision au sujet d’une étiquette ci-dessous. Rien n’est perdu.",
     "many":
       "{count} notes attendent votre décision au sujet d’une étiquette ci-dessous. Rien n’est perdu.",
     "other":
@@ -1600,13 +1612,38 @@ export default {
     "Vous pouvez demander un fichier par jour. Réessayez aujourd’hui après {time}.",
   "ProfileExport.tooSoonTomorrow":
     "Vous pouvez demander un fichier par jour. Réessayez demain après {time}.",
+  "DigestUnsubscribe.title": "Arrêter le résumé hebdomadaire",
+  "DigestUnsubscribe.question": "Ne plus recevoir le résumé hebdomadaire par e-mail ?",
+  "DigestUnsubscribe.submit": "Arrêter le résumé",
+  "DigestUnsubscribe.unsubscribing": "Un instant…",
+  "DigestUnsubscribe.unavailable":
+    "Impossible d’arrêter le résumé pour le moment. Réessayez plus tard.",
+  "DigestUnsubscribe.doneTitle": "Le résumé est arrêté",
+  "DigestUnsubscribe.doneText": "Vous ne recevrez plus le résumé hebdomadaire par e-mail.",
+  "DigestUnsubscribe.settings": "Réglages des notifications",
+  "DigestUnsubscribe.invalidTitle": "Ce lien ne fonctionne pas",
+  "DigestUnsubscribe.invalidText":
+    "Le lien est incomplet ou ne fonctionne plus. Ouvrez le lien du dernier résumé reçu par e-mail.",
   "ProfileNotifications.emptyTitle": "Aucun appareil pour l’instant",
   "ProfileNotifications.emptyText": "Ajoutez ce navigateur pour y recevoir des notifications.",
-  "ProfileNotifications.device": "Appareil {id}",
+  "ProfileNotifications.unknownDevice": "Appareil inconnu",
+  "ProfileNotifications.thisDevice": "Cet appareil",
   "ProfileNotifications.added": "Ajouté {date}",
-  "ProfileNotifications.remove": "Retirer<hidden> l’appareil {id}</hidden>",
+  "ProfileNotifications.remove": "Retirer<hidden> {device}, ajouté {date}</hidden>",
   "ProfileNotifications.working": "En cours…",
   "ProfileNotifications.add": "Ajouter cet appareil",
+  "ProfileWeeklyDigest.title": "Résumé hebdomadaire",
+  "ProfileWeeklyDigest.on": "Résumé hebdomadaire par e-mail",
+  "ProfileWeeklyDigest.onHint":
+    "Ce que les autres ont modifié dans vos groupes, une fois par semaine.",
+  "ProfileWeeklyDigest.weekday": "Jour",
+  "ProfileWeeklyDigest.hour": "Heure",
+  "ProfileWeeklyDigest.save": "Enregistrer",
+  "ProfileWeeklyDigest.next": "Prochain résumé : {date}",
+  "ProfileWeeklyDigest.loadFailed":
+    "Impossible de lire votre réglage du résumé pour le moment. Réessayez plus tard.",
+  "ProfileWeeklyDigest.saveFailed":
+    "Impossible d’enregistrer votre réglage du résumé pour le moment. Réessayez plus tard.",
   "ProfilePicture.network":
     "Impossible d’importer votre photo. Vérifiez votre connexion et réessayez.",
   "ProfilePicture.offline":
@@ -1788,7 +1825,7 @@ export default {
   "ProfileView.profileSavedBody": "Votre profil a été mis à jour.",
   "ProfileView.passwordChanged": "Mot de passe modifié",
   "ProfileView.tokensRevoked": {
-    "one": "Votre jeton d’API a été révoqué.",
+    "one": "{count} jeton d’API a été révoqué.",
     "many": "Vos {count} jetons d’API ont été révoqués.",
     "other": "Vos {count} jetons d’API ont été révoqués.",
   },
@@ -2070,7 +2107,7 @@ export default {
   "Tags.emptyHintPlain": "Créez des étiquettes pour tout retrouver facilement plus tard.",
   "Tags.edit": "Modifier {name}",
   "Tags.showNotes": {
-    "one": "Afficher la note étiquetée {name}",
+    "one": "Afficher {count} note étiquetée {name}",
     "many": "Afficher les {count} notes étiquetées {name}",
     "other": "Afficher les {count} notes étiquetées {name}",
   },
@@ -2239,9 +2276,9 @@ export default {
   "AccountDelete.blocked":
     "Vous êtes propriétaire de groupes que d’autres personnes utilisent ou paient encore. Réglez d’abord la situation de chacun, puis revenez.",
   "AuthScreen.demoNote":
-    "Ceci est une démo publique réinitialisée chaque nuit. Les nouveaux comptes contiennent des données d’exemple à explorer.",
+    "Ceci est une démo publique réinitialisée chaque nuit. Les nouveaux comptes contiennent des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’à la réinitialisation de la nuit, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
   "AuthScreen.demoGuestNote":
-    "Ceci est une démo publique réinitialisée chaque nuit. Chaque nouveau compte, invité ou non, contient des données d’exemple à explorer.",
+    "Ceci est une démo publique réinitialisée chaque nuit. Chaque nouveau compte, invité ou non, contient des données d’exemple à explorer. Le panneau d’administration de la démo est public lui aussi, donc jusqu’à la réinitialisation de la nuit, les autres visiteurs peuvent voir votre adresse e-mail et votre adresse IP.",
   "AuthScreen.tryFirst":
     "Essayez d’abord l’application, ou créez un compte avec votre adresse e-mail.",
   "AuthScreen.invitedTitle": "Vous êtes invité dans un groupe",

@@ -16,12 +16,15 @@
  * the release pipeline and the e2e scripts all pass `BASE_IMAGE`.
  *
  * Every `deno install` and `deno cache` runs with `--frozen`, so an image build fails when
- * `deno.lock` does not match `deno.jsonc` instead of resolving versions CI never tested. The base
- * image and the Node and Bun images try the install three times, so a download dropped during the
- * install does not fail the build, and every attempt keeps `--frozen`.
+ * `deno.lock` does not match `deno.jsonc` instead of resolving versions CI never tested, and tries
+ * three times, waiting 10 and then 30 seconds, so one dropped JSR or npm download does not fail
+ * the build, with every attempt keeping `--frozen`.
  *
  * `deno bundle` downloads esbuild on first use, and `deno.lock` does not list it, so the install
  * cannot fetch it. Every image whose build bundles fetches it first, in a step of three attempts.
+ *
+ * Every `apk add` tries three times, waiting 10 and then 30 seconds, so one transient DNS or
+ * Alpine mirror drop does not fail the build.
  *
  * These tests read the Dockerfiles and pin those lines; they do not run them.
  */
@@ -116,6 +119,48 @@ function installs(dockerfile: string): string[] {
   )
 }
 
+/**
+ * Every `RUN` instruction that contains `command` without running that single command and retrying
+ * it twice (three attempts, waiting 10 and then 30 seconds, with the same command on each attempt).
+ */
+function unretriedCommands(dockerfile: string, command: RegExp, startsWith: RegExp): string[] {
+  const bad: string[] = []
+  for (const raw of instructions(dockerfile)) {
+    if (!/^RUN\s/i.test(raw) || !command.test(raw)) continue
+    const line = raw.replace(/^RUN\s+/i, ``).replace(/\s+/g, ` `)
+    const match =
+      /^(.+?)\s*\|\|\s*\{\s*sleep 10;\s*(.+?);\s*\}\s*\|\|\s*\{\s*sleep 30;\s*(.+?);\s*\}$/
+        .exec(line)
+    if (
+      !match || !startsWith.test(match[1]) || /[;|&]/.test(match[1]) ||
+      match[1] !== match[2] || match[1] !== match[3]
+    ) {
+      bad.push(line)
+    }
+  }
+  return bad
+}
+
+/**
+ * Every `RUN` instruction that calls `deno install`, `deno i` or `deno cache` without retrying it
+ * twice (three attempts, waiting 10 and then 30 seconds, with the same command on each attempt).
+ */
+export function unretriedInstalls(dockerfile: string): string[] {
+  return unretriedCommands(
+    dockerfile,
+    /\bdeno\s+(install|i|cache)\b/,
+    /^deno\s+(install|i|cache)\b/,
+  )
+}
+
+/**
+ * Every `RUN` instruction that calls `apk add` without retrying it twice (three attempts, waiting
+ * 10 and then 30 seconds, with the same `apk add` command on each attempt).
+ */
+export function unretriedApkAdds(dockerfile: string): string[] {
+  return unretriedCommands(dockerfile, /\bapk\s+add\b/, /^apk\s+add\b/)
+}
+
 const read = (path: string) => Deno.readTextFile(`${ROOT}${path}`)
 
 Deno.test("every Dockerfile of the repository is found, in any letter case", async () => {
@@ -145,7 +190,10 @@ Deno.test("every FROM in every Dockerfile names its registry", async () => {
   for (const path of await dockerfiles()) {
     short.push(...imagesWithoutRegistry(await read(path)).map((image) => `${path}: FROM ${image}`))
   }
-  expect(short).toEqual([])
+  expect(
+    short,
+    `Every FROM names its registry, so every machine pulls the same image (tests/dockerfiles.test.ts); prefix each image below with its registry, such as docker.io/.`,
+  ).toEqual([])
 })
 
 Deno.test("every deno install and deno cache runs with --frozen, and each image's install tries three times", async () => {
@@ -153,15 +201,76 @@ Deno.test("every deno install and deno cache runs with --frozen, and each image'
   for (const path of await dockerfiles()) {
     unfrozen.push(...unfrozenInstalls(await read(path)).map((command) => `${path}: ${command}`))
   }
-  expect(unfrozen).toEqual([])
+  expect(
+    unfrozen,
+    `Every deno install and deno cache in a Dockerfile runs with --frozen, so a build never rewrites deno.lock (tests/dockerfiles.test.ts); add --frozen to each command below.`,
+  ).toEqual([])
+  const retried =
+    `An image installs its dependencies in three attempts, so one dropped download fails no build (tests/dockerfiles.test.ts); make its one install the command RETRIED_INSTALL in that file names.`
   // The base image installs the dependencies: with that line gone, nothing above would be checked.
-  expect(installs(await read("Dockerfile.base"))).toEqual([RETRIED_INSTALL])
+  expect(installs(await read("Dockerfile.base")), retried).toEqual([RETRIED_INSTALL])
   for (const path of [...NODE_BUN_DOCKERFILES, ...WEBSITE_NODE_BUN_DOCKERFILES]) {
-    expect({ path, installs: installs(await read(path)) }).toEqual({
+    expect({ path, installs: installs(await read(path)) }, retried).toEqual({
       path,
       installs: [RETRIED_INSTALL],
     })
   }
+})
+
+Deno.test(`every deno install and deno cache in every Dockerfile tries three times`, async () => {
+  const unretried: string[] = []
+  const seen = new Set<string>()
+  for (const path of await dockerfiles()) {
+    const text = await read(path)
+    if (installs(text).length > 0) seen.add(path)
+    unretried.push(...unretriedInstalls(text).map((command) => `${path}: ${command}`))
+  }
+  if (unretried.length > 0) {
+    throw new Error(
+      `Every deno install and deno cache in a Dockerfile must retry twice (\`<cmd> || { sleep 10; <cmd>; } || { sleep 30; <cmd>; }\`) so a transient JSR or npm error does not fail the build. Update these lines:\n${
+        unretried.join(`\n`)
+      }`,
+    )
+  }
+  // Base, Node/Bun and MPA production images download Deno dependencies: with any missing, the
+  // loop above would pass without checking it.
+  for (
+    const path of [
+      `Dockerfile.base`,
+      ...NODE_BUN_DOCKERFILES,
+      ...WEBSITE_NODE_BUN_DOCKERFILES,
+      `apps/mpa/dockerfile.prod`,
+    ]
+  ) {
+    if (!seen.has(path)) {
+      throw new Error(
+        `Expected ${path} to run deno install or deno cache; update the list in tests/dockerfiles.test.ts if it no longer downloads Deno dependencies.`,
+      )
+    }
+  }
+})
+
+Deno.test(`a deno install or deno cache is unretried without two identical fallback attempts`, () => {
+  expect(unretriedInstalls(`
+    RUN deno cache --frozen apps/healthcheck.ts
+    RUN deno install --frozen
+    RUN deno cache --frozen apps/healthcheck.ts || { sleep 10; deno cache --frozen apps/healthcheck.ts; }
+    RUN deno cache --frozen a.ts || { sleep 10; deno cache a.ts; } || { sleep 30; deno cache --frozen a.ts; }
+    RUN echo hi && deno cache --frozen a.ts || { sleep 10; deno cache --frozen a.ts; } || { sleep 30; deno cache --frozen a.ts; }
+    RUN deno cache --frozen a.ts; true || { sleep 10; deno cache --frozen a.ts; true; } || { sleep 30; deno cache --frozen a.ts; true; }
+    RUN deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
+    RUN deno cache --frozen apps/healthcheck.ts \\
+      || { sleep 10; deno cache --frozen apps/healthcheck.ts; } \\
+      || { sleep 30; deno cache --frozen apps/healthcheck.ts; }
+    # RUN deno cache --frozen ignored.ts
+  `)).toEqual([
+    `deno cache --frozen apps/healthcheck.ts`,
+    `deno install --frozen`,
+    `deno cache --frozen apps/healthcheck.ts || { sleep 10; deno cache --frozen apps/healthcheck.ts; }`,
+    `deno cache --frozen a.ts || { sleep 10; deno cache a.ts; } || { sleep 30; deno cache --frozen a.ts; }`,
+    `echo hi && deno cache --frozen a.ts || { sleep 10; deno cache --frozen a.ts; } || { sleep 30; deno cache --frozen a.ts; }`,
+    `deno cache --frozen a.ts; true || { sleep 10; deno cache --frozen a.ts; true; } || { sleep 30; deno cache --frozen a.ts; true; }`,
+  ])
 })
 
 Deno.test("the Node and Bun images fetch esbuild in three attempts between the install and the build", async () => {
@@ -201,7 +310,56 @@ Deno.test("every deno install of the Woodpecker pipelines tries three times, lik
   }
   // ci.yml's install step, at least, must be there to be checked.
   expect(commands.some((line) => line.startsWith(`ci.yml: `))).toBe(true)
-  expect(commands.filter((line) => !line.endsWith(`: ${RETRIED_INSTALL.slice(4)}`))).toEqual([])
+  expect(
+    commands.filter((line) => !line.endsWith(`: ${RETRIED_INSTALL.slice(4)}`)),
+    `Every deno install of a Woodpecker pipeline tries three times, as the images do (docs/woodpecker-ci-setup.md); replace each command below with: ${
+      RETRIED_INSTALL.slice(4)
+    }`,
+  ).toEqual([])
+})
+
+Deno.test(`every apk add in every Dockerfile tries three times`, async () => {
+  const unretried: string[] = []
+  const seen = new Set<string>()
+  for (const path of await dockerfiles()) {
+    const text = await read(path)
+    if (instructions(text).some((line) => /^RUN\s.*\bapk\s+add\b/i.test(line))) seen.add(path)
+    unretried.push(...unretriedApkAdds(text).map((command) => `${path}: ${command}`))
+  }
+  if (unretried.length > 0) {
+    throw new Error(
+      `Every apk add in a Dockerfile must retry twice (\`<cmd> || { sleep 10; <cmd>; } || { sleep 30; <cmd>; }\`) so a transient DNS or mirror error does not fail the build. Update these lines:\n${
+        unretried.join(`\n`)
+      }`,
+    )
+  }
+  // The base and API images install Alpine packages: with those lines gone, nothing above is checked.
+  for (const path of [`Dockerfile.base`, ...NODE_BUN_DOCKERFILES]) {
+    if (!seen.has(path)) {
+      throw new Error(
+        `Expected ${path} to run apk add (for vips); update the list in tests/dockerfiles.test.ts if it no longer installs Alpine packages.`,
+      )
+    }
+  }
+})
+
+Deno.test(`an apk add is unretried without two identical fallback attempts`, () => {
+  expect(unretriedApkAdds(`
+    RUN apk add --no-cache vips-tools
+    RUN apk add --no-cache curl || { sleep 10; apk add --no-cache curl; }
+    RUN apk add --no-cache a b || { sleep 10; apk add --no-cache a; } || { sleep 30; apk add --no-cache a b; }
+    RUN echo hi && apk add --no-cache curl || { sleep 10; apk add --no-cache curl; } || { sleep 30; apk add --no-cache curl; }
+    RUN apk add --no-cache vips-tools vips-heif \\
+      || { sleep 10; apk add --no-cache vips-tools vips-heif; } \\
+      || { sleep 30; apk add --no-cache vips-tools vips-heif; }
+    RUN apk add --no-cache curl || { sleep 10; apk add --no-cache curl; } || { sleep 30; apk add --no-cache curl; }
+    # RUN apk add --no-cache ignored
+  `)).toEqual([
+    `apk add --no-cache vips-tools`,
+    `apk add --no-cache curl || { sleep 10; apk add --no-cache curl; }`,
+    `apk add --no-cache a b || { sleep 10; apk add --no-cache a; } || { sleep 30; apk add --no-cache a b; }`,
+    `echo hi && apk add --no-cache curl || { sleep 10; apk add --no-cache curl; } || { sleep 30; apk add --no-cache curl; }`,
+  ])
 })
 
 /** The install of the base image and the Node and Bun images: a dropped download gets two more attempts. */
@@ -237,14 +395,20 @@ export function imagesWithoutDigest(dockerfile: string): string[] {
 Deno.test("the Node and Bun images pin every image they start from by digest", async () => {
   for (const path of [...NODE_BUN_DOCKERFILES, ...WEBSITE_NODE_BUN_DOCKERFILES]) {
     const dockerfile = await read(path)
-    expect({ path, loose: imagesWithoutDigest(dockerfile) }).toEqual({ path, loose: [] })
+    expect(
+      { path, loose: imagesWithoutDigest(dockerfile) },
+      `The Node and Bun images pin every image they start from by digest (tests/dockerfiles.test.ts); add @sha256:<digest> to each image below.`,
+    ).toEqual({ path, loose: [] })
     expect(instructions(dockerfile).filter((line) => /^FROM\s/i.test(line)).length).toBe(2)
   }
 })
 
 Deno.test("the CI image of the browser steps pins the Playwright image it starts from by digest", async () => {
   const path = `infra/ci/playwright.dockerfile`
-  expect({ path, loose: imagesWithoutDigest(await read(path)) }).toEqual({ path, loose: [] })
+  expect(
+    { path, loose: imagesWithoutDigest(await read(path)) },
+    `The browser steps' CI image pins the Playwright image by digest (tests/dockerfiles.test.ts); add @sha256:<digest> to each image below.`,
+  ).toEqual({ path, loose: [] })
 })
 
 Deno.test("the Node image runs the API on Node, and the Bun image on Bun", async () => {
@@ -265,7 +429,10 @@ Deno.test("the Deno API image hands SIGTERM to the API: its shell execs every de
   const [shell, flag, script] = JSON.parse(cmd.replace(/^CMD\s+/i, ``)) as string[]
   expect([shell, flag]).toEqual([`sh`, `-c`])
   const runs = [...script.matchAll(/(\S+)\s+deno\s+task\s/g)].map((match) => match[1])
-  expect(runs).toEqual([`exec`, `exec`])
+  expect(
+    runs,
+    `The Deno API image's shell hands SIGTERM to the API, so docker stop lets it drain (tests/dockerfiles.test.ts); start each deno task in its CMD with exec.`,
+  ).toEqual([`exec`, `exec`])
 })
 
 Deno.test("the website's Node image runs it on Node, and its Bun image on Bun", async () => {
@@ -374,7 +541,10 @@ export function usesBaseImage(dockerfile: string): boolean {
 
 Deno.test("every Deno image starts from the base image, and every other Dockerfile is listed", async () => {
   // A new Dockerfile must either use the base image or join a list on purpose.
-  expect(await dockerfiles()).toEqual([
+  expect(
+    await dockerfiles(),
+    `Every Dockerfile is listed in tests/dockerfiles.test.ts; add a new one to the list it belongs to there (BASE_IMAGE_DOCKERFILES when it starts from the base image), and drop one that is gone.`,
+  ).toEqual([
     ...BASE_IMAGE_DOCKERFILES,
     ...NODE_BUN_DOCKERFILES,
     ...WEBSITE_NODE_BUN_DOCKERFILES,
@@ -384,7 +554,10 @@ Deno.test("every Deno image starts from the base image, and every other Dockerfi
   for (const path of BASE_IMAGE_DOCKERFILES) {
     if (!usesBaseImage(await read(path))) without.push(path)
   }
-  expect(without).toEqual([])
+  expect(
+    without,
+    `Every Deno image starts from the base image (tests/dockerfiles.test.ts); give each Dockerfile below an ARG BASE_IMAGE=<default> line before its FROM \${BASE_IMAGE}.`,
+  ).toEqual([])
 })
 
 Deno.test("a Dockerfile uses the base image only with its ARG before a FROM ${BASE_IMAGE}", () => {
@@ -428,7 +601,10 @@ export function unreadableCopies(dockerfile: string): string[] {
 Deno.test("the nginx images make every file they serve readable under any umask", async () => {
   for (const path of NGINX_DOCKERFILES) {
     const dockerfile = await read(path)
-    expect({ path, unreadable: unreadableCopies(dockerfile) }).toEqual({ path, unreadable: [] })
+    expect(
+      { path, unreadable: unreadableCopies(dockerfile) },
+      `nginx can read every file it serves under any umask (tests/dockerfiles.test.ts); run chmod -R a+rX on each source below in the build stage, or copy it with --chmod.`,
+    ).toEqual({ path, unreadable: [] })
     // An image that copied nothing from its build would pass without checking anything.
     expect(instructions(dockerfile).some((line) => /^COPY\s+--from=/i.test(line))).toBe(true)
   }

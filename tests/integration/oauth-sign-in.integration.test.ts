@@ -33,6 +33,7 @@ import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
 import { createOAuthRoute, METHOD_IS_LAST } from "../../apps/api/routes/auth-oauth.ts"
+import { memoryAppHandOff } from "./app-hand-off.ts"
 import { PROVIDER_PROOF_REQUIRED } from "../../apps/api/routes/auth-answers.ts"
 import {
   SIGN_IN_METHOD_MAIL_JOB,
@@ -56,7 +57,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * answers the token and profile requests from a table, and any other request fails the test, so
  * nothing here reaches the network.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -185,6 +186,7 @@ function buildApp(
       rateLimits: { strictByIp: pass, strictByUser: pass, normal: pass, ...limits },
       origin: ORIGIN,
       logError: (message) => void logged.push(message),
+      appHandOff: memoryAppHandOff(),
     }),
   )
   // "Try it now" (#224): a guest account signed in on the browser that asks.

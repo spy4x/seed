@@ -11,6 +11,7 @@ import { Card } from "@spy4x/preact-ui/card"
 import { Dropdown, DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
+import { FactList } from "@spy4x/preact-ui/fact-list"
 import { Field } from "@spy4x/preact-ui/field"
 import { Input } from "@spy4x/preact-ui/input"
 import { Cluster, Stack } from "@spy4x/preact-ui/layout"
@@ -335,98 +336,134 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
           )}
         </div>
         {/* The counts are facts like the dates: no card inside the header card. */}
-        <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4" data-e2e="admin-group-counts">
-          <Fact label={t.t(`AdminGroup.members`)}>{format.number(detail.members.length)}</Fact>
-          {props.notes !== false && (
-            <Fact label={t.t(`AdminGroup.notes`)}>
-              {format.number(counts.notes)}
-              <span class="font-normal text-muted">
-                {` · `}
-                {t.t(`AdminGroup.notesInTrash`, { count: counts.deletedNotes })}
-              </span>
-            </Fact>
-          )}
-          <Fact label={t.t(`AdminGroup.tags`)}>{format.number(counts.tags)}</Fact>
-          <Fact label={t.t(`AdminGroup.openInvitations`)}>
-            {format.number(counts.pendingInvitations)}
-          </Fact>
-          {props.notes !== false && (
-            <Fact label={t.t(`AdminGroup.files`)}>
-              {format.number(counts.files)}
-              <span class="font-normal text-muted">
-                {` · ${formatBytes(counts.fileBytes, format.locale)}`}
-              </span>
-            </Fact>
-          )}
-          <Fact label={t.t(`AdminGroup.owner`)}>
-            <Link
-              href={ADMIN_PATHS.user(group.owner.id)}
-              navigate={navigate}
-              class="pc-link"
-              translate={false}
-              data-e2e="admin-group-owner"
-            >
-              {adminGroupPersonName(t, group.owner)}
-            </Link>
-          </Fact>
-          <Fact label={t.t(`AdminGroup.created`)}>
-            <When at={group.createdAt} />
-          </Fact>
-          <Fact label={t.t(`AdminGroup.timeZone`)} wrap>
-            <bdi data-e2e="admin-group-time-zone">{zoneLabel(group.timeZone, new Date())}</bdi>
-          </Fact>
-          {detail.imported && (
-            <Fact label={t.t(`AdminGroup.imported`)}>
-              <span data-e2e="admin-group-imported">
-                {detail.imported.by
-                  ? (
-                    <Rich
-                      parts={t.parts(`AdminGroup.importedBy`, {
-                        name: adminGroupPersonName(t, detail.imported.by),
-                      })}
-                      tags={{
-                        when: () => <When at={detail.imported!.at} />,
-                        person: (name: string) => (
-                          <Link
-                            href={ADMIN_PATHS.user(detail.imported!.by!.id)}
-                            navigate={navigate}
-                            class="pc-link font-normal"
-                            translate={false}
-                          >
-                            {name}
-                          </Link>
-                        ),
-                      }}
-                    />
-                  )
-                  : <When at={detail.imported.at} />}
-              </span>
-            </Fact>
-          )}
-          <Fact label={t.t(`AdminGroup.lastActivity`)}>
-            {group.lastActivityAt ? <When at={group.lastActivityAt} /> : t.t(`AdminGroup.none`)}
-          </Fact>
-          <Fact label={t.t(`AdminGroup.renews`)}>
-            {detail.billing?.currentPeriodEnd
-              ? detail.billing.cancelAtPeriodEnd
-                ? t.t(`AdminGroup.endsOn`, { date: format.date(detail.billing.currentPeriodEnd) })
-                : format.date(detail.billing.currentPeriodEnd)
-              : t.t(`AdminGroup.noSubscription`)}
-          </Fact>
-          {detail.billing && (
-            // The same subscription the owner sees on the group's Billing tab.
-            <Fact label={t.t(`AdminGroup.billing`)}>
-              <Link
-                href={ADMIN_BILLING_PATHS.customer(group.id)}
-                navigate={navigate}
-                class="pc-link"
-                data-e2e="admin-group-billing"
-              >
-                {t.t(`AdminGroup.openCustomer`)}
-              </Link>
-            </Fact>
-          )}
-        </dl>
+        <div class="-my-3" data-e2e="admin-group-counts">
+          <FactList
+            facts={[
+              {
+                label: t.t(`AdminGroup.members`),
+                value: format.number(detail.members.length),
+              },
+              ...(props.notes !== false
+                ? [{
+                  label: t.t(`AdminGroup.notes`),
+                  value: (
+                    <>
+                      {format.number(counts.notes)}
+                      <span class="font-normal text-muted">
+                        {` · `}
+                        {t.t(`AdminGroup.notesInTrash`, { count: counts.deletedNotes })}
+                      </span>
+                    </>
+                  ),
+                }]
+                : []),
+              { label: t.t(`AdminGroup.tags`), value: format.number(counts.tags) },
+              {
+                label: t.t(`AdminGroup.openInvitations`),
+                value: format.number(counts.pendingInvitations),
+              },
+              ...(props.notes !== false
+                ? [{
+                  label: t.t(`AdminGroup.files`),
+                  value: (
+                    <>
+                      {format.number(counts.files)}
+                      <span class="font-normal text-muted">
+                        {` · ${formatBytes(counts.fileBytes, format.locale)}`}
+                      </span>
+                    </>
+                  ),
+                }]
+                : []),
+              {
+                label: t.t(`AdminGroup.owner`),
+                value: (
+                  <Link
+                    href={ADMIN_PATHS.user(group.owner.id)}
+                    navigate={navigate}
+                    class="pc-link"
+                    translate={false}
+                    data-e2e="admin-group-owner"
+                  >
+                    {adminGroupPersonName(t, group.owner)}
+                  </Link>
+                ),
+              },
+              { label: t.t(`AdminGroup.created`), value: <When at={group.createdAt} /> },
+              {
+                label: t.t(`AdminGroup.timeZone`),
+                value: (
+                  <bdi data-e2e="admin-group-time-zone">
+                    {zoneLabel(group.timeZone, new Date())}
+                  </bdi>
+                ),
+              },
+              ...(detail.imported
+                ? [{
+                  label: t.t(`AdminGroup.imported`),
+                  value: (
+                    <span data-e2e="admin-group-imported">
+                      {detail.imported.by
+                        ? (
+                          <Rich
+                            parts={t.parts(`AdminGroup.importedBy`, {
+                              name: adminGroupPersonName(t, detail.imported.by),
+                            })}
+                            tags={{
+                              when: () => <When at={detail.imported!.at} />,
+                              person: (name: string) => (
+                                <Link
+                                  href={ADMIN_PATHS.user(detail.imported!.by!.id)}
+                                  navigate={navigate}
+                                  class="pc-link font-normal"
+                                  translate={false}
+                                >
+                                  {name}
+                                </Link>
+                              ),
+                            }}
+                          />
+                        )
+                        : <When at={detail.imported.at} />}
+                    </span>
+                  ),
+                }]
+                : []),
+              {
+                label: t.t(`AdminGroup.lastActivity`),
+                value: group.lastActivityAt
+                  ? <When at={group.lastActivityAt} />
+                  : t.t(`AdminGroup.none`),
+              },
+              {
+                label: t.t(`AdminGroup.renews`),
+                value: detail.billing?.currentPeriodEnd
+                  ? detail.billing.cancelAtPeriodEnd
+                    ? t.t(`AdminGroup.endsOn`, {
+                      date: format.date(detail.billing.currentPeriodEnd),
+                    })
+                    : format.date(detail.billing.currentPeriodEnd)
+                  : t.t(`AdminGroup.noSubscription`),
+              },
+              ...(detail.billing
+                ? [{
+                  // The same subscription the owner sees on the group's Billing tab.
+                  label: t.t(`AdminGroup.billing`),
+                  value: (
+                    <Link
+                      href={ADMIN_BILLING_PATHS.customer(group.id)}
+                      navigate={navigate}
+                      class="pc-link"
+                      data-e2e="admin-group-billing"
+                    >
+                      {t.t(`AdminGroup.openCustomer`)}
+                    </Link>
+                  ),
+                }]
+                : []),
+            ]}
+          />
+        </div>
         {deleted && (
           <Notice tone="danger" data-e2e="admin-group-deleted-notice">
             <Rich
@@ -470,18 +507,6 @@ function TabLabel({ text, count }: { text: string; count: number }): JSX.Element
       {text}
       <span class="rounded-full bg-canvas px-2 text-xs text-muted">{count}</span>
     </span>
-  )
-}
-
-/** One fact of the header card, cut to one line unless `wrap` lets a long value break. */
-function Fact(
-  { label, wrap, children }: { label: string; wrap?: boolean; children: ComponentChildren },
-): JSX.Element {
-  return (
-    <div class="flex min-w-0 flex-col gap-1">
-      <dt class="text-xs font-medium uppercase tracking-wide text-muted">{label}</dt>
-      <dd class={`${wrap ? `break-words` : `truncate`} text-sm font-medium`}>{children}</dd>
-    </div>
   )
 }
 
@@ -916,7 +941,6 @@ function Files(
           pageCount={Math.ceil(files.total / files.pageSize)}
           onChange={(next) => props.onFileFilter({ query: files.query, page: next })}
           label={t.t(`AdminGroup.filePages`)}
-          class="self-center"
         />
       )}
       {files && (

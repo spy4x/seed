@@ -19,6 +19,7 @@ import { passwordFailureSubject } from "@api/services/password-failures.ts"
 import { deviceFailureSubject, type SignInDevice } from "@api/services/sign-in-device.ts"
 import { PasswordLockedError, passwordLockedMessage } from "@api/services/password-locked.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
+import type { TurnstileCheck } from "@spy4x/server/http/turnstile"
 import { DEMO_ADMIN_ELSEWHERE, isAdminHost } from "../middlewares/admin-host.ts"
 import { isPublicDemoAdminLogin, PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import { authSignInSchema } from "@domain/identity"
@@ -64,6 +65,11 @@ export interface AuthRouteDependencies {
    * and the admin host gate (`createAdminHostGate`) answers its session 401 on any other host.
    */
   demo?: { adminHost: string | null } | null
+  /**
+   * Cloudflare Turnstile, asked before sign-up, a sign-in code or a reset code is mailed
+   * (docs/bot-check.md).
+   */
+  botCheck: TurnstileCheck
 }
 
 /** The answer to a wrong password. */

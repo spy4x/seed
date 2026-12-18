@@ -1,16 +1,14 @@
 import type { ComponentChildren, ComponentType, JSX } from "preact"
+import { useState } from "preact/hooks"
 import type { IconProps } from "@spy4x/preact-icons"
 import { type AuthCredentials, AuthForm } from "@spy4x/preact-system/auth-form"
 import { type AccountMenuLanguage, AccountTag } from "@spy4x/preact-system/account-menu"
 import { AppShell } from "@spy4x/preact-system/app-shell"
-import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
-import { Card } from "@spy4x/preact-ui/card"
-import { EmptyState } from "@spy4x/preact-ui/empty-state"
+import { CopyButton } from "@spy4x/preact-ui/copy-button"
 import { Link } from "@spy4x/preact-ui/link"
 import { Notice } from "@spy4x/preact-ui/notice"
 import { Stack } from "@spy4x/preact-ui/layout"
-import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { AuthCard } from "./auth-screen.tsx"
 import {
   type FrameShortcuts,
@@ -210,54 +208,6 @@ export function adminNavPath(
 }
 
 /**
- * The page of a module that has nothing yet: its title and a quiet "coming soon". It tells
- * an operator the section exists and is planned, not broken.
- */
-export function AdminComingSoon(
-  { title, description, Icon }: {
-    title: string
-    description: string
-    Icon?: ComponentType<IconProps>
-  },
-): JSX.Element {
-  const t = useAdminText()
-  return (
-    <Stack>
-      <PageHeader title={title} titleDataE2E="admin-module-title" />
-      <ComingSoonPanel
-        title={t.t("AdminFrame.comingSoon", { title })}
-        description={description}
-        Icon={Icon}
-      />
-    </Stack>
-  )
-}
-
-/** The "coming soon" panel itself, for a page and for a person tab alike. */
-export function ComingSoonPanel(
-  { title, description, Icon }: {
-    title: string
-    description: string
-    Icon?: ComponentType<IconProps>
-  },
-): JSX.Element {
-  const t = useAdminText()
-  return (
-    // A card with the empty state in its body's place: no dashed box beside the page's solid cards.
-    <Card data-e2e="admin-coming-soon">
-      <EmptyState
-        inset
-        icon={Icon && <Icon class="size-8 text-muted" aria-hidden="true" />}
-        title={title}
-        headingLevel={2}
-        description={description}
-        action={<Badge text={t.t("AdminFrame.comingSoonBadge")} tone="neutral" />}
-      />
-    </Card>
-  )
-}
-
-/**
  * The admin app's frame: the brand, the operator's name and Sign out above a column of at most 64
  * rem. Signed out, it has the brand only and a narrow column for the sign-in card.
  */
@@ -325,6 +275,9 @@ export function AdminSignInScreen(
 ): JSX.Element {
   const credentials = step === "credentials"
   const t = useAdminText()
+  // Where the last sign-in came from decides where its error shows: beside the button pressed.
+  const [fromDemo, setFromDemo] = useState(false)
+  const demoError = !!demoAdmin && credentials && fromDemo ? error : null
   const card = (
     <AuthCard
       title={t.t(credentials ? "AdminFrame.signInTitle" : "AdminFrame.codeTitle")}
@@ -335,14 +288,17 @@ export function AdminSignInScreen(
         mode="sign-in"
         step={step}
         busy={busy}
-        error={error}
+        error={demoError ? null : error}
         labels={{
           login: t.t("AdminFrame.login"),
           submitCode: t.t("AdminFrame.continue"),
           codeHint: t.t("AdminFrame.codeHint"),
         }}
         names={{ login: "login", code: "otp" }}
-        onSignIn={onSignIn}
+        onSignIn={(credentials) => {
+          setFromDemo(false)
+          onSignIn(credentials)
+        }}
         onOneTimeCode={onOneTimeCode}
       />
     </AuthCard>
@@ -354,26 +310,52 @@ export function AdminSignInScreen(
       <Notice live={false} data-e2e="admin-demo-notice">
         <Stack gap="sm">
           <p>{t.t("AdminFrame.demoNote")}</p>
-          <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-            <dt class="text-muted">{t.t("AdminFrame.demoEmail")}</dt>
+          <dl class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+            <dt class="col-span-2 text-muted sm:col-span-1">{t.t("AdminFrame.demoEmail")}</dt>
             <dd>
-              <code data-e2e="admin-demo-email">{demoAdmin.email}</code>
+              <code dir="ltr" data-e2e="admin-demo-email">{demoAdmin.email}</code>
             </dd>
-            <dt class="text-muted">{t.t("AdminFrame.demoPassword")}</dt>
             <dd>
-              <code data-e2e="admin-demo-password">{demoAdmin.password}</code>
+              <CopyButton
+                class="shrink-0"
+                textToCopy={demoAdmin.email}
+                copyLabel={t.t("AdminFrame.demoCopyEmail")}
+                copiedLabel={t.t("AdminFrame.demoCopied")}
+                failedLabel={t.t("AdminFrame.demoCopyFailed")}
+                data-e2e="admin-demo-copy-email"
+              />
+            </dd>
+            <dt class="col-span-2 text-muted sm:col-span-1">{t.t("AdminFrame.demoPassword")}</dt>
+            <dd>
+              <code dir="ltr" data-e2e="admin-demo-password">{demoAdmin.password}</code>
+            </dd>
+            <dd>
+              <CopyButton
+                class="shrink-0"
+                textToCopy={demoAdmin.password}
+                copyLabel={t.t("AdminFrame.demoCopyPassword")}
+                copiedLabel={t.t("AdminFrame.demoCopied")}
+                failedLabel={t.t("AdminFrame.demoCopyFailed")}
+                data-e2e="admin-demo-copy-password"
+              />
             </dd>
           </dl>
           <div>
             <Button
               variant="secondary"
-              disabled={busy}
-              onClick={() => onSignIn({ login: demoAdmin.email, password: demoAdmin.password })}
+              busy={busy}
+              onClick={() => {
+                setFromDemo(true)
+                onSignIn({ login: demoAdmin.email, password: demoAdmin.password })
+              }}
               data-e2e="admin-demo-sign-in"
             >
               {t.t("AdminFrame.demoSignIn")}
             </Button>
           </div>
+          {demoError && (
+            <Notice tone="danger" urgent data-e2e="admin-demo-error">{demoError}</Notice>
+          )}
         </Stack>
       </Notice>
       {card}

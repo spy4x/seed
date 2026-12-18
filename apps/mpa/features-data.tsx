@@ -27,18 +27,9 @@ import { Shot } from "./components/shot.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { Language } from "@domain/identity"
 import { DEFAULT_LANGUAGE, languageList, localePath } from "./languages.ts"
-import { BROWSER_SUITE_COUNT } from "./repo-facts.ts"
+import { qualityLead } from "./repo-facts.ts"
 import { REPOSITORY_URL } from "./site.tsx"
 import type { Site } from "./use-site.tsx"
-
-/**
- * The Quality section's lead, with the browser suites counted at build (`repo-facts.ts`), or none.
- */
-function qualityLead(t: Site["t"]): string {
-  return BROWSER_SUITE_COUNT === undefined
-    ? t.t(`FeatureQuality.leadUncounted`)
-    : t.t(`FeatureQuality.lead`, { count: BROWSER_SUITE_COUNT })
-}
 
 /** A file or folder of the repository on GitHub, for the "where in the code" links. */
 export function source(path: string): string {
@@ -155,7 +146,7 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
             </span>,
           ],
           notYet: [{ label: t.t(`FeatureBilling.notYet1`) }],
-          code: { label: t.t(`FeatureBilling.code`), href: source(`docs/billing.md`) },
+          code: { label: t.t(`FeatureBilling.code`), href: href(`/docs/billing`) },
           shots: true,
           visual: (
             <WindowFrame variant="browser" title={appAddress(`/groups`)}>
@@ -262,7 +253,7 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
             t.t(`FeatureOffline.fact2`),
             t.t(`FeatureOffline.fact3`),
           ],
-          code: { label: t.t(`FeatureOffline.code`), href: source(`docs/offline.md`) },
+          code: { label: t.t(`FeatureOffline.code`), href: href(`/docs/offline`) },
           visual: <FeatureLoop loop="offline" />,
         },
         {
@@ -289,10 +280,11 @@ export function tiers({ t, href, rich, language }: Site): readonly Tier[] {
             t.t(`FeaturePush.fact2`),
             t.t(`FeaturePush.fact3`),
             t.t(`FeaturePush.fact4`),
+            t.t(`FeaturePush.fact5`),
           ],
           code: {
             label: t.t(`FeaturePush.code`),
-            href: source(`apps/api/services/web-push-service.ts`),
+            href: source(`libs/server/push/web-push-service.ts`),
           },
           shots: true,
           visual: (
@@ -475,7 +467,7 @@ export interface FeaturePage {
   summary: string
   /** "How it works", one or two short paragraphs. Empty, the section is not drawn. */
   how: readonly string[]
-  /** The written guide on GitHub, until the site has the docs. */
+  /** The written guide: a site path, such as `/docs/billing`, when published; else its GitHub file. */
   guide?: string
   /** The code "Read the code" opens, when the feature's own code link is a guide. */
   code?: string
@@ -580,7 +572,7 @@ export const FEATURE_PAGES: readonly FeaturePage[] = [
     answer: `FeaturePageBilling.answer`,
     summary: `FeaturePageBilling.summary`,
     how: [`FeaturePageBilling.how1`, `FeaturePageBilling.how2`],
-    guide: source(`docs/billing.md`),
+    guide: `/docs/billing`,
     code: source(`apps/api/features/billing/`),
     questions: [
       {
@@ -652,7 +644,7 @@ export const FEATURE_PAGES: readonly FeaturePage[] = [
     answer: `FeaturePageOffline.answer`,
     summary: `FeaturePageOffline.summary`,
     how: [`FeaturePageOffline.how1`, `FeaturePageOffline.how2`],
-    guide: source(`docs/offline.md`),
+    guide: `/docs/offline`,
     code: source(`apps/spa/src/offline/`),
     questions: [
       {

@@ -62,6 +62,8 @@ Next.js SaaS Starter は MIT ライセンスの無料テンプレートで、メ
 
 出典：[Next.js SaaS Starter](https://github.com/nextjs/saas-starter)、[Open SaaS](https://github.com/wasp-lang/open-saas)、[Makerkit の価格](https://makerkit.dev/pricing)、[Supastarter](https://supastarter.dev/)、[Seed の README](https://github.com/spy4x/seed)。Makerkit の価格は割引後のもので、定価は 349 ドルと 649 ドルです。「未確認」は、私が読んだページに記載が見つからなかったという意味で、機能がないという意味ではありません。
 
+[完全な比較表](/ja/compare)では、Next.js SaaS Starter を含む 6 つのスターターを並べて比べています。
+
 ## どの代替を選ぶべきか
 
 **Next.js のまま、もっと揃ったものが欲しい。** Makerkit か Supastarter を購入しましょう。どちらも招待とロール付きの組織機能があり、Supastarter は席数課金と 5 つの決済サービスに対応しています。Makerkit Lite は無料・MIT ですが、チームも課金もありません。

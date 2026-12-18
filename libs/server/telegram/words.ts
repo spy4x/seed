@@ -1,6 +1,7 @@
 /**
  * The `app` catalog on the server, for what Telegram shows: the bot's answers and the
- * notifications it sends. The chat says what the inbox says, in the same words.
+ * notifications it sends, which web pushes say too. The chat and the push say what the inbox says,
+ * in the same words.
  *
  * @module
  */

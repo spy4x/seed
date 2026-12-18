@@ -18,7 +18,7 @@ error answers included.
 | `Referrer-Policy: no-referrer`                                                                                                     | No address leaves in a `Referer`; some carry a reset code or a token.           |
 | `X-Frame-Options: DENY`, and `frame-ancestors 'none'` in the policy                                                                | No site can show the app in a frame to trick a click.                           |
 | `Strict-Transport-Security: max-age=15552000; includeSubDomains`                                                                   | For 180 days the browser reaches the domain and its subdomains over HTTPS only. |
-| `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`                                                       | Another site can neither hold a handle on the app's window nor embed its files. |
+| `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`                                                       | Another site can neither hold a handle on the app's window nor embed its files (the MPA's images excepted, below). |
 | `Origin-Agent-Cluster`, `X-DNS-Prefetch-Control`, `X-Download-Options`, `X-Permitted-Cross-Domain-Policies`, `X-XSS-Protection: 0` | The remaining defaults of Hono's `secureHeaders`, which the helper wraps.       |
 
 `Strict-Transport-Security` covers subdomains, so every host under the product's domain must be
@@ -39,6 +39,7 @@ over plain HTTP, so development is not affected.
 | `base-uri`        | `'self'`                                                                                        | An injected `<base>` cannot move the app's relative addresses to another site.                                           |
 | `form-action`     | `'self'`                                                                                        | A form posts to the app only.                                                                                            |
 | `frame-ancestors` | `'none'`                                                                                        | No framing.                                                                                                              |
+| `script-src`, `frame-src` | also `https://challenges.cloudflare.com` when `SPA_TURNSTILE_SITE_KEY` is set | Cloudflare's bot-check script and widget ([Bot check](bot-check.md)). |
 
 There is no `'unsafe-inline'` and no `'unsafe-eval'`. The service worker and the web manifest need
 no directive of their own: `worker-src` falls back to `script-src`, and `manifest-src` to
@@ -66,7 +67,8 @@ nginx serves the SPA, so the library's middleware cannot run there. Two files ca
 - **At container start:** `apps/spa/csp-connect.sh` sets the error tracker's origin from
   `SPA_ERROR_REPORT_DSN`, the only part of the policy that differs between environments. It accepts
   an `http` or `https` address of letters, digits and `.:/@_-` only. Anything else stops the
-  container, naming the variable but not its value.
+  container, naming the variable but not its value. The same script allows Cloudflare's origin in
+  `script-src` and `frame-src` when `SPA_TURNSTILE_SITE_KEY` is set ([Bot check](bot-check.md)).
 
 nginx drops every inherited `add_header` in a block that has one of its own. So a new `location`
 with an `add_header` must include the header file again; `e2e/spa/security-headers.spa.ts` checks
@@ -98,8 +100,9 @@ so a refusal, a 404 and a 500 carry them too. A WebSocket upgrade passes through
 | ------------------------------------------------------- | --------------------- | -------------------------------------------------------- |
 | `default-src`, `script-src`, `style-src`, `connect-src` | `'self'`              | Always.                                                  |
 | `img-src`                                               | `'self'`, `data:`     | Always.                                                  |
-| `img-src`                                               | also `https:`         | On a blog post's page, `/blog/<slug>` in any language.   |
+| `img-src`                                               | also `https:`         | On the blog's list and a post's page, in any language.   |
 | `script-src`, `connect-src`                             | also the Umami origin | With `MPA_UMAMI_ORIGIN` set ([Analytics](analytics.md)). |
+| `script-src`, `frame-src` | also `https://challenges.cloudflare.com` | With `TURNSTILE_SITE_KEY` set ([Bot check](bot-check.md)). |
 | `form-action`                                           | `'self'`              | Always.                                                  |
 | `form-action`                                           | also the SPA's origin | When `MPA_DOMAIN` differs from `DOMAIN`.                 |
 | `form-action` | also the demo's origin | When `DEMO_ORIGIN` is set ([demo](demo.md#a-demo-on-its-own-host)). |
@@ -108,8 +111,10 @@ so a refusal, a 404 and a 500 carry them too. A WebSocket upgrade passes through
 | `frame-ancestors`                                       | `'none'`              | Always.                                                  |
 
 A post's cover and the images in its body are `https:` addresses wherever the operator keeps them
-([Blog](blog.md)). Only operators write posts, and an image runs no code. Every other page, the
-blog's index included, keeps `img-src 'self' data:`.
+([Blog](blog.md)). Only operators write posts, and an image runs no code. Every other page keeps
+`img-src 'self' data:`. The MPA's images, any response whose `Content-Type` is `image/*`, send
+`Cross-Origin-Resource-Policy: cross-origin`, so a feed reader on another origin can show the
+images of the RSS feed.
 
 No page has an inline script: the script that wakes a page's islands is a file from the site's own
 origin, so `'self'` covers it. The pricing page's form posts to the MPA, which redirects to the

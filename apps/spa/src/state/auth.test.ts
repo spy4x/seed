@@ -1,15 +1,19 @@
 import { expect } from "@std/expect"
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
-import { type User, UserMFAStatus } from "@domain/identity"
+import { BOT_CHECK_FIELD, type User, UserMFAStatus } from "@domain/identity"
+import type { PasskeyBrowser } from "@spy4x/platform/browser/passkey"
 import {
   bootstrapSession,
+  checkTotp,
   confirmProviderSignUp,
   deleteAccount,
+  requestPasswordReset,
   requestSignInCode,
   resendResetCode,
   resetPassword,
   settleOwedSignOut,
   signIn,
+  signInWithPasskey,
   signOut,
   signUp,
   totpConnectFinish,
@@ -19,6 +23,7 @@ import {
   verifySignInCode,
   verifySignUp,
 } from "./auth.ts"
+import { startPassedBotCheck } from "./bot-check-testing.ts"
 import { sessionState, signOutChosen } from "./session.ts"
 
 const realFetch = globalThis.fetch
@@ -582,6 +587,28 @@ describe("a sign-up from an invitation link", () => {
     expect(sent).toEqual([{ path: "/api/auth/sign-up/confirm", body: { invitation: "AbC_9" } }])
   })
 
+  it("sends the bot check's token with each request that mails a code, once", async () => {
+    const stop = startPassedBotCheck("token-1")
+    try {
+      const sent = recording()
+      await signUp("ann@example.com", "long-enough", "")
+      await signUp("ann@example.com", "long-enough", "")
+      startPassedBotCheck("token-2")
+      await requestSignInCode("ann@example.com", null, "")
+      startPassedBotCheck("token-3")
+      await requestPasswordReset("ann@example.com", "")
+
+      expect(sent.map(({ path, body }) => [path, body?.[BOT_CHECK_FIELD]])).toEqual([
+        ["/api/auth/password/sign-up", "token-1"],
+        ["/api/auth/password/sign-up", ""],
+        ["/api/auth/code", "token-2"],
+        ["/api/auth/password/forgot", "token-3"],
+      ])
+    } finally {
+      stop()
+    }
+  })
+
   it("sends no invitation field without one", async () => {
     const sent = recording()
     await signUp("ann@example.com", "long-enough", "")
@@ -598,7 +625,7 @@ describe("a sign-up from an invitation link", () => {
     const message = "New accounts on this server are by invitation. Ask a member to invite you."
     recording(403, { error: { code: "forbidden", reason: "SIGN_UP_CLOSED", message } })
 
-    expect(await signUp("ann@example.com", "long-enough", "")).toEqual({
+    expect(await signUp("ann@example.com", "long-enough", "")).toMatchObject({
       ok: false,
       error: message,
     })
@@ -778,7 +805,7 @@ describe("the mailed code steps (#752)", () => {
     expect(await verifySignInCode("aB3x_Q9k")).toEqual({ ok: false, dead: true })
 
     answers(400, { error: { code: "bad_request", message: "That code isn't right." } })
-    expect(await verifySignInCode("aB3x_Q9k")).toEqual({
+    expect(await verifySignInCode("aB3x_Q9k")).toMatchObject({
       ok: false,
       error: "That code isn't right.",
     })
@@ -802,7 +829,7 @@ describe("the mailed code steps (#752)", () => {
     })
 
     globalThis.fetch = () => Promise.resolve(Response.json({ error: "Too many" }, { status: 429 }))
-    expect(await requestSignInCode("ann@example.com", null, "")).toEqual({
+    expect(await requestSignInCode("ann@example.com", null, "")).toMatchObject({
       ok: false,
       error: "Too many",
       field: false,
@@ -880,5 +907,132 @@ describe("which end of a session is the person's own choice", () => {
 
     expect(sessionState.value.user).toBeNull()
     expect(signOutChosen.value).toBe(false)
+  })
+})
+
+describe("a session that still owes its one-time code has no user", () => {
+  beforeEach(() => useFlagStorage(memoryFlags()))
+  afterEach(() => {
+    useFlagStorage(undefined)
+    globalThis.fetch = realFetch
+    sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false, isReady: false }
+  })
+
+  it("ignores the remembered user when /me answers 202", async () => {
+    meAnswers(202)
+
+    await bootstrapSession(() => ({ id: 5 } as User))
+
+    expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+
+  it("leaves the user empty when the password check answers 202", async () => {
+    meAnswers(202)
+
+    const result = await signIn("ada@example.com", "secret-pass")
+
+    expect(result).toEqual({ ok: true, mfaRequired: true })
+    expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+})
+
+describe("signing in while the server cannot be reached (#1690)", () => {
+  const unreachable = () => Promise.reject(new TypeError("Failed to fetch"))
+  let signalled: string[] = []
+  /** A device that picks passkey `cred-1` and records each passkey signalled as unknown. */
+  const device: PasskeyBrowser = {
+    PublicKeyCredential: {
+      parseCreationOptionsFromJSON: (options) =>
+        options as unknown as PublicKeyCredentialCreationOptions,
+      parseRequestOptionsFromJSON: (options) =>
+        options as unknown as PublicKeyCredentialRequestOptions,
+      signalUnknownCredential: ({ credentialId }) => {
+        signalled.push(credentialId)
+        return Promise.resolve()
+      },
+    },
+    credentials: {
+      create: () => Promise.resolve(null),
+      get: () =>
+        Promise.resolve({
+          toJSON: () => ({ id: "cred-1", rawId: "cred-1", type: "public-key", response: {} }),
+        }),
+    },
+  }
+  beforeEach(() => {
+    useFlagStorage(memoryFlags())
+    signalled = []
+  })
+  afterEach(() => {
+    useFlagStorage(undefined)
+    globalThis.fetch = realFetch
+    sessionState.value = { ...sessionState.value, user: null, isMfaRequired: false, isReady: false }
+  })
+
+  it("answers a password sign-in as offline and leaves the session alone", async () => {
+    globalThis.fetch = unreachable
+
+    const result = await signIn("ada@example.com", "secret-pass")
+
+    expect(result).toEqual({ ok: false, mfaRequired: false, offline: true })
+    expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.isMfaRequired).toBe(false)
+  })
+
+  it("answers a one-time code as offline and still waits for the second factor", async () => {
+    sessionState.value = { ...sessionState.value, isMfaRequired: true }
+    globalThis.fetch = unreachable
+
+    const result = await checkTotp("123456")
+
+    expect(result).toEqual({ ok: false, offline: true })
+    expect(sessionState.value.user).toBeNull()
+    expect(sessionState.value.isMfaRequired).toBe(true)
+  })
+
+  it("stays silent when the passkey options request was aborted", async () => {
+    const controller = new AbortController()
+    controller.abort()
+    globalThis.fetch = unreachable
+
+    const answer = await signInWithPasskey({ signal: controller.signal, browser: device })
+
+    expect(answer).toEqual({ ok: false, cancelled: true })
+  })
+
+  it("answers as offline when the passkey options request cannot reach the server", async () => {
+    globalThis.fetch = unreachable
+
+    const answer = await signInWithPasskey({ browser: device })
+
+    expect(answer).toEqual({ ok: false, cancelled: false, picked: false, error: "", offline: true })
+  })
+
+  it("answers as offline after a picked passkey when its check cannot reach the server", async () => {
+    globalThis.fetch = (input) =>
+      new URL(String(input), "http://x").pathname.endsWith("/options")
+        ? Promise.resolve(Response.json({ challenge: "c", rpId: "example.com" }))
+        : unreachable()
+
+    const answer = await signInWithPasskey({ browser: device })
+
+    expect(answer).toEqual({ ok: false, cancelled: false, picked: true, error: "", offline: true })
+    expect(signalled).toEqual([])
+  })
+
+  it("signs in with a picked passkey when the server answers", async () => {
+    globalThis.fetch = (input) =>
+      Promise.resolve(
+        new URL(String(input), "http://x").pathname.endsWith("/options")
+          ? Response.json({ challenge: "c", rpId: "example.com" })
+          : Response.json(user),
+      )
+
+    const answer = await signInWithPasskey({ browser: device })
+
+    expect(answer).toEqual({ ok: true, mfaRequired: false })
+    expect(sessionState.value.user?.id).toBe(1)
   })
 })

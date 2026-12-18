@@ -10,6 +10,7 @@ import type { EmailSender } from "@spy4x/email/sender"
 import type { EmailMessage } from "@spy4x/email/message"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { AuthAuditEventType } from "@domain/identity"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
 import { SignUpOutcome } from "../../apps/api/services/sign-up.ts"
@@ -44,7 +45,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * Sign-up that proves the address first (#142), through the exact `createSignIn`, `AppDbBase` and
  * worker job the app runs, on a schema built from every migration. The request must do the same
  * work for every address and never ask whether an account uses it; only the right code may tell.
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when
  * they are missing rather than skipping.
  */
 
@@ -209,6 +210,7 @@ function authApp(signIn: SignIn): Hono<APIContext> {
     createAuthRoute({
       signIn,
       emit: () => {},
+      botCheck: BOT_CHECK_OFF,
       mutationGuards: testMutationGuards,
       rateLimits: createAuthRateLimits(generousLimits),
       totpFailures: fakeTotpFailures([]),

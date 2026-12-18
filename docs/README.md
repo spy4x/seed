@@ -30,6 +30,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
   rehearse it.
 - [Sign in with Google and GitHub](sign-in-providers.md): registering the providers and what a
   person gets.
+- [Bot check](bot-check.md): Cloudflare Turnstile on the forms that mail a typed address, off
+  until its two keys are set.
 - [Guest accounts](guests.md): "Try it now" without signing up, keeping the account, the limits
   and the clean-up.
 - [Set up billing](billing.md): paid plans through Stripe, test mode first, then live.
@@ -75,7 +77,7 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
   tasks and how to read its results.
 - [Run the browser tests](browser-tests.md): the Playwright specs in e2e/, and which of them CI
   runs.
-- [Postgres 18 upgrade](postgres-18-upgrade.md): once per server that ran Postgres 16.
+- [Postgres upgrade](postgres-upgrade.md): once per server that ran an older Postgres major.
 
 ## Concepts
 
@@ -104,7 +106,7 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [Settings](settings.md): every variable of the env file.
 - [Writing the docs](writing-docs.md): how a guide here is written and published.
 - [API errors](api-errors.md): the one error body every API answer that is not a success has.
-- [API reference](token-api.md): personal API tokens and the notes API they reach.
+- [API reference](token-api.md): personal API tokens and the notes and tags API they reach.
 - [Connect an AI assistant](mcp.md): the MCP endpoint, its notes tools, and Claude Desktop, Claude
   Code or another MCP client set up with a personal token.
 - [Security headers](security-headers.md)

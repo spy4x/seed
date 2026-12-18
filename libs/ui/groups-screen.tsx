@@ -7,6 +7,7 @@ import { DropdownItem } from "@spy4x/preact-ui/dropdown"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { Stack } from "@spy4x/preact-ui/layout"
+import { useFocusAfterRemoval } from "@spy4x/preact-ui/use-focus-after-removal"
 import { Link } from "@spy4x/preact-ui/link"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { GROUP_RESTORE_DAYS, type GroupColor, GroupRole } from "@domain/groups"
@@ -15,6 +16,7 @@ import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import { GROUP_PATHS, type Navigate } from "./progressive.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 
 /** The page that creates a group: the same editor as a group's own page, with empty fields. */
 export const NEW_GROUP_PATH = GROUP_PATHS.new
@@ -57,16 +59,16 @@ export interface GroupsScreenProps {
   /** The list is being fetched. */
   loading: boolean
   /** Why the list could not be read, or `null`. */
-  error: string | null
+  error: Message | null
   /**
    * Why the last read of the list failed, or `null`. With no groups to show it takes the place of
    * the list, with "Try again" and no "New group": the person may well have groups.
    */
-  loadError?: string | null
+  loadError?: Message | null
   /** Reads the list again, from "Try again" after a failed read. */
   onRetry?: () => void
   /** Why a restore was refused, shown above the deleted groups, or `null`. */
-  restoreError?: string | null
+  restoreError?: Message | null
   /** Restores a deleted group. */
   onRestore?: (groupId: string) => void
   /** The group being restored, or `null`. */
@@ -100,17 +102,20 @@ export function GroupsScreen(
     selectedId,
     navigate,
     loading,
-    error,
-    loadError = null,
+    error: rawError,
+    loadError: rawLoadError = null,
     onRetry,
     deleted = [],
-    restoreError = null,
+    restoreError: rawRestoreError = null,
     onRestore,
     restoringId = null,
     invitations,
   }: GroupsScreenProps,
 ): JSX.Element {
   const t = useAppText()
+  const error = messageText(t, rawError)
+  const loadError = messageText(t, rawLoadError)
+  const restoreError = messageText(t, rawRestoreError)
   // A refused restore has no field to fix, so focus lands on the message above the list. The
   // disclosure opens for it, or the message would be hidden.
   const restoreMessage = useRef<HTMLDivElement>(null)
@@ -120,6 +125,19 @@ export function GroupsScreen(
     if (disclosure.current) disclosure.current.open = true
     restoreMessage.current?.focus()
   }, [restoreError])
+
+  // After a restore the row leaves the deleted list, and focus goes to the next deleted row. With
+  // none left the whole disclosure goes, so focus goes to the restored group's own row link.
+  const groupList = useRef<HTMLUListElement>(null)
+  const deletedList = useRef<HTMLUListElement>(null)
+  const restored = useRef(restoringId)
+  restored.current = restoringId ?? restored.current
+  useFocusAfterRemoval(deletedList, deleted.map((group) => group.id), restoringId, {
+    fallback: () =>
+      groupList.current?.querySelector<HTMLElement>(
+        `[data-e2e="group-${restored.current}"] [data-e2e=group-open]`,
+      ),
+  })
 
   // A failed read with nothing to show is not "no groups": the page says so and offers a retry,
   // and "New group" waits until the list is known.
@@ -184,6 +202,7 @@ export function GroupsScreen(
         : (
           <Card>
             <ul
+              ref={groupList}
               class="divide-y divide-subtle"
               data-e2e="group-list"
               aria-label={t.t(`Groups.listLabel`)}
@@ -219,7 +238,7 @@ export function GroupsScreen(
             </div>
             {deleted.length > 0 && (
               <Card>
-                <ul class="divide-y divide-subtle" data-e2e="deleted-group-list">
+                <ul ref={deletedList} class="divide-y divide-subtle" data-e2e="deleted-group-list">
                   {deleted.map((group) => (
                     <li
                       key={group.id}

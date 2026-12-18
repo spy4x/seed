@@ -28,14 +28,14 @@ import {
   catalogSettingsLine,
   filterCatalogItems,
 } from "./admin-catalog.tsx"
+import { AdminCatalogItemScreen } from "./admin-catalog-item.tsx"
 import {
-  AdminCatalogItemScreen,
   type AdminCatalogItemScreenProps,
   type CatalogItemDraft,
   catalogItemDraft,
   catalogItemFields,
   type CatalogShareLinksState,
-} from "./admin-catalog-item.tsx"
+} from "./admin-catalog-item-draft.ts"
 import {
   AdminCatalogSourceEditorScreen,
   AdminCatalogSourcesScreen,
@@ -247,6 +247,7 @@ describe("the catalog list", () => {
     items: [ROW],
     sources: [],
     tracking: true,
+    posts: false,
     ...patch,
   })
 
@@ -491,7 +492,7 @@ function ItemEditor(
   const [current, setCurrent] = useState(item)
   const [busy, setBusy] = useState(false)
   const props: AdminCatalogItemScreenProps = {
-    item: current,
+    item: reorder ? current : item,
     settings: SETTINGS,
     categories: [categoryOf()],
     loading: false,
@@ -539,6 +540,7 @@ function sourceOf(overrides: Partial<CatalogLinkSource> = {}): CatalogLinkSource
     id: ZALO,
     name: "Zalo group A",
     slug: "zalo-a",
+    tone: "",
     position: 0,
     linkCount: 3,
     createdAt: NOW,
@@ -915,6 +917,42 @@ describe("the item editor", () => {
       .toBe(`/api/admin/catalog/photos/${PHOTOS[0]}/full`)
   })
 
+  it("keeps showing the same photo in the lightbox when an earlier photo becomes ready", async () => {
+    const firstPreparing = { ...ITEM_SAVED.photos[0], state: "preparing" as const }
+    await mount(
+      <ItemEditor
+        calls={[]}
+        item={{ ...ITEM_SAVED, photos: [firstPreparing, ITEM_SAVED.photos[1]] }}
+      />,
+    )
+    await clickOn(find("[data-e2e=catalog-item-photo-open]"))
+    const shown = () => find("dialog[open] img").getAttribute("src")
+    expect(shown()).toBe(`/api/admin/catalog/photos/${PHOTOS[1]}/full`)
+
+    // The earlier photo finishes preparing while the lightbox is open.
+    await mount(<ItemEditor calls={[]} item={ITEM_SAVED} />)
+    expect(shown()).toBe(`/api/admin/catalog/photos/${PHOTOS[1]}/full`)
+
+    // Arrow keys still move from the photo being viewed to the newly ready earlier one.
+    const dialog = find<HTMLDialogElement>("dialog[open]")
+    dialog.querySelector("button")!.focus()
+    await act(() => {
+      dialog.dispatchEvent(
+        new window.KeyboardEvent("keydown", {
+          key: "ArrowLeft",
+          bubbles: true,
+        }) as unknown as Event,
+      )
+    })
+    expect(shown()).toBe(`/api/admin/catalog/photos/${PHOTOS[0]}/full`)
+
+    // Removing the photo currently open closes the lightbox instead of showing another.
+    await mount(
+      <ItemEditor calls={[]} item={{ ...ITEM_SAVED, photos: [ITEM_SAVED.photos[1]] }} />,
+    )
+    expect(document.querySelector("dialog[open]")).toBeNull()
+  })
+
   it("shows a zoom glyph on a photo that opens, and no lightbox or glyph on one being prepared", async () => {
     const preparing = { ...ITEM_SAVED.photos[1], state: "preparing" as const }
     await mount(
@@ -1004,7 +1042,14 @@ describe("the catalog in en-XA", () => {
     await mount(
       <I18nContext.Provider value={ADMIN_PSEUDO}>
         <ListScreen
-          catalog={{ settings: SETTINGS, categories, items: ROWS, sources: [], tracking: true }}
+          catalog={{
+            settings: SETTINGS,
+            categories,
+            items: ROWS,
+            sources: [],
+            tracking: true,
+            posts: false,
+          }}
         />
         <AdminCatalogCategoriesScreen
           categories={categories}

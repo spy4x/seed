@@ -2,6 +2,7 @@ import type postgres from "postgres"
 import {
   attemptFailureLine,
   ensureScheduledOutboxEvent,
+  type JobHandler,
   JobPublisher,
   type OutboxKindFilter,
   OutboxProcessor,
@@ -15,19 +16,28 @@ import type { StarterDataPlan } from "./starter-data.ts"
 import type { PasswordResetMailDeps } from "./password-reset-mail.ts"
 import type { SubscribersSetup } from "../subscribers/subscribers.ts"
 import { JOB_RETRY } from "./job-failures.ts"
-import { JOB_AGGREGATE, JOB_AGGREGATE_ID, LEGACY_JOB_AGGREGATE_ID } from "./jobs.ts"
-import { type JobDefinition, type JobDeps, JOBS, SLOW_JOB_KINDS } from "./registry.ts"
+import { JOB_AGGREGATE, JOB_AGGREGATE_ID, jobTrace, LEGACY_JOB_AGGREGATE_ID } from "./jobs.ts"
+import type { EmailMessage } from "@spy4x/email/message"
+import {
+  BULK_JOB_KINDS,
+  type JobDefinition,
+  type JobDeps,
+  JOBS,
+  SLOW_JOB_KINDS,
+} from "./registry.ts"
 import type { ServerFiles } from "../files/files.ts"
 import { NOTES_ON } from "../notes/setup.ts"
 
 /**
- * The worker's outbox lanes, one processor each (docs/jobs.md, "Lanes"): the slow jobs, and every
- * other row, group changes included. Each lane runs one row at a time, so a batch of photos never
- * holds a sign-in code back. Together they claim every kind exactly once.
+ * The worker's outbox lanes, one processor each (docs/jobs.md, "Lanes"): the image jobs, the bulk
+ * jobs, and every other row, group changes included. Each lane runs one row at a time, so a batch
+ * of photos or a newsletter send never holds a sign-in code back. Together they claim every kind
+ * exactly once.
  */
 export const OUTBOX_LANES: readonly OutboxKindFilter[] = [
   { only: SLOW_JOB_KINDS },
-  { except: SLOW_JOB_KINDS },
+  { only: BULK_JOB_KINDS },
+  { except: [...SLOW_JOB_KINDS, ...BULK_JOB_KINDS] },
 ]
 
 /**
@@ -59,7 +69,8 @@ export const OUTBOX_LANES: readonly OutboxKindFilter[] = [
  * `jobs` is {@link JOBS} unless a test passes its own list. `files` is where the data export jobs
  * keep the person's file; without it they fail and are retried (docs/data-export.md). With
  * `telegram`, a notification also goes to the person's linked Telegram chat; without it,
- * those jobs send nothing. `imageScratch` is where image processing writes its files;
+ * those jobs send nothing. With `push`, a notification written with `{ push: true }` goes to every
+ * device of its person; without it, those jobs send nothing. `imageScratch` is where image processing writes its files;
  * without it, those jobs fail and are retried. With `indexNow`, the `blog.indexnow` job tells
  * IndexNow that a post's addresses changed, and the `catalog.indexnow` job those of an item, named
  * as `catalogPages` says; without it, those jobs send nothing. With
@@ -93,6 +104,7 @@ export function createOutboxProcessor(
   autoPost: JobDeps["autoPost"] = undefined,
   catalogPages: JobDeps["catalogPages"] = undefined,
   notes: JobDeps["notes"] = NOTES_ON,
+  push: JobDeps["push"] = null,
   lane?: OutboxKindFilter,
 ): OutboxProcessor {
   const notifier = new GroupChangeNotifier(sql)
@@ -106,6 +118,7 @@ export function createOutboxProcessor(
     sampleData,
     files,
     telegram,
+    push,
     imageScratch,
     indexNow,
     crosspost,
@@ -123,7 +136,9 @@ export function createOutboxProcessor(
     new PostgresOutboxRepository(sql, { kinds: lane }),
     new JobPublisher({
       aggregateType: JOB_AGGREGATE,
-      handlers: Object.fromEntries(jobs.map((job) => [job.kind, job.handler(deps)])),
+      handlers: Object.fromEntries(
+        jobs.map((job) => [job.kind, job.sendsMail ? tracedMailJob(job, deps) : job.handler(deps)]),
+      ),
       fallback: provider ? new SeatSyncPublisher(sql, notifier) : notifier,
     }),
     {
@@ -134,6 +149,20 @@ export function createOutboxProcessor(
       ...JOB_RETRY,
     },
   )
+}
+
+/**
+ * A mail job's handler, built for each run with a sender that stamps every mail with the trace of
+ * the request that queued the run (`enqueueJob`'s `trace`). A run no request queued sends without
+ * one, and the SMTP sender makes a request id of its own.
+ */
+function tracedMailJob(job: JobDefinition, deps: JobDeps): JobHandler {
+  const { sender } = deps.mail
+  return async (event) => {
+    const trace = await jobTrace(deps.sql, event.id)
+    const traced = sender && { send: (message: EmailMessage) => sender.send({ ...message, trace }) }
+    await job.handler({ ...deps, mail: { ...deps.mail, sender: traced } })(event)
+  }
 }
 
 /** The repeating jobs' schedules, split the way the processor takes them. */

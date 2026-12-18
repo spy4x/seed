@@ -27,7 +27,7 @@ newsletter. [Seed's apps](apps.md) says which a product keeps.
 
 ## The data
 
-Postgres 18 is the source of truth; the apps reach it through PgBouncer. A browser's data is a
+Postgres 19 is the source of truth; the apps reach it through PgBouncer. A browser's data is a
 local copy in IndexedDB, filled by a pull of what changed since its cursor
 ([offline.md](offline.md)).
 
@@ -65,11 +65,11 @@ product adds more in `SUBSCRIBER_LISTS` (`libs/domain/subscribers`), with no sch
 The API writes a `subscription_requests` row and an outbox job. Only the worker signs links and
 sends mail, as with a password reset.
 
-| Job                        | Queued by                                         | The worker                                          |
-| -------------------------- | ------------------------------------------------- | --------------------------------------------------- |
-| `subscribers.confirm-mail` | `POST /api/subscribers`, alike for any address    | Signs the confirm token, sends, deletes the request |
-| `subscribers.welcome-mail` | A successful confirm                              | Sends the welcome, if the address is still listed   |
-| `subscribers.send-issue`   | `deno task subscribers:send <list> <issue.json>`  | Sends the issue; a retry mails only who missed it   |
+| Job                        | Queued by                                                       | The worker                                          |
+| -------------------------- | --------------------------------------------------------------- | --------------------------------------------------- |
+| `subscribers.confirm-mail` | `POST /api/subscribers`, alike for any address                  | Signs the confirm token, sends, deletes the request |
+| `subscribers.welcome-mail` | A successful confirm                                            | Sends the welcome, if the address is still listed   |
+| `subscribers.send-issue`   | `subscribers:send` ([how](development.md#mailing-list-issues))  | Sends the issue; a retry mails only who missed it   |
 
 | Setting                        | What it does                                                    |
 | ------------------------------ | --------------------------------------------------------------- |
@@ -90,17 +90,26 @@ and the worker drops subscriber jobs.
   client's post passes, and a cross-site browser post gets 403. It accepts only the version 2
   tokens Seed signs.
 - **Rate limits.** Per address on subscribing and on every token check, three confirm mails an
-  hour per e-mail address, and 30 an hour for the whole site. Over a mail limit the answer is the
-  same 202, and nothing is sent. Valkey keys the budget by an HMAC, so it holds no address.
+  hour per e-mail address, three per form ticket, and 30 an hour for the whole site. Over a mail
+  limit the answer is the same 202, and nothing is sent. Valkey keys the address budget by an
+  HMAC and the ticket budget by a hash, so it holds no address and no ticket. The request that
+  spends the site's last mail of the hour logs a warning, without the address.
 - **Bots.** Every public form that mails an address nobody has confirmed yet (the newsletter,
   password sign-up, the sign-in code and forgot password) carries a honeypot field. A post with
   the field missing or filled gets the usual 400 and no mail. **A new form of that kind needs it
   too**: `honeypotSchema` (`@domain/identity`) in its route's schema, and `honeypotField()`
   (`@spy4x/preact-ui/honeypot`) in its form, read with `libs/ui/honeypot.tsx` in the SPA.
+- **Form tickets.** The newsletter forms also post a `ticket`: the MPA asks
+  `GET /api/subscribers/ticket` for one on each page view, and the SPA when its form opens. The
+  ticket is signed with a key derived from `SUBSCRIBERS_SECRET` and lasts a day. The API mails
+  only for a ticket at least two seconds old, so a script that posts without opening the form
+  gets a 202 and no mail.
 - **Cleanup.** The nightly cleanup removes requests older than a day.
 
 **Issues.** `subscribers:send` runs in the worker container and reads `{ id, subject, preheader?,
-blocks }`. Each block is a `heading`, a `paragraph`, a `list` or a `button`. Rerunning the same
+blocks }`. Each block is a `heading`, a `paragraph`, a `list`, a `button` or an `image`
+(`{ src, alt, href }`: a picture linked to `href`; `src` is an `https:` or `http:` address in plain
+ASCII, or the send stops with an error). Rerunning the same
 `id` mails only who has not got it. In development the mail lands in `dev_mail`, without the
 `List-Unsubscribe` header.
 

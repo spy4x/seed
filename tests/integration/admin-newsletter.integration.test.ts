@@ -40,7 +40,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * applied: the list joins confirmed rows and queued confirm mails, its search, filter and paging,
  * the numbers, the sent issues, and the two actions with their audit rows.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 

@@ -6,10 +6,18 @@ import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import type { SubscriberStore } from "@spy4x/server/subscribers"
 import { createMemorySubscriberStore } from "@spy4x/server/subscribers/memory"
 import type { SubscriberList } from "@domain/subscribers"
-import type { Language } from "@domain/identity"
+import { BOT_CHECK_FIELD, BOT_CHECK_FIELD_CODE, type Language } from "@domain/identity"
 import {
+  type TurnstileCheck as BotCheck,
+  TurnstileResult as BotCheckResult,
+} from "@spy4x/server/http/turnstile"
+import { BOT_CHECK_OFF, TEST_BOT_CHECK_TOKEN, testBotCheck } from "../_testing/bot-check.ts"
+import {
+  createFormTickets,
   createListCrypto,
   createRecipientLimitKey,
+  SUBSCRIBE_TICKET_MIN_AGE_MS,
+  SUBSCRIBE_TICKET_TTL_MS,
   type SubscribersSetup,
 } from "@server/subscribers/subscribers.ts"
 import {
@@ -22,6 +30,7 @@ import {
 import {
   createSubscriberRateLimits,
   SUBSCRIBE_MAILS_PER_RECIPIENT,
+  SUBSCRIBE_MAILS_PER_TICKET,
   SUBSCRIBE_MAILS_SITE_WIDE,
 } from "../middlewares/subscriber-rate-limits.ts"
 import {
@@ -38,16 +47,40 @@ const SETUP: SubscribersSetup = {
   previousSecrets: [],
 }
 
-/** A new in-process store each call, standing in for one limiter's share of Valkey. */
-function memoryStore(): RateLimitStore {
+/**
+ * A new in-process store each call, standing in for one limiter's share of Valkey. Each read
+ * adds the limiter's `name` to `spent`.
+ */
+function memoryStore(name: string, spent: string[] = []): RateLimitStore {
   const entries = new Map<string, unknown>()
   return createKvStore({
     backend: {
-      get: (key) => Promise.resolve(entries.get(key)),
+      get: (key) => Promise.resolve(void spent.push(name)).then(() => entries.get(key)),
       set: (key, value) => Promise.resolve(void entries.set(key, value)),
       delete: (key) => Promise.resolve(void entries.delete(key)),
     },
   })
+}
+
+/** The route's clock in every test: a fixed instant, moved by a test that needs time to pass. */
+const START = Date.UTC(2026, 11, 7, 12)
+
+/** The limiters a subscribe spends after the IP's: none of them may move for a refused ticket. */
+const MAIL_BUDGETS = [
+  `ratelimit-subscribe-recipient`,
+  `ratelimit-subscribe-site`,
+  `ratelimit-subscribe-ticket`,
+]
+
+let ticketsIssued = 0
+
+/**
+ * A ticket signed with `setup` as if issued `ageMs` before {@link START}. Each call stamps a
+ * different millisecond, so no two share a ticket's budget.
+ */
+async function ticketAged(ageMs: number, setup = SETUP): Promise<string> {
+  const issuedAt = START - ageMs - ticketsIssued++
+  return await (await createFormTickets(setup, () => issuedAt)).issue()
 }
 
 interface Built {
@@ -58,19 +91,31 @@ interface Built {
   /** Every language kept for a subscriber, with its list and address. */
   remembered: [SubscriberList, string, Language][]
   logged: string[]
+  /** The name of every limiter read, once per read. */
+  spent: string[]
+  /** The route's clock; a test sets `at` to move it. */
+  clock: { at: number }
 }
 
 function buildApp(
-  { setup = SETUP, strictLimit = 1_000, store = createMemorySubscriberStore() }: {
+  {
+    setup = SETUP,
+    strictLimit = 1_000,
+    store = createMemorySubscriberStore(),
+    botCheck = BOT_CHECK_OFF,
+  }: {
     setup?: SubscribersSetup | null
     strictLimit?: number
     store?: SubscriberStore
+    botCheck?: BotCheck
   } = {},
 ): Built {
   const confirmMails: Built["confirmMails"] = []
   const welcomeMails: Built["welcomeMails"] = []
   const remembered: Built["remembered"] = []
   const logged: string[] = []
+  const spent: string[] = []
+  const clock = { at: START }
   const line = (...args: unknown[]) => void logged.push(args.map(String).join(` `))
   const route = createSubscribersRoute({
     setup,
@@ -79,9 +124,10 @@ function buildApp(
     rateLimits: createSubscriberRateLimits({
       windowMs: 60_000,
       strictLimit,
-      store: memoryStore,
+      store: (name) => memoryStore(name, spent),
       recipientKey: async (email) => await (await createRecipientLimitKey(SETUP))(email),
     }),
+    now: () => clock.at,
     requestConfirmMail: (list, email, language) =>
       Promise.resolve(void confirmMails.push([list, email, language])),
     requestWelcomeMail: (list, email, language) =>
@@ -89,6 +135,7 @@ function buildApp(
     rememberLanguage: (list, email, language) =>
       Promise.resolve(void remembered.push([list, email, language])),
     log: { error: line, warn: line },
+    botCheck,
   })
   return {
     app: mountRoute(`/subscribers`, route, null),
@@ -97,17 +144,26 @@ function buildApp(
     welcomeMails,
     remembered,
     logged,
+    spent,
+    clock,
   }
 }
 
-/** Posts `body` as a form does: an object gets the empty honeypot field unless it names its own. */
-function subscribe(app: Built["app"], body: unknown, headers = sameOriginWithoutCookieHeaders) {
+/**
+ * Posts `body` as a form does: an object gets the empty honeypot field and a fresh ticket a
+ * minute old, unless it names its own (`ticket: undefined` posts none).
+ */
+async function subscribe(
+  app: Built["app"],
+  body: unknown,
+  headers = sameOriginWithoutCookieHeaders,
+) {
   return app.request(`${API_URL}/subscribers`, {
     method: `POST`,
     headers: { ...headers },
     body: typeof body === `string`
       ? body
-      : JSON.stringify({ ...EMPTY_HONEYPOT, ...body as object }),
+      : JSON.stringify({ ...EMPTY_HONEYPOT, ticket: await ticketAged(60_000), ...body as object }),
   })
 }
 
@@ -245,6 +301,40 @@ describe(`POST /api/subscribers`, () => {
     )
   })
 
+  it(`warns in the log, without an address, when the site's last confirm mail of the hour is queued`, async () => {
+    const { app, confirmMails, logged } = buildApp()
+    const logAfter: number[] = []
+    for (let attempt = 0; attempt < SUBSCRIBE_MAILS_SITE_WIDE; attempt++) {
+      const headers = { ...sameOriginWithoutCookieHeaders, "x-real-ip": `192.0.2.${attempt + 1}` }
+      await subscribe(app, { email: `stranger${attempt}@example.com`, list: `news` }, headers)
+      logAfter.push(logged.length)
+    }
+
+    expect(confirmMails.length).toBe(SUBSCRIBE_MAILS_SITE_WIDE)
+    // Silent until the last slot, then one line.
+    expect(logAfter.slice(0, -1).every((count) => count === 0)).toBe(true)
+    expect(logged.length).toBe(1)
+    expect(logged[0]).toContain(`site-wide`)
+    expect(logged[0]).not.toContain(`@`)
+  })
+
+  it(`queues nothing and logs no second warning for the requests after the site's budget is spent`, async () => {
+    const { app, confirmMails, logged } = buildApp()
+    const extra = 5
+    for (let attempt = 0; attempt < SUBSCRIBE_MAILS_SITE_WIDE + extra; attempt++) {
+      const headers = { ...sameOriginWithoutCookieHeaders, "x-real-ip": `192.0.2.${attempt + 1}` }
+      const response = await subscribe(
+        app,
+        { email: `stranger${attempt}@example.com`, list: `news` },
+        headers,
+      )
+      expect(response.status).toBe(202)
+    }
+
+    expect(confirmMails.length).toBe(SUBSCRIBE_MAILS_SITE_WIDE)
+    expect(logged.length).toBe(1)
+  })
+
   it(`refuses a body over 4 KiB and a cross-site post`, async () => {
     const { app, confirmMails } = buildApp()
     const big = JSON.stringify({ email: `ada@example.com`, list: `news` }) +
@@ -272,6 +362,7 @@ describe(`POST /api/subscribers`, () => {
   it(`answers 503 on every subscribe, confirm and unsubscribe route when subscriptions are off`, async () => {
     const { app, confirmMails } = buildApp({ setup: null })
     expect((await subscribe(app, { email: `ada@example.com`, list: `news` })).status).toBe(503)
+    expect((await app.request(`${API_URL}/subscribers/ticket`)).status).toBe(503)
     expect((await app.request(`${API_URL}/subscribers/confirm?list=news&token=t`)).status).toBe(503)
     expect((await app.request(`${API_URL}/subscribers/unsubscribe?list=news`)).status).toBe(503)
     expect(confirmMails).toEqual([])
@@ -288,6 +379,168 @@ describe(`POST /api/subscribers`, () => {
     const off = await buildApp({ setup: null }).app.request(`${API_URL}/subscribers`)
     expect(off.status).toBe(200)
     expect(await off.json()).toEqual({ enabled: false })
+  })
+})
+
+describe(`POST /api/subscribers with the bot check on`, () => {
+  const ada = { email: `ada@example.com`, list: `news` }
+  const fromClient = { ...sameOriginWithoutCookieHeaders, "x-real-ip": `192.0.2.7` }
+
+  it(`queues the confirm mail for a token Cloudflare passes, sending the client's address`, async () => {
+    const { botCheck, asked } = testBotCheck(`pass`)
+    const { app, confirmMails } = buildApp({ botCheck })
+
+    const response = await subscribe(
+      app,
+      { ...ada, [BOT_CHECK_FIELD]: TEST_BOT_CHECK_TOKEN },
+      fromClient,
+    )
+
+    expect(response.status).toBe(202)
+    expect(confirmMails).toEqual([[`news`, `ada@example.com`, null]])
+    expect(asked).toEqual([{
+      secret: `test-secret`,
+      response: TEST_BOT_CHECK_TOKEN,
+      remoteip: `192.0.2.7`,
+    }])
+  })
+
+  it(`refuses a body without a token as a bad field, queueing nothing`, async () => {
+    const { botCheck, asked } = testBotCheck(`pass`)
+    const { app, confirmMails } = buildApp({ botCheck })
+
+    const response = await subscribe(app, ada)
+
+    expect(response.status).toBe(400)
+    const error = await apiError(response)
+    expect(error.reason).toBe(`validation`)
+    expect(error.fields).toEqual({ [BOT_CHECK_FIELD]: { code: BOT_CHECK_FIELD_CODE } })
+    expect(confirmMails).toEqual([])
+    expect(asked).toEqual([])
+  })
+
+  it(`refuses a token Cloudflare fails with the same answer, queueing nothing`, async () => {
+    const { botCheck } = testBotCheck(`fail`)
+    const { app, confirmMails } = buildApp({ botCheck })
+
+    const response = await subscribe(app, { ...ada, [BOT_CHECK_FIELD]: TEST_BOT_CHECK_TOKEN })
+
+    expect(response.status).toBe(400)
+    expect((await apiError(response)).fields).toEqual({
+      [BOT_CHECK_FIELD]: { code: BOT_CHECK_FIELD_CODE },
+    })
+    expect(confirmMails).toEqual([])
+  })
+
+  it(`answers 503 and queues nothing while Cloudflare cannot be reached`, async () => {
+    const { botCheck } = testBotCheck(`down`)
+    const { app, confirmMails } = buildApp({ botCheck })
+
+    const response = await subscribe(app, { ...ada, [BOT_CHECK_FIELD]: TEST_BOT_CHECK_TOKEN })
+
+    expect(response.status).toBe(503)
+    expect((await apiError(response)).reason).toBe(`BOT_CHECK_UNAVAILABLE`)
+    expect(confirmMails).toEqual([])
+  })
+
+  it(`spends no mail budget of the address on a refused token`, async () => {
+    let cloudflarePasses = false
+    const botCheck = {
+      enabled: true,
+      verify: () =>
+        Promise.resolve(cloudflarePasses ? BotCheckResult.Passed : BotCheckResult.Refused),
+    }
+    const { app, confirmMails } = buildApp({ botCheck })
+    for (let attempt = 0; attempt <= SUBSCRIBE_MAILS_PER_RECIPIENT; attempt++) {
+      await subscribe(app, ada)
+    }
+
+    cloudflarePasses = true
+    const response = await subscribe(app, { ...ada, [BOT_CHECK_FIELD]: TEST_BOT_CHECK_TOKEN })
+
+    expect(response.status).toBe(202)
+    expect(confirmMails).toEqual([[`news`, `ada@example.com`, null]])
+  })
+})
+
+describe(`the subscribe form's ticket`, () => {
+  const ada = { email: `ada@example.com`, list: `news` }
+
+  /** Posts `ticket` for Ada and says what it cost: the answer, the mails and the budgets read. */
+  async function post(ticket: string | undefined) {
+    const built = buildApp()
+    const response = await subscribe(built.app, { ...ada, ticket })
+    return {
+      status: response.status,
+      body: await response.json(),
+      mails: built.confirmMails.length,
+      budgetsSpent: built.spent.filter((name) => MAIL_BUDGETS.includes(name)),
+    }
+  }
+  const refused = { status: 202, body: {}, mails: 0, budgetsSpent: [] }
+
+  it(`answers a post without a ticket 202 and mails nothing, spending no mail budget`, async () => {
+    expect(await post(undefined)).toEqual(refused)
+  })
+
+  it(`answers a malformed ticket and one signed with another secret 202 and mails nothing`, async () => {
+    const foreign = await ticketAged(60_000, {
+      secret: `another-subscribers-secret-0123456789abcdef`,
+      previousSecrets: [],
+    })
+    expect(await post(`not-a-ticket`)).toEqual(refused)
+    expect(await post(foreign)).toEqual(refused)
+  })
+
+  it(`refuses a ticket longer than 512 characters with 400 before checking its signature`, async () => {
+    const built = buildApp()
+    const response = await subscribe(built.app, { ...ada, ticket: `x`.repeat(513) })
+    expect(response.status).toBe(400)
+    expect(built.confirmMails).toHaveLength(0)
+    expect(built.spent.filter((name) => MAIL_BUDGETS.includes(name))).toEqual([])
+  })
+
+  it(`answers an expired ticket 202 and mails nothing`, async () => {
+    expect(await post(await ticketAged(SUBSCRIBE_TICKET_TTL_MS + 1_000))).toEqual(refused)
+  })
+
+  it(`answers a ticket stamped in the future 202 and mails nothing`, async () => {
+    expect(await post(await ticketAged(-10_000))).toEqual(refused)
+  })
+
+  it(`answers a ticket one second old 202 and mails nothing: a person needs longer to type`, async () => {
+    expect(await post(await ticketAged(1_000))).toEqual(refused)
+  })
+
+  it(`queues the confirm mail for a ticket at least two seconds old`, async () => {
+    const answer = await post(await ticketAged(SUBSCRIBE_TICKET_MIN_AGE_MS))
+    expect({ status: answer.status, mails: answer.mails }).toEqual({ status: 202, mails: 1 })
+  })
+
+  it(`stops mailing for one ticket after three uses in the hour, from any IP`, async () => {
+    const { app, confirmMails } = buildApp()
+    const ticket = await ticketAged(60_000)
+    for (let use = 0; use <= SUBSCRIBE_MAILS_PER_TICKET; use++) {
+      const headers = { ...sameOriginWithoutCookieHeaders, "x-real-ip": `192.0.2.${use + 1}` }
+      const body = { email: `person${use}@example.com`, list: `news`, ticket }
+      expect((await subscribe(app, body, headers)).status).toBe(202)
+    }
+    expect(confirmMails.length).toBe(SUBSCRIBE_MAILS_PER_TICKET)
+  })
+
+  it(`hands out an uncached ticket that a post accepts two seconds later, and not before`, async () => {
+    const { app, clock, confirmMails } = buildApp()
+    const answer = await app.request(`${API_URL}/subscribers/ticket`)
+    expect(answer.status).toBe(200)
+    expect(answer.headers.get(`cache-control`)).toBe(`no-store`)
+    const { ticket } = await answer.json()
+    expect(typeof ticket).toBe(`string`)
+
+    await subscribe(app, { ...ada, ticket })
+    expect(confirmMails.length).toBe(0)
+    clock.at += SUBSCRIBE_TICKET_MIN_AGE_MS
+    await subscribe(app, { ...ada, ticket })
+    expect(confirmMails.length).toBe(1)
   })
 })
 

@@ -55,10 +55,12 @@ The deploy stops when one of the first two is empty.
 - It copies the env file to `infra/envs/.env` on the server, readable by the deploy user only.
 - It creates the web push keys (`infra/configs/vapid.json`) on the server when they are missing. It
   never sends yours and never replaces existing ones.
-- It starts the product first: the database, Valkey, the migrations, the API, the worker and the
-  SPA (unless `SPA=false`), and the file store (Garage), the website and the admin app when their
-  profiles are on. Everything else, such as
-  monitoring, starts after. A failed migration fails the deploy.
+- It starts the product first: the database, PgBouncer, Valkey, the migrations, the API, the worker
+  and the SPA (unless `SPA=false`), and the file store (Garage), the website and the admin app when
+  their profiles are on. Everything else, such as monitoring, starts after. When a deploy recreates
+  the database container, Compose stops PgBouncer first and starts it again once Postgres is
+  healthy, so PgBouncer never keeps a cached failed DNS lookup for `db`. A failed migration fails
+  the deploy.
 - Once the app is up, it removes the images older builds left untagged (`image prune --force`,
   with the engine `CONTAINER_PROVIDER` names), so they do not fill the disk. Images of services
   whose profile is off stay. A failed prune prints a warning and the deploy still succeeds.
@@ -78,8 +80,8 @@ git switch --detach <commit>
 deno task deploy
 ```
 
-A rollback does not undo the database or Valkey. Before you roll back past a migration, read traps
-10 and 11 in [the handoff](handoff.md#traps-in-this-codebase).
+A rollback does not undo the database or Valkey. Before you roll back past a migration or a
+worker job split, read traps 10, 11 and 14 in [the handoff](handoff.md#traps-in-this-codebase).
 
 ## A server deployed with an older Seed
 
@@ -97,9 +99,9 @@ Do these once, before or right after its next deploy.
 3. When the deploy stops at "Starting the app" naming a port, something else on the server holds
    it. Set the variable it names, such as `GRAFANA_HOST_PORT`, to a free `127.0.0.1:<port>` and
    deploy again. Nothing was changed before the stop.
-4. A server that ran Postgres 16 stops at "Starting the app" too, and keeps serving. Move the data
-   with `deno task db:upgrade-18` on the server, as
-   [the Postgres 18 upgrade guide](postgres-18-upgrade.md) says.
+4. A server that ran an older Postgres stops at "Starting the app" too, and keeps serving. Move
+   the data with `deno task db:upgrade` on the server, as
+   [the Postgres upgrade guide](postgres-upgrade.md) says.
 
 That first deploy also recreates the project's network, so it removes and recreates every container
 of the project, the database included. Expect a short outage of everything, not the usual restart

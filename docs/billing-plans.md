@@ -8,7 +8,7 @@ This page shows how to change a plan, add one, or add a new limit that a plan se
 
 ## The plans
 
-The catalog is `PLANS` in `libs/domain/billing/+lib.ts`:
+The catalog is `PLANS` in `libs/domain/billing/plans.ts`:
 
 | Plan id | Name | Price                    | Yearly price | Trial   | Stripe price       |
 | ------- | ---- | ------------------------ | ------------ | ------- | ------------------ |
@@ -107,8 +107,8 @@ says what it needs, and the plan answers.
 | `memberRoles`    | no      | yes    | A member is promoted (`GroupMemberRoleCommand`)              |
 | `maxNotes`       | 10      | no cap | A note is created, or notes move into the group              |
 | `maxMembers`     | 3       | 50     | An invitation is created or accepted                         |
-| `maxAttachments` | 100     | no cap | An attachment is signed or confirmed: files of every kind     |
-| `storageBytes`   | 200 MiB | 10 GiB | The same: the bytes of those files                           |
+| `maxAttachments` | 100     | no cap | An attachment is signed or confirmed, or notes carrying files move into the group: files of every kind |
+| `storageBytes`   | 200 MiB | 10 GiB | The same: the bytes of those files                                                                     |
 
 A limit of `null` means no cap. Each plan also has `attachments` rules for one file and one record
 (`maxFileBytes` 2 MiB, `maxPerRecord` 10 on both plans). They are not sold by a plan, so they hold
@@ -150,7 +150,7 @@ owner.
 
 ## Add a limit or a feature
 
-1. Add the key to `FeatureKey` or `LimitKey` in `libs/domain/billing/+lib.ts`. TypeScript then asks
+1. Add the key to `FeatureKey` or `LimitKey` in `libs/domain/billing/plans.ts`. TypeScript then asks
    for it in every plan and in `UNLIMITED`.
 2. Give it a refusal message: its wording in `REFUSAL_KEYS` (`libs/ui/plan-refusal.tsx`), and
    those keys in the app's catalogs in `i18n/app/`. TypeScript asks for the entry; without it the

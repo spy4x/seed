@@ -148,10 +148,23 @@ it(`says the result of a refund that got no answer is unknown, never that nothin
   expect(error!.message).toContain(`Check the customer in Stripe`)
 })
 
-it(`marks the API's unclear answer as unknown, and Stripe's plain refusal as a refusal`, async () => {
-  let answer = fail(502, `Stripe did not answer clearly`, `result_unknown`)
+it(`marks the API's unclear answer and plain 5xx errors as unknown, and plain refusals as refusals`, async () => {
+  // Status below 500 proves the `result_unknown` reason alone marks the outcome unclear, rather
+  // than falling through to the status >= 500 rule.
+  let answer = fail(409, `Stripe did not answer clearly`, `result_unknown`)
   const { state } = await opened((_path, init) => init?.method === `POST` ? answer : undefined)
   state.openDialog(`refund`)
+  await state.act({ kind: `refund`, paymentId: `pi_1`, note: `` })
+  expect(state.dialog.value.error?.unknown).toBe(true)
+
+  answer = fail(409, `Already refunded.`)
+  await state.act({ kind: `refund`, paymentId: `pi_1`, note: `` })
+  expect(state.dialog.value.error).toEqual({
+    unknown: false,
+    message: `Already refunded.`,
+  })
+
+  answer = fail(502, `Bad Gateway`)
   await state.act({ kind: `refund`, paymentId: `pi_1`, note: `` })
   expect(state.dialog.value.error?.unknown).toBe(true)
 

@@ -346,6 +346,40 @@ describe("GroupsScreen", () => {
     expect(focused()).toBe("group-restore-error")
   })
 
+  it("moves focus to the next row's Restore button when a middle deleted group is restored", async () => {
+    const deleted = ["d-1", "d-2", "d-3"].map((id) => ({
+      id,
+      name: id,
+      deletedAt: "2026-01-01T00:00:00.000Z",
+    }))
+    const props = { ...defaults, onRestore: () => {} }
+    await mount(<GroupsScreen {...props} deleted={deleted} />)
+    find("[data-e2e=deleted-group-d-2] [data-e2e=group-restore]").focus()
+    await rerender(<GroupsScreen {...props} deleted={deleted} restoringId="d-2" />)
+    await rerender(
+      <GroupsScreen {...props} deleted={[deleted[0], deleted[2]]} restoringId={null} />,
+    )
+    expect(
+      document.activeElement === find("[data-e2e=deleted-group-d-3] [data-e2e=group-restore]"),
+    ).toBe(true)
+  })
+
+  it("moves focus to the restored group's own row link when no deleted group is left", async () => {
+    const deleted = [{ id: "d-1", name: "Old", deletedAt: "2026-01-01T00:00:00.000Z" }]
+    const props = { ...defaults, onRestore: () => {} }
+    await mount(<GroupsScreen {...props} deleted={deleted} />)
+    find("[data-e2e=group-restore]").focus()
+    await rerender(<GroupsScreen {...props} deleted={deleted} restoringId="d-1" />)
+    const restored = { id: "d-1", name: "Old", role: GroupRole.OWNER }
+    await rerender(
+      <GroupsScreen {...props} groups={[restored, ...defaults.groups]} deleted={[]} />,
+    )
+    expect(has("[data-e2e=deleted-groups]")).toBe(false)
+    expect(
+      document.activeElement === find("[data-e2e=group-d-1] [data-e2e=group-open]"),
+    ).toBe(true)
+  })
+
   it("leaves the deleted groups out when there are none", async () => {
     await mount(<GroupsScreen {...defaults} />)
     expect(has("[data-e2e=deleted-groups]")).toBe(false)
@@ -481,7 +515,7 @@ describe("GroupEditorScreen header", () => {
       )
       const fact = find("[data-e2e=group-general-time-zone]").textContent
       expect(fact).toContain("Time zone")
-      expect(fact).toContain("Berlin, Europe · GMT+1")
+      expect(fact).toContain("Berlin, Europe\u00a0· GMT+1")
       expect(fact).toContain("Days and months start at midnight here, for everyone in the group.")
       expect(has("#group-time-zone")).toBe(false)
       await act(() => render(null, root!))
@@ -692,7 +726,7 @@ describe("GroupEditorScreen header", () => {
       // The name keeps its own direction in a right-to-left sentence, and the button's name stays
       // plain: a `<bdi>`, not invisible marks.
       const deleteButton = find("[data-e2e=group-move-all-delete]")
-      expect(deleteButton.innerHTML).toContain(`<bdi>Team</bdi>`)
+      expect(deleteButton.innerHTML).toContain(`<bdi translate="no">Team</bdi>`)
       expect(deleteButton.textContent).toBe(`Delete "Team"…`)
 
       await click("[data-e2e=group-move-all-delete]")
@@ -717,6 +751,26 @@ describe("GroupEditorScreen header", () => {
       expect(find("[data-e2e=group-move-all-done]").textContent).toContain(
         `Moved 0 notes and 1 tag from "Team"`,
       )
+    })
+
+    it("says the other group without quotes when the target group's name is unknown", async () => {
+      const screen = (props: Partial<GroupEditorScreenProps>) => (
+        <GroupEditorScreen {...mover} onMoveAll={() => {}} {...props} />
+      )
+      await mount(screen({}))
+      await click("[data-e2e=group-move-all-open]")
+      await rerender(screen({ moveAllResult: { count: 3, toName: null } }))
+      const done = find("[data-e2e=group-move-all-done]")
+      expect(done.textContent).toContain(`Moved 3 notes from "Team" to the other group.`)
+      expect(done.textContent).not.toContain(`"the other group"`)
+      expect([...done.querySelectorAll("bdi")].map((node) => node.textContent)).toEqual([`Team`])
+
+      await rerender(screen({ moveAllResult: { count: 3, tags: 2, toName: null } }))
+      expect(done.textContent).toContain(
+        `Moved 3 notes and 2 tags from "Team" to the other group.`,
+      )
+      expect(done.textContent).not.toContain(`"the other group"`)
+      expect([...done.querySelectorAll("bdi")].map((node) => node.textContent)).toEqual([`Team`])
     })
 
     it("offers no delete after the move when the group cannot be deleted, and keeping the group closes", async () => {
@@ -1575,6 +1629,16 @@ describe("InvitationNewScreen", () => {
     )
   })
 
+  it("shows a refusal that is not about the address under the form, with the address not marked invalid", async () => {
+    await mount(<InvitationNewScreen {...page} />)
+    await rerender(<InvitationNewScreen {...page} formError="No connection to the server." />)
+    expect(find("[data-e2e=invitation-error]").textContent).toContain(
+      "No connection to the server.",
+    )
+    expect(find("[data-e2e=invitation-email]").getAttribute("aria-invalid")).toBe(null)
+    expect(focused()).toBe("invitation-error")
+  })
+
   it("draws a placeholder only after 300 ms while the group is read, and says it is loading", async () => {
     await mount(<InvitationNewScreen {...page} group={null} loading />)
     expect(has("[data-e2e=invitation-loading]")).toBe(false)
@@ -1702,12 +1766,12 @@ describe("SeatPriceConfirm", () => {
   it("says what one more member adds a month, or a year for a group billed yearly", async () => {
     await mount(<SeatPriceConfirm seatPrice={seatPrice} checked={false} />)
     expect(find("[data-e2e=seat-price]").textContent).toContain(
-      "Each new member adds €9.00 a month, so one more member takes the group from €18.00 to €27.00.",
+      "Each new member adds €9 a month, so one more member takes the group from €18 to €27.",
     )
     const yearly = { ...seatPrice, amount: 4000, period: BillingPeriod.Yearly }
     await rerender(<SeatPriceConfirm seatPrice={yearly} checked={false} />)
     expect(find("[data-e2e=seat-price]").textContent).toContain(
-      "Each new member adds €40.00 a year, so one more member takes the group from €80.00 to €120.00.",
+      "Each new member adds €40 a year, so one more member takes the group from €80 to €120.",
     )
   })
 
@@ -1989,7 +2053,7 @@ describe("GroupEditorScreen form", () => {
     expect(fieldset.querySelectorAll("input[type=radio][name=color]")).toHaveLength(18)
     const names = texts("[data-e2e=group-color] label")
     expect(names[0]).toBe("No colour")
-    expect(names.slice(1, 3)).toEqual(["Gray", "Red"])
+    expect(names.slice(1, 3)).toEqual(["Grey", "Red"])
     expect(names.at(-1)).toBe("Pick a custom colour")
   })
 
@@ -2142,7 +2206,7 @@ describe("GroupEditorScreen form", () => {
       />,
     )
     const zone = find<HTMLInputElement>("#group-time-zone")
-    expect(zone.value).toBe("Berlin, Europe · GMT+1")
+    expect(zone.value).toBe("Berlin, Europe\u00a0· GMT+1")
     expect(
       find("[data-e2e=group-color]").compareDocumentPosition(zone) &
         window.Node.DOCUMENT_POSITION_FOLLOWING,
@@ -2182,7 +2246,7 @@ describe("GroupEditorScreen form", () => {
 
     expect(find("[data-e2e=group-time-zone-elsewhere]").textContent).toBe(
       // The zone is isolated, so a right-to-left sentence keeps it whole.
-      "Someone else changed this to \u2068Bangkok, Asia · GMT+7\u2069 while you were editing. Save to use yours, or Discard.",
+      "Someone else changed this to \u2068Bangkok, Asia\u00a0· GMT+7\u2069 while you were editing. Save to use yours, or Discard.",
     )
   })
 
@@ -2318,7 +2382,7 @@ describe("group editor, as the server draws it", () => {
     // No colour, the 16 presets and Custom.
     expect(radios.length).toBe(18)
     for (const radio of radios) expect(radio).toContain(`name="color"`)
-    for (const name of ["No colour", "Gray", "Yellow", "Pink", "Pick a custom colour"]) {
+    for (const name of ["No colour", "Grey", "Yellow", "Pink", "Pick a custom colour"]) {
       expect(form).toMatch(new RegExp(`>${name}</`))
     }
   })
@@ -2481,6 +2545,15 @@ describe("the group screens in the en-XA pseudo-language", () => {
         groupName="Team"
         targets={[{ id: `g-2`, name: `Family` }]}
         result={{ count: 3, tags: 1, toName: `Family` }}
+        onDelete={() => {}}
+      />,
+      [`GroupMoveAll.keep`],
+    )
+    await expectTranslated(
+      <GroupMoveAllForm
+        groupName="Team"
+        targets={[{ id: `g-2`, name: `Family` }]}
+        result={{ count: 3, toName: null }}
         onDelete={() => {}}
       />,
       [`GroupMoveAll.keep`],
@@ -2725,5 +2798,16 @@ describe("the group screens in the en-XA pseudo-language", () => {
         `GroupActivity.openNote`,
       ],
     )
+  })
+})
+
+describe("GroupMoveAllForm with no group to move to", () => {
+  it("moves nothing when submitted", async () => {
+    const move = spy<[string]>()
+    await mount(<GroupMoveAllForm groupName="Team" targets={[]} onMove={move.fn} />)
+
+    await submit("[data-e2e=group-move-all-to]")
+
+    expect(move.calls).toEqual([])
   })
 })

@@ -23,7 +23,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `db:migrate`                 | Applies the SQL migrations in `libs/server/db/migrations`                                       |
 | `db:seed`                    | Adds the demo data and the development administrator                                           |
 | `db:reset`                   | Drops, migrates and seeds a development database (`ENV=dev` only)                               |
-| `db:upgrade-18`              | Once per server: moves the data from Postgres 16 to 18 ([guide](postgres-18-upgrade.md))        |
+| `db:upgrade`                 | Once per server: moves the data from an older Postgres to 19 ([guide](postgres-upgrade.md))     |
 | `errors:setup`               | With the `errors` profile: makes GlitchTip's projects and fills the two DSNs ([guide](stack.md#error-tracking)) |
 | **Checks and tests**         |                                                                                                 |
 | `check`                      | `check:all` in a slot of `heavy.sh` (below the table)                                           |
@@ -33,6 +33,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `lint:check`, `lint:fix`     | Lint, or lint and fix                                                                           |
 | `fmt:check`, `fmt:fix`       | Check the format, or format                                                                     |
 | `ts:check`                   | Type check                                                                                      |
+| `audit`                      | Fails on a known advisory in a locked npm package; CI's `audit` step ([how to fix or accept one](woodpecker-ci-setup.md#overview)) |
 | `test`                       | Unit tests, in parallel; one file or folder too (below the table)                               |
 | `test:integration`           | Integration tests (Postgres, Valkey); one file or folder too                                    |
 | `test:integration:throwaway` | The same, against a Postgres and Valkey of their own, removed when it ends                      |
@@ -96,20 +97,40 @@ affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without 
 variables, runs them all.
 
 `deno task hooks:install` sets `core.hooksPath`, which git keeps in the config every worktree
-shares, so run it once. Before each push the hook runs `deno install --frozen`, as CI does, trying
-again after 10 and 30 seconds as CI does, and then `deno task check` in CI's locale (`en_US.UTF-8`) on the working tree, not on the pushed
-commit, in a `heavy.sh` slot when the machine has one (above). It refuses the push when either
-fails, so a stale `deno.lock` stops here instead of in CI. A push that changes only internal
-Markdown runs `deno task fmt:check` instead: root `*.md`, any
+shares, so run it once. The hook picks one of three checks from the files the push changes against
+`origin/main`.
+
+The full check runs when the push sets `FULL_CHECK=1` (`FULL_CHECK=1 git push`), changes
+`deno.lock` or any `deno.json` or `deno.jsonc`, changes a path git quotes, or has no history shared
+with `origin/main`. It runs `deno install --frozen` with CI's three attempts (after 10 and 30
+seconds), and then each task `check:all` depends on, one after another, in CI's locale
+(`en_US.UTF-8`) on the working tree, all in one `heavy.sh` slot when the machine has one (above).
+It refuses the push when any fails, so a stale `deno.lock` stops here instead of in CI, and ends
+its output with the red tasks and their failure lines, such as a failed test's name. When no
+`heavy.sh` slot comes free within `HEAVY_MAX_WAIT`, it refuses the push with exit 75, names no task
+red, and asks you to push again later: the check did not run. `deno task check:all` runs those
+tasks in parallel and stops the rest when one fails, so its output may name no failure.
+
+The scoped check runs for any other code push, in seconds rather than the full check's minutes. It
+runs the same install, then `fmt:check` and `lint:check` on the whole repository, `deno check` of
+the changed `.ts` and `.tsx` files, and `deno task test` of each changed test file and of the
+`<name>.test.ts` or `<name>.test.tsx` next to each changed source file, deleted or not, in the same
+locale and on the working tree, without a `heavy.sh` slot. Test files under `tests/integration`,
+`tests/files` and `infra/scripts/video-cut-flow.test.ts` are left to their own tasks. A red part
+refuses the push the same way. Tests in other files that import a changed one run in CI on the pull
+request.
+
+A push that changes only internal Markdown runs `deno task fmt:check` instead: root `*.md`, any
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in
-`.woodpecker/ci.yml`. Other Markdown, such as a blog post, counts as code because tests parse it.
-`deno fmt` leaves out the Markdown of `docs/` and `media/demo/`, so the format check does not cover
-it. Their recording scripts (`docs/screenshots`, `media/demo/recipe`) are formatted, linted and
-type-checked like any other code.
-The hook skips a branch deletion, a branch with no change against `origin/main`, and a commit whose
-tree already passed the full check. It records such a tree only when the working tree matched the
-commit before and after the check, in `pre-push-passed/` inside the git directory, and a later
-green full check deletes records older than 14 days. CI still runs `check` on every pull request.
+`.woodpecker/ci.yml`. Other Markdown, such as a blog post, runs the scoped check because tests
+parse it. `deno fmt` leaves out the Markdown of `docs/` and `media/demo/`, so the format check does
+not cover it: a push that changes only `docs/` Markdown passes whatever that Markdown's wrapping.
+Their recording scripts (`docs/screenshots`, `media/demo/recipe`) are formatted, linted and
+type-checked like any other code. The hook skips a branch deletion, a branch with no change against
+`origin/main`, and a commit whose tree already passed the full check. It records such a tree only
+when the working tree matched the commit before and after the check, in `pre-push-passed/` inside
+the git directory, and a later green full check deletes records older than 14 days. A green scoped
+or format check records nothing. CI still runs `check` on every pull request.
 
 Two scripts run the browser tests that need a production-like server, as CI does:
 `e2e/spa/run.sh` for the SPA behind nginx and `e2e/mpa/run.sh` for the website. Each script's

@@ -107,6 +107,11 @@ export const GROUPS: TestGroup[] = [
     paths: [`tests/dockerignore.test.ts`, `tests/gitignore.test.ts`],
   },
   {
+    // Walks whatever a `.dockerignore` exception lets into the build context, wherever it points.
+    flags: [`--allow-read=.`],
+    paths: [`tests/deploy-list.test.ts`],
+  },
+  {
     flags: [`--allow-read=infra/compose,apps/worker/+main.ts`],
     paths: [
       `tests/compose-migrate.test.ts`,
@@ -118,6 +123,7 @@ export const GROUPS: TestGroup[] = [
       `tests/compose-deno-dir.test.ts`,
       `tests/compose-profiles.test.ts`,
       `tests/compose-images.test.ts`,
+      `tests/compose-assetlinks.test.ts`,
     ],
   },
   {
@@ -144,7 +150,7 @@ export const GROUPS: TestGroup[] = [
     flags: [
       `--allow-read=apps/android/capacitor.config.json,apps/ios/capacitor.config.json,apps/ios/ios/App/App/Info.plist`,
     ],
-    paths: [`tests/ios-app.test.ts`],
+    paths: [`tests/native-apps.test.ts`],
   },
   {
     flags: [`--allow-read=libs/server/db/migrations`],
@@ -168,7 +174,16 @@ export const GROUPS: TestGroup[] = [
       `--allow-sys=umask`,
     ],
     paths: [`infra/scripts`],
-    ignore: [`infra/scripts/video-cut-flow.test.ts`, `infra/scripts/heavy.test.ts`],
+    ignore: [
+      `infra/scripts/video-cut-flow.test.ts`,
+      `infra/scripts/heavy.test.ts`,
+      `infra/scripts/blog-social.test.ts`,
+    ],
+  },
+  // Runs `deno task blog:social`, which grants its own permissions.
+  {
+    flags: [`--allow-run=deno`],
+    paths: [`infra/scripts/blog-social.test.ts`],
   },
   // Runs infra/scripts/heavy.sh against fake limiters in a temp dir.
   {
@@ -177,7 +192,7 @@ export const GROUPS: TestGroup[] = [
   },
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-env`, `--allow-run=deno`],
-    paths: [`tests/db-reset-main.test.ts`],
+    paths: [`tests/db-reset-main.test.ts`, `tests/worker-demo-admins.test.ts`],
   },
   {
     flags: [`--allow-read=apps/spa,docs/offline.md`],
@@ -209,15 +224,27 @@ export const GROUPS: TestGroup[] = [
     ],
     paths: [`tests/ci-browser-tests.test.ts`],
   },
+  { flags: [], paths: [`tests/ci-stage-install.test.ts`] },
   // Reads every file git tracks (docs/ids.md), which `git ls-files` lists.
   {
     flags: [`--allow-read=.`, `--allow-write=tests`, `--allow-run=git`],
     paths: [`tests/no-uuid-v4.test.ts`],
   },
   // Reads every TypeScript file git tracks, which `git ls-files` lists.
-  { flags: [`--allow-read=.`, `--allow-run=git`], paths: [`tests/file-size.test.ts`] },
+  {
+    flags: [`--allow-read=.`, `--allow-run=git`],
+    paths: [`tests/file-size.test.ts`, `tests/no-lib-back-imports.test.ts`],
+  },
   { flags: [`--allow-read=apps,libs,e2e`], paths: [`tests/no-issue-numbers-in-comments.test.ts`] },
   { flags: [`--allow-read=e2e`], paths: [`tests/e2e-run-scripts.test.ts`] },
+  {
+    flags: [
+      `--allow-read=infra/backup,infra/compose/compose.shared.yml,infra/scripts/e2e-local.sh,tests`,
+      `--allow-write=tests`,
+      `--allow-run=bash`,
+    ],
+    paths: [`tests/backup-and-e2e-scripts.test.ts`],
+  },
   { flags: [`--allow-read=e2e`], paths: [`tests/e2e-spec-location.test.ts`] },
   {
     flags: [`--allow-read=.`, `--allow-env`, `--allow-sys`],

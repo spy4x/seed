@@ -1,0 +1,87 @@
+# Bot check
+
+This page turns on Cloudflare Turnstile, a check that a person and not a script fills in the
+forms that mail a typed address. It is off by default; the honeypot field stays on either way.
+
+You need a Cloudflare account. Turnstile is free and works for a domain hosted anywhere.
+
+## Turn it on
+
+1. In the Cloudflare dashboard, open **Turnstile** and add a widget. Name the web app's host
+   (`DOMAIN`) and, when you run the website, its host (`MPA_DOMAIN`). Choose **Managed** mode.
+2. In `infra/envs/.env`, set both keys the dashboard shows:
+
+   ```sh
+   TURNSTILE_SITE_KEY=<site key>
+   TURNSTILE_SECRET_KEY=<secret key>
+   ```
+
+3. Deploy as usual. The admin app's **System** page then shows **Bot check: On**.
+
+| Variable               | What it does                                                    | Default |
+| ---------------------- | --------------------------------------------------------------- | ------- |
+| `TURNSTILE_SITE_KEY`   | The public key. The web app and the website draw the widget.    | empty   |
+| `TURNSTILE_SECRET_KEY` | The secret key. Only the API has it, to ask Cloudflare.         | empty   |
+
+Set both or neither: the API refuses to start with one of them. Compose passes the site key to
+the web app as `SPA_TURNSTILE_SITE_KEY` and to the website as `TURNSTILE_SITE_KEY`. The secret key
+reaches the `api` service only.
+
+To try it locally, use Cloudflare's testing keys from its
+[Turnstile testing page](https://developers.cloudflare.com/turnstile/troubleshooting/testing/): a
+site key that always passes and a secret key that always passes.
+
+## What it guards
+
+| Form                     | API route                          |
+| ------------------------ | ---------------------------------- |
+| Newsletter subscribe     | `POST /api/subscribers`            |
+| Sign up with a password  | `POST /api/auth/password/sign-up`  |
+| Email me a sign-in code  | `POST /api/auth/code`              |
+| Forgot password          | `POST /api/auth/password/forgot`   |
+
+Each form names its own action, and the API accepts a token only on that form's route. "Email me
+a sign-in code" also sits on the sign-up screen, so `/api/auth/code` takes a sign-up token too.
+A token counts only when it was solved on `DOMAIN` or `MPA_DOMAIN`. Each token works once.
+
+## What a visitor sees
+
+The widget sits right above the button that sends the mail, in the page's language and, in the web
+app, its light or dark theme. On sign-in it sits above "Email me a sign-in code", since signing in
+with a password mails nothing. Most visitors only see it tick. When the widget fails or expires, a
+line under it says so.
+
+Both apps draw it with `Turnstile` and `turnstileField` from `@spy4x/preact-ui/turnstile`; the API
+checks the token with `createTurnstileCheck` from `@spy4x/server/http/turnstile`.
+
+- **Missing or refused token:** the line under the widget says "Confirm you are a person, then try
+  again.", the widget runs again, and no mail goes out. The address field shows no error.
+- **Cloudflare does not answer within 5 seconds:** the API answers 503 with "We can't check this
+  request right now. Try again in a minute." Nothing is mailed: the check fails closed.
+- **The website's footer form:** it has no widget, so sending it opens the subscribe page with
+  the address filled in, the widget below it, and a message, which takes focus: "One more step:
+  once the bot check below passes, press Subscribe again."
+- **Cloudflare's script does not load** (a blocker or a network filter): the web app's widget says
+  "The bot check did not load. Reload the page to try again." at once. The website's subscribe
+  page has no script of its own to notice it, so it says the same, focused, when Subscribe is
+  pressed, instead of asking for the check again. On the website, the refusal of a token takes
+  focus too.
+- **No JavaScript:** the widget cannot run, so these forms cannot be sent while the check is on.
+  The website's subscribe page says so where the widget would be.
+
+## Find the sender in the logs
+
+Every API request log line ends with `ip=<address>`, the visitor's address as the rate limits
+read it: the proxy's `X-Real-IP` behind Traefik, else the connection's own address. Log
+retention does not change. Search the logs for a route and an address to see who sent a burst.
+
+## The content security policy
+
+While the check is on, both apps allow `https://challenges.cloudflare.com` in `script-src`, for
+Turnstile's script, and in `frame-src`, for its widget. Framing the apps themselves stays
+forbidden. See [Security headers](security-headers.md).
+
+## Next
+
+- [Security headers](security-headers.md)
+- [Deploy an update](deploy-updates.md)

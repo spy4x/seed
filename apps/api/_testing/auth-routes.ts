@@ -26,7 +26,9 @@ import {
 import { type AuthRateLimits, createAuthRateLimits } from "../middlewares/auth-rate-limits.ts"
 import type { Lockout } from "@spy4x/server/lockout"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
+import type { TurnstileCheck } from "@spy4x/server/http/turnstile"
 import { createAuthRoute } from "../routes/auth.ts"
+import { BOT_CHECK_OFF } from "./bot-check.ts"
 import { createSignInDevice } from "../services/sign-in-device.ts"
 
 /** When the fake sign-in's waiting sign-up stops working. */
@@ -235,7 +237,10 @@ export function buildApp(
     passwordFailures,
     signIn: overrides = {},
     demo,
+    botCheck = BOT_CHECK_OFF,
   }: {
+    /** The bot check of the mailing routes; off unless a test turns it on. */
+    botCheck?: TurnstileCheck
     /** The public demo's setting, as `index.ts` passes it; left out means the demo is off. */
     demo?: { adminHost: string | null } | null
     rateLimits?: AuthRateLimits
@@ -289,6 +294,7 @@ export function buildApp(
     emailCodeFailures: fakeTotpFailures(codeFailureCalls, codeLockedForMs),
     requestEmailCode: (_userId, email) => (mailed.push(email), Promise.resolve()),
     demo,
+    botCheck,
   })
   return {
     app: mountRoute("/auth", route, auth),

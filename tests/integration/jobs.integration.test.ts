@@ -16,7 +16,12 @@ import {
 } from "@server/jobs/jobs.ts"
 import { createOutboxProcessor, OUTBOX_LANES, startRepeatingJobs } from "@server/jobs/wiring.ts"
 import { defineJob, JOBS, SLOW_JOB_KINDS } from "@server/jobs/registry.ts"
+import { BLOG_SHARE_RESULTS_JOB, BLOG_VIDEO_SEND_JOB } from "@domain/blog"
+import { DATA_EXPORT_BUILD_JOB } from "@server/auth/data-export.ts"
+import { IMPORT_COMMIT_JOB, IMPORT_READ_JOB } from "@server/imports/postgres-import-repository.ts"
 import { IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB } from "@server/files/images.ts"
+import { SIGN_IN_CODE_MAIL_JOB } from "@server/jobs/sign-in-code-mail.ts"
+import { SUBSCRIBER_SEND_ISSUE_JOB } from "@server/jobs/subscriber-mail.ts"
 import { JOB_RETRY } from "@server/jobs/job-failures.ts"
 import { passwordResetExpiry, passwordResetRequests } from "@server/auth/password-reset.ts"
 import {
@@ -331,6 +336,26 @@ Deno.test("e-mail code mails go through the worker's queue", async (t) => {
       expect(await count("email_code_requests")).toBe(0)
     })
 
+    await t.step(
+      "the mail carries the trace of the request that queued it, on a retry too",
+      async () => {
+        const sender = recordingSender()
+        sender.failing = true
+        const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+        const trace = { requestId: uuidV7(), ip: "192.0.2.44" }
+        await enqueueEmailCodeMail(sql, user.id, "ann@example.com", trace)
+
+        expect((await processor.drainOnce()).failed).toBe(1)
+        sender.failing = false
+        await advanceClock(sql, 60)
+        expect((await processor.drainOnce()).published).toBe(1)
+        await enqueueEmailCodeMail(sql, user.id, "ann@example.com")
+        expect((await processor.drainOnce()).published).toBe(1)
+
+        expect(sender.sent.map((mail) => mail.trace)).toEqual([trace, undefined])
+      },
+    )
+
     await t.step("with mail off the request is dropped", async () => {
       await sql`DELETE FROM auth_challenges`
       await enqueueEmailCodeMail(sql, user.id, "ann@example.com")
@@ -441,9 +466,10 @@ Deno.test("delayed and repeating jobs in Postgres", async (t) => {
         await insertChange(2, "1 day") // recent and processed: kept
         await insertChange(3, null) // not processed: kept
 
-        // The worker's own start-up and processor, so what the worker wires is what is tested.
-        await startRepeatingJobs(sql, twoDaysAgo())
-        await startRepeatingJobs(sql, twoDaysAgo())
+        // The worker's own start-up and processor, so what the worker wires is what is tested. The
+        // cleanup alone: a product's repeating job may need a network these steps do not have.
+        await startRepeatingJobs(sql, twoDaysAgo(), CLEANUP_ONLY)
+        await startRepeatingJobs(sql, twoDaysAgo(), CLEANUP_ONLY)
         const [{ count: queued }] = await sql<{ count: number }[]>`
           SELECT count(*)::int AS count FROM outbox_events WHERE event_kind = ${OUTBOX_CLEANUP_JOB}
         `
@@ -837,9 +863,20 @@ Deno.test("the worker's processor when a job keeps failing", async (t) => {
   })
 })
 
+/** The kinds the bulk lane must claim, listed here so a kind dropped from the registry fails. */
+const BULK_KINDS = [
+  SUBSCRIBER_SEND_ISSUE_JOB,
+  DATA_EXPORT_BUILD_JOB,
+  IMPORT_READ_JOB,
+  IMPORT_COMMIT_JOB,
+  BLOG_SHARE_RESULTS_JOB,
+  BLOG_VIDEO_SEND_JOB,
+  OUTBOX_CLEANUP_JOB,
+]
+
 /**
- * Every kind of {@link JOBS} with a handler that records the kind it ran. A slow kind waits for
- * `slow` before it returns, as an image does for `vips`.
+ * Every kind of {@link JOBS} with a handler that records the kind it ran. An image or bulk kind
+ * waits for `slow` before it returns, as an image does for `vips`.
  */
 function recordingJobs(seen: string[], slow: Promise<void> = Promise.resolve()) {
   return JOBS.map((job) =>
@@ -848,7 +885,9 @@ function recordingJobs(seen: string[], slow: Promise<void> = Promise.resolve()) 
       label: job.label,
       handler: () => async (event) => {
         seen.push(event.eventKind)
-        if (SLOW_JOB_KINDS.includes(event.eventKind)) await slow
+        if (SLOW_JOB_KINDS.includes(event.eventKind) || BULK_KINDS.includes(event.eventKind)) {
+          await slow
+        }
       },
     })
   )
@@ -867,6 +906,7 @@ function lane(sql: postgres.Sql, jobs: ReturnType<typeof recordingJobs>, index: 
     jobs,
     ...[undefined, undefined, undefined, undefined, undefined] as const,
     ...[undefined, undefined, undefined, undefined, undefined] as const,
+    null,
     OUTBOX_LANES[index],
   )
 }
@@ -874,7 +914,7 @@ function lane(sql: postgres.Sql, jobs: ReturnType<typeof recordingJobs>, index: 
 Deno.test("the worker's lanes", async (t) => {
   await withSchema(async (sql) => {
     await t.step(
-      "the image lane runs both image jobs, the other lane every other job, none both",
+      "the image lane runs both image jobs, the bulk lane the long jobs, the main lane the rest, none twice",
       async () => {
         const seen = OUTBOX_LANES.map(() => [] as string[])
         // Each lane gets a full table of its own, so one lane cannot hide what the other claims.
@@ -885,10 +925,41 @@ Deno.test("the worker's lanes", async (t) => {
         }
 
         const images = [IMAGE_PROCESS_JOB, IMAGE_WIDTHS_JOB]
+        const bulk = [...BULK_KINDS].sort()
         expect(seen.map((kinds) => [...kinds].sort())).toEqual([
           images,
-          JOBS.map((job) => job.kind).filter((kind) => !images.includes(kind)).sort(),
+          bulk,
+          JOBS.map((job) => job.kind)
+            .filter((kind) => !images.includes(kind) && !bulk.includes(kind)).sort(),
         ])
+      },
+    )
+
+    await t.step(
+      "a sign-in code queued during a newsletter send is sent while the send runs",
+      async () => {
+        let release = () => {}
+        const slow = new Promise<void>((resolve) => release = resolve)
+        const seen: string[] = []
+        const jobs = recordingJobs(seen, slow)
+        await enqueueJob(sql, SUBSCRIBER_SEND_ISSUE_JOB, uuidV7(), { inMs: 0 })
+        await enqueueJob(sql, SIGN_IN_CODE_MAIL_JOB, uuidV7(), { inMs: 0 })
+        const stop = new AbortController()
+        const runs = OUTBOX_LANES.map((_, index) => lane(sql, jobs, index).run(stop.signal, 20))
+        try {
+          const deadline = Date.now() + 3_000
+          while (seen.length < 2 && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 20))
+          }
+          // The send is still blocked, so the code did not wait for it.
+          expect([...seen].sort()).toEqual(
+            [SIGN_IN_CODE_MAIL_JOB, SUBSCRIBER_SEND_ISSUE_JOB].sort(),
+          )
+        } finally {
+          release()
+          stop.abort()
+          await Promise.all(runs)
+        }
       },
     )
 
@@ -905,11 +976,12 @@ Deno.test("the worker's lanes", async (t) => {
       const runs = OUTBOX_LANES.map((_, index) => lane(sql, jobs, index).run(stop.signal, 20))
       try {
         const deadline = Date.now() + 3_000
-        while (!seen.includes(PASSWORD_RESET_MAIL_JOB) && Date.now() < deadline) {
+        while (seen.length < 2 && Date.now() < deadline) {
           await new Promise((resolve) => setTimeout(resolve, 20))
         }
-        // The first photo is still being processed, and the other nine wait behind it.
-        expect(seen).toEqual([SLOW_JOB_KINDS[0], PASSWORD_RESET_MAIL_JOB])
+        // The first photo is still being processed, and the other nine wait behind it. The lanes
+        // start side by side, so the order of the two is not fixed.
+        expect([...seen].sort()).toEqual([SLOW_JOB_KINDS[0], PASSWORD_RESET_MAIL_JOB].sort())
       } finally {
         release()
         stop.abort()

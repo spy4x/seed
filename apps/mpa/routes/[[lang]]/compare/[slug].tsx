@@ -14,7 +14,6 @@ import { CtaBand } from "../../../components/cta-band.tsx"
 import { SectionIntro } from "../../../components/section-intro.tsx"
 import {
   alternatives,
-  CHECKED_ON,
   CompareHero,
   type ComparePage,
   comparePage,
@@ -25,7 +24,7 @@ import {
   pageRows,
   useCheckedOn,
 } from "../../../compare-data.tsx"
-import { localePath, siteTranslator } from "../../../languages.ts"
+import { localePath, pathLanguage, siteTranslator } from "../../../languages.ts"
 import { PERSON_JSON_LD, SITE_NAME, SiteFrame, softwareId, spaLinks } from "../../../site.tsx"
 import { useSite } from "../../../use-site.tsx"
 import { define, type State } from "../../../utils.ts"
@@ -74,7 +73,7 @@ function pageJsonLd(
       name: head.title,
       description: head.description,
       inLanguage: language,
-      dateModified: CHECKED_ON,
+      dateModified: page.checkedOn,
       author: { "@id": PERSON_JSON_LD[`@id`] },
       about: { "@id": softwareId(origin) },
     },
@@ -99,7 +98,7 @@ function ComparePageBody(
 ): JSX.Element {
   const site = useSite()
   const { t, rich, href } = site
-  const checkedOn = useCheckedOn()
+  const checkedOn = useCheckedOn(page.checkedOn)
   const vs = t.t(`ComparePage.vs`, { product: page.product })
   const facts = alternatives(t).filter(({ id }) => id === page.slug)
   return (
@@ -108,6 +107,7 @@ function ComparePageBody(
         title={vs}
         lead={t.t(`ComparePage.lead`, { product: page.product })}
         demoHref={demoHref}
+        checkedOn={page.checkedOn}
       />
       <Band id="table" labelledBy="table-title">
         <div class="flex flex-col gap-12">
@@ -121,6 +121,7 @@ function ComparePageBody(
             caption={t.t(`ComparePage.caption`, { product: page.product, date: checkedOn })}
             products={[SITE_NAME, page.product]}
             rows={pageRows(site, page)}
+            day={page.checkedOn}
           />
           <ul class="flex max-w-3xl list-disc flex-col gap-2 ps-6 text-sm text-muted">
             <li>{rich(`Compare.gap`, { status: link(href(`/features#status`)) })}</li>
@@ -170,7 +171,7 @@ function renderNotFound(ctx: Context<State>): Response | Promise<Response> {
   return ctx.render(
     <SiteFrame
       state={ctx.state}
-      path={ctx.url.pathname}
+      path={pathLanguage(ctx.url.pathname).path}
       head={{
         title: t.t(`ComparePage.missingTitle`),
         description: t.t(`ComparePage.missingDescription`),

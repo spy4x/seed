@@ -7,6 +7,8 @@
  * the site, and a number counted elsewhere would differ from the one a visitor is shown.
  */
 
+import type { Translator } from "@spy4x/platform/universal/i18n"
+
 /** Replaced with numbers by Vite's `define` (`vite.config.ts`). */
 declare const __SEED_TEST_FILES__: number | undefined
 declare const __SEED_BROWSER_SUITES__: number | undefined
@@ -56,3 +58,10 @@ export const TEST_FILE_COUNT: number | undefined = typeof __SEED_TEST_FILES__ ==
 export const BROWSER_SUITE_COUNT: number | undefined = typeof __SEED_BROWSER_SUITES__ === `number`
   ? __SEED_BROWSER_SUITES__
   : undefined
+
+/** The Quality section's lead, with the browser suites counted at build, or none. */
+export function qualityLead(t: Translator<string>): string {
+  return BROWSER_SUITE_COUNT === undefined
+    ? t.t(`FeatureQuality.leadUncounted`)
+    : t.t(`FeatureQuality.lead`, { count: BROWSER_SUITE_COUNT })
+}
