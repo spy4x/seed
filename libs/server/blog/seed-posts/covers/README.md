@@ -32,6 +32,12 @@ still serves WebP, the format of covers that products drew before SVG.
   background of its own, so the picture sits well on the site's light and dark themes alike.
 - One subject that shows the post's point as a metaphor: a plant on a server, a bridge with a
   ferry below it, a scale.
+- A composition that survives the link-preview card. The card (`apps/mpa/screenshots/blog-og.html`)
+  is 1200×630 and gives the cover its right 600 px (the left in Arabic), cropped to fill. The cover
+  scales by 630 / 900 = 0.7 to 1120×630, so only the middle 600 px shows: canvas x 371 to 1229, full
+  height. The 120 px fade on the cover's title-side edge hides the first 171 px of that (x 371 to 543,
+  or x 1058 to 1229 in Arabic). So the whole subject sits between x 400 and 1200 of the 1600 px
+  canvas, its key parts between about x 550 and 1050, and the sides stay calm background.
 - Never text, letters or numbers, logos or brand marks, code, screenshots, interface mockups,
   people, cartoon characters, memes or photorealism.
 

@@ -98,88 +98,92 @@
   </defs>
 
   <path fill="url(#paper)" d="M0 0H1600V900H0Z" />
-  <g fill="#5f516e" filter="url(#blur)">
-    <path opacity=".22" d="M668 604L1108 775L1472 611L1266 508L919 476Z" />
-    <ellipse opacity=".22" cx="496" cy="636" rx="182" ry="31" />
-  </g>
-  <path d="M681 603L1100 750L1419 613L1090 528Z" fill="#756786" opacity=".14" />
-  <use xlink:href="#rock" transform="translate(267 602) scale(.7)" />
-  <use xlink:href="#rock" transform="translate(292 610) scale(.3)" />
-  <use xlink:href="#rock" transform="translate(554 565) scale(.45)" />
-  <use xlink:href="#rock" transform="translate(538 668) scale(.85)" />
-  <use xlink:href="#rock" transform="translate(506 678) scale(.38)" />
-  <use xlink:href="#rock" transform="translate(352 661) scale(.29)" />
-  <use xlink:href="#bowl" transform="translate(418 552)" />
+  <g transform="translate(105 103.5) scale(.77)">
+    <g fill="#5f516e" filter="url(#blur)">
+      <path opacity=".22" d="M668 604L1108 775L1472 611L1266 508L919 476Z" />
+      <ellipse opacity=".22" cx="616" cy="636" rx="182" ry="31" />
+    </g>
+    <path d="M681 603L1100 750L1419 613L1090 528Z" fill="#756786" opacity=".14" />
+    <g transform="translate(120 0)">
+      <use xlink:href="#rock" transform="translate(267 602) scale(.7)" />
+      <use xlink:href="#rock" transform="translate(292 610) scale(.3)" />
+      <use xlink:href="#rock" transform="translate(554 565) scale(.45)" />
+      <use xlink:href="#rock" transform="translate(538 668) scale(.85)" />
+      <use xlink:href="#rock" transform="translate(506 678) scale(.38)" />
+      <use xlink:href="#rock" transform="translate(352 661) scale(.29)" />
+      <use xlink:href="#bowl" transform="translate(418 552)" />
+    </g>
 
-  <!-- Rear panes and masonry foundation -->
-  <path d="M680 598V320L935 214L1145 130L1355 348V626L1100 732Z" fill="#c8bfd4" />
-  <path d="M680 598V320L935 214V492Z" fill="#f9f7fd" opacity=".48" />
-  <path d="M935 492V214L1145 130L1355 348V626Z" fill="url(#glass)" />
-  <path
-    d="M765 285V563M850 249V527M935 214V492M1040 248V526M1145 130V559M1250 315V593M935 214L1355 348"
-    fill="none" stroke="#8e859c" stroke-width="6" opacity=".56" />
-  <path d="M670 597L934 486L1365 624L1100 736Z" fill="#55455e" />
-  <path d="M670 597L1100 736V759L670 620Z" fill="#a59e9e" />
-  <path d="M1100 736L1365 624V647L1100 759Z" fill="#766f79" />
-  <path d="M670 598L1100 737L1365 625" fill="none" stroke="#e6ded8" stroke-width="5" />
-  <path d="M780 635v20M890 670v20M995 704v20M1190 701v20M1280 664v20" stroke="#5b5363"
-    stroke-width="2" opacity=".55" />
+    <!-- Rear panes and masonry foundation -->
+    <path d="M680 598V320L935 214L1145 130L1355 348V626L1100 732Z" fill="#c8bfd4" />
+    <path d="M680 598V320L935 214V492Z" fill="#f9f7fd" opacity=".48" />
+    <path d="M935 492V214L1145 130L1355 348V626Z" fill="url(#glass)" />
+    <path
+      d="M765 285V563M850 249V527M935 214V492M1040 248V526M1145 130V559M1250 315V593M935 214L1355 348"
+      fill="none" stroke="#8e859c" stroke-width="6" opacity=".56" />
+    <path d="M670 597L934 486L1365 624L1100 736Z" fill="#55455e" />
+    <path d="M670 597L1100 736V759L670 620Z" fill="#a59e9e" />
+    <path d="M1100 736L1365 624V647L1100 759Z" fill="#766f79" />
+    <path d="M670 598L1100 737L1365 625" fill="none" stroke="#e6ded8" stroke-width="5" />
+    <path d="M780 635v20M890 670v20M995 704v20M1190 701v20M1280 664v20" stroke="#5b5363"
+      stroke-width="2" opacity=".55" />
 
-  <!-- Planting around a clearing -->
-  <use xlink:href="#sprig" transform="translate(843 510) scale(-.95 .95)" />
-  <use xlink:href="#fan" transform="translate(921 501) scale(.92 1.12)" />
-  <use xlink:href="#sprig" transform="translate(1068 523) scale(.94 1.13)" />
-  <use xlink:href="#fan" transform="translate(1150 543) scale(1.12 1.26)" />
-  <use xlink:href="#sprig" transform="translate(1258 554) scale(-.92 1.02)" />
-  <use xlink:href="#fan" transform="translate(1268 594) scale(-.92 1.35)" />
-  <use xlink:href="#fan" transform="translate(800 560) scale(-1 1.22)" />
-  <ellipse cx="963" cy="465" rx="200" ry="195" fill="url(#light)" />
-  <ellipse cx="965" cy="605" rx="136" ry="48" fill="#94809f" />
-  <ellipse cx="965" cy="600" rx="128" ry="44" fill="#c7bacc" />
-  <use xlink:href="#bowl" transform="translate(963 538) scale(.94)" />
-  <use xlink:href="#sprig" transform="translate(754 599) scale(.82 1.04) rotate(-8)" />
-  <use xlink:href="#fan" transform="translate(758 611) scale(.78 .8)" />
-  <use xlink:href="#fan" transform="translate(844 641) scale(-.86 .8)" />
-  <use xlink:href="#fan" transform="translate(1215 646) scale(-1.19 1.14)" />
-  <use xlink:href="#sprig" transform="translate(1154 677) rotate(8) scale(.94 1.05)" />
-  <use xlink:href="#fan" transform="translate(1105 702) scale(1.06 .99)" />
-  <use xlink:href="#fan" transform="translate(985 687) scale(-.74 .51)" />
-  <use xlink:href="#fan" transform="translate(931 667) scale(.55 .45)" />
+    <!-- Planting around a clearing -->
+    <use xlink:href="#sprig" transform="translate(843 510) scale(-.95 .95)" />
+    <use xlink:href="#fan" transform="translate(921 501) scale(.92 1.12)" />
+    <use xlink:href="#sprig" transform="translate(1068 523) scale(.94 1.13)" />
+    <use xlink:href="#fan" transform="translate(1150 543) scale(1.12 1.26)" />
+    <use xlink:href="#sprig" transform="translate(1258 554) scale(-.92 1.02)" />
+    <use xlink:href="#fan" transform="translate(1268 594) scale(-.92 1.35)" />
+    <use xlink:href="#fan" transform="translate(800 560) scale(-1 1.22)" />
+    <ellipse cx="963" cy="465" rx="200" ry="195" fill="url(#light)" />
+    <ellipse cx="965" cy="605" rx="136" ry="48" fill="#94809f" />
+    <ellipse cx="965" cy="600" rx="128" ry="44" fill="#c7bacc" />
+    <use xlink:href="#bowl" transform="translate(963 538) scale(.94)" />
+    <use xlink:href="#sprig" transform="translate(754 599) scale(.82 1.04) rotate(-8)" />
+    <use xlink:href="#fan" transform="translate(758 611) scale(.78 .8)" />
+    <use xlink:href="#fan" transform="translate(844 641) scale(-.86 .8)" />
+    <use xlink:href="#fan" transform="translate(1215 646) scale(-1.19 1.14)" />
+    <use xlink:href="#sprig" transform="translate(1154 677) rotate(8) scale(.94 1.05)" />
+    <use xlink:href="#fan" transform="translate(1105 702) scale(1.06 .99)" />
+    <use xlink:href="#fan" transform="translate(985 687) scale(-.74 .51)" />
+    <use xlink:href="#fan" transform="translate(931 667) scale(.55 .45)" />
 
-  <!-- Glazing -->
-  <path d="M680 320L890 236L1100 454V732L680 598Z" fill="url(#glass)" opacity=".39" />
-  <path d="M1100 454L1355 348V626L1100 732Z" fill="#49385c" opacity=".18" />
-  <path d="M680 320L935 214L1145 130L890 236Z" fill="#fff" opacity=".67" />
-  <path d="M890 236L1145 130L1355 348L1100 454Z" fill="url(#roof)" />
-  <g fill="#fff">
-    <path opacity=".36"
-      d="M935 218L977 200L1187 418L1145 436ZM991 194L1004 189L1214 407L1201 412Z" />
-    <path opacity=".24" d="M1107 146L1132 136L1342 354L1317 364Z" />
-    <path opacity=".23" d="M684 399L786 281L818 268L684 462ZM684 483L829 264L844 258L684 511Z" />
-    <path opacity=".17"
-      d="M1102 601L1221 404L1261 387L1102 665ZM1102 685L1275 381L1288 376L1102 707ZM1268 585L1354 432V480L1268 627Z" />
-  </g>
+    <!-- Glazing -->
+    <path d="M680 320L890 236L1100 454V732L680 598Z" fill="url(#glass)" opacity=".39" />
+    <path d="M1100 454L1355 348V626L1100 732Z" fill="#49385c" opacity=".18" />
+    <path d="M680 320L935 214L1145 130L890 236Z" fill="#fff" opacity=".67" />
+    <path d="M890 236L1145 130L1355 348L1100 454Z" fill="url(#roof)" />
+    <g fill="#fff">
+      <path opacity=".36"
+        d="M935 218L977 200L1187 418L1145 436ZM991 194L1004 189L1214 407L1201 412Z" />
+      <path opacity=".24" d="M1107 146L1132 136L1342 354L1317 364Z" />
+      <path opacity=".23" d="M684 399L786 281L818 268L684 462ZM684 483L829 264L844 258L684 511Z" />
+      <path opacity=".17"
+        d="M1102 601L1221 404L1261 387L1102 665ZM1102 685L1275 381L1288 376L1102 707ZM1268 585L1354 432V480L1268 627Z" />
+    </g>
 
-  <!-- Powder-coated ribs and the sill -->
-  <g fill="none" stroke-linejoin="round">
-    <path stroke="#534c5c" stroke-width="11"
-      d="M680 599V320L890 236L1100 454V732L1355 626V348L1145 130L890 236M1100 454L1355 348M680 599L1100 732" />
-    <path stroke="#635c6b" stroke-width="7"
-      d="M975 201L1185 419V697M1060 165L1270 383V661M808 270V640M1070 423V722" />
-    <path stroke="#faf7f4" stroke-width="3"
-      d="M676 598V316L890 231L1101 450L1355 344L1146 125L890 231M1096 454V729M1351 350V625M804 270V637M1066 423V719M972 201L1182 420V695M1057 166L1267 384V660" />
-    <path d="M679 589L1100 723L1354 617" stroke="#4e4657" stroke-width="13" />
-    <path d="M679 582L1100 716L1354 610" stroke="#c5bdc9" stroke-width="3" />
-    <path d="M680 372L752 291M1100 510L1156 430M1298 371L1355 404" stroke="#5a5265"
-      stroke-width="5" />
-  </g>
-  <path d="M871 244L890 236L915 262L890 255Z" fill="#534c5c" />
-  <g fill="#d4cdd7">
-    <circle cx="890" cy="246" r="3" />
-    <circle cx="680" cy="320" r="3" />
-    <circle cx="1100" cy="454" r="3" />
-    <circle cx="1355" cy="348" r="3" />
-    <circle cx="1185" cy="419" r="2.5" />
-    <circle cx="1270" cy="383" r="2.5" />
+    <!-- Powder-coated ribs and the sill -->
+    <g fill="none" stroke-linejoin="round">
+      <path stroke="#534c5c" stroke-width="11"
+        d="M680 599V320L890 236L1100 454V732L1355 626V348L1145 130L890 236M1100 454L1355 348M680 599L1100 732" />
+      <path stroke="#635c6b" stroke-width="7"
+        d="M975 201L1185 419V697M1060 165L1270 383V661M808 270V640M1070 423V722" />
+      <path stroke="#faf7f4" stroke-width="3"
+        d="M676 598V316L890 231L1101 450L1355 344L1146 125L890 231M1096 454V729M1351 350V625M804 270V637M1066 423V719M972 201L1182 420V695M1057 166L1267 384V660" />
+      <path d="M679 589L1100 723L1354 617" stroke="#4e4657" stroke-width="13" />
+      <path d="M679 582L1100 716L1354 610" stroke="#c5bdc9" stroke-width="3" />
+      <path d="M680 372L752 291M1100 510L1156 430M1298 371L1355 404" stroke="#5a5265"
+        stroke-width="5" />
+    </g>
+    <path d="M871 244L890 236L915 262L890 255Z" fill="#534c5c" />
+    <g fill="#d4cdd7">
+      <circle cx="890" cy="246" r="3" />
+      <circle cx="680" cy="320" r="3" />
+      <circle cx="1100" cy="454" r="3" />
+      <circle cx="1355" cy="348" r="3" />
+      <circle cx="1185" cy="419" r="2.5" />
+      <circle cx="1270" cy="383" r="2.5" />
+    </g>
   </g>
 </svg>
