@@ -288,6 +288,16 @@ describe(`operator MCP server`, () => {
     expect(audits).toEqual([`token-live ${MCP_CALL} tool=unknown`])
   })
 
+  it(`refuses a body the audit cannot parse, such as two byte-order marks, and runs no tool`, async () => {
+    const { app, audits, jobFilters } = build()
+    const body = `\uFEFF\uFEFF${JSON.stringify(call(`list_jobs`, { state: `failed` }))}`
+    const response = await post(app, LIVE, body)
+
+    expect(response.status).toBe(400)
+    expect(jobFilters).toEqual([])
+    expect(audits).toEqual([])
+  })
+
   it(`fails the call and runs no tool when its audit row cannot be written`, async () => {
     const { app, jobFilters } = build({ auditFails: true })
     const response = await post(app, LIVE, call(`list_jobs`))

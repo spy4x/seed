@@ -1,7 +1,7 @@
 import { type Context, Hono, type MiddlewareHandler } from "hono"
 import { isRecord } from "@spy4x/platform/universal/is-record"
 import { bearerTokenFromHeaders } from "@spy4x/server/http/bearer-auth"
-import { createMcpServer } from "@spy4x/server/mcp"
+import { createMcpServer, McpErrorCode } from "@spy4x/server/mcp"
 import { AuthAuditEventType } from "@domain/identity"
 import type {
   OperatorTokenIdentity,
@@ -18,6 +18,7 @@ import {
 import {
   MCP_SERVER_INFO,
   refuseWithoutToken,
+  rpcRefusal,
   serveMcp,
   type TokenApiDependencies,
   toolError,
@@ -89,13 +90,20 @@ export function createOperatorMcpRoute(
     })
   }
 
-  /** Writes the audit row of a `tools/call` in `body`; anything else is not audited. */
-  async function auditCall(c: Context<OperatorMcpContext>, body: string): Promise<void> {
+  /**
+   * Writes the audit row of a `tools/call` in `body`; anything else is not audited. A body it cannot
+   * parse is refused here, never served: the library's own read may still parse it (it drops a
+   * leading byte-order mark), and would run a tool with no audit row.
+   */
+  async function auditCall(
+    c: Context<OperatorMcpContext>,
+    body: string,
+  ): Promise<Response | undefined> {
     let message: unknown
     try {
       message = JSON.parse(body)
     } catch {
-      return // The server answers a parse error, and runs nothing.
+      return rpcRefusal(400, `Parse error`, McpErrorCode.ParseError)
     }
     if (!isRecord(message) || message.method !== `tools/call`) return
     const name = isRecord(message.params) ? message.params.name : undefined
