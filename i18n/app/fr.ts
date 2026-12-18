@@ -963,7 +963,7 @@ export default {
   "OverviewScreen.lastMonth": "Le mois dernier",
   "OverviewScreen.custom": "Personnalisée…",
   "OverviewScreen.period": {
-    "one": "{range}, comparé à {count} jour précédent",
+    "one": "{range}, comparé à la période précédente ({count} jour)",
     "many": "{range}, comparé aux {count} jours précédents",
     "other": "{range}, comparé aux {count} jours précédents",
   },
@@ -1452,7 +1452,7 @@ export default {
     "other": "{count} notes ont été déplacées vers l’autre groupe.",
   },
   "NoteWidgets.previousPeriod": {
-    "one": "{count} jour précédent",
+    "one": "la période précédente ({count} jour)",
     "many": "{count} jours précédents",
     "other": "{count} jours précédents",
   },
@@ -1477,7 +1477,7 @@ export default {
   "NoteWidgets.seriesFrom": "De {first} à {last}",
   "NoteWidgets.seriesCurrent": "Cette période",
   "NoteWidgets.seriesPrevious": {
-    "one": "{count} jour précédent",
+    "one": "La période précédente ({count} jour)",
     "many": "Les {count} jours précédents",
     "other": "Les {count} jours précédents",
   },
