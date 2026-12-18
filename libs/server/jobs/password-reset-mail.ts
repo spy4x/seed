@@ -1,6 +1,7 @@
 import type postgres from "postgres"
 import type { AuthStore } from "@spy4x/server/auth"
 import type { EmailSender } from "@spy4x/email/sender"
+import type { EmailTrace } from "@spy4x/email/message"
 import {
   PASSWORD_FORGOT_PATH,
   PASSWORD_RESET_CODES,
@@ -24,8 +25,12 @@ export const PASSWORD_RESET_REQUEST_RETENTION_HOURS = 24
  * Queues the mail of the reset request `id`, written before. `sql` is a pool or a transaction;
  * given a transaction, the request and its job commit together.
  */
-export async function enqueuePasswordResetCodeMail(sql: postgres.Sql, id: string): Promise<void> {
-  await enqueueJob(sql, PASSWORD_RESET_MAIL_JOB, id, { inMs: 0 })
+export async function enqueuePasswordResetCodeMail(
+  sql: postgres.Sql,
+  id: string,
+  trace?: EmailTrace,
+): Promise<void> {
+  await enqueueJob(sql, PASSWORD_RESET_MAIL_JOB, id, { inMs: 0 }, trace)
 }
 
 /**
@@ -34,7 +39,11 @@ export async function enqueuePasswordResetCodeMail(sql: postgres.Sql, id: string
  * job. Given a transaction, as the operator area's reset does, both writes commit or roll back
  * together.
  */
-export async function enqueuePasswordResetMail(sql: postgres.Sql, email: string): Promise<void> {
+export async function enqueuePasswordResetMail(
+  sql: postgres.Sql,
+  email: string,
+  trace?: EmailTrace,
+): Promise<void> {
   const id = uuidV7()
   await passwordResetRequests(sql).create({
     id,
@@ -42,7 +51,7 @@ export async function enqueuePasswordResetMail(sql: postgres.Sql, email: string)
     expiresAt: passwordResetExpiry(new Date()),
     byOperator: true,
   })
-  await enqueuePasswordResetCodeMail(sql, id)
+  await enqueuePasswordResetCodeMail(sql, id, trace)
 }
 
 /** What the reset mail job needs. */

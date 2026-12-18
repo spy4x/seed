@@ -83,7 +83,7 @@ export default {
   "Field.weightBothEnds": "Indiquez les deux bornes du poids, ou aucune.",
   "Field.weightWholeNumbers": "Indiquez le poids en nombres entiers.",
   "Field.withinYears": {
-    "one": "Choisissez un moment dans l’année qui vient.",
+    "one": "Choisissez un moment d’ici {count} an.",
     "many": "Choisissez un moment dans les {count} prochaines années.",
     "other": "Choisissez un moment dans les {count} prochaines années.",
   },

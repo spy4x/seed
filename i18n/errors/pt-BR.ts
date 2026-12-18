@@ -81,7 +81,7 @@ export default {
   "Field.weightBothEnds": "Preencha o peso mínimo e o máximo, ou nenhum dos dois.",
   "Field.weightWholeNumbers": "Informe o peso em números inteiros.",
   "Field.withinYears": {
-    "one": "Escolha um horário dentro do próximo ano.",
+    "one": "Escolha um horário dentro de {count} ano.",
     "many": "Escolha um horário dentro dos próximos {count} anos.",
     "other": "Escolha um horário dentro dos próximos {count} anos.",
   },
