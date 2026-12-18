@@ -941,7 +941,6 @@ function Files(
           pageCount={Math.ceil(files.total / files.pageSize)}
           onChange={(next) => props.onFileFilter({ query: files.query, page: next })}
           label={t.t(`AdminGroup.filePages`)}
-          class="self-center"
         />
       )}
       {files && (
