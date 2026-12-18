@@ -5,6 +5,7 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { OutboxEvent } from "@spy4x/server/outbox"
+import { QuotaDecision } from "@spy4x/server/quota"
 import {
   CATALOG_AUDIT_KINDS,
   CATALOG_INDEXNOW_JOB,
@@ -27,6 +28,10 @@ import { catalogIndexNowJob } from "@server/catalog/catalog-indexnow-job.ts"
 import type { IndexNowSetup } from "@server/jobs/indexnow.ts"
 import { IMAGE_PROCESS_JOB } from "@server/files/images.ts"
 import { createAdminCatalog } from "../../apps/api/routes/admin/catalog.ts"
+import {
+  CATALOG_AI_PRINCIPAL,
+  createCatalogAiMeter,
+} from "../../apps/api/routes/admin/catalog-posts.ts"
 import {
   createPublicCatalogReads,
   createPublicCatalogRoute,
@@ -916,6 +921,38 @@ Deno.test(`sources keep their order and utm_source, and a deleted one takes its 
       CATALOG_AUDIT_KINDS.sourceUpdated,
       CATALOG_AUDIT_KINDS.sourceDeleted,
     ])
+  })
+})
+
+Deno.test(`a source's tone note stays through an edit that sends none, and an empty one clears it`, async () => {
+  await withSchema(async (sql) => {
+    const actor = await operator(sql)
+    const catalog = new PostgresCatalog(sql)
+    const id = uuidV7()
+    const fields = { name: `Zalo group A`, slug: `zalo-a` }
+    expect(await catalog.createSource(id, fields, actor)).toMatchObject({ tone: `` })
+    await catalog.updateSource(id, 1, { ...fields, tone: `Short and warm.` }, actor)
+    expect(await catalog.updateSource(id, 2, fields, actor)).toMatchObject({
+      tone: `Short and warm.`,
+      version: 3,
+    })
+    expect(await catalog.updateSource(id, 3, { ...fields, tone: `` }, actor)).toMatchObject({
+      tone: ``,
+    })
+  })
+})
+
+Deno.test(`two post requests at the edge of the token cap never both pass`, async () => {
+  await withSchema(async (sql) => {
+    const meter = createCatalogAiMeter(sql, {
+      baseUrl: `https://llm.example/v1`,
+      model: `small`,
+      apiKey: `unused`,
+      monthlyTokens: 1_000,
+    })
+    const reserve = () => meter.reserve(CATALOG_AI_PRINCIPAL, 600)
+    const decisions = (await Promise.all([reserve(), reserve()])).map((state) => state.decision)
+    expect(decisions.filter((decision) => decision === QuotaDecision.Allowed)).toHaveLength(1)
   })
 })
 

@@ -1451,6 +1451,9 @@ CREATE TABLE catalog_link_sources (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     version INT4 DEFAULT 1 NOT NULL,
+    -- #484: how a written post for this source sounds; '' for no note.
+    tone TEXT DEFAULT '' NOT NULL,
+    CONSTRAINT catalog_link_sources_tone_check CHECK (char_length(tone) <= 1000),
     CONSTRAINT catalog_link_sources_slug_unique UNIQUE (slug),
     CONSTRAINT catalog_link_sources_slug_check CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     CONSTRAINT catalog_link_sources_position_check CHECK (position >= 0),
@@ -1846,3 +1849,12 @@ CREATE TABLE blog_comments (
 
 CREATE INDEX idx_blog_comments_post_status_created ON blog_comments (post_id, status, created_at);
 CREATE INDEX idx_blog_comments_status_created ON blog_comments (status, created_at);
+
+-- #484: the catalog's AI token cap, in the shape `@spy4x/server/quota/postgres` reads. See
+-- migration 2027_01_11_0001_catalog_ai.sql.
+CREATE TABLE catalog_ai_quota (
+    principal TEXT NOT NULL,
+    period TEXT NOT NULL,
+    used BIGINT DEFAULT 0 NOT NULL,
+    PRIMARY KEY (principal, period)
+);

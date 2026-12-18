@@ -234,6 +234,11 @@ export default {
   "Reason.FILES_OFF":
     "Les fichiers ne sont pas configurés sur ce serveur : impossible d’envoyer ou de télécharger quoi que ce soit.",
   "Reason.TRACKING_OFF": "Les liens de suivi nécessitent l’adresse du site web.",
+  "Reason.AI_OFF":
+    "Écrire des publications nécessite un modèle de langage, et aucun n’est configuré sur ce serveur.",
+  "Reason.AI_BUDGET_SPENT":
+    "Les jetons de ce mois pour écrire des publications sont épuisés. Réessayez plus tard.",
+  "Reason.AI_FAILED": "Le modèle n’a pas écrit la publication. Réessayez plus tard.",
   "Reason.UNKNOWN_PLAN": "Ce forfait n’existe pas.",
   "Reason.UPLOADS_PENDING": "Attendez d’abord la fin des imports en cours.",
   "Reason.UPLOAD_BUDGET": "Vous avez atteint la limite d’imports par heure. Réessayez plus tard.",

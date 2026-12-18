@@ -96,7 +96,7 @@ import { isCacheConnected, kv } from "./services/cache.ts"
 import { files } from "./services/files.ts"
 import { FILES_OFF_STORE, s3ServerFiles } from "@server/files/files.ts"
 import { readLinkedinExpiry } from "@server/blog/blog-post-linkedin-job.ts"
-import { readCatalogSetup } from "@server/catalog/setup.ts"
+import { readCatalogAiSetup, readCatalogSetup } from "@server/catalog/setup.ts"
 import { createUmamiLinks, DEFAULT_ITEM_PATH, readTrackingSetup } from "@server/catalog/tracking.ts"
 import { readWebsiteStatsSetup } from "./services/website-stats.ts"
 import { createPublicCatalogReads, mountPublicCatalogRoute } from "./routes/catalog.ts"
@@ -318,7 +318,12 @@ if (subscribersWarning) log(subscribersWarning)
 // Its tracking links need the website's address, and count visits in Umami when it is set.
 const catalogSwitch = readCatalogSetup(processEnv)
 const trackingSetup = catalogSwitch.on ? readTrackingSetup(processEnv, siteUrl) : null
-const catalogSetup = { ...catalogSwitch, tracking: trackingSetup }
+// Its post texts need a language model's key; off without one.
+const catalogSetup = {
+  ...catalogSwitch,
+  tracking: trackingSetup,
+  ai: catalogSwitch.on ? readCatalogAiSetup(processEnv) : null,
+}
 // Stats: the website's numbers from Umami, off until its three settings are set.
 const websiteStats = {
   ...readWebsiteStatsSetup(processEnv),
