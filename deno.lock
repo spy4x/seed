@@ -268,6 +268,7 @@
       "integrity": "5c9028d16d22904856448acf37368349254ecee207c5b525139cf6c3633e81bb",
       "dependencies": [
         "jsr:@hono/hono",
+        "jsr:@spy4x/email@^1.148.0",
         "jsr:@spy4x/net@^1.148.0",
         "jsr:@spy4x/time@^1.148.0",
         "jsr:@spy4x/validation@^1.148.0",
@@ -417,6 +418,7 @@
     "@spy4x/server@1.148.0": {
       "integrity": "c434902d44cf852f53f673aef81d3729952b6f3369eb999131d06883c11f0aee",
       "dependencies": [
+        "jsr:@age/age-encryption",
         "jsr:@hectorm/otpauth",
         "jsr:@hono/hono",
         "jsr:@iuioiua/redis",
