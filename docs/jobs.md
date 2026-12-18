@@ -67,6 +67,14 @@ await sql.begin(async (tx) => {
 - **Now:** `{ inMs: 0 }`.
 - **Later:** `{ inMs: 15 * 60_000 }`, or `{ at: new Date("2026-12-01T09:00:00Z") }` for a time.
 
+A mail job queued by a request also takes the request's trace, `requestTrace()`
+(`apps/api/services/request-trace.ts`), as a fifth argument. The row keeps the request's id and
+the client's address, and every mail the run sends carries both: the SMTP sender puts the id in an
+`X-Request-Id` header and logs one line per send. So one entry in the mail server's log leads to
+the API's log line of the request that caused it. A job queued with no trace sends with a request
+id the sender makes. The API makes every request id itself and ignores a client's `X-Request-Id`
+(`apps/api/app.ts`), so a caller cannot give many sends one id.
+
 ## Repeat a job
 
 Give the definition a `repeat`:
