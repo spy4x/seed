@@ -78,6 +78,11 @@ Test mode moves no money. Test keys start with `sk_test_`, and test cards such a
      --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed
    ```
 
+   The webhook takes events on the API release `@spy4x/billing` pins as `STRIPE_API_VERSION`,
+   `2026-09-30.endive`, or another `.endive` one. It answers an event on another release with 500
+   and logs an error naming both, so Stripe sends it again. `stripe listen` sends events on your
+   account's default API version, and `--latest` sends them on the latest one instead.
+
 5. Copy the `whsec_…` secret that `stripe listen` prints into `STRIPE_WEBHOOK_SECRET`.
 6. Set `BILLING_PROVIDER=stripe`.
 7. Start the stack again, so the API and the worker read the new values:
@@ -153,7 +158,10 @@ Codes live only in Stripe: the app stores none and has no screen for them.
 
 1. In the Stripe dashboard, in live mode, create the same product and price, and set up the
    portal and failed payments as in steps 8 and 9 above.
-2. Add the webhook endpoint `https://<DOMAIN>/api/webhooks/billing` with the same five events.
+2. Add the webhook endpoint `https://<DOMAIN>/api/webhooks/billing` with the same five events, on
+   the API release `2026-09-30.endive` (step 4 above says why). The dashboard creates an endpoint
+   on the latest release only; for another one, create the endpoint with the API and set its
+   `api_version`.
 3. In `infra/envs/.env.prod`, set `BILLING_PROVIDER=stripe`, the live secret key, the endpoint's
    signing secret and the live price id.
 4. Deploy:
