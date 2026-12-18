@@ -1,5 +1,5 @@
 import type postgres from "postgres"
-import type { EmailMessage } from "@spy4x/email/message"
+import type { EmailMessage, EmailTrace } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
 import { button, paragraph, renderLetter } from "@spy4x/email/letter"
 import { sendIssue } from "@spy4x/server/subscribers"
@@ -50,13 +50,14 @@ export async function enqueueSubscriberMail(
   list: string,
   email: string,
   language: Language | null = null,
+  trace?: EmailTrace,
 ): Promise<void> {
   const id = uuidV7()
   await sql`
     INSERT INTO subscription_requests (id, list_id, email, language)
     VALUES (${id}, ${list}, ${email}, ${isLanguage(language) ? language : null})
   `
-  await enqueueJob(sql, job, id, { inMs: 0 })
+  await enqueueJob(sql, job, id, { inMs: 0 }, trace)
 }
 
 /**
