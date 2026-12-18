@@ -1471,6 +1471,17 @@ export default {
   "AdminDashboard.noneStarted": "Todavía no se ha creado ninguna",
   "AdminDashboard.cleanedUp": "Eliminadas",
   "AdminDashboard.cleanedUpHint": "Vacías tras 7 días o sin usar durante un año",
+  "AdminDashboard.retentionTitle": "Retención",
+  "AdminDashboard.retentionActive": "Grupos activos",
+  "AdminDashboard.retentionTogether": "Usados en conjunto",
+  "AdminDashboard.retentionCohorts": "Grupos por semana de registro",
+  "AdminDashboard.retentionNote":
+    "Porcentaje de los grupos de cada semana que estuvieron activos en las semanas posteriores al registro. La semana {week} es la que cuenta.",
+  "AdminDashboard.retentionCaption": "Porcentaje de grupos aún activos, por semana de registro",
+  "AdminDashboard.retentionSignUpWeek": "Semana de registro",
+  "AdminDashboard.retentionWeek": "Semana {week}",
+  "AdminDashboard.retentionNotYet": "Aún no",
+  "AdminDashboard.retentionNoGroups": "Sin grupos",
   "AdminStats.title": "Estadísticas",
   "AdminStats.subtitle": {
     "one": "Último {count} día",

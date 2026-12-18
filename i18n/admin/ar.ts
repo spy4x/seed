@@ -1545,6 +1545,17 @@ export default {
   "AdminDashboard.noneStarted": "لم يبدأ أي منها بعد",
   "AdminDashboard.cleanedUp": "حُذفت تلقائيًا",
   "AdminDashboard.cleanedUpHint": "فارغة بعد 7 أيام، أو غير مستخدمة لمدة عام",
+  "AdminDashboard.retentionTitle": "الاحتفاظ بالمستخدمين",
+  "AdminDashboard.retentionActive": "المجموعات النشطة",
+  "AdminDashboard.retentionTogether": "مستخدمة معًا",
+  "AdminDashboard.retentionCohorts": "المجموعات حسب أسبوع التسجيل",
+  "AdminDashboard.retentionNote":
+    "نسبة مجموعات كل أسبوع التي كانت نشطة في الأسابيع التالية للتسجيل. الأسبوع {week} هو الأهم.",
+  "AdminDashboard.retentionCaption": "نسبة المجموعات التي ما زالت نشطة، حسب أسبوع التسجيل",
+  "AdminDashboard.retentionSignUpWeek": "أسبوع التسجيل",
+  "AdminDashboard.retentionWeek": "الأسبوع {week}",
+  "AdminDashboard.retentionNotYet": "ليس بعد",
+  "AdminDashboard.retentionNoGroups": "لا توجد مجموعات",
   "AdminStats.title": "الإحصاءات",
   "AdminStats.subtitle": {
     "zero": "آخر {count} يوم",

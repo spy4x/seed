@@ -1289,6 +1289,17 @@ export default {
   "AdminDashboard.noneStarted": "还没有创建访客账号",
   "AdminDashboard.cleanedUp": "已清理",
   "AdminDashboard.cleanedUpHint": "7 天后仍为空，或一年未使用",
+  "AdminDashboard.retentionTitle": "留存",
+  "AdminDashboard.retentionActive": "活跃群组",
+  "AdminDashboard.retentionTogether": "多人共同使用",
+  "AdminDashboard.retentionCohorts": "按注册周统计的群组",
+  "AdminDashboard.retentionNote":
+    "每周注册的群组中，在注册后各周保持活跃的比例。第 {week} 周最关键。",
+  "AdminDashboard.retentionCaption": "仍然活跃的群组比例，按注册周统计",
+  "AdminDashboard.retentionSignUpWeek": "注册周",
+  "AdminDashboard.retentionWeek": "第 {week} 周",
+  "AdminDashboard.retentionNotYet": "尚未到期",
+  "AdminDashboard.retentionNoGroups": "没有群组",
   "AdminStats.title": "统计",
   "AdminStats.subtitle": {
     "other": "最近 {count} 天",

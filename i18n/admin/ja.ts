@@ -1355,6 +1355,17 @@ export default {
   "AdminDashboard.noneStarted": "まだ開始されていません",
   "AdminDashboard.cleanedUp": "自動削除",
   "AdminDashboard.cleanedUpHint": "7日後も空、または1年間未使用",
+  "AdminDashboard.retentionTitle": "継続率",
+  "AdminDashboard.retentionActive": "アクティブなグループ",
+  "AdminDashboard.retentionTogether": "複数人で利用",
+  "AdminDashboard.retentionCohorts": "登録週ごとのグループ",
+  "AdminDashboard.retentionNote":
+    "各週に登録したグループのうち、登録後の各週にアクティブだった割合です。重要なのは第{week}週です。",
+  "AdminDashboard.retentionCaption": "登録週ごとの、引き続きアクティブなグループの割合",
+  "AdminDashboard.retentionSignUpWeek": "登録週",
+  "AdminDashboard.retentionWeek": "第{week}週",
+  "AdminDashboard.retentionNotYet": "まだ",
+  "AdminDashboard.retentionNoGroups": "グループなし",
   "AdminStats.title": "統計",
   "AdminStats.subtitle": {
     "other": "過去{count}日間",
