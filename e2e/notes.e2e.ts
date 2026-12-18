@@ -401,6 +401,120 @@ test.describe("notes in a shared group", () => {
     }
   })
 
+  test("the group rail, the palette and a g shortcut ask before dropping unsaved text, and staying keeps it", async ({ browser, request }) => {
+    const owner = "e2e_notes_unsaved_code_nav@example.com"
+    await cleanup(request, owner)
+    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL })
+    try {
+      await signUp(request, owner)
+      const teamId = uuidV7()
+      const team = await request.post(`${apiBase}/api/groups`, {
+        headers,
+        data: { id: teamId, name: "Team B" },
+      })
+      expect(team.status(), await team.text()).toBe(201)
+      await payForGroup(request, apiBase, teamId)
+      const page = await context.newPage()
+      await signInOnline(page, owner)
+      const teamNote = await page.request.post(`${apiBase}/api/groups/${teamId}/notes`, {
+        headers,
+        data: { id: uuidV7(), title: "Zebra plan", body: "" },
+      })
+      expect(teamNote.status(), await teamNote.text()).toBe(201)
+      const selected = async () =>
+        (await (await page.request.get(`${apiBase}/api/groups/selected`)).json()).groupId
+      const before = await selected()
+      expect(before).not.toBe(teamId)
+
+      await gotoApp(page, "/notes/new", page.locator("[data-e2e=shell-ws-status]"))
+      const title = page.locator("[data-e2e=note-title]")
+      await title.fill("Half a thought")
+      const dialog = page.getByRole("alertdialog", { name: "Leave without saving?" })
+      const stay = async () => {
+        await expect(dialog).toBeVisible()
+        await dialog.getByRole("button", { name: "Stay" }).first().click()
+        await expect(dialog).toHaveCount(0)
+        await expect(page).toHaveURL("/notes/new")
+        await expect(title).toHaveValue("Half a thought")
+        expect(await selected()).toBe(before)
+      }
+
+      // The group rail's switcher.
+      await page.locator("[data-e2e=group-picker]").click()
+      await page.getByRole("menuitemradio", { name: /Team B/ }).click()
+      await stay()
+
+      // A note of another group picked in the palette, which works inside the text field.
+      await page.keyboard.press("Control+k")
+      const palette = page.locator("[data-e2e=search]")
+      await palette.getByRole("combobox").fill("Zebra plan")
+      await palette.getByRole("option", { name: "Zebra plan", exact: true }).click()
+      await stay()
+
+      // A g shortcut, which binds only outside a text field.
+      await title.blur()
+      await page.keyboard.press("g")
+      await page.keyboard.press("n")
+      await stay()
+    } finally {
+      await context.close()
+      await cleanup(request, owner)
+    }
+  })
+
+  test("Save with a file still uploading, then Stay, keeps the saved note and its attachments on screen", async ({ browser, request }) => {
+    const owner = "e2e_notes_stay_after_save@example.com"
+    await cleanup(request, owner)
+    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL })
+    try {
+      await signUp(request, owner)
+      const groupId = uuidV7()
+      const created = await request.post(`${apiBase}/api/groups`, {
+        headers,
+        data: { id: groupId, name: "Upload team" },
+      })
+      expect(created.status(), await created.text()).toBe(201)
+      await payForGroup(request, apiBase, groupId)
+      const page = await context.newPage()
+      await signInOnline(page, owner)
+      const noteId = uuidV7()
+      const note = await page.request.post(`${apiBase}/api/groups/${groupId}/notes`, {
+        headers,
+        data: { id: noteId, title: "Scan", body: "" },
+      })
+      expect(note.status(), await note.text()).toBe(201)
+      await openNotes(page, "Upload team")
+      // The file's upload never finishes, so the note keeps an unsent file.
+      await page.route("**/e2e-files/**", (route) => {
+        if (route.request().method() !== "PUT") return route.continue()
+      })
+      await page.getByRole("link", { name: "Scan" }).click()
+      await expect(page).toHaveURL(`/notes/${noteId}`)
+      const pixel = Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==",
+        "base64",
+      )
+      await page.locator("input[type=file]").setInputFiles({
+        name: "pixel.png",
+        mimeType: "image/png",
+        buffer: pixel,
+      })
+      await page.locator("[data-e2e=note-title]").fill("Scan, renamed")
+      await page.locator("[data-e2e=note-save]").click()
+
+      const dialog = page.getByRole("alertdialog", { name: "Leave without saving?" })
+      await expect(dialog).toBeVisible()
+      await dialog.getByRole("button", { name: "Stay" }).first().click()
+      await expect(dialog).toHaveCount(0)
+      await expect(page).toHaveURL(`/notes/${noteId}`)
+      await expect(page.locator("[data-e2e=note-title]")).toHaveValue("Scan, renamed")
+      await expect(page.getByRole("heading", { name: /Attachments/ })).toBeVisible()
+    } finally {
+      await context.close()
+      await cleanup(request, owner)
+    }
+  })
+
   test("a change to the group while a note is open leaves the page and its focus in place, and the palette attaches from the button", async ({ browser, request }) => {
     const owner = "e2e_notes_focus_kept@example.com"
     await cleanup(request, owner)

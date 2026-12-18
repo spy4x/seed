@@ -13,5 +13,6 @@ The error reporter moved to `@spy4x/platform` too (docs/stack.md, "Error trackin
 here, imported as `@platform/…`, is shared by the SPA and the admin app:
 
 - `i18n.ts`: the interface language, the choice the device keeps, and the translator.
+- `leave.ts`: `guardNavigate`, a `navigate` that asks first while a page holds unsaved changes.
 - `palette-recent.ts`: where the search palette keeps its recent picks on this device.
 - `shortcuts.ts`: binding the keyboard shortcuts, with single-key shortcuts on or off.
