@@ -992,6 +992,24 @@ export default {
   "AdminBlogUploadTokens.stay": "Bleiben",
   "AdminBlogUploadTokens.discardMessage":
     "Das Token ist noch nicht erstellt, und deine Eingaben gehen verloren.",
+  "AdminOperatorTokens.title": "Operator-Tokens",
+  "AdminOperatorTokens.subtitle": "Tokens, mit denen ein Agent im Admin-Bereich arbeitet.",
+  "AdminOperatorTokens.back": "Zurück zu den API-Tokens",
+  "AdminOperatorTokens.new": "Neues Token",
+  "AdminOperatorTokens.loading": "Operator-Tokens werden geladen",
+  "AdminOperatorTokens.none": "Noch keine Operator-Tokens",
+  "AdminOperatorTokens.noneHint":
+    "Mit einem Token arbeitet ein Agent im Admin-Bereich, mit der Rolle und dem Zugriff, die du wählst.",
+  "AdminOperatorTokens.role": "Rolle",
+  "AdminOperatorTokens.roleHint":
+    "Das Token handelt mit dieser Rolle. Sie kann nicht höher sein als deine.",
+  "AdminOperatorTokens.access": "Zugriff",
+  "AdminOperatorTokens.revokeTitle": "Operator-Token widerrufen",
+  "AdminOperatorTokens.revokeText":
+    "<token>{token}</token> funktioniert ab sofort nicht mehr, und jeder Agent, der es nutzt, wird abgewiesen. Das lässt sich nicht rückgängig machen, aber du kannst ein neues Token erstellen.",
+  "AdminOperatorTokens.newTitle": "Neues Operator-Token",
+  "AdminOperatorTokens.newBack": "Zurück zu den Operator-Tokens",
+  "AdminOperatorTokens.nameHint": "Der Agent, der es nutzt, etwa „Support-Bot“.",
   "AdminBlogVideo.title": "Video und Short",
   "AdminBlogVideo.back": "Zurück zum Beitrag",
   "AdminBlogVideo.loading": "Video wird geladen",
@@ -1001,6 +1019,8 @@ export default {
   "AdminBlogVideo.short": "Short",
   "AdminBlogVideo.noVideo": "Noch kein Video für diesen Beitrag",
   "AdminBlogVideo.noShort": "Noch kein Short für diesen Beitrag",
+  "AdminBlogVideo.playerError":
+    "Das Video konnte nicht abgespielt werden. Vielleicht ist der Dateispeicher aus, oder die Datei fehlt.",
   "AdminBlogVideo.noCutHint":
     "Sende einen Schnitt mit deno task video:send und gib ihn dann hier frei.",
   "AdminBlogVideo.draft": "Entwurf",
@@ -2122,6 +2142,7 @@ export default {
   "AdminShortcuts.newPost": "Neuer Beitrag",
   "AdminShortcuts.sharingChannels": "Zu den Kanälen zum Teilen",
   "AdminShortcuts.newUploadToken": "Neues Upload-Token",
+  "AdminShortcuts.newOperatorToken": "Neues Operator-Token",
   "AdminShortcuts.addChannel": "Kanal zum Teilen hinzufügen",
   "AdminShortcuts.needsSharing": "Beiträge, die noch zu teilen sind",
   "AdminShortcuts.nextRow": "Nächster Kanal",

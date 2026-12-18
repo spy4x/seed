@@ -76,7 +76,7 @@ export interface AdminModuleContext {
   /** Whether the notes are on (`readNotesSetup`); left out, they are. */
   notes?: NotesSetup
   /** The file store's server-side writes, for files that pass through the API. */
-  files: Pick<ServerFiles, `put` | `read` | `delete`>
+  files: Pick<ServerFiles, `put` | `read` | `readRange` | `delete`>
   /** Stats' Umami settings, or which are missing, and the website's item address. */
   websiteStats: WebsiteStatsContext
 }

@@ -9,6 +9,7 @@ import {
   type PostVideoKind,
 } from "@domain/blog"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import type { ByteRange } from "@spy4x/server/http/range"
 import type { BlogActor } from "@server/blog/postgres-blog-repository.ts"
 import type { Refused, VideoRefusal } from "@server/blog/post-video-sends.ts"
 import { deleteOrQueue, type ServerFiles } from "@server/files/files.ts"
@@ -21,6 +22,16 @@ export interface PostVideoAssetFile {
   bytes: Uint8Array
   /** The bare type the bytes were confirmed as, one of `POST_VIDEO_ASSETS[asset].types`. */
   contentType: string
+}
+
+/** A slice of a cut's file as {@link BlogVideoApproval.readFile} read it. */
+export interface PostVideoSlice {
+  contentType: string
+  /** The file's whole size. */
+  size: number
+  /** The bytes read, `null` when `pick` chose none. */
+  range: ByteRange | null
+  bytes: Uint8Array
 }
 
 /** The file name ending of each asset type. */
@@ -36,7 +47,7 @@ export interface BlogVideoApprovalOptions {
   /** The raw client, for the deletion queue of an object no row kept (`file_deletions`). */
   sql: postgres.Sql
   /** Where a cut's captions and thumbnail are stored. */
-  files: Pick<ServerFiles, `put` | `delete`>
+  files: Pick<ServerFiles, `put` | `delete` | `readRange`>
   /** Which channel kinds take each kind of video; {@link BLOG_VIDEO_CHANNEL_KINDS} when left out. */
   channelKinds?: Readonly<Record<PostVideoKind, ReadonlySet<BlogChannelKind>>>
 }
@@ -49,6 +60,17 @@ export interface BlogVideoApprovalOptions {
 export interface BlogVideoApproval {
   /** The post's cuts with their text and sends. Throws `POST_NOT_FOUND`. */
   list(postId: string): Promise<{ videos: PostVideoDetail[] }>
+  /**
+   * A slice of the cut's file for the operator's player: `pick(size)` chooses the bytes once the
+   * store has told the file's size (see {@link ServerFiles.readRange}). The file's key never
+   * leaves the service. Throws `POST_NOT_FOUND`, `VIDEO_NOT_FOUND` (also for a file the store has
+   * lost) or `FilesOffError`.
+   */
+  readFile(
+    postId: string,
+    kind: PostVideoKind,
+    pick: (size: number) => ByteRange | null,
+  ): Promise<PostVideoSlice>
   /**
    * Writes a draft's `{ title, description, chapters, publishAt? }`. Throws `INVALID_REQUEST`,
    * `VIDEO_NOT_FOUND` or `VIDEO_NOT_DRAFT`.
@@ -114,6 +136,16 @@ export function createBlogVideoApproval(
     async list(postId) {
       await requirePost(postId)
       return { videos: await db.postVideoSends.list(postId) }
+    },
+
+    async readFile(postId, kind, pick) {
+      await requirePost(postId)
+      const notFound = () => new BlogVideoError(`VIDEO_NOT_FOUND`, MESSAGES.VIDEO_NOT_FOUND)
+      const file = await db.postVideos.findFile(postId, kind)
+      if (file === null) throw notFound()
+      const slice = await files.readRange(file.fileKey, pick)
+      if (slice === null) throw notFound()
+      return { contentType: file.contentType, ...slice }
     },
 
     async replaceAsset(postId, kind, asset, file, actor) {

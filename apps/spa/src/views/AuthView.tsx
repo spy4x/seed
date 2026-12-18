@@ -113,7 +113,9 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     }
     if (!answer.cancelled) {
       setError(
-        answer.refusal
+        answer.offline
+          ? { key: SIGN_UP_OFFLINE }
+          : answer.refusal
           ? { error: answer.refusal }
           : answer.error
           ? { text: answer.error }
@@ -175,8 +177,12 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     stopAutofill()
     setError(null)
     setPasskeyBusy(true)
-    const answer = await signInWithPasskey()
-    setPasskeyBusy(false)
+    let answer
+    try {
+      answer = await signInWithPasskey()
+    } finally {
+      setPasskeyBusy(false)
+    }
     if (!finishPasskey(answer) && resume) waitForAutofill()
   }
 
@@ -187,15 +193,22 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
       error?: string
       refusal?: ErrorAnswer
       mfaRequired?: boolean
+      offline?: boolean
     }>,
   ) => {
     setError(null)
     setBusy(true)
-    const result = await run()
-    setBusy(false)
+    let result
+    try {
+      result = await run()
+    } finally {
+      setBusy(false)
+    }
     if (!result.ok) {
       setError(
-        result.refusal
+        result.offline
+          ? { key: SIGN_UP_OFFLINE }
+          : result.refusal
           ? { error: result.refusal }
           : result.error
           ? { text: result.error }
@@ -212,8 +225,12 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
   const requestSignUp = async (email: string, password: string, honeypot: string) => {
     setError(null)
     setBusy(true)
-    const answer = await signUp(email, password, honeypot, invitationTokenOf(next))
-    setBusy(false)
+    let answer
+    try {
+      answer = await signUp(email, password, honeypot, invitationTokenOf(next))
+    } finally {
+      setBusy(false)
+    }
     if (answer.ok) {
       rememberSentCode({ email, sentAt: Date.now() }, "sign-up")
       navigate(withNext(SCREEN_PATHS.signUpCode, next))

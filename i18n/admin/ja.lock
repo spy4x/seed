@@ -828,6 +828,7 @@ AdminBlogVideo.noShort	9336cb6cb34009c2
 AdminBlogVideo.noVideo	a882fc884e733b6e
 AdminBlogVideo.notScheduled	b3e24789bf8dc89b
 AdminBlogVideo.open	ad6beca22ead44bb
+AdminBlogVideo.playerError	a0ca2b2e1089e651
 AdminBlogVideo.publishAt	c773921dd9a77a36
 AdminBlogVideo.publishAtHint	8172247a4c6d8204
 AdminBlogVideo.published	2ef42ec21d9300dd
@@ -1561,6 +1562,21 @@ AdminNewsletter.unknown	b764cdc0eab71374
 AdminNotFound.description	ea2a4431e58fa165
 AdminNotFound.title	a469ab4ca4e55bf5
 AdminNotFound.toDashboard	7a9470bc1c1b8e8e
+AdminOperatorTokens.access	ec5ba0abb717da87
+AdminOperatorTokens.back	1c7d61c4f404a410
+AdminOperatorTokens.loading	e91cf81f2d28d95f
+AdminOperatorTokens.nameHint	b2be678d2226c0f5
+AdminOperatorTokens.new	fe46cb83ad1c5a35
+AdminOperatorTokens.newBack	ca1fdbef1cea57a6
+AdminOperatorTokens.newTitle	6bdc499d3b6ef5be
+AdminOperatorTokens.none	3258a48d55dd3f1e
+AdminOperatorTokens.noneHint	b0677329711507c8
+AdminOperatorTokens.revokeText	3ab6d76c4be02630
+AdminOperatorTokens.revokeTitle	1e050eb0f9e65771
+AdminOperatorTokens.role	14736a2eb9f4159f
+AdminOperatorTokens.roleHint	d0abab40393f28af
+AdminOperatorTokens.subtitle	34d9d6845f39e534
+AdminOperatorTokens.title	01ffed92b9808b22
 AdminPersonDigest.hour	33b93476cf597a33
 AdminPersonDigest.loading	3e7a266f72ea4239
 AdminPersonDigest.next	ae0482dc552c666c
@@ -1626,6 +1642,7 @@ AdminShortcuts.addLink	dfe9ca4d0f96ed0a
 AdminShortcuts.copyRowText	d7f07cad39c98290
 AdminShortcuts.focusRowLink	85d32aed15ea55ae
 AdminShortcuts.needsSharing	90e4c7c9fbb89adc
+AdminShortcuts.newOperatorToken	6bdc499d3b6ef5be
 AdminShortcuts.newPost	7e50e2667b865ad7
 AdminShortcuts.newUploadToken	89442ff52ab0ab69
 AdminShortcuts.nextProblem	727c5c8a39768b8e

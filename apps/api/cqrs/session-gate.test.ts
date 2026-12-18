@@ -7,6 +7,7 @@ import { ApiTokenError } from "@domain/api-tokens"
 import { NoteListQuery, NoteLocateQuery, NoteMoveCommand } from "@domain/notes"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { NOTE_TOKEN_MESSAGES } from "../features/notes/token-resource.ts"
+import { TAG_TOKEN_MESSAGES } from "../features/tags/token-resource.ts"
 import { createTokenApiResources } from "../features/token-api-resources.ts"
 import { assertSecondFactorSatisfied, createSessionGate } from "./session-gate.ts"
 import { tokenMessagesOf, TokenNeed } from "./token-scope.ts"
@@ -228,6 +229,16 @@ describe("createSessionGate with an API token", () => {
       ["NoteUpdateCommand", TokenNeed.WRITE],
       ["NoteDeleteCommand", TokenNeed.WRITE],
       ["NoteRestoreCommand", TokenNeed.WRITE],
+    ])
+  })
+
+  it("names the tag reads as READ and the tag writes as WRITE in the tags' resource", () => {
+    expect([...TAG_TOKEN_MESSAGES].map(([message, need]) => [message.name, need])).toEqual([
+      ["TagListQuery", TokenNeed.READ],
+      ["TagGetQuery", TokenNeed.READ],
+      ["TagCreateCommand", TokenNeed.WRITE],
+      ["TagUpdateCommand", TokenNeed.WRITE],
+      ["TagDeleteCommand", TokenNeed.WRITE],
     ])
   })
 })

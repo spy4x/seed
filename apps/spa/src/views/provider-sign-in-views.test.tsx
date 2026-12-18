@@ -221,6 +221,25 @@ describe("the sign-in page", () => {
     await open("/sign-in?oauth=busy", <AuthView screen="sign-in" />)
     expect(document.body.textContent).toContain(OAUTH_NOTICES.busy)
   })
+
+  it("says the server cannot be reached and lets the person try again (#1690)", async () => {
+    api({})
+    const answer = globalThis.fetch
+    globalThis.fetch =
+      ((input: RequestInfo | URL, init?: RequestInit) =>
+        String(input).endsWith("/api/auth/password/check")
+          ? Promise.reject(new TypeError("Failed to fetch"))
+          : answer(input, init)) as typeof fetch
+    await open("/sign-in", <AuthView screen="sign-in" />)
+
+    await type("[data-e2e=auth-form-login]", "ada@example.com")
+    await type("[data-e2e=auth-form-password]", "secret-pass")
+    await submit("[data-e2e=auth-form-login]")
+
+    expect(document.body.textContent).toContain("Can't reach the server. Try again.")
+    const button = document.querySelector<HTMLButtonElement>("[data-e2e=auth-form-submit]")
+    expect(button?.disabled).toBe(false)
+  })
 })
 
 describe("the question before a provider creates an account", () => {
