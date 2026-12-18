@@ -1346,6 +1346,99 @@ Deno.test("billing events against Postgres", async (t) => {
   })
 })
 
+Deno.test("when a subscription first paid and was canceled, against Postgres", async (t) => {
+  await withSchema(async (sql) => {
+    const billing = new PostgresBillingRepository(sql)
+    const day = (n: number) => new Date(T0.getTime() + n * 24 * 60 * 60_000)
+    /** A new group, a function that applies its customer's event on `day(n)`, and its dates. */
+    async function subscriber(customerId: string) {
+      const { groupId } = await seedGroup(sql)
+      const apply = (id: string, status: SubscriptionStatus, n: number, subscriptionId?: string) =>
+        billing.applyEvent(event({
+          id,
+          reference: groupId,
+          customerId,
+          subscriptionId,
+          status,
+          at: day(n),
+          type: status === SubscriptionStatus.Canceled
+            ? BillingEventType.SubscriptionCanceled
+            : BillingEventType.SubscriptionUpdated,
+        }))
+      const dates = async () =>
+        (await sql<{ activeSince: Date | null; canceledAt: Date | null }[]>`
+          SELECT active_since, canceled_at FROM subscriptions WHERE group_id = ${groupId}
+        `)[0]
+      return { apply, dates }
+    }
+    const { Active, Canceled, Trialing } = SubscriptionStatus
+
+    await t.step("a first active event records when it began paying", async () => {
+      const { apply, dates } = await subscriber("cus_pd1")
+      await apply("evt_pd1a", Active, 1)
+      expect(await dates()).toEqual({ activeSince: day(1), canceledAt: null })
+    })
+
+    await t.step("a trial has not paid yet", async () => {
+      const { apply, dates } = await subscriber("cus_pd2")
+      await apply("evt_pd2a", Trialing, 0)
+      expect(await dates()).toEqual({ activeSince: null, canceledAt: null })
+    })
+
+    await t.step("a trial that turns active pays from the active event", async () => {
+      const { apply, dates } = await subscriber("cus_pd3")
+      await apply("evt_pd3a", Trialing, 0)
+      await apply("evt_pd3b", Active, 2)
+      expect(await dates()).toEqual({ activeSince: day(2), canceledAt: null })
+    })
+
+    await t.step("a renewal keeps the first time it paid", async () => {
+      const { apply, dates } = await subscriber("cus_pd4")
+      await apply("evt_pd4a", Active, 1)
+      await apply("evt_pd4b", Active, 3)
+      expect(await dates()).toEqual({ activeSince: day(1), canceledAt: null })
+    })
+
+    await t.step("a second delivery of the same event writes neither date", async () => {
+      const { apply, dates } = await subscriber("cus_pd5")
+      await apply("evt_pd5a", Active, 1)
+      expect(await apply("evt_pd5a", Canceled, 4)).toBe("duplicate")
+      expect(await dates()).toEqual({ activeSince: day(1), canceledAt: null })
+    })
+
+    await t.step("a cancellation records when, and keeps when it began paying", async () => {
+      const { apply, dates } = await subscriber("cus_pd6")
+      await apply("evt_pd6a", Active, 1)
+      await apply("evt_pd6b", Canceled, 4)
+      expect(await dates()).toEqual({ activeSince: day(1), canceledAt: day(4) })
+    })
+
+    await t.step("a second canceled event keeps the first cancellation time", async () => {
+      const { apply, dates } = await subscriber("cus_pd7")
+      await apply("evt_pd7a", Active, 1)
+      await apply("evt_pd7b", Canceled, 4)
+      await apply("evt_pd7c", Canceled, 5)
+      expect(await dates()).toEqual({ activeSince: day(1), canceledAt: day(4) })
+    })
+
+    await t.step("a new subscription after a canceled one pays from its own start", async () => {
+      const { apply, dates } = await subscriber("cus_pd8")
+      await apply("evt_pd8a", Active, 1, "sub_pd8_a")
+      await apply("evt_pd8b", Canceled, 2, "sub_pd8_a")
+      await apply("evt_pd8c", Active, 6, "sub_pd8_b")
+      expect(await dates()).toEqual({ activeSince: day(6), canceledAt: null })
+    })
+
+    await t.step("an active event delivered after a newer one still records when", async () => {
+      const { apply, dates } = await subscriber("cus_pd9")
+      await apply("evt_pd9a", Trialing, 0)
+      await apply("evt_pd9b", Trialing, 5)
+      expect(await apply("evt_pd9c", Active, 3)).toBe("stale")
+      expect(await dates()).toEqual({ activeSince: day(3), canceledAt: null })
+    })
+  })
+})
+
 /** A new user who signs in with `email`, proven unless `proven` is false, and the group they own. */
 async function seedOwnerWithAddress(
   sql: postgres.Sql,
