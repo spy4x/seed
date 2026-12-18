@@ -35,19 +35,33 @@ const PREFIXES: [string, LogLevel][] = [[`error: `, `error`], [`warn: `, `warn`]
  */
 export function log(...data: unknown[]): void {
   const [first, ...others] = data
-  let msg = ``
   let level: LogLevel = `info`
-  let rest = data
-  if (typeof first === `string`) {
-    msg = first
-    rest = others
-    for (const [prefix, prefixLevel] of PREFIXES) {
-      if (msg.startsWith(prefix)) {
-        msg = msg.slice(prefix.length)
-        level = prefixLevel
-      }
+  if (typeof first !== `string`) return write(level, data)
+  let msg = first
+  for (const [prefix, prefixLevel] of PREFIXES) {
+    if (msg.startsWith(prefix)) {
+      msg = msg.slice(prefix.length)
+      level = prefixLevel
     }
   }
+  write(level, [msg, ...others])
+}
+
+/**
+ * `console`-style methods for a library that takes a `console`: `error("msg", detail)` writes one
+ * error line, its arguments read as in `log()` without the prefix rule.
+ */
+export const consoleLog = {
+  info: (...data: unknown[]) => write(`info`, data),
+  warn: (...data: unknown[]) => write(`warn`, data),
+  error: (...data: unknown[]) => write(`error`, data),
+}
+
+/** Writes `data` at `level`: a string first argument is the message, the rest as in `log()`. */
+function write(level: LogLevel, data: unknown[]): void {
+  const [first, ...others] = data
+  const msg = typeof first === `string` ? first : ``
+  const rest = typeof first === `string` ? others : data
   const fields = rest.length === 0
     ? undefined
     : rest.length > 1

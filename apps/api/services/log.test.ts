@@ -4,7 +4,7 @@ import { Hono } from "hono"
 import { contextStorage } from "hono/context-storage"
 import { requestId } from "hono/request-id"
 import type { APIContext } from "../_types.ts"
-import { log, logger } from "./log.ts"
+import { consoleLog, log, logger } from "./log.ts"
 
 /** Runs `work` and returns every line written to `console.log` and `console.error`, parsed. */
 async function capture(work: () => void | Promise<void>): Promise<Record<string, unknown>[]> {
@@ -53,6 +53,25 @@ describe("the log() adapter", () => {
     const [line] = await capture(() => log("startup"))
     expect(line).not.toHaveProperty("requestId")
     expect(line).not.toHaveProperty("route")
+  })
+})
+
+describe("consoleLog", () => {
+  it("writes `error` with a text detail as one error line with the detail in `data`", async () => {
+    const [line] = await capture(() => consoleLog.error("cannot save:", "connection refused"))
+    expect(line).toMatchObject({ level: "error", msg: "cannot save:", data: "connection refused" })
+    expect(line).not.toHaveProperty("0")
+  })
+
+  it("writes `warn` and `info` at their own level, even for a message starting with `error: `", async () => {
+    const lines = await capture(() => {
+      consoleLog.warn("budget spent")
+      consoleLog.info("error: not a prefix here")
+    })
+    expect(lines).toMatchObject([
+      { level: "warn", msg: "budget spent" },
+      { level: "info", msg: "error: not a prefix here" },
+    ])
   })
 })
 
