@@ -1,6 +1,7 @@
 /**
  * The dashboard's group numbers: active groups, groups active together, paying groups, and weekly
- * sign-up cohorts (`AdminGroupStats`). Counts only: no group name, id, member or content leaves here.
+ * sign-up cohorts (`AdminGroupStats`). Counts only: no group name, id, member or content leaves
+ * here.
  *
  * @module
  */
