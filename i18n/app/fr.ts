@@ -493,7 +493,7 @@ export default {
     "other": "{count} notes importées",
   },
   "ImportNotes.undoTitle": {
-    "one": "Supprimer la note de cet import ?",
+    "one": "Supprimer {count} note de cet import ?",
     "many": "Supprimer les {count} notes de cet import ?",
     "other": "Supprimer les {count} notes de cet import ?",
   },
@@ -963,7 +963,7 @@ export default {
   "OverviewScreen.lastMonth": "Le mois dernier",
   "OverviewScreen.custom": "Personnalisée…",
   "OverviewScreen.period": {
-    "one": "{range}, comparé à la veille",
+    "one": "{range}, comparé au {count} jour précédent",
     "many": "{range}, comparé aux {count} jours précédents",
     "other": "{range}, comparé aux {count} jours précédents",
   },
@@ -1442,17 +1442,17 @@ export default {
     "other": "Notes déplacées",
   },
   "NoteToasts.moved": {
-    "one": "La note a été déplacée vers {group}.",
+    "one": "{count} note a été déplacée vers {group}.",
     "many": "{count} notes ont été déplacées vers {group}.",
     "other": "{count} notes ont été déplacées vers {group}.",
   },
   "NoteToasts.movedElsewhere": {
-    "one": "La note a été déplacée vers l’autre groupe.",
+    "one": "{count} note a été déplacée vers l’autre groupe.",
     "many": "{count} notes ont été déplacées vers l’autre groupe.",
     "other": "{count} notes ont été déplacées vers l’autre groupe.",
   },
   "NoteWidgets.previousPeriod": {
-    "one": "jour précédent",
+    "one": "{count} jour précédent",
     "many": "{count} jours précédents",
     "other": "{count} jours précédents",
   },
@@ -1477,7 +1477,7 @@ export default {
   "NoteWidgets.seriesFrom": "De {first} à {last}",
   "NoteWidgets.seriesCurrent": "Cette période",
   "NoteWidgets.seriesPrevious": {
-    "one": "La veille",
+    "one": "{count} jour précédent",
     "many": "Les {count} jours précédents",
     "other": "Les {count} jours précédents",
   },
@@ -1491,7 +1491,8 @@ export default {
   "OfflineStatus.deletedTag": "Étiquette supprimée",
   "OfflineStatus.dismiss": "Fermer",
   "OfflineStatus.held": {
-    "one": "Une note attend votre décision au sujet d’une étiquette ci-dessous. Rien n’est perdu.",
+    "one":
+      "{count} note attend votre décision au sujet d’une étiquette ci-dessous. Rien n’est perdu.",
     "many":
       "{count} notes attendent votre décision au sujet d’une étiquette ci-dessous. Rien n’est perdu.",
     "other":
@@ -1824,7 +1825,7 @@ export default {
   "ProfileView.profileSavedBody": "Votre profil a été mis à jour.",
   "ProfileView.passwordChanged": "Mot de passe modifié",
   "ProfileView.tokensRevoked": {
-    "one": "Votre jeton d’API a été révoqué.",
+    "one": "{count} jeton d’API a été révoqué.",
     "many": "Vos {count} jetons d’API ont été révoqués.",
     "other": "Vos {count} jetons d’API ont été révoqués.",
   },
@@ -2106,7 +2107,7 @@ export default {
   "Tags.emptyHintPlain": "Créez des étiquettes pour tout retrouver facilement plus tard.",
   "Tags.edit": "Modifier {name}",
   "Tags.showNotes": {
-    "one": "Afficher la note étiquetée {name}",
+    "one": "Afficher {count} note étiquetée {name}",
     "many": "Afficher les {count} notes étiquetées {name}",
     "other": "Afficher les {count} notes étiquetées {name}",
   },
