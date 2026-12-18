@@ -239,6 +239,8 @@ for (
     ["https://stats.example.com", "https://stats.example.com"],
     ["https://stats.example.com/", "https://stats.example.com"],
     ["http://umami.test:3000", "http://umami.test:3000"],
+    ["https://stats.example.com/umami/", "https://stats.example.com"],
+    ["http://umami.test:3000/a/b", "http://umami.test:3000"],
   ]
 ) {
   Deno.test(`the Umami address ${value} with a website id is allowed as ${origin}`, async () => {
@@ -270,7 +272,6 @@ for (
     ["a space that would add a second source", "https://a.example https://evil.example"],
     ["a wildcard host", "https://*.example"],
     ["a scheme other than http or https", "ftp://a.example"],
-    ["a path", "https://a.example/secret-path"],
     ["a credential", "https://secret-user@a.example"],
     ["no host", "https://"],
   ]

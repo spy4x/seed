@@ -45,9 +45,10 @@ if [ -n "$UMAMI_ORIGIN" ] && [ -n "${SPA_UMAMI_WEBSITE_ID:-}" ]; then
   case "$UMAMI_ORIGIN" in
     *[!A-Za-z0-9.:/_-]*) refuse SPA_UMAMI_ORIGIN "holds a character an origin never has" ;;
   esac
-  # scheme://host:port, the port and a closing slash optional; no credentials, no path.
+  # scheme://host:port/path, the port and the path optional, no credentials; only the origin stays,
+  # as the website keeps it (MPA_UMAMI_ORIGIN).
   UMAMI="$(printf '%s' "$UMAMI_ORIGIN" |
-    sed -n -E 's#^(https?)://([A-Za-z0-9.-]+)(:[0-9]+)?/?$#\1://\2\3#p')"
+    sed -n -E 's#^(https?)://([A-Za-z0-9.-]+)(:[0-9]+)?(/.*)?$#\1://\2\3#p')"
   [ -n "$UMAMI" ] || refuse SPA_UMAMI_ORIGIN "is not an http or https origin"
 fi
 

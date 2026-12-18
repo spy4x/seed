@@ -15,7 +15,15 @@ let fetcher: typeof fetch | undefined
 /** Turns the events on when both the origin and the website id are set, and off otherwise. */
 export function configureAnalytics(config: AnalyticsConfig, fetchImpl?: typeof fetch): void {
   const { origin = ``, websiteId = `` } = config
-  target = origin !== `` && websiteId !== `` ? { origin, websiteId } : null
+  target = null
+  if (origin !== `` && websiteId !== ``) {
+    // The website accepts an address with a path and keeps its origin; so does the app.
+    try {
+      target = { origin: new URL(origin).origin, websiteId }
+    } catch {
+      // An address that cannot be parsed is off.
+    }
+  }
   fetcher = fetchImpl
 }
 
@@ -23,10 +31,11 @@ export function configureAnalytics(config: AnalyticsConfig, fetchImpl?: typeof f
  * Sends one event to Umami and does not wait for it: a failure is ignored, so a blocked or down
  * Umami never touches the app. The address is always `/`, because the real one can hold an
  * invitation token or an id, and nothing else leaves: no data, title, referrer or screen, and no
- * cookie or storage. With no configuration it makes no request.
+ * cookie or storage. With no configuration, or a browser that sends Do Not Track, it makes no
+ * request.
  */
 export function track(name: ProductEvent): void {
-  if (target === null) return
+  if (target === null || globalThis.navigator?.doNotTrack === `1`) return
   void sendUmamiEvent({
     baseUrl: target.origin,
     websiteId: target.websiteId,

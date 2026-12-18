@@ -4,6 +4,7 @@ import { RealtimeRequestError } from "@spy4x/realtime"
 import type { OnboardingStatus } from "@domain/identity"
 import { callCommand, callQuery } from "../modules.ts"
 import { type ProductEvent, track } from "../analytics.ts"
+import { isGuestSession } from "./guest.ts"
 
 /** What the onboarding store needs from the outside. Injected so tests need no socket. */
 export interface OnboardingDependencies {
@@ -11,6 +12,8 @@ export interface OnboardingDependencies {
   command<T>(name: string): Promise<T>
   /** Sends a product event (docs/analytics.md). Left out, the store sends none. */
   track?(name: ProductEvent): void
+  /** Whether the session is a guest's: a guest sends no step event, as they may never sign up. */
+  guest?(): boolean
 }
 
 /** The server's message for a refused call, or empty when the call never got an answer. */
@@ -60,7 +63,7 @@ export function createOnboardingStore(dependencies: OnboardingDependencies) {
     // A step that this tab last saw open and now sees done is the person's first note or first
     // invitation. No earlier answer (first read, or after sign-out) sends nothing.
     const before = status.value?.steps
-    if (before) {
+    if (before && !dependencies.guest?.()) {
       if (!before.noteCreated && answer.steps.noteCreated) dependencies.track?.("first-note")
       if (!before.memberInvited && answer.steps.memberInvited) {
         dependencies.track?.("invited-member")
@@ -200,4 +203,5 @@ export const onboardingStore = createOnboardingStore({
   query: (name) => callQuery(name),
   command: (name) => callCommand(name, undefined),
   track,
+  guest: () => isGuestSession(),
 })

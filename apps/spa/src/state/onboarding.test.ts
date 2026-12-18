@@ -32,7 +32,7 @@ const allDone: OnboardingStatus = {
  * called. A read answers at once, unless `slowRead` was called: then the next read holds what the
  * server had when it was sent, and answers when the returned function is called.
  */
-function harness(start: OnboardingStatus = fresh) {
+function harness(start: OnboardingStatus = fresh, guest = false) {
   let server = start
   const commands: string[] = []
   const events: string[] = []
@@ -41,6 +41,7 @@ function harness(start: OnboardingStatus = fresh) {
   let held: ((answer: () => void) => void) | null = null
   const store = createOnboardingStore({
     track: (name) => events.push(name),
+    guest: () => guest,
     query: () => {
       reads.count++
       const sent = server
@@ -431,6 +432,26 @@ describe("onboarding store", () => {
 
       store.reset()
       change(allDone)
+      await store.refresh()
+
+      expect(events).toEqual([])
+    })
+
+    it("sends nothing for a guest whose note step turns done", async () => {
+      const { store, change, events } = harness(fresh, true)
+      await store.refresh()
+
+      change(noteDone)
+      await store.refresh()
+
+      expect(events).toEqual([])
+    })
+
+    it("sends nothing for a guest whose member step turns done", async () => {
+      const { store, change, events } = harness(fresh, true)
+      await store.refresh()
+
+      change(memberDone)
       await store.refresh()
 
       expect(events).toEqual([])

@@ -43,6 +43,62 @@ describe("product events", () => {
     expect(calls[0].body.payload.name).toBe("signed-up")
   })
 
+  it("posts to the origin only when the configured address has a path", async () => {
+    const { fetcher, calls } = recording()
+    configureAnalytics({ origin: "https://stats.example.com/umami/", websiteId: ID }, fetcher)
+
+    track("signed-up")
+    await settle()
+
+    expect(calls.map((call) => call.url)).toEqual(["https://stats.example.com/api/send"])
+  })
+
+  it("makes no request when the configured address cannot be parsed", async () => {
+    const { fetcher, calls } = recording()
+    configureAnalytics({ origin: "not an address", websiteId: ID }, fetcher)
+
+    track("signed-up")
+    await settle()
+
+    expect(calls).toEqual([])
+  })
+
+  describe("Do Not Track", () => {
+    const set = (value: string | undefined) =>
+      Object.defineProperty(navigator, "doNotTrack", { value, configurable: true })
+    const restore = () => Reflect.deleteProperty(navigator, "doNotTrack")
+
+    it("sends nothing when the browser sends Do Not Track", async () => {
+      const { fetcher, calls } = recording()
+      configureAnalytics({ origin: "https://stats.example.com", websiteId: ID }, fetcher)
+      set("1")
+      try {
+        track("signed-up")
+        await settle()
+      } finally {
+        restore()
+      }
+
+      expect(calls).toEqual([])
+    })
+
+    it("sends when Do Not Track is off or not set", async () => {
+      const { fetcher, calls } = recording()
+      configureAnalytics({ origin: "https://stats.example.com", websiteId: ID }, fetcher)
+      for (const value of ["0", undefined]) {
+        set(value)
+        try {
+          track("signed-up")
+          await settle()
+        } finally {
+          restore()
+        }
+      }
+
+      expect(calls.length).toBe(2)
+    })
+  })
+
   it("sends the address `/` and no data, title, referrer or screen", async () => {
     const { fetcher, calls } = recording()
     configureAnalytics({ origin: "https://stats.example.com", websiteId: ID }, fetcher)
