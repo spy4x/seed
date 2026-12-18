@@ -158,6 +158,11 @@ describe("securityHeadersMiddleware", () => {
       .use(pageMiddleware(appConfig, fetch, () => true))
       .get("/page", (ctx) => ctx.html("<p>page</p>"))
       .get("/rendered", (ctx) => ctx.render(h("p", null, "page")))
+      .get("/image.webp", () => new Response("x", { headers: { "content-type": "image/webp" } }))
+      .get("/image.svg", () => new Response("x", { headers: { "content-type": "image/svg+xml" } }))
+      .get("/image-upper", () => new Response("x", { headers: { "content-type": "IMAGE/PNG" } }))
+      .get("/style.css", () => new Response("x", { headers: { "content-type": "text/css" } }))
+      .get("/no-type", () => new Response(null))
       .get("/broken", () => {
         throw new Error("a route failed")
       })
@@ -179,7 +184,7 @@ describe("securityHeadersMiddleware", () => {
     )
   }
 
-  it("allows https: images on a blog post's page in every language, and nowhere else (#416)", async () => {
+  it("allows https: images on the blog's list and a post's page in every language, and nowhere else (#416, #1724)", async () => {
     const app = await securedApp()
     const imgSrc = async (path: string) => {
       const response = await app(new Request(`${config.webAppOrigin}${path}`), info)
@@ -187,11 +192,27 @@ describe("securityHeadersMiddleware", () => {
       return response.headers.get("content-security-policy")?.match(/img-src [^;]*/)?.[0]
     }
 
-    for (const path of ["/blog/a-post", "/de/blog/a-post"]) {
+    for (const path of ["/blog", "/de/blog", "/blog/a-post", "/de/blog/a-post"]) {
       expect(await imgSrc(path)).toBe("img-src 'self' data: https:")
     }
-    for (const path of ["/", "/page", "/blog", "/de/blog", "/pricing", "/blogs/a-post"]) {
+    for (const path of ["/", "/page", "/pricing", "/blogs/a-post"]) {
       expect(await imgSrc(path)).toBe("img-src 'self' data:")
+    }
+  })
+
+  it("lets other origins embed an image of any path, and no other answer (#1724)", async () => {
+    const app = await securedApp()
+    const corp = async (path: string) => {
+      const response = await app(new Request(`${config.webAppOrigin}${path}`), info)
+      await response.body?.cancel()
+      return response.headers.get("cross-origin-resource-policy")
+    }
+
+    for (const path of ["/image.webp", "/image.svg", "/image-upper"]) {
+      expect(await corp(path)).toBe("cross-origin")
+    }
+    for (const path of ["/page", "/style.css", "/no-type", "/broken"]) {
+      expect(await corp(path)).toBe("same-origin")
     }
   })
 

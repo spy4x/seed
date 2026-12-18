@@ -102,6 +102,15 @@ Deno.test("the worker container receives the catalog's switch, item address and 
   expect(names).toContain("CATALOG_LANGUAGES")
 })
 
+// Without them the admin app's post texts stay off in every compose stack (docs/catalog.md).
+Deno.test("the api container receives the language model's address, name, key and token cap", async () => {
+  const names = await environmentOf("api")
+  expect(names).toContain("CATALOG_AI_BASE_URL")
+  expect(names).toContain("CATALOG_AI_MODEL")
+  expect(names).toContain("CATALOG_AI_API_KEY")
+  expect(names).toContain("CATALOG_AI_MONTHLY_TOKENS")
+})
+
 Deno.test("the api container receives the error tracker's DSN", async () => {
   expect(await environmentOf("api")).toContain("ERROR_REPORT_DSN")
 })
