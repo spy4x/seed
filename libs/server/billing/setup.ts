@@ -371,7 +371,7 @@ export function createFakeBilling(
         },
       }
     },
-    // Nothing is billed in development: no customer has a first payment, and a credit is echoed.
+    // Seed calls neither yet. They are here because `BillingSetup.provider` promises every call.
     readFirstPayment: () => Promise.resolve({ ok: true, value: null }),
     creditBalance: (request) =>
       Promise.resolve({

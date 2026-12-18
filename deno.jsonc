@@ -511,7 +511,7 @@
     // #endregion Aliases
 
     // #region Dependencies
-    // spy4x/ts-libs 1.148.0 (a structured JSON logger that adds the request id, postgres.js 4, whose transactions survive a busy pool, cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
+    // spy4x/ts-libs 1.148.0 (postgres.js 4, whose transactions survive a busy pool, cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
     // outbox and its channel to other tabs, e-mail proof, the redirect-path check of sign-in's
     // `next`, the password check without a session, billing, the provider's name and picture,
     // the healthcheck's HTTP mode, a key giving up its address, safe Markdown and reading time, copying an object inside the S3
@@ -521,7 +521,7 @@
     // environment, `runCommand` and file storage on Node and Bun, serving HTTP and WebSockets,
     // Redis and DNS on Node and Bun, a billing period per plan price, the locale an "Automatic"
     // region format means, a cap on work in flight per key and in total, Cloudflare Turnstile's
-    // server check).
+    // server check, the trace of each sent email).
     // hono, postgres and arktype below must stay on the exact versions these packages were
     // published with, or two copies load and their types stop matching.
     "@spy4x/validation": "jsr:@spy4x/validation@1.148.0",

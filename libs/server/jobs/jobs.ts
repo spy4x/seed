@@ -1,4 +1,5 @@
 import type postgres from "postgres"
+import type { EmailTrace } from "@spy4x/email/message"
 import { type OutboxSchedule, scheduleOutboxEvent } from "@spy4x/server/outbox"
 
 /** The outbox rows that are jobs, not group changes, carry this aggregate type. */
@@ -34,6 +35,9 @@ export type JobWhen = OutboxSchedule
  * handler gets `aboutId` as `event.aggregateId` and reads everything else from the database: a job
  * row carries no payload. Returns the job's id.
  *
+ * `trace` names the request that asked for the job; every mail a mail job sends carries it
+ * ({@link jobTrace}, `createOutboxProcessor`), so the mail server's entry leads to that request.
+ *
  * ```ts
  * await sql.begin(async (tx) => {
  *   await tx`INSERT INTO invoices (id) VALUES (${invoiceId})`
@@ -48,10 +52,29 @@ export async function enqueueJob(
   kind: string,
   aboutId: string,
   when: JobWhen,
+  trace?: EmailTrace,
 ): Promise<string> {
-  return await scheduleOutboxEvent(
+  const id = await scheduleOutboxEvent(
     sql,
     { eventKind: kind, aggregateType: JOB_AGGREGATE, aggregateId: aboutId },
     when,
   )
+  if (trace) {
+    await sql`
+      UPDATE outbox_events SET request_id = ${trace.requestId ?? null}, client_ip = ${
+      trace.ip ?? null
+    }
+      WHERE id = ${id}
+    `
+  }
+  return id
+}
+
+/** The trace {@link enqueueJob} stored for the job `id`, or `undefined` when it stored none. */
+export async function jobTrace(sql: postgres.Sql, id: string): Promise<EmailTrace | undefined> {
+  const [row] = await sql<{ requestId: string | null; clientIp: string | null }[]>`
+    SELECT request_id, client_ip FROM outbox_events WHERE id = ${id}
+  `
+  if (!row || (row.requestId === null && row.clientIp === null)) return undefined
+  return { requestId: row.requestId ?? undefined, ip: row.clientIp ?? undefined }
 }

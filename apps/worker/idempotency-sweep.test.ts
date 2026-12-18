@@ -10,7 +10,7 @@ function fakeTimers() {
   const timers: TimerPort = {
     set(fn) {
       calls.set++
-      // A cleared real timer is a unique handle that never fires.
+      // A real, unique handle of the host's type, cancelled at once so it never fires.
       const handle = setTimeout(() => {}, 0)
       clearTimeout(handle)
       pending.set(handle, () => {

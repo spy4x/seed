@@ -1,6 +1,7 @@
 import type postgres from "postgres"
 import type { AuthStore } from "@spy4x/server/auth"
 import type { EmailSender } from "@spy4x/email/sender"
+import type { EmailTrace } from "@spy4x/email/message"
 import { emailToVerify } from "@domain/identity"
 import {
   EMAIL_CODE_TTL_MINUTES,
@@ -28,10 +29,11 @@ export async function enqueueEmailCodeMail(
   sql: postgres.Sql,
   userId: number,
   email: string,
+  trace?: EmailTrace,
 ): Promise<void> {
   const id = uuidV7()
   await sql`INSERT INTO email_code_requests (id, user_id, email) VALUES (${id}, ${userId}, ${email})`
-  await enqueueJob(sql, EMAIL_CODE_MAIL_JOB, id, { inMs: 0 })
+  await enqueueJob(sql, EMAIL_CODE_MAIL_JOB, id, { inMs: 0 }, trace)
 }
 
 /** What the code mail job needs. */

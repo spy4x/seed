@@ -1,4 +1,4 @@
-import { Hono } from "hono"
+import { Hono, type MiddlewareHandler } from "hono"
 import {
   applyBaseMiddleware,
   type BaseMiddlewareOptions,
@@ -33,6 +33,20 @@ function withClientIp(write: (...data: unknown[]) => void): (...data: unknown[])
     }
     write(...data, ...(ip === undefined ? [] : [`ip=${ip}`]))
   }
+}
+
+/**
+ * Drops a client's `X-Request-Id` before the base middleware reads it, so every request id is one
+ * the server made (a version 7 UUID): a caller cannot give many requests, or the mails they cause,
+ * one id of its choosing. The request is copied, since an incoming request's headers are read-only.
+ */
+const dropClientRequestId: MiddlewareHandler = async (c, next) => {
+  if (c.req.raw.headers.has(`x-request-id`)) {
+    const headers = new Headers(c.req.raw.headers)
+    headers.delete(`x-request-id`)
+    c.req.raw = new Request(c.req.raw, { headers })
+  }
+  await next()
 }
 
 /**
@@ -73,6 +87,7 @@ export async function createApiApp(
   const app = new Hono<APIContext>().basePath("/api")
   app.use("*", await securityHeaders())
   app.use("*", libraryRefusals)
+  app.use("*", dropClientRequestId)
   applyBaseMiddleware(app, { ...base, write: withClientIp(base.write) })
   // After the base middleware, which sets a plain-text handler of its own.
   app.onError((error, c) => unhandledErrorResponse(c, error))
