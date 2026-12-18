@@ -1575,6 +1575,9 @@ export default {
   "AdminDashboard.retentionWeek": "الأسبوع {week}",
   "AdminDashboard.retentionNotYet": "ليس بعد",
   "AdminDashboard.retentionNoGroups": "لا توجد مجموعات",
+  "AdminDashboard.retentionPaying": "المجموعات الدافعة",
+  "AdminDashboard.retentionNewPaying": "بدأت الدفع",
+  "AdminDashboard.retentionCancelled": "ألغت الاشتراك",
   "AdminStats.title": "الإحصاءات",
   "AdminStats.subtitle": {
     "zero": "آخر {count} يوم",
