@@ -50,7 +50,7 @@ const own = {
   localStorage: Object.getOwnPropertyDescriptor(globalThis, `localStorage`),
   sessionStorage: Object.getOwnPropertyDescriptor(globalThis, `sessionStorage`),
 }
-let kept = memoryStorage()
+let kept: Pick<Storage, `getItem` | `setItem` | `removeItem`> = memoryStorage()
 let tabKept = memoryStorage()
 
 beforeEach(() => {
@@ -71,6 +71,21 @@ afterEach(() => {
     else delete (globalThis as Record<string, unknown>)[name]
   }
 })
+
+/** A storage that, unlike `memoryStorage`, has the `length` and `key()` the wipe walks. */
+function walkableStorage(): Storage {
+  const items = new Map<string, string>()
+  return {
+    get length() {
+      return items.size
+    },
+    key: (index: number) => [...items.keys()][index] ?? null,
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+    clear: () => items.clear(),
+  }
+}
 
 /** Lets the bridge's answers arrive. */
 const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
@@ -114,12 +129,15 @@ describe("startAppSignIn", () => {
   })
 
   it("keeps the verifier through the wipe a signed-out start of the app makes", async () => {
+    kept = walkableStorage()
+    kept.setItem(`other`, `gone`)
     install([`App`, `Browser`])
     await startAppSignIn(`github`, null)
     const verifier = kept.getItem(VERIFIER_KEY)
 
     clearBrowserStorage()
 
+    expect(kept.getItem(`other`)).toBeNull()
     expect(kept.getItem(VERIFIER_KEY)).toBe(verifier)
   })
 })
