@@ -38,8 +38,8 @@ function topicHref(href: (path: string) => string, topic: string | null): string
 /**
  * The blog's index of the address's language: every live post written in it, newest first, with
  * the topics as link chips (`?topic=`), so it works without JavaScript, wired by the
- * `LinkChipsScroll` island, and a link to the RSS feed. With no live post it says so, keeps out of search results and offers the newsletter; a
- * topic without posts links back to all posts.
+ * `LinkChipsScroll` island, and a link to the RSS feed. With no live post it says so, keeps out of
+ * search results and offers the newsletter; a topic without posts links back to all posts.
  */
 export const handler = define.handlers({
   async GET(ctx) {
