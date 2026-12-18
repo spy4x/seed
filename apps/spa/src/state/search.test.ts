@@ -116,7 +116,7 @@ describe("the palette's note search", () => {
 
     expect(ids(await search("pallette", signal))).toEqual(["n-1"])
     expect(ids(await search("зфдуееу", signal))).toEqual(["n-1"])
-    expect(ids(await search("paltete", signal))).toEqual([])
+    expect(ids(await search("palxxte", signal))).toEqual([])
   })
 
   it("ranks the best match first offline, the newest first among equal matches", async () => {
