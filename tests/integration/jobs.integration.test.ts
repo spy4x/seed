@@ -336,6 +336,26 @@ Deno.test("e-mail code mails go through the worker's queue", async (t) => {
       expect(await count("email_code_requests")).toBe(0)
     })
 
+    await t.step(
+      "the mail carries the trace of the request that queued it, on a retry too",
+      async () => {
+        const sender = recordingSender()
+        sender.failing = true
+        const processor = createOutboxProcessor(sql, { store, sender, brand: BRAND, log: () => {} })
+        const trace = { requestId: uuidV7(), ip: "192.0.2.44" }
+        await enqueueEmailCodeMail(sql, user.id, "ann@example.com", trace)
+
+        expect((await processor.drainOnce()).failed).toBe(1)
+        sender.failing = false
+        await advanceClock(sql, 60)
+        expect((await processor.drainOnce()).published).toBe(1)
+        await enqueueEmailCodeMail(sql, user.id, "ann@example.com")
+        expect((await processor.drainOnce()).published).toBe(1)
+
+        expect(sender.sent.map((mail) => mail.trace)).toEqual([trace, undefined])
+      },
+    )
+
     await t.step("with mail off the request is dropped", async () => {
       await sql`DELETE FROM auth_challenges`
       await enqueueEmailCodeMail(sql, user.id, "ann@example.com")

@@ -7,6 +7,7 @@ import { createNotesRoute, type NotesRouteDependencies } from "./routes/notes.ts
 import { createAssetLinksRoute } from "./routes/assetlinks.ts"
 import type { APIContext } from "./_types.ts"
 import { apiError } from "./_testing/api-error.ts"
+import { isUuid } from "@spy4x/platform/universal/uuid"
 
 type Auth = APIContext["Variables"]["auth"]
 
@@ -116,6 +117,28 @@ describe("the API's request log", () => {
       expect.stringMatching(/ ip=192\.0\.2\.44$/),
       expect.stringMatching(/ ip=172\.18\.0\.2$/),
     ])
+  })
+
+  it("makes its own request id and ignores the client's, so a caller cannot reuse one", async () => {
+    const lines: string[] = []
+    const app = await createApiApp({
+      write: (...data) => void lines.push(data.map(String).join(" ")),
+      parseAuth: async (_c, next) => await next(),
+      isProxyPeer: noProxy,
+    })
+    app.post("/echo", async (c) => c.json({ id: c.get("requestId"), body: await c.req.text() }))
+
+    const response = await app.request("http://local/api/echo", {
+      method: "POST",
+      headers: { "x-request-id": "chosen-by-the-client" },
+      body: "kept",
+    })
+
+    const { id, body } = await response.json()
+    expect(isUuid(id, 7)).toBe(true)
+    expect(body).toBe("kept")
+    expect(response.headers.get("x-request-id")).toBe(id)
+    expect(lines.join("\n")).not.toContain("chosen-by-the-client")
   })
 })
 
