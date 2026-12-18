@@ -60,7 +60,7 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   // it takes no invitation in the app, and a refusal for the price shows that notice too.
   const notInApp = !selling && (!!seatPrice || seatCode)
   // A create refused for want of the price confirmation shows its message at the confirmation, or at
-  // the app's notice; with neither on screen, it shows at the address.
+  // the app's notice; with neither on screen, it shows under the form.
   const seatRefused = seatCode && (notInApp || !!seatPrice)
   // The creator's own address is not verified: no field of the form can fix that, so the message
   // stands above the buttons, with the way to the profile, rather than at the invitee's address.
