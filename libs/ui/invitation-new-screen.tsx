@@ -15,7 +15,7 @@ import { useAppText } from "./i18n.ts"
 import { type Message, messageText } from "./message.ts"
 
 export interface InvitationNewScreenProps
-  extends Omit<InviteFormProps, "groupId" | "actorRole" | "formError"> {
+  extends Omit<InviteFormProps, "groupId" | "actorRole"> {
   /** The group's id, from the address. */
   groupId: string
   /** The group and the person's role in it, once known; `null` while read or when not found. */
@@ -80,7 +80,7 @@ export function InvitationNewScreen(props: InvitationNewScreenProps): JSX.Elemen
                   {...props}
                   groupId={groupId}
                   actorRole={group.role}
-                  formError={props.refusedOffline && offline ? offlineText : null}
+                  formError={props.refusedOffline && offline ? offlineText : props.formError}
                 />
               </div>
             </>

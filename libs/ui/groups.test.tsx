@@ -346,6 +346,40 @@ describe("GroupsScreen", () => {
     expect(focused()).toBe("group-restore-error")
   })
 
+  it("moves focus to the next row's Restore button when a middle deleted group is restored", async () => {
+    const deleted = ["d-1", "d-2", "d-3"].map((id) => ({
+      id,
+      name: id,
+      deletedAt: "2026-01-01T00:00:00.000Z",
+    }))
+    const props = { ...defaults, onRestore: () => {} }
+    await mount(<GroupsScreen {...props} deleted={deleted} />)
+    find("[data-e2e=deleted-group-d-2] [data-e2e=group-restore]").focus()
+    await rerender(<GroupsScreen {...props} deleted={deleted} restoringId="d-2" />)
+    await rerender(
+      <GroupsScreen {...props} deleted={[deleted[0], deleted[2]]} restoringId={null} />,
+    )
+    expect(
+      document.activeElement === find("[data-e2e=deleted-group-d-3] [data-e2e=group-restore]"),
+    ).toBe(true)
+  })
+
+  it("moves focus to the restored group's own row link when no deleted group is left", async () => {
+    const deleted = [{ id: "d-1", name: "Old", deletedAt: "2026-01-01T00:00:00.000Z" }]
+    const props = { ...defaults, onRestore: () => {} }
+    await mount(<GroupsScreen {...props} deleted={deleted} />)
+    find("[data-e2e=group-restore]").focus()
+    await rerender(<GroupsScreen {...props} deleted={deleted} restoringId="d-1" />)
+    const restored = { id: "d-1", name: "Old", role: GroupRole.OWNER }
+    await rerender(
+      <GroupsScreen {...props} groups={[restored, ...defaults.groups]} deleted={[]} />,
+    )
+    expect(has("[data-e2e=deleted-groups]")).toBe(false)
+    expect(
+      document.activeElement === find("[data-e2e=group-d-1] [data-e2e=group-open]"),
+    ).toBe(true)
+  })
+
   it("leaves the deleted groups out when there are none", async () => {
     await mount(<GroupsScreen {...defaults} />)
     expect(has("[data-e2e=deleted-groups]")).toBe(false)
@@ -1593,6 +1627,14 @@ describe("InvitationNewScreen", () => {
     expect(find("[data-e2e=invitation-error]").textContent).toContain(
       appEn["InvitationNew.offline"],
     )
+  })
+
+  it("shows a refusal that is not about the address under the form, with the address not marked invalid", async () => {
+    await mount(<InvitationNewScreen {...page} />)
+    await rerender(<InvitationNewScreen {...page} formError="No connection to the server." />)
+    expect(find("[data-e2e=invitation-error]").textContent).toContain("No connection to the server.")
+    expect(find("[data-e2e=invitation-email]").getAttribute("aria-invalid")).toBe(null)
+    expect(focused()).toBe("invitation-error")
   })
 
   it("draws a placeholder only after 300 ms while the group is read, and says it is loading", async () => {
