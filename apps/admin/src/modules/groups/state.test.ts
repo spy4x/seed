@@ -307,3 +307,119 @@ it(`signs the app out when a download answers 401, as every other call does`, as
   expect(saved).toEqual([])
   expect(state.files.value.notice).toBe(null)
 })
+
+const OTHER_ID = `0199c3a0-0000-7000-8000-000000000004`
+const other = { ...detail, group: { id: OTHER_ID, name: `Work` } } as AdminGroupDetail
+const NO_DIALOG = { dialog: null, error: null, pending: false }
+
+/** A state on group A whose POST waits for `answer`, and whose GET for group B answers `other`. */
+async function pendingPost() {
+  let answer: (value: AdminApiResult<unknown>) => void = () => {}
+  const { request, calls } = fakeRequest((path, init) =>
+    init?.method === `POST`
+      ? new Promise((resolve) => answer = resolve)
+      : path.endsWith(OTHER_ID)
+      ? Promise.resolve(ok(other))
+      : path.includes(`/files`)
+      ? Promise.resolve(ok({ files: [file], total: 1, page: 1, pageSize: 25, query: ``, usage }))
+      : undefined
+  )
+  const toasts = createToastStore()
+  const state = createGroupsState(request, toasts, stayed)
+  await state.loadGroup(GROUP_ID)
+  return { state, toasts, calls, answer: (value: AdminApiResult<unknown>) => answer(value) }
+}
+
+it(`shows no error and no toast when the action of a group the page left fails`, async () => {
+  const { state, toasts, answer } = await pendingPost()
+  state.openDialog({ kind: `remove`, userId: 43 })
+  const late = state.act({ kind: `remove`, userId: 43 })
+  state.leaveDialog()
+  await state.loadGroup(OTHER_ID)
+  answer(fail(409, `Refused`))
+  await late
+  expect(state.dialog.value).toEqual(NO_DIALOG)
+  expect(toasts.list.value).toEqual([])
+})
+
+it(`leaves the dialog the operator opened on the next group alone when the old action fails`, async () => {
+  const { state, answer } = await pendingPost()
+  state.openDialog({ kind: `remove`, userId: 43 })
+  const late = state.act({ kind: `remove`, userId: 43 })
+  state.leaveDialog()
+  await state.loadGroup(OTHER_ID)
+  state.openDialog({ kind: `transfer` })
+  answer(fail(409, `Refused`))
+  await late
+  expect(state.dialog.value).toEqual({ dialog: { kind: `transfer` }, error: null, pending: false })
+})
+
+it(`leaves the dialog the operator opened on the next group alone when the old action succeeds`, async () => {
+  const { state, answer } = await pendingPost()
+  state.openDialog({ kind: `remove`, userId: 43 })
+  const late = state.act({ kind: `remove`, userId: 43 })
+  state.leaveDialog()
+  await state.loadGroup(OTHER_ID)
+  state.openDialog({ kind: `transfer` })
+  answer(ok({ group: after }))
+  await late
+  expect(state.dialog.value).toEqual({ dialog: { kind: `transfer` }, error: null, pending: false })
+})
+
+it(`toasts a member removal that finishes after a switch and keeps the next group shown`, async () => {
+  const { state, toasts, answer } = await pendingPost()
+  state.openDialog({ kind: `remove`, userId: 43 })
+  const late = state.act({ kind: `remove`, userId: 43 })
+  state.leaveDialog()
+  await state.loadGroup(OTHER_ID)
+  answer(ok({ group: after }))
+  await late
+  expect(toasts.list.value.map((toast) => toast.body)).toEqual([
+    `\u2068Grace Hopper\u2069 is no longer in \u2068Family\u2069.`,
+  ])
+  expect(state.group.value).toEqual({ groupId: OTHER_ID, detail: other, error: null })
+  expect(state.dialog.value).toEqual(NO_DIALOG)
+})
+
+it(`does not read the old group again when its file removal finishes after a switch`, async () => {
+  const { state, calls, answer } = await pendingPost()
+  await state.loadFiles(GROUP_ID, { query: ``, page: 1 })
+  state.openDialog({ kind: `removeFile`, fileId: FILE_ID })
+  const late = state.act({ kind: `removeFile`, fileId: FILE_ID })
+  state.leaveDialog()
+  await state.loadGroup(OTHER_ID)
+  await state.loadFiles(OTHER_ID, { query: ``, page: 1 })
+  const filesBefore = state.files.value
+  const seen = calls.length
+  answer(ok({ files: [], total: 0, page: 1, pageSize: 25, query: ``, usage }))
+  await late
+  expect(calls.slice(seen)).toEqual([])
+  expect(state.group.value.groupId).toBe(OTHER_ID)
+  expect(state.files.value).toBe(filesBefore)
+})
+
+it(`shows the API's answer when the operator is back on the group by the time it arrives`, async () => {
+  const { state, answer } = await pendingPost()
+  state.openDialog({ kind: `remove`, userId: 43 })
+  const late = state.act({ kind: `remove`, userId: 43 })
+  state.leaveDialog()
+  await state.loadGroup(OTHER_ID)
+  await state.loadGroup(GROUP_ID)
+  answer(ok({ group: after }))
+  await late
+  expect(state.group.value).toEqual({ groupId: GROUP_ID, detail: after, error: null })
+})
+
+it(`refuses to cancel an action that is on its way`, async () => {
+  const { state, answer } = await pendingPost()
+  state.openDialog({ kind: `remove`, userId: 43 })
+  const late = state.act({ kind: `remove`, userId: 43 })
+  state.closeDialog()
+  expect(state.dialog.value).toEqual({
+    dialog: { kind: `remove`, userId: 43 },
+    error: null,
+    pending: true,
+  })
+  answer(ok({ group: after }))
+  await late
+})

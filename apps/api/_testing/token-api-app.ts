@@ -19,6 +19,13 @@ import {
   NoteTotalWidgetQuery,
   NoteUpdateCommand,
 } from "@domain/notes"
+import {
+  TagCreateCommand,
+  TagDeleteCommand,
+  TagGetQuery,
+  TagListQuery,
+  TagUpdateCommand,
+} from "@domain/tags"
 import type { LiveApiToken } from "@server/api-tokens/api-tokens.ts"
 import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { useCommandMiddleware } from "../cqrs/command-middleware.ts"
@@ -41,6 +48,13 @@ import {
   createNoteSeriesWidgetHandler,
   createNoteTotalWidgetHandler,
 } from "../features/notes/widgets.ts"
+import {
+  createTagCreateHandler,
+  createTagDeleteHandler,
+  createTagGetHandler,
+  createTagListHandler,
+  createTagUpdateHandler,
+} from "../features/tags/handlers.ts"
 import { createTokenApiResources } from "../features/token-api-resources.ts"
 import { createTokenRateLimits } from "../middlewares/token-rate-limits.ts"
 import {
@@ -53,11 +67,12 @@ import type { APIContext } from "../_types.ts"
 import { apiError } from "./api-error.ts"
 import { buildAuthData } from "./fake-auth.ts"
 import { MemoryNoteRepository, roles } from "./memory-notes.ts"
+import { MemoryTagRepository } from "./memory-tags.ts"
 
 /**
- * The token API over real buses, the real session gate and the real note handlers, with notes in
- * memory: what a token may reach is decided where the SPA's requests are decided too. Only the
- * token lookup is a stand-in; `tests/integration/api-tokens.integration.test.ts` covers it.
+ * The token API over real buses, the real session gate and the real note and tag handlers, with
+ * notes and tags in memory: what a token may reach is decided where the SPA's requests are decided
+ * too. Only the token lookup is a stand-in; `tests/integration/api-tokens.integration.test.ts` covers it.
  */
 
 export const API = "http://app.example.com/api/v1"
@@ -188,6 +203,8 @@ function buildApp(
   })
   const notes = new MemoryNoteRepository(groups)
   const dependencies = { notes, groups }
+  const tags = new MemoryTagRepository(notes)
+  const tagDependencies = { tags, groups }
   const resources = [
     ...createTokenApiResources({
       notes: notesSetup,
@@ -220,12 +237,17 @@ function buildApp(
   commands.register(NoteUpdateCommand, createNoteUpdateHandler(dependencies))
   commands.register(NoteDeleteCommand, createNoteDeleteHandler(dependencies))
   commands.register(NoteRestoreCommand, createNoteRestoreHandler(dependencies))
+  commands.register(TagCreateCommand, createTagCreateHandler(tagDependencies))
+  commands.register(TagUpdateCommand, createTagUpdateHandler(tagDependencies))
+  commands.register(TagDeleteCommand, createTagDeleteHandler(tagDependencies))
   const stores = new Map<string, ReturnType<typeof memoryKv>>()
   const store = (name: string) => stores.get(name) ?? stores.set(name, memoryKv()).get(name)!
   const queries = new QueryBus()
   queries.use(sessionGate)
   queries.register(NoteListQuery, createNoteListHandler(dependencies))
   queries.register(NoteGetQuery, createNoteGetHandler(dependencies))
+  queries.register(TagListQuery, createTagListHandler(tagDependencies))
+  queries.register(TagGetQuery, createTagGetHandler(tagDependencies))
   queries.register(
     NoteSearchQuery,
     createNoteSearchHandler({ notes, searchAllowed: createNoteSearchLimit({ store }) }),
@@ -284,7 +306,7 @@ function buildApp(
     await next()
   })
   app.route("/v1", route)
-  return { app, notes, refusals, limits, storeErrors, handled, reported }
+  return { app, notes, tags, refusals, limits, storeErrors, handled, reported }
 }
 
 export function headers(token?: string, ip = "198.51.100.7"): Record<string, string> {

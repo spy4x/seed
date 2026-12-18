@@ -20,6 +20,7 @@ const CATALOG: AdminCatalogResponse = {
   items: [],
   sources: [],
   tracking: true,
+  posts: false,
 }
 
 const ITEM: CatalogItem = {

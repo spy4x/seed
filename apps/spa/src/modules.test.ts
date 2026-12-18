@@ -589,6 +589,51 @@ describe("the start-up reads of a page whose socket module is on", () => {
     expect(log).toEqual([`full`, `pull g1 5-9`])
   })
 
+  it("a burst of hints costs one pull while it runs, and one more for a hint after it", async () => {
+    const log: string[] = []
+    let release = () => {}
+    const reads = {
+      // A hint's pull stays open until `release`, then reads the groups list, which moves every
+      // group's cursor to the server's sequence (10), as `groups.refresh` does through `advance`.
+      pull: (gap?: GapReport) => {
+        if (!gap) return
+        log.push(`pull ${gap.groupId} ${gap.since}-${gap.received}`)
+        return new Promise<void>((resolve) => {
+          release = () => {
+            advanceGroupCursor(gap.groupId, 10)
+            resolve()
+          }
+        })
+      },
+      check: (full: boolean) => Promise.resolve(void log.push(full ? `full` : `check`)),
+    }
+    startModules(7, reads, {})
+    advanceGroupCursor(`g1`, 5)
+    const socket = FakeWebSocket.opened[0]
+    socket.accept()
+    await acknowledge(socket)
+    await until(() => log.length > 0)
+
+    for (const sequence of [6, 7, 8, 9, 10]) {
+      socket.receive({ kind: `change.hint`, groupId: `g1`, sequence })
+    }
+    await until(() => log.length > 1)
+    await pause(30)
+    const whileHeld = [...log]
+
+    release()
+    await pause(30)
+    const afterRelease = [...log]
+
+    socket.receive({ kind: `change.hint`, groupId: `g1`, sequence: 11 })
+    await until(() => log.length > 2)
+    await pause(30)
+
+    expect(whileHeld).toEqual([`full`, `pull g1 5-6`])
+    expect(afterRelease).toEqual([`full`, `pull g1 5-6`])
+    expect(log).toEqual([`full`, `pull g1 5-6`, `pull g1 10-11`])
+  })
+
   it("pulls every held cursor after a reconnect that follows a warm start", async () => {
     ;(globalThis as { __REALTIME_BACKOFF__?: unknown }).__REALTIME_BACKOFF__ = {
       baseMs: 1,

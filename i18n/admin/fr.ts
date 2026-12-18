@@ -1016,6 +1016,25 @@ export default {
   "AdminBlogUploadTokens.stay": "Rester",
   "AdminBlogUploadTokens.discardMessage":
     "Le jeton n’est pas encore créé, et ce que vous avez saisi sera perdu.",
+  "AdminOperatorTokens.title": "Jetons d’opérateur",
+  "AdminOperatorTokens.subtitle":
+    "Des jetons qui permettent à un agent de travailler dans le panneau d’administration.",
+  "AdminOperatorTokens.back": "Retour aux jetons d’API",
+  "AdminOperatorTokens.new": "Nouveau jeton",
+  "AdminOperatorTokens.loading": "Chargement des jetons d’opérateur",
+  "AdminOperatorTokens.none": "Aucun jeton d’opérateur pour l’instant",
+  "AdminOperatorTokens.noneHint":
+    "Avec un jeton, un agent travaille dans le panneau d’administration avec le rôle et l’accès que vous choisissez.",
+  "AdminOperatorTokens.role": "Rôle",
+  "AdminOperatorTokens.roleHint":
+    "Le jeton agit avec ce rôle. Il ne peut pas être plus élevé que le vôtre.",
+  "AdminOperatorTokens.access": "Accès",
+  "AdminOperatorTokens.revokeTitle": "Révoquer ce jeton d’opérateur",
+  "AdminOperatorTokens.revokeText":
+    "<token>{token}</token> cesse de fonctionner immédiatement, et tout agent qui l’utilise est refusé. Cette action est irréversible, mais vous pouvez créer un nouveau jeton.",
+  "AdminOperatorTokens.newTitle": "Nouveau jeton d’opérateur",
+  "AdminOperatorTokens.newBack": "Retour aux jetons d’opérateur",
+  "AdminOperatorTokens.nameHint": "L’agent qui l’utilise, par exemple « Bot du support ».",
   "AdminBlogVideo.title": "Vidéo et Short",
   "AdminBlogVideo.back": "Retour à l’article",
   "AdminBlogVideo.loading": "Chargement de la vidéo",
@@ -2203,6 +2222,7 @@ export default {
   "AdminShortcuts.newPost": "Nouvel article",
   "AdminShortcuts.sharingChannels": "Aller aux canaux de partage",
   "AdminShortcuts.newUploadToken": "Nouveau jeton d’envoi",
+  "AdminShortcuts.newOperatorToken": "Nouveau jeton d’opérateur",
   "AdminShortcuts.addChannel": "Ajouter un canal de partage",
   "AdminShortcuts.needsSharing": "Articles à partager",
   "AdminShortcuts.nextRow": "Canal suivant",
