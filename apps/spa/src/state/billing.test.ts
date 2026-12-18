@@ -8,6 +8,8 @@ import { messageText } from "@ui/message.ts"
 
 const english = (message: Parameters<typeof messageText>[1]) => messageText(ENGLISH, message)
 import { createBillingStore } from "./billing.ts"
+import type { LocalReads } from "../modules.ts"
+import { memoryReads } from "./memory-reads.ts"
 
 const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111002"
 
@@ -276,5 +278,72 @@ describe("billing store", () => {
       null,
       false,
     ])
+  })
+
+  describe("an answer for a group the person left", () => {
+    const otherGroup = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111003"
+    const answer = (billing: unknown): ApiResult<unknown> => ({
+      ok: true,
+      status: 200,
+      data: { billing },
+    })
+
+    /** A store whose reads answer only when told to, in the order they were asked. */
+    function slow(device?: LocalReads) {
+      const reads: PromiseWithResolvers<ApiResult<unknown>>[] = []
+      const store = createBillingStore(
+        <T>() => {
+          const read = Promise.withResolvers<ApiResult<unknown>>()
+          reads.push(read)
+          return read.promise as Promise<ApiResult<T>>
+        },
+        () => {},
+        device,
+      )
+      return { store, reads }
+    }
+
+    it("drops a slow answer for the earlier group, and keeps the later group's billing", async () => {
+      const { store, reads } = slow()
+      const first = store.load(groupId)
+      const second = store.load(otherGroup)
+
+      reads[1].resolve(answer({ ...billingJson, planId: "team" }))
+      await second
+      reads[0].resolve(answer(billingJson))
+      await first
+
+      expect(store.current.value?.groupId).toBe(otherGroup)
+      expect(store.current.value?.billing.planId).toBe("team")
+    })
+
+    it("shows no error for an earlier group's read that failed late", async () => {
+      const { store, reads } = slow()
+      const first = store.load(groupId)
+      const second = store.load(otherGroup)
+
+      reads[1].resolve(answer(billingJson))
+      await second
+      reads[0].reject(new TypeError("Failed to fetch"))
+      await first
+
+      expect(store.error.value).toBeNull()
+      expect(store.current.value?.groupId).toBe(otherGroup)
+    })
+
+    it("shows no device copy of the earlier group", async () => {
+      const entries = new Map<string, { value: unknown; savedAt: number }>([
+        [`billing:${groupId}`, { value: { planId: "pro" }, savedAt: 0 }],
+      ])
+      const { store, reads } = slow(memoryReads(() => 0, entries))
+      const first = store.load(groupId)
+      const second = store.load(otherGroup)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(store.current.value).toBeNull()
+      reads[0].resolve(answer(billingJson))
+      reads[1].resolve(answer(billingJson))
+      await Promise.all([first, second])
+    })
   })
 })

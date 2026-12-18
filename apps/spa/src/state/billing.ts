@@ -62,7 +62,11 @@ export function createBillingStore(
     if ((event as PageTransitionEvent).persisted) pending.value = false
   })
 
+  /** Counts reads: only the latest one writes, so a slow answer for a group left is dropped. */
+  let loads = 0
+
   async function load(groupId: string): Promise<void> {
+    const mine = ++loads
     try {
       const { value: billing } = await device.through(
         READ_KEYS.billing(groupId),
@@ -76,13 +80,15 @@ export function createBillingStore(
           return billing
         },
         (copy) => {
-          if (copy && current.value?.groupId === groupId) return false
+          if (mine !== loads || (copy && current.value?.groupId === groupId)) return false
           current.value = copy ? { groupId, billing: copy.value } : null
         },
       )
+      if (mine !== loads) return
       current.value = { groupId, billing }
       if (error.value?.groupId === groupId) error.value = null
     } catch (cause) {
+      if (mine !== loads) return
       const message: Message = cause instanceof ReadRefused
         ? typeof cause.failure === `string`
           ? cause.failure === UNREADABLE ? { key: UNREADABLE } : { text: cause.failure }
