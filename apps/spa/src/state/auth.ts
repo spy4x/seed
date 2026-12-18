@@ -15,6 +15,7 @@ import {
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import type { ErrorAnswer } from "@ui/message.ts"
 import { languages } from "../i18n.ts"
+import { track } from "../analytics.ts"
 import { apiFetch } from "./api.ts"
 import { spendBotCheck } from "./bot-check.ts"
 import {
@@ -235,7 +236,9 @@ export async function confirmProviderSignUp(invitation: string | null = null): P
     method: `POST`,
     ...(invitation === null ? {} : { body: JSON.stringify({ invitation }) }),
   })
-  return handleAuthResponse(result)
+  const signedUp = await handleAuthResponse(result)
+  if (signedUp.ok) track(`signed-up`)
+  return signedUp
 }
 
 /** What a request of the sign-up's code step answered. */
@@ -337,6 +340,7 @@ export async function verifySignUp(
   const signedIn = await handleAuthResponse(
     result as Awaited<ReturnType<typeof apiFetch<SessionUser | PendingSecondFactor>>>,
   )
+  if (signedIn.ok) track(`signed-up`)
   return signedIn.ok ? { ok: true } : { ok: false, error: signedIn.error }
 }
 
