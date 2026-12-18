@@ -145,11 +145,18 @@ export async function signIn(login: string, password: string): Promise<{
   mfaRequired: boolean
   error?: string
   refusal?: ErrorAnswer
+  /** The request never reached the API, such as with the network off. */
+  offline?: boolean
 }> {
-  const result = await apiFetch<SessionUser | PendingSecondFactor>(`/api/auth/password/check`, {
-    method: `POST`,
-    body: JSON.stringify({ login, password }),
-  })
+  let result
+  try {
+    result = await apiFetch<SessionUser | PendingSecondFactor>(`/api/auth/password/check`, {
+      method: `POST`,
+      body: JSON.stringify({ login, password }),
+    })
+  } catch (_unreachable) {
+    return { ok: false, mfaRequired: false, offline: true }
+  }
   return handleAuthResponse(result)
 }
 
@@ -160,9 +167,17 @@ export type PasskeySignInAnswer =
   | { ok: false; cancelled: true }
   /**
    * It failed. `picked` says whether the device gave a passkey and the server refused it; before
-   * that, the server's options or the device itself failed.
+   * that, the server's options or the device itself failed. `offline` when a request never
+   * reached the API.
    */
-  | { ok: false; cancelled: false; picked: boolean; error: string; refusal?: ErrorAnswer }
+  | {
+    ok: false
+    cancelled: false
+    picked: boolean
+    error: string
+    refusal?: ErrorAnswer
+    offline?: boolean
+  }
 
 /**
  * Signs in with a passkey. Signed out, any passkey of the site will do, and `autofill`
@@ -180,10 +195,18 @@ export async function signInWithPasskey(
   } = {},
 ): Promise<PasskeySignInAnswer> {
   const base = confirm ? `/api/auth/passkeys/confirm` : `/api/auth/passkeys/sign-in`
-  const options = await apiFetch<Parameters<typeof getPasskey>[0]>(`${base}/options`, {
-    method: `POST`,
-    signal,
-  })
+  let options
+  try {
+    options = await apiFetch<Parameters<typeof getPasskey>[0]>(`${base}/options`, {
+      method: `POST`,
+      signal,
+    })
+  } catch (_unreachable) {
+    // An aborted request was given up on purpose: nothing to say.
+    return signal?.aborted
+      ? { ok: false, cancelled: true }
+      : { ok: false, cancelled: false, picked: false, error: ``, offline: true }
+  }
   if (!options.ok) {
     return {
       ok: false,
@@ -201,10 +224,15 @@ export async function signInWithPasskey(
     return { ok: false, cancelled: false, picked: false, error: `` }
   }
   if (!credential) return { ok: false, cancelled: true }
-  const result = await apiFetch<SessionUser | PendingSecondFactor>(base, {
-    method: `POST`,
-    body: JSON.stringify(credential),
-  })
+  let result
+  try {
+    result = await apiFetch<SessionUser | PendingSecondFactor>(base, {
+      method: `POST`,
+      body: JSON.stringify(credential),
+    })
+  } catch (_unreachable) {
+    return { ok: false, cancelled: false, picked: true, error: ``, offline: true }
+  }
   if (!result.ok && result.status === 404 && options.data.rpId) {
     await signalUnknownPasskey(options.data.rpId, credential.id, browser)
   }
@@ -407,11 +435,16 @@ export async function signOut(): Promise<void> {
 
 export async function checkTotp(
   otp: string,
-): Promise<{ ok: boolean; error?: string; refusal?: ErrorAnswer }> {
-  const result = await apiFetch<SessionUser>(`/api/auth/totp/check`, {
-    method: `POST`,
-    body: JSON.stringify({ otp }),
-  })
+): Promise<{ ok: boolean; error?: string; refusal?: ErrorAnswer; offline?: boolean }> {
+  let result
+  try {
+    result = await apiFetch<SessionUser>(`/api/auth/totp/check`, {
+      method: `POST`,
+      body: JSON.stringify({ otp }),
+    })
+  } catch (_unreachable) {
+    return { ok: false, offline: true }
+  }
   if (!result.ok) {
     return { ok: false, error: result.error.message, refusal: result.error }
   }

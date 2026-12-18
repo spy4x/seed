@@ -203,6 +203,16 @@ describe("the API tokens page", () => {
       .toBe("3 tokens")
   })
 
+  it("links the upload and operator token pages from More actions", async () => {
+    await mount(tokensPage().node)
+    await click(find(`[data-e2e="admin-api-tokens-menu"]`))
+    expect(find(`[data-e2e="admin-api-tokens-upload"]`).getAttribute("href"))
+      .toBe("/api-tokens/upload")
+    expect(text(`[data-e2e="admin-api-tokens-operator"]`)).toBe("Operator tokens")
+    expect(find(`[data-e2e="admin-api-tokens-operator"]`).getAttribute("href"))
+      .toBe("/api-tokens/operator")
+  })
+
   it("offers revoke on someone else's live token only, never on a revoked one or the operator's", async () => {
     const { node, events } = tokensPage()
     await mount(node)

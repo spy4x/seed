@@ -187,6 +187,8 @@ export function createImportsStore(
   /** Rows to save despite an overridable skip. */
   const keep = signal<readonly number[]>([])
   let openId: string | null = null
+  /** Bumped by every `startNew` and `loadRecent`, so a late answer for an earlier one is dropped. */
+  let recentReads = 0
   /** Bumped by every open and close, so a late answer for another import is dropped. */
   let opened = 0
   let checks = 0
@@ -308,13 +310,17 @@ export function createImportsStore(
 
     /** Reads the person's recent imports in `group`, newest first. */
     async loadRecent(group: string): Promise<void> {
+      const mine = ++recentReads
       const result = await transport.list(group)
+      // The picker may have opened for another group meanwhile: its answer is the one that counts.
+      if (mine !== recentReads) return
       if (result.ok) recent.value = result.data.imports
       else if (result.status === 403 && result.code === `ROLE_INSUFFICIENT`) forbidden.value = true
     },
 
     /** Clears what the picker showed, as it opens. */
     startNew(): void {
+      recentReads++
       uploadError.value = null
       forbidden.value = false
       recent.value = null
