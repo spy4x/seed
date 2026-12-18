@@ -12,6 +12,7 @@ import { handler as rss } from "./routes/rss.xml.ts"
 import { handler as sitemap } from "./routes/sitemap.xml.ts"
 import { handler as llms } from "./routes/llms.txt.ts"
 import { blogLinkMiddleware } from "./blog.ts"
+import { postShotSizes, sizePictures } from "./body-pictures.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
 
@@ -346,6 +347,26 @@ describe("a blog post", () => {
     )
     expect(text).toContain(`In short One table holds every job. A failed job is tried again.`)
     expect(body).toContain(`<p>The worker <strong>wakes</strong> every second.</p>`)
+  })
+
+  it("gives a body picture from /shots/ its width and height", async () => {
+    const html = `<p><img src="/shots/palette-dark-800.webp" alt="The palette"></p>`
+    const post = { ...FULL, segments: [{ kind: `html` as const, html }] }
+    const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(body).toMatch(/<img src="\/shots\/palette-dark-800\.webp"[^>]* width="800" height="605"/)
+  })
+
+  it("sizes the real palette picture that all nine translations of its post name", async () => {
+    const dir = new URL(`../../libs/server/blog/seed-posts/`, import.meta.url)
+    let found = 0
+    for await (const file of Deno.readDir(dir)) {
+      const text = file.isFile ? await Deno.readTextFile(new URL(file.name, dir)) : ``
+      if (text.includes(`](/shots/palette-dark-800.webp)`)) found++
+    }
+    expect(found).toBe(9)
+    expect(sizePictures(`<img src="/shots/palette-dark-800.webp" alt="">`, await postShotSizes()))
+      .toContain(`width="800" height="605"`)
   })
 
   it("shows a German post at its German address in German, as inLanguage de, with no alternate (#527)", async () => {
