@@ -28,12 +28,15 @@ import { TURNSTILE_ORIGIN } from "@spy4x/server/http/turnstile"
  *
  * With `postImages`, `img-src` also allows any `https:` image: a blog post's cover and the images
  * in its body are `https:` addresses wherever the operator keeps them. Only operators write posts,
- * and an image runs no code. Only the blog's post pages get it ({@link isPostPage}); every other
- * page keeps `img-src 'self' data:`.
+ * and an image runs no code. Only the blog's list and post pages get it ({@link isBlogPage});
+ * every other page keeps `img-src 'self' data:`.
+ *
+ * With `embeddable`, another origin may embed the response (`Cross-Origin-Resource-Policy:
+ * cross-origin`), such as a feed reader that shows the images of the RSS feed.
  */
 async function securityHeaderSet(
   config: MpaConfig,
-  { postImages }: { postImages: boolean },
+  { postImages, embeddable = false }: { postImages: boolean; embeddable?: boolean },
 ): Promise<[string, string][]> {
   const umami = config.analytics?.origin
   // The pricing form's redirect goes to the demo's `/try` when the demo has a host of its own.
@@ -46,6 +49,7 @@ async function securityHeaderSet(
   const botCheck = config.botCheckSiteKey ? [TURNSTILE_ORIGIN] : []
   const scriptSrc = [...(umami ? [umami] : []), ...botCheck]
   return await securityHeaderList({
+    ...(embeddable ? { crossOriginResourcePolicy: `cross-origin` as const } : {}),
     extraSources: {
       ...(formAction.length ? { formAction } : {}),
       ...(postImages ? { imgSrc: [`https:`] } : {}),
@@ -59,9 +63,13 @@ async function securityHeaderSet(
   })
 }
 
-/** Whether `pathname` is under `/blog/` in any language: a post's page, which shows its images. */
-export function isPostPage(pathname: string): boolean {
-  return pathLanguage(pathname).path.startsWith(`${BLOG_PATH}/`)
+/**
+ * Whether `pathname` is the blog's list or under `/blog/` in any language: a page that shows
+ * posts' images.
+ */
+export function isBlogPage(pathname: string): boolean {
+  const { path } = pathLanguage(pathname)
+  return path === BLOG_PATH || path.startsWith(`${BLOG_PATH}/`)
 }
 
 /**
@@ -73,15 +81,19 @@ export function isPostPage(pathname: string): boolean {
 export async function securityHeadersMiddleware(config: MpaConfig) {
   const site = await securityHeaderSet(config, { postImages: false })
   const posts = await securityHeaderSet(config, { postImages: true })
+  const images = await securityHeaderSet(config, { postImages: false, embeddable: true })
   return define.middleware(async (ctx) => {
-    const set = isPostPage(ctx.url.pathname) ? posts : site
     let response: Response
     try {
       response = await ctx.next()
     } catch (error) {
       response = errorResponse(error)
     }
-    return withSecurityHeaders(response, set)
+    const image = response.headers.get(`content-type`)?.toLowerCase().startsWith(`image/`)
+    return withSecurityHeaders(
+      response,
+      image ? images : isBlogPage(ctx.url.pathname) ? posts : site,
+    )
   })
 }
 
