@@ -246,8 +246,8 @@ unknown ones. The personal-token API (`/api/v1`) itself stays on, for the produc
 ([Adding routes for a product](token-api.md#adding-routes-for-a-product)), and a token may no longer
 send a note message. Tags stay on: a product tags its own records without the
 notes, so `/api/groups/:groupId/tags` and the `tag.*` operations keep working (a tag's note count is
-0). The changes pull and the Telegram bot's `/notes` leave the notes out too, and the admin app's group page shows no note widgets, no Files tab and no note
-or file counts, but keeps the tag count ([admin-modules.md](admin-modules.md#what-an-operator-may-see)); its dashboard
+0). The changes pull and the Telegram bot's `/notes` leave the notes out too, and the admin app's group page shows no note widgets and no note count, and no Files tab or file count unless the product serves
+another attachment kind, but keeps the tag count ([admin-modules.md](admin-modules.md#what-an-operator-may-see)); its dashboard
 shows no Notes card, the group list no Notes column, and the audit log's event filter offers no
 note or file event, but keeps the tag events. Moving a group's data moves its tags and leaves
 its notes where they are, and a new account gets no welcome note. A person's data export, a group's export

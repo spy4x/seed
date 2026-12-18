@@ -95,16 +95,16 @@ const GROUP_TAB_KEYS: Record<typeof ADMIN_GROUP_TABS[number], string> = {
 
 /**
  * The group page's commands for the admin palette: one per tab the page shows, each running what
- * clicking the tab runs. No Files while the notes or files are off, as the page draws no Files tab
- * then, and none while the group is not shown. `files` left out: on.
+ * clicking the tab runs. No Files while no attachment kind is served or files are off, as the page
+ * draws no Files tab then, and none while the group is not shown. `files` left out: on.
  */
 export function adminGroupPageCommands(
   t: Translator<string>,
-  page: { shown: boolean; notes: boolean; files?: boolean },
+  page: { shown: boolean; attachments: boolean; files?: boolean },
   onTab: (tab: string) => void,
 ): AdminPageCommand[] {
   if (!page.shown) return []
-  const filesTab = page.notes && page.files !== false
+  const filesTab = page.attachments && page.files !== false
   return ADMIN_GROUP_TABS.filter((id) => id !== `files` || filesTab).map((id) =>
     adminPageCommand(t, `group-tab-${id}`, GROUP_TAB_KEYS[id], () => onTab(id), [`tab`, `вкладка`])
   )
@@ -208,11 +208,15 @@ export interface AdminGroupScreenProps {
   /** The read-only "Overview widgets" section (`AdminGroupOverview`), under the header card. */
   overview?: ComponentChildren
   /**
-   * Whether the notes are on (`NOTES`). Off, the Files tab and the notes and files counts are left
-   * out, since every file sits on a note, and `tab: "files"` shows the Members tab; the tags count
-   * stays. Left out: on.
+   * Whether the notes are on (`NOTES`). Off, the notes count is left out; the tags count stays.
+   * Left out: on.
    */
   notes?: boolean
+  /**
+   * Whether the API serves any attachment kind (the notes' or a product's own). Off, the Files tab
+   * and the files count are left out, and `tab: "files"` shows the Members tab. Left out: on.
+   */
+  attachments?: boolean
   /**
    * Whether files are on (`FILES`). Off, the Files tab is left out, since without a store a file
    * can be neither shown nor removed, and `tab: "files"` shows the Members tab. Left out: on.
@@ -278,7 +282,7 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
       label: <TabLabel text={t.t(`AdminGroup.invitations`)} count={pending.length} />,
       content: <Invitations {...props} detail={detail} deleted={deleted} />,
     },
-    ...(props.notes === false || props.filesOn === false ? [] : [{
+    ...(props.attachments === false || props.filesOn === false ? [] : [{
       id: `files`,
       label: <TabLabel text={t.t(`AdminGroup.files`)} count={counts.files} />,
       content: <Files {...props} detail={detail} deleted={deleted} />,
@@ -362,7 +366,7 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
                 label: t.t(`AdminGroup.openInvitations`),
                 value: format.number(counts.pendingInvitations),
               },
-              ...(props.notes !== false
+              ...(props.attachments !== false
                 ? [{
                   label: t.t(`AdminGroup.files`),
                   value: (

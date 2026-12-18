@@ -30,8 +30,9 @@ export interface AdminContext {
   /** Every module's tabs for the person page, in registry order (`registry.ts`). */
   personTabs: readonly AdminPersonTab[]
   /**
-   * The ids `GET /api/admin/modules` lists: the optional modules that are on, and `notes` while the
-   * notes are on (`NOTES`). `null` until read, once per session.
+   * The ids `GET /api/admin/modules` lists: the optional modules that are on, `notes` while the
+   * notes are on (`NOTES`), `attachments` while any attachment kind is served and `files` while
+   * files are on. `null` until read, once per session.
    */
   moduleIds: ReadonlySignal<ReadonlySet<string> | null>
   /** The operator's own formatter: their region format, time zone and clock. */
