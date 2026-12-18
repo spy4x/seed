@@ -134,8 +134,8 @@ export interface PasskeyOperations {
    */
   signInOptions(current?: AppAuthState): Promise<PublicKeyCredentialRequestOptionsJSON>
   /**
-   * Checks a passkey sign-in and starts a session for the passkey's owner. With `current`, the
-   * passkey must be that person's, and the new session replaces the current one.
+   * Checks a passkey sign-in and starts a session for the passkey's owner, which replaces the
+   * session this browser held before, if any. With `current`, the passkey must be that person's.
    */
   signIn(
     c: Context,
@@ -357,6 +357,7 @@ export function createPasskeyOperations(
       const secondFactor = await own.admit(c, stored.userId)
       if (secondFactor === null) return { kind: "refused" }
       const waiting = await own.waitingForCode(stored.userId)
+      const previous = current ?? c.get("auth") as AppAuthState | null | undefined
       const created = await db.begin(async (tx) => {
         await tx.passkeys.recordUse(stored.keyId, checked)
         const sessions = own.sessionsOver(tx.sessionStore)
@@ -375,7 +376,7 @@ export function createPasskeyOperations(
           own.auditRow(c, user.id, AuthAuditEventType.SIGNED_IN, passkeyIdentifier(stored.name)),
         )
         // The cookie now names the new session; the one this browser had would only linger.
-        if (current) await own.endReplaced(tx, current, started.session)
+        if (previous) await own.endReplaced(tx, previous, started.session)
         return { user, ...started }
       })
       await own.cookie.set(c, created.session, created.cookieValue)
