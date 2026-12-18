@@ -1421,6 +1421,14 @@ Deno.test("when a subscription first paid and was canceled, against Postgres", a
       expect(await dates()).toEqual({ activeSince: day(1), canceledAt: day(4) })
     })
 
+    await t.step("a later status of the same subscription clears the cancellation", async () => {
+      const { apply, dates } = await subscriber("cus_pd10")
+      await apply("evt_pd10a", Active, 1)
+      await apply("evt_pd10b", Canceled, 4)
+      await apply("evt_pd10c", Active, 5)
+      expect(await dates()).toEqual({ activeSince: day(1), canceledAt: null })
+    })
+
     await t.step("a new subscription after a canceled one pays from its own start", async () => {
       const { apply, dates } = await subscriber("cus_pd8")
       await apply("evt_pd8a", Active, 1, "sub_pd8_a")
