@@ -218,6 +218,23 @@ describe(`token API: tag writes`, () => {
     expect(response.status).toBe(201)
     expect(tags.tags.get(tagId)?.groupId).toBe(groupId)
   })
+
+  it(`updates the path's tag when the body names another tag`, async () => {
+    const { app, tags } = await withTag()
+    const otherTagId = uuidV7()
+    await tags.create({ groupId, id: otherTagId, name: `Home`, color: COLOR }, OWNER)
+    const response = await update(app, WRITER, {
+      name: `Office`,
+      color: COLOR,
+      version: 1,
+      groupId,
+      id: otherTagId,
+    })
+
+    expect(response.status).toBe(200)
+    expect(tags.tags.get(tagId)?.name).toBe(`Office`)
+    expect(tags.tags.get(otherTagId)?.name).toBe(`Home`)
+  })
 })
 
 describe(`token API: tag refusals`, () => {

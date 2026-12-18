@@ -399,7 +399,7 @@ failed field's path with its code and rule.
 - **409** `TAG_NAME_TAKEN`: The group already has a tag of this name. Pick another name.
 - **409** `TAG_LIMIT_REACHED`: The group already holds 100 tags. Delete one first.
 - **409** `IDEMPOTENCY_IN_PROGRESS`: The first request with this key is still running. Wait a moment, then retry.
-- **422** `IDEMPOTENCY_KEY_REUSED`: This key was already used for a different request. Use a new key for each new note.
+- **422** `IDEMPOTENCY_KEY_REUSED`: This key was already used for a different request. Use a new key for each new write.
 - **429** `SEARCH_RATE_LIMITED`: Too many searches. Wait a minute.
 - **500** `INTERNAL_ERROR`: Something failed on the server. Try again later; if it keeps failing, report the error.
 
