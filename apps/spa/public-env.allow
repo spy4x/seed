@@ -24,3 +24,7 @@ SPA_SITE site
 # The bot check (docs/bot-check.md): compose sets it from TURNSTILE_SITE_KEY, Cloudflare's public
 # site key. Unset or blank: the forms show no widget. The secret key stays with the API.
 SPA_TURNSTILE_SITE_KEY turnstileSiteKey
+# The app's product events (docs/analytics.md): compose sets the origin from MPA_UMAMI_ORIGIN and
+# the website id is the app's own. Either one empty: the app sends none.
+SPA_UMAMI_ORIGIN umamiOrigin
+SPA_UMAMI_WEBSITE_ID umamiWebsiteId

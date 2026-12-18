@@ -29,7 +29,9 @@ import { lastSignIn } from "../state/last-sign-in.ts"
 import { sessionState } from "../state/session.ts"
 import { signUpMode } from "../state/demo.ts"
 import { toasts } from "../state/toasts.ts"
+import { configureAnalytics } from "../analytics.ts"
 import { AuthView } from "./AuthView.tsx"
+import { KeepView } from "./GuestViews.tsx"
 import { ConfirmSignUpView } from "./ConfirmSignUpView.tsx"
 import { ProfileView } from "./ProfileView.tsx"
 import { emailStore } from "../state/email.ts"
@@ -620,6 +622,53 @@ describe("the profile page", () => {
     ])
     // Said once: the notice leaves the address, so a reload does not say it again.
     expect(history.at(-1)).toBe("/profile/security")
+  })
+})
+
+describe("the keep page, back from a provider", () => {
+  /** Turns the product events on with a fetch that records the names it was sent. */
+  function recordEvents(): string[] {
+    const names: string[] = []
+    configureAnalytics(
+      {
+        origin: "https://stats.example.com",
+        websiteId: "0199f1a2-0000-7000-8000-00000000e2e0",
+      },
+      ((_url: string, init?: RequestInit) => {
+        names.push(JSON.parse(String(init?.body)).payload.name)
+        return Promise.resolve(new Response("{}"))
+      }) as unknown as typeof fetch,
+    )
+    return names
+  }
+  afterEach(() => configureAnalytics({}))
+
+  it("sends signed-up once when the provider kept the guest's account, and clears the notice", async () => {
+    api({})
+    const names = recordEvents()
+
+    const history = await open("/keep?oauth=kept", <KeepView />)
+
+    expect(names).toEqual(["signed-up"])
+    expect(history.at(-1)).toBe("/keep")
+  })
+
+  it("sends nothing when the provider refused", async () => {
+    api({})
+    const names = recordEvents()
+
+    await open("/keep?oauth=failed", <KeepView />)
+
+    expect(names).toEqual([])
+  })
+
+  it("sends nothing when the e-mail path comes back, which sent signed-up with its code", async () => {
+    api({})
+    const names = recordEvents()
+
+    await open("/keep?kept=email", <KeepView />)
+
+    expect(names).toEqual([])
   })
 })
 

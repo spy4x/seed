@@ -491,7 +491,9 @@ baked into the build; the container writes them to `/config.json` when it starts
   `SPA_FILES` as `files`, set from `FILES`; `docs/files.md`; and `SPA_DEMO` as `demo`, set from
   `DEMO_MODE`; `docs/demo.md`; and `SPA_SIGN_UP` as `signUp`, set from `SIGN_UP`;
   `docs/deploy.md`, "Who may sign up"; and `SPA_TURNSTILE_SITE_KEY` as `turnstileSiteKey`, set
-  from `TURNSTILE_SITE_KEY`; `docs/bot-check.md`). Anything else in the container's
+  from `TURNSTILE_SITE_KEY`; `docs/bot-check.md`; and `SPA_UMAMI_ORIGIN` as `umamiOrigin`, set
+  from `MPA_UMAMI_ORIGIN`, with `SPA_UMAMI_WEBSITE_ID` as `umamiWebsiteId`; `docs/analytics.md`).
+  Anything else in the container's
   environment is ignored. The file goes to every visitor's browser, so list a public
   value only; `tests/spa-runtime-config.test.ts` fails if a name looks like a secret.
 - **Start-up:** nginx's entrypoint runs `apps/spa/runtime-config.sh`, which writes

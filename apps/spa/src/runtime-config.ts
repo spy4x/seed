@@ -32,6 +32,9 @@ const RuntimeConfigSchema = type({
   "site?": "string",
   // Cloudflare Turnstile's public site key (docs/bot-check.md); unset or blank is off.
   "turnstileSiteKey?": "string",
+  // The Umami the app's events go to, and its website id (docs/analytics.md); either empty is off.
+  "umamiOrigin?": "string",
+  "umamiWebsiteId?": "string",
 }).onUndeclaredKey("delete")
 
 /** Who may make an account on this server: anyone, or only a person with an invitation. */

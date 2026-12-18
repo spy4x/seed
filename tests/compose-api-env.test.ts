@@ -297,3 +297,14 @@ Deno.test("only the api container receives the bot check's secret key", async ()
     expect(names, service).not.toContain("TURNSTILE_SECRET_KEY")
   }
 })
+
+// The app's events (docs/analytics.md) go to the website's Umami under a website id of their own.
+Deno.test("the spa container takes the website's Umami origin and its own website id", async () => {
+  const compose = parse(await Deno.readTextFile(COMPOSE)) as {
+    services?: Record<string, { environment?: string[] }>
+  }
+  expect(compose.services?.spa?.environment).toContain("SPA_UMAMI_ORIGIN=${MPA_UMAMI_ORIGIN:-}")
+  expect(compose.services?.spa?.environment).toContain(
+    "SPA_UMAMI_WEBSITE_ID=${SPA_UMAMI_WEBSITE_ID:-}",
+  )
+})
