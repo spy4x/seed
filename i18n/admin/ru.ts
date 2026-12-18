@@ -1030,6 +1030,8 @@ export default {
   "AdminBlogVideo.short": "Short",
   "AdminBlogVideo.noVideo": "У этого поста пока нет видео",
   "AdminBlogVideo.noShort": "У этого поста пока нет Short",
+  "AdminBlogVideo.playerError":
+    "Не удалось воспроизвести видео. Хранилище файлов может быть выключено, или файла нет.",
   "AdminBlogVideo.noCutHint":
     "Отправьте монтаж командой deno task video:send, затем одобрите его здесь.",
   "AdminBlogVideo.draft": "Черновик",

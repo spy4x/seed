@@ -85,6 +85,14 @@ it(`reads the cuts and the post, and opens a draft's form at the post's publish 
   expect(state.form(PostVideoKind.SHORT)).toBe(null)
 })
 
+it(`names the file route of each kind of the post on show`, async () => {
+  const { request } = fakeRequest(() => [draft])
+  const state = createVideoState(request, createToastStore())
+  await state.load(POST_ID)
+  expect(state.fileUrl(PostVideoKind.VIDEO)).toBe(`${API}/videos/video/file`)
+  expect(state.fileUrl(PostVideoKind.SHORT)).toBe(`${API}/videos/short/file`)
+})
+
 it(`says why when the cuts cannot be read`, async () => {
   const { request } = fakeRequest(
     () => [draft],

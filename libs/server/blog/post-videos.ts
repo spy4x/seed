@@ -74,6 +74,11 @@ export interface PostVideoRows {
   upsertCompleted(video: PostVideoCompleted): Promise<PostVideo>
   /** The id of the post at `slug`, or `null`. */
   findPostIdBySlug(slug: string): Promise<string | null>
+  /** Where the store keeps the post's cut of `kind`, and its type, or `null`: never sent to a browser. */
+  findFile(
+    postId: string,
+    kind: PostVideoKind,
+  ): Promise<{ fileKey: string; contentType: string } | null>
   /** The post's current cuts, the video before the Short. */
   listVideos(postId: string): Promise<PostVideo[]>
   /** The post's uploads in progress that token `tokenId` started. */
@@ -186,6 +191,13 @@ export function postVideoRows(sql: postgres.Sql | postgres.TransactionSql): Post
     async findPostIdBySlug(slug) {
       const [row] = await sql<{ id: string }[]>`SELECT id FROM blog_posts WHERE slug = ${slug}`
       return row?.id ?? null
+    },
+
+    async findFile(postId, kind) {
+      const [row] = await sql<{ fileKey: string; contentType: string }[]>`
+        SELECT file_key, content_type FROM post_videos WHERE post_id = ${postId} AND kind = ${kind}
+      `
+      return row ?? null
     },
 
     async listVideos(postId) {
