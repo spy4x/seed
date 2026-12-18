@@ -3,8 +3,8 @@ slug: deno-am-node-am-bun-lil-saas
 language: ar
 translationOf: deno-vs-node-vs-bun-for-saas
 title: "Deno أم Node أم Bun لمنتج SaaS في 2026: أيّها تختار؟"
-seoTitle: "مقارنة Deno وNode وBun: أيّها تختار لمنتج SaaS في 2026"
-description: "Node 26 LTS هو الخيار الآمن لمنتج SaaS جديد، وBun أداة شاملة سريعة، وتطوير Deno يتوقف في 2027. حقائق موثّقة بمصادرها، ومتى يفوز كل واحد."
+seoTitle: "Deno vs Node vs Bun: أيّها تختار لمنتج SaaS في 2026؟"
+description: "Node 26 LTS هو الخيار الآمن لمنتج SaaS جديد، وBun أداة شاملة سريعة، وفريق Deno يوقف تطويره أواخر 2027. حقائق موثّقة بمصادرها، ومتى يفوز كل واحد."
 tldr:
   - لمنتج SaaS جديد في ديسمبر 2026، الخيار الآمن هو Node 26 LTS، ودعمه مستمر حتى 30 أبريل 2029.
   - Bun أداة واحدة سريعة للتشغيل والتثبيت والاختبار والتجميع، بلا مدة دعم معلنة وبلا نموذج أذونات.
@@ -21,17 +21,17 @@ newsletter: false
 
 لمنتج SaaS جديد في ديسمبر 2026، اختر Node: الإصدار 26 إصدار دعم طويل الأمد حتى 30 أبريل 2029، وكل استضافة تشغّله، وصار يشغّل ملفات TypeScript مباشرة. اختر Bun إذا كان التثبيت السريع وأداة واحدة لكل شيء أهم عندك من مدة دعم طويلة. أما Deno فأدواته المدمجة ونموذج أذوناته هي الأفضل، لكن فريقه انضم إلى Cloudflare في أكتوبر 2026 وسيتوقف عن تطوير بيئة التشغيل بعد عام أخير من الإصلاحات، لذلك لن أبدأ عليه منتجًا جديدًا اليوم.
 
-أنا من يطوّر Seed، وهو قالب SaaS يعمل على الثلاثة، فلا مصلحة لي في ترجيح أحدها، وكان عليّ أن أقرأ وثائقها الثلاث بعناية. كل معلومة أدناه مربوطة بمصدرها، وراجعتُها كلها في 19 ديسمبر 2026. وجدت شيئًا قديمًا؟ [افتح issue](https://github.com/spy4x/seed/issues) وسأصحّحه.
+أنا من يطوّر Seed، وهو قالب SaaS بدأ على Deno ويعمل الآن على الثلاثة. ما زال Deno بيئة تشغيله الافتراضية وأداة العمل فيه، ومراجعة في يناير 2027 ستقرّر هل يتغير ذلك، فهذا السؤال واجبي أنا أيضًا. كل معلومة أدناه مربوطة بمصدرها، وراجعتُها كلها في 19 ديسمبر 2026. وجدت شيئًا قديمًا؟ [افتح issue](https://github.com/spy4x/seed/issues) وسأصحّحه.
 
 ## كيف تختلف Deno وNode وBun في لمحة؟
 
-|                 | Node                          | Deno                                 | Bun                                |
+| المعيار         | Node                          | Deno                                 | Bun                                |
 | --------------- | ----------------------------- | ------------------------------------ | ---------------------------------- |
 | أحدث إصدار      | 26.15.1 (LTS)                 | 2.9.9                                | 1.4.5                              |
 | مدعوم حتى       | 30 أبريل 2029 (Node 26)       | نحو أكتوبر 2027، إصلاحات فقط         | لا مدة معلنة                       |
 | من يطوّره        | مساهمو Node.js، OpenJS        | فريق Deno، الآن في Cloudflare        | Oven، المملوكة لـ Anthropic        |
 | الترخيص         | MIT                           | MIT                                  | MIT، وJavaScriptCore بترخيص LGPL-2 |
-| TypeScript      | يحذف الأنواع، مستقر           | أصلي، وفحص الأنواع بـ `deno check`   | أصلي                               |
+| TypeScript      | يحذف الأنواع، مستقر           | أصلي، وفحص الأنواع بـ `deno check`   | أصلي، وفحص الأنواع بـ `bun check`  |
 | مدير الحزم      | npm                           | `deno install`، ويقرأ `package.json` | `bun install`                      |
 | مشغّل الاختبارات | `node --test`                 | `deno test`                          | `bun test`                         |
 | التنسيق والفحص  | غير مدمجين                    | `deno fmt`، `deno lint`              | `bun fmt`، `bun lint`              |
@@ -54,7 +54,7 @@ newsletter: false
 
 Deno أيضًا بترخيص [MIT](https://github.com/denoland/deno/blob/main/LICENSE.md). بنته شركة Deno، وانتقل فريقها كله الآن إلى Cloudflare كما ذكرت أعلاه.
 
-Bun كذلك بترخيص MIT، لكن [ملف ترخيصه](https://github.com/oven-sh/bun/blob/main/LICENSE.md) ينبّه إلى أنه يربط JavaScriptCore وWebKit ربطًا ثابتًا، وهما بترخيص LGPL-2. هذا لا يهم إلا إذا وزّعت نسخة معدّلة من ملف Bun التنفيذي. في 2 ديسمبر 2025 [أعلن](https://bun.com/blog/bun-joins-anthropic) Bun أن Anthropic استحوذت عليه، وأن Bun "stays open-source & MIT-licensed" مع الفريق نفسه.
+Bun كذلك بترخيص MIT، لكن [ملف ترخيصه](https://github.com/oven-sh/bun/blob/main/LICENSE.md) ينبّه إلى أنه يربط JavaScriptCore وWebKit ربطًا ثابتًا، وهما بترخيص LGPL-2، لذا يجب أن يستطيع من يتلقى ملفًا تنفيذيًا يضمّهما أن يعيد ربطه بنسخة معدّلة منهما. هذا لا يهم إلا إذا وزّعت Bun نفسه أو برنامجًا بنيته بـ `bun build --compile`؛ أما تشغيله على خادمك فلا يتأثر. في 2 ديسمبر 2025 [أعلن](https://bun.com/blog/bun-joins-anthropic) Bun أن Anthropic استحوذت عليه، وأن Bun "stays open-source & MIT-licensed" مع الفريق نفسه.
 
 ## كيف يشغّل كل منها TypeScript؟
 
@@ -62,9 +62,9 @@ Bun كذلك بترخيص MIT، لكن [ملف ترخيصه](https://github.com/
 
 - **Node** يحذف الأنواع ويشغّل ما يتبقى. [حذف الأنواع](https://nodejs.org/api/typescript.html) مفعّل افتراضيًا منذ 23.6.0 و22.18.0، ومستقر منذ 25.2.0 و24.12.0. لا يستطيع تشغيل صيغة تحتاج إلى ترجمة حقيقية: enum، وnamespace فيها كود، وparameter properties، والمزخرفات (decorators). لفحص الأنواع ما زلت تحتاج إلى `tsc`.
 - **Deno** يعامل TypeScript [لغةً من الدرجة الأولى](https://docs.deno.com/runtime/fundamentals/typescript/). `deno run` لا يفحص الأنواع هو أيضًا، أما `deno check` فيفحصها، والوضع الصارم مفعّل.
-- **Bun** [يشغّل](https://bun.com/docs) ملفات `.ts` و`.tsx` و`.jsx` مباشرة، بمحوّل خاص به.
+- **Bun** [يشغّل](https://bun.com/docs) ملفات `.ts` و`.tsx` و`.jsx` مباشرة، بمحوّل خاص به، و[`bun check`](https://bun.com/docs/runtime/check) يفحص أنواع المشروع ويعطي أخطاء `tsc` نفسها.
 
-إن كنت تحب enum، فسيخبرك Node بذلك عند التشغيل. أنا تركت enum لأسباب أصغر من هذا.
+إن كان كودك يستخدم enum، فسيتوقف Node بخطأ عند التشغيل؛ حوّلها إلى كائنات عادية أو أبقِ خطوة البناء.
 
 ## هل ستعمل حزم npm عندي؟
 
@@ -80,7 +80,7 @@ Bun كذلك بترخيص MIT، لكن [ملف ترخيصه](https://github.com/
 
 يأتي Deno [بأداة تنسيق وأداة فحص ومشغّل اختبارات](https://docs.deno.com/runtime/)، إضافة إلى [`deno bundle`](https://docs.deno.com/runtime/reference/cli/bundle/) و[`deno compile`](https://docs.deno.com/runtime/reference/cli/compile/) الذي يحوّل البرنامج إلى ملف تنفيذي واحد. تثبيت واحد وتكتمل أدوات المشروع كلها.
 
-يأتي Bun [بمدير حزم](https://bun.com/docs)، ومشغّل اختبارات متوافق مع Jest، وأداة تجميع، و[أداة تنسيق](https://bun.com/docs/format)، و[أداة فحص](https://bun.com/docs/lint). هو الأشمل بين الثلاثة، والأسرع في تثبيت الحزم بحسب قياساته هو (أدناه).
+يأتي Bun [بمدير حزم](https://bun.com/docs)، ومشغّل اختبارات متوافق مع Jest، وأداة تجميع، و[أداة تنسيق](https://bun.com/docs/format)، و[أداة فحص](https://bun.com/docs/lint). هو الأشمل بين الثلاثة، وبحسب [قياس التثبيت](https://github.com/oven-sh/bun/tree/main/bench/install) الخاص به يثبّت الحزم أسرع من npm وyarn وpnpm.
 
 ## كيف تختلف الأذونات؟
 
@@ -100,7 +100,7 @@ Deno وحده مغلق افتراضيًا: الكود [يعمل في بيئة م
 - [Vercel Functions](https://vercel.com/docs/functions/runtimes) تستخدم Node افتراضيًا، وتقدّم Bun بنسخة تجريبية.
 - استضافة Deno نفسه، Deno Deploy، ستستمر ستة أشهر ثم تُغلق، بحسب [الإعلان نفسه](https://deno.com/blog/cloudflare)، مع مساعدة العملاء الدافعين على الانتقال إلى Cloudflare Workers.
 
-## هل Bun أسرع فعلًا؟
+## هل Bun أسرع من Node وDeno؟ ما تُظهره القياسات
 
 فيما يقيسه، نعم. [الصفحة الرئيسية لـ Bun](https://bun.com/) تشغّل تطبيق hello world على Express 5.2.1 عبر TLS، تحت حمل `bombardier -c 50 -d 5s` على جهاز Linux x64 بمعالج EPYC 9R14، والنتيجة وسيط ثلاث مرات. النتيجة: Bun 1.4 بـ 48,243 طلبًا في الثانية، وNode 26.7.0 بـ 25,181، وDeno 2.9.5 بـ 19,243. [كود القياس](https://github.com/oven-sh/bun/tree/main/bench/express) منشور، ويمكنك إعادة تشغيله.
 
@@ -120,4 +120,4 @@ Deno وحده مغلق افتراضيًا: الكود [يعمل في بيئة م
 
 هكذا يعمل Seed. واجهته البرمجية وعامله الخلفي وموقعه تعمل دون تعديل على Deno وNode وBun، ويشغّلها CI على Node 26.13.0 وDeno 2.9.7 وBun 1.4.4 في كل pull request. سطر واحد في ملف env، `APP_RUNTIME=node` أو `bun`، يختار بيئة التشغيل ([التوثيق](/ar/docs/apps#runtime)). مهام Seed واختباراته ما زالت تعمل على Deno، و[سياسة بيئات التشغيل](https://github.com/spy4x/seed/blob/main/docs/runtime-policy.md) تحدد موعد مراجعة ذلك. قصة الانتقال في [Seed يعمل الآن على Deno وNode وBun](/ar/blog/seed-yaamal-ala-deno-wa-node-wa-bun). تختار إطار ويب أيضًا؟ Hono يعمل على الثلاثة، و[دليل قوالب SaaS على Hono](/ar/blog/qalib-saas-hono) يقارن القوالب المبنية عليه.
 
-إن أردت أن تراه يعمل، [فـ Seed على GitHub](https://github.com/spy4x/seed). شغّله على بيئة التشغيل التي عندك، وانتقل حين تصبح هذه الصفحة قديمة. وستصبح.
+إن أردت أن تراه يعمل، [فـ Seed على GitHub](https://github.com/spy4x/seed). مهامه تحتاج إلى Deno اليوم، أما خوادمه فتعمل على بيئة التشغيل التي تختارها، فانتقل حين تصبح هذه الصفحة قديمة. وستصبح.

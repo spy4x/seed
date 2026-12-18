@@ -3,7 +3,7 @@ slug: deno-vs-node-vs-bun-for-saas
 language: en
 title: "Deno vs Node vs Bun for a SaaS in 2026: which to pick"
 seoTitle: "Deno vs Node vs Bun for a SaaS in 2026: an honest pick"
-description: "Node 26 LTS is the safe default for a new SaaS, Bun is the fast all-in-one, and Deno ends development in 2027. Sourced facts, and when each one wins."
+description: "Node 26 LTS is the safe default for a new SaaS, Bun the fast all-in-one, and Deno's team stops work on it in late 2027. Sourced facts, and when each wins."
 tldr:
   - For a new SaaS in December 2026, Node 26 LTS is the safe default, supported until 30 April 2029.
   - Bun is one fast tool for running, installing, testing and bundling, with no published support window and no permission model.
@@ -26,25 +26,26 @@ has the best built-in tooling and permissions, but its team joined Cloudflare in
 will stop developing the runtime after one more year of fixes, so I would not start a new product
 on it today.
 
-I build Seed, a SaaS starter that runs on all three, so I have no reason to push one of them, and
-plenty of reasons to have read their docs closely. Every fact below links its source, and I checked
+I build Seed, a SaaS starter that began on Deno and now runs on all three. Deno is still its default
+and its toolchain, and a review in January 2027 decides whether that changes, so this question is my
+own homework too. Every fact below links its source, and I checked
 each one on 19 December 2026. Something is out of date?
 [Open an issue](https://github.com/spy4x/seed/issues) and I will fix it.
 
 ## How do Deno, Node and Bun compare at a glance?
 
-|                   | Node                         | Deno                                 | Bun                             |
-| ----------------- | ---------------------------- | ------------------------------------ | ------------------------------- |
-| Latest release    | 26.15.1 (LTS)                | 2.9.9                                | 1.4.5                           |
-| Supported until   | 30 April 2029 (Node 26)      | About October 2027, fixes only       | No published support window     |
-| Maintained by     | Node.js contributors, OpenJS | The Deno team, now at Cloudflare     | Oven, owned by Anthropic        |
-| Licence           | MIT                          | MIT                                  | MIT, with LGPL-2 JavaScriptCore |
-| TypeScript        | Strips types, stable         | Native, type check with `deno check` | Native                          |
-| Package manager   | npm                          | `deno install`, reads `package.json` | `bun install`                   |
-| Test runner       | `node --test`                | `deno test`                          | `bun test`                      |
-| Formatter, linter | None built in                | `deno fmt`, `deno lint`              | `bun fmt`, `bun lint`           |
-| Bundler           | None built in                | `deno bundle`                        | Built in                        |
-| Permissions       | Opt-in `--permission` flag   | Everything denied until granted      | None documented                 |
+| Feature           | Node                         | Deno                                 | Bun                                 |
+| ----------------- | ---------------------------- | ------------------------------------ | ----------------------------------- |
+| Latest release    | 26.15.1 (LTS)                | 2.9.9                                | 1.4.5                               |
+| Supported until   | 30 April 2029 (Node 26)      | About October 2027, fixes only       | No published support window         |
+| Maintained by     | Node.js contributors, OpenJS | The Deno team, now at Cloudflare     | Oven, owned by Anthropic            |
+| Licence           | MIT                          | MIT                                  | MIT, with LGPL-2 JavaScriptCore     |
+| TypeScript        | Strips types, stable         | Native, type check with `deno check` | Native, type check with `bun check` |
+| Package manager   | npm                          | `deno install`, reads `package.json` | `bun install`                       |
+| Test runner       | `node --test`                | `deno test`                          | `bun test`                          |
+| Formatter, linter | None built in                | `deno fmt`, `deno lint`              | `bun fmt`, `bun lint`               |
+| Bundler           | None built in                | `deno bundle`                        | Built in                            |
+| Permissions       | Opt-in `--permission` flag   | Everything denied until granted      | None documented                     |
 
 The sections below give the source of each row.
 
@@ -78,8 +79,10 @@ Deno is [MIT](https://github.com/denoland/deno/blob/main/LICENSE.md) too. It was
 company, whose whole team has now moved to Cloudflare, as above.
 
 Bun is MIT too, but its [licence file](https://github.com/oven-sh/bun/blob/main/LICENSE.md) notes
-that it statically links JavaScriptCore and WebKit, which are LGPL-2. That matters only if you ship
-a modified Bun binary. On 2 December 2025 Bun
+that it statically links JavaScriptCore and WebKit, which are LGPL-2, so whoever gets a binary with
+them inside must be able to relink it with a changed copy. That matters only if you hand out Bun
+itself or a program built with `bun build --compile`; running it on your own server is not affected.
+On 2 December 2025 Bun
 [announced](https://bun.com/blog/bun-joins-anthropic) that Anthropic had acquired it, and that Bun
 "stays open-source & MIT-licensed" with the same team.
 
@@ -95,9 +98,11 @@ All three run a `.ts` file without a build step now, and none of them type-check
   [a first-class language](https://docs.deno.com/runtime/fundamentals/typescript/). `deno run`
   does not type-check either, and `deno check` does, with strict mode on.
 - **Bun** [runs](https://bun.com/docs) `.ts`, `.tsx` and `.jsx` files directly, through its own
-  transpiler.
+  transpiler, and [`bun check`](https://bun.com/docs/runtime/check) type-checks the project with
+  the same errors as `tsc`.
 
-If you like enums, Node will tell you about it at start-up. I have stopped liking enums for less.
+If your code uses enums, Node stops with an error at start-up; turn them into plain objects or keep
+a build step.
 
 ## Will my npm packages work?
 
@@ -127,7 +132,9 @@ one executable. One install and you have a whole project's tooling.
 
 Bun [ships](https://bun.com/docs) a package manager, a Jest-compatible test runner, a bundler, a
 [formatter](https://bun.com/docs/format) and a [linter](https://bun.com/docs/lint). It is the
-all-in-one of the three, and the fastest at installs by its own measure (below).
+all-in-one of the three, and, by its own
+[install benchmark](https://github.com/oven-sh/bun/tree/main/bench/install), faster at installs
+than npm, yarn and pnpm.
 
 ## How do permissions differ?
 
@@ -160,7 +167,7 @@ managed platforms:
   says [the same announcement](https://deno.com/blog/cloudflare), with migration help to
   Cloudflare Workers for paying customers.
 
-## Is Bun really faster?
+## Is Bun faster than Node and Deno? What the benchmarks show
 
 At what it measures, yes. Bun's [home page](https://bun.com/) serves a hello-world Express 5.2.1
 app over TLS, loaded with `bombardier -c 50 -d 5s` on a Linux x64 EPYC 9R14 machine, median of
@@ -206,5 +213,6 @@ gets reviewed. The story of the switch is in
 framework too? Hono runs on all three, and [the Hono SaaS starter guide](/blog/hono-saas-starter)
 compares the starters built on it.
 
-If you want to see it working, [Seed is on GitHub](https://github.com/spy4x/seed). Start it on
-whichever runtime you have, and switch when this page goes out of date. It will.
+If you want to see it working, [Seed is on GitHub](https://github.com/spy4x/seed). Its tasks
+need Deno today; its servers start on whichever runtime you set, so switch when this page goes out
+of date. It will.

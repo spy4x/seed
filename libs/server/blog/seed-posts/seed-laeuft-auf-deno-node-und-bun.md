@@ -153,7 +153,7 @@ bleibt Open Source, und ich mag es nach wie vor. Aber ein Starter, auf dem du ei
 sollte dein Produkt nicht auf die Roadmap einer einzigen Runtime setzen, meine eingeschlossen. Seed
 war schon auf Webstandards gebaut (Fetch, Web Crypto, WebSocket, ES-Module). Schwierig waren deshalb
 das Ausliefern von Dateien, Deno-Typen in öffentlichen Signaturen und die Website-Schicht, nicht ein
-Neuschreiben. Sie wählen die Runtime für ein neues Produkt?
+Neuschreiben. Du wählst die Runtime für ein neues Produkt?
 [Deno, Node oder Bun für ein SaaS](/de/blog/deno-node-oder-bun-fuer-saas) vergleicht alle drei.
 
 Probier den [Quick Start](https://github.com/spy4x/seed#quick-start) auf der Runtime aus, die du

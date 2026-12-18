@@ -4,7 +4,7 @@ language: ja
 translationOf: deno-vs-node-vs-bun-for-saas
 title: "Deno・Node・Bun 比較：2026 年に SaaS を作るならどれを選ぶか"
 seoTitle: "Deno・Node・Bun 比較：SaaS 開発にどれを選ぶか（2026 年）"
-description: "新しい SaaS なら Node 26 LTS が安全な選択、Bun は速いオールインワン、Deno は 2027 年に開発終了。出典付きの事実と、それぞれが向いている場面。"
+description: "新しい SaaS なら Node 26 LTS が安全な選択、Bun は速いオールインワン、Deno はチームが 2027 年末で開発を終える予定。出典付きの事実と、それぞれが向いている場面。"
 tldr:
   - 2026 年 12 月に新しい SaaS を始めるなら、2029 年 4 月 30 日までサポートされる Node 26 LTS が安全な選択です。
   - Bun は実行・インストール・テスト・バンドルを一つでこなす速いツールですが、サポート期間の公表も権限モデルもありません。
@@ -21,22 +21,22 @@ newsletter: false
 
 2026 年 12 月に新しい SaaS を始めるなら、Node を選んでください。バージョン 26 は 2029 年 4 月 30 日までの長期サポート版で、どのホスティングでも動き、TypeScript ファイルもそのまま実行できるようになりました。長いサポート期間より、速いインストールと何でも一つでこなすツールが大事なら Bun です。Deno は組み込みツールと権限モデルがいちばん優れていますが、チームが 2026 年 10 月に Cloudflare に移り、あと 1 年の修正リリースのあとランタイムの開発をやめます。なので、今日 Deno で新しいプロダクトを始めることはおすすめしません。
 
-最初に書いておくと、私は 3 つすべてで動く SaaS スターター Seed を作っています。どれかを推す理由はなく、3 つのドキュメントを細かく読む理由はたくさんありました。以下の事実はすべて出典にリンクし、2026 年 12 月 19 日に確認しました。古くなった情報があれば [issue で教えてください](https://github.com/spy4x/seed/issues)。すぐ直します。
+最初に書いておくと、私は SaaS スターター Seed を作っています。Deno で始まり、いまは 3 つすべてで動きます。デフォルトのランタイムと開発ツールは今も Deno で、それを変えるかどうかは 2027 年 1 月の見直しで決まります。つまりこの問いは、私自身の宿題でもあります。以下の事実はすべて出典にリンクし、2026 年 12 月 19 日に確認しました。古くなった情報があれば [issue で教えてください](https://github.com/spy4x/seed/issues)。すぐ直します。
 
 ## Deno・Node・Bun をひと目で比べると？
 
-|                          | Node                               | Deno                                  | Bun                           |
-| ------------------------ | ---------------------------------- | ------------------------------------- | ----------------------------- |
-| 最新リリース             | 26.15.1（LTS）                     | 2.9.9                                 | 1.4.5                         |
-| サポート期限             | 2029 年 4 月 30 日（Node 26）      | 2027 年 10 月ごろ、修正のみ           | 公表された期間なし            |
-| 開発元                   | Node.js コントリビューター、OpenJS | Deno チーム（現在は Cloudflare）      | Oven（Anthropic 傘下）        |
-| ライセンス               | MIT                                | MIT                                   | MIT、JavaScriptCore は LGPL-2 |
-| TypeScript               | 型を除去して実行、安定版           | ネイティブ、型チェックは `deno check` | ネイティブ                    |
-| パッケージマネージャー   | npm                                | `deno install`、`package.json` を読む | `bun install`                 |
-| テストランナー           | `node --test`                      | `deno test`                           | `bun test`                    |
-| フォーマッター・リンター | 組み込みなし                       | `deno fmt`、`deno lint`               | `bun fmt`、`bun lint`         |
-| バンドラー               | 組み込みなし                       | `deno bundle`                         | 組み込み                      |
-| 権限                     | `--permission` フラグで任意        | 許可するまですべて禁止                | ドキュメントに記載なし        |
+| 項目                     | Node                               | Deno                                  | Bun                                  |
+| ------------------------ | ---------------------------------- | ------------------------------------- | ------------------------------------ |
+| 最新リリース             | 26.15.1（LTS）                     | 2.9.9                                 | 1.4.5                                |
+| サポート期限             | 2029 年 4 月 30 日（Node 26）      | 2027 年 10 月ごろ、修正のみ           | 公表された期間なし                   |
+| 開発元                   | Node.js コントリビューター、OpenJS | Deno チーム（現在は Cloudflare）      | Oven（Anthropic 傘下）               |
+| ライセンス               | MIT                                | MIT                                   | MIT、JavaScriptCore は LGPL-2        |
+| TypeScript               | 型を除去して実行、安定版           | ネイティブ、型チェックは `deno check` | ネイティブ、型チェックは `bun check` |
+| パッケージ管理           | npm                                | `deno install`、`package.json` を読む | `bun install`                        |
+| テストランナー           | `node --test`                      | `deno test`                           | `bun test`                           |
+| フォーマッター・リンター | 組み込みなし                       | `deno fmt`、`deno lint`               | `bun fmt`、`bun lint`                |
+| バンドラー               | 組み込みなし                       | `deno bundle`                         | 組み込み                             |
+| 権限                     | `--permission` フラグで任意        | 許可するまですべて禁止                | ドキュメントに記載なし               |
 
 各行の出典は以下の各セクションにあります。
 
@@ -54,7 +54,7 @@ newsletter: false
 
 Deno も [MIT](https://github.com/denoland/deno/blob/main/LICENSE.md) です。Deno 社が作ってきましたが、上に書いたとおりチーム全員が Cloudflare に移りました。
 
-Bun も MIT ですが、[ライセンスファイル](https://github.com/oven-sh/bun/blob/main/LICENSE.md)には LGPL-2 の JavaScriptCore と WebKit を静的リンクしていると書かれています。これが関係するのは、改変した Bun のバイナリを配布する場合だけです。2025 年 12 月 2 日、Bun は Anthropic に買収されたと[発表し](https://bun.com/blog/bun-joins-anthropic)、「Bun stays open-source & MIT-licensed」、同じチームで続けるとしています。
+Bun も MIT ですが、[ライセンスファイル](https://github.com/oven-sh/bun/blob/main/LICENSE.md)には LGPL-2 の JavaScriptCore と WebKit を静的リンクしていると書かれています。そのため、これらを含むバイナリを受け取った人が、改変したコピーと再リンクできるようにしなければなりません。これが関係するのは、Bun 本体か `bun build --compile` で作ったプログラムを配布する場合だけで、自分のサーバーで動かすだけなら影響はありません。2025 年 12 月 2 日、Bun は Anthropic に買収されたと[発表し](https://bun.com/blog/bun-joins-anthropic)、「Bun stays open-source & MIT-licensed」、同じチームで続けるとしています。
 
 ## TypeScript はそれぞれどう動く？
 
@@ -62,9 +62,9 @@ Bun も MIT ですが、[ライセンスファイル](https://github.com/oven-sh
 
 - **Node** は型を取り除いて残りを実行します。[型の除去](https://nodejs.org/api/typescript.html)は 23.6.0 と 22.18.0 からデフォルトで有効、25.2.0 と 24.12.0 から安定版です。本当のコンパイルが必要な構文は動きません。enum、コードを含む namespace、parameter properties、デコレーターです。型チェックには引き続き `tsc` を使います。
 - **Deno** は TypeScript を[第一級の言語](https://docs.deno.com/runtime/fundamentals/typescript/)として扱います。`deno run` も型チェックはせず、`deno check` が strict モードでチェックします。
-- **Bun** は `.ts`、`.tsx`、`.jsx` を独自のトランスパイラーで[そのまま実行します](https://bun.com/docs)。
+- **Bun** は `.ts`、`.tsx`、`.jsx` を独自のトランスパイラーで[そのまま実行します](https://bun.com/docs)。[`bun check`](https://bun.com/docs/runtime/check) はプロジェクトの型をチェックし、`tsc` と同じエラーを出します。
 
-enum が好きな人には、Node が起動時にそれを教えてくれます。私はもっと小さな理由で enum を使わなくなりました。
+コードで enum を使っていると、Node は起動時にエラーで止まります。普通のオブジェクトに書き換えるか、ビルドの手順を残してください。
 
 ## npm のパッケージは動く？
 
@@ -80,7 +80,7 @@ Node にはランタイム、npm、[テストランナー](https://nodejs.org/ap
 
 Deno には[フォーマッター、リンター、テストランナー](https://docs.deno.com/runtime/)のほか、[`deno bundle`](https://docs.deno.com/runtime/reference/cli/bundle/) と、プログラムを 1 つの実行ファイルにする [`deno compile`](https://docs.deno.com/runtime/reference/cli/compile/) が入っています。インストールは 1 回で、プロジェクトの道具がそろいます。
 
-Bun にはパッケージマネージャー、Jest 互換のテストランナー、バンドラー、[フォーマッター](https://bun.com/docs/format)、[リンター](https://bun.com/docs/lint)が[入っています](https://bun.com/docs)。3 つの中でいちばんオールインワンで、自社の計測ではパッケージのインストールもいちばん速いとしています（後述）。
+Bun にはパッケージマネージャー、Jest 互換のテストランナー、バンドラー、[フォーマッター](https://bun.com/docs/format)、[リンター](https://bun.com/docs/lint)が[入っています](https://bun.com/docs)。3 つの中でいちばんオールインワンで、自社の[インストールのベンチマーク](https://github.com/oven-sh/bun/tree/main/bench/install)では npm、yarn、pnpm よりインストールが速いとしています。
 
 ## 権限の仕組みはどう違う？
 
@@ -100,7 +100,7 @@ SaaS では、どのランタイムでもこの仕事の大半をコンテナが
 - [Vercel Functions](https://vercel.com/docs/functions/runtimes) はデフォルトが Node で、Bun はベータで使えます。
 - Deno 自身のホスティング Deno Deploy は、[同じ発表](https://deno.com/blog/cloudflare)によれば 6 か月運用したあと終了し、有料の顧客には Cloudflare Workers への移行を支援します。
 
-## Bun は本当に速い？
+## Bun は Node や Deno より速い？ベンチマークの結果
 
 測っているものについては、速いです。[Bun のトップページ](https://bun.com/)では、Express 5.2.1 の hello world アプリに TLS 経由で `bombardier -c 50 -d 5s` の負荷をかけ、Linux x64・EPYC 9R14 のマシンで 3 回の中央値を取っています。結果は Bun 1.4 が毎秒 48,243 リクエスト、Node 26.7.0 が 25,181、Deno 2.9.5 が 19,243 です。[ベンチマークのコード](https://github.com/oven-sh/bun/tree/main/bench/express)は公開されていて、自分で再実行できます。
 
@@ -120,4 +120,4 @@ SaaS では、どのランタイムでもこの仕事の大半をコンテナが
 
 Seed はそう作っています。API、ワーカー、Web サイトは Deno、Node、Bun で変更なしに起動し、CI はプルリクエストごとに Node 26.13.0、Deno 2.9.7、Bun 1.4.4 でそれらを起動しています。env ファイルの 1 行、`APP_RUNTIME=node` か `bun` でランタイムを選べます（[ドキュメント](/ja/docs/apps#runtime)）。Seed のタスクとテストは今も Deno で動いていて、いつ見直すかは[ランタイムポリシー](https://github.com/spy4x/seed/blob/main/docs/runtime-policy.md)に書いてあります。移行の経緯は [Seed が Deno・Node・Bun の3つのランタイムに対応しました](/ja/blog/seed-deno-node-bun-taiou) にあります。Web フレームワークも選んでいるなら、Hono は 3 つすべてで動きます。[Hono の SaaS スターターの選び方](/ja/blog/hono-saas-starter-erabikata)で、Hono で作られたスターターを比べています。
 
-動いているところを見たいなら、[Seed は GitHub にあります](https://github.com/spy4x/seed)。手元にあるランタイムで起動して、このページが古くなったら乗り換えてください。きっと古くなります。
+動いているところを見たいなら、[Seed は GitHub にあります](https://github.com/spy4x/seed)。タスクの実行には今のところ Deno が必要ですが、サーバーは設定したランタイムで起動します。このページが古くなったら乗り換えてください。きっと古くなります。
