@@ -93,6 +93,7 @@ import { toRequestError } from "./services/realtime.ts"
 import { createCallRoute } from "./routes/call.ts"
 import { createHealthRoute } from "./routes/health.ts"
 import { isCacheConnected, kv } from "./services/cache.ts"
+import { createAppHandOffStore } from "./services/oauth-app-hand-off.ts"
 import { files } from "./services/files.ts"
 import { FILES_OFF_STORE, s3ServerFiles } from "@server/files/files.ts"
 import { readLinkedinExpiry } from "@server/blog/blog-post-linkedin-job.ts"
@@ -217,6 +218,7 @@ app.route(
     rateLimits,
     origin: config.webAppUrl,
     logError: (message, error) => log(message, error),
+    appHandOff: createAppHandOffStore(kv),
   }),
 )
 app.route("/auth", createPasskeyRoute({ signIn, mutationGuards, rateLimits }))

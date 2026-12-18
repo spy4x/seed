@@ -129,6 +129,12 @@ The API then accepts a passkey from the app's origin (`android:apk-key-hash:` an
 fingerprint) next to the website's. A phone whose WebView lacks passkey support shows the same
 error as a browser without passkeys; password and email code still work.
 
+The same two variables also verify the app link `https://<DOMAIN>/app-sign-in`, which sign-in with
+Google or GitHub started in the app ends on: `assetlinks.json` lets the app open the site's links
+too (`delegate_permission/common.handle_all_urls`). The link carries a one-time code that the app
+redeems at `POST /api/auth/app-sign-in` with its PKCE verifier, within 60 seconds, for the cookies
+the sign-in set.
+
 ## Known gaps
 
 - **Sign-in with Google or GitHub does not work in the app.** Capacitor opens any other host in
