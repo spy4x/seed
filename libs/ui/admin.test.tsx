@@ -1050,6 +1050,23 @@ describe("the admin dashboard", () => {
       expect(note.textContent).toContain(`Week 8 is the one that counts`)
     })
 
+    it("lines up the counts and shares by their last digit on a wide screen", async () => {
+      await show(withGroups([cohort(1240, [1, 1, 1, 1])]))
+      const ends = (selector: string) =>
+        [...document.querySelectorAll(selector)].map((cell) =>
+          cell.classList.contains(`sm:text-end`)
+        )
+      expect(ends(`[data-e2e=admin-dashboard-retention] thead th`)).toEqual([
+        false,
+        true,
+        true,
+        true,
+        true,
+        true,
+      ])
+      expect(ends(`[data-e2e=admin-retention-row] td`)).toEqual([true, true, true, true, true])
+    })
+
     it("reads in Arabic: Not yet in Arabic and the share in the Arabic locale's format, in the week's order", async () => {
       const translator = createTranslator({
         language: `ar`,

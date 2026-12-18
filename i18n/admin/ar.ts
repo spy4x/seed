@@ -1545,7 +1545,7 @@ export default {
   "AdminDashboard.noneStarted": "لم يبدأ أي منها بعد",
   "AdminDashboard.cleanedUp": "حُذفت تلقائيًا",
   "AdminDashboard.cleanedUpHint": "فارغة بعد 7 أيام، أو غير مستخدمة لمدة عام",
-  "AdminDashboard.retentionTitle": "الاحتفاظ بالمستخدمين",
+  "AdminDashboard.retentionTitle": "استمرار المجموعات",
   "AdminDashboard.retentionActive": "المجموعات النشطة",
   "AdminDashboard.retentionTogether": "مستخدمة معًا",
   "AdminDashboard.retentionCohorts": "المجموعات حسب أسبوع التسجيل",

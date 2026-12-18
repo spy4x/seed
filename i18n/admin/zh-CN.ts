@@ -1298,7 +1298,7 @@ export default {
   "AdminDashboard.retentionCaption": "仍然活跃的群组比例，按注册周统计",
   "AdminDashboard.retentionSignUpWeek": "注册周",
   "AdminDashboard.retentionWeek": "第 {week} 周",
-  "AdminDashboard.retentionNotYet": "尚未到期",
+  "AdminDashboard.retentionNotYet": "尚未结束",
   "AdminDashboard.retentionNoGroups": "没有群组",
   "AdminStats.title": "统计",
   "AdminStats.subtitle": {

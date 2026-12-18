@@ -61,6 +61,8 @@ function CohortTable({ cohorts }: { cohorts: readonly AdminGroupCohort[] }): JSX
     maximumFractionDigits: 0,
   })
   const head = `text-start`
+  // Counts and shares line up by their last digit once the table is a table (design language).
+  const num = `text-start sm:text-end`
   return (
     <Table
       stacked
@@ -71,14 +73,14 @@ function CohortTable({ cohorts }: { cohorts: readonly AdminGroupCohort[] }): JSX
       headerSlot={
         <>
           <th scope="col" class={head}>{t.t(`AdminDashboard.retentionSignUpWeek`)}</th>
-          <th scope="col" class={head}>{t.t(`AdminDashboard.groups`)}</th>
+          <th scope="col" class={num}>{t.t(`AdminDashboard.groups`)}</th>
           {ADMIN_COHORT_WEEKS.map((week) => {
             const key = week === KEY_WEEK
             return (
               <th
                 key={week}
                 scope="col"
-                class={key ? `${head} ${HIGHLIGHT}` : head}
+                class={key ? `${num} ${HIGHLIGHT}` : num}
                 data-highlight={key ? `true` : undefined}
                 aria-describedby={key ? `admin-retention-note` : undefined}
               >
@@ -94,7 +96,7 @@ function CohortTable({ cohorts }: { cohorts: readonly AdminGroupCohort[] }): JSX
           <th scope="row" class="text-start font-semibold tabular-nums">
             {day.dayMonth(`${cohort.weekOf}T00:00:00Z`)}
           </th>
-          <td class="max-sm:flex max-sm:justify-between tabular-nums">
+          <td class="max-sm:flex max-sm:justify-between tabular-nums sm:text-end">
             <TableCellLabel>{t.t(`AdminDashboard.groups`)}</TableCellLabel>
             <span>{format.number(cohort.groups)}</span>
           </td>
@@ -106,7 +108,7 @@ function CohortTable({ cohorts }: { cohorts: readonly AdminGroupCohort[] }): JSX
                 key={week}
                 data-week={week}
                 data-highlight={key ? `true` : undefined}
-                class={`tabular-nums max-sm:flex max-sm:justify-between${
+                class={`tabular-nums max-sm:flex max-sm:justify-between sm:text-end${
                   key ? ` ${HIGHLIGHT}` : ``
                 }`}
               >
