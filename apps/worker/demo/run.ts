@@ -7,10 +7,13 @@ import { startRepeatingJobs } from "@server/jobs/wiring.ts"
 import { queueDueBlogJobs } from "@server/blog/blog-publish-job.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
 import type { NotesSetup } from "@server/notes/setup.ts"
+import type { ServerFiles } from "@server/files/files.ts"
+import type { FileSystemPort } from "@spy4x/platform/server"
 import { AppDbBase } from "../../api/services/db-base.ts"
 import type { DemoAdmins } from "./options.ts"
 import { demoDataSeed } from "./reset.ts"
 import { createAdmin, populationMarker, seedDemo } from "./seed.ts"
+import { seedDemoVideos } from "./videos.ts"
 import { wipeDatabase } from "./wipe.ts"
 
 /** Which administrators the demo must have (docs/demo.md); every other operator is unwanted. */
@@ -73,7 +76,14 @@ export async function isDemoSeeded(
  */
 export async function resetDemo(
   sql: postgres.Sql,
-  options: { subscribers: SubscribersSetup | null; admins: DemoAdmins | null; notes?: NotesSetup },
+  options: {
+    subscribers: SubscribersSetup | null
+    admins: DemoAdmins | null
+    notes?: NotesSetup
+    /** The file store and file system for the demo's video; without a store, no video. */
+    files?: Pick<ServerFiles, `put`> | null
+    fs?: Pick<FileSystemPort, `readBytes`>
+  },
   now = new Date(),
 ): Promise<void> {
   await wipeDatabase(sql)
@@ -95,6 +105,7 @@ export async function resetDemo(
     now,
     notes: options.notes,
   })
+  if (options.files && options.fs) await seedDemoVideos(sql, options.files, options.fs)
   await startRepeatingJobs(sql, now)
   // The wipe keeps the blog but empties the job table: scheduled posts get their jobs back.
   await queueDueBlogJobs(sql)

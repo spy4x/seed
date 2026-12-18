@@ -24,6 +24,7 @@ import {
   DAY,
   DEV_OPTIONS,
   drainJobs,
+  fakeFiles,
   OPTIONS,
   signUpVisitor,
   SUBSCRIBERS,
@@ -229,5 +230,21 @@ Deno.test("the reset wipes, seeds again and schedules the nightly cleanup", asyn
     expect(await count(sql)).toEqual(first)
     const cleanup = await sql`SELECT 1 FROM outbox_events WHERE event_kind = ${OUTBOX_CLEANUP_JOB}`
     expect(cleanup.length).toBe(1)
+  })
+})
+
+Deno.test("the reset gives the demo post one video and one Short, and a second reset keeps the same two rows", async () => {
+  await withSchema(async (sql) => {
+    await upsertSeedPosts(sql, await readSeedPosts(denoFileSystem))
+    const files = fakeFiles()
+    const options = { subscribers: SUBSCRIBERS, admins: null, files, fs: denoFileSystem }
+
+    await resetDemo(sql, options, DAY)
+    const first = await sql`SELECT id, kind, file_key FROM post_videos ORDER BY kind`
+    expect(first).toHaveLength(2)
+
+    await resetDemo(sql, options, DAY)
+    expect(await sql`SELECT id, kind, file_key FROM post_videos ORDER BY kind`).toEqual(first)
+    expect(files.stored.size).toBe(2)
   })
 })
