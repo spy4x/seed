@@ -234,8 +234,9 @@ above it. A Hashnode translation's address ends in `-<language>`.
   "Try again" on the row asks once more (`POST /api/admin/blog/posts/:id/shares/:channelId/retry`,
   operators only, written to the audit log) and clears the mark, so use it only once the channel
   shows no copy.
-- **Without its keys** a kind stays manual: the row says which key is missing and the worker logs
-  one line. Setting the key later posts nothing by itself; "Try again" does. Keys stay in the
+- **Without its keys** a kind stays manual: the row names each key the server's env lacks,
+  `MPA_DOMAIN` included, and the worker logs one line. Setting the keys later posts nothing by
+  itself; "Try again" does. Keys stay in the
   env, never in the database or the admin panel, and a stored reason has every key replaced by
   `<REDACTED:TOKEN>`.
 

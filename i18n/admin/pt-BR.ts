@@ -686,7 +686,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "Não foi possível publicar: {reason}. Tente de novo ou publique manualmente e marque como publicado.",
   "AdminBlogSharing.autoNoKey":
-    "Publica automaticamente assim que <key>{key}</key> estiver definida no arquivo env do servidor. Até lá, publique manualmente.",
+    "Aguardando <key>{key}</key> no arquivo env do servidor. Depois de definir, faça o deploy e clique em “Tentar de novo”. Até lá, publique manualmente.",
   "AdminBlogSharing.views": "Visualizações",
   "AdminBlogSharing.reactions": "Reações",
   "AdminBlogSharing.comments": "Comentários",
