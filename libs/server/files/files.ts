@@ -33,6 +33,7 @@ import {
   SNIFF_BYTES,
   SNIFFABLE_CONTENT_TYPES,
 } from "@spy4x/server/storage"
+import type { ByteRange } from "@spy4x/server/http/range"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /** The S3 calls the file store makes. `S3Storage` has them all; a test passes a fake. */
@@ -389,6 +390,15 @@ export interface ServerFiles {
   ): Promise<number>
   /** The bytes of `key`, read whole into memory, or `null` when it is gone. */
   read(key: string): Promise<Uint8Array | null>
+  /**
+   * One slice of `key`, or `null` when it is gone: one `head`, then one `getRange` of the bytes
+   * `pick(size)` chose, with its `end` cut to the last byte. `pick` answering `null` (or an empty
+   * object) reads nothing. `range` is the slice read, `null` when none was.
+   */
+  readRange(
+    key: string,
+    pick: (size: number) => ByteRange | null,
+  ): Promise<{ size: number; range: ByteRange | null; bytes: Uint8Array } | null>
   delete(key: string): Promise<void>
   deleteOlderThan(prefix: string, before: Date): Promise<number>
 }
@@ -506,6 +516,15 @@ export function createServerFiles(
       }
     },
     read: (key) => readWhole(store, bucket, key),
+    async readRange(key, pick) {
+      const info = await store.head(bucket, key)
+      if (info === null) return null
+      const picked = info.size === 0 ? null : pick(info.size)
+      if (picked === null) return { size: info.size, range: null, bytes: new Uint8Array() }
+      const range = { start: picked.start, end: Math.min(picked.end, info.size - 1) }
+      const bytes = await store.getRange(bucket, key, range.start, range.end)
+      return { size: info.size, range, bytes }
+    },
     delete: (key) => store.delete(bucket, key),
     async deleteOlderThan(prefix, before) {
       let removed = 0
@@ -576,6 +595,7 @@ export const FILES_OFF_STORE: FileStore & ServerFiles = {
   signDownload: refuse,
   delete: refuse,
   read: refuse,
+  readRange: refuse,
   isReachable: refuse,
   put: refuse,
   putStream: refuse,

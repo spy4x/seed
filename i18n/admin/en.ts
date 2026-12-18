@@ -961,6 +961,8 @@ export default {
   "AdminBlogVideo.short": "Short",
   "AdminBlogVideo.noVideo": "No video for this post yet",
   "AdminBlogVideo.noShort": "No Short for this post yet",
+  "AdminBlogVideo.playerError":
+    "The video could not be played. The file store may be off, or the file is missing.",
   "AdminBlogVideo.noCutHint": "Send a cut with deno task video:send, then approve it here.",
   "AdminBlogVideo.draft": "Draft",
   "AdminBlogVideo.approved": "Approved",

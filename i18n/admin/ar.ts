@@ -1059,6 +1059,8 @@ export default {
   "AdminBlogVideo.short": "Short",
   "AdminBlogVideo.noVideo": "لا يوجد فيديو لهذه التدوينة بعد",
   "AdminBlogVideo.noShort": "لا يوجد Short لهذه التدوينة بعد",
+  "AdminBlogVideo.playerError":
+    "تعذّر تشغيل الفيديو. قد يكون مخزن الملفات متوقفًا أو الملف غير موجود.",
   "AdminBlogVideo.noCutHint": "أرسل نسخة باستخدام deno task video:send، ثم وافق عليها هنا.",
   "AdminBlogVideo.draft": "مسودة",
   "AdminBlogVideo.approved": "موافَق عليها",

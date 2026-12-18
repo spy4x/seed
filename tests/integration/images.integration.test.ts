@@ -31,6 +31,7 @@ function memoryFiles() {
     put: (key, body) => (puts.push(key), stored.set(key, body), Promise.resolve()),
     read: (key) => Promise.resolve(stored.get(key) ?? null),
     delete: (key) => (stored.delete(key), Promise.resolve()),
+    readRange: () => Promise.resolve(null),
     deleteOlderThan: () => Promise.resolve(0),
   }
   return { files, stored, puts }

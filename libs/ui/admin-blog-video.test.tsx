@@ -184,6 +184,7 @@ function props(
     onApprove: () => void calls.push(["approve"]),
     onWithdraw: () => void calls.push(["withdraw"]),
     onWithdrawClose: () => void calls.push(["close"]),
+    fileUrl: (kind) => `/files/${kind === PostVideoKind.VIDEO ? "video" : "short"}`,
     takesVideo: true,
     navigate: (to) => void calls.push(["navigate", to]),
     ...extra,
@@ -245,6 +246,40 @@ describe("AdminBlogVideoScreen", () => {
     )
     await click("[data-e2e=admin-blog-video-retry]")
     expect(calls).toEqual([["retry"]])
+  })
+
+  it("plays the cut of each kind from its own address, named by kind and cut number", async () => {
+    const short = { ...draft, kind: PostVideoKind.SHORT, cutVersion: 5 }
+    await mount(<AdminBlogVideoScreen {...props([], { videos: [draft, short] })} />)
+    const player = find<HTMLVideoElement>("video")
+    expect(player.getAttribute("src")).toBe("/files/video?v=2")
+    expect(player.hasAttribute("controls")).toBe(true)
+    expect(player.getAttribute("preload")).toBe("metadata")
+    expect(player.getAttribute("aria-label")).toBe("Video, Cut 2")
+
+    await mount(
+      <AdminBlogVideoScreen
+        {...props([], { videos: [draft, short], kind: PostVideoKind.SHORT })}
+      />,
+    )
+    const shortPlayer = find<HTMLVideoElement>("video")
+    expect(shortPlayer.getAttribute("src")).toBe("/files/short?v=5")
+    expect(shortPlayer.getAttribute("aria-label")).toBe("Short, Cut 5")
+  })
+
+  it("replaces a player that failed with a message, and offers a new cut's player again", async () => {
+    await mount(<AdminBlogVideoScreen {...props([])} />)
+    await act(() => {
+      find("video").dispatchEvent(new window.Event("error") as unknown as Event)
+    })
+    expect(has("video")).toBe(false)
+    expect(find("[data-e2e=admin-blog-video-player-error]").textContent).toContain(
+      "The video could not be played",
+    )
+
+    await mount(<AdminBlogVideoScreen {...props([], { videos: [{ ...draft, cutVersion: 3 }] })} />)
+    expect(find("video").getAttribute("src")).toBe("/files/video?v=3")
+    expect(has("[data-e2e=admin-blog-video-player-error]")).toBe(false)
   })
 
   it("a kind with no cut says how to send one, and offers neither approve nor withdraw", async () => {

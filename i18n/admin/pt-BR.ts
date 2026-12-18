@@ -1012,6 +1012,8 @@ export default {
   "AdminBlogVideo.short": "Short",
   "AdminBlogVideo.noVideo": "Este post ainda não tem vídeo",
   "AdminBlogVideo.noShort": "Este post ainda não tem Short",
+  "AdminBlogVideo.playerError":
+    "Não foi possível reproduzir o vídeo. O armazenamento de arquivos pode estar desligado ou o arquivo não existe.",
   "AdminBlogVideo.noCutHint": "Envie um corte com deno task video:send e aprove-o aqui.",
   "AdminBlogVideo.draft": "Rascunho",
   "AdminBlogVideo.approved": "Aprovado",
