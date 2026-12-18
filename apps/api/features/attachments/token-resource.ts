@@ -37,6 +37,7 @@ import {
   attachmentSignPayloadSchema,
   parseAttachmentRequest,
 } from "@domain/attachments"
+import { PlanError } from "@domain/billing"
 import type { ErrorReason } from "@domain/errors"
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { type MessageConstructor, TokenNeed } from "../../cqrs/token-scope.ts"
@@ -81,6 +82,8 @@ export const NOTE_ATTACHMENTS_TOKEN_RESOURCE: TokenApiResource = {
       reason: typed.reason as ErrorReason | undefined,
       fields: typed.fields,
       details: typed.details,
+      // A plan refusal is 402 on every token route, as a note's (`features/notes/errors.ts`).
+      status: error instanceof PlanError ? 402 : undefined,
     })
   },
   routes: ({ commandBus, queryBus }) =>

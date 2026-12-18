@@ -314,10 +314,10 @@ describe(`token API: a note's files' errors`, () => {
     })
   })
 
-  it(`answers a plan refusal with 403 forbidden and the limit it names`, async () => {
+  it(`answers a plan refusal with 402 forbidden and the limit it names, as a note's`, async () => {
     const error = new PlanError(`PLAN_LIMIT_REACHED`, `storageBytes`, 10, true, `Full`)
     expect(await answer(error)).toMatchObject({
-      status: 403,
+      status: 402,
       code: `forbidden`,
       reason: `PLAN_LIMIT_REACHED`,
       details: { entitlement: `storageBytes`, limit: 10 },
