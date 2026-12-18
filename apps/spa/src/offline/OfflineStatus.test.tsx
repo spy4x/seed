@@ -617,7 +617,7 @@ describe("OfflineStatus held notes", () => {
 
     await mountStrip(storage)
 
-    expect(root!.querySelector("[data-e2e=sync-waiting]")).toBeNull()
+    expect(root!.querySelector("[data-e2e=sync-waiting]") === null).toBe(true)
   })
 
   it("counts a note held in the group the person is viewing", async () => {
