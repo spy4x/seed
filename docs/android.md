@@ -162,10 +162,10 @@ intent filter's host change with the product (the table in
 
 ## Known gaps
 
-- **Google or GitHub on the profile does not work in the app.** The profile's "Link Google" or
-  "Link GitHub", and its "Continue with Google or GitHub" that confirms an email change or deleting
-  the account, open the provider in the phone's browser, which has no session of the app's. Sign-in
-  with either works; use the website for these.
+- **Google or GitHub on the profile does not work in the app.** Linking a provider, and every
+  profile step that asks a person without a password to "Sign in with Google again" (or GitHub)
+  first, open the provider in the phone's browser, which has no session of the app's. Sign-in with
+  either works; use the website for these.
 - **Offline is what the SPA's service worker already keeps.** The first start needs the network;
   after that the app opens what the hosted SPA cached ([Offline in the SPA](offline.md)).
 - **No push notifications.** The app shows the SPA's live updates while it is open.
