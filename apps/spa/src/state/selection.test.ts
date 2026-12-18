@@ -171,6 +171,53 @@ describe("selection store", () => {
     expect(cache.get(USER)).toBeNull()
   })
 
+  describe("an offline choice sent while the person picks another group", () => {
+    /** A store with a pending "team" choice whose sends answer only when told to. */
+    function flushing() {
+      const sends: PromiseWithResolvers<SelectedGroup>[] = []
+      const store = createSelectionStore({
+        fetch: () => Promise.resolve({ groupId: "team", version: 2 }),
+        send: () => {
+          const send = Promise.withResolvers<SelectedGroup>()
+          sends.push(send)
+          return send.promise
+        },
+        readCache: () => ({ groupId: "team", pending: true }),
+        writeCache: () => {},
+      })
+      store.start(USER)
+      return { store, sends }
+    }
+
+    it("keeps the newer pick when the server takes the offline choice late", async () => {
+      const { store, sends } = flushing()
+      const read = store.refresh()
+      const pick = store.select("other")
+
+      sends[0].resolve({ groupId: "team", version: 2 })
+      await read
+
+      expect(store.groupId.value).toBe("other")
+      expect(store.pending.value).toBe(true)
+      sends[1].resolve({ groupId: "other", version: 3 })
+      await pick
+    })
+
+    it("keeps the newer pick pending when the server refuses the offline choice late", async () => {
+      const { store, sends } = flushing()
+      const read = store.refresh()
+      const pick = store.select("other")
+
+      sends[0].reject(new RealtimeRequestError("not_found", "Group not found"))
+      await read
+
+      expect(store.groupId.value).toBe("other")
+      expect(store.pending.value).toBe(true)
+      sends[1].resolve({ groupId: "other", version: 3 })
+      await pick
+    })
+  })
+
   describe("a read in flight while the person picks a group", () => {
     /** A store whose fetch and send answer only when told to. */
     function slow() {

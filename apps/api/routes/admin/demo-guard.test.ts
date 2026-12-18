@@ -40,6 +40,8 @@ const REFUSED: readonly string[] = [
   `/catalog/items/${ID}/status`,
   `/catalog/items/${ID}/delete`,
   `/catalog/items/${ID}/links`,
+  // Writing a post spends the model's tokens, which a demo visitor must never do.
+  `/catalog/items/${ID}/posts`,
   `/catalog/items/${ID}/photos`,
   `/catalog/items/${ID}/photos/order`,
   `/catalog/items/${ID}/photos/${ID}`,
