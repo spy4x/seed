@@ -33,6 +33,7 @@ import type { Lockout } from "@spy4x/server/lockout"
 import { createPasswordCheckFailures } from "./password-locked.ts"
 import { scheduleStarterData } from "@server/jobs/starter-data.ts"
 import { enqueueApiTokenCreatedMail } from "@server/jobs/api-token-mail.ts"
+import { requestTrace } from "./request-trace.ts"
 import {
   scheduleSignInMethodMail,
   type SignInMethodChange,
@@ -336,7 +337,8 @@ export class AppDbBase extends DbServiceBase {
     const sql = this.sql
     return {
       /** Queues the worker job that mails the owner of token `tokenId`. */
-      queue: (tokenId: string): Promise<void> => enqueueApiTokenCreatedMail(sql, tokenId),
+      queue: (tokenId: string): Promise<void> =>
+        enqueueApiTokenCreatedMail(sql, tokenId, requestTrace()),
     }
   }
 

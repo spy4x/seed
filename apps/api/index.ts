@@ -4,6 +4,7 @@ import { config } from "@api/services/config.ts"
 import { log } from "@api/services/log.ts"
 import { parseAuth, signIn } from "@api/services/auth.ts"
 import { eventBus } from "@api/services/eventBus.ts"
+import { requestTrace } from "@api/services/request-trace.ts"
 import { getWebPush } from "@api/services/webPush.ts"
 import { ONE_HOUR_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { startIntervalRunner } from "@spy4x/platform/server/interval-runner"
@@ -245,7 +246,7 @@ app.route(
       passwordFingerprint: createPasswordFingerprint(sql),
     }),
     emailCodeFailures: createEmailCodeFailures({ sql }),
-    requestEmailCode: (userId, email) => enqueueEmailCodeMail(sql, userId, email),
+    requestEmailCode: (userId, email) => enqueueEmailCodeMail(sql, userId, email, requestTrace()),
     demo: config.demo ? { adminHost: config.adminDomain } : null,
     botCheck,
   }),
@@ -658,9 +659,23 @@ app.route(
     webAppUrl: config.webAppUrl,
     rateLimits: subscriberRateLimits,
     requestConfirmMail: (list, email, language) =>
-      enqueueSubscriberMail(sql, SUBSCRIBER_CONFIRM_MAIL_JOB, list, email, language),
+      enqueueSubscriberMail(
+        sql,
+        SUBSCRIBER_CONFIRM_MAIL_JOB,
+        list,
+        email,
+        language,
+        requestTrace(),
+      ),
     requestWelcomeMail: (list, email, language) =>
-      enqueueSubscriberMail(sql, SUBSCRIBER_WELCOME_MAIL_JOB, list, email, language),
+      enqueueSubscriberMail(
+        sql,
+        SUBSCRIBER_WELCOME_MAIL_JOB,
+        list,
+        email,
+        language,
+        requestTrace(),
+      ),
     rememberLanguage: (list, email, language) =>
       rememberSubscriberLanguage(sql, list, email, language),
     log: console,

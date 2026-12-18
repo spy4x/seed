@@ -521,7 +521,7 @@
     // environment, `runCommand` and file storage on Node and Bun, serving HTTP and WebSockets,
     // Redis and DNS on Node and Bun, a billing period per plan price, the locale an "Automatic"
     // region format means, a cap on work in flight per key and in total, Cloudflare Turnstile's
-    // server check, a Postgres store for the quota meter).
+    // server check, a Postgres store for the quota meter, the trace of each sent email).
     // hono, postgres and arktype below must stay on the exact versions these packages were
     // published with, or two copies load and their types stop matching.
     "@spy4x/validation": "jsr:@spy4x/validation@1.148.0",
