@@ -1,7 +1,7 @@
 import { createApiApp } from "./app.ts"
 import { db, listenSql, sql } from "@api/services/db.ts"
 import { config } from "@api/services/config.ts"
-import { log } from "@api/services/log.ts"
+import { consoleLog, log } from "@api/services/log.ts"
 import { parseAuth, signIn } from "@api/services/auth.ts"
 import { eventBus } from "@api/services/eventBus.ts"
 import { requestTrace } from "@api/services/request-trace.ts"
@@ -679,7 +679,7 @@ app.route(
       ),
     rememberLanguage: (list, email, language) =>
       rememberSubscriberLanguage(sql, list, email, language),
-    log: console,
+    log: consoleLog,
     botCheck,
   }),
 )
