@@ -64,8 +64,8 @@ export interface AdminApiTokensService {
   ): Promise<AdminApiTokensOutcome>
   /**
    * Revokes the token `tokenId` on behalf of `actor`, with its audit row on the owner naming the
-   * operator, in one statement. The owner's role and the operator's own are read under a lock, in the same
-   * transaction.
+   * operator, in one statement. The owner's role and the operator's own are read under a lock, in
+   * the same transaction.
    */
   revoke(c: Context, actor: AppAuthState, tokenId: string): Promise<AdminApiTokensOutcome>
   /**
