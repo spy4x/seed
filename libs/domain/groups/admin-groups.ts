@@ -74,6 +74,8 @@ export interface AdminGroupMember extends AdminGroupPerson {
   /** The person's role in the product, which decides whether an operator may act on them. */
   userRole: UserRole
   blocked: boolean
+  /** They asked to delete their account and wait out the delay. */
+  waiting: boolean
   joinedAt: string
 }
 

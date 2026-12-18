@@ -520,6 +520,7 @@ export default {
     "other": "Showing the first {shown} of {count} members.",
   },
   "GroupMembers.you": "you",
+  "GroupMembers.waitingForDeletion": "Waiting to be deleted",
   "GroupMembers.lastSeen": "Last seen <value>{when}</value>",
   "GroupMembers.saving": "Saving…",
   "GroupMembers.actions": "Actions for {name}",

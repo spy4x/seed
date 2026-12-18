@@ -641,6 +641,10 @@ Deno.test("deleting one's own account", async (t) => {
           endsAt: null,
         }],
       })
+
+      // The owner removes the waiting member, and their own deletion goes through.
+      expect(await app.db.group.removeMember(groupId, kim.id, jay.id)).toBe(true)
+      await requestDeletion(app, sql, jay)
     })
 
     await t.step("refuses while a group of theirs has a subscription not cancelled", async () => {

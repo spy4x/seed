@@ -12,6 +12,7 @@ import {
   UserRole,
 } from "@domain/identity"
 import { listAdminAudit } from "@server/auth/admin-audit.ts"
+import { recordAccountDeletion } from "@server/auth/account-deletion.ts"
 import { setUserPicture } from "@server/auth/profile-pictures.ts"
 import { writeAuditEvent } from "@server/groups/audit.ts"
 import { PostgresGroupActivityRepository } from "@server/groups/postgres-activity-repository.ts"
@@ -325,6 +326,18 @@ Deno.test(`a group's page carries counts, members, invitations and activity but 
     expect(moved?.details).toEqual({ count: 3 })
     expect(moved?.actor.userId).toBe(admin)
     expect(await adminGroupRows(sql).find(uuidV7(), GRACE_DAYS)).toBe(null)
+  })
+})
+
+Deno.test(`a group's page marks a member waiting for deletion, not one soft-deleted without a request`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId, admin, editor, viewer } = await team(sql)
+    await sql`UPDATE users SET deleted_at = now() WHERE id IN (${editor}, ${viewer})`
+    await recordAccountDeletion(sql, editor)
+
+    const members = (await adminGroupRows(sql).find(groupId, GRACE_DAYS))?.members ?? []
+    const waitingOf = (id: number) => members.find((member) => member.id === id)?.waiting
+    expect([admin, editor, viewer].map(waitingOf)).toEqual([false, true, false])
   })
 })
 

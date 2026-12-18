@@ -1298,6 +1298,7 @@ AdminGroup.usageBytesOf	3306728a94c7de23
 AdminGroup.usageFiles	2d5b873d7fcce078
 AdminGroup.usageFilesOf	0ff302794c9f104e
 AdminGroup.used	ae7d8dfac9ff5e0f
+AdminGroup.waitingForDeletion	385a8a4059d7ed20
 AdminGroup.you	08b041935798fbf6
 AdminGroupOverview.description	921aa6fc0c0cefc7
 AdminGroupOverview.gridLabel	7bdbf8de566e883d

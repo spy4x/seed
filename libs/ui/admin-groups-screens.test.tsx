@@ -447,6 +447,7 @@ const owner: AdminGroupMember = {
   role: GroupRole.OWNER,
   userRole: UserRole.VIEWER,
   blocked: false,
+  waiting: false,
   joinedAt: `2026-10-01T10:00:00.000Z`,
 }
 const editor: AdminGroupMember = {
@@ -1079,10 +1080,24 @@ describe(`one group in the admin app`, () => {
     expect(calls).toEqual([[`open`, { kind: `transfer` }]])
   })
 
+  it(`marks a member waiting to be deleted in the members tab`, async () => {
+    const members = [owner, { ...editor, waiting: true }]
+    await mount(<AdminGroupScreen {...groupProps([], { detail: { ...detail, members } })} />)
+    expect(find(`[data-e2e=admin-group-member-43]`).textContent).toContain(`Waiting to be deleted`)
+    expect(find(`[data-e2e=admin-group-member-42]`).textContent).not.toContain(
+      `Waiting to be deleted`,
+    )
+  })
+
   it(`hands the group only to a member the operator outranks, never to the owner or to themselves`, () => {
     const self = { ...editor, id: 7, userRole: UserRole.SUPERVISOR }
     expect(transferCandidates(supervisor, [owner, colleague, editor, self]).map((m) => m.id))
       .toEqual([44, 43])
+    expect(
+      transferCandidates(supervisor, [owner, { ...editor, waiting: true }, colleague]).map((
+        m,
+      ) => m.id),
+    ).toEqual([44])
     expect(transferCandidates(operator, [owner, colleague, editor]).map((m) => m.id))
       .toEqual([43])
   })

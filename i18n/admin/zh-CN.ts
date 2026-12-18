@@ -1458,6 +1458,7 @@ export default {
   "AdminGroup.about": "群组信息",
   "AdminGroup.noMembers": "没有成员。",
   "AdminGroup.blocked": "已封禁",
+  "AdminGroup.waitingForDeletion": "等待删除",
   "AdminGroup.you": "你",
   "AdminGroup.joined": "加入于<when></when>",
   "AdminGroup.memberActions": "{name}的操作",

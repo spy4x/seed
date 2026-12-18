@@ -1681,6 +1681,7 @@ export default {
   "AdminGroup.about": "Sobre este grupo",
   "AdminGroup.noMembers": "No hay miembros.",
   "AdminGroup.blocked": "Bloqueado",
+  "AdminGroup.waitingForDeletion": "Pendiente de eliminación",
   "AdminGroup.you": "Tú",
   "AdminGroup.joined": "Se unió <when></when>",
   "AdminGroup.memberActions": "Acciones de {name}",

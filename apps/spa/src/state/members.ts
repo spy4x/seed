@@ -24,6 +24,8 @@ export interface MemberItem {
   email?: string | null
   /** Sent only to the owner and admins. */
   lastSeenAt?: string | null
+  /** Waiting to be deleted: not in `memberCount`, which counts live members. */
+  waitingForDeletion?: boolean
   role: GroupRole
   joinedAt: string
   isYou: boolean
@@ -171,8 +173,9 @@ export function createMembersStore(
   function remove(userId: number): Promise<boolean> {
     return change(userId, async (id) => {
       await dependencies.removeMember({ groupId: id, userId })
+      const waiting = members.value?.find((m) => m.userId === userId)?.waitingForDeletion
       members.value = members.value?.filter((m) => m.userId !== userId) ?? null
-      if (memberCount.value !== null) memberCount.value--
+      if (memberCount.value !== null && !waiting) memberCount.value--
     }, { key: `GroupMembers.removeFailed` })
   }
 
