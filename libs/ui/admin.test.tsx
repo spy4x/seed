@@ -1139,6 +1139,8 @@ describe("the admin dashboard with the notes switched", () => {
   })
 })
 
+const DEMO = { email: "demo-admin@example.com", password: "try-the-admin-panel" }
+
 describe("the admin sign-in", () => {
   it("sends the login and password, with no sign-up and no provider", async () => {
     const calls: unknown[][] = []
@@ -1198,7 +1200,7 @@ describe("the admin sign-in", () => {
     expect(calls).toEqual([["sign-in", { login: demoAdmin.email, password: demoAdmin.password }]])
   })
 
-  it("shows no demo account outside the demo, on the code step, or a second press while busy", async () => {
+  it("shows no demo account outside the demo or on the code step", async () => {
     const demoAdmin = { email: "demo-admin@example.com", password: "try-the-admin-panel" }
     const screen = (props: { step: "credentials" | "one-time-code"; busy: boolean }) => (
       <AdminSignInScreen
@@ -1221,8 +1223,141 @@ describe("the admin sign-in", () => {
     expect(has("[data-e2e=admin-demo-notice]")).toBe(false)
     await mount(screen({ step: "one-time-code", busy: false }))
     expect(has("[data-e2e=admin-demo-notice]")).toBe(false)
-    await mount(screen({ step: "credentials", busy: true }))
-    expect(find<HTMLButtonElement>("[data-e2e=admin-demo-sign-in]").disabled).toBe(true)
+  })
+
+  it("keeps focus on the demo button while it waits and ignores a second press", async () => {
+    const calls: unknown[][] = []
+    const screen = (busy: boolean) => (
+      <AdminSignInScreen
+        step="credentials"
+        busy={busy}
+        error={null}
+        onSignIn={(credentials) => void calls.push([credentials])}
+        onOneTimeCode={() => {}}
+        demoAdmin={DEMO}
+      />
+    )
+    await mount(screen(false))
+    const button = find<HTMLButtonElement>("[data-e2e=admin-demo-sign-in]")
+    button.focus()
+    await click("[data-e2e=admin-demo-sign-in]")
+    await mount(screen(true))
+
+    expect(button.disabled).toBe(false)
+    expect(button.getAttribute("aria-busy")).toBe("true")
+    expect(button.getAttribute("aria-disabled")).toBe("true")
+    expect(document.activeElement).toBe(button)
+    await click("[data-e2e=admin-demo-sign-in]")
+    expect(calls.length).toBe(1)
+  })
+
+  it("names both copy buttons and copies the value each one sits beside", async () => {
+    const copied: string[] = []
+    const clipboard = { writeText: (text: string) => (copied.push(text), Promise.resolve()) }
+    Object.defineProperty(window.navigator, "clipboard", { value: clipboard, configurable: true })
+    const original = Object.getOwnPropertyDescriptor(globalThis, "navigator")
+    Object.defineProperty(globalThis, "navigator", { value: window.navigator, configurable: true })
+    try {
+      await mount(
+        <AdminSignInScreen
+          step="credentials"
+          busy={false}
+          error={null}
+          onSignIn={() => {}}
+          onOneTimeCode={() => {}}
+          demoAdmin={DEMO}
+        />,
+      )
+      expect(find("[data-e2e=admin-demo-copy-email]").getAttribute("aria-label")).toBe("Copy email")
+      expect(find("[data-e2e=admin-demo-copy-password]").getAttribute("aria-label")).toBe(
+        "Copy password",
+      )
+      await click("[data-e2e=admin-demo-copy-email]")
+      await click("[data-e2e=admin-demo-copy-password]")
+      expect(copied).toEqual([DEMO.email, DEMO.password])
+    } finally {
+      if (original) Object.defineProperty(globalThis, "navigator", original)
+    }
+  })
+
+  describe("where a failed sign-in shows its error", () => {
+    const NOTICE_ERROR = "[data-e2e=admin-demo-error]"
+    const CARD = "[data-e2e=admin-sign-in]"
+    const screen = (error: string | null, demoAdmin: typeof DEMO | null = DEMO) => (
+      <AdminSignInScreen
+        step="credentials"
+        busy={false}
+        error={error}
+        onSignIn={() => {}}
+        onOneTimeCode={() => {}}
+        demoAdmin={demoAdmin}
+      />
+    )
+    const inCard = (text: string) => find(CARD).textContent!.includes(text)
+    const fillAndSubmit = async () => {
+      await type("input[name=login]", "someone")
+      await type("input[name=password]", "secret-password")
+      await submit("input[name=login]")
+    }
+
+    it("shows nothing after a demo press with no error", async () => {
+      await mount(screen(null))
+      await click("[data-e2e=admin-demo-sign-in]")
+      expect(has(NOTICE_ERROR)).toBe(false)
+      const alerts = [...document.querySelectorAll("[role=alert]")].map((e) => e.textContent)
+      expect(alerts.join("")).toBe("")
+    })
+
+    it("shows the error in the demo notice, announced, after a demo press", async () => {
+      await mount(screen(null))
+      await click("[data-e2e=admin-demo-sign-in]")
+      await mount(screen("Wrong password"))
+      expect(find("[data-e2e=admin-demo-notice]").textContent).toContain("Wrong password")
+      expect(find(NOTICE_ERROR).getAttribute("role")).toBe("alert")
+      expect(inCard("Wrong password")).toBe(false)
+    })
+
+    it("shows the error in the card after the form's own submit", async () => {
+      await mount(screen(null))
+      await fillAndSubmit()
+      await mount(screen("Wrong password"))
+      expect(inCard("Wrong password")).toBe(true)
+      expect(has(NOTICE_ERROR)).toBe(false)
+    })
+
+    it("moves the error to the card when the form is submitted after a demo failure", async () => {
+      await mount(screen(null))
+      await click("[data-e2e=admin-demo-sign-in]")
+      await mount(screen("Demo failed"))
+      await fillAndSubmit()
+      await mount(screen("Form failed"))
+      expect(inCard("Form failed")).toBe(true)
+      expect(has(NOTICE_ERROR)).toBe(false)
+      expect(document.body.textContent).not.toContain("Demo failed")
+    })
+
+    it("shows the error in the card when there is no demo account", async () => {
+      await mount(screen("Wrong password", null))
+      expect(inCard("Wrong password")).toBe(true)
+      expect(has("[data-e2e=admin-demo-notice]")).toBe(false)
+    })
+
+    it("shows the error in the card on the code step even after a demo press", async () => {
+      await mount(screen(null))
+      await click("[data-e2e=admin-demo-sign-in]")
+      await mount(
+        <AdminSignInScreen
+          step="one-time-code"
+          busy={false}
+          error="Wrong code"
+          onSignIn={() => {}}
+          onOneTimeCode={() => {}}
+          demoAdmin={DEMO}
+        />,
+      )
+      expect(inCard("Wrong code")).toBe(true)
+      expect(has("[data-e2e=admin-demo-notice]")).toBe(false)
+    })
   })
 })
 

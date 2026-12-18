@@ -1674,6 +1674,10 @@ export default {
   "AdminFrame.demoEmail": "Adresse e-mail",
   "AdminFrame.demoPassword": "Mot de passe",
   "AdminFrame.demoSignIn": "Se connecter comme administrateur de la démo",
+  "AdminFrame.demoCopyEmail": "Copier l’adresse e-mail",
+  "AdminFrame.demoCopyPassword": "Copier le mot de passe",
+  "AdminFrame.demoCopied": "Copié",
+  "AdminFrame.demoCopyFailed": "Copie impossible",
   "AdminFrame.codeTitle": "Saisissez votre code",
   "AdminFrame.codeText":
     "Ouvrez votre application d’authentification et saisissez les six chiffres affichés.",
