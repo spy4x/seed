@@ -310,32 +310,34 @@ export function AdminSignInScreen(
       <Notice live={false} data-e2e="admin-demo-notice">
         <Stack gap="sm">
           <p>{t.t("AdminFrame.demoNote")}</p>
-          <dl class="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-            <dt class="text-muted">{t.t("AdminFrame.demoEmail")}</dt>
+          <dl class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 sm:grid-cols-[auto_minmax(0,1fr)_auto]">
+            <dt class="col-span-2 text-muted sm:col-span-1">{t.t("AdminFrame.demoEmail")}</dt>
             <dd>
-              <span class="flex items-center gap-2">
-                <code dir="ltr" data-e2e="admin-demo-email">{demoAdmin.email}</code>
-                <CopyButton
-                  textToCopy={demoAdmin.email}
-                  copyLabel={t.t("AdminFrame.demoCopyEmail")}
-                  copiedLabel={t.t("AdminFrame.demoCopied")}
-                  failedLabel={t.t("AdminFrame.demoCopyFailed")}
-                  data-e2e="admin-demo-copy-email"
-                />
-              </span>
+              <code dir="ltr" data-e2e="admin-demo-email">{demoAdmin.email}</code>
             </dd>
-            <dt class="text-muted">{t.t("AdminFrame.demoPassword")}</dt>
             <dd>
-              <span class="flex items-center gap-2">
-                <code dir="ltr" data-e2e="admin-demo-password">{demoAdmin.password}</code>
-                <CopyButton
-                  textToCopy={demoAdmin.password}
-                  copyLabel={t.t("AdminFrame.demoCopyPassword")}
-                  copiedLabel={t.t("AdminFrame.demoCopied")}
-                  failedLabel={t.t("AdminFrame.demoCopyFailed")}
-                  data-e2e="admin-demo-copy-password"
-                />
-              </span>
+              <CopyButton
+                class="shrink-0"
+                textToCopy={demoAdmin.email}
+                copyLabel={t.t("AdminFrame.demoCopyEmail")}
+                copiedLabel={t.t("AdminFrame.demoCopied")}
+                failedLabel={t.t("AdminFrame.demoCopyFailed")}
+                data-e2e="admin-demo-copy-email"
+              />
+            </dd>
+            <dt class="col-span-2 text-muted sm:col-span-1">{t.t("AdminFrame.demoPassword")}</dt>
+            <dd>
+              <code dir="ltr" data-e2e="admin-demo-password">{demoAdmin.password}</code>
+            </dd>
+            <dd>
+              <CopyButton
+                class="shrink-0"
+                textToCopy={demoAdmin.password}
+                copyLabel={t.t("AdminFrame.demoCopyPassword")}
+                copiedLabel={t.t("AdminFrame.demoCopied")}
+                failedLabel={t.t("AdminFrame.demoCopyFailed")}
+                data-e2e="admin-demo-copy-password"
+              />
             </dd>
           </dl>
           <div>
