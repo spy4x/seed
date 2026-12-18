@@ -1514,6 +1514,18 @@ export default {
   "AdminDashboard.noneStarted": "Пока ни одного",
   "AdminDashboard.cleanedUp": "Удалены автоматически",
   "AdminDashboard.cleanedUpHint": "Пустые — через 7 дней, заброшенные — через год",
+  "AdminDashboard.retentionTitle": "Удержание",
+  "AdminDashboard.retentionActive": "Активные группы",
+  "AdminDashboard.retentionTogether": "Используют вместе",
+  "AdminDashboard.retentionCohorts": "Группы по неделе регистрации",
+  "AdminDashboard.retentionNote":
+    "Доля групп каждой недели, которые были активны в следующие недели после регистрации. Главная — неделя {week}.",
+  "AdminDashboard.retentionCaption":
+    "Доля групп, которые остаются активными, по неделе регистрации",
+  "AdminDashboard.retentionSignUpWeek": "Неделя регистрации",
+  "AdminDashboard.retentionWeek": "Неделя {week}",
+  "AdminDashboard.retentionNotYet": "Пока нет",
+  "AdminDashboard.retentionNoGroups": "Нет групп",
   "AdminStats.title": "Статистика",
   "AdminStats.subtitle": {
     "one": "Последний {count} день",
