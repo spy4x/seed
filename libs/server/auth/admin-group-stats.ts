@@ -1,12 +1,13 @@
 /**
- * The dashboard's group numbers: active groups, groups active together, and weekly sign-up
- * cohorts (`AdminGroupStats`). Counts only: no group name, id, member or content leaves here.
+ * The dashboard's group numbers: active groups, groups active together, paying groups, and weekly
+ * sign-up cohorts (`AdminGroupStats`). Counts only: no group name, id, member or content leaves here.
  *
  * @module
  */
 
 import type postgres from "postgres"
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
+import { BillingStatus } from "@domain/billing"
 import { OPERATOR_DETAIL } from "@domain/groups"
 import {
   ADMIN_COHORT_COUNT,
@@ -81,6 +82,35 @@ export async function groupStats(sql: postgres.Sql, now: Date): Promise<AdminGro
     FROM per_group
   `
 
+  // Paying is a subscription that has paid and still bills; a gift lives in `billing_gifts` and is
+  // never read here. A cancelled trial never paid, so it is no cancelled paying group.
+  const [paid] = await sql<
+    {
+      paying: number
+      newPaying: number
+      newPayingBefore: number
+      cancelled: number
+      cancelledBefore: number
+    }[]
+  >`
+    SELECT
+      COUNT(*) FILTER (
+        WHERE s.ever_active AND s.status IN (${BillingStatus.Active}, ${BillingStatus.PastDue})
+      )::int AS paying,
+      COUNT(*) FILTER (WHERE s.active_since >= ${weekAgo})::int AS new_paying,
+      COUNT(*) FILTER (
+        WHERE s.active_since >= ${twoWeeksAgo} AND s.active_since < ${weekAgo}
+      )::int AS new_paying_before,
+      COUNT(*) FILTER (WHERE s.ever_active AND s.canceled_at >= ${weekAgo})::int AS cancelled,
+      COUNT(*) FILTER (
+        WHERE s.ever_active AND s.canceled_at >= ${twoWeeksAgo} AND s.canceled_at < ${weekAgo}
+      )::int AS cancelled_before
+    FROM subscriptions s
+    JOIN groups g ON g.id = s.group_id
+    JOIN users o ON o.id = g.owner_user_id
+    WHERE o.guest_since IS NULL
+  `
+
   const cohortRows = await sql<{ weekOf: string; groups: number }[]>`
     SELECT to_char(date_trunc('week', g.created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD') AS week_of,
       COUNT(*)::int AS groups
@@ -110,6 +140,9 @@ export async function groupStats(sql: postgres.Sql, now: Date): Promise<AdminGro
   return {
     active: { current: windows.active, previous: windows.activeBefore },
     activeTogether: { current: windows.together, previous: windows.togetherBefore },
+    paying: paid.paying,
+    newPaying: { current: paid.newPaying, previous: paid.newPayingBefore },
+    cancelled: { current: paid.cancelled, previous: paid.cancelledBefore },
     cohorts: mondays.map((monday) => {
       const weekOf = monday.toISOString().slice(0, 10)
       return {
