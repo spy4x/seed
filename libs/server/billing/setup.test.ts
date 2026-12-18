@@ -493,5 +493,17 @@ describe("billing configuration", () => {
       expect(read).toContain("STRIPE_SECRET_KEY")
       expect(read).not.toContain("STRIPE_WEBHOOK_SECRET")
     })
+
+    it("holds no webhook secret, so its provider refuses every delivery", async () => {
+      const env = createEnvReader({ BILLING_PROVIDER: "stripe", ...STRIPE_KEYS })
+      const body = subscriptionEvent({ reference: null })
+
+      const parsed = await readBillingSetup(env, "prod", WORKER).provider!.parseEvent(
+        new TextEncoder().encode(body),
+        { "stripe-signature": await stripeSignature(body, STRIPE_KEYS.STRIPE_WEBHOOK_SECRET) },
+      )
+
+      expect(parsed).toMatchObject({ ok: false, reason: "invalid_secret" })
+    })
   })
 })
