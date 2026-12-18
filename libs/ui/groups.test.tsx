@@ -1814,6 +1814,40 @@ describe("GroupTransferForm", () => {
     expect(drafts.calls).toEqual([[{ userId: 2, name: "Team", password: "" }]])
   })
 
+  // https://github.com/spy4x/seed/issues/1723
+  it("asks an owner with no password for no password after a sign-in a moment ago", async () => {
+    const transfer = spy<[]>()
+    const draft = { ...EMPTY_TRANSFER_DRAFT, userId: 2, name: "Team" }
+    await mount(
+      <GroupTransferForm
+        {...defaults}
+        draft={draft}
+        providerProof={{ providers: ["google"], fresh: true }}
+        proofNext="/groups/g-1"
+        onTransfer={transfer.fn}
+      />,
+    )
+    expect(root!.querySelector("[data-e2e=group-transfer-password]")).toBeNull()
+    expect(root!.querySelector("[data-e2e=provider-proof-fresh]")).not.toBeNull()
+    expect(await submit("[data-e2e=group-transfer]")).toBe(true)
+    expect(transfer.calls).toHaveLength(1)
+  })
+
+  it("sends an owner with no password to sign in again, with no Transfer button, when the sign-in is old", async () => {
+    await mount(
+      <GroupTransferForm
+        {...defaults}
+        providerProof={{ providers: ["google"], fresh: false }}
+        proofNext="/groups/g-1"
+      />,
+    )
+    expect(root!.querySelector("[data-e2e=group-transfer-password]")).toBeNull()
+    expect(root!.querySelector("[data-e2e=group-transfer]")).toBeNull()
+    expect(root!.querySelector("[data-e2e=provider-proof-google]")?.getAttribute("href"))
+      .toBe("/api/auth/google/start?next=%2Fgroups%2Fg-1")
+    expect(texts("[data-e2e=group-section-transfer] button")).toEqual(["Cancel"])
+  })
+
   it("draws nothing while nobody else is in the group", async () => {
     await mount(<GroupTransferForm {...defaults} members={[owner]} />)
     expect(root!.innerHTML).toBe("")
