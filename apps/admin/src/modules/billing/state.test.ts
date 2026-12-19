@@ -24,6 +24,7 @@ function detail(updatedAt: string, overrides: Partial<AdminBillingDetail[`custom
       pastDueSince: null,
       everActive: true,
       handedOver: false,
+      previousOwner: null,
       period: BillingPeriod.Monthly,
       updatedAt,
       ...overrides,

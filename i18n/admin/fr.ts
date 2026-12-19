@@ -368,7 +368,13 @@ export default {
   "AdminBillingCustomer.deleted":
     "Ce groupe est dans la corbeille, mais son abonnement est toujours prélevé. Résiliez l’abonnement.",
   "AdminBillingCustomer.handedOver":
-    "C’est l’ancien propriétaire du groupe qui paie cet abonnement, pas celui indiqué ci-dessus. Il ne peut pas être renouvelé. Le nouveau propriétaire souscrit son propre abonnement.",
+    "C’est {owner}, l’ancien propriétaire du groupe, qui paie cet abonnement, pas celui indiqué ci-dessus. Son annulation ne peut pas être défaite. Le nouveau propriétaire souscrit son propre abonnement.",
+  "AdminBillingCustomer.handedOverDeleted":
+    "C’est l’ancien propriétaire du groupe, dont le compte est désormais supprimé, qui paie cet abonnement, pas celui indiqué ci-dessus. Son annulation ne peut pas être défaite. Le nouveau propriétaire souscrit son propre abonnement.",
+  "AdminBillingCustomer.handedOverCancelled":
+    "Cet abonnement appartenait à {owner}, l’ancien propriétaire du groupe, qui le payait. Le nouveau propriétaire souscrit son propre abonnement.",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "Cet abonnement appartenait à l’ancien propriétaire du groupe, dont le compte est désormais supprimé. Le nouveau propriétaire souscrit son propre abonnement.",
   "AdminBillingCustomer.status": "Statut",
   "AdminBillingCustomer.plan": "Forfait",
   "AdminBillingCustomer.perMonth": "Par mois",

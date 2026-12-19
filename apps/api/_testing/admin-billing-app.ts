@@ -54,6 +54,7 @@ export const customer: AdminBillingCustomer = {
   pastDueSince: null,
   everActive: true,
   handedOver: false,
+  previousOwner: null,
   period: BillingPeriod.Monthly,
   updatedAt: `2026-10-12T00:00:00.000Z`,
 }
