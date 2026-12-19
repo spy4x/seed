@@ -61,6 +61,7 @@ type PathCondition = string | string[] | {
 /** One condition of a Woodpecker `when`. */
 interface Condition {
   event?: string | string[]
+  cron?: string
   branch?: string | string[]
   path?: PathCondition
   evaluate?: string
@@ -568,8 +569,14 @@ Deno.test("ci-browser runs on a pull request, its title edit, a tag and the nigh
 })
 
 Deno.test("the nightly run on main runs every check and test step but no image and no smoke set", async () => {
-  expect(runsFor(await workflow(), `cron`, `main`)).toBe(true)
-  expect(runsFor(await browserWorkflow(), `cron`, `main`)).toBe(true)
+  for (const path of [CI, BROWSER]) {
+    const ci = await workflow(path)
+    expect(runsFor(ci, `cron`, `main`)).toBe(true)
+    const schedules = list(ci.when).filter(({ event }) => !event || list(event).includes(`cron`))
+    if (schedules.length !== 1 || schedules[0].cron !== `nightly`) {
+      throw new Error(`In ${path}, set cron: nightly under event: cron to skip nightly-deploy.`)
+    }
+  }
   expect((await ranInCi(`cron`)).sort()).toEqual([
     `alert-rules`,
     `audit`,
