@@ -527,14 +527,14 @@ describe("one person in the admin app", () => {
     expect(terms).toEqual([`Created`, `Last seen`, `Sessions`, `Groups`])
   })
 
-  it("says on the Overview whether the person has used their billing trial", async () => {
+  it("says on the Overview whether the person has used their billing trial, and on which day", async () => {
     await mount(<AdminUserScreen {...userProps([])} />)
     expect(find("[role=tabpanel]").textContent).toContain("Billing trialNot used")
 
     const trialUsedAt = "2026-10-12T10:00:00.000Z"
     await mount(<AdminUserScreen {...userProps([], { detail: { ...detail, trialUsedAt } })} />)
     const panel = find("[role=tabpanel]")
-    expect(panel.textContent).toContain("Billing trialUsed ")
+    expect(panel.textContent).toContain("Billing trialUsed on Oct 12, 2026")
     expect(panel.querySelector(`time[datetime="${trialUsedAt}"]`)).not.toBeNull()
   })
 

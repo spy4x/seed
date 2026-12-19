@@ -2341,7 +2341,7 @@ export default {
   "AdminUser.telegramLinked": "Verknüpft <when></when>",
   "AdminUser.notLinked": "Nicht verknüpft",
   "AdminUser.trial": "Testphase",
-  "AdminUser.trialUsed": "Genutzt <when></when>",
+  "AdminUser.trialUsed": "Genutzt am <when></when>",
   "AdminUser.trialNotUsed": "Nicht genutzt",
   "AdminUser.noMethods": "Keine Möglichkeit zur Anmeldung.",
   "AdminUser.lastUsed": "Zuletzt genutzt <when></when>",

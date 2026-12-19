@@ -90,7 +90,7 @@ describe("billing configuration", () => {
           membersOf: () => Promise.resolve(1),
           handedOver: () => Promise.resolve(false),
           claimTrial: () => Promise.resolve(true),
-          trialGroupOf: () => Promise.resolve(null),
+          trialOf: () => Promise.resolve(null),
         },
         groups: { roleOf: () => Promise.resolve(GroupRole.OWNER) },
         provider: configured.provider,

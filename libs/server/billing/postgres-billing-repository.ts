@@ -178,23 +178,43 @@ export class PostgresBillingRepository implements BillingRepository {
    * One conditional `UPDATE`: Postgres locks the person's row, so a second checkout of another
    * group that runs at the same time re-reads it after the first commits and finds the trial gone.
    * The time is kept from the first claim.
+   *
+   * A repeat claim holds only while the trial's group is the one made before the first claim: a
+   * group purged and made again with its old id (the client picks a new group's id) is newer than
+   * the claim and gets no second trial. Both times are compared in milliseconds, rounded as
+   * `groups.created_at` is stored, so a group made in the claim's millisecond still counts.
    */
   async claimTrial(userId: number, groupId: string): Promise<boolean> {
     const rows = await this.sql`
       UPDATE users SET
         trial_group_id = ${groupId},
         trial_used_at = COALESCE(trial_used_at, now())
-      WHERE id = ${userId} AND (trial_group_id IS NULL OR trial_group_id = ${groupId})
+      WHERE id = ${userId} AND (
+        trial_group_id IS NULL OR (
+          trial_group_id = ${groupId} AND EXISTS (
+            SELECT 1 FROM groups
+            WHERE groups.id = ${groupId}
+              AND groups.created_at <= users.trial_used_at::TIMESTAMPTZ(3)
+          )
+        )
+      )
       RETURNING id
     `
     return rows.length > 0
   }
 
-  async trialGroupOf(userId: number): Promise<string | null> {
-    const [row] = await this.sql<{ trialGroupId: string | null }[]>`
-      SELECT trial_group_id FROM users WHERE id = ${userId}
+  /** The trial's group counts only when made before the claim, as {@link claimTrial} decides. */
+  async trialOf(
+    userId: number,
+  ): Promise<{ groupId: string | null; groupName: string | null } | null> {
+    const [row] = await this.sql<{ groupId: string | null; groupName: string | null }[]>`
+      SELECT groups.id AS group_id, groups.name AS group_name
+      FROM users
+      LEFT JOIN groups ON groups.id = users.trial_group_id
+        AND groups.created_at <= users.trial_used_at::TIMESTAMPTZ(3)
+      WHERE users.id = ${userId} AND users.trial_group_id IS NOT NULL
     `
-    return row?.trialGroupId ?? null
+    return row ? { groupId: row.groupId, groupName: row.groupName } : null
   }
 
   async giftOf(groupId: string): Promise<StoredGift | null> {

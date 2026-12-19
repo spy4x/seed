@@ -789,6 +789,8 @@ export default {
   },
   "GroupBillingPanel.upgrade": "Перейти на {plan}",
   "GroupBillingPanel.trialUsed": "Вы уже использовали пробный период в другой группе.",
+  "GroupBillingPanel.trialUsedOn":
+    "Вы уже использовали пробный период в группе «<name>{name}</name>».",
   "GroupBillingPanel.finePrint":
     "Оплата ежемесячно за каждого участника. Отменить можно в любой момент — {plan} останется до конца оплаченного периода.",
   "GroupBillingPanel.trialEnds": {

@@ -413,7 +413,14 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
       <>
         {trialUsed && (
           <span class="block" data-e2e="billing-trial-used">
-            {t.t(`GroupBillingPanel.trialUsed`)}
+            {trial?.groupName
+              ? (
+                <Rich
+                  parts={t.parts(`GroupBillingPanel.trialUsedOn`, { name: trial.groupName })}
+                  tags={{ name: (text) => <bdi translate={false}>{text}</bdi> }}
+                />
+              )
+              : t.t(`GroupBillingPanel.trialUsed`)}
           </span>
         )}
         {t.t(
