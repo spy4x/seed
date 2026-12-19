@@ -1085,6 +1085,8 @@ export default {
     "Eine kurze E-Mail, wenn ein neuer Beitrag erscheint oder etwas Neues fertig ist. Einmal per E-Mail bestätigen, mit einem Klick abbestellen.",
   "Blog.readNext": "Weiterlesen",
   "Blog.morePosts": "Weitere Beiträge",
+  "Blog.comments": "Kommentare",
+  "Blog.commentByNobody": "Ein Leser",
   "Blog.breadcrumb": "Brotkrümelnavigation",
   "PostFigure.noScript":
     "Gezeigt mit den Zahlen des Beitrags. Schalte JavaScript ein, um deine eigenen auszuprobieren.",

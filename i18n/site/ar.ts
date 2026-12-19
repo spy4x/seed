@@ -1048,6 +1048,8 @@ export default {
     "رسالة بريد إلكتروني قصيرة حين يُنشر مقال جديد أو يُطلق شيء جديد. تؤكد اشتراكك مرة واحدة عبر البريد الإلكتروني، وتلغيه بنقرة واحدة.",
   "Blog.readNext": "اقرأ أيضًا",
   "Blog.morePosts": "مقالات أخرى",
+  "Blog.comments": "التعليقات",
+  "Blog.commentByNobody": "قارئ",
   "Blog.breadcrumb": "مسار التنقل",
   "PostFigure.noScript": "معروض بأرقام المقال. فعّل JavaScript لتجرّب أرقامك.",
   "PostFigure.rssLink": "جرّبه على الموقع: {link}",

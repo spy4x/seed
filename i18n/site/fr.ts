@@ -1112,6 +1112,8 @@ export default {
     "Un e-mail court quand un nouvel article sort ou qu’une nouveauté est livrée. Une confirmation par e-mail, un désabonnement en un clic.",
   "Blog.readNext": "À lire ensuite",
   "Blog.morePosts": "Plus d’articles",
+  "Blog.comments": "Commentaires",
+  "Blog.commentByNobody": "Un lecteur",
   "Blog.breadcrumb": "Fil d’Ariane",
   "PostFigure.noScript":
     "Affiché avec les chiffres de l’article. Activez JavaScript pour essayer les vôtres.",
