@@ -21,6 +21,8 @@ import { emailStore } from "../state/email.ts"
 import { signOut } from "../state/auth.ts"
 import { groupsStore } from "../state/groups.ts"
 import { importsStore } from "../state/imports.ts"
+import { leaveGuard } from "../state/leave.ts"
+import { guardNavigate } from "@platform/leave.ts"
 import { notesStore } from "../state/notes.ts"
 import { notificationsStore } from "../state/notifications.ts"
 import { createNoteSearch } from "../state/search.ts"
@@ -270,7 +272,7 @@ export function AppShell(
   const shortcutsOpen = useSignal(false)
   const activityGroupId = current && canViewActivity(current.role) ? current.id : null
   const rows = spaShortcutRows({
-    navigate,
+    navigate: guardNavigate(leaveGuard, navigate),
     openShortcuts: () => shortcutsOpen.value = true,
     openNewNote: newNoteStore.show,
     activityGroupId,
@@ -279,14 +281,17 @@ export function AppShell(
     notes,
   })
   useShortcuts(rows, singleKeys.on.value)
-  const switchGroup = (groupId: string) => {
-    void selectionStore.select(groupId)
-    // An open note belongs to the group just left.
-    if (location.startsWith(`${NOTE_PATHS.list}/`)) navigate(NOTE_PATHS.list)
-  }
+  // Asks before `select`, which empties the note editor's draft.
+  const switchGroup = (groupId: string) =>
+    leaveGuard.navigate(() => {
+      void selectionStore.select(groupId)
+      // An open note belongs to the group just left.
+      if (location.startsWith(`${NOTE_PATHS.list}/`)) navigate(NOTE_PATHS.list)
+    })
   const open = (choice: SearchChoice) =>
     runChoice(choice, {
       navigate,
+      leave: leaveGuard.navigate,
       currentGroupId: selectionStore.groupId.value,
       selectGroup: (groupId) => selectionStore.select(groupId),
       switchGroup,
