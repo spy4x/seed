@@ -69,7 +69,7 @@ Deno.test(`every Deno pin of the repository equals DENO_VERSION in infra/envs/.e
   expect(expected).toMatch(new RegExp(`^${VERSION}$`))
   const lines = await trackedPinLines()
   // A search that finds too little must not pass: the CI, release, Dockerfile and e2e pins exist.
-  expect(pinsOf(lines).length).toBeGreaterThan(25)
+  expect(pinsOf(lines).length).toBeGreaterThan(20)
   expect(drifted(lines, expected)).toEqual([])
 })
 

@@ -8,6 +8,7 @@ import { purgeDeadInvitations } from "../groups/purge-dead-invitations.ts"
 import { purgeDeletedNotes } from "../notes/purge-deleted-notes.ts"
 import { purgeDeletedGroups } from "../groups/purge-deleted-groups.ts"
 import { purgeNotifications } from "../notifications/purge-notifications.ts"
+import { purgeSearchCounts } from "../search-insights/search-counts.ts"
 import { purgeOldAuditEvents } from "../groups/purge-audit-events.ts"
 import { purgeChangeTombstones } from "../groups/group-changes.ts"
 import { purgeExpiredApiTokens } from "../api-tokens/purge-expired-api-tokens.ts"
@@ -130,6 +131,10 @@ export function cleanupSteps(
     ["purge old notifications", async () => {
       const inbox = await purgeNotifications(sql)
       if (inbox > 0) console.log(`Removed ${inbox} notification(s) past their retention`)
+    }],
+    ["purge old search counts", async () => {
+      const searches = await purgeSearchCounts(sql)
+      if (searches > 0) console.log(`Removed ${searches} search count row(s) past their retention`)
     }],
     ["delete accounts whose wait is over", async () => {
       const accounts = await hardDeleteDueAccounts(sql, log)

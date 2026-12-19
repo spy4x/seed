@@ -41,7 +41,7 @@ export function useUndoToast(store: typeof notesStore): void {
   useEffect(() => {
     if (!offer) return
     const left = offer.until - Date.now()
-    if (left <= 0) return
+    if (left <= 0) return store.dismissUndo()
     toasts.info({
       id: offer.id,
       title: t.t(`UndoToast.title`),

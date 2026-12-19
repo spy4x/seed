@@ -3,7 +3,7 @@ import { expect } from "@std/expect"
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
 import { readSeedPosts } from "@server/blog/seed-posts.ts"
 import { LANGUAGES } from "@domain/identity"
-import { ALTERNATIVES_POSTS } from "./compare-data.tsx"
+import { ALTERNATIVES_POSTS, GUIDE_POSTS } from "./compare-data.tsx"
 import { localePath } from "./languages.ts"
 
 /** The English original an alternatives post is or translates, such as `shipfast-alternatives`. */
@@ -19,6 +19,18 @@ Deno.test("/compare links each alternatives post by a slug that exists in the pa
       !posts.some((post) =>
         post.fields.slug === slugs[language] && post.fields.language === language &&
         original(post) === `${id}-alternatives`
+      )
+    ).map((language) => `${id} ${language}: ${slugs[language]}`)
+  )
+  expect(wrong).toEqual([])
+})
+
+Deno.test("/compare links each guide post by a slug that exists in the page's language", () => {
+  const wrong = GUIDE_POSTS.flatMap(({ id, slugs }) =>
+    LANGUAGES.filter((language) =>
+      !posts.some((post) =>
+        post.fields.slug === slugs[language] && post.fields.language === language &&
+        original(post) === id
       )
     ).map((language) => `${id} ${language}: ${slugs[language]}`)
   )
