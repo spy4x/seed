@@ -153,6 +153,22 @@ it(`leaves a second new item, saving too, alone when the first one's save answer
   expect(state.itemEditor.value).toEqual(opened)
 })
 
+it(`leaves the same item opened afresh alone when an earlier save is refused`, async () => {
+  let answer = (_: AdminApiResult<unknown>) => {}
+  const late = new Promise<AdminApiResult<unknown>>((resolve) => answer = resolve)
+  const { state } = build({ [`POST /api/admin/catalog/items/${ID}`]: () => late })
+  await state.openItem(ID)
+  state.editItem({ ...state.itemEditor.value.value, price: 300_000 })
+
+  const saving = state.saveItem()
+  await state.openItem(ID)
+  const opened = state.itemEditor.value
+  answer(fail(409, `Changed meanwhile.`))
+
+  expect(await saving).toBeNull()
+  expect(state.itemEditor.value).toEqual(opened)
+})
+
 it(`shows the API's refusal on the field it names`, async () => {
   const { state } = build({
     [`POST /api/admin/catalog/items`]: () => fail(409, `This address is taken.`, { field: `slug` }),

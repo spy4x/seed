@@ -293,9 +293,9 @@ export function createCatalogState(
     },
 
     /**
-     * Adds or saves the item. Answers its id once saved, else `null`. A save that answers after
-     * another item, or this one afresh, opened leaves that editor alone and answers `null`, so
-     * no one is sent to the saved item.
+     * Adds or saves the item. Answers its id once saved, else `null`. A save that answers, saved
+     * or refused, after another item or this one afresh opened leaves that editor alone and
+     * answers `null`, so no one is sent to the saved item.
      */
     async saveItem(): Promise<string | null> {
       const open = itemEditor.value
@@ -319,11 +319,11 @@ export function createCatalogState(
           post({ ...checked.fields, version: open.item.version }),
         )
         : await request<{ item: CatalogItem }>(`${API}/items`, post({ id, ...checked.fields }))
+      const stayed = opened === editor
       if (!result.ok) {
-        patchItem(open.id, { saving: false, errors: refusalErrors(result) })
+        if (stayed) patchItem(open.id, { saving: false, errors: refusalErrors(result) })
         return null
       }
-      const stayed = opened === editor
       if (stayed) {
         itemEditor.value = {
           ...itemEditor.value,
