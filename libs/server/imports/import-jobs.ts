@@ -1,4 +1,5 @@
 import type postgres from "postgres"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { entitlementsOf, groupPlanId, type LimitKey, type Plan, UNLIMITED } from "@domain/billing"
 import {
   IMPORT_EVENTS,
@@ -29,7 +30,7 @@ import {
 } from "./postgres-import-repository.ts"
 
 /** How long an import may wait unsaved before the nightly cleanup deletes it with its file. */
-export const IMPORT_STALE_MS = 24 * 60 * 60 * 1000
+export const IMPORT_STALE_MS = ONE_DAY_IN_MILLISECONDS
 
 /** The longest failure text kept, as `imports.failure` holds it. */
 const FAILURE_MAX = 500
