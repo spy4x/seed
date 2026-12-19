@@ -44,9 +44,10 @@ otherwise in `BULK_JOB_KINDS`.
    ```
 
    `about` names a table whose `id` is the job's `aggregateId` and that has a `user_id` column, or
-   `{ group: true }` when the `aggregateId` is a group's id. `cannotCancel` (why, and what to do
-   instead) hides Cancel for a kind whose own page stops it. The worker refuses to start with two
-   jobs of one kind or an invalid definition. A job that takes seconds also goes in
+   `{ group: true }` when the `aggregateId` is a group's id, or `{ image: true }` when it is an
+   `images` row's id, which links the run to the catalog item the photo belongs to. `cannotCancel`
+   (why, and what to do instead) hides Cancel for a kind whose own page stops it. The worker
+   refuses to start with two jobs of one kind or an invalid definition. A job that takes seconds also goes in
    `SLOW_JOB_KINDS` (images) or `BULK_JOB_KINDS` ([Lanes](#lanes)).
 3. Queue it with `enqueueJob` where the change happens (below).
 4. Test the handler next to it, and add the kind to `libs/server/jobs/registry.test.ts` if the test
@@ -69,10 +70,12 @@ await sql.begin(async (tx) => {
 
 A mail job queued by a request also takes the request's trace, `requestTrace()`
 (`apps/api/services/request-trace.ts`), as a fifth argument. The row keeps the request's id and
-the client's address, and every mail the run sends carries both: the SMTP sender puts the id in an
-`X-Request-Id` header and logs one line per send. So one entry in the mail server's log leads to
-the API's log line of the request that caused it. A job queued with no trace sends with a request
-id the sender makes. The API makes every request id itself and ignores a client's `X-Request-Id`
+the client's address, written with the row in one transaction, and every mail the run sends
+carries both: the SMTP sender puts the id in an `X-Request-Id` header and logs one line per send.
+So one entry in the mail server's log leads to the API's log line of the request that caused it.
+The nightly cleanup removes processed rows after `OUTBOX_RETENTION_DAYS` (7); on a row it keeps,
+such as a job that failed for good, it clears the address after the same time and keeps the request
+id. A job queued with no trace sends with a request id the sender makes. The API makes every request id itself and ignores a client's `X-Request-Id`
 (`apps/api/app.ts`), so a caller cannot give many sends one id.
 
 ## Repeat a job

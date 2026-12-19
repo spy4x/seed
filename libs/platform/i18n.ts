@@ -7,6 +7,10 @@
  * Only a member of the app's language list ever selects a loader: a stored or kept value is
  * checked against the list first, and anything else is English.
  *
+ * It stays in Seed rather than `@spy4x/preact-signals` until a product not built on Seed needs a
+ * language store; products built on Seed get it through the Seed sync. Then all but
+ * `seedAutomaticLocale` moves beside `createThemeStore`.
+ *
  * @module
  */
 

@@ -115,6 +115,21 @@ the times move with the cache, the plans do not.
 At XL the `notes` table holds 1.23 GB of rows and 361 MB of indexes. Removing the group and
 vacuuming frees that space for new rows, but only `VACUUM FULL` gives it back to the disk.
 
+On Postgres 19, which Seed runs, `REPACK (CONCURRENTLY) notes` gives it back while the app keeps
+running. `VACUUM FULL` holds an `ACCESS EXCLUSIVE` lock on the table for the whole rewrite, so
+nobody can read or write notes. `REPACK (CONCURRENTLY)` does the bulk of its work under a
+`SHARE UPDATE EXCLUSIVE` lock, which reads and writes do not wait for, and takes the
+`ACCESS EXCLUSIVE` lock only to swap in the new files. It needs free disk for a copy of the table
+and its indexes (about 1.6 GB at XL), and it is not MVCC-safe: a transaction whose snapshot is older
+than the repack sees the table empty after it commits. It fails on a table without a primary key,
+an unlogged or partitioned table and a system catalog, may fail when other transactions run DDL on
+the table meanwhile, and cannot run inside a transaction block
+([every limit](https://www.postgresql.org/docs/19/sql-repack.html)). Run it from the server:
+
+```sh
+deno task compose exec db psql -d <db> -c 'REPACK (CONCURRENTLY, VERBOSE) notes'
+```
+
 <details>
 <summary>The changes pull's page boundary at XL, middle page (1,048 ms)</summary>
 

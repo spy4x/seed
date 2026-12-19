@@ -7,8 +7,21 @@ import {
   type TotpConnectStartResponse,
   UserMFAStatus,
 } from "@domain/identity"
+import { languages } from "../i18n.ts"
 import { apiFetch } from "./api.ts"
 import { sessionState, signOutChosen } from "./session.ts"
+
+/** `apiFetch`, with `null` for a request that never got an answer (the connection dropped). */
+async function reach<T>(path: string, init?: RequestInit) {
+  try {
+    return await apiFetch<T>(path, init)
+  } catch (_unreachable) {
+    return null
+  }
+}
+
+/** The failure of a request that got no answer, in the page's language. */
+const unreachable = () => languages.translator.peek().t(`GroupInvitations.unreachable`)
 
 /**
  * Changes the password; `signOutOthers` also ends every other session of the person. The change
@@ -19,12 +32,13 @@ export async function changePassword(
   newPassword: string,
   signOutOthers = true,
 ): Promise<{ ok: boolean; error?: string; revokedTokens?: number }> {
-  const result = await apiFetch<
+  const result = await reach<
     ApiSuccessResponse & { revokedTokens?: number }
   >(`/api/auth/password/change`, {
     method: `POST`,
     body: JSON.stringify({ password, newPassword, signOutOthers }),
   })
+  if (!result) return { ok: false, error: unreachable() }
   if (!result.ok) {
     return { ok: false, error: result.error.message }
   }
@@ -39,11 +53,12 @@ export async function setPassword(
   newPassword: string,
   otp?: string,
 ): Promise<{ ok: boolean; error?: string }> {
-  const result = await apiFetch<ApiSuccessResponse>(`/api/auth/password/set`, {
+  const result = await reach<ApiSuccessResponse>(`/api/auth/password/set`, {
     method: `POST`,
     // With two-factor on, the authenticator code goes along.
     body: JSON.stringify(otp === undefined ? { newPassword } : { newPassword, otp }),
   })
+  if (!result) return { ok: false, error: unreachable() }
   return result.ok ? { ok: true } : { ok: false, error: result.error.message }
 }
 
@@ -70,18 +85,20 @@ export async function listSessions(): Promise<
 
 /** Signs one other device out. */
 export async function endSession(sessionId: number): Promise<{ ok: boolean; error?: string }> {
-  const result = await apiFetch<ApiSuccessResponse>(`/api/auth/sessions/${sessionId}`, {
+  const result = await reach<ApiSuccessResponse>(`/api/auth/sessions/${sessionId}`, {
     method: `DELETE`,
   })
+  if (!result) return { ok: false, error: unreachable() }
   if (!result.ok) return { ok: false, error: result.error.message }
   return { ok: true }
 }
 
 /** Signs out every device but this one. */
 export async function endOtherSessions(): Promise<{ ok: boolean; error?: string }> {
-  const result = await apiFetch<ApiSuccessResponse>(`/api/auth/sessions/others`, {
+  const result = await reach<ApiSuccessResponse>(`/api/auth/sessions/others`, {
     method: `DELETE`,
   })
+  if (!result) return { ok: false, error: unreachable() }
   if (!result.ok) return { ok: false, error: result.error.message }
   return { ok: true }
 }
@@ -94,11 +111,12 @@ export async function totpConnectStart(password: string | undefined): Promise<
   | { ok: true; qrcode: string; secret: string }
   | { ok: false; error: string }
 > {
-  const result = await apiFetch<TotpConnectStartResponse>(
+  const result = await reach<TotpConnectStartResponse>(
     `/api/auth/totp/connect/start`,
     // `JSON.stringify` leaves out the password an account does not have.
     { method: `POST`, body: JSON.stringify({ password }) },
   )
+  if (!result) return { ok: false, error: unreachable() }
   if (!result.ok) {
     return { ok: false, error: result.error.message }
   }
@@ -106,10 +124,11 @@ export async function totpConnectStart(password: string | undefined): Promise<
 }
 
 export async function totpConnectFinish(otp: string): Promise<{ ok: boolean; error?: string }> {
-  const result = await apiFetch<ApiSuccessResponse>(`/api/auth/totp/connect/finish`, {
+  const result = await reach<ApiSuccessResponse>(`/api/auth/totp/connect/finish`, {
     method: `POST`,
     body: JSON.stringify({ otp }),
   })
+  if (!result) return { ok: false, error: unreachable() }
   if (!result.ok) {
     return { ok: false, error: result.error.message }
   }
@@ -124,10 +143,11 @@ export async function totpConnectFinish(otp: string): Promise<{ ok: boolean; err
 export async function totpDisconnect(
   proof: { password: string } | { otp: string },
 ): Promise<{ ok: boolean; error?: string }> {
-  const result = await apiFetch<ApiSuccessResponse>(`/api/auth/totp/disconnect`, {
+  const result = await reach<ApiSuccessResponse>(`/api/auth/totp/disconnect`, {
     method: `POST`,
     body: JSON.stringify(proof),
   })
+  if (!result) return { ok: false, error: unreachable() }
   if (!result.ok) {
     return { ok: false, error: result.error.message }
   }
@@ -140,7 +160,8 @@ export async function readAccountDeletionBlockers(): Promise<
   | { ok: true; blockers: AccountDeletionBlocker[] }
   | { ok: false; error: string }
 > {
-  const result = await apiFetch<AccountDeletionStatus>(`/api/auth/account/deletion`)
+  const result = await reach<AccountDeletionStatus>(`/api/auth/account/deletion`)
+  if (!result) return { ok: false, error: unreachable() }
   if (!result.ok) return { ok: false, error: result.error.message }
   return { ok: true, blockers: result.data.blockers }
 }
@@ -160,11 +181,12 @@ export async function deleteAccount(
   | { ok: true; deleteAfter: Date }
   | { ok: false; blocked: boolean; error: string }
 > {
-  const result = await apiFetch<{ deleteAfter: string }>(`/api/auth/account/delete`, {
+  const result = await reach<{ deleteAfter: string }>(`/api/auth/account/delete`, {
     method: `POST`,
     // `JSON.stringify` leaves out an undefined code, and the password an account does not have.
     body: JSON.stringify({ password, otp }),
   })
+  if (!result) return { ok: false, blocked: false, error: unreachable() }
   if (!result.ok) {
     return { ok: false, blocked: result.status === 409, error: result.error.message }
   }

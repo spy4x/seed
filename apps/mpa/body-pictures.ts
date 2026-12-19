@@ -51,37 +51,55 @@ const HEAD_BYTES = 4096
 /**
  * A lookup of the sizes of the pictures in the first of `paths` (seen from `base`) that exists,
  * read on the first call and kept. A name the folder does not list is never turned into a path.
- * When no folder exists, the server logs one warning and every picture stays unsized.
+ * When no folder exists, the server logs one warning and every picture stays unsized. A picture
+ * that cannot be read stays unsized with one warning, and a scan with any such failure (or one
+ * that cannot list the folder, which leaves all pictures unsized) is not kept: the next call scans
+ * again. The lookup never rejects, so a post page still renders.
  */
 export function shotSizes(
   paths: readonly string[],
   base: string,
 ): () => Promise<(name: string) => PictureSize | undefined> {
-  let sizes: Promise<Map<string, PictureSize>> | undefined
+  let sizes: Promise<{ found: Map<string, PictureSize>; clean: boolean }> | undefined
 
-  async function read(): Promise<Map<string, PictureSize>> {
+  async function read(): Promise<{ found: Map<string, PictureSize>; clean: boolean }> {
     const found = new Map<string, PictureSize>()
-    for (const path of paths) {
-      const dir = fromFileUrl(new URL(path, base))
-      if (!await runtimeFileSystem.exists(dir)) continue
-      for (const entry of await runtimeFileSystem.readDir(dir)) {
-        if (!entry.isFile || !FILE_NAME.test(entry.name)) continue
-        const head = await runtimeFileSystem.readBytes?.(`${dir}${entry.name}`, {
-          offset: 0,
-          length: HEAD_BYTES,
-        })
-        const size = head && imageSize(head)
-        if (size) found.set(entry.name, size)
+    let clean = true
+    const warn = (what: string, error: unknown) => {
+      clean = false
+      console.warn(`${what}: ${error instanceof Error ? error.message : error}`)
+    }
+    try {
+      for (const path of paths) {
+        const dir = fromFileUrl(new URL(path, base))
+        if (!await runtimeFileSystem.exists(dir)) continue
+        for (const entry of await runtimeFileSystem.readDir(dir)) {
+          if (!entry.isFile || !FILE_NAME.test(entry.name)) continue
+          try {
+            const head = await runtimeFileSystem.readBytes?.(`${dir}${entry.name}`, {
+              offset: 0,
+              length: HEAD_BYTES,
+            })
+            const size = head && imageSize(head)
+            if (size) found.set(entry.name, size)
+          } catch (error) {
+            warn(`apps/mpa/static/shots/${entry.name} is unreadable, left unsized`, error)
+          }
+        }
+        return { found, clean }
       }
-      return found
+    } catch (error) {
+      warn(`apps/mpa/static/shots/ cannot be scanned, pictures stay unsized`, error)
+      return { found: new Map(), clean }
     }
     console.warn(`apps/mpa/static/shots/ is missing: a post's pictures stay unsized`)
-    return found
+    return { found, clean }
   }
 
   return async () => {
-    sizes ??= read()
-    const found = await sizes
+    const scan = sizes ??= read()
+    const { found, clean } = await scan
+    if (!clean && sizes === scan) sizes = undefined
     return (name) => found.get(name)
   }
 }

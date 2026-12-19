@@ -251,8 +251,9 @@ export class MemoryGroupRepository implements GroupRepository {
   listForUser(_userId: number, _page: GroupListPage): Promise<GroupListResult> {
     throw new Error("Not used")
   }
-  getSummaryForMember(): Promise<GroupSummary | null> {
-    throw new Error("Not used")
+  getSummaryForMember(_groupId: string, userId: number): Promise<GroupSummary | null> {
+    const access = this.#access(userId, false)
+    return Promise.resolve(access && this.#summary(access.role))
   }
   listMemberUserIds(): Promise<number[]> {
     throw new Error("Not used")

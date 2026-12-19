@@ -133,6 +133,7 @@ export const handler = define.handlers({
                 )
                 : (
                   <PostList
+                    class="blog-covers"
                     eagerFirst
                     posts={posts.map((post) => ({
                       href: postAddress(post),

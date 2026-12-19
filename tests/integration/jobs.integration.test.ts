@@ -11,9 +11,11 @@ import {
   enqueueJob,
   JOB_AGGREGATE,
   JOB_AGGREGATE_ID,
+  jobTrace,
   LEGACY_JOB_AGGREGATE_ID,
   OUTBOX_CLEANUP_JOB,
 } from "@server/jobs/jobs.ts"
+import { cleanupSteps } from "@server/jobs/cleanup.ts"
 import { createOutboxProcessor, OUTBOX_LANES, startRepeatingJobs } from "@server/jobs/wiring.ts"
 import { defineJob, JOBS, SLOW_JOB_KINDS } from "@server/jobs/registry.ts"
 import { BLOG_SHARE_RESULTS_JOB, BLOG_VIDEO_SEND_JOB } from "@domain/blog"
@@ -494,6 +496,76 @@ Deno.test("delayed and repeating jobs in Postgres", async (t) => {
         expect(next).toEqual({ at3: true, ahead: true, count: 2 })
       },
     )
+
+    await t.step(
+      "the nightly cleanup clears the client address of rows it keeps past the retention",
+      async () => {
+        const insertFailed = (id: string, age: string) =>
+          sql`
+            INSERT INTO outbox_events (
+              id, event_kind, aggregate_type, aggregate_id, aggregate_version, attempt_count,
+              last_error_code, request_id, client_ip, created_at, available_at
+            ) VALUES (
+              ${id}, 'trace.test', ${JOB_AGGREGATE}, ${uuidV7()}, 9999999999999, ${JOB_RETRY.maxAttempts},
+              'Error', ${`req-${id}`}, '192.0.2.7', now() - ${age}::interval,
+              now() + interval '30 days'
+            )
+          `
+        const oldId = uuidV7()
+        const recentId = uuidV7()
+        await insertFailed(oldId, "8 days")
+        await insertFailed(recentId, "1 day")
+
+        // The steps alone, with no clock shift: a drain here would leave a run row that collides in
+        // version with the next one when a later step moves the clock.
+        for (const [, run] of cleanupSteps(sql, null, () => {})) await run()
+
+        const rows = await sql<{ id: string; requestId: string | null; clientIp: string | null }[]>`
+          SELECT id, request_id, client_ip FROM outbox_events
+          WHERE id IN (${oldId}, ${recentId}) ORDER BY created_at
+        `
+        expect(rows).toEqual([
+          { id: oldId, requestId: `req-${oldId}`, clientIp: null },
+          { id: recentId, requestId: `req-${recentId}`, clientIp: "192.0.2.7" },
+        ])
+        await sql`DELETE FROM outbox_events WHERE event_kind = 'trace.test'`
+      },
+    )
+
+    await t.step("a job and its trace are written together or not at all", async () => {
+      const trace = { requestId: uuidV7(), ip: "192.0.2.9" }
+      await sql`
+        CREATE FUNCTION refuse_trace() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.request_id IS NOT NULL THEN RAISE EXCEPTION 'trace refused'; END IF;
+          RETURN NEW;
+        END $$
+      `
+      await sql`
+        CREATE TRIGGER refuse_trace BEFORE UPDATE ON outbox_events
+        FOR EACH ROW EXECUTE FUNCTION refuse_trace()
+      `
+      const aboutId = uuidV7()
+      try {
+        await expect(enqueueJob(sql, `atomic.test`, aboutId, { inMs: 0 }, trace)).rejects.toThrow()
+      } finally {
+        await sql`DROP TRIGGER refuse_trace ON outbox_events`
+        await sql`DROP FUNCTION refuse_trace()`
+      }
+      const [{ count }] = await sql<{ count: number }[]>`
+        SELECT count(*)::int AS count FROM outbox_events WHERE aggregate_id = ${aboutId}
+      `
+      expect(count).toBe(0)
+    })
+
+    await t.step("a job queued inside a transaction keeps its trace", async () => {
+      const trace = { requestId: uuidV7(), ip: "192.0.2.9" }
+      const id = await sql.begin((tx) =>
+        enqueueJob(tx, `atomic.test`, uuidV7(), { inMs: 60 * 60_000 }, trace)
+      )
+      expect(await jobTrace(sql, id)).toEqual(trace)
+      await sql`DELETE FROM outbox_events WHERE id = ${id}`
+    })
 
     await t.step(
       "the nightly cleanup removes a group deleted over 30 days ago and keeps a recent one",
