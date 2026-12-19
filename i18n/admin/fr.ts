@@ -1364,7 +1364,7 @@ export default {
     "Les statistiques s’en servent pour distinguer vos sources : minuscules, chiffres et tirets. Elle suit le nom tant que vous ne la modifiez pas.",
   "AdminCatalogSource.linksNote": {
     "one":
-      "Son lien ({count}) reste le même ; la nouvelle étiquette compte dès la prochaine visite.",
+      "{count} lien existant reste le même ; la nouvelle étiquette compte dès la prochaine visite.",
     "many":
       "Ses {count} liens restent les mêmes ; la nouvelle étiquette compte dès la prochaine visite.",
     "other":
@@ -1398,7 +1398,7 @@ export default {
   "AdminCatalogSources.deleteNoLinks": "Aucun produit n’a encore de lien pour elle.",
   "AdminCatalogSources.deleteLinks": {
     "one":
-      "Son lien ({count}) ne fonctionnera plus : quiconque l’ouvre verra « Page introuvable ». Cette action est irréversible.",
+      "{count} lien de cette source ne fonctionnera plus : quiconque l’ouvre verra « Page introuvable ». Cette action est irréversible.",
     "many":
       "Ses {count} liens ne fonctionneront plus : quiconque en ouvre un verra « Page introuvable ». Cette action est irréversible.",
     "other":
@@ -1492,13 +1492,13 @@ export default {
   "AdminDashboard.activeSeries": "Utilisateurs actifs",
   "AdminDashboard.busiestDay": "Jour le plus actif : {count}",
   "AdminDashboard.chartLabel": {
-    "one": "{title}, {count} dernier jour",
+    "one": "{title}, sur {count} jour",
     "many": "{title}, les {count} derniers jours",
     "other": "{title}, les {count} derniers jours",
   },
   "AdminDashboard.nothingYet": "Rien pour l’instant",
   "AdminDashboard.guestsTitle": {
-    "one": "Comptes invités, {count} dernier jour",
+    "one": "Comptes invités, sur {count} jour",
     "many": "Comptes invités, {count} derniers jours",
     "other": "Comptes invités, {count} derniers jours",
   },
@@ -1521,12 +1521,12 @@ export default {
   "AdminDashboard.retentionNoGroups": "Aucun groupe",
   "AdminStats.title": "Statistiques",
   "AdminStats.subtitle": {
-    "one": "{count} dernier jour",
+    "one": "Sur {count} jour",
     "many": "{count} derniers jours",
     "other": "{count} derniers jours",
   },
   "AdminStats.subtitleUpdated": {
-    "one": "{count} dernier jour · mis à jour {ago}",
+    "one": "Sur {count} jour · mis à jour {ago}",
     "many": "{count} derniers jours · mis à jour {ago}",
     "other": "{count} derniers jours · mis à jour {ago}",
   },
@@ -1587,7 +1587,7 @@ export default {
   "AdminStats.sourcesIntro":
     "Les plus gros générateurs de clics de commande en premier. Sélectionnez une source pour la voir sur le graphique.",
   "AdminStats.sourcesLabel": {
-    "one": "Visites par source, {count} dernier jour",
+    "one": "Visites par source, sur {count} jour",
     "many": "Visites par source, les {count} derniers jours",
     "other": "Visites par source, les {count} derniers jours",
   },
@@ -1606,7 +1606,7 @@ export default {
   },
   "AdminStats.channelsTitle": "Canal de commande",
   "AdminStats.channelsLabel": {
-    "one": "Clics de commande par canal, {count} dernier jour",
+    "one": "Clics de commande par canal, sur {count} jour",
     "many": "Clics de commande par canal, les {count} derniers jours",
     "other": "Clics de commande par canal, les {count} derniers jours",
   },
@@ -1627,7 +1627,7 @@ export default {
     "other": "Les {count} jours précédents",
   },
   "AdminStats.chartLabel": {
-    "one": "Visites, {count} dernier jour",
+    "one": "Visites, sur {count} jour",
     "many": "Visites, les {count} derniers jours",
     "other": "Visites, les {count} derniers jours",
   },
@@ -2109,7 +2109,7 @@ export default {
   "AdminNewsletter.confirmedHint": "Confirmés, reçoivent les numéros dans leur langue",
   "AdminNewsletter.pendingHint": "E-mail de confirmation en route",
   "AdminNewsletter.joined": {
-    "one": "Inscrits, {count} dernier jour",
+    "one": "Inscrits, sur {count} jour",
     "many": "Inscrits, {count} derniers jours",
     "other": "Inscrits, {count} derniers jours",
   },
@@ -2131,7 +2131,7 @@ export default {
     "other": "−{n} en {count} jours",
   },
   "AdminNewsletter.chartLabel": {
-    "one": "Abonnés en fin de journée, {count} dernier jour",
+    "one": "Abonnés en fin de journée, sur {count} jour",
     "many": "Abonnés en fin de journée, les {count} derniers jours",
     "other": "Abonnés en fin de journée, les {count} derniers jours",
   },
@@ -2298,7 +2298,7 @@ export default {
   "AdminSystem.retrying": "En attente de nouvel essai",
   "AdminSystem.scheduled": "Planifiées",
   "AdminSystem.failedDays": {
-    "one": "Échecs, {count} dernier jour",
+    "one": "Échecs, sur {count} jour",
     "many": "Échecs, {count} derniers jours",
     "other": "Échecs, {count} derniers jours",
   },
