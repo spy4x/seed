@@ -269,6 +269,8 @@ export function createAdminStore(
      * groups opened, so the next operator on the device sees none.
      */
     async signOut(): Promise<void> {
+      // Forgotten before the call too, so a page closed while it runs keeps no picks.
+      recent.forget()
       const userId = session.value.user?.id
       // Owed before the call, so a page closed while it runs still owes it.
       flags.setItem(SIGN_OUT_OWED, userId === undefined ? `1` : JSON.stringify({ userId }))
