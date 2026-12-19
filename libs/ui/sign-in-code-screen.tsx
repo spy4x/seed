@@ -6,7 +6,6 @@ import { Field } from "@spy4x/preact-ui/field"
 import { Input } from "@spy4x/preact-ui/input"
 import { Link } from "@spy4x/preact-ui/link"
 import { Stack } from "@spy4x/preact-ui/layout"
-import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
 import { useFocusOnError } from "@spy4x/preact-ui/use-focus-on-error"
 import { MailedCodeStep } from "@spy4x/preact-system/mailed-code-step"
 import { Turnstile, type TurnstileProps } from "@spy4x/preact-ui/turnstile"
@@ -154,15 +153,14 @@ export function DeadCode(
       e2e="code-dead"
       after={
         <span class="flex flex-col items-center gap-2">
-          <Button
+          <button
             type="button"
-            variant="ghost"
-            class={TOUCH_TARGET}
+            class="pc-link inline-flex min-h-11 items-center font-medium sm:min-h-0"
             data-e2e="code-dead-different-address"
             onClick={onDifferentAddress}
           >
             {t.t(`CodeStep.differentEmail`)}
-          </Button>
+          </button>
           {after}
         </span>
       }
