@@ -1009,6 +1009,10 @@ export default {
   "Compare.heroTitle": "SaaS-Boilerplate-Vergleich: Seed und fünf andere Starter",
   "Compare.postsTitle": "Alternativen zu jedem Starter im Detail",
   "Compare.postLink": "Alternativen zu {product}",
+  "Compare.guidesTitle": "Weitere Vergleiche",
+  "Compare.guideHono": "Hono SaaS Boilerplate",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast vs. Supastarter vs. MakerKit",
+  "Compare.guideOpenSource": "Die besten Open-Source-SaaS-Boilerplates",
   "Compare.heroLead":
     "Seed ist ein kostenloser SaaS-Starter unter MIT-Lizenz für Produkte, die von Gruppen von Menschen genutzt werden, und läuft auf einem gemieteten Server. Hier steht er neben fünf anderen SaaS-Startern und Boilerplates.",
   "Compare.checked": "Geprüft",

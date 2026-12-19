@@ -6,7 +6,13 @@ import Layout from "./routes/_layout.tsx"
 import Compare from "./routes/[[lang]]/compare.tsx"
 import { handler as comparePageHandler } from "./routes/[[lang]]/compare/[slug].tsx"
 import { handler as sitemap } from "./routes/sitemap.xml.ts"
-import { ALTERNATIVES_POSTS, CHECKED_ON, COMPARE_PAGES, comparePageHead } from "./compare-data.tsx"
+import {
+  ALTERNATIVES_POSTS,
+  CHECKED_ON,
+  COMPARE_PAGES,
+  comparePageHead,
+  GUIDE_POSTS,
+} from "./compare-data.tsx"
 import { localePath, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
@@ -281,6 +287,19 @@ describe("the page of Seed against one alternative", () => {
 
       expect(links, path).toEqual(
         ALTERNATIVES_POSTS.map(({ slugs }) => localePath(language, `/blog/${slugs[language]}`)),
+      )
+    }
+  })
+
+  it("links /compare to each guide post at its address in the page's language", async () => {
+    for (const language of SITE_LANGUAGES) {
+      const path = localePath(language, `/compare`)
+      const { html } = await get(path)
+      const links = [...html.matchAll(/<a href="([^"]+)"[^>]*data-e2e="compare-guide-post"/g)]
+        .map((match) => match[1])
+
+      expect(links, path).toEqual(
+        GUIDE_POSTS.map(({ slugs }) => localePath(language, `/blog/${slugs[language]}`)),
       )
     }
   })
