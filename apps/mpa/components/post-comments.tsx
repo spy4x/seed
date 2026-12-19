@@ -21,19 +21,19 @@ export function PostComments(
   if (comments.length === 0) return null
   return (
     <section
-      aria-labelledby="comments"
+      aria-labelledby="post-comments"
       class={`${gutter} pb-12 lg:pb-16`}
       data-e2e="blog-comments"
     >
       <div class={`${column} flex flex-col gap-4`}>
-        <h2 id="comments" class="text-2xl font-semibold tracking-tight">
+        <h2 id="post-comments" class="text-2xl font-semibold tracking-tight">
           {t.t(`Blog.comments`)}
         </h2>
         <ol class="flex flex-col gap-4">
           {comments.map((comment) => (
             <li key={comment.id}>
               <article
-                class="flex flex-col gap-2 rounded-lg border border-subtle p-4"
+                class="flex flex-col gap-2 rounded-card border border-subtle bg-surface p-4"
                 data-e2e="blog-comment"
               >
                 <header class="flex flex-wrap items-baseline gap-x-2 text-sm">

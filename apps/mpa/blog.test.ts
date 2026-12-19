@@ -1233,8 +1233,11 @@ describe("the comments under a post (#1818)", () => {
       comment(2, { authorName: `Grace`, body: `Second.`, createdAt: `2026-10-24T09:00:00.000Z` }),
     ]))
 
-    expect(body).toMatch(/<section[^>]*aria-labelledby="comments"[^>]*data-e2e="blog-comments"/)
-    expect(body).toMatch(/<h2 id="comments"[^>]*>\s*Comments\s*<\/h2>/)
+    expect(body).toMatch(
+      /<section[^>]*aria-labelledby="post-comments"[^>]*data-e2e="blog-comments"/,
+    )
+    expect(body).toMatch(/<h2 id="post-comments"[^>]*>\s*Comments\s*<\/h2>/)
+    expect(items(body)[0]).toContain(`rounded-card border border-subtle bg-surface`)
     expect(items(body)).toHaveLength(2)
     expect(textOf(body.slice(body.indexOf(`blog-comments`)))).toMatch(
       /Ada.*First!.*Grace.*Second\./,
