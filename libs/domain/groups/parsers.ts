@@ -19,14 +19,15 @@ import {
 } from "./group.ts"
 
 /**
- * True when `value` holds exactly the keys `keys` names. `"+": "reject"` lets an own `__proto__`
- * key from `JSON.parse` through, so that is refused here too.
+ * True when `value` holds exactly the keys `keys` names. `"+": "reject"` lets an extra own key
+ * named like a member every object inherits (`__proto__`, `constructor`, `toString`) through, so
+ * those are refused here too; no request key has such a name.
  */
 function hasExactKeys<T extends object>(
   keys: { allows(value: unknown): value is T },
   value: unknown,
 ): value is T {
-  return keys.allows(value) && !Object.hasOwn(value, "__proto__")
+  return keys.allows(value) && Object.keys(value).every((key) => !(key in Object.prototype))
 }
 
 // A request holds exactly these keys: the values are checked by the field parsers below.
