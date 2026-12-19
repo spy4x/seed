@@ -671,6 +671,14 @@ describe(`one customer in the admin app`, () => {
       expect(nameOnly).toContain(`Grace Hopper, the group's previous owner`)
       expect(nameOnly).not.toContain(`(`)
     })
+
+    it(`keeps the previous owner untranslated and lets a long address wrap`, async () => {
+      await noticeText({ previousOwner: ada })
+      const owner = find(`[data-e2e=admin-billing-handed-over] bdi`)
+      expect(owner.textContent).toBe(`Grace Hopper (grace@old.test)`)
+      expect(owner.getAttribute(`translate`)).toBe(`no`)
+      expect(owner.closest(`.wrap-anywhere`)).not.toBe(null)
+    })
   })
 
   it(`draws the page's standing notices without a live region`, async () => {

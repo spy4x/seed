@@ -626,7 +626,10 @@ function periodEndHelp(
  * What the handed-over notice says: who pays for the subscription while it lives, and who paid
  * for it once it is cancelled. The previous owner reads "Name (email)", or the one the account has.
  */
-function handedOverNotice(t: Translator<string>, customer: AdminBillingCustomer): string {
+function handedOverNotice(
+  t: Translator<string>,
+  customer: AdminBillingCustomer,
+): ComponentChildren {
   const live = customer.status !== BillingStatus.Canceled
   const previous = customer.previousOwner
   if (!previous) {
@@ -639,9 +642,12 @@ function handedOverNotice(t: Translator<string>, customer: AdminBillingCustomer)
   const owner = previous.name && previous.email
     ? `${previous.name} (${previous.email})`
     : previous.name || previous.email || t.t(`AdminGroups.noName`)
-  return t.t(
-    live ? `AdminBillingCustomer.handedOver` : `AdminBillingCustomer.handedOverCancelled`,
-    { owner: isolate(owner) },
+  const key = live ? `AdminBillingCustomer.handedOver` : `AdminBillingCustomer.handedOverCancelled`
+  // A long address with no hyphen would run out of the notice on a phone.
+  return (
+    <span class="wrap-anywhere">
+      <Isolated message={(owner) => t.t(key, { owner })} value={owner} />
+    </span>
   )
 }
 
