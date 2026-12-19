@@ -26,7 +26,7 @@
 # that receive DOCKERHUB_USERNAME and DOCKERHUB_TOKEN (the Woodpecker server's global secrets,
 # enabled for the tag event).
 #
-# The three product images start from the base image, and kaniko can only start from an image in a
+# The four product images (api, spa, mpa and admin) start from the base image, and kaniko can only start from an image in a
 # registry, so `publish-base` runs first and the others pull the base from Docker Hub. The base is
 # therefore public, as it must be readable without a login; it holds no source. The other images
 # are pushed with the token and may be private.

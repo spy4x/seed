@@ -19,10 +19,10 @@
  * runs it only when it changes a file the website is built from (#821); the nightly run and a tag
  * always run it, and the e2e steps run whether it ran or not. A pull request runs the smoke set
  * beside `browser`, on a Valkey service of its own, and Lighthouse after both. A pull request measures only the
- * quick pages (#876). A pull request builds the four images only when it changes what decides
- * whether an image builds: the four Dockerfiles, `.dockerignore`, `deno.jsonc`, `deno.lock` and
- * the workflow. A source change that breaks a bundle is caught by the push to `main`, which, like
- * a tag, always builds them (https://github.com/spy4x/ringmaster-prototype/issues/296). A pull
+ * quick pages (#876). A pull request builds the nine images only when it changes what decides
+ * whether an image builds: their Dockerfiles, `.dockerignore`, `deno.jsonc`, `deno.lock` and the
+ * workflow. A source change that breaks a bundle is caught by the push to `main`, which always
+ * builds them; a tag builds none, since release.yml builds them (https://github.com/spy4x/ringmaster-prototype/issues/296). A pull
  * request titled `[WIP]` runs only `install`, `check` and `secrets` (`.woodpecker/wip.yml`, copies
  * of ci.yml's), and removing `[WIP]` from the title (`pull_request_metadata`) runs the same steps
  * as a pull request (#1058), in both workflows. A release waits for both
