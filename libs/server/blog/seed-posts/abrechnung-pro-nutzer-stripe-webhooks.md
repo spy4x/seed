@@ -41,8 +41,8 @@ bezahlt. Der Katalog hat zwei Pläne ([`PLANS`](https://github.com/spy4x/seed/bl
 | Pro  | 9,00 € pro Mitglied und Monat | bis 50     | 14 Tage   |
 
 „Pro Mitglied“ heißt: Die Menge des Abos in Stripe ist die Zahl der Gruppenmitglieder, der
-Eigentümer eingeschlossen. Es ist dieselbe Zahl, die auch die Obergrenze von 50 prüft, also gibt es
-eine Definition eines Platzes, nicht zwei, die sich widersprechen. Eine offene Einladung belegt
+Eigentümer eingeschlossen. Es ist dieselbe Zahl, die auch die Obergrenze von 50 prüft, also hat ein
+Platz überall dieselbe Definition. Eine offene Einladung belegt
 keinen Platz; eine angenommene schon.
 
 Was das ein Team kostet, zeigt der Rechner mit den Preisen der Demo. Schieben Sie den Regler:
@@ -82,13 +82,20 @@ if (!result.ok) {
 
 Drei Details tragen das Ganze:
 
-1. **Die Zahl wird gelesen, wenn der Job läuft**, nicht beim Einreihen. Fünf Beitritte in einer
-   Minute brauchen einen richtigen Aufruf, nicht fünf, die sich überholen.
-2. **Der Idempotenzschlüssel nennt Job und Zahl.** Hat Stripe die Änderung angewendet und die
-   Antwort ging verloren, sendet die Wiederholung denselben Schlüssel, und Stripe antwortet mit dem
-   ersten Ergebnis, statt doppelt anzuwenden.
-3. **Ein Fehler wirft eine Ausnahme.** Das Jobsystem wiederholt nach 1 s, 2 s, 4 s und so weiter,
-   mit bis zu 15 Minuten Abstand, 20 Versuche lang, etwa zweieinhalb Stunden ([jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)).
+1. Der Job liest die Zahl erst, wenn er läuft. So sendet jeder Aufruf die Zahl dieses Moments,
+   nie eine ältere.
+2. Der Idempotenzschlüssel nennt Job und Zahl. Hat Stripe die Änderung angewendet und die Antwort
+   ging verloren, sendet die Wiederholung denselben Schlüssel, und Stripe gibt das erste Ergebnis
+   zurück, ohne die Änderung noch einmal anzuwenden.
+3. Ein Fehler wirft eine Ausnahme, und das Jobsystem wiederholt nach diesem Plan
+   ([jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)):
+
+| Wiederholung                 | Wert                      |
+| ---------------------------- | ------------------------- |
+| Wartezeit zwischen Versuchen | 1 s, jedes Mal verdoppelt |
+| Längste Wartezeit            | 15 Minuten                |
+| Versuche                     | 20                        |
+| Alle Wiederholungen zusammen | etwa zweieinhalb Stunden  |
 
 Die Mengenänderung verlangt von Stripe `proration_behavior=create_prorations`, den
 [Standardwert](https://docs.stripe.com/billing/subscriptions/prorations): Der Rest des Zeitraums
@@ -97,15 +104,17 @@ Euro selbst aus. Geldrechnungen, die ich nicht schreibe, kann ich nicht falsch s
 
 ## Und wenn der Abgleich nie ankommt?
 
-Zwei weitere Wege fangen ihn auf, denn zweieinhalb Stunden Wiederholungen sind nicht „für immer“:
+Ein Stripe-Ausfall kann länger dauern als die Wiederholungen, deshalb fangen ihn zwei weitere Wege
+auf.
 
-- **Auch der Webhook prüft.** Meldet Stripe ein Abo, dessen Menge nicht zur Mitgliederzahl passt,
-  reiht dieselbe Transaktion, die das Ereignis speichert, einen Abgleich ein. So korrigiert sich ein
-  Checkout, der geöffnet wurde, bevor jemand beitrat.
-- **Ein nächtlicher Job prüft jede zahlende Gruppe.** Um 03:00 Uhr sucht die Bereinigung jedes Abo
-  pro Mitglied, dessen gespeicherte Menge von der Gruppe abweicht, und reiht einen Abgleich ein. Das
-  deckt einen langen Stripe-Ausfall ab und eine Zahl, die sich ohne Gruppenereignis geändert hat,
-  etwa wenn ein Mitglied sein Konto löscht.
+Auch der Webhook prüft. Meldet Stripe ein Abo, dessen Menge nicht zur Mitgliederzahl passt, reiht
+dieselbe Transaktion, die das Ereignis speichert, einen Abgleich ein. So korrigiert sich ein
+Checkout, der geöffnet wurde, bevor jemand beitrat.
+
+Ein nächtlicher Job prüft jede zahlende Gruppe. Um 03:00 Uhr sucht die Bereinigung jedes Abo pro
+Mitglied, dessen gespeicherte Menge von der Gruppe abweicht, und reiht einen Abgleich ein. Das deckt
+einen langen Stripe-Ausfall ab und eine Zahl, die sich ohne Gruppenereignis geändert hat, etwa wenn
+ein Mitglied sein Konto löscht.
 
 Die Platzzahl stimmt also nach der nächsten Änderung, dem nächsten Webhook oder der nächsten Nacht,
 je nachdem, was zuerst kommt. Das ist mir lieber als ein Entwurf, der nur stimmt, wenn jeder Aufruf
@@ -121,7 +130,9 @@ schickt, tut das früher oder später doppelt.
 Der Webhook von Seed macht drei Dinge in fester Reihenfolge. Zuerst die Signatur: Der Adapter
 [`@spy4x/billing`](https://jsr.io/@spy4x/billing) prüft den Header `Stripe-Signature` gegen den
 rohen Body, mit einem Fenster von fünf Minuten, bevor er ein Byte JSON parst. Eine falsche Signatur
-bekommt `400`. Danach geschieht alles in einer Postgres-Transaktion, die mit dem Speichern der
+bekommt `400`.
+
+Danach geschieht alles in einer Postgres-Transaktion, die mit dem Speichern der
 Ereignis-Id beginnt ([`postgres-billing-repository.ts`](https://github.com/spy4x/seed/blob/main/libs/server/billing/postgres-billing-repository.ts)):
 
 ```ts
@@ -164,9 +175,11 @@ gelöscht. Ein älteres Ereignis trifft keine Zeile und ändert nichts. Eine zwe
 `WHERE` verhindert, dass ein neues Abo, das nicht zahlt (etwa nach einer verspäteten fehlgeschlagenen
 Abbuchung), eines ablöst, das zahlt.
 
-Die Grenze nenne ich offen. Stripes Doku rät davon ab, Ereignisse nach `created` zu ordnen, weil es
-in ganzen Sekunden angegeben ist. Seed nutzt es nur als Schutz gegen Rückschritte, nie zum Erkennen
-von Duplikaten, dafür ist die Ereignis-Id da. Zwei Ereignisse derselben Art in derselben Sekunde,
+Eine Grenze kenne ich. Stripes Doku rät davon ab, Ereignisse nach `created` zu ordnen, weil es in
+ganzen Sekunden angegeben ist. Seed nutzt es nur als Schutz gegen Rückschritte; Duplikate erkennt
+die Ereignis-Id.
+
+Zwei Ereignisse derselben Art in derselben Sekunde,
 die vertauscht ankommen, lassen weiterhin das ältere gespeichert, bis das nächste Ereignis oder eine
 Änderung im Portal es korrigiert. Der Fall steht in
 [der Abrechnungsdoku](/de/docs/billing-lifecycle#known-limits), und die Lösung wartet auf
@@ -186,16 +199,17 @@ nächtliche Job reiht für jede abgewichene Gruppe eine Platzänderung ein“.
 
 Damit Sie es wissen, bevor Sie darauf aufbauen:
 
-- **Ein bezahlter Plan, monatlich, pro Mitglied.** Keine nutzungsbasierte oder gemessene Abrechnung,
-  keine Stufen. Einen Plan hinzuzufügen sind fünf Schritte in [Plans and limits](/de/docs/billing-plans).
-- **Nur Stripe.** Der Code spricht mit einer Anbieter-Schnittstelle, aber Stripe ist der einzige
-  Adapter. Die Abrechnung lässt sich auch abschalten, dann bekommt jede Gruppe jede Funktion.
-- **`invoice.paid` und `invoice.payment_failed` werden gespeichert, ändern aber noch nichts.** Der
-  Plan folgt dem Status des Abos selbst.
-- **Das Geld bleibt bei Stripe.** Die App hält fest, was die Webhooks melden, und entscheidet nie
-  selbst über einen Plan.
+- Es gibt einen bezahlten Plan, monatlich, pro Mitglied. Nutzungsbasierte oder gemessene
+  Abrechnung und Stufen gibt es nicht. Einen Plan hinzuzufügen sind fünf Schritte in
+  [Plans and limits](/de/docs/billing-plans).
+- Es arbeitet nur mit Stripe. Der Code spricht mit einer Anbieter-Schnittstelle, aber Stripe ist der
+  einzige Adapter. Die Abrechnung lässt sich auch abschalten, dann bekommt jede Gruppe jede Funktion.
+- `invoice.paid` und `invoice.payment_failed` werden gespeichert, ändern aber noch nichts. Der Plan
+  folgt dem Status des Abos selbst.
+- Das Geld bleibt bei Stripe. Die App hält fest, was die Webhooks melden, und entscheidet nie selbst
+  über einen Plan.
 
-## Ausprobieren
+## Wie probiere ich es aus?
 
 Öffnen Sie die [Demo](https://app.seedsaas.com), legen Sie eine Gruppe an und sehen Sie sich den Tab
 Abrechnung an; laden Sie jemanden ein, und Sie sehen den Preis des Platzes vor dem Senden. Die
