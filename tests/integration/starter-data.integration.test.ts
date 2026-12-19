@@ -11,6 +11,7 @@ import {
   WELCOME_NOTE_TITLE,
 } from "@server/jobs/starter-data.ts"
 import { freePlanAllowsNothing } from "@domain/billing"
+import { GroupRole } from "@domain/groups"
 import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
 import type { OutboxEvent } from "@spy4x/server/outbox"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
@@ -139,7 +140,7 @@ Deno.test("the welcome note goes in the person's first group, and a request with
     /** Adds `userId` to `groupId` as an editor, as accepting an invitation does. */
     const joinAsEditor = (groupId: string, userId: number, addedBy: number) =>
       sql`INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
-        VALUES (${groupId}, ${userId}, 2, ${addedBy})`
+        VALUES (${groupId}, ${userId}, ${GroupRole.EDITOR}, ${addedBy})`
 
     await t.step(
       "a newcomer who joined an older team first gets the note in their own group",

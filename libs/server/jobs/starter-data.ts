@@ -58,12 +58,12 @@ export interface StarterDataPlan {
 
 /**
  * Writes `plan.sampleData`, if any, and creates the welcome note in the first group the person
- * owns, never a team they joined, then sets `done_at`. With the notes off it writes `plan.sampleData` and sets `done_at`, no note. The
- * note's id is the request's id, so a job that runs twice (a forced retry, a crash between the
- * note and the marker) adds one note: the second insert finds the first and does nothing. Once
- * `done_at` is set the job does not look at the notes again, so a note the person deleted stays
- * deleted. A person who owns no active group, or whose group is at its plan's note cap, gets
- * nothing, and the request is closed.
+ * owns, never a team they joined, then sets `done_at`. With the notes off it writes
+ * `plan.sampleData` and sets `done_at`, no note. The note's id is the request's id, so a job that
+ * runs twice (a forced retry, a crash between the note and the marker) adds one note: the second
+ * insert finds the first and does nothing. Once `done_at` is set the job does not look at the notes
+ * again, so a note the person deleted stays deleted. A person who owns no active group, or whose
+ * group is at its plan's note cap, gets nothing, and the request is closed.
  */
 export function starterDataJob(sql: postgres.Sql, plan: StarterDataPlan = {}): JobHandler {
   const billing = new PostgresBillingRepository(sql)
