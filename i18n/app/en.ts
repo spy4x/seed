@@ -675,7 +675,8 @@ export default {
   },
   "GroupBillingPanel.upgrade": "Upgrade to {plan}",
   "GroupBillingPanel.trialUsed": "You've already used your free trial on another group.",
-  "GroupBillingPanel.trialUsedOn": "You've already used your free trial on <name>{name}</name>.",
+  "GroupBillingPanel.trialUsedOn":
+    "You've already used your free trial on the group <name>{name}</name>.",
   "GroupBillingPanel.finePrint":
     "Billed monthly per member. Cancel anytime and keep {plan} until the period ends.",
   "GroupBillingPanel.trialEnds": {
