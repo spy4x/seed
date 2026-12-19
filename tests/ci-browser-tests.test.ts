@@ -6,9 +6,10 @@
  * allowed on their pull-request checks alone, so ci-browser must run the smoke set (`SMOKE_SPECS` of `infra/scripts/e2e-local-plan.ts`), and the set
  * must keep the sign-in and the notes specs: without either, a pull request that breaks that
  * screen shows green again. The one exception is a pull request that changes only Markdown
- * outside the product (`markdown_only` and `internal_markdown` in the workflow): it skips the
- * steps that start the stack, and runs `browser` only when it changes a published guide; ci-browser
- * still runs its `ready` step, so its required status arrives. A push to `main` runs only
+ * outside the product (`markdown_only` in ci.yml): it skips the steps that start the stack. A
+ * pull request that changes no file the browser steps read (`browser_paths`, `smoke_paths` in
+ * ci-browser.yml) skips `browser` and `e2e-smoke`, `browser` runs for a published guide too, and
+ * ci-browser still runs its `ready` step, so its required status arrives. A push to `main` runs only
  * `install`, `audit`, `check`, `secrets`, the images and the Android build, and creates no ci-browser
  * workflow. A pull request builds the Android app only when it changes `apps/android`, `deno.jsonc`
  * or ci.yml, and runs the video cut's ffmpeg flow (`video`) only when it changes
@@ -615,14 +616,48 @@ const MARKDOWN_ONLY = [
 ]
 const STACK = [`integration`, `backup-restore`, `alert-rules`, `browser`, `runtimes`, `e2e-smoke`]
 
-Deno.test("a pull request that changes only Markdown no app loads runs check and none of the stack's steps", async () => {
+/** Files no step of ci-browser.yml reads: neither `browser` nor `e2e-smoke` runs for them. */
+const NOT_BROWSER = [
+  `infra/backup/run.sh`,
+  `README.md`,
+  `AGENTS.md`,
+  `docs/decisions/a.md`,
+  `.github/ISSUE_TEMPLATE/a.md`,
+  `.claude/skills/a/SKILL.md`,
+  `tests/x.test.ts`,
+]
+
+Deno.test("a pull request that changes only Markdown no app loads runs check and none of the other stack steps", async () => {
   for (const file of MARKDOWN_ONLY) {
     const ran = await ranInCi(`pull_request`, [file])
-    expect({ file, ran: ran.filter((name) => STACK.includes(name)) }).toEqual({ file, ran: [] })
+    const stack = STACK.filter((name) => name !== `browser` && name !== `e2e-smoke`)
+    expect({ file, ran: ran.filter((name) => stack.includes(name)) }).toEqual({ file, ran: [] })
     expect({ file, check: ran.includes(`check`) }).toEqual({ file, check: true })
   }
+})
+
+Deno.test("a pull request or title edit that changes only files the browser steps do not read skips browser and e2e-smoke but still runs ready", async () => {
   const ci = await browserWorkflow()
-  expect(blockingSteps(ci, SMOKE, `pull_request`, `main`, MARKDOWN_ONLY)).toEqual([])
+  for (const event of [`pull_request`, `pull_request_metadata`]) {
+    for (const file of NOT_BROWSER) {
+      const ran = stages(ci, event, `main`, [file]).flat()
+      expect({ event, file, ran }).toEqual({ event, file, ran: [`ready`] })
+    }
+  }
+})
+
+Deno.test("a pull request or title edit that changes the apps, libs, i18n or e2e runs both browser steps, and a guide runs browser only", async () => {
+  const ci = await browserWorkflow()
+  for (const event of [`pull_request`, `pull_request_metadata`]) {
+    for (const file of [`apps/admin/src/a.ts`, `libs/ui/a.tsx`, `i18n/en.ts`, `e2e/admin.e2e.ts`]) {
+      const ran = stages(ci, event, `main`, [file]).flat()
+      expect({ event, file, both: [`browser`, `e2e-smoke`].filter((name) => ran.includes(name)) })
+        .toEqual({ event, file, both: [`browser`, `e2e-smoke`] })
+    }
+    const guide = stages(ci, event, `main`, [`docs/capacity.md`]).flat()
+    expect({ event, browser: guide.includes(`browser`), smoke: guide.includes(`e2e-smoke`) })
+      .toEqual({ event, browser: true, smoke: false })
+  }
 })
 
 Deno.test("ci-browser runs its ready step on every event it runs on, whatever changed, so its status always arrives", async () => {
@@ -741,19 +776,16 @@ Deno.test("wip.yml runs exactly ci.yml's install, check and secrets steps", asyn
   }
 })
 
-Deno.test("ci-browser.yml's Markdown list and services are copies of ci.yml's", async () => {
-  // YAML anchors do not cross files: a drifted Markdown list would skip e2e-smoke on a change
-  // ci.yml tests, a drifted Postgres would test another version. `valkey-smoke` copies `valkey`.
+Deno.test("ci-browser.yml's services are copies of ci.yml's", async () => {
+  // YAML anchors do not cross files: a drifted Postgres would test another version.
+  // `valkey-smoke` copies `valkey`.
   const services = async (path: string) => (await workflow(path)).services ?? {}
   const { "valkey-smoke": smoke, ...browser } = await services(BROWSER)
   const ci = await services(CI)
   const fix =
-    `YAML anchors do not cross files, so ${BROWSER} copies the services and the Markdown list of ${CI} (tests/ci-browser-tests.test.ts); copy the part below from ${CI} into ${BROWSER}.`
+    `YAML anchors do not cross files, so ${BROWSER} copies the services of ${CI} (tests/ci-browser-tests.test.ts); copy the part below from ${CI} into ${BROWSER}.`
   expect(browser, fix).toEqual(ci)
   expect(smoke, fix).toEqual(ci.valkey)
-  const markdown = async (path: string) =>
-    (parse(await read(path)) as { variables?: unknown[] }).variables?.[0]
-  expect(await markdown(BROWSER), fix).toEqual(await markdown(CI))
 })
 
 Deno.test("a release waits for both CI workflows, and a deploy on a push for ci alone", async () => {
