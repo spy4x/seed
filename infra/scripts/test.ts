@@ -148,7 +148,7 @@ export const GROUPS: TestGroup[] = [
   },
   {
     flags: [
-      `--allow-read=apps/android/capacitor.config.json,apps/ios/capacitor.config.json,apps/ios/ios/App/App/Info.plist`,
+      `--allow-read=apps/android/capacitor.config.json,apps/ios/capacitor.config.json,apps/ios/ios/App/App/Info.plist,apps/android/android/app/src/main/AndroidManifest.xml`,
     ],
     paths: [`tests/native-apps.test.ts`],
   },
@@ -178,7 +178,13 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/video-cut-flow.test.ts`,
       `infra/scripts/heavy.test.ts`,
       `infra/scripts/blog-social.test.ts`,
+      `infra/scripts/compose-ask.test.ts`,
     ],
+  },
+  // Runs `sleep` as a command that misses its deadline.
+  {
+    flags: [`--allow-run=sleep`],
+    paths: [`infra/scripts/compose-ask.test.ts`],
   },
   // Runs `deno task blog:social`, which grants its own permissions.
   {
@@ -225,6 +231,7 @@ export const GROUPS: TestGroup[] = [
     paths: [`tests/ci-browser-tests.test.ts`],
   },
   { flags: [], paths: [`tests/ci-stage-install.test.ts`] },
+  { flags: [`--allow-read=.woodpecker`], paths: [`tests/ci-images.test.ts`] },
   // Reads every file git tracks (docs/ids.md), which `git ls-files` lists.
   {
     flags: [`--allow-read=.`, `--allow-write=tests`, `--allow-run=git`],
@@ -233,7 +240,11 @@ export const GROUPS: TestGroup[] = [
   // Reads every TypeScript file git tracks, which `git ls-files` lists.
   {
     flags: [`--allow-read=.`, `--allow-run=git`],
-    paths: [`tests/file-size.test.ts`, `tests/no-lib-back-imports.test.ts`],
+    paths: [
+      `tests/file-size.test.ts`,
+      `tests/no-lib-back-imports.test.ts`,
+      `tests/deno-version.test.ts`,
+    ],
   },
   { flags: [`--allow-read=apps,libs,e2e`], paths: [`tests/no-issue-numbers-in-comments.test.ts`] },
   { flags: [`--allow-read=e2e`], paths: [`tests/e2e-run-scripts.test.ts`] },
@@ -383,36 +394,21 @@ const PULL_REQUEST_EVENTS = [`pull_request`, `pull_request_metadata`]
  * reach a change, or none to run every test; on a pull request or its title edit, with a note for
  * the log that says which.
  *
- * The changes are the diff between the head and the target branch's tip. That needs no shared
- * history, which Woodpecker's one-commit clone lacks, and it also counts the target's newer
- * changes: a test whose imports reach neither runs the same code the target already passed.
- * A git failure throws, so the run fails instead of quietly running every test.
- * `env` and `run` stand in for the process's in tests. The target is fetched into `refs` only:
- * `--refmap=` stops git from also updating `refs/remotes/origin/<target>` through the remote's
- * configured rule, and FETCH_HEAD is left alone. A caller that runs beside another in the same
- * checkout (the `integration` and `check` CI steps) passes refs of its own, so the two never
- * write one ref.
+ * The secrets step deepens the checkout and fetches the target before either test job.
+ * Diff from the merge base so a newer change on the target alone cannot trigger every test.
+ * A missing base fails the run instead of silently changing coverage.
  */
 export async function relatedFlags(
   env = (name: string) => Deno.env.get(name),
   run = git,
-  refs = `refs/remotes/origin`,
 ): Promise<{ flags: string[]; note?: string }> {
   const event = env(`CI_PIPELINE_EVENT`) ?? ``
   const target = PULL_REQUEST_EVENTS.includes(event) && env(`CI_COMMIT_TARGET_BRANCH`)
   if (!target) return { flags: [] }
-  const ref = `${refs}/${target}`
+  const ref = `refs/remotes/origin/${target}`
   let changes: Change[]
   try {
-    await run([
-      `fetch`,
-      `--no-tags`,
-      `--no-write-fetch-head`,
-      `--refmap=`,
-      `origin`,
-      `+refs/heads/${target}:${ref}`,
-    ])
-    changes = changesOf(await run([`diff`, `--name-status`, `--no-renames`, `-z`, ref, `HEAD`]))
+    changes = changesOf(await run([`diff`, `--name-status`, `--no-renames`, `-z`, `${ref}...HEAD`]))
   } catch (error) {
     throw new Error(`cannot find the files this pull request changed: ${(error as Error).message}`)
   }

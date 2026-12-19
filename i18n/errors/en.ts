@@ -182,6 +182,8 @@ export default {
   "Reason.POST_NOT_FOUND": "This post no longer exists.",
   "Reason.REVISION_NOT_FOUND": "This earlier version no longer exists.",
   "Reason.PROVIDER_ERROR": "The payment provider didn't respond. Try again.",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "Sign in again with one of your sign-in methods, then transfer within a few minutes.",
   "Reason.REQUEST_ORIGIN_INVALID":
     "We couldn't verify where this request came from. Reload the page and try again.",
   "Reason.ROLE_INSUFFICIENT": "Your role in this group doesn't allow this.",

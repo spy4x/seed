@@ -44,8 +44,6 @@ export const ALLOWED: ReadonlySet<string> = new Set([
 export const PENDING: ReadonlyMap<string, string> = new Map([
   // Signs the seed script's session cookies. Waits on the owner's decision.
   ["apps/worker/demo/seed.ts", "cookieSecret: crypto.randomUUID() + crypto.randomUUID(),"],
-  // Webhook secret of a process that takes no webhooks. Waits on the owner's decision.
-  ["libs/server/billing/setup.ts", ": `whsec_unused_${crypto.randomUUID()}`,"],
 ])
 
 /** Every file git tracks under `root`, staged ones included, as its path from that root. */

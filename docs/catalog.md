@@ -197,9 +197,12 @@ work without JavaScript.
 | `/<category>/<slug>`  | One item: its photos, cover first, the price, the colours and sizes with the sold-out ones marked, the description, material, fit and care, and a breadcrumb. |
 
 - **The item's address** is `CATALOG_ITEM_PATH`'s default, `/{category}/{slug}`, where tracking
-  links lead. Every other page of the website wins over it, so a category whose slug is the name of
-  a page (`blog`, `docs`, `features`, `pricing`, `catalog`, `s`, `video`) or a language code (`de`) is never
-  reached at that address. Pick category slugs that are none of these.
+  links lead. A page with a fixed first segment and a second one wins over it, so a category whose
+  slug is the name of a top-level folder with such pages (`blog`, `catalog`, `compare`, `docs`,
+  `features`, `s` and `video` today, in `apps/mpa/routes` and `apps/mpa/routes/[[lang]]`) or a
+  language code (`de`) is never reached at that address. Pick category slugs that are none of
+  these. A page that is a single file, such as `pricing`, does not block a slug.
+  `apps/mpa/catalog.test.ts` checks which page wins.
 - **Colours and sizes** are links (`?colour=<id>&size=<id>#options`; the `#options` keeps the
   choices in view after the page reloads). Once both are picked, the page says whether that choice
   is in stock. The canonical address stays the item's.

@@ -453,6 +453,7 @@ export default {
   },
   "DemoPlans.start":
     "In der Demo startest du mit Free und wechselst den Tarif auf der Abrechnungsseite deiner Gruppe.",
+  "DemoPlans.tax": "Die Preise enthalten Mehrwertsteuer und andere Umsatzsteuern, wo sie anfallen.",
   "DemoPlan.freeDescription": "Zum Ausprobieren.",
   "DemoPlan.freeNotes": "Bis zu 10 Notizen",
   "DemoPlan.freeMembers": "Bis zu 3 Mitglieder",
@@ -1008,6 +1009,10 @@ export default {
   "Compare.heroTitle": "SaaS-Boilerplate-Vergleich: Seed und fünf andere Starter",
   "Compare.postsTitle": "Alternativen zu jedem Starter im Detail",
   "Compare.postLink": "Alternativen zu {product}",
+  "Compare.guidesTitle": "Weitere Vergleiche",
+  "Compare.guideHono": "Hono SaaS Boilerplate",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast vs. Supastarter vs. MakerKit",
+  "Compare.guideOpenSource": "Die besten Open-Source-SaaS-Boilerplates",
   "Compare.heroLead":
     "Seed ist ein kostenloser SaaS-Starter unter MIT-Lizenz für Produkte, die von Gruppen von Menschen genutzt werden, und läuft auf einem gemieteten Server. Hier steht er neben fünf anderen SaaS-Startern und Boilerplates.",
   "Compare.checked": "Geprüft",
@@ -1472,7 +1477,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "Wer ins Ausland verkauft, kann ab dem ersten Verkauf in den Ländern seiner Kunden steuerpflichtig sein.",
   "LaunchChecklistItem.billingTaxLeft":
-    "Die Anleitung zur Abrechnung behandelt das Steuerverhalten eines Preises in Stripe; Registrierung und Meldungen bleiben bei dir.",
+    "Seed schaltet Stripe Tax beim Bezahlen mit der Einstellung BILLING_TAX ein; Registrierung und Steuermeldungen bleiben bei dir.",
   "LaunchChecklistItem.billingReceipts": "Verschick Belege und Rechnungen zu jeder Zahlung.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Geschäftskunden können eine Zahlung ohne Rechnung nicht verbuchen, und sie werden danach fragen.",

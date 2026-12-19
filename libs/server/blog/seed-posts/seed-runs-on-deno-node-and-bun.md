@@ -146,7 +146,8 @@ bug-fix and security releases, after which it ends its own development. Deno sta
 I still like it. But a starter you build a business on should not bet your product on one runtime's
 roadmap, mine included. Seed was already built on web standards (Fetch, Web Crypto, WebSocket, ES
 modules), so the hard parts were serving files, Deno's types in public signatures and the website
-layer, not a rewrite.
+layer, not a rewrite. Still choosing a runtime for a new product?
+[Deno vs Node vs Bun for a SaaS](/blog/deno-vs-node-vs-bun-for-saas) compares the three.
 
 Try the [quick start](https://github.com/spy4x/seed#quick-start) on the runtime you already use. If a
 step fails, [open an issue](https://github.com/spy4x/seed/issues) with what you ran, and I will

@@ -5,6 +5,8 @@ import { err, ok } from "@spy4x/platform/universal/result"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { GroupRole } from "@domain/groups"
 import {
+  IMPORT_PENDING_BYTES_MAX,
+  IMPORT_PENDING_MAX,
   ImportCancelCommand,
   ImportCheckQuery,
   ImportCommitCommand,
@@ -1412,3 +1414,74 @@ Deno.test("imports cancel: an uploader whose role no longer creates the kind's r
 })
 
 // #endregion Cancelling an unsaved import
+
+// #region The cap on waiting imports
+
+/** How many imports of the group still hold their file. */
+async function waiting(sql: postgres.Sql, groupId: string): Promise<number> {
+  const [row] = await sql<{ count: number }[]>`
+    SELECT count(*)::int AS count FROM imports WHERE group_id = ${groupId} AND file IS NOT NULL
+  `
+  return row.count
+}
+
+Deno.test("imports cap: the sixth waiting import of a group is refused, and a saved or cancelled one frees a slot", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const [own] = await sql<{ groupId: string }[]>`
+      SELECT group_id FROM group_members WHERE user_id = ${editor} AND group_id <> ${groupId}
+    `
+    const waitingIds: string[] = []
+    for (let n = 1; n <= IMPORT_PENDING_MAX; n++) {
+      waitingIds.push((await uploaded(sql, groupId, editor, csv(`Note ${n}`))).id)
+    }
+
+    expect(await codeOf(() => uploaded(sql, groupId, editor, csv(`Sixth`)))).toBe(`UPLOADS_PENDING`)
+    expect(await sql`SELECT id FROM imports WHERE group_id = ${groupId}`).toHaveLength(5)
+    expect((await uploaded(sql, own.groupId, editor, csv(`Elsewhere`))).status).toBe(
+      ImportStatus.READY,
+    )
+
+    // A saved import has dropped its file, so it no longer waits.
+    await handlers(sql).commit(
+      new ImportCommitCommand({
+        actor: actor(editor),
+        groupId,
+        importId: waitingIds[0],
+        mapping: { title: 0, body: 1 },
+      }),
+    )
+    await importCommitJob(sql, NO_BILLING)(job(waitingIds[0]))
+    expect(await waiting(sql, groupId)).toBe(4)
+    await uploaded(sql, groupId, editor, csv(`Sixth`))
+    expect(await codeOf(() => uploaded(sql, groupId, editor, csv(`Seventh`)))).toBe(
+      `UPLOADS_PENDING`,
+    )
+
+    expect(await cancelAs(sql, groupId, editor, waitingIds[1])).toBeNull()
+    await uploaded(sql, groupId, editor, csv(`Seventh`))
+    expect(await waiting(sql, groupId)).toBe(5)
+  })
+})
+
+Deno.test("imports cap: waiting files may add up to the byte cap and not one byte more", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    const first = await uploaded(sql, groupId, editor, csv(`First`))
+    const file = csv(`Second`)
+    const oneMore = new Uint8Array([...file, 10])
+    // Sets the stored size instead of storing 20 MiB: the cap sums `file_size`.
+    await sql`
+      UPDATE imports SET file_size = ${IMPORT_PENDING_BYTES_MAX - file.byteLength}
+      WHERE id = ${first.id}
+    `
+
+    expect(await codeOf(() => uploaded(sql, groupId, editor, oneMore))).toBe(`UPLOADS_PENDING`)
+    expect(await waiting(sql, groupId)).toBe(1)
+    await uploaded(sql, groupId, editor, file)
+    expect(await waiting(sql, groupId)).toBe(2)
+    expect(await codeOf(() => uploaded(sql, groupId, editor, csv(`Third`)))).toBe(`UPLOADS_PENDING`)
+  })
+})
+
+// #endregion The cap on waiting imports

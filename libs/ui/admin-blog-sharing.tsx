@@ -304,6 +304,7 @@ export function AdminBlogSharingScreen(props: AdminBlogSharingScreenProps): JSX.
                   auto={{
                     translation: sharing.post.translationOf !== null,
                     linkedinExpiresAt: sharing.linkedinExpiresAt,
+                    autoPostMissingKeys: sharing.autoPostMissingKeys,
                     now: props.now ?? Date.now(),
                     onRetry: props.onRetryPost,
                   }}

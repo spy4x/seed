@@ -26,6 +26,7 @@ import {
   queueFileDeletion,
   reserveUpload,
   settleUpload,
+  type UploadPurpose,
   type UploadRefusal,
 } from "@server/files/upload-ledger.ts"
 import { attachmentFiles, type AttachmentKind } from "./kind.ts"
@@ -177,8 +178,8 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
     return count
   }
 
-  async releaseUpload(id: string, userId: number): Promise<void> {
-    await cancelUpload(this.sql, id, userId, { recordKind: this.kind.name })
+  async releaseUpload(groupId: string, id: string, userId: number): Promise<void> {
+    await cancelUpload(this.sql, id, userId, this.purpose(groupId))
   }
 
   async createUpload(
@@ -192,11 +193,20 @@ export class PostgresAttachmentRepository implements AttachmentRepository {
     if (refusal) throw uploadRefusalError(refusal)
   }
 
-  async claimUpload(id: string, userId: number): Promise<PendingAttachmentUpload | null> {
-    const upload = await settleUpload(this.sql, id, userId, { recordKind: this.kind.name })
+  async claimUpload(
+    groupId: string,
+    id: string,
+    userId: number,
+  ): Promise<PendingAttachmentUpload | null> {
+    const upload = await settleUpload(this.sql, id, userId, this.purpose(groupId))
     if (!upload) return null
     const { recordKind: _, recordId, ...rest } = upload
     return { ...rest, recordId: recordId! }
+  }
+
+  /** This kind's uploads to a record of `groupId`, as the ledger filters them. */
+  private purpose(groupId: string): UploadPurpose {
+    return { recordKind: this.kind.name, recordTable: this.kind.records.table, groupId }
   }
 
   async add(

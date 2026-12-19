@@ -29,8 +29,16 @@ The webhook keeps these rules:
   late or lost event leaves no stale state. A failed read gets 500, so Stripe retries.
 - An older event never rolls the plan back. Events are ordered by Stripe's `created` second, then by
   kind: created, updated, deleted.
-- A new subscription replaces the held one when it pays (trialing or active), or when the held one
-  is cancelled. One that does not pay never replaces a live one.
+- A new subscription replaces the held one when it pays (trialing or active) and the held one does
+  not, or when the held one is cancelled. One that does not pay never replaces a live one.
+- A new subscription that pays while the held one pays too is a duplicate, such as two checkouts
+  paid side by side. The group keeps the held subscription and its Stripe customer. The duplicate
+  is recorded in `billing_duplicate_subscriptions`, and the worker's job
+  `billing.duplicate-subscription` cancels it at once and refunds its newest payment in full (a
+  trial with no payment is only cancelled). The row shows when each step was done and the refund's
+  id. A job the worker gave up on leaves its step's column empty: cancel or refund that
+  subscription in Stripe by hand. After a transfer of ownership the old owner's subscription is no longer held for good, so the
+  new owner's takes over as usual.
 - A bad signature gets 400. An event the app does not handle gets 200, so Stripe stops sending it.
   A failure while storing gets 500, so Stripe retries.
 

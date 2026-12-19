@@ -439,6 +439,7 @@ export default {
     "other": "أول {count} يوم مجانًا",
   },
   "DemoPlans.start": "في العرض تبدأ بالخطة المجانية، وتغيّر الخطة من صفحة الفوترة في مجموعتك.",
+  "DemoPlans.tax": "تشمل الأسعار ضريبة القيمة المضافة وضريبة المبيعات حيثما تنطبق.",
   "DemoPlan.freeDescription": "للتجربة والاستكشاف.",
   "DemoPlan.freeNotes": "حتى 10 ملاحظات",
   "DemoPlan.freeMembers": "حتى 3 أعضاء",
@@ -970,6 +971,10 @@ export default {
   "Compare.heroTitle": "مقارنة قوالب SaaS الجاهزة: Seed وخمسة قوالب أخرى",
   "Compare.postsTitle": "بدائل كل قالب بالتفصيل",
   "Compare.postLink": "بدائل {product}",
+  "Compare.guidesTitle": "مقارنات أخرى",
+  "Compare.guideHono": "قالب SaaS على Hono",
+  "Compare.guideShipfastSupastarterMakerkit": "مقارنة ShipFast وSupastarter وMakerKit",
+  "Compare.guideOpenSource": "أفضل قوالب SaaS مفتوحة المصدر",
   "Compare.heroLead":
     "Seed قالب SaaS جاهز ومجاني بترخيص MIT، للمنتجات التي تستخدمها مجموعات من الناس، ويعمل على خادم واحد تستأجره. وهنا تجده جنبًا إلى جنب مع خمسة قوالب SaaS جاهزة أخرى.",
   "Compare.checked": "تاريخ التحقق",
@@ -1451,7 +1456,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "البيع إلى الخارج قد يُلزمك بالضريبة في بلدان عملائك منذ أول عملية بيع.",
   "LaunchChecklistItem.billingTaxLeft":
-    "يشرح دليل الفوترة سلوك السعر الضريبي في Stripe؛ أما التسجيل والإقرارات فعليك.",
+    "يفعّل Seed خدمة Stripe Tax عند الدفع عبر الإعداد BILLING_TAX؛ أما التسجيل الضريبي والإقرارات فعليك.",
   "LaunchChecklistItem.billingReceipts": "أرسل إيصالات وفواتير لكل دفعة.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "لا تستطيع الشركات تسجيل دفعة في حساباتها دون فاتورة، وستطلبها.",

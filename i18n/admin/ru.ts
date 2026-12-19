@@ -371,6 +371,14 @@ export default {
     "Вы владелец или участник этой группы, поэтому её оплатой занимается другой оператор.",
   "AdminBillingCustomer.deleted":
     "Группа в корзине, но деньги по подписке всё ещё списываются. Отмените подписку.",
+  "AdminBillingCustomer.handedOver":
+    "Эту подписку оплачивает {owner}, прежний владелец группы, а не указанный выше. Подписку нельзя вернуть: новый владелец оформляет собственную подписку.",
+  "AdminBillingCustomer.handedOverDeleted":
+    "Эту подписку оплачивает прежний владелец группы, чей аккаунт теперь удалён, а не указанный выше. Подписку нельзя вернуть: новый владелец оформляет собственную подписку.",
+  "AdminBillingCustomer.handedOverCancelled":
+    "Эта подписка принадлежала {owner}, прежнему владельцу группы, который её оплачивал. Новый владелец оформляет собственную подписку.",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "Эта подписка принадлежала прежнему владельцу группы, чей аккаунт теперь удалён. Новый владелец оформляет собственную подписку.",
   "AdminBillingCustomer.status": "Статус",
   "AdminBillingCustomer.plan": "Тариф",
   "AdminBillingCustomer.perMonth": "В месяц",
@@ -515,6 +523,37 @@ export default {
     "У каждого опубликованного поста в каждом подходящем канале есть ссылка, предложение или пропуск.",
   "AdminBlog.showAll": "Показать все посты",
   "AdminBlog.channels": "Каналы продвижения",
+  "AdminBlog.comments": "Комментарии",
+  "AdminBlogComments.title": "Комментарии",
+  "AdminBlogComments.subtitle": "Комментарии читателей ждут здесь, пока вы их не одобрите.",
+  "AdminBlogComments.back": "Назад в блог",
+  "AdminBlogComments.show": "Показать комментарии",
+  "AdminBlogComments.pending": "Ждут",
+  "AdminBlogComments.approved": "Одобренные",
+  "AdminBlogComments.removed": "Убранные",
+  "AdminBlogComments.loading": "Загружаем комментарии",
+  "AdminBlogComments.listError": "Не удалось загрузить комментарии. Попробуйте чуть позже.",
+  "AdminBlogComments.retry": "Повторить",
+  "AdminBlogComments.nonePending": "Нет комментариев в ожидании",
+  "AdminBlogComments.nonePendingHint":
+    "Новые комментарии читателей появятся здесь, чтобы вы их одобрили.",
+  "AdminBlogComments.noneApproved": "Нет одобренных комментариев",
+  "AdminBlogComments.noneApprovedHint": "Одобренные комментарии показываются под постом.",
+  "AdminBlogComments.noneRemoved": "Нет убранных комментариев",
+  "AdminBlogComments.noneRemovedHint": "Убранные комментарии хранятся здесь.",
+  "AdminBlogComments.on": "К посту {title}",
+  "AdminBlogComments.noName": "Без имени",
+  "AdminBlogComments.approve": "Одобрить",
+  "AdminBlogComments.approveFor": "Одобрить комментарий от {name}",
+  "AdminBlogComments.remove": "Убрать",
+  "AdminBlogComments.removeFor": "Убрать комментарий от {name}",
+  "AdminBlogComments.removeTitle": "Убрать этот комментарий?",
+  "AdminBlogComments.removeText":
+    "Читатели его не увидят. Вы сможете снова одобрить его в списке убранных.",
+  "AdminBlogComments.removeConfirm": "Убрать комментарий",
+  "AdminBlogComments.cancel": "Отмена",
+  "AdminBlogComments.doneApproved": "Комментарий одобрен. Он появился под постом.",
+  "AdminBlogComments.doneRemoved": "Комментарий убран.",
   "AdminBlogChannels.title": "Каналы продвижения",
   "AdminBlogChannels.subtitle":
     "Места, где вы делитесь постами. Каждый канал попадает в чек-лист всех постов, которым он подходит.",
@@ -696,7 +735,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "Не удалось разместить: {reason}. Попробуйте ещё раз или разместите вручную и отметьте размещённым.",
   "AdminBlogSharing.autoNoKey":
-    "Начнёт размещаться автоматически, когда в env-файле сервера появится <key>{key}</key>. А пока разместите вручную.",
+    "Ждёт <key>{key}</key> в env-файле сервера. Когда укажете, выполните деплой и нажмите «Повторить». А пока разместите вручную.",
   "AdminBlogSharing.views": "Просмотры",
   "AdminBlogSharing.reactions": "Реакции",
   "AdminBlogSharing.comments": "Комментарии",
@@ -907,6 +946,12 @@ export default {
     "few": "{count} слова · {minutes} мин чтения",
     "many": "{count} слов · {minutes} мин чтения",
     "other": "{count} слова · {minutes} мин чтения",
+  },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} символ · {minutes} мин чтения",
+    "few": "{count} символа · {minutes} мин чтения",
+    "many": "{count} символов · {minutes} мин чтения",
+    "other": "{count} символа · {minutes} мин чтения",
   },
   "AdminBlogEditor.previewError": "Не удалось показать предпросмотр. Попробуйте чуть позже.",
   "AdminBlogEditor.rendering": "Готовим предпросмотр",

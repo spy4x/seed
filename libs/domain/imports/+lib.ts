@@ -55,6 +55,16 @@ export const IMPORT_INPUT_PAYLOAD_MAX_BYTES = 16 * 1024
 /** The largest file any kind may accept: the API reads no more than this. */
 export const IMPORT_FILE_MAX_BYTES = 5 * 1024 * 1024
 
+/**
+ * How many imports of one group may wait with their file stored (reading, ready, needing input or
+ * saving). The file sits in the database until the import is saved, failed or cancelled, so
+ * without a cap one member could fill the disk with uploads.
+ */
+export const IMPORT_PENDING_MAX = 5
+
+/** The most bytes the waiting imports of one group may hold, the new file included. */
+export const IMPORT_PENDING_BYTES_MAX = 20 * 1024 * 1024
+
 /** The longest file name kept, in characters. */
 export const IMPORT_FILE_NAME_MAX_LENGTH = 255
 
@@ -234,6 +244,7 @@ export type ImportErrorCode =
   | "VERSION_CONFLICT"
   | "ROLE_INSUFFICIENT"
   | "IMPORT_BUSY"
+  | "UPLOADS_PENDING"
 
 export class ImportError extends Error {
   constructor(

@@ -214,11 +214,12 @@ Deno.test("profile pictures against Postgres", async (t) => {
         await reserveUpload(sql, picture, ATTACHMENT_UPLOAD_BUDGET)
         const attachment = { ...pictureUpload(editor), recordKind: `note`, recordId: note.id }
         await reserveUpload(sql, attachment, ATTACHMENT_UPLOAD_BUDGET)
-        const asNote = { recordKind: `note` }
+        const asNote = { recordKind: `note`, recordTable: `notes`, groupId }
 
         expect(await settleUpload(sql, picture.id, editor, asNote)).toBe(null)
         expect(await settleUpload(sql, attachment.id, editor, `picture`)).toBe(null)
-        expect(await settleUpload(sql, attachment.id, editor, { recordKind: `task` })).toBe(null)
+        expect(await settleUpload(sql, attachment.id, editor, { ...asNote, recordKind: `task` }))
+          .toBe(null)
         expect(await settleUpload(sql, picture.id, owner, `picture`)).toBe(null)
         expect((await settleUpload(sql, picture.id, editor, `picture`))?.id).toBe(picture.id)
         expect(await settleUpload(sql, picture.id, editor, `picture`)).toBe(null)

@@ -447,6 +447,7 @@ export default {
   },
   "DemoPlans.start":
     "В демо вы начинаете на бесплатном тарифе, а сменить его можно на странице оплаты вашей группы.",
+  "DemoPlans.tax": "Цены указаны с НДС и налогом с продаж там, где они взимаются.",
   "DemoPlan.freeDescription": "Чтобы попробовать.",
   "DemoPlan.freeNotes": "До 10 заметок",
   "DemoPlan.freeMembers": "До 3 участников",
@@ -998,6 +999,10 @@ export default {
   "Compare.heroTitle": "Сравнение SaaS-шаблонов: Seed и ещё пять стартеров",
   "Compare.postsTitle": "Альтернативы каждому стартеру подробно",
   "Compare.postLink": "Альтернативы {product}",
+  "Compare.guidesTitle": "Другие сравнения",
+  "Compare.guideHono": "Шаблон SaaS на Hono",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast, Supastarter или MakerKit",
+  "Compare.guideOpenSource": "Лучшие open-source шаблоны SaaS",
   "Compare.heroLead":
     "Seed — бесплатный стартер SaaS под MIT для продуктов, которыми пользуются группы людей, и работает он на одном арендованном сервере. Здесь он рядом с пятью другими стартерами и шаблонами SaaS.",
   "Compare.checked": "Проверено",
@@ -1476,7 +1481,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "Продажи за рубеж могут обязать вас платить налог в странах клиентов с первой же продажи.",
   "LaunchChecklistItem.billingTaxLeft":
-    "Инструкция по оплате описывает налоговое поведение цены в Stripe; регистрация и отчётность — ваши.",
+    "Seed включает Stripe Tax при оплате настройкой BILLING_TAX; регистрация плательщиком НДС и отчётность — на вас.",
   "LaunchChecklistItem.billingReceipts": "Отправляйте чеки и счета за каждый платёж.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Компании не могут провести платёж без счёта, и они его попросят.",

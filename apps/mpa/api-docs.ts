@@ -14,9 +14,9 @@ export const EXAMPLE_ORIGIN = `https://app.example.com`
 /** The reference's title, summary and the date its text last changed. */
 export const API_DOCS_HEAD = {
   title: `${SITE_NAME} API reference: personal API tokens`,
-  description: `Use a personal API token to read and change a group's notes and tags from a ` +
-    `script or another service. Quick start, endpoints, limits and every error.`,
-  updated: `2026-12-18`,
+  description: `Use a personal API token to read or export a group and change its notes, files ` +
+    `and tags from a script or service. Quick start, endpoints, limits, errors.`,
+  updated: `2026-12-19`,
 } as const
 
 /**

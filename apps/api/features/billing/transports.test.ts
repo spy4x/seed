@@ -75,6 +75,7 @@ function stack(
     now = NOW,
     trialRequiresCard = true,
     promotionCodes = false,
+    tax = false,
     members = 1,
     handedOver = false,
     trialGroup = null,
@@ -96,6 +97,7 @@ function stack(
     now?: Date
     trialRequiresCard?: boolean
     promotionCodes?: boolean
+    tax?: boolean
   } = {},
 ) {
   const recorder: Recorder = { checkouts: [], portals: [] }
@@ -130,6 +132,7 @@ function stack(
     graceDays: 7,
     trialRequiresCard,
     promotionCodes,
+    tax,
     now: () => now,
     plans,
   }
@@ -330,6 +333,23 @@ describe("billing over REST", () => {
       allowPromotionCodes: true,
     })
     expect(off.recorder.checkouts[0]).not.toHaveProperty("allowPromotionCodes")
+  })
+
+  it("has checkout collect tax only when the setup turns it on", async () => {
+    const trial = stack({ tax: true })
+    const returning = stack({ tax: true, customer: "cus_1" })
+    const off = stack()
+
+    await trial.call(OWNER, "POST", "/checkout", { planId: "pro" })
+    await returning.call(OWNER, "POST", "/checkout", { planId: "pro" })
+    await off.call(OWNER, "POST", "/checkout", { planId: "pro" })
+
+    expect(trial.recorder.checkouts[0]).toMatchObject({ trialDays: 14, automaticTax: true })
+    expect(returning.recorder.checkouts[0]).toMatchObject({
+      customerId: "cus_1",
+      automaticTax: true,
+    })
+    expect(off.recorder.checkouts[0]).not.toHaveProperty("automaticTax")
   })
 
   it("tells the owner, and no one else, that the trial ends soon", async () => {
