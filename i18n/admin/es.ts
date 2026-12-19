@@ -1763,6 +1763,7 @@ export default {
   "AdminGroup.noMembers": "No hay miembros.",
   "AdminGroup.blocked": "Bloqueado",
   "AdminGroup.you": "Tú",
+  "AdminGroup.guest": "Invitado",
   "AdminGroup.joined": "Se unió <when></when>",
   "AdminGroup.memberActions": "Acciones de {name}",
   "AdminGroup.removeFromGroup": "Quitar del grupo",

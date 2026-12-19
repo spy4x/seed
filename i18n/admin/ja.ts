@@ -1609,6 +1609,7 @@ export default {
   "AdminGroup.noMembers": "メンバーはいません。",
   "AdminGroup.blocked": "ブロック中",
   "AdminGroup.you": "自分",
+  "AdminGroup.guest": "ゲスト",
   "AdminGroup.joined": "<when></when>に参加",
   "AdminGroup.memberActions": "{name}の操作",
   "AdminGroup.removeFromGroup": "グループから外す",

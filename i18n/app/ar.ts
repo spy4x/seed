@@ -670,6 +670,7 @@ export default {
     "other": "يُعرض أول {shown} من أصل {count} عضو.",
   },
   "GroupMembers.you": "أنت",
+  "GroupMembers.guest": "ضيف",
   "GroupMembers.lastSeen": "آخر ظهور <value>{when}</value>",
   "GroupMembers.saving": "جارٍ الحفظ…",
   "GroupMembers.actions": "إجراءات {name}",

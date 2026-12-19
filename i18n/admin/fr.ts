@@ -1781,6 +1781,7 @@ export default {
   "AdminGroup.noMembers": "Aucun membre.",
   "AdminGroup.blocked": "Bloqué",
   "AdminGroup.you": "Vous",
+  "AdminGroup.guest": "Invité",
   "AdminGroup.joined": "Membre depuis <when></when>",
   "AdminGroup.memberActions": "Actions pour {name}",
   "AdminGroup.removeFromGroup": "Retirer du groupe",
