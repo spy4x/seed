@@ -6,7 +6,7 @@ title: "Como criar uma paleta de comandos Ctrl+K (command palette) que funciona 
 seoTitle: "Paleta de comandos Ctrl+K: como criar uma que funciona offline"
 description: "Uma paleta de comandos Ctrl+K deve rodar o app inteiro, perdoar erros de digitação e o layout de teclado errado, e continuar funcionando offline. Veja como o Seed monta a dele a partir de uma única lista de comandos."
 tldr:
-  - "Uma paleta de comandos deve rodar o app, não só buscar nele. Páginas, ações de criar e configurações são comandos, e uma configuração muda no instante em que você aperta Enter."
+  - "Uma paleta de comandos deve rodar o app inteiro. Páginas, ações de criar e configurações são comandos, e uma configuração muda no instante em que você aperta Enter."
   - "Case o início das palavras, aceite um erro de digitação por palavra e leia a busca no outro layout de teclado. Assim \"notse\" acha Notes e \"ntvf\" acha Theme."
   - "Nunca termine em \"No results\". Ofereça criar o que foi digitado, busque na cópia do dispositivo quando o servidor estiver fora de alcance e esmaeça o que precisa de conexão."
   - "Mantenha tudo em uma lista pura: o estado do app entra, comandos saem. As teclas vêm da única lista de atalhos do app, então a paleta e o diálogo de atalhos nunca discordam."
@@ -42,15 +42,14 @@ os comandos que batem dividem uma única seção, Commands (comandos), cada linh
 seção, e Create logo abaixo deles. Os exemplos usam o app em inglês, por isso os nomes aparecem
 como na tela. Algumas escolhas que valeram a pena:
 
-- **Configurações agem na hora.** Digite `light` e aperte Enter: a página fica clara e a paleta
-  continua aberta. Digite `dark`, Enter, e você está de volta. Nada de ir até uma página de
-  configurações para ver se gostou.
-- **As teclas ficam ao lado dos comandos.** New note mostra sua tecla, N, na própria linha. Um
+- Configurações agem na hora. Digite `light` e aperte Enter: a página fica clara e a paleta
+  continua aberta. Digite `dark`, Enter, e você está de volta. Você nunca precisa ir até uma
+  página de configurações para ver se gostou.
+- Cada comando mostra sua tecla na própria linha: New note mostra N. Um
   atalho de duas teclas, como G depois N para a página Notes, aparece no diálogo Keyboard shortcuts
   (atalhos de teclado), que lê a mesma lista de comandos. A cola já vem embutida.
-- **`>` significa só comandos.** Comece a busca com `>` e continue digitando: notas e grupos saem
-  da frente.
-- **Enter espera a resposta.** A paleta dá uma resposta por busca, notas incluídas. Aperte Enter
+- Uma busca que começa com `>` acha só comandos, e notas e grupos saem da frente.
+- Enter espera a resposta. A paleta dá uma resposta por busca, notas incluídas. Aperte Enter
   antes de o servidor responder e ela espera, então você nunca abre a linha que por acaso estava em
   primeiro meio segundo antes.
 
@@ -90,8 +89,8 @@ linhas que não têm nada a ver com o que você queria, e ele continua sem saber
 palavra. Início de palavra mais um erro de digitação é mais rígido, e isso combina com nomes curtos
 feitos para gente.
 
-Um erro por palavra é o limite. Dois erros na mesma palavra não acham nada: é um matcher, não um
-leitor de mentes. O matcher fica numa biblioteca compartilhada sob licença MIT,
+Um erro por palavra é o limite. Dois erros na mesma palavra não acham nada, e por mim tudo
+bem: depois do segundo erro ele estaria chutando. O matcher fica numa biblioteca compartilhada sob licença MIT,
 [`@spy4x/platform`](https://jsr.io/@spy4x/platform), que você pode importar sem o resto do Seed.
 Ele prepara os nomes de cada comando uma vez só, então cada tecla paga só pela ordenação.
 
@@ -104,8 +103,7 @@ Digite `Palette demo`. Nada se chama assim, então a seção Create oferece `New
 demo”`. Enter abre o formulário de nova nota com o título preenchido. Ctrl+Enter pula o
 formulário: a nota é criada e aberta.
 
-Essas linhas são montadas a partir da busca, nunca comparadas com ela, então qualquer texto as
-recebe:
+Essas linhas são montadas a partir da própria busca, então qualquer texto as recebe:
 
 ```ts
 export function quickCreateRows(context: PaletteContext, query: string): PaletteOption[] {
@@ -128,10 +126,12 @@ o que os botões da página ofereceriam.
 
 ## Como ela continua funcionando offline?
 
-Duas coisas podem dar errado sem rede: a busca não tem a quem perguntar, e alguns comandos não têm
-quem os execute. A paleta trata cada uma separadamente.
+Sem rede, a busca não tem a quem perguntar, e alguns comandos não têm quem os execute. A paleta
+trata cada caso separadamente.
 
-**A busca recorre ao dispositivo.** O app do Seed já guarda uma cópia das suas notas no banco local
+### A busca recorre à cópia no dispositivo
+
+O app do Seed já guarda uma cópia das suas notas no banco local
 do navegador (essa é
 [a camada offline-first](/blog/offline-first-preact-signals-local-database-sync), em inglês). A
 paleta pergunta primeiro ao servidor e, quando não consegue alcançá-lo, busca nessa cópia:
@@ -153,7 +153,7 @@ return async (query, signal) => {
 
 Esse é o
 [`apps/spa/src/state/search.ts`](https://github.com/spy4x/seed/blob/main/apps/spa/src/state/search.ts).
-Três detalhes nele importam:
+Em volta desse recurso:
 
 - O título da seção muda para "Notes on this device" (notas neste dispositivo), para você saber
   que a resposta pode ser mais antiga que a do servidor.
@@ -167,7 +167,9 @@ e perdoa os mesmos deslizes. Desligue a rede na demo, digite `pallette` com dois
 "Palette demo" que você criou acima com Ctrl+Enter aparece. Com `зфдуееу` também, que é a mesma
 palavra digitada no layout russo.
 
-**Comandos que precisam do servidor continuam na lista.** Offline, "New group" ou "Delete my
+### Comandos que precisam do servidor continuam na lista, apagados
+
+Offline, "New group" ou "Delete my
 account" poderiam sumir da lista sem aviso. Aí você ficaria se perguntando se o recurso existe.
 Em vez disso, eles ficam onde estavam, esmaecidos, com "Needs a connection" (precisa de conexão)
 ao lado:
@@ -197,7 +199,7 @@ function needsServer(context: PaletteContext, option: PaletteOption): PaletteOpt
 New note e New tag não estão nessa lista. Eles funcionam offline: a escrita espera numa fila e
 sai quando a conexão volta.
 
-## Como ela é construída? Uma lista de comandos
+## Por que todos os comandos ficam numa lista pura?
 
 O registro inteiro é o
 [`libs/ui/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.ts).
@@ -245,8 +247,8 @@ o resto é compartilhado.
 
 ## Como um produto adiciona os próprios registros?
 
-O Seed é um template inicial, então a paleta precisa achar coisas de que eu nunca ouvi falar: suas
-faturas, contatos, projetos. Um produto os entrega como registros:
+O Seed é um template inicial, então a paleta precisa achar coisas de que eu nunca ouvi falar, como
+suas faturas ou contatos. Um produto os entrega como registros:
 
 ```ts
 export interface PaletteRecord {
