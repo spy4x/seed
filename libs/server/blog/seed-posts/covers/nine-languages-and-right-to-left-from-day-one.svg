@@ -47,10 +47,6 @@
     <filter id="lift" x="-40%" y="-50%" width="180%" height="220%">
       <feGaussianBlur stdDeviation="7" />
     </filter>
-    <filter id="fibre" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency=".69" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="saturate" values="0" />
-    </filter>
     <clipPath id="disc">
       <circle r="228" />
     </clipPath>
@@ -145,5 +141,4 @@
     <use xlink:href="#round" transform="translate(-357 188) skewY(12) scale(.92)" />
     <use xlink:href="#square" transform="translate(345 168) skewY(-12) scale(-.95 .94)" />
   </g>
-  <path d="M0 0H1600V900H0Z" filter="url(#fibre)" opacity=".085" />
 </svg>

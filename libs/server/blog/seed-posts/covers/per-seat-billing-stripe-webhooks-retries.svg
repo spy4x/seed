@@ -50,10 +50,6 @@
     <filter id="soft" x="-60%" y="-100%" width="220%" height="300%">
       <feGaussianBlur stdDeviation="5" />
     </filter>
-    <filter id="grain">
-      <feTurbulence type="fractalNoise" baseFrequency=".69" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="saturate" values="0" />
-    </filter>
 
     <g id="standard">
       <path d="M-89 141l104-38 24 5q10 4 0 10l-101 39q-10 4-26-4-10-6-1-12" fill="#282532" />
@@ -124,75 +120,77 @@
   </defs>
 
   <path fill="url(#paper)" d="M0 0h1600v900H0z" />
-  <path d="M320 579L516 518l904 166-185 88z" fill="#665374" opacity=".22" filter="url(#diffuse)" />
-  <path d="M321 585l123-46 926 163-128 47z" fill="#4d365e" opacity=".15" filter="url(#soft)" />
-  <g transform="translate(507 447)">
-    <use xlink:href="#standard" x="-112" y="-20" />
-    <use xlink:href="#standard" x="113" y="20" />
-    <use xlink:href="#standard" x="338" y="60" />
-    <use xlink:href="#standard" x="563" y="100" />
-    <use xlink:href="#standard" x="788" y="140" />
-    <use xlink:href="#seat" x="675" y="120" />
-    <use xlink:href="#arm" x="788" y="140" />
-    <ellipse cx="675" cy="126" rx="59" ry="15" fill="#321347" opacity=".4" filter="url(#soft)" />
-    <use xlink:href="#seat" x="450" y="80" />
-    <use xlink:href="#arm" x="563" y="100" />
-    <use xlink:href="#seat" x="225" y="40" />
-    <use xlink:href="#arm" x="338" y="60" />
-    <use xlink:href="#seat" />
-    <use xlink:href="#arm" x="113" y="20" />
-    <use xlink:href="#arm" x="-112" y="-20" />
+  <g transform="translate(179 112.5) scale(.75)">
+    <path d="M320 579L516 518l904 166-185 88z" fill="#665374" opacity=".22"
+      filter="url(#diffuse)" />
+    <path d="M321 585l123-46 926 163-128 47z" fill="#4d365e" opacity=".15" filter="url(#soft)" />
+    <g transform="translate(507 447)">
+      <use xlink:href="#standard" x="-112" y="-20" />
+      <use xlink:href="#standard" x="113" y="20" />
+      <use xlink:href="#standard" x="338" y="60" />
+      <use xlink:href="#standard" x="563" y="100" />
+      <use xlink:href="#standard" x="788" y="140" />
+      <use xlink:href="#seat" x="675" y="120" />
+      <use xlink:href="#arm" x="788" y="140" />
+      <ellipse cx="675" cy="126" rx="59" ry="15" fill="#321347" opacity=".4" filter="url(#soft)" />
+      <use xlink:href="#seat" x="450" y="80" />
+      <use xlink:href="#arm" x="563" y="100" />
+      <use xlink:href="#seat" x="225" y="40" />
+      <use xlink:href="#arm" x="338" y="60" />
+      <use xlink:href="#seat" />
+      <use xlink:href="#arm" x="113" y="20" />
+      <use xlink:href="#arm" x="-112" y="-20" />
 
-    <g transform="translate(-6 9)">
-      <use xlink:href="#planted" />
-      <path d="M0-76Q-2-157-24-199M-5-126Q16-177 44-196M-2-98Q-27-142-58-149" stroke="#3a2845"
-        stroke-width="6" fill="none" stroke-linecap="round" />
-      <use xlink:href="#round" transform="translate(-21 -187) rotate(-4) scale(.92 1.07)" />
-      <use xlink:href="#round" transform="translate(28 -182) rotate(48) scale(.9 1.1)" />
-      <use xlink:href="#round" transform="translate(-10 -147) rotate(-47) scale(1 .94)" />
-      <use xlink:href="#round" transform="translate(-5 -127) rotate(69) scale(.84 1.19)" />
-      <use xlink:href="#round" transform="translate(-29 -131) rotate(-80) scale(.74 .94)" />
-      <use xlink:href="#round" transform="translate(1 -94) rotate(96) scale(.64 .84)" />
+      <g transform="translate(-6 9)">
+        <use xlink:href="#planted" />
+        <path d="M0-76Q-2-157-24-199M-5-126Q16-177 44-196M-2-98Q-27-142-58-149" stroke="#3a2845"
+          stroke-width="6" fill="none" stroke-linecap="round" />
+        <use xlink:href="#round" transform="translate(-21 -187) rotate(-4) scale(.92 1.07)" />
+        <use xlink:href="#round" transform="translate(28 -182) rotate(48) scale(.9 1.1)" />
+        <use xlink:href="#round" transform="translate(-10 -147) rotate(-47) scale(1 .94)" />
+        <use xlink:href="#round" transform="translate(-5 -127) rotate(69) scale(.84 1.19)" />
+        <use xlink:href="#round" transform="translate(-29 -131) rotate(-80) scale(.74 .94)" />
+        <use xlink:href="#round" transform="translate(1 -94) rotate(96) scale(.64 .84)" />
+      </g>
+      <g transform="translate(219 49)">
+        <use xlink:href="#planted" />
+        <use xlink:href="#blade" transform="translate(0 -78) rotate(-22) scale(.87 1.98)" />
+        <use xlink:href="#blade" transform="translate(4 -77) rotate(16) scale(1.05 2.25)" />
+        <use xlink:href="#blade" transform="translate(-4 -78) rotate(-47) scale(.9 1.43)" />
+        <use xlink:href="#blade" transform="translate(6 -78) rotate(49) scale(.79 1.36)" />
+        <use xlink:href="#blade" transform="translate(1 -74) rotate(-6) scale(.94 1.36)" />
+        <use xlink:href="#blade" transform="translate(0 -74) rotate(68) scale(.67 .88)" />
+        <use xlink:href="#blade" transform="translate(0 -74) rotate(-71) scale(.65 .83)" />
+      </g>
+      <g transform="translate(444 89)">
+        <use xlink:href="#planted" />
+        <path d="M1-75Q21-158-6-209M6-136Q-10-186-53-196M7-157Q22-200 53-211M3-91Q-8-136-48-145"
+          fill="none" stroke="#37263e" stroke-width="5" stroke-linecap="round" />
+        <use xlink:href="#blade" transform="translate(-3 -201) rotate(-14) scale(1.05 .94)" />
+        <use xlink:href="#blade" transform="translate(23 -186) rotate(52) scale(.94 .96)" />
+        <use xlink:href="#blade" transform="translate(-18 -177) rotate(-61) scale(1.06 .98)" />
+        <use xlink:href="#blade" transform="translate(6 -142) rotate(83) scale(1 1.02)" />
+        <use xlink:href="#blade" transform="translate(-9 -119) rotate(-73) scale(.86 .95)" />
+        <use xlink:href="#blade" transform="translate(4 -89) rotate(58) scale(.78 .74)" />
+      </g>
     </g>
-    <g transform="translate(219 49)">
-      <use xlink:href="#planted" />
-      <use xlink:href="#blade" transform="translate(0 -78) rotate(-22) scale(.87 1.98)" />
-      <use xlink:href="#blade" transform="translate(4 -77) rotate(16) scale(1.05 2.25)" />
-      <use xlink:href="#blade" transform="translate(-4 -78) rotate(-47) scale(.9 1.43)" />
-      <use xlink:href="#blade" transform="translate(6 -78) rotate(49) scale(.79 1.36)" />
-      <use xlink:href="#blade" transform="translate(1 -74) rotate(-6) scale(.94 1.36)" />
-      <use xlink:href="#blade" transform="translate(0 -74) rotate(68) scale(.67 .88)" />
-      <use xlink:href="#blade" transform="translate(0 -74) rotate(-71) scale(.65 .83)" />
-    </g>
-    <g transform="translate(444 89)">
-      <use xlink:href="#planted" />
-      <path d="M1-75Q21-158-6-209M6-136Q-10-186-53-196M7-157Q22-200 53-211M3-91Q-8-136-48-145"
-        fill="none" stroke="#37263e" stroke-width="5" stroke-linecap="round" />
-      <use xlink:href="#blade" transform="translate(-3 -201) rotate(-14) scale(1.05 .94)" />
-      <use xlink:href="#blade" transform="translate(23 -186) rotate(52) scale(.94 .96)" />
-      <use xlink:href="#blade" transform="translate(-18 -177) rotate(-61) scale(1.06 .98)" />
-      <use xlink:href="#blade" transform="translate(6 -142) rotate(83) scale(1 1.02)" />
-      <use xlink:href="#blade" transform="translate(-9 -119) rotate(-73) scale(.86 .95)" />
-      <use xlink:href="#blade" transform="translate(4 -89) rotate(58) scale(.78 .74)" />
+
+    <g transform="translate(1182 404)">
+      <path d="M0-900v691M-54-76Q-50-144 0-209 50-144 54-76" fill="none" stroke="#54495c"
+        stroke-width="3.5" stroke-linejoin="round" />
+      <path d="M0-209c-23-22-18-33-8-23 6 5 8 23 8 23 3-14 14-27 17-20 3 7-8 16-17 20" fill="none"
+        stroke="#54495c" stroke-width="3" />
+      <path d="M-4-209h8m-9 4H5" stroke="#392f40" stroke-width="4" stroke-linecap="round" />
+      <use xlink:href="#pot" />
+      <path d="M-54-77l5 21 9 47q3 10 24 13h32q21-3 24-13l9-47 5-21" stroke="#57495f" fill="none"
+        stroke-width="3.5" />
+      <path d="M-54-78l4 7m104-7-4 7" stroke="#3c3143" stroke-linecap="round" stroke-width="6" />
+      <path d="M0-76Q-7-112 5-141" fill="none" stroke="#43145f" stroke-width="5"
+        stroke-linecap="round" />
+      <path d="M1-126Q-22-121-33-159 0-156 1-126" fill="#8e51b9" />
+      <path d="M1-126Q-15-148-33-159 0-156 1-126" fill="#59168B" />
+      <path d="M3-133Q-2-166 33-177 37-140 3-133" fill="#59168B" />
+      <path d="M3-133Q21-148 33-177 37-140 3-133" fill="#9e64c6" />
     </g>
   </g>
-
-  <g transform="translate(1182 404)">
-    <path d="M0-409v200M-54-76Q-50-144 0-209 50-144 54-76" fill="none" stroke="#54495c"
-      stroke-width="3.5" stroke-linejoin="round" />
-    <path d="M0-209c-23-22-18-33-8-23 6 5 8 23 8 23 3-14 14-27 17-20 3 7-8 16-17 20" fill="none"
-      stroke="#54495c" stroke-width="3" />
-    <path d="M-4-209h8m-9 4H5" stroke="#392f40" stroke-width="4" stroke-linecap="round" />
-    <use xlink:href="#pot" />
-    <path d="M-54-77l5 21 9 47q3 10 24 13h32q21-3 24-13l9-47 5-21" stroke="#57495f" fill="none"
-      stroke-width="3.5" />
-    <path d="M-54-78l4 7m104-7-4 7" stroke="#3c3143" stroke-linecap="round" stroke-width="6" />
-    <path d="M0-76Q-7-112 5-141" fill="none" stroke="#43145f" stroke-width="5"
-      stroke-linecap="round" />
-    <path d="M1-126Q-22-121-33-159 0-156 1-126" fill="#8e51b9" />
-    <path d="M1-126Q-15-148-33-159 0-156 1-126" fill="#59168B" />
-    <path d="M3-133Q-2-166 33-177 37-140 3-133" fill="#59168B" />
-    <path d="M3-133Q21-148 33-177 37-140 3-133" fill="#9e64c6" />
-  </g>
-  <path d="M0 0h1600v900H0z" filter="url(#grain)" opacity=".076" />
 </svg>

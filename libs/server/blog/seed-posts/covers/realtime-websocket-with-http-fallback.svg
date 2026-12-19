@@ -33,10 +33,6 @@
     <filter id="mist" x="-50%" y="-80%" width="200%" height="260%">
       <feGaussianBlur stdDeviation="4" />
     </filter>
-    <filter id="paper" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency=".71" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="saturate" values="0" />
-    </filter>
     <g id="fir">
       <path fill="#665774" opacity=".23" d="M-4 0 29-9 58-7 3 3Z" />
       <path stroke="#4a4050" stroke-width="5" d="M0 0V-30" />
@@ -277,5 +273,4 @@
   <use href="#ripple" transform="translate(907 684) scale(.75)" />
   <use href="#ripple" transform="translate(777 712) scale(.34)" />
   <use href="#ripple" transform="translate(1019 623) scale(.46)" />
-  <path fill="#877c99" opacity=".11" filter="url(#paper)" d="M0 0H1600V900H0Z" />
 </svg>

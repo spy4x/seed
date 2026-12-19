@@ -24,13 +24,20 @@ still serves WebP, the format of covers that products drew before SVG.
 
 `HOUSE_STYLE` in `blog-cover.ts` is the source; the script sends it before every scene.
 
-- Flat vector shapes in a gentle isometric view, soft paper grain, soft shadows and generous empty
-  space: calm editorial art, like a technology magazine's.
+- Flat vector shapes in a gentle isometric view, soft shadows and generous empty space: calm
+  editorial art, like a technology magazine's. No paper grain or other full-canvas filter: an
+  `feTurbulence` overlay cost 175-300 ms of paint per cover on a slow phone.
 - One accent, Seed's violet (`#59168B`, the brand's `oklch(0.381 0.176 305)` from
   `libs/ui/brand.css`), with its lavender tints, warm greys and charcoal, on a muted lavender-grey
   background of its own, so the picture sits well on the site's light and dark themes alike.
 - One subject that shows the post's point as a metaphor: a plant on a server, a bridge with a
   ferry below it, a scale.
+- A composition that survives the link-preview card. The card (`apps/mpa/screenshots/blog-og.html`)
+  is 1200×630 and gives the cover its right 600 px (the left in Arabic), cropped to fill. The cover
+  scales by 630 / 900 = 0.7 to 1120×630, so only the middle 600 px shows: canvas x 371 to 1229, full
+  height. The 120 px fade on the cover's title-side edge hides the first 171 px of that (x 371 to 543,
+  or x 1058 to 1229 in Arabic). So the whole subject sits between x 400 and 1200 of the 1600 px
+  canvas, its key parts between about x 550 and 1050, and the sides stay calm background.
 - Never text, letters or numbers, logos or brand marks, code, screenshots, interface mockups,
   people, cartoon characters, memes or photorealism.
 
