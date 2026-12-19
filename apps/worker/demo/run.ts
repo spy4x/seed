@@ -108,8 +108,8 @@ export async function resetDemo(
   if (!(await mayWipeForDemo(sql))) {
     throw new Error(
       `Refusing to wipe the database: it has accounts and none of the demo's fake people. ` +
-        `DEMO_MODE=true belongs only on the demo's own database (docs/demo.md). Turning a ` +
-        `server into a demo needs a deliberate reset.`,
+        `DEMO_MODE=true belongs only on the demo's own database (docs/demo.md); a ` +
+        `demo starts on an empty database.`,
     )
   }
   await wipeDatabase(sql)

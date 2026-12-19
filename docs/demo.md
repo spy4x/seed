@@ -12,8 +12,7 @@ below).
 It is off unless `DEMO_MODE=true`. A product started from the template never turns it on: its
 server holds real people's data. As a second guard, the worker refuses to wipe a database that has
 accounts and none of the demo's fake people (a password on an `example.com` address other than
-`admin@example.com`), and logs the refusal every minute; turning a server into a demo takes a
-deliberate reset.
+`admin@example.com`), and logs the refusal every minute; a demo starts on an empty database.
 
 ## Turning it on
 
