@@ -42,7 +42,7 @@ export default define.page(function ApiDocs({ state }) {
       title="API reference"
       headTitle={API_DOCS_HEAD.title}
       description={API_DOCS_HEAD.description}
-      updated="7 December 2026"
+      updated={API_DOCS_HEAD.updated}
       sections={sections}
       lead={
         <p class="text-sm text-muted">

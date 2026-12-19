@@ -33,6 +33,7 @@ import {
   spaLinks,
   TRY_ENTRY,
   TRY_REL,
+  webPageJsonLd,
 } from "../../site.tsx"
 import { type Site, useSite } from "../../use-site.tsx"
 import { define } from "../../utils.ts"
@@ -87,6 +88,7 @@ function faqItems(t: Translator<string>) {
 /** The page's structured data: the software, its questions, and the page's place. */
 function featuresJsonLd(site: Site, origin: string): unknown[] {
   return [
+    webPageJsonLd(origin, site.language, `/features`, featuresHead(site.t), FEATURES_UPDATED),
     softwareJsonLd(origin, {
       featureList: tiers(site).flatMap((tier) => tier.features.map((feature) => feature.nav)),
     }),
