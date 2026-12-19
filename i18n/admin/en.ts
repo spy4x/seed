@@ -660,7 +660,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "Couldn't post: {reason}. Try again, or post it yourself and mark it posted.",
   "AdminBlogSharing.autoNoKey":
-    "Posts automatically once <key>{key}</key> is set in the server's env file. Until then, post it yourself.",
+    "Waiting for <key>{key}</key> in the server's env file. Once set, deploy and press “Try again”. Until then, post it yourself.",
   "AdminBlogSharing.views": "Views",
   "AdminBlogSharing.reactions": "Reactions",
   "AdminBlogSharing.comments": "Comments",
