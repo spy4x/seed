@@ -9,7 +9,7 @@
 # either way; every run prints the load again when Lighthouse ends, so a red run's log says
 # whether the host was busy. Starts the blog API stand-in (blog-api.ts) on 48412, the built MPA (`deno task
 # mpa:build` first) on port 48410, nginx with gzip in
-# front of it on 48411 (nginx.conf), and Lighthouse CI. Reports land in .lighthouseci/.
+# front of it on 48411 (nginx.conf; production gets that from Traefik's compress middleware), and Lighthouse CI. Reports land in .lighthouseci/.
 # CI runs this script (.woodpecker/ci-browser.yml); run it the same way on a machine, from the repository
 # root. Needs nginx, and a Chromium: `CHROME_PATH`, or the newest one Playwright installed.
 set -euo pipefail

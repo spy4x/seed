@@ -1365,6 +1365,10 @@ services:
       - "traefik.http.routers.mpa-${PROJECT}.rule=Host(`${MPA_DOMAIN:-}`)"
       - "traefik.http.routers.mpa-${PROJECT}.entrypoints=web"
       - "traefik.http.routers.mpa-${PROJECT}.service=mpa-${PROJECT}"
+      # A product without a CDN still sends compressed pages. The SPA and admin nginx already gzip;
+      # the API stays uncompressed on purpose (its JSON carries session data, and it streams).
+      - "traefik.http.routers.mpa-${PROJECT}.middlewares=compress-${PROJECT}"
+      - "traefik.http.middlewares.compress-${PROJECT}.compress=true"
       - "traefik.http.services.mpa-${PROJECT}.loadbalancer.server.port=8080"
       - "traefik.docker.network=proxy"
     # The `proxy` network only: the website needs nothing but Traefik and the API. On one network,
