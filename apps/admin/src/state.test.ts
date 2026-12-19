@@ -195,13 +195,21 @@ it("a sign-out the server fails owes it, naming the operator, or nobody at the c
 })
 
 it("a start whose owed sign-out the server refuses with 401 clears it and reads the session", async () => {
-  const flags = memoryStorage({ [OWED]: `{"userId":7}` })
-  const { api, calls } = fakeApi({ signOut: () => Promise.resolve(fail(401, "Unauthorized")) })
-  const store = createAdminStore(api, forgetNothing, flags)
-  await store.start()
-  expect(calls).toEqual([["signOut", 7], ["me"]])
-  expect(store.session.value.step).toBe("signed-in")
-  expect(flags.getItem(OWED)).toBe(null)
+  const unauthorized = () => Promise.resolve(fail<never>(401, "Unauthorized"))
+  for (
+    const [me, step] of [
+      [undefined, "signed-in"],
+      [unauthorized, "credentials"],
+    ] as const
+  ) {
+    const flags = memoryStorage({ [OWED]: `{"userId":7}` })
+    const { api, calls } = fakeApi({ signOut: unauthorized, me })
+    const store = createAdminStore(api, forgetNothing, flags)
+    await store.start()
+    expect(calls).toEqual([["signOut", 7], ["me"]])
+    expect(store.session.value.step).toBe(step)
+    expect(flags.getItem(OWED)).toBe(null)
+  }
 })
 
 it("a start whose owed sign-out still fails keeps it and stays signed out without reading the session", async () => {
