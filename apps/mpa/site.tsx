@@ -83,7 +83,7 @@ export const OG_IMAGES: Record<OgImageKey, { headline: string; line: string }> =
   },
   subscribe: {
     headline: `What shipped in Seed, briefly.`,
-    line: `A short email when it changes`,
+    line: `A short email when Seed has news`,
   },
 }
 
@@ -643,7 +643,7 @@ function footerGroups(
           : []),
         { label: t.t(`SiteFooter.changelog`), href: href(CHANGELOG_PATH) },
         { label: t.t(`SiteFooter.checklist`), href: href(CHECKLIST_PATH) },
-        { label: t.t(`SiteFooter.status`), href: section(`/features`, `status`) },
+        { label: t.t(`HomeStatus.title`), href: section(`/features`, `status`) },
       ],
     },
     {
