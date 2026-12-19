@@ -85,7 +85,8 @@ Makerkit's prices are its discounted ones; the list prices are $349 and $649. "N
 did not find it on the pages I read, not that the product lacks it.
 
 The [full comparison table](/compare) puts six starters side by side, the Next.js SaaS Starter
-among them.
+among them. [The best open-source SaaS boilerplates](/blog/best-open-source-saas-boilerplates)
+checks ten free kits, in every stack, for which are still maintained.
 
 ## Which alternative should I pick?
 

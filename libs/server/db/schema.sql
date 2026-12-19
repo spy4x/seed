@@ -1868,3 +1868,16 @@ CREATE TABLE catalog_ai_quota (
     used BIGINT DEFAULT 0 NOT NULL,
     PRIMARY KEY (principal, period)
 );
+
+-- #1793: a second paying subscription of one group, which the worker cancels and refunds. See
+-- migration 2027_01_14_0001_billing_duplicate_subscriptions.sql.
+CREATE TABLE billing_duplicate_subscriptions (
+    id UUID PRIMARY KEY,
+    group_id UUID REFERENCES groups(id) ON DELETE SET NULL,
+    provider_subscription_id VARCHAR(255) NOT NULL UNIQUE,
+    provider_customer_id VARCHAR(255) NOT NULL,
+    detected_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    canceled_at TIMESTAMPTZ,
+    refund_id VARCHAR(255),
+    refunded_at TIMESTAMPTZ
+);

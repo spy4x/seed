@@ -366,7 +366,13 @@ export default {
   "AdminBillingCustomer.deleted":
     "Este grupo está na lixeira, mas a assinatura continua sendo cobrada. Cancele a assinatura.",
   "AdminBillingCustomer.handedOver":
-    "Quem paga esta assinatura é o dono anterior do grupo, não o dono mostrado acima. Ela não pode ser renovada: o novo dono assina um plano próprio.",
+    "Quem paga esta assinatura é {owner}, o dono anterior do grupo, não o dono mostrado acima. O cancelamento não pode ser desfeito: o novo dono assina um plano próprio.",
+  "AdminBillingCustomer.handedOverDeleted":
+    "Quem paga esta assinatura é o dono anterior do grupo, cuja conta já foi excluída, não o dono mostrado acima. O cancelamento não pode ser desfeito: o novo dono assina um plano próprio.",
+  "AdminBillingCustomer.handedOverCancelled":
+    "Esta assinatura pertencia a {owner}, o dono anterior do grupo, que a pagava. O novo dono assina um plano próprio.",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "Esta assinatura pertencia ao dono anterior do grupo, cuja conta já foi excluída. O novo dono assina um plano próprio.",
   "AdminBillingCustomer.status": "Situação",
   "AdminBillingCustomer.plan": "Plano",
   "AdminBillingCustomer.perMonth": "Por mês",
@@ -508,6 +514,38 @@ export default {
     "Em cada canal que combina com ele, todo post no ar já tem um link, uma sugestão ou foi pulado.",
   "AdminBlog.showAll": "Mostrar todos os posts",
   "AdminBlog.channels": "Canais de divulgação",
+  "AdminBlog.comments": "Comentários",
+  "AdminBlogComments.title": "Comentários",
+  "AdminBlogComments.subtitle": "Os comentários dos leitores esperam aqui até você aprová-los.",
+  "AdminBlogComments.back": "Voltar ao blog",
+  "AdminBlogComments.show": "Mostrar comentários",
+  "AdminBlogComments.pending": "Em espera",
+  "AdminBlogComments.approved": "Aprovados",
+  "AdminBlogComments.removed": "Removidos",
+  "AdminBlogComments.loading": "Carregando comentários",
+  "AdminBlogComments.listError":
+    "Não foi possível carregar os comentários. Tente de novo daqui a pouco.",
+  "AdminBlogComments.retry": "Tentar de novo",
+  "AdminBlogComments.nonePending": "Nenhum comentário em espera",
+  "AdminBlogComments.nonePendingHint":
+    "Os novos comentários dos leitores aparecem aqui para você aprovar.",
+  "AdminBlogComments.noneApproved": "Nenhum comentário aprovado",
+  "AdminBlogComments.noneApprovedHint": "Os comentários que você aprova aparecem abaixo do post.",
+  "AdminBlogComments.noneRemoved": "Nenhum comentário removido",
+  "AdminBlogComments.noneRemovedHint": "Os comentários que você remove ficam guardados aqui.",
+  "AdminBlogComments.on": "Em {title}",
+  "AdminBlogComments.noName": "Sem nome",
+  "AdminBlogComments.approve": "Aprovar",
+  "AdminBlogComments.approveFor": "Aprovar o comentário de {name}",
+  "AdminBlogComments.remove": "Remover",
+  "AdminBlogComments.removeFor": "Remover o comentário de {name}",
+  "AdminBlogComments.removeTitle": "Remover este comentário?",
+  "AdminBlogComments.removeText":
+    "Os leitores não vão vê-lo. Você pode aprová-lo de novo na lista de removidos.",
+  "AdminBlogComments.removeConfirm": "Remover comentário",
+  "AdminBlogComments.cancel": "Cancelar",
+  "AdminBlogComments.doneApproved": "Comentário aprovado. Ele já aparece abaixo do post.",
+  "AdminBlogComments.doneRemoved": "Comentário removido.",
   "AdminBlogChannels.title": "Canais de divulgação",
   "AdminBlogChannels.subtitle":
     "Os lugares onde você divulga seus posts. Cada um aparece na checklist de todo post que combina com ele.",
@@ -890,6 +928,11 @@ export default {
     "one": "{count} palavra · {minutes} min de leitura",
     "many": "{count} palavras · {minutes} min de leitura",
     "other": "{count} palavras · {minutes} min de leitura",
+  },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} caractere · {minutes} min de leitura",
+    "many": "{count} caracteres · {minutes} min de leitura",
+    "other": "{count} caracteres · {minutes} min de leitura",
   },
   "AdminBlogEditor.previewError":
     "Não foi possível mostrar a pré-visualização. Tente de novo daqui a pouco.",
@@ -1344,7 +1387,8 @@ export default {
   "AdminCatalogSource.slugHint":
     "As estatísticas usam esse código para diferenciar suas fontes: letras minúsculas, números e hifens. Acompanha o nome até você mudá-lo.",
   "AdminCatalogSource.linksNote": {
-    "one": "{count} link continua o mesmo; o novo código conta a partir da próxima visita.",
+    "one":
+      "{count} link existente continua o mesmo; o novo código conta a partir da próxima visita.",
     "many": "Os {count} links continuam os mesmos; o novo código conta a partir da próxima visita.",
     "other":
       "Os {count} links continuam os mesmos; o novo código conta a partir da próxima visita.",
@@ -1377,7 +1421,7 @@ export default {
   "AdminCatalogSources.deleteNoLinks": "Nenhum item tem link para ela ainda.",
   "AdminCatalogSources.deleteLinks": {
     "one":
-      "{count} link dela para de funcionar: quem abrir vai ver “Página não encontrada”. Não dá para desfazer.",
+      "{count} link desta fonte para de funcionar: quem abrir vai ver “Página não encontrada”. Não dá para desfazer.",
     "many":
       "Os {count} links dela param de funcionar: quem abrir um deles vai ver “Página não encontrada”. Não dá para desfazer.",
     "other":
@@ -1935,7 +1979,7 @@ export default {
   "AdminJobs.noRepeatsHint":
     "Uma tarefa passa a se repetir quando a definição dela tem uma agenda.",
   "AdminJobs.retryAllTitle": {
-    "one": "Executar de novo {count} tarefa que falhou?",
+    "one": "Executar de novo {count} tarefa com falha?",
     "many": "Executar de novo as {count} tarefas que falharam?",
     "other": "Executar de novo as {count} tarefas que falharam?",
   },

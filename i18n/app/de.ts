@@ -58,7 +58,8 @@ export default {
   "GroupActivity.forbiddenHint": "Frag einen Admin, wenn du wissen musst, was sich geändert hat.",
   "GroupActivity.loading": "Aktivität wird geladen …",
   "GroupActivity.empty": "Hier ist noch nichts passiert.",
-  "GroupActivity.emptyHint": "Änderungen an der Gruppe und ihren Notizen erscheinen hier.",
+  "GroupActivity.emptyHint":
+    "Änderungen an der Gruppe, ihren Notizen und ihren Tags erscheinen hier.",
   "GroupActivity.emptyHintGroupOnly": "Änderungen an der Gruppe erscheinen hier.",
   "GroupActivity.loadingMore": "Wird geladen …",
   "GroupActivity.loadMore": "Mehr laden",
@@ -646,7 +647,7 @@ export default {
   "Groups.roleEditor": "Bearbeiter",
   "Groups.roleAdmin": "Admin",
   "Groups.roleOwner": "Inhaber",
-  "Groups.loadFailed": "Die Gruppen konnten nicht geladen werden",
+  "Groups.loadFailed": "Die Gruppen konnten nicht geladen werden.",
   "Groups.deleteFailed": "Die Gruppe konnte nicht gelöscht werden",
   "Groups.restoreFailed": "Die Gruppe konnte nicht wiederhergestellt werden",
   "InvitationNew.back": "Zurück zu den Mitgliedern",
@@ -1243,17 +1244,17 @@ export default {
   "NoteMessages.deleteConflict":
     "Jemand hat diese Notiz geändert, deshalb wurde sie nicht gelöscht.",
   "NoteMessages.gone": "Diese Notiz wurde gelöscht.",
-  "NoteMessages.load": "Die Notizen konnten nicht geladen werden",
+  "NoteMessages.load": "Die Notizen konnten nicht geladen werden.",
   "NoteMessages.create": "Die Notiz konnte nicht erstellt werden. Versuche es noch einmal.",
-  "NoteMessages.save": "Die Notiz konnte nicht gespeichert werden",
-  "NoteMessages.delete": "Die Notiz konnte nicht gelöscht werden",
-  "NoteMessages.move": "Die Notizen konnten nicht verschoben werden",
+  "NoteMessages.save": "Die Notiz konnte nicht gespeichert werden.",
+  "NoteMessages.delete": "Die Notiz konnte nicht gelöscht werden.",
+  "NoteMessages.move": "Die Notizen konnten nicht verschoben werden.",
   "NoteMessages.moveOffline":
     "Zum Verschieben von Notizen brauchst du eine Verbindung. Versuche es noch einmal, wenn du wieder online bist.",
   "NoteMessages.moveNone": "Wähle die Notizen aus, die du verschieben willst.",
   "NoteMessages.moveUnsaved":
     "Speichere oder verwirf deine Änderungen, bevor du die Notiz verschiebst.",
-  "NoteMessages.restore": "Die Notiz konnte nicht wiederhergestellt werden",
+  "NoteMessages.restore": "Die Notiz konnte nicht wiederhergestellt werden.",
   "NoteMessages.restoreOffline":
     "Zum Wiederherstellen einer Notiz brauchst du eine Verbindung. Versuche es noch einmal, wenn du wieder online bist.",
   "NoteMessages.restoreGone": "Diese Notiz ist nicht mehr bei den gelöschten Notizen.",

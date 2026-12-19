@@ -356,7 +356,13 @@ export default {
   "AdminBillingCustomer.deleted":
     "This group is in the trash, but its subscription is still being charged. Cancel the subscription.",
   "AdminBillingCustomer.handedOver":
-    "The group's previous owner pays for this subscription, not the owner named above. It cannot be renewed: the new owner subscribes with a plan of their own.",
+    "{owner}, the group's previous owner, pays for this subscription, not the owner named above. Its cancellation cannot be undone: the new owner subscribes with a plan of their own.",
+  "AdminBillingCustomer.handedOverDeleted":
+    "The group's previous owner, whose account is now deleted, pays for this subscription, not the owner named above. Its cancellation cannot be undone: the new owner subscribes with a plan of their own.",
+  "AdminBillingCustomer.handedOverCancelled":
+    "This subscription belonged to {owner}, the group's previous owner, who paid for it. The new owner subscribes with a plan of their own.",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "This subscription belonged to the group's previous owner, whose account is now deleted. The new owner subscribes with a plan of their own.",
   "AdminBillingCustomer.status": "Status",
   "AdminBillingCustomer.plan": "Plan",
   "AdminBillingCustomer.perMonth": "Per month",
@@ -494,6 +500,36 @@ export default {
     "Each live post has a link, a suggestion or a skip for every channel it fits.",
   "AdminBlog.showAll": "Show all posts",
   "AdminBlog.channels": "Sharing channels",
+  "AdminBlog.comments": "Comments",
+  "AdminBlogComments.title": "Comments",
+  "AdminBlogComments.subtitle": "Readers' comments wait here until you approve them.",
+  "AdminBlogComments.back": "Back to blog",
+  "AdminBlogComments.show": "Show comments",
+  "AdminBlogComments.pending": "Waiting",
+  "AdminBlogComments.approved": "Approved",
+  "AdminBlogComments.removed": "Removed",
+  "AdminBlogComments.loading": "Loading comments",
+  "AdminBlogComments.listError": "Couldn't load comments. Try again in a moment.",
+  "AdminBlogComments.retry": "Try again",
+  "AdminBlogComments.nonePending": "No comments waiting",
+  "AdminBlogComments.nonePendingHint": "New comments from readers show up here for you to approve.",
+  "AdminBlogComments.noneApproved": "No approved comments",
+  "AdminBlogComments.noneApprovedHint": "Comments you approve show under their post.",
+  "AdminBlogComments.noneRemoved": "No removed comments",
+  "AdminBlogComments.noneRemovedHint": "Comments you remove are kept here.",
+  "AdminBlogComments.on": "On {title}",
+  "AdminBlogComments.noName": "No name",
+  "AdminBlogComments.approve": "Approve",
+  "AdminBlogComments.approveFor": "Approve the comment by {name}",
+  "AdminBlogComments.remove": "Remove",
+  "AdminBlogComments.removeFor": "Remove the comment by {name}",
+  "AdminBlogComments.removeTitle": "Remove this comment?",
+  "AdminBlogComments.removeText":
+    "Readers will not see it. You can approve it again from the Removed list.",
+  "AdminBlogComments.removeConfirm": "Remove comment",
+  "AdminBlogComments.cancel": "Cancel",
+  "AdminBlogComments.doneApproved": "Comment approved. It shows under the post.",
+  "AdminBlogComments.doneRemoved": "Comment removed.",
   "AdminBlogChannels.title": "Sharing channels",
   "AdminBlogChannels.subtitle":
     "The places you share posts in. Each one shows on the checklist of every post it fits.",
@@ -845,6 +881,10 @@ export default {
   "AdminBlogEditor.wordsRead": {
     "one": "{count} word · {minutes} min read",
     "other": "{count} words · {minutes} min read",
+  },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} character · {minutes} min read",
+    "other": "{count} characters · {minutes} min read",
   },
   "AdminBlogEditor.previewError": "Couldn't show the preview. Try again in a moment.",
   "AdminBlogEditor.rendering": "Rendering the preview",

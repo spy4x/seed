@@ -160,8 +160,8 @@ Or ask your AI agent:
 Create my new product "Acme" from https://github.com/spy4x/seed and run it locally
 ```
 
-To use Podman, set `CONTAINER_PROVIDER=podman` in the env file and start Traefik with
-`deno task proxy:start`, which calls Docker.
+To use Podman, set `CONTAINER_PROVIDER=podman` in the env file. `deno task dev` and
+`deno task proxy:start` then run Traefik with Podman.
 
 To keep taking Seed's fixes and features in your product later, see
 [docs/products.md](docs/products.md).

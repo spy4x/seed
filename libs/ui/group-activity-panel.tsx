@@ -22,6 +22,7 @@ import { formatMoney } from "@spy4x/platform/universal/money-core"
 import { useAppText } from "./i18n.ts"
 import { type Message, messageText } from "./message.ts"
 import { roleName } from "./groups-screen.tsx"
+import { ListLoading } from "./notes-screen.tsx"
 import { zoneLabel } from "@spy4x/time/tz"
 
 /** One event as the API sends it: `at` is an ISO timestamp. */
@@ -73,20 +74,20 @@ export function GroupActivityPanel(props: GroupActivityPanelProps): JSX.Element 
       <ErrorState message={error} />
       {events.length === 0
         ? (
-          !error && (
+          !error && (props.loading ? <ListLoading label={t.t(`GroupActivity.loading`)} /> : (
             <Card>
               <EmptyState
                 headingLevel={2}
                 inset
-                title={props.loading ? t.t(`GroupActivity.loading`) : t.t(`GroupActivity.empty`)}
-                description={props.loading ? undefined : t.t(
+                title={t.t(`GroupActivity.empty`)}
+                description={t.t(
                   props.notes === false
                     ? `GroupActivity.emptyHintGroupOnly`
                     : `GroupActivity.emptyHint`,
                 )}
               />
             </Card>
-          )
+          ))
         )
         : (
           <Card>

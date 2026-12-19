@@ -752,6 +752,17 @@ describe("a blog post", () => {
     expect(img).not.toContain(`sizes`)
   })
 
+  it("marks the post's cover and every cover list with the classes the dark theme dims (#1483)", async () => {
+    const post = { ...FULL, coverUrl: null, coverFile: `cron-jobs.webp` }
+    const { get } = await blogSite(answers(post))
+    const page = (await get("/blog/cron-jobs")).body
+    const list = (await get("/blog")).body
+
+    expect(page).toMatch(/<img [^>]*class="[^"]*\bblog-cover\b[^>]*data-e2e="blog-post-cover"/)
+    expect(page).toMatch(/<ul [^>]*class="[^"]*\bblog-covers\b[^>]*data-e2e="post-list"/)
+    expect(list).toMatch(/<ul [^>]*class="[^"]*\bblog-covers\b[^>]*data-e2e="post-list"/)
+  })
+
   it("links its related feature's page under the byline by the page's name, and nothing for an unknown one (#733)", async () => {
     const linked = { ...FULL, relatedFeature: `realtime` }
     const { body } = await (await blogSite(answers(linked))).get("/blog/cron-jobs")

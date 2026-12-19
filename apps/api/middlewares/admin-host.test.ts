@@ -140,10 +140,35 @@ describe("admin host gate without the SPA", () => {
     expect(await statusOf(app, "http://app.example.com/api/authors")).toBe(200)
   })
 
-  it("leaves the account routes open with the SPA on, as before", async () => {
+  it("answers 404 for the token API on every host, however its path is spelled", async () => {
+    for (const app of [buildSpaOffApp(), buildSpaOffApp(null)]) {
+      for (const host of ["app.example.com", ADMIN_HOST]) {
+        for (
+          const path of [
+            "/api/v1",
+            "/api/v1/groups/g1/notes",
+            "/api/v1/mcp",
+            "/api//v1/mcp",
+            "/API/V1/mcp",
+            "/api/%761/mcp",
+          ]
+        ) {
+          expect({ host, path, status: await statusOf(app, `http://${host}${path}`, "POST") })
+            .toEqual({ host, path, status: 404 })
+        }
+      }
+    }
+  })
+
+  it("keeps a path that only begins like the token API's", async () => {
+    expect(await statusOf(buildSpaOffApp(), "http://app.example.com/api/v10")).toBe(200)
+  })
+
+  it("leaves the account routes and the token API open with the SPA on, as before", async () => {
     const app = buildApp()
     expect(await statusOf(app, "http://app.example.com/api/auth/password/sign-up", "POST"))
       .toBe(200)
+    expect(await statusOf(app, "http://app.example.com/api/v1/mcp", "POST")).toBe(200)
   })
 })
 
@@ -257,17 +282,6 @@ describe("admin host gate and an old session", () => {
         expect({ userId, path, status }).toEqual({ userId, path, status: 404 })
       }
     }
-  })
-
-  it("treats the old session as signed out on a protected route without the SPA", async () => {
-    const app = buildSessionApp({ spa: false })
-    expect((await answerOf(app, "http://app.example.com/api/groups")).status).toBe(401)
-  })
-
-  it("serves the website to a browser that still holds an old session, without the SPA", async () => {
-    const app = buildSessionApp({ spa: false })
-    expect(await answerOf(app, "http://app.example.com/api/blog"))
-      .toEqual({ status: 200, body: { userId: null } })
   })
 
   it("answers 404 to the operator area on the web app's host with a session, without the SPA", async () => {

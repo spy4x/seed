@@ -8,8 +8,9 @@
 # keeps the earlier `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` statuses, so it does
 # not block a merge.
 #
-# YAML anchors do not cross files, so all three steps are copies of ci.yml's: ci.yml is the
-# source, and tests/ci-browser-tests.test.ts fails when they differ.
+# YAML anchors do not cross files, so all three steps are copies of ci.yml's, except that `check`
+# runs `deno task check` without ci.yml's reuse lookup: this workflow never runs on a title edit.
+# ci.yml is the source, and tests/ci-browser-tests.test.ts fails on any other difference.
 #
 # A pull request that changes no file yet, such as one holding only the empty commit that claims
 # its issue, runs nothing: `on_empty: false` skips it, and its first real commit runs the checks.
@@ -37,11 +38,7 @@ steps:
     image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     depends_on: [install, secrets]
     commands:
-      - |
-          if [ "$${CI_PIPELINE_EVENT}" != pull_request_metadata ] ||
-             ! deno run --allow-env --allow-net infra/scripts/ci-check.ts; then
-            deno task check
-          fi
+      - deno task check
 
   secrets:
     image: ghcr.io/gitleaks/gitleaks:v8.30.0@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9

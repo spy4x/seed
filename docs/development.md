@@ -16,7 +16,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `dev`                        | Starts Traefik unless one runs, then builds and starts the whole development stack              |
 | `compose`                    | Runs Compose for the project. Refuses a start when a host port it needs is taken               |
 | `proxy:network`              | Creates the shared `proxy` network when it is missing                                           |
-| `proxy:start`                | Starts Traefik on its own. It calls Docker, even under Podman                                   |
+| `proxy:start`                | Starts Traefik on its own, with the engine `CONTAINER_PROVIDER` names                           |
 | `proxy:stop`                 | Stops Traefik                                                                                   |
 | `vapid-key:create`           | Writes new web push keys to `infra/configs/vapid.json`                                          |
 | **Database**                 |                                                                                                 |
