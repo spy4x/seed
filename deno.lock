@@ -126,6 +126,7 @@
     "npm:preact@10.29.8": "10.29.8_preact-render-to-string@6.7.0",
     "npm:preact@^10.29.8": "10.29.8_preact-render-to-string@6.7.0",
     "npm:reflect-metadata@~0.2.2": "0.2.2",
+    "npm:regexparam@3": "3.0.0",
     "npm:source-map-js@1.2.2": "1.2.2",
     "npm:tailwind-merge@3.7.0": "3.7.0",
     "npm:tailwindcss@4.1.18": "4.1.18",
