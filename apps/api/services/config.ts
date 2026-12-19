@@ -5,6 +5,7 @@ import { isSpaOn, readApiEnv, vapidKeysPath, wholeNumber } from "./config-env.ts
 import { isDemoMode } from "@server/auth/demo-accounts.ts"
 import type { SignUpMode } from "./sign-up-gate.ts"
 import { readNotesSetup } from "@server/notes/setup.ts"
+import { isSearchInsightsOn } from "@server/search-insights/settings.ts"
 
 const env = readApiEnv(processEnv)
 // loadConfig names a failing variable but not the rule it broke, so this one says it outright.
@@ -37,6 +38,8 @@ export class Config {
   spa = isSpaOn(env)
   /** The notes example: on unless `NOTES=false` (`readNotesSetup`); off, nothing serves notes. */
   notes = readNotesSetup(processEnv)
+  /** Whether the palette's searches are counted: on unless `SEARCH_INSIGHTS=false`. */
+  searchInsights = isSearchInsightsOn(processEnv)
   /** What one person may upload to attachments and pictures per hour (docs/files.md, "Upload budget"). */
   attachmentUploadBudget = {
     files: wholeNumber(

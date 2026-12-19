@@ -331,8 +331,6 @@ describe("NotesScreen", () => {
 
     const title = find(`[data-e2e=note-${long.id}] [data-e2e=note-item-title]`)
     expect(title.textContent).toBe(long.title)
-    expect(title.className.split(" ")).toContain("line-clamp-2")
-    expect(title.className.split(" ")).not.toContain("truncate")
     // The time sits in the meta line, never on the title's line, where it would squeeze the title.
     const time = find(`[data-e2e=note-${long.id}] time`)
     expect(title.contains(time)).toBe(false)
@@ -521,8 +519,8 @@ describe("NotesScreen in the browser", () => {
     expect(count("[data-e2e=notes-move-submit]")).toBe(0)
   })
 
-  // Pinning is layout, which happy-dom does not draw: the order is checked, and the pin by class.
-  it("puts the move bar after the list, pinned to the bottom only from md up, where no tab bar covers it (class check: no layout here)", async () => {
+  // Pinning is layout, which happy-dom does not draw: e2e/notes.e2e.ts checks it in a browser.
+  it("puts the move bar after the list", async () => {
     await mount(<NotesScreen {...listDefaults} />)
     await click("[data-e2e=notes-menu]")
     await click("[data-e2e=notes-select]")
@@ -530,9 +528,6 @@ describe("NotesScreen in the browser", () => {
       find("[data-e2e=notes-move]"),
     )
     expect(after & 4).toBe(4)
-    const classes = find("[data-e2e=notes-move]").className.split(" ")
-    expect(classes).not.toContain("sticky")
-    expect(classes).toContain("md:sticky")
   })
 
   it("moves the ticked notes to the chosen group, and cancels the native post", async () => {

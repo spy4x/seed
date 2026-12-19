@@ -174,6 +174,10 @@ const REFUSALS: Record<
     status: 409,
     error: `This member is blocked. Unblock them before handing the group over.`,
   },
+  [AdminGroupActOutcome.NoAccess]: {
+    status: 403,
+    error: `Your account can no longer act in the operator area. Sign in again.`,
+  },
 }
 
 /** A user id from the path, or `null` when it is no positive integer Postgres can hold. */

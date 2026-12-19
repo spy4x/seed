@@ -1886,3 +1886,18 @@ CREATE TABLE billing_duplicate_subscriptions (
     refund_id VARCHAR(255),
     refunded_at TIMESTAMPTZ
 );
+
+-- #343: daily counts of what people search for in the palette, with no person in them. Rows older
+-- than 90 days are deleted by the nightly cleanup. See migration 2027_01_16_0001_search_counts.sql.
+CREATE TABLE search_counts (
+    day DATE NOT NULL,
+    query TEXT NOT NULL CHECK (char_length(query) BETWEEN 1 AND 64),
+    sessions INT NOT NULL DEFAULT 0,
+    empty INT NOT NULL DEFAULT 0,
+    picked INT NOT NULL DEFAULT 0,
+    picked_1 INT NOT NULL DEFAULT 0,
+    picked_2 INT NOT NULL DEFAULT 0,
+    picked_3 INT NOT NULL DEFAULT 0,
+    picked_4_plus INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, query)
+);

@@ -10,7 +10,7 @@ import { createFormatters, type DeviceFormat, deviceFormat } from "@spy4x/time/f
 import { isLanguage, LANGUAGES, type Preferences, preferencesDefinition } from "@domain/identity"
 import { type KeptLanguage, pickLanguage, seedAutomaticLocale } from "@platform/i18n.ts"
 import { kept as keptLanguage } from "../i18n.ts"
-import { callCommand, callQuery } from "../modules.ts"
+import { callCommand, callQuery, network } from "../modules.ts"
 import { themeStore } from "./theme.ts"
 
 /** What a screen reader hears when another device changed the preferences on screen. */
@@ -327,5 +327,5 @@ export const preferencesState = createPreferencesState({
   device: deviceFormat,
   requested: () => globalThis.navigator?.languages ?? [],
   keptZone: browserKeptZone,
-  online: () => globalThis.navigator?.onLine !== false,
+  online: () => network.online.peek(),
 })
