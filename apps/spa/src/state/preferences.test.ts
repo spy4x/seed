@@ -503,8 +503,11 @@ describe(`preferences saved close together`, () => {
     const laptop = device(backend)
     await open(laptop)
 
-    laptop.theme.set(ThemeValue.DARK)
     const base = laptop.state.version.value
+    laptop.theme.set(ThemeValue.DARK)
+    // The theme's save reaches the line first, so both drafts wait for the version it makes.
+    await Promise.resolve()
+    await Promise.resolve()
     const first = laptop.state.saveDraft(base, REGION)
     const second = laptop.state.saveDraft(base, { ...REGION, hourCycle: `h12` })
 
