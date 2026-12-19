@@ -50,7 +50,11 @@ test.describe(`without JavaScript`, () => {
     const sources = await video.locator(`source`).evaluateAll((all) =>
       all.map((source) => [source.getAttribute(`src`)!, source.getAttribute(`type`)!])
     )
-    expect(sources.map(([, type]) => type.split(`;`)[0])).toEqual([`video/webm`, `video/mp4`])
+    // The full WebM type, codecs included: a browser skips a source whose codecs it cannot play.
+    expect(sources.map(([, type]) => type)).toEqual([
+      `video/webm; codecs="av01.0.08M.08, opus"`,
+      `video/mp4`,
+    ])
     const poster = (await video.getAttribute(`poster`))!
     for (const [path, type] of [...sources, [poster, `image/webp`]]) {
       const response = await page.request.get(path)
