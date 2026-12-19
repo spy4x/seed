@@ -1119,10 +1119,9 @@ Deno.test("the nightly cleanup removes sign-in code requests older than a day an
   await withFixture(async (fixture) => {
     const [oldId, newId] = [uuidV7(), uuidV7()]
     await fixture.sql`
-      INSERT INTO sign_in_code_requests (id, email, next, requested_by_user_id, language, expires_at, created_at)
-      VALUES
-        (${oldId}, 'old@example.com', '/', null, null, now() - interval '24 hours', now() - interval '25 hours'),
-        (${newId}, 'new@example.com', '/', null, null, now() - interval '22 hours', now() - interval '23 hours')
+      INSERT INTO sign_in_code_requests (id, email, next, expires_at, created_at) VALUES
+        (${oldId}, 'old@example.com', '/', now() - interval '24 hours', now() - interval '25 hours'),
+        (${newId}, 'new@example.com', '/', now() - interval '22 hours', now() - interval '23 hours')
     `
 
     for (const [, run] of cleanupSteps(fixture.sql, null, () => {})) await run()
