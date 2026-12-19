@@ -347,6 +347,17 @@ describe("NotesScreen", () => {
     expect(empty.className.split(" ")).not.toContain("border-dashed")
   })
 
+  it("sets no width of its own, so it fills the column the app's frame gives it", () => {
+    for (
+      const html of [
+        renderToString(<NotesScreen {...listDefaults} />),
+        renderToString(<NoteEditorScreen {...editorDefaults} />),
+      ]
+    ) {
+      expect(html).not.toMatch(/\bmax-w-(?:2xl|3xl|5xl)\b/)
+    }
+  })
+
   it("offers Import notes in the menu to an editor, leading to the notes picker, and never to a viewer", async () => {
     await mount(<NotesScreen {...listDefaults} />)
     await click("[data-e2e=notes-menu]")
