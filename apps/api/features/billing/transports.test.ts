@@ -44,6 +44,8 @@ const ADMIN = 2
 const EDITOR = 3
 const VIEWER = 4
 const STRANGER = 5
+/** A caller `stack().call` sends with no session at all. */
+const NO_SESSION = 0
 /** The time the handlers read; a test that needs another passes it to `stack`. */
 const NOW = new Date("2026-10-01T10:00:00Z")
 
@@ -161,7 +163,9 @@ function stack(
     const app = new Hono<APIContext>()
     app.use("*", async (c, next) => {
       c.set("requestId", "req-billing")
-      c.set("auth", buildAuthData({ user: { id: userId }, session: { userId } }))
+      if (userId !== NO_SESSION) {
+        c.set("auth", buildAuthData({ user: { id: userId }, session: { userId } }))
+      }
       await next()
     })
     app.route("/groups/:groupId/billing", route)
@@ -302,6 +306,17 @@ describe("billing over REST", () => {
     expect(await off.json()).toEqual({
       trial: { enabled: false, used: false, groupId: null, days: 0 },
     })
+  })
+
+  it("refuses a person's trial to a request without a session", async () => {
+    const response = await stack({ trialGroup: OTHER_GROUP }).call(
+      NO_SESSION,
+      "GET",
+      "/billing/trial",
+    )
+
+    expect(response.status).toBe(401)
+    expect(await code(response)).toBe("AUTH_REQUIRED")
   })
 
   it("asks for a card to start a trial unless the setup says a trial needs none", async () => {
