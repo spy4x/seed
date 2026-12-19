@@ -34,7 +34,7 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { expectVersion7Ids } from "./ids.ts"
-import { applyMigrations } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * Deleting one's own account (#144) against a real Postgres: the request, the refusal while a group
@@ -63,26 +63,26 @@ function totpCode(timestamp: number): string {
   }).generate({ timestamp })
 }
 
-/** Runs `body` against a fresh schema with every migration applied, and drops the schema after. */
+/** Runs `body` against a copy of the migrated database, and drops the copy after. */
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
-  const schema = `account_deletion_test_${uuidV7().replaceAll("-", "")}`
+  const database = `account_deletion_test_${uuidV7().replaceAll("-", "")}`
   const sql = postgres({
     ...settings,
     max: 10,
     transform: postgres.camel,
-    // Named after the schema, so `waitUntilBlockedBy` sees this file's connections only.
-    connection: { options: `-c search_path=${schema}`, application_name: schema },
+    database,
+    // Named after the database, so `waitUntilBlockedBy` sees this file's connections only.
+    connection: { application_name: database },
     onnotice: () => {},
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    await applyMigrations(sql)
+    await createTestDatabase(admin, database)
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, database)
     await admin.end({ timeout: 5 })
   }
 }
