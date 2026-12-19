@@ -26,8 +26,8 @@ The five rules that matter most:
    growing.
 
 What Seed lacks most: an agent cannot **operate** it (the admin app needs a person's password, and
-the token API reaches only notes, their files, tags and the group's reads and export), and it cannot **follow a request through the logs** (the API's
-lines carry the request id, the worker's and the jobs' do not). Its reading and writing side is already strong.
+the token API reaches only notes, their files, tags and the group's reads and export), and it cannot **follow a request through the logs** (lines
+through the API's logger carry the request id, the worker's and the jobs' do not). Its reading and writing side is already strong.
 
 ## The definition
 
