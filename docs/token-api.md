@@ -445,12 +445,13 @@ Answers `{ "members": [...], "memberCount": 2 }`, in the order they joined. Each
 `GET /api/v1/groups/{groupId}/changes?after=<sequence>`
 
 Answers the notes and tags created, changed or deleted after `after`, so a script can keep a copy
-of the group without reading it whole each time. Start with `after=0`.
+of the group without reading it whole each time. Start with `after=0`: that answer is the whole
+group and holds no `tombstones`, so it replaces the script's copy instead of updating it.
 
 ```json
 {
   "status": "changes",
-  "after": 0,
+  "after": 42,
   "through": 43,
   "current": 43,
   "more": false,
@@ -462,8 +463,8 @@ of the group without reading it whole each time. Start with `after=0`.
 `upserts` holds each changed record as it is now, by kind; `tombstones` the ones deleted or moved
 out of the group. Store `through` and ask again with `after=<through>` while `more` is `true`. An
 answer of `{ "status": "too-old", "current": 43 }` means the server no longer knows what changed
-since `after`: read the group in full again from `after=0`. `after` must be a whole number of up to
-16 digits, with no sign or leading zero; anything else answers `400` `INVALID_REQUEST`.
+since `after`: read the group in full again from `after=0`. `after` must be a whole number from 0 to
+9007199254740991, with no sign or leading zero; anything else answers `400` `INVALID_REQUEST`.
 
 ## Group activity
 
