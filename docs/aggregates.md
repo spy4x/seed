@@ -43,7 +43,9 @@ payloads'. The authorization rule is two functions, `assertCanReadNotes(role)` a
 "forbidden", so a stranger cannot learn that a group exists.
 
 Its `deno.json` makes it a workspace member: add it to `workspace` in the root `deno.jsonc`, with
-an `@domain/notes` alias, or its tests never run. Add it to the `COPY` lines of `Dockerfile.base`.
+an `@domain/notes` alias, or its tests never run. The file holds `exports` at most and no `tasks`:
+tests and type checks run from the root (`deno task check`). Add it to the `COPY` lines of
+`Dockerfile.base`.
 
 ### 2. Database: `libs/server/db/`
 

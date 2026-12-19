@@ -245,10 +245,6 @@
       "command": "deno outdated -r -u -i",
       "description": "Updates outdated dependencies, asking for each"
     },
-    "update:ubuntu": {
-      "command": "sudo apt update && sudo apt full-upgrade -y && sudo apt autoremove -y && sudo apt clean && sudo apt --fix-broken install && sudo do-release-upgrade",
-      "description": "Upgrades the packages of an Ubuntu server, with sudo"
-    },
     "linkedin:sign-in": {
       "command": "deno run -E=LINKEDIN_CLIENT_ID,LINKEDIN_CLIENT_SECRET,LINKEDIN_REDIRECT_PORT -N=www.linkedin.com,api.linkedin.com,127.0.0.1 ./infra/scripts/linkedin-sign-in.ts",
       "description": "Signs in to LinkedIn for the blog's automatic posts and prints the three env lines (docs/blog.md)"
@@ -470,7 +466,6 @@
     // #region Aliases
     "@api/services/": "./apps/api/services/",
     "@api/cqrs/": "./apps/api/cqrs/",
-    "@spa/state/": "./apps/spa/src/state/",
     "@ui/": "./libs/ui/",
     "@domain/api-tokens": "./libs/domain/api-tokens/+lib.ts",
     "@domain/attachments": "./libs/domain/attachments/+lib.ts",
@@ -541,9 +536,6 @@
     // apps/api
     "hono": "jsr:@hono/hono@4.13.8",
     "@hectorm/otpauth": "jsr:@hectorm/otpauth@9.5.2",
-    "qrcode": "jsr:@libs/qrcode@3.1.0",
-
-    // apps/tgbot
 
     // client
     // spy4x/preact-components 18.2.0. Every package is published at one version together, so all
@@ -590,9 +582,6 @@
     // shared/types — 2.2.3 matches spy4x/ts-libs and spy4x/preact-components
     // (spy4x/preact-components#121)
     "arktype": "npm:arktype@2.2.3",
-
-    // server/kv
-    "@iuioiua/redis": "jsr:@iuioiua/redis@1.1.10",
 
     // server/db
     "postgres": "npm:postgres@4.2.0",
