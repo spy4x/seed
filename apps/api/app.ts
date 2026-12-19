@@ -5,7 +5,7 @@ import {
 } from "@spy4x/server/request-log/base-middleware"
 import { securityHeaders } from "@spy4x/server/http/security-headers"
 import { requireBoundUser } from "./middlewares/bound-user.ts"
-import { createAdminHostGate } from "./middlewares/admin-host.ts"
+import { createAdminHostGate, ignoresSession } from "./middlewares/admin-host.ts"
 import { type IsProxyPeer, requireProxyForForwardedHeaders } from "@spy4x/server/http/trusted-proxy"
 import { serveRemoteAddr } from "@spy4x/platform/rate-limit/hono"
 import { getContext } from "hono/context-storage"
@@ -61,8 +61,9 @@ const dropClientRequestId: MiddlewareHandler = async (c, next) => {
  *
  * The admin host gate stands there too: the admin app's host reaches the operator area and its
  * own sign-in only, and no other host reaches the operator area (`createAdminHostGate`). Without
- * the SPA (`spa: false`) no host but the admin host reaches the account routes but sign-out either,
- * and there a session from before the switch reaches every other route as no session.
+ * the SPA (`spa: false`) no host but the admin host reaches the account routes but sign-out or the
+ * token API either, and there the session parser does not run but for sign-out
+ * (`ignoresSession`): a session from before the switch is none, never marked as used or renewed.
  *
  * The security headers go first, so no middleware can answer in front of them: they are on a
  * route's answer, on the refusal of the page-user check, on the 404 of an unknown address and on
@@ -88,7 +89,16 @@ export async function createApiApp(
   app.use("*", await securityHeaders())
   app.use("*", libraryRefusals)
   app.use("*", dropClientRequestId)
-  applyBaseMiddleware(app, { ...base, write: withClientIp(base.write) })
+  const { parseAuth } = base
+  applyBaseMiddleware(app, {
+    ...base,
+    write: withClientIp(base.write),
+    parseAuth: parseAuth && (async (c, next) => {
+      if (!ignoresSession(c.req, adminHost, spa)) return await parseAuth(c, next)
+      c.set(`auth`, null)
+      await next()
+    }),
+  })
   // After the base middleware, which sets a plain-text handler of its own.
   app.onError((error, c) => unhandledErrorResponse(c, error))
   app.notFound((c) => errorResponse(c, `not_found`, { message: `Not found` }))

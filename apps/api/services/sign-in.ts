@@ -131,6 +131,11 @@ export interface SignInOptions {
   /** Guest accounts (`guest-sign-in.ts`): one click into the app. Left out, on; off with `invite`. */
   guests?: boolean
   /**
+   * Milliseconds a new guest's start waits for its starter data. Left out, 0: no wait. The API
+   * passes 3 000 while the demo is on (docs/demo.md).
+   */
+  guestStarterDataWaitMs?: number
+  /**
    * Who may make an account (`sign-up-gate.ts`). Left out, `open`: the operator command line and
    * the demo seed build their sign-in so, and never meet the gate.
    */
@@ -461,6 +466,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     db,
     // A guest is an account nobody invited, so a server closed to strangers makes none.
     enabled: (options.guests ?? true) && signUpMode === `open`,
+    starterDataWaitMs: options.guestStarterDataWaitMs ?? 0,
     sessionsOver,
     cookie,
     auditRow,

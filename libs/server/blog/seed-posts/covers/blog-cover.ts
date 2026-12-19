@@ -67,6 +67,7 @@ const FORBIDDEN: [RegExp, string][] = [
     /xmlns(:[\w.-]+)?\s*=\s*(?!["']http:\/\/www\.w3\.org\/(2000\/svg|1999\/xlink)["'])/i,
     `no xmlns but the SVG and xlink namespaces`,
   ],
+  [/xml:base/i, `no xml:base`],
   [/&#/, `no &# character reference`],
   [/\\/, `no backslash escape`],
 ]
@@ -99,7 +100,9 @@ export class CoverError extends Error {}
 /**
  * The CLIs that may draw a cover, in the order they are tried, each with the command that sends
  * it the request: Codex first, whose covers the owner liked best, then Claude on Opus and Gemini
- * through Antigravity when Codex cannot run.
+ * through Antigravity when Codex cannot run. Codex and Claude may write only in their working
+ * directory, the covers folder, and Claude has no tool but Write; Antigravity has no option that
+ * confines it, so it runs with every permission.
  */
 const PROVIDERS: [string, (request: string) => string[]][] = [
   [
@@ -112,7 +115,10 @@ const PROVIDERS: [string, (request: string) => string[]][] = [
     request,
     `--model`,
     `opus`,
-    `--dangerously-skip-permissions`,
+    `--tools`,
+    `Write`,
+    `--permission-mode`,
+    `acceptEdits`,
   ]],
   [`agy`, (request) => [
     `agy`,
@@ -173,8 +179,8 @@ if ((import.meta as ImportMeta & { main?: boolean }).main) {
   const dir = fromFileUrl(new URL(`.`, import.meta.url)).replace(/\/$/, ``)
   const { file, provider } = await makeCover(slug, scene.join(` `), {
     fs: runtimeFileSystem,
-    // Codex may write only in its working directory, the covers folder; a cover takes 3–5 minutes.
-    // Each CLI tried gets its own ten minutes.
+    // Codex and Claude may write only in their working directory, the covers folder; a cover
+    // takes 3–5 minutes. Each CLI tried gets its own ten minutes.
     run: (command) => runCommand(command, { cwd: dir, signal: AbortSignal.timeout(600_000) }),
     dir,
   })

@@ -54,9 +54,11 @@ since its sample tags label its sample notes.
 **Why a job, not sign-up itself.** Every sign-up (password, Google, GitHub, a guest) already
 queues the starter-data job in its own transaction, and the worker runs it within a second. While
 the demo is on, that job writes the sample groups before the welcome note. A slow or failing
-write never delays or fails a sign-up, and a failed job is retried. An account that is in any
-group besides its first one has its sample groups already and gets nothing more, so a retry or
-a second sign-in adds nothing. The population's fake people get none.
+write never fails a sign-up, and a failed job is retried. In the demo, a guest's start waits up to
+3 seconds for this job, so `/try` opens on a sample group, not on an empty first group; a slower
+job still lands later. Sign-up and guest start outside the demo never wait for it. An account
+that is in any group besides its first one has its sample groups already and gets nothing more,
+so a retry or a second sign-in adds nothing. The population's fake people get none.
 
 **Visitors try the admin panel too.** Every reset creates a public administrator,
 `demo-admin@example.com` with the password `try-the-admin-panel` (`PUBLIC_DEMO_ADMIN` in

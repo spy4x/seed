@@ -57,10 +57,13 @@ describe("the subscribe page with the bot check on", () => {
     expect(page).toContain(`data-sitekey="1x0000AA"`)
     expect(page).toContain(`data-action="subscribe"`)
     expect(page).toContain(`src="https://challenges.cloudflare.com/turnstile/v0/api.js"`)
-    expect(page).toMatch(/<noscript><p [^>]*>The bot check needs JavaScript\./)
+    expect(page).toMatch(/<noscript><input [^>]*><p [^>]*>The bot check needs JavaScript\./)
+    expect(page).not.toMatch(/<p [^>]*role="alert"[^>]*>The bot check needs JavaScript/)
     expect(page).not.toContain(`subscribe-bot-check-handoff`)
     // Tells this form's post from the footer's, which has no widget.
     expect(page).toMatch(/<input [^>]*name="bot-check-shown"/)
+    // Only a browser without JavaScript parses the noscript block, so only it sends the field.
+    expect(page).toMatch(/<noscript><input [^>]*name="bot-check-no-js"/)
   })
 
   it("sends the footer's address and ticket, which had no widget, to the form with one, and says why, not to the API", async () => {
@@ -129,6 +132,38 @@ describe("the subscribe page with the bot check on", () => {
     expect(page).not.toContain(`subscribe-bot-check-handoff`)
     expect(page).toContain(`value="ada@example.com"`)
     expect(bodies).toEqual([])
+  })
+
+  it("says only that the bot check needs JavaScript, focused, when the form comes from a browser without it", async () => {
+    const { app, bodies } = subscribePage()
+
+    const response = await app(
+      formPost({ ...subscription, "bot-check-shown": "1", "bot-check-no-js": "1" }),
+    )
+
+    expect(response.status).toBe(400)
+    const page = await response.text()
+    expect(page).not.toContain(`did not load`)
+    expect(page).not.toContain(`subscribe-bot-check-error`)
+    expect(page.split(`The bot check needs JavaScript.`).length - 1).toBe(1)
+    expect(page).toMatch(
+      /<noscript><input [^>]*><p [^>]*role="alert"[^>]*tabindex="-1" autofocus[^>]*>The bot check needs JavaScript\./,
+    )
+    expect(page).toContain(`value="ada@example.com"`)
+    expect(bodies).toEqual([])
+  })
+
+  it("sends a post with a token to the API even when it says JavaScript is off", async () => {
+    const { app, bodies } = subscribePage()
+
+    const response = await app(formPost({
+      ...subscription,
+      [BOT_CHECK_FIELD]: "token-1",
+      "bot-check-no-js": "1",
+    }))
+
+    expect(response.status).toBe(303)
+    expect(bodies.length).toBe(1)
   })
 
   it("shows another refusal under the address", async () => {
