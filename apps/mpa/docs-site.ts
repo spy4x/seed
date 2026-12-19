@@ -102,7 +102,7 @@ export function rewriteDocLinks(
       }
       if (ELSEWHERE.test(href)) return link
       const target = new URL(href.replaceAll(`&amp;`, `&`), base)
-      const path = decodeURIComponent(target.pathname).slice(1)
+      const path = decode(target.pathname).slice(1)
       const doc = guides.find(({ file }) => file === path)
       if (doc !== undefined) {
         const hash = siteAnchor(doc, target.hash)
@@ -116,6 +116,15 @@ export function rewriteDocLinks(
       return `<a href="${url}" rel="noopener noreferrer"${rest}>${text}${EXTERNAL_MARK}</a>`
     },
   )
+}
+
+/** `text` with its `%` escapes decoded, or as written when one is malformed (a stray `%`). */
+function decode(text: string): string {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
 }
 
 /** A heading's anchor as GitHub writes it: lower case, punctuation dropped, spaces as hyphens. */
@@ -136,7 +145,7 @@ const HEADINGS = new Map<string, MarkdownHeading[]>()
  * anchor that names no id here but matches a heading the GitHub way becomes that heading's id.
  */
 function siteAnchor(doc: PublishedDoc, hash: string): string {
-  const anchor = decodeURIComponent(hash.slice(1))
+  const anchor = decode(hash.slice(1))
   if (anchor === ``) return hash
   let headings = HEADINGS.get(doc.file)
   if (!headings) HEADINGS.set(doc.file, headings = renderMarkdown(docBody(doc.text)).headings)
