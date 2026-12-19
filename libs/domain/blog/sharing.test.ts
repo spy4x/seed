@@ -12,6 +12,7 @@ import {
   channelPostCount,
   channelPostsAutomatically,
   linkedinSignInState,
+  missingAutoPostKeys,
   parseBlogChannelFields,
   parseBlogShareFields,
   type SharingChannel,
@@ -253,6 +254,57 @@ describe(`the automatic posts`, () => {
     expect(blogAutoPostTargets(TRANSLATION, [DEVTO, TELEGRAM], none)).toEqual([TELEGRAM])
     expect(channelPostsAutomatically(DEVTO, true)).toBe(false)
     expect(channelPostsAutomatically(DEVTO, false)).toBe(true)
+  })
+})
+
+describe(`missingAutoPostKeys`, () => {
+  const ALL_SET: Record<string, string> = {
+    DEVTO_API_KEY: `devto-key`,
+    TELEGRAM_BOT_TOKEN: `telegram-token`,
+    MASTODON_ACCESS_TOKEN: `mastodon-token`,
+    MASTODON_INSTANCE_URL: `https://mastodon.example`,
+    BLUESKY_IDENTIFIER: `seed.example`,
+    BLUESKY_APP_PASSWORD: `bluesky-password`,
+    HASHNODE_TOKEN: `hashnode-token`,
+    HASHNODE_PUBLICATION_ID: `publication`,
+    LINKEDIN_ACCESS_TOKEN: `linkedin-token`,
+    LINKEDIN_MEMBER_ID: `member`,
+    MPA_DOMAIN: `https://example.com`,
+  }
+  const envOf = (values: Record<string, string>) => ({ get: (name: string) => values[name] })
+
+  it(`names only the instance URL for Mastodon when the token is set`, () => {
+    const { MASTODON_INSTANCE_URL: _, ...env } = ALL_SET
+    expect(missingAutoPostKeys(envOf(env)).mastodon).toEqual([`MASTODON_INSTANCE_URL`])
+  })
+
+  it(`names MPA_DOMAIN for every automatic kind when only it is unset`, () => {
+    const { MPA_DOMAIN: _, ...env } = ALL_SET
+    const missing = missingAutoPostKeys(envOf(env))
+    expect(missing.mastodon).toEqual([`MPA_DOMAIN`])
+    expect(missing.devto).toEqual([`MPA_DOMAIN`])
+  })
+
+  it(`counts a whitespace-only value as unset`, () => {
+    const missing = missingAutoPostKeys(envOf({ ...ALL_SET, LINKEDIN_MEMBER_ID: `  ` }))
+    expect(missing.linkedin).toEqual([`LINKEDIN_MEMBER_ID`])
+  })
+
+  it(`lists nothing for a kind whose keys are all set, and no manual kind`, () => {
+    expect(missingAutoPostKeys(envOf(ALL_SET))).toEqual({
+      devto: [],
+      telegram: [],
+      mastodon: [],
+      bluesky: [],
+      hashnode: [],
+      linkedin: [],
+    })
+  })
+
+  it(`lists each kind's keys, then MPA_DOMAIN, in an empty env`, () => {
+    const missing = missingAutoPostKeys(envOf({}))
+    expect(missing.bluesky).toEqual([`BLUESKY_IDENTIFIER`, `BLUESKY_APP_PASSWORD`, `MPA_DOMAIN`])
+    expect(missing.reddit).toBeUndefined()
   })
 })
 

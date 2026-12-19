@@ -411,6 +411,7 @@ Deno.test("a group transfer counts its wrong passwords on the account's one lock
           userId: member,
           name: "Team",
           password,
+          providerProof: false,
         }),
       ).then(() => "transferred", (error) => {
         if (error instanceof GroupError) return error.code

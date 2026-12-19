@@ -48,6 +48,8 @@ import { ConfirmSignUpView } from "./views/ConfirmSignUpView.tsx"
 import { SignUpCodeView } from "./views/SignUpCodeView.tsx"
 import { SignInCodeView } from "./views/SignInCodeView.tsx"
 import { GuestTakenView, KeepView, TryView } from "./views/GuestViews.tsx"
+import { AppSignInView } from "./views/AppSignInView.tsx"
+import { appSignInAvailable, listenForAppLinks } from "./app-sign-in.ts"
 import { ForgotPasswordView } from "./views/PasswordResetView.tsx"
 import { GroupsView } from "./views/GroupsView.tsx"
 import { EmailUnsubscribeView } from "./views/UnsubscribeView.tsx"
@@ -149,6 +151,7 @@ const PAGES: {
   // Sign-in once mailed a link: an old bookmark or mail opens the code page, keeping `next`.
   "/sign-in/link": () => <Redirect to={SCREEN_PATHS.signInCode + location.search} replace />,
   "/sign-in/link/open": () => <Redirect to={SCREEN_PATHS.signInCode} replace />,
+  "/app-sign-in": () => <AppSignInView />,
   "/try": () => <TryView />,
   "/keep": () => <KeepView />,
   "/keep/taken": () => <GuestTakenView />,
@@ -236,7 +239,7 @@ function SignInGate() {
   return null
 }
 
-/** A fully signed-in user gets the library `Shell`; everyone else the plain public frame. */
+/** A fully signed-in user gets `AppShell`; everyone else the plain public frame. */
 function Frame() {
   const session = sessionState.value
   // A route change swaps the page without a load: the hook moves focus to the `<h1>` the new page
@@ -309,6 +312,11 @@ function wipeSignedOut(): Promise<void> {
 
 export function App() {
   const [ready, setReady] = useState(false)
+  const [, navigate] = useLocation()
+  // The Android app hands its sign-in link back to the page (`app-sign-in.ts`).
+  useEffect(() => {
+    if (appSignInAvailable()) listenForAppLinks(navigate)
+  }, [])
   useEffect(() => {
     bootstrapSession(recallUser)
       // A start that found no session deletes what the app kept on the device before the sign-in

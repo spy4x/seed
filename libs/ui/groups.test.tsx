@@ -229,6 +229,18 @@ describe("GroupsScreen", () => {
     error: null,
   }
 
+  it("draws a skeleton with a status line, not an empty-state card, while the groups load", async () => {
+    await mount(<GroupsScreen {...defaults} groups={[]} loading />)
+    expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("Loading groups…")
+    expect(has("h2")).toBe(false)
+    expect(has("[data-e2e=group-new-empty]")).toBe(false)
+
+    await mount(<GroupsScreen {...defaults} groups={[]} />)
+    expect(has("[data-e2e=list-loading]")).toBe(false)
+    expect(find("h2").textContent).toBe("No groups yet")
+    expect(has("[data-e2e=group-new-empty]")).toBe(true)
+  })
+
   it("makes each whole row one link to its group's page, with the role and no other control", async () => {
     await mount(<GroupsScreen {...defaults} />)
     expect(texts("[data-e2e=group-item-name]")).toEqual(["Team", "Family", "Solo"])
@@ -1856,6 +1868,40 @@ describe("GroupTransferForm", () => {
     await mount(<GroupTransferForm {...defaults} draft={draft} onDraftChange={drafts.fn} />)
     await rerender(<p>closed</p>)
     expect(drafts.calls).toEqual([[{ userId: 2, name: "Team", password: "" }]])
+  })
+
+  // https://github.com/spy4x/seed/issues/1723
+  it("asks an owner with no password for no password after a sign-in a moment ago", async () => {
+    const transfer = spy<[]>()
+    const draft = { ...EMPTY_TRANSFER_DRAFT, userId: 2, name: "Team" }
+    await mount(
+      <GroupTransferForm
+        {...defaults}
+        draft={draft}
+        providerProof={{ providers: ["google"], fresh: true }}
+        proofNext="/groups/g-1"
+        onTransfer={transfer.fn}
+      />,
+    )
+    expect(root!.querySelector("[data-e2e=group-transfer-password]") === null).toBe(true)
+    expect(root!.querySelector("[data-e2e=provider-proof-fresh]") === null).toBe(false)
+    expect(await submit("[data-e2e=group-transfer]")).toBe(true)
+    expect(transfer.calls).toHaveLength(1)
+  })
+
+  it("sends an owner with no password to sign in again, with no Transfer button, when the sign-in is old", async () => {
+    await mount(
+      <GroupTransferForm
+        {...defaults}
+        providerProof={{ providers: ["google"], fresh: false }}
+        proofNext="/groups/g-1"
+      />,
+    )
+    expect(root!.querySelector("[data-e2e=group-transfer-password]") === null).toBe(true)
+    expect(root!.querySelector("[data-e2e=group-transfer]") === null).toBe(true)
+    expect(root!.querySelector("[data-e2e=provider-proof-google]")?.getAttribute("href"))
+      .toBe("/api/auth/google/start?next=%2Fgroups%2Fg-1")
+    expect(texts("[data-e2e=group-section-transfer] button")).toEqual(["Cancel"])
   })
 
   it("draws nothing while nobody else is in the group", async () => {

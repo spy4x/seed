@@ -55,7 +55,7 @@ The built app is what a person runs offline: a few files named by hash. The dev 
 hundreds of modules fetched one by one, so a pass or a failure there says little.
 
 On the dev server, about one full run in two once left an offline page blank: module scripts were
-aborted and nothing rendered (spy4x/template#322). The cause is not known, and it was never seen on
+aborted and nothing rendered. The cause is not known, and it was never seen on
 the built SPA. A page that fails to start now names its errors, failed requests and console in the
 test's error (`gotoApp`, `e2e/fixtures/app.ts`). If a blank start shows on the built SPA, start
 there: it is a bug in the product, not the harness.

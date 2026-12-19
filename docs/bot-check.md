@@ -67,7 +67,8 @@ checks the token with `createTurnstileCheck` from `@spy4x/server/http/turnstile`
   pressed, instead of asking for the check again. On the website, the refusal of a token takes
   focus too.
 - **No JavaScript:** the widget cannot run, so these forms cannot be sent while the check is on.
-  The website's subscribe page says so where the widget would be.
+  The website's subscribe page says so where the widget would be, and pressing Subscribe shows
+  only that message, focused, not the "did not load" one.
 
 ## Find the sender in the logs
 

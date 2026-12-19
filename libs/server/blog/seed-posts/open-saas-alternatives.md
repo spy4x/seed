@@ -85,14 +85,17 @@ Seed's own [README](https://github.com/spy4x/seed). Makerkit's prices are its di
 list prices are $349 and $649. "Not checked" means I did not find it on the pages I read, not that
 the product lacks it.
 
-The [full comparison table](/compare) puts six starters side by side, Open SaaS among them.
+The [full comparison table](/compare) puts six starters side by side, Open SaaS among them. For
+kits in Rails, Laravel or Django too, see
+[the best open-source SaaS boilerplates](/blog/best-open-source-saas-boilerplates).
 
 ## Which alternative fits a product for teams?
 
 This is the case Seed was built for. Every person gets a group at sign-up, groups have roles from
 viewer to owner and invitations by e-mail, and Stripe bills per member: the quantity follows the
 member count, with a free plan, a 14-day trial and a grace period after a failed payment
-([billing docs](https://github.com/spy4x/seed/blob/main/docs/billing.md)). The
+([billing docs](https://github.com/spy4x/seed/blob/main/docs/billing.md)). On the free plan, an
+invitation adds a viewer only; the other roles come with the paid plan. The
 [groups page](/features/groups) shows how it works.
 
 The rest of the groundwork is done too:

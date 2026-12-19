@@ -61,6 +61,7 @@ type PathCondition = string | string[] | {
 /** One condition of a Woodpecker `when`. */
 interface Condition {
   event?: string | string[]
+  cron?: string
   branch?: string | string[]
   path?: PathCondition
   evaluate?: string
@@ -71,6 +72,7 @@ type Dependency = string | { name: string; optional?: boolean }
 
 /** The parts of a Woodpecker step, or of the workflow itself, that these tests read. */
 export interface Step {
+  image?: string
   when?: Condition | Condition[]
   commands?: string[]
   failure?: string
@@ -567,8 +569,14 @@ Deno.test("ci-browser runs on a pull request, its title edit, a tag and the nigh
 })
 
 Deno.test("the nightly run on main runs every check and test step but no image and no smoke set", async () => {
-  expect(runsFor(await workflow(), `cron`, `main`)).toBe(true)
-  expect(runsFor(await browserWorkflow(), `cron`, `main`)).toBe(true)
+  for (const path of [CI, BROWSER]) {
+    const ci = await workflow(path)
+    expect(runsFor(ci, `cron`, `main`)).toBe(true)
+    const schedules = list(ci.when).filter(({ event }) => !event || list(event).includes(`cron`))
+    if (schedules.length !== 1 || schedules[0].cron !== `nightly`) {
+      throw new Error(`In ${path}, set cron: nightly under event: cron to skip nightly-deploy.`)
+    }
+  }
   expect((await ranInCi(`cron`)).sort()).toEqual([
     `alert-rules`,
     `audit`,
@@ -699,7 +707,14 @@ Deno.test("ci.yml and ci-browser.yml run on a pull request or a title edit only 
         { event: `pull_request`, evaluate: `not (${WIP_TITLE})` },
         {
           event: `pull_request_metadata`,
-          evaluate: `CI_PIPELINE_EVENT_REASON contains "edited" && not (${WIP_TITLE})`,
+          evaluate: [
+            `CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]") &&`,
+            `not (CI_PREV_COMMIT_SHA == CI_COMMIT_SHA && CI_PREV_COMMIT_REF == CI_COMMIT_REF &&`,
+            `CI_PREV_COMMIT_REFSPEC == CI_COMMIT_REFSPEC &&`,
+            `CI_PREV_PIPELINE_EVENT in ["pull_request", "pull_request_metadata"] &&`,
+            `CI_PREV_PIPELINE_STATUS in ["pending", "running", "success"] &&`,
+            `not (CI_PREV_COMMIT_MESSAGE startsWith "[WIP]"))`,
+          ].join(` `),
         },
       ],
     })
@@ -719,15 +734,16 @@ Deno.test("wip.yml runs exactly ci.yml's install, check and secrets steps", asyn
   const ci = (await workflow()).steps ?? {}
   const wip = (parse(await read(WIP)) as { steps?: Record<string, Step> }).steps ?? {}
   expect(Object.keys(wip)).toEqual([`install`, `check`, `secrets`])
+  // `check` has no reuse lookup: this workflow never runs on a title edit.
+  const expected: typeof ci = { ...ci, check: { ...ci.check, commands: [`deno task check`] } }
   for (const name of [`install`, `check`, `secrets`]) {
-    expect({ name, step: wip[name] }).toEqual({ name, step: ci[name] })
+    expect({ name, step: wip[name] }).toEqual({ name, step: expected[name] })
   }
 })
 
 Deno.test("ci-browser.yml's Markdown list and services are copies of ci.yml's", async () => {
-  // YAML anchors do not cross files; a Markdown list that drifted would skip e2e-smoke on a
-  // change ci.yml tests, and a Postgres that drifted would test another version. e2e-smoke's
-  // `valkey-smoke` is a second copy of ci.yml's `valkey`.
+  // YAML anchors do not cross files: a drifted Markdown list would skip e2e-smoke on a change
+  // ci.yml tests, a drifted Postgres would test another version. `valkey-smoke` copies `valkey`.
   const services = async (path: string) => (await workflow(path)).services ?? {}
   const { "valkey-smoke": smoke, ...browser } = await services(BROWSER)
   const ci = await services(CI)
@@ -756,9 +772,29 @@ Deno.test("no CI Valkey saves a snapshot, since the services share the checkout 
     expect(valkeys.length).toBeGreaterThan(0)
     for (const [, service] of valkeys) {
       expect(
-        list((service as { commands?: unknown }).commands).join(` `),
-        `No CI Valkey saves a snapshot, since the services share one checkout folder (tests/ci-browser-tests.test.ts); add --save "" to the command of each Valkey service in ${path}.`,
-      ).toContain(`--save ""`)
+        JSON.stringify(list((service as { entrypoint?: unknown }).entrypoint)),
+        `No CI Valkey saves a snapshot, since the services share one checkout folder (tests/ci-browser-tests.test.ts); add --save "" to the entrypoint of each Valkey service in ${path}.`,
+      ).toContain(`"--save",""`)
     }
   }
+})
+
+Deno.test(`#1732 Git comes from the pinned image for all four callers`, async () => {
+  const image = (await browserWorkflow()).steps!.browser.image
+  for (
+    const [path, name] of [[CI, `check`], [CI, `integration`], [WIP, `check`], [
+      `.woodpecker/release.yml`,
+      `changelog`,
+    ]]
+  ) {
+    const step = (await workflow(path)).steps![name]
+    expect(step.image, `Use the Git-equipped browser image for ${path} ${name}.`).toBe(image)
+    expect(step.commands!.join(`\n`)).not.toContain(`apt-get`)
+  }
+})
+
+Deno.test(`#1732 browser scripts build both apps once and Lighthouse can run alone`, async () => {
+  const { browser, lighthouse } = (await browserWorkflow()).steps!
+  expect(browser.commands!.join(`\n`)).not.toMatch(/deno task (?:spa:|mpa:)?build/)
+  expect(lighthouse.commands).toContain(`test -f apps/mpa/dist/server.js || deno task mpa:build`)
 })

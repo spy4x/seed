@@ -299,7 +299,13 @@ if (demo) {
         publicAdmin: demoAdmins !== null,
       }),
     reset: async () => {
-      await resetDemo(sql, { subscribers: subscribersSetup, admins: demoAdmins, notes })
+      await resetDemo(sql, {
+        subscribers: subscribersSetup,
+        admins: demoAdmins,
+        notes,
+        files,
+        fs: runtimeFileSystem,
+      })
       console.log("Demo wiped and seeded again")
     },
     now: () => new Date(),

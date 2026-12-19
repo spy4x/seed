@@ -352,6 +352,14 @@ export default {
     "このグループのオーナーまたはメンバーであるため、請求は別のオペレーターが担当します。",
   "AdminBillingCustomer.deleted":
     "このグループはゴミ箱にありますが、サブスクリプションの請求は続いています。サブスクリプションを解約してください。",
+  "AdminBillingCustomer.handedOver":
+    "このサブスクリプションは、上に表示されているオーナーではなく、グループの以前のオーナーである{owner}が支払っています。解約を取り消すことはできません。新しいオーナーは自分のプランを契約します。",
+  "AdminBillingCustomer.handedOverDeleted":
+    "このサブスクリプションは、上に表示されているオーナーではなく、アカウントがすでに削除されたグループの以前のオーナーが支払っています。解約を取り消すことはできません。新しいオーナーは自分のプランを契約します。",
+  "AdminBillingCustomer.handedOverCancelled":
+    "このサブスクリプションは、グループの以前のオーナーである{owner}が支払っていたものです。新しいオーナーは自分のプランを契約します。",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "このサブスクリプションは、アカウントがすでに削除されたグループの以前のオーナーのものでした。新しいオーナーは自分のプランを契約します。",
   "AdminBillingCustomer.status": "ステータス",
   "AdminBillingCustomer.plan": "プラン",
   "AdminBillingCustomer.perMonth": "月額",
@@ -487,6 +495,37 @@ export default {
     "公開中のどの記事にも、対象のチャンネルごとにリンク、提案、スキップのいずれかが記録されています。",
   "AdminBlog.showAll": "すべての記事を表示",
   "AdminBlog.channels": "共有チャンネル",
+  "AdminBlog.comments": "コメント",
+  "AdminBlogComments.title": "コメント",
+  "AdminBlogComments.subtitle": "読者のコメントは、承認するまでここで待機します。",
+  "AdminBlogComments.back": "ブログに戻る",
+  "AdminBlogComments.show": "表示するコメント",
+  "AdminBlogComments.pending": "承認待ち",
+  "AdminBlogComments.approved": "承認済み",
+  "AdminBlogComments.removed": "削除済み",
+  "AdminBlogComments.loading": "コメントを読み込み中",
+  "AdminBlogComments.listError":
+    "コメントを読み込めませんでした。しばらくしてからもう一度お試しください。",
+  "AdminBlogComments.retry": "再試行",
+  "AdminBlogComments.nonePending": "承認待ちのコメントはありません",
+  "AdminBlogComments.nonePendingHint": "読者の新しいコメントはここに届き、承認できます。",
+  "AdminBlogComments.noneApproved": "承認済みのコメントはありません",
+  "AdminBlogComments.noneApprovedHint": "承認したコメントは記事の下に表示されます。",
+  "AdminBlogComments.noneRemoved": "削除済みのコメントはありません",
+  "AdminBlogComments.noneRemovedHint": "削除したコメントはここに残ります。",
+  "AdminBlogComments.on": "記事: {title}",
+  "AdminBlogComments.noName": "名前なし",
+  "AdminBlogComments.approve": "承認",
+  "AdminBlogComments.approveFor": "{name}さんのコメントを承認",
+  "AdminBlogComments.remove": "外す",
+  "AdminBlogComments.removeFor": "{name}さんのコメントを外す",
+  "AdminBlogComments.removeTitle": "このコメントを外しますか？",
+  "AdminBlogComments.removeText":
+    "読者には表示されなくなります。削除済みの一覧から、もう一度承認できます。",
+  "AdminBlogComments.removeConfirm": "コメントを外す",
+  "AdminBlogComments.cancel": "キャンセル",
+  "AdminBlogComments.doneApproved": "コメントを承認しました。記事の下に表示されます。",
+  "AdminBlogComments.doneRemoved": "コメントを外しました。",
   "AdminBlogChannels.title": "共有チャンネル",
   "AdminBlogChannels.subtitle":
     "記事を共有する場所です。各チャンネルは、対象となるすべての記事のチェックリストに表示されます。",
@@ -650,7 +689,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "投稿できませんでした：{reason}。もう一度お試しいただくか、手動で投稿して投稿済みにしてください。",
   "AdminBlogSharing.autoNoKey":
-    "サーバーのenvファイルに<key>{key}</key>を設定すると、自動で投稿されます。それまでは手動で投稿してください。",
+    "サーバーのenvファイルの<key>{key}</key>待ちです。設定したらデプロイし、「再試行」を押してください。それまでは手動で投稿してください。",
   "AdminBlogSharing.views": "閲覧数",
   "AdminBlogSharing.reactions": "リアクション",
   "AdminBlogSharing.comments": "コメント",
@@ -828,6 +867,9 @@ export default {
   "AdminBlogEditor.preview": "プレビュー",
   "AdminBlogEditor.wordsRead": {
     "other": "{count}語 · {minutes}分で読めます",
+  },
+  "AdminBlogEditor.charactersRead": {
+    "other": "{count}文字 · {minutes}分で読めます",
   },
   "AdminBlogEditor.previewError":
     "プレビューを表示できませんでした。少し待ってから、もう一度お試しください。",

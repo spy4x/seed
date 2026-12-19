@@ -8,6 +8,7 @@ import { IdempotencyError } from "@spy4x/server/idempotency"
 import { APIContext } from "../../_types.ts"
 import { PasswordLockedError, passwordLockedMessage } from "../../services/password-locked.ts"
 import { codeForStatus, errorResponse, fieldsOf } from "../../services/error-response.ts"
+import { PROVIDER_PROOF_REQUIRED } from "../../routes/auth-answers.ts"
 
 export type GroupFeatureErrorCode =
   | GroupErrorCode
@@ -64,6 +65,7 @@ const ERROR_DEFINITIONS: Record<GroupFeatureErrorCode, ErrorDefinition> = {
   NAME_MISMATCH: { status: 400, message: "Type the group's name exactly as it is shown" },
   NOTHING_TO_MOVE: { status: 409, message: "The group has no data to move" },
   PASSWORD_INVALID: { status: 400, message: "The password is incorrect" },
+  PROVIDER_PROOF_REQUIRED: { status: 400, message: PROVIDER_PROOF_REQUIRED },
   PLAN_FEATURE_MISSING: { status: 402, message: "The group's plan does not include this" },
   PLAN_LIMIT_REACHED: { status: 402, message: "The group has reached its plan's limit" },
   MFA_REQUIRED: { status: 401, message: "Complete MFA to access groups" },

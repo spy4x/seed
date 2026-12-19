@@ -1,6 +1,7 @@
 import type { CommandHandler, QueryHandler } from "@spy4x/platform/cqrs"
 import type { GroupChangesReader, GroupDataMover, GroupRepository } from "@domain/groups"
 import { GroupOwnershipTransferredEvent, GroupSelectedEvent } from "../../cqrs/events.ts"
+import { PROVIDER_PROOF_REQUIRED } from "../../routes/auth-answers.ts"
 import {
   assertCanChangeRole,
   assertCanDelete,
@@ -259,12 +260,15 @@ export function createGroupLeaveHandler(
 /**
  * Hands the group to another member. The checks run cheapest first, and the password last, so a
  * request the role or the name already refuses spends no password attempt: only the owner, to a
- * member, with the group's name typed as it is and their current password. The repository checks
+ * member, with the group's name typed as it is and their current password. An owner with no
+ * password confirms with a sign-in a moment ago instead (`providerProof`), as deleting the account
+ * does; it never stands in for a password the account has. The repository checks
  * the roles again on locked rows; the new owner is told by web push after the write.
  */
 export function createGroupTransferHandler(
   repository: GroupRepository,
-  { checkPassword, emit }: {
+  { hasPassword, checkPassword, emit }: {
+    hasPassword(userId: number): Promise<boolean>
     checkPassword(userId: number, password: string): Promise<boolean>
     emit(event: GroupOwnershipTransferredEvent): void
   },
@@ -275,8 +279,12 @@ export function createGroupTransferHandler(
     const target = await repository.getForMember(data.groupId, data.userId)
     assertCanTransfer(access?.role ?? null, target?.role ?? null)
     assertTransferNameMatches(data.name, access!.group.name)
-    if (!await checkPassword(actorId, data.password)) {
-      throw new GroupError("PASSWORD_INVALID", "The password is incorrect")
+    if (await hasPassword(actorId)) {
+      if (!await checkPassword(actorId, data.password)) {
+        throw new GroupError("PASSWORD_INVALID", "The password is incorrect")
+      }
+    } else if (!data.providerProof) {
+      throw new GroupError("PROVIDER_PROOF_REQUIRED", PROVIDER_PROOF_REQUIRED)
     }
     const moved = await repository.transferOwnership(
       data.groupId,

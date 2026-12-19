@@ -367,6 +367,14 @@ export default {
     "Vous êtes propriétaire ou membre de ce groupe : un autre opérateur s’occupe de sa facturation.",
   "AdminBillingCustomer.deleted":
     "Ce groupe est dans la corbeille, mais son abonnement est toujours prélevé. Résiliez l’abonnement.",
+  "AdminBillingCustomer.handedOver":
+    "C’est {owner}, l’ancien propriétaire du groupe, qui paie cet abonnement, pas celui indiqué ci-dessus. Sa résiliation ne peut pas être annulée. Le nouveau propriétaire souscrit son propre abonnement.",
+  "AdminBillingCustomer.handedOverDeleted":
+    "C’est l’ancien propriétaire du groupe, dont le compte est désormais supprimé, qui paie cet abonnement, pas celui indiqué ci-dessus. Sa résiliation ne peut pas être annulée. Le nouveau propriétaire souscrit son propre abonnement.",
+  "AdminBillingCustomer.handedOverCancelled":
+    "Cet abonnement appartenait à {owner}, l’ancien propriétaire du groupe, qui le payait. Le nouveau propriétaire souscrit son propre abonnement.",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "Cet abonnement appartenait à l’ancien propriétaire du groupe, dont le compte est désormais supprimé. Le nouveau propriétaire souscrit son propre abonnement.",
   "AdminBillingCustomer.status": "Statut",
   "AdminBillingCustomer.plan": "Forfait",
   "AdminBillingCustomer.perMonth": "Par mois",
@@ -511,6 +519,40 @@ export default {
     "Sur chaque canal qui lui correspond, chaque article en ligne est publié, proposé ou ignoré.",
   "AdminBlog.showAll": "Afficher tous les articles",
   "AdminBlog.channels": "Canaux de partage",
+  "AdminBlog.comments": "Commentaires",
+  "AdminBlogComments.title": "Commentaires",
+  "AdminBlogComments.subtitle":
+    "Les commentaires des lecteurs attendent ici que vous les approuviez.",
+  "AdminBlogComments.back": "Retour au blog",
+  "AdminBlogComments.show": "Afficher les commentaires",
+  "AdminBlogComments.pending": "En attente",
+  "AdminBlogComments.approved": "Approuvés",
+  "AdminBlogComments.removed": "Retirés",
+  "AdminBlogComments.loading": "Chargement des commentaires",
+  "AdminBlogComments.listError":
+    "Impossible de charger les commentaires. Réessayez dans un instant.",
+  "AdminBlogComments.retry": "Réessayer",
+  "AdminBlogComments.nonePending": "Aucun commentaire en attente",
+  "AdminBlogComments.nonePendingHint":
+    "Les nouveaux commentaires des lecteurs arrivent ici pour que vous les approuviez.",
+  "AdminBlogComments.noneApproved": "Aucun commentaire approuvé",
+  "AdminBlogComments.noneApprovedHint":
+    "Les commentaires que vous approuvez s’affichent sous leur article.",
+  "AdminBlogComments.noneRemoved": "Aucun commentaire retiré",
+  "AdminBlogComments.noneRemovedHint": "Les commentaires que vous retirez sont conservés ici.",
+  "AdminBlogComments.on": "Sur {title}",
+  "AdminBlogComments.noName": "Sans nom",
+  "AdminBlogComments.approve": "Approuver",
+  "AdminBlogComments.approveFor": "Approuver le commentaire de {name}",
+  "AdminBlogComments.remove": "Retirer",
+  "AdminBlogComments.removeFor": "Retirer le commentaire de {name}",
+  "AdminBlogComments.removeTitle": "Retirer ce commentaire\u00a0?",
+  "AdminBlogComments.removeText":
+    "Les lecteurs ne le verront plus. Vous pourrez l’approuver de nouveau depuis la liste des commentaires retirés.",
+  "AdminBlogComments.removeConfirm": "Retirer le commentaire",
+  "AdminBlogComments.cancel": "Annuler",
+  "AdminBlogComments.doneApproved": "Commentaire approuvé. Il s’affiche sous l’article.",
+  "AdminBlogComments.doneRemoved": "Commentaire retiré.",
   "AdminBlogChannels.title": "Canaux de partage",
   "AdminBlogChannels.subtitle":
     "Les endroits où vous partagez vos articles. Chacun apparaît dans la liste de partage de chaque article qui lui correspond.",
@@ -693,7 +735,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "Publication impossible : {reason}. Réessayez, ou publiez-le vous-même et marquez-le comme publié.",
   "AdminBlogSharing.autoNoKey":
-    "Publiera automatiquement dès que <key>{key}</key> sera défini dans le fichier env du serveur. D’ici là, publiez-le vous-même.",
+    "En attente de <key>{key}</key> dans le fichier env du serveur. Une fois défini, déployez et appuyez sur « Réessayer ». D’ici là, publiez-le vous-même.",
   "AdminBlogSharing.views": "Vues",
   "AdminBlogSharing.reactions": "Réactions",
   "AdminBlogSharing.comments": "Commentaires",
@@ -900,6 +942,11 @@ export default {
     "one": "{count} mot · {minutes} min de lecture",
     "many": "{count} mots · {minutes} min de lecture",
     "other": "{count} mots · {minutes} min de lecture",
+  },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} caractère · {minutes} min de lecture",
+    "many": "{count} caractères · {minutes} min de lecture",
+    "other": "{count} caractères · {minutes} min de lecture",
   },
   "AdminBlogEditor.previewError": "Impossible d’afficher l’aperçu. Réessayez dans un instant.",
   "AdminBlogEditor.rendering": "Génération de l’aperçu",
@@ -1361,7 +1408,8 @@ export default {
   "AdminCatalogSource.slugHint":
     "Les statistiques s’en servent pour distinguer vos sources : minuscules, chiffres et tirets. Elle suit le nom tant que vous ne la modifiez pas.",
   "AdminCatalogSource.linksNote": {
-    "one": "{count} lien reste le même ; la nouvelle étiquette compte dès la prochaine visite.",
+    "one":
+      "{count} lien existant reste le même ; la nouvelle étiquette compte dès la prochaine visite.",
     "many":
       "Ses {count} liens restent les mêmes ; la nouvelle étiquette compte dès la prochaine visite.",
     "other":
@@ -1395,7 +1443,7 @@ export default {
   "AdminCatalogSources.deleteNoLinks": "Aucun produit n’a encore de lien pour elle.",
   "AdminCatalogSources.deleteLinks": {
     "one":
-      "{count} lien ne fonctionnera plus : quiconque l’ouvre verra « Page introuvable ». Cette action est irréversible.",
+      "{count} lien de cette source ne fonctionnera plus : quiconque l’ouvre verra « Page introuvable ». Cette action est irréversible.",
     "many":
       "Ses {count} liens ne fonctionneront plus : quiconque en ouvre un verra « Page introuvable ». Cette action est irréversible.",
     "other":
@@ -1452,7 +1500,7 @@ export default {
   "AdminContactLinks.save": "Enregistrer le lien",
   "AdminDashboard.title": "Tableau de bord",
   "AdminDashboard.subtitle": {
-    "one": "Le produit en un coup d’œil, sur {count} jour écoulé.",
+    "one": "Le produit en un coup d’œil, sur {count} jour.",
     "many": "Le produit en un coup d’œil, sur les {count} derniers jours.",
     "other": "Le produit en un coup d’œil, sur les {count} derniers jours.",
   },
@@ -1473,7 +1521,7 @@ export default {
   "AdminDashboard.groups": "Groupes",
   "AdminDashboard.notes": "Notes",
   "AdminDashboard.previousDays": {
-    "one": "la période précédente ({count} jour)",
+    "one": "{count} jour précédent",
     "many": "{count} jours précédents",
     "other": "{count} jours précédents",
   },
@@ -1489,13 +1537,13 @@ export default {
   "AdminDashboard.activeSeries": "Utilisateurs actifs",
   "AdminDashboard.busiestDay": "Jour le plus actif : {count}",
   "AdminDashboard.chartLabel": {
-    "one": "{title}, {count} jour écoulé",
+    "one": "{title}, sur {count} jour",
     "many": "{title}, les {count} derniers jours",
     "other": "{title}, les {count} derniers jours",
   },
   "AdminDashboard.nothingYet": "Rien pour l’instant",
   "AdminDashboard.guestsTitle": {
-    "one": "Comptes invités, {count} jour écoulé",
+    "one": "Comptes invités, sur {count} jour",
     "many": "Comptes invités, {count} derniers jours",
     "other": "Comptes invités, {count} derniers jours",
   },
@@ -1518,12 +1566,12 @@ export default {
   "AdminDashboard.retentionNoGroups": "Aucun groupe",
   "AdminStats.title": "Statistiques",
   "AdminStats.subtitle": {
-    "one": "{count} jour écoulé",
+    "one": "Sur {count} jour",
     "many": "{count} derniers jours",
     "other": "{count} derniers jours",
   },
   "AdminStats.subtitleUpdated": {
-    "one": "{count} jour écoulé · mis à jour {ago}",
+    "one": "Sur {count} jour · mis à jour {ago}",
     "many": "{count} derniers jours · mis à jour {ago}",
     "other": "{count} derniers jours · mis à jour {ago}",
   },
@@ -1584,7 +1632,7 @@ export default {
   "AdminStats.sourcesIntro":
     "Les plus gros générateurs de clics de commande en premier. Sélectionnez une source pour la voir sur le graphique.",
   "AdminStats.sourcesLabel": {
-    "one": "Visites par source, {count} jour écoulé",
+    "one": "Visites par source, sur {count} jour",
     "many": "Visites par source, les {count} derniers jours",
     "other": "Visites par source, les {count} derniers jours",
   },
@@ -1595,7 +1643,7 @@ export default {
     "Aucune source pour l’instant. Ajoutez les endroits où vous partagez vos produits, comme un groupe Facebook, puis partagez le lien propre à chaque produit.",
   "AdminStats.sourcesQuiet": {
     "one":
-      "Aucune visite depuis vos sources sur {count} jour écoulé. Partagez le lien d’un produit depuis sa page pour commencer.",
+      "Aucune visite depuis vos sources sur {count} jour. Partagez le lien d’un produit depuis sa page pour commencer.",
     "many":
       "Aucune visite depuis vos sources ces {count} derniers jours. Partagez le lien d’un produit depuis sa page pour commencer.",
     "other":
@@ -1603,7 +1651,7 @@ export default {
   },
   "AdminStats.channelsTitle": "Canal de commande",
   "AdminStats.channelsLabel": {
-    "one": "Clics de commande par canal, {count} jour écoulé",
+    "one": "Clics de commande par canal, sur {count} jour",
     "many": "Clics de commande par canal, les {count} derniers jours",
     "other": "Clics de commande par canal, les {count} derniers jours",
   },
@@ -1619,12 +1667,12 @@ export default {
   },
   "AdminStats.allSources": "Toutes les sources",
   "AdminStats.previousSeries": {
-    "one": "la période précédente ({count} jour)",
-    "many": "{count} jours précédents",
-    "other": "{count} jours précédents",
+    "one": "La période précédente ({count} jour)",
+    "many": "Les {count} jours précédents",
+    "other": "Les {count} jours précédents",
   },
   "AdminStats.chartLabel": {
-    "one": "Visites, {count} jour écoulé",
+    "one": "Visites, sur {count} jour",
     "many": "Visites, les {count} derniers jours",
     "other": "Visites, les {count} derniers jours",
   },
@@ -1637,7 +1685,7 @@ export default {
   "AdminStats.notOrdered": "Vus, pas commandés",
   "AdminStats.allOrdered": "Chaque produit vu a reçu au moins un clic de commande.",
   "AdminStats.noItemViews": {
-    "one": "Aucune vue de produit sur {count} jour écoulé.",
+    "one": "Aucune vue de produit sur {count} jour.",
     "many": "Aucune vue de produit ces {count} derniers jours.",
     "other": "Aucune vue de produit ces {count} derniers jours.",
   },
@@ -2106,7 +2154,7 @@ export default {
   "AdminNewsletter.confirmedHint": "Confirmés, reçoivent les numéros dans leur langue",
   "AdminNewsletter.pendingHint": "E-mail de confirmation en route",
   "AdminNewsletter.joined": {
-    "one": "Inscrits, {count} jour écoulé",
+    "one": "Inscrits, sur {count} jour",
     "many": "Inscrits, {count} derniers jours",
     "other": "Inscrits, {count} derniers jours",
   },
@@ -2128,7 +2176,7 @@ export default {
     "other": "−{n} en {count} jours",
   },
   "AdminNewsletter.chartLabel": {
-    "one": "Abonnés en fin de journée, {count} jour écoulé",
+    "one": "Abonnés en fin de journée, sur {count} jour",
     "many": "Abonnés en fin de journée, les {count} derniers jours",
     "other": "Abonnés en fin de journée, les {count} derniers jours",
   },
@@ -2295,7 +2343,7 @@ export default {
   "AdminSystem.retrying": "En attente de nouvel essai",
   "AdminSystem.scheduled": "Planifiées",
   "AdminSystem.failedDays": {
-    "one": "Échecs, {count} jour écoulé",
+    "one": "Échecs, sur {count} jour",
     "many": "Échecs, {count} derniers jours",
     "other": "Échecs, {count} derniers jours",
   },

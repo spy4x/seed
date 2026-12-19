@@ -9,6 +9,7 @@ import {
   type AdminBlogFilter,
   AdminBlogListScreen,
 } from "@ui/admin-blog-list.tsx"
+import { AdminBlogCommentsScreen } from "@ui/admin-blog-comments.tsx"
 import { AdminBlogEditorScreen } from "@ui/admin-blog-editor.tsx"
 import {
   ADMIN_BLOG_SHARING_PATHS,
@@ -20,6 +21,7 @@ import { ADMIN_BLOG_VIDEO_PATH, AdminBlogVideoScreen } from "@ui/admin-blog-vide
 import { useAdminText } from "@ui/i18n.ts"
 import type { AdminContext, AdminModule } from "../types.ts"
 import { type BlogState, createBlogState } from "./state.ts"
+import { type BlogCommentsState, createBlogCommentsState } from "./comments-state.ts"
 import { createSharingState, type SharingState } from "./sharing-state.ts"
 import { createVideoState, type VideoState } from "./video-state.ts"
 
@@ -380,6 +382,39 @@ function BlogVideoView(
   )
 }
 
+/** One comments state per signed-in session, as for the blog's own. */
+const commentsStates = new WeakMap<AdminContext, BlogCommentsState>()
+
+function commentsState(context: AdminContext): BlogCommentsState {
+  let state = commentsStates.get(context)
+  if (!state) {
+    state = createBlogCommentsState(context.request, context.toasts)
+    commentsStates.set(context, state)
+  }
+  return state
+}
+
+/** The comments queue, at `/blog/comments`: it opens on the comments that wait. */
+function BlogCommentsView({ context }: { context: AdminContext }): JSX.Element {
+  const state = commentsState(context)
+  useEffect(() => {
+    void state.load(`pending`)
+  }, [context])
+  return (
+    <AdminBlogCommentsScreen
+      status={state.status.value}
+      comments={state.comments.value}
+      error={state.error.value}
+      busy={state.busy.value}
+      onStatus={(status) => void state.load(status)}
+      onRetry={() => void state.load(state.status.value)}
+      onApprove={(id) => void state.approve(id)}
+      onRemove={(id) => void state.remove(id)}
+      navigate={context.navigate}
+    />
+  )
+}
+
 /** Posts on the public website: the list, the editor, the sharing channels and checklists. */
 export const blogModule: AdminModule = {
   id: `blog`,
@@ -389,6 +424,7 @@ export const blogModule: AdminModule = {
     // Before `/blog/:id`, which would take `channels` for a post's id.
     { path: ADMIN_BLOG_SHARING_PATHS.channels, View: BlogChannelsView },
     { path: `/blog/channels/:id`, View: BlogChannelView },
+    { path: ADMIN_BLOG_PATHS.comments, View: BlogCommentsView },
     { path: `/blog/:id/sharing`, View: BlogSharingView },
     { path: `/blog/:id/video`, View: BlogVideoView },
     // One route for `/blog/new` and `/blog/:id`, so the first save's move to the post's address

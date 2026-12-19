@@ -366,6 +366,14 @@ export default {
     "Perteneces a este grupo, así que su facturación la gestiona otro operador.",
   "AdminBillingCustomer.deleted":
     "Este grupo está en la papelera, pero su suscripción sigue cobrándose. Cancela la suscripción.",
+  "AdminBillingCustomer.handedOver":
+    "Esta suscripción la paga {owner}, el propietario anterior del grupo, no el que aparece arriba. Su cancelación no se puede deshacer: el nuevo propietario contrata un plan propio.",
+  "AdminBillingCustomer.handedOverDeleted":
+    "Esta suscripción la paga el propietario anterior del grupo, cuya cuenta ya está eliminada, no el que aparece arriba. Su cancelación no se puede deshacer: el nuevo propietario contrata un plan propio.",
+  "AdminBillingCustomer.handedOverCancelled":
+    "Esta suscripción pertenecía a {owner}, el propietario anterior del grupo, que la pagaba. El nuevo propietario contrata un plan propio.",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "Esta suscripción pertenecía al propietario anterior del grupo, cuya cuenta ya está eliminada. El nuevo propietario contrata un plan propio.",
   "AdminBillingCustomer.status": "Estado",
   "AdminBillingCustomer.plan": "Plan",
   "AdminBillingCustomer.perMonth": "Al mes",
@@ -508,6 +516,39 @@ export default {
     "En cada canal que le corresponde, cada entrada publicada tiene un enlace o una sugerencia, o se ha omitido.",
   "AdminBlog.showAll": "Mostrar todas las entradas",
   "AdminBlog.channels": "Canales de difusión",
+  "AdminBlog.comments": "Comentarios",
+  "AdminBlogComments.title": "Comentarios",
+  "AdminBlogComments.subtitle":
+    "Los comentarios de los lectores esperan aquí hasta que los apruebes.",
+  "AdminBlogComments.back": "Volver al blog",
+  "AdminBlogComments.show": "Mostrar comentarios",
+  "AdminBlogComments.pending": "En espera",
+  "AdminBlogComments.approved": "Aprobados",
+  "AdminBlogComments.removed": "Quitados",
+  "AdminBlogComments.loading": "Cargando comentarios",
+  "AdminBlogComments.listError":
+    "No se pudieron cargar los comentarios. Inténtalo de nuevo en un momento.",
+  "AdminBlogComments.retry": "Reintentar",
+  "AdminBlogComments.nonePending": "No hay comentarios en espera",
+  "AdminBlogComments.nonePendingHint":
+    "Los comentarios nuevos de los lectores aparecen aquí para que los apruebes.",
+  "AdminBlogComments.noneApproved": "No hay comentarios aprobados",
+  "AdminBlogComments.noneApprovedHint": "Los comentarios que apruebes se muestran bajo su entrada.",
+  "AdminBlogComments.noneRemoved": "No hay comentarios quitados",
+  "AdminBlogComments.noneRemovedHint": "Los comentarios que quites se guardan aquí.",
+  "AdminBlogComments.on": "En {title}",
+  "AdminBlogComments.noName": "Sin nombre",
+  "AdminBlogComments.approve": "Aprobar",
+  "AdminBlogComments.approveFor": "Aprobar el comentario de {name}",
+  "AdminBlogComments.remove": "Quitar",
+  "AdminBlogComments.removeFor": "Quitar el comentario de {name}",
+  "AdminBlogComments.removeTitle": "¿Quitar este comentario?",
+  "AdminBlogComments.removeText":
+    "Los lectores no lo verán. Puedes volver a aprobarlo desde la lista de quitados.",
+  "AdminBlogComments.removeConfirm": "Quitar comentario",
+  "AdminBlogComments.cancel": "Cancelar",
+  "AdminBlogComments.doneApproved": "Comentario aprobado. Ya se muestra bajo la entrada.",
+  "AdminBlogComments.doneRemoved": "Comentario quitado.",
   "AdminBlogChannels.title": "Canales de difusión",
   "AdminBlogChannels.subtitle":
     "Los sitios donde compartes tus entradas. Cada uno aparece en la lista para compartir de cada entrada que le corresponde.",
@@ -688,7 +729,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "No se pudo publicar: {reason}. Inténtalo de nuevo, o publícala tú y márcala como publicada.",
   "AdminBlogSharing.autoNoKey":
-    "Se publicará automáticamente cuando definas <key>{key}</key> en el archivo env del servidor. Hasta entonces, publícala tú.",
+    "Falta <key>{key}</key> en el archivo env del servidor. Cuando lo definas, despliega y pulsa «Reintentar». Hasta entonces, publícala tú.",
   "AdminBlogSharing.views": "Vistas",
   "AdminBlogSharing.reactions": "Reacciones",
   "AdminBlogSharing.comments": "Comentarios",
@@ -893,6 +934,11 @@ export default {
     "one": "{count} palabra · {minutes} min de lectura",
     "many": "{count} palabras · {minutes} min de lectura",
     "other": "{count} palabras · {minutes} min de lectura",
+  },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} carácter · {minutes} min de lectura",
+    "many": "{count} caracteres · {minutes} min de lectura",
+    "other": "{count} caracteres · {minutes} min de lectura",
   },
   "AdminBlogEditor.previewError":
     "No se pudo mostrar la vista previa. Inténtalo de nuevo en un momento.",

@@ -94,8 +94,8 @@ searches and pages them. An operator can open, download or remove a file, and ea
 is audited ([admin-modules.md](admin-modules.md)).
 
 The bytes go through the admin API with `nosniff`. Only a JPEG, PNG, WebP or GIF is shown in place;
-any other file is saved. The route's sandbox policy is replaced by the app's own until
-[spy4x/ts-libs#772](https://github.com/spy4x/ts-libs/issues/772) is released.
+any other file is saved. The route sends its own policy, `sandbox; default-src 'none'`, which the
+app-wide headers keep.
 
 ### Add attachments to a record kind
 

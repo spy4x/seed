@@ -104,6 +104,10 @@ save read per import at a time, and at most `IMPORT_READS_MAX` (4) file reads pe
 request past either cap is refused at once with 429 `IMPORT_BUSY` and `Retry-After: 1`, before the
 file is read. A check and a save of the same import may run together.
 
+A group may hold at most `IMPORT_PENDING_MAX` (5) imports that still keep their file, and
+`IMPORT_PENDING_BYTES_MAX` (20 MiB) of those files. An upload past either is refused with 409
+`UPLOADS_PENDING` before its file is stored; saving, failing or cancelling an import frees its room.
+
 Every step records a change on the group's change log (`import.created`, `import.read`,
 `import.needs-input`, `import.rereading`, `import.failed`, `import.committing`,
 `import.committed`, `import.undone`, `import.cancelled`). Each member's socket
@@ -113,7 +117,8 @@ not part of the changes pull, because it would show them to every member.
 Errors keep the API's one shape (`docs/api-errors.md`) and reuse reasons the apps already have
 words for: `GROUP_NOT_FOUND` and `ITEM_NOT_FOUND` (404), `INVALID_REQUEST` (400, also an unknown
 kind), `IMPORT_REFUSED` (422, a file that cannot be read), `FILE_TOO_LARGE` (413),
-`VERSION_CONFLICT` (409, a step the import's status does not allow) and `ROLE_INSUFFICIENT` (403).
+`VERSION_CONFLICT` (409, a step the import's status does not allow), `UPLOADS_PENDING` (409, the
+group's cap on waiting imports) and `ROLE_INSUFFICIENT` (403).
 The one reason of their own is `IMPORT_BUSY` (429, a check or save past the read cap above). The
 message names the exact problem.
 

@@ -213,15 +213,25 @@ export interface GroupTransferPayload {
   userId: number
   /** The group's name as the owner typed it, to confirm which group they hand over. */
   name: string
-  /** The owner's current password, checked as a password change checks it. */
+  /**
+   * The owner's current password, checked as a password change checks it. Ignored for an account
+   * with no password, which sends an empty one.
+   */
   password: string
+  /**
+   * The request's session started with a sign-in a moment ago (`PROVIDER_PROOF_MINUTES`), which
+   * confirms the transfer for an account with no password. Set only by the HTTP route from the
+   * request's own session; the command is never accepted over the socket.
+   */
+  providerProof: boolean
   requestId?: string
 }
 
 /**
  * Hands the group to another member, by {@link assertCanTransfer}: the member becomes the owner
  * and the owner becomes an admin, in one transaction, so the group never has zero or two owners.
- * The owner confirms with the group's name and their password. It carries no retry key: a retry
+ * The owner confirms with the group's name and their password, or, with no password, a sign-in a
+ * moment ago. It carries no retry key: a retry
  * after it landed is refused, since the person is no longer the owner, and no stored answer should
  * stand in for a password check.
  */

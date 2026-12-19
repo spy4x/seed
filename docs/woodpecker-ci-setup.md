@@ -29,14 +29,18 @@ from the title starts `ci.yml` and `ci-browser.yml` without a new push (Woodpeck
 commit pushed while the title starts with `[WIP]` has neither `ci/woodpecker/pr/ci` nor
 `ci/woodpecker/pr/ci-browser`, which branch protection requires, so it cannot merge. Putting
 `[WIP]` back without a push runs nothing and keeps the earlier statuses, so it does not block a
-merge. Editing the body of a ready pull request is also `edited` and re-runs both workflows; that
-is rare and accepted.
+merge. A body edit also counts as `edited`. Both workflows ignore it if the preceding pipeline on
+the target branch is a pending, running or green full run for the same pull request and commit.
+Woodpecker exposes only that one predecessor to the filter. An intervening pipeline can therefore
+cause another run. On promotion, `check` asks Woodpecker for a successful push check on this pull
+request, target and commit. It gives a running check up to 315 seconds alongside integration.
+Without confirmation it runs the check itself.
 
 ```
 ci.yml (Postgres and Valkey services)       ci-browser.yml (its own Postgres and two Valkeys)
 
 secrets                                     ready
-install ─┬── check                          browser (build,          e2e-smoke
+install ─┬── check                          browser (                e2e-smoke
          ├── integration                      e2e-mpa, e2e-spa)      (pull request, tag)
          ├── backup-restore                     └──────────┬───────────┘
          ├── alert-rules                    lighthouse (website changes, nightly, tag)
@@ -70,16 +74,14 @@ the host with it.
 
 - `install` runs `deno install --frozen` once, retried twice after a failure as in the
   Dockerfiles (every `deno install` of the pipelines does), beside `audit`, `secrets` and the images, and writes the npm
-  packages into the checkout's `node_modules`. `check`, `integration`, `backup-restore`,
-  `alert-rules` and `runtimes` depend on it alone, so they start together when it ends and none
-  waits for another. Steps that run at the same time share the checkout, so no two of them write
-  the same file: `check` and `integration` each fetch the pull request's target branch into a ref
-  of their own (`INTEGRATION_REFS` in `infra/scripts/test-integration.ts`), `runtimes` works in a
-  copy of the checkout and `backup-restore` in a scratch folder
+  packages into the checkout's `node_modules`. The next stage runs `check`, `integration`,
+  `backup-restore`, `alert-rules` and `runtimes` together. The first two also depend on `secrets`,
+  which deepens the clone and fetches the target once. Both readers use the same history.
+  `runtimes` works in a copy of the checkout and `backup-restore` in a scratch folder
   ([#1179](https://github.com/spy4x/seed/issues/1179)).
 - `check` runs `deno task check`: format, lint, type check and unit tests. On a pull request or
   its title edit, the unit tests and `integration` run only the test files whose imports reach a
-  file the pull request changes, against the tip of its target branch, and the log says how many
+  file the pull request changes, since the merge base with its target branch, and the log says how many
   ran and how many were skipped. A change the imports cannot show (`deno.lock`, a `deno.json`,
   `.woodpecker/`, the migrations, `schema.sql`, fixtures, the test scripts: `RUN_ALL` in
   `infra/scripts/test.ts`) runs them all. A git failure fails the step, so a broken selection
@@ -120,11 +122,10 @@ the host with it.
 - `backup-restore` runs `infra/backup/restore.test.sh` in the `postgres:19.0` image against the same
   Postgres service: it backs a database up with restic, restores it into an empty one and compares
   them (docs/backups.md).
-- `browser` runs three checks, one after another:
-  - build: `deno task build` (the SPA production build);
+- `browser` builds and tests the two apps in order:
   - e2e-mpa: the website's browser tests (`e2e/mpa/run.sh`);
-  - e2e-spa: the SPA behind nginx (`e2e/spa/run.sh`).
-- `lighthouse` builds the website and runs `deno task lighthouse` (`apps/mpa/lighthouse/run.sh`):
+  - e2e-spa: the production SPA behind nginx (`e2e/spa/run.sh`).
+- `lighthouse` reuses the website build (or builds it if `browser` was skipped) and runs `deno task lighthouse` (`apps/mpa/lighthouse/run.sh`):
   the website's pages, served behind nginx with gzip, must score at least 95 for performance and
   100 for accessibility, best practices and SEO in Lighthouse mobile. The pages are listed in
   `apps/mpa/lighthouse/lighthouserc.json`, and the nightly run and a tag measure each three times. A
@@ -171,10 +172,11 @@ the host with it.
   `e2e-smoke` keeps its keys in a scratch folder (`VAPID_KEYS_PATH`) and uses `valkey-smoke`, so
   neither worker takes the other's jobs. `e2e-full` runs after `browser`, on `valkey`. `ci.yml`'s
   steps have a checkout and services of their own, so they never meet.
-- When a step fails, Woodpecker's pipeline view marks the services (`postgres`, `valkey`,
-  `valkey-smoke`) failed or killed too, because the run stops them. The cause is the first failed
-  step that is not a service. A tool that reports a red pipeline should leave out the steps whose
-  `type` is `service` in Woodpecker's API.
+- The services (`postgres`, `valkey`, `valkey-smoke`) set an `entrypoint` list, never `commands`.
+  A `commands` list runs under a shell that ignores the stop signal, so the run killed the service
+  after 20 s (exit 137) and showed it failed on a green pipeline. Without the shell, a service
+  exits cleanly when the run stops it (`tests/ci-images.test.ts`). A cancelled run may still show
+  them killed. The cause of a red pipeline is the first failed step that is not a service.
 - Both steps stop after that many failed tests. With sign-in broken every test fails, each after
   30 s, and a step would otherwise run into the script's limit of 25 minutes.
 - A failed test is not retried: one failure fails the step, so a test that fails every second run
@@ -188,7 +190,11 @@ does not match `deno.jsonc` fails the pipeline instead of being rewritten.
 
 ## The nightly run
 
-A cron run on `main` every night runs both workflows: `install`, `audit`, `check`, `secrets`, the stack's steps
+Only the `nightly` schedule runs the full suite on `main` (02:00 UTC in Seed). Both workflows
+filter cron events by that name, so Seed's `nightly-deploy` schedule (06:30 UTC) starts neither.
+The demo deploy is paused and accepts only manual runs on `main`.
+
+The `nightly` job runs both workflows: `install`, `audit`, `check`, `secrets`, the stack's steps
 (`integration`, `backup-restore`, `alert-rules`, `runtimes`), and in `ci-browser.yml` `browser`,
 the full `lighthouse` run and `e2e-full`. It skips the images, which the push to `main` built, and `e2e-smoke`, whose specs
 `e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes) and the full Lighthouse run
@@ -266,7 +272,8 @@ branch runs the deploy. A failed deploy turns that push pipeline red; fix it bef
 1. In the Woodpecker server, make the global secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`
    available to the `tag` event.
 2. Set `IMAGE_PREFIX` at the top of `release.yml` (the Docker Hub name, without the image suffix).
-3. Keep the images public: the product images start from the published base image.
+3. Keep `<IMAGE_PREFIX>-base` public: the product images start from the published base image,
+   which kaniko pulls without a login. The other seven may be private ([releases](releases.md)).
 
 Steps: `guard` (the tagged commit must be an ancestor of `main`), `build-base`, `publish-base`, then
 `build-api`, `build-spa` and `build-mpa` in parallel, each followed by its `publish-*`. Kaniko
@@ -301,10 +308,16 @@ curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/2 | 
 
 ## Changing the Deno version
 
-Change the tag in every `image: denoland/deno:<version>` line of `ci.yml`, and the release URL and
-SHA-256 in `runtimes` and in `infra/ci/playwright.dockerfile`, then publish a new CI image and pin
-it in the four browser steps of `ci-browser.yml` (above). `ready` in `ci-browser.yml` pins the
-Deno image by tag and digest: update both. Keep them equal to `DENO_VERSION` in `infra/envs/.env.example` and `Dockerfile.base`.
+Change `DENO_VERSION` in `infra/envs/.env.example`, then run
+`deno task test tests/deno-version.test.ts`: it names every other pin that differs (workflows,
+Dockerfiles, `e2e/spa/run.sh`, `docs/self-improving.md`). Change those. The test cannot check what
+follows them, so also:
+
+- Replace each digest after `@sha256:` (`denoland/deno` images in the workflows and the `.node` and
+  `.bun` Dockerfiles), the digest of each Postgres and Valkey image in the workflows
+  (`tests/ci-images.test.ts` fails on an image without one) and the SHA-256 beside each
+  `releases/download` URL (`ci.yml`, `infra/ci/playwright.dockerfile`).
+- Publish a new CI image and pin it in the four browser steps of `ci-browser.yml` (above).
 
 ## Running the steps locally
 
