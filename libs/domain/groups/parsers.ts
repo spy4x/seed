@@ -18,6 +18,17 @@ import {
   GroupRole,
 } from "./group.ts"
 
+/**
+ * True when `value` holds exactly the keys `keys` names. `"+": "reject"` lets an own `__proto__`
+ * key from `JSON.parse` through, so that is refused here too.
+ */
+function hasExactKeys<T extends object>(
+  keys: { allows(value: unknown): value is T },
+  value: unknown,
+): value is T {
+  return keys.allows(value) && !Object.hasOwn(value, "__proto__")
+}
+
 // A request holds exactly these keys: the values are checked by the field parsers below.
 const GROUP_ID_KEYS = type({ groupId: "unknown", "+": "reject" })
 const CREATE_KEYS = type({
@@ -91,7 +102,7 @@ export function parseGroupName(value: unknown): string {
  * refused.
  */
 export function parseCreateGroupRequest(value: unknown): CreateGroupRequest {
-  if (!CREATE_KEYS.allows(value)) {
+  if (!hasExactKeys(CREATE_KEYS, value)) {
     throw new GroupError(
       "INVALID_REQUEST",
       "Expected id and name, and at most description, color, emoji and timeZone",
@@ -109,7 +120,7 @@ export function parseCreateGroupRequest(value: unknown): CreateGroupRequest {
 
 /** The body of a rename over REST, where the path names the group: exactly `{ name }`. */
 export function parseRenameGroupBody(value: unknown): { name: string } {
-  if (!RENAME_BODY_KEYS.allows(value)) {
+  if (!hasExactKeys(RENAME_BODY_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly name")
   }
   return { name: parseGroupName(value.name) }
@@ -117,7 +128,7 @@ export function parseRenameGroupBody(value: unknown): { name: string } {
 
 /** The payload of a rename over the socket: exactly `{ groupId, name }`. */
 export function parseRenameGroupRequest(value: unknown): { groupId: string; name: string } {
-  if (!RENAME_KEYS.allows(value)) {
+  if (!hasExactKeys(RENAME_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly groupId and name")
   }
   return { groupId: parseGroupId(value.groupId), name: parseGroupName(value.name) }
@@ -245,7 +256,7 @@ function parseGroupDetails(value: Record<string, unknown>): GroupDetails {
  * `timeZone` when the zone changes too.
  */
 export function parseGroupDetailsBody(value: unknown): GroupDetails {
-  if (!DETAILS_BODY_KEYS.allows(value)) {
+  if (!hasExactKeys(DETAILS_BODY_KEYS, value)) {
     throw new GroupError(
       "INVALID_REQUEST",
       "Expected exactly description, color and emoji, and at most timeZone",
@@ -256,7 +267,7 @@ export function parseGroupDetailsBody(value: unknown): GroupDetails {
 
 /** The payload of a details update over the socket: `{ groupId }`, the three fields, any zone. */
 export function parseGroupDetailsRequest(value: unknown): GroupDetails & { groupId: string } {
-  if (!DETAILS_KEYS.allows(value)) {
+  if (!hasExactKeys(DETAILS_KEYS, value)) {
     throw new GroupError(
       "INVALID_REQUEST",
       "Expected exactly groupId, description, color and emoji, and at most timeZone",
@@ -270,7 +281,7 @@ export function parseGroupDetailsRequest(value: unknown): GroupDetails & { group
  * lowercase UUID.
  */
 export function parseGroupIdRequest(value: unknown): { groupId: string } {
-  if (!GROUP_ID_KEYS.allows(value)) {
+  if (!hasExactKeys(GROUP_ID_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly groupId")
   }
   return { groupId: parseGroupId(value.groupId) }
@@ -283,7 +294,7 @@ const GROUP_CHANGES_KEYS = type({ after: "unknown", groupId: "unknown", "+": "re
  * safe integer.
  */
 export function parseGroupChangesRequest(value: unknown): { groupId: string; after: number } {
-  if (!GROUP_CHANGES_KEYS.allows(value)) {
+  if (!hasExactKeys(GROUP_CHANGES_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly groupId and after")
   }
   if (!SAFE_INDEX.allows(value.after)) {
@@ -332,7 +343,7 @@ const TRANSFER_PASSWORD = type("string <= 1024")
 
 /** The body of a role change over REST, where the path names the group and member: `{ role }`. */
 export function parseMemberRoleBody(value: unknown): { role: GroupRole } {
-  if (!MEMBER_ROLE_KEYS.allows(value)) {
+  if (!hasExactKeys(MEMBER_ROLE_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly role")
   }
   return { role: parseMemberRole(value.role) }
@@ -342,7 +353,7 @@ export function parseMemberRoleBody(value: unknown): { role: GroupRole } {
 export function parseMemberRoleRequest(
   value: unknown,
 ): { groupId: string; userId: number; role: GroupRole } {
-  if (!MEMBER_ROLE_REQUEST_KEYS.allows(value)) {
+  if (!hasExactKeys(MEMBER_ROLE_REQUEST_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly groupId, userId and role")
   }
   return {
@@ -354,7 +365,7 @@ export function parseMemberRoleRequest(
 
 /** The payload of a request that names one member over the socket: exactly `{ groupId, userId }`. */
 export function parseMemberRequest(value: unknown): { groupId: string; userId: number } {
-  if (!MEMBER_KEYS.allows(value)) {
+  if (!hasExactKeys(MEMBER_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly groupId and userId")
   }
   return { groupId: parseGroupId(value.groupId), userId: parseMemberUserId(value.userId) }
@@ -367,7 +378,7 @@ export function parseMemberRequest(value: unknown): { groupId: string; userId: n
 export function parseTransferBody(
   value: unknown,
 ): { userId: number; name: string; password: string } {
-  if (!TRANSFER_KEYS.allows(value)) {
+  if (!hasExactKeys(TRANSFER_KEYS, value)) {
     throw new GroupError("INVALID_REQUEST", "Expected exactly userId, name and password")
   }
   if (!TRANSFER_NAME.allows(value.name)) {

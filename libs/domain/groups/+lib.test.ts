@@ -539,6 +539,16 @@ describe("a group request's shape and limits", () => {
     expect(() => parseMemberRequest({ groupId })).toThrow("Expected exactly groupId and userId")
   })
 
+  it("refuses an extra __proto__ key from JSON", () => {
+    const extra = `"__proto__":{"isAdmin":true}`
+    expect(() => parseGroupIdRequest(JSON.parse(`{"groupId":"${groupId}",${extra}}`)))
+      .toThrow("Expected exactly groupId")
+    expect(() => parseRenameGroupBody(JSON.parse(`{"name":"Home",${extra}}`)))
+      .toThrow("Expected exactly name")
+    expect(() => parseCreateGroupRequest(JSON.parse(`{"id":"${groupId}","name":"Home",${extra}}`)))
+      .toThrow("Expected id and name")
+  })
+
   it("reads `after` as a non-negative safe integer", () => {
     for (const after of [-1, 1.5, NaN, Infinity, 2 ** 53, "1"]) {
       expect(failureOf(() => parseGroupChangesRequest({ groupId, after })).message)
