@@ -2124,6 +2124,32 @@ describe("GroupEditorScreen form", () => {
     expect(column!.contains(find("[data-e2e=group-save]"))).toBe(true)
   })
 
+  it("lets the name field hold 200 UTF-16 units, so 100 emoji fit and the server counts the limit", async () => {
+    await mount(<GroupEditorScreen {...settings} />)
+    expect(find<HTMLInputElement>("[data-e2e=group-name]").maxLength).toBe(200)
+  })
+
+  it("shows no placeholder in the emoji field, which would look like a chosen value", async () => {
+    await mount(<GroupEditorScreen {...creating} />)
+    expect(find("[data-e2e=group-emoji]").hasAttribute("placeholder")).toBe(false)
+  })
+
+  // Sticking is layout, which happy-dom does not draw: checked by class, as in notes.test.tsx.
+  it("sticks the footer above the phone tab bar below sm only, and keeps focused fields clear of it (class check: no layout here)", async () => {
+    await mount(<GroupEditorScreen {...creating} />)
+    const footer = find("[data-e2e=group-create]").parentElement!
+    const classes = footer.className.split(" ")
+    expect(classes).toContain("max-sm:sticky")
+    expect(classes).toContain("max-sm:bottom-[var(--pc-tab-bar-room,0px)]")
+    expect(classes).toContain("max-sm:bg-surface")
+    expect(classes).toContain("max-sm:border-t")
+    expect(classes).not.toContain("sticky")
+    expect(footer.contains(find("[data-e2e=group-cancel]"))).toBe(true)
+    expect(footer.parentElement!.className).toContain(
+      "max-sm:[&_:is(input,textarea,select,button)]:scroll-mb-32",
+    )
+  })
+
   it("says writing a group needs a connection while offline, in the words of each mode", async () => {
     await mount(<GroupEditorScreen {...settings} />)
     expect(has("[data-e2e=group-offline]")).toBe(false)
