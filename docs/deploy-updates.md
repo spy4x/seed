@@ -102,8 +102,8 @@ Do these once, before or right after its next deploy.
    nothing: it refuses before it builds or recreates a container, and the running containers keep
    the code of their old images, across a restart too, until a deploy succeeds.
 4. A server that ran an older Postgres stops at "Starting the app" too, in the same state: new
-   files on the server, old containers serving their old images. Move the data with `deno task db:upgrade` on the server, as
-   [the Postgres upgrade guide](postgres-upgrade.md) says.
+   files on the server, old containers serving their old images. Move the data with
+   `deno task db:upgrade` on the server, as [the Postgres upgrade guide](postgres-upgrade.md) says.
 
 That first deploy also recreates the project's network, so it removes and recreates every container
 of the project, the database included. Expect a short outage of everything, not the usual restart

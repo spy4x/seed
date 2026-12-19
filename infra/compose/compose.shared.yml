@@ -860,8 +860,8 @@ services:
   # so a deploy never serves traffic on the old schema, and a failed migration stops `compose up`
   # (and so `deno task deploy`) instead of starting an API whose queries fail. The runner in
   # @spy4x/server/db locks and checksums, so it runs on every `up`: with nothing pending it changes
-  # nothing. Same build as the API; migration files come from the image (in development, from the mounted
-  # checkout, compose.dev.yml).
+  # nothing. Same build as the API; migration files come from the image (in development, from the
+  # mounted checkout, compose.dev.yml).
   migrate:
     container_name: ${PROJECT}-migrate
     restart: "no"
