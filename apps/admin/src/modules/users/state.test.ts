@@ -214,3 +214,104 @@ it("shows the API's message when a person's data exports cannot be read", async 
   await state.loadDataExports(42)
   expect(state.dataExports.value).toEqual({ userId: 42, exports: null, error: "Could not load." })
 })
+
+const NO_DIALOG = { action: null, sessionId: null, error: null, pending: false }
+const alan = { ...grace, id: 43, firstName: `Alan`, lastName: `Turing` }
+const other = { user: alan } as AdminUserDetail
+
+/** A state on person 42 whose POST waits for `answer`, and whose GET for person 43 answers `other`. */
+async function pendingPost() {
+  let answer: (value: AdminApiResult<unknown>) => void = () => {}
+  const { request, calls } = fakeRequest((path, init) =>
+    init?.method === `POST`
+      ? new Promise((resolve) => answer = resolve)
+      : path.endsWith(`/users/43`)
+      ? Promise.resolve(ok(other))
+      : undefined
+  )
+  const toasts = createToastStore()
+  const state = createUsersState(request, toasts)
+  await state.loadPerson(42)
+  state.openDialog(`block`)
+  return { state, toasts, calls, answer: (value: AdminApiResult<unknown>) => answer(value) }
+}
+
+it(`shows no error and no toast when the action of a person the page left fails`, async () => {
+  const { state, toasts, answer } = await pendingPost()
+  const late = state.act()
+  state.leaveDialog()
+  await state.loadPerson(43)
+  answer(fail(409, `Refused`))
+  await late
+  expect(state.dialog.value).toEqual(NO_DIALOG)
+  expect(toasts.list.value).toEqual([])
+})
+
+it(`leaves the dialog opened on the next person alone when the old action fails`, async () => {
+  const { state, answer } = await pendingPost()
+  const late = state.act()
+  state.leaveDialog()
+  await state.loadPerson(43)
+  state.openDialog(`change-role`)
+  answer(fail(409, `Refused`))
+  await late
+  expect(state.dialog.value).toEqual({ ...NO_DIALOG, action: `change-role` })
+})
+
+it(`leaves the dialog opened on the next person alone, toasts and keeps the next person when the old action succeeds`, async () => {
+  const { state, toasts, calls, answer } = await pendingPost()
+  const late = state.act()
+  state.leaveDialog()
+  await state.loadPerson(43)
+  state.openDialog(`change-role`)
+  const seen = calls.length
+  answer(ok({ user: grace }))
+  await late
+  expect(state.dialog.value).toEqual({ ...NO_DIALOG, action: `change-role` })
+  expect(toasts.list.value.map((toast) => toast.body)).toEqual([
+    "Grace Hopper is blocked and signed out everywhere.",
+  ])
+  expect(state.person.value).toEqual({ userId: 43, detail: other, error: null })
+  expect(calls.slice(seen)).toEqual([])
+})
+
+it(`does not send the page back to the list when a guest deleted before a switch is gone`, async () => {
+  const { state, answer } = await pendingPost()
+  state.openDialog(`delete-guest`)
+  const late = state.act()
+  state.leaveDialog()
+  await state.loadPerson(43)
+  answer(ok({ user: grace }))
+  expect(await late).toBe(false)
+  expect(state.person.value.userId).toBe(43)
+})
+
+it(`answers true for a deleted guest the page still shows`, async () => {
+  const { state, answer } = await pendingPost()
+  state.openDialog(`delete-guest`)
+  const late = state.act()
+  answer(ok({ user: grace }))
+  expect(await late).toBe(true)
+})
+
+it(`reads the person again when the operator is back on them by the time the answer arrives`, async () => {
+  const { state, calls, answer } = await pendingPost()
+  const late = state.act()
+  state.leaveDialog()
+  await state.loadPerson(43)
+  await state.loadPerson(42)
+  const seen = calls.length
+  answer(ok({ user: grace }))
+  await late
+  expect(calls.slice(seen)).toEqual([`GET /api/admin/users/42`])
+  expect(state.person.value.userId).toBe(42)
+})
+
+it(`refuses to cancel an action that is on its way`, async () => {
+  const { state, answer } = await pendingPost()
+  const late = state.act()
+  state.closeDialog()
+  expect(state.dialog.value).toEqual({ ...NO_DIALOG, action: `block`, pending: true })
+  answer(ok({ user: grace }))
+  await late
+})
