@@ -34,7 +34,9 @@ export function pathWords(path: string): string {
   } catch {
     // A malformed escape: search the address as it was typed.
   }
-  const words = text.normalize(`NFC`).replace(/\.[a-z0-9]{1,5}\/?$/i, ``).split(/[^\p{L}\p{M}\p{N}]+/u)
+  const words = text.normalize(`NFC`).replace(/\.[a-z0-9]{1,5}\/?$/i, ``).split(
+    /[^\p{L}\p{M}\p{N}]+/u,
+  )
   return searchQuery(words.filter((word) => /[\p{L}\p{N}]/u.test(word)).join(` `))
 }
 

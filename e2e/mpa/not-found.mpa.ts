@@ -31,15 +31,24 @@ test.describe(`the 404 page with JavaScript`, () => {
 
   test(`“Search the site” opens the search palette with the address's words`, async ({ page }) => {
     await page.goto(`/compare-shipfst`)
-    // The header's trigger is a button once the search island has hydrated; the network goes quiet
-    // once this page's island has loaded too, so the click below is the island's, not the link's.
+    // The header's trigger is a button once the search island has hydrated; `data-ready` says this
+    // page's island has too, so the click below is the island's, not the link's.
     await expect(page.locator(`button[data-e2e=site-search-open]`)).toBeVisible()
-    await page.waitForLoadState(`networkidle`)
+    await expect(page.locator(`${SEARCH}[data-ready]`)).toBeVisible()
     await page.locator(SEARCH).click()
     const palette = page.locator(PALETTE)
     await expect(palette).toBeVisible()
     await expect(palette.getByRole(`combobox`)).toHaveValue(`compare shipfst`)
     await expect(palette.getByRole(`option`).first()).toBeVisible()
+    await expect(page).toHaveURL(/\/compare-shipfst$/)
+  })
+
+  test(`“Search the site” opens the palette from the keyboard and the URL stays`, async ({ page }) => {
+    await page.goto(`/compare-shipfst`)
+    await expect(page.locator(`${SEARCH}[data-ready]`)).toBeVisible()
+    await page.locator(SEARCH).focus()
+    await page.keyboard.press(`Enter`)
+    await expect(page.locator(PALETTE).getByRole(`combobox`)).toHaveValue(`compare shipfst`)
     await expect(page).toHaveURL(/\/compare-shipfst$/)
   })
 
