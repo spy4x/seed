@@ -2140,8 +2140,8 @@ describe("GroupEditorScreen form", () => {
     const footer = find("[data-e2e=group-create]").parentElement!
     const classes = footer.className.split(" ")
     expect(classes).toContain("max-sm:sticky")
-    expect(classes).toContain("max-sm:bottom-[var(--pc-tab-bar-room,0px)]")
-    expect(classes).toContain("max-sm:bg-surface")
+    expect(classes).toContain("max-sm:bottom-[calc(var(--pc-tab-bar-room,2rem)-2rem)]")
+    expect(classes).toContain("max-sm:bg-canvas")
     expect(classes).toContain("max-sm:border-t")
     expect(classes).not.toContain("sticky")
     expect(footer.contains(find("[data-e2e=group-cancel]"))).toBe(true)

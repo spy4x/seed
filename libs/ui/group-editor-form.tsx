@@ -244,8 +244,9 @@ export function GroupForm(
             />
             {showFooter && (
               // On a phone the primary button is on top at full width; from `sm` up the two are a
-              // row at the right, the primary last. Below `sm` it sticks above the phone tab bar.
-              <div class="flex flex-col-reverse gap-2 max-sm:sticky max-sm:bottom-[var(--pc-tab-bar-room,0px)] max-sm:border-t max-sm:border-subtle max-sm:bg-surface max-sm:py-3 sm:flex-row sm:justify-end">
+              // row at the right, the primary last. Below `sm` it sticks on the phone tab bar: the
+              // room variable adds a 2rem band above the bar, taken off so no form shows between.
+              <div class="flex flex-col-reverse gap-2 max-sm:sticky max-sm:bottom-[calc(var(--pc-tab-bar-room,2rem)-2rem)] max-sm:border-t max-sm:border-subtle max-sm:bg-canvas max-sm:py-3 sm:flex-row sm:justify-end">
                 {creating
                   ? (
                     <Button
