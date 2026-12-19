@@ -247,8 +247,8 @@ async function rowsPointingAt(sql: postgres.Sql, userId: number): Promise<Record
 /**
  * Waits until another connection of this file's pool is stuck behind a lock that backend `pid`
  * holds, and answers that connection's backend. Only this pool's connections count: on CI the test
- * files run in parallel against one database, and another file's `CREATE INDEX CONCURRENTLY` waits
- * for every open transaction, `pid`'s included, so it would pass for the request (#655). When `request` is the call expected to queue and it finishes first,
+ * files run in parallel on one Postgres server, and a connection of another file must never pass
+ * for the request. When `request` is the call expected to queue and it finishes first,
  * this fails with its result rather than a bare timeout. The 30 s deadline is a margin for a
  * stalled CI host: locally the wait takes under 200 ms even with every CPU busy.
  */
