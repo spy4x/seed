@@ -1076,7 +1076,11 @@ services:
       # check, so a slow file store answers "degraded" instead of failing; this leaves it time to
       # start as well.
       timeout: 10s
-      retries: 30
+      # A failed probe in the first five minutes does not count, so a slow first start (a cold
+      # dev cache) has time; after that, three failures in a row (about 30 s) turn the container
+      # unhealthy and Traefik stops routing to it.
+      start_period: 5m
+      retries: 3
     logging:
       driver: json-file
       options:
