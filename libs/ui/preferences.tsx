@@ -175,6 +175,9 @@ export function themeValue(
 interface RegionItem {
   /** The tag to store, or `null` for Automatic. */
   value: string | null
+  /** The name in the page language, shown in the closed field; Automatic has only its label. */
+  name?: string
+  /** The name in both languages, shown in the open list. */
   label: string
   searchText: string
 }
@@ -229,6 +232,7 @@ export function RegionSection(props: PreferencesProps): JSX.Element {
     },
     ...regions(language).map((option) => ({
       value: option.value,
+      name: option.name,
       label: option.label,
       searchText: option.searchText,
     })),
@@ -279,7 +283,8 @@ export function RegionSection(props: PreferencesProps): JSX.Element {
               aria-describedby={wiring["aria-describedby"]}
               items={regionItems}
               value={region}
-              getLabel={(item) => item.label}
+              getLabel={(item) => item.name ?? item.label}
+              renderOption={(item) => item.label}
               filter={(items, query) => matching(items, query)}
               onChange={(item) =>
                 item && item.value !== shown.locale && save({ locale: item.value })}

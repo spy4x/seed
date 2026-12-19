@@ -175,11 +175,9 @@ export function readBillingSetup(
         mode: BillingMode.Stripe,
         provider: createStripeBilling({
           secretKey: env.get("STRIPE_SECRET_KEY")!,
-          // The adapter requires a signing secret. A process that verifies no webhook gets a random
-          // one, so its provider can never accept a delivery.
-          webhookSecret: options.webhooks
-            ? env.get("STRIPE_WEBHOOK_SECRET")!
-            : `whsec_unused_${crypto.randomUUID()}`,
+          // A process that verifies no webhook holds no secret: its `parseEvent` answers
+          // `invalid_secret`.
+          webhookSecret: options.webhooks ? env.get("STRIPE_WEBHOOK_SECRET")! : undefined,
           plans: planRefs(
             env.get("STRIPE_PRICE_PRO")!,
             yearly ? env.get("STRIPE_PRICE_PRO_YEARLY")! : null,
