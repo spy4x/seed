@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from "preact/hooks"
 import { useSignal } from "@preact/signals"
 import { matchRoute, useLocation, useRouter, useSearch } from "wouter-preact"
 import { useFormat } from "@spy4x/preact-ui/format"
-import { canMutateNotes, canViewActivity } from "@domain/groups"
+import { canManageBilling, canMutateNotes, canViewActivity } from "@domain/groups"
 import { UserMFAStatus } from "@domain/identity"
 import { ImportStatus } from "@domain/imports"
 import { NOTE_PATHS, profilePath, SCREEN_PATHS } from "@ui/progressive.tsx"
@@ -20,6 +20,7 @@ import { NewNoteDialog } from "@ui/new-note-dialog.tsx"
 import { emailStore } from "../state/email.ts"
 import { signOut } from "../state/auth.ts"
 import { groupsStore } from "../state/groups.ts"
+import { sellingOn } from "../native-app.ts"
 import { importsStore } from "../state/imports.ts"
 import { leaveGuard } from "../state/leave.ts"
 import { guardNavigate } from "@platform/leave.ts"
@@ -271,6 +272,9 @@ export function AppShell(
   const current = groups.find((group) => group.id === selectionStore.groupId.value)
   const shortcutsOpen = useSignal(false)
   const activityGroupId = current && canViewActivity(current.role) ? current.id : null
+  const billingGroupId = current && canManageBilling(current.role) && sellingOn()
+    ? current.id
+    : null
   const rows = spaShortcutRows({
     navigate: guardNavigate(leaveGuard, navigate),
     openShortcuts: () => shortcutsOpen.value = true,
@@ -352,6 +356,7 @@ export function AppShell(
     theme: themeStore.preference.value,
     shortcuts: rows,
     activityGroupId,
+    billingGroupId,
     canInstall: install.mode.value === "prompt",
     slashKey: singleKeys.on.value,
     guest,
