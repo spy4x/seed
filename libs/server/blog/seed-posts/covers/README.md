@@ -61,6 +61,10 @@ When Codex cannot draw (it is not installed, its run fails, or it saves no draft
 sends the same request to Claude on Opus (`claude -p … --model opus`), then to Gemini through
 the Antigravity CLI (`agy -p … --model "Gemini 4 Neon (Medium)"`); one of the three must be
 installed and signed in. A draft that breaks a rule is not handed on: the run fails with it.
+Claude gets only its Write tool and may write only in this folder (`--tools Write
+--permission-mode acceptEdits`). The Antigravity CLI has no option that confines it: its
+`--sandbox` and `--mode accept-edits` still let it run commands and write outside this folder, so
+it runs with `--dangerously-skip-permissions`. Read its draft before you commit it.
 
 Look at the result before you commit it, beside the other covers: open it in a browser, or
 render it to a PNG at 1600×900. Run it again with a clearer scene when the picture is empty or
