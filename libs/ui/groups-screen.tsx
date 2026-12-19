@@ -12,6 +12,7 @@ import { Link } from "@spy4x/preact-ui/link"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { GROUP_RESTORE_DAYS, type GroupColor, GroupRole } from "@domain/groups"
 import { GroupMark } from "./group-appearance.tsx"
+import { ListLoading } from "./notes-screen.tsx"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import { GROUP_PATHS, type Navigate } from "./progressive.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
@@ -183,19 +184,21 @@ export function GroupsScreen(
             </Button>
           </div>
         )
+        : groups.length === 0 && loading
+        ? <ListLoading label={t.t(`Groups.loading`)} />
         : groups.length === 0
         ? (
           <Card>
             <EmptyState
               headingLevel={2}
               inset
-              title={loading ? t.t(`Groups.loading`) : t.t(`Groups.empty`)}
-              description={loading ? undefined : error ?? t.t(`Groups.emptyHint`)}
-              action={!loading && (
+              title={t.t(`Groups.empty`)}
+              description={error ?? t.t(`Groups.emptyHint`)}
+              action={
                 <Button href={NEW_GROUP_PATH} navigate={navigate} data-e2e="group-new-empty">
                   {t.t(`Groups.new`)}
                 </Button>
-              )}
+              }
             />
           </Card>
         )

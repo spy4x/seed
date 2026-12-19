@@ -239,8 +239,12 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   ) => {
     devices.error.value = null
     setDevicesBusy(true)
-    const result = await end()
-    setDevicesBusy(false)
+    let result
+    try {
+      result = await end()
+    } finally {
+      setDevicesBusy(false)
+    }
     await loadDevices()
     if (!result.ok) {
       devices.error.value = result.error || t.t(SESSIONS_FAILURE)
@@ -290,8 +294,12 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     const { password: currentPassword, ...rest } = problems ?? {}
     if (!fieldsPass(problems && { currentPassword, ...rest })) return
     setBusyPassword(true)
-    const result = await changePassword(values.currentPassword, values.newPassword, signOutOthers)
-    setBusyPassword(false)
+    let result
+    try {
+      result = await changePassword(values.currentPassword, values.newPassword, signOutOthers)
+    } finally {
+      setBusyPassword(false)
+    }
     if (!result.ok) {
       setPasswordError(result.error || t.t(PROFILE_FAILURES.password))
       return
@@ -322,14 +330,18 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     }
     if (!fieldsPass(Object.keys(problems).length > 0 ? problems : null)) return
     setBusyPassword(true)
-    const result = await setPassword(
-      values.newPassword,
-      twoFactor ? values.passwordOtp : undefined,
-    )
-    // The refusal is set in the same render that ends the wait: the dialog closes on a wait that
-    // ends without an error, so an error set after the read below came too late.
-    if (!result.ok) setPasswordError(result.error || t.t(PROFILE_FAILURES.passwordSet))
-    setBusyPassword(false)
+    let result
+    try {
+      result = await setPassword(
+        values.newPassword,
+        twoFactor ? values.passwordOtp : undefined,
+      )
+      // The refusal is set in the same render that ends the wait: the dialog closes on a wait that
+      // ends without an error, so an error set after the read below came too late.
+      if (!result.ok) setPasswordError(result.error || t.t(PROFILE_FAILURES.passwordSet))
+    } finally {
+      setBusyPassword(false)
+    }
     // Read again either way: a refusal may mean the provider sign-in is no longer recent.
     await methods.load()
     if (!result.ok) return
@@ -353,8 +365,12 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
       if (!fieldsPass(problem ? { totpPassword: problem } : null)) return
     }
     setTotpBusy(true)
-    const result = await totpConnectStart(password)
-    setTotpBusy(false)
+    let result
+    try {
+      result = await totpConnectStart(password)
+    } finally {
+      setTotpBusy(false)
+    }
     if (!result.ok) {
       setTotpError(result.error)
       // A refusal may mean the provider sign-in is no longer recent: the dialog then says so.
@@ -369,8 +385,12 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     setTotpError(null)
     if (!fieldsPass(refusedFields(t, authOTPSchema, { otp: values.otp }))) return
     setTotpBusy(true)
-    const result = await totpConnectFinish(values.otp)
-    setTotpBusy(false)
+    let result
+    try {
+      result = await totpConnectFinish(values.otp)
+    } finally {
+      setTotpBusy(false)
+    }
     if (!result.ok) {
       setTotpError(result.error || t.t(PROFILE_FAILURES.totpFinish))
       return
@@ -388,10 +408,14 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
       : refusedFields(t, authPasswordSchema, { password: typed })?.password
     if (!fieldsPass(problems ? { twoFactorProof: problems } : null)) return
     setTotpBusy(true)
-    const result = await totpDisconnect(
-      proof === TwoFactorProof.Code ? { otp: typed } : { password: typed },
-    )
-    setTotpBusy(false)
+    let result
+    try {
+      result = await totpDisconnect(
+        proof === TwoFactorProof.Code ? { otp: typed } : { password: typed },
+      )
+    } finally {
+      setTotpBusy(false)
+    }
     if (!result.ok) {
       setTotpError(result.error || t.t(PROFILE_FAILURES.totpDisable))
       return

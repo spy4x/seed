@@ -5,6 +5,8 @@ import {
   assertCanSeeImport,
   IMPORT_EVENTS,
   IMPORT_LIST_MAX,
+  IMPORT_PENDING_BYTES_MAX,
+  IMPORT_PENDING_MAX,
   type ImportChoices,
   ImportError,
   type ImportMapping,
@@ -220,6 +222,25 @@ export class PostgresImportRepository {
   ): Promise<ImportSummary> {
     return await this.sql.begin(async (tx) => {
       const role = assertMayAct(await lockRole(tx, input.groupId, actorId), kind, actorId, actorId)
+      // The group row is locked, so uploads to one group count one after the other.
+      const [waiting] = await tx<{ count: number; bytes: number }[]>`
+        SELECT count(*)::int AS count, coalesce(sum(file_size), 0)::int AS bytes
+        FROM imports WHERE group_id = ${input.groupId} AND file IS NOT NULL
+      `
+      if (waiting.count >= IMPORT_PENDING_MAX) {
+        throw new ImportError(
+          "UPLOADS_PENDING",
+          `This group already has ${IMPORT_PENDING_MAX} imports waiting. Finish or cancel one first.`,
+        )
+      }
+      if (waiting.bytes + input.file.byteLength > IMPORT_PENDING_BYTES_MAX) {
+        throw new ImportError(
+          "UPLOADS_PENDING",
+          `The group's waiting imports would pass ${
+            IMPORT_PENDING_BYTES_MAX / 1024 / 1024
+          } MiB. Finish or cancel one first.`,
+        )
+      }
       if (input.options !== undefined && !kind.readOptions) throw noOptions(kind)
       const options = kind.readOptions
         ? await kind.readOptions(tx, input.options ?? {}, { groupId: input.groupId, actorId, role })

@@ -352,6 +352,46 @@ describe("ProfileView", () => {
     }
   })
 
+  it("ends the wait and says the server is out of reach when the password change cannot be sent", async () => {
+    const methods: SignInMethodsResponse = {
+      methods: [{
+        id: 3,
+        kind: "password",
+        email: "ada@example.com",
+        current: true,
+        canUnlink: false,
+      }],
+      available: [],
+      providerProofUntil: null,
+      emailLink: false,
+    }
+    const refuse = answer({ "/api/auth/methods": () => Response.json(methods) })
+    const answered = globalThis.fetch
+    globalThis.fetch = (input, init) =>
+      String(input).endsWith("/api/auth/password/change")
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : answered(input, init)
+    try {
+      await open("/profile/security", <ProfileView section="security" />)
+      await settle()
+      await act(() => root!.querySelector<HTMLElement>("[data-e2e=password-open]")!.click())
+      await typeInto("password-current", "the old password")
+      await typeInto("password-new", "a long new password")
+      await submitAt("password-new")
+      await settle()
+
+      const dialog = root!.querySelector<HTMLDialogElement>("dialog[data-e2e=password-dialog]")
+      expect(dialog?.open).toBe(true)
+      expect(dialog?.querySelector("[role=alert]")?.textContent)
+        .toBe("Can't reach the server. Try again.")
+      // The shared button marks a wait with `aria-busy`, never with `disabled`.
+      expect(dialog?.querySelector("[data-e2e=password-save]")?.hasAttribute("aria-busy"))
+        .toBe(false)
+    } finally {
+      globalThis.fetch = refuse
+    }
+  })
+
   it("keeps the first-password dialog open with the server's refusal in it (#463)", async () => {
     // An account kept with a passkey, two-factor on, no password and no address: the server
     // refuses the password, and the dialog must say why instead of closing as if it worked.

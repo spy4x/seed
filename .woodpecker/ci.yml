@@ -8,16 +8,17 @@
 # (https://github.com/spy4x/ringmaster-prototype/issues/297).
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead (`install`, `check` and
-# `secrets` only, #1058), and neither this workflow nor ci-browser.yml. Woodpecker sets `CI_COMMIT_MESSAGE` to the
-# pull request's title on `pull_request` and `pull_request_metadata`. Removing `[WIP]` from the
-# title is a `pull_request_metadata` event with the reason `edited`, so it starts this workflow
-# and ci-browser.yml without a push; every step that runs on `pull_request` therefore has a twin
-# condition for `pull_request_metadata`, or a title edit would report `ci/woodpecker/pr/ci` or
-# `ci/woodpecker/pr/ci-browser` green after a short run. An edit also fires for a body change. Skip it when the preceding
-# pipeline already covers this PR, target and commit with a live or successful full run. A commit pushed while the title
-# starts with `[WIP]` gets neither status, which branch protection requires, so it cannot merge.
-# Putting `[WIP]` back without a push runs nothing and keeps the head's earlier statuses, so it
-# does not block a merge.
+# `secrets` only, #1058), and neither this workflow nor ci-browser.yml. Woodpecker sets
+# `CI_COMMIT_MESSAGE` to the pull request's title on `pull_request` and
+# `pull_request_metadata`. Removing `[WIP]` from the title is a `pull_request_metadata` event with
+# the reason `edited`, so it starts this workflow and ci-browser.yml without a push; every step
+# that runs on `pull_request` therefore has a twin condition for `pull_request_metadata`,
+# or a title edit would report `ci/woodpecker/pr/ci` or `ci/woodpecker/pr/ci-browser` green after
+# a short run. An edit also fires for a body change. Skip it when the preceding pipeline already
+# covers this PR, target and commit with a live or successful full run. A commit pushed while the
+# title starts with `[WIP]` gets neither status, which branch protection requires, so it cannot
+# merge. Putting `[WIP]` back without a push runs nothing and keeps the head's earlier statuses,
+# so it does not block a merge.
 #
 # Woodpecker reads every `*.yml` in this folder as its own workflow. A product turns on deploys on
 # every push to main by copying `deploy.yml.example` (docs/woodpecker-ci-setup.md).
@@ -31,8 +32,9 @@
 # stage, beside `audit`, `secrets` and the images; `check`, the stack's steps (`integration`,
 # `backup-restore`, `alert-rules`, `runtimes`) and `video` depend on it, so they form the second
 # stage and none waits for another. `check` and `integration` also wait for `secrets`, which fetches
-# the full history and the target branch they diff against. `backup-restore`, `alert-rules` and `runtimes` use
-# nothing `install` writes: in the first stage they would hold back `check` for as long as they run.
+# the full history and the target branch they diff against.
+# `backup-restore`, `alert-rules` and `runtimes` use nothing `install` writes: in the first
+# stage they would hold back `check` for as long as they run.
 # `android`, which installs packages of its own, comes after `check`, in a stage of its own.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
 # write a file that `check`'s format, lint, type check or tests read.
@@ -55,6 +57,7 @@ when:
   - event: tag
     ref: refs/tags/v[0-9]*
   - event: cron
+    cron: nightly
 
 # No secret reaches these steps, so any agent may take them, including one on a machine shared with
 # other people, which takes only workflows with this label. A label no agent reports would leave the
@@ -138,6 +141,9 @@ steps:
   check:
     # The browser image includes Git for the deploy tests and the merge-base diff.
     image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+    # Woodpecker has no per-event `depends_on`. A pull request's `deno task test` diffs against the
+    # target branch that `secrets` fetches. On push and cron the wait costs nothing: `check` starts
+    # only after every first-stage step ends, `secrets` included.
     depends_on: [install, secrets]
     commands:
       - |

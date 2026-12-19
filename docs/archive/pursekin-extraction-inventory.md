@@ -1,3 +1,6 @@
+> **Archived.** A triage draft from 2026-08-19. Pursekin is now rebuilt on Seed, and Seed decides
+> how its code looks, so nothing here is extracted from the old code.
+
 # Pursekin → Template extraction inventory
 
 - Status: draft, for triage
@@ -24,7 +27,7 @@ Three things worth knowing before planning any of this work.
    not survive a reload anyway.
 3. **Pursekin sends mutations over WebSocket.** Its WS service imports all 19 CQRS commands and
    dispatches `CREATE`/`UPDATE`/`DELETE`/`UNDELETE`/`TRANSFER` from socket messages.
-   [ADR 002](decisions/002-realtime-transport-and-sync.md) adopts that idea - the SPA speaks
+   [ADR 002](../decisions/002-realtime-transport-and-sync.md) adopts that idea - the SPA speaks
    WebSocket - but not this implementation. Pursekin's socket is the only path, with no sequence
    on a push and no way to detect a gap, so a missed frame silently diverges local state. Here a
    push is stamped with its sequence and a gap falls back to a cursor pull.
@@ -65,7 +68,7 @@ Currency and money handling
 (`libs/shared/helpers/account-balance.ts`), the Telegram bot's finance commands
 (`apps/api/handlers/telegram/*`), and every `docs/features/*.md` describing budgets, transactions
 and dashboards. The bot itself, linking a chat and its notifications are Seed's now
-([telegram.md](telegram.md)): Pursekin registers its commands in `apps/api/telegram/commands.ts`
+([telegram.md](../telegram.md)): Pursekin registers its commands in `apps/api/telegram/commands.ts`
 and drops its own `apps/api/services/telegram/*` and `apps/api/workers/telegram-polling.ts`.
 
 One caveat: **money-as-integers** is a template-level convention worth documenting even though the
@@ -89,10 +92,5 @@ Each line is intended to be one small PR.
 3. e2e auth/test helpers (unblocks any later offline→reconnect test).
 4. Preact signal helpers, URL filter hook, cookie helper.
 5. Realtime transport — only after the topology decision in
-   [realtime design](archive/realtime-websockets.md) lands as an ADR.
+   [realtime design](realtime-websockets.md) lands as an ADR.
 6. Ops: backup and deploy scripts, then CI, then age64 env encryption.
-
-## Maintenance
-
-Delete rows as they land, and record the resulting PR next to each. When every row is resolved,
-delete this file — it is a migration aid, not permanent documentation.

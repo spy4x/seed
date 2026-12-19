@@ -32,6 +32,7 @@ export const ADMIN_BLOG_PATHS = {
   create: `/blog/new`,
   post: (id: string) => `/blog/${encodeURIComponent(id)}`,
   channels: `/blog/channels`,
+  comments: `/blog/comments`,
 } as const
 
 /**
@@ -132,13 +133,22 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
         action={newPost}
         menuDataE2E="admin-blog-list-menu"
         menu={
-          <DropdownItem
-            href={ADMIN_BLOG_PATHS.channels}
-            navigate={navigate}
-            dataE2E="admin-blog-channels"
-          >
-            {t.t(`AdminBlog.channels`)}
-          </DropdownItem>
+          <>
+            <DropdownItem
+              href={ADMIN_BLOG_PATHS.channels}
+              navigate={navigate}
+              dataE2E="admin-blog-channels"
+            >
+              {t.t(`AdminBlog.channels`)}
+            </DropdownItem>
+            <DropdownItem
+              href={ADMIN_BLOG_PATHS.comments}
+              navigate={navigate}
+              dataE2E="admin-blog-comments"
+            >
+              {t.t(`AdminBlog.comments`)}
+            </DropdownItem>
+          </>
         }
       />
       {none

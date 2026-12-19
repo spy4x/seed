@@ -368,7 +368,13 @@ export default {
   "AdminBillingCustomer.deleted":
     "Ce groupe est dans la corbeille, mais son abonnement est toujours prélevé. Résiliez l’abonnement.",
   "AdminBillingCustomer.handedOver":
-    "C’est l’ancien propriétaire du groupe qui paie cet abonnement, pas celui indiqué ci-dessus. Il ne peut pas être renouvelé. Le nouveau propriétaire souscrit son propre abonnement.",
+    "C’est {owner}, l’ancien propriétaire du groupe, qui paie cet abonnement, pas celui indiqué ci-dessus. Sa résiliation ne peut pas être annulée. Le nouveau propriétaire souscrit son propre abonnement.",
+  "AdminBillingCustomer.handedOverDeleted":
+    "C’est l’ancien propriétaire du groupe, dont le compte est désormais supprimé, qui paie cet abonnement, pas celui indiqué ci-dessus. Sa résiliation ne peut pas être annulée. Le nouveau propriétaire souscrit son propre abonnement.",
+  "AdminBillingCustomer.handedOverCancelled":
+    "Cet abonnement appartenait à {owner}, l’ancien propriétaire du groupe, qui le payait. Le nouveau propriétaire souscrit son propre abonnement.",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "Cet abonnement appartenait à l’ancien propriétaire du groupe, dont le compte est désormais supprimé. Le nouveau propriétaire souscrit son propre abonnement.",
   "AdminBillingCustomer.status": "Statut",
   "AdminBillingCustomer.plan": "Forfait",
   "AdminBillingCustomer.perMonth": "Par mois",
@@ -513,6 +519,40 @@ export default {
     "Sur chaque canal qui lui correspond, chaque article en ligne est publié, proposé ou ignoré.",
   "AdminBlog.showAll": "Afficher tous les articles",
   "AdminBlog.channels": "Canaux de partage",
+  "AdminBlog.comments": "Commentaires",
+  "AdminBlogComments.title": "Commentaires",
+  "AdminBlogComments.subtitle":
+    "Les commentaires des lecteurs attendent ici que vous les approuviez.",
+  "AdminBlogComments.back": "Retour au blog",
+  "AdminBlogComments.show": "Afficher les commentaires",
+  "AdminBlogComments.pending": "En attente",
+  "AdminBlogComments.approved": "Approuvés",
+  "AdminBlogComments.removed": "Retirés",
+  "AdminBlogComments.loading": "Chargement des commentaires",
+  "AdminBlogComments.listError":
+    "Impossible de charger les commentaires. Réessayez dans un instant.",
+  "AdminBlogComments.retry": "Réessayer",
+  "AdminBlogComments.nonePending": "Aucun commentaire en attente",
+  "AdminBlogComments.nonePendingHint":
+    "Les nouveaux commentaires des lecteurs arrivent ici pour que vous les approuviez.",
+  "AdminBlogComments.noneApproved": "Aucun commentaire approuvé",
+  "AdminBlogComments.noneApprovedHint":
+    "Les commentaires que vous approuvez s’affichent sous leur article.",
+  "AdminBlogComments.noneRemoved": "Aucun commentaire retiré",
+  "AdminBlogComments.noneRemovedHint": "Les commentaires que vous retirez sont conservés ici.",
+  "AdminBlogComments.on": "Sur {title}",
+  "AdminBlogComments.noName": "Sans nom",
+  "AdminBlogComments.approve": "Approuver",
+  "AdminBlogComments.approveFor": "Approuver le commentaire de {name}",
+  "AdminBlogComments.remove": "Retirer",
+  "AdminBlogComments.removeFor": "Retirer le commentaire de {name}",
+  "AdminBlogComments.removeTitle": "Retirer ce commentaire\u00a0?",
+  "AdminBlogComments.removeText":
+    "Les lecteurs ne le verront plus. Vous pourrez l’approuver de nouveau depuis la liste des commentaires retirés.",
+  "AdminBlogComments.removeConfirm": "Retirer le commentaire",
+  "AdminBlogComments.cancel": "Annuler",
+  "AdminBlogComments.doneApproved": "Commentaire approuvé. Il s’affiche sous l’article.",
+  "AdminBlogComments.doneRemoved": "Commentaire retiré.",
   "AdminBlogChannels.title": "Canaux de partage",
   "AdminBlogChannels.subtitle":
     "Les endroits où vous partagez vos articles. Chacun apparaît dans la liste de partage de chaque article qui lui correspond.",
@@ -902,6 +942,11 @@ export default {
     "one": "{count} mot · {minutes} min de lecture",
     "many": "{count} mots · {minutes} min de lecture",
     "other": "{count} mots · {minutes} min de lecture",
+  },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} caractère · {minutes} min de lecture",
+    "many": "{count} caractères · {minutes} min de lecture",
+    "other": "{count} caractères · {minutes} min de lecture",
   },
   "AdminBlogEditor.previewError": "Impossible d’afficher l’aperçu. Réessayez dans un instant.",
   "AdminBlogEditor.rendering": "Génération de l’aperçu",

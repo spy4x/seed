@@ -12,6 +12,7 @@ import { NoteCreateCommand, NoteGetQuery, NoteListQuery, NoteUpdateCommand } fro
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { createNoteListCursor } from "@server/notes/note-list-cursor.ts"
+import { createActivityCursor } from "@server/groups/activity-cursor.ts"
 import { NOTES_OFF, NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
@@ -124,6 +125,8 @@ async function buildApp(sql: postgres.Sql, notes: NotesSetup = NOTES_ON) {
     notes,
     filesOn: true,
     noteListCursor: await createNoteListCursor(COOKIE_SECRET),
+    activityCursor: await createActivityCursor(COOKIE_SECRET),
+    exportByUser: passThrough,
   })
   const sessionGate = createSessionGate([], tokenMessagesOf(resources))
   const commands = new CommandBus()

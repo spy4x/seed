@@ -40,9 +40,11 @@ when:
       CI_PREV_PIPELINE_EVENT in ["pull_request", "pull_request_metadata"] &&
       CI_PREV_PIPELINE_STATUS in ["pending", "running", "success"] &&
       not (CI_PREV_COMMIT_MESSAGE startsWith "[WIP]"))
+  # Release tags only: a `ci-image-*` tag runs ci-image.yml alone.
   - event: tag
     ref: refs/tags/v[0-9]*
   - event: cron
+    cron: nightly
 
 # No secret reaches these steps, so any agent may take them, including one on a machine shared with
 # other people, which takes only workflows with this label. A label no agent reports would leave the
