@@ -1,8 +1,9 @@
 # Publishes two images to Docker Hub when a `ci-image-<n>` tag is pushed: tag `ci-image-1`
 # publishes the image of the browser steps (infra/ci/playwright.dockerfile) as `$IMAGE_PREFIX-ci:1`
 # and the image of the `runtimes` step (infra/ci/runtimes.dockerfile) as
-# `$IMAGE_PREFIX-ci:runtimes-1`, in the same repository. No other workflow runs on such a tag. A product copied from the template changes `IMAGE_PREFIX` below and the
-# secrets in Woodpecker, nothing else. How to publish one: docs/woodpecker-ci-setup.md, "The CI
+# `$IMAGE_PREFIX-ci:runtimes-1`, in the same repository. No other workflow runs on such a tag. A
+# product copied from the template changes `IMAGE_PREFIX` below and the secrets in Woodpecker,
+# nothing else. How to publish one: docs/woodpecker-ci-setup.md, "The CI
 # image".
 #
 # The same shape as release.yml, whose top explains it: the repository is untrusted, so no step

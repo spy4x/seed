@@ -79,7 +79,8 @@ the host with it.
   packages into the checkout's `node_modules`. The next stage runs `check`, `integration`,
   `backup-restore`, `alert-rules` and `runtimes` together. The first two also depend on `secrets`,
   which deepens the clone and fetches the target once. Both readers use the same history.
-  `runtimes` works in a copy of the checkout (with the checkout's `node_modules`) and `backup-restore` in a scratch folder
+  `runtimes` works in a copy of the checkout (with the checkout's `node_modules`) and
+  `backup-restore` in a scratch folder
   ([#1179](https://github.com/spy4x/seed/issues/1179)).
 - `check` runs `deno task check`: format, lint, type check and unit tests. On a pull request or
   its title edit, the unit tests and `integration` run only the test files whose imports reach a
@@ -291,9 +292,10 @@ Deno and a Deno cache (`DENO_DIR=/opt/deno`) that already holds Lighthouse CI. A
 it downloads none of them. For those steps, the Dockerfile is the one place that holds the
 versions of Playwright, Deno and Lighthouse CI.
 
-`infra/ci/runtimes.dockerfile` is the image of the `runtimes` step of `ci.yml`: the Node image plus
-`unzip`, Deno and Bun, so the step downloads none of them. It is the one place that holds the
-versions of Node, Deno and Bun for that step.
+`infra/ci/runtimes.dockerfile` is the image for the `runtimes` step of `ci.yml`: the Node image plus
+`unzip`, Deno and Bun. The step does not use it yet: until its `runtimes-<n>` tag is pinned by
+digest in `ci.yml`, the step still installs `unzip` and downloads Deno and Bun itself, so a version
+change edits both the Dockerfile and the step.
 
 To publish a new one, push a tag `ci-image-<n>` on a commit that is on `main`:
 
