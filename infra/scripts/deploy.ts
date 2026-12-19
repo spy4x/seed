@@ -381,7 +381,12 @@ export function planDeploy(
 ): DeployStep[] {
   const env = createEnvReader(values)
   const server = readEnvVar(env, "SSH_TO_SERVER")
-  const path = readEnvVar(env, "PATH_ON_SERVER").replace(/^~\//, "").replace(/\/+$/, "")
+  const pathOnServer = readEnvVar(env, "PATH_ON_SERVER")
+  const path = pathOnServer.replace(/^~\//, "").replace(/\/+$/, "")
+  // Empty, the staging copy would land in `~/.next` and the switch would sync it into `/`.
+  if (!path) {
+    throw new Error(`PATH_ON_SERVER must name the app's own directory, not "${pathOnServer}"`)
+  }
   // A sibling of the live directory, which no container mounts. It stays between deploys, so the
   // copy into it sends only what changed.
   const staging = `${path}.next`

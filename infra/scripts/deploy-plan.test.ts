@@ -101,3 +101,10 @@ Deno.test("a failed build stops the deploy before the switch", async () => {
   expect(code).toBe(2)
   expect(ran).toEqual(["Copying files", `Copying ${ENV_FILE} to infra/envs/.env`, "Building the app"])
 })
+
+Deno.test("planDeploy refuses a PATH_ON_SERVER that names the home or root directory itself", () => {
+  for (const path of ["~/", "/", "//"]) {
+    expect(() => planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: path }, ENV_FILE))
+      .toThrow(`PATH_ON_SERVER must name the app's own directory, not "${path}"`)
+  }
+})
