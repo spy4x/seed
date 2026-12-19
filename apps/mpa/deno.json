@@ -20,6 +20,7 @@
     "@/": "./",
     "@deno/vite-plugin": "npm:@deno/vite-plugin@2.0.4",
     "@spy4x/platform/universal/contact": "jsr:@spy4x/platform@1.148.0/universal/contact",
+    "@spy4x/platform/universal/image-size": "jsr:@spy4x/platform@1.148.0/universal/image-size",
     "@spy4x/platform/universal/is-record": "jsr:@spy4x/platform@1.148.0/universal/is-record",
     "@spy4x/platform/universal/seo": "jsr:@spy4x/platform@1.148.0/universal/seo",
     "@spy4x/server/http/bounded-body": "jsr:@spy4x/server@1.148.0/http/bounded-body",
