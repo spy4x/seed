@@ -409,6 +409,7 @@ export default {
     "other": "前 {count} 天免费",
   },
   "DemoPlans.start": "在演示中，你会从免费版开始，可以在群组的账单页面更换套餐。",
+  "DemoPlans.tax": "价格已包含适用的增值税和销售税。",
   "DemoPlan.freeDescription": "适合先试试看。",
   "DemoPlan.freeNotes": "最多 10 条笔记",
   "DemoPlan.freeMembers": "最多 3 位成员",
@@ -1304,7 +1305,7 @@ export default {
   "LaunchChecklistItem.billingTax": "确定如何处理销售税和增值税。",
   "LaunchChecklistItem.billingTaxWhy": "面向海外销售，可能从第一笔订单起就要在客户所在国纳税。",
   "LaunchChecklistItem.billingTaxLeft":
-    "计费指南说明了 Stripe 中价格的含税设置；税务登记和申报由你负责。",
+    "Seed 通过 BILLING_TAX 设置在结账时开启 Stripe Tax；税务登记和申报由你负责。",
   "LaunchChecklistItem.billingReceipts": "为每笔付款发送收据和发票。",
   "LaunchChecklistItem.billingReceiptsWhy": "企业客户没有发票就无法报销，他们一定会来要。",
   "LaunchChecklistItem.securityHttpsHsts": "所有页面都通过 HTTPS 提供，并启用 HSTS。",

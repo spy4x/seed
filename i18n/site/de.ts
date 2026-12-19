@@ -453,6 +453,7 @@ export default {
   },
   "DemoPlans.start":
     "In der Demo startest du mit Free und wechselst den Tarif auf der Abrechnungsseite deiner Gruppe.",
+  "DemoPlans.tax": "Die Preise enthalten Mehrwertsteuer und andere Umsatzsteuern, wo sie anfallen.",
   "DemoPlan.freeDescription": "Zum Ausprobieren.",
   "DemoPlan.freeNotes": "Bis zu 10 Notizen",
   "DemoPlan.freeMembers": "Bis zu 3 Mitglieder",
@@ -1472,7 +1473,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "Wer ins Ausland verkauft, kann ab dem ersten Verkauf in den Ländern seiner Kunden steuerpflichtig sein.",
   "LaunchChecklistItem.billingTaxLeft":
-    "Die Anleitung zur Abrechnung behandelt das Steuerverhalten eines Preises in Stripe; Registrierung und Meldungen bleiben bei dir.",
+    "Seed schaltet Stripe Tax beim Bezahlen mit der Einstellung BILLING_TAX ein; Registrierung und Steuermeldungen bleiben bei dir.",
   "LaunchChecklistItem.billingReceipts": "Verschick Belege und Rechnungen zu jeder Zahlung.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Geschäftskunden können eine Zahlung ohne Rechnung nicht verbuchen, und sie werden danach fragen.",
