@@ -8,9 +8,9 @@
 # keeps the earlier `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` statuses, so it does
 # not block a merge.
 #
-# YAML anchors do not cross files, so all three steps are copies of ci.yml's: ci.yml is the
-# source, and tests/ci-browser-tests.test.ts fails when they differ. `check` differs only in its
-# commands: it has no reuse lookup, since this workflow never runs on a title edit.
+# YAML anchors do not cross files, so all three steps are copies of ci.yml's, except that `check`
+# runs `deno task check` without ci.yml's reuse lookup: this workflow never runs on a title edit.
+# ci.yml is the source, and tests/ci-browser-tests.test.ts fails on any other difference.
 #
 # A pull request that changes no file yet, such as one holding only the empty commit that claims
 # its issue, runs nothing: `on_empty: false` skips it, and its first real commit runs the checks.
