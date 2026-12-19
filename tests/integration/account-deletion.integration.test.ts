@@ -257,6 +257,11 @@ async function waitUntilBlockedBy(
   pid: number,
   request?: Promise<unknown>,
 ): Promise<number> {
+  // The filter below matches nothing on a connection that is not named after its database.
+  const [{ named }] = await sql<{ named: boolean }[]>`
+    SELECT current_setting('application_name') = current_database() AS named
+  `
+  if (!named) throw new Error(`the connection is not named after its database (withSchema)`)
   let settled: { value: unknown } | null = null
   request?.then((value) => settled = { value }, (value) => settled = { value })
   const deadline = Date.now() + 30_000
