@@ -239,7 +239,7 @@ function SignInGate() {
   return null
 }
 
-/** A fully signed-in user gets the library `Shell`; everyone else the plain public frame. */
+/** A fully signed-in user gets `AppShell`; everyone else the plain public frame. */
 function Frame() {
   const session = sessionState.value
   // A route change swaps the page without a load: the hook moves focus to the `<h1>` the new page

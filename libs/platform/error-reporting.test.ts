@@ -19,7 +19,7 @@ function fail(target: EventTarget, type: string, detail: Record<string, unknown>
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0))
 
-describe("the SPA's error reporting", () => {
+describe("an app's error reporting", () => {
   it("makes no request without a DSN, whatever the page throws", async () => {
     const { urls, fetcher } = recorder()
     const target = new EventTarget()

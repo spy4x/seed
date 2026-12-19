@@ -201,7 +201,7 @@ function NotificationItem(
         {/* A box one line of text tall centres the dot on the sentence's first line. */}
         <span aria-hidden="true" class="flex h-5 shrink-0 items-center">
           <span
-            class={`size-2 rounded-full ${unread ? "bg-selected" : ""}`}
+            class={`size-2 rounded-full ${unread ? "bg-primary-muted" : ""}`}
             data-e2e="notification-dot"
           />
         </span>

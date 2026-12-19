@@ -61,6 +61,7 @@ type PathCondition = string | string[] | {
 /** One condition of a Woodpecker `when`. */
 interface Condition {
   event?: string | string[]
+  cron?: string
   branch?: string | string[]
   path?: PathCondition
   evaluate?: string
@@ -568,8 +569,14 @@ Deno.test("ci-browser runs on a pull request, its title edit, a tag and the nigh
 })
 
 Deno.test("the nightly run on main runs every check and test step but no image and no smoke set", async () => {
-  expect(runsFor(await workflow(), `cron`, `main`)).toBe(true)
-  expect(runsFor(await browserWorkflow(), `cron`, `main`)).toBe(true)
+  for (const path of [CI, BROWSER]) {
+    const ci = await workflow(path)
+    expect(runsFor(ci, `cron`, `main`)).toBe(true)
+    const schedules = list(ci.when).filter(({ event }) => !event || list(event).includes(`cron`))
+    if (schedules.length !== 1 || schedules[0].cron !== `nightly`) {
+      throw new Error(`In ${path}, set cron: nightly under event: cron to skip nightly-deploy.`)
+    }
+  }
   expect((await ranInCi(`cron`)).sort()).toEqual([
     `alert-rules`,
     `audit`,
@@ -727,15 +734,16 @@ Deno.test("wip.yml runs exactly ci.yml's install, check and secrets steps", asyn
   const ci = (await workflow()).steps ?? {}
   const wip = (parse(await read(WIP)) as { steps?: Record<string, Step> }).steps ?? {}
   expect(Object.keys(wip)).toEqual([`install`, `check`, `secrets`])
+  // `check` has no reuse lookup: this workflow never runs on a title edit.
+  const expected: typeof ci = { ...ci, check: { ...ci.check, commands: [`deno task check`] } }
   for (const name of [`install`, `check`, `secrets`]) {
-    expect({ name, step: wip[name] }).toEqual({ name, step: ci[name] })
+    expect({ name, step: wip[name] }).toEqual({ name, step: expected[name] })
   }
 })
 
 Deno.test("ci-browser.yml's Markdown list and services are copies of ci.yml's", async () => {
-  // YAML anchors do not cross files; a Markdown list that drifted would skip e2e-smoke on a
-  // change ci.yml tests, and a Postgres that drifted would test another version. e2e-smoke's
-  // `valkey-smoke` is a second copy of ci.yml's `valkey`.
+  // YAML anchors do not cross files: a drifted Markdown list would skip e2e-smoke on a change
+  // ci.yml tests, a drifted Postgres would test another version. `valkey-smoke` copies `valkey`.
   const services = async (path: string) => (await workflow(path)).services ?? {}
   const { "valkey-smoke": smoke, ...browser } = await services(BROWSER)
   const ci = await services(CI)

@@ -362,7 +362,13 @@ export default {
   "AdminBillingCustomer.deleted":
     "Diese Gruppe liegt im Papierkorb, ihr Abo wird aber weiter abgebucht. Kündige das Abo.",
   "AdminBillingCustomer.handedOver":
-    "Dieses Abo bezahlt der vorherige Inhaber der Gruppe, nicht der oben genannte. Es lässt sich nicht verlängern: Der neue Inhaber schließt ein eigenes Abo ab.",
+    "Dieses Abo bezahlt {owner}, der vorherige Inhaber der Gruppe, und nicht der oben genannte Inhaber. Die Kündigung lässt sich nicht rückgängig machen: Der neue Inhaber schließt ein eigenes Abo ab.",
+  "AdminBillingCustomer.handedOverDeleted":
+    "Dieses Abo bezahlt der vorherige Inhaber der Gruppe, dessen Konto inzwischen gelöscht ist, und nicht der oben genannte Inhaber. Die Kündigung lässt sich nicht rückgängig machen: Der neue Inhaber schließt ein eigenes Abo ab.",
+  "AdminBillingCustomer.handedOverCancelled":
+    "Dieses Abo gehörte {owner}, dem vorherigen Inhaber der Gruppe, der es bezahlt hat. Der neue Inhaber schließt ein eigenes Abo ab.",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "Dieses Abo gehörte dem vorherigen Inhaber der Gruppe, dessen Konto inzwischen gelöscht ist. Der neue Inhaber schließt ein eigenes Abo ab.",
   "AdminBillingCustomer.status": "Status",
   "AdminBillingCustomer.plan": "Tarif",
   "AdminBillingCustomer.perMonth": "Pro Monat",
@@ -506,6 +512,37 @@ export default {
     "Bei jedem veröffentlichten Beitrag ist jeder passende Kanal gepostet, vorgeschlagen oder übersprungen.",
   "AdminBlog.showAll": "Alle Beiträge zeigen",
   "AdminBlog.channels": "Kanäle zum Teilen",
+  "AdminBlog.comments": "Kommentare",
+  "AdminBlogComments.title": "Kommentare",
+  "AdminBlogComments.subtitle": "Kommentare von Lesern warten hier, bis du sie freigibst.",
+  "AdminBlogComments.back": "Zurück zum Blog",
+  "AdminBlogComments.show": "Kommentare anzeigen",
+  "AdminBlogComments.pending": "Wartend",
+  "AdminBlogComments.approved": "Freigegeben",
+  "AdminBlogComments.removed": "Entfernt",
+  "AdminBlogComments.loading": "Kommentare werden geladen",
+  "AdminBlogComments.listError":
+    "Die Kommentare konnten nicht geladen werden. Versuch es gleich noch einmal.",
+  "AdminBlogComments.retry": "Erneut versuchen",
+  "AdminBlogComments.nonePending": "Keine Kommentare warten",
+  "AdminBlogComments.nonePendingHint": "Neue Kommentare von Lesern erscheinen hier zur Freigabe.",
+  "AdminBlogComments.noneApproved": "Keine freigegebenen Kommentare",
+  "AdminBlogComments.noneApprovedHint": "Kommentare, die du freigibst, stehen unter ihrem Beitrag.",
+  "AdminBlogComments.noneRemoved": "Keine entfernten Kommentare",
+  "AdminBlogComments.noneRemovedHint": "Kommentare, die du entfernst, bleiben hier erhalten.",
+  "AdminBlogComments.on": "Zu {title}",
+  "AdminBlogComments.noName": "Kein Name",
+  "AdminBlogComments.approve": "Freigeben",
+  "AdminBlogComments.approveFor": "Kommentar von {name} freigeben",
+  "AdminBlogComments.remove": "Entfernen",
+  "AdminBlogComments.removeFor": "Kommentar von {name} entfernen",
+  "AdminBlogComments.removeTitle": "Diesen Kommentar entfernen?",
+  "AdminBlogComments.removeText":
+    "Leser sehen ihn nicht mehr. Du kannst ihn in der Liste der entfernten Kommentare wieder freigeben.",
+  "AdminBlogComments.removeConfirm": "Kommentar entfernen",
+  "AdminBlogComments.cancel": "Abbrechen",
+  "AdminBlogComments.doneApproved": "Kommentar freigegeben. Er steht jetzt unter dem Beitrag.",
+  "AdminBlogComments.doneRemoved": "Kommentar entfernt.",
   "AdminBlogChannels.title": "Kanäle zum Teilen",
   "AdminBlogChannels.subtitle":
     "Die Orte, an denen du Beiträge teilst. Jeder erscheint in der Checkliste aller Beiträge, zu denen er passt.",
@@ -879,6 +916,10 @@ export default {
   "AdminBlogEditor.wordsRead": {
     "one": "{count} Wort · {minutes} Min. Lesezeit",
     "other": "{count} Wörter · {minutes} Min. Lesezeit",
+  },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} Zeichen · {minutes} Min. Lesezeit",
+    "other": "{count} Zeichen · {minutes} Min. Lesezeit",
   },
   "AdminBlogEditor.previewError":
     "Die Vorschau lässt sich gerade nicht anzeigen. Versuche es gleich noch einmal.",
