@@ -20,20 +20,20 @@ const render = (search = "") =>
 describe("GroupsView", () => {
   afterEach(() => groupsStore.reset())
 
-  it("says the groups are loading, not that there are none, before the list has been read", () => {
+  it("shows the loading list, not that there are none, before the list has been read", () => {
     const html = render()
 
-    expect(html).toContain("Loading groups…")
+    expect(html).toContain("list-loading")
     expect(html).not.toContain("No groups yet")
     expect(html).not.toContain("group-new-empty")
   })
 
-  it("says the same after a sign-out, before the next person's list has been read", () => {
+  it("shows the same after a sign-out, before the next person's list has been read", () => {
     groupsStore.reset()
 
     const html = render()
 
-    expect(html).toContain("Loading groups…")
+    expect(html).toContain("list-loading")
     expect(html).not.toContain("No groups yet")
   })
 
