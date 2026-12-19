@@ -52,24 +52,27 @@
   </defs>
 
   <path fill="url(#wall)" d="M0 0h1600v900H0z" />
-  <path fill="url(#table)" d="M0 752 1000 481q24-6 48 0l552 150v269H0Z" />
-  <path d="M0 752 1000 481q24-6 48 0l552 150" fill="none" stroke="#fff" stroke-width="3"
-    opacity=".7" />
-  <path d="M770 665 1110 575l353 95q78 23-33 54l-201 52q-66 16-153-3Z" fill="#61447e" opacity=".13"
-    filter="url(#soft)" />
+  <g transform="translate(-33 140) scale(.85)">
+  <!-- Tabletop -->
+  <path d="M580 690 980 546l400 144v26L980 860 580 716Z" fill="#b9b0c4" />
+  <path d="M580 690 980 834v26L580 716Z" fill="#d1c8df" />
+  <path fill="url(#table)" d="M580 690 980 546l400 144-400 144Z" />
+  <path d="M580 690 980 546l400 144" fill="none" stroke="#fff" stroke-width="3" opacity=".7" />
   <ellipse cx="1008" cy="708" rx="263" ry="67" fill="#382345" opacity=".17" filter="url(#soft)" />
   <ellipse cx="981" cy="698" rx="236" ry="65" fill="#322539" opacity=".31" filter="url(#contact)" />
 
-  <!-- Cloud and return path -->
-  <path fill="url(#edge)"
-    d="M478 212Q479 168 550 171L622 135 718 154C753 154 780 181 780 216S754 271 722 271H543C507 271 478 248 478 212Z" />
-  <path fill="url(#cloud)" stroke="#fff" stroke-width="3"
-    d="M526 254a50 50 0 1 1 0-100q6 0 12 2c7-23 27-35 50-29a70 70 0 0 1 125 25 51 51 0 1 1 2 102Z" />
-  <path d="M538 156q15 4 25 16m150-20q-14 1-25 8" stroke="#e3d9ee" stroke-width="3" fill="none"
-    stroke-linecap="round" />
+  <!-- Cloud above the jar and the two-way path -->
+  <g transform="translate(351 -240)">
+    <path fill="url(#edge)"
+      d="M478 212Q479 168 550 171L622 135 718 154C753 154 780 181 780 216S754 271 722 271H543C507 271 478 248 478 212Z" />
+    <path fill="url(#cloud)" stroke="#fff" stroke-width="3"
+      d="M526 254a50 50 0 1 1 0-100q6 0 12 2c7-23 27-35 50-29a70 70 0 0 1 125 25 51 51 0 1 1 2 102Z" />
+    <path d="M538 156q15 4 25 16m150-20q-14 1-25 8" stroke="#e3d9ee" stroke-width="3" fill="none"
+      stroke-linecap="round" />
+  </g>
   <g fill="none" stroke="#59168B" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M619 311v62q0 53 53 53h60" stroke-dasharray="12 17" />
-    <path d="m600 324 19-21 19 21m80 83 21 19-21 19" />
+    <path d="M980 66V150" stroke-dasharray="12 17" />
+    <path d="m961 69 19-21 19 21m-38 80 19 21 19-21" />
   </g>
 
   <!-- Turned base and blown glass -->
@@ -166,4 +169,5 @@
   </g>
   <path fill="#fff" opacity=".13" d="M828 352q61-69 149-67L796 630q-9-3-14-11V471q0-65 46-119Z" />
   <path fill="#fff" opacity=".08" d="m1164 393-166 316q45-2 87-9l104-201q0-66-25-106Z" />
+  </g>
 </svg>

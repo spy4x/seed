@@ -86,6 +86,7 @@
   </defs>
 
   <path fill="url(#paper)" d="M0 0H1600V900H0Z" />
+  <g transform="translate(21 67) scale(.9)">
   <g fill="#514060" filter="url(#shadow)">
     <path opacity=".19" d="M446 505L773 356L1370 540L991 700Z" />
     <path opacity=".25" d="M460 503L840 427L1241 539L935 681Z" />
@@ -180,27 +181,28 @@
   <path d="M1256 492V516" stroke="#c7bdce" stroke-width="2" />
 
   <!-- Five starts outside -->
-  <g transform="translate(632 602)">
+  <g transform="translate(1215 544) scale(.7)">
     <use xlink:href="#pot" />
     <use xlink:href="#tuft" transform="scale(.48 .58)" />
   </g>
-  <g transform="translate(724 635)">
+  <g transform="translate(1170 565) scale(.7)">
     <use xlink:href="#pot" />
     <use xlink:href="#spray" transform="scale(-.42 .46)" />
   </g>
-  <g transform="translate(816 668)">
+  <g transform="translate(1125 586) scale(.7)">
     <use xlink:href="#pot" />
     <use xlink:href="#leaf" transform="rotate(-51) scale(.52 .66)" color="#59168B" />
     <use xlink:href="#leaf" transform="rotate(44) scale(.64 .76)" color="#8e51bf" />
     <use xlink:href="#leaf" transform="rotate(-9) scale(.59 .93)" color="#a978d1" />
     <use xlink:href="#leaf" transform="rotate(68) scale(.4 .44)" color="#59168B" />
   </g>
-  <g transform="translate(908 701)">
+  <g transform="translate(1080 607) scale(.7)">
     <use xlink:href="#pot" />
     <use xlink:href="#tuft" transform="scale(-.49 .69)" />
   </g>
-  <g transform="translate(1000 734)">
+  <g transform="translate(1035 627) scale(.7)">
     <use xlink:href="#pot" />
     <use xlink:href="#spray" transform="rotate(7) scale(.43 .49)" />
+  </g>
   </g>
 </svg>

@@ -99,6 +99,7 @@
     <use href="#ripple" x="774" y="462" />
   </g>
 
+  <g transform="translate(202 137) scale(.72)">
   <!-- Reflected cliffs and the long shadow of the crossing -->
   <g filter="url(#soft)" fill="#79688f" opacity=".33">
     <path d="M343 607 495 532 679 521 825 573 597 667 448 657Z" />
@@ -258,7 +259,8 @@
     <path fill="#42394d" d="M2-96 13-90V-80L2-85ZM20-89H35V-79H20ZM39-89H55V-79H39Z" />
     <path fill="#59168B" d="M-7-104H43L64-94V-90H14L-7-100Z" />
     <path fill="#aa78d0" d="M-7-104H43L64-94H14Z" />
-    <path fill="none" stroke="#504657" stroke-width="3" d="M18-101V-128M10-116H28" />
+    <path fill="none" stroke="#504657" stroke-width="3" d="M18-101V-130" />
+    <path fill="#59168B" d="M18-130 38-124 18-117Z" />
     <path stroke="#fffcf5" stroke-width="3" d="M-55-24H92L112-37M-114-53-55-24" />
     <g fill="none" stroke="#fffaf4" stroke-width="2">
       <path
@@ -273,4 +275,5 @@
   <use href="#ripple" transform="translate(907 684) scale(.75)" />
   <use href="#ripple" transform="translate(777 712) scale(.34)" />
   <use href="#ripple" transform="translate(1019 623) scale(.46)" />
+  </g>
 </svg>
