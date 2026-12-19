@@ -15,6 +15,7 @@ import {
   countBrowserSuites,
   COUNTED_FOLDERS,
   countTestFiles,
+  skipPatterns,
 } from "./repo-facts.ts"
 import { npmFileIds } from "./npm-file-ids.ts"
 import { website } from "@spy4x/preact-server/vite"
@@ -41,7 +42,7 @@ async function repositoryFiles(): Promise<string[]> {
   for (const folder of [...COUNTED_FOLDERS, BROWSER_SUITE_FOLDER]) {
     const entries = walk(`${root}${folder}`, {
       includeDirs: false,
-      skip: [/node_modules/, /dist/],
+      skip: skipPatterns(root),
     })
     for await (const entry of entries) {
       paths.push(relative(root, entry.path).split(SEPARATOR).join("/"))
