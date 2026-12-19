@@ -400,6 +400,7 @@ function buildApp(
         importGroup: notUsed,
       },
       newGroupAllowances: notUsed,
+      freeGroupCap: notUsed,
     }),
   )
   const handled: string[] = []
