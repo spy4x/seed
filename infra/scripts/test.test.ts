@@ -70,6 +70,7 @@ Deno.test("limits only the groups whose files depend on nothing but their import
     `tests/dependency-age.test.ts`,
     `tests/migration-names.test.ts`,
     `tests/ci-stage-install.test.ts`,
+    `tests/ci-images.test.ts`,
     `tests/load/group-plan.test.ts`,
   ])
   const related = [`--related=libs/ui/notes.tsx`]
