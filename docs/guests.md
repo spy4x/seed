@@ -51,7 +51,7 @@ and the website's links to it carry `rel="nofollow"`.
 
 ## What a guest cannot do
 
-These actions answer 403 with the code `GUEST_NEEDS_SIGN_IN_METHOD`:
+These actions answer 403 with the code `forbidden` and the reason `GUEST_NEEDS_SIGN_IN_METHOD`:
 
 - inviting people to a group;
 - adding a push device;
