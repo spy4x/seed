@@ -453,18 +453,7 @@ export async function claimAdminBillingAction(
 ): Promise<AdminBillingClaimResult> {
   const until = claim.until ?? null
   const token = uuidV7()
-  const inserted = await sql`
-    INSERT INTO admin_billing_actions (
-      idempotency_key, action, group_id, operator_id, until, claim_token, claimed_at
-    ) VALUES (
-      ${claim.idempotencyKey}, ${claim.action}, ${claim.groupId}, ${claim.operatorId}, ${until},
-      ${token}, now()
-    )
-    ON CONFLICT (idempotency_key) DO NOTHING
-    RETURNING idempotency_key
-  `
-  if (inserted.length > 0) return { outcome: AdminBillingClaimOutcome.Claimed, until, token }
-  const [existing] = await sql<
+  const [{ claimed, ...existing }] = await sql<
     {
       action: string
       groupId: string
@@ -472,16 +461,22 @@ export async function claimAdminBillingAction(
       until: Date | null
       audited: boolean
       stale: boolean
+      claimed: boolean
     }[]
   >`
-    SELECT action, group_id, operator_id, until, audited_at IS NOT NULL AS audited,
-      claimed_at < now() - ${ADMIN_BILLING_CLAIM_LEASE_MS}::int * interval '1 millisecond' AS stale
-    FROM admin_billing_actions
-    WHERE idempotency_key = ${claim.idempotencyKey}
+    INSERT INTO admin_billing_actions (
+      idempotency_key, action, group_id, operator_id, until, claim_token, claimed_at
+    ) VALUES (
+      ${claim.idempotencyKey}, ${claim.action}, ${claim.groupId}, ${claim.operatorId}, ${until},
+      ${token}, now()
+    )
+    ON CONFLICT (idempotency_key) DO SELECT
+    RETURNING action, group_id, operator_id, until, audited_at IS NOT NULL AS audited,
+      claimed_at < now() - ${ADMIN_BILLING_CLAIM_LEASE_MS}::int * interval '1 millisecond' AS stale,
+      old.idempotency_key IS NULL AS claimed
   `
+  if (claimed) return { outcome: AdminBillingClaimOutcome.Claimed, until, token }
   const inFlight = { outcome: AdminBillingClaimOutcome.InFlight, until: null, token: null }
-  // The row was given back between the insert and the read: its request was just running.
-  if (existing === undefined) return inFlight
   const same = existing.action === claim.action && existing.groupId === claim.groupId &&
     existing.operatorId === claim.operatorId
   if (!same) return { outcome: AdminBillingClaimOutcome.Conflict, until: null, token: null }
