@@ -21,7 +21,7 @@ import { removeStalePasswordResetRequests } from "./password-reset-mail.ts"
 import { removeStaleSubscriptionRequests } from "./subscriber-mail.ts"
 import { removeStaleTelegramMessages } from "./telegram-notification.ts"
 import { removeStalePushMessages } from "./push-notification.ts"
-import { OUTBOX_RETENTION_DAYS } from "./jobs.ts"
+import { clearOldJobTraceAddresses, OUTBOX_RETENTION_DAYS } from "./jobs.ts"
 import type { ServerFiles } from "../files/files.ts"
 import { removeExpiredDataExports } from "./data-export.ts"
 import { deleteStaleImports } from "../imports/import-jobs.ts"
@@ -41,6 +41,8 @@ export function cleanupSteps(
     ["remove old processed outbox rows", async () => {
       const removed = await new PostgresOutboxRepository(sql).removeProcessed(OUTBOX_RETENTION_DAYS)
       if (removed > 0) console.log(`Removed ${removed} old processed outbox row(s)`)
+      const cleared = await clearOldJobTraceAddresses(sql)
+      if (cleared > 0) console.log(`Cleared the client address of ${cleared} old outbox row(s)`)
     }],
     ["remove old password reset requests", async () => {
       const stale = await removeStalePasswordResetRequests(sql)

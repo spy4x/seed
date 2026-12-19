@@ -69,10 +69,12 @@ await sql.begin(async (tx) => {
 
 A mail job queued by a request also takes the request's trace, `requestTrace()`
 (`apps/api/services/request-trace.ts`), as a fifth argument. The row keeps the request's id and
-the client's address, and every mail the run sends carries both: the SMTP sender puts the id in an
-`X-Request-Id` header and logs one line per send. So one entry in the mail server's log leads to
-the API's log line of the request that caused it. A job queued with no trace sends with a request
-id the sender makes. The API makes every request id itself and ignores a client's `X-Request-Id`
+the client's address, written with the row in one transaction, and every mail the run sends
+carries both: the SMTP sender puts the id in an `X-Request-Id` header and logs one line per send.
+So one entry in the mail server's log leads to the API's log line of the request that caused it.
+The nightly cleanup removes processed rows after `OUTBOX_RETENTION_DAYS` (7); on a row it keeps,
+such as a job that failed for good, it clears the address after the same time and keeps the request
+id. A job queued with no trace sends with a request id the sender makes. The API makes every request id itself and ignores a client's `X-Request-Id`
 (`apps/api/app.ts`), so a caller cannot give many sends one id.
 
 ## Repeat a job
