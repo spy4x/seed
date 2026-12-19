@@ -27,8 +27,8 @@ export interface DemoAccounts {
 /**
  * Whether the demo is seeded for the demo's date at `now`: the reset's last step, the `demo_seeds`
  * row of that date's data seed, exists, each administrator `accounts` names is an administrator,
- * and nobody else holds an operator role or higher. Any other operator (an account left by an older seed, or one a visitor
- * promoted) makes the worker wipe and seed again on its next check.
+ * and nobody else holds an operator role or higher. Any other operator (an account left by an
+ * older seed, or one a visitor promoted) makes the worker wipe and seed again on its next check.
  */
 export async function isDemoSeeded(
   sql: postgres.Sql,
