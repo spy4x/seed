@@ -279,7 +279,7 @@ and `e` enters its numbers.
   ([below](#sharing-results)) or typed in by hand. Each reading is a new row and the latest one
   shows, with when it was read and whether by hand; an unknown number shows as "–".
 - **Visits** come from Umami, by the link's `utm_source`, through Stats' five-minute copy, so they
-  show only when `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `UMAMI_WEBSITE_ID` are set. The token
+  show only when `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID` are set. The token
   stays on the server.
 
 ## Sharing results
