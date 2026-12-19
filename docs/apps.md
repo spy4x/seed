@@ -160,7 +160,8 @@ To start them on a machine without containers, `deno task api:node`, `api:bun`, 
 `worker:bun`, `mpa:node` and `mpa:bun` build the bundles and run them. `npm run` and `bun run` take
 the same names: the root `package.json` hands each one to `deno task`, so Deno stays the toolchain.
 `deno task test:runtimes` starts the API, the worker and the website on all three runtimes and
-checks that each answers, as CI does (step `runtimes`).
+checks that each answers, as CI does (step `runtimes`, which a pull request runs only when it
+changes a file they read, such as `apps/api` or `libs`).
 
 ## Next
 
