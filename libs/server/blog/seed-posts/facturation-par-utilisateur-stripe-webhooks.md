@@ -83,8 +83,8 @@ if (!result.ok) {
 
 Trois détails portent tout :
 
-1. La tâche lit le nombre au moment où elle s’exécute. Cinq personnes qui arrivent dans la même
-   minute donnent un seul appel avec le bon nombre.
+1. La tâche lit le nombre au moment où elle s’exécute. Chaque appel envoie donc le nombre de cet
+   instant, jamais un plus ancien.
 2. La clé d’idempotence nomme la tâche et le nombre. Si Stripe a appliqué le changement et que la
    réponse s’est perdue, la nouvelle tentative envoie la même clé, et Stripe renvoie le premier
    résultat sans appliquer le changement une seconde fois.

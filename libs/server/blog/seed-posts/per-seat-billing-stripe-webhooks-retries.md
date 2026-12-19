@@ -78,8 +78,8 @@ if (!result.ok) {
 
 Three details carry the weight:
 
-1. The job reads the count when it runs. Five people who join in the same minute end up as one call
-   with the right count.
+1. The job reads the count when it runs, so each call sends the count at that moment, never an
+   older one.
 2. The idempotency key names the job and the count. If Stripe applied the change and the answer got
    lost, the retry sends the same key, and Stripe returns the first result without applying the
    change again.

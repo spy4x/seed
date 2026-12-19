@@ -81,8 +81,8 @@ if (!result.ok) {
 
 Tres detalles sostienen todo:
 
-1. La tarea lee la cantidad cuando se ejecuta. Cinco personas que entran en el mismo minuto acaban
-   en una sola llamada con la cantidad correcta.
+1. La tarea lee la cantidad cuando se ejecuta. Así, cada llamada envía la cantidad de ese momento,
+   nunca una anterior.
 2. La clave de idempotencia nombra la tarea y la cantidad. Si Stripe aplicó el cambio y la respuesta
    se perdió, el reintento envía la misma clave y Stripe devuelve el primer resultado sin volver a
    aplicar el cambio.

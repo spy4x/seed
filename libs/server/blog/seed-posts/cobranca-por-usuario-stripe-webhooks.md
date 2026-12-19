@@ -80,8 +80,8 @@ if (!result.ok) {
 
 Três detalhes seguram tudo:
 
-1. A tarefa lê a quantidade na hora em que roda. Cinco pessoas que entram no mesmo minuto viram uma
-   chamada só, com a quantidade certa.
+1. A tarefa lê a quantidade na hora em que roda. Assim, cada chamada envia a quantidade daquele
+   momento, nunca uma mais antiga.
 2. A chave de idempotência nomeia a tarefa e a quantidade. Se o Stripe aplicou a mudança e a
    resposta se perdeu, a nova tentativa manda a mesma chave, e o Stripe devolve o primeiro resultado
    sem aplicar a mudança de novo.

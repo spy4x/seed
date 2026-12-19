@@ -82,8 +82,8 @@ if (!result.ok) {
 
 Drei Details tragen das Ganze:
 
-1. Der Job liest die Zahl erst, wenn er läuft. Fünf Beitritte in derselben Minute enden in einem
-   Aufruf mit der richtigen Zahl.
+1. Der Job liest die Zahl erst, wenn er läuft. So sendet jeder Aufruf die Zahl dieses Moments,
+   nie eine ältere.
 2. Der Idempotenzschlüssel nennt Job und Zahl. Hat Stripe die Änderung angewendet und die Antwort
    ging verloren, sendet die Wiederholung denselben Schlüssel, und Stripe gibt das erste Ergebnis
    zurück, ohne die Änderung noch einmal anzuwenden.
