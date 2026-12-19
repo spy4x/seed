@@ -117,9 +117,23 @@ export async function ensureFirstGroup(
   input: FirstGroupInput,
   userId: number,
 ): Promise<void> {
+  // Every signed-in request gets here and almost every person has a group, so look first without a
+  // transaction or a lock; only a person with no group pays for the transaction.
+  const [{ active, grouped }] = await sql<{ active: boolean; grouped: boolean }[]>`
+    SELECT
+      EXISTS (SELECT 1 FROM users WHERE users.id = ${userId} AND users.deleted_at IS NULL) AS active,
+      EXISTS (
+        SELECT 1
+        FROM group_members
+        INNER JOIN groups ON groups.id = group_members.group_id AND groups.deleted_at IS NULL
+        WHERE group_members.user_id = ${userId}
+      ) AS grouped
+  `
+  if (!active) throw new GroupError(`USER_NOT_ACTIVE`, `User is not active`)
+  if (grouped) return
   await sql.begin(async (transaction: postgres.TransactionSql) => {
-    // The lock on the user's row serialises two sign-ins of one person, so they cannot both see
-    // "no group" and each make one.
+    // The lock on the user's row serialises two sign-ins of one person with no group, so they
+    // cannot both see "no group" and each make one.
     await assertActiveUser(transaction, userId)
     if (await hasActiveGroup(transaction, userId)) return
     await insertFirstGroup(transaction, input, userId)

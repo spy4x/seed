@@ -78,10 +78,10 @@ ADR 002 is recent and reverses part of ADR 001. In short:
 - `apps/spa` speaks **WebSocket** for mutations, queries and realtime. It uses
   REST only for bootstrap and the auth endpoints that must exist before a socket
   can open.
-- `apps/mpa` is the public website, not a second client of the product (spy4x/template#265): home
+- `apps/mpa` is the public website, not a second client of the product: home
   page, pricing (from the `PLANS` catalog), privacy, terms, `robots.txt`, `sitemap.xml`, `llms.txt`
-  and the newsletter. It speaks REST only, for the newsletter, and has no session; its sign-in and
-  sign-up links open the SPA at `DOMAIN`.
+  and the newsletter. It speaks REST only, for the newsletter, the blog, the catalog and the contact
+  links, and has no session; its sign-in and sign-up links open the SPA at `DOMAIN`.
 - **`apps/mpa` no longer runs on Fresh** (spy4x/seed#623, 2026-11-04). It runs on
   `@spy4x/preact-server` (spy4x/preact-components), a small layer with Fresh 2's API shape on web
   standards, built by Vite into `apps/mpa/dist/` ([website-server.md](website-server.md)). The
@@ -113,7 +113,7 @@ ADR 002 is recent and reverses part of ADR 001. In short:
 - Live sockets are re-evaluated on sign-out, session expiry and
   `authorization_revision` change. A session that may no longer act loses its sockets; a person
   who loses a group keeps the socket and stops getting that group's hints
-  (`docs/archive/group-sync.md`, "Access changes on open sockets").
+  ([how-calls-travel.md](how-calls-travel.md#access-changes-on-open-sockets)).
 
 ## Which documents to trust
 
@@ -143,7 +143,7 @@ These cost real time to find. Do not rediscover them.
 workspace _members_ once the directory contains any. Moving tests under
 `libs/platform` silently dropped 10 of 20 tests, with the step count unchanged
 so it looked fine. The same hid `libs/server/jobs`'s tests from `deno task check`
-until spy4x/template#139 made it, `libs/server/auth` and `libs/server/mail` members. Every lib
+until it, `libs/server/auth` and `libs/server/mail` were made workspace members. Every lib
 holding tests is registered in the `workspace` array in `deno.jsonc`; add new ones there or their
 tests will not run.
 
@@ -175,16 +175,16 @@ corrupt objects; prefer the remote as the sync channel.
 the transactional service with `Object.create(this)` and rebinds `sql`, so
 caching the repository would silently escape the transaction.
 
-### 8. Accounts sign in with an e-mail address; older accounts keep their username (spy4x/template#139)
+### 8. Accounts sign in with an e-mail address; older accounts keep their username
 
-An account made before spy4x/template#139 signs in with its username: its password key's `subject`
+An account made before sign-in moved to e-mail addresses signs in with its username: its password key's `subject`
 is the username and its `email` is `NULL`. Code must not assume every account has an address; such
 an account cannot ask for a reset code until it adds one. The rest of sign-in (password reset,
 sign-in codes, proving and changing an address, Google and GitHub, passkeys, wrong-password counts)
 is described at the top of each sign-in service in `apps/api/services/` and in the auth routes
 (`apps/api/routes/auth*.ts`). How mail is sent, or not, without SMTP: `libs/server/mail/mail.ts`.
 
-### 9. A full-stack e2e spec loads pages through the stack fixture (spy4x/template#105)
+### 9. A full-stack e2e spec loads pages through the stack fixture
 
 A full-stack e2e spec imports `test` from `e2e/fixtures/stack.ts` and loads pages through `gotoApp`
 or `signIn`. That fixture warms Vite's page bundles once per
@@ -193,7 +193,7 @@ leaves it blank. A spec on Playwright's own `test`, or one calling `page.goto` o
 `page.reload` while online, gets none of this and brings the cold-start flakes back. Older specs
 still call `page.reload()` directly; `grep -n "page.reload" e2e/*.e2e.ts` lists them.
 
-### 10. A rollback past the `api_tokens.revoked_at` migration revives revoked tokens (spy4x/template#293)
+### 10. A rollback past the `api_tokens.revoked_at` migration revives revoked tokens
 
 A revoked token keeps its row and hash for 30 days, and only code from that
 change on reads `revoked_at`: older code finds the row and lets the token act. So every token
@@ -203,9 +203,9 @@ change ended after a break-in. Before rolling back, delete those rows:
 them. Going forward is safe: old code runs against the new column, and compose runs the
 migration before the new API starts.
 
-### 11. A rollback past the cache's key prefix needs Valkey flushed first (PR spy4x/template#21)
+### 11. A rollback past the cache's key prefix needs Valkey flushed first
 
-Since PR spy4x/template#21 every key the API writes to Valkey starts with `api:`
+Since the prefix was added every key the API writes to Valkey starts with `api:`
 (`apps/api/services/cache.ts`); older code reads and writes the same values without it. Rolled back
 past that change, the old code finds the unprefixed keys it left behind, up to a month old, and
 serves them as current. Flush Valkey before such a rollback. Going forward is safe: the new code

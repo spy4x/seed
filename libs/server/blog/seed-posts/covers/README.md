@@ -29,7 +29,8 @@ still serves WebP, the format of covers that products drew before SVG.
   `feTurbulence` overlay cost 175-300 ms of paint per cover on a slow phone.
 - One accent, Seed's violet (`#59168B`, the brand's `oklch(0.381 0.176 305)` from
   `libs/ui/brand.css`), with its lavender tints, warm greys and charcoal, on a muted lavender-grey
-  background of its own, so the picture sits well on the site's light and dark themes alike.
+  background of its own. The site's dark theme dims every cover (`apps/mpa/styles.css`), so the
+  background stays light and the SVG holds no dark variant.
 - One subject that shows the post's point as a metaphor: a plant on a server, a bridge with a
   ferry below it, a scale.
 - A composition that survives the link-preview card. The card (`apps/mpa/screenshots/blog-og.html`)
@@ -61,6 +62,10 @@ When Codex cannot draw (it is not installed, its run fails, or it saves no draft
 sends the same request to Claude on Opus (`claude -p … --model opus`), then to Gemini through
 the Antigravity CLI (`agy -p … --model "Gemini 4 Neon (Medium)"`); one of the three must be
 installed and signed in. A draft that breaks a rule is not handed on: the run fails with it.
+Claude gets only its Write tool and may write only in this folder (`--tools Write
+--permission-mode acceptEdits`). The Antigravity CLI has no option that confines it: its
+`--sandbox` and `--mode accept-edits` still let it run commands and write outside this folder, so
+it runs with `--dangerously-skip-permissions`. Read its draft before you commit it.
 
 Look at the result before you commit it, beside the other covers: open it in a browser, or
 render it to a PNG at 1600×900. Run it again with a clearer scene when the picture is empty or
@@ -76,6 +81,7 @@ What each cover shows, in one sentence; a post's `coverAlt` takes it.
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `account-deletion-and-data-export-gdpr`            | A raised bed of violet plants with one patch of fresh soil where a plant was lifted out, and a sealed violet crate with a leaf on its lid beside it. |
 | `admin-panel-for-every-feature`                    | A row of potted violet plants on a shelf, each with its own round gauge on the control desk in front of it.                                          |
+| `best-open-source-saas-boilerplates`               | Ten young plants of different kinds, each in its own plain pot, on a curved wooden shelf, with a violet seedling in a violet pot in the middle.      |
 | `ctrl-k-command-palette-offline`                   | A blank violet keyboard key glows on a desk beside an unplugged cable, and four paper cards rise from it, showing a moon, a sun, a page and a house. |
 | `deno-vs-node-vs-bun-for-saas`                     | Three different watering cans, a tall violet one, a round grey one and a small charcoal one, pour water onto the same young violet plant in a pot.   |
 | `deploy-saas-to-one-hetzner-server`                | A single server tower on a small grassy island with a young plant growing from its top, and a path leading to it from a seed packet.                 |

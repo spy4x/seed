@@ -307,7 +307,7 @@ function PostBody(
               loading="eager"
               fetchpriority="high"
               decoding="async"
-              class="aspect-video w-full rounded-card border border-subtle bg-surface object-cover"
+              class="blog-cover aspect-video w-full rounded-card border border-subtle bg-surface object-cover"
               data-e2e="blog-post-cover"
             />
           )}
@@ -432,6 +432,7 @@ function ReadNext({ posts }: { posts: readonly PublicBlogPostSummary[] }): JSX.E
               {t.t(`Blog.readNext`)}
             </h2>
             <PostList
+              class="blog-covers"
               headingLevel={3}
               posts={posts.map((post) => ({
                 href: href(postPath(post.slug)),
