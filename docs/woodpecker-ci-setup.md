@@ -189,8 +189,11 @@ does not match `deno.jsonc` fails the pipeline instead of being rewritten.
 
 ## The nightly run
 
-The nightly run is the complete test of merged code on `main`. Push runs can be superseded.
-The cron job runs both workflows: `install`, `audit`, `check`, `secrets`, the stack's steps
+Only the `nightly` schedule runs the full suite on `main` (02:00 UTC in Seed). Both workflows
+filter cron events by that name, so Seed's `nightly-deploy` schedule (06:30 UTC) starts neither.
+The demo deploy is paused and accepts only manual runs on `main`.
+
+The `nightly` job runs both workflows: `install`, `audit`, `check`, `secrets`, the stack's steps
 (`integration`, `backup-restore`, `alert-rules`, `runtimes`), and in `ci-browser.yml` `browser`,
 the full `lighthouse` run and `e2e-full`. It skips the images, which the push to `main` built, and `e2e-smoke`, whose specs
 `e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes) and the full Lighthouse run
