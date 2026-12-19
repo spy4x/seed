@@ -4,7 +4,7 @@ import { type Context, HttpError } from "@spy4x/preact-server"
 import { Button } from "@spy4x/preact-ui/button"
 import type { SearchEntry } from "@spy4x/search"
 import SearchTheSite from "./islands/search-the-site.tsx"
-import { pathLanguage } from "./languages.ts"
+import { DEFAULT_LANGUAGE, pathLanguage } from "./languages.ts"
 import { searchQuery, siteSearchIndex } from "./search.ts"
 import { SEARCH_PAGE_PATH } from "./search-paths.ts"
 import { SiteLanguage, useSite } from "./use-site.tsx"
@@ -14,23 +14,28 @@ import type { State } from "./utils.ts"
 /** How many pages the 404 page suggests. */
 export const NOT_FOUND_SUGGESTIONS = 3
 
+/** The default language's own prefix, which `pathLanguage` leaves in the path: `/en/pricng`. */
+const DEFAULT_LANGUAGE_PREFIX = new RegExp(`^/${DEFAULT_LANGUAGE}(?=/|$)`)
+
 /**
  * The words of a missing address the 404 page searches for: `/pricng` gives `pricng`,
- * `/docs/file_upload.html` gives `docs file upload`. Escapes are decoded (a malformed one stays as
- * typed), a file extension is dropped, and anything that is not a letter or a digit separates words.
- * An address of symbols only gives `""`. Cut as the search page cuts a query.
+ * `/docs/file_upload.html` gives `docs file upload`. Escapes are decoded and the text is
+ * NFC-normalized (a malformed escape stays as typed), a leading default-language segment (`/en/`)
+ * and a file extension are dropped, and anything that is not a letter, a combining mark or a digit
+ * separates words. A word of marks alone is no word, so an address of symbols only gives `""`. Cut
+ * as the search page cuts a query.
  *
  * @param path The address without its language prefix, as `pathLanguage` returns it.
  */
 export function pathWords(path: string): string {
-  let text = path
+  let text = path.replace(DEFAULT_LANGUAGE_PREFIX, ``)
   try {
-    text = decodeURIComponent(path)
+    text = decodeURIComponent(text)
   } catch {
     // A malformed escape: search the address as it was typed.
   }
-  const words = text.replace(/\.[a-z0-9]{1,5}\/?$/i, ``).split(/[^\p{L}\p{N}]+/u)
-  return searchQuery(words.filter(Boolean).join(` `))
+  const words = text.normalize(`NFC`).replace(/\.[a-z0-9]{1,5}\/?$/i, ``).split(/[^\p{L}\p{M}\p{N}]+/u)
+  return searchQuery(words.filter((word) => /[\p{L}\p{N}]/u.test(word)).join(` `))
 }
 
 /**
