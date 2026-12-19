@@ -1157,7 +1157,7 @@ Deno.test("billing events against Postgres", async (t) => {
     )
 
     await t.step(
-      "a new subscription that pays replaces an active one, and the old one's end changes nothing",
+      "a new subscription that pays replaces a past-due one, and the old one's end changes nothing",
       async () => {
         const { groupId } = await seedGroup(sql)
         const at = (minutes: number) => new Date(T0.getTime() + minutes * 60_000)
@@ -1184,7 +1184,7 @@ Deno.test("billing events against Postgres", async (t) => {
           "evt_x1",
           "sub_a",
           BillingEventType.SubscriptionCreated,
-          SubscriptionStatus.Active,
+          SubscriptionStatus.PastDue,
           at(1),
         )
         const replaced = await apply(
