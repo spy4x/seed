@@ -67,7 +67,7 @@ export async function isDemoSeeded(
  * Whether the reset may wipe the database: it has no account, or it holds a fake person of any
  * day's demo, a password on an `example.com` address other than {@link DEV_ADMIN_EMAIL}.
  * `example.com` takes no mail, so no real account sits there. A server that holds real accounts and
- * runs with `DEMO_MODE=true` by mistake therefore keeps its data (#1727).
+ * runs with `DEMO_MODE=true` by mistake therefore keeps its data.
  */
 export async function mayWipeForDemo(sql: postgres.Sql): Promise<boolean> {
   const [row] = await sql`
