@@ -772,9 +772,9 @@ Deno.test("no CI Valkey saves a snapshot, since the services share the checkout 
     expect(valkeys.length).toBeGreaterThan(0)
     for (const [, service] of valkeys) {
       expect(
-        list((service as { commands?: unknown }).commands).join(` `),
-        `No CI Valkey saves a snapshot, since the services share one checkout folder (tests/ci-browser-tests.test.ts); add --save "" to the command of each Valkey service in ${path}.`,
-      ).toContain(`--save ""`)
+        JSON.stringify(list((service as { entrypoint?: unknown }).entrypoint)),
+        `No CI Valkey saves a snapshot, since the services share one checkout folder (tests/ci-browser-tests.test.ts); add --save "" to the entrypoint of each Valkey service in ${path}.`,
+      ).toContain(`"--save",""`)
     }
   }
 })

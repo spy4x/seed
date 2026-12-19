@@ -207,8 +207,13 @@ migration before the new API starts.
 Since the prefix was added every key the API writes to Valkey starts with `api:`
 (`apps/api/services/cache.ts`); older code reads and writes the same values without it. Rolled back
 past that change, the old code finds the unprefixed keys it left behind, up to a month old, and
-serves them as current. Flush Valkey before such a rollback. Going forward is safe: the new code
-ignores the old keys.
+serves them as current. Before such a rollback, delete every key without the prefix:
+
+```sh
+deno task compose exec -T kv sh -c "valkey-cli --scan | grep -v '^api:' | xargs -r valkey-cli del"
+```
+
+Going forward is safe: the new code ignores the old keys.
 
 ### 12. The operator area answers on the admin host only
 
