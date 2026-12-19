@@ -853,7 +853,7 @@ function Groups(
   )
 }
 
-const PASSKEY_RENAMED = /^passkey name=(.*?) from=(.*)$/
+const PASSKEY_RENAMED = /^passkey name=(.*) from=(.*)$/
 const PASSKEY_NAMED = /^passkey name=(.*)$/
 
 /**
