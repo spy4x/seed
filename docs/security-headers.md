@@ -26,6 +26,10 @@ served over HTTPS. The production Compose file does that, the MPA's `MPA_DOMAIN`
 has no such host ([Admin consoles](operator-access.md#admin-consoles)). Browsers ignore the header
 over plain HTTP, so development is not affected.
 
+The SPA's nginx adds `X-Robots-Tag: noindex, nofollow` to every answer, so search engines leave the
+app host out of their results and people find the website instead. Its `robots.txt` blocks only
+`/try`: a crawler must fetch a page to read its `noindex`.
+
 ## The SPA's policy
 
 | Directive         | Allows                                                                                          | Why                                                                                                                      |
