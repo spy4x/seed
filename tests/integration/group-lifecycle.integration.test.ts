@@ -292,6 +292,25 @@ Deno.test("an access change that rolls back raises no revision and names nobody"
   })
 })
 
+Deno.test("owned ids: a person's live owned groups, not deleted ones or ones they only belong to", async () => {
+  await withSchema(async (sql) => {
+    const { repository, groupId, owner, admin } = await team(sql)
+    // The owner owns "Home" and "Team"; the admin owns "Own" and is only a member of "Team".
+    const owned = await repository.listOwnedIds(owner)
+    const adminOwn = await repository.listOwnedIds(admin)
+
+    expect(owned).toHaveLength(2)
+    expect(owned).toContain(groupId)
+    expect(adminOwn).toHaveLength(1)
+    expect(adminOwn).not.toContain(groupId)
+
+    await repository.softDelete(groupId, owner)
+    const afterDelete = await repository.listOwnedIds(owner)
+    expect(afterDelete).toHaveLength(1)
+    expect(afterDelete).not.toContain(groupId)
+  })
+})
+
 Deno.test("restore: only the owner restores, and only inside 30 days", async () => {
   await withSchema(async (sql) => {
     const { repository, groupId, owner, admin, editor, stranger } = await team(sql)
