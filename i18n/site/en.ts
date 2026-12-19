@@ -437,6 +437,7 @@ export default {
   },
   "DemoPlans.start":
     "In the demo you start on Free and change the plan on your group's billing page.",
+  "DemoPlans.tax": "Prices include VAT and sales tax where they apply.",
   "DemoPlan.freeDescription": "For trying things out.",
   "DemoPlan.freeNotes": "Up to 10 notes",
   "DemoPlan.freeMembers": "Up to 3 members",
@@ -1420,7 +1421,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "Selling abroad can make you liable for tax in your customers' countries from the first sale.",
   "LaunchChecklistItem.billingTaxLeft":
-    "The billing guide covers a price's tax behaviour in Stripe; registering and filing are yours.",
+    "Seed turns on Stripe Tax at checkout with the BILLING_TAX setting; registering for VAT and filing returns are yours.",
   "LaunchChecklistItem.billingReceipts": "Send receipts and invoices for every payment.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Business customers can't expense a payment without an invoice, and they will ask.",

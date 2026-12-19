@@ -690,7 +690,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "No se pudo publicar: {reason}. Inténtalo de nuevo, o publícala tú y márcala como publicada.",
   "AdminBlogSharing.autoNoKey":
-    "Se publicará automáticamente cuando definas <key>{key}</key> en el archivo env del servidor. Hasta entonces, publícala tú.",
+    "Falta <key>{key}</key> en el archivo env del servidor. Cuando lo definas, despliega y pulsa «Reintentar». Hasta entonces, publícala tú.",
   "AdminBlogSharing.views": "Vistas",
   "AdminBlogSharing.reactions": "Reacciones",
   "AdminBlogSharing.comments": "Comentarios",

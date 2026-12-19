@@ -297,6 +297,7 @@ DemoPlans.notice	36a8195a48e48c28
 DemoPlans.noticeTitle	5442e49987eb16c2
 DemoPlans.recommended	d70604e843046137
 DemoPlans.start	4690f91d5b53dd59
+DemoPlans.tax	5edcfff7f576d555
 DemoPlans.title	069ffcfdf63c6550
 DemoPlans.trial	28ef3665162b9066
 ErrorPage.errorDescription	b3a0b6714cc29f3a
@@ -885,7 +886,7 @@ LaunchChecklistItem.billingPricingMatchesWhy	cb7fd0b8e48dcd6c
 LaunchChecklistItem.billingReceipts	b20d1904fea34f6a
 LaunchChecklistItem.billingReceiptsWhy	3a61777f8c768c60
 LaunchChecklistItem.billingTax	7fda7a8f3cfd8f48
-LaunchChecklistItem.billingTaxLeft	a1b428c4ff434a84
+LaunchChecklistItem.billingTaxLeft	1d6747d3806df11f
 LaunchChecklistItem.billingTaxWhy	8ed6ebaa9a995d9a
 LaunchChecklistItem.billingTestLive	1bdda036e1793b50
 LaunchChecklistItem.billingTestLiveWhy	026bb153ace1c9af

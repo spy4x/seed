@@ -451,6 +451,7 @@ export default {
   },
   "DemoPlans.start":
     "Na demo, você começa no plano Gratuito e troca de plano na página de cobrança do seu grupo.",
+  "DemoPlans.tax": "Os preços já incluem IVA e impostos sobre vendas, quando aplicáveis.",
   "DemoPlan.freeDescription": "Para experimentar.",
   "DemoPlan.freeNotes": "Até 10 notas",
   "DemoPlan.freeMembers": "Até 3 membros",
@@ -1473,7 +1474,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "Vender para o exterior pode obrigar você a recolher impostos nos países dos clientes desde a primeira venda.",
   "LaunchChecklistItem.billingTaxLeft":
-    "O guia de cobrança trata do comportamento fiscal de um preço no Stripe; registro e declarações ficam com você.",
+    "O Seed ativa o Stripe Tax no pagamento com a configuração BILLING_TAX; registro fiscal e declarações ficam com você.",
   "LaunchChecklistItem.billingReceipts": "Envie recibos e notas para cada pagamento.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Clientes empresariais não conseguem lançar um pagamento sem nota, e vão pedir.",
