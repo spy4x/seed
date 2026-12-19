@@ -13,10 +13,12 @@ import { NotYetList } from "../../components/features-section.tsx"
 import { SectionIntro } from "../../components/section-intro.tsx"
 import {
   REPOSITORY_URL,
+  SITE_AUTHOR,
   siteBreadcrumbsJsonLd,
   SiteFrame,
   type SitePageHead,
   softwareId,
+  webPageJsonLd,
 } from "../../site.tsx"
 import { define } from "../../utils.ts"
 import { DEFAULT_LANGUAGE, localePath, siteTranslator } from "../../languages.ts"
@@ -42,7 +44,7 @@ export function adminHero(t: Translator<string>): { title: string; lead: string 
 /** The hero in English, for the video sitemap, which lists the English page only. */
 export const ADMIN_HERO = adminHero(siteEnglishText())
 
-/** The day this page last changed, for the sitemap's `lastmod`. */
+/** The day this page last changed: the sitemap's `lastmod`, the hero's date and the JSON-LD's. */
 export const ADMIN_UPDATED = `2026-10-28`
 
 /** The admin app's code on GitHub. */
@@ -72,6 +74,7 @@ function adminJsonLd(t: Translator<string>, origin: string, language: Language):
   const url = `${origin}${localePath(language, `/admin`)}`
   const hero = adminHero(t)
   return [
+    webPageJsonLd(origin, language, `/admin`, adminHead(t), ADMIN_UPDATED),
     {
       "@type": `VideoObject`,
       "@id": `${url}#video`,
@@ -128,6 +131,8 @@ function Hero(): JSX.Element {
       eyebrow={t.t(`AdminTour.crumb`)}
       title={hero.title}
       lead={hero.lead}
+      author={SITE_AUTHOR}
+      updated={ADMIN_UPDATED}
     >
       <div class="mt-4 flex w-full max-w-5xl flex-col gap-2">
         <AdminVideoPlayer />

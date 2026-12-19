@@ -36,7 +36,7 @@ export default define.page(function Privacy({ state }) {
       title="Privacy"
       headTitle={PRIVACY_HEAD.title}
       description={PRIVACY_HEAD.description}
-      updated="15 December 2026"
+      updated={PRIVACY_HEAD.updated}
       sections={PRIVACY_SECTIONS}
     >
       <p>
