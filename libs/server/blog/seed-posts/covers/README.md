@@ -29,7 +29,8 @@ still serves WebP, the format of covers that products drew before SVG.
   `feTurbulence` overlay cost 175-300 ms of paint per cover on a slow phone.
 - One accent, Seed's violet (`#59168B`, the brand's `oklch(0.381 0.176 305)` from
   `libs/ui/brand.css`), with its lavender tints, warm greys and charcoal, on a muted lavender-grey
-  background of its own, so the picture sits well on the site's light and dark themes alike.
+  background of its own. The site's dark theme dims every cover (`apps/mpa/styles.css`), so the
+  background stays light and the SVG holds no dark variant.
 - One subject that shows the post's point as a metaphor: a plant on a server, a bridge with a
   ferry below it, a scale.
 - A composition that survives the link-preview card. The card (`apps/mpa/screenshots/blog-og.html`)
