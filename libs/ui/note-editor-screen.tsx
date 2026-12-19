@@ -439,10 +439,11 @@ function Editor(props: WithGroup): JSX.Element {
           )}
           <ErrorState message={messageText(t, props.moveError)} />
           {
-            // The form's footer. On a phone Save is on top at full width, Cancel under it; from
+            // The form's footer, in the order Tab reaches it at every width, like `DialogActions`:
+            // Cancel, then Save. On a phone they are stacked at full width, Save at the bottom; from
             // `sm` up they are a row at the right, Save last.
           }
-          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button
               href={NOTE_PATHS.list}
               navigate={navigate}
