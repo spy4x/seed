@@ -26,8 +26,8 @@ export interface DemoAccounts {
 
 /**
  * Whether the demo is seeded for the demo's date at `now`: the reset's last step, the `demo_seeds`
- * row of that date's data seed, exists, each administrator `accounts` names is an administrator, and nobody else holds an
- * operator role or higher. Any other operator (an account left by an older seed, or one a visitor
+ * row of that date's data seed, exists, each administrator `accounts` names is an administrator,
+ * and nobody else holds an operator role or higher. Any other operator (an account left by an older seed, or one a visitor
  * promoted) makes the worker wipe and seed again on its next check.
  */
 export async function isDemoSeeded(
@@ -70,8 +70,8 @@ export async function isDemoSeeded(
  * panel shows the demo as it is. The wipe empties the outbox too, so
  * the nightly cleanup is scheduled again. A failure part-way is tried again on the next check. The
  * last step writes the `demo_seeds` row of the date's data seed, so a worker that restarts in
- * between finds no row and seeds again at once ({@link isDemoSeeded}). With `notes` off (`NOTES=false`), the seed
- * writes no notes, tags or attachments; on by default.
+ * between finds no row and seeds again at once ({@link isDemoSeeded}). With `notes` off
+ * (`NOTES=false`), the seed writes no notes, tags or attachments; on by default.
  */
 export async function resetDemo(
   sql: postgres.Sql,
