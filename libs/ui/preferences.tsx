@@ -175,8 +175,8 @@ export function themeValue(
 interface RegionItem {
   /** The tag to store, or `null` for Automatic. */
   value: string | null
-  /** The name in the page language, shown in the closed field. */
-  name: string
+  /** The name in the page language, shown in the closed field; Automatic has only its label. */
+  name?: string
   /** The name in both languages, shown in the open list. */
   label: string
   searchText: string
@@ -225,7 +225,6 @@ export function RegionSection(props: PreferencesProps): JSX.Element {
   const regionItems = useMemo<RegionItem[]>(() => [
     {
       value: null,
-      name: t.t(`Preferences.automatic`, { value: regionName(device.locale, language) }),
       label: t.t(`Preferences.automatic`, { value: regionName(device.locale, language) }),
       searchText: `${t.t(`Preferences.automaticSearch`)} automatic device ${
         regionName(device.locale, language)
@@ -284,7 +283,7 @@ export function RegionSection(props: PreferencesProps): JSX.Element {
               aria-describedby={wiring["aria-describedby"]}
               items={regionItems}
               value={region}
-              getLabel={(item) => item.name}
+              getLabel={(item) => item.name ?? item.label}
               renderOption={(item) => item.label}
               filter={(items, query) => matching(items, query)}
               onChange={(item) =>
