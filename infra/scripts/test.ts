@@ -112,7 +112,7 @@ export const GROUPS: TestGroup[] = [
     paths: [`tests/deploy-list.test.ts`],
   },
   {
-    flags: [`--allow-read=infra/compose,apps/worker/+main.ts`],
+    flags: [`--allow-read=infra/compose,infra/configs/garage.toml,apps/worker/+main.ts`],
     paths: [
       `tests/compose-migrate.test.ts`,
       `tests/compose-mpa.test.ts`,
