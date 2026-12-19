@@ -447,6 +447,8 @@ describe("NotesScreen in the browser", () => {
   it("never says the notes are loading when the read ends within 300 ms", async () => {
     await mount(<NotesScreen {...listDefaults} notes={[]} loading />)
     await wait(100)
+    expect(document.body.textContent).not.toContain("Loading notes…")
+    expect(count(".animate-pulse")).toBe(0)
     await rerender(<NotesScreen {...listDefaults} />)
     await wait(300)
     expect(document.body.textContent).not.toContain("Loading notes…")
