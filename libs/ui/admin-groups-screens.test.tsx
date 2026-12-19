@@ -1196,6 +1196,7 @@ describe(`the person page's groups`, () => {
       groups: [{ id: GROUP_ID, name: `Family`, role: GroupRole.OWNER }],
       audits: [],
       trialUsedAt: null,
+      twoFactorOn: false,
       preferences: {
         value: DEFAULT_PREFERENCES,
         version: 0,
