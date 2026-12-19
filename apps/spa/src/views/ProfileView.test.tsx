@@ -384,7 +384,8 @@ describe("ProfileView", () => {
       expect(dialog?.open).toBe(true)
       expect(dialog?.querySelector("[role=alert]")?.textContent)
         .toBe("Can't reach the server. Try again.")
-      expect(dialog?.querySelector<HTMLButtonElement>("[data-e2e=password-save]")?.disabled)
+      // The shared button marks a wait with `aria-busy`, never with `disabled`.
+      expect(dialog?.querySelector("[data-e2e=password-save]")?.hasAttribute("aria-busy"))
         .toBe(false)
     } finally {
       globalThis.fetch = refuse

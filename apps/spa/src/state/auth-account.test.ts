@@ -70,7 +70,7 @@ describe("account settings with the server out of reach", () => {
     expect(await readAccountDeletionBlockers()).toEqual({ ok: false, error: UNREACHABLE })
   })
 
-  it("deleteAccount resolves unblocked, leaves the page and keeps the person signed in", async () => {
+  it("deleteAccount resolves with the unreachable text, unblocked, still signed in", async () => {
     let left = false
     const result = await deleteAccount("password", undefined, () => left = true)
     expect(result).toEqual({ ok: false, blocked: false, error: UNREACHABLE })
