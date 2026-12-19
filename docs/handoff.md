@@ -80,8 +80,8 @@ ADR 002 is recent and reverses part of ADR 001. In short:
   can open.
 - `apps/mpa` is the public website, not a second client of the product: home
   page, pricing (from the `PLANS` catalog), privacy, terms, `robots.txt`, `sitemap.xml`, `llms.txt`
-  and the newsletter. It speaks REST only, to read the newsletter, blog, catalog and contact links, and has no session; its sign-in and
-  sign-up links open the SPA at `DOMAIN`.
+  and the newsletter. It speaks REST only, for the newsletter, the blog, the catalog and the contact
+  links, and has no session; its sign-in and sign-up links open the SPA at `DOMAIN`.
 - **`apps/mpa` no longer runs on Fresh** (spy4x/seed#623, 2026-11-04). It runs on
   `@spy4x/preact-server` (spy4x/preact-components), a small layer with Fresh 2's API shape on web
   standards, built by Vite into `apps/mpa/dist/` ([website-server.md](website-server.md)). The
@@ -143,7 +143,7 @@ These cost real time to find. Do not rediscover them.
 workspace _members_ once the directory contains any. Moving tests under
 `libs/platform` silently dropped 10 of 20 tests, with the step count unchanged
 so it looked fine. The same hid `libs/server/jobs`'s tests from `deno task check`
-until it was made one, `libs/server/auth` and `libs/server/mail` members. Every lib
+until it, `libs/server/auth` and `libs/server/mail` were made workspace members. Every lib
 holding tests is registered in the `workspace` array in `deno.jsonc`; add new ones there or their
 tests will not run.
 

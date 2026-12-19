@@ -134,8 +134,9 @@ its own session) moves its subscription to it.
    only when it changed. An editor or a viewer sees the details as text. A "Delete group" section,
    for the owner only, holds the confirmation text and the delete (`DELETE /api/groups/:id`,
    `group.delete`). The screen also holds the sections for members, roles and leaving, invitations,
-   ownership, moving notes and moving all of a group's data, each shown only to the roles that may
-   use it ("Members, invitations and ownership" below).
+   ownership and moving all of a group's data, each shown only to the roles that may use it
+   ("Members, invitations and ownership" below). A single note moves from the notes list and the
+   note editor (`note.move`).
 9. **Deleting a group.** A delete is soft: `groups.deleted_at` is set and the row, its members and
    its notes stay. The server refuses it with `LAST_GROUP` (409) when it is the actor's last active
    group, and the settings page then shows the button disabled with the reason. A member whose only
@@ -172,7 +173,8 @@ its own session) moves its subscription to it.
 
 1. Every change that alters who may see a group, or what they may do in it, calls
    `recordAccessChange` (`libs/server/groups/group-change-log.ts`) in its own transaction instead
-   of `recordGroupChange`: the delete, the restore, removing a member and changing a role. It
+   of `recordGroupChange`: the delete, the restore, removing a member, changing a role, leaving,
+   transferring ownership and joining by invitation. It
    stamps the change (sequence and outbox row), raises `groups.authorization_revision` by one, and
    names the users who can no longer see the group with `pg_notify` on the `group_access_lost`
    channel.
