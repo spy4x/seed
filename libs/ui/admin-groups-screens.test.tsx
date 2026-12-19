@@ -598,8 +598,8 @@ describe(`one group in the admin app`, () => {
     }
   })
 
-  it(`leaves the notes and files counts out with the notes off, and keeps the tags count`, async () => {
-    await mount(<AdminGroupScreen {...groupProps([], { notes: false })} />)
+  it(`leaves the notes and files counts out with the notes and attachments off, and keeps the tags count`, async () => {
+    await mount(<AdminGroupScreen {...groupProps([], { notes: false, attachments: false })} />)
     const counts = find(`[data-e2e=admin-group-counts]`)
     // Each element on its own: the list's whole text runs a count into the next label.
     const texts = [...counts.querySelectorAll(`*`)].filter((element) =>
@@ -709,7 +709,7 @@ describe(`one group in the admin app`, () => {
   })
 
   it(`leaves the Files tab out with the notes off, and shows Members for a files address`, async () => {
-    await mount(<AdminGroupScreen {...groupProps([], { tab: `files`, notes: false })} />)
+    await mount(<AdminGroupScreen {...groupProps([], { tab: `files`, attachments: false })} />)
 
     const tabs = [...document.querySelectorAll(`[role=tab]`)].map((tab) => tab.textContent)
     expect(tabs.some((name) => name?.startsWith(`Files`))).toBe(false)
@@ -718,9 +718,11 @@ describe(`one group in the admin app`, () => {
     expect(has(`[data-e2e=admin-group-files]`)).toBe(false)
   })
 
-  it(`shows the Files tab with the notes on or left out`, async () => {
-    for (const notes of [true, undefined]) {
-      await mount(<AdminGroupScreen {...groupProps([], { tab: `files`, notes })} />)
+  it(`shows the Files tab with attachments on or left out, the notes off or on`, async () => {
+    for (
+      const props of [{ attachments: true }, {}, { notes: false, attachments: true }]
+    ) {
+      await mount(<AdminGroupScreen {...groupProps([], { tab: `files`, ...props })} />)
       const tabs = [...document.querySelectorAll(`[role=tab]`)].map((tab) => tab.textContent)
       expect(tabs.some((name) => name?.startsWith(`Files`))).toBe(true)
       expect(has(`[role=tabpanel] [data-e2e=admin-group-files]`)).toBe(true)
@@ -1148,7 +1150,7 @@ describe(`the group page's palette commands`, () => {
     const opened: string[] = []
     const commands = adminGroupPageCommands(
       ADMIN_ENGLISH,
-      { shown: true, notes: true },
+      { shown: true, attachments: true },
       (tab) => void opened.push(tab),
     )
     for (const command of commands) command.run()
@@ -1161,16 +1163,22 @@ describe(`the group page's palette commands`, () => {
     expect(opened).toEqual([`members`, `invitations`, `files`, `activity`])
   })
 
-  it(`offers no Files with the notes off, and nothing while the group is not shown`, () => {
-    const ids = (page: { shown: boolean; notes: boolean }) =>
+  it(`offers Files with the notes off while a kind is served`, () => {
+    const ids = adminGroupPageCommands(ADMIN_ENGLISH, { shown: true, attachments: true }, () => {})
+      .map((command) => command.id)
+    expect(ids).toContain(`group-tab-files`)
+  })
+
+  it(`offers no Files with no kind served, and nothing while the group is not shown`, () => {
+    const ids = (page: { shown: boolean; attachments: boolean }) =>
       adminGroupPageCommands(ADMIN_ENGLISH, page, () => {}).map((command) => command.id)
-    expect(ids({ shown: true, notes: false })).not.toContain(`group-tab-files`)
-    expect(ids({ shown: false, notes: true })).toEqual([])
+    expect(ids({ shown: true, attachments: false })).not.toContain(`group-tab-files`)
+    expect(ids({ shown: false, attachments: true })).toEqual([])
   })
 
   it(`offers no Files with files off, and offers it when the page leaves files out`, () => {
     const ids = (files?: boolean) =>
-      adminGroupPageCommands(ADMIN_ENGLISH, { shown: true, notes: true, files }, () => {})
+      adminGroupPageCommands(ADMIN_ENGLISH, { shown: true, attachments: true, files }, () => {})
         .map((command) => command.id)
     expect(ids(false)).not.toContain(`group-tab-files`)
     expect(ids(false)).toContain(`group-tab-members`)

@@ -115,14 +115,20 @@ A module answers counts and account facts only, never a note's text or any other
 content.
 
 One exception helps the operator remove abusive content. A group's Files tab shows each file's name
-and the title of its note. The operator can open or download the file through the admin API, since
+and the title of its record (a note, or a product's own kind). The operator can open or download the file through the admin API, since
 the admin host's `img-src 'self'` cannot load the file store.
-With the notes off (`NOTES=false`), the group's file and overview widget routes are not mounted
-and answer 404, since every widget counts notes and the files tab is tied to the notes' module,
-whatever other attachment kind a product serves. `GET
-/api/admin/modules` lists the id `notes` only while they are on, so the admin app then asks for
-neither: the group page shows the member overview's empty card, no Files tab and no note or file
-counts (the tag count stays), and an address with `?tab=files` opens Members. The dashboard, the
+The group's file routes and Files tab follow the attachment kinds the API serves (the notes' kind
+and any a product registers), not the notes: they are mounted, and shown, while at least one kind is
+served, and `GET /api/admin/modules` lists the id `attachments` then. Each file row carries its
+record's title, whatever the kind. With the notes on, the kind is served, so nothing changes.
+
+With the notes off (`NOTES=false`), the group's overview widget route is not mounted and answers
+404, since every widget counts notes. `GET /api/admin/modules` lists the id `notes` only while they
+are on, so the admin app then asks for no widget: the group page shows the member overview's empty
+card and no note count (the tag count stays). With no other kind served, the file routes answer 404
+too, and the page shows no Files tab or file count, and an address with `?tab=files` opens Members;
+with a product's own kind served, the Files tab stays and lists that kind's files, which the
+operator can open, download and remove, audited as ever. The dashboard, the
 group list and the audit log's event filter leave the notes out too; the filter keeps the tag
 events. Until that list is read, the group page draws the note widgets as
 loading and asks for nothing of the notes, and every page draws as with the notes on.
