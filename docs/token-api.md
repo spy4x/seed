@@ -445,8 +445,8 @@ Answers `{ "members": [...], "memberCount": 2 }`, in the order they joined. Each
 `GET /api/v1/groups/{groupId}/changes?after=<sequence>`
 
 Answers the notes and tags created, changed or deleted after `after`, so a script can keep a copy
-of the group without reading it whole each time. Start with `after=0`: that answer is the whole
-group and holds no `tombstones`, so it replaces the script's copy instead of updating it.
+of the group without reading it whole each time. Start with `after=0` and an empty copy: the first
+page holds no `tombstones`, and reading every page, as below, builds the whole group.
 
 ```json
 {
