@@ -147,7 +147,7 @@ export function GroupForm(
       )}
       <ScreenForm pending={saving} onSubmit={onSave}>
         <div ref={box} class={FORM_WIDTH}>
-          <Stack class="max-sm:[&_:is(input,textarea,select,button)]:scroll-mb-32">
+          <Stack class="max-sm:[&_:is(input,textarea,select,button)]:scroll-mb-12">
             <Field
               id="group-name"
               label={t.t(`GroupEditor.name`)}
@@ -243,17 +243,18 @@ export function GroupForm(
               dataE2E="group-form-error"
             />
             {showFooter && (
-              // On a phone the primary button is on top at full width; from `sm` up the two are a
-              // row at the right, the primary last. Below `sm` it sticks on the phone tab bar: the
-              // room variable adds a 2rem band above the bar, taken off so no form shows between.
-              <div class="flex flex-col-reverse gap-2 max-sm:sticky max-sm:bottom-[calc(var(--pc-tab-bar-room,2rem)-2rem)] max-sm:border-t max-sm:border-subtle max-sm:bg-canvas max-sm:py-3 sm:flex-row sm:justify-end">
+              // A row with the primary last: on a phone the two share the width and the row sticks
+              // on the tab bar (the room variable adds a 2rem band above the bar, taken off so no
+              // form shows between); one row keeps it short, so the fields' scroll margin, a scale
+              // step, clears it. From `sm` up the row sits at the right, in the flow.
+              <div class="flex flex-wrap gap-2 max-sm:sticky max-sm:bottom-[calc(var(--pc-tab-bar-room,2rem)-2rem)] max-sm:border-t max-sm:border-subtle max-sm:bg-canvas max-sm:py-3 sm:justify-end">
                 {creating
                   ? (
                     <Button
                       href={SCREEN_PATHS.groups}
                       navigate={navigate}
                       variant="ghost"
-                      class="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                      class="min-h-11 flex-auto sm:min-h-9 sm:flex-none"
                       data-e2e="group-cancel"
                     >
                       {t.t(`GroupEditor.cancel`)}
@@ -263,7 +264,7 @@ export function GroupForm(
                     <Button
                       type="button"
                       variant="ghost"
-                      class="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                      class="min-h-11 flex-auto sm:min-h-9 sm:flex-none"
                       data-e2e="group-discard"
                       disabled={saving}
                       onClick={onDiscard}
@@ -273,7 +274,7 @@ export function GroupForm(
                   )}
                 <Button
                   type="submit"
-                  class="min-h-11 w-full sm:min-h-9 sm:w-auto"
+                  class="min-h-11 flex-auto sm:min-h-9 sm:flex-none"
                   data-e2e={creating ? "group-create" : "group-save"}
                   busy={saving}
                   busyLabel={creating ? t.t(`GroupEditor.creating`) : t.t(`GroupEditor.saving`)}

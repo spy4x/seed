@@ -2156,9 +2156,11 @@ describe("GroupEditorScreen form", () => {
     expect(classes).toContain("max-sm:bg-canvas")
     expect(classes).toContain("max-sm:border-t")
     expect(classes).not.toContain("sticky")
+    // One row on a phone too, so the fields' scroll margin (a scale step) clears it.
+    expect(classes).not.toContain("flex-col-reverse")
     expect(footer.contains(find("[data-e2e=group-cancel]"))).toBe(true)
     expect(footer.parentElement!.className).toContain(
-      "max-sm:[&_:is(input,textarea,select,button)]:scroll-mb-32",
+      "max-sm:[&_:is(input,textarea,select,button)]:scroll-mb-12",
     )
   })
 
