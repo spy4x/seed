@@ -26,7 +26,7 @@ The five rules that matter most:
    growing.
 
 What Seed lacks most: an agent cannot **operate** it (the admin app needs a person's password, and
-the token API reaches only notes, their files and tags), and it cannot **follow a request through the logs** (plain text
+the token API reaches only notes, their files, tags and the group's reads and export), and it cannot **follow a request through the logs** (plain text
 lines, most without the request id). Its reading and writing side is already strong.
 
 ## The definition
@@ -156,7 +156,7 @@ Measured on 2026-12-02.
 | Logs                       | plain text; 73 direct `console.*` calls in the API, worker and server code carry no request id       |
 | Guard tests                | a failure names the rule, its doc and the fix, then the offending list (since 2026-12-08)            |
 | Red pipelines              | 17 of the last 21 list the service containers as failed next to the real step (Woodpecker's view)    |
-| Operating                  | `/api/health`; the token API covers notes, files and tags only; admin actions need a person's password        |
+| Operating                  | `/api/health`; the token API covers notes, files, tags and group reads only; admin actions need a person's password        |
 | MCP                        | notes tools on `/api/v1/mcp` with a personal token (`docs/mcp.md`); none for operators yet (#1557)   |
 
 Strong already: one check command with quiet output, the docs map and its test, recipes for the
