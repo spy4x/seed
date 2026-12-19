@@ -45,7 +45,7 @@ dessous. Quelques choix qui ont fait leurs preuves :
 - Les réglages agissent tout de suite. Tapez `light` et appuyez sur Enter : la page passe en clair
   et la palette reste ouverte. Tapez `dark`, Enter, et vous revoilà. Vous n’allez jamais sur une
   page de réglages juste pour voir si ça vous plaît.
-- Chaque commande affiche sa touche sur sa ligne : New note affiche N. Un raccourci de deux
+- Une commande qui a une touche l’affiche sur sa ligne : New note affiche N. Un raccourci de deux
   touches, comme G puis N pour la page Notes, figure dans la fenêtre Keyboard shortcuts (raccourcis
   clavier), qui lit la même liste de commandes. L’antisèche est intégrée.
 - Une requête qui commence par `>` ne cherche que des commandes, et les notes et les groupes ne

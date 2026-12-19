@@ -48,7 +48,7 @@ folgt darunter. Ein paar Entscheidungen, die sich ausgezahlt haben:
 - Einstellungen wirken sofort. Tippen Sie `light` und drücken Sie Enter: Die Seite wird hell, und
   die Palette bleibt offen. `dark`, Enter, und alles ist wie vorher. Sie müssen nie auf eine
   Einstellungsseite, nur um zu sehen, ob es Ihnen gefällt.
-- Jeder Befehl zeigt seine Taste in der Zeile, New note etwa das N. Ein Kürzel aus zwei Tasten,
+- Ein Befehl mit Taste zeigt sie in der Zeile, New note etwa das N. Ein Kürzel aus zwei Tasten,
   etwa G, dann N für die Seite Notes, steht im Dialog Keyboard shortcuts, der dieselbe Liste von
   Befehlen liest. Der Spickzettel ist eingebaut.
 - Eine Suche, die mit `>` beginnt, findet nur Befehle, und Notizen und Gruppen bleiben aus dem Weg.

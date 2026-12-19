@@ -45,7 +45,7 @@ como na tela. Algumas escolhas que valeram a pena:
 - Configurações agem na hora. Digite `light` e aperte Enter: a página fica clara e a paleta
   continua aberta. Digite `dark`, Enter, e você está de volta. Você nunca precisa ir até uma
   página de configurações para ver se gostou.
-- Cada comando mostra sua tecla na própria linha: New note mostra N. Um
+- Um comando com tecla a mostra na própria linha: New note mostra N. Um
   atalho de duas teclas, como G depois N para a página Notes, aparece no diálogo Keyboard shortcuts
   (atalhos de teclado), que lê a mesma lista de comandos. A cola já vem embutida.
 - Uma busca que começa com `>` acha só comandos, e notas e grupos saem da frente.

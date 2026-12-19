@@ -42,8 +42,8 @@ heading, each row naming its section, with Create below them. A few choices that
 - Settings act at once. Type `light` and press Enter: the page turns light and the palette stays
   open. Type `dark`, Enter, and you are back. You never visit a settings page to see if you like
   it.
-- Each command shows its key on its row: New note shows N. A shortcut made of two keys, such as G
-  then N for the Notes page, is listed in the Keyboard shortcuts dialog, which reads the same list
+- A command with a key shows it on its row: New note shows N. A shortcut made of two keys, such
+  as G then N for the Notes page, is listed in the Keyboard shortcuts dialog, which reads the same list
   of commands. The cheat sheet is built in.
 - A query that starts with `>` finds commands only, so notes and groups stay out of the way.
 - Enter waits for the answer. The palette gives one answer per query, notes included. Press Enter

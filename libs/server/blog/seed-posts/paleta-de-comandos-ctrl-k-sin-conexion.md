@@ -44,7 +44,7 @@ y Create debajo de ellos. Algunas decisiones que salieron bien:
 - Los ajustes actúan al momento. Escribe `light` y pulsa Enter: la página se vuelve clara y la
   paleta sigue abierta. Escribe `dark`, Enter, y vuelves a estar como antes. Nunca tienes que ir a
   una página de ajustes para ver si te gusta.
-- Cada comando muestra su tecla en su fila: New note muestra la N. Un atajo de
+- Un comando con tecla la muestra en su fila: New note muestra la N. Un atajo de
   dos teclas, como G y luego N para la página de notas, aparece en el diálogo Keyboard shortcuts,
   que lee la misma lista de comandos. La chuleta ya viene incluida.
 - Una consulta que empieza por `>` solo busca comandos, así que las notas y los grupos dejan de
