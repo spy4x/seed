@@ -35,6 +35,7 @@ interface MemberSummaryRow extends postgres.Row {
   pictureId: string | null
   email?: string | null
   lastSeenAt?: Date | null
+  guest: boolean
   role: GroupRole
   joinedAt: Date
   isYou: boolean
@@ -119,6 +120,7 @@ async function readGroupMembers(
       : sql``
   }
       ${lastSeen ? sql`users.last_seen_at,` : sql``}
+      users.guest_since IS NOT NULL AS guest,
       group_members.role,
       group_members.created_at AS joined_at,
       group_members.user_id = ${actorId} AS is_you
