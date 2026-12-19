@@ -21,7 +21,8 @@ export const OUTBOX_CLEANUP_JOB = "outbox.cleanup"
 /**
  * Processed outbox rows are kept this long, so a recent change can still be looked at; the nightly
  * cleanup removes older ones (`PostgresOutboxRepository.removeProcessed`). A row it keeps, such as
- * a job that failed for good, loses its client address after this time ({@link clearOldJobTraceAddresses}).
+ * a job that failed for good, loses its client address after this time
+ * ({@link clearOldJobTraceAddresses}).
  */
 export const OUTBOX_RETENTION_DAYS = 7
 
@@ -82,7 +83,8 @@ export async function enqueueJob(
 export async function clearOldJobTraceAddresses(sql: postgres.Sql): Promise<number> {
   const rows = await sql`
     UPDATE outbox_events SET client_ip = NULL
-    WHERE client_ip IS NOT NULL AND created_at < now() - make_interval(days => ${OUTBOX_RETENTION_DAYS})
+    WHERE client_ip IS NOT NULL
+      AND created_at < now() - make_interval(days => ${OUTBOX_RETENTION_DAYS})
     RETURNING id
   `
   return rows.length
