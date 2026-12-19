@@ -652,7 +652,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "投稿できませんでした：{reason}。もう一度お試しいただくか、手動で投稿して投稿済みにしてください。",
   "AdminBlogSharing.autoNoKey":
-    "サーバーのenvファイルに<key>{key}</key>を設定すると、自動で投稿されます。それまでは手動で投稿してください。",
+    "サーバーのenvファイルの<key>{key}</key>待ちです。設定したらデプロイし、「再試行」を押してください。それまでは手動で投稿してください。",
   "AdminBlogSharing.views": "閲覧数",
   "AdminBlogSharing.reactions": "リアクション",
   "AdminBlogSharing.comments": "コメント",

@@ -683,7 +683,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "Posten fehlgeschlagen: {reason}. Versuche es noch einmal, oder poste ihn selbst und markiere ihn als gepostet.",
   "AdminBlogSharing.autoNoKey":
-    "Postet automatisch, sobald <key>{key}</key> in der Env-Datei des Servers gesetzt ist. Bis dahin postest du selbst.",
+    "Wartet auf <key>{key}</key> in der Env-Datei des Servers. Sobald gesetzt, deploye und drücke „Erneut versuchen“. Bis dahin postest du selbst.",
   "AdminBlogSharing.views": "Aufrufe",
   "AdminBlogSharing.reactions": "Reaktionen",
   "AdminBlogSharing.comments": "Kommentare",

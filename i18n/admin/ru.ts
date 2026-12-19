@@ -697,7 +697,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "Не удалось разместить: {reason}. Попробуйте ещё раз или разместите вручную и отметьте размещённым.",
   "AdminBlogSharing.autoNoKey":
-    "Начнёт размещаться автоматически, когда в env-файле сервера появится <key>{key}</key>. А пока разместите вручную.",
+    "Ждёт <key>{key}</key> в env-файле сервера. Когда укажете, выполните деплой и нажмите «Повторить». А пока разместите вручную.",
   "AdminBlogSharing.views": "Просмотры",
   "AdminBlogSharing.reactions": "Реакции",
   "AdminBlogSharing.comments": "Комментарии",

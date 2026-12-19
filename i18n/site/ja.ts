@@ -441,6 +441,7 @@ export default {
     "other": "最初の{count}日間は無料",
   },
   "DemoPlans.start": "デモでは無料プランから始まり、グループの請求ページでプランを変更できます。",
+  "DemoPlans.tax": "表示価格には、該当する付加価値税（VAT）や売上税が含まれています。",
   "DemoPlan.freeDescription": "まずは試してみたい方に。",
   "DemoPlan.freeNotes": "メモは10件まで",
   "DemoPlan.freeMembers": "メンバーは3人まで",
@@ -1401,7 +1402,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "海外に販売すると、最初の販売から顧客の国で納税義務が生じることがあります。",
   "LaunchChecklistItem.billingTaxLeft":
-    "課金ガイドでStripeの価格の税設定を説明しています。登録と申告はあなたの担当です。",
+    "SeedはBILLING_TAXの設定で、決済時にStripe Taxを有効にします。税の登録と申告はあなたの担当です。",
   "LaunchChecklistItem.billingReceipts": "支払いごとに領収書と請求書を送る。",
   "LaunchChecklistItem.billingReceiptsWhy":
     "法人の顧客は請求書がないと経費にできないので、必ず求められます。",
