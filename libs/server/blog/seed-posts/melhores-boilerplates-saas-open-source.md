@@ -4,7 +4,7 @@ language: pt-BR
 translationOf: best-open-source-saas-boilerplates
 title: "Os melhores boilerplates SaaS open source em 2026"
 seoTitle: "Melhores boilerplates e templates SaaS open source, 2026"
-description: "Dez boilerplates SaaS open source conferidos em 19 de dezembro de 2026: licença, stack, estrelas, último commit e a melhor escolha para Next.js, Rails, Laravel ou Django."
+description: "Dez boilerplates SaaS open source conferidos em 19 de dezembro de 2026: licença, stack, estrelas, último commit e qual combina com um time de Next.js, Rails, Laravel ou Django."
 tldr:
   - Não existe um único melhor boilerplate SaaS open source. O melhor é o que segue mantido e usa a stack que você já conhece.
   - Rails, Bullet Train. Laravel, Wave. Django, Apptension. React Router, Epic Stack. Wasp, Open SaaS. SSO com SAML em Next.js, BoxyHQ.
