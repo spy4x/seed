@@ -63,8 +63,8 @@ transforms:
 
   # The backup service writes `BACKUP FAILED.` when a run fails and `Not set:` when a required
   # variable is missing (infra/backup/backup.sh). backup_last_failure_timestamp_seconds is the time
-  # of the newest such line, and the BackupNeverSucceeded alert reads it. tests/monitoring-alerts.test.ts
-  # holds this pattern to the script's lines.
+  # of the newest such line, and the BackupNeverSucceeded alert reads it.
+  # tests/monitoring-alerts.test.ts holds this pattern to the script's lines.
   backup_failures:
     type: remap
     inputs: [containers]
