@@ -81,6 +81,7 @@ What each cover shows, in one sentence; a post's `coverAlt` takes it.
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `account-deletion-and-data-export-gdpr`            | A raised bed of violet plants with one patch of fresh soil where a plant was lifted out, and a sealed violet crate with a leaf on its lid beside it. |
 | `admin-panel-for-every-feature`                    | A row of potted violet plants on a shelf, each with its own round gauge on the control desk in front of it.                                          |
+| `best-open-source-saas-boilerplates`               | Ten young plants of different kinds, each in its own plain pot, on a curved wooden shelf, with a violet seedling in a violet pot in the middle.      |
 | `ctrl-k-command-palette-offline`                   | A blank violet keyboard key glows on a desk beside an unplugged cable, and four paper cards rise from it, showing a moon, a sun, a page and a house. |
 | `deno-vs-node-vs-bun-for-saas`                     | Three different watering cans, a tall violet one, a round grey one and a small charcoal one, pour water onto the same young violet plant in a pot.   |
 | `deploy-saas-to-one-hetzner-server`                | A single server tower on a small grassy island with a young plant growing from its top, and a path leading to it from a seed packet.                 |
