@@ -346,7 +346,7 @@ describe("restoring a group under the Free plan's cap", () => {
     const { cap, asked } = freeGroupCap(false)
     const { repository, run } = restore(FREE_PLAN_ID, cap)
 
-    expect((await run(OWNER)).group.id).toBe(summary.id)
+    expect(await run(OWNER)).toMatchObject({ group: { id: summary.id } })
     expect(asked).toEqual([OWNER])
     expect(repository.deleted).toBe(false)
   })
@@ -355,7 +355,7 @@ describe("restoring a group under the Free plan's cap", () => {
     const { cap, asked } = freeGroupCap(true)
     const { repository, run } = restore(PRO_PLAN_ID, cap)
 
-    expect((await run(OWNER)).group.id).toBe(summary.id)
+    expect(await run(OWNER)).toMatchObject({ group: { id: summary.id } })
     expect(asked).toEqual([])
     expect(repository.deleted).toBe(false)
   })
