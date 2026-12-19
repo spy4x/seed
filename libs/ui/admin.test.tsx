@@ -960,6 +960,9 @@ describe("the admin dashboard", () => {
       groupActivity: {
         active: { current: 7, previous: 5 },
         activeTogether: { current: 3, previous: 3 },
+        paying: 1_204,
+        newPaying: { current: 9, previous: 4 },
+        cancelled: { current: 6, previous: 2 },
         cohorts,
       },
     })
@@ -989,6 +992,33 @@ describe("the admin dashboard", () => {
           `No change vs previous 7 days`,
         ]
       ) expect(text).toContain(part)
+    })
+
+    it("shows paying groups, new ones and cancelled ones, each new week beside the last", async () => {
+      await show(withGroups([]))
+      const text = find(`[data-e2e=admin-dashboard-retention]`).textContent
+      for (
+        const part of [
+          `Paying groups1,204`,
+          `Started paying9+5 vs previous 7 days`,
+          `Cancelled6+4 vs previous 7 days`,
+        ]
+      ) expect(text).toContain(part)
+    })
+
+    it("colours more cancellations as a warning and fewer as good, unlike new paying groups", async () => {
+      const value = (label: string) =>
+        [...document.querySelectorAll(`[data-e2e=admin-dashboard-retention] .tabular-nums`)]
+          .find((node) => node.previousElementSibling?.textContent === label)!.className
+      const more = withGroups([])
+      await show(more)
+      expect(value(`Cancelled`)).toContain(`text-warning`)
+      expect(value(`Started paying`)).toContain(`text-success`)
+      await show({
+        ...more,
+        groupActivity: { ...more.groupActivity!, cancelled: { current: 1, previous: 2 } },
+      })
+      expect(value(`Cancelled`)).toContain(`text-success`)
     })
 
     it("reads a week that has not ended as Not yet, never 0 %", async () => {
