@@ -26,6 +26,7 @@ import {
   newInvitationToken,
   PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
+import { cleanupSteps } from "@server/jobs/cleanup.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
@@ -1124,4 +1125,20 @@ Deno.test("with SIGN_UP=invite the guest route refuses a guest and writes no acc
     expect(await fixture.count("users")).toBe(0)
     expect(await fixture.count("auth_users")).toBe(0)
   }, "invite")
+})
+
+Deno.test("the nightly cleanup removes sign-in code requests older than a day and keeps newer ones", async () => {
+  await withFixture(async (fixture) => {
+    const [oldId, newId] = [uuidV7(), uuidV7()]
+    await fixture.sql`
+      INSERT INTO sign_in_code_requests (id, email, next, expires_at, created_at) VALUES
+        (${oldId}, 'old@example.com', '/', now() - interval '24 hours', now() - interval '25 hours'),
+        (${newId}, 'new@example.com', '/', now() - interval '22 hours', now() - interval '23 hours')
+    `
+
+    for (const [, run] of cleanupSteps(fixture.sql, null, () => {})) await run()
+
+    const left = await fixture.sql<{ id: string }[]>`SELECT id FROM sign_in_code_requests`
+    expect(left.map((row) => row.id)).toEqual([newId])
+  })
 })
