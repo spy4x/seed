@@ -50,7 +50,10 @@ islands' chunks, so the browser fetches them while it parses.
 Static files (`@spy4x/preact-server`) get a weak `ETag` and `304` on a match. An address with this
 build's id, or a hashed file under `/assets/`, is cached for a year as `immutable`; an address
 with another build's id answers `307` to the address without it. Any other file is sent as
-`no-store`, which `staticFilesMiddleware` (`apps/mpa/middleware.ts`) turns into one hour.
+`no-store`, which `staticFilesMiddleware` (`apps/mpa/middleware.ts`) turns into one hour. The
+fonts and the Open Graph images carry the build id too: the preload links and the images use
+`asset()`, and the build adds `?__v=` to the stylesheet's font addresses
+(`apps/mpa/font-version.ts`).
 
 `deno task dev` runs Vite's dev server. Vite serves `static/`, the client code and hot reload; every
 other request goes to `server-entry.ts`, loaded through Vite.
