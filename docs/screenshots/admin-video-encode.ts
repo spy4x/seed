@@ -15,7 +15,7 @@ export const MUSIC_GAIN_DB = -5
 export const LOUDNESS = { integrated: -20, peak: -1 }
 /** The still's width and height: `/features` draws it at most 672 px wide. */
 export const POSTER = { width: 1280, height: 800 }
-/** The opening frame at half size: the player's poster on a phone (`/admin`). */
+/** The opening frame at half size: the player's poster on `/admin`, on every screen. */
 export const PHONE_POSTER = { width: 960, height: 600 }
 export const FPS = 30
 /** The longest the video may run, as the `demo-video` skill allows. */
