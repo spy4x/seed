@@ -316,13 +316,12 @@
       "command": "deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts",
       "description": "Creates the shared proxy network when it is missing"
     },
-    // keep in step with PROXY_UP in infra/scripts/proxy-network.ts
     "proxy:start": {
-      "command": "deno task proxy:network && docker compose -f ./infra/compose/compose.proxy.yml --env-file ./infra/envs/.env up -d",
+      "command": "deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts --up",
       "description": "Starts Traefik on its own"
     },
     "proxy:stop": {
-      "command": "docker compose -f ./infra/compose/compose.proxy.yml --env-file ./infra/envs/.env down",
+      "command": "deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts --down",
       "description": "Stops Traefik"
     },
     // the server builds the MPA image from the files sent, so the changelog is written first
