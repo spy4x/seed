@@ -133,6 +133,7 @@ const DEVTO = channelOf("0195f0b4-3c1e-7a00-8000-000000000002", {
 const LIST: AdminBlogChannelsResponse = {
   channels: [REDDIT, DEVTO],
   linkedinExpiresAt: null,
+  autoPostMissingKeys: {},
   livePosts: [
     { language: "en", publishedAt: "2026-10-01T10:00:00.000Z" },
     { language: "en", publishedAt: "2026-10-20T10:00:00.000Z" },
@@ -267,18 +268,30 @@ describe("the automatic channels on the list", () => {
   })
   const signIn = () => document.querySelector<HTMLElement>("[data-e2e=blog-linkedin-sign-in]")
 
-  it("names the missing key of each automatic kind", async () => {
-    const mastodon = channelOf("0195f0b4-3c1e-7a00-8000-000000000005", {
-      kind: "mastodon",
-      address: "https://mastodon.social/@seed",
-      autoPost: true,
-      lastError: "key-missing",
-    })
-    await mount(
-      <AdminBlogChannelsScreen {...listProps([], { list: { ...LIST, channels: [mastodon] } })} />,
-    )
+  const mastodon = channelOf("0195f0b4-3c1e-7a00-8000-000000000005", {
+    kind: "mastodon",
+    address: "https://mastodon.social/@seed",
+    autoPost: true,
+    lastError: "key-missing",
+  })
+
+  it("names only the env keys the server lacks, such as the Mastodon instance URL", async () => {
+    const list = {
+      ...LIST,
+      channels: [mastodon],
+      autoPostMissingKeys: { mastodon: ["MASTODON_INSTANCE_URL", "MPA_DOMAIN"] },
+    }
+    await mount(<AdminBlogChannelsScreen {...listProps([], { list })} />)
+    const note = find("[data-e2e=blog-channel-key-missing]").textContent
+    expect(note).toContain("MASTODON_INSTANCE_URL, MPA_DOMAIN")
+    expect(note).not.toContain("MASTODON_ACCESS_TOKEN")
+  })
+
+  it("names all of the kind's keys when the server lacks none of them now", async () => {
+    const list = { ...LIST, channels: [mastodon], autoPostMissingKeys: { mastodon: [] } }
+    await mount(<AdminBlogChannelsScreen {...listProps([], { list })} />)
     expect(find("[data-e2e=blog-channel-key-missing]").textContent).toContain(
-      "MASTODON_ACCESS_TOKEN",
+      "MASTODON_ACCESS_TOKEN, MASTODON_INSTANCE_URL",
     )
   })
 

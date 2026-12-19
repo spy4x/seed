@@ -4,7 +4,8 @@ import { renderToString } from "preact-render-to-string"
 import { PRO_PLAN_ID } from "@domain/billing"
 import { BillingInterval, PricingTable } from "@spy4x/preact-ui/billing"
 import { siteTranslator } from "../languages.ts"
-import { demoPlans, demoSavings } from "./pricing-demo-plans.tsx"
+import { SiteLanguage } from "../use-site.tsx"
+import { demoPlans, demoSavings, PricingDemoPlans } from "./pricing-demo-plans.tsx"
 import { TEST_PLANS } from "../../../libs/domain/billing/test-plans.ts"
 
 const t = siteTranslator(`en`)
@@ -58,5 +59,19 @@ describe("demoSavings", () => {
 
     expect(demoSavings(t, TEST_PLANS)).toEqual([])
     expect(demoSavings(t, even)).toEqual([])
+  })
+})
+
+describe("PricingDemoPlans", () => {
+  it("says under the plans that their prices include tax", () => {
+    const html = renderToString(
+      <SiteLanguage language="en">
+        <PricingDemoPlans />
+      </SiteLanguage>,
+    )
+
+    expect(html).toContain(
+      `<p class="text-sm text-muted">Prices include VAT and sales tax where they apply.</p>`,
+    )
   })
 })
