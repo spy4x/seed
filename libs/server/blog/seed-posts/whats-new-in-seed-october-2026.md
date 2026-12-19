@@ -32,8 +32,9 @@ October alone brought more commits to `main` than all the months before it:
 | October, fixes               | 103   |
 | All the months before, total | 101   |
 
-A "What's new in Seed" now comes out at the start of every month, grouped by what you do with Seed.
-The commit-by-commit list is on [the changelog page](/changelog).
+This is the first monthly "What's new in Seed". From now on, one comes out at the start of every
+month, grouped by what you do with Seed. The commit-by-commit list is on
+[the changelog page](/changelog).
 
 ## Signing in
 
