@@ -2147,7 +2147,7 @@ describe("GroupEditorScreen form", () => {
   })
 
   // Sticking is layout, which happy-dom does not draw: checked by class, as in notes.test.tsx.
-  it("sticks the footer above the phone tab bar below sm only, and keeps focused fields clear of it (class check: no layout here)", async () => {
+  it("sticks the footer above the phone tab bar below sm only, in one row (class check: no layout here)", async () => {
     await mount(<GroupEditorScreen {...creating} />)
     const footer = find("[data-e2e=group-create]").parentElement!
     const classes = footer.className.split(" ")
@@ -2174,10 +2174,13 @@ describe("GroupEditorScreen form", () => {
     const view = find(`[data-e2e=group-emoji]`).ownerDocument.defaultView!
     const scrollBy = view.scrollBy
     view.scrollBy = ((options: ScrollToOptions) => scrolls.push(options.top!)) as never
-    find(`[data-e2e=group-emoji]`).focus()
-    find(`[data-e2e=group-description]`).focus()
-    find(`[data-e2e=group-create]`).focus()
-    view.scrollBy = scrollBy
+    try {
+      find(`[data-e2e=group-emoji]`).focus()
+      find(`[data-e2e=group-description]`).focus()
+      find(`[data-e2e=group-create]`).focus()
+    } finally {
+      view.scrollBy = scrollBy
+    }
     expect(scrolls).toEqual([28])
   })
 
