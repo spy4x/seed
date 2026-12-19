@@ -30,10 +30,10 @@
 # ended, not only the ones it depends on. A stage lasts as long as its slowest step, so the wall
 # time is the sum of the slowest step of each stage. `install` writes node_modules in the first
 # stage, beside `audit`, `secrets` and the images; `check`, the stack's steps (`integration`,
-# `backup-restore`, `alert-rules`, `runtimes`, which a pull request runs only for the files it reads)
-# and `video` depend on it, so they form the second
-# stage and none waits for another. `check` and `integration` also wait for `secrets`, which fetches
-# the full history and the target branch they diff against.
+# `backup-restore`, `alert-rules`, `runtimes`, which a pull request runs only for the files it
+# reads) and `video` depend on it, so they form the second stage and none waits for another.
+# `check` and `integration` also wait for `secrets`, which fetches the full history and the target
+# branch they diff against.
 # `backup-restore`, `alert-rules` and `runtimes` use nothing `install` writes: in the first
 # stage they would hold back `check` for as long as they run.
 # `android`, which installs packages of its own, comes after `check`, in a stage of its own.

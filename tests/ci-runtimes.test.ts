@@ -9,7 +9,7 @@
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { parse } from "@std/yaml"
-import { runsFor, type Step } from "./ci-browser-tests.test.ts"
+import { runsFor, type Step } from "./woodpecker-when.ts"
 
 const workflow = parse(
   await Deno.readTextFile(fromFileUrl(new URL("../.woodpecker/ci.yml", import.meta.url))),
