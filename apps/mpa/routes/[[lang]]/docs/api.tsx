@@ -24,7 +24,7 @@ export const handler = define.handlers({
 })
 
 /**
- * The API reference: how a personal API token reaches a group's notes and tags. Its text is
+ * The API reference: how a personal API token reaches a group's notes, files and tags. Its text is
  * `docs/token-api.md`, so the repository and the website say the same thing.
  */
 export default define.page(function ApiDocs({ state }) {
