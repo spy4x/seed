@@ -45,6 +45,7 @@ test.describe(`the 404 page with JavaScript`, () => {
 
   test(`“Search the site” opens the palette from the keyboard and the URL stays`, async ({ page }) => {
     await page.goto(`/compare-shipfst`)
+    await expect(page.locator(`button[data-e2e=site-search-open]`)).toBeVisible()
     await expect(page.locator(`${SEARCH}[data-ready]`)).toBeVisible()
     await page.locator(SEARCH).focus()
     await page.keyboard.press(`Enter`)
