@@ -51,12 +51,11 @@ may need `randomBase64Url()` from `@spy4x/platform/tokens` instead.
 That choice is the owner's. If you find a secret made as a UUID, leave the call as it is and ask.
 Name the value and what a correct guess would give.
 
-Two values still wait on that decision. Each is a version 4 UUID from Web Crypto:
+One value still waits on that decision. It is a version 4 UUID from Web Crypto:
 
-| File                           | Value                                                                 |
-| ------------------------------ | --------------------------------------------------------------------- |
-| `apps/worker/demo/seed.ts`     | The cookie secret of the seed script's own session manager            |
-| `libs/server/billing/setup.ts` | The webhook secret of the billing client in a process with no webhooks |
+| File                       | Value                                                      |
+| -------------------------- | ---------------------------------------------------------- |
+| `apps/worker/demo/seed.ts` | The cookie secret of the seed script's own session manager |
 
 Code that already makes a value that is no id stays as it is. That covers a password hash, a
 salt, a nonce, a key, a code and a `randomBase64Url()` token such as an invitation link's.

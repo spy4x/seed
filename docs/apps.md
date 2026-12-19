@@ -120,7 +120,12 @@ Then:
 - The API answers 404 to sign-up and every other route under `/api/auth` but sign-out on every
   host but `ADMIN_DOMAIN`. Nobody can make an account or sign in there.
 - On `DOMAIN`, a session made before the switch counts as signed out: a route that needs a session
-  answers 401, and the website answers as to any visitor. Sign-out still ends that session.
+  answers 401, and the website answers as to any visitor. Sign-out still ends that session. The
+  API does not read such a session anywhere else, so it is not marked as used, and a guest's is
+  not renewed: it expires on its date.
+- The token API under `/api/v1`, its REST routes and MCP, answers 404 on `DOMAIN`, so a personal
+  API token made before the switch stops working. An operator still lists and revokes tokens in
+  the admin panel.
 - The admin app's sign-in works as before. Its first operator comes from
   [`deno task operator:create`](operator-access.md#the-first-operator).
 

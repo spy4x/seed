@@ -137,7 +137,8 @@ grep -rlE 'from "fresh' apps/mpa
 更新，之后停止自身的开发。Deno 仍然是开源的，我也依然喜欢它。但一个你要在上面做生意的模板，不该
 把你的产品押在某一个运行时的路线图上，我自己的路线图也一样。Seed 本来就建立在 Web 标准之上
 （Fetch、Web Crypto、WebSocket、ES 模块），所以真正难的是文件服务、公开函数签名里的 Deno 类型，
-以及网站这一层，而不是推倒重写。
+以及网站这一层，而不是推倒重写。还在为新产品挑运行时？
+[Deno、Node 和 Bun 对比](/zh-CN/blog/deno-node-bun-duibi-saas)比较了这三者。
 
 在你已经在用的运行时上试试[快速开始](https://github.com/spy4x/seed#quick-start)。如果哪一步失败了，
 带上你运行的命令[提一个 issue](https://github.com/spy4x/seed/issues)，我来修。

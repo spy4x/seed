@@ -2,12 +2,12 @@
 
 > Also on the website: [seedsaas.com/docs/security-headers](https://seedsaas.com/docs/security-headers).
 
-The headers every answer of the API, the SPA and the MPA sends, what each page may load, and how to
-allow a new source.
+The headers every answer of the API, the SPA, the admin app and the MPA sends, what each page may
+load, and how to allow a new source.
 
 ## The headers
 
-The three apps send the header set of `securityHeaders` in
+The four apps send the header set of `securityHeaders` in
 [`@spy4x/server/http/security-headers`](https://jsr.io/@spy4x/server/doc) with every response,
 error answers included.
 
@@ -81,6 +81,9 @@ then a `location` for those files that sets the headers itself.
 The Vite dev server sends none of these headers: it injects inline code that no fixed policy fits.
 The policy is checked behind nginx.
 
+The admin app gets its headers the same way: `apps/admin/vite.config.ts` writes them from the built
+`index.html`, and `apps/admin/nginx.conf` includes them.
+
 ### One refusal to expect
 
 arktype, the validation library, tries `new Function` once per page load to learn whether it may
@@ -130,7 +133,7 @@ without the headers.
 | --------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------ |
 | The API's headers on an answer, a refusal, a 404 and a 500                        | `apps/api/app.test.ts`             | `deno task check`                    |
 | The running API's headers on an answer and a 404                                  | `e2e/spa/security-headers.spa.ts`  | `e2e/spa/run.sh` (CI step `browser`) |
-| The MPA's headers on a page, a rendered page's nonce, a 404, a 500 and a refusal  | `apps/mpa/app.test.ts`             | `deno task check`                    |
+| The MPA's headers on a page, a 404, a 500 and a refusal                           | `apps/mpa/app.test.ts`             | `deno task check`                    |
 | The MPA's headers on real responses; a walk with no refusal under the policy      | `e2e/mpa/security-headers.mpa.ts`  | `e2e/mpa/run.sh` (CI step `browser`) |
 | The tracker origin the container writes, and what it refuses                      | `tests/spa-runtime-config.test.ts` | `deno task check`                    |
 | nginx's real responses and the policy's sources; a signed-in walk with no refusal | `e2e/spa/security-headers.spa.ts`  | `e2e/spa/run.sh` (CI step `browser`) |

@@ -97,8 +97,9 @@ C'est précisément le cas pour lequel j'ai fait Seed. Chaque personne reçoit u
 l'inscription, les groupes ont des rôles de lecteur à propriétaire et des invitations par e-mail,
 et Stripe facture par membre : la quantité suit le nombre de membres, avec un plan gratuit, 14
 jours d'essai et un délai de grâce après un paiement échoué
-([documentation de facturation](https://github.com/spy4x/seed/blob/main/docs/billing.md)). La
-[page des groupes](/fr/features/groups) montre comment ça marche.
+([documentation de facturation](https://github.com/spy4x/seed/blob/main/docs/billing.md)). Sur le
+plan gratuit, une invitation n'ajoute que des lecteurs ; les autres rôles viennent avec le plan
+payant. La [page des groupes](/fr/features/groups) montre comment ça marche.
 
 Le reste des fondations est prêt aussi :
 

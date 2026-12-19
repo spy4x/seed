@@ -97,12 +97,15 @@ function literal(text: string): JSX.Element {
 }
 
 /**
- * What an automatic channel's last post left: waiting for its kind's key, waiting for a new
- * LinkedIn sign-in, or why it failed. `keyText` and `failedText` are catalog keys.
+ * What an automatic channel's last post left: waiting for env keys, waiting for a new LinkedIn
+ * sign-in, or why it failed. `keyText` and `failedText` are catalog keys. The key note names
+ * `missingKeys`, the keys the server's env lacks now; when it lacks none (set since the row was
+ * recorded, or set to a value the poster refuses), it names all of the kind's keys.
  */
 export function AutoPostProblem(
-  { kind, error, keyText, failedText, dataE2E }: {
+  { kind, missingKeys, error, keyText, failedText, dataE2E }: {
     kind: BlogChannelKind
+    missingKeys: readonly string[] | undefined
     error: string | null
     keyText: string
     failedText: string
@@ -112,10 +115,11 @@ export function AutoPostProblem(
   const t = useAdminText()
   if (error === null || error === BLOG_AUTO_POST_SIGN_IN_EXPIRED) return null
   if (error === BLOG_AUTO_POST_KEY_MISSING) {
+    const keys = missingKeys?.length ? missingKeys : BLOG_AUTO_POST_KEYS[kind] ?? []
     return (
       <span class="text-sm text-warning" data-e2e={`${dataE2E}-key-missing`}>
         <Rich
-          parts={t.parts(keyText, { key: BLOG_AUTO_POST_KEYS[kind] ?? `` })}
+          parts={t.parts(keyText, { key: keys.join(`, `) })}
           tags={{ key: literal }}
         />
       </span>
@@ -353,6 +357,7 @@ export function AdminBlogChannelsScreen(props: AdminBlogChannelsScreenProps): JS
                     </span>
                     <AutoPostProblem
                       kind={channel.kind}
+                      missingKeys={list?.autoPostMissingKeys[channel.kind]}
                       error={channel.lastError}
                       keyText="AdminBlogChannels.keyMissing"
                       failedText="AdminBlogChannels.lastFailed"

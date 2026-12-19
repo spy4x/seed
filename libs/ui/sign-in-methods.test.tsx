@@ -221,6 +221,27 @@ describe("AuthScreen provider links", () => {
     expect(routed).toEqual(["/forgot-password"])
   })
 
+  it("hands a provider click to the app instead of following the link, when the app asks", async () => {
+    const started: string[] = []
+    await mount(
+      <AuthScreen
+        {...authDefaults}
+        providers={["google", "github"]}
+        next="/notes"
+        onProviderStart={(provider) => void started.push(provider)}
+      />,
+    )
+
+    const link = find<HTMLAnchorElement>("[data-e2e=provider-github]")
+    const event = new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })
+    await act(() => void link.dispatchEvent(event as unknown as Event))
+
+    expect(started).toEqual(["github"])
+    expect(event.defaultPrevented).toBe(true)
+    // The link still works where a page without the app reads it, such as a new tab.
+    expect(link.getAttribute("href")).toBe("/api/auth/github/start?next=%2Fnotes")
+  })
+
   it("offers no provider on the one-time-code page", async () => {
     await mount(
       <AuthScreen {...authDefaults} screen="one-time-code" isMfaRequired providers={["google"]} />,

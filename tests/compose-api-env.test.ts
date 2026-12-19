@@ -23,6 +23,7 @@ const SHARED = [
   "BILLING_GRACE_DAYS",
   "BILLING_TRIAL_REQUIRES_CARD",
   "BILLING_PROMOTION_CODES",
+  "BILLING_TAX",
 ]
 
 async function environmentOf(service: string): Promise<string[]> {
@@ -146,6 +147,12 @@ Deno.test("the api container receives the sign-up mode", async () => {
 Deno.test("the api and worker containers receive the files switch", async () => {
   expect(await environmentOf("api")).toContain("FILES")
   expect(await environmentOf("worker")).toContain("FILES")
+})
+
+// Without it `SEARCH_INSIGHTS=false` in `.env` would never reach the API, which would keep counting
+// the palette's searches in a product that holds private data.
+Deno.test("the api container receives the search insights switch", async () => {
+  expect(await environmentOf("api")).toContain("SEARCH_INSIGHTS")
 })
 
 // Without it `FILES=false` in `.env` would leave the SPA drawing upload controls that only fail: the

@@ -687,6 +687,10 @@ describe("the blog editor", () => {
     const one = { ...empty, bodyMd: "Hello" }
     await mount(<AdminBlogEditorScreen {...editorProps([], { post: null, value: one })} />)
     expect(find("[data-e2e=admin-blog-words]").textContent).toBe("1 word · 1 min read")
+
+    const zh = { ...empty, bodyMd: "中文的句子在词语之间不加空格。" }
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: null, value: zh })} />)
+    expect(find("[data-e2e=admin-blog-words]").textContent).toBe("15 characters · 1 min read")
   })
 
   it("passes a typed author link up, and shows its error under the field and focuses it (#730)", async () => {

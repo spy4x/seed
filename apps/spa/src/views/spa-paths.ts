@@ -22,6 +22,8 @@ export const SPA_ROUTES = {
   // Sign-in once mailed a link: both old pages redirect to the code page.
   "/sign-in/link": { open: true, title: "SignInCodeScreen.title" },
   "/sign-in/link/open": { open: true, title: "SignInCodeScreen.title" },
+  // Where a Google or GitHub sign-in started in the Android app ends (`app-sign-in.ts`).
+  "/app-sign-in": { open: true, title: "AppSignInScreen.title" },
   // Starts a guest account with one POST as it opens; the app's robots.txt keeps it unlisted.
   "/try": { open: true, title: "GuestScreens.tryTitle" },
   // A guest adds a sign-in method to keep the account, or answers the method being taken.
@@ -40,7 +42,8 @@ export const SPA_ROUTES = {
   "/groups/new": { open: false, title: "GroupEditor.newTitle" },
   // Making a group from an export file; also before `/groups/:groupId`.
   "/groups/import": { open: false, title: "GroupImport.title" },
-  // A group's create-only invitation page, matched before the group's own routes.
+  // A group's create-only invitation page. Its four segments never match `/groups/:groupId/:tab?`,
+  // so its place in the table does not matter.
   "/groups/:groupId/invitations/new": { open: false, title: "InvitationNew.title" },
   "/groups/:groupId/notes": { open: false, title: "Notes.title" },
   "/groups/:groupId/notes/:noteId": { open: false, title: "NoteEditor.title" },

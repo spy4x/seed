@@ -23,6 +23,8 @@ export interface BillingWebhookDependencies {
  * - A bad or missing signature, or one outside the time window: 400, nothing applied.
  * - A verified event this app does not handle, or a body it cannot read: 200, so the provider stops
  *   sending it.
+ * - A verified event this app handles, sent by an endpoint on another API release: 500, nothing
+ *   applied, and an error log naming both releases, so the provider retries and flags the endpoint.
  * - A verified subscription event: the subscription is read again from the provider, and that
  *   answer is applied instead of the event's copy, since events arrive out of order and some never
  *   arrive. A provider without `readSubscription` applies the event's copy. A read that fails or
@@ -47,6 +49,13 @@ export function createBillingWebhookRoute(
     }
     const parsed = await provider.parseEvent(body, c.req.raw.headers)
     if (!parsed.ok) {
+      if (parsed.reason === "unsupported_api_version") {
+        dependencies.log(
+          "error: billing webhook from an endpoint on another API release",
+          parsed.message,
+        )
+        return errorResponse(c, `internal`, { message: "Not applied" })
+      }
       if (parsed.reason === "malformed_payload") {
         dependencies.log("warn: billing webhook with an unreadable payload", parsed.message)
         return c.json({ received: true })

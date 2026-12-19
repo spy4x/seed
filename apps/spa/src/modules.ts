@@ -394,7 +394,7 @@ export function advanceGroupCursor(groupId: string, sequence: number): void {
 }
 
 /** Whether the browser has a network: what a page with no socket shows as its connection. */
-const network = createOnlineStatus()
+export const network = createOnlineStatus()
 
 /**
  * What the connection indicator shows. A page with no socket shows the browser's network: its

@@ -116,8 +116,12 @@ describe(`blog cover script`, () => {
       codex[5],
       `--model`,
       `opus`,
-      `--dangerously-skip-permissions`,
+      `--tools`,
+      `Write`,
+      `--permission-mode`,
+      `acceptEdits`,
     ])
+    expect(claude).not.toContain(`--dangerously-skip-permissions`)
   })
 
   it(`falls back to agy on Gemini when codex fails and claude saves no draft`, async () => {
@@ -198,6 +202,7 @@ describe(`checkCoverSvg`, () => {
       [inside(`<meta http-equiv="refresh" content="0;url=https://example.com/"/>`), `<meta`],
       [inside(`<g xmlns="http://www.w3.org/1999/xhtml"/>`), `xmlns`],
       [inside(`<g xmlns:h='http://www.w3.org/1999/xhtml'/>`), `xmlns`],
+      [inside(`<g xml:base="https://example.com/"><a href="#g"/></g>`), `xml:base`],
       [inside(`<a href="#g"><animate to="&#106;avascript:x"/></a>`), `&#`],
       [inside(`<style>rect{fill:u\\72l(https://example.com/a.png)}</style>`), `backslash`],
     ]

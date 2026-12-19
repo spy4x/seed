@@ -158,17 +158,29 @@ async function queued(sql: postgres.Sql): Promise<string[]> {
 Deno.test("note attachments against Postgres", async (t) => {
   await withSchema(async (sql) => {
     await t.step("a waiting upload is claimed once, by the person who signed it", async () => {
-      const { attachments, upload, editor, admin } = await setUp(sql)
+      const { attachments, upload, editor, admin, groupId } = await setUp(sql)
       const pending = upload(editor)
       await attachments.createUpload(pending, ATTACHMENT_UPLOAD_BUDGET)
 
-      expect(await attachments.claimUpload(pending.id, admin)).toBeNull()
+      expect(await attachments.claimUpload(groupId, pending.id, admin)).toBeNull()
       const claims = await Promise.all([
-        attachments.claimUpload(pending.id, editor),
-        attachments.claimUpload(pending.id, editor),
+        attachments.claimUpload(groupId, pending.id, editor),
+        attachments.claimUpload(groupId, pending.id, editor),
       ])
       expect(claims.filter((claim) => claim !== null)).toEqual([pending])
       expect(await countPendingUploads(sql, editor)).toBe(0)
+    })
+
+    await t.step("a confirm or cancel from another group leaves the upload waiting", async () => {
+      const { attachments, upload, editor, groupId, repository } = await setUp(sql)
+      const other = (await repository.create({ id: uuidV7(), name: `Other` }, editor)).group.id
+      const pending = upload(editor)
+      await attachments.createUpload(pending, ATTACHMENT_UPLOAD_BUDGET)
+
+      await attachments.releaseUpload(other, pending.id, editor)
+      expect(await attachments.claimUpload(other, pending.id, editor)).toBeNull()
+      expect(await countPendingUploads(sql, editor)).toBe(1)
+      expect(await attachments.claimUpload(groupId, pending.id, editor)).toEqual(pending)
     })
 
     await t.step(
@@ -260,7 +272,7 @@ Deno.test("note attachments against Postgres", async (t) => {
         const files = signing(sql, context, { files: 3, bytes: 10 * 1024 * 1024 })
         const first = await files.sign(editor)
         // A confirmed upload still counts: the budget is what was signed, not what waits.
-        await attachments.claimUpload(first.id, editor)
+        await attachments.claimUpload(context.groupId, first.id, editor)
         await files.sign(editor)
         await files.sign(editor)
         await expect(files.sign(editor)).rejects.toMatchObject({ code: `UPLOAD_BUDGET` })
@@ -299,7 +311,8 @@ Deno.test("note attachments against Postgres", async (t) => {
         // A person cancels only their own upload.
         const theirs = await files.sign(editor)
         await files.cancel(admin, theirs.id)
-        expect(await context.attachments.claimUpload(theirs.id, editor)).not.toBeNull()
+        expect(await context.attachments.claimUpload(context.groupId, theirs.id, editor))
+          .not.toBeNull()
       },
     )
 
@@ -763,8 +776,8 @@ Deno.test("note attachments against Postgres", async (t) => {
         expect(done).toEqual({ uploads: 1, staging: 0, deleted: 1 })
         expect(deleted).toEqual([`attachments/${added.id}`])
         expect(sweeps).toEqual([new Date(now.getTime() - 24 * HOUR)])
-        expect(await attachments.claimUpload(old.id, editor)).toBeNull()
-        expect(await attachments.claimUpload(fresh.id, editor)).toEqual(fresh)
+        expect(await attachments.claimUpload(groupId, old.id, editor)).toBeNull()
+        expect(await attachments.claimUpload(groupId, fresh.id, editor)).toEqual(fresh)
         expect(await queued(sql)).toEqual([])
         expect(await cleanUpAttachments(sql, files, now)).toEqual({
           uploads: 0,

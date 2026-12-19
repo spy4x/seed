@@ -8,6 +8,7 @@ import { purgeDeadInvitations } from "../groups/purge-dead-invitations.ts"
 import { purgeDeletedNotes } from "../notes/purge-deleted-notes.ts"
 import { purgeDeletedGroups } from "../groups/purge-deleted-groups.ts"
 import { purgeNotifications } from "../notifications/purge-notifications.ts"
+import { purgeSearchCounts } from "../search-insights/search-counts.ts"
 import { purgeOldAuditEvents } from "../groups/purge-audit-events.ts"
 import { purgeChangeTombstones } from "../groups/group-changes.ts"
 import { purgeExpiredApiTokens } from "../api-tokens/purge-expired-api-tokens.ts"
@@ -21,7 +22,7 @@ import { removeStalePasswordResetRequests } from "./password-reset-mail.ts"
 import { removeStaleSubscriptionRequests } from "./subscriber-mail.ts"
 import { removeStaleTelegramMessages } from "./telegram-notification.ts"
 import { removeStalePushMessages } from "./push-notification.ts"
-import { OUTBOX_RETENTION_DAYS } from "./jobs.ts"
+import { clearOldJobTraceAddresses, OUTBOX_RETENTION_DAYS } from "./jobs.ts"
 import type { ServerFiles } from "../files/files.ts"
 import { removeExpiredDataExports } from "./data-export.ts"
 import { deleteStaleImports } from "../imports/import-jobs.ts"
@@ -41,6 +42,8 @@ export function cleanupSteps(
     ["remove old processed outbox rows", async () => {
       const removed = await new PostgresOutboxRepository(sql).removeProcessed(OUTBOX_RETENTION_DAYS)
       if (removed > 0) console.log(`Removed ${removed} old processed outbox row(s)`)
+      const cleared = await clearOldJobTraceAddresses(sql)
+      if (cleared > 0) console.log(`Cleared the client address of ${cleared} old outbox row(s)`)
     }],
     ["remove old password reset requests", async () => {
       const stale = await removeStalePasswordResetRequests(sql)
@@ -128,6 +131,10 @@ export function cleanupSteps(
     ["purge old notifications", async () => {
       const inbox = await purgeNotifications(sql)
       if (inbox > 0) console.log(`Removed ${inbox} notification(s) past their retention`)
+    }],
+    ["purge old search counts", async () => {
+      const searches = await purgeSearchCounts(sql)
+      if (searches > 0) console.log(`Removed ${searches} search count row(s) past their retention`)
     }],
     ["delete accounts whose wait is over", async () => {
       const accounts = await hardDeleteDueAccounts(sql, log)

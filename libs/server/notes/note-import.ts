@@ -11,11 +11,8 @@ import {
 import { err, ok } from "@spy4x/platform/universal/result"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { cellOf, importKind } from "@server/imports/import-kind.ts"
-import {
-  insertNoteRows,
-  PostgresNoteRepository,
-  trashNoteRows,
-} from "./postgres-note-repository.ts"
+import { insertNoteRows, trashNoteRows } from "./note-rows.ts"
+import { PostgresNoteRepository } from "./postgres-note-repository.ts"
 
 /** The most rows one notes file holds, the header not counted. */
 export const NOTE_IMPORT_MAX_ROWS = NOTE_IMPORT_KIND.maxRows

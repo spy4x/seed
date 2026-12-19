@@ -181,6 +181,8 @@ export default {
   "Reason.POST_NOT_FOUND": "この記事はもう存在しません。",
   "Reason.REVISION_NOT_FOUND": "この以前の版はもう存在しません。",
   "Reason.PROVIDER_ERROR": "決済サービスから応答がありませんでした。もう一度お試しください。",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "いずれかのログイン方法でもう一度ログインし、数分以内にオーナー権限を譲渡してください。",
   "Reason.REQUEST_ORIGIN_INVALID":
     "このリクエストの送信元を確認できませんでした。ページを再読み込みして、もう一度お試しください。",
   "Reason.ROLE_INSUFFICIENT": "このグループでのロールでは、この操作はできません。",

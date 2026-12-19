@@ -152,6 +152,7 @@ const GROUP_ERROR_CODES: Record<
   NAME_MISMATCH: "bad_request",
   NOTHING_TO_MOVE: "conflict",
   PASSWORD_INVALID: "bad_request",
+  PROVIDER_PROOF_REQUIRED: "bad_request",
   ROLE_INSUFFICIENT: "forbidden",
   SAME_GROUP: "bad_request",
   SUBSCRIPTION_RENEWS: "conflict",

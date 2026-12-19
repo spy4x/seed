@@ -7,6 +7,7 @@ import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { When } from "@spy4x/preact-ui/format"
 import { Stack } from "@spy4x/preact-ui/layout"
+import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { IconPlus } from "@spy4x/preact-icons"
 import { NOTE_IMPORT_KIND, NOTE_RESTORE_DAYS } from "@domain/notes"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
@@ -145,14 +146,15 @@ export function NoGroup(
   { loading, navigate }: { loading: boolean; navigate?: Navigate },
 ): JSX.Element {
   const t = useAppText()
+  if (loading) return <ListLoading label={t.t(`NoGroup.loading`)} />
   return (
     <ListEmpty
-      title={loading ? t.t(`NoGroup.loading`) : t.t(`NoGroup.title`)}
-      action={!loading && (
+      title={t.t(`NoGroup.title`)}
+      action={
         <Button href={SCREEN_PATHS.groups} navigate={navigate} variant="outline">
           {t.t(`NoGroup.back`)}
         </Button>
-      )}
+      }
     />
   )
 }
@@ -461,24 +463,22 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
           : <ErrorState message={messageText(t, props.restoreError?.form)} />}
         {deletedMode
           ? deletedNotes.length === 0
-            ? (
-              <ListEmpty
-                title={props.deletedLoading
-                  ? t.t(`Notes.deletedLoading`)
-                  : t.t(`Notes.deletedEmpty`)}
-              />
-            )
+            ? props.deletedLoading
+              ? <ListLoading label={t.t(`Notes.deletedLoading`)} />
+              : <ListEmpty title={t.t(`Notes.deletedEmpty`)} />
             : deletedList
           : allNotes.length > 0 && notes.length === 0
           ? emptyList
+          : notes.length === 0 && loading
+          ? <ListLoading label={t.t(`Notes.loading`)} />
           : notes.length === 0
           ? (
             <ListEmpty
-              title={loading ? t.t(`Notes.loading`) : t.t(`Notes.empty`)}
-              description={loading || !group.canWrite
-                ? undefined
-                : t.t(`Notes.emptyHint`, { group: isolate(group.name) })}
-              action={!loading && group.canWrite && (
+              title={t.t(`Notes.empty`)}
+              description={group.canWrite
+                ? t.t(`Notes.emptyHint`, { group: isolate(group.name) })
+                : undefined}
+              action={group.canWrite && (
                 <Button
                   href={NOTE_PATHS.new}
                   navigate={navigate}
@@ -562,7 +562,22 @@ export function ListCard(
 }
 
 /**
- * What a list shows while it has no rows (loading, empty, or filtered to nothing): `EmptyState`
+ * What a list shows while its rows are read: a skeleton, and one polite status line for a screen
+ * reader, which the skeleton hides itself from. A card that says "Loading…" reads as an empty list.
+ */
+export function ListLoading(
+  { label, rows }: { label: string; rows?: number },
+): JSX.Element {
+  return (
+    <div data-e2e="list-loading">
+      <p role="status" class="sr-only">{label}</p>
+      <LoadingSkeleton rows={rows} />
+    </div>
+  )
+}
+
+/**
+ * What a list shows while it has no rows (empty, or filtered to nothing): `EmptyState`
  * inside the list's own card, without its dashed border, so it reads as part of the page.
  */
 export function ListEmpty(

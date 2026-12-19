@@ -3,12 +3,12 @@
  * Records the README screenshots, the sign-up GIF and the GitHub social preview image from a
  * running app, with neutral demo data.
  *
- * Needs the app reachable as one origin (API under /api, SPA everywhere else) on a throw-away
- * database in development mode: the run deletes the demo user through the development route
- * `/api/test/cleanup-user` before it starts and again when it ends, also when it fails, so a later
- * capture of that database (the admin panel video's Users list) never shows it; the GIF signs that
- * user up, reading the mailed code from the development route `/api/test/last-mail`, and the
- * stills sign that user in.
+ * Needs the app reachable as one origin (API under /api, SPA everywhere else) in development mode,
+ * on any development database, the ordinary `deno task dev` one included: the run deletes the
+ * demo user through the development route `/api/test/cleanup-user` before it starts and again when
+ * it ends, also when it fails, so a later capture of that database (the admin panel video's Users
+ * list) never shows it; the GIF signs that user up, reading the mailed code from the development
+ * route `/api/test/last-mail`, and the stills sign that user in.
  * `deno task dev` behind `deno task proxy:start` serves it at http://app.localhost. Also needs
  * `ffmpeg` on the PATH for the GIF.
  *
@@ -345,13 +345,17 @@ async function recordFlow(browser: Browser, dir: string): Promise<Recording> {
   return { video, trim, loading }
 }
 
+/** The GIF's frame rate: 12 keeps the pointer smooth and the file under 1.5 MB. */
+const GIF_FPS = 12
+
 /**
  * Converts the recording to a GIF from `trim` on, without the frames between `loading`'s two
  * moments. The timestamps count from the video's start, which is when the page was created.
  */
 async function toGif({ video, trim, loading: [from, to] }: Recording, out: string): Promise<void> {
-  const filter = `fps=20,select='not(between(t,${from.toFixed(2)},${to.toFixed(2)}))',` +
-    "setpts=N/20/TB,scale=800:-1:flags=lanczos,split[a][b];" +
+  const filter = `fps=${GIF_FPS},select='not(between(t,${from.toFixed(2)},${to.toFixed(2)}))',` +
+    `setpts=N/${GIF_FPS}/TB,` +
+    "scale=800:-1:flags=lanczos,split[a][b];" +
     "[a]palettegen=max_colors=256:stats_mode=diff[p];" +
     "[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
   const { success, stderr } = await new Deno.Command("ffmpeg", {

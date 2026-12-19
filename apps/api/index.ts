@@ -20,10 +20,13 @@ import { createUsersRoute } from "./routes/users.ts"
 import { wsRoute } from "./routes/ws.ts"
 import { createNotificationsRoute } from "./routes/notifications.ts"
 import { notificationCursor } from "./services/notification-cursor.ts"
+import { createSearchEventsRoute } from "./routes/search-events.ts"
+import { createSearchEventLimit } from "./features/search-insights/rate-limit.ts"
+import { recordSearch } from "@server/search-insights/search-counts.ts"
 import { createGroupActivityRoute } from "./routes/group-activity.ts"
 import { createGroupsRoute } from "./routes/groups.ts"
 import { createGroupFilesRoute } from "./routes/group-files.ts"
-import { createGroupFileRateLimits } from "./features/groups/file-rate-limits.ts"
+import { groupFileRateLimits } from "./services/group-file-rate-limits.ts"
 import { createImportsRoute } from "./routes/imports.ts"
 import { createApiTokensRoute } from "./routes/api-tokens.ts"
 import { mountFeatureRoutes } from "./features/feature-routes.ts"
@@ -98,6 +101,7 @@ import { createAppHandOffStore } from "./services/oauth-app-hand-off.ts"
 import { files } from "./services/files.ts"
 import { FILES_OFF_STORE, s3ServerFiles } from "@server/files/files.ts"
 import { readLinkedinExpiry } from "@server/blog/blog-post-linkedin-job.ts"
+import { missingAutoPostKeys } from "@domain/blog"
 import { readCatalogAiSetup, readCatalogSetup } from "@server/catalog/setup.ts"
 import { createUmamiLinks, DEFAULT_ITEM_PATH, readTrackingSetup } from "@server/catalog/tracking.ts"
 import { readWebsiteStatsSetup } from "./services/website-stats.ts"
@@ -373,6 +377,7 @@ app.route(
       subscribers: subscribersSetup,
       siteUrl,
       linkedinExpiresAt: readLinkedinExpiry(processEnv),
+      autoPostMissingKeys: missingAutoPostKeys(processEnv),
       limit: rateLimits.normal,
       thumbnailLimit: rateLimits.thumbnail,
       resetByAddress: rateLimits.resetByAddress,
@@ -504,6 +509,17 @@ app.route(
     expectedOrigin,
   }),
 )
+app.route(
+  "/search-events",
+  createSearchEventsRoute({
+    on: config.searchInsights,
+    record: (query, event) => recordSearch(sql, query, event),
+    allow: createSearchEventLimit({
+      store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
+    }),
+    expectedOrigin,
+  }),
+)
 const invitationRoutes: InvitationsRouteDependencies = {
   create: (command) => commandBus.execute(command),
   list: (query) => queryBus.execute(query),
@@ -576,9 +592,7 @@ app.route(
     exportGroup: (command) => commandBus.execute(command),
     check: (query) => queryBus.execute(query),
     importGroup: (command) => commandBus.execute(command),
-    rateLimits: createGroupFileRateLimits({
-      store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
-    }),
+    rateLimits: groupFileRateLimits,
     expectedOrigin,
   }),
 )
@@ -603,6 +617,7 @@ app.route(
     transfer: (command) => commandBus.execute(command),
     moveAll: (command) => commandBus.execute(command),
     passwordLimit: rateLimits.strictByUser,
+    confirmedByProvider: (state) => signIn.confirmedByProvider(state),
     cursor: groupListCursor,
     expectedOrigin,
   }),

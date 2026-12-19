@@ -144,7 +144,11 @@ interface Answer {
 /** The guest and auth routes as `index.ts` mounts them, with the guest limits in front. */
 async function withFixture(
   body: (fixture: Fixture) => Promise<void>,
-  options: { guests?: boolean; rateLimits?: Partial<AuthRateLimits> } = {},
+  options: {
+    guests?: boolean
+    guestStarterDataWaitMs?: number
+    rateLimits?: Partial<AuthRateLimits>
+  } = {},
 ): Promise<void> {
   await withSchema(async (sql) => {
     const signIn = createSignIn({
@@ -155,6 +159,7 @@ async function withFixture(
       sessionMinutes: SESSION_MINUTES,
       totpIssuer: "example.test",
       guests: options.guests,
+      guestStarterDataWaitMs: options.guestStarterDataWaitMs,
     })
     const rateLimits = { ...openLimits, ...options.rateLimits }
     const mutationGuards = createMutationGuards(WEB_APP_URL)
@@ -350,6 +355,70 @@ Deno.test("guest mode off refuses to make a guest", async () => {
     >`SELECT count(*)::int AS users FROM users`
     expect(users).toBe(0)
   }, { guests: false })
+})
+
+/**
+ * Plays the worker's starter-data job: after `afterMs`, marks the first open request done, as the
+ * job does last. Resolves once it marked one.
+ */
+async function finishStarterDataAfter(sql: postgres.Sql, afterMs: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, afterMs))
+  while (true) {
+    const marked = await sql`
+      UPDATE starter_data_requests SET done_at = now() WHERE done_at IS NULL RETURNING user_id
+    `
+    if (marked.length) return
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
+/** Whether every starter-data request is done. */
+async function starterDataDone(sql: postgres.Sql): Promise<boolean> {
+  const [{ open }] = await sql<{ open: number }[]>`
+    SELECT count(*)::int AS open FROM starter_data_requests WHERE done_at IS NULL
+  `
+  return open === 0
+}
+
+Deno.test("with the wait on, a new guest's start answers once its starter data is written", async () => {
+  await withFixture(async (fixture) => {
+    const worker = finishStarterDataAfter(fixture.sql, 300)
+    const begun = Date.now()
+    const started = await fixture.browser().call("POST", "/auth/guest")
+    const elapsed = Date.now() - begun
+    const done = await starterDataDone(fixture.sql)
+    await worker
+    expect(started).toMatchObject({ status: 201, body: { guest: "started" } })
+    expect(done).toBe(true)
+    // It answers once the job is done, not at the deadline.
+    expect(elapsed).toBeLessThan(1_500)
+  }, { guestStarterDataWaitMs: 2_000 })
+})
+
+Deno.test("with the wait on, a guest still gets in when the starter data misses the deadline", async () => {
+  await withFixture(async (fixture) => {
+    const begun = Date.now()
+    const started = await fixture.browser().call("POST", "/auth/guest")
+    const elapsed = Date.now() - begun
+    expect(started).toMatchObject({ status: 201, body: { guest: "started" } })
+    expect(started.setCookies.some((line) => line.startsWith(`${SESSION_COOKIE_NAME}=`)))
+      .toBe(true)
+    expect(elapsed).toBeGreaterThanOrEqual(300)
+    expect(elapsed).toBeLessThan(2_000)
+    expect(await starterDataDone(fixture.sql)).toBe(false)
+  }, { guestStarterDataWaitMs: 300 })
+})
+
+Deno.test("with the wait off, a new guest's start never waits for its starter data", async () => {
+  await withFixture(async (fixture) => {
+    // A second of slack, so a loaded host's slow start does not reach the fake job.
+    const worker = finishStarterDataAfter(fixture.sql, 1_000)
+    const started = await fixture.browser().call("POST", "/auth/guest")
+    const done = await starterDataDone(fixture.sql)
+    await worker
+    expect(started).toMatchObject({ status: 201, body: { guest: "started" } })
+    expect(done).toBe(false)
+  })
 })
 
 Deno.test("keeping a guest by e-mail keeps the user id, the data and this browser signed in", async () => {

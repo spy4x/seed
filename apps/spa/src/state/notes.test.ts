@@ -460,8 +460,27 @@ describe("notes store", () => {
         input: { groupId, id: "a", title: "New title", body: "", tagIds: [], version: 4 },
       },
     ])
-    expect(store.editing.value).toBe(null)
     expect(store.notes.value[0].version).toBe(5)
+  })
+
+  it("keeps the saved note open, with nothing unsaved, so a second save sends the new version", async () => {
+    const { store, calls } = harness({ pages: [{ notes: [item("a", 4)], nextCursor: null }] })
+    await store.open(groupId, "a")
+    store.editing.value = { ...store.editing.value!, title: "New title" }
+
+    expect(await store.save()).toBe(true)
+
+    expect(store.editing.value?.id).toBe("a")
+    expect(store.editing.value?.version).toBe(5)
+    expect(store.editing.value?.base.title).toBe("New title")
+    expect(store.unsaved.value).toBe(false)
+
+    store.editing.value = { ...store.editing.value!, title: "Newer title" }
+    expect(await store.save()).toBe(true)
+    expect(calls[1]).toEqual({
+      name: "update",
+      input: { groupId, id: "a", title: "Newer title", body: "", tagIds: [], version: 5 },
+    })
   })
 
   it("keeps the typed text and flags a conflict when the note moved on", async () => {

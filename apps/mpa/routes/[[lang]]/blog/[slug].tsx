@@ -22,6 +22,7 @@ import {
   TOC_MIN_MINUTES,
 } from "../../../blog.ts"
 import { coverImage, listCoverImage, ogCard } from "../../../blog-covers.ts"
+import { postShotSizes, sizePictures } from "../../../body-pictures.ts"
 import { CtaBand } from "../../../components/cta-band.tsx"
 import { featurePage } from "../../../features-data.tsx"
 import {
@@ -79,6 +80,10 @@ export const handler = define.handlers({
     const t = siteTranslator(ctx.state.language)
     const body = resolveBody(post.segments, post.headings, await postFigures())
     warnHiddenFigures(post.slug, body.problems)
+    const sizeOf = await postShotSizes()
+    const parts = body.parts.map((part) =>
+      part.kind === `html` ? { ...part, html: sizePictures(part.html, sizeOf) } : part
+    )
     return ctx.render(
       <SiteFrame
         state={ctx.state}
@@ -102,7 +107,7 @@ export const handler = define.handlers({
           {post.updatedAt && <meta property="article:modified_time" content={post.updatedAt} />}
           {post.topic && <meta property="article:section" content={post.topic} />}
         </Head>
-        <PostBody post={post} parts={body.parts} />
+        <PostBody post={post} parts={parts} />
         {ctx.state.newsletter ? <NewsletterBand ticket={ctx.state.formTicket} /> : (
           <CtaBand
             title={t.t(`Blog.ctaTitle`, { site: SITE_NAME })}
@@ -302,7 +307,7 @@ function PostBody(
               loading="eager"
               fetchpriority="high"
               decoding="async"
-              class="aspect-video w-full rounded-card border border-subtle bg-surface object-cover"
+              class="blog-cover aspect-video w-full rounded-card border border-subtle bg-surface object-cover"
               data-e2e="blog-post-cover"
             />
           )}
@@ -427,6 +432,7 @@ function ReadNext({ posts }: { posts: readonly PublicBlogPostSummary[] }): JSX.E
               {t.t(`Blog.readNext`)}
             </h2>
             <PostList
+              class="blog-covers"
               headingLevel={3}
               posts={posts.map((post) => ({
                 href: href(postPath(post.slug)),

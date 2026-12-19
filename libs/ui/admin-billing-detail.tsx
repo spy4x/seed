@@ -300,12 +300,17 @@ export function AdminBillingCustomerScreen(props: AdminBillingCustomerScreenProp
       />
 
       {detail.operatorIsMember && (
-        <Notice tone="info" data-e2e="admin-billing-member">
+        <Notice tone="info" live={false} data-e2e="admin-billing-member">
           {t.t(`AdminBillingCustomer.member`)}
         </Notice>
       )}
+      {customer.handedOver && (
+        <Notice tone="info" live={false} data-e2e="admin-billing-handed-over">
+          {handedOverNotice(t, customer)}
+        </Notice>
+      )}
       {customer.groupDeletedAt && customer.status !== BillingStatus.Canceled && (
-        <Notice tone="danger" data-e2e="admin-billing-deleted-notice">
+        <Notice tone="danger" live={false} data-e2e="admin-billing-deleted-notice">
           {t.t(`AdminBillingCustomer.deleted`)}
         </Notice>
       )}
@@ -614,6 +619,35 @@ function periodEndHelp(
   return sentence(
     `AdminBillingCustomer.keepsUntil`,
     billingDate(keptUntil.toISOString(), format),
+  )
+}
+
+/**
+ * What the handed-over notice says: who pays for the subscription while it lives, and who paid
+ * for it once it is cancelled. The previous owner reads "Name (email)", or the one the account has.
+ */
+function handedOverNotice(
+  t: Translator<string>,
+  customer: AdminBillingCustomer,
+): ComponentChildren {
+  const live = customer.status !== BillingStatus.Canceled
+  const previous = customer.previousOwner
+  if (!previous) {
+    return t.t(
+      live
+        ? `AdminBillingCustomer.handedOverDeleted`
+        : `AdminBillingCustomer.handedOverCancelledDeleted`,
+    )
+  }
+  const owner = previous.name && previous.email
+    ? `${previous.name} (${previous.email})`
+    : previous.name || previous.email || t.t(`AdminGroups.noName`)
+  const key = live ? `AdminBillingCustomer.handedOver` : `AdminBillingCustomer.handedOverCancelled`
+  // A long address with no hyphen would run out of the notice on a phone.
+  return (
+    <span class="wrap-anywhere">
+      <Isolated message={(owner) => t.t(key, { owner })} value={owner} />
+    </span>
   )
 }
 

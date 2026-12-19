@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { loadRuntimeConfig } from "./runtime-config.ts"
-import { startErrorReporting } from "./error-reporting.ts"
+import { startErrorReporting } from "@platform/error-reporting.ts"
 
 function serving(
   body: string,

@@ -40,6 +40,8 @@ export interface BillingHandlerDependencies {
   trialRequiresCard: boolean
   /** Whether checkout takes a promotion code (`BILLING_PROMOTION_CODES`). */
   promotionCodes: boolean
+  /** Whether checkout collects tax with Stripe Tax (`BILLING_TAX`). */
+  tax: boolean
   /** The current time; tests pass a fixed one. */
   now: () => Date
   /**
@@ -147,6 +149,7 @@ export function createBillingCheckoutHandler(
         : {}),
       // Any checkout may take a code, the trial's included: Stripe applies it to the first charge.
       ...(dependencies.promotionCodes ? { allowPromotionCodes: true } : {}),
+      ...(dependencies.tax ? { automaticTax: true } : {}),
       // The client's key is scoped to the group and the person, so one person's key can never
       // replay a checkout the provider made for another group or person.
       ...(data.idempotencyKey
