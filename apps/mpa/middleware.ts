@@ -262,8 +262,8 @@ export const UNVERSIONED_FILE_CACHE = "public, max-age=3600"
  * `staticFiles` sends a file as immutable for a year when its address carries the build id
  * (`?__v=`, which the renderer adds to every `<img>`, the font preloads, the Open Graph image and,
  * at build time, the stylesheet's fonts) or a hashed name (`/assets/`). Any other file, such as the
- * favicon, it sends as never to be stored, so every page view downloads it again. Such a file can change in the next deploy under the same
- * address, so it must not be immutable: a browser keeps it for {@link UNVERSIONED_FILE_CACHE} and
+ * favicon, it sends as never to be stored, so every page view downloads it again. Such a file can
+ * change in the next deploy under the same address, so it must not be immutable: a browser keeps it for {@link UNVERSIONED_FILE_CACHE} and
  * then revalidates it with its ETag. In development Vite serves the files and this rule does not
  * apply.
  */

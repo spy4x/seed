@@ -43,7 +43,7 @@ writes `dist/`:
   which `deno task start` (`deno serve`) runs.
 
 The build hands the server the client build's file list, stylesheets, script and build id. The
-build id is `DENO_DEPLOYMENT_ID`, `GITHUB_SHA` or `CI_COMMIT_SHA`, else a hash of the client files.
+build id is `DENO_DEPLOYMENT_ID`, `GITHUB_SHA` or `CI_COMMIT_SHA`, else one based on the build's time (`apps/mpa/font-version.ts`).
 A page with islands answers with a `Link: rel="modulepreload"` header for the client script and its
 islands' chunks, so the browser fetches them while it parses.
 
