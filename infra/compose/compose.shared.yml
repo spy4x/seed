@@ -1044,6 +1044,8 @@ services:
       # Files (docs/files.md, "Without files"): `false` turns uploads, downloads and data exports
       # off, and the API then reads no S3_* below. On unless `false`.
       - FILES=${FILES:-}
+      # Search counts (docs/search-insights.md): `false` leaves `POST /api/search-events` out.
+      - SEARCH_INSIGHTS=${SEARCH_INSIGHTS:-}
       # The file store (docs/files.md). Empty ones stop the API with an error naming them. The
       # endpoint defaults to the bundled Garage; the public one is what browsers sign against.
       - S3_ENDPOINT=${S3_ENDPOINT:-http://${PROJECT}-garage:3900}
