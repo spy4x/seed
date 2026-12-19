@@ -172,12 +172,13 @@ export function createBillingTrialHandler(
   { billing, provider, plans }: BillingHandlerDependencies,
 ): QueryHandler<BillingTrialQuery> {
   return async ({ data }) => {
-    const groupId = provider === null ? null : await billing.trialGroupOf(data.actor.userId)
+    const used = provider === null ? null : await billing.trialOf(data.actor.userId)
     return {
       trial: {
         enabled: provider !== null,
-        used: groupId !== null,
-        groupId,
+        used: used !== null,
+        groupId: used?.groupId ?? null,
+        groupName: used?.groupName ?? null,
         days: provider === null ? 0 : longestTrialDays(plans),
       },
     }

@@ -740,6 +740,7 @@ export default {
   },
   "GroupBillingPanel.upgrade": "Pasar a {plan}",
   "GroupBillingPanel.trialUsed": "Ya usaste tu prueba gratuita en otro grupo.",
+  "GroupBillingPanel.trialUsedOn": "Ya usaste tu prueba gratuita en el grupo <name>{name}</name>.",
   "GroupBillingPanel.finePrint":
     "Se cobra cada mes por miembro. Cancela cuando quieras y conserva {plan} hasta que termine el periodo.",
   "GroupBillingPanel.trialEnds": {

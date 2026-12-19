@@ -2154,7 +2154,7 @@ describe("GroupEditorScreen form", () => {
     await mount(
       <GroupEditorScreen
         {...creating}
-        trial={{ enabled: true, used: false, groupId: null, days: 14 }}
+        trial={{ enabled: true, used: false, groupId: null, groupName: null, days: 14 }}
       />,
     )
     expect(find("[data-e2e=group-trial]").textContent).toContain(
@@ -2163,7 +2163,7 @@ describe("GroupEditorScreen form", () => {
     await rerender(
       <GroupEditorScreen
         {...creating}
-        trial={{ enabled: true, used: true, groupId: "g-2", days: 14 }}
+        trial={{ enabled: true, used: true, groupId: "g-2", groupName: "Family", days: 14 }}
       />,
     )
     expect(find("[data-e2e=group-trial]").textContent).toContain(
@@ -2172,7 +2172,7 @@ describe("GroupEditorScreen form", () => {
     await rerender(
       <GroupEditorScreen
         {...creating}
-        trial={{ enabled: false, used: true, groupId: "g-2", days: 14 }}
+        trial={{ enabled: false, used: true, groupId: "g-2", groupName: "Family", days: 14 }}
       />,
     )
     expect(has("[data-e2e=group-trial]")).toBe(false)
@@ -2181,7 +2181,7 @@ describe("GroupEditorScreen form", () => {
   })
 
   it("says nothing about the trial on the create page where the screens may not sell", async () => {
-    const trial = { enabled: true, used: false, groupId: null, days: 14 }
+    const trial = { enabled: true, used: false, groupId: null, groupName: null, days: 14 }
     const selling = (on: boolean) => (
       <SellingContext.Provider value={on}>
         <GroupEditorScreen {...creating} trial={trial} />
@@ -2535,7 +2535,7 @@ describe("the group screens in the en-XA pseudo-language", () => {
           loading={false}
           value={EMPTY_GROUP_DRAFT}
           offline
-          trial={{ enabled: true, used: false, groupId: null, days: 14 }}
+          trial={{ enabled: true, used: false, groupId: null, groupName: null, days: 14 }}
         />
         <GroupEditorScreen group={null} current={false} loading={false} value={EMPTY_GROUP_DRAFT} />
         <GroupEditorScreen

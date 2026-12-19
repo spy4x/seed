@@ -592,6 +592,7 @@ export default {
   },
   "GroupBillingPanel.upgrade": "升级到 {plan}",
   "GroupBillingPanel.trialUsed": "你已经在另一个群组上用过免费试用了。",
+  "GroupBillingPanel.trialUsedOn": "你已经在群组“<name>{name}</name>”上用过免费试用了。",
   "GroupBillingPanel.finePrint": "按成员数每月计费。可随时取消，{plan} 会保留到当期结束。",
   "GroupBillingPanel.trialEnds": {
     "other": "试用期将在 {count} 天后（{date}）结束。",
