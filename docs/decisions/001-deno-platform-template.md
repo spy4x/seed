@@ -51,8 +51,7 @@ packages. They still execute through Deno.
   platform code, but not frameworks, storage adapters, clients, servers, or apps.
 - `libs/server` contains Postgres, transport, auth, and integration adapters. It may depend on
   platform and domain code.
-- `libs/client` contains browser, Dexie, Preact, and Vite adapters. It may depend on platform and
-  domain code, but not server or app code.
+- `libs/client` was removed: browser code now lives in `apps/spa/src`.
 
 ### Group model
 
