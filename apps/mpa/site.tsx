@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from "preact"
-import { Head } from "@spy4x/preact-server"
+import { asset, Head } from "@spy4x/preact-server"
 import type { PublicContactLink } from "@domain/contact-links"
 import type { Language } from "@domain/identity"
 import { DEFAULT_SUBSCRIBER_LIST } from "@domain/subscribers"
@@ -342,7 +342,7 @@ export function SiteFrame(
           description={head.description}
           canonical={`${origin}${localePath(head.oneLanguage ? DEFAULT_LANGUAGE : language, path)}`}
           ogType={head.ogType}
-          ogImage={head.image?.url ?? `${origin}/og/${og}.png`}
+          ogImage={head.image?.url ?? `${origin}${asset(`/og/${og}.png`)}`}
           imageAlt={head.image?.alt ?? ogImageAlt(og)}
           imageWidth={head.image ? head.image.width : OG_IMAGE_SIZE.width}
           imageHeight={head.image ? head.image.height : OG_IMAGE_SIZE.height}
