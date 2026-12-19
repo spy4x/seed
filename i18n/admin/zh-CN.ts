@@ -627,7 +627,7 @@ export default {
   "AdminBlogSharing.postingAgain": "正在重新发布",
   "AdminBlogSharing.autoFailed": "无法发布：{reason}。请重试，或自己发布后标记为已发布。",
   "AdminBlogSharing.autoNoKey":
-    "在服务器的 env 文件中设置<key>{key}</key>后，会自动发布。在此之前，请自己发布。",
+    "正在等待服务器 env 文件中的<key>{key}</key>。设置后请部署，然后点击“重试”。在此之前，请自己发布。",
   "AdminBlogSharing.views": "浏览",
   "AdminBlogSharing.reactions": "互动",
   "AdminBlogSharing.comments": "评论",
