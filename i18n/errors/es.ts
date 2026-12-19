@@ -111,7 +111,7 @@ export default {
   "ImportPlace.tagsEntry": "Etiqueta {index}",
   "ImportProblem.line": "{place}: {problem}",
   "ImportProblem.lineField": "{place}, «{field}»: {problem}",
-  "Reason.ADDRESS_NOT_PROVEN": "Primero confirma tu correo electrónico en tu perfil.",
+  "Reason.ADDRESS_NOT_PROVEN": "Primero verifica tu correo electrónico en tu perfil.",
   "Reason.ALREADY_MEMBER": "Ya eres miembro de este grupo.",
   "Reason.ALREADY_SUBSCRIBED": "Este grupo ya tiene una suscripción.",
   "Reason.ATTACHMENT_NOT_FOUND": "Este archivo ya no existe.",

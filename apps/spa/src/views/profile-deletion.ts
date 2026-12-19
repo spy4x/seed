@@ -62,7 +62,7 @@ export function useProfileDeletion({
     // An account with no password sends none: its provider sign-in a moment ago confirms it.
     const password = hasProviderProof ? undefined : values.password
     // Left out, not `undefined`: the schema takes a missing password and refuses an empty one.
-    const problems = refusedFields(accountDeleteSchema, {
+    const problems = refusedFields(t, accountDeleteSchema, {
       ...(password === undefined ? {} : { password }),
       ...(twoFactor && otp !== `` ? { otp } : {}),
     })
