@@ -407,6 +407,47 @@ describe("AppFrame", () => {
     expect(railLabels()).toEqual(["Overview", "Notes", "Groups"])
   })
 
+  describe("Billing in the account menu", () => {
+    const frame = (selectedId: string | null, role: GroupRole, selling = true) => (
+      <SellingContext.Provider value={selling}>
+        <AppFrame
+          user={ada}
+          onSignOut={() => {}}
+          groupPicker={{
+            groups: [{ id: "g-1", name: "Home", role }],
+            selectedId,
+            onSelect: () => {},
+          }}
+        >
+          page
+        </AppFrame>
+      </SellingContext.Provider>
+    )
+    const entries = () => [...document.querySelectorAll("[data-e2e=account-billing]")]
+    const states = [
+      [GroupRole.OWNER, "g-1", true, true],
+      [GroupRole.ADMIN, "g-1", true, false],
+      [GroupRole.EDITOR, "g-1", true, false],
+      [GroupRole.OWNER, "g-1", false, false],
+      [GroupRole.OWNER, null, true, false],
+    ] as const
+
+    for (const [role, selectedId, selling, shown] of states) {
+      it(`${shown ? "shows" : "leaves out"} Billing for role ${role}, selected ${selectedId}, selling ${selling}`, async () => {
+        await mount(frame(selectedId, role, selling))
+        // One in the rail's menu, one in the phone's sheet.
+        expect(entries().length).toBe(shown ? 2 : 0)
+        if (shown) {
+          expect(menuItems(ACCOUNT).filter((label) => label === "Tags" || label === "Billing"))
+            .toEqual(["Tags", "Billing"])
+          for (const entry of entries()) {
+            expect(entry.getAttribute("href")).toBe("/groups/g-1/billing")
+          }
+        }
+      })
+    }
+  })
+
   it("follows a plain click on a navigation entry through navigate, and leaves a Ctrl-click to the browser", async () => {
     const navigate = spy<[string]>()
     await mount(

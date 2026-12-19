@@ -178,7 +178,13 @@ export const GROUPS: TestGroup[] = [
       `infra/scripts/video-cut-flow.test.ts`,
       `infra/scripts/heavy.test.ts`,
       `infra/scripts/blog-social.test.ts`,
+      `infra/scripts/compose-ask.test.ts`,
     ],
+  },
+  // Runs `sleep` as a command that misses its deadline.
+  {
+    flags: [`--allow-run=sleep`],
+    paths: [`infra/scripts/compose-ask.test.ts`],
   },
   // Runs `deno task blog:social`, which grants its own permissions.
   {
