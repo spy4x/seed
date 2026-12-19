@@ -129,7 +129,9 @@ describe("group activity panel", () => {
 
   it("names the notes in the empty hint with the notes on or left out", () => {
     for (const notes of [true, undefined]) {
-      expect(html({ notes })).toContain("Changes to the group and its notes show up here.")
+      expect(html({ notes })).toContain(
+        "Changes to the group, its notes and its tags show up here.",
+      )
     }
   })
 
