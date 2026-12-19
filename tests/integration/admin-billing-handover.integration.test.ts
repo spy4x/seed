@@ -144,3 +144,37 @@ Deno.test(`admin billing: a subscription with no customer of its own is handed o
     expect((await readAdminBillingRecord(sql, groupId))?.customer.handedOver).toBe(true)
   })
 })
+
+// https://github.com/spy4x/seed/issues/1899
+Deno.test(`admin billing: a handed-over subscription names the previous owner, and null once that account is deleted`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId, owner, admin } = await team(sql)
+    await sql`UPDATE users SET first_name = 'Grace', last_name = 'Hopper' WHERE id = ${owner}`
+    await sql`
+      INSERT INTO auth_keys (user_id, method, subject, email)
+      VALUES (${owner}, 'email', 'grace@old.test', 'grace@old.test')
+    `
+    await sql`
+      INSERT INTO subscriptions (
+        group_id, provider_subscription_id, provider_customer_id, plan_id, status,
+        cancel_at_period_end, provider_event_at, provider_event_rank
+      ) VALUES (
+        ${groupId}, 'sub_old', 'cus_old', ${PRO_PLAN_ID}, ${BillingStatus.Active}, true, ${NOW}, 2
+      )
+    `
+    await sql.begin((tx) => handOverBilling(tx, groupId))
+    await sql`UPDATE groups SET owner_user_id = ${admin} WHERE owner_user_id = ${owner}`
+
+    const previous = { id: owner, name: `Grace Hopper`, email: `grace@old.test` }
+    expect((await readAdminBillingRecord(sql, groupId))?.customer.previousOwner).toEqual(previous)
+    const all = { ...ADMIN_BILLING_NO_FILTER, status: `all` as const }
+    const listed = await listAdminBillingCustomers(sql, all, 25)
+    expect(listed.customers.map((row) => row.previousOwner)).toEqual([previous])
+    expect(listed.total).toBe(1)
+
+    await sql`DELETE FROM outbox_events WHERE actor_user_id = ${owner}`
+    await sql`DELETE FROM auth_users WHERE id = ${owner}`
+    const deleted = (await readAdminBillingRecord(sql, groupId))?.customer
+    expect([deleted?.handedOver, deleted?.previousOwner]).toEqual([true, null])
+  })
+})

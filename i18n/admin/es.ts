@@ -367,7 +367,13 @@ export default {
   "AdminBillingCustomer.deleted":
     "Este grupo está en la papelera, pero su suscripción sigue cobrándose. Cancela la suscripción.",
   "AdminBillingCustomer.handedOver":
-    "Esta suscripción la paga el propietario anterior del grupo, no el que aparece arriba. No se puede renovar: el nuevo propietario contrata un plan propio.",
+    "Esta suscripción la paga {owner}, el propietario anterior del grupo, no el que aparece arriba. Su cancelación no se puede deshacer: el nuevo propietario contrata un plan propio.",
+  "AdminBillingCustomer.handedOverDeleted":
+    "Esta suscripción la paga el propietario anterior del grupo, cuya cuenta ya está eliminada, no el que aparece arriba. Su cancelación no se puede deshacer: el nuevo propietario contrata un plan propio.",
+  "AdminBillingCustomer.handedOverCancelled":
+    "Esta suscripción pertenecía a {owner}, el propietario anterior del grupo, que la pagaba. El nuevo propietario contrata un plan propio.",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "Esta suscripción pertenecía al propietario anterior del grupo, cuya cuenta ya está eliminada. El nuevo propietario contrata un plan propio.",
   "AdminBillingCustomer.status": "Estado",
   "AdminBillingCustomer.plan": "Plan",
   "AdminBillingCustomer.perMonth": "Al mes",

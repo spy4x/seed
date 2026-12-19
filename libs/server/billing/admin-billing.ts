@@ -163,28 +163,38 @@ interface CustomerRowRaw {
   providerCustomerId: string | null
   customerSince: Date | null
   handedOver: boolean
+  previousOwnerId: number | null
+  previousOwnerName: string | null
+  previousOwnerEmail: string | null
 }
 
-/** The columns of {@link CustomerRowRaw} over `subscriptions s`, `groups g` and the owner `o`. */
+/** The address a user signs in with, as a scalar subquery over the user id column `userId`. */
+function emailOf(sql: postgres.Sql, userId: postgres.PendingQuery<postgres.Row[]>) {
+  return sql`(
+    SELECT COALESCE(k.email, CASE WHEN k.method = ${PASSWORD_METHOD} THEN k.subject END)
+    FROM auth_keys k
+    WHERE k.user_id = ${userId}
+    ORDER BY (k.method = ${PASSWORD_METHOD}) DESC, k.email IS NULL, k.id
+    LIMIT 1
+  )`
+}
+
+/**
+ * The columns of {@link CustomerRowRaw} over `subscriptions s`, `groups g`, the owner `o`, the
+ * handover `h` and the previous owner `p`.
+ */
 function customerColumns(sql: postgres.Sql) {
   return sql`
     s.group_id, g.name AS group_name, g.deleted_at AS group_deleted_at,
     o.id AS owner_id, btrim(concat_ws(' ', o.first_name, o.last_name)) AS owner_name,
-    (
-      SELECT COALESCE(k.email, CASE WHEN k.method = ${PASSWORD_METHOD} THEN k.subject END)
-      FROM auth_keys k
-      WHERE k.user_id = o.id
-      ORDER BY (k.method = ${PASSWORD_METHOD}) DESC, k.email IS NULL, k.id
-      LIMIT 1
-    ) AS owner_email,
+    ${emailOf(sql, sql`o.id`)} AS owner_email,
     s.plan_id, s.status, s.quantity, s.billing_period AS period, s.current_period_end, s.cancel_at_period_end, s.trial_end,
     s.past_due_since, s.ever_active, s.updated_at, s.provider_subscription_id,
     COALESCE(s.provider_customer_id, c.provider_customer_id) AS provider_customer_id,
     c.created_at AS customer_since,
-    EXISTS (
-      SELECT 1 FROM billing_handed_over_customers h
-      WHERE h.provider_customer_id = COALESCE(s.provider_customer_id, c.provider_customer_id)
-    ) AS handed_over
+    h.provider_customer_id IS NOT NULL AS handed_over,
+    p.id AS previous_owner_id, btrim(concat_ws(' ', p.first_name, p.last_name)) AS previous_owner_name,
+    ${emailOf(sql, sql`p.id`)} AS previous_owner_email
   `
 }
 
@@ -194,6 +204,9 @@ const FROM_CUSTOMERS = (sql: postgres.Sql) =>
   JOIN groups g ON g.id = s.group_id
   JOIN users o ON o.id = g.owner_user_id
   LEFT JOIN billing_customers c ON c.group_id = s.group_id
+  LEFT JOIN billing_handed_over_customers h
+    ON h.provider_customer_id = COALESCE(s.provider_customer_id, c.provider_customer_id)
+  LEFT JOIN users p ON p.id = h.previous_owner_user_id
 `
 
 function toCustomer(row: CustomerRowRaw): AdminBillingCustomer {
@@ -212,6 +225,11 @@ function toCustomer(row: CustomerRowRaw): AdminBillingCustomer {
     pastDueSince: row.pastDueSince?.toISOString() ?? null,
     everActive: row.everActive,
     handedOver: row.handedOver,
+    previousOwner: row.previousOwnerId === null ? null : {
+      id: row.previousOwnerId,
+      name: row.previousOwnerName ?? ``,
+      email: row.previousOwnerEmail,
+    },
     updatedAt: row.updatedAt.toISOString(),
   }
 }

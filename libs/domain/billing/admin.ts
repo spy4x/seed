@@ -158,6 +158,11 @@ export interface AdminBillingCustomer {
    * belongs to, and is paid by, the group's previous owner.
    */
   handedOver: boolean
+  /**
+   * The owner who pays for a handed-over subscription: `null` when it was not handed over, or when
+   * that person's account was deleted.
+   */
+  previousOwner: AdminBillingOwner | null
   /** When the last webhook changed the stored row. */
   updatedAt: string
 }

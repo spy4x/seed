@@ -362,7 +362,13 @@ export default {
   "AdminBillingCustomer.deleted":
     "Diese Gruppe liegt im Papierkorb, ihr Abo wird aber weiter abgebucht. Kündige das Abo.",
   "AdminBillingCustomer.handedOver":
-    "Dieses Abo bezahlt der vorherige Inhaber der Gruppe, nicht der oben genannte. Es lässt sich nicht verlängern: Der neue Inhaber schließt ein eigenes Abo ab.",
+    "Dieses Abo bezahlt {owner}, der vorherige Inhaber der Gruppe, und nicht der oben genannte Inhaber. Die Kündigung lässt sich nicht rückgängig machen: Der neue Inhaber schließt ein eigenes Abo ab.",
+  "AdminBillingCustomer.handedOverDeleted":
+    "Dieses Abo bezahlt der vorherige Inhaber der Gruppe, dessen Konto inzwischen gelöscht ist, und nicht der oben genannte Inhaber. Die Kündigung lässt sich nicht rückgängig machen: Der neue Inhaber schließt ein eigenes Abo ab.",
+  "AdminBillingCustomer.handedOverCancelled":
+    "Dieses Abo gehörte {owner}, dem vorherigen Inhaber der Gruppe, der es bezahlt hat. Der neue Inhaber schließt ein eigenes Abo ab.",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "Dieses Abo gehörte dem vorherigen Inhaber der Gruppe, dessen Konto inzwischen gelöscht ist. Der neue Inhaber schließt ein eigenes Abo ab.",
   "AdminBillingCustomer.status": "Status",
   "AdminBillingCustomer.plan": "Tarif",
   "AdminBillingCustomer.perMonth": "Pro Monat",

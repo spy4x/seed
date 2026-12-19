@@ -356,7 +356,13 @@ export default {
   "AdminBillingCustomer.deleted":
     "This group is in the trash, but its subscription is still being charged. Cancel the subscription.",
   "AdminBillingCustomer.handedOver":
-    "The group's previous owner pays for this subscription, not the owner named above. It cannot be renewed: the new owner subscribes with a plan of their own.",
+    "{owner}, the group's previous owner, pays for this subscription, not the owner named above. Its cancellation cannot be undone: the new owner subscribes with a plan of their own.",
+  "AdminBillingCustomer.handedOverDeleted":
+    "The group's previous owner, whose account is now deleted, pays for this subscription, not the owner named above. Its cancellation cannot be undone: the new owner subscribes with a plan of their own.",
+  "AdminBillingCustomer.handedOverCancelled":
+    "This subscription belonged to {owner}, the group's previous owner, who paid for it. The new owner subscribes with a plan of their own.",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "This subscription belonged to the group's previous owner, whose account is now deleted. The new owner subscribes with a plan of their own.",
   "AdminBillingCustomer.status": "Status",
   "AdminBillingCustomer.plan": "Plan",
   "AdminBillingCustomer.perMonth": "Per month",
