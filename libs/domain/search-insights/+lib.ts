@@ -29,14 +29,17 @@ export type SearchEvent = typeof searchEventSchema.infer
  * with whitespace collapsed and cut to {@link SEARCH_QUERY_MAX_LENGTH} characters. It is dropped
  * when it has fewer than 3 characters, looks like an e-mail address (an `@` with text on both
  * sides) or a phone number (only digits and `+ - ( ) .` and spaces, 7 digits or more), or holds six
- * digits in a row, so no counted text identifies a person. The checks run on the whole query,
- * before the cut.
+ * digits in a row (full-width forms and other scripts' digits included), or holds a null
+ * character, which Postgres refuses in text. The checks run on the whole query, before the cut.
  */
 export function foldSearchQuery(query: string): string | null {
-  const folded = fold(query).replace(/\s+/g, ` `).trim()
+  // NFKC turns full-width and small forms (`＠`, `﹫`, `０`) into `@` and ASCII digits; `\p{Nd}`
+  // counts the digits of every script.
+  const folded = fold(query.normalize(`NFKC`)).replace(/\s+/g, ` `).trim()
   if (
-    folded.length < SEARCH_QUERY_MIN_LENGTH || /\S@\S/.test(folded) || /\d{6}/.test(folded) ||
-    (/^[\d+\s\-().]+$/.test(folded) && folded.replace(/\D/g, ``).length >= 7)
+    folded.length < SEARCH_QUERY_MIN_LENGTH || /\S@\S/.test(folded) ||
+    /\p{Nd}{6}/u.test(folded) || folded.includes(`\u0000`) ||
+    (/^[\p{Nd}+\s\-().]+$/u.test(folded) && folded.replace(/\P{Nd}/gu, ``).length >= 7)
   ) return null
   return Array.from(folded).slice(0, SEARCH_QUERY_MAX_LENGTH).join(``).trimEnd()
 }

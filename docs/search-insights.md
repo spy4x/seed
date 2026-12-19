@@ -14,8 +14,9 @@ One row per day and folded query in `search_counts`: how many sessions searched 
 nothing, how many picked a row, and the picks at position 1, 2, 3 and 4 or more. A folded query is
 lower case, without accents, with whitespace collapsed and cut to 64 characters.
 
-No user id, group id, address or other text is stored, so the counts name no person. A data export
-and an account deletion need nothing for them.
+No user id, group id, address or other text is stored, so no count links back to the person who
+searched. The query itself is free text and can still hold a name someone searched for. A data
+export and an account deletion need nothing for them.
 
 ## What is dropped
 
