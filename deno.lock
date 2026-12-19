@@ -222,7 +222,10 @@
       ]
     },
     "@spy4x/email@1.149.0": {
-      "integrity": "66b58ae805e1f2456af44afd121cad5d908c213d9be5f5e37175bedfa797a4f2"
+      "integrity": "66b58ae805e1f2456af44afd121cad5d908c213d9be5f5e37175bedfa797a4f2",
+      "dependencies": [
+        "jsr:@spy4x/time@^1.149.0"
+      ]
     },
     "@spy4x/integrations@1.148.0": {
       "integrity": "7be93bcc8d91e75852a4141843d1da950ad8d92c635290cd50fc39d81895e52f",
@@ -276,12 +279,15 @@
         "jsr:@spy4x/time@^1.149.0",
         "jsr:@spy4x/validation@^1.149.0",
         "jsr:@std/crypto",
+        "jsr:@std/csv",
         "jsr:@std/encoding@1.0.11",
         "jsr:@std/html",
+        "jsr:@std/path@1.1.6",
         "jsr:@std/ulid",
         "jsr:@std/uuid",
         "npm:arktype",
-        "npm:marked"
+        "npm:marked",
+        "npm:ws"
       ]
     },
     "@spy4x/preact-charts@18.2.0": {
