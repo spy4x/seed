@@ -290,9 +290,10 @@ export interface GroupRepository {
   createFirst(input: FirstGroupInput, userId: number): Promise<void>
   /**
    * Gives a person with no active group one, in its own transaction; does nothing for a person who
-   * has a group. Sign-in calls it, so an account always has somewhere to work.
+   * has a group. Sign-in calls it, so an account always has somewhere to work. Without a `name`,
+   * the group is named in the person's language.
    */
-  ensureFirst(input: FirstGroupInput, userId: number): Promise<void>
+  ensureFirst(input: { id: string; name?: string }, userId: number): Promise<void>
   /** Renames the group and announces the change. `null` when it is missing or deleted. */
   rename(
     groupId: string,

@@ -27,7 +27,7 @@ does not belong here. Code any project could reuse lives in the JSR packages of
 - `BIGINT` crosses JSON as a decimal string (`::text` in SQL), because
   `Number.MAX_SAFE_INTEGER` is smaller than a Postgres bigint.
 - Tenancy has exactly one boundary: the **group** (there is no
-  "personal" kind: sign-up makes an ordinary group named "Personal").
+  "personal" kind: sign-up makes an ordinary group named "Personal", in the person's language).
   Roles are `VIEWER = 1`, `EDITOR = 2`, `ADMIN = 3`, `OWNER = 4`.
 - Postgres is authoritative. The browser's local store is a disposable projection
   and never resolves a conflict.
