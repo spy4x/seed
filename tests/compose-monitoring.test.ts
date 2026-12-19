@@ -156,6 +156,23 @@ Deno.test("vmagent names OpenTelemetry metrics the Prometheus way", async () => 
   expect(vmagent.command).toContain(`-opentelemetry.usePrometheusNaming`)
 })
 
+Deno.test("vmagent folds every non-standard HTTP method into _OTHER before it sends", async () => {
+  const { vmagent } = await services()
+  expect(vmagent.command).toContain(`-remoteWrite.relabelConfig=/etc/vmagent/relabel.yml`)
+  expect(vmagent.volumes).toContain(
+    `${CONFIGS_PREFIX}vmagent-relabel.yml:/etc/vmagent/relabel.yml:ro,Z`,
+  )
+  const rules = parse(
+    await Deno.readTextFile(new URL("../infra/configs/vmagent-relabel.yml", import.meta.url)),
+  ) as { if: string; target_label: string; replacement: string }[]
+  expect(rules.length).toBe(1)
+  const [rule] = rules
+  const standard = `GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|CONNECT|TRACE`
+  expect(rule.if).toBe(`{http_request_method!~"${standard}|"}`)
+  expect(rule.target_label).toBe(`http_request_method`)
+  expect(rule.replacement).toBe(`_OTHER`)
+})
+
 Deno.test("every config file a service mounts from infra/configs is in the repository", async () => {
   // infra/configs/vapid.json is made on each machine (`deno task vapid-key:create`), never tracked.
   const mounted = Object.values(await services())

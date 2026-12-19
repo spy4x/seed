@@ -272,6 +272,7 @@ services:
     restart: unless-stopped
     volumes:
       - ../../infra/configs/vmagent.yml:/etc/vmagent/scrape.yml:ro,Z
+      - ../../infra/configs/vmagent-relabel.yml:/etc/vmagent/relabel.yml:ro,Z
       # What could not be sent yet waits here, up to 1GiB, and survives a
       # restart.
       - ../../.volumes/vmagent:/vmagent-data:Z
@@ -289,6 +290,8 @@ services:
       - '-remoteWrite.label=project=${PROJECT}'
       # Deno's OTLP metrics arrive as http_server_request_duration_seconds_bucket, not dotted names.
       - '-opentelemetry.usePrometheusNaming'
+      # A client picks the HTTP method Deno records; non-standard ones become `_OTHER`.
+      - '-remoteWrite.relabelConfig=/etc/vmagent/relabel.yml'
     deploy:
       resources:
         limits:

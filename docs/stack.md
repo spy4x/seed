@@ -147,7 +147,11 @@ Deno's runtime metrics to vmagent's OTLP address, `http://vmagent:8429/opentelem
 the same in every mode: HTTP server request duration by method and status code
 (`http_server_request_duration_seconds_*`), active requests, request and response body sizes, and
 the JS heap and garbage collection. vmagent's `-opentelemetry.usePrometheusNaming` gives them
-Prometheus names and adds the `project` label. Traces are off (`OTEL_TRACES_SAMPLER=always_off`)
+Prometheus names, and its `-remoteWrite.label=project=${PROJECT}` adds the `project` label. A
+client chooses the HTTP method Deno records, so vmagent folds every non-standard method into
+`_OTHER` (`infra/configs/vmagent-relabel.yml`) and a client cannot create series at will; Deno
+itself keeps at most 2,000 label sets per metric per process, and after that new combinations go
+to an `otel_metric_overflow` series until the process restarts. Traces are off (`OTEL_TRACES_SAMPLER=always_off`)
 because Seed ships no trace store, and Deno's OTLP logs are off (`OTEL_DENO_CONSOLE=ignore`)
 because Vector already ships standard output to VictoriaLogs. `OTEL_DENO=false` turns all of it off.
 With `APP_RUNTIME` `node` or `bun` nothing is sent.
