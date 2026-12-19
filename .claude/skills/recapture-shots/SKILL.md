@@ -5,7 +5,7 @@ description: Re-capture the product screenshots, both the public website's (apps
 
 # Re-capture the product screenshots
 
-Two sets of pictures show the product, and both are re-captured together:
+Four pieces show the product. The two sets of pictures are re-captured together:
 
 - The public website (`apps/mpa`): made by `apps/mpa/screenshots/capture.ts`, committed under
   `apps/mpa/static/shots/` and `apps/mpa/static/og/`.
