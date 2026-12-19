@@ -1,3 +1,4 @@
+/// <reference lib="deno.ns" />
 // Seed's own site: see docs/start-a-product.md
 /**
  * Records the README screenshots, the sign-up GIF and the GitHub social preview image from a
@@ -19,6 +20,7 @@
  * `CHROME_PATH` points Playwright at a Chromium already on disk instead of its own download.
  */
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright"
+import { OG_CARDS } from "../../apps/mpa/screenshots/og-cards.ts"
 import { clickLike, typeLike } from "./human-mouse.ts"
 
 const BASE_URL = Deno.env.get("BASE_URL") ?? "http://app.localhost"
@@ -149,6 +151,8 @@ const FONTS = new URL("../../apps/mpa/static/fonts/", import.meta.url)
  * typefaces, colours and sprout lockup, with the dark profile capture in place of the notes one.
  */
 async function socialPreview(browser: Browser, profile: Uint8Array): Promise<Uint8Array> {
+  const home = OG_CARDS.find((card) => card.file === "home")
+  if (!home) throw new Error("apps/mpa/screenshots/og-cards.ts has no home card")
   const sans = dataUrl(await Deno.readFile(new URL("geist-sans.var.woff2", FONTS)), "font/woff2")
   const mono = dataUrl(await Deno.readFile(new URL("geist-mono.var.woff2", FONTS)), "font/woff2")
   const context = await browser.newContext({ viewport: { width: 1280, height: 640 } })
@@ -200,9 +204,9 @@ async function socialPreview(browser: Browser, profile: Uint8Array): Promise<Uin
       <div class="grid"></div><div class="glow"></div>
       <div class="shot"><img src="${dataUrl(profile)}" alt=""></div>
       <div class="copy">
-        <p class="eyebrow">Open-source SaaS foundation</p>
-        <h1>The groundwork of your SaaS, already built.</h1>
-        <p class="sub">Seed · open source · MIT · one server you rent</p>
+        <p class="eyebrow">${home.eyebrow}</p>
+        <h1>${home.title}</h1>
+        <p class="sub">${home.sub}</p>
       </div>
       <footer>
         <span class="brand"><svg width="40" height="40" viewBox="0 0 32 32" aria-hidden="true">
