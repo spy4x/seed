@@ -405,6 +405,24 @@ describe("NotesScreen", () => {
     expect(html).toContain("This group does not exist.")
     expect(html).toContain(`href="${SCREEN_PATHS.groups}"`)
   })
+
+  it("draws a skeleton with a status line, not an empty-state card, while the group and the notes load", () => {
+    const loading = (label: string) =>
+      new RegExp(`data-e2e="list-loading"><p role="status" class="sr-only">${label}</p>`)
+    const noGroup = renderToString(<NotesScreen {...listDefaults} group={null} loading />)
+    expect(noGroup).toMatch(loading(`Loading the group…`))
+    expect(noGroup).not.toMatch(/<h2[^>]*>Loading/)
+
+    const list = renderToString(<NotesScreen {...listDefaults} notes={[]} loading />)
+    expect(list).toMatch(loading(`Loading notes…`))
+    expect(list).not.toMatch(/<h2[^>]*>Loading/)
+    expect(list).not.toContain(`note-new-empty`)
+
+    const loaded = renderToString(<NotesScreen {...listDefaults} notes={[]} />)
+    expect(loaded).not.toContain(`list-loading`)
+    expect(loaded).toMatch(/<h2[^>]*>No notes yet</)
+    expect(loaded).toContain(`note-new-empty`)
+  })
 })
 
 describe("NotesScreen in the browser", () => {
@@ -930,9 +948,13 @@ describe("NotesScreen deleted notes", () => {
     expect(renderToString(<NotesScreen {...deletedDefaults} deletedNotes={[]} />)).toMatch(
       />No deleted notes</,
     )
-    expect(
-      renderToString(<NotesScreen {...deletedDefaults} deletedNotes={[]} deletedLoading />),
-    ).toContain("Loading deleted notes…")
+    const loading = renderToString(
+      <NotesScreen {...deletedDefaults} deletedNotes={[]} deletedLoading />,
+    )
+    expect(loading).toContain(
+      `data-e2e="list-loading"><p role="status" class="sr-only">Loading deleted notes…</p>`,
+    )
+    expect(loading).not.toMatch(/<h2[^>]*>Loading/)
   })
 
   it("shows a refused restore under the banner, and the plan's limit as an upgrade prompt", async () => {
@@ -1262,7 +1284,10 @@ describe("NoteEditorScreen", () => {
   it("says the note is loading while it is read", () => {
     const html = renderToString(<NoteEditorScreen {...editorDefaults} loading />)
 
-    expect(html).toContain("Loading the note…")
+    expect(html).toContain(
+      `data-e2e="list-loading"><p role="status" class="sr-only">Loading the note…</p>`,
+    )
+    expect(html).not.toMatch(/<h2[^>]*>Loading/)
     expect(html).not.toContain("<form")
   })
 })

@@ -112,7 +112,12 @@ describe("group activity panel", () => {
 
   it("says so when nothing happened yet, and while it loads", () => {
     expect(html({})).toContain("Nothing has happened yet.")
-    expect(html({ loading: true })).toContain("Loading the activity…")
+    const loading = html({ loading: true })
+    expect(loading).toContain(
+      `data-e2e="list-loading"><p role="status" class="sr-only">Loading the activity…</p>`,
+    )
+    expect(loading).not.toMatch(/<h2[^>]*>Loading/)
+    expect(html({})).not.toContain(`list-loading`)
     expect(html({})).not.toContain(`data-e2e="activity-more"`)
   })
 
