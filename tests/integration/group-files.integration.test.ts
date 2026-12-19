@@ -449,6 +449,103 @@ Deno.test("ten exports whose readers stopped leave the pool free, and a long gro
   })
 })
 
+Deno.test("an export read while notes and tags change has no note twice and imports whole", async () => {
+  await withSchema(async (sql) => {
+    const source = await seed(sql)
+    const extra = Array.from({ length: 600 }, (_, index) => ({
+      id: uuidV7(),
+      title: `Extra ${index}`,
+      body: "",
+      tagIds: [],
+      createdAt: "2026-10-01T09:00:00.000Z",
+      updatedAt: "2026-10-01T09:00:00.000Z",
+    }))
+    await sql.begin((tx) =>
+      notePortable.write(tx, extra, {
+        groupId: source.groupId,
+        actorId: source.owner,
+        changeSequence: "1",
+        newIdOf: () => undefined,
+      })
+    )
+    // The notes page by id, 500 at a time: these are the live ids in page order.
+    const live = (await sql<{ id: string }[]>`
+      SELECT id FROM notes WHERE group_id = ${source.groupId} AND deleted_at IS NULL ORDER BY id
+    `).map(({ id }) => id)
+    expect(live).toHaveLength(603)
+    const deleted = live[550]
+    // A note of the first page, already read: its deletion moves every later row up one place,
+    // which an OFFSET read would answer by skipping a note.
+    const deletedAfterRead = live[10]
+    const edited = live[560]
+
+    const file = await new PostgresGroupPorter(sql, PORTABLE_AGGREGATES).exportGroup(
+      source.groupId,
+      source.owner,
+    )
+    let text = ""
+    const iterator = file.chunks[Symbol.asyncIterator]()
+    while (!text.includes(`"title"`)) text += (await iterator.next()).value
+    // The first page of notes is out; the second page is not read yet.
+    const notes = new PostgresNoteRepository(sql)
+    const tagId = uuidV7()
+    const newNoteId = uuidV7()
+    await new PostgresTagRepository(sql).create(
+      { groupId: source.groupId, id: tagId, name: "Made during", color: "#1d4ed8" },
+      source.owner,
+    )
+    await notes.create(
+      { groupId: source.groupId, id: newNoteId, title: "Made during", body: "", tagIds: [tagId] },
+      source.owner,
+      null,
+    )
+    await notes.delete({ groupId: source.groupId, id: deleted, expectedVersion: 1 }, source.owner)
+    await notes.delete(
+      { groupId: source.groupId, id: deletedAfterRead, expectedVersion: 1 },
+      source.owner,
+    )
+    await notes.update(
+      { groupId: source.groupId, id: edited, title: "Edited during", body: "", expectedVersion: 1 },
+      source.owner,
+    )
+    for (let next = await iterator.next(); !next.done; next = await iterator.next()) {
+      text += next.value
+    }
+
+    const exported = JSON.parse(text) as {
+      aggregates: {
+        notes: { id: string; title: string; tagIds: string[] }[]
+        tags: { id: string }[]
+      }
+    }
+    const ids = exported.aggregates.notes.map((note) => note.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    // Every note is there exactly once, the one deleted after its page was read included; the one
+    // deleted before its page is gone, and the new one is in.
+    for (const id of live.filter((id) => id !== deleted)) {
+      expect(ids.filter((seen) => seen === id)).toHaveLength(1)
+    }
+    expect(ids).not.toContain(deleted)
+    const created = exported.aggregates.notes.find((note) => note.id === newNoteId)
+    expect(created?.tagIds).toEqual([tagId])
+    expect(exported.aggregates.tags.map((tag) => tag.id)).not.toContain(tagId)
+
+    const result = await new PostgresGroupPorter(sql, PORTABLE_AGGREGATES).importGroup(
+      { file: exported, name: null, requestId: "req-import" },
+      await insertUser(sql),
+      NO_CAP,
+    )
+    const copied = await sql<{ title: string; tags: number }[]>`
+      SELECT n.title, (SELECT count(*)::int FROM note_tags WHERE note_id = n.id) AS tags
+      FROM notes n WHERE n.group_id = ${result.group.id} AND n.deleted_at IS NULL
+    `
+    expect(copied).toHaveLength(ids.length)
+    expect(copied.filter((note) => note.title === "Made during")).toEqual([
+      { title: "Made during", tags: 0 },
+    ])
+  })
+})
+
 Deno.test("a file carrying another group's real ids leaves that group untouched", async () => {
   await withSchema(async (sql) => {
     const source = await seed(sql)
