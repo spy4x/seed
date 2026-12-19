@@ -12,7 +12,7 @@ import { Link } from "@spy4x/preact-ui/link"
 import { NOTE_BODY_MAX_LENGTH, NOTE_TITLE_MAX_LENGTH } from "@domain/notes"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import {
-  ListEmpty,
+  ListLoading,
   MoveNoteDialog,
   type MoveTarget,
   NoGroup,
@@ -206,7 +206,7 @@ export function NoteEditorScreen(props: NoteEditorScreenProps): JSX.Element {
       <EditorPage>
         <PageHeader back={back} navigate={navigate} title={t.t(`NoteEditor.title`)} />
         {props.intro}
-        <ListEmpty title={t.t(`NoteEditor.loading`)} />
+        <ListLoading label={t.t(`NoteEditor.loading`)} rows={1} />
       </EditorPage>
     )
   }
