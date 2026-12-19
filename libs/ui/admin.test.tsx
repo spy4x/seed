@@ -621,11 +621,17 @@ describe("one person in the admin app", () => {
       eventType: AuthAuditEventType.SIGN_IN_METHOD_UNLINKED,
       identifier: "passkey name=Desk from=home",
     }
+    // A new name with ` from=` in it: the split is at the last one.
+    const fromInName = {
+      ...renamed,
+      id: 6,
+      identifier: "passkey name=Desk from=home from=Work laptop",
+    }
     await mount(
       <AdminUserScreen
         {...userProps([], {
           tab: "activity",
-          detail: { ...detail, audits: [renamed, signedIn, linked, removed] },
+          detail: { ...detail, audits: [renamed, signedIn, linked, removed, fromInName] },
         })}
       />,
     )
@@ -637,6 +643,12 @@ describe("one person in the admin app", () => {
     )
     expect(find(`[data-e2e=admin-audit-${AuthAuditEventType.SIGNED_IN}]`).textContent)
       .toContain('Passkey "\u2068MacBook Air\u2069"')
+    const renames = document.querySelectorAll(
+      `[data-e2e=admin-audit-${AuthAuditEventType.SIGN_IN_METHOD_RENAMED}]`,
+    )
+    expect(renames[1].textContent).toContain(
+      'From "\u2068Work laptop\u2069" to "\u2068Desk from=home\u2069"',
+    )
     // An identifier of another shape is shown as stored.
     expect(find(`[data-e2e=admin-audit-${AuthAuditEventType.SIGN_IN_METHOD_LINKED}]`).textContent)
       .toContain("google ada@example.com")

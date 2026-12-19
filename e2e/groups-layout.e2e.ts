@@ -141,13 +141,15 @@ test.describe("group screens in the shared column", () => {
       })
       expect(note.status(), await note.text()).toBe(201)
 
+      // The pending invitation loads after the members: axe waits for it.
+      const members = {
+        path: `/groups/${groupId}/members`,
+        ready: page.locator("[data-e2e=invitation]").first(),
+      }
       const screens = [
         { path: "/groups", ready: page.locator("[data-e2e=group-list]") },
         { path: `/groups/${groupId}`, ready: page.locator("[data-e2e=group-name]") },
-        {
-          path: `/groups/${groupId}/members`,
-          ready: page.locator("[data-e2e=group-member]").first(),
-        },
+        members,
         {
           path: `/groups/${groupId}/activity`,
           ready: page.locator("[data-e2e=activity-note-link]").first(),
@@ -168,6 +170,11 @@ test.describe("group screens in the shared column", () => {
             .toBeLessThanOrEqual(0)
         }
       }
+      // The members tab with a pending invitation, at the width of a common phone.
+      await page.setViewportSize({ width: 390, height: 2400 })
+      await gotoApp(page, members.path, members.ready)
+      await expect(members.ready).toBeVisible()
+      expect(await violationsInMain(page), `${members.path} at 390 px`).toEqual([])
 
       // "Open the note" is a link that looks like one and opens the note.
       const link = page.locator("[data-e2e=activity-note-link]").first()
