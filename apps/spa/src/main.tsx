@@ -6,7 +6,7 @@ if (readBuildEnvVar(import.meta.env, "ENV", { prefix: "VITE_", optional: true })
 import { render } from "preact"
 import { App } from "./app.tsx"
 import { ErrorBoundary } from "@spy4x/preact-ui/error-boundary"
-import { reportCaughtError, startErrorReporting } from "./error-reporting.ts"
+import { reportCaughtError, startErrorReporting } from "@platform/error-reporting.ts"
 import { loadRuntimeConfig } from "./runtime-config.ts"
 import { install } from "./install.ts"
 import { configureModules } from "./modules.ts"

@@ -13,7 +13,14 @@ import {
   AttachmentSignCommand,
 } from "@domain/attachments"
 import { FREE_PLAN_ID } from "@domain/billing"
-import { GroupRole } from "@domain/groups"
+import {
+  GroupActivityQuery,
+  GroupChangesQuery,
+  GroupExportCommand,
+  GroupGetQuery,
+  GroupMembersQuery,
+  GroupRole,
+} from "@domain/groups"
 import { type Actor, UserMFAStatus } from "@domain/identity"
 import {
   NoteAddedWidgetQuery,
@@ -72,6 +79,14 @@ import {
   createAttachmentRemoveHandler,
   createAttachmentSignHandler,
 } from "../features/attachments/attachments.ts"
+import { createGroupActivityHandler } from "../features/groups/activity.ts"
+import { createGroupFileRateLimits } from "../features/groups/file-rate-limits.ts"
+import { createGroupExportHandler } from "../features/groups/files.ts"
+import {
+  createGroupChangesHandler,
+  createGroupGetHandler,
+  createGroupMembersHandler,
+} from "../features/groups/handlers.ts"
 import { createTokenApiResources } from "../features/token-api-resources.ts"
 import { createTokenRateLimits } from "../middlewares/token-rate-limits.ts"
 import {
@@ -84,12 +99,13 @@ import type { APIContext } from "../_types.ts"
 import { apiError } from "./api-error.ts"
 import { buildAuthData } from "./fake-auth.ts"
 import { memoryFiles, memoryNoteAttachments } from "./memory-attachments.ts"
+import { MemoryGroupRepository } from "./memory-groups.ts"
 import { MemoryNoteRepository, roles } from "./memory-notes.ts"
 import { MemoryTagRepository } from "./memory-tags.ts"
 
 /**
- * The token API over real buses, the real session gate and the real note, tag and note file
- * handlers, with notes, tags, files and the file store in memory: what a token may reach is
+ * The token API over real buses, the real session gate and the real note, tag, note file and group
+ * read handlers, with notes, tags, groups, files and the file store in memory: what a token may reach is
  * decided where the SPA's requests are decided too. Only the token lookup is a stand-in; `tests/integration/api-tokens.integration.test.ts` covers it.
  */
 
@@ -252,6 +268,11 @@ function buildApp(
         encode: () => Promise.resolve("next"),
         decode: () => Promise.resolve({ updatedAt: new Date(0), id: noteId }),
       },
+      activityCursor: {
+        encode: (_userId, _groupId, pageKey) => Promise.resolve(`after-${pageKey.id}`),
+        decode: (cursor) => Promise.resolve({ id: cursor.replace(`after-`, ``) }),
+      },
+      exportByUser: createGroupFileRateLimits({ store: () => memoryKv() }).exportByUser,
     }),
     ...extra,
   ]
@@ -320,6 +341,67 @@ function buildApp(
   queries.register(NoteTotalWidgetQuery, createNoteTotalWidgetHandler(widgets))
   queries.register(NoteAddedWidgetQuery, createNoteAddedWidgetHandler(widgets))
   queries.register(NoteSeriesWidgetQuery, createNoteSeriesWidgetHandler(widgets))
+  // The group of each token here, with the owner's role in it: one repository per group, as the
+  // memory repository answers for any group id.
+  const groupRepositories = new Map([
+    [groupId, new MemoryGroupRepository(groupId, { [OWNER]: GroupRole.OWNER })],
+    [viewerGroupId, new MemoryGroupRepository(viewerGroupId, { [OWNER]: GroupRole.VIEWER })],
+  ])
+  const inGroup = <M extends { data: { groupId: string } }, R>(
+    build: (repository: MemoryGroupRepository) => (message: M) => Promise<R>,
+  ) =>
+  (message: M) => build(groupRepositories.get(message.data.groupId)!)(message)
+  queries.register(GroupGetQuery, inGroup(createGroupGetHandler))
+  queries.register(GroupMembersQuery, inGroup(createGroupMembersHandler))
+  queries.register(
+    GroupChangesQuery,
+    inGroup((repository) =>
+      createGroupChangesHandler(repository, {
+        read: (_group, after) =>
+          Promise.resolve({
+            status: `changes`,
+            after,
+            through: after,
+            current: after,
+            more: false,
+            upserts: {},
+            tombstones: [],
+          }),
+      })
+    ),
+  )
+  queries.register(
+    GroupActivityQuery,
+    inGroup((repository) =>
+      createGroupActivityHandler(repository, {
+        list: (_group, page) =>
+          Promise.resolve({ events: [], nextPageKey: page.after ? null : { id: `5` } }),
+      })
+    ),
+  )
+  const notUsed = () => {
+    throw new Error(`Not used`)
+  }
+  commands.register(
+    GroupExportCommand,
+    createGroupExportHandler({
+      roleOf: (group, user) => groups.roleOf(group, user),
+      porter: {
+        exportGroup: () =>
+          Promise.resolve({
+            fileName: `team-2026-12-19.json`,
+            contentType: `application/json; charset=utf-8`,
+            chunks: (async function* () {
+              yield `{"a":`
+              yield `1}`
+            })(),
+          }),
+        check: notUsed,
+        importGroup: notUsed,
+      },
+      newGroupAllowances: notUsed,
+    }),
+  )
   const handled: string[] = []
   queries.register(PingQuery, (query) => Promise.resolve({ actor: query.data.actor }))
   queries.register(UnnamedQuery, () => (handled.push("UnnamedQuery"), Promise.resolve("served")))

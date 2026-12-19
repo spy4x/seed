@@ -11,6 +11,7 @@ import {
   WELCOME_NOTE_TITLE,
 } from "@server/jobs/starter-data.ts"
 import { freePlanAllowsNothing } from "@domain/billing"
+import { GroupRole } from "@domain/groups"
 import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
 import type { OutboxEvent } from "@spy4x/server/outbox"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
@@ -135,6 +136,41 @@ Deno.test("the welcome note goes in the person's first group, and a request with
       expect(await notesOf(sql, first.groupId)).toHaveLength(1)
       expect(await notesOf(sql, second)).toHaveLength(0)
     })
+
+    /** Adds `userId` to `groupId` as an editor, as accepting an invitation does. */
+    const joinAsEditor = (groupId: string, userId: number, addedBy: number) =>
+      sql`INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+        VALUES (${groupId}, ${userId}, ${GroupRole.EDITOR}, ${addedBy})`
+
+    await t.step(
+      "a newcomer who joined an older team first gets the note in their own group",
+      async () => {
+        const team = await signedUpPerson(sql, "Team")
+        const newcomer = await signedUpPerson(sql)
+        await joinAsEditor(team.groupId, newcomer.userId, team.userId)
+        await sql.begin((tx) => scheduleStarterData(tx, newcomer.userId))
+        await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+        expect(await notesOf(sql, newcomer.groupId)).toHaveLength(1)
+        expect(await notesOf(sql, team.groupId)).toHaveLength(0)
+      },
+    )
+
+    await t.step(
+      "a person who only belongs to a team gets no note there and the request is closed",
+      async () => {
+        const team = await signedUpPerson(sql, "Team")
+        const member = await signedUpPerson(sql)
+        await joinAsEditor(team.groupId, member.userId, team.userId)
+        await sql`UPDATE groups SET deleted_at = now() WHERE id = ${member.groupId}`
+        await sql.begin((tx) => scheduleStarterData(tx, member.userId))
+        const result = await createOutboxProcessor(sql, mailOff(sql)).drainOnce()
+        expect(result.failed).toBe(0)
+        expect(await notesOf(sql, team.groupId)).toHaveLength(0)
+        const [row] = await sql<{ doneAt: Date | null }[]>`
+          SELECT done_at FROM starter_data_requests WHERE user_id = ${member.userId}`
+        expect(row.doneAt).not.toBeNull()
+      },
+    )
 
     await t.step(
       "a person whose group is gone gets no note and the job still succeeds",

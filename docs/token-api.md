@@ -1,9 +1,10 @@
 # API reference
 
 A personal API token lets a script or another service work with one of your groups without your
-password. The API covers notes, their files and tags for now: list, read, search, create, update,
-delete and restore notes, read their counts, list, upload, download and delete a note's files, and
-list, read, create, update and delete tags. An AI assistant can use the same token through the MCP endpoint:
+password. The API covers notes, their files, tags and the group itself for now: list, read, search,
+create, update, delete and restore notes, read their counts, list, upload, download and delete a
+note's files, list, read, create, update and delete tags, and read the group's details, members,
+activity and changes or export it. An AI assistant can use the same token through the MCP endpoint:
 [Connect an AI assistant](mcp.md).
 
 ## Quick start
@@ -56,8 +57,9 @@ The answer is the first page of notes:
 ## Your token
 
 - **One group.** A token works in the group you made it for and nowhere else.
-- **Access.** _Read only_ can list and read notes, their files and tags. _Read and write_ can also
-  change them.
+- **Access.** _Read only_ can list and read notes, their files and tags, and read or export the
+  group. _Read and write_ can also change notes, files and tags. No token can change the group
+  itself, its members or its invitations.
 - **Your role still applies.** A token acts as you, so it can never do more than your role in the
   group allows. A viewer's token cannot create notes or tags, whatever its access.
 - **Expiry.** A token lasts 30, 90 or 365 days, or never expires. You choose when you create it.
@@ -418,6 +420,78 @@ Answers `200` with `{ "url" }`: a link to the file that works for five minutes, 
 Answers `200` with `{ "id" }`. The file is deleted for good. An `Idempotency-Key` header works as it
 does on a create.
 
+## Get the group
+
+`GET /api/v1/groups/{groupId}`
+
+Answers `{ "group": {...} }`: its `name`, `description`, `color`, `emoji`, `timeZone`, your `role`
+in it (`1` viewer, `2` editor, `3` admin, `4` owner) and its `changeSequence`, the number of its
+latest change.
+
+```sh
+curl -H "Authorization: Bearer $API_TOKEN" \
+  "https://app.example.com/api/v1/groups/<group-id>"
+```
+
+## List members
+
+`GET /api/v1/groups/{groupId}/members`
+
+Answers `{ "members": [...], "memberCount": 2 }`, in the order they joined. Each member has
+`userId`, `name`, `role`, `joinedAt` and `isYou`; an admin or the owner also sees each `email`.
+
+## Changes since a sequence
+
+`GET /api/v1/groups/{groupId}/changes?after=<sequence>`
+
+Answers the notes and tags created, changed or deleted after `after`, so a script can keep a copy
+of the group without reading it whole each time. Start with `after=0` and an empty copy: the first
+page holds no `tombstones`, and reading every page, as below, builds the whole group.
+
+```json
+{
+  "status": "changes",
+  "after": 42,
+  "through": 43,
+  "current": 43,
+  "more": false,
+  "upserts": { "notes": [], "tags": [] },
+  "tombstones": [{ "kind": "notes", "id": "01a16904-e753-72b4-aff2-62493acda61c" }]
+}
+```
+
+`upserts` holds each changed record as it is now, by kind; `tombstones` the ones deleted or moved
+out of the group. Store `through` and ask again with `after=<through>` while `more` is `true`. An
+answer of `{ "status": "too-old", "current": 43 }` means the server no longer knows what changed
+since `after`: read the group in full again from `after=0`. `after` must be a whole number from 0 to
+9007199254740991, with no sign or leading zero; anything else answers `400` `INVALID_REQUEST`.
+
+## Group activity
+
+`GET /api/v1/groups/{groupId}/activity?limit=50&cursor=<nextCursor>`
+
+Answers `{ "events": [...], "nextCursor": "..." }`, a page of the group's activity log, newest
+first. `limit` is 1 to 100 (50 by default); pass `nextCursor` as `cursor` for the next page, until
+it is `null`. Each event has `id`, `kind`, `at`, `actor`, `target`, `entity` and `details`. Only an
+admin or the owner of the group may read it; anyone else gets `403` `ROLE_INSUFFICIENT`.
+
+## Export the group
+
+`GET /api/v1/groups/{groupId}/export?format=json`
+
+Downloads the whole group as one file, as the app's export does: `format=json` (the default) is the
+file an import reads back, and `format=csv` a ZIP of one spreadsheet per kind of record, its
+headings in `language` (such as `language=de`). Only the owner of the group may export it; anyone
+else gets `403` `ROLE_INSUFFICIENT`. A _Read only_ token can export.
+
+```sh
+curl -H "Authorization: Bearer $API_TOKEN" -OJ \
+  "https://app.example.com/api/v1/groups/<group-id>/export"
+```
+
+Each person may start 30 exports an hour, counted together with the exports they start in the app.
+Past that the answer is `429` with `Retry-After`.
+
 ## Too many requests
 
 Each token can make up to 100 requests a minute, and each address up to 100 requests a minute
@@ -448,8 +522,8 @@ reasons this API answers with. A request whose body does not fit also carries `f
 failed field's path with its code and rule.
 
 - **400** `INVALID_REQUEST`: Something in the request is missing or malformed. Check the ids in the path,
-  `limit`, `version`, `q`, the days and zone of a count, and the JSON body and its lengths against
-  this page.
+  `limit`, `version`, `q`, `after`, `format`, the days and zone of a count, and the JSON body and
+  its lengths against this page.
 - **400** `INVALID_CURSOR`: The cursor is not valid. Pass `nextCursor` exactly as you got it.
 - **400** `IDEMPOTENCY_KEY_INVALID`: The `Idempotency-Key` header is empty, longer than 128 characters, or
   not plain printable ASCII.
@@ -459,7 +533,7 @@ failed field's path with its code and rule.
 - **401** `TOKEN_INVALID`: The token is missing, revoked or expired. Check the header, or create a new token.
 - **402** `PLAN_LIMIT_REACHED`: The group has reached its plan's limit. An owner of the group can change the plan.
 - **403** `TOKEN_SCOPE`: The token cannot do that: it is read only, or it was made for another group.
-- **403** `ROLE_INSUFFICIENT`: Your role in the group cannot change notes, files or tags. Ask an owner to make you an editor.
+- **403** `ROLE_INSUFFICIENT`: Your role in the group cannot change notes, files or tags (ask an owner to make you an editor), read its activity (admins and the owner only) or export it (the owner only).
 - **404** `GROUP_NOT_FOUND`: No group with this id.
 - **404** `NOTE_NOT_FOUND`: No note with this id in this group.
 - **404** `TAG_NOT_FOUND`: No tag with this id in this group.
@@ -485,9 +559,9 @@ Every error carries a `requestId`. Quote it when you ask for help.
 
 ## Not available yet
 
-- A group's own details cannot be read or changed through the API, and a note cannot be moved to
-  another group.
-- Seed's API covers notes, their files and tags only. A product built on Seed adds its own routes
+- A group's details, members and invitations cannot be changed through the API, and a note cannot
+  be moved to another group.
+- Seed's API covers notes, their files, tags and the group's reads and export only. A product built on Seed adds its own routes
   ([Adding routes for a product](#adding-routes-for-a-product)).
 - There is no OpenAPI file.
 - A token cannot be edited after it is created: revoke it and create a new one.

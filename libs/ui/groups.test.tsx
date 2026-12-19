@@ -229,6 +229,18 @@ describe("GroupsScreen", () => {
     error: null,
   }
 
+  it("draws a skeleton with a status line, not an empty-state card, while the groups load", async () => {
+    await mount(<GroupsScreen {...defaults} groups={[]} loading />)
+    expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("Loading groups…")
+    expect(has("h2")).toBe(false)
+    expect(has("[data-e2e=group-new-empty]")).toBe(false)
+
+    await mount(<GroupsScreen {...defaults} groups={[]} />)
+    expect(has("[data-e2e=list-loading]")).toBe(false)
+    expect(find("h2").textContent).toBe("No groups yet")
+    expect(has("[data-e2e=group-new-empty]")).toBe(true)
+  })
+
   it("makes each whole row one link to its group's page, with the role and no other control", async () => {
     await mount(<GroupsScreen {...defaults} />)
     expect(texts("[data-e2e=group-item-name]")).toEqual(["Team", "Family", "Solo"])

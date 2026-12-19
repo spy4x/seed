@@ -51,6 +51,9 @@ const SENT_QUERY = "?state=sent"
 /** A field only this page's form sends, beside the widget: the footer's form has no widget. */
 const BOT_CHECK_SHOWN = "bot-check-shown"
 
+/** A field only a browser with JavaScript off sends: it sits inside this page's `<noscript>`. */
+const BOT_CHECK_NO_JS = "bot-check-no-js"
+
 /** The subscribe page's title and description in the language of `t`. */
 export function subscribeHead(t: Translator<string>): SitePageHead {
   return {
@@ -78,7 +81,8 @@ function speech(ctx: Context<State>) {
  * and 303s to this page, which then says the link is sent. A refusal is shown with the API's status and message, and the
  * address stays in the form. While subscriptions are off, neither shows a form. With the bot check
  * on, a post without its field (the footer's form) shows this page's form, address filled in; the
- * same post from this page's form means Cloudflare's script did not load, and the page says so.
+ * same post from this page's form means Cloudflare's script did not load, and the page says so,
+ * unless the browser has JavaScript off: then the page's no-JavaScript notice is the one message.
  */
 export const subscribeHandlers = define.handlers({
   GET(ctx) {
@@ -104,7 +108,9 @@ export const subscribeHandlers = define.handlers({
         sent: false,
         error: null,
         ...(widgetFailed
-          ? { botCheckError: t.t(`Turnstile.loadError`), status: 400 }
+          ? form.has(BOT_CHECK_NO_JS)
+            ? { noScript: true, status: 400 }
+            : { botCheckError: t.t(`Turnstile.loadError`), status: 400 }
           : { handoff: true, status: 200 }),
       })
     }
@@ -169,6 +175,8 @@ function renderSubscribe(
     handoff?: boolean
     /** The bot check's token was refused, or its script did not load: shown under the widget. */
     botCheckError?: string
+    /** The post came from a browser with JavaScript off: its notice takes focus, the only message. */
+    noScript?: boolean
   },
 ): Response | Promise<Response> {
   const { t, href } = speech(ctx)
@@ -241,7 +249,14 @@ function renderSubscribe(
                       </p>
                     )}
                     <noscript>
-                      <p class="text-sm text-danger" data-e2e="subscribe-bot-check-noscript">
+                      <input type="hidden" name={BOT_CHECK_NO_JS} value="1" />
+                      <p
+                        class={`text-sm text-danger${page.noScript ? " outline-none" : ""}`}
+                        role={page.noScript ? "alert" : undefined}
+                        tabIndex={page.noScript ? -1 : undefined}
+                        autofocus={page.noScript}
+                        data-e2e="subscribe-bot-check-noscript"
+                      >
                         {t.t(`SubscribeForm.botCheckNoScript`)}
                       </p>
                     </noscript>

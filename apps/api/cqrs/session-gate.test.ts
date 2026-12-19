@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import type { MiddlewareHandler } from "hono"
 import { type Command, CommandBus, QueryBus } from "@spy4x/platform/cqrs"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { AccessError, type Actor, UserMFAStatus } from "@domain/identity"
@@ -277,7 +278,12 @@ describe("the app's session gate", () => {
     setup: { notes: NotesSetup; filesOn: boolean },
   ): Promise<string> {
     const queryBus = new QueryBus()
-    const resources = createTokenApiResources({ ...setup, noteListCursor: cursor })
+    const resources = createTokenApiResources({
+      ...setup,
+      noteListCursor: cursor,
+      activityCursor: cursor,
+      exportByUser: pass,
+    })
     queryBus.use(createSessionGate([], tokenMessagesOf(resources)))
     queryBus.register(NoteListQuery, () => Promise.resolve({ notes: [] } as never))
     queryBus.register(AttachmentListQuery, () => Promise.resolve({} as never))
@@ -293,6 +299,7 @@ describe("the app's session gate", () => {
     encode: () => Promise.resolve(`cursor`),
     decode: () => Promise.reject(new Error(`no cursor`)),
   }
+  const pass: MiddlewareHandler = (_c, next) => next()
 
   it("lets a token list notes while the notes are on", async () => {
     expect(await listNotes(NOTES_ON)).toBe("served")
@@ -313,6 +320,8 @@ describe("the app's session gate", () => {
       notes: NOTES_ON,
       filesOn: true,
       noteListCursor: cursor,
+      activityCursor: cursor,
+      exportByUser: pass,
     })
     bus.use(createSessionGate([], tokenMessagesOf(resources)))
     const handled: string[] = []

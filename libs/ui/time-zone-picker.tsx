@@ -1,3 +1,6 @@
+// It stays in Seed rather than preact-components until a product not built on Seed needs it;
+// products built on Seed get it through the Seed sync. It reads its words from Seed's catalogs.
+
 import type { JSX } from "preact"
 import { useMemo } from "preact/hooks"
 import { Combobox } from "@spy4x/preact-ui/combobox"

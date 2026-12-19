@@ -33,6 +33,7 @@ const ERROR_DEFINITIONS: Record<ImportFeatureErrorCode, ErrorDefinition> = {
   GROUP_NOT_FOUND: { status: 404, message: "Group not found" },
   IMPORT_REFUSED: { status: 422, message: "The file cannot be imported" },
   IMPORT_BUSY: { status: 429, message: "The import is busy. Try again in a moment." },
+  UPLOADS_PENDING: { status: 409, message: "Too many imports are waiting" },
   FILE_TOO_LARGE: { status: 413, message: "The file is too large" },
   ITEM_NOT_FOUND: { status: 404, message: "Import not found" },
   VERSION_CONFLICT: { status: 409, message: "The import cannot take this step now" },
