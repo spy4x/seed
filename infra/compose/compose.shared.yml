@@ -209,6 +209,8 @@ services:
     # `${…:-}`, not `${…:?}`: Compose interpolates profiled services too, so `:?` would stop a
     # project without the profile. Garage itself refuses to start without them.
     environment:
+      # Garage logs each request's URL, signature included, at INFO.
+      - RUST_LOG=garage=warn
       - GARAGE_RPC_SECRET=${GARAGE_RPC_SECRET:-}
       - GARAGE_DEFAULT_ACCESS_KEY=${S3_ACCESS_KEY_ID:-}
       - GARAGE_DEFAULT_SECRET_KEY=${S3_SECRET_ACCESS_KEY:-}
