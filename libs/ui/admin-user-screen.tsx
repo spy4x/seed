@@ -690,7 +690,7 @@ function Overview({ detail, now }: { detail: AdminUserDetail; now: Date }): JSX.
               ? (
                 <Rich
                   parts={t.parts(`AdminUser.trialUsed`)}
-                  tags={{ when: () => <When at={detail.trialUsedAt!} /> }}
+                  tags={{ when: () => <OnDay at={detail.trialUsedAt!} /> }}
                 />
               )
               : t.t(`AdminUser.trialNotUsed`)}
