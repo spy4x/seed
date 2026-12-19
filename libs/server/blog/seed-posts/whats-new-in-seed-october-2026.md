@@ -130,5 +130,5 @@ and works with JavaScript off.
 November's work is on [the open issues](https://github.com/spy4x/seed/issues), with the
 [Android](/blog/turn-web-app-into-android-and-ios-apps) and desktop apps and running unchanged on Node and Bun among them. If you already started a product
 from Seed, [take these changes with a sync](/blog/start-a-product-from-seed-and-keep-its-updates).
-If you haven't, click through [the live demo](https://app.seedsaas.com): everything above runs
-there.
+If you haven't, click through [the live demo](https://app.seedsaas.com): it is the fastest way to
+see all of the above.
