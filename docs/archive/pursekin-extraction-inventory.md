@@ -92,10 +92,5 @@ Each line is intended to be one small PR.
 3. e2e auth/test helpers (unblocks any later offline→reconnect test).
 4. Preact signal helpers, URL filter hook, cookie helper.
 5. Realtime transport — only after the topology decision in
-   [realtime design](archive/realtime-websockets.md) lands as an ADR.
+   [realtime design](realtime-websockets.md) lands as an ADR.
 6. Ops: backup and deploy scripts, then CI, then age64 env encryption.
-
-## Maintenance
-
-Delete rows as they land, and record the resulting PR next to each. When every row is resolved,
-delete this file — it is a migration aid, not permanent documentation.

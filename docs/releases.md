@@ -11,9 +11,9 @@ and `IMAGE_PREFIX` set in [`.woodpecker/release.yml`](../.woodpecker/release.yml
 
 Keep `<IMAGE_PREFIX>-base` public: the release pipeline pulls it without a login, and it holds
 Deno and the installed dependencies, not the source tree. A new Docker Hub repository is public
-unless the account says otherwise, and the other images hold the source, so unless the product is
-open source make `-api`, `-api-node`, `-api-bun`, `-spa`, `-mpa`, `-mpa-node` and `-mpa-bun`
-private before the first tag.
+unless the account says otherwise, and the other images hold the built product (`-api` and `-mpa`
+the whole source tree), so unless the product is open source make `-api`, `-api-node`, `-api-bun`,
+`-spa`, `-mpa`, `-mpa-node` and `-mpa-bun` private before the first tag.
 
 ## Releases
 
