@@ -147,7 +147,7 @@ export function GroupForm(
       )}
       <ScreenForm pending={saving} onSubmit={onSave}>
         <div ref={box} class={FORM_WIDTH}>
-          <Stack>
+          <Stack class="max-sm:[&_:is(input,textarea,select,button)]:scroll-mb-32">
             <Field
               id="group-name"
               label={t.t(`GroupEditor.name`)}
@@ -158,7 +158,8 @@ export function GroupForm(
                 data-e2e="group-name"
                 name="name"
                 autocomplete="off"
-                maxLength={100}
+                // The server counts code points (100); a code point is at most two UTF-16 units.
+                maxLength={200}
                 value={value.name}
                 onInput={(e) => change({ name: e.currentTarget.value })}
                 required
@@ -192,7 +193,6 @@ export function GroupForm(
                 data-e2e="group-emoji"
                 name="emoji"
                 autocomplete="off"
-                placeholder="🏕️"
                 class="w-24"
                 value={value.emoji}
                 onInput={(e) => change({ emoji: e.currentTarget.value })}
@@ -244,8 +244,9 @@ export function GroupForm(
             />
             {showFooter && (
               // On a phone the primary button is on top at full width; from `sm` up the two are a
-              // row at the right, the primary last.
-              <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              // row at the right, the primary last. Below `sm` it sticks on the phone tab bar: the
+              // room variable adds a 2rem band above the bar, taken off so no form shows between.
+              <div class="flex flex-col-reverse gap-2 max-sm:sticky max-sm:bottom-[calc(var(--pc-tab-bar-room,2rem)-2rem)] max-sm:border-t max-sm:border-subtle max-sm:bg-canvas max-sm:py-3 sm:flex-row sm:justify-end">
                 {creating
                   ? (
                     <Button
