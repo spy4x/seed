@@ -157,6 +157,8 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "Esta invitación es para otro correo electrónico. Inicia sesión con la cuenta que lo usa.",
   "Reason.ITEM_NOT_FOUND": "Este artículo ya no existe.",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "Ya tienes todos los grupos que permite el plan Gratis. Mejora el plan de uno o elimina otro para crear uno nuevo.",
   "Reason.LAST_GROUP": "Necesitas al menos un grupo. Crea otro primero.",
   "Reason.LAST_OWNER":
     "Un grupo necesita un propietario. Primero cede la propiedad a otro miembro.",

@@ -148,6 +148,8 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "This invitation is for a different email. Sign in with the account that uses it.",
   "Reason.ITEM_NOT_FOUND": "This item no longer exists.",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "You already own as many groups as the Free plan allows. Upgrade one of them or delete one to make another.",
   "Reason.LAST_GROUP": "You need at least one group. Create another one first.",
   "Reason.LAST_OWNER": "A group needs an owner. Transfer ownership to another member first.",
   "Reason.LINK_NOT_FOUND": "This link no longer exists.",

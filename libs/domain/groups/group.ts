@@ -43,6 +43,7 @@ export enum GroupRole {
 }
 
 export type GroupErrorCode =
+  | "FREE_GROUP_LIMIT_REACHED"
   | "GROUP_NOT_FOUND"
   | "GROUP_SUBSCRIBED"
   | "ID_ALREADY_EXISTS"
@@ -324,6 +325,8 @@ export interface GroupRepository {
   restore(groupId: string, actorId: number, requestId?: string): Promise<GroupSummary | null>
   /** The groups the user owns that can still be restored, most recently deleted first. */
   listRestorable(userId: number): Promise<DeletedGroupSummary[]>
+  /** The ids of the groups the user owns that are not deleted, for the Free plan's group cap. */
+  listOwnedIds(userId: number): Promise<string[]>
   /**
    * The members of an active group, in the order they joined, as `actorId` sees them (`isYou`).
    * `null` when the group is missing or deleted, or `actorId` is not a member.
