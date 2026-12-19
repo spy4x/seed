@@ -646,7 +646,7 @@ Deno.test("a pull request or title edit that changes only files the browser step
   }
 })
 
-Deno.test("a pull request or title edit that changes the apps, libs, i18n or e2e runs both browser steps, and a guide runs browser only", async () => {
+Deno.test("a pull request or title edit that changes the apps, libs, i18n or e2e runs both browser steps, and a guide or the demo video runs browser only", async () => {
   const ci = await browserWorkflow()
   for (const event of [`pull_request`, `pull_request_metadata`]) {
     for (const file of [`apps/admin/src/a.ts`, `libs/ui/a.tsx`, `i18n/en.ts`, `e2e/admin.e2e.ts`]) {
@@ -654,9 +654,11 @@ Deno.test("a pull request or title edit that changes the apps, libs, i18n or e2e
       expect({ event, file, both: [`browser`, `e2e-smoke`].filter((name) => ran.includes(name)) })
         .toEqual({ event, file, both: [`browser`, `e2e-smoke`] })
     }
-    const guide = stages(ci, event, `main`, [`docs/capacity.md`]).flat()
-    expect({ event, browser: guide.includes(`browser`), smoke: guide.includes(`e2e-smoke`) })
-      .toEqual({ event, browser: true, smoke: false })
+    for (const file of [`docs/capacity.md`, `media/demo/demo.mp4`]) {
+      const ran = stages(ci, event, `main`, [file]).flat()
+      expect({ event, file, browser: ran.includes(`browser`), smoke: ran.includes(`e2e-smoke`) })
+        .toEqual({ event, file, browser: true, smoke: false })
+    }
   }
 })
 
