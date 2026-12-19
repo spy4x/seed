@@ -23,14 +23,6 @@ export const READS = [
 const FOLDER = `tests/integration`
 
 /**
- * Where a pull request's target branch is fetched. The `integration` CI step runs beside `check`
- * in one checkout, and `check`'s `deno task test` fetches into `refs/remotes/origin`: two fetches
- * into one ref at once can fail on its lock. `relatedFlags` passes `--refmap=`, so this fetch
- * writes no `refs/remotes/origin` ref through the remote's configured rule either.
- */
-export const INTEGRATION_REFS = `refs/integration`
-
-/**
  * `deno test` flags whose value may come as the next argument (`--filter name`). Flags whose
  * value Deno takes only joined (`--ignore=…`, `--coverage=…`) are left out: Deno reads the next
  * argument after them as a path.
@@ -94,7 +86,7 @@ if (import.meta.main) {
   const explicit = splitArgs(Deno.args).paths.length > 0
   const { flags: related, note } = explicit
     ? { flags: [], note: `` }
-    : await relatedFlags(undefined, undefined, INTEGRATION_REFS)
+    : await relatedFlags()
   if (note) console.log(`test:integration: ${note}`)
   const child = new Deno.Command(`deno`, {
     args: integrationArgs(Deno.args, related),

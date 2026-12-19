@@ -13,8 +13,8 @@
 # title is a `pull_request_metadata` event with the reason `edited`, so it starts this workflow
 # and ci-browser.yml without a push; every step that runs on `pull_request` therefore has a twin
 # condition for `pull_request_metadata`, or a title edit would report `ci/woodpecker/pr/ci` or
-# `ci/woodpecker/pr/ci-browser` green after a short run. A body edit is `edited` too and re-runs
-# both workflows on a ready pull request: rare, and accepted. A commit pushed while the title
+# `ci/woodpecker/pr/ci-browser` green after a short run. An edit also fires for a body change. Skip it when the preceding
+# pipeline already covers this PR, target and commit with a live or successful full run. A commit pushed while the title
 # starts with `[WIP]` gets neither status, which branch protection requires, so it cannot merge.
 # Putting `[WIP]` back without a push runs nothing and keeps the head's earlier statuses, so it
 # does not block a merge.
@@ -29,8 +29,9 @@
 # ended, not only the ones it depends on. A stage lasts as long as its slowest step, so the wall
 # time is the sum of the slowest step of each stage. `install` writes node_modules in the first
 # stage, beside `audit`, `secrets` and the images; `check`, the stack's steps (`integration`,
-# `backup-restore`, `alert-rules`, `runtimes`) and `video` all depend on it alone, so they form the
-# second stage and none waits for another. `backup-restore`, `alert-rules` and `runtimes` use
+# `backup-restore`, `alert-rules`, `runtimes`) and `video` depend on it, so they form the second
+# stage and none waits for another. `check` and `integration` also wait for `secrets`, which fetches
+# the full history and the target branch they diff against. `backup-restore`, `alert-rules` and `runtimes` use
 # nothing `install` writes: in the first stage they would hold back `check` for as long as they run.
 # `android`, which installs packages of its own, comes after `check`, in a stage of its own.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
@@ -41,7 +42,13 @@ when:
     evaluate: 'not (CI_COMMIT_MESSAGE startsWith "[WIP]")'
   # `CI_PIPELINE_EVENT_REASON` joins the reasons with commas; GitHub sends one per event.
   - event: pull_request_metadata
-    evaluate: 'CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]")'
+    evaluate: >-
+      CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]") &&
+      not (CI_PREV_COMMIT_SHA == CI_COMMIT_SHA && CI_PREV_COMMIT_REF == CI_COMMIT_REF &&
+      CI_PREV_COMMIT_REFSPEC == CI_COMMIT_REFSPEC &&
+      CI_PREV_PIPELINE_EVENT in ["pull_request", "pull_request_metadata"] &&
+      CI_PREV_PIPELINE_STATUS in ["pending", "running", "success"] &&
+      not (CI_PREV_COMMIT_MESSAGE startsWith "[WIP]"))
   - event: push
     branch: main
   # Release tags only: a `ci-image-*` tag runs ci-image.yml alone.
@@ -129,16 +136,15 @@ steps:
       - deno audit || { sleep 10; deno audit; } || { sleep 30; deno audit; }
 
   check:
-    # The deploy tests (infra/scripts/deploy.test.ts) run the real `git status` in a repository of
-    # their own; the Deno image has no git. On a pull request or its title edit, `deno task test`
-    # also fetches the target branch with git over HTTPS, which needs ca-certificates, and runs
-    # only the test files whose imports reach a change (`relatedFlags` in infra/scripts/test.ts);
-    # it fails when git does. Every other event runs them all.
-    image: denoland/deno:2.9.7
-    depends_on: [install]
+    # The browser image includes Git for the deploy tests and the merge-base diff.
+    image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+    depends_on: [install, secrets]
     commands:
-      - apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
-      - deno task check
+      - |
+          if [ "$${CI_PIPELINE_EVENT}" != pull_request_metadata ] ||
+             ! deno run --allow-env --allow-net infra/scripts/ci-check.ts; then
+            deno task check
+          fi
 
   secrets:
     # Scans the commits for secrets with gitleaks (#494), beside `install`. A pull request scans its
@@ -179,7 +185,7 @@ steps:
           gitleaks git --redact --verbose --no-banner --log-opts="$${range}" .
 
   integration:
-    image: denoland/deno:2.9.7
+    image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     when: *stack_when
     environment:
       DB_HOST: postgres
@@ -191,12 +197,6 @@ steps:
       KV_PORT: "6379"
       KV_PASSWORD: ci-throwaway
     commands:
-      # On a pull request or its title edit, the task runs only the test files whose imports reach
-      # a change, which it finds with git, as `check` does. It runs beside `check`, so it fetches
-      # the target branch into a ref of its own, with `--refmap=` so git skips origin's usual
-      # ref too, and the two never write the same ref (`INTEGRATION_REFS` in
-      # infra/scripts/test-integration.ts, `relatedFlags` in infra/scripts/test.ts).
-      - apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
       # Wait over TCP. Postgres first runs a temporary server that listens on a unix socket only,
       # so a successful TCP connection means the real server is up (docs/handoff.md, trap 3).
       # Valkey has no such phase.
@@ -220,7 +220,7 @@ steps:
       # The test files run four at a time. Each works in a schema, database or key prefix of its
       # own, so they never meet; one after another they took 15 to 18 minutes.
       - DENO_JOBS=4 deno task test:integration --parallel
-    depends_on: [install]
+    depends_on: [install, secrets]
 
   backup-restore:
     # Backs a database up and restores it (infra/backup/restore.test.sh) with the database image's
