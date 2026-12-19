@@ -2513,5 +2513,5 @@ export default {
   "GroupSpreadsheets.readme":
     "Данные группы в виде таблиц: по одному CSV-файлу на каждый вид записей, в кодировке UTF-8, с заголовками в первой строке. Даты и время указаны в формате ISO 8601, по UTC. Чтобы перенести группу в другое приложение, скачайте JSON-файл: импортировать можно только его.",
   "GroupSpreadsheets.notSpreadsheets": "Нет в таблицах, но есть в JSON-файле:",
-  "FirstGroup.name": "Личное",
+  "FirstGroup.name": "Личная",
 } satisfies Catalog
