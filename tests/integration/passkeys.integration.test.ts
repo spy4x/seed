@@ -36,6 +36,8 @@ import { SoftPasskey } from "./soft-authenticator.ts"
 import { apiError } from "../../apps/api/_testing/api-error.ts"
 import { notified, sessionsOfRows, subscribeNewest } from "./push-rows.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { blockAfterFirstCheck } from "./late-block.ts"
+
 /**
  * Passkeys (#222) through the real routes and sign-in against a real Postgres: adding one, signing
  * in with it, renaming and removing it, and the refusals around each. The passkeys are made in
@@ -655,6 +657,26 @@ Deno.test("a sign-in challenge answers only in the browser that asked, a confirm
     await refused(await laptop.post("/auth/passkeys/confirm", confirmation))
     await refused(await phone.post("/auth/passkeys/sign-in", confirmation))
     expect((await ada.visitor.post("/auth/passkeys/confirm", confirmation)).status).toBe(200)
+  })
+})
+
+Deno.test("a block that commits after a passkey sign-in's early check still refuses it, with no session", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await passwordAccount(app, "ada@example.com")
+    const passkey = new SoftPasskey(ORIGIN)
+    expect((await addPasskey(ada.visitor, passkey)).status).toBe(201)
+    const sessions = () => sql`SELECT id FROM auth_sessions WHERE user_id = ${ada.id}`
+    const before = await sessions()
+    blockAfterFirstCheck(app.db, sql)
+
+    const laptop = browser(app)
+    const refused = await passkeySignIn(laptop, passkey)
+    expect(refused.status).toBe(400)
+    expect(await apiError(refused)).toMatchObject({ message: PASSKEY_REFUSED })
+    expect(await sql`SELECT 1 FROM users WHERE id = ${ada.id} AND blocked_at IS NOT NULL`)
+      .toHaveLength(1)
+    expect(await sessions()).toEqual(before)
   })
 })
 

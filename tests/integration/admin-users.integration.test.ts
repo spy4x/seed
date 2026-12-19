@@ -21,6 +21,7 @@ import {
 import { readAdminStats } from "@server/auth/admin-stats.ts"
 import { setUserPicture } from "@server/auth/profile-pictures.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { blockAfterFirstCheck } from "./late-block.ts"
 
 /**
  * The operator area (#146) against a real Postgres with every migration applied: the user list's
@@ -57,9 +58,9 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
   }
 }
 
-function buildSignIn(sql: postgres.Sql): SignIn {
+function buildSignIn(db: AppDbBase): SignIn {
   return createSignIn({
-    db: new AppDbBase({ sql }),
+    db,
     pepper: PEPPER,
     cookieSecret: COOKIE_SECRET,
     secureCookie: false,
@@ -99,10 +100,11 @@ function memoryRateLimits() {
 /**
  * The sign-in routes and one operator action, each with a cookie jar of its own per client. The
  * action runs `hooks.meanwhile` between reading the session and acting, when a test sets it: what
- * changes in the database while a request is under way.
+ * changes in the database while a request is under way. `db` is the one the sign-in reads.
  */
 function buildApp(sql: postgres.Sql) {
-  const signIn = buildSignIn(sql)
+  const db = new AppDbBase({ sql })
+  const signIn = buildSignIn(db)
   const rateLimits = memoryRateLimits()
   const admin = createAdmin({
     db: new AppDbBase({ sql }),
@@ -165,7 +167,7 @@ function buildApp(sql: postgres.Sql) {
       return response
     }
   }
-  return { client, admin, rateLimits, hooks, profiles }
+  return { client, admin, rateLimits, hooks, profiles, db }
 }
 
 /** Signs `email` up in a client of its own and answers that client and the user's id. */
@@ -413,6 +415,23 @@ Deno.test("a block ends the person's sessions and refuses their password and API
     })
     expect(back.status).toBe(200)
     expect(await apiTokenRows(sql).find(hash)).not.toBe(null)
+  })
+})
+
+Deno.test("a block that commits after a password sign-in's early check still refuses it, with no session", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const target = await signUp(app, "ada@example.com")
+    const before = await activeSessions(sql, target.id)
+    blockAfterFirstCheck(app.db, sql)
+
+    const refused = await app.client()("POST", "/sign-in", {
+      login: "ada@example.com",
+      password: PASSWORD,
+    })
+    expect(refused.status).toBe(401)
+    expect((await app.db.admin.find(target.id))?.blockedAt).not.toBe(null)
+    expect(await activeSessions(sql, target.id)).toBe(before)
   })
 })
 

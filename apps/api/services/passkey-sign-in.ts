@@ -389,6 +389,10 @@ export function createPasskeyOperations(
       if (secondFactor === null) return { kind: "refused" }
       const waiting = await own.waitingForCode(stored.userId)
       const created = await db.begin(async (tx) => {
+        // An operator's block locks this row too, so a block that committed since `admit` is
+        // seen here, and one that comes later waits and then ends the new session.
+        await tx.lockUser(stored.userId)
+        if (await tx.admin.isBlocked(stored.userId)) return null
         await tx.passkeys.recordUse(stored.keyId, checked)
         const sessions = own.sessionsOver(tx.sessionStore)
         const started = await sessions.create({
@@ -409,6 +413,7 @@ export function createPasskeyOperations(
         if (current) await own.endReplaced(tx, current, started.session)
         return { user, ...started }
       })
+      if (!created) return { kind: "refused" }
       await own.cookie.set(c, created.session, created.cookieValue)
       return { kind: "signed-in", signedIn: { user: created.user, session: created.session } }
     },
