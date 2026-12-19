@@ -1,12 +1,13 @@
 /**
  * Records the admin panel video of the public website's `/admin` page: the videos go to
- * `apps/mpa/media/video/` (served by `apps/mpa/routes/video/[file].ts`), the two posters to
+ * `apps/mpa/media/video/` (served by `apps/mpa/routes/video/[file].ts`), the three posters to
  * `apps/mpa/static/video/`. The Dashboard, one support case end to end, then short glimpses of the
  * other screens, in the dark theme, with burned-in captions, a "Sample data" label on every screen,
  * a zoom in each shot on what its caption is about, a title and an end card, and soft music under
  * it all (`admin-video-music.opus`, see `MUSIC.md`). The 1280 px poster, shown on `/features`, is a
  * still of the Users list without any of that; the 1920 px one, the player's on `/admin`, is the
- * Dashboard the video opens on, without any of that either. The shot list and the copy are on
+ * Dashboard the video opens on, without any of that either, and a phone gets the same frame at
+ * 960 px (`admin-panel-poster-960.webp`, at most 25 KB). The shot list and the copy are on
  * issues #279, #285 and #1169. It lasts at most 60 s, and each file stays within 4 MB.
  *
  * After a run, update `apps/mpa/admin-video.ts` with what it prints and what the new cut shows: the
