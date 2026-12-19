@@ -352,6 +352,8 @@ export default {
     "このグループのオーナーまたはメンバーであるため、請求は別のオペレーターが担当します。",
   "AdminBillingCustomer.deleted":
     "このグループはゴミ箱にありますが、サブスクリプションの請求は続いています。サブスクリプションを解約してください。",
+  "AdminBillingCustomer.handedOver":
+    "このサブスクリプションは、上に表示されているオーナーではなく、グループの以前のオーナーが支払っています。更新はできません。新しいオーナーは自分のプランを契約します。",
   "AdminBillingCustomer.status": "ステータス",
   "AdminBillingCustomer.plan": "プラン",
   "AdminBillingCustomer.perMonth": "月額",

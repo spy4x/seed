@@ -361,6 +361,8 @@ export default {
     "Dir gehört diese Gruppe oder du bist Mitglied. Um ihre Abrechnung kümmert sich deshalb ein anderer Operator.",
   "AdminBillingCustomer.deleted":
     "Diese Gruppe liegt im Papierkorb, ihr Abo wird aber weiter abgebucht. Kündige das Abo.",
+  "AdminBillingCustomer.handedOver":
+    "Dieses Abo bezahlt der vorherige Inhaber der Gruppe, nicht der oben genannte. Es lässt sich nicht verlängern: Der neue Inhaber schließt ein eigenes Abo ab.",
   "AdminBillingCustomer.status": "Status",
   "AdminBillingCustomer.plan": "Tarif",
   "AdminBillingCustomer.perMonth": "Pro Monat",

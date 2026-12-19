@@ -162,6 +162,7 @@ interface CustomerRowRaw {
   providerSubscriptionId: string
   providerCustomerId: string | null
   customerSince: Date | null
+  handedOver: boolean
 }
 
 /** The columns of {@link CustomerRowRaw} over `subscriptions s`, `groups g` and the owner `o`. */
@@ -179,7 +180,11 @@ function customerColumns(sql: postgres.Sql) {
     s.plan_id, s.status, s.quantity, s.billing_period AS period, s.current_period_end, s.cancel_at_period_end, s.trial_end,
     s.past_due_since, s.ever_active, s.updated_at, s.provider_subscription_id,
     COALESCE(s.provider_customer_id, c.provider_customer_id) AS provider_customer_id,
-    c.created_at AS customer_since
+    c.created_at AS customer_since,
+    EXISTS (
+      SELECT 1 FROM billing_handed_over_customers h
+      WHERE h.provider_customer_id = COALESCE(s.provider_customer_id, c.provider_customer_id)
+    ) AS handed_over
   `
 }
 
@@ -206,6 +211,7 @@ function toCustomer(row: CustomerRowRaw): AdminBillingCustomer {
     trialEnd: row.trialEnd?.toISOString() ?? null,
     pastDueSince: row.pastDueSince?.toISOString() ?? null,
     everActive: row.everActive,
+    handedOver: row.handedOver,
     updatedAt: row.updatedAt.toISOString(),
   }
 }

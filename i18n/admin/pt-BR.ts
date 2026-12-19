@@ -365,6 +365,8 @@ export default {
     "Você é dono ou membro deste grupo, então a cobrança dele fica com outro operador.",
   "AdminBillingCustomer.deleted":
     "Este grupo está na lixeira, mas a assinatura continua sendo cobrada. Cancele a assinatura.",
+  "AdminBillingCustomer.handedOver":
+    "Quem paga esta assinatura é o dono anterior do grupo, não o dono mostrado acima. Ela não pode ser renovada: o novo dono assina um plano próprio.",
   "AdminBillingCustomer.status": "Situação",
   "AdminBillingCustomer.plan": "Plano",
   "AdminBillingCustomer.perMonth": "Por mês",

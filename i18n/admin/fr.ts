@@ -367,6 +367,8 @@ export default {
     "Vous êtes propriétaire ou membre de ce groupe : un autre opérateur s’occupe de sa facturation.",
   "AdminBillingCustomer.deleted":
     "Ce groupe est dans la corbeille, mais son abonnement est toujours prélevé. Résiliez l’abonnement.",
+  "AdminBillingCustomer.handedOver":
+    "C’est l’ancien propriétaire du groupe qui paie cet abonnement, pas celui indiqué ci-dessus. Il ne peut pas être renouvelé. Le nouveau propriétaire souscrit son propre abonnement.",
   "AdminBillingCustomer.status": "Statut",
   "AdminBillingCustomer.plan": "Forfait",
   "AdminBillingCustomer.perMonth": "Par mois",
