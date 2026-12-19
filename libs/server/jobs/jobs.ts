@@ -59,8 +59,8 @@ export async function enqueueJob(
 ): Promise<string> {
   const event = { eventKind: kind, aggregateType: JOB_AGGREGATE, aggregateId: aboutId }
   if (!trace) return await scheduleOutboxEvent(sql, event, when)
-  // The library's insert is two statements and the trace a third, so all three share one
-  // transaction (a savepoint when `sql` is one): the worker never sees the row without its trace.
+  // The trace is a statement after the library's insert, so both share one transaction (a
+  // savepoint when `sql` is one): the worker never sees the row without its trace.
   // The cast only picks one of the two `begin` signatures, which TypeScript cannot call on a union.
   return await (sql as postgres.Sql).begin(async (tx) => {
     const id = await scheduleOutboxEvent(tx, event, when)
