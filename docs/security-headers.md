@@ -2,8 +2,8 @@
 
 > Also on the website: [seedsaas.com/docs/security-headers](https://seedsaas.com/docs/security-headers).
 
-The headers every answer of the API, the SPA, the admin app and the MPA sends, what each page may load, and how to
-allow a new source.
+The headers every answer of the API, the SPA, the admin app and the MPA sends, what each page may
+load, and how to allow a new source.
 
 ## The headers
 
@@ -133,7 +133,7 @@ without the headers.
 | --------------------------------------------------------------------------------- | ---------------------------------- | ------------------------------------ |
 | The API's headers on an answer, a refusal, a 404 and a 500                        | `apps/api/app.test.ts`             | `deno task check`                    |
 | The running API's headers on an answer and a 404                                  | `e2e/spa/security-headers.spa.ts`  | `e2e/spa/run.sh` (CI step `browser`) |
-| The MPA's headers on a page, a 404, a 500 and a refusal  | `apps/mpa/app.test.ts`             | `deno task check`                    |
+| The MPA's headers on a page, a 404, a 500 and a refusal                           | `apps/mpa/app.test.ts`             | `deno task check`                    |
 | The MPA's headers on real responses; a walk with no refusal under the policy      | `e2e/mpa/security-headers.mpa.ts`  | `e2e/mpa/run.sh` (CI step `browser`) |
 | The tracker origin the container writes, and what it refuses                      | `tests/spa-runtime-config.test.ts` | `deno task check`                    |
 | nginx's real responses and the policy's sources; a signed-in walk with no refusal | `e2e/spa/security-headers.spa.ts`  | `e2e/spa/run.sh` (CI step `browser`) |

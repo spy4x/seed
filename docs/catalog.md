@@ -198,9 +198,9 @@ work without JavaScript.
 
 - **The item's address** is `CATALOG_ITEM_PATH`'s default, `/{category}/{slug}`, where tracking
   links lead. Every other page of the website wins over it, so a category whose slug is the name of
-  any top-level page of the website (the folders and files of `apps/mpa/routes/[[lang]]`, such as
-  `blog`, `docs` and `pricing`) or a language code (`de`) is never
-  reached at that address. Pick category slugs that are none of these.
+  any top-level page of the website (the folders and files of `apps/mpa/routes` and
+  `apps/mpa/routes/[[lang]]`, such as `blog`, `docs`, `pricing`, `s` and `video`) or a language code
+  (`de`) is never reached at that address. Pick category slugs that are none of these.
 - **Colours and sizes** are links (`?colour=<id>&size=<id>#options`; the `#options` keeps the
   choices in view after the page reloads). Once both are picked, the page says whether that choice
   is in stock. The canonical address stays the item's.
