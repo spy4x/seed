@@ -37,6 +37,7 @@ interface MemberSummaryRow extends postgres.Row {
   lastSeenAt?: Date | null
   role: GroupRole
   joinedAt: Date
+  waitingForDeletion: boolean
   isYou: boolean
 }
 
@@ -93,7 +94,7 @@ export async function listGroupMembers(
  * The members of a group as `actorId` sees them, oldest first; with `only`, just that member.
  * With `emails`, each carries the address on their sign-in key, `null` for an account with none;
  * without it, no member carries an `email` field at all. `lastSeen` does the same for
- * `lastSeenAt`.
+ * `lastSeenAt`. A member waiting for deletion is listed, marked `waitingForDeletion`.
  */
 async function readGroupMembers(
   sql: postgres.Sql | postgres.TransactionSql,
@@ -121,9 +122,13 @@ async function readGroupMembers(
       ${lastSeen ? sql`users.last_seen_at,` : sql``}
       group_members.role,
       group_members.created_at AS joined_at,
+      users.deleted_at IS NOT NULL AS waiting_for_deletion,
       group_members.user_id = ${actorId} AS is_you
     FROM group_members
-    INNER JOIN users ON users.id = group_members.user_id AND users.deleted_at IS NULL
+    INNER JOIN users ON users.id = group_members.user_id AND (
+      users.deleted_at IS NULL
+      OR EXISTS (SELECT 1 FROM account_deletions WHERE account_deletions.user_id = users.id)
+    )
     WHERE group_members.group_id = ${groupId}
       ${only === undefined ? sql`` : sql`AND group_members.user_id = ${only}`}
     ORDER BY group_members.created_at, group_members.user_id
@@ -184,11 +189,11 @@ export async function removeGroupMember(
   return await sql.begin(async (transaction: postgres.TransactionSql) => {
     // Users before the group, as a delete locks them, so the two wait for each other in one
     // order: a delete and a removal at once cannot both leave the person without a group.
-    await lockUsers(transaction, [actorId, userId], actorId)
+    const waiting = await lockUsers(transaction, [actorId, userId], actorId)
     if (!await lockActiveGroup(transaction, groupId)) return false
-    const roles = await lockMemberRoles(transaction, groupId, [actorId, userId])
+    const roles = await lockMemberRoles(transaction, groupId, [actorId, userId], true)
     assertCanRemoveMember(roles.get(actorId) ?? null, roles.get(userId) ?? null)
-    await dropMember(transaction, groupId, userId)
+    await dropMember(transaction, groupId, userId, waiting.has(userId))
     await auditGroupEvent(transaction, groupId, actorId, MEMBER_REMOVED_EVENT, requestId, {
       targetUserId: userId,
     })
@@ -275,16 +280,18 @@ export async function leaveGroup(
  * Deletes one membership, the one way a person leaves a group or is removed from it. What the
  * member wrote stays in the group with their name on it. Their API tokens for the group are
  * revoked, so none works again if the person is added back. A member left with no active
- * group gets a new one, as a delete gives them.
+ * group gets a new one, as a delete gives them, unless they wait for deletion.
  */
 async function dropMember(
   sql: postgres.TransactionSql,
   groupId: string,
   userId: number,
+  waiting = false,
 ): Promise<void> {
   await sql`DELETE FROM group_members WHERE group_id = ${groupId} AND user_id = ${userId}`
   await apiTokenRows(sql).revoke({ userId, groupId }, `membership-ended`)
-  if (!await hasActiveGroup(sql, userId)) {
+  // A waiting member's restored account gets its group at the next sign-in (`ensureFirst`).
+  if (!waiting && !await hasActiveGroup(sql, userId)) {
     await insertFirstGroup(sql, { id: uuidV7(), name: REPLACEMENT_GROUP_NAME }, userId)
   }
 }

@@ -613,6 +613,7 @@ export default {
     "other": "Показаны первые {shown} из {count} участника.",
   },
   "GroupMembers.you": "вы",
+  "GroupMembers.waitingForDeletion": "Ожидает удаления",
   "GroupMembers.lastSeen": "Последний визит: <value>{when}</value>",
   "GroupMembers.saving": "Сохраняем…",
   "GroupMembers.actions": "Действия с участником {name}",

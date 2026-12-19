@@ -163,6 +163,8 @@ export interface GroupMemberSummary {
    * reader who may see it ({@link canSeeMemberLastSeen}): an admin or the owner.
    */
   lastSeenAt?: Date | null
+  /** They asked to delete their account and wait out the delay; a manager may still remove them. */
+  waitingForDeletion: boolean
   /** This member is the person who asked. */
   isYou: boolean
 }
