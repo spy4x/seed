@@ -151,7 +151,9 @@ correcciones de errores y de seguridad, tras el cual deja su propio desarrollo. 
 código abierto, y me sigue gustando. Pero un starter sobre el que montas un negocio no debería
 apostar tu producto a la hoja de ruta de un solo runtime, ni siquiera a la mía. Seed ya estaba hecho
 con estándares web (Fetch, Web Crypto, WebSocket, módulos ES), así que lo difícil fue servir
-archivos, los tipos de Deno en firmas públicas y la capa de la web, no reescribirlo todo.
+archivos, los tipos de Deno en firmas públicas y la capa de la web, no reescribirlo todo. ¿Eliges
+runtime para un producto nuevo? [Deno, Node o Bun para un SaaS](/es/blog/deno-node-o-bun-para-saas)
+compara los tres.
 
 Prueba [el inicio rápido](https://github.com/spy4x/seed#quick-start) en el runtime que ya usas. Si
 falla algún paso, [abre un issue](https://github.com/spy4x/seed/issues) con lo que ejecutaste y lo
