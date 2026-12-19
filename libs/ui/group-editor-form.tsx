@@ -146,7 +146,21 @@ export function GroupForm(
         </div>
       )}
       <ScreenForm pending={saving} onSubmit={onSave}>
-        <div ref={box} class={FORM_WIDTH}>
+        <div
+          ref={box}
+          class={FORM_WIDTH}
+          // Tab does not scroll a field the sticky phone footer covers while the field is in the
+          // window, so focus scrolls it clear: `nearest` counts the fields' scroll margin and the
+          // shell's scroll padding, and leaves a field already clear alone. The footer stays put.
+          onFocusIn={(e) => {
+            const field = e.target as HTMLElement
+            if (!field.closest(`[data-e2e=group-footer]`)) {
+              field.scrollIntoView?.({
+                block: `nearest`,
+              })
+            }
+          }}
+        >
           <Stack class="max-sm:[&_:is(input,textarea,select,button)]:scroll-mb-12">
             <Field
               id="group-name"
@@ -247,7 +261,10 @@ export function GroupForm(
               // on the tab bar (the room variable adds a 2rem band above the bar, taken off so no
               // form shows between); one row keeps it short, so the fields' scroll margin, a scale
               // step, clears it. From `sm` up the row sits at the right, in the flow.
-              <div class="flex flex-wrap gap-2 max-sm:sticky max-sm:bottom-[calc(var(--pc-tab-bar-room,2rem)-2rem)] max-sm:border-t max-sm:border-subtle max-sm:bg-canvas max-sm:py-3 sm:justify-end">
+              <div
+                data-e2e="group-footer"
+                class="flex flex-wrap gap-2 max-sm:sticky max-sm:bottom-[calc(var(--pc-tab-bar-room,2rem)-2rem)] max-sm:border-t max-sm:border-subtle max-sm:bg-canvas max-sm:py-3 sm:justify-end"
+              >
                 {creating
                   ? (
                     <Button

@@ -2164,6 +2164,18 @@ describe("GroupEditorScreen form", () => {
     )
   })
 
+  it("scrolls a focused field clear of the sticky phone footer, and leaves the footer's buttons in place", async () => {
+    await mount(<GroupEditorScreen {...creating} />)
+    const calls: string[] = []
+    for (const name of [`group-emoji`, `group-create`]) {
+      const element = find(`[data-e2e=${name}]`)
+      element.scrollIntoView = (options) => calls.push(`${name} ${JSON.stringify(options)}`)
+    }
+    find(`[data-e2e=group-emoji]`).focus()
+    find(`[data-e2e=group-create]`).focus()
+    expect(calls).toEqual([`group-emoji {"block":"nearest"}`])
+  })
+
   it("says writing a group needs a connection while offline, in the words of each mode", async () => {
     await mount(<GroupEditorScreen {...settings} />)
     expect(has("[data-e2e=group-offline]")).toBe(false)
