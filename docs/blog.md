@@ -618,8 +618,9 @@ is the example to copy, and `apps/mpa/post-figures.test.tsx` checks every file i
 ## Comments
 
 A signed-in person may comment on a live post; an operator reads every comment before anyone else
-does. The storage and the API are built; the operator's queue ([#1817](https://github.com/spy4x/seed/issues/1817))
-and the reader's form and list ([#1818](https://github.com/spy4x/seed/issues/1818)) come next.
+does. The storage, the API and the operator's queue (the admin blog's `/blog/comments` page,
+opened from the blog list's "More actions" menu) are built; the reader's form and list
+([#1818](https://github.com/spy4x/seed/issues/1818)) come next.
 
 - **States.** A comment is `pending`, `approved` or `removed` (table `blog_comments`). It starts
   `pending`, and only `approved` comments are ever answered publicly.
@@ -635,9 +636,10 @@ and the reader's form and list ([#1818](https://github.com/spy4x/seed/issues/181
   `pending`, oldest first; the others newest first; 50 by default, 100 at most) and
   `POST /api/admin/blog/comments/:id/approve` or `/remove`, each with an audit row
   (`blog.comment_approved`, `blog.comment_removed`). Repeating a move changes nothing. The public
-  demo's admin may read the queue but not moderate. The routes are not in `ADMIN_API_MODULES`
-  yet, because the admin app's registry must list the same ids; #1817 registers them with its
-  pages.
+  demo's admin may read the queue but not moderate. The routes are served beside the blog
+  module's routes (`apps/api/index.ts`), not in `ADMIN_API_MODULES`, and the blog module's
+  `/blog/comments` page calls them: Waiting, Approved and Removed filters, Approve and Remove (the
+  latter after a confirmation) on each comment, whose text is shown as plain text.
 - A deleted post or person takes their comments with them.
 
 ## Demo and development
