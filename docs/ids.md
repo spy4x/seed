@@ -42,6 +42,17 @@ SQL never makes an id: the application passes it in, and no `uuid` column has a 
 18 has `uuidv7()`, so SQL may make one where no caller needs to know it first. Nothing here does
 yet.
 
+## Sign-in tables keep integer ids
+
+The sign-in tables number their rows with integers, and they keep doing so. `auth_users`,
+`auth_keys` and `auth_sessions` take their schema from the auth package of `@spy4x/server`.
+`users.id` is the id of the person's `auth_users` row, and `auth_audits` had integer ids before
+this rule. A passkey's row in `auth_passkeys` has no id of its own: it takes the id of its
+`auth_keys` row (`key_id`).
+
+A new `auth_*` table takes its id the same way: from the auth package's schema, or from the row it
+belongs to. Every other new table uses a UUID version 7.
+
 ## A secret is not an id
 
 A secret is a value that alone lets its holder in: a session token, a private share link, an API

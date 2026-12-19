@@ -513,6 +513,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     sessionsOver,
     endReplaced,
     cookie,
+    cookieOptions: options,
     auditRow,
     deviceOf,
     // A passkey proves the person and the device at once: the library asks the device to verify
@@ -640,6 +641,10 @@ export function createSignIn(options: SignInOptions): SignIn {
       }
       // The session, the last sign-in time and the audit row are kept or undone together.
       const created = await db.begin(async (tx) => {
+        // An operator's block locks this row too, so a block that committed since the check above
+        // is seen here, and one that comes later waits and then ends the new session.
+        await tx.lockUser(checked.user.id)
+        if (await tx.admin.isBlocked(checked.user.id)) return null
         const started = await sessionsOver(tx.sessionStore).create({
           userId: checked.user.id,
           keyId: checked.key.id,
@@ -656,6 +661,7 @@ export function createSignIn(options: SignInOptions): SignIn {
         await tx.authAudit.insert(auditRow(c, user.id, AuthAuditEventType.SIGNED_IN))
         return { user, ...started }
       })
+      if (!created) return null
       // The session this browser held before ends, as after a code, provider or passkey sign-in:
       // a second person on a shared browser must not keep the first person's notifications.
       await replaceSession(c, c.get("auth") as AppAuthState | null | undefined, created)
