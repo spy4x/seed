@@ -46,8 +46,8 @@ otherwise in `BULK_JOB_KINDS`.
    `about` names a table whose `id` is the job's `aggregateId` and that has a `user_id` column, or
    `{ group: true }` when the `aggregateId` is a group's id, or `{ image: true }` when it is an
    `images` row's id, which links the run to the catalog item the photo belongs to. `cannotCancel`
-   (why, and what to do instead) hides Cancel for a kind whose own page stops it. The worker refuses to start with two
-   jobs of one kind or an invalid definition. A job that takes seconds also goes in
+   (why, and what to do instead) hides Cancel for a kind whose own page stops it. The worker
+   refuses to start with two jobs of one kind or an invalid definition. A job that takes seconds also goes in
    `SLOW_JOB_KINDS` (images) or `BULK_JOB_KINDS` ([Lanes](#lanes)).
 3. Queue it with `enqueueJob` where the change happens (below).
 4. Test the handler next to it, and add the kind to `libs/server/jobs/registry.test.ts` if the test
