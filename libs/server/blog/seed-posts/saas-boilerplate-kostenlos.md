@@ -25,10 +25,11 @@ SaaS, Vercels Next.js SaaS Starter, das ixartz SaaS Boilerplate, das Apptension 
 das BoxyHQ SaaS Starter Kit und Makerkit Lite unter MIT oder Apache-2.0. Der Unterschied liegt
 darin, was jedes weglässt und wo die Daten Ihrer Nutzer landen.
 
-Ich entwickle Seed, bin also befangen. Jede Angabe zu einem anderen Projekt verlinkt die Seite, auf
-der ich sie am 3. November 2026 gelesen habe, und wo ein anderes Kit besser passt, steht das hier.
+## Sieben kostenlose Boilerplates nebeneinander
 
-## Welche kostenlosen SaaS-Boilerplates gibt es?
+Ich entwickle Seed, lesen Sie die Tabelle also mit dem Wissen, dass ich befangen bin. Jede Angabe zu
+einem anderen Projekt verlinkt die Seite, auf der ich sie am 3. November 2026 gelesen habe, und wo
+ein anderes Kit besser passt, sage ich es.
 
 | Starter                            | Lizenz     | Stack                        | Teams und Rollen                                | Zahlungen                        | Betrieb                                         |
 | ---------------------------------- | ---------- | ---------------------------- | ----------------------------------------------- | -------------------------------- | ----------------------------------------------- |
@@ -40,57 +41,67 @@ der ich sie am 3. November 2026 gelesen habe, und wo ein anderes Kit besser pass
 | [BoxyHQ SaaS Starter Kit][boxy]    | Apache-2.0 | Next.js, Prisma, Postgres    | Teams mit Rollen                                | Stripe-Abos pro Team             | Buttons für Vercel, Heroku, DigitalOcean        |
 | [Makerkit Lite][mk]                | MIT        | Next.js, Supabase            | Nicht in Lite                                   | Nicht in Lite                    | Jeder Host mit Next.js                          |
 
-„Nicht genannt“ heißt: Die Projektseite erwähnt es nicht. Das beweist nicht, dass es fehlt, aber
-verlassen sollten Sie sich nicht darauf.
+„Nicht genannt“ heißt: Die Projektseite erwähnt es nicht. Vielleicht steckt es irgendwo im Code,
+beworben wird es jedenfalls nicht.
 
 ## Wo liegen die Daten Ihrer Nutzer?
 
 Für ein Produkt mit Kunden in der EU ist das oft die erste Frage im Gespräch mit dem
 Datenschutzbeauftragten, lange vor dem Funktionsumfang.
 
-- **Alles auf dem eigenen Server:** Seed läuft komplett per Docker Compose auf einem Linux-Server
-  Ihrer Wahl, etwa bei einem deutschen Hoster. Login, Datenbank und Dateispeicher (Garage, ein
-  mitgelieferter S3-Speicher) laufen dort mit. Auch Open SaaS lässt sich von Hand auf jeden Host
-  bringen, und BoxyHQ bringt Docker Compose mit.
-- **Login bei einem Dienst:** ixartz meldet Nutzer über Clerk an, einen gehosteten Dienst. Die
-  Konten liegen dann bei Clerk, nicht in Ihrer Datenbank. Das kann völlig in Ordnung sein, gehört
-  aber ins Verarbeitungsverzeichnis.
-- **Cloud fest eingeplant:** Apptensions Infrastruktur ist für AWS geschrieben, und Makerkit Lite
-  setzt auf Supabase.
+Seed läuft komplett per Docker Compose auf einem Linux-Server Ihrer Wahl, etwa bei einem deutschen
+Hoster. Login, Datenbank und Dateispeicher (Garage, ein mitgelieferter S3-Speicher) laufen dort mit.
+Auch Open SaaS lässt sich von Hand auf jeden Host bringen, und BoxyHQ bringt Docker Compose mit.
+
+ixartz meldet Nutzer über Clerk an, einen gehosteten Dienst, und die Konten liegen dann bei Clerk.
+Das kann völlig in Ordnung sein, gehört aber ins Verarbeitungsverzeichnis.
+
+Bei anderen ist die Cloud fest eingeplant: Apptensions Infrastruktur ist für AWS geschrieben, und
+Makerkit Lite setzt auf Supabase.
 
 Stripe selbst ist in Deutschland, Österreich und der Schweiz [verfügbar][stripe-global], die
-Zahlungsdaten liegen also bei jedem dieser Kits bei Stripe. Das ist kein rechtlicher Rat, nur die
-Landkarte, mit der Sie zum Gespräch gehen.
+Zahlungsdaten liegen also bei jedem dieser Kits bei Stripe. Eine Rechtsberatung ersetzt das nicht,
+aber mit dieser Landkarte gehen Sie besser vorbereitet ins Gespräch.
 
-## Wann ist ein anderes Kit die bessere Wahl?
+## Wann ein anderes Kit besser passt
 
-- **Open SaaS**, wenn Sie an Einzelpersonen verkaufen und neben Stripe auch Polar oder Lemon
-  Squeezy wollen. Dafür nehmen Sie das Framework Wasp in Kauf.
-- **Next.js SaaS Starter**, wenn Sie eine kleine, gut lesbare Basis auf Next.js suchen und den Rest
+- Open SaaS, wenn Sie an Einzelpersonen verkaufen und neben Stripe auch Polar oder Lemon Squeezy
+  wollen. Dafür nehmen Sie das Framework Wasp in Kauf.
+- Next.js SaaS Starter, wenn Sie eine kleine, gut lesbare Basis auf Next.js suchen und den Rest
   selbst bauen.
-- **ixartz**, wenn Clerk für Sie passt und Sie Teams und Übersetzungen gratis wollen; Zahlungen
-  gibt es erst in den bezahlten Editionen Plus, Pro und Max.
-- **Apptension**, wenn Ihr Team Python schreibt: Zwei-Faktor-Login, Passkeys, SSO, drei Rollen,
-  Stripe und Admin, alles auf Django.
-- **BoxyHQ**, wenn Ihre Kunden Konzerne sind, die ab Tag eins SAML-SSO und SCIM verlangen.
-  Stripe-Abos pro Team sind ebenfalls dabei.
+- ixartz, wenn Clerk für Sie passt und Sie Teams und Übersetzungen gratis wollen. Zahlungen gibt es
+  erst in den bezahlten Editionen Plus, Pro und Max.
+- Apptension, wenn Ihr Team Python schreibt. Zwei-Faktor-Login, Passkeys, SSO, drei Rollen, Stripe
+  und Admin laufen dort auf Django.
+- BoxyHQ, wenn Ihre Kunden Konzerne sind, die ab Tag eins SAML-SSO und SCIM verlangen. Stripe-Abos
+  pro Team sind ebenfalls dabei.
 
-## Was bringt Seed mit?
+## Seed ist für Teams, die zahlen, auf Ihrem eigenen Server
 
-Seed ist für ein Produkt gedacht, für das Teams zahlen, auf einem Server, den Sie kontrollieren.
-Auf `main` heute: Login per Passwort, Passkey, Google, GitHub und E-Mail-Link, ein zweiter Faktor
-per Authenticator-App, Gruppen mit vier Rollen und Einladungen, Stripe-Abrechnung pro Mitglied mit
-Gratis-Plan und 14 Tagen Testphase, ein Admin-Panel auf eigener Domain, ein Audit-Log,
-Benachrichtigungen in der App, per Web-Push und in Telegram, eine offlinefähige App und neun
-Sprachen, Deutsch eingeschlossen.
+Auf `main` meldet man sich heute per Passwort, Passkey, Google, GitHub oder E-Mail-Link an, mit
+einer Authenticator-App als zweitem Faktor. Gearbeitet wird in Gruppen mit vier Rollen, in die man
+sich gegenseitig einlädt.
 
-Die Grenzen, ehrlich: nur Stripe, Werkzeuge und Tests brauchen Deno (die Server
-selbst laufen auch auf [Node und Bun][runtime]), kein Serverless, und es gibt einen einzigen Maintainer, mich.
+Stripe rechnet pro Gruppenmitglied ab, mit Gratis-Plan und 14 Tagen Testphase.
 
-## Und jetzt?
+Das Admin-Panel hat eine eigene Domain und ein Audit-Log. Dazu kommen Benachrichtigungen in der App,
+per Web-Push und in Telegram, und eine offlinefähige App.
+
+Die Oberfläche gibt es in neun Sprachen, Deutsch eingeschlossen.
+
+Was Seed nicht kann:
+
+- Es rechnet nur über Stripe ab.
+- Werkzeuge und Tests brauchen Deno, auch wenn die Server selbst auf [Node und Bun][runtime] laufen.
+- Es braucht einen Server. Serverless geht nicht.
+- Es gibt einen einzigen Maintainer, mich.
+
+## Wer zahlt, entscheidet über das Kit
 
 Zwei Fragen entscheiden fast alles: Wer zahlt, eine Person oder ein Team, und wo dürfen die Daten
-liegen? Wenn die Antworten „Teams“ und „auf meinem Server“ lauten, testen Sie die
+liegen?
+
+Wenn die Antworten „Teams“ und „auf meinem Server“ lauten, testen Sie die
 [Live-Demo](https://app.seedsaas.com) auf Deutsch, werfen einen Blick auf den
 [Vergleich mit bezahlten Kits](/de/compare) und starten mit dem [Repository][seed].
 
