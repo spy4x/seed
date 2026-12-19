@@ -40,8 +40,8 @@ Apple's rules on selling a digital subscription outside its in-app purchase diff
 keep changing: an app on the US storefront may now link to a web checkout, and elsewhere it mostly
 may not (App Review guidelines 3.1.1, 3.1.1(a) and 3.1.3,
 <https://developer.apple.com/app-store/review/guidelines/>). So the iOS app sells nothing,
-anywhere: people subscribe on the website and sign in to the app with their account. The Android app sells nothing
-the same way, with its own marker ([The Android app](android.md#the-app-sells-nothing)), so this
+anywhere: people subscribe on the website and sign in to the app with their account. The Android app
+sells nothing the same way, with its own marker ([The Android app](android.md#the-app-sells-nothing)), so this
 section holds for both. With the marker in the user agent, the SPA's root turns `SellingContext`
 (`libs/ui/selling.ts`) off, and:
 
