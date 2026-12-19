@@ -1,7 +1,7 @@
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
-import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
+import { Link } from "@spy4x/preact-ui/link"
 import {
   type ExistingAccountAnswer,
   OAUTH_PROVIDER_NAMES,
@@ -224,16 +224,14 @@ function AccountExists(
       </div>
       {account.password && (
         <p class="text-center text-sm">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            class={TOUCH_TARGET}
+          <Link
+            href={withNext(SCREEN_PATHS.forgotPassword, next)}
+            navigate={() => onForgotPassword()}
+            class="pc-link inline-flex min-h-11 items-center sm:min-h-0"
             data-e2e="sign-up-exists-forgot"
-            onClick={onForgotPassword}
           >
             {t.t(`AuthScreen.forgotPassword`)}
-          </Button>
+          </Link>
         </p>
       )}
     </AuthCard>

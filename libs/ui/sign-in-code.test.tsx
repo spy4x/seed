@@ -367,6 +367,9 @@ describe("SignInCodeScreen with a dead code in the browser", () => {
     expect(find("h1").textContent).toBe("This code no longer works")
     expect(root!.querySelector("[data-e2e=mailed-code-step-code]")).toBeNull()
     expect(focused()).toBe("code-dead-new")
+    const other = find("[data-e2e=code-dead-different-address]")
+    expect(other.tagName).toBe("BUTTON")
+    expect(other.classList.contains("pc-link")).toBe(true)
 
     await press("[data-e2e=code-dead-new]")
     await press("[data-e2e=code-dead-different-address]")
