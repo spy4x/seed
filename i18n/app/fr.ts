@@ -62,7 +62,8 @@ export default {
     "Demandez à un administrateur si vous voulez savoir ce qui a changé.",
   "GroupActivity.loading": "Chargement de l’activité…",
   "GroupActivity.empty": "Il ne s’est encore rien passé.",
-  "GroupActivity.emptyHint": "Les modifications du groupe et de ses notes apparaissent ici.",
+  "GroupActivity.emptyHint":
+    "Les modifications du groupe, de ses notes et de ses étiquettes apparaissent ici.",
   "GroupActivity.emptyHintGroupOnly": "Les modifications du groupe apparaissent ici.",
   "GroupActivity.loadingMore": "Chargement…",
   "GroupActivity.loadMore": "Afficher plus",
@@ -690,7 +691,7 @@ export default {
   "Groups.roleEditor": "Éditeur",
   "Groups.roleAdmin": "Administrateur",
   "Groups.roleOwner": "Propriétaire",
-  "Groups.loadFailed": "Impossible de charger les groupes",
+  "Groups.loadFailed": "Impossible de charger les groupes.",
   "Groups.deleteFailed": "Impossible de supprimer le groupe",
   "Groups.restoreFailed": "Impossible de restaurer le groupe",
   "InvitationNew.back": "Retour aux membres",
@@ -1324,17 +1325,17 @@ export default {
   "NoteMessages.deleteConflict":
     "Quelqu’un a modifié cette note : elle n’a donc pas été supprimée.",
   "NoteMessages.gone": "Cette note a été supprimée.",
-  "NoteMessages.load": "Impossible de charger les notes",
+  "NoteMessages.load": "Impossible de charger les notes.",
   "NoteMessages.create": "Impossible de créer la note. Réessayez.",
-  "NoteMessages.save": "Impossible d’enregistrer la note",
-  "NoteMessages.delete": "Impossible de supprimer la note",
-  "NoteMessages.move": "Impossible de déplacer les notes",
+  "NoteMessages.save": "Impossible d’enregistrer la note.",
+  "NoteMessages.delete": "Impossible de supprimer la note.",
+  "NoteMessages.move": "Impossible de déplacer les notes.",
   "NoteMessages.moveOffline":
     "Il vous faut une connexion pour déplacer des notes. Réessayez une fois de retour en ligne.",
   "NoteMessages.moveNone": "Sélectionnez les notes à déplacer.",
   "NoteMessages.moveUnsaved":
     "Enregistrez ou abandonnez vos modifications avant de déplacer la note.",
-  "NoteMessages.restore": "Impossible de restaurer la note",
+  "NoteMessages.restore": "Impossible de restaurer la note.",
   "NoteMessages.restoreOffline":
     "Il vous faut une connexion pour restaurer une note. Réessayez une fois de retour en ligne.",
   "NoteMessages.restoreGone": "Cette note ne fait plus partie des notes supprimées.",
