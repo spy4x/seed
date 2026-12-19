@@ -86,6 +86,7 @@ export const GROUPS: TestGroup[] = [
       `tests/api-error-shape.test.ts`,
       `tests/api-spa-switch.test.ts`,
       `tests/api-notes-switch.test.ts`,
+      `tests/realtime-listeners.test.ts`,
     ],
   },
   {
