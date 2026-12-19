@@ -16,7 +16,8 @@ and the API routes those pages call.
 ## The registered modules
 
 Two registries list the same ids in the same order, the rail's order. A test on each side holds
-them to it: `apps/admin/src/modules/registry.test.ts` and `apps/api/routes/admin/+routes.test.ts`.
+them to it: `apps/admin/src/modules/registry.test.ts`, `apps/api/routes/admin/+routes.test.ts` and
+`apps/api/routes/admin/registry.test.ts`.
 
 | Id              | Pages                                                       | API under `/api/admin` |
 | --------------- | ----------------------------------------------------------- | ---------------------- |

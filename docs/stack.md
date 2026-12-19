@@ -2,16 +2,17 @@
 
 Boundaries and transport rules are decided in
 [ADR 001](decisions/001-deno-platform-template.md) and
-[ADR 002](decisions/002-realtime-transport-and-sync.md). This file only records
+[ADR 002](decisions/002-realtime-transport-and-sync.md) and
+[ADR 003](decisions/003-swappable-transport-and-local-data.md). This file only records
 what is running and how it is deployed.
 
 ## Apps
 
 | App | Stack | Transport |
 | --- | ----- | --------- |
-| `apps/api` | Deno, Node or Bun (`APP_RUNTIME`, [apps.md](apps.md#runtime)), Hono | REST plus the `/api/ws` socket for group calls (ADR 002) |
-| `apps/spa` | Preact, Vite, PWA | Group, note, profile and push calls over the socket; REST for auth, bootstrap and the pull |
-| `apps/mpa` | Preact, a small Fresh-compatible layer built with Vite ([website-server.md](website-server.md)) | The public website; REST to the API for the newsletter, the blog, the catalog and the contact links |
+| `apps/api` | Deno, Node or Bun (`APP_RUNTIME`, [apps.md](apps.md#runtime)), Hono | REST, `POST /api/call/<name>` for group calls, plus the optional `/api/ws` socket (ADR 003) |
+| `apps/spa` | Preact, Vite, PWA | Group, note, profile and push calls over `POST /api/call/<name>` or the socket when open; REST for auth, bootstrap and the pull |
+| `apps/mpa` | Preact, `@spy4x/preact-server` built with Vite ([website-server.md](website-server.md)) | The public website; REST to the API for the newsletter, the blog, the catalog and the contact links |
 | `apps/worker` | Deno, Node or Bun (`APP_RUNTIME`) | No inbound transport; drains `outbox_events` |
 
 ## Services in compose
@@ -519,6 +520,6 @@ publishes the images (`.woodpecker/release.yml`). A product can deploy every pus
   ADR 002.
 - Validate every input server-side; the client is untrusted.
 - HTTPS everywhere.
-- Standard log fields: `request_id`, `user_id`, `group_id`, route, duration.
+- Standard log fields: `requestId`, `userId`, `groupId`, `method`, `route`.
 - Per-feature security checklist: authentication, authorization, input
   validation, rate limiting.
