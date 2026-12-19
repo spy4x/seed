@@ -463,6 +463,7 @@ const detail: AdminUserDetail = {
     createdAt: "2026-10-13T10:00:00.000Z",
   }],
   trialUsedAt: null,
+  twoFactorOn: false,
   preferences: {
     value: {
       theme: "dark",
@@ -536,6 +537,16 @@ describe("one person in the admin app", () => {
     const panel = find("[role=tabpanel]")
     expect(panel.textContent).toContain("Billing trialUsed ")
     expect(panel.querySelector(`time[datetime="${trialUsedAt}"]`)).not.toBeNull()
+  })
+
+  it("says on the Overview whether the person has a second factor on", async () => {
+    await mount(<AdminUserScreen {...userProps([])} />)
+    expect(find("[data-e2e=admin-user-two-factor]").textContent).toContain("Off")
+
+    await mount(
+      <AdminUserScreen {...userProps([], { detail: { ...detail, twoFactorOn: true } })} />,
+    )
+    expect(find("[data-e2e=admin-user-two-factor]").textContent).toContain("On")
   })
 
   it("shows the person's language and region read-only on the Overview, with their time now", async () => {

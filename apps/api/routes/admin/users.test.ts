@@ -417,6 +417,7 @@ describe("one person's page on the public demo", () => {
       audit(1, AuthAuditEventType.NEWSLETTER_SUBSCRIBERS_EXPORTED, "news:12"),
     ],
     trialUsedAt: null,
+    twoFactorOn: false,
     preferences: {
       value: DEFAULT_PREFERENCES,
       version: 0,
