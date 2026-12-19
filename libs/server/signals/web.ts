@@ -17,6 +17,7 @@ import {
 } from "@spy4x/integrations/umami"
 import { WEBSITE_STATS_SETTINGS } from "@domain/identity"
 import type { EnvReader } from "@spy4x/platform/server/process"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 
 /** The windows always read besides the period asked for, in days. */
 export const WEB_WINDOWS = [7, 28] as const
@@ -38,8 +39,6 @@ export const BREAKDOWN_ROWS = 10
 
 /** The optional setting naming the event that counts as the main action, such as `try-demo`. */
 export const GOAL_SETTING = `SIGNALS_GOAL_EVENT`
-
-const DAY_MS = 86_400_000
 
 /** One row of a breakdown: a value and its count. */
 export interface WebRow {
@@ -119,7 +118,7 @@ export async function readWebSignals(
       token: setup.token,
       fetch: setup.fetch,
       websiteId: setup.websiteId,
-      startAt: endAt - span * DAY_MS,
+      startAt: endAt - span * ONE_DAY_IN_MILLISECONDS,
       endAt,
     }
     const withBreakdowns = span >= BREAKDOWN_FROM_DAYS
