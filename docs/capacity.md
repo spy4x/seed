@@ -4,8 +4,7 @@
 
 How much load one Seed server carries, measured with the k6 scenarios in `tests/load/`.
 
-**These are numbers from a developer laptop, not from a production server.** A run on a Hetzner
-server of production size is still to do; its numbers will replace these as the ones to plan with.
+**These are numbers from a developer laptop, not from a production server.**
 
 ## The scenarios
 

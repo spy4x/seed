@@ -26,8 +26,9 @@
 # enabled for the tag event).
 #
 # The three product images start from the base image, and kaniko can only start from an image in a
-# registry, so `publish-base` runs first and the others pull the base from Docker Hub. The images
-# are therefore public, as the base must be readable without a login.
+# registry, so `publish-base` runs first and the others pull the base from Docker Hub. The base is
+# therefore public, as it must be readable without a login; it holds no source. The other images
+# are pushed with the token and may be private.
 #
 # Every runtime variable is written `$$`, so Woodpecker leaves it for the shell. Images are pinned
 # by digest, so a moved tag cannot change what runs next to the token.

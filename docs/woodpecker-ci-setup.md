@@ -271,7 +271,8 @@ branch runs the deploy. A failed deploy turns that push pipeline red; fix it bef
 1. In the Woodpecker server, make the global secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`
    available to the `tag` event.
 2. Set `IMAGE_PREFIX` at the top of `release.yml` (the Docker Hub name, without the image suffix).
-3. Keep the images public: the product images start from the published base image.
+3. Keep `<IMAGE_PREFIX>-base` public: the product images start from the published base image,
+   which kaniko pulls without a login. The other seven may be private ([releases](releases.md)).
 
 Steps: `guard` (the tagged commit must be an ancestor of `main`), `build-base`, `publish-base`, then
 `build-api`, `build-spa` and `build-mpa` in parallel, each followed by its `publish-*`. Kaniko
@@ -306,10 +307,15 @@ curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/2 | 
 
 ## Changing the Deno version
 
-Change the tag in every `image: denoland/deno:<version>` line of `ci.yml`, and the release URL and
-SHA-256 in `runtimes` and in `infra/ci/playwright.dockerfile`, then publish a new CI image and pin
-it in the four browser steps of `ci-browser.yml` (above). `ready` in `ci-browser.yml` pins the
-Deno image by tag and digest: update both. Keep them equal to `DENO_VERSION` in `infra/envs/.env.example` and `Dockerfile.base`.
+Change `DENO_VERSION` in `infra/envs/.env.example`, then run
+`deno task test tests/deno-version.test.ts`: it names every other pin that differs (workflows,
+Dockerfiles, `e2e/spa/run.sh`, `docs/self-improving.md`). Change those. The test cannot check what
+follows them, so also:
+
+- Replace each digest after `@sha256:` (`denoland/deno` images in the workflows and the `.node` and
+  `.bun` Dockerfiles) and the SHA-256 beside each `releases/download` URL (`ci.yml`,
+  `infra/ci/playwright.dockerfile`).
+- Publish a new CI image and pin it in the four browser steps of `ci-browser.yml` (above).
 
 ## Running the steps locally
 
