@@ -1,6 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { type ComposeHost, DRY_RUN_TIMEOUT_MS, runCompose } from "./compose.ts"
+import { ASK_TIMEOUT_MS, type ComposeHost, runCompose } from "./compose.ts"
 import type { PostgresDataFacts } from "./postgres-data.ts"
 
 const ENV = { ENV: "prod", PROJECT: "app" }
@@ -13,6 +13,10 @@ interface Answers {
   ps?: string;
   /** `compose --dry-run up -d`. */
   dryRun?: string;
+  /** `compose ps -a` exits 1. */
+  psFails?: boolean;
+  /** `compose --dry-run up -d` misses its deadline: the host throws, as the real one does. */
+  dryRunTimesOut?: boolean;
   /** The TCP ports something listens on. */
   listening?: number[];
   /** Whether infra/configs/vapid.json exists; true when left out. */
@@ -48,12 +52,14 @@ function host(
   deadlines: Record<string, number | undefined>;
   probed: string[];
   errors: string[];
+  logs: string[];
 } {
   const ran: string[] = [];
   const deadlines: Record<string, number | undefined> = {};
   const asked: string[] = [];
   const probed: string[] = [];
   const errors: string[] = [];
+  const logs: string[] = [];
   const tail = (args: string[]) => args.slice(args.indexOf("./infra/envs/.env") + 1).join(" ");
   return {
     ran,
@@ -61,6 +67,7 @@ function host(
     deadlines,
     probed,
     errors,
+    logs,
     readEnv: () => Promise.resolve(ENV),
     facts: () =>
       Promise.resolve({
@@ -89,10 +96,13 @@ function host(
         : line === "config --no-interpolate --format json"
         ? RAW_CONFIG
         : line.includes("ps -a")
-        ? answers.ps ?? ""
+        ? answers.psFails ? undefined : answers.ps ?? ""
         : undefined;
       const fail = { code: 1, stdout: "", stderr: "unknown command" };
       if (line === "--dry-run up -d") {
+        if (answers.dryRunTimesOut) {
+          return Promise.reject(new Error("compose did not answer within 60 seconds"));
+        }
         return Promise.resolve(
           answers.dryRun === undefined ? fail : { code: 0, stdout: "", stderr: answers.dryRun },
         );
@@ -103,7 +113,7 @@ function host(
       probed.push(`${hostIp}:${port}`);
       return Promise.resolve(answers.listening?.includes(port) ?? false);
     },
-    log: () => {},
+    log: (message) => logs.push(message),
     error: (message) => errors.push(message),
   };
 }
@@ -230,9 +240,25 @@ Deno.test("when the images cannot be built for a network change, no container is
 });
 
 Deno.test("a network that only has to be created removes nothing", async () => {
-  const h = host({}, { config: CONFIG, dryRun: " Network app_default Creating \n" });
+  const h = host({}, {
+    config: CONFIG,
+    dryRun: " Network app_default Creating \n",
+    ps: row("api", "running"),
+  });
   expect(await runCompose(["up", "-d"], h)).toBe(0);
+  expect(h.asked).toContain("--dry-run up -d");
   expect(h.ran).toEqual(["proxy network", "build deno-base", "up -d db migrate api spa", "up -d"]);
+});
+
+Deno.test("when the containers cannot be listed the dry run is still asked, the start goes on, and one line says so", async () => {
+  const h = host({}, { config: CONFIG, psFails: true, dryRun: "" });
+  expect(await runCompose(["up", "-d"], h)).toBe(0);
+  expect(h.asked).toContain("--dry-run up -d");
+  expect(h.ran).toEqual(["proxy network", "build deno-base", "up -d db migrate api spa", "up -d"]);
+  const lines = h.logs.filter((line) => line.includes("going on without it"));
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toContain("ps -a");
+  expect(lines[0]).toContain("exited 1");
 });
 
 Deno.test("a project with no container yet starts without the dry run, which never returns on a fresh machine", async () => {
@@ -242,14 +268,18 @@ Deno.test("a project with no container yet starts without the dry run, which nev
   expect(h.ran).toEqual(["proxy network", "build deno-base", "up -d db migrate api spa", "up -d"]);
 });
 
-Deno.test("the dry run has a deadline, and one that misses it still starts the project", async () => {
-  // The fake answers a missed deadline as the real host does: a non-zero exit, nothing printed.
-  const h = host({}, { config: CONFIG, ps: row("api", "running") });
+Deno.test("every read-only call has a deadline, and one that misses it still starts the project with one line logged", async () => {
+  // The fake throws on a missed deadline, as the real host does.
+  const h = host({}, { config: CONFIG, ps: row("api", "running"), dryRunTimesOut: true });
   expect(await runCompose(["up", "-d", "--build"], h)).toBe(0);
-  expect(h.deadlines["--dry-run up -d"]).toBe(DRY_RUN_TIMEOUT_MS);
-  expect(h.deadlines["config --format json"]).toBeUndefined();
+  expect(Object.keys(h.deadlines).length).toBeGreaterThan(3);
+  for (const deadline of Object.values(h.deadlines)) expect(deadline).toBe(ASK_TIMEOUT_MS);
   expect(h.ran).toEqual(["proxy network", "build deno-base", PRODUCT, "up -d --build"]);
   expect(h.errors).toEqual([]);
+  const lines = h.logs.filter((line) => line.includes("going on without it"));
+  expect(lines).toHaveLength(1);
+  expect(lines[0]).toContain("--dry-run up -d");
+  expect(lines[0]).toContain("did not answer within 60 seconds");
 });
 
 Deno.test("a start that names a service, and any other command, asks the engine nothing first", async () => {
