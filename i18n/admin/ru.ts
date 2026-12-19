@@ -909,6 +909,12 @@ export default {
     "many": "{count} слов · {minutes} мин чтения",
     "other": "{count} слова · {minutes} мин чтения",
   },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} символ · {minutes} мин чтения",
+    "few": "{count} символа · {minutes} мин чтения",
+    "many": "{count} символов · {minutes} мин чтения",
+    "other": "{count} символа · {minutes} мин чтения",
+  },
   "AdminBlogEditor.previewError": "Не удалось показать предпросмотр. Попробуйте чуть позже.",
   "AdminBlogEditor.rendering": "Готовим предпросмотр",
   "AdminBlogEditor.untitled": "Без заголовка",

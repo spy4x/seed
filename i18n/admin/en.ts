@@ -846,6 +846,10 @@ export default {
     "one": "{count} word · {minutes} min read",
     "other": "{count} words · {minutes} min read",
   },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} character · {minutes} min read",
+    "other": "{count} characters · {minutes} min read",
+  },
   "AdminBlogEditor.previewError": "Couldn't show the preview. Try again in a moment.",
   "AdminBlogEditor.rendering": "Rendering the preview",
   "AdminBlogEditor.untitled": "Untitled",

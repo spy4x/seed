@@ -891,6 +891,11 @@ export default {
     "many": "{count} palavras · {minutes} min de leitura",
     "other": "{count} palavras · {minutes} min de leitura",
   },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} caractere · {minutes} min de leitura",
+    "many": "{count} caracteres · {minutes} min de leitura",
+    "other": "{count} caracteres · {minutes} min de leitura",
+  },
   "AdminBlogEditor.previewError":
     "Não foi possível mostrar a pré-visualização. Tente de novo daqui a pouco.",
   "AdminBlogEditor.rendering": "Gerando a pré-visualização",

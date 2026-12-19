@@ -1,4 +1,4 @@
-import { asciiSlug } from "@spy4x/platform/universal/text"
+import { asciiSlug, countWords } from "@spy4x/platform/universal/text"
 import { textDirection, type Translator } from "@spy4x/platform/universal/i18n"
 import {
   BLOG_DESCRIPTION_MAX_LENGTH,
@@ -162,9 +162,14 @@ export function followTitle(previous: BlogDraft, next: BlogDraft, locked: boolea
   return { ...next, slug: blogSlugFromTitle(next.title) }
 }
 
-/** How many words the Markdown has, counted as `readingMinutes` counts them. */
-export function blogWordCount(markdown: string): number {
-  return markdown.match(/\S+/g)?.length ?? 0
+/**
+ * The Markdown's length, counted as `readingMinutes` counts it: each Han, Hiragana or
+ * Katakana character is one, and so is each other word. The unit is `characters`
+ * when those characters outnumber the words, else `words`.
+ */
+export function blogWordCount(markdown: string): { count: number; unit: `words` | `characters` } {
+  const { words, cjkCharacters } = countWords(markdown)
+  return { count: words + cjkCharacters, unit: cjkCharacters > words ? `characters` : `words` }
 }
 
 /** The catalog keys of the editor's own messages start with this; any other message is the API's. */

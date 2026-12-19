@@ -880,6 +880,10 @@ export default {
     "one": "{count} Wort · {minutes} Min. Lesezeit",
     "other": "{count} Wörter · {minutes} Min. Lesezeit",
   },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} Zeichen · {minutes} Min. Lesezeit",
+    "other": "{count} Zeichen · {minutes} Min. Lesezeit",
+  },
   "AdminBlogEditor.previewError":
     "Die Vorschau lässt sich gerade nicht anzeigen. Versuche es gleich noch einmal.",
   "AdminBlogEditor.rendering": "Vorschau wird erstellt",
