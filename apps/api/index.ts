@@ -23,7 +23,7 @@ import { notificationCursor } from "./services/notification-cursor.ts"
 import { createGroupActivityRoute } from "./routes/group-activity.ts"
 import { createGroupsRoute } from "./routes/groups.ts"
 import { createGroupFilesRoute } from "./routes/group-files.ts"
-import { createGroupFileRateLimits } from "./features/groups/file-rate-limits.ts"
+import { groupFileRateLimits } from "./services/group-file-rate-limits.ts"
 import { createImportsRoute } from "./routes/imports.ts"
 import { createApiTokensRoute } from "./routes/api-tokens.ts"
 import { mountFeatureRoutes } from "./features/feature-routes.ts"
@@ -576,9 +576,7 @@ app.route(
     exportGroup: (command) => commandBus.execute(command),
     check: (query) => queryBus.execute(query),
     importGroup: (command) => commandBus.execute(command),
-    rateLimits: createGroupFileRateLimits({
-      store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
-    }),
+    rateLimits: groupFileRateLimits,
     expectedOrigin,
   }),
 )
