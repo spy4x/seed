@@ -627,6 +627,18 @@ Deno.test("a code to a new address makes the account with the address proven, an
   })
 })
 
+Deno.test("a code to a new address from a German page names the account's first group in German", async () => {
+  await withFixture(async (fixture) => {
+    const person = fixture.browser()
+    const code = await fixture.codeFor(person, "new@example.com", undefined, "de")
+
+    await person.call("POST", "/auth/code/verify", { code })
+
+    const groups = await fixture.sql<{ name: string }[]>`SELECT name FROM groups`
+    expect(groups.map((group) => group.name)).toEqual(["Persönlich"])
+  })
+})
+
 Deno.test("a code to an account with an authenticator app still owes the app's code", async () => {
   await withFixture(async (fixture) => {
     const owner = await fixture.account("ada@example.com")

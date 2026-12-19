@@ -2430,4 +2430,5 @@ export default {
     "Los datos del grupo en hojas de cálculo: un archivo CSV por cada tipo de elemento, en UTF-8 y con una fila de encabezados. Las fechas y horas están en formato ISO 8601, en UTC. Para llevar el grupo a otra app, descarga el archivo JSON: solo ese archivo se puede importar.",
   "GroupSpreadsheets.notSpreadsheets":
     "No disponible como hoja de cálculo (está en el archivo JSON):",
+  "FirstGroup.name": "Personal",
 } satisfies Catalog

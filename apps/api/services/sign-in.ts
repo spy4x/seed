@@ -67,6 +67,8 @@ import type { InvitationPlan } from "@server/groups/postgres-invitation-reposito
 import { ipHint } from "@spy4x/net/ip"
 import { deviceName } from "@spy4x/net/user-agent"
 import { GroupError } from "@domain/groups"
+import { firstGroupName } from "@server/groups/group-store.ts"
+import { signUpLanguage } from "./sign-up-language.ts"
 import {
   type AuthAuditBase,
   AuthAuditEventType,
@@ -331,7 +333,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     }
     if (user.blockedAt) return null
     try {
-      await db.group.ensureFirst({ id: uuidV7(), name: "Personal" }, user.id)
+      await db.group.ensureFirst({ id: uuidV7() }, user.id)
     } catch (error) {
       if (error instanceof GroupError && error.code === "USER_NOT_ACTIVE") return null
       throw error
@@ -539,6 +541,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     authUserId: number,
     email: string | null,
     firstGroupId: string,
+    language: string | null | undefined,
   ): Promise<User> {
     const user = await tx.user.createForAuthUser(authUserId, {
       firstName: "",
@@ -547,7 +550,8 @@ export function createSignIn(options: SignInOptions): SignIn {
       role: UserRole.VIEWER,
       lastLoginAt: new Date(),
     })
-    await tx.group.createFirst({ id: firstGroupId, name: "Personal" }, user.id)
+    const name = firstGroupName(signUpLanguage(language, c.req.header("accept-language")))
+    await tx.group.createFirst({ id: firstGroupId, name }, user.id)
     // The worker makes the welcome note, so a slow job never holds up the sign-up.
     await tx.starterData.queue(user.id)
     await tx.authAudit.insert(auditRow(c, user.id, AuthAuditEventType.SIGNED_UP, email))

@@ -18,6 +18,7 @@ import { recordAccessChange } from "./group-change-log.ts"
 import { notifyOwnershipReceived, notifyRemoved, notifyRoleChanged } from "./group-notifications.ts"
 import { revokeInvitationsOf } from "./invitation-revocation.ts"
 import {
+  accountFirstGroupName,
   auditGroupEvent,
   getGroupSummaryForMember,
   hasActiveGroup,
@@ -26,7 +27,6 @@ import {
   lockMemberRoles,
   lockUsers,
   type MemberRow,
-  REPLACEMENT_GROUP_NAME,
 } from "./group-store.ts"
 
 interface MemberSummaryRow extends postgres.Row {
@@ -285,6 +285,10 @@ async function dropMember(
   await sql`DELETE FROM group_members WHERE group_id = ${groupId} AND user_id = ${userId}`
   await apiTokenRows(sql).revoke({ userId, groupId }, `membership-ended`)
   if (!await hasActiveGroup(sql, userId)) {
-    await insertFirstGroup(sql, { id: uuidV7(), name: REPLACEMENT_GROUP_NAME }, userId)
+    await insertFirstGroup(
+      sql,
+      { id: uuidV7(), name: await accountFirstGroupName(sql, userId) },
+      userId,
+    )
   }
 }

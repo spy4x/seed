@@ -179,6 +179,21 @@ Deno.test("delete: a member whose only group it was gets a new one, others keep 
   })
 })
 
+Deno.test("delete: the new group of a member who saved German is named in German", async () => {
+  await withSchema(async (sql) => {
+    const { repository, groupId, owner, onlyHere } = await team(sql)
+    await sql`
+      INSERT INTO user_preferences (user_id, value, version)
+      VALUES (${onlyHere}, ${sql.json({ language: "de" })}, 1)
+    `
+
+    await repository.softDelete(groupId, owner)
+
+    const stranded = (await repository.listForUser(onlyHere, { limit: 10 })).groups
+    expect(stranded.map((group) => group.name)).toEqual(["Persönlich"])
+  })
+})
+
 Deno.test("delete: nobody keeps the deleted group selected", async () => {
   await withSchema(async (sql) => {
     const { repository, groupId, owner, editor, onlyHere } = await team(sql)

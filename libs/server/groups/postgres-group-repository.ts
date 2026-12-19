@@ -224,7 +224,7 @@ export class PostgresGroupRepository implements GroupRepository {
     await createFirstGroup(this.sql, input, userId)
   }
 
-  async ensureFirst(input: FirstGroupInput, userId: number): Promise<void> {
+  async ensureFirst(input: { id: string; name?: string }, userId: number): Promise<void> {
     await ensureFirstGroup(this.sql, input, userId)
   }
 

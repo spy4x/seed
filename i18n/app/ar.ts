@@ -2598,4 +2598,5 @@ export default {
   "GroupSpreadsheets.readme":
     "بيانات المجموعة في جداول بيانات: ملف CSV لكل نوع من العناصر، بترميز UTF-8 مع صف للعناوين. التواريخ والأوقات بتنسيق ISO 8601 وبتوقيت UTC. لنقل المجموعة إلى تطبيق آخر، نزّل ملف JSON بدلًا من ذلك: فهو الملف الوحيد الذي يمكن استيراده.",
   "GroupSpreadsheets.notSpreadsheets": "غير متاح كجدول بيانات (موجود في ملف JSON):",
+  "FirstGroup.name": "شخصية",
 } satisfies Catalog

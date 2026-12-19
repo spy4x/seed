@@ -2233,4 +2233,5 @@ export default {
   "GroupSpreadsheets.readme":
     "This group's data as spreadsheets: one CSV file for each kind of item, UTF-8 with a heading row. Dates and times are ISO 8601, in UTC. To move the group to another app, download the JSON file instead: only that file can be imported.",
   "GroupSpreadsheets.notSpreadsheets": "Not available as a spreadsheet (the JSON file holds them):",
+  "FirstGroup.name": "Personal",
 } satisfies Catalog
