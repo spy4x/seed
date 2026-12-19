@@ -381,6 +381,7 @@ describe("the subscription pages", () => {
     // A reload of the page the browser lands on is a GET: it asks the API for nothing.
     expect(response.status).toBe(303)
     expect(response.headers.get("location")).toBe("/subscribe?state=sent")
+    expect(response.headers.get("cache-control")).toBe("no-store")
     const landed = await app(new Request(`${config.webAppOrigin}/subscribe?state=sent`), info)
     expect(landed.status).toBe(200)
     expect(await landed.text()).toContain("Check your inbox")
@@ -464,6 +465,7 @@ describe("the subscription pages", () => {
     expect(apiCalls()).toEqual([{ method: "POST", url: "/api/subscribers/confirm", body: token }])
     expect(response.status).toBe(303)
     expect(response.headers.get("location")).toBe("/subscribe/confirm?state=done")
+    expect(response.headers.get("cache-control")).toBe("no-store")
   })
 
   it("confirms with the language of the confirm page, so the welcome mail uses it (#527)", async () => {
@@ -489,7 +491,31 @@ describe("the subscription pages", () => {
     const response = await appWith(fetch)(formPost("/subscribe/confirm", token), info)
 
     expect(response.status).toBe(400)
+    expect(response.headers.get("cache-control")).toBe("no-store")
     expect(await response.text()).toContain("This link has expired")
+  })
+
+  it("keeps the redirect from a newsletter address with a trailing slash out of caches, token and all", async () => {
+    const { fetch } = subscribersApi(() => Response.json({ state: "confirm" }))
+    const app = appWith(fetch)
+
+    for (const path of ["/subscribe/confirm", "/unsubscribe", "/es/unsubscribe"]) {
+      const response = await app(new Request(`${config.webAppOrigin}${path}/?${tokenQuery}`), info)
+
+      expect(response.status, path).toBe(301)
+      expect(response.headers.get("location"), path).toBe(`${path}?${tokenQuery}`)
+      expect(response.headers.get("cache-control"), path).toBe("no-store")
+    }
+  })
+
+  it("leaves the redirect from a page that is no newsletter address to the browser's cache rules", async () => {
+    const response = await appWith(subscribersApi(() => Response.json({})).fetch)(
+      new Request(`${config.webAppOrigin}/page/`),
+      info,
+    )
+
+    expect(response.status).toBe(301)
+    expect(response.headers.get("cache-control")).toBeNull()
   })
 
   it("shows whom an unsubscribe link names, sends no Referer and keeps the page out of caches", async () => {
