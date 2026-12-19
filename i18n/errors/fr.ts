@@ -200,6 +200,8 @@ export default {
   "Reason.POST_NOT_FOUND": "Cet article de blog n’existe plus.",
   "Reason.REVISION_NOT_FOUND": "Cette version précédente n’existe plus.",
   "Reason.PROVIDER_ERROR": "Le prestataire de paiement n’a pas répondu. Réessayez.",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "Reconnectez-vous avec l’une de vos méthodes de connexion, puis transférez la propriété dans les minutes qui suivent.",
   "Reason.REQUEST_ORIGIN_INVALID":
     "Impossible de vérifier l’origine de cette requête. Rechargez la page et réessayez.",
   "Reason.ROLE_INSUFFICIENT": "Votre rôle dans ce groupe ne le permet pas.",
@@ -234,6 +236,11 @@ export default {
   "Reason.FILES_OFF":
     "Les fichiers ne sont pas configurés sur ce serveur : impossible d’envoyer ou de télécharger quoi que ce soit.",
   "Reason.TRACKING_OFF": "Les liens de suivi nécessitent l’adresse du site web.",
+  "Reason.AI_OFF":
+    "Écrire des publications nécessite un modèle de langage, et aucun n’est configuré sur ce serveur.",
+  "Reason.AI_BUDGET_SPENT":
+    "Les jetons de ce mois pour écrire des publications sont épuisés. Réessayez plus tard.",
+  "Reason.AI_FAILED": "Le modèle n’a pas écrit la publication. Réessayez plus tard.",
   "Reason.UNKNOWN_PLAN": "Ce forfait n’existe pas.",
   "Reason.UPLOADS_PENDING": "Attendez d’abord la fin des imports en cours.",
   "Reason.UPLOAD_BUDGET": "Vous avez atteint la limite d’imports par heure. Réessayez plus tard.",

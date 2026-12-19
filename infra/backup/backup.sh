@@ -157,7 +157,7 @@ restore() {
      where c.relkind in ('r', 'p') and n.nspname <> 'information_schema' and n.nspname !~ '^pg_'")
   if [ "$tables" != 0 ]; then
     log "Database ${PGDATABASE} holds ${tables} tables. A restore needs an empty database: nothing" \
-      "was changed (docs/backups.md)."
+      "was changed (docs/restore.md)."
     exit 1
   fi
   # Said before anything is loaded, so the person sees which backup they are getting.

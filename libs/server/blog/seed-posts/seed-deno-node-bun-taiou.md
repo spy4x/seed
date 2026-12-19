@@ -151,7 +151,8 @@ grep -rlE 'from "fresh' apps/mpa
 ロードマップにあなたのプロダクトを賭けるべきではありません。私のロードマップも含めてです。Seed
 はもともと Web 標準（Fetch、Web Crypto、WebSocket、ES モジュール）で作られていたので、難しかった
 のはファイルの配信、公開シグネチャに出てくる Deno の型、そしてサイトのレイヤーで、全面的な
-書き直しではありませんでした。
+書き直しではありませんでした。新しいプロダクトのランタイムを選んでいるなら、
+[Deno・Node・Bun 比較](/ja/blog/deno-node-bun-hikaku-saas)で 3 つを比べています。
 
 いつも使っているランタイムで[クイックスタート](https://github.com/spy4x/seed#quick-start)を
 試してみてください。うまくいかない手順があれば、実行した内容を添えて

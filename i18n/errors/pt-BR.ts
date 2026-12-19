@@ -189,6 +189,8 @@ export default {
   "Reason.POST_NOT_FOUND": "Este post não existe mais.",
   "Reason.REVISION_NOT_FOUND": "Esta versão anterior não existe mais.",
   "Reason.PROVIDER_ERROR": "O provedor de pagamento não respondeu. Tente de novo.",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "Entre de novo com uma das suas formas de entrar e transfira o grupo em poucos minutos.",
   "Reason.REQUEST_ORIGIN_INVALID":
     "Não conseguimos confirmar de onde veio esta solicitação. Recarregue a página e tente de novo.",
   "Reason.ROLE_INSUFFICIENT": "Sua função neste grupo não permite isto.",
@@ -220,6 +222,11 @@ export default {
   "Reason.FILES_OFF":
     "Os arquivos não estão configurados neste servidor, então não dá para enviar nem baixar nada.",
   "Reason.TRACKING_OFF": "Links de rastreamento precisam do endereço do site.",
+  "Reason.AI_OFF":
+    "Escrever publicações precisa de um modelo de linguagem, e nenhum está configurado neste servidor.",
+  "Reason.AI_BUDGET_SPENT":
+    "Os tokens deste mês para escrever publicações acabaram. Tente novamente mais tarde.",
+  "Reason.AI_FAILED": "O modelo não escreveu a publicação. Tente novamente mais tarde.",
   "Reason.UNKNOWN_PLAN": "Este plano não existe.",
   "Reason.UPLOADS_PENDING": "Espere os envios em andamento terminarem.",
   "Reason.UPLOAD_BUDGET": "Você chegou ao limite de envios por hora. Tente de novo mais tarde.",

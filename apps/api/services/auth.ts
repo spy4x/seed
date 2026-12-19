@@ -4,6 +4,7 @@
  *
  * @module
  */
+import { logger } from "./log.ts"
 import { createKvOAuthFlowStore } from "@spy4x/server/auth/oauth"
 import { createInvitationPlanOf } from "../features/billing/config.ts"
 import { billingSetup } from "./billing.ts"
@@ -14,6 +15,9 @@ import { db } from "./db.ts"
 import { enabledOAuthProviders } from "./oauth-providers.ts"
 import { createSignIn } from "./sign-in.ts"
 
+/** In the demo, how long a new guest's start waits for its sample groups (docs/demo.md). */
+const DEMO_GUEST_STARTER_DATA_WAIT_MS = 3_000
+
 /** The app's sign-in, configured from the environment. */
 export const signIn = createSignIn({
   db,
@@ -23,6 +27,7 @@ export const signIn = createSignIn({
   sessionMinutes: config.authSessionDurationMin,
   totpIssuer: config.domain,
   guests: config.guestMode,
+  guestStarterDataWaitMs: config.demo ? DEMO_GUEST_STARTER_DATA_WAIT_MS : 0,
   signUp: config.signUp,
   invitationPlan: createInvitationPlanOf(db.billing, billingSetup),
   oauth: {
@@ -41,7 +46,7 @@ export const signIn = createSignIn({
     },
     // In Valkey, whose `take` is atomic: a challenge is answered once, on any API process.
     kv,
-    log: (message) => console.warn(message),
+    log: (message) => logger.warn(message),
   },
 })
 

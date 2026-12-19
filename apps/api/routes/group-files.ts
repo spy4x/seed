@@ -18,6 +18,7 @@ import { createSameOriginMutationGuard } from "@spy4x/server/http/same-origin"
 import { actorFromAuth } from "../cqrs/actor.ts"
 import type { APIContext } from "../_types.ts"
 import { groupErrorResponse, GroupFeatureError } from "../features/groups/errors.ts"
+import { exportFileResponse } from "../features/groups/export-response.ts"
 import type { GroupFileRateLimits } from "../features/groups/file-rate-limits.ts"
 
 /** Room for the name beside the file in an import's body. */
@@ -79,34 +80,7 @@ export function createGroupFilesRoute(dependencies: GroupFilesRouteDependencies)
             requestId: c.get("requestId"),
           }),
         )
-        const encoder = new TextEncoder()
-        const bytes = (piece: string | Uint8Array) =>
-          typeof piece === "string" ? encoder.encode(piece) : piece
-        const iterator = file.chunks[Symbol.asyncIterator]()
-        // The first piece is read before the answer starts: a read that fails at once is a 500, not
-        // a 200 with half a file. A failure after it can only cut the download short, and a file cut
-        // short is not valid JSON, so an import refuses it, and a ZIP cut short has no directory.
-        const first = await iterator.next()
-        const body = new ReadableStream<Uint8Array>({
-          start(controller) {
-            if (first.done) controller.close()
-            else controller.enqueue(bytes(first.value))
-          },
-          async pull(controller) {
-            const next = await iterator.next()
-            if (next.done) controller.close()
-            else controller.enqueue(bytes(next.value))
-          },
-          // The person stopped the download: the cursor closes.
-          async cancel() {
-            await iterator.return?.()
-          },
-        })
-        return c.body(body, 200, {
-          "content-type": file.contentType,
-          "content-disposition": `attachment; filename="${file.fileName}"`,
-          "cache-control": "no-store",
-        })
+        return await exportFileResponse(c, file)
       },
     )
     .post(

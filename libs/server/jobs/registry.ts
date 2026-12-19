@@ -34,6 +34,10 @@ import {
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { SEAT_SYNC_JOB, seatSyncJob } from "../billing/seat-sync.ts"
+import {
+  DUPLICATE_SUBSCRIPTION_JOB,
+  duplicateSubscriptionJob,
+} from "../billing/duplicate-subscriptions.ts"
 import { blogPublishJob } from "../blog/blog-publish-job.ts"
 import { blogIndexNowJob } from "../blog/blog-indexnow-job.ts"
 import type { IndexNowSetup } from "./indexnow.ts"
@@ -275,6 +279,14 @@ export const JOBS: readonly JobDefinition[] = [
     about: { group: true },
     handler: ({ sql, provider, plans }) =>
       provider ? seatSyncJob({ sql, provider, plans }) : async () => {},
+  }),
+  defineJob({
+    kind: DUPLICATE_SUBSCRIPTION_JOB,
+    label: `Duplicate subscription refund`,
+    cannotCancel: `Cancelling it would leave the owner paying for a second subscription. ` +
+      `Cancel and refund it in Stripe first.`,
+    handler: ({ sql, provider, mail }) =>
+      provider ? duplicateSubscriptionJob({ sql, provider, log: mail.log }) : async () => {},
   }),
   defineJob({
     kind: PASSWORD_RESET_MAIL_JOB,

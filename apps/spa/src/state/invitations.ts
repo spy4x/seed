@@ -29,6 +29,8 @@ export interface InvitationFailure {
   /** The API's error code, such as `SEAT_PRICE_NOT_ACCEPTED`; `null` when there was no answer. */
   code: string | null
   plan: PlanRefusal | null
+  /** The API says the refusal is about the invitee's e-mail address. */
+  atEmail?: boolean
 }
 
 type Outcome<T> =
@@ -83,7 +85,12 @@ export function createInvitationsStore(
     return {
       ok: false,
       status: response.status,
-      failure: { message, code, plan: readPlanRefusal(error?.details) },
+      failure: {
+        message,
+        code,
+        plan: readPlanRefusal(error?.details),
+        atEmail: error?.fields?.email !== undefined,
+      },
     }
   }
 

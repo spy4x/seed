@@ -176,6 +176,7 @@ function TryIt({ origin }: { origin: string }): JSX.Element {
           </dl>
           <Button
             href={origin}
+            variant="secondary"
             size="lg"
             data-e2e="admin-demo-open"
             data-umami-event="try-admin"

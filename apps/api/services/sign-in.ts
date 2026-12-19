@@ -35,6 +35,7 @@
  * @module
  */
 
+import { logger } from "./log.ts"
 import type { Context, MiddlewareHandler } from "hono"
 import {
   type Auth,
@@ -129,6 +130,11 @@ export interface SignInOptions {
   passkeys?: PasskeyOptions
   /** Guest accounts (`guest-sign-in.ts`): one click into the app. Left out, on; off with `invite`. */
   guests?: boolean
+  /**
+   * Milliseconds a new guest's start waits for its starter data. Left out, 0: no wait. The API
+   * passes 3 000 while the demo is on (docs/demo.md).
+   */
+  guestStarterDataWaitMs?: number
   /**
    * Who may make an account (`sign-up-gate.ts`). Left out, `open`: the operator command line and
    * the demo seed build their sign-in so, and never meet the gate.
@@ -348,11 +354,11 @@ export function createSignIn(options: SignInOptions): SignIn {
    */
   function touchSession(sessionId: number, userId: number): void {
     sessions.touch(userId, sessionId).catch((error) => {
-      console.error("error: cannot record when a session was last used", error)
+      logger.error(`cannot record when a session was last used`, { error })
     })
     // The person's own "last seen": the same activity, throttled per person in the query.
     db.userSeen.touch(userId).catch((error) => {
-      console.error("error: cannot record when a user was last seen", error)
+      logger.error(`cannot record when a user was last seen`, { error })
     })
   }
 
@@ -368,7 +374,7 @@ export function createSignIn(options: SignInOptions): SignIn {
         // A guest's session is the only way back in, so a day of use renews it to a year.
         if (state.user.guestSince) {
           await guests.renew(c, state).catch((error) => {
-            console.error("error: cannot renew a guest's session", error)
+            logger.error(`cannot renew a guest session`, { error })
           })
         }
       }
@@ -460,6 +466,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     db,
     // A guest is an account nobody invited, so a server closed to strangers makes none.
     enabled: (options.guests ?? true) && signUpMode === `open`,
+    starterDataWaitMs: options.guestStarterDataWaitMs ?? 0,
     sessionsOver,
     cookie,
     auditRow,

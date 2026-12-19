@@ -1,8 +1,10 @@
 # API reference
 
 A personal API token lets a script or another service work with one of your groups without your
-password. The API covers notes for now: list, read, search, create, update, delete and restore
-them, and read their counts. An AI assistant can use the same token through the MCP endpoint:
+password. The API covers notes, their files, tags and the group itself for now: list, read, search,
+create, update, delete and restore notes, read their counts, list, upload, download and delete a
+note's files, list, read, create, update and delete tags, and read the group's details, members,
+activity and changes or export it. An AI assistant can use the same token through the MCP endpoint:
 [Connect an AI assistant](mcp.md).
 
 ## Quick start
@@ -55,9 +57,11 @@ The answer is the first page of notes:
 ## Your token
 
 - **One group.** A token works in the group you made it for and nowhere else.
-- **Access.** _Read only_ can list and read notes. _Read and write_ can also create them.
+- **Access.** _Read only_ can list and read notes, their files and tags, and read or export the
+  group. _Read and write_ can also change notes, files and tags. No token can change the group
+  itself, its members or its invitations.
 - **Your role still applies.** A token acts as you, so it can never do more than your role in the
-  group allows. A viewer's token cannot create notes, whatever its access.
+  group allows. A viewer's token cannot create notes or tags, whatever its access.
 - **Expiry.** A token lasts 30, 90 or 365 days, or never expires. You choose when you create it.
 - **Up to 25 tokens.** Revoke one to create another.
 - **Your password.** Creating a token asks for it, so an account with no password cannot create
@@ -239,6 +243,255 @@ curl -H "Authorization: Bearer $API_TOKEN" \
   "https://app.example.com/api/v1/groups/<group-id>/notes/widgets/series?from=2026-12-01&to=2026-12-07&timeZone=Europe/Berlin"
 ```
 
+## List tags
+
+`GET /api/v1/groups/{groupId}/tags`
+
+Answers `{ "tags": [...] }`: every tag of the group, sorted by name, each with `noteCount`, the
+number of live notes that carry it. A group holds at most 100 tags, so there is one page. The tags
+work whether or not the service has notes.
+
+```sh
+curl -H "Authorization: Bearer $API_TOKEN" \
+  "https://app.example.com/api/v1/groups/<group-id>/tags"
+```
+
+```json
+{
+  "tags": [
+    {
+      "id": "01a16904-e753-72b4-aff2-62493acda61c",
+      "groupId": "<group-id>",
+      "name": "Work",
+      "color": "#4b5563",
+      "version": 1,
+      "changeSequence": "43",
+      "createdByUserId": 7,
+      "updatedByUserId": 7,
+      "createdAt": "2026-10-23T13:48:11.000Z",
+      "updatedAt": "2026-10-23T13:48:11.000Z",
+      "noteCount": 3
+    }
+  ]
+}
+```
+
+## Get one tag
+
+`GET /api/v1/groups/{groupId}/tags/{tagId}`
+
+Answers `{ "tag": {...} }`, without `noteCount`. A tag the group does not have answers `404`
+`TAG_NOT_FOUND`.
+
+```sh
+curl -H "Authorization: Bearer $API_TOKEN" \
+  "https://app.example.com/api/v1/groups/<group-id>/tags/<tag-id>"
+```
+
+## Create a tag
+
+`POST /api/v1/groups/{groupId}/tags`, with a _Read and write_ token.
+
+The body:
+
+- `id`: the new tag's id, a UUID version 7 that you make.
+- `name`: 1 to 40 characters, unique in the group without regard to case.
+- `color`: `#rrggbb`, such as `#4b5563`.
+
+Answers `201` with `{ "tag": {...} }`. A name the group already has answers `409`
+`TAG_NAME_TAKEN`; a group that holds 100 tags answers `409` `TAG_LIMIT_REACHED`.
+
+```sh
+curl -X POST \
+  -H "Authorization: Bearer $API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"id":"<new-uuid-v7>","name":"Work","color":"#4b5563"}' \
+  "https://app.example.com/api/v1/groups/<group-id>/tags"
+```
+
+Retrying is safe, as for a note: the same create again answers `200` with the tag that exists, and
+an `Idempotency-Key` header works as it does on a note's create. Then pass the tag's id in a note's
+`tagIds`.
+
+## Update a tag
+
+`PATCH /api/v1/groups/{groupId}/tags/{tagId}`, with a _Read and write_ token.
+
+The body:
+
+- `name` and `color`: the new ones, as for a create.
+- `version`: the tag's `version` you read. A tag changed since then is not overwritten.
+
+Answers `200` with `{ "tag": {...} }`, its `version` one higher. When the tag is at another
+version, the answer is `409` `VERSION_CONFLICT` with `details.currentVersion`, as for a note.
+
+```sh
+curl -X PATCH \
+  -H "Authorization: Bearer $API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Office","color":"#4b5563","version":1}' \
+  "https://app.example.com/api/v1/groups/<group-id>/tags/<tag-id>"
+```
+
+An `Idempotency-Key` header works as it does on a create.
+
+## Delete a tag
+
+`DELETE /api/v1/groups/{groupId}/tags/{tagId}?version={version}`, with a _Read and write_ token.
+
+- `version`: the tag's `version` you read, a whole number from 1. A tag changed since then is not
+  deleted.
+
+Answers `200` with `{ "tag": { "id", "groupId", "version", "changeSequence" } }`. When the tag is
+at another version, the answer is `409` `VERSION_CONFLICT`. The tag leaves every note that carried
+it; the notes themselves are not changed. A deleted tag cannot be restored.
+
+```sh
+curl -X DELETE \
+  -H "Authorization: Bearer $API_TOKEN" \
+  "https://app.example.com/api/v1/groups/<group-id>/tags/<tag-id>?version=1"
+```
+
+An `Idempotency-Key` header works as it does on a create.
+
+## List a note's files
+
+`GET /api/v1/groups/{groupId}/notes/{noteId}/attachments`
+
+Answers `200` with `{ "attachments": [...], "usage": {...} }`. Each file has `id`, `recordId` (the
+note's id), `name`, `contentType`, `size` in bytes, `createdByUserId` and `createdAt`. `usage` says
+how much room the group's files take and what its plan allows: `files`, `bytes`, `maxFiles` and
+`maxBytes` (`null` for no cap), `maxFileBytes` and `maxPerRecord`, the most files one note holds.
+
+The file routes exist only while the server keeps files; without them every one answers `404`.
+
+## Upload a file
+
+An upload takes three steps, so the file goes straight to the file store and never through the API:
+
+1. **Sign.** `POST /api/v1/groups/{groupId}/notes/{noteId}/attachments`, with a _Read and write_
+   token and the file's facts:
+
+   - `name`: the file's name, 1 to 255 visible characters once trimmed.
+   - `contentType`: one of `image/jpeg`, `image/png`, `image/webp`, `image/gif` and
+     `application/pdf`.
+   - `size`: its size in bytes, a whole number from 1, at most `usage.maxFileBytes`.
+
+   Answers `200` with `{ "id", "url", "headers" }`. An `Idempotency-Key` header works as it does on
+   a create.
+2. **Upload.** `PUT` the file's bytes to `url` within five minutes, with the `headers` you got.
+   This request goes to the file store, without your token.
+3. **Confirm.** `POST /api/v1/groups/{groupId}/attachments/{id}/confirm`, no body. The server checks
+   the stored bytes against the type and size you signed, then answers `200` with
+   `{ "attachment": {...} }`. A file whose bytes are not there yet answers `400` `FILE_MISSING`; one
+   whose bytes are not of its type answers `400` `FILE_CONTENT`. An `Idempotency-Key` header works
+   as it does on a create.
+
+To give up before the confirm, `POST /api/v1/groups/{groupId}/attachments/{id}/cancel`, no body:
+it answers `200` with `{ "id" }`, and the upload stops counting as waiting. An unconfirmed upload's
+bytes are deleted after a day.
+
+```sh
+curl -X POST \
+  -H "Authorization: Bearer $API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"receipt.pdf","contentType":"application/pdf","size":48213}' \
+  "https://app.example.com/api/v1/groups/<group-id>/notes/<note-id>/attachments"
+curl -X PUT -H "Content-Type: application/pdf" --data-binary @receipt.pdf "<url>"
+curl -X POST \
+  -H "Authorization: Bearer $API_TOKEN" \
+  "https://app.example.com/api/v1/groups/<group-id>/attachments/<id>/confirm"
+```
+
+Each person may sign 50 uploads or 50 MiB an hour, whatever the group's plan, and may have 20
+waiting at once; past that the sign answers `429` `UPLOAD_BUDGET` or `409` `UPLOADS_PENDING`. The
+operator of the service may set other numbers.
+
+## Download a file
+
+`GET /api/v1/groups/{groupId}/attachments/{attachmentId}/download`
+
+Answers `200` with `{ "url" }`: a link to the file that works for five minutes, without your token.
+
+## Delete a file
+
+`DELETE /api/v1/groups/{groupId}/attachments/{attachmentId}`, with a _Read and write_ token.
+
+Answers `200` with `{ "id" }`. The file is deleted for good. An `Idempotency-Key` header works as it
+does on a create.
+
+## Get the group
+
+`GET /api/v1/groups/{groupId}`
+
+Answers `{ "group": {...} }`: its `name`, `description`, `color`, `emoji`, `timeZone`, your `role`
+in it (`1` viewer, `2` editor, `3` admin, `4` owner) and its `changeSequence`, the number of its
+latest change.
+
+```sh
+curl -H "Authorization: Bearer $API_TOKEN" \
+  "https://app.example.com/api/v1/groups/<group-id>"
+```
+
+## List members
+
+`GET /api/v1/groups/{groupId}/members`
+
+Answers `{ "members": [...], "memberCount": 2 }`, in the order they joined. Each member has
+`userId`, `name`, `role`, `joinedAt` and `isYou`; an admin or the owner also sees each `email`.
+
+## Changes since a sequence
+
+`GET /api/v1/groups/{groupId}/changes?after=<sequence>`
+
+Answers the notes and tags created, changed or deleted after `after`, so a script can keep a copy
+of the group without reading it whole each time. Start with `after=0` and an empty copy: the first
+page holds no `tombstones`, and reading every page, as below, builds the whole group.
+
+```json
+{
+  "status": "changes",
+  "after": 42,
+  "through": 43,
+  "current": 43,
+  "more": false,
+  "upserts": { "notes": [], "tags": [] },
+  "tombstones": [{ "kind": "notes", "id": "01a16904-e753-72b4-aff2-62493acda61c" }]
+}
+```
+
+`upserts` holds each changed record as it is now, by kind; `tombstones` the ones deleted or moved
+out of the group. Store `through` and ask again with `after=<through>` while `more` is `true`. An
+answer of `{ "status": "too-old", "current": 43 }` means the server no longer knows what changed
+since `after`: read the group in full again from `after=0`. `after` must be a whole number from 0 to
+9007199254740991, with no sign or leading zero; anything else answers `400` `INVALID_REQUEST`.
+
+## Group activity
+
+`GET /api/v1/groups/{groupId}/activity?limit=50&cursor=<nextCursor>`
+
+Answers `{ "events": [...], "nextCursor": "..." }`, a page of the group's activity log, newest
+first. `limit` is 1 to 100 (50 by default); pass `nextCursor` as `cursor` for the next page, until
+it is `null`. Each event has `id`, `kind`, `at`, `actor`, `target`, `entity` and `details`. Only an
+admin or the owner of the group may read it; anyone else gets `403` `ROLE_INSUFFICIENT`.
+
+## Export the group
+
+`GET /api/v1/groups/{groupId}/export?format=json`
+
+Downloads the whole group as one file, as the app's export does: `format=json` (the default) is the
+file an import reads back, and `format=csv` a ZIP of one spreadsheet per kind of record, its
+headings in `language` (such as `language=de`). Only the owner of the group may export it; anyone
+else gets `403` `ROLE_INSUFFICIENT`. A _Read only_ token can export.
+
+```sh
+curl -H "Authorization: Bearer $API_TOKEN" -OJ \
+  "https://app.example.com/api/v1/groups/<group-id>/export"
+```
+
+Each person may start 30 exports an hour, counted together with the exports they start in the app.
+Past that the answer is `429` with `Retry-After`.
+
 ## Too many requests
 
 Each token can make up to 100 requests a minute, and each address up to 100 requests a minute
@@ -269,23 +522,36 @@ reasons this API answers with. A request whose body does not fit also carries `f
 failed field's path with its code and rule.
 
 - **400** `INVALID_REQUEST`: Something in the request is missing or malformed. Check the ids in the path,
-  `limit`, `version`, `q`, the days and zone of a count, and the JSON body and its lengths against
-  this page.
+  `limit`, `version`, `q`, `after`, `format`, the days and zone of a count, and the JSON body and
+  its lengths against this page.
 - **400** `INVALID_CURSOR`: The cursor is not valid. Pass `nextCursor` exactly as you got it.
 - **400** `IDEMPOTENCY_KEY_INVALID`: The `Idempotency-Key` header is empty, longer than 128 characters, or
   not plain printable ASCII.
+- **400** `FILE_TYPE`, `FILE_TOO_LARGE`, `FILE_MISSING`, `FILE_CONTENT`: The file is not a type a
+  note takes, is over `usage.maxFileBytes`, was not uploaded before the confirm, or its bytes are
+  not of its type.
 - **401** `TOKEN_INVALID`: The token is missing, revoked or expired. Check the header, or create a new token.
 - **402** `PLAN_LIMIT_REACHED`: The group has reached its plan's limit. An owner of the group can change the plan.
 - **403** `TOKEN_SCOPE`: The token cannot do that: it is read only, or it was made for another group.
-- **403** `ROLE_INSUFFICIENT`: Your role in the group cannot change notes. Ask an owner to make you an editor.
+- **403** `ROLE_INSUFFICIENT`: Your role in the group cannot change notes, files or tags (ask an owner to make you an editor), read its activity (admins and the owner only) or export it (the owner only).
 - **404** `GROUP_NOT_FOUND`: No group with this id.
 - **404** `NOTE_NOT_FOUND`: No note with this id in this group.
-- **409** `ID_ALREADY_EXISTS`: Another note already has this id, or the note was changed after you
-  created it. For a new note, make a new UUID version 7.
-- **409** `VERSION_CONFLICT`: The note was changed since you read it. `details.currentVersion` is
-  its version now: read it again and send your change on top of it.
+- **404** `TAG_NOT_FOUND`: No tag with this id in this group.
+- **404** `ATTACHMENT_NOT_FOUND`: No file with this id in this group.
+- **404** `UPLOAD_NOT_FOUND`: No upload of yours with this id waits in this group: it was confirmed,
+  cancelled or is too old. Sign again.
+- **409** `RECORD_FULL`: The note already holds `usage.maxPerRecord` files. Delete one first.
+- **409** `UPLOADS_PENDING`: You have 20 uploads waiting. Confirm or cancel one first.
+- **409** `FILES_OFF`: The server keeps no files.
+- **429** `UPLOAD_BUDGET`: You signed too many uploads or bytes this hour. Wait, then sign again.
+- **409** `ID_ALREADY_EXISTS`: Another note or tag already has this id, or it was changed after you
+  created it. For a new one, make a new UUID version 7.
+- **409** `VERSION_CONFLICT`: The note or tag was changed since you read it. `details.currentVersion`
+  is its version now: read it again and send your change on top of it.
+- **409** `TAG_NAME_TAKEN`: The group already has a tag of this name. Pick another name.
+- **409** `TAG_LIMIT_REACHED`: The group already holds 100 tags. Delete one first.
 - **409** `IDEMPOTENCY_IN_PROGRESS`: The first request with this key is still running. Wait a moment, then retry.
-- **422** `IDEMPOTENCY_KEY_REUSED`: This key was already used for a different request. Use a new key for each new note.
+- **422** `IDEMPOTENCY_KEY_REUSED`: This key was already used for a different request. Use a new key for each new write.
 - **429** `SEARCH_RATE_LIMITED`: Too many searches. Wait a minute.
 - **500** `INTERNAL_ERROR`: Something failed on the server. Try again later; if it keeps failing, report the error.
 
@@ -293,9 +559,9 @@ Every error carries a `requestId`. Quote it when you ask for help.
 
 ## Not available yet
 
-- Tags, a note's files and a group's own details cannot be read or changed through the API, and
-  a note cannot be moved to another group.
-- Seed's API covers notes only. A product built on Seed adds its own routes
+- A group's details, members and invitations cannot be changed through the API, and a note cannot
+  be moved to another group.
+- Seed's API covers notes, their files, tags and the group's reads and export only. A product built on Seed adds its own routes
   ([Adding routes for a product](#adding-routes-for-a-product)).
 - There is no OpenAPI file.
 - A token cannot be edited after it is created: revoke it and create a new one.
@@ -346,7 +612,9 @@ For whoever builds a product on Seed. `/api/v1` is mounted whatever `NOTES` says
 the two rate limits, `WWW-Authenticate`, the refusal audit and the error body are the shell
 (`apps/api/routes/token-api.ts`). The routes come from resources, listed in one file,
 `apps/api/features/token-api-resources.ts`. The notes are one resource, listed only while the notes
-are on. A resource names three things, and a fourth if it has MCP tools:
+are on; the notes' files are another, listed only while the notes and the files are on
+(`features/attachments/token-resource.ts`); the tags are a third, listed always, since tags stay on
+with `NOTES=false` (`features/tags/token-resource.ts`). Neither has MCP tools. A resource names three things, and a fourth if it has MCP tools:
 
 - `messages`: the commands and queries its routes send, each with `TokenNeed.READ` or `WRITE`. The
   session gate builds a token's scope from the same list, so a token is refused (`TOKEN_SCOPE`)

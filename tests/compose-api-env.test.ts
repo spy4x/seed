@@ -23,6 +23,7 @@ const SHARED = [
   "BILLING_GRACE_DAYS",
   "BILLING_TRIAL_REQUIRES_CARD",
   "BILLING_PROMOTION_CODES",
+  "BILLING_TAX",
 ]
 
 async function environmentOf(service: string): Promise<string[]> {
@@ -102,6 +103,15 @@ Deno.test("the worker container receives the catalog's switch, item address and 
   expect(names).toContain("CATALOG_LANGUAGES")
 })
 
+// Without them the admin app's post texts stay off in every compose stack (docs/catalog.md).
+Deno.test("the api container receives the language model's address, name, key and token cap", async () => {
+  const names = await environmentOf("api")
+  expect(names).toContain("CATALOG_AI_BASE_URL")
+  expect(names).toContain("CATALOG_AI_MODEL")
+  expect(names).toContain("CATALOG_AI_API_KEY")
+  expect(names).toContain("CATALOG_AI_MONTHLY_TOKENS")
+})
+
 Deno.test("the api container receives the error tracker's DSN", async () => {
   expect(await environmentOf("api")).toContain("ERROR_REPORT_DSN")
 })
@@ -137,6 +147,12 @@ Deno.test("the api container receives the sign-up mode", async () => {
 Deno.test("the api and worker containers receive the files switch", async () => {
   expect(await environmentOf("api")).toContain("FILES")
   expect(await environmentOf("worker")).toContain("FILES")
+})
+
+// Without it `SEARCH_INSIGHTS=false` in `.env` would never reach the API, which would keep counting
+// the palette's searches in a product that holds private data.
+Deno.test("the api container receives the search insights switch", async () => {
+  expect(await environmentOf("api")).toContain("SEARCH_INSIGHTS")
 })
 
 // Without it `FILES=false` in `.env` would leave the SPA drawing upload controls that only fail: the

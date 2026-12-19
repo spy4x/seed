@@ -15,6 +15,7 @@ const KEPT_KEYS: ReadonlySet<string> = new Set([
   `language`, // `LANGUAGE_STORAGE_KEY` of `@platform/i18n.ts`: the sign-in page speaks it
   `install-prompt-dismissed`, // `install.ts`
   `last-sign-in`, // `state/last-sign-in.ts`
+  `app-sign-in:verifier`, // `app-sign-in.ts`: a signed-out start must not drop the sign-in in flight
 ])
 
 /**
@@ -26,6 +27,7 @@ const KEPT_SESSION_KEYS: ReadonlySet<string> = new Set([
   `sign-in-code:sent`, // `state/sign-in-code.ts`
   `sign-up-code:sent`, // `state/sign-in-code.ts`
   `sign-up:invitation-next`, // `state/invitation-next.ts`: survives a provider's round trip
+  `app-sign-in:opened`, // `app-sign-in.ts`: the app link this tab already followed
 ])
 
 /**

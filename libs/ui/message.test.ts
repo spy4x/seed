@@ -33,6 +33,9 @@ const APP_GERMAN = createTranslator({
  */
 const REASONS: Record<ErrorReason, true> = {
   ADDRESS_NOT_PROVEN: true,
+  AI_BUDGET_SPENT: true,
+  AI_FAILED: true,
+  AI_OFF: true,
   ALREADY_MEMBER: true,
   ALREADY_SUBSCRIBED: true,
   ATTACHMENT_NOT_FOUND: true,
@@ -105,6 +108,7 @@ const REASONS: Record<ErrorReason, true> = {
   PLAN_LIMIT_REACHED: true,
   POST_NOT_FOUND: true,
   PROVIDER_ERROR: true,
+  PROVIDER_PROOF_REQUIRED: true,
   provider_refused: true,
   RECORD_FULL: true,
   REQUEST_ORIGIN_INVALID: true,

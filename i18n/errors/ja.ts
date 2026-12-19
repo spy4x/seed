@@ -181,6 +181,8 @@ export default {
   "Reason.POST_NOT_FOUND": "この記事はもう存在しません。",
   "Reason.REVISION_NOT_FOUND": "この以前の版はもう存在しません。",
   "Reason.PROVIDER_ERROR": "決済サービスから応答がありませんでした。もう一度お試しください。",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "いずれかのログイン方法でもう一度ログインし、数分以内にオーナー権限を譲渡してください。",
   "Reason.REQUEST_ORIGIN_INVALID":
     "このリクエストの送信元を確認できませんでした。ページを再読み込みして、もう一度お試しください。",
   "Reason.ROLE_INSUFFICIENT": "このグループでのロールでは、この操作はできません。",
@@ -214,6 +216,10 @@ export default {
   "Reason.FILES_OFF":
     "このサーバーではファイル機能が設定されていないため、アップロードもダウンロードもできません。",
   "Reason.TRACKING_OFF": "トラッキングリンクにはウェブサイトのアドレスが必要です。",
+  "Reason.AI_OFF": "投稿の作成には言語モデルが必要ですが、このサーバーには設定されていません。",
+  "Reason.AI_BUDGET_SPENT":
+    "今月の投稿作成用トークンを使い切りました。しばらくしてからお試しください。",
+  "Reason.AI_FAILED": "モデルが投稿を作成できませんでした。しばらくしてからお試しください。",
   "Reason.UNKNOWN_PLAN": "このプランは存在しません。",
   "Reason.UPLOADS_PENDING": "先に、進行中のアップロードが終わるまでお待ちください。",
   "Reason.UPLOAD_BUDGET":

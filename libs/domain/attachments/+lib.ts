@@ -335,10 +335,11 @@ export interface AttachmentRepository {
   /** How many files the record holds. */
   countForRecord(recordId: string): Promise<number>
   /**
-   * Marks the person's upload of this kind as cancelled and settled, so it stops counting as
-   * waiting and a confirm still checking its bytes stops before adding it or logging activity.
+   * Marks the person's upload of this kind to a record of the group as cancelled and settled, so it
+   * stops counting as waiting and a confirm still checking its bytes stops before adding it or
+   * logging activity. An upload to another group's record is left as it is.
    */
-  releaseUpload(id: string, userId: number): Promise<void>
+  releaseUpload(groupId: string, id: string, userId: number): Promise<void>
   /**
    * Keeps the person's new waiting upload. It locks the person first and counts after the lock, so
    * signs sent at once wait for each other and each counts the ones before it.
@@ -347,11 +348,12 @@ export interface AttachmentRepository {
    */
   createUpload(upload: PendingAttachmentUpload, budget: AttachmentUploadBudget): Promise<void>
   /**
-   * Takes the person's waiting upload of this kind, so a second confirm of it finds nothing: the
-   * row is settled as it is read, and kept for the hourly budget. `null` when it is not there, is
-   * settled already, is another person's or is another kind's or a picture's.
+   * Takes the person's waiting upload of this kind to a record of the group, so a second confirm of
+   * it finds nothing: the row is settled as it is read, and kept for the hourly budget. `null` when
+   * it is not there, is settled already, is another person's, another group's, or is another kind's
+   * or a picture's.
    */
-  claimUpload(id: string, userId: number): Promise<PendingAttachmentUpload | null>
+  claimUpload(groupId: string, id: string, userId: number): Promise<PendingAttachmentUpload | null>
   /**
    * Adds a confirmed file under `objectKey`, in one transaction that checks the actor's role and
    * the record on the locked rows, counts the caps before the insert, under the group's lock, and

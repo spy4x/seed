@@ -8,6 +8,7 @@
  * @module
  */
 
+import { logger } from "./log.ts"
 import {
   checkUmamiWebsite,
   readUmamiEventValues,
@@ -218,7 +219,7 @@ export function createWebsiteStats(dependencies: WebsiteStatsDependencies) {
       eventValues: readUmamiEventValues,
     },
     now = Date.now,
-    log = console.error,
+    log = (line: string) => logger.error(line),
   } = dependencies
   const cache = new Map<string, Entry<unknown>>()
   const loading = new Map<string, Promise<Entry<unknown>>>()

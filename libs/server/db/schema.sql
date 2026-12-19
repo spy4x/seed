@@ -1461,6 +1461,9 @@ CREATE TABLE catalog_link_sources (
     created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     version INT4 DEFAULT 1 NOT NULL,
+    -- #484: how a written post for this source sounds; '' for no note.
+    tone TEXT DEFAULT '' NOT NULL,
+    CONSTRAINT catalog_link_sources_tone_check CHECK (char_length(tone) <= 1000),
     CONSTRAINT catalog_link_sources_slug_unique UNIQUE (slug),
     CONSTRAINT catalog_link_sources_slug_check CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
     CONSTRAINT catalog_link_sources_position_check CHECK (position >= 0),
@@ -1856,3 +1859,40 @@ CREATE TABLE blog_comments (
 
 CREATE INDEX idx_blog_comments_post_status_created ON blog_comments (post_id, status, created_at);
 CREATE INDEX idx_blog_comments_status_created ON blog_comments (status, created_at);
+
+-- #484: the catalog's AI token cap, in the shape `@spy4x/server/quota/postgres` reads. See
+-- migration 2027_01_11_0001_catalog_ai.sql.
+CREATE TABLE catalog_ai_quota (
+    principal TEXT NOT NULL,
+    period TEXT NOT NULL,
+    used BIGINT DEFAULT 0 NOT NULL,
+    PRIMARY KEY (principal, period)
+);
+
+-- #1793: a second paying subscription of one group, which the worker cancels and refunds. See
+-- migration 2027_01_14_0001_billing_duplicate_subscriptions.sql.
+CREATE TABLE billing_duplicate_subscriptions (
+    id UUID PRIMARY KEY,
+    group_id UUID REFERENCES groups(id) ON DELETE SET NULL,
+    provider_subscription_id VARCHAR(255) NOT NULL UNIQUE,
+    provider_customer_id VARCHAR(255) NOT NULL,
+    detected_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    canceled_at TIMESTAMPTZ,
+    refund_id VARCHAR(255),
+    refunded_at TIMESTAMPTZ
+);
+
+-- #343: daily counts of what people search for in the palette, with no person in them. Rows older
+-- than 90 days are deleted by the nightly cleanup. See migration 2027_01_16_0001_search_counts.sql.
+CREATE TABLE search_counts (
+    day DATE NOT NULL,
+    query TEXT NOT NULL CHECK (char_length(query) BETWEEN 1 AND 64),
+    sessions INT NOT NULL DEFAULT 0,
+    empty INT NOT NULL DEFAULT 0,
+    picked INT NOT NULL DEFAULT 0,
+    picked_1 INT NOT NULL DEFAULT 0,
+    picked_2 INT NOT NULL DEFAULT 0,
+    picked_3 INT NOT NULL DEFAULT 0,
+    picked_4_plus INT NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, query)
+);

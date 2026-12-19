@@ -91,6 +91,7 @@ export function KeepView() {
   const query = new URLSearchParams(useSearch())
   const next = readNext(query, homePath(notesOn()))
   const [store] = useState(() => createSignInMethodsStore())
+  useEffect(() => store.dispose, [])
   const [providers, setProviders] = useState<OAuthProviderId[]>([])
   const [busy, setBusy] = useState<KeepMethod | null>(null)
   const [error, setError] = useState<Message | null>(null)

@@ -437,6 +437,7 @@ export default {
   },
   "DemoPlans.start":
     "In the demo you start on Free and change the plan on your group's billing page.",
+  "DemoPlans.tax": "Prices include VAT and sales tax where they apply.",
   "DemoPlan.freeDescription": "For trying things out.",
   "DemoPlan.freeNotes": "Up to 10 notes",
   "DemoPlan.freeMembers": "Up to 3 members",
@@ -976,6 +977,10 @@ export default {
   "Compare.heroTitle": "SaaS boilerplate comparison: Seed and five other starters",
   "Compare.postsTitle": "Alternatives to each starter, in depth",
   "Compare.postLink": "{product} alternatives",
+  "Compare.guidesTitle": "More comparisons",
+  "Compare.guideHono": "Hono SaaS starters compared",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast vs Supastarter vs MakerKit",
+  "Compare.guideOpenSource": "The best open-source SaaS boilerplates",
   "Compare.heroLead":
     "Seed is a free, MIT-licensed SaaS starter for products used by groups of people, and it runs on one server you rent. Here it is side by side with five other SaaS starters and boilerplates.",
   "Compare.checked": "Checked",
@@ -1420,7 +1425,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "Selling abroad can make you liable for tax in your customers' countries from the first sale.",
   "LaunchChecklistItem.billingTaxLeft":
-    "The billing guide covers a price's tax behaviour in Stripe; registering and filing are yours.",
+    "Seed turns on Stripe Tax at checkout with the BILLING_TAX setting; registering for VAT and filing returns are yours.",
   "LaunchChecklistItem.billingReceipts": "Send receipts and invoices for every payment.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Business customers can't expense a payment without an invoice, and they will ask.",

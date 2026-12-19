@@ -182,6 +182,8 @@ export default {
   "Reason.POST_NOT_FOUND": "This post no longer exists.",
   "Reason.REVISION_NOT_FOUND": "This earlier version no longer exists.",
   "Reason.PROVIDER_ERROR": "The payment provider didn't respond. Try again.",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "Sign in again with one of your sign-in methods, then transfer within a few minutes.",
   "Reason.REQUEST_ORIGIN_INVALID":
     "We couldn't verify where this request came from. Reload the page and try again.",
   "Reason.ROLE_INSUFFICIENT": "Your role in this group doesn't allow this.",
@@ -213,6 +215,9 @@ export default {
   "Reason.FILES_OFF":
     "Files aren't set up on this server, so nothing can be uploaded or downloaded.",
   "Reason.TRACKING_OFF": "Tracking links need the website's address.",
+  "Reason.AI_OFF": "Writing posts needs a language model, and none is set up on this server.",
+  "Reason.AI_BUDGET_SPENT": "This month's tokens for writing posts are spent. Try again later.",
+  "Reason.AI_FAILED": "The model didn't write the post. Try again later.",
   "Reason.UNKNOWN_PLAN": "This plan doesn't exist.",
   "Reason.UPLOADS_PENDING": "Wait for the current uploads to finish first.",
   "Reason.UPLOAD_BUDGET": "You've reached the hourly upload limit. Try again later.",

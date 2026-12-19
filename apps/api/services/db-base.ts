@@ -388,8 +388,8 @@ export class AppDbBase extends DbServiceBase {
   }
 
   /**
-   * Queues the starter data a new account is owed (`@server/jobs/starter-data.ts`). Built per
-   * access, like `group`: `queue` belongs inside the sign-up's `begin()`.
+   * Queues and checks the starter data a new account is owed (`@server/jobs/starter-data.ts`).
+   * Built per access, like `group`: `queue` belongs inside the sign-up's `begin()`.
    */
   get starterData() {
     const sql = this.sql
@@ -399,6 +399,13 @@ export class AppDbBase extends DbServiceBase {
        * notes on or off: the job reads `NOTES` itself and skips only the welcome note.
        */
       queue: (userId: number): Promise<void> => scheduleStarterData(sql, userId),
+      /** Whether `userId` has a starter-data request the worker has not finished yet. */
+      pending: async (userId: number): Promise<boolean> => {
+        const rows = await sql`
+          SELECT 1 FROM starter_data_requests WHERE user_id = ${userId} AND done_at IS NULL LIMIT 1
+        `
+        return rows.length > 0
+      },
     }
   }
 

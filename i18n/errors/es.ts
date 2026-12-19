@@ -194,6 +194,8 @@ export default {
   "Reason.POST_NOT_FOUND": "Esta entrada ya no existe.",
   "Reason.REVISION_NOT_FOUND": "Esta versión anterior ya no existe.",
   "Reason.PROVIDER_ERROR": "El proveedor de pagos no respondió. Vuelve a intentarlo.",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "Vuelve a iniciar sesión con una de tus formas de iniciar sesión y transfiere la propiedad en los próximos minutos.",
   "Reason.REQUEST_ORIGIN_INVALID":
     "No pudimos comprobar de dónde venía esta solicitud. Recarga la página y vuelve a intentarlo.",
   "Reason.ROLE_INSUFFICIENT": "Tu rol en este grupo no te permite hacer esto.",
@@ -225,6 +227,11 @@ export default {
   "Reason.FILES_OFF":
     "Los archivos no están configurados en este servidor, así que no se puede subir ni descargar nada.",
   "Reason.TRACKING_OFF": "Los enlaces de seguimiento necesitan la dirección del sitio web.",
+  "Reason.AI_OFF":
+    "Para escribir publicaciones hace falta un modelo de lenguaje, y este servidor no tiene ninguno.",
+  "Reason.AI_BUDGET_SPENT":
+    "Se agotaron los tokens de este mes para escribir publicaciones. Inténtalo más tarde.",
+  "Reason.AI_FAILED": "El modelo no escribió la publicación. Inténtalo más tarde.",
   "Reason.UNKNOWN_PLAN": "Este plan no existe.",
   "Reason.UPLOADS_PENDING": "Espera a que terminen de subirse los archivos.",
   "Reason.UPLOAD_BUDGET": "Llegaste al límite de subidas por hora. Vuelve a intentarlo más tarde.",

@@ -1,3 +1,4 @@
+import { logger } from "./log.ts"
 import type { Context } from "hono"
 import type { AuthKey, AuthSessionRecord } from "@spy4x/server/auth"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
@@ -10,6 +11,7 @@ import {
 } from "@spy4x/server/sign-in"
 import { maskEmail } from "@spy4x/platform/universal/text"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { sleep } from "@spy4x/platform/universal/async"
 import {
   type AccountDeletionBlocker,
   type AuthAuditBase,
@@ -125,6 +127,8 @@ export interface GuestInternals {
   db: AppDbBase
   /** Guest mode is on (`GUEST_MODE` is not `false`). */
   enabled: boolean
+  /** Milliseconds a new guest's start waits for its starter data; 0 never waits. */
+  starterDataWaitMs: number
   sessionsOver(
     store: SessionStore<AuthSessionRecord>,
     minutes?: number,
@@ -237,6 +241,16 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
         return { user, ...started }
       })
       await own.cookie.set(c, created.session, created.cookieValue)
+      // In the demo, wait for the worker's starter-data job so the guest opens on a sample group,
+      // not on an empty "Personal" (docs/demo.md). Fails open: the guest gets in regardless.
+      const until = Date.now() + own.starterDataWaitMs
+      try {
+        while (Date.now() < until && await db.starterData.pending(created.user.id)) {
+          await sleep(100)
+        }
+      } catch (error) {
+        logger.warn(`cannot check a new guest's starter data`, { error })
+      }
       return {
         outcome: GuestStartOutcome.Started,
         signedIn: { user: created.user, session: created.session },
@@ -257,7 +271,7 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
       try {
         await db.guests.remind(userId, kind)
       } catch (error) {
-        console.error("error: cannot send a guest reminder", error)
+        logger.error(`cannot send a guest reminder`, { error })
       }
     },
 

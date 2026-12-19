@@ -229,6 +229,18 @@ describe("GroupsScreen", () => {
     error: null,
   }
 
+  it("draws a skeleton with a status line, not an empty-state card, while the groups load", async () => {
+    await mount(<GroupsScreen {...defaults} groups={[]} loading />)
+    expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("Loading groups…")
+    expect(has("h2")).toBe(false)
+    expect(has("[data-e2e=group-new-empty]")).toBe(false)
+
+    await mount(<GroupsScreen {...defaults} groups={[]} />)
+    expect(has("[data-e2e=list-loading]")).toBe(false)
+    expect(find("h2").textContent).toBe("No groups yet")
+    expect(has("[data-e2e=group-new-empty]")).toBe(true)
+  })
+
   it("makes each whole row one link to its group's page, with the role and no other control", async () => {
     await mount(<GroupsScreen {...defaults} />)
     expect(texts("[data-e2e=group-item-name]")).toEqual(["Team", "Family", "Solo"])
@@ -344,6 +356,40 @@ describe("GroupsScreen", () => {
     )
     expect(find<HTMLDetailsElement>("details[data-e2e=deleted-groups]").open).toBe(true)
     expect(focused()).toBe("group-restore-error")
+  })
+
+  it("moves focus to the next row's Restore button when a middle deleted group is restored", async () => {
+    const deleted = ["d-1", "d-2", "d-3"].map((id) => ({
+      id,
+      name: id,
+      deletedAt: "2026-01-01T00:00:00.000Z",
+    }))
+    const props = { ...defaults, onRestore: () => {} }
+    await mount(<GroupsScreen {...props} deleted={deleted} />)
+    find("[data-e2e=deleted-group-d-2] [data-e2e=group-restore]").focus()
+    await rerender(<GroupsScreen {...props} deleted={deleted} restoringId="d-2" />)
+    await rerender(
+      <GroupsScreen {...props} deleted={[deleted[0], deleted[2]]} restoringId={null} />,
+    )
+    expect(
+      document.activeElement === find("[data-e2e=deleted-group-d-3] [data-e2e=group-restore]"),
+    ).toBe(true)
+  })
+
+  it("moves focus to the restored group's own row link when no deleted group is left", async () => {
+    const deleted = [{ id: "d-1", name: "Old", deletedAt: "2026-01-01T00:00:00.000Z" }]
+    const props = { ...defaults, onRestore: () => {} }
+    await mount(<GroupsScreen {...props} deleted={deleted} />)
+    find("[data-e2e=group-restore]").focus()
+    await rerender(<GroupsScreen {...props} deleted={deleted} restoringId="d-1" />)
+    const restored = { id: "d-1", name: "Old", role: GroupRole.OWNER }
+    await rerender(
+      <GroupsScreen {...props} groups={[restored, ...defaults.groups]} deleted={[]} />,
+    )
+    expect(has("[data-e2e=deleted-groups]")).toBe(false)
+    expect(
+      document.activeElement === find("[data-e2e=group-d-1] [data-e2e=group-open]"),
+    ).toBe(true)
   })
 
   it("leaves the deleted groups out when there are none", async () => {
@@ -1595,6 +1641,16 @@ describe("InvitationNewScreen", () => {
     )
   })
 
+  it("shows a refusal that is not about the address under the form, with the address not marked invalid", async () => {
+    await mount(<InvitationNewScreen {...page} />)
+    await rerender(<InvitationNewScreen {...page} formError="No connection to the server." />)
+    expect(find("[data-e2e=invitation-error]").textContent).toContain(
+      "No connection to the server.",
+    )
+    expect(find("[data-e2e=invitation-email]").getAttribute("aria-invalid")).toBe(null)
+    expect(focused()).toBe("invitation-error")
+  })
+
   it("draws a placeholder only after 300 ms while the group is read, and says it is loading", async () => {
     await mount(<InvitationNewScreen {...page} group={null} loading />)
     expect(has("[data-e2e=invitation-loading]")).toBe(false)
@@ -1812,6 +1868,40 @@ describe("GroupTransferForm", () => {
     await mount(<GroupTransferForm {...defaults} draft={draft} onDraftChange={drafts.fn} />)
     await rerender(<p>closed</p>)
     expect(drafts.calls).toEqual([[{ userId: 2, name: "Team", password: "" }]])
+  })
+
+  // https://github.com/spy4x/seed/issues/1723
+  it("asks an owner with no password for no password after a sign-in a moment ago", async () => {
+    const transfer = spy<[]>()
+    const draft = { ...EMPTY_TRANSFER_DRAFT, userId: 2, name: "Team" }
+    await mount(
+      <GroupTransferForm
+        {...defaults}
+        draft={draft}
+        providerProof={{ providers: ["google"], fresh: true }}
+        proofNext="/groups/g-1"
+        onTransfer={transfer.fn}
+      />,
+    )
+    expect(root!.querySelector("[data-e2e=group-transfer-password]") === null).toBe(true)
+    expect(root!.querySelector("[data-e2e=provider-proof-fresh]") === null).toBe(false)
+    expect(await submit("[data-e2e=group-transfer]")).toBe(true)
+    expect(transfer.calls).toHaveLength(1)
+  })
+
+  it("sends an owner with no password to sign in again, with no Transfer button, when the sign-in is old", async () => {
+    await mount(
+      <GroupTransferForm
+        {...defaults}
+        providerProof={{ providers: ["google"], fresh: false }}
+        proofNext="/groups/g-1"
+      />,
+    )
+    expect(root!.querySelector("[data-e2e=group-transfer-password]") === null).toBe(true)
+    expect(root!.querySelector("[data-e2e=group-transfer]") === null).toBe(true)
+    expect(root!.querySelector("[data-e2e=provider-proof-google]")?.getAttribute("href"))
+      .toBe("/api/auth/google/start?next=%2Fgroups%2Fg-1")
+    expect(texts("[data-e2e=group-section-transfer] button")).toEqual(["Cancel"])
   })
 
   it("draws nothing while nobody else is in the group", async () => {

@@ -1,10 +1,5 @@
 # Stack, infrastructure and deployment
 
-Replaces the former `3.architecture`, `4.tech-stack`, `5.deployment`,
-`6.infrastructure` and `7.recommendations-expanded` files, which were thin
-fragments of a numbered series that no longer exists and had drifted from what
-the repository actually contains.
-
 Boundaries and transport rules are decided in
 [ADR 001](decisions/001-deno-platform-template.md) and
 [ADR 002](decisions/002-realtime-transport-and-sync.md). This file only records
@@ -14,10 +9,10 @@ what is running and how it is deployed.
 
 | App | Stack | Transport |
 | --- | ----- | --------- |
-| `apps/api` | Deno, Hono | REST plus the `/api/ws` socket for group calls (ADR 002) |
+| `apps/api` | Deno, Node or Bun (`APP_RUNTIME`, [apps.md](apps.md#runtime)), Hono | REST plus the `/api/ws` socket for group calls (ADR 002) |
 | `apps/spa` | Preact, Vite, PWA | Group, note, profile and push calls over the socket; REST for auth, bootstrap and the pull |
-| `apps/mpa` | Preact, a small Fresh-compatible layer built with Vite ([website-server.md](website-server.md)) | The public website; REST to the API for the newsletter only |
-| `apps/worker` | Deno | No inbound transport; drains `outbox_events` |
+| `apps/mpa` | Preact, a small Fresh-compatible layer built with Vite ([website-server.md](website-server.md)) | The public website; REST to the API for the newsletter, the blog, the catalog and the contact links |
+| `apps/worker` | Deno, Node or Bun (`APP_RUNTIME`) | No inbound transport; drains `outbox_events` |
 
 ## Services in compose
 
@@ -394,7 +389,7 @@ app only needs a DSN.
 envelope format, about 270 lines and no dependency, instead of the 30 KB `@sentry/browser`.
 
 - The SPA reports `error` and `unhandledrejection` events and the errors its `ErrorBoundary`
-  catches (`apps/spa/src/error-reporting.ts`). The MPA has no client script, so it reports nothing.
+  catches (`libs/platform/error-reporting.ts`). The MPA's client scripts (`apps/mpa/islands/`) report no errors.
 - The API's base middleware (`applyBaseMiddleware` from `@spy4x/server/request-log/base-middleware`)
   logs and reports every error answered with status 500 or more, with the request id, the method and
   the path. That includes an error a route's own `onError` answered; the answer is unchanged. It
@@ -485,14 +480,8 @@ One built SPA image serves every environment. Settings that differ between envir
 baked into the build; the container writes them to `/config.json` when it starts.
 
 - **The allow list:** `apps/spa/public-env.allow` names the only container variables that reach the
-  file (`SPA_ENV` as `env`, `SPA_ERROR_REPORT_DSN` as `errorReportDsn`, and the module switches
-  `SPA_REALTIME` as `realtime` and `SPA_OFFLINE` as `offline`; `docs/offline.md`, "Switching a
-  module off"; the notes example's `SPA_NOTES` as `notes`; `docs/start-a-product.md`;
-  `SPA_FILES` as `files`, set from `FILES`; `docs/files.md`; and `SPA_DEMO` as `demo`, set from
-  `DEMO_MODE`; `docs/demo.md`; and `SPA_SIGN_UP` as `signUp`, set from `SIGN_UP`;
-  `docs/deploy.md`, "Who may sign up"; and `SPA_TURNSTILE_SITE_KEY` as `turnstileSiteKey`, set
-  from `TURNSTILE_SITE_KEY`; `docs/bot-check.md`). Anything else in the container's
-  environment is ignored. The file goes to every visitor's browser, so list a public
+  file, each under the name the file gives it. Anything else in the container's environment is
+  ignored. The file goes to every visitor's browser, so list a public
   value only; `tests/spa-runtime-config.test.ts` fails if a name looks like a secret.
 - **Start-up:** nginx's entrypoint runs `apps/spa/runtime-config.sh`, which writes
   `/tmp/config.json` (`/config.json` is a link to it, so the container can run as any user). A
