@@ -2277,6 +2277,10 @@ export default {
   "AuthScreen.continueWith": "Continuar con {provider}",
   "Honeypot.label": "Deja este campo en blanco",
   "ConfirmSignUpScreen.failed": "No se pudo crear tu cuenta",
+  "AppSignInScreen.title": "Termina en la app",
+  "AppSignInScreen.openApp": "Empezaste a iniciar sesión en la app. Vuelve a la app para terminar.",
+  "AppSignInScreen.signInHere": "Iniciar sesión aquí",
+  "AppSignInScreen.pending": "Iniciando tu sesión…",
   "ConfirmSignUpScreen.title": "¿Crear una cuenta nueva?",
   "ConfirmSignUpScreen.goneTitle": "No hay nada que confirmar",
   "ConfirmSignUpScreen.gone":

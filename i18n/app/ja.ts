@@ -2027,6 +2027,10 @@ export default {
   "AuthScreen.continueWith": "{provider}で続行",
   "Honeypot.label": "この欄は空欄のままにしてください",
   "ConfirmSignUpScreen.failed": "アカウントを作成できませんでした",
+  "AppSignInScreen.title": "アプリで完了してください",
+  "AppSignInScreen.openApp": "このログインはアプリで始まりました。アプリに戻って完了してください。",
+  "AppSignInScreen.signInHere": "代わりにここでログイン",
+  "AppSignInScreen.pending": "ログインしています…",
   "ConfirmSignUpScreen.title": "新しいアカウントを作成しますか？",
   "ConfirmSignUpScreen.goneTitle": "確認するものはありません",
   "ConfirmSignUpScreen.gone":

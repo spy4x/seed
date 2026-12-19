@@ -82,6 +82,10 @@ AppShell.exportGroupSpreadsheets	f0d8bbd75f5bab26
 AppShell.leaveGroup	d114934b315b673a
 AppShell.moveNote	bed1a194780fa3ac
 AppShell.transferGroup	02354795cce05dfd
+AppSignInScreen.openApp	c3aba23c5a7275e4
+AppSignInScreen.pending	afc99407f7773457
+AppSignInScreen.signInHere	3f6d91240d84f74c
+AppSignInScreen.title	ee39251881468d34
 AttachmentMessages.budget	c18c4cf9e9615a66
 AttachmentMessages.linkExpired	f53bd3c01f1a7194
 AttachmentMessages.load	77da0092e28eaf94
