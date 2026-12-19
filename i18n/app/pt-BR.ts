@@ -930,7 +930,7 @@ export default {
   "OverviewScreen.lastMonth": "Mês passado",
   "OverviewScreen.custom": "Personalizado…",
   "OverviewScreen.period": {
-    "one": "{range}, comparado com {count} dia anterior",
+    "one": "{range}, comparado com o período anterior de {count} dia",
     "many": "{range}, comparado com os {count} de dias anteriores",
     "other": "{range}, comparado com os {count} dias anteriores",
   },

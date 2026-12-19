@@ -1344,7 +1344,8 @@ export default {
   "AdminCatalogSource.slugHint":
     "As estatísticas usam esse código para diferenciar suas fontes: letras minúsculas, números e hifens. Acompanha o nome até você mudá-lo.",
   "AdminCatalogSource.linksNote": {
-    "one": "{count} link continua o mesmo; o novo código conta a partir da próxima visita.",
+    "one":
+      "{count} link existente continua o mesmo; o novo código conta a partir da próxima visita.",
     "many": "Os {count} links continuam os mesmos; o novo código conta a partir da próxima visita.",
     "other":
       "Os {count} links continuam os mesmos; o novo código conta a partir da próxima visita.",
@@ -1377,7 +1378,7 @@ export default {
   "AdminCatalogSources.deleteNoLinks": "Nenhum item tem link para ela ainda.",
   "AdminCatalogSources.deleteLinks": {
     "one":
-      "{count} link dela para de funcionar: quem abrir vai ver “Página não encontrada”. Não dá para desfazer.",
+      "{count} link desta fonte para de funcionar: quem abrir vai ver “Página não encontrada”. Não dá para desfazer.",
     "many":
       "Os {count} links dela param de funcionar: quem abrir um deles vai ver “Página não encontrada”. Não dá para desfazer.",
     "other":
@@ -1935,7 +1936,7 @@ export default {
   "AdminJobs.noRepeatsHint":
     "Uma tarefa passa a se repetir quando a definição dela tem uma agenda.",
   "AdminJobs.retryAllTitle": {
-    "one": "Executar de novo {count} tarefa que falhou?",
+    "one": "Executar de novo {count} tarefa com falha?",
     "many": "Executar de novo as {count} tarefas que falharam?",
     "other": "Executar de novo as {count} tarefas que falharam?",
   },
