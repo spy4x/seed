@@ -47,10 +47,6 @@
     <filter id="soft" x="-40%" y="-70%" width="180%" height="240%">
       <feGaussianBlur stdDeviation="5" />
     </filter>
-    <filter id="grain" x="0" y="0" width="100%" height="100%">
-      <feTurbulence type="fractalNoise" baseFrequency=".77" numOctaves="3" stitchTiles="stitch" />
-      <feColorMatrix type="saturate" values="0" />
-    </filter>
     <g id="pot">
       <ellipse cx="22" cy="3" rx="93" ry="28" fill="#463151" opacity=".23" filter="url(#soft)" />
       <ellipse cy="1" rx="68" ry="23" fill="#69576f" opacity=".46" />
@@ -250,5 +246,4 @@
     <use xlink:href="#leaf" transform="translate(1 -124) rotate(-136) scale(.53 .64)"
       fill="#74379f" />
   </g>
-  <path d="M0 0H1600V900H0Z" opacity=".095" filter="url(#grain)" fill="#fff" />
 </svg>

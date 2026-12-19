@@ -370,6 +370,8 @@ export default {
     "Вы владелец или участник этой группы, поэтому её оплатой занимается другой оператор.",
   "AdminBillingCustomer.deleted":
     "Группа в корзине, но деньги по подписке всё ещё списываются. Отмените подписку.",
+  "AdminBillingCustomer.handedOver":
+    "Эту подписку оплачивает прежний владелец группы, а не указанный выше. Продлить её нельзя: новый владелец оформляет собственную подписку.",
   "AdminBillingCustomer.status": "Статус",
   "AdminBillingCustomer.plan": "Тариф",
   "AdminBillingCustomer.perMonth": "В месяц",
@@ -695,7 +697,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "Не удалось разместить: {reason}. Попробуйте ещё раз или разместите вручную и отметьте размещённым.",
   "AdminBlogSharing.autoNoKey":
-    "Начнёт размещаться автоматически, когда в env-файле сервера появится <key>{key}</key>. А пока разместите вручную.",
+    "Ждёт <key>{key}</key> в env-файле сервера. Когда укажете, выполните деплой и нажмите «Повторить». А пока разместите вручную.",
   "AdminBlogSharing.views": "Просмотры",
   "AdminBlogSharing.reactions": "Реакции",
   "AdminBlogSharing.comments": "Комментарии",

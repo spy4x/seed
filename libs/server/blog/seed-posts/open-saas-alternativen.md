@@ -98,8 +98,9 @@ Genau dafür habe ich Seed gebaut. Jede Person bekommt bei der Registrierung ein
 haben Rollen vom Betrachter bis zum Inhaber und Einladungen per E-Mail, und Stripe rechnet pro
 Mitglied ab: Die Menge folgt der Mitgliederzahl, mit kostenlosem Plan, 14 Tagen Testphase und einer
 Schonfrist nach einer fehlgeschlagenen Zahlung
-([Abrechnungs-Doku](https://github.com/spy4x/seed/blob/main/docs/billing.md)). Wie das aussieht,
-zeigt die [Seite zu Gruppen](/de/features/groups).
+([Abrechnungs-Doku](https://github.com/spy4x/seed/blob/main/docs/billing.md)). Im kostenlosen Plan
+fügt eine Einladung nur Betrachter hinzu; die anderen Rollen bringt der bezahlte Plan. Wie das
+aussieht, zeigt die [Seite zu Gruppen](/de/features/groups).
 
 Das übrige Fundament steht ebenfalls:
 

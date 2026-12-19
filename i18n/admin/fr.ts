@@ -367,6 +367,8 @@ export default {
     "Vous êtes propriétaire ou membre de ce groupe : un autre opérateur s’occupe de sa facturation.",
   "AdminBillingCustomer.deleted":
     "Ce groupe est dans la corbeille, mais son abonnement est toujours prélevé. Résiliez l’abonnement.",
+  "AdminBillingCustomer.handedOver":
+    "C’est l’ancien propriétaire du groupe qui paie cet abonnement, pas celui indiqué ci-dessus. Il ne peut pas être renouvelé. Le nouveau propriétaire souscrit son propre abonnement.",
   "AdminBillingCustomer.status": "Statut",
   "AdminBillingCustomer.plan": "Forfait",
   "AdminBillingCustomer.perMonth": "Par mois",
@@ -693,7 +695,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "Publication impossible : {reason}. Réessayez, ou publiez-le vous-même et marquez-le comme publié.",
   "AdminBlogSharing.autoNoKey":
-    "Publiera automatiquement dès que <key>{key}</key> sera défini dans le fichier env du serveur. D’ici là, publiez-le vous-même.",
+    "En attente de <key>{key}</key> dans le fichier env du serveur. Une fois défini, déployez et appuyez sur « Réessayer ». D’ici là, publiez-le vous-même.",
   "AdminBlogSharing.views": "Vues",
   "AdminBlogSharing.reactions": "Réactions",
   "AdminBlogSharing.comments": "Commentaires",

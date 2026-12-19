@@ -24,8 +24,20 @@ export interface LedgerUpload {
 /** Why {@link reserveUpload} kept nothing: too many uploads wait, or the hour's budget is spent. */
 export type UploadRefusal = `UPLOADS_PENDING` | `UPLOAD_BUDGET`
 
-/** Which feature's uploads a settle may take: an attachment's of one kind, or a profile picture's. */
-export type UploadPurpose = { recordKind: string } | `picture`
+/**
+ * Which feature's uploads a settle may take: a profile picture's, or an attachment's of one kind
+ * whose record is a row of `recordTable` in `groupId`, so a command of one group never settles an
+ * upload to another group's record.
+ */
+export type UploadPurpose = { recordKind: string; recordTable: string; groupId: string } | `picture`
+
+/** The `WHERE` condition that keeps only the uploads of `purpose`. */
+function ofPurpose(sql: postgres.Sql, purpose: UploadPurpose) {
+  return purpose === `picture` ? sql`record_kind IS NULL` : sql`record_kind = ${purpose.recordKind}
+    AND record_id IN (
+      SELECT id FROM ${sql(purpose.recordTable)} WHERE group_id = ${purpose.groupId}
+    )`
+}
 
 /**
  * How many uploads the person signed in the last {@link ATTACHMENT_PENDING_MINUTES} minutes and
@@ -109,8 +121,8 @@ export async function reserveUpload(
 /**
  * Settles the person's waiting upload of `purpose` and answers it, so a second confirm or cancel
  * finds nothing. The row stays for the hourly budget. `null` when it is not there, is settled
- * already, is another person's or is another feature's: another kind's, or a picture's for an
- * attachment and the other way round.
+ * already, is another person's or is another feature's: another kind's, another group's, or a
+ * picture's for an attachment and the other way round.
  */
 export async function settleUpload(
   sql: postgres.Sql,
@@ -118,12 +130,10 @@ export async function settleUpload(
   userId: number,
   purpose: UploadPurpose,
 ): Promise<LedgerUpload | null> {
-  const ofPurpose = purpose === `picture`
-    ? sql`record_kind IS NULL`
-    : sql`record_kind = ${purpose.recordKind}`
   const [row] = await sql<LedgerUpload[]>`
     UPDATE file_uploads SET settled_at = now()
-    WHERE id = ${id} AND user_id = ${userId} AND settled_at IS NULL AND ${ofPurpose}
+    WHERE id = ${id} AND user_id = ${userId} AND settled_at IS NULL
+      AND ${ofPurpose(sql, purpose)}
     RETURNING id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes AS size
   `
   return row ?? null
@@ -140,14 +150,11 @@ export async function cancelUpload(
   userId: number,
   purpose: UploadPurpose,
 ): Promise<void> {
-  const ofPurpose = purpose === `picture`
-    ? sql`record_kind IS NULL`
-    : sql`record_kind = ${purpose.recordKind}`
   await sql`
     UPDATE file_uploads
     SET settled_at = coalesce(settled_at, now()),
         cancelled_at = coalesce(cancelled_at, now())
-    WHERE id = ${id} AND user_id = ${userId} AND ${ofPurpose}
+    WHERE id = ${id} AND user_id = ${userId} AND ${ofPurpose(sql, purpose)}
   `
 }
 

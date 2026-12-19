@@ -455,6 +455,7 @@ export default {
   },
   "DemoPlans.start":
     "Dans la démo, vous démarrez avec le forfait Gratuit et changez de forfait sur la page de facturation de votre groupe.",
+  "DemoPlans.tax": "Les prix incluent la TVA et les taxes sur les ventes applicables.",
   "DemoPlan.freeDescription": "Pour faire des essais.",
   "DemoPlan.freeNotes": "Jusqu’à 10 notes",
   "DemoPlan.freeMembers": "Jusqu’à 3 membres",
@@ -1515,7 +1516,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "Vendre à l’étranger peut vous rendre redevable de taxes dans les pays de vos clients dès la première vente.",
   "LaunchChecklistItem.billingTaxLeft":
-    "Le guide de facturation traite du comportement fiscal d’un prix dans Stripe ; l’immatriculation et les déclarations vous reviennent.",
+    "Seed active Stripe Tax au paiement avec le réglage BILLING_TAX ; l’immatriculation à la TVA et les déclarations vous reviennent.",
   "LaunchChecklistItem.billingReceipts": "Envoyez des reçus et des factures pour chaque paiement.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Une entreprise ne peut pas comptabiliser un paiement sans facture, et elle vous la demandera.",

@@ -114,6 +114,11 @@ export interface AuthScreenProps {
    */
   providers?: readonly OAuthProviderId[]
   /**
+   * Starts a provider's sign-in instead of following its link, as the Android app does. Left out,
+   * each provider's link leaves the app for the API's start route.
+   */
+  onProviderStart?: (provider: OAuthProviderId) => void
+  /**
    * How a person last signed in on this browser, shown on the sign-in screen so they pick the same
    * way again. `null` or left out: nothing is shown.
    */
@@ -325,6 +330,7 @@ export function AuthScreen(
     navigate,
     next = null,
     providers = [],
+    onProviderStart,
     lastSignIn = null,
     onForgetLastSignIn,
     demo = false,
@@ -513,6 +519,10 @@ export function AuthScreen(
               {/* A plain link, with no `navigate`: the browser must leave the app for the provider. */}
               <Button
                 href={providerStartPath(provider, next)}
+                onClick={onProviderStart && ((event) => {
+                  event.preventDefault()
+                  onProviderStart(provider)
+                })}
                 variant="secondary"
                 class="w-full"
                 data-e2e={`provider-${provider}`}

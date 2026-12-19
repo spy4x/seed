@@ -30,6 +30,7 @@ function webhook(
 ) {
   const applied: BillingEvent[] = []
   const logged: string[] = []
+  const details: unknown[] = []
   const app = new Hono<APIContext>()
   app.route(
     "/webhooks/billing",
@@ -39,7 +40,10 @@ function webhook(
         applied.push(event)
         return apply ? apply(event) : Promise.resolve("applied")
       },
-      log: (message) => logged.push(message),
+      log: (message, detail) => {
+        logged.push(message)
+        details.push(detail)
+      },
     }),
   )
   const post = (body: string, signature: string | null) =>
@@ -48,7 +52,7 @@ function webhook(
       headers: signature === null ? {} : { "stripe-signature": signature },
       body,
     })
-  return { applied, logged, post }
+  return { applied, logged, details, post }
 }
 
 describe("the billing webhook", () => {
@@ -93,6 +97,21 @@ describe("the billing webhook", () => {
 
     expect(response.status).toBe(200)
     expect(applied).toEqual([])
+  })
+
+  it("answers 500 to an event from an endpoint on another API release and logs both releases", async () => {
+    const { applied, logged, details, post } = webhook()
+    const body = subscriptionEvent({ reference: groupId })
+      .replace(`"2026-09-30.endive"`, `"2025-03-31.basil"`)
+
+    const response = await post(body, await stripeSignature(body))
+
+    expect(response.status).toBe(500)
+    expect(applied).toEqual([])
+    expect(logged).toHaveLength(1)
+    expect(logged[0]).toMatch(/^error: /)
+    expect(String(details[0])).toContain(`2025-03-31.basil`)
+    expect(String(details[0])).toContain(`.endive`)
   })
 
   it("answers a signed event of a kind it does not handle with 200 and applies nothing", async () => {

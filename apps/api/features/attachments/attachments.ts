@@ -158,8 +158,8 @@ function planRefusal(role: GroupRole, limit: "maxAttachments" | "storageBytes", 
 
 /**
  * `<prefix>.confirm`: the uploader says the PUT is done. The waiting upload is taken first, so it
- * confirms once however many confirms arrive, only for the person who signed it, and only through
- * the kind it was signed for. The store then moves the bytes to a key no browser can write and
+ * confirms once however many confirms arrive, only for the person who signed it, only through
+ * the kind it was signed for, and only in the group of its record. The store then moves the bytes to a key no browser can write and
  * checks them (`FileStore.confirmUpload`), and the row is added under the group's lock, which
  * checks the record is still live and counts the caps again. A file refused at any step is
  * deleted.
@@ -171,7 +171,7 @@ export function createAttachmentConfirmHandler(
   return async ({ data }): Promise<{ attachment: Attachment }> => {
     const { kind, repository } = kindOf(dependencies, data.kind)
     kind.assertCanWrite(await groups.roleOf(data.groupId, data.actor.userId))
-    const upload = await repository.claimUpload(data.id, data.actor.userId)
+    const upload = await repository.claimUpload(data.groupId, data.id, data.actor.userId)
     if (!upload) throw new AttachmentError("UPLOAD_NOT_FOUND", "Upload not found")
     const { limits, rules } = await plans.of(data.groupId)
     const key = attachmentObjectKey(upload.id)
@@ -284,14 +284,14 @@ export function createAttachmentDownloadHandler(
 /**
  * `<prefix>.cancel`: the person drops an upload they signed, so it stops counting as waiting and
  * a confirm still checking its bytes stops before attaching or logging it. Only their own, of this
- * kind; anything else is left as it is.
+ * kind, to a record of the command's group; anything else is left as it is.
  */
 export function createAttachmentCancelHandler(
   dependencies: Pick<AttachmentHandlerDependencies, "kinds" | "attachments">,
 ): CommandHandler<AttachmentCancelCommand> {
   return async ({ data }): Promise<{ id: string }> => {
     const { repository } = kindOf(dependencies, data.kind)
-    await repository.releaseUpload(data.id, data.actor.userId)
+    await repository.releaseUpload(data.groupId, data.id, data.actor.userId)
     return { id: data.id }
   }
 }

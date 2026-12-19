@@ -64,7 +64,7 @@ Wasp 是一个全栈框架：你在一个文件 `main.wasp.ts` 里描述页面�
 
 ## 面向团队的产品适合哪个替代方案？
 
-我做 Seed 正是为了这个。每个人注册时都会得到一个群组，群组有从查看者到所有者的角色和邮件邀请，Stripe 按成员计费：数量随成员人数变化，有免费套餐、14 天试用和付款失败后的宽限期（[计费文档](https://github.com/spy4x/seed/blob/main/docs/billing.md)）。具体效果见[群组页面](/zh-CN/features/groups)。
+我做 Seed 正是为了这个。每个人注册时都会得到一个群组，群组有从查看者到所有者的角色和邮件邀请，Stripe 按成员计费：数量随成员人数变化，有免费套餐、14 天试用和付款失败后的宽限期（[计费文档](https://github.com/spy4x/seed/blob/main/docs/billing.md)）。在免费套餐里，邀请只能添加查看者，其他角色要付费套餐才有。具体效果见[群组页面](/zh-CN/features/groups)。
 
 其他基础也都有了：
 

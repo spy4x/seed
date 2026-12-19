@@ -122,6 +122,7 @@ async function buildApp(sql: postgres.Sql, notes: NotesSetup = NOTES_ON) {
   const dependencies = { notes: new PostgresNoteRepository(sql), groups: { roleOf } }
   const resources = createTokenApiResources({
     notes,
+    filesOn: true,
     noteListCursor: await createNoteListCursor(COOKIE_SECRET),
   })
   const sessionGate = createSessionGate([], tokenMessagesOf(resources))

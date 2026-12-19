@@ -2444,6 +2444,10 @@ export default {
   "AuthScreen.continueWith": "المتابعة عبر {provider}",
   "Honeypot.label": "اترك هذا الحقل فارغًا",
   "ConfirmSignUpScreen.failed": "تعذّر إنشاء حسابك",
+  "AppSignInScreen.title": "أكمل في التطبيق",
+  "AppSignInScreen.openApp": "بدأت تسجيل الدخول هذا في التطبيق. عد إلى التطبيق لإكماله.",
+  "AppSignInScreen.signInHere": "سجّل الدخول هنا بدلًا من ذلك",
+  "AppSignInScreen.pending": "جارٍ تسجيل دخولك…",
   "ConfirmSignUpScreen.title": "إنشاء حساب جديد؟",
   "ConfirmSignUpScreen.goneTitle": "لا يوجد ما يُؤكَّد",
   "ConfirmSignUpScreen.gone":

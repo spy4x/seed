@@ -305,6 +305,7 @@ AdminBillingCustomer.giftEnded	09ff9fb5ae67f273
 AdminBillingCustomer.giftExpired	dd5a74b35a467aa9
 AdminBillingCustomer.giveTime	22f859d02a593354
 AdminBillingCustomer.group	34ca0e76608842ff
+AdminBillingCustomer.handedOver	6b32c6d1fe792535
 AdminBillingCustomer.history	9aa99a0fb494e1a8
 AdminBillingCustomer.historyNote	030d8238ac0baaff
 AdminBillingCustomer.howLong	99a013a89b0e7565
@@ -674,7 +675,7 @@ AdminBlogSharing.allDone	d796859033ee3dfe
 AdminBlogSharing.announcePosted	fc1d9d2853e256c4
 AdminBlogSharing.autoFailed	a9e4ee21295ae0f8
 AdminBlogSharing.autoIdle	fcee9d97392dbdf9
-AdminBlogSharing.autoNoKey	ab22da436bdaf1f3
+AdminBlogSharing.autoNoKey	8fa2d342334452e2
 AdminBlogSharing.back	10726b4108dab289
 AdminBlogSharing.cancel	19766ed6ccb2f4a3
 AdminBlogSharing.comments	355f79f29d7d3c2d

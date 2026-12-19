@@ -24,13 +24,20 @@ still serves WebP, the format of covers that products drew before SVG.
 
 `HOUSE_STYLE` in `blog-cover.ts` is the source; the script sends it before every scene.
 
-- Flat vector shapes in a gentle isometric view, soft paper grain, soft shadows and generous empty
-  space: calm editorial art, like a technology magazine's.
+- Flat vector shapes in a gentle isometric view, soft shadows and generous empty space: calm
+  editorial art, like a technology magazine's. No paper grain or other full-canvas filter: an
+  `feTurbulence` overlay cost 175-300 ms of paint per cover on a slow phone.
 - One accent, Seed's violet (`#59168B`, the brand's `oklch(0.381 0.176 305)` from
   `libs/ui/brand.css`), with its lavender tints, warm greys and charcoal, on a muted lavender-grey
   background of its own, so the picture sits well on the site's light and dark themes alike.
 - One subject that shows the post's point as a metaphor: a plant on a server, a bridge with a
   ferry below it, a scale.
+- A composition that survives the link-preview card. The card (`apps/mpa/screenshots/blog-og.html`)
+  is 1200×630 and gives the cover its right 600 px (the left in Arabic), cropped to fill. The cover
+  scales by 630 / 900 = 0.7 to 1120×630, so only the middle 600 px shows: canvas x 371 to 1229, full
+  height. The 120 px fade on the cover's title-side edge hides the first 171 px of that (x 371 to 543,
+  or x 1058 to 1229 in Arabic). So the whole subject sits between x 400 and 1200 of the 1600 px
+  canvas, its key parts between about x 550 and 1050, and the sides stay calm background.
 - Never text, letters or numbers, logos or brand marks, code, screenshots, interface mockups,
   people, cartoon characters, memes or photorealism.
 
@@ -70,6 +77,7 @@ What each cover shows, in one sentence; a post's `coverAlt` takes it.
 | `account-deletion-and-data-export-gdpr`            | A raised bed of violet plants with one patch of fresh soil where a plant was lifted out, and a sealed violet crate with a leaf on its lid beside it. |
 | `admin-panel-for-every-feature`                    | A row of potted violet plants on a shelf, each with its own round gauge on the control desk in front of it.                                          |
 | `ctrl-k-command-palette-offline`                   | A blank violet keyboard key glows on a desk beside an unplugged cable, and four paper cards rise from it, showing a moon, a sun, a page and a house. |
+| `deno-vs-node-vs-bun-for-saas`                     | Three different watering cans, a tall violet one, a round grey one and a small charcoal one, pour water onto the same young violet plant in a pot.   |
 | `deploy-saas-to-one-hetzner-server`                | A single server tower on a small grassy island with a young plant growing from its top, and a path leading to it from a seed packet.                 |
 | `free-saas-boilerplate`                            | Seven young plants in starter pots on a wooden shelf behind an open garden gate.                                                                     |
 | `hono-saas-starter`                                | A violet flame alone in a stone bowl on bare ground, beside a glass greenhouse full of violet plants with the same flame at its centre.              |
@@ -89,6 +97,7 @@ What each cover shows, in one sentence; a post's `coverAlt` takes it.
 | `seed-runs-on-deno-node-and-bun`                   | A violet seedling in a pot on top of a hill, with three paths leading up to it: stepping stones, wooden planks and gravel.                           |
 | `self-hosted-saas-backup-and-restore`              | A violet plant on a server on one island, and on another a sealed jar with a cutting of it beside a pot it is replanted into.                        |
 | `shipfast-alternatives`                            | Seven sailboats of different shapes lined up on calm water, one of them violet.                                                                      |
+| `shipfast-vs-supastarter-vs-makerkit`              | Three toolboxes of different sizes on a wooden shelf, each with a blank price tag, beside an open violet seed packet and a sprouting seedling.       |
 | `start-a-product-from-seed-and-keep-its-updates`   | A large violet plant and a young cutting of it in a separate pot, joined by a thin line carrying drops from one to the other.                        |
 | `supastarter-alternatives`                         | A long violet rowing boat with many oars and empty seats, tied to a pier where a grey yacht with a blank price tag is moored.                        |
 | `turn-web-app-into-android-and-ios-apps`           | Two empty wooden frames, a tall one and a narrow one, stand on a ledge in front of a garden bed, with one violet plant seen through the tall frame.  |

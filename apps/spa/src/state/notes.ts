@@ -463,7 +463,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
       })
       if (mine !== session) return false
       notes.value = notes.value.map((existing) => existing.id === note.id ? note : existing)
-      if (editing.value?.id === edit.id) editing.value = null
+      // Stays open on the saved note: leaving after it is the page's call, and "Stay" must keep it.
+      if (editing.value?.id === edit.id) editing.value = toEdit(note)
       return true
     } catch (cause) {
       if (mine !== session || editing.value?.id !== edit.id) return false

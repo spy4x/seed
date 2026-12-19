@@ -355,6 +355,8 @@ export default {
     "You own or belong to this group, so another operator handles its billing.",
   "AdminBillingCustomer.deleted":
     "This group is in the trash, but its subscription is still being charged. Cancel the subscription.",
+  "AdminBillingCustomer.handedOver":
+    "The group's previous owner pays for this subscription, not the owner named above. It cannot be renewed: the new owner subscribes with a plan of their own.",
   "AdminBillingCustomer.status": "Status",
   "AdminBillingCustomer.plan": "Plan",
   "AdminBillingCustomer.perMonth": "Per month",
@@ -658,7 +660,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "Couldn't post: {reason}. Try again, or post it yourself and mark it posted.",
   "AdminBlogSharing.autoNoKey":
-    "Posts automatically once <key>{key}</key> is set in the server's env file. Until then, post it yourself.",
+    "Waiting for <key>{key}</key> in the server's env file. Once set, deploy and press “Try again”. Until then, post it yourself.",
   "AdminBlogSharing.views": "Views",
   "AdminBlogSharing.reactions": "Reactions",
   "AdminBlogSharing.comments": "Comments",

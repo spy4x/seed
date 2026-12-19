@@ -233,6 +233,27 @@ describe("SignUpCodeScreen", () => {
     expect(document.querySelector("[data-e2e=sign-up-exists-forgot]")).toBe(null)
   })
 
+  it("hands the provider click to the app instead of following the link, when the app asks", async () => {
+    const heard: string[] = []
+    await mount(
+      <SignUpCodeScreen
+        {...props(heard, {
+          exists: { ...PASSWORD_ACCOUNT, password: false, providers: ["github"] },
+          next: "/notes",
+          onProviderStart: (provider) => void heard.push(`start ${provider}`),
+        })}
+      />,
+    )
+
+    const link = find<HTMLAnchorElement>("[data-e2e=sign-up-exists-github]")
+    const event = new window.MouseEvent("click", { bubbles: true, cancelable: true })
+    await act(() => void link.dispatchEvent(event as unknown as Event))
+
+    expect(heard).toEqual(["start github"])
+    expect(event.defaultPrevented).toBe(true)
+    expect(link.getAttribute("href")).toBe("/api/auth/github/start?next=%2Fnotes")
+  })
+
   it("says the sign-up expired when none waits, and starts again from the form", async () => {
     await mount(<SignUpCodeScreen {...props([], { pending: null, next: "/notes" })} />)
 

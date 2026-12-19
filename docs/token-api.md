@@ -1,8 +1,9 @@
 # API reference
 
 A personal API token lets a script or another service work with one of your groups without your
-password. The API covers notes and tags for now: list, read, search, create, update, delete and
-restore notes, read their counts, and list, read, create, update and delete tags. An AI assistant can use the same token through the MCP endpoint:
+password. The API covers notes, their files and tags for now: list, read, search, create, update,
+delete and restore notes, read their counts, list, upload, download and delete a note's files, and
+list, read, create, update and delete tags. An AI assistant can use the same token through the MCP endpoint:
 [Connect an AI assistant](mcp.md).
 
 ## Quick start
@@ -55,7 +56,8 @@ The answer is the first page of notes:
 ## Your token
 
 - **One group.** A token works in the group you made it for and nowhere else.
-- **Access.** _Read only_ can list and read notes and tags. _Read and write_ can also change them.
+- **Access.** _Read only_ can list and read notes, their files and tags. _Read and write_ can also
+  change them.
 - **Your role still applies.** A token acts as you, so it can never do more than your role in the
   group allows. A viewer's token cannot create notes or tags, whatever its access.
 - **Expiry.** A token lasts 30, 90 or 365 days, or never expires. You choose when you create it.
@@ -350,6 +352,72 @@ curl -X DELETE \
 
 An `Idempotency-Key` header works as it does on a create.
 
+## List a note's files
+
+`GET /api/v1/groups/{groupId}/notes/{noteId}/attachments`
+
+Answers `200` with `{ "attachments": [...], "usage": {...} }`. Each file has `id`, `recordId` (the
+note's id), `name`, `contentType`, `size` in bytes, `createdByUserId` and `createdAt`. `usage` says
+how much room the group's files take and what its plan allows: `files`, `bytes`, `maxFiles` and
+`maxBytes` (`null` for no cap), `maxFileBytes` and `maxPerRecord`, the most files one note holds.
+
+The file routes exist only while the server keeps files; without them every one answers `404`.
+
+## Upload a file
+
+An upload takes three steps, so the file goes straight to the file store and never through the API:
+
+1. **Sign.** `POST /api/v1/groups/{groupId}/notes/{noteId}/attachments`, with a _Read and write_
+   token and the file's facts:
+
+   - `name`: the file's name, 1 to 255 visible characters once trimmed.
+   - `contentType`: one of `image/jpeg`, `image/png`, `image/webp`, `image/gif` and
+     `application/pdf`.
+   - `size`: its size in bytes, a whole number from 1, at most `usage.maxFileBytes`.
+
+   Answers `200` with `{ "id", "url", "headers" }`. An `Idempotency-Key` header works as it does on
+   a create.
+2. **Upload.** `PUT` the file's bytes to `url` within five minutes, with the `headers` you got.
+   This request goes to the file store, without your token.
+3. **Confirm.** `POST /api/v1/groups/{groupId}/attachments/{id}/confirm`, no body. The server checks
+   the stored bytes against the type and size you signed, then answers `200` with
+   `{ "attachment": {...} }`. A file whose bytes are not there yet answers `400` `FILE_MISSING`; one
+   whose bytes are not of its type answers `400` `FILE_CONTENT`. An `Idempotency-Key` header works
+   as it does on a create.
+
+To give up before the confirm, `POST /api/v1/groups/{groupId}/attachments/{id}/cancel`, no body:
+it answers `200` with `{ "id" }`, and the upload stops counting as waiting. An unconfirmed upload's
+bytes are deleted after a day.
+
+```sh
+curl -X POST \
+  -H "Authorization: Bearer $API_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"receipt.pdf","contentType":"application/pdf","size":48213}' \
+  "https://app.example.com/api/v1/groups/<group-id>/notes/<note-id>/attachments"
+curl -X PUT -H "Content-Type: application/pdf" --data-binary @receipt.pdf "<url>"
+curl -X POST \
+  -H "Authorization: Bearer $API_TOKEN" \
+  "https://app.example.com/api/v1/groups/<group-id>/attachments/<id>/confirm"
+```
+
+Each person may sign 50 uploads or 50 MiB an hour, whatever the group's plan, and may have 20
+waiting at once; past that the sign answers `429` `UPLOAD_BUDGET` or `409` `UPLOADS_PENDING`. The
+operator of the service may set other numbers.
+
+## Download a file
+
+`GET /api/v1/groups/{groupId}/attachments/{attachmentId}/download`
+
+Answers `200` with `{ "url" }`: a link to the file that works for five minutes, without your token.
+
+## Delete a file
+
+`DELETE /api/v1/groups/{groupId}/attachments/{attachmentId}`, with a _Read and write_ token.
+
+Answers `200` with `{ "id" }`. The file is deleted for good. An `Idempotency-Key` header works as it
+does on a create.
+
 ## Too many requests
 
 Each token can make up to 100 requests a minute, and each address up to 100 requests a minute
@@ -385,13 +453,23 @@ failed field's path with its code and rule.
 - **400** `INVALID_CURSOR`: The cursor is not valid. Pass `nextCursor` exactly as you got it.
 - **400** `IDEMPOTENCY_KEY_INVALID`: The `Idempotency-Key` header is empty, longer than 128 characters, or
   not plain printable ASCII.
+- **400** `FILE_TYPE`, `FILE_TOO_LARGE`, `FILE_MISSING`, `FILE_CONTENT`: The file is not a type a
+  note takes, is over `usage.maxFileBytes`, was not uploaded before the confirm, or its bytes are
+  not of its type.
 - **401** `TOKEN_INVALID`: The token is missing, revoked or expired. Check the header, or create a new token.
 - **402** `PLAN_LIMIT_REACHED`: The group has reached its plan's limit. An owner of the group can change the plan.
 - **403** `TOKEN_SCOPE`: The token cannot do that: it is read only, or it was made for another group.
-- **403** `ROLE_INSUFFICIENT`: Your role in the group cannot change notes or tags. Ask an owner to make you an editor.
+- **403** `ROLE_INSUFFICIENT`: Your role in the group cannot change notes, files or tags. Ask an owner to make you an editor.
 - **404** `GROUP_NOT_FOUND`: No group with this id.
 - **404** `NOTE_NOT_FOUND`: No note with this id in this group.
 - **404** `TAG_NOT_FOUND`: No tag with this id in this group.
+- **404** `ATTACHMENT_NOT_FOUND`: No file with this id in this group.
+- **404** `UPLOAD_NOT_FOUND`: No upload of yours with this id waits in this group: it was confirmed,
+  cancelled or is too old. Sign again.
+- **409** `RECORD_FULL`: The note already holds `usage.maxPerRecord` files. Delete one first.
+- **409** `UPLOADS_PENDING`: You have 20 uploads waiting. Confirm or cancel one first.
+- **409** `FILES_OFF`: The server keeps no files.
+- **429** `UPLOAD_BUDGET`: You signed too many uploads or bytes this hour. Wait, then sign again.
 - **409** `ID_ALREADY_EXISTS`: Another note or tag already has this id, or it was changed after you
   created it. For a new one, make a new UUID version 7.
 - **409** `VERSION_CONFLICT`: The note or tag was changed since you read it. `details.currentVersion`
@@ -407,9 +485,9 @@ Every error carries a `requestId`. Quote it when you ask for help.
 
 ## Not available yet
 
-- A note's files and a group's own details cannot be read or changed through the API, and a note
-  cannot be moved to another group.
-- Seed's API covers notes and tags only. A product built on Seed adds its own routes
+- A group's own details cannot be read or changed through the API, and a note cannot be moved to
+  another group.
+- Seed's API covers notes, their files and tags only. A product built on Seed adds its own routes
   ([Adding routes for a product](#adding-routes-for-a-product)).
 - There is no OpenAPI file.
 - A token cannot be edited after it is created: revoke it and create a new one.
@@ -460,8 +538,9 @@ For whoever builds a product on Seed. `/api/v1` is mounted whatever `NOTES` says
 the two rate limits, `WWW-Authenticate`, the refusal audit and the error body are the shell
 (`apps/api/routes/token-api.ts`). The routes come from resources, listed in one file,
 `apps/api/features/token-api-resources.ts`. The notes are one resource, listed only while the notes
-are on; the tags are another, listed always, since tags stay on with `NOTES=false`
-(`features/tags/token-resource.ts`, which has no MCP tools). A resource names three things, and a fourth if it has MCP tools:
+are on; the notes' files are another, listed only while the notes and the files are on
+(`features/attachments/token-resource.ts`); the tags are a third, listed always, since tags stay on
+with `NOTES=false` (`features/tags/token-resource.ts`). Neither has MCP tools. A resource names three things, and a fourth if it has MCP tools:
 
 - `messages`: the commands and queries its routes send, each with `TokenNeed.READ` or `WRITE`. The
   session gate builds a token's scope from the same list, so a token is refused (`TOKEN_SCOPE`)

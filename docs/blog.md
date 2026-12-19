@@ -21,6 +21,7 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/domain/blog/figures.ts`              | The check of a figure tag against the figures that exist, and the figures' ids.       |
 | `apps/mpa/islands/post/`                   | The interactive figures a post can hold, one file per tag ([below](#interactive-figures)). |
 | `apps/mpa/post-figures.tsx`                | The folder's registry, and a body's figures resolved for the page, the feed and the admin. |
+| `apps/mpa/body-pictures.ts`                | Adds `width` and `height` to a body's `/shots/` pictures, read from the files, so the text under one does not jump. |
 | `libs/server/blog/seed-posts.ts`, `seed-posts/` | Seed's own posts as Markdown files, loaded only in demo mode and by `deno task db:seed` ([demo.md](demo.md#seeds-own-blog-posts)). |
 | `apps/api/routes/admin/blog.ts`            | `/api/admin/blog/*`, behind the operator gate.                                        |
 | `libs/domain/blog/videos.ts`, `apps/api/services/blog-videos.ts`, `apps/api/services/blog-upload-tokens.ts` | A post's video and Short, and the upload tokens that send them ([below](#videos)). |
@@ -234,8 +235,9 @@ above it. A Hashnode translation's address ends in `-<language>`.
   "Try again" on the row asks once more (`POST /api/admin/blog/posts/:id/shares/:channelId/retry`,
   operators only, written to the audit log) and clears the mark, so use it only once the channel
   shows no copy.
-- **Without its keys** a kind stays manual: the row says which key is missing and the worker logs
-  one line. Setting the key later posts nothing by itself; "Try again" does. Keys stay in the
+- **Without its keys** a kind stays manual: the row names each key the server's env lacks,
+  `MPA_DOMAIN` included, and the worker logs one line. Setting the keys later posts nothing by
+  itself; "Try again" does. Keys stay in the
   env, never in the database or the admin panel, and a stored reason has every key replaced by
   `<REDACTED:TOKEN>`.
 

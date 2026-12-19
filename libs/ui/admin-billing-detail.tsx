@@ -304,6 +304,11 @@ export function AdminBillingCustomerScreen(props: AdminBillingCustomerScreenProp
           {t.t(`AdminBillingCustomer.member`)}
         </Notice>
       )}
+      {customer.handedOver && (
+        <Notice tone="info" data-e2e="admin-billing-handed-over">
+          {t.t(`AdminBillingCustomer.handedOver`)}
+        </Notice>
+      )}
       {customer.groupDeletedAt && customer.status !== BillingStatus.Canceled && (
         <Notice tone="danger" data-e2e="admin-billing-deleted-notice">
           {t.t(`AdminBillingCustomer.deleted`)}

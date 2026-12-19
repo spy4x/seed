@@ -105,7 +105,8 @@ owner's customer, and never charges the old owner's card again without their say
 2. **The old customer is handed over for good.** The app opens no portal for it, for the new owner
    or the old one. No later event of that customer takes the group back.
 3. **The group keeps its plan until the paid period ends.** Nothing is charged, and no seats change.
-   Its mails, such as "plan ending", go to the old owner who pays for it.
+   Its mails, such as "plan ending", go to the old owner who pays for it. The group's page says the
+   old owner pays, and refuses to undo the cancellation, which would charge their card again.
 4. **The new owner checks out with a customer of their own.** Their trial lasts until the old plan
    ends, rounded up to whole days, and always asks for a card. The two subscriptions never bill the
    same days. Once the old plan has ended, the new owner's checkout has no trial.

@@ -22,6 +22,8 @@ export const SPA_ROUTES = {
   // Sign-in once mailed a link: both old pages redirect to the code page.
   "/sign-in/link": { open: true, title: "SignInCodeScreen.title" },
   "/sign-in/link/open": { open: true, title: "SignInCodeScreen.title" },
+  // Where a Google or GitHub sign-in started in the Android app ends (`app-sign-in.ts`).
+  "/app-sign-in": { open: true, title: "AppSignInScreen.title" },
   // Starts a guest account with one POST as it opens; the app's robots.txt keeps it unlisted.
   "/try": { open: true, title: "GuestScreens.tryTitle" },
   // A guest adds a sign-in method to keep the account, or answers the method being taken.

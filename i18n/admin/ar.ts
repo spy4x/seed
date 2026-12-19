@@ -375,6 +375,8 @@ export default {
   "AdminBillingCustomer.member": "أنت مالك هذه المجموعة أو عضو فيها، لذا يتولى مشغّل آخر فوترتها.",
   "AdminBillingCustomer.deleted":
     "هذه المجموعة في سلة المهملات، لكن اشتراكها ما زال يُحاسَب. ألغِ الاشتراك.",
+  "AdminBillingCustomer.handedOver":
+    "يدفع المالك السابق للمجموعة ثمن هذا الاشتراك، وليس المالك المذكور أعلاه. لا يمكن تجديده: يشترك المالك الجديد بخطة خاصة به.",
   "AdminBillingCustomer.status": "الحالة",
   "AdminBillingCustomer.plan": "الخطة",
   "AdminBillingCustomer.perMonth": "شهريًا",
@@ -708,7 +710,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "تعذّرت المشاركة: {reason}. حاول مرة أخرى، أو شاركها بنفسك وعلّمها كمُشارَكة.",
   "AdminBlogSharing.autoNoKey":
-    "تُشارَك تلقائيًا بعد ضبط <key>{key}</key> في ملف env على الخادم. حتى ذلك الحين، شاركها بنفسك.",
+    "بانتظار <key>{key}</key> في ملف env على الخادم. بعد ضبطه، انشر ثم اضغط «إعادة المحاولة». حتى ذلك الحين، شاركها بنفسك.",
   "AdminBlogSharing.views": "المشاهدات",
   "AdminBlogSharing.reactions": "التفاعلات",
   "AdminBlogSharing.comments": "التعليقات",

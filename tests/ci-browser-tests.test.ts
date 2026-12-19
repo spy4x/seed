@@ -71,6 +71,7 @@ type Dependency = string | { name: string; optional?: boolean }
 
 /** The parts of a Woodpecker step, or of the workflow itself, that these tests read. */
 export interface Step {
+  image?: string
   when?: Condition | Condition[]
   commands?: string[]
   failure?: string
@@ -699,7 +700,14 @@ Deno.test("ci.yml and ci-browser.yml run on a pull request or a title edit only 
         { event: `pull_request`, evaluate: `not (${WIP_TITLE})` },
         {
           event: `pull_request_metadata`,
-          evaluate: `CI_PIPELINE_EVENT_REASON contains "edited" && not (${WIP_TITLE})`,
+          evaluate: [
+            `CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]") &&`,
+            `not (CI_PREV_COMMIT_SHA == CI_COMMIT_SHA && CI_PREV_COMMIT_REF == CI_COMMIT_REF &&`,
+            `CI_PREV_COMMIT_REFSPEC == CI_COMMIT_REFSPEC &&`,
+            `CI_PREV_PIPELINE_EVENT in ["pull_request", "pull_request_metadata"] &&`,
+            `CI_PREV_PIPELINE_STATUS in ["pending", "running", "success"] &&`,
+            `not (CI_PREV_COMMIT_MESSAGE startsWith "[WIP]"))`,
+          ].join(` `),
         },
       ],
     })
@@ -761,4 +769,24 @@ Deno.test("no CI Valkey saves a snapshot, since the services share the checkout 
       ).toContain(`--save ""`)
     }
   }
+})
+
+Deno.test(`#1732 Git comes from the pinned image for all four callers`, async () => {
+  const image = (await browserWorkflow()).steps!.browser.image
+  for (
+    const [path, name] of [[CI, `check`], [CI, `integration`], [WIP, `check`], [
+      `.woodpecker/release.yml`,
+      `changelog`,
+    ]]
+  ) {
+    const step = (await workflow(path)).steps![name]
+    expect(step.image, `Use the Git-equipped browser image for ${path} ${name}.`).toBe(image)
+    expect(step.commands!.join(`\n`)).not.toContain(`apt-get`)
+  }
+})
+
+Deno.test(`#1732 browser scripts build both apps once and Lighthouse can run alone`, async () => {
+  const { browser, lighthouse } = (await browserWorkflow()).steps!
+  expect(browser.commands!.join(`\n`)).not.toMatch(/deno task (?:spa:|mpa:)?build/)
+  expect(lighthouse.commands).toContain(`test -f apps/mpa/dist/server.js || deno task mpa:build`)
 })

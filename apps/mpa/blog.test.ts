@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { App } from "@spy4x/preact-server"
+import { App, registerIslands } from "@spy4x/preact-server"
 import type { PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
 import { LANGUAGES } from "@domain/identity"
 import Layout from "./routes/_layout.tsx"
@@ -12,8 +12,13 @@ import { handler as rss } from "./routes/rss.xml.ts"
 import { handler as sitemap } from "./routes/sitemap.xml.ts"
 import { handler as llms } from "./routes/llms.txt.ts"
 import { blogLinkMiddleware } from "./blog.ts"
+import { postShotSizes, sizePictures } from "./body-pictures.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
+import LinkChipsScroll from "./islands/link-chips-scroll.tsx"
+
+// The build registers every island; a test registers the one it looks for.
+registerIslands({ "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll } })
 
 const config = {
   apiUrl: "http://api:8000",
@@ -280,6 +285,51 @@ describe("the blog index", () => {
     expect(canonical(body)).toBe(`${site}/blog`)
   })
 
+  it("renders the topics as the library's link chips, the current one in semibold", async () => {
+    const { get } = await blogSite(listing([NEWER, OLDER]))
+    const { body } = await get("/blog?topic=Product")
+
+    const nav = body.match(/<nav aria-label="Topics"[\s\S]*?<\/nav>/)?.[0] ?? ``
+    expect(nav).toMatch(
+      /<a href="\/blog\?topic=Product" aria-current="page" class="[^"]*font-semibold/,
+    )
+    expect(nav).toMatch(/<a href="\/blog\?topic=Engineering" aria-current="false"/)
+    expect(textOf(nav).trim()).toBe(`All topics Engineering Product`)
+  })
+
+  it("marks All topics as the current chip when no topic is chosen", async () => {
+    const { get } = await blogSite(listing([NEWER, OLDER]))
+    const { body } = await get("/blog")
+
+    expect(linkNamed(body, `All topics`)).toContain(`aria-current="page"`)
+    expect(linkNamed(body, `Product`)).toContain(`aria-current="false"`)
+  })
+
+  it("renders no topic row when no post has a topic", async () => {
+    const { get } = await blogSite(listing([{ ...NEWER, topic: null }]))
+    const { body } = await get("/blog")
+
+    expect(body).toContain(`href="/blog/cron-jobs"`)
+    expect(body).not.toContain(`aria-label="Topics"`)
+    expect(body).not.toContain(`<!--island:`)
+  })
+
+  it("wires the topic chips with the link chips scroll island, which the page never hydrates otherwise", async () => {
+    const { get } = await blogSite(listing([NEWER, OLDER]))
+    const { body } = await get("/blog?topic=Product")
+
+    expect(body.match(/<!--island:\d+-->/g)).toHaveLength(1)
+  })
+
+  it("shows a feed icon, hidden from screen readers, before the RSS link's text", async () => {
+    const { get } = await blogSite(listing([NEWER]))
+    const { body } = await get("/blog")
+
+    const rss = body.match(/<a [^>]*data-e2e="blog-rss"[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? ``
+    expect(rss).toMatch(/^<svg[^>]*aria-hidden="true"/)
+    expect(textOf(rss).trim()).toBe(`RSS feed`)
+  })
+
   it("says a topic has no posts yet, links back to all posts and keeps out of search", async () => {
     const { get } = await blogSite(listing([NEWER]))
     const { status, body } = await get("/blog?topic=Nothing")
@@ -346,6 +396,26 @@ describe("a blog post", () => {
     )
     expect(text).toContain(`In short One table holds every job. A failed job is tried again.`)
     expect(body).toContain(`<p>The worker <strong>wakes</strong> every second.</p>`)
+  })
+
+  it("gives a body picture from /shots/ its width and height", async () => {
+    const html = `<p><img src="/shots/palette-dark-800.webp" alt="The palette"></p>`
+    const post = { ...FULL, segments: [{ kind: `html` as const, html }] }
+    const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(body).toMatch(/<img src="\/shots\/palette-dark-800\.webp"[^>]* width="800" height="605"/)
+  })
+
+  it("sizes the real palette picture that all nine translations of its post name", async () => {
+    const dir = new URL(`../../libs/server/blog/seed-posts/`, import.meta.url)
+    let found = 0
+    for await (const file of Deno.readDir(dir)) {
+      const text = file.isFile ? await Deno.readTextFile(new URL(file.name, dir)) : ``
+      if (text.includes(`](/shots/palette-dark-800.webp)`)) found++
+    }
+    expect(found).toBe(9)
+    expect(sizePictures(`<img src="/shots/palette-dark-800.webp" alt="">`, await postShotSizes()))
+      .toContain(`width="800" height="605"`)
   })
 
   it("shows a German post at its German address in German, as inLanguage de, with no alternate (#527)", async () => {

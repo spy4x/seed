@@ -341,6 +341,8 @@ export default {
   "AdminBillingCustomer.ownedBy": "所有者：{owner}",
   "AdminBillingCustomer.member": "你是这个群组的所有者或成员，所以它的账单由其他运营人员处理。",
   "AdminBillingCustomer.deleted": "这个群组已在回收站中，但它的订阅仍在扣款。请取消订阅。",
+  "AdminBillingCustomer.handedOver":
+    "这个订阅由群组的前所有者付费，而不是上面显示的所有者。它无法续订，新所有者需要自行订阅套餐。",
   "AdminBillingCustomer.status": "状态",
   "AdminBillingCustomer.plan": "套餐",
   "AdminBillingCustomer.perMonth": "每月",
@@ -625,7 +627,7 @@ export default {
   "AdminBlogSharing.postingAgain": "正在重新发布",
   "AdminBlogSharing.autoFailed": "无法发布：{reason}。请重试，或自己发布后标记为已发布。",
   "AdminBlogSharing.autoNoKey":
-    "在服务器的 env 文件中设置<key>{key}</key>后，会自动发布。在此之前，请自己发布。",
+    "正在等待服务器 env 文件中的<key>{key}</key>。设置后请部署，然后点击“重试”。在此之前，请自己发布。",
   "AdminBlogSharing.views": "浏览",
   "AdminBlogSharing.reactions": "互动",
   "AdminBlogSharing.comments": "评论",

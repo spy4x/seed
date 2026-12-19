@@ -155,7 +155,8 @@ open source, et je l'apprécie toujours. Mais un starter sur lequel on bâtit un
 pas parier votre produit sur la feuille de route d'un seul runtime, la mienne comprise. Seed était
 déjà construit sur les standards du web (Fetch, Web Crypto, WebSocket, modules ES) : le plus dur a
 été de servir les fichiers, les types de Deno dans les signatures publiques et la couche du site, pas
-une réécriture.
+une réécriture. Vous choisissez le runtime d'un nouveau produit ?
+[Deno, Node ou Bun pour un SaaS](/fr/blog/deno-node-ou-bun-pour-un-saas) compare les trois.
 
 Essayez le [démarrage rapide](https://github.com/spy4x/seed#quick-start) sur le runtime que vous
 utilisez déjà. Si une étape échoue, [ouvrez une issue](https://github.com/spy4x/seed/issues) avec ce

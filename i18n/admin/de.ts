@@ -361,6 +361,8 @@ export default {
     "Dir gehört diese Gruppe oder du bist Mitglied. Um ihre Abrechnung kümmert sich deshalb ein anderer Operator.",
   "AdminBillingCustomer.deleted":
     "Diese Gruppe liegt im Papierkorb, ihr Abo wird aber weiter abgebucht. Kündige das Abo.",
+  "AdminBillingCustomer.handedOver":
+    "Dieses Abo bezahlt der vorherige Inhaber der Gruppe, nicht der oben genannte. Es lässt sich nicht verlängern: Der neue Inhaber schließt ein eigenes Abo ab.",
   "AdminBillingCustomer.status": "Status",
   "AdminBillingCustomer.plan": "Tarif",
   "AdminBillingCustomer.perMonth": "Pro Monat",
@@ -681,7 +683,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "Posten fehlgeschlagen: {reason}. Versuche es noch einmal, oder poste ihn selbst und markiere ihn als gepostet.",
   "AdminBlogSharing.autoNoKey":
-    "Postet automatisch, sobald <key>{key}</key> in der Env-Datei des Servers gesetzt ist. Bis dahin postest du selbst.",
+    "Wartet auf <key>{key}</key> in der Env-Datei des Servers. Sobald gesetzt, deploye und drücke „Erneut versuchen“. Bis dahin postest du selbst.",
   "AdminBlogSharing.views": "Aufrufe",
   "AdminBlogSharing.reactions": "Reaktionen",
   "AdminBlogSharing.comments": "Kommentare",
