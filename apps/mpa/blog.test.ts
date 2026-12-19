@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { App, registerIslands } from "@spy4x/preact-server"
+import { App, asset, registerIslands } from "@spy4x/preact-server"
 import type { PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
 import { LANGUAGES } from "@domain/identity"
 import Layout from "./routes/_layout.tsx"
@@ -797,7 +797,7 @@ describe("a blog post", () => {
     const { get } = await blogSite(answers(LONG))
     const { body } = await get("/blog/cron-jobs")
 
-    expect(metaContent(body, "og:image")).toBe(`${site}/og/home.png`)
+    expect(metaContent(body, "og:image")).toBe(`${site}${asset(`/og/home.png`)}`)
     expect(body).not.toContain(`data-e2e="blog-post-cover"`)
   })
 
