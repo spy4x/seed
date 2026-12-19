@@ -20,10 +20,11 @@ import { ensureProxyNetwork, runContainerCli } from "./proxy-network.ts";
 
 const envFilePath = `./infra/envs/.env`;
 /**
- * How long the network check's dry run may take. It answers in seconds, but Compose 2.40 waits
- * forever when a service another one waits on (`migrate`) has no container.
+ * How long a read-only Compose call may take. They answer in seconds, but the network check's dry
+ * run waits forever on Compose 2.40 when a service another one waits on (`migrate`) has no
+ * container, and an engine that hangs would stall every deploy.
  */
-export const DRY_RUN_TIMEOUT_MS = 60_000;
+export const ASK_TIMEOUT_MS = 60_000;
 /** The web push keys the API and the backup bind-mount; a start without them cannot succeed. */
 const vapidPath = `./infra/configs/vapid.json`;
 
@@ -38,13 +39,13 @@ export interface ComposeHost {
   /** Runs the engine with its output on the terminal and resolves with its exit code. */
   run(engine: string, args: string[]): Promise<number>;
   /**
-   * Runs the engine and returns what it printed; a command that changes nothing. With
-   * `timeoutMs`, the engine is stopped once that time has passed, so its exit code is not 0.
+   * Runs the engine and returns what it printed; a command that changes nothing. The engine is
+   * stopped once `timeoutMs` has passed, and the call throws.
    */
   ask(
     engine: string,
     args: string[],
-    timeoutMs?: number,
+    timeoutMs: number,
   ): Promise<{ code: number; stdout: string; stderr: string }>;
   /**
    * Whether something listens on that TCP port of this machine. `undefined` when it cannot be
@@ -77,14 +78,21 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
   const env = await host.readEnv(envFilePath);
   const plan = planCompose(env, args, envFilePath);
   const compose = (...rest: string[]) => planCompose(env, rest, envFilePath).command;
-  /** What a read-only command printed, or `undefined` when it failed or could not run. */
-  const ask = async (rest: string[], timeoutMs?: number) => {
+  /**
+   * What a read-only command printed, or `undefined` when it failed, timed out or could not run;
+   * that is logged once, and the start goes on without it.
+   */
+  const ask = async (rest: string[]) => {
+    let reason: string;
     try {
-      const result = await host.ask(plan.engine, compose(...rest), timeoutMs);
-      return result.code === 0 ? result : undefined;
-    } catch {
-      return undefined;
+      const result = await host.ask(plan.engine, compose(...rest), ASK_TIMEOUT_MS);
+      if (result.code === 0) return result;
+      reason = `exited ${result.code}`;
+    } catch (error) {
+      reason = error instanceof Error ? error.message : String(error);
     }
+    host.log(`compose ${rest.join(" ")} ${reason}; going on without it.`);
+    return undefined;
   };
 
   // Each Postgres major version has a data directory of its own; never start the current one
@@ -174,14 +182,9 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
   // Compose removes a network whose definition changed and starts the containers it does not
   // recreate without their service names. Nothing is left to restart once they are all removed.
   // A project with no container yet has no network to recreate. The dry run can hang (Compose
-  // 2.40 waits on services that a dry run never starts), so it has a deadline, and a dry run that
-  // misses it skips the check like one that fails.
-  const dryRun = containers?.length === 0
-    ? undefined
-    : await ask(["--dry-run", "up", "-d"], DRY_RUN_TIMEOUT_MS);
-  if (containers?.length !== 0 && !dryRun) {
-    host.log("The network check's dry run failed or timed out; starting without it.");
-  }
+  // 2.40 waits on services that a dry run never starts); `ask` gives up after its deadline and a
+  // dry run that misses it skips the check like one that fails.
+  const dryRun = containers?.length === 0 ? undefined : await ask(["--dry-run", "up", "-d"]);
   const networks = networksToRecreate(`${dryRun?.stdout ?? ""}\n${dryRun?.stderr ?? ""}`);
   if (networks.length > 0) {
     host.log(
@@ -242,6 +245,24 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
   return code;
 }
 
+/**
+ * The real host's `ask`. A command that misses its deadline is stopped, and `output()` then
+ * resolves with a signal exit code instead of rejecting, so the abort is checked after it.
+ */
+export async function askEngine(
+  engine: string,
+  args: string[],
+  timeoutMs: number,
+): Promise<{ code: number; stdout: string; stderr: string }> {
+  const signal = AbortSignal.timeout(timeoutMs);
+  const { code, stdout, stderr } = await new Deno.Command(engine, { args, signal }).output();
+  if (signal.aborted) {
+    throw new Error(`${engine} did not answer within ${timeoutMs / 1000} seconds`);
+  }
+  const text = new TextDecoder();
+  return { code, stdout: text.decode(stdout), stderr: text.decode(stderr) };
+}
+
 if (import.meta.main) {
   const code = await runCompose(Deno.args, {
     readEnv: readEnvFile,
@@ -263,12 +284,7 @@ if (import.meta.main) {
         stdout: "inherit",
         stderr: "inherit",
       }).output()).code,
-    ask: async (engine, args, timeoutMs) => {
-      const text = new TextDecoder();
-      const signal = timeoutMs === undefined ? undefined : AbortSignal.timeout(timeoutMs);
-      const { code, stdout, stderr } = await new Deno.Command(engine, { args, signal }).output();
-      return { code, stdout: text.decode(stdout), stderr: text.decode(stderr) };
-    },
+    ask: askEngine,
     portInUse: async (hostname, port) => {
       try {
         // Asked first, so a host address the task was not allowed never opens a prompt.
