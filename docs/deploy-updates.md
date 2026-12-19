@@ -65,6 +65,12 @@ The deploy stops when one of the first two is empty.
   with the engine `CONTAINER_PROVIDER` names), so they do not fill the disk. Images of services
   whose profile is off stay. A failed prune prints a warning and the deploy still succeeds.
 
+- After the start it waits, up to 7 minutes, until the product's health checks stop reporting
+  `starting`. A product service that is then `unhealthy` or still `starting` fails the deploy
+  (`Not up: api (unhealthy).`), and the containers stay running; `deno task compose logs <service>`
+  shows why. Optional services, such as the backup, are never waited for. The same wait runs in
+  development after `deno task compose up -d`.
+
 When a monitoring container cannot start, the product already runs the new version. The deploy
 still fails, and its last lines name the services that are not up.
 
