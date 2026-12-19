@@ -128,6 +128,8 @@ export function createCatalogState(
     saving: false,
   })
   let preparingReads = 0
+  /** How many times an item was opened, so a save knows when its editor was left. */
+  let opened = 0
 
   function blankItem(id: string | null): CatalogItemEditorState {
     return {
@@ -182,6 +184,7 @@ export function createCatalogState(
     /** Opens the editor on item `id`, or on a new item when it is `null`, and reads the item. */
     async openItem(id: string | null): Promise<void> {
       preparingReads = 0
+      opened++
       itemEditor.value = blankItem(id)
       if (catalog.value === null) await state.load()
       if (id !== null) await state.readItem(id)
@@ -289,7 +292,11 @@ export function createCatalogState(
       return !saving && !sameCatalogItemDraft(value, catalogItemDraft(item))
     },
 
-    /** Adds or saves the item. Answers its id once saved, else `null`. */
+    /**
+     * Adds or saves the item. Answers its id once saved, else `null`. A save that answers, saved
+     * or refused, after another item or this one afresh opened leaves that editor alone and
+     * answers `null`, so no one is sent to the saved item.
+     */
     async saveItem(): Promise<string | null> {
       const open = itemEditor.value
       if (open.saving) return null
@@ -304,6 +311,7 @@ export function createCatalogState(
         return null
       }
       itemEditor.value = { ...open, errors: {}, saving: true }
+      const editor = opened
       const id = open.item?.id ?? newId()
       const result = open.item
         ? await request<{ item: CatalogItem }>(
@@ -311,16 +319,19 @@ export function createCatalogState(
           post({ ...checked.fields, version: open.item.version }),
         )
         : await request<{ item: CatalogItem }>(`${API}/items`, post({ id, ...checked.fields }))
+      const stayed = opened === editor
       if (!result.ok) {
-        patchItem(open.id, { saving: false, errors: refusalErrors(result) })
+        if (stayed) patchItem(open.id, { saving: false, errors: refusalErrors(result) })
         return null
       }
-      itemEditor.value = {
-        ...itemEditor.value,
-        id,
-        item: result.data.item,
-        value: catalogItemDraft(result.data.item),
-        saving: false,
+      if (stayed) {
+        itemEditor.value = {
+          ...itemEditor.value,
+          id,
+          item: result.data.item,
+          value: catalogItemDraft(result.data.item),
+          saving: false,
+        }
       }
       void state.load()
       toast(
@@ -328,7 +339,7 @@ export function createCatalogState(
           ? adminText().t(`AdminCatalog.doneItemSaved`)
           : adminText().t(`AdminCatalog.doneDraftSaved`),
       )
-      return id
+      return stayed ? id : null
     },
 
     /** Saves unsaved changes, then publishes the item. Answers whether it went through. */
