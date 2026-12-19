@@ -467,7 +467,7 @@ export default {
   "GroupInvitations.role": "Role",
   "GroupInvitations.email": "Email (optional)",
   "GroupInvitations.emailHint":
-    "Only the account that confirmed this email can accept it, and it lets in one person.",
+    "Only the account that verified this email can accept it, and it lets in one person.",
   "GroupInvitations.sendEmail": "Send the link to this email",
   "GroupInvitations.days": "Expires after (days)",
   "GroupInvitations.uses": "How many people can join",

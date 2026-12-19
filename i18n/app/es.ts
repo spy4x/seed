@@ -516,7 +516,7 @@ export default {
   "GroupInvitations.role": "Rol",
   "GroupInvitations.email": "Correo electrónico (opcional)",
   "GroupInvitations.emailHint":
-    "Solo podrá aceptarla la cuenta que haya confirmado este correo, y sirve para una sola persona.",
+    "Solo podrá aceptarla la cuenta que haya verificado este correo, y sirve para una sola persona.",
   "GroupInvitations.sendEmail": "Enviar el enlace a este correo",
   "GroupInvitations.days": "Caduca en (días)",
   "GroupInvitations.uses": "Cuántas personas pueden unirse",

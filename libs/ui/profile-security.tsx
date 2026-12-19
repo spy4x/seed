@@ -67,7 +67,7 @@ export interface SecuritySectionProps {
   passwordNeedsEmail?: { pending: string | null } | null
   /** "Add email" in that dialog: the app opens the address step of the Account section. */
   onAddEmail?: () => void
-  /** "Enter code" in that dialog: the app opens the code step of the Account section. */
+  /** "Verify email" in that dialog: the app opens the code step of the Account section. */
   onEnterEmailCode?: () => void
   onChangePassword?: () => void
   onSetPassword?: () => void

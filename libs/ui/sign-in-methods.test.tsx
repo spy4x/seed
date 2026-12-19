@@ -529,7 +529,10 @@ describe("SignInMethods", () => {
 
   it("says Linked account on a provider that shared no address", async () => {
     const noAddress = { ...google, email: null }
-    await mount(<SignInMethods {...methodsProps([], { methods: [password, noAddress] })} />)
+    const passwordNoAddress = { ...password, email: null }
+    await mount(
+      <SignInMethods {...methodsProps([], { methods: [passwordNoAddress, noAddress] })} />,
+    )
 
     expect(find("[data-e2e=sign-in-method-google]").textContent).toContain("Linked account")
     expect(find("[data-e2e=sign-in-method-password]").textContent).not.toContain("Linked account")
