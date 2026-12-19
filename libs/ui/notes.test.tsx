@@ -1268,7 +1268,7 @@ describe("NoteEditorScreen", () => {
 })
 
 describe("NoteEditorScreen in the browser", () => {
-  it("puts Save last in the form's footer: full width on a phone, at the right from sm up", async () => {
+  it("draws the form's footer in Tab order: Cancel then Save, stacked on a phone, a right-aligned row from sm up", async () => {
     await mount(<NoteEditorScreen {...editorDefaults} />)
 
     const save = find("[data-e2e=note-save]")
@@ -1277,8 +1277,9 @@ describe("NoteEditorScreen in the browser", () => {
       .toEqual(["note-cancel", "note-save"])
     expect(save.className.split(" ")).toEqual(expect.arrayContaining(["w-full", "sm:w-auto"]))
     expect(footer.className.split(" ")).toEqual(
-      expect.arrayContaining(["flex-col-reverse", "sm:flex-row", "sm:justify-end"]),
+      expect.arrayContaining(["flex-col", "sm:flex-row", "sm:justify-end"]),
     )
+    expect(footer.className.split(" ")).not.toContain("flex-col-reverse")
   })
 
   it("reports the typed title and creates the note through the app's callbacks", async () => {
