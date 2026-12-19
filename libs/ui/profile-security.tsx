@@ -330,9 +330,7 @@ export function SecuritySection(props: SecuritySectionProps): JSX.Element {
                   }}
                 >
                   {t.t(
-                    needsEmail.pending === null
-                      ? `ProfileSecurity.addEmail`
-                      : `ProfileAccount.enterCode`,
+                    needsEmail.pending === null ? `ProfileSecurity.addEmail` : `EmailScreen.verify`,
                   )}
                 </Button>
               </DialogActions>

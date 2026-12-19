@@ -180,7 +180,7 @@ export function AccountSection(
                     data-e2e="email-code-open"
                     onClick={() => setEmailStep("code")}
                   >
-                    {t.t(`ProfileAccount.enterCode`)}
+                    {t.t(`EmailScreen.verify`)}
                   </Button>
                 )}
                 <Button

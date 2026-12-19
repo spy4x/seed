@@ -278,10 +278,14 @@ describe("GroupsScreen", () => {
 
   it("shows a failed first read with Try again, not No groups yet or New group", async () => {
     const retries = spy<[]>()
-    const failed = { ...defaults, groups: [], loadError: "Could not load the groups" }
+    const failed = {
+      ...defaults,
+      groups: [],
+      loadError: "We could not load your groups. Check your connection and try again.",
+    }
     await mount(<GroupsScreen {...failed} onRetry={retries.fn} />)
     expect(find("[data-e2e=groups-load-error] [role=alert]").textContent)
-      .toBe("Could not load the groups")
+      .toBe("We could not load your groups. Check your connection and try again.")
     expect(root!.textContent).not.toContain("No groups yet")
     expect(has("[data-e2e=group-new]")).toBe(false)
     expect(has("[data-e2e=group-new-empty]")).toBe(false)
