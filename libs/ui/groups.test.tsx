@@ -2156,24 +2156,29 @@ describe("GroupEditorScreen form", () => {
     expect(classes).toContain("max-sm:bg-canvas")
     expect(classes).toContain("max-sm:border-t")
     expect(classes).not.toContain("sticky")
-    // One row on a phone too, so the fields' scroll margin (a scale step) clears it.
+    // One row on a phone too, so it covers less of the screen.
     expect(classes).not.toContain("flex-col-reverse")
     expect(footer.contains(find("[data-e2e=group-cancel]"))).toBe(true)
-    expect(footer.parentElement!.className).toContain(
-      "max-sm:[&_:is(input,textarea,select,button)]:scroll-mb-12",
-    )
   })
 
-  it("scrolls a focused field clear of the sticky phone footer, and leaves the footer's buttons in place", async () => {
+  it("scrolls a focused field clear of the sticky phone footer by the overlap, and leaves the footer's buttons and clear fields in place", async () => {
     await mount(<GroupEditorScreen {...creating} />)
-    const calls: string[] = []
-    for (const name of [`group-emoji`, `group-create`]) {
-      const element = find(`[data-e2e=${name}]`)
-      element.scrollIntoView = (options) => calls.push(`${name} ${JSON.stringify(options)}`)
+    const at = (name: string, top: number, bottom: number) => {
+      find(`[data-e2e=${name}]`).getBoundingClientRect = () => ({ top, bottom }) as DOMRect
     }
+    at(`group-footer`, 500, 569)
+    at(`group-emoji`, 472, 520)
+    at(`group-description`, 300, 380)
+    at(`group-create`, 512, 556)
+    const scrolls: number[] = []
+    const view = find(`[data-e2e=group-emoji]`).ownerDocument.defaultView!
+    const scrollBy = view.scrollBy
+    view.scrollBy = ((options: ScrollToOptions) => scrolls.push(options.top!)) as never
     find(`[data-e2e=group-emoji]`).focus()
+    find(`[data-e2e=group-description]`).focus()
     find(`[data-e2e=group-create]`).focus()
-    expect(calls).toEqual([`group-emoji {"block":"nearest"}`])
+    view.scrollBy = scrollBy
+    expect(scrolls).toEqual([28])
   })
 
   it("says writing a group needs a connection while offline, in the words of each mode", async () => {

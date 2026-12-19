@@ -150,18 +150,19 @@ export function GroupForm(
           ref={box}
           class={FORM_WIDTH}
           // Tab does not scroll a field the sticky phone footer covers while the field is in the
-          // window, so focus scrolls it clear: `nearest` counts the fields' scroll margin and the
-          // shell's scroll padding, and leaves a field already clear alone. The footer stays put.
+          // window, and no scroll margin on the scale is as tall as the footer, so focus measures
+          // the overlap and scrolls it away, with 8 px for the focus ring. From `sm` up the footer
+          // sits after the fields in the flow, so it never overlaps one.
           onFocusIn={(e) => {
             const field = e.target as HTMLElement
-            if (!field.closest(`[data-e2e=group-footer]`)) {
-              field.scrollIntoView?.({
-                block: `nearest`,
-              })
-            }
+            const footer = box.current?.querySelector(`[data-e2e=group-footer]`)
+            if (!footer || footer.contains(field)) return
+            const overlap = field.getBoundingClientRect().bottom + 8 -
+              footer.getBoundingClientRect().top
+            if (overlap > 0) field.ownerDocument.defaultView?.scrollBy({ top: overlap })
           }}
         >
-          <Stack class="max-sm:[&_:is(input,textarea,select,button)]:scroll-mb-12">
+          <Stack>
             <Field
               id="group-name"
               label={t.t(`GroupEditor.name`)}
@@ -259,8 +260,8 @@ export function GroupForm(
             {showFooter && (
               // A row with the primary last: on a phone the two share the width and the row sticks
               // on the tab bar (the room variable adds a 2rem band above the bar, taken off so no
-              // form shows between); one row keeps it short, so the fields' scroll margin, a scale
-              // step, clears it. From `sm` up the row sits at the right, in the flow.
+              // form shows between); one row covers less of the screen than two. From `sm` up the
+              // row sits at the right, in the flow.
               <div
                 data-e2e="group-footer"
                 class="flex flex-wrap gap-2 max-sm:sticky max-sm:bottom-[calc(var(--pc-tab-bar-room,2rem)-2rem)] max-sm:border-t max-sm:border-subtle max-sm:bg-canvas max-sm:py-3 sm:justify-end"
