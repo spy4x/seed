@@ -383,11 +383,15 @@ async function starterDataDone(sql: postgres.Sql): Promise<boolean> {
 Deno.test("with the wait on, a new guest's start answers once its starter data is written", async () => {
   await withFixture(async (fixture) => {
     const worker = finishStarterDataAfter(fixture.sql, 300)
+    const begun = Date.now()
     const started = await fixture.browser().call("POST", "/auth/guest")
+    const elapsed = Date.now() - begun
     const done = await starterDataDone(fixture.sql)
     await worker
     expect(started).toMatchObject({ status: 201, body: { guest: "started" } })
     expect(done).toBe(true)
+    // It answers once the job is done, not at the deadline.
+    expect(elapsed).toBeLessThan(1_500)
   }, { guestStarterDataWaitMs: 2_000 })
 })
 
@@ -407,7 +411,8 @@ Deno.test("with the wait on, a guest still gets in when the starter data misses 
 
 Deno.test("with the wait off, a new guest's start never waits for its starter data", async () => {
   await withFixture(async (fixture) => {
-    const worker = finishStarterDataAfter(fixture.sql, 300)
+    // A second of slack, so a loaded host's slow start does not reach the fake job.
+    const worker = finishStarterDataAfter(fixture.sql, 1_000)
     const started = await fixture.browser().call("POST", "/auth/guest")
     const done = await starterDataDone(fixture.sql)
     await worker
