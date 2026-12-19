@@ -575,6 +575,8 @@ Bodies are rendered on the server by `renderBlogBody` (`libs/server/blog/render.
 HTML escaped, links limited to `https:`, `http:`, `mailto:` and relative paths, and ids on
 headings. The reading time is `readingMinutes` from `@spy4x/platform/universal/text`: words at
 230 a minute, and Chinese and Japanese, which put no spaces between words, by their characters.
+The editor's length line counts the same way and says "characters" instead of "words" when the
+post's Chinese and Japanese characters outnumber its other words.
 The `reading_minutes` column that the index and the post page read is the same count in SQL
 (`blog_reading_minutes` in `libs/server/db/schema.sql`); a change to one changes the other, and
 `tests/integration/blog.integration.test.ts` checks that they agree.

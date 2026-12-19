@@ -909,6 +909,11 @@ export default {
     "many": "{count} mots · {minutes} min de lecture",
     "other": "{count} mots · {minutes} min de lecture",
   },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} caractère · {minutes} min de lecture",
+    "many": "{count} caractères · {minutes} min de lecture",
+    "other": "{count} caractères · {minutes} min de lecture",
+  },
   "AdminBlogEditor.previewError": "Impossible d’afficher l’aperçu. Réessayez dans un instant.",
   "AdminBlogEditor.rendering": "Génération de l’aperçu",
   "AdminBlogEditor.untitled": "Sans titre",

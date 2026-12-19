@@ -837,6 +837,9 @@ export default {
   "AdminBlogEditor.wordsRead": {
     "other": "{count}語 · {minutes}分で読めます",
   },
+  "AdminBlogEditor.charactersRead": {
+    "other": "{count}文字 · {minutes}分で読めます",
+  },
   "AdminBlogEditor.previewError":
     "プレビューを表示できませんでした。少し待ってから、もう一度お試しください。",
   "AdminBlogEditor.rendering": "プレビューを作成中",

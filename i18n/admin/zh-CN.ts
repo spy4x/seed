@@ -799,6 +799,9 @@ export default {
   "AdminBlogEditor.wordsRead": {
     "other": "{count} 字 · 阅读约 {minutes} 分钟",
   },
+  "AdminBlogEditor.charactersRead": {
+    "other": "{count} 字 · 阅读约 {minutes} 分钟",
+  },
   "AdminBlogEditor.previewError": "无法显示预览，请稍后重试。",
   "AdminBlogEditor.rendering": "正在生成预览",
   "AdminBlogEditor.untitled": "无标题",
