@@ -121,7 +121,7 @@ steps:
     # `--frozen` fails the run when deno.lock does not match the manifest. It needs no git. A
     # failed install is retried twice, as in the Dockerfiles, so one dropped download does not fail
     # the run; every attempt keeps `--frozen`.
-    image: denoland/deno:2.9.7
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     depends_on: []
     commands:
       - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
@@ -133,7 +133,7 @@ steps:
     # node_modules, which `install` writes at the same time. `deno audit` exits 1 both on an
     # advisory and on a registry error, so a failure is retried twice, as `install` does: a dropped
     # request passes on a retry, and an advisory fails all three about 40 s later.
-    image: denoland/deno:2.9.7
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     depends_on: []
     commands:
       - deno audit || { sleep 10; deno audit; } || { sleep 30; deno audit; }
@@ -232,7 +232,7 @@ steps:
     # Backs a database up and restores it (infra/backup/restore.test.sh) with the database image's
     # own pg_dump, in databases it creates and drops. The image has no restic; Debian's package is
     # of the same 0.18 line as the one in the backup image (infra/backup/Dockerfile).
-    image: postgres:19.0
+    image: postgres:19.0@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
     when: *stack_when
     environment:
       PGHOST: postgres
@@ -421,7 +421,7 @@ steps:
 
 services:
   postgres:
-    image: postgres:19.0-alpine
+    image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     environment:
       POSTGRES_USER: tester
       POSTGRES_PASSWORD: ci-throwaway
@@ -430,12 +430,22 @@ services:
     # with every repository's pipelines, was saturated by this service's flushes. No step relies
     # on crash safety or the WAL: backup-restore uses pg_dump and pg_restore. The entrypoint
     # still creates the user and database from the variables above, and drops to the postgres
-    # user itself.
-    commands:
-      - docker-entrypoint.sh postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+    # user itself. Each service sets an `entrypoint` list, never `commands`: a `commands` list runs
+    # under a shell that ignores the stop signal, so the run killed the service after 20 s and
+    # showed it failed.
+    entrypoint:
+      [
+        docker-entrypoint.sh,
+        postgres,
+        -c,
+        fsync=off,
+        -c,
+        synchronous_commit=off,
+        -c,
+        full_page_writes=off,
+      ]
   # Snapshots off: the data is thrown away with the run, and a snapshot that fails makes Valkey
   # refuse every write until the next one succeeds. It saved into the workspace, too.
   valkey:
-    image: valkey/valkey:8.1
-    commands:
-      - valkey-server --requirepass ci-throwaway --save ""
+    image: valkey/valkey:8.1@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd
+    entrypoint: [valkey-server, --requirepass, ci-throwaway, --save, ""]
