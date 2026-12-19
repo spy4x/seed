@@ -241,6 +241,64 @@ export const ALTERNATIVES_POSTS: readonly AlternativesPost[] = [
   },
 ]
 
+/** One comparison guide post: the slug of its version in each language. */
+export interface GuidePost {
+  /** The English original's slug, such as `hono-saas-starter`. */
+  id: string
+  /** The catalog key of the link's text. */
+  label: string
+  slugs: Readonly<Record<Language, string>>
+}
+
+/** The comparison guides `/compare` links under "More comparisons", one version per language. */
+export const GUIDE_POSTS: readonly GuidePost[] = [
+  {
+    id: `hono-saas-starter`,
+    label: `Compare.guideHono`,
+    slugs: {
+      en: `hono-saas-starter`,
+      ru: `shablon-saas-na-hono`,
+      es: `plantilla-saas-con-hono`,
+      "pt-BR": `template-saas-com-hono`,
+      fr: `boilerplate-saas-hono`,
+      de: `hono-saas-boilerplate`,
+      ja: `hono-saas-starter-erabikata`,
+      "zh-CN": `hono-saas-moban`,
+      ar: `qalib-saas-hono`,
+    },
+  },
+  {
+    id: `shipfast-vs-supastarter-vs-makerkit`,
+    label: `Compare.guideShipfastSupastarterMakerkit`,
+    slugs: {
+      en: `shipfast-vs-supastarter-vs-makerkit`,
+      ru: `shipfast-supastarter-makerkit-sravnenie`,
+      es: `comparativa-shipfast-supastarter-makerkit`,
+      "pt-BR": `comparativo-shipfast-supastarter-makerkit`,
+      fr: `comparatif-shipfast-supastarter-makerkit`,
+      de: `shipfast-supastarter-makerkit-vergleich`,
+      ja: `shipfast-supastarter-makerkit-hikaku`,
+      "zh-CN": `shipfast-supastarter-makerkit-duibi`,
+      ar: `muqarana-shipfast-supastarter-makerkit`,
+    },
+  },
+  {
+    id: `best-open-source-saas-boilerplates`,
+    label: `Compare.guideOpenSource`,
+    slugs: {
+      en: `best-open-source-saas-boilerplates`,
+      ru: `luchshie-open-source-shablony-saas`,
+      es: `mejores-boilerplates-saas-open-source`,
+      "pt-BR": `melhores-boilerplates-saas-open-source`,
+      fr: `meilleurs-boilerplates-saas-open-source`,
+      de: `beste-open-source-saas-boilerplates`,
+      ja: `saas-boilerplate-osusume`,
+      "zh-CN": `kaiyuan-saas-moban-tuijian`,
+      ar: `afdal-qawalib-saas-maftuha-almasdar`,
+    },
+  },
+]
+
 /** The facts that are not a yes or a no, and when each alternative is the better pick. */
 export function alternatives(t: Translator<string>): readonly Alternative[] {
   const cards: readonly Alternative[] = [

@@ -172,10 +172,11 @@ the host with it.
   `e2e-smoke` keeps its keys in a scratch folder (`VAPID_KEYS_PATH`) and uses `valkey-smoke`, so
   neither worker takes the other's jobs. `e2e-full` runs after `browser`, on `valkey`. `ci.yml`'s
   steps have a checkout and services of their own, so they never meet.
-- When a step fails, Woodpecker's pipeline view marks the services (`postgres`, `valkey`,
-  `valkey-smoke`) failed or killed too, because the run stops them. The cause is the first failed
-  step that is not a service. A tool that reports a red pipeline should leave out the steps whose
-  `type` is `service` in Woodpecker's API.
+- The services (`postgres`, `valkey`, `valkey-smoke`) set an `entrypoint` list, never `commands`.
+  A `commands` list runs under a shell that ignores the stop signal, so the run killed the service
+  after 20 s (exit 137) and showed it failed on a green pipeline. Without the shell, a service
+  exits cleanly when the run stops it (`tests/ci-images.test.ts`). A cancelled run may still show
+  them killed. The cause of a red pipeline is the first failed step that is not a service.
 - Both steps stop after that many failed tests. With sign-in broken every test fails, each after
   30 s, and a step would otherwise run into the script's limit of 25 minutes.
 - A failed test is not retried: one failure fails the step, so a test that fails every second run
@@ -313,8 +314,9 @@ Dockerfiles, `e2e/spa/run.sh`, `docs/self-improving.md`). Change those. The test
 follows them, so also:
 
 - Replace each digest after `@sha256:` (`denoland/deno` images in the workflows and the `.node` and
-  `.bun` Dockerfiles) and the SHA-256 beside each `releases/download` URL (`ci.yml`,
-  `infra/ci/playwright.dockerfile`).
+  `.bun` Dockerfiles), the digest of each Postgres and Valkey image in the workflows
+  (`tests/ci-images.test.ts` fails on an image without one) and the SHA-256 beside each
+  `releases/download` URL (`ci.yml`, `infra/ci/playwright.dockerfile`).
 - Publish a new CI image and pin it in the four browser steps of `ci-browser.yml` (above).
 
 ## Running the steps locally

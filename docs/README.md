@@ -50,6 +50,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [The blog](blog.md): write, schedule and publish posts in the admin app.
 - [The public demo](demo.md): the demo server, its sample data and nightly wipe, and what a
   database change updates.
+- [Search insights](search-insights.md): the daily counts of what people search for in the palette,
+  what is never stored, the `SEARCH_INSIGHTS` switch and the 90-day retention.
 - [Background jobs](jobs.md): add a job, queue a run, repeat it, and what happens when it fails.
 - [The self-improving review](self-improving.md): a daily agent reads the product's scrubbed
   signals and files issues that would improve it.

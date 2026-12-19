@@ -1044,6 +1044,8 @@ services:
       # Files (docs/files.md, "Without files"): `false` turns uploads, downloads and data exports
       # off, and the API then reads no S3_* below. On unless `false`.
       - FILES=${FILES:-}
+      # Search counts (docs/search-insights.md): `false` leaves `POST /api/search-events` out.
+      - SEARCH_INSIGHTS=${SEARCH_INSIGHTS:-}
       # The file store (docs/files.md). Empty ones stop the API with an error naming them. The
       # endpoint defaults to the bundled Garage; the public one is what browsers sign against.
       - S3_ENDPOINT=${S3_ENDPOINT:-http://${PROJECT}-garage:3900}
@@ -1076,7 +1078,11 @@ services:
       # check, so a slow file store answers "degraded" instead of failing; this leaves it time to
       # start as well.
       timeout: 10s
-      retries: 30
+      # Until the first success, a failed probe in the first five minutes does not count, so a slow
+      # first start (a cold dev cache) has time. After that, three failures in a row (30 s to a
+      # minute) turn the container unhealthy and Traefik stops routing to it.
+      start_period: 5m
+      retries: 3
     logging:
       driver: json-file
       options:

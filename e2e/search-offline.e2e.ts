@@ -3,6 +3,7 @@ import { expect, test } from "./fixtures/stack.ts"
 import { gotoApp, signIn } from "./fixtures/app.ts"
 import { payForGroup, signUpWithCode } from "./fixtures/sign-up.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
+import { NotesTags, serverNotes, serverTags, TagsPage } from "./fixtures/tags.ts"
 
 /**
  * The search with no network. The app starts from the service worker's cache, so this spec runs
@@ -58,6 +59,7 @@ async function groupOnDevice(page: Page, name: string, title: string, body: stri
   // One more load under the worker's control, so everything the page needs is cached.
   await gotoApp(page, page.url(), page.locator("[data-e2e=note-list]"))
   await expect(page.locator("[data-e2e=note-item-title]").filter({ hasText: title })).toHaveCount(1)
+  return groupId
 }
 
 test.describe("search with no network", () => {
@@ -100,6 +102,55 @@ test.describe("search with no network", () => {
       await expect(hint).toBeVisible()
       await expect(hint).toHaveAttribute("aria-disabled", "true")
       await expect(hint).toHaveAttribute("aria-selected", "false")
+    } finally {
+      await context.close()
+      await cleanup(request, user)
+    }
+  })
+
+  test("filters the notes list by a tag and by text on this device", async ({ browser, request }) => {
+    test.slow()
+    const user = "e2e_filter_offline@example.com"
+    await cleanup(request, user)
+    const context = await browser.newContext({ baseURL: test.info().project.use.baseURL })
+    try {
+      await signUp(request, user)
+      const page = await context.newPage()
+      await signIn(page, user, password)
+      const groupId = await groupOnDevice(page, "Field trip", "Packing list", "Rain jacket")
+      // A second note that carries a tag, made as a person makes one.
+      await new TagsPage(page).openFromNotes()
+      await new TagsPage(page).create("Camping")
+      await new TagsPage(page).toNotes()
+      const notes = new NotesTags(page)
+      await notes.create("Tent pitch", ["Camping"])
+      await expect.poll(async () => (await serverTags(page, groupId)).length).toBe(1)
+      await expect.poll(async () =>
+        (await serverNotes(page, groupId)).map((n) => n.tagIds.length)
+          .sort()
+      ).toEqual([0, 1])
+      // Load again online so the device holds both notes and the tag, then start it offline.
+      await gotoApp(page, "/notes", page.locator("[data-e2e=note-list]"))
+      await expect(page.locator("[data-e2e=filter-tags]")).toBeVisible()
+      await expect(notes.titles).toHaveCount(2)
+
+      await context.setOffline(true)
+      await page.reload()
+      await expect(page.locator("[data-e2e=shell-ws-status]")).not.toHaveText("Online")
+      const bar = page.locator("[data-e2e=notes-filter-bar]")
+      const count = page.locator("[data-e2e=notes-count]")
+      await expect(notes.titles).toHaveCount(2)
+      await expect(count).toHaveText("2 notes")
+
+      await notes.toggleTagFilter("Camping")
+      await expect(notes.titles).toHaveText(["Tent pitch"])
+      await expect(count).toHaveText("1 note")
+      await notes.toggleTagFilter("Camping")
+      await expect(notes.titles).toHaveCount(2)
+
+      await bar.getByRole("searchbox", { name: "Search notes" }).fill("packing")
+      await expect(notes.titles).toHaveText(["Packing list"])
+      await expect(count).toHaveText("1 note")
     } finally {
       await context.close()
       await cleanup(request, user)

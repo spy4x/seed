@@ -7,9 +7,12 @@
 # every page. Lab performance falls on a busy CPU, so the full run first waits up to 8 minutes
 # for the host's 1-minute load to fall below its thread count (quiet.ts), then measures
 # either way; every run prints the load again when Lighthouse ends, so a red run's log says
-# whether the host was busy. Starts the blog API stand-in (blog-api.ts) on 48412, the built MPA (`deno task
-# mpa:build` first) on port 48410, nginx with gzip in
-# front of it on 48411 (nginx.conf; production gets that from Traefik's compress middleware), and Lighthouse CI. Reports land in .lighthouseci/.
+# whether the host was busy. Starts the blog API stand-in (blog-api.ts), the built MPA (`deno task
+# mpa:build` first), nginx with gzip in front of it (nginx.conf; production gets that from
+# Traefik's compress middleware), and Lighthouse CI. Each server gets a free port from the OS, so
+# two runs on one machine never answer each other. The 48411 in lighthouserc.json is only the
+# template origin, rewritten to the run's nginx origin in a scratch copy. Reports land in
+# .lighthouseci/.
 # CI runs this script (.woodpecker/ci-browser.yml); run it the same way on a machine, from the repository
 # root. Needs nginx, and a Chromium: `CHROME_PATH`, or the newest one Playwright installed.
 set -euo pipefail
@@ -60,31 +63,43 @@ wait_for() { # <name> <pid> <url>
   return 1
 }
 
+# Three free ports from the OS, all held until all are known, so they differ. Another process can
+# take one before its server binds it; then that server fails to start and wait_for says so.
+read -r API_PORT MPA_PORT NGINX_PORT < <(deno eval --no-config \
+  'const l = [0, 0, 0].map(() => Deno.listen({ hostname: "127.0.0.1", port: 0 }))
+   console.log(l.map((x) => (x.addr as Deno.NetAddr).port).join(" ")); l.forEach((x) => x.close())')
+[ -n "${NGINX_PORT:-}" ] || { echo "no free ports"; exit 1; }
+echo "api on 127.0.0.1:$API_PORT, mpa on 127.0.0.1:$MPA_PORT, nginx on 127.0.0.1:$NGINX_PORT"
+
 # The blog's pages read the API: blog-api.ts answers its public routes with the run's own fixture
 # posts ($HERE/posts/), so /blog and a post are measured with content, and a product that deletes
 # Seed's posts changes nothing here. Every other API address answers 404, and the pages render
 # without it.
 # The servers outlive every Lighthouse run: 54 runs took over 20 minutes on a loaded CI host.
-timeout -k 5 2400 deno run --allow-net=127.0.0.1 --allow-read="$HERE/posts" "$HERE/blog-api.ts" 48412 >"$SCRATCH/api.log" 2>&1 &
+timeout -k 5 2400 deno run --allow-net=127.0.0.1 --allow-read="$HERE/posts" "$HERE/blog-api.ts" "$API_PORT" >"$SCRATCH/api.log" 2>&1 &
 PIDS+=($!)
-wait_for api "${PIDS[-1]}" http://127.0.0.1:48412/api/blog/posts
+wait_for api "${PIDS[-1]}" "http://127.0.0.1:$API_PORT/api/blog/posts"
 
 # Production mode, with example hosts.
-ENV=prod DOMAIN=app.example.com MPA_DOMAIN=www.example.com API_URL=http://127.0.0.1:48412 \
-  timeout -k 5 2400 deno serve --allow-all --port 48410 --host 127.0.0.1 apps/mpa/dist/server.js \
+ENV=prod DOMAIN=app.example.com MPA_DOMAIN=www.example.com API_URL="http://127.0.0.1:$API_PORT" \
+  timeout -k 5 2400 deno serve --allow-all --port "$MPA_PORT" --host 127.0.0.1 apps/mpa/dist/server.js \
   >"$SCRATCH/mpa.log" 2>&1 &
 PIDS+=($!)
-wait_for mpa "${PIDS[-1]}" http://127.0.0.1:48410/health
+wait_for mpa "${PIDS[-1]}" "http://127.0.0.1:$MPA_PORT/health"
 
-timeout -k 5 2400 nginx -p "$SCRATCH" -e stderr -c "$PWD/$HERE/nginx.conf" -g 'daemon off;' \
+sed -e "s/@NGINX_PORT@/$NGINX_PORT/" -e "s/@MPA_PORT@/$MPA_PORT/" "$HERE/nginx.conf" \
+  >"$SCRATCH/nginx.conf"
+timeout -k 5 2400 nginx -p "$SCRATCH" -e stderr -c "$SCRATCH/nginx.conf" -g 'daemon off;' \
   >"$SCRATCH/nginx.log" 2>&1 &
 PIDS+=($!)
-wait_for nginx "${PIDS[-1]}" http://127.0.0.1:48411/health
+wait_for nginx "${PIDS[-1]}" "http://127.0.0.1:$NGINX_PORT/health"
 
-CONFIG="$HERE/lighthouserc.json"
+CONFIG="$SCRATCH/full.json"
+sed "s#http://127.0.0.1:48411#http://127.0.0.1:$NGINX_PORT#g" "$HERE/lighthouserc.json" >"$CONFIG"
 if [ "$PAGES" = quick ]; then
+  deno run --allow-read="$CONFIG" --allow-write="$SCRATCH/lighthouserc.json" "$HERE/quick.ts" \
+    "$CONFIG" "$SCRATCH/lighthouserc.json"
   CONFIG="$SCRATCH/lighthouserc.json"
-  deno run --allow-read="$HERE" --allow-write="$CONFIG" "$HERE/quick.ts" "$HERE/lighthouserc.json" "$CONFIG"
 fi
 
 # Outside deno.lock: Lighthouse CI's own dependencies include the npm `uuid` package, which
