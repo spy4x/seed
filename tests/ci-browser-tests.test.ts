@@ -349,7 +349,17 @@ Deno.test("a pull request and its title edit measure the quick pages, and the ni
   expect(commands.filter((line) => line.includes(`LIGHTHOUSE_PAGES`))).toHaveLength(1)
 })
 
-const IMAGES = [`image-node`, `image-bun`, `image-mpa-node`, `image-mpa-bun`]
+const IMAGES = [
+  `image-node`,
+  `image-bun`,
+  `image-mpa-node`,
+  `image-mpa-bun`,
+  `image-base`,
+  `image-api`,
+  `image-spa`,
+  `image-mpa`,
+  `image-admin`,
+]
 
 /** The image steps that run for `event` on `main` when `changed` files changed. */
 const imagesFor = async (event: string, changed: string[]) => {
@@ -357,7 +367,7 @@ const imagesFor = async (event: string, changed: string[]) => {
   return IMAGES.filter((name) => steps[name] && runsFor(steps[name], event, `main`, changed))
 }
 
-Deno.test("a pull request that changes only source builds no image, a push to main and a tag build all four, and the nightly run none", async () => {
+Deno.test("a pull request that changes only source builds no image, a push to main builds all nine, and a tag and the nightly run none", async () => {
   const files = [
     `docs/screenshots/a.png`,
     `README.md`,
@@ -374,21 +384,38 @@ Deno.test("a pull request that changes only source builds no image, a push to ma
   for (const file of files) {
     expect({ file, images: await imagesFor(`pull_request`, [file]) }).toEqual({ file, images: [] })
   }
-  for (const event of [`push`, `tag`]) {
-    expect({ event, images: await imagesFor(event, [`apps/api/+main.ts`]) }).toEqual({
-      event,
-      images: IMAGES,
-    })
-  }
+  expect(await imagesFor(`push`, [`apps/api/+main.ts`])).toEqual(IMAGES)
+  // release.yml builds the images on a tag.
+  expect(await imagesFor(`tag`, [`apps/api/+main.ts`])).toEqual([])
   expect(await imagesFor(`cron`, [])).toEqual([])
 })
 
-Deno.test("a pull request that changes a Dockerfile, .dockerignore, the manifest, the lockfile or the workflow builds all four images", async () => {
+Deno.test("the registry service runs exactly when the image steps do", async () => {
+  const ci = await workflow()
+  const registry = ci.services?.registry as Step
+  expect(registry).toBeDefined()
+  for (const event of [`pull_request`, `pull_request_metadata`, `push`, `tag`, `cron`]) {
+    for (const changed of [[`apps/api/+main.ts`], [`apps/admin/dockerfile.prod`]]) {
+      expect({ event, changed, runs: runsFor(registry, event, `main`, changed) }).toEqual({
+        event,
+        changed,
+        runs: (await imagesFor(event, changed)).length > 0,
+      })
+    }
+  }
+})
+
+Deno.test("a pull request that changes a Dockerfile, .dockerignore, the manifest, the lockfile or the workflow builds all nine images", async () => {
   const files = [
+    `Dockerfile.base`,
+    `apps/api/dockerfile`,
     `apps/api/dockerfile.node`,
     `apps/api/dockerfile.bun`,
+    `apps/spa/dockerfile.prod`,
+    `apps/mpa/dockerfile.prod`,
     `apps/mpa/dockerfile.node`,
     `apps/mpa/dockerfile.bun`,
+    `apps/admin/dockerfile.prod`,
     `.dockerignore`,
     `deno.jsonc`,
     `deno.lock`,
@@ -440,7 +467,7 @@ Deno.test("only the nightly run runs the whole suite, and it skips the smoke set
   expect(blockingSteps(ci, SMOKE, "tag", "main")).toEqual(["e2e-smoke"])
 })
 
-Deno.test("a push to main runs only install, audit, check, secrets, the four images and the Android build, whatever it changes", async () => {
+Deno.test("a push to main runs only install, audit, check, secrets, the nine images and the Android build, whatever it changes", async () => {
   // Its pull request already ran the rest; the slow steps would be cancelled by the next merge.
   expect(runsFor(await workflow(), `push`, `main`)).toBe(true)
   for (const changed of [[], [`apps/api/x.ts`], [`apps/mpa/routes/index.tsx`, `deno.lock`]]) {
@@ -746,7 +773,8 @@ Deno.test("ci-browser.yml's Markdown list and services are copies of ci.yml's", 
   // ci.yml tests, a drifted Postgres would test another version. `valkey-smoke` copies `valkey`.
   const services = async (path: string) => (await workflow(path)).services ?? {}
   const { "valkey-smoke": smoke, ...browser } = await services(BROWSER)
-  const ci = await services(CI)
+  // `registry` serves ci.yml's image steps only.
+  const { registry: _registry, ...ci } = await services(CI)
   const fix =
     `YAML anchors do not cross files, so ${BROWSER} copies the services and the Markdown list of ${CI} (tests/ci-browser-tests.test.ts); copy the part below from ${CI} into ${BROWSER}.`
   expect(browser, fix).toEqual(ci)

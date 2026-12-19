@@ -3,7 +3,7 @@
 ## Overview
 
 The pipeline is two workflows: `.woodpecker/ci.yml` (`install`, `audit`, `check`, `secrets`, the steps that start the
-stack and the four image steps) and `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`,
+stack and the nine image steps) and `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`,
 `e2e-smoke`, `e2e-full`). Woodpecker reads every `*.yml` file in the `.woodpecker/` folder at the
 repository root as its own workflow and runs them at the same time, each in its own checkout with
 its own services, with no setting to change in its web interface. Every product copied from the
@@ -13,7 +13,7 @@ requires both.
 
 `ci.yml` runs on every pull request, every push to `main`, every release tag `v<digit>*` and the
 nightly run on `main` (below); `ci-browser.yml` on all of them but a push to `main`. A tag
-`ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). A push to `main` runs only `install`, `audit`, `check`, `secrets`, the four image steps and `android`: its pull
+`ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). A push to `main` runs only `install`, `audit`, `check`, `secrets`, the nine image steps and `android`: its pull
 request already ran the rest. A push to any other branch runs nothing: open a pull request to run
 the pipeline. This is the one list of CI's steps; other pages link here.
 
@@ -46,7 +46,9 @@ install ─┬── check                          browser (                e2e
          ├── alert-rules                    lighthouse (website changes, nightly, tag)
          └── runtimes                                  │
 image-node, image-bun,                      e2e-full (nightly)
-image-mpa-node, image-mpa-bun
+image-mpa-node, image-mpa-bun,
+image-base ── image-api, image-spa,
+              image-mpa, image-admin
 android (Android app changes, main)
 ```
 
@@ -140,13 +142,19 @@ the host with it.
   in `docs/*.md`, the manifests, `deno.lock` and `ci-browser.yml` itself). A new import of the website from another folder adds that folder to the list.
   The e2e steps depend on it as optional, so they still run when it is skipped.
 - `image-node`, `image-bun`, `image-mpa-node` and `image-mpa-bun` build the Node and Bun images of
-  the API and the website with kaniko, pushing nothing. A push to `main` and a tag always build them,
-  the nightly run never;
-  a pull request only when it changes what decides whether an image builds: the four Dockerfiles,
+  the API and the website with kaniko, pushing nothing. A push to `main` always builds them, the
+  nightly run and a tag never (`release.yml` builds the images on a tag);
+  a pull request only when it changes what decides whether an image builds: the Dockerfiles,
   `.dockerignore`, `deno.jsonc`, `deno.lock` and `ci.yml` (`image_when` under `variables` in
   `ci.yml`). A source change that breaks a bundle is caught by the push to `main` after the merge
   ([ringmaster-prototype#296](https://github.com/spy4x/ringmaster-prototype/issues/296)), to save CPU on the shared CI
   host.
+- `image-base`, `image-api`, `image-spa`, `image-mpa` and `image-admin` build the production
+  Dockerfiles that `deno task deploy` builds (`Dockerfile.base`, `apps/api/dockerfile` and the
+  `dockerfile.prod` of the SPA, the website and the admin app), on the same events and paths as
+  the steps above. The last four start `FROM ${BASE_IMAGE}`, and kaniko starts only from an image in
+  a registry, so `image-base` pushes the base to a throwaway `registry` service of the pipeline
+  (no login, no secret, gone with the run) and the others pull it from there and push nothing.
 - `android` builds the Android app's debug APK with `deno task android:build`
   ([The Android app](android.md)), in the Android SDK image, signing nothing. A push to `main`
   always builds it, the nightly run and a tag never, and a pull request only when it changes
