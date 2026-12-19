@@ -936,8 +936,8 @@ services:
       - ENV=${ENV}
       # Deno's own metrics go to vmagent only (docs/stack.md, "Monitoring").
       - OTEL_DENO=${OTEL_DENO:-true}
-      - OTEL_SERVICE_NAME=api
-      - OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://vmagent:8429/opentelemetry/v1/metrics
+      - OTEL_SERVICE_NAME=${PROJECT}-api
+      - OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://${PROJECT}-vmagent:8429/opentelemetry/v1/metrics
       - OTEL_TRACES_SAMPLER=always_off
       - OTEL_DENO_CONSOLE=ignore
       - ERROR_REPORT_DSN=${ERROR_REPORT_DSN:-}
@@ -1157,8 +1157,8 @@ services:
       - DENO_LOG=${DENO_LOG}
       # Deno's own metrics go to vmagent only (docs/stack.md, "Monitoring").
       - OTEL_DENO=${OTEL_DENO:-true}
-      - OTEL_SERVICE_NAME=worker
-      - OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://vmagent:8429/opentelemetry/v1/metrics
+      - OTEL_SERVICE_NAME=${PROJECT}-worker
+      - OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://${PROJECT}-vmagent:8429/opentelemetry/v1/metrics
       - OTEL_TRACES_SAMPLER=always_off
       - OTEL_DENO_CONSOLE=ignore
       # Through PgBouncer: the worker sends NOTIFY, which works in a transaction, and LISTENs to

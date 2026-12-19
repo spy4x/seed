@@ -142,9 +142,11 @@ Two parts ship them, in the bundled and the external mode:
   `api_requests_total`, one series per status class (`status="2xx"` to `"5xx"`); the alerts use
   it. `tests/monitoring-alerts.test.ts` holds the pattern to the lines the API's logger writes.
 
-**Deno's metrics.** The API (`service_name="api"`) and the worker (`service_name="worker"`) send
-Deno's runtime metrics to vmagent's OTLP address, `http://vmagent:8429/opentelemetry/v1/metrics`,
-the same in every mode: HTTP server request duration by method and status code
+**Deno's metrics.** The API (`service_name="${PROJECT}-api"`) and the worker
+(`service_name="${PROJECT}-worker"`) send Deno's runtime metrics to vmagent's OTLP address,
+`http://${PROJECT}-vmagent:8429/opentelemetry/v1/metrics`, by container name because the API is
+on the shared proxy network, where a plain `vmagent` may answer from another project. It is the
+same in every mode: HTTP server request duration by method and status code
 (`http_server_request_duration_seconds_*`), active requests, request and response body sizes, and
 the JS heap and garbage collection. vmagent's `-opentelemetry.usePrometheusNaming` gives them
 Prometheus names, and its `-remoteWrite.label=project=${PROJECT}` adds the `project` label. A

@@ -132,8 +132,8 @@ Deno.test("the API and the worker send only their metrics to vmagent over OpenTe
     expect(otel.toSorted(), `${name} OTEL_ entries in compose.shared.yml`).toEqual([
       `OTEL_DENO=\${OTEL_DENO:-true}`,
       `OTEL_DENO_CONSOLE=ignore`,
-      `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://vmagent:8429/opentelemetry/v1/metrics`,
-      `OTEL_SERVICE_NAME=${name}`,
+      `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://\${PROJECT}-vmagent:8429/opentelemetry/v1/metrics`,
+      `OTEL_SERVICE_NAME=\${PROJECT}-${name}`,
       `OTEL_TRACES_SAMPLER=always_off`,
     ])
   }
