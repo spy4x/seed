@@ -22,16 +22,19 @@ import {
   GroupRole,
   groupTimeZone,
   parseCreateGroupRequest,
+  parseGroupChangesRequest,
   parseGroupColor,
   parseGroupDescription,
   parseGroupDetailsBody,
   parseGroupDetailsRequest,
   parseGroupEmoji,
   parseGroupIdRequest,
+  parseGroupName,
   parseGroupTimeZone,
   parseMemberRequest,
   parseMemberRoleBody,
   parseMemberRoleRequest,
+  parseMemberUserId,
   parseMemberUserIdParam,
   parseRenameGroupBody,
   parseRenameGroupRequest,
@@ -508,5 +511,87 @@ describe("a group's details request", () => {
     expect(codeOf(() => assertCanEditDetails(GroupRole.EDITOR))).toBe("ROLE_INSUFFICIENT")
     expect(codeOf(() => assertCanEditDetails(GroupRole.VIEWER))).toBe("ROLE_INSUFFICIENT")
     expect(codeOf(() => assertCanEditDetails(null))).toBe("GROUP_NOT_FOUND")
+  })
+})
+
+/** What `run` throws as a `GroupError`: its code, message and field errors. */
+function failureOf(run: () => unknown): Pick<GroupError, "code" | "message" | "fields"> {
+  try {
+    run()
+  } catch (error) {
+    const { code, message, fields } = error as GroupError
+    return { code, message, fields }
+  }
+  throw new Error("Expected a GroupError, but nothing was thrown")
+}
+
+describe("a group request's shape and limits", () => {
+  const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111001"
+
+  it("refuses a request without exactly its keys, whatever else it is", () => {
+    for (const value of [{}, { groupId, x: 1 }, [], null, "groupId", new Date()]) {
+      expect(failureOf(() => parseGroupIdRequest(value))).toEqual({
+        code: "INVALID_REQUEST",
+        message: "Expected exactly groupId",
+        fields: undefined,
+      })
+    }
+    expect(() => parseMemberRequest({ groupId })).toThrow("Expected exactly groupId and userId")
+  })
+
+  it("reads `after` as a non-negative safe integer", () => {
+    for (const after of [-1, 1.5, NaN, Infinity, 2 ** 53, "1"]) {
+      expect(failureOf(() => parseGroupChangesRequest({ groupId, after })).message)
+        .toBe("after must be a non-negative integer")
+    }
+    for (const after of [0, Number.MAX_SAFE_INTEGER]) {
+      expect(parseGroupChangesRequest({ groupId, after })).toEqual({ groupId, after })
+    }
+  })
+
+  it("reads a member's user id as a positive 32-bit integer", () => {
+    for (const userId of [0, 2147483648, 1.5, "1"]) {
+      expect(failureOf(() => parseMemberUserId(userId)).message)
+        .toBe("User id must be a positive integer")
+    }
+    expect(parseMemberUserId(1)).toBe(1)
+    expect(parseMemberUserId(2147483647)).toBe(2147483647)
+  })
+
+  it("tells a name that is no text, an empty one and a long one apart", () => {
+    expect(failureOf(() => parseGroupName(5))).toMatchObject({
+      message: "Group name must be a string",
+      fields: { name: { code: "domain" } },
+    })
+    expect(failureOf(() => parseGroupName("   "))).toMatchObject({
+      message: "Group name must contain 1 to 100 characters",
+      fields: { name: { code: "required" } },
+    })
+    expect(failureOf(() => parseGroupName("🏕".repeat(101)))).toMatchObject({
+      message: "Group name must contain 1 to 100 characters",
+      fields: { name: { code: "maxLength", values: { rule: 100 } } },
+    })
+    expect(Array.from(parseGroupName("🏕".repeat(100)))).toHaveLength(100)
+  })
+
+  it("counts a description's limit in characters and refuses what is no text as a domain error", () => {
+    expect(Array.from(parseGroupDescription("🏕".repeat(500)))).toHaveLength(500)
+    expect(failureOf(() => parseGroupDescription("🏕".repeat(501))).fields)
+      .toEqual({ description: { code: "maxLength", values: { rule: 500 } } })
+    expect(failureOf(() => parseGroupDescription(5)).fields)
+      .toEqual({ description: { code: "domain" } })
+  })
+
+  it("refuses an emoji that is no text as a domain error", () => {
+    expect(failureOf(() => parseGroupEmoji(5)).fields).toEqual({ emoji: { code: "domain" } })
+  })
+
+  it("limits a transfer's name to 200 and its password to 1024 characters", () => {
+    const ok = { userId: 7, name: "x".repeat(200), password: "y".repeat(1024) }
+    expect(parseTransferBody(ok)).toEqual(ok)
+    expect(failureOf(() => parseTransferBody({ ...ok, name: "x".repeat(201) })).message)
+      .toBe("Name must be a string")
+    expect(failureOf(() => parseTransferBody({ ...ok, password: "y".repeat(1025) })).message)
+      .toBe("Password must be a string")
   })
 })
