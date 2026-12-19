@@ -124,8 +124,9 @@ again on every call.
 ## Monitoring
 
 The stack is VictoriaMetrics for metrics and VictoriaLogs for logs, the same as the owner's
-servers run, with Grafana on top. The API and the worker know nothing about it: they write
-their log to standard output, and everything else happens around them.
+servers run, with Grafana on top. The API and the worker write their log to standard output, and
+Deno's built-in OpenTelemetry sends their runtime metrics to vmagent over OTLP (below). They know
+no mode, only vmagent's address.
 
 Two parts ship them, in the bundled and the external mode:
 
@@ -138,9 +139,22 @@ Two parts ship them, in the bundled and the external mode:
   `VLOGS_SHIP=false` leaves out). It picks them by the label Compose sets
   (`com.docker.compose.project`), which is exact: a project named `app` does not get the logs of
   a project named `app-staging`. It also counts the API's answers from its request log as
-  `api_requests_total`, one series per status class (`status="2xx"` to `"5xx"`), because the API
-  has no metrics endpoint yet. `tests/monitoring-alerts.test.ts` holds the pattern to the lines
-  the API's logger writes.
+  `api_requests_total`, one series per status class (`status="2xx"` to `"5xx"`); the alerts use
+  it. `tests/monitoring-alerts.test.ts` holds the pattern to the lines the API's logger writes.
+
+**Deno's metrics.** The API (`service_name="api"`) and the worker (`service_name="worker"`) send
+Deno's runtime metrics to vmagent's OTLP address, `http://vmagent:8429/opentelemetry/v1/metrics`,
+the same in every mode: HTTP server request duration by method and status code
+(`http_server_request_duration_seconds_*`), active requests, request and response body sizes, and
+the JS heap and garbage collection. vmagent's `-opentelemetry.usePrometheusNaming` gives them
+Prometheus names, and its `-remoteWrite.label=project=${PROJECT}` adds the `project` label. A
+client chooses the HTTP method Deno records, so vmagent folds every non-standard method into
+`_OTHER` (`infra/configs/vmagent-relabel.yml`) and a client cannot create series at will; Deno
+itself keeps at most 2,000 label sets per metric per process, and after that new combinations go
+to an `otel_metric_overflow` series until the process restarts. Traces are off (`OTEL_TRACES_SAMPLER=always_off`)
+because Seed ships no trace store, and Deno's OTLP logs are off (`OTEL_DENO_CONSOLE=ignore`)
+because Vector already ships standard output to VictoriaLogs. `OTEL_DENO=false` turns all of it off.
+With `APP_RUNTIME` `node` or `bun` nothing is sent.
 
 The env file alone picks one of three modes. The shippers are vmagent, Vector, Vector's socket
 proxy and the Postgres exporter; each is in both the `telemetry` and the `monitoring` profile.
@@ -183,7 +197,8 @@ back; Vector retries too, with a small queue in memory. Grafana, the alert rules
 are then the other server's.
 
 **Off**: leave both `monitoring` and `telemetry` out of `COMPOSE_PROFILES`. None of these
-containers starts, nothing is collected and nothing retries; the six addresses and passwords,
+containers starts, nothing is collected and nothing retries. Deno's export finds no vmagent and
+drops its metrics silently, so `OTEL_DENO=false` is optional here. The six addresses and passwords,
 `MONITORING_NETWORK` and `VLOGS_SHIP` are not read. A project that ran another mode before removes the running ones once, as above, adding
 `vmagent vector socket-proxy postgres-prometheus-exporter` to the list.
 

@@ -19,8 +19,8 @@ sources:
     exclude_containers: ['${PROJECT}-vector']
 
 transforms:
-  # The API has no metrics endpoint yet, so its requests are counted from its request log, whose
-  # lines end like `--> GET /api/groups 200 3ms` (@spy4x/server/request-log; the status is wrapped
+  # The alerts count the API's requests from its request log (Deno's own OTLP metrics are in
+  # docs/stack.md, "Monitoring"), whose lines end like `--> GET /api/groups 200 3ms` (@spy4x/server/request-log; the status is wrapped
   # in a colour code). One counter per status class, api_requests_total{status="2xx"} to "5xx".
   # A change of that log format stops the counter, and with it the ApiErrors alert:
   # tests/monitoring-alerts.test.ts runs this pattern over the lines the API's logger writes.

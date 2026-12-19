@@ -260,8 +260,9 @@ services:
   # - External: COMPOSE_PROFILES=telemetry starts only the shippers; set VM_REMOTE_WRITE_URL and
   #   VLOGS_URL (and their credentials) to the server they send to.
   # - Off: neither profile, and none of these containers starts.
-  # A shipper lists both profiles, so either one starts it. The API and the worker are told
-  # nothing about any mode, and no service outside this region waits for one of these.
+  # A shipper lists both profiles, so either one starts it. The API and the worker are told one
+  # address, vmagent's, the same in every mode, and nothing about which mode; no service outside
+  # this region waits for one of these.
 
   # Scrapes the targets in infra/configs/vmagent.yml and pushes them on.
   vmagent:
@@ -271,6 +272,7 @@ services:
     restart: unless-stopped
     volumes:
       - ../../infra/configs/vmagent.yml:/etc/vmagent/scrape.yml:ro,Z
+      - ../../infra/configs/vmagent-relabel.yml:/etc/vmagent/relabel.yml:ro,Z
       # What could not be sent yet waits here, up to 1GiB, and survives a
       # restart.
       - ../../.volumes/vmagent:/vmagent-data:Z
@@ -286,6 +288,10 @@ services:
       - '-remoteWrite.basicAuth.password=%{VM_REMOTE_WRITE_PASSWORD}'
       # Every series says which project it is from, so a shared server can tell projects apart.
       - '-remoteWrite.label=project=${PROJECT}'
+      # Deno's OTLP metrics arrive as http_server_request_duration_seconds_bucket, not dotted names.
+      - '-opentelemetry.usePrometheusNaming'
+      # A client picks the HTTP method Deno records; non-standard ones become `_OTHER`.
+      - '-remoteWrite.relabelConfig=/etc/vmagent/relabel.yml'
     deploy:
       resources:
         limits:
@@ -928,6 +934,12 @@ services:
     environment:
       - HOME=/home/deno
       - ENV=${ENV}
+      # Deno's own metrics go to vmagent only (docs/stack.md, "Monitoring").
+      - OTEL_DENO=${OTEL_DENO:-true}
+      - OTEL_SERVICE_NAME=api
+      - OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://vmagent:8429/opentelemetry/v1/metrics
+      - OTEL_TRACES_SAMPLER=always_off
+      - OTEL_DENO_CONSOLE=ignore
       - ERROR_REPORT_DSN=${ERROR_REPORT_DSN:-}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
@@ -1143,6 +1155,12 @@ services:
       - ENV=${ENV}
       - DOMAIN=${DOMAIN}
       - DENO_LOG=${DENO_LOG}
+      # Deno's own metrics go to vmagent only (docs/stack.md, "Monitoring").
+      - OTEL_DENO=${OTEL_DENO:-true}
+      - OTEL_SERVICE_NAME=worker
+      - OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://vmagent:8429/opentelemetry/v1/metrics
+      - OTEL_TRACES_SAMPLER=always_off
+      - OTEL_DENO_CONSOLE=ignore
       # Through PgBouncer: the worker sends NOTIFY, which works in a transaction, and LISTENs to
       # nothing.
       - DB_HOST=pgbouncer
