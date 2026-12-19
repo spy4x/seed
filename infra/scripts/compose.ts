@@ -84,7 +84,8 @@ export interface ComposeHost {
  *    their health cannot be read: a start must not report a success it could not check.
  *
  * A check before the start that cannot be made (Compose prints something else, the engine does not
- * answer) is skipped and the start goes on; when the project cannot be read at all, it runs as one command.
+ * answer) is skipped and the start goes on; when the project cannot be read at all, it runs as one
+ * command.
  */
 export async function runCompose(args: string[], host: ComposeHost): Promise<number> {
   // What to run, and on which engine, is decided in compose-plan.ts, where it is tested.
