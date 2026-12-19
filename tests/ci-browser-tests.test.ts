@@ -742,9 +742,8 @@ Deno.test("wip.yml runs exactly ci.yml's install, check and secrets steps", asyn
 })
 
 Deno.test("ci-browser.yml's Markdown list and services are copies of ci.yml's", async () => {
-  // YAML anchors do not cross files; a Markdown list that drifted would skip e2e-smoke on a
-  // change ci.yml tests, and a Postgres that drifted would test another version. e2e-smoke's
-  // `valkey-smoke` is a second copy of ci.yml's `valkey`.
+  // YAML anchors do not cross files: a drifted Markdown list would skip e2e-smoke on a change
+  // ci.yml tests, a drifted Postgres would test another version. `valkey-smoke` copies `valkey`.
   const services = async (path: string) => (await workflow(path)).services ?? {}
   const { "valkey-smoke": smoke, ...browser } = await services(BROWSER)
   const ci = await services(CI)
