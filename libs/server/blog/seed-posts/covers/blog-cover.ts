@@ -179,8 +179,8 @@ if ((import.meta as ImportMeta & { main?: boolean }).main) {
   const dir = fromFileUrl(new URL(`.`, import.meta.url)).replace(/\/$/, ``)
   const { file, provider } = await makeCover(slug, scene.join(` `), {
     fs: runtimeFileSystem,
-    // Codex may write only in its working directory, the covers folder; a cover takes 3–5 minutes.
-    // Each CLI tried gets its own ten minutes.
+    // Codex and Claude may write only in their working directory, the covers folder; a cover
+    // takes 3–5 minutes. Each CLI tried gets its own ten minutes.
     run: (command) => runCommand(command, { cwd: dir, signal: AbortSignal.timeout(600_000) }),
     dir,
   })
