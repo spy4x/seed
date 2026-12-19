@@ -4,7 +4,7 @@ import {
   type ErrorReporter,
 } from "@spy4x/platform/universal/error-reporter"
 
-/** What the SPA reads from its build environment (`VITE_` prefix optional). */
+/** What an app reads from its build environment (`VITE_` prefix optional). */
 export interface ErrorReportingEnv {
   ERROR_REPORT_DSN?: string
   ENV?: string
