@@ -297,7 +297,7 @@ async function seedImport(
  * Every row is written by the app's own repositories, then given its time, with its audit row.
  * With `backdateGroups`, the group, its creation or import log row and its import time move to its
  * creation time. A new account's sample groups keep the real time for all three: the starter-data
- * job puts the welcome note in the account's oldest group.
+ * job puts the welcome note in the oldest group the account owns.
  *
  * The content of the group `you` own is written by its made-up members, never by `you`: the
  * "Get started" checklist counts the notes and invitations a person made.
