@@ -415,6 +415,8 @@ export function SiteFrame(
                 href={spa.try}
                 rel={TRY_REL}
                 size="sm"
+                // The home page's hero has the one primary demo button.
+                variant={path === `/` ? `outline` : `primary`}
                 data-e2e="site-try-demo"
                 data-umami-event="try-demo"
                 data-umami-event-from="header"

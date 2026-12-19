@@ -511,6 +511,30 @@ describe("the public website", () => {
     expect(band).not.toContain("bg-primary")
   })
 
+  it("draws one primary demo button: the hero's on every home, the header's elsewhere", async () => {
+    const classOf = (html: string, e2e: string) =>
+      html.match(new RegExp(`<a[^>]*class="([^"]*)"[^>]*data-e2e="${e2e}"`))?.[1] ??
+        html.match(new RegExp(`<a[^>]*data-e2e="${e2e}"[^>]*class="([^"]*)"`))?.[1]
+
+    for (
+      const { html } of [await page("/"), await page("/de", languageHome)]
+    ) {
+      expect(classOf(html, "site-try-demo")).toBeDefined()
+      expect(classOf(html, "site-try-demo")).not.toContain("bg-primary")
+      expect(classOf(html, "home-try-demo")).toContain("bg-primary")
+    }
+    const { html } = await page("/pricing")
+    expect(classOf(html, "site-try-demo")).toContain("bg-primary")
+    expect(classOf(html, "home-try-demo")).toBeUndefined()
+  })
+
+  it("sets the home hero heading in weight 700", async () => {
+    const { html } = await page("/")
+    const heading = html.match(/<h1[^>]*id="hero-title"[^>]*>/)?.[0] ?? ""
+    expect(heading).toContain("font-bold")
+    expect(heading).not.toContain("font-semibold")
+  })
+
   it("keeps every title within 60 characters and naming Seed once, and every description within 155", async () => {
     for (const { path } of SITE_PAGES) {
       const { html } = await page(path)
