@@ -36,7 +36,8 @@ export S3_ENDPOINT="http://127.0.0.1:$PORT"
 timeout 120 deno test --no-prompt --allow-env=S3_ENDPOINT,S3_REGION,S3_BUCKET,S3_ACCESS_KEY_ID,S3_SECRET_ACCESS_KEY \
   --allow-net="127.0.0.1:$PORT" tests/files/garage.test.ts
 
-if "$ENGINE" logs "$NAME" 2>&1 | grep -q "X-Amz-Signature"; then
+# Not `grep -q`: it quits at the first match, and `pipefail` then reads the SIGPIPE as a failure.
+if "$ENGINE" logs "$NAME" 2>&1 | grep "X-Amz-Signature" >/dev/null; then
   echo "FAILED: Garage logged a signed URL"
   exit 1
 fi
