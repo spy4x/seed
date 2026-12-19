@@ -1363,7 +1363,8 @@ export default {
   "AdminCatalogSource.slugHint":
     "Les statistiques s’en servent pour distinguer vos sources : minuscules, chiffres et tirets. Elle suit le nom tant que vous ne la modifiez pas.",
   "AdminCatalogSource.linksNote": {
-    "one": "{count} lien reste le même ; la nouvelle étiquette compte dès la prochaine visite.",
+    "one":
+      "Son lien ({count}) reste le même ; la nouvelle étiquette compte dès la prochaine visite.",
     "many":
       "Ses {count} liens restent les mêmes ; la nouvelle étiquette compte dès la prochaine visite.",
     "other":
@@ -1397,7 +1398,7 @@ export default {
   "AdminCatalogSources.deleteNoLinks": "Aucun produit n’a encore de lien pour elle.",
   "AdminCatalogSources.deleteLinks": {
     "one":
-      "{count} lien ne fonctionnera plus : quiconque l’ouvre verra « Page introuvable ». Cette action est irréversible.",
+      "Son lien ({count}) ne fonctionnera plus : quiconque l’ouvre verra « Page introuvable ». Cette action est irréversible.",
     "many":
       "Ses {count} liens ne fonctionneront plus : quiconque en ouvre un verra « Page introuvable ». Cette action est irréversible.",
     "other":
@@ -1454,7 +1455,7 @@ export default {
   "AdminContactLinks.save": "Enregistrer le lien",
   "AdminDashboard.title": "Tableau de bord",
   "AdminDashboard.subtitle": {
-    "one": "Le produit en un coup d’œil, sur {count} jour écoulé.",
+    "one": "Le produit en un coup d’œil, sur {count} jour.",
     "many": "Le produit en un coup d’œil, sur les {count} derniers jours.",
     "other": "Le produit en un coup d’œil, sur les {count} derniers jours.",
   },
@@ -1475,7 +1476,7 @@ export default {
   "AdminDashboard.groups": "Groupes",
   "AdminDashboard.notes": "Notes",
   "AdminDashboard.previousDays": {
-    "one": "la période précédente ({count} jour)",
+    "one": "{count} jour précédent",
     "many": "{count} jours précédents",
     "other": "{count} jours précédents",
   },
@@ -1491,13 +1492,13 @@ export default {
   "AdminDashboard.activeSeries": "Utilisateurs actifs",
   "AdminDashboard.busiestDay": "Jour le plus actif : {count}",
   "AdminDashboard.chartLabel": {
-    "one": "{title}, {count} jour écoulé",
+    "one": "{title}, {count} dernier jour",
     "many": "{title}, les {count} derniers jours",
     "other": "{title}, les {count} derniers jours",
   },
   "AdminDashboard.nothingYet": "Rien pour l’instant",
   "AdminDashboard.guestsTitle": {
-    "one": "Comptes invités, {count} jour écoulé",
+    "one": "Comptes invités, {count} dernier jour",
     "many": "Comptes invités, {count} derniers jours",
     "other": "Comptes invités, {count} derniers jours",
   },
@@ -1520,12 +1521,12 @@ export default {
   "AdminDashboard.retentionNoGroups": "Aucun groupe",
   "AdminStats.title": "Statistiques",
   "AdminStats.subtitle": {
-    "one": "{count} jour écoulé",
+    "one": "{count} dernier jour",
     "many": "{count} derniers jours",
     "other": "{count} derniers jours",
   },
   "AdminStats.subtitleUpdated": {
-    "one": "{count} jour écoulé · mis à jour {ago}",
+    "one": "{count} dernier jour · mis à jour {ago}",
     "many": "{count} derniers jours · mis à jour {ago}",
     "other": "{count} derniers jours · mis à jour {ago}",
   },
@@ -1586,7 +1587,7 @@ export default {
   "AdminStats.sourcesIntro":
     "Les plus gros générateurs de clics de commande en premier. Sélectionnez une source pour la voir sur le graphique.",
   "AdminStats.sourcesLabel": {
-    "one": "Visites par source, {count} jour écoulé",
+    "one": "Visites par source, {count} dernier jour",
     "many": "Visites par source, les {count} derniers jours",
     "other": "Visites par source, les {count} derniers jours",
   },
@@ -1597,7 +1598,7 @@ export default {
     "Aucune source pour l’instant. Ajoutez les endroits où vous partagez vos produits, comme un groupe Facebook, puis partagez le lien propre à chaque produit.",
   "AdminStats.sourcesQuiet": {
     "one":
-      "Aucune visite depuis vos sources sur {count} jour écoulé. Partagez le lien d’un produit depuis sa page pour commencer.",
+      "Aucune visite depuis vos sources sur {count} jour. Partagez le lien d’un produit depuis sa page pour commencer.",
     "many":
       "Aucune visite depuis vos sources ces {count} derniers jours. Partagez le lien d’un produit depuis sa page pour commencer.",
     "other":
@@ -1605,7 +1606,7 @@ export default {
   },
   "AdminStats.channelsTitle": "Canal de commande",
   "AdminStats.channelsLabel": {
-    "one": "Clics de commande par canal, {count} jour écoulé",
+    "one": "Clics de commande par canal, {count} dernier jour",
     "many": "Clics de commande par canal, les {count} derniers jours",
     "other": "Clics de commande par canal, les {count} derniers jours",
   },
@@ -1621,12 +1622,12 @@ export default {
   },
   "AdminStats.allSources": "Toutes les sources",
   "AdminStats.previousSeries": {
-    "one": "la période précédente ({count} jour)",
-    "many": "{count} jours précédents",
-    "other": "{count} jours précédents",
+    "one": "La période précédente ({count} jour)",
+    "many": "Les {count} jours précédents",
+    "other": "Les {count} jours précédents",
   },
   "AdminStats.chartLabel": {
-    "one": "Visites, {count} jour écoulé",
+    "one": "Visites, {count} dernier jour",
     "many": "Visites, les {count} derniers jours",
     "other": "Visites, les {count} derniers jours",
   },
@@ -1639,7 +1640,7 @@ export default {
   "AdminStats.notOrdered": "Vus, pas commandés",
   "AdminStats.allOrdered": "Chaque produit vu a reçu au moins un clic de commande.",
   "AdminStats.noItemViews": {
-    "one": "Aucune vue de produit sur {count} jour écoulé.",
+    "one": "Aucune vue de produit sur {count} jour.",
     "many": "Aucune vue de produit ces {count} derniers jours.",
     "other": "Aucune vue de produit ces {count} derniers jours.",
   },
@@ -2108,7 +2109,7 @@ export default {
   "AdminNewsletter.confirmedHint": "Confirmés, reçoivent les numéros dans leur langue",
   "AdminNewsletter.pendingHint": "E-mail de confirmation en route",
   "AdminNewsletter.joined": {
-    "one": "Inscrits, {count} jour écoulé",
+    "one": "Inscrits, {count} dernier jour",
     "many": "Inscrits, {count} derniers jours",
     "other": "Inscrits, {count} derniers jours",
   },
@@ -2130,7 +2131,7 @@ export default {
     "other": "−{n} en {count} jours",
   },
   "AdminNewsletter.chartLabel": {
-    "one": "Abonnés en fin de journée, {count} jour écoulé",
+    "one": "Abonnés en fin de journée, {count} dernier jour",
     "many": "Abonnés en fin de journée, les {count} derniers jours",
     "other": "Abonnés en fin de journée, les {count} derniers jours",
   },
@@ -2297,7 +2298,7 @@ export default {
   "AdminSystem.retrying": "En attente de nouvel essai",
   "AdminSystem.scheduled": "Planifiées",
   "AdminSystem.failedDays": {
-    "one": "Échecs, {count} jour écoulé",
+    "one": "Échecs, {count} dernier jour",
     "many": "Échecs, {count} derniers jours",
     "other": "Échecs, {count} derniers jours",
   },
