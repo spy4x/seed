@@ -58,8 +58,8 @@ A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
    was removed, a common-word search in a 1,000-note group took 1.4 to 3.3 s until the tables were
    vacuumed. The generator vacuums after `--remove`; the app's own group deletion does not.
 5. **More CPU is not the answer yet.** At S and M the API's one core fills first, from 8 readers.
-   From L on, Postgres's two cores fill with one or two readers. Item 1 (fixed) should move L and XL back
-   to the S and M pattern; the parallel reads were not measured again.
+   From L on, Postgres's two cores fill with one or two readers. Item 1 (fixed) should move L and
+   XL back to the S and M pattern; the parallel reads were not measured again.
 
 ## Results, 2026-10-31
 

@@ -118,8 +118,9 @@ cause.
 ## One large group
 
 A single group stays within budget up to 10,000 notes (tier M). At 100,000 notes (L), a person
-joining it reads the whole group in about 2 seconds of server time (#595 fixed the 10 seconds), and a search for a common word passes
-100 ms. On a device, drawing a 10,000-note list breaks first, long before the server does.
+joining it reads the whole group in about 2 seconds of server time (#595 fixed the 10 seconds), and
+a search for a common word passes 100 ms. On a device, drawing a 10,000-note list breaks first,
+long before the server does.
 [One large group](large-group.md) holds the measurements and what to fix.
 
 ## Next
