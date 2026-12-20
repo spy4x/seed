@@ -641,7 +641,10 @@ describe("the public website", () => {
     const header = element(html, "header")!
     const footer = element(html, "footer")!
 
+    // The language links are recognised by `hreflang`, not by a two-letter path, so a section
+    // such as `/ai` cannot hide behind a language-shaped filter.
     const nav = [...header.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)]
+      .filter((match) => !/\bhreflang=/.test(match[0]))
       .map((match) => [linkText(match[1]), hrefOf(match[0])])
     expect(nav).toEqual(expect.arrayContaining([
       ["Features", "/features"],
@@ -652,6 +655,20 @@ describe("the public website", () => {
       ["GitHub", REPOSITORY_URL],
       ["Try the live demo", `${spa}/try`],
     ]))
+    const hrefs = [
+      ...new Set(nav.map(([, href]) => href).filter((href): href is string => href !== undefined)),
+    ].sort()
+    expect(hrefs).toEqual([
+      `/`,
+      `/features`,
+      `/docs`,
+      `/compare`,
+      `/pricing`,
+      `/for-founders`,
+      `/search?q=`,
+      REPOSITORY_URL,
+      `${spa}/try`,
+    ].sort())
     expect(linkNamed(header, "Sign in")).toBeUndefined()
     expect(hrefOf(linkNamed(footer, "Sign in"))).toBe(`${spa}/sign-in`)
     expect(hrefOf(linkNamed(footer, "Get the app"))).toBe(`/app`)

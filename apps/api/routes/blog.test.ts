@@ -7,6 +7,7 @@ import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
 import {
   createPublicReadRateLimit,
   PUBLIC_READS_PER_IP,
+  STORE_FAILURE_REPORT_INTERVAL_MS,
 } from "../middlewares/public-read-rate-limit.ts"
 
 const post: PublicBlogPost = {
@@ -46,6 +47,17 @@ function memoryStore(): RateLimitStore {
       get: (key) => Promise.resolve(entries.get(key)),
       set: (key, value) => Promise.resolve(void entries.set(key, value)),
       delete: (key) => Promise.resolve(void entries.delete(key)),
+    },
+  })
+}
+
+/** A rate-limit store whose every call fails, as Valkey does during an outage. */
+function brokenStore(): RateLimitStore {
+  return createKvStore({
+    backend: {
+      get: () => Promise.reject(new Error(`valkey down`)),
+      set: () => Promise.reject(new Error(`valkey down`)),
+      delete: () => Promise.reject(new Error(`valkey down`)),
     },
   })
 }
@@ -171,19 +183,91 @@ describe(`public blog routes`, () => {
 
   it(`lets reads through when the limit's store fails, and reports it`, async () => {
     const errors: unknown[] = []
-    const broken = () =>
-      createKvStore({
-        backend: {
-          get: () => Promise.reject(new Error(`valkey down`)),
-          set: () => Promise.reject(new Error(`valkey down`)),
-          delete: () => Promise.reject(new Error(`valkey down`)),
-        },
-      })
     const { app } = buildApp(
-      createPublicReadRateLimit({ store: broken, onStoreError: (error) => errors.push(error) }),
+      createPublicReadRateLimit({
+        store: brokenStore,
+        onStoreError: (error) => errors.push(error),
+      }),
     )
 
     expect((await app.request(from(`192.0.2.1`))).status).toBe(200)
     expect(errors).toHaveLength(1)
+  })
+
+  it(`logs many reads during one store outage as one error, not one per read`, async () => {
+    let at = 1_000_000
+    const errors: unknown[] = []
+    const { app } = buildApp(
+      createPublicReadRateLimit({
+        store: brokenStore,
+        onStoreError: (error) => errors.push(error),
+        clock: () => at,
+      }),
+    )
+
+    for (let i = 0; i < 20; i++) {
+      expect((await app.request(from(`192.0.2.1`))).status).toBe(200)
+      at += 1_000
+    }
+    expect(errors).toHaveLength(1)
+  })
+
+  it(`logs a store outage again after a minute, with the reads it let through`, async () => {
+    let at = 1_000_000
+    const errors: unknown[] = []
+    const { app } = buildApp(
+      createPublicReadRateLimit({
+        store: brokenStore,
+        onStoreError: (error) => errors.push(error),
+        clock: () => at,
+      }),
+    )
+
+    await app.request(from(`192.0.2.1`))
+    for (let i = 0; i < 4; i++) {
+      at += 1_000
+      await app.request(from(`192.0.2.1`))
+    }
+    expect(errors).toHaveLength(1)
+
+    at += STORE_FAILURE_REPORT_INTERVAL_MS - 4_000
+    expect((await app.request(from(`192.0.2.1`))).status).toBe(200)
+    expect(errors).toHaveLength(2)
+    expect((errors[1] as Error).message).toBe(
+      `5 public reads let through while the rate limit store kept failing`,
+    )
+  })
+
+  it(`logs once when the limit's store recovers`, async () => {
+    let at = 1_000_000
+    let down = true
+    const store = (): RateLimitStore =>
+      createKvStore({
+        backend: {
+          get: () => down ? Promise.reject(new Error(`valkey down`)) : Promise.resolve(undefined),
+          set: () => down ? Promise.reject(new Error(`valkey down`)) : Promise.resolve(),
+          delete: () => down ? Promise.reject(new Error(`valkey down`)) : Promise.resolve(),
+        },
+      })
+    const errors: unknown[] = []
+    const recoveries: [number, number][] = []
+    const { app } = buildApp(
+      createPublicReadRateLimit({
+        store,
+        onStoreError: (error) => errors.push(error),
+        onStoreRecovered: (outageMs, letThrough) => recoveries.push([outageMs, letThrough]),
+        clock: () => at,
+      }),
+    )
+
+    expect((await app.request(from(`192.0.2.1`))).status).toBe(200)
+    expect(errors).toHaveLength(1)
+
+    at += 30_000
+    down = false
+    expect((await app.request(from(`192.0.2.1`))).status).toBe(200)
+    expect(recoveries).toEqual([[30_000, 0]])
+    expect((await app.request(from(`192.0.2.1`))).status).toBe(200)
+    expect(recoveries).toHaveLength(1)
   })
 })
