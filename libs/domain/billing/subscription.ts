@@ -231,16 +231,18 @@ export function hasLiveSubscription(subscription: StoredSubscription | null): bo
  * up, that the old owner's subscription still gives the group its plan, so the new owner is first
  * charged when the old owner's plan ends and the two never bill the same days. `null` when the
  * group is not on a paid plan at `now` (the old subscription has ended, or is past due beyond its
- * grace), or when that subscription still renews and so has no end to wait for.
+ * grace), or when that subscription still renews and so has no end to wait for. `plans` is the
+ * catalog, {@link PLANS} unless a test passes its own.
  */
 export function handoverTrialDays(
   subscription: StoredSubscription | null,
   now: Date,
   graceDays: number,
+  plans: readonly Plan[] = PLANS,
 ): number | null {
   if (
     subscription === null || !subscription.cancelAtPeriodEnd ||
-    effectivePlanId(subscription, now, graceDays) === FREE_PLAN_ID
+    effectivePlanId(subscription, now, graceDays, plans) === FREE_PLAN_ID
   ) {
     return null
   }
