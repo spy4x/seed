@@ -163,7 +163,16 @@ describe("securityHeadersMiddleware", () => {
       .get("/page", (ctx) => ctx.html("<p>page</p>"))
       .get(
         "/rendered",
-        (ctx) => ctx.render(h("div", null, h("p", null, "page"), h(LinkChipsScroll, {}))),
+        // The renderer adds the island loader only inside `<body>`, so the page needs one.
+        (ctx) =>
+          ctx.render(
+            h(
+              "html",
+              null,
+              h("head", null),
+              h("body", null, h("p", null, "page"), h(LinkChipsScroll, {})),
+            ),
+          ),
       )
       .get("/image.webp", () => new Response("x", { headers: { "content-type": "image/webp" } }))
       .get("/image.svg", () => new Response("x", { headers: { "content-type": "image/svg+xml" } }))
@@ -238,7 +247,7 @@ describe("securityHeadersMiddleware", () => {
     )
 
     const page = await response.text()
-    expect(page).toContain(`<!--island:`)
+    expect(page).toContain(`<script type="application/json" id="__islands">`)
     expect(page).not.toMatch(/<script(?![^>]*type="application\/json")[^>]*>[^<]/)
     expectSecurityHeaders(response)
     expect(response.headers.get("cache-control")).toBe("no-cache")

@@ -544,7 +544,7 @@ The Lighthouse run (`deno task lighthouse`) measures `/blog` and two post pages,
 its own in `apps/mpa/lighthouse/posts/`, in the same format: a typical post, and a short one with an
 interactive figure, so island hydration is measured. It needs no
 database: `apps/mpa/lighthouse/blog-api.ts` answers the public routes with that folder's posts only,
-so deleting Seed's posts changes nothing there. The fixture never appears on the website.
+so deleting Seed's posts changes nothing there. The fixtures never appear on the website.
 
 ## What the website never sees
 
