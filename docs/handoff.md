@@ -273,7 +273,7 @@ Compose, and so `deno task deploy`, applies migrations itself: the one-shot `mig
 `deno task db:migrate` on every `up`, and the new API and worker start only after it exits with 0.
 There is no manual migration step in production. A failed migration fails `compose up` and leaves
 the new API and worker created but not started; fix the migration and deploy again. A deploy
-(`compose up -d --build`, in `infra/scripts/deploy.ts`) stops and removes the old API and worker
+(`compose up -d` after `compose build`, in `infra/scripts/deploy.ts`) stops and removes the old API and worker
 before `migrate` runs, and starts the new ones only after it exits with 0, so the API is down for as
 long as the migration runs. Old code never runs against the migrated database. A server that still
 holds an older Postgres major's data refuses to start until `deno task db:upgrade` has moved it:

@@ -49,10 +49,15 @@ The deploy stops when one of the first two is empty.
 - It refuses `MPA_DOMAIN` without the `mpa` profile in `COMPOSE_PROFILES`, since the links the app
   mails would lead nowhere, and the profile without `MPA_DOMAIN`, since the website would not
   start.
-- It copies your checkout to the server. Every server file that differs is replaced, one edited on
-  the server included, and files your checkout no longer has are deleted. Env files and the web
-  push keys are never touched.
-- It copies the env file to `infra/envs/.env` on the server, readable by the deploy user only.
+- It copies your checkout to a staging directory beside the app's, `<PATH_ON_SERVER>.next`, and the
+  env file to `infra/envs/.env` in it, readable by the deploy user only. The staging directory
+  stays between deploys, so each copy sends only what changed; it costs one more copy of the source
+  on the server's disk.
+- It builds the images there. A failed build stops the deploy: the running release and its files
+  stay as they were.
+- It switches the app's directory to the new files. Every server file that differs is replaced, one
+  edited on the server included, and files your checkout no longer has are deleted. Env files, the
+  web push keys and `.volumes` are never touched, and the env file is copied in.
 - It creates the web push keys (`infra/configs/vapid.json`) on the server when they are missing. It
   never sends yours and never replaces existing ones.
 - It starts the product first: the database, PgBouncer, Valkey, the migrations, the API, the worker
@@ -73,7 +78,7 @@ A deploy never restarts the proxy. Restart it on the server with
 
 ## Roll back
 
-Deploy an older commit: the copy replaces every file, so this rolls the code back fully.
+Deploy an older commit: the copy replaces the code, but it never reverses migrations.
 
 ```sh
 git switch --detach <commit>
@@ -98,7 +103,7 @@ Do these once, before or right after its next deploy.
 
 3. When the deploy stops at "Starting the app" naming a port, something else on the server holds
    it. Set the variable it names, such as `GRAFANA_HOST_PORT`, to a free `127.0.0.1:<port>` and
-   deploy again. Nothing was changed before the stop.
+   deploy again. The new files are on the server, but no container was changed before the stop.
 4. A server that ran an older Postgres stops at "Starting the app" too, and keeps serving. Move
    the data with `deno task db:upgrade` on the server, as
    [the Postgres upgrade guide](postgres-upgrade.md) says.
