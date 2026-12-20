@@ -143,12 +143,15 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "この招待は別のメールアドレス宛てです。そのメールアドレスのアカウントでログインしてください。",
   "Reason.ITEM_NOT_FOUND": "このアイテムはもう存在しません。",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "無料プランで持てるグループの上限に達しています。新しく作るには、どれかをアップグレードするか削除してください。",
   "Reason.LAST_GROUP": "グループは最低1つ必要です。先に別のグループを作成してください。",
   "Reason.LAST_OWNER":
     "グループにはオーナーが必要です。先にほかのメンバーにオーナー権限を譲渡してください。",
   "Reason.LINK_NOT_FOUND": "このリンクはもう存在しません。",
   "Reason.MEMBER_NOT_FOUND": "この人はグループのメンバーではありません。",
   "Reason.MFA_REQUIRED": "先にワンタイムコードを入力してください。",
+  "Reason.VIEW_ONLY": "このアカウントを本人として閲覧しているため、変更はできません。",
   "Reason.HAS_SHARES": "このチャンネルには共有の記録があるため、アーカイブのみできます。",
   "Reason.NAME_MISMATCH": "グループ名が一致しません。表示されているとおりに入力してください。",
   "Reason.NAME_TAKEN": "この名前はほかのチャンネルで使われています。",

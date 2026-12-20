@@ -89,7 +89,13 @@ function stack(plan = PRO_PLAN_ID) {
   commands.register(GroupRenameCommand, createGroupRenameHandler(groups))
   commands.register(GroupUpdateDetailsCommand, createGroupUpdateDetailsHandler(groups))
   commands.register(GroupDeleteCommand, createGroupDeleteHandler(groups))
-  commands.register(GroupRestoreCommand, createGroupRestoreHandler(groups))
+  commands.register(
+    GroupRestoreCommand,
+    createGroupRestoreHandler(groups, {
+      freeGroupCap: () => Promise.resolve(),
+      planOf: () => Promise.resolve(plan),
+    }),
+  )
   commands.register(GroupMemberRoleCommand, createGroupMemberRoleHandler(groups))
   commands.register(GroupMemberRemoveCommand, createGroupMemberRemoveHandler(groups))
   commands.register(GroupLeaveCommand, createGroupLeaveHandler(groups))

@@ -74,7 +74,11 @@ export const GROUPS: TestGroup[] = [
   // Each test below reads files, so it runs with its own read grant.
   {
     flags: [`--allow-read=apps,libs`],
-    paths: [`tests/spacing.test.ts`, `tests/test-catalog-boundary.test.ts`],
+    paths: [
+      `tests/spacing.test.ts`,
+      `tests/test-catalog-boundary.test.ts`,
+      `tests/brand-fonts.test.ts`,
+    ],
   },
   {
     flags: [`--allow-read=apps,libs/ui`],
@@ -86,6 +90,8 @@ export const GROUPS: TestGroup[] = [
       `tests/api-error-shape.test.ts`,
       `tests/api-spa-switch.test.ts`,
       `tests/api-notes-switch.test.ts`,
+      `tests/api-operation-budget.test.ts`,
+      `tests/realtime-listeners.test.ts`,
     ],
   },
   {
@@ -112,7 +118,7 @@ export const GROUPS: TestGroup[] = [
     paths: [`tests/deploy-list.test.ts`],
   },
   {
-    flags: [`--allow-read=infra/compose,apps/worker/+main.ts`],
+    flags: [`--allow-read=infra/compose,infra/configs/garage.toml,apps/worker/+main.ts`],
     paths: [
       `tests/compose-migrate.test.ts`,
       `tests/compose-mpa.test.ts`,
@@ -228,7 +234,7 @@ export const GROUPS: TestGroup[] = [
     flags: [
       `--allow-read=.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,.woodpecker/release.yml,.woodpecker/deploy.yml.example,e2e,docs/browser-tests.md,docs/woodpecker-ci-setup.md,deno.jsonc`,
     ],
-    paths: [`tests/ci-browser-tests.test.ts`],
+    paths: [`tests/ci-browser-tests.test.ts`, `tests/ci-runtimes.test.ts`],
   },
   { flags: [], paths: [`tests/ci-stage-install.test.ts`] },
   { flags: [`--allow-read=.woodpecker`], paths: [`tests/ci-images.test.ts`] },

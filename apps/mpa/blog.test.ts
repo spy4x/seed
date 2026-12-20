@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { App, registerIslands } from "@spy4x/preact-server"
+import { App, asset, registerIslands } from "@spy4x/preact-server"
 import type { PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
 import { LANGUAGES } from "@domain/identity"
 import Layout from "./routes/_layout.tsx"
@@ -16,9 +16,13 @@ import { postShotSizes, sizePictures } from "./body-pictures.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
 import LinkChipsScroll from "./islands/link-chips-scroll.tsx"
+import CodeCopy from "./islands/code-copy.tsx"
 
 // The build registers every island; a test registers the one it looks for.
-registerIslands({ "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll } })
+registerIslands({
+  "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll },
+  "./islands/code-copy.tsx": { default: CodeCopy },
+})
 
 const config = {
   apiUrl: "http://api:8000",
@@ -118,6 +122,11 @@ const LONG: PublicBlogPost = {
     { id: `detail`, text: `A detail`, depth: 3 },
     { id: `second`, text: `Second part`, depth: 2 },
   ],
+  segments: [{
+    kind: `html`,
+    html:
+      `<h2 id="first">First part</h2><h3 id="detail">A detail</h3><h2 id="second">Second part</h2>`,
+  }],
 }
 
 /** What the fake API answers, by path with its query; anything else is a 404. */
@@ -404,6 +413,23 @@ describe("a blog post", () => {
     const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
 
     expect(body).toMatch(/<img src="\/shots\/palette-dark-800\.webp"[^>]* width="800" height="605"/)
+  })
+
+  it("loads the code-copy island for a real pre block but not for a preview tag", async () => {
+    const withCode = {
+      ...FULL,
+      segments: [{ kind: `html` as const, html: `<pre><code>npm test</code></pre>` }],
+    }
+    const withPreview = {
+      ...FULL,
+      segments: [{ kind: `html` as const, html: `<preview>not a code block</preview>` }],
+    }
+
+    const code = await blogSite(answers(withCode)).then(({ get }) => get("/blog/cron-jobs"))
+    const preview = await blogSite(answers(withPreview)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(code.body).toContain(`<!--island:`)
+    expect(preview.body).not.toContain(`<!--island:`)
   })
 
   it("sizes the real palette picture that all nine translations of its post name", async () => {
@@ -712,7 +738,27 @@ describe("a blog post", () => {
     })
     // A look-alike host is another site, not the site author's.
     expect(await author(`https://antonshubin.com.example.org/about`)).not.toHaveProperty(`@id`)
+    expect(await author(`https://evilantonshubin.com/about`)).not.toHaveProperty(`@id`)
     expect(await author(null)).toEqual({ "@type": `Person`, name: `Ada Lovelace` })
+  })
+
+  it("gives a post with no author name no author link or @id in its structured data (#739)", async () => {
+    const author = async (authorUrl: string | null) => {
+      const { body } = await (await blogSite(answers({ ...FULL, authorUrl, authorName: null })))
+        .get(
+          "/blog/cron-jobs",
+        )
+      return jsonLdGraph(body)[0].author
+    }
+    expect(await author(`https://antonshubin.com/about`)).toEqual({
+      "@type": `Person`,
+      name: `Seed`,
+    })
+    expect(await author(`https://ada.example.org/about`)).toEqual({
+      "@type": `Person`,
+      name: `Seed`,
+    })
+    expect(await author(null)).toEqual({ "@type": `Person`, name: `Seed` })
   })
 
   it("draws a cover file in all three widths at its real size, and shares the post's card at its full address (#733)", async () => {
@@ -797,7 +843,7 @@ describe("a blog post", () => {
     const { get } = await blogSite(answers(LONG))
     const { body } = await get("/blog/cron-jobs")
 
-    expect(metaContent(body, "og:image")).toBe(`${site}/og/home.png`)
+    expect(metaContent(body, "og:image")).toBe(`${site}${asset(`/og/home.png`)}`)
     expect(body).not.toContain(`data-e2e="blog-post-cover"`)
   })
 
@@ -819,6 +865,20 @@ describe("a blog post", () => {
     expect(long.body).toContain(`href="#second"`)
     expect(long.body).not.toContain(`href="#detail"`)
     expect(short.body).not.toContain(`data-e2e="blog-post-toc"`)
+  })
+
+  it("shows On this page under the post's header below 1280 px, and beside the post from 1280 px", async () => {
+    const long = (await (await blogSite(answers(LONG))).get("/blog/cron-jobs")).body
+    const short = (await (await blogSite(answers(FULL))).get("/blog/cron-jobs")).body
+    const inline = long.match(/<div class="([^"]*)" data-e2e="blog-post-toc-inline"/)?.[1]
+    const aside = long.match(/<aside class="([^"]*)" data-e2e="blog-post-toc"/)?.[1]
+
+    expect(inline?.split(` `)).toContain(`xl:hidden`)
+    expect(long.indexOf(`data-e2e="blog-post-toc-inline"`)).toBeGreaterThan(long.indexOf(`<h1`))
+    expect(long.indexOf(`data-e2e="blog-post-toc-inline"`)).toBeLessThan(long.indexOf(`id="first"`))
+    expect(aside?.split(` `)).toEqual(expect.arrayContaining([`hidden`, `xl:block`]))
+    expect(long.indexOf(`data-e2e="blog-post-toc"`)).toBeGreaterThan(long.indexOf(`</article>`))
+    expect(short).not.toContain(`blog-post-toc`)
   })
 
   it("ends with the newsletter form while it is on, and the footer leaves its own out", async () => {

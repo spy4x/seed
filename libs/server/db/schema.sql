@@ -775,7 +775,7 @@ CREATE INDEX idx_api_tokens_group_id ON api_tokens (group_id);
 
 -- The audit rows of an account: sign-in, sign-out, profile, sessions and personal API tokens. See
 -- migration 2026_01_26_0002_auth_profiles_audit.sql and, for the event types, the migrations that
--- widen the check (the last is 2026_12_04_0001_telegram.sql). `identifier` is plain
+-- widen the check (the last is 2027_01_19_0001_view_as_sessions.sql). `identifier` is plain
 -- text with no foreign key, so a row outlives what it names.
 CREATE TABLE auth_audits (
     id SERIAL PRIMARY KEY,
@@ -788,7 +788,7 @@ CREATE TABLE auth_audits (
     updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
     deleted_at TIMESTAMPTZ,
     CONSTRAINT auth_audits_event_type_check
-        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]))
+        CHECK (event_type = ANY (ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]))
 );
 
 CREATE INDEX idx_auth_audits_user_created_at ON auth_audits (user_id, created_at DESC);
@@ -862,7 +862,7 @@ CREATE TABLE backup_status (
 );
 
 -- #254: the public demo's reset writes one row, for the day's data seed, as its last step; the
--- worker seeds again unless it exists. See migration 2027_01_17_0001_demo_seeds.sql.
+-- worker seeds again unless it exists. See migration 2027_01_20_0001_demo_seeds.sql.
 CREATE TABLE demo_seeds (
     data_seed INTEGER PRIMARY KEY,
     seeded_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
@@ -1903,3 +1903,55 @@ CREATE TABLE search_counts (
     picked_4_plus INT NOT NULL DEFAULT 0,
     PRIMARY KEY (day, query)
 );
+
+-- An operator's read-only "view as" session of a person: an ordinary session of the person,
+-- marked here. It never slides past its start's expiry, and every way it ends deletes this row
+-- once, which writes the end row. See migration 2027_01_19_0001_view_as_sessions.sql.
+CREATE TABLE view_as_sessions (
+    session_id INT4 PRIMARY KEY REFERENCES auth_sessions (id) ON DELETE CASCADE,
+    user_id INT4 NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    operator_id INT4 NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ DEFAULT now() NOT NULL
+);
+
+CREATE FUNCTION keep_view_as_expiry() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM view_as_sessions WHERE session_id = NEW.id) THEN
+        NEW.expires_at := OLD.expires_at;
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER auth_sessions_view_as_expiry
+    BEFORE UPDATE OF expires_at ON auth_sessions
+    FOR EACH ROW WHEN (NEW.expires_at > OLD.expires_at)
+    EXECUTE FUNCTION keep_view_as_expiry();
+
+CREATE FUNCTION end_view_as_of_session() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    DELETE FROM view_as_sessions WHERE session_id = NEW.id;
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER auth_sessions_view_as_end
+    AFTER UPDATE OF status ON auth_sessions
+    FOR EACH ROW WHEN (OLD.status = 1 AND NEW.status <> 1)
+    EXECUTE FUNCTION end_view_as_of_session();
+
+CREATE FUNCTION write_view_as_ended() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+    UPDATE auth_sessions SET status = 3 WHERE id = OLD.session_id AND status = 1;
+    INSERT INTO auth_audits (user_id, event_type, identifier)
+    SELECT id, 50, 'operator:' || OLD.operator_id FROM users WHERE id = OLD.user_id;
+    RETURN NULL;
+END;
+$$;
+
+CREATE TRIGGER view_as_sessions_ended
+    AFTER DELETE ON view_as_sessions
+    FOR EACH ROW EXECUTE FUNCTION write_view_as_ended();

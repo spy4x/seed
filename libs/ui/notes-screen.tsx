@@ -561,17 +561,35 @@ export function ListCard(
   )
 }
 
+/** How long a read may take before the page says it is loading, so a fast one never flickers. */
+const LOADING_DELAY_MS = 300
+
+/** `true` once `active` has held for `LOADING_DELAY_MS`; `false` again as soon as it ends. */
+export function useWaited(active: boolean): boolean {
+  const [waited, setWaited] = useState(false)
+  useEffect(() => {
+    if (!active) return setWaited(false)
+    const timer = setTimeout(() => setWaited(true), LOADING_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [active])
+  return waited
+}
+
 /**
- * What a list shows while its rows are read: a skeleton, and one polite status line for a screen
- * reader, which the skeleton hides itself from. A card that says "Loading…" reads as an empty list.
+ * What a list shows while its rows are read: nothing for the first 300 ms, so a fast read never
+ * flashes, then a skeleton and one polite status line for a screen reader, which the skeleton hides
+ * itself from. The status element is there from the start, empty, and filled later: a screen reader
+ * announces text put into a live region that was already mounted, not one that appears with its
+ * text. A card that says "Loading…" reads as an empty list.
  */
 export function ListLoading(
   { label, rows }: { label: string; rows?: number },
 ): JSX.Element {
+  const waited = useWaited(true)
   return (
     <div data-e2e="list-loading">
-      <p role="status" class="sr-only">{label}</p>
-      <LoadingSkeleton rows={rows} />
+      <p role="status" class="sr-only">{waited ? label : ``}</p>
+      {waited && <LoadingSkeleton rows={rows} />}
     </div>
   )
 }

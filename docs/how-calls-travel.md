@@ -22,7 +22,8 @@ An edit of a note's title, from one tab until another tab of a member shows it.
    (`apps/api/routes/call.ts`) serve one table of operations (`apps/api/services/realtimeHub.ts`).
    `note.update` (`apps/api/features/notes/operations.ts`) parses the payload and puts a
    `NoteUpdateCommand` on the command bus.
-5. **Bus.** The session gate (`apps/api/cqrs/session-gate.ts`), then the idempotency and
+5. **Bus.** The session gate and, for a command, the refusal of a read-only "view as" session
+   (`apps/api/cqrs/session-gate.ts`), then the idempotency and
    entitlement middlewares (`apps/api/cqrs/+init.ts`), then the handler
    (`createNoteUpdateHandler`, `apps/api/features/notes/handlers.ts`), which checks the role.
 6. **Postgres.** `PostgresNoteRepository.update` (`libs/server/notes/postgres-note-repository.ts`)
@@ -140,8 +141,8 @@ its own session) moves its subscription to it.
 9. **Deleting a group.** A delete is soft: `groups.deleted_at` is set and the row, its members and
    its notes stay. The server refuses it with `LAST_GROUP` (409) when it is the actor's last active
    group, and the settings page then shows the button disabled with the reason. A member whose only
-   group it was gets a new group named "Personal" in the same transaction. Every read of groups
-   filters `deleted_at`, so the selection falls back to the oldest remaining group at read time;
+   group it was gets a new group named "Personal" in their language, in the same transaction.
+   Every read of groups filters `deleted_at`, so the selection falls back to the oldest remaining group at read time;
    nothing has to clear a stored choice. The delete is an access change: it raises the group's
    `authorization_revision` and names every member on the `group_access_lost` channel at its
    commit, so each member's socket gets the delete's hint and their pages read again.
@@ -153,7 +154,7 @@ its own session) moves its subscription to it.
    groups past that for good, with their notes and members, so a group may live up to a day longer
    than 30 days but can no longer be restored. The settings page of a deleted group is a 404.
 10. **There is no group kind.** Every group is an ordinary one; sign-up makes one named
-    "Personal" (`createFirst`, `ensureFirst`), and the create body is `{ id, name }`. Migration
+    "Personal" in the person's language (`createFirst`, `ensureFirst`), and the create body is `{ id, name }`. Migration
     `2026_10_07_0001_group_kind_removed.sql` dropped `groups.kind` and rewrote no row.
 
     **Audit.** Rename, delete and restore each write an `audit_events` row (kind `group.renamed`,
@@ -190,8 +191,8 @@ its own session) moves its subscription to it.
 5. A restore names nobody: the members get the group back, and the restore's own hint reaches them
    through the outbox like any change.
 
-The member whose only group was deleted gets a new group named "Personal" in the same transaction,
-at revision 1, and its creation hint reaches them. The purge removes groups whose members lost
+The member whose only group was deleted gets a new group named "Personal" in their language,
+in the same transaction, at revision 1, and its creation hint reaches them. The purge removes groups whose members lost
 access at the delete, 30 days before; it bumps nothing and names nobody. A demoted member who may
 still read the group has not lost access: they keep its hints, and every request is checked against
 their new role.
