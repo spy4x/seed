@@ -224,6 +224,7 @@ export default {
     "今月の投稿作成用トークンを使い切りました。しばらくしてからお試しください。",
   "Reason.AI_FAILED": "モデルが投稿を作成できませんでした。しばらくしてからお試しください。",
   "Reason.UNKNOWN_PLAN": "このプランは存在しません。",
+  "Reason.UNKNOWN_PRODUCT": "この商品は存在しません。",
   "Reason.UPLOADS_PENDING": "先に、進行中のアップロードが終わるまでお待ちください。",
   "Reason.UPLOAD_BUDGET":
     "1時間あたりのアップロード上限に達しました。しばらくしてからお試しください。",

@@ -244,6 +244,7 @@ export default {
   "Reason.AI_BUDGET_SPENT": "نفدت رموز هذا الشهر المخصصة لكتابة المنشورات. حاول مرة أخرى لاحقًا.",
   "Reason.AI_FAILED": "لم يكتب النموذج المنشور. حاول مرة أخرى لاحقًا.",
   "Reason.UNKNOWN_PLAN": "هذه الخطة غير موجودة.",
+  "Reason.UNKNOWN_PRODUCT": "هذا المنتج غير موجود.",
   "Reason.UPLOADS_PENDING": "انتظر حتى يكتمل رفع الملفات الحالية أولًا.",
   "Reason.UPLOAD_BUDGET": "وصلت إلى حد الرفع لهذه الساعة. حاول مرة أخرى لاحقًا.",
   "Reason.UPLOAD_NOT_FOUND": "عملية الرفع هذه لم تعد موجودة.",

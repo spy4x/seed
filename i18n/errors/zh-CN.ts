@@ -200,6 +200,7 @@ export default {
   "Reason.AI_BUDGET_SPENT": "本月用于撰写帖子的 token 已用完。请稍后再试。",
   "Reason.AI_FAILED": "模型没能写出这篇帖子。请稍后再试。",
   "Reason.UNKNOWN_PLAN": "这个套餐不存在。",
+  "Reason.UNKNOWN_PRODUCT": "这个商品不存在。",
   "Reason.UPLOADS_PENDING": "请等当前上传完成后再操作。",
   "Reason.UPLOAD_BUDGET": "你已达到每小时上传上限，请稍后再试。",
   "Reason.UPLOAD_NOT_FOUND": "这次上传已不存在。",

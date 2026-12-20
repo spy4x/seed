@@ -8,6 +8,7 @@ import {
   BillingGetQuery,
   BillingPeriod,
   BillingPortalCommand,
+  BillingPurchaseCommand,
   type BillingRepository,
   BillingTrialQuery,
   findPlan,
@@ -20,6 +21,8 @@ import {
   type Plan,
   PLANS,
   priceOf,
+  type Product,
+  PRODUCTS,
   type StoredSubscription,
   toGroupBilling,
 } from "@domain/billing"
@@ -49,6 +52,8 @@ export interface BillingHandlerDependencies {
    * name any plan of it but the free one.
    */
   plans?: readonly Plan[]
+  /** The products a group buys once: {@link PRODUCTS} unless a test passes its own. */
+  products?: readonly Product[]
 }
 
 /**
@@ -158,6 +163,50 @@ export function createBillingCheckoutHandler(
     })
     if (!result.ok) {
       dependencies.log("error: billing checkout failed", result.error)
+      throw new BillingError("PROVIDER_ERROR", "The payment provider did not answer")
+    }
+    return { url: result.value.url }
+  }
+}
+
+/**
+ * Opens the provider's checkout for one product of the catalog, bought once. Whatever plan the group
+ * is on, it may buy: a purchase is independent of the subscription. The paid purchase arrives by
+ * webhook and is recorded for the group the checkout names.
+ */
+export function createBillingPurchaseHandler(
+  dependencies: BillingHandlerDependencies,
+): CommandHandler<BillingPurchaseCommand> {
+  return async ({ data }) => {
+    const provider = await authorize(dependencies, data.groupId, data.actor.userId)
+    if (!(dependencies.products ?? PRODUCTS).some((product) => product.id === data.productId)) {
+      throw new BillingError("UNKNOWN_PRODUCT", "No such product")
+    }
+    if (!provider.createPurchaseCheckout) {
+      dependencies.log("error: billing provider sells no one-time purchase")
+      throw new BillingError("PROVIDER_ERROR", "The payment provider did not answer")
+    }
+    const customerId = await dependencies.billing.customerOf(data.groupId)
+    const result = await provider.createPurchaseCheckout({
+      productId: data.productId,
+      quantity: data.quantity,
+      successUrl: appUrl(dependencies, `/groups/${data.groupId}/billing?purchase=done`),
+      cancelUrl: appUrl(dependencies, `/groups/${data.groupId}/billing`),
+      reference: data.groupId,
+      ...(customerId ? { customerId } : {}),
+      ...(dependencies.promotionCodes ? { allowPromotionCodes: true } : {}),
+      ...(dependencies.tax ? { automaticTax: true } : {}),
+      // Scoped as checkout's is: one person's key never replays another group's or person's.
+      ...(data.idempotencyKey
+        ? { idempotencyKey: `${data.groupId}:${data.actor.userId}:${data.idempotencyKey}` }
+        : {}),
+    })
+    if (!result.ok) {
+      // The catalog lists the product, but the provider has no price for it: its setting is unset.
+      if (result.error.code === "unknown_plan") {
+        throw new BillingError("UNKNOWN_PRODUCT", "No such product")
+      }
+      dependencies.log("error: billing purchase failed", result.error)
       throw new BillingError("PROVIDER_ERROR", "The payment provider did not answer")
     }
     return { url: result.value.url }
