@@ -465,8 +465,8 @@ out of the group. Store `through` and ask again with `after=<through>` while `mo
 answer of `{ "status": "too-old", "current": 43 }` means the server no longer knows what changed
 since `after`: read the group in full again from `after=0`. `after` must be a whole number from 0 to
 9007199254740991, with no sign or leading zero; anything else answers `400` `INVALID_REQUEST`.
-`window`, optional, keeps a read of the whole group (`after=0`) to the newest `n` notes, a whole
-number from 1 to 100000 (tags are always all of them; notes written together may add a few); out
+`window`, optional, keeps a read of the whole group to the newest `n` notes when sent on every
+page of a read from `after=0`, a whole number from 1 to 100000 (tags are always all of them; notes written together may add a few); out
 of range answers `400` `INVALID_REQUEST`. Leave it out to get every note.
 
 ## Group activity
