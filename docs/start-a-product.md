@@ -92,7 +92,7 @@ it removes `<FeatureDemoPlans />` and its `billing` line from `[[lang]]/features
 
 **The blog.** The posts load only in demo mode, but they describe Seed. A product writes its posts
 in the admin app, and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script.
-The Lighthouse run measures a fixture post of its own (`lighthouse/posts/`), so the post it reads
+The Lighthouse run measures fixture posts of its own (`lighthouse/posts/`), so the posts it reads
 needs no change.
 
 **The Lighthouse pages.** `lighthouse/lighthouserc.json` measures Seed's own addresses besides the
