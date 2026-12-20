@@ -498,11 +498,15 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
   that arrived meanwhile answers 409 `VIDEO_CUT_CHANGED`; the page then reloads and says so.
 - **Approved or published:** the same text, read-only. While approved, Withdraw approval sits in
   "More actions" behind a confirmation, and is disabled with its reason once a channel sent it.
+- **Captions and thumbnail,** for every cut: each shows Added or Missing, with a button to upload
+  or replace it (WebVTT up to 1 MiB; JPEG or PNG up to 2,000,000 bytes). The page sends the file
+  as chosen and shows the server's refusal next to its row. On an approved cut a hint says that a
+  replacement makes it a draft again; once a channel sent the cut, or it is published, the
+  buttons go and the files are locked.
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: the captions and thumbnail buttons ([#1799](https://github.com/spy4x/seed/issues/1799)),
-reviewing the cut ([#1810](https://github.com/spy4x/seed/issues/1810)), showing it on the post page
+Next: reviewing the cut ([#1810](https://github.com/spy4x/seed/issues/1810)), showing it on the post page
 ([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on this page
 ([#1775](https://github.com/spy4x/seed/issues/1775)). The demo's welcome post already has a video
 and a Short ([demo.md](demo.md)).
@@ -525,7 +529,8 @@ hidden; the website asks the API at most once a minute whether a post is live
 `og:type` `article`. A post with an author link (`author_url`, the editor's "Author link") shows
 the author's name as a link to it with `rel="author"`, and its `BlogPosting` author carries the
 link as `url`; a link on the site author's own domain (`AUTHOR_URL`) adds the `@id` of
-`PERSON_JSON_LD`, so the post and the author's own site name one person. Its `inLanguage` is the
+`PERSON_JSON_LD`, so the post and the author's own site name one person. A post with no author
+name shows no link and its author is the site, with no `url` or `@id`. Its `inLanguage` is the
 post's language, and the page names its live translations as `hreflang` alternates and links them
 by name under the byline ("Also in"); a post with none names neither. The blog index of a language
 names the indexes of the other languages that have a live post, and the language links send a

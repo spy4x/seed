@@ -164,6 +164,7 @@ export default {
   "Reason.LINK_NOT_FOUND": "Diesen Link gibt es nicht mehr.",
   "Reason.MEMBER_NOT_FOUND": "Diese Person ist kein Mitglied der Gruppe.",
   "Reason.MFA_REQUIRED": "Gib zuerst deinen Einmalcode ein.",
+  "Reason.VIEW_ONLY": "Du siehst dieses Konto wie sein Inhaber und kannst es daher nicht ändern.",
   "Reason.HAS_SHARES":
     "Über diesen Kanal wurde schon geteilt, daher kannst du ihn nur archivieren.",
   "Reason.NAME_MISMATCH":

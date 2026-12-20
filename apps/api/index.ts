@@ -13,6 +13,7 @@ import { createOAuthRoute } from "./routes/auth-oauth.ts"
 import { createAssetLinksRoute } from "./routes/assetlinks.ts"
 import { createGuestRoute } from "./routes/auth-guest.ts"
 import { GUEST_LIMITED_PATHS, refuseGuests } from "./middlewares/guest-limits.ts"
+import { refuseViewWrites } from "./middlewares/view-only.ts"
 import type { GuestLimitedAction } from "@domain/identity"
 import { createPasskeyRoute } from "./routes/auth-passkeys.ts"
 import { createPushNotificationRoute } from "./routes/pushNotification.ts"
@@ -108,6 +109,7 @@ import { readWebsiteStatsSetup } from "./services/website-stats.ts"
 import { createPublicCatalogReads, mountPublicCatalogRoute } from "./routes/catalog.ts"
 import { createRedisRateLimitStore } from "@spy4x/server/kv"
 import { enqueueEmailCodeMail } from "@server/jobs/email-code-mail.ts"
+import { traceJobsFrom } from "@server/jobs/jobs.ts"
 import { mailOffWarning, readMailSetup } from "@server/mail/mail.ts"
 import { createSubscribersRoute } from "./routes/subscribers.ts"
 import { createWeeklyDigestRoute } from "./routes/weekly-digest.ts"
@@ -152,6 +154,9 @@ const REALTIME_REVALIDATE_INTERVAL_MS = 15_000
 const mailWarning = mailOffWarning(readMailSetup(processEnv))
 if (mailWarning) log(mailWarning)
 
+// Every job a request queues records that request's id, so the worker's lines for it lead back.
+traceJobsFrom(() => requestTrace()?.requestId)
+
 // Without ERROR_REPORT_DSN the reporter is off and sends nothing.
 const errorReporter = createErrorReporter({
   dsn: config.errorReportDsn,
@@ -182,6 +187,8 @@ const app = await createApiApp({
   }),
 })
 
+// Before every route: a "view as" session reads and never writes.
+app.use("*", refuseViewWrites)
 // Before every route: a guest needs a sign-in method before API tokens, Telegram, comments or an
 // import check. Inviting, push, imports and checkout are refused by the command bus's guest gate.
 for (const [action, paths] of Object.entries(GUEST_LIMITED_PATHS)) {
@@ -624,6 +631,8 @@ const publicReadLimit = createPublicReadRateLimit({
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
   onStoreError: (error) =>
     log("error: public read rate limit store failed and was let pass", error),
+  onStoreRecovered: (outageMs, letThrough) =>
+    log("public read rate limit store recovered", { outageMs, letThrough }),
 })
 // The public website reads the blog's live posts; drafts and scheduled posts are never answered.
 app.route("/blog", createPublicBlogRoute(createPublicBlogReads(sql), publicReadLimit))
