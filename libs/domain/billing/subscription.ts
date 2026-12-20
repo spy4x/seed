@@ -1,6 +1,6 @@
 import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import type { BillingPeriod } from "@spy4x/billing"
-import { findPlan, FREE_PLAN_ID, type Plan, PLANS } from "./plans.ts"
+import { findPlan, FREE_PLAN_ID, isGroupPlan, type Plan, PLANS } from "./plans.ts"
 import type { BillingRepository } from "./commands.ts"
 
 /**
@@ -117,9 +117,11 @@ export function giftIsActive(gift: StoredGift | null, now: Date): gift is Stored
 }
 
 /**
- * The plan a group is on at `now`. An active gift ({@link giftIsActive}) whose plan is still in the
- * catalog gives its plan. Otherwise it is the subscription's plan while it is trialing or active,
- * or past due for less than `graceDays`, and only until {@link accessEndsAt}; else the free plan.
+ * The plan a group is on at `now`. An active gift ({@link giftIsActive}) whose plan is still a
+ * group plan of the catalog ({@link isGroupPlan}) gives its plan. Otherwise it is the
+ * subscription's plan, when that too is a group plan of the catalog, while it is trialing or
+ * active, or past due for less than `graceDays`, and only until {@link accessEndsAt}; else the free
+ * plan.
  * Nothing is deleted when the grace or the gift ends; the group only gets the free plan's
  * entitlements, and a payment that makes it active brings the plan back. `plans` is the catalog,
  * {@link PLANS} unless a test passes its own.
@@ -131,7 +133,7 @@ export function effectivePlanId(
   plans: readonly Plan[] = PLANS,
   gift: StoredGift | null = null,
 ): string {
-  if (giftIsActive(gift, now) && findPlan(gift.planId, plans)) return gift.planId
+  if (giftIsActive(gift, now) && isGroupPlan(findPlan(gift.planId, plans))) return gift.planId
   if (subscription === null || subscription.planId === null) return FREE_PLAN_ID
   const graceEnd = graceEndsAt(subscription, graceDays)
   const paid = PAID_STATUSES.has(subscription.status) ||
@@ -139,7 +141,7 @@ export function effectivePlanId(
   if (!paid) return FREE_PLAN_ID
   const accessEnd = accessEndsAt(subscription)
   if (accessEnd !== null && now.getTime() >= accessEnd.getTime()) return FREE_PLAN_ID
-  return findPlan(subscription.planId, plans) ? subscription.planId : FREE_PLAN_ID
+  return isGroupPlan(findPlan(subscription.planId, plans)) ? subscription.planId : FREE_PLAN_ID
 }
 
 /**

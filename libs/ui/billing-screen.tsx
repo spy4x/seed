@@ -24,8 +24,8 @@ import {
   findPlan,
   FREE_PLAN_ID,
   type GroupBilling,
+  isGroupPlan,
   needsFirstPlan,
-  PAID_PLANS,
   periodsOf,
   type PersonTrial,
   type Plan,
@@ -37,8 +37,15 @@ import {
 import { useAppText } from "./i18n.ts"
 import { type Message, messageText } from "./message.ts"
 
-/** The paid plan the tab offers. The catalog has one, Pro, billed per member. */
-const DEFAULT_PLAN = PAID_PLANS[0]
+/**
+ * The paid plan the tab offers: `plan` when a test passes one, else the first paid group plan of
+ * `plans`, never a plan a person pays for. Seed's catalog has one, Pro, billed per member.
+ */
+function offeredPlan(
+  { plan, plans = PLANS }: Pick<GroupBillingPanelProps, "plan" | "plans">,
+): Plan {
+  return plan ?? plans.find((candidate) => candidate.id !== FREE_PLAN_ID && isGroupPlan(candidate))!
+}
 
 /**
  * A plan's name: the free plan's in the person's language, a paid plan's as `plans` (`PLANS` unless
@@ -148,13 +155,14 @@ export interface GroupBillingPanelProps {
   /** Now, for the days a trial has left. Tests pass a fixed one. */
   now?: Date
   /**
-   * The paid plan the tab offers: the catalog's one, Pro, unless a test passes a plan Seed does not
-   * sell, such as one with a yearly price.
+   * The paid plan the tab offers: the catalog's first paid group plan, Pro, unless a test passes a
+   * plan Seed does not sell, such as one with a yearly price.
    */
   plan?: Plan
   /**
    * The plan catalog that decides whether the free plan allows nothing, which turns a new owner's
-   * free state into the start state: `PLANS` unless a test passes its own.
+   * free state into the start state, and which plan the tab offers when `plan` is left out: `PLANS`
+   * unless a test passes its own.
    */
   plans?: readonly Plan[]
   /** The billing period a free group's owner has chosen for checkout; monthly when unset. */
@@ -233,7 +241,7 @@ export function GroupBillingPanel(props: GroupBillingPanelProps): JSX.Element {
 function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }): JSX.Element {
   const { billing, groupId, groupName, memberCount, ownerName, trial, confirming = false } = props
   const { pending = false, now = new Date(), onCheckout, onPortal, onPeriod } = props
-  const paid = props.plan ?? DEFAULT_PLAN
+  const paid = offeredPlan(props)
   const sellsYearly = periodsOf(paid).includes(BillingPeriod.Yearly)
   const chosen = sellsYearly && props.period === BillingPeriod.Yearly
     ? BillingPeriod.Yearly
@@ -549,7 +557,7 @@ function PortalRows(props: GroupBillingPanelProps & { billing: GroupBilling }): 
   const state = subscriptionState(billing)
   const t = useAppText()
   const format = useFormat()
-  const paid = props.plan ?? DEFAULT_PLAN
+  const paid = offeredPlan(props)
   const pro = paid.name
   const trialEnd = billing.trialEnd ?? billing.currentPeriodEnd
   const renews = state === BillingState.TRIAL || state === BillingState.PRO

@@ -16,6 +16,7 @@ import {
   type GroupRoleLookup,
   handoverTrialDays,
   hasLiveSubscription,
+  isGroupPlan,
   longestTrialDays,
   type Plan,
   PLANS,
@@ -46,7 +47,7 @@ export interface BillingHandlerDependencies {
   now: () => Date
   /**
    * The plan catalog, free plan first: {@link PLANS} unless a test passes its own. A checkout may
-   * name any plan of it but the free one.
+   * name any group plan of it but the free one.
    */
   plans?: readonly Plan[]
 }
@@ -94,7 +95,7 @@ export function createBillingCheckoutHandler(
   return async ({ data }) => {
     const provider = await authorize(dependencies, data.groupId, data.actor.userId)
     const plan = (dependencies.plans ?? PLANS).find((candidate) =>
-      candidate.id === data.planId && candidate.id !== FREE_PLAN_ID
+      candidate.id === data.planId && candidate.id !== FREE_PLAN_ID && isGroupPlan(candidate)
     )
     if (!plan) throw new BillingError("UNKNOWN_PLAN", "No such plan")
     // The catalog decides which periods a plan is sold for. What the subscription then bills is
@@ -114,8 +115,12 @@ export function createBillingCheckoutHandler(
       dependencies.billing.giftOf(data.groupId),
     ])
     // A gifted group would pay for a plan it has free. As in `effectivePlanId`, a gift of a plan
-    // no longer in the catalog gives nothing, so it does not block checkout.
-    if (giftIsActive(gift, dependencies.now()) && findPlan(gift.planId, dependencies.plans)) {
+    // no longer in the catalog, or of a plan a person pays for, gives nothing, so it does not block
+    // checkout.
+    if (
+      giftIsActive(gift, dependencies.now()) &&
+      isGroupPlan(findPlan(gift.planId, dependencies.plans))
+    ) {
       throw new BillingError("GIFTED_PLAN", "The group has its plan as a gift")
     }
     if (hasLiveSubscription(current) && !(handedOver && current!.cancelAtPeriodEnd)) {
