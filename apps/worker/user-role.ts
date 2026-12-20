@@ -1,3 +1,4 @@
+/// <reference lib="deno.ns" />
 /**
  * Gives a person a role: `deno task user:role <address> <viewer|operator|supervisor|administrator>`,
  * run where the database is reachable, such as the worker container
