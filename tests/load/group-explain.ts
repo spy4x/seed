@@ -46,16 +46,26 @@ export async function explainGroup(sql: postgres.Sql, plan: TierPlan): Promise<s
       ``,
     )
   }
+  // The query of `readGroupChanges`: each part stops at PAGE + 1 rows before the union.
+  const part = (rows: ReturnType<typeof sql>) =>
+    sql`(SELECT sequence FROM (${rows}) AS part ORDER BY sequence LIMIT ${PAGE + 1})`
   const sequences = (after: number) =>
     sql`
-      SELECT change_sequence AS sequence FROM notes
-      WHERE group_id = ${g} AND deleted_at IS NULL AND change_sequence > ${after}
+      ${
+      part(sql`SELECT change_sequence AS sequence FROM notes
+        WHERE group_id = ${g} AND deleted_at IS NULL AND change_sequence > ${after}`)
+    }
       UNION ALL
-      SELECT change_sequence FROM tags WHERE group_id = ${g} AND change_sequence > ${after}
+      ${
+      part(sql`SELECT change_sequence AS sequence FROM tags
+        WHERE group_id = ${g} AND change_sequence > ${after}`)
+    }
       ${
       after > 0
-        ? sql`UNION ALL SELECT change_sequence FROM group_change_tombstones
-          WHERE group_id = ${g} AND change_sequence > ${after}`
+        ? sql`UNION ALL ${
+          part(sql`SELECT change_sequence AS sequence FROM group_change_tombstones
+            WHERE group_id = ${g} AND change_sequence > ${after}`)
+        }`
         : sql``
     }
     `
