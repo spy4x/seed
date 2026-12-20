@@ -192,6 +192,8 @@ export default {
   "AdminAuditEvent.pushDeviceRemoved": "Push-Gerät von einem Operator entfernt",
   "AdminAuditEvent.weeklyDigestOff":
     "Wöchentliche Zusammenfassung von einem Operator ausgeschaltet",
+  "AdminAuditEvent.viewAsStarted": "Ein Operator sieht die App jetzt wie diese Person",
+  "AdminAuditEvent.viewAsEnded": "Die Ansicht eines Operators als diese Person endete",
   "AdminPersonDigest.loading": "Wöchentliche Zusammenfassung wird geladen",
   "AdminPersonDigest.off": "Die wöchentliche Zusammenfassung ist aus.",
   "AdminPersonDigest.weekday": "Tag",
@@ -846,6 +848,7 @@ export default {
     "other": "Höchstens {count} Zeichen.",
   },
   "AdminBlogEditor.httpsCover": "Der Link muss mit https:// beginnen.",
+  "AdminBlogEditor.linkCredentials": "Entferne Benutzername und Passwort aus dem Link.",
   "AdminBlogEditor.describeCover": "Beschreibe das Titelbild.",
   "AdminBlogEditor.emptyPost": "Der Beitrag ist leer. Schreib zuerst etwas.",
   "AdminBlogEditor.slugTaken": "Diesen Slug nutzt schon ein anderer Beitrag.",
@@ -1114,6 +1117,21 @@ export default {
   "AdminBlogVideo.doneSaved": "Entwurf gespeichert.",
   "AdminBlogVideo.doneApproved": "Freigegeben und geplant.",
   "AdminBlogVideo.doneWithdrawn": "Freigabe zurückgezogen. Das Video ist wieder ein Entwurf.",
+  "AdminBlogVideo.assets": "Untertitel und Vorschaubild",
+  "AdminBlogVideo.captions": "Untertitel",
+  "AdminBlogVideo.thumbnail": "Vorschaubild",
+  "AdminBlogVideo.added": "Hinzugefügt",
+  "AdminBlogVideo.missing": "Fehlt",
+  "AdminBlogVideo.uploadCaptions": "Untertitel hochladen",
+  "AdminBlogVideo.replaceCaptions": "Untertitel ersetzen",
+  "AdminBlogVideo.uploadThumbnail": "Vorschaubild hochladen",
+  "AdminBlogVideo.replaceThumbnail": "Vorschaubild ersetzen",
+  "AdminBlogVideo.assetsApprovedHint":
+    "Wenn du eine der Dateien ersetzt, wird dieser Schnitt wieder ein Entwurf. Er braucht dann eine neue Freigabe.",
+  "AdminBlogVideo.assetsLockedHint":
+    "Ein Kanal hat diesen Schnitt gesendet, daher sind seine Dateien gesperrt.",
+  "AdminBlogVideo.doneCaptions": "Untertitel gespeichert.",
+  "AdminBlogVideo.doneThumbnail": "Vorschaubild gespeichert.",
   "AdminCatalog.doneItemSaved": "Artikel gespeichert.",
   "AdminCatalog.doneDraftSaved":
     "Entwurf gespeichert. Füge Fotos hinzu und veröffentliche ihn dann.",
