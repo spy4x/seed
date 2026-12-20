@@ -225,7 +225,7 @@ describe("buying a product once over REST", () => {
   for (
     const [name, userId] of [["admin", ADMIN], ["editor", EDITOR], ["viewer", VIEWER]] as const
   ) {
-    it(`refuses a purchase to an ${name} with 403 and never calls the provider`, async () => {
+    it(`refuses a purchase to the group's ${name} with 403 and never calls the provider`, async () => {
       const { purchases, buy } = stack()
 
       const response = await buy(userId, { productId: "credits" })
