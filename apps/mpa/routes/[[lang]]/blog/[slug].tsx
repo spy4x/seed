@@ -204,7 +204,8 @@ function absolute(origin: string, src: string): string {
 
 /**
  * The article itself. A post of {@link TOC_MIN_MINUTES} minutes or more with sections gets "On this
- * page" beside it from 1280 px, in the right margin; on a narrower screen the body reads alone.
+ * page" beside it from 1280 px, in the right margin; on a narrower screen it is a closed disclosure
+ * above the post.
  */
 function PostBody(
   { post, parts }: { post: PublicBlogPost; parts: ResolvedBody[`parts`] },
@@ -228,6 +229,19 @@ function PostBody(
             ? "xl:grid xl:max-w-7xl xl:grid-cols-[minmax(0,1fr)_32rem_minmax(0,1fr)] xl:gap-12"
             : ""}`}
       >
+        {toc && (
+          <aside
+            class="mb-6 min-w-0 xl:col-start-3 xl:row-start-1 xl:mb-0"
+            data-e2e="blog-post-toc"
+          >
+            <OnThisPage
+              links={sectionLinks(
+                sections.map(({ id, text }) => ({ label: text, href: `#${id}` })),
+              )}
+              openFrom="xl"
+            />
+          </aside>
+        )}
         <article class="flex min-w-0 flex-col gap-6 xl:col-start-2" data-e2e="blog-post">
           <header class="flex flex-col gap-4">
             <Breadcrumbs
@@ -318,16 +332,6 @@ function PostBody(
             messages={figureCatalog(post.language)}
           />
         </article>
-        {toc && (
-          <aside class="hidden xl:col-start-3 xl:block" data-e2e="blog-post-toc">
-            <OnThisPage
-              links={sectionLinks(
-                sections.map(({ id, text }) => ({ label: text, href: `#${id}` })),
-              )}
-              openFrom="xl"
-            />
-          </aside>
-        )}
       </div>
     </div>
   )

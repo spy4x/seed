@@ -821,6 +821,17 @@ describe("a blog post", () => {
     expect(short.body).not.toContain(`data-e2e="blog-post-toc"`)
   })
 
+  it("shows On this page below 1280 px too, before the article, and beside it from 1280 px", async () => {
+    const { body } = await (await blogSite(answers(LONG))).get("/blog/cron-jobs")
+    const aside = body.match(/<aside class="([^"]*)" data-e2e="blog-post-toc"/)?.[1]
+
+    expect(aside?.split(` `)).not.toContain(`hidden`)
+    expect(aside?.split(` `)).toContain(`xl:col-start-3`)
+    expect(body.indexOf(`data-e2e="blog-post-toc"`)).toBeLessThan(
+      body.indexOf(`data-e2e="blog-post"`),
+    )
+  })
+
   it("ends with the newsletter form while it is on, and the footer leaves its own out", async () => {
     const { get } = await blogSite(answers(FULL))
     const { body } = await get("/blog/cron-jobs")
