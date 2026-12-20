@@ -454,6 +454,36 @@ Deno.test("billing events against Postgres", async (t) => {
         expect(effectivePlanId(stored, new Date(failedAt.getTime() + 8 * DAY), 7))
           .toBe(FREE_PLAN_ID)
         expect(await planChanges(sql, groupId)).toHaveLength(2)
+
+        // Another failed charge an hour later, then a cancellation sent twice: one mail each.
+        const later = {
+          type: BillingEventType.SubscriptionUpdated as const,
+          reference: groupId,
+          customerId: "cus_unknown_4",
+          status: SubscriptionStatus.PastDue,
+          price: UNKNOWN_PRICE,
+        }
+        const HOUR = 60 * 60_000
+        await billing.applyEvent(
+          event({ ...later, id: "evt_unknown_due_3", at: new Date(failedAt.getTime() + HOUR) }),
+        )
+        const ending = event({
+          ...later,
+          id: "evt_unknown_due_4",
+          at: new Date(failedAt.getTime() + 2 * HOUR),
+          cancelAtPeriodEnd: true,
+        })
+        await billing.applyEvent(ending)
+        await billing.applyEvent(ending)
+        const mails = await sql<{ eventKind: string }[]>`
+          SELECT event_kind FROM outbox_events
+          WHERE aggregate_id = ${groupId} AND aggregate_type = ${JOB_AGGREGATE}
+          ORDER BY available_at
+        `
+        expect(mails.map((mail) => mail.eventKind)).toEqual([
+          BILLING_NOTICE_JOBS[BillingNoticeKind.PaymentFailed],
+          BILLING_NOTICE_JOBS[BillingNoticeKind.PlanEnding],
+        ])
       },
     )
 
