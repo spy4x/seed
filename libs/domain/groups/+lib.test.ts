@@ -13,10 +13,10 @@ import {
   assignableRoles,
   canDelete,
   canManageMember,
-  canMutateNotes,
   canRead,
   canRename,
   canTransfer,
+  canWrite,
   GROUP_EMOJI_MAX,
   GroupError,
   GroupRole,
@@ -60,10 +60,10 @@ describe("group domain", () => {
 
   it("applies read and note mutation roles", () => {
     expect(canRead(GroupRole.VIEWER)).toBe(true)
-    expect(canMutateNotes(GroupRole.VIEWER)).toBe(false)
-    expect(canMutateNotes(GroupRole.EDITOR)).toBe(true)
-    expect(canMutateNotes(GroupRole.ADMIN)).toBe(true)
-    expect(canMutateNotes(GroupRole.OWNER)).toBe(true)
+    expect(canWrite(GroupRole.VIEWER)).toBe(false)
+    expect(canWrite(GroupRole.EDITOR)).toBe(true)
+    expect(canWrite(GroupRole.ADMIN)).toBe(true)
+    expect(canWrite(GroupRole.OWNER)).toBe(true)
   })
 
   it("limits admins to viewer and editor membership", () => {

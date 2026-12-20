@@ -16,7 +16,7 @@ import { Modal } from "@spy4x/preact-ui/modal"
 import { IconEllipsisVertical } from "@spy4x/preact-icons"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import type { PlanRefusal } from "@domain/billing"
-import { canMutateNotes, type GroupRole } from "@domain/groups"
+import { canWrite, type GroupRole } from "@domain/groups"
 import { useAppText } from "./i18n.ts"
 import type { Message } from "./message.ts"
 import { defaultDirection, NOTE_SORTS, type NoteFilters, type NoteSort } from "./notes-filter.ts"
@@ -95,7 +95,7 @@ export function moveTargetsOf(
   currentGroupId: string,
 ): MoveTarget[] {
   return groups
-    .filter((group) => group.id !== currentGroupId && canMutateNotes(group.role))
+    .filter((group) => group.id !== currentGroupId && canWrite(group.role))
     .map((group) => ({ id: group.id, name: group.name }))
 }
 
