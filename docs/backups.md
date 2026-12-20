@@ -70,7 +70,8 @@ that project's snapshots only.
 ## When the backup is unhealthy
 
 `docker ps` shows the container as unhealthy when the last complete backup is more than two days
-old. The `BackupMissing` alert ([stack.md](stack.md#alerts)) sends the same news to ntfy.
+old. The `BackupMissing` alert ([stack.md](stack.md#alerts)) sends the same news to ntfy, and
+`BackupNeverSucceeded` does for a backup that has never completed.
 
 1. Read why the run failed:
 
@@ -139,7 +140,7 @@ Rehearse a restore once, as
 [Restore from a backup](restore.md#from-a-copy-made-by-another-tool) says, so you know your copy
 can be read before you need it.
 
-The `BackupMissing` alert watches the bundled container only. Give your own tool an alert of its
+The `BackupMissing` and `BackupNeverSucceeded` alerts watch the bundled container only. Give your own tool an alert of its
 own, or a failed backup goes unnoticed.
 
 ## Next

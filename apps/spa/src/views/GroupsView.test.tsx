@@ -20,30 +20,31 @@ const render = (search = "") =>
 describe("GroupsView", () => {
   afterEach(() => groupsStore.reset())
 
-  it("says the groups are loading, not that there are none, before the list has been read", () => {
+  it("shows the loading list, not that there are none, before the list has been read", () => {
     const html = render()
 
-    expect(html).toContain("Loading groups…")
+    expect(html).toContain("list-loading")
     expect(html).not.toContain("No groups yet")
     expect(html).not.toContain("group-new-empty")
   })
 
-  it("says the same after a sign-out, before the next person's list has been read", () => {
+  it("shows the same after a sign-out, before the next person's list has been read", () => {
     groupsStore.reset()
 
     const html = render()
 
-    expect(html).toContain("Loading groups…")
+    expect(html).toContain("list-loading")
     expect(html).not.toContain("No groups yet")
   })
 
   it("shows a failed first read and Try again, not No groups yet, when nothing is saved", () => {
     groupsStore.loading.value = false
-    groupsStore.loadError.value = "Could not load the groups"
+    groupsStore.loadError.value =
+      "We could not load your groups. Check your connection and try again."
 
     const html = render()
 
-    expect(html).toContain("Could not load the groups")
+    expect(html).toContain("We could not load your groups. Check your connection and try again.")
     expect(html).toContain(`data-e2e="groups-retry"`)
     expect(html).not.toContain("No groups yet")
     expect(html).not.toContain(`data-e2e="group-new"`)
@@ -97,7 +98,8 @@ describe("GroupsView in a browser", () => {
       return Promise.reject(new Error("still offline"))
     }
     groupsStore.loading.value = false
-    groupsStore.loadError.value = "Could not load the groups"
+    groupsStore.loadError.value =
+      "We could not load your groups. Check your connection and try again."
     const root = window.document.createElement("div") as unknown as HTMLElement
     window.document.body.appendChild(root as never)
     const { hook } = memoryLocation({ path: "/groups" })

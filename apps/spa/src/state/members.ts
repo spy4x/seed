@@ -24,6 +24,7 @@ export interface MemberItem {
   email?: string | null
   /** Sent only to the owner and admins. */
   lastSeenAt?: string | null
+  guest?: boolean
   role: GroupRole
   joinedAt: string
   isYou: boolean
