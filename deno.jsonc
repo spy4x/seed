@@ -531,6 +531,9 @@
     "@spy4x/platform": "jsr:@spy4x/platform@1.149.0",
     "@spy4x/server": "jsr:@spy4x/server@1.149.0",
     "@spy4x/realtime": "jsr:@spy4x/realtime@1.149.0",
+    // the client codec from before error frames gained `reason` and `fields`, for the SPA's
+    // version check test; declared here so a bump's `deno install` keeps it in deno.lock
+    "@spy4x/realtime-1.91.0/protocol": "jsr:@spy4x/realtime@1.91.0/protocol",
     "@spy4x/integrations": "jsr:@spy4x/integrations@1.149.0",
     "@spy4x/email": "jsr:@spy4x/email@1.149.0",
     "@spy4x/net": "jsr:@spy4x/net@1.149.0",
