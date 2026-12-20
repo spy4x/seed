@@ -58,6 +58,17 @@ describe("refuseViewWrites", () => {
     expect(reached).toEqual(["POST /api/auth/sign-out", "POST /api/call/note.list"])
   })
 
+  it("refuses a view's password change under /api/auth while it lets its sign-out through", async () => {
+    const { app, reached } = appAs(viewing)
+
+    const change = await app.request(`/api/auth/password/change`, { method: "POST" })
+    await app.request(`/api/auth/sign-out`, { method: "POST" })
+
+    expect(change.status).toBe(403)
+    expect((await change.json()).error.reason).toBe("VIEW_ONLY")
+    expect(reached).toEqual(["POST /api/auth/sign-out"])
+  })
+
   it("lets an ordinary session and a request without one write", async () => {
     for (const auth of [buildAuthData(), null]) {
       const { app, reached } = appAs(auth)
