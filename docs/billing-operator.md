@@ -50,9 +50,10 @@ plan. The admin API offers it; its page in the admin panel is not built yet.
 | `POST /admin/billing/:groupId/gift`     | Gives a paid plan, with a reason and an end date. | Supervisor and above |
 | `POST /admin/billing/:groupId/end-gift` | Ends the active gift now, with an optional note.  | Any operator         |
 
-- A gift needs a paid plan from the catalog and a reason of up to 200 characters. The end date is
-  optional, in the future, and at most 10 years away. Without one, the gift lasts until an operator
-  ends it.
+- A gift needs a paid group plan from the catalog
+  ([who pays for a plan](billing-plans.md#who-pays-for-a-plan)) and a reason of up to 200
+  characters. The end date is optional, in the future, and at most 10 years away. Without one, the
+  gift lasts until an operator ends it.
 - A group with a subscription that is not cancelled gets no gift (409): Stripe may still charge it.
   Cancel the group's subscription first. A group with an active gift gets no second one (409): end
   the first.
