@@ -1202,6 +1202,10 @@ export default {
   "AdminCatalog.linkCopied": "Link copiado",
   "AdminCatalog.copyFailed": "Não foi possível copiar o link",
   "AdminCatalog.copyFailedText": "Selecione o link na lista e copie você mesmo.",
+  "AdminCatalog.postNotWritten": "O post não foi escrito",
+  "AdminCatalog.textCopied": "Texto copiado",
+  "AdminCatalog.copyTextFailed": "Não foi possível copiar o texto",
+  "AdminCatalog.copyTextFailedText": "Selecione o texto na caixa e copie você mesmo.",
   "AdminCatalog.doneSourceSaved": "Origem salva.",
   "AdminCatalog.doneSourceAdded": "Origem adicionada.",
   "AdminCatalog.doneSourceDeleted": "Origem excluída.",
@@ -1316,6 +1320,11 @@ export default {
   "AdminCatalogItem.copyLinkFor": "Copiar o link de {name}",
   "AdminCatalogItem.copying": "Copiando…",
   "AdminCatalogItem.copyLink": "Copiar link",
+  "AdminCatalogItem.writePostFor": "Escrever um post para {name}",
+  "AdminCatalogItem.writing": "Escrevendo…",
+  "AdminCatalogItem.writePost": "Escrever um post",
+  "AdminCatalogItem.postFor": "Post para {name}",
+  "AdminCatalogItem.copyText": "Copiar texto",
   "AdminCatalogItem.description": "Descrição (opcional)",
   "AdminCatalogItem.material": "Material (opcional)",
   "AdminCatalogItem.fit": "Caimento (opcional)",
@@ -1404,6 +1413,9 @@ export default {
   "AdminCatalogSource.slug": "Código da origem",
   "AdminCatalogSource.slugHint":
     "As estatísticas usam esse código para diferenciar suas fontes: letras minúsculas, números e hifens. Acompanha o nome até você mudá-lo.",
+  "AdminCatalogSource.tone": "Tom dos posts (opcional)",
+  "AdminCatalogSource.toneHint":
+    "Como os posts desta origem devem soar, por exemplo: casual, em vietnamita, emojis liberados.",
   "AdminCatalogSource.linksNote": {
     "one":
       "{count} link existente continua o mesmo; o novo código conta a partir da próxima visita.",

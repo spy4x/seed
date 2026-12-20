@@ -1220,6 +1220,10 @@ export default {
   "AdminCatalog.linkCopied": "Lien copié",
   "AdminCatalog.copyFailed": "Impossible de copier le lien",
   "AdminCatalog.copyFailedText": "Sélectionnez-le dans la liste et copiez-le vous-même.",
+  "AdminCatalog.postNotWritten": "La publication n’a pas été rédigée",
+  "AdminCatalog.textCopied": "Texte copié",
+  "AdminCatalog.copyTextFailed": "Impossible de copier le texte",
+  "AdminCatalog.copyTextFailedText": "Sélectionnez-le dans la zone et copiez-le vous-même.",
   "AdminCatalog.doneSourceSaved": "Source enregistrée.",
   "AdminCatalog.doneSourceAdded": "Source ajoutée.",
   "AdminCatalog.doneSourceDeleted": "Source supprimée.",
@@ -1337,6 +1341,11 @@ export default {
   "AdminCatalogItem.copyLinkFor": "Copier le lien pour {name}",
   "AdminCatalogItem.copying": "Copie…",
   "AdminCatalogItem.copyLink": "Copier le lien",
+  "AdminCatalogItem.writePostFor": "Rédiger une publication pour {name}",
+  "AdminCatalogItem.writing": "Rédaction…",
+  "AdminCatalogItem.writePost": "Rédiger une publication",
+  "AdminCatalogItem.postFor": "Publication pour {name}",
+  "AdminCatalogItem.copyText": "Copier le texte",
   "AdminCatalogItem.description": "Description (facultatif)",
   "AdminCatalogItem.material": "Matière (facultatif)",
   "AdminCatalogItem.fit": "Coupe (facultatif)",
@@ -1425,6 +1434,9 @@ export default {
   "AdminCatalogSource.slug": "Étiquette de source",
   "AdminCatalogSource.slugHint":
     "Les statistiques s’en servent pour distinguer vos sources : minuscules, chiffres et tirets. Elle suit le nom tant que vous ne la modifiez pas.",
+  "AdminCatalogSource.tone": "Ton des publications (facultatif)",
+  "AdminCatalogSource.toneHint":
+    "Le ton des publications pour cet endroit, par exemple décontracté, en vietnamien, avec émojis.",
   "AdminCatalogSource.linksNote": {
     "one":
       "{count} lien existant reste le même ; la nouvelle étiquette compte dès la prochaine visite.",

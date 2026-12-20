@@ -1191,6 +1191,10 @@ export default {
   "AdminCatalog.linkCopied": "Link kopiert",
   "AdminCatalog.copyFailed": "Link konnte nicht kopiert werden",
   "AdminCatalog.copyFailedText": "Markiere ihn in der Liste und kopiere ihn selbst.",
+  "AdminCatalog.postNotWritten": "Der Beitrag wurde nicht geschrieben",
+  "AdminCatalog.textCopied": "Text kopiert",
+  "AdminCatalog.copyTextFailed": "Text konnte nicht kopiert werden",
+  "AdminCatalog.copyTextFailedText": "Markiere ihn im Feld und kopiere ihn selbst.",
   "AdminCatalog.doneSourceSaved": "Quelle gespeichert.",
   "AdminCatalog.doneSourceAdded": "Quelle hinzugefügt.",
   "AdminCatalog.doneSourceDeleted": "Quelle gelöscht.",
@@ -1307,6 +1311,11 @@ export default {
   "AdminCatalogItem.copyLinkFor": "Link für {name} kopieren",
   "AdminCatalogItem.copying": "Wird kopiert …",
   "AdminCatalogItem.copyLink": "Link kopieren",
+  "AdminCatalogItem.writePostFor": "Beitrag für {name} schreiben",
+  "AdminCatalogItem.writing": "Wird geschrieben …",
+  "AdminCatalogItem.writePost": "Beitrag schreiben",
+  "AdminCatalogItem.postFor": "Beitrag für {name}",
+  "AdminCatalogItem.copyText": "Text kopieren",
   "AdminCatalogItem.description": "Beschreibung (optional)",
   "AdminCatalogItem.material": "Material (optional)",
   "AdminCatalogItem.fit": "Passform (optional)",
@@ -1395,6 +1404,9 @@ export default {
   "AdminCatalogSource.slug": "Quellen-Tag",
   "AdminCatalogSource.slugHint":
     "Daran unterscheidet die Statistik deine Quellen: Kleinbuchstaben, Ziffern und Bindestriche. Er folgt dem Namen, bis du ihn selbst änderst.",
+  "AdminCatalogSource.tone": "Ton der Beiträge (optional)",
+  "AdminCatalogSource.toneHint":
+    "Wie Beiträge für diesen Ort klingen sollen, zum Beispiel: locker, auf Vietnamesisch, Emojis erlaubt.",
   "AdminCatalogSource.linksNote": {
     "one": "Ihr Link bleibt gleich; der neue Tag zählt ab dem nächsten Besuch.",
     "other": "Ihre {count} Links bleiben gleich; der neue Tag zählt ab dem nächsten Besuch.",
