@@ -327,7 +327,8 @@ follows them, so also:
 - Replace each digest after `@sha256:` (`denoland/deno` images in the workflows and the `.node` and
   `.bun` Dockerfiles), the digest of each Postgres and Valkey image in the workflows
   (`tests/ci-images.test.ts` fails on an image without one) and the SHA-256 beside each
-  `releases/download` URL (`infra/ci/playwright.dockerfile`, `infra/ci/runtimes.dockerfile`).
+  `releases/download` URL (the `android` step of `ci.yml`, `infra/ci/playwright.dockerfile`,
+  `infra/ci/runtimes.dockerfile`).
 - Publish a new CI image and pin it in the four browser steps of `ci-browser.yml` and in the
   `runtimes` step of `ci.yml` (above).
 
