@@ -74,7 +74,11 @@ export const GROUPS: TestGroup[] = [
   // Each test below reads files, so it runs with its own read grant.
   {
     flags: [`--allow-read=apps,libs`],
-    paths: [`tests/spacing.test.ts`, `tests/test-catalog-boundary.test.ts`],
+    paths: [
+      `tests/spacing.test.ts`,
+      `tests/test-catalog-boundary.test.ts`,
+      `tests/brand-fonts.test.ts`,
+    ],
   },
   {
     flags: [`--allow-read=apps,libs/ui`],
