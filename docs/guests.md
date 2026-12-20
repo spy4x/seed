@@ -61,7 +61,10 @@ These actions answer 403 with the code `forbidden` and the reason `GUEST_NEEDS_S
 - linking Telegram.
 
 The SPA keeps every button. Pressing one shows the refusal with a "Keep your account" button. The
-API enforces the limits, not the screens.
+API enforces the limits, not the screens: the command bus's guest gate
+(`apps/api/cqrs/guest-gate.ts`) refuses inviting, push, imports and checkout over REST and the
+socket alike, and `GUEST_LIMITED_PATHS` (`apps/api/middlewares/guest-limits.ts`) refuses the routes
+that send no command.
 
 Signing out of a guest account asks first, because nobody can open that account again.
 

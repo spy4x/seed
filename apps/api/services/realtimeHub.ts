@@ -1,6 +1,4 @@
 import { type Actor, GuestReminderKind } from "@domain/identity"
-import { RealtimeRequestError } from "@spy4x/realtime"
-import { guestRefusal } from "../middlewares/guest-limits.ts"
 import { createOperationRateLimits } from "../middlewares/operation-rate-limits.ts"
 import { createRedisRateLimitStore } from "@spy4x/server/kv"
 import type { Operations } from "@spy4x/realtime/operations"
@@ -76,14 +74,7 @@ export const operations: Operations<Actor> = operationRateLimits.limit({
     save: (command) => commandBus.execute(command),
   }),
   ...createPushOperations({
-    // A guest needs a sign-in method first, on the socket as over REST.
-    register: async (command) => {
-      if (await db.guests.isGuest(command.data.actor.userId)) {
-        const { error } = guestRefusal("push")
-        throw new RealtimeRequestError(error.code, error.message, error.details, error)
-      }
-      return await commandBus.execute(command)
-    },
+    register: (command) => commandBus.execute(command),
     remove: (command) => commandBus.execute(command),
     list: (query) => queryBus.execute(query),
   }),

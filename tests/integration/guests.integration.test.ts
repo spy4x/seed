@@ -15,9 +15,14 @@ import {
   AuthAuditEventType,
   GUEST_REFUSAL_CODE,
   GUEST_SESSION_DAYS,
+  GuestRefusalError,
   GuestReminderKind,
   type GuestSwitchResponse,
+  UserMFAStatus,
 } from "@domain/identity"
+import { GroupInvitationCreateCommand } from "@domain/groups"
+import { CommandBus } from "@spy4x/platform/cqrs"
+import { createGuestGate } from "../../apps/api/cqrs/guest-gate.ts"
 import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn, type SignIn } from "../../apps/api/services/sign-in.ts"
@@ -36,7 +41,12 @@ import { createKvStore } from "@spy4x/platform/rate-limit"
 import { GUEST_LIMITED_PATHS, refuseGuests } from "../../apps/api/middlewares/guest-limits.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import { createOutboxProcessor } from "../../libs/server/jobs/wiring.ts"
-import { cleanUpGuests, remindGuest, renewGuestSession } from "../../libs/server/auth/guests.ts"
+import {
+  cleanUpGuests,
+  isGuestUser,
+  remindGuest,
+  renewGuestSession,
+} from "../../libs/server/auth/guests.ts"
 import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
@@ -173,10 +183,7 @@ async function withFixture(
     })
     app.use("*", signIn.auth.parseAuth)
     for (const [action, paths] of Object.entries(GUEST_LIMITED_PATHS)) {
-      const remind = action === "invite"
-        ? (userId: number) => signIn.guests.remind(userId, GuestReminderKind.Invite)
-        : undefined
-      app.on("POST", [...paths], refuseGuests(action as never, remind))
+      app.on("POST", [...paths], refuseGuests(action as never))
     }
     app.post("/tokens", (c) => c.json({ created: true }, 201))
     app.route("/auth", createGuestRoute({ signIn, mutationGuards, rateLimits }))
@@ -635,13 +642,27 @@ Deno.test("a guest is refused an API token with the typed reason, a kept account
 
 Deno.test("an invite refusal sends the invite reminder once", async () => {
   await withFixture(async (fixture) => {
-    const { browser, userId } = await startGuest(fixture)
+    const { userId } = await startGuest(fixture)
+    // The command bus's guest gate as `cqrs/+init.ts` wires it, with the invitation not sent.
+    const commands = new CommandBus()
+    commands.use(createGuestGate({
+      isGuest: (id) => isGuestUser(fixture.sql, id),
+      onRefused: (action, id) =>
+        action === "invite"
+          ? fixture.signIn.guests.remind(id, GuestReminderKind.Invite)
+          : Promise.resolve(),
+    }))
+    commands.register(GroupInvitationCreateCommand, () => {
+      throw new Error("a guest's invitation reached its handler")
+    })
     for (let attempt = 0; attempt < 2; attempt++) {
-      const refused = await browser.call("POST", `/groups/${uuidV7()}/invitations`, {})
-      expect(refused).toMatchObject({
-        status: 403,
-        body: { error: { reason: GUEST_REFUSAL_CODE, details: { action: "invite" } } },
-      })
+      const refused = await commands.execute(
+        new GroupInvitationCreateCommand({
+          actor: { userId, userMfa: UserMFAStatus.NOT_CONFIGURED },
+        } as never),
+      ).then(() => null, (error: GuestRefusalError) => error)
+      expect(refused).toBeInstanceOf(GuestRefusalError)
+      expect(refused?.action).toBe("invite")
     }
     const [{ reminders }] = await fixture.sql<{ reminders: number }[]>`
       SELECT count(*)::int AS reminders FROM notifications WHERE user_id = ${userId}

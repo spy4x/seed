@@ -9,6 +9,8 @@ import { TagError, TagVersionConflictError } from "@domain/tags"
 import {
   AccessError,
   type Actor,
+  guestRefusal,
+  GuestRefusalError,
   parsePictureRequest,
   PictureError,
   pictureSignPayloadSchema,
@@ -564,6 +566,13 @@ describe("toRequestError", () => {
       reason: "UPLOAD_BUDGET",
       details: { code: "UPLOAD_BUDGET", limit: null },
     })
+  })
+
+  it("answers a guest's refused command with the guest refusal REST sends", () => {
+    const { error } = guestRefusal("push")
+    expect(toRequestError(new GuestRefusalError("push"))).toEqual(
+      new RealtimeRequestError(error.code, error.message, error.details, error),
+    )
   })
 
   it("does not describe an unexpected failure", () => {

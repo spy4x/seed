@@ -6,6 +6,7 @@ import { CALL_ERROR_STATUS } from "@spy4x/realtime/operations"
 import { isRecord } from "@spy4x/platform/universal/is-record"
 import { type FieldErrors, fieldErrors } from "@spy4x/validation"
 import type { ApiErrorBody, ErrorCode, ErrorReason } from "@domain/errors"
+import { guestRefusal, GuestRefusalError } from "@domain/identity"
 import { FilesOffError } from "@server/files/files.ts"
 
 /** What an error answer says besides its code. */
@@ -106,6 +107,16 @@ export function codeForStatus(status: number): ErrorCode {
   return status >= 500 ? `internal` : `bad_request`
 }
 
+/**
+ * The answer to a command the guest gate refused (`GuestRefusalError`): 403 with the guest
+ * refusal. `null` for any other error, so a route's error mapper calls it first.
+ */
+export function guestRefusalResponse(c: Context, error: unknown): Response | null {
+  if (!(error instanceof GuestRefusalError)) return null
+  const { error: refusal } = guestRefusal(error.action)
+  return errorResponse(c, refusal.code, refusal)
+}
+
 /** The text of an answer to an error no route handled: it names nothing about the failure. */
 export const UNEXPECTED_ERROR_MESSAGE = `Request failed`
 
@@ -113,9 +124,11 @@ export const UNEXPECTED_ERROR_MESSAGE = `Request failed`
  * The app's last word on an error, in the one shape: an `HTTPException` (a body too large, not
  * JSON, or too slow) keeps its status, message and headers; a call that needed the file store while
  * files are off (`FilesOffError`) is `conflict` with reason `FILES_OFF`, since asking again will
- * not help; anything else is `internal` with a sentence that says nothing about the failure.
+ * not help; a guest's refused command is 403 ({@link guestRefusalResponse}); anything else is `internal` with a sentence that says nothing about the failure.
  */
 export function unhandledErrorResponse(c: Context, error: unknown): Response {
+  const refusedGuest = guestRefusalResponse(c, error)
+  if (refusedGuest) return refusedGuest
   if (error instanceof FilesOffError) {
     return errorResponse(c, `conflict`, { message: error.message, reason: error.code })
   }

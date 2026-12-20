@@ -3,7 +3,12 @@ import type { ContentfulStatusCode } from "hono/utils/http-status"
 import { ImportError, type ImportErrorCode } from "@domain/imports"
 import { AccessError } from "@domain/identity"
 import type { APIContext } from "../../_types.ts"
-import { codeForStatus, errorResponse, fieldsOf } from "../../services/error-response.ts"
+import {
+  codeForStatus,
+  errorResponse,
+  fieldsOf,
+  guestRefusalResponse,
+} from "../../services/error-response.ts"
 
 export type ImportFeatureErrorCode =
   | ImportErrorCode
@@ -49,6 +54,8 @@ const ERROR_DEFINITIONS: Record<ImportFeatureErrorCode, ErrorDefinition> = {
  * what to change ("Choose the column that holds Title"); any other refusal gets its code's.
  */
 export function importErrorResponse(c: Context<APIContext>, error: unknown): Response {
+  const refusedGuest = guestRefusalResponse(c, error)
+  if (refusedGuest) return refusedGuest
   const code: ImportFeatureErrorCode = error instanceof ImportFeatureError ||
       error instanceof ImportError || error instanceof AccessError
     ? error.code
