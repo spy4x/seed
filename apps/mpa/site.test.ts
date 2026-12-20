@@ -46,6 +46,7 @@ import { SiteLanguage } from "./use-site.tsx"
 import { SITE_PAGES, type SitePage } from "./pages.ts"
 import { DOC_SLUGS, DOCS_INDEX, PUBLISHED_DOCS, PUBLISHED_GUIDES, readDoc } from "./docs-site.ts"
 import { SITE_NAME } from "./brand.ts"
+import { DEFAULT_LANGUAGE } from "@domain/identity"
 import { localePath, pathLanguage, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
 import type { MpaConfig } from "./config.ts"
 import siteDe from "@i18n/site/de.ts"
@@ -137,6 +138,14 @@ const UMAMI = {
 const withAnalytics = siteWith(() => true, { ...config, analytics: UMAMI })
 
 async function page(path: string, app = handler): Promise<{ status: number; html: string }> {
+  const tag = path.match(/^\/([^/]+)\/?$/)?.[1]
+  if (
+    tag && tag !== DEFAULT_LANGUAGE && SITE_LANGUAGES.some((l) => l === tag) && app !== languageHome
+  ) {
+    throw new Error(
+      `${path} is a language home, which only languageHome serves: pass languageHome.`,
+    )
+  }
   const response = await app(new Request(`${site}${path}`), info)
   return { status: response.status, html: await response.text() }
 }
@@ -293,6 +302,14 @@ function comparisonTable(html: string) {
 }
 
 describe("the public website", () => {
+  it("refuses a bare language home on an app without the /:lang route, and serves it on languageHome", async () => {
+    await expect(page("/de")).rejects.toThrow("languageHome")
+    await expect(page("/de/")).rejects.toThrow("languageHome")
+    expect((await page("/de", languageHome)).status).toBe(200)
+    expect((await page("/")).status).toBe(200)
+    expect((await page("/de/features")).status).toBe(200)
+  })
+
   it("answers the home page with its heading, the demo and GitHub links and its head tags", async () => {
     const { status, html } = await page("/")
 
@@ -750,7 +767,7 @@ describe("the public website", () => {
 
   it("preloads the mono font on each language's home page only, the sans font everywhere", async () => {
     const preloads = async (path: string) => {
-      const { html } = await page(path)
+      const { html } = await page(path, path === `/de` ? languageHome : handler)
       return ["geist-sans", "geist-mono"].map((name) =>
         html.includes(
           `<link rel="preload" href="${asset(`/fonts/${name}-latin-cyrillic.var.woff2`)}"`,
