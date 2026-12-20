@@ -9,6 +9,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { type Actor, UserMFAStatus } from "@domain/identity"
 import { GroupChangesQuery, GroupError, type GroupRepository } from "@domain/groups"
 import type { Note } from "@domain/notes"
+import { createGuestIdentity } from "@server/auth/guests.ts"
 import { purgeChangeTombstones, readGroupChanges } from "@server/groups/group-changes.ts"
 import { PostgresGroupDataMover } from "@server/groups/postgres-group-data-mover.ts"
 import { noteMovable } from "@server/notes/note-movable.ts"
@@ -101,7 +102,7 @@ async function refusal(promise: Promise<unknown>): Promise<unknown> {
 
 Deno.test("group changes against Postgres", async (t) => {
   await withSchema(async (sql) => {
-    const { repository: groups, groupId, owner, viewer, stranger } = await team(sql)
+    const { repository: groups, groupId, owner, editor, viewer, stranger } = await team(sql)
     const notes = new PostgresNoteRepository(sql)
     const tags = new PostgresTagRepository(sql)
     const { call, rest } = changesOf(sql, groups)
@@ -160,6 +161,30 @@ Deno.test("group changes against Postgres", async (t) => {
     await t.step("a deleted note's title and body never reach the page", async () => {
       const answer = await call(viewer, { groupId, after: cursor })
       expect(JSON.stringify(answer)).not.toContain("Secret plans")
+    })
+
+    await t.step("another group's tombstones never reach the page or move its end", async () => {
+      // Each group counts its own sequences: fill another group up to the cursor, so the tombstone
+      // of its last note lands at cursor + 1, inside the window of the team's page.
+      const third = (await groups.create({ id: uuidV7(), name: "Third" }, owner)).group.id
+      let foreign = await create(third, "Foreign")
+      while (await current(sql, third) < cursor) foreign = await create(third, "Foreign")
+      await notes.delete(
+        { groupId: third, id: foreign.id, expectedVersion: foreign.version },
+        owner,
+      )
+      expect(await current(sql, third)).toBe(cursor + 1)
+
+      const answer = page(await call(viewer, { groupId, after: cursor }))
+      expect(JSON.stringify(answer)).not.toContain(foreign.id)
+      expect(answer.tombstones).toEqual([
+        { kind: "notes", id: deleted.id },
+        { kind: "notes", id: moved.id },
+        { kind: "tags", id: red.id },
+      ])
+      // The page's end counts the team's own changes only: the new tag and the edit.
+      const first = page(await readGroupChanges(sql, CHANGES_AGGREGATES, groupId, cursor, 2))
+      expect(first.through).toBe(cursor + 2)
     })
 
     await t.step(
@@ -297,6 +322,29 @@ Deno.test("group changes against Postgres", async (t) => {
       expect(response.status).toBe(404)
       expect(await response.text()).not.toContain("Kept")
     })
+
+    await t.step(
+      "a removed member and a guest outside the group are told the group does not exist",
+      async () => {
+        expect(await groups.removeMember(groupId, editor, owner)).toBe(true)
+        const guest = await sql.begin(async (tx) => {
+          const { userId } = await createGuestIdentity(tx)
+          await tx`INSERT INTO users (id, guest_since) VALUES (${userId}, now())`
+          return userId
+        })
+        await groups.ensureFirst({ id: uuidV7(), name: "Guest home" }, guest)
+        for (const person of [editor, guest]) {
+          for (const after of [0, cursor]) {
+            const error = await refusal(call(person, { groupId, after }))
+            expect(error).toBeInstanceOf(GroupError)
+            expect((error as GroupError).code).toBe("GROUP_NOT_FOUND")
+            const response = await rest(person, `/${groupId}/changes?after=${after}`)
+            expect(response.status).toBe(404)
+            expect(await response.text()).not.toContain("Kept")
+          }
+        }
+      },
+    )
 
     await t.step("over REST a member gets the same page", async () => {
       const response = await rest(owner, `/${other}/changes?after=0`)
