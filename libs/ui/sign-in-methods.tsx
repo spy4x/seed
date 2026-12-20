@@ -589,6 +589,9 @@ function MethodDetails(
       )}
       {method.email && <span data-e2e="sign-in-method-email" translate={false}>{method.email}
       </span>}
+      {!method.email && !passkey && method.kind !== "password" && (
+        <span>{t.t(`SignInMethods.linkedAccount`)}</span>
+      )}
       {method.current && (
         <Badge
           text={t.t(`SignInMethods.usedHere`)}

@@ -16,6 +16,71 @@ tests:
         groupname: backup
         alertname: BackupMissing
         exp_alerts: []
+      - eval_time: 95h
+        groupname: backup
+        alertname: BackupNeverSucceeded
+        exp_alerts: []
+
+  # The backup fails every day and no run ever completes: BackupNeverSucceeded fires from the first
+  # failure on, and BackupMissing has no series to read.
+  - interval: 1h
+    input_series:
+      - series: 'backup_last_failure_timestamp_seconds{project="seed"}'
+        values: '0x23 86400x23'
+    alert_rule_test:
+      - eval_time: 1h
+        groupname: backup
+        alertname: BackupNeverSucceeded
+        exp_alerts: &never_succeeded
+          - exp_labels:
+              project: seed
+              severity: critical
+            exp_annotations:
+              summary: 'seed: the backup fails and none has completed in the last 14 days'
+              description: 'Read the backup log (deno task compose logs backup) and docs/backups.md, "When the backup is unhealthy".'
+      - eval_time: 47h
+        groupname: backup
+        alertname: BackupNeverSucceeded
+        exp_alerts: *never_succeeded
+      - eval_time: 47h
+        groupname: backup
+        alertname: BackupMissing
+        exp_alerts: []
+
+  # A failure at hour 0, then the first complete run at hour 24: firing before it, quiet after.
+  - interval: 1h
+    input_series:
+      - series: 'backup_last_failure_timestamp_seconds{project="seed"}'
+        values: '0x23'
+      - series: 'backup_last_success_timestamp_seconds{project="seed"}'
+        values: '_x24 86400x23'
+    alert_rule_test:
+      - eval_time: 10h
+        groupname: backup
+        alertname: BackupNeverSucceeded
+        exp_alerts: *never_succeeded
+      - eval_time: 40h
+        groupname: backup
+        alertname: BackupNeverSucceeded
+        exp_alerts: []
+
+  # The last run completes at hour 0, then it fails every day to hour 400. At 360h the 14-day
+  # window has dropped the success: BackupMissing is resolved, BackupNeverSucceeded fires.
+  - interval: 1h
+    input_series:
+      - series: 'backup_last_success_timestamp_seconds{project="seed"}'
+        values: '0x23'
+      - series: 'backup_last_failure_timestamp_seconds{project="seed"}'
+        values: '86400x400'
+    alert_rule_test:
+      - eval_time: 360h
+        groupname: backup
+        alertname: BackupMissing
+        exp_alerts: []
+      - eval_time: 360h
+        groupname: backup
+        alertname: BackupNeverSucceeded
+        exp_alerts: *never_succeeded
 
   # The last run completes at hour 0; the series stops a day later, as when Vector drops a gauge
   # nothing set for a day. Quiet before two days, firing after, still firing at 12.5 days, and
@@ -64,6 +129,10 @@ tests:
       - eval_time: 72h
         groupname: backup
         alertname: BackupMissing
+        exp_alerts: []
+      - eval_time: 72h
+        groupname: backup
+        alertname: BackupNeverSucceeded
         exp_alerts: []
 
   # The two disk rules fire on a series with `project`, as every series a Seed project sends has.

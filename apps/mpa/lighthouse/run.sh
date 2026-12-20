@@ -8,10 +8,11 @@
 # for the host's 1-minute load to fall below its thread count (quiet.ts), then measures
 # either way; every run prints the load again when Lighthouse ends, so a red run's log says
 # whether the host was busy. Starts the blog API stand-in (blog-api.ts), the built MPA (`deno task
-# mpa:build` first), nginx with gzip in front of it (nginx.conf), and Lighthouse CI. Each server
-# gets a free port from the OS, so two runs on one machine never answer each other. The 48411 in
-# lighthouserc.json is only the template origin, rewritten to the run's nginx origin in a scratch
-# copy. Reports land in .lighthouseci/.
+# mpa:build` first), nginx with gzip in front of it (nginx.conf; production gets that from
+# Traefik's compress middleware), and Lighthouse CI. Each server gets a free port from the OS, so
+# two runs on one machine never answer each other. The 48411 in lighthouserc.json is only the
+# template origin, rewritten to the run's nginx origin in a scratch copy. Reports land in
+# .lighthouseci/.
 # CI runs this script (.woodpecker/ci-browser.yml); run it the same way on a machine, from the repository
 # root. Needs nginx, and a Chromium: `CHROME_PATH`, or the newest one Playwright installed.
 set -euo pipefail
