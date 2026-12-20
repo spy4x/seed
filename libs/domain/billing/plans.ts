@@ -238,7 +238,7 @@ export function attachmentRulesOf(
 }
 
 /**
- * The longest trial any paid plan starts with, in days. `plans` is the catalog, {@link PLANS}
+ * The longest trial any plan in the catalog starts with, in days. `plans` is the catalog, {@link PLANS}
  * unless a test passes its own.
  */
 export function longestTrialDays(plans: readonly Plan[] = PLANS): number {
