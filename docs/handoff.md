@@ -75,9 +75,11 @@ libs/ui        The product screens (alias @ui/) of the SPA and the admin app; th
 
 ADR 002 is recent and reverses part of ADR 001. In short:
 
-- `apps/spa` speaks **WebSocket** for mutations, queries and realtime. It uses
-  REST only for bootstrap and the auth endpoints that must exist before a socket
-  can open.
+- `apps/spa` sends calls (mutations and queries) over HTTP `POST /api/call/<name>`, which is always
+  present, and over a **WebSocket** when one is open, which is optional and falls back to HTTP
+  ([ADR 003](decisions/003-swappable-transport-and-local-data.md)). Changes reach it through timers
+  and page events, and socket hints when a socket is open. It uses REST for bootstrap and the auth
+  endpoints that must exist before a socket can open.
 - `apps/mpa` is the public website, not a second client of the product: home
   page, pricing (from the `PLANS` catalog), privacy, terms, `robots.txt`, `sitemap.xml`, `llms.txt`
   and the newsletter. It speaks REST only, for the newsletter, the blog, the catalog and the contact
