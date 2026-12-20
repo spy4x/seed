@@ -50,6 +50,8 @@ export interface AutoPostContext {
   autoPostMissingKeys: Partial<Record<BlogChannelKind, string[]>>
   now: number
   onRetry: (channelId: string) => void
+  /** The one failed row whose "Try again" is accent-filled; every other one is secondary. */
+  primaryRetry: string | null
 }
 
 /** One channel's row: its name, address and status menu, then what its state asks for. */
@@ -359,7 +361,7 @@ function AutomaticNote(
         )}
       {linkedin}
       <Button
-        variant={error === null ? `secondary` : `primary`}
+        variant={channel.id === auto.primaryRetry ? `primary` : `secondary`}
         class="min-h-11 w-full sm:min-h-9 sm:w-auto"
         disabled={busy}
         data-e2e="blog-share-retry"

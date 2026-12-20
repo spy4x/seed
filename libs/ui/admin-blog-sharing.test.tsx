@@ -410,6 +410,31 @@ describe("the sharing checklist", () => {
     expect(focusedChannel()).toBe(REDDIT.id)
   })
 
+  it("takes a row key after g and a key that starts no Go to sequence", async () => {
+    await mount(<AdminBlogSharingScreen {...props([])} />)
+    rowFor(REDDIT).focus()
+    await press(document.body, "g")
+    await press(document.body, "z")
+    await press(document.body, "j")
+    expect(focusedChannel()).toBe(TELEGRAM.id)
+  })
+
+  it("takes a row key that comes more than a second after g", async () => {
+    await mount(<AdminBlogSharingScreen {...props([])} />)
+    rowFor(REDDIT).focus()
+    const realNow = Date.now
+    let now = realNow()
+    Date.now = () => now
+    try {
+      await press(document.body, "g")
+      now += 1001
+      await press(document.body, "j")
+    } finally {
+      Date.now = realNow
+    }
+    expect(focusedChannel()).toBe(TELEGRAM.id)
+  })
+
   it("moves focus to the row Undo puts back, opening its folded group", async () => {
     await mount(<AdminBlogSharingScreen {...props([])} />)
     await mount(<AdminBlogSharingScreen {...props([], { pending: DEVTO.id })} />)
@@ -696,6 +721,36 @@ describe("the sharing checklist", () => {
       .filter((control) => control.className.includes("bg-primary-fill"))
       .map((control) => control.getAttribute("data-e2e"))
     expect(primary).toEqual(["blog-share-retry"])
+  })
+
+  it("makes only the first failed automatic row's Try again accent-filled", async () => {
+    const failedRow = (id: string, name: string) => {
+      const channel = channelOf(`0195f0b4-3c1e-7a00-8000-0000000000${id}`, {
+        name,
+        kind: "telegram",
+        autoPost: true,
+      })
+      const share = shareOf(channel.id, {
+        status: "todo",
+        sharedAt: null,
+        automatic: true,
+        error: "x",
+      })
+      return rowOf(channel, "todo", { text: "Seed is out", share })
+    }
+    const [first, second] = [failedRow("21", "Alpha"), failedRow("22", "Bravo")]
+    const idle = { ...failedRow("23", "Charlie"), share: null }
+    await mount(
+      <AdminBlogSharingScreen {...props([], { sharing: sharingOf([first, second, idle]) })} />,
+    )
+    expect(find("[data-e2e=blog-share-retry]", rowFor(idle.channel)).className)
+      .not.toContain("bg-primary-fill")
+    const primary = [...document.querySelectorAll("button, a")]
+      .filter((control) => control.className.includes("bg-primary-fill"))
+    expect(primary.length).toBe(1)
+    expect(find("[data-e2e=blog-share-retry]", rowFor(first.channel)) === primary[0]).toBe(true)
+    expect(find("[data-e2e=blog-share-retry]", rowFor(second.channel)).className)
+      .not.toContain("bg-primary-fill")
   })
 
   it("puts each folded group's heading in an h2 inside its summary", async () => {
