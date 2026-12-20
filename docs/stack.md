@@ -253,9 +253,14 @@ shared host the host's vmalert does ("Shared stack on the same host" above):
 - **BackupMissing** - no backup has completed for two days. Vector reads the backup service's
   "Backup done." line; a project without the `backup` profile has no such line and no alert. The
   rule reads the last 14 days, the bundled VictoriaMetrics' retention: 14 days after the last
-  complete backup the alert resolves although backups are still stopped, and so does it for a
-  project that switches the profile off. `infra/configs/alerts.test.yml` tests
-  the rule (CI step `alert-rules`).
+  complete backup the alert resolves although backups are still stopped (BackupNeverSucceeded keeps
+  firing while the runs keep failing), and so does it for a project that switches the profile off.
+  `infra/configs/alerts.test.yml` tests the rule (CI step `alert-rules`).
+- **BackupNeverSucceeded** - the backup service logged a failure ("BACKUP FAILED." or "Not set:")
+  and no backup has completed within the last 14 days, which covers a project whose backup never
+  succeeded. A failing service logs a failure every day, so the alert keeps firing as long as the
+  runs keep failing. A project without the `backup` profile has no such line and no alert. Tested
+  in the same file.
 
 Alertmanager sends what fires, and what resolves, to ntfy: `ALERT_NTFY_URL` (the ntfy server),
 `ALERT_NTFY_TOPIC` (default `alerts`) and `ALERT_NTFY_TOKEN` (an access token, empty for an open

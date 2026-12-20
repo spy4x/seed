@@ -49,8 +49,9 @@ groups:
       # samples out of every query: a longer window would only look longer
       # (tests/monitoring-alerts.test.ts holds the two together). So 14 days after the last complete
       # backup the series is gone and the alert resolves, and ntfy says "resolved", although no
-      # backup has run. A project that never switched the backup profile on has no series and no
-      # alert. Tested in infra/configs/alerts.test.yml.
+      # backup has run: BackupNeverSucceeded below keeps firing while the runs keep failing. A
+      # project that never switched the backup profile on has neither series and neither alert.
+      # Tested in infra/configs/alerts.test.yml.
       - alert: BackupMissing
         expr: |
           time() - max by (project) (
@@ -60,4 +61,19 @@ groups:
           severity: critical
         annotations:
           summary: '{{ $labels.project }}: no backup has completed for {{ $value | humanizeDuration }}'
+          description: 'Read the backup log (deno task compose logs backup) and docs/backups.md, "When the backup is unhealthy".'
+
+      # Fires when the backup service logged a failure and no complete backup is within the 14 days
+      # VictoriaMetrics keeps, which covers a project whose backup never succeeded. A failing service
+      # logs a failure every day, so it also keeps firing after BackupMissing resolves at 14 days, as
+      # long as the runs keep failing. Tested in infra/configs/alerts.test.yml.
+      - alert: BackupNeverSucceeded
+        expr: |
+          max by (project) (max_over_time(backup_last_failure_timestamp_seconds[14d]))
+          unless on (project)
+          max by (project) (max_over_time(backup_last_success_timestamp_seconds[14d]))
+        labels:
+          severity: critical
+        annotations:
+          summary: '{{ $labels.project }}: the backup fails and none has completed in the last 14 days'
           description: 'Read the backup log (deno task compose logs backup) and docs/backups.md, "When the backup is unhealthy".'
