@@ -43,8 +43,8 @@ import { useSelling } from "./selling.ts"
  * the phone bar keeps its last slot for the Account sheet. Activity belongs to the selected group and
  * shows only while there is one whose log the person may read. The profile is in the account menu;
  * so is Tags, and it is in Notes' "More actions" too. With `notes` off, Tags takes Notes' place
- * and leaves the menu. Labels come from `t`, the app's translator. Each entry names the keys `keys` holds for its address
- * ({@link entryKeys}): its tooltip reads "Notes (G N)".
+ * and leaves the menu. Labels come from `t`, the app's translator. Each entry names the keys
+ * `keys` holds for its address ({@link entryKeys}): its tooltip reads "Notes (G N)".
  */
 export function navItems(
   activityGroupId: string | null,
@@ -193,8 +193,8 @@ export function shortcutsMenuItems(
  * - The middle is the destinations ({@link navItems}).
  * - The bottom is the connection while it is not live, Notifications with its unread count, and the
  *   account menu: the person's name and portrait, which open the profile, then Tags (only with the
- *   notes on), then Billing for the owner of the selected group where the screens may sell, then Keyboard shortcuts on a
- *   device with a fine pointer, then Sign out. The theme is chosen on the profile only.
+ *   notes on), then Billing for the owner of the selected group where the screens may sell, then
+ *   Keyboard shortcuts on a device with a fine pointer, then Sign out. The theme is chosen on the profile only.
  *
  * On a phone the tab bar's last slot is "Account": the avatar with the unread count, opening a sheet
  * with "Search", the groups ({@link GroupSheet}), Notifications and the account's choices.
@@ -252,7 +252,7 @@ export function AppFrame(
     language?: AccountMenuLanguage
     /** Gives the page the wider column (64 rem), for a data table that needs it. */
     wide?: boolean
-    /** Whether the product keeps the notes example; off, no Notes entry shows and Tags takes its place in the rail. */
+    /** Whether the product keeps the notes example; off, Tags takes Notes' place in the rail. */
     notes?: boolean
     children: ComponentChildren
   },

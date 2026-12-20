@@ -78,7 +78,8 @@ screens were redesigned against these rules in October 2026.
     a neutral "Admin" badge under the operator's avatar says where the operator is, and its tables
     use the wide column.
 12. **The rail's middle holds the daily destinations,** at most four so the phone bar keeps its
-    last slot: Overview, Notes (Tags with the notes off), Activity, Groups. Overview opens the selected group's overview.
+    last slot: Overview, Notes (Tags with the notes off), Activity, Groups. Overview opens the
+    selected group's overview.
     Activity is the selected group's log and is left out when there is no selected group or the
     person may not read its log. When the product turns the notes off (`SPA_NOTES=false`), Tags
     takes Notes' place in the rail and leaves the account menu. The profile opens from the account
