@@ -1,7 +1,5 @@
 # Offline in the SPA
 
-> Also on the website: [seedsaas.com/docs/offline](https://seedsaas.com/docs/offline).
-
 This page shows how to turn the SPA's offline layer or its WebSocket module off, or remove either
 from your product.
 

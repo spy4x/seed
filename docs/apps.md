@@ -1,7 +1,5 @@
 # The three apps
 
-> Also on the website: [seedsaas.com/docs/apps](https://seedsaas.com/docs/apps).
-
 What the SPA, the admin app and the public website each do, and how to turn each one on.
 
 ## The SPA and the MPA

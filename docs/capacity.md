@@ -1,7 +1,5 @@
 # Capacity
 
-> Also on the website: [seedsaas.com/docs/capacity](https://seedsaas.com/docs/capacity).
-
 How much load one Seed server carries, measured with the k6 scenarios in `tests/load/`.
 
 **These are numbers from a developer laptop, not from a production server.**

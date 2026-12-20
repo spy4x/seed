@@ -1,7 +1,5 @@
 # Billing for operators
 
-> Also on the website: [seedsaas.com/docs/billing-operator](https://seedsaas.com/docs/billing-operator).
-
 This page covers billing from the support side: the admin panel's Billing pages, who may do what,
 transfers of ownership, and the cases you fix in the Stripe dashboard.
 

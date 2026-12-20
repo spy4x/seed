@@ -1,7 +1,5 @@
 # Guest accounts
 
-> Also on the website: [seedsaas.com/docs/guests](https://seedsaas.com/docs/guests).
-
 This page shows how "Try it now" lets a visitor into the app without signing up, and what such a
 guest account can and cannot do.
 

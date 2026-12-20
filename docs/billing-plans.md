@@ -1,7 +1,5 @@
 # Plans and limits
 
-> Also on the website: [seedsaas.com/docs/billing-plans](https://seedsaas.com/docs/billing-plans).
-
 This page shows how to change a plan, add one, or add a new limit that a plan sells.
 
 **You need:** billing set up ([Set up billing](billing.md)).

@@ -1,7 +1,5 @@
 # Sign-out and the device's data
 
-> Also on the website: [seedsaas.com/docs/offline-sign-out](https://seedsaas.com/docs/offline-sign-out).
-
 This page explains what the SPA deletes from the browser when a person signs out, what it keeps
 when the server ends the session, and when it asks before signing out.
 

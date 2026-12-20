@@ -1,7 +1,5 @@
 # Work with an AI agent
 
-> Also on the website: [seedsaas.com/docs/ai-agents](https://seedsaas.com/docs/ai-agents).
-
 This page shows how to have an AI agent, such as Claude Code, Codex or OpenCode, create a product
 from Seed, add features to it and check its own work.
 

@@ -1,7 +1,5 @@
 # Start a product: what belongs to Seed's own website
 
-> Also on the website: [seedsaas.com/docs/start-a-product](https://seedsaas.com/docs/start-a-product).
-
 This page lists what a new product removes or replaces, because it describes Seed, its competitors
 or its author's paid work.
 
@@ -121,8 +119,7 @@ list `apps/mpa/changelog-overrides.ts` in `.seed/skip`, so Seed's later wording 
 Replace the "built by one developer" line in `[[lang]]/changelog.tsx`.
 
 **The product's own guides.** `/docs` publishes the guides listed in `docs-list.ts`, which holds
-nothing else: each guide's import, file, address and line on the index, in groups;
-`DOCS_SITE_ORIGIN`, the address the guides' pointer lines name; and `DOCS_INDEX`, the index's title,
+nothing else: each guide's import, file, address and line on the index, in groups; and `DOCS_INDEX`, the index's title,
 description and intro. The index puts the list's first guide above the groups. `docs-site.ts`, the
 index page and the tests read everything from that list and stay Seed's, so the product keeps
 taking their fixes.
@@ -130,21 +127,20 @@ taking their fixes.
 1. Write the product's guides. They may live in a folder of their own, such as
    `docs/<product>/install.md`; a relative link resolves from the guide's folder, and a link to
    another listed guide opens its page.
-2. Replace `docs-list.ts` with the product's guides, its own `DOCS_SITE_ORIGIN` and `DOCS_INDEX`, and list
+2. Replace `docs-list.ts` with the product's guides and its own `DOCS_INDEX`, and list
    `apps/mpa/docs-list.ts` in `.seed/skip`.
-3. Start each guide with its pointer line (`pointerLine` in `docs-site.ts`).
-4. Replace the `!docs/…` lines in `/.dockerignore` and the `docs/…` lines in
+3. Replace the `!docs/…` lines in `/.dockerignore` and the `docs/…` lines in
    `/infra/deploy/include.txt` with the product's files; keep `docs/token-api.md` in both. For a
    guide in a folder, `include.txt` also needs a line for the folder, such as `docs/<product>/`,
    since rsync skips a file whose folder it was not told to enter. `tests/deploy-list.test.ts`
    fails when a file `.dockerignore` lets in is missing from `include.txt`. A sync that changes these two
    lists may conflict; keep the product's lines.
-5. In `/.woodpecker/ci-browser.yml`, add the folder, such as `docs/<product>/*.md`, to the Lighthouse
+4. In `/.woodpecker/ci-browser.yml`, add the folder, such as `docs/<product>/*.md`, to the Lighthouse
    step's `path` list next to `docs/*.md`, so a pull request that changes a guide measures the
    site.
 
 `apps/mpa/docs-site.test.ts` and `tests/dockerignore.test.ts` check each listed guide: its import,
-its pointer line and its lines in both deploy lists.
+and its lines in both deploy lists.
 
 **The newsletter keys** are `NewsletterPage.lead`, `NewsletterPage.subscribeDescription` and
 `NewsletterOff.lead`. Replace the Releases on GitHub button too. Their uses in `subscribers.tsx`
