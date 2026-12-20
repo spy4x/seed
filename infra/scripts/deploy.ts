@@ -446,9 +446,8 @@ export function planDeploy(
         "--delete",
         // A checkout updated under umask 077 has mode 600 on every tracked file, and Garage,
         // which runs as another user, cannot read its config. Set the modes the tree needs;
-        // --executability keeps a script's executable bit from the checkout.
-        "--chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r",
-        "--executability",
+        // `X` keeps a script executable (`-a` keeps modes, so `--executability` would do nothing).
+        "--chmod=Du=rwx,Dgo=rx,Fu=rwX,Fgo=rX",
         "-e",
         "ssh",
         ...filters(""),
