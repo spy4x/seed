@@ -2147,6 +2147,54 @@ describe("GroupEditorScreen form", () => {
     expect(column!.contains(find("[data-e2e=group-save]"))).toBe(true)
   })
 
+  it("lets the name field hold 200 UTF-16 units, so 100 emoji fit and the server counts the limit", async () => {
+    await mount(<GroupEditorScreen {...settings} />)
+    expect(find<HTMLInputElement>("[data-e2e=group-name]").maxLength).toBe(200)
+  })
+
+  it("shows no placeholder in the emoji field, which would look like a chosen value", async () => {
+    await mount(<GroupEditorScreen {...creating} />)
+    expect(find("[data-e2e=group-emoji]").hasAttribute("placeholder")).toBe(false)
+  })
+
+  // Sticking is layout, which happy-dom does not draw: checked by class, as in notes.test.tsx.
+  it("sticks the footer above the phone tab bar below sm only, in one row (class check: no layout here)", async () => {
+    await mount(<GroupEditorScreen {...creating} />)
+    const footer = find("[data-e2e=group-create]").parentElement!
+    const classes = footer.className.split(" ")
+    expect(classes).toContain("max-sm:sticky")
+    expect(classes).toContain("max-sm:bottom-[calc(var(--pc-tab-bar-room,2rem)-2rem)]")
+    expect(classes).toContain("max-sm:bg-canvas")
+    expect(classes).toContain("max-sm:border-t")
+    expect(classes).not.toContain("sticky")
+    // One row on a phone too, so it covers less of the screen.
+    expect(classes).not.toContain("flex-col-reverse")
+    expect(footer.contains(find("[data-e2e=group-cancel]"))).toBe(true)
+  })
+
+  it("scrolls a focused field clear of the sticky phone footer by the overlap, and leaves the footer's buttons and clear fields in place", async () => {
+    await mount(<GroupEditorScreen {...creating} />)
+    const at = (name: string, top: number, bottom: number) => {
+      find(`[data-e2e=${name}]`).getBoundingClientRect = () => ({ top, bottom }) as DOMRect
+    }
+    at(`group-footer`, 500, 569)
+    at(`group-emoji`, 472, 520)
+    at(`group-description`, 300, 380)
+    at(`group-create`, 512, 556)
+    const scrolls: number[] = []
+    const view = find(`[data-e2e=group-emoji]`).ownerDocument.defaultView!
+    const scrollBy = view.scrollBy
+    view.scrollBy = ((options: ScrollToOptions) => scrolls.push(options.top!)) as never
+    try {
+      find(`[data-e2e=group-emoji]`).focus()
+      find(`[data-e2e=group-description]`).focus()
+      find(`[data-e2e=group-create]`).focus()
+    } finally {
+      view.scrollBy = scrollBy
+    }
+    expect(scrolls).toEqual([28])
+  })
+
   it("says writing a group needs a connection while offline, in the words of each mode", async () => {
     await mount(<GroupEditorScreen {...settings} />)
     expect(has("[data-e2e=group-offline]")).toBe(false)
