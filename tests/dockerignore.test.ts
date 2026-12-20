@@ -8,6 +8,7 @@
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
 import { PUBLISHED_GUIDES } from "../apps/mpa/docs-site.ts"
+import { LOOP_FILES } from "../apps/mpa/loops.ts"
 
 const ROOT = fromFileUrl(new URL("../", import.meta.url))
 
@@ -122,17 +123,11 @@ Deno.test("lets in the demo video the home page plays, and keeps its raw take an
 
 Deno.test("lets in the admin panel video and feature loops of apps/mpa/media/video", async () => {
   const rules = await Deno.readTextFile(`${ROOT}.dockerignore`)
-  for (
-    const path of [
-      "apps/mpa/media/video/admin-panel.mp4",
-      "apps/mpa/media/video/admin-panel.webm",
-      "apps/mpa/media/video/offline-loop-dark.mp4",
-      "apps/mpa/media/video/offline-loop-dark.webm",
-    ]
-  ) {
+  for (const name of [`admin-panel.webm`, `admin-panel.mp4`, ...LOOP_FILES]) {
+    const path = `apps/mpa/media/video/${name}`
     expect(
       { path, ignored: isIgnored(rules, path) },
-      `The MPA image copies its build context (apps/mpa/dockerfile.prod), so the admin panel video and the loops must stay in it or /admin answers 500 (tests/dockerignore.test.ts); remove the .dockerignore rule that ignores the path below.`,
+      `The MPA image copies its build context (apps/mpa/dockerfile.prod), so the admin panel video and the loops must stay in it or they answer 404; remove the .dockerignore rule that ignores the path below.`,
     ).toEqual({ path, ignored: false })
   }
 })
@@ -142,7 +137,7 @@ Deno.test("deploys the demo video files the build context lets in", async () => 
   const include = (await Deno.readTextFile(`${ROOT}infra/deploy/include.txt`)).split("\n")
   expect(
     include.includes("apps/***"),
-    `The deploy copies apps/ whole, which holds apps/mpa/media/video (tests/dockerignore.test.ts); put the line apps/*** back in infra/deploy/include.txt.`,
+    `The deploy copies apps/ whole, which holds apps/mpa/media/video; put the line apps/*** back in infra/deploy/include.txt.`,
   ).toBe(true)
   for (const path of ["media/", "media/demo/", "media/demo/demo.webm", "media/demo/demo.mp4"]) {
     expect(
