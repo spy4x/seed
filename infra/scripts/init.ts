@@ -14,7 +14,7 @@
 import { encodeHex } from "@std/encoding/hex"
 import { basename, dirname } from "@std/path"
 import { generateVapidKeyPair } from "@spy4x/integrations/push"
-import { type RunCommandResult, runCommand } from "@spy4x/platform/server"
+import { runCommand, type RunCommandResult } from "@spy4x/platform/server"
 import { parseEnvValues } from "./env-file.ts"
 import { type ContainerProvider, containerProvider } from "./proxy-network.ts"
 

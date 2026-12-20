@@ -13,9 +13,9 @@ import {
   recordSeedCommit,
   type Run,
   SECRET_PREFIXES,
+  SECRETS,
   SEED_REPOSITORY,
   seedCommit,
-  SECRETS,
   withEngine,
   writeSafely,
   writeSecrets,
@@ -298,7 +298,10 @@ Deno.test("a repository without commits records Seed's main", async () => {
 
 Deno.test("a clone of Seed itself records no commit and does not ask GitHub", async () => {
   for (const url of [`https://github.com/spy4x/seed.git`, `git@github.com:spy4x/seed.git`]) {
-    const { run, ran } = fakeRun({ ...PRODUCT, [`git remote get-url origin`]: { code: 0, stdout: url } })
+    const { run, ran } = fakeRun({
+      ...PRODUCT,
+      [`git remote get-url origin`]: { code: 0, stdout: url },
+    })
     expect((await seedCommit(run)).note, url).toContain(`clone of Seed itself`)
     expect(ran, url).not.toContain(FETCH)
   }

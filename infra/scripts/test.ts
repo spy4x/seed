@@ -461,7 +461,7 @@ export interface Totals {
   steps: number
 }
 
-const ANSI = /\x1b\[[0-9;]*m/g
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, `g`)
 
 /** Adds up the counts of every `ok | … passed …` or `FAILED | …` line in `output`. */
 export function totalsOf(output: string): Totals {
@@ -594,8 +594,7 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
     return 2
   }
   const started = performance.now()
-  const args = (group: TestGroup) =>
-    testArgs(group, group.paths, extra, related)
+  const args = (group: TestGroup) => testArgs(group, group.paths, extra, related)
   const run = (group: TestGroup) => () => capture(args(group))
   const parallel = GROUPS.filter((group) => !group.serial)
   const serial = GROUPS.filter((group) => group.serial)

@@ -102,10 +102,13 @@ Deno.test("tests only what a pull request's changes reach, since its merge base"
 
 Deno.test(`#1731 ignores a workflow added on main after a UI branch forked`, async () => {
   const ui = `M\0libs/ui/notes.tsx\0`
-  const result = await relatedFlags((name) => PR[name as keyof typeof PR], (args) =>
-    Promise.resolve(args.includes(`refs/remotes/origin/main...HEAD`)
-      ? ui
-      : `D\0.woodpecker/ci.yml\0${ui}`))
+  const result = await relatedFlags(
+    (name) => PR[name as keyof typeof PR],
+    (args) =>
+      Promise.resolve(
+        args.includes(`refs/remotes/origin/main...HEAD`) ? ui : `D\0.woodpecker/ci.yml\0${ui}`,
+      ),
+  )
   expect(result.flags).toEqual([`--related=libs/ui/notes.tsx`])
 })
 

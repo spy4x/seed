@@ -1,7 +1,16 @@
 import { isSkipped } from "./skipped-paths.ts"
 
-// The recording scripts of docs and media/demo too, so a break shows before the next recording.
-const sourceRoots = ["apps", "e2e", "libs", "tests", "docs/screenshots", "media/demo/recipe"]
+// The recording scripts of docs and media/demo too, so a break shows before the next recording,
+// and the deploy and migrate scripts, which fail only when they run.
+const sourceRoots = [
+  "apps",
+  "e2e",
+  "libs",
+  "tests",
+  "infra/scripts",
+  "docs/screenshots",
+  "media/demo/recipe",
+]
 const sourceFiles: string[] = []
 
 async function collectSourceFiles(path: string): Promise<void> {

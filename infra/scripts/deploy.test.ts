@@ -110,7 +110,11 @@ Deno.test("planDeploy starts the app in the quoted path with the configured Deno
 
 Deno.test("planDeploy builds the app with the deployed commit as APP_COMMIT", () => {
   const commit = "0123456789abcdef0123456789abcdef01234567"
-  const [, , , start] = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }, ENV_FILE, commit)
+  const [, , , start] = planDeploy(
+    { SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" },
+    ENV_FILE,
+    commit,
+  )
   expect(start.args[1]).toBe(
     `cd '/srv/app' && APP_COMMIT=${commit} PATH="$HOME/.deno/bin:$PATH" deno task compose up -d --build`,
   )
@@ -118,7 +122,11 @@ Deno.test("planDeploy builds the app with the deployed commit as APP_COMMIT", ()
 
 Deno.test("planDeploy starts the app without APP_COMMIT when there is no full commit id", () => {
   for (const commit of [undefined, "", "0123abc", "0123456789abcdef0123456789abcdef0123456; x"]) {
-    const [, , , start] = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }, ENV_FILE, commit)
+    const [, , , start] = planDeploy(
+      { SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" },
+      ENV_FILE,
+      commit,
+    )
     expect({ commit, command: start.args[1] }).toEqual({
       commit,
       command: `cd '/srv/app' && PATH="$HOME/.deno/bin:$PATH" deno task compose up -d --build`,

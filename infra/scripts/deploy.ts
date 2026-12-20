@@ -118,9 +118,7 @@ export function unsafeSecretsIn(
   values: Record<string, string>,
   example: Record<string, string>,
 ): UnsafeSecret[] {
-  const required = Object.keys(example).filter((name) =>
-    isSecretName(name) && example[name] !== ""
-  )
+  const required = Object.keys(example).filter((name) => isSecretName(name) && example[name] !== "")
   const published = new Set(required.map((name) => example[name]))
   const names = new Set([...required, ...Object.keys(values).filter(isSecretName)])
   const unsafe: UnsafeSecret[] = []
