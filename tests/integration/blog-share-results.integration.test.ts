@@ -413,7 +413,8 @@ Deno.test(`share read: the one-off job reads a copy that is not due and stores a
     `
     expect(await sharesToRead(sql, NOW)).toHaveLength(0)
     await readOne(sql, id, hnReader)
-    const rows = await sql`SELECT score FROM blog_share_results WHERE share_id = ${id} AND source = 'job'`
+    const rows =
+      await sql`SELECT score FROM blog_share_results WHERE share_id = ${id} AND source = 'job'`
     expect(rows).toHaveLength(2)
     expect(await sql`SELECT 1 FROM blog_post_shares WHERE id = ${id} AND read_error IS NULL`)
       .toHaveLength(1)
@@ -443,8 +444,13 @@ Deno.test(`share read: a kind with no reader in this setup stores why on the cop
   await withSchema(async (sql) => {
     const devto = await channel(sql, `devto`, `devto`, { address: `https://dev.to/seed` })
     const id = await share(sql, await livePost(sql, `d`), devto, { url: `https://dev.to/seed/d` })
-    await readOne(sql, id, { siteUrl: null, missing: { devto: `DEVTO_API_KEY is unset` }, readers: {} })
-    const [row] = await sql`SELECT read_error, read_failed_at FROM blog_post_shares WHERE id = ${id}`
+    await readOne(sql, id, {
+      siteUrl: null,
+      missing: { devto: `DEVTO_API_KEY is unset` },
+      readers: {},
+    })
+    const [row] =
+      await sql`SELECT read_error, read_failed_at FROM blog_post_shares WHERE id = ${id}`
     expect(row.readError).toBe(`DEVTO_API_KEY is unset`)
     expect(row.readFailedAt).toEqual(NOW)
     await readOne(sql, id, { siteUrl: null, missing: {}, readers: {} })

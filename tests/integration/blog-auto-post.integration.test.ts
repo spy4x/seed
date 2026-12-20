@@ -634,7 +634,10 @@ Deno.test(`share read: Read numbers now queues one job however often it is asked
       WHERE entity_id = ${postId} AND event_kind = 'blog.share_read_asked'
     `
     expect(audit).toEqual(
-      Array(2).fill({ eventKind: `blog.share_read_asked`, details: { channelId, kind: `hackernews` } }),
+      Array(2).fill({
+        eventKind: `blog.share_read_asked`,
+        details: { channelId, kind: `hackernews` },
+      }),
     )
     expect((await sharing.postSharing(postId))?.reading).toEqual(new Set([channelId]))
 
@@ -654,8 +657,10 @@ Deno.test(`share read: Read numbers now refuses a kind nobody reads, a copy that
         VALUES (${uuidV7()}, ${postId}, ${channelId}, ${status}, ${url}, now())
       `
     const refusal = async (channelId: string) =>
-      await sharing.readShareNow(postId, channelId, maya).then(() => null, (e: BlogSharingError) =>
-        e.code)
+      await sharing.readShareNow(postId, channelId, maya).then(
+        () => null,
+        (e: BlogSharingError) => e.code,
+      )
     const telegram = await channel(sql, `telegram`)
     await share(telegram, `posted`, `https://t.me/seednews/1`)
     const todo = await channel(sql, `hackernews`)

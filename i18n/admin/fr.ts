@@ -734,6 +734,8 @@ export default {
   "AdminBlogSharing.postNow": "Publier maintenant",
   "AdminBlogSharing.posting": "Publication en cours…",
   "AdminBlogSharing.postingAgain": "Nouvelle publication en cours",
+  "AdminBlogSharing.readNow": "Lire les chiffres maintenant",
+  "AdminBlogSharing.reading": "Lecture des chiffres…",
   "AdminBlogSharing.autoFailed":
     "Publication impossible : {reason}. Réessayez, ou publiez-le vous-même et marquez-le comme publié.",
   "AdminBlogSharing.autoNoKey":

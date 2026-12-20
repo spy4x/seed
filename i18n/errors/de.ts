@@ -179,6 +179,7 @@ export default {
   "Reason.NOT_DRAFT_OR_SCHEDULED": "Dieser Beitrag ist schon veröffentlicht.",
   "Reason.NOT_AUTOMATIC":
     "Dieser Kanal postet nicht von selbst. Schalte zuerst „Automatisch posten“ ein.",
+  "Reason.NOT_READABLE": "Von diesem Kanal lassen sich keine Zahlen lesen.",
   "Reason.NOT_PUBLISHED": "Das ist nicht veröffentlicht.",
   "Reason.NOT_SCHEDULED": "Dieser Beitrag ist nicht geplant.",
   "Reason.NO_SUBSCRIPTION": "Diese Gruppe hat kein Abo.",

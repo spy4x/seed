@@ -662,6 +662,8 @@ export default {
   "AdminBlogSharing.postNow": "立即发布",
   "AdminBlogSharing.posting": "正在发布…",
   "AdminBlogSharing.postingAgain": "正在重新发布",
+  "AdminBlogSharing.readNow": "立即读取数据",
+  "AdminBlogSharing.reading": "正在读取数据…",
   "AdminBlogSharing.autoFailed": "无法发布：{reason}。请重试，或自己发布后标记为已发布。",
   "AdminBlogSharing.autoNoKey":
     "正在等待服务器 env 文件中的<key>{key}</key>。设置后请部署，然后点击“重试”。在此之前，请自己发布。",

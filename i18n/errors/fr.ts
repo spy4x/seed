@@ -184,6 +184,7 @@ export default {
   "Reason.NOT_DRAFT_OR_SCHEDULED": "Cet article de blog est déjà publié.",
   "Reason.NOT_AUTOMATIC":
     "Ce canal ne publie pas tout seul. Activez d’abord « Publier automatiquement ».",
+  "Reason.NOT_READABLE": "Les chiffres de ce canal ne peuvent pas être lus.",
   "Reason.NOT_PUBLISHED": "Ce n’est pas publié.",
   "Reason.NOT_SCHEDULED": "Cet article de blog n’est pas programmé.",
   "Reason.NO_SUBSCRIPTION": "Ce groupe n’a pas d’abonnement.",

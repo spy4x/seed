@@ -185,6 +185,7 @@ export default {
   "Reason.NOT_DRAFT_OR_SCHEDULED": "Этот пост уже опубликован.",
   "Reason.NOT_AUTOMATIC":
     "Этот канал не размещает посты сам. Сначала включите «Размещать автоматически».",
+  "Reason.NOT_READABLE": "Цифры этого канала прочитать нельзя.",
   "Reason.NOT_PUBLISHED": "Это ещё не опубликовано.",
   "Reason.NOT_SCHEDULED": "Публикация этого поста не запланирована.",
   "Reason.NO_SUBSCRIPTION": "У этой группы нет подписки.",

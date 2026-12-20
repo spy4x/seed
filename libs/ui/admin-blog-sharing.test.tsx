@@ -152,6 +152,7 @@ function rowOf(
     result: null,
     visits: null,
     posting: false,
+    reading: false,
     ...overrides,
   }
 }
@@ -234,6 +235,7 @@ function props(
     resultsError: null,
     onResults: (channelId, counts) => calls.push(["results", channelId, counts]),
     onRetryPost: (channelId) => calls.push(["retryPost", channelId]),
+    onReadNow: (channelId) => calls.push(["readNow", channelId]),
     announcement: "",
     copy: () => Promise.resolve(true),
     ...overrides,
@@ -459,6 +461,43 @@ describe("the sharing checklist", () => {
     await clickOn(find("[data-e2e=blog-share-status]", rowFor(DEVTO)))
     await clickOn(find("[data-e2e=blog-share-results]", rowFor(DEVTO)))
     expect(firstFocus()).toEqual(["blog-share-result-views"])
+  })
+
+  it("offers Read numbers now on a posted row of a kind that reports numbers, and asks for it by channel", async () => {
+    const calls: unknown[][] = []
+    await mount(<AdminBlogSharingScreen {...props(calls)} />)
+    await clickOn(find("[data-e2e=blog-share-status]", rowFor(DEVTO)))
+    const item = find("[data-e2e=blog-share-read-now]", rowFor(DEVTO))
+    expect(item.textContent).toContain("Read numbers now")
+    await clickOn(item)
+    expect(calls).toEqual([["readNow", DEVTO.id]])
+  })
+
+  it("offers no Read numbers now on a todo row or on a posted row of a kind nobody reads", async () => {
+    const rows = [
+      rowOf(TELEGRAM, "posted", {
+        share: shareOf(TELEGRAM.id, { url: "https://t.me/seed/1" }),
+      }),
+      rowOf(REDDIT, "todo", { text: "Seed is out" }),
+    ]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    for (const channel of [TELEGRAM, REDDIT]) {
+      await clickOn(find("[data-e2e=blog-share-status]", rowFor(channel)))
+      expect(rowFor(channel).querySelector("[data-e2e=blog-share-read-now]")).toBeNull()
+    }
+  })
+
+  it("says Reading numbers… in place of the numbers' date while the row is reading, and disables the item", async () => {
+    const rows = [{ ...ROWS[3], reading: true }]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    expect(find("[data-e2e=blog-share-reading]", rowFor(DEVTO)).textContent).toBe(
+      "Reading numbers…",
+    )
+    expect(rowFor(DEVTO).textContent).not.toContain("Numbers from")
+    await clickOn(find("[data-e2e=blog-share-status]", rowFor(DEVTO)))
+    expect(find("[data-e2e=blog-share-read-now]", rowFor(DEVTO)).hasAttribute("disabled")).toBe(
+      true,
+    )
   })
 
   it("names the post's language in English when no channel fits, and offers Add channel", async () => {

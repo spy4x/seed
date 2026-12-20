@@ -733,6 +733,8 @@ export default {
   "AdminBlogSharing.postNow": "Разместить сейчас",
   "AdminBlogSharing.posting": "Размещаем…",
   "AdminBlogSharing.postingAgain": "Размещаем снова",
+  "AdminBlogSharing.readNow": "Прочитать данные сейчас",
+  "AdminBlogSharing.reading": "Читаем данные…",
   "AdminBlogSharing.autoFailed":
     "Не удалось разместить: {reason}. Попробуйте ещё раз или разместите вручную и отметьте размещённым.",
   "AdminBlogSharing.autoNoKey":

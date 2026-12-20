@@ -695,6 +695,8 @@ export default {
   "AdminBlogSharing.postNow": "Post now",
   "AdminBlogSharing.posting": "Posting…",
   "AdminBlogSharing.postingAgain": "Posting again",
+  "AdminBlogSharing.readNow": "Read numbers now",
+  "AdminBlogSharing.reading": "Reading numbers…",
   "AdminBlogSharing.autoFailed":
     "Couldn't post: {reason}. Try again, or post it yourself and mark it posted.",
   "AdminBlogSharing.autoNoKey":

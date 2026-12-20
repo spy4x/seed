@@ -778,6 +778,9 @@ export function parseBlogShareFields(
 /** The `audit_events.entity_type` of a channel. A share's events name the post. */
 export const BLOG_CHANNEL_ENTITY = `blog_channel`
 
+/** The one-off job, its aggregate id the share id, that reads one posted copy's numbers now. */
+export const BLOG_SHARE_READ_JOB = `blog.share-read`
+
 /** The `audit_events.event_kind` of each operator action on channels and shares. */
 export const BLOG_SHARING_AUDIT_KINDS = {
   channelCreated: `blog.channel_created`,

@@ -777,9 +777,6 @@ export const BLOG_INDEXNOW_JOB = `blog.indexnow`
 /** The repeating job that reads how each posted copy did on the channels that report it. */
 export const BLOG_SHARE_RESULTS_JOB = `blog.share-results`
 
-/** The one-off job, its aggregate id the share id, that reads one posted copy's numbers now. */
-export const BLOG_SHARE_READ_JOB = `blog.share-read`
-
 /** An IndexNow key: 8 to 128 letters, digits and dashes, as the protocol asks. */
 const INDEXNOW_KEY_PATTERN = /^[A-Za-z0-9-]{8,128}$/
 

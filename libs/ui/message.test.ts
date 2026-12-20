@@ -93,6 +93,7 @@ const REASONS: Record<ErrorReason, true> = {
   NOTIFICATION_NOT_FOUND: true,
   NOT_AUTOMATIC: true,
   NOT_PUBLISHED: true,
+  NOT_READABLE: true,
   "not-recognised": true,
   NOT_SCHEDULED: true,
   ORDER_STALE: true,
