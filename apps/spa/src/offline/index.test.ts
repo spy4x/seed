@@ -16,7 +16,13 @@ import type { NoteItem } from "../state/notes.ts"
 import type { TagItem } from "../state/tags.ts"
 import { sessionState, type SessionUser } from "../state/session.ts"
 import { toasts } from "../state/toasts.ts"
-import { currentLayer, forgetDeviceCopy, startOffline, stopOffline } from "./index.ts"
+import {
+  currentLayer,
+  forgetDeviceCopy,
+  notesOnDeviceVersion,
+  startOffline,
+  stopOffline,
+} from "./index.ts"
 import { installLocalStorage } from "@spy4x/platform/browser/testing"
 import { createMemoryStorage } from "./memory-storage.ts"
 import type { NoteEntry } from "./notes-cache.ts"
@@ -266,6 +272,39 @@ describe("the queue of a started page", () => {
     await settle()
 
     expect([stopped, sent]).toEqual([[], ["note.update"]])
+  })
+})
+
+describe("the version of the notes on the device", () => {
+  it("changes on a start, a note put, a pull, a queue change and a stop", async () => {
+    const transport = {
+      calls: { command: () => Promise.resolve(), query: () => Promise.resolve({ notes: [] }) },
+      canSend: () => false,
+    }
+    const seen: number[] = []
+    const changed = () => {
+      const version = notesOnDeviceVersion()
+      const did = seen.at(-1) !== version
+      seen.push(version)
+      return did
+    }
+    seen.push(notesOnDeviceVersion())
+
+    visiblePage()
+    const layer = startOffline(7, transport, createMemoryStorage())
+    await settle()
+    const started = changed()
+    await layer.copy.notes.putNote(note("n-1"))
+    const put = changed()
+    await layer.copy.pull("g-1").catch(() => {})
+    const pulled = changed()
+    await layer.notes.store.putEntry(QUEUED_BY_AN_EARLIER_VERSION)
+    await layer.collections.reload()
+    const queued = changed()
+    await stopOffline()
+    const stopped = changed()
+
+    expect([started, put, pulled, queued, stopped]).toEqual([true, true, true, true, true])
   })
 })
 

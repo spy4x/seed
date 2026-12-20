@@ -232,6 +232,28 @@ export function changesLock(userId: number): OutboxLock {
     : createPromiseLock()
 }
 
+let deviceVersion = 0
+
+/**
+ * A number that changes whenever the notes on this device, or the notes queue, may have changed: a
+ * write to the copy that has settled (done or failed), a queue change (also another tab's), and a
+ * layer starting or stopping. The palette's device search keeps its index while it stays the same.
+ */
+export function notesOnDeviceVersion(): number {
+  return deviceVersion
+}
+
+/** `write` that bumps {@link notesOnDeviceVersion} when it settles, so a later read sees it. */
+function bumping<A extends unknown[]>(write: (...args: A) => Promise<void>) {
+  return async (...args: A): Promise<void> => {
+    try {
+      await write(...args)
+    } finally {
+      deviceVersion++
+    }
+  }
+}
+
 /** The running layer as a signal, so a screen that shows the queue redraws when it starts. */
 export const activeLayer = signal<OfflineLayer | null>(null)
 
@@ -254,11 +276,25 @@ export function startOffline(
 ): OfflineLayer {
   if (layer?.userId === userId) return layer
   if (layer) void stopOffline({ forget: true }).catch(() => {})
-  const copy = deviceCopy({
+  const device = deviceCopy({
     copy: storage.openCopy(userId),
     fetch: (groupId, after) => transport.calls.query("group.changes", { groupId, after }),
     lock: changesLock(userId),
   })
+  deviceVersion++
+  // Every write bumps the version once it settles, so a search that reads after it sees the write.
+  const copy: DeviceCopy = {
+    ...device,
+    pull: bumping(device.pull),
+    drop: bumping(device.drop),
+    clear: bumping(device.clear),
+    notes: {
+      ...device.notes,
+      putNote: bumping(device.notes.putNote),
+      removeNote: bumping(device.notes.removeNote),
+      clear: bumping(device.notes.clear),
+    },
+  }
   const cache = copy.notes
   const tagsCache = copy.tags
   const notices = signal<readonly OfflineNotice[]>([])
@@ -295,7 +331,10 @@ export function startOffline(
   const notes = collections.get(definition)
   const entries = signal<readonly NoteEntry[]>([])
   const tagEntries = signal<readonly TagEntry[]>([])
-  notes.outbox.subscribe((all) => entries.value = all)
+  notes.outbox.subscribe((all) => {
+    deviceVersion++
+    entries.value = all
+  })
   tags.outbox.subscribe((all) => tagEntries.value = all)
   const runner = createSyncRunner({ flush: collections.syncFlush })
   // The queue is read first, so the runner's first flush sends what an earlier visit left. A
@@ -337,6 +376,7 @@ export async function stopOffline({ forget = false } = {}): Promise<void> {
   const closing = layer
   layer = null
   activeLayer.value = null
+  deviceVersion++
   if (!closing) return
   closing.runner.stop()
   // A stopped layer must not reload its queue on another tab's message.
