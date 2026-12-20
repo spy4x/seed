@@ -1,7 +1,7 @@
 import { createApiApp } from "./app.ts"
 import { db, listenSql, sql } from "@api/services/db.ts"
 import { config } from "@api/services/config.ts"
-import { consoleLog, log } from "@api/services/log.ts"
+import { consoleLog, log, logger } from "@api/services/log.ts"
 import { parseAuth, signIn } from "@api/services/auth.ts"
 import { eventBus } from "@api/services/eventBus.ts"
 import { requestTrace } from "@api/services/request-trace.ts"
@@ -638,7 +638,7 @@ const publicReadLimit = createPublicReadRateLimit({
     log("public read rate limit store recovered", { outageMs, letThrough }),
 })
 // The public website reads the blog's live posts; drafts and scheduled posts are never answered.
-app.route("/blog", createPublicBlogRoute(createPublicBlogReads(sql), publicReadLimit))
+app.route("/blog", createPublicBlogRoute(createPublicBlogReads(sql, logger), publicReadLimit))
 // A signed-in person writes a comment; it waits for an operator before anyone reads it.
 app.route(
   "/blog/posts/:slug/comments",
@@ -667,7 +667,7 @@ mountPublicCatalogRoute(
       serverFiles.read,
       trackingSetup && {
         setup: trackingSetup,
-        umami: trackingSetup.umami && createUmamiLinks(trackingSetup.umami),
+        umami: trackingSetup.umami && createUmamiLinks(trackingSetup.umami, { log: logger }),
       },
     ),
   publicReadLimit,
