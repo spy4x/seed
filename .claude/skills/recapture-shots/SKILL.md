@@ -109,7 +109,7 @@ its timezone) and with one transcript line per shot of the new cut, then the e2e
    frames of the GIF. For the frames, copy `docs/screenshots/sign-up-flow.gif` into your scratch
    folder, then run there
    `ffmpeg -i sign-up-flow.gif -vf "select='not(mod(n,20))'" -fps_mode vfr f%02d.png`. Check each
-   against the screen it shows: right data, nothing cut off, both themes, no spinner or toast
+   against the screen it shows: right data, nothing cut off, every theme it has, no spinner or toast
    caught mid-flight.
 2. Update the README's alt text so it describes the new pictures. For the video, extract stills
    of key moments (`ffmpeg -i admin-panel.mp4 -vf fps=2 still-%03d.png` in your scratch folder),
