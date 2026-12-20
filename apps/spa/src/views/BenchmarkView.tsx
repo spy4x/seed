@@ -25,7 +25,7 @@ import {
   StepFailure,
   stoppedRun as readStoppedRun,
 } from "../state/benchmark.ts"
-import { benchmarkPageActions } from "../state/demo.ts"
+import { benchmarkPageActions, devBuild } from "../state/demo.ts"
 import { emailStore } from "../state/email.ts"
 import { groupsStore } from "../state/groups.ts"
 import type { NoteItem } from "../state/notes.ts"
@@ -281,6 +281,7 @@ export function BenchmarkView() {
     try {
       const outcome = await runBenchmark({
         runId: uuidV7(),
+        build: devBuild.value ? `development` : `production`,
         group,
         device,
         measures: measuresOf(group.id, userId, group.notes),

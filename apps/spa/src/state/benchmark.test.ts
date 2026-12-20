@@ -49,6 +49,7 @@ function options(overrides: Partial<RunOptions> = {}): RunOptions {
   let clock = 0
   return {
     runId: `0190f3c4-0000-7000-8000-0000000000aa`,
+    build: `production`,
     group,
     device: { browser: `TestBrowser/1`, cores: 8, memory: 16, connection: `4g` },
     measures: measures(),
@@ -150,7 +151,7 @@ describe("the results line", () => {
     const run = await runBenchmark(options())
     const line = JSON.parse(run.json)
     expect(Object.keys(line).sort()).toEqual(
-      [`device`, `durationMs`, `errors`, `group`, `measures`, `runId`, `startedAt`, `v`],
+      [`build`, `device`, `durationMs`, `errors`, `group`, `measures`, `runId`, `startedAt`, `v`],
     )
     expect(line.group).toEqual({ name: group.name, notes: 1000, tier: `S` })
     expect(Object.keys(line.device).sort()).toEqual([
@@ -162,6 +163,26 @@ describe("the results line", () => {
     expect(run.json).not.toContain(group.id)
     expect(line.measures.download).toEqual({ state: `done`, ms: 1, withinBudget: true })
     expect(line.measures.scroll).toEqual({ state: `done`, droppedPercent: 1, withinBudget: true })
+    expect(line.build).toBe(`production`)
+  })
+
+  it("names a development build", async () => {
+    const run = await runBenchmark(options({ build: `development` }))
+    expect(JSON.parse(run.json).build).toBe(`development`)
+  })
+
+  it("keeps an error's message and stack but no id of any version", async () => {
+    const run = await runBenchmark(options({
+      measures: measures({
+        scroll: () =>
+          Promise.reject(new Error(`Group 0192F9E4-7b3a-7c1d-8e2f-123456789abc not found`)),
+      }),
+    }))
+    const [error] = JSON.parse(run.json).errors
+    expect(error.step).toBe(`scroll`)
+    expect(error.message).toContain(`Error: Group <id> not found`)
+    expect(error.message).toContain(`at `)
+    expect(error.message).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i)
   })
 })
 
@@ -182,8 +203,58 @@ describe("stoppedRun", () => {
     expect(JSON.parse(left!.json).stoppedAt).toBe(`save`)
   })
 
+  /** What a run leaves while it is on `step`, with `change` applied to the record. */
+  async function leftOn(step: string | null, change: (record: Record<string, unknown>) => void) {
+    const store = memoryStore()
+    let reached: () => void = () => {}
+    const onSave = new Promise<void>((resolve) => reached = resolve)
+    void runBenchmark(options({
+      store,
+      build: `development`,
+      measures: measures({ save: () => (reached(), new Promise(() => {})) }),
+    }))
+    await onSave
+    const record = JSON.parse(store.read()!)
+    record.step = step
+    change(record)
+    return memoryStore(JSON.stringify(record))
+  }
+
+  it("gives the build of the run it shows", async () => {
+    const left = stoppedRun(await leftOn(`save`, () => {}))
+    expect(JSON.parse(left!.json).build).toBe(`development`)
+  })
+
+  it("has nothing to show without a record", () => {
+    expect(stoppedRun(memoryStore())).toBe(null)
+  })
+
   it("removes a record it cannot read", () => {
     const store = memoryStore(`{not json`)
+    expect(stoppedRun(store)).toBe(null)
+    expect(store.read()).toBe(null)
+  })
+
+  it("removes a record of the wrong shape", () => {
+    const store = memoryStore(`{"v":1,"step":"download"}`)
+    expect(stoppedRun(store)).toBe(null)
+    expect(store.read()).toBe(null)
+  })
+
+  it("removes a record of another version", async () => {
+    const store = await leftOn(`save`, (record) => record.v = 2)
+    expect(stoppedRun(store)).toBe(null)
+    expect(store.read()).toBe(null)
+  })
+
+  it("removes the record of a run that ended", async () => {
+    const store = await leftOn(null, () => {})
+    expect(stoppedRun(store)).toBe(null)
+    expect(store.read()).toBe(null)
+  })
+
+  it("removes a record whose step is not a known one", async () => {
+    const store = await leftOn(`teleport`, () => {})
     expect(stoppedRun(store)).toBe(null)
     expect(store.read()).toBe(null)
   })
