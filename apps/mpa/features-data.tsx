@@ -1,10 +1,10 @@
 // Seed's own site: see docs/start-a-product.md
 /**
- * Every feature the website describes, in one place: `/features` draws all of them, and each
- * feature page (`/features/<slug>`) draws one, with the facts and "Not built yet" items from the
- * same object. Every word of both is a key of the `site` catalog (`i18n/site/`), so each page
- * exists in every language the site serves: `/de/features/<slug>` is the German one. A product
- * built on Seed rewrites this file and those keys to describe its own features.
+ * Every feature page the website serves: each (`/features/<slug>`) draws one feature of
+ * `feature-tiers.tsx`, with the facts and "Not built yet" items from the same object. Every word of
+ * both is a key of the `site` catalog (`i18n/site/`), so each page exists in every language the
+ * site serves: `/de/features/<slug>` is the German one. A product built on Seed rewrites this file
+ * and those keys to describe its own features.
  *
  * @module
  */
