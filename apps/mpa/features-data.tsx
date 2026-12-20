@@ -23,14 +23,14 @@ export interface FeatureQuestion {
 
 /**
  * One feature page. Its facts, "Not built yet" items, picture and code link come from the feature
- * of the same id in {@link tiers}, so `/features` and the page never disagree. In
+ * of the same id in `tiers` (`feature-tiers.tsx`), so `/features` and the page never disagree. In
  * {@link FEATURE_PAGES} every text field (`name` to `how`, and each question and answer) is a key
  * of the `site` catalog; {@link featurePageIn} turns them into the words of one language.
  */
 export interface FeaturePage {
   /** The page's address: `/features/<slug>`. Never renamed. */
   slug: string
-  /** The feature's id in {@link tiers}, when it is not the slug. */
+  /** The feature's id in `tiers` (`feature-tiers.tsx`), when it is not the slug. */
   feature?: string
   /** The page's last crumb and its card's title under "Other features". */
   name: string
@@ -335,7 +335,7 @@ export function featurePath(slug: string, language: Language = DEFAULT_LANGUAGE)
   return localePath(language, `/features/${slug}`)
 }
 
-/** The page about the feature with this id in {@link tiers}, or `undefined` when it has none. */
+/** The page about the feature with this id in `tiers` (`feature-tiers.tsx`), if it has one. */
 export function pageOfFeature(id: string): FeaturePage | undefined {
   return FEATURE_PAGES.find((page) => (page.feature ?? page.slug) === id)
 }
