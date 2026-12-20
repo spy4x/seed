@@ -67,7 +67,9 @@ such as `NoteErrorCode` and `GroupErrorCode`. It also holds the API's own few
 (`API_ERROR_REASONS`). The compiler refuses a reason that is not on it.
 
 A refusal of the shared middleware has no reason: a session guard, the `Origin` check or a rate
-limit. Neither has an error no route handled.
+limit. Neither has an error no route handled. The exception is `VIEW_ONLY`, 403 `forbidden`: an
+operator's read-only "view as" session of a person reads and never writes, so every write it sends,
+over REST or the socket, is refused with that reason.
 
 ## Fields
 

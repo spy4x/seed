@@ -209,6 +209,8 @@ export default {
   "AdminAuditEvent.userUnblocked": "ألغى مشغّل حظره",
   "AdminAuditEvent.pushDeviceRemoved": "أزال مشغّل جهازًا من الإشعارات الفورية",
   "AdminAuditEvent.weeklyDigestOff": "أوقف مشغّل الملخص الأسبوعي",
+  "AdminAuditEvent.viewAsStarted": "بدأ مشغّل عرض التطبيق بصفة هذا الشخص",
+  "AdminAuditEvent.viewAsEnded": "انتهى عرض مشغّل بصفة هذا الشخص",
   "AdminPersonDigest.loading": "جارٍ تحميل الملخص الأسبوعي",
   "AdminPersonDigest.off": "الملخص الأسبوعي متوقف.",
   "AdminPersonDigest.weekday": "اليوم",

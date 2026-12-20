@@ -181,6 +181,8 @@ export default {
   "AdminAuditEvent.userUnblocked": "被运营人员解封",
   "AdminAuditEvent.pushDeviceRemoved": "运营人员移除了推送设备",
   "AdminAuditEvent.weeklyDigestOff": "运营人员关闭了每周摘要",
+  "AdminAuditEvent.viewAsStarted": "运营人员开始以此人的身份查看应用",
+  "AdminAuditEvent.viewAsEnded": "运营人员以此人身份的查看已结束",
   "AdminPersonDigest.loading": "正在加载每周摘要",
   "AdminPersonDigest.off": "每周摘要已关闭。",
   "AdminPersonDigest.weekday": "星期",
