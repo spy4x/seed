@@ -52,6 +52,13 @@ Deno.test("the nightly run and a tag run runtimes, a push to main does not", () 
   expect(runsFor(runtimes, `push`, `main`, [`apps/api/x.ts`])).toBe(false)
 })
 
+Deno.test("runtimes runs in the prebuilt image, pinned by digest, and installs nothing", () => {
+  expect(runtimes.image).toMatch(/template-ci:runtimes-\d+@sha256:[0-9a-f]{64}$/)
+  for (const command of runtimes.commands ?? []) {
+    expect(command).not.toMatch(/apt-get|unzip|\.zip/)
+  }
+})
+
 Deno.test("runtimes still waits for install", () => {
   expect(runtimes.depends_on).toEqual([`install`])
 })

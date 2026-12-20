@@ -293,9 +293,9 @@ it downloads none of them. For those steps, the Dockerfile is the one place that
 versions of Playwright, Deno and Lighthouse CI.
 
 `infra/ci/runtimes.dockerfile` is the image for the `runtimes` step of `ci.yml`: the Node image plus
-`unzip`, Deno and Bun. The step does not use it yet: until its `runtimes-<n>` tag is pinned by
-digest in `ci.yml`, the step still installs `unzip` and downloads Deno and Bun itself, so a version
-change edits both the Dockerfile and the step.
+`unzip`, Deno and Bun. The step runs in it, pinned by digest in `ci.yml`, and downloads none of
+them. For that step, the Dockerfile is the one place that holds the versions of Node, Deno and Bun:
+a version change edits the Dockerfile, publishes a new `ci-image-<n>` tag and re-pins the digest.
 
 To publish a new one, push a tag `ci-image-<n>` on a commit that is on `main`:
 
@@ -327,8 +327,9 @@ follows them, so also:
 - Replace each digest after `@sha256:` (`denoland/deno` images in the workflows and the `.node` and
   `.bun` Dockerfiles), the digest of each Postgres and Valkey image in the workflows
   (`tests/ci-images.test.ts` fails on an image without one) and the SHA-256 beside each
-  `releases/download` URL (`ci.yml`, `infra/ci/playwright.dockerfile`).
-- Publish a new CI image and pin it in the four browser steps of `ci-browser.yml` (above).
+  `releases/download` URL (`infra/ci/playwright.dockerfile`, `infra/ci/runtimes.dockerfile`).
+- Publish a new CI image and pin it in the four browser steps of `ci-browser.yml` and in the
+  `runtimes` step of `ci.yml` (above).
 
 ## Running the steps locally
 
