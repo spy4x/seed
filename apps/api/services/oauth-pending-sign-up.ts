@@ -43,7 +43,9 @@ import {
 } from "@domain/identity"
 import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { firstGroupName } from "@server/groups/group-store.ts"
 import type { AppDbBase } from "./db-base.ts"
+import { signUpLanguage } from "./sign-up-language.ts"
 import type { AppAuthState, SignedIn } from "./sign-in.ts"
 import {
   type AuditRowBuilder,
@@ -232,7 +234,8 @@ export function createPendingSignUp(deps: PendingSignUpDeps) {
             role: UserRole.VIEWER,
             lastLoginAt: new Date(),
           })
-          await tx.group.createFirst({ id: firstGroupId, name: "Personal" }, user.id)
+          const language = signUpLanguage(null, c.req.header("accept-language"))
+          await tx.group.createFirst({ id: firstGroupId, name: firstGroupName(language) }, user.id)
           // Here, not before, so a confirm that signs an existing user in is never refused;
           // throwing undoes the auth user and key the package just wrote. The key keeps only an
           // address the provider verified, so no other can match an address-bound invitation.

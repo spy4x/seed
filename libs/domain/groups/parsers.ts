@@ -175,7 +175,7 @@ export function parseGroupColor(value: unknown): GroupColor | null {
 }
 
 /** An offset such as `+02:00` or `-0530`: `Intl` takes it, but it is no place and has no rules. */
-const OFFSET_ZONE = /^[+-]/
+export const OFFSET_ZONE = /^[+-]/
 
 /**
  * A group's time zone: an IANA name such as `Europe/Berlin`, in its canonical spelling

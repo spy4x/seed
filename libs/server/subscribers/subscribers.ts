@@ -2,6 +2,7 @@ import { decodeBase64Url } from "@std/encoding"
 import { createSubscriptionCrypto, type SubscriptionCrypto } from "@spy4x/server/subscribers"
 import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
 import { deriveSecret, MIN_SECRET_LENGTH } from "@spy4x/platform/tokens"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { type } from "arktype"
 import type { SubscriberList } from "@domain/subscribers"
 
@@ -148,7 +149,7 @@ export async function createRecipientLimitKey(
 export const SUBSCRIBE_TICKET_MIN_AGE_MS = 2_000
 
 /** How long a form ticket works: a day, so a page left open still subscribes. */
-export const SUBSCRIBE_TICKET_TTL_MS = 24 * 60 * 60_000
+export const SUBSCRIBE_TICKET_TTL_MS = ONE_DAY_IN_MILLISECONDS
 
 const ticketSchema = type({ issuedAt: `number.integer` })
 

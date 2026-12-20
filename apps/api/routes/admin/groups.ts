@@ -271,21 +271,21 @@ export function createAdminGroupsRoutes(
     app.get(`/groups/:id/widgets/:widgetId`, limit, async (c) => {
       const groupId = c.req.param(`id`)
       if (!isUuid(groupId)) return errorResponse(c, `not_found`, { message: ADMIN_GROUP_NOT_FOUND })
-      let request: NoteWidgetRequest
+      let data
       try {
-        request = parseNoteWidgetRequest({
+        const request = parseNoteWidgetRequest({
           groupId,
           from: c.req.query(`from`),
           to: c.req.query(`to`),
           timeZone: c.req.query(`timeZone`),
         })
+        data = await groups.widget(groupId, c.req.param(`widgetId`), request)
       } catch (error) {
         if (error instanceof NoteError) {
           return errorResponse(c, `bad_request`, { message: error.message })
         }
         throw error
       }
-      const data = await groups.widget(groupId, c.req.param(`widgetId`), request)
       if (data === null) return errorResponse(c, `not_found`, { message: ADMIN_GROUP_NOT_FOUND })
       return c.json(data)
     })

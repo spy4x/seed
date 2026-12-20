@@ -6,6 +6,7 @@ import { createCollections } from "@spy4x/realtime/collections"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { createMemoryOutboxStore } from "@spy4x/realtime/outbox"
 import { signal } from "@preact/signals"
+import { createNoteSearch } from "../state/search.ts"
 import { deviceCopy } from "./device-copy.ts"
 import {
   type ChangesServer,
@@ -360,5 +361,57 @@ describe("offline notes moves", () => {
 
     expect(page.notes.map((n) => n.id)).toEqual(["live"])
     expect(await layer.cache.readNotes(groupId)).toEqual([])
+  })
+})
+
+describe("the palette's search with writes still queued", () => {
+  /** The palette's offline search over the notes store's device read, after three queued writes. */
+  async function paletteAfterQueuedWrites() {
+    const layer = layerWith({ socket: false })
+    await layer.seed([
+      note("keep", 1, "Keepsake"),
+      note("gone", 1, "Doomed"),
+      note("edit", 1, "Oldtitle"),
+    ])
+    const deps = offlineNotes(network([[]]).online, () => layer)
+    await deps.create({ groupId, id: "fresh", title: "Brandnew", body: "", tagIds: [] })
+    await deps.delete({ groupId, id: "gone", version: 1 })
+    await deps.update({
+      groupId,
+      id: "edit",
+      title: "Newtitle",
+      body: "",
+      tagIds: [],
+      version: 1,
+    })
+    return createNoteSearch({
+      canCall: () => false,
+      server: () => Promise.reject(new Error("offline")),
+      groupIds: () => [groupId],
+      selectedGroupId: () => groupId,
+      loadedNotes: () => null,
+      deviceNotes: (group) => deps.readLocal!(group),
+    })
+  }
+  const titles = async (
+    search: Awaited<ReturnType<typeof paletteAfterQueuedWrites>>,
+    query: string,
+  ) => (await search(query, new AbortController().signal)).notes.map((n) => n.title)
+
+  it("finds a note created offline by a word of its title", async () => {
+    const search = await paletteAfterQueuedWrites()
+    expect(await titles(search, "Brandnew")).toEqual(["Brandnew"])
+  })
+
+  it("does not list a note deleted offline, by search or in the recent list", async () => {
+    const search = await paletteAfterQueuedWrites()
+    expect(await titles(search, "Doomed")).toEqual([])
+    expect(await titles(search, "")).not.toContain("Doomed")
+  })
+
+  it("finds a note edited offline by its new title and not by its old one", async () => {
+    const search = await paletteAfterQueuedWrites()
+    expect(await titles(search, "Newtitle")).toEqual(["Newtitle"])
+    expect(await titles(search, "Oldtitle")).toEqual([])
   })
 })

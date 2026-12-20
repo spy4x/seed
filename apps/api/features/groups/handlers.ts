@@ -1,7 +1,9 @@
 import type { CommandHandler, QueryHandler } from "@spy4x/platform/cqrs"
 import type { GroupChangesReader, GroupDataMover, GroupRepository } from "@domain/groups"
 import { GroupOwnershipTransferredEvent, GroupSelectedEvent } from "../../cqrs/events.ts"
+import { FREE_PLAN_ID } from "@domain/billing"
 import { PROVIDER_PROOF_REQUIRED } from "../../routes/auth-answers.ts"
+import type { FreeGroupCap } from "./free-group-cap.ts"
 import {
   assertCanChangeRole,
   assertCanDelete,
@@ -40,9 +42,11 @@ import {
  */
 export function createGroupCreateHandler(
   repository: GroupRepository,
+  freeGroupCap: FreeGroupCap,
 ): CommandHandler<GroupCreateCommand> {
   return async (command) => {
     const { id, name, description, color, emoji, timeZone, requestId } = command.data
+    await freeGroupCap(command.data.actor.userId)
     return await repository.create(
       { id, name, description, color, emoji, timeZone, requestId },
       command.data.actor.userId,
@@ -152,13 +156,21 @@ export function createGroupDeleteHandler(
   }
 }
 
-/** Restores a group deleted in the last 30 days: only its owner may. */
+/**
+ * Restores a group deleted in the last 30 days: only its owner may. A group on the free plan
+ * comes back only under the owner's Free-group cap; a paid or gifted one keeps its plan and skips it.
+ */
 export function createGroupRestoreHandler(
   repository: GroupRepository,
+  { freeGroupCap, planOf }: {
+    freeGroupCap: FreeGroupCap
+    planOf(groupId: string): Promise<string>
+  },
 ): CommandHandler<GroupRestoreCommand> {
   return async ({ data }) => {
     const access = await repository.getRestorableForMember(data.groupId, data.actor.userId)
     assertCanDelete(access?.role ?? null)
+    if (await planOf(data.groupId) === FREE_PLAN_ID) await freeGroupCap(data.actor.userId)
     const group = await repository.restore(data.groupId, data.actor.userId, data.requestId)
     if (!group) throw new GroupError("GROUP_NOT_FOUND", "Group not found")
     return { group }

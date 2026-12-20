@@ -9,6 +9,7 @@
  * whether or not the run succeeded.
  */
 import { type Browser, type BrowserContext, chromium, type Locator, type Page } from "playwright"
+import { ONE_DAY_IN_SECONDS } from "@spy4x/platform/universal/time-constants"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { gotoApp } from "../../../e2e/fixtures/app.ts"
 import { stripeSignature, subscriptionEvent } from "../../../e2e/fixtures/billing.ts"
@@ -227,7 +228,7 @@ async function upgradeToPro(page: Page, groupId: string): Promise<void> {
     reference: groupId,
     subscriptionId: `sub_${id}`,
     customerId: `cus_${id}`,
-    currentPeriodEnd: Math.floor(Date.now() / 1000) + 18 * 24 * 3600,
+    currentPeriodEnd: Math.floor(Date.now() / 1000) + 18 * ONE_DAY_IN_SECONDS,
   })
   const webhook = await page.request.post(`${APP}/api/webhooks/billing`, {
     headers: {

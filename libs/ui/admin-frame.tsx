@@ -45,9 +45,10 @@ export const ADMIN_PATHS = {
 const ADMIN_TAG = "Admin"
 
 /**
- * The signed-out admin pages' brand: the product's name and the neutral "Admin" badge, which tells
- * an operator at once that this is not the product. The signed-in shell has no brand; the same
- * badge sits under the operator's avatar in the rail instead.
+ * The brand of the admin pages outside the operator shell: the product's name and the neutral
+ * "Admin" badge, which tells an operator at once that this is not the product. It shows on the
+ * signed-out pages and on the no-access page of a signed-in person without operator access. The
+ * operator shell has no brand; the same badge sits under the operator's avatar in the rail instead.
  */
 function AdminBrand({ navigate }: { navigate?: Navigate }): JSX.Element {
   const t = useAdminText()
