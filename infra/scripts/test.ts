@@ -233,7 +233,7 @@ export const GROUPS: TestGroup[] = [
     flags: [
       `--allow-read=.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,.woodpecker/release.yml,.woodpecker/deploy.yml.example,e2e,docs/browser-tests.md,docs/woodpecker-ci-setup.md,deno.jsonc`,
     ],
-    paths: [`tests/ci-browser-tests.test.ts`],
+    paths: [`tests/ci-browser-tests.test.ts`, `tests/ci-runtimes.test.ts`],
   },
   { flags: [], paths: [`tests/ci-stage-install.test.ts`] },
   { flags: [`--allow-read=.woodpecker`], paths: [`tests/ci-images.test.ts`] },

@@ -403,12 +403,13 @@ Deno.test("the Node and Bun images pin every image they start from by digest", a
   }
 })
 
-Deno.test("the CI image of the browser steps pins the Playwright image it starts from by digest", async () => {
-  const path = `infra/ci/playwright.dockerfile`
-  expect(
-    { path, loose: imagesWithoutDigest(await read(path)) },
-    `The browser steps' CI image pins the Playwright image by digest (tests/dockerfiles.test.ts); add @sha256:<digest> to each image below.`,
-  ).toEqual({ path, loose: [] })
+Deno.test("the CI images pin the image they start from by digest", async () => {
+  for (const path of [`infra/ci/playwright.dockerfile`, `infra/ci/runtimes.dockerfile`]) {
+    expect(
+      { path, loose: imagesWithoutDigest(await read(path)) },
+      `The CI images pin the image they start from by digest (tests/dockerfiles.test.ts); add @sha256:<digest> to each image below.`,
+    ).toEqual({ path, loose: [] })
+  }
 })
 
 Deno.test("the Node image runs the API on Node, and the Bun image on Bun", async () => {
@@ -523,6 +524,7 @@ const PUBLIC_BASE_DOCKERFILES = [
   `Dockerfile.base`,
   `infra/backup/Dockerfile`,
   `infra/ci/playwright.dockerfile`,
+  `infra/ci/runtimes.dockerfile`,
   `infra/postgres/Dockerfile`,
 ]
 

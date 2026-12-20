@@ -155,6 +155,8 @@ export interface GroupMemberSummary {
    * reader who may see addresses ({@link canSeeMemberEmails}).
    */
   email?: string | null
+  /** They have no sign-in method yet: a guest account (docs/guests.md). */
+  guest: boolean
   role: GroupRole
   /** When they became a member. */
   joinedAt: Date

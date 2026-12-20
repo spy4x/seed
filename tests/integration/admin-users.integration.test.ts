@@ -2,7 +2,14 @@
 import { expect } from "@std/expect"
 import { type Context, Hono } from "hono"
 import postgres from "postgres"
-import { AuthAuditEventType, GuestEventKind, PictureState, UserRole } from "@domain/identity"
+import {
+  AuthAuditEventType,
+  GuestEventKind,
+  PictureState,
+  UserMFAStatus,
+  UserRole,
+} from "@domain/identity"
+import { readAdminUserParts } from "@server/auth/admin-users.ts"
 import { ADMIN_NO_FILTER, type AdminUserFilter } from "@domain/identity"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
@@ -560,6 +567,23 @@ Deno.test("the user list and the detail say where each person's picture stands",
     expect(listed.get(refused.id)).toBe(PictureState.Refused)
     expect(listed.get(none.id)).toBe(null)
     expect((await db.admin.find(refused.id))?.pictureState).toBe(PictureState.Refused)
+  })
+})
+
+Deno.test("the detail says a second factor is on only once its setup is finished", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const rows = [
+      { mfa: UserMFAStatus.NOT_CONFIGURED, on: false },
+      { mfa: UserMFAStatus.CONFIGURATION_NOT_FINISHED, on: false },
+      { mfa: UserMFAStatus.CONFIGURED, on: true },
+    ]
+    for (const { mfa, on } of rows) {
+      const person = await signUp(app, `mfa${mfa}@example.com`)
+      await sql`UPDATE users SET mfa = ${mfa} WHERE id = ${person.id}`
+      expect((await readAdminUserParts(sql, person.id)).twoFactorOn).toBe(on)
+    }
+    expect((await readAdminUserParts(sql, 0)).twoFactorOn).toBe(false)
   })
 })
 
