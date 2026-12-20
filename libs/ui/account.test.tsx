@@ -484,7 +484,7 @@ describe("AppFrame", () => {
     expect(marked("true")).toEqual(["/groups"])
   })
 
-  it("marks Notes as the section of the tags pages while the notes are on, and nothing when off", async () => {
+  it("marks Notes as the section of the tags pages while the notes are on, and Tags when off", async () => {
     const at = (path: string, notes = true) => (
       <AppFrame user={ada} onSignOut={() => {}} currentPath={path} notes={notes} unreadCount={0}>
         page

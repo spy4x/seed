@@ -194,7 +194,8 @@ export function shortcutsMenuItems(
  * - The bottom is the connection while it is not live, Notifications with its unread count, and the
  *   account menu: the person's name and portrait, which open the profile, then Tags (only with the
  *   notes on), then Billing for the owner of the selected group where the screens may sell, then
- *   Keyboard shortcuts on a device with a fine pointer, then Sign out. The theme is chosen on the profile only.
+ *   Keyboard shortcuts on a device with a fine pointer, then Sign out. The theme is chosen on the
+ *   profile only.
  *
  * On a phone the tab bar's last slot is "Account": the avatar with the unread count, opening a sheet
  * with "Search", the groups ({@link GroupSheet}), Notifications and the account's choices.
