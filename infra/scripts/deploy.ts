@@ -44,7 +44,8 @@
  * the `sourcemaps` service uploads). Compose's one-shot `migrate` service applies
  * pending migrations before the API and the worker start, and a failed migration fails this step.
  * That task refuses a host port something else holds before it changes anything, and starts the
- * product before the optional services (compose-checks.ts). Last, once the app is up, it removes
+ * product before the optional services, then waits for the product's health checks, and fails when
+ * one is unhealthy (compose-checks.ts). Last, once the app is up, it removes
  * dangling images (`image prune --force`, with the engine `CONTAINER_PROVIDER` names) so old builds
  * do not fill the server's disk; a failed prune only warns.
  *

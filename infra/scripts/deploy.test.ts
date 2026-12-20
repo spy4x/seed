@@ -215,7 +215,7 @@ Deno.test("a failed image prune only warns: the deploy still succeeds", async ()
   expect(ran.at(-1)).toBe("Removing unused images")
 })
 
-Deno.test("a failed start stops the deploy before the image prune", async () => {
+Deno.test("a failed start, an unhealthy API included, stops the deploy before the image prune", async () => {
   const { code, ran } = await runWith({ "Starting the app": 3 })
   expect(code).toBe(3)
   expect(ran.at(-1)).toBe("Starting the app")
