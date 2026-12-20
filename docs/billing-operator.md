@@ -101,8 +101,11 @@ A Stripe customer holds the card, name, address and invoices of the owner who ch
 cannot move a subscription to another customer. So a transfer never gives the new owner the old
 owner's customer, and never charges the old owner's card again without their say:
 
-1. **A subscription that still renews blocks the transfer:** 409 `SUBSCRIPTION_RENEWS`. The owner
-   cancels it in the portal first, at the end of the paid period.
+1. **A subscription that still renews is cancelled at the end of its paid period.** The transfer
+   goes through and queues the worker's job `billing.handover-cancel`, which asks Stripe for the
+   cancel and retries with backoff while Stripe fails; Stripe's webhook then records it. A job the
+   worker gave up on leaves the subscription renewing: cancel it at its period's end in Stripe by
+   hand. The Jobs module refuses to cancel a waiting run of this job.
 2. **The old customer is handed over for good.** The app opens no portal for it, for the new owner
    or the old one. No later event of that customer takes the group back.
 3. **The group keeps its plan until the paid period ends.** Nothing is charged, and no seats change.
