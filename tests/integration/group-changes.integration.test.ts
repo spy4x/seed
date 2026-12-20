@@ -217,6 +217,37 @@ Deno.test("group changes against Postgres", async (t) => {
       expect(seen).toContain(moved.id)
     })
 
+    await t.step("a page ends where the parts together reach the limit", async () => {
+      const mixed = (await groups.create({ id: uuidV7(), name: "Mixed" }, owner)).group.id
+      const old = await create(mixed, "Old")
+      const start = await current(sql, mixed)
+      // One part alone holds more than the limit (3): the boundary is its fourth sequence.
+      const sequences: number[] = []
+      for (const title of ["A", "B", "C", "D"]) {
+        await create(mixed, title)
+        sequences.push(await current(sql, mixed))
+      }
+      await tags.create({ groupId: mixed, id: uuidV7(), name: "T1", color: "#dc2626" }, owner)
+      const alone = page(await readGroupChanges(sql, CHANGES_AGGREGATES, mixed, start, 3))
+      expect(alone.through).toBe(sequences[2])
+      expect(alone.more).toBe(true)
+      // Notes, tags and a tombstone interleaved, no part holding four: the fourth change overall.
+      const from = await current(sql, mixed)
+      await tags.create({ groupId: mixed, id: uuidV7(), name: "T2", color: "#dc2626" }, owner)
+      await create(mixed, "E")
+      const third = await current(sql, mixed)
+      await notes.delete({ groupId: mixed, id: old.id, expectedVersion: old.version }, owner)
+      await tags.create({ groupId: mixed, id: uuidV7(), name: "T3", color: "#dc2626" }, owner)
+      const combined = page(await readGroupChanges(sql, CHANGES_AGGREGATES, mixed, from, 3))
+      expect(combined.through).toBe(third + 1)
+      expect(combined.tombstones).toEqual([{ kind: "notes", id: old.id }])
+      expect(combined.more).toBe(true)
+      // Fewer changes than the limit plus one: the last page.
+      const last = page(await readGroupChanges(sql, CHANGES_AGGREGATES, mixed, third, 3))
+      expect(last.more).toBe(false)
+      expect(last.through).toBe(last.current)
+    })
+
     await t.step("a cursor ahead of the group's sequence is too old", async () => {
       const now = await current(sql, groupId)
       expect(await call(viewer, { groupId, after: now + 1 })).toEqual({
