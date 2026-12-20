@@ -572,7 +572,7 @@ test.describe("what a device keeps", () => {
         ...editQueuedLastWeek(groupId, noteId),
         attempted: true,
         status: "conflict",
-        conflict: { reason: "version" },
+        conflict: { reason: "rejected", message: `Not allowed.`, server: null },
       })
       await gotoApp(page, "/profile/security", page.locator("[data-e2e=session-current]"))
 
