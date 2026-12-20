@@ -36,8 +36,8 @@
 #     the end. Every run therefore builds from the start, which takes a minute or two.
 # Left unset, the specs that start the app with no network (`OFFLINE_SPECS` of
 # `e2e-local-plan.ts`) get the built SPA and every other spec the dev server
-# (docs/offline-app-shell.md says why). One Playwright pass has one server, so a run makes two passes when
-# it needs both: the dev server first, then the built SPA in its place.
+# (docs/offline-app-shell.md says why). One Playwright pass has one server, so a run makes two
+# passes when it needs both: the dev server first, then the built SPA in its place.
 #   deno task e2e:local                                            two passes: every spec
 #   deno task e2e:local e2e/notes.e2e.ts                           one pass, dev server
 #   deno task e2e:local e2e/offline.e2e.ts e2e/local-data.e2e.ts   one pass, built SPA
@@ -54,14 +54,15 @@
 # The API, the worker and Playwright get the variables of this shell: the API mounts no note route,
 # and the specs' warm-up (`e2e/fixtures/stack.ts`) writes no note and opens no notes screen.
 # `SPA_NOTES` and the other variables of `apps/spa/public-env.allow` reach the SPA's `/config.json`
-# whatever serves it: the image and nginx write it with `apps/spa/runtime-config.sh`, and for the dev
-# server the proxy answers with what that script writes. `e2e/notes-off.e2e.ts` runs only then;
-# other specs expect the notes on.
+# whatever serves it: the image and nginx write it with `apps/spa/runtime-config.sh`, and for the
+# dev server the proxy answers with what that script writes. `e2e/notes-off.e2e.ts` runs only
+# then; other specs expect the notes on.
 #   NOTES=false SPA_NOTES=false deno task e2e:local e2e/notes-off.e2e.ts
-# `FILES=false` runs the API without a file store, and the SPA gets `SPA_FILES` from it (docs/files.md).
+# `FILES=false` runs the API without a file store, and the SPA gets `SPA_FILES` from it
+# (docs/files.md).
 #
-# CI runs this script too (.woodpecker/ci-browser.yml), in a container that is thrown away afterwards and
-# has no container tool. Two variables stand in for the containers there:
+# CI runs this script too (.woodpecker/ci-browser.yml), in a container that is thrown away
+# afterwards and has no container tool. Two variables stand in for the containers there:
 #   - `E2E_SERVICES=environment`: Postgres and Valkey are already running and named by `DB_HOST`,
 #     `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME`, `KV_HOSTNAME`, `KV_PORT` and `KV_PASSWORD`. The
 #     script waits for both, connects to `DB_NAME`, drops and creates its own database
