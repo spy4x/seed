@@ -205,7 +205,7 @@ Subquery Scan on notes  (actual time=11.511..12.340 rows=20.00 loops=1)
 Execution Time: 12.864 ms
 ```
 
-The same plan as at L, and the same cost: the search reads 6,486 notes of the 309,000 that match,
+The same plan as at L, and the same cost: the search reads 6,486 notes to find 2,000 of the 309,000 matches,
 whatever the size of the group. "budget invoice" does the same in 21.3 ms (18,050 notes read).
 "zeppelin" uses the new index (`idx_notes_group_search_vector_active`), finds its 1,000 notes in
 11.9 ms and ranks all of them.
