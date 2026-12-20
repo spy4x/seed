@@ -13,8 +13,9 @@ requires both.
 
 `ci.yml` runs on every pull request, every push to `main`, every release tag `v<digit>*` and the
 nightly run on `main` (below); `ci-browser.yml` on all of them but a push to `main`. A tag
-`ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). A push to `main` runs only `install`, `audit`, `check`, `secrets`, the four image steps and `android`: its pull
-request already ran the rest. A push to any other branch runs nothing: open a pull request to run
+`ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)), and the `image-scan` cron only `image-scan.yml`
+([The weekly image scan](#the-weekly-image-scan)). A push to `main` runs only `install`, `audit`,
+`check`, `secrets`, the four image steps and `android`: its pull request already ran the rest. A push to any other branch runs nothing: open a pull request to run
 the pipeline. This is the one list of CI's steps; other pages link here.
 
 A pull request opened before the split into two workflows reports no `ci/woodpecker/pr/ci-browser`
@@ -223,6 +224,38 @@ as `@daily`, with no seconds field, in the cron's time zone, UTC unless set. A p
 `ci.yml` and `ci-browser.yml` creates its own cron the same way, but at its own hour, one that no
 other repository on the same CI agent uses: the nightly run takes about an hour, and two at once on
 one agent make the browser suites time out. 02:00 UTC is Seed's.
+
+## The weekly image scan
+
+New CVEs land in the OS packages of the Docker images while the code stays the same, so
+`.woodpecker/image-scan.yml` runs every Sunday at 04:00 UTC (after the nightly run, so the two do not
+share the agent). It builds the images with kaniko, scans each with
+[osv-scanner](https://github.com/google/osv-scanner) and runs `deno audit`. Only the `image-scan`
+cron starts it: no pull request or push does, so they take no longer.
+
+It covers the base image (`Dockerfile.base`), `api-node`, `api-bun`, `mpa-node` and `mpa-bun`, which
+kaniko builds without a registry, and the nginx image that the SPA and the admin app end on, which
+crane pulls. The `api` and `mpa` images add only app files to the base, so the base's OS packages
+are theirs, and `deno audit` covers their JS dependencies.
+
+The `gate` step (`infra/scripts/osv-gate.ts`) turns red for a vulnerability rated high or critical
+(CVSS 7.0 or more) that a newer package version fixes, and names the image, the CVE and the
+package. One with no fix, a lower rating or no rating does not fail it. A red run means a base
+image has gone stale: bump its digest (the `FROM` line the finding's image starts from) to a newer
+build of the same tag; when the registry has none yet, the run stays red until it does. A red `audit` step means a locked npm or JSR package has an
+advisory: update it.
+
+Create the cron once per repository, as the nightly one:
+
+- In the web interface: the repository's settings, **Crons**, name `image-scan`, branch `main`,
+  schedule `0 4 * * 0`.
+- Or with the API and a personal access token:
+
+  ```sh
+  curl -fsS -X POST -H "Authorization: Bearer $WOODPECKER_TOKEN" -H 'Content-Type: application/json' \
+    -d '{"name":"image-scan","branch":"main","schedule":"0 4 * * 0"}' \
+    "$WOODPECKER_SERVER/api/repos/<repo id>/cron"
+  ```
 
 ## Deploy on every push to main
 
