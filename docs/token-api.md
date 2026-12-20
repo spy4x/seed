@@ -209,7 +209,7 @@ An `Idempotency-Key` header works as it does on a create.
 `GET /api/v1/groups/{groupId}/notes/search?q={text}`
 
 Answers `{ "notes": [{ "id", "groupId", "title", "snippet", "updatedAt" }] }`: up to 20 of the
-group's live notes whose title or body hold every word of `q`, best match first. `snippet` is the
+group's live notes whose title or body hold every word of `q`, best match first among the newest 2,000 matches. `snippet` is the
 text around the first match, never the whole body.
 
 - `q`: 2 to 200 characters. A word also finds longer words that start with it.
