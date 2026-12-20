@@ -41,6 +41,8 @@ import {
   type GroupColor,
   GroupRole,
   OPERATOR_DETAIL,
+  PRODUCT_ACTIVITY_KINDS,
+  type ProductActivityKind,
 } from "@domain/groups"
 import { ADMIN_FILE_AUDIT_KINDS, type UserRole } from "@domain/identity"
 import { attachmentFiles, type AttachmentKind } from "@server/attachments/kind.ts"
@@ -315,15 +317,37 @@ type ExportRowRaw = Pick<
   "id" | "at" | "actorId" | "actorName" | "actorEmail" | "details"
 >
 
+/** The numeric details the admin app receives for each Seed kind: what its sentence reads. */
+const ADMIN_NUMBERS: Record<string, readonly string[]> = {
+  "group.member_role_changed": [`from`, `to`],
+  "group.invitation_created": [`role`],
+  "group.invitation_revoked": [`role`],
+  "group.member_removed": [`role`],
+  "group.data_moved_out": [`count`],
+  "group.data_moved_in": [`count`],
+  "group.imported": [`count`],
+  "note.moved_out": [`count`],
+  "note.moved_in": [`count`],
+  "tag.deleted": [`notes`],
+}
+
 /**
- * Only the numeric facts of an audit row's details: roles and counts. A note's title, a tag's name
- * or a group's old name are strings, and never leave the API. The operator marker becomes
- * {@link AdminGroupActivityEvent.byOperator} instead.
+ * Only the numeric facts an event's kind lists: Seed's roles and counts in `ADMIN_NUMBERS`, or a
+ * product kind's `adminNumbers`. Any other number (an amount a product wrote, an owner's id) and
+ * every string, such as a note's title, a tag's name or a group's old name, never leave the API.
+ * The operator marker becomes {@link AdminGroupActivityEvent.byOperator} instead.
  */
-export function numericDetails(details: AuditDetails): Record<string, number> {
+export function numericDetails(
+  kind: string,
+  details: AuditDetails,
+  productKinds: readonly ProductActivityKind[] = PRODUCT_ACTIVITY_KINDS,
+): Record<string, number> {
+  const listed = ADMIN_NUMBERS[kind] ??
+    productKinds.find((product) => product.kind === kind)?.adminNumbers ?? []
   const kept: Record<string, number> = {}
-  for (const [key, value] of Object.entries(details ?? {})) {
-    if (key !== OPERATOR_DETAIL && typeof value === `number`) kept[key] = value
+  for (const key of listed) {
+    const value = details?.[key]
+    if (typeof value === `number`) kept[key] = value
   }
   return kept
 }
@@ -506,7 +530,7 @@ export async function readAdminGroup(
       target: row.targetId === null
         ? null
         : { userId: row.targetId, name: row.targetName || row.targetEmail || `` },
-      details: numericDetails(row.details),
+      details: numericDetails(row.kind, row.details),
       byOperator: row.details?.[OPERATOR_DETAIL] === 1,
     })),
     exports: exportRows.slice(0, ADMIN_GROUP_EXPORTS_LIMIT).map((row): AdminGroupExport => ({

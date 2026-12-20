@@ -103,8 +103,9 @@ export interface AdminActivityPerson {
 }
 
 /**
- * One entry of the group's activity log. Only its numeric facts are kept (roles, counts): a note's
- * title or a tag's name never leaves the API, so a sentence names the act alone.
+ * One entry of the group's activity log. Only the numbers its kind lists are kept (roles, counts):
+ * any other number, a note's title or a tag's name never leaves the API, so a sentence names the
+ * act alone.
  */
 export interface AdminGroupActivityEvent {
   id: string
