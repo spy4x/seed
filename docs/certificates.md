@@ -1,7 +1,5 @@
 # HTTPS certificates
 
-> Also on the website: [seedsaas.com/docs/certificates](https://seedsaas.com/docs/certificates).
-
 How the proxy gets a certificate for every host, how to retry one that failed, and how to send
 other hosts to the website.
 

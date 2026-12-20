@@ -1,7 +1,5 @@
 # The catalog
 
-> Also on the website: [seedsaas.com/docs/catalog](https://seedsaas.com/docs/catalog).
-
 This page shows how to turn on a shop's catalog, edited in the admin panel and read by the public
 website, and how its tracking links count where visitors come from.
 

@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { walk } from "@std/fs/walk"
 import { fromFileUrl } from "@std/path"
 import { renderApiDocs } from "./api-docs.ts"
 import { REPOSITORY_URL } from "./brand.ts"
@@ -9,7 +10,6 @@ import {
   docNeighbours,
   firstSentence,
   isPublishedDoc,
-  pointerLine,
   PUBLISHED_GUIDES,
   readDoc,
   rewriteDocLinks,
@@ -156,16 +156,21 @@ describe(`the published guides`, () => {
     }
   })
 
-  it(`imports every published guide from the file it names, which starts with its pointer to the website`, async () => {
-    for (const { file, slug, text } of PUBLISHED_GUIDES) {
+  it(`imports every published guide from the file it names, which starts with its heading`, async () => {
+    for (const { file, text } of PUBLISHED_GUIDES) {
       const source = await Deno.readTextFile(`${ROOT}${file}`)
       expect(text === source, file).toBe(true)
-      expect(source.split(`\n`).slice(0, 3), file).toEqual([
-        expect.stringMatching(/^# /),
-        ``,
-        pointerLine(slug),
-      ])
+      expect(source.split(`\n`)[0], file).toMatch(/^# /)
     }
+  })
+
+  it(`keeps seedsaas.com pointer lines out of every doc, as the sync copies docs into products`, async () => {
+    const pointing: string[] = []
+    for await (const entry of walk(`${ROOT}docs`, { exts: [`.md`] })) {
+      const text = await Deno.readTextFile(entry.path)
+      if (/^> Also on the website: .*seedsaas\.com/m.test(text)) pointing.push(entry.path)
+    }
+    expect(pointing).toEqual([])
   })
 
   it(`resolves every link of every published guide: a guide and its section, a section here, a file on GitHub`, async () => {

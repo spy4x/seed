@@ -175,6 +175,15 @@ export function blogWordCount(markdown: string): { count: number; unit: `words` 
 /** The catalog keys of the editor's own messages start with this; any other message is the API's. */
 const OWN_MESSAGE = `AdminBlogEditor.`
 
+/** Why {@link isHttpsUrl} refused a link: a user name or password in an https link, else not https. */
+function linkError(link: string): string {
+  if (!URL.canParse(link)) return `AdminBlogEditor.httpsCover`
+  const { protocol, username, password } = new URL(link)
+  return protocol === `https:` && (username !== `` || password !== ``)
+    ? `AdminBlogEditor.linkCredentials`
+    : `AdminBlogEditor.httpsCover`
+}
+
 /**
  * The messages the editor shows before it sends anything, as catalog keys: the state that holds
  * them has no translator, and the screen translates them ({@link blogErrorText}). The API checks
@@ -191,12 +200,12 @@ export function blogDraftErrors(draft: BlogDraft, publishing = false): BlogFormE
     errors.description = `AdminBlogEditor.descriptionTooLong`
   }
   const cover = draft.coverUrl.trim()
-  if (cover !== `` && !isHttpsUrl(cover)) errors.coverUrl = `AdminBlogEditor.httpsCover`
+  if (cover !== `` && !isHttpsUrl(cover)) errors.coverUrl = linkError(cover)
   if (cover !== `` && draft.coverAlt.trim() === ``) {
     errors.coverAlt = `AdminBlogEditor.describeCover`
   }
   const author = draft.authorUrl.trim()
-  if (author !== `` && !isHttpsUrl(author)) errors.authorUrl = `AdminBlogEditor.httpsCover`
+  if (author !== `` && !isHttpsUrl(author)) errors.authorUrl = linkError(author)
   if (publishing && draft.bodyMd.trim() === ``) errors.bodyMd = `AdminBlogEditor.emptyPost`
   return errors
 }

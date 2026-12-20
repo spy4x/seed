@@ -1,7 +1,5 @@
 # Building a product on Seed
 
-> Also on the website: [seedsaas.com/docs/products](https://seedsaas.com/docs/products).
-
 This page starts a product as a copy of Seed and keeps it taking Seed's later changes: fixes,
 security updates and new features.
 

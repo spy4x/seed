@@ -1,7 +1,5 @@
 # Link two aggregates
 
-> Also on the website: [seedsaas.com/docs/aggregate-relations](https://seedsaas.com/docs/aggregate-relations).
-
 This page links one aggregate to another, with tags and notes as the worked example. A note names
 its tags by id (`tagIds`), and a tag knows nothing of notes. Here the tag is the **parent** and the
 note the **child**.

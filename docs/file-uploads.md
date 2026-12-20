@@ -1,7 +1,5 @@
 # Add file uploads to a feature
 
-> Also on the website: [seedsaas.com/docs/file-uploads](https://seedsaas.com/docs/file-uploads).
-
 This page shows how a feature lets people upload and download files through the file store, and
 how it has photos made safe and small.
 

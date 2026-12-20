@@ -22,7 +22,8 @@ An edit of a note's title, from one tab until another tab of a member shows it.
    (`apps/api/routes/call.ts`) serve one table of operations (`apps/api/services/realtimeHub.ts`).
    `note.update` (`apps/api/features/notes/operations.ts`) parses the payload and puts a
    `NoteUpdateCommand` on the command bus.
-5. **Bus.** The session gate (`apps/api/cqrs/session-gate.ts`), then the idempotency and
+5. **Bus.** The session gate and, for a command, the refusal of a read-only "view as" session
+   (`apps/api/cqrs/session-gate.ts`), then the idempotency and
    entitlement middlewares (`apps/api/cqrs/+init.ts`), then the handler
    (`createNoteUpdateHandler`, `apps/api/features/notes/handlers.ts`), which checks the role.
 6. **Postgres.** `PostgresNoteRepository.update` (`libs/server/notes/postgres-note-repository.ts`)

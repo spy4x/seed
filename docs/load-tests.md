@@ -1,7 +1,5 @@
 # Run the load tests
 
-> Also on the website: [seedsaas.com/docs/load-tests](https://seedsaas.com/docs/load-tests).
-
 How to run the k6 load scenarios, build a large test group, and measure that group on a device.
 
 **You need** the local development stack ([Development](development.md)) and Docker or Podman.

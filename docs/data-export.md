@@ -1,7 +1,5 @@
 # A person's data export
 
-> Also on the website: [seedsaas.com/docs/data-export](https://seedsaas.com/docs/data-export).
-
 This page shows how a person downloads a copy of everything the product holds about them, and how
 to add a new table to that copy.
 
