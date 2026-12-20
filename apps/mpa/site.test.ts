@@ -731,6 +731,21 @@ describe("the public website", () => {
     }
   })
 
+  it("preloads the mono font on each language's home page only, the sans font everywhere", async () => {
+    const preloads = async (path: string) => {
+      const { html } = await page(path)
+      return ["geist-sans", "geist-mono"].map((name) =>
+        html.includes(
+          `<link rel="preload" href="${asset(`/fonts/${name}-latin-cyrillic.var.woff2`)}"`,
+        )
+      )
+    }
+
+    expect(await preloads(`/de`)).toEqual([true, true])
+    expect(await preloads(`/pricing`)).toEqual([true, false])
+    expect(await preloads(`/de/pricing`)).toEqual([true, false])
+  })
+
   it("names Seed among boilerplates in the comparison's description", async () => {
     const compare = (await page("/compare")).html
 
@@ -1518,14 +1533,14 @@ describe("the public website", () => {
     expect(chosenFile(srcset, 160 * 2)).toBe(`/anton/photo-320.webp`)
   })
 
-  it("shows the API reference from docs/token-api.md, with its sections and the footer link to it", async () => {
+  it("shows the API reference from docs/token-api.md, with its sections and no second docs link in the footer", async () => {
     const { status, html } = await page("/docs/api")
 
     expect(status).toBe(200)
     expect(headingOne(html)).toBe("API reference")
     expect(html).toContain(`<h2 id="quick-start">Quick start</h2>`)
     expect(hrefOf(linkNamed(html, "Quick start"))).toBe("#quick-start")
-    expect(hrefOf(linkNamed(html, "API docs"))).toBe("/docs/api")
+    expect(linkNamed(html, "API docs")).toBeUndefined()
     expect(hrefOf(linkNamed(html, "docs/token-api.md"))).toBe(
       `${REPOSITORY_URL}/blob/main/docs/token-api.md`,
     )

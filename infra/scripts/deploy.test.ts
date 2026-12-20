@@ -367,7 +367,7 @@ Deno.test("no deploy step is planned for an env file that holds an example passw
   await expect(planFromEnvFile(ENV_FILE, reader(files))).rejects.toThrow("KV_PASSWORD")
 })
 
-Deno.test("a deploy whose env file keeps the example's ENV=dev, or sets none, is refused", async () => {
+Deno.test("a deploy whose env file keeps the example's ENV=dev, sets another value or none, is refused", async () => {
   const example = await readEnvFile(EXAMPLE_ENV_FILE)
   expect(example.ENV).toBe("dev")
   const safe = await safeValues()
@@ -377,6 +377,11 @@ Deno.test("a deploy whose env file keeps the example's ENV=dev, or sets none, is
   }
   await expect(planFromEnvFile(ENV_FILE, reader(files))).rejects.toThrow(
     `${ENV_FILE} sets ENV=dev, and a server runs ENV=prod only`,
+  )
+
+  files[ENV_FILE] = { ...safe, ENV: "preview" }
+  await expect(planFromEnvFile(ENV_FILE, reader(files))).rejects.toThrow(
+    `${ENV_FILE} sets ENV=preview`,
   )
 
   const { ENV: _, ...withoutEnv } = safe

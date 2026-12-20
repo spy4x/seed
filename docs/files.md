@@ -1,7 +1,5 @@
 # The file store
 
-> Also on the website: [seedsaas.com/docs/files](https://seedsaas.com/docs/files).
-
 This page sets up where Seed keeps files: the bundled Garage server, or another S3 store such as
 Hetzner Object Storage.
 

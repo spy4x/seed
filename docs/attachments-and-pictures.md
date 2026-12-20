@@ -1,7 +1,5 @@
 # Attachments and profile pictures
 
-> Also on the website: [seedsaas.com/docs/attachments-and-pictures](https://seedsaas.com/docs/attachments-and-pictures).
-
 This page explains the two features Seed builds on the file store: files kept on a record, such as
 a note, and a person's picture in place of their initials.
 

@@ -139,6 +139,7 @@ export default {
   "Reason.LINK_NOT_FOUND": "这个链接已不存在。",
   "Reason.MEMBER_NOT_FOUND": "此人不是这个群组的成员。",
   "Reason.MFA_REQUIRED": "请先输入一次性验证码。",
+  "Reason.VIEW_ONLY": "你正以账户本人的身份查看此账户，因此无法更改。",
   "Reason.HAS_SHARES": "这个渠道已有分享记录，只能归档。",
   "Reason.NAME_MISMATCH": "这不是群组的名称，请按显示的内容准确输入。",
   "Reason.NAME_TAKEN": "已有其他渠道使用这个名称。",

@@ -1,7 +1,5 @@
 # Settings
 
-> Also on the website: [seedsaas.com/docs/settings](https://seedsaas.com/docs/settings).
-
 Every variable of the env file, `infra/envs/.env.example`, in the file's own groups.
 
 `deno task init` copies the example to `infra/envs/.env` for development and generates its secrets.
