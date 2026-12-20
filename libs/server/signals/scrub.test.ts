@@ -67,8 +67,8 @@ Deno.test(`redacts GitHub, Stripe and Slack tokens by their prefix`, () => {
   const cases: [string, string][] = [
     [`ghp_abcdefghijklmnopqrstuvwxyz0123456789`, `<REDACTED:SECRET>`],
     [`github_pat_11ABCDEFG0abcdefghijkl_mnopqrstuvwxyz`, `<REDACTED:SECRET>`],
-    [`sk_live_51Habcdefghijklmn`, `<REDACTED:SECRET>`],
-    [`sk_test_51Habcdefghijklmn`, `<REDACTED:SECRET>`],
+    [`sk_live_51Habcdefghijklmn`, `<REDACTED:SECRET>`], // gitleaks:allow
+    [`sk_test_51Habcdefghijklmn`, `<REDACTED:SECRET>`], // gitleaks:allow
     [`xoxb-123-456-abc`, `<REDACTED:SECRET>`],
     [
       `failed with ghp_abcdefghijklmnopqrstuvwxyz0123456789 today`,

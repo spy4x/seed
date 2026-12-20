@@ -35,3 +35,6 @@ e33c4e94a332771b51fbfcb01e154e6d20d438be:infra/envs/.env.example:generic-api-key
 4a08b2fa4891134177d45245e68f98b425f48fae:apps/front/web-client/src/firebase-messaging-sw.js:gcp-api-key:11
 # Branch v1 only, an Nx Cloud token the owner confirmed is outdated (#494).
 2717e6f1dadc7b58e80caeac90f01a2df2873685:nx.json:generic-api-key:22
+# Test fixture: made-up Stripe keys the scrubber test redacts.
+f732422c5fa9205d11d7899a0c68e1df783a228b:libs/server/signals/scrub.test.ts:stripe-access-token:70
+f732422c5fa9205d11d7899a0c68e1df783a228b:libs/server/signals/scrub.test.ts:stripe-access-token:71
