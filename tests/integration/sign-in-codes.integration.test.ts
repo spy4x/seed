@@ -1104,6 +1104,61 @@ Deno.test("with SIGN_UP=invite a one-use link admits one account by sign-in code
   }, "invite")
 })
 
+Deno.test("with SIGN_UP=invite a sign-in code for another address than the invitation's makes no account", async () => {
+  await withFixture(async (fixture) => {
+    const invitation = await invitationFor(fixture, "ada@example.com")
+    const users = await fixture.count("users")
+    const browser = fixture.browser()
+    const code = await fixture.codeFor(browser, "eve@example.com")
+
+    const verified = await browser.call("POST", "/auth/code/verify", { code, invitation })
+
+    expect(verified).toMatchObject(closed)
+    expect(await fixture.count("users")).toBe(users)
+    expect(await invitationUse(fixture.sql)).toMatchObject({ uses: 0 })
+  }, "invite")
+})
+
+Deno.test("with SIGN_UP=invite a password sign-up verified with an invitation for another address makes no account", async () => {
+  await withFixture(async (fixture) => {
+    // A link lets eve's request pass the gate; her verify then carries ada's invitation instead.
+    const link = await invitationFor(fixture, null)
+    const adas = await invitationFor(fixture, "ada@example.com")
+    const users = await fixture.count("users")
+    const browser = fixture.browser()
+    expect((await askSignUp(browser, "eve@example.com", link)).status).toBe(200)
+    const code = await fixture.mailedCode("eve@example.com")
+
+    const verified = await browser.call("POST", "/auth/password/sign-up/verify", {
+      code,
+      invitation: adas,
+    })
+
+    expect(verified).toMatchObject(closed)
+    expect(await fixture.count("users")).toBe(users)
+  }, "invite")
+})
+
+Deno.test("with SIGN_UP=invite two sign-in codes verified together on a one-use link admit one account", async () => {
+  await withFixture(async (fixture) => {
+    const invitation = await invitationFor(fixture, null)
+    const users = await fixture.count("users")
+    const ada = fixture.browser()
+    const eve = fixture.browser()
+    const adaCode = await fixture.codeFor(ada, "ada@example.com")
+    const eveCode = await fixture.codeFor(eve, "eve@example.com")
+
+    const answers = await Promise.all([
+      ada.call("POST", "/auth/code/verify", { code: adaCode, invitation }),
+      eve.call("POST", "/auth/code/verify", { code: eveCode, invitation }),
+    ])
+
+    expect(answers.map((answer) => answer.status).sort()).toEqual([200, 403])
+    expect(await fixture.count("users")).toBe(users + 1)
+    expect(await invitationUse(fixture.sql)).toEqual({ uses: 1, members: 2 })
+  }, "invite")
+})
+
 Deno.test("with SIGN_UP=invite a sign-in code of an existing account still signs in", async () => {
   await withFixture(async (fixture) => {
     await fixture.account("ada@example.com")

@@ -2034,3 +2034,46 @@ Deno.test("with SIGN_UP=invite a one-use link admits one provider sign-up, who j
     expect({ uses: use.uses, members: use.members }).toEqual({ uses: 1, members: 2 })
   })
 })
+
+// The confirm route's body is optional (`{ invitation }` only matters with SIGN_UP=invite): none or
+// `Content-Length: 0` confirms, a body it cannot parse is refused and makes nothing.
+const confirmBodies: [string, () => BodyInit | undefined, Record<string, string>, number][] = [
+  ["no body", () => undefined, {}, 201],
+  ["Content-Length: 0", () => undefined, { "content-length": "0" }, 201],
+  ["a malformed JSON body", () => `{`, {}, 400],
+  [
+    "an empty chunked body",
+    () => new ReadableStream({ start: (controller) => controller.close() }),
+    {},
+    400,
+  ],
+]
+
+for (const [name, body, headers, status] of confirmBodies) {
+  Deno.test(`confirming a provider sign-up with ${name} answers ${status}`, async () => {
+    await withSchema(async (sql) => {
+      const app = buildApp(sql, { ada: ADA })
+      const visitor = browser(app)
+      expect(target(await visitor.through("google", "ada"))).toBe("/sign-up/confirm")
+
+      const confirmed = await app.app.request("http://local/auth/sign-up/confirm", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          origin: ORIGIN,
+          "sec-fetch-site": "same-origin",
+          "x-real-ip": "203.0.113.42",
+          cookie: [...visitor.cookies].map(([key, value]) => `${key}=${value}`).join("; "),
+          ...headers,
+        },
+        body: body(),
+        // @ts-expect-error `duplex` is not in the DOM typings; a stream body needs it
+        duplex: "half",
+      })
+
+      expect(confirmed.status).toBe(status)
+      const made = status === 201 ? 1 : 0
+      expect(await accounts(sql)).toEqual({ authUsers: made, profiles: made })
+    })
+  })
+}
