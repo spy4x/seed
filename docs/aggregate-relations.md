@@ -24,7 +24,7 @@ You need:
 - **A move whose tags do not fit is refused whole** (`TAG_LIMIT_REACHED`). Moving the notes without
   their tags would lose them silently.
 - **Offline, the parent's collection comes first** in `offline/index.ts`, and the child names it in
-  its `dependencies` (`parents`, `on`, `without`). The four rules are in
+  its `dependencies`. The fields are `parents`, `on` and `without`. The four rules are in
   [offline-writes.md](offline-writes.md#tags-and-what-a-parent-means).
 - **The child's screens read the parent's store** (`state/tags.ts`) for their picker, labels and
   filter. The filter lives in the address (`useUrlFilters`) and runs over the local list.

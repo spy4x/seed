@@ -46,8 +46,12 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 | Replace | The "have it built" card          | `components/pricing-ways.tsx`                                 |
 | Delete  | The founders link and its events  | `error-page.tsx`, `founders-page`, `book-call` and `hire-me` in `docs/analytics.md` |
 
-`hire.ts` is also imported by `[[lang]]/pricing.tsx`, `[[lang]]/for-founders.tsx`,
-`routes/index.tsx`, `components/two-paths.tsx` and `site.test.ts`. The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
+`hire.ts` is also imported by:
+
+- `[[lang]]/pricing.tsx` and `[[lang]]/for-founders.tsx`;
+- `routes/index.tsx`, `components/two-paths.tsx` and `site.test.ts`.
+
+The pricing FAQ on how `HIRE_PRICES.mvpFrom` is worked out goes with it.
 
 ## Seed's own pages and copy
 
@@ -76,21 +80,25 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 
 **`/compare` has more parts.** Also delete:
 
-- its entries in `pages.ts` (`/compare` and the `COMPARE_PAGES` ones), and its `OG_IMAGES` key and
-  image `static/og/compare.png`;
-- its `SECTION_PAGES` entry and its `SEARCH_ALIASES` in `search.ts`, and the compare routes and
-  paths in `site.test.ts`, `search.test.ts` and `rtl.test.ts`;
-- the `compare-source` event in `docs/analytics.md`, and `e2e/mpa/compare.mpa.ts`, which also
-  walks `/compare/shipfast`;
-- the links to it: "Compare" in `site.tsx`, "How Seed compares" in `[[lang]]/features.tsx` and
-  `[[lang]]/features/[slug].tsx`, and "the comparison" in `routes/index.tsx`.
+- its entries in `pages.ts` (`/compare` and the `COMPARE_PAGES` ones);
+- its `OG_IMAGES` key and image `static/og/compare.png`;
+- its `SECTION_PAGES` entry and its `SEARCH_ALIASES` in `search.ts`;
+- the compare routes and paths in `site.test.ts`, `search.test.ts` and `rtl.test.ts`;
+- the `compare-source` event in `docs/analytics.md`;
+- `e2e/mpa/compare.mpa.ts`, which also walks `/compare/shipfast`;
+- the links to it:
+  - "Compare" in `site.tsx`;
+  - "How Seed compares" in `[[lang]]/features.tsx` and `[[lang]]/features/[slug].tsx`;
+  - "the comparison" in `routes/index.tsx`.
 
 **Your own plans on /pricing.** Seed is free, so its `/pricing` shows no plans: the demo's plans
-sit under billing on `/features` (`FeatureDemoPlans`), as an example. A product sells its own, so
-it removes `<FeatureDemoPlans />` and its `billing` line from `[[lang]]/features.tsx` and puts
-`<PricingDemoPlans />` (`components/pricing-demo-plans.tsx`) after `<PricingWays />` in
-`[[lang]]/pricing.tsx`. The table reads the plans from `libs/domain/billing`; point the
-`FeatureBilling.catalog` link in `features-data.tsx` back at `/pricing`.
+sit under billing on `/features` (`FeatureDemoPlans`), as an example.
+
+A product sells its own, so it removes `<FeatureDemoPlans />` and its `billing` line from
+`[[lang]]/features.tsx`. It puts `<PricingDemoPlans />` after `<PricingWays />` in
+`[[lang]]/pricing.tsx`. That component is `components/pricing-demo-plans.tsx`. The table reads the
+plans from `libs/domain/billing`. Point the `FeatureBilling.catalog` link in `features-data.tsx`
+back at `/pricing`.
 
 **The blog.** The posts load only in demo mode, but they describe Seed. A product writes its posts
 in the admin app, and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script.
@@ -100,47 +108,57 @@ needs no change.
 **The Lighthouse pages.** `lighthouse/lighthouserc.json` measures Seed's own addresses besides the
 shared ones. Delete those of pages the product deleted, and point the rest at the product's own:
 
-- `/compare`, `/compare/shipfast` and `/pt-BR/compare`, gone with `/compare`;
+- `/compare`, `/compare/shipfast` and `/pt-BR/compare`, gone with the compare page;
 - `/admin`, if the product drops the admin panel's page;
-- `/features/sign-in`, `/features/realtime` and `/features/shortcuts`: the product's own feature
-  slugs from `features-data.tsx`;
+- `/features/sign-in`, `/features/realtime` and `/features/shortcuts`. Replace them with the product's
+  own feature slugs, from `features-data.tsx`;
 - `/docs/get-started` and `/docs/capacity`: Seed's own guides. Replace them with guides from the
   product's `docs-list.ts`;
 - `/docs/api`: the token API's reference page, not a guide. With `NOTES=false` it answers 404,
   so delete it until the product documents its own token routes
   ([Adding routes for a product](token-api.md#adding-routes-for-a-product)).
 
-A pull request measures only `QUICK_PATHS` in `lighthouse/quick.ts` (the home page, `/pricing`,
-the fixture blog post, `/docs` and `/app`); each must stay in `lighthouserc.json`, or the check fails.
+A pull request measures only `QUICK_PATHS` in `lighthouse/quick.ts`:
+
+- the home page, `/pricing` and the fixture blog post;
+- `/docs` and `/app`.
+
+Each must stay in `lighthouserc.json`, or the check fails.
 
 **Keep `/changelog` and `/docs`.** They read the product's own history and guides. In
 `changelog-overrides.ts`, set `CHANGELOG_START` to the full hash of the commit that copied Seed
-in, so `/changelog` lists only the changes after it, and empty `CHANGELOG_OVERRIDES`, whose
-numbers are Seed's pull requests. The file is the product's own now:
+in, so `/changelog` lists only the changes after it. Empty `CHANGELOG_OVERRIDES`, whose
+numbers are Seed's pull requests.
+
+The file is the product's own now:
 list `apps/mpa/changelog-overrides.ts` in `.seed/skip`, so Seed's later wording never reaches it.
 Replace the "built by one developer" line in `[[lang]]/changelog.tsx`.
 
 **The product's own guides.** `/docs` publishes the guides listed in `docs-list.ts`, which holds
-nothing else: each guide's import, file, address and line on the index, in groups;
-`DOCS_SITE_ORIGIN`, the address the guides' pointer lines name; and `DOCS_INDEX`, the index's title,
-description and intro. The index puts the list's first guide above the groups. `docs-site.ts`, the
+nothing else:
+
+- each guide's import, file, address and line on the index, in groups;
+- `DOCS_SITE_ORIGIN`, the address the guides' pointer lines name;
+- `DOCS_INDEX`, the index's title, description and intro.
+
+The index puts the list's first guide above the groups. `docs-site.ts`, the
 index page and the tests read everything from that list and stay Seed's, so the product keeps
 taking their fixes.
 
 1. Write the product's guides. They may live in a folder of their own, such as
    `docs/<product>/install.md`; a relative link resolves from the guide's folder, and a link to
    another listed guide opens its page.
-2. Replace `docs-list.ts` with the product's guides, its own `DOCS_SITE_ORIGIN` and `DOCS_INDEX`, and list
-   `apps/mpa/docs-list.ts` in `.seed/skip`.
+2. Replace `docs-list.ts` with the product's guides, its own `DOCS_SITE_ORIGIN` and its own `DOCS_INDEX`.
+   List `apps/mpa/docs-list.ts` in `.seed/skip`.
 3. Start each guide with its pointer line (`pointerLine` in `docs-site.ts`).
-4. Replace the `!docs/…` lines in `/.dockerignore` and the `docs/…` lines in
-   `/infra/deploy/include.txt` with the product's files; keep `docs/token-api.md` in both. For a
+4. Replace the `!docs/…` lines in `/.dockerignore` with the product's files. Do the same for the
+   `docs/…` lines in `/infra/deploy/include.txt`. Keep `docs/token-api.md` in both. For a
    guide in a folder, `include.txt` also needs a line for the folder, such as `docs/<product>/`,
    since rsync skips a file whose folder it was not told to enter. `tests/deploy-list.test.ts`
    fails when a file `.dockerignore` lets in is missing from `include.txt`. A sync that changes these two
    lists may conflict; keep the product's lines.
 5. In `/.woodpecker/ci-browser.yml`, add the folder, such as `docs/<product>/*.md`, to the Lighthouse
-   step's `path` list next to `docs/*.md`, so a pull request that changes a guide measures the
+   step's `path` list. Put it next to `docs/*.md`, so a pull request that changes a guide measures the
    site.
 
 `apps/mpa/docs-site.test.ts` and `tests/dockerignore.test.ts` check each listed guide: its import,
@@ -152,8 +170,8 @@ are marked.
 
 **A website frame of its own.** A product that replaces `SiteFrame` keeps Seed's newsletter
 confirm and unsubscribe pages, the ones a mailed link opens, without copying their token flow.
-`apps/mpa/token-pages.tsx` builds their handlers from a frame the product passes: how to draw a
-page, the screens' `localize`, `onward` and `language`, and its "newsletter off" page. The flow
+`apps/mpa/token-pages.tsx` builds their handlers from a frame the product passes. The frame gives how to
+draw a page, the screens' `localize`, `onward` and `language`, and its "newsletter off" page. The flow
 itself (the API calls, the statuses, `Retry-After`, `Referrer-Policy`, the redirect after a
 finished step) stays Seed's, so a sync brings its fixes:
 

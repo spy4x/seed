@@ -48,8 +48,8 @@ env file, then run `deno task init` again.
 1. Create a bucket and an access key in the store.
 2. Take `files` out of `COMPOSE_PROFILES`.
 3. Set the six `S3_*` settings below to the store's values.
-4. In the bucket's CORS rules, allow `PUT` and `GET` from `https://<DOMAIN>`, with the
-   `content-type` header. The browser now uploads to another origin.
+4. In the bucket's CORS rules, allow `PUT` and `GET` from `https://<DOMAIN>`. Allow the
+   `content-type` header too. The browser now uploads to another origin.
 5. Have the store answer with `X-Content-Type-Options: nosniff` where it can.
 6. If the store's origin differs from the app's, allow it in the SPA's `img-src` too. Otherwise
    every avatar shows initials.
@@ -70,7 +70,7 @@ store out of its checks. Every upload, download and data export answers 409 with
 file store as off.
 
 The apps hide every control that could only fail. Compose passes `FILES` to the SPA as
-`SPA_FILES`, so its `/config.json` says `files: false`, and the API's `GET /api/admin/modules`
+`SPA_FILES`. So its `/config.json` says `files: false`. The API's `GET /api/admin/modules`
 leaves out `files`:
 
 - **The SPA** shows no profile picture row, no "Your data" export row and no link to it on the

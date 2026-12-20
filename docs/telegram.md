@@ -111,7 +111,7 @@ the command menu shows, and a handler that gets the linked person:
 - A person who has not linked gets the steps to link instead.
 - Button presses go in `callbacks`, by `callback_data` prefix. Multi-step talks go in
   `conversations`, kept in Valkey. Both get the linked person the same way.
-- Seed's own commands are `/start`, `/link`, `/unlink` and `/help`. A product command with one of
+- Seed's own commands are `/start`, `/link` and `/unlink`. The fourth is `/help`. A product command with one of
   those names is ignored.
 
 `apps/api/telegram/fake-telegram.ts` is a fake Telegram API for tests. The router, the client and
