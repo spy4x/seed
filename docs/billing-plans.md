@@ -1,7 +1,5 @@
 # Plans and limits
 
-> Also on the website: [seedsaas.com/docs/billing-plans](https://seedsaas.com/docs/billing-plans).
-
 This page shows how to change a plan, add one, or add a new limit that a plan sells.
 
 **You need:** billing set up ([Set up billing](billing.md)).
@@ -122,6 +120,16 @@ write that adds to the count is refused, until the group is under the cap or upg
 
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.
+
+**Free groups per person.** The caps above count per group, so one person may own at most
+`FREE_GROUPS_PER_OWNER` (3, in `libs/domain/billing/plans.ts`) groups on Free that are not deleted.
+Creating a group, importing one from a file and restoring a deleted group on Free are refused past
+it with **402** `FREE_GROUP_LIMIT_REACHED`; the person upgrades or deletes one of their Free
+groups first. The refusal carries no `details` (the socket answers `forbidden`). Paid and gifted
+groups do not count, and restoring one skips this check. A person's first group, an ownership
+transfer and an accepted invitation are not checked. With billing off there is no such cap. The
+count runs outside the write's transaction, so two requests at the same moment can both take the
+last place.
 
 ## The refusal
 

@@ -54,6 +54,7 @@ const REASONS: Record<ErrorReason, true> = {
   FILE_TOO_LARGE: true,
   FILE_TYPE: true,
   FILES_OFF: true,
+  FREE_GROUP_LIMIT_REACHED: true,
   GIFTED_PLAN: true,
   GROUP_NOT_FOUND: true,
   GROUP_SUBSCRIBED: true,
@@ -153,6 +154,7 @@ const REASONS: Record<ErrorReason, true> = {
   VIDEO_NOT_APPROVED: true,
   VIDEO_NOT_DRAFT: true,
   VIDEO_NOT_FOUND: true,
+  VIEW_ONLY: true,
 }
 
 describe(`errors`, () => {

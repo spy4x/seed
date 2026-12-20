@@ -143,6 +143,7 @@ describe("TagsView", () => {
   it("shows the group loading and opens no tags while no group is selected", async () => {
     selectionStore.groupId.value = null
     await mount()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
 
     expect(text()).toContain("Loading the group…")
     expect(text()).not.toContain("This group does not exist.")
@@ -164,6 +165,7 @@ describe("TagsView", () => {
     tagsStore.loading.value = true
     tagsStore.tags.value = []
     await mount()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
 
     expect(text()).toContain("Loading tags…")
     expect(text()).not.toContain("No tags yet")
@@ -173,6 +175,7 @@ describe("TagsView", () => {
     groupsStore.loading.value = true
     tagsStore.tags.value = []
     await mount()
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
 
     expect(text()).toContain("Loading tags…")
     expect(text()).not.toContain("No tags yet")

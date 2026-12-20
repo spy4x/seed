@@ -156,12 +156,15 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "Diese Einladung ist für eine andere E-Mail-Adresse. Melde dich mit dem Konto an, zu dem sie gehört.",
   "Reason.ITEM_NOT_FOUND": "Diesen Artikel gibt es nicht mehr.",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "Du hast schon so viele Gruppen, wie der Free-Tarif erlaubt. Upgrade eine davon oder lösche eine, um eine neue zu erstellen.",
   "Reason.LAST_GROUP": "Du brauchst mindestens eine Gruppe. Erstelle zuerst eine neue.",
   "Reason.LAST_OWNER":
     "Eine Gruppe braucht einen Inhaber. Übertrage die Gruppe zuerst an ein anderes Mitglied.",
   "Reason.LINK_NOT_FOUND": "Diesen Link gibt es nicht mehr.",
   "Reason.MEMBER_NOT_FOUND": "Diese Person ist kein Mitglied der Gruppe.",
   "Reason.MFA_REQUIRED": "Gib zuerst deinen Einmalcode ein.",
+  "Reason.VIEW_ONLY": "Du siehst dieses Konto wie sein Inhaber und kannst es daher nicht ändern.",
   "Reason.HAS_SHARES":
     "Über diesen Kanal wurde schon geteilt, daher kannst du ihn nur archivieren.",
   "Reason.NAME_MISMATCH":

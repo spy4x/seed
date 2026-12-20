@@ -97,6 +97,7 @@ async function download(
     roleOf: async (id, user) => (await groups.getForMember(id, user))?.role ?? null,
     porter: new PostgresGroupPorter(sql, PORTABLE_AGGREGATES),
     newGroupAllowances: () => NO_CAP,
+    freeGroupCap: () => Promise.reject(new Error(`Not used`)),
   })
   return await handler(
     new GroupExportCommand({

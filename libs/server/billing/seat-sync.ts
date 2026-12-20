@@ -6,7 +6,7 @@ import {
   INVITATION_EVENTS,
   PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
-import { JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
+import { currentRequestId, JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /** The worker's job that sets a per-member subscription's quantity to the group's member count. */
@@ -52,9 +52,10 @@ export async function queueSeatSync(
 ): Promise<void> {
   await sql`
     INSERT INTO outbox_events (
-      id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at
+      id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at, request_id
     ) VALUES (
-      ${uuidV7()}, ${SEAT_SYNC_JOB}, ${JOB_AGGREGATE}, ${groupId}, ${at.getTime()}, ${at}
+      ${uuidV7()}, ${SEAT_SYNC_JOB}, ${JOB_AGGREGATE}, ${groupId}, ${at.getTime()}, ${at},
+      ${currentRequestId() ?? null}
     )
     ON CONFLICT (aggregate_type, aggregate_id, aggregate_version, event_kind) DO NOTHING
   `

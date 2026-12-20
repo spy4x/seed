@@ -78,6 +78,7 @@ export const GROUPS: TestGroup[] = [
       `tests/spacing.test.ts`,
       `tests/test-catalog-boundary.test.ts`,
       `tests/layer-boundary.test.ts`,
+      `tests/brand-fonts.test.ts`,
     ],
   },
   {
@@ -90,6 +91,7 @@ export const GROUPS: TestGroup[] = [
       `tests/api-error-shape.test.ts`,
       `tests/api-spa-switch.test.ts`,
       `tests/api-notes-switch.test.ts`,
+      `tests/api-operation-budget.test.ts`,
       `tests/realtime-listeners.test.ts`,
     ],
   },
