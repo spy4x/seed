@@ -627,6 +627,8 @@ const publicReadLimit = createPublicReadRateLimit({
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
   onStoreError: (error) =>
     log("error: public read rate limit store failed and was let pass", error),
+  onStoreRecovered: (outageMs, letThrough) =>
+    log("public read rate limit store recovered", { outageMs, letThrough }),
 })
 // The public website reads the blog's live posts; drafts and scheduled posts are never answered.
 app.route("/blog", createPublicBlogRoute(createPublicBlogReads(sql), publicReadLimit))
