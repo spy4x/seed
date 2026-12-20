@@ -1,7 +1,5 @@
 # Offline in the SPA
 
-> Also on the website: [seedsaas.com/docs/offline](https://seedsaas.com/docs/offline).
-
 This page shows how to turn the SPA's offline layer or its WebSocket module off, or remove either
 from your product.
 
@@ -73,8 +71,11 @@ A product that does not want offline deletes the layer and keeps an online SPA w
 The guard test `tests/offline-removal.test.ts` fails when a file that imports the layer is missing
 from these steps.
 
-1. Delete the folder `apps/spa/src/offline/`, and the files `apps/spa/src/sw-options.ts` and
-   `apps/spa/src/sw-options.test.ts`.
+1. Delete the folder `apps/spa/src/offline/`, and the files `apps/spa/src/sw-options.ts`,
+   `apps/spa/src/sw-options.test.ts`, `apps/spa/src/sw-cache.ts` and
+   `apps/spa/src/sw-cache.test.ts`. In `apps/spa/src/browser-storage.ts`, delete the
+   `./sw-cache.ts` import, and return `Promise.resolve()` where `clearBrowserStorage` returned
+   `clearWorkerCache()`.
 2. In `apps/spa/src/sw.ts`, delete the `@spy4x/platform/browser/offline-shell` and
    `./sw-options.ts` imports and the `installOfflineShell(...)` call. Keep the push handlers, and
    add back the one listener `SWUpdater` needs:

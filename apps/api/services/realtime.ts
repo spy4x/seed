@@ -55,6 +55,8 @@ interface LiveSocket {
   /** The client address the upgrade came from, as `signUpClient` reads it. */
   client?: string
   socket: ManagedSocket
+  /** The operator, when the socket's session is a read-only "view as" session: read at attach. */
+  viewAs?: { operatorId: number }
 }
 
 /**
@@ -115,7 +117,9 @@ export function toRequestError(error: unknown): RealtimeRequestError | null {
     })
   }
   if (error instanceof AccessError) {
-    return new RealtimeRequestError("unauthorized", error.message, { code: error.code }, {
+    // A view-as session stays signed in: only the write is refused.
+    const code = error.code === "VIEW_ONLY" ? "forbidden" : "unauthorized"
+    return new RealtimeRequestError(code, error.message, { code: error.code }, {
       reason: error.code,
     })
   }
@@ -294,7 +298,13 @@ export class Realtime {
   attach(socket: ManagedSocket, auth: AppAuthState, client?: string): boolean {
     const handle = this.registry.attach(String(auth.user.id), socket)
     if (!handle) return false
-    this.#live.set(handle.id, { sessionId: auth.session.id, userId: auth.user.id, client, socket })
+    this.#live.set(handle.id, {
+      sessionId: auth.session.id,
+      userId: auth.user.id,
+      client,
+      socket,
+      viewAs: auth.viewAs,
+    })
     return true
   }
 
@@ -420,7 +430,7 @@ export class Realtime {
       this.#clock.setTimeout(() => live.socket.close(POLICY_CLOSE_CODE, REVOKED_REASON), 0)
       return null
     }
-    const actor = actorFromAuth(auth)
+    const actor = actorFromAuth({ ...auth, viewAs: live.viewAs })
     if (live.client === undefined) return actor
     const caller = { guest: Boolean(auth.user.guestSince), client: live.client }
     return this.#options.identify?.(actor, caller) ?? actor

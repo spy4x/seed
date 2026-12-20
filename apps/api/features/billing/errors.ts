@@ -4,7 +4,7 @@ import { BillingError, type BillingErrorCode } from "@domain/billing"
 import { AccessError } from "@domain/identity"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import type { APIContext } from "../../_types.ts"
-import { codeForStatus, errorResponse } from "../../services/error-response.ts"
+import { codeForStatus, errorResponse, VIEW_ONLY_MESSAGE } from "../../services/error-response.ts"
 
 export type BillingFeatureErrorCode =
   | BillingErrorCode
@@ -14,6 +14,7 @@ export type BillingFeatureErrorCode =
   | "IDEMPOTENCY_KEY_REUSED"
   | "INTERNAL_ERROR"
   | "MFA_REQUIRED"
+  | "VIEW_ONLY"
   | "REQUEST_ORIGIN_INVALID"
 
 /** A refusal the REST route makes itself, before anything is dispatched. */
@@ -50,6 +51,7 @@ const ERROR_DEFINITIONS: Record<BillingFeatureErrorCode, ErrorDefinition> = {
   INTERNAL_ERROR: { status: 500, message: "Internal server error" },
   INVALID_REQUEST: { status: 400, message: "Request is invalid" },
   MFA_REQUIRED: { status: 401, message: "Complete MFA to manage billing" },
+  VIEW_ONLY: { status: 403, message: VIEW_ONLY_MESSAGE },
   NO_SUBSCRIPTION: { status: 409, message: "The group has no subscription to manage" },
   PERIOD_NOT_OFFERED: { status: 400, message: "The plan is not sold for that billing period" },
   PROVIDER_ERROR: { status: 502, message: "The payment provider did not answer; try again" },

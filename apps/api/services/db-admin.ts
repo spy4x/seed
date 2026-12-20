@@ -39,7 +39,7 @@ import {
   listAdminNotifications,
   listAdminPushDevices,
   removeAdminPushDevice,
-} from "@server/notifications/admin-api-tokens.ts"
+} from "@server/notifications/admin-notifications.ts"
 import { enqueuePasswordResetMail } from "@server/jobs/password-reset-mail.ts"
 import { requestTrace } from "./request-trace.ts"
 import {
