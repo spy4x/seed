@@ -16,7 +16,12 @@ import { SectionIntro } from "./section-intro.tsx"
 const PLAN_TEXT: Readonly<Record<string, { description: string; features: readonly string[] }>> = {
   [FREE_PLAN_ID]: {
     description: `DemoPlan.freeDescription`,
-    features: [`DemoPlan.freeNotes`, `DemoPlan.freeMembers`, `DemoPlan.freeFiles`],
+    features: [
+      `DemoPlan.freeNotes`,
+      `DemoPlan.freeMembers`,
+      `DemoPlan.freeFiles`,
+      `DemoPlan.freeGroups`,
+    ],
   },
   [PRO_PLAN_ID]: {
     description: `DemoPlan.proDescription`,

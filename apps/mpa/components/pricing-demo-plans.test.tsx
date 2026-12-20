@@ -34,6 +34,17 @@ describe("demoPlans", () => {
     ])
   })
 
+  it("gives the free plan its four per-group lines in German, not the English fallback", () => {
+    const free = demoPlans(siteTranslator(`de`), TEST_PLANS).find((plan) => plan.id === `free`)
+
+    expect(free?.features).toEqual([
+      `Bis zu 10 Notizen pro Gruppe`,
+      `Bis zu 3 Mitglieder pro Gruppe`,
+      `100 Dateien, 200 MB pro Gruppe`,
+      `Bis zu 3 Free-Gruppen pro Person`,
+    ])
+  })
+
   it("turns on the table's own Monthly/Yearly toggle, monthly first", () => {
     const html = renderToString(<PricingTable plans={demoPlans(t, YEARLY)} />)
 
