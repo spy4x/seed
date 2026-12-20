@@ -1,7 +1,5 @@
 # Add your first feature
 
-> Also on the website: [seedsaas.com/docs/first-feature](https://seedsaas.com/docs/first-feature).
-
 This page walks you through a new kind of record, from the database to the screen, by copying
 notes. At the end, people in a group can list, add, edit and delete it, live on every open tab.
 

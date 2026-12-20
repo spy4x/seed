@@ -1,7 +1,5 @@
 # The aggregate reference
 
-> Also on the website: [seedsaas.com/docs/aggregates](https://seedsaas.com/docs/aggregates).
-
 Every file a new aggregate needs, in the order to write them, with notes as the worked example.
 Copy the notes files, rename them, and change the fields and rules. Do not invent a second shape.
 
