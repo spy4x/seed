@@ -346,7 +346,7 @@ describe("GroupBillingPanel", () => {
     expect(options.map((option) => option.textContent)).toEqual(["Monthly", "Yearly"])
     expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(["true", "false"])
     expect(find("[data-e2e=billing-price]").textContent).toBe(
-      "Pro costs €4 per member a month. With 6 members, Team would pay €24 a month.",
+      "Pro costs €4 per member a month. With 6 members, Team would pay €24 a month.Or €40 per member a year, €8 less.",
     )
     await act(() => (options[1] as HTMLElement).click())
     expect(app.picked).toEqual([BillingPeriod.Yearly])
@@ -362,7 +362,7 @@ describe("GroupBillingPanel", () => {
       "Pro costs €40 per member a year. With 6 members, Team would pay €240 a year. €8 less than paying monthly.",
     )
     expect(find("[data-e2e=billing-fine-print]").textContent).toBe(
-      "Billed yearly per member. Cancel anytime and keep Pro until the period ends.",
+      "Free for 14 days, then €240 every year until you cancel.Billed yearly per member. Cancel anytime and keep Pro until the period ends.",
     )
     await click("[data-e2e=billing-checkout]")
     expect(app.checkouts).toEqual([PRO_PLAN_ID])
