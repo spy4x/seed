@@ -94,8 +94,8 @@ function browser() {
     storage,
     copyOf,
     /** What the device holds for the user, read by a copy opened just now, as the next start does. */
-    notesOf: (userId: number, group = groupId) => copyOf(userId).notes.readNotes(group),
-    tagsOf: (userId: number, group = groupId) => copyOf(userId).tags.readTags(group),
+    notesOf: (userId: number, group = groupId) => copyOf(userId).notes.read(group),
+    tagsOf: (userId: number, group = groupId) => copyOf(userId).tags.read(group),
   }
 }
 
@@ -196,7 +196,7 @@ describe("the notes and tags a device keeps in IndexedDB", () => {
     await copy.pull(groupId)
     await copy.pull("g-2")
 
-    await copy.notes.putNote(note("a", "g-2"))
+    await copy.notes.put(note("a", "g-2"))
 
     expect((await notesOf(7)).map((n) => n.id)).toEqual(["b"])
     expect((await notesOf(7, "g-2")).map((n) => n.id)).toEqual(["a"])
@@ -207,7 +207,7 @@ describe("the notes and tags a device keeps in IndexedDB", () => {
     const copy = copyOf(7, [changes(0, 2, { notes: [note("a", groupId, { version: 2 })] })])
     await copy.pull(groupId)
 
-    await copy.notes.putNote(note("a", groupId, { version: 1, title: "Stale" }))
+    await copy.notes.put(note("a", groupId, { version: 1, title: "Stale" }))
 
     expect((await notesOf(7)).map((n) => n.version)).toEqual([2])
   })
@@ -222,8 +222,8 @@ describe("the notes and tags a device keeps in IndexedDB", () => {
     ])
     await copy.pull("g-2")
 
-    await copy.notes.removeNote("a")
-    await copy.tags.removeTag("t")
+    await copy.notes.remove("a")
+    await copy.tags.remove("t")
 
     expect((await notesOf(7, "g-2")).map((n) => n.id)).toEqual(["b"])
     expect((await tagsOf(7, "g-2")).map((t) => t.id)).toEqual(["u"])
@@ -350,7 +350,7 @@ describe("an answer that arrives after the sign-out", () => {
     await copy.pull(groupId)
     const cache = copy.notes
 
-    const saving = cache.putNote(note("late"))
+    const saving = cache.put(note("late"))
     await cache.clear()
     await saving
     await settle()
@@ -364,7 +364,7 @@ describe("an answer that arrives after the sign-out", () => {
     await copy.pull(groupId)
     const cache = copy.tags
 
-    const saving = cache.putTag(tag("late"))
+    const saving = cache.put(tag("late"))
     await cache.clear()
     await saving
     await settle()

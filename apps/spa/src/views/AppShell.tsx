@@ -119,7 +119,7 @@ const searchNotes = createNoteSearch({
   groupIds: () => groupsStore.groups.value.map((group) => group.id),
   selectedGroupId: () => selectionStore.groupId.value,
   loadedNotes: (groupId) => notesStore.groupId.value === groupId ? notesStore.notes.value : null,
-  deviceNotes: async (groupId) => await currentLayer()?.cache.readNotes(groupId) ?? [],
+  deviceNotes: async (groupId) => await currentLayer()?.cache.read(groupId) ?? [],
 })
 
 /**

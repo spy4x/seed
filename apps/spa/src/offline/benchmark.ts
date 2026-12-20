@@ -49,7 +49,7 @@ export const benchmarkLocalData: BenchmarkLocalData = {
       copy: openChangesCopy(userId),
       fetch: () => Promise.reject(new Error(`The benchmark reads the device only`)),
     })
-    return { notes: await copy.notes.readNotes(groupId), tags: await copy.tags.readTags(groupId) }
+    return { notes: await copy.notes.read(groupId), tags: await copy.tags.read(groupId) }
   },
   dropCopy: (userId, groupId) => openChangesCopy(userId).drop(groupId),
 }
