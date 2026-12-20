@@ -452,6 +452,7 @@ export default {
     "other": "显示 {count} 位成员中的前 {shown} 位。",
   },
   "GroupMembers.you": "你",
+  "GroupMembers.guest": "访客",
   "GroupMembers.lastSeen": "最近在线：<value>{when}</value>",
   "GroupMembers.saving": "正在保存…",
   "GroupMembers.actions": "{name}的操作",

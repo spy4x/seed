@@ -569,6 +569,7 @@ export default {
     "other": "Mostrando os primeiros {shown} de {count} membros.",
   },
   "GroupMembers.you": "você",
+  "GroupMembers.guest": "Visitante",
   "GroupMembers.lastSeen": "Visto por último <value>{when}</value>",
   "GroupMembers.saving": "Salvando…",
   "GroupMembers.actions": "Ações para {name}",

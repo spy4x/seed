@@ -1531,6 +1531,7 @@ export default {
   "AdminGroup.noMembers": "没有成员。",
   "AdminGroup.blocked": "已封禁",
   "AdminGroup.you": "你",
+  "AdminGroup.guest": "访客",
   "AdminGroup.joined": "加入于<when></when>",
   "AdminGroup.memberActions": "{name}的操作",
   "AdminGroup.removeFromGroup": "从群组中移除",

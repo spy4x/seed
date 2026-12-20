@@ -1803,6 +1803,7 @@ export default {
   "AdminGroup.noMembers": "Участников нет.",
   "AdminGroup.blocked": "Заблокирован",
   "AdminGroup.you": "Вы",
+  "AdminGroup.guest": "Гость",
   "AdminGroup.joined": "В группе с <when></when>",
   "AdminGroup.memberActions": "Действия с участником {name}",
   "AdminGroup.removeFromGroup": "Исключить из группы",

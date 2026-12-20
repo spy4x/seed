@@ -490,6 +490,7 @@ export default {
     "other": "メンバー{count}人のうち、最初の{shown}人を表示しています。",
   },
   "GroupMembers.you": "自分",
+  "GroupMembers.guest": "ゲスト",
   "GroupMembers.lastSeen": "最終アクセス<value>{when}</value>",
   "GroupMembers.saving": "保存しています…",
   "GroupMembers.actions": "{name}の操作",

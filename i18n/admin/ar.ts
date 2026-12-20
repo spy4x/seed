@@ -1870,6 +1870,7 @@ export default {
   "AdminGroup.noMembers": "لا أعضاء.",
   "AdminGroup.blocked": "محظور",
   "AdminGroup.you": "أنت",
+  "AdminGroup.guest": "ضيف",
   "AdminGroup.joined": "انضم <when></when>",
   "AdminGroup.memberActions": "إجراءات {name}",
   "AdminGroup.removeFromGroup": "إزالة من المجموعة",

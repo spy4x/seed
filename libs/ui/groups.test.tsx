@@ -1258,6 +1258,12 @@ describe("GroupMembersSection", () => {
     expect(find('[data-user-id="1"]').textContent).toContain("you")
   })
 
+  it("marks a guest member with a Guest badge and no one else", async () => {
+    await mount(<GroupMembersSection {...props} members={[owner, { ...editor, guest: true }]} />)
+    expect(texts("[data-e2e=group-member-guest]")).toEqual(["Guest"])
+    expect(has('[data-user-id="2"] [data-e2e=group-member-guest]')).toBe(true)
+  })
+
   it("counts every member in the heading and says when the list is cut off", async () => {
     await mount(<GroupMembersSection {...props} memberCount={1200} />)
     expect(find("#group-members").textContent).toBe("Members (1,200)")
