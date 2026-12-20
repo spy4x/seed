@@ -550,6 +550,26 @@ describe("what the device keeps", () => {
     expect(kept.getItem(OWED)).toBeNull()
   })
 
+  it("deletes nothing of person 12 when person 1, whose id starts theirs, is replaced by person 8", async () => {
+    const storage = createMemoryStorage()
+    const one = storage.of(1)
+    await one.queue.putEntry({ ...QUEUED_BY_AN_EARLIER_VERSION, status: "conflict" })
+    one.reads.set("groups", { value: [{ id: "g-1" }], savedAt: 1 })
+    const twelve = storage.of(12)
+    await twelve.queue.putEntry({ ...QUEUED_BY_AN_EARLIER_VERSION, status: "conflict" })
+    twelve.reads.set("groups", { value: [{ id: "g-2" }], savedAt: 1 })
+    configureModules({ realtime: false, offline: true })
+    rememberUser(user(1))
+
+    rememberUser(user(8), storage, storage.databases)
+    await settle()
+
+    expect(await one.queue.readOutbox()).toEqual([])
+    expect([...one.reads.keys()]).toEqual([])
+    expect((await twelve.queue.readOutbox()).length).toBe(1)
+    expect([...twelve.reads.keys()]).toEqual(["groups"])
+  })
+
   it("deletes the app's browser storage as soon as someone else is remembered, and remembers the new person", async () => {
     configureModules({ realtime: false, offline: true })
     const local = webStorage({ "offline:session": `{"id":7}`, "selection:7": `{"groupId":"g-1"}` })

@@ -155,6 +155,8 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "Este convite é para outro e-mail. Entre com a conta que usa esse endereço.",
   "Reason.ITEM_NOT_FOUND": "Este item não existe mais.",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "Você já tem todos os grupos que o plano Gratuito permite. Mude um deles para um plano pago ou exclua um para criar outro.",
   "Reason.LAST_GROUP": "Você precisa ter pelo menos um grupo. Crie outro antes.",
   "Reason.LAST_OWNER": "Um grupo precisa de um dono. Passe a posse para outro membro antes.",
   "Reason.LINK_NOT_FOUND": "Este link não existe mais.",
