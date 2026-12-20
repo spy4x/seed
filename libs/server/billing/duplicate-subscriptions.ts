@@ -1,6 +1,6 @@
 import type postgres from "postgres"
 import type { BillingProvider, Subscription } from "@spy4x/billing"
-import { JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
+import { currentRequestId, JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /** The worker's job that cancels a group's second paying subscription and refunds it. */
@@ -25,8 +25,12 @@ export async function recordDuplicateSubscription(
   `
   if (!row) return
   await sql`
-    INSERT INTO outbox_events (id, event_kind, aggregate_type, aggregate_id, aggregate_version)
-    VALUES (${uuidV7()}, ${DUPLICATE_SUBSCRIPTION_JOB}, ${JOB_AGGREGATE}, ${row.id}, 1)
+    INSERT INTO outbox_events (
+      id, event_kind, aggregate_type, aggregate_id, aggregate_version, request_id
+    ) VALUES (
+      ${uuidV7()}, ${DUPLICATE_SUBSCRIPTION_JOB}, ${JOB_AGGREGATE}, ${row.id}, 1,
+      ${currentRequestId() ?? null}
+    )
     ON CONFLICT (aggregate_type, aggregate_id, aggregate_version, event_kind) DO NOTHING
   `
 }
