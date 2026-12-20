@@ -16,7 +16,7 @@ import {
 const SIZES = [60, 48, 40, 34, 30]
 const NO_FONTS = `/og-card-test-has-no-font-files`
 
-/** The post with this slug, or the pt-BR post with the longest title when `slug` is `longest`. */
+/** The post with this slug, or for `longest-pt-BR` the pt-BR post with the longest title. */
 async function sample(slug: string): Promise<BlogCard> {
   const cards = await blogCards()
   const card = slug === `longest-pt-BR`
