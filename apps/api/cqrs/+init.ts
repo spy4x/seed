@@ -175,8 +175,12 @@ import {
   createNoteLocateHandler,
   createNoteMoveHandler,
   createNoteRestoreHandler,
+  createNoteSearchHandler,
   createNoteUpdateHandler,
 } from "../features/notes/handlers.ts"
+import { createNoteSearchLimit } from "../features/notes/search-rate-limit.ts"
+import { createRedisRateLimitStore } from "@spy4x/server/kv"
+import { kv } from "@api/services/cache.ts"
 import {
   createNoteAddedWidgetHandler,
   createNoteSeriesWidgetHandler,
@@ -227,7 +231,6 @@ import {
   ImportOptionsCommand,
   ImportUndoCommand,
 } from "@domain/imports"
-import { noteSearchHandler } from "@api/cqrs/query-handlers/note-search.ts"
 import {
   BillingCheckoutCommand,
   BillingGetQuery,
@@ -417,7 +420,15 @@ if (config.notes.on) {
   queryBus.register(NoteListQuery, createNoteListHandler(noteDependencies))
   queryBus.register(NoteGetQuery, createNoteGetHandler(noteDependencies))
   queryBus.register(NoteLocateQuery, createNoteLocateHandler(noteDependencies))
-  queryBus.register(NoteSearchQuery, noteSearchHandler)
+  queryBus.register(
+    NoteSearchQuery,
+    createNoteSearchHandler({
+      notes: noteDependencies.notes,
+      searchAllowed: createNoteSearchLimit({
+        store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
+      }),
+    }),
+  )
   queryBus.register(NoteTotalWidgetQuery, createNoteTotalWidgetHandler(noteWidgetDependencies))
   queryBus.register(NoteAddedWidgetQuery, createNoteAddedWidgetHandler(noteWidgetDependencies))
   queryBus.register(NoteSeriesWidgetQuery, createNoteSeriesWidgetHandler(noteWidgetDependencies))
