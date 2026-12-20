@@ -1,7 +1,5 @@
 # Set up billing
 
-> Also on the website: [seedsaas.com/docs/billing](https://seedsaas.com/docs/billing).
-
 This page takes your product from no billing to paid plans through Stripe, first in test mode,
 then live.
 

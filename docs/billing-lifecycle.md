@@ -1,7 +1,5 @@
 # Trials, failed payments and cancelling
 
-> Also on the website: [seedsaas.com/docs/billing-lifecycle](https://seedsaas.com/docs/billing-lifecycle).
-
 This page explains what happens to a group's plan from checkout to cancellation, and which mails the
 owner gets on the way.
 
