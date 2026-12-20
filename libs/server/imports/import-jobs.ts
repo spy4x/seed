@@ -47,9 +47,9 @@ export interface ImportJobSetup {
  * Reads the file of the import the job names with its kind's `read`, given the import's own group
  * and options, and stores the columns, a sample, the row count and the guessed mapping (`READY`),
  * what the kind asks the person for (`NEEDS_INPUT`, the file kept), or why it cannot be read
- * (`FAILED`, the file dropped), which is also the end of a question the kind badly formed (a reason
- * that is no code, a payload over the cap). It runs only on a `READING` import, so a rerun finds the work done
- * and stops.
+ * (`FAILED`, the file dropped), which is also the end of a question the kind badly formed (a
+ * reason that is no code, a payload over the cap). It runs only on a `READING` import, so a rerun
+ * finds the work done and stops.
  */
 export function importReadJob(sql: postgres.Sql, kinds: readonly ImportKind[]): JobHandler {
   return async (event) => {
