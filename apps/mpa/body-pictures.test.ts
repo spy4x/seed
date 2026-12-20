@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { runtimeFileSystem } from "@spy4x/platform/server/runtime-fs"
-import { linkPictures, shotSizes, sizePictures } from "./body-pictures.ts"
+import { shotSizes, sizePictures } from "./body-pictures.ts"
 
 const SIZES: Record<string, { width: number; height: number }> = {
   "palette-dark-800.webp": { width: 800, height: 605 },
@@ -70,71 +70,6 @@ describe("sizePictures", () => {
   it("leaves a tag without a closing bracket unchanged", () => {
     const html = `<img src="/shots/palette-dark-800.webp"`
     expect(sizePictures(html, sizeOf)).toBe(html)
-  })
-})
-
-describe("linkPictures", () => {
-  const SHOT = `<img src="/shots/a.png" alt="A">`
-
-  it("wraps a picture outside any link in a link to its file", () => {
-    expect(linkPictures(`<p>${SHOT}</p>`)).toBe(`<p><a href="/shots/a.png">${SHOT}</a></p>`)
-  })
-
-  it("leaves a picture that is already inside a link unchanged, so links never nest", () => {
-    const linked = `<a href="https://example.com">${SHOT}</a>`
-    const afterText = `<a href="x">See ${SHOT}</a>`
-    expect(linkPictures(linked)).toBe(linked)
-    expect(linkPictures(afterText)).toBe(afterText)
-  })
-
-  it("leaves a picture with an empty or missing alt unchanged, as its link would have no name", () => {
-    for (
-      const html of [
-        `<img src="/shots/a.png" alt="">`,
-        `<img src="/shots/a.png" alt=" ">`,
-        `<img src="/shots/a.png">`,
-      ]
-    ) {
-      expect(linkPictures(html)).toBe(html)
-    }
-  })
-
-  it("wraps a picture at an https address", () => {
-    const html = `<img src="https://example.com/a.png" alt="A">`
-    expect(linkPictures(html)).toBe(`<a href="https://example.com/a.png">${html}</a>`)
-  })
-
-  it("leaves a picture at a data, http or protocol-relative address unchanged", () => {
-    for (
-      const src of [
-        `data:image/png;base64,AAAA`,
-        `http://example.com/a.png`,
-        `//example.com/a.png`,
-        `shots/a.png`,
-      ]
-    ) {
-      const html = `<img src="${src}" alt="A">`
-      expect(linkPictures(html)).toBe(html)
-    }
-  })
-
-  it("wraps only the picture after a link closes", () => {
-    const linked = `<a href="x">${SHOT}</a>`
-    expect(linkPictures(`${linked}<p>${SHOT}</p>`)).toBe(
-      `${linked}<p><a href="/shots/a.png">${SHOT}</a></p>`,
-    )
-  })
-
-  it("treats a link that never closes as open to the end, and ignores a stray closing tag", () => {
-    const open = `<a href="x">${SHOT}<p>${SHOT}</p>`
-    expect(linkPictures(open)).toBe(open)
-    expect(linkPictures(`</a></a>${SHOT}`)).toBe(`</a></a><a href="/shots/a.png">${SHOT}</a>`)
-    expect(linkPictures(`</a><a href="x">${SHOT}`)).toBe(`</a><a href="x">${SHOT}`)
-  })
-
-  it("leaves an escaped picture tag in a code block unchanged", () => {
-    const html = `<pre><code>&lt;img src="/shots/a.png" alt="A"&gt;</code></pre>`
-    expect(linkPictures(html)).toBe(html)
   })
 })
 

@@ -45,36 +45,6 @@ export function sizePictures(
   })
 }
 
-/** A link's opening tag, a link's closing tag, or an `<img>` tag, none with `<` or `>` inside. */
-const LINK_OR_IMG = /<a\b[^<>]*>|<\/a\s*>|<img\b[^<>]*>/g
-
-/** The `src` of an `<img>` on this site (`/…`, never `//…`) or at an `https://` address. */
-const OPENABLE_SRC = /\ssrc="(\/(?!\/)[^"]*|https:\/\/[^"]*)"/
-
-/** An `alt` with at least one visible character, which names the link around the picture. */
-const NAMED = /\salt="\s*[^"\s]/
-
-/**
- * `html` with each picture wrapped in a link to its own file, so a reader can open a screenshot
- * full size. A picture inside a link stays as it is, so links never nest; so does one with no
- * `alt` (its link would have no name) or whose `src` is neither a site path nor `https://`. A link
- * that never closes counts as open to the end of `html`; a closing tag with no opener is ignored.
- * `src` is already attribute-escaped by the Markdown renderer, so it is reused as `href`. One pass
- * with patterns without nested repetition: the work is linear in the length of `html`.
- */
-export function linkPictures(html: string): string {
-  let depth = 0
-  return html.replace(LINK_OR_IMG, (tag) => {
-    if (tag[1] === `/`) depth = Math.max(0, depth - 1)
-    else if (tag[1] === `a`) depth++
-    else {
-      const src = OPENABLE_SRC.exec(tag)?.[1]
-      if (depth === 0 && src && NAMED.test(tag)) return `<a href="${src}">${tag}</a>`
-    }
-    return tag
-  })
-}
-
 /** The most bytes of a picture's head that {@link imageSize} needs (an SVG's, the longest). */
 const HEAD_BYTES = 4096
 

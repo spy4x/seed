@@ -411,14 +411,14 @@ describe("a blog post", () => {
     expect(body).toMatch(/<img src="\/shots\/palette-dark-800\.webp"[^>]* width="800" height="605"/)
   })
 
-  it("links a body picture to its file, so it opens full size (#807)", async () => {
-    const html = `<p><img src="/shots/palette-dark-800.webp" alt="The palette"></p>`
-    const post = { ...FULL, segments: [{ kind: `html` as const, html }] }
-    const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
+  it("edges a body picture in dark mode, as its text chunk is the body's Prose child (#807)", async () => {
+    const css = await Deno.readTextFile(new URL(`./styles.css`, import.meta.url))
+    const { body } = await blogSite(answers(FULL)).then(({ get }) => get("/blog/cron-jobs"))
 
-    expect(body).toMatch(
-      /<a href="\/shots\/palette-dark-800\.webp"[^>]*><img src="\/shots\/palette-dark-800\.webp"[^>]*><\/a>/,
+    expect(css).toMatch(
+      /\.dark \[data-e2e="blog-post-body"\] > \.pc-prose img \{\s*border: 1px solid var\(--color-border-subtle\);/,
     )
+    expect(body).toMatch(/data-e2e="blog-post-body"><div class="pc-prose[ "]/)
   })
 
   it("puts In short before the cover, so a phone shows it on the first screen (#807)", async () => {
