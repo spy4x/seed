@@ -131,7 +131,8 @@ from these steps.
     In `TagEditorView.tsx` and `apps/spa/src/views/GroupEditorView.tsx`, delete the `currentLayer`
     import and make the check that calls it `false`. In `apps/spa/src/notes-off.test.tsx`, delete
     the test "gives the notes store no device copy or queue while it is off, and the tags store
-    keeps its own" and the `offlineNotes` and `offlineTags` imports.
+    keeps its own" and the `offlineNotes`, `offlineTags`, `NotesDependencies` and
+    `TagsDependencies` imports.
 11. Delete the specs `e2e/offline.e2e.ts`, `e2e/local-data.e2e.ts`, `e2e/search-offline.e2e.ts`,
     `e2e/tags-offline.e2e.ts` and `e2e/notes-restore-offline.e2e.ts`, and their names in
     `OFFLINE_SPECS` of `infra/scripts/e2e-local-plan.ts`.
