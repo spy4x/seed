@@ -64,6 +64,25 @@ export async function isDemoSeeded(
 }
 
 /**
+ * Whether the reset may wipe the database: it has no account, or it holds a fake person of any
+ * day's demo, a password on an `example.com` address other than {@link DEV_ADMIN_EMAIL}.
+ * `example.com` takes no mail, so no real account sits there. A server that holds real accounts and
+ * runs with `DEMO_MODE=true` by mistake therefore keeps its data.
+ */
+export async function mayWipeForDemo(sql: postgres.Sql): Promise<boolean> {
+  const [row] = await sql`
+    SELECT
+      NOT EXISTS (SELECT 1 FROM users)
+      OR EXISTS (
+        SELECT 1 FROM auth_keys
+        WHERE method = ${PASSWORD_METHOD} AND subject LIKE '%@example.com'
+          AND subject <> ${DEV_ADMIN_EMAIL}
+      ) AS "may"
+  `
+  return row.may === true
+}
+
+/**
  * Wipes the database and seeds the demo again, with fake data picked by the demo's date, so each
  * day looks a little different. With `admins`, the visitors' administrator ({@link PUBLIC_DEMO_ADMIN})
  * is created first, and the owner's private one when its password is set, each hashed with the
@@ -86,6 +105,13 @@ export async function resetDemo(
   },
   now = new Date(),
 ): Promise<void> {
+  if (!(await mayWipeForDemo(sql))) {
+    throw new Error(
+      `Refusing to wipe the database: it has accounts and none of the demo's fake people. ` +
+        `DEMO_MODE=true belongs only on the demo's own database (docs/demo.md); a ` +
+        `demo starts on an empty database.`,
+    )
+  }
   await wipeDatabase(sql)
   const db = new AppDbBase({ sql })
   // A visitor cannot take a seeded address in between: every way in that claims one waits for a

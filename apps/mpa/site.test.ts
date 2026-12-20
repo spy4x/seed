@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
-import { App } from "@spy4x/preact-server"
+import { App, asset } from "@spy4x/preact-server"
 import { h } from "preact"
 import { renderToString } from "preact-render-to-string"
 import { formatMoney } from "@spy4x/platform/universal/money"
@@ -512,6 +512,30 @@ describe("the public website", () => {
     expect(band).not.toContain("bg-primary")
   })
 
+  it("draws one primary demo button: the hero's on every home, the header's elsewhere", async () => {
+    const classOf = (html: string, e2e: string) =>
+      html.match(new RegExp(`<a[^>]*class="([^"]*)"[^>]*data-e2e="${e2e}"`))?.[1] ??
+        html.match(new RegExp(`<a[^>]*data-e2e="${e2e}"[^>]*class="([^"]*)"`))?.[1]
+
+    for (
+      const { html } of [await page("/"), await page("/de", languageHome)]
+    ) {
+      expect(classOf(html, "site-try-demo")).toBeDefined()
+      expect(classOf(html, "site-try-demo")).not.toContain("bg-primary")
+      expect(classOf(html, "home-try-demo")).toContain("bg-primary")
+    }
+    const { html } = await page("/pricing")
+    expect(classOf(html, "site-try-demo")).toContain("bg-primary")
+    expect(classOf(html, "home-try-demo")).toBeUndefined()
+  })
+
+  it("sets the home hero heading in weight 700", async () => {
+    const { html } = await page("/")
+    const heading = html.match(/<h1[^>]*id="hero-title"[^>]*>/)?.[0] ?? ""
+    expect(heading).toContain("font-bold")
+    expect(heading).not.toContain("font-semibold")
+  })
+
   it("keeps every title within 60 characters and naming Seed once, and every description within 155", async () => {
     for (const { path } of SITE_PAGES) {
       const { html } = await page(path)
@@ -632,7 +656,10 @@ describe("the public website", () => {
     const header = element(html, "header")!
     const footer = element(html, "footer")!
 
+    // The language links are recognised by `hreflang`, not by a two-letter path, so a section
+    // such as `/ai` cannot hide behind a language-shaped filter.
     const nav = [...header.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)]
+      .filter((match) => !/\bhreflang=/.test(match[0]))
       .map((match) => [linkText(match[1]), hrefOf(match[0])])
     expect(nav).toEqual(expect.arrayContaining([
       ["Features", "/features"],
@@ -643,6 +670,20 @@ describe("the public website", () => {
       ["GitHub", REPOSITORY_URL],
       ["Try the live demo", `${spa}/try`],
     ]))
+    const hrefs = [
+      ...new Set(nav.map(([, href]) => href).filter((href): href is string => href !== undefined)),
+    ].sort()
+    expect(hrefs).toEqual([
+      `/`,
+      `/features`,
+      `/docs`,
+      `/compare`,
+      `/pricing`,
+      `/for-founders`,
+      `/search?q=`,
+      REPOSITORY_URL,
+      `${spa}/try`,
+    ].sort())
     expect(linkNamed(header, "Sign in")).toBeUndefined()
     expect(hrefOf(linkNamed(footer, "Sign in"))).toBe(`${spa}/sign-in`)
     expect(hrefOf(linkNamed(footer, "Get the app"))).toBe(`/app`)
@@ -704,13 +745,38 @@ describe("the public website", () => {
     it(`shares ${path} with the ${key} card, its size and its alt text`, async () => {
       const { html } = await page(path)
 
-      expect(metaContent(html, "og:image")).toBe(`${site}/og/${key}.png`)
+      expect(metaContent(html, "og:image")).toBe(`${site}${asset(`/og/${key}.png`)}`)
       expect(metaContent(html, "og:image:width")).toBe("1200")
       expect(metaContent(html, "og:image:height")).toBe("630")
       expect(metaContent(html, "og:image:alt")).toBe(ogImageAlt(key))
       expect(metaContent(html, "og:site_name")).toBe("Seed")
     })
   }
+
+  it("preloads each font at an address that carries the build id", async () => {
+    const { html } = await page("/")
+
+    for (const name of ["geist-sans", "geist-mono"]) {
+      const href = asset(`/fonts/${name}-latin-cyrillic.var.woff2`)
+      expect(href).toContain("?__v=")
+      expect(html).toContain(`<link rel="preload" href="${href}"`)
+    }
+  })
+
+  it("preloads the mono font on each language's home page only, the sans font everywhere", async () => {
+    const preloads = async (path: string) => {
+      const { html } = await page(path)
+      return ["geist-sans", "geist-mono"].map((name) =>
+        html.includes(
+          `<link rel="preload" href="${asset(`/fonts/${name}-latin-cyrillic.var.woff2`)}"`,
+        )
+      )
+    }
+
+    expect(await preloads(`/de`)).toEqual([true, true])
+    expect(await preloads(`/pricing`)).toEqual([true, false])
+    expect(await preloads(`/de/pricing`)).toEqual([true, false])
+  })
 
   it("names Seed among boilerplates in the comparison's description", async () => {
     const compare = (await page("/compare")).html
@@ -1545,14 +1611,14 @@ describe("the public website", () => {
     expect(chosenFile(srcset, 160 * 2)).toBe(`/anton/photo-320.webp`)
   })
 
-  it("shows the API reference from docs/token-api.md, with its sections and the footer link to it", async () => {
+  it("shows the API reference from docs/token-api.md, with its sections and no second docs link in the footer", async () => {
     const { status, html } = await page("/docs/api")
 
     expect(status).toBe(200)
     expect(headingOne(html)).toBe("API reference")
     expect(html).toContain(`<h2 id="quick-start">Quick start</h2>`)
     expect(hrefOf(linkNamed(html, "Quick start"))).toBe("#quick-start")
-    expect(hrefOf(linkNamed(html, "API docs"))).toBe("/docs/api")
+    expect(linkNamed(html, "API docs")).toBeUndefined()
     expect(hrefOf(linkNamed(html, "docs/token-api.md"))).toBe(
       `${REPOSITORY_URL}/blob/main/docs/token-api.md`,
     )

@@ -17,6 +17,14 @@ export const FREE_PLAN_ID = "free"
  */
 export const PRO_PLAN_ID = "pro"
 
+/**
+ * How many live groups on the {@link FREE_PLAN_ID free plan} one person may own while billing is
+ * on. The free caps count per group, so without this one person could make free room without end
+ * by making more groups. Creating, importing and restoring a group check it; a person's first
+ * group, a transfer and an accepted invitation do not. Paid and gifted groups do not count.
+ */
+export const FREE_GROUPS_PER_OWNER = 3
+
 // #region Entitlements
 /**
  * A feature a plan may include. A product adds its own keys here, and TypeScript then asks for the

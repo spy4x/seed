@@ -17,6 +17,7 @@ import { NOTES_ON, type NotesSetup } from "@server/notes/setup.ts"
 import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
 import { ImportStatus } from "@domain/imports"
 import { seedBlogComments } from "./blog-comments.ts"
+import { seedSearchCounts } from "./search-counts.ts"
 import { sampleFile } from "./sample-files.ts"
 import { createSignIn } from "../../api/services/sign-in.ts"
 import {
@@ -145,6 +146,7 @@ export async function seedDemo(
   // The shop's sample items, for a product that turns the catalog on (docs/catalog.md).
   await seedSampleCatalog(sql, at(0))
   await seedBlogComments(sql, userIds, now)
+  await seedSearchCounts(sql)
   if (admin) {
     await writeOperator(sql, admin.id, admin.created, data, userIds, subscriptions, at, notes)
     await writeDevelopmentBackup(sql, at)

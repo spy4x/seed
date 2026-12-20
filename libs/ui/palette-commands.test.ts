@@ -145,6 +145,15 @@ describe(`the palette's commands`, () => {
     expect(activity?.choice).toEqual({ kind: `page`, href: `/groups/${HOME.id}/activity` })
   })
 
+  it(`offer Billing only while the account menu shows it, and opens that group's`, () => {
+    expect(labels()).not.toContain(`Billing`)
+    expect(labels({ billingGroupId: null })).not.toContain(`Billing`)
+    const billing = paletteCommands(context({ billingGroupId: HOME.id }), () => {})
+      .find((option) => option.label === `Billing`)
+    expect(billing?.choice).toEqual({ kind: `page`, href: `/groups/${HOME.id}/billing` })
+    expect(top(`plan`, { billingGroupId: HOME.id })).toBe(`Billing`)
+  })
+
   it(`offer Install app only while the browser offers an install`, () => {
     expect(labels()).not.toContain(`Install app`)
     const install = paletteCommands(context({ canInstall: true }), () => {})

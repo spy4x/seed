@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "GitHubのソースコード",
   "SiteFooter.issue": "問題を報告",
   "SiteFooter.quickStart": "クイックスタート",
-  "SiteFooter.apiDocs": "APIドキュメント",
   "SiteFooter.docs": "ドキュメント",
   "SiteFooter.changelog": "変更履歴",
   "SiteFooter.status": "現在の対応状況",
@@ -962,6 +961,10 @@ export default {
   "Compare.heroTitle": "SaaSボイラープレート比較：Seedとほかの5つのスターター",
   "Compare.postsTitle": "各スターターの代替を詳しく",
   "Compare.postLink": "{product}の代替",
+  "Compare.guidesTitle": "そのほかの比較",
+  "Compare.guideHono": "Hono で SaaS を作るスターター",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast・Supastarter・MakerKit を比較",
+  "Compare.guideOpenSource": "オープンソースの SaaS ボイラープレート",
   "Compare.heroLead":
     "Seedは、グループで使うプロダクトのための、無料でMITライセンスのSaaSスターターで、借りたサーバー1台で動きます。ほかの5つのSaaSスターター／ボイラープレートと並べて比べました。",
   "Compare.checked": "確認日",

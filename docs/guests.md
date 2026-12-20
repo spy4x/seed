@@ -1,7 +1,5 @@
 # Guest accounts
 
-> Also on the website: [seedsaas.com/docs/guests](https://seedsaas.com/docs/guests).
-
 This page shows how "Try it now" lets a visitor into the app without signing up, and what such a
 guest account can and cannot do.
 
@@ -114,6 +112,7 @@ as for anyone.
 ## In the admin panel
 
 - A "Guest" badge on the person, and an Account filter on the users list.
+- A "Guest" badge on a guest in a group's Members tab.
 - "Delete guest account" on the person's page, for guests only. It is audited.
 - The dashboard counts guests started, kept and cleaned up over its 30 days.
 
@@ -122,8 +121,8 @@ Support never restores a guest account: nothing proves whose it was.
 ## Security
 
 - A guest is a member like any other. Every route checks group membership as usual.
-- A guest can join another person's group through an invitation link. On the demo, a guest starts
-  in the sample groups.
+- A guest can join another person's group through an invitation link. The group's members list
+  and the admin group page mark them "Guest". On the demo, a guest starts in the sample groups.
 - Keeping never turns the guest's cookie into the kept account's
   ([#374](https://github.com/spy4x/seed/issues/374)). The guest cookie lived a year without a
   password, so a copy of it, on a shared computer say, stops working once the account is kept.

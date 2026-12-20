@@ -108,7 +108,8 @@ steps:
     #   (`SPA_SERVER=nginx`) instead of building the image, in a database of its own
     #   (`template_e2e_spa`).
     # Run these scripts in sequence. Both write vapid.json in the repository root and start a
-    # worker on the one `valkey` service, where a worker would take another stack's jobs.
+    # worker on the one `valkey` service, where a worker would take another stack's jobs. A failed
+    # e2e-mpa ends the step, so e2e-spa does not run.
     image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     when: *browser_when
     environment:
@@ -306,23 +307,30 @@ steps:
 services:
   # Copies of ci.yml's services; the reasons for the Postgres settings are there.
   postgres:
-    image: postgres:19.0-alpine
+    image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     environment:
       POSTGRES_USER: tester
       POSTGRES_PASSWORD: ci-throwaway
       POSTGRES_DB: template_test
-    commands:
-      - docker-entrypoint.sh postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+    entrypoint:
+      [
+        docker-entrypoint.sh,
+        postgres,
+        -c,
+        fsync=off,
+        -c,
+        synchronous_commit=off,
+        -c,
+        full_page_writes=off,
+      ]
   # Snapshots off (`--save ""`), as in ci.yml. Both services run in the shared workspace and saved
   # their snapshots there under the same temporary name (`temp-16.rdb`, after the same process
   # id), so one's rename could find the file gone; Valkey then refused every write until its next
   # snapshot, and the e2e cleanup route answered 500 (seed#1270).
   valkey:
-    image: valkey/valkey:8.1
-    commands:
-      - valkey-server --requirepass ci-throwaway --save ""
+    image: valkey/valkey:8.1@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd
+    entrypoint: [valkey-server, --requirepass, ci-throwaway, --save, ""]
   # e2e-smoke's own, since it runs beside `browser`.
   valkey-smoke:
-    image: valkey/valkey:8.1
-    commands:
-      - valkey-server --requirepass ci-throwaway --save ""
+    image: valkey/valkey:8.1@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd
+    entrypoint: [valkey-server, --requirepass, ci-throwaway, --save, ""]

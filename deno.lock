@@ -29,7 +29,6 @@
     "jsr:@spy4x/preact-server@18.2.0": "18.2.0",
     "jsr:@spy4x/preact-signals@18.2.0": "18.2.0",
     "jsr:@spy4x/preact-system@18.2.0": "18.2.0",
-    "jsr:@spy4x/preact-theme@16.0.0": "16.0.0",
     "jsr:@spy4x/preact-theme@18.2.0": "18.2.0",
     "jsr:@spy4x/preact-theme@^18.2.0": "18.2.0",
     "jsr:@spy4x/preact-ui@18.2.0": "18.2.0",
@@ -315,9 +314,6 @@
         "npm:@preact/signals@^2.5.1",
         "npm:preact@^10.29.8"
       ]
-    },
-    "@spy4x/preact-theme@16.0.0": {
-      "integrity": "c01e5715044a1f7a859e0e2a1c035d84665ab70f1693396e961fbd0926b30032"
     },
     "@spy4x/preact-theme@18.2.0": {
       "integrity": "5d720d63586747661a8265d5962412e4697716b7c68c938cd5c4a30be4929f58",
@@ -2450,6 +2446,7 @@
       "jsr:@spy4x/preact-theme@18.2.0",
       "jsr:@spy4x/preact-ui@18.2.0",
       "jsr:@spy4x/realtime@1.149.0",
+      "jsr:@spy4x/realtime@1.91.0",
       "jsr:@spy4x/search@1.149.0",
       "jsr:@spy4x/server@1.149.0",
       "jsr:@spy4x/time@1.149.0",

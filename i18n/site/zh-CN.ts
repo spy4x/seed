@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "GitHub 源码",
   "SiteFooter.issue": "报告问题",
   "SiteFooter.quickStart": "快速开始",
-  "SiteFooter.apiDocs": "API 文档",
   "SiteFooter.docs": "文档",
   "SiteFooter.changelog": "更新日志",
   "SiteFooter.status": "目前已完成的功能",
@@ -895,6 +894,10 @@ export default {
   "Compare.heroTitle": "SaaS 启动模板对比：Seed 与另外五个模板",
   "Compare.postsTitle": "每个模板的替代方案详解",
   "Compare.postLink": "{product} 替代方案",
+  "Compare.guidesTitle": "更多对比",
+  "Compare.guideHono": "Hono SaaS 模板",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast、Supastarter 和 MakerKit 对比",
+  "Compare.guideOpenSource": "开源 SaaS 模板推荐",
   "Compare.heroLead":
     "Seed 是一个免费、MIT 许可的 SaaS 启动模板，面向多人协作的群组类产品，运行在你租用的一台服务器上。下面把它与另外五个 SaaS 启动模板放在一起对比。",
   "Compare.checked": "核对日期",

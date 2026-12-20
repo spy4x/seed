@@ -1,7 +1,5 @@
 # How offline reads work
 
-> Also on the website: [seedsaas.com/docs/offline-data](https://seedsaas.com/docs/offline-data).
-
 This page explains what the SPA keeps on the device, how it reads with no network, and when it
 treats the server as unreachable.
 
@@ -14,7 +12,7 @@ from the shared library `@spy4x/realtime`.
 | Piece                         | What it does                                                                                |
 | ----------------------------- | ------------------------------------------------------------------------------------------- |
 | `offline/index.ts`            | Starts and stops the layer for a user: the read cache, the notes and tags copy, the queues. |
-| `offline/device-copy.ts`      | The device copy of every group's notes and tags, kept by the changes pull.                  |
+| `offline/device-copy.ts`      | The notes and tags of each group opened on this device, updated by the pull while it is open. |
 | `offline/notes-collection.ts` | The notes' commands, error codes and wording for the shared queue.                          |
 | `offline/tags-collection.ts`  | The same for tags.                                                                          |
 | `offline/OfflineStatus.tsx`   | The sync line, the conflict chooser, and a line per other group with conflicts.             |

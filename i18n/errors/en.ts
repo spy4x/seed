@@ -103,7 +103,7 @@ export default {
   "ImportPlace.tagsEntry": "Tag {index}",
   "ImportProblem.line": "{place}: {problem}",
   "ImportProblem.lineField": "{place}, “{field}”: {problem}",
-  "Reason.ADDRESS_NOT_PROVEN": "Confirm your email in your profile first.",
+  "Reason.ADDRESS_NOT_PROVEN": "Verify your email in your profile first.",
   "Reason.ALREADY_MEMBER": "You're already a member of this group.",
   "Reason.ALREADY_SUBSCRIBED": "This group already has a subscription.",
   "Reason.ATTACHMENT_NOT_FOUND": "This file no longer exists.",
@@ -148,11 +148,14 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "This invitation is for a different email. Sign in with the account that uses it.",
   "Reason.ITEM_NOT_FOUND": "This item no longer exists.",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "You already own as many groups as the Free plan allows. Upgrade one of them or delete one to make another.",
   "Reason.LAST_GROUP": "You need at least one group. Create another one first.",
   "Reason.LAST_OWNER": "A group needs an owner. Transfer ownership to another member first.",
   "Reason.LINK_NOT_FOUND": "This link no longer exists.",
   "Reason.MEMBER_NOT_FOUND": "This person isn't a member of the group.",
   "Reason.MFA_REQUIRED": "Enter your one-time code first.",
+  "Reason.VIEW_ONLY": "You are viewing this account as its owner, so you cannot change it.",
   "Reason.HAS_SHARES": "This channel has shares, so you can only archive it.",
   "Reason.NAME_MISMATCH": "That's not the group's name. Type it exactly as shown.",
   "Reason.NAME_TAKEN": "Another channel already uses this name.",

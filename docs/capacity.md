@@ -1,7 +1,5 @@
 # Capacity
 
-> Also on the website: [seedsaas.com/docs/capacity](https://seedsaas.com/docs/capacity).
-
 How much load one Seed server carries, measured with the k6 scenarios in `tests/load/`.
 
 **These are numbers from a developer laptop, not from a production server.**
@@ -120,7 +118,7 @@ cause.
 ## One large group
 
 A single group stays within budget up to 10,000 notes (tier M). At 100,000 notes (L), a person
-joining it waits about 10 seconds for the first full read, and a search for a common word passes
+joining it reads the whole group in about 2 seconds of server time (#595 fixed the 10 seconds), and a search for a common word passes
 100 ms. On a device, drawing a 10,000-note list breaks first, long before the server does.
 [One large group](large-group.md) holds the measurements and what to fix.
 

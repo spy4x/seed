@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "الشيفرة على GitHub",
   "SiteFooter.issue": "أبلغ عن مشكلة",
   "SiteFooter.quickStart": "البدء السريع",
-  "SiteFooter.apiDocs": "توثيق API",
   "SiteFooter.docs": "التوثيق",
   "SiteFooter.changelog": "سجل التغييرات",
   "SiteFooter.status": "ما يعمل اليوم",
@@ -971,6 +970,10 @@ export default {
   "Compare.heroTitle": "مقارنة قوالب SaaS الجاهزة: Seed وخمسة قوالب أخرى",
   "Compare.postsTitle": "بدائل كل قالب بالتفصيل",
   "Compare.postLink": "بدائل {product}",
+  "Compare.guidesTitle": "مقارنات أخرى",
+  "Compare.guideHono": "قالب SaaS على Hono",
+  "Compare.guideShipfastSupastarterMakerkit": "مقارنة ShipFast وSupastarter وMakerKit",
+  "Compare.guideOpenSource": "أفضل قوالب SaaS مفتوحة المصدر",
   "Compare.heroLead":
     "Seed قالب SaaS جاهز ومجاني بترخيص MIT، للمنتجات التي تستخدمها مجموعات من الناس، ويعمل على خادم واحد تستأجره. وهنا تجده جنبًا إلى جنب مع خمسة قوالب SaaS جاهزة أخرى.",
   "Compare.checked": "تاريخ التحقق",

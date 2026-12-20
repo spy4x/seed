@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "Код на GitHub",
   "SiteFooter.issue": "Сообщить о проблеме",
   "SiteFooter.quickStart": "Быстрый старт",
-  "SiteFooter.apiDocs": "Документация API",
   "SiteFooter.docs": "Документация",
   "SiteFooter.changelog": "Список изменений",
   "SiteFooter.status": "Что уже работает",
@@ -999,6 +998,10 @@ export default {
   "Compare.heroTitle": "Сравнение SaaS-шаблонов: Seed и ещё пять стартеров",
   "Compare.postsTitle": "Альтернативы каждому стартеру подробно",
   "Compare.postLink": "Альтернативы {product}",
+  "Compare.guidesTitle": "Другие сравнения",
+  "Compare.guideHono": "Шаблон SaaS на Hono",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast, Supastarter или MakerKit",
+  "Compare.guideOpenSource": "Лучшие open-source шаблоны SaaS",
   "Compare.heroLead":
     "Seed — бесплатный стартер SaaS под MIT для продуктов, которыми пользуются группы людей, и работает он на одном арендованном сервере. Здесь он рядом с пятью другими стартерами и шаблонами SaaS.",
   "Compare.checked": "Проверено",
