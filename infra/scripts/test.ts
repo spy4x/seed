@@ -236,6 +236,11 @@ export const GROUPS: TestGroup[] = [
     ],
     paths: [`tests/ci-browser-tests.test.ts`, `tests/ci-runtimes.test.ts`],
   },
+  // `deno info` modules and `git ls-files` run as child processes, which no grant sandboxes.
+  {
+    flags: [`--allow-read=.`, `--allow-run=deno,git`],
+    paths: [`tests/ci-lighthouse-paths.test.ts`],
+  },
   { flags: [], paths: [`tests/ci-stage-install.test.ts`] },
   { flags: [`--allow-read=.woodpecker`], paths: [`tests/ci-images.test.ts`] },
   // Reads every file git tracks (docs/ids.md), which `git ls-files` lists.
