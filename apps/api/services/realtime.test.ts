@@ -103,6 +103,21 @@ describe("realtime socket service", () => {
     h.realtime.shutdown()
   })
 
+  it("marks every call of a view-as socket as a view, so the command bus refuses its commands", async () => {
+    const h = harness()
+    const auth = { ...buildAuthData({ session: { id: 10 } }), viewAs: { operatorId: 7 } }
+    // The session as the hub reads it on each frame carries no view: the socket remembers it.
+    h.sessions.set(10, buildAuthData({ session: { id: 10 } }))
+    const socket = new FakeSocket("wss://app.example.com/api/ws")
+    socket.openFromPeer()
+    h.realtime.attach(socket, auth)
+
+    await send(socket, create("r1"))
+
+    expect(h.calls.map((call) => call.actor.viewAs)).toEqual([{ operatorId: 7 }])
+    h.realtime.shutdown()
+  })
+
   it("refuses a command without an idempotency key and does not run it", async () => {
     const h = harness()
     const socket = connect(h, 1)
@@ -494,6 +509,7 @@ describe("toRequestError", () => {
     expect(code(new GroupError("ROLE_INSUFFICIENT", "x"))).toBe("forbidden")
     expect(code(new GroupError("USER_NOT_ACTIVE", "x"))).toBe("unauthorized")
     expect(code(new AccessError("MFA_REQUIRED", "x"))).toBe("unauthorized")
+    expect(code(new AccessError("VIEW_ONLY", "x"))).toBe("forbidden")
     expect(code(new IdempotencyError("KEY_REUSED", "x"))).toBe("conflict")
     expect(code(new IdempotencyError("IN_PROGRESS", "x"))).toBe("conflict")
     expect(code(new IdempotencyError("INVALID_KEY", "x"))).toBe("bad_request")
