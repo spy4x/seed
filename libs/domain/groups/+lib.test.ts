@@ -191,6 +191,11 @@ describe("group domain", () => {
     }
   })
 
+  it("counts a name's limit in code points: 100 emoji pass, 101 do not", () => {
+    expect(parseRenameGroupBody({ name: "🎉".repeat(100) }).name).toBe("🎉".repeat(100))
+    expect(() => parseRenameGroupBody({ name: "🎉".repeat(101) })).toThrow(GroupError)
+  })
+
   it("parses a rename as exactly a trimmed name, with the group id for the socket", () => {
     const groupId = "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111001"
     expect(parseRenameGroupBody({ name: "  Trip  " })).toEqual({ name: "Trip" })

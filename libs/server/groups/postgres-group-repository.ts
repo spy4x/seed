@@ -224,7 +224,7 @@ export class PostgresGroupRepository implements GroupRepository {
     await createFirstGroup(this.sql, input, userId)
   }
 
-  async ensureFirst(input: FirstGroupInput, userId: number): Promise<void> {
+  async ensureFirst(input: { id: string; name?: string }, userId: number): Promise<void> {
     await ensureFirstGroup(this.sql, input, userId)
   }
 
@@ -291,6 +291,19 @@ export class PostgresGroupRepository implements GroupRepository {
       ORDER BY groups.deleted_at DESC, groups.id
       LIMIT ${RESTORABLE_LIST_LIMIT}
     `
+  }
+
+  async listOwnedIds(userId: number): Promise<string[]> {
+    const rows = await this.sql<{ id: string }[]>`
+      SELECT groups.id
+      FROM groups
+      INNER JOIN group_members
+        ON group_members.group_id = groups.id
+       AND group_members.user_id = ${userId}
+       AND group_members.role = ${GroupRole.OWNER}
+      WHERE groups.deleted_at IS NULL
+    `
+    return rows.map((row) => row.id)
   }
 
   async getRestorableForMember(groupId: string, userId: number): Promise<GroupAccess | null> {

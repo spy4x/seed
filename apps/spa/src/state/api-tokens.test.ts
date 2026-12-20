@@ -193,6 +193,38 @@ describe("API tokens store", () => {
     expect(tokens.errors.value.form).toBe(CREATE_FAILURE)
   })
 
+  it("says the server cannot be reached, and resolves, when a create is offline", async () => {
+    const tokens = store({ create: () => Promise.reject(new TypeError("Failed to fetch")) })
+    tokens.startCreate(groupId)
+    tokens.setValue("name", "Zapier")
+    tokens.setValue("password", "correct horse")
+    await tokens.create()
+
+    expect(english(tokens.errors.value.form)).toBe("Can't reach the server. Try again.")
+    expect(tokens.pending.value.create).toBe(false)
+    expect(tokens.created.value).toBe(null)
+    expect(tokens.values.value.password).toBe("correct horse")
+  })
+
+  it("says the create failed, and resolves, when it throws something that is not the network", async () => {
+    const tokens = store({ create: () => Promise.reject(new Error("boom")) })
+    tokens.startCreate(groupId)
+    tokens.setValue("name", "Zapier")
+    tokens.setValue("password", "correct horse")
+    await tokens.create()
+
+    expect(tokens.errors.value.form).toBe(CREATE_FAILURE)
+    expect(tokens.pending.value.create).toBe(false)
+  })
+
+  it("says the server cannot be reached, and resolves false, when a revoke is offline", async () => {
+    const tokens = store({ revoke: () => Promise.reject(new TypeError("Failed to fetch")) })
+
+    expect(await tokens.revoke(token.id)).toBe(false)
+    expect(english(tokens.errors.value.list)).toBe("Can't reach the server. Try again.")
+    expect(tokens.pending.value.revoke).toBe(false)
+  })
+
   it("reads the list again after a revoke, and keeps a failed revoke's message", async () => {
     const calls: unknown[][] = []
     const tokens = store({}, calls)

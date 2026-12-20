@@ -265,7 +265,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
   const submitProfile = async () => {
     setProfileError(null)
     const { firstName, lastName } = values
-    const refused = refusedFields(userProfileBaseSchema, { firstName, lastName })
+    const refused = refusedFields(t, userProfileBaseSchema, { firstName, lastName })
     // The schema's message is English; each refused name gets the translated one instead.
     const nameInvalid = t.t(NAME_INVALID, { max: NAME_MAX_LENGTH })
     if (refused) { for (const field of Object.keys(refused)) refused[field] = nameInvalid }
@@ -286,7 +286,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
 
   const submitPassword = async () => {
     setPasswordError(null)
-    const problems = refusedFields(authPasswordChangeSchema, {
+    const problems = refusedFields(t, authPasswordChangeSchema, {
       password: values.currentPassword,
       newPassword: values.newPassword,
     })
@@ -323,7 +323,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     // With two-factor on the server asks for the code too; the dialog shows its field then.
     const twoFactor = session.user?.mfa === UserMFAStatus.CONFIGURED
     const problems: ProfileFieldErrors = {
-      ...refusedFields(authPasswordSetSchema, { newPassword: values.newPassword }),
+      ...refusedFields(t, authPasswordSetSchema, { newPassword: values.newPassword }),
     }
     if (twoFactor && !/^[0-9]{6}$/.test(values.passwordOtp)) {
       problems.passwordOtp = t.t(PROFILE_CODE_MISSING)
@@ -361,7 +361,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     setTotpError(null)
     const password = providerProof ? undefined : values.totpPassword
     if (password !== undefined) {
-      const problem = refusedFields(authPasswordSchema, { password })?.password
+      const problem = refusedFields(t, authPasswordSchema, { password })?.password
       if (!fieldsPass(problem ? { totpPassword: problem } : null)) return
     }
     setTotpBusy(true)
@@ -383,7 +383,7 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
 
   const finishTotp = async () => {
     setTotpError(null)
-    if (!fieldsPass(refusedFields(authOTPSchema, { otp: values.otp }))) return
+    if (!fieldsPass(refusedFields(t, authOTPSchema, { otp: values.otp }))) return
     setTotpBusy(true)
     let result
     try {
@@ -404,8 +404,8 @@ function ProfileSections({ section }: { section?: ProfileSectionId }) {
     const typed = values.twoFactorProof
     // The API calls them `password` and `otp`; the dialog has one field for either.
     const problems = proof === TwoFactorProof.Code
-      ? refusedFields(authOTPSchema, { otp: typed })?.otp
-      : refusedFields(authPasswordSchema, { password: typed })?.password
+      ? refusedFields(t, authOTPSchema, { otp: typed })?.otp
+      : refusedFields(t, authPasswordSchema, { password: typed })?.password
     if (!fieldsPass(problems ? { twoFactorProof: problems } : null)) return
     setTotpBusy(true)
     let result
