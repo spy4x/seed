@@ -183,7 +183,7 @@ price paid.
 
 Besides its subscription, a group can buy a product once, such as a pack of credits. The products
 are in `PRODUCTS` (`libs/domain/billing/products.ts`), each with its id, amount and currency; Seed
-ships one sample, `credits`. The group's owner or a manager sends
+ships one sample, `credits`. The group's owner sends
 `POST /api/groups/<id>/billing/purchase` with the product id and a quantity from 1 to 100, and gets
 Stripe's checkout page. A group on a paid plan or a gift may buy too.
 
