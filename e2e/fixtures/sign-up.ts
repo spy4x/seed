@@ -7,7 +7,12 @@ import {
 } from "@playwright/test"
 import { HONEYPOT_FIELD_NAME } from "@jsr/spy4x__platform/universal/honeypot"
 import { gotoApp, signedInHome } from "./app.ts"
-import { BILLING_WEBHOOK_PATH, stripeSignature, subscriptionEvent } from "./billing.ts"
+import {
+  BILLING_WEBHOOK_PATH,
+  nextEventTime,
+  stripeSignature,
+  subscriptionEvent,
+} from "./billing.ts"
 
 /**
  * The subject of the mail that carries a code to prove an address, in each language the page can
@@ -251,7 +256,8 @@ export async function stopPaying(
 /**
  * Sends the development provider's signed webhook for `groupId`'s subscription. The subscription
  * and customer ids come from the group's, so specs that pay side by side never share one, and the
- * cancellation finds the subscription the payment made; it is a second later, so it is not older.
+ * cancellation finds the subscription the payment made; each event is later than the last, so a
+ * payment after a cancellation is not older.
  */
 async function pay(
   api: APIRequestContext,
@@ -266,7 +272,7 @@ async function pay(
     subscriptionId: `sub_${id}`,
     customerId: `cus_${id}`,
     status,
-    createdAt: status === `active` ? 1679609768 : 1679609769,
+    createdAt: nextEventTime(),
   })
   const headers = {
     "content-type": `application/json`,

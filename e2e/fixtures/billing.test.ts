@@ -4,6 +4,7 @@ import { BillingEventType, createStripeBilling, SubscriptionStatus } from "@spy4
 import {
   DEV_PRO_PRICE_ID,
   DEV_WEBHOOK_SECRET,
+  nextEventTime,
   proWebhook,
   stripeSignature,
   subscriptionEvent,
@@ -68,4 +69,11 @@ Deno.test("proWebhook puts its group on Pro with a subscription no other call sh
   })
   expect(ids[0][0]).not.toBe(ids[1][0])
   expect(ids[0][1]).not.toBe(ids[1][1])
+})
+
+Deno.test("nextEventTime is later on every call, also within one second", () => {
+  const times = [nextEventTime(), nextEventTime(), nextEventTime()]
+
+  expect(times[1]).toBeGreaterThan(times[0])
+  expect(times[2]).toBeGreaterThan(times[1])
 })

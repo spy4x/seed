@@ -86,6 +86,7 @@ function buildApp(sql: postgres.Sql, isDev: boolean) {
       sql,
       closeSockets: () => 0,
       forgetCodeBudget: (email) => Promise.resolve(void forgotten.push(email)),
+      billingOn: false,
       freePlanAllowsNothing: false,
     }),
   )
@@ -403,6 +404,8 @@ Deno.test("dev starter-data route", async (t) => {
     const app = buildApp(sql, true)
     const userId = await signUp(app, "starter")
     const login = "starter@example.com"
+    // A second user whose request stays pending, so the route must answer for one user only.
+    await signUp(app, "other-starter")
     // Sign-up queues the user's one request; no worker runs here, so it stays pending.
     const queued = await sql<CountRow[]>`
       SELECT COUNT(*)::int AS count FROM starter_data_requests

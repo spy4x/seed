@@ -88,6 +88,16 @@ export function subscriptionEvent(input: SubscriptionEventInput): string {
   })
 }
 
+let lastEventTime = 0
+
+/**
+ * The `created` for the next event this process sends: the current second, but always later than
+ * the previous one, because the repository ignores an event older than the one it holds.
+ */
+export function nextEventTime(): number {
+  return lastEventTime = Math.max(Math.floor(Date.now() / 1000), lastEventTime + 1)
+}
+
 /**
  * The `Stripe-Signature` header for `body`: `t=<seconds>,v1=<hex HMAC-SHA256 of "t.body">`, the
  * scheme Stripe signs with.
