@@ -82,8 +82,8 @@ const EXTERNAL_MARK =
  * a file of `groups` goes to `localize("/docs/<slug>")`, the API reference to its page while
  * `apiDocs` is on (`apiDocsOn`), an anchor in the page stays, and any other file
  * of the repository goes to that file on GitHub at `main`, marked as leaving the site. Links to
- * other sites are left alone. A relative picture goes to `/docs/<file>`, at that address in every
- * language, where the website serves it (`PUBLISHED_IMAGES`).
+ * other sites are left alone. A relative picture, or a link to one, goes to `/docs/<file>`, at that
+ * address in every language, where the website serves it (`PUBLISHED_IMAGES`).
  */
 export function rewriteDocLinks(
   html: string,
@@ -111,6 +111,10 @@ export function rewriteDocLinks(
       if (doc !== undefined) {
         const hash = siteAnchor(doc, target.hash)
         return `<a href="${localize(`${DOCS_PATH}/${doc.slug}`)}${hash}"${rest}>${text}</a>`
+      }
+      const picture = path.slice(`docs/`.length)
+      if (path.startsWith(`docs/`) && PUBLISHED_IMAGES.has(picture)) {
+        return `<a href="${DOCS_PATH}/${picture}"${rest}>${text}</a>`
       }
       if (apiDocs && path === `docs/token-api.md`) {
         return `<a href="${localize(API_DOCS_PATH)}${target.hash}"${rest}>${text}</a>`

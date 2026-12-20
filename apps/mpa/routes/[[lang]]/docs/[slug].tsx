@@ -24,6 +24,7 @@ import {
 } from "../../../docs-site.ts"
 import { DEFAULT_LANGUAGE, localePath, pathLanguage } from "../../../languages.ts"
 import { PERSON_JSON_LD, SITE_NAME, SiteFrame } from "../../../site.tsx"
+import { SVG_POLICY } from "../../../seed-post-files.ts"
 import { SiteLanguage, useSite } from "../../../use-site.tsx"
 import { define, type State } from "../../../utils.ts"
 
@@ -47,7 +48,7 @@ export const DOC_NOT_FOUND = {
  */
 const IMAGE_HEADERS = {
   "content-type": `image/svg+xml`,
-  "content-security-policy": `default-src 'none'; style-src 'unsafe-inline'`,
+  "content-security-policy": SVG_POLICY,
   "cache-control": `public, max-age=3600`,
 }
 

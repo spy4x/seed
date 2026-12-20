@@ -24,6 +24,7 @@ import { handler as mvp } from "./routes/mvp.ts"
 import ApiDocs, { handler as apiDocs } from "./routes/[[lang]]/docs/api.tsx"
 import DocsIndex from "./routes/[[lang]]/docs/index.tsx"
 import { handler as doc } from "./routes/[[lang]]/docs/[slug].tsx"
+import { SVG_POLICY } from "./seed-post-files.ts"
 import { handler as changelog } from "./routes/[[lang]]/changelog.tsx"
 import { handler as changelogFeed } from "./routes/changelog.xml.ts"
 import { handler as robots } from "./routes/robots.txt.ts"
@@ -1621,6 +1622,7 @@ describe("the public website", () => {
       const response = await handler(new Request(`${site}${src}`), info)
       expect(response.status, src).toBe(200)
       expect(response.headers.get("content-type"), src).toBe("image/svg+xml")
+      expect(response.headers.get("content-security-policy"), src).toBe(SVG_POLICY)
       expect(await response.text(), src).toMatch(/^<svg\b/)
     }
   })

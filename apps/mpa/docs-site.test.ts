@@ -11,6 +11,7 @@ import {
   isPublishedDoc,
   pointerLine,
   PUBLISHED_GUIDES,
+  PUBLISHED_IMAGES,
   readDoc,
   rewriteDocLinks,
 } from "./docs-site.ts"
@@ -60,6 +61,19 @@ describe(`rewriteDocLinks`, () => {
     ) {
       expect(picture(src, german, `install`), src).toBe(`<p><img src="${src}" alt="x"></p>`)
     }
+  })
+
+  it(`points a link to a published picture at /docs/<file>, in no language, and any other picture at GitHub`, () => {
+    expect(rewrite(`architecture.svg`, german)).toBe(
+      `<p><a href="/docs/architecture.svg">x</a></p>`,
+    )
+    expect(rewrite(`x.svg`, german)).toContain(`href="${REPOSITORY_URL}/blob/main/docs/x.svg"`)
+  })
+
+  it(`links the Architecture diagram to its full-size file`, () => {
+    expect(readDoc(`architecture`, german)!.html).toMatch(
+      /<a href="\/docs\/architecture\.svg"[^>]*><img src="\/docs\/architecture\.svg" alt="[^"]+"[^>]*><\/a>/,
+    )
   })
 
   it(`points the API reference's file at its page`, () => {
@@ -196,6 +210,7 @@ describe(`the published guides`, () => {
         let ok: boolean
         if (path === ``) ok = hash !== undefined && own.has(hash)
         else if (path === `/docs/api`) ok = hash === undefined || api.has(hash)
+        else if (PUBLISHED_IMAGES.has(path.slice(`/docs/`.length))) ok = hash === undefined
         else if (path.startsWith(`/docs/`)) {
           const target = readDoc(path.slice(`/docs/`.length), english)
           ok = target !== undefined &&

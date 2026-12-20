@@ -10,7 +10,7 @@ You need:
   [ADR 002](decisions/002-realtime-transport-and-sync.md) hold the decisions; this page sums them
   up.
 
-![Seed's apps, services and libraries](architecture.svg)
+[![Seed's apps, services and libraries](architecture.svg)](architecture.svg)
 
 ## The apps
 
