@@ -62,6 +62,12 @@ payload (`@spy4x/platform/signed-payload`) of purpose `weekly-digest.unsubscribe
 user id, signed with `SUBSCRIBERS_SECRET`; the previous secrets still verify after a rotation. It never expires
 and can only turn the digest off.
 
+The digest is one kind of a shared helper: `createUnsubscribeTokens` and `unsubscribeLink`
+(`libs/server/notifications/unsubscribe-tokens.ts`) sign and check the tokens, and
+`createUnsubscribeRoute` (`apps/api/routes/unsubscribe.ts`) serves the route below. A product's
+other e-mail configures its own purpose, API path and page, and a token of one kind is refused by
+every other.
+
 `/api/weekly-digest/unsubscribe` needs no session:
 
 - `GET` redirects to the app's page `/digest/unsubscribe?token=…`, which asks before it posts
@@ -83,8 +89,9 @@ and can only turn the digest off.
 (`apps/spa/src/state/unsubscribe.ts`) hold nothing of the digest. A product adds the page for
 another e-mail in five steps:
 
-1. The API route answers `GET` with a redirect to an app page, such as `/reminders/unsubscribe?token=…`,
-   and `POST` with `{ "state": "done" }` or a 404, as above.
+1. The API route, `createUnsubscribeRoute` with the e-mail's own page, answers `GET` with a
+   redirect to an app page, such as `/reminders/unsubscribe?token=…`, and `POST` with
+   `{ "state": "done" }` or a 404, as above.
 2. `apps/spa/src/app.tsx` gets a route that renders `EmailUnsubscribeView` with
    `createUnsubscribeApi({ path, maxLength })`, the ten i18n keys (`UnsubscribeText`), an `e2e`
    prefix and, if the done state should link anywhere, `settingsHref`. The digest's is the example.
