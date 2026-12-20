@@ -31,7 +31,7 @@ tables sont là. Tant que vous ne l'avez pas fait, vous avez un dossier rempli d
 Un seul serveur à prix fixe, c'est toute l'idée de Seed, et ce qui retient les gens d'héberger
 eux-mêmes, c'est la peur de perdre leurs données. Seed fournit une sauvegarde qui fait la partie
 quotidienne dès que vous l'activez. La répétition reste à votre charge, car vous seul pouvez
-éprouver votre bucket et votre mot de passe. Les commandes ci-dessous viennent du
+vérifier votre bucket et votre mot de passe. Les commandes ci-dessous viennent du
 [guide des sauvegardes](/fr/docs/backups) et du [guide de restauration](/fr/docs/restore).
 
 ## Que doit sauvegarder un SaaS auto-hébergé ?
@@ -152,8 +152,8 @@ sur chaque pull request, sauvegardent une base avec le vrai script, la restauren
 et comparent les lignes
 ([infra/backup/restore.test.sh](https://github.com/spy4x/seed/blob/main/infra/backup/restore.test.sh)).
 Le même test tue une exécution en cours de route et vérifie que la suivante réussit, et garde
-séparés deux projets qui partagent un dépôt. Cela prouve le script. Votre bucket, votre clé et
-votre mot de passe, seule votre propre répétition les prouve.
+séparés deux projets qui partagent un dépôt. Cela teste le script. Votre bucket, votre clé et
+votre mot de passe, seule votre propre répétition les vérifie.
 
 ## Comment restaurer pour de vrai ?
 
@@ -188,8 +188,8 @@ ici.
   ([documentation de restic](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)),
   mais le script ne lance ni l'un ni l'autre. Vous pouvez le faire à la main :
   `deno task compose run --rm backup restic check --read-data-subset=10%`.
-- Elle ne répète pas la restauration à votre place. La CI prouve le script, et votre bucket reste à
-  prouver par vous.
+- Elle ne répète pas la restauration à votre place. La CI teste le script, et votre bucket reste à
+  vérifier par vous.
 - Elle n'enregistre pas le fichier d'environnement, exprès.
 - Elle n'écrit pas via SSH : le dépôt doit être un bucket S3.
 - Elle est éteinte tant que vous ne l'allumez pas.

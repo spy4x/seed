@@ -30,7 +30,7 @@ esperança.
 
 Um servidor de preço fixo é toda a ideia do Seed, e o que impede as pessoas de hospedar por conta
 própria é o medo de perder os dados. O Seed traz um backup que faz a parte diária assim que você o
-liga. O ensaio continua com você, porque só você pode provar o seu bucket e a sua senha. Os comandos
+liga. O ensaio continua com você, porque só você pode verificar o seu bucket e a sua senha. Os comandos
 abaixo vêm do [guia de backup](/pt-BR/docs/backups) e do [guia de restauração](/pt-BR/docs/restore).
 
 ## Do que um SaaS auto-hospedado precisa fazer backup?
@@ -146,8 +146,8 @@ todo pull request, fazem backup de um banco com o script real, restauram em um b
 comparam as linhas
 ([infra/backup/restore.test.sh](https://github.com/spy4x/seed/blob/main/infra/backup/restore.test.sh)).
 O mesmo teste mata uma execução no meio e confere que a seguinte dá certo, e mantém separados dois
-projetos que dividem um repositório. Isso prova o script. O seu bucket, a sua chave e a sua senha só
-o seu próprio ensaio prova.
+projetos que dividem um repositório. Isso testa o script. O seu bucket, a sua chave e a sua senha só
+o seu próprio ensaio verifica.
 
 ## Como restaurar de verdade?
 
@@ -181,7 +181,7 @@ a apagar os snapshots do servidor antigo. Essa lição sai mais barata lida aqui
   ([documentação do restic](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)),
   mas o script não roda nenhum dos dois. Você pode rodar à mão:
   `deno task compose run --rm backup restic check --read-data-subset=10%`.
-- Ele não ensaia a restauração por você. A CI prova o script, e o seu bucket fica para você provar.
+- Ele não ensaia a restauração por você. A CI testa o script, e o seu bucket fica para você verificar.
 - Ele não salva o arquivo de ambiente, de propósito.
 - Ele não grava por SSH: o repositório precisa ser um bucket S3.
 - Ele fica desligado até você ligar.

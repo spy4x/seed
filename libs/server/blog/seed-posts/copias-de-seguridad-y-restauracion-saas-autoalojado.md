@@ -78,7 +78,7 @@ cada 24 horas
 en un repositorio de [restic](https://restic.net), que cifra cada instantánea y solo transfiere lo
 que cambió desde la anterior.
 
-Unas cuantas decisiones de ese script deciden si tienes una copia o un archivo que solo lo parece.
+Unas cuantas decisiones de ese script determinan si tienes una copia o un archivo que solo lo parece.
 
 restic lanza `pg_dump` él mismo y no guarda nada si `pg_dump` falla, así que un volcado cortado a
 medias nunca se convierte en instantánea. `pg_dump` exporta de forma consistente mientras la app
@@ -150,8 +150,8 @@ en cada pull request, copian una base con el script real, la restauran en una va
 filas
 ([infra/backup/restore.test.sh](https://github.com/spy4x/seed/blob/main/infra/backup/restore.test.sh)).
 La misma prueba mata una ejecución a medias y comprueba que la siguiente sale bien, y mantiene
-separados dos proyectos que comparten repositorio. Eso demuestra el script. Tu bucket, tu clave y tu
-contraseña solo los demuestra tu propio ensayo.
+separados dos proyectos que comparten repositorio. Eso prueba el script. Tu bucket, tu clave y tu
+contraseña solo los comprueba tu propio ensayo.
 
 ## ¿Cómo se restaura de verdad?
 
@@ -185,7 +185,7 @@ borrar las instantáneas del servidor viejo. Esa lección sale más barata leíd
   ([documentación de restic](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)),
   pero el script no ejecuta ninguno de los dos. Puedes lanzarlo a mano:
   `deno task compose run --rm backup restic check --read-data-subset=10%`.
-- No ensaya la restauración por ti. La CI demuestra el script, y tu bucket te toca comprobarlo a ti.
+- No ensaya la restauración por ti. La CI prueba el script, y tu bucket te toca comprobarlo a ti.
 - No guarda el archivo de entorno, a propósito.
 - No escribe por SSH: el repositorio tiene que ser un bucket S3.
 - Está apagada hasta que la enciendes.

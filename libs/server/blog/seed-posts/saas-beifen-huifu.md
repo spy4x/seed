@@ -73,7 +73,7 @@ devto: false
 三月就停掉的备份，往往到六月、真正需要它的那天才被发现。Seed 用三种方式提醒你：
 
 - 最近一次完整备份超过两天时，`docker ps` 会把备份容器显示为 unhealthy。
-- `BackupMissing` 告警（[infra/configs/alerts.yml](https://github.com/spy4x/seed/blob/main/infra/configs/alerts.yml)）会把同样的消息发到 ntfy；如果运行一直失败、最近 14 天里一次都没完成，`BackupNeverSucceeded` 也会触发，比如一份从来没成功过的备份。
+- `BackupMissing` 告警（[infra/configs/alerts.yml](https://github.com/spy4x/seed/blob/main/infra/configs/alerts.yml)）会把同样的消息发到 ntfy；如果运行一直失败、最近 14 天里一次都没完成，`BackupNeverSucceeded` 也会触发，比如备份从来没成功过的情况。
 - 管理后台的 System 页面在最近一次备份满 26 小时时给出警告，满 48 小时显示错误（[libs/domain/identity/admin-system.ts](https://github.com/spy4x/seed/blob/main/libs/domain/identity/admin-system.ts)）。
 
 日志会写明原因：密码或密钥错误、被锁住，或者仓库没有响应。

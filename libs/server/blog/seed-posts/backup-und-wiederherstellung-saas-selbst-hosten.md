@@ -79,7 +79,7 @@ alle 24 Stunden
 speichert in ein [restic](https://restic.net)-Repository, das jeden Snapshot verschlüsselt und nur
 überträgt, was sich seit dem letzten geändert hat.
 
-Ein paar Entscheidungen in diesem Skript entscheiden, ob Sie ein Backup bekommen oder eine Datei,
+Ein paar Entscheidungen in diesem Skript bestimmen, ob Sie ein Backup bekommen oder eine Datei,
 die nur so aussieht.
 
 restic startet `pg_dump` selbst und speichert nichts, wenn `pg_dump` scheitert. Ein abgebrochener
@@ -151,8 +151,8 @@ sichern bei jedem Pull Request eine Datenbank mit dem echten Skript, spielen sie
 und vergleichen die Zeilen
 ([infra/backup/restore.test.sh](https://github.com/spy4x/seed/blob/main/infra/backup/restore.test.sh)).
 Derselbe Test bricht einen Lauf mittendrin ab und prüft, dass der nächste gelingt, und hält zwei
-Projekte in einem Repository auseinander. Das beweist das Skript. Ihren Bucket, Ihren Schlüssel und
-Ihr Passwort beweist nur Ihre eigene Probe.
+Projekte in einem Repository auseinander. Das testet das Skript. Ihren Bucket, Ihren Schlüssel und
+Ihr Passwort prüft nur Ihre eigene Probe.
 
 ## Wie stellen Sie im Ernstfall wieder her?
 
@@ -187,7 +187,7 @@ billiger zu haben.
   ([restic-Dokumentation](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)),
   aber das Skript startet keins von beiden. Von Hand geht es so:
   `deno task compose run --rm backup restic check --read-data-subset=10%`.
-- Es probt die Wiederherstellung nicht für Sie. Die CI beweist das Skript, Ihren Bucket müssen Sie
+- Es probt die Wiederherstellung nicht für Sie. Die CI testet das Skript, Ihren Bucket müssen Sie
   selbst prüfen.
 - Es sichert die Env-Datei nicht, mit Absicht.
 - Es schreibt nicht über SSH: Das Repository muss ein S3-Bucket sein.

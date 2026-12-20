@@ -139,8 +139,8 @@ every pull request, back a database up with the real script, restore it into an 
 compare the rows
 ([infra/backup/restore.test.sh](https://github.com/spy4x/seed/blob/main/infra/backup/restore.test.sh)).
 The same test kills a run half-way and checks the next one succeeds, and keeps two projects that
-share a repository apart. That proves the script. Your bucket, your key and your password are
-proven only by your own rehearsal.
+share a repository apart. That tests the script. Only your own rehearsal checks your bucket, your
+key and your password.
 
 ## How do you restore for real?
 
@@ -172,8 +172,8 @@ deleting the old server's snapshots. That lesson is cheaper to read here.
   ([restic docs](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)), but the
   script runs neither. You can run one by hand:
   `deno task compose run --rm backup restic check --read-data-subset=10%`.
-- It does not rehearse the restore for you. CI proves the script, and your bucket is still yours to
-  prove.
+- It does not rehearse the restore for you. CI tests the script, and your bucket is still yours to
+  check.
 - It does not save the env file, on purpose.
 - It cannot write over SSH: the repository must be an S3 bucket.
 - It is off until you turn it on.
