@@ -124,7 +124,8 @@ pass. A red step may list only some failures, so run the specs on your machine f
    ```
 
    Ten runs take ten times as long as one. `E2E_LOCAL_TIMEOUT` is the deadline of the first pass or
-   the only one, 1500 s by default, which ten runs of a long spec such as `e2e/notes.e2e.ts` outgrow on a busy machine.
+   the only one, 1500 s by default, which ten runs of a long spec such as `e2e/notes.e2e.ts`
+   outgrow on a busy machine.
 
 2. Add it to `SMOKE_SPECS` only when every run passed. A spec that fails once blocks every pull
    request.
