@@ -19,7 +19,14 @@ import {
 import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
 import { cleanupSteps } from "@server/jobs/cleanup.ts"
 import { createOutboxProcessor, OUTBOX_LANES, startRepeatingJobs } from "@server/jobs/wiring.ts"
-import { defineJob, type JobDefinition, JOBS, SLOW_JOB_KINDS } from "@server/jobs/registry.ts"
+import {
+  defineJob,
+  type JobDefinition,
+  type JobDeps,
+  JOBS,
+  SLOW_JOB_KINDS,
+} from "@server/jobs/registry.ts"
+import { NOTES_OFF, NOTES_ON } from "@server/notes/setup.ts"
 import { BLOG_SHARE_RESULTS_JOB, BLOG_VIDEO_SEND_JOB } from "@domain/blog"
 import { DATA_EXPORT_BUILD_JOB } from "@server/auth/data-export.ts"
 import { IMPORT_COMMIT_JOB, IMPORT_READ_JOB } from "@server/imports/postgres-import-repository.ts"
@@ -1229,5 +1236,49 @@ Deno.test("the worker's lines for a job carry its job id, kind and request id", 
     } finally {
       traceJobsFrom(() => undefined)
     }
+  })
+})
+
+Deno.test("the worker hands every job the settings it was given, and the defaults when left out", async () => {
+  await withSchema(async (sql) => {
+    const seen: Pick<JobDeps, `notes` | `telegram` | `push`>[] = []
+    const job = defineJob({
+      kind: `reports.daily`,
+      label: `Daily report`,
+      handler: ({ notes, telegram, push }) => () => {
+        seen.push({ notes, telegram, push })
+        return Promise.resolve()
+      },
+    })
+    const client = {
+      sendMessage: () => Promise.resolve({ ok: true as const, value: {} }),
+    } as unknown as NonNullable<JobDeps[`telegram`]>
+    const push = { send: () => Promise.reject(new Error(`unused`)) }
+    const run = async (processor: ReturnType<typeof createOutboxProcessor>) => {
+      await enqueueJob(sql, job.kind, uuidV7(), { inMs: 0 })
+      await processor.drainOnce()
+    }
+
+    await run(createOutboxProcessor(sql, mailOff(sql), null, null, 0, true, null, [job]))
+    await run(
+      createOutboxProcessor(
+        sql,
+        mailOff(sql),
+        null,
+        null,
+        0,
+        true,
+        null,
+        [job],
+        ...[null, client, null, null, null, undefined, null, undefined, undefined] as const,
+        NOTES_OFF,
+        push,
+      ),
+    )
+
+    expect(seen).toEqual([
+      { notes: NOTES_ON, telegram: null, push: null },
+      { notes: NOTES_OFF, telegram: client, push },
+    ])
   })
 })
