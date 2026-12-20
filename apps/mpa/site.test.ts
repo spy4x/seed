@@ -643,15 +643,20 @@ describe("the public website", () => {
 
     const nav = [...header.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)]
       .map((match) => [linkText(match[1]), hrefOf(match[0])])
-    expect(nav).toEqual(expect.arrayContaining([
+    // The logo, the language switch and the search link are not sections: the order of the rest is
+    // exact, first in the bar, then repeated in the narrow-screen menu.
+    const sections = nav.filter(([, href]) =>
+      !/^\/(?:[a-z]{2}(?:-[A-Z]{2})?)?$|^\/search/.test(href!)
+    )
+    const links = [
       ["Features", "/features"],
       ["Docs", "/docs"],
       ["Compare", "/compare"],
       ["Pricing", "/pricing"],
       ["For founders", "/for-founders"],
       ["GitHub", REPOSITORY_URL],
-      ["Try the live demo", `${spa}/try`],
-    ]))
+    ]
+    expect(sections).toEqual([...links, ["Try the live demo", `${spa}/try`], ...links])
     expect(linkNamed(header, "Sign in")).toBeUndefined()
     expect(hrefOf(linkNamed(footer, "Sign in"))).toBe(`${spa}/sign-in`)
     expect(hrefOf(linkNamed(footer, "Get the app"))).toBe(`/app`)
@@ -1593,7 +1598,8 @@ describe("the public website", () => {
     expect(html).toContain(`<link rel="canonical" href="${site}/docs/${from.slug}"`)
     const article = jsonLdGraph(html).find((entity) => isType(entity, "TechArticle"))
     expect(article?.headline).toBe(title)
-    expect(html).toMatch(new RegExp(`href="/docs/${to.slug}[#"]`))
+    // The guide's own words, not the docs sidebar, which links every guide.
+    expect(element(html, "article")).toMatch(new RegExp(`href="/docs/${to.slug}[#"]`))
     expect(html).not.toContain(`href="${link}`)
     expect(html).not.toContain("Also on the website")
   })
@@ -1606,7 +1612,7 @@ describe("the public website", () => {
     expect(html).toContain(`data-e2e="english-only"`)
     expect(html).toMatch(/<div lang="en" dir="ltr"/)
     expect(html).toContain(`<link rel="canonical" href="${site}/docs/${from.slug}"`)
-    expect(html).toMatch(new RegExp(`href="/de/docs/${to.slug}[#"]`))
+    expect(element(html, "article")).toMatch(new RegExp(`href="/de/docs/${to.slug}[#"]`))
   })
 
   it("answers 404 for an internal doc, as for an unknown one, with the way to the docs", async () => {
