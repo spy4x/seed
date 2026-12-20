@@ -2,6 +2,7 @@ import "./app.css"
 import type { ComponentChildren, ComponentType } from "preact"
 import { useEffect, useRef, useState } from "preact/hooks"
 import { SWUpdater } from "@spy4x/preact-system/sw-updater"
+import { ErrorState } from "@spy4x/preact-ui/error-state"
 import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
 import { Toastr } from "@spy4x/preact-ui/toastr"
 import {
@@ -125,12 +126,17 @@ function BenchmarkPage() {
   const t = useAppText()
   const open = benchmarkOpen()
   const [View, setView] = useState<ComponentType | null>(null)
+  const [failed, setFailed] = useState(false)
   useEffect(() => {
     if (open) {
-      void import("./views/BenchmarkView.tsx").then((module) => setView(() => module.BenchmarkView))
+      void import("./views/BenchmarkView.tsx").then(
+        (module) => setView(() => module.BenchmarkView),
+        () => setFailed(true),
+      )
     }
   }, [open])
   if (!open) return <Redirect to={homePath(notesOn())} replace />
+  if (failed) return <ErrorState message={t.t(`Benchmark.loadFailed`)} />
   return View
     ? <View />
     : <LoadingSpinner size="lg" label={t.t(`Benchmark.opening`)} class="min-h-[50vh]" />

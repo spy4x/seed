@@ -2516,6 +2516,7 @@ export default {
   "Benchmark.title": "اختبار الأداء",
   "Benchmark.subtitle": "كيف تعمل مجموعة كبيرة على هذا الجهاز.",
   "Benchmark.opening": "جارٍ فتح اختبار الأداء…",
+  "Benchmark.loadFailed": "تعذّر فتح اختبار الأداء. أعد تحميل الصفحة للمحاولة مرة أخرى.",
   "Benchmark.groupLabel": "المجموعة المراد قياسها",
   "Benchmark.groupPlaceholder": "اختر مجموعة",
   "Benchmark.groupHint": "يُنزّل التشغيل كل ملاحظات المجموعة إلى هذا الجهاز.",
