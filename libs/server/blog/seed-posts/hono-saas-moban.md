@@ -55,7 +55,9 @@ Hono 提供的起步工具：
 
 每条信息我都在 2026 年 12 月 7 日核对过。发现过时的内容？[提个 issue](https://github.com/spy4x/seed/issues)，我会修正。
 
-**React Starter Kit** 体量最大。它是由三个 Cloudflare Workers 组成的 monorepo，前端 React 19，API 是 Hono 加 tRPC。登录用 Better Auth，支持邮箱验证码、通行密钥、Google 和组织。数据库是通过 Drizzle 访问的 Neon Postgres，付费是 Stripe 订阅。
+**React Starter Kit** 体量最大。它是由三个 Cloudflare Workers 组成的 monorepo，前端 React 19，API 是 Hono 加 tRPC。登录用 Better Auth，支持邮箱验证码、通行密钥、Google 和组织。
+
+数据库是通过 Drizzle 访问的 Neon Postgres，付费是 Stripe 订阅。
 
 **ZeroStarter** 把 Hono API 放在 Next.js 16 前端后面，跑在 Bun 上。登录用 Better Auth，支持 GitHub、Google、组织和团队，数据库是 Postgres。自带 Docker 和 Vercel 配置，功能列表里没有付费。
 

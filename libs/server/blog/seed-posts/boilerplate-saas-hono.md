@@ -21,7 +21,7 @@ newsletter: false
 
 Hono est un framework web : `npm create hono` vous donne un serveur avec des routes et des middlewares, sans connexion, ni équipes, ni paiement. Pour un starter SaaS sur Hono qui a déjà tout ça, choisissez selon l'endroit où il tournera.
 
-Sur Cloudflare Workers, l'option gratuite la plus suivie est React Starter Kit (MIT, organisations, Stripe). Sur votre propre serveur, SaaSWeave et Seed, que je développe, conviennent, tous deux gratuits et sous MIT. Seed est le seul dont le même code tourne sur Deno, Node ou Bun.
+Sur Cloudflare Workers, l'option gratuite la plus suivie est React Starter Kit (MIT, organisations, Stripe). Sur votre propre serveur, SaaSWeave et Seed conviennent, tous deux gratuits et sous MIT. Je développe Seed, le seul dont le même code tourne sur Deno, Node ou Bun.
 
 ## Hono est-il déjà un starter SaaS ?
 
@@ -55,7 +55,9 @@ Les huit sont sous licence MIT. Sources : les pages GitHub et les README de [Rea
 
 J'ai vérifié chaque fait le 7 décembre 2026. Une info est périmée ? [Ouvrez une issue](https://github.com/spy4x/seed/issues) et je corrige.
 
-**React Starter Kit** est le poids lourd. C'est un monorepo de trois Cloudflare Workers, avec React 19 côté interface et Hono avec tRPC côté API. La connexion passe par Better Auth avec codes par e-mail, passkeys, Google et organisations. La base est Neon Postgres via Drizzle, et la facturation passe par des abonnements Stripe.
+**React Starter Kit** est le poids lourd. C'est un monorepo de trois Cloudflare Workers, avec React 19 côté interface et Hono avec tRPC côté API. La connexion passe par Better Auth avec codes par e-mail, passkeys, Google et organisations.
+
+La base est Neon Postgres via Drizzle, et la facturation passe par des abonnements Stripe.
 
 **ZeroStarter** place une API Hono derrière une interface Next.js 16, sur Bun. La connexion passe par Better Auth avec GitHub et Google, organisations et équipes, et la base est Postgres. Il fournit des configurations Docker et Vercel, et sa liste de fonctionnalités ne mentionne pas de paiement.
 
@@ -75,7 +77,7 @@ Seed s'adresse à qui veut son app Hono sur un serveur loué sans s'attacher à 
 
 Ses points faibles : le projet est jeune, j'en suis le seul mainteneur, il a peu d'étoiles, et il ne tourne pas sur Cloudflare Workers.
 
-C'est le seul starter du tableau qui vous laisse choisir Deno, Node ou Bun pour le même code. L'API, le worker et le site démarrent sans changement sur chacun : une ligne du fichier env, `APP_RUNTIME=node` ou `bun`, fait le choix ([documentation](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)). L'outillage et les tests demandent encore Deno. J'explique pourquoi dans [l'article sur la migration](/fr/blog/seed-tourne-sur-deno-node-et-bun).
+C'est le seul starter du tableau qui vous laisse choisir Deno, Node ou Bun pour le même code. L'API, le worker et le site démarrent sans changement sur chacun : une ligne du fichier env, `APP_RUNTIME=node` ou `bun`, fait le choix ([documentation](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)). L'outillage et les tests demandent encore Deno, et j'explique pourquoi dans [l'article sur la migration](/fr/blog/seed-tourne-sur-deno-node-et-bun).
 
 Déjà en place :
 

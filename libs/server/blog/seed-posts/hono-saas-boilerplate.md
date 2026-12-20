@@ -75,7 +75,7 @@ Seed ist für alle, die ihre Hono-App auf einem gemieteten Server betreiben und 
 
 Die Schwächen: Seed ist jung, ich bin der einzige Maintainer, es hat wenige Sterne, und auf Cloudflare Workers läuft es nicht.
 
-Es ist der einzige Starter in der Tabelle, bei dem Sie für denselben Code Deno, Node oder Bun wählen. API, Worker und Website starten auf jedem unverändert: Eine Zeile in der env-Datei, `APP_RUNTIME=node` oder `bun`, entscheidet ([Doku](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)). Tooling und Tests brauchen weiterhin Deno. Warum, steht im [Beitrag zum Umzug](/de/blog/seed-laeuft-auf-deno-node-und-bun).
+Es ist der einzige Starter in der Tabelle, bei dem Sie für denselben Code Deno, Node oder Bun wählen. API, Worker und Website starten auf jedem unverändert: Eine Zeile in der env-Datei, `APP_RUNTIME=node` oder `bun`, entscheidet ([Doku](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)). Tooling und Tests brauchen weiterhin Deno, und warum, steht im [Beitrag zum Umzug](/de/blog/seed-laeuft-auf-deno-node-und-bun).
 
 Schon eingebaut:
 

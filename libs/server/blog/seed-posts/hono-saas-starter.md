@@ -24,7 +24,7 @@ sign-in, teams or billing. For a Hono SaaS starter with those parts built, pick 
 run.
 
 On Cloudflare Workers, React Starter Kit is the biggest free option (MIT, organizations, Stripe).
-On a server of your own, SaaSWeave and Seed, which I build, are both free and MIT. Seed is the one
+On a server of your own, SaaSWeave and Seed are both free and MIT. I build Seed, and it is the one
 whose same code runs on Deno, Node or Bun.
 
 ## Is Hono itself a SaaS starter?

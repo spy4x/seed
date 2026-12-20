@@ -21,7 +21,7 @@ newsletter: false
 
 Hono es un framework web: `npm create hono` te da un servidor con rutas y middleware, sin login, equipos ni pagos. Para una plantilla SaaS con Hono que ya traiga esas piezas, elige según dónde va a correr.
 
-En Cloudflare Workers, la opción gratis más grande es React Starter Kit (MIT, organizaciones, Stripe). En un servidor tuyo encajan SaaSWeave y Seed, que desarrollo yo, los dos gratis y MIT. Seed es el único cuyo mismo código corre sobre Deno, Node o Bun.
+En Cloudflare Workers, la opción gratis más grande es React Starter Kit (MIT, organizaciones, Stripe). En un servidor tuyo encajan SaaSWeave y Seed, los dos gratis y MIT. Yo desarrollo Seed, el único cuyo mismo código corre sobre Deno, Node o Bun.
 
 ## ¿Hono ya es una plantilla SaaS?
 
@@ -55,7 +55,9 @@ Las ocho tienen licencia MIT. Fuentes: las páginas de GitHub y los README de [R
 
 Revisé cada dato el 7 de diciembre de 2026. ¿Algo quedó viejo? [Abre un issue](https://github.com/spy4x/seed/issues) y lo corrijo.
 
-**React Starter Kit** es el grande. Es un monorepo de tres Cloudflare Workers con React 19 en el frontend y Hono con tRPC en la API. El login es Better Auth con códigos por correo, passkeys, Google y organizaciones. La base de datos es Neon Postgres con Drizzle, y los pagos son suscripciones de Stripe.
+**React Starter Kit** es el grande. Es un monorepo de tres Cloudflare Workers con React 19 en el frontend y Hono con tRPC en la API. El login es Better Auth con códigos por correo, passkeys, Google y organizaciones.
+
+La base de datos es Neon Postgres con Drizzle, y los pagos son suscripciones de Stripe.
 
 **ZeroStarter** pone una API en Hono detrás de un frontend en Next.js 16, sobre Bun. El login es Better Auth con GitHub y Google, organizaciones y equipos, y la base de datos es Postgres. Trae configuración para Docker y Vercel, y su lista de funciones no incluye pagos.
 
@@ -75,7 +77,7 @@ Seed es para quien quiere su app de Hono en un servidor alquilado sin atarse a u
 
 Sus puntos débiles: es joven, el único mantenedor soy yo, tiene pocas estrellas y no corre en Cloudflare Workers.
 
-Es la única plantilla de la tabla que te deja elegir Deno, Node o Bun para el mismo código. La API, el worker y la web arrancan sin cambios en cada uno: lo elige una línea del archivo env, `APP_RUNTIME=node` o `bun` ([documentación](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)). Las herramientas y los tests todavía necesitan Deno. El porqué está en [el post de la migración](/es/blog/seed-funciona-en-deno-node-y-bun).
+Es la única plantilla de la tabla que te deja elegir Deno, Node o Bun para el mismo código. La API, el worker y la web arrancan sin cambios en cada uno: lo elige una línea del archivo env, `APP_RUNTIME=node` o `bun` ([documentación](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)). Las herramientas y los tests todavía necesitan Deno, y el porqué está en [el post de la migración](/es/blog/seed-funciona-en-deno-node-y-bun).
 
 Lo que ya trae:
 

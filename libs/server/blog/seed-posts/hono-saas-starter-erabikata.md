@@ -25,7 +25,9 @@ Cloudflare Workers なら、無料で最大の選択肢は React Starter Kit（M
 
 ## Hono 自体は SaaS スターターなのか
 
-いいえ。そもそもそれを目指していません。[Hono](https://github.com/honojs/hono) は自らを Web 標準の上に作られた小さく、シンプルで高速な Web フレームワークと説明していて、同じコードが Cloudflare Workers、Deno、Bun、Node.js などで動きます。ライセンスは MIT、GitHub のスターは約 33,370 です。
+いいえ、そもそもそれを目指していません。[Hono](https://github.com/honojs/hono) は自らを Web 標準の上に作られた小さく、シンプルで高速な Web フレームワークと説明していて、同じコードが Cloudflare Workers、Deno、Bun、Node.js などで動きます。
+
+ライセンスは MIT、GitHub のスターは約 33,370 です。
 
 Hono が最初にくれるもの：
 
@@ -63,7 +65,9 @@ GitHub で「hono saas starter」「hono saas boilerplate」「hono saas templat
 
 **Cloudflare Fullstack Boilerplate** は Cloudflare に全部を寄せています。一つの Worker が API と React の SPA を配信し、データは D1、バックグラウンド処理は Trigger.dev。課金には Stripe のサブスクリプションに加えて、クレジットの仕組みと請求書があります。
 
-**Rocketflare** はテナントが多い業務ソフト向けです。テナントごとのロール、招待、管理画面、CLI を備えています。課金はなく、README にはそれが作者の選択だと書かれています。兄弟プロジェクトの [Rocketpod](https://github.com/rocketflare-dev/rocketpod) は Cloudflare なしで、コンテナの中の Node で動きます。
+**Rocketflare** はテナントが多い業務ソフト向けです。テナントごとのロール、招待、管理画面、CLI を備えています。
+
+課金はなく、README にはそれが作者の選択だと書かれています。兄弟プロジェクトの [Rocketpod](https://github.com/rocketflare-dev/rocketpod) は Cloudflare なしで、コンテナの中の Node で動きます。
 
 **Alchemist Template** は Deno、Hono、Svelte 5、Postgres、Redis の構成で、組織、Stripe のサブスクリプション、クレジットを備えています。Chipp というプラットフォームのアプリはすべてこのテンプレートから始まり、コードを書くエージェント向けの説明書が付いています。
 
@@ -75,7 +79,7 @@ Seed は、Hono のアプリを借りたサーバーで動かしつつ、ラン�
 
 弱点は、若いプロジェクトであること、メンテナーが私一人であること、スターが少ないこと、そして Cloudflare Workers では動かないことです。
 
-表の中で、同じコードのまま Deno、Node、Bun を選べるのは Seed だけです。API、ワーカー、サイトはどれでもそのまま起動します。env ファイルの一行、`APP_RUNTIME=node` か `bun` で切り替えます（[ドキュメント](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)）。ツールとテストにはまだ Deno が必要で、その理由は[移行の記事](/ja/blog/seed-deno-node-bun-taiou)に書きました。
+表の中で、同じコードのまま Deno、Node、Bun を選べるのは Seed だけです。API、ワーカー、サイトはどれでもそのまま起動し、env ファイルの一行、`APP_RUNTIME=node` か `bun` で切り替えます（[ドキュメント](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)）。ツールとテストにはまだ Deno が必要で、その理由は[移行の記事](/ja/blog/seed-deno-node-bun-taiou)に書きました。
 
 すでに入っているもの：
 

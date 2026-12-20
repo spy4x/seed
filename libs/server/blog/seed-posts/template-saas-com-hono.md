@@ -21,7 +21,7 @@ newsletter: false
 
 Hono é um framework web: o `npm create hono` te dá um servidor com rotas e middleware, sem login, times ou cobrança. Para um template SaaS com Hono que já venha com isso, escolha pelo lugar onde ele vai rodar.
 
-No Cloudflare Workers, a maior opção grátis é o React Starter Kit (MIT, organizações, Stripe). Num servidor seu servem o SaaSWeave e o Seed, que eu desenvolvo, os dois grátis e MIT. O Seed é o único cujo mesmo código roda em Deno, Node ou Bun.
+No Cloudflare Workers, a maior opção grátis é o React Starter Kit (MIT, organizações, Stripe). Num servidor seu servem o SaaSWeave e o Seed, os dois grátis e MIT. Eu desenvolvo o Seed, o único cujo mesmo código roda em Deno, Node ou Bun.
 
 ## O Hono já é um template SaaS?
 
@@ -55,7 +55,9 @@ Os oito têm licença MIT. Fontes: as páginas no GitHub e os READMEs de [React 
 
 Conferi cada fato em 7 de dezembro de 2026. Algo desatualizado? [Abra uma issue](https://github.com/spy4x/seed/issues) que eu corrijo.
 
-O **React Starter Kit** é o grandão. É um monorepo com três Cloudflare Workers, React 19 no front e Hono com tRPC na API. O login é Better Auth com código por e-mail, passkeys, Google e organizações. O banco é Neon Postgres via Drizzle, e a cobrança usa assinaturas do Stripe.
+O **React Starter Kit** é o grandão. É um monorepo com três Cloudflare Workers, React 19 no front e Hono com tRPC na API. O login é Better Auth com código por e-mail, passkeys, Google e organizações.
+
+O banco é Neon Postgres via Drizzle, e a cobrança usa assinaturas do Stripe.
 
 O **ZeroStarter** põe uma API em Hono atrás de um front em Next.js 16, rodando em Bun. O login é Better Auth com GitHub e Google, organizações e times, e o banco é Postgres. Vem com configuração para Docker e Vercel, e a lista de funcionalidades não tem cobrança.
 
@@ -75,7 +77,7 @@ O Seed é para quem quer o app em Hono num servidor alugado sem se prender a um 
 
 Os pontos fracos: é um projeto novo, o único mantenedor sou eu, tem poucas estrelas e não roda no Cloudflare Workers.
 
-É o único template da tabela que deixa você escolher Deno, Node ou Bun para o mesmo código. A API, o worker e o site sobem sem mudança em cada um: quem escolhe é uma linha no arquivo env, `APP_RUNTIME=node` ou `bun` ([documentação](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)). As ferramentas e os testes ainda precisam do Deno. Expliquei o motivo [no post da mudança](/pt-BR/blog/seed-roda-em-deno-node-e-bun).
+É o único template da tabela que deixa você escolher Deno, Node ou Bun para o mesmo código. A API, o worker e o site sobem sem mudança em cada um: quem escolhe é uma linha no arquivo env, `APP_RUNTIME=node` ou `bun` ([documentação](https://github.com/spy4x/seed/blob/main/docs/apps.md#runtime)). As ferramentas e os testes ainda precisam do Deno, e expliquei o motivo [no post da mudança](/pt-BR/blog/seed-roda-em-deno-node-e-bun).
 
 O que já vem pronto:
 
