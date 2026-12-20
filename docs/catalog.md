@@ -146,6 +146,7 @@ the API at start, naming the variable and never the key.
 ## The API
 
 The admin routes are under `/api/admin/catalog`, for operators only, and every write is audited.
+[Catalog reference](catalog-reference.md) lists each one.
 The public routes need no session:
 
 | Route                               | What it answers                                                                                             |

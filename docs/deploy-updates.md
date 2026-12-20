@@ -77,7 +77,8 @@ The deploy stops when one of the first two is empty.
   development after `deno task compose up -d`.
 
 When a monitoring container cannot start, the product already runs the new version. The deploy
-still fails, and its last lines name the services that are not up.
+still fails, and its last lines name the services that are not up. A check Compose's output does
+not allow, as with `podman-compose`, is skipped: [Deploy reference](deploy-reference.md).
 
 A deploy never restarts the proxy. Restart it on the server with
 `deno task proxy:stop && deno task proxy:start`.

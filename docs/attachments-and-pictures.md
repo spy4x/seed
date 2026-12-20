@@ -205,7 +205,9 @@ Every avatar's `src` is `/api/pictures/<id>`.
 - A picture kept before processing existed is served as stored.
 
 The admin app may not load the store's host (its `img-src` is `'self'`). So its avatars use
-`/api/admin/users/pictures/<id>`, which answers the bytes themselves with `nosniff`.
+`/api/admin/users/pictures/<id>`, which answers the bytes themselves with `nosniff`. The state
+column, its channel, the audit codes and the routes are in [Files and identity
+reference](files-reference.md).
 
 ### While it is prepared
 
