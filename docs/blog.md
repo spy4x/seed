@@ -315,7 +315,8 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   "Couldn't read new numbers from {channel}. Showing numbers from {time}." with the reason. The
   copy then waits as long as after a good read, so a refusal, such as Reddit's `403` to
   unauthenticated reads from some hosts, is not retried every hour. One copy's failure never
-  stops the others. A good read, or a new link from the operator, clears it.
+  stops the others. A good read, or a new link from the operator, clears it. A failure is stored
+  only on a copy that is still posted with the link that was read.
 - **Off without its setting.** A kind whose setting is missing is skipped, with one log line per
   run. Keys stay in the env, never in the database or the admin panel, and never in a log line.
 
