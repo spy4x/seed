@@ -82,7 +82,11 @@ export const GROUPS: TestGroup[] = [
   },
   {
     flags: [`--allow-read=apps,libs/ui`],
-    paths: [`tests/ui-boundary.test.ts`, `tests/no-direct-date-format.test.ts`],
+    paths: [
+      `tests/ui-boundary.test.ts`,
+      `tests/ui-arrows.test.ts`,
+      `tests/no-direct-date-format.test.ts`,
+    ],
   },
   {
     flags: [`--allow-read=apps/api`],
