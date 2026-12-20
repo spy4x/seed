@@ -36,11 +36,12 @@ type DialogsProps = AdminBlogEditorScreenProps & {
 
 /**
  * A path inside a sentence: code, isolated, never machine-translated. Written left to right and
- * wrapped by character: a 100-character slug is wider than a phone's dialog, and in Arabic a break
- * at a hyphen would put the path's parts in the wrong order.
+ * wrapped at a hyphen, and by character only when a part alone is too wide: a 100-character slug is
+ * wider than a phone's dialog, and in Arabic the path's parts would read in the wrong order if it
+ * were not written left to right.
  */
 function path(text: string): JSX.Element {
-  return <bdi dir="ltr" class="font-mono break-all" translate={false}>{text}</bdi>
+  return <bdi dir="ltr" class="font-mono wrap-anywhere" translate={false}>{text}</bdi>
 }
 
 /**

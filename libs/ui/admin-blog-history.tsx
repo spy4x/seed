@@ -1,5 +1,6 @@
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
+import { Badge } from "@spy4x/preact-ui/badge"
 import { Button } from "@spy4x/preact-ui/button"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
@@ -91,9 +92,8 @@ export function BlogHistoryDialog(props: BlogHistoryDialogProps): JSX.Element {
         ? <Failed message={listError} onRetry={props.onRetry} />
         : revisions === null
         ? (
-          <div class={VERSIONS_GRID}>
-            <LoadingSkeleton rows={3} />
-            <LoadingSkeleton rows={4} />
+          <div role="status" aria-label={t.t(`AdminApp.loading`)}>
+            <VersionsPlaceholder />
           </div>
         )
         : revisions.length === 0
@@ -109,6 +109,33 @@ export function BlogHistoryDialog(props: BlogHistoryDialogProps): JSX.Element {
 
 /** The list beside the picked version, and the placeholder for both. */
 const VERSIONS_GRID = `grid gap-6 lg:grid-cols-[18rem_minmax(0,1fr)]`
+
+const BAR = `animate-pulse rounded bg-track motion-reduce:animate-none`
+
+/** Bars shaped like the list and the version, so the dialog keeps its height when they arrive. */
+function VersionsPlaceholder(): JSX.Element {
+  return (
+    <div class={VERSIONS_GRID} aria-hidden="true">
+      <div class="space-y-4">
+        {[0, 1, 2].map((row) => (
+          <div key={row} class="flex items-start gap-3 p-2">
+            <div class={`${BAR} mt-1 size-4 shrink-0 rounded-full`} />
+            <div class="flex-1 space-y-2">
+              <div class={`${BAR} h-4 w-3/4`} />
+              <div class={`${BAR} h-3.5 w-1/2`} />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div class="space-y-3">
+        <div class={`${BAR} h-6 w-2/3`} />
+        <div class={`${BAR} h-4 w-1/3`} />
+        <div class={`${BAR} h-5 w-full`} />
+        <div class={`${BAR} h-64 w-full lg:h-[50vh]`} />
+      </div>
+    </div>
+  )
+}
 
 /** A refusal and its "Try again". */
 function Failed({ message, onRetry }: { message: string; onRetry: () => void }): JSX.Element {
@@ -165,9 +192,12 @@ function Versions(
               <span class="flex min-w-0 items-baseline gap-2 font-medium">
                 <span class="truncate" dir="auto">{revision.title}</span>
                 {index === 0 && (
-                  <span class="shrink-0 rounded-sm border border-subtle px-1.5 text-xs text-muted">
-                    {t.t(`AdminBlogHistory.current`)}
-                  </span>
+                  <Badge
+                    text={t.t(`AdminBlogHistory.current`)}
+                    tone="neutral"
+                    variant="outline"
+                    class="shrink-0"
+                  />
                 )}
               </span>
               <span class="truncate text-sm text-muted">

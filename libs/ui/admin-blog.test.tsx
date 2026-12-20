@@ -1110,11 +1110,12 @@ describe("the blog editor", () => {
       expect(calls).toEqual([])
     })
 
-    it("writes the old path left to right and wraps it by character, so Arabic cannot reorder it at a hyphen", async () => {
+    it("writes the old path left to right and wraps it at a hyphen first, by character only when a part is too wide", async () => {
       await open([])
       const old = find("dialog[open] bdi")
       expect(old.getAttribute("dir")).toBe("ltr")
-      expect(old.className).toContain("break-all")
+      expect(old.className).toContain("wrap-anywhere")
+      expect(old.className).not.toContain("break-all")
     })
   })
 
@@ -1399,10 +1400,15 @@ describe("the blog editor's History", () => {
     expect(calls).toContainEqual(["close"])
   })
 
-  it("shows the list and the version shaped placeholders side by side while it loads", async () => {
+  it("shows a list-and-version shaped placeholder, announced as loading, while the list loads", async () => {
     await mount(<AdminBlogEditorScreen {...editorProps([], { dialog: "history" })} />)
+    const status = find("dialog[open] [role=status]")
+    expect(status.getAttribute("aria-label")).toBe("Loading…")
     const grid = find("dialog[open] .lg\\:grid-cols-\\[18rem_minmax\\(0\\,1fr\\)\\]")
-    expect(grid.querySelectorAll(":scope > [aria-hidden=true]").length).toBe(2)
+    expect(grid.getAttribute("aria-hidden")).toBe("true")
+    const [list, version] = [...grid.children]
+    expect(list.children.length).toBe(3)
+    expect(version.children.length).toBe(4)
   })
 
   it("sets dir=auto on a version's text so an English post reads right in Arabic", async () => {
@@ -1468,10 +1474,12 @@ describe("the blog editor's History", () => {
 
     it("does not jump when the operator picks another version", async () => {
       await open(loaded())
-      const cancel = find("[data-e2e=admin-blog-history-cancel]")
-      cancel.focus()
+      const dialog = find("dialog[open]")
+      dialog.setAttribute("tabindex", "-1")
+      dialog.focus()
+      expect(document.activeElement === dialog).toBe(true)
       await open(loaded(REVISIONS[1].id))
-      expect(document.activeElement === cancel).toBe(true)
+      expect(document.activeElement === dialog).toBe(true)
     })
   })
 })
