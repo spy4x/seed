@@ -71,6 +71,9 @@ A new screen gets its own spec in `e2e/`, as `docs/aggregates.md` lists.
 - **Secrets.** The env files in `infra/envs/` and the key in `.age/` stay out of chat, commits and
   logs. Only `infra/envs/.env.example`, with placeholders, is committed as plain text.
 - **`deno.lock`.** Never edited by hand. A task that needs a new dependency updates it.
+- **A migration already on `main`.** Never edited: databases have run it already. A change to the
+  schema goes in a new migration ([aggregates.md](aggregates.md), "Naming a migration"). An edited
+  file stops `deno task db:migrate` with `MigrationEditedError`.
 - **Your server and its data.** The agent deploys and changes the database there only when you ask
   for it.
 
