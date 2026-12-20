@@ -1,4 +1,5 @@
 /// <reference lib="deno.ns" />
+import { GUEST_METHOD } from "@domain/identity"
 import { expect } from "@std/expect"
 import postgres from "postgres"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
@@ -28,6 +29,14 @@ const PLAN: TierPlan = {
   batch: 50,
   // A day, so a note's edit could pass the next note and every note is recent enough to delete.
   spanDays: 1,
+}
+/** A second tier's group, with its own fixed id and other counts, built beside `PLAN`'s. */
+const OTHER_PLAN: TierPlan = {
+  ...PLAN,
+  ...(({ tier, groupId, name }) => ({ tier, groupId, name }))(planTier(`M`)),
+  notes: 80,
+  tags: 5,
+  members: 5,
 }
 const quiet = () => {}
 
@@ -72,6 +81,7 @@ interface Counts extends postgres.Row {
   deleted: number
   tombstones: number
   tags: number
+  noteTags: number
   members: number
   activity: number
   notifications: number
@@ -88,6 +98,7 @@ async function count(sql: postgres.Sql): Promise<Counts> {
       (SELECT count(*)::int FROM notes WHERE deleted_at IS NOT NULL) AS deleted,
       (SELECT count(*)::int FROM group_change_tombstones) AS tombstones,
       (SELECT count(*)::int FROM tags) AS tags,
+      (SELECT count(*)::int FROM note_tags) AS note_tags,
       (SELECT count(*)::int FROM group_members) AS members,
       (SELECT count(*)::int FROM audit_events) AS activity,
       (SELECT count(*)::int FROM notifications) AS notifications,
@@ -182,12 +193,17 @@ Deno.test(`removing a tier deletes what the generator made and nothing else`, as
       INSERT INTO notifications (user_id, kind, payload, link)
       VALUES (${real}, 'group.role_changed', '{}', '/groups')
     `
+    await buildGroup(sql, OTHER_PLAN, [`real@example.com`], quiet)
+    const keptAfter = await count(sql)
     await buildGroup(sql, PLAN, [`real@example.com`], quiet)
-    // A guest who joined the group on the demo has no sign-in key, and is still a real person.
+    // A guest who joined the group on the demo has a guest key, and is still a real person.
     const [{ id: guest }] = await sql<{ id: number }[]>`
       INSERT INTO auth_users DEFAULT VALUES RETURNING id
     `
     await sql`INSERT INTO users (id, guest_since) VALUES (${guest}, now())`
+    await sql`
+      INSERT INTO auth_keys (user_id, method, subject) VALUES (${guest}, ${GUEST_METHOD}, ${uuidV7()})
+    `
     await sql`
       INSERT INTO group_members (group_id, user_id, role) VALUES (${PLAN.groupId}, ${guest}, 1)
     `
@@ -198,15 +214,36 @@ Deno.test(`removing a tier deletes what the generator made and nothing else`, as
       people: PLAN.members,
       notifications: PLAN.notifications * 2,
     })
+    // The other tier's rows of every kind stay, and the first tier's are gone: the counts are the
+    // ones from before it was built, with its guest, a real person, left over.
+    const kept = await count(sql)
+    expect(kept).toEqual({ ...keptAfter, people: keptAfter.people + 1 })
+    expect(kept).toMatchObject({
+      groups: 2,
+      people: 3 + OTHER_PLAN.members,
+      notes: 1 + OTHER_PLAN.notes,
+      tags: OTHER_PLAN.tags,
+      members: 1 + OTHER_PLAN.members + 1,
+      activity: 1 + OTHER_PLAN.activity,
+      notifications: 1 + OTHER_PLAN.notifications * 2,
+    })
+    expect(kept.noteTags).toBeGreaterThan(0)
+    expect(kept.tombstones).toBeGreaterThan(0)
+    expect(await removeGroup(sql, PLAN)).toEqual({ groups: 0, people: 0, notifications: 0 })
+    expect(await removeGroup(sql, OTHER_PLAN)).toEqual({
+      groups: 1,
+      people: OTHER_PLAN.members,
+      notifications: OTHER_PLAN.notifications * 2,
+    })
     expect(await count(sql)).toMatchObject({
       groups: 1,
       people: 3,
       notes: 1,
       tags: 0,
+      noteTags: 0,
       members: 1,
       activity: 1,
       notifications: 1,
     })
-    expect(await removeGroup(sql, PLAN)).toEqual({ groups: 0, people: 0, notifications: 0 })
   })
 })

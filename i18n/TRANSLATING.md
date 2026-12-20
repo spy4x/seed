@@ -155,9 +155,11 @@ typed non-breaking space as a plain one, so add it with GNU sed on the line you 
 `sed -i '<line>s/ \([:;!?]\)/\xc2\xa0\1/g' i18n/<namespace>/fr.ts`. Then run
 `deno task test i18n/i18n.test.ts`: it names every French key that still has a plain space there.
 
-Chinese and Japanese use full-width punctuation (，。：！？) and no space between words; a Latin
-word or a `{placeholder}` inside the sentence takes no added space either, except where the
-language's apps commonly put one.
+Chinese and Japanese use full-width punctuation (，。：！？) and no space between words. Japanese adds
+no space around a Latin word, a number or a `{placeholder}` either. Simplified Chinese puts a
+half-width space between Chinese and a Latin word or a number ("按 Enter", "过去 24 小时"), and
+around a placeholder whose value is Latin text or a number; none around one that holds Chinese
+words, a date or a person's name. This is the rule of preact-components' `TRANSLATING.md`.
 
 The operator area (`admin`) speaks of the person whose account it shows in the third person.
 

@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "GitHub 源码",
   "SiteFooter.issue": "报告问题",
   "SiteFooter.quickStart": "快速开始",
-  "SiteFooter.apiDocs": "API 文档",
   "SiteFooter.docs": "文档",
   "SiteFooter.changelog": "更新日志",
   "SiteFooter.status": "目前已完成的功能",

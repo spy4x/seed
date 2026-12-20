@@ -1,7 +1,5 @@
 # How offline reads work
 
-> Also on the website: [seedsaas.com/docs/offline-data](https://seedsaas.com/docs/offline-data).
-
 This page explains what the SPA keeps on the device, how it reads with no network, and when it
 treats the server as unreachable.
 

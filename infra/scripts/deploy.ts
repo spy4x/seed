@@ -444,6 +444,10 @@ export function planDeploy(
         // Removes files deleted here, so a stale module cannot break the build on the server.
         // Excluded paths (the env file, the private key) are never deleted: no --delete-excluded.
         "--delete",
+        // A checkout updated under umask 077 has mode 600 on every tracked file, and Garage,
+        // which runs as another user, cannot read its config. Set the modes the tree needs;
+        // `X` keeps a script executable (`-a` keeps modes, so `--executability` would do nothing).
+        "--chmod=Du=rwx,Dgo=rx,Fu=rwX,Fgo=rX",
         "-e",
         "ssh",
         ...filters(""),

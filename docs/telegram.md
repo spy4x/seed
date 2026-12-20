@@ -1,7 +1,5 @@
 # Telegram bot
 
-> Also on the website: [seedsaas.com/docs/telegram](https://seedsaas.com/docs/telegram).
-
 This page sets up the Telegram bot Seed ships, and shows how a product adds its own commands to it.
 
 A person links their Telegram account from the app with a one-time code. From then on, every
