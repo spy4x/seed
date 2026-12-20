@@ -1,7 +1,5 @@
 # Deploy reference
 
-> Also on the website: [seedsaas.com/docs/deploy-reference](https://seedsaas.com/docs/deploy-reference).
-
 This page lists two facts of the deploy that readers look up. How to deploy is in
 [Deploy to a server](deploy.md) and [Deploy an update](deploy-updates.md).
 

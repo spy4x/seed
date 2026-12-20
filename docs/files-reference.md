@@ -1,7 +1,5 @@
 # Files and identity reference
 
-> Also on the website: [seedsaas.com/docs/files-reference](https://seedsaas.com/docs/files-reference).
-
 This page lists the names behind profile pictures and uploaded files, to look up. How they work is
 in [Attachments and profile pictures](attachments-and-pictures.md).
 

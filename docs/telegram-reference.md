@@ -1,7 +1,5 @@
 # Telegram reference
 
-> Also on the website: [seedsaas.com/docs/telegram-reference](https://seedsaas.com/docs/telegram-reference).
-
 This page lists the exact formats of linking a Telegram account, to look up. How a person links is
 in [Telegram bot](telegram.md).
 

@@ -1,7 +1,5 @@
 # Data export reference
 
-> Also on the website: [seedsaas.com/docs/data-export-reference](https://seedsaas.com/docs/data-export-reference).
-
 This page lists the routes of a person's data export, to look up. What the export holds and how it
 expires is in [A person's data export](data-export.md).
 

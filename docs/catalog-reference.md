@@ -1,7 +1,5 @@
 # The catalog reference
 
-> Also on the website: [seedsaas.com/docs/catalog-reference](https://seedsaas.com/docs/catalog-reference).
-
 This page lists the catalog's admin API, to look up. What the catalog is and how to set it up is in
 [The catalog](catalog.md).
 
