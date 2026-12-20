@@ -119,8 +119,8 @@ list `apps/mpa/changelog-overrides.ts` in `.seed/skip`, so Seed's later wording 
 Replace the "built by one developer" line in `[[lang]]/changelog.tsx`.
 
 **The product's own guides.** `/docs` publishes the guides listed in `docs-list.ts`, which holds
-nothing else: each guide's import, file, address and line on the index, in groups; and `DOCS_INDEX`, the index's title,
-description and intro. The index puts the list's first guide above the groups. `docs-site.ts`, the
+nothing else: each guide's import, file, address and line on the index, in groups; and
+`DOCS_INDEX`, the index's title, description and intro. The index puts the list's first guide above the groups. `docs-site.ts`, the
 index page and the tests read everything from that list and stay Seed's, so the product keeps
 taking their fixes.
 
@@ -139,7 +139,7 @@ taking their fixes.
    step's `path` list next to `docs/*.md`, so a pull request that changes a guide measures the
    site.
 
-`apps/mpa/docs-site.test.ts` and `tests/dockerignore.test.ts` check each listed guide: its import,
+`apps/mpa/docs-site.test.ts` and `tests/dockerignore.test.ts` check each listed guide: its import
 and its lines in both deploy lists.
 
 **The newsletter keys** are `NewsletterPage.lead`, `NewsletterPage.subscribeDescription` and
