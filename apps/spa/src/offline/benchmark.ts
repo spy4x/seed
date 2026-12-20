@@ -51,5 +51,5 @@ export const benchmarkLocalData: BenchmarkLocalData = {
     })
     return { notes: await copy.notes.readNotes(groupId), tags: await copy.tags.readTags(groupId) }
   },
-  dropCopy: (userId, groupId) => openChangesCopy(userId).drop(groupId),
+  dropCopy: (userId, groupId) => changesLock(userId)(() => openChangesCopy(userId).drop(groupId)),
 }
