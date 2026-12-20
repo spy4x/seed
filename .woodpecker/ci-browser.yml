@@ -280,13 +280,14 @@ steps:
       KV_PASSWORD: ci-throwaway
       E2E_SERVICES: environment
       E2E_BUILT: nginx
-      # The deadline of one Playwright pass, in seconds. The first pass runs the whole suite on one
+      # The deadline of the first Playwright pass, in seconds. It runs the whole suite on one
       # Playwright worker in about 35 minutes, and each test that keeps failing adds about 3 for its
       # retries. The 15 minutes to spare leave room for about five such tests, so a bad night still
       # ends in Playwright's report rather than a killed run. One local trial with two workers, on a
       # loaded machine, took 36.5 minutes and failed 13 tests that pass on one worker here; two
       # workers are untested in CI. This step starts 18 to 23 minutes in, and its setup and the
-      # offline pass after this one take up to 8, so a run to this deadline ends by about minute 81.
+      # offline pass after this one take up to 8 (that pass has its own 5-minute deadline,
+      # `E2E_OFFLINE_TIMEOUT`, at its default), so a run to this deadline ends by about minute 81.
       # On a busy host Lighthouse first waits up to 8 minutes for it to calm down (#1702), so such
       # a run ends by about minute 89, inside the 90 minutes below. A longer wait does not fit.
       # The repository's Woodpecker timeout, set on the CI server rather than in this file, is 90
