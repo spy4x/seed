@@ -328,6 +328,16 @@ Deno.test(`a group's page carries counts, members, invitations and activity but 
   })
 })
 
+Deno.test(`a group's page marks a guest member and no one else`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    await sql`UPDATE users SET guest_since = now() WHERE id = ${editor}`
+
+    const members = (await adminGroupRows(sql).find(groupId, GRACE_DAYS))?.members ?? []
+    expect(members.filter((member) => member.guest).map((member) => member.id)).toEqual([editor])
+  })
+})
+
 Deno.test(`a group's page shows a member's picture only once it is ready`, async () => {
   await withSchema(async (sql) => {
     const { groupId, admin, editor, viewer, onlyHere } = await team(sql)

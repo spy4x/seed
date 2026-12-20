@@ -1,21 +1,19 @@
-import { validate } from "@spy4x/validation"
+import { fieldErrors, validate } from "@spy4x/validation"
+import type { Translator } from "@spy4x/platform/universal/i18n"
+import { fieldTexts } from "@ui/message.ts"
 
 /** Shown when two-factor is on and a six-digit code was not typed. */
 export const PROFILE_CODE_MISSING = `ProfileView.codeMissing`
 
 /**
- * The first message of each field `schema` refuses in `value`, keyed by the field's name, or `null`
- * when the value passes.
+ * The text, in the translator's language, of the first problem of each field `schema` refuses in
+ * `value`, keyed by the field's name, or `null` when the value passes.
  */
 export function refusedFields(
+  t: Translator<string>,
   schema: Parameters<typeof validate>[0],
   value: unknown,
 ): Record<string, string> | null {
   const { error } = validate(schema, value)
-  if (!error) return null
-  const fields: Record<string, string> = {}
-  for (const [field, issues] of Object.entries(error.errors)) {
-    if (issues?.[0]) fields[field] = issues[0].message
-  }
-  return fields
+  return error ? fieldTexts(t, fieldErrors(error.details)) : null
 }

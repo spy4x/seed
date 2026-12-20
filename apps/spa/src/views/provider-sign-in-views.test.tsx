@@ -248,7 +248,7 @@ describe("the question before a provider creates an account", () => {
 
     expect(calls).toEqual(["GET /api/auth/sign-up/pending"])
     expect(text("[data-e2e=confirm-sign-up-email]")).toBe("ada@example.com")
-    expect(text("[data-e2e=confirm-sign-up-unconfirmed]")).toContain("never confirmed it")
+    expect(text("[data-e2e=confirm-sign-up-unconfirmed]")).toContain("never verified it")
   })
 
   it("says there is nothing to confirm when the API holds no sign-up", async () => {

@@ -143,6 +143,8 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "この招待は別のメールアドレス宛てです。そのメールアドレスのアカウントでログインしてください。",
   "Reason.ITEM_NOT_FOUND": "このアイテムはもう存在しません。",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "無料プランで持てるグループの上限に達しています。新しく作るには、どれかをアップグレードするか削除してください。",
   "Reason.LAST_GROUP": "グループは最低1つ必要です。先に別のグループを作成してください。",
   "Reason.LAST_OWNER":
     "グループにはオーナーが必要です。先にほかのメンバーにオーナー権限を譲渡してください。",

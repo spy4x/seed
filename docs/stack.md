@@ -2,16 +2,17 @@
 
 Boundaries and transport rules are decided in
 [ADR 001](decisions/001-deno-platform-template.md) and
-[ADR 002](decisions/002-realtime-transport-and-sync.md). This file only records
+[ADR 002](decisions/002-realtime-transport-and-sync.md) and
+[ADR 003](decisions/003-swappable-transport-and-local-data.md). This file only records
 what is running and how it is deployed.
 
 ## Apps
 
 | App | Stack | Transport |
 | --- | ----- | --------- |
-| `apps/api` | Deno, Node or Bun (`APP_RUNTIME`, [apps.md](apps.md#runtime)), Hono | REST plus the `/api/ws` socket for group calls (ADR 002) |
-| `apps/spa` | Preact, Vite, PWA | Group, note, profile and push calls over the socket; REST for auth, bootstrap and the pull |
-| `apps/mpa` | Preact, a small Fresh-compatible layer built with Vite ([website-server.md](website-server.md)) | The public website; REST to the API for the newsletter, the blog, the catalog and the contact links |
+| `apps/api` | Deno, Node or Bun (`APP_RUNTIME`, [apps.md](apps.md#runtime)), Hono | REST, `POST /api/call/<name>` for group calls, plus the optional `/api/ws` socket (ADR 003) |
+| `apps/spa` | Preact, Vite, PWA | Group, note, profile and push calls over `POST /api/call/<name>` or the socket when open; REST for auth, bootstrap and the pull |
+| `apps/mpa` | Preact, `@spy4x/preact-server` built with Vite ([website-server.md](website-server.md)) | The public website; REST to the API for the newsletter, the blog, the catalog and the contact links |
 | `apps/worker` | Deno, Node or Bun (`APP_RUNTIME`) | No inbound transport; drains `outbox_events` |
 
 ## Services in compose
@@ -252,9 +253,14 @@ shared host the host's vmalert does ("Shared stack on the same host" above):
 - **BackupMissing** - no backup has completed for two days. Vector reads the backup service's
   "Backup done." line; a project without the `backup` profile has no such line and no alert. The
   rule reads the last 14 days, the bundled VictoriaMetrics' retention: 14 days after the last
-  complete backup the alert resolves although backups are still stopped, and so does it for a
-  project that switches the profile off. `infra/configs/alerts.test.yml` tests
-  the rule (CI step `alert-rules`).
+  complete backup the alert resolves although backups are still stopped (BackupNeverSucceeded keeps
+  firing while the runs keep failing), and so does it for a project that switches the profile off.
+  `infra/configs/alerts.test.yml` tests the rule (CI step `alert-rules`).
+- **BackupNeverSucceeded** - the backup service logged a failure ("BACKUP FAILED." or "Not set:")
+  and no backup has completed within the last 14 days, which covers a project whose backup never
+  succeeded. A failing service logs a failure every day, so the alert keeps firing as long as the
+  runs keep failing. A project without the `backup` profile has no such line and no alert. Tested
+  in the same file.
 
 Alertmanager sends what fires, and what resolves, to ntfy: `ALERT_NTFY_URL` (the ntfy server),
 `ALERT_NTFY_TOPIC` (default `alerts`) and `ALERT_NTFY_TOKEN` (an access token, empty for an open
@@ -519,6 +525,6 @@ publishes the images (`.woodpecker/release.yml`). A product can deploy every pus
   ADR 002.
 - Validate every input server-side; the client is untrusted.
 - HTTPS everywhere.
-- Standard log fields: `request_id`, `user_id`, `group_id`, route, duration.
+- Standard log fields: `requestId`, `userId`, `groupId`, `method`, `route`.
 - Per-feature security checklist: authentication, authorization, input
   validation, rate limiting.

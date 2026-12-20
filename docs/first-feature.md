@@ -81,7 +81,7 @@ deno test --no-prompt --allow-read=. tests/migration-names.test.ts
 Check it:
 
 ```sh
-deno test --no-prompt --allow-env=WS_NO_BUFFER_UTIL,WS_NO_UTF_8_VALIDATE apps/api/features/projects
+deno task test apps/api/features/projects
 ```
 
 ## 6. The screens
