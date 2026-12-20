@@ -101,7 +101,8 @@ const ALIASES: [prefix: string, folder: string][] = [
   [`@ui/`, `libs/ui/`],
   [`@platform/`, `libs/platform/`],
   [`@api/`, `apps/api/`],
-  [`@spa/`, `apps/spa/`],
+  [`@spa/state/`, `apps/spa/src/state/`],
+  [`@i18n/`, `i18n/`],
 ]
 
 /** Walked folders, each with a file it cannot lose: an empty walk would pass silently. */
@@ -120,7 +121,8 @@ interface Breach {
 const IMPORT_PATTERNS = [
   /^(?:import|export)\s[^;"']*?\bfrom\s+["']([^"']+)["']/gm,
   /^import\s+["']([^"']+)["']/gm,
-  /\bimport\(\s*["']([^"']+)["']\s*\)/g,
+  // A backtick specifier counts too, unless it interpolates (`${`), which no scanner can resolve.
+  /\bimport\(\s*["'`]([^"'`$]+)["'`]\s*\)/g,
 ]
 
 function specifiersOf(source: string): string[] {
@@ -241,7 +243,7 @@ Deno.test(`a platform file may import its own files and packages`, () => {
 })
 
 Deno.test(`a platform file importing another local module is a breach`, () => {
-  const specifiers = [`@domain/errors`, `../domain/a.ts`, `@ui/brand.ts`]
+  const specifiers = [`@domain/errors`, `../domain/a.ts`, `@ui/brand.ts`, `@i18n/site/en.ts`]
   expect(breached(`libs/platform/x.ts`, ...specifiers)).toEqual(specifiers)
 })
 
@@ -276,11 +278,11 @@ Deno.test(`the files at the root of apps may be imported by every app but import
   expect(breached(`apps/healthcheck.ts`, `./api/a.ts`)).toEqual([`./api/a.ts`])
 })
 
-Deno.test(`a breach is found in a re-export, a dynamic import and a multi-line import`, () => {
+Deno.test(`a breach is found in a re-export, dynamic imports and a multi-line import`, () => {
   const source =
-    `export { a } from "@ui/a.ts"\nconst b = await import("@ui/b.ts")\nimport {\n  c,\n} from "@ui/c.ts"`
+    `export { a } from "@ui/a.ts"\nconst b = await import("@ui/b.ts")\nimport {\n  c,\n} from "@ui/c.ts"\nconst d = await import(\`@ui/d.ts\`)`
   const found = breachesIn(`libs/server/x.ts`, source).map((b) => b.specifier).sort()
-  expect(found).toEqual([`@ui/a.ts`, `@ui/b.ts`, `@ui/c.ts`])
+  expect(found).toEqual([`@ui/a.ts`, `@ui/b.ts`, `@ui/c.ts`, `@ui/d.ts`])
 })
 
 Deno.test(`a breach on the exception list passes`, () => {
