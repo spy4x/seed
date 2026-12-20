@@ -43,8 +43,8 @@ a run runs out of time, the benchmark stops, because that is a bug in the benchm
 
 Every command carries `SEED_BENCH_RUN=<the copy's folder>` in its environment. When the agent
 finishes, and when a run ends or you press Ctrl+C (or send SIGTERM), the runner stops every process
-that carries it, even one started in a process group of its own, asks first and kills after 10
-seconds, and then deletes the copy. This needs Linux's `/proc`; elsewhere nothing is stopped.
+that carries it, even one started in a process group of its own, asks first and kills after about
+10 seconds, and then deletes the copy. This needs Linux's `/proc`; elsewhere nothing is stopped.
 
 A full run is nine agent sessions. The `aggregate` task takes the longest, because it writes a whole
 feature and runs the full check and a browser test. Run the benchmark on an idle machine: a busy

@@ -257,6 +257,15 @@ export async function stopRun(dir: string) {
 /** The copies that exist now, so a signal can clean them up. */
 const liveCopies = new Set<string>()
 
+/** True once Ctrl+C or SIGTERM started the clean-up. */
+let stopping = false
+
+/**
+ * Never settles after a stop signal, so a run the signal killed writes no row and the benchmark
+ * does not exit before the signal handler: only the handler exits, with 130 or 143.
+ */
+const halted = () => stopping ? new Promise<never>(() => {}) : undefined
+
 /** Stops what runs in a copy, then deletes it. */
 async function dropCopy(dir: string) {
   await stopRun(dir)
@@ -286,12 +295,14 @@ function ignoreNotFound(error: unknown) {
 
 /** Extracts Seed at `commit` into `dir`, without the benchmark's code, and commits it there. */
 async function fillCopy(dir: string, commit: string) {
-  const archive = await run(ROOT, `sh`, [
+  // Runs in the copy, so the run's marker covers the `tar` and a signal stops it.
+  const archive = await run(dir, `sh`, [
     `-c`,
-    `git archive "$1" | tar -x -C "$2"`,
+    `git -C "$3" archive "$1" | tar -x -C "$2"`,
     `sh`,
     commit,
     dir,
+    ROOT,
   ])
   if (!archive.success) throw new Error(`git archive failed: ${archive.stderr}`)
   // The benchmark's own code names every planted fault and its fix, so the agent must not see it.
@@ -353,6 +364,7 @@ async function benchOnce(task: BenchTask, commit: string, model: string): Promis
         return { passed: false, note: error.message }
       })
       : { passed: false, note: stopped ? `stopped after ${task.minutes} min` : `no result` }
+    await halted()
     const row = csvRow({
       date: new Date().toISOString().slice(0, 10),
       commit: commit.slice(0, 12),
@@ -388,6 +400,7 @@ async function selfTest(task: BenchTask, commit: string): Promise<boolean> {
     const without = await prepared.grade(``)
     const answer = await prepared.solve()
     const withAnswer = await prepared.grade(answer)
+    await halted()
     console.log(
       `${task.name} without the answer: ${without.passed ? `PASSED` : `failed`}, ` +
         `${without.note}`,
@@ -417,7 +430,6 @@ if (import.meta.main) {
     )
     Deno.exit(1)
   }
-  let stopping = false
   for (const [signal, code] of [[`SIGINT`, 130], [`SIGTERM`, 143]] as const) {
     Deno.addSignalListener(signal, async () => {
       if (stopping) return
@@ -428,11 +440,18 @@ if (import.meta.main) {
   }
   let ok = true
   if (args[`self-test`]) {
-    for (const task of tasks) ok = await selfTest(task, commit) && ok
+    for (const task of tasks) {
+      await halted()
+      ok = await selfTest(task, commit) && ok
+    }
   } else {
     for (let round = 0; round < repeat; round++) {
-      for (const task of tasks) console.log(await benchOnce(task, commit, args.model ?? `opus`))
+      for (const task of tasks) {
+        await halted()
+        console.log(await benchOnce(task, commit, args.model ?? `opus`))
+      }
     }
   }
+  await halted()
   Deno.exit(ok ? 0 : 1)
 }
