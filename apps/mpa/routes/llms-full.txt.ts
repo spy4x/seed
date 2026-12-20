@@ -8,6 +8,6 @@ import { define } from "../utils.ts"
 export const handler = define.handlers({
   GET() {
     const body = PUBLISHED_GUIDES.map(({ text }) => text).join(`\n\n`)
-    return new Response(body, { headers: { "content-type": "text/plain; charset=utf-8" } })
+    return new Response(body, { headers: { "content-type": `text/plain; charset=utf-8` } })
   },
 })
