@@ -217,9 +217,9 @@ steps:
     # infra/scripts/e2e-local-plan.ts (sign-in, the profile, notes, groups). The script is the one
     # `deno task e2e:local` runs on a developer's machine. `E2E_SERVICES=environment` makes it use
     # the Postgres service and its own `valkey-smoke` service below instead of starting
-    # containers, in a database of its own (`template_e2e_app_<id>`, dropped at its end); it waits for both itself. It
-    # starts the API, the worker, the Vite dev server and a proxy that serves them at
-    # http://app.localhost:<port>. A tag runs the set
+    # containers, in a database of its own (`template_e2e_app_<id>`, dropped at its end); it waits
+    # for both itself. It starts the API, the worker, the Vite dev server and a proxy that serves
+    # them at http://app.localhost:<port>. A tag runs the set
     # too, because release.yml waits for this workflow. A pull request that changes only the Markdown
     # in `markdown_only` at the top skips it: the smoke set opens no guide. The nightly run skips
     # it, because its `e2e-full` runs every spec of the set.
