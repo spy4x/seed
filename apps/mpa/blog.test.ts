@@ -118,6 +118,11 @@ const LONG: PublicBlogPost = {
     { id: `detail`, text: `A detail`, depth: 3 },
     { id: `second`, text: `Second part`, depth: 2 },
   ],
+  segments: [{
+    kind: `html`,
+    html:
+      `<h2 id="first">First part</h2><h3 id="detail">A detail</h3><h2 id="second">Second part</h2>`,
+  }],
 }
 
 /** What the fake API answers, by path with its query; anything else is a 404. */
@@ -821,15 +826,18 @@ describe("a blog post", () => {
     expect(short.body).not.toContain(`data-e2e="blog-post-toc"`)
   })
 
-  it("shows On this page below 1280 px too, before the article, and beside it from 1280 px", async () => {
-    const { body } = await (await blogSite(answers(LONG))).get("/blog/cron-jobs")
-    const aside = body.match(/<aside class="([^"]*)" data-e2e="blog-post-toc"/)?.[1]
+  it("shows On this page under the post's header below 1280 px, and beside the post from 1280 px", async () => {
+    const long = (await (await blogSite(answers(LONG))).get("/blog/cron-jobs")).body
+    const short = (await (await blogSite(answers(FULL))).get("/blog/cron-jobs")).body
+    const inline = long.match(/<div class="([^"]*)" data-e2e="blog-post-toc-inline"/)?.[1]
+    const aside = long.match(/<aside class="([^"]*)" data-e2e="blog-post-toc"/)?.[1]
 
-    expect(aside?.split(` `)).not.toContain(`hidden`)
-    expect(aside?.split(` `)).toContain(`xl:col-start-3`)
-    expect(body.indexOf(`data-e2e="blog-post-toc"`)).toBeLessThan(
-      body.indexOf(`data-e2e="blog-post"`),
-    )
+    expect(inline?.split(` `)).toContain(`xl:hidden`)
+    expect(long.indexOf(`data-e2e="blog-post-toc-inline"`)).toBeGreaterThan(long.indexOf(`<h1`))
+    expect(long.indexOf(`data-e2e="blog-post-toc-inline"`)).toBeLessThan(long.indexOf(`id="first"`))
+    expect(aside?.split(` `)).toEqual(expect.arrayContaining([`hidden`, `xl:block`]))
+    expect(long.indexOf(`data-e2e="blog-post-toc"`)).toBeGreaterThan(long.indexOf(`</article>`))
+    expect(short).not.toContain(`blog-post-toc`)
   })
 
   it("ends with the newsletter form while it is on, and the footer leaves its own out", async () => {
