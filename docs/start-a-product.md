@@ -258,8 +258,8 @@ Set `SPA_NOTES=false` with it, for the app's screens: the rail, the palette and 
 shortcuts then offer no notes, `/notes` shows the not-found page, sign-in and an
 accepted invitation open the overview, the overview shows no note widgets, and the API token
 screens show no link to the website's API reference, which answers 404 then. The tags stay:
-`/tags`, the account menu's Tags, the palette's Tags and New tag, `g t`, and the tags' device copy
-and queue, so a tag made offline is sent later; the tags page and the tag editor show no note
+`/tags`, the rail's Tags (in Notes' place, out of the account menu), the palette's Tags and New
+tag, `g t`, and the tags' device copy and queue, so a tag made offline is sent later; the tags page and the tag editor show no note
 counts, and a tag's delete confirmation names no notes. A group's empty
 Activity tab does not mention notes. A new account's
 first steps sit on the overview instead, with no note step and no tour stop on the notes, and "Download
