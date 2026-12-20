@@ -196,6 +196,8 @@ export default {
   "AdminAuditEvent.userUnblocked": "Débloqué par un opérateur",
   "AdminAuditEvent.pushDeviceRemoved": "Appareil push retiré par un opérateur",
   "AdminAuditEvent.weeklyDigestOff": "Résumé hebdomadaire désactivé par un opérateur",
+  "AdminAuditEvent.viewAsStarted": "Un opérateur a commencé à voir l'app comme cette personne",
+  "AdminAuditEvent.viewAsEnded": "La vue d'un opérateur comme cette personne a pris fin",
   "AdminPersonDigest.loading": "Chargement du résumé hebdomadaire",
   "AdminPersonDigest.off": "Le résumé hebdomadaire est désactivé.",
   "AdminPersonDigest.weekday": "Jour",

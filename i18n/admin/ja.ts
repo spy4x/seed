@@ -185,6 +185,8 @@ export default {
   "AdminAuditEvent.userUnblocked": "オペレーターがブロックを解除",
   "AdminAuditEvent.pushDeviceRemoved": "オペレーターがプッシュ通知のデバイスを削除",
   "AdminAuditEvent.weeklyDigestOff": "オペレーターが週次ダイジェストをオフにした",
+  "AdminAuditEvent.viewAsStarted": "オペレーターがこの人としてアプリの閲覧を開始した",
+  "AdminAuditEvent.viewAsEnded": "オペレーターによるこの人としての閲覧が終了した",
   "AdminPersonDigest.loading": "週次ダイジェストを読み込み中",
   "AdminPersonDigest.off": "週次ダイジェストはオフです。",
   "AdminPersonDigest.weekday": "曜日",

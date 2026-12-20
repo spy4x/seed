@@ -216,6 +216,8 @@ AdminAuditEvent.uploadTokenUsed	bcc82dc53ea8944c
 AdminAuditEvent.userBlocked	2855e6b22e22c7b1
 AdminAuditEvent.userUnblocked	77f772b34446bda9
 AdminAuditEvent.usersExported	3a78277f4b5b91eb
+AdminAuditEvent.viewAsEnded	58d02d0ccb579920
+AdminAuditEvent.viewAsStarted	79dfe392ed2705ea
 AdminAuditEvent.weeklyDigestOff	034e9b6e4a7d764e
 AdminBilling.active	92340695899bd2d8
 AdminBilling.all	a52ace420f2175d0

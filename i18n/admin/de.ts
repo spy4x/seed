@@ -192,6 +192,8 @@ export default {
   "AdminAuditEvent.pushDeviceRemoved": "Push-Gerät von einem Operator entfernt",
   "AdminAuditEvent.weeklyDigestOff":
     "Wöchentliche Zusammenfassung von einem Operator ausgeschaltet",
+  "AdminAuditEvent.viewAsStarted": "Ein Operator sieht die App jetzt wie diese Person",
+  "AdminAuditEvent.viewAsEnded": "Die Ansicht eines Operators als diese Person endete",
   "AdminPersonDigest.loading": "Wöchentliche Zusammenfassung wird geladen",
   "AdminPersonDigest.off": "Die wöchentliche Zusammenfassung ist aus.",
   "AdminPersonDigest.weekday": "Tag",

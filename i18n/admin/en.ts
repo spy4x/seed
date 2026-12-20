@@ -190,6 +190,8 @@ export default {
   "AdminAuditEvent.userUnblocked": "Unblocked by an operator",
   "AdminAuditEvent.pushDeviceRemoved": "Push device removed by an operator",
   "AdminAuditEvent.weeklyDigestOff": "Weekly digest turned off by an operator",
+  "AdminAuditEvent.viewAsStarted": "An operator started viewing the app as this person",
+  "AdminAuditEvent.viewAsEnded": "An operator's view as this person ended",
   "AdminPersonDigest.loading": "Loading weekly digest",
   "AdminPersonDigest.off": "The weekly digest is off.",
   "AdminPersonDigest.weekday": "Day",

@@ -199,6 +199,8 @@ export default {
   "AdminAuditEvent.userUnblocked": "Оператор разблокировал аккаунт",
   "AdminAuditEvent.pushDeviceRemoved": "Оператор удалил устройство для push-уведомлений",
   "AdminAuditEvent.weeklyDigestOff": "Оператор отключил еженедельную сводку",
+  "AdminAuditEvent.viewAsStarted": "Оператор начал просмотр приложения от имени этого человека",
+  "AdminAuditEvent.viewAsEnded": "Просмотр оператора от имени этого человека завершён",
   "AdminPersonDigest.loading": "Загрузка еженедельной сводки",
   "AdminPersonDigest.off": "Еженедельная сводка выключена.",
   "AdminPersonDigest.weekday": "День",
