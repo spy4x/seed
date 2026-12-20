@@ -246,17 +246,25 @@ export function currentLayer(): OfflineLayer | null {
  * the device must not keep one person's data for the next. The queue is deleted with every other
  * database by `wipeDevice` in `modules.ts`, which a change of user runs. A device that refuses the
  * deletion is left to the debt `modules.ts` keeps for the person it remembered.
+ *
+ * `window` above 0 keeps the newest `window` notes of a group instead of all of them: a full read
+ * asks for it (`readGroupChanges`), a pull after the cursor never does.
  */
 export function startOffline(
   userId: number,
   transport: OfflineTransport,
   storage: OfflineStorage = browserStorage,
+  window = 0,
 ): OfflineLayer {
   if (layer?.userId === userId) return layer
   if (layer) void stopOffline({ forget: true }).catch(() => {})
   const copy = deviceCopy({
     copy: storage.openCopy(userId),
-    fetch: (groupId, after) => transport.calls.query("group.changes", { groupId, after }),
+    fetch: (groupId, after, { full }) =>
+      transport.calls.query(
+        "group.changes",
+        full && window > 0 ? { groupId, after, window } : { groupId, after },
+      ),
     lock: changesLock(userId),
   })
   const cache = copy.notes
