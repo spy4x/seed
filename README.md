@@ -68,7 +68,7 @@ and the rest of the [open issues](https://github.com/spy4x/seed/issues).
 - **An admin panel on its own host.** Operators find a person and see their sign-in methods,
   sessions and groups, refund a payment, write the blog, look after the newsletter's subscribers
   and rerun a failed job. Every action goes to the audit log.
-- **A public website.** Server-rendered by a small Fresh-compatible layer built with Vite, and
+- **A public website.** Server-rendered by `@spy4x/preact-server`, built with Vite, and
   usable with JavaScript off: pricing, legal
   pages, a blog with an RSS feed, and a newsletter with double opt-in and one-click unsubscribe:
   [docs/apps.md](docs/apps.md).

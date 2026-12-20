@@ -40,7 +40,7 @@ both to a screen.
 
 The three apps have different jobs. The SPA (`apps/spa`) is the product: everything a signed-in
 person does happens there. The admin app (`apps/admin`) is the operator area, on a host of its own.
-The MPA (`apps/mpa`, Preact on a small Fresh-compatible layer built with Vite) is the product's public website: the home page, pricing, the legal pages
+The MPA (`apps/mpa`, Preact on `@spy4x/preact-server`, built with Vite) is the product's public website: the home page, pricing, the legal pages
 and the newsletter. It has no session, links to the SPA for sign-in and sign-up, and renders no
 `libs/ui` screen except the newsletter's (`subscribe-screen.tsx`).
 
@@ -99,7 +99,8 @@ it. A part marked **open** is not met yet; its issue says what is missing.
 - **A failure says what to do.** An API error carries a code, one sentence and, over REST, the
   request id ([docs/api-errors.md](docs/api-errors.md)), and a log line carries the request id. A
   test that guards a repository rule follows the global `tests` skill, "Writing a check". **Open:**
-  logs ([#1300](https://github.com/spy4x/seed/issues/1300)).
+  logs ([#1554](https://github.com/spy4x/seed/issues/1554),
+  [#1555](https://github.com/spy4x/seed/issues/1555)).
 - **An agent goes through a person's door.** An action an agent takes on the running product is an
   API call with a scoped token that runs the same permission checks and writes the same audit row
   as the admin app, naming the token. Never a database shortcut or a token above its creator's
