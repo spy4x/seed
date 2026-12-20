@@ -643,18 +643,13 @@ Deno.test("a guest is refused an API token with the typed reason, a kept account
 Deno.test("an invite refusal sends the invite reminder once", async () => {
   await withFixture(async (fixture) => {
     const { userId } = await startGuest(fixture)
-    // The command bus's guest gate as `cqrs/+init.ts` wires it, with the invitation not sent.
+    // The command bus's guest gate with the invite reminder `cqrs/+init.ts` wires, no invite sent.
     const commands = new CommandBus()
     commands.use(createGuestGate({
       isGuest: (id) => isGuestUser(fixture.sql, id),
-      onRefused: (action, id) =>
-        action === "invite"
-          ? fixture.signIn.guests.remind(id, GuestReminderKind.Invite)
-          : Promise.resolve(),
+      onRefused: (_action, id) => fixture.signIn.guests.remind(id, GuestReminderKind.Invite),
     }))
-    commands.register(GroupInvitationCreateCommand, () => {
-      throw new Error("a guest's invitation reached its handler")
-    })
+    commands.register(GroupInvitationCreateCommand, () => Promise.reject(new Error(`reached`)))
     for (let attempt = 0; attempt < 2; attempt++) {
       const refused = await commands.execute(
         new GroupInvitationCreateCommand({
