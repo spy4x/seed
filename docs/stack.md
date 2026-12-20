@@ -125,8 +125,9 @@ again on every call.
 ## Monitoring
 
 The stack is VictoriaMetrics for metrics and VictoriaLogs for logs, the same as the owner's
-servers run, with Grafana on top. The API and the worker know nothing about it: they write
-their log to standard output, and everything else happens around them.
+servers run, with Grafana on top. The API and the worker write their log to standard output, and
+Deno's built-in OpenTelemetry sends their runtime metrics to vmagent over OTLP (below). They know
+no mode, only vmagent's address.
 
 Two parts ship them, in the bundled and the external mode:
 
@@ -139,9 +140,24 @@ Two parts ship them, in the bundled and the external mode:
   `VLOGS_SHIP=false` leaves out). It picks them by the label Compose sets
   (`com.docker.compose.project`), which is exact: a project named `app` does not get the logs of
   a project named `app-staging`. It also counts the API's answers from its request log as
-  `api_requests_total`, one series per status class (`status="2xx"` to `"5xx"`), because the API
-  has no metrics endpoint yet. `tests/monitoring-alerts.test.ts` holds the pattern to the lines
-  the API's logger writes.
+  `api_requests_total`, one series per status class (`status="2xx"` to `"5xx"`); the alerts use
+  it. `tests/monitoring-alerts.test.ts` holds the pattern to the lines the API's logger writes.
+
+**Deno's metrics.** The API (`service_name="${PROJECT}-api"`) and the worker
+(`service_name="${PROJECT}-worker"`) send Deno's runtime metrics to vmagent's OTLP address,
+`http://${PROJECT}-vmagent:8429/opentelemetry/v1/metrics`, by container name because the API is
+on the shared proxy network, where a plain `vmagent` may answer from another project. It is the
+same in every mode: HTTP server request duration by method and status code
+(`http_server_request_duration_seconds_*`), active requests, request and response body sizes, and
+the JS heap and garbage collection. vmagent's `-opentelemetry.usePrometheusNaming` gives them
+Prometheus names, and its `-remoteWrite.label=project=${PROJECT}` adds the `project` label. A
+client chooses the HTTP method Deno records, so vmagent folds every non-standard method into
+`_OTHER` (`infra/configs/vmagent-relabel.yml`) and a client cannot create series at will; Deno
+itself keeps at most 2,000 label sets per metric per process, and after that new combinations go
+to an `otel_metric_overflow` series until the process restarts. Traces are off (`OTEL_TRACES_SAMPLER=always_off`)
+because Seed ships no trace store, and Deno's OTLP logs are off (`OTEL_DENO_CONSOLE=ignore`)
+because Vector already ships standard output to VictoriaLogs. `OTEL_DENO=false` turns all of it off.
+With `APP_RUNTIME` `node` or `bun` nothing is sent.
 
 The env file alone picks one of three modes. The shippers are vmagent, Vector, Vector's socket
 proxy and the Postgres exporter; each is in both the `telemetry` and the `monitoring` profile.
@@ -184,7 +200,8 @@ back; Vector retries too, with a small queue in memory. Grafana, the alert rules
 are then the other server's.
 
 **Off**: leave both `monitoring` and `telemetry` out of `COMPOSE_PROFILES`. None of these
-containers starts, nothing is collected and nothing retries; the six addresses and passwords,
+containers starts, nothing is collected and nothing retries. Deno's export finds no vmagent and
+drops its metrics silently, so `OTEL_DENO=false` is optional here. The six addresses and passwords,
 `MONITORING_NETWORK` and `VLOGS_SHIP` are not read. A project that ran another mode before removes the running ones once, as above, adding
 `vmagent vector socket-proxy postgres-prometheus-exporter` to the list.
 
@@ -253,9 +270,14 @@ shared host the host's vmalert does ("Shared stack on the same host" above):
 - **BackupMissing** - no backup has completed for two days. Vector reads the backup service's
   "Backup done." line; a project without the `backup` profile has no such line and no alert. The
   rule reads the last 14 days, the bundled VictoriaMetrics' retention: 14 days after the last
-  complete backup the alert resolves although backups are still stopped, and so does it for a
-  project that switches the profile off. `infra/configs/alerts.test.yml` tests
-  the rule (CI step `alert-rules`).
+  complete backup the alert resolves although backups are still stopped (BackupNeverSucceeded keeps
+  firing while the runs keep failing), and so does it for a project that switches the profile off.
+  `infra/configs/alerts.test.yml` tests the rule (CI step `alert-rules`).
+- **BackupNeverSucceeded** - the backup service logged a failure ("BACKUP FAILED." or "Not set:")
+  and no backup has completed within the last 14 days, which covers a project whose backup never
+  succeeded. A failing service logs a failure every day, so the alert keeps firing as long as the
+  runs keep failing. A project without the `backup` profile has no such line and no alert. Tested
+  in the same file.
 
 Alertmanager sends what fires, and what resolves, to ntfy: `ALERT_NTFY_URL` (the ntfy server),
 `ALERT_NTFY_TOPIC` (default `alerts`) and `ALERT_NTFY_TOKEN` (an access token, empty for an open

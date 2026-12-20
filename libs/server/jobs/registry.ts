@@ -16,6 +16,7 @@ import {
   imageWidthsJob,
 } from "../files/images.ts"
 import type postgres from "postgres"
+import type { Logger } from "@spy4x/platform/universal/logger"
 import { stepsJob } from "@spy4x/server/outbox"
 import { describeCron, parseCron } from "@spy4x/time/cron"
 import type { BillingProvider } from "@spy4x/billing"
@@ -110,9 +111,18 @@ import {
   subscriberWelcomeMailJob,
 } from "./subscriber-mail.ts"
 
-/** What a job's handler may use. The worker builds it once (`createOutboxProcessor`). */
+/**
+ * What a job's handler may use. The worker builds it for every run (`createOutboxProcessor`), so
+ * a handler built from it sees that run's `log`.
+ */
 export interface JobDeps {
   sql: postgres.Sql
+  /**
+   * This run's logger: every line carries the job's `jobId` and `kind`, and the `requestId` of the
+   * request that queued it when there was one, so one query on the id from an error body finds the
+   * job's lines too.
+   */
+  log: Logger
   /** The one sender, brand and log every mail job shares. */
   mail: Omit<PasswordResetMailDeps, "sql">
   /** The billing provider, or `null` with billing off. */

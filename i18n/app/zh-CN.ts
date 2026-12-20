@@ -538,7 +538,7 @@ export default {
   "Groups.roleEditor": "编辑者",
   "Groups.roleAdmin": "管理员",
   "Groups.roleOwner": "所有者",
-  "Groups.loadFailed": "无法加载群组。",
+  "Groups.loadFailed": "无法加载你的群组。请检查网络连接后重试。",
   "Groups.deleteFailed": "无法删除群组",
   "Groups.restoreFailed": "无法恢复群组",
   "InvitationNew.back": "返回成员",
@@ -1240,7 +1240,6 @@ export default {
   "ProfileAccount.notSet": "未设置",
   "ProfileAccount.editName": "编辑<hidden>姓名</hidden>",
   "ProfileAccount.email": "邮箱",
-  "ProfileAccount.enterCode": "输入验证码",
   "ProfileAccount.addEmail": "添加<hidden>邮箱</hidden>",
   "ProfileAccount.changeEmail": "更改<hidden>邮箱</hidden>",
   "ProfileAccount.editTitle": "编辑姓名",
@@ -1520,6 +1519,7 @@ export default {
   "SignInMethods.addedUsed": "添加于<added></added> · 上次使用<used></used>",
   "SignInMethods.addedUnused": "添加于<added></added> · 尚未使用",
   "SignInMethods.usedHere": "在这台设备上使用过",
+  "SignInMethods.linkedAccount": "已关联的账号",
   "SignInMethods.onlyPasskey": "这是你唯一的登录方式，因此无法移除。",
   "SignInMethods.onlyLinked": "这是你唯一的登录方式，因此无法取消关联。",
   "SignInMethods.passkeyNotSaved": "无法保存通行密钥，请重试。",
@@ -1895,7 +1895,7 @@ export default {
     "other":
       "请输入发到 <email>{email}</email> 的邮件中的验证码。验证码只能使用一次，{count} 分钟内有效。在此之前，你仍使用 <current>{current}</current> 登录。",
   },
-  "EmailScreen.confirm": "验证邮箱",
+  "EmailScreen.verify": "验证邮箱",
   "EmailScreen.noMail": "没收到？<button>重新发送验证码</button>",
   "EmailScreen.changeProvider":
     "我们会向你的新邮箱发送验证码。输入验证码后，你的邮箱才会更改。你仍可以使用 {providers} 登录。",

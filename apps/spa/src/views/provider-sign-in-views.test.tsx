@@ -248,7 +248,7 @@ describe("the question before a provider creates an account", () => {
 
     expect(calls).toEqual(["GET /api/auth/sign-up/pending"])
     expect(text("[data-e2e=confirm-sign-up-email]")).toBe("ada@example.com")
-    expect(text("[data-e2e=confirm-sign-up-unconfirmed]")).toContain("never confirmed it")
+    expect(text("[data-e2e=confirm-sign-up-unconfirmed]")).toContain("never verified it")
   })
 
   it("says there is nothing to confirm when the API holds no sign-up", async () => {
@@ -636,6 +636,10 @@ describe("the sign-in page's passkey autofill", () => {
     aborted: number
     focus(): Promise<void>
     wait(ms: number): Promise<void>
+    /** The browser turns the waiting autofill request down by itself. */
+    refuse(): Promise<void>
+    /** Presses "Sign in with a passkey", whose own device dialog stays open. */
+    pressPasskeyButton(): Promise<void>
   }
 
   /**
@@ -658,7 +662,22 @@ describe("the sign-in page's passkey autofill", () => {
         // The renewed request asks the API for a challenge before it reaches the browser.
         await time.tickAsync(0)
       },
+      async refuse() {
+        refuseRequest?.(new DOMException("refused", "NotAllowedError"))
+        await page.wait(0)
+      },
+      async pressPasskeyButton() {
+        const button = [...document.querySelectorAll("button")].find((candidate) =>
+          candidate.textContent === "Sign in with a passkey"
+        )
+        if (!button) throw new Error("no button labelled Sign in with a passkey")
+        const click = new window.MouseEvent("click", { bubbles: true, button: 0 })
+        button.dispatchEvent(click as unknown as Event)
+        await page.wait(0)
+      },
     }
+    let refuseRequest: ((reason: unknown) => void) | undefined
+    const hasFocus = Object.getOwnPropertyDescriptor(document, "hasFocus")
     const scope = globalThis as { PublicKeyCredential?: unknown }
     const credentials = Object.getOwnPropertyDescriptor(navigator, "credentials")
     scope.PublicKeyCredential = {
@@ -670,14 +689,17 @@ describe("the sign-in page's passkey autofill", () => {
       configurable: true,
       value: {
         create: () => Promise.resolve(null),
-        get: ({ signal }: CredentialRequestOptions) => {
-          page.started++
-          return new Promise((_, reject) =>
+        get: ({ signal, mediation }: CredentialRequestOptions) => {
+          // Only autofill requests count: the button's own request waits for the device dialog.
+          const autofill = mediation === "conditional"
+          if (autofill) page.started++
+          return new Promise((_, reject) => {
+            if (autofill) refuseRequest = reject
             signal?.addEventListener("abort", () => {
-              page.aborted++
+              if (autofill) page.aborted++
               reject(new DOMException("aborted", "AbortError"))
             })
-          )
+          })
         },
       },
     })
@@ -702,6 +724,8 @@ describe("the sign-in page's passkey autofill", () => {
     } finally {
       time.restore()
       delete scope.PublicKeyCredential
+      if (hasFocus) Object.defineProperty(document, "hasFocus", hasFocus)
+      else delete (document as { hasFocus?: unknown }).hasFocus
       if (credentials) Object.defineProperty(navigator, "credentials", credentials)
       else delete (navigator as { credentials?: unknown }).credentials
     }
@@ -732,6 +756,34 @@ describe("the sign-in page's passkey autofill", () => {
       expect(page.started).toBe(0)
       await page.focus()
       expect([page.started, page.aborted]).toEqual([1, 0])
+    })
+  })
+
+  it("aborts the waiting request once when the page closes and starts none later", async () => {
+    await withPasskeyPage(true, async (page) => {
+      await act(() => render(null, root!))
+      expect([page.started, page.aborted]).toEqual([1, 1])
+      await page.wait(renewal)
+      expect(page.started).toBe(1)
+    })
+  })
+
+  it("starts no autofill request while the device dialog of the button is open", async () => {
+    await withPasskeyPage(true, async (page) => {
+      await page.pressPasskeyButton()
+      expect([page.started, page.aborted]).toEqual([1, 1])
+      await page.wait(renewal)
+      expect([page.started, page.aborted]).toEqual([1, 1])
+    })
+  })
+
+  it("starts no request on focus after the browser refused one in the background", async () => {
+    await withPasskeyPage(true, async (page) => {
+      page.focused = false
+      await page.wait(renewal)
+      await page.refuse()
+      await page.focus()
+      expect(page.started).toBe(1)
     })
   })
 })

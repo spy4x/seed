@@ -6,8 +6,10 @@
  * image: the image has no `.git`, so the history is read here, outside it.
  *
  * Every first-parent commit after `CHANGELOG_START` (`changelog-overrides.ts`; the whole history
- * when `null`) becomes an entry when its type is `feat` or `fix` (`parseSubject`); each published
- * doc gets the date of its last commit. A start commit the history does not contain is an error.
+ * when `null`) becomes an entry when its type is `feat` or `fix` (`parseSubject`); a GitHub merge
+ * commit ("Merge pull request #N from …") is read from its body's first line, as pull request N.
+ * Each published doc gets the date of its last commit. A start commit the history does not contain
+ * is an error.
  *
  * A shallow clone, as CI makes, holds only a few commits. The task fetches the whole history
  * first, and stops with an error when it cannot, or when the commits it read have no change at
@@ -41,6 +43,10 @@ export function gitAt(cwd: string): Git {
 
 /** One field separator git never writes in a subject. */
 const SEP = `\x1f`
+/** Ends each commit's record, since a body spans lines. */
+const RS = `\x1e`
+/** The subject GitHub gives a merge commit; its body's first line holds the change. */
+const MERGE = /^Merge pull request #(\d+) from /
 
 /**
  * The changelog of the checked-out commit, read through `git`: the first-parent commits after
@@ -68,11 +74,13 @@ export async function readChangelog(
     }
   }
   const range = start === null ? `HEAD` : `${start}..HEAD`
-  const log = await git([`log`, `--first-parent`, `--format=%cI${SEP}%s`, range])
-  const entries: ChangelogEntry[] = log.split(`\n`).flatMap((line) => {
-    const [date, subject] = line.split(SEP)
+  const log = await git([`log`, `--first-parent`, `--format=%cI${SEP}%s${SEP}%b${RS}`, range])
+  const entries: ChangelogEntry[] = log.split(RS).flatMap((record) => {
+    const [date, subject, body = ``] = record.trimStart().split(SEP)
     if (!date || subject === undefined) return []
-    const entry = parseSubject(subject, new Date(date).toISOString())
+    const merge = MERGE.exec(subject)
+    const change = merge ? `${body.split(`\n`)[0]} (#${merge[1]})` : subject
+    const entry = parseSubject(change, new Date(date).toISOString())
     return entry ? [entry] : []
   })
   if (ci && entries.length === 0) {

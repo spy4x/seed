@@ -516,7 +516,7 @@ export default {
   "GroupInvitations.role": "Rol",
   "GroupInvitations.email": "Correo electrónico (opcional)",
   "GroupInvitations.emailHint":
-    "Solo podrá aceptarla la cuenta que haya confirmado este correo, y sirve para una sola persona.",
+    "Solo podrá aceptarla la cuenta que haya verificado este correo, y sirve para una sola persona.",
   "GroupInvitations.sendEmail": "Enviar el enlace a este correo",
   "GroupInvitations.days": "Caduca en (días)",
   "GroupInvitations.uses": "Cuántas personas pueden unirse",
@@ -559,7 +559,7 @@ export default {
   "GroupInvitations.acceptNamed": "Aceptar la invitación a {name}",
   "GroupInvitations.verifyEmail": "Verificar correo",
   "GroupInvitations.notForYou":
-    "Esta invitación se envió a otro correo. Si es tuyo, confírmalo primero en tu <link>perfil</link> o inicia sesión con la cuenta que lo usa.",
+    "Esta invitación se envió a otro correo. Si es tuyo, verifícalo primero en tu <link>perfil</link> o inicia sesión con la cuenta que lo usa.",
   "GroupInvitations.somethingWrong": "No se pudo procesar la invitación. Vuelve a intentarlo.",
   "GroupInvitations.unreachable": "No se puede conectar con el servidor. Vuelve a intentarlo.",
   "GroupMembers.unnamed": "Miembro sin nombre",
@@ -670,7 +670,7 @@ export default {
   "Groups.roleEditor": "Editor",
   "Groups.roleAdmin": "Administrador",
   "Groups.roleOwner": "Propietario",
-  "Groups.loadFailed": "No se pudieron cargar los grupos.",
+  "Groups.loadFailed": "No pudimos cargar tus grupos. Revisa tu conexión e inténtalo de nuevo.",
   "Groups.deleteFailed": "No se pudo eliminar el grupo",
   "Groups.restoreFailed": "No se pudo restaurar el grupo",
   "InvitationNew.back": "Volver a los miembros",
@@ -1534,7 +1534,6 @@ export default {
   "ProfileAccount.notSet": "Sin definir",
   "ProfileAccount.editName": "Editar<hidden> nombre</hidden>",
   "ProfileAccount.email": "Correo electrónico",
-  "ProfileAccount.enterCode": "Introducir código",
   "ProfileAccount.addEmail": "Añadir<hidden> correo electrónico</hidden>",
   "ProfileAccount.changeEmail": "Cambiar<hidden> correo electrónico</hidden>",
   "ProfileAccount.editTitle": "Editar nombre",
@@ -1694,7 +1693,7 @@ export default {
   "ProfileSecurity.setNeedsEmail":
     "Para iniciar sesión con contraseña necesitas un correo electrónico, y esta cuenta todavía no tiene ninguno. Añádelo primero y luego vuelve aquí para establecer tu contraseña.",
   "ProfileSecurity.setNeedsCode":
-    "Para iniciar sesión con contraseña necesitas tu correo electrónico. Primero confirma <email>{email}</email> con el código que te enviamos a esa dirección y luego vuelve aquí para establecer tu contraseña.",
+    "Para iniciar sesión con contraseña necesitas tu correo electrónico. Primero verifica <email>{email}</email> con el código que te enviamos a esa dirección y luego vuelve aquí para establecer tu contraseña.",
   "ProfileSecurity.addEmail": "Añadir correo electrónico",
   "ProfileSecurity.codeFromAuthenticator": "Código de tu app de autenticación",
   "ProfileSecurity.updating": "Actualizando…",
@@ -1873,6 +1872,7 @@ export default {
   "SignInMethods.addedUsed": "Añadida el <added></added> · Último uso <used></used>",
   "SignInMethods.addedUnused": "Añadida el <added></added> · Sin usar todavía",
   "SignInMethods.usedHere": "Usada en este dispositivo",
+  "SignInMethods.linkedAccount": "Cuenta vinculada",
   "SignInMethods.onlyPasskey":
     "Es tu único método de inicio de sesión, así que no puedes quitarlo.",
   "SignInMethods.onlyLinked":
@@ -2240,7 +2240,7 @@ export default {
   "AuthScreen.signInFailed": "No pudimos iniciar tu sesión. Vuelve a intentarlo.",
   "AuthScreen.signUpTitle": "Crea tu cuenta",
   "AuthScreen.signUpDescription":
-    "Solo un correo y una contraseña. Te enviaremos un código para confirmar tu correo.",
+    "Solo un correo y una contraseña. Te enviaremos un código para verificar tu correo.",
   "AuthScreen.signUpFailed": "No pudimos crear tu cuenta. Vuelve a intentarlo.",
   "AuthScreen.codeTitle": "Escribe tu código",
   "AuthScreen.codeDescription":
@@ -2294,7 +2294,7 @@ export default {
   "ConfirmSignUpScreen.goBack":
     "¿Ya tienes una cuenta? Vuelve atrás, inicia sesión como siempre y luego vincula {provider} desde tu perfil. Todavía no se creó nada.",
   "ConfirmSignUpScreen.unconfirmed":
-    "<strong>Ya hay una cuenta aquí con este correo, pero nunca se confirmó.</strong> Si creas una cuenta nueva, esa quedará bloqueada: su contraseña dejará de funcionar y se cerrará la sesión en sus dispositivos. Para conservarla, vuelve atrás, inicia sesión con su contraseña y confirma el correo con el código que te enviaremos.",
+    "<strong>Ya hay una cuenta aquí con este correo, pero nunca se verificó.</strong> Si creas una cuenta nueva, esa quedará bloqueada: su contraseña dejará de funcionar y se cerrará la sesión en sus dispositivos. Para conservarla, vuelve atrás, inicia sesión con su contraseña y verifica el correo con el código que te enviaremos.",
   "ConfirmSignUpScreen.back": "Ya tengo una cuenta. Volver a iniciar sesión",
   "ConfirmSignUpScreen.creating": "Creando tu cuenta…",
   "ConfirmSignUpScreen.create": "Crear una cuenta nueva",
@@ -2303,7 +2303,7 @@ export default {
   "EmailScreen.changeFailed": "No se pudo cambiar tu correo",
   "EmailScreen.loadFailed": "No se pudo cargar tu correo",
   "EmailScreen.enterCode": "Introducir el código",
-  "EmailScreen.banner": "Confirma <email>{email}</email> con el código que te enviaremos allí.",
+  "EmailScreen.banner": "Verifica <email>{email}</email> con el código que te enviaremos allí.",
   "EmailScreen.tryAgain": "Reintentar",
   "EmailScreen.changeTitle": "Cambiar correo",
   "EmailScreen.addTitle": "Añadir un correo",
@@ -2326,7 +2326,7 @@ export default {
     "other":
       "Escribe el código del correo que enviamos a <email>{email}</email>. Sirve una sola vez, durante {count} minutos. Hasta entonces, seguirás iniciando sesión con <current>{current}</current>.",
   },
-  "EmailScreen.confirm": "Confirmar correo",
+  "EmailScreen.verify": "Verificar correo",
   "EmailScreen.noMail": "¿No te llegó? <button>Enviar un código nuevo</button>",
   "EmailScreen.changeProvider":
     "Enviaremos un código a tu nuevo correo. El cambio se hará cuando lo escribas. Seguirás iniciando sesión con {providers}.",

@@ -184,7 +184,7 @@ function CommentRow(
             value={comment.postTitle}
           />
         </p>
-        <p class="whitespace-pre-line wrap-anywhere" data-e2e="admin-blog-comment-body">
+        <p dir="auto" class="whitespace-pre-line wrap-anywhere" data-e2e="admin-blog-comment-body">
           {comment.body}
         </p>
       </div>
