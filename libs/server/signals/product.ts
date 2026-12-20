@@ -115,7 +115,8 @@ export function productConnection(env: EnvReader): (() => postgres.Sql) | null {
 /**
  * Counts `period` and `previous` in `sql`'s current schema, in one read-only transaction. A
  * `mainTable` (`table`, or `schema.table` for another schema) that names no table with a
- * `created_at` column is passed to `fail` and left out; the other counts still come back. Throws only when the database does.
+ * `created_at` column is passed to `fail` and left out; the other counts still come back. Throws
+ * only when the database does.
  */
 export async function readProductSignals(
   sql: postgres.Sql,
