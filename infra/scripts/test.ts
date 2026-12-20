@@ -253,7 +253,11 @@ export const GROUPS: TestGroup[] = [
     ],
   },
   { flags: [`--allow-read=apps,libs,e2e`], paths: [`tests/no-issue-numbers-in-comments.test.ts`] },
-  { flags: [`--allow-read=e2e`], paths: [`tests/e2e-run-scripts.test.ts`] },
+  {
+    flags: [`--allow-read=e2e,infra/scripts/e2e-local.sh,tests/runtimes/smoke.sh`],
+    paths: [`tests/e2e-run-scripts.test.ts`],
+  },
+  { flags: [], paths: [`tests/stack-database.test.ts`] },
   {
     flags: [
       `--allow-read=infra/backup,infra/compose/compose.shared.yml,infra/scripts/e2e-local.sh,tests`,
