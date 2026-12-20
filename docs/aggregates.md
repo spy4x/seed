@@ -88,9 +88,7 @@ with the same id and content returns the first note. Expose the repository on `A
 | ------------------------------------ | ---------------------------------------------------------------- |
 | `features/notes/handlers.ts`         | One factory per command and query: read the role, check, call the repository |
 | `cqrs/note-dependencies.ts`          | Wires the handlers to `db.note` and to the membership read       |
-| `cqrs/command-handlers/note-*.ts`    | One file per command                                             |
-| `cqrs/query-handlers/`               | One file per query                                               |
-| `cqrs/+init.ts`                      | Registers every handler on its bus                               |
+| `cqrs/+init.ts`                      | Registers every handler on its bus, calling its factory inline   |
 
 The session gate and the idempotency middleware need nothing from you: a command with an
 `idempotencyKey` runs once per user and key.
