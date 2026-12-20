@@ -261,7 +261,7 @@ export function subscriberSendIssueJob(deps: SubscriberMailDeps): JobHandler {
       unsubscribeLink: (token) =>
         subscriberUnsubscribeLink(deps.brand.webAppUrl, issue.listId, token),
       sender: sendable(deps.sender, deps.brand),
-      log: { info: () => {}, error: (...args) => deps.log(args.join(` `)) },
+      log: { info: () => {}, error: (...args) => deps.log(`error: ${args.join(` `)}`) },
       deadline,
       now,
     }, createPostgresSendLog(sql, { listId: issue.listId, lockTtlMs: SEND_LEASE_MS }))
