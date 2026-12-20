@@ -43,6 +43,22 @@ Deno.test("planDeploy sends files and the env file to the host and a staging sib
   ])
 })
 
+Deno.test("planDeploy resets copied file modes but keeps the env file private", () => {
+  const [files, envFile] = planDeploy(
+    { SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" },
+    ENV_FILE,
+  )
+  // Without the reset, a checkout updated under umask 077 sends every tracked file as mode 600.
+  // `-a` keeps modes, so the reset alone decides them: `X` keeps a script executable, and
+  // `--executability` would do nothing.
+  expect(files.args).toContain("-avhz")
+  expect(files.args.filter((arg) => arg.startsWith(`--chmod=`))).toEqual([
+    "--chmod=Du=rwx,Dgo=rx,Fu=rwX,Fgo=rX",
+  ])
+  expect(files.args).not.toContain("--executability")
+  expect(envFile.args).toContain("--chmod=F600")
+})
+
 Deno.test("planDeploy's file copy does not keep a file because it is newer on the server", () => {
   const [files] = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }, ENV_FILE)
   // rsync's `-u` (`--update`) skips every file whose copy on the receiver is newer. Short options
