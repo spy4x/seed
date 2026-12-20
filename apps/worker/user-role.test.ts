@@ -1,4 +1,3 @@
-/// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { it } from "@std/testing/bdd"
 import { UserRole } from "@domain/identity"

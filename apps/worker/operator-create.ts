@@ -1,3 +1,4 @@
+/// <reference lib="deno.ns" />
 /**
  * Makes a product's administrator from the server, for a product with no mail or no sign-up
  * (`SPA=false`): `deno task operator:create <address>`, run where the database is reachable, such as
