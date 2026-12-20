@@ -484,13 +484,18 @@ describe("the palette's search over the running layer", () => {
         return here
       },
     }
-    const { titles, stop } = await searchOverRunningLayer(storage)
+    const { layer, titles, stop } = await searchOverRunningLayer(storage)
     try {
+      // An index is kept only when every group read, so the group is read once before.
+      await layer.copy.pull(groupId)
+      // The first reads load the queue, which bumps the version once; then the index is kept.
+      expect(await titles("Othertab")).toEqual([])
+      expect(await titles("Othertab")).toEqual([])
       // Simulates tab B: its settled write to the shared copy (an unwrapped view of the same
       // copy), then the message its layer posts on the copy channel.
       await memory.of(1).notes.putNote(note("other", 1, "Othertab"))
       otherTab.get("notes-copy")!.postMessage("changed")
-      for (let turn = 0; turn < 20; turn++) await new Promise((done) => setTimeout(done, 0))
+      await new Promise((done) => setTimeout(done, 0))
       expect(await titles("Othertab")).toEqual(["Othertab"])
     } finally {
       await stop()

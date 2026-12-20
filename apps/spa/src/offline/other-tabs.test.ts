@@ -115,6 +115,19 @@ describe(`the queue shared by the tabs of one browser`, () => {
     expect(heard).toEqual([`notes`])
   })
 
+  it(`tells the other tab when a write to the device copy has settled`, async () => {
+    const { storage, tab } = twoTabs()
+    const heard: string[] = []
+    tab(`notes-copy`).addEventListener(`message`, () => heard.push(`notes-copy`))
+    const layer = startOffline(7, offline, storage)
+    await layer.loaded
+
+    await layer.copy.notes.clear()
+    await settle()
+
+    expect(heard).toEqual([`notes-copy`])
+  })
+
   it(`closes its channels when it stops, and then neither hears the other tab nor fails a write still in flight`, async () => {
     const { storage, device, here, tab } = twoTabs()
     const layer = startOffline(7, offline, storage)
