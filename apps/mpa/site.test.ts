@@ -731,6 +731,21 @@ describe("the public website", () => {
     }
   })
 
+  it("preloads the mono font on each language's home page only, the sans font everywhere", async () => {
+    const preloads = async (path: string) => {
+      const { html } = await page(path)
+      return ["geist-sans", "geist-mono"].map((name) =>
+        html.includes(
+          `<link rel="preload" href="${asset(`/fonts/${name}-latin-cyrillic.var.woff2`)}"`,
+        )
+      )
+    }
+
+    expect(await preloads(`/de`)).toEqual([true, true])
+    expect(await preloads(`/pricing`)).toEqual([true, false])
+    expect(await preloads(`/de/pricing`)).toEqual([true, false])
+  })
+
   it("names Seed among boilerplates in the comparison's description", async () => {
     const compare = (await page("/compare")).html
 
