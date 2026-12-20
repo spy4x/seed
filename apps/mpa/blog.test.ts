@@ -411,6 +411,33 @@ describe("a blog post", () => {
     expect(body).toMatch(/<img src="\/shots\/palette-dark-800\.webp"[^>]* width="800" height="605"/)
   })
 
+  it("links a body picture to its file, so it opens full size (#807)", async () => {
+    const html = `<p><img src="/shots/palette-dark-800.webp" alt="The palette"></p>`
+    const post = { ...FULL, segments: [{ kind: `html` as const, html }] }
+    const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(body).toMatch(
+      /<a href="\/shots\/palette-dark-800\.webp"[^>]*><img src="\/shots\/palette-dark-800\.webp"[^>]*><\/a>/,
+    )
+  })
+
+  it("puts In short before the cover, so a phone shows it on the first screen (#807)", async () => {
+    const { body } = await blogSite(answers(FULL)).then(({ get }) => get("/blog/cron-jobs"))
+    const inShort = body.search(/>\s*In short\s*</)
+    const cover = body.indexOf(`data-e2e="blog-post-cover"`)
+
+    expect(inShort).toBeGreaterThan(0)
+    expect(cover).toBeGreaterThan(inShort)
+  })
+
+  it("still draws the cover of a post with no key points, and no In short box", async () => {
+    const post = { ...FULL, tldr: [] }
+    const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(body).toContain(`data-e2e="blog-post-cover"`)
+    expect(body).not.toMatch(/>\s*In short\s*</)
+  })
+
   it("sizes the real palette picture that all nine translations of its post name", async () => {
     const dir = new URL(`../../libs/server/blog/seed-posts/`, import.meta.url)
     let found = 0

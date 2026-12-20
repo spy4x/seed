@@ -22,7 +22,7 @@ import {
   TOC_MIN_MINUTES,
 } from "../../../blog.ts"
 import { coverImage, listCoverImage, ogCard } from "../../../blog-covers.ts"
-import { postShotSizes, sizePictures } from "../../../body-pictures.ts"
+import { linkPictures, postShotSizes, sizePictures } from "../../../body-pictures.ts"
 import { CtaBand } from "../../../components/cta-band.tsx"
 import { featurePage } from "../../../features-data.tsx"
 import {
@@ -82,7 +82,7 @@ export const handler = define.handlers({
     warnHiddenFigures(post.slug, body.problems)
     const sizeOf = await postShotSizes()
     const parts = body.parts.map((part) =>
-      part.kind === `html` ? { ...part, html: sizePictures(part.html, sizeOf) } : part
+      part.kind === `html` ? { ...part, html: linkPictures(sizePictures(part.html, sizeOf)) } : part
     )
     return ctx.render(
       <SiteFrame
@@ -299,6 +299,7 @@ function PostBody(
               </p>
             )}
           </header>
+          <TldrBox items={post.tldr} />
           {cover && (
             <img
               src={cover.src}
@@ -319,7 +320,6 @@ function PostBody(
               <OnThisPage links={links} openFrom="xl" />
             </div>
           )}
-          <TldrBox items={post.tldr} />
           <PostSegments
             parts={parts}
             language={post.language}
