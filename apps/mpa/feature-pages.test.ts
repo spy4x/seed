@@ -12,7 +12,7 @@ import {
   featurePageIn,
   featurePageSections,
 } from "./features-data.tsx"
-import { SITE_LANGUAGES } from "./languages.ts"
+import { SITE_LANGUAGES, siteTranslator } from "./languages.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
 import { siteEnglishText } from "@ui/site-text.ts"
@@ -242,6 +242,28 @@ describe("the feature pages", () => {
       }
       expect(faq.mainEntity.map(({ name }) => name)).toEqual(page.questions.map((q) => q.question))
     }
+  })
+
+  it("describes a translated page in its own language, with its trail in that language", async () => {
+    const german = siteTranslator(`de`)
+    const graph = jsonLdGraph((await get(`/de/features/sign-in`)).html)
+    const webPage = graph.find((entity) => entity["@type"] === `WebPage`)!
+    const trail = graph.find((entity) => entity["@type"] === `BreadcrumbList`) as {
+      itemListElement: { name: string }[]
+    }
+
+    expect(webPage.inLanguage).toBe(`de`)
+    expect(webPage.url).toBe(`${site}/de/features/sign-in`)
+    const names = trail.itemListElement.map(({ name }) => name)
+    expect(names[1]).toBe(german.t(`SiteNav.features`))
+    expect(names.at(-1)).toBe(german.t(`FeaturePageSignIn.name`))
+    expect(names[1]).not.toBe(english.t(`SiteNav.features`))
+  })
+
+  it("keeps a page of catalog keys apart from a page of words", () => {
+    // @ts-expect-error A page of catalog keys is not a page of words.
+    const words: FeaturePage = KEYED_PAGES[0]
+    expect(words).toBe(KEYED_PAGES[0])
   })
 
   it("starts every answer with Yes, No or Not yet", () => {
