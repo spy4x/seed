@@ -241,6 +241,12 @@ describe("stoppedRun", () => {
     expect(store.read()).toBe(null)
   })
 
+  it("removes a record whose group has no name", async () => {
+    const store = await leftOn(`save`, (record) => delete (record.group as { name?: string }).name)
+    expect(stoppedRun(store)).toBe(null)
+    expect(store.read()).toBe(null)
+  })
+
   it("removes a record of another version", async () => {
     const store = await leftOn(`save`, (record) => record.v = 2)
     expect(stoppedRun(store)).toBe(null)
