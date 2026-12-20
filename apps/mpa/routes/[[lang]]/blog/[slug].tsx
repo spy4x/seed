@@ -169,13 +169,14 @@ function postJsonLd(t: Translator<string>, origin: string, post: PublicBlogPost)
 /**
  * The post's author for its structured data: the name and the page it links to. A link on the
  * site author's own domain ({@link AUTHOR_URL}) is that person, so the author also carries their
- * `@id`, the one {@link PERSON_JSON_LD} and the site author's own site give them.
+ * `@id`, the one {@link PERSON_JSON_LD} and the site author's own site give them. A post with no
+ * author name is by the site, and carries no link or `@id`: the link belongs to a named person.
  */
 export function postAuthor(
   post: Pick<PublicBlogPost, `authorName` | `authorUrl`>,
 ): JsonLdPerson {
   const name = post.authorName ?? SITE_NAME
-  if (post.authorUrl === null) return { name }
+  if (post.authorName === null || post.authorUrl === null) return { name }
   const own = new URL(post.authorUrl).origin === new URL(AUTHOR_URL).origin
   return own
     ? { id: PERSON_JSON_LD[`@id`], name, url: post.authorUrl }

@@ -846,6 +846,7 @@ export default {
     "other": "Höchstens {count} Zeichen.",
   },
   "AdminBlogEditor.httpsCover": "Der Link muss mit https:// beginnen.",
+  "AdminBlogEditor.linkCredentials": "Entferne Benutzername und Passwort aus dem Link.",
   "AdminBlogEditor.describeCover": "Beschreibe das Titelbild.",
   "AdminBlogEditor.emptyPost": "Der Beitrag ist leer. Schreib zuerst etwas.",
   "AdminBlogEditor.slugTaken": "Diesen Slug nutzt schon ein anderer Beitrag.",

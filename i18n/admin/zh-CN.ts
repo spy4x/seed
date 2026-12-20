@@ -770,6 +770,7 @@ export default {
     "other": "请控制在 {count} 个字符以内。",
   },
   "AdminBlogEditor.httpsCover": "链接请以 https:// 开头。",
+  "AdminBlogEditor.linkCredentials": "请从链接中删除用户名和密码。",
   "AdminBlogEditor.describeCover": "请描述封面图片。",
   "AdminBlogEditor.emptyPost": "文章是空的，请先写点内容。",
   "AdminBlogEditor.slugTaken": "已有其他文章使用了这个网址别名。",

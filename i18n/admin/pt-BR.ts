@@ -859,6 +859,7 @@ export default {
     "other": "Use menos de {count} caracteres.",
   },
   "AdminBlogEditor.httpsCover": "Comece o link com https://.",
+  "AdminBlogEditor.linkCredentials": "Remova o nome de usuário e a senha do link.",
   "AdminBlogEditor.describeCover": "Descreva a imagem de capa.",
   "AdminBlogEditor.emptyPost": "O post está vazio. Escreva algo antes.",
   "AdminBlogEditor.slugTaken": "Outro post já usa este slug.",

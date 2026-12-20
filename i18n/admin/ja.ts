@@ -803,6 +803,7 @@ export default {
     "other": "{count}文字未満にしてください。",
   },
   "AdminBlogEditor.httpsCover": "リンクはhttps://で始めてください。",
+  "AdminBlogEditor.linkCredentials": "リンクからユーザー名とパスワードを削除してください。",
   "AdminBlogEditor.describeCover": "カバー画像の説明を入力してください。",
   "AdminBlogEditor.emptyPost": "記事が空です。先に本文を書いてください。",
   "AdminBlogEditor.slugTaken": "このスラッグはほかの記事で使われています。",
