@@ -667,7 +667,8 @@ export default {
   "Groups.roleEditor": "Editor",
   "Groups.roleAdmin": "Administrador",
   "Groups.roleOwner": "Dono",
-  "Groups.loadFailed": "Não foi possível carregar os grupos.",
+  "Groups.loadFailed":
+    "Não foi possível carregar seus grupos. Verifique sua conexão e tente de novo.",
   "Groups.deleteFailed": "Não foi possível excluir o grupo",
   "Groups.restoreFailed": "Não foi possível restaurar o grupo",
   "InvitationNew.back": "Voltar para os membros",
@@ -1526,7 +1527,6 @@ export default {
   "ProfileAccount.notSet": "Não informado",
   "ProfileAccount.editName": "Editar<hidden> nome</hidden>",
   "ProfileAccount.email": "E-mail",
-  "ProfileAccount.enterCode": "Digitar código",
   "ProfileAccount.addEmail": "Adicionar<hidden> e-mail</hidden>",
   "ProfileAccount.changeEmail": "Alterar<hidden> e-mail</hidden>",
   "ProfileAccount.editTitle": "Editar nome",
@@ -1861,6 +1861,7 @@ export default {
   "SignInMethods.addedUsed": "Adicionada em <added></added> · Último uso <used></used>",
   "SignInMethods.addedUnused": "Adicionada em <added></added> · Ainda não usada",
   "SignInMethods.usedHere": "Usada neste dispositivo",
+  "SignInMethods.linkedAccount": "Conta vinculada",
   "SignInMethods.onlyPasskey": "Esta é sua única forma de entrar, então você não pode removê-la.",
   "SignInMethods.onlyLinked":
     "Esta é sua única forma de entrar, então você não pode desvinculá-la.",
@@ -2307,7 +2308,7 @@ export default {
     "other":
       "Digite o código do e-mail enviado para <email>{email}</email>. Ele funciona uma vez, por {count} minutos. Até lá, você continua entrando com <current>{current}</current>.",
   },
-  "EmailScreen.confirm": "Confirmar e-mail",
+  "EmailScreen.verify": "Confirmar e-mail",
   "EmailScreen.noMail": "Não recebeu? <button>Enviar novo código</button>",
   "EmailScreen.changeProvider":
     "Vamos enviar um código para o novo e-mail. Seu e-mail muda assim que você digitar o código. Você continua entrando com {providers}.",
