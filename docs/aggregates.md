@@ -74,7 +74,7 @@ When another pull request merges a migration first, rename yours past it. Never 
 | File                          | What it holds                                                         |
 | ----------------------------- | --------------------------------------------------------------------- |
 | `postgres-note-repository.ts` | Reads and writes. Each write calls `recordGroupChange`. It checks no role |
-| `note-list-cursor.ts`         | The signed paging cursor, bound to the user and the group             |
+| `note-list-cursor.ts`         | The signed paging cursor, built by `createListCursor`, bound to the user and the group |
 | `deno.json`                   | Workspace member: register it and add an `@server/notes/` alias       |
 
 `recordGroupChange` (`libs/server/groups/group-change-log.ts`) moves the sequence and writes the
@@ -104,7 +104,7 @@ The session gate and the idempotency middleware need nothing from you: a command
 | `apps/api/features/notes/errors.ts`     | REST error codes and statuses ([API errors](api-errors.md))        |
 | `apps/api/features/notes/routes.ts`     | The `FeatureRoute`: mount path, optional switch and Hono router    |
 | `apps/api/routes/notes.ts`              | The REST routes under `/api/groups/:groupId/notes`                 |
-| `apps/api/services/note-list-cursor.ts` | The cursor codec for the socket and token API, keyed from the cookie secret |
+| `apps/api/services/list-cursors.ts`     | Every list's cursor for the socket and token API, keyed from the cookie secret; a new list adds its own here |
 
 The notes operations are the commands `note.create`, `note.update`, `note.delete`, `note.restore`
 and `note.move`, and the queries `note.list`, `note.get`, `note.locate` and `note.search`.

@@ -1,4 +1,4 @@
-import { createKeysetCursorCodec, KeysetCursorError } from "@spy4x/platform/keyset-cursor"
+import { createListCursor } from "@server/cursors/list-cursor.ts"
 import { GroupError, type GroupListPageKey } from "@domain/groups"
 
 /** Signs and verifies the paging cursors of the group list. */
@@ -16,22 +16,14 @@ export interface GroupListCursor {
  * @throws {TokenError} When the cookie secret is shorter than 32 printable characters.
  */
 export async function createGroupListCursor(cookieSecret: string): Promise<GroupListCursor> {
-  const codec = await createKeysetCursorCodec({
+  const cursor = await createListCursor({
     secret: cookieSecret,
     purpose: "groups.list",
     scope: ["userId"],
+    invalid: () => new GroupError("INVALID_CURSOR", "Group list cursor is invalid"),
   })
   return {
-    encode: (userId, pageKey) => codec.encode(pageKey, { userId }),
-    async decode(cursor, expectedUserId) {
-      try {
-        return await codec.decode(cursor, { userId: expectedUserId })
-      } catch (error) {
-        if (error instanceof KeysetCursorError) {
-          throw new GroupError("INVALID_CURSOR", "Group list cursor is invalid")
-        }
-        throw error
-      }
-    },
+    encode: (userId, pageKey) => cursor.encode(pageKey, { userId }),
+    decode: (c, expectedUserId) => cursor.decode(c, { userId: expectedUserId }),
   }
 }

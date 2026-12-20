@@ -1,0 +1,6 @@
+{
+  "tasks": {
+    "check": "deno check list-cursor.ts",
+    "test": "deno test list-cursor.test.ts"
+  }
+}
