@@ -236,20 +236,20 @@ let deviceVersion = 0
 
 /**
  * A number that changes whenever the notes on this device, or the notes queue, may have changed: a
- * write to the copy that has settled (done or failed), a queue change (also another tab's), and a
- * layer starting or stopping. The palette's device search keeps its index while it stays the same.
+ * write to the copy that has settled (done or failed), another tab's such write, a queue change
+ * (also another tab's), and a layer starting or stopping. The palette's device search keeps its index while it stays the same.
  */
 export function notesOnDeviceVersion(): number {
   return deviceVersion
 }
 
-/** `write` that bumps {@link notesOnDeviceVersion} when it settles, so a later read sees it. */
-function bumping<A extends unknown[]>(write: (...args: A) => Promise<void>) {
+/** `write` that runs `settled` when it settles, so a later read sees it. */
+function bumping<A extends unknown[]>(write: (...args: A) => Promise<void>, settled: () => void) {
   return async (...args: A): Promise<void> => {
     try {
       await write(...args)
     } finally {
-      deviceVersion++
+      settled()
     }
   }
 }
@@ -282,17 +282,27 @@ export function startOffline(
     lock: changesLock(userId),
   })
   deviceVersion++
+  const channels: TabChannel[] = []
+  // The other tabs share this copy but not the counter, so a settled write tells them.
+  const copyChannel = storage.openChannel?.(userId, `notes-copy`)
+  if (copyChannel) channels.push(copyChannel)
+  const tabs = copyChannel && closedPostsDropped(copyChannel)
+  tabs?.addEventListener(`message`, () => deviceVersion++)
+  const settled = () => {
+    deviceVersion++
+    tabs?.postMessage(`changed`)
+  }
   // Every write bumps the version once it settles, so a search that reads after it sees the write.
   const copy: DeviceCopy = {
     ...device,
-    pull: bumping(device.pull),
-    drop: bumping(device.drop),
-    clear: bumping(device.clear),
+    pull: bumping(device.pull, settled),
+    drop: bumping(device.drop, settled),
+    clear: bumping(device.clear, settled),
     notes: {
       ...device.notes,
-      putNote: bumping(device.notes.putNote),
-      removeNote: bumping(device.notes.removeNote),
-      clear: bumping(device.notes.clear),
+      putNote: bumping(device.notes.putNote, settled),
+      removeNote: bumping(device.notes.removeNote, settled),
+      clear: bumping(device.notes.clear, settled),
     },
   }
   const cache = copy.notes
@@ -304,7 +314,6 @@ export function startOffline(
     store: storage.openTagsQueue?.(userId),
   })
   const definition = notesCollection({ userId, cache, store: storage.openQueue?.(userId) })
-  const channels: TabChannel[] = []
   const openChannel = storage.openChannel
   const collections = createCollections({
     // Parents first (ADR 003, section 5): a note names tags, so tags go out before notes.

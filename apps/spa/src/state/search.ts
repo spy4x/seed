@@ -29,7 +29,7 @@ export interface NoteSearchSources {
   deviceNotes(groupId: string): Promise<readonly NoteItem[]>
   /**
    * A number that changes whenever the notes saved on this device, or the writes queued for them,
-   * may have changed. While it stays the same the search reuses its index and reads no group.
+   * may have changed, including by another tab. While it stays the same the search reuses its index and reads no group.
    */
   deviceVersion(): number
 }

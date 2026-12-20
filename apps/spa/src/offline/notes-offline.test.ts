@@ -6,6 +6,7 @@ import { createCollections } from "@spy4x/realtime/collections"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { createMemoryOutboxStore } from "@spy4x/realtime/outbox"
 import { signal } from "@preact/signals"
+import { FakeChannel } from "@spy4x/realtime/testing"
 import { createNoteSearch } from "../state/search.ts"
 import { deviceCopy } from "./device-copy.ts"
 import { currentLayer, notesOnDeviceVersion, startOffline, stopOffline } from "./index.ts"
@@ -421,7 +422,7 @@ describe("the palette's search with writes still queued", () => {
 
 describe("the palette's search over the running layer", () => {
   /** A search that has already built its index over an empty device, with the real counter. */
-  async function searchOverRunningLayer() {
+  async function searchOverRunningLayer(storage = createMemoryStorage()) {
     const { online, server } = network([[]])
     const transport = {
       calls: {
@@ -437,7 +438,7 @@ describe("the palette's search over the running layer", () => {
       addEventListener: () => {},
       removeEventListener: () => {},
     }
-    const layer = startOffline(1, transport as never, createMemoryStorage())
+    const layer = startOffline(1, transport as never, storage)
     const deps = offlineNotes(online, currentLayer)
     const search = createNoteSearch({
       canCall: () => false,
@@ -463,6 +464,34 @@ describe("the palette's search over the running layer", () => {
     try {
       await deps.create({ groupId, id: "fresh", title: "Brandnew", body: "", tagIds: [] })
       expect(await titles("Brandnew")).toEqual(["Brandnew"])
+    } finally {
+      await stop()
+    }
+  })
+
+  it("finds a note another tab saved on the device, once that tab says so", async () => {
+    // The other tab's end of every channel this tab opens.
+    const otherTab = new Map<string, FakeChannel>()
+    const memory = createMemoryStorage()
+    const storage = {
+      ...memory,
+      openChannel(_userId: number, name: string) {
+        const here = new FakeChannel()
+        const there = new FakeChannel()
+        here.peer = there
+        there.peer = here
+        otherTab.set(name, there)
+        return here
+      },
+    }
+    const { titles, stop } = await searchOverRunningLayer(storage)
+    try {
+      // Simulates tab B: its settled write to the shared copy (an unwrapped view of the same
+      // copy), then the message its layer posts on the copy channel.
+      await memory.of(1).notes.putNote(note("other", 1, "Othertab"))
+      otherTab.get("notes-copy")!.postMessage("changed")
+      for (let turn = 0; turn < 20; turn++) await new Promise((done) => setTimeout(done, 0))
+      expect(await titles("Othertab")).toEqual(["Othertab"])
     } finally {
       await stop()
     }

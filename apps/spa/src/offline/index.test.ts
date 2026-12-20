@@ -298,13 +298,21 @@ describe("the version of the notes on the device", () => {
     const put = changed()
     await layer.copy.pull("g-1").catch(() => {})
     const pulled = changed()
+    await layer.copy.notes.removeNote(`n-1`)
+    const removed = changed()
+    await layer.copy.drop(`g-1`)
+    const dropped = changed()
+    await layer.copy.clear()
+    const cleared = changed()
     await layer.notes.store.putEntry(QUEUED_BY_AN_EARLIER_VERSION)
     await layer.collections.reload()
     const queued = changed()
     await stopOffline()
     const stopped = changed()
 
-    expect([started, put, pulled, queued, stopped]).toEqual([true, true, true, true, true])
+    expect([started, put, pulled, removed, dropped, cleared, queued, stopped]).toEqual(
+      Array(8).fill(true),
+    )
   })
 })
 
