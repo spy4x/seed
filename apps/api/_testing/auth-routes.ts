@@ -183,6 +183,8 @@ export function fakeSignIn(
     endOtherSessions: () => (calls.push("endOtherSessions"), Promise.resolve(1)),
     expireSessions: () => Promise.resolve(),
     entitledSession: () => Promise.resolve(null),
+    // No route starts a view yet.
+    startViewAs: () => Promise.reject(new Error("not used by these routes")),
   }
 }
 

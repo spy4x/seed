@@ -99,12 +99,16 @@ import {
   type AccountDeletionOperations,
   createAccountDeletionOperations,
 } from "./account-deletion.ts"
+import { createViewAsOperations, type ViewAsOperations } from "./view-as.ts"
 
 /** Longest username, in characters (code points), after normalisation. */
 export const USERNAME_MAX_LENGTH = 50
 
-/** What `c.get("auth")` holds for a signed-in request. */
-export type AppAuthState = AuthState<AuthSessionRecord, User>
+/**
+ * What `c.get("auth")` holds for a signed-in request. `viewAs` names the operator when the session
+ * is a read-only "view as" session of the user (`view-as.ts`).
+ */
+export type AppAuthState = AuthState<AuthSessionRecord, User> & { viewAs?: { operatorId: number } }
 
 /** A user who just signed up or signed in, and the session the cookie now carries. */
 export interface SignedIn {
@@ -159,7 +163,8 @@ export interface SignIn
     TotpOperations,
     EmailChangeOperations,
     SessionOperations,
-    AccountDeletionOperations {
+    AccountDeletionOperations,
+    ViewAsOperations {
   /** Middleware and guards from `createAuth`. */
   auth: Auth<AuthSessionRecord, User>
   /**
@@ -371,7 +376,11 @@ export function createSignIn(options: SignInOptions): SignIn {
   ) =>
     await packageAuth.parseAuth(c, async () => {
       const state = c.get("auth")
-      if (state) {
+      const operatorId = state && await db.viewAs.operatorOf(state.session.id)
+      if (state && operatorId) {
+        // A "view as" session: marked once here, and the operator's reading is not the person's use.
+        c.set("auth", { ...state, viewAs: { operatorId } })
+      } else if (state) {
         touchSession(state.session.id, state.session.userId)
         // A guest's session is the only way back in, so a day of use renews it to a year.
         if (state.user.guestSince) {
@@ -613,6 +622,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     ...createEmailChangeOperations(parts),
     ...createSessionOperations(parts),
     ...createAccountDeletionOperations(parts),
+    ...createViewAsOperations(parts),
 
     async signIn(c, login, password) {
       // Either path runs exactly one hash verification, so neither tells an unknown login apart.
@@ -680,7 +690,10 @@ export function createSignIn(options: SignInOptions): SignIn {
           if (value !== null) await sessionsOver(tx.sessionStore).signOut(value)
           if (state) {
             await tx.pushTokens.removeOfSession(state.user.id, state.session.id)
-            await tx.authAudit.insert(auditRow(c, state.user.id, AuthAuditEventType.SIGNED_OUT))
+            // A view's end row comes from its trigger; the person did not sign out.
+            if (!state.viewAs) {
+              await tx.authAudit.insert(auditRow(c, state.user.id, AuthAuditEventType.SIGNED_OUT))
+            }
           }
         })
       }

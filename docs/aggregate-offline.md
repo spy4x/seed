@@ -1,7 +1,5 @@
 # Make an aggregate work offline
 
-> Also on the website: [seedsaas.com/docs/aggregate-offline](https://seedsaas.com/docs/aggregate-offline).
-
 This page makes an aggregate readable, or writable, with no network. It extends step 7 of
 [the aggregate reference](aggregates.md#7-spa-wiring-appsspasrc).
 
