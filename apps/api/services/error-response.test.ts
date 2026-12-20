@@ -11,7 +11,9 @@ import {
   libraryRefusals,
   unhandledErrorResponse,
   validationResponse,
+  VIEW_ONLY_MESSAGE,
 } from "./error-response.ts"
+import { AccessError } from "@domain/identity"
 
 /** An app whose `/` runs `handle`, with the request log's id set as the API's app sets it. */
 function appWith(handle: (c: Context) => Response | Promise<Response>, requestId?: string) {
@@ -143,6 +145,21 @@ describe(`an error no route handled`, () => {
       code: `conflict`,
       message: FILES_OFF_MESSAGE,
       reason: `FILES_OFF`,
+    })
+  })
+
+  it(`answers a write refused to a view-as session as 403 forbidden naming VIEW_ONLY`, async () => {
+    const app = appWith(() => {
+      throw new AccessError(`VIEW_ONLY`, `refused`)
+    })
+
+    const response = await app.request(`/`)
+
+    expect(response.status).toBe(403)
+    expect(await apiError(response)).toEqual({
+      code: `forbidden`,
+      message: VIEW_ONLY_MESSAGE,
+      reason: `VIEW_ONLY`,
     })
   })
 })

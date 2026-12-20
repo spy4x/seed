@@ -315,6 +315,32 @@ Deno.test("offline, no commit is recorded and the note says to run init again", 
   expect(offline).toEqual({ note: expect.stringContaining(`when online`) })
 })
 
+Deno.test("a fetch that never answers ends at the deadline and says to run init again", async () => {
+  const run: Run = (command, options) => {
+    const line = command.join(` `)
+    if (line === `git remote get-url origin`) {
+      return Promise.resolve({
+        success: true,
+        code: 0,
+        stdout: `git@github.com:acme/product.git\n`,
+        stderr: ``,
+      })
+    }
+    if (line === FETCH) {
+      return new Promise((resolve) => {
+        options?.signal?.addEventListener(`abort`, () =>
+          resolve({ success: false, code: -1, stdout: ``, stderr: ``, error: `aborted` }))
+      })
+    }
+    return Promise.resolve({ success: false, code: -1, stdout: ``, stderr: ``, error: `missing` })
+  }
+
+  const started = performance.now()
+  const result = await seedCommit(run, 50)
+  expect(result.note).toContain(`when online`)
+  expect(performance.now() - started).toBeLessThan(1_000)
+})
+
 Deno.test("without git, no commit is recorded and the note says git is missing", async () => {
   expect(await seedCommit(fakeRun({}).run)).toEqual({
     note: expect.stringContaining(`git is not installed`),

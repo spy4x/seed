@@ -1,8 +1,8 @@
 // Seed's own site: see docs/start-a-product.md
 /**
- * The guides this product's website publishes at `/docs/<slug>`, and the address its pointer lines
- * name. The only product-specific part of the docs: a product replaces this file with its own
- * guides and lists it in `.seed/skip` (`docs/start-a-product.md`). `docs-site.ts` renders them.
+ * The guides this product's website publishes at `/docs/<slug>`. The only product-specific part of
+ * the docs: a product replaces this file with its own guides and lists it in `.seed/skip`
+ * (`docs/start-a-product.md`). `docs-site.ts` renders them.
  *
  * @module
  */
@@ -55,9 +55,6 @@ import signInProviders from "../../docs/sign-in-providers.md" with { type: "text
 import startAProduct from "../../docs/start-a-product.md" with { type: "text" }
 import telegram from "../../docs/telegram.md" with { type: "text" }
 
-/** The address of the website the docs' own pointer lines name (`docs/*.md`, the README). */
-export const DOCS_SITE_ORIGIN = `https://seedsaas.com`
-
 /**
  * The docs index's words: its title and description, which its head, the sitemap and `llms.txt`
  * show, and the intro under its heading, where a part in backticks is drawn as code. The index puts
@@ -75,8 +72,8 @@ export const DOCS_INDEX = {
  * The guides the website publishes, in the groups and order of `docs/README.md`. Every other file
  * under `docs/` stays in the repository only: the handoff, the design and product documents, the
  * decisions, the once-per-server upgrade, the CI setup and the runtime policy. A file listed here
- * needs its import above, its line in `.dockerignore` and `infra/deploy/include.txt`, and the
- * pointer line at its top (`docs-site.test.ts` and `tests/dockerignore.test.ts` check all four).
+ * needs its import above and its line in `.dockerignore` and `infra/deploy/include.txt`
+ * (`docs-site.test.ts` and `tests/dockerignore.test.ts` check all three).
  */
 export const PUBLISHED_DOCS: readonly PublishedDocGroup[] = [
   {
