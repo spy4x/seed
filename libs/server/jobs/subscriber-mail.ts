@@ -266,7 +266,7 @@ export function subscriberSendIssueJob(deps: SubscriberMailDeps): JobHandler {
       now,
     }, createPostgresSendLog(sql, { listId: issue.listId, lockTtlMs: SEND_LEASE_MS }))
     if (result.status === `partial`) {
-      console.log(
+      deps.log(
         `Issue ${issue.issueId}: deadline reached, ${result.sent} sent, ${result.failed} failed, ${result.skipped} skipped, ${result.remaining} remaining`,
       )
       if (result.sent === 0) {
@@ -284,7 +284,7 @@ export function subscriberSendIssueJob(deps: SubscriberMailDeps): JobHandler {
       return
     }
     if (result.status === `sent`) {
-      console.log(
+      deps.log(
         `Issue ${issue.issueId}: ${result.sent} sent, ${result.failed} failed, ${result.skipped} skipped`,
       )
       if (result.failed > 0) {
@@ -295,7 +295,7 @@ export function subscriberSendIssueJob(deps: SubscriberMailDeps): JobHandler {
     if (result.status === `in-progress`) {
       throw new Error(`issue ${issue.issueId}: another run is sending it`)
     }
-    console.log(`Issue ${issue.issueId}: ${result.status}, nothing sent`)
+    deps.log(`Issue ${issue.issueId}: ${result.status}, nothing sent`)
   }
 }
 

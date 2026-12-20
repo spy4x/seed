@@ -25,6 +25,7 @@ import { readAdminUserParts } from "@server/auth/admin-users.ts"
 import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
 import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
+import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 import type { EmailMessage } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
 import { createPostgresAuthStore } from "@spy4x/server/auth/postgres"
@@ -1441,18 +1442,18 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
           WHERE aggregate_type = ${JOB_AGGREGATE}
         `
         const sender = recordingSender()
-        const logged: string[] = []
-        const processor = createOutboxProcessor(
+        const { lines, log } = capturingLogger()
+        const processor = loggingProcessor(
           sql,
           {
             store: createPostgresAuthStore(sql),
             sender,
             brand: { webAppUrl: "http://app.localhost" },
-            log: (line) => logged.push(line),
+            log: () => {},
           },
-          null,
-          null,
-          7,
+          log,
+          undefined,
+          { graceDays: 7 },
         )
 
         const result = await processor.drainOnce()
@@ -1481,8 +1482,11 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
         )
         expect(sender.sent.find((mail) => mail.to === "trial@example.com")?.text)
           .toContain(`http://app.localhost/groups/${trial.groupId}`)
-        expect(logged).toEqual([
-          "warn: a billing notice was not sent: the group's owner has no proven address",
+        expect(lines).toEqual([
+          expect.objectContaining({
+            level: "warn",
+            msg: "a billing notice was not sent: the group's owner has no proven address",
+          }),
         ])
       },
     )

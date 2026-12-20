@@ -19,7 +19,8 @@ import {
   HardDeleteOutcome,
 } from "../../libs/server/auth/account-deletion.ts"
 import { issuePasswordReset } from "../../libs/server/auth/password-reset.ts"
-import { createOutboxProcessor, startRepeatingJobs } from "../../libs/server/jobs/wiring.ts"
+import { startRepeatingJobs } from "../../libs/server/jobs/wiring.ts"
+import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 import { JOBS } from "../../libs/server/jobs/registry.ts"
 import { OUTBOX_CLEANUP_JOB } from "../../libs/server/jobs/jobs.ts"
 import {
@@ -905,13 +906,13 @@ Deno.test("deleting one's own account", async (t) => {
 
           // The nightly cleanup runs the same delete as one of its steps: it names the account in
           // its own log and fails, so the processor retries it.
-          const nightly: string[] = []
-          const processor = createOutboxProcessor(sql, {
+          const { lines: nightly, log } = capturingLogger()
+          const processor = loggingProcessor(sql, {
             store: createPostgresAuthStore(sql),
             sender: null,
             brand: { webAppUrl: "http://app.localhost" },
-            log: (line) => void nightly.push(line),
-          })
+            log: () => {},
+          }, log)
           await sql`DELETE FROM outbox_events`
           // Started two days ago: its first 03:00 UTC run is due, and the next one it writes differs.
           await startRepeatingJobs(
@@ -922,13 +923,15 @@ Deno.test("deleting one's own account", async (t) => {
           await sql`UPDATE outbox_events SET available_at = now()`
 
           expect(await processor.drainOnce()).toEqual({ claimed: 1, published: 0, failed: 1 })
-          expect(nightly[0]).toContain(
-            `error: the account of deletion request ${vicRequest} was not deleted: `,
+          expect(nightly[0]).toMatchObject({ level: `error`, kind: OUTBOX_CLEANUP_JOB })
+          expect(String(nightly[0].msg)).toContain(
+            `the account of deletion request ${vicRequest} was not deleted: `,
           )
-          expect(nightly[1]).toBe(
-            `error: nightly cleanup step "delete accounts whose wait is over" failed: ` +
+          expect(nightly[1]).toMatchObject({
+            level: `error`,
+            msg: `nightly cleanup step "delete accounts whose wait is over" failed: ` +
               `1 account(s) due for deletion were not deleted`,
-          )
+          })
           await sql`DELETE FROM outbox_events`
         } finally {
           await sql`DROP TABLE delete_stopper`
