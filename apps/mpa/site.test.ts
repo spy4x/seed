@@ -1354,6 +1354,20 @@ describe("the public website", () => {
     expect(html.includes(`data-e2e="pricing-saving"`)).toBe(DEMO_SAVINGS.length > 0)
   })
 
+  it("points every in-page link of /features at an id on the same page, in each language", async () => {
+    for (const path of ["/features", "/de/features"]) {
+      const { html } = await page(path)
+
+      const targets = [...html.matchAll(/href="([^"]*)#([^"]+)"/g)]
+        .filter(([, base]) => base === "" || base === path)
+        .map(([, , id]) => id)
+      // The billing fact's link to the demo's plans is among them; a bare `#` (the skip link names
+      // `#main`) has no id to check and is not matched.
+      expect(targets, path).toContain("demo-plans")
+      for (const id of targets) expect(html, `${path}#${id}`).toContain(`id="${id}"`)
+    }
+  })
+
   it("offers only Seed itself, at no cost, in the pricing page's structured data", async () => {
     const graph = jsonLdGraph((await page("/pricing")).html)
 
@@ -1712,7 +1726,7 @@ describe("the public website", () => {
     }
   })
 
-  it("sends every hire link on the site to the hire page, and none to /mvp", async () => {
+  it("sends no link to /mvp, the 404's link to /for-founders and the founders page's hire-me links to the hire page", async () => {
     // The listed pages, and the not-found page every unknown address gets.
     for (const path of [...SITE_PAGES.map((entry) => entry.path), "/no-such-page"]) {
       const { html } = await page(path)
