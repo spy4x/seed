@@ -61,14 +61,14 @@ describe("putting a row in the device copy", () => {
     expect(await titles()).toEqual(["v2"])
   })
 
-  it("stores a row that is older than the version the copy holds, or equal to it", async () => {
+  it("stores a row newer than the version the copy holds, or equal to it", async () => {
     const { copy, titles } = await held([note("a", 1)])
 
     await copy.notes.putNote(note("a", 2))
     expect(await titles()).toEqual(["v2"])
 
-    await copy.notes.putNote(note("a", 2))
-    expect(await titles()).toEqual(["v2"])
+    await copy.notes.putNote({ ...note("a", 2), title: "v2 edited" })
+    expect(await titles()).toEqual(["v2 edited"])
   })
 
   it("does not count the same id held in another kind as held", async () => {
