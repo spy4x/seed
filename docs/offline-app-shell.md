@@ -1,7 +1,5 @@
 # The app shell
 
-> Also on the website: [seedsaas.com/docs/offline-app-shell](https://seedsaas.com/docs/offline-app-shell).
-
 This page explains how the SPA's service worker lets the app start with no network, and why its
 offline tests run against the built app.
 

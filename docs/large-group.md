@@ -1,7 +1,5 @@
 # One large group
 
-> Also on the website: [seedsaas.com/docs/large-group](https://seedsaas.com/docs/large-group).
-
 How one group behaves as it grows from a thousand notes to a million, and what breaks first. It
 answers "how big can one group get before it hurts" for
 [#440](https://github.com/spy4x/seed/issues/440).

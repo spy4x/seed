@@ -1,7 +1,5 @@
 # API errors
 
-> Also on the website: [seedsaas.com/docs/api-errors](https://seedsaas.com/docs/api-errors).
-
 This page describes the one error body the API sends, and how to build and read it.
 
 You need:
