@@ -11,7 +11,11 @@ import {
   type FeaturePage,
   featurePageIn,
   featurePageSections,
+  tiers,
 } from "./features-data.tsx"
+import { type ComponentChildren, h } from "preact"
+import { renderToString } from "preact-render-to-string"
+import { type Site, SiteLanguage, useSite } from "./use-site.tsx"
 import { SITE_LANGUAGES } from "./languages.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
@@ -111,6 +115,17 @@ describe("the feature pages", () => {
       featurePageSections(english, page, { ...feature, notYet: [{ label: `X` }] })
         .map(({ id }) => id),
     ).toEqual([`what`, `how`, `limits`, `questions`])
+  })
+
+  it("sets shots on a feature exactly when its visual draws a picture the lightbox opens", () => {
+    const inEnglish = (children: ComponentChildren) =>
+      renderToString(h(SiteLanguage, { language: `en`, children }))
+    let site!: Site
+    inEnglish(h(() => ((site = useSite()), null), null))
+    for (const feature of tiers(site).flatMap((tier) => tier.features)) {
+      const html = feature.visual ? inEnglish(feature.visual) : ``
+      expect(Boolean(feature.shots), feature.id).toBe(/<picture[\s>][\s\S]*?<img[\s>]/.test(html))
+    }
   })
 
   // `/features/admin` itself never reaches this handler on the built server: the router sends it to

@@ -1,7 +1,5 @@
 # Ids
 
-> Also on the website: [seedsaas.com/docs/ids](https://seedsaas.com/docs/ids).
-
 This page says how Seed makes ids, why every one is a UUID version 7, and what a secret uses
 instead.
 

@@ -1,7 +1,5 @@
 # Security headers
 
-> Also on the website: [seedsaas.com/docs/security-headers](https://seedsaas.com/docs/security-headers).
-
 The headers every answer of the API, the SPA, the admin app and the MPA sends, what each page may
 load, and how to allow a new source.
 
