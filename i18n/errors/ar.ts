@@ -179,6 +179,7 @@ export default {
   "Reason.LINK_NOT_FOUND": "هذا الرابط لم يعد موجودًا.",
   "Reason.MEMBER_NOT_FOUND": "هذا الشخص ليس عضوًا في المجموعة.",
   "Reason.MFA_REQUIRED": "أدخل الرمز لمرة واحدة أولًا.",
+  "Reason.VIEW_ONLY": "أنت تعرض هذا الحساب بصفة صاحبه، لذا لا يمكنك تغييره.",
   "Reason.HAS_SHARES": "شُوركت تدوينات في هذه القناة، لذا يمكنك أرشفتها فقط.",
   "Reason.NAME_MISMATCH": "هذا ليس اسم المجموعة. اكتبه تمامًا كما يظهر.",
   "Reason.NAME_TAKEN": "هذا الاسم مستخدم لقناة أخرى.",

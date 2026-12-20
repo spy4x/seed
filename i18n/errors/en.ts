@@ -153,6 +153,7 @@ export default {
   "Reason.LINK_NOT_FOUND": "This link no longer exists.",
   "Reason.MEMBER_NOT_FOUND": "This person isn't a member of the group.",
   "Reason.MFA_REQUIRED": "Enter your one-time code first.",
+  "Reason.VIEW_ONLY": "You are viewing this account as its owner, so you cannot change it.",
   "Reason.HAS_SHARES": "This channel has shares, so you can only archive it.",
   "Reason.NAME_MISMATCH": "That's not the group's name. Type it exactly as shown.",
   "Reason.NAME_TAKEN": "Another channel already uses this name.",

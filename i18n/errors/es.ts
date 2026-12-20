@@ -163,6 +163,7 @@ export default {
   "Reason.LINK_NOT_FOUND": "Este enlace ya no existe.",
   "Reason.MEMBER_NOT_FOUND": "Esta persona no es miembro del grupo.",
   "Reason.MFA_REQUIRED": "Primero escribe tu código de un solo uso.",
+  "Reason.VIEW_ONLY": "Estás viendo esta cuenta como su titular, así que no puedes cambiarla.",
   "Reason.HAS_SHARES": "Este canal ya tiene entradas compartidas, así que solo puedes archivarlo.",
   "Reason.NAME_MISMATCH": "Ese no es el nombre del grupo. Escríbelo tal como aparece.",
   "Reason.NAME_TAKEN": "Otro canal ya usa este nombre.",

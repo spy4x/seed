@@ -13,6 +13,7 @@ import { createOAuthRoute } from "./routes/auth-oauth.ts"
 import { createAssetLinksRoute } from "./routes/assetlinks.ts"
 import { createGuestRoute } from "./routes/auth-guest.ts"
 import { GUEST_LIMITED_PATHS, refuseGuests } from "./middlewares/guest-limits.ts"
+import { refuseViewWrites } from "./middlewares/view-only.ts"
 import { type GuestLimitedAction, GuestReminderKind } from "@domain/identity"
 import { createPasskeyRoute } from "./routes/auth-passkeys.ts"
 import { createPushNotificationRoute } from "./routes/pushNotification.ts"
@@ -182,6 +183,8 @@ const app = await createApiApp({
   }),
 })
 
+// Before every route: a "view as" session reads and never writes.
+app.use("*", refuseViewWrites)
 // Before every route: a guest needs a sign-in method before inviting, push, API tokens,
 // uploads or checkout. The socket's `push.register` checks the same in `realtimeHub.ts`.
 for (const [action, paths] of Object.entries(GUEST_LIMITED_PATHS)) {
