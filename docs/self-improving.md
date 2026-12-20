@@ -29,8 +29,9 @@ Each collector is optional and runs only when its settings are there
 - **Product.** It reads counts only, never a row, inside a read-only transaction. A table this
   database lacks is left out. For a separate database user, give it `SELECT` on `users`,
   `auth_audits`, `billing_events`, `outbox_events` and your main table, and pass its address as
-  `SIGNALS_DATABASE_URL`. `SIGNALS_MAIN_TABLE` must name a table (`table` or `schema.table`) with a `created_at` column, or it
-  is skipped and listed under `failed`.
+  `SIGNALS_DATABASE_URL`. `SIGNALS_MAIN_TABLE` must name a table with a `created_at` column, or it
+  is skipped and listed under `failed`. A table in another schema is written `schema.table`, and
+  the user also needs `USAGE` on that schema.
 
 Every count comes with the same count for the period before, so a change shows.
 
