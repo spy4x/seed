@@ -421,20 +421,23 @@ Deno.test("group changes window against Postgres", async (t) => {
       expect(answer.through).toBe(answer.current)
     })
 
-    await t.step("a windowed read in pages holds only windowed notes and ends at current", async () => {
-      const seen: string[] = []
-      let after = 0
-      let pages = 0
-      for (; pages < 10; pages++) {
-        const next = await read(after, 1, 3)
-        seen.push(...ids(next.upserts.notes))
-        after = next.through
-        if (!next.more) break
-      }
-      expect(seen.sort()).toEqual(ids([three, four, five]))
-      expect(after).toBe(await current(sql, groupId))
-      expect(pages).toBeGreaterThan(0)
-    })
+    await t.step(
+      "a windowed read in pages holds only windowed notes and ends at current",
+      async () => {
+        const seen: string[] = []
+        let after = 0
+        let pages = 0
+        for (; pages < 10; pages++) {
+          const next = await read(after, 1, 3)
+          seen.push(...ids(next.upserts.notes))
+          after = next.through
+          if (!next.more) break
+        }
+        expect(seen.sort()).toEqual(ids([three, four, five]))
+        expect(after).toBe(await current(sql, groupId))
+        expect(pages).toBeGreaterThan(0)
+      },
+    )
 
     await t.step("an after above the floor reads as if there were no window", async () => {
       const after = await sequenceOf(four.id)

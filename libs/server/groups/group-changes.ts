@@ -158,7 +158,12 @@ export async function readGroupChanges(
       // Only the tombstones of the aggregates read: one switched off leaves none of its ids.
       const kinds = new Set(aggregates.map((aggregate) => aggregate.kind))
       for (const aggregate of aggregates) {
-        const rows = await aggregate.rows(transaction, groupId, starts.get(aggregate)!, plan.through)
+        const rows = await aggregate.rows(
+          transaction,
+          groupId,
+          starts.get(aggregate)!,
+          plan.through,
+        )
         upserts[aggregate.kind] = rows
         for (const row of rows) live.add(`${aggregate.kind}:${(row as { id: string }).id}`)
       }
