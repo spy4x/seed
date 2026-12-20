@@ -65,7 +65,7 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 | Replace | The `llms.txt` summary                 | `HOME_HEAD` in `routes/index.tsx`                        |
 | Set     | The licence line of `llms.txt`         | "Source code" in `routes/llms.txt.ts`                    |
 | Replace | The privacy policy and terms           | `[[lang]]/privacy.tsx`, `[[lang]]/terms.tsx`             |
-| Set     | Name, icon and repository              | `SITE_NAME`, `SITE_ICON`, `REPOSITORY_URL` in `brand.ts` |
+| Set     | Icon and repository (the name is `PRODUCT_NAME` in `libs/domain/brand.ts`) | `SITE_ICON`, `REPOSITORY_URL` in `brand.ts` |
 | Set     | App Store and Google Play links, once listed | `STORE_LINKS` in `brand.ts`; `/app` shows them    |
 | Set     | The product's name in the translators' guide | "Seed" in `i18n/TRANSLATING.md`: its opening lines and "Terms kept in English" |
 | Replace | The newsletter's voice                 | Four keys in `i18n/site/` (below)                        |
@@ -197,7 +197,7 @@ draws them on the website: replace both with the product's own clips, or delete 
 
 | File                      | What says "Seed"                                                       |
 | ------------------------- | ---------------------------------------------------------------------- |
-| `libs/ui/brand.ts`        | `PRODUCT_NAME`: the brand marks, the manifest and both apps' tab titles |
+| `libs/domain/brand.ts`    | `PRODUCT_NAME`, the one place: the brand marks, the manifest, both apps' tab titles, the website's `SITE_NAME` and the newsletter's letters |
 | `apps/spa/index.html`     | `<title>` and `apple-mobile-web-app-title`                             |
 | `apps/admin/index.html`   | `<title>`                                                              |
 | `libs/ui/frame.tsx`       | The `Icon` of the `BrandMark`                                          |
