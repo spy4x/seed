@@ -40,7 +40,8 @@ token, and is counted.
   click on a link without `data-umami-event` from where it goes (the list below).
 - **Forms, a page shown, and the video**: `/analytics.js`, from the markers
   `data-analytics-submit` (with `data-analytics-field`), `data-analytics-view` and
-  `data-analytics-video`.
+  `data-analytics-video`. A page shown counts once, on the visit that arrived there, not on a
+  reload or a back/forward visit.
 - **The header's search** (Ctrl/⌘+K): the island itself (`apps/mpa/islands/site-search.tsx`),
   through `SiteSearch`'s `onSearched`, once per palette session: when a result is chosen or the
   palette closes. It calls the tracker, `window.umami`, so it sends nothing while analytics is off
