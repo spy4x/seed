@@ -58,9 +58,10 @@ function fakeCalls(overrides: Partial<AttachmentDependencies> = {}) {
   const calls: string[] = []
   let signed = 0
   let online = true
+  const queued = new Set<string>()
   const dependencies: AttachmentDependencies = {
-    list: ({ noteId }) => {
-      calls.push(`list ${noteId}`)
+    list: ({ recordId }) => {
+      calls.push(`list ${recordId}`)
       return Promise.resolve<AttachmentListResult>({ attachments: [], usage })
     },
     sign: ({ name }) => {
@@ -95,10 +96,18 @@ function fakeCalls(overrides: Partial<AttachmentDependencies> = {}) {
       return Promise.resolve({ url: `https://files.test/get/${id}` })
     },
     canCall: () => online,
+    recordQueued: (recordId) => queued.has(recordId),
     locale: () => `en-GB`,
     ...overrides,
   }
-  return { dependencies, calls, setOnline: (value: boolean) => (online = value) }
+  return {
+    dependencies,
+    calls,
+    setOnline: (value: boolean) => (online = value),
+    /** Puts the note's create in the notes queue, or takes it out as a send would. */
+    setQueued: (noteId: string, value: boolean) =>
+      value ? queued.add(noteId) : queued.delete(noteId),
+  }
 }
 
 /** Lets every queued promise settle. */
@@ -215,7 +224,10 @@ describe(`note attachments store`, () => {
   })
 
   it(`keeps files chosen for a new note waiting, and uploads them once the note is created`, async () => {
+    const signedFor: string[] = []
     const { dependencies, calls } = fakeCalls()
+    const sign = dependencies.sign
+    dependencies.sign = (input) => (signedFor.push(input.recordId), sign(input))
     const store = createAttachmentsStore(dependencies)
     await store.open(GROUP, null)
 
@@ -228,6 +240,7 @@ describe(`note attachments store`, () => {
     await settle()
     expect(store.rows.value.map((row) => row.status)).toEqual([`ready`])
     expect(calls).toContain(`sign scan.pdf`)
+    expect(signedFor).toEqual([NOTE])
     expect(store.usage.value).toMatchObject({ maxFiles: 100 })
   })
 
@@ -532,8 +545,8 @@ describe(`note attachments store`, () => {
     const late = deferred<AttachmentListResult>()
     const other = `0199c3a0-0000-7000-8000-000000000009`
     const { dependencies } = fakeCalls({
-      list: ({ noteId }) =>
-        noteId === NOTE ? late.promise : Promise.resolve({ attachments: [], usage }),
+      list: ({ recordId }) =>
+        recordId === NOTE ? late.promise : Promise.resolve({ attachments: [], usage }),
     })
     const store = createAttachmentsStore(dependencies)
     const first = store.open(GROUP, NOTE)
@@ -543,7 +556,7 @@ describe(`note attachments store`, () => {
       usage,
     })
     await first
-    expect(store.noteId.value).toBe(other)
+    expect(store.recordId.value).toBe(other)
     expect(store.rows.value).toEqual([])
   })
 
@@ -561,6 +574,141 @@ describe(`note attachments store`, () => {
     fail = true
     const expired = await store.link(`abc`).then(() => null, (cause: Error) => cause.message)
     expect(english(expired)).toBe(`This link expired. Try again.`)
+  })
+
+  it(`says a full record is a full note when the server refuses a file for that reason`, async () => {
+    const full = new RealtimeRequestError(`bad_request`, `full`, { code: `RECORD_FULL`, limit: 10 })
+    const { dependencies } = fakeCalls({ sign: () => Promise.reject(full) })
+    const store = createAttachmentsStore(dependencies)
+    await store.open(GROUP, NOTE)
+    store.add([file(`scan.pdf`)])
+    await settle()
+    expect(english(store.rows.value[0].error!)).toBe(
+      `A note can hold up to 10 files. scan.pdf wasn't attached.`,
+    )
+  })
+
+  it(`words a full record with the kind's own sentence when one is given`, async () => {
+    const full = new RealtimeRequestError(`bad_request`, `full`, { code: `RECORD_FULL`, limit: 3 })
+    const { dependencies } = fakeCalls({ sign: () => Promise.reject(full) })
+    const store = createAttachmentsStore(dependencies, { recordFull: `TaskFiles.full` })
+    await store.open(GROUP, NOTE)
+    store.add([file(`scan.pdf`)])
+    await settle()
+    expect(store.rows.value[0].error).toEqual({
+      key: `TaskFiles.full`,
+      values: { count: 3, name: `scan.pdf` },
+    })
+  })
+})
+
+describe(`note attachments of a note whose create is still queued (#1687)`, () => {
+  /** A new note with two files chosen, created while its create waits in the notes queue. */
+  async function queuedNote() {
+    const fake = fakeCalls()
+    const store = createAttachmentsStore(fake.dependencies)
+    await store.open(GROUP, null)
+    store.add([file(`scan.pdf`), file(`map.pdf`)])
+    fake.setQueued(NOTE, true)
+    await store.created(NOTE)
+    await settle()
+    return { ...fake, store, signs: () => fake.calls.filter((call) => call.startsWith(`sign`)) }
+  }
+
+  it(`signs nothing when the note is created, and keeps its files waiting`, async () => {
+    const { store, signs } = await queuedNote()
+
+    expect(signs()).toEqual([])
+    expect(store.rows.value.map((row) => row.status)).toEqual([`waiting`, `waiting`])
+  })
+
+  it(`signs nothing when the network comes back while the create is queued`, async () => {
+    const { store, signs } = await queuedNote()
+
+    await store.flush()
+
+    expect(signs()).toEqual([])
+    expect(store.rows.value.map((row) => row.status)).toEqual([`waiting`, `waiting`])
+  })
+
+  it(`uploads each waiting file once the create has left the queue`, async () => {
+    const { store, signs, setQueued } = await queuedNote()
+
+    setQueued(NOTE, false)
+    await store.flush()
+
+    expect(signs()).toEqual([`sign scan.pdf`, `sign map.pdf`])
+    expect(store.rows.value.map((row) => row.status)).toEqual([`ready`, `ready`])
+  })
+
+  it(`puts a failed file back to waiting on retry while the create is queued, without signing`, async () => {
+    let signs = 0
+    const { dependencies, setQueued } = fakeCalls({
+      sign: () => {
+        signs++
+        return Promise.reject(new Error(`offline`))
+      },
+    })
+    const store = createAttachmentsStore(dependencies)
+    await store.open(GROUP, NOTE)
+    store.add([file(`scan.pdf`)])
+    await settle()
+    expect([store.rows.value[0].status, signs]).toEqual([`failed`, 1])
+
+    setQueued(NOTE, true)
+    await store.retry(store.rows.value[0].id)
+
+    expect([store.rows.value[0].status, signs]).toEqual([`waiting`, 1])
+  })
+
+  it(`signs each file once when two flushes run at the same time`, async () => {
+    const { dependencies, calls, setOnline } = fakeCalls()
+    const store = createAttachmentsStore(dependencies)
+    await store.open(GROUP, NOTE)
+    setOnline(false)
+    store.add([file(`scan.pdf`), file(`map.pdf`)])
+    setOnline(true)
+
+    await Promise.all([store.flush(), store.flush()])
+
+    expect(calls.filter((call) => call.startsWith(`sign`))).toEqual([
+      `sign scan.pdf`,
+      `sign map.pdf`,
+    ])
+  })
+})
+
+describe(`note attachments unsent`, () => {
+  it(`is false with no files and with only uploaded ones`, async () => {
+    const pdf = attachment(`0199c3a0-0000-7000-8000-000000000004`, `scan.pdf`)
+    const { dependencies } = fakeCalls({
+      list: () => Promise.resolve({ attachments: [pdf], usage }),
+    })
+    const store = createAttachmentsStore(dependencies)
+    expect(store.unsent.value).toBe(false)
+
+    await store.open(GROUP, NOTE)
+
+    expect(store.rows.value.map((row) => row.status)).toEqual([`ready`])
+    expect(store.unsent.value).toBe(false)
+  })
+
+  it(`is true while a file is waiting, uploading, checking or failed`, async () => {
+    const never = () => new Promise<never>(() => {})
+    const cases: [string, Partial<AttachmentDependencies>][] = [
+      [`waiting`, { canCall: () => false }],
+      [`uploading`, { put: never }],
+      [`checking`, { confirm: never }],
+      [`failed`, { sign: () => Promise.reject(new Error(`offline`)) }],
+    ]
+    for (const [status, overrides] of cases) {
+      const store = createAttachmentsStore(fakeCalls(overrides).dependencies)
+      await store.open(GROUP, NOTE)
+      store.add([file(`scan.pdf`)])
+      await settle()
+
+      expect([store.rows.value[0].status, store.unsent.value]).toEqual([status, true])
+    }
   })
 })
 

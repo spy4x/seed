@@ -37,7 +37,7 @@ import { team, withSchema } from "./group-team.ts"
 /**
  * A person's data export against a real Postgres built from schema.sql: what the ZIP holds and
  * leaves out, one request a day, the build job and the file's expiry. Needs "DB_HOST", "DB_USER",
- * "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when they are missing.
+ * "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when they are missing.
  */
 
 /** Values that must never leave the database in an export. */
@@ -60,6 +60,7 @@ function memoryFiles() {
     put: (key, body) => (stored.set(key, body), Promise.resolve()),
     read: (key) => Promise.resolve(stored.get(key) ?? null),
     delete: (key) => (stored.delete(key), Promise.resolve()),
+    readRange: () => Promise.resolve(null),
     deleteOlderThan: () => Promise.resolve(0),
   }
   return { files, stored }
@@ -269,6 +270,24 @@ Deno.test("data export: holds no secret, token, hash or key, nor another person'
     ) {
       expect({ name, rows: data[name].length }).toEqual({ name, rows: 1 })
     }
+  })
+})
+
+Deno.test("data export: names each push device as the profile does", async () => {
+  await withSchema(async (sql) => {
+    const { editor } = await team(sql)
+    await sql`
+      INSERT INTO user_push_tokens (user_id, device_id, device_name, endpoint, auth, p256dh)
+      VALUES (${editor}, 'device-1', 'Safari on iPhone', 'https://push.example.invalid/1', 'a', 'k')
+    `
+
+    const files = unzip(await buildDataExport(sql, editor, new Date()))
+    const data = JSON.parse(files[`data.json`]).sections
+
+    expect(data.push_devices.map((row: { deviceName: string }) => row.deviceName))
+      .toEqual([`Safari on iPhone`])
+    expect(files[`push_devices.csv`].split(`\r\n`)[0])
+      .toBe(`﻿deviceId,deviceName,createdAt,removedAt`)
   })
 })
 
@@ -726,6 +745,7 @@ Deno.test("data export: streams ZIP chunks incrementally and uses putStream when
       },
       read: (key) => Promise.resolve(stored.get(key) ?? null),
       delete: (key) => (stored.delete(key), Promise.resolve()),
+      readRange: () => Promise.resolve(null),
       deleteOlderThan: () => Promise.resolve(0),
     }
     await dataExportBuildJob({ sql, files: streamingFiles })(

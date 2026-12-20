@@ -13,7 +13,7 @@ import {
   GroupRole,
   OPERATOR_DETAIL,
 } from "@domain/groups"
-import type { UserRole } from "@domain/identity"
+import { canOpenAdmin } from "@domain/identity"
 import { handOverBilling } from "@server/billing/handover.ts"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { writeAuditEvent } from "./audit.ts"
@@ -24,29 +24,14 @@ import {
   AdminGroupActOutcome,
   type AdminGroupOperator,
   invitationState,
+  liveRole,
   lockGroup,
+  lockUsers,
 } from "./admin-group-shared.ts"
 
 /** The kinds the group's own actions write; the same strings the members' actions write. */
 const MEMBER_REMOVED_EVENT = `group.member_removed`
 const OWNERSHIP_TRANSFERRED_EVENT = `group.ownership_transferred`
-
-/**
- * Locks the active accounts of `userIds` in id order, the order the members' own actions lock
- * them in, so the two wait for each other instead of deadlocking. Their product roles by id.
- */
-async function lockUsers(
-  tx: postgres.TransactionSql,
-  userIds: number[],
-): Promise<Map<number, UserRole>> {
-  const rows = await tx<{ id: number; role: UserRole }[]>`
-    SELECT id, role FROM users
-    WHERE deleted_at IS NULL AND id IN ${tx(userIds)}
-    ORDER BY id
-    FOR NO KEY UPDATE
-  `
-  return new Map(rows.map((row) => [row.id, row.role]))
-}
 
 /** Locks the memberships of `userIds` in the group, in id order; the group role of each. */
 async function lockMemberRoles(
@@ -105,7 +90,11 @@ export async function revokeInvitationAsOperator(
  * Removes `userId` from the group the way an admin of the group does: the membership goes, their
  * API tokens for the group and their own pending invitations are revoked, they get a notice, and
  * their open pages lose the group. The owner is never removed (the group is transferred first),
- * nor a person this group is the only one of: the product always leaves a person one group.
+ * nor a person this group is the only one of: the product always leaves a person one group. A
+ * member waiting for their account's deletion is removed like a live one; a soft-deleted account
+ * with no deletion request is not found. The operator's row is locked with the member's, and the
+ * role it holds now decides: one lowered out of the operator area, blocked or deleted since the
+ * request began changes nothing.
  */
 export async function removeMemberAsOperator(
   sql: postgres.Sql,
@@ -115,15 +104,20 @@ export async function removeMemberAsOperator(
 ): Promise<AdminGroupActOutcome> {
   if (userId === operator.id) return AdminGroupActOutcome.Self
   return await sql.begin(async (tx) => {
-    const roles = await lockUsers(tx, [userId])
+    const users = await lockUsers(tx, [userId, operator.id])
+    const role = liveRole(users, operator.id)
+    if (!canOpenAdmin(role)) return AdminGroupActOutcome.NoAccess
     const group = await lockGroup(tx, groupId)
     if (!group) return AdminGroupActOutcome.NotFound
     const memberRoles = await lockMemberRoles(tx, groupId, [userId])
-    const userRole = roles.get(userId)
+    const user = users.get(userId)
     const groupRole = memberRoles.get(userId)
-    if (userRole === undefined || groupRole === undefined) return AdminGroupActOutcome.NotFound
+    // A member waiting for deletion still blocks their owner's own deletion: they can be removed.
+    if (!user || !(user.live || user.waiting) || groupRole === undefined) {
+      return AdminGroupActOutcome.NotFound
+    }
     if (group.deleted) return AdminGroupActOutcome.GroupDeleted
-    if (userRole >= operator.role) return AdminGroupActOutcome.Outranked
+    if (user.role >= role) return AdminGroupActOutcome.Outranked
     if (groupRole === GroupRole.OWNER) return AdminGroupActOutcome.IsOwner
     const [other] = await tx`
       SELECT 1 FROM group_members m
@@ -156,7 +150,9 @@ export async function removeMemberAsOperator(
  * the subscription's customer is handed over (a subscription that still renews refuses it), the
  * new owner gets a notice, and the old owner's admin invitations are revoked. Only a supervisor or
  * an admin of the product does this, and never when either owner is the operator or outranks them,
- * nor to a blocked member.
+ * nor to a blocked member or one waiting for their account's deletion. An owner waiting for
+ * deletion still outranks by their role. The session's role refuses an operator early; then the
+ * operator's row is locked with both owners', and the role it holds now decides.
  */
 export async function transferOwnershipAsOperator(
   sql: postgres.Sql,
@@ -174,7 +170,10 @@ export async function transferOwnershipAsOperator(
       if (!owner) return AdminGroupActOutcome.NotFound
       const ownerId = owner.ownerUserId
       if (ownerId === operator.id) return AdminGroupActOutcome.Self
-      const roles = await lockUsers(tx, [ownerId, userId])
+      const users = await lockUsers(tx, [ownerId, userId, operator.id])
+      const role = liveRole(users, operator.id)
+      if (!canOpenAdmin(role)) return AdminGroupActOutcome.NoAccess
+      if (role < ADMIN_GROUP_TRANSFER_ROLE) return AdminGroupActOutcome.RoleTooLow
       const group = await lockGroup(tx, groupId)
       if (!group) return AdminGroupActOutcome.NotFound
       // The owner read before the lock may have changed since: read it again under the lock.
@@ -183,19 +182,18 @@ export async function transferOwnershipAsOperator(
       `
       if (locked.ownerUserId !== ownerId) return AdminGroupActOutcome.Unchanged
       const memberRoles = await lockMemberRoles(tx, groupId, [ownerId, userId])
-      const userRole = roles.get(userId)
+      const user = users.get(userId)
+      const ownerUser = users.get(ownerId)
       const groupRole = memberRoles.get(userId)
-      if (userRole === undefined || groupRole === undefined) return AdminGroupActOutcome.NotFound
+      // A person waiting for deletion never receives a group. The owner may be waiting, and their
+      // role still counts: a supervisor cannot take an admin's group during the wait.
+      if (!user?.live || !ownerUser || groupRole === undefined) {
+        return AdminGroupActOutcome.NotFound
+      }
       if (group.deleted) return AdminGroupActOutcome.GroupDeleted
       if (groupRole === GroupRole.OWNER) return AdminGroupActOutcome.Unchanged
-      const ownerRole = roles.get(ownerId)
-      if (userRole >= operator.role || (ownerRole ?? 0) >= operator.role) {
-        return AdminGroupActOutcome.Outranked
-      }
-      const [blocked] = await tx`
-        SELECT 1 FROM users WHERE id = ${userId} AND blocked_at IS NOT NULL
-      `
-      if (blocked) return AdminGroupActOutcome.RecipientBlocked
+      if (user.role >= role || ownerUser.role >= role) return AdminGroupActOutcome.Outranked
+      if (user.blocked) return AdminGroupActOutcome.RecipientBlocked
       await handOverBilling(tx, groupId)
       await tx`
         UPDATE group_members SET role = ${GroupRole.ADMIN}, updated_at = CURRENT_TIMESTAMP

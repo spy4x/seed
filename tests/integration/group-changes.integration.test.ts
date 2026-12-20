@@ -9,6 +9,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { type Actor, UserMFAStatus } from "@domain/identity"
 import { GroupChangesQuery, GroupError, type GroupRepository } from "@domain/groups"
 import type { Note } from "@domain/notes"
+import { createGuestIdentity } from "@server/auth/guests.ts"
 import { purgeChangeTombstones, readGroupChanges } from "@server/groups/group-changes.ts"
 import { PostgresGroupDataMover } from "@server/groups/postgres-group-data-mover.ts"
 import { noteMovable } from "@server/notes/note-movable.ts"
@@ -31,8 +32,8 @@ import { team, withSchema } from "./group-team.ts"
 /**
  * The changes pull of a group (`GET /api/groups/:groupId/changes`, socket `group.changes`) against
  * a real Postgres: what a page holds, where it ends, when a cursor is too old, and that only a
- * member is answered. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in
- * docs/handoff.md); it fails when they are missing rather than skipping.
+ * member is answered. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME`
+ * (`test:integration:throwaway`); it fails when they are missing rather than skipping.
  */
 
 function actor(userId: number): Actor {
@@ -101,7 +102,7 @@ async function refusal(promise: Promise<unknown>): Promise<unknown> {
 
 Deno.test("group changes against Postgres", async (t) => {
   await withSchema(async (sql) => {
-    const { repository: groups, groupId, owner, viewer, stranger } = await team(sql)
+    const { repository: groups, groupId, owner, editor, viewer, stranger } = await team(sql)
     const notes = new PostgresNoteRepository(sql)
     const tags = new PostgresTagRepository(sql)
     const { call, rest } = changesOf(sql, groups)
@@ -162,6 +163,30 @@ Deno.test("group changes against Postgres", async (t) => {
       expect(JSON.stringify(answer)).not.toContain("Secret plans")
     })
 
+    await t.step("another group's tombstones never reach the page or move its end", async () => {
+      // Each group counts its own sequences: fill another group up to the cursor, so the tombstone
+      // of its last note lands at cursor + 1, inside the window of the team's page.
+      const third = (await groups.create({ id: uuidV7(), name: "Third" }, owner)).group.id
+      let foreign = await create(third, "Foreign")
+      while (await current(sql, third) < cursor) foreign = await create(third, "Foreign")
+      await notes.delete(
+        { groupId: third, id: foreign.id, expectedVersion: foreign.version },
+        owner,
+      )
+      expect(await current(sql, third)).toBe(cursor + 1)
+
+      const answer = page(await call(viewer, { groupId, after: cursor }))
+      expect(JSON.stringify(answer)).not.toContain(foreign.id)
+      expect(answer.tombstones).toEqual([
+        { kind: "notes", id: deleted.id },
+        { kind: "notes", id: moved.id },
+        { kind: "tags", id: red.id },
+      ])
+      // The page's end counts the team's own changes only: the new tag and the edit.
+      const first = page(await readGroupChanges(sql, CHANGES_AGGREGATES, groupId, cursor, 2))
+      expect(first.through).toBe(cursor + 2)
+    })
+
     await t.step(
       "with the notes off a page holds the tags and their tombstones, and no note or tombstone of one",
       async () => {
@@ -217,6 +242,37 @@ Deno.test("group changes against Postgres", async (t) => {
       expect(seen).toContain(moved.id)
     })
 
+    await t.step("a page ends where the parts together reach the limit", async () => {
+      const mixed = (await groups.create({ id: uuidV7(), name: "Mixed" }, owner)).group.id
+      const old = await create(mixed, "Old")
+      const start = await current(sql, mixed)
+      // One part alone holds more than the limit (3): the boundary is its fourth sequence.
+      const sequences: number[] = []
+      for (const title of ["A", "B", "C", "D"]) {
+        await create(mixed, title)
+        sequences.push(await current(sql, mixed))
+      }
+      await tags.create({ groupId: mixed, id: uuidV7(), name: "T1", color: "#dc2626" }, owner)
+      const alone = page(await readGroupChanges(sql, CHANGES_AGGREGATES, mixed, start, 3))
+      expect(alone.through).toBe(sequences[2])
+      expect(alone.more).toBe(true)
+      // Notes, tags and a tombstone interleaved, no part holding four: the fourth change overall.
+      const from = await current(sql, mixed)
+      await tags.create({ groupId: mixed, id: uuidV7(), name: "T2", color: "#dc2626" }, owner)
+      await create(mixed, "E")
+      const third = await current(sql, mixed)
+      await notes.delete({ groupId: mixed, id: old.id, expectedVersion: old.version }, owner)
+      await tags.create({ groupId: mixed, id: uuidV7(), name: "T3", color: "#dc2626" }, owner)
+      const combined = page(await readGroupChanges(sql, CHANGES_AGGREGATES, mixed, from, 3))
+      expect(combined.through).toBe(third + 1)
+      expect(combined.tombstones).toEqual([{ kind: "notes", id: old.id }])
+      expect(combined.more).toBe(true)
+      // Fewer changes than the limit plus one: the last page.
+      const last = page(await readGroupChanges(sql, CHANGES_AGGREGATES, mixed, third, 3))
+      expect(last.more).toBe(false)
+      expect(last.through).toBe(last.current)
+    })
+
     await t.step("a cursor ahead of the group's sequence is too old", async () => {
       const now = await current(sql, groupId)
       expect(await call(viewer, { groupId, after: now + 1 })).toEqual({
@@ -266,6 +322,29 @@ Deno.test("group changes against Postgres", async (t) => {
       expect(response.status).toBe(404)
       expect(await response.text()).not.toContain("Kept")
     })
+
+    await t.step(
+      "a removed member and a guest outside the group are told the group does not exist",
+      async () => {
+        expect(await groups.removeMember(groupId, editor, owner)).toBe(true)
+        const guest = await sql.begin(async (tx) => {
+          const { userId } = await createGuestIdentity(tx)
+          await tx`INSERT INTO users (id, guest_since) VALUES (${userId}, now())`
+          return userId
+        })
+        await groups.ensureFirst({ id: uuidV7(), name: "Guest home" }, guest)
+        for (const person of [editor, guest]) {
+          for (const after of [0, cursor]) {
+            const error = await refusal(call(person, { groupId, after }))
+            expect(error).toBeInstanceOf(GroupError)
+            expect((error as GroupError).code).toBe("GROUP_NOT_FOUND")
+            const response = await rest(person, `/${groupId}/changes?after=${after}`)
+            expect(response.status).toBe(404)
+            expect(await response.text()).not.toContain("Kept")
+          }
+        }
+      },
+    )
 
     await t.step("over REST a member gets the same page", async () => {
       const response = await rest(owner, `/${other}/changes?after=0`)

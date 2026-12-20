@@ -1,7 +1,8 @@
 import { type } from "arktype"
 import { parseSort, serializeSort, type SortRule } from "@spy4x/platform/universal/sort"
 import { UserRole } from "@domain/identity"
-import type { GroupColor, GroupExportFormat, GroupRole } from "./+lib.ts"
+import type { GroupColor, GroupRole } from "./group.ts"
+import type { GroupExportFormat } from "./export-import.ts"
 
 // ---------------------------------------------------------------------------------------------
 // The operator area's groups module: `/api/admin/groups/...`. Counts and account facts
@@ -72,6 +73,8 @@ export interface AdminGroupMember extends AdminGroupPerson {
   role: GroupRole
   /** The person's role in the product, which decides whether an operator may act on them. */
   userRole: UserRole
+  /** A guest account: no sign-in method yet (docs/guests.md). */
+  guest: boolean
   blocked: boolean
   joinedAt: string
 }

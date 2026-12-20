@@ -1,10 +1,14 @@
 import type { SubscriptionConfirmState, UnsubscribeState } from "@domain/subscribers"
-import { readApiError } from "@domain/errors"
+import { type ApiErrorAnswer, readApiError } from "@domain/errors"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import { apiErrorText, languages } from "../i18n.ts"
+import { spendBotCheck } from "./bot-check.ts"
 
 /** The `fetch` these calls use; tests pass a fake. */
 export type SubscribersFetch = (url: string, init?: RequestInit) => Promise<Response>
+
+/** The browser's `fetch`, for the public routes that have no session and so no user to name. */
+export const publicFetch: SubscribersFetch = (url, init) => fetch(url, init)
 
 /** A token step's answer: its state, and the address while it still asks for the click. */
 export interface TokenStep<S extends string> {
@@ -41,18 +45,34 @@ const CONFIRM_STATES = ["confirm", "done", "expired", "invalid"] as const
 const UNSUBSCRIBE_STATES = ["confirm", "done", "not-recognised"] as const
 
 /** The calls behind the subscribe, confirm and unsubscribe pages. */
-export function createSubscribersApi(fetcher: SubscribersFetch = (url, init) => fetch(url, init)) {
+export function createSubscribersApi(fetcher: SubscribersFetch = publicFetch) {
   return {
     /**
-     * Asks for a confirm link, sending the form's honeypot value. The API answers the same for
-     * every address, so `ok` says only that the request was accepted; `error` is the API's message
-     * for a refused one.
+     * A fresh form ticket for the subscribe form, or `null` when the API gives none. The API mails
+     * only for a ticket at least a moment old, so the page asks for it when the form opens.
+     */
+    async ticket(): Promise<string | null> {
+      try {
+        const response = await fetcher("/api/subscribers/ticket", { credentials: "include" })
+        if (!response.ok) return null
+        const { ticket } = await response.json() as { ticket?: unknown }
+        return typeof ticket === "string" ? ticket : null
+      } catch {
+        return null
+      }
+    },
+
+    /**
+     * Asks for a confirm link, sending the form's honeypot value and its ticket, if it has one.
+     * The API answers the same for every address, so `ok` says only that the request was
+     * accepted; `error` is the API's message for a refused one, and `refusal` the refusal itself.
      */
     async subscribe(
       email: string,
       list: string,
       honeypot: string,
-    ): Promise<{ ok: true } | { ok: false; error: string }> {
+      ticket: string | null,
+    ): Promise<{ ok: true } | { ok: false; error: string; refusal?: ApiErrorAnswer }> {
       try {
         const response = await fetcher("/api/subscribers", {
           method: "POST",
@@ -64,11 +84,15 @@ export function createSubscribersApi(fetcher: SubscribersFetch = (url, init) => 
             list,
             language: languages.translator.peek().language,
             [HONEYPOT_FIELD_NAME]: honeypot,
+            ...(ticket === null ? {} : { ticket }),
+            ...spendBotCheck(),
           }),
         })
         if (response.ok) return { ok: true }
         const refusal = readApiError(await response.json().catch(() => null))
-        return { ok: false, error: refusal ? apiErrorText(refusal) : "" }
+        return refusal
+          ? { ok: false, error: apiErrorText(refusal), refusal }
+          : { ok: false, error: "" }
       } catch {
         return { ok: false, error: "" }
       }

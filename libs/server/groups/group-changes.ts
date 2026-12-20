@@ -1,5 +1,6 @@
 import type postgres from "postgres"
 import { type ChangesAnswer, planChangesPage, type Tombstone } from "@spy4x/realtime/changes"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 
 /**
  * One aggregate's part in the changes pull of a group (`docs/aggregate-offline.md`, "Take part in
@@ -12,7 +13,7 @@ export interface ChangesAggregate {
   /**
    * A query fragment that selects one column, `sequence` (a `bigint`), with the `change_sequence`
    * of every live row of the group above `after`. The reader unions the fragments of every
-   * aggregate to find where a page ends, so it holds no `ORDER BY` or `LIMIT`.
+   * aggregate to find where a page ends, limiting each one, so it holds no `ORDER BY` or `LIMIT`.
    */
   sequences(sql: postgres.TransactionSql, groupId: string, after: number): postgres.PendingQuery<
     postgres.Row[]
@@ -108,8 +109,16 @@ export async function readGroupChanges(
         `)
       }
       // No aggregate and no tombstones to read (a first pull with every aggregate off): no page end.
+      // Each part stops at limit + 1 rows: the row at index `limit` of the union is among the
+      // limit + 1 smallest of its own part, so the index reads no more than that of every part.
       const union = parts.length > 0
-        ? parts.reduce((all, part) => transaction`${all} UNION ALL ${part}`)
+        ? parts
+          .map((part) =>
+            transaction`(SELECT sequence FROM (${part}) AS part ORDER BY sequence LIMIT ${
+              limit + 1
+            })`
+          )
+          .reduce((all, part) => transaction`${all} UNION ALL ${part}`)
         : null
       const boundary = union && (
         await transaction<{ boundary: string }[]>`
@@ -165,7 +174,7 @@ export async function purgeChangeTombstones(
   sql: postgres.Sql,
   now: Date = new Date(),
 ): Promise<number> {
-  const cutoff = new Date(now.getTime() - CHANGE_TOMBSTONE_DAYS * 24 * 60 * 60 * 1000)
+  const cutoff = new Date(now.getTime() - CHANGE_TOMBSTONE_DAYS * ONE_DAY_IN_MILLISECONDS)
   return await sql.begin(async (transaction: postgres.TransactionSql) => {
     const [{ count }] = await transaction<{ count: number }[]>`
       WITH forgotten AS (

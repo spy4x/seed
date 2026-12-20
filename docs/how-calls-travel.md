@@ -22,7 +22,8 @@ An edit of a note's title, from one tab until another tab of a member shows it.
    (`apps/api/routes/call.ts`) serve one table of operations (`apps/api/services/realtimeHub.ts`).
    `note.update` (`apps/api/features/notes/operations.ts`) parses the payload and puts a
    `NoteUpdateCommand` on the command bus.
-5. **Bus.** The session gate (`apps/api/cqrs/session-gate.ts`), then the idempotency and
+5. **Bus.** The session gate and, for a command, the refusal of a read-only "view as" session
+   (`apps/api/cqrs/session-gate.ts`), then the idempotency and
    entitlement middlewares (`apps/api/cqrs/+init.ts`), then the handler
    (`createNoteUpdateHandler`, `apps/api/features/notes/handlers.ts`), which checks the role.
 6. **Postgres.** `PostgresNoteRepository.update` (`libs/server/notes/postgres-note-repository.ts`)
@@ -57,8 +58,8 @@ out from elsewhere gets no more notifications: "sign out other devices", ending 
 password change or first password that signs the others out, turning on two-factor, an address
 change, an administrator's block or sign-out, a reset (every subscription), unlinking a sign-in
 method (the subscriptions of the sessions that method signed in, found before its key is deleted,
-#572), and a sign-in by password, link, provider or passkey that replaces this browser's earlier
-session of another person. Account deletion and a plain sign-out remove none. A step that gives this
+#572), signing out on this browser (#1700), and a sign-in by password, link, provider or passkey
+that replaces this browser's earlier session of another person. Account deletion removes none. A step that gives this
 device a new session of the same person (a password change, an address move, signing in again over
 its own session) moves its subscription to it.
 
@@ -107,7 +108,7 @@ its own session) moves its subscription to it.
    listener that needs the event's data cannot be durable until it has one. An audit record is
    therefore never a listener: sign-up, sign-in, sign-out and the profile change write their
    `auth_audits` row with `tx.authAudit.insert` in the command's transaction, so a failed row undoes
-   the action and a kept action always has its row (spy4x/template#191). A new audited action does
+   the action and a kept action always has its row. A new audited action does
    the same.
 7. The SPA treats a hint as a reason to read. `pull` (`apps/spa/src/state/pull.ts`) reads again
    what the hint names: the groups list (over REST, `GET /api/groups`, or as the socket's
@@ -133,15 +134,15 @@ its own session) moves its subscription to it.
    a rename (`PATCH /api/groups/:id`, `group.rename`) and the details (`group.updateDetails`), each
    only when it changed. An editor or a viewer sees the details as text. A "Delete group" section,
    for the owner only, holds the confirmation text and the delete (`DELETE /api/groups/:id`,
-   `group.delete`). Each later issue (members, roles and leaving spy4x/template#130; invitations
-   spy4x/template#131; ownership spy4x/template#132; moving notes spy4x/template#133; moving all of
-   a group's data spy4x/template#260; the extra fields spy4x/template#134) adds its own section to
-   that screen, shown only to the roles that may use it.
+   `group.delete`). The screen also holds the sections for members, roles and leaving, invitations,
+   ownership and moving all of a group's data, each shown only to the roles that may use it
+   ("Members, invitations and ownership" below). A single note moves from the notes list and the
+   note editor (`note.move`).
 9. **Deleting a group.** A delete is soft: `groups.deleted_at` is set and the row, its members and
    its notes stay. The server refuses it with `LAST_GROUP` (409) when it is the actor's last active
    group, and the settings page then shows the button disabled with the reason. A member whose only
-   group it was gets a new group named "Personal" in the same transaction. Every read of groups
-   filters `deleted_at`, so the selection falls back to the oldest remaining group at read time;
+   group it was gets a new group named "Personal" in their language, in the same transaction.
+   Every read of groups filters `deleted_at`, so the selection falls back to the oldest remaining group at read time;
    nothing has to clear a stored choice. The delete is an access change: it raises the group's
    `authorization_revision` and names every member on the `group_access_lost` channel at its
    commit, so each member's socket gets the delete's hint and their pages read again.
@@ -153,7 +154,7 @@ its own session) moves its subscription to it.
    groups past that for good, with their notes and members, so a group may live up to a day longer
    than 30 days but can no longer be restored. The settings page of a deleted group is a 404.
 10. **There is no group kind.** Every group is an ordinary one; sign-up makes one named
-    "Personal" (`createFirst`, `ensureFirst`), and the create body is `{ id, name }`. Migration
+    "Personal" in the person's language (`createFirst`, `ensureFirst`), and the create body is `{ id, name }`. Migration
     `2026_10_07_0001_group_kind_removed.sql` dropped `groups.kind` and rewrote no row.
 
     **Audit.** Rename, delete and restore each write an `audit_events` row (kind `group.renamed`,
@@ -169,21 +170,58 @@ its own session) moves its subscription to it.
     UPDATE`, because `FOR UPDATE` conflicts with the key-share lock a note insert takes on its
     foreign keys and the two deadlock.
 
+## Access changes on open sockets
+
+1. Every change that alters who may see a group, or what they may do in it, calls
+   `recordAccessChange` (`libs/server/groups/group-change-log.ts`) in its own transaction instead
+   of `recordGroupChange`: the delete, the restore, removing a member, changing a role, leaving,
+   transferring ownership and joining by invitation. It
+   stamps the change (sequence and outbox row), raises `groups.authorization_revision` by one, and
+   names the users who can no longer see the group with `pg_notify` on the `group_access_lost`
+   channel.
+2. Postgres delivers a notification sent inside a transaction only when that transaction commits,
+   and never when it rolls back. The API therefore hears of a loss only after the change is
+   visible: the read the page makes when it gets the hint already misses the group.
+3. The API (`Realtime.notifyAccessLoss`) sends each named user's sockets the hint of that change.
+   Their page reads again and drops the group. The socket stays open.
+4. Every other hint for the group goes to `listMemberUserIds`, read from the database for each
+   hint: the members of a group that is not deleted. Someone who lost access is no longer in it,
+   so they get no further hints, not even one the worker sends after the loss for an earlier
+   change.
+5. A restore names nobody: the members get the group back, and the restore's own hint reaches them
+   through the outbox like any change.
+
+The member whose only group was deleted gets a new group named "Personal" in their language,
+in the same transaction, at revision 1, and its creation hint reaches them. The purge removes groups whose members lost
+access at the delete, 30 days before; it bumps nothing and names nobody. A demoted member who may
+still read the group has not lost access: they keep its hints, and every request is checked against
+their new role.
+
+**Decision: keep the socket, stop hinting.** ADR 002 allows closing a socket that is no longer
+entitled. A socket here belongs to a person, not to a group: it serves their other groups, their
+profile and their devices, and every request on it is authorized again from the database. Closing
+it would cost the person a reconnect and a full read for every group change elsewhere, and would
+tell them nothing a hint does not. Resolving every hint's recipients again from the database
+guarantees the socket carries no news of a group the person lost, without a per-socket list that
+could go stale. Closing stays the answer when the session itself is revoked (sign-out, expiry, a
+second factor owed). A hint resolved a moment before a loss commits can still go out after it; it
+carries only the group id and a sequence, and the read it causes is authorized, so it shows
+nothing.
+
 ## Members, invitations and ownership
 
-Member removal, role changes and leaving (spy4x/template#130) call `recordAccessChange` in their
+Member removal, role changes and leaving call `recordAccessChange` in their
 transaction, with the removed member in its list of users who lost access (a demoted member keeps
 access). Note writes and rename read the actor's role again inside their own transaction with
 `lockActorRole` (`libs/server/groups/group-change-log.ts`): it locks the group row, then the
-membership `FOR SHARE`, so a write racing a removal or demotion waits for it and is then refused
-(spy4x/template#230). The member commands lock the group row too, then the memberships of the actor
+membership `FOR SHARE`, so a write racing a removal or demotion waits for it and is then refused. The member commands lock the group row too, then the memberships of the actor
 and the target with `lockMemberRoles` (`FOR UPDATE`), and check the rule on those rows. Keep the
 group row first in both: the other order deadlocks a write against a member change (the "lock order"
 tests in `tests/integration/group-write-race.integration.test.ts`). `recordAccessChange` and
 `recordGroupChange` take a transaction, never the pool. Members' sign-in addresses go only to the
 owner and admins (`canSeeMemberEmails`); other members get no `email` field.
 
-Invitations (spy4x/template#131): only `sha256(token)` is stored (`group_invitations.token_hash`),
+Invitations: only `sha256(token)` is stored (`group_invitations.token_hash`),
 so a link is shown once, in the answer to its create, and never again: the create sends no
 `Idempotency-Key`, since the idempotency store would keep the token. The link is `/invite/:token`;
 the API takes the token only in a JSON body, never in a URL it logs, and the SPA sends no referrer
@@ -201,7 +239,7 @@ only, on create and on accept; the role picker says so. Invitations are the only
 through the product. The nightly cleanup deletes invitations that have been dead (expired, revoked,
 declined or used up) for over 30 days.
 
-Ownership transfer (spy4x/template#132): `POST /api/groups/:id/transfer` takes `{ userId, name,
+Ownership transfer: `POST /api/groups/:id/transfer` takes `{ userId, name,
 password }`, over HTTP only, never the socket, so the password does not cross a long-lived channel.
 It spends the per-user budget a password change spends (`strictByUser`), checks the role, then the
 typed name, then the password, so a refused request spends no password check. One transaction
@@ -212,13 +250,14 @@ owner gets a web push. A subscription that still renews refuses the transfer
 (`SUBSCRIPTION_RENEWS`); after it, the old owner's billing customer is handed over and the new owner
 checks out with their own ([billing for operators](billing-operator.md#transfer-of-ownership)).
 
-Moving all of a group's data (spy4x/template#260): `POST /api/groups/:id/move-all` takes `{
+Moving all of a group's data: `POST /api/groups/:id/move-all` takes `{
 toGroupId }`, and the socket command `group.moveAll` takes `{ groupId, toGroupId }`. One transaction
 locks both groups in id order, checks edit rights in both on the locked rows, records a change in
 each (`group.data_moved_out`, `group.data_moved_in`), runs every aggregate in `MOVABLE_AGGREGATES`
 (`apps/api/services/db-base.ts`) and writes one audit event per group; any failure rolls back the
 lot. A group with nothing to move is refused (`NOTHING_TO_MOVE`), moving into the same group is
-`SAME_GROUP`, and notes deleted earlier stay behind. The target's note cap is read by the gate and
+`SAME_GROUP`, and notes deleted earlier stay behind. Import records move whatever their status,
+so a saved import's Undo works in the target. The target's note cap is read by the gate and
 counted by the repository, which refuses with the plan refusal. The settings menu offers it as "Move
 all data to...", then the delete confirmation. A new aggregate registers as described in
 [Delete, move and export an aggregate](aggregate-lifecycle.md), "Register it for move all data".

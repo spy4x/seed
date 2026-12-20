@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { loadRuntimeConfig } from "./runtime-config.ts"
-import { startErrorReporting } from "./error-reporting.ts"
+import { startErrorReporting } from "@platform/error-reporting.ts"
 
 function serving(
   body: string,
@@ -39,6 +39,14 @@ describe("the SPA's runtime configuration", () => {
 
     expect(config).toEqual({ env: "stag", errorReportDsn: "https://k@tracker.example/1" })
     expect(urls).toEqual(["/config.json"])
+  })
+
+  it("reads the Turnstile site key the bot check runs with", async () => {
+    const { fetcher } = serving(`{"turnstileSiteKey":"1x00000000000000000000AA"}`)
+
+    expect(await loadRuntimeConfig(fetcher)).toEqual({
+      turnstileSiteKey: "1x00000000000000000000AA",
+    })
   })
 
   it("asks the network, not the browser's HTTP cache", async () => {

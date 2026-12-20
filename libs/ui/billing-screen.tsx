@@ -12,6 +12,7 @@ import { SegmentedControl } from "@spy4x/preact-ui/segmented-control"
 import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
 import type { Translator } from "@spy4x/platform/universal/i18n"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { useFormat } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Formatters } from "@spy4x/time/format"
@@ -39,8 +40,6 @@ import { type Message, messageText } from "./message.ts"
 /** The paid plan the tab offers. The catalog has one, Pro, billed per member. */
 const DEFAULT_PLAN = PAID_PLANS[0]
 
-const DAY_MS = 24 * 60 * 60 * 1000
-
 /**
  * A plan's name: the free plan's in the person's language, a paid plan's as `plans` (`PLANS` unless
  * a test passes its own) names it, since a product's plan name is a brand and is not translated.
@@ -53,6 +52,11 @@ export function planName(
   return planId === FREE_PLAN_ID
     ? t.t(`GroupBillingPanel.planFree`)
     : findPlan(planId, plans)?.name ?? planId
+}
+
+/** A price as the tab writes it: a whole amount without its zero cents ("€4"), any other with them. */
+function price(amount: number, currency: string, locale: string): string {
+  return formatMoney(amount, currency, locale, { trailingZeroDisplay: `stripIfInteger` })
 }
 
 /** A billing date as the person's format writes it: in UTC, the same on the server and here. */
@@ -243,7 +247,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
   const format = useFormat()
   const pro = paid.name
   const name = billing.planId === paid.id ? pro : planName(t, billing.planId, props.plans)
-  const money = (amount: number) => formatMoney(amount, paid.currency, format.locale)
+  const money = (amount: number) => price(amount, paid.currency, format.locale)
   const seats = billing.seatPrice
   /** The subscription bills yearly: its sentences say "a year". */
   const billedYearly = billing.period === BillingPeriod.Yearly
@@ -252,7 +256,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     ? priceOf(paid, billedYearly ? BillingPeriod.Yearly : BillingPeriod.Monthly)
     : null
   const total = seats
-    ? formatMoney(seats.amount * seats.seats, seats.currency, format.locale)
+    ? price(seats.amount * seats.seats, seats.currency, format.locale)
     : flatAmount !== null && money(flatAmount)
   const periodEnd = billing.currentPeriodEnd && day(format, billing.currentPeriodEnd)
   /** The group's name inside a sentence: the person's data, isolated and never translated. */
@@ -429,7 +433,9 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     )
   } else if (state === BillingState.TRIAL) {
     const end = billing.trialEnd ?? billing.currentPeriodEnd
-    const left = end ? Math.max(0, Math.ceil((end.getTime() - now.getTime()) / DAY_MS)) : null
+    const left = end
+      ? Math.max(0, Math.ceil((end.getTime() - now.getTime()) / ONE_DAY_IN_MILLISECONDS))
+      : null
     body = (
       <p data-e2e="billing-trial">
         {end && left !== null &&
@@ -515,7 +521,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           </p>
         )}
         {action && <div class="flex flex-col gap-2 sm:flex-row sm:justify-end">{action}</div>}
-        {fine && <p class="text-sm text-muted sm:text-end" data-e2e="billing-fine-print">{fine}</p>}
+        {fine && <p class="text-sm text-muted" data-e2e="billing-fine-print">{fine}</p>}
       </div>
     </Card>
   )
@@ -552,7 +558,7 @@ function PortalRows(props: GroupBillingPanelProps & { billing: GroupBilling }): 
     ? (billing.period === BillingPeriod.Yearly ? BillingPeriod.Monthly : BillingPeriod.Yearly)
     : null
   const seatCount = paid.perSeat ? billing.seatPrice?.seats ?? 1 : 1
-  const money = (amount: number) => formatMoney(amount * seatCount, paid.currency, format.locale)
+  const money = (amount: number) => price(amount * seatCount, paid.currency, format.locale)
   const portal = (label: string, dataE2E: string) => (
     <Button
       variant="outline"
@@ -652,7 +658,7 @@ export function SeatPriceConfirm(
   }, [error])
   const { seats, amount, currency, period } = seatPrice
   const format = useFormat()
-  const money = (value: number) => formatMoney(value, currency, format.locale)
+  const money = (value: number) => price(value, currency, format.locale)
   return (
     <div data-e2e="seat-price">
       <Field
@@ -683,7 +689,7 @@ export function SeatPriceConfirm(
 }
 
 /**
- * In place of `SeatPriceConfirm` where the screens may not sell (the iOS app): a neutral notice,
+ * In place of `SeatPriceConfirm` where the screens may not sell (the native apps): a neutral notice,
  * with no price and no link, that a group billed per member takes no invitation here. Focus moves to
  * it when the server refused a create for the price, so the refusal lands on no field.
  */

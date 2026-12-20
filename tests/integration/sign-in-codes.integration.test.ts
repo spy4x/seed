@@ -26,11 +26,14 @@ import {
   newInvitationToken,
   PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
+import { cleanupSteps } from "@server/jobs/cleanup.ts"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import type { SignUpMode } from "../../apps/api/services/sign-up-gate.ts"
 import { createGuestRoute } from "../../apps/api/routes/auth-guest.ts"
 import { createOAuthRoute } from "../../apps/api/routes/auth-oauth.ts"
+import { memoryAppHandOff } from "./app-hand-off.ts"
 import { MAILED_CODE_DEAD, MAILED_CODE_WRONG } from "../../apps/api/routes/auth-answers.ts"
 import { PASSWORD_RESET_REFUSED } from "../../apps/api/routes/auth-password-reset.ts"
 import { SIGN_IN_CODE_UNCONFIRMED } from "../../apps/api/routes/auth-sign-in-codes.ts"
@@ -57,7 +60,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * account, keeps a guest, still asks for an authenticator code, and leaves alone an account that
  * never proved the address.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -199,6 +202,7 @@ async function withFixture(
         rateLimits: openLimits,
         origin: WEB_APP_URL,
         logError: () => {},
+        appHandOff: memoryAppHandOff(),
       }),
     )
     app.route(
@@ -206,6 +210,7 @@ async function withFixture(
       createAuthRoute({
         signIn,
         emit: () => {},
+        botCheck: BOT_CHECK_OFF,
         mutationGuards,
         rateLimits: openLimits,
         totpFailures: openLockout,
@@ -620,6 +625,18 @@ Deno.test("a code to a new address makes the account with the address proven, an
     })
     expect(await later.call("GET", "/auth/me")).toMatchObject({ body: { id: userId } })
     expect(await fixture.count("auth_users")).toBe(1)
+  })
+})
+
+Deno.test("a code to a new address from a German page names the account's first group in German", async () => {
+  await withFixture(async (fixture) => {
+    const person = fixture.browser()
+    const code = await fixture.codeFor(person, "new@example.com", undefined, "de")
+
+    await person.call("POST", "/auth/code/verify", { code })
+
+    const groups = await fixture.sql<{ name: string }[]>`SELECT name FROM groups`
+    expect(groups.map((group) => group.name)).toEqual(["Persönlich"])
   })
 })
 
@@ -1108,4 +1125,20 @@ Deno.test("with SIGN_UP=invite the guest route refuses a guest and writes no acc
     expect(await fixture.count("users")).toBe(0)
     expect(await fixture.count("auth_users")).toBe(0)
   }, "invite")
+})
+
+Deno.test("the nightly cleanup removes sign-in code requests older than a day and keeps newer ones", async () => {
+  await withFixture(async (fixture) => {
+    const [oldId, newId] = [uuidV7(), uuidV7()]
+    await fixture.sql`
+      INSERT INTO sign_in_code_requests (id, email, next, expires_at, created_at) VALUES
+        (${oldId}, 'old@example.com', '/', now() - interval '24 hours', now() - interval '25 hours'),
+        (${newId}, 'new@example.com', '/', now() - interval '22 hours', now() - interval '23 hours')
+    `
+
+    for (const [, run] of cleanupSteps(fixture.sql, null, () => {})) await run()
+
+    const left = await fixture.sql<{ id: string }[]>`SELECT id FROM sign_in_code_requests`
+    expect(left.map((row) => row.id)).toEqual([newId])
+  })
 })

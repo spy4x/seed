@@ -11,7 +11,7 @@ tldr:
   - "Overengineering é construir uma funcionalidade de um jeito mais complicado do que ela precisa. Não é construir funcionalidades demais."
   - "O Seed de hoje constrói cada funcionalidade de ponta a ponta num único formato copiado, num só servidor, e tem todas as funcionalidades de produto que o v1 só planejou."
 topic: Cicatrizes
-intro: "O Seed teve uma primeira versão, de 2019 a 2022, e eu exagerei na engenharia. É assim que isso aparecia no roadmap, nos commits e nas pastas, e é isto que o Seed faz diferente agora."
+intro: "O Seed teve uma primeira versão, de 2019 a 2022, e eu exagerei na engenharia. O roadmap, os commits e as pastas mostram isso, e o Seed hoje é feito de outro jeito."
 relatedFeature: deploy
 coverAlt: "Um andaime roxo alto montado em volta de uma muda minúscula num vaso, ao lado de um vaso simples onde uma planta grande cresce sozinha."
 author: Anton Shubin
@@ -21,27 +21,30 @@ newsletter: true
 devto: false
 ---
 
-O que eu errei no Seed v1? Overengineering: montei o andaime de um produto grande antes de existir
-o produto. O próprio roadmap mostra isso. De 66 itens, 33 estavam marcados, e essa metade era
-quase toda ferramenta e encanamento de backend: um monorepo, regras de lint rígidas, um hook de
-pre-commit, classes base de CQRS, deploys no Google Cloud. Na outra metade ficou quase tudo o que
-uma pessoa usa: grupos, pagamentos, atualizações em tempo real, uso offline, upload de arquivos e o
-painel de administração.
+Eu exagerei na engenharia do Seed v1, a primeira versão deste boilerplate SaaS. Montei o andaime de
+um produto grande antes de existir o produto, e o próprio roadmap mostra isso.
 
-Este post é para quem está construindo o próprio boilerplate SaaS, ou o primeiro SaaS, e desconfia
-que está polindo a oficina em vez de fazer os móveis. Cada número abaixo vem do código: o v1
-continua no repositório como a tag [`v1-final`](https://github.com/spy4x/seed/tree/v1-final), e os
-comandos que usei para contar estão no [pull request](https://github.com/spy4x/seed/pull/823) que
-adicionou este post. Nenhuma lembrança foi ferida: eu só contei.
+Metade dos seus 66 itens estava marcada, e essa metade era quase toda ferramenta e encanamento de
+backend: um monorepo, regras de lint rígidas, um hook de pre-commit, classes base de CQRS e deploys
+no Google Cloud. Na outra metade ficou quase tudo o que uma pessoa usa: grupos, pagamentos,
+atualizações em tempo real, uso offline, upload de arquivos e o painel de administração.
+
+É uma armadilha fácil quando você constrói um boilerplate ou o seu primeiro SaaS. Você pole a
+oficina e nunca chega aos móveis.
+
+Cada número abaixo vem do código. O v1 continua no repositório como a tag
+[`v1-final`](https://github.com/spy4x/seed/tree/v1-final), e os comandos que usei para contar estão
+no [pull request](https://github.com/spy4x/seed/pull/823) que adicionou este post. Nenhuma lembrança
+foi ferida: eu só contei.
 
 ## O que era o Seed v1?
 
 Um "full-stack startup monorepo template", nas palavras do README, com boas práticas desde o
 primeiro dia. Angular no frontend, Nest.js e Prisma sobre PostgreSQL no backend, Firebase para o
-login, Google Cloud para rodar, Nx para segurar tudo junto e Yarn para instalar. O primeiro commit
-é de 16 de junho de 2019 e o último de 23 de dezembro de 2022: 134 commits em três anos e meio.
+login, Google Cloud para rodar, Nx para segurar tudo junto e Yarn para instalar.
 
-Ele não foi minguando. Ele parou: 55 desses commits vieram nos últimos dois meses, e depois nada,
+O primeiro commit é de 16 de junho de 2019 e o último de 23 de dezembro de 2022, com 134 commits
+entre eles. Terminou numa arrancada: 55 desses commits vieram nos últimos dois meses, e depois nada,
 até o Seed recomeçar com um histórico novo em 26 de janeiro de 2026.
 
 ## O que o roadmap prometia, e o que foi construído?
@@ -66,7 +69,7 @@ As assinaturas do Stripe estavam em Backend, planejadas. Uma tabela de usuários
 administração chegou em dezembro de 2022, depois da última atualização do roadmap, então essa fica
 na conta do v1.
 
-Três das 33 marcações eram backups automáticos, restaurar um backup e réplicas de leitura. Cada uma
+Três das marcações eram backups automáticos, restaurar um backup e réplicas de leitura. Cada uma
 apontava para a documentação do Google Cloud SQL, e o documento de infraestrutura dizia que a
 replicação estava "not yet used". Eu estava marcando o dever de casa do Google.
 
@@ -74,70 +77,88 @@ replicação estava "not yet used". Eu estava marcando o dever de casa do Google
 
 Para a oficina. As mensagens de commit trazem o tipo, e elas contam a história melhor do que eu:
 
-- **52 dos 134 commits são do tipo `env` ou `environment`**: configuração, ferramentas, CI,
-  atualizações e renomeações. 31 são `feat`.
-- **O primeiro commit que deixa uma pessoa fazer alguma coisa** (uma API básica de usuários:
-  cadastro, ler e atualizar o próprio perfil) é o número 38, de 31 de maio de 2021, quase dois anos
-  depois do primeiro. Entre os 37 primeiros há 28 commits `environment`.
-- **A CI foi montada três vezes**: GitLab CI em julho de 2019, GitHub Actions em março de 2021 e
-  Google Cloud Build em junho de 2021. O último roadmap ainda listava CI/CD como planejado.
-- **Quatro renomeações de apps e pastas em dois dias** em fevereiro de 2021, e um commit chamado
-  "massive refactoring" um ano depois.
+| Commits                                                                   | Seed v1, 2019 a 2022 | Seed desde o recomeço em 2026 |
+| ------------------------------------------------------------------------- | -------------------: | ----------------------------: |
+| Todos                                                                     |                  134 |                           531 |
+| `feat`                                                                    |                   31 |                           194 |
+| Ferramentas (`env` ou `environment` no v1, hoje `chore`, `ci` ou `build`) |                   52 |                            46 |
+
+Quase todos os commits de hoje são pull requests mesclados com squash, então não têm o mesmo
+tamanho dos commits do v1. Mesmo assim, a direção é clara. Os commits `environment` do v1 eram
+configuração, ferramentas, CI, atualizações e renomeações.
+
+O primeiro commit que deixa uma pessoa fazer alguma coisa é o número 38: uma API básica de usuários
+com cadastro, leitura e atualização do próprio perfil. Ele chegou em 31 de maio de 2021, quase dois
+anos depois do primeiro commit. Dos 37 anteriores, 28 eram commits `environment`.
+
+Montei a CI três vezes: GitLab CI em julho de 2019, GitHub Actions em março de 2021 e Google Cloud
+Build em junho de 2021. O último roadmap ainda listava CI/CD como planejado.
+
+Em fevereiro de 2021, renomeei apps e pastas quatro vezes em dois dias. Um ano depois veio um
+commit chamado "massive refactoring".
 
 ## Quanta estrutura para tão poucos dados?
 
-O schema do banco do v1 tem três modelos: `User`, `UserDevice` e `Notification`. Em volta deles:
+O schema do banco do v1 tem três modelos: `User`, `UserDevice` e `Notification`. Isto é o que eu
+construí em volta deles:
 
-- **31 projetos Nx**: três apps, dois apps de teste end-to-end e 26 bibliotecas. Só o login
-  compartilhado do frontend eram quatro bibliotecas: container, guards, state e UI.
-- **65 arquivos `index.ts`**, e 63 deles apenas reexportam outros arquivos.
-- **Uma camada CQRS com classes base próprias** sobre os barramentos de comandos, consultas e
-  eventos, com 11 comandos, 5 consultas e 7 eventos, e 19 handlers.
-- **Nove serviços de nuvem** no documento de infraestrutura (Cloud Run, Cloud SQL, Cloud Tasks,
-  Cloud Logging, Cloud IAM, Firebase Authentication, Hosting e Storage, e Sentry), e um guia de
-  configuração marcado "WIP" que começava com passos manuais.
-- **104 pacotes npm** no `package.json` da raiz, 50 deles dependências de execução.
+| Peça                                             | Quantidade                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------- |
+| Projetos Nx                                      | 31: três apps, dois apps de teste end-to-end e 26 bibliotecas |
+| Arquivos `index.ts`                              | 65, e 63 deles apenas reexportam outros arquivos              |
+| Classes de mensagens CQRS                        | 23: 11 comandos, 5 consultas e 7 eventos, com 19 handlers     |
+| Serviços de nuvem no documento de infraestrutura | 9                                                             |
+| Pacotes npm no `package.json` da raiz            | 104, 50 deles dependências de execução                        |
 
-Para comparar: o Seed de hoje tem 34 pacotes de workspace em volta de 73 tabelas. A estrutura agora
-cresce junto com os dados, em vez de esperar por eles.
+Só o login compartilhado do frontend eram quatro bibliotecas: container, guards, state e UI. A
+camada CQRS tinha classes base próprias sobre os barramentos de comandos, consultas e eventos.
+
+Os nove serviços eram Cloud Run, Cloud SQL, Cloud Tasks, Cloud Logging, Cloud IAM, Firebase
+Authentication, Hosting e Storage, e Sentry. O guia para configurá-los estava marcado "WIP" e
+começava com passos manuais.
+
+O Seed de hoje tem 34 pacotes de workspace em volta de 73 tabelas. Agora a estrutura cresce junto
+com os dados. No v1 ela ficava parada esperando por eles.
 
 ## O problema era ter funcionalidades demais?
 
 Não, e essa é a parte que eu quero deixar bem clara. Overengineering é construir uma
 funcionalidade de um jeito mais complicado do que ela precisa: camadas a mais, proteção contra
-corridas raríssimas, automação que ninguém roda. Não é "essa funcionalidade não precisa existir". A
-lista de desejos do v1 estava certa. O Seed de hoje tem todas as funcionalidades de produto que o
-v1 só planejou, e mais: passkeys e segundo fator, grupos com papéis e convites, cobrança por membro
-no Stripe, tempo real, um app que funciona offline, armazenamento de arquivos, um painel de
-administração no próprio host e nove idiomas ([README](https://github.com/spy4x/seed#readme)).
+corridas raríssimas, automação que ninguém roda.
 
-Ele continua usando CQRS, inclusive: comandos, consultas e eventos passam cada um pelo seu
-barramento, e cada mudança de grupo grava seu evento num outbox que um worker esvazia. O padrão
-nunca foi o culpado. Culpado foi escrever quatro bibliotecas de login antes de existir um único
-grupo.
+Se uma funcionalidade precisa existir é outra questão, e a lista de desejos do v1 estava certa. O
+Seed de hoje tem todas as funcionalidades de produto que o v1 só planejou, e mais: passkeys e
+segundo fator, grupos com papéis e convites, cobrança por membro no Stripe, tempo real, um app que
+funciona offline, armazenamento de arquivos, um painel de administração no próprio host e nove
+idiomas ([README](https://github.com/spy4x/seed#readme)).
+
+Ele continua usando CQRS, inclusive. Comandos, consultas e eventos passam cada um pelo seu
+barramento, e cada mudança de grupo grava seu evento num outbox que um worker esvazia.
+
+O padrão nunca foi o culpado. Culpado foi escrever quatro bibliotecas de login antes de existir um
+único grupo.
 
 ## O que o Seed faz diferente agora?
 
-- **Um formato só para cada funcionalidade.** Uma funcionalidade nova copia a de notas arquivo por
-  arquivo, numa ordem fixa: [todos os arquivos do agregado de notas](/pt-BR/docs/aggregates). O
-  guia diz sem rodeio: "Do not invent a second shape", não invente um segundo formato.
-- **Um servidor em vez de nove serviços.** O Docker Compose roda o app, o Postgres, o proxy e o
-  monitoramento num servidor que você controla:
-  [do git clone à produção num servidor da Hetzner](/blog/deploy-saas-to-one-hetzner-server) (em
-  inglês).
-- **Princípios que dizem não.** Os
-  [princípios do Seed](https://github.com/spy4x/seed/blob/main/docs/principles.md) incluem "Ship
-  small, safe slices", "Avoid speculative complexity" e "Add deps only with clear ROI": entregar em
-  pedaços pequenos e seguros, não criar complexidade por precaução e só adicionar uma dependência
-  quando ela claramente se paga.
-- **Padrões da web antes de frameworks.** Os servidores falam Fetch, Web Crypto e WebSocket, e não
-  a API privada de uma plataforma:
-  [por que o Seed é construído sobre padrões da web](/blog/why-seed-free-saas-starter-web-standards)
-  (em inglês).
+Cada funcionalidade tem um formato só. Uma funcionalidade nova copia a de notas arquivo por
+arquivo, numa ordem fixa: [todos os arquivos do agregado de notas](/pt-BR/docs/aggregates). O guia
+diz sem rodeio: "Do not invent a second shape", não invente um segundo formato.
 
-Os tipos de commit também mudaram. Dos 531 commits do Seed desde o recomeço, 194 são `feat` e 46
-são `chore`, `ci` ou `build`. Quase todos são pull requests mesclados com squash, então não têm o
-mesmo tamanho dos commits do v1, mas a direção é clara.
+Tudo roda num servidor só. O Docker Compose roda o app, o Postgres, o proxy e o monitoramento num
+servidor que você controla:
+[do git clone à produção num servidor da Hetzner](/blog/deploy-saas-to-one-hetzner-server) (em
+inglês).
+
+Os princípios dizem não. Os
+[princípios do Seed](https://github.com/spy4x/seed/blob/main/docs/principles.md) incluem "Ship
+small, safe slices", "Avoid speculative complexity" e "Add deps only with clear ROI": entregar em
+pedaços pequenos e seguros, não criar complexidade por precaução e só adicionar uma dependência
+quando ela claramente se paga.
+
+Os servidores falam Fetch, Web Crypto e WebSocket, então não dependem da API privada de nenhuma
+plataforma:
+[por que o Seed é construído sobre padrões da web](/blog/why-seed-free-saas-starter-web-standards)
+(em inglês).
 
 ## O seu boilerplate está fazendo o mesmo?
 

@@ -78,7 +78,10 @@ function fieldsOf(item: CatalogItem): CatalogItemFields {
 }
 
 /** An item's sizes in its order, each with its size chart's ranges. */
-export async function readCatalogSizes(sql: postgres.Sql, itemId: string): Promise<CatalogSize[]> {
+export async function readCatalogSizes(
+  sql: postgres.Sql | postgres.TransactionSql,
+  itemId: string,
+): Promise<CatalogSize[]> {
   const rows = await sql<{
     id: string
     label: string
@@ -101,7 +104,10 @@ export async function readCatalogSizes(sql: postgres.Sql, itemId: string): Promi
 }
 
 /** Reads an item with its colours, sizes, sold-out combinations and photos, or `null`. */
-export async function readCatalogItem(sql: postgres.Sql, id: string): Promise<CatalogItem | null> {
+export async function readCatalogItem(
+  sql: postgres.Sql | postgres.TransactionSql,
+  id: string,
+): Promise<CatalogItem | null> {
   const [row] = await sql<ItemRowRaw[]>`
     SELECT ${sql.unsafe(ITEM_COLUMNS)} FROM catalog_items WHERE id = ${id}
   `
@@ -342,11 +348,11 @@ async function writeParts(tx: Tx, itemId: string, fields: CatalogItemFields): Pr
   const sizeIds = fields.sizes.map((size) => size.id)
   await tx`
     DELETE FROM catalog_item_colours
-    WHERE item_id = ${itemId} AND NOT (id = ANY(${tx.array(colourIds)}::uuid[]))
+    WHERE item_id = ${itemId} AND NOT (id = ANY(${colourIds}::uuid[]))
   `
   await tx`
     DELETE FROM catalog_item_sizes
-    WHERE item_id = ${itemId} AND NOT (id = ANY(${tx.array(sizeIds)}::uuid[]))
+    WHERE item_id = ${itemId} AND NOT (id = ANY(${sizeIds}::uuid[]))
   `
   const foreign = () =>
     new CatalogError(

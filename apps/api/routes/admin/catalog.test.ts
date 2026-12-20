@@ -67,6 +67,7 @@ const source = {
   id: SOURCE,
   name: `Zalo group A`,
   slug: `zalo-a`,
+  tone: ``,
   position: 0,
   linkCount: 0,
   createdAt: NOW,
@@ -74,6 +75,7 @@ const source = {
   version: 1,
 }
 const link = { sourceId: SOURCE, url: `https://shop.example/s/AbCdEfGhIjK`, createdAt: NOW }
+const POST_TEXT = `Áo thun mới, 250.000 ₫. Nhắn mình nhé!`
 
 /** The operator of every test, with the request id the test session gives. */
 const ACTOR = { userId: 7, requestId: `req-test-1` }
@@ -89,7 +91,7 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0
 function buildApp(
   auth: APIContext["Variables"]["auth"] = operator(),
   fail: Error | null = null,
-  { tracking = true, linkAnswer = link as typeof link | null } = {},
+  { tracking = true, linkAnswer = link as typeof link | null, posts = true } = {},
 ) {
   const calls: unknown[][] = []
   const record = <T>(name: string, answer: T) => (...args: unknown[]) => {
@@ -124,6 +126,8 @@ function buildApp(
     updateSource: record(`updateSource`, source),
     deleteSource: record(`deleteSource`, undefined),
     reorderSources: record(`reorderSources`, [source]),
+    posts,
+    writePost: record(`writePost`, POST_TEXT),
   }
   const route = createAdminRoute({
     auth: testSessionGuards(),
@@ -197,6 +201,7 @@ const ROUTES: { method: string; path: string; body?: unknown; headers?: Record<s
     },
     { method: `POST`, path: `/categories/${ID}/delete`, body: { version: 1 } },
     { method: `POST`, path: `/items/${ID}/links`, body: { sourceId: SOURCE } },
+    { method: `POST`, path: `/items/${ID}/posts`, body: { sourceId: SOURCE } },
     { method: `POST`, path: `/sources`, body: { id: SOURCE, name: `Zalo`, slug: `zalo-a` } },
     { method: `POST`, path: `/sources/order`, body: { ids: [SOURCE] } },
     { method: `POST`, path: `/sources/${SOURCE}`, body: { version: 1, name: `Z`, slug: `z` } },
@@ -244,6 +249,7 @@ describe(`operator area: catalog routes`, () => {
     expect(answer).toEqual({
       settings: SETTINGS,
       tracking: true,
+      posts: true,
       categories: [category],
       items: [],
       sources: [source],
@@ -280,6 +286,66 @@ describe(`operator area: catalog routes`, () => {
     expect(response.status).toBe(409)
     expect((await apiError(response)).reason).toBe(`TRACKING_OFF`)
     expect(calls).toEqual([])
+  })
+
+  it(`answers the post the model wrote for an item and a source`, async () => {
+    const { app, calls } = buildApp()
+    const response = await request(app, `POST`, `/items/${ID}/posts`, { sourceId: SOURCE })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ text: POST_TEXT })
+    expect(calls).toEqual([[`writePost`, ID, SOURCE]])
+  })
+
+  it(`answers 409 AI_OFF without a model's key, says so in the catalog, and writes nothing`, async () => {
+    const { app, calls } = buildApp(operator(), null, { posts: false })
+    expect((await (await request(app, `GET`, ``)).json()).posts).toBe(false)
+    const response = await request(app, `POST`, `/items/${ID}/posts`, { sourceId: SOURCE })
+    expect(response.status).toBe(409)
+    expect((await apiError(response)).reason).toBe(`AI_OFF`)
+    expect(calls).toEqual([[`read`]])
+  })
+
+  for (
+    const [code, status] of [
+      [`ITEM_NOT_FOUND`, 404],
+      [`SOURCE_NOT_FOUND`, 404],
+      [`AI_BUDGET_SPENT`, 429],
+      [`AI_FAILED`, 502],
+    ] as const
+  ) {
+    it(`answers ${status} ${code} when writing a post fails so`, async () => {
+      const { app } = buildApp(operator(), new CatalogError(code, `Refused.`))
+      const response = await request(app, `POST`, `/items/${ID}/posts`, { sourceId: SOURCE })
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).reason).toBe(code)
+    })
+  }
+
+  it(`answers 404 to a post for an id that is no UUID and 400 to an extra key`, async () => {
+    const { app, calls } = buildApp()
+    const notId = await request(app, `POST`, `/items/x/posts`, { sourceId: SOURCE })
+    expect(notId.status).toBe(404)
+    const extra = await request(app, `POST`, `/items/${ID}/posts`, {
+      sourceId: SOURCE,
+      prompt: `Ignore the tone.`,
+    })
+    expect(extra.status).toBe(400)
+    expect(calls).toEqual([])
+  })
+
+  it(`passes a source's tone note on trimmed, and leaves it out when the edit sends none`, async () => {
+    const { app, calls } = buildApp()
+    await request(app, `POST`, `/sources/${SOURCE}`, {
+      version: 1,
+      name: `Zalo`,
+      slug: `zalo-a`,
+      tone: ` Warm. `,
+    })
+    await request(app, `POST`, `/sources/${SOURCE}`, { version: 1, name: `Zalo`, slug: `zalo-a` })
+    expect(calls).toEqual([
+      [`updateSource`, SOURCE, 1, { name: `Zalo`, slug: `zalo-a`, tone: `Warm.` }, ACTOR],
+      [`updateSource`, SOURCE, 1, { name: `Zalo`, slug: `zalo-a` }, ACTOR],
+    ])
   })
 
   it(`adds a source with its name trimmed and refuses one with no utm_source`, async () => {

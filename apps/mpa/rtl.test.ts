@@ -8,6 +8,7 @@ import Layout from "./routes/_layout.tsx"
 import Admin from "./routes/[[lang]]/admin.tsx"
 import Features from "./routes/[[lang]]/features.tsx"
 import ForFounders from "./routes/[[lang]]/for-founders.tsx"
+import BuiltWith from "./routes/[[lang]]/built-with.tsx"
 import { handler as featurePage } from "./routes/[[lang]]/features/[slug].tsx"
 import { handler as comparePage } from "./routes/[[lang]]/compare/[slug].tsx"
 import Home from "./routes/index.tsx"
@@ -48,6 +49,7 @@ const handler = new App<State>()
   .route("/:lang", { component: view(Home) })
   .route("/:lang/features", { component: view(Features) })
   .route("/:lang/for-founders", { component: view(ForFounders) })
+  .route("/:lang/built-with", { component: view(BuiltWith) })
   .route("/:lang/admin", { component: view(Admin) })
   .get("/:lang/features/:slug", featurePage.GET!)
   .get("/:lang/compare/:slug", comparePage.GET!)
@@ -86,6 +88,7 @@ const ARABIC_PAGES = [
   `/ar/features`,
   `/ar/admin`,
   `/ar/for-founders`,
+  `/ar/built-with`,
   `/ar/compare/shipfast`,
 ]
 

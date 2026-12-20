@@ -1,7 +1,5 @@
 # Every task
 
-> Also on the website: [seedsaas.com/docs/development](https://seedsaas.com/docs/development).
-
 Every `deno task` of the repository root, what it does, and where it is explained. The tasks
 themselves are in [`deno.jsonc`](../deno.jsonc).
 
@@ -16,14 +14,14 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `dev`                        | Starts Traefik unless one runs, then builds and starts the whole development stack              |
 | `compose`                    | Runs Compose for the project. Refuses a start when a host port it needs is taken               |
 | `proxy:network`              | Creates the shared `proxy` network when it is missing                                           |
-| `proxy:start`                | Starts Traefik on its own. It calls Docker, even under Podman                                   |
+| `proxy:start`                | Starts Traefik on its own, with the engine `CONTAINER_PROVIDER` names                           |
 | `proxy:stop`                 | Stops Traefik                                                                                   |
 | `vapid-key:create`           | Writes new web push keys to `infra/configs/vapid.json`                                          |
 | **Database**                 |                                                                                                 |
 | `db:migrate`                 | Applies the SQL migrations in `libs/server/db/migrations`                                       |
 | `db:seed`                    | Adds the demo data and the development administrator                                           |
 | `db:reset`                   | Drops, migrates and seeds a development database (`ENV=dev` only)                               |
-| `db:upgrade-18`              | Once per server: moves the data from Postgres 16 to 18 ([guide](postgres-18-upgrade.md))        |
+| `db:upgrade`                 | Once per server: moves the data from an older Postgres to 19 ([guide](postgres-upgrade.md))     |
 | `errors:setup`               | With the `errors` profile: makes GlitchTip's projects and fills the two DSNs ([guide](stack.md#error-tracking)) |
 | **Checks and tests**         |                                                                                                 |
 | `check`                      | `check:all` in a slot of `heavy.sh` (below the table)                                           |
@@ -33,6 +31,7 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `lint:check`, `lint:fix`     | Lint, or lint and fix                                                                           |
 | `fmt:check`, `fmt:fix`       | Check the format, or format                                                                     |
 | `ts:check`                   | Type check                                                                                      |
+| `audit`                      | Fails on a known advisory in a locked npm package; CI's `audit` step ([how to fix or accept one](woodpecker-ci-setup.md#overview)) |
 | `test`                       | Unit tests, in parallel; one file or folder too (below the table)                               |
 | `test:integration`           | Integration tests (Postgres, Valkey); one file or folder too                                    |
 | `test:integration:throwaway` | The same, against a Postgres and Valkey of their own, removed when it ends                      |
@@ -123,13 +122,13 @@ A push that changes only internal Markdown runs `deno task fmt:check` instead: r
 `README.md`, `docs/**/*.md` and `i18n/*.md`, the Markdown part of `markdown_only` in
 `.woodpecker/ci.yml`. Other Markdown, such as a blog post, runs the scoped check because tests
 parse it. `deno fmt` leaves out the Markdown of `docs/` and `media/demo/`, so the format check does
-not cover it. Their recording scripts (`docs/screenshots`, `media/demo/recipe`) are formatted,
-linted and type-checked like any other code. The hook skips a branch deletion, a branch with no
-change against `origin/main`, and a commit whose tree already passed the full check. It records
-such a tree only when the working tree matched the commit before and after the check, in
-`pre-push-passed/` inside the git directory, and a later green full check deletes records older
-than 14 days. A green scoped or format check records nothing. CI still runs `check` on every pull
-request.
+not cover it: a push that changes only `docs/` Markdown passes whatever that Markdown's wrapping.
+Their recording scripts (`docs/screenshots`, `media/demo/recipe`) are formatted, linted and
+type-checked like any other code. The hook skips a branch deletion, a branch with no change against
+`origin/main`, and a commit whose tree already passed the full check. It records such a tree only
+when the working tree matched the commit before and after the check, in `pre-push-passed/` inside
+the git directory, and a later green full check deletes records older than 14 days. A green scoped
+or format check records nothing. CI still runs `check` on every pull request.
 
 Two scripts run the browser tests that need a production-like server, as CI does:
 `e2e/spa/run.sh` for the SPA behind nginx and `e2e/mpa/run.sh` for the website. Each script's

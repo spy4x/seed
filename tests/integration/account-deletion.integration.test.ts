@@ -34,7 +34,7 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { expectVersion7Ids } from "./ids.ts"
-import { applyMigrations } from "./migrations.ts"
+import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
  * Deleting one's own account (#144) against a real Postgres: the request, the refusal while a group
@@ -42,7 +42,7 @@ import { applyMigrations } from "./migrations.ts"
  * the person. That last check reads the catalog for every foreign key to `users` and `auth_users`,
  * so a table added later is covered without touching this file.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -63,26 +63,26 @@ function totpCode(timestamp: number): string {
   }).generate({ timestamp })
 }
 
-/** Runs `body` against a fresh schema with every migration applied, and drops the schema after. */
+/** Runs `body` against a copy of the migrated database, and drops the copy after. */
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
   const settings = buildPostgresOptions(requireDbConnection())
   const admin = postgres({ ...settings, max: 1, onnotice: () => {} })
-  const schema = `account_deletion_test_${uuidV7().replaceAll("-", "")}`
+  const database = `account_deletion_test_${uuidV7().replaceAll("-", "")}`
   const sql = postgres({
     ...settings,
     max: 10,
     transform: postgres.camel,
-    // Named after the schema, so `waitUntilBlockedBy` sees this file's connections only.
-    connection: { options: `-c search_path=${schema}`, application_name: schema },
+    database,
+    // Named after the database, so `waitUntilBlockedBy` sees this file's connections only.
+    connection: { application_name: database },
     onnotice: () => {},
   })
   try {
-    await admin`CREATE SCHEMA ${admin(schema)}`
-    await applyMigrations(sql)
+    await createTestDatabase(admin, database)
     await body(sql)
   } finally {
     await sql.end({ timeout: 5 })
-    await admin`DROP SCHEMA IF EXISTS ${admin(schema)} CASCADE`
+    await dropTestDatabase(admin, database)
     await admin.end({ timeout: 5 })
   }
 }
@@ -247,8 +247,8 @@ async function rowsPointingAt(sql: postgres.Sql, userId: number): Promise<Record
 /**
  * Waits until another connection of this file's pool is stuck behind a lock that backend `pid`
  * holds, and answers that connection's backend. Only this pool's connections count: on CI the test
- * files run in parallel against one database, and another file's `CREATE INDEX CONCURRENTLY` waits
- * for every open transaction, `pid`'s included, so it would pass for the request (#655). When `request` is the call expected to queue and it finishes first,
+ * files run in parallel on one Postgres server, and a connection of another file must never pass
+ * for the request. When `request` is the call expected to queue and it finishes first,
  * this fails with its result rather than a bare timeout. The 30 s deadline is a margin for a
  * stalled CI host: locally the wait takes under 200 ms even with every CPU busy.
  */
@@ -257,6 +257,11 @@ async function waitUntilBlockedBy(
   pid: number,
   request?: Promise<unknown>,
 ): Promise<number> {
+  // The filter below matches nothing on a connection that is not named after its database.
+  const [{ named }] = await sql<{ named: boolean }[]>`
+    SELECT current_setting('application_name') = current_database() AS named
+  `
+  if (!named) throw new Error(`the connection is not named after its database (withSchema)`)
   let settled: { value: unknown } | null = null
   request?.then((value) => settled = { value }, (value) => settled = { value })
   const deadline = Date.now() + 30_000

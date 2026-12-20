@@ -1,6 +1,7 @@
 /**
- * The container healthcheck of every server service: the API, the MPA and the SPA's and admin
- * app's dev servers (`infra/compose`). It runs unchanged on Deno, Node and Bun. It exits 0 when the service is healthy, 1 when not.
+ * The container healthcheck of the API, the MPA and the SPA's and admin app's dev servers
+ * (`infra/compose`). It runs unchanged on Deno, Node and Bun. It exits 0 when the service is
+ * healthy, 1 when not.
  * The port comes from `HEALTHCHECK_PORT`, which each service sets in its environment.
  *
  * Given a path as its argument (`apps/healthcheck.ts /api/health`), it sends `GET` to that path on

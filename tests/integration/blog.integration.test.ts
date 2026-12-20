@@ -63,7 +63,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * show a draft or a scheduled post, and the `blog.publish` job that publishes at the time and
  * queues the newsletter issue once ever.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -271,8 +271,10 @@ Deno.test(`blog: writes, audit rows and the checks every write makes`, async (t)
     const maya = await operator(sql)
     const id = uuidV7()
 
+    let created: unknown
     await t.step(`creates a draft by the operator, with their name, and audits it`, async () => {
       const post = await blog.create(id, fields(`hello-world`), maya)
+      created = post
       expect(post).toMatchObject({
         status: `draft`,
         version: 1,
@@ -287,7 +289,7 @@ Deno.test(`blog: writes, audit rows and the checks every write makes`, async (t)
       `answers a retried create with the first post and writes nothing more`,
       async () => {
         const again = await blog.create(id, fields(`hello-world`), maya)
-        expect(again.version).toBe(1)
+        expect(again).toEqual(created)
         expect(await auditKinds(sql, id)).toEqual([BLOG_AUDIT_KINDS.created])
         const other = await operator(sql, `Lee Park`)
         expect((await rejection(blog.create(id, fields(`hello-world`), other))).code).toBe(
@@ -936,6 +938,43 @@ Deno.test(`blog: a scheduled post goes live through its job, and is emailed once
       expect(again.newsletterList).toBe(`news`)
       expect(await issues(sql, id)).toEqual(before)
     })
+  })
+})
+
+Deno.test(`blog: two runs of a post's job at once queue its newsletter once`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const id = uuidV7()
+    await sql`INSERT INTO subscribers (list_id, email, key, subscribed_at)
+      VALUES ('news', 'ada@example.com', 'k1', now())`
+    await blog.create(id, fields(`launch`), maya)
+    await blog.publish(id, 1, null, `news`, maya)
+
+    // Both runs wait in the live check, between the job's two transactions, until both have
+    // reached it: then both enter the second one together, and only its row lock keeps the
+    // second run from reading `newsletter_sent_at` before the first has set it.
+    const site = liveSite(sql)
+    let waiting = 0
+    const bothAsked = Promise.withResolvers<void>()
+    const job = blogPublishJob({
+      sql,
+      fetch: async (input, init) => {
+        const response = await site(input, init)
+        if (++waiting === 2) bothAsked.resolve()
+        await bothAsked.promise
+        return response
+      },
+      brand: BRAND,
+      setup: SETUP,
+      log: () => {},
+    })
+
+    const runs = await Promise.allSettled([job(jobEvent(id)), job(jobEvent(id))])
+
+    expect(runs.map((run) => run.status)).toEqual([`fulfilled`, `fulfilled`])
+    expect(await issues(sql, id)).toEqual({ rows: 1, jobs: 1 })
+    expect((await blog.get(id))!.newsletterSentAt).not.toBeNull()
   })
 })
 

@@ -44,6 +44,8 @@ const ADMIN = 2
 const EDITOR = 3
 const VIEWER = 4
 const STRANGER = 5
+/** A caller `stack().call` sends with no session at all. */
+const NO_SESSION = 0
 /** The time the handlers read; a test that needs another passes it to `stack`. */
 const NOW = new Date("2026-10-01T10:00:00Z")
 
@@ -75,6 +77,7 @@ function stack(
     now = NOW,
     trialRequiresCard = true,
     promotionCodes = false,
+    tax = false,
     members = 1,
     handedOver = false,
     trialGroup = null,
@@ -96,6 +99,7 @@ function stack(
     now?: Date
     trialRequiresCard?: boolean
     promotionCodes?: boolean
+    tax?: boolean
   } = {},
 ) {
   const recorder: Recorder = { checkouts: [], portals: [] }
@@ -130,6 +134,7 @@ function stack(
     graceDays: 7,
     trialRequiresCard,
     promotionCodes,
+    tax,
     now: () => now,
     plans,
   }
@@ -158,7 +163,9 @@ function stack(
     const app = new Hono<APIContext>()
     app.use("*", async (c, next) => {
       c.set("requestId", "req-billing")
-      c.set("auth", buildAuthData({ user: { id: userId }, session: { userId } }))
+      if (userId !== NO_SESSION) {
+        c.set("auth", buildAuthData({ user: { id: userId }, session: { userId } }))
+      }
       await next()
     })
     app.route("/groups/:groupId/billing", route)
@@ -301,6 +308,17 @@ describe("billing over REST", () => {
     })
   })
 
+  it("refuses a person's trial to a request without a session", async () => {
+    const response = await stack({ trialGroup: OTHER_GROUP }).call(
+      NO_SESSION,
+      "GET",
+      "/billing/trial",
+    )
+
+    expect(response.status).toBe(401)
+    expect(await code(response)).toBe("AUTH_REQUIRED")
+  })
+
   it("asks for a card to start a trial unless the setup says a trial needs none", async () => {
     const withCard = stack()
     const withoutCard = stack({ trialRequiresCard: false })
@@ -330,6 +348,23 @@ describe("billing over REST", () => {
       allowPromotionCodes: true,
     })
     expect(off.recorder.checkouts[0]).not.toHaveProperty("allowPromotionCodes")
+  })
+
+  it("has checkout collect tax only when the setup turns it on", async () => {
+    const trial = stack({ tax: true })
+    const returning = stack({ tax: true, customer: "cus_1" })
+    const off = stack()
+
+    await trial.call(OWNER, "POST", "/checkout", { planId: "pro" })
+    await returning.call(OWNER, "POST", "/checkout", { planId: "pro" })
+    await off.call(OWNER, "POST", "/checkout", { planId: "pro" })
+
+    expect(trial.recorder.checkouts[0]).toMatchObject({ trialDays: 14, automaticTax: true })
+    expect(returning.recorder.checkouts[0]).toMatchObject({
+      customerId: "cus_1",
+      automaticTax: true,
+    })
+    expect(off.recorder.checkouts[0]).not.toHaveProperty("automaticTax")
   })
 
   it("tells the owner, and no one else, that the trial ends soon", async () => {

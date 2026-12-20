@@ -57,7 +57,7 @@ export default {
   "GroupActivity.forbiddenHint": "Se precisar saber o que mudou, peça a um administrador.",
   "GroupActivity.loading": "Carregando a atividade…",
   "GroupActivity.empty": "Nada aconteceu por aqui ainda.",
-  "GroupActivity.emptyHint": "As mudanças no grupo e nas notas dele aparecem aqui.",
+  "GroupActivity.emptyHint": "As mudanças no grupo, nas notas e nas etiquetas dele aparecem aqui.",
   "GroupActivity.emptyHintGroupOnly": "As mudanças no grupo aparecem aqui.",
   "GroupActivity.loadingMore": "Carregando…",
   "GroupActivity.loadMore": "Carregar mais",
@@ -440,6 +440,11 @@ export default {
   "Import.undo": "Desfazer a importação",
   "Import.undoing": "Desfazendo…",
   "Import.cancel": "Cancelar",
+  "Import.cancelImport": "Cancelar a importação",
+  "Import.cancelling": "Cancelando…",
+  "Import.cancelTitle": "Cancelar esta importação?",
+  "Import.cancelText": "O arquivo e a prévia dele são excluídos. Nada dele foi salvo.",
+  "Import.cancelKeep": "Manter",
   "Import.undone": "Importação desfeita",
   "Import.gone": "Esta importação não existe mais",
   "Import.goneText": "Um arquivo que nunca foi importado é removido depois de um dia.",
@@ -467,7 +472,7 @@ export default {
     "other": "{count} notas importadas",
   },
   "ImportNotes.undoTitle": {
-    "one": "Excluir a nota desta importação?",
+    "one": "Excluir {count} nota desta importação?",
     "many": "Excluir as {count} notas desta importação?",
     "other": "Excluir as {count} notas desta importação?",
   },
@@ -564,6 +569,7 @@ export default {
     "other": "Mostrando os primeiros {shown} de {count} membros.",
   },
   "GroupMembers.you": "você",
+  "GroupMembers.guest": "Visitante",
   "GroupMembers.lastSeen": "Visto por último <value>{when}</value>",
   "GroupMembers.saving": "Salvando…",
   "GroupMembers.actions": "Ações para {name}",
@@ -661,7 +667,8 @@ export default {
   "Groups.roleEditor": "Editor",
   "Groups.roleAdmin": "Administrador",
   "Groups.roleOwner": "Dono",
-  "Groups.loadFailed": "Não foi possível carregar os grupos",
+  "Groups.loadFailed":
+    "Não foi possível carregar seus grupos. Verifique sua conexão e tente de novo.",
   "Groups.deleteFailed": "Não foi possível excluir o grupo",
   "Groups.restoreFailed": "Não foi possível restaurar o grupo",
   "InvitationNew.back": "Voltar para os membros",
@@ -925,7 +932,7 @@ export default {
   "OverviewScreen.lastMonth": "Mês passado",
   "OverviewScreen.custom": "Personalizado…",
   "OverviewScreen.period": {
-    "one": "{range}, comparado com o dia anterior",
+    "one": "{range}, comparado com o período anterior de {count} dia",
     "many": "{range}, comparado com os {count} de dias anteriores",
     "other": "{range}, comparado com os {count} dias anteriores",
   },
@@ -1276,16 +1283,16 @@ export default {
   "NoteMessages.conflict": "Alguém alterou esta nota depois que você a abriu.",
   "NoteMessages.deleteConflict": "Alguém alterou essa nota, então ela não foi excluída.",
   "NoteMessages.gone": "Esta nota foi excluída.",
-  "NoteMessages.load": "Não foi possível carregar as notas",
+  "NoteMessages.load": "Não foi possível carregar as notas.",
   "NoteMessages.create": "Não foi possível criar a nota. Tente de novo.",
-  "NoteMessages.save": "Não foi possível salvar a nota",
-  "NoteMessages.delete": "Não foi possível excluir a nota",
-  "NoteMessages.move": "Não foi possível mover as notas",
+  "NoteMessages.save": "Não foi possível salvar a nota.",
+  "NoteMessages.delete": "Não foi possível excluir a nota.",
+  "NoteMessages.move": "Não foi possível mover as notas.",
   "NoteMessages.moveOffline":
     "Você precisa de conexão para mover notas. Tente de novo quando estiver online.",
   "NoteMessages.moveNone": "Selecione as notas que você quer mover.",
   "NoteMessages.moveUnsaved": "Salve ou descarte suas alterações antes de mover a nota.",
-  "NoteMessages.restore": "Não foi possível restaurar a nota",
+  "NoteMessages.restore": "Não foi possível restaurar a nota.",
   "NoteMessages.restoreOffline":
     "Você precisa de conexão para restaurar uma nota. Tente de novo quando estiver online.",
   "NoteMessages.restoreGone": "Essa nota não está mais entre as notas excluídas.",
@@ -1388,17 +1395,17 @@ export default {
     "other": "Notas movidas",
   },
   "NoteToasts.moved": {
-    "one": "A nota foi movida para {group}.",
+    "one": "{count} nota foi movida para {group}.",
     "many": "{count} de notas foram movidas para {group}.",
     "other": "{count} notas foram movidas para {group}.",
   },
   "NoteToasts.movedElsewhere": {
-    "one": "A nota foi movida para o outro grupo.",
+    "one": "{count} nota foi movida para o outro grupo.",
     "many": "{count} de notas foram movidas para o outro grupo.",
     "other": "{count} notas foram movidas para o outro grupo.",
   },
   "NoteWidgets.previousPeriod": {
-    "one": "dia anterior",
+    "one": "{count} dia anterior",
     "many": "{count} de dias anteriores",
     "other": "{count} dias anteriores",
   },
@@ -1423,7 +1430,7 @@ export default {
   "NoteWidgets.seriesFrom": "De {first} para {last}",
   "NoteWidgets.seriesCurrent": "Este período",
   "NoteWidgets.seriesPrevious": {
-    "one": "O dia anterior",
+    "one": "O período anterior ({count} dia)",
     "many": "Os {count} de dias anteriores",
     "other": "Os {count} dias anteriores",
   },
@@ -1437,7 +1444,7 @@ export default {
   "OfflineStatus.deletedTag": "Etiqueta excluída",
   "OfflineStatus.dismiss": "Fechar",
   "OfflineStatus.held": {
-    "one": "Uma nota está esperando você decidir sobre uma etiqueta abaixo. Nada foi perdido.",
+    "one": "{count} nota está esperando você decidir sobre uma etiqueta abaixo. Nada foi perdido.",
     "many":
       "{count} de notas estão esperando você decidir sobre uma etiqueta abaixo. Nada foi perdido.",
     "other":
@@ -1520,7 +1527,6 @@ export default {
   "ProfileAccount.notSet": "Não informado",
   "ProfileAccount.editName": "Editar<hidden> nome</hidden>",
   "ProfileAccount.email": "E-mail",
-  "ProfileAccount.enterCode": "Digitar código",
   "ProfileAccount.addEmail": "Adicionar<hidden> e-mail</hidden>",
   "ProfileAccount.changeEmail": "Alterar<hidden> e-mail</hidden>",
   "ProfileAccount.editTitle": "Editar nome",
@@ -1554,13 +1560,37 @@ export default {
     "Você pode pedir um arquivo por dia. Tente de novo hoje, depois das {time}.",
   "ProfileExport.tooSoonTomorrow":
     "Você pode pedir um arquivo por dia. Tente de novo amanhã, depois das {time}.",
+  "DigestUnsubscribe.title": "Parar o resumo semanal",
+  "DigestUnsubscribe.question": "Parar de receber o resumo semanal por e-mail?",
+  "DigestUnsubscribe.submit": "Parar o resumo",
+  "DigestUnsubscribe.unsubscribing": "Parando…",
+  "DigestUnsubscribe.unavailable":
+    "Não foi possível parar o resumo agora. Tente de novo mais tarde.",
+  "DigestUnsubscribe.doneTitle": "O resumo foi desativado",
+  "DigestUnsubscribe.doneText": "Você não vai mais receber o resumo semanal por e-mail.",
+  "DigestUnsubscribe.settings": "Configurações de notificações",
+  "DigestUnsubscribe.invalidTitle": "Este link não funciona",
+  "DigestUnsubscribe.invalidText":
+    "O link está incompleto ou não funciona mais. Abra o link do último resumo que você recebeu por e-mail.",
   "ProfileNotifications.emptyTitle": "Nenhum dispositivo ainda",
   "ProfileNotifications.emptyText": "Adicione este navegador para receber notificações nele.",
-  "ProfileNotifications.device": "Dispositivo {id}",
+  "ProfileNotifications.unknownDevice": "Dispositivo desconhecido",
+  "ProfileNotifications.thisDevice": "Este dispositivo",
   "ProfileNotifications.added": "Adicionado em {date}",
-  "ProfileNotifications.remove": "Remover<hidden> dispositivo {id}</hidden>",
+  "ProfileNotifications.remove": "Remover<hidden> {device}, adicionado em {date}</hidden>",
   "ProfileNotifications.working": "Aguarde…",
   "ProfileNotifications.add": "Adicionar este dispositivo",
+  "ProfileWeeklyDigest.title": "Resumo semanal",
+  "ProfileWeeklyDigest.on": "Resumo semanal por e-mail",
+  "ProfileWeeklyDigest.onHint": "O que outras pessoas mudaram nos seus grupos, uma vez por semana.",
+  "ProfileWeeklyDigest.weekday": "Dia",
+  "ProfileWeeklyDigest.hour": "Hora",
+  "ProfileWeeklyDigest.save": "Salvar",
+  "ProfileWeeklyDigest.next": "Próximo resumo: {date}",
+  "ProfileWeeklyDigest.loadFailed":
+    "Não foi possível ler sua configuração do resumo agora. Tente novamente mais tarde.",
+  "ProfileWeeklyDigest.saveFailed":
+    "Não foi possível salvar sua configuração do resumo agora. Tente novamente mais tarde.",
   "ProfilePicture.network":
     "Não foi possível enviar sua foto. Confira sua conexão e tente de novo.",
   "ProfilePicture.offline": "Você está offline. Envie sua foto quando estiver online de novo.",
@@ -1735,7 +1765,7 @@ export default {
   "ProfileView.profileSavedBody": "Seu perfil foi atualizado.",
   "ProfileView.passwordChanged": "Senha alterada",
   "ProfileView.tokensRevoked": {
-    "one": "Seu token de API foi revogado.",
+    "one": "{count} token de API foi revogado.",
     "many": "Seus {count} de tokens de API foram revogados.",
     "other": "Seus {count} tokens de API foram revogados.",
   },
@@ -1831,6 +1861,7 @@ export default {
   "SignInMethods.addedUsed": "Adicionada em <added></added> · Último uso <used></used>",
   "SignInMethods.addedUnused": "Adicionada em <added></added> · Ainda não usada",
   "SignInMethods.usedHere": "Usada neste dispositivo",
+  "SignInMethods.linkedAccount": "Conta vinculada",
   "SignInMethods.onlyPasskey": "Esta é sua única forma de entrar, então você não pode removê-la.",
   "SignInMethods.onlyLinked":
     "Esta é sua única forma de entrar, então você não pode desvinculá-la.",
@@ -2011,7 +2042,7 @@ export default {
   "Tags.emptyHintPlain": "Crie etiquetas para encontrar tudo fácil depois.",
   "Tags.edit": "Editar {name}",
   "Tags.showNotes": {
-    "one": "Mostrar a nota com a etiqueta {name}",
+    "one": "Mostrar {count} nota com a etiqueta {name}",
     "many": "Mostrar as {count} de notas com a etiqueta {name}",
     "other": "Mostrar as {count} notas com a etiqueta {name}",
   },
@@ -2175,9 +2206,9 @@ export default {
   "AccountDelete.blocked":
     "Você é dono de grupos que outras pessoas ainda usam ou pagam. Resolva cada um deles primeiro e depois volte aqui.",
   "AuthScreen.demoNote":
-    "Esta é uma demonstração pública, apagada toda noite. Contas novas já vêm com dados de exemplo para explorar.",
+    "Esta é uma demonstração pública, apagada toda noite. Contas novas já vêm com dados de exemplo para explorar. O painel de administração da demonstração também é público, então até a limpeza da noite outros visitantes podem ver seu e-mail e seu endereço IP.",
   "AuthScreen.demoGuestNote":
-    "Esta é uma demonstração pública, apagada toda noite. Toda conta nova, de visitante ou não, já vem com dados de exemplo para explorar.",
+    "Esta é uma demonstração pública, apagada toda noite. Toda conta nova, de visitante ou não, já vem com dados de exemplo para explorar. O painel de administração da demonstração também é público, então até a limpeza da noite outros visitantes podem ver seu e-mail e seu endereço IP.",
   "AuthScreen.tryFirst": "Experimente o app primeiro ou crie uma conta com seu e-mail.",
   "AuthScreen.invitedTitle": "Você foi convidado para um grupo",
   "AuthScreen.invitedSignIn": "Entre para ver o convite e participar.",
@@ -2230,6 +2261,10 @@ export default {
   "AuthScreen.continueWith": "Continuar com {provider}",
   "Honeypot.label": "Deixe este campo em branco",
   "ConfirmSignUpScreen.failed": "Não foi possível criar sua conta",
+  "AppSignInScreen.title": "Termine no app",
+  "AppSignInScreen.openApp": "Você começou a entrar pelo app. Volte ao app para terminar.",
+  "AppSignInScreen.signInHere": "Entrar aqui mesmo",
+  "AppSignInScreen.pending": "Fazendo você entrar…",
   "ConfirmSignUpScreen.title": "Criar uma conta nova?",
   "ConfirmSignUpScreen.goneTitle": "Nada para confirmar",
   "ConfirmSignUpScreen.gone":
@@ -2273,7 +2308,7 @@ export default {
     "other":
       "Digite o código do e-mail enviado para <email>{email}</email>. Ele funciona uma vez, por {count} minutos. Até lá, você continua entrando com <current>{current}</current>.",
   },
-  "EmailScreen.confirm": "Confirmar e-mail",
+  "EmailScreen.verify": "Confirmar e-mail",
   "EmailScreen.noMail": "Não recebeu? <button>Enviar novo código</button>",
   "EmailScreen.changeProvider":
     "Vamos enviar um código para o novo e-mail. Seu e-mail muda assim que você digitar o código. Você continua entrando com {providers}.",
@@ -2376,4 +2411,5 @@ export default {
   "GroupSpreadsheets.readme":
     "Os dados do grupo em planilhas: um arquivo CSV para cada tipo de item, em UTF-8 e com uma linha de cabeçalho. Datas e horários estão no formato ISO 8601, em UTC. Para levar o grupo para outro app, baixe o arquivo JSON: só ele pode ser importado.",
   "GroupSpreadsheets.notSpreadsheets": "Não disponível como planilha (está no arquivo JSON):",
+  "FirstGroup.name": "Pessoal",
 } satisfies Catalog

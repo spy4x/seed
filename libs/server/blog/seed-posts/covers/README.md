@@ -1,51 +1,77 @@
 # Covers of Seed's blog posts
 
-Every post of seedsaas.com's blog has one cover: an editorial illustration made by an image model
-in one house style, so the blog list and link previews read as one set. Each post has three files:
+Every post of seedsaas.com's blog has one cover: an editorial illustration hand-written as SVG
+code in one house style, so the blog list and link previews read as one set. Each post has one
+file, `<slug>.svg`, with `viewBox="0 0 1600 900"` (16:9): sharp at every width, so the pages
+need no smaller copies.
 
-- `<slug>.webp`: 1600×900 (16:9), for the post page and link previews;
-- `<slug>-960.webp`: 960×540, for a phone's full-width cover;
-- `<slug>-640.webp`: 640×360, for the post list.
-
-Translations share their original's cover: a post with a `translationOf` slug uses the files of
+Translations share their original's cover: a post with a `translationOf` slug uses the file of
 the slug it translates and has no cover of its own.
 
-The `hono-saas-starter` cover is a hand-drawn placeholder, made without an image model: replace it
-with `deno task blog:cover`, and do not copy the approach.
+The website serves a cover from its own origin, so an SVG opened at its address could run script.
+Two locks stop it. `checkCoverSvg` in `blog-cover.ts` searches the text for what it refuses:
+script, event attributes, `<foreignObject>`, `<image>`, `<text>`, `<meta>`, a namespace other
+than SVG and xlink, `javascript:`, `@import`, an `href` or `url(` that does not start with `#`,
+a `<!DOCTYPE`, numeric character references and backslash escapes. It is a list of patterns, not
+a parser, so a reviewer still looks at each cover. `blog-cover.test.ts` runs it over every
+committed cover, so a hand edit that adds one fails the check. The covers route sends each SVG
+with a Content-Security-Policy that blocks script.
+
+`webp-route-fixture.webp` is no post's cover: it is one white pixel that proves the covers route
+still serves WebP, the format of covers that products drew before SVG.
 
 ## The house style
 
 `HOUSE_STYLE` in `blog-cover.ts` is the source; the script sends it before every scene.
 
-- Flat vector shapes in a gentle isometric view, soft paper grain, soft shadows and generous empty
-  space: calm editorial art, like a technology magazine's.
+- Flat vector shapes in a gentle isometric view, soft shadows and generous empty space: calm
+  editorial art, like a technology magazine's. No paper grain or other full-canvas filter: an
+  `feTurbulence` overlay cost 175-300 ms of paint per cover on a slow phone.
 - One accent, Seed's violet (`#59168B`, the brand's `oklch(0.381 0.176 305)` from
   `libs/ui/brand.css`), with its lavender tints, warm greys and charcoal, on a muted lavender-grey
-  background of its own, so the picture sits well on the site's light and dark themes alike.
+  background of its own. The site's dark theme dims every cover (`apps/mpa/styles.css`), so the
+  background stays light and the SVG holds no dark variant.
 - One subject that shows the post's point as a metaphor: a plant on a server, a bridge with a
   ferry below it, a scale.
+- A composition that survives the link-preview card. The card (`apps/mpa/screenshots/blog-og.html`)
+  is 1200×630 and gives the cover its right 600 px (the left in Arabic), cropped to fill. The cover
+  scales by 630 / 900 = 0.7 to 1120×630, so only the middle 600 px shows: canvas x 371 to 1229, full
+  height. The 120 px fade on the cover's title-side edge hides the first 171 px of that (x 371 to 543,
+  or x 1058 to 1229 in Arabic). So the whole subject sits between x 400 and 1200 of the 1600 px
+  canvas, its key parts between about x 550 and 1050, and the sides stay calm background.
 - Never text, letters or numbers, logos or brand marks, code, screenshots, interface mockups,
   people, cartoon characters, memes or photorealism.
 
 ## Making a cover for a new post
 
 Read the post, pick one scene that shows its point as a metaphor, and run, from the repository
-root, on a machine where the Antigravity CLI (`agy`) is installed and signed in:
+root, on a machine where the Codex CLI (`codex`) is installed and signed in:
 
 ```sh
 deno task blog:cover <slug> "A sealed glass terrarium with a thriving plant inside, sitting on a table, while a faded cloud floats above it."
 ```
 
-The script asks `agy` to make a 16:9 picture with its image tool, which answers 1344×756 and
-takes no size, so ImageMagick (`magick` must be installed) enlarges and crops it from the middle.
-It writes the three files here at WebP quality 80 with all metadata stripped. A picture takes a
-minute or two, and needs no API key: the Google AI plan `agy` is signed in to pays for it.
+The script runs `codex exec` in this folder, where its sandbox lets it write, and asks it to
+hand-write the house style and the scene as one SVG, with no image tool, no download and no
+`<text>`, into `.<slug>.draft.svg`. It checks the draft with `checkCoverSvg`, keeps it as
+`<slug>.svg` and removes the draft either way; a draft that breaks a rule fails the run and names
+the rule. A cover takes three to five minutes, and each CLI stops after ten. The script prints the
+cover's path and which CLI drew it.
 
-Look at the result before you commit it, beside the other covers
-(`magick montage *-640.webp -tile 3x -geometry 400x225+8+8 sheet.png`). Run it again with a
-clearer scene when the picture shows text, a colour outside the palette, or a style the set does
-not share. Then add the post's alt text to the table below and set the post's `cover`
-(`covers/<slug>.webp`) and `coverAlt`; each translation sets `coverAlt` in its own language.
+When Codex cannot draw (it is not installed, its run fails, or it saves no draft), the script
+sends the same request to Claude on Opus (`claude -p … --model opus`), then to Gemini through
+the Antigravity CLI (`agy -p … --model "Gemini 4 Neon (Medium)"`); one of the three must be
+installed and signed in. A draft that breaks a rule is not handed on: the run fails with it.
+Claude gets only its Write tool and may write only in this folder (`--tools Write
+--permission-mode acceptEdits`). The Antigravity CLI has no option that confines it: its
+`--sandbox` and `--mode accept-edits` still let it run commands and write outside this folder, so
+it runs with `--dangerously-skip-permissions`. Read its draft before you commit it.
+
+Look at the result before you commit it, beside the other covers: open it in a browser, or
+render it to a PNG at 1600×900. Run it again with a clearer scene when the picture is empty or
+broken, shows a colour outside the palette, a style the set does not share, or not its scene.
+Then add the post's alt text to the table below and set the post's `cover` (`covers/<slug>.svg`)
+and `coverAlt`; each translation sets `coverAlt` in its own language.
 
 ## Alt text
 
@@ -53,8 +79,11 @@ What each cover shows, in one sentence; a post's `coverAlt` takes it.
 
 | Slug                                               | Alt text                                                                                                                                             |
 | -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `account-deletion-and-data-export-gdpr`            | A raised bed of violet plants with one patch of fresh soil where a plant was lifted out, and a sealed violet crate with a leaf on its lid beside it. |
 | `admin-panel-for-every-feature`                    | A row of potted violet plants on a shelf, each with its own round gauge on the control desk in front of it.                                          |
+| `best-open-source-saas-boilerplates`               | Ten young plants of different kinds, each in its own plain pot, on a curved wooden shelf, with a violet seedling in a violet pot in the middle.      |
 | `ctrl-k-command-palette-offline`                   | A blank violet keyboard key glows on a desk beside an unplugged cable, and four paper cards rise from it, showing a moon, a sun, a page and a house. |
+| `deno-vs-node-vs-bun-for-saas`                     | Three different watering cans, a tall violet one, a round grey one and a small charcoal one, pour water onto the same young violet plant in a pot.   |
 | `deploy-saas-to-one-hetzner-server`                | A single server tower on a small grassy island with a young plant growing from its top, and a path leading to it from a seed packet.                 |
 | `free-saas-boilerplate`                            | Seven young plants in starter pots on a wooden shelf behind an open garden gate.                                                                     |
 | `hono-saas-starter`                                | A violet flame alone in a stone bowl on bare ground, beside a glass greenhouse full of violet plants with the same flame at its centre.              |
@@ -74,6 +103,7 @@ What each cover shows, in one sentence; a post's `coverAlt` takes it.
 | `seed-runs-on-deno-node-and-bun`                   | A violet seedling in a pot on top of a hill, with three paths leading up to it: stepping stones, wooden planks and gravel.                           |
 | `self-hosted-saas-backup-and-restore`              | A violet plant on a server on one island, and on another a sealed jar with a cutting of it beside a pot it is replanted into.                        |
 | `shipfast-alternatives`                            | Seven sailboats of different shapes lined up on calm water, one of them violet.                                                                      |
+| `shipfast-vs-supastarter-vs-makerkit`              | Three toolboxes of different sizes on a wooden shelf, each with a blank price tag, beside an open violet seed packet and a sprouting seedling.       |
 | `start-a-product-from-seed-and-keep-its-updates`   | A large violet plant and a young cutting of it in a separate pot, joined by a thin line carrying drops from one to the other.                        |
 | `supastarter-alternatives`                         | A long violet rowing boat with many oars and empty seats, tied to a pier where a grey yacht with a blank price tag is moored.                        |
 | `turn-web-app-into-android-and-ios-apps`           | Two empty wooden frames, a tall one and a narrow one, stand on a ledge in front of a garden bed, with one violet plant seen through the tall frame.  |

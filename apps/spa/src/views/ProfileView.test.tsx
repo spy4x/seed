@@ -30,6 +30,8 @@ import { sessionState } from "../state/session.ts"
 import { toasts } from "../state/toasts.ts"
 import { ProfileView } from "./ProfileView.tsx"
 import { configureModules } from "../modules.ts"
+import { weeklyDigestCalls } from "../state/weekly-digest.ts"
+import type { WeeklyDigestSetting, WeeklyDigestState } from "@domain/notifications"
 
 const window = new Window({ url: "http://app.localhost/" })
 const NAMES = [
@@ -345,6 +347,46 @@ describe("ProfileView", () => {
       await act(() => answerRetry())
       await settle()
       expect(retry()?.textContent).not.toContain("Loading sign-in methods")
+    } finally {
+      globalThis.fetch = refuse
+    }
+  })
+
+  it("ends the wait and says the server is out of reach when the password change cannot be sent", async () => {
+    const methods: SignInMethodsResponse = {
+      methods: [{
+        id: 3,
+        kind: "password",
+        email: "ada@example.com",
+        current: true,
+        canUnlink: false,
+      }],
+      available: [],
+      providerProofUntil: null,
+      emailLink: false,
+    }
+    const refuse = answer({ "/api/auth/methods": () => Response.json(methods) })
+    const answered = globalThis.fetch
+    globalThis.fetch = (input, init) =>
+      String(input).endsWith("/api/auth/password/change")
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : answered(input, init)
+    try {
+      await open("/profile/security", <ProfileView section="security" />)
+      await settle()
+      await act(() => root!.querySelector<HTMLElement>("[data-e2e=password-open]")!.click())
+      await typeInto("password-current", "the old password")
+      await typeInto("password-new", "a long new password")
+      await submitAt("password-new")
+      await settle()
+
+      const dialog = root!.querySelector<HTMLDialogElement>("dialog[data-e2e=password-dialog]")
+      expect(dialog?.open).toBe(true)
+      expect(dialog?.querySelector("[role=alert]")?.textContent)
+        .toBe("Can't reach the server. Try again.")
+      // The shared button marks a wait with `aria-busy`, never with `disabled`.
+      expect(dialog?.querySelector("[data-e2e=password-save]")?.hasAttribute("aria-busy"))
+        .toBe(false)
     } finally {
       globalThis.fetch = refuse
     }
@@ -726,18 +768,22 @@ describe("ProfileView", () => {
 
   describe("push key", () => {
     const UNAVAILABLE = "Can't add this device right now. Try again later."
-    /** The push section once the page's reads settled, with `key` answering the key's read. */
+    let refuse: typeof fetch | null = null
+    afterEach(() => {
+      if (refuse) globalThis.fetch = refuse
+      refuse = null
+    })
+    /**
+     * The push section once the page's reads settled, with `key` answering every read of the key
+     * until the test ends.
+     */
     async function pushSection(key: () => Promise<Response>) {
-      const refuse = globalThis.fetch
+      const others = refuse = globalThis.fetch
       globalThis.fetch = (input, init) =>
-        String(input).endsWith("/api/push/public-key") ? key() : refuse(input, init)
-      try {
-        await open("/profile/notifications", <ProfileView section="notifications" />)
-        await settle()
-        return () => root!.querySelector("[data-e2e=push-devices]")!.textContent
-      } finally {
-        globalThis.fetch = refuse
-      }
+        String(input).endsWith("/api/push/public-key") ? key() : others(input, init)
+      await open("/profile/notifications", <ProfileView section="notifications" />)
+      await settle()
+      return () => root!.querySelector("[data-e2e=push-devices]")!.textContent
     }
     const press = () =>
       act(() => root!.querySelector<HTMLElement>("[data-e2e=push-register]")!.click())
@@ -759,7 +805,60 @@ describe("ProfileView", () => {
       expect(text()).toContain(UNAVAILABLE)
 
       await press()
+      await settle()
       expect(text()).toContain(UNAVAILABLE)
+    })
+
+    it("reads the key again when Add this device is pressed after a failed read", async () => {
+      let reads = 0
+      const text = await pushSection(() => {
+        reads++
+        return reads === 1
+          ? Promise.reject(new TypeError("Failed to fetch"))
+          : Promise.resolve(Response.json({ publicKey: "AQAB" }))
+      })
+      expect(text()).toContain(UNAVAILABLE)
+
+      // The second read answers, so the browser is asked; this DOM has no service worker.
+      await press()
+      await settle()
+      expect(reads).toBe(2)
+      expect(text()).not.toContain(UNAVAILABLE)
+      expect(text()).toContain("Could not add this device.")
+    })
+
+    it("registers this browser under the device id it stored before, not a new one", async () => {
+      const subscription = {
+        toJSON: () => ({
+          endpoint: `https://push.example.invalid/kept`,
+          keys: { auth: `auth`, p256dh: `p256dh` },
+        }),
+      }
+      const registration = { pushManager: { subscribe: () => Promise.resolve(subscription) } }
+      Object.defineProperty(navigator, `serviceWorker`, {
+        configurable: true,
+        value: {
+          ready: Promise.resolve(registration),
+          getRegistration: () => Promise.resolve(undefined),
+        },
+      })
+      localStorage.setItem(`push:device-id`, `device-kept`)
+      const real = profileStore.registerPush
+      const ids: string[] = []
+      profileStore.registerPush = (deviceId) => {
+        ids.push(deviceId)
+        return Promise.resolve({ ok: true })
+      }
+      try {
+        await pushSection(() => Promise.resolve(Response.json({ publicKey: `AQAB` })))
+        await press()
+        await settle()
+        expect(ids).toEqual([`device-kept`])
+      } finally {
+        profileStore.registerPush = real
+        localStorage.removeItem(`push:device-id`)
+        delete (navigator as { serviceWorker?: unknown }).serviceWorker
+      }
     })
 
     it("says no device can be added when the server cannot be reached for the key", async () => {
@@ -896,5 +995,54 @@ describe("ProfileView", () => {
     } finally {
       configureModules({})
     }
+  })
+
+  describe("weekly digest", () => {
+    const on: WeeklyDigestState = {
+      on: true,
+      weekday: 2,
+      hour: 8,
+      timeZone: "Europe/Berlin",
+      nextAt: "2026-12-22T07:00:00.000Z",
+    }
+    const real = { ...weeklyDigestCalls }
+    afterEach(() => {
+      Object.assign(weeklyDigestCalls, real)
+    })
+
+    it("shows the saved setting under Notifications and saves a change through the save operation", async () => {
+      const saved: WeeklyDigestSetting[] = []
+      Object.assign(weeklyDigestCalls, {
+        get: () => Promise.resolve(on),
+        save: (setting: WeeklyDigestSetting) => {
+          saved.push(setting)
+          return Promise.resolve({ on: false })
+        },
+      })
+      await open("/profile/notifications", ROUTED)
+      await settle()
+      expect(root!.querySelector("[data-e2e=digest-hour]")).not.toBeNull()
+
+      await act(() => {
+        const hour = root!.querySelector<HTMLSelectElement>("[data-e2e=digest-hour]")!
+        hour.value = "21"
+        hour.dispatchEvent(new window.Event("change", { bubbles: true }) as unknown as Event)
+      })
+      await submitAt("digest-save")
+      await settle()
+
+      expect(saved).toEqual([{ on: true, weekday: 2, hour: 21, timeZone: "Europe/Berlin" }])
+    })
+
+    it("shows the error alone, with no control, when the setting cannot be read", async () => {
+      Object.assign(weeklyDigestCalls, { get: () => Promise.reject(new Error("down")) })
+      await open("/profile/notifications", ROUTED)
+      await settle()
+
+      expect(root!.querySelector("[data-e2e=digest-on]")).toBeNull()
+      expect(root!.querySelector("[data-e2e=digest-section]")!.textContent).toContain(
+        "Can't read your digest setting",
+      )
+    })
   })
 })

@@ -1,7 +1,6 @@
 import { useEffect, useState } from "preact/hooks"
 import { decodeBase64Url } from "@std/encoding"
 import type { PushSubscribeRequest } from "@spy4x/platform/model"
-import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { PushPublicKeyResponse } from "@domain/identity"
 import { useAppText } from "@ui/i18n.ts"
 import { PROFILE_FAILURES } from "@ui/profile-screen.tsx"
@@ -9,11 +8,16 @@ import { apiFetch } from "../state/api.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { guestRefusal } from "../state/guest-refusal.ts"
 import { profileStore } from "../state/profile.ts"
+import { currentPushDevice, hasPushSubscription, pushDeviceId } from "../state/push-device.ts"
 
 /** State and handlers for registering and removing web push devices on the profile page. */
 export interface ProfilePushControls {
   error: string | null
   busy: boolean
+  /** This browser's device id, or `null` before it registered one. */
+  device: string | null
+  /** Whether this browser still holds its subscription. */
+  subscribed: boolean
   register: () => Promise<void>
   remove: (deviceId: string) => Promise<void>
 }
@@ -30,16 +34,32 @@ export function useProfilePush(
   const [publicKey, setPublicKey] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [device, setDevice] = useState(currentPushDevice)
+  const [subscribed, setSubscribed] = useState(false)
+  // Whether this browser still holds its subscription, asked again whenever the list changes.
+  useEffect(() => void hasPushSubscription().then(setSubscribed), [
+    profileStore.pushDevices.value,
+  ])
+
+  /** Reads the key and keeps it; `null` when the server refused it or could not be reached. */
+  const readKey = async (): Promise<string | null> => {
+    try {
+      const res = await apiFetch<PushPublicKeyResponse>(`/api/push/public-key`)
+      if (!res.ok) return null
+      setPublicKey(res.data.publicKey)
+      return res.data.publicKey
+    } catch {
+      return null
+    }
+  }
 
   useEffect(() => {
     if (userId === undefined || isMfaRequired) return
     // Without the key no device can be added: the push section says so rather than offering a
     // button that does nothing.
-    const pushUnavailable = () => setError(t.t(PROFILE_FAILURES.pushUnavailable))
-    apiFetch<PushPublicKeyResponse>(`/api/push/public-key`).then((res) => {
-      if (res.ok) setPublicKey(res.data.publicKey)
-      else pushUnavailable()
-    }, pushUnavailable)
+    void readKey().then((key) => {
+      if (!key) setError(t.t(PROFILE_FAILURES.pushUnavailable))
+    })
   }, [userId, isMfaRequired])
 
   const register = async () => {
@@ -48,19 +68,20 @@ export function useProfilePush(
       guestRefusal.value = `push`
       return
     }
-    if (!publicKey) return setError(t.t(PROFILE_FAILURES.pushUnavailable))
     setError(null)
     setBusy(true)
     try {
+      // A failed read on opening the page is tried again, so "Try again later" holds.
+      const key = publicKey ?? await readKey()
+      if (!key) return setError(t.t(PROFILE_FAILURES.pushUnavailable))
       const registration = await navigator.serviceWorker.ready
       const subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: decodeBase64Url(publicKey),
+        applicationServerKey: decodeBase64Url(key),
       })
-      const result = await profileStore.registerPush(
-        uuidV7(),
-        subscriptionToPayload(subscription),
-      )
+      const deviceId = pushDeviceId()
+      setDevice(deviceId)
+      const result = await profileStore.registerPush(deviceId, subscriptionToPayload(subscription))
       if (!result.ok) setError(result.error || t.t(PROFILE_FAILURES.push))
     } catch (_error) {
       setError(t.t(PROFILE_FAILURES.push))
@@ -77,7 +98,7 @@ export function useProfilePush(
     if (!result.ok) setError(result.error || t.t(PROFILE_FAILURES.pushRemove))
   }
 
-  return { error, busy, register, remove }
+  return { error, busy, device, subscribed, register, remove }
 }
 
 function subscriptionToPayload(

@@ -1,4 +1,4 @@
-import { type Env, Hono } from "hono"
+import { type Env, Hono, type MiddlewareHandler } from "hono"
 import type postgres from "postgres"
 import { isUuid } from "@spy4x/platform/universal/uuid"
 import {
@@ -45,11 +45,19 @@ export interface PublicCatalogReads {
  *   counting address, or the item's page tagged with the source (`?counted=1`, or Umami unset or
  *   down). Only a code in the table answers, and the address is built from the item, so the
  *   website's redirect cannot be pointed anywhere else. Never cached: Umami may go down.
+ *
+ * `limit` stands in front of every route: production mounts the public read limit
+ * (`createPublicReadRateLimit`), per client IP, so a script cannot loop on the photo route.
  */
-export function createPublicCatalogRoute(reads: PublicCatalogReads): Hono {
+export function createPublicCatalogRoute(
+  reads: PublicCatalogReads,
+  limit?: MiddlewareHandler,
+): Hono {
   const notFound = (c: Parameters<typeof errorResponse>[0]) =>
     errorResponse(c, `not_found`, { message: `Not found` })
-  return new Hono()
+  const app = new Hono()
+  if (limit) app.use(`*`, limit)
+  return app
     .get(`/`, async (c) => c.json(await reads.catalog()))
     .get(`/items/:slug`, async (c) => {
       const item = await reads.item(c.req.param(`slug`))
@@ -82,14 +90,15 @@ export function createPublicCatalogRoute(reads: PublicCatalogReads): Hono {
 
 /**
  * Mounts the public catalog at `/catalog` on `app`, only while the catalog is on: off, every
- * catalog path answers the app's 404 and `makeReads` is never called.
+ * catalog path answers the app's 404 and `makeReads` is never called. `limit` is the route's.
  */
 export function mountPublicCatalogRoute<E extends Env>(
   app: Hono<E>,
   setup: Pick<CatalogSetup, `on`>,
   makeReads: () => PublicCatalogReads,
+  limit?: MiddlewareHandler,
 ): void {
-  if (setup.on) app.route(`/catalog`, createPublicCatalogRoute(makeReads()))
+  if (setup.on) app.route(`/catalog`, createPublicCatalogRoute(makeReads(), limit))
 }
 
 /** The reads over the app's database and file store. */

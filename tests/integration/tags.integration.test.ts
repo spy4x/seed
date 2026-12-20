@@ -54,7 +54,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 /**
  * Tags and the notes that carry them against a real Postgres built from the migrations, through
  * the same handlers and gates the API puts on its buses. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and
- * `DB_NAME` (recipe in docs/handoff.md); it fails when they are missing rather than skipping.
+ * `DB_NAME` (`test:integration:throwaway`); it fails when they are missing rather than skipping.
  */
 
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
@@ -598,6 +598,41 @@ Deno.test("tags against Postgres", async (t) => {
         expect(await tagCount(sql, groupId)).toBe(TAG_MAX_PER_GROUP)
         expect(await nextSequence(sql, groupId)).toBe(before)
         expect(await tagAudit(sql, groupId)).toHaveLength(auditBefore)
+      },
+    )
+
+    await t.step(
+      "a retried create returns the first tag, and the id with other content or group is refused",
+      async () => {
+        const { owner, groupId, otherGroupId } = await seed()
+        const id = uuidV7()
+        const first = await createTag(owner, groupId, "Once", id)
+        const retried = await createTag(owner, groupId, "Once", id)
+        const before = await nextSequence(sql, groupId)
+
+        const refused = [
+          await refusal(createTag(owner, groupId, "Other name", id)),
+          await refusal(
+            commands.execute(
+              new TagCreateCommand({
+                actor: actor(owner),
+                groupId,
+                id,
+                name: "Once",
+                color: "#b91c1c",
+              }),
+            ),
+          ),
+          await refusal(createTag(owner, otherGroupId, "Once", id)),
+        ]
+
+        expect([first.created, retried.created]).toEqual([true, false])
+        expect(retried.tag).toEqual(first.tag)
+        expect(refused.map((error) => (error as { code?: string } | null)?.code)).toEqual(
+          Array(3).fill("ID_ALREADY_EXISTS"),
+        )
+        expect(await nextSequence(sql, groupId)).toBe(before)
+        expect(await tagCount(sql, otherGroupId)).toBe(0)
       },
     )
 

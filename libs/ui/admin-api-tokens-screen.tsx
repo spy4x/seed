@@ -36,6 +36,9 @@ export const ADMIN_API_TOKENS_PATH = "/api-tokens"
 /** The blog upload tokens page (`admin-blog-upload-tokens.tsx`), reached from this page's menu. */
 export const ADMIN_BLOG_UPLOAD_TOKENS_PATH = "/api-tokens/upload"
 
+/** The operator tokens page (`admin-operator-tokens.tsx`), reached from this page's menu. */
+export const ADMIN_OPERATOR_TOKENS_PATH = "/api-tokens/operator"
+
 /** What each state is called, in the state menu and on its badge. */
 const STATE_LABELS: Record<AdminApiTokenState, string> = {
   live: `AdminApiTokens.live`,
@@ -115,13 +118,22 @@ export function AdminApiTokensScreen(props: AdminApiTokensScreenProps): JSX.Elem
         titleDataE2E="admin-api-tokens-title"
         menuDataE2E="admin-api-tokens-menu"
         menu={
-          <DropdownItem
-            href={ADMIN_BLOG_UPLOAD_TOKENS_PATH}
-            navigate={props.navigate}
-            dataE2E="admin-api-tokens-upload"
-          >
-            {t.t(`AdminBlogUploadTokens.title`)}
-          </DropdownItem>
+          <>
+            <DropdownItem
+              href={ADMIN_BLOG_UPLOAD_TOKENS_PATH}
+              navigate={props.navigate}
+              dataE2E="admin-api-tokens-upload"
+            >
+              {t.t(`AdminBlogUploadTokens.title`)}
+            </DropdownItem>
+            <DropdownItem
+              href={ADMIN_OPERATOR_TOKENS_PATH}
+              navigate={props.navigate}
+              dataE2E="admin-api-tokens-operator"
+            >
+              {t.t(`AdminOperatorTokens.title`)}
+            </DropdownItem>
+          </>
         }
       />
       <div data-e2e="admin-api-tokens-filters">

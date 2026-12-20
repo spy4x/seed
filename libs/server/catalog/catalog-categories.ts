@@ -132,7 +132,7 @@ export async function reorderCategories(
     assertSameSet(rows.map((row) => row.id), ids, `categories`)
     await tx`
       UPDATE catalog_categories AS category SET position = ordered.position - 1
-      FROM unnest(${tx.array([...ids])}::uuid[]) WITH ORDINALITY AS ordered(id, position)
+      FROM unnest(${[...ids]}::uuid[]) WITH ORDINALITY AS ordered(id, position)
       WHERE category.id = ordered.id AND category.position <> ordered.position - 1
     `
     await tx`
@@ -155,7 +155,10 @@ async function writeCategories<T>(sql: postgres.Sql, body: (tx: Tx) => Promise<T
 }
 
 /** Every category in order, or only `id`, with how many items each holds. */
-async function readCategories(sql: postgres.Sql, id?: string): Promise<CatalogCategory[]> {
+async function readCategories(
+  sql: postgres.Sql | postgres.TransactionSql,
+  id?: string,
+): Promise<CatalogCategory[]> {
   const rows = await sql<(Omit<CatalogCategory, `createdAt` | `updatedAt`> & {
     createdAt: Date
     updatedAt: Date

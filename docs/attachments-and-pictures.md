@@ -1,7 +1,5 @@
 # Attachments and profile pictures
 
-> Also on the website: [seedsaas.com/docs/attachments-and-pictures](https://seedsaas.com/docs/attachments-and-pictures).
-
 This page explains the two features Seed builds on the file store: files kept on a record, such as
 a note, and a person's picture in place of their initials.
 
@@ -71,8 +69,10 @@ another record. It then stops counting as waiting at once.
 
 ### Deleting and clean-up
 
-- Deleting an attachment, its record, its group or its owner's account queues its file in
-  `file_deletions`, through the trigger `queue_attachment_deletion()` on every kind's table.
+- Deleting an attachment, its record or its group queues its file in `file_deletions`, through
+  the trigger `queue_attachment_deletion()` on every kind's table. Deleting an account deletes the
+  groups it still owns, and so their files. A file it added to another group stays, with no
+  uploader: `created_by_user_id` becomes null.
 - Removing an attachment deletes its file at once when the store answers.
 - The worker's nightly clean-up deletes every queued file. It also forgets uploads signed more than
   a day ago and deletes staging files older than a day.
@@ -92,8 +92,8 @@ searches and pages them. An operator can open, download or remove a file, and ea
 is audited ([admin-modules.md](admin-modules.md)).
 
 The bytes go through the admin API with `nosniff`. Only a JPEG, PNG, WebP or GIF is shown in place;
-any other file is saved. The route's sandbox policy is replaced by the app's own until
-[spy4x/ts-libs#772](https://github.com/spy4x/ts-libs/issues/772) is released.
+any other file is saved. The route sends its own policy, `sandbox; default-src 'none'`, which the
+app-wide headers keep.
 
 ### Add attachments to a record kind
 
@@ -109,8 +109,47 @@ caps, the clean-up, the admin's files list and the data export take every kind f
    the audit rows, at most 32 characters), its operations' prefix (`taskFile`), its payload's
    record field (`taskId`), its tables, who may read and write, and its own not-found error.
 3. **The list.** Add it to `attachmentKinds` in `libs/server/attachments/registry.ts`.
-4. **The page.** Call `<prefix>.sign`, `.confirm`, `.cancel`, `.remove`, `.list` and `.download`
-   with the record field.
+4. **The page.** The note's section and its store take any kind. Build a store from the kind's
+   prefix and record field (`apps/spa/src/state/attachments.ts`), and draw `RecordAttachments`
+   (`libs/ui/record-attachments.tsx`) with the kind's hook and wording:
+
+   ```tsx
+   const receiptsStore = createAttachmentsStore(
+     attachmentCalls({ prefix: `taskFile`, recordField: `taskId` }),
+     { recordFull: `TaskFiles.full` }, // optional: "A task can hold up to {count} files. …"
+   )
+   // On open: receiptsStore.open(groupId, taskId), or (groupId, null) before the task exists,
+   // then receiptsStore.created(task.id) once it does.
+   <RecordAttachments
+     groupId={groupId}
+     groupName={groupName}
+     hook={`receipt`} // data-e2e="receipts", id="receipts-attach", "receipt-remove-dialog"
+     labels={{ title: `Receipts`, attach: `Add receipts`, removeConfirm: `Remove receipt` }}
+     items={receiptsStore.rows.value.map((row) => ({
+       ...row,
+       error: messageText(t, row.error) ?? undefined,
+     }))}
+     usage={receiptsStore.usage.value}
+     refusals={receiptsStore.refusals.value}
+     plan={receiptsStore.plan.value}
+     announcement={receiptsStore.announcement.value}
+     onAdd={receiptsStore.add}
+     onCancel={receiptsStore.cancel}
+     onRetry={(id) => void receiptsStore.retry(id)}
+     onRemove={receiptsStore.remove}
+   />
+   ```
+
+   A label left out keeps the note's text. `apps/spa/src/views/NoteEditorView.tsx` is the full
+   wiring, with downloads and each file's author; `apps/spa/src/record-attachments.test.tsx`
+   uploads, lists and removes a file on a second kind. The browser's own refusal of a choice that
+   overflows the record (`AttachmentMessages.overflow`) still says "A note can hold".
+5. **The activity.** Adding and removing a file is recorded as `<name>.attachment.added` and
+   `.removed` (`attachmentEvents` in `libs/domain/attachments`). Register both in
+   `PRODUCT_ACTIVITY_KINDS`
+   ([Add a kind to the activity log](aggregate-extras.md#add-a-kind-to-the-activity-log)), or the
+   activity panel reads "changed something in the group". The admin audit log's event filter takes
+   only two-word kinds, so it cannot pick these.
 
 Every table and column name comes from this code and is checked at start-up, never from a
 request. A kind reads, confirms and removes only its own rows in its own group: an upload signed

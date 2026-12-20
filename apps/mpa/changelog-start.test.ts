@@ -29,8 +29,9 @@ async function commit(cwd: string, subject: string, day: number): Promise<string
 
 /**
  * A throwaway repository: two changes before the start commit, the start itself, then a docs
- * commit, a fix and a merged branch whose own commit is off the first-parent line. `stray` is a
- * commit on a branch that was never merged. Deleted after `body`, also when it fails.
+ * commit, a fix, a merged branch whose own commit is off the first-parent line, and a second one
+ * merged as GitHub does, its change in the merge's body. `stray` is a commit on a branch that was
+ * never merged. Deleted after `body`, also when it fails.
  */
 async function withRepo(
   body: (repo: { dir: string; start: string; stray: string }) => Promise<void>,
@@ -51,6 +52,23 @@ async function withRepo(
       [`merge`, `-q`, `--no-ff`, `-m`, `feat: budgets (#7)`, `side`],
       `2026-10-07T10:00:00Z`,
     )
+    await run(dir, [`switch`, `-q`, `-c`, `outbox`])
+    await commit(dir, `wip`, 8)
+    await run(dir, [`switch`, `-q`, `main`])
+    await run(
+      dir,
+      [
+        `merge`,
+        `-q`,
+        `--no-ff`,
+        `-m`,
+        `Merge pull request #9 from spy4x/outbox`,
+        `-m`,
+        `feat(outbox): drain the outbox\n\nfix: a detail`,
+        `outbox`,
+      ],
+      `2026-10-09T10:00:00Z`,
+    )
     await run(dir, [`switch`, `-q`, `-c`, `stray`, start])
     const stray = await commit(dir, `feat: never merged`, 8)
     await run(dir, [`switch`, `-q`, `main`])
@@ -66,6 +84,7 @@ describe(`readChangelog with a start commit`, () => {
       const data = await readChangelog(gitAt(dir), true, start)
 
       expect(data.entries).toEqual([
+        { kind: `new`, text: `Drain the outbox.`, number: 9, date: `2026-10-09T10:00:00.000Z` },
         { kind: `new`, text: `Budgets.`, number: 7, date: `2026-10-07T10:00:00.000Z` },
         { kind: `fixed`, text: `Keep the balance.`, number: 5, date: `2026-10-05T10:00:00.000Z` },
       ])
@@ -77,6 +96,7 @@ describe(`readChangelog with a start commit`, () => {
       const data = await readChangelog(gitAt(dir), true, null)
 
       expect(data.entries.map((entry) => entry.text)).toEqual([
+        `Drain the outbox.`,
         `Budgets.`,
         `Keep the balance.`,
         `Old app crash.`,

@@ -150,13 +150,13 @@ app iOS, para esconder tudo o que vende.
 
 Troque de domínio, esqueça o plist, e o aplicativo continua abrindo, mas em silêncio só funciona
 online. Ninguém nunca reporta esse bug, porque parece Wi-Fi ruim. Por isso o
-`tests/ios-app.test.ts` falha quando o domínio que o aplicativo abre não está na lista. Os detalhes
+`tests/native-apps.test.ts` falha quando o domínio que o aplicativo abre não está na lista. Os detalhes
 estão em [`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md).
 
 ## O Google Play e a App Store aceitam um web app dentro de um wrapper?
 
 Talvez não. A diretriz [4.2](https://developer.apple.com/app-store/review/guidelines/) da Apple diz
-que o aplicativo deve ter recursos, conteúdo e interface que o levem além de um "site
+que o aplicativo deveria ter recursos, conteúdo e interface que o levem além de um "site
 reempacotado" ("a repackaged website"). A
 [política do Google Play](https://support.google.com/googleplay/android-developer/answer/9898783)
 não aceita "apps com funcionalidade e conteúdo limitados", e um aplicativo que só mostra um site

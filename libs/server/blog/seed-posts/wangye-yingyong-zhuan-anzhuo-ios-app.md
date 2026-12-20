@@ -94,11 +94,11 @@ TypeError: Job rejected for non app-bound domain
 
 列表里是 App 打开的域名，再加上 `localhost`，因为 Capacitor 从那里提供备用页面，[它的文档](https://capacitorjs.com/docs/config)也要求加上。WebKit 最多接受十个域名。`limitsNavigationsToAppBoundDomains` 打开这个限制。`appendUserAgent` 和离线无关：它告诉网页应用自己正运行在 iOS App 里，好把所有卖东西的部分藏起来。
 
-换了域名却忘了改 plist，App 照样能打开，只是悄悄地只能在线使用。这种 bug 永远没人报告，因为它看起来就像 Wi-Fi 不好。所以 App 打开的域名不在列表里时，`tests/ios-app.test.ts` 会失败。细节在 [`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md) 里。
+换了域名却忘了改 plist，App 照样能打开，只是悄悄地只能在线使用。这种 bug 永远没人报告，因为它看起来就像 Wi-Fi 不好。所以 App 打开的域名不在列表里时，`tests/native-apps.test.ts` 会失败。细节在 [`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md) 里。
 
 ## 套壳的网页 App，Google Play 和 App Store 会让上架吗？
 
-可能不会。苹果的审核指南 [4.2](https://developer.apple.com/app-store/review/guidelines/) 说，App 的功能、内容和界面要超出"重新包装的网站"（"a repackaged website"）。[Google Play 的政策](https://support.google.com/googleplay/android-developer/answer/9898783)不允许"功能和内容有限的应用"，只显示一个网站的 App 可能就算在里面。
+可能不会。苹果的审核指南 [4.2](https://developer.apple.com/app-store/review/guidelines/) 说，App 的功能、内容和界面要超出“重新包装的网站”（“a repackaged website”）。[Google Play 的政策](https://support.google.com/googleplay/android-developer/answer/9898783)不允许“功能和内容有限的应用”，只显示一个网站的 App 可能就算在里面。
 
 如果商店说不，退路是不再打开网址，而是把网页应用的文件打包进 App。这要先有不靠 Cookie 的登录，又是 [#1163](https://github.com/spy4x/seed/issues/1163)。
 

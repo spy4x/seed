@@ -1,7 +1,5 @@
 # Give operators access
 
-> Also on the website: [seedsaas.com/docs/operator-access](https://seedsaas.com/docs/operator-access).
-
 How to make the first administrator of the admin app, give people roles, and open Grafana.
 
 **You need** a deployed server with the `admin` profile on ([Deploy the admin app](apps.md#deploy-the-admin-app)).
@@ -80,7 +78,10 @@ takes one yet: the operator MCP server that will is
 The routes, behind the operator's session: `GET /api/admin/operator-tokens` (the live tokens of
 every operator), `POST /api/admin/operator-tokens` (`{ name, role, access, expiresInDays, password }`
 → 201 `{ token, secret }`, or 403 `ROLE_TOO_HIGH`), and `DELETE /api/admin/operator-tokens/:id`.
-The admin app has no screen for them yet.
+In the admin app, the API tokens page's "More actions" menu opens "Operator tokens"
+(`/api-tokens/operator`): it lists the live tokens and revokes one after a confirmation, and its
+"New token" page (`/api-tokens/operator/new`) offers only the roles up to your own and shows the
+secret once.
 
 An administrator is made only by `operator:create`, by `user:role <address> administrator`, by the
 development seed, or on the public demo by `DEMO_ADMIN_PASSWORD` ([The public demo](demo.md)).

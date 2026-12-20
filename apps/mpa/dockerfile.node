@@ -23,7 +23,7 @@ RUN CI_COMMIT_SHA="$(find apps libs docs deno.jsonc deno.lock -name node_modules
 FROM docker.io/library/node:26.13.0-alpine@sha256:c6ad9e9c1d80f6eb607c26b4b0a132ff7a2344fad1c78ea3baa2a7d4c8de6d94
 WORKDIR /app
 COPY --from=build --chown=1000:1000 /app/apps/mpa/dist ./apps/mpa/dist
-# Read at run time (routes/video/[file].ts, seed-post-files.ts), from the same places as in the
+# Read at run time (video-files.ts, seed-post-files.ts), from the same places as in the
 # repository.
 COPY --from=build --chown=1000:1000 /app/apps/mpa/media/video ./apps/mpa/media/video
 COPY --from=build --chown=1000:1000 /app/media/demo ./media/demo

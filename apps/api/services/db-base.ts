@@ -19,6 +19,7 @@ import type { PortableAggregate } from "@server/groups/portable.ts"
 import { PostgresGroupPorter } from "@server/groups/postgres-group-porter.ts"
 import { notePortable } from "@server/notes/note-portable.ts"
 import { tagPortable } from "@server/tags/tag-portable.ts"
+import { importMovable } from "@server/imports/import-movable.ts"
 import { noteMovable } from "@server/notes/note-movable.ts"
 import { tagMovable } from "@server/tags/tag-movable.ts"
 import { PostgresTagRepository } from "@server/tags/postgres-tag-repository.ts"
@@ -32,15 +33,18 @@ import type { Lockout } from "@spy4x/server/lockout"
 import { createPasswordCheckFailures } from "./password-locked.ts"
 import { scheduleStarterData } from "@server/jobs/starter-data.ts"
 import { enqueueApiTokenCreatedMail } from "@server/jobs/api-token-mail.ts"
+import { requestTrace } from "./request-trace.ts"
 import {
   scheduleSignInMethodMail,
   type SignInMethodChange,
 } from "@server/jobs/sign-in-method-mail.ts"
 import { touchUserSeen } from "@server/auth/sessions.ts"
+import { type ViewAsRows, viewAsRows } from "@server/auth/view-as.ts"
 import { type ApiTokenRows, apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { type BlogUploadTokenRows, blogUploadTokenRows } from "@server/blog/upload-tokens.ts"
 import { type OperatorTokenRows, operatorTokenRows } from "@server/api-tokens/operator-tokens.ts"
 import { type PostVideoRows, postVideoRows } from "@server/blog/post-videos.ts"
+import { type PostVideoSendRows, postVideoSendRows } from "@server/blog/post-video-sends.ts"
 import { type TelegramLinks, telegramLinks } from "@server/auth/telegram.ts"
 import {
   accountDeletionAccess,
@@ -76,7 +80,11 @@ export type { UserTotp }
  * joins here (`docs/aggregate-lifecycle.md`, "Make it movable"): put one that other aggregates
  * point at before the ones that point at it.
  */
-export const MOVABLE_AGGREGATES: readonly MovableAggregate[] = [tagMovable, noteMovable]
+export const MOVABLE_AGGREGATES: readonly MovableAggregate[] = [
+  tagMovable,
+  noteMovable,
+  importMovable,
+]
 
 /**
  * The aggregates a group's export file holds, in the order an import writes them. A new aggregate
@@ -286,6 +294,14 @@ export class AppDbBase extends DbServiceBase {
   }
 
   /**
+   * The "view as" sessions of operators (`@server/auth/view-as.ts`). Built per access, like
+   * `group`, so a view's row shares the transaction that creates its session.
+   */
+  get viewAs(): ViewAsRows {
+    return viewAsRows(this.sql)
+  }
+
+  /**
    * Personal API tokens (`@server/api-tokens/api-tokens.ts`). Built per access, like `group`, so
    * inside `begin()` a create and its audit row share the transaction.
    */
@@ -315,6 +331,14 @@ export class AppDbBase extends DbServiceBase {
   }
 
   /**
+   * A video's approval and its sends (`@server/blog/post-video-sends.ts`). Its writes lock rows,
+   * so call them inside `begin()`.
+   */
+  get postVideoSends(): PostVideoSendRows {
+    return postVideoSendRows(this.sql)
+  }
+
+  /**
    * The mail that tells a person a token was created (`@server/jobs/api-token-mail.ts`). Built per
    * access, like `group`: `queue` belongs inside the create's `begin()`.
    */
@@ -322,7 +346,8 @@ export class AppDbBase extends DbServiceBase {
     const sql = this.sql
     return {
       /** Queues the worker job that mails the owner of token `tokenId`. */
-      queue: (tokenId: string): Promise<void> => enqueueApiTokenCreatedMail(sql, tokenId),
+      queue: (tokenId: string): Promise<void> =>
+        enqueueApiTokenCreatedMail(sql, tokenId, requestTrace()),
     }
   }
 
@@ -372,8 +397,8 @@ export class AppDbBase extends DbServiceBase {
   }
 
   /**
-   * Queues the starter data a new account is owed (`@server/jobs/starter-data.ts`). Built per
-   * access, like `group`: `queue` belongs inside the sign-up's `begin()`.
+   * Queues and checks the starter data a new account is owed (`@server/jobs/starter-data.ts`).
+   * Built per access, like `group`: `queue` belongs inside the sign-up's `begin()`.
    */
   get starterData() {
     const sql = this.sql
@@ -383,6 +408,13 @@ export class AppDbBase extends DbServiceBase {
        * notes on or off: the job reads `NOTES` itself and skips only the welcome note.
        */
       queue: (userId: number): Promise<void> => scheduleStarterData(sql, userId),
+      /** Whether `userId` has a starter-data request the worker has not finished yet. */
+      pending: async (userId: number): Promise<boolean> => {
+        const rows = await sql`
+          SELECT 1 FROM starter_data_requests WHERE user_id = ${userId} AND done_at IS NULL LIMIT 1
+        `
+        return rows.length > 0
+      },
     }
   }
 

@@ -11,13 +11,15 @@ import {
   newInvitationToken,
   PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
+import { listGroupMembers } from "@server/groups/group-membership.ts"
 import { purgeDeadInvitations } from "@server/groups/purge-dead-invitations.ts"
 import { insertUser, team, withSchema } from "./group-team.ts"
 
 /**
  * Group invitations against a real Postgres built from schema.sql: what a create stores, who may
  * invite with which role, accepting, and every reason an invitation is refused. Needs "DB_HOST",
- * "DB_USER", "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when they are missing.
+ * "DB_USER", "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when they are
+ * missing.
  */
 
 /** A plan with no member cap that allows every role: billing off. */
@@ -123,6 +125,22 @@ Deno.test("invitations: another user accepts a link with its role, and the group
       "group.invitation_created",
       "group.invitation_accepted",
     ])
+  })
+})
+
+Deno.test("invitations: a guest who accepts a link is listed as a guest, the owner is not", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, owner } = await team(sql)
+    const guest = await insertUser(sql)
+    await sql`UPDATE users SET guest_since = now() WHERE id = ${guest}`
+    const invitations = new PostgresInvitationRepository(sql)
+    const { lookup } = await invite(invitations, groupId, owner, { role: GroupRole.VIEWER })
+
+    await invitations.accept(lookup, guest, NO_LIMITS, "request-1")
+
+    const { members } = (await listGroupMembers(sql, groupId, owner))!
+    expect(members.find((member) => member.userId === guest)?.guest).toBe(true)
+    expect(members.find((member) => member.userId === owner)?.guest).toBe(false)
   })
 })
 

@@ -1,6 +1,7 @@
 import { type } from "arktype"
 import { hasUnsafeTextCharacters } from "@spy4x/platform/universal/text"
 import { type FieldErrors, fieldErrors } from "@spy4x/validation"
+import type { BlogChannelKind } from "./sharing.ts"
 
 /**
  * A blog post's video and Short (docs/blog.md, "Videos"): at most one of each per post, uploaded
@@ -48,6 +49,24 @@ const MIB = 1024 * 1024
 export const POST_VIDEO_MAX_BYTES: Readonly<Record<PostVideoKind, number>> = {
   [PostVideoKind.VIDEO]: 2048 * MIB,
   [PostVideoKind.SHORT]: 512 * MIB,
+}
+
+/** A file that goes out with a cut: its captions or its thumbnail. */
+export type PostVideoAsset = `captions` | `thumbnail`
+
+/** What each asset may be: the types the store can confirm by their first bytes, and a cap. */
+export interface PostVideoAssetRule {
+  types: readonly string[]
+  maxBytes: number
+}
+
+/**
+ * Captions are one WebVTT file of at most 1 MiB; a thumbnail is a JPEG or PNG image of at most
+ * 2,000,000 bytes, YouTube's "2 MB".
+ */
+export const POST_VIDEO_ASSETS: Readonly<Record<PostVideoAsset, PostVideoAssetRule>> = {
+  captions: { types: [`text/vtt`], maxBytes: MIB },
+  thumbnail: { types: [`image/jpeg`, `image/png`], maxBytes: 2_000_000 },
 }
 
 /**
@@ -149,33 +168,269 @@ export interface PostVideoSendState {
 /** The most chapters a video's draft holds. */
 export const POST_VIDEO_MAX_CHAPTERS = 100
 
-/**
- * `PUT …/videos/:kind/draft`: the cut's title, description and chapters, as `video:cut` drafts
- * them. A chapter starts `start` seconds into the cut. Lengths fit the table's columns.
- */
-export const postVideoDraftTextSchema = type({
+/** The fields of a draft's text, shared by the upload token's and the operator's edit. */
+const draftTextFields = {
   title: `0 < string <= 100`,
   description: `string <= 5000`,
   chapters: type({ start: `number >= 0`, title: `0 < string <= 100`, "+": `reject` })
     .array()
     .atMostLength(POST_VIDEO_MAX_CHAPTERS),
-  "+": `reject`,
-})
+} as const
+
+/**
+ * `PUT …/videos/:kind/draft`: the cut's title, description and chapters, as `video:cut` drafts
+ * them. A chapter starts `start` seconds into the cut. Lengths fit the table's columns.
+ */
+export const postVideoDraftTextSchema = type({ ...draftTextFields, "+": `reject` })
 export type PostVideoDraftText = typeof postVideoDraftTextSchema.infer
 
 /** Reads a draft text, or throws `INVALID_REQUEST`. */
 export function parsePostVideoDraftText(body: unknown): PostVideoDraftText {
-  const result = postVideoDraftTextSchema(body)
+  return checkedTitle(checked(postVideoDraftTextSchema(body)))
+}
+
+/**
+ * The operator's `PUT /blog/posts/:id/videos/:kind`: a draft's text, as {@link
+ * postVideoDraftTextSchema}, and when it goes out. `publishAt` left out keeps the time the draft
+ * has; `null` clears it.
+ */
+export const postVideoDraftEditSchema = type({
+  ...draftTextFields,
+  "publishAt?": `string.date.iso | null`,
+  "+": `reject`,
+})
+
+/** A draft edit as the rows take it, its publish time a date. */
+export interface PostVideoDraftEdit extends PostVideoDraftText {
+  /** Left out keeps the draft's time; `null` clears it. */
+  publishAt?: Date | null
+}
+
+/** Reads an operator's draft edit, or throws `INVALID_REQUEST`. */
+export function parsePostVideoDraftEdit(body: unknown): PostVideoDraftEdit {
+  const { publishAt, ...text } = checkedTitle(checked(postVideoDraftEditSchema(body)))
+  if (publishAt === undefined) return text
+  return { ...text, publishAt: publishAt === null ? null : new Date(publishAt) }
+}
+
+/**
+ * `POST /blog/posts/:id/videos/:kind/approve`: the cut the operator watched, so a cut that
+ * arrived since is never approved unseen, and when it goes out.
+ */
+export const postVideoApproveSchema = type({
+  cutVersion: `number.integer >= 1`,
+  "publishAt?": `string.date.iso`,
+  "+": `reject`,
+})
+
+/** An approval as the rows take it: `publishAt` `null` lets the post's time decide. */
+export interface PostVideoApproval {
+  cutVersion: number
+  publishAt: Date | null
+}
+
+/** Reads an approval, or throws `INVALID_REQUEST`. */
+export function parsePostVideoApprove(body: unknown): PostVideoApproval {
+  const { cutVersion, publishAt } = checked(postVideoApproveSchema(body))
+  return { cutVersion, publishAt: publishAt === undefined ? null : new Date(publishAt) }
+}
+
+/** The body arktype read, or `INVALID_REQUEST` with its field errors. */
+function checked<T>(result: T | type.errors): T {
   if (result instanceof type.errors) {
     throw new BlogVideoError(`INVALID_REQUEST`, result.summary, fieldErrors(result))
   }
-  if (hasUnsafeTextCharacters(result.title)) {
-    throw new BlogVideoError(`INVALID_REQUEST`, `The title holds a character it must not`, {
-      title: { code: `unsafeCharacters` },
-    })
-  }
   return result
 }
+
+/**
+ * Throws `INVALID_REQUEST` naming `field` when `value` holds a character it must not. A
+ * `multiline` value may hold line breaks and tabs.
+ */
+function refuseUnsafe(field: string, value: string, multiline = false): void {
+  if (hasUnsafeTextCharacters(value, { multiline })) {
+    throw new BlogVideoError(`INVALID_REQUEST`, `${field} holds a character it must not`, {
+      [field]: { code: `unsafeCharacters` },
+    })
+  }
+}
+
+/** `text`, or `INVALID_REQUEST` when its title, description or a chapter title is unsafe. */
+function checkedTitle<T extends PostVideoDraftText>(text: T): T {
+  refuseUnsafe(`title`, text.title)
+  refuseUnsafe(`description`, text.description, true)
+  text.chapters.forEach((chapter, i) => refuseUnsafe(`chapters[${i}].title`, chapter.title))
+  return text
+}
+
+/** The longest recording a review describes: 6 hours. */
+export const POST_VIDEO_REVIEW_MAX_RECORDING_SECONDS = 6 * 60 * 60
+/** The most words a review holds: 6 hours of speech at 160 words a minute is about 58,000. */
+export const POST_VIDEO_REVIEW_MAX_WORDS = 60_000
+/** The most kept ranges: one more than the 2000 cuts `video:cut` allows. */
+export const POST_VIDEO_REVIEW_MAX_KEEPS = 2001
+/** The most cuts a review holds: the silences and the edit list's, unmerged. */
+export const POST_VIDEO_REVIEW_MAX_CUTS = 4000
+/** The most chapters a review holds, as many as a draft. */
+export const POST_VIDEO_REVIEW_MAX_CHAPTERS = POST_VIDEO_MAX_CHAPTERS
+/** The most Shorts a review holds. */
+export const POST_VIDEO_REVIEW_MAX_SHORTS = 3
+/** The most title options a review holds. */
+export const POST_VIDEO_REVIEW_MAX_TITLES = 3
+/** The longest word, chapter title, Short title or title option, in characters. */
+export const POST_VIDEO_REVIEW_MAX_TEXT = 100
+/** The longest note on a cut, in characters. */
+export const POST_VIDEO_REVIEW_MAX_NOTE = 500
+
+/** Why a range was cut out of a recording; the one list `video:cut` and the review share. */
+export const POST_VIDEO_CUT_REASONS = [`silence`, `filler`, `retake`, `off-topic`] as const
+export type PostVideoCutReason = (typeof POST_VIDEO_CUT_REASONS)[number]
+
+const reviewText = `0 < string <= ${POST_VIDEO_REVIEW_MAX_TEXT}`
+const reviewRange = { start: `number >= 0`, end: `number >= 0`, "+": `reject` } as const
+
+/**
+ * `PUT …/videos/:kind/review`: what `video:cut` knows about the cut `cutVersion` of the long video,
+ * in recording seconds: the transcript's words, the ranges the cut keeps and removes, and the
+ * chapters, Shorts and title options it drafted. Shape only: {@link parsePostVideoReview} also
+ * checks every range against `recordingSeconds`.
+ */
+export const postVideoReviewSchema = type({
+  // An INT4 column: a larger number would reach Postgres and answer 500.
+  cutVersion: `1 <= number.integer <= 2147483647`,
+  review: {
+    recordingSeconds: `0 < number <= ${POST_VIDEO_REVIEW_MAX_RECORDING_SECONDS}`,
+    words: type({ ...reviewRange, text: reviewText }).array()
+      .atMostLength(POST_VIDEO_REVIEW_MAX_WORDS),
+    keeps: type(reviewRange).array().atLeastLength(1).atMostLength(POST_VIDEO_REVIEW_MAX_KEEPS),
+    cuts: type({
+      ...reviewRange,
+      reason: type.enumerated(...POST_VIDEO_CUT_REASONS),
+      "note?": `string <= ${POST_VIDEO_REVIEW_MAX_NOTE}`,
+    }).array().atMostLength(POST_VIDEO_REVIEW_MAX_CUTS),
+    chapters: type({ start: `number >= 0`, title: reviewText, "+": `reject` }).array()
+      .atMostLength(POST_VIDEO_REVIEW_MAX_CHAPTERS),
+    shorts: type({ ...reviewRange, title: reviewText }).array()
+      .atMostLength(POST_VIDEO_REVIEW_MAX_SHORTS),
+    titles: type(reviewText).array().atMostLength(POST_VIDEO_REVIEW_MAX_TITLES),
+    "+": `reject`,
+  },
+  "+": `reject`,
+})
+export type PostVideoReviewRequest = typeof postVideoReviewSchema.infer
+
+/**
+ * Reads a review, or throws `INVALID_REQUEST` with the field that failed: the shape, a range
+ * outside `0 <= start < end <= recordingSeconds` (a word may be of no length), a chapter past the
+ * recording, or a character no text column holds.
+ */
+export function parsePostVideoReview(body: unknown): PostVideoReviewRequest {
+  const request = checked(postVideoReviewSchema(body))
+  const { review } = request
+  const refuse = (field: string): never => {
+    throw new BlogVideoError(`INVALID_REQUEST`, `${field} is outside the recording`, {
+      [field]: { code: `outOfRange` },
+    })
+  }
+  const total = review.recordingSeconds
+  const lists = {
+    words: review.words,
+    keeps: review.keeps,
+    cuts: review.cuts,
+    shorts: review.shorts,
+  }
+  for (const [name, list] of Object.entries(lists)) {
+    list.forEach(({ start, end }, i) => {
+      if (!(end <= total && (name === `words` ? start <= end : start < end))) {
+        refuse(`review.${name}[${i}]`)
+      }
+    })
+  }
+  review.chapters.forEach(({ start }, i) => {
+    if (start > total) refuse(`review.chapters[${i}].start`)
+  })
+  review.words.forEach(({ text }, i) => refuseUnsafe(`review.words[${i}].text`, text))
+  review.cuts.forEach(({ note }, i) => {
+    if (note !== undefined) refuseUnsafe(`review.cuts[${i}].note`, note)
+  })
+  review.chapters.forEach(({ title }, i) => refuseUnsafe(`review.chapters[${i}].title`, title))
+  review.shorts.forEach(({ title }, i) => refuseUnsafe(`review.shorts[${i}].title`, title))
+  review.titles.forEach((title, i) => refuseUnsafe(`review.titles[${i}]`, title))
+  return request
+}
+
+/** Where one send of an approved cut to one channel stands. */
+export enum PostVideoSendStatus {
+  /** Waits for its `blog.video-send` job at the video's publish time. */
+  QUEUED = 1,
+  SENT = 2,
+  /** Stopped before it went out: withdrawn, a new cut, or an archived channel. */
+  WITHDRAWN = 3,
+  FAILED = 4,
+}
+
+/** The job that sends one approved cut to one channel, about one `post_video_sends` row. */
+export const BLOG_VIDEO_SEND_JOB = `blog.video-send`
+
+/**
+ * Which channel kinds take each kind of video: an approval queues one send for each channel of
+ * these kinds that lists the post. Both are empty until a sender lands: the YouTube upload
+ * (spy4x/seed#1133) and the Short on social networks (spy4x/seed#1134) add their kinds here.
+ */
+export const BLOG_VIDEO_CHANNEL_KINDS: Readonly<
+  Record<PostVideoKind, ReadonlySet<BlogChannelKind>>
+> = {
+  [PostVideoKind.VIDEO]: new Set(),
+  [PostVideoKind.SHORT]: new Set(),
+}
+
+/** One send of a video to a channel, as the operator's list shows it. */
+export interface PostVideoSend {
+  /** A UUID. */
+  id: string
+  channelId: string
+  channelName: string
+  channelKind: BlogChannelKind
+  /** The cut this send was approved for. */
+  cutVersion: number
+  status: PostVideoSendStatus
+  /** Where the channel shows it, once sent. */
+  url: string | null
+  /** Why it failed. */
+  error: string | null
+  /** ISO 8601. */
+  updatedAt: string
+}
+
+/** One chapter of a cut: its title, `start` seconds in. */
+export interface PostVideoChapter {
+  start: number
+  title: string
+}
+
+/** A post's video as the operator's approval screen reads it: the cut, its text and its sends. */
+export interface PostVideoDetail extends PostVideo {
+  title: string | null
+  description: string | null
+  chapters: PostVideoChapter[]
+  /** ISO 8601: when the approved cut goes out; `null` until set. */
+  publishAt: string | null
+  /** Whether the cut has captions; never the key. */
+  captions: boolean
+  /** Whether the cut has a thumbnail; never the key. */
+  thumbnail: boolean
+  /** Every send of every cut, newest first. */
+  sends: PostVideoSend[]
+}
+
+/** The `audit_events.event_kind` of each operator action on a post's video; the entity is the post. */
+export const BLOG_VIDEO_AUDIT_KINDS = {
+  draftEdited: `blog.video_draft_edited`,
+  approved: `blog.video_approved`,
+  withdrawn: `blog.video_withdrawn`,
+  captionsReplaced: `blog.video_captions_replaced`,
+  thumbnailReplaced: `blog.video_thumbnail_replaced`,
+} as const
 
 /**
  * The start of every upload token, so a secret scanner recognises one and it can never pass as a
@@ -226,8 +481,14 @@ export type BlogVideoErrorCode =
   | `UPLOAD_NOT_FOUND`
   /** The post has no cut of this kind yet. */
   | `VIDEO_NOT_FOUND`
-  /** The cut is approved or published: its text changes only with a new cut. */
+  /** The cut is approved or published: its text changes only with a new cut, or after a withdraw. */
   | `VIDEO_NOT_DRAFT`
+  /** The cut the operator approved is no longer the current one. */
+  | `VIDEO_CUT_CHANGED`
+  /** A channel already sent the cut, so it cannot be withdrawn. */
+  | `VIDEO_ALREADY_SENT`
+  /** A withdraw of a draft: there is no approval to take back. */
+  | `VIDEO_NOT_APPROVED`
   /** Over the kind's cap, or not the size the start declared. */
   | `FILE_TOO_LARGE`
   | `FILE_TYPE`

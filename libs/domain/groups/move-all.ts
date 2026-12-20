@@ -1,6 +1,8 @@
 import type { Command } from "@spy4x/platform/cqrs"
 import type { Actor } from "@domain/identity"
-import { canMutateNotes, GroupError, type GroupRole, parseGroupId } from "./+lib.ts"
+import { GroupError, type GroupRole } from "./group.ts"
+import { parseGroupId } from "./parsers.ts"
+import { canMutateNotes } from "./permissions.ts"
 
 /**
  * The events a move of all of a group's data writes, once per group: to the source's activity log

@@ -21,8 +21,18 @@ if [ -z "${RUNTIMES_SMOKE_COPY:-}" ]; then
   trap 'find "$COPY" -delete' EXIT INT TERM
   git ls-files -z --cached --others --exclude-standard |
     tar --null --ignore-failed-read -T - -cf - | tar -xf - -C "$COPY"
+  # The checkout's node_modules go in whole (not hard-linked or linked: the builds may write inside
+  # them, and other steps read the checkout's), so the install below extracts no npm package again.
+  if [ -d node_modules ]; then cp -a node_modules "$COPY"/; fi
   cd "$COPY"
-  deno install --frozen
+  # It still verifies node_modules against the lock and fetches the JSR modules. A dropped
+  # connection failed two nightly runs in a row, so it gets three tries.
+  for try in 1 2 3; do
+    deno install --frozen && break
+    [ "$try" = 3 ] && exit 1
+    echo "deno install failed (try $try of 3); retrying in 10 s"
+    sleep 10
+  done
   RUNTIMES_SMOKE_COPY=1 bash tests/runtimes/smoke.sh
   exit
 fi
@@ -31,7 +41,8 @@ RUNTIMES=${RUNTIMES:-deno node bun}
 API_PORT=${API_PORT:-8000}
 MPA_PORT=${MPA_PORT:-8001}
 
-# The API reads vapid.json from its working directory. Reuse existing keys; never replace them, and
+# The API and the worker read vapid.json from their working directory. Reuse existing keys; never
+# replace them, and
 # never leave a file in infra/configs/ that was not there.
 if [ -e vapid.json ]; then
   echo "vapid.json exists in the repository root; move it away first"

@@ -447,6 +447,7 @@ const owner: AdminGroupMember = {
   role: GroupRole.OWNER,
   userRole: UserRole.VIEWER,
   blocked: false,
+  guest: false,
   joinedAt: `2026-10-01T10:00:00.000Z`,
 }
 const editor: AdminGroupMember = {
@@ -617,7 +618,7 @@ describe(`one group in the admin app`, () => {
     await mount(<AdminGroupScreen {...groupProps([])} />)
 
     const zone = find(`[data-e2e=admin-group-time-zone]`)
-    expect(zone.textContent).toMatch(/^Berlin, Europe · GMT\+[12]$/)
+    expect(zone.textContent).toMatch(/^Berlin, Europe\u00a0· GMT\+[12]$/)
     const facts = [...root!.querySelectorAll(`dt`)].map((term) => term.textContent?.trim())
     expect(facts.indexOf(`Time zone`)).toBe(facts.indexOf(`Created`) + 1)
     // A zone name runs past a phone's column; cut short, its offset would be lost.
@@ -671,6 +672,17 @@ describe(`one group in the admin app`, () => {
 
     expect(boxed).toEqual([])
     expect(find(`[data-e2e=admin-group-counts] [data-e2e=fact-list]`).tagName).toBe(`DL`)
+  })
+
+  it(`marks a guest member with a Guest badge and no one else`, async () => {
+    const guest = { ...editor, guest: true }
+    const members = [owner, guest]
+    await mount(
+      <AdminGroupScreen {...groupProps([], { detail: { ...detail, members } })} />,
+    )
+    const row = (id: number) => find(`[data-e2e=admin-group-member-${id}]`).textContent
+    expect(row(guest.id)).toContain(`Guest`)
+    expect(row(owner.id)).not.toContain(`Guest`)
   })
 
   it(`shows members with their roles, invitations with their states, and the activity`, async () => {
@@ -728,7 +740,21 @@ describe(`one group in the admin app`, () => {
   })
 
   it(`names each file with its kind, size, uploader, date and note, and a thumbnail for an image`, async () => {
-    await mount(<AdminGroupScreen {...groupProps([], { tab: `files` })} />)
+    // happy-dom loads no image, so every `<img>` reads as broken (`naturalWidth` 0) and the list
+    // swaps it for the file icon. A loaded thumbnail has a width.
+    const naturalWidth = Object.getOwnPropertyDescriptor(
+      window.HTMLImageElement.prototype,
+      `naturalWidth`,
+    )!
+    Object.defineProperty(window.HTMLImageElement.prototype, `naturalWidth`, {
+      get: () => 1,
+      configurable: true,
+    })
+    try {
+      await mount(<AdminGroupScreen {...groupProps([], { tab: `files` })} />)
+    } finally {
+      Object.defineProperty(window.HTMLImageElement.prototype, `naturalWidth`, naturalWidth)
+    }
     const list = find(`[role=tabpanel] [data-e2e=admin-group-files] ul[aria-label=Files]`)
     const [pdf, image] = [...list.querySelectorAll(`li`)]
     const pdfButton = pdf.querySelector(`button`)!
@@ -1182,6 +1208,7 @@ describe(`the person page's groups`, () => {
       groups: [{ id: GROUP_ID, name: `Family`, role: GroupRole.OWNER }],
       audits: [],
       trialUsedAt: null,
+      twoFactorOn: false,
       preferences: {
         value: DEFAULT_PREFERENCES,
         version: 0,

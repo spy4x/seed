@@ -73,7 +73,8 @@ export function demoSavings(t: Translator<string>, catalog: readonly Plan[] = PL
   return catalog.flatMap((plan) => {
     const saving = yearlySavingOf(plan)
     if (plan.yearlyAmount === null || saving === 0) return []
-    const money = (amount: number) => formatMoney(amount, plan.currency, t.language)
+    const money = (amount: number) =>
+      formatMoney(amount, plan.currency, t.language, { trailingZeroDisplay: `stripIfInteger` })
     return [t.t(`Pricing.saving`, {
       plan: plan.name,
       monthly: money(plan.amount),
@@ -85,7 +86,7 @@ export function demoSavings(t: Translator<string>, catalog: readonly Plan[] = PL
 
 /**
  * The plans under their heading: the note that they are an example, the saving sentences, the
- * table and the line on where a plan is changed. Each plan's button is a form that posts to
+ * table, the line on where a plan is changed and the line that prices include tax. Each plan's button is a form that posts to
  * `/pricing` in the page's language, which opens the demo as a guest account, so it works without
  * JavaScript. The plan names sit at `planHeading`.
  */
@@ -111,6 +112,7 @@ function DemoPlansTable({ planHeading }: { planHeading: 3 | 5 }): JSX.Element {
         />
       </div>
       <p class="text-sm text-muted">{t.t(`DemoPlans.start`)}</p>
+      <p class="text-sm text-muted">{t.t(`DemoPlans.tax`)}</p>
     </>
   )
 }

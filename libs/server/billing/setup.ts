@@ -60,6 +60,8 @@ export interface BillingSetup {
   trialRequiresCard: boolean
   /** Whether checkout takes a promotion code (`BILLING_PROMOTION_CODES`, default false). */
   promotionCodes: boolean
+  /** Whether checkout collects tax with Stripe Tax (`BILLING_TAX`, default false). */
+  tax: boolean
 }
 
 /** What a process asks of {@link readBillingSetup}. */
@@ -97,8 +99,9 @@ export const MAX_GRACE_DAYS = 90
 /**
  * Reads `BILLING_PROVIDER` (`stripe`, `fake` or `off`) and builds the provider,
  * `BILLING_GRACE_DAYS`, a whole number of days from 0 to {@link MAX_GRACE_DAYS} (unset:
- * {@link DEFAULT_GRACE_DAYS}), `BILLING_TRIAL_REQUIRES_CARD`, `true` or `false` (unset: true), and
- * `BILLING_PROMOTION_CODES`, `true` or `false` (unset: false).
+ * {@link DEFAULT_GRACE_DAYS}), `BILLING_TRIAL_REQUIRES_CARD`, `true` or `false` (unset: true),
+ * `BILLING_PROMOTION_CODES`, `true` or `false` (unset: false), and `BILLING_TAX`, `true` or
+ * `false` (unset: false).
  *
  * - Unset, it is `fake` in development and `off` in production, so a deployment with no billing
  *   keys starts and keeps every group on the free plan.
@@ -116,6 +119,7 @@ export function readBillingSetup(
   const graceDays = readGraceDays(env.get("BILLING_GRACE_DAYS"))
   const trialRequiresCard = readTrialRequiresCard(env.get("BILLING_TRIAL_REQUIRES_CARD"))
   const promotionCodes = readPromotionCodes(env.get("BILLING_PROMOTION_CODES"))
+  const tax = readTax(env.get("BILLING_TAX"))
   const chosen = env.get("BILLING_PROVIDER") ?? (appEnv === "dev" ? "fake" : "off")
   switch (chosen) {
     case "off":
@@ -126,6 +130,7 @@ export function readBillingSetup(
         graceDays,
         trialRequiresCard,
         promotionCodes,
+        tax,
       }
     case "fake":
       if (appEnv !== "dev") {
@@ -145,6 +150,7 @@ export function readBillingSetup(
         graceDays,
         trialRequiresCard,
         promotionCodes,
+        tax,
       }
     case "stripe": {
       const yearly = sellsYearly(options.plans ?? PAID_PLANS)
@@ -169,11 +175,9 @@ export function readBillingSetup(
         mode: BillingMode.Stripe,
         provider: createStripeBilling({
           secretKey: env.get("STRIPE_SECRET_KEY")!,
-          // The adapter requires a signing secret. A process that verifies no webhook gets a random
-          // one, so its provider can never accept a delivery.
-          webhookSecret: options.webhooks
-            ? env.get("STRIPE_WEBHOOK_SECRET")!
-            : `whsec_unused_${crypto.randomUUID()}`,
+          // A process that verifies no webhook holds no secret: its `parseEvent` answers
+          // `invalid_secret`.
+          webhookSecret: options.webhooks ? env.get("STRIPE_WEBHOOK_SECRET")! : undefined,
           plans: planRefs(
             env.get("STRIPE_PRICE_PRO")!,
             yearly ? env.get("STRIPE_PRICE_PRO_YEARLY")! : null,
@@ -184,6 +188,7 @@ export function readBillingSetup(
         graceDays,
         trialRequiresCard,
         promotionCodes,
+        tax,
       }
     }
     default:
@@ -211,6 +216,12 @@ function readPromotionCodes(value: string | undefined): boolean {
   if (value === undefined || value === "false") return false
   if (value === "true") return true
   throw new BillingConfigError("BILLING_PROMOTION_CODES must be true or false")
+}
+
+function readTax(value: string | undefined): boolean {
+  if (value === undefined || value === "false") return false
+  if (value === "true") return true
+  throw new BillingConfigError("BILLING_TAX must be true or false")
 }
 
 function readGraceDays(value: string | undefined): number {
@@ -371,6 +382,18 @@ export function createFakeBilling(
         },
       }
     },
+    // Seed calls neither yet. They are here because `BillingSetup.provider` promises every call.
+    readFirstPayment: () => Promise.resolve({ ok: true, value: null }),
+    creditBalance: (request) =>
+      Promise.resolve({
+        ok: true,
+        value: {
+          id: `cbtxn_fake_${uuidV7()}`,
+          amount: request.amount,
+          currency: request.currency.toUpperCase(),
+          decimals: currencyDecimals(request.currency.toUpperCase()),
+        },
+      }),
     refundPayment(request) {
       const again = refunds.get(request.idempotencyKey)
       if (again) return Promise.resolve({ ok: true, value: again })

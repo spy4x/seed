@@ -40,7 +40,14 @@ token, and is counted.
   click on a link without `data-umami-event` from where it goes (the list below).
 - **Forms, a page shown, and the video**: `/analytics.js`, from the markers
   `data-analytics-submit` (with `data-analytics-field`), `data-analytics-view` and
-  `data-analytics-video`.
+  `data-analytics-video`. A page shown counts once, on the visit that arrived there, not on a
+  reload or a back/forward visit.
+- **The header's search** (Ctrl/⌘+K): the island itself (`apps/mpa/islands/site-search.tsx`),
+  through `SiteSearch`'s `onSearched`, once per palette session: when a result is chosen or the
+  palette closes. It calls the tracker, `window.umami`, so it sends nothing while analytics is off
+  (no tracker is loaded), when the tracker was blocked, or for a palette closed with nothing typed,
+  and a tracker that throws never breaks the search. The `/search` page, which works without
+  JavaScript, counts no search.
 
 Event names are kebab-case. Umami stores the page of every event, so a name never repeats the page.
 
@@ -75,6 +82,8 @@ Event names are kebab-case. Umami stores the page of every event, so a name neve
 | `admin-transcript-jump`   |                               | "Read what the video shows" on `/admin`                                              |
 | `features-admin-video`    | `from` (`lead`, `still`)      | A link from `/features` to the video on `/admin`                                     |
 | `home-admin-card`         |                               | The admin card on the home page                                                      |
+| `search`                  | `query`, `count`              | A header search that listed something: the trimmed query (at most 64 characters) and how many rows it listed |
+| `search-no-results`       | `query`, `count` (0)          | A header search that found nothing and offered the fallback commands                 |
 
 `from` names the place on the page: `header`, `footer`, `hero`, `cta` (the closing band), or a
 section's own name. For a link `/analytics.js` names, it is `header`, `footer`, or the `id` of the
@@ -142,6 +151,7 @@ browser. The page also names a refused token and an unknown website id.
 | The policy's extra origin                     | `apps/mpa/middleware.ts`                 |
 | The two script tags                           | `apps/mpa/routes/_app.tsx`               |
 | Forms, pages shown, the video, unnamed links  | `apps/mpa/static/analytics.js`           |
+| The header search's events                    | `apps/mpa/islands/site-search.tsx`       |
 | The admin Stats page: reads and cache         | `apps/api/services/website-stats.ts`, `apps/api/routes/admin/stats.ts` |
 | The admin Stats page: the screen              | `libs/ui/admin-stats-screen.tsx`, `apps/admin/src/modules/stats/` |
-| Tests                                         | `apps/mpa/config.test.ts`, `apps/mpa/app.test.ts`, `apps/mpa/site.test.ts`, `e2e/mpa/analytics.mpa.ts` |
+| Tests                                         | `apps/mpa/config.test.ts`, `apps/mpa/app.test.ts`, `apps/mpa/site.test.ts`, `apps/mpa/islands/site-search.test.ts`, `e2e/mpa/analytics.mpa.ts` |

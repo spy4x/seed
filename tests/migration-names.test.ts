@@ -133,6 +133,20 @@ const ON_MAIN: readonly string[] = [
   "2026_12_26_0001_file_uploads_cancelled.sql",
   "2026_12_27_0001_profile_picture_images_backfill.sql",
   "2026_12_29_0001_operator_tokens.sql",
+  "2027_01_02_0001_post_video_sends.sql",
+  "2027_01_03_0001_admin_billing_claim_token.sql",
+  "2027_01_04_0001_push_device_name.sql",
+  "2027_01_07_0001_post_video_review.sql",
+  "2027_01_09_0001_blog_comments.sql",
+  "2027_01_10_0001_push_messages.sql",
+  "2027_01_10_0001_weekly_digest_operator_audit.sql",
+  "2027_01_10_0002_blog_svg_covers.sql",
+  "2027_01_10_0003_outbox_request_trace.sql",
+  "2027_01_10_0004_subscriber_send_locks.sql",
+  "2027_01_11_0001_catalog_ai.sql",
+  "2027_01_14_0001_billing_duplicate_subscriptions.sql",
+  "2027_01_16_0001_search_counts.sql",
+  "2027_01_19_0001_view_as_sessions.sql",
 ]
 
 // `.no_transaction.sql` is the runner's ending for a statement that cannot run in a transaction.

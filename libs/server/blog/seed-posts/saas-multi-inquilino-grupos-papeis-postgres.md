@@ -11,7 +11,7 @@ tldr:
   - "Cada escrita relê o papel dentro da própria transação, com trava, então alguém removido um instante antes não consegue passar uma última escrita."
   - "Não há row-level security. Um estranho recebe 404, nunca 403, e testes conferem que um grupo nunca vê os dados de outro."
 topic: Em detalhe
-intro: "Todo SaaS com equipes responde à mesma pergunta em cada requisição: essa pessoa pode mexer nessa linha? Veja como o Seed responde isso em um único banco Postgres, com o código real, e o único ponto em que troca segurança por simplicidade."
+intro: "Todo SaaS com equipes responde à mesma pergunta em cada requisição: essa pessoa pode mexer nessa linha? O Seed responde em um único banco Postgres, com grupos, papéis e uma checagem no código, e só em um ponto troca segurança por simplicidade."
 coverAlt: "Uma estufa dividida em salas de vidro, cada uma com suas plantas e sua porta roxa, com uma chave pendurada ao lado de cada porta."
 relatedFeature: groups
 author: Anton Shubin
@@ -20,15 +20,13 @@ publishAt: 2026-11-06T09:00:00Z
 newsletter: true
 ---
 
-Como construir um SaaS multi-inquilino (multi-tenant) no Postgres para que uma equipe nunca veja os
-dados de outra? No Seed, o inquilino é um **grupo**. Cada linha que pertence a um inquilino tem um
-`group_id`, o acesso de uma pessoa é uma linha em `group_members` com um papel, e cada requisição
-checa esse papel no código antes de ler ou escrever. Escritas checam duas vezes: no handler e de
-novo dentro da própria transação, com uma trava. Um banco compartilhado, um schema, sem row-level
-security.
+Um SaaS multi-inquilino (multi-tenant) pode separar os dados de cada equipe em um único banco
+Postgres compartilhado e um único schema, sem row-level security. O Seed faz isso checando um papel
+no código em cada requisição. O inquilino é um **grupo**. Cada linha que pertence a um inquilino tem
+um `group_id`, e o acesso de uma pessoa é uma linha em `group_members` com um papel. Escritas checam
+o papel duas vezes: no handler e de novo dentro da própria transação, com uma trava.
 
-Este texto é para quem está construindo um produto para equipes e quer ver uma resposta completa e
-funcionando, não um diagrama. Está tudo no [código do Seed](https://github.com/spy4x/seed), sob
+Está tudo no [código do Seed](https://github.com/spy4x/seed), sob
 licença MIT, e os trechos são as linhas reais, um pouco enxugadas.
 
 ## O que é um inquilino no Seed?
@@ -59,17 +57,17 @@ Cada linha de um recurso (uma nota, uma tag, um arquivo) tem sua própria coluna
 
 ## Quais papéis existem e o que cada um pode fazer?
 
-Quatro, fixos e ordenados: viewer (1), editor (2), admin (3), owner (4). Como são ordenados, quase
-toda regra é uma comparação: "editor ou acima" é `role >= 2`.
+Quatro papéis fixos, cada um guardado como um número na ordem da hierarquia. Assim quase toda regra
+vira uma comparação: "editor ou acima" é `role >= 2`.
 
-| O quê                                            | Viewer | Editor | Admin | Owner |
-| ------------------------------------------------ | ------ | ------ | ----- | ----- |
-| Ler as notas do grupo                            | sim    | sim    | sim   | sim   |
-| Criar, editar e excluir notas                    | não    | sim    | sim   | sim   |
-| Convidar como viewer ou editor                   | não    | não    | sim   | sim   |
-| Renomear o grupo, ver o e-mail dos membros       | não    | não    | sim   | sim   |
-| Tornar alguém admin                              | não    | não    | não   | sim   |
-| Pagar, excluir o grupo, transferir a propriedade | não    | não    | não   | sim   |
+| O quê                                            | Viewer (1) | Editor (2) | Admin (3) | Owner (4) |
+| ------------------------------------------------ | ---------- | ---------- | --------- | --------- |
+| Ler as notas do grupo                            | sim        | sim        | sim       | sim       |
+| Criar, editar e excluir notas                    | não        | sim        | sim       | sim       |
+| Convidar como viewer ou editor                   | não        | não        | sim       | sim       |
+| Renomear o grupo, ver o e-mail dos membros       | não        | não        | sim       | sim       |
+| Tornar alguém admin                              | não        | não        | não       | sim       |
+| Pagar, excluir o grupo, transferir a propriedade | não        | não        | não       | sim       |
 
 Um admin gerencia viewers e editores, nunca outro admin, e ninguém além do dono mexe no dono. No
 plano Free, um convite só adiciona viewers: dar outros papéis é o que o plano pago vende. Mais
@@ -92,8 +90,8 @@ export function canManageMember(actor: GroupRole, target: GroupRole, next?: Grou
 }
 ```
 
-Sem banco, sem requisição, sem framework: um teste unitário a chama com todas as combinações de
-papéis. Um handler lê o papel de quem age e passa para a checagem certa antes de chamar o
+Ela não toca no banco nem na requisição, então um teste unitário a chama com todas as combinações
+de papéis. Um handler lê o papel de quem age e passa para a checagem certa antes de chamar o
 repositório:
 
 ```ts
@@ -133,6 +131,7 @@ return member?.role ?? null
 A linha do grupo é travada primeiro, na mesma ordem usada por qualquer mudança de membros, então as
 duas operações esperam uma pela outra em vez de entrar em deadlock. A linha de participação é lida
 `FOR SHARE`: uma remoção confirmada antes aparece, e uma que vem depois espera a escrita terminar.
+
 Em seguida o repositório confere o papel recebido, então a segunda checagem custa uma leitura por
 índice em uma transação que já estava aberta.
 
@@ -148,9 +147,11 @@ exatamente a resposta de um grupo que nunca existiu, então ninguém consegue te
 descobrir quais são reais. Um membro sem o papel necessário recebe 403 `ROLE_INSUFFICIENT`, porque
 ele já sabe que o grupo existe.
 
-O plano segue a mesma ideia. Quando um grupo chega ao limite do plano, a resposta é **402 Payment
-Required**, não 403, para o app distinguir "peça ao dono para fazer upgrade" de "você não tem o
-papel". O papel decide quem pode agir; o plano, quanto o grupo recebe. A cobrança por assento e
+O plano tem um código de status próprio. Quando um grupo chega ao limite do plano, a resposta é 402
+Payment Required, para o app distinguir "peça ao dono para fazer upgrade" de "você não tem o
+papel".
+
+O papel decide quem pode agir; o plano, quanto o grupo recebe. A cobrança por assento e
 seus webhooks têm [um texto próprio](/pt-BR/blog/cobranca-por-usuario-stripe-webhooks).
 
 ## Por que não row-level security do Postgres?
@@ -159,21 +160,21 @@ Eu considerei e deixei o trade-off escrito no
 [design da sincronização de grupos](https://github.com/spy4x/seed/blob/main/docs/archive/group-sync.md#9-tradeoffs).
 A row-level security colocaria uma segunda cópia das regras de permissão no banco, em políticas SQL,
 ao lado da cópia que os handlers precisam de qualquer jeito para responder "você é viewer" com um
-erro útil. Duas cópias de uma regra acabam divergindo. Além disso, cada conexão teria de carregar a
-pessoa atual, o que complica o pool de conexões, as tarefas em segundo plano e as migrações.
+erro útil. Duas cópias de uma regra acabam divergindo.
 
-O custo honesto: com filtros no código da aplicação, uma consulta que esqueça o `group_id` pode
-vazar dados. O Seed responde de três formas:
+Além disso, cada conexão teria de carregar a pessoa atual, o que complica o pool de conexões, as
+tarefas em segundo plano e as migrações.
 
-- **Assinaturas com o grupo.** Um método do repositório recebe o id do grupo como argumento, como
-  `get(groupId, id)`, e a consulta filtra pelos dois. Não existe "buscar nota por id" para usar
-  errado.
-- **Uma lista de regras para cada recurso.** [docs/aggregates.md](/pt-BR/docs/aggregates) reúne o
-  que um recurso novo copia: ele vive em um grupo, cada linha tem `group_id` e cada escrita relê o
-  papel.
-- **Testes entre grupos.** Os testes de integração rodam contra um Postgres real com um estranho em
-  um grupo próprio, em passos como "never counts a note of another group" e "a person who is not a
-  member is told the group does not exist".
+Minha escolha tem um preço: com filtros no código da aplicação, uma consulta que esqueça o
+`group_id` pode vazar dados. O Seed se protege disso de três formas:
+
+- Um método do repositório recebe o id do grupo como argumento, como `get(groupId, id)`, e a
+  consulta filtra pelos dois. Não existe "buscar nota por id" para usar errado.
+- [docs/aggregates.md](/pt-BR/docs/aggregates) é a lista que um recurso novo copia: ele vive em um
+  grupo, cada linha tem `group_id` e cada escrita relê o papel.
+- Os testes de integração rodam contra um Postgres real com um estranho em um grupo próprio, em
+  passos como "never counts a note of another group" e "a person who is not a member is told the
+  group does not exist".
 
 Se o seu produto precisa de uma garantia no nível do banco, por exemplo para uma auditoria de
 conformidade, row-level security é uma boa escolha, e dá para colocá-la por cima. Para um template
@@ -181,14 +182,14 @@ inicial, escolhi um lugar só para as regras.
 
 ## O que o Seed não faz?
 
-- **Não há papéis personalizados.** Quatro papéis fixos. Um produto que precise de "gestor de
-  cobrança" adiciona um papel e suas checagens.
-- **Não há permissão por registro.** Um papel vale para o grupo inteiro; não dá para compartilhar uma
-  nota com uma pessoa só.
-- **Não há row-level security**, como expliquei.
-- **Não há schema nem banco por inquilino.** Todos os grupos dividem as tabelas.
+- Não há papéis personalizados. Um produto que precise de "gestor de cobrança" adiciona um papel e
+  suas checagens.
+- Não há permissão por registro. Um papel vale para o grupo inteiro, então não dá para compartilhar
+  uma nota com uma pessoa só.
+- Não há row-level security, como expliquei.
+- Não há schema nem banco por inquilino. Todos os grupos dividem as tabelas.
 
-## Experimente
+## Como experimentar?
 
 Abra a [demo](https://app.seedsaas.com), crie um grupo, convide uma segunda conta como viewer e
 tente editar uma nota por ela. A versão curta está na [página de grupos](/pt-BR/features/groups), e
