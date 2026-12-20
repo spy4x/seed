@@ -369,6 +369,31 @@ Deno.test("a password change that ends the other sessions ends a view with one e
   })
 })
 
+Deno.test("a view's socket check marks neither the person seen nor the session used", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const { operator, ada } = await operatorAndAda(sql, app)
+    const view = await startView(app, operator.userId, ada.userId)
+    const long_ago = new Date(`2026-01-01T00:00:00Z`)
+    await sql`UPDATE users SET last_seen_at = NULL`
+    await sql`UPDATE auth_sessions SET last_used_at = ${long_ago}`
+    const seen = async (userId: number) =>
+      (await sql`SELECT last_seen_at FROM users WHERE id = ${userId}`)[0].lastSeenAt
+
+    expect(await app.signIn.entitledSession(view.id)).not.toBeNull()
+    // The operator's own socket check goes after the view's: once it lands, the view's would have.
+    expect(await app.signIn.entitledSession(operator.sessionId)).not.toBeNull()
+    for (let attempt = 0; attempt < 20 && (await seen(operator.userId)) === null; attempt++) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+
+    expect(await seen(operator.userId)).not.toBeNull()
+    expect(await seen(ada.userId)).toBeNull()
+    const [session] = await sql`SELECT last_used_at FROM auth_sessions WHERE id = ${view.id}`
+    expect(session.lastUsedAt).toEqual(long_ago)
+  })
+})
+
 Deno.test("deleting the operator ends their views", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql)
