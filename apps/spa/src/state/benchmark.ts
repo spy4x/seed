@@ -150,7 +150,8 @@ const UNITS: Partial<Record<BenchmarkStepId, string>> = {
 /**
  * The results as one line of JSON: English keys and raw units (milliseconds, bytes), so lines from
  * different devices and languages compare. It holds the group's name and size, the measures, the
- * device's facts and every error in full; nothing about the person.
+ * device's facts, the build and every error with its message and stack, each id replaced by `<id>`;
+ * nothing about the person.
  */
 export function resultsLine(
   record: BenchmarkRecord,
