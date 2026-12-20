@@ -194,7 +194,7 @@ export function refuseLoopbackProxy(values: Record<string, string>, envFilePath:
   const loopback = [`PROXY_HTTPS_HOST_PORT`, `PROXY_HTTP_HOST_PORT`].filter((name) => {
     const port = values[name] ?? ``
     if (port === ``) return true
-    const host = port.slice(0, port.lastIndexOf(`:`)).replace(/^\[(.*)\]$/, `$1`)
+    const host = port.slice(0, Math.max(port.lastIndexOf(`:`), 0)).replace(/^\[(.*)\]$/, `$1`)
     return /^127(\.\d+){3}$/.test(host) || host === `localhost` || host === `::1`
   })
   if (loopback.length === 0) return
