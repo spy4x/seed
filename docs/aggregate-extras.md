@@ -1,7 +1,5 @@
 # Connect a feature to the app
 
-> Also on the website: [seedsaas.com/docs/aggregate-extras](https://seedsaas.com/docs/aggregate-extras).
-
 This page connects a feature to the rest of the app: group settings, the activity log, the
 overview, the inbox, a new account's first minutes, the search palette and the public demo. Each section copies what notes or groups already
 do.

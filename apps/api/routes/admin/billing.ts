@@ -29,7 +29,7 @@ import {
   noChargeUntil,
   parseAdminBillingFilter,
 } from "@domain/billing"
-import { UserRole } from "@domain/identity"
+import { ADMIN_MIN_ROLE, UserRole } from "@domain/identity"
 import {
   type AdminBillingAuditRow,
   type AdminBillingClaim,
@@ -64,6 +64,9 @@ export const ADMIN_BILLING_OFF = `Billing is not set up`
 export const ADMIN_BILLING_NOT_FOUND = `This group has no subscription`
 export const ADMIN_BILLING_MEMBER =
   `You own or belong to this group, so another operator handles its billing.`
+/** The operator's live row, read again by the claim or the write, no longer allows the action. */
+export const ADMIN_BILLING_ACCESS_CHANGED =
+  `Your operator access changed since this page opened, so this was not done.`
 export const ADMIN_BILLING_SUPERVISOR = {
   refund: `Only a supervisor or an administrator can refund a payment.`,
   cancel_now: `Only a supervisor or an administrator can cancel a subscription at once.`,
@@ -280,7 +283,8 @@ export function createAdminBillingRoutes(
    * Every action's path: the checks in order (billing on, body, role, a subscription, not the
    * operator's own group, the key not used elsewhere or still running, the state), then the
    * provider call through `act`, then the audit row and the answer. `act` answers the plan, or a
-   * `Response` to send after `release` gave a fresh claim's key back.
+   * `Response` to send after `release` gave a fresh claim's key back. The role and group checks
+   * read the session first; the claim checks both again on the operator's live row.
    */
   async function runAction<T extends { idempotencyKey: string; note?: string }>(
     c: Context<APIContext>,
@@ -318,8 +322,15 @@ export function createAdminBillingRoutes(
       action: kind,
       groupId,
       operatorId: user.id,
+      minRole: ADMIN_BILLING_SUPERVISOR_ACTIONS.has(kind) ? UserRole.SUPERVISOR : ADMIN_MIN_ROLE,
       until: untilOf?.(body, record),
     })
+    if (claim.outcome === AdminBillingClaimOutcome.NotAllowed) {
+      return errorResponse(c, `forbidden`, { message: ADMIN_BILLING_ACCESS_CHANGED })
+    }
+    if (claim.outcome === AdminBillingClaimOutcome.Member) {
+      return errorResponse(c, `forbidden`, { message: ADMIN_BILLING_MEMBER })
+    }
     if (claim.outcome === AdminBillingClaimOutcome.Conflict) {
       return errorResponse(c, `conflict`, { message: ADMIN_BILLING_KEY_REUSED })
     }
@@ -369,13 +380,16 @@ export function createAdminBillingRoutes(
     [BillingGiftOutcome.AlreadyGifted]: [`conflict`, ADMIN_BILLING_GIFT_EXISTS],
     [BillingGiftOutcome.NoGift]: [`not_found`, ADMIN_BILLING_NO_GIFT],
     [BillingGiftOutcome.GroupGone]: [`not_found`, ADMIN_BILLING_NO_GROUP],
+    [BillingGiftOutcome.NotAllowed]: [`forbidden`, ADMIN_BILLING_ACCESS_CHANGED],
+    [BillingGiftOutcome.Member]: [`forbidden`, ADMIN_BILLING_MEMBER],
   } as const
 
   /**
    * A gift's path, beside {@link runAction} because a gift needs no subscription: billing on, the
    * body and its own `check`, the role (`minRole`), not the operator's own group, the key not used
    * elsewhere, then the write, which runs once per key and writes its audit row in the same
-   * transaction. Answers the group's active gift afterwards.
+   * transaction. Answers the group's active gift afterwards. The role and group checks read the
+   * session first; the claim and the write each check both again on the operator's live row.
    */
   async function runGift<T extends { idempotencyKey: string }>(
     c: Context<APIContext>,
@@ -407,7 +421,14 @@ export function createAdminBillingRoutes(
       action,
       groupId,
       operatorId: user.id,
+      minRole,
     })
+    if (claim.outcome === AdminBillingClaimOutcome.NotAllowed) {
+      return errorResponse(c, `forbidden`, { message: ADMIN_BILLING_ACCESS_CHANGED })
+    }
+    if (claim.outcome === AdminBillingClaimOutcome.Member) {
+      return errorResponse(c, `forbidden`, { message: ADMIN_BILLING_MEMBER })
+    }
     if (claim.outcome === AdminBillingClaimOutcome.Conflict) {
       return errorResponse(c, `conflict`, { message: ADMIN_BILLING_KEY_REUSED })
     }
@@ -422,6 +443,7 @@ export function createAdminBillingRoutes(
         idempotencyKey: body.idempotencyKey,
         groupId,
         operatorId: user.id,
+        minRole,
         now: at,
         ip: request.ip || null,
         userAgent: request.userAgent?.slice(0, 300) || null,

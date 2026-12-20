@@ -1,7 +1,5 @@
 # Run the local stack
 
-> Also on the website: [seedsaas.com/docs/local-stack](https://seedsaas.com/docs/local-stack).
-
 This page gets Seed running on your machine, with demo data, and shows how to reset it.
 
 You need:
