@@ -486,9 +486,8 @@ describe("the palette's search over the running layer", () => {
     }
     const { layer, titles, stop } = await searchOverRunningLayer(storage)
     try {
-      // An index is kept only when every group read, so the group is read once before.
-      await layer.copy.pull(groupId)
-      // The first reads load the queue, which bumps the version once; then the index is kept.
+      // Loading the queue bumps the version once; after it the version stays and the index is kept.
+      await layer.loaded
       expect(await titles("Othertab")).toEqual([])
       expect(await titles("Othertab")).toEqual([])
       // Simulates tab B: its settled write to the shared copy (an unwrapped view of the same

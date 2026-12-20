@@ -29,7 +29,8 @@ export interface NoteSearchSources {
   deviceNotes(groupId: string): Promise<readonly NoteItem[]>
   /**
    * A number that changes whenever the notes saved on this device, or the writes queued for them,
-   * may have changed, including by another tab. While it stays the same the search reuses its index and reads no group.
+   * may have changed, including by another tab. While it stays the same the search reuses its
+   * index and reads no group.
    */
   deviceVersion(): number
 }
@@ -94,9 +95,9 @@ interface NoteEntry extends SearchEntry {
 /**
  * The index of the saved notes, kept between queries: building it, and reading every group, costs
  * more than searching it. It is reused while the device's version and the person's groups are the
- * same, without reading the device, and the read in flight is shared by queries that start meanwhile.
- * The version is taken before the read, so a change during it makes the next query read again. An
- * index built while a group's read failed answers that query and is not kept.
+ * same, without reading the device, and the read in flight is shared by queries that start
+ * meanwhile. The version is taken before the read, so a change during it makes the next query read
+ * again. An index built while a group's read failed answers that query and is not kept.
  */
 function noteIndex(sources: NoteSearchSources): () => Promise<SearchIndex<NoteEntry>> {
   let built: { signature: string; index: Promise<SearchIndex<NoteEntry>> } | undefined
