@@ -6,7 +6,7 @@
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS plpgsql;
-CREATE EXTENSION IF NOT EXISTS btree_gin;
+CREATE EXTENSION IF NOT EXISTS btree_gin SCHEMA public;
 
 -- In a migrated database the runner of @spy4x/server/db creates its own history table, with
 -- checksums; the snapshot test leaves this table out of the comparison.
