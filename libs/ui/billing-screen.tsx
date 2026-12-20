@@ -12,6 +12,7 @@ import { SegmentedControl } from "@spy4x/preact-ui/segmented-control"
 import { SettingGroup, SettingList, SettingRow } from "@spy4x/preact-ui/setting-row"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
 import type { Translator } from "@spy4x/platform/universal/i18n"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { useFormat } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Formatters } from "@spy4x/time/format"
@@ -38,8 +39,6 @@ import { type Message, messageText } from "./message.ts"
 
 /** The paid plan the tab offers. The catalog has one, Pro, billed per member. */
 const DEFAULT_PLAN = PAID_PLANS[0]
-
-const DAY_MS = 24 * 60 * 60 * 1000
 
 /**
  * A plan's name: the free plan's in the person's language, a paid plan's as `plans` (`PLANS` unless
@@ -434,7 +433,9 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
     )
   } else if (state === BillingState.TRIAL) {
     const end = billing.trialEnd ?? billing.currentPeriodEnd
-    const left = end ? Math.max(0, Math.ceil((end.getTime() - now.getTime()) / DAY_MS)) : null
+    const left = end
+      ? Math.max(0, Math.ceil((end.getTime() - now.getTime()) / ONE_DAY_IN_MILLISECONDS))
+      : null
     body = (
       <p data-e2e="billing-trial">
         {end && left !== null &&

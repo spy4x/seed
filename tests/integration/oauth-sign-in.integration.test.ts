@@ -210,8 +210,8 @@ function buildApp(
 
 type App = ReturnType<typeof buildApp>
 
-/** A browser: it keeps the cookies the app sets and sends them back. */
-function browser({ app }: App) {
+/** A browser: it keeps the cookies the app sets and sends them back, with `extra` headers. */
+function browser({ app }: App, extra: Record<string, string> = {}) {
   const cookies = new Map<string, string>()
   const send = async (
     method: string,
@@ -222,6 +222,7 @@ function browser({ app }: App) {
     const response = await app.request(`http://local${path}`, {
       method,
       headers: {
+        ...extra,
         "content-type": "application/json",
         ...from,
         "user-agent": "Mozilla/5.0 (X11; Linux x86_64; rv:131.0) Gecko/20100101 Firefox/131.0",
@@ -377,6 +378,23 @@ Deno.test("a first Google sign-in creates nothing until the person confirms the 
     expect(await pendingOf(visitor)).toBe(null)
   })
 })
+
+for (const [header, expected] of [["de", "Persönlich"], [undefined, "Personal"]] as const) {
+  Deno.test(`a confirmed sign-up from a browser asking for ${header ?? "nothing"} names the first group ${expected}`, async () => {
+    await withSchema(async (sql) => {
+      const visitor = browser(
+        buildApp(sql, { ada: ADA }),
+        header ? { "accept-language": header } : {},
+      )
+      await visitor.through("google", "ada")
+
+      expect((await visitor.post("/auth/sign-up/confirm")).status).toBe(201)
+
+      const groups = await sql<{ name: string }[]>`SELECT name FROM groups`
+      expect(groups.map((group) => group.name)).toEqual([expected])
+    })
+  })
+}
 
 Deno.test("a returning person is matched by the provider's id, not by the address", async () => {
   await withSchema(async (sql) => {

@@ -670,6 +670,7 @@ export default {
     "other": "يُعرض أول {shown} من أصل {count} عضو.",
   },
   "GroupMembers.you": "أنت",
+  "GroupMembers.guest": "ضيف",
   "GroupMembers.lastSeen": "آخر ظهور <value>{when}</value>",
   "GroupMembers.saving": "جارٍ الحفظ…",
   "GroupMembers.actions": "إجراءات {name}",
@@ -775,7 +776,7 @@ export default {
   "Groups.roleEditor": "محرر",
   "Groups.roleAdmin": "مسؤول",
   "Groups.roleOwner": "المالك",
-  "Groups.loadFailed": "تعذّر تحميل المجموعات.",
+  "Groups.loadFailed": "تعذّر تحميل مجموعاتك. تحقّق من اتصالك وحاول مجددًا.",
   "Groups.deleteFailed": "تعذّر حذف المجموعة",
   "Groups.restoreFailed": "تعذّرت استعادة المجموعة",
   "InvitationNew.back": "العودة إلى الأعضاء",
@@ -1693,7 +1694,6 @@ export default {
   "ProfileAccount.notSet": "غير محدد",
   "ProfileAccount.editName": "تعديل<hidden> الاسم</hidden>",
   "ProfileAccount.email": "البريد الإلكتروني",
-  "ProfileAccount.enterCode": "إدخال الرمز",
   "ProfileAccount.addEmail": "إضافة<hidden> بريد إلكتروني</hidden>",
   "ProfileAccount.changeEmail": "تغيير<hidden> البريد الإلكتروني</hidden>",
   "ProfileAccount.editTitle": "تعديل الاسم",
@@ -2019,6 +2019,7 @@ export default {
   "SignInMethods.addedUsed": "أُضيف <added></added> · آخر استخدام <used></used>",
   "SignInMethods.addedUnused": "أُضيف <added></added> · لم يُستخدم بعد",
   "SignInMethods.usedHere": "مستخدم على هذا الجهاز",
+  "SignInMethods.linkedAccount": "حساب مرتبط",
   "SignInMethods.onlyPasskey": "هذه طريقتك الوحيدة لتسجيل الدخول، لذا لا يمكنك إزالتها.",
   "SignInMethods.onlyLinked": "هذه طريقتك الوحيدة لتسجيل الدخول، لذا لا يمكنك إلغاء ربطها.",
   "SignInMethods.passkeyNotSaved": "تعذّر حفظ مفتاح المرور. حاول مجددًا.",
@@ -2501,7 +2502,7 @@ export default {
     "other":
       "أدخل الرمز من الرسالة المرسلة إلى <email>{email}</email>. يعمل مرة واحدة، لمدة {count} دقيقة. حتى ذلك الحين، ستواصل تسجيل الدخول بـ<current>{current}</current>.",
   },
-  "EmailScreen.confirm": "تأكيد البريد الإلكتروني",
+  "EmailScreen.verify": "تأكيد البريد الإلكتروني",
   "EmailScreen.noMail": "لم يصلك؟ <button>أرسل رمزًا جديدًا</button>",
   "EmailScreen.changeProvider":
     "سنرسل رمزًا إلى بريدك الجديد، ويتغيّر بريدك بمجرد إدخاله. ستواصل تسجيل الدخول عبر {providers}.",
@@ -2598,4 +2599,5 @@ export default {
   "GroupSpreadsheets.readme":
     "بيانات المجموعة في جداول بيانات: ملف CSV لكل نوع من العناصر، بترميز UTF-8 مع صف للعناوين. التواريخ والأوقات بتنسيق ISO 8601 وبتوقيت UTC. لنقل المجموعة إلى تطبيق آخر، نزّل ملف JSON بدلًا من ذلك: فهو الملف الوحيد الذي يمكن استيراده.",
   "GroupSpreadsheets.notSpreadsheets": "غير متاح كجدول بيانات (موجود في ملف JSON):",
+  "FirstGroup.name": "شخصية",
 } satisfies Catalog

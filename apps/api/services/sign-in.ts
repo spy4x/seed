@@ -67,6 +67,8 @@ import type { InvitationPlan } from "@server/groups/postgres-invitation-reposito
 import { ipHint } from "@spy4x/net/ip"
 import { deviceName } from "@spy4x/net/user-agent"
 import { GroupError } from "@domain/groups"
+import { firstGroupName } from "@server/groups/group-store.ts"
+import { signUpLanguage } from "./sign-up-language.ts"
 import {
   type AuthAuditBase,
   AuthAuditEventType,
@@ -331,7 +333,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     }
     if (user.blockedAt) return null
     try {
-      await db.group.ensureFirst({ id: uuidV7(), name: "Personal" }, user.id)
+      await db.group.ensureFirst({ id: uuidV7() }, user.id)
     } catch (error) {
       if (error instanceof GroupError && error.code === "USER_NOT_ACTIVE") return null
       throw error
@@ -511,6 +513,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     sessionsOver,
     endReplaced,
     cookie,
+    cookieOptions: options,
     auditRow,
     deviceOf,
     // A passkey proves the person and the device at once: the library asks the device to verify
@@ -539,6 +542,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     authUserId: number,
     email: string | null,
     firstGroupId: string,
+    language: string | null | undefined,
   ): Promise<User> {
     const user = await tx.user.createForAuthUser(authUserId, {
       firstName: "",
@@ -547,7 +551,8 @@ export function createSignIn(options: SignInOptions): SignIn {
       role: UserRole.VIEWER,
       lastLoginAt: new Date(),
     })
-    await tx.group.createFirst({ id: firstGroupId, name: "Personal" }, user.id)
+    const name = firstGroupName(signUpLanguage(language, c.req.header("accept-language")))
+    await tx.group.createFirst({ id: firstGroupId, name }, user.id)
     // The worker makes the welcome note, so a slow job never holds up the sign-up.
     await tx.starterData.queue(user.id)
     await tx.authAudit.insert(auditRow(c, user.id, AuthAuditEventType.SIGNED_UP, email))
@@ -636,6 +641,10 @@ export function createSignIn(options: SignInOptions): SignIn {
       }
       // The session, the last sign-in time and the audit row are kept or undone together.
       const created = await db.begin(async (tx) => {
+        // An operator's block locks this row too, so a block that committed since the check above
+        // is seen here, and one that comes later waits and then ends the new session.
+        await tx.lockUser(checked.user.id)
+        if (await tx.admin.isBlocked(checked.user.id)) return null
         const started = await sessionsOver(tx.sessionStore).create({
           userId: checked.user.id,
           keyId: checked.key.id,
@@ -652,6 +661,7 @@ export function createSignIn(options: SignInOptions): SignIn {
         await tx.authAudit.insert(auditRow(c, user.id, AuthAuditEventType.SIGNED_IN))
         return { user, ...started }
       })
+      if (!created) return null
       // The session this browser held before ends, as after a code, provider or passkey sign-in:
       // a second person on a shared browser must not keep the first person's notifications.
       await replaceSession(c, c.get("auth") as AppAuthState | null | undefined, created)

@@ -22,7 +22,7 @@ import {
   siteOriginOf,
 } from "./state/demo.ts"
 import { kept, languages } from "./i18n.ts"
-import { pickLanguage } from "@platform/i18n.ts"
+import { firstLanguage, pickLanguage } from "@platform/i18n.ts"
 import { LANGUAGES } from "@domain/identity"
 
 // Follows the system light/dark setting until the person picks one in the account menu.
@@ -60,8 +60,12 @@ startErrorReporting(
 
 // The first frame is already in the person's language: the one this device keeps, else the
 // browser's. The stored preference takes over once the person's preferences are read
-// (`state/page-language.ts`). A language that cannot load (offline, not cached) leaves English.
-await languages.use(pickLanguage(LANGUAGES, null, kept.read(), navigator.languages))
+// (`state/page-language.ts`). A language that cannot load (offline, not cached) leaves English, and
+// one that stalls is waited for a few seconds only: the page renders in English and the language
+// switches in when it arrives.
+await firstLanguage(
+  languages.use(pickLanguage(LANGUAGES, null, kept.read(), navigator.languages)),
+)
 
 render(
   <ErrorBoundary onError={reportCaughtError} dataE2E="render-error">

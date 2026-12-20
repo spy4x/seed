@@ -120,6 +120,8 @@ export interface AdminUserDetail {
   preferences: AdminUserPreferences
   /** When their one billing trial went to a group, or `null` while unused. ISO 8601. */
   trialUsedAt: string | null
+  /** Whether the person finished setting up a second factor (`users.mfa` is configured). */
+  twoFactorOn: boolean
 }
 
 /** How many audit rows the detail page shows. */

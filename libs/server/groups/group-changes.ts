@@ -1,5 +1,6 @@
 import type postgres from "postgres"
 import { type ChangesAnswer, planChangesPage, type Tombstone } from "@spy4x/realtime/changes"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 
 /**
  * One aggregate's part in the changes pull of a group (`docs/aggregate-offline.md`, "Take part in
@@ -165,7 +166,7 @@ export async function purgeChangeTombstones(
   sql: postgres.Sql,
   now: Date = new Date(),
 ): Promise<number> {
-  const cutoff = new Date(now.getTime() - CHANGE_TOMBSTONE_DAYS * 24 * 60 * 60 * 1000)
+  const cutoff = new Date(now.getTime() - CHANGE_TOMBSTONE_DAYS * ONE_DAY_IN_MILLISECONDS)
   return await sql.begin(async (transaction: postgres.TransactionSql) => {
     const [{ count }] = await transaction<{ count: number }[]>`
       WITH forgotten AS (

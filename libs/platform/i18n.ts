@@ -22,6 +22,7 @@ import {
   negotiateLanguage,
   type Translator,
 } from "@spy4x/platform/universal/i18n"
+import { delay } from "@std/async"
 
 /** One language's catalogs, in the order the app lists its namespaces (the library's first). */
 export type CatalogList = readonly Catalog[]
@@ -159,6 +160,20 @@ export function createLanguages<Language extends string>(options: LanguagesOptio
   }
 
   return { translator, loading, failed, use, setNumberLocale }
+}
+
+/**
+ * Waits for the first language to load, but at most `ms`, so a stalled chunk request never leaves
+ * the page blank: the app renders in English and the language switches in when `use` finishes.
+ * Never rejects.
+ */
+export async function firstLanguage(use: Promise<boolean>, ms = 3000): Promise<void> {
+  const timer = new AbortController()
+  await Promise.race([
+    use.catch(() => {}),
+    delay(ms, { signal: timer.signal }).catch(() => {}),
+  ])
+  timer.abort()
 }
 
 export type Languages = ReturnType<typeof createLanguages>

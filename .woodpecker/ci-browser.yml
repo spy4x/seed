@@ -124,7 +124,8 @@ steps:
     #   (`SPA_SERVER=nginx`) instead of building the image, in a database of its own
     #   (`template_e2e_spa`).
     # Run these scripts in sequence. Both write vapid.json in the repository root and start a
-    # worker on the one `valkey` service, where a worker would take another stack's jobs.
+    # worker on the one `valkey` service, where a worker would take another stack's jobs. A failed
+    # e2e-mpa ends the step, so e2e-spa does not run.
     image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     when: *browser_when
     environment:

@@ -16,6 +16,7 @@ import { ListLoading } from "./notes-screen.tsx"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import { GROUP_PATHS, type Navigate } from "./progressive.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { useAppText } from "./i18n.ts"
 import { type Message, messageText } from "./message.ts"
 
@@ -353,6 +354,6 @@ function GroupItem(
 
 /** When a group deleted at `deletedAt` stops being restorable, as an ISO string (UTC). */
 function restorableUntil(deletedAt: string): string {
-  return new Date(new Date(deletedAt).getTime() + GROUP_RESTORE_DAYS * 24 * 60 * 60_000)
+  return new Date(new Date(deletedAt).getTime() + GROUP_RESTORE_DAYS * ONE_DAY_IN_MILLISECONDS)
     .toISOString()
 }

@@ -667,6 +667,11 @@ function Overview({ detail, now }: { detail: AdminUserDetail; now: Date }): JSX.
             label={t.t(`AdminUser.status`)}
             value={t.t(user.blockedAt ? `AdminUser.blocked` : `AdminUser.active`)}
           />
+          <SettingRow
+            label={t.t(`AdminUser.twoFactor`)}
+            dataE2E="admin-user-two-factor"
+            value={t.t(detail.twoFactorOn ? `AdminUser.twoFactorOn` : `AdminUser.twoFactorOff`)}
+          />
           <SettingRow label={t.t(`AdminUser.created`)} value={<When at={user.createdAt} />} />
           <SettingRow
             label={t.t(`AdminUser.lastSeen`)}
@@ -853,7 +858,7 @@ function Groups(
   )
 }
 
-const PASSKEY_RENAMED = /^passkey name=(.*?) from=(.*)$/
+const PASSKEY_RENAMED = /^passkey name=(.*) from=(.*)$/
 const PASSKEY_NAMED = /^passkey name=(.*)$/
 
 /**

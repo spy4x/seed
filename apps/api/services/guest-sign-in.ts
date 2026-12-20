@@ -27,7 +27,9 @@ import {
   UserMFAStatus,
   UserRole,
 } from "@domain/identity"
+import { firstGroupName } from "@server/groups/group-store.ts"
 import type { AppDbBase } from "./db-base.ts"
+import { signUpLanguage } from "./sign-up-language.ts"
 import type { AppAuthState, SignedIn } from "./sign-in.ts"
 
 /** Minutes in a guest's session: a year, renewed by every day of use. */
@@ -228,7 +230,8 @@ export function createGuestOperations(own: GuestInternals): GuestOperations {
           lastLoginAt: new Date(),
           guestSince: new Date(),
         })
-        await tx.group.createFirst({ id: firstGroupId, name: "Personal" }, user.id)
+        const language = signUpLanguage(null, c.req.header("accept-language"))
+        await tx.group.createFirst({ id: firstGroupId, name: firstGroupName(language) }, user.id)
         // The same starter data as a sign-up: the worker writes the welcome note.
         await tx.starterData.queue(user.id)
         await tx.guests.event(GuestEventKind.Created)

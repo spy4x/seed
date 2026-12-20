@@ -48,7 +48,17 @@ function expectSecurityHeaders(response: APIResponse) {
   expect(header(response, "referrer-policy")).toBe("no-referrer")
   expect(header(response, "x-frame-options")).toBe("DENY")
   expect(header(response, "strict-transport-security")).toBe("max-age=15552000; includeSubDomains")
+  // The app host stays out of search results.
+  expect(header(response, "x-robots-tag")).toBe("noindex, nofollow")
 }
+
+test("robots.txt lets crawlers read the noindex of every page but /try", async ({ request }) => {
+  const robots = await request.get("/robots.txt")
+  expect(robots.status()).toBe(200)
+  expectSecurityHeaders(robots)
+  const rules = (await robots.text()).split("\n").filter((line) => /^(dis)?allow:/i.test(line))
+  expect(rules).toEqual(["Disallow: /try"])
+})
 
 test("nginx sends the security headers with the page, a script, the worker, the settings and an error page", async ({ request }) => {
   const page = await request.get("/")

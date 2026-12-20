@@ -30,9 +30,10 @@
 # ended, not only the ones it depends on. A stage lasts as long as its slowest step, so the wall
 # time is the sum of the slowest step of each stage. `install` writes node_modules in the first
 # stage, beside `audit`, `secrets` and the images; `check`, the stack's steps (`integration`,
-# `backup-restore`, `alert-rules`, `runtimes`) and `video` depend on it, so they form the second
-# stage and none waits for another. `check` and `integration` also wait for `secrets`, which fetches
-# the full history and the target branch they diff against.
+# `backup-restore`, `alert-rules`, `runtimes`, which a pull request runs only for the files it
+# reads) and `video` depend on it, so they form the second stage and none waits for another.
+# `check` and `integration` also wait for `secrets`, which fetches the full history and the target
+# branch they diff against.
 # `backup-restore`, `alert-rules` and `runtimes` use nothing `install` writes: in the first
 # stage they would hold back `check` for as long as they run.
 # `android`, which installs packages of its own, comes after `check`, in a stage of its own.
@@ -255,10 +256,35 @@ steps:
     # Starts the API, the worker and the website on Deno, Node and Bun, and checks each answers
     # (tests/runtimes/smoke.sh, #623). The Node image gets Deno and Bun from their release zips,
     # checked against their SHA-256. The script works in its own copy of the checkout, so it runs
-    # beside the other steps of its stage without sharing a build or vapid.json. It runs when
-    # the stack's steps do (`stack_when`): not on a push to `main`.
+    # beside the other steps of its stage without sharing a build or vapid.json. A pull request
+    # runs it only when it changes a file the three programs read (the list below); the nightly run
+    # and a tag always run it, and a push to `main` never does. Like `stack_when`, it skips a
+    # pull request that changes only Markdown (`markdown_only`).
     image: docker.io/library/node:26.13.0-bookworm@sha256:fa52d1669505e29b58c042875b1d65c229e0787a3610fd52869b22b68e480853
-    when: *stack_when
+    when:
+      - event: pull_request
+        path: &runtimes_path
+          include:
+            - apps/api/**
+            - apps/worker/**
+            - apps/mpa/**
+            - apps/healthcheck.ts # bundled by `server:build`
+            - libs/**
+            - i18n/** # read by mail, Telegram and the website
+            - infra/scripts/** # db-migrate.ts and vapid-keys-create.ts
+            - docs/** # the website imports the guides as text
+            - media/** # the website serves media/demo/demo.mp4 by byte range
+            - deno.jsonc
+            - deno.lock
+            - package.json
+            - tests/runtimes/**
+            - .woodpecker/ci.yml
+            - infra/ci/runtimes.dockerfile
+          exclude: *markdown_only
+      - event: pull_request_metadata
+        path: *runtimes_path
+      - event: cron
+      - event: tag
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
