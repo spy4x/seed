@@ -28,6 +28,7 @@ import { useSiteText } from "@ui/site-text.ts"
 import { profileStore } from "./state/profile.ts"
 import { membersStore } from "./state/members.ts"
 import { importsStore } from "./state/imports.ts"
+import { overviewStore } from "./state/overview.ts"
 import { createChangeCheck, createPull } from "./state/pull.ts"
 import { emailStore } from "./state/email.ts"
 import {
@@ -372,6 +373,7 @@ export function App() {
       preferencesState.reset()
       newNoteStore.reset()
       importsStore.reset()
+      overviewStore.reset()
       return
     }
     // The REST read is the pull: it runs at start-up, after every reconnect and for every push
