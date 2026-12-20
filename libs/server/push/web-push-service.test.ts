@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { decodeBase64Url, encodeBase64Url } from "@std/encoding"
 import { generateVapidKeyPair, vapidPublicKey } from "@spy4x/integrations/push"
+import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
 import { browserKeys, fakePushService } from "./testing.ts"
 import type { PushTokenRecord, PushTokenStore } from "./push-token-store.ts"
 import {
@@ -45,8 +46,8 @@ function memoryStore(rows: PushTokenRecord[] = []): PushTokenStore & { rows: Pus
 const KEYS = await browserKeys()
 const VAPID = await generateVapidKeyPair()
 
-function service(store: PushTokenStore, options: PushSenderOptions) {
-  return createWebPushService(JSON.stringify(VAPID.keys), options, store)
+function service(store: PushTokenStore, options: PushSenderOptions, log?: Logger) {
+  return createWebPushService(JSON.stringify(VAPID.keys), options, store, log)
 }
 
 function token(userId: number, deviceId: string): PushTokenRecord {
@@ -115,32 +116,29 @@ describe("WebPushService.send", () => {
   it("logs a deleted subscription without its endpoint", async () => {
     const store = memoryStore([token(1, "d1")])
     const push = fakePushService({ "https://push.example/1/d1": 410 })
-    const logged: unknown[][] = []
-    const originalLog = console.log
-    console.log = (...args: unknown[]) => logged.push(args)
-    try {
-      await (await service(store, push.options)).send(1, message)
-    } finally {
-      console.log = originalLog
-    }
-    expect(logged).toEqual([["Subscription is no longer valid, deleted", {
+    const logged: Record<string, unknown>[] = []
+    const log = createLogger({
+      now: () => 0,
+      write: (line) => logged.push(JSON.parse(line)),
+    })
+    await (await service(store, push.options, log)).send(1, message)
+    expect(logged).toHaveLength(1)
+    expect(logged[0]).toMatchObject({
+      level: "info",
+      msg: "Subscription is no longer valid, deleted",
       userId: 1,
       deleted: 1,
-    }]])
+    })
+    expect(JSON.stringify(logged[0])).not.toContain("https://push.example")
   })
 
   it("keeps a subscription after a temporary failure and still tries the other devices", async () => {
     const store = memoryStore([token(1, "d1"), token(1, "d2")])
     const push = fakePushService({ "https://push.example/1/d1": 503 })
-    const originalError = console.error
-    console.error = () => {}
-    try {
-      const result = await (await service(store, push.options)).send(1, message)
-      expect(result.deliveries.map(({ endpoint, status }) => `${endpoint} ${status}`).sort())
-        .toEqual(["https://push.example/1/d1 failed", "https://push.example/1/d2 sent"])
-    } finally {
-      console.error = originalError
-    }
+    const log = createLogger({ write: () => {} })
+    const result = await (await service(store, push.options, log)).send(1, message)
+    expect(result.deliveries.map(({ endpoint, status }) => `${endpoint} ${status}`).sort())
+      .toEqual(["https://push.example/1/d1 failed", "https://push.example/1/d2 sent"])
     expect(store.rows.length).toBe(2)
   })
 })

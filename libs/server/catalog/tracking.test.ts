@@ -1,5 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
+import { createLogger } from "@spy4x/platform/universal/logger"
 import {
   createUmamiLinks,
   DEFAULT_ITEM_PATH,
@@ -154,7 +155,7 @@ describe(`tracking links: Umami`, () => {
     }) as typeof globalThis.fetch
     const links = createUmamiLinks(
       { url: `http://umami:3000`, publicUrl: `https://stats.example`, token: TOKEN },
-      { fetch, log: () => {} },
+      { fetch, log: createLogger({ write: () => {} }) },
     )
     expect(links.address(`AbCdEfGh_-1`)).toMatch(/^https:\/\/stats\.example\/.*AbCdEfGh_-1$/)
     await links.create({
@@ -196,7 +197,7 @@ describe(`tracking links: Umami`, () => {
       )) as typeof globalThis.fetch
     const links = createUmamiLinks({ url: UMAMI, publicUrl: UMAMI, token: TOKEN }, {
       fetch,
-      log: (line) => lines.push(line),
+      log: createLogger({ write: (line) => lines.push(line) }),
     })
     const made = await links.create({
       id: `019a2f6c-0c00-7000-8000-00000000c009`,

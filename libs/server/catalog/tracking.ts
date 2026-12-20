@@ -1,7 +1,11 @@
 import { checkUmami, createUmamiLink, umamiLinkUrl } from "@spy4x/integrations/umami"
 import { randomBase64Url } from "@spy4x/platform/tokens"
+import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
 import { catalogTaggedItemUrl } from "@domain/catalog"
 import type { TrackingTarget } from "./public-catalog.ts"
+
+/** Used by callers that do not pass a logger, such as tests. */
+const defaultLog = createLogger({ fields: { service: `api` } })
 
 /** The website's item address when `CATALOG_ITEM_PATH` is unset: `/<category>/<item>`. */
 export const DEFAULT_ITEM_PATH = `/{category}/{slug}`
@@ -108,8 +112,8 @@ export function createUmamiLinks(
   {
     fetch = globalThis.fetch,
     now = Date.now,
-    log = console.error,
-  }: { fetch?: typeof globalThis.fetch; now?: () => number; log?: (line: string) => void } = {},
+    log = defaultLog,
+  }: { fetch?: typeof globalThis.fetch; now?: () => number; log?: Logger } = {},
 ): UmamiLinks {
   let checked: { at: number; up: Promise<boolean> } | null = null
   return {
@@ -120,7 +124,7 @@ export function createUmamiLinks(
         fetch,
         ...link,
       })
-      if (!result.success) log(`Umami link ${link.id} not created: ${result.error}`)
+      if (!result.success) log.error(`Umami link ${link.id} not created: ${result.error}`)
       return result.success
     },
     address: (slug) => umamiLinkUrl(setup.publicUrl, slug),

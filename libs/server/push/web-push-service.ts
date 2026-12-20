@@ -14,8 +14,12 @@ import {
   type WebPushSenderOptions,
 } from "@spy4x/integrations/push"
 import type { FileSystemPort } from "@spy4x/platform/server"
+import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
 import { AccessError, type UserPushTokenPublic } from "@domain/identity"
 import type { PushTokenRecord, PushTokenStore } from "./push-token-store.ts"
+
+/** Used by callers that do not pass a logger, such as tests. */
+const defaultLog = createLogger({ fields: { service: `api` } })
 
 /** The library's sender options this service passes through; it supplies keys and store. */
 export type PushSenderOptions = Omit<WebPushSenderOptions, "vapidKeys" | "store">
@@ -37,10 +41,10 @@ function subscriptionsOf(store: PushTokenStore): PushSubscriptionStore {
 }
 
 /** Logs what the push service reported. The endpoint is never logged: its path is a capability. */
-function logResult(userId: number, result: PushSendResult): PushSendResult {
+function logResult(userId: number, result: PushSendResult, log: Logger): PushSendResult {
   const deleted = result.deliveries.filter((delivery) => delivery.deleted).length
-  if (deleted) console.log("Subscription is no longer valid, deleted", { userId, deleted })
-  if (!result.success) console.error("Error sending push notification", result.error)
+  if (deleted) log.info("Subscription is no longer valid, deleted", { userId, deleted })
+  if (!result.success) log.error("Error sending push notification", { error: result.error })
   return result
 }
 
@@ -62,6 +66,8 @@ export class WebPushService {
     private readonly encodedPublicKey: string,
     /** Sends over every subscription in `store`; built once by `createWebPushService`. */
     private readonly sender: WebPushSender,
+    /** The API's or worker's logger; its lines carry the caller's request id. */
+    private readonly log: Logger = defaultLog,
   ) {}
 
   public getPublicKey(): string {
@@ -106,6 +112,7 @@ export class WebPushService {
         body: "You are now subscribed",
         url: null,
       }),
+      this.log,
     )
     return toPublic(token)
   }
@@ -128,7 +135,7 @@ export class WebPushService {
     message: PushNotificationMessage,
     options: PushOptions = {},
   ): Promise<PushSendResult> {
-    return logResult(userId, await this.sender.send(userId, message, options))
+    return logResult(userId, await this.sender.send(userId, message, options), this.log)
   }
 }
 
@@ -141,6 +148,7 @@ export async function createWebPushService(
   vapidKeysJson: string,
   senderOptions: PushSenderOptions,
   store: PushTokenStore,
+  log: Logger = defaultLog,
 ): Promise<WebPushService> {
   const vapidKeys: VapidKeys = JSON.parse(vapidKeysJson)
   const sender = await createWebPushSender({
@@ -154,6 +162,7 @@ export async function createWebPushService(
     store,
     await vapidPublicKey(vapidKeys),
     sender,
+    log,
   )
 }
 
@@ -166,8 +175,9 @@ export async function readWebPushService(
   path: string,
   senderOptions: PushSenderOptions,
   store: PushTokenStore,
+  log: Logger = defaultLog,
 ): Promise<WebPushService> {
   const keys = await fs.readText(path)
   if (keys === null) throw new Error(`The VAPID keys file is missing: ${path}`)
-  return await createWebPushService(keys, senderOptions, store)
+  return await createWebPushService(keys, senderOptions, store, log)
 }

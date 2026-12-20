@@ -3,6 +3,7 @@ import { config } from "./config.ts"
 import { createPushTokenStore } from "@server/push/push-token-store.ts"
 import { sql } from "./db.ts"
 import { readWebPushService, type WebPushService } from "@server/push/web-push-service.ts"
+import { logger } from "./log.ts"
 
 let service: Promise<WebPushService> | undefined
 
@@ -16,6 +17,7 @@ export function getWebPush(): Promise<WebPushService> {
     config.vapidKeysPath,
     { subject: `mailto:${config.devEmail}` },
     createPushTokenStore(sql),
+    logger,
   )
   return service
 }

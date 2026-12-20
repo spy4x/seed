@@ -10,7 +10,11 @@ import {
   type PublicBlogPostSummary,
 } from "@domain/blog"
 import { type Language, LANGUAGES } from "@domain/identity"
+import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
 import { renderBlogBody } from "./render.ts"
+
+/** Used by callers that do not pass a logger, such as tests. */
+const defaultLog = createLogger({ fields: { service: `api` } })
 
 /**
  * The public website's reads of the blog. Each reads only posts that are live: published,
@@ -97,6 +101,7 @@ export async function listPublicPosts(
 export async function readPublicPost(
   sql: postgres.Sql,
   slug: string,
+  log: Logger = defaultLog,
 ): Promise<{ post: PublicBlogPost; readNext: PublicBlogPostSummary[] } | null> {
   const [row] = await sql<PostRow[]>`
     SELECT id, translation_of, slug, language, title, seo_title, description, tldr, topic,
@@ -121,7 +126,7 @@ export async function readPublicPost(
     LIMIT ${BLOG_READ_NEXT_COUNT}
   `
   const body = renderBlogBody(row.bodyMd)
-  warnUnusableTags(slug, body.problems)
+  warnUnusableTags(slug, body.problems, log)
   return {
     post: {
       ...toSummary(row),
@@ -171,10 +176,10 @@ export async function listPublicTopics(sql: postgres.Sql): Promise<BlogTopic[]> 
  * Logs one warning naming a live post's tag lines that show nothing: a tag in a list or a
  * quote, or one that does not read. The public website logs the tags no component accepts.
  */
-function warnUnusableTags(slug: string, problems: BlogProblem[]): void {
+function warnUnusableTags(slug: string, problems: BlogProblem[], log: Logger): void {
   if (problems.length === 0) return
   const lines = problems.map(({ line, tag, detail }) => `line ${line} <${tag}>: ${detail}`)
-  console.warn(`Blog post "${slug}": these tags show nothing: ${lines.join(`; `)}`)
+  log.warn(`Blog post "${slug}": these tags show nothing: ${lines.join(`; `)}`)
 }
 
 /** One live post of the feed, as {@link createPublicFeed} reads it. */

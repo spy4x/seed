@@ -3,6 +3,7 @@ import { type } from "arktype"
 import { extract } from "@std/front-matter/yaml"
 import { fromFileUrl, join } from "@std/path"
 import type { FileSystemPort } from "@spy4x/platform/server"
+import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
@@ -18,6 +19,9 @@ import { DEFAULT_SUBSCRIBER_LIST } from "@domain/subscribers"
 import { queueDueBlogJobs } from "./blog-publish-job.ts"
 import { queueBlogIndexNow } from "./blog-indexnow-job.ts"
 import type { BlogPostRow } from "./postgres-blog-repository.ts"
+
+/** Used by callers that do not pass a logger, such as the data seed script and tests. */
+const defaultLog = createLogger({ fields: { service: `worker` } })
 
 /**
  * Seed's own blog posts: Markdown files with YAML front matter in `seed-posts/`, loaded into
@@ -325,6 +329,7 @@ export async function upsertSeedPosts(
   sql: postgres.Sql,
   posts: readonly SeedPost[],
   now = new Date(),
+  log: Logger = defaultLog,
 ): Promise<number> {
   const ordered = [...posts].sort((a, b) =>
     Number(a.translationOf !== null) - Number(b.translationOf !== null)
@@ -343,7 +348,7 @@ export async function upsertSeedPosts(
         FOR UPDATE
       `
       const skip = (why: string) => {
-        console.warn(`Seed post file "${post.file}" skipped: ${why}`)
+        log.warn(`Seed post file "${post.file}" skipped: ${why}`)
         skipped.add(post.fields.slug)
       }
       if (!existing) {
@@ -458,8 +463,14 @@ export async function loadDemoBlogPosts(
     fs: Pick<FileSystemPort, `readDir` | `readText`>
     dir?: string
     now?: Date
+    log?: Logger
   },
 ): Promise<number> {
   if (!options.demo) return 0
-  return await upsertSeedPosts(sql, await readSeedPosts(options.fs, options.dir), options.now)
+  return await upsertSeedPosts(
+    sql,
+    await readSeedPosts(options.fs, options.dir),
+    options.now,
+    options.log,
+  )
 }
