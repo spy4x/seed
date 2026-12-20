@@ -565,9 +565,7 @@ export default {
   "AdminBlogChannels.none": "共有チャンネルはまだありません",
   "AdminBlogChannels.noneHint":
     "Dev.to、サブレディット、ニュースレターなど、記事を共有する場所を追加してください。追加したチャンネルは、各記事にチェックリストとして表示されます。",
-  "AdminBlogChannels.noArchived": "アーカイブ済みのチャンネルはありません",
-  "AdminBlogChannels.noArchivedHint":
-    "アーカイブしたチャンネルは、リンクや成果とあわせてここに移ります。",
+  "AdminBlogChannels.archived": "アーカイブ済み",
   "AdminBlogChannels.newTitle": "新しいチャンネル",
   "AdminBlogChannels.editTitle": "チャンネルを編集",
   "AdminBlogChannels.backToChannels": "共有チャンネルに戻る",

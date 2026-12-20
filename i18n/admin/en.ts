@@ -571,9 +571,7 @@ export default {
   "AdminBlogChannels.none": "No sharing channels yet",
   "AdminBlogChannels.noneHint":
     "Add the places you share posts in, such as Dev.to, a subreddit or a newsletter. Each post then lists them as a checklist.",
-  "AdminBlogChannels.noArchived": "No archived channels",
-  "AdminBlogChannels.noArchivedHint":
-    "A channel you archive moves here, with its links and results.",
+  "AdminBlogChannels.archived": "Archived",
   "AdminBlogChannels.newTitle": "New channel",
   "AdminBlogChannels.editTitle": "Edit channel",
   "AdminBlogChannels.backToChannels": "Back to sharing channels",

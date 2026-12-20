@@ -598,9 +598,7 @@ export default {
   "AdminBlogChannels.none": "Aucun canal de partage pour l’instant",
   "AdminBlogChannels.noneHint":
     "Ajoutez les endroits où vous partagez vos articles, comme Dev.to, un subreddit ou une newsletter. Chaque article les affiche ensuite sous forme de liste à cocher.",
-  "AdminBlogChannels.noArchived": "Aucun canal archivé",
-  "AdminBlogChannels.noArchivedHint":
-    "Un canal archivé arrive ici, avec ses liens et ses résultats.",
+  "AdminBlogChannels.archived": "Archivé",
   "AdminBlogChannels.newTitle": "Nouveau canal",
   "AdminBlogChannels.editTitle": "Modifier le canal",
   "AdminBlogChannels.backToChannels": "Retour aux canaux de partage",

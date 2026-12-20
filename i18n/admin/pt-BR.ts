@@ -591,9 +591,7 @@ export default {
   "AdminBlogChannels.none": "Nenhum canal de divulgação ainda",
   "AdminBlogChannels.noneHint":
     "Adicione os lugares onde você divulga seus posts, como o Dev.to, um subreddit ou uma newsletter. Depois, cada post mostra esses canais em uma checklist.",
-  "AdminBlogChannels.noArchived": "Nenhum canal arquivado",
-  "AdminBlogChannels.noArchivedHint":
-    "Quando você arquiva um canal, ele vem para cá, com seus links e resultados.",
+  "AdminBlogChannels.archived": "Arquivado",
   "AdminBlogChannels.newTitle": "Novo canal",
   "AdminBlogChannels.editTitle": "Editar canal",
   "AdminBlogChannels.backToChannels": "Voltar aos canais de divulgação",

@@ -442,6 +442,7 @@ AdminBlogChannels.addressReddit	b35efe42479e73b7
 AdminBlogChannels.addressTelegram	29fdadc9d881810f
 AdminBlogChannels.allPosts	af75cd30fc15270b
 AdminBlogChannels.archive	e61d2bc4a844c246
+AdminBlogChannels.archived	bdb86505f8062d15
 AdminBlogChannels.autoPost	e0dcf22e0d4ea068
 AdminBlogChannels.autoPostOff	691dc30ccb210d99
 AdminBlogChannels.autoPostOn	c8f3828289fb2e56
@@ -477,8 +478,6 @@ AdminBlogChannels.loadingChannel	9477e3d68a599b15
 AdminBlogChannels.name	dcd1d5223f73b3a9
 AdminBlogChannels.nameHint	c59463a60f98a50d
 AdminBlogChannels.newTitle	ce76c3421007f14e
-AdminBlogChannels.noArchived	191bbd77411d9b08
-AdminBlogChannels.noArchivedHint	a2ac2fa4a5e0f74c
 AdminBlogChannels.none	23dc74237290d492
 AdminBlogChannels.noneHint	c4affe9561a3748a
 AdminBlogChannels.noneToDo	86fcff1371aa24fe
