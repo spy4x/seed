@@ -51,16 +51,15 @@ export const GROUPS: TestGroup[] = [
       `apps/admin/src`,
       `apps/worker`,
       `apps/healthcheck.test.ts`,
-      `bench`,
       `libs`,
       `e2e/fixtures`,
     ],
-    ignore: [...TIMING_SENSITIVE, `bench/agent-bench.test.ts`],
+    ignore: TIMING_SENSITIVE,
   },
   // Starts processes and stops them with `Deno.kill`.
   {
     flags: [...APP_FLAGS, `--allow-write`, `--allow-run`],
-    paths: [`bench/agent-bench.test.ts`],
+    paths: [`bench`],
   },
   { flags: APP_FLAGS, paths: TIMING_SENSITIVE, serial: true },
   // Fresh reads its build id from DENO_DEPLOYMENT_ID, GITHUB_SHA or CI_COMMIT_SHA when it loads.
