@@ -4,6 +4,7 @@ import { signIn } from "./fixtures/app.ts"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 import { signUpWithCode } from "./fixtures/sign-up.ts"
 import { PRODUCT_NAME } from "../libs/ui/brand.ts"
+import { TOUR_TARGETS } from "../libs/ui/tour-targets.ts"
 
 /**
  * The SPA and the admin draw the same frame, the library's `AppShell`: at 1440 px the same
@@ -16,18 +17,6 @@ const adminBase = "http://admin.localhost"
 const headers = { origin: appBase, "sec-fetch-site": "same-origin" }
 const password = "Passw0rd!"
 const OPERATOR = 2
-
-/**
- * The onboarding tour's targets in the rail's bottom zone, as `tourSteps` in
- * `libs/ui/onboarding-card.tsx` names them (its unit test pins the same strings). A step whose
- * target matches nothing loses its spotlight without failing anything else.
- */
-const TOUR_TARGETS = [
-  `[data-e2e="rail-shell-rail"] a[href="/notes"]`,
-  `[data-e2e="rail-shell-rail"] a[href="/groups"]`,
-  `[data-e2e="rail-shell-bottom"] a[href="/notifications"]`,
-  `[data-e2e="rail-shell-bottom"] [data-e2e="account-menu-button"]`,
-]
 
 async function cleanup(request: APIRequestContext, email: string) {
   const response = await request.post(`${appBase}/api/test/cleanup-user`, {
@@ -121,6 +110,13 @@ async function bubbleStyle(bubble: Locator): Promise<Record<string, string>> {
   }
 }
 
+/** The `transition-delay` of a tip's wrapper, the element that holds the rail's hover delay. */
+function tipDelay(bubble: Locator): Promise<string> {
+  return bubble.evaluate((element) =>
+    getComputedStyle(element.closest(`[data-e2e=rail-shell-tooltip]`)!).transitionDelay
+  )
+}
+
 /** The keyboard focus ring a control draws while it has `:focus-visible`. */
 async function focusRing(control: Locator): Promise<Record<string, string>> {
   // A key press first, so the next focus counts as keyboard focus and `:focus-visible` matches.
@@ -155,12 +151,14 @@ async function expectSwitcherLikeRail(page: Page): Promise<void> {
   await notes.hover()
   await expect(noteTip).toBeVisible()
   const railBubble = await bubbleStyle(noteTip)
+  const railDelay = await tipDelay(noteTip)
 
   await page.mouse.move(700, 450)
   await picker.hover()
-  await page.waitForTimeout(100)
-  // The rail waits 300 ms before it shows a tip under a resting pointer.
-  await expect(switcherTip).toBeHidden({ timeout: 1 })
+  // The rail waits 300 ms before it shows a tip under a resting pointer. The delay is read from
+  // the style, not timed, so a slow runner cannot show the tip early and fail the check.
+  expect(railDelay).toBe(`0.3s`)
+  expect(await tipDelay(switcherTip)).toBe(railDelay)
   await expect(switcherTip).toBeVisible()
   expect(await bubbleStyle(switcherTip)).toEqual(railBubble)
   await page.mouse.move(700, 450)
@@ -218,7 +216,9 @@ test.describe("one frame for the SPA and the admin", () => {
       await signIn(page, email, password)
       await page.goto("/notes")
       await expect(page.locator("[data-e2e=rail-shell-column]")).toBeVisible()
-      for (const target of TOUR_TARGETS) await expect(page.locator(target)).toHaveCount(1)
+      for (const target of Object.values(TOUR_TARGETS)) {
+        await expect(page.locator(target)).toHaveCount(1)
+      }
       await expectSwitcherLikeRail(page)
       const product = await expectSharedFrame(page)
 

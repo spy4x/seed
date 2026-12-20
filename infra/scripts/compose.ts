@@ -7,6 +7,7 @@ import {
   portsToProbe,
   PRODUCT_SERVICES,
   servicesNotUp,
+  servicesStarting,
   startsWholeProject,
 } from "./compose-checks.ts"
 import { type ComposePlan, planCompose } from "./compose-plan.ts"
@@ -25,6 +26,13 @@ const envFilePath = `./infra/envs/.env`
  * container, and an engine that hangs would stall every deploy.
  */
 export const ASK_TIMEOUT_MS = 60_000
+/**
+ * How long a start waits for the product's health checks. The API's check allows a `start_period`
+ * of 5 minutes, then 3 failed tries 10 seconds apart with a 10-second timeout: under 6 minutes.
+ */
+export const HEALTH_WAIT_MS = 420_000
+/** The pause between two health polls. */
+export const HEALTH_POLL_MS = 5_000
 /** The web push keys the API and the backup bind-mount; a start without them cannot succeed. */
 const vapidPath = `./infra/configs/vapid.json`
 
@@ -52,6 +60,8 @@ export interface ComposeHost {
    * told (no permission to bind the address, a port below 1024).
    */
   portInUse(hostIp: string, port: number): Promise<boolean | undefined>
+  /** Resolves after `ms` milliseconds. */
+  sleep(ms: number): Promise<void>
   log(message: string): void
   error(message: string): void
 }
@@ -69,9 +79,13 @@ export interface ComposeHost {
  *    project's containers and that network, so every container is created again with its name.
  * 3. It starts the product, then everything else. A failure in the second step leaves the product
  *    running; the run still exits non-zero and names the services that are not up.
+ * 4. It waits until the product's health checks stop reporting `starting` (HEALTH_WAIT_MS), and
+ *    exits 1 naming the product services that are unhealthy or still starting. It also exits 1 when
+ *    their health cannot be read: a start must not report a success it could not check.
  *
- * A check that cannot be made (Compose prints something else, the engine does not answer) is
- * skipped and the start goes on; when the project cannot be read at all, it runs as one command.
+ * A check before the start that cannot be made (Compose prints something else, the engine does not
+ * answer) is skipped and the start goes on; when the project cannot be read at all, it runs as one
+ * command.
  */
 export async function runCompose(args: string[], host: ComposeHost): Promise<number> {
   // What to run, and on which engine, is decided in compose-plan.ts, where it is tested.
@@ -225,6 +239,33 @@ export async function runCompose(args: string[], host: ComposeHost): Promise<num
   }
   const code = await run(plan.command)
   if (code === 0) {
+    // A container that runs is not an API that answers: wait until no health check is `starting`.
+    host.log(`Waiting for ${product.join(", ")} to be healthy (up to ${HEALTH_WAIT_MS / 1000} s)`)
+    const polls = Math.ceil(HEALTH_WAIT_MS / HEALTH_POLL_MS)
+    let latest: ReturnType<typeof parseContainers>
+    for (let poll = 1; poll <= polls; poll++) {
+      const read = parseContainers((await ask(["ps", "-a", "--format", "json"]))?.stdout)
+      if (read) {
+        latest = read
+        if (servicesStarting(product, read).length === 0) break
+      }
+      if (poll < polls) await host.sleep(HEALTH_POLL_MS)
+    }
+    if (!latest) {
+      host.error(
+        `The health of ${product.join(", ")} could not be read: compose ps -a failed or ` +
+          `printed something else.`,
+      )
+      return 1
+    }
+    const notUp = servicesNotUp(product, latest)
+    if (notUp.length > 0) {
+      host.error(
+        `Not up: ${notUp.join(", ")}. The containers stay running; ` +
+          `deno task compose logs <service> shows why.`,
+      )
+      return 1
+    }
     host.log("Compose command executed successfully")
     return 0
   }
@@ -298,6 +339,7 @@ if (import.meta.main) {
         return error instanceof Deno.errors.AddrInUse ? true : undefined
       }
     },
+    sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     log: (message) => console.log(message),
     error: (message) => console.error(message),
   })
