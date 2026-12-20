@@ -106,7 +106,7 @@ Let's Encrypt checks each host over port 80, so the records must resolve before 
 
    The proxy listens on `127.0.0.1` unless you set the two ports, because in development it serves
    routes that make anyone an administrator. `443` and `80` publish on every IPv4 and IPv6 address;
-   `0.0.0.0:443` would leave IPv6 visitors out.
+   `0.0.0.0:443` would leave IPv6 visitors out. The deploy refuses a loopback or missing proxy port.
 
 3. Leave `backup` out of `COMPOSE_PROFILES` for now: you set it up after the first deploy.
 4. Give every secret a value of its own:
