@@ -9,8 +9,8 @@ export interface LighthouseConfig {
 /**
  * The pages a pull request measures (`LIGHTHOUSE_PAGES=quick` in run.sh, spy4x/seed#876): one
  * of each template the website renders. The home page, the pricing page, a blog post, the docs
- * index and the install page. Every path must also be in lighthouserc.json, which the nightly run and a tag
- * measure in full.
+ * index and the install page. Every path must also be in lighthouserc.json, which the nightly run
+ * and a tag measure in full.
  */
 export const QUICK_PATHS = [
   `/`,
