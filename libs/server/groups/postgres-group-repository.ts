@@ -293,6 +293,19 @@ export class PostgresGroupRepository implements GroupRepository {
     `
   }
 
+  async listOwnedIds(userId: number): Promise<string[]> {
+    const rows = await this.sql<{ id: string }[]>`
+      SELECT groups.id
+      FROM groups
+      INNER JOIN group_members
+        ON group_members.group_id = groups.id
+       AND group_members.user_id = ${userId}
+       AND group_members.role = ${GroupRole.OWNER}
+      WHERE groups.deleted_at IS NULL
+    `
+    return rows.map((row) => row.id)
+  }
+
   async getRestorableForMember(groupId: string, userId: number): Promise<GroupAccess | null> {
     const row = (
       await this.sql<GroupAccessRow[]>`
