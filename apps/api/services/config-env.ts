@@ -24,7 +24,8 @@ export const envSchema = type({
   "ADMIN_DOMAIN?": "string",
   /**
    * The proxies allowed to name the client in `X-Real-IP`, comma-separated: container names or IP
-   * addresses. Unset or empty: this machine's loopback only (`DEFAULT_PROXY_HOSTS`).
+   * addresses. Unset or empty: this machine's loopback only (`DEFAULT_PROXY_HOSTS`). Both sides are
+   * normalized, so with `API_HOST=::` on Node the peer `::ffff:172.18.0.2` matches `172.18.0.2`.
    */
   "PROXY_HOSTS?": "string",
   /** The release tag and commit the image was built from (`apps/api/dockerfile`); empty locally. */
