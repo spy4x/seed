@@ -221,6 +221,8 @@ The worker sends the mail, such as sign-in and password reset codes.
 | `BILLING_TRIAL_REQUIRES_CARD` | Whether a trial asks for a card. Empty: `true`. With `false`, a trial that ends without one goes back to Free. | empty   | [Billing](billing.md) |
 | `BILLING_PROMOTION_CODES` | Whether checkout takes a promotion code made in Stripe. Empty: `false`. | empty | [Billing](billing.md#promotion-codes) |
 | `BILLING_TAX` | Whether checkout collects EU and UK VAT with Stripe Tax. Empty: `false`. | empty | [Billing](billing.md#tax-eu-and-uk-vat) |
+| `STRIPE_PRICE_CREDITS` | The one-time `credits` product's price id. Empty: it cannot be bought. | empty | [Billing](billing.md#one-time-purchases) |
+| `BILLING_MANAGED_PAYMENTS` | Whether Stripe sells as merchant of record. Empty: `false`. Replaces `BILLING_TAX`. | empty | [Billing](billing.md#managed-payments) |
 
 Use Stripe's test-mode keys outside production.
 
