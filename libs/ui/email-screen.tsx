@@ -69,7 +69,7 @@ export function EmailBanner(
           size="sm"
           class={TOUCH_TARGET}
         >
-          {t.t(`EmailScreen.enterCode`)}
+          {t.t(`EmailScreen.verify`)}
         </Button>
       }
     >
@@ -199,7 +199,7 @@ export function EmailDialog(
   const providerNames = providerProof ? proofMethods(providerProof, t) : ``
   const title = t.t(
     step === "code"
-      ? `EmailScreen.enterCode`
+      ? `OnboardingCard.emailTitle`
       : hasEmail
       ? `EmailScreen.changeTitle`
       : `EmailScreen.addTitle`,
@@ -260,7 +260,7 @@ export function EmailDialog(
                     busy={pending.verify}
                     busyLabel={t.t(`SignUpCodeScreen.checking`)}
                   >
-                    {t.t(`EmailScreen.confirm`)}
+                    {t.t(`EmailScreen.verify`)}
                   </Button>
                 </DialogActions>
               </Stack>

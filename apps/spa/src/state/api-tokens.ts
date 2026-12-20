@@ -176,6 +176,7 @@ export function createApiTokensStore(
      * Checks the form, then creates the token. A bad name or a missing password stays on the page
      * with its message and sends nothing. The API's refusal of the password shows on that field;
      * any other refusal shows under the form. The password leaves the form once the token exists.
+     * When the server cannot be reached it resolves, the form says so and keeps the password.
      */
     async create(): Promise<void> {
       if (pending.value.create) return
@@ -202,8 +203,15 @@ export function createApiTokensStore(
       }
       errors.value = { ...errors.value, name: null, password: null, form: null }
       pending.value = { ...pending.value, create: true }
-      const result = await dependencies.create(request)
-      pending.value = { ...pending.value, create: false }
+      let result
+      try {
+        result = await dependencies.create(request)
+      } catch (cause) {
+        errors.value = { ...errors.value, form: failureMessage(cause, CREATE_FAILURE) }
+        return
+      } finally {
+        pending.value = { ...pending.value, create: false }
+      }
       if (!result.ok) {
         const message: Message = result.refusal
           ? { error: result.refusal }
@@ -227,19 +235,30 @@ export function createApiTokensStore(
       created.value = null
     },
 
-    /** Revokes one token, then reads the list again. `true` when the token was revoked. */
+    /**
+     * Revokes one token, then reads the list again. `true` when the token was revoked. When the
+     * server cannot be reached it resolves `false` and the list says so.
+     */
     async revoke(tokenId: string): Promise<boolean> {
       errors.value = { ...errors.value, list: null }
       pending.value = { ...pending.value, revoke: true }
-      const result = await dependencies.revoke(tokenId)
+      let result: Awaited<ReturnType<ApiTokensDependencies["revoke"]>>
+      let unreachable: Message | null = null
+      try {
+        result = await dependencies.revoke(tokenId)
+      } catch (cause) {
+        result = { ok: false, error: "" }
+        unreachable = failureMessage(cause, API_TOKENS_FAILURE)
+      }
       await load()
       pending.value = { ...pending.value, revoke: false }
       if (!result.ok) {
-        const message: Message = result.refusal
-          ? { error: result.refusal }
-          : result.error
-          ? { text: result.error }
-          : API_TOKENS_FAILURE
+        const message: Message = unreachable ??
+          (result.refusal
+            ? { error: result.refusal }
+            : result.error
+            ? { text: result.error }
+            : API_TOKENS_FAILURE)
         errors.value = { ...errors.value, list: message }
       }
       return result.ok

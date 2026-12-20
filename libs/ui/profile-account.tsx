@@ -88,7 +88,7 @@ export interface AccountSectionProps {
 /**
  * The profile's Account section: the profile picture, the name, edited in a dialog, the e-mail address, changed in
  * one dialog that asks for the new address and the password, then for the code mailed there. While
- * an address waits for its code the row offers "Enter code" too, which opens the same dialog at the
+ * an address waits for its code the row offers "Verify email" too, which opens the same dialog at the
  * code. Last, "Your data": a copy of everything the app keeps about the person.
  */
 export function AccountSection(
@@ -180,7 +180,7 @@ export function AccountSection(
                     data-e2e="email-code-open"
                     onClick={() => setEmailStep("code")}
                   >
-                    {t.t(`ProfileAccount.enterCode`)}
+                    {t.t(`EmailScreen.verify`)}
                   </Button>
                 )}
                 <Button

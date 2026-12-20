@@ -171,11 +171,18 @@ export class MemoryGroupRepository implements GroupRepository {
     )
   }
 
+  listOwnedIds(userId: number): Promise<string[]> {
+    return Promise.resolve(
+      this.#access(userId, false)?.role === GroupRole.OWNER ? [this.groupId] : [],
+    )
+  }
+
   #member(userId: number, actorId: number): GroupMemberSummary {
     return {
       userId,
       name: `Member ${userId}`,
       email: null,
+      guest: false,
       role: this.roles[userId],
       joinedAt: AT,
       isYou: userId === actorId,

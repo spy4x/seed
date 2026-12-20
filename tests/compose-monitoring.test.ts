@@ -120,9 +120,57 @@ Deno.test("the API and the worker are told nothing about monitoring", async () =
     const told = (all[name].environment ?? []).filter((entry) => /^(VM_|VLOGS_|ALERT_)/.test(entry))
     expect(
       told,
-      `The API and the worker know nothing of monitoring (docs/stack.md, "Monitoring"); remove each variable below from ${name} in compose.shared.yml.`,
+      `The API and the worker know nothing of the monitoring mode, only vmagent's address (docs/stack.md, "Monitoring"); remove each variable below from ${name} in compose.shared.yml.`,
     ).toEqual([])
   }
+})
+
+Deno.test("the API and the worker send only their metrics to vmagent over OpenTelemetry", async () => {
+  const all = await services()
+  for (const name of [`api`, `worker`]) {
+    const otel = (all[name].environment ?? []).filter((entry) => entry.startsWith(`OTEL_`))
+    expect(otel.toSorted(), `${name} OTEL_ entries in compose.shared.yml`).toEqual([
+      `OTEL_DENO=\${OTEL_DENO:-true}`,
+      `OTEL_DENO_CONSOLE=ignore`,
+      `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT=http://\${PROJECT}-vmagent:8429/opentelemetry/v1/metrics`,
+      `OTEL_SERVICE_NAME=\${PROJECT}-${name}`,
+      `OTEL_TRACES_SAMPLER=always_off`,
+    ])
+  }
+})
+
+Deno.test("only the API and the worker turn Deno's OpenTelemetry on", async () => {
+  const others = Object.entries(await services())
+    .filter(([name]) => name !== `api` && name !== `worker`)
+    .filter(([, service]) => {
+      // An environment is a list of `KEY=value` or a map of keys.
+      const env = service.environment ?? []
+      return (Array.isArray(env) ? env : Object.keys(env)).some((key) => key.startsWith(`OTEL_`))
+    })
+    .map(([name]) => name)
+  expect(others).toEqual([])
+})
+
+Deno.test("vmagent names OpenTelemetry metrics the Prometheus way", async () => {
+  const { vmagent } = await services()
+  expect(vmagent.command).toContain(`-opentelemetry.usePrometheusNaming`)
+})
+
+Deno.test("vmagent folds every non-standard HTTP method into _OTHER before it sends", async () => {
+  const { vmagent } = await services()
+  expect(vmagent.command).toContain(`-remoteWrite.relabelConfig=/etc/vmagent/relabel.yml`)
+  expect(vmagent.volumes).toContain(
+    `${CONFIGS_PREFIX}vmagent-relabel.yml:/etc/vmagent/relabel.yml:ro,Z`,
+  )
+  const rules = parse(
+    await Deno.readTextFile(new URL("../infra/configs/vmagent-relabel.yml", import.meta.url)),
+  ) as { if: string; target_label: string; replacement: string }[]
+  expect(rules.length).toBe(1)
+  const [rule] = rules
+  const standard = `GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|CONNECT|TRACE`
+  expect(rule.if).toBe(`{http_request_method!~"${standard}|"}`)
+  expect(rule.target_label).toBe(`http_request_method`)
+  expect(rule.replacement).toBe(`_OTHER`)
 })
 
 Deno.test("every config file a service mounts from infra/configs is in the repository", async () => {

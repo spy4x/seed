@@ -111,7 +111,7 @@ export default {
   "ImportPlace.tagsEntry": "Etiqueta {index}",
   "ImportProblem.line": "{place}: {problem}",
   "ImportProblem.lineField": "{place}, «{field}»: {problem}",
-  "Reason.ADDRESS_NOT_PROVEN": "Primero confirma tu correo electrónico en tu perfil.",
+  "Reason.ADDRESS_NOT_PROVEN": "Primero verifica tu correo electrónico en tu perfil.",
   "Reason.ALREADY_MEMBER": "Ya eres miembro de este grupo.",
   "Reason.ALREADY_SUBSCRIBED": "Este grupo ya tiene una suscripción.",
   "Reason.ATTACHMENT_NOT_FOUND": "Este archivo ya no existe.",
@@ -157,6 +157,8 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "Esta invitación es para otro correo electrónico. Inicia sesión con la cuenta que lo usa.",
   "Reason.ITEM_NOT_FOUND": "Este artículo ya no existe.",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "Ya tienes todos los grupos que permite el plan Gratis. Mejora el plan de uno o elimina otro para crear uno nuevo.",
   "Reason.LAST_GROUP": "Necesitas al menos un grupo. Crea otro primero.",
   "Reason.LAST_OWNER":
     "Un grupo necesita un propietario. Primero cede la propiedad a otro miembro.",

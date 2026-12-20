@@ -73,6 +73,8 @@ export interface AdminGroupMember extends AdminGroupPerson {
   role: GroupRole
   /** The person's role in the product, which decides whether an operator may act on them. */
   userRole: UserRole
+  /** A guest account: no sign-in method yet (docs/guests.md). */
+  guest: boolean
   blocked: boolean
   joinedAt: string
 }
