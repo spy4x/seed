@@ -55,7 +55,12 @@ export const GROUPS: TestGroup[] = [
       `libs`,
       `e2e/fixtures`,
     ],
-    ignore: TIMING_SENSITIVE,
+    ignore: [...TIMING_SENSITIVE, `bench/agent-bench.test.ts`],
+  },
+  // Starts processes and stops them through /proc, with `Deno.kill`.
+  {
+    flags: [...APP_FLAGS, `--allow-read`, `--allow-write`, `--allow-run`],
+    paths: [`bench/agent-bench.test.ts`],
   },
   { flags: APP_FLAGS, paths: TIMING_SENSITIVE, serial: true },
   // Fresh reads its build id from DENO_DEPLOYMENT_ID, GITHUB_SHA or CI_COMMIT_SHA when it loads.
