@@ -60,8 +60,12 @@ product's first pull request:
    changes for. Those are the files it deleted and the files that are entirely its own, such as its
    README.
 3. Delete `AGENTS.seed.md`, which holds the rules of Seed's own repository, and the lines in
-   `AGENTS.md` and `CLAUDE.md` that name it. List `AGENTS.seed.md` in `.seed/skip`. Then add what
-   is specific to the product to `AGENTS.md`. A sync never touches `AGENTS.md`. Delete
+   `AGENTS.md` and `CLAUDE.md` that name it. List `AGENTS.seed.md` and `CLAUDE.md` in
+   `.seed/skip`, so Seed's later edits to `CLAUDE.md` never conflict with the deleted line. Write
+   the product's own rules in a section of their own at the end of `AGENTS.md`: a sync merges
+   Seed's later changes to the rest of the file, and a conflict shows only where both changed the
+   same lines, such as when Seed adds a section at the end too. A product that rewrites the whole
+   file lists `AGENTS.md` in `.seed/skip`. Delete
    `.woodpecker/demo-deploy.yml` too, the deploy of Seed's own demo, and list it in
    `.seed/skip`.
 4. Remove or replace what belongs to Seed's own website and its author:
@@ -80,7 +84,7 @@ Each sync is one pull request in the product, on its own branch.
 2. Apply the patch, leaving out the paths in `.seed/skip`, and record the new commit:
 
    ```sh
-   git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
+   git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
    cat .seed/commit
    git rev-parse FETCH_HEAD
    ```
