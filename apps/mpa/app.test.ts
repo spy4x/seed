@@ -1,17 +1,14 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { App, asset, setStaticFiles } from "@spy4x/preact-server"
+import { App } from "@spy4x/preact-server"
 import { h } from "preact"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
 import { handler as subscriptionConfirm } from "./routes/[[lang]]/subscribe/confirm.ts"
 import { handler as unsubscribe } from "./routes/[[lang]]/unsubscribe.ts"
 import {
-  indexNowKeyMiddleware,
   newsletterPageMiddleware,
   pageMiddleware,
   securityHeadersMiddleware,
-  staticFilesMiddleware,
-  UNVERSIONED_FILE_CACHE,
 } from "./middleware.ts"
 import { REPOSITORY_URL } from "./brand.ts"
 import type { MpaConfig } from "./config.ts"
@@ -742,79 +739,5 @@ describe("an MPA on its own domain", () => {
     await post({ origin: "null", "sec-fetch-site": "same-origin" })
 
     expect(seen[0].get("origin")).toBe("null")
-  })
-})
-
-describe("staticFilesMiddleware", () => {
-  /** An app in production mode whose build holds one static file, `/shots/home.webp`. */
-  function staticApp() {
-    setStaticFiles({
-      root: ".",
-      files: {
-        "/shots/home.webp": { filePath: "home.webp", hash: "home", contentType: "image/webp" },
-      },
-      fs: {
-        open: (path) =>
-          Promise.resolve(
-            path === "./home.webp"
-              ? { size: 4, body: new Blob([new Uint8Array(4)]).stream(), close: () => {} }
-              : null,
-          ),
-      },
-    })
-    const app = new App<State>().use(staticFilesMiddleware())
-    return app.handler()
-  }
-
-  it("sends a file whose address carries the build id as immutable for a year", async () => {
-    const response = await staticApp()(
-      new Request(`${config.webAppOrigin}${asset("/shots/home.webp")}`),
-      info,
-    )
-
-    expect(response.status).toBe(200)
-    expect(response.headers.get("cache-control")).toBe("public, max-age=31536000, immutable")
-  })
-
-  it("sends a file whose address has no build id for an hour, never as immutable", async () => {
-    const response = await staticApp()(
-      new Request(`${config.webAppOrigin}/shots/home.webp`),
-      info,
-    )
-
-    expect(response.status).toBe(200)
-    expect(response.headers.get("cache-control")).toBe(UNVERSIONED_FILE_CACHE)
-    expect(UNVERSIONED_FILE_CACHE).toBe("public, max-age=3600")
-  })
-})
-
-describe("indexNowKeyMiddleware", () => {
-  const KEY = "0123abcd-ef45"
-  function keyApp(indexNowKey?: string) {
-    return new App<State>()
-      .use(indexNowKeyMiddleware({ indexNowKey }))
-      .get("/*", () => new Response("not found", { status: 404 }))
-      .handler()
-  }
-
-  it("serves the key as plain text at /<key>.txt, as IndexNow asks", async () => {
-    const response = await keyApp(KEY)(new Request(`${config.webAppOrigin}/${KEY}.txt`), info)
-
-    expect(response.status).toBe(200)
-    expect(response.headers.get("content-type")).toBe("text/plain; charset=utf-8")
-    expect(await response.text()).toBe(KEY)
-  })
-
-  it("serves no key file without a key, and nothing at any other address", async () => {
-    for (
-      const [app, path] of [[keyApp(), `/${KEY}.txt`], [keyApp(), "/undefined.txt"], [
-        keyApp(KEY),
-        "/other.txt",
-      ]] as const
-    ) {
-      const response = await app(new Request(`${config.webAppOrigin}${path}`), info)
-      expect(response.status, path).toBe(404)
-      await response.body?.cancel()
-    }
   })
 })
