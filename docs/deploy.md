@@ -64,7 +64,8 @@ just those.
 Docker opens the ports it publishes past `ufw`. Postgres, Valkey and Grafana stay private because
 they are published on `127.0.0.1` only: never change `DB_HOST_PORT`, `KV_HOST_PORT` or
 `GRAFANA_HOST_PORT` to `0.0.0.0`. The provider's firewall outside the server, such as a Hetzner
-Cloud Firewall, is the safer place for this rule, since Docker cannot open it. Image versions: [Deploy reference](deploy-reference.md).
+Cloud Firewall, is the safer place for this rule, since Docker cannot open it. Image versions:
+[Deploy reference](deploy-reference.md).
 
 After the first deploy, `ss -tln` must list no address but `127.0.0.1` and `[::1]` for
 every port other than 22, 80 and 443.

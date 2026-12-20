@@ -5,17 +5,19 @@
 This page lists two facts of the deploy that readers look up. How to deploy is in
 [Deploy to a server](deploy.md) and [Deploy an update](deploy-updates.md).
 
-| Fact                  | What is true                                                                          | Where                                          |
-| --------------------- | ------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Podman Compose        | A check that cannot read what Compose prints, as `podman-compose` may, is skipped.    | `infra/scripts/compose-checks.ts`              |
-| Image versions        | Every image has a pinned version, except the nginx base of the SPA and admin images.  | `apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod` |
+| Fact           | What is true                                                                                                      | Where                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| Podman Compose | When Compose's `config` cannot be read, as with `podman-compose`, the deploy is one `compose up`, with no checks. | `infra/scripts/compose.ts`                               |
+| Image versions | Every image has a pinned version, except the nginx base of the SPA and admin images.                              | `apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod` |
 
 ## Podman Compose
 
 Before and after `compose up`, the deploy checks for a busy host port, a service that cannot
-start, a recreated network and each container's health. Each check reads what Compose prints. When
-the output is in a form the check does not know, such as `podman-compose`'s, the check is skipped
-and the deploy runs as one `compose up`, without the check.
+start, a recreated network and each container's health. They read Compose's `config`. When that
+cannot be read, as with `podman-compose`, the deploy runs as one `compose up` with no checks. When
+only a check before the start cannot be made, that check is skipped and the start goes on. When the
+health of the product services cannot be read after the start, the deploy exits 1 (`The health of
+… could not be read`).
 
 A server that runs Podman also needs `CONTAINER_PROVIDER=podman` in its env file
 ([Deploy an update](deploy-updates.md#a-server-deployed-with-an-older-seed)).

@@ -77,7 +77,8 @@ another record. It then stops counting as waiting at once.
   uploader: `created_by_user_id` becomes null.
 - Removing an attachment deletes its file at once when the store answers.
 - The worker's nightly clean-up deletes every queued file. It also forgets uploads signed more than
-  a day ago and deletes staging files older than a day.
+  a day ago and deletes staging files older than a day. Where it lives:
+  [Files and identity reference](files-reference.md).
 
 ### Downloads and exports
 
