@@ -1,7 +1,5 @@
 # Sign in with Google and GitHub
 
-> Also on the website: [seedsaas.com/docs/sign-in-providers](https://seedsaas.com/docs/sign-in-providers).
-
 This page turns on "Continue with Google" and "Continue with GitHub" and says what a person gets
 from them.
 

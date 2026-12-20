@@ -27,7 +27,14 @@ const command = (() => {
   }
 })()
 
-const target = connectionTarget(await readEnvFile(command.envFile), command.port)
+const target = await (async () => {
+  try {
+    return connectionTarget(await readEnvFile(command.envFile), command.port)
+  } catch (error) {
+    console.error((error as Error).message)
+    Deno.exit(2)
+  }
+})()
 const sql = postgres({
   host: `127.0.0.1`,
   port: target.port,

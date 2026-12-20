@@ -1,7 +1,5 @@
 # The app shell
 
-> Also on the website: [seedsaas.com/docs/offline-app-shell](https://seedsaas.com/docs/offline-app-shell).
-
 This page explains how the SPA's service worker lets the app start with no network, and why its
 offline tests run against the built app.
 
@@ -15,6 +13,9 @@ style and image the page names. Then:
   hash, so a copy is never stale.
 - **Every other request** goes to the network first, and to the cache only when the network fails.
   A deploy shows at once. Every route is the same page, so any page load is stored under `/`.
+  Of these, only page loads and `/config.json` are stored: an attachment image or any other file
+  stays out of the cache, and a sign-out deletes such an entry an older worker stored
+  (`src/sw-cache.ts`).
 - **`/api` and `/ws`** are never touched. An e2e test checks that no cached URL starts with either.
 - **On the dev server**, Vite's modules (`/@id`, `/@fs`, `/@vite`, `/src`, `/node_modules`) are
   never touched either. When the worker's own fetch of one failed, the page saw `net::ERR_FAILED`

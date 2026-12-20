@@ -3,7 +3,8 @@
  * and ending one. Each operator write runs in one transaction with its audit row, the mark on its
  * idempotency key (`admin_billing_actions`) and a plan change stamped on the group by its owner, so
  * open tabs reload the plan and a retry with the same key writes nothing twice. No provider is
- * called. The routes check the operator's role and the body before calling here.
+ * called. The routes check the operator's role and the body before calling here; each write checks
+ * the operator's role, block, deletion and membership again on their live row.
  *
  * The daily gift endings job's two steps live here too: queueing the mail a week before a gift
  * ends, and closing a gift past its end date with its audit row and plan change. Each marks what it
@@ -23,6 +24,8 @@ import {
   BillingStatus,
   GIFT_NOTICE_DAYS,
 } from "@domain/billing"
+import type { UserRole } from "@domain/identity"
+import { AdminBillingClaimOutcome, operatorRefusal } from "./admin-billing.ts"
 import { recordGroupChange } from "@server/groups/group-change-log.ts"
 import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
 
@@ -46,6 +49,10 @@ export enum BillingGiftOutcome {
   NoGift = 5,
   /** The group does not exist or is in the trash. */
   GroupGone = 6,
+  /** The operator is deleted, blocked or below the write's role now. */
+  NotAllowed = 7,
+  /** The operator owns or belongs to the group now. */
+  Member = 8,
 }
 
 /** Who asks, by which key, and what the audit row records about the request. */
@@ -53,6 +60,8 @@ interface GiftRequest {
   idempotencyKey: string
   groupId: string
   operatorId: number
+  /** The least operator-area role the write needs, checked again on the operator's live row. */
+  minRole: UserRole
   now: Date
   ip: string | null
   userAgent: string | null
@@ -103,6 +112,18 @@ export async function readBillingGift(
   }
 }
 
+/**
+ * Why the operator may not write now, re-read live under a lock on their row taken before any other
+ * ({@link operatorRefusal}), or `null` when they may.
+ */
+async function refusalOf(tx: postgres.TransactionSql, request: GiftRequest) {
+  const refusal = await operatorRefusal(tx, request.operatorId, request.groupId, request.minRole)
+  if (refusal === null) return null
+  return refusal === AdminBillingClaimOutcome.Member
+    ? BillingGiftOutcome.Member
+    : BillingGiftOutcome.NotAllowed
+}
+
 /** Whether the key's action was audited already; locks its claim row until the transaction ends. */
 async function alreadyAudited(tx: postgres.TransactionSql, idempotencyKey: string) {
   const [claim] = await tx<{ auditedAt: Date | null }[]>`
@@ -134,13 +155,16 @@ async function audit(
  * Gives the group the plan free, under the group's row lock. Refused while the group has a
  * subscription that is not cancelled, so nobody is charged and gifted at once, and while it has an
  * active gift. A gift past its end date that nobody ended is closed at that date first. A gift given
- * stamps one plan change by the owner, after the close's own.
+ * stamps one plan change by the owner, after the close's own. An operator demoted, blocked, deleted
+ * or now in the group since the claim is refused first, and nothing is written.
  */
 export function giveBillingGift(
   sql: postgres.Sql,
   gift: GiveBillingGift,
 ): Promise<BillingGiftOutcome> {
   return sql.begin(async (tx) => {
+    const refusal = await refusalOf(tx, gift)
+    if (refusal !== null) return refusal
     if (await alreadyAudited(tx, gift.idempotencyKey)) return BillingGiftOutcome.AlreadyDone
     const [group] = await tx<{ ownerUserId: number }[]>`
       SELECT owner_user_id FROM groups
@@ -269,13 +293,16 @@ export function queueGiftEndingMails(sql: postgres.Sql, now: Date): Promise<numb
 
 /**
  * Ends the group's active gift now and stamps one plan change by the owner, even in a trashed
- * group. A gift already past its end date has nothing left to end.
+ * group. A gift already past its end date has nothing left to end. An operator demoted, blocked,
+ * deleted or now in the group since the claim is refused first, and nothing is written.
  */
 export function endBillingGift(
   sql: postgres.Sql,
   end: EndBillingGift,
 ): Promise<BillingGiftOutcome> {
   return sql.begin(async (tx) => {
+    const refusal = await refusalOf(tx, end)
+    if (refusal !== null) return refusal
     if (await alreadyAudited(tx, end.idempotencyKey)) return BillingGiftOutcome.AlreadyDone
     const note = end.note.trim()
     // The group's row before the gift's, as a gift given takes them: the other order deadlocks.
