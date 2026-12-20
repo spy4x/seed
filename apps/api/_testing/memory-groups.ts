@@ -176,6 +176,7 @@ export class MemoryGroupRepository implements GroupRepository {
       userId,
       name: `Member ${userId}`,
       email: null,
+      guest: false,
       role: this.roles[userId],
       joinedAt: AT,
       isYou: userId === actorId,
