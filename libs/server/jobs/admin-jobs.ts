@@ -428,10 +428,10 @@ export async function runRepeatingNow(
     id = uuidV7()
     await sql`
       INSERT INTO outbox_events (
-        id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at
+        id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at, request_id
       )
       SELECT ${id}, ${kind}, ${JOB_AGGREGATE}, ${JOB_AGGREGATE_ID},
-        ${versionNow(sql)}, now()
+        ${versionNow(sql)}, now(), ${requestId}
     `
   }
   await audit(sql, ADMIN_JOB_RUN_NOW_KIND, id, kind, operatorId, requestId)

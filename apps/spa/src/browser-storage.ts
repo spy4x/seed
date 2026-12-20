@@ -1,4 +1,5 @@
 import { paletteRecent } from "@platform/palette-recent.ts"
+import { clearWorkerCache } from "./sw-cache.ts"
 
 /**
  * What a sign-out leaves in `localStorage`. None of it is a person's data: the debts that finish
@@ -35,8 +36,10 @@ const KEPT_SESSION_KEYS: ReadonlySet<string> = new Set([
  * but {@link KEPT_SESSION_KEYS}: the selected group, the socket's cursors, the kept time zone, the
  * remembered user, the palette's recent picks. Blocked storage holds nothing to delete, but the
  * palette's picks are forgotten through its own store, which keeps a refused write in memory.
+ * It also deletes what the service worker stored beyond the app shell ({@link clearWorkerCache});
+ * the promise settles when that is done and never rejects.
  */
-export function clearBrowserStorage(): void {
+export function clearBrowserStorage(): Promise<void> {
   paletteRecent.forget()
   try {
     const keys: string[] = []
@@ -54,4 +57,5 @@ export function clearBrowserStorage(): void {
   } catch (_blocked) {
     // As above.
   }
+  return clearWorkerCache()
 }

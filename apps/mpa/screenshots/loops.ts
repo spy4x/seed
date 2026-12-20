@@ -420,7 +420,8 @@ async function record(
       ...["-level", "4.0", "-pix_fmt", "yuv420p", "-movflags", "+faststart"],
     ], [22, 25, 28, 31, 34])
     await posters(take, firsts, name)
-    console.log(`${name}: ${take.seconds.toFixed(1)} s, webm ${webm} B, mp4 ${mp4} B`)
+    // The fade ends `HOLD` after the take: `loopFilter` lays the still lane over its last `FADE`.
+    console.log(`${name}: ${(take.seconds + HOLD).toFixed(1)} s, webm ${webm} B, mp4 ${mp4} B`)
   } finally {
     for (const context of contexts) await context.close().catch(() => {})
     await Deno.remove(frames, { recursive: true })

@@ -153,7 +153,7 @@ export function AuthView({ screen }: { screen: AuthScreenKind }) {
     void signInWithPasskey({ autofill: true, signal: controller.signal })
       .then((answer) => {
         if (controller.signal.aborted) return
-        clearTimeout(renew)
+        renewal.current()
         // The autofill waits quietly: it says nothing unless a picked passkey was refused, and
         // then the field offers its passkeys again. A browser or device that turned the request
         // down is left alone, so the request does not start over and over.
