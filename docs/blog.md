@@ -13,7 +13,7 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/server/blog/blog-publish-job.ts`     | The `blog.publish` job (registered in `JOBS`), and `queueDueBlogJobs` for lost jobs. |
 | `libs/server/blog/blog-crosspost-job.ts`   | The `blog.crosspost` job, which copies a live post to Dev.to once ([below](#the-devto-cross-post)). |
 | `libs/domain/blog/sharing.ts`, `libs/server/blog/postgres-sharing-repository.ts` | Sharing channels, each post's checklist and its results ([below](#sharing-channels)). |
-| `libs/server/blog/blog-share-results-job.ts` | The hourly `blog.share-results` job, which reads each posted copy's numbers ([below](#sharing-results)). |
+| `libs/server/blog/blog-share-results-job.ts` | The hourly `blog.share-results` job, which reads each posted copy's numbers, and the one-off `blog.share-read` ([below](#sharing-results)). |
 | `libs/server/blog/social-texts.ts`         | The LinkedIn, Telegram and X texts of a post, printed by `deno task blog:social` ([below](#channel-texts)). |
 | `apps/mpa/blog-covers.ts`, `apps/mpa/screenshots/blog-og.ts` | Covers as the pages draw them, and the link-preview cards of Seed's own posts ([below](#covers-and-link-previews)). |
 | `libs/server/blog/blog-indexnow-job.ts`    | The `blog.indexnow` job, which tells search engines about a post ([below](#indexnow)). |
@@ -278,7 +278,8 @@ and `e` enters its numbers.
   The post's canonical address and the Dev.to `canonical_url` stay clean.
 - **Results are counts only:** views, reactions, comments and score, read by a job
   ([below](#sharing-results)) or typed in by hand. Each reading is a new row and the latest one
-  shows, with when it was read and whether by hand; an unknown number shows as "–".
+  shows, with when it was read and whether by hand; an unknown number shows as "–". A posted
+  row's menu has "Read numbers now" to read a copy at once.
 - **Visits** come from Umami, by the link's `utm_source`, through Stats' five-minute copy, so they
   show only when `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID` are set. The token
   stays on the server.
@@ -311,6 +312,13 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   (`https://bsky.app/profile/name.bsky.social/post/…`; the reader asks the public Bluesky API for
   the handle's `did:`), and a Hashnode post (`https://host/slug`). Only Mastodon's request goes to
   a host taken from the database, and only to the instance in the channel's address.
+- **Read numbers now.** A posted row of these kinds has "Read numbers now" in its menu. It queues
+  a one-off `blog.share-read` job (`POST /api/admin/blog/posts/:id/shares/:channelId/read`, 202;
+  asking twice while one waits queues one) that reads that copy at once, whatever the schedule
+  above says, and stores the reading as the hourly job does. The row says "Reading numbers…" and
+  the checklist reads itself every 5 seconds until the job is done. A kind with no reader here
+  shows why on the row as its failed read, as the next item does. The hourly job's schedule does
+  not change. Each ask writes a `blog.share_read_asked` audit row.
 - **A failed read is kept on the copy** (`read_error`, `read_failed_at`), and the checklist says
   "Couldn't read new numbers from {channel}. Showing numbers from {time}." with the reason. The
   copy then waits as long as after a good read, so a refusal, such as Reddit's `403` to
