@@ -272,6 +272,12 @@ Deno.test("an env file that names Docker is never switched to Podman", async () 
   expect(problem).toContain(`docker is not installed`)
 })
 
+Deno.test("an env file that names an unknown engine is a problem to print, not a crash", async () => {
+  const never = fakeRun({}).run
+  const { problem } = await chooseEngine(`CONTAINER_PROVIDER=nope\n`, never)
+  expect(problem).toBe(`CONTAINER_PROVIDER must be "docker" or "podman", not "nope"`)
+})
+
 Deno.test("a copy of an older Seed commit records that commit, not Seed's main", async () => {
   expect(await seedCommit(fakeRun(PRODUCT).run)).toEqual({ commit: OLDER })
 })

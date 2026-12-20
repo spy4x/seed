@@ -199,13 +199,19 @@ export async function engineProblem(provider: string, run: Run): Promise<string 
 
 /**
  * The engine to run the stack on, and why it cannot run when it cannot. A fresh clone has no env
- * file to name one yet, so it takes Podman when Docker does not answer and Podman does.
+ * file to name one yet, so it takes Podman when Docker does not answer and Podman does. An env
+ * file that names neither engine is a problem too, never a throw.
  */
 export async function chooseEngine(
   current: string | undefined,
   run: Run,
 ): Promise<{ engine: ContainerProvider; problem?: string }> {
-  const engine = containerProvider(parseEnvValues(current ?? ``, ENV_PATH))
+  let engine: ContainerProvider
+  try {
+    engine = containerProvider(parseEnvValues(current ?? ``, ENV_PATH))
+  } catch (error) {
+    return { engine: `docker`, problem: (error as Error).message }
+  }
   const problem = await engineProblem(engine, run)
   if (problem === undefined || current !== undefined) return { engine, problem }
   if (await engineProblem(`podman`, run) === undefined) return { engine: `podman` }
