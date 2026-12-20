@@ -3,12 +3,12 @@
 `capture.ts` makes the product pictures of the public website and its Open Graph images. Its output
 is committed: the website serves the files, nothing builds them at deploy time.
 
-| Output                                       | What it is                                         |
-| -------------------------------------------- | -------------------------------------------------- |
-| `static/shots/<name>-<light\|dark>-<w>.webp` | Product screenshots, in the themes and widths used |
-| `static/og/<page>.png`                       | 1200×630 social card per page, from `og.html`      |
-| `screenshots/.out/masters/`                  | Full-resolution PNG masters (gitignored)           |
-| `screenshots/.out/cache/`                    | The two Geist fonts the cards use (gitignored)     |
+| Output                                       | What it is                                      |
+| -------------------------------------------- | ----------------------------------------------- |
+| `static/shots/<name>-<light\|dark>-<w>.webp` | Product screenshots, the themes and widths used |
+| `static/og/<page>.png`                       | 1200×630 social card per page, from `og.html`   |
+| `screenshots/.out/masters/`                  | Full-resolution PNG masters (gitignored)        |
+| `screenshots/.out/cache/`                    | The two Geist fonts the cards use (gitignored)  |
 
 ## Run it
 

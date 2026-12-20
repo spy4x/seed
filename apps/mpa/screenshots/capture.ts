@@ -4,7 +4,7 @@
  *
  * `deno task screenshots` in `apps/mpa`; README.md beside this file says what it needs. It signs up
  * four people on the local development stack, builds their group, notes, tags, notifications and
- * plan through the API, photographs each screen in the themes the site uses, encodes the pictures as WebP
+ * plan through the API, photographs each screen in the themes the site uses, encodes them as WebP
  * into `static/shots/`, renders `og.html` into `static/og/`, and deletes the four accounts again
  * whether or not the run succeeded.
  */
@@ -558,6 +558,10 @@ async function captureScreens(browser: Browser, contexts: BrowserContext[], seed
     for (const screen of SCREENS.filter((screen) => themesOf(screen).includes(theme))) {
       const name = `${screen.name}-${theme}-${screen.form}`
       await attempt(name, async () => {
+        // An earlier run's master would be encoded again if this capture fails.
+        await Deno.remove(`${MASTERS}/${name}.png`).catch((error) => {
+          if (!(error instanceof Deno.errors.NotFound)) throw error
+        })
         const page = await openPage(browser, contexts, seeded, {
           theme,
           form: screen.form,
@@ -608,13 +612,18 @@ export async function run(command: string, args: string[]): Promise<void> {
 
 /**
  * Encodes the master of each delivered picture (`shotJobs`) with `cwebp`; a screen whose capture
- * failed has no master and is skipped, its failure already recorded. Quality starts at 80 and
- * steps down until the file fits its budget: the notes hero 90 KB at 1280, every other file 70 KB.
+ * failed has no master (`captureScreens` deletes the old one first) and is skipped, its failure
+ * already recorded. Quality starts at 80 and steps down until the file fits its budget: the notes
+ * hero 90 KB at 1280, every other file 70 KB.
  */
 async function encodeShots(): Promise<void> {
   for (const { screen, theme, width } of shotJobs()) {
     const master = `${MASTERS}/${screen.name}-${theme}-${screen.form}.png`
-    if (!await Deno.stat(master).then(() => true, () => false)) continue
+    const found = await Deno.stat(master).then(() => true, (error) => {
+      if (error instanceof Deno.errors.NotFound) return false
+      throw error
+    })
+    if (!found) continue
     const target = `${SHOTS}/${screen.name}-${theme}-${width}.webp`
     const budget = (screen.name === "notes" && width === 1280 ? 90 : 70) * 1024
     let quality = 80
