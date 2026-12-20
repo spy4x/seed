@@ -231,6 +231,7 @@ describe("GroupsScreen", () => {
 
   it("draws a skeleton with a status line, not an empty-state card, while the groups load", async () => {
     await mount(<GroupsScreen {...defaults} groups={[]} loading />)
+    await act(() => new Promise((resolve) => setTimeout(resolve, 350)))
     expect(find("[data-e2e=list-loading] [role=status]").textContent).toBe("Loading groups…")
     expect(has("h2")).toBe(false)
     expect(has("[data-e2e=group-new-empty]")).toBe(false)
@@ -2474,8 +2475,11 @@ describe("the group screens in the en-XA pseudo-language", () => {
   async function expectTranslated(
     node: VNode,
     keys: (string | [string, MessageValues])[],
+    /** How long to let the page run first, for a loading line that shows only after a delay. */
+    waitMs = 0,
   ): Promise<void> {
     await mount(<I18nContext.Provider value={PSEUDO}>{node}</I18nContext.Provider>)
+    if (waitMs) await act(() => new Promise((resolve) => setTimeout(resolve, waitMs)))
     expect(english()).toEqual([])
     // The render reached each part: its pseudo-text is on the page.
     const page = document.body.textContent ?? ``
@@ -2511,6 +2515,7 @@ describe("the group screens in the en-XA pseudo-language", () => {
         <GroupsScreen groups={[]} selectedId={null} loading={false} error={null} loadError="⟦x⟧" />
       </>,
       [`Groups.loading`, `Groups.empty`, `Groups.emptyHint`, `Groups.retry`],
+      350,
     )
   })
 
