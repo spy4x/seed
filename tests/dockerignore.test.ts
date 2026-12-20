@@ -7,7 +7,7 @@
 
 import { expect } from "@std/expect"
 import { fromFileUrl } from "@std/path"
-import { PUBLISHED_GUIDES } from "../apps/mpa/docs-site.ts"
+import { PUBLISHED_GUIDES, PUBLISHED_IMAGES } from "../apps/mpa/docs-site.ts"
 
 const ROOT = fromFileUrl(new URL("../", import.meta.url))
 
@@ -222,7 +222,10 @@ Deno.test("sends exactly the published guides of docs/, and deploys each one", a
   const rules = await Deno.readTextFile(`${ROOT}.dockerignore`)
   const include = (await Deno.readTextFile(`${ROOT}infra/deploy/include.txt`)).split("\n")
   const sent = [...rules.matchAll(/^!(docs\/.+)$/gm)].map((match) => match[1]).sort()
-  const files = PUBLISHED_GUIDES.map(({ file }) => file)
+  const files = [
+    ...PUBLISHED_GUIDES.map(({ file }) => file),
+    ...[...PUBLISHED_IMAGES.keys()].map((name) => `docs/${name}`),
+  ]
   const guide =
     `The build context and the deploy take exactly the published guides of PUBLISHED_DOCS (docs/writing-docs.md); fix the !docs/ lines in .dockerignore and the docs/ lines in infra/deploy/include.txt for the path below.`
   expect(sent, guide).toEqual([...files, "docs/token-api.md"].sort())

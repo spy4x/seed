@@ -4,9 +4,9 @@ import { readingMinutes } from "@spy4x/platform/universal/text"
 import { API_DOCS_PATH } from "./api-docs.ts"
 import { REPOSITORY_URL } from "./brand.ts"
 import { CHANGELOG } from "./changelog.ts"
-import { DOCS_INDEX, DOCS_SITE_ORIGIN, PUBLISHED_DOCS } from "./docs-list.ts"
+import { DOCS_INDEX, DOCS_SITE_ORIGIN, PUBLISHED_DOCS, PUBLISHED_IMAGES } from "./docs-list.ts"
 
-export { DOCS_INDEX, DOCS_SITE_ORIGIN, PUBLISHED_DOCS }
+export { DOCS_INDEX, DOCS_SITE_ORIGIN, PUBLISHED_DOCS, PUBLISHED_IMAGES }
 
 /** The docs' index. */
 export const DOCS_PATH = `/docs`
@@ -82,7 +82,8 @@ const EXTERNAL_MARK =
  * a file of `groups` goes to `localize("/docs/<slug>")`, the API reference to its page while
  * `apiDocs` is on (`apiDocsOn`), an anchor in the page stays, and any other file
  * of the repository goes to that file on GitHub at `main`, marked as leaving the site. Links to
- * other sites are left alone.
+ * other sites are left alone. A relative picture goes to `/docs/<file>`, at that address in every
+ * language, where the website serves it (`PUBLISHED_IMAGES`).
  */
 export function rewriteDocLinks(
   html: string,
@@ -94,7 +95,10 @@ export function rewriteDocLinks(
   const guides = groups.flatMap(({ docs }) => docs)
   const own = guides.find(({ slug }) => slug === self)
   const base = new URL(own?.file ?? `docs/`, `https://repo.invalid/`)
-  return html.replace(
+  return html.replace(/<img src="([^"]*)"/g, (img, src: string) => {
+    if (ELSEWHERE.test(src)) return img
+    return `<img src="${new URL(src.replaceAll(`&amp;`, `&`), base).pathname}"`
+  }).replace(
     /<a href="([^"]*)"([^>]*)>([\s\S]*?)<\/a>/g,
     (link, href: string, rest, text) => {
       if (href.startsWith(`#`)) {

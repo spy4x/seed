@@ -83,8 +83,9 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 
 ## Concepts
 
+- [Architecture](architecture.md): how the apps, services and libraries fit together, and what each
+  owns.
 - [The three apps](apps.md): the SPA, the admin app and the public website, and how to deploy each.
-- [Architecture](architecture.md) and [the diagram](architecture.svg)
 - [Ids](ids.md): every id is a UUID version 7.
 - [Capacity](capacity.md): how many users one server carries.
 - [Trials, failed payments and cancelling](billing-lifecycle.md): a group's plan from checkout to

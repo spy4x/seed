@@ -1609,6 +1609,29 @@ describe("the public website", () => {
     expect(html).toMatch(new RegExp(`href="/de/docs/${to.slug}[#"]`))
   })
 
+  it("serves every picture a published guide draws, as an SVG, at an address with no language", async () => {
+    const sources = new Set<string>()
+    for (const slug of DOC_SLUGS) {
+      const html = readDoc(slug, (path) => `/de${path}`)!.html
+      for (const [, src] of html.matchAll(/<img src="([^"]*)"/g)) sources.add(src)
+    }
+    expect([...sources]).toContain("/docs/architecture.svg")
+    for (const src of sources) {
+      expect(src, src).toMatch(/^\/docs\/[^/]+\.svg$/)
+      const response = await handler(new Request(`${site}${src}`), info)
+      expect(response.status, src).toBe(200)
+      expect(response.headers.get("content-type"), src).toBe("image/svg+xml")
+      expect(await response.text(), src).toMatch(/^<svg\b/)
+    }
+  })
+
+  it("answers 404 for a picture no published guide draws", async () => {
+    const response = await handler(new Request(`${site}/docs/no-such-picture.svg`), info)
+    expect(response.status).toBe(404)
+    expect(response.headers.get("content-type")).not.toBe("image/svg+xml")
+    await response.body?.cancel()
+  })
+
   it("answers 404 for an internal doc, as for an unknown one, with the way to the docs", async () => {
     for (const path of ["/docs/handoff", "/docs/no-such-doc"]) {
       const { status, html } = await page(path)

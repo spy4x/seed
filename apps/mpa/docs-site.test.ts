@@ -47,6 +47,21 @@ describe(`rewriteDocLinks`, () => {
     )
   })
 
+  it(`points a relative picture at /docs/<file>, in no language, and leaves an address elsewhere alone`, () => {
+    const picture = (src: string, localize = english, self?: string) =>
+      rewriteDocLinks(`<p><img src="${src}" alt="x"></p>`, localize, self, GUIDES)
+
+    expect(picture(`architecture.svg`)).toBe(`<p><img src="/docs/architecture.svg" alt="x"></p>`)
+    expect(picture(`./architecture.svg`, german, `install`)).toBe(
+      `<p><img src="/docs/architecture.svg" alt="x"></p>`,
+    )
+    for (
+      const src of [`https://example.com/a.svg`, `data:image/svg+xml,x`, `//example.com/a.svg`]
+    ) {
+      expect(picture(src, german, `install`), src).toBe(`<p><img src="${src}" alt="x"></p>`)
+    }
+  })
+
   it(`points the API reference's file at its page`, () => {
     expect(rewrite(`token-api.md#quick-start`)).toBe(`<p><a href="/docs/api#quick-start">x</a></p>`)
   })

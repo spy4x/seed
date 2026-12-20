@@ -76,7 +76,9 @@ The website refuses to start without any of them.
   import reads the file the entry names and that the file starts with the pointer line, and
   `tests/dockerignore.test.ts` checks its `.dockerignore` and `include.txt` lines;
   `tests/deploy-list.test.ts` fails when a file `.dockerignore` lets in is missing from
-  `include.txt`. A page left out
+  `include.txt`. A picture a page draws also needs its import and its `PUBLISHED_IMAGES` entry in
+  `docs-list.ts`, and the same two lines; `docs-site.test.ts` fails when a page draws a picture the
+  website does not serve. A page left out
   of `PUBLISHED_DOCS` fails only `tests/dockerignore.test.ts`, and only when `.dockerignore`
   lists it. List it in `docs/README.md` too: `tests/docs-map.test.ts`
   checks that.
