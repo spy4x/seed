@@ -16,9 +16,13 @@ import { postShotSizes, sizePictures } from "./body-pictures.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
 import LinkChipsScroll from "./islands/link-chips-scroll.tsx"
+import CodeCopy from "./islands/code-copy.tsx"
 
 // The build registers every island; a test registers the one it looks for.
-registerIslands({ "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll } })
+registerIslands({
+  "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll },
+  "./islands/code-copy.tsx": { default: CodeCopy },
+})
 
 const config = {
   apiUrl: "http://api:8000",
@@ -404,6 +408,23 @@ describe("a blog post", () => {
     const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
 
     expect(body).toMatch(/<img src="\/shots\/palette-dark-800\.webp"[^>]* width="800" height="605"/)
+  })
+
+  it("loads the code-copy island for a real pre block but not for a preview tag", async () => {
+    const withCode = {
+      ...FULL,
+      segments: [{ kind: `html` as const, html: `<pre><code>npm test</code></pre>` }],
+    }
+    const withPreview = {
+      ...FULL,
+      segments: [{ kind: `html` as const, html: `<preview>not a code block</preview>` }],
+    }
+
+    const code = await blogSite(answers(withCode)).then(({ get }) => get("/blog/cron-jobs"))
+    const preview = await blogSite(answers(withPreview)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(code.body).toContain(`<!--island:`)
+    expect(preview.body).not.toContain(`<!--island:`)
   })
 
   it("sizes the real palette picture that all nine translations of its post name", async () => {
