@@ -18,9 +18,6 @@ import type { MpaConfig } from "./config.ts"
 import type { State } from "./utils.ts"
 import LinkChipsScroll from "./islands/link-chips-scroll.tsx"
 
-// The build registers every island; a test registers the one it renders.
-registerIslands({ "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll } })
-
 const config: MpaConfig = {
   apiUrl: "http://api:8000",
   webAppOrigin: "https://app.example.com",
@@ -154,6 +151,9 @@ describe("pageMiddleware", () => {
 })
 
 describe("securityHeadersMiddleware", () => {
+  // A test registers the island it renders; the renderer loads islands only inside `<body>`.
+  registerIslands({ "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll } })
+  const islandPage = h("html", null, h("head", null), h("body", null, h(LinkChipsScroll, {})))
   /** The app as `main.ts` builds it: the security headers first, then the page middleware. */
   async function securedApp(appConfig = config) {
     const { fetch } = fakeApi(() => Response.json({}))
@@ -161,19 +161,7 @@ describe("securityHeadersMiddleware", () => {
       .use(await securityHeadersMiddleware(appConfig))
       .use(pageMiddleware(appConfig, fetch, () => true))
       .get("/page", (ctx) => ctx.html("<p>page</p>"))
-      .get(
-        "/rendered",
-        // The renderer adds the island loader only inside `<body>`, so the page needs one.
-        (ctx) =>
-          ctx.render(
-            h(
-              "html",
-              null,
-              h("head", null),
-              h("body", null, h("p", null, "page"), h(LinkChipsScroll, {})),
-            ),
-          ),
-      )
+      .get("/rendered", (ctx) => ctx.render(islandPage))
       .get("/image.webp", () => new Response("x", { headers: { "content-type": "image/webp" } }))
       .get("/image.svg", () => new Response("x", { headers: { "content-type": "image/svg+xml" } }))
       .get("/image-upper", () => new Response("x", { headers: { "content-type": "IMAGE/PNG" } }))
