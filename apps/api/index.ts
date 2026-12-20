@@ -367,7 +367,13 @@ app.route(
   "/admin/blog",
   createBlogVideosRoute({
     authenticate: (c, presented) => blogUploadTokens.authenticate(c, presented),
-    videos: createBlogVideos({ db, files, logError: (message, error) => log(message, error) }),
+    videos: createBlogVideos({
+      db,
+      files,
+      assets: serverFiles,
+      sql,
+      logError: (message, error) => log(message, error),
+    }),
     limitByIp: tokenRateLimits.failuresByIp,
     limitByToken: tokenRateLimits.byToken,
   }),
