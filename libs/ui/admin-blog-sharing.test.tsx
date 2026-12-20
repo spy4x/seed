@@ -483,7 +483,7 @@ describe("the sharing checklist", () => {
     await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
     for (const channel of [TELEGRAM, REDDIT]) {
       await clickOn(find("[data-e2e=blog-share-status]", rowFor(channel)))
-      expect(rowFor(channel).querySelector("[data-e2e=blog-share-read-now]")).toBeNull()
+      expect(rowFor(channel).querySelector("[data-e2e=blog-share-read-now]") === null).toBe(true)
     }
   })
 
