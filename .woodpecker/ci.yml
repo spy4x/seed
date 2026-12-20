@@ -526,8 +526,8 @@ services:
   # The image is pinned by version and by the digest of its multi-arch index, from `skopeo inspect`.
   registry:
     image: registry:3.0.0@sha256:6c5666b861f3505b116bb9aa9b25175e71210414bd010d92035ff64018f9457e
-    # The server directly, as the image's entrypoint script runs it, so it is PID 1 and takes the
-    # stop signal (the script is a shell that ignores it).
+    # The same command the image's entrypoint script ends in, as an entrypoint list like every
+    # service here (tests/ci-images.test.ts).
     entrypoint: [registry, serve, /etc/distribution/config.yml]
     when: *image_when
   postgres:
