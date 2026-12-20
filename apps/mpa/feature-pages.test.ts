@@ -12,10 +12,24 @@ import {
   featurePageIn,
   featurePageSections,
 } from "./features-data.tsx"
-import { SITE_LANGUAGES } from "./languages.ts"
+import { localePath, SITE_LANGUAGES } from "./languages.ts"
+import type { Language } from "@domain/identity"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
 import { siteEnglishText } from "@ui/site-text.ts"
+
+/** Per language, the words that point up or down the page ("see below"). */
+const POINTS_UP_OR_DOWN: Record<Language, RegExp> = {
+  en: /\b(above|below)\b/i,
+  de: /(?<!\p{L})(oben|unten)(?!\p{L})/iu,
+  es: /(?<!\p{L})(arriba|abajo)(?!\p{L})/iu,
+  fr: /ci-dessus|ci-dessous|plus haut|plus bas/i,
+  "pt-BR": /(?<!\p{L})(acima|abaixo)(?!\p{L})/iu,
+  ru: /(?<!\p{L})(выше|ниже)(?!\p{L})/iu,
+  ar: /أعلاه|أدناه/,
+  ja: /上記|下記/,
+  "zh-CN": /上文|下文|上述|如下/,
+}
 
 const english = siteEnglishText()
 /** The feature pages in English. */
@@ -254,15 +268,21 @@ describe("the feature pages", () => {
     }
   })
 
-  it("answers each /features question in words that stand alone, with no pointer up or down the page", async () => {
-    const faq = jsonLdGraph((await get(`/features`)).html)
-      .find((entity) => entity["@type"] === `FAQPage`) as {
-        mainEntity: { name: string; acceptedAnswer: { text: string } }[]
-      }
+  it("answers each /features question in words that stand alone, with no pointer up or down the page, in every language", async () => {
+    expect(Object.keys(POINTS_UP_OR_DOWN).sort(), `a language has no words in the table`)
+      .toEqual([...SITE_LANGUAGES].sort())
+    for (const language of SITE_LANGUAGES) {
+      const faq = jsonLdGraph((await get(localePath(language, `/features`))).html)
+        .find((entity) => entity["@type"] === `FAQPage`) as {
+          mainEntity: { name: string; acceptedAnswer: { text: string } }[]
+        }
 
-    expect(faq.mainEntity.length).toBeGreaterThan(0)
-    for (const { name, acceptedAnswer } of faq.mainEntity) {
-      expect(acceptedAnswer.text, name).not.toMatch(/\b(above|below)\b/i)
+      expect(faq.mainEntity.length, language).toBeGreaterThan(0)
+      for (const { name, acceptedAnswer } of faq.mainEntity) {
+        expect(acceptedAnswer.text, `${language}: ${name}`).not.toMatch(
+          POINTS_UP_OR_DOWN[language],
+        )
+      }
     }
   })
 
