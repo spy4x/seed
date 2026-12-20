@@ -1,4 +1,4 @@
-import { matchEntry } from "@spy4x/platform/universal/text"
+import { createIndex, type SearchEntry, type SearchIndex } from "@spy4x/search"
 import type { SortDirection } from "@spy4x/preact-ui/filter-bar"
 
 /** What the notes list is ordered by: the last change (the default), creation, or the title. */
@@ -91,26 +91,50 @@ function time(at: string | undefined): number | null {
 
 const TITLE_ORDER = new Intl.Collator(undefined, { sensitivity: "base", numeric: true })
 
+/** The notes of one group that match a query: see {@link noteSearch}. */
+export type NoteSearch<N> = (query: string) => ReadonlySet<N>
+
+/**
+ * A search over `notes`. The index is built on the first query and reused by every later one, so
+ * keep one search while the notes stay the same, and an empty query never pays for the build.
+ */
+export function noteSearch<N extends FilterableNote>(notes: readonly N[]): NoteSearch<N> {
+  let index: SearchIndex<SearchEntry & { note: N }> | undefined
+  return (query) => {
+    index ??= createIndex(notes.map((note) => ({ label: note.title, text: note.body, note })))
+    return new Set(index.search(query).hits.map((hit) => hit.entry.note))
+  }
+}
+
 /**
  * The notes the list shows: those that pass every filter, in the chosen order. It reads only the
  * notes it is given, so it works the same on the device's copy offline.
  *
- * The search finds words in the title and the text in any order, by the start of a word, with one
- * typo, typed in the other keyboard layout, or in the other script (`matchEntry`). A tag filter
- * counts only tags in `knownTagIds`, so a link to a deleted tag does not empty the list.
+ * The search is the index's (`noteSearch`): it finds words in the title and the text in any order,
+ * by the start of a word, and tries the query as typed, then in the other keyboard layout, then
+ * with one typo (Cyrillic and Latin letters fold together). It stops at the first try that finds
+ * any note in the whole group, before the other filters narrow the list. A tag filter counts only
+ * tags in `knownTagIds`, so a link to a deleted tag does not empty the list.
  *
  * @param notes The group's notes.
  * @param filters What to keep and how to order it.
- * @param context `youId`, the person's own id for "Created by me"; `knownTagIds`, the group's tags.
+ * @param context `youId`, the person's own id for "Created by me"; `knownTagIds`, the group's tags;
+ *   `search`, the search over `notes` to reuse between calls (one is built when it is left out).
  * @returns A new array; `notes` is left as it was.
  */
 export function filterNotes<N extends FilterableNote>(
   notes: readonly N[],
   filters: NoteFilters,
-  context: { youId: string | null; knownTagIds: readonly string[] },
+  context: {
+    youId: string | null
+    knownTagIds: readonly string[]
+    search?: NoteSearch<N>
+  },
 ): N[] {
-  const tagIds = filters.tagIds.filter((id) => context.knownTagIds.includes(id))
+  const known = new Set(context.knownTagIds)
+  const tagIds = filters.tagIds.filter((id) => known.has(id))
   const query = filters.q.trim()
+  const found = query === "" ? null : (context.search ?? noteSearch(notes))(query)
   const kept = notes.filter((note) => {
     if (tagIds.length > 0) {
       const has = (id: string) => note.tagIds?.includes(id) ?? false
@@ -118,9 +142,7 @@ export function filterNotes<N extends FilterableNote>(
     }
     if (filters.author !== null && note.authorId !== filters.author) return false
     if (filters.mine && (context.youId === null || note.authorId !== context.youId)) return false
-    if (query === "") return true
-    return matchEntry(query, { label: note.title, aliases: [`${note.title} ${note.body}`] }) !==
-      null
+    return found === null || found.has(note)
   })
   const sign = filters.direction === "asc" ? 1 : -1
   // Undated notes go last whichever way the dates run.
