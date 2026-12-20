@@ -49,8 +49,13 @@ Deno.test("planDeploy resets copied file modes but keeps the env file private", 
     ENV_FILE,
   )
   // Without the reset, a checkout updated under umask 077 sends every tracked file as mode 600.
-  expect(files.args).toContain("--chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r")
-  expect(files.args).toContain("--executability")
+  // `-a` keeps modes, so the reset alone decides them: `X` keeps a script executable, and
+  // `--executability` would do nothing.
+  expect(files.args).toContain("-avhz")
+  expect(files.args.filter((arg) => arg.startsWith(`--chmod=`))).toEqual([
+    "--chmod=Du=rwx,Dgo=rx,Fu=rwX,Fgo=rX",
+  ])
+  expect(files.args).not.toContain("--executability")
   expect(envFile.args).toContain("--chmod=F600")
 })
 
