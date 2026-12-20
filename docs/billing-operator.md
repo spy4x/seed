@@ -31,7 +31,9 @@ retried action acts once. The same action sent again while its first try is stil
 refused with 409 and does nothing, so it never skips the checks or the audit log. A try that ended
 without a clear answer from Stripe can be retried at once, and a try that stopped answering more
 than 5 minutes ago (`ADMIN_BILLING_CLAIM_LEASE_MS`) is retried too. An operator who owns or belongs
-to the group is refused: another operator handles it.
+to the group is refused: another operator handles it. The operator's role, block and membership are
+read again from the database before Stripe is called, a retry included, so an operator demoted,
+blocked, deleted or added to the group since signing in is refused with 403 and nothing is done.
 
 Time at no charge counts from the later of now and the time already covered. Only a trialing,
 active or past-due subscription can get it.
@@ -73,7 +75,8 @@ plan. The admin API offers it; its page in the admin panel is not built yet.
   `GIFTED_PLAN`, and the owner's trial stays unused.
 - Both actions write the audit log, a retry with the same key acts once, a duplicate sent while the
   first try is still running is refused, and an operator who owns or belongs to the group is
-  refused, as for the actions above.
+  refused, as for the actions above. The write itself reads the operator's role, block and
+  membership again in its transaction, so a change since the request began refuses it too.
 - Giving a gift, ending one and closing one past its end date each record `group.plan.changed` in
   the outbox, by the group's owner, so every open page of the group reads the plan again. A gift
   whose end date passed reloads open pages only once the daily job or a new gift closes it.
