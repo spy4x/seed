@@ -272,6 +272,14 @@ Deno.test("the api container listens on the port its healthcheck, Traefik and th
   expect(mpa.environment).toContain(`API_URL=http://\${PROJECT}-api:${port}`)
 })
 
+// Outside a container the API listens on 127.0.0.1 only (apps/api/+main.ts). In the container it
+// must listen on its network interface, or Traefik, the healthcheck and the website cannot reach it.
+Deno.test("the api container listens on every interface", async () => {
+  const api = await checkedService("compose.shared.yml", "api")
+
+  expect(api.environment).toContain(`API_HOST=0.0.0.0`)
+})
+
 // In development the api runs `deno task api:dev` (apps/api/dockerfile) and the worker its own
 // command, both `deno run --watch`. The watcher hands SIGTERM to the process it runs, then waits
 // for a file change instead of exiting, so `docker stop` kills it after the grace period. On SIGINT

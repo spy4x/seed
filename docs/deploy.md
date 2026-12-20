@@ -30,7 +30,10 @@ The examples use `deploy@192.0.2.10` for the server and `app.example.com` for th
 
    ```sh
    { id deploy >/dev/null 2>&1 || adduser --uid 1000 --disabled-password --gecos '' deploy; } &&
-   [ "$(id -u deploy)" = 1000 ] && mkdir -p ~deploy/.ssh && touch ~deploy/.ssh/authorized_keys &&
+   { [ "$(id -u deploy)" = 1000 ] ||
+       { echo "deploy has uid $(id -u deploy), expected 1000" >&2; false; }; } &&
+   mkdir -p ~deploy/.ssh && touch ~deploy/.ssh/authorized_keys &&
+   { [ -z "$(tail -c1 ~deploy/.ssh/authorized_keys)" ] || echo >> ~deploy/.ssh/authorized_keys; } &&
    { grep -vxFf ~deploy/.ssh/authorized_keys ~/.ssh/authorized_keys \
        >> ~deploy/.ssh/authorized_keys || [ $? -eq 1 ]; } &&
    chown -R deploy:deploy ~deploy/.ssh && chmod 700 ~deploy/.ssh &&
