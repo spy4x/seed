@@ -718,13 +718,20 @@ describe("a blog post", () => {
 
   it("gives a post with no author name no author link or @id in its structured data (#739)", async () => {
     const author = async (authorUrl: string | null) => {
-      const { body } = await (await blogSite(answers({ ...FULL, authorUrl, authorName: null }))).get(
-        "/blog/cron-jobs",
-      )
+      const { body } = await (await blogSite(answers({ ...FULL, authorUrl, authorName: null })))
+        .get(
+          "/blog/cron-jobs",
+        )
       return jsonLdGraph(body)[0].author
     }
-    expect(await author(`https://antonshubin.com/about`)).toEqual({ "@type": `Person`, name: `Seed` })
-    expect(await author(`https://ada.example.org/about`)).toEqual({ "@type": `Person`, name: `Seed` })
+    expect(await author(`https://antonshubin.com/about`)).toEqual({
+      "@type": `Person`,
+      name: `Seed`,
+    })
+    expect(await author(`https://ada.example.org/about`)).toEqual({
+      "@type": `Person`,
+      name: `Seed`,
+    })
     expect(await author(null)).toEqual({ "@type": `Person`, name: `Seed` })
   })
 

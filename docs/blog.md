@@ -525,7 +525,8 @@ hidden; the website asks the API at most once a minute whether a post is live
 `og:type` `article`. A post with an author link (`author_url`, the editor's "Author link") shows
 the author's name as a link to it with `rel="author"`, and its `BlogPosting` author carries the
 link as `url`; a link on the site author's own domain (`AUTHOR_URL`) adds the `@id` of
-`PERSON_JSON_LD`, so the post and the author's own site name one person. Its `inLanguage` is the
+`PERSON_JSON_LD`, so the post and the author's own site name one person. A post with no author
+name shows no link and its author is the site, with no `url` or `@id`. Its `inLanguage` is the
 post's language, and the page names its live translations as `hreflang` alternates and links them
 by name under the byline ("Also in"); a post with none names neither. The blog index of a language
 names the indexes of the other languages that have a live post, and the language links send a

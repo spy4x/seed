@@ -900,6 +900,7 @@ export default {
     "other": "اجعله أقل من {count} حرف.",
   },
   "AdminBlogEditor.httpsCover": "ابدأ الرابط بـ https://.",
+  "AdminBlogEditor.linkCredentials": "احذف اسم المستخدم وكلمة المرور من الرابط.",
   "AdminBlogEditor.describeCover": "صِف صورة الغلاف.",
   "AdminBlogEditor.emptyPost": "التدوينة فارغة. اكتب شيئًا أولًا.",
   "AdminBlogEditor.slugTaken": "هذا المسار مستخدم في تدوينة أخرى.",

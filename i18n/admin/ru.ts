@@ -875,6 +875,7 @@ export default {
     "other": "Не длиннее {count} символа.",
   },
   "AdminBlogEditor.httpsCover": "Ссылка должна начинаться с https://.",
+  "AdminBlogEditor.linkCredentials": "Уберите из ссылки имя пользователя и пароль.",
   "AdminBlogEditor.describeCover": "Опишите обложку.",
   "AdminBlogEditor.emptyPost": "В посте пока пусто. Сначала напишите текст.",
   "AdminBlogEditor.slugTaken": "Этот адрес уже занят другим постом.",

@@ -872,6 +872,7 @@ export default {
     "other": "{count} caractères maximum.",
   },
   "AdminBlogEditor.httpsCover": "Le lien doit commencer par https://.",
+  "AdminBlogEditor.linkCredentials": "Retirez le nom d’utilisateur et le mot de passe du lien.",
   "AdminBlogEditor.describeCover": "Décrivez l’image de couverture.",
   "AdminBlogEditor.emptyPost": "L’article est vide. Écrivez d’abord quelque chose.",
   "AdminBlogEditor.slugTaken": "Un autre article utilise déjà ce slug.",
