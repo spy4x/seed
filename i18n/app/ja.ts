@@ -490,6 +490,7 @@ export default {
     "other": "メンバー{count}人のうち、最初の{shown}人を表示しています。",
   },
   "GroupMembers.you": "自分",
+  "GroupMembers.guest": "ゲスト",
   "GroupMembers.lastSeen": "最終アクセス<value>{when}</value>",
   "GroupMembers.saving": "保存しています…",
   "GroupMembers.actions": "{name}の操作",
@@ -576,7 +577,7 @@ export default {
   "Groups.roleEditor": "編集者",
   "Groups.roleAdmin": "管理者",
   "Groups.roleOwner": "オーナー",
-  "Groups.loadFailed": "グループを読み込めませんでした。",
+  "Groups.loadFailed": "グループを読み込めませんでした。接続を確認して、もう一度お試しください。",
   "Groups.deleteFailed": "グループを削除できませんでした",
   "Groups.restoreFailed": "グループを復元できませんでした",
   "InvitationNew.back": "メンバー一覧に戻る",
@@ -1344,7 +1345,6 @@ export default {
   "ProfileAccount.notSet": "未設定",
   "ProfileAccount.editName": "<hidden>名前を</hidden>編集",
   "ProfileAccount.email": "メールアドレス",
-  "ProfileAccount.enterCode": "コードを入力",
   "ProfileAccount.addEmail": "<hidden>メールアドレスを</hidden>追加",
   "ProfileAccount.changeEmail": "<hidden>メールアドレスを</hidden>変更",
   "ProfileAccount.editTitle": "名前を編集",
@@ -1665,6 +1665,7 @@ export default {
   "SignInMethods.addedUsed": "<added></added>に追加 · 最終使用<used></used>",
   "SignInMethods.addedUnused": "<added></added>に追加 · 未使用",
   "SignInMethods.usedHere": "このデバイスで使用中",
+  "SignInMethods.linkedAccount": "連携済みのアカウント",
   "SignInMethods.onlyPasskey": "これが唯一のログイン方法のため、削除できません。",
   "SignInMethods.onlyLinked": "これが唯一のログイン方法のため、連携を解除できません。",
   "SignInMethods.passkeyNotSaved": "パスキーを保存できませんでした。もう一度お試しください。",
@@ -2068,7 +2069,7 @@ export default {
     "other":
       "<email>{email}</email>宛てのメールに記載されたコードを入力してください。コードは1回だけ、{count}分間有効です。それまでは<current>{current}</current>でログインできます。",
   },
-  "EmailScreen.confirm": "メールアドレスを確認",
+  "EmailScreen.verify": "メールアドレスを確認",
   "EmailScreen.noMail": "届いていませんか？<button>新しいコードを送信</button>",
   "EmailScreen.changeProvider":
     "新しいメールアドレスにコードをお送りします。コードを入力すると、メールアドレスが変更されます。ログインには引き続き{providers}を使えます。",
@@ -2171,4 +2172,5 @@ export default {
   "GroupSpreadsheets.readme":
     "このグループのデータを表計算ファイルにしたものです。項目の種類ごとに1つのCSVファイルがあり、文字コードはUTF-8、1行目は見出しです。日時はISO 8601形式（UTC）です。グループを別のアプリに移すには、代わりにJSONファイルをダウンロードしてください。インポートできるのはJSONファイルだけです。",
   "GroupSpreadsheets.notSpreadsheets": "表計算ファイルにないもの（JSONファイルに含まれます）：",
+  "FirstGroup.name": "個人用",
 } satisfies Catalog

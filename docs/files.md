@@ -122,6 +122,8 @@ The plan's caps only limit what a group keeps ([attachments](attachments-and-pic
   `X-Content-Type-Options: nosniff`. A browser then never runs a file as a page of the app.
 - The bucket is private: every request needs a signature, and only the API holds the key. Garage's
   admin port is not published.
+- Garage logs warnings and errors only: its INFO request lines carry signed URLs.
+- Its RPC port listens on loopback only, so no other container reaches it.
 - Backups: [backups.md](backups.md).
 
 A new `S3_ACCESS_KEY_ID` is added next to the old key, which keeps its access. To retire the old

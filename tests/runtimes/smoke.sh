@@ -21,9 +21,12 @@ if [ -z "${RUNTIMES_SMOKE_COPY:-}" ]; then
   trap 'find "$COPY" -delete' EXIT INT TERM
   git ls-files -z --cached --others --exclude-standard |
     tar --null --ignore-failed-read -T - -cf - | tar -xf - -C "$COPY"
+  # The checkout's node_modules go in whole (not hard-linked or linked: the builds may write inside
+  # them, and other steps read the checkout's), so the install below extracts no npm package again.
+  if [ -d node_modules ]; then cp -a node_modules "$COPY"/; fi
   cd "$COPY"
-  # The copy has no node_modules, so this downloads every npm package again. A dropped connection
-  # failed two nightly runs in a row, so it gets three tries.
+  # It still verifies node_modules against the lock and fetches the JSR modules. A dropped
+  # connection failed two nightly runs in a row, so it gets three tries.
   for try in 1 2 3; do
     deno install --frozen && break
     [ "$try" = 3 ] && exit 1

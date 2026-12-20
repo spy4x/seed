@@ -1,5 +1,7 @@
-/** Reads a Woodpecker workflow the way Woodpecker 3 does: which steps run, and in which stage. */
-
+/**
+ * When a Woodpecker step runs: a model of its `when` conditions (event, branch and changed paths),
+ * shared by the tests that hold when CI steps run.
+ */
 import { globToRegExp } from "@std/path"
 
 /** A `path` condition: the list form holds include patterns only. */

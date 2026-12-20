@@ -1,7 +1,9 @@
-# Publishes the image of the browser steps (infra/ci/playwright.dockerfile) to Docker Hub when a
-# `ci-image-<n>` tag is pushed: tag `ci-image-1` publishes `$IMAGE_PREFIX-ci:1`. No other workflow
-# runs on such a tag. A product copied from the template changes `IMAGE_PREFIX` below and the
-# secrets in Woodpecker, nothing else. How to publish one: docs/woodpecker-ci-setup.md, "The CI
+# Publishes two images to Docker Hub when a `ci-image-<n>` tag is pushed: tag `ci-image-1`
+# publishes the image of the browser steps (infra/ci/playwright.dockerfile) as `$IMAGE_PREFIX-ci:1`
+# and the image of the `runtimes` step (infra/ci/runtimes.dockerfile) as
+# `$IMAGE_PREFIX-ci:runtimes-1`, in the same repository. No other workflow runs on such a tag. A
+# product copied from the template changes `IMAGE_PREFIX` below and the secrets in Woodpecker,
+# nothing else. How to publish one: docs/woodpecker-ci-setup.md, "The CI
 # image".
 #
 # The same shape as release.yml, whose top explains it: the repository is untrusted, so no step
@@ -47,12 +49,22 @@ steps:
         --destination "$$IMAGE_PREFIX-ci:$${CI_COMMIT_TAG#ci-image-}"
         --no-push --tar-path "$$PWD/ci.tar"
 
+  build-runtimes:
+    image: woodpeckerci/plugin-kaniko:2.3.3@sha256:d6ecc0f37561503eeacd8f2189068c5a13c531f5629cf2ce2de0ac144824c9f4
+    depends_on: [guard]
+    environment:
+      <<: *image_env
+    commands:
+      - executor --context "$$PWD" --dockerfile infra/ci/runtimes.dockerfile
+        --destination "$$IMAGE_PREFIX-ci:runtimes-$${CI_COMMIT_TAG#ci-image-}"
+        --no-push --tar-path "$$PWD/runtimes.tar"
+
   publish:
     # crane v0.22.1, as in release.yml: its `debug` build, pinned by digest, because the release
     # builds have no shell. Its shell is /busybox/sh and it has no /bin/sh.
     image: gcr.io/go-containerregistry/crane:debug@sha256:e78770b31258a3846f878036d9c1f63fbe4c871f9f56990bf77fd95c013e3c1b
     entrypoint: ["/busybox/sh", "-c", "echo $$CI_SCRIPT | /busybox/base64 -d | /busybox/sh -e"]
-    depends_on: [build]
+    depends_on: [build, build-runtimes]
     environment:
       <<: *image_env
       DOCKERHUB_USERNAME:
@@ -67,3 +79,4 @@ steps:
           printf '%s' "$$DOCKERHUB_TOKEN" |
             crane auth login index.docker.io -u "$$DOCKERHUB_USERNAME" --password-stdin
           crane push ci.tar "$$IMAGE_PREFIX-ci:$${CI_COMMIT_TAG#ci-image-}"
+          crane push runtimes.tar "$$IMAGE_PREFIX-ci:runtimes-$${CI_COMMIT_TAG#ci-image-}"

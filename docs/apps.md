@@ -11,7 +11,7 @@ Seed ships two web apps over the same API, with different jobs.
 - **The SPA** (`apps/spa`, Preact and Vite) is the product. Everything a signed-in person does
   happens there: sign-up, sign-in, notes, groups, billing and the profile. Compose serves it at
   `DOMAIN`.
-- **The MPA** (`apps/mpa`, Preact on a small Fresh-compatible layer built with Vite:
+- **The MPA** (`apps/mpa`, Preact on `@spy4x/preact-server`, built with Vite:
   [the website's server](website-server.md)) is the product's public website. It holds the home
   page, pricing, the privacy and terms pages, the blog, the newsletter, the site search,
   `robots.txt`, `sitemap.xml` and `llms.txt`. Its sign-in and sign-up links open the SPA.
@@ -160,7 +160,8 @@ To start them on a machine without containers, `deno task api:node`, `api:bun`, 
 `worker:bun`, `mpa:node` and `mpa:bun` build the bundles and run them. `npm run` and `bun run` take
 the same names: the root `package.json` hands each one to `deno task`, so Deno stays the toolchain.
 `deno task test:runtimes` starts the API, the worker and the website on all three runtimes and
-checks that each answers, as CI does (step `runtimes`).
+checks that each answers, as CI does (step `runtimes`, which a pull request runs only when it
+changes a file they read, such as `apps/api` or `libs`).
 
 ## Next
 

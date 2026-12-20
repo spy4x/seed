@@ -1,0 +1,6 @@
+# Applied by vmagent to everything it sends. Deno records the HTTP method of a request exactly as
+# the client wrote it, so a stranger could create a new series with every invented method. Every
+# method that is not a standard one is stored as `_OTHER`; a series without the label is untouched.
+- if: '{http_request_method!~"GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS|CONNECT|TRACE|"}'
+  target_label: http_request_method
+  replacement: _OTHER

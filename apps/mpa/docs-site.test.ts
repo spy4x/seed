@@ -110,6 +110,12 @@ describe(`rewriteDocLinks`, () => {
     ])
   })
 
+  it(`handles a malformed % escape as written instead of throwing`, () => {
+    expect(rewrite(`a%zz.md`)).toContain(`href="${REPOSITORY_URL}/blob/main/docs/a%zz.md"`)
+    expect(rewrite(`fixture-install.md#bad%anchor`))
+      .toBe(`<p><a href="/docs/install#bad%anchor">x</a></p>`)
+  })
+
   it(`leaves an anchor in the page and a link to another site as they are`, () => {
     expect(rewrite(`#limits`)).toBe(`<p><a href="#limits">x</a></p>`)
     expect(rewrite(`https://stripe.com/docs`)).toBe(

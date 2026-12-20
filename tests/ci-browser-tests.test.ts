@@ -41,7 +41,7 @@ import {
   type TaskDefinition,
   tasksRunningDenoInstall,
 } from "./ci-stage-install.ts"
-import { blockingSteps, list, runs, runsFor, stages, type Step } from "./ci-workflow.ts"
+import { blockingSteps, list, runs, runsFor, stages, type Step } from "./woodpecker-when.ts"
 
 const ROOT = new URL("../", import.meta.url)
 const read = (path: string) => Deno.readTextFile(fromFileUrl(new URL(path, ROOT)))

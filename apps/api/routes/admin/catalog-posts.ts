@@ -15,6 +15,7 @@ import {
 } from "@spy4x/server/quota"
 import { createPostgresQuotaStore } from "@spy4x/server/quota/postgres"
 import { formatMoney } from "@spy4x/platform/universal/money-core"
+import { ONE_DAY_IN_SECONDS } from "@spy4x/platform/universal/time-constants"
 import {
   CatalogError,
   type CatalogItem,
@@ -30,7 +31,7 @@ import { log as apiLog } from "../../services/log.ts"
 export const CATALOG_POST_MAX_TOKENS = 800
 
 /** The token cap's window: a fixed 30 days, since the meter has no calendar month. */
-export const CATALOG_AI_WINDOW_SECONDS = 30 * 24 * 60 * 60
+export const CATALOG_AI_WINDOW_SECONDS = 30 * ONE_DAY_IN_SECONDS
 
 /** The one principal the whole site's posts spend from, as the quota table names it. */
 export const CATALOG_AI_PRINCIPAL: QuotaPrincipal = {

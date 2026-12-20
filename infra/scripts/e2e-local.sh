@@ -506,6 +506,8 @@ export default defineConfig({
     chromium: devices["Desktop Chrome"],
     use: { actionTimeout: 30_000, navigationTimeout: 30_000, $LAUNCH },
   }),
+  // The base config retries twice in CI; a test that fails once must fail the run.
+  retries: 0,
   testDir: "$COPY_DIR",
   outputDir: "$COPY_DIR/results",
   // The same limits as the root playwright.config.ts: a loaded machine fails healthy specs at the
