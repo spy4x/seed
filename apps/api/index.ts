@@ -108,6 +108,7 @@ import { readWebsiteStatsSetup } from "./services/website-stats.ts"
 import { createPublicCatalogReads, mountPublicCatalogRoute } from "./routes/catalog.ts"
 import { createRedisRateLimitStore } from "@spy4x/server/kv"
 import { enqueueEmailCodeMail } from "@server/jobs/email-code-mail.ts"
+import { traceJobsFrom } from "@server/jobs/jobs.ts"
 import { mailOffWarning, readMailSetup } from "@server/mail/mail.ts"
 import { createSubscribersRoute } from "./routes/subscribers.ts"
 import { createWeeklyDigestRoute } from "./routes/weekly-digest.ts"
@@ -151,6 +152,9 @@ const REALTIME_REVALIDATE_INTERVAL_MS = 15_000
 // The worker sends the mail; the API only says once, at start-up, when production has no SMTP.
 const mailWarning = mailOffWarning(readMailSetup(processEnv))
 if (mailWarning) log(mailWarning)
+
+// Every job a request queues records that request's id, so the worker's lines for it lead back.
+traceJobsFrom(() => requestTrace()?.requestId)
 
 // Without ERROR_REPORT_DSN the reporter is off and sends nothing.
 const errorReporter = createErrorReporter({
