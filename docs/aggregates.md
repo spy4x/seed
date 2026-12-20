@@ -53,8 +53,8 @@ an `@domain/notes` alias, or its tests never run. Add it to the `COPY` lines of 
 | `schema.sql`                           | The same table appended, so the snapshot matches the migrations |
 
 The table has `group_id`, the fields and `version`. It also has `change_sequence` (the group's
-sequence at the row's last write), the author, the last editor and `deleted_at`. Compose applies migrations on every
-start.
+sequence at the row's last write), the author, the last editor and `deleted_at`. Compose applies
+migrations on every start.
 
 **Naming a migration.**
 

@@ -52,8 +52,8 @@ named `proxy`, which `dev` creates when it is missing.
 
 1. In `infra/envs/.env`, set `CONTAINER_PROVIDER=podman` and `DEV_USER=0:0`. Rootless Podman
    maps the containers' root to your user, so files they write into the checkout stay yours. Under
-   Docker, `DEV_USER` is your user and group ids. They are `id -u`:`id -g`, or `1000:1000` by default. `init` sets both when it
-   finds only Podman.
+   Docker, `DEV_USER` is your user and group ids. They are `id -u`:`id -g`, or `1000:1000` by
+   default. `init` sets both when it finds only Podman.
 2. Start the stack with `deno task dev`. It creates Traefik with Podman when none exists. To start
    Traefik on its own, run `deno task proxy:start`.
 
@@ -133,8 +133,8 @@ It refuses, before it drops anything, unless all of these hold:
 - The seed accepts `AUTH_PEPPER` and `SEED_PASSWORD`.
 
 After the seed it restarts the stack's `pgbouncer`, `api` and `worker`, whose
-connections pointed at the dropped database. The command is `deno task compose restart pgbouncer api worker`.
-PgBouncer caches the
+connections pointed at the dropped database. The command is
+`deno task compose restart pgbouncer api worker`. PgBouncer caches the
 failed login to the dropped database, so without its restart the API keeps crashing with
 `server_login_retry`. When that fails, for example with no
 stack running, it says so and still exits 0: the database is reset.

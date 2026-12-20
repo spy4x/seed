@@ -110,8 +110,8 @@ shared ones. Delete those of pages the product deleted, and point the rest at th
 
 - `/compare`, `/compare/shipfast` and `/pt-BR/compare`, gone with the compare page;
 - `/admin`, if the product drops the admin panel's page;
-- `/features/sign-in`, `/features/realtime` and `/features/shortcuts`. Replace them with the product's
-  own feature slugs, from `features-data.tsx`;
+- `/features/sign-in`, `/features/realtime` and `/features/shortcuts`. Replace them with the
+  product's own feature slugs, from `features-data.tsx`;
 - `/docs/get-started` and `/docs/capacity`: Seed's own guides. Replace them with guides from the
   product's `docs-list.ts`;
 - `/docs/api`: the token API's reference page, not a guide. With `NOTES=false` it answers 404,
@@ -148,18 +148,18 @@ taking their fixes.
 1. Write the product's guides. They may live in a folder of their own, such as
    `docs/<product>/install.md`; a relative link resolves from the guide's folder, and a link to
    another listed guide opens its page.
-2. Replace `docs-list.ts` with the product's guides, its own `DOCS_SITE_ORIGIN` and its own `DOCS_INDEX`.
-   List `apps/mpa/docs-list.ts` in `.seed/skip`.
+2. Replace `docs-list.ts` with the product's guides, its own `DOCS_SITE_ORIGIN` and its own
+   `DOCS_INDEX`. List `apps/mpa/docs-list.ts` in `.seed/skip`.
 3. Start each guide with its pointer line (`pointerLine` in `docs-site.ts`).
 4. Replace the `!docs/…` lines in `/.dockerignore` with the product's files. Do the same for the
    `docs/…` lines in `/infra/deploy/include.txt`. Keep `docs/token-api.md` in both. For a
    guide in a folder, `include.txt` also needs a line for the folder, such as `docs/<product>/`,
    since rsync skips a file whose folder it was not told to enter. `tests/deploy-list.test.ts`
-   fails when a file `.dockerignore` lets in is missing from `include.txt`. A sync that changes these two
-   lists may conflict; keep the product's lines.
-5. In `/.woodpecker/ci-browser.yml`, add the folder, such as `docs/<product>/*.md`, to the Lighthouse
-   step's `path` list. Put it next to `docs/*.md`, so a pull request that changes a guide measures the
-   site.
+   fails when a file `.dockerignore` lets in is missing from `include.txt`. A sync that changes
+   these two lists may conflict; keep the product's lines.
+5. In `/.woodpecker/ci-browser.yml`, add the folder, such as `docs/<product>/*.md`, to the
+   Lighthouse step's `path` list. Put it next to `docs/*.md`, so a pull request that changes a guide
+   measures the site.
 
 `apps/mpa/docs-site.test.ts` and `tests/dockerignore.test.ts` check each listed guide: its import,
 its pointer line and its lines in both deploy lists.
@@ -170,9 +170,9 @@ are marked.
 
 **A website frame of its own.** A product that replaces `SiteFrame` keeps Seed's newsletter
 confirm and unsubscribe pages, the ones a mailed link opens, without copying their token flow.
-`apps/mpa/token-pages.tsx` builds their handlers from a frame the product passes. The frame gives how to
-draw a page, the screens' `localize`, `onward` and `language`, and its "newsletter off" page. The flow
-itself (the API calls, the statuses, `Retry-After`, `Referrer-Policy`, the redirect after a
+`apps/mpa/token-pages.tsx` builds their handlers from a frame the product passes. The frame gives
+how to draw a page, the screens' `localize`, `onward` and `language`, and its "newsletter off" page.
+The flow itself (the API calls, the statuses, `Retry-After`, `Referrer-Policy`, the redirect after a
 finished step) stays Seed's, so a sync brings its fixes:
 
 ```tsx
@@ -264,17 +264,17 @@ unknown ones. The personal-token API (`/api/v1`) itself stays on, for the produc
 ([Adding routes for a product](token-api.md#adding-routes-for-a-product)), and a token may no longer
 send a note message. Tags stay on: a product tags its own records without the
 notes, so `/api/groups/:groupId/tags` and the `tag.*` operations keep working (a tag's note count is
-0). The changes pull and the Telegram bot's `/notes` leave the notes out too, and the admin app's group page shows no note widgets, no Files tab and no note
-or file counts, but keeps the tag count ([admin-modules.md](admin-modules.md#what-an-operator-may-see)); its dashboard
-shows no Notes card, the group list no Notes column, and the audit log's event filter offers no
-note or file event, but keeps the tag events. Moving a group's data moves its tags and leaves
-its notes where they are, and a new account gets no welcome note. A person's data export, a group's export
-file and spreadsheets leave the notes and attachments out but keep the tags, and a group import
-writes a file's tags and skips its notes (the worker reads `NOTES` too,
-for the data export and the welcome note). The website reads it as well: `/docs/api`, the personal-token API's
-reference, answers 404 in every language, and no footer, docs card, guide, sitemap or `llms.txt`
-links it. The tables and migrations stay, as the catalog's do. Unset or anything but
-`false` keeps the notes on.
+0). The changes pull and the Telegram bot's `/notes` leave the notes out too, and the admin app's
+group page shows no note widgets, no Files tab and no note or file counts, but keeps the tag count
+([admin-modules.md](admin-modules.md#what-an-operator-may-see)); its dashboard shows no Notes card,
+the group list no Notes column, and the audit log's event filter offers no note or file event, but
+keeps the tag events. Moving a group's data moves its tags and leaves its notes where they are, and
+a new account gets no welcome note. A person's data export, a group's export file and spreadsheets
+leave the notes and attachments out but keep the tags, and a group import writes a file's tags and
+skips its notes (the worker reads `NOTES` too, for the data export and the welcome note). The
+website reads it as well: `/docs/api`, the personal-token API's reference, answers 404 in every
+language, and no footer, docs card, guide, sitemap or `llms.txt` links it. The tables and migrations
+stay, as the catalog's do. Unset or anything but `false` keeps the notes on.
 
 Set `SPA_NOTES=false` with it, for the app's screens: the rail, the palette and the keyboard
 shortcuts then offer no notes, `/notes` shows the not-found page, sign-in and an
@@ -284,11 +284,11 @@ screens show no link to the website's API reference, which answers 404 then. The
 and queue, so a tag made offline is sent later; the tags page and the tag editor show no note
 counts, and a tag's delete confirmation names no notes. A group's empty
 Activity tab does not mention notes. A new account's
-first steps sit on the overview instead, with no note step and no tour stop on the notes, and "Download
-my data" names the profile and groups only. The app's billing screen shows no plan lines, but the
-plans in `libs/domain/billing/plans.ts` still list notes and files (`features`, `limits`), and the
-website's plans table shows them: write your own. The personal API tokens stay, as their API does:
-the profile, the palette and `/tokens/new` still offer them. The notes import is hidden:
+first steps sit on the overview instead, with no note step and no tour stop on the notes, and
+"Download my data" names the profile and groups only. The app's billing screen shows no plan lines,
+but the plans in `libs/domain/billing/plans.ts` still list notes and files (`features`, `limits`),
+and the website's plans table shows them: write your own. The personal API tokens stay, as their API
+does: the profile, the palette and `/tokens/new` still offer them. The notes import is hidden:
 the notes menu and the palette offer no "Import notes…", and `/imports/new?kind=notes` shows the
 not-found page. The demo still names notes.
 

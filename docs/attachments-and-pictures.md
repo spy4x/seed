@@ -52,11 +52,11 @@ another record. It then stops counting as waiting at once.
   ([files.md](files.md#upload-budget)). Signs sent at once wait for each other, so each counts the
   ones before it.
 - **Plan limits.** The group's plan (`PLANS` in `libs/domain/billing`) sets two limits per group,
-  counting the files of every kind. They are `maxAttachments` and `storageBytes`. Both are checked when a file is signed
-  or confirmed, and when notes carrying files move into the group (`note.move` and `group.moveAll`):
-  a move that would take the target group over either cap is refused whole, while moving notes with
-  no files is still allowed. Its `attachments` rule sets `maxFileBytes` for one file and
-  `maxPerRecord` for one record. A full record refuses with `RECORD_FULL`.
+  counting the files of every kind. They are `maxAttachments` and `storageBytes`. Both are checked
+  when a file is signed or confirmed, and when notes carrying files move into the group (`note.move`
+  and `group.moveAll`): a move that would take the target group over either cap is refused whole,
+  while moving notes with no files is still allowed. Its `attachments` rule sets `maxFileBytes` for
+  one file and `maxPerRecord` for one record. A full record refuses with `RECORD_FULL`.
 - **Billing off.** The group's caps are lifted like every other cap. The file and record rules
   stay.
 - **Many groups (accepted trade-off).** Plan caps are per group, as billing and `maxNotes` are:

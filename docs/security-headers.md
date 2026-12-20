@@ -125,7 +125,8 @@ images of the RSS feed.
 
 No page has an inline script: the script that wakes a page's islands is a file from the site's own
 origin, so `'self'` covers it. The pricing page's form posts to the MPA, which redirects to the
-app's `/try` (or the demo's, with `DEMO_ORIGIN`); a browser applies `form-action` to that redirect too.
+app's `/try` (or the demo's, with `DEMO_ORIGIN`); a browser applies `form-action` to that redirect
+too.
 
 `securityHeadersMiddleware` in `apps/mpa/middleware.ts` sets the headers. It runs before the static
 files, and also answers errors no route caught, which the website's server would otherwise answer

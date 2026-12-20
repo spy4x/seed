@@ -39,9 +39,10 @@ certificates in `.volumes/traefik/letsencrypt/acme.json`. The proxy serves nothi
 
 Do not retry again and again while DNS is still wrong. Let's Encrypt allows 5 failed validations per
 host per hour, then gives one back every 12 minutes
-([rate limits](https://letsencrypt.org/docs/rate-limits/#authorization-failures-per-identifier-per-account)).
-A deploy that recreates the app's containers also retries every host still without a certificate;
-a deploy that changes nothing does not.
+([rate
+limits](https://letsencrypt.org/docs/rate-limits/#authorization-failures-per-identifier-per-account)).
+A deploy that recreates the app's containers also retries every host still without a certificate; a
+deploy that changes nothing does not.
 
 ## Redirect other hosts to the website
 

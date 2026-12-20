@@ -55,8 +55,8 @@ deno test --no-prompt --allow-read=. tests/migration-names.test.ts
 1. Copy `libs/server/notes/postgres-note-repository.ts` and `note-list-cursor.ts` to
    `libs/server/projects/`. Copy the package's `deno.json` too.
 2. Register it like the domain package: `workspace`, an `@server/projects/` alias and a `COPY` line.
-3. Add a `project` getter to `AppDbBase` in `apps/api/services/db-base.ts`. Build it per access, like the
-   `note` getter.
+3. Add a `project` getter to `AppDbBase` in `apps/api/services/db-base.ts`. Build it per access,
+   like the `note` getter.
 
 ## 4. The handlers
 

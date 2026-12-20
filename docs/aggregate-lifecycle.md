@@ -83,8 +83,8 @@ register stays behind and is lost with the group. Import records move too (`impo
 status), so a saved import's Undo works in the target.
 
 1. Write a `MovableAggregate` (`libs/server/groups/movable.ts`). It has a `kind`
-   and `moveAll(sql, context)`. It moves the live rows inside the mover's transaction and returns how
-   many moved. Stamp the rows with `context.changeSequence`.
+   and `moveAll(sql, context)`. It moves the live rows inside the mover's transaction and returns
+   how many moved. Stamp the rows with `context.changeSequence`.
 2. Reuse the repository's own move; never copy its SQL. `libs/server/notes/note-movable.ts` calls
    `moveNoteRows`, as `PostgresNoteRepository.move` does.
 3. Add it to `MOVABLE_AGGREGATES` in `apps/api/services/db-base.ts`. The list's order is the order
@@ -104,9 +104,10 @@ The owner of a group downloads it as one JSON file, and anyone who may create a 
 from such a file. The file holds one list per registered aggregate, keyed by its `kind`. An
 aggregate that does not register is left out of every export.
 
-The owner can also download the group as spreadsheets (`GET /api/groups/:groupId/export?format=csv`).
-The download is a ZIP with one `<kind>.csv` per aggregate that has a `csv` part, and a `README.txt` that names the
-ones without. Nothing imports it; it is for a person to open.
+The owner can also download the group as spreadsheets
+(`GET /api/groups/:groupId/export?format=csv`). The download is a ZIP with one `<kind>.csv` per
+aggregate that has a `csv` part, and a `README.txt` that names the ones without. Nothing imports it;
+it is for a person to open.
 
 1. **Domain.** Write the entry's arktype schema and a parser that reuses the aggregate's field
    rules (`noteExportEntrySchema` and `parseNoteExportEntry`). An entry has an `id`, what a person

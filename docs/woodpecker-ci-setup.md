@@ -2,28 +2,29 @@
 
 ## Overview
 
-The pipeline is two workflows: `.woodpecker/ci.yml` (`install`, `audit`, `check`, `secrets`, the steps that start the
-stack and the four image steps) and `.woodpecker/ci-browser.yml` (`browser`, `lighthouse`,
-`e2e-smoke`, `e2e-full`). Woodpecker reads every `*.yml` file in the `.woodpecker/` folder at the
-repository root as its own workflow and runs them at the same time, each in its own checkout with
-its own services, with no setting to change in its web interface. Every product copied from the
-template gets the pipeline the moment its repository is activated in Woodpecker. They report
-`ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` on a pull request, and branch protection
-requires both.
+The pipeline is two workflows: `.woodpecker/ci.yml` (`install`, `audit`, `check`, `secrets`, the
+steps that start the stack and the four image steps) and `.woodpecker/ci-browser.yml` (`browser`,
+`lighthouse`, `e2e-smoke`, `e2e-full`). Woodpecker reads every `*.yml` file in the `.woodpecker/`
+folder at the repository root as its own workflow and runs them at the same time, each in its own
+checkout with its own services, with no setting to change in its web interface. Every product copied
+from the template gets the pipeline the moment its repository is activated in Woodpecker. They
+report `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` on a pull request, and branch
+protection requires both.
 
 `ci.yml` runs on every pull request, every push to `main`, every release tag `v<digit>*` and the
 nightly run on `main` (below); `ci-browser.yml` on all of them but a push to `main`. A tag
-`ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). A push to `main` runs only `install`, `audit`, `check`, `secrets`, the four image steps and `android`: its pull
-request already ran the rest. A push to any other branch runs nothing: open a pull request to run
-the pipeline. This is the one list of CI's steps; other pages link here.
+`ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). A push to `main` runs only
+`install`, `audit`, `check`, `secrets`, the four image steps and `android`: its pull request already
+ran the rest. A push to any other branch runs nothing: open a pull request to run the pipeline. This
+is the one list of CI's steps; other pages link here.
 
 A pull request opened before the split into two workflows reports no `ci/woodpecker/pr/ci-browser`
 until it merges `main`, so it cannot merge before that.
 
 A pull request whose title starts with `[WIP]` runs `.woodpecker/wip.yml` instead: `install`,
-`check` and `secrets` only, copies of `ci.yml`'s steps, reported as `ci/woodpecker/pr/wip`. While the pull
-request changes no file, as with only the empty commit that claims an issue, it runs nothing
-(`on_empty: false`). Removing `[WIP]`
+`check` and `secrets` only, copies of `ci.yml`'s steps, reported as `ci/woodpecker/pr/wip`. While
+the pull request changes no file, as with only the empty commit that claims an issue, it runs
+nothing (`on_empty: false`). Removing `[WIP]`
 from the title starts `ci.yml` and `ci-browser.yml` without a new push (Woodpecker's
 `pull_request_metadata` event with the reason `edited`), and every later push runs them too. A
 commit pushed while the title starts with `[WIP]` has neither `ci/woodpecker/pr/ci` nor
@@ -51,18 +52,18 @@ android (Android app changes, main)
 ```
 
 `browser` and `e2e-smoke` start together, and `lighthouse` starts when both have ended. A pull
-request that changes no file of the website skips `lighthouse`. `ready` only echoes a line: a pull request that changes only Markdown
-skips every other step of `ci-browser.yml`, and a workflow with no step left posts no status, so
-the required `ci/woodpecker/pr/ci-browser` would never arrive.
+request that changes no file of the website skips `lighthouse`. `ready` only echoes a line: a pull
+request that changes only Markdown skips every other step of `ci-browser.yml`, and a workflow with
+no step left posts no status, so the required `ci/woodpecker/pr/ci-browser` would never arrive.
 
 A pull request that changes only Markdown outside the product (the root `*.md` files, any
 `README.md`, `docs/**/*.md`, `i18n/*.md`, `.github/` and `.claude/`: `markdown_only` under
-`variables` in `ci.yml`, copied into `ci-browser.yml`) skips `integration`, `backup-restore`, `alert-rules`, `runtimes` and
-`e2e-smoke`, which cannot fail over such a change and took about 20 minutes. A pull request also
-skips `runtimes` unless it changes a file the API, the worker or the website read (the `include`
-list of the step in `ci.yml`, so not the SPA or the admin app alone). `check` still runs,
-and so does `lighthouse` when its own list names a changed file; the images only when one of
-their own files changed (below). `browser` runs
+`variables` in `ci.yml`, copied into `ci-browser.yml`) skips `integration`, `backup-restore`,
+`alert-rules`, `runtimes` and `e2e-smoke`, which cannot fail over such a change and took about 20
+minutes. A pull request also skips `runtimes` unless it changes a file the API, the worker or the
+website read (the `include` list of the step in `ci.yml`, so not the SPA or the admin app alone).
+`check` still runs, and so does `lighthouse` when its own list names a changed file; the images only
+when one of their own files changed (below). `browser` runs
 only when a guide in `docs/*.md` changed (`internal_markdown`), because the website renders the
 guides and `e2e/mpa/docs.mpa.ts` tests them. `ci-browser.yml` still runs `ready`.
 
@@ -75,17 +76,17 @@ step shares the CPU; `ci.yml`'s steps run at the same time in their own workflow
 the host with it.
 
 - `install` runs `deno install --frozen` once, retried twice after a failure as in the
-  Dockerfiles (every `deno install` of the pipelines does), beside `audit`, `secrets` and the images, and writes the npm
-  packages into the checkout's `node_modules`. The next stage runs `check`, `integration`,
-  `backup-restore`, `alert-rules` and `runtimes` together. The first two also depend on `secrets`,
-  which deepens the clone and fetches the target once. Both readers use the same history.
-  `runtimes` works in a copy of the checkout (with the checkout's `node_modules`) and
-  `backup-restore` in a scratch folder
+  Dockerfiles (every `deno install` of the pipelines does), beside `audit`, `secrets` and the
+  images, and writes the npm packages into the checkout's `node_modules`. The next stage runs
+  `check`, `integration`, `backup-restore`, `alert-rules` and `runtimes` together. The first two
+  also depend on `secrets`, which deepens the clone and fetches the target once. Both readers use
+  the same history. `runtimes` works in a copy of the checkout (with the checkout's `node_modules`)
+  and `backup-restore` in a scratch folder
   ([#1179](https://github.com/spy4x/seed/issues/1179)).
 - `check` runs `deno task check`: format, lint, type check and unit tests. On a pull request or
   its title edit, the unit tests and `integration` run only the test files whose imports reach a
-  file the pull request changes, since the merge base with its target branch, and the log says how many
-  ran and how many were skipped. A change the imports cannot show (`deno.lock`, a `deno.json`,
+  file the pull request changes, since the merge base with its target branch, and the log says how
+  many ran and how many were skipped. A change the imports cannot show (`deno.lock`, a `deno.json`,
   `.woodpecker/`, the migrations, `schema.sql`, fixtures, the test scripts: `RUN_ALL` in
   `infra/scripts/test.ts`) runs them all. A git failure fails the step, so a broken selection
   shows instead of silently costing a full run. Test groups that read the source tree from disk or
@@ -108,48 +109,51 @@ the host with it.
   ([denoland/deno#36338](https://github.com/denoland/deno/issues/36338)). Once it works, an
   accepted advisory goes into the `audit` task and the step as `--ignore=<GHSA or CVE id>`, with
   a comment saying why and a link to the issue that removes it.
-- `secrets` scans commits for secrets with gitleaks, beside `install`, on every event. A pull request
-  scans its own commits since it left the target branch, so a key added and then removed in the
-  same pull request still fails it; every other event scans the whole history. The log
+- `secrets` scans commits for secrets with gitleaks, beside `install`, on every event. A pull
+  request scans its own commits since it left the target branch, so a key added and then removed in
+  the same pull request still fails it; every other event scans the whole history. The log
   shows each finding with its value redacted. Run it locally with `gitleaks git . --redact` (every
   branch) or `gitleaks git . --redact --log-opts=origin/main..HEAD` (your branch, as CI does). To
   allow a false positive, end its line with a `gitleaks:allow` comment; a finding in a commit that
   is already pushed goes into `.gitleaksignore` instead, as the fingerprint gitleaks prints, under
   a `#` comment that says why it is no secret. A real secret is revoked first: removing it from
   the history does not help once it is public.
-- `integration` runs `deno task test:integration --parallel`, four test files at a time, against a throw-away `postgres:19.0-alpine`
-  service (user `tester`, password `ci-throwaway`, database `template_test`, reachable as host
-  `postgres`) and a `valkey/valkey:8.1` service (password `ci-throwaway`, host `valkey`). It waits
-  over TCP for both servers, see docs/handoff.md trap 3. The Postgres service runs with `fsync`,
-  `synchronous_commit` and `full_page_writes` off: its data is thrown away with the run.
+- `integration` runs `deno task test:integration --parallel`, four test files at a time, against a
+  throw-away `postgres:19.0-alpine` service (user `tester`, password `ci-throwaway`, database
+  `template_test`, reachable as host `postgres`) and a `valkey/valkey:8.1` service (password
+  `ci-throwaway`, host `valkey`). It waits over TCP for both servers, see docs/handoff.md trap 3.
+  The Postgres service runs with `fsync`, `synchronous_commit` and `full_page_writes` off: its data
+  is thrown away with the run.
 - `backup-restore` runs `infra/backup/restore.test.sh` in the `postgres:19.0` image against the same
   Postgres service: it backs a database up with restic, restores it into an empty one and compares
   them (docs/backups.md).
 - `browser` builds and tests the two apps in order:
   - e2e-mpa: the website's browser tests (`e2e/mpa/run.sh`);
   - e2e-spa: the production SPA behind nginx (`e2e/spa/run.sh`).
-- `lighthouse` reuses the website build (or builds it if `browser` was skipped) and runs `deno task lighthouse` (`apps/mpa/lighthouse/run.sh`):
-  the website's pages, served behind nginx with gzip, must score at least 95 for performance and
-  100 for accessibility, best practices and SEO in Lighthouse mobile. The pages are listed in
-  `apps/mpa/lighthouse/lighthouserc.json`, and the nightly run and a tag measure each three times. A
-  pull request measures only the pages in `apps/mpa/lighthouse/quick.ts`, one run each
-  (`LIGHTHOUSE_PAGES=quick`), against the same scores. The full run first waits up to 8 minutes
-  for the host's 1-minute load to fall below its thread count (`apps/mpa/lighthouse/quiet.ts`),
-  then measures either way, and every run prints the load when it ends. It starts when `ready` and `browser` have
-  ended, and the e2e steps wait for it, so nothing else of `ci-browser.yml` runs beside it. The nightly run and a tag
-  always run it, and a push to `main` never. A pull request runs it only when it changes a file the website is built from: the
-  `path` list of the step in `ci-browser.yml` (`apps/mpa`, `libs/ui`, `libs/domain`, the `libs/server`
-  members the website imports, the two API files its stand-in blog API serves, `i18n`, the guides
-  in `docs/*.md`, the manifests, `deno.lock` and `ci-browser.yml` itself). A new import of the website from another folder adds that folder to the list.
-  The e2e steps depend on it as optional, so they still run when it is skipped.
+- `lighthouse` reuses the website build (or builds it if `browser` was skipped) and runs
+  `deno task lighthouse` (`apps/mpa/lighthouse/run.sh`): the website's pages, served behind nginx
+  with gzip, must score at least 95 for performance and 100 for accessibility, best practices and
+  SEO in Lighthouse mobile. The pages are listed in `apps/mpa/lighthouse/lighthouserc.json`, and the
+  nightly run and a tag measure each three times. A pull request measures only the pages in
+  `apps/mpa/lighthouse/quick.ts`, one run each (`LIGHTHOUSE_PAGES=quick`), against the same scores.
+  The full run first waits up to 8 minutes for the host's 1-minute load to fall below its thread
+  count (`apps/mpa/lighthouse/quiet.ts`), then measures either way, and every run prints the load
+  when it ends. It starts when `ready` and `browser` have ended, and the e2e steps wait for it, so
+  nothing else of `ci-browser.yml` runs beside it. The nightly run and a tag always run it, and a
+  push to `main` never. A pull request runs it only when it changes a file the website is built
+  from: the `path` list of the step in `ci-browser.yml` (`apps/mpa`, `libs/ui`, `libs/domain`, the
+  `libs/server` members the website imports, the two API files its stand-in blog API serves, `i18n`,
+  the guides in `docs/*.md`, the manifests, `deno.lock` and `ci-browser.yml` itself). A new import
+  of the website from another folder adds that folder to the list. The e2e steps depend on it as
+  optional, so they still run when it is skipped.
 - `image-node`, `image-bun`, `image-mpa-node` and `image-mpa-bun` build the Node and Bun images of
-  the API and the website with kaniko, pushing nothing. A push to `main` and a tag always build them,
-  the nightly run never;
+  the API and the website with kaniko, pushing nothing. A push to `main` and a tag always build
+  them, the nightly run never;
   a pull request only when it changes what decides whether an image builds: the four Dockerfiles,
   `.dockerignore`, `deno.jsonc`, `deno.lock` and `ci.yml` (`image_when` under `variables` in
   `ci.yml`). A source change that breaks a bundle is caught by the push to `main` after the merge
-  ([ringmaster-prototype#296](https://github.com/spy4x/ringmaster-prototype/issues/296)), to save CPU on the shared CI
-  host.
+  ([ringmaster-prototype#296](https://github.com/spy4x/ringmaster-prototype/issues/296)), to save
+  CPU on the shared CI host.
 - `android` builds the Android app's debug APK with `deno task android:build`
   ([The Android app](android.md)), in the Android SDK image, signing nothing. A push to `main`
   always builds it, the nightly run and a tag never, and a pull request only when it changes
@@ -199,12 +203,13 @@ The demo deploy is paused and accepts only manual runs on `main`.
 
 The `nightly` job runs both workflows: `install`, `audit`, `check`, `secrets`, the stack's steps
 (`integration`, `backup-restore`, `alert-rules`, `runtimes`), and in `ci-browser.yml` `browser`,
-the full `lighthouse` run and `e2e-full`. It skips the images, which the push to `main` built, and `e2e-smoke`, whose specs
-`e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes) and the full Lighthouse run
-(about 15), run here rather than on each push to `main` for two reasons: the repository cancels a
-running push or pull-request pipeline when a newer one starts, but never a cron one, so the run
-finishes; and a merge, and a deploy that waits for `ci.yml`, no longer waits about 55 minutes. A red
-nightly run is the sign that a merge broke something pull requests do not test. It blocks nothing.
+the full `lighthouse` run and `e2e-full`. It skips the images, which the push to `main` built, and
+`e2e-smoke`, whose specs `e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes) and the
+full Lighthouse run (about 15), run here rather than on each push to `main` for two reasons: the
+repository cancels a running push or pull-request pipeline when a newer one starts, but never a cron
+one, so the run finishes; and a merge, and a deploy that waits for `ci.yml`, no longer waits about
+55 minutes. A red nightly run is the sign that a merge broke something pull requests do not test. It
+blocks nothing.
 
 Woodpecker keeps crons on the server, not in the workflow files, so create it once per repository:
 
@@ -270,7 +275,8 @@ branch runs the deploy. A failed deploy turns that push pipeline red; fix it bef
 
 ## Releases
 
-`.woodpecker/release.yml` waits for `ci.yml` and `ci-browser.yml` and runs when a tag `v<digit>*` is pushed. Setup:
+`.woodpecker/release.yml` waits for `ci.yml` and `ci-browser.yml` and runs when a tag `v<digit>*` is
+pushed. Setup:
 
 1. In the Woodpecker server, make the global secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN`
    available to the `tag` event.

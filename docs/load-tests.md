@@ -48,7 +48,8 @@ when more than 1 % of its sockets do not open, or the server closes one.
 ## One large group
 
 `deno task load:group <tier>` writes one group straight into Postgres, with rows shaped as the app
-writes them. The tiers run from 1,000 to 1,000,000 notes; [One large group](large-group.md#the-tiers) lists them.
+writes them. The tiers run from 1,000 to 1,000,000 notes; [One large
+group](large-group.md#the-tiers) lists them.
 
 Locally, with the rate limits lifted as above:
 

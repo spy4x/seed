@@ -127,8 +127,8 @@ the admin panel names each subscription's period.
    cannot change once the price has been used.
 
 The period an owner picks only chooses which price the checkout opens. The plan and its period are
-read from the price Stripe reports for the subscription, so a subscription is billed and stored for what
-Stripe charges. A checkout for a period the plan does not sell is refused with 400
+read from the price Stripe reports for the subscription, so a subscription is billed and stored for
+what Stripe charges. A checkout for a period the plan does not sell is refused with 400
 `PERIOD_NOT_OFFERED`.
 
 A webhook for a price no plan maps to, such as a price added in Stripe but not to the settings,
