@@ -12,7 +12,7 @@
  */
 import postgres from "postgres"
 import { createSqlFromEnv } from "@spy4x/server/db"
-import { postgresEnv } from "../api/services/db-direct.ts"
+import { postgresEnv } from "../../libs/server/db/postgres-env.ts"
 import { exitProcess, processArgs } from "@spy4x/platform/server/process"
 import { USER_ROLE_NAMES, type UserRole, userRoleNamed } from "@domain/identity"
 import { setUserRoleByAddress } from "@server/auth/admin-users.ts"
