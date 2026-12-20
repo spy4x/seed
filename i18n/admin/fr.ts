@@ -2553,6 +2553,7 @@ export default {
   "AdminBlogHistory.empty":
     "Aucune version précédente pour l’instant. Chaque enregistrement en garde une.",
   "AdminBlogHistory.restored": "Version précédente restaurée. Enregistrez pour la garder.",
+  "AdminBlogHistory.current": "Actuelle",
   "AdminUsers.anyStatus": "Tous les statuts",
   "AdminUsers.anyAccount": "Tous les comptes",
   "AdminUsers.anyRole": "Tous les rôles",

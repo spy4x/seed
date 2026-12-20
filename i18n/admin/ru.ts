@@ -2599,6 +2599,7 @@ export default {
   "AdminBlogHistory.restore": "Восстановить эту версию",
   "AdminBlogHistory.empty": "Прошлых версий пока нет. Каждое сохранение оставляет одну.",
   "AdminBlogHistory.restored": "Прошлая версия восстановлена. Сохраните, чтобы её оставить.",
+  "AdminBlogHistory.current": "Текущая",
   "AdminUsers.anyStatus": "Любой статус",
   "AdminUsers.anyAccount": "Любой аккаунт",
   "AdminUsers.anyRole": "Любая роль",

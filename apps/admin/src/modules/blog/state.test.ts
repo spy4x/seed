@@ -484,6 +484,8 @@ it(`restoring a version puts its fields in the editor unsaved, closes History an
   expect(state.editor.value.saveStatus).toBe(`unsaved`)
   expect(state.dialog.value.dialog).toBe(null)
   expect(toasts.list.value.at(-1)?.body).toBe(`Earlier version restored. Save to keep it.`)
+  // Not saved yet, so not a success.
+  expect(toasts.list.value.at(-1)?.type).toBe(`info`)
   // Nothing is written: the operator saves the restored fields, or leaves them.
   expect(calls.filter((call) => call.startsWith(`POST`))).toEqual([])
 })

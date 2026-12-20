@@ -2210,6 +2210,7 @@ export default {
   "AdminBlogHistory.restore": "恢复此版本",
   "AdminBlogHistory.empty": "还没有早期版本。每次保存都会保留一个。",
   "AdminBlogHistory.restored": "已恢复早期版本。保存后才会生效。",
+  "AdminBlogHistory.current": "当前",
   "AdminUsers.anyStatus": "全部状态",
   "AdminUsers.anyAccount": "全部账号类型",
   "AdminUsers.anyRole": "全部角色",
