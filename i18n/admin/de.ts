@@ -1824,7 +1824,7 @@ export default {
     "Die Mitglieder von <group>{group}</group> sehen sie dann nicht mehr. Die Notiz bleibt, und die Aktivität der Gruppe zeigt, dass der Support sie entfernt hat.",
   "AdminGroup.transferTitle": "{group} übertragen",
   "AdminGroup.transferText":
-    "Das gewählte Mitglied wird Inhaber und bekommt eine Benachrichtigung. <name>{name}</name> bleibt als Admin in der Gruppe. Verlängert sich das Abo noch, muss der jetzige Inhaber es zuerst kündigen.",
+    "Das gewählte Mitglied wird Inhaber und bekommt eine Benachrichtigung. <name>{name}</name> bleibt als Admin in der Gruppe.",
   "AdminGroup.transferSubmit": "Übertragen",
   "AdminGroup.transferring": "Wird übertragen …",
   "AdminGroup.close": "Schließen",

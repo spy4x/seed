@@ -1856,7 +1856,7 @@ export default {
     "Os membros de <group>{group}</group> deixam de ver o arquivo. A nota continua, e a atividade do grupo mostra que o suporte o removeu.",
   "AdminGroup.transferTitle": "Passar {group} para outro dono",
   "AdminGroup.transferText":
-    "O membro escolhido vira o dono e recebe um aviso. <name>{name}</name> continua no grupo como administrador. Se a assinatura ainda renova, o dono atual precisa cancelá-la antes.",
+    "O membro escolhido vira o dono e recebe um aviso. <name>{name}</name> continua no grupo como administrador.",
   "AdminGroup.transferSubmit": "Passar",
   "AdminGroup.transferring": "Passando…",
   "AdminGroup.close": "Fechar",

@@ -1982,7 +1982,7 @@ export default {
     "لن يراه أعضاء <group>{group}</group> بعد الآن. تبقى ملاحظته، ويُظهر نشاط المجموعة أن فريق الدعم أزاله.",
   "AdminGroup.transferTitle": "نقل ملكية {group}",
   "AdminGroup.transferText":
-    "يصبح العضو الذي تختاره المالك ويصله إشعار بذلك. ويبقى <name>{name}</name> في المجموعة بدور مسؤول. إن كان الاشتراك ما زال يتجدد، فعلى مالكه إلغاؤه أولًا.",
+    "يصبح العضو الذي تختاره المالك ويصله إشعار بذلك. ويبقى <name>{name}</name> في المجموعة بدور مسؤول.",
   "AdminGroup.transferSubmit": "نقل",
   "AdminGroup.transferring": "جارٍ النقل…",
   "AdminGroup.close": "إغلاق",

@@ -1865,7 +1865,7 @@ export default {
     "Los miembros de <group>{group}</group> ya no lo verán. Su nota se queda, y la actividad del grupo mostrará que lo quitó el equipo de soporte.",
   "AdminGroup.transferTitle": "Transferir {group}",
   "AdminGroup.transferText":
-    "El miembro que elijas pasa a ser el propietario y recibe un aviso. <name>{name}</name> sigue en el grupo como administrador. Si la suscripción todavía se renueva, su propietario debe cancelarla antes.",
+    "El miembro que elijas pasa a ser el propietario y recibe un aviso. <name>{name}</name> sigue en el grupo como administrador.",
   "AdminGroup.transferSubmit": "Transferir",
   "AdminGroup.transferring": "Transfiriendo…",
   "AdminGroup.close": "Cerrar",
