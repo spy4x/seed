@@ -15,6 +15,8 @@ from the shared library `@spy4x/realtime`.
 | ----------------------------- | ------------------------------------------------------------------------------------------- |
 | `offline/index.ts`            | Starts and stops the layer for a user: the read cache, the notes and tags copy, the queues. |
 | `offline/device-copy.ts`      | The device copy of every group's notes and tags, kept by the changes pull.                  |
+| `offline/aggregate-collection.ts` | What every kind shares: the queue's definition and the store wrapper's writes.          |
+| `offline/aggregate-cache.ts`  | The device cache every kind has, and its in-memory twin.                                    |
 | `offline/notes-collection.ts` | The notes' commands, error codes and wording for the shared queue.                          |
 | `offline/tags-collection.ts`  | The same for tags.                                                                          |
 | `offline/OfflineStatus.tsx`   | The sync line, the conflict chooser, and a line per other group with conflicts.             |
