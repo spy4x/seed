@@ -72,7 +72,7 @@ describe(`rewriteDocLinks`, () => {
 
   it(`links the Architecture diagram to its full-size file`, () => {
     expect(readDoc(`architecture`, german)!.html).toMatch(
-      /<a href="\/docs\/architecture\.svg"[^>]*><img src="\/docs\/architecture\.svg" alt="[^"]+"[^>]*><\/a>/,
+      /<img src="\/docs\/architecture\.svg" alt="[^"]+"[^>]*>[\s\S]*<a href="\/docs\/architecture\.svg">Open the diagram at full size<\/a>/,
     )
   })
 
