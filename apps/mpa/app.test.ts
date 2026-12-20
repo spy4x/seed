@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { App, asset, setStaticFiles } from "@spy4x/preact-server"
+import { App, asset, registerIslands, setStaticFiles } from "@spy4x/preact-server"
 import { h } from "preact"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
 import { handler as subscriptionConfirm } from "./routes/[[lang]]/subscribe/confirm.ts"
@@ -16,6 +16,10 @@ import {
 import { REPOSITORY_URL } from "./brand.ts"
 import type { MpaConfig } from "./config.ts"
 import type { State } from "./utils.ts"
+import LinkChipsScroll from "./islands/link-chips-scroll.tsx"
+
+// The build registers every island; a test registers the one it renders.
+registerIslands({ "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll } })
 
 const config: MpaConfig = {
   apiUrl: "http://api:8000",
@@ -157,7 +161,10 @@ describe("securityHeadersMiddleware", () => {
       .use(await securityHeadersMiddleware(appConfig))
       .use(pageMiddleware(appConfig, fetch, () => true))
       .get("/page", (ctx) => ctx.html("<p>page</p>"))
-      .get("/rendered", (ctx) => ctx.render(h("p", null, "page")))
+      .get(
+        "/rendered",
+        (ctx) => ctx.render(h("div", null, h("p", null, "page"), h(LinkChipsScroll, {}))),
+      )
       .get("/image.webp", () => new Response("x", { headers: { "content-type": "image/webp" } }))
       .get("/image.svg", () => new Response("x", { headers: { "content-type": "image/svg+xml" } }))
       .get("/image-upper", () => new Response("x", { headers: { "content-type": "IMAGE/PNG" } }))
@@ -230,7 +237,9 @@ describe("securityHeadersMiddleware", () => {
       info,
     )
 
-    expect(await response.text()).not.toMatch(/<script(?![^>]*type="application\/json")[^>]*>[^<]/)
+    const page = await response.text()
+    expect(page).toContain(`<!--island:`)
+    expect(page).not.toMatch(/<script(?![^>]*type="application\/json")[^>]*>[^<]/)
     expectSecurityHeaders(response)
     expect(response.headers.get("cache-control")).toBe("no-cache")
   })
