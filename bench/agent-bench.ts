@@ -222,20 +222,22 @@ async function prepareIn(task: BenchTask, dir: string): Promise<Prepared> {
   return prepared
 }
 
-/** Stops every process that carries the marker of `dir`: SIGTERM, then SIGKILL after 10 s. */
+/**
+ * Stops every process that carries the marker of `dir`: SIGTERM, then SIGKILL after 10 s. It asks
+ * `grep` for the processes whose environment has exactly that entry, because Deno reads `/proc`
+ * only with `--allow-all`. Without `/proc` grep finds nothing and this does nothing.
+ */
 export async function stopRun(dir: string) {
-  const entry = `${MARKER}=${dir}`
-  const carries = async (pid: number) => {
-    try {
-      const environ = new TextDecoder().decode(await Deno.readFile(`/proc/${pid}/environ`))
-      return environ.split(`\0`).includes(entry)
-    } catch {
-      return false // gone, or not ours to read
-    }
-  }
-  const alive = async (pids: number[]) => {
-    const flags = await Promise.all(pids.map(carries))
-    return pids.filter((_, index) => flags[index])
+  const find = async () => {
+    const { stdout } = await runCommand([
+      `sh`,
+      `-c`,
+      `grep -lazxF -- "$1" /proc/[0-9]*/environ 2>/dev/null`,
+      `sh`,
+      `${MARKER}=${dir}`,
+    ])
+    return [...stdout.matchAll(/\/proc\/(\d+)\/environ/g)].map((match) => Number(match[1]))
+      .filter((pid) => pid !== Deno.pid)
   }
   const send = (pids: number[], signal: Deno.Signal) => {
     for (const pid of pids) {
@@ -244,22 +246,12 @@ export async function stopRun(dir: string) {
       } catch { /* already gone */ }
     }
   }
-  const all: number[] = []
-  try {
-    for await (const item of Deno.readDir(`/proc`)) {
-      const pid = Number(item.name)
-      if (Number.isInteger(pid) && pid !== Deno.pid) all.push(pid)
-    }
-  } catch {
-    return // no /proc: not Linux
-  }
-  let pids = await alive(all)
-  send(pids, `SIGTERM`)
-  for (let wait = 0; wait < 100 && pids.length > 0; wait++) {
+  send(await find(), `SIGTERM`)
+  for (let wait = 0; wait < 100; wait++) {
     await new Promise((resolve) => setTimeout(resolve, 100))
-    pids = await alive(pids)
+    if ((await find()).length === 0) return
   }
-  send(pids, `SIGKILL`)
+  send(await find(), `SIGKILL`)
 }
 
 /** The copies that exist now, so a signal can clean them up. */

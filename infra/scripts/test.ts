@@ -57,9 +57,9 @@ export const GROUPS: TestGroup[] = [
     ],
     ignore: [...TIMING_SENSITIVE, `bench/agent-bench.test.ts`],
   },
-  // Starts processes and stops them through /proc, with `Deno.kill`.
+  // Starts processes and stops them with `Deno.kill`.
   {
-    flags: [...APP_FLAGS, `--allow-read`, `--allow-write`, `--allow-run`],
+    flags: [...APP_FLAGS, `--allow-write`, `--allow-run`],
     paths: [`bench/agent-bench.test.ts`],
   },
   { flags: APP_FLAGS, paths: TIMING_SENSITIVE, serial: true },

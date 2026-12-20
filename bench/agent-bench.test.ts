@@ -95,13 +95,11 @@ describe(`stopRun`, () => {
       stdout: `null`,
       stderr: `null`,
     }).spawn()
-  const alive = (pid: number) => {
-    try {
-      return !Deno.readTextFileSync(`/proc/${pid}/stat`).includes(`) Z `)
-    } catch {
-      return false
-    }
-  }
+  const stillRuns = (child: Deno.ChildProcess) =>
+    Promise.race([
+      child.status.then(() => false),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(true), 300)),
+    ])
 
   it(`stops a process of the run that ignores SIGTERM and spares a longer marker`, async () => {
     const dir = await Deno.makeTempDir({ prefix: `seed-bench-test-` })
@@ -110,9 +108,8 @@ describe(`stopRun`, () => {
     try {
       await new Promise((resolve) => setTimeout(resolve, 500))
       await stopRun(dir)
-      await new Promise((resolve) => setTimeout(resolve, 200))
-      expect(alive(mine.pid)).toBe(false)
-      expect(alive(other.pid)).toBe(true)
+      expect(await stillRuns(mine)).toBe(false)
+      expect(await stillRuns(other)).toBe(true)
     } finally {
       for (const child of [other, mine]) {
         try {
