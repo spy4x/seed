@@ -1922,6 +1922,9 @@ AdminUser.title	b512d97e7cbf97c2
 AdminUser.trial	887b814344dafb31
 AdminUser.trialNotUsed	dccafe55abe3dd98
 AdminUser.trialUsed	7c254a788bfdc341
+AdminUser.twoFactor	378404cde636c901
+AdminUser.twoFactorOff	ca7981b46ecf2c17
+AdminUser.twoFactorOn	130011756125313c
 AdminUser.unblock	712da63171e0c9de
 AdminUser.unblockText	19f62fa5b253c27e
 AdminUser.unblockTitle	9043cce87428b2b9
