@@ -308,7 +308,6 @@ export DOMAIN="app.localhost:$FRONT_PORT"
 # The operator area answers only on this host, port included, as on DOMAIN.
 export ADMIN_DOMAIN="admin.localhost:$ADMIN_FRONT_PORT"
 export DEV_EMAIL=dev@example.com
-export TIMEZONE=Etc/UTC
 export AUTH_COOKIE_SECRET AUTH_PEPPER
 # The file store's settings (docs/files.md). The API talks to the store in memory; the browser
 # reaches it through the proxy on the app's origin, as on a deploy. The worker gets a store that

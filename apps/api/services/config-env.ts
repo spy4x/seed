@@ -13,7 +13,6 @@ export const envSchema = type({
   AUTH_COOKIE_SECRET: "string > 0",
   AUTH_PEPPER: "string > 0",
   DEV_EMAIL: "string > 0",
-  TIMEZONE: "string > 0",
   RATE_LIMITER_WINDOW_MS: "string.integer.parse",
   RATE_LIMITER_STRICT_LIMIT: "string.integer.parse",
   RATE_LIMITER_LIMIT: "string.integer.parse",
