@@ -128,6 +128,11 @@ describe("the comments queue", () => {
     expect(text.querySelector("b, a")).toBeNull()
   })
 
+  it("lets each body follow its own text direction, not the page's", async () => {
+    await mount(<AdminBlogCommentsScreen {...props([])} />)
+    expect(find("[data-e2e=admin-blog-comment-body]").getAttribute("dir")).toBe("auto")
+  })
+
   it("names an author without a name by their address, else by 'No name'", async () => {
     await mount(
       <AdminBlogCommentsScreen

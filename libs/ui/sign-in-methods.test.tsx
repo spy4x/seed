@@ -305,7 +305,7 @@ describe("ConfirmSignUpScreen", () => {
     })
 
     const warning = find("[data-e2e=confirm-sign-up-unconfirmed]")
-    expect(warning.textContent).toContain("already uses this email but never confirmed it.")
+    expect(warning.textContent).toContain("already uses this email but never verified it.")
     expect(warning.textContent).toContain("its password stops working")
     expect(warning.textContent).toContain("To keep it, go back, sign in with its password")
     // Read before either answer can be given.
@@ -525,6 +525,25 @@ describe("SignInMethods", () => {
     const googleRow = find("[data-e2e=sign-in-method-google]").textContent
     expect(googleRow).toContain("Google")
     expect(googleRow).not.toContain("Used on this device")
+  })
+
+  it("says Linked account on a provider that shared no address", async () => {
+    const noAddress = { ...google, email: null }
+    const passwordNoAddress = { ...password, email: null }
+    await mount(
+      <SignInMethods {...methodsProps([], { methods: [passwordNoAddress, noAddress] })} />,
+    )
+
+    expect(find("[data-e2e=sign-in-method-google]").textContent).toContain("Linked account")
+    expect(find("[data-e2e=sign-in-method-password]").textContent).not.toContain("Linked account")
+  })
+
+  it("shows a provider's address and no Linked account hint when it has one", async () => {
+    await mount(<SignInMethods {...methodsProps([])} />)
+
+    const withAddress = find("[data-e2e=sign-in-method-google]").textContent
+    expect(withAddress).toContain("ada@example.com")
+    expect(withAddress).not.toContain("Linked account")
   })
 
   it("offers Unlink only on a method the server says can go", async () => {
@@ -1031,9 +1050,9 @@ describe("ProfileScreen for an account without a password", () => {
       [
         "an address waiting for its code",
         "ada@example.com",
-        "Enter code",
+        "Verify email",
         "code",
-        "Confirm ada@example.com first with the code we sent there",
+        "Verify ada@example.com first with the code we sent there",
       ],
     ] as const
   ) {

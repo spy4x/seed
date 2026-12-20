@@ -25,20 +25,27 @@
  * (`GRAFANA_PASS=admin`). The message names each such variable and never prints a value. It stops
  * when `MPA_DOMAIN` is set without the `mpa` profile in `COMPOSE_PROFILES`, or the other way round.
  *
- * Four steps, each stopping the deploy when it fails, then a fifth that may fail: rsync the files
- * that `infra/deploy/include.txt` names, leaving out every env file (any `.env*` or `*.env`, anywhere,
- * and the chosen env file itself) and the web push keys, replacing every server file that differs
- * from this checkout's, a newer one too (so a deploy from an older commit is a full rollback), and
- * deleting server files under those paths that are gone here (excluded files are never deleted,
- * so a file placed by hand under `apps/`, `libs/` or `infra/` survives only if it is an env file
- * or the web push keys); copy the chosen env file to
- * `infra/envs/.env` on the server, readable by its owner only; create `infra/configs/vapid.json`
- * on the server when it is missing (never sent from this machine, never overwritten, mode 600);
- * then run `deno task compose up -d --build` there, with `APP_COMMIT` set to this checkout's commit
- * (the SPA's release, whose source maps the `sourcemaps` service uploads). Compose's one-shot `migrate` service applies
+ * Six steps, each stopping the deploy when it fails, then a seventh that may fail. First rsync the
+ * files that `infra/deploy/include.txt` names into a staging directory beside the app's,
+ * `<PATH_ON_SERVER>.next`, which no container mounts and which stays between deploys. The copy
+ * leaves out every env file (any `.env*` or `*.env`, anywhere, and the chosen env file itself) and
+ * the web push keys, replaces every staged file that differs from this checkout's, a newer one
+ * too, and deletes staged files under those paths that are gone here. Copy the chosen env file to
+ * `infra/envs/.env` in the staging directory, readable by its owner only. Build the images there
+ * with `deno task compose build`; a failed build leaves the app's directory and its containers
+ * untouched. Switch: rsync the staging directory into the app's directory on the server with the
+ * same filters and `--delete` (excluded files, `.volumes` and the web push keys among them, are
+ * never deleted, so a file placed by hand under `apps/`, `libs/` or `infra/` survives only if it
+ * is an env file or the web push keys), and copy the env file beside it. A deploy from an older
+ * commit replaces the code, but it never reverses migrations or Valkey data. Create
+ * `infra/configs/vapid.json` on the server when it is missing (never sent from this machine, never
+ * overwritten, mode 600); then run `deno task compose up -d` in the app's directory, with
+ * `APP_COMMIT` set to this checkout's commit as in the build (the SPA's release, whose source maps
+ * the `sourcemaps` service uploads). Compose's one-shot `migrate` service applies
  * pending migrations before the API and the worker start, and a failed migration fails this step.
  * That task refuses a host port something else holds before it changes anything, and starts the
- * product before the optional services (compose-checks.ts). Last, once the app is up, it removes
+ * product before the optional services, then waits for the product's health checks, and fails when
+ * one is unhealthy (compose-checks.ts). Last, once the app is up, it removes
  * dangling images (`image prune --force`, with the engine `CONTAINER_PROVIDER` names) so old builds
  * do not fill the server's disk; a failed prune only warns.
  *
@@ -375,13 +382,48 @@ export function planDeploy(
 ): DeployStep[] {
   const env = createEnvReader(values)
   const server = readEnvVar(env, "SSH_TO_SERVER")
-  const path = readEnvVar(env, "PATH_ON_SERVER").replace(/^~\//, "")
+  const pathOnServer = readEnvVar(env, "PATH_ON_SERVER")
+  const path = pathOnServer.replace(/^~\//, "").replace(/\/+$/, "")
+  // Empty, the staging copy would land in `~/.next` and the switch would sync it into `/`.
+  if (!path) {
+    throw new Error(`PATH_ON_SERVER must name the app's own directory, not "${pathOnServer}"`)
+  }
+  // A sibling of the live directory, which no container mounts. It stays between deploys, so the
+  // copy into it sends only what changed.
+  const staging = `${path}.next`
   const deno = values.DENO_ON_SERVER || "deno"
   const denoPath = `PATH="$HOME/.deno/bin:$PATH" ${deno}`
   const release = commit && COMMIT.test(commit) ? `APP_COMMIT=${commit} ` : ""
+  // Compose names the images after `PROJECT` from the env file, so the running containers keep
+  // their old images until the start below recreates them.
+  const buildCommand = [
+    `cd ${shellQuote(staging)}`,
+    `${release}${denoPath} task compose build`,
+  ].join(" && ")
   const remoteCommand = [
     `cd ${shellQuote(path)}`,
-    `${release}${denoPath} task compose up -d --build`,
+    `${release}${denoPath} task compose up -d`,
+  ].join(" && ")
+  /** The filters of both copies, with the lists read from the tree at `root`. */
+  const filters = (root: string) => [
+    `--exclude-from=${root}infra/deploy/exclude.txt`,
+    // Before include.txt, whose apps/***, libs/*** and infra/*** would otherwise send every
+    // local env file. A pattern without a slash matches a file name in any directory.
+    "--exclude=.env*",
+    "--exclude=*.env",
+    `--exclude=/${envFilePath.replace(/^\.\//, "")}`,
+    // The private key is made on the server and stays there, whatever this machine holds.
+    `--exclude=/${VAPID_PATH}`,
+    `--include-from=${root}infra/deploy/include.txt`,
+    "--exclude=*",
+  ]
+  // Excluded paths (env files, the private key, `.volumes` and all else outside include.txt) are
+  // never deleted from the live directory: no --delete-excluded.
+  const switchCommand = [
+    `rsync -a --delete ${
+      [...filters(`${staging}/`), `${staging}/`, `${path}/`].map(shellQuote).join(" ")
+    }`,
+    `cp -p ${shellQuote(`${staging}/infra/envs/.env`)} ${shellQuote(`${path}/infra/envs/.env`)}`,
   ].join(" && ")
   // An earlier start without the file leaves an empty directory there (Docker creates one for a
   // missing bind-mount source); `rmdir` removes only an empty one. A file that exists is kept.
@@ -404,25 +446,19 @@ export function planDeploy(
         "--delete",
         "-e",
         "ssh",
-        "--exclude-from=infra/deploy/exclude.txt",
-        // Before include.txt, whose apps/***, libs/*** and infra/*** would otherwise send every
-        // local env file. A pattern without a slash matches a file name in any directory.
-        "--exclude=.env*",
-        "--exclude=*.env",
-        `--exclude=/${envFilePath.replace(/^\.\//, "")}`,
-        // The private key is made on the server and stays there, whatever this machine holds.
-        `--exclude=/${VAPID_PATH}`,
-        "--include-from=infra/deploy/include.txt",
-        "--exclude=*",
+        ...filters(""),
         ".",
-        `${server}:${path}`,
+        `${server}:${staging}`,
       ],
     },
     {
       label: `Copying ${envFilePath} to infra/envs/.env`,
       command: "rsync",
-      args: ["-e", "ssh", "-p", "--chmod=F600", envFilePath, `${server}:${path}/infra/envs/.env`],
+      args: ["-e", "ssh", "-p", "--chmod=F600", envFilePath, `${server}:${staging}/infra/envs/.env`],
     },
+    // A failed build stops the deploy here, with the live directory and its containers untouched.
+    { label: "Building the app", command: "ssh", args: [server, buildCommand] },
+    { label: "Switching to the new files", command: "ssh", args: [server, switchCommand] },
     { label: "Creating web push keys if missing", command: "ssh", args: [server, vapidCommand] },
     { label: "Starting the app", command: "ssh", args: [server, remoteCommand] },
     // Each build leaves the previous images untagged; without this the server's disk fills over

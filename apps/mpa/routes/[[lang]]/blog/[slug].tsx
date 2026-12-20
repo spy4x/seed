@@ -1,5 +1,5 @@
 import { Fragment, type JSX } from "preact"
-import { type Context, Head } from "@spy4x/preact-server"
+import { asset, type Context, Head } from "@spy4x/preact-server"
 import type { BlogTranslation, PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
 import { Breadcrumbs } from "@spy4x/preact-ui/breadcrumbs"
 import { Button } from "@spy4x/preact-ui/button"
@@ -151,7 +151,7 @@ function postJsonLd(t: Translator<string>, origin: string, post: PublicBlogPost)
       // A file's size is known; a product's https cover is named alone.
       image: post.coverFile !== null && cover
         ? { url: absolute(origin, cover.src), width: cover.width, height: cover.height }
-        : post.coverUrl ?? { url: `${origin}/og/home.png`, ...OG_IMAGE_SIZE },
+        : post.coverUrl ?? { url: `${origin}${asset(`/og/home.png`)}`, ...OG_IMAGE_SIZE },
       datePublished: new Date(post.publishedAt),
       dateModified: post.updatedAt === null ? undefined : new Date(post.updatedAt),
       author: postAuthor(post),

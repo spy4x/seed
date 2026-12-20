@@ -407,6 +407,47 @@ describe("AppFrame", () => {
     expect(railLabels()).toEqual(["Overview", "Notes", "Groups"])
   })
 
+  describe("Billing in the account menu", () => {
+    const frame = (selectedId: string | null, role: GroupRole, selling = true) => (
+      <SellingContext.Provider value={selling}>
+        <AppFrame
+          user={ada}
+          onSignOut={() => {}}
+          groupPicker={{
+            groups: [{ id: "g-1", name: "Home", role }],
+            selectedId,
+            onSelect: () => {},
+          }}
+        >
+          page
+        </AppFrame>
+      </SellingContext.Provider>
+    )
+    const entries = () => [...document.querySelectorAll("[data-e2e=account-billing]")]
+    const states = [
+      [GroupRole.OWNER, "g-1", true, true],
+      [GroupRole.ADMIN, "g-1", true, false],
+      [GroupRole.EDITOR, "g-1", true, false],
+      [GroupRole.OWNER, "g-1", false, false],
+      [GroupRole.OWNER, null, true, false],
+    ] as const
+
+    for (const [role, selectedId, selling, shown] of states) {
+      it(`${shown ? "shows" : "leaves out"} Billing for role ${role}, selected ${selectedId}, selling ${selling}`, async () => {
+        await mount(frame(selectedId, role, selling))
+        // One in the rail's menu, one in the phone's sheet.
+        expect(entries().length).toBe(shown ? 2 : 0)
+        if (shown) {
+          expect(menuItems(ACCOUNT).filter((label) => label === "Tags" || label === "Billing"))
+            .toEqual(["Tags", "Billing"])
+          for (const entry of entries()) {
+            expect(entry.getAttribute("href")).toBe("/groups/g-1/billing")
+          }
+        }
+      })
+    }
+  })
+
   it("follows a plain click on a navigation entry through navigate, and leaves a Ctrl-click to the browser", async () => {
     const navigate = spy<[string]>()
     await mount(
@@ -1662,8 +1703,9 @@ describe("ProfileScreen", () => {
     const signedOut = renderToString(<ProfileScreen {...profileDefaults} user={null} />)
     expect(signedOut).toContain(`data-e2e="signin-required"`)
     expect(signedOut).toContain(`href="/sign-in"`)
-    expect(renderToString(<ProfileScreen {...profileDefaults} isMfaRequired />))
-      .toContain(`href="/totp"`)
+    const code = renderToString(<ProfileScreen {...profileDefaults} isMfaRequired />)
+    expect(code).toContain(`href="/totp"`)
+    expect(code).toMatch(/<a [^>]*href="\/totp"[^>]*>Enter the code<\/a>/)
   })
 })
 
@@ -1984,13 +2026,14 @@ describe("the e-mail address on the Account section", () => {
     expect(isOpen("email-change-dialog")).toBe(true)
   })
 
-  it("offers Enter code on the row while the address waits for one, opening the dialog at the code", async () => {
+  it("offers Verify email on the row while the address waits for one, opening the dialog at the code", async () => {
     await mount(account())
     expect(isOpen("email-change-dialog")).toBe(false)
 
     await click("[data-e2e=email-code-open]")
 
     expect(isOpen("email-change-dialog")).toBe(true)
+    expect(find("[data-e2e=email-change-dialog]").textContent).toContain("Verify your email")
     expect(find("[data-e2e=email-verify-card]").textContent).toContain("ann@example.com")
     expect(document.querySelector("[data-e2e=email-send]")).not.toBeNull()
     expect(document.querySelector("[data-e2e=email-new]")).toBeNull()
@@ -2130,7 +2173,7 @@ describe("the e-mail address on the Account section", () => {
     const step = find("[data-e2e=email-verify-card]").textContent
     expect(step).toContain("new@example.com")
     expect(step).toContain("Until then, you'll keep signing in with ann@example.com.")
-    expect(find("[data-e2e=email-verify]").textContent).toBe("Confirm email")
+    expect(find("[data-e2e=email-verify]").textContent).toBe("Verify email")
   })
 
   it("asks the app to drop what was typed when the dialog is closed, by Cancel or by the dialog itself", async () => {
@@ -2220,7 +2263,7 @@ describe("the e-mail address on the Account section", () => {
 describe("EmailBanner", () => {
   it("warns with a link to the e-mail page while an address waits for its code", () => {
     const html = renderToString(<EmailBanner status={unproven} />)
-    expect(html).toMatch(/<a [^>]*href="\/profile\/account\?verify"[^>]*>Enter the code<\/a>/)
+    expect(html).toMatch(/<a [^>]*href="\/profile\/account\?verify"[^>]*>Verify email<\/a>/)
     expect(html.replaceAll("<wbr/>", "")).toContain("ann@example.com")
   })
 
@@ -2234,7 +2277,7 @@ describe("EmailBanner", () => {
 
   it("gives its link a 44 px touch target on a phone", () => {
     const html = renderToString(<EmailBanner status={unproven} />)
-    expect(html).toMatch(/<a [^>]*class="[^"]*\bmin-h-11\b[^"]*"[^>]*>Enter the code<\/a>/)
+    expect(html).toMatch(/<a [^>]*class="[^"]*\bmin-h-11\b[^"]*"[^>]*>Verify email<\/a>/)
   })
 
   it("draws nothing once the address is proven, or before its state is known", () => {

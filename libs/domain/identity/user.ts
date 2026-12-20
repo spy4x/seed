@@ -49,8 +49,9 @@ export enum UserMFAStatus {
   CONFIGURATION_NOT_FINISHED = 2,
   CONFIGURED = 3,
 }
-export const userMFAStatusValues = Object.values(
-  UserMFAStatus,
+/** Every MFA status's number, without the names `Object.values` of a numeric enum also holds. */
+export const userMFAStatusValues = Object.values(UserMFAStatus).filter((value) =>
+  typeof value === "number"
 ) as UserMFAStatus[]
 
 export const userBaseSchema = type({

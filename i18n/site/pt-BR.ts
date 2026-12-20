@@ -1005,6 +1005,10 @@ export default {
   "Compare.heroTitle": "Comparativo de boilerplates SaaS: o Seed e outros cinco starter kits",
   "Compare.postsTitle": "Alternativas a cada starter kit, em detalhe",
   "Compare.postLink": "Alternativas ao {product}",
+  "Compare.guidesTitle": "Mais comparativos",
+  "Compare.guideHono": "Template SaaS com Hono",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast vs Supastarter vs MakerKit",
+  "Compare.guideOpenSource": "Os melhores boilerplates SaaS open source",
   "Compare.heroLead":
     "O Seed é um starter kit de SaaS gratuito, com licença MIT, para produtos usados por grupos de pessoas, e roda num servidor que você aluga. Aqui ele aparece lado a lado com outros cinco starter kits e boilerplates de SaaS.",
   "Compare.checked": "Verificado",

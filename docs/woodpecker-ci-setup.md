@@ -58,7 +58,9 @@ the required `ci/woodpecker/pr/ci-browser` would never arrive.
 A pull request that changes only Markdown outside the product (the root `*.md` files, any
 `README.md`, `docs/**/*.md`, `i18n/*.md`, `.github/` and `.claude/`: `markdown_only` under
 `variables` in `ci.yml`, copied into `ci-browser.yml`) skips `integration`, `backup-restore`, `alert-rules`, `runtimes` and
-`e2e-smoke`, which cannot fail over such a change and took about 20 minutes. `check` still runs,
+`e2e-smoke`, which cannot fail over such a change and took about 20 minutes. A pull request also
+skips `runtimes` unless it changes a file the API, the worker or the website read (the `include`
+list of the step in `ci.yml`, so not the SPA or the admin app alone). `check` still runs,
 and so does `lighthouse` when its own list names a changed file; the images only when one of
 their own files changed (below). `browser` runs
 only when a guide in `docs/*.md` changed (`internal_markdown`), because the website renders the
@@ -77,7 +79,8 @@ the host with it.
   packages into the checkout's `node_modules`. The next stage runs `check`, `integration`,
   `backup-restore`, `alert-rules` and `runtimes` together. The first two also depend on `secrets`,
   which deepens the clone and fetches the target once. Both readers use the same history.
-  `runtimes` works in a copy of the checkout and `backup-restore` in a scratch folder
+  `runtimes` works in a copy of the checkout (with the checkout's `node_modules`) and
+  `backup-restore` in a scratch folder
   ([#1179](https://github.com/spy4x/seed/issues/1179)).
 - `check` runs `deno task check`: format, lint, type check and unit tests. On a pull request or
   its title edit, the unit tests and `integration` run only the test files whose imports reach a
@@ -172,10 +175,11 @@ the host with it.
   `e2e-smoke` keeps its keys in a scratch folder (`VAPID_KEYS_PATH`) and uses `valkey-smoke`, so
   neither worker takes the other's jobs. `e2e-full` runs after `browser`, on `valkey`. `ci.yml`'s
   steps have a checkout and services of their own, so they never meet.
-- When a step fails, Woodpecker's pipeline view marks the services (`postgres`, `valkey`,
-  `valkey-smoke`) failed or killed too, because the run stops them. The cause is the first failed
-  step that is not a service. A tool that reports a red pipeline should leave out the steps whose
-  `type` is `service` in Woodpecker's API.
+- The services (`postgres`, `valkey`, `valkey-smoke`) set an `entrypoint` list, never `commands`.
+  A `commands` list runs under a shell that ignores the stop signal, so the run killed the service
+  after 20 s (exit 137) and showed it failed on a green pipeline. Without the shell, a service
+  exits cleanly when the run stops it (`tests/ci-images.test.ts`). A cancelled run may still show
+  them killed. The cause of a red pipeline is the first failed step that is not a service.
 - Both steps stop after that many failed tests. With sign-in broken every test fails, each after
   30 s, and a step would otherwise run into the script's limit of 25 minutes.
 - A failed test is not retried: one failure fails the step, so a test that fails every second run
@@ -288,21 +292,29 @@ Deno and a Deno cache (`DENO_DIR=/opt/deno`) that already holds Lighthouse CI. A
 it downloads none of them. For those steps, the Dockerfile is the one place that holds the
 versions of Playwright, Deno and Lighthouse CI.
 
+`infra/ci/runtimes.dockerfile` is the image for the `runtimes` step of `ci.yml`: the Node image plus
+`unzip`, Deno and Bun. The step does not use it yet: until its `runtimes-<n>` tag is pinned by
+digest in `ci.yml`, the step still installs `unzip` and downloads Deno and Bun itself, so a version
+change edits both the Dockerfile and the step.
+
 To publish a new one, push a tag `ci-image-<n>` on a commit that is on `main`:
 
 ```bash
 git tag ci-image-2 origin/main && git push origin ci-image-2
 ```
 
-`.woodpecker/ci-image.yml` builds it with kaniko and pushes it with crane as
-`<IMAGE_PREFIX>-ci:<n>` (here `antonshubin/template-ci:2`), with the same secrets and guard as
-releases. It never moves `latest`. A product changes `IMAGE_PREFIX` at the top of `ci-image.yml`.
-Then pin the new tag by its digest in the four browser steps of `ci-browser.yml`
+`.woodpecker/ci-image.yml` builds both images with kaniko and pushes them with crane, with the same
+secrets and guard as releases, into one repository: the browser image as `<IMAGE_PREFIX>-ci:<n>`
+(here `antonshubin/template-ci:2`) and the `runtimes` image as `<IMAGE_PREFIX>-ci:runtimes-<n>`
+(`antonshubin/template-ci:runtimes-2`). It never moves `latest`. A product changes `IMAGE_PREFIX`
+at the top of `ci-image.yml`. Then pin each new tag by its digest: `<n>` in the four browser steps
+of `ci-browser.yml` and `runtimes-<n>` in the `runtimes` step of `ci.yml`
 (`image: <IMAGE_PREFIX>-ci:<n>@sha256:<digest>`; a product that changed `IMAGE_PREFIX` changes the
-name there too). The digest is on Docker Hub:
+name there too). The digests are on Docker Hub:
 
 ```bash
 curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/2 | jq -r .digest
+curl -s https://hub.docker.com/v2/repositories/antonshubin/template-ci/tags/runtimes-2 | jq -r .digest
 ```
 
 ## Changing the Deno version
@@ -313,8 +325,9 @@ Dockerfiles, `e2e/spa/run.sh`, `docs/self-improving.md`). Change those. The test
 follows them, so also:
 
 - Replace each digest after `@sha256:` (`denoland/deno` images in the workflows and the `.node` and
-  `.bun` Dockerfiles) and the SHA-256 beside each `releases/download` URL (`ci.yml`,
-  `infra/ci/playwright.dockerfile`).
+  `.bun` Dockerfiles), the digest of each Postgres and Valkey image in the workflows
+  (`tests/ci-images.test.ts` fails on an image without one) and the SHA-256 beside each
+  `releases/download` URL (`ci.yml`, `infra/ci/playwright.dockerfile`).
 - Publish a new CI image and pin it in the four browser steps of `ci-browser.yml` (above).
 
 ## Running the steps locally

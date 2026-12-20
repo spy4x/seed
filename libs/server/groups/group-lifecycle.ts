@@ -17,6 +17,7 @@ import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { GroupNotActiveError, lockActorRole, recordAccessChange } from "./group-change-log.ts"
 import {
+  accountFirstGroupName,
   assertActiveUser,
   auditGroupEvent,
   creatorTimeZone,
@@ -31,7 +32,6 @@ import {
   type MemberRow,
   recordTxGroupChange,
   type RenamedRow,
-  REPLACEMENT_GROUP_NAME,
   toSummary,
   withStampedSequence,
 } from "./group-store.ts"
@@ -114,7 +114,7 @@ export async function createFirstGroup(
 
 export async function ensureFirstGroup(
   sql: postgres.Sql,
-  input: FirstGroupInput,
+  input: { id: string; name?: string },
   userId: number,
 ): Promise<void> {
   // Every signed-in request gets here and almost every person has a group, so look first without a
@@ -136,7 +136,8 @@ export async function ensureFirstGroup(
     // cannot both see "no group" and each make one.
     await assertActiveUser(transaction, userId)
     if (await hasActiveGroup(transaction, userId)) return
-    await insertFirstGroup(transaction, input, userId)
+    const name = input.name ?? await accountFirstGroupName(transaction, userId)
+    await insertFirstGroup(transaction, { id: input.id, name }, userId)
   })
 }
 
@@ -355,7 +356,8 @@ export async function softDeleteGroup(
       ORDER BY group_members.user_id
     `
     for (const { userId } of stranded) {
-      await insertFirstGroup(transaction, { id: uuidV7(), name: REPLACEMENT_GROUP_NAME }, userId)
+      const name = await accountFirstGroupName(transaction, userId)
+      await insertFirstGroup(transaction, { id: uuidV7(), name }, userId)
     }
 
     // A deleted group's tokens are over for good: a restore brings the group back, not them.

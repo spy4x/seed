@@ -27,7 +27,7 @@ does not belong here. Code any project could reuse lives in the JSR packages of
 - `BIGINT` crosses JSON as a decimal string (`::text` in SQL), because
   `Number.MAX_SAFE_INTEGER` is smaller than a Postgres bigint.
 - Tenancy has exactly one boundary: the **group** (there is no
-  "personal" kind: sign-up makes an ordinary group named "Personal").
+  "personal" kind: sign-up makes an ordinary group named "Personal", in the person's language).
   Roles are `VIEWER = 1`, `EDITOR = 2`, `ADMIN = 3`, `OWNER = 4`.
 - Postgres is authoritative. The browser's local store is a disposable projection
   and never resolves a conflict.
@@ -75,9 +75,11 @@ libs/ui        The product screens (alias @ui/) of the SPA and the admin app; th
 
 ADR 002 is recent and reverses part of ADR 001. In short:
 
-- `apps/spa` speaks **WebSocket** for mutations, queries and realtime. It uses
-  REST only for bootstrap and the auth endpoints that must exist before a socket
-  can open.
+- `apps/spa` sends calls (mutations and queries) over HTTP `POST /api/call/<name>`, which is always
+  present, and over a **WebSocket** when one is open, which is optional and falls back to HTTP
+  ([ADR 003](decisions/003-swappable-transport-and-local-data.md)). Changes reach it through timers
+  and page events, and socket hints when a socket is open. It uses REST for bootstrap and the auth
+  endpoints that must exist before a socket can open.
 - `apps/mpa` is the public website, not a second client of the product: home
   page, pricing (from the `PLANS` catalog), privacy, terms, `robots.txt`, `sitemap.xml`, `llms.txt`
   and the newsletter. It speaks REST only, for the newsletter, the blog, the catalog and the contact
@@ -207,8 +209,13 @@ migration before the new API starts.
 Since the prefix was added every key the API writes to Valkey starts with `api:`
 (`apps/api/services/cache.ts`); older code reads and writes the same values without it. Rolled back
 past that change, the old code finds the unprefixed keys it left behind, up to a month old, and
-serves them as current. Flush Valkey before such a rollback. Going forward is safe: the new code
-ignores the old keys.
+serves them as current. Before such a rollback, delete every key without the prefix:
+
+```sh
+deno task compose exec -T kv sh -c "valkey-cli --scan | grep -v '^api:' | xargs -r valkey-cli del"
+```
+
+Going forward is safe: the new code ignores the old keys.
 
 ### 12. The operator area answers on the admin host only
 
@@ -268,7 +275,7 @@ Compose, and so `deno task deploy`, applies migrations itself: the one-shot `mig
 `deno task db:migrate` on every `up`, and the new API and worker start only after it exits with 0.
 There is no manual migration step in production. A failed migration fails `compose up` and leaves
 the new API and worker created but not started; fix the migration and deploy again. A deploy
-(`compose up -d --build`, in `infra/scripts/deploy.ts`) stops and removes the old API and worker
+(`compose up -d` after `compose build`, in `infra/scripts/deploy.ts`) stops and removes the old API and worker
 before `migrate` runs, and starts the new ones only after it exits with 0, so the API is down for as
 long as the migration runs. Old code never runs against the migrated database. A server that still
 holds an older Postgres major's data refuses to start until `deno task db:upgrade` has moved it:

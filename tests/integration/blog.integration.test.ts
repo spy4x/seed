@@ -941,6 +941,43 @@ Deno.test(`blog: a scheduled post goes live through its job, and is emailed once
   })
 })
 
+Deno.test(`blog: two runs of a post's job at once queue its newsletter once`, async () => {
+  await withSchema(async (sql) => {
+    const blog = new PostgresBlogRepository(sql)
+    const maya = await operator(sql)
+    const id = uuidV7()
+    await sql`INSERT INTO subscribers (list_id, email, key, subscribed_at)
+      VALUES ('news', 'ada@example.com', 'k1', now())`
+    await blog.create(id, fields(`launch`), maya)
+    await blog.publish(id, 1, null, `news`, maya)
+
+    // Both runs wait in the live check, between the job's two transactions, until both have
+    // reached it: then both enter the second one together, and only its row lock keeps the
+    // second run from reading `newsletter_sent_at` before the first has set it.
+    const site = liveSite(sql)
+    let waiting = 0
+    const bothAsked = Promise.withResolvers<void>()
+    const job = blogPublishJob({
+      sql,
+      fetch: async (input, init) => {
+        const response = await site(input, init)
+        if (++waiting === 2) bothAsked.resolve()
+        await bothAsked.promise
+        return response
+      },
+      brand: BRAND,
+      setup: SETUP,
+      log: () => {},
+    })
+
+    const runs = await Promise.allSettled([job(jobEvent(id)), job(jobEvent(id))])
+
+    expect(runs.map((run) => run.status)).toEqual([`fulfilled`, `fulfilled`])
+    expect(await issues(sql, id)).toEqual({ rows: 1, jobs: 1 })
+    expect((await blog.get(id))!.newsletterSentAt).not.toBeNull()
+  })
+})
+
 Deno.test(`blog: a post's issue goes only to the subscribers of its language, written in it (#527)`, async () => {
   await withSchema(async (sql) => {
     const blog = new PostgresBlogRepository(sql)

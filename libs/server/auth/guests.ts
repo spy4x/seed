@@ -13,6 +13,7 @@
  */
 
 import type postgres from "postgres"
+import { ONE_DAY_IN_MILLISECONDS as DAY_MS } from "@spy4x/platform/universal/time-constants"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { SessionStatus } from "@spy4x/server/sign-in"
 import {
@@ -32,8 +33,6 @@ import { recordAccessChange } from "../groups/group-change-log.ts"
 import { OWNERSHIP_TRANSFERRED_EVENT } from "../groups/postgres-group-repository.ts"
 import { accountDeletionBlockers } from "./account-deletion.ts"
 import { expireAccountDataExports } from "./data-export.ts"
-
-const DAY_MS = 24 * 60 * 60_000
 
 /** The auth user and the guest key of a new guest, made by {@link createGuestIdentity}. */
 export interface GuestIdentity {

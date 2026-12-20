@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import type { MiddlewareHandler } from "hono"
 import { canRead, type WidgetDefinition } from "@domain/groups"
+import { NoteError } from "@domain/notes"
 import { UserRole } from "@domain/identity"
 import { DEFAULT_GRACE_DAYS } from "@domain/billing"
 import type { APIContext } from "../../_types.ts"
@@ -111,6 +112,24 @@ describe(`admin group widgets: what the operator may read`, () => {
     const app = buildWidgetApp([], { [`test.orphan`]: recorded(reads) })
     expect((await ask(app, `test.orphan`)).status).toBe(404)
     expect(reads).toEqual([])
+  })
+
+  it(`answers 404 for an id of Object.prototype, which is no reader of its own`, async () => {
+    const app = buildWidgetApp([widget(`toString`, `counts`)], {})
+    const response = await ask(app, `toString`)
+    expect(response.status).toBe(404)
+    expect((await apiError(response)).message).toBe(ADMIN_GROUP_NOT_FOUND)
+  })
+
+  it(`answers 400 when the reader refuses the time zone`, async () => {
+    const app = buildWidgetApp([widget(`test.counts`, `counts`)], {
+      [`test.counts`]: () => {
+        throw new NoteError(`INVALID_REQUEST`, `The time zone is unknown`)
+      },
+    })
+    const response = await ask(app, `test.counts`)
+    expect(response.status).toBe(400)
+    expect((await apiError(response)).message).toBe(`The time zone is unknown`)
   })
 
   const range = { from: `2026-10-01`, to: `2026-10-21` }

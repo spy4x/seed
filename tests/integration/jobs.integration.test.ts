@@ -718,6 +718,24 @@ Deno.test("the nightly cleanup and its fixed job id", async (t) => {
         expect(await waitingCleanups()).toEqual([{ aggregateId: LEGACY_JOB_AGGREGATE_ID }])
       },
     )
+
+    await t.step(
+      "a processed row under the old id does not stop a chain starting under the new id",
+      async () => {
+        await sql`DELETE FROM outbox_events`
+        await sql`
+          INSERT INTO outbox_events (
+            id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at,
+            processed_at
+          ) VALUES (
+            ${uuidV7()}, ${OUTBOX_CLEANUP_JOB}, ${JOB_AGGREGATE}, ${LEGACY_JOB_AGGREGATE_ID}, 1,
+            now() - interval '1 day', now() - interval '1 day'
+          )
+        `
+        await startRepeatingJobs(sql, twoDaysAgo(), CLEANUP_ONLY)
+        expect(await waitingCleanups()).toEqual([{ aggregateId: JOB_AGGREGATE_ID }])
+      },
+    )
   })
 })
 

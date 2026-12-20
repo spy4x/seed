@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
-import { App } from "@spy4x/preact-server"
+import { App, asset } from "@spy4x/preact-server"
 import { h } from "preact"
 import { renderToString } from "preact-render-to-string"
 import { formatMoney } from "@spy4x/platform/universal/money"
@@ -511,6 +511,30 @@ describe("the public website", () => {
     expect(band).not.toContain("bg-primary")
   })
 
+  it("draws one primary demo button: the hero's on every home, the header's elsewhere", async () => {
+    const classOf = (html: string, e2e: string) =>
+      html.match(new RegExp(`<a[^>]*class="([^"]*)"[^>]*data-e2e="${e2e}"`))?.[1] ??
+        html.match(new RegExp(`<a[^>]*data-e2e="${e2e}"[^>]*class="([^"]*)"`))?.[1]
+
+    for (
+      const { html } of [await page("/"), await page("/de", languageHome)]
+    ) {
+      expect(classOf(html, "site-try-demo")).toBeDefined()
+      expect(classOf(html, "site-try-demo")).not.toContain("bg-primary")
+      expect(classOf(html, "home-try-demo")).toContain("bg-primary")
+    }
+    const { html } = await page("/pricing")
+    expect(classOf(html, "site-try-demo")).toContain("bg-primary")
+    expect(classOf(html, "home-try-demo")).toBeUndefined()
+  })
+
+  it("sets the home hero heading in weight 700", async () => {
+    const { html } = await page("/")
+    const heading = html.match(/<h1[^>]*id="hero-title"[^>]*>/)?.[0] ?? ""
+    expect(heading).toContain("font-bold")
+    expect(heading).not.toContain("font-semibold")
+  })
+
   it("keeps every title within 60 characters and naming Seed once, and every description within 155", async () => {
     for (const { path } of SITE_PAGES) {
       const { html } = await page(path)
@@ -689,13 +713,23 @@ describe("the public website", () => {
     it(`shares ${path} with the ${key} card, its size and its alt text`, async () => {
       const { html } = await page(path)
 
-      expect(metaContent(html, "og:image")).toBe(`${site}/og/${key}.png`)
+      expect(metaContent(html, "og:image")).toBe(`${site}${asset(`/og/${key}.png`)}`)
       expect(metaContent(html, "og:image:width")).toBe("1200")
       expect(metaContent(html, "og:image:height")).toBe("630")
       expect(metaContent(html, "og:image:alt")).toBe(ogImageAlt(key))
       expect(metaContent(html, "og:site_name")).toBe("Seed")
     })
   }
+
+  it("preloads each font at an address that carries the build id", async () => {
+    const { html } = await page("/")
+
+    for (const name of ["geist-sans", "geist-mono"]) {
+      const href = asset(`/fonts/${name}-latin-cyrillic.var.woff2`)
+      expect(href).toContain("?__v=")
+      expect(html).toContain(`<link rel="preload" href="${href}"`)
+    }
+  })
 
   it("names Seed among boilerplates in the comparison's description", async () => {
     const compare = (await page("/compare")).html

@@ -55,6 +55,8 @@ const COOKIE_SECRET = "integration-test-only-cookie-secret-0123456789"
 const PASSWORD = "Passw0rd!"
 const OLD_PASSWORD = "the-owner's-own-password"
 const BRAND = { webAppUrl: "http://app.localhost" }
+/** The first group's name in German (`FirstGroup.name` in `i18n/app/de.ts`). */
+const GERMAN_FIRST_GROUP = "Persönlich"
 
 async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<void> {
   const settings = buildPostgresOptions(requireDbConnection())
@@ -131,12 +133,16 @@ function recordingSender(): EmailSender & { sent: EmailMessage[] } {
 }
 
 /** A browser with its own cookie jar, over the sign-in's sign-up operations. */
-function browser(signIn: SignIn) {
+function browser(signIn: SignIn, headers: Record<string, string> = {}) {
   const app = new Hono<APIContext>()
   app.use(signIn.auth.parseAuth)
   app.post("/request", async (c) => {
+    const { email, password, language } = await c.req.json()
+    return c.json({ ok: await signIn.requestSignUp(c, email, password, null, language) })
+  })
+  app.post("/sign-up", async (c) => {
     const { email, password } = await c.req.json()
-    return c.json({ ok: await signIn.requestSignUp(c, email, password) })
+    return c.json({ userId: (await signIn.signUp(c, email, password))?.user.id })
   })
   app.post("/verify", async (c) => {
     const { code } = await c.req.json()
@@ -155,7 +161,15 @@ function browser(signIn: SignIn) {
     return c.json({ ok: (await signIn.signIn(c, login, password)) !== null })
   })
   app.get("/me", signIn.auth.isAuthenticated2FA, (c) => c.json(c.get("auth")!.user))
-  return cookieJar(app, `http://local`)
+  return cookieJar(app, `http://local`, headers)
+}
+
+/** The names of the groups `userId` owns. */
+async function ownGroupNames(sql: postgres.Sql, userId: number): Promise<string[]> {
+  const rows = await sql<
+    { name: string }[]
+  >`SELECT name FROM groups WHERE owner_user_id = ${userId}`
+  return rows.map((row) => row.name)
 }
 
 /**
@@ -409,6 +423,70 @@ Deno.test("an account with no group gets a Personal group with a version 7 id at
     expectVersion7Ids(groups)
   })
 })
+
+Deno.test("an account with no group and German saved gets a German first group at its next sign-in", async () => {
+  await withFixture(async (fixture) => {
+    const userId = await existingAccount(fixture, "bob@example.com", true)
+    await fixture.sql`
+      INSERT INTO user_preferences (user_id, value, version)
+      VALUES (${userId}, ${fixture.sql.json({ language: "de" })}, 1)
+    `
+    const person = browser(fixture.signIn)
+
+    await person.call("POST", "/sign-in", { login: "bob@example.com", password: OLD_PASSWORD })
+    expect((await person.call("GET", "/me")).status).toBe(200)
+
+    expect(await ownGroupNames(fixture.sql, userId)).toEqual([GERMAN_FIRST_GROUP])
+  })
+})
+
+for (
+  const [stored, header, expected] of [
+    ["de", undefined, GERMAN_FIRST_GROUP],
+    ["en", "de", "Personal"],
+  ] as const
+) {
+  Deno.test(`a code sign-up from a page in ${stored}, browser ${header ?? "silent"}, names the first group ${expected}`, async () => {
+    await withFixture(async (fixture) => {
+      const person = browser(fixture.signIn, header ? { "accept-language": header } : {})
+      await person.call("POST", "/request", {
+        email: "ann@example.com",
+        password: PASSWORD,
+        language: stored,
+      })
+
+      const verified = await person.call("POST", "/verify", {
+        code: await fixture.codeFor("ann@example.com"),
+      })
+
+      const { userId } = JSON.parse(verified.text)
+      expect(await ownGroupNames(fixture.sql, userId)).toEqual([expected])
+    })
+  })
+}
+
+for (
+  const [header, expected] of [
+    ["de-DE,de;q=0.9,en;q=0.8", GERMAN_FIRST_GROUP],
+    [undefined, "Personal"],
+    ["xx,zz", "Personal"],
+    [";;=*,", "Personal"],
+  ] as const
+) {
+  Deno.test(`a direct sign-up from a browser asking ${header ?? "nothing"} names the first group ${expected}`, async () => {
+    await withFixture(async (fixture) => {
+      const person = browser(fixture.signIn, header ? { "accept-language": header } : {})
+
+      const signedUp = await person.call("POST", "/sign-up", {
+        email: "ann@example.com",
+        password: PASSWORD,
+      })
+
+      const { userId } = JSON.parse(signedUp.text)
+      expect(await ownGroupNames(fixture.sql, userId)).toEqual([expected])
+    })
+  })
+}
 
 for (const proven of [true, false]) {
   Deno.test(`the right code for a taken address, ${proven ? "proven" : "never confirmed"}, creates nothing and says how the account signs in`, async () => {

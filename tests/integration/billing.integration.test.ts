@@ -21,6 +21,7 @@ import {
 } from "@domain/billing"
 import { GroupError, GroupRole } from "@domain/groups"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
+import { readAdminUserParts } from "@server/auth/admin-users.ts"
 import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
 import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
@@ -1582,20 +1583,42 @@ Deno.test("one billing trial per person against Postgres", async (t) => {
     await t.step(
       "two checkouts of two groups at once give the person's trial to one of them only",
       async () => {
-        const { groupId: first, owner } = await seedGroup(sql)
-        const second = uuidV7()
-        await new PostgresGroupRepository(sql).create({ id: second, name: "Second" }, owner)
+        // A cold pool runs the two claims one after the other: open its connections first.
+        await Promise.all(Array.from({ length: 10 }, () => sql`SELECT pg_sleep(0.05)`))
 
-        const claims = await Promise.all([
-          billing.claimTrial(owner, first),
-          billing.claimTrial(owner, second),
-        ])
+        for (let round = 0; round < 20; round++) {
+          const { groupId: first, owner } = await seedGroup(sql)
+          const second = uuidV7()
+          await new PostgresGroupRepository(sql).create({ id: second, name: "Second" }, owner)
 
-        expect(claims.filter(Boolean)).toHaveLength(1)
-        const winner = claims[0] ? first : second
-        expect(await billing.claimTrial(owner, winner)).toBe(true)
-        expect(await billing.claimTrial(owner, winner === first ? second : first)).toBe(false)
-        expect(await billing.trialGroupOf(owner)).toBe(winner)
+          const claims = await Promise.all([
+            billing.claimTrial(owner, first),
+            billing.claimTrial(owner, second),
+          ])
+
+          expect(claims.filter(Boolean)).toHaveLength(1)
+          const winner = claims[0] ? first : second
+          expect(await billing.claimTrial(owner, winner)).toBe(true)
+          expect(await billing.claimTrial(owner, winner === first ? second : first)).toBe(false)
+          expect(await billing.trialGroupOf(owner)).toBe(winner)
+        }
+      },
+    )
+
+    await t.step(
+      "the admin sees no trial date before a claim and the stored one after",
+      async () => {
+        const { groupId, owner } = await seedGroup(sql)
+        expect((await readAdminUserParts(sql, owner)).trialUsedAt).toBeNull()
+
+        expect(await billing.claimTrial(owner, groupId)).toBe(true)
+
+        const [row] = await sql<{ trialUsedAt: Date }[]>`
+        SELECT trial_used_at FROM users WHERE id = ${owner}
+      `
+        expect((await readAdminUserParts(sql, owner)).trialUsedAt).toBe(
+          row.trialUsedAt.toISOString(),
+        )
       },
     )
 

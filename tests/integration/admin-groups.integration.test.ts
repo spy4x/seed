@@ -328,6 +328,16 @@ Deno.test(`a group's page carries counts, members, invitations and activity but 
   })
 })
 
+Deno.test(`a group's page marks a guest member and no one else`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor } = await team(sql)
+    await sql`UPDATE users SET guest_since = now() WHERE id = ${editor}`
+
+    const members = (await adminGroupRows(sql).find(groupId, GRACE_DAYS))?.members ?? []
+    expect(members.filter((member) => member.guest).map((member) => member.id)).toEqual([editor])
+  })
+})
+
 Deno.test(`a group's page shows a member's picture only once it is ready`, async () => {
   await withSchema(async (sql) => {
     const { groupId, admin, editor, viewer, onlyHere } = await team(sql)
@@ -722,5 +732,70 @@ Deno.test(`an operator's repeated file read under one request id writes one audi
       })
     }
     expect(await count(`note.attachment.removed`)).toBe(2)
+  })
+})
+
+/** The changes to an operator's account made after their request read the session (#1858). */
+const STALE_OPERATOR = {
+  demoted: (sql: postgres.Sql, id: number) =>
+    sql`UPDATE users SET role = ${UserRole.VIEWER} WHERE id = ${id}`,
+  blocked: (sql: postgres.Sql, id: number) =>
+    sql`UPDATE users SET blocked_at = now() WHERE id = ${id}`,
+  deleted: (sql: postgres.Sql, id: number) =>
+    sql`UPDATE users SET deleted_at = now() WHERE id = ${id}`,
+}
+
+Deno.test(`an operator demoted, blocked or deleted after their session was read removes no member, file or ownership`, async () => {
+  await withSchema(async (sql) => {
+    const { groupId, owner, admin, editor } = await team(sql)
+    const [noteId, fileId] = [uuidV7(), uuidV7()]
+    await sql`
+      INSERT INTO notes (id, group_id, title, body, change_sequence)
+      VALUES (${noteId}, ${groupId}, 'Trip', '', 1)
+    `
+    await sql`
+      INSERT INTO note_attachments (
+        id, note_id, object_key, name, content_type, size_bytes, created_by_user_id
+      ) VALUES (${fileId}, ${noteId}, ${`attachments/${fileId}`}, 'a.png', 'image/png', 3, ${owner})
+    `
+    const rows = adminGroupRows(sql)
+
+    // Each acts with the role their session carried, which their account no longer has.
+    for (const [change, apply] of Object.entries(STALE_OPERATOR)) {
+      const operator = { id: await operatorUser(sql, UserRole.OPERATOR), role: UserRole.OPERATOR }
+      const supervisor = {
+        id: await operatorUser(sql, UserRole.SUPERVISOR),
+        role: UserRole.SUPERVISOR,
+      }
+      await apply(sql, operator.id)
+      await apply(sql, supervisor.id)
+      expect([
+        await rows.removeMember(operator, groupId, admin),
+        await rows.transferOwnership(supervisor, groupId, admin),
+        await rows.removeFile(operator, groupId, fileId),
+      ], change).toEqual(Array(3).fill(AdminGroupActOutcome.NoAccess))
+    }
+
+    // A supervisor lowered to operator still works here, with an operator's reach only.
+    const lowered = { id: await operatorUser(sql, UserRole.OPERATOR), role: UserRole.SUPERVISOR }
+    await sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id = ${editor}`
+    expect(await rows.removeMember(lowered, groupId, editor)).toBe(AdminGroupActOutcome.Outranked)
+    expect(await rows.transferOwnership(lowered, groupId, admin)).toBe(
+      AdminGroupActOutcome.RoleTooLow,
+    )
+
+    const members = await sql`
+      SELECT 1 FROM group_members WHERE group_id = ${groupId} AND user_id IN ${sql([admin, editor])}
+    `
+    expect(members).toHaveLength(2)
+    const [group] = await sql`SELECT owner_user_id FROM groups WHERE id = ${groupId}`
+    expect(group.ownerUserId).toBe(owner)
+    expect(await sql`SELECT 1 FROM note_attachments WHERE id = ${fileId}`).toHaveLength(1)
+    const audits = await sql`
+      SELECT 1 FROM audit_events WHERE group_id = ${groupId} AND event_kind IN ${
+      sql([`group.member_removed`, `group.ownership_transferred`, `note.attachment.removed`])
+    }
+    `
+    expect(audits).toHaveLength(0)
   })
 })
