@@ -393,7 +393,7 @@ CREATE INDEX idx_notes_group_updated_id_deleted
     ON notes (group_id, updated_at DESC, id)
     WHERE deleted_at IS NOT NULL;
 CREATE INDEX idx_notes_deleted_at ON notes (deleted_at) WHERE deleted_at IS NOT NULL;
--- Search over one group's live notes. See migrations 2026_11_22_0001 and 2027_01_21_0001.
+-- Search over one group's live notes. See migrations 2026_11_22_0001 and 2027_01_22_0001.
 CREATE INDEX idx_notes_group_search_vector_active ON notes USING GIN (group_id, search_vector)
     WHERE deleted_at IS NULL;
 
