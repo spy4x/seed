@@ -1,7 +1,5 @@
 # Delete, move and export an aggregate
 
-> Also on the website: [seedsaas.com/docs/aggregate-lifecycle](https://seedsaas.com/docs/aggregate-lifecycle).
-
 This page gives an aggregate restore after delete, a move to another group, and a place in the
 group's file and the person's data export. Each section copies the notes files that do the same.
 

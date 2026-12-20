@@ -1,7 +1,5 @@
 # Deploy to a server
 
-> Also on the website: [seedsaas.com/docs/deploy](https://seedsaas.com/docs/deploy).
-
 From a fresh Ubuntu server to a healthy deployment with HTTPS and a tested backup, in order.
 
 **You need:**

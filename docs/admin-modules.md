@@ -1,7 +1,5 @@
 # Admin modules
 
-> Also on the website: [seedsaas.com/docs/admin-modules](https://seedsaas.com/docs/admin-modules).
-
 This page adds a section to the admin app, the operator area on `ADMIN_DOMAIN`. Every feature of
 the product has its counterpart there, and that counterpart is a module.
 

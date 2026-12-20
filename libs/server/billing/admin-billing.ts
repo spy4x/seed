@@ -28,7 +28,9 @@ import {
   type Plan,
   readBillingAuditIdentifier,
 } from "@domain/billing"
+import type { UserRole } from "@domain/identity"
 import { likeContains } from "@spy4x/server/db"
+import { asPool } from "../db/as-pool.ts"
 
 const PASSWORD_METHOD = `password`
 /** A subscription that still runs: it may renew, bill again or be cancelled. */
@@ -422,6 +424,8 @@ export interface AdminBillingClaim {
   action: string
   groupId: string
   operatorId: number
+  /** The least operator-area role the action needs, checked again on the operator's live row. */
+  minRole: UserRole
   /** For time at no charge: the new trial end this try computed. */
   until?: Date
 }
@@ -439,6 +443,32 @@ export enum AdminBillingClaimOutcome {
   Conflict = 3,
   /** The same request's first try still runs. Nothing may act on it until that try ends. */
   InFlight = 4,
+  /** The operator is deleted, blocked or below the action's role now. Nothing was written. */
+  NotAllowed = 5,
+  /** The operator owns or belongs to the group now. Nothing was written. */
+  Member = 6,
+}
+
+/**
+ * Re-reads the operator inside the caller's transaction, under a share lock on their `users` row
+ * that holds until it ends, so no demotion, block or deletion commits between this check and the
+ * caller's write. `NotAllowed` when the operator is deleted, blocked or below `minRole`, `Member`
+ * when they own or belong to the group, else `null`. The session the route read may be older.
+ */
+export async function operatorRefusal(
+  tx: postgres.TransactionSql,
+  operatorId: number,
+  groupId: string,
+  minRole: UserRole,
+): Promise<AdminBillingClaimOutcome.NotAllowed | AdminBillingClaimOutcome.Member | null> {
+  const [operator] = await tx<{ role: UserRole; blockedAt: Date | null }[]>`
+    SELECT role, blocked_at FROM users WHERE id = ${operatorId} AND deleted_at IS NULL FOR SHARE
+  `
+  if (!operator || operator.blockedAt !== null || operator.role < minRole) {
+    return AdminBillingClaimOutcome.NotAllowed
+  }
+  if (await isOwnerOrMember(asPool(tx), groupId, operatorId)) return AdminBillingClaimOutcome.Member
+  return null
 }
 
 /** What claiming a key answers. `token` names the claim this request holds, if it holds one. */
@@ -463,10 +493,24 @@ export const ADMIN_BILLING_CLAIM_LEASE_MS = 5 * 60 * 1000
  * than the lease (which it takes over with a new token), goes on with the trial end the first try
  * stored, so the provider gets the same request and acts once for the key. A key reused for
  * anything else is refused, so it never acts without an audit row. The database's clock stamps and
- * ages every claim.
+ * ages every claim. First, in the same transaction, the operator is re-read live
+ * ({@link operatorRefusal}): one demoted, blocked, deleted or now in the group gets `NotAllowed` or
+ * `Member`, a retry too, and nothing is written.
  */
-export async function claimAdminBillingAction(
+export function claimAdminBillingAction(
   sql: postgres.Sql,
+  claim: AdminBillingClaim,
+): Promise<AdminBillingClaimResult> {
+  return sql.begin(async (tx) => {
+    const refusal = await operatorRefusal(tx, claim.operatorId, claim.groupId, claim.minRole)
+    if (refusal !== null) return { outcome: refusal, until: null, token: null }
+    return await claimKey(tx, claim)
+  })
+}
+
+/** The claim's write once the operator may act, in {@link claimAdminBillingAction}'s transaction. */
+async function claimKey(
+  sql: postgres.TransactionSql,
   claim: AdminBillingClaim,
 ): Promise<AdminBillingClaimResult> {
   const until = claim.until ?? null
