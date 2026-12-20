@@ -1,4 +1,4 @@
-# Catalog reference
+# The catalog reference
 
 > Also on the website: [seedsaas.com/docs/catalog-reference](https://seedsaas.com/docs/catalog-reference).
 
