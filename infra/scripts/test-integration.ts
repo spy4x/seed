@@ -76,6 +76,9 @@ export function integrationArgs(args: string[], related: string[] = []): string[
     `--no-prompt`,
     `-E`,
     `-N`,
+    // db-migrate.integration.test.ts runs the migrate script in a `deno` of its own, in a temp dir.
+    `--allow-run=deno`,
+    `--allow-write=/tmp`,
     `-R=${READS.map((path) => `./${path}`).join(`,`)}`,
     ...flags,
     ...paths.length ? paths : [...related, FOLDER],
@@ -84,9 +87,7 @@ export function integrationArgs(args: string[], related: string[] = []): string[
 
 if (import.meta.main) {
   const explicit = splitArgs(Deno.args).paths.length > 0
-  const { flags: related, note } = explicit
-    ? { flags: [], note: `` }
-    : await relatedFlags()
+  const { flags: related, note } = explicit ? { flags: [], note: `` } : await relatedFlags()
   if (note) console.log(`test:integration: ${note}`)
   const child = new Deno.Command(`deno`, {
     args: integrationArgs(Deno.args, related),
