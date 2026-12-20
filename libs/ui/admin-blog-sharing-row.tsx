@@ -313,8 +313,8 @@ function RowFacts({ row }: { row: AdminBlogShareRow }): JSX.Element | null {
 
 /**
  * What an automatic channel does for a live post's row still to do: posting now (its job waits or
- * runs), failed or waiting for its key or a new LinkedIn sign-in ("Try again", the row's emphasised
- * action), or nothing queued at all ("Post now"), as for a channel added or switched to automatic
+ * runs), failed or waiting for its key or a new LinkedIn sign-in ("Try again", accent-filled
+ * on the page's first failed row only), or nothing queued at all ("Post now"), as for a channel added or switched to automatic
  * after the post went live. An idle LinkedIn row whose sign-in has expired shows only that.
  */
 function AutomaticNote(

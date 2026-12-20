@@ -419,6 +419,22 @@ describe("the sharing checklist", () => {
     expect(focusedChannel()).toBe(TELEGRAM.id)
   })
 
+  it("leaves a row key that follows G with Caps Lock on to the shell's Go to sequence", async () => {
+    await mount(<AdminBlogSharingScreen {...props([])} />)
+    rowFor(REDDIT).focus()
+    await press(document.body, "G")
+    await press(document.body, "j")
+    expect(focusedChannel()).toBe(REDDIT.id)
+  })
+
+  it("takes a row key after a g typed in a text field", async () => {
+    await mount(<AdminBlogSharingScreen {...props([])} />)
+    await press(find("[data-e2e=blog-share-link]", rowFor(REDDIT)), "g")
+    rowFor(REDDIT).focus()
+    await press(document.body, "j")
+    expect(focusedChannel()).toBe(TELEGRAM.id)
+  })
+
   it("takes a row key that comes more than a second after g", async () => {
     await mount(<AdminBlogSharingScreen {...props([])} />)
     rowFor(REDDIT).focus()

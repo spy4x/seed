@@ -7,6 +7,12 @@ import { useHotkeys } from "@spy4x/preact-ui/hotkeys"
 import { LoadingSkeleton } from "@spy4x/preact-ui/loading-skeleton"
 import { PageHeader } from "@spy4x/preact-ui/page-header"
 import {
+  isApplePlatform,
+  isTypingTarget,
+  matchesHotkey,
+  parseHotkey,
+} from "@spy4x/platform/browser/hotkeys"
+import {
   type AdminBlogShareRow,
   type AdminBlogSharingResponse,
   type BlogShareResultsRequest,
@@ -126,16 +132,20 @@ export function AdminBlogSharingScreen(props: AdminBlogSharingScreenProps): JSX.
   }, [props.pending, sharing, dialog])
 
   useEffect(() => {
-    // Runs before the hotkeys' listener, so it sees every key, bound or not.
+    // Runs before the hotkeys' listener, so it sees every key, bound or not. A `g` counts as the
+    // shell's does: matched like a hotkey (Caps Lock, other layouts), never typed in a field.
+    const g = parseHotkey(`g`)
     let gAt = -Infinity
     const track = (event: KeyboardEvent) => {
       if ([`Shift`, `Control`, `Alt`, `Meta`].includes(event.key)) return
       const now = Date.now()
-      afterG.current = now - gAt < 1000
-      gAt = event.key === `g` && !event.ctrlKey && !event.metaKey && !event.altKey ? now : -Infinity
+      afterG.current = now - gAt <= 1000
+      const typed = event.isComposing || isTypingTarget(event.target as HTMLElement | null)
+      gAt = !typed && matchesHotkey(g, event, isApplePlatform()) ? now : -Infinity
     }
-    document.addEventListener(`keydown`, track, true)
-    return () => document.removeEventListener(`keydown`, track, true)
+    const doc = page.current?.ownerDocument
+    doc?.addEventListener(`keydown`, track, true)
+    return () => doc?.removeEventListener(`keydown`, track, true)
   }, [])
 
   const change = (change: BlogShareChange) => {
