@@ -357,10 +357,12 @@ function BlogVideoView(
         form={current ? state.form(kind) : null}
         errors={page.errors}
         pending={page.pending}
+        assetErrors={page.assetErrors}
         withdrawError={page.withdrawError}
         onChange={(form) => state.edit(kind, form)}
         onSave={() => void state.save(kind)}
         onApprove={() => void state.approve(kind)}
+        onUpload={(asset, file) => void state.upload(kind, asset, file)}
         onWithdraw={() => void state.withdraw(kind)}
         onWithdrawClose={state.closeWithdraw}
         fileUrl={state.fileUrl}

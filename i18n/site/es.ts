@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "Código en GitHub",
   "SiteFooter.issue": "Reportar un problema",
   "SiteFooter.quickStart": "Inicio rápido",
-  "SiteFooter.apiDocs": "Documentación de la API",
   "SiteFooter.docs": "Documentación",
   "SiteFooter.changelog": "Registro de cambios",
   "SiteFooter.status": "Qué funciona hoy",
