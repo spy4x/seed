@@ -23,6 +23,7 @@ import {
   startOffline as startOfflineLayer,
   stopOffline as stopOfflineLayer,
 } from "./offline/index.ts"
+import { pullOrKeep } from "./offline/device-copy.ts"
 import { createDeviceMemory } from "./offline/device-memory.ts"
 import { offlineNotes as notesOverLayer } from "./offline/notes-collection.ts"
 import { offlineTags as tagsOverLayer } from "./offline/tags-collection.ts"
@@ -434,6 +435,12 @@ export interface BenchmarkLocalData {
 /** The running layer, or `null` when the module is off or nobody is signed in. */
 export function currentLayer(): OfflineLayer | null {
   return offlineLayer()
+}
+
+/** Brings the device copy of a group up to date; does nothing when no layer runs. */
+export async function pullCopy(groupId: string): Promise<void> {
+  const layer = offlineLayer()
+  if (layer) await pullOrKeep(layer, groupId)
 }
 
 /**
