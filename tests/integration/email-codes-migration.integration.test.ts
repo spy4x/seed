@@ -13,7 +13,7 @@ import { PASSWORD_RESET_MAIL_JOB } from "@server/jobs/password-reset-mail.ts"
 import { applyMigrations, migrationNames } from "./migrations.ts"
 
 /**
- * The migration that swaps mailed links for mailed codes (#752), on a database that still holds
+ * The migration that swaps mailed links for mailed codes, on a database that still holds
  * link and reset mails queued before it. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME`
  * (`test:integration:throwaway`); it fails when they are missing rather than skipping.
  */

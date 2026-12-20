@@ -252,7 +252,7 @@ export const GROUPS: TestGroup[] = [
       `tests/deno-version.test.ts`,
     ],
   },
-  { flags: [`--allow-read=apps,libs,e2e`], paths: [`tests/no-issue-numbers-in-comments.test.ts`] },
+  { flags: [`--allow-read=apps,libs,e2e,tests,playwright.config.ts`], paths: [`tests/no-issue-numbers-in-comments.test.ts`] },
   { flags: [`--allow-read=e2e`], paths: [`tests/e2e-run-scripts.test.ts`] },
   {
     flags: [

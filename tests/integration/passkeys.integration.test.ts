@@ -39,7 +39,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 import { blockAfterFirstCheck } from "./late-block.ts"
 
 /**
- * Passkeys (#222) through the real routes and sign-in against a real Postgres: adding one, signing
+ * Passkeys through the real routes and sign-in against a real Postgres: adding one, signing
  * in with it, renaming and removing it, and the refusals around each. The passkeys are made in
  * software (`soft-authenticator.ts`), so every check of `@spy4x/server/webauthn` runs. The KV is a
  * map whose `take` gets and deletes in one step, as Valkey's does.

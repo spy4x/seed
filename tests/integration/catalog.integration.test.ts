@@ -39,7 +39,7 @@ import {
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The catalog (#466) against a real Postgres with every migration applied: the admin's writes and
+ * The catalog against a real Postgres with every migration applied: the admin's writes and
  * their audit rows, the version check, retried creates, colours, sizes and sold-out sizes, photos
  * and their images, categories, and what the public website may read.
  *

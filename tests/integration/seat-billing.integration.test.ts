@@ -25,7 +25,7 @@ import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 import { JOBS_ON_TEST_PLANS } from "./jobs-on-test-plans.ts"
 
 /**
- * Per-member billing (#205) against a real Postgres built from schema.sql, with the worker's outbox
+ * Per-member billing against a real Postgres built from schema.sql, with the worker's outbox
  * processor and a fake provider that can be down. Needs "DB_HOST", "DB_USER", "DB_PASS" and
  * "DB_NAME" (`test:integration:throwaway`); it fails when they are missing.
  */
