@@ -1,7 +1,5 @@
 # Publish a release
 
-> Also on the website: [seedsaas.com/docs/releases](https://seedsaas.com/docs/releases).
-
 How a version tag publishes your product's images to Docker Hub.
 
 **You need** the release pipeline set up as [the CI guide](woodpecker-ci-setup.md#releases) says,
