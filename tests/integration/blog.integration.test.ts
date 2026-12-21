@@ -816,7 +816,8 @@ Deno.test(`blog: a save that makes an original a translation while another save 
       while (true) {
         const [{ waiting }] = await sql<{ waiting: number }[]>`
           SELECT COUNT(*)::int AS waiting FROM pg_stat_activity
-          WHERE wait_event_type = 'Lock' AND query LIKE '%FOR SHARE%'
+          WHERE datname = current_database() AND wait_event_type = 'Lock'
+            AND query LIKE '%FOR SHARE%'
         `
         if (waiting > 0) break
         if (Date.now() > deadline) throw new Error(`the save did not wait for the other one`)
