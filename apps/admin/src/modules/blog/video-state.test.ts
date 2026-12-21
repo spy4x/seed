@@ -52,10 +52,12 @@ type Answer = (call: string, body: unknown) => AdminApiResult<unknown> | undefin
 function fakeRequest(videos: () => PostVideoDetail[], answer: Answer = () => undefined) {
   const calls: string[] = []
   const bodies: unknown[] = []
+  const inits: (RequestInit | undefined)[] = []
   const request = ((path: string, init?: RequestInit) => {
     const call = `${init?.method ?? `GET`} ${path}`
     calls.push(call)
-    const body = init?.body ? JSON.parse(String(init.body)) : undefined
+    inits.push(init)
+    const body = typeof init?.body === `string` ? JSON.parse(init.body) : undefined
     if (body !== undefined) bodies.push(body)
     const fallback = call === `GET ${API}/videos`
       ? ok({ videos: videos() })
@@ -64,7 +66,7 @@ function fakeRequest(videos: () => PostVideoDetail[], answer: Answer = () => und
       : ok({ video: videos()[0] })
     return Promise.resolve(answer(call, body) ?? fallback)
   }) as AdminFetch
-  return { request, calls, bodies }
+  return { request, calls, bodies, inits }
 }
 
 it(`reads the cuts and the post, and opens a draft's form at the post's publish time`, async () => {
@@ -307,4 +309,155 @@ it(`refuses a second action while one is on its way`, async () => {
   expect(await state.withdraw(PostVideoKind.VIDEO)).toBe(false)
   await first
   expect(calls.length - before).toBe(1)
+})
+
+const REFUSAL = `This is not a WebVTT file. Captions start with the line WEBVTT.`
+
+it(`uploads captions by their file name when the browser gave no type, then reads the cuts`, async () => {
+  const withCaptions = { ...draft, captions: true }
+  let current = draft
+  const { request, calls, inits } = fakeRequest(() => [current], (call) => {
+    if (!call.startsWith(`PUT`)) return undefined
+    current = withCaptions
+    return ok({ video: withCaptions })
+  })
+  const toasts = createToastStore()
+  const state = createVideoState(request, toasts)
+  await state.load(POST_ID)
+  const file = new File([`WEBVTT\n`], `Talk.VTT`)
+  expect(await state.upload(PostVideoKind.VIDEO, `captions`, file)).toBe(true)
+  expect(calls.slice(-2)).toEqual([`PUT ${API}/videos/video/captions`, `GET ${API}/videos`])
+  const init = inits.at(-2)!
+  expect(init.body).toBe(file)
+  expect(init.headers).toEqual({ "content-type": `text/vtt` })
+  expect(state.page.value.videos?.[0]?.captions).toBe(true)
+  expect(state.page.value.pending).toBe(null)
+  expect(toasts.list.value.at(-1)?.body).toBe(`Captions saved.`)
+})
+
+it(`uploads a thumbnail with the type the browser gave it`, async () => {
+  const { request, calls, inits } = fakeRequest(() => [draft])
+  const toasts = createToastStore()
+  const state = createVideoState(request, toasts)
+  await state.load(POST_ID)
+  const file = new File([`x`], `cover.png`, { type: `image/png` })
+  expect(await state.upload(PostVideoKind.VIDEO, `thumbnail`, file)).toBe(true)
+  expect(calls).toContain(`PUT ${API}/videos/video/thumbnail`)
+  expect(inits.find((init) => init?.method === `PUT`)?.headers).toEqual({
+    "content-type": `image/png`,
+  })
+  expect(toasts.list.value.at(-1)?.body).toBe(`Thumbnail saved.`)
+})
+
+it(`sends a file of another type as it is, so the server's refusal shows next to its row`, async () => {
+  const { request, calls, inits } = fakeRequest(() => [draft], (call) => {
+    if (call.startsWith(`PUT`)) return fail(415, { message: REFUSAL, reason: `FILE_TYPE` })
+  })
+  const toasts = createToastStore()
+  const state = createVideoState(request, toasts)
+  await state.load(POST_ID)
+  const file = new File([`1\n`], `talk.srt`, { type: `application/x-subrip` })
+  expect(await state.upload(PostVideoKind.VIDEO, `captions`, file)).toBe(false)
+  expect(inits.find((init) => init?.method === `PUT`)?.headers).toEqual({
+    "content-type": `application/x-subrip`,
+  })
+  expect(state.page.value.assetErrors).toEqual({ captions: REFUSAL })
+  expect(state.page.value.pending).toBe(null)
+  expect(toasts.list.value.length).toBe(0)
+  expect(calls.filter((call) => call === `GET ${API}/videos`).length).toBe(1)
+})
+
+it(`a refusal of one asset keeps the other's error, and a new upload of it clears its own`, async () => {
+  let refuse = true
+  const { request } = fakeRequest(() => [draft], (call) => {
+    if (!call.startsWith(`PUT`)) return undefined
+    if (call.endsWith(`/thumbnail`)) return fail(422, { message: `Not an image.` })
+    return refuse ? fail(415, { message: REFUSAL }) : undefined
+  })
+  const state = createVideoState(request, createToastStore())
+  await state.load(POST_ID)
+  const file = new File([`x`], `a.vtt`)
+  await state.upload(PostVideoKind.VIDEO, `captions`, file)
+  await state.upload(PostVideoKind.VIDEO, `thumbnail`, file)
+  expect(state.page.value.assetErrors).toEqual({ captions: REFUSAL, thumbnail: `Not an image.` })
+  refuse = false
+  await state.upload(PostVideoKind.VIDEO, `captions`, file)
+  expect(state.page.value.assetErrors).toEqual({ thumbnail: `Not an image.` })
+})
+
+it(`refuses a second upload, and an upload during a save, without a request`, async () => {
+  const { request, calls } = fakeRequest(() => [draft])
+  const state = createVideoState(request, createToastStore())
+  await state.load(POST_ID)
+  const before = calls.length
+  const file = new File([`x`], `a.vtt`)
+  const first = state.upload(PostVideoKind.VIDEO, `captions`, file)
+  expect(state.page.value.pending).toBe(`captions`)
+  expect(await state.upload(PostVideoKind.VIDEO, `thumbnail`, file)).toBe(false)
+  expect(await state.save(PostVideoKind.VIDEO)).toBe(false)
+  await first
+  expect(calls.slice(before).filter((call) => call.startsWith(`PUT`)).length).toBe(1)
+  const save = state.save(PostVideoKind.VIDEO)
+  expect(await state.upload(PostVideoKind.VIDEO, `captions`, file)).toBe(false)
+  await save
+})
+
+it(`refuses an upload for a kind that has no cut`, async () => {
+  const { request, calls } = fakeRequest(() => [draft])
+  const state = createVideoState(request, createToastStore())
+  await state.load(POST_ID)
+  const before = calls.length
+  expect(await state.upload(PostVideoKind.SHORT, `captions`, new File([`x`], `a.vtt`))).toBe(false)
+  expect(calls.length).toBe(before)
+  expect(state.page.value.pending).toBe(null)
+})
+
+it(`replacing a file of an approved cut reads it back as a draft and opens its form`, async () => {
+  let current = approved
+  const { request } = fakeRequest(() => [current], (call) => {
+    if (!call.startsWith(`PUT`)) return undefined
+    current = { ...approved, status: PostVideoStatus.DRAFT, approvedAt: null, thumbnail: true }
+    return ok({ video: current })
+  })
+  const state = createVideoState(request, createToastStore())
+  await state.load(POST_ID)
+  expect(state.form(PostVideoKind.VIDEO)).toBe(null)
+  await state.upload(
+    PostVideoKind.VIDEO,
+    `thumbnail`,
+    new File([`x`], `c.png`, { type: `image/png` }),
+  )
+  expect(state.page.value.videos?.[0]?.status).toBe(PostVideoStatus.DRAFT)
+  expect(state.form(PostVideoKind.VIDEO)?.publishAt).toBe(POST_TIME)
+})
+
+it(`a refused upload leaves an approved cut approved, unless the cut went stale`, async () => {
+  let reason = `FILE_TOO_LARGE`
+  const { request, calls } = fakeRequest(() => [approved], (call) => {
+    if (call.startsWith(`PUT`)) return fail(413, { message: `Too big.`, reason })
+  })
+  const state = createVideoState(request, createToastStore())
+  await state.load(POST_ID)
+  const file = new File([`x`], `c.png`, { type: `image/png` })
+  await state.upload(PostVideoKind.VIDEO, `thumbnail`, file)
+  expect(state.page.value.videos?.[0]?.status).toBe(PostVideoStatus.APPROVED)
+  expect(calls.filter((call) => call === `GET ${API}/videos`).length).toBe(1)
+  reason = `VIDEO_ALREADY_SENT`
+  await state.upload(PostVideoKind.VIDEO, `thumbnail`, file)
+  expect(calls.filter((call) => call === `GET ${API}/videos`).length).toBe(2)
+  expect(state.page.value.assetErrors.thumbnail).toBe(`Too big.`)
+})
+
+it(`a new post starts without the last post's upload errors`, async () => {
+  const { request } = fakeRequest(
+    () => [draft],
+    (call) =>
+      call.startsWith(`PUT`) || call.includes(`00ee`) ? fail(415, { message: REFUSAL }) : undefined,
+  )
+  const state = createVideoState(request, createToastStore())
+  await state.load(POST_ID)
+  await state.upload(PostVideoKind.VIDEO, `captions`, new File([`x`], `a.srt`))
+  expect(state.page.value.assetErrors).toEqual({ captions: REFUSAL })
+  await state.load(`0195f0b4-3c1e-7a00-8000-0000000000ee`)
+  expect(state.page.value.assetErrors).toEqual({})
 })

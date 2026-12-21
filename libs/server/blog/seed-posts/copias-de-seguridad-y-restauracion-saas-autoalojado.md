@@ -29,9 +29,9 @@ restaura una copia en una base de repuesto y comprueba que las tablas están. Ha
 tienes una carpeta llena de esperanza.
 
 Un servidor de precio fijo es toda la idea de Seed, y lo que frena a la gente para autoalojar es el
-miedo a perder los datos. Por eso este post trata de la copia que trae Seed: qué guarda, cómo
-ensayar la restauración y, con la misma claridad, lo que no hace. Los comandos salen de la
-[guía de copias de seguridad](/es/docs/backups) y de la
+miedo a perder los datos. Seed trae una copia que hace la parte diaria en cuanto la activas. El
+ensayo te toca a ti, porque solo tú puedes comprobar tu bucket y tu contraseña. Los comandos de
+abajo salen de la [guía de copias de seguridad](/es/docs/backups) y de la
 [guía de restauración](/es/docs/restore).
 
 ## ¿Qué tiene que copiar un SaaS autoalojado?
@@ -63,11 +63,11 @@ los problemas con el primero.
 
 Tres ajustes importan más que el proveedor:
 
-1. **Una clave solo para ese bucket**, que pueda leer, escribir y borrar ahí y en ningún otro sitio.
-2. **Versionado u object lock en el bucket**, si el proveedor lo tiene. La clave está en el
-   servidor, y quien se haga con el servidor podría borrar también las copias. Este ajuste convierte
-   «me borraron el servidor» en una mala tarde y no en una empresa cerrada.
-3. **La contraseña del repositorio fuera del servidor.** Sin ella no se puede leer ninguna
+1. Una clave solo para ese bucket, que pueda leer, escribir y borrar ahí y en ningún otro sitio.
+2. Versionado u object lock en el bucket, si el proveedor lo tiene. La clave está en el servidor, y
+   quien se haga con el servidor podría borrar también las copias. Con este ajuste, «me borraron el
+   servidor» te cuesta una tarde.
+3. La contraseña del repositorio, guardada lejos del servidor. Sin ella no se puede leer ninguna
    instantánea, ni un atacante ni tú.
 
 ## ¿Cómo hace Seed la copia?
@@ -78,29 +78,33 @@ cada 24 horas
 en un repositorio de [restic](https://restic.net), que cifra cada instantánea y solo transfiere lo
 que cambió desde la anterior.
 
-Unas cuantas decisiones de ese script marcan la diferencia entre una copia y un archivo que lo
-parece:
+Unas cuantas decisiones de ese script determinan si tienes una copia o un archivo que solo lo parece.
 
-- **restic lanza `pg_dump` él mismo** y no guarda nada si `pg_dump` falla, así que un volcado
-  cortado a medias nunca se convierte en instantánea. `pg_dump` exporta de forma consistente
-  mientras la app sigue leyendo y escribiendo, y no bloquea a otros usuarios
-  ([documentación de Postgres](https://www.postgresql.org/docs/current/app-pgdump.html)), así que
-  la app no se para.
-- **El volcado usa la versión de Postgres del propio servidor.** La imagen de la copia se construye
-  sobre la imagen de la base
-  ([infra/backup/Dockerfile](https://github.com/spy4x/seed/blob/main/infra/backup/Dockerfile)), así
-  que `pg_dump` y `pg_restore` nunca van por detrás del servidor.
-- **El volcado no se comprime.** Comprime restic, y solo encuentra lo que no cambió en datos sin
-  comprimir, así que el volcado diario de una base que apenas cambia ocupa poco.
-- **Las instantáneas viejas se van aclarando.** Se quedan todas las de los últimos dos días, luego
-  una por día durante una semana, una por semana durante un mes y una por mes durante medio año
-  ([`forget` de restic](https://restic.readthedocs.io/en/stable/060_forget.html)).
-- **Una ejecución interrumpida recoge lo suyo.** Un reinicio o el OOM killer pueden dejar un
-  bloqueo de restic; cada ejecución quita primero los bloqueos caducados, y la que encuentra uno
-  vivo lo vuelve a intentar en una hora.
+restic lanza `pg_dump` él mismo y no guarda nada si `pg_dump` falla, así que un volcado cortado a
+medias nunca se convierte en instantánea. `pg_dump` exporta de forma consistente mientras la app
+sigue leyendo y escribiendo, y no bloquea a otros usuarios
+([documentación de Postgres](https://www.postgresql.org/docs/current/app-pgdump.html)), así que la
+app no se para.
 
-Activarla es el perfil `backup` y cuatro variables en el archivo de entorno, y luego un despliegue. El perfil está apagado
-hasta que lo configuras, así que un producto nuevo no tiene copia hasta entonces.
+El volcado usa la versión de Postgres del propio servidor. La imagen de la copia se construye sobre
+la imagen de la base
+([infra/backup/Dockerfile](https://github.com/spy4x/seed/blob/main/infra/backup/Dockerfile)), así
+que `pg_dump` y `pg_restore` nunca van por detrás del servidor.
+
+El script deja el volcado sin comprimir. Lo comprime restic, que solo encuentra lo que no cambió en
+datos sin comprimir, así que el volcado diario de una base que apenas cambia ocupa poco.
+
+Las instantáneas viejas se van aclarando con el tiempo. Se quedan todas las de los últimos dos días,
+luego una por día durante una semana, una por semana durante un mes y una por mes durante medio año
+([`forget` de restic](https://restic.readthedocs.io/en/stable/060_forget.html)).
+
+Una ejecución interrumpida recoge lo suyo. Un reinicio o el OOM killer pueden dejar un bloqueo de
+restic, así que cada ejecución quita primero los bloqueos caducados. La que encuentra uno vivo lo
+vuelve a intentar en una hora.
+
+Para activarla hacen falta el perfil `backup`, cuatro variables en el archivo de entorno y un
+despliegue. El perfil está apagado hasta que lo configuras, así que un producto nuevo no tiene copia
+hasta entonces.
 
 ## ¿Cómo sabes que la copia sigue funcionando?
 
@@ -111,7 +115,8 @@ maneras:
   más de dos días.
 - La alerta `BackupMissing`
   ([infra/configs/alerts.yml](https://github.com/spy4x/seed/blob/main/infra/configs/alerts.yml))
-  manda el mismo aviso a ntfy.
+  manda el mismo aviso a ntfy, y `BackupNeverSucceeded` salta cuando las ejecuciones fallan y
+  ninguna se completó en los últimos 14 días, como una copia que no funcionó ni una vez.
 - La página System del panel de administración avisa cuando la última copia tiene 26 horas y muestra
   un error a partir de 48
   ([libs/domain/identity/admin-system.ts](https://github.com/spy4x/seed/blob/main/libs/domain/identity/admin-system.ts)).
@@ -121,9 +126,8 @@ responde.
 
 ## ¿Cómo demuestras que la restauración funciona?
 
-Restaurando. No todo el servidor: una instantánea en una base de repuesto, al lado de la real,
-mientras la app sigue en marcha. En Seed, en el servidor y en la carpeta de la app (`<db>` es tu
-`DB_NAME`):
+Restaurando una instantánea en una base de repuesto, al lado de la real, mientras la app sigue en
+marcha. En Seed, en el servidor y en la carpeta de la app (`<db>` es tu `DB_NAME`):
 
 ```sh
 deno task compose exec db psql -d postgres -c 'CREATE DATABASE "<db>_restore_test"'
@@ -132,9 +136,11 @@ deno task compose run --rm -e PGDATABASE=<db>_restore_test backup restore <snaps
 deno task compose exec db psql -d <db>_restore_test -c '\dt'
 ```
 
-La segunda línea lista las instantáneas y no cambia nada; la tercera carga la que indicas. La lista
-de tablas debe coincidir con la de la base real. Después borra la base de repuesto. Son unos
-minutos, y a partir de ahí «tenemos copias» es un hecho y no una sensación.
+La segunda línea lista las instantáneas y no cambia nada. La tercera carga la que indicas, y la
+lista de tablas de la última línea debe coincidir con la de la base real.
+
+Después borra la base de repuesto. Son unos minutos, y a partir de ahí «tenemos copias» es algo que
+has visto con tus propios ojos.
 
 Hazlo una vez al activar la copia, y otra vez tras cualquier cambio grande: una versión nueva de
 Postgres, un bucket nuevo, una contraseña nueva.
@@ -144,48 +150,45 @@ en cada pull request, copian una base con el script real, la restauran en una va
 filas
 ([infra/backup/restore.test.sh](https://github.com/spy4x/seed/blob/main/infra/backup/restore.test.sh)).
 La misma prueba mata una ejecución a medias y comprueba que la siguiente sale bien, y mantiene
-separados dos proyectos que comparten repositorio. Eso demuestra el script; tu bucket, tu clave y tu
-contraseña solo los demuestra tu propio ensayo.
+separados dos proyectos que comparten repositorio. Eso prueba el script. Tu bucket, tu clave y tu
+contraseña solo los comprueba tu propio ensayo.
 
 ## ¿Cómo se restaura de verdad?
 
 Despacio y sin sobrescribir nada. Todos los comandos están en la
-[guía de restauración](/es/docs/restore); estas son las ideas detrás:
+[guía de restauración](/es/docs/restore), y estos son los pasos detrás:
 
-1. **Aparta la base dañada, nunca escribas encima.** Para la app, renombra la base y crea una vacía.
-   La restauración rechaza una base con tablas, para que nunca se mezclen dos estados.
-2. **Elige la instantánea por su fecha.** La más reciente no siempre es la buena: una instantánea
-   hecha después del daño contiene el daño. Por eso `restore` no tiene valor por defecto y dice qué
-   instantánea y de qué hora antes de cargar nada.
-3. **Cárgala en una sola transacción.** Una restauración que falla a medias deja una base vacía, no
-   medio llena (`pg_restore --single-transaction`,
+1. Para la app, renombra la base dañada y crea una vacía. La restauración rechaza una base con
+   tablas, para que nunca se mezclen dos estados.
+2. Elige la instantánea por su fecha. Una instantánea hecha después del daño contiene el daño, así
+   que la más reciente no siempre es la buena. Por eso `restore` no tiene valor por defecto y dice
+   qué instantánea y de qué hora antes de cargar nada.
+3. Cárgala en una sola transacción. Si la restauración falla a medias, se deshace y la base queda
+   vacía (`pg_restore --single-transaction`,
    [documentación de Postgres](https://www.postgresql.org/docs/current/app-pgrestore.html)).
-4. **Reinicia la caché y luego la app.** Las migraciones más nuevas que la instantánea se aplican
-   como en cualquier arranque.
-5. **Trae los archivos de la misma noche** que la base.
+4. Reinicia la caché y luego la app. Las migraciones más nuevas que la instantánea se aplican como
+   en cualquier arranque.
+5. Trae los archivos de la misma noche que la base.
 
 En un servidor nuevo, deja la copia apagada hasta terminar la restauración. Si no, el servidor nuevo
 guarda cada día su base vacía en el mismo repositorio, y tras siete ejecuciones la limpieza empieza a
-borrar las instantáneas del servidor viejo. Prefiero que lo leas aquí a que lo descubras tú.
+borrar las instantáneas del servidor viejo. Esa lección sale más barata leída aquí.
 
 ## ¿Qué no hace la copia de Seed?
 
-- **No hay recuperación a un punto en el tiempo.** Es un volcado al día, así que un fallo puede
-  costar hasta un día de escrituras. Seed no archiva el WAL; si una hora de pedidos perdidos es
-  demasiado para tu producto, eso lo necesitas aparte.
-- **No relee por sí sola los datos guardados.** `restic check` verifica la estructura del
-  repositorio y `--read-data` lee cada pack guardado
+- No recupera a un punto cualquiera en el tiempo. Es un volcado al día, así que un fallo puede
+  costar hasta un día de escrituras, y para la mayoría de los productos en un servidor ese es el
+  trato justo. Seed no archiva el WAL. Si una hora de pedidos perdidos es demasiado para tu
+  producto, eso lo necesitas aparte.
+- No relee por sí sola los datos guardados. `restic check` verifica la estructura del repositorio
+  y `--read-data` lee cada pack guardado
   ([documentación de restic](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)),
   pero el script no ejecuta ninguno de los dos. Puedes lanzarlo a mano:
   `deno task compose run --rm backup restic check --read-data-subset=10%`.
-- **No ensaya la restauración por ti.** La CI prueba el script, no tu bucket.
-- **No guarda el archivo de entorno**, a propósito, y no escribe por SSH: el repositorio tiene que
-  ser un bucket S3.
-- **Está apagada hasta que la enciendes.**
-
-Es seguridad cotidiana y honesta para un servidor, no la de un banco. Para la mayoría de los
-productos es la medida justa: el hueco peligroso rara vez es la hora perdida, sino la copia que nadie
-restauró nunca.
+- No ensaya la restauración por ti. La CI prueba el script, y tu bucket te toca comprobarlo a ti.
+- No guarda el archivo de entorno, a propósito.
+- No escribe por SSH: el repositorio tiene que ser un bucket S3.
+- Está apagada hasta que la enciendes.
 
 ## Te toca
 

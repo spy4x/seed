@@ -170,6 +170,17 @@ export enum AuthAuditEventType {
    * the tool runs, so a call refused for its arguments has its row too.
    */
   OPERATOR_TOKEN_MCP_CALL = 48,
+  /**
+   * An operator started a read-only "view as" session of the person. The row is on the
+   * person; `identifier` is `operator:<id>`.
+   */
+  VIEW_AS_STARTED = 49,
+  /**
+   * The person's "view as" session ended: signed out, ended from the person's devices, by a
+   * password change, by its 30 minutes running out, or by the operator's deletion. Written by the
+   * database when the view's row goes, once per view. On the person; `identifier` is `operator:<id>`.
+   */
+  VIEW_AS_ENDED = 50,
 }
 
 export const authAuditBaseSchema = type({
@@ -215,6 +226,8 @@ export const authAuditBaseSchema = type({
     AuthAuditEventType.OPERATOR_TOKEN_REFUSED,
     AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR,
     AuthAuditEventType.OPERATOR_TOKEN_MCP_CALL,
+    AuthAuditEventType.VIEW_AS_STARTED,
+    AuthAuditEventType.VIEW_AS_ENDED,
   ),
   identifier: "string <= 320 | null = null",
   ip: "string <= 45 | null = null",

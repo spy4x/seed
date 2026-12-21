@@ -1,7 +1,5 @@
 # Trials, failed payments and cancelling
 
-> Also on the website: [seedsaas.com/docs/billing-lifecycle](https://seedsaas.com/docs/billing-lifecycle).
-
 This page explains what happens to a group's plan from checkout to cancellation, and which mails the
 owner gets on the way.
 
@@ -39,6 +37,10 @@ The webhook keeps these rules:
   id. A job the worker gave up on leaves its step's column empty: cancel or refund that
   subscription in Stripe by hand. After a transfer of ownership the old owner's subscription is no longer held for good, so the
   new owner's takes over as usual.
+- A transfer of ownership of a group whose subscription still renews queues the worker's job
+  `billing.handover-cancel`, which sets that subscription to cancel at the end of its paid period.
+  It retries with backoff while Stripe fails, and leaves alone a subscription that has ended, is
+  already cancelled, or belongs to the new owner's customer. The cancel's own event updates the row.
 - A bad signature gets 400. An event the app does not handle gets 200, so Stripe stops sending it.
   A failure while storing gets 500, so Stripe retries.
 

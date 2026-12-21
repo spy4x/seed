@@ -291,6 +291,23 @@ describe(`the admin group list`, () => {
     expect(calls).toEqual([[`search`, { ...filter, status: `any`, page: 1 }]])
   })
 
+  it(`clears the status from the empty state as the bar does, keeping the search, and only while one is set`, async () => {
+    const calls: unknown[][] = []
+    const none = { groups: [], total: 0, page: 1, pageSize: 25 }
+    const query = { ...ADMIN_GROUP_NO_FILTER, query: `zed` }
+    await mount(<AdminGroupsListScreen {...listProps(calls, { list: none, filter: query })} />)
+    expect(has(`[data-e2e=admin-groups-clear]`)).toBe(false)
+
+    const filter = { ...query, status: `active` as const, page: 2 }
+    await mount(<AdminGroupsListScreen {...listProps(calls, { list: none, filter })} />)
+    await click(`[data-e2e=admin-groups-clear]`)
+    await click(`[data-e2e=filter-clear]`)
+    expect(calls).toEqual([
+      [`search`, { ...query, page: 1 }],
+      [`search`, { ...query, page: 1 }],
+    ])
+  })
+
   it(`sorts by a pressed column alone while the list is in its default order`, async () => {
     const calls: unknown[][] = []
     await mount(<AdminGroupsListScreen {...listProps(calls)} />)

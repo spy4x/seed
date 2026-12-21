@@ -43,6 +43,22 @@ Deno.test("planDeploy sends files and the env file to the host and a staging sib
   ])
 })
 
+Deno.test("planDeploy resets copied file modes but keeps the env file private", () => {
+  const [files, envFile] = planDeploy(
+    { SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" },
+    ENV_FILE,
+  )
+  // Without the reset, a checkout updated under umask 077 sends every tracked file as mode 600.
+  // `-a` keeps modes, so the reset alone decides them: `X` keeps a script executable, and
+  // `--executability` would do nothing.
+  expect(files.args).toContain("-avhz")
+  expect(files.args.filter((arg) => arg.startsWith(`--chmod=`))).toEqual([
+    "--chmod=Du=rwx,Dgo=rx,Fu=rwX,Fgo=rX",
+  ])
+  expect(files.args).not.toContain("--executability")
+  expect(envFile.args).toContain("--chmod=F600")
+})
+
 Deno.test("planDeploy's file copy does not keep a file because it is newer on the server", () => {
   const [files] = planDeploy({ SSH_TO_SERVER: "h", PATH_ON_SERVER: "/srv/app" }, ENV_FILE)
   // rsync's `-u` (`--update`) skips every file whose copy on the receiver is newer. Short options
@@ -249,6 +265,8 @@ async function safeValues(): Promise<Record<string, string>> {
     ENV: "prod",
     SSH_TO_SERVER: "deploy@home.example.net",
     PATH_ON_SERVER: "/srv/app",
+    PROXY_HTTPS_HOST_PORT: "443",
+    PROXY_HTTP_HOST_PORT: "80",
   }
 }
 
@@ -367,7 +385,7 @@ Deno.test("no deploy step is planned for an env file that holds an example passw
   await expect(planFromEnvFile(ENV_FILE, reader(files))).rejects.toThrow("KV_PASSWORD")
 })
 
-Deno.test("a deploy whose env file keeps the example's ENV=dev, or sets none, is refused", async () => {
+Deno.test("a deploy whose env file keeps the example's ENV=dev, sets another value or none, is refused", async () => {
   const example = await readEnvFile(EXAMPLE_ENV_FILE)
   expect(example.ENV).toBe("dev")
   const safe = await safeValues()
@@ -377,6 +395,11 @@ Deno.test("a deploy whose env file keeps the example's ENV=dev, or sets none, is
   }
   await expect(planFromEnvFile(ENV_FILE, reader(files))).rejects.toThrow(
     `${ENV_FILE} sets ENV=dev, and a server runs ENV=prod only`,
+  )
+
+  files[ENV_FILE] = { ...safe, ENV: "preview" }
+  await expect(planFromEnvFile(ENV_FILE, reader(files))).rejects.toThrow(
+    `${ENV_FILE} sets ENV=preview`,
   )
 
   const { ENV: _, ...withoutEnv } = safe
@@ -401,6 +424,27 @@ async function planWith(changes: Record<string, string | undefined>): Promise<nu
     return (err as Error).message
   }
 }
+
+Deno.test("a deploy refuses a proxy port that listens on this machine only, and names the variable", async () => {
+  for (const name of ["PROXY_HTTPS_HOST_PORT", "PROXY_HTTP_HOST_PORT"]) {
+    const other = name === "PROXY_HTTPS_HOST_PORT" ? "PROXY_HTTP_HOST_PORT" : "PROXY_HTTPS_HOST_PORT"
+    const port = name === "PROXY_HTTPS_HOST_PORT" ? "443" : "80"
+    for (const ok of [port, `0.0.0.0:${port}`, `192.0.2.10:${port}`]) {
+      expect(await planWith({ [name]: ok })).toBe(7)
+    }
+    for (const bad of [`127.0.0.1:${port}`, `127.5.5.5:${port}`, `localhost:${port}`, `[::1]:${port}`]) {
+      const message = String(await planWith({ [name]: bad }))
+      expect(message).toContain(`${ENV_FILE} keeps the proxy on this machine in ${name}`)
+      expect(message).not.toContain(other + `,`)
+      expect(message).toContain(`Set PROXY_HTTPS_HOST_PORT=443 and PROXY_HTTP_HOST_PORT=80`)
+    }
+    for (const missing of [undefined, ``]) {
+      expect(String(await planWith({ [name]: missing }))).toContain(`in ${name}`)
+    }
+  }
+  expect(String(await planWith({ PROXY_HTTPS_HOST_PORT: `127.0.0.1:443`, PROXY_HTTP_HOST_PORT: `` })))
+    .toContain(`in PROXY_HTTPS_HOST_PORT, PROXY_HTTP_HOST_PORT`)
+})
 
 Deno.test("a deploy without MPA_DOMAIN and without the mpa profile goes ahead", async () => {
   expect(await planWith({ MPA_DOMAIN: "", COMPOSE_PROFILES: "monitoring,files" })).toBe(7)
@@ -498,7 +542,14 @@ async function filledExample(): Promise<Record<string, string>> {
   )
   for (const name of EXAMPLE_SECRETS) filled[name] = `real-${name}`
   // A filled MPA_DOMAIN goes with the website's profile, or the deploy refuses the pair.
-  return { ...filled, ENV: "prod", COMPOSE_PROFILES: `${filled.COMPOSE_PROFILES},mpa` }
+  return {
+    ...filled,
+    ENV: "prod",
+    COMPOSE_PROFILES: `${filled.COMPOSE_PROFILES},mpa`,
+    // The example keeps the proxy on loopback for developers; a server needs the bare ports.
+    PROXY_HTTPS_HOST_PORT: "443",
+    PROXY_HTTP_HOST_PORT: "80",
+  }
 }
 
 Deno.test("a copy of the example file with its values filled in deploys: no name is missing", async () => {

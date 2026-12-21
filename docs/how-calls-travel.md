@@ -22,7 +22,8 @@ An edit of a note's title, from one tab until another tab of a member shows it.
    (`apps/api/routes/call.ts`) serve one table of operations (`apps/api/services/realtimeHub.ts`).
    `note.update` (`apps/api/features/notes/operations.ts`) parses the payload and puts a
    `NoteUpdateCommand` on the command bus.
-5. **Bus.** The session gate (`apps/api/cqrs/session-gate.ts`), then the idempotency and
+5. **Bus.** The session gate and, for a command, the refusal of a read-only "view as" session
+   (`apps/api/cqrs/session-gate.ts`), then the idempotency and
    entitlement middlewares (`apps/api/cqrs/+init.ts`), then the handler
    (`createNoteUpdateHandler`, `apps/api/features/notes/handlers.ts`), which checks the role.
 6. **Postgres.** `PostgresNoteRepository.update` (`libs/server/notes/postgres-note-repository.ts`)
@@ -245,9 +246,9 @@ typed name, then the password, so a refused request spends no password check. On
 demotes the old owner to admin before it promotes the new one: the partial unique index
 `group_members_one_owner_key` allows one owner row per group and cannot be deferred. The old owner's
 admin links are revoked, and their viewer and editor links stay; the new owner's links stay. The new
-owner gets a web push. A subscription that still renews refuses the transfer
-(`SUBSCRIPTION_RENEWS`); after it, the old owner's billing customer is handed over and the new owner
-checks out with their own ([billing for operators](billing-operator.md#transfer-of-ownership)).
+owner gets a web push. The old owner's billing customer is handed over, a subscription that still
+renews gets its cancel at the end of its paid period queued for the worker, and the new owner checks
+out with their own ([billing for operators](billing-operator.md#transfer-of-ownership)).
 
 Moving all of a group's data: `POST /api/groups/:id/move-all` takes `{
 toGroupId }`, and the socket command `group.moveAll` takes `{ groupId, toGroupId }`. One transaction

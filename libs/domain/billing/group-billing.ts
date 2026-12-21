@@ -5,6 +5,7 @@ import {
   findPlan,
   FREE_PLAN_ID,
   freePlanAllowsNothing,
+  isGroupPlan,
   type Plan,
   PLANS,
   priceOf,
@@ -100,7 +101,9 @@ export function toGroupBilling(
     : null
   const seatPeriod = subscription?.period ?? BillingPeriod.Monthly
   const seatAmount = seatPlan && priceOf(seatPlan, seatPeriod)
-  const giving = enabled && giftIsActive(gift, now) && findPlan(gift.planId, plans) ? gift : null
+  const giving = enabled && giftIsActive(gift, now) && isGroupPlan(findPlan(gift.planId, plans))
+    ? gift
+    : null
   return {
     enabled,
     planId: enabled ? effectivePlanId(subscription, now, graceDays, plans, gift) : FREE_PLAN_ID,
