@@ -166,7 +166,7 @@ function Versions(
   useEffect(() => {
     queueMicrotask(() => {
       const dialog = root.current?.closest(`dialog`)
-      const active = document.activeElement
+      const active = dialog?.ownerDocument.activeElement ?? null
       if (
         !dialog || active === dialog || active === dialog.querySelector(`header button`) ||
         !dialog.contains(active)
