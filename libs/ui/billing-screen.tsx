@@ -321,6 +321,19 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
         </span>
       </>
     )
+    // Monthly chosen: one quiet line says what the year would cost, so the cheaper option is seen.
+    // A saving means the plan sells yearly; the null check only narrows the type.
+    const offer = !yearly && saving > 0 && paid.yearlyAmount !== null && (
+      <span class="block text-muted" data-e2e="billing-yearly-offer">
+        {t.t(
+          paid.perSeat ? `GroupBillingPanel.yearlyOfferMember` : `GroupBillingPanel.yearlyOffer`,
+          {
+            price: money(paid.yearlyAmount),
+            amount: money(saving),
+          },
+        )}
+      </span>
+    )
     // A flat plan costs the same however many join, so its sentences never say "per member".
     const cap = paid.entitlements.limits.maxMembers
     const whole = cap === null
@@ -349,6 +362,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           <p>
             {paid.perSeat ? forGroup : whole}
             {savingText}
+            {offer}
           </p>
         </div>
       )
@@ -369,6 +383,7 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
               price: money(price),
             })}
           {savingText}
+          {offer}
         </p>
       )
     body = sellsYearly
@@ -400,16 +415,39 @@ function PlanSummary(props: GroupBillingPanelProps & { billing: GroupBilling }):
           if (!pending) onCheckout?.(paid.id, chosen)
         }}
       >
-        {withTrial
-          ? t.t(`GroupBillingPanel.startTrial`, { count: paid.trialDays })
-          : start
-          ? t.t(`GroupBillingPanel.continueToPayment`)
-          : t.t(`GroupBillingPanel.upgrade`, { plan: pro })} {opensStripe}
+        {withTrial ? t.t(`GroupBillingPanel.startTrial`, { count: paid.trialDays }) : start
+          ? t.t(
+            yearly
+              ? `GroupBillingPanel.continueToPaymentYear`
+              : `GroupBillingPanel.continueToPayment`,
+          )
+          : t.t(yearly ? `GroupBillingPanel.upgradeYear` : `GroupBillingPanel.upgrade`, {
+            plan: pro,
+          })} {opensStripe}
         {start && <IconArrowUpRight class="size-4" aria-hidden="true" />}
       </Button>
     )
+    // What a yearly checkout takes and renews at, the amount named twice; a per-member plan whose
+    // members are not read yet has no total to name.
+    const yearTotal = !yearly
+      ? null
+      : !paid.perSeat
+      ? price
+      : memberCount === null
+      ? null
+      : price * memberCount
     fine = !billing.subscribed && !confirming && (
       <>
+        {yearTotal !== null && (
+          <span class="block" data-e2e="billing-renewal">
+            {withTrial
+              ? t.t(`GroupBillingPanel.renewsYearTrial`, {
+                count: paid.trialDays,
+                amount: money(yearTotal),
+              })
+              : t.t(`GroupBillingPanel.renewsYear`, { amount: money(yearTotal) })}
+          </span>
+        )}
         {trialUsed && (
           <span class="block" data-e2e="billing-trial-used">
             {t.t(`GroupBillingPanel.trialUsed`)}
