@@ -50,11 +50,11 @@ CodeFast. يتضمّن تسجيل الدخول عبر Google أو رابط سح�
 | --------------------------------------------------------------------- | -------------------------------- | --------------------------- | ----------------------------------------- | --------------------- | -------------------------------------- |
 | [ShipFast](https://shipfa.st/)                                        | 199 أو 249 دولارًا مرة واحدة      | مدفوع، دون إعادة توزيع      | Next.js؛ MongoDB أو Supabase              | غير مذكورة            | Vercel كخيار مجاني                     |
 | [Seed](https://github.com/spy4x/seed)                                 | مجاني                            | MIT                         | Deno وHono وPreact؛ Postgres              | نعم، مع الدفع لكل عضو | خادم Linux واحد خاص بك، Docker Compose |
-| [Open SaaS](https://github.com/wasp-lang/open-saas)                   | مجاني                            | MIT                         | Wasp (React وNode.js وPrisma)؛ Postgres   | غير مذكورة            | Railway أو Fly.io بأمر واحد            |
+| [Open SaaS](https://github.com/wasp-lang/open-saas)                   | مجاني                            | MIT                         | Wasp مع React وNode.js وPrisma؛ Postgres  | غير مذكورة            | Railway أو Fly.io بأمر واحد            |
 | [ShipFree](https://github.com/revokslab/shipfree)                     | مجاني                            | MIT                         | Next.js وBun وDrizzle؛ Postgres           | غير مذكورة            | Vercel أو Docker                       |
 | [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)        | مجاني                            | MIT                         | Next.js وDrizzle؛ Postgres                | Owner وMember         | Vercel                                 |
 | [Ixartz SaaS Boilerplate](https://github.com/ixartz/SaaS-Boilerplate) | مجاني، مع نسخ مدفوعة             | MIT (النسخة المجانية)       | Next.js وClerk وDrizzle                   | نعم                   | غير مذكورة؛ Node.js 24+                |
-| [Makerkit](https://makerkit.dev/pricing)                              | 299 أو 599 دولارًا مرة واحدة      | مدفوع؛ نسخة Lite بترخيص MIT | Next.js أو React Router أو TanStack Start | نعم                   | غير مذكورة                             |
+| [Makerkit](https://makerkit.dev/pricing)                              | 299 أو 599 دولارًا مرة واحدة      | مدفوع؛ نسخة Lite بترخيص MIT | Next.js أو React Router أو TanStack Start | نعم                   | Vercel أو Cloudflare أو Docker أو VPS  |
 | [Supastarter](https://supastarter.dev/)                               | من 349 إلى 1499 دولارًا مرة واحدة | مدفوع                       | Next.js أو Nuxt أو TanStack Start         | نعم، دفع لكل مقعد     | Vercel أو serverless أو Docker         |
 
 "غير مذكورة" تعني أن صفحات المنتج لا تذكرها، لا أنه يستحيل إضافتها. أسعار Makerkit في الجدول بعد
@@ -106,8 +106,8 @@ Checkout، وفرق بدورَي Owner وMember. تقرؤه في أمسية وا
 - تحتاج Lemon Squeezy اليوم.
 - تنشر على Vercel أو على دوال serverless، بينما يحتاج Seed خادمًا تتحكم فيه.
 
-وبصراحة عن مخاطر Seed: مشروع حديث بمطوّر واحد يتولّى صيانته، ويعمل اليوم على Deno، ودعم Node.js
-وBun لم يصل بعد.
+وبصراحة عن مخاطر Seed: مشروع حديث بمطوّر واحد يتولّى صيانته. أما بيئة التشغيل فليست من
+المخاطر: الواجهة البرمجية والعامل والترحيل والموقع تعمل دون تغيير على Deno وNode.js وBun.
 
 ## كيف تختار في عشر دقائق
 

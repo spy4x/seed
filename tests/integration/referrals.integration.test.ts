@@ -32,6 +32,8 @@ import {
 } from "../../apps/api/services/sign-in-device.ts"
 import { createMutationGuards } from "../../apps/api/middlewares/mutation-guards.ts"
 import type { AuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
+import { memoryAppHandOff } from "./app-hand-off.ts"
 import type { APIContext } from "../../apps/api/_types.ts"
 import type { SignUpMode } from "../../apps/api/services/sign-up-gate.ts"
 import { createOutboxProcessor } from "../../libs/server/jobs/wiring.ts"
@@ -84,6 +86,8 @@ const openLimits: AuthRateLimits = {
   normal: passThrough,
   thumbnail: passThrough,
   resetByAddress: allowed,
+  resetCode: allowed,
+  signUpResend: allowed,
   emailCodeByAddress: allowed,
   signUpCode: allowed,
   signInCode: allowed,
@@ -176,6 +180,7 @@ async function withFixture(
     app.route(
       "/auth",
       createOAuthRoute({
+        appHandOff: memoryAppHandOff(),
         signIn,
         emit: () => {},
         mutationGuards,
@@ -187,6 +192,7 @@ async function withFixture(
     app.route(
       "/auth",
       createAuthRoute({
+        botCheck: BOT_CHECK_OFF,
         signIn,
         emit: () => {},
         mutationGuards,

@@ -21,7 +21,7 @@ export const PRIVACY_HEAD = {
   title: `Privacy: what Seed's demo and site keep`,
   description: `What seedsaas.com and the Seed demo store about you, why, for how long, and ` +
     `how to delete it. No ads, no tracking cookies, no data sold.`,
-  updated: `2026-11-06`,
+  updated: `2026-12-15`,
 } as const
 
 /**
@@ -36,7 +36,7 @@ export default define.page(function Privacy({ state }) {
       title="Privacy"
       headTitle={PRIVACY_HEAD.title}
       description={PRIVACY_HEAD.description}
-      updated="6 November 2026"
+      updated="15 December 2026"
       sections={PRIVACY_SECTIONS}
     >
       <p>
@@ -73,6 +73,10 @@ export default define.page(function Privacy({ state }) {
               and city, worked out from your IP address, and how fast the page loaded. It also
               counts clicks on the main buttons and links, newsletter sign-ups, plans chosen on the
               pricing page and how much of the video was watched.
+            </p>
+            <p>
+              It counts the searches made on this website too: the words searched for and how many
+              results they found, with nothing that identifies you.
             </p>
             <p>
               If your browser sends Do Not Track, nothing is counted. Known bots are not counted.
@@ -138,6 +142,10 @@ export default define.page(function Privacy({ state }) {
         </li>
         <li>
           Your browser's push address, only if you allow notifications. Turning them off removes it.
+        </li>
+        <li>
+          Your weekly digest setting, only if you turn it on: the weekday, the hour and your time
+          zone. It is kept until you turn it off or delete your account.
         </li>
         <li>Your email address, if you subscribe to the newsletter.</li>
         <li>

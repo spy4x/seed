@@ -17,13 +17,9 @@ export enum ReferralStatus {
 }
 
 /** A group on the admin app's referral listing, linked to its page there. */
-export interface AdminReferralGroup {
+export interface AdminReferral {
   groupId: string
   name: string
-}
-
-/** A group this group referred: when it signed up and where its referral stands. */
-export interface AdminReferral extends AdminReferralGroup {
   status: ReferralStatus
   /** ISO date and time. */
   createdAt: string
@@ -32,7 +28,7 @@ export interface AdminReferral extends AdminReferralGroup {
 /** A group's referrals on its billing page in the admin app. */
 export interface AdminReferrals {
   /** The group whose link this group's owner signed up through, or `null`. */
-  referredBy: AdminReferralGroup | null
+  referredBy: AdminReferral | null
   /** The groups it referred, oldest first. */
   referrals: AdminReferral[]
 }

@@ -12,6 +12,11 @@ import {
 import { GOOGLE_TOKEN_ENDPOINT, GOOGLE_USERINFO_ENDPOINT } from "@spy4x/server/auth/oauth-google"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
+import type { EmailSender } from "@spy4x/email/sender"
+import type { EmailMessage } from "@spy4x/email/message"
+import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
+import { createOutboxProcessor } from "@server/jobs/wiring.ts"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
@@ -19,6 +24,7 @@ import { createTotpFailures } from "../../apps/api/services/totp-failures.ts"
 import { createEmailCodeFailures } from "../../apps/api/services/email-code-failures.ts"
 import { createPasswordFailures } from "../../apps/api/services/password-failures.ts"
 import { createOAuthRoute, METHOD_IS_LAST } from "../../apps/api/routes/auth-oauth.ts"
+import { memoryAppHandOff } from "./app-hand-off.ts"
 import { PROVIDER_PROOF_REQUIRED } from "../../apps/api/routes/auth-answers.ts"
 import { EMAIL_ALREADY_CARRIED } from "../../apps/api/routes/auth-email-change.ts"
 import {
@@ -47,7 +53,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * The real routes and sign-in run against a real Postgres; the provider is a fake `fetch` that
  * answers from a table, and any other request fails the test.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -159,6 +165,7 @@ function buildApp(sql: postgres.Sql, people: Record<string, ProviderPerson>) {
       rateLimits: { strictByIp: pass, strictByUser: pass, normal: pass },
       origin: ORIGIN,
       logError: () => {},
+      appHandOff: memoryAppHandOff(),
     }),
   )
   app.route(
@@ -166,6 +173,7 @@ function buildApp(sql: postgres.Sql, people: Record<string, ProviderPerson>) {
     createAuthRoute({
       signIn,
       emit: () => {},
+      botCheck: BOT_CHECK_OFF,
       mutationGuards,
       rateLimits: createAuthRateLimits({
         windowMs: 60_000,
@@ -399,30 +407,66 @@ Deno.test("an account made with Google moves to a new address once its code is e
   })
 })
 
-Deno.test("an account made with Google unlinks it once another method holds a proven address, which a sign-in link then reaches", async () => {
+Deno.test("an account made with Google unlinks it once another method holds a proven address, which a sign-in code then signs back into", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql, { ada: ADA })
     const { ada, userId } = await googleAccount(app)
     expect((await ada.post("/auth/email/change", { email: "ada@new.example" })).status).toBe(200)
     await ada.post("/auth/email/verify", { code: app.codes.get("ada@new.example") })
-    const [google] = (await methodsOf(ada)).methods
-    expect([google.kind, google.canUnlink]).toEqual(["google", true])
+    const listed = await methodsOf(ada)
+    const [google] = listed.methods
+    expect([google.kind, google.canUnlink, listed.emailLink]).toEqual(["google", true, true])
 
     const unlinked = await ada.delete(`/auth/methods/${google.id}`, {})
 
     expect(unlinked.status).toBe(200)
     expect(await unlinked.json()).toEqual({ signedOut: true })
-    // A sign-in link finds its account by the proven address: it is still this one.
-    expect(await app.db.authStore.findUserIdByProvenEmail("ada@new.example")).toBe(userId)
+    expect((await ada.get("/auth/me")).status).toBe(401)
+
+    // Request and redeem a real sign-in code to prove the unlinked account stays reachable.
+    const sent: EmailMessage[] = []
+    const sender = {
+      send(message: EmailMessage) {
+        sent.push(message)
+        return Promise.resolve({ ok: true as const, id: String(sent.length) })
+      },
+    } as unknown as EmailSender
+    const asked = await ada.post("/auth/code", {
+      email: "ada@new.example",
+      [HONEYPOT_FIELD_NAME]: "",
+    })
+    expect(asked.status).toBe(200)
+    await createOutboxProcessor(sql, {
+      store: app.db.authStore,
+      sender,
+      brand: { webAppUrl: ORIGIN },
+      log: () => {},
+    }).drainOnce()
+    const mail = sent.findLast((message) => message.to === "ada@new.example")
+    const code = mail?.text?.match(/^([A-Za-z0-9_-]{8})$/m)?.[1]
+    expect(code).toBeDefined()
+
+    const redeemed = await ada.post("/auth/code/verify", { code })
+    expect(redeemed.status).toBe(200)
+    expect(await redeemed.json()).toMatchObject({ email: "ada@new.example", created: false })
+    const me = await ada.get("/auth/me")
+    expect(me.status).toBe(200)
+    expect((await me.json()).id).toBe(userId)
   })
 })
 
 Deno.test("an account made with Google cannot unlink it while Google alone holds its proven address", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql, { ada: ADA })
-    const { ada } = await googleAccount(app)
-    // A new address waiting for its code is no way in yet.
+    const { ada, userId } = await googleAccount(app)
+    // A new address waiting for its code, an unproven key and a linked chat with no address are
+    // none of them a proven address that survives the unlink.
     expect((await ada.post("/auth/email/change", { email: "ada@new.example" })).status).toBe(200)
+    await sql`
+      INSERT INTO auth_keys (user_id, method, subject, email, proven_at) VALUES
+        (${userId}, 'oauth:github', 'gh-unproven', 'ada@unproven.example', NULL),
+        (${userId}, 'telegram', '7001', NULL, NULL)
+    `
     const [google] = (await methodsOf(ada)).methods
     expect([google.kind, google.canUnlink]).toEqual(["google", false])
 

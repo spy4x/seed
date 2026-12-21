@@ -8,6 +8,7 @@ import {
   type Refund,
   RefundStatus,
   type Subscription,
+  type SubscriptionEvent,
   SubscriptionStatus,
 } from "@spy4x/billing"
 import { DEFAULT_GRACE_DAYS, findPlan, PAID_PLANS, type Plan, PRO_PLAN_ID } from "@domain/billing"
@@ -59,6 +60,8 @@ export interface BillingSetup {
   trialRequiresCard: boolean
   /** Whether checkout takes a promotion code (`BILLING_PROMOTION_CODES`, default false). */
   promotionCodes: boolean
+  /** Whether checkout collects tax with Stripe Tax (`BILLING_TAX`, default false). */
+  tax: boolean
   /** Whether groups get referral links (`BILLING_REFERRALS`, default false). */
   referrals: boolean
 }
@@ -99,7 +102,7 @@ export const MAX_GRACE_DAYS = 90
  * Reads `BILLING_PROVIDER` (`stripe`, `fake` or `off`) and builds the provider,
  * `BILLING_GRACE_DAYS`, a whole number of days from 0 to {@link MAX_GRACE_DAYS} (unset:
  * {@link DEFAULT_GRACE_DAYS}), `BILLING_TRIAL_REQUIRES_CARD`, `true` or `false` (unset: true), and
- * `BILLING_PROMOTION_CODES` and `BILLING_REFERRALS`, each `true` or `false` (unset: false).
+ * `BILLING_PROMOTION_CODES`, `BILLING_TAX` and `BILLING_REFERRALS`, each `true` or `false` (unset: false).
  *
  * - Unset, it is `fake` in development and `off` in production, so a deployment with no billing
  *   keys starts and keeps every group on the free plan.
@@ -121,6 +124,7 @@ export function readBillingSetup(
     env.get("BILLING_PROMOTION_CODES"),
   )
   const referrals = readOffByDefault(`BILLING_REFERRALS`, env.get("BILLING_REFERRALS"))
+  const tax = readOffByDefault(`BILLING_TAX`, env.get("BILLING_TAX"))
   const chosen = env.get("BILLING_PROVIDER") ?? (appEnv === "dev" ? "fake" : "off")
   switch (chosen) {
     case "off":
@@ -131,6 +135,7 @@ export function readBillingSetup(
         graceDays,
         trialRequiresCard,
         promotionCodes,
+        tax,
         referrals,
       }
     case "fake":
@@ -151,6 +156,7 @@ export function readBillingSetup(
         graceDays,
         trialRequiresCard,
         promotionCodes,
+        tax,
         referrals,
       }
     case "stripe": {
@@ -176,11 +182,9 @@ export function readBillingSetup(
         mode: BillingMode.Stripe,
         provider: createStripeBilling({
           secretKey: env.get("STRIPE_SECRET_KEY")!,
-          // The adapter requires a signing secret. A process that verifies no webhook gets a random
-          // one, so its provider can never accept a delivery.
-          webhookSecret: options.webhooks
-            ? env.get("STRIPE_WEBHOOK_SECRET")!
-            : `whsec_unused_${crypto.randomUUID()}`,
+          // A process that verifies no webhook holds no secret: its `parseEvent` answers
+          // `invalid_secret`.
+          webhookSecret: options.webhooks ? env.get("STRIPE_WEBHOOK_SECRET")! : undefined,
           plans: planRefs(
             env.get("STRIPE_PRICE_PRO")!,
             yearly ? env.get("STRIPE_PRICE_PRO_YEARLY")! : null,
@@ -191,6 +195,7 @@ export function readBillingSetup(
         graceDays,
         trialRequiresCard,
         promotionCodes,
+        tax,
         referrals,
       }
     }
@@ -266,6 +271,10 @@ function planRefs(proPriceId: string, proYearlyPriceId: string | null): PlanRef[
  * currency from `catalog`, refundable once per provider, and the subscription changes are only
  * answered. A retried refund with the same idempotency key answers the same refund. It bills Pro
  * monthly on `proPriceId` and yearly on `proYearlyPriceId`.
+ *
+ * It holds Stripe's current state: a subscription read answers the subscription of the newest
+ * verified event for it (by `occurredAt`, a tie going to the later delivery), and one on the Pro
+ * plan for a subscription no event named.
  */
 export function createFakeBilling(
   proPriceId: string,
@@ -286,6 +295,7 @@ export function createFakeBilling(
   const refunds = new Map<string, Refund>()
   const refunded = new Set<string>()
   const amounts = new Map<string, number>()
+  const latest = new Map<string, SubscriptionEvent>()
   const paymentIdOf = (subscriptionId: string) => `pi_fake_${subscriptionId}`
   const answered = (
     subscriptionId: string,
@@ -341,9 +351,12 @@ export function createFakeBilling(
         },
       })
     },
-    // No subscription is stored in development, so a read answers one on the Pro plan.
+    // Stripe's current state: the subscription of the newest event seen, else one on the Pro plan.
     readSubscription(request) {
-      return answered(request.subscriptionId, {})
+      const seen = latest.get(request.subscriptionId)
+      return seen
+        ? Promise.resolve({ ok: true, value: seen.subscription })
+        : answered(request.subscriptionId, {})
     },
     createPortalSession(request) {
       return Promise.resolve({
@@ -372,6 +385,18 @@ export function createFakeBilling(
         },
       }
     },
+    // Seed calls neither yet. They are here because `BillingSetup.provider` promises every call.
+    readFirstPayment: () => Promise.resolve({ ok: true, value: null }),
+    creditBalance: (request) =>
+      Promise.resolve({
+        ok: true,
+        value: {
+          id: `cbtxn_fake_${uuidV7()}`,
+          amount: request.amount,
+          currency: request.currency.toUpperCase(),
+          decimals: currencyDecimals(request.currency.toUpperCase()),
+        },
+      }),
     refundPayment(request) {
       const again = refunds.get(request.idempotencyKey)
       if (again) return Promise.resolve({ ok: true, value: again })
@@ -406,6 +431,15 @@ export function createFakeBilling(
       answered(request.subscriptionId, { status: SubscriptionStatus.Canceled }),
     setCancelAtPeriodEnd: (request) =>
       answered(request.subscriptionId, { cancelAtPeriodEnd: request.cancelAtPeriodEnd }),
-    parseEvent: (rawBody, headers) => stripe.parseEvent(rawBody, headers),
+    async parseEvent(rawBody, headers) {
+      const parsed = await stripe.parseEvent(rawBody, headers)
+      const event = parsed.ok ? parsed.event : null
+      if (event && "subscription" in event) {
+        const seen = latest.get(event.subscription.id)
+        // A tie goes to the later delivery.
+        if (!seen || seen.occurredAt <= event.occurredAt) latest.set(event.subscription.id, event)
+      }
+      return parsed
+    },
   }
 }

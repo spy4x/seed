@@ -55,7 +55,7 @@ Num produto B2B, é o primeiro mês de trabalho.
 | [ShipFree](https://github.com/revokslab/shipfree)                     | Grátis                              | MIT                      | Next.js, Bun, Drizzle; Postgres         | Não citados                  | Vercel ou Docker                      |
 | [Next.js SaaS Starter](https://github.com/nextjs/saas-starter)        | Grátis                              | MIT                      | Next.js, Drizzle; Postgres              | Owner e Member               | Vercel                                |
 | [Ixartz SaaS Boilerplate](https://github.com/ixartz/SaaS-Boilerplate) | Grátis; versões pagas               | MIT (versão grátis)      | Next.js, Clerk, Drizzle                 | Sim                          | Não cita; Node.js 24+                 |
-| [Makerkit](https://makerkit.dev/pricing)                              | US$ 299 ou 599, pagamento único     | Paga; Lite é MIT         | Next.js, React Router ou TanStack Start | Sim                          | Não cita                              |
+| [Makerkit](https://makerkit.dev/pricing)                              | US$ 299 ou 599, pagamento único     | Paga; Lite é MIT         | Next.js, React Router ou TanStack Start | Sim                          | Vercel, Cloudflare, Docker ou VPS     |
 | [Supastarter](https://supastarter.dev/)                               | De US$ 349 a 1.499, pagamento único | Paga                     | Next.js, Nuxt ou TanStack Start         | Sim, cobrança por assento    | Vercel, serverless ou Docker          |
 
 "Não citados" quer dizer que as páginas do produto não falam disso, não que seja impossível
@@ -111,8 +111,8 @@ pagos, **Supastarter** e **Makerkit** também têm organizações.
   ideia em aberto ([#584](https://github.com/spy4x/seed/issues/584)), não um plano.
 - Faz deploy na Vercel ou em funções serverless. O Seed precisa de um servidor que você controle.
 
-E os riscos do Seed, sem enfeite: é um projeto novo, com um único mantenedor, e hoje roda em Deno;
-o suporte a Node.js e Bun ainda está por vir.
+E os riscos do Seed, sem enfeite: é um projeto novo, com um único mantenedor. O runtime não é um
+deles: a API, o worker, a migração e o site rodam sem mudanças em Deno, Node.js e Bun.
 
 ## Como decidir em dez minutos
 

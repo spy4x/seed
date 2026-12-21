@@ -4,6 +4,7 @@ import postgres from "postgres"
 import {
   type AttachmentRules,
   attachmentRulesOf,
+  DEFAULT_GRACE_DAYS,
   type Entitlements,
   entitlementsOf,
   FREE_PLAN_ID,
@@ -16,6 +17,8 @@ import {
   AttachmentRemoveCommand,
   AttachmentSignCommand,
 } from "@domain/attachments"
+import { GroupRole } from "@domain/groups"
+import { UserRole } from "@domain/identity"
 import { assertCanReadNotes, assertCanWriteNotes } from "@domain/notes"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
@@ -46,8 +49,8 @@ import { applyMigrations, migrationNames } from "./migrations.ts"
  * Attachments on two kinds of record against Postgres (#1180): the notes' kind and a second kind
  * this test adds the way a product would, with its own record table, attachment table and the
  * shared deletion trigger. One step per state of the issue's table. Needs `DB_HOST`, `DB_USER`,
- * `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it fails when they are missing rather than
- * skipping.
+ * `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they are missing rather
+ * than skipping.
  */
 
 const TASK_NOT_FOUND = `TASK_NOT_FOUND`
@@ -324,6 +327,53 @@ Deno.test("attachments on two record kinds against Postgres", async (t) => {
       await expect(confirm(editor, late.id)).rejects.toMatchObject(refusal)
     })
 
+    await t.step(
+      "moving a note with an attachment counts the target group's files of every kind (#1605)",
+      async () => {
+        const target = await setUp(sql)
+        const { owner, editor, repository, groupId: toGroupId } = target
+        await target.attach(editor, `task`, 100)
+        const fromGroupId = uuidV7()
+        await repository.create({ id: fromGroupId, name: `Source` }, owner)
+        await sql`
+          INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
+          VALUES (${fromGroupId}, ${editor}, ${GroupRole.EDITOR}, ${owner})
+        `
+        const notes = new PostgresNoteRepository(sql, KINDS)
+        const note = (await notes.create(
+          { groupId: fromGroupId, id: uuidV7(), title: `With file`, body: `` },
+          owner,
+          null,
+        )).note
+        const noteAttachments = new PostgresAttachmentRepository(sql, noteAttachmentKind, KINDS)
+        const id = uuidV7()
+        await noteAttachments.add(
+          fromGroupId,
+          {
+            id,
+            recordId: note.id,
+            userId: editor,
+            stagingKey: `uploads/tmp/${id}`,
+            name: `scan.pdf`,
+            contentType: `application/pdf`,
+            size: 100,
+          },
+          `attachments/${id}`,
+          { maxFiles: null, maxBytes: null, maxPerRecord: 10 },
+          editor,
+        )
+
+        const input = { fromGroupId, toGroupId, noteIds: [note.id] }
+        await expect(notes.move(input, editor, null, { maxFiles: 1, maxBytes: null })).rejects
+          .toMatchObject({ code: `PLAN_LIMIT_REACHED`, entitlement: `maxAttachments`, limit: 1 })
+        await expect(notes.move(input, editor, null, { maxFiles: null, maxBytes: 150 })).rejects
+          .toMatchObject({ code: `PLAN_LIMIT_REACHED`, entitlement: `storageBytes`, limit: 150 })
+        expect(await notes.move(input, editor, null, { maxFiles: 2, maxBytes: 200 })).toHaveLength(
+          1,
+        )
+      },
+    )
+
     await t.step("with billing off the group's caps go, and the file rules stay", async () => {
       const off = entitlementsOf(FREE_PLAN_ID, false, TEST_PLANS)
       const rules = attachmentRulesOf(FREE_PLAN_ID, false, TEST_PLANS)
@@ -400,19 +450,23 @@ Deno.test("attachments on two record kinds against Postgres", async (t) => {
     })
 
     await t.step("the operator sees, opens and removes the files of both kinds", async () => {
-      const { attach, editor, groupId, task } = await setUp(sql)
+      const { attach, editor, admin, groupId, task } = await setUp(sql)
       const onTask = await attach(editor)
       const onNote = await attach(editor, `note`)
       const rows = adminGroupRows(sql, KINDS)
+      await sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id = ${admin}`
 
       const files = await rows.files(groupId, { query: ``, page: 1 }, 25)
       expect(files?.files.map((file) => [file.id, file.kind, file.recordTitle]).sort()).toEqual(
         [[onTask.id, `task`, `Pay rent`], [onNote.id, `note`, `Trip`]].sort(),
       )
-      expect((await rows.find(groupId))?.counts).toMatchObject({ files: 2, fileBytes: 200 })
+      expect((await rows.find(groupId, DEFAULT_GRACE_DAYS))?.counts).toMatchObject({
+        files: 2,
+        fileBytes: 200,
+      })
       expect(await rows.file(groupId, onTask.id)).toMatchObject({ kind: `task`, recordId: task })
 
-      const operator = { id: editor, role: 1 } as never
+      const operator = { id: admin, role: UserRole.OPERATOR }
       expect(await rows.removeFile(operator, groupId, onTask.id)).toBe(AdminGroupActOutcome.Done)
       expect(await rows.removeFile(operator, groupId, onNote.id)).toBe(AdminGroupActOutcome.Done)
       expect(await rows.removeFile(operator, groupId, onNote.id)).toBe(

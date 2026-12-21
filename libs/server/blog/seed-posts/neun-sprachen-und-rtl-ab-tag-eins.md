@@ -11,7 +11,7 @@ tldr:
   - Die Sprache ist eine Einstellung der Person, auf dem Server gespeichert und unabhängig von Datumsformat, Zeitzone und Uhr.
   - Eine zehnte Sprache ist ein Listeneintrag, eine Datei pro Katalog und ein paar Ladezeilen.
 topic: Im Detail
-intro: "Seed spricht ab dem ersten Commit neun Sprachen, Arabisch von rechts nach links eingeschlossen. Dieser Beitrag zeigt, wie die Kataloge vollständig bleiben, und die Tests, die eine fehlende Übersetzung vor dem Release stoppen."
+intro: "Seed spricht ab dem ersten Commit neun Sprachen, Arabisch von rechts nach links eingeschlossen. Die Kataloge bleiben vollständig, weil Tests eine fehlende Übersetzung vor dem Release stoppen."
 coverAlt: "Ein violetter Globus, umgeben von leeren Sprechblasen, mit Pfeilen, die in beide Richtungen um ihn kreisen."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -19,32 +19,30 @@ publishAt: 2026-11-02T20:00:00Z
 newsletter: false
 ---
 
-Wie baust du ein SaaS mehrsprachig, mit Arabisch von rechts nach links, ohne es später neu
-schreiben zu müssen? Indem du beim ersten Screen anfängst und Tests aufpassen lässt. Seed läuft
-in neun Sprachen: Deutsch, Englisch, Russisch, Spanisch, brasilianisches Portugiesisch, Arabisch,
-Französisch, Japanisch und vereinfachtes Chinesisch. Das gilt für die App, das Admin-Panel, die
-Website und die E-Mails. Auf Arabisch dreht sich das ganze Layout um.
-
-Dieser Text ist für Gründerinnen, Gründer und Entwickler, die wissen: „Übersetzen wir später“
-heißt „übersetzen wir nie“. Ich zeige dir, wo die Texte liegen, was die Tests abfangen und was
-Rechts-nach-links wirklich kostet.
+Wer ein SaaS mehrsprachig bauen will, mit Arabisch von rechts nach links, und es später nicht neu
+schreiben möchte, fängt beim ersten Screen an und lässt Tests aufpassen. „Übersetzen wir später“
+heißt „übersetzen wir nie“. Seed läuft in neun Sprachen: Deutsch, Englisch, Russisch, Spanisch,
+brasilianisches Portugiesisch, Arabisch, Französisch, Japanisch und vereinfachtes Chinesisch. Das
+gilt für die App, das Admin-Panel, die Website und die E-Mails. Auf Arabisch dreht sich das ganze
+Layout um.
 
 ## Warum ab Tag eins?
 
 Weil „später“ heißt, jeden Screen zweimal anzufassen. Jeden fest eingebauten Text, jedes von Hand
-gebaute Datum, jedes `margin-left` musst du dann suchen und reparieren, in Code, der bis dahin
-voller Features ist. Von Anfang an übersetzt, kostet ein neuer Screen ein paar Minuten, kein
-Projekt, das keiner anfangen will.
+gebaute Datum und jedes `margin-left` musst du dann suchen, in Code, der bis dahin voller Features
+ist.
 
-Und es gibt einen einfacheren Grund: Die meisten Menschen im Netz lesen nicht zuerst Englisch.
-Ein Produkt in ihrer Sprache hat einen Vorsprung.
+Von Anfang an übersetzt, bekommt ein neuer Screen seine Texte, während er entsteht. Das dauert ein
+paar Minuten. Aufgeschoben wird daraus ein Projekt, das keiner anfangen will.
+
+Es gibt auch einen einfacheren Grund. Die meisten Menschen im Netz lesen nicht zuerst Englisch, und
+ein Produkt in ihrer Sprache hat einen Vorsprung.
 
 ## Wo liegen die Texte?
 
-Jedes Wort auf den Screens von Seed steht in einem Katalog: eine TypeScript-Datei pro Bereich und
-Sprache, etwa `i18n/app/de.ts` oder `i18n/site/ja.ts`. Es gibt fünf Bereiche: die App, das
-Admin-Panel, die Website, die E-Mails und die Fehlermeldungen der API. Englisch ist die Quelle,
-alle anderen Dateien haben dieselben Schlüssel.
+Jedes Wort auf den Screens von Seed steht in einem Katalog, eine TypeScript-Datei pro Bereich und
+Sprache: `i18n/app/de.ts`, `i18n/site/ja.ts` und so weiter. Englisch ist die Quelle, alle anderen
+Dateien haben dieselben Schlüssel. Am 2. November 2026 hatte jede Sprache rund 3.900 Texte:
 
 | Bereich     | Texte pro Sprache |
 | ----------- | ----------------: |
@@ -54,10 +52,9 @@ alle anderen Dateien haben dieselben Schlüssel.
 | Fehlercodes |               164 |
 | E-Mails     |                79 |
 
-Das sind rund 3.900 Texte pro Sprache, gezählt am 2. November 2026. Die Komponenten aus
-preact-components bringen zusätzlich ihre eigenen Kataloge mit.
+Die Komponenten aus preact-components bringen zusätzlich ihre eigenen Kataloge mit.
 
-Die App lädt nur deine Sprache, als eigene kleine Datei: Wer Deutsch liest, lädt kein Japanisch
+Die App lädt nur deine Sprache, als eigene kleine Datei. Wer Deutsch liest, lädt nie Japanisch
 herunter.
 
 ## Was verhindert, dass eine Übersetzung veraltet?
@@ -69,59 +66,66 @@ Ein Test, `i18n/i18n.test.ts`. Er schlägt fehl, wenn:
   festhält, aus welchem Englisch übersetzt wurde);
 - eine Übersetzung einen Platzhalter wie `{count}` oder ein Tag um einen Link verloren oder falsch
   geschrieben hat;
-- einem Plural eine Form fehlt, die die Sprache braucht. Arabisch hat sechs davon;
+- einem Plural eine Form fehlt, die die Sprache braucht: Arabisch hat sechs davon;
 - kein Code einen englischen Text mehr verwendet.
 
-So geht kein Button mit der Aufschrift `Notes.create` live und kein deutscher Screen, der dem
-englischen eine Woche hinterherhinkt.
+Ein Button mit der Aufschrift `Notes.create` geht also nicht live. Ein deutscher Screen, der dem
+englischen eine Woche hinterherhinkt, auch nicht.
 
 ## Was kostet Rechts-nach-links wirklich?
 
 Weniger als befürchtet, solange das Layout nie „links“ oder „rechts“ sagt. Die Styles von Seed
-nutzen logische Seiten: „Anfang“ und „Ende“. Auf einer Seite von links nach rechts ist der Anfang
-links, auf Arabisch rechts. Das Umdrehen erledigt der Browser.
+nennen logische Seiten, „Anfang“ und „Ende“. Auf einer Seite von links nach rechts ist der Anfang
+links, auf Arabisch rechts, und das Umdrehen erledigt der Browser.
 
-Ein Test macht daraus eine Regel: `tests/spacing.test.ts` geht durch alle Apps und schlägt bei
-jeder Abstandsklasse fehl, die eine physische Seite nennt. Die Seite setzt `dir` nach der Sprache,
-die Website auf dem Server und die App in dem Moment, in dem du umschaltest.
+Ich traue mir nicht zu, auf jedem Screen daran zu denken, also tut es ein Test.
+`tests/spacing.test.ts` geht durch alle Apps und schlägt bei jeder Abstandsklasse fehl, die eine
+physische Seite nennt.
 
-Zwei weitere Details, die spät wehtun, wenn du sie auslässt:
+Die Seite setzt `dir` nach der Sprache: die Website auf dem Server, die App in dem Moment, in dem
+du umschaltest.
 
-- **Namen in Sätzen.** „Anna hat dich in die Gruppe Team eingeladen“ mischt auf Arabisch zwei
-  Richtungen, und ein lateinischer Name kann die Satzzeichen auf die falsche Seite ziehen.
-  Werte von Nutzern stehen in `<bdi>`, das ihre Richtung vom restlichen Text trennt.
-- **Datum, Zahlen und Uhrzeit.** Jedes Datum auf jedem Screen läuft durch einen einzigen
-  Formatierer. Ein weiterer Test, `tests/no-direct-date-format.test.ts`, schlägt bei jedem
-  direkten Aufruf von `toLocaleString()` fehl.
+Zwei weitere Details tun spät weh, wenn du sie auslässt. Ein Satz wie „Anna hat dich in die Gruppe
+Team eingeladen“ mischt auf Arabisch zwei Richtungen, und ein lateinischer Name kann die
+Satzzeichen auf die falsche Seite ziehen. Seed setzt Werte von Nutzern in `<bdi>`, das ihre
+Richtung vom restlichen Text trennt.
+
+Das andere Detail sind Datumsangaben. Jedes Datum auf jedem Screen läuft durch einen einzigen
+Formatierer, und `tests/no-direct-date-format.test.ts` schlägt bei jedem direkten Aufruf von
+`toLocaleString()` fehl.
 
 ## Sprache, Regionalformat und Uhr sind drei Einstellungen
 
 Die Sprache wird mit dem Profil auf dem Server gespeichert, also gilt sie auf allen Geräten und in
-jeder E-Mail. Regionalformat, Zeitzone und 12- oder 24-Stunden-Uhr sind eigene Einstellungen. Eine
-Engländerin in Berlin will englische Texte und `03.11.2026`. Ein Wiener in Bangkok will Deutsch und
-die Uhrzeit von Bangkok. Wer das alles an eine Einstellung bindet, zeigt der Hälfte seiner Nutzer
-das falsche Datum.
+jeder E-Mail. Regionalformat, Zeitzone und 12- oder 24-Stunden-Uhr sind eigene Einstellungen.
 
-Auf der Website steht die Sprache in der Adresse (`/de/pricing`, `/ar/pricing`), ohne Weiterleitung
-nach Browser oder IP, und jede Seite sagt Suchmaschinen, welche Sprachversionen es gibt.
+Eine Engländerin in Berlin will englische Texte und `03.11.2026`. Ein Wiener in Bangkok will
+Deutsch und die Uhrzeit von Bangkok. Bindest du das alles an eine Einstellung, sieht die Hälfte
+deiner Nutzer das falsche Datum.
+
+Auf der Website steht die Sprache in der Adresse (`/de/pricing`, `/ar/pricing`). Nichts leitet
+nach Browser oder IP weiter, und jede Seite sagt Suchmaschinen, welche Sprachversionen es gibt.
 
 ## Wer übersetzt?
 
 KI-Agenten, nach einem schriftlichen Leitfaden, `i18n/TRANSLATING.md`. Er legt den Ton jeder
-Sprache fest (auf Deutsch wird geduzt), ein Glossar, damit jedes Ding überall denselben Namen hat,
-und die Regel, die Situation zu übersetzen, nicht die Wörter. Ein zweiter Agent übersetzt jede
-neue Übersetzung zurück ins Englische und vergleicht den Sinn. Ein professionelles
-Übersetzungsbüro ist das nicht, und ich tue auch nicht so. Aber es ist viel besser als ein Screen,
-den niemand lesen kann.
+Sprache fest: Auf Deutsch wird geduzt. Sein Glossar gibt jedem Ding überall denselben Namen, und
+seine wichtigste Regel lautet, die Situation zu übersetzen, in der die Leserin gerade steckt.
 
-## Eine zehnte Sprache hinzufügen
+Ein zweiter Agent übersetzt jede neue Übersetzung zurück ins Englische und vergleicht den Sinn.
+Holprige Formulierungen korrigiere ich selbst.
+
+Ein professionelles Übersetzungsbüro ist das nicht, und ich tue auch nicht so. Ich veröffentliche
+es trotzdem lieber als einen Screen, den niemand lesen kann.
+
+## Wie viel Arbeit ist eine zehnte Sprache?
 
 Ein Eintrag in der Liste der Sprachen, eine Katalogdatei pro Bereich und ein paar Zeilen in jeder
 App, die sie laden. Danach listen die Tests jeden Text auf, der der neuen Sprache noch fehlt, und
 bleiben rot, bis sie vollständig ist.
 
-## Probier es aus
+## Stell die Demo auf Arabisch
 
 Öffne die [Demo](https://app.seedsaas.com), geh in dein Profil und stell die Sprache auf Arabisch.
-Sieh zu, wie sich die ganze App umdreht, und stell dann zurück auf Deutsch. Diesen Artikel gibt es
-auch in allen neun Sprachen, und der [Code](https://github.com/spy4x/seed) steht unter MIT-Lizenz.
+Die ganze App dreht sich um; stell danach zurück auf Deutsch. Der
+[Code](https://github.com/spy4x/seed) dahinter steht unter MIT-Lizenz.

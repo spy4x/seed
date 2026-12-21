@@ -10,10 +10,13 @@ import {
   BillingPortalCommand,
   type BillingRepository,
   BillingTrialQuery,
+  findPlan,
   FREE_PLAN_ID,
+  giftIsActive,
   type GroupRoleLookup,
   handoverTrialDays,
   hasLiveSubscription,
+  isGroupPlan,
   longestTrialDays,
   type Plan,
   PLANS,
@@ -39,13 +42,15 @@ export interface BillingHandlerDependencies {
   trialRequiresCard: boolean
   /** Whether checkout takes a promotion code (`BILLING_PROMOTION_CODES`). */
   promotionCodes: boolean
+  /** Whether checkout collects tax with Stripe Tax (`BILLING_TAX`). */
+  tax: boolean
   /** Whether groups get referral links (`BILLING_REFERRALS`). */
   referrals: boolean
   /** The current time; tests pass a fixed one. */
   now: () => Date
   /**
    * The plan catalog, free plan first: {@link PLANS} unless a test passes its own. A checkout may
-   * name any plan of it but the free one.
+   * name any group plan of it but the free one.
    */
   plans?: readonly Plan[]
 }
@@ -100,7 +105,7 @@ export function createBillingCheckoutHandler(
   return async ({ data }) => {
     const provider = await authorize(dependencies, data.groupId, data.actor.userId)
     const plan = (dependencies.plans ?? PLANS).find((candidate) =>
-      candidate.id === data.planId && candidate.id !== FREE_PLAN_ID
+      candidate.id === data.planId && candidate.id !== FREE_PLAN_ID && isGroupPlan(candidate)
     )
     if (!plan) throw new BillingError("UNKNOWN_PLAN", "No such plan")
     // The catalog decides which periods a plan is sold for. What the subscription then bills is
@@ -113,11 +118,21 @@ export function createBillingCheckoutHandler(
     // paused or incomplete one that shows as the free plan. The one exception is a
     // subscription the previous owner pays after a transfer and has cancelled at its period's end:
     // the new owner checks out with a customer of their own, first charged when it ends.
-    const [current, customerId, handedOver] = await Promise.all([
+    const [current, customerId, handedOver, gift] = await Promise.all([
       dependencies.billing.get(data.groupId),
       dependencies.billing.customerOf(data.groupId),
       dependencies.billing.handedOver(data.groupId),
+      dependencies.billing.giftOf(data.groupId),
     ])
+    // A gifted group would pay for a plan it has free. As in `effectivePlanId`, a gift of a plan
+    // no longer in the catalog, or of a plan a person pays for, gives nothing, so it does not block
+    // checkout.
+    if (
+      giftIsActive(gift, dependencies.now()) &&
+      isGroupPlan(findPlan(gift.planId, dependencies.plans))
+    ) {
+      throw new BillingError("GIFTED_PLAN", "The group has its plan as a gift")
+    }
     if (hasLiveSubscription(current) && !(handedOver && current!.cancelAtPeriodEnd)) {
       throw new BillingError("ALREADY_SUBSCRIBED", "The group already has a subscription")
     }
@@ -149,6 +164,7 @@ export function createBillingCheckoutHandler(
         : {}),
       // Any checkout may take a code, the trial's included: Stripe applies it to the first charge.
       ...(dependencies.promotionCodes ? { allowPromotionCodes: true } : {}),
+      ...(dependencies.tax ? { automaticTax: true } : {}),
       // The client's key is scoped to the group and the person, so one person's key can never
       // replay a checkout the provider made for another group or person.
       ...(data.idempotencyKey
@@ -186,9 +202,9 @@ export function createBillingTrialHandler(
 /** The new owner's trial after a transfer: the old owner's remaining plan time, or none. */
 function handoverTrial(
   current: StoredSubscription | null,
-  { now, graceDays }: BillingHandlerDependencies,
+  { now, graceDays, plans }: BillingHandlerDependencies,
 ): { trialDays?: number } {
-  const days = handoverTrialDays(current, now(), graceDays)
+  const days = handoverTrialDays(current, now(), graceDays, plans)
   return days === null ? {} : { trialDays: days }
 }
 

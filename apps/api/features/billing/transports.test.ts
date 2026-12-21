@@ -13,6 +13,7 @@ import {
   BillingStatus,
   BillingTrialQuery,
   type Plan,
+  type StoredGift,
   type StoredSubscription,
 } from "@domain/billing"
 import { createSessionGate } from "../../cqrs/session-gate.ts"
@@ -27,7 +28,7 @@ import {
   createBillingTrialHandler,
 } from "./handlers.ts"
 import { apiError } from "../../_testing/api-error.ts"
-import { TEST_PLANS } from "../../../../libs/domain/billing/test-plans.ts"
+import { TEST_PLANS, TEST_USER_PLAN } from "../../../../libs/domain/billing/test-plans.ts"
 
 /**
  * The billing route over the real handlers on buses with the session gate, as the API wires them.
@@ -43,6 +44,8 @@ const ADMIN = 2
 const EDITOR = 3
 const VIEWER = 4
 const STRANGER = 5
+/** A caller `stack().call` sends with no session at all. */
+const NO_SESSION = 0
 /** The time the handlers read; a test that needs another passes it to `stack`. */
 const NOW = new Date("2026-10-01T10:00:00Z")
 
@@ -74,12 +77,16 @@ function stack(
     now = NOW,
     trialRequiresCard = true,
     promotionCodes = false,
+    tax = false,
     referrals = false,
     members = 1,
     handedOver = false,
     trialGroup = null,
     plans = TEST_PLANS,
+    gift = null,
   }: {
+    /** The group's latest gift, as `giftOf` reads it. */
+    gift?: StoredGift | null
     /** The plan catalog: the test catalog unless a test needs another. */
     plans?: readonly Plan[]
     /** The group each person's one trial went to, as `users.trial_group_id` holds it. */
@@ -93,6 +100,7 @@ function stack(
     now?: Date
     trialRequiresCard?: boolean
     promotionCodes?: boolean
+    tax?: boolean
     referrals?: boolean
   } = {},
 ) {
@@ -119,7 +127,7 @@ function stack(
       customerOf: () => Promise.resolve(customer),
       membersOf: () => Promise.resolve(members),
       handedOver: () => Promise.resolve(handedOver),
-      giftOf: () => Promise.resolve(null),
+      giftOf: () => Promise.resolve(gift),
       referralCodeOf: (id: string) => Promise.resolve(`code of ${id}`),
     },
     groups,
@@ -129,6 +137,7 @@ function stack(
     graceDays: 7,
     trialRequiresCard,
     promotionCodes,
+    tax,
     referrals,
     now: () => now,
     plans,
@@ -158,7 +167,9 @@ function stack(
     const app = new Hono<APIContext>()
     app.use("*", async (c, next) => {
       c.set("requestId", "req-billing")
-      c.set("auth", buildAuthData({ user: { id: userId }, session: { userId } }))
+      if (userId !== NO_SESSION) {
+        c.set("auth", buildAuthData({ user: { id: userId }, session: { userId } }))
+      }
       await next()
     })
     app.route("/groups/:groupId/billing", route)
@@ -301,6 +312,17 @@ describe("billing over REST", () => {
     })
   })
 
+  it("refuses a person's trial to a request without a session", async () => {
+    const response = await stack({ trialGroup: OTHER_GROUP }).call(
+      NO_SESSION,
+      "GET",
+      "/billing/trial",
+    )
+
+    expect(response.status).toBe(401)
+    expect(await code(response)).toBe("AUTH_REQUIRED")
+  })
+
   it("asks for a card to start a trial unless the setup says a trial needs none", async () => {
     const withCard = stack()
     const withoutCard = stack({ trialRequiresCard: false })
@@ -330,6 +352,23 @@ describe("billing over REST", () => {
       allowPromotionCodes: true,
     })
     expect(off.recorder.checkouts[0]).not.toHaveProperty("allowPromotionCodes")
+  })
+
+  it("has checkout collect tax only when the setup turns it on", async () => {
+    const trial = stack({ tax: true })
+    const returning = stack({ tax: true, customer: "cus_1" })
+    const off = stack()
+
+    await trial.call(OWNER, "POST", "/checkout", { planId: "pro" })
+    await returning.call(OWNER, "POST", "/checkout", { planId: "pro" })
+    await off.call(OWNER, "POST", "/checkout", { planId: "pro" })
+
+    expect(trial.recorder.checkouts[0]).toMatchObject({ trialDays: 14, automaticTax: true })
+    expect(returning.recorder.checkouts[0]).toMatchObject({
+      customerId: "cus_1",
+      automaticTax: true,
+    })
+    expect(off.recorder.checkouts[0]).not.toHaveProperty("automaticTax")
   })
 
   it("tells the owner, and no one else, that the trial ends soon", async () => {
@@ -363,6 +402,29 @@ describe("billing over REST", () => {
     expect([free.status, await code(free)]).toEqual([400, "UNKNOWN_PLAN"])
     expect([unknown.status, await code(unknown)]).toEqual([400, "UNKNOWN_PLAN"])
     expect(recorder.checkouts).toEqual([])
+  })
+
+  it("refuses a group checkout for a plan a person pays for, and opens one for a plan with no subject", async () => {
+    const { recorder, call } = stack({ plans: [...TEST_PLANS, TEST_USER_PLAN] })
+
+    const personal = await call(OWNER, "POST", "/checkout", { planId: TEST_USER_PLAN.id })
+    const group = await call(OWNER, "POST", "/checkout", { planId: "pro" })
+
+    expect([personal.status, await code(personal)]).toEqual([400, "UNKNOWN_PLAN"])
+    expect(group.status).toBe(200)
+    expect(recorder.checkouts.map((checkout) => checkout.planId)).toEqual(["pro"])
+  })
+
+  it("opens checkout when the group's gift is of a plan a person pays for", async () => {
+    const { recorder, call } = stack({
+      plans: [...TEST_PLANS, TEST_USER_PLAN],
+      gift: { planId: TEST_USER_PLAN.id, endsAt: null, endedAt: null },
+    })
+
+    const response = await call(OWNER, "POST", "/checkout", { planId: "pro" })
+
+    expect(response.status).toBe(200)
+    expect(recorder.checkouts.length).toBe(1)
   })
 
   it("refuses a yearly checkout for a plan sold monthly only, and opens none", async () => {
@@ -414,6 +476,49 @@ describe("billing over REST", () => {
     const response = await call(OWNER, "POST", "/checkout", { planId: "pro" })
 
     expect([response.status, await code(response)]).toEqual([409, "ALREADY_SUBSCRIBED"])
+    expect(recorder.checkouts).toEqual([])
+  })
+
+  for (
+    const [name, gift] of [
+      ["with no end date", { planId: "pro", endsAt: null, endedAt: null }],
+      ["that ends later", { planId: "pro", endsAt: new Date(NOW.getTime() + 1000), endedAt: null }],
+    ] as const
+  ) {
+    it(`refuses checkout while the group has a gift ${name}, and claims no trial`, async () => {
+      const { recorder, call, trials } = stack({ gift })
+
+      const response = await call(OWNER, "POST", "/checkout", { planId: "pro" })
+
+      expect([response.status, await code(response)]).toEqual([409, "GIFTED_PLAN"])
+      expect(recorder.checkouts).toEqual([])
+      expect(trials.size).toBe(0)
+    })
+  }
+
+  for (
+    const [name, gift] of [
+      ["has reached its end date", { planId: "pro", endsAt: NOW, endedAt: null }],
+      ["was ended by an operator", { planId: "pro", endsAt: null, endedAt: NOW }],
+      ["is of a plan no longer sold", { planId: "retired", endsAt: null, endedAt: null }],
+    ] as const
+  ) {
+    it(`opens checkout when the group's gift ${name}`, async () => {
+      const { recorder, call } = stack({ gift })
+
+      const response = await call(OWNER, "POST", "/checkout", { planId: "pro" })
+
+      expect(response.status).toBe(200)
+      expect(recorder.checkouts.length).toBe(1)
+    })
+  }
+
+  it("refuses checkout of a gifted group to a non-owner for their role first", async () => {
+    const { recorder, call } = stack({ gift: { planId: "pro", endsAt: null, endedAt: null } })
+
+    const response = await call(ADMIN, "POST", "/checkout", { planId: "pro" })
+
+    expect([response.status, await code(response)]).toEqual([403, "ROLE_INSUFFICIENT"])
     expect(recorder.checkouts).toEqual([])
   })
 

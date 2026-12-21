@@ -33,6 +33,7 @@ export default {
     "other": "验证码只能使用一次，{count} 分钟内有效。",
   },
   "EmailCodeMail.ignore": "如果这不是你本人的操作，请忽略这封邮件，什么都不会改变。",
+  "EmailCodeMail.label": "此验证码属于标记为 {label} 的注册。只有注册页面显示相同标记时才使用它。",
   "InvitationMail.subject": "你受邀加入“{group}”",
   "InvitationMail.invited": "<strong>{who}</strong>邀请你以{role}身份加入 {host} 上的“{group}”。",
   "InvitationMail.invitedNoName": "你受邀以{role}身份加入 {host} 上的“{group}”。",
@@ -111,22 +112,23 @@ export default {
   "SubscriberWelcomeMail.unsubscribe": "退订",
   "SubscriberIssue.reason": "你收到这封邮件，是因为你在 {host} 订阅了邮件简报。",
   "SubscriberIssue.readPost": "阅读全文",
+  "SubscriberIssue.inShort": "简而言之",
   "WeeklyDigestMail.subject": "你的群组本周动态",
-  "WeeklyDigestMail.intro": "自上次摘要以来，其他成员在你 {host} 上的群组里做了这些事。",
+  "WeeklyDigestMail.intro": "自上次摘要以来，你在 {host} 的群组里有这些来自其他成员的动态。",
   "WeeklyDigestMail.group": "<strong>{group}</strong>：{changes}。",
   "WeeklyDigestMail.created": {
     "other": "{count} 条新笔记",
   },
   "WeeklyDigestMail.edited": {
-    "other": "{count} 条笔记被编辑",
+    "other": "{count} 条笔记有更新",
   },
   "WeeklyDigestMail.joined": {
-    "other": "{count} 人加入",
+    "other": "{count} 位新成员加入",
   },
   "WeeklyDigestMail.more": {
     "other": "另外还有 {count} 个群组有动态。",
   },
-  "WeeklyDigestMail.allGroups": "查看你的所有群组",
+  "WeeklyDigestMail.allGroups": "查看全部群组",
   "WeeklyDigestMail.why": "你收到这封邮件，是因为你开启了每周摘要。一键即可关闭：",
   "WeeklyDigestMail.unsubscribe": "关闭每周摘要",
 } satisfies Catalog

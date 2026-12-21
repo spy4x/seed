@@ -11,6 +11,7 @@ import { IconEllipsisVertical, IconPlus } from "@spy4x/preact-icons"
 import {
   ListCard,
   ListEmpty,
+  ListLoading,
   MENU_TRIGGER_CLASSES,
   NoGroup,
   type NotesGroup,
@@ -105,14 +106,16 @@ export function TagsScreen(props: TagsScreenProps): JSX.Element {
           </p>
         )}
         <ErrorState message={messageText(t, props.listError)} />
-        {tags.length === 0
+        {tags.length === 0 && props.loading
+          ? <ListLoading label={t.t(`Tags.loading`)} />
+          : tags.length === 0
           ? (
             <ListEmpty
-              title={props.loading ? t.t(`Tags.loading`) : t.t(`Tags.empty`)}
-              description={props.loading || !canWrite
-                ? undefined
-                : t.t(notes ? `Tags.emptyHint` : `Tags.emptyHintPlain`)}
-              action={!props.loading && canWrite && (
+              title={t.t(`Tags.empty`)}
+              description={canWrite
+                ? t.t(notes ? `Tags.emptyHint` : `Tags.emptyHintPlain`)
+                : undefined}
+              action={canWrite && (
                 <Button href={TAG_PATHS.new} navigate={navigate} data-e2e="tag-new-empty">
                   {t.t(`Tags.new`)}
                 </Button>

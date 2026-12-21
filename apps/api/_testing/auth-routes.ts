@@ -26,11 +26,16 @@ import {
 import { type AuthRateLimits, createAuthRateLimits } from "../middlewares/auth-rate-limits.ts"
 import type { Lockout } from "@spy4x/server/lockout"
 import { createKvStore, type RateLimitStore } from "@spy4x/platform/rate-limit"
+import type { TurnstileCheck } from "@spy4x/server/http/turnstile"
 import { createAuthRoute } from "../routes/auth.ts"
+import { BOT_CHECK_OFF } from "./bot-check.ts"
 import { createSignInDevice } from "../services/sign-in-device.ts"
 
 /** When the fake sign-in's waiting sign-up stops working. */
 export const WAITING_UNTIL = new Date("2026-10-17T10:10:00.000Z")
+
+/** The id of the fake sign-in's waiting sign-up. */
+export const WAITING_SIGN_UP_ID = "0199f2a0-0000-7000-8000-000000000001"
 
 /** When the fake sign-in says a deleted account goes for good. */
 export const DELETE_AFTER = new Date("2026-10-11T08:00:00.000Z")
@@ -90,7 +95,12 @@ export function fakeSignIn(
     requestSignUp: (_c, email) => (
       calls.push("requestSignUp"), logins.push(email), Promise.resolve(succeed)
     ),
-    waitingSignUp: () => Promise.resolve({ email: "alice@example.com", expiresAt: WAITING_UNTIL }),
+    waitingSignUp: () =>
+      Promise.resolve({
+        id: WAITING_SIGN_UP_ID,
+        email: "alice@example.com",
+        expiresAt: WAITING_UNTIL,
+      }),
     resendSignUpCode: () => (calls.push("resendSignUpCode"), Promise.resolve(succeed)),
     cancelSignUp: () => (calls.push("cancelSignUp"), Promise.resolve()),
     completeSignUp: async () => {
@@ -173,6 +183,9 @@ export function fakeSignIn(
     endOtherSessions: () => (calls.push("endOtherSessions"), Promise.resolve(1)),
     expireSessions: () => Promise.resolve(),
     entitledSession: () => Promise.resolve(null),
+    startViewAs: () => Promise.reject(new Error("not used by these routes")),
+    openViewAs: () => Promise.reject(new Error("not used by these routes")),
+    viewAsOperatorName: () => Promise.reject(new Error(`unexpected view operator lookup`)),
   }
 }
 
@@ -227,7 +240,10 @@ export function buildApp(
     passwordFailures,
     signIn: overrides = {},
     demo,
+    botCheck = BOT_CHECK_OFF,
   }: {
+    /** The bot check of the mailing routes; off unless a test turns it on. */
+    botCheck?: TurnstileCheck
     /** The public demo's setting, as `index.ts` passes it; left out means the demo is off. */
     demo?: { adminHost: string | null } | null
     rateLimits?: AuthRateLimits
@@ -281,6 +297,7 @@ export function buildApp(
     emailCodeFailures: fakeTotpFailures(codeFailureCalls, codeLockedForMs),
     requestEmailCode: (_userId, email) => (mailed.push(email), Promise.resolve()),
     demo,
+    botCheck,
   })
   return {
     app: mountRoute("/auth", route, auth),

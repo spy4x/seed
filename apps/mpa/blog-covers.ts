@@ -2,7 +2,8 @@ import type { PublicBlogPostSummary } from "@domain/blog"
 
 /**
  * Blog post covers. A Seed post's cover is a file in the repository
- * (`libs/server/blog/seed-posts/covers/`, served at {@link COVERS_PATH}) in three widths; a
+ * (`libs/server/blog/seed-posts/covers/`, served at {@link COVERS_PATH}): one SVG, or a WebP in
+ * three widths; a
  * product's post may name an `https://` picture instead (`coverUrl`).
  *
  * @module
@@ -32,14 +33,16 @@ export interface CoverImage {
 }
 
 /**
- * The cover of `post` as an `<img>` takes it, or `null` when it has none. A file cover gets all
- * three widths; an `https://` cover is drawn at the cover size, as the editor asks for a 16:9 picture.
+ * The cover of `post` as an `<img>` takes it, or `null` when it has none. A WebP file cover gets
+ * all three widths; an SVG file, sharp at every width, and an `https://` cover are drawn at the
+ * cover size, as the editor asks for a 16:9 picture.
  */
 export function coverImage(
   post: Pick<PublicBlogPostSummary, `coverFile` | `coverUrl`>,
 ): CoverImage | null {
   if (post.coverFile !== null) {
     const src = `${COVERS_PATH}/${post.coverFile}`
+    if (post.coverFile.endsWith(`.svg`)) return { src, ...COVER_SIZE }
     const copy = (width: number) =>
       `${COVERS_PATH}/${post.coverFile!.replace(/\.webp$/, `-${width}.webp`)} ${width}w`
     return {
@@ -71,7 +74,7 @@ export function ogCard(
 }
 
 /** How wide a cover is drawn in a post list: beside the text from 640 px, full width below. */
-export const LIST_COVER_SIZES = `(min-width: 640px) 192px, calc(100vw - 32px)`
+export const LIST_COVER_SIZES = `(min-width: 640px) 224px, calc(100vw - 32px)`
 
 /** The cover of `post` as a `PostList` row draws it, or `undefined` when it has none. */
 export function listCoverImage(

@@ -157,7 +157,7 @@ function weekdayName(language: string, day: number): string {
 }
 
 /** {@link weekdayName} as a choice or a value on its own: capitalised, `Dimanche`. */
-function weekdayTitle(language: string, day: number): string {
+export function weekdayTitle(language: string, day: number): string {
   const name = weekdayName(language, day)
   return name.charAt(0).toLocaleUpperCase(language) + name.slice(1)
 }
@@ -175,6 +175,9 @@ export function themeValue(
 interface RegionItem {
   /** The tag to store, or `null` for Automatic. */
   value: string | null
+  /** The name in the page language, shown in the closed field; Automatic has only its label. */
+  name?: string
+  /** The name in both languages, shown in the open list. */
   label: string
   searchText: string
 }
@@ -229,6 +232,7 @@ export function RegionSection(props: PreferencesProps): JSX.Element {
     },
     ...regions(language).map((option) => ({
       value: option.value,
+      name: option.name,
       label: option.label,
       searchText: option.searchText,
     })),
@@ -279,7 +283,8 @@ export function RegionSection(props: PreferencesProps): JSX.Element {
               aria-describedby={wiring["aria-describedby"]}
               items={regionItems}
               value={region}
-              getLabel={(item) => item.label}
+              getLabel={(item) => item.name ?? item.label}
+              renderOption={(item) => item.label}
               filter={(items, query) => matching(items, query)}
               onChange={(item) =>
                 item && item.value !== shown.locale && save({ locale: item.value })}

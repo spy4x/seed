@@ -1,8 +1,15 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
-import { Hono } from "hono"
+import { type Context, Hono } from "hono"
 import postgres from "postgres"
-import { AuthAuditEventType, GuestEventKind, PictureState, UserRole } from "@domain/identity"
+import {
+  AuthAuditEventType,
+  GuestEventKind,
+  PictureState,
+  UserMFAStatus,
+  UserRole,
+} from "@domain/identity"
+import { readAdminUserParts } from "@server/auth/admin-users.ts"
 import { ADMIN_NO_FILTER, type AdminUserFilter } from "@domain/identity"
 import { apiTokenRows } from "@server/api-tokens/api-tokens.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
@@ -14,17 +21,21 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { USER_ROLE_ACTOR } from "../../apps/worker/user-role.ts"
 import { createKvStore } from "@spy4x/platform/rate-limit"
-import { createAuthRateLimits } from "../../apps/api/middlewares/auth-rate-limits.ts"
+import {
+  createAuthRateLimits,
+  RESET_MAILS_PER_CLIENT,
+} from "../../apps/api/middlewares/auth-rate-limits.ts"
 import { readAdminStats } from "@server/auth/admin-stats.ts"
 import { setUserPicture } from "@server/auth/profile-pictures.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
+import { blockAfterFirstCheck } from "./late-block.ts"
 
 /**
  * The operator area (#146) against a real Postgres with every migration applied: the user list's
  * search and filters, the role script's lookup, and a block that ends the person's sessions,
  * refuses their password and their API tokens, and writes its audit row.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -54,15 +65,21 @@ async function withSchema(body: (sql: postgres.Sql) => Promise<void>): Promise<v
   }
 }
 
-function buildSignIn(sql: postgres.Sql): SignIn {
+function buildSignIn(db: AppDbBase): SignIn {
   return createSignIn({
-    db: new AppDbBase({ sql }),
+    db,
     pepper: PEPPER,
     cookieSecret: COOKIE_SECRET,
     secureCookie: false,
     sessionMinutes: 60,
     totpIssuer: "example.test",
   })
+}
+
+/** A request from `ip` as `resetCode` reads it: Traefik's `X-Real-IP`. */
+function from(ip: string): Context<APIContext> {
+  const raw = new Request(`http://api.example.test/`, { headers: { "x-real-ip": ip } })
+  return { req: { raw }, env: {} } as unknown as Context<APIContext>
 }
 
 /** The auth limits with an in-process store per limiter, as Valkey keeps them per prefix. */
@@ -90,10 +107,11 @@ function memoryRateLimits() {
 /**
  * The sign-in routes and one operator action, each with a cookie jar of its own per client. The
  * action runs `hooks.meanwhile` between reading the session and acting, when a test sets it: what
- * changes in the database while a request is under way.
+ * changes in the database while a request is under way. `db` is the one the sign-in reads.
  */
 function buildApp(sql: postgres.Sql) {
-  const signIn = buildSignIn(sql)
+  const db = new AppDbBase({ sql })
+  const signIn = buildSignIn(db)
   const rateLimits = memoryRateLimits()
   const admin = createAdmin({
     db: new AppDbBase({ sql }),
@@ -156,7 +174,7 @@ function buildApp(sql: postgres.Sql) {
       return response
     }
   }
-  return { client, admin, rateLimits, hooks, profiles }
+  return { client, admin, rateLimits, hooks, profiles, db }
 }
 
 /** Signs `email` up in a client of its own and answers that client and the user's id. */
@@ -407,6 +425,23 @@ Deno.test("a block ends the person's sessions and refuses their password and API
   })
 })
 
+Deno.test("a block that commits after a password sign-in's early check still refuses it, with no session", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const target = await signUp(app, "ada@example.com")
+    const before = await activeSessions(sql, target.id)
+    blockAfterFirstCheck(app.db, sql)
+
+    const refused = await app.client()("POST", "/sign-in", {
+      login: "ada@example.com",
+      password: PASSWORD,
+    })
+    expect(refused.status).toBe(401)
+    expect((await app.db.admin.find(target.id))?.blockedAt).not.toBe(null)
+    expect(await activeSessions(sql, target.id)).toBe(before)
+  })
+})
+
 Deno.test("block, unblock and end sessions each write an audit row that names the operator", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql)
@@ -532,6 +567,23 @@ Deno.test("the user list and the detail say where each person's picture stands",
     expect(listed.get(refused.id)).toBe(PictureState.Refused)
     expect(listed.get(none.id)).toBe(null)
     expect((await db.admin.find(refused.id))?.pictureState).toBe(PictureState.Refused)
+  })
+})
+
+Deno.test("the detail says a second factor is on only once its setup is finished", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const rows = [
+      { mfa: UserMFAStatus.NOT_CONFIGURED, on: false },
+      { mfa: UserMFAStatus.CONFIGURATION_NOT_FINISHED, on: false },
+      { mfa: UserMFAStatus.CONFIGURED, on: true },
+    ]
+    for (const { mfa, on } of rows) {
+      const person = await signUp(app, `mfa${mfa}@example.com`)
+      await sql`UPDATE users SET mfa = ${mfa} WHERE id = ${person.id}`
+      expect((await readAdminUserParts(sql, person.id)).twoFactorOn).toBe(on)
+    }
+    expect((await readAdminUserParts(sql, 0)).twoFactorOn).toBe(false)
   })
 })
 
@@ -674,17 +726,25 @@ Deno.test("an address gets no more reset links than Forgot password allows, whoe
     const sendReset = (actor: typeof operator) =>
       actor.request("POST", `/act/${target.id}/${AdminActionKind.SendPasswordReset}`)
 
-    // "Forgot password" spends the address's budget too: twice from the sign-in page here.
-    for (let i = 0; i < 2; i++) {
-      expect((await app.rateLimits.resetByAddress("ada@example.com")).allowed).toBe(true)
+    // "Forgot password" spends the address's total too: three networks spend their whole share,
+    // 9 of the address's 10, so the admin's link is the last one this hour.
+    for (let network = 1; network <= 3; network++) {
+      for (let i = 0; i < RESET_MAILS_PER_CLIENT; i++) {
+        const decision = await app.rateLimits.resetCode(
+          from(`192.0.2.${network}`),
+          "ada@example.com",
+        )
+        expect(decision.allowed).toBe(true)
+      }
     }
     expect(await (await sendReset(operator)).json()).toEqual({ outcome: AdminActOutcome.Done })
-    // The budget is spent: another operator is refused, and so is the sign-in page.
+    // The total is spent: another operator is refused, and so is a network with its share left.
     expect(await (await sendReset(supervisor)).json())
       .toEqual({ outcome: AdminActOutcome.TooManyResets })
     expect(await (await sendReset(operator)).json())
       .toEqual({ outcome: AdminActOutcome.TooManyResets })
-    expect((await app.rateLimits.resetByAddress("ada@example.com")).allowed).toBe(false)
+    expect((await app.rateLimits.resetCode(from(`198.51.100.7`), "ada@example.com")).allowed)
+      .toBe(false)
 
     expect((await sql`SELECT email FROM password_reset_requests`).length).toBe(1)
     expect(await auditsOf(sql, target.id, AuthAuditEventType.PASSWORD_RESET_SENT)).toEqual([

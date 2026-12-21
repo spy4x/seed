@@ -1,7 +1,7 @@
 import type { Query } from "@spy4x/platform/cqrs"
 import { pluralize } from "@spy4x/platform/universal/text"
 import type { Actor } from "@domain/identity"
-import { GroupError, GroupRole } from "./+lib.ts"
+import { GroupError, GroupRole } from "./group.ts"
 import { PRODUCT_ACTIVITY_KINDS, type ProductEntityType } from "./product-activity.ts"
 
 /**
@@ -97,6 +97,12 @@ export interface ProductActivityKind {
    * format, such as `€6,000.00`.
    */
   message(details: AuditDetails): ProductActivityMessage
+  /**
+   * The numeric details an operator's admin app receives for this kind; its sentence's `message`
+   * reads only these there. Any other number never leaves the admin API, so a private amount is
+   * left out. A Seed kind of the same name keeps Seed's list.
+   */
+  adminNumbers?: readonly string[]
   /** The English sentence `describeActivity` returns, with `who` already worded. */
   describe(who: string, details: AuditDetails): string
 }

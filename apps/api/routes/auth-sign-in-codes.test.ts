@@ -230,6 +230,24 @@ describe("auth routes sign in and sign up by e-mailed code (#391, #752)", () => 
     expect(statuses).toEqual([409, 409, 409, 409, 409])
   })
 
+  it("closes the guest's other sockets when a code keeps the guest's account", async () => {
+    const { app, emitted } = buildApp(null, {
+      signIn: {
+        completeSignInCode: () =>
+          Promise.resolve({
+            outcome: SignInCodeOutcome.GuestKept,
+            signedIn: buildAuthData({ user: { id: 7 } }),
+            email: "new@example.com",
+            next: null,
+          }),
+      },
+    })
+    const response = await send(app, redeem, sameOriginWithoutCookieHeaders)
+
+    expect(response.status).toBe(200)
+    expect(emitted.map((event) => event.data.userId)).toEqual([7])
+  })
+
   it("tells the mailbox's holder that an unconfirmed account uses the address", async () => {
     const { app } = buildApp(null, {
       signIn: {

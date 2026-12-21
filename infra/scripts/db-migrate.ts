@@ -12,7 +12,7 @@ import {
   runMigrations,
 } from "@spy4x/server/db"
 import { exitProcess } from "@spy4x/platform/server/process"
-import { postgresEnv } from "../../apps/api/services/db-direct.ts"
+import { postgresEnv } from "../../libs/server/db/postgres-env.ts"
 
 const migrationsFolder = "./libs/server/db/migrations"
 

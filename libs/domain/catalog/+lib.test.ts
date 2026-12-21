@@ -3,6 +3,7 @@ import { describe, it } from "@std/testing/bdd"
 import { type } from "arktype"
 import {
   CATALOG_NAME_MAX_LENGTH,
+  CATALOG_SOURCE_TONE_MAX_LENGTH,
   catalogCombinations,
   CatalogError,
   catalogItemCreateSchema,
@@ -305,5 +306,25 @@ describe(`tracking links`, () => {
     expect(refusal({ name: ` `, slug: `zalo-a` })).toBe(`name`)
     expect(refusal({ name: `x`.repeat(61), slug: `zalo-a` })).toBe(`name`)
     expect(refusal({ name: `Zalo`, slug: `Zalo A` })).toBe(`slug`)
+  })
+
+  it(`trims a source's tone note, keeps it absent when not sent, and refuses one it cannot store`, () => {
+    const source = { name: `Zalo`, slug: `zalo-a` }
+    expect(parseCatalogSourceFields({ ...source, tone: `  Friendly, short. ` }).tone)
+      .toBe(`Friendly, short.`)
+    expect(parseCatalogSourceFields(source)).not.toHaveProperty(`tone`)
+    expect(
+      parseCatalogSourceFields({ ...source, tone: `x`.repeat(CATALOG_SOURCE_TONE_MAX_LENGTH) }),
+    )
+      .toHaveProperty(`tone`)
+    for (const tone of [`x`.repeat(CATALOG_SOURCE_TONE_MAX_LENGTH + 1), `a\u0000b`]) {
+      let field: string | null = null
+      try {
+        parseCatalogSourceFields({ ...source, tone })
+      } catch (error) {
+        field = error instanceof CatalogError ? error.field : `not a catalog error`
+      }
+      expect(field).toBe(`tone`)
+    }
   })
 })

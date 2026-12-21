@@ -84,7 +84,9 @@ describe("group activity panel", () => {
       ],
     })
     const text = page.replaceAll(/<\/?bdi[^>]*>/g, "")
-    expect(text).toContain("Ada changed the time zone from UTC · GMT+0 to Berlin, Europe · GMT+1")
+    expect(text).toContain(
+      "Ada changed the time zone from UTC\u00a0· GMT+0 to Berlin, Europe\u00a0· GMT+1",
+    )
   })
 
   it("links a note that is still in the group and leaves a gone one as text", () => {
@@ -110,7 +112,10 @@ describe("group activity panel", () => {
 
   it("says so when nothing happened yet, and while it loads", () => {
     expect(html({})).toContain("Nothing has happened yet.")
-    expect(html({ loading: true })).toContain("Loading the activity…")
+    const loading = html({ loading: true })
+    expect(loading).toContain(`data-e2e="list-loading"><p role="status" class="sr-only"></p>`)
+    expect(loading).not.toMatch(/<h2[^>]*>Loading/)
+    expect(html({})).not.toContain(`list-loading`)
     expect(html({})).not.toContain(`data-e2e="activity-more"`)
   })
 
@@ -122,7 +127,9 @@ describe("group activity panel", () => {
 
   it("names the notes in the empty hint with the notes on or left out", () => {
     for (const notes of [true, undefined]) {
-      expect(html({ notes })).toContain("Changes to the group and its notes show up here.")
+      expect(html({ notes })).toContain(
+        "Changes to the group, its notes and its tags show up here.",
+      )
     }
   })
 

@@ -22,6 +22,8 @@ export const SPA_ROUTES = {
   // Sign-in once mailed a link: both old pages redirect to the code page.
   "/sign-in/link": { open: true, title: "SignInCodeScreen.title" },
   "/sign-in/link/open": { open: true, title: "SignInCodeScreen.title" },
+  // Where a Google or GitHub sign-in started in the Android app ends (`app-sign-in.ts`).
+  "/app-sign-in": { open: true, title: "AppSignInScreen.title" },
   // Starts a guest account with one POST as it opens; the app's robots.txt keeps it unlisted.
   "/try": { open: true, title: "GuestScreens.tryTitle" },
   // A guest adds a sign-in method to keep the account, or answers the method being taken.
@@ -33,12 +35,15 @@ export const SPA_ROUTES = {
   "/subscribe": { open: true, title: "SubscribeForm.title" },
   "/subscribe/confirm": { open: true, title: "SubscriptionConfirm.title" },
   "/unsubscribe": { open: true, title: "Unsubscribe.title" },
+  // The weekly digest's unsubscribe link lands here, from the API's redirect.
+  "/digest/unsubscribe": { open: true, title: "DigestUnsubscribe.title" },
   "/groups": { open: false, title: "Groups.title" },
   // Before `/groups/:groupId`, which would take "new" for a group's id.
   "/groups/new": { open: false, title: "GroupEditor.newTitle" },
   // Making a group from an export file; also before `/groups/:groupId`.
   "/groups/import": { open: false, title: "GroupImport.title" },
-  // A group's create-only invitation page, matched before the group's own routes.
+  // A group's create-only invitation page. Its four segments never match `/groups/:groupId/:tab?`,
+  // so its place in the table does not matter.
   "/groups/:groupId/invitations/new": { open: false, title: "InvitationNew.title" },
   "/groups/:groupId/notes": { open: false, title: "Notes.title" },
   "/groups/:groupId/notes/:noteId": { open: false, title: "NoteEditor.title" },
@@ -92,8 +97,10 @@ export function isNotesRoute(path: SpaRoutePath): boolean {
 }
 
 /** The routes the router tries, in order: with `notes` off, none of {@link isNotesRoute}. */
-export function spaRoutePaths(notes: boolean): SpaRoutePath[] {
-  return notes ? SPA_ROUTE_PATHS : SPA_ROUTE_PATHS.filter((path) => !isNotesRoute(path))
+export function spaRoutePaths(notes: boolean, referrals = false): SpaRoutePath[] {
+  return SPA_ROUTE_PATHS.filter((path) =>
+    (notes || !isNotesRoute(path)) && (referrals || path !== `/r/:code`)
+  )
 }
 
 /** The first part of a path or pattern: `notes` of `/notes/:noteId`, and `""` of `/`. */
@@ -153,8 +160,11 @@ export function spaPageTitle(
   path: string,
   notes: boolean,
   parser: Parameters<typeof matchRoute>[0],
+  referrals = false,
 ): string {
-  const route = spaRoutePaths(notes).find((pattern) => matchRoute(parser, pattern, path)[0])
+  const route = spaRoutePaths(notes, referrals).find((pattern) =>
+    matchRoute(parser, pattern, path)[0]
+  )
   const key = route && SPA_ROUTES[route].title
   return pageTitle(key && t.t(key))
 }

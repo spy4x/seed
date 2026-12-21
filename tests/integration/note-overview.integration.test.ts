@@ -1,5 +1,6 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
+import { NoteError } from "@domain/notes"
 import { PostgresNoteOverview } from "@server/notes/note-overview.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
@@ -8,7 +9,7 @@ import { team, withSchema } from "./group-team.ts"
 /**
  * The note widgets' numbers against Postgres, built from `schema.sql`. Notes are written through
  * the repository, then their creation and deletion times are set, so each day's total is known.
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when
  * they are missing.
  */
 
@@ -78,6 +79,37 @@ Deno.test("the note widgets' numbers against Postgres", async (t) => {
 
       expect(await overview.dailyTotals(groupId, range, "UTC")).toEqual([0, 0, 0, 0])
       expect(await overview.added(groupId, range, "UTC")).toBe(0)
+    })
+
+    await t.step("refuses a zone Postgres does not know as the unknown-zone error", async () => {
+      const { groupId, owner } = await team(sql)
+      // Postgres reads the zone only for a row, so the group needs a note.
+      await note(groupId, owner, "2026-10-11T09:00:00Z", "2026-10-12T09:00:00Z")
+      const refused = {
+        name: "NoteError",
+        code: "INVALID_REQUEST",
+        message: "The time zone is unknown",
+        fields: { timeZone: { code: "timeZone" } },
+      }
+
+      for (
+        const read of [
+          () => overview.dailyTotals(groupId, range, "Not/AZone"),
+          () => overview.added(groupId, range, "Not/AZone"),
+          () => overview.startDay(groupId, "Not/AZone"),
+        ]
+      ) {
+        const error = await read().then(() => null, (error) => error)
+        expect(error).toBeInstanceOf(NoteError)
+        expect(error).toMatchObject(refused)
+      }
+    })
+
+    await t.step("lets any other database error through unchanged", async () => {
+      const error = await overview.added("not-a-uuid", range, "UTC").then(() => null, (e) => e)
+      expect(error).toBeInstanceOf(Error)
+      expect(error).not.toBeInstanceOf(NoteError)
+      expect(error.code).toBe("22P02")
     })
 
     await t.step("names the day the group was created on, or null for no group", async () => {

@@ -1,7 +1,5 @@
 # Trials, failed payments and cancelling
 
-> Also on the website: [seedsaas.com/docs/billing-lifecycle](https://seedsaas.com/docs/billing-lifecycle).
-
 This page explains what happens to a group's plan from checkout to cancellation, and which mails the
 owner gets on the way.
 
@@ -25,10 +23,24 @@ Later changes, such as a renewal, a failed payment or a cancellation, arrive the
 The webhook keeps these rules:
 
 - A repeated event id changes nothing, so Stripe's retries are safe.
+- A subscription event stores the subscription as Stripe reads it now, not the event's copy, so a
+  late or lost event leaves no stale state. A failed read gets 500, so Stripe retries.
 - An older event never rolls the plan back. Events are ordered by Stripe's `created` second, then by
   kind: created, updated, deleted.
-- A new subscription replaces the held one when it pays (trialing or active), or when the held one
-  is cancelled. One that does not pay never replaces a live one.
+- A new subscription replaces the held one when it pays (trialing or active) and the held one does
+  not, or when the held one is cancelled. One that does not pay never replaces a live one.
+- A new subscription that pays while the held one pays too is a duplicate, such as two checkouts
+  paid side by side. The group keeps the held subscription and its Stripe customer. The duplicate
+  is recorded in `billing_duplicate_subscriptions`, and the worker's job
+  `billing.duplicate-subscription` cancels it at once and refunds its newest payment in full (a
+  trial with no payment is only cancelled). The row shows when each step was done and the refund's
+  id. A job the worker gave up on leaves its step's column empty: cancel or refund that
+  subscription in Stripe by hand. After a transfer of ownership the old owner's subscription is no longer held for good, so the
+  new owner's takes over as usual.
+- A transfer of ownership of a group whose subscription still renews queues the worker's job
+  `billing.handover-cancel`, which sets that subscription to cancel at the end of its paid period.
+  It retries with backoff while Stripe fails, and leaves alone a subscription that has ended, is
+  already cancelled, or belongs to the new owner's customer. The cancel's own event updates the row.
 - A bad signature gets 400. An event the app does not handle gets 200, so Stripe stops sending it.
   A failure while storing gets 500, so Stripe retries.
 
@@ -120,9 +132,6 @@ nothing is sent.
 - The end of a grace period, a trial or a cancelled period sends no event. Every check reads the
   plan with the current time, so the cut-off holds. An open page shows the old plan until it reads
   the billing again.
-- Two events of the same kind in the same second that arrive out of order leave the older one
-  stored. The next event, or a change in the portal, corrects it. The fix waits on
-  [spy4x/ts-libs#380](https://github.com/spy4x/ts-libs/issues/380).
 - The trial is claimed when the owner opens Stripe's checkout. An owner who opens one group's
   checkout, closes it, and checks out another group gets no trial there. The first group keeps it,
   even when it is deleted later.

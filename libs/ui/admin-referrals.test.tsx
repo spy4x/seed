@@ -33,7 +33,12 @@ function texts(selector: string): string[] {
 }
 
 const referred: AdminReferrals = {
-  referredBy: { groupId: REFERRER, name: `Acme` },
+  referredBy: {
+    groupId: REFERRER,
+    name: `Acme`,
+    status: ReferralStatus.Pending,
+    createdAt: `2026-10-20T10:00:00.000Z`,
+  },
   referrals: [
     {
       groupId: FIRST,
@@ -76,11 +81,13 @@ describe(`AdminReferralsSection`, () => {
     expect(root!.querySelector(`a`)).toBeNull()
   })
 
-  it(`links the group that referred this one`, async () => {
+  it(`links the referrer and shows the sign-up date and status`, async () => {
     await mount(<AdminReferralsSection referrals={referred} />)
 
     const by = root!.querySelector(`[data-e2e=admin-referred-by]`)!
     expect(by.textContent).toContain(`Referred by`)
+    expect(by.textContent).toContain(day(`2026-10-20T10:00:00.000Z`))
+    expect(by.textContent).toContain(`Pending`)
     expect(by.querySelector(`a`)?.getAttribute(`href`)).toBe(`/groups/${REFERRER}`)
     expect(by.querySelector(`a`)?.textContent).toBe(`Acme`)
   })

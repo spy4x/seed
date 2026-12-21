@@ -1,7 +1,5 @@
 # Run the local stack
 
-> Also on the website: [seedsaas.com/docs/local-stack](https://seedsaas.com/docs/local-stack).
-
 This page gets Seed running on your machine, with demo data, and shows how to reset it.
 
 You need:
@@ -54,13 +52,8 @@ named `proxy`, which `dev` creates when it is missing.
    maps the containers' root to your user, so files they write into the checkout stay yours. Under
    Docker, `DEV_USER` is your `id -u`:`id -g`, `1000:1000` by default. `init` sets both when it
    finds only Podman.
-2. Start Traefik yourself. This task calls Docker:
-
-   ```sh
-   deno task proxy:start
-   ```
-
-3. Start the stack with `deno task dev`. Under Podman it skips Traefik and prints the hint above.
+2. Start the stack with `deno task dev`. It creates Traefik with Podman when none exists. To start
+   Traefik on its own, run `deno task proxy:start`.
 
 ## Choose what runs
 
@@ -73,6 +66,8 @@ example file starts `monitoring,files`.
 | `telemetry`       | Only the shippers, vmagent and Vector, which send to another monitoring server   |
 | `files`           | Garage, the file store ([files](files.md))                                       |
 | `host-monitoring` | node-exporter and cAdvisor. They watch the whole machine, so they are off        |
+| `errors`          | GlitchTip, the error tracker ([error tracking](stack.md#error-tracking))         |
+| `backup`          | A daily restic backup of the database and the files ([backups](backups.md))      |
 | `admin`, `mpa`    | The admin app and the public website ([the three apps](apps.md))                 |
 
 With `telemetry` instead of `monitoring`, set `VM_REMOTE_WRITE_URL` and `VLOGS_URL` to send

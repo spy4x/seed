@@ -9,6 +9,7 @@ import {
   restoreWhileReachable,
 } from "./notes.ts"
 import { languages } from "../i18n.ts"
+import { messageText } from "@ui/message.ts"
 
 const groupId = "g-1"
 
@@ -181,6 +182,108 @@ describe("notes store", () => {
     })
   })
 
+  describe("when a read is asked for while another still runs", () => {
+    /** A store whose every read, counted per group, answers only when the test says so. */
+    function controlled() {
+      const reads: { groupId: string; deleted: boolean; answer: PromiseWithResolvers<NotePage> }[] =
+        []
+      const store = createNotesStore({
+        fetchPage(forGroup, _cursor, deleted = false) {
+          const answer = Promise.withResolvers<NotePage>()
+          reads.push({ groupId: forGroup, deleted, answer })
+          return answer.promise
+        },
+        get: () => Promise.reject(new Error("unused")),
+        create: () => Promise.reject(new Error("unused")),
+        update: () => Promise.reject(new Error("unused")),
+        delete: () => Promise.reject(new Error("unused")),
+        restore: () => Promise.reject(new Error("unused")),
+        move: () => Promise.reject(new Error("unused")),
+        newId: () => "id",
+      })
+      const readsOf = (forGroup: string, deleted = false) =>
+        reads.filter((read) => read.groupId === forGroup && read.deleted === deleted)
+      const turn = () => new Promise((resolve) => setTimeout(resolve, 0))
+      const empty: NotePage = { notes: [], nextCursor: null }
+      return { store, readsOf, turn, empty }
+    }
+
+    it("runs exactly one more read after it, shared by every refresh asked for meanwhile", async () => {
+      const { store, readsOf, turn, empty } = controlled()
+      const opening = store.open("g-1", null)
+      const first = store.refresh()
+      expect(store.refresh()).toBe(first)
+
+      readsOf("g-1")[0].answer.resolve(empty)
+      await turn()
+      expect(readsOf("g-1")).toHaveLength(2)
+      readsOf("g-1")[1].answer.resolve(empty)
+      await Promise.all([opening, first])
+      expect(readsOf("g-1")).toHaveLength(2)
+    })
+
+    it("reads the new group only once when a refresh was queued in the old group before a switch", async () => {
+      const { store, readsOf, turn, empty } = controlled()
+      void store.open("g-1", null)
+      void store.refresh()
+      const opening = store.open("g-2", null)
+
+      readsOf("g-1")[0].answer.resolve(empty)
+      await turn()
+      readsOf("g-2")[0].answer.resolve(empty)
+      await opening
+      await turn()
+      expect(readsOf("g-1")).toHaveLength(1)
+      expect(readsOf("g-2")).toHaveLength(1)
+    })
+
+    it("keeps the new group's queued refresh when the old group's queued one settles", async () => {
+      const { store, readsOf, turn, empty } = controlled()
+      void store.open("g-1", null)
+      void store.refresh()
+      const opening = store.open("g-2", null)
+      const queued = store.refresh()
+
+      readsOf("g-1")[0].answer.resolve(empty)
+      await turn()
+      expect(store.refresh()).toBe(queued)
+      readsOf("g-2")[0].answer.resolve(empty)
+      await turn()
+      expect(readsOf("g-2")).toHaveLength(2)
+      readsOf("g-2")[1].answer.resolve(empty)
+      await Promise.all([opening, queued])
+      expect(readsOf("g-2")).toHaveLength(2)
+    })
+
+    it("shows no error on the new group when the old group's deleted notes fail to load late", async () => {
+      const { store, readsOf, empty } = controlled()
+      const opening = store.open("g-1", null)
+      readsOf("g-1")[0].answer.resolve(empty)
+      await opening
+      const showing = store.setShowDeleted(true)
+      void store.open("g-2", null)
+
+      readsOf("g-1", true)[0].answer.reject(new Error("network"))
+      await showing
+
+      expect(store.listError.value).toBeNull()
+    })
+
+    it("shows an error when the deleted notes fail to load in the group still open", async () => {
+      const { store, readsOf, empty } = controlled()
+      const opening = store.open("g-1", null)
+      readsOf("g-1")[0].answer.resolve(empty)
+      await opening
+      const showing = store.setShowDeleted(true)
+
+      readsOf("g-1", true)[0].answer.reject(new Error("network"))
+      await showing
+
+      expect(store.listError.value).toBe(NOTE_MESSAGES.load)
+      expect(store.showDeleted.value).toBe(true)
+    })
+  })
+
   // Picking a note of another group in the search selects that group, so the notes list opens it
   // before the note's page does; the list's read can answer after the note's.
   it("keeps a note opened while the group's list was still being read", async () => {
@@ -311,7 +414,7 @@ describe("notes store", () => {
 
     expect(store.createErrors.value).toEqual({
       title: null,
-      form: "The note limit is reached",
+      form: { text: "The note limit is reached" },
       plan: refusal,
     })
     expect(store.draft.value.title).toBe("Eleventh")
@@ -330,15 +433,18 @@ describe("notes store", () => {
     expect(await languages.use("ru")).toBe(true)
     try {
       expect(await store.create()).toBe(null)
+      expect(messageText(languages.translator.value, store.createErrors.value.title)).toBe(
+        "Не больше 200 символов.",
+      )
     } finally {
       await languages.use("en")
     }
 
-    expect(store.createErrors.value).toEqual({
-      title: "Не больше 200 символов.",
-      form: null,
-      plan: null,
-    })
+    expect(messageText(languages.translator.value, store.createErrors.value.title)).toBe(
+      "Use at most 200 characters.",
+    )
+    expect(store.createErrors.value.form).toBeNull()
+    expect(store.createErrors.value.plan).toBeNull()
   })
 
   it("saves the edit with the version it started from", async () => {
@@ -354,8 +460,27 @@ describe("notes store", () => {
         input: { groupId, id: "a", title: "New title", body: "", tagIds: [], version: 4 },
       },
     ])
-    expect(store.editing.value).toBe(null)
     expect(store.notes.value[0].version).toBe(5)
+  })
+
+  it("keeps the saved note open, with nothing unsaved, so a second save sends the new version", async () => {
+    const { store, calls } = harness({ pages: [{ notes: [item("a", 4)], nextCursor: null }] })
+    await store.open(groupId, "a")
+    store.editing.value = { ...store.editing.value!, title: "New title" }
+
+    expect(await store.save()).toBe(true)
+
+    expect(store.editing.value?.id).toBe("a")
+    expect(store.editing.value?.version).toBe(5)
+    expect(store.editing.value?.base.title).toBe("New title")
+    expect(store.unsaved.value).toBe(false)
+
+    store.editing.value = { ...store.editing.value!, title: "Newer title" }
+    expect(await store.save()).toBe(true)
+    expect(calls[1]).toEqual({
+      name: "update",
+      input: { groupId, id: "a", title: "Newer title", body: "", tagIds: [], version: 5 },
+    })
   })
 
   it("keeps the typed text and flags a conflict when the note moved on", async () => {
@@ -673,7 +798,7 @@ describe("notes store", () => {
 
       expect(await store.move("g-2", ["a"])).toBe(false)
 
-      expect(store.moveError.value).toBe("Not an editor there")
+      expect(store.moveError.value).toEqual({ text: "Not an editor there" })
       expect(store.notes.value).toHaveLength(3)
     })
 
@@ -940,6 +1065,208 @@ describe("notes store", () => {
       expect(store.showDeleted.value).toBe(false)
       expect(store.deletedNotes.value).toEqual([])
       expect(store.undo.value).toBe(null)
+    })
+  })
+
+  describe("answers that arrive after the person left the group", () => {
+    function deferred<T>() {
+      let resolve: (value: T) => void = () => {}
+      let reject: (cause: unknown) => void = () => {}
+      const promise = new Promise<T>((res, rej) => {
+        resolve = res
+        reject = rej
+      })
+      return { promise, resolve, reject }
+    }
+    const empty = { notes: [], nextCursor: null }
+
+    it("drops a create answered after another group opened, and keeps that group's draft", async () => {
+      const answer = deferred<{ note: NoteItem }>()
+      const { store } = harness({
+        pages: [empty, { notes: [item("b")], nextCursor: null }],
+        create: () => answer.promise,
+      })
+      await store.open(groupId, null)
+      store.draft.value = { title: "From A", body: "", tagIds: [] }
+      const created = store.create()
+      await store.open("g-2", null)
+      store.draft.value = { title: "Typing in B", body: "", tagIds: [] }
+
+      answer.resolve({ note: item("from-a") })
+
+      expect(await created).toBe(null)
+      expect(store.notes.value.map((note) => note.id)).toEqual(["b"])
+      expect(store.draft.value.title).toBe("Typing in B")
+    })
+
+    it("drops a create answered after leaving the group and coming back", async () => {
+      const answer = deferred<{ note: NoteItem }>()
+      const { store } = harness({
+        pages: [empty, empty, empty],
+        create: () => answer.promise,
+      })
+      await store.open(groupId, null)
+      store.draft.value = { title: "From A", body: "", tagIds: [] }
+      const created = store.create()
+      await store.open("g-2", null)
+      await store.open(groupId, null)
+
+      answer.resolve({ note: item("from-a") })
+
+      expect(await created).toBe(null)
+      expect(store.notes.value).toEqual([])
+    })
+
+    it("shows no error for a create that failed after another group opened", async () => {
+      const answer = deferred<{ note: NoteItem }>()
+      const { store } = harness({ pages: [empty, empty], create: () => answer.promise })
+      await store.open(groupId, null)
+      store.draft.value = { title: "From A", body: "", tagIds: [] }
+      const created = store.create()
+      await store.open("g-2", null)
+
+      answer.reject(new Error("offline"))
+
+      expect(await created).toBe(null)
+      expect(store.createErrors.value.form).toBe(null)
+    })
+
+    it("lets a create in the new group run, and keeps its flag when the old create ends", async () => {
+      const old = deferred<{ note: NoteItem }>()
+      const fresh = deferred<{ note: NoteItem }>()
+      const answers = [old, fresh]
+      const { store } = harness({ pages: [empty, empty], create: () => answers.shift()!.promise })
+      await store.open(groupId, null)
+      store.draft.value = { title: "From A", body: "", tagIds: [] }
+      const created = store.create()
+      await store.open("g-2", null)
+      expect(store.creating.value).toBe(false)
+      store.draft.value = { title: "From B", body: "", tagIds: [] }
+      const createdInB = store.create()
+
+      old.resolve({ note: item("from-a") })
+      await created
+
+      expect(store.creating.value).toBe(true)
+      fresh.resolve({ note: item("from-b") })
+      expect((await createdInB)?.id).toBe("from-b")
+      expect(store.creating.value).toBe(false)
+    })
+
+    it("drops a save answered after another group opened", async () => {
+      const answer = deferred<{ note: NoteItem }>()
+      const { store } = harness({
+        pages: [{ notes: [item("a")], nextCursor: null }, { notes: [item("b")], nextCursor: null }],
+        update: () => answer.promise,
+      })
+      await store.open(groupId, "a")
+      const saved = store.save()
+      await store.open("g-2", "b")
+
+      answer.resolve({ note: item("a", 2, "Saved in A") })
+
+      expect(await saved).toBe(false)
+      expect(store.notes.value.map((note) => note.id)).toEqual(["b"])
+      expect(store.editing.value?.id).toBe("b")
+    })
+
+    it("shows no conflict or error for a save refused after another group opened", async () => {
+      const answer = deferred<{ note: NoteItem }>()
+      const { store } = harness({
+        pages: [{ notes: [item("a")], nextCursor: null }, { notes: [item("a")], nextCursor: null }],
+        update: () => answer.promise,
+      })
+      await store.open(groupId, "a")
+      const saved = store.save()
+      await store.open("g-2", "a")
+
+      answer.reject(conflict(2))
+
+      expect(await saved).toBe(false)
+      expect(store.editing.value?.conflict).toBeFalsy()
+      expect(store.editErrors.value.form).toBe(null)
+    })
+
+    it("updates the list but keeps another note's editor when a save ends in the same group", async () => {
+      const answer = deferred<{ note: NoteItem }>()
+      const { store } = harness({
+        pages: [{ notes: [item("a"), item("b")], nextCursor: null }],
+        update: () => answer.promise,
+      })
+      await store.open(groupId, "a")
+      const saved = store.save()
+      store.editing.value = { ...store.editing.value!, id: "b", title: "b" }
+
+      answer.resolve({ note: item("a", 2, "Saved") })
+
+      expect(await saved).toBe(true)
+      expect(store.notes.value[0].title).toBe("Saved")
+      expect(store.editing.value?.id).toBe("b")
+    })
+
+    it("keeps another note's editor when a save is refused in the same group", async () => {
+      const answer = deferred<{ note: NoteItem }>()
+      const { store } = harness({
+        pages: [{ notes: [item("a"), item("b")], nextCursor: null }],
+        update: () => answer.promise,
+      })
+      await store.open(groupId, "a")
+      const saved = store.save()
+      store.editing.value = { ...store.editing.value!, id: "b", title: "b" }
+
+      answer.reject(conflict(2))
+
+      expect(await saved).toBe(false)
+      expect(store.editing.value).toMatchObject({ id: "b" })
+      expect(store.editing.value?.conflict).toBeFalsy()
+      expect(store.editErrors.value.form).toBe(null)
+    })
+
+    it("drops a delete answered after another group opened, and offers no undo", async () => {
+      const answer = deferred<unknown>()
+      const { store } = harness({
+        pages: [{ notes: [item("a")], nextCursor: null }, { notes: [item("a")], nextCursor: null }],
+        delete: () => answer.promise,
+      })
+      await store.open(groupId, null)
+      const removed = store.remove({ id: "a", version: 1 })
+      await store.open("g-2", "a")
+
+      answer.resolve({})
+
+      expect(await removed).toBe(false)
+      expect(store.notes.value.map((note) => note.id)).toEqual(["a"])
+      expect(store.editing.value?.id).toBe("a")
+      expect(store.undo.value).toBe(null)
+    })
+
+    it("neither shows an error nor rereads for a delete refused after another group opened", async () => {
+      const answer = deferred<unknown>()
+      const { store, reads } = harness({
+        pages: [{ notes: [item("a")], nextCursor: null }, empty],
+        delete: () => answer.promise,
+      })
+      await store.open(groupId, null)
+      const removed = store.remove({ id: "a", version: 1 })
+      await store.open("g-2", null)
+
+      answer.reject(conflict(2))
+
+      expect(await removed).toBe(false)
+      expect(store.listError.value).toBe(null)
+      expect(reads.map((read) => read.groupId)).toEqual([groupId, "g-2"])
+    })
+
+    it("keeps another note's editor open when a delete ends in the same group", async () => {
+      const { store } = harness({
+        pages: [{ notes: [item("a"), item("b")], nextCursor: null }],
+      })
+      await store.open(groupId, "b")
+
+      expect(await store.remove({ id: "a", version: 1 })).toBe(true)
+
+      expect(store.editing.value?.id).toBe("b")
+      expect(store.notes.value.map((note) => note.id)).toEqual(["b"])
     })
   })
 })

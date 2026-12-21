@@ -51,8 +51,10 @@ export async function readAdminReferrals(
   sql: postgres.Sql,
   groupId: string,
 ): Promise<AdminReferrals> {
-  const [referredBy] = await sql<{ groupId: string; name: string }[]>`
-    SELECT referrer.id AS group_id, referrer.name
+  const [referredBy] = await sql<
+    { groupId: string; name: string; status: ReferralStatus; createdAt: Date }[]
+  >`
+    SELECT referrer.id AS group_id, referrer.name, referrals.status, referrals.created_at
     FROM referrals JOIN groups referrer ON referrer.id = referrals.referrer_group_id
     WHERE referrals.referred_group_id = ${groupId}
   `
@@ -65,7 +67,9 @@ export async function readAdminReferrals(
     ORDER BY referrals.created_at, referrals.id
   `
   return {
-    referredBy: referredBy ? { groupId: referredBy.groupId, name: referredBy.name } : null,
+    referredBy: referredBy
+      ? { ...referredBy, createdAt: referredBy.createdAt.toISOString() }
+      : null,
     referrals: referrals.map((row) => ({
       groupId: row.groupId,
       name: row.name,

@@ -21,7 +21,7 @@ import { groupsStore } from "../state/groups.ts"
 import { invitationsStore } from "../state/invitations.ts"
 import { sessionState } from "../state/session.ts"
 import { InvitationNewView } from "./InvitationNewView.tsx"
-import { configureSelling } from "../ios-app.ts"
+import { configureSelling } from "../native-app.ts"
 
 const known = {
   id: "7b6d8d6c-1af5-4f04-8ae4-b1ee5d111001",
@@ -185,6 +185,38 @@ describe("InvitationNewView", () => {
     expect(other).not.toContain(`id="invitation-seat-price-error"`)
   })
 
+  it("shows an unreachable server, a lost role and a rate limit under the form, not at the address", () => {
+    const email = (html: string) => html.match(/<input[^>]*name="email"[^>]*>/)?.[0] ?? ""
+    const refusals = [
+      { message: { key: "GroupInvitations.unreachable" }, code: null },
+      { message: "Your role no longer lets you invite", code: "ROLE_INSUFFICIENT" },
+      { message: "Too many requests, wait a minute", code: "RATE_LIMITED" },
+    ]
+    for (const { message, code } of refusals) {
+      invitationsStore.createError.value = { message, code, plan: null, atEmail: false }
+      const html = renderInvite(GroupRole.OWNER)
+      const under = html.indexOf(`data-e2e="invitation-error"`)
+      expect(under).toBeGreaterThan(html.indexOf(`name="email"`))
+      expect(html.slice(under, html.indexOf(`data-e2e="invitation-create"`))).toContain(
+        typeof message === "string" ? message : appEn["GroupInvitations.unreachable"],
+      )
+      expect(email(html)).not.toContain("aria-invalid")
+    }
+  })
+
+  it("shows a refusal the API ties to the email field at the address", () => {
+    invitationsStore.createError.value = {
+      message: "The e-mail address is invalid",
+      code: "INVALID_REQUEST",
+      plan: null,
+      atEmail: true,
+    }
+    const html = renderInvite(GroupRole.OWNER)
+    expect(html.match(/<input[^>]*name="email"[^>]*>/)?.[0]).toContain("aria-invalid")
+    expect(html.match(/The e-mail address is invalid/g)).toHaveLength(1)
+    expect(html).not.toContain(`data-e2e="invitation-error"`)
+  })
+
   it("shows a refusal for the creator's unverified address above the buttons with a way to the profile, not at the invitee's address", () => {
     const message = "Verify your e-mail address in your profile before you invite anyone."
     invitationsStore.createError.value = { message, code: "ADDRESS_NOT_PROVEN", plan: null }
@@ -218,7 +250,7 @@ describe("InvitationNewView", () => {
     expect(html).toContain("Confirm the higher price")
   })
 
-  describe("inside the iOS app, in a group billed per member", () => {
+  describe("inside the native apps, in a group billed per member", () => {
     const notInApp = appEn["SeatPriceConfirm.notInApp"]
     const email = (html: string) => html.match(/<input[^>]*name="email"[^>]*>/)?.[0] ?? ""
     const refuse = () =>
@@ -401,7 +433,7 @@ describe("InvitationNewView in the browser", () => {
     expect(reads).toEqual([`invitations ${known.id}`])
   })
 
-  it("moves focus to the app's notice, not the address, when the price refused a create inside the iOS app", async () => {
+  it("moves focus to the app's notice, not the address, when the price refused a create inside the native apps", async () => {
     configureSelling(false)
     try {
       await mount()

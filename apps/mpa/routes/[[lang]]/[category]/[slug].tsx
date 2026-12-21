@@ -7,6 +7,7 @@ import {
   type ProductVariant,
 } from "@spy4x/platform/universal/seo"
 import { responsiveImage, type ResponsiveImageVariant } from "@spy4x/platform/universal/srcset"
+import { IconCheck } from "@spy4x/preact-icons"
 import { Breadcrumbs } from "@spy4x/preact-ui/breadcrumbs"
 import {
   CATALOG_PATH,
@@ -21,7 +22,7 @@ import {
   readItem,
 } from "../../../catalog.ts"
 import { catalogPrice, NO_PHOTO, Swatch } from "../../../components/catalog.tsx"
-import { DEFAULT_LANGUAGE, localePath, siteTranslator } from "../../../languages.ts"
+import { DEFAULT_LANGUAGE, listSeparator, localePath, siteTranslator } from "../../../languages.ts"
 import { SITE_NAME, SiteFrame } from "../../../site.tsx"
 import { useSite } from "../../../use-site.tsx"
 import { define, type State } from "../../../utils.ts"
@@ -36,8 +37,9 @@ const OPTIONS = `options`
  * One published item at `/<category>/<item>`, the address tracking links lead to: its photos, cover
  * first, its name, price, colours and sizes with the sold-out ones marked in text, what it is made
  * of, how it fits and its care, and the trail back to its category. The colours and sizes are links
- * that pick one (`?colour=<id>&size=<id>`), and a picked colour and size say whether that one is in
- * stock: the pages each variant's structured data points at.
+ * that pick one (`?colour=<id>&size=<id>#options`, which keeps the choices in view), and a picked
+ * colour and size say whether that one is in stock: the pages each variant's structured data
+ * points at, without the `#options`.
  *
  * Every page with a fixed first segment wins over this route (`/blog/<slug>`, `/de/pricing`), so it
  * answers only what no other page does. An item that is not published, the wrong category, the
@@ -226,14 +228,26 @@ function Photo(
   )
 }
 
-/** The classes of a colour or size link; the picked one carries the accent's ring. */
+/**
+ * The classes of a colour or size link. The picked one is filled and bordered in the accent, and
+ * draws a check, so it never looks like the focused one, which only gains a ring.
+ */
 function chipClass(picked: boolean): string {
-  return `inline-flex min-h-11 items-center gap-2 rounded-control border px-3 text-sm font-medium tabular-nums hover:bg-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus ${
-    picked ? `border-primary ring-1 ring-primary` : `border-subtle`
+  return `inline-flex min-h-11 items-center gap-2 rounded-control border px-3 text-sm font-medium tabular-nums focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus ${
+    picked
+      ? `border-primary bg-accent-200 hover:bg-accent-300 dark:bg-selected-soft dark:hover:bg-selected-soft-hover`
+      : `border-subtle hover:bg-hover`
   }`
 }
 
-/** The page's content: the trail, the photos, then the item's facts beside them from 1024 px. */
+/** The check a picked chip draws first. */
+const Picked = ({ here }: { here: boolean }) =>
+  here ? <IconCheck class="size-3.5 shrink-0" aria-hidden="true" /> : null
+
+/**
+ * The page's content: the trail, the cover, the item's facts, then the other photos, so a phone
+ * shows the name and price right under the cover. From 1024 px the facts sit beside the photos.
+ */
 function ItemBody(
   { item, catalog, categoryName, picked }: {
     item: PublicCatalogItem
@@ -255,7 +269,9 @@ function ItemBody(
   // A picked combination says whether it is in stock once every side the item has is picked.
   const complete = (colour || size) && (item.colours.length === 0 || colour) &&
     (item.sizes.length === 0 || size)
-  const choice = [colour && text(colour.name).text, size?.label].filter(Boolean).join(`, `)
+  const choice = [colour && text(colour.name).text, size?.label].filter(Boolean).join(
+    listSeparator(language),
+  )
   const details = ([
     [`CatalogItem.material`, item.material],
     [`CatalogItem.fit`, item.fit],
@@ -263,6 +279,7 @@ function ItemBody(
   ] as const).map(([key, value]) => ({ label: t.t(key), ...text(value) }))
     .filter((detail) => detail.text !== ``)
   const photoAlt = (alt: Record<string, string>) => text(alt).text || name.text
+  const [cover, ...others] = item.photos
   return (
     <div
       class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-8 sm:px-6 lg:px-8 lg:py-12"
@@ -274,35 +291,24 @@ function ItemBody(
           { label: categoryName, href: href(categoryPath(item.categorySlug)) },
         ]}
       />
-      <div class="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-12">
-        <section aria-label={t.t(`CatalogItem.photos`)} class="flex flex-col gap-4">
-          {item.photos.length === 0
-            ? <Photo variants={NO_PHOTO} alt="" sizes={COVER_SIZES} priority />
-            : (
-              <>
-                <Photo
-                  variants={photoVariants(item.photos[0])}
-                  alt={photoAlt(item.photos[0].alt)}
-                  sizes={COVER_SIZES}
-                  priority
-                />
-                {item.photos.length > 1 && (
-                  <ul class="grid grid-cols-2 gap-4">
-                    {item.photos.slice(1).map((photo) => (
-                      <li key={photo.id}>
-                        <Photo
-                          variants={photoVariants(photo)}
-                          alt={photoAlt(photo.alt)}
-                          sizes={PHOTO_SIZES}
-                        />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </>
-            )}
-        </section>
-        <div class="flex flex-col gap-6 lg:sticky lg:top-24 lg:self-start">
+      {
+        /* A phone shows the cover, the name and price, then the other photos; from 1024 px the
+          photos share the left column and the facts span both rows on the right. */
+      }
+      <div class="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:gap-y-4">
+        <div class="lg:col-start-1 lg:row-start-1">
+          {cover
+            ? (
+              <Photo
+                variants={photoVariants(cover)}
+                alt={photoAlt(cover.alt)}
+                sizes={COVER_SIZES}
+                priority
+              />
+            )
+            : <Photo variants={NO_PHOTO} alt="" sizes={COVER_SIZES} priority />}
+        </div>
+        <div class="flex flex-col gap-6 lg:sticky lg:top-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-start">
           <div class="flex flex-col gap-2">
             <h1
               class="text-3xl font-semibold tracking-tight text-balance lg:text-4xl"
@@ -331,12 +337,15 @@ function ItemBody(
                           aria-current={here ? `true` : undefined}
                           class={chipClass(here)}
                         >
+                          <Picked here={here} />
                           <Swatch color={option.swatch} class="size-4" />
                           <span lang={own(label.lang)} class={option.soldOut ? `text-muted` : ``}>
                             {option.soldOut ? <s>{label.text}</s> : label.text}
                           </span>
                           {option.soldOut && (
-                            <span class="sr-only">{`, ${t.t(`LookTile.sizeSoldOut`)}`}</span>
+                            <span class="sr-only">
+                              {`${listSeparator(language)}${t.t(`LookTile.sizeSoldOut`)}`}
+                            </span>
                           )}
                         </a>
                       </li>
@@ -358,11 +367,14 @@ function ItemBody(
                           aria-current={here ? `true` : undefined}
                           class={chipClass(here)}
                         >
+                          <Picked here={here} />
                           <span class={option.soldOut ? `text-muted` : ``}>
                             {option.soldOut ? <s>{option.label}</s> : option.label}
                           </span>
                           {option.soldOut && (
-                            <span class="sr-only">{`, ${t.t(`LookTile.sizeSoldOut`)}`}</span>
+                            <span class="sr-only">
+                              {`${listSeparator(language)}${t.t(`LookTile.sizeSoldOut`)}`}
+                            </span>
                           )}
                         </a>
                       </li>
@@ -405,6 +417,24 @@ function ItemBody(
             </dl>
           )}
         </div>
+        {others.length > 0 && (
+          <section
+            aria-label={t.t(`CatalogItem.photos`)}
+            class="lg:col-start-1 lg:row-start-2"
+          >
+            <ul class="grid grid-cols-2 gap-4">
+              {others.map((photo) => (
+                <li key={photo.id}>
+                  <Photo
+                    variants={photoVariants(photo)}
+                    alt={photoAlt(photo.alt)}
+                    sizes={PHOTO_SIZES}
+                  />
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </div>
   )

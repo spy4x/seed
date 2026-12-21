@@ -24,6 +24,7 @@ import {
 } from "@server/groups/group-change-log.ts"
 import { PostgresInvitationRepository } from "@server/groups/postgres-invitation-repository.ts"
 import { scheduleBillingNotice, trialNoticeAt } from "./billing-notices.ts"
+import { recordDuplicateSubscription } from "./duplicate-subscriptions.ts"
 import { queueSeatSync } from "./seat-sync.ts"
 import { recordReferral, referralCodeOf } from "./referrals.ts"
 
@@ -41,6 +42,8 @@ interface HeldRow extends postgres.Row {
   billingPeriod: number | null
   cancelAtPeriodEnd: boolean
   trialEnd: Date | null
+  /** The held subscription's customer was handed over by a transfer of ownership. */
+  handedOver: boolean
 }
 
 interface GroupOwnerRow extends postgres.Row {
@@ -219,6 +222,13 @@ export class PostgresBillingRepository implements BillingRepository {
    * (`group.plan.changed` in the outbox). A failure rolls back the event id too, so the provider's
    * retry is applied in full.
    *
+   * A different subscription that pays (trialing or active) while the group's held one pays too is
+   * a duplicate, such as two checkouts paid side by side: the group keeps the held subscription
+   * and its customer, and the duplicate is recorded with the worker's job that cancels and refunds
+   * it (`recordDuplicateSubscription`), in the same transaction; the outcome is `stale`. A held
+   * subscription whose customer was handed over by a transfer of ownership is never duplicated:
+   * the new owner's takes over.
+   *
    * The group comes from the checkout's `reference` (the group id), or else from the customer an
    * earlier event stored. An event that names no group of this app is stored and ignored.
    *
@@ -250,8 +260,8 @@ export class PostgresBillingRepository implements BillingRepository {
 
       const subscription = event.subscription
       const rank = EVENT_RANK[event.type]
-      // A different subscription than the one held takes over when it pays, whatever the held one's
-      // status, or when the held one has ended. One that does not pay, such as a late failed charge
+      // A different subscription than the one held takes over when it pays and the held one no
+      // longer does (a duplicate of a paying one is caught below), or when the held one has ended. One that does not pay, such as a late failed charge
       // or the end of an old subscription, never takes the plan of the one held. Nor does one on a
       // price no plan maps to: the group would lose the plan the held one still pays for.
       const paying = PAYING_STATUSES.includes(subscription.status) && !unknownPrice
@@ -271,10 +281,26 @@ export class PostgresBillingRepository implements BillingRepository {
       const before = (
         await transaction<HeldRow[]>`
           SELECT provider_subscription_id, plan_id, status, billing_period, cancel_at_period_end,
-            trial_end
+            trial_end, EXISTS (
+              SELECT 1 FROM billing_handed_over_customers AS handed
+              WHERE handed.provider_customer_id = subscriptions.provider_customer_id
+            ) AS handed_over
           FROM subscriptions WHERE group_id = ${group.id} FOR UPDATE
         `
       )[0]
+      // A second subscription that pays while the held one pays too, such as two checkouts paid
+      // side by side, would charge the owner twice: the group keeps the held one and its customer,
+      // and the worker cancels and refunds the newcomer. After a transfer of ownership the held one
+      // only runs out its period, so the new owner's takes over; the old owner's own events, from a
+      // handed-over customer, are no newcomer.
+      if (
+        paying && !handedOver && before !== undefined &&
+        before.providerSubscriptionId !== subscription.id &&
+        PAYING_STATUSES.includes(before.status) && !before.handedOver
+      ) {
+        await recordDuplicateSubscription(transaction, group.id, subscription)
+        return "stale"
+      }
       // On a price no plan maps to, the subscription the group holds keeps the plan it has. Any other
       // one, or one that has ended, gets no plan: a first subscription is still stored, so its owner
       // cannot pay twice through a second checkout.
@@ -374,7 +400,7 @@ export class PostgresBillingRepository implements BillingRepository {
       // started before someone joined, is corrected by the worker.
       if (
         subscription.status !== SubscriptionStatus.Canceled &&
-        subscription.planId !== null && findPlan(subscription.planId, this.plans)?.perSeat &&
+        planId !== null && findPlan(planId, this.plans)?.perSeat &&
         subscription.quantity !==
           await new PostgresInvitationRepository(transaction).countMembers(group.id)
       ) {
@@ -407,7 +433,7 @@ export class PostgresBillingRepository implements BillingRepository {
  * job checks again when it runs that its notice still holds.
  */
 async function scheduleNotices(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   groupId: string,
   occurredAt: Date,
   before: HeldRow | undefined,
@@ -445,7 +471,7 @@ function isSubscriptionEvent(event: BillingEvent): event is SubscriptionEvent {
  * never wait on each other.
  */
 async function findGroup(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   event: SubscriptionEvent,
 ): Promise<GroupOwnerRow | null> {
   const reference = event.subscription.reference

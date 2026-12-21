@@ -36,16 +36,18 @@ export function AdminReferralsSection(
     >
       <h2 id="admin-referrals" class="text-base font-semibold">{t.t(`AdminReferrals.title`)}</h2>
       {referredBy && (
-        <p class="text-sm" data-e2e="admin-referred-by">
+        <p class="flex flex-wrap items-center gap-2 text-sm" data-e2e="admin-referred-by">
           <span class="text-muted">{t.t(`AdminReferrals.referredBy`)}</span>{" "}
           <Link
             href={ADMIN_GROUP_PATHS.group(referredBy.groupId)}
             navigate={navigate}
-            class="pc-link wrap-anywhere"
+            class="pc-link inline-flex min-h-11 min-w-0 items-center wrap-anywhere sm:min-h-0"
             translate={false}
           >
             {referredBy.name}
           </Link>
+          <span class="text-muted">{billingDate(referredBy.createdAt, format)}</span>
+          <Badge text={t.t(STATUS_KEYS[referredBy.status])} tone="neutral" />
         </p>
       )}
       {referrals.referrals.length === 0
@@ -65,7 +67,7 @@ export function AdminReferralsSection(
                 <Link
                   href={ADMIN_GROUP_PATHS.group(referral.groupId)}
                   navigate={navigate}
-                  class="pc-link min-w-0 flex-1 wrap-anywhere"
+                  class="pc-link inline-flex min-h-11 min-w-0 flex-1 items-center wrap-anywhere sm:min-h-0"
                   translate={false}
                 >
                   {referral.name}

@@ -44,8 +44,6 @@ export const ALLOWED: ReadonlySet<string> = new Set([
 export const PENDING: ReadonlyMap<string, string> = new Map([
   // Signs the seed script's session cookies. Waits on the owner's decision.
   ["apps/worker/demo/seed.ts", "cookieSecret: crypto.randomUUID() + crypto.randomUUID(),"],
-  // Webhook secret of a process that takes no webhooks. Waits on the owner's decision.
-  ["libs/server/billing/setup.ts", ": `whsec_unused_${crypto.randomUUID()}`,"],
 ])
 
 /** Every file git tracks under `root`, staged ones included, as its path from that root. */
@@ -103,15 +101,20 @@ Deno.test("no file of the repository creates, accepts only or documents a UUID v
     expect(files.some(([path]) => path.endsWith(kind))).toBe(true)
   }
   for (const path of ALLOWED) {
-    expect(seen.has(path)).toBe(true)
+    const stale =
+      `ALLOWED lists only files that still name a version 4 id (docs/ids.md, "The guard"); remove ${path} from ALLOWED in tests/no-uuid-v4.test.ts.`
+    expect(seen.has(path), stale).toBe(true)
     // An allowed file that no longer names a version 4 id leaves the list.
     const text = files.find(([file]) => file === path)![1]
-    expect(findUuidV4(path, text).length).toBeGreaterThan(0)
+    expect(findUuidV4(path, text).length, stale).toBeGreaterThan(0)
   }
   for (const [path, line] of PENDING) {
     // A pending line that was decided and changed leaves the list.
     const text = files.find(([file]) => file === path)?.[1] ?? ""
-    expect([path, text.split("\n").some((candidate) => candidate.trim() === line)]).toEqual([
+    expect(
+      [path, text.split("\n").some((candidate) => candidate.trim() === line)],
+      `PENDING lists only secret lines that still wait on the owner (docs/ids.md); remove the entry of the file below from PENDING in tests/no-uuid-v4.test.ts.`,
+    ).toEqual([
       path,
       true,
     ])
@@ -119,7 +122,10 @@ Deno.test("no file of the repository creates, accepts only or documents a UUID v
 
   // On a failure: use uuidV7() from @spy4x/platform/universal/uuid for an id. A secret stays as
   // it is and goes to the owner (docs/ids.md).
-  expect(offendersIn(files)).toEqual([])
+  expect(
+    offendersIn(files),
+    `Every id is a UUID version 7 (docs/ids.md); make each id below with uuidV7() from @spy4x/platform/universal/uuid, and take a secret to the owner instead.`,
+  ).toEqual([])
 })
 
 Deno.test("the UUID version 4 guard sees each way of making one", () => {

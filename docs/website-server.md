@@ -43,14 +43,17 @@ writes `dist/`:
   which `deno task start` (`deno serve`) runs.
 
 The build hands the server the client build's file list, stylesheets, script and build id. The
-build id is `DENO_DEPLOYMENT_ID`, `GITHUB_SHA` or `CI_COMMIT_SHA`, else a hash of the client files.
+build id is `DENO_DEPLOYMENT_ID`, `GITHUB_SHA` or `CI_COMMIT_SHA`, else one based on the build's time (`apps/mpa/font-version.ts`).
 A page with islands answers with a `Link: rel="modulepreload"` header for the client script and its
 islands' chunks, so the browser fetches them while it parses.
 
 Static files (`@spy4x/preact-server`) get a weak `ETag` and `304` on a match. An address with this
 build's id, or a hashed file under `/assets/`, is cached for a year as `immutable`; an address
 with another build's id answers `307` to the address without it. Any other file is sent as
-`no-store`, which `staticFilesMiddleware` (`apps/mpa/middleware.ts`) turns into one hour.
+`no-store`, which `staticFilesMiddleware` (`apps/mpa/middleware.ts`) turns into one hour. The
+fonts and the Open Graph images carry the build id too: the preload links and the images use
+`asset()`, and the build adds `?__v=` to the stylesheet's font addresses
+(`apps/mpa/font-version.ts`).
 
 `deno task dev` runs Vite's dev server. Vite serves `static/`, the client code and hot reload; every
 other request goes to `server-entry.ts`, loaded through Vite.

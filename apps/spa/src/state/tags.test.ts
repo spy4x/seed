@@ -117,6 +117,70 @@ describe("tags store", () => {
     })
   })
 
+  describe("when a read is asked for while another still runs", () => {
+    /** A store whose every read, counted per group, answers only when the test says so. */
+    function controlled() {
+      const reads: { groupId: string; answer: PromiseWithResolvers<TagItem[]> }[] = []
+      const { store } = harness({
+        fetchList(forGroup) {
+          const answer = Promise.withResolvers<TagItem[]>()
+          reads.push({ groupId: forGroup, answer })
+          return answer.promise
+        },
+      })
+      const readsOf = (forGroup: string) => reads.filter((read) => read.groupId === forGroup)
+      const turn = () => new Promise((resolve) => setTimeout(resolve, 0))
+      return { store, readsOf, turn }
+    }
+
+    it("runs exactly one more read after it, shared by every refresh asked for meanwhile", async () => {
+      const { store, readsOf, turn } = controlled()
+      const opening = store.open("g-1")
+      const first = store.refresh()
+      expect(store.refresh()).toBe(first)
+
+      readsOf("g-1")[0].answer.resolve([])
+      await turn()
+      expect(readsOf("g-1")).toHaveLength(2)
+      readsOf("g-1")[1].answer.resolve([])
+      await Promise.all([opening, first])
+      expect(readsOf("g-1")).toHaveLength(2)
+    })
+
+    it("reads the new group only once when a refresh was queued in the old group before a switch", async () => {
+      const { store, readsOf, turn } = controlled()
+      void store.open("g-1")
+      void store.refresh()
+      const opening = store.open("g-2")
+
+      readsOf("g-1")[0].answer.resolve([])
+      await turn()
+      readsOf("g-2")[0].answer.resolve([])
+      await opening
+      await turn()
+      expect(readsOf("g-1")).toHaveLength(1)
+      expect(readsOf("g-2")).toHaveLength(1)
+    })
+
+    it("keeps the new group's queued refresh when the old group's queued one settles", async () => {
+      const { store, readsOf, turn } = controlled()
+      void store.open("g-1")
+      void store.refresh()
+      const opening = store.open("g-2")
+      const queued = store.refresh()
+
+      readsOf("g-1")[0].answer.resolve([])
+      await turn()
+      expect(store.refresh()).toBe(queued)
+      readsOf("g-2")[0].answer.resolve([])
+      await turn()
+      expect(readsOf("g-2")).toHaveLength(2)
+      readsOf("g-2")[1].answer.resolve([])
+      await Promise.all([opening, queued])
+      expect(readsOf("g-2")).toHaveLength(2)
+    })
+  })
+
   it("creates a tag with a new id, keeps the list sorted by name and goes on editing the new tag", async () => {
     const { store, calls } = harness()
     await store.open(groupId)
@@ -342,5 +406,149 @@ describe("tags store", () => {
     store.change({ ...store.form.value!, name: "Bravo" })
     expect(await store.save()).toBeNull()
     expect(store.listError.value).toBe(TAG_MESSAGES.gone)
+  })
+
+  describe("answers that arrive after the person left the group", () => {
+    const other = (id: string) => ({ ...item(id), groupId: "g-2" })
+
+    it("drops a save answered after another group opened", async () => {
+      const answer = Promise.withResolvers<{ tag: TagItem }>()
+      const { store } = harness({
+        update: () => answer.promise,
+        fetchList: (forGroup) => Promise.resolve(forGroup === groupId ? [item("a")] : [other("z")]),
+      })
+      await store.open(groupId)
+      store.startEdit("a")
+      store.change({ ...store.form.value!, name: "Renamed" })
+      const saved = store.save()
+      await store.open("g-2")
+
+      answer.resolve({ tag: item("a", "Renamed", 2) })
+
+      expect(await saved).toBeNull()
+      expect(store.tags.value.map((tag) => tag.id)).toEqual(["z"])
+      expect(store.form.value).toBeNull()
+    })
+
+    it("shows no error and rereads nothing for a save refused after another group opened", async () => {
+      const answer = Promise.withResolvers<{ tag: TagItem }>()
+      let reads = 0
+      const { store } = harness({
+        update: () => answer.promise,
+        fetchList: () => {
+          reads++
+          return Promise.resolve([item("a")])
+        },
+      })
+      await store.open(groupId)
+      store.startEdit("a")
+      const saved = store.save()
+      await store.open("g-2")
+      const readsBefore = reads
+
+      answer.reject(refused("VERSION_CONFLICT"))
+
+      expect(await saved).toBeNull()
+      expect(store.formErrors.value).toEqual({ name: null, form: null })
+      expect(reads).toBe(readsBefore)
+    })
+
+    it("lets a save in the new group run, and keeps its flag when the old save ends", async () => {
+      const old = Promise.withResolvers<{ tag: TagItem }>()
+      const fresh = Promise.withResolvers<{ tag: TagItem }>()
+      const { store } = harness({
+        update: () => old.promise,
+        create: () => fresh.promise,
+      })
+      await store.open(groupId)
+      store.startEdit("a")
+      const saved = store.save()
+      await store.open("g-2")
+      expect(store.saving.value).toBe(false)
+      store.startCreate("Fresh")
+      const savedInNew = store.save()
+
+      old.resolve({ tag: item("a") })
+      await saved
+
+      expect(store.saving.value).toBe(true)
+      fresh.resolve({ tag: item("x") })
+      expect((await savedInNew)?.id).toBe("x")
+      expect(store.saving.value).toBe(false)
+    })
+
+    it("drops a delete answered after another group opened", async () => {
+      const answer = Promise.withResolvers<unknown>()
+      const { store } = harness({
+        delete: () => answer.promise,
+        fetchList: () => Promise.resolve([item("a")]),
+      })
+      await store.open(groupId)
+      const removed = store.remove("a")
+      await store.open("g-2")
+
+      answer.resolve({})
+
+      expect(await removed).toBe(false)
+      expect(store.tags.value.map((tag) => tag.id)).toEqual(["a"])
+    })
+
+    it("shows no error and rereads nothing for a delete refused after another group opened", async () => {
+      const answer = Promise.withResolvers<unknown>()
+      let reads = 0
+      const { store } = harness({
+        delete: () => answer.promise,
+        fetchList: () => {
+          reads++
+          return Promise.resolve([item("a")])
+        },
+      })
+      await store.open(groupId)
+      const removed = store.remove("a")
+      await store.open("g-2")
+      const readsBefore = reads
+
+      answer.reject(refused("TAG_NOT_FOUND"))
+
+      expect(await removed).toBe(false)
+      expect(store.listError.value).toBeNull()
+      expect(reads).toBe(readsBefore)
+    })
+
+    it("keeps another tag's form when a save ends in the same group", async () => {
+      const answer = Promise.withResolvers<{ tag: TagItem }>()
+      const { store } = harness({
+        update: () => answer.promise,
+        fetchList: () => Promise.resolve([item("a"), item("b")]),
+      })
+      await store.open(groupId)
+      store.startEdit("a")
+      const saved = store.save()
+      store.startEdit("b")
+
+      answer.resolve({ tag: item("a", "Saved", 2) })
+
+      expect((await saved)?.name).toBe("Saved")
+      expect(store.tags.value.find((tag) => tag.id === "a")?.name).toBe("Saved")
+      expect(store.form.value?.id).toBe("b")
+    })
+
+    it("keeps another tag's form when a save is refused in the same group", async () => {
+      const answer = Promise.withResolvers<{ tag: TagItem }>()
+      const { store } = harness({
+        update: () => answer.promise,
+        fetchList: () => Promise.resolve([item("a"), item("b")]),
+      })
+      await store.open(groupId)
+      store.startEdit("a")
+      const saved = store.save()
+      store.startEdit("b")
+
+      answer.reject(refused("TAG_NAME_TAKEN"))
+
+      expect(await saved).toBeNull()
+      expect(store.form.value?.id).toBe("b")
+      expect(store.formErrors.value).toEqual({ name: null, form: null })
+    })
   })
 })

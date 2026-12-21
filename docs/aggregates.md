@@ -1,7 +1,5 @@
 # The aggregate reference
 
-> Also on the website: [seedsaas.com/docs/aggregates](https://seedsaas.com/docs/aggregates).
-
 Every file a new aggregate needs, in the order to write them, with notes as the worked example.
 Copy the notes files, rename them, and change the fields and rules. Do not invent a second shape.
 
@@ -33,7 +31,8 @@ one group. Every member reads notes; an editor or above writes them.
 
 | File           | What it holds                                                                                |
 | -------------- | -------------------------------------------------------------------------------------------- |
-| `+lib.ts`      | The `Note` shape, request schemas, errors, commands, queries, event kinds, the authorization rule and the `NoteRepository` port |
+| `+lib.ts`      | The `Note` shape, request schemas, commands, queries, event kinds, the authorization rule and the `NoteRepository` port |
+| `errors.ts`    | `NoteError` and its codes. A module beside `+lib.ts` imports a value from the module that defines it, never from `+lib.ts`: the Vite dev server would load `+lib.ts` twice and `instanceof` would fail (`tests/no-lib-back-imports.test.ts`) |
 | `+lib.test.ts` | Tests of the schemas and the authorization rule                                              |
 
 The request schemas are arktype. Their field names are also the form's field names and the socket
@@ -101,8 +100,13 @@ The session gate and the idempotency middleware need nothing from you: a command
 | `apps/api/features/notes/operations.ts` | Every operation by name: parse the payload, dispatch               |
 | `apps/api/features/notes/list.ts`       | One page of the list, with its cursor. Both transports call it     |
 | `apps/api/features/notes/errors.ts`     | REST error codes and statuses ([API errors](api-errors.md))        |
+| `apps/api/features/notes/routes.ts`     | The `FeatureRoute`: mount path, optional switch and Hono router    |
 | `apps/api/routes/notes.ts`              | The REST routes under `/api/groups/:groupId/notes`                 |
-| `apps/api/services/note-list-cursor.ts` | The cursor codec, keyed from the cookie secret                     |
+| `apps/api/services/note-list-cursor.ts` | The cursor codec for the socket and token API, keyed from the cookie secret |
+| `apps/api/features/notes/switch.ts`     | The notes' operations behind the `NOTES` switch. Optional: only for a feature a product can turn off |
+| `libs/server/notes/setup.ts`            | `readNotesSetup`: reads the `NOTES` switch. Needed only with a switch |
+| `apps/api/features/notes/mcp-tools.ts`  | The notes' MCP tools for the token API. Only for an aggregate agents reach over MCP |
+| `apps/api/features/notes/widgets.ts`    | The notes' overview widget operations. Only for an aggregate with overview widgets |
 
 The notes operations are the commands `note.create`, `note.update`, `note.delete`, `note.restore`
 and `note.move`, and the queries `note.list`, `note.get`, `note.locate` and `note.search`.
@@ -115,7 +119,11 @@ copy them. Every route under `/api` refuses a request whose page names another u
 
 Wire it up:
 
-1. Mount the route in `apps/api/index.ts`, before `/groups`.
+1. Export a `FeatureRoute` from `apps/api/features/<name>/routes.ts` (copy
+   `apps/api/features/tags/routes.ts` for a plain list route, or `apps/api/features/notes/routes.ts`
+   when it builds a cursor from `cursorSecret` or uses a switch) and add it to `FEATURE_ROUTES` in
+   `apps/api/features/feature-routes.ts`. `apps/api/index.ts` mounts that list before `/groups`, so
+   a new aggregate does not edit `apps/api/index.ts`.
 2. Spread the aggregate's operations into `operations` in `apps/api/services/realtimeHub.ts`.
 3. Map its domain error in `toRequestError` (`apps/api/services/realtime.ts`). The client then gets
    `forbidden`, `not_found` or `conflict`, with the domain code and the current version.
@@ -130,6 +138,7 @@ The worker needs no change: a note's outbox row names its group.
 | `notes-screen.tsx`       | The list page, `NotesScreen`. It only reads and links                 |
 | `note-editor-screen.tsx` | The editor page, `NoteEditorScreen`, for a new note and a saved one  |
 | `notes.test.tsx`         | Drives both screens in a browser DOM: typing, submitting, the dialogs |
+| `frame.tsx`              | The rail entry, with its label key in every `i18n/app/*.ts`           |
 
 An aggregate has a **list page** and an **editor page**. The list's "New note" and each title are
 links; a viewer gets no "New note". Everything that writes is on the editor page, which shows Save
@@ -150,7 +159,6 @@ keeps it out of the address, the history and the device cache.
 | `views/NoteEditorView.tsx`    | Passes the store and the role to `NoteEditorScreen`                    |
 | `views/spa-paths.ts`          | The route table. Every row says whether a signed-out person may open it |
 | `app.tsx`                     | What each route draws (`PAGES`), and the re-read on a hint             |
-| `libs/ui/frame.tsx`           | The rail entry, with its label key in every `i18n/app/*.ts`            |
 | `modules.ts`                  | The only file that imports the socket module and the offline layer     |
 | `offline/notes-collection.ts` | Only for an offline-writable aggregate                                 |
 

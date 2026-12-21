@@ -1,7 +1,5 @@
 # The file store
 
-> Also on the website: [seedsaas.com/docs/files](https://seedsaas.com/docs/files).
-
 This page sets up where Seed keeps files: the bundled Garage server, or another S3 store such as
 Hetzner Object Storage.
 
@@ -100,7 +98,8 @@ signature covers the host. Both use path-style addresses: `<endpoint>/<bucket>/<
 
 Whatever the plan, one person signs at most 50 uploads and 50 MiB an hour. Attachments of every
 kind and profile pictures count together, confirmed or not. More is refused with `UPLOAD_BUDGET`, a 429 over
-HTTP. This stops one account, a guest of the public demo included, from filling the server's disk.
+HTTP. This stops one account, a guest of the public demo included, from filling the server's disk. The ledger behind it:
+[Files and identity reference](files-reference.md).
 
 | Variable                           | What it does                     | Default           |
 | ---------------------------------- | -------------------------------- | ----------------- |
@@ -122,6 +121,8 @@ The plan's caps only limit what a group keeps ([attachments](attachments-and-pic
   `X-Content-Type-Options: nosniff`. A browser then never runs a file as a page of the app.
 - The bucket is private: every request needs a signature, and only the API holds the key. Garage's
   admin port is not published.
+- Garage logs warnings and errors only: its INFO request lines carry signed URLs.
+- Its RPC port listens on loopback only, so no other container reaches it.
 - Backups: [backups.md](backups.md).
 
 A new `S3_ACCESS_KEY_ID` is added next to the old key, which keeps its access. To retire the old

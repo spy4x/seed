@@ -110,7 +110,7 @@ describe("the SPA with the notes off", () => {
   it("routes no notes or group notes address but every tags address, and every address with the notes on", () => {
     const tags = SPA_ROUTE_PATHS.filter((path) => TAGS_ADDRESS.test(path))
 
-    expect(spaRoutePaths(true)).toEqual(SPA_ROUTE_PATHS)
+    expect(spaRoutePaths(true, true)).toEqual(SPA_ROUTE_PATHS)
     expect(SPA_ROUTE_PATHS.filter((path) => NOTES_ADDRESS.test(path)).length).toBe(5)
     expect(spaRoutePaths(false).filter((path) => NOTES_ADDRESS.test(path))).toEqual([])
     expect(tags).toEqual([`/tags`, `/tags/new`, `/tags/:tagId`])
@@ -266,9 +266,34 @@ describe("the SPA with the notes off", () => {
     expect(hrefs(off)).toContain(OVERVIEW_PATHS.root)
     expect(off).not.toContain(`(G N)`)
     expect(off).toContain(`>Overview (G O)<`)
-    // The account menu keeps Tags, with its keys.
-    expect([on, off].map((html) => hrefs(html).includes(TAG_PATHS.list))).toEqual([true, true])
+    // Tags is in the account menu with the notes on, and in the rail, with its keys, when off.
+    expect(on).not.toContain(`>Tags (G T)<`)
+    expect(off).toContain(`>Tags (G T)<`)
+    expect(hrefs(on)).toContain(TAG_PATHS.list)
+    // The rail's link and its phone tab, and no menu item.
+    expect(hrefs(off).filter((href) => href === TAG_PATHS.list)).toHaveLength(2)
     newNoteStore.open.value = false
+  })
+
+  it("marks Tags in the rail on the tags pages, and nothing on an address the router refuses", () => {
+    configureModules({ notes: false })
+    // The rail and the phone tab bar each draw the entry: the set counts it once.
+    const current = (path: string) => {
+      const html = renderToString(
+        <Router ssrPath={path}>
+          <AppShell user={{ id: 7, firstName: `Ada`, lastName: `L` } as User} wsStatus="open">
+            <p>page</p>
+          </AppShell>
+        </Router>,
+      )
+      const marks = [...html.matchAll(/<a[^>]*href="([^"]*)"[^>]*aria-current="(page|true)"/g)]
+      return [...new Set(marks.map((match) => `${match[1]} ${match[2]}`))]
+    }
+
+    expect(current(TAG_PATHS.list)).toEqual([`/tags page`])
+    expect(current(TAG_PATHS.new)).toEqual([`/tags true`])
+    expect(current(TAG_PATHS.tag(`abc`))).toEqual([`/tags true`])
+    expect(current(`/tagsx`)).toEqual([])
   })
 })
 

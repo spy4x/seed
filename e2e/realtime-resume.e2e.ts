@@ -57,7 +57,7 @@ async function signedIn(
   email: string,
   backoff?: { baseMs: number; maxMs: number; jitterRatio: number },
 ) {
-  // Slows the app's reconnect timer (see `testBackoff` in apps/spa/src/state/realtime.ts).
+  // Slows the app's reconnect timer (see `testBackoff` in apps/spa/src/realtime/index.ts).
   if (backoff) {
     await page.addInitScript((value) => {
       ;(globalThis as { __REALTIME_BACKOFF__?: unknown }).__REALTIME_BACKOFF__ = value
