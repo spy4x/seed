@@ -991,7 +991,6 @@ services:
       - DEMO_MODE=${DEMO_MODE:-}
       - DEV_EMAIL=${DEV_EMAIL}
       - DOMAIN=${DOMAIN}
-      - TIMEZONE=${TIMEZONE}
       - KV_HOSTNAME=${PROJECT}-kv
       - KV_PORT=6379
       - KV_PASSWORD=${KV_PASSWORD:?KV_PASSWORD is required}
