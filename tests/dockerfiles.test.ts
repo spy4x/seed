@@ -577,6 +577,28 @@ Deno.test("a Dockerfile uses the base image only with its ARG before a FROM ${BA
 /** The images whose nginx serves files of the build stage. */
 const NGINX_DOCKERFILES = [`apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod`]
 
+Deno.test("unrelated apps do not invalidate the nginx bundles", async () => {
+  for (const path of NGINX_DOCKERFILES) {
+    const app = path.split(`/`)[1]
+    const inputs = [`libs`, `i18n`, `apps/${app}`]
+    if (app === `admin`) {
+      // The editor previews the website's live figures. A missing glob silently drops them.
+      inputs.push(
+        `apps/mpa/post-figures.tsx`,
+        `apps/mpa/components/post-figure.tsx`,
+        `apps/mpa/islands/post`,
+      )
+    }
+    const lines = instructions(await read(path))
+    const build = lines.findIndex((line) => line.startsWith(`RUN deno task ${app}:build`))
+    const copies = lines.slice(0, build).filter((line) => /^COPY\s/i.test(line))
+    expect(
+      copies.sort(),
+      `In ${path}, copy only the bundle inputs below to their original paths before building, so unrelated changes stay cached.`,
+    ).toEqual(inputs.map((input) => `COPY --chown=1000:1000 ${input} ${input}`).sort())
+  }
+})
+
 /**
  * The sources the last stage copies from an earlier one that nginx may be unable to read: each
  * `COPY --from` without `--chmod` whose source no `chmod -R a+rX` of a `RUN` names. nginx runs as
