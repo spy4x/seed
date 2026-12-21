@@ -591,7 +591,7 @@ Deno.test("unrelated apps do not invalidate the nginx bundles", async () => {
     }
     const lines = instructions(await read(path))
     const build = lines.findIndex((line) => line.startsWith(`RUN deno task ${app}:build`))
-    const copies = lines.slice(0, build).filter((line) => /^COPY\s/i.test(line))
+    const copies = lines.slice(0, build).filter((line) => /^(COPY|ADD)\s/i.test(line))
     expect(
       copies.sort(),
       `In ${path}, copy only the bundle inputs below to their original paths before building, so unrelated changes stay cached.`,
