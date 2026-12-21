@@ -61,16 +61,38 @@ Deno.test("runs every test when no changed file is left to trace", () => {
   )
 })
 
+Deno.test("batches source scans with only scoped reads and runs a requested file alone", () => {
+  const file = `tests/ui-boundary.test.ts`
+  const scans = groupOf(file)!
+  const scoped = GROUPS.filter((group) =>
+    group.paths[0].startsWith(`tests/`) && !selectable(group) && group.flags.length === 1 &&
+    group.flags[0].startsWith(`--allow-read=`) && group.flags[0] !== `--allow-read=.`
+  )
+  expect(scoped).toEqual([scans])
+  expect(scans.flags).toHaveLength(1)
+  expect(scans.flags[0]).toMatch(/^--allow-read=/)
+  const reads = scans.flags[0].slice(`--allow-read=`.length).split(`,`)
+  expect(reads.filter((path) => path.startsWith(`infra/envs`))).toEqual([`infra/envs/.env.example`])
+  for (const path of [`.`, `infra`, `infra/configs`]) expect(reads).not.toContain(path)
+  expect(testArgs(scans, [file])).toEqual([
+    `test`,
+    `--no-prompt`,
+    `--parallel`,
+    ...scans.flags,
+    file,
+  ])
+})
+
 Deno.test("limits only the groups whose files depend on nothing but their imports", () => {
   // Every other group reads the source tree from disk or runs a program, so it always runs whole.
-  // Two tests read only files whose change runs every test: deno.jsonc and deno.lock, migrations.
+  // The manifests, migrations and CI definitions each trigger a full run on change.
   expect(GROUPS.filter(selectable).flatMap((group) => group.paths)).toEqual([
     ...GROUPS[0].paths,
     ...groupOf(`apps/spa/src/offline/index.test.ts`)!.paths,
     `tests/dependency-age.test.ts`,
     `tests/migration-names.test.ts`,
-    `tests/ci-stage-install.test.ts`,
     `tests/ci-images.test.ts`,
+    `tests/ci-stage-install.test.ts`,
     `tests/load/group-plan.test.ts`,
   ])
   const related = [`--related=libs/ui/notes.tsx`]
