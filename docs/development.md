@@ -140,6 +140,28 @@ Each app also has tasks of its own, in its `deno.json`. Run one from the root wi
 `deno task --cwd apps/<app> <task>`. The website's `screenshots` and `loops` tasks record its
 pictures and videos.
 
+## Profiling integration tests
+
+Use a successful full nightly run. Save the integration step's plain text output as
+`integration.log` without timestamps or colour codes. Rank files and individual tests together
+by reported milliseconds (test rows include `=>`):
+
+```sh
+awk -F ' \\.\\.\\. ' '/^\.\/.* => .* \.\.\. ok \([0-9]+m?s\)$/ && NF == 2 {
+  split($1, parts, " => ")
+  t = $2
+  gsub(/[^0-9]/, "", t)
+  ms = t * ($2 ~ /ms/ ? 1 : 1000)
+  print ms, $1
+  total[parts[1]] += ms
+}
+END { for (file in total) print total[file], file }' integration.log | sort -rn
+```
+
+Check that the test row count matches Deno's passed count. Nested steps have an extra ` ... `
+separator and their parent already includes their time. These sums use rounded durations and
+exclude work outside tests. The four workers overlap, so use Deno's summary for elapsed time.
+
 ## Trying a library change before its release
 
 A change to `spy4x/preact-components` can run in Seed before it is published, from a checkout of
