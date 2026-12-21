@@ -55,8 +55,9 @@ export function createSessionOperations(own: SignInParts): SessionOperations {
       const user = await loadUser(session.userId)
       if (!user) return null
       if (!secondFactorSatisfied(session.secondFactor, hasSecondFactor(user))) return null
-      // A live socket counts as use, so a tab that only talks over it is not shown as idle.
-      touchSession(session.id, session.userId)
+      // A live socket counts as use, so a tab that only talks over it is not shown as idle. A
+      // "view as" socket is the operator reading, never the person's use.
+      if (!(await db.viewAs.operatorOf(session.id))) touchSession(session.id, session.userId)
       return { session, user }
     },
 

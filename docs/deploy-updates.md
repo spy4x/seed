@@ -1,7 +1,5 @@
 # Deploy an update
 
-> Also on the website: [seedsaas.com/docs/deploy-updates](https://seedsaas.com/docs/deploy-updates).
-
 How every deploy after the first works, how to roll back, and the one-time steps for a server
 deployed with an older Seed.
 
