@@ -545,8 +545,7 @@ export default {
   "AdminBlogChannels.none": "还没有分享渠道",
   "AdminBlogChannels.noneHint":
     "添加你分享文章的地方，比如 Dev.to、某个 subreddit 或一份邮件简报。之后每篇文章都会把它们列成一份清单。",
-  "AdminBlogChannels.noArchived": "没有已归档的渠道",
-  "AdminBlogChannels.noArchivedHint": "归档的渠道会移到这里，链接和数据都会保留。",
+  "AdminBlogChannels.archived": "已归档",
   "AdminBlogChannels.newTitle": "新建渠道",
   "AdminBlogChannels.editTitle": "编辑渠道",
   "AdminBlogChannels.backToChannels": "返回分享渠道",

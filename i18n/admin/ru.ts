@@ -600,9 +600,7 @@ export default {
   "AdminBlogChannels.none": "Каналов продвижения пока нет",
   "AdminBlogChannels.noneHint":
     "Добавьте места, где вы делитесь постами: например, Dev.to, сабреддит или рассылку. Тогда у каждого поста появится чек-лист с ними.",
-  "AdminBlogChannels.noArchived": "В архиве нет каналов",
-  "AdminBlogChannels.noArchivedHint":
-    "Сюда попадают каналы, которые вы убрали в архив, вместе с их ссылками и результатами.",
+  "AdminBlogChannels.archived": "В архиве",
   "AdminBlogChannels.newTitle": "Новый канал",
   "AdminBlogChannels.editTitle": "Изменить канал",
   "AdminBlogChannels.backToChannels": "Назад к каналам продвижения",

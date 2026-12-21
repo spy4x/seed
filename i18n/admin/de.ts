@@ -585,9 +585,7 @@ export default {
   "AdminBlogChannels.none": "Noch keine Kanäle zum Teilen",
   "AdminBlogChannels.noneHint":
     "Füge die Orte hinzu, an denen du Beiträge teilst, etwa Dev.to, ein Subreddit oder einen Newsletter. Jeder Beitrag zeigt sie dann als Checkliste.",
-  "AdminBlogChannels.noArchived": "Keine archivierten Kanäle",
-  "AdminBlogChannels.noArchivedHint":
-    "Ein Kanal, den du archivierst, landet hier, mit seinen Links und Ergebnissen.",
+  "AdminBlogChannels.archived": "Archiviert",
   "AdminBlogChannels.newTitle": "Neuer Kanal",
   "AdminBlogChannels.editTitle": "Kanal bearbeiten",
   "AdminBlogChannels.backToChannels": "Zurück zu den Kanälen zum Teilen",

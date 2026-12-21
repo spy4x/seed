@@ -594,9 +594,7 @@ export default {
   "AdminBlogChannels.none": "Aún no hay canales de difusión",
   "AdminBlogChannels.noneHint":
     "Añade los sitios donde compartes tus entradas, como Dev.to, un subreddit o un boletín. Cada entrada los mostrará en su lista para compartir.",
-  "AdminBlogChannels.noArchived": "No hay canales archivados",
-  "AdminBlogChannels.noArchivedHint":
-    "Los canales que archives aparecen aquí, con sus enlaces y resultados.",
+  "AdminBlogChannels.archived": "Archivado",
   "AdminBlogChannels.newTitle": "Nuevo canal",
   "AdminBlogChannels.editTitle": "Editar canal",
   "AdminBlogChannels.backToChannels": "Volver a los canales de difusión",
