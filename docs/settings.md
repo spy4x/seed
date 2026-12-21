@@ -1,7 +1,5 @@
 # Settings
 
-> Also on the website: [seedsaas.com/docs/settings](https://seedsaas.com/docs/settings).
-
 Every variable of the env file, `infra/envs/.env.example`, in the file's own groups.
 
 `deno task init` copies the example to `infra/envs/.env` for development and generates its secrets.
@@ -133,6 +131,7 @@ rules.
 | `ALERT_NTFY_URL`           | With `monitoring`: the ntfy server alerts go to. Empty sends alerts nowhere.             | empty    | [The stack](stack.md#alerts)     |
 | `ALERT_NTFY_TOPIC`         | The ntfy topic.                                                                          | `alerts` | [The stack](stack.md#alerts)     |
 | `ALERT_NTFY_TOKEN`         | An ntfy access token. Empty for a topic anyone may post to.                              | empty    | [The stack](stack.md#alerts)     |
+| `OTEL_DENO`                | `false` stops the API and the worker sending Deno's runtime metrics. Empty or `true` sends them. | empty    | [The stack](stack.md#monitoring) |
 
 To send to another server, put `telemetry` in `COMPOSE_PROFILES` instead of `monitoring` and set the
 two addresses. Without either profile nothing is sent and none of the senders runs.
@@ -161,11 +160,13 @@ since that is Grafana's built-in password.
 | Variable                                 | What it does                                                                                      | Example          | Guide                                     |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------------- | ----------------------------------------- |
 | `DENO_VERSION`                           | The Deno version every image is built on.                                                         | `2.9.7`          |                                           |
-| `APP_RUNTIME`                            | The runtime of the API, the worker, the migration and the website: `node`, `bun`, or empty for Deno. | empty            | [The three apps](apps.md#runtime)         |
+| `APP_RUNTIME`                            | The runtime of the API, the worker, the migration and the website: `deno` (the default), `node` or `bun`. | `deno`            | [The three apps](apps.md#runtime)         |
 | `API_CPU_LIMIT`, `API_MEM_LIMIT`         | The API's CPU and memory limit.                                                                   | `1`, `512M`      | [Capacity](capacity.md)                   |
 | `API_PORT`                               | The port the API listens on inside its container.                                                 | `8000`           |                                           |
 | `WORKER_CPU_LIMIT`, `WORKER_MEM_LIMIT`   | The worker's CPU and memory limit.                                                                | `0.5`, `256M`    |                                           |
 | `MIGRATE_CPU_LIMIT`, `MIGRATE_MEM_LIMIT` | The one-shot migration's CPU and memory limit.                                                    | `0.5`, `256M`    |                                           |
+| `MPA_CPU_LIMIT`, `MPA_MEM_LIMIT`         | The website's CPU and memory limit, with the `mpa` profile.                                       | `1`, `512M`      |                                           |
+| `ADMIN_CPU_LIMIT`, `ADMIN_MEM_LIMIT`     | The admin app's CPU and memory limit, with the `admin` profile.                                   | `0.5`, `128M`    |                                           |
 | `AUTH_COOKIE_SECRET`                     | Signs the session cookie. At least 32 characters, or the API refuses to start.                    | secret           | [Deploy](deploy.md#the-env-file)          |
 | `AUTH_PEPPER`                            | Mixed into every password hash. At least 32 characters.                                           | secret           | [Deploy](deploy.md#the-env-file)          |
 | `SEED_PASSWORD`                          | The development administrator's password for `db:seed` and `db:reset`, 8 to 50 characters.        | secret           | [Development](development.md)             |
@@ -174,6 +175,7 @@ since that is Grafana's built-in password.
 | `GUEST_MODE`                             | "Try it now" without signing up. On unless `false`.                                               | empty            | [Guests](guests.md)                       |
 | `SIGN_UP`                                | `open`: anyone may make an account. `invite`: only invited people; also turns guests off.          | empty            | [Deploy](deploy.md#who-may-sign-up)       |
 | `SPA`                                    | The signed-in app. On unless `false`, which also closes sign-up.                                  | empty            | [The three apps](apps.md#without-the-spa) |
+| `SEARCH_INSIGHTS`                        | Counts what people search for in the palette. On unless `false`, which leaves the route out.      | empty            | [Search insights](search-insights.md)     |
 | `NOTES` | Notes and attachments. On unless `false`, which turns their API, move, exports, welcome note and the website's API reference off; tags stay on. | empty | [Start a product](start-a-product.md#settings) |
 | `ATTACHMENT_UPLOAD_FILES_PER_HOUR`       | Files one person may upload per hour. Empty: 50.                                                  | empty            | [Files](files.md)                         |
 | `ATTACHMENT_UPLOAD_BYTES_PER_HOUR`       | Bytes one person may upload per hour. Empty: 52428800 (50 MiB).                                   | empty            | [Files](files.md)                         |
@@ -181,7 +183,6 @@ since that is Grafana's built-in password.
 | `OPERATION_QUERIES_PER_MINUTE`           | Reads one signed-in person may make per minute. Empty: 600.                                       | empty            | [Architecture](architecture.md)           |
 | `GUEST_OPERATION_COMMANDS_PER_MINUTE`    | Writes all guests on one client address may make per minute. Empty: 60.                           | empty            | [Guests](guests.md)                       |
 | `GUEST_OPERATION_QUERIES_PER_MINUTE`     | Reads all guests on one client address may make per minute. Empty: 300.                           | empty            | [Guests](guests.md)                       |
-| `TIMEZONE`                               | An IANA time zone name. The API refuses to start without it.                                      | `Asia/Singapore` |                                           |
 | `RATE_LIMITER_WINDOW_MS`                 | The rate limits' window, in milliseconds.                                                         | `60000`          | [Load tests](load-tests.md)               |
 | `RATE_LIMITER_STRICT_LIMIT`              | Requests per window to the strict account routes, such as sign-in, per person or client address.  | `30`             | [Load tests](load-tests.md)               |
 | `RATE_LIMITER_LIMIT`                     | Requests per window to the other routes, per person or address; admin thumbnails get 10 times.    | `100`            | [Load tests](load-tests.md)               |
@@ -218,6 +219,7 @@ The worker sends the mail, such as sign-in and password reset codes.
 | `BILLING_GRACE_DAYS`          | Days a group whose payment failed keeps its plan, 0 to 90. Empty: 7.                                           | empty   | [Billing](billing.md) |
 | `BILLING_TRIAL_REQUIRES_CARD` | Whether a trial asks for a card. Empty: `true`. With `false`, a trial that ends without one goes back to Free. | empty   | [Billing](billing.md) |
 | `BILLING_PROMOTION_CODES` | Whether checkout takes a promotion code made in Stripe. Empty: `false`. | empty | [Billing](billing.md#promotion-codes) |
+| `BILLING_TAX` | Whether checkout collects EU and UK VAT with Stripe Tax. Empty: `false`. | empty | [Billing](billing.md#tax-eu-and-uk-vat) |
 
 Use Stripe's test-mode keys outside production.
 
@@ -247,7 +249,7 @@ straight to the item, still tagged with `utm_source`.
 | Variable               | What it does                                                                         | Example        | Guide                                    |
 | ---------------------- | ------------------------------------------------------------------------------------ | -------------- | ---------------------------------------- |
 | `SIGNALS_GOAL_EVENT`   | The Umami event that counts as the goal. Empty: no goal.                             | `signup-click` | [Self-improving](self-improving.md)      |
-| `SIGNALS_MAIN_TABLE`   | The table whose new rows are counted; it needs `created_at`. Empty: none.            | `notes`        | [Self-improving](self-improving.md)      |
+| `SIGNALS_MAIN_TABLE`   | The table, or `schema.table`, whose new rows count; needs `created_at`. Empty: none. | `notes`        | [Self-improving](self-improving.md)      |
 | `SIGNALS_DATABASE_URL` | A read-only Postgres URL for the review. A secret. Empty: the `DB_*` values.         | empty          | [Self-improving](self-improving.md)      |
 | `SIGNALS_NOTIFY`       | Where `signals:notify` sends: `ntfy`, through the `ALERT_NTFY_*` values. Empty: off. | `ntfy`         | [Self-improving](self-improving.md#tell-the-owner) |
 

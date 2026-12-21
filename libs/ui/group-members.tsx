@@ -1,6 +1,7 @@
 import type { ComponentChildren, JSX } from "preact"
 import { useRef, useState } from "preact/hooks"
 import { Avatar } from "@spy4x/preact-ui/avatar"
+import { Badge } from "@spy4x/preact-ui/badge"
 import { Card } from "@spy4x/preact-ui/card"
 import { ConfirmDialog } from "@spy4x/preact-ui/confirm-dialog"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
@@ -40,6 +41,8 @@ export interface GroupMemberRow {
    * sends it only to the owner and admins, so for anyone else the row shows nothing.
    */
   lastSeenAt?: string | null
+  /** Whether they have no sign-in method yet: the row shows a "Guest" badge. */
+  guest?: boolean
   /** They asked to delete their account and wait out the delay: only a removal is offered. */
   waitingForDeletion?: boolean
   /** When they joined, as an ISO string. */
@@ -235,6 +238,11 @@ function MemberItem(
             </span>
             {member.isYou && (
               <span class="shrink-0 text-xs text-muted">{t.t(`GroupMembers.you`)}</span>
+            )}
+            {member.guest && (
+              <span class="shrink-0" data-e2e="group-member-guest">
+                <Badge text={t.t(`GroupMembers.guest`)} tone="neutral" variant="outline" />
+              </span>
             )}
           </span>
           {member.waitingForDeletion && (

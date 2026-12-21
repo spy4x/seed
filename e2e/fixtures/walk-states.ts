@@ -85,6 +85,57 @@ export const WALK_STATES: Record<string, WalkState> = {
       return { params: { group }, cleanup: [operator] }
     },
   },
+  comments: {
+    description: `a live post with three waiting comments, long names and bodies, by the account`,
+    async setup(ctx) {
+      const { liveWithWaitingComments } = await import(`./blog-comments.ts`)
+      const operator = await signUp(ctx, `operator`)
+      await ok(
+        ctx.request.post(`${ctx.appBase}/api/test/set-role`, {
+          data: { login: operator, role: SUPERVISOR },
+        }),
+        `promote ${operator}`,
+      )
+      // The walk's account writes the comments, with a name as long as the profile allows.
+      await ok(
+        ctx.request.patch(`${ctx.appBase}/api/users/me`, {
+          headers: sameOrigin(ctx.appBase),
+          data: {
+            firstName: `Bartholomew-Alexander-Maximilian-Featherstonehaugh`,
+            lastName: `Montgomery-Cholmondeley-Wolfeschlegelstein`,
+          },
+        }),
+        `name ${ctx.email}`,
+      )
+      const admin = await ctx.browser.newContext({ baseURL: ctx.adminBase })
+      try {
+        const ops = await admin.newPage()
+        await ops.goto(`/sign-in`)
+        await ops.locator(`[data-e2e=auth-form-login]`).fill(operator)
+        await ops.locator(`[data-e2e=auth-form-password]`).fill(ctx.password)
+        await ops.locator(`[data-e2e=auth-form-submit]`).click()
+        await ops.locator(`[data-e2e=admin-dashboard-title]`).waitFor()
+        const unbroken = `x`.repeat(80)
+        await liveWithWaitingComments(
+          ops,
+          ctx.request,
+          ctx.appBase,
+          {
+            title:
+              `What we learned running a self-hosted product for two years: backups, upgrades and the incident nobody saw coming`,
+          },
+          [
+            `${`A long, honest comment that keeps going. `.repeat(46)}${unbroken}`,
+            `First line of a reply.\nSecond line, after a break.\n\nA third, after a blank one.`,
+            `Looks fine: <b>bold</b> and [a link](https://example.com) stay as typed.`,
+          ],
+        )
+      } finally {
+        await admin.close()
+      }
+      return { cleanup: [operator] }
+    },
+  },
   member: {
     description: `the account is an editor of another new account's group; :group is its id`,
     async setup(ctx) {

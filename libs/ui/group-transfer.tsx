@@ -9,6 +9,7 @@ import { Stack } from "@spy4x/preact-ui/layout"
 import { canTransfer, type GroupRole } from "@domain/groups"
 import { type GroupMemberRow, memberLabel } from "./group-members.tsx"
 import { ScreenForm } from "./progressive.tsx"
+import { type ProviderProof, ProviderProofNotice } from "./provider-proof.tsx"
 import { useAppText } from "./i18n.ts"
 import { type Message, messageText } from "./message.ts"
 
@@ -53,13 +54,19 @@ export interface GroupTransferFormProps {
   onTransfer?: () => void
   /** Closes the dialog the form sits in. */
   onCancel?: () => void
+  /** Set when the account has no password: what confirms the transfer in place of one. */
+  providerProof?: ProviderProof | null
+  /** The page a sign-in from the provider notice comes back to; left out, the app's home. */
+  proofNext?: string
 }
 
 /**
  * Handing the group to another member, for the owner alone, in a dialog. The owner picks the
  * member, types the group's name and enters their password, as strong a check as a password change.
- * The new owner gets the group; the old one stays as an admin. When the form leaves the page it asks
- * the app to drop the typed password.
+ * An owner with no password sees the provider notice in its place: after a sign-in a moment ago
+ * the transfer needs nothing more, and before one the form offers no Transfer button, only the
+ * way to sign in again. The new owner gets the group; the old one stays as an admin. When the form
+ * leaves the page it asks the app to drop the typed password.
  */
 export function GroupTransferForm(
   {
@@ -72,6 +79,8 @@ export function GroupTransferForm(
     error = null,
     onTransfer,
     onCancel,
+    providerProof = null,
+    proofNext = "",
   }: GroupTransferFormProps,
 ): JSX.Element | null {
   const t = useAppText()
@@ -148,24 +157,26 @@ export function GroupTransferForm(
             required
           />
         </Field>
-        <Field
-          id="group-transfer-password"
-          label={t.t(`GroupTransfer.password`)}
-          error={errorOf("password")}
-          required
-        >
-          <Input
-            ref={passwordInput}
-            type="password"
-            name="password"
-            data-e2e="group-transfer-password"
-            autocomplete="current-password"
-            maxLength={1024}
-            value={draft.password}
-            onInput={(e) => change({ password: e.currentTarget.value })}
+        {providerProof ? <ProviderProofNotice proof={providerProof} next={proofNext} /> : (
+          <Field
+            id="group-transfer-password"
+            label={t.t(`GroupTransfer.password`)}
+            error={errorOf("password")}
             required
-          />
-        </Field>
+          >
+            <Input
+              ref={passwordInput}
+              type="password"
+              name="password"
+              data-e2e="group-transfer-password"
+              autocomplete="current-password"
+              maxLength={1024}
+              value={draft.password}
+              onInput={(e) => change({ password: e.currentTarget.value })}
+              required
+            />
+          </Field>
+        )}
         <div ref={message} tabIndex={-1} data-e2e="group-transfer-error">
           <ErrorState
             message={error && error.field === null ? messageText(t, error.message) : null}
@@ -175,15 +186,17 @@ export function GroupTransferForm(
           <Button type="button" variant="outline" onClick={onCancel}>
             {t.t(`GroupTransfer.cancel`)}
           </Button>
-          <Button
-            type="submit"
-            variant="danger"
-            data-e2e="group-transfer"
-            busy={transferring}
-            busyLabel={t.t(`GroupTransfer.transferring`)}
-          >
-            {t.t(`GroupTransfer.transfer`)}
-          </Button>
+          {(!providerProof || providerProof.fresh) && (
+            <Button
+              type="submit"
+              variant="danger"
+              data-e2e="group-transfer"
+              busy={transferring}
+              busyLabel={t.t(`GroupTransfer.transferring`)}
+            >
+              {t.t(`GroupTransfer.transfer`)}
+            </Button>
+          )}
         </DialogActions>
       </Stack>
     </ScreenForm>

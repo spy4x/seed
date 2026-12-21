@@ -21,6 +21,7 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/domain/blog/figures.ts`              | The check of a figure tag against the figures that exist, and the figures' ids.       |
 | `apps/mpa/islands/post/`                   | The interactive figures a post can hold, one file per tag ([below](#interactive-figures)). |
 | `apps/mpa/post-figures.tsx`                | The folder's registry, and a body's figures resolved for the page, the feed and the admin. |
+| `apps/mpa/body-pictures.ts`                | Adds `width` and `height` to a body's `/shots/` pictures, read from the files, so the text under one does not jump. |
 | `libs/server/blog/seed-posts.ts`, `seed-posts/` | Seed's own posts as Markdown files, loaded only in demo mode and by `deno task db:seed` ([demo.md](demo.md#seeds-own-blog-posts)). |
 | `apps/api/routes/admin/blog.ts`            | `/api/admin/blog/*`, behind the operator gate.                                        |
 | `libs/domain/blog/videos.ts`, `apps/api/services/blog-videos.ts`, `apps/api/services/blog-upload-tokens.ts` | A post's video and Short, and the upload tokens that send them ([below](#videos)). |
@@ -234,8 +235,9 @@ above it. A Hashnode translation's address ends in `-<language>`.
   "Try again" on the row asks once more (`POST /api/admin/blog/posts/:id/shares/:channelId/retry`,
   operators only, written to the audit log) and clears the mark, so use it only once the channel
   shows no copy.
-- **Without its keys** a kind stays manual: the row says which key is missing and the worker logs
-  one line. Setting the key later posts nothing by itself; "Try again" does. Keys stay in the
+- **Without its keys** a kind stays manual: the row names each key the server's env lacks,
+  `MPA_DOMAIN` included, and the worker logs one line. Setting the keys later posts nothing by
+  itself; "Try again" does. Keys stay in the
   env, never in the database or the admin panel, and a stored reason has every key replaced by
   `<REDACTED:TOKEN>`.
 
@@ -278,7 +280,7 @@ and `e` enters its numbers.
   ([below](#sharing-results)) or typed in by hand. Each reading is a new row and the latest one
   shows, with when it was read and whether by hand; an unknown number shows as "–".
 - **Visits** come from Umami, by the link's `utm_source`, through Stats' five-minute copy, so they
-  show only when `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `UMAMI_WEBSITE_ID` are set. The token
+  show only when `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID` are set. The token
   stays on the server.
 
 ## Sharing results
@@ -313,7 +315,8 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   "Couldn't read new numbers from {channel}. Showing numbers from {time}." with the reason. The
   copy then waits as long as after a good read, so a refusal, such as Reddit's `403` to
   unauthenticated reads from some hosts, is not retried every hour. One copy's failure never
-  stops the others. A good read, or a new link from the operator, clears it.
+  stops the others. A good read, or a new link from the operator, clears it. A failure is stored
+  only on a copy that is still posted with the link that was read.
 - **Off without its setting.** A kind whose setting is missing is skipped, with one log line per
   run. Keys stay in the env, never in the database or the admin panel, and never in a log line.
 
@@ -496,14 +499,18 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
   that arrived meanwhile answers 409 `VIDEO_CUT_CHANGED`; the page then reloads and says so.
 - **Approved or published:** the same text, read-only. While approved, Withdraw approval sits in
   "More actions" behind a confirmation, and is disabled with its reason once a channel sent it.
+- **Captions and thumbnail,** for every cut: each shows Added or Missing, with a button to upload
+  or replace it (WebVTT up to 1 MiB; JPEG or PNG up to 2,000,000 bytes). The page sends the file
+  as chosen and shows the server's refusal next to its row. On an approved cut a hint says that a
+  replacement makes it a draft again; once a channel sent the cut, or it is published, the
+  buttons go and the files are locked.
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: the captions and thumbnail buttons ([#1799](https://github.com/spy4x/seed/issues/1799)),
-reviewing the cut ([#1810](https://github.com/spy4x/seed/issues/1810)), showing it on the post page
+Next: reviewing the cut ([#1810](https://github.com/spy4x/seed/issues/1810)), showing it on the post page
 ([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on this page
-([#1775](https://github.com/spy4x/seed/issues/1775)) and a demo post with a video
-([#1776](https://github.com/spy4x/seed/issues/1776)).
+([#1775](https://github.com/spy4x/seed/issues/1775)). The demo's welcome post already has a video
+and a Short ([demo.md](demo.md)).
 
 ## On the public website
 
@@ -512,7 +519,7 @@ The website (`apps/mpa`) renders every blog page on its server, with no JavaScri
 | Address        | What                                                                                                   |
 | -------------- | ------------------------------------------------------------------------------------------------------ |
 | `/blog`        | Every live post in the page's language, newest first; topics as `?topic=` links, whose canonical address stays `/blog`. `/<language>/blog` is the same for that language. |
-| `/blog/<slug>` | One post: trail, dates, reading time, the related feature's link, cover, "In short", the body, one call to action and "Read next". |
+| `/blog/<slug>` | One post: trail, dates, reading time, the related feature's link, "In short", cover, the body, one call to action and "Read next". |
 | `/rss.xml`     | RSS 2.0 of the newest posts with their full HTML.                                                      |
 
 `apps/mpa/blog.ts` reads the public API and checks each answer's shape. A post that is not live
@@ -523,7 +530,8 @@ hidden; the website asks the API at most once a minute whether a post is live
 `og:type` `article`. A post with an author link (`author_url`, the editor's "Author link") shows
 the author's name as a link to it with `rel="author"`, and its `BlogPosting` author carries the
 link as `url`; a link on the site author's own domain (`AUTHOR_URL`) adds the `@id` of
-`PERSON_JSON_LD`, so the post and the author's own site name one person. Its `inLanguage` is the
+`PERSON_JSON_LD`, so the post and the author's own site name one person. A post with no author
+name shows no link and its author is the site, with no `url` or `@id`. Its `inLanguage` is the
 post's language, and the page names its live translations as `hreflang` alternates and links them
 by name under the byline ("Also in"); a post with none names neither. The blog index of a language
 names the indexes of the other languages that have a live post, and the language links send a
@@ -533,10 +541,11 @@ its posts instead of failing the blog. The Blog link shows on a language's pages
 language has one, and the sitemap lists each language's index and each post once, at its own
 address.
 
-The Lighthouse run (`deno task lighthouse`) measures `/blog` and a post page with a fixture post of
-its own, `apps/mpa/lighthouse/posts/`, as long as a typical post and in the same format. It needs no
+The Lighthouse run (`deno task lighthouse`) measures `/blog` and two post pages, fixture posts of
+its own in `apps/mpa/lighthouse/posts/`, in the same format: a typical post, and a short one with an
+interactive figure, so island hydration is measured. It needs no
 database: `apps/mpa/lighthouse/blog-api.ts` answers the public routes with that folder's posts only,
-so deleting Seed's posts changes nothing there. The fixture never appears on the website.
+so deleting Seed's posts changes nothing there. The fixtures never appear on the website.
 
 ## What the website never sees
 
@@ -573,6 +582,8 @@ Bodies are rendered on the server by `renderBlogBody` (`libs/server/blog/render.
 HTML escaped, links limited to `https:`, `http:`, `mailto:` and relative paths, and ids on
 headings. The reading time is `readingMinutes` from `@spy4x/platform/universal/text`: words at
 230 a minute, and Chinese and Japanese, which put no spaces between words, by their characters.
+The editor's length line counts the same way and says "characters" instead of "words" when the
+post's Chinese and Japanese characters outnumber its other words.
 The `reading_minutes` column that the index and the post page read is the same count in SQL
 (`blog_reading_minutes` in `libs/server/db/schema.sql`); a change to one changes the other, and
 `tests/integration/blog.integration.test.ts` checks that they agree.
@@ -616,8 +627,9 @@ is the example to copy, and `apps/mpa/post-figures.test.tsx` checks every file i
 ## Comments
 
 A signed-in person may comment on a live post; an operator reads every comment before anyone else
-does. The storage and the API are built; the operator's queue ([#1817](https://github.com/spy4x/seed/issues/1817))
-and the reader's form and list ([#1818](https://github.com/spy4x/seed/issues/1818)) come next.
+does. The storage, the API and the operator's queue (the admin blog's `/blog/comments` page,
+opened from the blog list's "More actions" menu) are built; the reader's form and list
+([#1818](https://github.com/spy4x/seed/issues/1818)) come next.
 
 - **States.** A comment is `pending`, `approved` or `removed` (table `blog_comments`). It starts
   `pending`, and only `approved` comments are ever answered publicly.
@@ -633,9 +645,10 @@ and the reader's form and list ([#1818](https://github.com/spy4x/seed/issues/181
   `pending`, oldest first; the others newest first; 50 by default, 100 at most) and
   `POST /api/admin/blog/comments/:id/approve` or `/remove`, each with an audit row
   (`blog.comment_approved`, `blog.comment_removed`). Repeating a move changes nothing. The public
-  demo's admin may read the queue but not moderate. The routes are not in `ADMIN_API_MODULES`
-  yet, because the admin app's registry must list the same ids; #1817 registers them with its
-  pages.
+  demo's admin may read the queue but not moderate. The routes are served beside the blog
+  module's routes (`apps/api/index.ts`), not in `ADMIN_API_MODULES`, and the blog module's
+  `/blog/comments` page calls them: Waiting, Approved and Removed filters, Approve and Remove (the
+  latter after a confirmation) on each comment, whose text is shown as plain text.
 - A deleted post or person takes their comments with them.
 
 ## Demo and development

@@ -171,7 +171,7 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
     chosenSignOut.remember(true)
     keptQueue.forget()
     void forgetUser(storage)
-    clearBrowserStorage()
+    void clearBrowserStorage()
     deleteDatabases(databases)
     return forgetting
   }
@@ -187,7 +187,7 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
     // Read after the write: a chosen sign-out in another tab, before or meanwhile, wins.
     if (chosenSignOut.recall()) return wipeDevice(storage, databases)
     void forgetUser(storage)
-    clearBrowserStorage()
+    void clearBrowserStorage()
     deleteDatabases(databases, undefined, owner)
     return forgetting
   }
@@ -207,7 +207,7 @@ export function createDeviceMemory(isOfflineOn: () => boolean): DeviceMemory {
     // Owed before the hint names the new person, so a page closed in between still deletes them.
     for (const id of others) owe(id)
     keptQueue.forget()
-    clearBrowserStorage()
+    void clearBrowserStorage()
     signedInHint.remember(user)
     for (const id of others) void settleOwed(storage, id)
     deleteDatabases(databases, others)

@@ -596,6 +596,9 @@ function Members(
               {member.userRole > 1 && (
                 <Badge text={roleLabel(t, member.userRole)} tone={roleTone(member.userRole)} />
               )}
+              {member.guest && (
+                <Badge text={t.t(`AdminGroup.guest`)} tone="neutral" variant="outline" />
+              )}
               {member.blocked && <Badge text={t.t(`AdminGroup.blocked`)} tone="danger" />}
               {member.waiting && (
                 <Badge text={t.t(`AdminGroup.waitingForDeletion`)} tone="warning" />

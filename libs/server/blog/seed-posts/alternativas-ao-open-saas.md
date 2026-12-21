@@ -95,7 +95,8 @@ Foi exatamente para isso que fiz o Seed. Cada pessoa ganha um grupo no cadastro,
 papéis de leitor a dono e convites por e-mail, e o Stripe cobra por membro: a quantidade acompanha
 o número de membros, com plano grátis, 14 dias de teste e um período de carência depois de um
 pagamento que falhou
-([documentação de cobrança](https://github.com/spy4x/seed/blob/main/docs/billing.md)). A
+([documentação de cobrança](https://github.com/spy4x/seed/blob/main/docs/billing.md)). No plano
+grátis, um convite só adiciona leitores; os outros papéis vêm com o plano pago. A
 [página de grupos](/pt-BR/features/groups) mostra como funciona.
 
 O resto da base também está pronto:

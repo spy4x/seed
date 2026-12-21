@@ -143,12 +143,15 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "この招待は別のメールアドレス宛てです。そのメールアドレスのアカウントでログインしてください。",
   "Reason.ITEM_NOT_FOUND": "このアイテムはもう存在しません。",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "無料プランで持てるグループの上限に達しています。新しく作るには、どれかをアップグレードするか削除してください。",
   "Reason.LAST_GROUP": "グループは最低1つ必要です。先に別のグループを作成してください。",
   "Reason.LAST_OWNER":
     "グループにはオーナーが必要です。先にほかのメンバーにオーナー権限を譲渡してください。",
   "Reason.LINK_NOT_FOUND": "このリンクはもう存在しません。",
   "Reason.MEMBER_NOT_FOUND": "この人はグループのメンバーではありません。",
   "Reason.MFA_REQUIRED": "先にワンタイムコードを入力してください。",
+  "Reason.VIEW_ONLY": "このアカウントを本人として閲覧しているため、変更はできません。",
   "Reason.HAS_SHARES": "このチャンネルには共有の記録があるため、アーカイブのみできます。",
   "Reason.NAME_MISMATCH": "グループ名が一致しません。表示されているとおりに入力してください。",
   "Reason.NAME_TAKEN": "この名前はほかのチャンネルで使われています。",
@@ -181,6 +184,8 @@ export default {
   "Reason.POST_NOT_FOUND": "この記事はもう存在しません。",
   "Reason.REVISION_NOT_FOUND": "この以前の版はもう存在しません。",
   "Reason.PROVIDER_ERROR": "決済サービスから応答がありませんでした。もう一度お試しください。",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "いずれかのログイン方法でもう一度ログインし、数分以内にオーナー権限を譲渡してください。",
   "Reason.REQUEST_ORIGIN_INVALID":
     "このリクエストの送信元を確認できませんでした。ページを再読み込みして、もう一度お試しください。",
   "Reason.ROLE_INSUFFICIENT": "このグループでのロールでは、この操作はできません。",
@@ -197,7 +202,6 @@ export default {
   "Reason.SLUG_TAKEN": "このアドレスはすでに使われています。別のものを選んでください。",
   "Reason.SLUG_UNCHANGED": "すでにそのアドレスになっています。",
   "Reason.SOURCE_NOT_FOUND": "このソースはもう存在しません。",
-  "Reason.SUBSCRIPTION_RENEWS": "グループを譲渡する前に、サブスクリプションを解約してください。",
   "Reason.TAG_LIMIT_REACHED":
     "このグループにはこれ以上タグを追加できません。先に1つ削除してください。",
   "Reason.TAG_NAME_TAKEN": "この名前のタグはすでにあります。",

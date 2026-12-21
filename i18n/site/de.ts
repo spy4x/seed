@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "Quellcode auf GitHub",
   "SiteFooter.issue": "Problem melden",
   "SiteFooter.quickStart": "Schnellstart",
-  "SiteFooter.apiDocs": "API-Doku",
   "SiteFooter.docs": "Doku",
   "SiteFooter.changelog": "Änderungen",
   "SiteFooter.status": "Was heute funktioniert",
@@ -453,6 +452,7 @@ export default {
   },
   "DemoPlans.start":
     "In der Demo startest du mit Free und wechselst den Tarif auf der Abrechnungsseite deiner Gruppe.",
+  "DemoPlans.tax": "Die Preise enthalten Mehrwertsteuer und andere Umsatzsteuern, wo sie anfallen.",
   "DemoPlan.freeDescription": "Zum Ausprobieren.",
   "DemoPlan.freeNotes": "Bis zu 10 Notizen",
   "DemoPlan.freeMembers": "Bis zu 3 Mitglieder",
@@ -917,8 +917,8 @@ export default {
   "CompareRow.i18nNote": "Seed: {languages}",
   "CompareRow.jobs": "Hintergrundjobs",
   "CompareRow.uploads": "Datei-Uploads",
-  "CompareRow.uploadsNote":
-    "Seed: Bilder und PDFs an Notizen, Profilbilder. Makerkit: nur im Supabase-Kit",
+  "CompareRow.uploadsNoteSeed": "Seed: Bilder und PDFs an Notizen, Profilbilder",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit: nur im Supabase-Kit",
   "CompareRow.blog": "Blog",
   "CompareRow.audit": "Audit-Log",
   "CompareRow.realtime": "Echtzeit-Updates",
@@ -927,7 +927,9 @@ export default {
   "CompareRow.offline": "Offline-App",
   "CompareRow.offlineNote": "Merkt sich offline gemachte Änderungen",
   "CompareRow.ops": "Monitoring und Backups",
-  "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, keine Backups aufgeführt",
+  "CompareRow.opsNoteSupastarter": "Supastarter: Sentry, keine Backups aufgeführt",
+  "CompareRow.opsNoteMakerkit": "Makerkit: Sentry, keine Backups aufgeführt",
+  "CompareRow.noteJoin": "{first}. {next}",
   "CompareRow.opsNoteIxartz":
     "ixartz SaaS Boilerplate: Sentry und Checkly, keine Backups aufgeführt",
   "CompareAlt.shipfastPrice": "199 $ oder 249 $ einmalig; 299 $ mit CodeFast",
@@ -1008,6 +1010,10 @@ export default {
   "Compare.heroTitle": "SaaS-Boilerplate-Vergleich: Seed und fünf andere Starter",
   "Compare.postsTitle": "Alternativen zu jedem Starter im Detail",
   "Compare.postLink": "Alternativen zu {product}",
+  "Compare.guidesTitle": "Weitere Vergleiche",
+  "Compare.guideHono": "Hono SaaS Boilerplate",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast vs. Supastarter vs. MakerKit",
+  "Compare.guideOpenSource": "Die besten Open-Source-SaaS-Boilerplates",
   "Compare.heroLead":
     "Seed ist ein kostenloser SaaS-Starter unter MIT-Lizenz für Produkte, die von Gruppen von Menschen genutzt werden, und läuft auf einem gemieteten Server. Hier steht er neben fünf anderen SaaS-Startern und Boilerplates.",
   "Compare.checked": "Geprüft",
@@ -1050,6 +1056,10 @@ export default {
   "ComparePage.lead":
     "Seed ist ein kostenloses SaaS-Starterkit unter MIT-Lizenz für Produkte, die Gruppen von Menschen nutzen. Hier steht es Zeile für Zeile neben {product}, mit einer Quelle für jede Angabe.",
   "ComparePage.caption": "Funktionen von Seed und {product}, geprüft am {date}",
+  "ComparePage.method":
+    "Ich habe die Verkaufsseite, die Preisseite, die Lizenz und die öffentliche Doku oder das README jedes Produkts gelesen. Die Spalte von Seed folgt seinem README und Code. Die kostenpflichtigen Kits habe ich nicht gekauft, deshalb steht in ihren Zeilen, was sie veröffentlichen, nicht, was ich selbst ausprobiert habe. Jede gelesene Seite ist unter „{heading}“ verlinkt.",
+  "ComparePage.fit":
+    "Seed ist nichts für Sie, wenn Sie auf Vercel oder als Serverless-Funktionen deployen wollen, wenn Sie mit Next.js und React arbeiten und dabei bleiben wollen oder wenn Sie noch diesen Monat einen anderen Zahlungsanbieter als Stripe brauchen. Außerdem ist es ein junges Projekt mit einem einzigen Maintainer und noch ohne Community-Forum. Seed ist das Richtige für Sie, wenn Sie ein Produkt für Gruppen von Menschen bauen, Anmeldung, Rollen, Abrechnung pro Mitglied und Betrieb vor Ihrer ersten Funktion geklärt haben wollen und den Server selbst kontrollieren und den Code ganz besitzen möchten.",
   "ComparePage.factsTitle": "Wann {product} besser passt",
   "ComparePage.factsLead":
     "Wenn es besser zu Ihnen passt, nehmen Sie es. Preis, Lizenz, Stack und Hosting, mit den Seiten, von denen sie stammen.",
@@ -1472,7 +1482,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "Wer ins Ausland verkauft, kann ab dem ersten Verkauf in den Ländern seiner Kunden steuerpflichtig sein.",
   "LaunchChecklistItem.billingTaxLeft":
-    "Die Anleitung zur Abrechnung behandelt das Steuerverhalten eines Preises in Stripe; Registrierung und Meldungen bleiben bei dir.",
+    "Seed schaltet Stripe Tax beim Bezahlen mit der Einstellung BILLING_TAX ein; Registrierung und Steuermeldungen bleiben bei dir.",
   "LaunchChecklistItem.billingReceipts": "Verschick Belege und Rechnungen zu jeder Zahlung.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Geschäftskunden können eine Zahlung ohne Rechnung nicht verbuchen, und sie werden danach fragen.",

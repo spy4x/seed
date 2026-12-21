@@ -89,9 +89,10 @@ function memoryAttachments(
       }),
     countForRecord: (recordId) =>
       Promise.resolve(own().filter((a) => a.recordId === recordId).length),
-    releaseUpload: (id, userId) => {
+    // The record lives in GROUP, so an upload is released or claimed only from there.
+    releaseUpload: (groupId, id, userId) => {
       const upload = pending.get(id)
-      if (upload?.userId === userId && upload.kind === kind) pending.delete(id)
+      if (groupId === GROUP && upload?.userId === userId && upload.kind === kind) pending.delete(id)
       return Promise.resolve()
     },
     createUpload: (upload, budget) => {
@@ -99,9 +100,11 @@ function memoryAttachments(
       pending.set(upload.id, { ...upload, kind })
       return Promise.resolve()
     },
-    claimUpload: (id, userId) => {
+    claimUpload: (groupId, id, userId) => {
       const upload = pending.get(id)
-      if (!upload || upload.userId !== userId || upload.kind !== kind) return Promise.resolve(null)
+      if (!upload || groupId !== GROUP || upload.userId !== userId || upload.kind !== kind) {
+        return Promise.resolve(null)
+      }
       pending.delete(id)
       return Promise.resolve(upload)
     },

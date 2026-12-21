@@ -195,6 +195,8 @@ export default {
   "AdminAuditEvent.userUnblocked": "Desbloqueado por um operador",
   "AdminAuditEvent.pushDeviceRemoved": "Dispositivo de push removido por um operador",
   "AdminAuditEvent.weeklyDigestOff": "Resumo semanal desativado por um operador",
+  "AdminAuditEvent.viewAsStarted": "Um operador começou a ver o app como esta pessoa",
+  "AdminAuditEvent.viewAsEnded": "A visualização de um operador como esta pessoa terminou",
   "AdminPersonDigest.loading": "Carregando o resumo semanal",
   "AdminPersonDigest.off": "O resumo semanal está desativado.",
   "AdminPersonDigest.weekday": "Dia",
@@ -365,6 +367,14 @@ export default {
     "Você é dono ou membro deste grupo, então a cobrança dele fica com outro operador.",
   "AdminBillingCustomer.deleted":
     "Este grupo está na lixeira, mas a assinatura continua sendo cobrada. Cancele a assinatura.",
+  "AdminBillingCustomer.handedOver":
+    "Quem paga esta assinatura é {owner}, o dono anterior do grupo, não o dono mostrado acima. O cancelamento não pode ser desfeito: o novo dono assina um plano próprio.",
+  "AdminBillingCustomer.handedOverDeleted":
+    "Quem paga esta assinatura é o dono anterior do grupo, cuja conta já foi excluída, não o dono mostrado acima. O cancelamento não pode ser desfeito: o novo dono assina um plano próprio.",
+  "AdminBillingCustomer.handedOverCancelled":
+    "Esta assinatura pertencia a {owner}, o dono anterior do grupo, que a pagava. O novo dono assina um plano próprio.",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "Esta assinatura pertencia ao dono anterior do grupo, cuja conta já foi excluída. O novo dono assina um plano próprio.",
   "AdminBillingCustomer.status": "Situação",
   "AdminBillingCustomer.plan": "Plano",
   "AdminBillingCustomer.perMonth": "Por mês",
@@ -506,6 +516,38 @@ export default {
     "Em cada canal que combina com ele, todo post no ar já tem um link, uma sugestão ou foi pulado.",
   "AdminBlog.showAll": "Mostrar todos os posts",
   "AdminBlog.channels": "Canais de divulgação",
+  "AdminBlog.comments": "Comentários",
+  "AdminBlogComments.title": "Comentários",
+  "AdminBlogComments.subtitle": "Os comentários dos leitores esperam aqui até você aprová-los.",
+  "AdminBlogComments.back": "Voltar ao blog",
+  "AdminBlogComments.show": "Mostrar comentários",
+  "AdminBlogComments.pending": "Em espera",
+  "AdminBlogComments.approved": "Aprovados",
+  "AdminBlogComments.removed": "Removidos",
+  "AdminBlogComments.loading": "Carregando comentários",
+  "AdminBlogComments.listError":
+    "Não foi possível carregar os comentários. Tente de novo daqui a pouco.",
+  "AdminBlogComments.retry": "Tentar de novo",
+  "AdminBlogComments.nonePending": "Nenhum comentário em espera",
+  "AdminBlogComments.nonePendingHint":
+    "Os novos comentários dos leitores aparecem aqui para você aprovar.",
+  "AdminBlogComments.noneApproved": "Nenhum comentário aprovado",
+  "AdminBlogComments.noneApprovedHint": "Os comentários que você aprova aparecem abaixo do post.",
+  "AdminBlogComments.noneRemoved": "Nenhum comentário removido",
+  "AdminBlogComments.noneRemovedHint": "Os comentários que você remove ficam guardados aqui.",
+  "AdminBlogComments.on": "Em {title}",
+  "AdminBlogComments.noName": "Sem nome",
+  "AdminBlogComments.approve": "Aprovar",
+  "AdminBlogComments.approveFor": "Aprovar o comentário de {name}",
+  "AdminBlogComments.remove": "Remover",
+  "AdminBlogComments.removeFor": "Remover o comentário de {name}",
+  "AdminBlogComments.removeTitle": "Remover este comentário?",
+  "AdminBlogComments.removeText":
+    "Os leitores não vão vê-lo. Você pode aprová-lo de novo na lista de removidos.",
+  "AdminBlogComments.removeConfirm": "Remover comentário",
+  "AdminBlogComments.cancel": "Cancelar",
+  "AdminBlogComments.doneApproved": "Comentário aprovado. Ele já aparece abaixo do post.",
+  "AdminBlogComments.doneRemoved": "Comentário removido.",
   "AdminBlogChannels.title": "Canais de divulgação",
   "AdminBlogChannels.subtitle":
     "Os lugares onde você divulga seus posts. Cada um aparece na checklist de todo post que combina com ele.",
@@ -549,9 +591,7 @@ export default {
   "AdminBlogChannels.none": "Nenhum canal de divulgação ainda",
   "AdminBlogChannels.noneHint":
     "Adicione os lugares onde você divulga seus posts, como o Dev.to, um subreddit ou uma newsletter. Depois, cada post mostra esses canais em uma checklist.",
-  "AdminBlogChannels.noArchived": "Nenhum canal arquivado",
-  "AdminBlogChannels.noArchivedHint":
-    "Quando você arquiva um canal, ele vem para cá, com seus links e resultados.",
+  "AdminBlogChannels.archived": "Arquivado",
   "AdminBlogChannels.newTitle": "Novo canal",
   "AdminBlogChannels.editTitle": "Editar canal",
   "AdminBlogChannels.backToChannels": "Voltar aos canais de divulgação",
@@ -686,7 +726,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "Não foi possível publicar: {reason}. Tente de novo ou publique manualmente e marque como publicado.",
   "AdminBlogSharing.autoNoKey":
-    "Publica automaticamente assim que <key>{key}</key> estiver definida no arquivo env do servidor. Até lá, publique manualmente.",
+    "Aguardando <key>{key}</key> no arquivo env do servidor. Depois de definir, faça o deploy e clique em “Tentar de novo”. Até lá, publique manualmente.",
   "AdminBlogSharing.views": "Visualizações",
   "AdminBlogSharing.reactions": "Reações",
   "AdminBlogSharing.comments": "Comentários",
@@ -819,6 +859,7 @@ export default {
     "other": "Use menos de {count} caracteres.",
   },
   "AdminBlogEditor.httpsCover": "Comece o link com https://.",
+  "AdminBlogEditor.linkCredentials": "Remova o nome de usuário e a senha do link.",
   "AdminBlogEditor.describeCover": "Descreva a imagem de capa.",
   "AdminBlogEditor.emptyPost": "O post está vazio. Escreva algo antes.",
   "AdminBlogEditor.slugTaken": "Outro post já usa este slug.",
@@ -888,6 +929,11 @@ export default {
     "one": "{count} palavra · {minutes} min de leitura",
     "many": "{count} palavras · {minutes} min de leitura",
     "other": "{count} palavras · {minutes} min de leitura",
+  },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} caractere · {minutes} min de leitura",
+    "many": "{count} caracteres · {minutes} min de leitura",
+    "other": "{count} caracteres · {minutes} min de leitura",
   },
   "AdminBlogEditor.previewError":
     "Não foi possível mostrar a pré-visualização. Tente de novo daqui a pouco.",
@@ -1080,6 +1126,21 @@ export default {
   "AdminBlogVideo.doneSaved": "Rascunho salvo.",
   "AdminBlogVideo.doneApproved": "Aprovado e agendado.",
   "AdminBlogVideo.doneWithdrawn": "Aprovação retirada. O vídeo voltou a ser um rascunho.",
+  "AdminBlogVideo.assets": "Legendas e miniatura",
+  "AdminBlogVideo.captions": "Legendas",
+  "AdminBlogVideo.thumbnail": "Miniatura",
+  "AdminBlogVideo.added": "Adicionada",
+  "AdminBlogVideo.missing": "Ausente",
+  "AdminBlogVideo.uploadCaptions": "Enviar legendas",
+  "AdminBlogVideo.replaceCaptions": "Substituir legendas",
+  "AdminBlogVideo.uploadThumbnail": "Enviar miniatura",
+  "AdminBlogVideo.replaceThumbnail": "Substituir miniatura",
+  "AdminBlogVideo.assetsApprovedHint":
+    "Substituir qualquer um dos arquivos faz este corte voltar a ser um rascunho. Ele precisará de uma nova aprovação.",
+  "AdminBlogVideo.assetsLockedHint":
+    "Um canal enviou este corte, então os arquivos dele estão bloqueados.",
+  "AdminBlogVideo.doneCaptions": "Legendas salvas.",
+  "AdminBlogVideo.doneThumbnail": "Miniatura salva.",
   "AdminCatalog.doneItemSaved": "Item salvo.",
   "AdminCatalog.doneDraftSaved": "Rascunho salvo. Adicione as fotos e depois publique.",
   "AdminCatalog.doneItemDeleted": "Item excluído.",
@@ -1342,7 +1403,8 @@ export default {
   "AdminCatalogSource.slugHint":
     "As estatísticas usam esse código para diferenciar suas fontes: letras minúsculas, números e hifens. Acompanha o nome até você mudá-lo.",
   "AdminCatalogSource.linksNote": {
-    "one": "{count} link continua o mesmo; o novo código conta a partir da próxima visita.",
+    "one":
+      "{count} link existente continua o mesmo; o novo código conta a partir da próxima visita.",
     "many": "Os {count} links continuam os mesmos; o novo código conta a partir da próxima visita.",
     "other":
       "Os {count} links continuam os mesmos; o novo código conta a partir da próxima visita.",
@@ -1375,7 +1437,7 @@ export default {
   "AdminCatalogSources.deleteNoLinks": "Nenhum item tem link para ela ainda.",
   "AdminCatalogSources.deleteLinks": {
     "one":
-      "{count} link dela para de funcionar: quem abrir vai ver “Página não encontrada”. Não dá para desfazer.",
+      "{count} link desta fonte para de funcionar: quem abrir vai ver “Página não encontrada”. Não dá para desfazer.",
     "many":
       "Os {count} links dela param de funcionar: quem abrir um deles vai ver “Página não encontrada”. Não dá para desfazer.",
     "other":
@@ -1482,6 +1544,17 @@ export default {
   "AdminDashboard.noneStarted": "Nenhuma criada ainda",
   "AdminDashboard.cleanedUp": "Apagadas",
   "AdminDashboard.cleanedUpHint": "Vazias após 7 dias, ou sem uso há um ano",
+  "AdminDashboard.retentionTitle": "Retenção",
+  "AdminDashboard.retentionActive": "Grupos ativos",
+  "AdminDashboard.retentionTogether": "Usados em conjunto",
+  "AdminDashboard.retentionCohorts": "Grupos por semana de cadastro",
+  "AdminDashboard.retentionNote":
+    "Parcela dos grupos de cada semana que ficaram ativos nas semanas seguintes ao cadastro. A semana {week} é a que conta.",
+  "AdminDashboard.retentionCaption": "Parcela de grupos ainda ativos, por semana de cadastro",
+  "AdminDashboard.retentionSignUpWeek": "Semana de cadastro",
+  "AdminDashboard.retentionWeek": "Semana {week}",
+  "AdminDashboard.retentionNotYet": "Ainda não",
+  "AdminDashboard.retentionNoGroups": "Sem grupos",
   "AdminStats.title": "Estatísticas",
   "AdminStats.subtitle": {
     "one": "Último {count} dia",
@@ -1639,6 +1712,10 @@ export default {
   "AdminFrame.demoEmail": "E-mail",
   "AdminFrame.demoPassword": "Senha",
   "AdminFrame.demoSignIn": "Entrar como administrador da demo",
+  "AdminFrame.demoCopyEmail": "Copiar e-mail",
+  "AdminFrame.demoCopyPassword": "Copiar senha",
+  "AdminFrame.demoCopied": "Copiado",
+  "AdminFrame.demoCopyFailed": "Não foi possível copiar",
   "AdminFrame.codeTitle": "Digite seu código",
   "AdminFrame.codeText": "Abra seu app autenticador e digite os seis dígitos que ele mostra.",
   "AdminFrame.login": "E-mail ou nome de usuário",
@@ -1694,6 +1771,7 @@ export default {
   "AdminGroup.blocked": "Bloqueado",
   "AdminGroup.waitingForDeletion": "Aguardando exclusão",
   "AdminGroup.you": "Você",
+  "AdminGroup.guest": "Visitante",
   "AdminGroup.joined": "Entrou <when></when>",
   "AdminGroup.memberActions": "Ações para {name}",
   "AdminGroup.removeFromGroup": "Remover do grupo",
@@ -1777,7 +1855,7 @@ export default {
     "Os membros de <group>{group}</group> deixam de ver o arquivo. A nota continua, e a atividade do grupo mostra que o suporte o removeu.",
   "AdminGroup.transferTitle": "Passar {group} para outro dono",
   "AdminGroup.transferText":
-    "O membro escolhido vira o dono e recebe um aviso. <name>{name}</name> continua no grupo como administrador. Se a assinatura ainda renova, o dono atual precisa cancelá-la antes.",
+    "O membro escolhido vira o dono e recebe um aviso. <name>{name}</name> continua no grupo como administrador.",
   "AdminGroup.transferSubmit": "Passar",
   "AdminGroup.transferring": "Passando…",
   "AdminGroup.close": "Fechar",
@@ -1919,7 +1997,7 @@ export default {
   "AdminJobs.noRepeatsHint":
     "Uma tarefa passa a se repetir quando a definição dela tem uma agenda.",
   "AdminJobs.retryAllTitle": {
-    "one": "Executar de novo {count} tarefa que falhou?",
+    "one": "Executar de novo {count} tarefa com falha?",
     "many": "Executar de novo as {count} tarefas que falharam?",
     "other": "Executar de novo as {count} tarefas que falharam?",
   },
@@ -2330,6 +2408,9 @@ export default {
   "AdminUser.address": "E-mail",
   "AdminUser.role": "Função",
   "AdminUser.status": "Situação",
+  "AdminUser.twoFactor": "Verificação em duas etapas",
+  "AdminUser.twoFactorOn": "Ativada",
+  "AdminUser.twoFactorOff": "Desativada",
   "AdminUser.telegram": "Telegram",
   "AdminUser.telegramLinked": "Vinculado <when></when>",
   "AdminUser.notLinked": "Não vinculado",

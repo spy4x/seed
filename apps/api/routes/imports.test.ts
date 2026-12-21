@@ -8,6 +8,7 @@ import {
   IMPORT_FILE_MAX_BYTES,
   IMPORT_REVIEW_ROWS_MAX,
   ImportCheckQuery,
+  ImportError,
   ImportStatus,
   type ImportSummary,
 } from "@domain/imports"
@@ -97,6 +98,7 @@ function app(
   userId: number | null = STARTER,
   kind = noteImportKind,
   readLimit = importReadLimit(),
+  refuseCreate?: ImportError,
 ) {
   const writes: string[] = []
   const stored = readImport()
@@ -106,6 +108,7 @@ function app(
     readLimit,
     imports: {
       create: (input) => {
+        if (refuseCreate) return Promise.reject(refuseCreate)
         writes.push(`create ${input.fileName} ${input.file.byteLength}`)
         return Promise.resolve({ ...stored, id: input.id, status: ImportStatus.READING })
       },
@@ -183,6 +186,23 @@ describe("uploading a file", () => {
     expect(response.status).toBe(413)
     expect((await apiError(response)).reason).toBe(`FILE_TOO_LARGE`)
     expect(writes).toEqual([])
+  })
+
+  it("answers 409 UPLOADS_PENDING with the repository's words when the group has too many waiting imports", async () => {
+    const message = `This group already has 5 imports waiting. Finish or cancel one first.`
+    const { hono } = app(
+      STARTER,
+      noteImportKind,
+      importReadLimit(),
+      new ImportError(`UPLOADS_PENDING`, message),
+    )
+    const response = await hono.request(`${base}?kind=notes&name=notes.csv`, {
+      method: `POST`,
+      headers: origin,
+      body: FILE,
+    })
+    expect(response.status).toBe(409)
+    expect(await apiError(response)).toMatchObject({ reason: `UPLOADS_PENDING`, message })
   })
 
   it("refuses a file past the kind's own cap, an ending it does not take and an unknown kind", async () => {

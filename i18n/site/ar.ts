@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "الشيفرة على GitHub",
   "SiteFooter.issue": "أبلغ عن مشكلة",
   "SiteFooter.quickStart": "البدء السريع",
-  "SiteFooter.apiDocs": "توثيق API",
   "SiteFooter.docs": "التوثيق",
   "SiteFooter.changelog": "سجل التغييرات",
   "SiteFooter.status": "ما يعمل اليوم",
@@ -439,6 +438,7 @@ export default {
     "other": "أول {count} يوم مجانًا",
   },
   "DemoPlans.start": "في العرض تبدأ بالخطة المجانية، وتغيّر الخطة من صفحة الفوترة في مجموعتك.",
+  "DemoPlans.tax": "تشمل الأسعار ضريبة القيمة المضافة وضريبة المبيعات حيثما تنطبق.",
   "DemoPlan.freeDescription": "للتجربة والاستكشاف.",
   "DemoPlan.freeNotes": "حتى 10 ملاحظات",
   "DemoPlan.freeMembers": "حتى 3 أعضاء",
@@ -883,8 +883,8 @@ export default {
   "CompareRow.i18nNote": "Seed: {languages}",
   "CompareRow.jobs": "مهام في الخلفية",
   "CompareRow.uploads": "رفع الملفات",
-  "CompareRow.uploadsNote":
-    "Seed: صور وملفات PDF في الملاحظات، وصور الملفات الشخصية. Makerkit: حزمة Supabase فقط",
+  "CompareRow.uploadsNoteSeed": "Seed: صور وملفات PDF في الملاحظات، وصور الملفات الشخصية",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit: حزمة Supabase فقط",
   "CompareRow.blog": "مدونة",
   "CompareRow.audit": "سجل التدقيق",
   "CompareRow.realtime": "تحديثات فورية",
@@ -893,7 +893,9 @@ export default {
   "CompareRow.offline": "تطبيق يعمل دون اتصال",
   "CompareRow.offlineNote": "يحفظ التعديلات دون اتصال في قائمة انتظار",
   "CompareRow.ops": "المراقبة والنسخ الاحتياطي",
-  "CompareRow.opsNote": "Supastarter وMakerkit: Sentry، دون ذكر للنسخ الاحتياطي",
+  "CompareRow.opsNoteSupastarter": "Supastarter: Sentry، دون ذكر للنسخ الاحتياطي",
+  "CompareRow.opsNoteMakerkit": "Makerkit: Sentry، دون ذكر للنسخ الاحتياطي",
+  "CompareRow.noteJoin": "{first}. {next}",
   "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate: Sentry وCheckly، دون ذكر للنسخ الاحتياطي",
   "CompareAlt.shipfastPrice": "199 $ أو 249 $ مرة واحدة، و299 $ مع CodeFast",
   "CompareAlt.shipfastLicence": "مدفوع، ولا يُسمح بإعادة توزيع القالب",
@@ -970,6 +972,10 @@ export default {
   "Compare.heroTitle": "مقارنة قوالب SaaS الجاهزة: Seed وخمسة قوالب أخرى",
   "Compare.postsTitle": "بدائل كل قالب بالتفصيل",
   "Compare.postLink": "بدائل {product}",
+  "Compare.guidesTitle": "مقارنات أخرى",
+  "Compare.guideHono": "قالب SaaS على Hono",
+  "Compare.guideShipfastSupastarterMakerkit": "مقارنة ShipFast وSupastarter وMakerKit",
+  "Compare.guideOpenSource": "أفضل قوالب SaaS مفتوحة المصدر",
   "Compare.heroLead":
     "Seed قالب SaaS جاهز ومجاني بترخيص MIT، للمنتجات التي تستخدمها مجموعات من الناس، ويعمل على خادم واحد تستأجره. وهنا تجده جنبًا إلى جنب مع خمسة قوالب SaaS جاهزة أخرى.",
   "Compare.checked": "تاريخ التحقق",
@@ -1009,6 +1015,10 @@ export default {
   "ComparePage.lead":
     "Seed قالب SaaS مجاني بترخيص MIT للمنتجات التي تستخدمها مجموعات من الناس؛ وهنا تجده مقارنًا بـ {product} صفًا بصف، مع مصدر لكل معلومة.",
   "ComparePage.caption": "إمكانات Seed و{product}، تم التحقق منها في {date}",
+  "ComparePage.method":
+    "قرأت صفحة المبيعات وصفحة الأسعار والترخيص والتوثيق العام أو ملف README لكل منتج. عمود Seed يتبع ملف README والشيفرة. لم أشترِ القوالب المدفوعة، لذا تذكر صفوفها ما تنشره، لا ما شغّلته أنا. وكل صفحة قرأتها مرتبطة تحت «{heading}».",
+  "ComparePage.fit":
+    "Seed لا يناسبك إذا أردت النشر على Vercel أو على الدوال بلا خادم، أو إذا كنت تعمل بـNext.js وReact وتريد البقاء عليهما، أو إذا احتجت إلى مزوّد دفع غير Stripe هذا الشهر. وهو أيضًا مشروع حديث بمطوّر واحد ودون منتدى مجتمعي بعد. ويناسبك Seed إذا كنت تبني منتجًا لمجموعات من الناس، وتريد أن يكون تسجيل الدخول والأدوار والفوترة لكل عضو والتشغيل محسومة قبل ميزتك الأولى، وتريد التحكم في الخادم وامتلاك الشيفرة بالكامل.",
   "ComparePage.factsTitle": "متى يناسبك {product} أكثر",
   "ComparePage.factsLead":
     "إن كان يناسبك أكثر، فاستخدمه. سعره وترخيصه وتقنياته واستضافته، مع الصفحات التي أُخذت منها.",
@@ -1451,7 +1461,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "البيع إلى الخارج قد يُلزمك بالضريبة في بلدان عملائك منذ أول عملية بيع.",
   "LaunchChecklistItem.billingTaxLeft":
-    "يشرح دليل الفوترة سلوك السعر الضريبي في Stripe؛ أما التسجيل والإقرارات فعليك.",
+    "يفعّل Seed خدمة Stripe Tax عند الدفع عبر الإعداد BILLING_TAX؛ أما التسجيل الضريبي والإقرارات فعليك.",
   "LaunchChecklistItem.billingReceipts": "أرسل إيصالات وفواتير لكل دفعة.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "لا تستطيع الشركات تسجيل دفعة في حساباتها دون فاتورة، وستطلبها.",

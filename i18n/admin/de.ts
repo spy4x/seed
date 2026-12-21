@@ -192,6 +192,8 @@ export default {
   "AdminAuditEvent.pushDeviceRemoved": "Push-Gerät von einem Operator entfernt",
   "AdminAuditEvent.weeklyDigestOff":
     "Wöchentliche Zusammenfassung von einem Operator ausgeschaltet",
+  "AdminAuditEvent.viewAsStarted": "Ein Operator sieht die App jetzt wie diese Person",
+  "AdminAuditEvent.viewAsEnded": "Die Ansicht eines Operators als diese Person endete",
   "AdminPersonDigest.loading": "Wöchentliche Zusammenfassung wird geladen",
   "AdminPersonDigest.off": "Die wöchentliche Zusammenfassung ist aus.",
   "AdminPersonDigest.weekday": "Tag",
@@ -361,6 +363,14 @@ export default {
     "Dir gehört diese Gruppe oder du bist Mitglied. Um ihre Abrechnung kümmert sich deshalb ein anderer Operator.",
   "AdminBillingCustomer.deleted":
     "Diese Gruppe liegt im Papierkorb, ihr Abo wird aber weiter abgebucht. Kündige das Abo.",
+  "AdminBillingCustomer.handedOver":
+    "Dieses Abo bezahlt {owner}, der vorherige Inhaber der Gruppe, und nicht der oben genannte Inhaber. Die Kündigung lässt sich nicht rückgängig machen: Der neue Inhaber schließt ein eigenes Abo ab.",
+  "AdminBillingCustomer.handedOverDeleted":
+    "Dieses Abo bezahlt der vorherige Inhaber der Gruppe, dessen Konto inzwischen gelöscht ist, und nicht der oben genannte Inhaber. Die Kündigung lässt sich nicht rückgängig machen: Der neue Inhaber schließt ein eigenes Abo ab.",
+  "AdminBillingCustomer.handedOverCancelled":
+    "Dieses Abo gehörte {owner}, dem vorherigen Inhaber der Gruppe, der es bezahlt hat. Der neue Inhaber schließt ein eigenes Abo ab.",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "Dieses Abo gehörte dem vorherigen Inhaber der Gruppe, dessen Konto inzwischen gelöscht ist. Der neue Inhaber schließt ein eigenes Abo ab.",
   "AdminBillingCustomer.status": "Status",
   "AdminBillingCustomer.plan": "Tarif",
   "AdminBillingCustomer.perMonth": "Pro Monat",
@@ -504,6 +514,37 @@ export default {
     "Bei jedem veröffentlichten Beitrag ist jeder passende Kanal gepostet, vorgeschlagen oder übersprungen.",
   "AdminBlog.showAll": "Alle Beiträge zeigen",
   "AdminBlog.channels": "Kanäle zum Teilen",
+  "AdminBlog.comments": "Kommentare",
+  "AdminBlogComments.title": "Kommentare",
+  "AdminBlogComments.subtitle": "Kommentare von Lesern warten hier, bis du sie freigibst.",
+  "AdminBlogComments.back": "Zurück zum Blog",
+  "AdminBlogComments.show": "Kommentare anzeigen",
+  "AdminBlogComments.pending": "Wartend",
+  "AdminBlogComments.approved": "Freigegeben",
+  "AdminBlogComments.removed": "Entfernt",
+  "AdminBlogComments.loading": "Kommentare werden geladen",
+  "AdminBlogComments.listError":
+    "Die Kommentare konnten nicht geladen werden. Versuch es gleich noch einmal.",
+  "AdminBlogComments.retry": "Erneut versuchen",
+  "AdminBlogComments.nonePending": "Keine Kommentare warten",
+  "AdminBlogComments.nonePendingHint": "Neue Kommentare von Lesern erscheinen hier zur Freigabe.",
+  "AdminBlogComments.noneApproved": "Keine freigegebenen Kommentare",
+  "AdminBlogComments.noneApprovedHint": "Kommentare, die du freigibst, stehen unter ihrem Beitrag.",
+  "AdminBlogComments.noneRemoved": "Keine entfernten Kommentare",
+  "AdminBlogComments.noneRemovedHint": "Kommentare, die du entfernst, bleiben hier erhalten.",
+  "AdminBlogComments.on": "Zu {title}",
+  "AdminBlogComments.noName": "Kein Name",
+  "AdminBlogComments.approve": "Freigeben",
+  "AdminBlogComments.approveFor": "Kommentar von {name} freigeben",
+  "AdminBlogComments.remove": "Entfernen",
+  "AdminBlogComments.removeFor": "Kommentar von {name} entfernen",
+  "AdminBlogComments.removeTitle": "Diesen Kommentar entfernen?",
+  "AdminBlogComments.removeText":
+    "Leser sehen ihn nicht mehr. Du kannst ihn in der Liste der entfernten Kommentare wieder freigeben.",
+  "AdminBlogComments.removeConfirm": "Kommentar entfernen",
+  "AdminBlogComments.cancel": "Abbrechen",
+  "AdminBlogComments.doneApproved": "Kommentar freigegeben. Er steht jetzt unter dem Beitrag.",
+  "AdminBlogComments.doneRemoved": "Kommentar entfernt.",
   "AdminBlogChannels.title": "Kanäle zum Teilen",
   "AdminBlogChannels.subtitle":
     "Die Orte, an denen du Beiträge teilst. Jeder erscheint in der Checkliste aller Beiträge, zu denen er passt.",
@@ -544,9 +585,7 @@ export default {
   "AdminBlogChannels.none": "Noch keine Kanäle zum Teilen",
   "AdminBlogChannels.noneHint":
     "Füge die Orte hinzu, an denen du Beiträge teilst, etwa Dev.to, ein Subreddit oder einen Newsletter. Jeder Beitrag zeigt sie dann als Checkliste.",
-  "AdminBlogChannels.noArchived": "Keine archivierten Kanäle",
-  "AdminBlogChannels.noArchivedHint":
-    "Ein Kanal, den du archivierst, landet hier, mit seinen Links und Ergebnissen.",
+  "AdminBlogChannels.archived": "Archiviert",
   "AdminBlogChannels.newTitle": "Neuer Kanal",
   "AdminBlogChannels.editTitle": "Kanal bearbeiten",
   "AdminBlogChannels.backToChannels": "Zurück zu den Kanälen zum Teilen",
@@ -681,7 +720,7 @@ export default {
   "AdminBlogSharing.autoFailed":
     "Posten fehlgeschlagen: {reason}. Versuche es noch einmal, oder poste ihn selbst und markiere ihn als gepostet.",
   "AdminBlogSharing.autoNoKey":
-    "Postet automatisch, sobald <key>{key}</key> in der Env-Datei des Servers gesetzt ist. Bis dahin postest du selbst.",
+    "Wartet auf <key>{key}</key> in der Env-Datei des Servers. Sobald gesetzt, deploye und drücke „Erneut versuchen“. Bis dahin postest du selbst.",
   "AdminBlogSharing.views": "Aufrufe",
   "AdminBlogSharing.reactions": "Reaktionen",
   "AdminBlogSharing.comments": "Kommentare",
@@ -807,6 +846,7 @@ export default {
     "other": "Höchstens {count} Zeichen.",
   },
   "AdminBlogEditor.httpsCover": "Der Link muss mit https:// beginnen.",
+  "AdminBlogEditor.linkCredentials": "Entferne Benutzername und Passwort aus dem Link.",
   "AdminBlogEditor.describeCover": "Beschreibe das Titelbild.",
   "AdminBlogEditor.emptyPost": "Der Beitrag ist leer. Schreib zuerst etwas.",
   "AdminBlogEditor.slugTaken": "Diesen Slug nutzt schon ein anderer Beitrag.",
@@ -877,6 +917,10 @@ export default {
   "AdminBlogEditor.wordsRead": {
     "one": "{count} Wort · {minutes} Min. Lesezeit",
     "other": "{count} Wörter · {minutes} Min. Lesezeit",
+  },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} Zeichen · {minutes} Min. Lesezeit",
+    "other": "{count} Zeichen · {minutes} Min. Lesezeit",
   },
   "AdminBlogEditor.previewError":
     "Die Vorschau lässt sich gerade nicht anzeigen. Versuche es gleich noch einmal.",
@@ -1071,6 +1115,21 @@ export default {
   "AdminBlogVideo.doneSaved": "Entwurf gespeichert.",
   "AdminBlogVideo.doneApproved": "Freigegeben und geplant.",
   "AdminBlogVideo.doneWithdrawn": "Freigabe zurückgezogen. Das Video ist wieder ein Entwurf.",
+  "AdminBlogVideo.assets": "Untertitel und Vorschaubild",
+  "AdminBlogVideo.captions": "Untertitel",
+  "AdminBlogVideo.thumbnail": "Vorschaubild",
+  "AdminBlogVideo.added": "Hinzugefügt",
+  "AdminBlogVideo.missing": "Fehlt",
+  "AdminBlogVideo.uploadCaptions": "Untertitel hochladen",
+  "AdminBlogVideo.replaceCaptions": "Untertitel ersetzen",
+  "AdminBlogVideo.uploadThumbnail": "Vorschaubild hochladen",
+  "AdminBlogVideo.replaceThumbnail": "Vorschaubild ersetzen",
+  "AdminBlogVideo.assetsApprovedHint":
+    "Wenn du eine der Dateien ersetzt, wird dieser Schnitt wieder ein Entwurf. Er braucht dann eine neue Freigabe.",
+  "AdminBlogVideo.assetsLockedHint":
+    "Ein Kanal hat diesen Schnitt gesendet, daher sind seine Dateien gesperrt.",
+  "AdminBlogVideo.doneCaptions": "Untertitel gespeichert.",
+  "AdminBlogVideo.doneThumbnail": "Vorschaubild gespeichert.",
   "AdminCatalog.doneItemSaved": "Artikel gespeichert.",
   "AdminCatalog.doneDraftSaved":
     "Entwurf gespeichert. Füge Fotos hinzu und veröffentliche ihn dann.",
@@ -1467,6 +1526,17 @@ export default {
   "AdminDashboard.noneStarted": "Noch keine gestartet",
   "AdminDashboard.cleanedUp": "Aufgeräumt",
   "AdminDashboard.cleanedUpHint": "Nach 7 Tagen leer oder ein Jahr lang nicht genutzt",
+  "AdminDashboard.retentionTitle": "Bindung",
+  "AdminDashboard.retentionActive": "Aktive Gruppen",
+  "AdminDashboard.retentionTogether": "Gemeinsam genutzt",
+  "AdminDashboard.retentionCohorts": "Gruppen nach Anmeldewoche",
+  "AdminDashboard.retentionNote":
+    "Anteil der Gruppen jeder Woche, die in den Wochen nach der Anmeldung aktiv waren. Woche {week} ist die entscheidende.",
+  "AdminDashboard.retentionCaption": "Anteil weiterhin aktiver Gruppen, nach Anmeldewoche",
+  "AdminDashboard.retentionSignUpWeek": "Anmeldewoche",
+  "AdminDashboard.retentionWeek": "Woche {week}",
+  "AdminDashboard.retentionNotYet": "Noch nicht",
+  "AdminDashboard.retentionNoGroups": "Keine Gruppen",
   "AdminStats.title": "Statistik",
   "AdminStats.subtitle": {
     "one": "Letzter Tag",
@@ -1610,6 +1680,10 @@ export default {
   "AdminFrame.demoEmail": "E-Mail-Adresse",
   "AdminFrame.demoPassword": "Passwort",
   "AdminFrame.demoSignIn": "Als Demo-Admin anmelden",
+  "AdminFrame.demoCopyEmail": "E-Mail-Adresse kopieren",
+  "AdminFrame.demoCopyPassword": "Passwort kopieren",
+  "AdminFrame.demoCopied": "Kopiert",
+  "AdminFrame.demoCopyFailed": "Kopieren hat nicht geklappt",
   "AdminFrame.codeTitle": "Code eingeben",
   "AdminFrame.codeText":
     "Öffne deine Authenticator-App und gib die sechs Ziffern ein, die sie anzeigt.",
@@ -1667,6 +1741,7 @@ export default {
   "AdminGroup.blocked": "Gesperrt",
   "AdminGroup.waitingForDeletion": "Wartet auf Löschung",
   "AdminGroup.you": "Du",
+  "AdminGroup.guest": "Gast",
   "AdminGroup.joined": "Beigetreten <when></when>",
   "AdminGroup.memberActions": "Aktionen für {name}",
   "AdminGroup.removeFromGroup": "Aus der Gruppe entfernen",
@@ -1748,7 +1823,7 @@ export default {
     "Die Mitglieder von <group>{group}</group> sehen sie dann nicht mehr. Die Notiz bleibt, und die Aktivität der Gruppe zeigt, dass der Support sie entfernt hat.",
   "AdminGroup.transferTitle": "{group} übertragen",
   "AdminGroup.transferText":
-    "Das gewählte Mitglied wird Inhaber und bekommt eine Benachrichtigung. <name>{name}</name> bleibt als Admin in der Gruppe. Verlängert sich das Abo noch, muss der jetzige Inhaber es zuerst kündigen.",
+    "Das gewählte Mitglied wird Inhaber und bekommt eine Benachrichtigung. <name>{name}</name> bleibt als Admin in der Gruppe.",
   "AdminGroup.transferSubmit": "Übertragen",
   "AdminGroup.transferring": "Wird übertragen …",
   "AdminGroup.close": "Schließen",
@@ -2280,6 +2355,9 @@ export default {
   "AdminUser.address": "E-Mail-Adresse",
   "AdminUser.role": "Rolle",
   "AdminUser.status": "Status",
+  "AdminUser.twoFactor": "Zwei-Faktor-Schutz",
+  "AdminUser.twoFactorOn": "An",
+  "AdminUser.twoFactorOff": "Aus",
   "AdminUser.telegram": "Telegram",
   "AdminUser.telegramLinked": "Verknüpft <when></when>",
   "AdminUser.notLinked": "Nicht verknüpft",

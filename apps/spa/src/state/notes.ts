@@ -463,7 +463,8 @@ export function createNotesStore(dependencies: NotesDependencies) {
       })
       if (mine !== session) return false
       notes.value = notes.value.map((existing) => existing.id === note.id ? note : existing)
-      if (editing.value?.id === edit.id) editing.value = null
+      // Stays open on the saved note: leaving after it is the page's call, and "Stay" must keep it.
+      if (editing.value?.id === edit.id) editing.value = toEdit(note)
       return true
     } catch (cause) {
       if (mine !== session || editing.value?.id !== edit.id) return false
@@ -758,8 +759,17 @@ export const onlineNotes: NotesDependencies = {
   newId: () => uuidV7(),
 }
 
+const offlineDependencies = offlineNotes(onlineNotes, currentLayer)
+
 /**
  * The page's own store: reads over REST (start-up and after a push), writes through the calls port, and
  * with the offline layer running, served from the device first and queued while offline.
  */
-export const notesStore = createNotesStore(offlineNotes(onlineNotes, currentLayer))
+export const notesStore = createNotesStore(offlineDependencies)
+
+export { notesOnDeviceVersion } from "../modules.ts"
+
+/** A group's notes on this device with the queued writes applied, as the notes list reads them. */
+export async function readNotesOnDevice(groupId: string): Promise<readonly NoteItem[]> {
+  return await offlineDependencies.readLocal?.(groupId) ?? []
+}

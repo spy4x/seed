@@ -18,6 +18,7 @@ import { recordAccessChange } from "./group-change-log.ts"
 import { notifyOwnershipReceived, notifyRemoved, notifyRoleChanged } from "./group-notifications.ts"
 import { revokeInvitationsOf } from "./invitation-revocation.ts"
 import {
+  accountFirstGroupName,
   auditGroupEvent,
   getGroupSummaryForMember,
   hasActiveGroup,
@@ -26,7 +27,6 @@ import {
   lockMemberRoles,
   lockUsers,
   type MemberRow,
-  REPLACEMENT_GROUP_NAME,
 } from "./group-store.ts"
 
 interface MemberSummaryRow extends postgres.Row {
@@ -35,6 +35,7 @@ interface MemberSummaryRow extends postgres.Row {
   pictureId: string | null
   email?: string | null
   lastSeenAt?: Date | null
+  guest: boolean
   role: GroupRole
   joinedAt: Date
   waitingForDeletion: boolean
@@ -120,6 +121,7 @@ async function readGroupMembers(
       : sql``
   }
       ${lastSeen ? sql`users.last_seen_at,` : sql``}
+      users.guest_since IS NOT NULL AS guest,
       group_members.role,
       group_members.created_at AS joined_at,
       users.deleted_at IS NOT NULL AS waiting_for_deletion,
@@ -223,7 +225,7 @@ export async function transferGroupOwnership(
     if (!await lockActiveGroup(transaction, groupId)) return false
     const roles = await lockMemberRoles(transaction, groupId, [actorId, userId])
     assertCanTransfer(roles.get(actorId) ?? null, roles.get(userId) ?? null)
-    // A renewing subscription refuses the transfer; the old owner's customer is handed over.
+    // A renewing subscription gets its cancel queued; the old owner's customer is handed over.
     await handOverBilling(transaction, groupId)
     await transaction`
       UPDATE group_members
@@ -292,6 +294,10 @@ async function dropMember(
   await apiTokenRows(sql).revoke({ userId, groupId }, `membership-ended`)
   // A waiting member's restored account gets its group at the next sign-in (`ensureFirst`).
   if (!waiting && !await hasActiveGroup(sql, userId)) {
-    await insertFirstGroup(sql, { id: uuidV7(), name: REPLACEMENT_GROUP_NAME }, userId)
+    await insertFirstGroup(
+      sql,
+      { id: uuidV7(), name: await accountFirstGroupName(sql, userId) },
+      userId,
+    )
   }
 }

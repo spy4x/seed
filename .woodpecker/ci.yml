@@ -8,16 +8,17 @@
 # (https://github.com/spy4x/ringmaster-prototype/issues/297).
 #
 # A pull request whose title starts with `[WIP]` runs wip.yml instead (`install`, `check` and
-# `secrets` only, #1058), and neither this workflow nor ci-browser.yml. Woodpecker sets `CI_COMMIT_MESSAGE` to the
-# pull request's title on `pull_request` and `pull_request_metadata`. Removing `[WIP]` from the
-# title is a `pull_request_metadata` event with the reason `edited`, so it starts this workflow
-# and ci-browser.yml without a push; every step that runs on `pull_request` therefore has a twin
-# condition for `pull_request_metadata`, or a title edit would report `ci/woodpecker/pr/ci` or
-# `ci/woodpecker/pr/ci-browser` green after a short run. A body edit is `edited` too and re-runs
-# both workflows on a ready pull request: rare, and accepted. A commit pushed while the title
-# starts with `[WIP]` gets neither status, which branch protection requires, so it cannot merge.
-# Putting `[WIP]` back without a push runs nothing and keeps the head's earlier statuses, so it
-# does not block a merge.
+# `secrets` only, #1058), and neither this workflow nor ci-browser.yml. Woodpecker sets
+# `CI_COMMIT_MESSAGE` to the pull request's title on `pull_request` and
+# `pull_request_metadata`. Removing `[WIP]` from the title is a `pull_request_metadata` event with
+# the reason `edited`, so it starts this workflow and ci-browser.yml without a push; every step
+# that runs on `pull_request` therefore has a twin condition for `pull_request_metadata`,
+# or a title edit would report `ci/woodpecker/pr/ci` or `ci/woodpecker/pr/ci-browser` green after
+# a short run. An edit also fires for a body change. Skip it when the preceding pipeline already
+# covers this PR, target and commit with a live or successful full run. A commit pushed while the
+# title starts with `[WIP]` gets neither status, which branch protection requires, so it cannot
+# merge. Putting `[WIP]` back without a push runs nothing and keeps the head's earlier statuses,
+# so it does not block a merge.
 #
 # Woodpecker reads every `*.yml` in this folder as its own workflow. A product turns on deploys on
 # every push to main by copying `deploy.yml.example` (docs/woodpecker-ci-setup.md).
@@ -29,10 +30,13 @@
 # ended, not only the ones it depends on. A stage lasts as long as its slowest step, so the wall
 # time is the sum of the slowest step of each stage. `install` writes node_modules in the first
 # stage, beside `audit`, `secrets` and the images; `check`, the stack's steps (`integration`,
-# `backup-restore`, `alert-rules`, `runtimes`) and `video` all depend on it alone, so they form the
-# second stage and none waits for another. `backup-restore`, `alert-rules` and `runtimes` use
-# nothing `install` writes: in the first stage they would hold back `check` for as long as they run.
-# `android`, which installs packages of its own, comes after `check`, in a stage of its own.
+# `backup-restore`, `alert-rules`, `runtimes`, which a pull request runs only for the files it
+# reads) and `video` depend on it, so they form the second stage and none waits for another.
+# `check` and `integration` also wait for `secrets`, which fetches the full history and the target
+# branch they diff against.
+# `backup-restore`, `alert-rules` and `runtimes` use nothing `install` writes: in the first
+# stage they would hold back `check` for as long as they run.
+# `android` builds in a temporary copy alongside `check` so its installs never touch the checkout.
 # Steps of one stage share the checkout, so no two of them may write the same file, and none may
 # write a file that `check`'s format, lint, type check or tests read.
 
@@ -41,13 +45,20 @@ when:
     evaluate: 'not (CI_COMMIT_MESSAGE startsWith "[WIP]")'
   # `CI_PIPELINE_EVENT_REASON` joins the reasons with commas; GitHub sends one per event.
   - event: pull_request_metadata
-    evaluate: 'CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]")'
+    evaluate: >-
+      CI_PIPELINE_EVENT_REASON contains "edited" && not (CI_COMMIT_MESSAGE startsWith "[WIP]") &&
+      not (CI_PREV_COMMIT_SHA == CI_COMMIT_SHA && CI_PREV_COMMIT_REF == CI_COMMIT_REF &&
+      CI_PREV_COMMIT_REFSPEC == CI_COMMIT_REFSPEC &&
+      CI_PREV_PIPELINE_EVENT in ["pull_request", "pull_request_metadata"] &&
+      CI_PREV_PIPELINE_STATUS in ["pending", "running", "success"] &&
+      not (CI_PREV_COMMIT_MESSAGE startsWith "[WIP]"))
   - event: push
     branch: main
   # Release tags only: a `ci-image-*` tag runs ci-image.yml alone.
   - event: tag
     ref: refs/tags/v[0-9]*
   - event: cron
+    cron: nightly
 
 # No secret reaches these steps, so any agent may take them, including one on a machine shared with
 # other people, which takes only workflows with this label. A label no agent reports would leave the
@@ -111,7 +122,7 @@ steps:
     # `--frozen` fails the run when deno.lock does not match the manifest. It needs no git. A
     # failed install is retried twice, as in the Dockerfiles, so one dropped download does not fail
     # the run; every attempt keeps `--frozen`.
-    image: denoland/deno:2.9.7
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     depends_on: []
     commands:
       - deno install --frozen || { sleep 10; deno install --frozen; } || { sleep 30; deno install --frozen; }
@@ -123,22 +134,24 @@ steps:
     # node_modules, which `install` writes at the same time. `deno audit` exits 1 both on an
     # advisory and on a registry error, so a failure is retried twice, as `install` does: a dropped
     # request passes on a retry, and an advisory fails all three about 40 s later.
-    image: denoland/deno:2.9.7
+    image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     depends_on: []
     commands:
       - deno audit || { sleep 10; deno audit; } || { sleep 30; deno audit; }
 
   check:
-    # The deploy tests (infra/scripts/deploy.test.ts) run the real `git status` in a repository of
-    # their own; the Deno image has no git. On a pull request or its title edit, `deno task test`
-    # also fetches the target branch with git over HTTPS, which needs ca-certificates, and runs
-    # only the test files whose imports reach a change (`relatedFlags` in infra/scripts/test.ts);
-    # it fails when git does. Every other event runs them all.
-    image: denoland/deno:2.9.7
-    depends_on: [install]
+    # The browser image includes Git for the deploy tests and the merge-base diff.
+    image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
+    # Woodpecker has no per-event `depends_on`. A pull request's `deno task test` diffs against the
+    # target branch that `secrets` fetches. On push and cron the wait costs nothing: `check` starts
+    # only after every first-stage step ends, `secrets` included.
+    depends_on: [install, secrets]
     commands:
-      - apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
-      - deno task check
+      - |
+          if [ "$${CI_PIPELINE_EVENT}" != pull_request_metadata ] ||
+             ! deno run --allow-env --allow-net infra/scripts/ci-check.ts; then
+            deno task check
+          fi
 
   secrets:
     # Scans the commits for secrets with gitleaks (#494), beside `install`. A pull request scans its
@@ -179,7 +192,7 @@ steps:
           gitleaks git --redact --verbose --no-banner --log-opts="$${range}" .
 
   integration:
-    image: denoland/deno:2.9.7
+    image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     when: *stack_when
     environment:
       DB_HOST: postgres
@@ -191,12 +204,6 @@ steps:
       KV_PORT: "6379"
       KV_PASSWORD: ci-throwaway
     commands:
-      # On a pull request or its title edit, the task runs only the test files whose imports reach
-      # a change, which it finds with git, as `check` does. It runs beside `check`, so it fetches
-      # the target branch into a ref of its own, with `--refmap=` so git skips origin's usual
-      # ref too, and the two never write the same ref (`INTEGRATION_REFS` in
-      # infra/scripts/test-integration.ts, `relatedFlags` in infra/scripts/test.ts).
-      - apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates
       # Wait over TCP. Postgres first runs a temporary server that listens on a unix socket only,
       # so a successful TCP connection means the real server is up (docs/handoff.md, trap 3).
       # Valkey has no such phase.
@@ -220,14 +227,29 @@ steps:
       # The test files run four at a time. Each works in a schema, database or key prefix of its
       # own, so they never meet; one after another they took 15 to 18 minutes.
       - DENO_JOBS=4 deno task test:integration --parallel
-    depends_on: [install]
+    depends_on: [install, secrets]
 
   backup-restore:
     # Backs a database up and restores it (infra/backup/restore.test.sh) with the database image's
     # own pg_dump, in databases it creates and drops. The image has no restic; Debian's package is
     # of the same 0.18 line as the one in the backup image (infra/backup/Dockerfile).
-    image: postgres:19.0
-    when: *stack_when
+    image: postgres:19.0@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
+    when:
+      - event: pull_request
+        path: &backup_paths
+          include:
+            - infra/backup/**
+            - infra/postgres/**
+            - libs/server/db/**
+            - infra/scripts/db-*.ts
+            - infra/compose/**
+            - infra/envs/**
+            - .woodpecker/ci.yml
+          exclude: *markdown_only
+      - event: pull_request_metadata
+        path: *backup_paths
+      - event: cron
+      - event: tag
     environment:
       PGHOST: postgres
       PGUSER: tester
@@ -241,7 +263,19 @@ steps:
     # The unit tests of the alert rules (infra/configs/alerts.test.yml), run by vmalert-tool of the
     # vmalert version in infra/compose/compose.shared.yml.
     image: victoriametrics/vmalert-tool:v1.146.0@sha256:4360dc66ac7e758d15a9704a3ab2348f8f3f47bbc0798642985d7945973a34ff
-    when: *stack_when
+    when:
+      - event: pull_request
+        path: &alert_paths
+          include:
+            - infra/configs/**
+            - infra/compose/**
+            - infra/envs/**
+            - .woodpecker/ci.yml
+          exclude: *markdown_only
+      - event: pull_request_metadata
+        path: *alert_paths
+      - event: cron
+      - event: tag
     commands:
       - /vmalert-tool-prod unittest --files=infra/configs/alerts.test.yml
     depends_on: [install]
@@ -250,10 +284,35 @@ steps:
     # Starts the API, the worker and the website on Deno, Node and Bun, and checks each answers
     # (tests/runtimes/smoke.sh, #623). The Node image gets Deno and Bun from their release zips,
     # checked against their SHA-256. The script works in its own copy of the checkout, so it runs
-    # beside the other steps of its stage without sharing a build or vapid.json. It runs when
-    # the stack's steps do (`stack_when`): not on a push to `main`.
+    # beside the other steps of its stage without sharing a build or vapid.json. A pull request
+    # runs it only when it changes a file the three programs read (the list below); the nightly run
+    # and a tag always run it, and a push to `main` never does. Like `stack_when`, it skips a
+    # pull request that changes only Markdown (`markdown_only`).
     image: docker.io/library/node:26.13.0-bookworm@sha256:fa52d1669505e29b58c042875b1d65c229e0787a3610fd52869b22b68e480853
-    when: *stack_when
+    when:
+      - event: pull_request
+        path: &runtimes_path
+          include:
+            - apps/api/**
+            - apps/worker/**
+            - apps/mpa/**
+            - apps/healthcheck.ts # bundled by `server:build`
+            - libs/**
+            - i18n/** # read by mail, Telegram and the website
+            - infra/scripts/** # db-migrate.ts and vapid-keys-create.ts
+            - docs/** # the website imports the guides as text
+            - media/** # the website serves media/demo/demo.mp4 by byte range
+            - deno.jsonc
+            - deno.lock
+            - package.json
+            - tests/runtimes/**
+            - .woodpecker/ci.yml
+            - infra/ci/runtimes.dockerfile
+          exclude: *markdown_only
+      - event: pull_request_metadata
+        path: *runtimes_path
+      - event: cron
+      - event: tag
     environment:
       DB_HOST: postgres
       DB_PORT: "5432"
@@ -348,7 +407,7 @@ steps:
     depends_on: []
 
   android:
-    # Builds the Android app's debug APK with `deno task android:build` (docs/android.md, #202),
+    # Builds the Android app's debug APK with the commands from android:build (docs/android.md),
     # in the Android SDK image the doc's `docker run` line uses (JDK 21, build-tools 36). The image
     # has no Deno, so the step fetches the release zip, checks its SHA-256 as `runtimes` does, and
     # unpacks it with the JDK's `jar`, since the image has no unzip. Nothing is signed or kept.
@@ -373,24 +432,24 @@ steps:
           curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o /tmp/deno.zip https://github.com/denoland/deno/releases/download/v2.9.7/deno-x86_64-unknown-linux-gnu.zip
           echo "c6527f24f4b16031d3ae4fa9f658d5f11534c8d84ce7dc8502420280919c3490  /tmp/deno.zip" | sha256sum -c -
           (cd /usr/local/bin && jar xf /tmp/deno.zip && chmod +x deno)
-      - deno task android:build
-    # After every step that reads the shared checkout: the build writes Gradle output and
-    # Capacitor's packages into it, and a file that appears or vanishes mid-read failed `check`'s
-    # comment test and the images' `COPY . .`. Each dependency is optional because a pull request
-    # may skip it, and Woodpecker drops an optional dependency on a skipped step.
-    depends_on:
-      - name: check
-        optional: true
-      - name: secrets
-        optional: true
-      - name: image-node
-        optional: true
-      - name: image-bun
-        optional: true
-      - name: image-mpa-node
-        optional: true
-      - name: image-mpa-bun
-        optional: true
+      # Only the Android tree is needed. Reject symlinks before installing so no generated
+      # file can land back in the checkout while check walks it.
+      - |
+          set -eu
+          build=$(mktemp -d /tmp/android.XXXXXXXX)
+          trap 'find "$build" -delete' EXIT
+          mkdir "$build/apps"
+          cp -R apps/android "$build/apps/"
+          cd "$build"
+          links=$(find apps -type l -print -quit)
+          test -z "$links"
+          cd apps/android
+          deno install --frozen
+          deno run -A npm:@capacitor/cli@8.6.3 sync android
+          cd android
+          ./gradlew assembleDebug --no-daemon
+          echo 'APK: apps/android/android/app/build/outputs/apk/debug/app-debug.apk'
+    depends_on: [install]
 
   video:
     # Runs `deno task video:cut` end to end on a generated clip (`deno task video:test`,
@@ -415,7 +474,7 @@ steps:
 
 services:
   postgres:
-    image: postgres:19.0-alpine
+    image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
     environment:
       POSTGRES_USER: tester
       POSTGRES_PASSWORD: ci-throwaway
@@ -424,12 +483,22 @@ services:
     # with every repository's pipelines, was saturated by this service's flushes. No step relies
     # on crash safety or the WAL: backup-restore uses pg_dump and pg_restore. The entrypoint
     # still creates the user and database from the variables above, and drops to the postgres
-    # user itself.
-    commands:
-      - docker-entrypoint.sh postgres -c fsync=off -c synchronous_commit=off -c full_page_writes=off
+    # user itself. Each service sets an `entrypoint` list, never `commands`: a `commands` list runs
+    # under a shell that ignores the stop signal, so the run killed the service after 20 s and
+    # showed it failed.
+    entrypoint:
+      [
+        docker-entrypoint.sh,
+        postgres,
+        -c,
+        fsync=off,
+        -c,
+        synchronous_commit=off,
+        -c,
+        full_page_writes=off,
+      ]
   # Snapshots off: the data is thrown away with the run, and a snapshot that fails makes Valkey
   # refuse every write until the next one succeeds. It saved into the workspace, too.
   valkey:
-    image: valkey/valkey:8.1
-    commands:
-      - valkey-server --requirepass ci-throwaway --save ""
+    image: valkey/valkey:8.1@sha256:d7fbb828d41b0d6859be1f33d53f65b5f7c3f07a4052e6b83b3b3664d2f147cd
+    entrypoint: [valkey-server, --requirepass, ci-throwaway, --save, ""]

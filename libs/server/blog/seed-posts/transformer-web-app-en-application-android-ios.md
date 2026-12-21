@@ -159,7 +159,7 @@ Les détails sont dans [`docs/ios.md`](https://github.com/spy4x/seed/blob/main/d
 ## Google Play et l’App Store acceptent-ils une web app dans un wrapper ?
 
 Peut-être pas. La règle [4.2](https://developer.apple.com/app-store/review/guidelines/) d’Apple dit
-qu’une application doit avoir des fonctions, du contenu et une interface qui l’élèvent au-delà
+qu’une application devrait avoir des fonctions, du contenu et une interface qui l’élèvent au-delà
 d’un « site remballé » (« a repackaged website »). La
 [règle de Google Play](https://support.google.com/googleplay/android-developer/answer/9898783)
 n’accepte pas les « applications aux fonctionnalités et au contenu limités », et une application

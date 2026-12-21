@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "Source on GitHub",
   "SiteFooter.issue": "Report an issue",
   "SiteFooter.quickStart": "Quick start",
-  "SiteFooter.apiDocs": "API docs",
   "SiteFooter.docs": "Docs",
   "SiteFooter.changelog": "Changelog",
   "SiteFooter.status": "What works today",
@@ -437,6 +436,7 @@ export default {
   },
   "DemoPlans.start":
     "In the demo you start on Free and change the plan on your group's billing page.",
+  "DemoPlans.tax": "Prices include VAT and sales tax where they apply.",
   "DemoPlan.freeDescription": "For trying things out.",
   "DemoPlan.freeNotes": "Up to 10 notes",
   "DemoPlan.freeMembers": "Up to 3 members",
@@ -888,8 +888,8 @@ export default {
   "CompareRow.i18nNote": "Seed: {languages}",
   "CompareRow.jobs": "Background jobs",
   "CompareRow.uploads": "File uploads",
-  "CompareRow.uploadsNote":
-    "Seed: images and PDFs on notes, profile pictures. Makerkit: Supabase kit only",
+  "CompareRow.uploadsNoteSeed": "Seed: images and PDFs on notes, profile pictures",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit: Supabase kit only",
   "CompareRow.blog": "Blog",
   "CompareRow.audit": "Audit log",
   "CompareRow.realtime": "Realtime updates",
@@ -898,7 +898,9 @@ export default {
   "CompareRow.offline": "Offline app",
   "CompareRow.offlineNote": "Queues writes made offline",
   "CompareRow.ops": "Monitoring and backups",
-  "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, no backups listed",
+  "CompareRow.opsNoteSupastarter": "Supastarter: Sentry, no backups listed",
+  "CompareRow.opsNoteMakerkit": "Makerkit: Sentry, no backups listed",
+  "CompareRow.noteJoin": "{first}. {next}",
   "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate: Sentry and Checkly, no backups listed",
   "CompareAlt.shipfastPrice": "$199 or $249 one-time; $299 with CodeFast",
   "CompareAlt.shipfastLicence": "Paid; you may not redistribute the boilerplate",
@@ -976,6 +978,10 @@ export default {
   "Compare.heroTitle": "SaaS boilerplate comparison: Seed and five other starters",
   "Compare.postsTitle": "Alternatives to each starter, in depth",
   "Compare.postLink": "{product} alternatives",
+  "Compare.guidesTitle": "More comparisons",
+  "Compare.guideHono": "Hono SaaS starters compared",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast vs Supastarter vs MakerKit",
+  "Compare.guideOpenSource": "The best open-source SaaS boilerplates",
   "Compare.heroLead":
     "Seed is a free, MIT-licensed SaaS starter for products used by groups of people, and it runs on one server you rent. Here it is side by side with five other SaaS starters and boilerplates.",
   "Compare.checked": "Checked",
@@ -1016,6 +1022,10 @@ export default {
   "ComparePage.lead":
     "Seed is a free, MIT-licensed SaaS starter for products used by groups of people; here it is row by row against {product}, with a source for every claim.",
   "ComparePage.caption": "Capabilities of Seed and {product}, checked on {date}",
+  "ComparePage.method":
+    "I read each product's sales page, pricing page, licence and public docs or README. Seed's column follows its README and code. I did not buy the paid kits, so their rows say what they publish, not what I ran. Every page read is linked under \"{heading}\".",
+  "ComparePage.fit":
+    "Seed is not for you if you want to deploy to Vercel or serverless functions, if you work in Next.js and React and want to stay there, or if you need a payment provider other than Stripe this month. It is also a young project with one maintainer and no community forum yet. Seed is for you if you build a product for groups of people, want sign-in, roles, per-member billing and operations settled before your first feature, and want to control the server and own the code outright.",
   "ComparePage.factsTitle": "When {product} fits better",
   "ComparePage.factsLead":
     "If it fits you better, use it. Its price, licence, stack and hosting, with the pages they come from.",
@@ -1420,7 +1430,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "Selling abroad can make you liable for tax in your customers' countries from the first sale.",
   "LaunchChecklistItem.billingTaxLeft":
-    "The billing guide covers a price's tax behaviour in Stripe; registering and filing are yours.",
+    "Seed turns on Stripe Tax at checkout with the BILLING_TAX setting; registering for VAT and filing returns are yours.",
   "LaunchChecklistItem.billingReceipts": "Send receipts and invoices for every payment.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Business customers can't expense a payment without an invoice, and they will ask.",

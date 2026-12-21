@@ -67,6 +67,8 @@ import type { InvitationPlan } from "@server/groups/postgres-invitation-reposito
 import { ipHint } from "@spy4x/net/ip"
 import { deviceName } from "@spy4x/net/user-agent"
 import { GroupError } from "@domain/groups"
+import { firstGroupName } from "@server/groups/group-store.ts"
+import { signUpLanguage } from "./sign-up-language.ts"
 import {
   type AuthAuditBase,
   AuthAuditEventType,
@@ -97,12 +99,16 @@ import {
   type AccountDeletionOperations,
   createAccountDeletionOperations,
 } from "./account-deletion.ts"
+import { createViewAsOperations, type ViewAsOperations } from "./view-as.ts"
 
 /** Longest username, in characters (code points), after normalisation. */
 export const USERNAME_MAX_LENGTH = 50
 
-/** What `c.get("auth")` holds for a signed-in request. */
-export type AppAuthState = AuthState<AuthSessionRecord, User>
+/**
+ * What `c.get("auth")` holds for a signed-in request. `viewAs` names the operator when the session
+ * is a read-only "view as" session of the user (`view-as.ts`).
+ */
+export type AppAuthState = AuthState<AuthSessionRecord, User> & { viewAs?: { operatorId: number } }
 
 /** A user who just signed up or signed in, and the session the cookie now carries. */
 export interface SignedIn {
@@ -131,6 +137,11 @@ export interface SignInOptions {
   /** Guest accounts (`guest-sign-in.ts`): one click into the app. Left out, on; off with `invite`. */
   guests?: boolean
   /**
+   * Milliseconds a new guest's start waits for its starter data. Left out, 0: no wait. The API
+   * passes 3 000 while the demo is on (docs/demo.md).
+   */
+  guestStarterDataWaitMs?: number
+  /**
    * Who may make an account (`sign-up-gate.ts`). Left out, `open`: the operator command line and
    * the demo seed build their sign-in so, and never meet the gate.
    */
@@ -152,7 +163,8 @@ export interface SignIn
     TotpOperations,
     EmailChangeOperations,
     SessionOperations,
-    AccountDeletionOperations {
+    AccountDeletionOperations,
+    ViewAsOperations {
   /** Middleware and guards from `createAuth`. */
   auth: Auth<AuthSessionRecord, User>
   /**
@@ -326,7 +338,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     }
     if (user.blockedAt) return null
     try {
-      await db.group.ensureFirst({ id: uuidV7(), name: "Personal" }, user.id)
+      await db.group.ensureFirst({ id: uuidV7() }, user.id)
     } catch (error) {
       if (error instanceof GroupError && error.code === "USER_NOT_ACTIVE") return null
       throw error
@@ -364,7 +376,11 @@ export function createSignIn(options: SignInOptions): SignIn {
   ) =>
     await packageAuth.parseAuth(c, async () => {
       const state = c.get("auth")
-      if (state) {
+      const operatorId = state && await db.viewAs.operatorOf(state.session.id)
+      if (state && operatorId) {
+        // A "view as" session: marked once here, and the operator's reading is not the person's use.
+        c.set("auth", { ...state, viewAs: { operatorId } })
+      } else if (state) {
         touchSession(state.session.id, state.session.userId)
         // A guest's session is the only way back in, so a day of use renews it to a year.
         if (state.user.guestSince) {
@@ -461,6 +477,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     db,
     // A guest is an account nobody invited, so a server closed to strangers makes none.
     enabled: (options.guests ?? true) && signUpMode === `open`,
+    starterDataWaitMs: options.guestStarterDataWaitMs ?? 0,
     sessionsOver,
     cookie,
     auditRow,
@@ -505,6 +522,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     sessionsOver,
     endReplaced,
     cookie,
+    cookieOptions: options,
     auditRow,
     deviceOf,
     // A passkey proves the person and the device at once: the library asks the device to verify
@@ -533,6 +551,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     authUserId: number,
     email: string | null,
     firstGroupId: string,
+    language: string | null | undefined,
   ): Promise<User> {
     const user = await tx.user.createForAuthUser(authUserId, {
       firstName: "",
@@ -541,7 +560,8 @@ export function createSignIn(options: SignInOptions): SignIn {
       role: UserRole.VIEWER,
       lastLoginAt: new Date(),
     })
-    await tx.group.createFirst({ id: firstGroupId, name: "Personal" }, user.id)
+    const name = firstGroupName(signUpLanguage(language, c.req.header("accept-language")))
+    await tx.group.createFirst({ id: firstGroupId, name }, user.id)
     // The worker makes the welcome note, so a slow job never holds up the sign-up.
     await tx.starterData.queue(user.id)
     await tx.authAudit.insert(auditRow(c, user.id, AuthAuditEventType.SIGNED_UP, email))
@@ -602,6 +622,7 @@ export function createSignIn(options: SignInOptions): SignIn {
     ...createEmailChangeOperations(parts),
     ...createSessionOperations(parts),
     ...createAccountDeletionOperations(parts),
+    ...createViewAsOperations(parts),
 
     async signIn(c, login, password) {
       // Either path runs exactly one hash verification, so neither tells an unknown login apart.
@@ -630,6 +651,10 @@ export function createSignIn(options: SignInOptions): SignIn {
       }
       // The session, the last sign-in time and the audit row are kept or undone together.
       const created = await db.begin(async (tx) => {
+        // An operator's block locks this row too, so a block that committed since the check above
+        // is seen here, and one that comes later waits and then ends the new session.
+        await tx.lockUser(checked.user.id)
+        if (await tx.admin.isBlocked(checked.user.id)) return null
         const started = await sessionsOver(tx.sessionStore).create({
           userId: checked.user.id,
           keyId: checked.key.id,
@@ -646,6 +671,7 @@ export function createSignIn(options: SignInOptions): SignIn {
         await tx.authAudit.insert(auditRow(c, user.id, AuthAuditEventType.SIGNED_IN))
         return { user, ...started }
       })
+      if (!created) return null
       // The session this browser held before ends, as after a code, provider or passkey sign-in:
       // a second person on a shared browser must not keep the first person's notifications.
       await replaceSession(c, c.get("auth") as AppAuthState | null | undefined, created)
@@ -664,7 +690,10 @@ export function createSignIn(options: SignInOptions): SignIn {
           if (value !== null) await sessionsOver(tx.sessionStore).signOut(value)
           if (state) {
             await tx.pushTokens.removeOfSession(state.user.id, state.session.id)
-            await tx.authAudit.insert(auditRow(c, state.user.id, AuthAuditEventType.SIGNED_OUT))
+            // A view's end row comes from its trigger; the person did not sign out.
+            if (!state.viewAs) {
+              await tx.authAudit.insert(auditRow(c, state.user.id, AuthAuditEventType.SIGNED_OUT))
+            }
           }
         })
       }

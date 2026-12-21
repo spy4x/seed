@@ -49,8 +49,9 @@ export enum UserMFAStatus {
   CONFIGURATION_NOT_FINISHED = 2,
   CONFIGURED = 3,
 }
-export const userMFAStatusValues = Object.values(
-  UserMFAStatus,
+/** Every MFA status's number, without the names `Object.values` of a numeric enum also holds. */
+export const userMFAStatusValues = Object.values(UserMFAStatus).filter((value) =>
+  typeof value === "number"
 ) as UserMFAStatus[]
 
 export const userBaseSchema = type({
@@ -228,6 +229,11 @@ export interface Actor {
    * token cannot write.
    */
   token?: ActorToken
+  /**
+   * Set when an operator acts through a read-only "view as" session of this person. Every
+   * command and every REST write is then refused with `VIEW_ONLY`; reads pass.
+   */
+  viewAs?: { operatorId: number }
 }
 
 /** What an API token may do, carried on the {@link Actor} it builds. */
@@ -239,7 +245,7 @@ export interface ActorToken {
   canWrite: boolean
 }
 
-export type AccessErrorCode = "AUTH_REQUIRED" | "MFA_REQUIRED"
+export type AccessErrorCode = "AUTH_REQUIRED" | "MFA_REQUIRED" | "VIEW_ONLY"
 
 /** Thrown when a dispatch is refused for who is acting; `code` maps to an HTTP status. */
 export class AccessError extends Error {

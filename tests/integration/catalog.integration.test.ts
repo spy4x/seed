@@ -839,12 +839,15 @@ Deno.test(`the website's list shows each item's sizes and colours, sold out when
         soldOut: [{ colourId: null, sizeId: short }],
       }).fields,
     )
-    // Colours only, all sold out.
-    const green = uuidV7()
+    // Colours only: the green is sold out, the grey not.
+    const [green, grey] = [uuidV7(), uuidV7()]
     await publish(
       jacket({
         slug: `scarf`,
-        colours: [{ id: green, name: { en: `Green` }, swatch: `#00aa00` }],
+        colours: [
+          { id: green, name: { en: `Green` }, swatch: `#00aa00` },
+          { id: grey, name: { en: `Grey` }, swatch: `#888888` },
+        ],
         sizes: [],
         soldOut: [{ colourId: green, sizeId: null }],
       }).fields,
@@ -858,10 +861,18 @@ Deno.test(`the website's list shows each item's sizes and colours, sold out when
       colours: [],
     })
     expect(bySlug.get(`scarf`)).toMatchObject({
-      stock: `sold-out`,
+      stock: `some-sold-out`,
       sizes: [],
-      colours: [{ name: { en: `Green` }, swatch: `#00aa00`, soldOut: true }],
+      colours: [
+        { name: { en: `Green` }, swatch: `#00aa00`, soldOut: true },
+        { name: { en: `Grey` }, swatch: `#888888`, soldOut: false },
+      ],
     })
+    const scarf = await readPublicItem(sql, `scarf`)
+    expect(scarf?.colours.map(({ id, soldOut }) => ({ id, soldOut }))).toEqual([
+      { id: green, soldOut: true },
+      { id: grey, soldOut: false },
+    ])
     expect(three.queries).toBe(one.queries)
     expect(three.queries).toBe(5)
   })

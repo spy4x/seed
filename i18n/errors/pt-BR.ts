@@ -155,11 +155,14 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "Este convite é para outro e-mail. Entre com a conta que usa esse endereço.",
   "Reason.ITEM_NOT_FOUND": "Este item não existe mais.",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "Você já tem todos os grupos que o plano Gratuito permite. Mude um deles para um plano pago ou exclua um para criar outro.",
   "Reason.LAST_GROUP": "Você precisa ter pelo menos um grupo. Crie outro antes.",
   "Reason.LAST_OWNER": "Um grupo precisa de um dono. Passe a posse para outro membro antes.",
   "Reason.LINK_NOT_FOUND": "Este link não existe mais.",
   "Reason.MEMBER_NOT_FOUND": "Esta pessoa não é membro do grupo.",
   "Reason.MFA_REQUIRED": "Primeiro, digite seu código de uso único.",
+  "Reason.VIEW_ONLY": "Você está vendo esta conta como o titular, então não pode alterá-la.",
   "Reason.HAS_SHARES": "Este canal já tem divulgações, então só dá para arquivá-lo.",
   "Reason.NAME_MISMATCH": "Esse não é o nome do grupo. Digite exatamente como aparece.",
   "Reason.NAME_TAKEN": "Outro canal já usa este nome.",
@@ -189,6 +192,8 @@ export default {
   "Reason.POST_NOT_FOUND": "Este post não existe mais.",
   "Reason.REVISION_NOT_FOUND": "Esta versão anterior não existe mais.",
   "Reason.PROVIDER_ERROR": "O provedor de pagamento não respondeu. Tente de novo.",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "Entre de novo com uma das suas formas de entrar e transfira o grupo em poucos minutos.",
   "Reason.REQUEST_ORIGIN_INVALID":
     "Não conseguimos confirmar de onde veio esta solicitação. Recarregue a página e tente de novo.",
   "Reason.ROLE_INSUFFICIENT": "Sua função neste grupo não permite isto.",
@@ -204,7 +209,6 @@ export default {
   "Reason.SLUG_TAKEN": "Este endereço já está em uso. Escolha outro.",
   "Reason.SLUG_UNCHANGED": "Esse já é o endereço.",
   "Reason.SOURCE_NOT_FOUND": "Esta origem não existe mais.",
-  "Reason.SUBSCRIPTION_RENEWS": "Cancele a assinatura do grupo antes de transferi-lo.",
   "Reason.TAG_LIMIT_REACHED": "Este grupo não pode ter mais etiquetas. Exclua uma antes.",
   "Reason.TAG_NAME_TAKEN": "Já existe uma etiqueta com este nome.",
   "Reason.TAG_NOT_FOUND": "Esta etiqueta não existe mais.",

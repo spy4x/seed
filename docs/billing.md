@@ -1,7 +1,5 @@
 # Set up billing
 
-> Also on the website: [seedsaas.com/docs/billing](https://seedsaas.com/docs/billing).
-
 This page takes your product from no billing to paid plans through Stripe, first in test mode,
 then live.
 
@@ -42,6 +40,7 @@ them to the API and the worker.
 | `BILLING_GRACE_DAYS`          | Days a group keeps its plan after a failed payment. 0 to 90.   | `7`                          |
 | `BILLING_TRIAL_REQUIRES_CARD` | `true` or `false`: whether a trial's checkout asks for a card. | `true`                       |
 | `BILLING_PROMOTION_CODES` | `true` or `false`: whether checkout takes a [promotion code](#promotion-codes). | `false` |
+| `BILLING_TAX` | `true` or `false`: whether checkout collects [tax with Stripe Tax](#tax-eu-and-uk-vat). | `false` |
 
 What each provider does:
 
@@ -56,8 +55,9 @@ The API refuses to start on a bad value, and names what is wrong:
 - With `stripe`, the API needs all three Stripe keys.
 - The worker needs `STRIPE_SECRET_KEY` and `STRIPE_PRICE_PRO`, to change seat counts. It verifies no
   webhook, so it never receives `STRIPE_WEBHOOK_SECRET`.
-- `BILLING_GRACE_DAYS` must be a whole number from 0 to 90, and `BILLING_TRIAL_REQUIRES_CARD` and
-  `BILLING_PROMOTION_CODES` must be `true` or `false`. Unset or empty means the default.
+- `BILLING_GRACE_DAYS` must be a whole number from 0 to 90, and `BILLING_TRIAL_REQUIRES_CARD`,
+  `BILLING_PROMOTION_CODES` and `BILLING_TAX` must be `true` or `false`. Unset or empty means the
+  default.
 
 `tests/compose-api-env.test.ts` checks that Compose passes every billing variable to both services,
 the webhook secret to the API only.
@@ -77,6 +77,11 @@ Test mode moves no money. Test keys start with `sk_test_`, and test cards such a
    stripe listen --forward-to http://app.localhost/api/webhooks/billing \
      --events customer.subscription.created,customer.subscription.updated,customer.subscription.deleted,invoice.paid,invoice.payment_failed
    ```
+
+   The webhook takes events on the API release `@spy4x/billing` pins as `STRIPE_API_VERSION`,
+   `2026-09-30.endive`, or another `.endive` one. It answers an event on another release with 500
+   and logs an error naming both, so Stripe sends it again. `stripe listen` sends events on your
+   account's default API version, and `--latest` sends them on the latest one instead.
 
 5. Copy the `whsec_…` secret that `stripe listen` prints into `STRIPE_WEBHOOK_SECRET`.
 6. Set `BILLING_PROVIDER=stripe`.
@@ -149,11 +154,37 @@ A launch offer, such as a founding price, is a Stripe promotion code:
 
 Codes live only in Stripe: the app stores none and has no screen for them.
 
+## Tax (EU and UK VAT)
+
+A business that sells to consumers in the EU or the UK owes VAT there from the first sale. Stripe
+Tax works it out at checkout:
+
+1. Set `BILLING_TAX=true`. Checkout then turns on Stripe Tax and asks for the buyer's billing
+   address, which gives their country, and lets a business enter its tax ID. A returning customer's
+   address and name are saved to their Stripe customer.
+2. In Stripe's dashboard, turn on Stripe Tax and add your head office address.
+3. Set the default tax behaviour to inclusive, and each price's tax behaviour to inclusive too, so
+   the plan's price is the price paid. A price's tax behaviour cannot change once the price has
+   been used.
+4. Register for VAT where you sell: the EU's non-Union One Stop Shop scheme for EU consumers and UK
+   VAT for UK ones. Add each registration in Stripe Tax. Stripe calculates tax only where a
+   registration exists. Registering and filing returns are yours, not Stripe's or Seed's.
+
+Stripe's hosted invoices and receipts then show the tax amount and rate. Stripe Tax charges a fee
+of about 0.5% per transaction: see Stripe's pricing page.
+
+The website's `/pricing` says that prices include VAT and sales tax where they apply. With tax on
+and inclusive prices that is exact; with tax off nothing is added, so the price shown is still the
+price paid.
+
 ## Go live
 
 1. In the Stripe dashboard, in live mode, create the same product and price, and set up the
    portal and failed payments as in steps 8 and 9 above.
-2. Add the webhook endpoint `https://<DOMAIN>/api/webhooks/billing` with the same five events.
+2. Add the webhook endpoint `https://<DOMAIN>/api/webhooks/billing` with the same five events, on
+   the API release `2026-09-30.endive` (step 4 above says why). The dashboard creates an endpoint
+   on the latest release only; for another one, create the endpoint with the API and set its
+   `api_version`.
 3. In `infra/envs/.env.prod`, set `BILLING_PROVIDER=stripe`, the live secret key, the endpoint's
    signing secret and the live price id.
 4. Deploy:

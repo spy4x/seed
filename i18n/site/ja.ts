@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "GitHubのソースコード",
   "SiteFooter.issue": "問題を報告",
   "SiteFooter.quickStart": "クイックスタート",
-  "SiteFooter.apiDocs": "APIドキュメント",
   "SiteFooter.docs": "ドキュメント",
   "SiteFooter.changelog": "変更履歴",
   "SiteFooter.status": "現在の対応状況",
@@ -441,6 +440,7 @@ export default {
     "other": "最初の{count}日間は無料",
   },
   "DemoPlans.start": "デモでは無料プランから始まり、グループの請求ページでプランを変更できます。",
+  "DemoPlans.tax": "表示価格には、該当する付加価値税（VAT）や売上税が含まれています。",
   "DemoPlan.freeDescription": "まずは試してみたい方に。",
   "DemoPlan.freeNotes": "メモは10件まで",
   "DemoPlan.freeMembers": "メンバーは3人まで",
@@ -876,7 +876,8 @@ export default {
   "CompareRow.i18nNote": "Seed：{languages}",
   "CompareRow.jobs": "バックグラウンドジョブ",
   "CompareRow.uploads": "ファイルアップロード",
-  "CompareRow.uploadsNote": "Seed：メモの画像とPDF、プロフィール写真。Makerkit：Supabaseキットのみ",
+  "CompareRow.uploadsNoteSeed": "Seed：メモの画像とPDF、プロフィール写真",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit：Supabaseキットのみ",
   "CompareRow.blog": "ブログ",
   "CompareRow.audit": "監査ログ",
   "CompareRow.realtime": "リアルタイム更新",
@@ -885,7 +886,9 @@ export default {
   "CompareRow.offline": "オフラインアプリ",
   "CompareRow.offlineNote": "オフライン中の書き込みをキューにためる",
   "CompareRow.ops": "監視とバックアップ",
-  "CompareRow.opsNote": "Supastarter、Makerkit：Sentryあり、バックアップの記載なし",
+  "CompareRow.opsNoteSupastarter": "Supastarter：Sentryあり、バックアップの記載なし",
+  "CompareRow.opsNoteMakerkit": "Makerkit：Sentryあり、バックアップの記載なし",
+  "CompareRow.noteJoin": "{first}。{next}",
   "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate：SentryとCheckly、バックアップの記載なし",
   "CompareAlt.shipfastPrice": "買い切り$199または$249。CodeFast付きで$299",
   "CompareAlt.shipfastLicence": "有料。ボイラープレートの再配布は不可",
@@ -961,6 +964,10 @@ export default {
   "Compare.heroTitle": "SaaSボイラープレート比較：Seedとほかの5つのスターター",
   "Compare.postsTitle": "各スターターの代替を詳しく",
   "Compare.postLink": "{product}の代替",
+  "Compare.guidesTitle": "そのほかの比較",
+  "Compare.guideHono": "Hono で SaaS を作るスターター",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast・Supastarter・MakerKit を比較",
+  "Compare.guideOpenSource": "オープンソースの SaaS ボイラープレート",
   "Compare.heroLead":
     "Seedは、グループで使うプロダクトのための、無料でMITライセンスのSaaSスターターで、借りたサーバー1台で動きます。ほかの5つのSaaSスターター／ボイラープレートと並べて比べました。",
   "Compare.checked": "確認日",
@@ -1003,6 +1010,10 @@ export default {
   "ComparePage.lead":
     "Seed は、グループで使うプロダクトのための、MIT ライセンスの無料 SaaS スターターです。ここでは {product} と 1 行ずつ比べ、すべての記述に出典を付けています。",
   "ComparePage.caption": "Seed と {product} の機能（{date} 確認）",
+  "ComparePage.method":
+    "各プロダクトの販売ページ、料金ページ、ライセンス、公開ドキュメントまたはREADMEを読みました。Seedの列はREADMEとコードに基づいています。有料キットは購入していないため、それらの行は私が動かした結果ではなく、公開されている内容です。確認したページはすべて「{heading}」にリンクしています。",
+  "ComparePage.fit":
+    "VercelやサーバーレスにデプロイしたいならSeedは向いていません。Next.jsとReactで開発していて今後もそうしたい場合や、今月中にStripe以外の決済サービスが必要な場合も同様です。また、Seedはメンテナーが1人の若いプロジェクトで、コミュニティフォーラムもまだありません。グループで使うプロダクトを作り、最初の機能より前にログイン、ロール、メンバー単位の課金、運用を片付けておきたく、サーバーを自分で管理してコードを完全に所有したいなら、Seedが向いています。",
   "ComparePage.factsTitle": "{product} のほうが合う場合",
   "ComparePage.factsLead":
     "そちらが合うなら、ぜひ使ってください。価格、ライセンス、技術スタック、ホスティングを、出典ページとともに示します。",
@@ -1401,7 +1412,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "海外に販売すると、最初の販売から顧客の国で納税義務が生じることがあります。",
   "LaunchChecklistItem.billingTaxLeft":
-    "課金ガイドでStripeの価格の税設定を説明しています。登録と申告はあなたの担当です。",
+    "SeedはBILLING_TAXの設定で、決済時にStripe Taxを有効にします。税の登録と申告はあなたの担当です。",
   "LaunchChecklistItem.billingReceipts": "支払いごとに領収書と請求書を送る。",
   "LaunchChecklistItem.billingReceiptsWhy":
     "法人の顧客は請求書がないと経費にできないので、必ず求められます。",

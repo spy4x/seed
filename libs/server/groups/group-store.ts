@@ -12,6 +12,9 @@ import {
   GroupSummary,
   parseGroupTimeZone,
 } from "@domain/groups"
+import type { Language } from "@domain/identity"
+import { translatorFor } from "../mail/mail.ts"
+import { readMailReader } from "../mail/reader.ts"
 import { recordGroupChange } from "./group-change-log.ts"
 import { type AuditEventInput, writeAuditEvent } from "./audit.ts"
 
@@ -76,8 +79,21 @@ export interface MemberRow extends postgres.Row {
 
 export const GROUP_CREATED_EVENT = `group.created`
 
-/** The name of the group a person gets when a deletion would leave them with none. */
-export const REPLACEMENT_GROUP_NAME = `Personal`
+/** The name of a person's first group, in `language`. */
+export function firstGroupName(language: Language): string {
+  return translatorFor(language).t("FirstGroup.name")
+}
+
+/**
+ * The name of a first group made for account `userId` after sign-up, such as when a deletion
+ * would leave them with none: in the account's language, as its mail is ({@link readMailReader}).
+ */
+export async function accountFirstGroupName(
+  sql: postgres.Sql | postgres.TransactionSql,
+  userId: number,
+): Promise<string> {
+  return firstGroupName((await readMailReader(sql, userId)).language)
+}
 
 export function toGroup(row: GroupRow): Group {
   return {

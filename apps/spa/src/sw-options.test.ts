@@ -103,6 +103,23 @@ Deno.test(`the worker leaves /api and /ws requests to the network`, () => {
   }
 })
 
+Deno.test(`the worker stores nothing of an attachment image it fetches`, async () => {
+  const { caches, handlers } = loadWorker(() =>
+    new Response(`png`, { headers: { "content-type": `image/png` } })
+  )
+  let answer: Promise<Response> | undefined
+  handlers.get(`fetch`)!({
+    request: new Request(`https://app.example/seed-files/notes/a.png?X-Amz-Signature=1`),
+    respondWith: (p: Promise<Response>) => (answer = p),
+    waitUntil: (p: Promise<unknown>) => p,
+  })
+
+  expect(await (await answer)!.text()).toBe(`png`)
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  const stored = [...caches.values()].flatMap((cache) => [...cache.keys()])
+  expect(stored.filter((path) => path.startsWith(`/seed-files`))).toEqual([])
+})
+
 /** Whether the worker answers a GET of `path` itself, rather than leaving it to the browser. */
 function answers(buildId: string, path: string): boolean {
   const { handlers } = loadWorker(() => new Response(`x`), buildId)

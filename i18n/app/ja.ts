@@ -51,7 +51,7 @@ export default {
   "GroupActivity.forbiddenHint": "何が変わったか知りたいときは、管理者に聞いてください。",
   "GroupActivity.loading": "アクティビティを読み込んでいます…",
   "GroupActivity.empty": "まだ何も起きていません。",
-  "GroupActivity.emptyHint": "グループやメモの変更がここに表示されます。",
+  "GroupActivity.emptyHint": "グループ、メモ、タグの変更がここに表示されます。",
   "GroupActivity.emptyHintGroupOnly": "グループの変更がここに表示されます。",
   "GroupActivity.loadingMore": "読み込んでいます…",
   "GroupActivity.loadMore": "さらに読み込む",
@@ -490,6 +490,7 @@ export default {
     "other": "メンバー{count}人のうち、最初の{shown}人を表示しています。",
   },
   "GroupMembers.you": "自分",
+  "GroupMembers.guest": "ゲスト",
   "GroupMembers.waitingForDeletion": "削除待ち",
   "GroupMembers.lastSeen": "最終アクセス<value>{when}</value>",
   "GroupMembers.saving": "保存しています…",
@@ -577,7 +578,7 @@ export default {
   "Groups.roleEditor": "編集者",
   "Groups.roleAdmin": "管理者",
   "Groups.roleOwner": "オーナー",
-  "Groups.loadFailed": "グループを読み込めませんでした",
+  "Groups.loadFailed": "グループを読み込めませんでした。接続を確認して、もう一度お試しください。",
   "Groups.deleteFailed": "グループを削除できませんでした",
   "Groups.restoreFailed": "グループを復元できませんでした",
   "InvitationNew.back": "メンバー一覧に戻る",
@@ -707,6 +708,15 @@ export default {
     "毎年請求されます。いつでも解約でき、期間の終わりまで{plan}を使えます。",
   "GroupBillingPanel.refund": {
     "other": "気が変わったら、{count}日以内にお申し出いただければ全額返金します。",
+  },
+  "GroupBillingPanel.yearlyOffer": "年払いなら年額{price}で、{amount}お得です。",
+  "GroupBillingPanel.yearlyOfferMember":
+    "年払いならメンバー1人あたり年額{price}で、{amount}お得です。",
+  "GroupBillingPanel.continueToPaymentYear": "年払いで支払いに進む",
+  "GroupBillingPanel.upgradeYear": "{plan}に年払いでアップグレード",
+  "GroupBillingPanel.renewsYear": "本日{amount}、その後は解約するまで毎年{amount}が請求されます。",
+  "GroupBillingPanel.renewsYearTrial": {
+    "other": "{count}日間無料、その後は解約するまで毎年{amount}が請求されます。",
   },
   "GroupBillingPanel.joinInstead":
     "ほかの人のグループに参加する場合は、支払いはせずに、そのグループのオーナーから招待リンクをもらってください。",
@@ -1129,16 +1139,16 @@ export default {
   "NoteMessages.conflict": "このメモは、開いた後に他の人によって変更されました。",
   "NoteMessages.deleteConflict": "そのメモは他の人によって変更されたため、削除されませんでした。",
   "NoteMessages.gone": "このメモは削除されました。",
-  "NoteMessages.load": "メモを読み込めませんでした",
+  "NoteMessages.load": "メモを読み込めませんでした。",
   "NoteMessages.create": "メモを作成できませんでした。もう一度お試しください。",
-  "NoteMessages.save": "メモを保存できませんでした",
-  "NoteMessages.delete": "メモを削除できませんでした",
-  "NoteMessages.move": "メモを移動できませんでした",
+  "NoteMessages.save": "メモを保存できませんでした。",
+  "NoteMessages.delete": "メモを削除できませんでした。",
+  "NoteMessages.move": "メモを移動できませんでした。",
   "NoteMessages.moveOffline":
     "メモの移動にはインターネット接続が必要です。オンラインに戻ってから、もう一度お試しください。",
   "NoteMessages.moveNone": "移動したいメモを選択してください。",
   "NoteMessages.moveUnsaved": "メモを移動する前に、変更を保存するか破棄してください。",
-  "NoteMessages.restore": "メモを復元できませんでした",
+  "NoteMessages.restore": "メモを復元できませんでした。",
   "NoteMessages.restoreOffline":
     "メモの復元にはインターネット接続が必要です。オンラインに戻ってから、もう一度お試しください。",
   "NoteMessages.restoreGone": "そのメモは削除済みのメモにもうありません。",
@@ -1345,7 +1355,6 @@ export default {
   "ProfileAccount.notSet": "未設定",
   "ProfileAccount.editName": "<hidden>名前を</hidden>編集",
   "ProfileAccount.email": "メールアドレス",
-  "ProfileAccount.enterCode": "コードを入力",
   "ProfileAccount.addEmail": "<hidden>メールアドレスを</hidden>追加",
   "ProfileAccount.changeEmail": "<hidden>メールアドレスを</hidden>変更",
   "ProfileAccount.editTitle": "名前を編集",
@@ -1666,6 +1675,7 @@ export default {
   "SignInMethods.addedUsed": "<added></added>に追加 · 最終使用<used></used>",
   "SignInMethods.addedUnused": "<added></added>に追加 · 未使用",
   "SignInMethods.usedHere": "このデバイスで使用中",
+  "SignInMethods.linkedAccount": "連携済みのアカウント",
   "SignInMethods.onlyPasskey": "これが唯一のログイン方法のため、削除できません。",
   "SignInMethods.onlyLinked": "これが唯一のログイン方法のため、連携を解除できません。",
   "SignInMethods.passkeyNotSaved": "パスキーを保存できませんでした。もう一度お試しください。",
@@ -2028,6 +2038,10 @@ export default {
   "AuthScreen.continueWith": "{provider}で続行",
   "Honeypot.label": "この欄は空欄のままにしてください",
   "ConfirmSignUpScreen.failed": "アカウントを作成できませんでした",
+  "AppSignInScreen.title": "アプリで完了してください",
+  "AppSignInScreen.openApp": "このログインはアプリで始まりました。アプリに戻って完了してください。",
+  "AppSignInScreen.signInHere": "代わりにここでログイン",
+  "AppSignInScreen.pending": "ログインしています…",
   "ConfirmSignUpScreen.title": "新しいアカウントを作成しますか？",
   "ConfirmSignUpScreen.goneTitle": "確認するものはありません",
   "ConfirmSignUpScreen.gone":
@@ -2065,7 +2079,7 @@ export default {
     "other":
       "<email>{email}</email>宛てのメールに記載されたコードを入力してください。コードは1回だけ、{count}分間有効です。それまでは<current>{current}</current>でログインできます。",
   },
-  "EmailScreen.confirm": "メールアドレスを確認",
+  "EmailScreen.verify": "メールアドレスを確認",
   "EmailScreen.noMail": "届いていませんか？<button>新しいコードを送信</button>",
   "EmailScreen.changeProvider":
     "新しいメールアドレスにコードをお送りします。コードを入力すると、メールアドレスが変更されます。ログインには引き続き{providers}を使えます。",
@@ -2168,4 +2182,5 @@ export default {
   "GroupSpreadsheets.readme":
     "このグループのデータを表計算ファイルにしたものです。項目の種類ごとに1つのCSVファイルがあり、文字コードはUTF-8、1行目は見出しです。日時はISO 8601形式（UTC）です。グループを別のアプリに移すには、代わりにJSONファイルをダウンロードしてください。インポートできるのはJSONファイルだけです。",
   "GroupSpreadsheets.notSpreadsheets": "表計算ファイルにないもの（JSONファイルに含まれます）：",
+  "FirstGroup.name": "個人用",
 } satisfies Catalog

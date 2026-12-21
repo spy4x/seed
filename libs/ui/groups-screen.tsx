@@ -12,9 +12,11 @@ import { Link } from "@spy4x/preact-ui/link"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { GROUP_RESTORE_DAYS, type GroupColor, GroupRole } from "@domain/groups"
 import { GroupMark } from "./group-appearance.tsx"
+import { ListLoading } from "./notes-screen.tsx"
 import { PageAction, PageHeader } from "@spy4x/preact-ui/page-header"
 import { GROUP_PATHS, type Navigate } from "./progressive.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { useAppText } from "./i18n.ts"
 import { type Message, messageText } from "./message.ts"
 
@@ -183,19 +185,21 @@ export function GroupsScreen(
             </Button>
           </div>
         )
+        : groups.length === 0 && loading
+        ? <ListLoading label={t.t(`Groups.loading`)} />
         : groups.length === 0
         ? (
           <Card>
             <EmptyState
               headingLevel={2}
               inset
-              title={loading ? t.t(`Groups.loading`) : t.t(`Groups.empty`)}
-              description={loading ? undefined : error ?? t.t(`Groups.emptyHint`)}
-              action={!loading && (
+              title={t.t(`Groups.empty`)}
+              description={error ?? t.t(`Groups.emptyHint`)}
+              action={
                 <Button href={NEW_GROUP_PATH} navigate={navigate} data-e2e="group-new-empty">
                   {t.t(`Groups.new`)}
                 </Button>
-              )}
+              }
             />
           </Card>
         )
@@ -350,6 +354,6 @@ function GroupItem(
 
 /** When a group deleted at `deletedAt` stops being restorable, as an ISO string (UTC). */
 function restorableUntil(deletedAt: string): string {
-  return new Date(new Date(deletedAt).getTime() + GROUP_RESTORE_DAYS * 24 * 60 * 60_000)
+  return new Date(new Date(deletedAt).getTime() + GROUP_RESTORE_DAYS * ONE_DAY_IN_MILLISECONDS)
     .toISOString()
 }

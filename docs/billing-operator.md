@@ -1,7 +1,5 @@
 # Billing for operators
 
-> Also on the website: [seedsaas.com/docs/billing-operator](https://seedsaas.com/docs/billing-operator).
-
 This page covers billing from the support side: the admin panel's Billing pages, who may do what,
 transfers of ownership, and the cases you fix in the Stripe dashboard.
 
@@ -33,7 +31,9 @@ retried action acts once. The same action sent again while its first try is stil
 refused with 409 and does nothing, so it never skips the checks or the audit log. A try that ended
 without a clear answer from Stripe can be retried at once, and a try that stopped answering more
 than 5 minutes ago (`ADMIN_BILLING_CLAIM_LEASE_MS`) is retried too. An operator who owns or belongs
-to the group is refused: another operator handles it.
+to the group is refused: another operator handles it. The operator's role, block and membership are
+read again from the database before Stripe is called, a retry included, so an operator demoted,
+blocked, deleted or added to the group since signing in is refused with 403 and nothing is done.
 
 Time at no charge counts from the later of now and the time already covered. Only a trialing,
 active or past-due subscription can get it.
@@ -50,9 +50,10 @@ plan. The admin API offers it; its page in the admin panel is not built yet.
 | `POST /admin/billing/:groupId/gift`     | Gives a paid plan, with a reason and an end date. | Supervisor and above |
 | `POST /admin/billing/:groupId/end-gift` | Ends the active gift now, with an optional note.  | Any operator         |
 
-- A gift needs a paid plan from the catalog and a reason of up to 200 characters. The end date is
-  optional, in the future, and at most 10 years away. Without one, the gift lasts until an operator
-  ends it.
+- A gift needs a paid group plan from the catalog
+  ([who pays for a plan](billing-plans.md#who-pays-for-a-plan)) and a reason of up to 200
+  characters. The end date is optional, in the future, and at most 10 years away. Without one, the
+  gift lasts until an operator ends it.
 - A group with a subscription that is not cancelled gets no gift (409): Stripe may still charge it.
   Cancel the group's subscription first. A group with an active gift gets no second one (409): end
   the first.
@@ -75,7 +76,8 @@ plan. The admin API offers it; its page in the admin panel is not built yet.
   `GIFTED_PLAN`, and the owner's trial stays unused.
 - Both actions write the audit log, a retry with the same key acts once, a duplicate sent while the
   first try is still running is refused, and an operator who owns or belongs to the group is
-  refused, as for the actions above.
+  refused, as for the actions above. The write itself reads the operator's role, block and
+  membership again in its transaction, so a change since the request began refuses it too.
 - Giving a gift, ending one and closing one past its end date each record `group.plan.changed` in
   the outbox, by the group's owner, so every open page of the group reads the plan again. A gift
   whose end date passed reloads open pages only once the daily job or a new gift closes it.
@@ -100,12 +102,18 @@ A Stripe customer holds the card, name, address and invoices of the owner who ch
 cannot move a subscription to another customer. So a transfer never gives the new owner the old
 owner's customer, and never charges the old owner's card again without their say:
 
-1. **A subscription that still renews blocks the transfer:** 409 `SUBSCRIPTION_RENEWS`. The owner
-   cancels it in the portal first, at the end of the paid period.
+1. **A subscription that still renews is cancelled at the end of its paid period.** The transfer
+   goes through and queues the worker's job `billing.handover-cancel`, which asks Stripe for the
+   cancel and retries with backoff while Stripe fails; Stripe's webhook then records it. A job the
+   worker gave up on leaves the subscription renewing: cancel it at its period's end in Stripe by
+   hand. The Jobs module refuses to cancel a waiting run of this job.
 2. **The old customer is handed over for good.** The app opens no portal for it, for the new owner
    or the old one. No later event of that customer takes the group back.
 3. **The group keeps its plan until the paid period ends.** Nothing is charged, and no seats change.
-   Its mails, such as "plan ending", go to the old owner who pays for it.
+   Its mails, such as "plan ending", go to the old owner who pays for it. The group's page says the
+   old owner pays, naming them by name and email (or saying their account is deleted), and, once
+   the subscription is cancelled, says whose it was. It refuses to undo the cancellation, which
+   would charge their card again.
 4. **The new owner checks out with a customer of their own.** Their trial lasts until the old plan
    ends, rounded up to whole days, and always asks for a card. The two subscriptions never bill the
    same days. Once the old plan has ended, the new owner's checkout has no trial.

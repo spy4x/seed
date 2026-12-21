@@ -1,7 +1,5 @@
 # Admin modules
 
-> Also on the website: [seedsaas.com/docs/admin-modules](https://seedsaas.com/docs/admin-modules).
-
 This page adds a section to the admin app, the operator area on `ADMIN_DOMAIN`. Every feature of
 the product has its counterpart there, and that counterpart is a module.
 
@@ -17,6 +15,7 @@ and the API routes those pages call.
 
 Two registries list the same ids in the same order, the rail's order. A test on each side holds
 them to it: `apps/admin/src/modules/registry.test.ts` and `apps/api/routes/admin/+routes.test.ts`.
+`apps/api/routes/admin/registry.test.ts` checks which API modules each switch leaves in or out.
 
 | Id              | Pages                                                       | API under `/api/admin` |
 | --------------- | ----------------------------------------------------------- | ---------------------- |
@@ -24,11 +23,11 @@ them to it: `apps/admin/src/modules/registry.test.ts` and `apps/api/routes/admin
 | `stats`         | `/stats`                                                    | `GET /website-stats`   |
 | `users`         | `/users`, `/users/:id`                                      | `/users/*`             |
 | `groups`        | `/groups`, `/groups/:id`                                    | `/groups/*`            |
-| `billing`       | `/billing`, `/billing/:groupId`                             | `/billing/*`           |
+| `billing`       | `/billing`, `/billing/never-paid`, `/billing/:groupId`                             | `/billing/*`           |
 | `newsletter`    | `/newsletter`                                               | `/newsletter/*`        |
-| `blog`          | `/blog`, `/blog/new`, `/blog/:id`, `/blog/:id/sharing`, `/blog/channels` and `/:id` | `/blog/*`              |
+| `blog`          | `/blog`, `/blog/new`, `/blog/:id`, `/blog/:id/sharing`, `/blog/channels` and `/:id`, `/blog/comments` | `/blog/*`              |
 | `contact-links` | `/contact-links`, `/contact-links/new`, `/contact-links/:id` | `/contact-links*`      |
-| `catalog`       | `/catalog`, `/catalog/:id`, `/catalog/categories` and `/:id` | `/catalog*`            |
+| `catalog`       | `/catalog`, `/catalog/:id`, `/catalog/categories` and `/:id`, `/catalog/sources` and `/:id` | `/catalog*`, `GET /website-stats/items/:id` |
 | `audit`         | `/audit`                                                    | `/audit*`              |
 | `jobs`          | `/jobs`, `/jobs/:id`                                        | `/jobs*`               |
 | `imports`       | `/imports`                                                  | `GET /imports`         |
