@@ -32,6 +32,7 @@ import { handler as theme } from "./routes/theme.js.ts"
 import { handler as sitemap } from "./routes/sitemap.xml.ts"
 import { handler as videoSitemap } from "./routes/video-sitemap.xml.ts"
 import { handler as llms } from "./routes/llms.txt.ts"
+import { handler as llmsFull } from "./routes/llms-full.txt.ts"
 import { handler as unsubscribe } from "./routes/[[lang]]/unsubscribe.ts"
 import { languageMiddleware, pageMiddleware } from "./middleware.ts"
 // Seed's own site: see docs/start-a-product.md
@@ -111,6 +112,7 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .get("/sitemap.xml", sitemap.GET!)
     .get("/video-sitemap.xml", videoSitemap.GET!)
     .get("/llms.txt", llms.GET!)
+    .get("/llms-full.txt", llmsFull.GET!)
     .get("/unsubscribe", unsubscribe.GET!)
     // Last, so every page above matches first and an unknown first segment reaches the guard.
     .route("/:lang", { component: view(Home) }, { middlewares: [languageMiddleware] })
@@ -1666,6 +1668,58 @@ describe("the public website", () => {
       expect(headingOne(html), path).toBe("This doc isn't here")
       expect(html, path).toContain(`href="/docs"`)
       expect(html, path).toContain(`name="robots" content="noindex`)
+    }
+  })
+
+  it("links a guide's Markdown twin from its head, with no other page doing so", async () => {
+    const slug = PUBLISHED_GUIDES[0].slug
+    const link = `<link rel="alternate" type="text/markdown" href="${site}/docs/${slug}.md"`
+    expect((await page(`/docs/${slug}`)).html).toContain(link)
+    expect((await page(`/de/docs/${slug}`)).html).toContain(link)
+    expect((await page(`/docs`)).html).not.toContain(`text/markdown`)
+  })
+
+  describe("the Markdown twin of a guide", () => {
+    const guide = PUBLISHED_GUIDES.find(({ slug }) => slug === `ai-agents`)!
+
+    for (const path of [`/docs/ai-agents.md`, `/de/docs/ai-agents.md`]) {
+      it(`answers ${path} with the guide's file text as text/markdown`, async () => {
+        const response = await handler(new Request(`${site}${path}`), info)
+
+        expect(response.status).toBe(200)
+        expect(response.headers.get(`content-type`)).toBe(`text/markdown; charset=utf-8`)
+        expect(await response.text()).toBe(guide.text)
+      })
+    }
+
+    it("still draws the page at /docs/ai-agents", async () => {
+      const response = await handler(new Request(`${site}/docs/ai-agents`), info)
+
+      expect(response.status).toBe(200)
+      expect(response.headers.get(`content-type`)).toContain(`text/html`)
+    })
+
+    for (const path of [`/docs/handoff.md`, `/docs/nope.md`, `/docs/ai-agents.md.md`]) {
+      it(`answers 404 for ${path}, with the guide's 404 page`, async () => {
+        const { status, html } = await page(path)
+
+        expect(status).toBe(404)
+        expect(headingOne(html)).toBe("This doc isn't here")
+      })
+    }
+  })
+
+  it("holds every published guide's text in /llms-full.txt, in reading order", async () => {
+    const response = await handler(new Request(`${site}/llms-full.txt`), info)
+    const text = await response.text()
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get(`content-type`)).toBe(`text/plain; charset=utf-8`)
+    let from = 0
+    for (const { slug, text: guide } of PUBLISHED_GUIDES) {
+      const at = text.indexOf(guide, from)
+      expect(at, slug).toBeGreaterThanOrEqual(from)
+      from = at + guide.length
     }
   })
 
