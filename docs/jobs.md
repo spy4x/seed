@@ -72,9 +72,11 @@ Every job queued during an API request records that request's id in `outbox_even
 whatever its kind: the API installs the source once (`traceJobsFrom`), and a job queued outside a
 request (the worker, a cron tick) records none. The worker runs each job with a logger
 (`deps.log`) whose lines carry `requestId`, `jobId` and `kind`, and writes a job's failed-attempt
-lines through it, so one query on the request id from an error body finds them. A job's lines
-through `mail.log` or `console` are still plain text without these fields until
-[#2183](https://github.com/spy4x/seed/issues/2183) moves them onto `deps.log`.
+lines through it, so one query on the request id from an error body finds them. A job's other
+lines go through it too: those it writes to `mail.log` (plain text, whose `error: `, `warn: ` or
+`warning: ` prefix sets the level and is dropped) and the nightly cleanup's. The worker's own
+`mail.log` outside a job run is still plain text
+([#2285](https://github.com/spy4x/seed/issues/2285)).
 
 A mail job queued by a request also takes the request's trace, `requestTrace()`
 (`apps/api/services/request-trace.ts`), as a fifth argument. The row keeps the request's id and

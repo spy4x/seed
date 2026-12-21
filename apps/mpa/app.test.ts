@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { App, asset, setStaticFiles } from "@spy4x/preact-server"
+import { App, asset, registerIslands, setStaticFiles } from "@spy4x/preact-server"
 import { h } from "preact"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
 import { handler as subscriptionConfirm } from "./routes/[[lang]]/subscribe/confirm.ts"
@@ -16,6 +16,7 @@ import {
 import { REPOSITORY_URL } from "./brand.ts"
 import type { MpaConfig } from "./config.ts"
 import type { State } from "./utils.ts"
+import LinkChipsScroll from "./islands/link-chips-scroll.tsx"
 
 const config: MpaConfig = {
   apiUrl: "http://api:8000",
@@ -150,6 +151,9 @@ describe("pageMiddleware", () => {
 })
 
 describe("securityHeadersMiddleware", () => {
+  // A test registers the island it renders; the renderer loads islands only inside `<body>`.
+  registerIslands({ "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll } })
+  const islandPage = h("html", null, h("head", null), h("body", null, h(LinkChipsScroll, {})))
   /** The app as `main.ts` builds it: the security headers first, then the page middleware. */
   async function securedApp(appConfig = config) {
     const { fetch } = fakeApi(() => Response.json({}))
@@ -157,7 +161,7 @@ describe("securityHeadersMiddleware", () => {
       .use(await securityHeadersMiddleware(appConfig))
       .use(pageMiddleware(appConfig, fetch, () => true))
       .get("/page", (ctx) => ctx.html("<p>page</p>"))
-      .get("/rendered", (ctx) => ctx.render(h("p", null, "page")))
+      .get("/rendered", (ctx) => ctx.render(islandPage))
       .get("/image.webp", () => new Response("x", { headers: { "content-type": "image/webp" } }))
       .get("/image.svg", () => new Response("x", { headers: { "content-type": "image/svg+xml" } }))
       .get("/image-upper", () => new Response("x", { headers: { "content-type": "IMAGE/PNG" } }))
@@ -230,7 +234,9 @@ describe("securityHeadersMiddleware", () => {
       info,
     )
 
-    expect(await response.text()).not.toMatch(/<script(?![^>]*type="application\/json")[^>]*>[^<]/)
+    const page = await response.text()
+    expect(page).toContain(`<script type="application/json" id="__islands">`)
+    expect(page).not.toMatch(/<script(?![^>]*type="application\/json")[^>]*>[^<]/)
     expectSecurityHeaders(response)
     expect(response.headers.get("cache-control")).toBe("no-cache")
   })

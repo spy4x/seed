@@ -6,6 +6,7 @@
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS plpgsql;
+CREATE EXTENSION IF NOT EXISTS btree_gin SCHEMA public;
 
 -- In a migrated database the runner of @spy4x/server/db creates its own history table, with
 -- checksums; the snapshot test leaves this table out of the comparison.
@@ -392,8 +393,8 @@ CREATE INDEX idx_notes_group_updated_id_deleted
     ON notes (group_id, updated_at DESC, id)
     WHERE deleted_at IS NOT NULL;
 CREATE INDEX idx_notes_deleted_at ON notes (deleted_at) WHERE deleted_at IS NOT NULL;
--- Search over live notes. See migration 2026_11_22_0001.
-CREATE INDEX idx_notes_search_vector_active ON notes USING GIN (search_vector)
+-- Search over one group's live notes. See migrations 2026_11_22_0001 and 2027_01_22_0001.
+CREATE INDEX idx_notes_group_search_vector_active ON notes USING GIN (group_id, search_vector)
     WHERE deleted_at IS NULL;
 
 -- A future pull by cursor: a group's notes changed after a sequence, deleted ones included.
@@ -1659,7 +1660,7 @@ CREATE TABLE post_videos (
     -- 2027_01_07_0001_post_video_review.sql.
     review JSONB,
     -- #1809: the long video's thumbnail candidates, name to object key; see migration
-    -- 2027_01_20_0001_post_video_thumbnail_candidates.sql.
+    -- 2027_01_22_0002_post_video_thumbnail_candidates.sql.
     thumbnail_candidates JSONB,
     CONSTRAINT post_videos_post_kind_key UNIQUE (post_id, kind),
     CONSTRAINT post_videos_kind_check CHECK (kind IN (1, 2)),
