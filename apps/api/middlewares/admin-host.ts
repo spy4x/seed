@@ -33,6 +33,9 @@ export const DEMO_ADMIN_ELSEWHERE = `This account signs in to the admin panel on
 /** Sign-out, the one account route the web app's host keeps without the SPA. */
 const SIGN_OUT_PATH = `/api/auth/sign-out`
 
+/** Opening a view replaces the app session. Never renew or clear a prior cookie on this request. */
+export const VIEW_AS_PATH = "/api/auth/view-as"
+
 /** The API that takes personal tokens, REST and MCP, under the API's base path. */
 const TOKEN_API_PREFIX = `/api/v1`
 
@@ -60,17 +63,19 @@ function gatePath(path: string): string {
 }
 
 /**
- * Whether the request's session counts as none: without the SPA, on every host but the admin
- * host, on every path but sign-out. `createApiApp` then does not read the session at all, so a
- * session from before the switch is neither marked as used nor, a guest's, renewed there; sign-out
- * still reads it, so it can end.
+ * Whether the request's session counts as none: when opening a view and, without the SPA,
+ * on every host but the admin host, on every path but sign-out. `createApiApp` then skips
+ * reading the session, so a session from before the switch is neither marked as used nor,
+ * for a guest, renewed there. Sign-out still reads it, so it can end.
  */
 export function ignoresSession(
   request: { url: string; path: string },
   adminHost: string | null,
   spa: boolean,
 ): boolean {
-  return !spa && !isAdminHost(request.url, adminHost) && gatePath(request.path) !== SIGN_OUT_PATH
+  const path = gatePath(request.path)
+  return path === VIEW_AS_PATH ||
+    !spa && !isAdminHost(request.url, adminHost) && path !== SIGN_OUT_PATH
 }
 
 /**
