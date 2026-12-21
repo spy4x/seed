@@ -12,7 +12,13 @@ import { act } from "preact/test-utils"
 import { FormatContext } from "@spy4x/preact-ui/format"
 import { I18nContext } from "@spy4x/preact-ui/i18n"
 import { createFormatters } from "@spy4x/time/format"
-import { type AdminBillingGift, BillingStatus, type Plan, PLANS } from "@domain/billing"
+import {
+  type AdminBillingGift,
+  BillingStatus,
+  type Plan,
+  PLANS,
+  PlanSubject,
+} from "@domain/billing"
 import { type AdminGroupDetail, type AdminGroupMember, GroupRole } from "@domain/groups"
 import { UserRole } from "@domain/identity"
 import { AdminGroupScreen, type AdminGroupScreenProps } from "./admin-groups-detail.tsx"
@@ -103,6 +109,7 @@ const owner: AdminGroupMember = {
   role: GroupRole.OWNER,
   userRole: UserRole.VIEWER,
   blocked: false,
+  guest: false,
   joinedAt: `2026-10-01T10:00:00.000Z`,
 }
 
@@ -208,6 +215,12 @@ describe(`the gift on the admin group page`, () => {
     }
     await mount(<AdminGroupScreen {...props([], { detail: cancelled })} />)
     expect(has(GIVE)).toBe(true)
+  })
+
+  it(`offers no gift when the only paid plan is for a person`, async () => {
+    const plans = [{ ...PLANS[1], subject: PlanSubject.User }]
+    await mount(<AdminGroupScreen {...props([], { plans })} />)
+    expect(has(GIVE)).toBe(false)
   })
 
   it(`offers no gift to a group with a subscription Stripe may still charge`, async () => {

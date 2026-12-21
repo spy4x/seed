@@ -18,6 +18,7 @@ import {
   type AdminBillingGift,
   BillingStatus,
   FREE_PLAN_ID,
+  isGroupPlan,
   type Plan,
 } from "@domain/billing"
 import type { AdminGroupDetail } from "@domain/groups"
@@ -67,7 +68,7 @@ export function giftActions(
 }
 
 function paidPlans(plans: readonly Plan[]): readonly Plan[] {
-  return plans.filter((plan) => plan.id !== FREE_PLAN_ID)
+  return plans.filter((plan) => plan.id !== FREE_PLAN_ID && isGroupPlan(plan))
 }
 
 /** The group's active gift in its header card: the plan, why, who gave it and until when. */

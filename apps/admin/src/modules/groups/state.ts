@@ -180,12 +180,14 @@ export function createGroupsState(
    */
   async function actGift(groupId: string, action: AdminGroupGiftAction): Promise<void> {
     const open = dialog.value.dialog!
-    dialog.value = { dialog: open, error: null, pending: true }
+    const sent = { dialog: open, error: null, pending: true }
+    dialog.value = sent
     const { path, body } = giftRequest(action, dialogKey)
     const result = await request<{ gift: AdminBillingGift | null }>(
       `/api/admin/billing/${encodeURIComponent(groupId)}/${path}`,
       post(body),
     )
+    if (dialog.value !== sent || group.value.groupId !== groupId) return
     if (!result.ok) {
       dialog.value = { dialog: open, error: result.error.message, pending: false }
       return
@@ -202,6 +204,8 @@ export function createGroupsState(
         : t.t(`AdminGroup.doneEndGift`, { group: name }),
       dataE2E: `admin-group-toast`,
     })
+    // A group read during the gift includes its plan. Read the underlying plan again.
+    if (action.kind === `endGift`) await loadGroup(groupId)
   }
 
   /** The group's files path with the search and page: `…/files?q=receipt&page=2`. */
@@ -247,11 +251,12 @@ export function createGroupsState(
 
     /** Reads the group's gift; an answer for a group the page has left is dropped. */
     async loadGift(groupId: string): Promise<void> {
-      gift.value = { groupId, gift: undefined }
+      const loading = { groupId, gift: undefined }
+      gift.value = loading
       const result = await request<{ gift: AdminBillingGift | null }>(
         `/api/admin/billing/${encodeURIComponent(groupId)}/gift`,
       )
-      if (gift.value.groupId !== groupId) return
+      if (gift.value !== loading) return
       gift.value = { groupId, gift: result.ok ? result.data.gift : undefined }
     },
 

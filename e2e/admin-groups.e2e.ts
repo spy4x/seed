@@ -407,6 +407,7 @@ test.describe(`the admin app's groups`, () => {
       await dialog.locator(`[data-e2e=admin-group-action-submit]`).click()
       await expect(ops.locator(`[data-e2e=toasts]`)).toContainText(`has ended`)
       await expect(gift).toHaveCount(0)
+      await expect(ops.locator(`[data-e2e=admin-group-card]`)).toContainText(`Free plan`)
       await ops.reload()
       await expect(ops.locator(`[data-e2e=admin-group-title]`)).toHaveText(groupName)
       await expect(gift).toHaveCount(0)
