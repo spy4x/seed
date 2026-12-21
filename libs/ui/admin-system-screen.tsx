@@ -133,7 +133,8 @@ export function AdminSystemScreen(props: AdminSystemScreenProps): JSX.Element {
 function SystemBody(
   { snapshot, navigate }: { snapshot: AdminSystemSnapshot; navigate?: Navigate },
 ): JSX.Element {
-  const { database, cache, fileStore, queue, backup, migrations, build, signUp } = snapshot
+  const { database, cache, fileStore, queue, backup, migrations, build, signUp, botCheck } =
+    snapshot
   const t = useAdminText()
   const format = useFormat()
   const summary = SUMMARY[snapshot.health] ?? SUMMARY[AdminHealth.ERROR]
@@ -290,6 +291,14 @@ function SystemBody(
                   {signUp === `invite`
                     ? t.t(`AdminSystem.signUpInvite`)
                     : t.t(`AdminSystem.signUpOpen`)}
+                </span>
+              ),
+            },
+            {
+              label: t.t(`AdminSystem.botCheck`),
+              value: (
+                <span data-e2e="admin-system-bot-check" data-bot-check={String(botCheck)}>
+                  {botCheck ? t.t(`AdminSystem.botCheckOn`) : t.t(`AdminSystem.botCheckOff`)}
                 </span>
               ),
             },

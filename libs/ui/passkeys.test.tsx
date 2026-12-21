@@ -262,6 +262,25 @@ describe("SignInMethods with passkeys", () => {
     expect(asked).toEqual([["add", undefined]])
   })
 
+  it("links a provider with no password when Continue follows a fresh sign-in", async () => {
+    const asked: unknown[][] = []
+    const card = (fresh: boolean) => (
+      <SignInMethods
+        {...methodsProps([], {
+          methods: [laptop, google],
+          providerProof: { providers: ["google"], passkeys: true, fresh, onPasskey: () => {} },
+          onLink: (...args) => void asked.push(args),
+        })}
+      />
+    )
+    const mounted = await mount(card(false))
+    await click("[data-e2e=sign-in-method-link-github]")
+    await act(() => render(card(true), mounted))
+
+    await click("[data-e2e=sign-in-method-link-submit]")
+    expect(asked).toEqual([["github", undefined]])
+  })
+
   it("waits for the device, then says nothing was added and puts focus back on the button", async () => {
     const status = (passkeyStatus: PasskeyAddStatus | null) => (
       <SignInMethods {...methodsProps([], { passkeyStatus })} />

@@ -1,3 +1,4 @@
+/// <reference lib="deno.ns" />
 import { expect, type Page, test } from "@playwright/test"
 import { AxeBuilder } from "@axe-core/playwright"
 
@@ -33,18 +34,47 @@ test.describe(`without JavaScript`, () => {
     }
   })
 
-  test(`every code link points at a file or folder that exists in the repository`, async ({ page }) => {
+  test(`every code link opens a site docs page or a repository file or folder that exists`, async ({ page }) => {
     await page.goto(`/features`)
     const hrefs = await page.locator(`[data-e2e=feature-code-link]`)
       .evaluateAll((links) => links.map((link) => link.getAttribute(`href`)!))
     expect(hrefs.length).toBeGreaterThanOrEqual(10)
     for (const href of hrefs) {
+      const doc = href.match(/^\/docs\/([a-z0-9-]+)$/)
+      if (doc) {
+        expect(Deno.statSync(new URL(`docs/${doc[1]}.md`, ROOT)).isFile, href).toBe(true)
+        expect((await page.request.get(href)).status(), href).toBe(200)
+        continue
+      }
       const match = href.match(new RegExp(`^${REPOSITORY}/(tree|blob)/main/(.+)$`))
       expect(match, href).not.toBeNull()
       const info = Deno.statSync(new URL(match![2], ROOT))
       expect(info.isDirectory, href).toBe(match![1] === `tree`)
     }
-    expect(hrefs.every((href) => href.startsWith(REPOSITORY))).toBe(true)
+    expect(hrefs).toContain(`/docs/billing`)
+    expect(hrefs).toContain(`/docs/offline`)
+  })
+
+  test(`a linked block's other links sit above its stretched heading link`, async ({ page }) => {
+    await page.goto(`/features`)
+    const links = page.locator(
+      `section[data-e2e^=feature-] div:has(> h3 a[data-e2e=feature-more-link]) a:not(h3 a)`,
+    )
+    const count = await links.count()
+    expect(count, `inner links found`).toBeGreaterThanOrEqual(8)
+    const covered: string[] = []
+    for (let i = 0; i < count; i++) {
+      const link = links.nth(i)
+      await link.scrollIntoViewIfNeeded()
+      // A click lands on the element at the link's first line box, which may be the heading link.
+      const hit = await link.evaluate((el) => {
+        const rect = el.getClientRects()[0]
+        const top = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)
+        return el.contains(top)
+      })
+      if (!hit) covered.push((await link.getAttribute(`href`))!)
+    }
+    expect(covered, `links a click would not reach, covered by the heading link`).toEqual([])
   })
 
   test(`the demo button opens the app's /try, which starts a guest account`, async ({ page }) => {

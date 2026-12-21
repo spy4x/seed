@@ -6,7 +6,12 @@ import { PlanError, type PlanErrorCode, toPlanRefusal } from "@domain/billing"
 import { TagError } from "@domain/tags"
 import { IdempotencyError } from "@spy4x/server/idempotency"
 import type { APIContext } from "../../_types.ts"
-import { codeForStatus, errorResponse, fieldsOf } from "../../services/error-response.ts"
+import {
+  codeForStatus,
+  errorResponse,
+  fieldsOf,
+  VIEW_ONLY_MESSAGE,
+} from "../../services/error-response.ts"
 
 export type NoteFeatureErrorCode =
   | NoteErrorCode
@@ -19,6 +24,7 @@ export type NoteFeatureErrorCode =
   | PlanErrorCode
   | "REQUEST_ORIGIN_INVALID"
   | "TAG_LIMIT_REACHED"
+  | "VIEW_ONLY"
 
 /** A refusal the REST route makes itself, before anything is dispatched. */
 export class NoteFeatureError extends Error {
@@ -55,6 +61,7 @@ const ERROR_DEFINITIONS: Record<NoteFeatureErrorCode, ErrorDefinition> = {
   PLAN_FEATURE_MISSING: { status: 402, message: "The group's plan does not include this" },
   PLAN_LIMIT_REACHED: { status: 402, message: "The group has reached its plan's limit" },
   MFA_REQUIRED: { status: 401, message: "Complete MFA to access notes" },
+  VIEW_ONLY: { status: 403, message: VIEW_ONLY_MESSAGE },
   NOTE_NOT_FOUND: { status: 404, message: "Note not found" },
   REQUEST_ORIGIN_INVALID: { status: 403, message: "Request origin is invalid" },
   SAME_GROUP: { status: 400, message: "The notes are in that group already" },

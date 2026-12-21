@@ -49,10 +49,16 @@ describe(`the app's session gate`, () => {
     fillTokenMessages(
       createTokenApiResources({
         notes: NOTES_ON,
+        filesOn: true,
         noteListCursor: {
           encode: () => Promise.resolve(`cursor`),
           decode: () => Promise.reject(new Error(`no cursor`)),
         },
+        activityCursor: {
+          encode: () => Promise.resolve(`cursor`),
+          decode: () => Promise.reject(new Error(`no cursor`)),
+        },
+        exportByUser: (_c, next) => next(),
       }),
     )
     expect(await send(list(false))).toBe(`served`)

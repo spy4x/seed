@@ -190,7 +190,7 @@ describe("the Keyboard shortcuts dialog's palette commands", () => {
       commands.map((command) => command.label),
     )
     for (const [index, command] of commands.entries()) {
-      const detail = rows[index].dt.querySelector("span")?.textContent ?? ``
+      const detail = rows[index].dt.querySelector("span.text-muted")?.textContent ?? ``
       for (const alias of command.aliases ?? []) {
         const shown = [command.label, command.detail].map((text) => text?.toLocaleLowerCase())
         if (shown.includes(alias.toLocaleLowerCase())) continue
@@ -206,7 +206,8 @@ describe("the Keyboard shortcuts dialog's palette commands", () => {
     const [{ dt }] = commandList()
     expect(dt.childNodes[0].nodeType).toBe(3)
     expect(dt.childNodes[0].textContent).toBe(`Record payment`)
-    expect(dt.childNodes[1].textContent).toBe(`pay, add expense, оплата`)
+    expect(dt.childNodes[1].textContent).toBe(`.`)
+    expect(dt.childNodes[2].textContent).toBe(`pay, add expense, оплата`)
   })
 
   it("shows a command's keys, and none for a command without them", async () => {
@@ -217,13 +218,13 @@ describe("the Keyboard shortcuts dialog's palette commands", () => {
     expect(rows[notes].dd?.textContent).toBe(`G then N`)
     const signOut = commands.findIndex((command) => command.id === `action-sign-out`)
     expect(signOut).toBeGreaterThan(-1)
-    expect(rows[signOut].dd).toBeNull()
+    expect(rows[signOut].dd?.textContent).toBe(``)
   })
 
   it("lists a product's own command with no code of its own", async () => {
     await mount(true, ROWS, true, [PRODUCT_COMMAND])
     const [{ dt, dd }] = commandList()
-    expect(dt.textContent).toBe(`Record paymentpay, add expense, оплата`)
+    expect(dt.textContent).toBe(`Record payment.pay, add expense, оплата`)
     expect(dd?.textContent).toBe(`Ctrl+Shift+P`)
   })
 
@@ -235,7 +236,7 @@ describe("the Keyboard shortcuts dialog's palette commands", () => {
       `Open inbox`,
       `Record payment`,
     ])
-    expect(rows[0].dd).toBeNull()
+    expect(rows[0].dd?.textContent).toBe(``)
     expect(rows[1].dd?.textContent).toBe(`Ctrl+Shift+P`)
   })
 
@@ -267,7 +268,8 @@ describe("the Keyboard shortcuts dialog's palette commands", () => {
       await mount(true, ROWS, true, commands)
       const rows = commandList()
       for (const [index, command] of commands.entries()) {
-        const words = rows[index].dt.querySelector("span")?.textContent?.split(`, `) ?? []
+        const words = rows[index].dt.querySelector("span.text-muted")?.textContent?.split(`, `) ??
+          []
         expect(command.englishWords?.length, command.id).toBeGreaterThan(0)
         for (const word of command.englishWords ?? []) {
           expect(words, command.id).not.toContain(word)
@@ -292,7 +294,7 @@ describe("the Keyboard shortcuts dialog's palette commands", () => {
       commands.map((command) => command.label),
     )
     const users = commands.findIndex((command) => command.shortcut === `g u`)
-    expect(rows[users].dt.querySelector("span")?.textContent).toContain(`people`)
+    expect(rows[users].dt.querySelector("span.text-muted")?.textContent).toContain(`people`)
     expect(rows[users].dd?.textContent).toBe(`G then U`)
   })
 })

@@ -187,7 +187,7 @@ export function shareTarget(
         ? { kind, host: link.hostname, slug: parts[0] }
         : wrong(`a Hashnode post (https://blog.example.com/post)`)
     default:
-      return { error: `Seed reads no numbers from this kind of channel.` }
+      return { error: `No numbers can be read from this kind of channel.` }
   }
 }
 
@@ -387,7 +387,7 @@ export function blogShareResultsJob(deps: BlogShareResultsJobDeps): JobHandler {
         await sql`
           UPDATE blog_post_shares SET read_error = ${String(problem).slice(0, 500)},
             read_failed_at = ${now}
-          WHERE id = ${share.id} AND url = ${share.url}
+          WHERE id = ${share.id} AND url = ${share.url} AND status = 'posted'
         `
         continue
       }

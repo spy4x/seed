@@ -362,10 +362,11 @@ describe("the blog list", () => {
   it("moves focus to the list when the empty state's Clear brings back every post", async () => {
     const calls: unknown[][] = []
     const nothing = { posts: [], counts: { all: 0, draft: 0, scheduled: 0, published: 0 } }
-    const filter = { status: null, query: "zz" }
+    const filter = { status: "draft" as const, query: "zz" }
     await mount(<AdminBlogListScreen {...listProps(calls, { filter, list: nothing })} />)
     await clickOn(find("[data-e2e=admin-blog-clear]"))
-    expect(calls).toEqual([["filter", ADMIN_BLOG_NO_FILTER]])
+    // The empty state's Clear does what the bar's does: the search stays.
+    expect(calls).toEqual([["filter", { ...ADMIN_BLOG_NO_FILTER, query: "zz" }]])
     await mount(<AdminBlogListScreen {...listProps(calls, { pending: true })} />)
     await mount(<AdminBlogListScreen {...listProps(calls)} />)
     expect(document.activeElement?.getAttribute("data-e2e")).toBe("admin-blog-list")
@@ -391,6 +392,13 @@ describe("the blog list", () => {
     )
     expect(has("[data-e2e=admin-blog-none]")).toBe(false)
     expect(find("[data-e2e=admin-blog-list] h2").textContent).toBe("Nothing matches")
+    // Only a search is set: the bar's Clear has nothing to clear, so the empty state has none.
+    expect(has("[data-e2e=admin-blog-clear]")).toBe(false)
+    await mount(
+      <AdminBlogListScreen
+        {...listProps([], { list: none, filter: { status: "draft", query: "x" } })}
+      />,
+    )
     expect(has("[data-e2e=admin-blog-clear]")).toBe(true)
 
     const shared = { posts: [], counts: { all: 1, draft: 0, scheduled: 0, published: 1 } }
@@ -687,6 +695,10 @@ describe("the blog editor", () => {
     const one = { ...empty, bodyMd: "Hello" }
     await mount(<AdminBlogEditorScreen {...editorProps([], { post: null, value: one })} />)
     expect(find("[data-e2e=admin-blog-words]").textContent).toBe("1 word · 1 min read")
+
+    const zh = { ...empty, bodyMd: "中文的句子在词语之间不加空格。" }
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: null, value: zh })} />)
+    expect(find("[data-e2e=admin-blog-words]").textContent).toBe("15 characters · 1 min read")
   })
 
   it("passes a typed author link up, and shows its error under the field and focuses it (#730)", async () => {
@@ -968,6 +980,15 @@ describe("the blog editor", () => {
     expect(has("[data-e2e=admin-blog-emailed]")).toBe(false)
   })
 
+  it("links a saved post, a draft too, to its video page; a new post has none", async () => {
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: saved })} />)
+    expect(find("[data-e2e=admin-blog-video-link]").getAttribute("href")).toBe(
+      `/blog/${saved.id}/video`,
+    )
+    await mount(<AdminBlogEditorScreen {...editorProps([], { post: null })} />)
+    expect(has("[data-e2e=admin-blog-video-link]")).toBe(false)
+  })
+
   it("refuses a time in the past before it asks the API", async () => {
     const calls: unknown[][] = []
     await mount(
@@ -1052,6 +1073,66 @@ describe("the blog editor", () => {
     expect(has("[data-e2e=admin-blog-language-moves]")).toBe(false)
     await mount(<AdminBlogEditorScreen {...editorProps([], { value })} />)
     expect(has("[data-e2e=admin-blog-language-moves]")).toBe(false)
+  })
+
+  describe("writes the post's own text in the post's direction, whatever the admin's (#1266)", () => {
+    /** The fields that hold the post's own text, then the Preview tab's article. */
+    const POST_TEXT = [
+      "admin-blog-title-field",
+      "admin-blog-body",
+      "admin-blog-topic",
+      "admin-blog-description",
+      "admin-blog-seo-title",
+      "admin-blog-intro",
+    ]
+    const preview = {
+      parts: [{ kind: "html" as const, html: "<p>It is fast.</p>" }],
+      words: 3,
+      readingMinutes: 1,
+    }
+
+    /** Each field's and the preview's `lang` and `dir`, in an Arabic admin, for `value`. */
+    async function directions(value: BlogDraft): Promise<string[]> {
+      await mount(<AdminBlogEditorScreen {...editorProps([], { value })} />)
+      const fields = POST_TEXT.map((hook) => {
+        const field = find(`[data-e2e=${hook}]`)
+        return `${hook} ${field.getAttribute("lang")} ${field.getAttribute("dir")}`
+      })
+      await clickOn(find("#preview-tab"))
+      await mount(<AdminBlogEditorScreen {...editorProps([], { value, preview })} />)
+      const article = find("[data-e2e=admin-blog-preview]")
+      return [...fields, `preview ${article.getAttribute("lang")} ${article.getAttribute("dir")}`]
+    }
+
+    const expected = (language: string, dir: string) =>
+      [...POST_TEXT, "preview"].map((hook) => `${hook} ${language} ${dir}`)
+
+    beforeAll(() => {
+      document.documentElement.lang = "ar"
+      document.documentElement.dir = "rtl"
+    })
+    afterAll(() => {
+      document.documentElement.removeAttribute("lang")
+      document.documentElement.removeAttribute("dir")
+    })
+
+    it("an English post: lang en, left to right", async () => {
+      expect(await directions(blogDraftOf(saved))).toEqual(expected("en", "ltr"))
+    })
+
+    it("an Arabic post: lang ar, right to left", async () => {
+      expect(await directions({ ...blogDraftOf(saved), language: "ar" })).toEqual(
+        expected("ar", "rtl"),
+      )
+    })
+
+    it("a post whose language changes from en to ar in the editor follows the new language", async () => {
+      await mount(<AdminBlogEditorScreen {...editorProps([], { value: blogDraftOf(saved) })} />)
+      expect(find("[data-e2e=admin-blog-body]").getAttribute("dir")).toBe("ltr")
+      expect(await directions({ ...blogDraftOf(saved), language: "ar" })).toEqual(
+        expected("ar", "rtl"),
+      )
+    })
   })
 
   it("confirms a delete in a dialog that names the post", async () => {

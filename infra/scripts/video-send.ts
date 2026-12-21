@@ -3,7 +3,8 @@
  * `deno task video:send <slug> [folder]`: sends the cut `deno task video:cut` wrote to the blog post
  * at `<slug>` as a draft (docs/video.md, "Sending the cut"). The long video and the Short go up in
  * parts through the upload routes (`apps/api/routes/admin/blog-videos.ts`), straight to the file
- * store; then the long video's title, description and chapters. It never approves or publishes.
+ * store; then the long video's title, description and chapters, and its `review.json`. It never
+ * approves or publishes.
  *
  * A rerun resumes: it asks the server for the upload this token left open and sends only the
  * missing parts, and skips a file the server already holds as the current cut (same size and
@@ -23,6 +24,11 @@ const MP4 = `video/mp4`
 const MAX_STALLS = 3
 /** Seconds kept back from a signed URL's lifetime, so no part starts on a URL about to expire. */
 const URL_MARGIN_SECONDS = 30
+
+/** What `video:cut` knows about the cut, sent after the video and its text. */
+const REVIEW_FILE = `review.json`
+/** The server's cap on a review's body (`BLOG_VIDEO_REVIEW_BODY_MAX_BYTES`): 4 MiB. */
+const REVIEW_MAX_BYTES = 4 * 1024 * 1024
 
 /** The two files of a cut and the kind each is sent as. */
 const FILES = [
@@ -104,7 +110,7 @@ export function sendSettings(env: (name: string) => string | undefined): SendSet
   const token = env(TOKEN_VARIABLE)?.trim() ?? ``
   if (!token) {
     throw new SendError(
-      `${TOKEN_VARIABLE} is not set: export an upload token (tpu_…) made in the admin panel (docs/blog.md, "Upload tokens").`,
+      `${TOKEN_VARIABLE} is not set: export an upload token (tpu_…) made in the admin panel (docs/blog.md, "The upload token").`,
     )
   }
   if (!token.startsWith(TOKEN_PREFIX)) {
@@ -162,13 +168,17 @@ export async function videoSend(
   const videos = `/posts/${state.postId}/videos`
 
   let longIsDraft = false
+  let longCutVersion = 0
   for (const { kind, number, file } of FILES) {
     const path = join(folder, file)
     const size = sizes.get(file)!
     const current = state.videos.find((v) => v.kind === number)
     if (current && current.size === size && current.contentType === MP4) {
       ports.log(`${kind}: the server already has ${file} as cut ${current.cutVersion}; skipped.`)
-      if (number === 1) longIsDraft = current.status === 1
+      if (number === 1) {
+        longIsDraft = current.status === 1
+        longCutVersion = current.cutVersion
+      }
       continue
     }
     const open = state.uploads.find((u) =>
@@ -178,7 +188,10 @@ export async function videoSend(
       { api, ports, path, kind, size, base: `${videos}/${kind}/uploads`, resume: open?.uploadId },
     )
     ports.log(`${kind}: sent ${file} as draft cut ${video.cutVersion}.`)
-    if (number === 1) longIsDraft = true
+    if (number === 1) {
+      longIsDraft = true
+      longCutVersion = video.cutVersion
+    }
   }
 
   const title = firstTitle((await ports.files.readText(join(folder, `titles.md`))) ?? ``)
@@ -194,6 +207,27 @@ export async function videoSend(
     ports.log(`video: wrote the title, description and chapters.`)
   } else {
     ports.log(`video: no titles.md or description.md in ${folder}; the text is left as it is.`)
+  }
+
+  // What the review screen shows. Any status takes it, and a rerun writes it again.
+  const reviewPath = join(folder, REVIEW_FILE)
+  const reviewSize = await ports.files.size(reviewPath)
+  if (reviewSize === null) {
+    ports.log(`video: no ${REVIEW_FILE} in ${folder}; the review material is not sent.`)
+  } else {
+    if (reviewSize > REVIEW_MAX_BYTES) {
+      throw new SendError(
+        `${reviewPath} is ${reviewSize} bytes, over the ${REVIEW_MAX_BYTES} the server takes: run deno task video:cut again.`,
+      )
+    }
+    let review: unknown
+    try {
+      review = JSON.parse((await ports.files.readText(reviewPath)) ?? ``)
+    } catch {
+      throw new SendError(`${reviewPath} is not valid JSON: run deno task video:cut again.`)
+    }
+    await api(`PUT`, `${videos}/video/review`, { cutVersion: longCutVersion, review })
+    ports.log(`video: wrote the review of cut ${longCutVersion}.`)
   }
   return `${settings.adminUrl}/blog/${state.postId}`
 }

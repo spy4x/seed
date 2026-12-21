@@ -4,6 +4,7 @@ import { Button } from "@spy4x/preact-ui/button"
 import { DataTable, type DataTableColumn } from "@spy4x/preact-ui/data-table"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
+import { Rich } from "@spy4x/preact-ui/i18n"
 import { useFormat, When } from "@spy4x/preact-ui/format"
 import { Stack } from "@spy4x/preact-ui/layout"
 import { Link } from "@spy4x/preact-ui/link"
@@ -161,7 +162,10 @@ function columns(
           )}
           {row.inputReason && (
             <span class="text-sm text-muted wrap-anywhere" data-e2e="admin-import-input">
-              {t.t(`AdminImports.inputReason`, { reason: row.inputReason })}
+              <Rich
+                parts={t.parts(`AdminImports.inputReason`, { reason: row.inputReason })}
+                tags={{ reason: (text) => <bdi>{text}</bdi> }}
+              />
             </span>
           )}
           <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted sm:hidden">

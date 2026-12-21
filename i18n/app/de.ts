@@ -58,7 +58,8 @@ export default {
   "GroupActivity.forbiddenHint": "Frag einen Admin, wenn du wissen musst, was sich geändert hat.",
   "GroupActivity.loading": "Aktivität wird geladen …",
   "GroupActivity.empty": "Hier ist noch nichts passiert.",
-  "GroupActivity.emptyHint": "Änderungen an der Gruppe und ihren Notizen erscheinen hier.",
+  "GroupActivity.emptyHint":
+    "Änderungen an der Gruppe, ihren Notizen und ihren Tags erscheinen hier.",
   "GroupActivity.emptyHintGroupOnly": "Änderungen an der Gruppe erscheinen hier.",
   "GroupActivity.loadingMore": "Wird geladen …",
   "GroupActivity.loadMore": "Mehr laden",
@@ -377,8 +378,8 @@ export default {
   "Import.readFailed": "Diese Datei konnte nicht gelesen werden",
   "Import.chooseAnother": "Andere Datei auswählen",
   "Import.needsInput": "Diese Datei braucht noch etwas von dir",
-  "Import.needsInputCode":
-    "Die Datei kann erst gelesen werden, wenn du antwortest. Grund: {reason}",
+  "Import.needsInputNoForm":
+    "Diese Datei lässt sich hier nicht lesen. Wähle eine andere Datei aus.",
   "Import.readAgain": "Erneut lesen",
   "Import.readingAgain": "Wird erneut gelesen…",
   "Import.match": "Spalten zuordnen",
@@ -388,6 +389,7 @@ export default {
   },
   "Import.further": "Weiter unten in der Datei",
   "Import.line": "Zeile",
+  "Import.emptyCell": "Leer",
   "Import.problem": "Problem",
   "Import.more": {
     "one": "und {count} weitere",
@@ -430,6 +432,12 @@ export default {
   "Import.undo": "Import rückgängig machen",
   "Import.undoing": "Wird rückgängig gemacht…",
   "Import.cancel": "Abbrechen",
+  "Import.cancelImport": "Import abbrechen",
+  "Import.cancelling": "Wird abgebrochen…",
+  "Import.cancelTitle": "Diesen Import abbrechen?",
+  "Import.cancelText":
+    "Die Datei und ihre Vorschau werden gelöscht. Daraus wurde nichts gespeichert.",
+  "Import.cancelKeep": "Behalten",
   "Import.undone": "Import rückgängig gemacht",
   "Import.gone": "Diesen Import gibt es nicht mehr",
   "Import.goneText": "Eine Datei, die nie importiert wurde, wird nach einem Tag entfernt.",
@@ -545,6 +553,7 @@ export default {
     "other": "Du siehst die ersten {shown} von {count} Mitgliedern.",
   },
   "GroupMembers.you": "du",
+  "GroupMembers.guest": "Gast",
   "GroupMembers.lastSeen": "Zuletzt aktiv <value>{when}</value>",
   "GroupMembers.saving": "Wird gespeichert …",
   "GroupMembers.actions": "Aktionen für {name}",
@@ -639,7 +648,8 @@ export default {
   "Groups.roleEditor": "Bearbeiter",
   "Groups.roleAdmin": "Admin",
   "Groups.roleOwner": "Inhaber",
-  "Groups.loadFailed": "Die Gruppen konnten nicht geladen werden",
+  "Groups.loadFailed":
+    "Wir konnten deine Gruppen nicht laden. Prüfe deine Verbindung und versuche es noch einmal.",
   "Groups.deleteFailed": "Die Gruppe konnte nicht gelöscht werden",
   "Groups.restoreFailed": "Die Gruppe konnte nicht wiederhergestellt werden",
   "InvitationNew.back": "Zurück zu den Mitgliedern",
@@ -783,6 +793,15 @@ export default {
       "Anders überlegt? Melde dich innerhalb von {count} Tag und du bekommst den vollen Betrag zurück.",
     "other":
       "Anders überlegt? Melde dich innerhalb von {count} Tagen und du bekommst den vollen Betrag zurück.",
+  },
+  "GroupBillingPanel.yearlyOffer": "Oder {price} im Jahr, {amount} weniger.",
+  "GroupBillingPanel.yearlyOfferMember": "Oder {price} pro Mitglied und Jahr, {amount} weniger.",
+  "GroupBillingPanel.continueToPaymentYear": "Weiter zur jährlichen Zahlung",
+  "GroupBillingPanel.upgradeYear": "Jährlich auf {plan} upgraden",
+  "GroupBillingPanel.renewsYear": "Heute {amount}, danach {amount} jedes Jahr, bis du kündigst.",
+  "GroupBillingPanel.renewsYearTrial": {
+    "one": "{count} Tag kostenlos, danach {amount} jedes Jahr, bis du kündigst.",
+    "other": "{count} Tage kostenlos, danach {amount} jedes Jahr, bis du kündigst.",
   },
   "GroupBillingPanel.joinInstead":
     "Du möchtest der Gruppe einer anderen Person beitreten? Bitte ihren Inhaber um einen Einladungslink, statt selbst zu bezahlen.",
@@ -1236,17 +1255,17 @@ export default {
   "NoteMessages.deleteConflict":
     "Jemand hat diese Notiz geändert, deshalb wurde sie nicht gelöscht.",
   "NoteMessages.gone": "Diese Notiz wurde gelöscht.",
-  "NoteMessages.load": "Die Notizen konnten nicht geladen werden",
+  "NoteMessages.load": "Die Notizen konnten nicht geladen werden.",
   "NoteMessages.create": "Die Notiz konnte nicht erstellt werden. Versuche es noch einmal.",
-  "NoteMessages.save": "Die Notiz konnte nicht gespeichert werden",
-  "NoteMessages.delete": "Die Notiz konnte nicht gelöscht werden",
-  "NoteMessages.move": "Die Notizen konnten nicht verschoben werden",
+  "NoteMessages.save": "Die Notiz konnte nicht gespeichert werden.",
+  "NoteMessages.delete": "Die Notiz konnte nicht gelöscht werden.",
+  "NoteMessages.move": "Die Notizen konnten nicht verschoben werden.",
   "NoteMessages.moveOffline":
     "Zum Verschieben von Notizen brauchst du eine Verbindung. Versuche es noch einmal, wenn du wieder online bist.",
   "NoteMessages.moveNone": "Wähle die Notizen aus, die du verschieben willst.",
   "NoteMessages.moveUnsaved":
     "Speichere oder verwirf deine Änderungen, bevor du die Notiz verschiebst.",
-  "NoteMessages.restore": "Die Notiz konnte nicht wiederhergestellt werden",
+  "NoteMessages.restore": "Die Notiz konnte nicht wiederhergestellt werden.",
   "NoteMessages.restoreOffline":
     "Zum Wiederherstellen einer Notiz brauchst du eine Verbindung. Versuche es noch einmal, wenn du wieder online bist.",
   "NoteMessages.restoreGone": "Diese Notiz ist nicht mehr bei den gelöschten Notizen.",
@@ -1472,7 +1491,6 @@ export default {
   "ProfileAccount.notSet": "Nicht festgelegt",
   "ProfileAccount.editName": "Bearbeiten<hidden>: Name</hidden>",
   "ProfileAccount.email": "E-Mail-Adresse",
-  "ProfileAccount.enterCode": "Code eingeben",
   "ProfileAccount.addEmail": "Hinzufügen<hidden>: E-Mail-Adresse</hidden>",
   "ProfileAccount.changeEmail": "Ändern<hidden>: E-Mail-Adresse</hidden>",
   "ProfileAccount.editTitle": "Name bearbeiten",
@@ -1507,14 +1525,38 @@ export default {
     "Du kannst eine Datei pro Tag anfordern. Versuche es heute nach {time} noch einmal.",
   "ProfileExport.tooSoonTomorrow":
     "Du kannst eine Datei pro Tag anfordern. Versuche es morgen nach {time} noch einmal.",
+  "DigestUnsubscribe.title": "Wöchentliche Zusammenfassung beenden",
+  "DigestUnsubscribe.question": "Keine wöchentliche Zusammenfassung mehr per E-Mail bekommen?",
+  "DigestUnsubscribe.submit": "Zusammenfassung beenden",
+  "DigestUnsubscribe.unsubscribing": "Wird beendet …",
+  "DigestUnsubscribe.unavailable":
+    "Die Zusammenfassung konnte gerade nicht beendet werden. Versuche es später erneut.",
+  "DigestUnsubscribe.doneTitle": "Die Zusammenfassung ist aus",
+  "DigestUnsubscribe.doneText": "Du bekommst keine wöchentliche Zusammenfassung mehr per E-Mail.",
+  "DigestUnsubscribe.settings": "Benachrichtigungseinstellungen",
+  "DigestUnsubscribe.invalidTitle": "Dieser Link funktioniert nicht",
+  "DigestUnsubscribe.invalidText":
+    "Der Link ist unvollständig oder funktioniert nicht mehr. Öffne den Link in der letzten Zusammenfassung per E-Mail.",
   "ProfileNotifications.emptyTitle": "Noch keine Geräte",
   "ProfileNotifications.emptyText":
     "Füge diesen Browser hinzu, um hier Benachrichtigungen zu bekommen.",
-  "ProfileNotifications.device": "Gerät {id}",
+  "ProfileNotifications.unknownDevice": "Unbekanntes Gerät",
+  "ProfileNotifications.thisDevice": "Dieses Gerät",
   "ProfileNotifications.added": "Hinzugefügt am {date}",
-  "ProfileNotifications.remove": "Entfernen<hidden>: Gerät {id}</hidden>",
+  "ProfileNotifications.remove": "Entfernen<hidden>: {device}, hinzugefügt am {date}</hidden>",
   "ProfileNotifications.working": "Einen Moment …",
   "ProfileNotifications.add": "Dieses Gerät hinzufügen",
+  "ProfileWeeklyDigest.title": "Wöchentliche Zusammenfassung",
+  "ProfileWeeklyDigest.on": "Wöchentliche Zusammenfassung per E-Mail",
+  "ProfileWeeklyDigest.onHint": "Was andere in deinen Gruppen geändert haben, einmal pro Woche.",
+  "ProfileWeeklyDigest.weekday": "Tag",
+  "ProfileWeeklyDigest.hour": "Uhrzeit",
+  "ProfileWeeklyDigest.save": "Speichern",
+  "ProfileWeeklyDigest.next": "Nächste Zusammenfassung: {date}",
+  "ProfileWeeklyDigest.loadFailed":
+    "Deine Einstellung zur Zusammenfassung lässt sich gerade nicht lesen. Versuche es später noch einmal.",
+  "ProfileWeeklyDigest.saveFailed":
+    "Deine Einstellung zur Zusammenfassung lässt sich gerade nicht speichern. Versuche es später noch einmal.",
   "ProfilePicture.network":
     "Dein Bild konnte nicht hochgeladen werden. Prüfe deine Verbindung und versuche es noch einmal.",
   "ProfilePicture.offline": "Du bist offline. Lade dein Bild hoch, wenn du wieder online bist.",
@@ -1786,6 +1828,7 @@ export default {
   "SignInMethods.addedUsed": "Hinzugefügt <added></added> · Zuletzt genutzt <used></used>",
   "SignInMethods.addedUnused": "Hinzugefügt <added></added> · Noch nicht genutzt",
   "SignInMethods.usedHere": "Auf diesem Gerät genutzt",
+  "SignInMethods.linkedAccount": "Verknüpftes Konto",
   "SignInMethods.onlyPasskey":
     "Das ist deine einzige Anmeldemethode, deshalb kannst du sie nicht entfernen.",
   "SignInMethods.onlyLinked":
@@ -2122,9 +2165,9 @@ export default {
   "AccountDelete.blocked":
     "Dir gehören Gruppen, die andere noch nutzen oder für die noch bezahlt wird. Kläre zuerst jede davon und komm dann zurück.",
   "AuthScreen.demoNote":
-    "Das ist eine öffentliche Demo, die jede Nacht zurückgesetzt wird. Neue Konten bekommen Beispieldaten zum Ausprobieren.",
+    "Das ist eine öffentliche Demo, die jede Nacht zurückgesetzt wird. Neue Konten bekommen Beispieldaten zum Ausprobieren. Auch der Adminbereich der Demo ist öffentlich: Bis zum nächtlichen Zurücksetzen sehen andere Besucher deine E-Mail-Adresse und deine IP-Adresse.",
   "AuthScreen.demoGuestNote":
-    "Das ist eine öffentliche Demo, die jede Nacht zurückgesetzt wird. Jedes neue Konto, ob Gast oder nicht, bekommt Beispieldaten zum Ausprobieren.",
+    "Das ist eine öffentliche Demo, die jede Nacht zurückgesetzt wird. Jedes neue Konto, ob Gast oder nicht, bekommt Beispieldaten zum Ausprobieren. Auch der Adminbereich der Demo ist öffentlich: Bis zum nächtlichen Zurücksetzen sehen andere Besucher deine E-Mail-Adresse und deine IP-Adresse.",
   "AuthScreen.tryFirst":
     "Probier die App erst aus oder registriere dich mit deiner E-Mail-Adresse.",
   "AuthScreen.invitedTitle": "Du bist in eine Gruppe eingeladen",
@@ -2182,6 +2225,11 @@ export default {
   "AuthScreen.continueWith": "Weiter mit {provider}",
   "Honeypot.label": "Lass dieses Feld leer",
   "ConfirmSignUpScreen.failed": "Dein Konto konnte nicht erstellt werden",
+  "AppSignInScreen.title": "In der App abschließen",
+  "AppSignInScreen.openApp":
+    "Du hast diese Anmeldung in der App begonnen. Kehre zur App zurück, um sie abzuschließen.",
+  "AppSignInScreen.signInHere": "Stattdessen hier anmelden",
+  "AppSignInScreen.pending": "Du wirst angemeldet …",
   "ConfirmSignUpScreen.title": "Ein neues Konto erstellen?",
   "ConfirmSignUpScreen.goneTitle": "Nichts zu bestätigen",
   "ConfirmSignUpScreen.gone":
@@ -2221,7 +2269,7 @@ export default {
     "other":
       "Gib den Code aus der E-Mail an <email>{email}</email> ein. Er funktioniert einmal und {count} Minuten lang. Bis dahin meldest du dich weiter mit <current>{current}</current> an.",
   },
-  "EmailScreen.confirm": "E-Mail-Adresse bestätigen",
+  "EmailScreen.verify": "E-Mail-Adresse bestätigen",
   "EmailScreen.noMail": "Nichts angekommen? <button>Neuen Code senden</button>",
   "EmailScreen.changeProvider":
     "Wir schicken einen Code an deine neue E-Mail-Adresse. Sobald du ihn eingibst, wird die Adresse geändert. Du meldest dich weiter mit {providers} an.",
@@ -2323,4 +2371,5 @@ export default {
   "GroupSpreadsheets.readme":
     "Die Daten der Gruppe als Tabellen: eine CSV-Datei pro Art von Einträgen, in UTF-8 mit einer Kopfzeile. Datum und Uhrzeit stehen im Format ISO 8601, in UTC. Um die Gruppe in eine andere App mitzunehmen, lade stattdessen die JSON-Datei herunter: Nur sie lässt sich importieren.",
   "GroupSpreadsheets.notSpreadsheets": "Nicht als Tabelle verfügbar (in der JSON-Datei enthalten):",
+  "FirstGroup.name": "Persönlich",
 } satisfies Catalog

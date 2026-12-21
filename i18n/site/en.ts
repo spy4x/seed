@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "Source on GitHub",
   "SiteFooter.issue": "Report an issue",
   "SiteFooter.quickStart": "Quick start",
-  "SiteFooter.apiDocs": "API docs",
   "SiteFooter.docs": "Docs",
   "SiteFooter.changelog": "Changelog",
   "SiteFooter.status": "What works today",
@@ -56,6 +55,7 @@ export default {
   "ErrorPage.hire": "Have me build your product",
   "ErrorPage.report": "If a link on this site sent you here, <issues>tell me on GitHub</issues>.",
   "ErrorPage.retry": "Try again",
+  "ErrorPage.suggestions": "Maybe you were looking for",
   "SubscribeFailure.subscribe": "Couldn't send the link",
   "SubscribeFailure.confirm": "Couldn't confirm your subscription. Try again in a minute.",
   "SubscribeFailure.unsubscribe": "Couldn't unsubscribe you. Try again in a minute.",
@@ -68,6 +68,11 @@ export default {
   "SubscribeForm.email": "Email",
   "SubscribeForm.sending": "Sending…",
   "SubscribeForm.submit": "Subscribe",
+  "SubscribeForm.botCheckHandoff":
+    "One more step: once the bot check below passes, press Subscribe again.",
+  "SubscribeForm.botCheckRefused": "Confirm you are a person, then try again.",
+  "SubscribeForm.botCheckNoScript":
+    "The bot check needs JavaScript. Turn it on in your browser to subscribe.",
   "SubscriptionConfirm.askAgain": "Ask for a new link",
   "SubscriptionConfirm.doneTitle": "You're subscribed",
   "SubscriptionConfirm.doneText":
@@ -135,7 +140,7 @@ export default {
     "How Seed fits together: the web app and the website call the API, the API writes every change and its events to Postgres, and the worker sends mail and push from those events. Everything runs on one server.",
   "Home.title": "Seed: the free SaaS starter built on web standards",
   "Home.description":
-    "Seed is a free, MIT-licensed SaaS starter: sign-up, groups, payments, an admin panel and an offline app. Pursekin and Ringmaster are built on it.",
+    "Seed is a free, MIT-licensed SaaS starter: sign-up, groups, payments, an admin panel and an offline app. Pursekin and Issuemill are built on it.",
   "HomeStatus.signIn":
     "Sign-up, sign-in, email verification, password reset, Google and GitHub sign-in, passkeys, email sign-in codes, 2FA with an authenticator app",
   "HomeStatus.guests":
@@ -149,6 +154,8 @@ export default {
     "A profile picture, the list of signed-in devices, a download of your own data, and account deletion with a 7‑day undo",
   "HomeStatus.tokens": "Personal API tokens",
   "HomeStatus.realtime": "Realtime, the offline app and web push",
+  "HomeStatus.digest":
+    "A weekly e-mail digest of what changed in your groups, off until a person turns it on",
   "HomeStatus.telegram":
     "A Telegram bot: notifications in a chat, and your own commands in one file",
   "HomeStatus.admin": "The admin panel",
@@ -174,7 +181,7 @@ export default {
     "Yes. MIT allows it, and that is how I use it. Your client needs no licence of their own.",
   "HomeFaq.productionQuestion": "Is it production-ready?",
   "HomeFaq.productionAnswer":
-    "Yes. I run two of my own products on it, Pursekin and Ringmaster, and every change is tested before and after it goes in. A few parts are not built yet: <status>see the list</status>.",
+    "Yes. I run two of my own products on it, Pursekin and Issuemill, and every change is tested before and after it goes in. A few parts are not built yet: <status>see the list</status>.",
   "HomeFaq.buildQuestion": "I'm not a developer. Can you build it for me?",
   "HomeFaq.buildAnswer":
     "Yes. I build products on Seed from {price}, with everything in your name. <link>See what you get</link>",
@@ -360,15 +367,47 @@ export default {
     "The server, at your host's price, plus Stripe's fee on each payment and an email service if you need one. Seed itself is free.",
   "ForFounders.endTitle": "Tell me your idea",
   "ForFounders.endText": "A free 30-minute call. If Seed is not the right fit, I'll say so.",
-  "BuiltOnSeed.eyebrow": "Runs on Seed",
+  "BuiltOnSeed.eyebrow": "Built with Seed",
   "BuiltOnSeed.title": "Two of my own products are built on it",
   "BuiltOnSeed.pursekin":
     "A finance tracker for a person or a family, in any mix of currencies. Its demo is open, and sign-up is by invitation for now.",
   "BuiltOnSeed.pursekinDemo": "Open Pursekin's demo",
-  "BuiltOnSeed.ringmaster":
-    "It runs my AI coding agents on GitHub issues, with a review before every change goes in. I use it every day, and it takes no new users yet.",
-  "BuiltOnSeed.ringmasterLink": "About Ringmaster",
   "BuiltOnSeed.status": "What works today and what is not built yet",
+  "BuiltOnSeed.issuemill":
+    "It runs my AI coding agents on GitHub issues, with a review before every change goes in. I use it every day, and it takes no new users yet.",
+  "BuiltOnSeed.issuemillLink": "About Issuemill",
+  "BuiltOnSeed.all": "Every product built with Seed",
+  "SiteFooter.builtWith": "Built with Seed",
+  "BuiltWith.title": "Built with Seed: products running on it",
+  "BuiltWith.description":
+    "Pursekin and Issuemill, two of my own products, are built on Seed, the free SaaS starter. See what Seed gave each one and what each added.",
+  "BuiltWith.crumb": "Built with Seed",
+  "BuiltWith.heading": "Products built with Seed",
+  "BuiltWith.lead":
+    "Both products here are mine. I build them on Seed, so every gap I hit gets fixed in Seed first. Here is what each one took from it and what it added.",
+  "BuiltWith.gave": "What Seed gave it",
+  "BuiltWith.added": "What it added",
+  "BuiltWith.visit": "Visit <name>{site}</name>",
+  "BuiltWith.demo": "Open the demo",
+  "BuiltWith.code": "Source on GitHub",
+  "BuiltWith.end": "Want to build yours? <link>Start a product from Seed</link>",
+  "BuiltWith.pursekin": "A finance tracker for a person or a family, in any mix of currencies.",
+  "BuiltWith.pursekinStatus":
+    "The demo opens without an account. Sign-up is by invitation until its paid cloud opens.",
+  "BuiltWith.pursekinGave":
+    "Sign-in, households as groups with roles, live sync on every device, the offline app, nine languages, the admin panel and deploy to one server.",
+  "BuiltWith.pursekinAdded":
+    "Accounts in any currency with one total, budgets, transfers, repeating payments, spreadsheet export and a Telegram bot.",
+  "BuiltWith.pursekinAlt":
+    "Pursekin's overview of a sample household for the last 30 days: €3,800.00 of income, €1,534.20 of spending, and €2,265.80 kept.",
+  "BuiltWith.issuemill":
+    "It runs my AI coding agents on GitHub issues, with a review before every change goes in.",
+  "BuiltWith.issuemillStatus":
+    "I use it every day. It takes no new users yet, and its code is private.",
+  "BuiltWith.issuemillGave":
+    "Sign-in, the admin panel, its website in nine languages and deploy to one server.",
+  "BuiltWith.issuemillAdded":
+    "Picking up issues, running the agents, the review before each merge, and a dashboard of every run.",
   "TwoPaths.title": "Two ways to start",
   "TwoPaths.selfTitle": "Build it yourself",
   "TwoPaths.selfText": "Free under the MIT licence, with every feature.",
@@ -397,6 +436,7 @@ export default {
   },
   "DemoPlans.start":
     "In the demo you start on Free and change the plan on your group's billing page.",
+  "DemoPlans.tax": "Prices include VAT and sales tax where they apply.",
   "DemoPlan.freeDescription": "For trying things out.",
   "DemoPlan.freeNotes": "Up to 10 notes",
   "DemoPlan.freeMembers": "Up to 3 members",
@@ -461,7 +501,7 @@ export default {
   "FeatureBilling.fact3": "A grace period after a failed payment, 7 days by default",
   "FeatureBilling.fact4": "Plan limits checked on the server, not only in the app",
   "FeatureBilling.notYet1": "Payment providers other than Stripe",
-  "FeatureBilling.code": "Read docs/billing.md",
+  "FeatureBilling.code": "Read the billing guide",
   "FeaturePrivacy.nav": "Privacy",
   "FeaturePrivacy.title": "Accounts people can leave",
   "FeaturePrivacy.lead":
@@ -534,7 +574,7 @@ export default {
   "FeatureOffline.fact2": "“Keep mine” or “Use the server's” for each conflict",
   "FeatureOffline.fact3":
     "Turn it off with one setting, or remove it: delete one folder and follow a written checklist",
-  "FeatureOffline.code": "Read docs/offline.md",
+  "FeatureOffline.code": "Read the offline guide",
   "FeatureShortcuts.nav": "Keyboard shortcuts",
   "FeatureShortcuts.title": "Keyboard shortcuts in the app and the admin area",
   "FeatureShortcuts.lead":
@@ -547,7 +587,8 @@ export default {
   "FeatureShortcuts.fact4": "In the admin area, G then a letter opens each module",
   "FeatureShortcuts.code": "Read the shortcuts code",
   "FeaturePush.nav": "Notifications",
-  "FeaturePush.title": "Notifications in the app, on the phone, the desktop and Telegram",
+  "FeaturePush.title":
+    "Notifications in the app, on the phone, the desktop and Telegram, plus a weekly digest",
   "FeaturePush.lead":
     "People are notified when they're invited, given a new role or handed a group: in the app, by web push on their phone or desktop, and in Telegram once they link it.",
   "FeaturePush.fact1": "Web push with your own keys, made by one task: deno task vapid-key:create",
@@ -555,6 +596,8 @@ export default {
   "FeaturePush.fact3": "Each device's push subscription listed on the profile",
   "FeaturePush.fact4":
     "A Telegram bot, off until you set its token: linked with a one-time code, and your product's own commands added in one file",
+  "FeaturePush.fact5":
+    "A weekly e-mail digest of what changed in your groups, off until a person turns it on: they pick the weekday, the hour and the time zone in their profile",
   "FeaturePush.code": "Read the web push service",
   "FeatureWorker.nav": "Background work",
   "FeatureWorker.title": "Work that survives a crash",
@@ -671,7 +714,7 @@ export default {
     "No. Seed is built on Postgres: its migrations, queries and integration tests assume it.",
   "FeaturesFaq.nativeQuestion": "Can Seed ship as a mobile or desktop app?",
   "FeaturesFaq.nativeAnswer":
-    "Not as a store app yet. Today the web app installs from the browser on phones and desktops and opens with no network; Android and desktop apps are planned.",
+    "Yes, on phones. Seed comes with Android and iOS apps that open your hosted web app: you build them from the repository and publish them on Google Play and the App Store under your own name. The web app also installs from the browser on phones and desktops and opens with no network. A desktop app is planned.",
   "FeatureWebsite.fact9":
     "Every page in nine languages, each at its own address with hreflang links; the legal pages stay in English",
   "FeatureTeams.alt":
@@ -823,7 +866,7 @@ export default {
   "AdminVideo.label": "The Seed admin panel, a video of {seconds} seconds {sound}",
   "AdminVideo.stillAlt":
     "Watch the admin panel video: the Users page, listing made-up people with their role, status and when they were last seen.",
-  "Compare.title": "Seed vs ShipFast, Supastarter, Makerkit and Open SaaS",
+  "Compare.title": "SaaS boilerplate comparison: Seed vs 5 other starters",
   "Compare.description":
     "An honest, dated comparison of SaaS starters and boilerplates: price, licence, hosting, 2FA, groups, per-member billing, admin, offline. Sources linked.",
   "CompareRow.free": "Free to use",
@@ -845,8 +888,8 @@ export default {
   "CompareRow.i18nNote": "Seed: {languages}",
   "CompareRow.jobs": "Background jobs",
   "CompareRow.uploads": "File uploads",
-  "CompareRow.uploadsNote":
-    "Seed: images and PDFs on notes, profile pictures. Makerkit: Supabase kit only",
+  "CompareRow.uploadsNoteSeed": "Seed: images and PDFs on notes, profile pictures",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit: Supabase kit only",
   "CompareRow.blog": "Blog",
   "CompareRow.audit": "Audit log",
   "CompareRow.realtime": "Realtime updates",
@@ -855,7 +898,10 @@ export default {
   "CompareRow.offline": "Offline app",
   "CompareRow.offlineNote": "Queues writes made offline",
   "CompareRow.ops": "Monitoring and backups",
-  "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, no backups listed",
+  "CompareRow.opsNoteSupastarter": "Supastarter: Sentry, no backups listed",
+  "CompareRow.opsNoteMakerkit": "Makerkit: Sentry, no backups listed",
+  "CompareRow.noteJoin": "{first}. {next}",
+  "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate: Sentry and Checkly, no backups listed",
   "CompareAlt.shipfastPrice": "$199 or $249 one-time; $299 with CodeFast",
   "CompareAlt.shipfastLicence": "Paid; you may not redistribute the boilerplate",
   "CompareAlt.shipfastStack": "Next.js; MongoDB or Supabase",
@@ -886,6 +932,22 @@ export default {
   "CompareAlt.openSaasHosting": "Fly.io or Railway in one command, or by hand to any host",
   "CompareAlt.openSaasPick":
     "you like the Wasp framework and want file uploads, a docs site and several payment providers for single-user products.",
+  "CompareAlt.t3Stack":
+    "Next.js and TypeScript; tRPC, Tailwind CSS, Prisma or Drizzle and NextAuth.js are optional",
+  "CompareAlt.t3Hosting": "Docs for Vercel, Netlify and Docker",
+  "CompareAlt.t3Pick":
+    "you want a small, typesafe Next.js base and prefer to choose billing, groups and the rest yourself.",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails, PostgreSQL, Redis, Tailwind CSS",
+  "CompareAlt.bulletTrainHosting":
+    "One-click Render, about $30 a month, or Heroku, about $140 a month",
+  "CompareAlt.bulletTrainPick":
+    "you work in Ruby on Rails and want groups, roles, Stripe billing, a REST API and webhooks generated for you.",
+  "CompareAlt.ixartzPrice": "Free; paid Plus, Pro and Max versions",
+  "CompareAlt.ixartzStack": "Next.js, Clerk sign-in, Drizzle with PostgreSQL, SQLite or MySQL",
+  "CompareAlt.ixartzHosting":
+    "A production build you start with npm; Neon suggested for the database",
+  "CompareAlt.ixartzPick":
+    "you want a free Next.js starter with groups, roles, translations and Clerk's hosted sign-in, and will add payments yourself or buy a paid version.",
   "CompareAlt.diy": "Build it yourself",
   "CompareAlt.diyPrice": "Free code, weeks of your time",
   "CompareAlt.diyLicence": "Yours",
@@ -913,7 +975,13 @@ export default {
   "CompareFaq.paidAnswer":
     'No. I did not buy them, so their rows say what their own pages publish, not what I ran. A feature they have but do not list shows as "No".',
   "Compare.crumb": "Compare",
-  "Compare.heroTitle": "How Seed compares to other SaaS starters",
+  "Compare.heroTitle": "SaaS boilerplate comparison: Seed and five other starters",
+  "Compare.postsTitle": "Alternatives to each starter, in depth",
+  "Compare.postLink": "{product} alternatives",
+  "Compare.guidesTitle": "More comparisons",
+  "Compare.guideHono": "Hono SaaS starters compared",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast vs Supastarter vs MakerKit",
+  "Compare.guideOpenSource": "The best open-source SaaS boilerplates",
   "Compare.heroLead":
     "Seed is a free, MIT-licensed SaaS starter for products used by groups of people, and it runs on one server you rent. Here it is side by side with five other SaaS starters and boilerplates.",
   "Compare.checked": "Checked",
@@ -954,6 +1022,10 @@ export default {
   "ComparePage.lead":
     "Seed is a free, MIT-licensed SaaS starter for products used by groups of people; here it is row by row against {product}, with a source for every claim.",
   "ComparePage.caption": "Capabilities of Seed and {product}, checked on {date}",
+  "ComparePage.method":
+    "I read each product's sales page, pricing page, licence and public docs or README. Seed's column follows its README and code. I did not buy the paid kits, so their rows say what they publish, not what I ran. Every page read is linked under \"{heading}\".",
+  "ComparePage.fit":
+    "Seed is not for you if you want to deploy to Vercel or serverless functions, if you work in Next.js and React and want to stay there, or if you need a payment provider other than Stripe this month. It is also a young project with one maintainer and no community forum yet. Seed is for you if you build a product for groups of people, want sign-in, roles, per-member billing and operations settled before your first feature, and want to control the server and own the code outright.",
   "ComparePage.factsTitle": "When {product} fits better",
   "ComparePage.factsLead":
     "If it fits you better, use it. Its price, licence, stack and hosting, with the pages they come from.",
@@ -978,7 +1050,7 @@ export default {
   "Blog.published": "Published <time>{date}</time>",
   "Blog.updated": "· Updated <time>{date}</time>",
   "Blog.alsoIn": "Also in: <links></links>",
-  "Blog.relatedFeature": "Seed feature: {name} →",
+  "Blog.relatedFeature": "{site} feature: {name} →",
   "Blog.minutes": {
     "one": "· {count} min read",
     "other": "· {count} min read",
@@ -1009,6 +1081,8 @@ export default {
     "A model of Seed's outbox. The real queue lives in IndexedDB and sends each write with its idempotency key.",
   "PostFigure.OfflineSyncDemo.fallback":
     "Offline, a new note is saved on the device and marked “Waiting to sync”. When the network is back, the queue goes to the server in the order it was written.",
+  "PostFigure.OfflineSyncDemo.noScript":
+    "Shown offline, with one note waiting to sync. Turn on JavaScript to try it yourself.",
   "PostFigure.CostCalculator.title": "What the demo's Pro plan costs your team",
   "PostFigure.CostCalculator.lead": "Pro is billed per member. Set your team's size.",
   "PostFigure.CostCalculator.members": "Team members",
@@ -1356,7 +1430,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "Selling abroad can make you liable for tax in your customers' countries from the first sale.",
   "LaunchChecklistItem.billingTaxLeft":
-    "The billing guide covers a price's tax behaviour in Stripe; registering and filing are yours.",
+    "Seed turns on Stripe Tax at checkout with the BILLING_TAX setting; registering for VAT and filing returns are yours.",
   "LaunchChecklistItem.billingReceipts": "Send receipts and invoices for every payment.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "Business customers can't expense a payment without an invoice, and they will ask.",
@@ -1480,6 +1554,80 @@ export default {
   "SearchPage.description":
     "Search the {site} website: its pages, features, pricing and comparison.",
   "SearchPage.label": "Search the site",
+  "GetApp.title": "Install {site} on your phone or computer",
+  "GetApp.description":
+    "Put {site} on your phone or computer in a few taps. Steps for iPhone, iPad, Android and computers. No app store, and it works offline.",
+  "GetApp.lead":
+    "{site} installs from your browser, not from an app store. It gets its own icon and opens like any other app. It takes a few taps.",
+  "GetApp.open": "Open {site}",
+  "GetApp.benefits": "Its own icon · Opens full screen · Works offline · No app store needed",
+  "GetApp.devices": "Devices",
+  "GetApp.yourDevice": "Your device",
+  "GetApp.notYours": "Not your device? Pick yours below.",
+  "GetApp.unknown": "Pick your device to see the steps.",
+  "GetApp.navLink": "Get the app",
+  "GetApp.iosHeading": "iPhone and iPad",
+  "GetApp.iosSafari": "Safari",
+  "GetApp.iosStep1": "Open {site} in Safari with the button above.",
+  "GetApp.iosStep2":
+    'Tap "Share". On iPhone it is at the bottom of the screen, or behind the ••• button. On iPad it is at the top right.',
+  "GetApp.iosStep3":
+    'Scroll down and tap "Add to Home Screen". If you see "Open as Web App", leave it on. Then tap "Add".',
+  "GetApp.iosDone": "{site} is now on your Home Screen. Open it from there.",
+  "GetApp.iosOther": "Chrome, Firefox or Edge",
+  "GetApp.iosOtherText":
+    'Tap "Share" next to the address bar, then "Add to Home Screen", then "Add".',
+  "GetApp.inAppTitle": "Open this page in Safari first",
+  "GetApp.inAppText":
+    'You opened this page inside another app, such as Instagram or Gmail. Those apps can\'t add {site} to your Home Screen. Tap their ••• or Share button, choose "Open in Safari" or "Open in browser", then follow the steps below.',
+  "GetApp.iosAlt": "Safari on an iPhone, with the Share button marked.",
+  "GetApp.androidHeading": "Android",
+  "GetApp.androidChrome": "Chrome",
+  "GetApp.androidStep1":
+    'Open {site} in Chrome with the button above. If Chrome offers to install it, tap "Install". You\'re done.',
+  "GetApp.androidStep2": "No offer? Tap the ⋮ menu at the top right.",
+  "GetApp.androidStep3": 'Tap "Install app" or "Add to Home screen", then "Install".',
+  "GetApp.androidDone": "{site} is now with your other apps. Open it from there.",
+  "GetApp.samsung": "Samsung Internet",
+  "GetApp.samsungText":
+    'Tap the install icon in the address bar. If there isn\'t one, open the ≡ menu and tap "Add page to", then "Home screen". In another browser, look for "Install" or "Add to Home screen" in its menu.',
+  "GetApp.androidAlt": "Chrome on an Android phone, with the ⋮ menu marked.",
+  "GetApp.desktopHeading": "Computer",
+  "GetApp.desktopChrome": "Chrome or Edge",
+  "GetApp.desktopStep1": "Open {site} with the button above.",
+  "GetApp.desktopStep2":
+    'Click the install icon at the end of the address bar. No icon? In Chrome, open the ⋮ menu, then "Cast, save, and share", then "Install page as app". In Edge, open the ••• menu, then "Apps", then "Install this site as an app".',
+  "GetApp.desktopStep3":
+    'Click "Install". {site} opens in its own window and gets an icon with your other apps.',
+  "GetApp.macSafari": "Safari on a Mac",
+  "GetApp.macText":
+    'In the menu bar, choose File, then "Add to Dock", then click "Add". This needs macOS Sonoma or later.',
+  "GetApp.ipadText": "On an iPad? Use the <link>iPhone and iPad steps</link>.",
+  "GetApp.firefox": "Firefox",
+  "GetApp.firefoxText":
+    "Firefox on a computer can't install apps yet. Open {site} in Chrome, Edge or Safari, or keep using it in Firefox.",
+  "GetApp.desktopAlt": "Chrome on a computer, with the install icon in the address bar marked.",
+  "GetApp.faqHeading": "Questions",
+  "GetApp.faqRealQ": "Is it a real app?",
+  "GetApp.faqRealA":
+    "Yes. It has its own icon, opens in its own window without the address bar and works without internet. It installs from your browser instead of a store, so there is nothing to download first.",
+  "GetApp.faqSafeQ": "Is it safe?",
+  "GetApp.faqSafeA":
+    "Yes. It runs inside your browser's protections, like any website. It can't see your other apps, files or contacts, and it asks before it sends notifications. Everything it sends and receives is encrypted.",
+  "GetApp.faqSpaceQ": "Does it take up space?",
+  "GetApp.faqSpaceA":
+    "Very little. It keeps its own files and the data you've opened, so it works without internet. That is usually much less than an app from a store.",
+  "GetApp.faqRemoveQ": "How do I remove it?",
+  "GetApp.faqRemoveA":
+    'On a phone, touch and hold its icon, then choose to remove or delete it. On a computer, open the app\'s menu and choose "Uninstall", or drag it out of the Dock. Your account stays, and you can install it again at any time.',
+  "GetApp.faqStoreQ": "Is there an app in the App Store or Google Play?",
+  "GetApp.faqStoreA":
+    "Not yet. The app you install from this page is the full {site}, with the same account and data.",
+  "GetApp.faqStoreAWithLinks":
+    "Yes, the links are above. The store app and the one you install from this page are the same {site}, with the same account.",
+  "GetApp.storesHeading": "Also in app stores",
+  "GetApp.appStore": "Download on the App Store",
+  "GetApp.googlePlay": "Get it on Google Play",
   "SearchPage.submit": "Search",
   "SearchPage.prompt": "Type what you are looking for, such as “pricing” or “Stripe”.",
   "SearchPage.results": "Results for “{query}”",

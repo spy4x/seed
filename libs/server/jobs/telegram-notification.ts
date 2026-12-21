@@ -1,9 +1,8 @@
 import type postgres from "postgres"
 import type { TelegramClient } from "@spy4x/integrations/telegram"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import { createFormatters } from "@spy4x/time/format"
 import { isLanguage, TELEGRAM_METHOD } from "@domain/identity"
-import { notificationMessage, type NotificationPayload } from "@domain/notifications"
+import { notificationSentence, type SentenceRow } from "../notifications/sentence.ts"
 import { translatorFor } from "../telegram/words.ts"
 import { enqueueJob, type JobHandler, OUTBOX_RETENTION_DAYS } from "./jobs.ts"
 
@@ -19,7 +18,7 @@ export const TELEGRAM_NOTIFICATION_JOB = `telegram.notification`
  * an account without one gets no row and no job.
  */
 export async function enqueueTelegramNotification(
-  tx: postgres.Sql,
+  tx: postgres.Sql | postgres.TransactionSql,
   userId: number,
   notificationId: string,
 ): Promise<void> {
@@ -46,37 +45,21 @@ export interface TelegramNotificationDeps {
   log: (line: string) => void
 }
 
-interface MessageRow extends postgres.Row {
-  kind: string
-  payload: NotificationPayload
+interface MessageRow extends postgres.Row, SentenceRow {
   link: string
   chatId: string | null
-  /** The person's saved interface language, `null` when it follows each device. */
-  language: string | null
-  /** The person's saved region format, `null` when it follows each device. */
-  locale: string | null
 }
 
 /**
- * The message and its button in the person's saved language, the one the inbox shows on a device
- * that follows it; English when they saved none, since the server knows no device. A date is in
- * their saved region format, else the language's own.
+ * The message and its button in the person's saved language: the inbox's sentence
+ * ({@link notificationSentence}), and the button's word in the same language.
  */
-export function telegramText(
-  row: Pick<MessageRow, `kind` | `payload` | `language` | `locale`>,
-): { text: string; open: string } {
+export function telegramText(row: SentenceRow): { text: string; open: string } {
   const language = isLanguage(row.language) ? row.language : `en`
-  const t = translatorFor(language)
-  const message = notificationMessage(row)
-  const values: Record<string, string> = {}
-  if (message.group !== undefined) values.group = message.group
-  if (message.until) {
-    const locale = row.locale ?? language
-    values.date = createFormatters({ locale, timeZone: `UTC` }, {
-      device: { locale, timeZone: `UTC` },
-    }).date(message.until)
+  return {
+    text: notificationSentence(row),
+    open: translatorFor(language).t(`TelegramNotification.open`),
   }
-  return { text: t.t(message.key, values), open: t.t(`TelegramNotification.open`) }
 }
 
 /**

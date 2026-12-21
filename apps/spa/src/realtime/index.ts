@@ -14,7 +14,7 @@ import {
 import { type AvailableCallPort, createSocketCallPort } from "@spy4x/realtime/calls"
 import { watchPageResume } from "@spy4x/realtime/page-lifecycle"
 import { browserStorage } from "@spy4x/platform/browser/storage"
-import { SOCKET_USER_PROTOCOL } from "@domain/identity"
+import { SOCKET_USER_PROTOCOL, userChangeGroupId } from "@domain/identity"
 import { apiFetch } from "../state/api.ts"
 import { type SessionState, sessionState } from "../state/session.ts"
 
@@ -133,6 +133,16 @@ interface Connection {
    * over the socket it is opening and not over HTTP beside it.
    */
   firstOpen: Promise<void> | null
+  /**
+   * Settles at the first socket's first handshake outcome (acknowledged or degraded), when that
+   * socket closes first, or when the transport stops: `null` from then on. The start-up pull
+   * waits for it ({@link waitForFirstSync}).
+   */
+  firstSync: Promise<void> | null
+  /** Whether the start-up pull is waiting for {@link Connection.firstSync}. */
+  startUpWaiting: boolean
+  /** Hears whether the start-up read succeeded ({@link waitForFirstSync}). */
+  startUpRead: (ok: boolean) => void
   cursors: PersistentCursorStore
   stopStatus: () => void
   stopWatching: () => void
@@ -167,8 +177,8 @@ function cursorsFor(userId: number): PersistentCursorStore {
 
 /**
  * Opens the socket for a signed-in user and keeps it open. `pull` is the REST read that brings the
- * page up to date: the transport calls it after every open, the first one included, and for every
- * hint that is news.
+ * page up to date: the transport calls it for every group this browser holds a cursor for after
+ * the first handshake outcome and after every reconnect, and for every hint that is news.
  * `onOpenChange` hears whether the socket is open, every time its status changes.
  * Calling it again for the same user does nothing.
  */
@@ -180,23 +190,70 @@ export function connectRealtime(
   if (current?.userId === userId) return
   disconnectRealtime()
   const cursors = cursorsFor(userId)
+  // The socket receives hints only once the server has adopted it, so a change made after the
+  // start-up read and before that moment reaches this page by no hint. The transport covers that
+  // gap: after the first handshake outcome it pulls the groups this browser holds cursors for. The
+  // app's start-up pull waits for that outcome instead ({@link waitForFirstSync}), so it reads
+  // after the adoption and those pulls are skipped: one read at start-up, not one per cursor.
+  // A hint's gap always has `received > since`; the user's own group is not in the full pull.
+  // The skipped gaps are kept until the start-up read settles (`null` from then on), and pulled if
+  // it failed.
+  let skipHeld = false
+  let skipped: GapReport[] | null = []
   const transport = new ClientTransport({
     url: socketUrl(),
     socketFactory: socketFactoryFor(userId),
     codec: versionAwareCodec(createJsonCodec(), checkForNewVersion),
     clock: createSystemClock(),
     cursors,
-    pull,
+    pull: (gap) => {
+      if (!skipHeld || gap?.since !== gap?.received || gap?.groupId === userChangeGroupId(userId)) {
+        return pull(gap)
+      }
+      skipped?.push(gap)
+    },
     gate: sessionGate(userId),
     backoff: testBackoff(),
   })
-  // The socket receives hints only once the server has adopted it, so a change made after the
-  // start-up read and before that moment reaches this page by no hint. The transport covers that
-  // gap itself: it pulls once the server has acknowledged the first open, as after a reconnect.
   let settleFirstOpen = () => {}
   const firstOpen = new Promise<void>((resolve) => settleFirstOpen = resolve)
+  let firstSyncSettled = false
+  let settleFirstSync = () => {}
+  const firstSync = new Promise<void>((resolve) => settleFirstSync = resolve)
+  /** The first outcome, `open` when the socket that had it is still open. */
+  const firstOutcome = (open: boolean) => {
+    if (firstSyncSettled) return
+    firstSyncSettled = true
+    skipHeld = open && opened.startUpWaiting
+    opened.firstSync = null
+    settleFirstSync()
+  }
+  transport.onHandshakeAcknowledged(() => firstOutcome(true))
+  transport.onSyncDegraded(() => firstOutcome(transport.status === TransportStatus.Open))
+  /**
+   * The start-up read settled. When it read, the held pulls stay skipped, even those still queued.
+   * When it failed, the skip ends and the gaps it skipped are pulled. Either way none are kept.
+   */
+  const startUpRead = async (ok: boolean) => {
+    const gaps = skipped ?? []
+    skipped = null
+    if (ok) return
+    skipHeld = false
+    for (const gap of gaps) {
+      // A failed pull does not stop the next gap, as in the transport. The transport already
+      // recorded a sync when it skipped these gaps; a reconnect pulls every held cursor anyway.
+      await Promise.resolve().then(() => pull(gap)).catch(() => {})
+    }
+  }
   const stopStatus = transport.onStatus((snapshot) => {
     const wsStatus = STATUS_TEXT[snapshot.status]
+    // A socket that is not open ends the skip: the reconnect pulls every held cursor itself. An
+    // error reported while open emits an open status again, which keeps it.
+    if (wsStatus !== "open") {
+      skipHeld = false
+      if (skipped) skipped = []
+    }
+    if (wsStatus === "closed") firstOutcome(false)
     if (wsStatus === "open" || wsStatus === "closed") settleFirstOpen()
     if (wsStatus === "open") clearResumeNotice()
     sessionState.value = { ...sessionState.value, wsStatus }
@@ -235,10 +292,14 @@ export function connectRealtime(
     transport,
     calls: createSocketCallPort(transport),
     firstOpen,
+    firstSync,
+    startUpWaiting: false,
+    startUpRead: (ok) => void startUpRead(ok),
     cursors,
     stopStatus: () => {
       stopStatus()
       settleFirstOpen()
+      firstOutcome(false)
     },
     stopWatching,
     quietTimer: null,
@@ -298,4 +359,27 @@ export const socketCalls: AvailableCallPort = {
  */
 export function socketFirstOpen(): Promise<void> | null {
   return current?.firstOpen ?? null
+}
+
+/** How long the start-up pull waits for the first handshake outcome before it reads anyway. */
+export const FIRST_SYNC_DEADLINE_MS = 2_000
+
+/**
+ * Waits, at most `deadlineMs`, for the first handshake outcome of the socket (see
+ * {@link connectRealtime}): the start-up pull calls it before it reads. An outcome that comes
+ * while it waits skips the transport's pulls of held cursors, which this read covers. Resolves to
+ * the way to report whether that read succeeded: when it failed, the skipped pulls run.
+ */
+export async function waitForFirstSync(
+  deadlineMs = FIRST_SYNC_DEADLINE_MS,
+): Promise<(ok: boolean) => void> {
+  const connection = current
+  if (!connection?.firstSync) return () => {}
+  connection.startUpWaiting = true
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<void>((resolve) => timer = setTimeout(resolve, deadlineMs))
+  await Promise.race([connection.firstSync, deadline])
+  clearTimeout(timer)
+  connection.startUpWaiting = false
+  return connection.startUpRead
 }

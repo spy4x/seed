@@ -24,14 +24,29 @@ export interface LedgerUpload {
 /** Why {@link reserveUpload} kept nothing: too many uploads wait, or the hour's budget is spent. */
 export type UploadRefusal = `UPLOADS_PENDING` | `UPLOAD_BUDGET`
 
-/** Which feature's uploads a settle may take: an attachment's of one kind, or a profile picture's. */
-export type UploadPurpose = { recordKind: string } | `picture`
+/**
+ * Which feature's uploads a settle may take: a profile picture's, or an attachment's of one kind
+ * whose record is a row of `recordTable` in `groupId`, so a command of one group never settles an
+ * upload to another group's record.
+ */
+export type UploadPurpose = { recordKind: string; recordTable: string; groupId: string } | `picture`
+
+/** The `WHERE` condition that keeps only the uploads of `purpose`. */
+function ofPurpose(sql: postgres.Sql, purpose: UploadPurpose) {
+  return purpose === `picture` ? sql`record_kind IS NULL` : sql`record_kind = ${purpose.recordKind}
+    AND record_id IN (
+      SELECT id FROM ${sql(purpose.recordTable)} WHERE group_id = ${purpose.groupId}
+    )`
+}
 
 /**
  * How many uploads the person signed in the last {@link ATTACHMENT_PENDING_MINUTES} minutes and
  * neither confirmed nor cancelled.
  */
-export async function countPendingUploads(sql: postgres.Sql, userId: number): Promise<number> {
+export async function countPendingUploads(
+  sql: postgres.Sql | postgres.TransactionSql,
+  userId: number,
+): Promise<number> {
   const [{ count }] = await sql<{ count: number }[]>`
     SELECT count(*)::int AS count FROM file_uploads
     WHERE user_id = ${userId} AND settled_at IS NULL
@@ -42,7 +57,7 @@ export async function countPendingUploads(sql: postgres.Sql, userId: number): Pr
 
 /** The uploads the person signed in the last hour, settled or not, and their declared bytes. */
 export async function uploadsInLastHour(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   userId: number,
 ): Promise<{ files: number; bytes: number }> {
   const [row] = await sql<{ files: number; bytes: string }[]>`
@@ -73,14 +88,15 @@ export function uploadLimitRefusal(
 /**
  * Keeps the person's new signed upload, or answers why not. It locks the person's row first and
  * counts after the lock, so signs sent at once wait for each other and each counts the ones before
- * it. Nothing is written when it refuses.
+ * it. Nothing is written when it refuses. A burst of signs once left this transaction open on a
+ * busy pool (spy4x/seed#1003); postgres.js 4's `sql.begin` waits for a connection of its own.
  */
 export async function reserveUpload(
   sql: postgres.Sql,
   upload: LedgerUpload,
   budget: AttachmentUploadBudget,
 ): Promise<UploadRefusal | null> {
-  return await onOwnConnection(sql, async (tx) => {
+  return await sql.begin(async (tx) => {
     await tx`SELECT 1 FROM users WHERE id = ${upload.userId} FOR NO KEY UPDATE`
     const pending = await countPendingUploads(tx, upload.userId)
     const signed = await uploadsInLastHour(tx, upload.userId)
@@ -103,37 +119,10 @@ export async function reserveUpload(
 }
 
 /**
- * Runs `body` in a transaction on a connection reserved for it. postgres.js 3's `sql.begin` sends
- * its `BEGIN` behind other queries on a busy connection, and when that connection's pipeline is
- * full it never reserves it: the `BEGIN` is refused with `UNSAFE_TRANSACTION`, and the connection
- * goes back to the pool inside the open transaction. A burst of signs fills the pipeline
- * (spy4x/seed#1003). `sql.reserve` waits for an idle connection instead. postgres.js 4 fixes it.
- */
-async function onOwnConnection<T>(
-  sql: postgres.Sql,
-  body: (tx: postgres.Sql) => Promise<T>,
-): Promise<T> {
-  const reserved = await sql.reserve()
-  try {
-    await reserved`BEGIN`
-    try {
-      const result = await body(reserved)
-      await reserved`COMMIT`
-      return result
-    } catch (error) {
-      await reserved`ROLLBACK`
-      throw error
-    }
-  } finally {
-    reserved.release()
-  }
-}
-
-/**
  * Settles the person's waiting upload of `purpose` and answers it, so a second confirm or cancel
  * finds nothing. The row stays for the hourly budget. `null` when it is not there, is settled
- * already, is another person's or is another feature's: another kind's, or a picture's for an
- * attachment and the other way round.
+ * already, is another person's or is another feature's: another kind's, another group's, or a
+ * picture's for an attachment and the other way round.
  */
 export async function settleUpload(
   sql: postgres.Sql,
@@ -141,12 +130,10 @@ export async function settleUpload(
   userId: number,
   purpose: UploadPurpose,
 ): Promise<LedgerUpload | null> {
-  const ofPurpose = purpose === `picture`
-    ? sql`record_kind IS NULL`
-    : sql`record_kind = ${purpose.recordKind}`
   const [row] = await sql<LedgerUpload[]>`
     UPDATE file_uploads SET settled_at = now()
-    WHERE id = ${id} AND user_id = ${userId} AND settled_at IS NULL AND ${ofPurpose}
+    WHERE id = ${id} AND user_id = ${userId} AND settled_at IS NULL
+      AND ${ofPurpose(sql, purpose)}
     RETURNING id, record_kind, record_id, user_id, staging_key, name, content_type, size_bytes AS size
   `
   return row ?? null
@@ -163,14 +150,11 @@ export async function cancelUpload(
   userId: number,
   purpose: UploadPurpose,
 ): Promise<void> {
-  const ofPurpose = purpose === `picture`
-    ? sql`record_kind IS NULL`
-    : sql`record_kind = ${purpose.recordKind}`
   await sql`
     UPDATE file_uploads
     SET settled_at = coalesce(settled_at, now()),
         cancelled_at = coalesce(cancelled_at, now())
-    WHERE id = ${id} AND user_id = ${userId} AND ${ofPurpose}
+    WHERE id = ${id} AND user_id = ${userId} AND ${ofPurpose(sql, purpose)}
   `
 }
 

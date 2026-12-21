@@ -1,7 +1,15 @@
 import { type } from "arktype"
 import { BillingPeriod } from "@spy4x/billing"
 import { canManageBilling, type GroupRole } from "@domain/groups"
-import { findPlan, FREE_PLAN_ID, freePlanAllowsNothing, type Plan, PLANS, priceOf } from "./+lib.ts"
+import {
+  findPlan,
+  FREE_PLAN_ID,
+  freePlanAllowsNothing,
+  isGroupPlan,
+  type Plan,
+  PLANS,
+  priceOf,
+} from "./plans.ts"
 import {
   type BillingNotice,
   BillingNoticeKind,
@@ -93,7 +101,9 @@ export function toGroupBilling(
     : null
   const seatPeriod = subscription?.period ?? BillingPeriod.Monthly
   const seatAmount = seatPlan && priceOf(seatPlan, seatPeriod)
-  const giving = enabled && giftIsActive(gift, now) && findPlan(gift.planId, plans) ? gift : null
+  const giving = enabled && giftIsActive(gift, now) && isGroupPlan(findPlan(gift.planId, plans))
+    ? gift
+    : null
   return {
     enabled,
     planId: enabled ? effectivePlanId(subscription, now, graceDays, plans, gift) : FREE_PLAN_ID,

@@ -8,4 +8,5 @@ Deno.test("a zone label counts as data, a dot and a typographic apostrophe inclu
   expect(whole(`Berlin, Europe · GMT+1`)).toBe(`Berlin, Europe · GMT+1`)
   expect(whole(`St. John’s, America · GMT-3:30`)).toBe(`St. John’s, America · GMT-3:30`)
   expect(whole(`Port-au-Prince, America · GMT−5`)).toBe(`Port-au-Prince, America · GMT−5`)
+  expect(whole(`Berlin, Europe · GMT+1`)).toBe(`Berlin, Europe · GMT+1`)
 })

@@ -1,3 +1,4 @@
+/// <reference lib="deno.ns" />
 import { type APIRequestContext, expect, test } from "@playwright/test"
 import { uuidV7 } from "@jsr/spy4x__platform/universal/uuid"
 
@@ -28,6 +29,8 @@ test("a visitor without JavaScript subscribes, confirms and unsubscribes through
 
   await page.goto("/subscribe")
   await page.locator("[data-e2e=subscribe-email]").fill(email)
+  // The API mails only for a form opened at least two seconds before its post.
+  await page.waitForTimeout(2_000)
   await page.locator("[data-e2e=subscribe-submit]").click()
   await expect(page.locator("[data-e2e=subscribe-sent]")).toBeVisible()
 

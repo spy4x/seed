@@ -142,6 +142,40 @@ export enum AuthAuditEventType {
   BLOG_UPLOAD_TOKEN_REVOKED = 39,
   /** A request with a revoked or expired upload token was refused (`reason=revoked|expired`). */
   BLOG_UPLOAD_TOKEN_REFUSED = 40,
+  /**
+   * The operator made an operator token (docs/operator-access.md, "Operator tokens"). Every
+   * operator token row is on the operator who made the token, and `identifier` names it:
+   * `<id>[ reason=<reason>] role=<role name> access=<read|write> name=<name>`. The number follows
+   * billing's gift events (41 to 43, `BILLING_AUDIT_EVENTS` in `@domain/billing`).
+   */
+  OPERATOR_TOKEN_CREATED = 44,
+  /**
+   * An operator token was revoked: by an operator (`reason=operator:<id>`), or by its maker's
+   * password change or reset (`reason=password-change`, `reason=password-reset`).
+   */
+  OPERATOR_TOKEN_REVOKED = 45,
+  /**
+   * A request with an operator token was refused (`reason=revoked|expired|blocked|role`): `role`
+   * when its maker's role is now below the token's or below operator.
+   */
+  OPERATOR_TOKEN_REFUSED = 46,
+  /**
+   * An operator turned off the person's weekly digest e-mail (docs/weekly-digest.md). The row is
+   * on the person; `identifier` is `operator:<id>`.
+   */
+  WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR = 47,
+  // 48 is kept for the operator token's MCP call, added by another change.
+  /**
+   * An operator started a read-only "view as" session of the person. The row is on the
+   * person; `identifier` is `operator:<id>`.
+   */
+  VIEW_AS_STARTED = 49,
+  /**
+   * The person's "view as" session ended: signed out, ended from the person's devices, by a
+   * password change, by its 30 minutes running out, or by the operator's deletion. Written by the
+   * database when the view's row goes, once per view. On the person; `identifier` is `operator:<id>`.
+   */
+  VIEW_AS_ENDED = 50,
 }
 
 export const authAuditBaseSchema = type({
@@ -182,6 +216,12 @@ export const authAuditBaseSchema = type({
     AuthAuditEventType.BLOG_UPLOAD_TOKEN_USED,
     AuthAuditEventType.BLOG_UPLOAD_TOKEN_REVOKED,
     AuthAuditEventType.BLOG_UPLOAD_TOKEN_REFUSED,
+    AuthAuditEventType.OPERATOR_TOKEN_CREATED,
+    AuthAuditEventType.OPERATOR_TOKEN_REVOKED,
+    AuthAuditEventType.OPERATOR_TOKEN_REFUSED,
+    AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR,
+    AuthAuditEventType.VIEW_AS_STARTED,
+    AuthAuditEventType.VIEW_AS_ENDED,
   ),
   identifier: "string <= 320 | null = null",
   ip: "string <= 45 | null = null",

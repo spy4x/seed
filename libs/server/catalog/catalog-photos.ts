@@ -32,8 +32,9 @@ export async function hasItem(sql: postgres.Sql, id: string): Promise<boolean> {
 
 /**
  * Keeps the photo already stored at `objectKey` as the item's last photo and queues its
- * processing, in one transaction. A photo retried with the same id answers the first one.
- * Answers `null` when the item is gone, so the caller deletes the stored bytes.
+ * processing, in one transaction. A photo retried with the same id answers the first one with
+ * `added: false`. Answers `null` when the item is gone. Either way the caller deletes the bytes
+ * it stored. A photo id another item holds, or is adding at this moment, is `ID_ALREADY_EXISTS`.
  */
 export async function addPhoto(
   sql: postgres.Sql,
@@ -73,7 +74,22 @@ export async function addPhoto(
       photoId,
     })
     return { photo: (await readPhoto(tx, photoId))!, added: true }
+  }).catch((error) => {
+    throw photoIdTaken(error)
   }) as { photo: CatalogPhoto; added: boolean } | null
+}
+
+/**
+ * `error` as `ID_ALREADY_EXISTS` when it is a photo id's unique violation, else as is. Two uploads
+ * of one id to two items lock different items, so both can find the id free; the later insert
+ * then meets the earlier one's row.
+ */
+function photoIdTaken(error: unknown): unknown {
+  const pg = error as { code?: string; constraint_name?: string; constraint?: string }
+  const constraint = pg?.code === `23505` ? pg.constraint_name ?? pg.constraint : undefined
+  return constraint === `images_pkey` || constraint === `catalog_photos_pkey`
+    ? new CatalogError(`ID_ALREADY_EXISTS`, `A photo with this id exists already.`)
+    : error
 }
 
 /** Saves what the photo shows and which colour, which must be one of the item's. */
@@ -129,7 +145,7 @@ export async function reorderPhotos(
     assertSameSet(rows.map((row) => row.id), ids, `photos`)
     await tx`
       UPDATE catalog_photos AS photo SET position = ordered.position - 1
-      FROM unnest(${tx.array([...ids])}::uuid[]) WITH ORDINALITY AS ordered(id, position)
+      FROM unnest(${[...ids]}::uuid[]) WITH ORDINALITY AS ordered(id, position)
       WHERE photo.id = ordered.id AND photo.position <> ordered.position - 1
     `
     await touch(tx, itemId)
@@ -201,7 +217,10 @@ async function photoOf(tx: Tx, itemId: string, photoId: string): Promise<number>
 }
 
 /** One photo as the admin reads it. */
-async function readPhoto(sql: postgres.Sql, id: string): Promise<CatalogPhoto | null> {
+async function readPhoto(
+  sql: postgres.Sql | postgres.TransactionSql,
+  id: string,
+): Promise<CatalogPhoto | null> {
   const [row] = await sql<
     (Omit<CatalogPhoto, `state`> & { shown: boolean; refused: number | null })[]
   >`

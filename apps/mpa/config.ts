@@ -41,6 +41,12 @@ export interface MpaConfig {
    * site. Missing counts as on.
    */
   notes?: boolean
+  /**
+   * The bot check's public Turnstile site key, from `TURNSTILE_SITE_KEY` (docs/bot-check.md): the
+   * subscribe form shows Cloudflare's widget, and the policy allows its script and frame.
+   * `undefined` leaves the check off.
+   */
+  botCheckSiteKey?: string
 }
 
 /**
@@ -77,7 +83,8 @@ export const ROBOTS_POLICY: RobotsPolicy = {
 /**
  * Reads the configuration from the environment: `ENV`, `DOMAIN` (as the API reads them), `API_URL`
  * and `MPA_DOMAIN`, the optional pair `MPA_UMAMI_ORIGIN` and `MPA_UMAMI_WEBSITE_ID`, and the
- * optional `INDEXNOW_KEY` and `DEMO_ORIGIN`, `DEMO_MODE` with `ADMIN_DOMAIN`, and `NOTES`. Throws when a
+ * optional `INDEXNOW_KEY` and `DEMO_ORIGIN`, `DEMO_MODE` with `ADMIN_DOMAIN`, `NOTES` and
+ * `TURNSTILE_SITE_KEY`. Throws when a
  * required one is missing, when `MPA_DOMAIN` carries a scheme (it would become the host `https`),
  * when only one of the Umami pair is set, when the IndexNow key is malformed, or when `DEMO_ORIGIN`
  * is not a bare `https:` origin, so a misconfigured MPA refuses to start.
@@ -104,6 +111,7 @@ export function readMpaConfig(env: { get(name: string): string | undefined }): M
       : undefined,
     demoOrigin: readDemoOrigin(env.get("DEMO_ORIGIN")),
     notes: readNotesSetup(env).on,
+    botCheckSiteKey: env.get("TURNSTILE_SITE_KEY")?.trim() || undefined,
   }
 }
 

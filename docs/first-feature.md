@@ -1,7 +1,5 @@
 # Add your first feature
 
-> Also on the website: [seedsaas.com/docs/first-feature](https://seedsaas.com/docs/first-feature).
-
 This page walks you through a new kind of record, from the database to the screen, by copying
 notes. At the end, people in a group can list, add, edit and delete it, live on every open tab.
 
@@ -81,7 +79,7 @@ deno test --no-prompt --allow-read=. tests/migration-names.test.ts
 Check it:
 
 ```sh
-deno test --no-prompt --allow-env=WS_NO_BUFFER_UTIL,WS_NO_UTF_8_VALIDATE apps/api/features/projects
+deno task test apps/api/features/projects
 ```
 
 ## 6. The screens

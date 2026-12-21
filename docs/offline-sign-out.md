@@ -1,7 +1,5 @@
 # Sign-out and the device's data
 
-> Also on the website: [seedsaas.com/docs/offline-sign-out](https://seedsaas.com/docs/offline-sign-out).
-
 This page explains what the SPA deletes from the browser when a person signs out, what it keeps
 when the server ends the session, and when it asks before signing out.
 
@@ -27,7 +25,9 @@ When the person ends the session themselves, `wipeDevice` in `apps/spa/src/modul
 - every IndexedDB database of the app, the queues of unsent writes included;
 - every `localStorage` key but the ones in the table below;
 - every `sessionStorage` key but `sign-in-code:sent` and `sign-up-code:sent`, so the code step
-  keeps its wait for a new code after a reload.
+  keeps its wait for a new code after a reload;
+- every entry of the service worker's cache but the app shell (`apps/spa/src/sw-cache.ts`), such
+  as an attachment image an older worker stored.
 
 That covers the account menu's sign-out, the two-factor step's sign-out, a sign-out still owed to
 the server, and an account deletion. A write still in the queue is lost, so the app asks first

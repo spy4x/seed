@@ -1,6 +1,5 @@
 import type { Context, MiddlewareHandler } from "hono"
 import {
-  clientIp,
   clientIpBucket,
   type Clock,
   createStoreLimiter,
@@ -18,6 +17,7 @@ import {
 import { GUEST_STARTS_PER_HOUR } from "@domain/identity"
 import type { APIContext } from "../_types.ts"
 import type { AppAuthState } from "../services/sign-in.ts"
+import { requestClientIp } from "../services/client-ip.ts"
 
 /**
  * Password reset mails one client, as {@link signUpClient} counts it, may have sent to one address
@@ -137,10 +137,7 @@ export const SIGN_UP_CLIENT_IPV6_PREFIX = 48
  * (`X-Real-IP`, else the connection).
  */
 export function signUpClient(c: Context<APIContext>): string {
-  // `c.env` is what `serve` (`@spy4x/platform/server/serve`) hands Hono, the same object the
-  // per-IP limits read.
-  const remoteAddr = serveRemoteAddr({ req: c.req.raw, env: c.env } as RateLimitContext)
-  return clientIpBucket(clientIp(c.req.raw, remoteAddr, "x-real-ip"), {
+  return clientIpBucket(requestClientIp(c), {
     ipv6Prefix: SIGN_UP_CLIENT_IPV6_PREFIX,
   })
 }

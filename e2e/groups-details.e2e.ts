@@ -105,11 +105,11 @@ test.describe("group details", () => {
       const zone = page.locator("#group-time-zone")
       await zone.fill("tokyo")
       await page.getByRole("option", { name: /^Tokyo, Asia/ }).click()
-      await expect(zone).toHaveValue(/^Tokyo, Asia · GMT\+9$/)
+      await expect(zone).toHaveValue(/^Tokyo, Asia\u00a0· GMT\+9$/)
       await page.locator("[data-e2e=group-save]").click()
       await expect(page.locator("[data-e2e=group-save]")).toHaveCount(0)
       await expect(memberPage.locator("[data-e2e=group-general-time-zone]"))
-        .toContainText("Tokyo, Asia · GMT+9", { timeout: 3_000 })
+        .toContainText("Tokyo, Asia\u00a0· GMT+9", { timeout: 3_000 })
       expect(loads).toBe(0)
 
       // The list and the picker show the same mark.

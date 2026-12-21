@@ -145,11 +145,21 @@ export function createUsersState(request: AdminFetch, toasts: ToastStore) {
     },
 
     /**
+     * Closes the dialog even while its action is on its way: the page moved to another person. The
+     * late answer finds its dialog gone and writes no error there.
+     */
+    leaveDialog(): void {
+      dialog.value = NO_DIALOG
+    },
+
+    /**
      * Sends the open dialog's action. It asks for no password: the API records the operator in the
      * audit trail. On success the dialog closes, a toast says what happened, and the person is read
      * again, so their sessions, status and activity show the change. A role change sends the role
      * picked in the dialog; ending one session sends the session the dialog was opened for. A
-     * deleted guest is not read again: it answers `true`, and the page goes back to the list.
+     * deleted guest is not read again: it answers `true`, and the page goes back to the list. If
+     * the page moved to another person meanwhile, the toast still shows, but the new page's dialog
+     * and person stay as they are, and a deleted guest answers `false`.
      */
     async act(picked: AdminActionInput = {}): Promise<boolean> {
       const { action, sessionId, pending } = dialog.value
@@ -158,16 +168,19 @@ export function createUsersState(request: AdminFetch, toasts: ToastStore) {
       if (action === "end-session" && sessionId === null) return false
       if (action === "change-role" && picked.role === undefined) return false
       const input: AdminActionInput = { ...picked, sessionId: sessionId ?? undefined }
-      dialog.value = { action, sessionId, error: null, pending: true }
+      const sent = { action, sessionId, error: null, pending: true }
+      dialog.value = sent
       const result = await request<{ user: AdminUserRow }>(
         `/api/admin/users/${userId}/${ACTION_PATHS[action](input)}`,
         post(action === "change-role" ? { role: picked.role } : undefined),
       )
       if (!result.ok) {
-        dialog.value = { action, sessionId, error: result.error.message, pending: false }
+        if (dialog.value === sent) {
+          dialog.value = { action, sessionId, error: result.error.message, pending: false }
+        }
         return false
       }
-      dialog.value = NO_DIALOG
+      if (dialog.value === sent) dialog.value = NO_DIALOG
       const user = result.data?.user ?? detail?.user
       const t = adminText()
       const name = user ? adminUserName(user, t) : t.t(`AdminUser.thePerson`)
@@ -175,8 +188,9 @@ export function createUsersState(request: AdminFetch, toasts: ToastStore) {
         body: t.t(ACTION_DONE[action](input), { name }),
         dataE2E: "admin-action-toast",
       })
-      if (action === "delete-guest") return true
-      await state.loadPerson(userId)
+      const here = person.value.userId === userId
+      if (action === "delete-guest") return here
+      if (here) await state.loadPerson(userId)
       return false
     },
   }
