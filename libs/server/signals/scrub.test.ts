@@ -53,6 +53,48 @@ Deno.test(`redacts the password in a URL whose user name is empty`, () => {
   )
 })
 
+Deno.test(`leaves a URL with a port and an at sign in its query unchanged`, () => {
+  expect(scrubText(`http://host:8080/a?x=a@b`)).toBe(`http://host:8080/a?x=a@b`)
+})
+
+Deno.test(`still redacts the credentials of a URL that has a port and an at sign in its query`, () => {
+  expect(scrubText(`http://u:pw@host:8080/a?x=a@b`)).toBe(
+    `http://<REDACTED:URL_CREDENTIALS>@b`,
+  )
+})
+
+Deno.test(`redacts GitHub, Stripe and Slack tokens by their prefix`, () => {
+  const cases: [string, string][] = [
+    [`ghp_abcdefghijklmnopqrstuvwxyz0123456789`, `<REDACTED:SECRET>`],
+    [`github_pat_11ABCDEFG0abcdefghijkl_mnopqrstuvwxyz`, `<REDACTED:SECRET>`],
+    [`sk_live_51Habcdefghijklmn`, `<REDACTED:SECRET>`], // gitleaks:allow
+    [`sk_test_51Habcdefghijklmn`, `<REDACTED:SECRET>`], // gitleaks:allow
+    [`xoxb-123-456-abc`, `<REDACTED:SECRET>`],
+    [
+      `failed with ghp_abcdefghijklmnopqrstuvwxyz0123456789 today`,
+      `failed with <REDACTED:SECRET> today`,
+    ],
+  ]
+  for (const [text, expected] of cases) {
+    expect(scrubText(text), text).toBe(expected)
+    expect(scrubText(expected), text).toBe(expected)
+  }
+})
+
+Deno.test(`leaves a token prefix with too short a body alone`, () => {
+  expect(scrubText(`ghp_abc sk_live_123 xoxb-1`)).toBe(`ghp_abc sk_live_123 xoxb-1`)
+})
+
+Deno.test(`redacts a code query parameter, and leaves names that end in code alone`, () => {
+  expect(scrubText(`/cb?code=abc123&state=x`)).toBe(`/cb?code=<REDACTED:SECRET>&state=x`)
+  expect(scrubText(`/cb?a=1&code=abc#top`)).toBe(`/cb?a=1&code=<REDACTED:SECRET>#top`)
+  expect(scrubText(`statusCode=500 zipcode=12345 ?statuscode=1`)).toBe(
+    `statusCode=500 zipcode=12345 ?statuscode=1`,
+  )
+  const once = scrubText(`/cb?code=abc&state=x`)
+  expect(scrubText(once)).toBe(once)
+})
+
 Deno.test(`redacts Basic authorization and a JSON-quoted secret`, () => {
   expect(scrubText(`Authorization: Basic YW5uOmh1bnRlcjI=`)).toBe(
     `Authorization: Basic <REDACTED:BASIC>`,
