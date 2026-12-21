@@ -67,7 +67,7 @@ export function giftActions(
   }
 }
 
-function paidPlans(plans: readonly Plan[]): readonly Plan[] {
+export function paidPlans(plans: readonly Plan[]): readonly Plan[] {
   return plans.filter((plan) => plan.id !== FREE_PLAN_ID && isGroupPlan(plan))
 }
 
@@ -83,18 +83,18 @@ export function GiftFacts(
       title={t.t(`AdminGroupGift.active`, { plan: billingPlanName(t, gift.planId, plans) })}
       data-e2e="admin-group-gift"
     >
-      <dl class="grid gap-x-4 gap-y-1 sm:grid-cols-[auto_1fr]">
-        <dt class="text-muted">{t.t(`AdminGroupGift.reason`)}</dt>
-        <dd class="break-words">
+      <dl class="grid gap-x-4 gap-y-1 wrap-anywhere sm:grid-cols-[auto_1fr]">
+        <dt>{t.t(`AdminGroupGift.reason`)}</dt>
+        <dd>
           <bdi>{gift.reason}</bdi>
         </dd>
-        <dt class="text-muted">{t.t(`AdminGroupGift.givenBy`)}</dt>
+        <dt>{t.t(`AdminGroupGift.givenBy`)}</dt>
         <dd>
           {gift.givenBy === null
             ? t.t(`AdminGroupGift.unknownOperator`)
             : <bdi>{gift.givenBy}</bdi>}
         </dd>
-        <dt class="text-muted">{t.t(`AdminGroupGift.ends`)}</dt>
+        <dt>{t.t(`AdminGroupGift.ends`)}</dt>
         <dd>{gift.endsAt === null ? t.t(`AdminGroupGift.noEnd`) : format.date(gift.endsAt)}</dd>
       </dl>
     </Notice>

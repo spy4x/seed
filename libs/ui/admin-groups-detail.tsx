@@ -48,6 +48,7 @@ import {
   giftActions,
   GiftDialog,
   GiftFacts,
+  paidPlans,
 } from "./admin-group-gift.tsx"
 import { ADMIN_PATHS } from "./admin-frame.tsx"
 import {
@@ -234,6 +235,8 @@ export interface AdminGroupScreenProps {
    * billing off, still loading, or not read. Unknown, the page shows no gift and no gift action.
    */
   gift?: AdminBillingGift | null
+  /** The public demo and unidentified accounts can read gifts but cannot act on them. */
+  demoAdmin?: boolean
   /** The plan catalog a gift is chosen from: `PLANS` unless a test passes its own. */
   plans?: readonly Plan[]
   navigate?: Navigate
@@ -276,7 +279,8 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
     operator.id !== group.owner.id && (owner === undefined || owner.userRole < operator.role) &&
     candidates.length > 0
   const plans = props.plans ?? PLANS
-  const gifts = giftActions(detail, operator, props.gift, plans)
+  const writable = props.demoAdmin === false
+  const gifts = giftActions(detail, operator, writable ? props.gift : undefined, plans)
   const menu = (canTransfer || gifts.give || gifts.end) && (
     <>
       {gifts.give && (
@@ -305,8 +309,8 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
       )}
     </>
   )
-  // A gift gives its plan: the badge names it while the gift lasts.
-  const planId = props.gift?.planId ?? group.planId
+  // A retired plan can still have a gift record but no longer grants access.
+  const planId = paidPlans(plans).find((plan) => plan.id === props.gift?.planId)?.id ?? group.planId
   const pending = detail.invitations.filter((invitation) => invitation.state === `pending`)
 
   const tabs = [
@@ -531,7 +535,7 @@ export function AdminGroupScreen(props: AdminGroupScreenProps): JSX.Element {
         tabDataE2E="admin-group-tab"
       />
 
-      {(props.dialog?.kind === `gift` || props.dialog?.kind === `endGift`) && (
+      {writable && (props.dialog?.kind === `gift` || props.dialog?.kind === `endGift`) && (
         <GiftDialog
           dialog={props.dialog}
           group={group.name}

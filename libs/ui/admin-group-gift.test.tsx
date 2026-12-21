@@ -176,11 +176,46 @@ function props(calls: unknown[][], extra: Partial<AdminGroupScreenProps> = {}) {
     pending: false,
     onAction: (action) => void calls.push([`action`, action]),
     gift: null,
+    demoAdmin: false,
     ...extra,
   } satisfies AdminGroupScreenProps
 }
 
 describe(`the gift on the admin group page`, () => {
+  it(`keeps gift facts but hides both actions for the public demo and an unknown account`, async () => {
+    for (const demoAdmin of [true, undefined]) {
+      await mount(<AdminGroupScreen {...props([], { demoAdmin })} />)
+      expect(has(GIVE)).toBe(false)
+      await mount(<AdminGroupScreen {...props([], { demoAdmin, gift })} />)
+      expect(has(FACT)).toBe(true)
+      expect(has(END)).toBe(false)
+    }
+  })
+
+  it(`uses the notice foreground for all gift labels in dark mode`, async () => {
+    await mount(<AdminGroupScreen {...props([], { gift })} />)
+    expect(find(FACT).querySelectorAll(`dt:not(.text-muted)`).length).toBe(3)
+  })
+
+  it(`allows unbroken gift reasons and operator names to wrap within the facts grid`, async () => {
+    const long = `ع`.repeat(200)
+    await mount(
+      <AdminGroupScreen {...props([], { gift: { ...gift, reason: long, givenBy: long } })} />,
+    )
+    const facts = find(FACT)
+    expect(Array.from(facts.querySelectorAll(`dl.wrap-anywhere dd bdi`), (el) => el.textContent))
+      .toEqual([long, long])
+  })
+
+  it(`keeps the group's plan badge when a gift plan left the group catalog`, async () => {
+    for (const plans of [[], [{ ...PLANS[1], subject: PlanSubject.User }]]) {
+      await mount(<AdminGroupScreen {...props([], { gift, plans })} />)
+      expect(find(`[data-e2e=admin-group-card]`).textContent).toContain(`Free plan`)
+      expect(has(FACT)).toBe(true)
+      expect(has(END)).toBe(true)
+    }
+  })
+
   it(`shows no gift and offers neither action while the gift is unknown: billing off, loading or failed`, async () => {
     await mount(<AdminGroupScreen {...props([], { gift: undefined })} />)
     expect(has(FACT)).toBe(false)

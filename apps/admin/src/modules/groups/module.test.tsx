@@ -103,7 +103,8 @@ const settle = () =>
  */
 async function openGroup(
   moduleIds: ReadonlySet<string> | null,
-  { opened, groupFails = false, gift }: {
+  { opened, groupFails = false, gift, demoAdmin }: {
+    demoAdmin?: AdminContext["demoAdmin"]
     opened?: AdminContext["opened"]
     groupFails?: boolean
     /** The answer to the gift's read; left out, it fails like any other path. */
@@ -127,6 +128,7 @@ async function openGroup(
     signedOut: () => {},
     toasts: createToastStore(),
     operator: { id: 7, role: UserRole.OPERATOR } as User,
+    demoAdmin,
     navigate: memory.navigate,
     leaveGuard: createLeaveGuard(),
     personTabs: [],
@@ -259,14 +261,25 @@ describe(`one group's page in the admin app`, () => {
       givenAt: `2026-10-20T10:00:00.000Z`,
       endsAt: null,
     }
+    const demoAdmin = signal<boolean | undefined>(undefined)
     const { paths } = await openGroup(new Set([`groups`, `billing`]), {
       gift: { ok: true, status: 200, data: { gift } },
+      demoAdmin,
     })
 
     expect(asked(paths, `/gift`)).toEqual([`/api/admin/billing/${GROUP_ID}/gift`])
     expect(document.querySelector(`[data-e2e=admin-group-gift]`)?.textContent)
       .toContain(`Family and friends`)
-    expect(document.querySelector(`[data-e2e=admin-group-end-gift-open]`)).not.toBe(null)
+    const canEnd = () => document.querySelector(`[data-e2e=admin-group-end-gift-open]`) !== null
+    expect(canEnd()).toBe(false)
+    await act(() => {
+      demoAdmin.value = true
+    })
+    expect(canEnd()).toBe(false)
+    await act(() => {
+      demoAdmin.value = false
+    })
+    expect(canEnd()).toBe(true)
   })
 
   it(`shows no gift and no gift action when billing is off or the read fails, and keeps the page`, async () => {
