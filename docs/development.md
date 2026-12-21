@@ -30,9 +30,10 @@ To run the stack for the first time, follow [Run the local stack](local-stack.md
 | `fix-n-check`                | `fix`, then `check`                                                                             |
 | `lint:check`, `lint:fix`     | Lint, or lint and fix                                                                           |
 | `fmt:check`, `fmt:fix`       | Check the format, or format                                                                     |
-| `ts:check`                   | Type check                                                                                      |
+| `ts:check`                   | Type check, including tests, scripts, benchmarks and translations                              |
 | `audit`                      | Fails on a known advisory in a locked npm package; CI's `audit` step ([how to fix or accept one](woodpecker-ci-setup.md#overview)) |
 | `test`                       | Unit tests, in parallel; one file or folder too (below the table)                               |
+| `test:runtime`               | Unit tests without type checking, paired with `ts:check` in `check:all`                         |
 | `test:integration`           | Integration tests (Postgres, Valkey); one file or folder too                                    |
 | `test:integration:throwaway` | The same, against a Postgres and Valkey of their own, removed when it ends                      |
 | `test:backup`                | Backs a database up and restores it, in containers of its own                                   |
