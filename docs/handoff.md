@@ -81,9 +81,9 @@ ADR 002 is recent and reverses part of ADR 001. In short:
   and page events, and socket hints when a socket is open. It uses REST for bootstrap and the auth
   endpoints that must exist before a socket can open.
 - `apps/mpa` is the public website, not a second client of the product: home
-  page, pricing (from the `PLANS` catalog), privacy, terms, `robots.txt`, `sitemap.xml`, `llms.txt`
-  and the newsletter. It speaks REST only, for the newsletter, the blog, the catalog and the contact
-  links, and has no session; its sign-in and sign-up links open the SPA at `DOMAIN`.
+  page, pricing (from the `PLANS` catalog), privacy, terms, `robots.txt`, `sitemap.xml`, `llms.txt`,
+  `llms-full.txt` and the newsletter. It speaks REST only, for the newsletter, the blog, the catalog
+  and the contact links, and has no session; its sign-in and sign-up links open the SPA at `DOMAIN`.
 - **`apps/mpa` no longer runs on Fresh** (spy4x/seed#623, 2026-11-04). It runs on
   `@spy4x/preact-server` (spy4x/preact-components), a small layer with Fresh 2's API shape on web
   standards, built by Vite into `apps/mpa/dist/` ([website-server.md](website-server.md)). The

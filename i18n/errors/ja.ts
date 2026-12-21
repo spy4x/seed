@@ -202,7 +202,6 @@ export default {
   "Reason.SLUG_TAKEN": "このアドレスはすでに使われています。別のものを選んでください。",
   "Reason.SLUG_UNCHANGED": "すでにそのアドレスになっています。",
   "Reason.SOURCE_NOT_FOUND": "このソースはもう存在しません。",
-  "Reason.SUBSCRIPTION_RENEWS": "グループを譲渡する前に、サブスクリプションを解約してください。",
   "Reason.TAG_LIMIT_REACHED":
     "このグループにはこれ以上タグを追加できません。先に1つ削除してください。",
   "Reason.TAG_NAME_TAKEN": "この名前のタグはすでにあります。",

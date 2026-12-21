@@ -181,7 +181,6 @@ export default {
   "Reason.SLUG_TAKEN": "这个地址已被占用，请换一个。",
   "Reason.SLUG_UNCHANGED": "地址已经是这个了。",
   "Reason.SOURCE_NOT_FOUND": "这个来源已不存在。",
-  "Reason.SUBSCRIPTION_RENEWS": "转让群组前，请先取消它的订阅。",
   "Reason.TAG_LIMIT_REACHED": "这个群组不能再添加标签了，请先删除一个。",
   "Reason.TAG_NAME_TAKEN": "已有同名标签。",
   "Reason.TAG_NOT_FOUND": "这个标签已不存在。",

@@ -222,7 +222,6 @@ export default {
   "Reason.SLUG_TAKEN": "Cette adresse est déjà prise. Choisissez-en une autre.",
   "Reason.SLUG_UNCHANGED": "C’est déjà l’adresse actuelle.",
   "Reason.SOURCE_NOT_FOUND": "Cette source n’existe plus.",
-  "Reason.SUBSCRIPTION_RENEWS": "Résiliez l’abonnement du groupe avant de le transférer.",
   "Reason.TAG_LIMIT_REACHED":
     "Ce groupe a atteint le nombre maximal d’étiquettes. Supprimez-en une d’abord.",
   "Reason.TAG_NAME_TAKEN": "Une étiquette porte déjà ce nom.",

@@ -224,7 +224,6 @@ export default {
   "Reason.SLUG_TAKEN": "Этот адрес уже занят. Выберите другой.",
   "Reason.SLUG_UNCHANGED": "Адрес и так такой.",
   "Reason.SOURCE_NOT_FOUND": "Этого источника больше нет.",
-  "Reason.SUBSCRIPTION_RENEWS": "Прежде чем передать группу, отмените её подписку.",
   "Reason.TAG_LIMIT_REACHED": "В этой группе больше нет места для меток. Сначала удалите одну.",
   "Reason.TAG_NAME_TAKEN": "Метка с таким названием уже есть.",
   "Reason.TAG_NOT_FOUND": "Этой метки больше нет.",

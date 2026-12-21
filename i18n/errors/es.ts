@@ -214,7 +214,6 @@ export default {
   "Reason.SLUG_TAKEN": "Esta dirección ya está en uso. Elige otra.",
   "Reason.SLUG_UNCHANGED": "Esa ya es la dirección actual.",
   "Reason.SOURCE_NOT_FOUND": "Esta fuente ya no existe.",
-  "Reason.SUBSCRIPTION_RENEWS": "Cancela la suscripción del grupo antes de transferirlo.",
   "Reason.TAG_LIMIT_REACHED": "Este grupo no admite más etiquetas. Elimina una primero.",
   "Reason.TAG_NAME_TAKEN": "Ya existe una etiqueta con este nombre.",
   "Reason.TAG_NOT_FOUND": "Esta etiqueta ya no existe.",

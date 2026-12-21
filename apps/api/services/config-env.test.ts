@@ -8,7 +8,6 @@ const REQUIRED_ENV: Record<string, string> = {
   AUTH_COOKIE_SECRET: "test-only-cookie-secret-0123456789abcdef",
   AUTH_PEPPER: "test-only-pepper-0123456789abcdef",
   DEV_EMAIL: "dev@example.test",
-  TIMEZONE: "UTC",
   RATE_LIMITER_WINDOW_MS: "1000",
   RATE_LIMITER_STRICT_LIMIT: "10",
   RATE_LIMITER_LIMIT: "10",

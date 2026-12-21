@@ -6,7 +6,11 @@ import { MoneyDisplay } from "@spy4x/preact-ui/money-display"
 import { Slider } from "@spy4x/preact-ui/slider"
 import { type FigureFrame, figureTranslator, PostFigure } from "../../components/post-figure.tsx"
 
-/** The demo's Pro plan (`libs/domain/billing`): its price per member a month, in cents. */
+/**
+ * The demo's Pro plan (`PLANS` in `libs/domain/billing`): its price per member a month, in cents.
+ * Copied, not imported: `plans.ts` pulls `@spy4x/billing` and arktype into the island's bundle.
+ * `post-figures.test.tsx` fails when these two drift from `PLANS`.
+ */
 export const PRO_PRICE = { amount: 900, currency: `EUR` } as const
 /** The most members a Pro group can have. */
 export const PRO_MAX_MEMBERS = 50

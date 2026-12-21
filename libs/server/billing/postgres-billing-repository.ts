@@ -395,7 +395,7 @@ export class PostgresBillingRepository implements BillingRepository {
       // started before someone joined, is corrected by the worker.
       if (
         subscription.status !== SubscriptionStatus.Canceled &&
-        subscription.planId !== null && findPlan(subscription.planId, this.plans)?.perSeat &&
+        planId !== null && findPlan(planId, this.plans)?.perSeat &&
         subscription.quantity !==
           await new PostgresInvitationRepository(transaction).countMembers(group.id)
       ) {

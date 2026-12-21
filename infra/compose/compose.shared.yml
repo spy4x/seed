@@ -991,7 +991,6 @@ services:
       - DEMO_MODE=${DEMO_MODE:-}
       - DEV_EMAIL=${DEV_EMAIL}
       - DOMAIN=${DOMAIN}
-      - TIMEZONE=${TIMEZONE}
       - KV_HOSTNAME=${PROJECT}-kv
       - KV_PORT=6379
       - KV_PASSWORD=${KV_PASSWORD:?KV_PASSWORD is required}
@@ -1289,6 +1288,7 @@ services:
       - SPA_REALTIME=${SPA_REALTIME:-}
       - SPA_OFFLINE=${SPA_OFFLINE:-}
       - SPA_NOTES=${SPA_NOTES:-}
+      - SPA_OFFLINE_WINDOW=${SPA_OFFLINE_WINDOW:-}
       # The API's own switch, so `FILES=false` also hides the upload controls (docs/files.md).
       - SPA_FILES=${FILES:-}
       # The public demo (docs/demo.md) shows its line on the sign-in and sign-up pages.

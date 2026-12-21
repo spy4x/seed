@@ -5,6 +5,7 @@ import { err, ok } from "@spy4x/platform/universal/result"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { GroupRole } from "@domain/groups"
 import {
+  IMPORT_INPUT_PAYLOAD_MAX_BYTES,
   IMPORT_PENDING_BYTES_MAX,
   IMPORT_PENDING_MAX,
   ImportCancelCommand,
@@ -1079,6 +1080,14 @@ Deno.test("imports asking for input: a read that asks keeps the file and waits, 
   })
 })
 
+async function readJobsOf(sql: postgres.Sql, id: string): Promise<number> {
+  const [{ count }] = await sql<{ count: number }[]>`
+    SELECT count(*)::int FROM outbox_events
+    WHERE event_kind = 'imports.read' AND aggregate_id = ${id}
+  `
+  return count
+}
+
 Deno.test("imports asking for input: new options read the file again and reach the preview", async () => {
   await withSchema(async (sql) => {
     const { groupId, editor } = await team(sql)
@@ -1086,14 +1095,18 @@ Deno.test("imports asking for input: new options read the file again and reach t
     const api = handlers(sql, kinds)
     const asked = await uploadedAsking(sql, kinds, groupId, editor, undefined, `A`, `B`)
     const ref = { actor: actor(editor), groupId, importId: asked.id }
+    // The upload's own read job is the first.
+    expect(await readJobsOf(sql, asked.id)).toBe(1)
 
     const answered = await api.options(
       new ImportOptionsCommand({ ...ref, options: { account: `Main` } }),
     )
     expect([answered.status, answered.input, answered.options])
       .toEqual([ImportStatus.READING, null, { account: `Main` }])
+    expect(await readJobsOf(sql, asked.id)).toBe(2)
     // A second answer while it reads queues nothing more.
     await api.options(new ImportOptionsCommand({ ...ref, options: { account: `Other` } }))
+    expect(await readJobsOf(sql, asked.id)).toBe(2)
     await importReadJob(sql, kinds)(job(asked.id))
 
     const read = await api.get(new ImportGetQuery(ref))
@@ -1158,6 +1171,57 @@ Deno.test("imports asking for input: nobody but the uploader and an admin can an
     ).toBe(`INVALID_REQUEST`)
   })
 })
+
+Deno.test("imports asking for input: an admin answers an editor's import and it reaches the preview", async () => {
+  await withSchema(async (sql) => {
+    const { groupId, editor, admin } = await team(sql)
+    const kinds = [askingKind([])]
+    const api = handlers(sql, kinds)
+    const asked = await uploadedAsking(sql, kinds, groupId, editor, undefined, `A`)
+
+    const answered = await api.options(
+      new ImportOptionsCommand({
+        actor: actor(admin),
+        groupId,
+        importId: asked.id,
+        options: { account: `Main` },
+      }),
+    )
+    expect(answered.status).toBe(ImportStatus.READING)
+    await importReadJob(sql, kinds)(job(asked.id))
+
+    const read = await api.get(
+      new ImportGetQuery({ actor: actor(admin), groupId, importId: asked.id }),
+    )
+    expect([read.status, read.rowCount, read.options])
+      .toEqual([ImportStatus.READY, 1, { account: `Main` }])
+    expect(read.preview?.sample).toEqual([[`A`, `Body of A`]])
+  })
+})
+
+for (
+  const [name, reason, payload] of [
+    [`a reason that is not a code`, `Not A Code`, null],
+    [`a payload over the limit`, `pick-account`, `x`.repeat(IMPORT_INPUT_PAYLOAD_MAX_BYTES)],
+  ] as const
+) {
+  Deno.test(`imports asking for input: ${name} fails the import at once, and a rerun changes nothing`, async () => {
+    await withSchema(async (sql) => {
+      const { groupId, editor } = await team(sql)
+      const kinds = [
+        importKind({ ...askingKind([]), read: () => Promise.resolve(needsInput(reason, payload)) }),
+      ]
+      const failed = await uploadedAsking(sql, kinds, groupId, editor, undefined, `A`)
+
+      expect(failed.status).toBe(ImportStatus.FAILED)
+      const after = await stored(sql, failed.id)
+      expect(after).toMatchObject({ status: ImportStatus.FAILED, hasFile: false, hasSample: false })
+      expect(after.failure).not.toBeNull()
+      await importReadJob(sql, kinds)(job(failed.id))
+      expect(await stored(sql, failed.id)).toEqual(after)
+    })
+  })
+}
 
 Deno.test("imports asking for input: the cleanup deletes an import still waiting a day after its upload", async () => {
   await withSchema(async (sql) => {
