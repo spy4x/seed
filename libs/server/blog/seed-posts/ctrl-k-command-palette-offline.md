@@ -5,14 +5,14 @@ title: "How to build a Ctrl+K command palette that works offline"
 seoTitle: "How to build a Ctrl+K command palette that works offline"
 description: "A Ctrl+K command palette should run the whole app, forgive typos and the wrong keyboard layout, and keep working offline. Here is how Seed builds one from a single list of commands."
 tldr:
-  - A command palette should run the app, not only search it. Pages, create actions and settings are all commands, and a setting changes the moment you press Enter.
+  - A command palette should run the whole app. Pages, create actions and settings are all commands, and a setting changes the moment you press Enter.
   - Match word starts, allow one typo per word and read the query in the other keyboard layout. Then "notse" finds Notes and "ntvf" finds Theme.
   - Never end at "No results". Offer to create what was typed, search the copy on the device when the server is out of reach, and dim what needs a connection.
   - Keep it one pure list, with the app's state in and commands out. The keys come from the app's one shortcut list, so the palette and the shortcuts dialog never disagree.
 topic: Deep dive
-intro: "Seed's Ctrl+K palette runs the whole app, finds things through typos and the wrong keyboard layout, and keeps working with no network. Here is what it does and the one file it is built from."
+intro: "Seed's Ctrl+K palette runs the whole app, finds things through typos and the wrong keyboard layout, and keeps working with no network. All of it comes from one file."
 relatedFeature: shortcuts
-cover: covers/ctrl-k-command-palette-offline.webp
+cover: covers/ctrl-k-command-palette-offline.svg
 coverAlt: "A blank violet keyboard key glows on a desk beside an unplugged cable, and four paper cards rise from it, showing a moon, a sun, a page and a house."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -27,9 +27,6 @@ people really type: a typo, half a word, the wrong keyboard layout. And it never
 dead end: when nothing matches it offers to create what you typed, and with no network it searches
 the copy on your device. In Seed all of that comes from one list of commands in one file.
 
-This post is for developers who are adding Ctrl+K to their own web app. I'll show what the
-palette does first, then the file it is built from, with the real code.
-
 ![Seed's command palette with "ntvf" typed in the search field. The first row, highlighted under the Commands heading, is Theme, with its section, Settings, on a second line and its current value "System" beside it.](/shots/palette-dark-800.webp)
 
 ## What should Ctrl+K do besides search?
@@ -42,16 +39,16 @@ Type `>` on its own and it lists everything the app can do, under five headings:
 to, Create, Settings and Account. Type anything else and the matching commands share one Commands
 heading, each row naming its section, with Create below them. A few choices that paid off:
 
-- **Settings act at once.** Type `light`, press Enter: the page turns light and the palette stays
-  open. Type `dark`, Enter, and you are back. No trip to a settings page to see if you like it.
-- **Keys sit next to commands.** New note shows its key, N, on its row. A shortcut made of two
-  keys, such as G then N for the Notes page, is listed in the Keyboard shortcuts dialog, which
-  reads the same list of commands. The cheat sheet is built in.
-- **`>` means commands only.** Start the query with `>` and keep typing: notes and groups stay
-  out of the way.
-- **Enter waits for the answer.** The palette gives one answer per query, notes included. Press
-  Enter before the server has replied and it waits, so you never open whatever row happened to be
-  first half a second ago.
+- Settings act at once. Type `light` and press Enter: the page turns light and the palette stays
+  open. Type `dark`, Enter, and you are back. You never visit a settings page to see if you like
+  it.
+- A command with a key shows it on its row: New note shows N. A shortcut made of two keys, such
+  as G then N for the Notes page, is listed in the Keyboard shortcuts dialog, which reads the same list
+  of commands. The cheat sheet is built in.
+- A query that starts with `>` finds commands only, so notes and groups stay out of the way.
+- Enter waits for the answer. The palette gives one answer per query, notes included. Press Enter
+  before the server has replied and it waits, so you never open whatever row happened to be first
+  half a second ago.
 
 A search box that only finds notes is half a palette. The other half is the reason people keep
 their hands on the keyboard.
@@ -88,8 +85,8 @@ appear in order. It is the better pick for a file picker, where `gtn` should fin
 have nothing to do with what you meant, and it still has no idea that `ntvf` is a word. Word
 starts plus one typo is stricter, which suits short human names.
 
-One typo per word is the limit. Two typos in one word find nothing: it is a matcher, not a mind
-reader. The matcher lives in a shared MIT library,
+One typo per word is the limit. Two typos in one word find nothing, and I am fine with that: past
+one typo it starts guessing. The matcher lives in a shared MIT library,
 [`@spy4x/platform`](https://jsr.io/@spy4x/platform), which you can import without the rest of
 Seed. It prepares each command's names once, so a keystroke only pays for the ranking.
 
@@ -102,7 +99,7 @@ Type `Palette demo`. Nothing is called that, so the Create section offers `New n
 demo”`. Enter opens the new note form with the title filled in. Ctrl+Enter skips the form: the
 note is created and opened.
 
-These rows are built from the query, never matched against it, so any text gets them:
+These rows are built from the query itself, so any text gets them:
 
 ```ts
 export function quickCreateRows(context: PaletteContext, query: string): PaletteOption[] {
@@ -125,10 +122,12 @@ the page would offer.
 
 ## How does it keep working offline?
 
-Two things can go wrong without a network: search has nobody to ask, and some commands have
-nobody to run them. The palette handles each on its own.
+Without a network, search has nobody to ask, and some commands have nobody to run them. The
+palette handles each on its own.
 
-**Search falls back to the device.** Seed's app already keeps a copy of your notes in the
+### Search falls back to the copy on the device
+
+Seed's app already keeps a copy of your notes in the
 browser's local database (that is
 [the offline-first layer](/blog/offline-first-preact-signals-local-database-sync)). The palette
 asks the server first, and when the server can't be reached it searches that copy instead:
@@ -150,7 +149,7 @@ return async (query, signal) => {
 
 That is
 [`apps/spa/src/state/search.ts`](https://github.com/spy4x/seed/blob/main/apps/spa/src/state/search.ts).
-Three details in it matter:
+The details around the fallback:
 
 - The heading changes to "Notes on this device", so you know the answer may be older than the
   server's.
@@ -164,7 +163,9 @@ it forgives the same slips. Switch the network off in the demo, type `pallette` 
 the "Palette demo" note you created above with Ctrl+Enter is found. So is `зфдуееу`, the same word
 typed on the Russian layout.
 
-**Commands that need the server stay listed.** Offline, "New group" or "Delete my account" could
+### Commands that need the server stay in the list, dimmed
+
+Offline, "New group" or "Delete my account" could
 quietly vanish from the list. Then you would wonder whether the feature exists at all. Instead
 they stay where they were, dimmed, with "Needs a connection" next to them:
 
@@ -193,7 +194,7 @@ function needsServer(context: PaletteContext, option: PaletteOption): PaletteOpt
 New note and New tag are not on that list. They work offline: the write waits in a queue and
 goes out when the connection is back.
 
-## How is it built? One list of commands
+## Why keep every command in one pure list?
 
 The whole registry is
 [`libs/ui/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.ts).
@@ -239,8 +240,8 @@ everything else is shared.
 
 ## How does a product add its own records?
 
-Seed is a starter, so the palette has to find things I have never heard of: your invoices,
-contacts, projects. A product hands them over as records:
+Seed is a starter, so the palette has to find things I have never heard of, such as your
+invoices or contacts. A product hands them over as records:
 
 ```ts
 export interface PaletteRecord {

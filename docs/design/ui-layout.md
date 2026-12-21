@@ -78,12 +78,13 @@ screens were redesigned against these rules in October 2026.
     a neutral "Admin" badge under the operator's avatar says where the operator is, and its tables
     use the wide column.
 12. **The rail's middle holds the daily destinations,** at most four so the phone bar keeps its
-    last slot: Overview, Notes, Activity, Groups. Overview opens the selected group's overview.
+    last slot: Overview, Notes (Tags with the notes off), Activity, Groups. Overview opens the
+    selected group's overview.
     Activity is the selected group's log and is left out when there is no selected group or the
-    person may not read its log. Notes is left out when the product turns the notes off
-    (`SPA_NOTES=false`). The profile opens from the account menu's name and address only. When
-    notes are on, Tags lives in the account menu, in Notes' "More actions", on `g t` and in the
-    search palette.
+    person may not read its log. When the product turns the notes off (`SPA_NOTES=false`), Tags
+    takes Notes' place in the rail and leaves the account menu. The profile opens from the account
+    menu's name and address only. When notes are on, Tags lives in the account menu, in Notes'
+    "More actions", on `g t` and in the search palette.
     Below `md` the rail becomes a tab bar; its last tab is "Account" ("Admin" in the admin), the
     avatar with the unread count, opening a sheet with the groups, the destinations that did not
     fit, Notifications and the account, every row at least 44 px tall. Because the switcher is in
@@ -109,12 +110,16 @@ a width of their own.
   a meta line `text-sm text-muted` under it holds the time, tags and author. Row actions go in a
   per-row menu at the right. From `sm` the time may move to the right of the title.
 - **Settings:** `SettingGroup` + `SettingList` + `SettingRow`, one treatment per page.
-- **Chips** (a tag filter): `ToggleChips`, at least 44 px tall on a phone. A row of chips scrolls
-  sideways on a phone (`overflow-x-auto`, `flex-nowrap`) rather than wrapping into many lines.
+- **Filters:** a new list's search, filters and sort go in one `FilterBar` above it, as on notes
+  and most admin lists. The admin jobs, group files and audit lists still search with their own
+  `ScreenForm`.
+- **Chips** (choosing one or more values in a form or a view switch, such as a note's tags):
+  `ToggleChips`, at least 44 px tall on a phone. A row of chips scrolls sideways on a phone
+  (`overflow-x-auto`, `flex-nowrap`) rather than wrapping into many lines.
 - **Empty states:** `EmptyState` inside the section's own `Card`, never a dashed box beside solid
   cards: one sentence on what goes here and one primary action.
-- **Links inside rows** look like links (`text-accent underline-offset-2 hover:underline`), or the
-  whole row is the link.
+- **Links inside rows** take the link style of preact-components' `docs/design-language.md`
+  ("Colour, apart from the brand hue"), or the whole row is the link.
 - **Primary buttons** are `w-full sm:w-auto` and sit at the right of a form's footer from `sm`.
 
 ## Build

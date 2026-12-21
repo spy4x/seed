@@ -42,7 +42,7 @@ export default {
   "AdminApiTokens.revoking": "Révocation…",
   "AdminApiTokens.removeDeviceTitle": "Retirer cet appareil",
   "AdminApiTokens.removeDeviceText":
-    "L’appareil <device>{device}</device> ne recevra plus de notifications push. Son propriétaire peut les réactiver depuis cet appareil.",
+    "<device>{device}</device> ne recevra plus de notifications push. Son propriétaire peut les réactiver depuis cet appareil.",
   "AdminApiTokens.remove": "Retirer",
   "AdminApiTokens.removing": "Retrait…",
   "AdminApiTokens.readWrite": "Lecture et écriture",
@@ -197,6 +197,21 @@ export default {
   "AdminAuditEvent.userBlocked": "Bloqué par un opérateur",
   "AdminAuditEvent.userUnblocked": "Débloqué par un opérateur",
   "AdminAuditEvent.pushDeviceRemoved": "Appareil push retiré par un opérateur",
+  "AdminAuditEvent.weeklyDigestOff": "Résumé hebdomadaire désactivé par un opérateur",
+  "AdminAuditEvent.viewAsStarted": "Un opérateur a commencé à voir l'app comme cette personne",
+  "AdminAuditEvent.viewAsEnded": "La vue d'un opérateur comme cette personne a pris fin",
+  "AdminPersonDigest.loading": "Chargement du résumé hebdomadaire",
+  "AdminPersonDigest.off": "Le résumé hebdomadaire est désactivé.",
+  "AdminPersonDigest.weekday": "Jour",
+  "AdminPersonDigest.hour": "Heure",
+  "AdminPersonDigest.timeZone": "Fuseau horaire",
+  "AdminPersonDigest.next": "Prochain résumé",
+  "AdminPersonDigest.turnOff": "Désactiver",
+  "AdminPersonDigest.turnOffTitle": "Désactiver le résumé hebdomadaire ?",
+  "AdminPersonDigest.turnOffText":
+    "Cette personne ne recevra plus d’e-mails hebdomadaires tant qu’elle n’aura pas réactivé le résumé. Le journal d’audit le consigne.",
+  "AdminPersonDigest.turningOff": "Désactivation…",
+  "AdminPersonDigest.turnedOff": "Résumé hebdomadaire désactivé.",
   "AdminAuditEvent.subscriberRemoved": "Abonné à la newsletter retiré",
   "AdminAuditEvent.confirmationResent": "Confirmation de la newsletter renvoyée",
   "AdminAuditEvent.subscribersExported": "Abonnés à la newsletter exportés",
@@ -214,6 +229,9 @@ export default {
   "AdminAuditEvent.uploadTokenUsed": "Vidéo du blog envoyée avec un jeton",
   "AdminAuditEvent.uploadTokenRevoked": "Jeton d’envoi du blog révoqué",
   "AdminAuditEvent.uploadTokenRefused": "Jeton d’envoi du blog refusé",
+  "AdminAuditEvent.operatorTokenCreated": "Jeton d’opérateur créé",
+  "AdminAuditEvent.operatorTokenRevoked": "Jeton d’opérateur révoqué",
+  "AdminAuditEvent.operatorTokenRefused": "Jeton d’opérateur refusé",
   "AdminAuditEvent.pictureChanged": "Photo de profil modifiée",
   "AdminAuditEvent.pictureRemovedByPerson": "Photo de profil retirée",
   "AdminAuditEvent.signedInWithLink": "Connexion par lien e-mail",
@@ -353,6 +371,14 @@ export default {
     "Vous êtes propriétaire ou membre de ce groupe : un autre opérateur s’occupe de sa facturation.",
   "AdminBillingCustomer.deleted":
     "Ce groupe est dans la corbeille, mais son abonnement est toujours prélevé. Résiliez l’abonnement.",
+  "AdminBillingCustomer.handedOver":
+    "C’est {owner}, l’ancien propriétaire du groupe, qui paie cet abonnement, pas celui indiqué ci-dessus. Sa résiliation ne peut pas être annulée. Le nouveau propriétaire souscrit son propre abonnement.",
+  "AdminBillingCustomer.handedOverDeleted":
+    "C’est l’ancien propriétaire du groupe, dont le compte est désormais supprimé, qui paie cet abonnement, pas celui indiqué ci-dessus. Sa résiliation ne peut pas être annulée. Le nouveau propriétaire souscrit son propre abonnement.",
+  "AdminBillingCustomer.handedOverCancelled":
+    "Cet abonnement appartenait à {owner}, l’ancien propriétaire du groupe, qui le payait. Le nouveau propriétaire souscrit son propre abonnement.",
+  "AdminBillingCustomer.handedOverCancelledDeleted":
+    "Cet abonnement appartenait à l’ancien propriétaire du groupe, dont le compte est désormais supprimé. Le nouveau propriétaire souscrit son propre abonnement.",
   "AdminBillingCustomer.status": "Statut",
   "AdminBillingCustomer.plan": "Forfait",
   "AdminBillingCustomer.perMonth": "Par mois",
@@ -475,6 +501,7 @@ export default {
   "AdminBlog.noMatchHint": "Essayez un autre titre, ou effacez les filtres.",
   "AdminBlog.clear": "Effacer les filtres",
   "AdminBlog.goesLive": "En ligne le {date}",
+  "AdminBlog.unpublished": "Dépublié",
   "AdminBlog.notYet": "Pas encore",
   "AdminBlog.colTitle": "Titre",
   "AdminBlog.colTopic": "Thème",
@@ -496,6 +523,40 @@ export default {
     "Sur chaque canal qui lui correspond, chaque article en ligne est publié, proposé ou ignoré.",
   "AdminBlog.showAll": "Afficher tous les articles",
   "AdminBlog.channels": "Canaux de partage",
+  "AdminBlog.comments": "Commentaires",
+  "AdminBlogComments.title": "Commentaires",
+  "AdminBlogComments.subtitle":
+    "Les commentaires des lecteurs attendent ici que vous les approuviez.",
+  "AdminBlogComments.back": "Retour au blog",
+  "AdminBlogComments.show": "Afficher les commentaires",
+  "AdminBlogComments.pending": "En attente",
+  "AdminBlogComments.approved": "Approuvés",
+  "AdminBlogComments.removed": "Retirés",
+  "AdminBlogComments.loading": "Chargement des commentaires",
+  "AdminBlogComments.listError":
+    "Impossible de charger les commentaires. Réessayez dans un instant.",
+  "AdminBlogComments.retry": "Réessayer",
+  "AdminBlogComments.nonePending": "Aucun commentaire en attente",
+  "AdminBlogComments.nonePendingHint":
+    "Les nouveaux commentaires des lecteurs arrivent ici pour que vous les approuviez.",
+  "AdminBlogComments.noneApproved": "Aucun commentaire approuvé",
+  "AdminBlogComments.noneApprovedHint":
+    "Les commentaires que vous approuvez s’affichent sous leur article.",
+  "AdminBlogComments.noneRemoved": "Aucun commentaire retiré",
+  "AdminBlogComments.noneRemovedHint": "Les commentaires que vous retirez sont conservés ici.",
+  "AdminBlogComments.on": "Sur {title}",
+  "AdminBlogComments.noName": "Sans nom",
+  "AdminBlogComments.approve": "Approuver",
+  "AdminBlogComments.approveFor": "Approuver le commentaire de {name}",
+  "AdminBlogComments.remove": "Retirer",
+  "AdminBlogComments.removeFor": "Retirer le commentaire de {name}",
+  "AdminBlogComments.removeTitle": "Retirer ce commentaire\u00a0?",
+  "AdminBlogComments.removeText":
+    "Les lecteurs ne le verront plus. Vous pourrez l’approuver de nouveau depuis la liste des commentaires retirés.",
+  "AdminBlogComments.removeConfirm": "Retirer le commentaire",
+  "AdminBlogComments.cancel": "Annuler",
+  "AdminBlogComments.doneApproved": "Commentaire approuvé. Il s’affiche sous l’article.",
+  "AdminBlogComments.doneRemoved": "Commentaire retiré.",
   "AdminBlogChannels.title": "Canaux de partage",
   "AdminBlogChannels.subtitle":
     "Les endroits où vous partagez vos articles. Chacun apparaît dans la liste de partage de chaque article qui lui correspond.",
@@ -524,14 +585,14 @@ export default {
   "AdminBlogChannels.signInOk": "Connexion LinkedIn valide jusqu’au {date}.",
   "AdminBlogChannels.signInSoon": {
     "one":
-      "La connexion LinkedIn expire dans {count} jour, le {date}. Renouvelez-la avec <cmd>{command}</cmd>.",
+      "La connexion LinkedIn expire dans {count} jour, le {date}. Renouvelez-la avec <cmd>{command}</cmd>, collez les lignes affichées dans le fichier env du serveur et déployez.",
     "many":
-      "La connexion LinkedIn expire dans {count} jours, le {date}. Renouvelez-la avec <cmd>{command}</cmd>.",
+      "La connexion LinkedIn expire dans {count} jours, le {date}. Renouvelez-la avec <cmd>{command}</cmd>, collez les lignes affichées dans le fichier env du serveur et déployez.",
     "other":
-      "La connexion LinkedIn expire dans {count} jours, le {date}. Renouvelez-la avec <cmd>{command}</cmd>.",
+      "La connexion LinkedIn expire dans {count} jours, le {date}. Renouvelez-la avec <cmd>{command}</cmd>, collez les lignes affichées dans le fichier env du serveur et déployez.",
   },
   "AdminBlogChannels.signInExpired":
-    "La connexion LinkedIn a expiré le {date}. Les publications restent en attente jusqu’à ce que vous exécutiez <cmd>{command}</cmd>.",
+    "La connexion LinkedIn a expiré le {date}. Les publications restent en attente jusqu’à ce que vous exécutiez <cmd>{command}</cmd>, colliez les lignes affichées dans le fichier env du serveur et déployiez.",
   "AdminBlogChannels.loading": "Chargement des canaux de partage",
   "AdminBlogChannels.listError":
     "Impossible de charger les canaux de partage. Réessayez dans un instant.",
@@ -539,9 +600,7 @@ export default {
   "AdminBlogChannels.none": "Aucun canal de partage pour l’instant",
   "AdminBlogChannels.noneHint":
     "Ajoutez les endroits où vous partagez vos articles, comme Dev.to, un subreddit ou une newsletter. Chaque article les affiche ensuite sous forme de liste à cocher.",
-  "AdminBlogChannels.noArchived": "Aucun canal archivé",
-  "AdminBlogChannels.noArchivedHint":
-    "Un canal archivé arrive ici, avec ses liens et ses résultats.",
+  "AdminBlogChannels.archived": "Archivé",
   "AdminBlogChannels.newTitle": "Nouveau canal",
   "AdminBlogChannels.editTitle": "Modifier le canal",
   "AdminBlogChannels.backToChannels": "Retour aux canaux de partage",
@@ -670,12 +729,15 @@ export default {
   "AdminBlogSharing.presetLanguage": "Mauvaise langue",
   "AdminBlogSharing.presetLater": "Plus tard",
   "AdminBlogSharing.linkRequired": "Ajoutez le lien.",
-  "AdminBlogSharing.autoHint": "Publie automatiquement dès que l’article est en ligne.",
+  "AdminBlogSharing.autoIdle":
+    "Aucune publication n’est prévue ici. Publiez maintenant, ou publiez vous-même puis marquez comme publié.",
+  "AdminBlogSharing.postNow": "Publier maintenant",
   "AdminBlogSharing.posting": "Publication en cours…",
+  "AdminBlogSharing.postingAgain": "Nouvelle publication en cours",
   "AdminBlogSharing.autoFailed":
     "Publication impossible : {reason}. Réessayez, ou publiez-le vous-même et marquez-le comme publié.",
   "AdminBlogSharing.autoNoKey":
-    "Publiera automatiquement dès que <key>{key}</key> sera défini dans le fichier env du serveur. D’ici là, publiez-le vous-même.",
+    "En attente de <key>{key}</key> dans le fichier env du serveur. Une fois défini, déployez et appuyez sur « Réessayer ». D’ici là, publiez-le vous-même.",
   "AdminBlogSharing.views": "Vues",
   "AdminBlogSharing.reactions": "Réactions",
   "AdminBlogSharing.comments": "Commentaires",
@@ -812,6 +874,7 @@ export default {
     "other": "{count} caractères maximum.",
   },
   "AdminBlogEditor.httpsCover": "Le lien doit commencer par https://.",
+  "AdminBlogEditor.linkCredentials": "Retirez le nom d’utilisateur et le mot de passe du lien.",
   "AdminBlogEditor.describeCover": "Décrivez l’image de couverture.",
   "AdminBlogEditor.emptyPost": "L’article est vide. Écrivez d’abord quelque chose.",
   "AdminBlogEditor.slugTaken": "Un autre article utilise déjà ce slug.",
@@ -883,6 +946,11 @@ export default {
     "many": "{count} mots · {minutes} min de lecture",
     "other": "{count} mots · {minutes} min de lecture",
   },
+  "AdminBlogEditor.charactersRead": {
+    "one": "{count} caractère · {minutes} min de lecture",
+    "many": "{count} caractères · {minutes} min de lecture",
+    "other": "{count} caractères · {minutes} min de lecture",
+  },
   "AdminBlogEditor.previewError": "Impossible d’afficher l’aperçu. Réessayez dans un instant.",
   "AdminBlogEditor.rendering": "Génération de l’aperçu",
   "AdminBlogEditor.untitled": "Sans titre",
@@ -939,6 +1007,7 @@ export default {
     "other": "{count} à faire",
   },
   "AdminBlogEditor.sharingChecklist": "Liste de partage",
+  "AdminBlogEditor.videoLink": "Vidéo et Short",
   "AdminBlogEditor.publishedUpdated": "Publié le {date} · Mis à jour le {updated}.",
   "AdminBlogEditor.emailedTo": {
     "one": "Envoyé par e-mail à {count} le {date}",
@@ -997,6 +1066,101 @@ export default {
   "AdminBlogUploadTokens.stay": "Rester",
   "AdminBlogUploadTokens.discardMessage":
     "Le jeton n’est pas encore créé, et ce que vous avez saisi sera perdu.",
+  "AdminOperatorTokens.title": "Jetons d’opérateur",
+  "AdminOperatorTokens.subtitle":
+    "Des jetons qui permettent à un agent de travailler dans le panneau d’administration.",
+  "AdminOperatorTokens.back": "Retour aux jetons d’API",
+  "AdminOperatorTokens.new": "Nouveau jeton",
+  "AdminOperatorTokens.loading": "Chargement des jetons d’opérateur",
+  "AdminOperatorTokens.none": "Aucun jeton d’opérateur pour l’instant",
+  "AdminOperatorTokens.noneHint":
+    "Avec un jeton, un agent travaille dans le panneau d’administration avec le rôle et l’accès que vous choisissez.",
+  "AdminOperatorTokens.role": "Rôle",
+  "AdminOperatorTokens.roleHint":
+    "Le jeton agit avec ce rôle. Il ne peut pas être plus élevé que le vôtre.",
+  "AdminOperatorTokens.access": "Accès",
+  "AdminOperatorTokens.revokeTitle": "Révoquer ce jeton d’opérateur",
+  "AdminOperatorTokens.revokeText":
+    "<token>{token}</token> cesse de fonctionner immédiatement, et tout agent qui l’utilise est refusé. Cette action est irréversible, mais vous pouvez créer un nouveau jeton.",
+  "AdminOperatorTokens.newTitle": "Nouveau jeton d’opérateur",
+  "AdminOperatorTokens.newBack": "Retour aux jetons d’opérateur",
+  "AdminOperatorTokens.nameHint": "L’agent qui l’utilise, par exemple « Bot du support ».",
+  "AdminBlogVideo.title": "Vidéo et Short",
+  "AdminBlogVideo.back": "Retour à l’article",
+  "AdminBlogVideo.loading": "Chargement de la vidéo",
+  "AdminBlogVideo.retry": "Réessayer",
+  "AdminBlogVideo.kinds": "Quel montage",
+  "AdminBlogVideo.video": "Vidéo",
+  "AdminBlogVideo.short": "Short",
+  "AdminBlogVideo.noVideo": "Pas encore de vidéo pour cet article",
+  "AdminBlogVideo.noShort": "Pas encore de Short pour cet article",
+  "AdminBlogVideo.playerError":
+    "La vidéo n’a pas pu être lue. Le stockage de fichiers est peut-être désactivé, ou le fichier est introuvable.",
+  "AdminBlogVideo.noCutHint":
+    "Envoyez un montage avec deno task video:send, puis approuvez-le ici.",
+  "AdminBlogVideo.draft": "Brouillon",
+  "AdminBlogVideo.approved": "Approuvé",
+  "AdminBlogVideo.published": "Publié",
+  "AdminBlogVideo.cut": "Montage {number}",
+  "AdminBlogVideo.approvedBy": "Approuvé par {name}, {date}.",
+  "AdminBlogVideo.draftHint": "Vérifiez le texte et l’heure, puis approuvez ce montage.",
+  "AdminBlogVideo.lockedHint": "Retirez l’approbation pour modifier le texte.",
+  "AdminBlogVideo.fieldTitle": "Titre",
+  "AdminBlogVideo.fieldDescription": "Description",
+  "AdminBlogVideo.chapters": "Chapitres",
+  "AdminBlogVideo.noChapters": "Aucun chapitre.",
+  "AdminBlogVideo.chapterStart": "Commence à, en secondes",
+  "AdminBlogVideo.chapterTitle": "Chapitre {number}",
+  "AdminBlogVideo.removeChapter": "Supprimer le chapitre {number}",
+  "AdminBlogVideo.addChapter": "Ajouter un chapitre",
+  "AdminBlogVideo.publishAt": "Mise en ligne",
+  "AdminBlogVideo.publishAtHint":
+    "L’heure de publication de l’article, sauf si vous en choisissez une autre.",
+  "AdminBlogVideo.notScheduled": "Non programmé",
+  "AdminBlogVideo.noDescription": "Aucune description.",
+  "AdminBlogVideo.save": "Enregistrer le brouillon",
+  "AdminBlogVideo.saving": "Enregistrement…",
+  "AdminBlogVideo.approve": "Approuver et programmer",
+  "AdminBlogVideo.approving": "Approbation…",
+  "AdminBlogVideo.sends": "Envois",
+  "AdminBlogVideo.noChannelsTitle": "Aucun canal n’accepte encore de vidéos",
+  "AdminBlogVideo.noChannelsHint":
+    "L’envoi de chaque canal apparaîtra ici dès que l’un d’eux pourra publier des vidéos.",
+  "AdminBlogVideo.noSendsTitle": "Rien n’est encore envoyé",
+  "AdminBlogVideo.noSendsHint":
+    "L’envoi de chaque canal apparaît ici une fois le montage approuvé.",
+  "AdminBlogVideo.queued": "En file d’attente",
+  "AdminBlogVideo.sent": "Envoyé",
+  "AdminBlogVideo.withdrawn": "Retiré",
+  "AdminBlogVideo.failed": "Échec",
+  "AdminBlogVideo.open": "Ouvrir sur {channel}",
+  "AdminBlogVideo.withdraw": "Retirer l’approbation",
+  "AdminBlogVideo.withdrawSent": "Un canal l’a déjà envoyé",
+  "AdminBlogVideo.withdrawTitle": "Retirer l’approbation ?",
+  "AdminBlogVideo.withdrawMessage":
+    "Le montage redevient un brouillon, et ses envois en attente s’arrêtent. Vous pourrez l’approuver à nouveau plus tard.",
+  "AdminBlogVideo.withdrawConfirm": "Retirer",
+  "AdminBlogVideo.withdrawing": "Retrait…",
+  "AdminBlogVideo.leaveMessage": "Vos modifications du texte du montage seront perdues.",
+  "AdminBlogVideo.startInvalid": "Indiquez un nombre entier de secondes.",
+  "AdminBlogVideo.doneSaved": "Brouillon enregistré.",
+  "AdminBlogVideo.doneApproved": "Approuvé et programmé.",
+  "AdminBlogVideo.doneWithdrawn": "Approbation retirée. La vidéo est de nouveau un brouillon.",
+  "AdminBlogVideo.assets": "Sous-titres et miniature",
+  "AdminBlogVideo.captions": "Sous-titres",
+  "AdminBlogVideo.thumbnail": "Miniature",
+  "AdminBlogVideo.added": "Ajouté",
+  "AdminBlogVideo.missing": "Manquant",
+  "AdminBlogVideo.uploadCaptions": "Téléverser les sous-titres",
+  "AdminBlogVideo.replaceCaptions": "Remplacer les sous-titres",
+  "AdminBlogVideo.uploadThumbnail": "Téléverser la miniature",
+  "AdminBlogVideo.replaceThumbnail": "Remplacer la miniature",
+  "AdminBlogVideo.assetsApprovedHint":
+    "Remplacer l’un ou l’autre fichier remet cette version en brouillon. Elle doit alors être approuvée de nouveau.",
+  "AdminBlogVideo.assetsLockedHint":
+    "Un canal a envoyé cette version : ses fichiers sont verrouillés.",
+  "AdminBlogVideo.doneCaptions": "Sous-titres enregistrés.",
+  "AdminBlogVideo.doneThumbnail": "Miniature enregistrée.",
   "AdminCatalog.doneItemSaved": "Produit enregistré.",
   "AdminCatalog.doneDraftSaved": "Brouillon enregistré. Ajoutez ses photos, puis publiez-le.",
   "AdminCatalog.doneItemDeleted": "Produit supprimé.",
@@ -1262,7 +1426,8 @@ export default {
   "AdminCatalogSource.slugHint":
     "Les statistiques s’en servent pour distinguer vos sources : minuscules, chiffres et tirets. Elle suit le nom tant que vous ne la modifiez pas.",
   "AdminCatalogSource.linksNote": {
-    "one": "Son lien reste le même ; la nouvelle étiquette compte dès la prochaine visite.",
+    "one":
+      "{count} lien existant reste le même ; la nouvelle étiquette compte dès la prochaine visite.",
     "many":
       "Ses {count} liens restent les mêmes ; la nouvelle étiquette compte dès la prochaine visite.",
     "other":
@@ -1296,7 +1461,7 @@ export default {
   "AdminCatalogSources.deleteNoLinks": "Aucun produit n’a encore de lien pour elle.",
   "AdminCatalogSources.deleteLinks": {
     "one":
-      "Son lien ne fonctionnera plus : quiconque l’ouvre verra « Page introuvable ». Cette action est irréversible.",
+      "{count} lien de cette source ne fonctionnera plus : quiconque l’ouvre verra « Page introuvable ». Cette action est irréversible.",
     "many":
       "Ses {count} liens ne fonctionneront plus : quiconque en ouvre un verra « Page introuvable ». Cette action est irréversible.",
     "other":
@@ -1376,7 +1541,7 @@ export default {
   "AdminFeedback.markedNew": "Marqué comme nouveau.",
   "AdminDashboard.title": "Tableau de bord",
   "AdminDashboard.subtitle": {
-    "one": "Le produit en un coup d’œil, sur le dernier jour.",
+    "one": "Le produit en un coup d’œil, sur {count} jour.",
     "many": "Le produit en un coup d’œil, sur les {count} derniers jours.",
     "other": "Le produit en un coup d’œil, sur les {count} derniers jours.",
   },
@@ -1413,13 +1578,13 @@ export default {
   "AdminDashboard.activeSeries": "Utilisateurs actifs",
   "AdminDashboard.busiestDay": "Jour le plus actif : {count}",
   "AdminDashboard.chartLabel": {
-    "one": "{title}, le dernier jour",
+    "one": "{title}, sur {count} jour",
     "many": "{title}, les {count} derniers jours",
     "other": "{title}, les {count} derniers jours",
   },
   "AdminDashboard.nothingYet": "Rien pour l’instant",
   "AdminDashboard.guestsTitle": {
-    "one": "Comptes invités, dernier jour",
+    "one": "Comptes invités, sur {count} jour",
     "many": "Comptes invités, {count} derniers jours",
     "other": "Comptes invités, {count} derniers jours",
   },
@@ -1429,14 +1594,25 @@ export default {
   "AdminDashboard.noneStarted": "Aucun démarré pour l’instant",
   "AdminDashboard.cleanedUp": "Nettoyés",
   "AdminDashboard.cleanedUpHint": "Vides après 7 jours, ou inutilisés depuis un an",
+  "AdminDashboard.retentionTitle": "Rétention",
+  "AdminDashboard.retentionActive": "Groupes actifs",
+  "AdminDashboard.retentionTogether": "Utilisés à plusieurs",
+  "AdminDashboard.retentionCohorts": "Groupes par semaine d'inscription",
+  "AdminDashboard.retentionNote":
+    "Part des groupes de chaque semaine qui ont été actifs dans les semaines suivant l'inscription. La semaine {week} est celle qui compte.",
+  "AdminDashboard.retentionCaption": "Part des groupes encore actifs, par semaine d'inscription",
+  "AdminDashboard.retentionSignUpWeek": "Semaine d'inscription",
+  "AdminDashboard.retentionWeek": "Semaine {week}",
+  "AdminDashboard.retentionNotYet": "Pas encore",
+  "AdminDashboard.retentionNoGroups": "Aucun groupe",
   "AdminStats.title": "Statistiques",
   "AdminStats.subtitle": {
-    "one": "Dernier jour",
+    "one": "Sur {count} jour",
     "many": "{count} derniers jours",
     "other": "{count} derniers jours",
   },
   "AdminStats.subtitleUpdated": {
-    "one": "Dernier jour · mis à jour {ago}",
+    "one": "Sur {count} jour · mis à jour {ago}",
     "many": "{count} derniers jours · mis à jour {ago}",
     "other": "{count} derniers jours · mis à jour {ago}",
   },
@@ -1475,7 +1651,7 @@ export default {
   "AdminStats.readSetup": "Lire le guide de configuration des statistiques",
   "AdminStats.newTab": "{label} (s’ouvre dans un nouvel onglet)",
   "AdminStats.rateChange": {
-    "one": "{change} points par rapport au jour précédent",
+    "one": "{change} points par rapport à la période précédente ({count} jour)",
     "many": "{change} points par rapport aux {count} jours précédents",
     "other": "{change} points par rapport aux {count} jours précédents",
   },
@@ -1497,7 +1673,7 @@ export default {
   "AdminStats.sourcesIntro":
     "Les plus gros générateurs de clics de commande en premier. Sélectionnez une source pour la voir sur le graphique.",
   "AdminStats.sourcesLabel": {
-    "one": "Visites par source, le dernier jour",
+    "one": "Visites par source, sur {count} jour",
     "many": "Visites par source, les {count} derniers jours",
     "other": "Visites par source, les {count} derniers jours",
   },
@@ -1508,7 +1684,7 @@ export default {
     "Aucune source pour l’instant. Ajoutez les endroits où vous partagez vos produits, comme un groupe Facebook, puis partagez le lien propre à chaque produit.",
   "AdminStats.sourcesQuiet": {
     "one":
-      "Aucune visite depuis vos sources le dernier jour. Partagez le lien d’un produit depuis sa page pour commencer.",
+      "Aucune visite depuis vos sources sur {count} jour. Partagez le lien d’un produit depuis sa page pour commencer.",
     "many":
       "Aucune visite depuis vos sources ces {count} derniers jours. Partagez le lien d’un produit depuis sa page pour commencer.",
     "other":
@@ -1516,7 +1692,7 @@ export default {
   },
   "AdminStats.channelsTitle": "Canal de commande",
   "AdminStats.channelsLabel": {
-    "one": "Clics de commande par canal, le dernier jour",
+    "one": "Clics de commande par canal, sur {count} jour",
     "many": "Clics de commande par canal, les {count} derniers jours",
     "other": "Clics de commande par canal, les {count} derniers jours",
   },
@@ -1532,12 +1708,12 @@ export default {
   },
   "AdminStats.allSources": "Toutes les sources",
   "AdminStats.previousSeries": {
-    "one": "Jour précédent",
-    "many": "{count} jours précédents",
-    "other": "{count} jours précédents",
+    "one": "La période précédente ({count} jour)",
+    "many": "Les {count} jours précédents",
+    "other": "Les {count} jours précédents",
   },
   "AdminStats.chartLabel": {
-    "one": "Visites, le dernier jour",
+    "one": "Visites, sur {count} jour",
     "many": "Visites, les {count} derniers jours",
     "other": "Visites, les {count} derniers jours",
   },
@@ -1550,7 +1726,7 @@ export default {
   "AdminStats.notOrdered": "Vus, pas commandés",
   "AdminStats.allOrdered": "Chaque produit vu a reçu au moins un clic de commande.",
   "AdminStats.noItemViews": {
-    "one": "Aucune vue de produit le dernier jour.",
+    "one": "Aucune vue de produit sur {count} jour.",
     "many": "Aucune vue de produit ces {count} derniers jours.",
     "other": "Aucune vue de produit ces {count} derniers jours.",
   },
@@ -1574,13 +1750,11 @@ export default {
   "AdminFrame.sections": "Sections de l’administration",
   "AdminFrame.shortcuts": "Raccourcis clavier",
   "AdminFrame.signOut": "Se déconnecter",
-  "AdminFrame.comingSoon": "{title} arrive bientôt",
   "AdminFrame.noAccess": "Accès refusé",
   "AdminFrame.noAccessDescription":
     "Ce compte n’est pas un compte opérateur. Déconnectez-vous et connectez-vous avec un compte opérateur.",
   "AdminFrame.noAccessHint":
     "Un administrateur peut attribuer ce rôle avec <code>{command}</code>.",
-  "AdminFrame.comingSoonBadge": "Bientôt",
   "AdminFrame.signInTitle": "Connexion opérateur",
   "AdminFrame.signInText":
     "Pour les personnes qui gèrent ce produit. Connectez-vous avec votre compte opérateur.",
@@ -1588,7 +1762,11 @@ export default {
     "Ceci est la démo publique. Connectez-vous avec le compte administrateur de la démo pour faire le tour. Tout est réinitialisé chaque nuit.",
   "AdminFrame.demoEmail": "Adresse e-mail",
   "AdminFrame.demoPassword": "Mot de passe",
-  "AdminFrame.demoSignIn": "Se connecter en admin de la démo",
+  "AdminFrame.demoSignIn": "Se connecter comme administrateur de la démo",
+  "AdminFrame.demoCopyEmail": "Copier l’adresse e-mail",
+  "AdminFrame.demoCopyPassword": "Copier le mot de passe",
+  "AdminFrame.demoCopied": "Copié",
+  "AdminFrame.demoCopyFailed": "Copie impossible",
   "AdminFrame.codeTitle": "Saisissez votre code",
   "AdminFrame.codeText":
     "Ouvrez votre application d’authentification et saisissez les six chiffres affichés.",
@@ -1644,6 +1822,7 @@ export default {
   "AdminGroup.noMembers": "Aucun membre.",
   "AdminGroup.blocked": "Bloqué",
   "AdminGroup.you": "Vous",
+  "AdminGroup.guest": "Invité",
   "AdminGroup.joined": "Membre depuis <when></when>",
   "AdminGroup.memberActions": "Actions pour {name}",
   "AdminGroup.removeFromGroup": "Retirer du groupe",
@@ -1729,7 +1908,7 @@ export default {
     "Les membres de <group>{group}</group> ne le verront plus. Sa note reste, et l’activité du groupe indique que le support l’a retiré.",
   "AdminGroup.transferTitle": "Transférer {group}",
   "AdminGroup.transferText":
-    "Le membre choisi devient propriétaire et en est informé. <name>{name}</name> reste dans le groupe comme administrateur. Si l’abonnement se renouvelle encore, le propriétaire actuel doit d’abord le résilier.",
+    "Le membre choisi devient propriétaire et en est informé. <name>{name}</name> reste dans le groupe comme administrateur.",
   "AdminGroup.transferSubmit": "Transférer",
   "AdminGroup.transferring": "Transfert…",
   "AdminGroup.close": "Fermer",
@@ -1873,7 +2052,7 @@ export default {
   "AdminJobs.noRepeatsHint":
     "Une tâche devient récurrente dès que sa définition a une planification.",
   "AdminJobs.retryAllTitle": {
-    "one": "Relancer cette tâche en échec ?",
+    "one": "Relancer {count} tâche en échec ?",
     "many": "Relancer {count} tâches en échec ?",
     "other": "Relancer {count} tâches en échec ?",
   },
@@ -1945,7 +2124,7 @@ export default {
   "AdminImports.ready": "Prêt",
   "AdminImports.failed": "Échec",
   "AdminImports.needsInput": "Réponse attendue",
-  "AdminImports.inputReason": "En attente : {reason}",
+  "AdminImports.inputReason": "En attente : <reason>{reason}</reason>",
   "AdminImports.committing": "Enregistrement",
   "AdminImports.committed": "Enregistré",
   "AdminImports.undone": "Annulé",
@@ -2018,7 +2197,7 @@ export default {
   "AdminNewsletter.confirmedHint": "Confirmés, reçoivent les numéros dans leur langue",
   "AdminNewsletter.pendingHint": "E-mail de confirmation en route",
   "AdminNewsletter.joined": {
-    "one": "Inscrits, dernier jour",
+    "one": "Inscrits, sur {count} jour",
     "many": "Inscrits, {count} derniers jours",
     "other": "Inscrits, {count} derniers jours",
   },
@@ -2040,7 +2219,7 @@ export default {
     "other": "−{n} en {count} jours",
   },
   "AdminNewsletter.chartLabel": {
-    "one": "Abonnés en fin de journée, le dernier jour",
+    "one": "Abonnés en fin de journée, sur {count} jour",
     "many": "Abonnés en fin de journée, les {count} derniers jours",
     "other": "Abonnés en fin de journée, les {count} derniers jours",
   },
@@ -2098,9 +2277,8 @@ export default {
     "other": "{count} appareils",
   },
   "AdminPersonTabs.noDevices": "Aucun appareil ne reçoit de notifications push.",
-  "AdminPersonTabs.device": "Appareil <device>{device}</device>",
   "AdminPersonTabs.deviceDates": "Ajouté <added></added>, renouvelé <renewed></renewed>",
-  "AdminPersonTabs.removeDevice": "Retirer l’appareil {device}",
+  "AdminPersonTabs.removeDevice": "Retirer {device}",
   "AdminPersonTabs.loadingNotifications": "Chargement des notifications",
   "AdminPersonTabs.noNotifications": "Aucune notification.",
   "AdminPersonTabs.notificationCount": {
@@ -2109,7 +2287,7 @@ export default {
     "other": "{count} notifications, non lues : {unread}.",
   },
   "AdminPersonTabs.newestShown": {
-    "one": "La plus récente est ci-dessous.",
+    "one": "La plus récente ({count}) est ci-dessous.",
     "many": "Les {count} plus récentes sont ci-dessous.",
     "other": "Les {count} plus récentes sont ci-dessous.",
   },
@@ -2150,6 +2328,7 @@ export default {
   "AdminShortcuts.newPost": "Nouvel article",
   "AdminShortcuts.sharingChannels": "Aller aux canaux de partage",
   "AdminShortcuts.newUploadToken": "Nouveau jeton d’envoi",
+  "AdminShortcuts.newOperatorToken": "Nouveau jeton d’opérateur",
   "AdminShortcuts.addChannel": "Ajouter un canal de partage",
   "AdminShortcuts.needsSharing": "Articles à partager",
   "AdminShortcuts.nextRow": "Canal suivant",
@@ -2207,7 +2386,7 @@ export default {
   "AdminSystem.retrying": "En attente de nouvel essai",
   "AdminSystem.scheduled": "Planifiées",
   "AdminSystem.failedDays": {
-    "one": "Échecs, dernier jour",
+    "one": "Échecs, sur {count} jour",
     "many": "Échecs, {count} derniers jours",
     "other": "Échecs, {count} derniers jours",
   },
@@ -2232,6 +2411,9 @@ export default {
   "AdminSystem.signUp": "Inscription",
   "AdminSystem.signUpOpen": "Ouverte à tous",
   "AdminSystem.signUpInvite": "Sur invitation uniquement",
+  "AdminSystem.botCheck": "Vérification anti-robot",
+  "AdminSystem.botCheckOn": "Activée",
+  "AdminSystem.botCheckOff": "Désactivée",
   "AdminUser.notFound": "Utilisateur introuvable",
   "AdminUser.thePerson": "La personne",
   "AdminUser.doneBlock": "{name} est bloqué et déconnecté partout.",
@@ -2286,6 +2468,9 @@ export default {
   "AdminUser.address": "Adresse e-mail",
   "AdminUser.role": "Rôle",
   "AdminUser.status": "Statut",
+  "AdminUser.twoFactor": "Double authentification",
+  "AdminUser.twoFactorOn": "Activée",
+  "AdminUser.twoFactorOff": "Désactivée",
   "AdminUser.telegram": "Telegram",
   "AdminUser.telegramLinked": "Associé <when></when>",
   "AdminUser.notLinked": "Non associé",

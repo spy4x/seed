@@ -13,8 +13,9 @@ const MADE = `0190a000-0000-7000-8000-0000000000aa`
  * Runs `choice` against ports that record each call by name. A create resolves {@link MADE}, or
  * `null` with `refused`.
  */
-async function run(choice: SearchChoice, refused = false): Promise<string[]> {
+async function run(choice: SearchChoice, refused = false, stay = false): Promise<string[]> {
   const calls: string[] = []
+  const going: Promise<void>[] = []
   const record = (name: string) => (...args: unknown[]) =>
     void calls.push([name, ...args].join(` `))
   const create = (name: string) => (...args: unknown[]) => {
@@ -23,6 +24,11 @@ async function run(choice: SearchChoice, refused = false): Promise<string[]> {
   }
   const ports: ChoicePorts = {
     navigate: record(`navigate`),
+    // The leave guard: "Leave" runs `go`, "Stay" drops it.
+    leave: (go) => {
+      if (stay) calls.push(`stay`)
+      else going.push(Promise.resolve(go()))
+    },
     currentGroupId: HOME,
     selectGroup: record(`selectGroup`),
     switchGroup: record(`switchGroup`),
@@ -38,6 +44,7 @@ async function run(choice: SearchChoice, refused = false): Promise<string[]> {
     install: record(`install`),
   }
   await runChoice(choice, ports)
+  await Promise.all(going)
   return calls
 }
 
@@ -67,7 +74,17 @@ describe(`runChoice`, () => {
       `selectGroup ${STUDIO}`,
       `navigate /notes/n1`,
     ])
-    expect(await run({ kind: `note`, noteId: `n1`, groupId: HOME })).toEqual([`navigate /notes/n1`])
+    expect(await run({ kind: `note`, noteId: `n1`, groupId: HOME })).toEqual([
+      `navigate /notes/n1`,
+    ])
+  })
+
+  it(`leaves the group and the page alone when the person stays on the note they are typing`, async () => {
+    const note: SearchChoice = { kind: `note`, noteId: `n1`, groupId: STUDIO }
+    expect(await run(note, false, true)).toEqual([`stay`])
+    expect(await run({ kind: `page`, href: `/tags` }, false, true)).toEqual([`stay`])
+    expect(await run({ kind: `quick-create`, entity: `group`, title: `x`, now: true }, false, true))
+      .toEqual([`fillForm group x`, `createFromForm group`, `stay`])
   })
 
   describe(`a quick-create pick`, () => {

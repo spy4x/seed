@@ -1,12 +1,12 @@
 # Restore from a backup
 
-> Also on the website: [seedsaas.com/docs/restore](https://seedsaas.com/docs/restore).
-
 How to bring back the database, the file store and the web push keys from the backup, on the same
 server or a new one, and how to rehearse it.
 
-**You need** a backup set up as [Backups](backups.md) says. Run every command on the server, in the
-app's directory. `<db>` is `DB_NAME` and `<project>` is `PROJECT` from the env file.
+**You need** a backup: the bundled one set up as [Backups](backups.md) says, or a copy made by your
+own tool ([From a copy made by another tool](#from-a-copy-made-by-another-tool)). Run every command
+on the server, in the app's directory. `<db>` is `DB_NAME` and `<project>` is `PROJECT` from the
+env file.
 
 ## Restore
 
@@ -16,7 +16,7 @@ never overwritten.
 1. Stop everything that uses the database:
 
    ```sh
-   deno task compose stop api worker backup postgres-prometheus-exporter
+   deno task compose stop api worker backup postgres-prometheus-exporter pgbouncer
    ```
 
 2. Rename the current database and create an empty one:
@@ -56,11 +56,19 @@ Restore the files from the same backup run as the database. Even then, a file up
 before the backup can be named by the database but missing from the store: the store comes back as
 its newest hourly metadata copy.
 
+Garage's directory belongs to root, and the deploy user from [Deploy](deploy.md) has no `sudo`. The
+`docker` group lets it run a command as root in a throwaway container, so define `as_root` once in
+the shell you restore from:
+
+```sh
+as_root() { docker run --rm -v "$PWD:/app:z" -w /app docker.io/library/alpine:3 "$@"; }
+```
+
 1. Stop Garage and set its directory aside:
 
    ```sh
    deno task compose stop garage
-   sudo mv .volumes/garage .volumes/garage-before-restore
+   as_root mv .volumes/garage .volumes/garage-before-restore
    ```
 
 2. List the file store's snapshots, and choose the one whose time matches the database's:
@@ -81,15 +89,16 @@ its newest hourly metadata copy.
    Garage:
 
    ```sh
-   sudo mkdir -p .volumes/garage/meta
-   sudo mv restored-files/run/files/data .volumes/garage/data
-   sudo cp "$(ls -d restored-files/run/files/meta/snapshots/* | tail -n 1)/db.sqlite" \
+   as_root mkdir -p .volumes/garage/meta
+   as_root mv restored-files/run/files/data .volumes/garage/data
+   as_root cp "$(ls -d restored-files/run/files/meta/snapshots/* | tail -n 1)/db.sqlite" \
      .volumes/garage/meta/db.sqlite
-   sudo chown -R root:root .volumes/garage && rm -r restored-files
+   as_root chown -R root:root .volumes/garage && as_root rm -r restored-files
    deno task compose up -d garage
    ```
 
-5. When the files have proven right, delete `.volumes/garage-before-restore`.
+5. When the files have proven right, delete `.volumes/garage-before-restore` with
+   `as_root rm -r .volumes/garage-before-restore`.
 
 Nothing else of `meta` is needed: Garage starts a fresh layout and finds the blocks by their hash.
 
@@ -117,6 +126,38 @@ newest snapshot.
 4. Finish the database restore from step 6.
 5. Restore the file store as above, from the same night as the database.
 6. Put `backup` back into `COMPOSE_PROFILES` and deploy again.
+
+## From a copy made by another tool
+
+The steps above read restic snapshots. With a copy your own tool made, as
+[Using your own backup tool](backups.md#using-your-own-backup-tool) says, first take `db.dump` and
+`vapid.json` from your tool into the app's directory, then:
+
+1. Set the database aside, as [Restore](#restore) steps 1 and 2 say.
+2. Load the dump into the empty database:
+
+   ```sh
+   deno task compose cp ./db.dump db:/tmp/db.dump
+   deno task compose exec -T db pg_restore --no-owner --exit-on-error --single-transaction \
+     -d <db> /tmp/db.dump
+   deno task compose exec -T db rm /tmp/db.dump
+   ```
+
+3. Put the web push keys back, owned by uid 1000, as the containers are:
+
+   ```sh
+   sudo install -m 600 -o 1000 -g 1000 vapid.json infra/configs/vapid.json
+   ```
+
+4. Finish as [Restore](#restore) steps 6 and 7 say.
+5. Put the file store back as [The file store](#the-file-store) steps 1, 4 and 5 say, with your
+   copy in place of `restored-files/run/files`: the blocks go to `.volumes/garage/data`, and the
+   newest `meta/snapshots/*/db.sqlite` to `.volumes/garage/meta/db.sqlite`. Leave out the
+   `rm -r restored-files` there, and delete your copy once the files have proven right.
+
+To rehearse, load the dump into a spare database instead, as
+[Rehearse a restore](#rehearse-a-restore) says, with the `pg_restore` line above and
+`-d <db>_restore_test`.
 
 ## Rehearse a restore
 

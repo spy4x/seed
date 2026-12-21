@@ -4,8 +4,9 @@ import { renderToString } from "preact-render-to-string"
 import { PRO_PLAN_ID } from "@domain/billing"
 import { BillingInterval, PricingTable } from "@spy4x/preact-ui/billing"
 import { siteTranslator } from "../languages.ts"
-import { demoPlans, demoSavings } from "./pricing-demo-plans.tsx"
-import { TEST_PLANS } from "../../../libs/domain/billing/test-plans.ts"
+import { SiteLanguage } from "../use-site.tsx"
+import { demoPlans, demoSavings, PricingDemoPlans } from "./pricing-demo-plans.tsx"
+import { TEST_PLANS, TEST_USER_PLAN } from "../../../libs/domain/billing/test-plans.ts"
 
 const t = siteTranslator(`en`)
 
@@ -33,6 +34,14 @@ describe("demoPlans", () => {
     ])
   })
 
+  it("lists no plan a person pays for, nor its saving", () => {
+    const personal = { ...TEST_USER_PLAN, amount: 500, yearlyAmount: 4000 }
+    const catalog = [...TEST_PLANS, personal]
+
+    expect(demoPlans(t, catalog).map((plan) => plan.id)).toEqual(TEST_PLANS.map((plan) => plan.id))
+    expect(demoSavings(t, catalog)).toEqual([])
+  })
+
   it("turns on the table's own Monthly/Yearly toggle, monthly first", () => {
     const html = renderToString(<PricingTable plans={demoPlans(t, YEARLY)} />)
 
@@ -47,7 +56,7 @@ describe("demoPlans", () => {
 describe("demoSavings", () => {
   it("gives both prices and the saving for a plan sold yearly", () => {
     expect(demoSavings(t, YEARLY)).toEqual([
-      `Pro costs $4.00 a month or $40.00 a year: $8.00 less than paying monthly.`,
+      `Pro costs $4 a month or $40 a year: $8 less than paying monthly.`,
     ])
   })
 
@@ -58,5 +67,19 @@ describe("demoSavings", () => {
 
     expect(demoSavings(t, TEST_PLANS)).toEqual([])
     expect(demoSavings(t, even)).toEqual([])
+  })
+})
+
+describe("PricingDemoPlans", () => {
+  it("says under the plans that their prices include tax", () => {
+    const html = renderToString(
+      <SiteLanguage language="en">
+        <PricingDemoPlans />
+      </SiteLanguage>,
+    )
+
+    expect(html).toContain(
+      `<p class="text-sm text-muted">Prices include VAT and sales tax where they apply.</p>`,
+    )
   })
 })

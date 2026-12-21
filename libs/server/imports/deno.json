@@ -1,6 +1,6 @@
 {
   "tasks": {
-    "check": "deno check import-kind.ts registry.ts postgres-import-repository.ts import-jobs.ts admin-imports.ts",
+    "check": "deno check import-kind.ts registry.ts postgres-import-repository.ts import-jobs.ts admin-imports.ts import-movable.ts",
     "test": "deno test import-kind.test.ts"
   }
 }

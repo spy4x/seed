@@ -142,6 +142,7 @@ alone: to the middle of the gap within 0.1 s, or where touching words meet. It n
 | `energy.txt`                  | The audio's RMS level per 10 ms, where the cuts find quiet moments    |
 | `brief.md`, `edit-list.json`  | The request for the edit list, and the list                           |
 | `claude-reply.txt`            | Claude's raw reply, when Claude was asked                             |
+| `review.json`                 | Words, kept ranges, cuts with reasons, chapters, Short, titles: sent  |
 
 ## Sending the cut
 
@@ -157,6 +158,9 @@ deno task video:send <slug> <folder>             # the post's slug, the folder v
 - **What goes up.** `long.mp4` as the post's video and `short.mp4` as its Short, each in parts
   straight to the file store. Then the long video's title (the first option of `titles.md`), its
   description (`description.md`) and the chapters read from the description's timestamp lines.
+  Last, `review.json` (what was cut and why, in recording seconds) for the cut it sent or found,
+  whatever its status; a rerun sends it again. A folder without one logs a line and goes on, and a
+  file over 4 MiB stops the command, naming it.
 - **Resuming.** Stopped halfway, the same command picks up where it left off: the server lists the
   parts it already has and only the missing ones are sent. A file the server already holds as the
   current cut, with the same size, is skipped, so a rerun after a finished send sends nothing.
@@ -165,9 +169,9 @@ deno task video:send <slug> <folder>             # the post's slug, the folder v
 - **At the end** it prints the admin link to the post.
 - **Errors.** A missing or refused token names `SEED_UPLOAD_TOKEN`; a missing address names
   `SEED_ADMIN_URL`. The token is never printed.
-- **Not sent yet.** The captions (`long.srt`), thumbnails, `transcript.md` and `edit-list.json`
-  wait for the review step ([#1195](https://github.com/spy4x/seed/issues/1195)), which decides
-  where they live.
+- **Not sent yet.** The captions (`long.srt`) and the thumbnails wait for
+  [#1809](https://github.com/spy4x/seed/issues/1809). Until then an operator uploads WebVTT captions and a thumbnail through the
+  approval routes ([blog.md, "Approval"](blog.md#approval)).
 
 The tests (`infra/scripts/video-send.test.ts`) drive the whole command against a fake server.
 

@@ -17,10 +17,16 @@ const LIBRARY = "@spy4x/platform/api"
 /** The two files that are the one way: the wrapper, and the bound request it sends every call through. */
 const THE_ONE_WAY = ["apps/spa/src/state/api.ts", "apps/spa/src/state/realtime-call.ts"]
 /**
- * Files that may call the browser's `fetch`: the newsletter's routes are public and have no
- * session, so there is no user to name.
+ * Files that may call the browser's `fetch`: the newsletter's routes and the weekly digest's
+ * `/api/weekly-digest/unsubscribe` route are public and have no session, so there is no user to
+ * name.
  */
 const PUBLIC_REQUESTS = ["apps/spa/src/state/subscribers.ts"]
+/** The only files that name `publicFetch`: its definition, and the unsubscribe call that uses it. */
+const PUBLIC_FETCH_USERS = [
+  "apps/spa/src/state/subscribers.ts",
+  "apps/spa/src/state/unsubscribe.ts",
+]
 
 /** Whether `source` imports a value, not only types, from the library's REST module. */
 function importsTheLibraryFunction(source: string): boolean {
@@ -66,15 +72,22 @@ Deno.test("only the SPA's one REST function uses the library's apiFetch", async 
     .filter(([, source]) => importsTheLibraryFunction(source))
     .map(([file]) => file)
   // Both must be found: an empty walk, or a moved wrapper, would otherwise pass silently.
-  expect(users).toEqual(THE_ONE_WAY)
+  expect(
+    users,
+    `Only the SPA's one REST function imports the library's apiFetch (tests/spa-reads.test.ts); make each other file below call apiFetch from apps/spa/src/state/api.ts.`,
+  ).toEqual(THE_ONE_WAY)
 })
 
 Deno.test("the SPA's one REST function sends every request, read or write, through apiAsUser", async () => {
   const wrapper = await Deno.readTextFile(`${ROOT}${THE_ONE_WAY[0]}`)
-  expect(wrapper).toMatch(/return\s+apiAsUser</)
+  const fix =
+    `The SPA's one REST function sends every request through apiAsUser, which names the user (tests/spa-reads.test.ts); in ${
+      THE_ONE_WAY[0]
+    }, return apiAsUser(...) and never call the library's send.`
+  expect(wrapper, fix).toMatch(/return\s+apiAsUser</)
   // The library's function is imported but never called: a branch that sends a write as it is
   // would name nobody.
-  expect(wrapper).not.toMatch(/\bsend\s*(<[^>]*>)?\s*\(/)
+  expect(wrapper, fix).not.toMatch(/\bsend\s*(<[^>]*>)?\s*\(/)
 })
 
 Deno.test("no SPA file reads or writes with the browser's fetch", async () => {
@@ -86,7 +99,23 @@ Deno.test("no SPA file reads or writes with the browser's fetch", async () => {
       if (!PUBLIC_REQUESTS.includes(file)) callers.push(file)
     }
   }
-  expect(callers).toEqual([])
+  expect(
+    callers,
+    `No SPA file calls the browser's fetch, which skips the user check (tests/spa-reads.test.ts); call apiFetch from apps/spa/src/state/api.ts in each file below.`,
+  ).toEqual([])
+})
+
+Deno.test("no SPA file but the two public-route files names publicFetch", async () => {
+  const namers = (await spaSources())
+    .filter(([, source]) => /\bpublicFetch\b/.test(source))
+    .map(([file]) => file)
+  // Both must be found: an empty walk, or a moved definition, would otherwise pass silently.
+  expect(
+    namers,
+    `Only the sessionless public routes use publicFetch, which skips the user check (tests/spa-reads.test.ts); call apiFetch from apps/spa/src/state/api.ts in each file below that is not in ${
+      PUBLIC_FETCH_USERS.join(` or `)
+    }.`,
+  ).toEqual(PUBLIC_FETCH_USERS)
 })
 
 Deno.test("the scan finds a browser fetch that writes, and leaves a store's own request alone", () => {
@@ -102,10 +131,12 @@ Deno.test("the SPA draws every route from the route table", async () => {
   const drawn = (await spaSources())
     .map(([file, source]) => [file, source.match(/<Route[\s/>](?!`)/g)?.length ?? 0])
     .filter(([, count]) => count !== 0)
-  expect(drawn).toEqual([["apps/spa/src/app.tsx", 1]])
+  const fix =
+    `The SPA draws every route from the route table, so the sign-in gate knows each page (tests/spa-reads.test.ts); add the page to the table and remove each hand-written <Route> below.`
+  expect(drawn, fix).toEqual([["apps/spa/src/app.tsx", 1]])
   const app = await Deno.readTextFile(`${ROOT}apps/spa/src/app.tsx`)
   // The table, less the notes example's routes when the product turns it off (`spaRoutePaths`).
-  expect(app).toMatch(
+  expect(app, fix).toMatch(
     /spaRoutePaths\(notesOn\(\)\)\.map\(\(path\) => \(\s*<Route key=\{path\} path=\{path\}>/,
   )
 })

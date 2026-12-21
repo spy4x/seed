@@ -22,6 +22,7 @@ import {
 } from "@server/groups/group-change-log.ts"
 import { recordTombstones } from "@server/groups/group-changes.ts"
 import { writeAuditEvent } from "@server/groups/audit.ts"
+import { asPool } from "../db/as-pool.ts"
 
 interface TagRow extends postgres.Row, Tag {}
 
@@ -86,7 +87,12 @@ function isNameTaken(error: unknown): boolean {
  * note's version or sequence moves (ADR 003, section 5, rule 3).
  */
 export class PostgresTagRepository implements TagRepository {
-  constructor(private readonly sql: postgres.Sql) {}
+  private readonly sql: postgres.Sql
+
+  /** Takes the pool or a transaction handle; see {@link asPool}. */
+  constructor(sql: postgres.Sql | postgres.TransactionSql) {
+    this.sql = asPool(sql)
+  }
 
   /** Counts each tag's live notes through `idx_note_tags_tag`; a deleted note does not count. */
   async list(groupId: string): Promise<ListedTag[]> {
@@ -137,19 +143,20 @@ export class PostgresTagRepository implements TagRepository {
         const repository = new PostgresTagRepository(transaction)
         await assertWriterNow(transaction, input.groupId, actorId)
         // The id is the primary key, so a retry of this request inserts nothing; the name is
-        // unique too, and a name clash raises the unique violation handled below.
-        const inserted = (
-          await transaction<{ id: string }[]>`
+        // unique too, and a name clash raises the unique violation handled below. A taken id
+        // answers the tag already there, only when it is of this group.
+        const row = (
+          await transaction<(TagRow & { created: boolean })[]>`
             INSERT INTO tags (
               id, group_id, name, color, change_sequence, created_by_user_id, updated_by_user_id
             ) VALUES (
               ${input.id}, ${input.groupId}, ${input.name}, ${input.color}, 1, ${actorId}, ${actorId}
             )
-            ON CONFLICT (id) DO NOTHING
-            RETURNING id
+            ON CONFLICT (id) DO SELECT WHERE tags.group_id = EXCLUDED.group_id
+            RETURNING ${repository.columns()}, old.id IS NULL AS created
           `
         )[0]
-        if (inserted) {
+        if (row?.created) {
           // A retry of a create that landed inserts nothing, so it is neither counted nor refused.
           assertTagRoom(await repository.count(input.groupId))
           const tag = await repository.stamp(
@@ -170,12 +177,11 @@ export class PostgresTagRepository implements TagRepository {
           })
           return { tag, created: true }
         }
-        const existing = await repository.get(input.groupId, input.id)
         if (
-          existing && existing.createdByUserId === actorId && existing.name === input.name &&
-          existing.color === input.color
+          row && row.createdByUserId === actorId && row.name === input.name &&
+          row.color === input.color
         ) {
-          return { tag: existing, created: false }
+          return { tag: toTag(row), created: false }
         }
         throw new TagError("ID_ALREADY_EXISTS", "Tag id is already in use")
       })

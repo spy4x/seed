@@ -161,6 +161,23 @@ describe("useUndoToast", () => {
     expect(toasts.list.value).toHaveLength(0)
   })
 
+  it("does not take the note back with Ctrl Z after returning past the deadline", async () => {
+    const { store, undo, undone } = fakeStore()
+    await mount(store)
+    await act(() => {
+      undo.value = { id: "n1", title: "Milk", until: Date.now() + 10_000 }
+    })
+    await act(() => render(null, root!))
+    // The deadline passes while another page is open.
+    undo.value = { id: "n1", title: "Milk", until: Date.now() - 1 }
+
+    await mount(store)
+    await pressCtrl("z")
+
+    expect(undone).toEqual([])
+    expect(undo.value).toBeNull()
+  })
+
   it("does not bring back a toast the person dismissed when they return to the list", async () => {
     const { store, undo } = fakeStore()
     await mount(store)

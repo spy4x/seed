@@ -1,6 +1,7 @@
 /**
  * Queues one issue for a mailing list: `deno task subscribers:send <list> <issue.json | ->`, run in
- * the worker container (`docker exec -i <worker> deno task subscribers:send news - < issue.json`).
+ * the worker container. From the project folder, with the issue on the host:
+ * `deno task compose exec -T worker deno task subscribers:send news - < issue.json`.
  * The issue's shape is `subscriberIssueSchema` (libs/server/jobs/subscriber-issue.ts). The worker's
  * `subscribers.send-issue` job then mails it; running the same issue again mails only the
  * subscribers the earlier runs missed.
@@ -8,7 +9,7 @@
 import postgres from "postgres"
 import { type } from "arktype"
 import { createSqlFromEnv } from "@spy4x/server/db"
-import { postgresEnv } from "../api/services/db-direct.ts"
+import { postgresEnv } from "../../libs/server/db/postgres-env.ts"
 import { exitProcess, processArgs, processEnv, processStdin } from "@spy4x/platform/server/process"
 import { runtimeFileSystem } from "@spy4x/platform/server/runtime-fs"
 import { isSubscriberList, SUBSCRIBER_LISTS } from "@domain/subscribers"

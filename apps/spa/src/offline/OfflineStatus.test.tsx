@@ -67,6 +67,7 @@ async function mountStrip(
   storage: ReturnType<typeof createMemoryStorage>,
   translator?: Translator<string>,
   Frame: (props: { children: ComponentChildren }) => ComponentChildren = ({ children }) => children,
+  groupId = "g-1",
 ) {
   const layer = startOffline(
     7,
@@ -79,7 +80,7 @@ async function mountStrip(
   const strip = (
     <Frame>
       <OfflineStatus
-        groupId="g-1"
+        groupId={groupId}
         groups={GROUPS}
         onResolved={() => {}}
         onReview={(groupId) => reviewed.push(groupId)}
@@ -236,7 +237,10 @@ describe("OfflineStatus", () => {
   it("tells the person a tag was taken off their notes, until they dismiss it", async () => {
     const layer = await mountStrip(createMemoryStorage())
     await act(() => {
-      layer.notices.value = [{ key: `OfflineStatus.tagTakenOff`, values: { count: 2 } }]
+      layer.notices.value = [{
+        id: "n-1",
+        message: { key: `OfflineStatus.tagTakenOff`, values: { count: 2 } },
+      }]
     })
     expect(root!.querySelector("[data-e2e=sync-notice]")?.textContent).toContain(
       "A tag you created offline could not be saved, so we removed it from 2 notes.",
@@ -246,6 +250,29 @@ describe("OfflineStatus", () => {
       ;(root!.querySelector("[data-e2e=sync-notice-dismiss]") as HTMLElement).click()
     })
     expect(root!.querySelector("[data-e2e=sync-notice]")).toBeNull()
+  })
+
+  it("keeps the other two notice elements when the middle of three notices is dismissed", async () => {
+    const layer = await mountStrip(createMemoryStorage())
+    await act(() => {
+      layer.notices.value = [
+        { id: "n-1", message: { key: `OfflineStatus.tagTakenOff`, values: { count: 1 } } },
+        { id: "n-2", message: { key: `OfflineStatus.tagTakenOff`, values: { count: 2 } } },
+        { id: "n-3", message: { key: `OfflineStatus.tagTakenOff`, values: { count: 3 } } },
+      ]
+    })
+    const before = [...root!.querySelectorAll("[data-e2e=sync-notice]")]
+    expect(before).toHaveLength(3)
+
+    await act(() => {
+      ;(before[1].querySelector("[data-e2e=sync-notice-dismiss]") as HTMLElement).click()
+    })
+    const after = [...root!.querySelectorAll("[data-e2e=sync-notice]")]
+    expect(after).toHaveLength(2)
+    expect(after[0] === before[0]).toBe(true)
+    expect(after[1] === before[2]).toBe(true)
+    expect(after[0].textContent).toContain("1 note")
+    expect(after[1].textContent).toContain("3 notes")
   })
   it("shows a conflict and its stored message in the person's language", async () => {
     const storage = createMemoryStorage()
@@ -540,11 +567,79 @@ describe("OfflineStatus", () => {
     const layer = await mountStrip(createMemoryStorage(), RU)
 
     await act(() => {
-      layer.notices.value = [{ key: `OfflineStatus.tagTakenOff`, values: { count: 2 } }]
+      layer.notices.value = [{
+        id: "n-ru",
+        message: { key: `OfflineStatus.tagTakenOff`, values: { count: 2 } },
+      }]
     })
     expect(root!.querySelector("[data-e2e=sync-notice]")?.textContent).toContain(
       "сняли её с 2 заметок",
     )
     expect(root!.querySelector("[data-e2e=sync-notice-dismiss]")?.textContent).toBe("Скрыть")
+  })
+})
+
+/** Queues a tag the server refused in `groupId`, and one note per id in `noteIds` that names it. */
+async function holdNotes(
+  storage: ReturnType<typeof createMemoryStorage>,
+  groupId: string,
+  noteIds: string[],
+) {
+  const tagId = `t-${groupId}`
+  const device = storage.of(7)
+  await device.tagsQueue.putEntry({
+    ...TAG_CONFLICT,
+    key: `tag-${groupId}`,
+    entityId: tagId,
+    kind: "create",
+    payload: { groupId, name: "Mine", color: "#b91c1c" },
+    attempted: true,
+    conflict: { reason: "rejected", message: "Name taken." },
+  } as never)
+  for (const noteId of noteIds) {
+    await device.queue.putEntry({
+      key: `note-${noteId}`,
+      entityId: noteId,
+      kind: "create",
+      baseVersion: 0,
+      payload: { groupId, title: "Plan", body: "", tagIds: [tagId] },
+      attempted: false,
+      status: "pending",
+      queuedAt: "2026-10-01T08:00:00.000Z",
+    } as never)
+  }
+}
+
+describe("OfflineStatus held notes", () => {
+  it("shows nothing about a note held in another group", async () => {
+    const storage = createMemoryStorage()
+    await holdNotes(storage, "g-2", ["n-1"])
+
+    await mountStrip(storage)
+
+    expect(root!.querySelector("[data-e2e=sync-waiting]") === null).toBe(true)
+  })
+
+  it("counts a note held in the group the person is viewing", async () => {
+    const storage = createMemoryStorage()
+    await holdNotes(storage, "g-2", ["n-1"])
+
+    await mountStrip(storage, undefined, undefined, "g-2")
+
+    expect(root!.querySelector("[data-e2e=sync-waiting]")?.textContent).toContain(
+      "A note is waiting",
+    )
+  })
+
+  it("counts only this group's held notes when two groups hold some", async () => {
+    const storage = createMemoryStorage()
+    await holdNotes(storage, "g-1", ["n-1"])
+    await holdNotes(storage, "g-2", ["n-2", "n-3"])
+
+    await mountStrip(storage)
+
+    expect(root!.querySelector("[data-e2e=sync-waiting]")?.textContent).toContain(
+      "A note is waiting",
+    )
   })
 })

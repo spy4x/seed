@@ -15,7 +15,7 @@ import { createFeedbackSendHandler } from "../../apps/api/features/feedback/hand
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * In-app feedback (#781) against a real Postgres with every migration applied: the send with its
+ * In-app feedback against a real Postgres with every migration applied: the send with its
  * idempotency key, the admin list by status, marking done and new with their audit rows, the
  * column checks, and what a deleted account takes with it.
  *

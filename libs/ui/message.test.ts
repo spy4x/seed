@@ -3,14 +3,28 @@ import { describe, it } from "@std/testing/bdd"
 import { createTranslator } from "@spy4x/platform/universal/i18n"
 import type { ErrorReason } from "@domain/errors"
 import { REALTIME_ERROR_CODES } from "@spy4x/realtime"
+import app from "@i18n/app/en.ts"
+import appDe from "@i18n/app/de.ts"
 import errors from "@i18n/errors/en.ts"
+import errorsDe from "@i18n/errors/de.ts"
 import errorsRu from "@i18n/errors/ru.ts"
-import { errorText, fieldText, fieldTexts, known } from "./message.ts"
+import { errorText, fieldText, fieldTexts, known, messageText } from "./message.ts"
 
 const ENGLISH = createTranslator({ language: `en`, catalogs: [{ source: errors }] })
 const RUSSIAN = createTranslator({
   language: `ru`,
   catalogs: [{ source: errors, translation: errorsRu }],
+})
+const APP_ENGLISH = createTranslator({
+  language: `en`,
+  catalogs: [{ source: app }, { source: errors }],
+})
+const APP_GERMAN = createTranslator({
+  language: `de`,
+  catalogs: [
+    { source: app, translation: appDe },
+    { source: errors, translation: errorsDe },
+  ],
 })
 
 /**
@@ -19,11 +33,15 @@ const RUSSIAN = createTranslator({
  */
 const REASONS: Record<ErrorReason, true> = {
   ADDRESS_NOT_PROVEN: true,
+  AI_BUDGET_SPENT: true,
+  AI_FAILED: true,
+  AI_OFF: true,
   ALREADY_MEMBER: true,
   ALREADY_SUBSCRIBED: true,
   ATTACHMENT_NOT_FOUND: true,
   AUTH_REQUIRED: true,
   BILLING_DISABLED: true,
+  BOT_CHECK_UNAVAILABLE: true,
   CATEGORY_NOT_EMPTY: true,
   CATEGORY_NOT_FOUND: true,
   CATEGORY_REQUIRED: true,
@@ -38,6 +56,7 @@ const REASONS: Record<ErrorReason, true> = {
   FILE_TOO_LARGE: true,
   FILE_TYPE: true,
   FILES_OFF: true,
+  FREE_GROUP_LIMIT_REACHED: true,
   GIFTED_PLAN: true,
   GROUP_NOT_FOUND: true,
   GROUP_SUBSCRIBED: true,
@@ -47,6 +66,7 @@ const REASONS: Record<ErrorReason, true> = {
   IDEMPOTENCY_IN_PROGRESS: true,
   IDEMPOTENCY_KEY_INVALID: true,
   IDEMPOTENCY_KEY_REUSED: true,
+  IMPORT_BUSY: true,
   IMPORT_REFUSED: true,
   INTERNAL_ERROR: true,
   invalid: true,
@@ -91,12 +111,14 @@ const REASONS: Record<ErrorReason, true> = {
   PLAN_LIMIT_REACHED: true,
   POST_NOT_FOUND: true,
   PROVIDER_ERROR: true,
+  PROVIDER_PROOF_REQUIRED: true,
   provider_refused: true,
   RECORD_FULL: true,
   REQUEST_ORIGIN_INVALID: true,
   result_unknown: true,
   REVISION_NOT_FOUND: true,
   ROLE_INSUFFICIENT: true,
+  ROLE_TOO_HIGH: true,
   SAME_GROUP: true,
   SEARCH_RATE_LIMITED: true,
   SEAT_PRICE_NOT_ACCEPTED: true,
@@ -107,7 +129,6 @@ const REASONS: Record<ErrorReason, true> = {
   SLUG_TAKEN: true,
   SLUG_UNCHANGED: true,
   SOURCE_NOT_FOUND: true,
-  SUBSCRIPTION_RENEWS: true,
   TAG_LIMIT_REACHED: true,
   TAG_NAME_TAKEN: true,
   TAG_NOT_FOUND: true,
@@ -129,8 +150,12 @@ const REASONS: Record<ErrorReason, true> = {
   UTM_SOURCE_TAKEN: true,
   validation: true,
   VERSION_CONFLICT: true,
+  VIDEO_ALREADY_SENT: true,
+  VIDEO_CUT_CHANGED: true,
+  VIDEO_NOT_APPROVED: true,
   VIDEO_NOT_DRAFT: true,
   VIDEO_NOT_FOUND: true,
+  VIEW_ONLY: true,
 }
 
 describe(`errors`, () => {
@@ -223,5 +248,31 @@ describe(`errors`, () => {
     const refusal = { code: `bad_request`, message: `Field.required` }
     expect(errorText(ENGLISH, refusal)).toBe(`Field.required`)
     expect(errorText(ENGLISH, { ...refusal, reason: `__proto__` })).toBe(`Field.required`)
+  })
+})
+
+describe(`messageText (#1630)`, () => {
+  it(`renders literal server text equal to a catalog key as the server text, never as the key's sentence`, () => {
+    expect(messageText(APP_ENGLISH, { text: `NoteMessages.titleRequired` })).toBe(
+      `NoteMessages.titleRequired`,
+    )
+    expect(messageText(APP_GERMAN, { text: `Field.required` })).toBe(`Field.required`)
+    expect(messageText(APP_ENGLISH, { text: `` })).toBeNull()
+  })
+
+  it(`translates keyed messages and API refusals in the translator's current language`, () => {
+    const keyed = { key: `GroupActivity.loadFailed` }
+    expect(messageText(APP_ENGLISH, keyed)).toBe(`Could not load the activity`)
+    expect(messageText(APP_GERMAN, keyed)).toBe(`Die Aktivität konnte nicht geladen werden`)
+
+    const refusal = {
+      error: { code: `not_found`, reason: `GROUP_NOT_FOUND`, message: `Group not found` },
+    }
+    expect(messageText(APP_ENGLISH, refusal)).toBe(
+      `This group doesn't exist, or you're no longer in it.`,
+    )
+    expect(messageText(APP_GERMAN, refusal)).toBe(
+      `Diese Gruppe gibt es nicht, oder du bist nicht mehr dabei.`,
+    )
   })
 })

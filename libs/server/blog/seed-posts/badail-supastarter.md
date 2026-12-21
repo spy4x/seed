@@ -59,7 +59,7 @@ PostgreSQL افتراضيًا، وفي [التوثيق](https://supastarter.dev/
 | [Seed](https://github.com/spy4x/seed)                          | مجاني                                     | MIT                         | Hono وPreact؛ Postgres                      | نعم، لكل عضو      | خادمك الخاص، Docker Compose             |
 | [Makerkit](https://makerkit.dev/pricing)                       | 299 أو 599 دولارًا (السعر المعلن 349، 649) | مدفوع؛ نسخة Lite بترخيص MIT | Next.js أو React Router أو TanStack Start   | نعم، لكل مقعد     | يوصي بـ Vercel؛ Cloudflare وDocker وVPS |
 | [Next.js SaaS Starter](https://github.com/nextjs/saas-starter) | مجاني                                     | MIT                         | Next.js وDrizzle؛ Postgres                  | Owner وMember     | Vercel                                  |
-| [Open SaaS](https://github.com/wasp-lang/open-saas)            | مجاني                                     | MIT                         | Wasp (React وNode.js وPrisma)؛ Postgres     | غير مذكور         | Railway أو Fly.io، أو أي استضافة        |
+| [Open SaaS](https://github.com/wasp-lang/open-saas)            | مجاني                                     | MIT                         | Wasp مع React وNode.js وPrisma؛ Postgres    | غير مذكور         | Railway أو Fly.io، أو أي استضافة        |
 
 "غير مذكور" يعني أن صفحات المنتج لا تذكره، لا أنه مستحيل الإضافة. تشطب صفحة أسعار Makerkit سعرَي 349
 و649 دولارًا وتطلب 299 و599، بينما لا تزال أسئلتها الشائعة تذكر 349 و649. وفي [صفحة المقارنة](/ar/compare) جدول بـ 19 ميزة لستة قوالب.

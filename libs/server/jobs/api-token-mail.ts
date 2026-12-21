@@ -1,5 +1,6 @@
 import type postgres from "postgres"
 import type { EmailSender } from "@spy4x/email/sender"
+import type { EmailTrace } from "@spy4x/email/message"
 import { ApiTokenAccess } from "@domain/api-tokens"
 import { apiTokenCreatedMail, type MailBrand } from "../mail/mail.ts"
 import { readMailReader } from "../mail/reader.ts"
@@ -12,8 +13,12 @@ export const API_TOKEN_CREATED_MAIL_JOB = "api-token.created-mail"
  * Queues the mail about token `tokenId` in the caller's transaction, the create's own, so the mail
  * is queued exactly when the token exists.
  */
-export async function enqueueApiTokenCreatedMail(tx: postgres.Sql, tokenId: string): Promise<void> {
-  await enqueueJob(tx, API_TOKEN_CREATED_MAIL_JOB, tokenId, { inMs: 0 })
+export async function enqueueApiTokenCreatedMail(
+  tx: postgres.Sql,
+  tokenId: string,
+  trace?: EmailTrace,
+): Promise<void> {
+  await enqueueJob(tx, API_TOKEN_CREATED_MAIL_JOB, tokenId, { inMs: 0 }, trace)
 }
 
 /** What the token mail job needs. */

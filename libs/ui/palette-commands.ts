@@ -139,6 +139,8 @@ export interface PaletteContext {
   shortcuts: readonly ShortcutRow[]
   /** The group whose Activity the rail shows, or `null` while it shows none. */
   activityGroupId: string | null
+  /** The group whose Billing tab the account menu shows, or `null` while it shows none. */
+  billingGroupId?: string | null
   /** The open page's own commands. */
   pageCommands: readonly PageCommand[]
   /** The person is a guest: "Keep your account" leads the Account commands. */
@@ -196,6 +198,12 @@ const GO_TO: readonly {
     href: (context) =>
       context.activityGroupId === null ? null : GROUP_PATHS.activity(context.activityGroupId),
     aliases: [`history`, `log`, `audit`, `changes`, `активность`, `история`, `журнал`],
+  },
+  {
+    id: "billing",
+    key: `GroupEditor.tabBilling`,
+    href: (context) => context.billingGroupId ? GROUP_PATHS.billing(context.billingGroupId) : null,
+    aliases: [`plan`, `subscription`, `payment`, `оплата`, `подписка`, `тариф`],
   },
   {
     id: "groups",

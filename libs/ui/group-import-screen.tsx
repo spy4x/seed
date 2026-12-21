@@ -19,6 +19,7 @@ import { type Navigate, SCREEN_PATHS, ScreenForm } from "./progressive.tsx"
 import { FORM_WIDTH } from "./tag-editor-screen.tsx"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 import { fieldText, known } from "./message.ts"
 
 /** Where the import page stands: nothing chosen, a file being checked, checked, or refused. */
@@ -38,7 +39,7 @@ export interface GroupImportScreenProps {
   name: string
   onNameChange?: (name: string) => void
   /** Why the name was refused, or `null`. */
-  nameError?: string | null
+  nameError?: Message | null
   /** The import is being written. */
   importing?: boolean
   /** The import stopped: nothing was saved, and the same file can be imported again. */
@@ -331,6 +332,13 @@ function Step(
         <ScreenForm pending={importing} onSubmit={() => props.onImport?.()}>
           <Stack>
             <div data-e2e="group-import-checked">{title}</div>
+            {state.summary.skipped.length > 0 && (
+              <p class="text-muted" data-e2e="group-import-skipped">
+                {t.t(`GroupImport.skipped`, {
+                  contents: fileContents(t, state.summary.skipped, `list`),
+                })}
+              </p>
+            )}
             {
               // Offline, the offline notice says why; "Try again" would only fail again.
               props.importFailed && !offline && (
@@ -344,7 +352,7 @@ function Step(
             <Field
               id="group-import-name"
               label={t.t(`GroupImport.name`)}
-              error={props.nameError}
+              error={messageText(t, props.nameError)}
               required
             >
               <Input

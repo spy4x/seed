@@ -18,6 +18,9 @@ import appEn from "@i18n/app/en.ts"
 import appDe from "@i18n/app/de.ts"
 import uiDe from "@spy4x/preact-ui/i18n/de"
 import systemDe from "@spy4x/preact-system/i18n/de"
+import appAr from "@i18n/app/ar.ts"
+import uiAr from "@spy4x/preact-ui/i18n/ar"
+import systemAr from "@spy4x/preact-system/i18n/ar"
 import {
   AccountDeletionBlockReason,
   type GuestSwitchState,
@@ -90,6 +93,13 @@ const GERMAN: Translator<string> = createTranslator({
   catalogs: english.map((source, index) => ({
     source,
     translation: ([uiDe, systemDe, appDe] as Catalog[])[index],
+  })),
+})
+const ARABIC: Translator<string> = createTranslator({
+  language: `ar`,
+  catalogs: english.map((source, index) => ({
+    source,
+    translation: ([uiAr, systemAr, appAr] as Catalog[])[index],
   })),
 })
 const FORMAT = createFormatters({ locale: `en-GB`, timeZone: `Europe/Berlin`, hourCycle: `h23` })
@@ -282,7 +292,7 @@ const screens: Record<string, VNode> = {
   "sign-up code": (
     <SignUpCodeScreen
       isSignedIn={false}
-      pending={{ email: `ada@example.com`, expiresAt: `2026-10-17T12:15:00.000Z` }}
+      pending={{ email: `ada@example.com`, expiresAt: `2026-10-17T12:15:00.000Z`, label: `🐢🍉🍌` }}
       exists={null}
       minutes={10}
       busy={false}
@@ -299,7 +309,7 @@ const screens: Record<string, VNode> = {
   "sign-up code, an account exists": (
     <SignUpCodeScreen
       isSignedIn={false}
-      pending={{ email: `ada@example.com`, expiresAt: `2026-10-17T12:15:00.000Z` }}
+      pending={{ email: `ada@example.com`, expiresAt: `2026-10-17T12:15:00.000Z`, label: `🐢🍉🍌` }}
       exists={{ email: `ada@example.com`, password: true, providers: [`google`] }}
       minutes={10}
       busy={false}
@@ -505,6 +515,18 @@ describe(`what the server answered, said in the screen's own words`, () => {
       .replace(`{email}`, `ada@example.com`)
     expect(step.textContent).toContain(sentence)
     expect(step.querySelector(`strong bdi`)!.textContent).toBe(`ada@example.com`)
+  })
+
+  it(`a waiting sign-up: the Arabic line names its label, left to right inside the sentence`, async () => {
+    await mount(screens[`sign-up code`], ARABIC)
+    const step = document.querySelector(`[data-e2e=mailed-code-step]`)!
+    const line = appAr[`SignUpCodeScreen.label`].replace(/<\/?label>/g, ``)
+      .replace(`{label}`, `🐢🍉🍌`)
+    // The translator isolates each value between FSI and PDI; the line is compared without them.
+    expect(step.textContent!.replace(/\p{Cf}/gu, ``)).toContain(line)
+    const label = step.querySelector(`[data-e2e=sign-up-code-label]`)!
+    expect(label.textContent).toBe(`🐢🍉🍌`)
+    expect(label.getAttribute(`dir`)).toBe(`ltr`)
   })
 
   it(`a new code: the German sentence names the address, kept apart from the text`, async () => {

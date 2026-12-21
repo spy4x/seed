@@ -1,0 +1,500 @@
+import type { ComponentChildren, JSX } from "preact"
+import { useState } from "preact/hooks"
+import { IconChevronDown } from "@spy4x/preact-icons"
+import { Checkbox } from "@spy4x/preact-ui/checkbox"
+import { Field } from "@spy4x/preact-ui/field"
+import { useFormat } from "@spy4x/preact-ui/format"
+import { Rich } from "@spy4x/preact-ui/i18n"
+import { Input, Select, Textarea } from "@spy4x/preact-ui/input"
+import { languageName } from "@spy4x/preact-ui/language-picker"
+import { Link } from "@spy4x/preact-ui/link"
+import { ListField } from "@spy4x/preact-ui/list-field"
+import {
+  BLOG_AUTHOR_URL_MAX_LENGTH,
+  BLOG_COVER_ALT_MAX_LENGTH,
+  BLOG_COVER_URL_MAX_LENGTH,
+  BLOG_DESCRIPTION_MAX_LENGTH,
+  BLOG_INTRO_MAX_LENGTH,
+  BLOG_RELATED_FEATURE_MAX_LENGTH,
+  BLOG_SEO_TITLE_MAX_LENGTH,
+  BLOG_SLUG_MAX_LENGTH,
+  BLOG_TLDR_ITEM_MAX_LENGTH,
+  BLOG_TLDR_MAX,
+  BLOG_TOPIC_MAX_LENGTH,
+  type BlogField,
+  blogPostPath,
+  isHttpsUrl,
+} from "@domain/blog"
+import { type Language, LANGUAGES } from "@domain/identity"
+import {
+  BLOG_DESCRIPTION_SHOWN,
+  BLOG_SEO_TITLE_SHOWN,
+  type BlogDraft,
+  blogErrorText,
+  blogFieldId,
+  postText,
+  translationPatch,
+} from "./admin-blog-draft.ts"
+import type { AdminBlogEditorScreenProps } from "./admin-blog-editor.tsx"
+import { ADMIN_BLOG_PATHS } from "./admin-blog-list.tsx"
+import { useAdminText } from "./i18n.ts"
+
+/** A field's counter: `112 of 155`, in the warning colour past what search results show. */
+function Counter({ length, shown, id }: { length: number; shown: number; id: string }) {
+  const t = useAdminText()
+  return (
+    <span id={id} class={`whitespace-nowrap ${length > shown ? `text-warning` : ``}`}>
+      {t.t(`AdminBlogEditor.counter`, { length, shown })}
+    </span>
+  )
+}
+
+/**
+ * The settings column: where publishing stands, then four groups in the order of the design:
+ * the address and language, the summary, the cover and the links. Below `lg` it folds
+ * under "Post settings".
+ */
+export function BlogEditorSettings(
+  props: AdminBlogEditorScreenProps & { locked: boolean; open: boolean; onToggle: () => void },
+): JSX.Element {
+  const { value, onChange, locked, post } = props
+  const t = useAdminText()
+  const message = (field: BlogField) => blogErrorText(t, props.errors[field])
+  const edit = (patch: Partial<BlogDraft>) => onChange({ ...value, ...patch })
+  const description = Array.from(value.description).length
+  const seo = Array.from(value.seoTitle).length
+  // A published post's address carries its language: where a new language moves it.
+  const movedTo = locked && post && value.language !== post.language
+    ? blogPostPath({ language: value.language, slug: post.slug })
+    : null
+  return (
+    <aside
+      aria-label={t.t(`AdminBlogEditor.settings`)}
+      class="flex flex-col gap-4 lg:sticky lg:top-6"
+    >
+      <button
+        type="button"
+        class="flex min-h-11 items-center justify-between rounded-primary border border-subtle bg-surface px-4 text-start font-medium text-foreground hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus lg:hidden"
+        aria-expanded={props.open}
+        aria-controls="blog-settings"
+        data-e2e="admin-blog-settings-toggle"
+        onClick={props.onToggle}
+      >
+        {t.t(`AdminBlogEditor.settings`)}
+        <IconChevronDown
+          class={`size-5 transition-transform ${props.open ? `rotate-180` : ``}`}
+          aria-hidden="true"
+        />
+      </button>
+      <div
+        id="blog-settings"
+        class={`${props.open ? `flex` : `hidden`} flex-col gap-8 lg:flex`}
+        data-e2e="admin-blog-settings"
+      >
+        {post && <PublishingFacts {...props} />}
+        {post && (
+          <Link
+            href={`${ADMIN_BLOG_PATHS.post(post.id)}/video`}
+            navigate={props.navigate}
+            class="pc-link text-sm"
+            data-e2e="admin-blog-video-link"
+          >
+            {t.t(`AdminBlogEditor.videoLink`)}
+          </Link>
+        )}
+        <SettingsGroup
+          title={t.t(`AdminBlogEditor.groupAddress`)}
+          data-e2e="admin-blog-group-address"
+        >
+          <Field
+            id={blogFieldId(`slug`)}
+            label={t.t(`AdminBlogEditor.slug`)}
+            hint={locked ? t.t(`AdminBlogEditor.slugLocked`) : value.slug
+              ? (
+                <Rich
+                  parts={t.parts(`AdminBlogEditor.slugHint`, {
+                    path: blogPostPath({ language: value.language, slug: value.slug }),
+                  })}
+                  tags={{ path: (text: string) => <bdi translate={false}>{text}</bdi> }}
+                />
+              )
+              : t.t(`AdminBlogEditor.slugHintEmpty`)}
+            error={message(`slug`)}
+          >
+            <Input
+              class="font-mono text-sm"
+              data-e2e="admin-blog-slug"
+              maxLength={BLOG_SLUG_MAX_LENGTH}
+              autocomplete="off"
+              spellcheck={false}
+              readOnly={locked}
+              value={value.slug}
+              onInput={(e) => edit({ slug: e.currentTarget.value })}
+            />
+          </Field>
+          <Field
+            id={blogFieldId(`language`)}
+            label={t.t(`AdminBlogEditor.language`)}
+            hint={movedTo !== null
+              ? (
+                <span data-e2e="admin-blog-language-moves">
+                  <Rich
+                    parts={t.parts(`AdminBlogEditor.languageMoves`, { path: movedTo })}
+                    tags={{ path: (text: string) => <bdi translate={false}>{text}</bdi> }}
+                  />
+                </span>
+              )
+              : t.t(`AdminBlogEditor.languageHint`)}
+            error={message(`language`)}
+          >
+            <Select
+              data-e2e="admin-blog-language"
+              value={value.language}
+              options={LANGUAGES.map((language) => ({
+                value: language,
+                label: languageName(language),
+              }))}
+              onChange={(e) => edit({ language: e.currentTarget.value as Language })}
+            />
+          </Field>
+          <Field
+            id={blogFieldId(`translationOf`)}
+            label={t.t(`AdminBlogEditor.translationOf`)}
+            hint={t.t(`AdminBlogEditor.translationOfHint`)}
+            error={message(`translationOf`)}
+          >
+            <Select
+              data-e2e="admin-blog-translation-of"
+              value={value.translationOf}
+              options={[
+                { value: ``, label: t.t(`AdminBlogEditor.translationNone`) },
+                ...props.originals
+                  .filter((original) =>
+                    original.language !== value.language || original.id === value.translationOf
+                  )
+                  .map((original) => ({
+                    value: original.id,
+                    label: `${original.title} (${languageName(original.language)})`,
+                  })),
+              ]}
+              onChange={(e) => edit(translationPatch(e.currentTarget.value, props.originals))}
+            />
+          </Field>
+          <Field
+            id={blogFieldId(`topic`)}
+            label={t.t(`AdminBlogEditor.topic`)}
+            hint={t.t(`AdminBlogEditor.topicHint`)}
+            error={message(`topic`)}
+          >
+            <Input
+              data-e2e="admin-blog-topic"
+              {...postText(value.language)}
+              list="blog-topics"
+              maxLength={BLOG_TOPIC_MAX_LENGTH}
+              autocomplete="off"
+              value={value.topic}
+              onInput={(e) => edit({ topic: e.currentTarget.value })}
+            />
+          </Field>
+          <datalist id="blog-topics">
+            {props.topics.map((topic) => <option key={topic} value={topic} />)}
+          </datalist>
+        </SettingsGroup>
+        <SettingsGroup
+          title={t.t(`AdminBlogEditor.groupSummary`)}
+          data-e2e="admin-blog-group-summary"
+        >
+          <Field
+            id={blogFieldId(`description`)}
+            label={t.t(`AdminBlogEditor.description`)}
+            hint={
+              <span class="flex justify-between gap-2">
+                <span>{t.t(`AdminBlogEditor.descriptionHint`)}</span>
+                <Counter length={description} shown={BLOG_DESCRIPTION_SHOWN} id="blog-desc-count" />
+              </span>
+            }
+            error={message(`description`)}
+          >
+            <Textarea
+              rows={3}
+              data-e2e="admin-blog-description"
+              {...postText(value.language)}
+              maxLength={BLOG_DESCRIPTION_MAX_LENGTH}
+              value={value.description}
+              onInput={(e) => edit({ description: e.currentTarget.value })}
+            />
+          </Field>
+          <Field
+            id={blogFieldId(`seoTitle`)}
+            label={t.t(`AdminBlogEditor.seoTitle`)}
+            hint={
+              <span class="flex justify-between gap-2">
+                <span>{t.t(`AdminBlogEditor.seoTitleHint`)}</span>
+                <Counter length={seo} shown={BLOG_SEO_TITLE_SHOWN} id="blog-seo-count" />
+              </span>
+            }
+            error={message(`seoTitle`)}
+          >
+            <Input
+              data-e2e="admin-blog-seo-title"
+              {...postText(value.language)}
+              maxLength={BLOG_SEO_TITLE_MAX_LENGTH}
+              autocomplete="off"
+              value={value.seoTitle}
+              onInput={(e) => edit({ seoTitle: e.currentTarget.value })}
+            />
+          </Field>
+          <ListField
+            id={blogFieldId(`tldr`)}
+            label={t.t(`AdminBlogEditor.keyPoints`)}
+            hint={t.t(`AdminBlogEditor.keyPointsHint`)}
+            value={value.tldr}
+            onChange={(tldr) => edit({ tldr })}
+            max={BLOG_TLDR_MAX}
+            maxLength={BLOG_TLDR_ITEM_MAX_LENGTH}
+            error={message(`tldr`)}
+            labels={{
+              item: (n) => t.t(`AdminBlogEditor.keyPoint`, { n }),
+              remove: (n) => t.t(`AdminBlogEditor.removeKeyPoint`, { n }),
+              add: t.t(`AdminBlogEditor.addPoint`),
+            }}
+          />
+          <Field
+            id={blogFieldId(`intro`)}
+            label={t.t(`AdminBlogEditor.intro`)}
+            hint={t.t(`AdminBlogEditor.introHint`)}
+            error={message(`intro`)}
+          >
+            <Textarea
+              data-e2e="admin-blog-intro"
+              {...postText(value.language)}
+              rows={3}
+              maxLength={BLOG_INTRO_MAX_LENGTH}
+              value={value.intro}
+              onInput={(e) => edit({ intro: e.currentTarget.value })}
+            />
+          </Field>
+        </SettingsGroup>
+        <CoverSettings {...props} />
+        <SettingsGroup title={t.t(`AdminBlogEditor.groupLinks`)} data-e2e="admin-blog-group-links">
+          <Field
+            id={blogFieldId(`relatedFeature`)}
+            label={t.t(`AdminBlogEditor.relatedFeature`)}
+            hint={t.t(`AdminBlogEditor.relatedFeatureHint`)}
+            error={message(`relatedFeature`)}
+          >
+            <Input
+              data-e2e="admin-blog-related-feature"
+              maxLength={BLOG_RELATED_FEATURE_MAX_LENGTH}
+              autocomplete="off"
+              spellcheck={false}
+              value={value.relatedFeature}
+              onInput={(e) => edit({ relatedFeature: e.currentTarget.value })}
+            />
+          </Field>
+          <Field
+            id={blogFieldId(`authorUrl`)}
+            label={t.t(`AdminBlogEditor.authorUrl`)}
+            hint={t.t(`AdminBlogEditor.authorUrlHint`)}
+            error={message(`authorUrl`)}
+          >
+            <Input
+              type="url"
+              inputMode="url"
+              data-e2e="admin-blog-author-url"
+              maxLength={BLOG_AUTHOR_URL_MAX_LENGTH}
+              autocomplete="off"
+              spellcheck={false}
+              value={value.authorUrl}
+              onInput={(e) => edit({ authorUrl: e.currentTarget.value })}
+            />
+          </Field>
+        </SettingsGroup>
+      </div>
+    </aside>
+  )
+}
+
+/** One group of the settings column under a muted heading, named by it for screen readers. */
+function SettingsGroup(
+  props: { title: string; "data-e2e": string; children: ComponentChildren },
+): JSX.Element {
+  const id = `${props[`data-e2e`]}-heading`
+  return (
+    <section aria-labelledby={id} class="flex flex-col gap-4" data-e2e={props[`data-e2e`]}>
+      <h2 id={id} class="text-sm font-medium text-muted">{props.title}</h2>
+      {props.children}
+    </section>
+  )
+}
+
+/**
+ * The cover group: the address, its description and a 16:9 thumbnail, or "This picture did not
+ * load." for an address that answers no picture. A translation shows its original's cover
+ * instead, read-only.
+ */
+function CoverSettings(props: AdminBlogEditorScreenProps): JSX.Element {
+  const { value, onChange } = props
+  const t = useAdminText()
+  const message = (field: BlogField) => blogErrorText(t, props.errors[field])
+  const edit = (patch: Partial<BlogDraft>) => onChange({ ...value, ...patch })
+  const cover = value.coverUrl.trim()
+  // The address that failed, so a new address gets a fresh try.
+  const [broken, setBroken] = useState<string | null>(null)
+  const original = value.translationOf === ``
+    ? null
+    : props.originals.find((entry) => entry.id === value.translationOf)
+  const thumbnail = isHttpsUrl(cover) && (
+    broken === cover
+      ? (
+        <p class="text-sm text-muted" role="status" data-e2e="admin-blog-cover-broken">
+          {t.t(`AdminBlogEditor.coverBroken`)}
+        </p>
+      )
+      : (
+        <img
+          key={cover}
+          src={cover}
+          alt=""
+          class="aspect-video w-full rounded-primary border border-subtle bg-hover object-cover"
+          loading="lazy"
+          referrerpolicy="no-referrer"
+          data-e2e="admin-blog-cover-thumbnail"
+          onError={() => setBroken(cover)}
+        />
+      )
+  )
+  return (
+    <SettingsGroup title={t.t(`AdminBlogEditor.groupCover`)} data-e2e="admin-blog-group-cover">
+      {value.translationOf !== ``
+        ? (
+          <>
+            <p class="text-sm text-muted" data-e2e="admin-blog-cover-of">
+              {t.t(`AdminBlogEditor.coverOf`, { title: original?.title ?? `` })}
+            </p>
+            {thumbnail}
+          </>
+        )
+        : (
+          <>
+            <Field
+              id={blogFieldId(`coverUrl`)}
+              label={t.t(`AdminBlogEditor.coverUrl`)}
+              hint={t.t(`AdminBlogEditor.coverUrlHint`)}
+              error={message(`coverUrl`)}
+            >
+              <Input
+                type="url"
+                inputMode="url"
+                data-e2e="admin-blog-cover-url"
+                maxLength={BLOG_COVER_URL_MAX_LENGTH}
+                autocomplete="off"
+                value={value.coverUrl}
+                onInput={(e) => edit({ coverUrl: e.currentTarget.value })}
+              />
+            </Field>
+            {cover !== `` && (
+              <>
+                {thumbnail}
+                <Field
+                  id={blogFieldId(`coverAlt`)}
+                  label={t.t(`AdminBlogEditor.coverAlt`)}
+                  hint={t.t(`AdminBlogEditor.coverAltHint`)}
+                  error={message(`coverAlt`)}
+                >
+                  <Input
+                    data-e2e="admin-blog-cover-alt"
+                    maxLength={BLOG_COVER_ALT_MAX_LENGTH}
+                    autocomplete="off"
+                    value={value.coverAlt}
+                    onInput={(e) => edit({ coverAlt: e.currentTarget.value })}
+                  />
+                </Field>
+                <p class="text-xs text-muted">{t.t(`AdminBlogEditor.coverPrivacy`)}</p>
+              </>
+            )}
+          </>
+        )}
+    </SettingsGroup>
+  )
+}
+
+/**
+ * Where publishing stands: when a scheduled post goes live, when a published one did, its last
+ * significant update and the checkbox that sets the next, and the newsletter send.
+ */
+function PublishingFacts(props: AdminBlogEditorScreenProps): JSX.Element | null {
+  const { post } = props
+  const format = useFormat()
+  const t = useAdminText()
+  // A post settled as never emailed has a send time and no list: nothing went.
+  const emailedAt = post?.newsletterList != null ? post.newsletterSentAt : null
+  if (!post || post.status === `draft` && emailedAt === null) return null
+  return (
+    <section
+      aria-label={t.t(`AdminBlogEditor.publishing`)}
+      class="flex flex-col gap-2 rounded-primary border border-subtle bg-surface p-4 text-sm"
+      data-e2e="admin-blog-publishing"
+    >
+      {post.status === `scheduled` && post.publishAt && (
+        <p>{t.t(`AdminBlogEditor.goesLive`, { date: format.dateTime(post.publishAt) })}</p>
+      )}
+      {post.status === `published` && post.publishedAt && (
+        <p>
+          {post.contentUpdatedAt
+            ? t.t(`AdminBlogEditor.publishedUpdated`, {
+              date: format.date(post.publishedAt),
+              updated: format.date(post.contentUpdatedAt),
+            })
+            : t.t(`AdminBlogEditor.publishedOn`, { date: format.date(post.publishedAt) })}
+        </p>
+      )}
+      {emailedAt !== null
+        ? (
+          <p data-e2e="admin-blog-emailed">
+            {t.t(`AdminBlogEditor.emailedTo`, {
+              count: post.newsletterRecipients ?? 0,
+              date: format.date(emailedAt),
+            })}
+          </p>
+        )
+        : post.newsletterList !== null && (
+          <p class="text-muted" data-e2e="admin-blog-will-email">
+            <Rich
+              parts={t.parts(`AdminBlogEditor.willEmail`, { list: post.newsletterList })}
+              tags={{ list: (text: string) => <bdi translate={false}>{text}</bdi> }}
+            />
+          </p>
+        )}
+      {post.status === `published` && props.sharing && props.sharing.total > 0 && (
+        <p class="flex flex-wrap gap-x-2" data-e2e="admin-blog-shared">
+          <span>
+            {t.t(`AdminBlogEditor.sharedOn`, {
+              done: props.sharing.done,
+              total: props.sharing.total,
+            })}
+            {props.sharing.toDo > 0 &&
+              ` · ${t.t(`AdminBlogEditor.sharingToDo`, { count: props.sharing.toDo })}`}
+          </span>
+          <Link
+            href={`${ADMIN_BLOG_PATHS.post(post.id)}/sharing`}
+            navigate={props.navigate}
+            class="pc-link"
+            data-e2e="admin-blog-sharing-link"
+          >
+            {t.t(`AdminBlogEditor.sharingChecklist`)}
+          </Link>
+        </p>
+      )}
+      {post.status === `published` && (
+        <Checkbox
+          checked={props.significantUpdate}
+          data-e2e="admin-blog-significant"
+          onChange={(e) => props.onSignificantUpdate(e.currentTarget.checked)}
+        >
+          {t.t(`AdminBlogEditor.significant`)}
+        </Checkbox>
+      )}
+    </section>
+  )
+}
