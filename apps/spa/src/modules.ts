@@ -73,17 +73,21 @@ let notes = true
  */
 let files = true
 
+/** How many of a group's newest notes the device keeps (`SPA_OFFLINE_WINDOW`); `0` is all. */
+let offlineWindow = 0
+
 /**
  * Reads the switches from the runtime configuration. Called once, before the first render. A
  * switch is off only when the configuration says so (`runtime-config.ts` reads the file's text).
  */
 export function configureModules(
-  config: Pick<RuntimeConfig, "realtime" | "offline" | "notes" | "files">,
+  config: Pick<RuntimeConfig, "realtime" | "offline" | "notes" | "files" | "offlineWindow">,
 ): void {
   switches.realtime = config.realtime !== false
   switches.offline = config.offline !== false
   notes = config.notes !== false
   files = config.files !== false
+  offlineWindow = config.offlineWindow ?? 0
 }
 
 /** Whether the notes example is on: the one read of `SPA_NOTES` for the views. */
@@ -268,7 +272,12 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
     const start = () => {
       // A queue kept when this person's session ended is theirs again: the layer opens and sends it.
       deviceMemory.claimKeptQueue(userId)
-      startOfflineLayer(userId, offlineTransportFor(userId, port), options.storage)
+      startOfflineLayer(
+        userId,
+        offlineTransportFor(userId, port),
+        options.storage,
+        offlineWindow,
+      )
     }
     // Copies an earlier page still owes a deletion are deleted before the layer opens, so none of
     // them can be shown. Until then, and for this visit when the device could not delete this

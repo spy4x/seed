@@ -53,7 +53,10 @@ A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
    within budget.
 3. **A million-note first read is 780 MB.** Even with item 1 fixed, a phone joining an XL group
    downloads every note body. A group past L needs its first read to bring the recent notes first,
-   which is a product decision as much as a query.
+   which is a product decision as much as a query. The server now answers a full read for only the
+   newest N notes (`window`, [offline data](offline-data.md#a-window-of-the-newest-notes)); it is
+   off by default (`SPA_OFFLINE_WINDOW`). The list past the window and tag counts come in
+   [#2198](https://github.com/spy4x/seed/issues/2198).
 4. **Deleting a large group slows search for everyone until autovacuum runs.** After an XL group
    was removed, a common-word search in a 1,000-note group took 1.4 to 3.3 s until the tables were
    vacuumed. The generator vacuums after `--remove`; the app's own group deletion does not.

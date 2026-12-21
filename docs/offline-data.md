@@ -98,6 +98,20 @@ answers from the copy.
   group's copy. An unreachable server leaves the copy as it is.
 - **Tabs.** One pull at a time across the browser's tabs (`navigator.locks`).
 
+### A window of the newest notes
+
+By default a device keeps every note of a group. `SPA_OFFLINE_WINDOW` (config key `offlineWindow`)
+sets how many of the newest notes it keeps instead; unset, `0` or any value that is not a whole
+number from 1 to 100000 keeps all of them. The device sends `window` only on the pages of a full
+read (from `0`); the server then leaves out the notes below the sequence of the `window`-th newest
+live note, for the page ends too. A pull after the cursor never sends it. Tags are never windowed.
+Notes written together share one sequence, so a window may hold a few more than `window`. The
+window is off by default, and the list past the window and tag counts come in
+[#2198](https://github.com/spy4x/seed/issues/2198): until then, a device with a window shows only
+the notes it kept and counts tags from them. `GET /api/groups/:groupId/changes?after=0&window=<n>`
+and `group.changes` `{ groupId, after, window }` take the same value; out of range is
+`INVALID_REQUEST`.
+
 Without the layer, the notes store pages the REST list (`/api/groups/:groupId/notes`) instead.
 
 ## Which answers count as "unreachable"
