@@ -24,7 +24,7 @@ import { sellingOn } from "../native-app.ts"
 import { importsStore } from "../state/imports.ts"
 import { leaveGuard } from "../state/leave.ts"
 import { guardNavigate } from "@platform/leave.ts"
-import { notesStore, readNotesOnDevice } from "../state/notes.ts"
+import { notesOnDeviceVersion, notesStore, readNotesOnDevice } from "../state/notes.ts"
 import { notificationsStore } from "../state/notifications.ts"
 import { createNoteSearch } from "../state/search.ts"
 import { selectionStore } from "../state/selection.ts"
@@ -119,6 +119,7 @@ const searchNotes = createNoteSearch({
   selectedGroupId: () => selectionStore.groupId.value,
   loadedNotes: (groupId) => notesStore.groupId.value === groupId ? notesStore.notes.value : null,
   deviceNotes: readNotesOnDevice,
+  deviceVersion: notesOnDeviceVersion,
 })
 
 /**
