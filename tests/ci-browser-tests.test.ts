@@ -214,6 +214,20 @@ Deno.test("Lighthouse measures in a stage of its own on every event that runs it
   }
 })
 
+Deno.test(`only pull requests and title edits run the website suite with two workers`, async () => {
+  const ci = await browserWorkflow()
+  const command = `case "$\${CI_PIPELINE_EVENT}" in
+  pull_request | pull_request_metadata) e2e/mpa/run.sh --workers=2 ;;
+  *) e2e/mpa/run.sh ;;
+esac`
+  for (const event of [`pull_request`, `pull_request_metadata`, `tag`, `cron`]) {
+    const steps = blockingSteps(ci, command, event, `main`, [`apps/mpa/routes/index.tsx`])
+    expect(steps, `Restore the website worker selection in ${BROWSER} for ${event}.`).toEqual([
+      `browser`,
+    ])
+  }
+})
+
 Deno.test("a pull request runs the smoke set in the first stage beside browser, and Lighthouse only after both", async () => {
   // A pull request waits for the longer of browser and e2e-smoke, not for both one after another.
   const ci = await browserWorkflow()
