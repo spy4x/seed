@@ -591,9 +591,7 @@ export default {
   "AdminBlogChannels.none": "Nenhum canal de divulgação ainda",
   "AdminBlogChannels.noneHint":
     "Adicione os lugares onde você divulga seus posts, como o Dev.to, um subreddit ou uma newsletter. Depois, cada post mostra esses canais em uma checklist.",
-  "AdminBlogChannels.noArchived": "Nenhum canal arquivado",
-  "AdminBlogChannels.noArchivedHint":
-    "Quando você arquiva um canal, ele vem para cá, com seus links e resultados.",
+  "AdminBlogChannels.archived": "Arquivado",
   "AdminBlogChannels.newTitle": "Novo canal",
   "AdminBlogChannels.editTitle": "Editar canal",
   "AdminBlogChannels.backToChannels": "Voltar aos canais de divulgação",
@@ -1856,7 +1854,7 @@ export default {
     "Os membros de <group>{group}</group> deixam de ver o arquivo. A nota continua, e a atividade do grupo mostra que o suporte o removeu.",
   "AdminGroup.transferTitle": "Passar {group} para outro dono",
   "AdminGroup.transferText":
-    "O membro escolhido vira o dono e recebe um aviso. <name>{name}</name> continua no grupo como administrador. Se a assinatura ainda renova, o dono atual precisa cancelá-la antes.",
+    "O membro escolhido vira o dono e recebe um aviso. <name>{name}</name> continua no grupo como administrador.",
   "AdminGroup.transferSubmit": "Passar",
   "AdminGroup.transferring": "Passando…",
   "AdminGroup.close": "Fechar",

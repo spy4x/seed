@@ -888,8 +888,8 @@ export default {
   "CompareRow.i18nNote": "Seed: {languages}",
   "CompareRow.jobs": "Background jobs",
   "CompareRow.uploads": "File uploads",
-  "CompareRow.uploadsNote":
-    "Seed: images and PDFs on notes, profile pictures. Makerkit: Supabase kit only",
+  "CompareRow.uploadsNoteSeed": "Seed: images and PDFs on notes, profile pictures",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit: Supabase kit only",
   "CompareRow.blog": "Blog",
   "CompareRow.audit": "Audit log",
   "CompareRow.realtime": "Realtime updates",
@@ -898,7 +898,9 @@ export default {
   "CompareRow.offline": "Offline app",
   "CompareRow.offlineNote": "Queues writes made offline",
   "CompareRow.ops": "Monitoring and backups",
-  "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, no backups listed",
+  "CompareRow.opsNoteSupastarter": "Supastarter: Sentry, no backups listed",
+  "CompareRow.opsNoteMakerkit": "Makerkit: Sentry, no backups listed",
+  "CompareRow.noteJoin": "{first}. {next}",
   "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate: Sentry and Checkly, no backups listed",
   "CompareAlt.shipfastPrice": "$199 or $249 one-time; $299 with CodeFast",
   "CompareAlt.shipfastLicence": "Paid; you may not redistribute the boilerplate",
@@ -1020,6 +1022,10 @@ export default {
   "ComparePage.lead":
     "Seed is a free, MIT-licensed SaaS starter for products used by groups of people; here it is row by row against {product}, with a source for every claim.",
   "ComparePage.caption": "Capabilities of Seed and {product}, checked on {date}",
+  "ComparePage.method":
+    "I read each product's sales page, pricing page, licence and public docs or README. Seed's column follows its README and code. I did not buy the paid kits, so their rows say what they publish, not what I ran. Every page read is linked under \"{heading}\".",
+  "ComparePage.fit":
+    "Seed is not for you if you want to deploy to Vercel or serverless functions, if you work in Next.js and React and want to stay there, or if you need a payment provider other than Stripe this month. It is also a young project with one maintainer and no community forum yet. Seed is for you if you build a product for groups of people, want sign-in, roles, per-member billing and operations settled before your first feature, and want to control the server and own the code outright.",
   "ComparePage.factsTitle": "When {product} fits better",
   "ComparePage.factsLead":
     "If it fits you better, use it. Its price, licence, stack and hosting, with the pages they come from.",

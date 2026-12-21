@@ -8,6 +8,7 @@ import { globToRegExp } from "@std/path"
 type PathCondition = string | string[] | {
   include?: string | string[]
   exclude?: string | string[]
+  on_empty?: boolean
 }
 
 /** One condition of a Woodpecker `when`. */
@@ -42,8 +43,8 @@ export const list = <T>(value: T | T[] | undefined): T[] =>
  * crosses folders and `*` does not.
  */
 function pathHolds(path: PathCondition | undefined, changed: string[]): boolean {
-  if (changed.length === 0) return true
   const form = typeof path === `object` && !Array.isArray(path) ? path : { include: path }
+  if (changed.length === 0) return form.on_empty ?? true
   const matcher = (patterns: string[]) => {
     const globs = patterns.map((pattern) => globToRegExp(pattern, { globstar: true }))
     return (file: string) => globs.some((glob) => glob.test(file))

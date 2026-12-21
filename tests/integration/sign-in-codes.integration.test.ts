@@ -168,18 +168,20 @@ interface Fixture {
 
 /**
  * The auth and guest routes as `index.ts` mounts them, with the worker's mail jobs. `signUp` is
- * who may make an account (`SIGN_UP`), `open` unless given.
+ * who may make an account (`SIGN_UP`), `open` unless given. `secureCookie` marks every cookie
+ * `Secure`, as the API does outside development.
  */
 async function withFixture(
   body: (fixture: Fixture) => Promise<void>,
   signUp: SignUpMode = "open",
+  secureCookie = false,
 ): Promise<void> {
   await withSchema(async (sql) => {
     const signIn = createSignIn({
       db: new AppDbBase({ sql }),
       pepper: PEPPER,
       cookieSecret: COOKIE_SECRET,
-      secureCookie: false,
+      secureCookie,
       sessionMinutes: 60,
       totpIssuer: "example.test",
       signUp,
@@ -217,7 +219,7 @@ async function withFixture(
         passwordFailures: openLockout,
         signInDevice: createSignInDevice({
           cookieSecret: COOKIE_SECRET,
-          secureCookie: false,
+          secureCookie,
           passwordFingerprint: createPasswordFingerprint(sql),
         }),
         emailCodeFailures: openLockout,
@@ -362,31 +364,38 @@ Deno.test("a code request writes the same rows and sends the same mail for a kno
   })
 })
 
-Deno.test("the code cookies are HttpOnly, SameSite=Lax and sent only to their own routes", async () => {
-  await withFixture(async (fixture) => {
-    const browser = fixture.browser()
-    const cookieOf = (name: string) => {
-      const line = browser.setCookies().find((cookie) => cookie.startsWith(`${name}=`))
-      if (!line) throw new Error(`no ${name} cookie in ${JSON.stringify(browser.setCookies())}`)
-      return line.split(";").slice(1).map((part) => part.trim().toLowerCase()).sort()
-    }
+for (const secure of [false, true]) {
+  const title = secure
+    ? "with secure cookies on, the code cookies are also Secure"
+    : "the code cookies are HttpOnly, SameSite=Lax and sent only to their own routes"
+  Deno.test(title, async () => {
+    await withFixture(
+      async (fixture) => {
+        const browser = fixture.browser()
+        const cookieOf = (name: string) => {
+          const line = browser.setCookies().find((cookie) => cookie.startsWith(`${name}=`))
+          if (!line) throw new Error(`no ${name} cookie in ${JSON.stringify(browser.setCookies())}`)
+          return line.split(";").slice(1).map((part) => part.trim().toLowerCase()).sort()
+        }
+        const always = ["httponly", "max-age=600", "samesite=lax", ...secure ? ["secure"] : []]
+        const flags = (path: string) => [...always, `path=${path}`].sort()
 
-    await browser.call("POST", "/auth/code", {
-      email: "ann@example.com",
-      [HONEYPOT_FIELD_NAME]: "",
-    })
-    expect(cookieOf("sign_in_code")).toEqual(
-      ["httponly", "max-age=600", "path=/api/auth/code", "samesite=lax"],
-    )
-    await browser.call("POST", "/auth/password/forgot", {
-      email: "ann@example.com",
-      [HONEYPOT_FIELD_NAME]: "",
-    })
-    expect(cookieOf("password_reset")).toEqual(
-      ["httponly", "max-age=600", "path=/api/auth/password/reset", "samesite=lax"],
+        await browser.call("POST", "/auth/code", {
+          email: "ann@example.com",
+          [HONEYPOT_FIELD_NAME]: "",
+        })
+        expect(cookieOf("sign_in_code")).toEqual(flags("/api/auth/code"))
+        await browser.call("POST", "/auth/password/forgot", {
+          email: "ann@example.com",
+          [HONEYPOT_FIELD_NAME]: "",
+        })
+        expect(cookieOf("password_reset")).toEqual(flags("/api/auth/password/reset"))
+      },
+      "open",
+      secure,
     )
   })
-})
+}
 
 Deno.test("a code mail to an account is in the account's saved language, not the asking page's", async () => {
   await withFixture(async (fixture) => {

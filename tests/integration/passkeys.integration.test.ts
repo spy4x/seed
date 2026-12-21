@@ -710,6 +710,20 @@ Deno.test("an added passkey stores that it is backup eligible", async () => {
   })
 })
 
+Deno.test("an added device-bound passkey stores that it is not backup eligible and signs in", async () => {
+  await withSchema(async (sql) => {
+    const app = buildApp(sql)
+    const ada = await passwordAccount(app, "ada@example.com")
+    const passkey = new SoftPasskey(ORIGIN)
+    passkey.synced = false
+    const { keyId } = await (await addPasskey(ada.visitor, passkey)).json()
+    expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: false, backedUp: false })
+
+    expect((await passkeySignIn(browser(app), passkey)).status).toBe(200)
+    expect(await backupFlags(sql, keyId)).toEqual({ backupEligible: false, backedUp: false })
+  })
+})
+
 Deno.test("a backup-eligible passkey that still says so signs in and stays backup eligible", async () => {
   await withSchema(async (sql) => {
     const app = buildApp(sql)
