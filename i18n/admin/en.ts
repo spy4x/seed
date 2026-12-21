@@ -571,9 +571,7 @@ export default {
   "AdminBlogChannels.none": "No sharing channels yet",
   "AdminBlogChannels.noneHint":
     "Add the places you share posts in, such as Dev.to, a subreddit or a newsletter. Each post then lists them as a checklist.",
-  "AdminBlogChannels.noArchived": "No archived channels",
-  "AdminBlogChannels.noArchivedHint":
-    "A channel you archive moves here, with its links and results.",
+  "AdminBlogChannels.archived": "Archived",
   "AdminBlogChannels.newTitle": "New channel",
   "AdminBlogChannels.editTitle": "Edit channel",
   "AdminBlogChannels.backToChannels": "Back to sharing channels",
@@ -1749,7 +1747,7 @@ export default {
     "Members of <group>{group}</group> won't see it anymore. Its note stays, and the group's activity shows that support removed it.",
   "AdminGroup.transferTitle": "Transfer {group}",
   "AdminGroup.transferText":
-    "The member you pick becomes the owner and is notified. <name>{name}</name> stays in the group as an admin. If the subscription still renews, its owner must cancel it first.",
+    "The member you pick becomes the owner and is notified. <name>{name}</name> stays in the group as an admin.",
   "AdminGroup.transferSubmit": "Transfer",
   "AdminGroup.transferring": "Transferring…",
   "AdminGroup.close": "Close",

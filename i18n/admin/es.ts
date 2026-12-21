@@ -594,9 +594,7 @@ export default {
   "AdminBlogChannels.none": "Aún no hay canales de difusión",
   "AdminBlogChannels.noneHint":
     "Añade los sitios donde compartes tus entradas, como Dev.to, un subreddit o un boletín. Cada entrada los mostrará en su lista para compartir.",
-  "AdminBlogChannels.noArchived": "No hay canales archivados",
-  "AdminBlogChannels.noArchivedHint":
-    "Los canales que archives aparecen aquí, con sus enlaces y resultados.",
+  "AdminBlogChannels.archived": "Archivado",
   "AdminBlogChannels.newTitle": "Nuevo canal",
   "AdminBlogChannels.editTitle": "Editar canal",
   "AdminBlogChannels.backToChannels": "Volver a los canales de difusión",
@@ -1865,7 +1863,7 @@ export default {
     "Los miembros de <group>{group}</group> ya no lo verán. Su nota se queda, y la actividad del grupo mostrará que lo quitó el equipo de soporte.",
   "AdminGroup.transferTitle": "Transferir {group}",
   "AdminGroup.transferText":
-    "El miembro que elijas pasa a ser el propietario y recibe un aviso. <name>{name}</name> sigue en el grupo como administrador. Si la suscripción todavía se renueva, su propietario debe cancelarla antes.",
+    "El miembro que elijas pasa a ser el propietario y recibe un aviso. <name>{name}</name> sigue en el grupo como administrador.",
   "AdminGroup.transferSubmit": "Transferir",
   "AdminGroup.transferring": "Transfiriendo…",
   "AdminGroup.close": "Cerrar",

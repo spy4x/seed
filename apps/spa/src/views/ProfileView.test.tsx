@@ -277,6 +277,38 @@ describe("ProfileView", () => {
     }
   })
 
+  it("forgets the password typed in the e-mail dialog when the section changes and comes back", async () => {
+    emailStore.status.value = { email: "ada@example.com", proven: true, pending: null }
+    const { go } = await open("/profile/account", ROUTED)
+    const click = (hook: string) =>
+      act(() => root!.querySelector<HTMLElement>(`[data-e2e=${hook}]`)!.click())
+
+    await click("email-change-open")
+    await typeInto("email-password", "hunter2")
+    expect(root!.querySelector<HTMLInputElement>("[data-e2e=email-password]")?.value)
+      .toBe("hunter2")
+
+    await go("/profile/security")
+    await go("/profile/account")
+    await click("email-change-open")
+
+    expect(root!.querySelector<HTMLInputElement>("[data-e2e=email-password]")?.value).toBe("")
+  })
+
+  it("changes section with the e-mail dialog shut without breaking the page", async () => {
+    emailStore.status.value = { email: "ada@example.com", proven: true, pending: null }
+    const { go } = await open("/profile/account", ROUTED)
+
+    await go("/profile/security")
+    await go("/profile/account")
+
+    expect(root!.querySelector("[data-e2e=email-change-open]")).not.toBe(null)
+    expect(
+      root!.querySelector<HTMLDialogElement>("dialog[data-e2e=email-change-dialog]")?.open ?? false,
+    )
+      .toBe(false)
+  })
+
   it("offers Set password on the confirmed-email toast of an account with no password, back on Sign-in and security", async () => {
     const { history } = await confirmCode({
       "/api/auth/methods": () => Response.json(PASSKEY_ONLY),

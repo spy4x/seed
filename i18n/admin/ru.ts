@@ -600,9 +600,7 @@ export default {
   "AdminBlogChannels.none": "Каналов продвижения пока нет",
   "AdminBlogChannels.noneHint":
     "Добавьте места, где вы делитесь постами: например, Dev.to, сабреддит или рассылку. Тогда у каждого поста появится чек-лист с ними.",
-  "AdminBlogChannels.noArchived": "В архиве нет каналов",
-  "AdminBlogChannels.noArchivedHint":
-    "Сюда попадают каналы, которые вы убрали в архив, вместе с их ссылками и результатами.",
+  "AdminBlogChannels.archived": "В архиве",
   "AdminBlogChannels.newTitle": "Новый канал",
   "AdminBlogChannels.editTitle": "Изменить канал",
   "AdminBlogChannels.backToChannels": "Назад к каналам продвижения",
@@ -1909,7 +1907,7 @@ export default {
     "Участники группы <group>{group}</group> больше его не увидят. Заметка останется, а в событиях группы будет видно, что файл убрала поддержка.",
   "AdminGroup.transferTitle": "Передать группу {group}",
   "AdminGroup.transferText":
-    "Выбранный участник станет владельцем и получит уведомление. <name>{name}</name> останется в группе администратором. Если подписка ещё продлевается, владелец сначала должен её отменить.",
+    "Выбранный участник станет владельцем и получит уведомление. <name>{name}</name> останется в группе администратором.",
   "AdminGroup.transferSubmit": "Передать",
   "AdminGroup.transferring": "Передаём…",
   "AdminGroup.close": "Закрыть",

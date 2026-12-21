@@ -43,8 +43,6 @@ export enum AdminGroupActOutcome {
   IsOwner = 8,
   /** The member to remove has no other group, and a person always keeps one. */
   LastGroup = 9,
-  /** The group's subscription still renews, so its owner cancels it before a transfer. */
-  SubscriptionRenews = 10,
   /** The member to hand the group to is blocked: they could not sign in to run it. */
   RecipientBlocked = 11,
   /**

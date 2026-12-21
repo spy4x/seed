@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { decodeBase64Url, encodeBase64Url } from "@std/encoding"
 import { generateVapidKeyPair, vapidPublicKey } from "@spy4x/integrations/push"
+import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
 import { browserKeys, fakePushService } from "./testing.ts"
 import type { PushTokenRecord, PushTokenStore } from "./push-token-store.ts"
 import {
@@ -45,8 +46,15 @@ function memoryStore(rows: PushTokenRecord[] = []): PushTokenStore & { rows: Pus
 const KEYS = await browserKeys()
 const VAPID = await generateVapidKeyPair()
 
-function service(store: PushTokenStore, options: PushSenderOptions) {
-  return createWebPushService(JSON.stringify(VAPID.keys), options, store)
+function service(store: PushTokenStore, options: PushSenderOptions, log?: Logger) {
+  return createWebPushService(JSON.stringify(VAPID.keys), options, store, log)
+}
+
+/** A logger that parses every JSON line it would write into `lines`. */
+function recordingLogger() {
+  const lines: { level: string; msg: string; [field: string]: unknown }[] = []
+  const log = createLogger({ write: (line) => lines.push(JSON.parse(line)), now: () => 0 })
+  return { log, lines }
 }
 
 function token(userId: number, deviceId: string): PushTokenRecord {
@@ -115,33 +123,30 @@ describe("WebPushService.send", () => {
   it("logs a deleted subscription without its endpoint", async () => {
     const store = memoryStore([token(1, "d1")])
     const push = fakePushService({ "https://push.example/1/d1": 410 })
-    const logged: unknown[][] = []
-    const originalLog = console.log
-    console.log = (...args: unknown[]) => logged.push(args)
-    try {
-      await (await service(store, push.options)).send(1, message)
-    } finally {
-      console.log = originalLog
-    }
-    expect(logged).toEqual([["Subscription is no longer valid, deleted", {
+    const { log, lines } = recordingLogger()
+    await (await service(store, push.options, log)).send(1, message)
+    expect(lines).toEqual([{
+      time: "1970-01-01T00:00:00.000Z",
+      level: "info",
+      msg: "Subscription is no longer valid, deleted",
       userId: 1,
       deleted: 1,
-    }]])
+    }])
+    expect(JSON.stringify(lines)).not.toContain("push.example")
   })
 
   it("keeps a subscription after a temporary failure and still tries the other devices", async () => {
     const store = memoryStore([token(1, "d1"), token(1, "d2")])
     const push = fakePushService({ "https://push.example/1/d1": 503 })
-    const originalError = console.error
-    console.error = () => {}
-    try {
-      const result = await (await service(store, push.options)).send(1, message)
-      expect(result.deliveries.map(({ endpoint, status }) => `${endpoint} ${status}`).sort())
-        .toEqual(["https://push.example/1/d1 failed", "https://push.example/1/d2 sent"])
-    } finally {
-      console.error = originalError
-    }
+    const { log, lines } = recordingLogger()
+    const result = await (await service(store, push.options, log)).send(1, message)
+    expect(result.deliveries.map(({ endpoint, status }) => `${endpoint} ${status}`).sort())
+      .toEqual(["https://push.example/1/d1 failed", "https://push.example/1/d2 sent"])
     expect(store.rows.length).toBe(2)
+    expect(lines.map(({ level, msg }) => `${level} ${msg}`)).toEqual([
+      "error Error sending push notification",
+    ])
+    expect(JSON.stringify(lines)).not.toContain("push.example")
   })
 })
 

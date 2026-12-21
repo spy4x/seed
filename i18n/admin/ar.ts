@@ -612,8 +612,7 @@ export default {
   "AdminBlogChannels.none": "لا توجد قنوات مشاركة بعد",
   "AdminBlogChannels.noneHint":
     "أضف الأماكن التي تشارك فيها تدويناتك، مثل Dev.to أو مجتمع على Reddit أو نشرة بريدية. ستظهر بعدها في قائمة مشاركة كل تدوينة.",
-  "AdminBlogChannels.noArchived": "لا توجد قنوات في الأرشيف",
-  "AdminBlogChannels.noArchivedHint": "تنتقل القناة التي تؤرشفها إلى هنا، مع روابطها ونتائجها.",
+  "AdminBlogChannels.archived": "في الأرشيف",
   "AdminBlogChannels.newTitle": "قناة جديدة",
   "AdminBlogChannels.editTitle": "تعديل القناة",
   "AdminBlogChannels.backToChannels": "العودة إلى قنوات المشاركة",
@@ -1982,7 +1981,7 @@ export default {
     "لن يراه أعضاء <group>{group}</group> بعد الآن. تبقى ملاحظته، ويُظهر نشاط المجموعة أن فريق الدعم أزاله.",
   "AdminGroup.transferTitle": "نقل ملكية {group}",
   "AdminGroup.transferText":
-    "يصبح العضو الذي تختاره المالك ويصله إشعار بذلك. ويبقى <name>{name}</name> في المجموعة بدور مسؤول. إن كان الاشتراك ما زال يتجدد، فعلى مالكه إلغاؤه أولًا.",
+    "يصبح العضو الذي تختاره المالك ويصله إشعار بذلك. ويبقى <name>{name}</name> في المجموعة بدور مسؤول.",
   "AdminGroup.transferSubmit": "نقل",
   "AdminGroup.transferring": "جارٍ النقل…",
   "AdminGroup.close": "إغلاق",

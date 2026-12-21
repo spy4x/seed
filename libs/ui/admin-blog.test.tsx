@@ -362,10 +362,11 @@ describe("the blog list", () => {
   it("moves focus to the list when the empty state's Clear brings back every post", async () => {
     const calls: unknown[][] = []
     const nothing = { posts: [], counts: { all: 0, draft: 0, scheduled: 0, published: 0 } }
-    const filter = { status: null, query: "zz" }
+    const filter = { status: "draft" as const, query: "zz" }
     await mount(<AdminBlogListScreen {...listProps(calls, { filter, list: nothing })} />)
     await clickOn(find("[data-e2e=admin-blog-clear]"))
-    expect(calls).toEqual([["filter", ADMIN_BLOG_NO_FILTER]])
+    // The empty state's Clear does what the bar's does: the search stays.
+    expect(calls).toEqual([["filter", { ...ADMIN_BLOG_NO_FILTER, query: "zz" }]])
     await mount(<AdminBlogListScreen {...listProps(calls, { pending: true })} />)
     await mount(<AdminBlogListScreen {...listProps(calls)} />)
     expect(document.activeElement?.getAttribute("data-e2e")).toBe("admin-blog-list")
@@ -391,6 +392,13 @@ describe("the blog list", () => {
     )
     expect(has("[data-e2e=admin-blog-none]")).toBe(false)
     expect(find("[data-e2e=admin-blog-list] h2").textContent).toBe("Nothing matches")
+    // Only a search is set: the bar's Clear has nothing to clear, so the empty state has none.
+    expect(has("[data-e2e=admin-blog-clear]")).toBe(false)
+    await mount(
+      <AdminBlogListScreen
+        {...listProps([], { list: none, filter: { status: "draft", query: "x" } })}
+      />,
+    )
     expect(has("[data-e2e=admin-blog-clear]")).toBe(true)
 
     const shared = { posts: [], counts: { all: 1, draft: 0, scheduled: 0, published: 1 } }

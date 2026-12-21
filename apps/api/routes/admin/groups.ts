@@ -166,10 +166,6 @@ const REFUSALS: Record<
     status: 409,
     error: `This is the person's only group, and everyone keeps at least one.`,
   },
-  [AdminGroupActOutcome.SubscriptionRenews]: {
-    status: 409,
-    error: `The group's subscription still renews. Its owner cancels it before a transfer.`,
-  },
   [AdminGroupActOutcome.RecipientBlocked]: {
     status: 409,
     error: `This member is blocked. Unblock them before handing the group over.`,
