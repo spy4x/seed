@@ -25,7 +25,7 @@ export interface AdminReferral {
   createdAt: string
 }
 
-/** A group's referrals on its billing page in the admin app. */
+/** A group's referrals in the admin app. */
 export interface AdminReferrals {
   /** The group whose link this group's owner signed up through, or `null`. */
   referredBy: AdminReferral | null

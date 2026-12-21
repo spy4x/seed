@@ -1,5 +1,5 @@
 /**
- * The referral part of a group's billing page in the admin app: the group whose link it signed up
+ * The referrals on a group or billing page in the admin app: the group whose link it signed up
  * through, and the groups that signed up through its own link, oldest first.
  *
  * @module
@@ -41,7 +41,7 @@ export function AdminReferralsSection(
           <Link
             href={ADMIN_GROUP_PATHS.group(referredBy.groupId)}
             navigate={navigate}
-            class="pc-link inline-flex min-h-11 min-w-0 items-center wrap-anywhere sm:min-h-0"
+            class="pc-link inline-flex min-h-11 min-w-11 items-center wrap-anywhere sm:min-h-9 sm:min-w-9"
             translate={false}
           >
             {referredBy.name}
@@ -67,7 +67,7 @@ export function AdminReferralsSection(
                 <Link
                   href={ADMIN_GROUP_PATHS.group(referral.groupId)}
                   navigate={navigate}
-                  class="pc-link inline-flex min-h-11 min-w-0 flex-1 items-center wrap-anywhere sm:min-h-0"
+                  class="pc-link inline-flex min-h-11 min-w-11 flex-1 items-center wrap-anywhere sm:min-h-9 sm:min-w-9"
                   translate={false}
                 >
                   {referral.name}

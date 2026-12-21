@@ -168,7 +168,8 @@ sign-up goes on as usual. Guests are never referred. With billing or referrals o
 **Keep it off for now.** The rewards, a free month for both groups once the friend pays, come with
 [#1418](https://github.com/spy4x/seed/issues/1418); until then a referral stays pending and gives
 nothing, while the link promises a month free. The admin panel lists a group's referrals on its
-billing page ([billing-operator.md](billing-operator.md#the-admin-panels-billing-pages)).
+[billing page](billing-operator.md#the-admin-panels-billing-pages) or, if it has no subscription,
+on its page in Groups.
 
 ## Tax (EU and UK VAT)
 

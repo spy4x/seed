@@ -21,6 +21,7 @@ import {
   PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
 import { recordReferral, referralCodeOf } from "@server/billing/referrals.ts"
+import { readAdminGroup } from "@server/groups/admin-groups.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import { enabledOAuthProviders } from "../../apps/api/services/oauth-providers.ts"
@@ -456,6 +457,30 @@ Deno.test("an invitation and a referral together: the account joins the group, t
       SELECT owner_user_id FROM groups WHERE id = ${referrals[0].referred}`
     expect(own.ownerUserId).toBe(eve)
   }, "invite")
+})
+
+Deno.test("operators see both ends of a referral before either group subscribes", async () => {
+  await withFixture(async (fixture) => {
+    const from = await fixture.referrer()
+    const signup = await passwordSignUp(fixture, "eve@example.com", { referral: from.code })
+    expect(signup.status).toBe(200)
+    const [row] = await fixture.sql<{ referredGroupId: string; createdAt: Date }[]>`
+      SELECT referred_group_id, created_at FROM referrals`
+
+    const source = await readAdminGroup(fixture.sql, from.groupId, 0)
+    const target = await readAdminGroup(fixture.sql, row.referredGroupId, 0)
+    expect(source?.billing).toBeNull()
+    expect(target?.billing).toBeNull()
+    const pending = { status: ReferralStatus.Pending, createdAt: row.createdAt.toISOString() }
+    expect(source?.referrals).toEqual({
+      referredBy: null,
+      referrals: [{ ...pending, groupId: row.referredGroupId, name: target!.group.name }],
+    })
+    expect(target?.referrals).toEqual({
+      referredBy: { ...pending, groupId: from.groupId, name: source!.group.name },
+      referrals: [],
+    })
+  })
 })
 
 Deno.test("a group referred twice keeps its first referral", async () => {

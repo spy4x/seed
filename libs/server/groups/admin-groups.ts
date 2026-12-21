@@ -47,6 +47,7 @@ import {
 import { ADMIN_FILE_AUDIT_KINDS, type UserRole } from "@domain/identity"
 import { attachmentFiles, type AttachmentKind } from "@server/attachments/kind.ts"
 import { attachmentKinds } from "@server/attachments/registry.ts"
+import { readAdminReferrals } from "@server/billing/referrals.ts"
 import { NOTES_ON } from "@server/notes/setup.ts"
 import { likeContains } from "@spy4x/server/db"
 import {
@@ -484,6 +485,7 @@ export async function readAdminGroup(
       files: counts.files,
       fileBytes: Number(counts.fileBytes),
     },
+    referrals: billing ? null : await readAdminReferrals(sql, groupId),
     billing: billing
       ? {
         planId: billing.planId,

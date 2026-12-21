@@ -106,6 +106,17 @@ describe(`AdminReferralsSection`, () => {
     ])
   })
 
+  it(`gives both directions a minimum target of 44 px on phones and 36 px on desktop`, async () => {
+    await mount(<AdminReferralsSection referrals={referred} />)
+
+    for (const row of [`admin-referred-by`, `admin-referral`]) {
+      const link = root!.querySelector(`[data-e2e=${row}] a`)!
+      for (const size of [`min-w-11`, `min-h-11`, `sm:min-w-9`, `sm:min-h-9`]) {
+        expect([...link.classList]).toContain(size)
+      }
+    }
+  })
+
   it(`follows a group's link through the navigate port`, async () => {
     const went: string[] = []
     await mount(<AdminReferralsSection referrals={referred} navigate={(href) => went.push(href)} />)

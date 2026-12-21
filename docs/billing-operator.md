@@ -41,8 +41,8 @@ active or past-due subscription can get it.
 Below its history, a group's page lists its [referrals](billing.md#referrals): the group whose link
 brought it, if any, under "Referred by", and the groups it brought, oldest first, each with the day
 it signed up and its status. Pending is the only status until the rewards land
-([#1418](https://github.com/spy4x/seed/issues/1418)). A group with no subscription has no page
-here, so its referrals show nowhere yet.
+([#1418](https://github.com/spy4x/seed/issues/1418)). For a group without a subscription, open its
+page in Groups to see the same referral details.
 
 ## Give a paid plan free
 
