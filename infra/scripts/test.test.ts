@@ -23,7 +23,7 @@ async function related(
   git: { diff: string | Error },
 ): Promise<{ flags: string[]; note?: string; calls: string[][] }> {
   const calls: string[][] = []
-  const result = await relatedFlags((name) => env[name], (args) => {
+  const result = await relatedFlags(false, (name) => env[name], (args) => {
     calls.push(args)
     const output = git.diff
     return output instanceof Error ? Promise.reject(output) : Promise.resolve(output)
@@ -110,6 +110,54 @@ Deno.test("reads changed and deleted files from git's name-status output", () =>
   expect(changesOf(``)).toEqual([])
 })
 
+Deno.test("local selection traces staged, unstaged and untracked source files together", async () => {
+  const status = `M  libs/a.ts\0 M apps/b.tsx\0?? libs/new file.ts\0A  libs/c.ts\0`
+  const { flags } = await relatedFlags(true, () => undefined, (args) => {
+    expect(args).toEqual([
+      `status`,
+      `--porcelain=v1`,
+      `-z`,
+      `--no-renames`,
+      `--untracked-files=all`,
+    ])
+    return Promise.resolve(status)
+  })
+  expect(flags).toEqual([
+    `--related=libs/a.ts`,
+    `--related=apps/b.tsx`,
+    `--related=libs/new file.ts`,
+    `--related=libs/c.ts`,
+  ])
+})
+
+Deno.test("local selection runs everything for unknown, deleted or indirect inputs", async () => {
+  for (
+    const entry of [
+      `D  libs/a.ts`,
+      ` D libs/a.ts`,
+      `UU libs/a.ts`,
+      `?? data.bin`,
+      ` M deno.jsonc`,
+      `M  deno.lock`,
+      `?? libs/server/db/schema.sql`,
+      `?? e2e/fixtures/new.ts`,
+    ]
+  ) {
+    const status = ` M apps/b.tsx\0${entry}\0`
+    const result = await relatedFlags(true, () => undefined, () => Promise.resolve(status))
+    expect(result.flags).toEqual([])
+    expect(result.note).toContain(entry.slice(3))
+  }
+})
+
+Deno.test("local selection runs everything when Git fails or the checkout is clean", async () => {
+  for (const run of [() => Promise.resolve(``), () => Promise.reject(new Error(`no git`))]) {
+    const result = await relatedFlags(true, () => undefined, run)
+    expect(result.flags).toEqual([])
+    expect(result.note).toContain(`every test runs`)
+  }
+})
+
 Deno.test("tests only what a pull request's changes reach, since its merge base", async () => {
   const { flags, note, calls } = await related(PR, {
     diff: `M\0apps/spa/src/views/a.tsx\0D\0libs/ui/old.tsx\0`,
@@ -124,10 +172,14 @@ Deno.test("tests only what a pull request's changes reach, since its merge base"
 
 Deno.test(`#1731 ignores a workflow added on main after a UI branch forked`, async () => {
   const ui = `M\0libs/ui/notes.tsx\0`
-  const result = await relatedFlags((name) => PR[name as keyof typeof PR], (args) =>
-    Promise.resolve(args.includes(`refs/remotes/origin/main...HEAD`)
-      ? ui
-      : `D\0.woodpecker/ci.yml\0${ui}`))
+  const result = await relatedFlags(
+    false,
+    (name) => PR[name as keyof typeof PR],
+    (args) =>
+      Promise.resolve(
+        args.includes(`refs/remotes/origin/main...HEAD`) ? ui : `D\0.woodpecker/ci.yml\0${ui}`,
+      ),
+  )
   expect(result.flags).toEqual([`--related=libs/ui/notes.tsx`])
 })
 
