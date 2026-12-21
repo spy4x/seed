@@ -99,9 +99,10 @@ variables, runs them all by default.
 For uncommitted edits, run `deno task test --changed` or `deno task test:integration --changed`.
 Both trace staged, unstaged and untracked TypeScript files, excluding ignored files. Explicit
 test paths still run as given. Groups with broad read or process permissions always run in full.
-The whole suite runs for a clean checkout, a Git error, deletions, conflicts, non-TypeScript
-files and any change that triggers a full pull request run. Committed edits are outside the
-local selection. The push hook and CI keep their usual checks.
+Selection falls back to all tests on a clean checkout, a failed Git status read, deletions,
+conflicts, non-TypeScript files and any change that triggers a full pull request run. Unit test
+discovery still requires `git ls-files`. Committed edits are outside the local selection.
+The push hook and CI keep their usual checks.
 
 `deno task hooks:install` sets `core.hooksPath`, which git keeps in the config every worktree
 shares, so run it once. The hook picks one of three checks from the files the push changes against
