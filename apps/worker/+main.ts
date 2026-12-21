@@ -210,6 +210,7 @@ const push = await readWebPushService(
   vapidKeysPath({ VAPID_KEYS_PATH: processEnv.get("VAPID_KEYS_PATH") }),
   { subject: `mailto:${devEmail}` },
   createPushTokenStore(sql),
+  log,
 )
 
 // A committed group change is announced on a Postgres channel; the API process, which holds the
@@ -271,7 +272,7 @@ await startRepeatingJobs(sql)
 // deploy brings their latest version. A broken file is logged and leaves the blog as it was:
 // `deno task check` refuses one before it ships.
 try {
-  await loadDemoBlogPosts(sql, { demo, fs: runtimeFileSystem })
+  await loadDemoBlogPosts(sql, { demo, fs: runtimeFileSystem, log })
 } catch (error) {
   log.error("Seed's blog posts were not loaded", { error })
 }
