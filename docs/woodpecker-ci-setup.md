@@ -151,8 +151,8 @@ the host with it.
   `ci.yml`). A source change that breaks a bundle is caught by the push to `main` after the merge
   ([ringmaster-prototype#296](https://github.com/spy4x/ringmaster-prototype/issues/296)), to save CPU on the shared CI
   host.
-- `android` builds the Android app's debug APK with `deno task android:build`
-  ([The Android app](android.md)), in the Android SDK image, signing nothing. A push to `main`
+- `android` runs the [Android build](android.md) alongside `check` in the Android SDK image.
+  It copies only `apps/android` to a temporary directory and deletes it on exit. A push to `main`
   always builds it, the nightly run and a tag never, and a pull request only when it changes
   `apps/android`, `deno.jsonc` or `ci.yml`.
 - `e2e-smoke` runs the product's smoke set on every pull request (except one that changes only

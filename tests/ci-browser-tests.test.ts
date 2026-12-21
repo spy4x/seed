@@ -459,6 +459,19 @@ Deno.test("integration runs in the same stage as check, not after it, on every e
   expect(compared).toBe(5)
 })
 
+Deno.test("Android blocks CI alongside check on main and both pull request events", async () => {
+  const ci = await workflow()
+  for (const event of [`push`, `pull_request`, `pull_request_metadata`]) {
+    const order = stages(ci, event, `main`, [`apps/android/package.json`])
+    expect(
+      order[stageOf(order, `check`)],
+      `In ${CI}, run android beside check on ${event} by depending on install.`,
+    ).toContain(`android`)
+  }
+  expect(ci.steps?.android.failure, `In ${CI}, let a failed APK build block deploy.`)
+    .not.toBe(`ignore`)
+})
+
 Deno.test("no two steps of one stage install packages into the shared checkout, and none installs beside check", async () => {
   // Steps of one stage run at once in one checkout: two installs write the same files, and
   // `check`'s walkers fail on a file that appears mid-read. Before `install` has populated
@@ -471,6 +484,26 @@ Deno.test("no two steps of one stage install packages into the shared checkout, 
   expect(manifest.nodeModulesDir).toBe(`auto`)
   const installing = tasksRunningDenoInstall(manifest.tasks ?? {})
   expect(installing.has(`android:build`)).toBe(true)
+  // Only the exact isolated command can install beside check. Keep its build in sync with
+  // the local task without loading the root workspace and installing its packages again.
+  const task = manifest.tasks?.[`android:build`]
+  const command = typeof task === `string` ? task : task?.command
+  const isolated = `set -eu
+build=$(mktemp -d /tmp/android.XXXXXXXX)
+trap 'find "$build" -delete' EXIT
+mkdir "$build/apps"
+cp -R apps/android "$build/apps/"
+cd "$build"
+links=$(find apps -type l -print -quit)
+test -z "$links"
+${command?.replaceAll(` && `, `\n`)}`
+  const steps = ci.steps!
+  const commands = list(steps.android.commands)
+  expect(
+    commands.at(-1)?.trim(),
+    `In ${CI}, build Android in a link-free temporary copy using the frozen android:build command.`,
+  ).toBe(isolated)
+  steps.android.commands = commands.slice(0, -1)
   for (const [event, changed] of CI_RUNS) {
     const violations = stageInstallViolations(
       stages(ci, event, `main`, changed),
