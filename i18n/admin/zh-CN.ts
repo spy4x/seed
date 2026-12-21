@@ -1621,7 +1621,7 @@ export default {
     "<group>{group}</group>的成员将不再看到这个文件。所在的笔记会保留，群组动态中会显示由客服移除。",
   "AdminGroup.transferTitle": "转让{group}",
   "AdminGroup.transferText":
-    "你选择的成员将成为所有者，并会收到通知。<name>{name}</name>将以管理员身份留在群组中。如果订阅仍会续订，需要所有者先取消订阅。",
+    "你选择的成员将成为所有者，并会收到通知。<name>{name}</name>将以管理员身份留在群组中。",
   "AdminGroup.transferSubmit": "转让",
   "AdminGroup.transferring": "正在转让…",
   "AdminGroup.close": "关闭",

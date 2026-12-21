@@ -1885,7 +1885,7 @@ export default {
     "Les membres de <group>{group}</group> ne le verront plus. Sa note reste, et l’activité du groupe indique que le support l’a retiré.",
   "AdminGroup.transferTitle": "Transférer {group}",
   "AdminGroup.transferText":
-    "Le membre choisi devient propriétaire et en est informé. <name>{name}</name> reste dans le groupe comme administrateur. Si l’abonnement se renouvelle encore, le propriétaire actuel doit d’abord le résilier.",
+    "Le membre choisi devient propriétaire et en est informé. <name>{name}</name> reste dans le groupe comme administrateur.",
   "AdminGroup.transferSubmit": "Transférer",
   "AdminGroup.transferring": "Transfert…",
   "AdminGroup.close": "Fermer",

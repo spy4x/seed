@@ -1704,7 +1704,7 @@ export default {
     "<group>{group}</group>のメンバーには表示されなくなります。メモはそのまま残り、グループのアクティビティにはサポートが削除したことが表示されます。",
   "AdminGroup.transferTitle": "{group}を譲渡",
   "AdminGroup.transferText":
-    "選んだメンバーがオーナーになり、本人に通知されます。<name>{name}</name>は管理者としてグループに残ります。サブスクリプションの自動更新が有効な場合は、先にオーナーが解約する必要があります。",
+    "選んだメンバーがオーナーになり、本人に通知されます。<name>{name}</name>は管理者としてグループに残ります。",
   "AdminGroup.transferSubmit": "譲渡する",
   "AdminGroup.transferring": "譲渡中…",
   "AdminGroup.close": "閉じる",

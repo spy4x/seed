@@ -22,6 +22,7 @@ import { issuePasswordReset } from "../../libs/server/auth/password-reset.ts"
 import { createOutboxProcessor, startRepeatingJobs } from "../../libs/server/jobs/wiring.ts"
 import { JOBS } from "../../libs/server/jobs/registry.ts"
 import { OUTBOX_CLEANUP_JOB } from "../../libs/server/jobs/jobs.ts"
+import { HANDOVER_CANCEL_JOB } from "../../libs/server/billing/handover-cancel.ts"
 import {
   ACCOUNT_DELETION_MAIL_JOB,
   ACCOUNT_HARD_DELETE_JOB,
@@ -745,6 +746,13 @@ Deno.test("deleting one's own account", async (t) => {
         `
         await sql`UPDATE users SET deleted_at = now() WHERE id = ${tom.id}`
         await sql`UPDATE groups SET deleted_at = now() WHERE id IN (${shared}, ${alone})`
+        // Its subscription has ended, as every one must before the delete: the handover queues no
+        // cancel.
+        await sql`
+          INSERT INTO subscriptions (group_id, provider_subscription_id, plan_id, status,
+            provider_event_at, provider_event_rank)
+          VALUES (${shared}, 'sub_ada', 'pro', ${BillingStatus.Canceled}, now(), 1)
+        `
         await requestDeletion(app, sql, ada)
 
         expect(await hardDeleteAccount(sql, await makeDue(sql, ada.id))).toBe(
@@ -769,6 +777,8 @@ Deno.test("deleting one's own account", async (t) => {
           WHERE group_id = ${shared} AND event_kind = 'group.ownership_transferred'
         `
         expect(audit).toEqual({ actorUserId: null, targetUserId: pam.id })
+        expect(await sql`SELECT 1 FROM outbox_events WHERE event_kind = ${HANDOVER_CANCEL_JOB}`)
+          .toEqual([])
         // A group in the bin with no other admin goes with the account, as before.
         expect(await sql`SELECT 1 FROM groups WHERE id = ${alone}`).toEqual([])
         expect(Object.entries(await rowsPointingAt(sql, ada.id)).filter(([, n]) => n > 0))

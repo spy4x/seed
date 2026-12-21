@@ -35,6 +35,7 @@ import {
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { SEAT_SYNC_JOB, seatSyncJob } from "../billing/seat-sync.ts"
+import { HANDOVER_CANCEL_JOB, handoverCancelJob } from "../billing/handover-cancel.ts"
 import {
   DUPLICATE_SUBSCRIPTION_JOB,
   duplicateSubscriptionJob,
@@ -289,6 +290,14 @@ export const JOBS: readonly JobDefinition[] = [
     about: { group: true },
     handler: ({ sql, provider, plans }) =>
       provider ? seatSyncJob({ sql, provider, plans }) : async () => {},
+  }),
+  defineJob({
+    kind: HANDOVER_CANCEL_JOB,
+    label: `Transferred subscription cancel`,
+    about: { group: true },
+    cannotCancel: `Cancelling it would leave the previous owner paying for a group they gave ` +
+      `away. Cancel their subscription at its period's end in Stripe first.`,
+    handler: ({ sql, provider, mail }) => handoverCancelJob({ sql, provider, log: mail.log }),
   }),
   defineJob({
     kind: DUPLICATE_SUBSCRIPTION_JOB,

@@ -161,7 +161,6 @@ const GROUP_ERROR_CODES: Record<
   PROVIDER_PROOF_REQUIRED: "bad_request",
   ROLE_INSUFFICIENT: "forbidden",
   SAME_GROUP: "bad_request",
-  SUBSCRIPTION_RENEWS: "conflict",
   USER_NOT_ACTIVE: "unauthorized",
 }
 
