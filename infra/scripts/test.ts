@@ -9,8 +9,8 @@
  * - File or folder paths (`deno task test apps/api/routes/auth.test.ts --filter=429`): runs them
  *   with their group's permissions and prints everything. Other `-` arguments go to `deno test`.
  * - A full run first fails, naming each one, when a test file in the repository is in no group.
- * - On a Woodpecker pull request, a full run tests only the files whose imports reach a change
- *   (`relatedFlags` below).
+ * - On a Woodpecker pull request or with `--changed` locally, eligible groups run only tests
+ *   whose imports reach a change (`relatedFlags` below).
  */
 
 /** One `deno test` run: its permission flags and the files and folders it tests. */
@@ -314,7 +314,7 @@ export function selectable(group: TestGroup): boolean {
   )
 }
 
-/** A file a pull request changes, and whether its head deleted it. */
+/** A changed file and whether it was deleted. */
 export interface Change {
   path: string
   deleted: boolean
@@ -349,27 +349,55 @@ async function git(args: string[]): Promise<string> {
 const PULL_REQUEST_EVENTS = [`pull_request`, `pull_request_metadata`]
 
 /**
- * The `--related` flags that limit a Woodpecker pull request's tests to the files whose imports
- * reach a change, or none to run every test; on a pull request or its title edit, with a note for
- * the log that says which.
+ * Limit eligible groups to tests whose imports reach a change. Locally, opt in with `--changed`.
+ * Git status includes staged and unstaged edits, plus new files that a diff against HEAD misses.
  *
  * The secrets step deepens the checkout and fetches the target before either test job.
  * Diff from the merge base so a newer change on the target alone cannot trigger every test.
  * A missing base fails the run instead of silently changing coverage.
  */
 export async function relatedFlags(
+  local: boolean,
   env = (name: string) => Deno.env.get(name),
   run = git,
 ): Promise<{ flags: string[]; note?: string }> {
   const event = env(`CI_PIPELINE_EVENT`) ?? ``
   const target = PULL_REQUEST_EVENTS.includes(event) && env(`CI_COMMIT_TARGET_BRANCH`)
-  if (!target) return { flags: [] }
-  const ref = `refs/remotes/origin/${target}`
-  let changes: Change[]
-  try {
-    changes = changesOf(await run([`diff`, `--name-status`, `--no-renames`, `-z`, `${ref}...HEAD`]))
-  } catch (error) {
-    throw new Error(`cannot find the files this pull request changed: ${(error as Error).message}`)
+  let changes: Change[] = []
+  if (target) {
+    const ref = `refs/remotes/origin/${target}`
+    try {
+      changes = changesOf(
+        await run([`diff`, `--name-status`, `--no-renames`, `-z`, `${ref}...HEAD`]),
+      )
+    } catch (error) {
+      throw new Error(
+        `cannot find the files this pull request changed: ${(error as Error).message}`,
+      )
+    }
+  } else if (local && !event) {
+    let status: string
+    try {
+      status = await run([
+        `status`,
+        `--porcelain=v1`,
+        `-z`,
+        `--no-renames`,
+        `--untracked-files=all`,
+      ])
+    } catch {
+      return { flags: [], note: `every test runs: git status failed` }
+    }
+    for (const entry of status.split(`\0`).filter(Boolean)) {
+      const path = entry.slice(3)
+      // Only ordinary additions and edits are safe to trace in an unfinished checkout.
+      if (!/^(?:[AM][M ]| M|\?\?) /.test(entry) || !/\.tsx?$/.test(path)) {
+        return { flags: [], note: `every test runs: cannot trace ${path}` }
+      }
+      changes.push({ path, deleted: false })
+    }
+  } else {
+    return { flags: [] }
   }
   const reason = runAllReason(changes)
   if (reason) return { flags: [], note: `every test runs: ${reason}` }
@@ -587,10 +615,12 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
 
 if (import.meta.main) {
   const verbose = Deno.args.includes(`--verbose`) || Deno.env.get(`CI`) === `true`
-  const extra = Deno.args.filter((arg) => arg.startsWith(`-`) && arg !== `--verbose`)
+  const extra = Deno.args.filter((arg) =>
+    arg.startsWith(`-`) && arg !== `--verbose` && arg !== `--changed`
+  )
   const paths = Deno.args.filter((arg) => !arg.startsWith(`-`))
   if (paths.length) Deno.exit(await runPaths(paths, extra))
-  const { flags, note } = await relatedFlags()
+  const { flags, note } = await relatedFlags(Deno.args.includes(`--changed`))
   if (note) console.log(`test: ${note}`)
   Deno.exit(await runAll(extra, verbose, flags))
 }

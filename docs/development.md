@@ -94,7 +94,14 @@ process and the union of their read paths. Scans that need the whole checkout, t
 names each test file in no group, so a new test never skips silently. On a Woodpecker pull
 request, `deno task test` and `deno task test:integration` run only the test files a change can
 affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without Woodpecker's
-variables, runs them all.
+variables, runs them all by default.
+
+For uncommitted edits, run `deno task test --changed` or `deno task test:integration --changed`.
+Both trace staged, unstaged and untracked TypeScript files, excluding ignored files. Explicit
+test paths still run as given. Groups with broad read or process permissions always run in full.
+The whole suite runs for a clean checkout, a Git error, deletions, conflicts, non-TypeScript
+files and any change that triggers a full pull request run. Committed edits are outside the
+local selection. The push hook and CI keep their usual checks.
 
 `deno task hooks:install` sets `core.hooksPath`, which git keeps in the config every worktree
 shares, so run it once. The hook picks one of three checks from the files the push changes against
