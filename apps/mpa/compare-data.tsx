@@ -118,9 +118,9 @@ export function rows({ t, language }: Site): readonly CompareRow[] {
     }),
     row(`CompareRow.jobs`, [`yes`, `no`, `yes`, `no`, `no`, `yes`, `no`, `yes`, `no`]),
     row(`CompareRow.uploads`, [`yes`, `no`, `yes`, `partial`, `no`, `yes`, `no`, `yes`, `no`], {
-      key: `CompareRow.uploadsNote`,
-      about: [SITE_NAME, `Makerkit`],
-    }),
+      key: `CompareRow.uploadsNoteSeed`,
+      about: [SITE_NAME],
+    }, { key: `CompareRow.uploadsNoteMakerkit`, about: [`Makerkit`] }),
     row(`CompareRow.blog`, [`yes`, `yes`, `yes`, `yes`, `no`, `yes`, `no`, `no`, `no`]),
     row(`CompareRow.audit`, [`yes`, `no`, `no`, `no`, `yes`, `no`, `no`, `yes`, `no`]),
     row(`CompareRow.realtime`, [`yes`, `no`, `no`, `no`, `no`, `no`, `no`, `yes`, `no`]),
@@ -133,7 +133,8 @@ export function rows({ t, language }: Site): readonly CompareRow[] {
     row(
       `CompareRow.ops`,
       [`yes`, `no`, `partial`, `partial`, `no`, `no`, `no`, `no`, `partial`],
-      { key: `CompareRow.opsNote`, about: [`Supastarter`, `Makerkit`] },
+      { key: `CompareRow.opsNoteSupastarter`, about: [`Supastarter`] },
+      { key: `CompareRow.opsNoteMakerkit`, about: [`Makerkit`] },
       { key: `CompareRow.opsNoteIxartz`, about: [`ixartz SaaS Boilerplate`] },
     ),
   ]
@@ -479,13 +480,22 @@ export function comparePageHead(
 }
 
 /**
- * The first of a row's notes that explains a product in `shown` or the capability itself (no
- * `about`); a note that explains only other products is left out, as the table shows no column it
- * could explain.
+ * A row's notes that explain a product in `shown` or the capability itself (no `about`), joined by
+ * `CompareRow.noteJoin`; a note that explains only other products is left out, as the table shows
+ * no column it could explain.
  */
-function noteOf({ notes }: CompareRow, shown: readonly Product[]): string | undefined {
-  return notes.find(({ about }) => !about || about.some((product) => shown.includes(product)))
-    ?.text
+function noteOf(
+  { notes }: CompareRow,
+  shown: readonly Product[],
+  t: Translator<string>,
+): string | undefined {
+  return notes
+    .filter(({ about }) => !about || about.some((product) => shown.includes(product)))
+    .map(({ text }) => text)
+    .reduce<string | undefined>(
+      (first, next) => first === undefined ? next : t.t(`CompareRow.noteJoin`, { first, next }),
+      undefined,
+    )
 }
 
 /** The table of `/compare`: {@link rows} cut to the columns of {@link PRODUCTS}. */
@@ -493,7 +503,7 @@ export function tableRows(site: Site): readonly ComparisonRow[] {
   return rows(site).map((row) => ({
     capability: row.capability,
     values: row.values.slice(0, PRODUCTS.length),
-    note: noteOf(row, PRODUCTS),
+    note: noteOf(row, PRODUCTS, site.t),
   }))
 }
 
@@ -506,7 +516,7 @@ export function pageRows(site: Site, page: ComparePage): readonly ComparisonRow[
   return rows(site).map((row) => ({
     capability: row.capability,
     values: [row.values[0], row.values[column]],
-    note: noteOf(row, [SITE_NAME, page.product]),
+    note: noteOf(row, [SITE_NAME, page.product], site.t),
   }))
 }
 
@@ -566,12 +576,17 @@ export function CompareHero(
 
 /** The comparison table with the method, the fit and the legend every comparison page shows. */
 export function CompareTable(
-  { caption, products, rows, day = CHECKED_ON }: {
+  { caption, products, rows, method, fit, day = CHECKED_ON, class: className }: {
     caption: ComponentChildren
     products: readonly string[]
     rows: readonly ComparisonRow[]
+    /** How the rows were read, and the heading it points to for the pages read. */
+    method: string
+    /** When a product other than Seed fits better. */
+    fit: string
     /** The day the rows were read. */
     day?: string
+    class?: string
   },
 ): JSX.Element {
   const { t, language } = useSite()
@@ -590,8 +605,9 @@ export function CompareTable(
         partialMeaning: t.t(`Compare.partialMeaning`),
         noMeaning: t.t(`Compare.noMeaning`),
       }}
-      method={t.t(`Compare.method`)}
-      fit={t.t(`Compare.fit`)}
+      method={method}
+      fit={fit}
+      class={className}
     />
   )
 }

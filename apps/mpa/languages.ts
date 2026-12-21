@@ -186,6 +186,15 @@ export function componentCatalogSubset(language: Language, prefixes: readonly st
 }
 
 /**
+ * What joins two short phrases in `language`: Arabic, Japanese and Chinese have their own comma
+ * (`Intl.ListFormat` joins Arabic with "و", not a comma), the rest use ", ". Screen readers pause
+ * at the right mark only when the text carries it.
+ */
+export function listSeparator(language: Language): string {
+  return { ar: `، `, ja: `、`, "zh-CN": `，` }[language as string] ?? `, `
+}
+
+/**
  * Every served language by its name in `language`, as one list: "English, Russian, Spanish, German,
  * Brazilian Portuguese, Arabic, French, Japanese and Simplified Chinese" in English.
  */

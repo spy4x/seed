@@ -69,8 +69,11 @@ export interface DeviceCopy {
 /** What {@link deviceCopy} is built from. */
 export interface DeviceCopyOptions {
   copy: ChangesCopy<ChangesRows>
-  /** Asks the server for `group.changes` after `after`; a refusal rejects. */
-  fetch: (groupId: string, after: number) => Promise<unknown>
+  /**
+   * Asks the server for `group.changes` after `after`; a refusal rejects. `full` is true on every
+   * page of a full read, the one a window of notes applies to.
+   */
+  fetch: (groupId: string, after: number, options: { full: boolean }) => Promise<unknown>
   /** One pull at a time across the tabs that share the copy. */
   lock?: OutboxLock
 }

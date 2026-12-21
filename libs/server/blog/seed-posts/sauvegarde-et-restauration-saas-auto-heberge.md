@@ -29,10 +29,10 @@ presque tout le monde saute : restaurez une sauvegarde dans une base de secours 
 tables sont là. Tant que vous ne l'avez pas fait, vous avez un dossier rempli d'espoir.
 
 Un seul serveur à prix fixe, c'est toute l'idée de Seed, et ce qui retient les gens d'héberger
-eux-mêmes, c'est la peur de perdre leurs données. Ce billet présente donc la sauvegarde fournie par
-Seed : ce qu'elle enregistre, comment répéter la restauration et, tout aussi franchement, ce qu'elle
-ne fait pas. Les commandes viennent du [guide des sauvegardes](/fr/docs/backups) et du
-[guide de restauration](/fr/docs/restore).
+eux-mêmes, c'est la peur de perdre leurs données. Seed fournit une sauvegarde qui fait la partie
+quotidienne dès que vous l'activez. La répétition reste à votre charge, car vous seul pouvez
+vérifier votre bucket et votre mot de passe. Les commandes ci-dessous viennent du
+[guide des sauvegardes](/fr/docs/backups) et du [guide de restauration](/fr/docs/restore).
 
 ## Que doit sauvegarder un SaaS auto-hébergé ?
 
@@ -64,12 +64,11 @@ avec le premier.
 
 Trois réglages comptent davantage que le fournisseur :
 
-1. **Une clé pour ce seul bucket**, autorisée à lire, écrire et supprimer là et nulle part ailleurs.
-2. **Le versionnage ou l'object lock sur le bucket**, si le fournisseur le propose. La clé est sur
-   le serveur ; sans cela, celui qui prend le serveur peut aussi effacer les sauvegardes. C'est ce
-   réglage qui transforme « on m'a effacé mon serveur » en mauvais après-midi plutôt qu'en
-   entreprise fermée.
-3. **Le mot de passe du dépôt hors du serveur.** Sans lui, aucun snapshot ne se lit, ni par un
+1. Une clé pour ce seul bucket, autorisée à lire, écrire et supprimer là et nulle part ailleurs.
+2. Le versionnage ou l'object lock sur le bucket, si le fournisseur le propose. La clé est sur le
+   serveur, et sans cela celui qui prend le serveur peut aussi effacer les sauvegardes. Avec ce
+   réglage, « on m'a effacé mon serveur » vous coûte un après-midi.
+3. Le mot de passe du dépôt, gardé loin du serveur. Sans lui, aucun snapshot ne se lit, ni par un
    attaquant ni par vous.
 
 ## Comment Seed fait-il la sauvegarde ?
@@ -80,28 +79,33 @@ les 24 heures
 enregistre dans un dépôt [restic](https://restic.net), qui chiffre chaque snapshot et ne transfère
 que ce qui a changé depuis le précédent.
 
-Quelques choix dans ce script font la différence entre une sauvegarde et un fichier qui y ressemble :
+Quelques choix dans ce script décident si vous avez une sauvegarde ou un fichier qui y ressemble.
 
-- **restic lance `pg_dump` lui-même** et n'enregistre rien si `pg_dump` échoue : un dump coupé en
-  route ne devient jamais un snapshot. `pg_dump` produit un export cohérent pendant que l'application
-  continue de lire et d'écrire, et ne bloque pas les autres utilisateurs
-  ([documentation de Postgres](https://www.postgresql.org/docs/current/app-pgdump.html)) ;
-  l'application reste donc en ligne.
-- **Le dump utilise la version de Postgres du serveur.** L'image de sauvegarde est construite sur
-  celle de la base
-  ([infra/backup/Dockerfile](https://github.com/spy4x/seed/blob/main/infra/backup/Dockerfile)) :
-  `pg_dump` et `pg_restore` ne sont jamais en retard sur le serveur.
-- **Le dump n'est pas compressé.** restic compresse lui-même et ne repère ce qui n'a pas changé que
-  dans des données brutes ; le dump quotidien d'une base qui bouge peu reste donc petit.
-- **Les vieux snapshots sont éclaircis.** Tous ceux des deux derniers jours restent, puis un par jour
-  pendant une semaine, un par semaine pendant un mois et un par mois pendant six mois
-  ([`forget` de restic](https://restic.readthedocs.io/en/stable/060_forget.html)).
-- **Une exécution interrompue fait le ménage.** Un redémarrage ou l'OOM killer peuvent laisser un
-  verrou de restic ; chaque exécution retire d'abord les verrous périmés, et celle qui tombe sur un
-  verrou actif réessaie une heure plus tard.
+restic lance `pg_dump` lui-même et n'enregistre rien si `pg_dump` échoue, donc un dump coupé en
+route ne devient jamais un snapshot. `pg_dump` produit un export cohérent pendant que l'application
+continue de lire et d'écrire, et ne bloque pas les autres utilisateurs
+([documentation de Postgres](https://www.postgresql.org/docs/current/app-pgdump.html)).
+L'application reste donc en ligne.
 
-L'activer, c'est le profil `backup` et quatre variables dans le fichier d'environnement, puis un déploiement. Le profil est
-éteint tant que vous ne l'avez pas configuré : un nouveau produit n'a donc pas de sauvegarde avant.
+Le dump utilise la version de Postgres du serveur. L'image de sauvegarde est construite sur celle de
+la base
+([infra/backup/Dockerfile](https://github.com/spy4x/seed/blob/main/infra/backup/Dockerfile)),
+si bien que `pg_dump` et `pg_restore` ne sont jamais en retard sur le serveur.
+
+Le script laisse le dump brut. restic le compresse et ne repère ce qui n'a pas changé que dans des
+données brutes, donc le dump quotidien d'une base qui bouge peu reste petit.
+
+Les vieux snapshots s'éclaircissent avec l'âge. Tous ceux des deux derniers jours restent, puis un
+par jour pendant une semaine, un par semaine pendant un mois et un par mois pendant six mois
+([`forget` de restic](https://restic.readthedocs.io/en/stable/060_forget.html)).
+
+Une exécution interrompue fait le ménage. Un redémarrage ou l'OOM killer peuvent laisser un verrou
+de restic, alors chaque exécution retire d'abord les verrous périmés. Celle qui tombe sur un verrou
+actif réessaie une heure plus tard.
+
+Pour l'activer, il faut le profil `backup`, quatre variables dans le fichier d'environnement et un
+déploiement. Le profil est éteint tant que vous ne l'avez pas configuré, donc un nouveau produit n'a
+pas de sauvegarde avant.
 
 ## Comment savoir que la sauvegarde tourne toujours ?
 
@@ -112,7 +116,9 @@ trois façons :
   complète date de plus de deux jours.
 - L'alerte `BackupMissing`
   ([infra/configs/alerts.yml](https://github.com/spy4x/seed/blob/main/infra/configs/alerts.yml))
-  envoie la même nouvelle à ntfy.
+  envoie la même nouvelle à ntfy, et `BackupNeverSucceeded` se déclenche quand les exécutions
+  échouent et qu'aucune n'a abouti depuis 14 jours, par exemple une sauvegarde qui n'a jamais
+  marché.
 - La page System du panneau d'administration avertit quand la dernière sauvegarde a 26 heures et
   affiche une erreur à partir de 48
   ([libs/domain/identity/admin-system.ts](https://github.com/spy4x/seed/blob/main/libs/domain/identity/admin-system.ts)).
@@ -122,9 +128,8 @@ ne répond pas.
 
 ## Comment prouver que la restauration fonctionne ?
 
-En restaurant. Pas tout le serveur : un snapshot dans une base de secours, à côté de la vraie,
-pendant que l'application tourne. Dans Seed, sur le serveur, dans le dossier de l'application
-(`<db>` est votre `DB_NAME`) :
+En restaurant un snapshot dans une base de secours, à côté de la vraie, pendant que l'application
+tourne. Dans Seed, sur le serveur, dans le dossier de l'application (`<db>` est votre `DB_NAME`) :
 
 ```sh
 deno task compose exec db psql -d postgres -c 'CREATE DATABASE "<db>_restore_test"'
@@ -133,10 +138,11 @@ deno task compose run --rm -e PGDATABASE=<db>_restore_test backup restore <snaps
 deno task compose exec db psql -d <db>_restore_test -c '\dt'
 ```
 
-La deuxième ligne liste les snapshots sans rien changer ; la troisième charge celui que vous nommez.
-La liste des tables doit correspondre à celle de la vraie base. Supprimez ensuite la base de
-secours. Cela prend quelques minutes, et ensuite « nous avons des sauvegardes » est un fait, plus
-une impression.
+La deuxième ligne liste les snapshots sans rien changer. La troisième charge celui que vous nommez,
+et la liste des tables de la dernière ligne doit correspondre à celle de la vraie base.
+
+Supprimez ensuite la base de secours. Cela prend quelques minutes, et ensuite « nous avons des
+sauvegardes » est une chose que vous avez vue de vos propres yeux.
 
 Faites-le une fois après avoir activé la sauvegarde, puis après chaque grand changement : une
 nouvelle version de Postgres, un nouveau bucket, un nouveau mot de passe.
@@ -146,50 +152,47 @@ sur chaque pull request, sauvegardent une base avec le vrai script, la restauren
 et comparent les lignes
 ([infra/backup/restore.test.sh](https://github.com/spy4x/seed/blob/main/infra/backup/restore.test.sh)).
 Le même test tue une exécution en cours de route et vérifie que la suivante réussit, et garde
-séparés deux projets qui partagent un dépôt. Cela prouve le script ; votre bucket, votre clé et
-votre mot de passe, seule votre propre répétition les prouve.
+séparés deux projets qui partagent un dépôt. Cela teste le script. Votre bucket, votre clé et
+votre mot de passe, seule votre propre répétition les vérifie.
 
 ## Comment restaurer pour de vrai ?
 
 Lentement, et sans rien écraser. Toutes les commandes sont dans le
-[guide de restauration](/fr/docs/restore) ; voici les idées derrière :
+[guide de restauration](/fr/docs/restore), et voici les étapes derrière :
 
-1. **Mettez la base abîmée de côté, n'écrivez jamais par-dessus.** Arrêtez l'application, renommez
-   la base et créez-en une vide. La restauration refuse une base qui contient des tables, pour que
-   deux états ne se mélangent jamais.
-2. **Choisissez le snapshot par sa date.** Le plus récent n'est pas toujours le bon : un snapshot
-   pris après les dégâts contient les dégâts. C'est pourquoi `restore` n'a pas de valeur par défaut
+1. Arrêtez l'application, renommez la base abîmée et créez-en une vide. La restauration refuse une
+   base qui contient des tables, pour que deux états ne se mélangent jamais.
+2. Choisissez le snapshot par sa date. Un snapshot pris après les dégâts contient les dégâts, donc
+   le plus récent n'est pas toujours le bon. C'est pourquoi `restore` n'a pas de valeur par défaut
    et annonce le snapshot et son heure avant de charger quoi que ce soit.
-3. **Chargez-le en une seule transaction.** Une restauration qui échoue à mi-chemin laisse une base
-   vide, pas à moitié remplie (`pg_restore --single-transaction`,
+3. Chargez-le en une seule transaction. Si la restauration échoue à mi-chemin, elle est annulée et
+   la base reste vide (`pg_restore --single-transaction`,
    [documentation de Postgres](https://www.postgresql.org/docs/current/app-pgrestore.html)).
-4. **Redémarrez le cache, puis l'application.** Les migrations plus récentes que le snapshot
+4. Redémarrez le cache, puis l'application. Les migrations plus récentes que le snapshot
    s'appliquent comme à chaque démarrage.
-5. **Reprenez les fichiers de la même nuit** que la base.
+5. Reprenez les fichiers de la même nuit que la base.
 
 Sur un nouveau serveur, laissez la sauvegarde éteinte jusqu'à la fin de la restauration. Sinon, le
 nouveau serveur enregistre chaque jour sa base vide dans le même dépôt, et après sept exécutions le
-nettoyage commence à supprimer les snapshots de l'ancien serveur. Je préfère que vous le lisiez ici
-plutôt que de le découvrir vous-même.
+nettoyage commence à supprimer les snapshots de l'ancien serveur. Cette leçon coûte moins cher lue
+ici.
 
 ## Que ne fait pas la sauvegarde de Seed ?
 
-- **Pas de restauration à un instant donné.** C'est un dump par jour : une panne peut coûter jusqu'à
-  une journée d'écritures. Seed n'archive pas le WAL ; si une heure de commandes perdues est de trop
-  pour votre produit, il vous faut cela en plus.
-- **Elle ne relit pas d'elle-même les données stockées.** `restic check` vérifie la structure du
-  dépôt et `--read-data` lit chaque pack stocké
+- Elle ne revient pas à un instant quelconque. C'est un dump par jour, donc une panne peut coûter
+  jusqu'à une journée d'écritures, et pour la plupart des produits sur un serveur c'est le bon
+  compromis. Seed n'archive pas le WAL. Si une heure de commandes perdues est de trop pour votre
+  produit, il vous faut cela en plus.
+- Elle ne relit pas d'elle-même les données stockées. `restic check` vérifie la structure du dépôt
+  et `--read-data` lit chaque pack stocké
   ([documentation de restic](https://restic.readthedocs.io/en/stable/045_working_with_repos.html)),
   mais le script ne lance ni l'un ni l'autre. Vous pouvez le faire à la main :
   `deno task compose run --rm backup restic check --read-data-subset=10%`.
-- **Elle ne répète pas la restauration à votre place.** La CI teste le script, pas votre bucket.
-- **Elle n'enregistre pas le fichier d'environnement**, exprès, et n'écrit pas via SSH : le dépôt
-  doit être un bucket S3.
-- **Elle est éteinte tant que vous ne l'allumez pas.**
-
-C'est une sécurité honnête, de tous les jours, pour un serveur, pas celle d'une banque. Pour la
-plupart des produits, c'est la bonne mesure : le trou dangereux est rarement l'heure perdue, c'est
-la sauvegarde que personne n'a jamais restaurée.
+- Elle ne répète pas la restauration à votre place. La CI teste le script, et votre bucket reste à
+  vérifier par vous.
+- Elle n'enregistre pas le fichier d'environnement, exprès.
+- Elle n'écrit pas via SSH : le dépôt doit être un bucket S3.
+- Elle est éteinte tant que vous ne l'allumez pas.
 
 ## À vous
 

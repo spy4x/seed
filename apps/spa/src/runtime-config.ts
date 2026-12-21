@@ -1,5 +1,6 @@
 import { type } from "arktype"
 import { loadRuntimeConfig as loadConfigFile } from "@spy4x/platform/browser/runtime-config"
+import { CHANGES_WINDOW_MAX } from "@domain/groups"
 
 /**
  * What the SPA reads from `/config.json` before it renders. The container writes the file at
@@ -16,6 +17,9 @@ import { loadRuntimeConfig as loadConfigFile } from "@spy4x/platform/browser/run
  * API's `SIGN_UP` (docs/deploy.md, "Who may sign up"): `invite` exactly, as the API reads it, means
  * only invited people sign up and no guests; any other value, or none, means `open`. `site` is the
  * public website's host (`MPA_DOMAIN`), whose legal pages the line under "Try it now" links to.
+ * `offlineWindow` is how many of a group's newest notes a device keeps (`SPA_OFFLINE_WINDOW`,
+ * docs/offline-data.md): a positive integer up to the server's cap, and `0`, which is every
+ * note, for anything else (a warning for a value that is set).
  */
 const RuntimeConfigSchema = type({
   "env?": "string",
@@ -30,6 +34,7 @@ const RuntimeConfigSchema = type({
   // The API accepts `invite` only in lower case and refuses to start on anything but it and `open`.
   "signUp?": type("unknown").pipe((value): SignUpMode => value === `invite` ? `invite` : `open`),
   "site?": "string",
+  "offlineWindow?": offlineWindow(),
   // Cloudflare Turnstile's public site key (docs/bot-check.md); unset or blank is off.
   "turnstileSiteKey?": "string",
 }).onUndeclaredKey("delete")
@@ -54,6 +59,24 @@ function moduleSwitch(key: string) {
       )
     }
     return true
+  })
+}
+
+/**
+ * The device's window of notes, read as a number. The container writes text; a value that is not a
+ * positive integer within the server's cap means `0`, every note. It never fails the schema.
+ */
+function offlineWindow() {
+  return type("unknown").pipe((value): number => {
+    const text = String(value).trim()
+    const count = /^[1-9]\d*$/.test(text) ? Number(text) : 0
+    if (count > 0 && count <= CHANGES_WINDOW_MAX) return count
+    if (text !== "" && text !== "0") {
+      console.warn(
+        `Runtime config: "offlineWindow" must be a whole number from 1 to ${CHANGES_WINDOW_MAX}, so it is ignored and every note is kept.`,
+      )
+    }
+    return 0
   })
 }
 

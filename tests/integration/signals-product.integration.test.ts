@@ -108,6 +108,33 @@ Deno.test(`counts sign-ups, sign-ins, subscriptions, payments and failed jobs fo
   })
 })
 
+Deno.test(`counts the new rows of a table in another schema by schema.table, and refuses a bad one`, async () => {
+  await withSchema(async (sql) => {
+    await sql`CREATE SCHEMA app`
+    await sql`CREATE TABLE app.orders (created_at timestamptz NOT NULL)`
+    await sql`INSERT INTO app.orders VALUES (${IN_PERIOD}), (${LONG_AGO})`
+    const failed: string[] = []
+    const fail = (reason: string) => failed.push(reason)
+    const signals = await readProductSignals(sql, period, previous, `app.orders`, fail)
+    expect(signals.mainTable).toEqual({ name: `app.orders`, created: { current: 1, previous: 0 } })
+    const refused = [
+      `app.no_such`,
+      `public.orders`,
+      `a.b.c`,
+      `.orders`,
+      `app.`,
+      `users; DROP TABLE users`,
+    ]
+    for (const name of refused) {
+      const other = await readProductSignals(sql, period, previous, name, fail)
+      expect(other.mainTable, name).toBeUndefined()
+    }
+    expect(failed).toEqual(
+      Array(refused.length).fill(`SIGNALS_MAIN_TABLE names no table with a created_at column`),
+    )
+  })
+})
+
 Deno.test(`counts the main table's new rows by its name, and refuses a name with no created_at table`, async () => {
   await withSchema(async (sql) => {
     await person(sql, IN_PERIOD)
