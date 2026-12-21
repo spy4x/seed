@@ -226,6 +226,8 @@ export interface SitePageHead {
   ogType?: `website` | `article`
   /** Structured data about the page, such as a FAQ or the software, for its JSON-LD graph. */
   jsonLd?: readonly unknown[]
+  /** The path of the page's Markdown twin, linked from the head: `/docs/deploy.md`. */
+  markdown?: string
 }
 
 /**
@@ -351,6 +353,9 @@ export function SiteFrame(
           alternates={languageAlternates(origin, path, head)
             .map(({ hreflang, href }) => ({ lang: hreflang, url: href }))}
         />
+        {head.markdown && (
+          <link rel="alternate" type="text/markdown" href={`${origin}${head.markdown}`} />
+        )}
         {blog && (
           <link
             rel="alternate"

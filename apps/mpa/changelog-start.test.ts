@@ -2,7 +2,10 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { gitAt, readChangelog } from "./changelog-write.ts"
 
-/** Runs `git` in `cwd` with no inherited environment (a hook's `GIT_DIR`) or config, committing at `date`; its trimmed output. */
+/**
+ * Runs `git` in `cwd` with no inherited environment (a hook's `GIT_DIR`) or config, committing at
+ * `date`; its trimmed output.
+ */
 async function run(cwd: string, args: string[], date = `2026-10-01T10:00:00Z`): Promise<string> {
   const output = await new Deno.Command(`git`, {
     args: [`-c`, `user.name=Test`, `-c`, `user.email=test@example.com`, ...args],
@@ -41,7 +44,7 @@ async function withRepo(
     await run(dir, [`init`, `-q`, `-b`, `main`])
     await commit(dir, `feat: old app screen (#1)`, 1)
     await commit(dir, `fix: old app crash`, 2)
-    const start = await commit(dir, `chore: copy of Seed`, 3)
+    const start = await commit(dir, `feat: copy of Seed`, 3)
     await commit(dir, `docs: explain budgets`, 4)
     await commit(dir, `fix: keep the balance (#5)`, 5)
     await run(dir, [`switch`, `-q`, `-c`, `side`])
@@ -99,9 +102,35 @@ describe(`readChangelog with a start commit`, () => {
         `Drain the outbox.`,
         `Budgets.`,
         `Keep the balance.`,
+        `Copy of Seed.`,
         `Old app crash.`,
         `Old app screen.`,
       ])
+    })
+  })
+
+  it(`reads the repository at cwd when the environment carries another one's GIT_DIR`, async () => {
+    await withRepo(async ({ dir }) => {
+      const other = await Deno.makeTempDir({ prefix: `changelog-start-other-` })
+      try {
+        await run(other, [`init`, `-q`, `-b`, `main`])
+        await commit(other, `feat: from another repository`, 1)
+        Deno.env.set(`GIT_DIR`, `${other}/.git`)
+
+        const data = await readChangelog(gitAt(dir), true, null)
+
+        expect(data.entries.map((entry) => entry.text)).toEqual([
+          `Drain the outbox.`,
+          `Budgets.`,
+          `Keep the balance.`,
+          `Copy of Seed.`,
+          `Old app crash.`,
+          `Old app screen.`,
+        ])
+      } finally {
+        Deno.env.delete(`GIT_DIR`)
+        await Deno.remove(other, { recursive: true })
+      }
     })
   })
 

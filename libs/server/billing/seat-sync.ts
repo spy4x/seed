@@ -33,7 +33,7 @@ function seatPlanIds(plans: readonly Plan[]): string[] {
  * a transfer of ownership. The previous owner's subscription only runs out its period, and
  * the app never changes what their card is billed for a group they no longer own.
  */
-function notHandedOver(sql: postgres.Sql): postgres.PendingQuery<postgres.Row[]> {
+export function notHandedOver(sql: postgres.Sql): postgres.PendingQuery<postgres.Row[]> {
   return sql`NOT EXISTS (
     SELECT 1 FROM billing_handed_over_customers AS handed
     WHERE handed.provider_customer_id = subscriptions.provider_customer_id

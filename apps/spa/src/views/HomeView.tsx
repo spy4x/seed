@@ -42,6 +42,23 @@ export interface Landing {
 }
 
 /**
+ * Whether the overview tells the person to choose a plan: they own the group, the free plan allows
+ * nothing, they are no guest and every group they belong to is their own, as in
+ * {@link landingPath}.
+ */
+export function asksForFirstPlan(
+  { role, groups, guest, plans = PLANS }: {
+    role: GroupRole | undefined
+    groups: NonNullable<Landing["groups"]>
+    guest: boolean
+    plans?: readonly Plan[]
+  },
+): boolean {
+  return role === GroupRole.OWNER && freePlanAllowsNothing(plans) && !guest &&
+    groups.every((group) => group.role === GroupRole.OWNER)
+}
+
+/**
  * Where the app's home sends a person, or `null` while it cannot tell yet. Without a `next`, every
  * sign-in lands here. When the free plan allows nothing, the owner of a group that never paid opens
  * its Billing tab, so their first screen is not a row of refusals; anyone else, and everyone under
