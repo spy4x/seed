@@ -329,13 +329,6 @@ export function createFakeBilling(
         value: { id: `cs_fake_${uuidV7()}`, url: request.successUrl },
       })
     },
-    // Seed sells no one-time product, so every product is unknown, as in an adapter given no products.
-    createPurchaseCheckout() {
-      return Promise.resolve({
-        ok: false,
-        error: { code: "unknown_plan", message: "unknown product", status: null },
-      })
-    },
     // Nothing is billed in development, so the change is only answered: the subscription as it
     // would stand, on the Pro plan.
     updateQuantity(request) {

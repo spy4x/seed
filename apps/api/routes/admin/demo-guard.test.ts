@@ -71,9 +71,10 @@ const REFUSED: readonly string[] = [
   `/jobs/${ID}/cancel`,
   `/jobs/retry-failed`,
   `/jobs/repeating/billing.seat-sync/run-now`,
-  // People: role changes and password-reset mail.
+  // People: role changes, password-reset mail and reading another person's account.
   `/users/42/role`,
   `/users/42/password-reset`,
+  `/users/42/view-as`,
   // Operator tokens: a token would let an agent into the operator area from anywhere.
   `/operator-tokens`,
   `/operator-tokens/${ID}`,

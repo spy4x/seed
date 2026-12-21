@@ -1,6 +1,6 @@
 import type postgres from "postgres"
 import { BillingStatus } from "@domain/billing"
-import { GroupError } from "@domain/groups"
+import { queueHandoverCancel } from "./handover-cancel.ts"
 
 interface HeldRow extends postgres.Row {
   status: BillingStatus
@@ -11,17 +11,17 @@ interface HeldRow extends postgres.Row {
  * The billing half of a transfer of ownership, run in the transfer's transaction after the
  * group row is locked.
  *
- * - A subscription that still renews refuses the transfer (`SUBSCRIPTION_RENEWS`): the old owner
- *   cancels it in the billing portal first, so their card is never charged again for a group they
- *   no longer own. A subscription cancelled at its period's end, or one that has ended, passes.
+ * - A subscription that still renews gets its cancel at its period's end queued
+ *   (`HANDOVER_CANCEL_JOB`), so the old owner's card is never charged again for a group they no
+ *   longer own. A subscription cancelled at its period's end, or one that has ended, queues none.
  * - The group's provider customer, and the held subscription's, are recorded as handed over, for
  *   good: the app opens no portal for them any more, so the new owner never sees the old owner's
  *   card, address or invoices, and the new owner's checkout makes a customer of their own. None of
  *   their subscriptions takes the group back, seat changes skip them, and their notices go to the
  *   owner recorded here.
  *
- * The provider is not called: nothing here can charge anyone, and nothing needs to be undone if the
- * transfer rolls back.
+ * The provider is not called here: the job calls it once the transfer commits, and a transfer that
+ * rolls back takes its job with it, so nothing needs to be undone.
  */
 export async function handOverBilling(
   sql: postgres.TransactionSql,
@@ -33,10 +33,7 @@ export async function handOverBilling(
     `
   )[0]
   if (held && held.status !== BillingStatus.Canceled && !held.cancelAtPeriodEnd) {
-    throw new GroupError(
-      "SUBSCRIPTION_RENEWS",
-      "Cancel the group's subscription in the billing portal before transferring it",
-    )
+    await queueHandoverCancel(sql, groupId)
   }
   // Read before the transfer moves the owner: the owner who paid with these customers.
   await sql`
