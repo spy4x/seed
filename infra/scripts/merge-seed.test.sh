@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Run from the repository root. All GitHub calls use fixtures in a private home.
+set -euo pipefail
+export HOME
+HOME=$(mktemp -d)
+trap 'find "$HOME" -delete' EXIT
+mkdir -p "$HOME/sync/code/dotfiles/tools"
+export PATH="$HOME:$PATH"
+export main=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa next=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+export state=success context=ci/woodpecker/push/ci
+cat > "$HOME/sync/code/dotfiles/tools/pr-is-mine.sh" <<'EOF'
+#!/usr/bin/env bash
+[[ "$*" == "spy4x/seed $pr $PWD" && -z ${deny:-} ]]
+EOF
+cat > "$HOME/gh" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+[[ -z ${fake_gh:-} ]] || exit 2
+export fake_gh=1
+case "$*" in
+  "api repos/spy4x/seed/commits/main/status")
+    echo "{\"sha\":\"$main\",\"statuses\":[{\"context\":\"$context\",\"state\":\"$state\"}]}"
+    [[ -z ${offline:-} ]] ;;
+  "api repos/spy4x/seed/pulls/1")
+    echo "{\"merged\":${merged:-true},\"merge_commit_sha\":\"$next\"}" ;;
+  "api repos/spy4x/seed/compare/$next...$main")
+    echo "{\"status\":\"${relation:-behind}\"}" ;;
+  "pr merge $pr --repo spy4x/seed $method --delete-branch --match-head-commit $(git rev-parse HEAD)")
+    echo "$pr" >> "$HOME/merged"
+    [[ -z ${interrupted:-} ]] ;;
+  *) echo "Unexpected gh $*" >&2; exit 2 ;;
+esac
+EOF
+chmod +x "$HOME/gh" "$HOME/sync/code/dotfiles/tools/pr-is-mine.sh"
+
+export pr=1 method=--squash
+merge() { bash infra/scripts/merge-seed.sh "$pr" "$method" "$@"; }
+blocked() {
+  if merge "$@"; then echo "Unexpected merge of #$pr" >&2; exit 1; fi
+}
+interrupted=yes blocked
+[[ $(cat "$HOME/merged") == 1 ]]
+merged=false merge
+export pr=2 method=--rebase
+blocked # GitHub still returns the previous green main.
+merged=false blocked
+main=$next
+(
+  flock -n 8
+  blocked 8<&-
+) 8< "$HOME/.local/state/seed-merge"
+context=ci/woodpecker/cron/ci blocked --fix-main
+state=pending blocked --fix-main
+offline=yes blocked
+deny=yes blocked
+state=failure blocked
+state=error blocked
+[[ $(cat "$HOME/merged") == $'1\n1' ]]
+main=cccccccccccccccccccccccccccccccccccccccc
+relation=ahead state=failure merge --fix-main
+[[ $(cat "$HOME/merged") == $'1\n1\n2' ]]
+echo "Seed merges wait for the previous push and preserve the PR checks."
