@@ -6,13 +6,12 @@ import Layout from "./routes/_layout.tsx"
 import Features from "./routes/[[lang]]/features.tsx"
 import { FEATURE_NOT_FOUND, handler as feature } from "./routes/[[lang]]/features/[slug].tsx"
 import {
-  type Feature,
   FEATURE_PAGES as KEYED_PAGES,
   type FeaturePage,
   featurePageIn,
   featurePageSections,
-  tiers,
 } from "./features-data.tsx"
+import { type Feature, tiers } from "./feature-tiers.tsx"
 import { type ComponentChildren, h } from "preact"
 import { renderToString } from "preact-render-to-string"
 import { type Site, SiteLanguage, useSite } from "./use-site.tsx"

@@ -56,7 +56,7 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 | Delete  | Seed's blog posts, except `README.md`  | `libs/server/blog/seed-posts/`                           |
 | Delete  | The link cards of Seed's posts         | `libs/server/blog/seed-posts/og/`, drawn by `screenshots/blog-og.ts`, `screenshots/blog-og-card.ts` and `screenshots/blog-og.html`, tested by `e2e/mpa/og-card.mpa.ts` |
 | Replace | Home, features, admin and pricing copy | `routes/index.tsx`, `[[lang]]/features.tsx`, `[[lang]]/admin.tsx`, `[[lang]]/pricing.tsx` |
-| Rewrite | Every feature and feature page         | `features-data.tsx`, `[[lang]]/features/[slug].tsx`      |
+| Rewrite | Every feature and feature page         | `features-data.tsx`, `feature-tiers.tsx`, `[[lang]]/features/[slug].tsx`      |
 | Replace | The admin page's list of modules       | `admin-modules.ts`, checked by `admin-modules.test.ts`   |
 | Delete  | The `/features/admin` redirect, with `/admin` | `routes/features/admin.ts`                        |
 | Replace | The blog's name and its one line       | `BLOG_NAME`, `BLOG_INTRO` in `blog.ts`: `Blog.name`, `Blog.intro` in `i18n/site/` |
@@ -68,7 +68,7 @@ The paths below are under `apps/mpa/` unless they say otherwise. `[[lang]]/` sta
 | Set     | The product's name in the translators' guide | "Seed" in `i18n/TRANSLATING.md`: its opening lines and "Terms kept in English" |
 | Replace | The newsletter's voice                 | Four keys in `i18n/site/` (below)                        |
 | Replace | Open Graph images                      | `static/og/`, drawn by `screenshots/og.html`             |
-| Replace | Browser frames titled `app.seedsaas.com/…` | `routes/index.tsx`, `features-data.tsx`, `components/features-visuals.tsx` |
+| Replace | Browser frames titled `app.seedsaas.com/…` | `routes/index.tsx`, `feature-tiers.tsx`, `components/features-visuals.tsx` |
 
 `i18n/site/` is at the repository's root, not under `apps/mpa/`: one file per language.
 
@@ -88,7 +88,7 @@ sit under billing on `/features` (`FeatureDemoPlans`), as an example. A product 
 it removes `<FeatureDemoPlans />` and its `billing` line from `[[lang]]/features.tsx` and puts
 `<PricingDemoPlans />` (`components/pricing-demo-plans.tsx`) after `<PricingWays />` in
 `[[lang]]/pricing.tsx`. The table reads the plans from `libs/domain/billing`; point the
-`FeatureBilling.catalog` link in `features-data.tsx` back at `/pricing`.
+`FeatureBilling.catalog` link in `feature-tiers.tsx` back at `/pricing`.
 
 **The blog.** The posts load only in demo mode, but they describe Seed. A product writes its posts
 in the admin app, and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script.
