@@ -126,7 +126,9 @@ the host with it.
   Postgres service: it backs a database up with restic, restores it into an empty one and compares
   them (docs/backups.md).
 - `browser` builds and tests the two apps in order:
-  - e2e-mpa: the website's browser tests (`e2e/mpa/run.sh`);
+  - e2e-mpa runs the website's browser tests with `e2e/mpa/run.sh`. On a pull request or a title
+    edit, `--workers=2` runs two files at once. Tests within each file stay in order. Tags and
+    nightly runs keep one worker.
   - e2e-spa: the production SPA behind nginx (`e2e/spa/run.sh`).
 - `lighthouse` reuses the website build (or builds it if `browser` was skipped) and runs `deno task lighthouse` (`apps/mpa/lighthouse/run.sh`):
   the website's pages, served behind nginx with gzip, must score at least 95 for performance and

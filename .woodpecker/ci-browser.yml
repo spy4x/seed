@@ -143,7 +143,12 @@ steps:
             }
           }
           '
-      - e2e/mpa/run.sh
+      # On pull requests run two website files at once. Tests within a file stay in order.
+      - |
+          case "$${CI_PIPELINE_EVENT}" in
+            pull_request | pull_request_metadata) e2e/mpa/run.sh --workers=2 ;;
+            *) e2e/mpa/run.sh ;;
+          esac
       - SPA_SERVER=nginx e2e/spa/run.sh
     depends_on: []
 
