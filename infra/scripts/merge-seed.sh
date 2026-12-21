@@ -39,6 +39,10 @@ if [[ -f $dir/last ]]; then
 fi
 
 head=$(git rev-parse HEAD)
+# A wrapper rechecking the remote head must see only this attempt’s ownership record.
+export PR_IS_MINE_STATE
+PR_IS_MINE_STATE=$(mktemp -d)
+trap 'find "$PR_IS_MINE_STATE" -delete' EXIT
 "$HOME/sync/code/dotfiles/tools/pr-is-mine.sh" "$repo" "$1" "$PWD"
 # Even a failed command can mean GitHub merged but its response was lost.
 echo "$1" > "$dir/attempt"

@@ -6,6 +6,9 @@ HOME=$(mktemp -d)
 trap 'find "$HOME" -delete' EXIT
 mkdir -p "$HOME/sync/code/dotfiles/tools"
 export PATH="$HOME:$PATH"
+export PR_IS_MINE_STATE="$HOME/old"
+mkdir "$PR_IS_MINE_STATE"
+touch "$PR_IS_MINE_STATE/stale"
 export main=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa next=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 export state=success context=ci/woodpecker/push/ci
 cat > "$HOME/sync/code/dotfiles/tools/pr-is-mine.sh" <<'EOF'
@@ -26,6 +29,8 @@ case "$*" in
   "api repos/spy4x/seed/compare/$next...$main")
     echo "{\"status\":\"${relation:-behind}\"}" ;;
   "pr merge $pr --repo spy4x/seed $method --delete-branch --match-head-commit $(git rev-parse HEAD)")
+    # The workstation wrapper accepts a changed head if it finds an old ownership record.
+    [[ -z ${moved:-} || -e $PR_IS_MINE_STATE/stale ]] || exit 1
     echo "$pr" >> "$HOME/merged"
     [[ -z ${interrupted:-} ]] ;;
   *) echo "Unexpected gh $*" >&2; exit 2 ;;
@@ -39,6 +44,7 @@ blocked() {
   if merge "$@"; then echo "Unexpected merge of #$pr" >&2; exit 1; fi
 }
 interrupted=yes blocked
+moved=yes merged=false blocked
 [[ $(cat "$HOME/merged") == 1 ]]
 merged=false merge
 export pr=2 method=--rebase
