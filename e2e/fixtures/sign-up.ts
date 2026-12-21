@@ -7,7 +7,7 @@ import {
 } from "@playwright/test"
 import { HONEYPOT_FIELD_NAME } from "@jsr/spy4x__platform/universal/honeypot"
 import { gotoApp, signedInHome } from "./app.ts"
-import { BILLING_WEBHOOK_PATH, stripeSignature, subscriptionEvent } from "./billing.ts"
+import { BILLING_WEBHOOK_PATH, subscriptionWebhook } from "./billing.ts"
 import ar from "../../i18n/mail/ar.ts"
 import de from "../../i18n/mail/de.ts"
 import en from "../../i18n/mail/en.ts"
@@ -257,30 +257,14 @@ export async function stopPaying(
   if (await freePlanAllowsNothing(api, origin)) await pay(api, origin, groupId, `canceled`)
 }
 
-/**
- * Sends the development provider's signed webhook for `groupId`'s subscription. The subscription
- * and customer ids come from the group's, so specs that pay side by side never share one, and the
- * cancellation finds the subscription the payment made; it is a second later, so it is not older.
- */
+/** Sends the development provider's signed webhook for `groupId`'s subscription. */
 async function pay(
   api: APIRequestContext,
   origin: string,
   groupId: string,
   status: `active` | `canceled` = `active`,
 ): Promise<void> {
-  const id = groupId.replaceAll(`-`, ``)
-  const data = subscriptionEvent({
-    type: status === `active` ? `customer.subscription.created` : `customer.subscription.deleted`,
-    reference: groupId,
-    subscriptionId: `sub_${id}`,
-    customerId: `cus_${id}`,
-    status,
-    createdAt: status === `active` ? 1679609768 : 1679609769,
-  })
-  const headers = {
-    "content-type": `application/json`,
-    "stripe-signature": await stripeSignature(data),
-  }
+  const { headers, data } = await subscriptionWebhook(groupId, status)
   const sent = await api.post(`${origin}${BILLING_WEBHOOK_PATH}`, { headers, data })
   if (!sent.ok()) throw new Error(`the ${status} webhook for ${groupId} failed: ${sent.status()}`)
 }

@@ -6,8 +6,11 @@ import { createCollections } from "@spy4x/realtime/collections"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import { createMemoryOutboxStore } from "@spy4x/realtime/outbox"
 import { signal } from "@preact/signals"
+import { FakeChannel } from "@spy4x/realtime/testing"
 import { createNoteSearch } from "../state/search.ts"
 import { deviceCopy } from "./device-copy.ts"
+import { currentLayer, notesOnDeviceVersion, startOffline, stopOffline } from "./index.ts"
+import { createMemoryStorage } from "./memory-storage.ts"
 import {
   type ChangesServer,
   createChangesServer,
@@ -391,6 +394,7 @@ describe("the palette's search with writes still queued", () => {
       selectedGroupId: () => groupId,
       loadedNotes: () => null,
       deviceNotes: (group) => deps.readLocal!(group),
+      deviceVersion: () => 0,
     })
   }
   const titles = async (
@@ -413,5 +417,98 @@ describe("the palette's search with writes still queued", () => {
     const search = await paletteAfterQueuedWrites()
     expect(await titles(search, "Newtitle")).toEqual(["Newtitle"])
     expect(await titles(search, "Oldtitle")).toEqual([])
+  })
+})
+
+describe("the palette's search over the running layer", () => {
+  /** A search that has already built its index over an empty device, with the real counter. */
+  async function searchOverRunningLayer(storage = createMemoryStorage()) {
+    const { online, server } = network([[]])
+    const transport = {
+      calls: {
+        command: () => Promise.reject(new Error("offline")),
+        query: (_name: string, payload: { groupId: string; after: number }) =>
+          Promise.resolve(server.answer(payload.groupId, payload.after)),
+      },
+      canSend: () => false,
+    }
+    const page = globalThis as { document?: unknown }
+    page.document = {
+      visibilityState: "visible",
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }
+    const layer = startOffline(1, transport as never, storage)
+    const deps = offlineNotes(online, currentLayer)
+    const search = createNoteSearch({
+      canCall: () => false,
+      server: () => Promise.reject(new Error("offline")),
+      groupIds: () => [groupId],
+      selectedGroupId: () => groupId,
+      loadedNotes: () => null,
+      deviceNotes: (group) => deps.readLocal!(group),
+      deviceVersion: notesOnDeviceVersion,
+    })
+    const titles = async (query: string) =>
+      (await search(query, new AbortController().signal)).notes.map((n) => n.title)
+    expect(await titles("Brandnew")).toEqual([])
+    const stop = async () => {
+      await stopOffline()
+      delete page.document
+    }
+    return { layer, deps, server, titles, stop }
+  }
+
+  it("finds a note created on the device by the next search, not the cached index", async () => {
+    const { deps, titles, stop } = await searchOverRunningLayer()
+    try {
+      await deps.create({ groupId, id: "fresh", title: "Brandnew", body: "", tagIds: [] })
+      expect(await titles("Brandnew")).toEqual(["Brandnew"])
+    } finally {
+      await stop()
+    }
+  })
+
+  it("finds a note another tab saved on the device, once that tab says so", async () => {
+    // The other tab's end of every channel this tab opens.
+    const otherTab = new Map<string, FakeChannel>()
+    const memory = createMemoryStorage()
+    const storage = {
+      ...memory,
+      openChannel(_userId: number, name: string) {
+        const here = new FakeChannel()
+        const there = new FakeChannel()
+        here.peer = there
+        there.peer = here
+        otherTab.set(name, there)
+        return here
+      },
+    }
+    const { layer, titles, stop } = await searchOverRunningLayer(storage)
+    try {
+      // Loading the queue bumps the version once; after it the version stays and the index is kept.
+      await layer.loaded
+      expect(await titles("Othertab")).toEqual([])
+      expect(await titles("Othertab")).toEqual([])
+      // Simulates tab B: its settled write to the shared copy (an unwrapped view of the same
+      // copy), then the message its layer posts on the copy channel.
+      await memory.of(1).notes.putNote(note("other", 1, "Othertab"))
+      otherTab.get("notes-copy")!.postMessage("changed")
+      await new Promise((done) => setTimeout(done, 0))
+      expect(await titles("Othertab")).toEqual(["Othertab"])
+    } finally {
+      await stop()
+    }
+  })
+
+  it("finds a note a pull brings in by the next search", async () => {
+    const { layer, server, titles, stop } = await searchOverRunningLayer()
+    try {
+      server.notes = [note("pulled", 1, "Brandnew")]
+      await layer.copy.pull(groupId)
+      expect(await titles("Brandnew")).toEqual(["Brandnew"])
+    } finally {
+      await stop()
+    }
   })
 })
