@@ -1,7 +1,5 @@
 # Run the browser tests
 
-> Also on the website: [seedsaas.com/docs/browser-tests](https://seedsaas.com/docs/browser-tests).
-
 This page runs the Playwright specs in `e2e/` and says which of them CI runs, and when.
 
 You need:

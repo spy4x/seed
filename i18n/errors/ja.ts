@@ -151,6 +151,7 @@ export default {
   "Reason.LINK_NOT_FOUND": "このリンクはもう存在しません。",
   "Reason.MEMBER_NOT_FOUND": "この人はグループのメンバーではありません。",
   "Reason.MFA_REQUIRED": "先にワンタイムコードを入力してください。",
+  "Reason.VIEW_ONLY": "このアカウントを本人として閲覧しているため、変更はできません。",
   "Reason.HAS_SHARES": "このチャンネルには共有の記録があるため、アーカイブのみできます。",
   "Reason.NAME_MISMATCH": "グループ名が一致しません。表示されているとおりに入力してください。",
   "Reason.NAME_TAKEN": "この名前はほかのチャンネルで使われています。",

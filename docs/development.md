@@ -1,7 +1,5 @@
 # Every task
 
-> Also on the website: [seedsaas.com/docs/development](https://seedsaas.com/docs/development).
-
 Every `deno task` of the repository root, what it does, and where it is explained. The tasks
 themselves are in [`deno.jsonc`](../deno.jsonc).
 

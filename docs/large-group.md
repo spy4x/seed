@@ -1,7 +1,5 @@
 # One large group
 
-> Also on the website: [seedsaas.com/docs/large-group](https://seedsaas.com/docs/large-group).
-
 How one group behaves as it grows from a thousand notes to a million, and what breaks first. It
 answers "how big can one group get before it hurts" for
 [#440](https://github.com/spy4x/seed/issues/440).
@@ -29,7 +27,7 @@ To build or remove a tier, see [Run the load tests](load-tests.md#one-large-grou
 
 | Measure                            | Budget | First tier over it                                                                                                                                     |
 | ---------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Full read, one reader              | 10 s   | L: median 9.65 s, the slowest 10.07 s. XL takes 14 minutes.                                                                                            |
+| Full read, one reader              | 10 s   | XL: 22 to 26 s (#595 cut L from 9.65 s to 1.3 to 2.2 s and XL from 14 minutes; both measured on the server's function, not through the API).             |
 | Page of the list                   | 200 ms | None: 13.5 ms at XL.                                                                                                                                   |
 | Search                             | 100 ms | L: 164 ms for a common word. XL: 0.6 s for a common word, 0.8 s for a pair; the rare word stays under it (18 ms in Postgres, 52.8 ms through the API). |
 | Write                              | 200 ms | None: 88.6 ms at XL.                                                                                                                                   |
@@ -39,11 +37,14 @@ A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
 
 ## What breaks first, and what to do
 
-1. **The changes pull reads every change after the cursor, for every page.** To find where a page
-   of 500 ends, `libs/server/groups/group-changes.ts` sorts all changes after the cursor and skips
-   500. A full read therefore costs the square of the group's size: 9.6 s at L, 14 minutes at XL.
-   The fix, and the next change to measure, is a `LIMIT 501` inside each branch of the union, so a
-   page costs the same at any size.
+1. **Fixed (#595): the changes pull read every change after the cursor, for every page.** To find
+   where a page of 500 ends, `libs/server/groups/group-changes.ts` sorted all changes after the
+   cursor and skipped 500, so a full read cost the square of the group's size: 9.6 s at L, 14
+   minutes at XL. Each branch of the union now stops at 501 rows (`ORDER BY sequence LIMIT 501`),
+   and Postgres reads 501 index entries per branch. The boundary takes under 1.2 ms at every tier,
+   and a full read of the server's function (`readGroupChanges`, page after page, no HTTP) takes
+   1.3 to 2.2 s at L and 22 to 26 s at XL, measured on a loaded host. The rest of an XL read is the
+   500 rows of each page, 2,001 pages.
 2. **Search ranks every match.** At XL "budget" matches 309,000 notes, and ranking them takes
    580 ms; at L, finding its 31,000 matches takes 25 ms and ranking them the rest of 100 ms. A rare
    word stays fast at every tier, and the index's cost grows with the whole database, since it
@@ -57,8 +58,8 @@ A whole full read passes 1 s sooner: at M with 8 readers, and at S with 32.
    was removed, a common-word search in a 1,000-note group took 1.4 to 3.3 s until the tables were
    vacuumed. The generator vacuums after `--remove`; the app's own group deletion does not.
 5. **More CPU is not the answer yet.** At S and M the API's one core fills first, from 8 readers.
-   From L on, Postgres's two cores fill with one or two readers. Item 1 moves L and XL back to the
-   S and M pattern; only then does adding cores buy capacity.
+   From L on, Postgres's two cores fill with one or two readers. Item 1 (fixed) should move L and XL back
+   to the S and M pattern; the parallel reads were not measured again.
 
 ## Results, 2026-10-31
 
@@ -75,6 +76,8 @@ median, with its pages of 500 changes and its size. Every other column is the p9
 | M    | 436 ms, 21 pages, 7.8 MB            | 12.4 ms     | 41.8 / 25.8 / 21.4 ms        | 19.7 ms | 10.8 ms              | 13.6 ms | 179 MiB          |
 | L    | 9.65 s, 201 pages, 78 MB            | 15.4 ms     | 163.9 / 94.5 / 17.6 ms       | 21.0 ms | 30.9 ms              | 15.0 ms | 186 MiB          |
 | XL   | 854 s (14 min), 2,001 pages, 780 MB | 13.5 ms     | 2,446 / 1,518 / 52.8 ms      | 88.6 ms | 11.9 ms              | 22.4 ms | 198 MiB          |
+
+The full reads above, and the readers table below, were measured before #595 (item 1).
 
 S's page p95 is one slow sample of five; its median is 19.8 ms. L's slowest full read took 10.07 s.
 XL's API searches come from an earlier run, on a database where earlier tiers had been built and
@@ -97,12 +100,14 @@ percent of one core. Only L's step of 32 readers had errors (0.23 %).
 | API CPU      | 45–97 %          | 44–98 %          | 18–21 %          | 4–8 %            |
 
 **Postgres's own time** (`--explain`), in milliseconds. XL's column is one run on a fresh database:
-the times move with the cache, the plans do not.
+the times move with the cache, the plans do not. The two page-boundary rows were measured again
+after #595 (each tier on a fresh Postgres 19 database, on a host with a load above its core count);
+the other rows are from the run above.
 
 | Query                                      | S   | M   | L   | XL    |
 | ------------------------------------------ | --- | --- | --- | ----- |
-| Changes pull: page boundary, first page    | 1.7 | 6.4 | 143 | 656   |
-| Changes pull: page boundary, middle page   | 0.9 | 2.1 | 20  | 1,048 |
+| Changes pull: page boundary, first page    | 0.6 | 0.6 | 0.8 | 0.7   |
+| Changes pull: page boundary, middle page   | 0.9 | 0.7 | 1.1 | 0.8   |
 | Changes pull: the notes of one page        | 2.4 | 1.4 | 1.2 | 1.9   |
 | Notes list, first page of 100              | 1.5 | 0.3 | 0.3 | 0.5   |
 | Search "budget" (31 % of notes match)      | 2.3 | 7.6 | 100 | 580   |
@@ -131,45 +136,25 @@ deno task compose exec db psql -d <db> -c 'REPACK (CONCURRENTLY, VERBOSE) notes'
 ```
 
 <details>
-<summary>The changes pull's page boundary at XL, middle page (1,048 ms)</summary>
+<summary>The changes pull's page boundary at XL, middle page (0.8 ms)</summary>
 
 ```text
-Limit  (actual time=1021.577..1047.815 rows=1.00 loops=1)
-  ->  Gather Merge  (actual time=1018.371..1044.653 rows=501.00 loops=1)
-        Workers Launched: 2
-        ->  Sort  (actual time=1003.946..1003.960 rows=501.00 loops=3)
-              Sort Key: group_change_tombstones.change_sequence
-              Sort Method: top-N heapsort  Memory: 25kB
-              ->  Parallel Append  (actual time=3.279..998.000 rows=166683.33 loops=3)
-                    ->  Index Only Scan using idx_group_change_tombstones_group_sequence on group_change_tombstones  (rows=411.00)
-                    ->  Index Only Scan using idx_tags_group_change_sequence on tags  (rows=0.00)
-                    ->  Parallel Index Scan using idx_notes_group_change_sequence on notes  (actual time=1.749..987.642 rows=166546.33 loops=3)
-Execution Time: 1048.199 ms
+Limit  (actual time=0.738..0.740 rows=1.00 loops=1)
+  ->  Merge Append  (actual time=0.289..0.733 rows=501.00 loops=1)
+        Sort Key: notes.change_sequence
+        ->  Limit  (actual time=0.041..0.471 rows=501.00 loops=1)
+              ->  Index Scan using idx_notes_group_change_sequence on notes  (actual time=0.041..0.460 rows=501.00 loops=1)
+                    Index Cond: ((group_id = '019a3a40-…-000000000004'::uuid) AND (change_sequence > '500050'::bigint))
+        ->  Limit  (rows=0.00)
+              ->  Index Only Scan using idx_tags_group_change_sequence on tags  (rows=0.00)
+        ->  Limit  (rows=1.00)
+              ->  Index Only Scan using idx_group_change_tombstones_group_sequence on group_change_tombstones  (rows=1.00)
+Execution Time: 0.822 ms
 ```
 
-Three workers read 500,000 notes to find the 501st.
-
-</details>
-
-<details>
-<summary>The changes pull's page boundary at L, first page (143 ms)</summary>
-
-```text
-Limit  (actual time=132.073..142.582 rows=1.00 loops=1)
-  ->  Gather Merge  (actual time=132.025..142.569 rows=501.00 loops=1)
-        ->  Sort  (actual time=125.975..125.991 rows=396.67 loops=3)
-              Sort Key: tags.change_sequence
-              ->  Parallel Append  (actual time=68.702..124.982 rows=33339.33 loops=3)
-                    ->  Seq Scan on tags  (rows=100.00 loops=1)
-                    ->  Parallel Bitmap Heap Scan on notes  (actual time=102.320..123.509 rows=33306.00 loops=3)
-                          Recheck Cond: (deleted_at IS NULL)
-                          Filter: ((change_sequence > '0'::bigint) AND (group_id = '019a3a40-…-000000000003'::uuid))
-                          ->  Bitmap Index Scan on idx_notes_search_vector_active  (rows=111009.00)
-Execution Time: 142.756 ms
-```
-
-The planner uses the search index only because it covers exactly the live notes, and reads all
-100,000 of them.
+Each part stops at 501 rows, so the index reads 501 notes to find the 501st, not 500,000. At L's
+first page the plan is the same shape (0.8 ms); before, it read all 100,000 notes through the
+search index (143 ms).
 
 </details>
 
