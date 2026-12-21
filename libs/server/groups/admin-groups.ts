@@ -20,7 +20,7 @@
 import type postgres from "postgres"
 import type { SortRule } from "@spy4x/platform/universal/sort"
 import { isUuid } from "@spy4x/platform/universal/uuid"
-import { BillingStatus, FREE_PLAN_ID, PLANS } from "@domain/billing"
+import { BillingStatus, FREE_PLAN_ID, isGroupPlan, PLANS } from "@domain/billing"
 import {
   ADMIN_GROUP_ACTIVITY_LIMIT,
   ADMIN_GROUP_DEFAULT_SORT,
@@ -131,20 +131,20 @@ function groupColumns(sql: postgres.Sql, graceDays: number) {
       SELECT COUNT(*)::int FROM notes n WHERE n.group_id = g.id AND n.deleted_at IS NULL
     ) AS note_count,
     COALESCE(
-      -- As in effectivePlanId: an active gift of a plan still in the catalog wins.
+      -- As in effectivePlanId: an active gift of a group plan still in the catalog wins.
       (
         SELECT b.plan_id FROM billing_gifts b
         WHERE b.group_id = g.id AND b.ended_at IS NULL
           AND (b.ends_at IS NULL OR b.ends_at > now())
-          AND b.plan_id IN ${sql(PLANS.map((plan) => plan.id))}
+          AND b.plan_id IN ${sql(PLANS.filter(isGroupPlan).map((plan) => plan.id))}
       ),
-      -- As in effectivePlanId: a subscription to a plan in the catalog, trialing or active, or
-      -- past due within its grace (none when it never was active), and only until its access
+      -- As in effectivePlanId: a subscription to a group plan in the catalog, trialing or active,
+      -- or past due within its grace (none when it never was active), and only until its access
       -- end (the trial's end, or the period's end when cancelled at it).
       (
         SELECT s.plan_id FROM subscriptions s
         WHERE s.group_id = g.id
-          AND s.plan_id IN ${sql(PLANS.map((plan) => plan.id))}
+          AND s.plan_id IN ${sql(PLANS.filter(isGroupPlan).map((plan) => plan.id))}
           AND (
             s.status IN ${sql([BillingStatus.Trialing, BillingStatus.Active])}
             OR (s.status = ${BillingStatus.PastDue} AND now() < CASE

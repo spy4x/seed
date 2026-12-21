@@ -33,6 +33,7 @@ import {
   TEST_FREE_PLAN,
   TEST_PLANS,
   TEST_PRO_PLAN,
+  TEST_USER_PLAN,
   testLimits,
 } from "../domain/billing/test-plans.ts"
 import {
@@ -220,6 +221,20 @@ describe("GroupBillingPanel", () => {
     await click("[data-e2e=billing-checkout]")
     expect(app.checkouts).toEqual([PRO_PLAN_ID])
     expect(app.periods).toEqual([BillingPeriod.Monthly])
+  })
+
+  it("offers a free group the catalog's first group plan, never a plan a person pays for", async () => {
+    const app = calls()
+    const team = { ...TEST_PRO_PLAN, id: `team` }
+    await mount(
+      panel(FREE_OWNER, {
+        ...app.props,
+        plan: undefined,
+        plans: [TEST_FREE_PLAN, TEST_USER_PLAN, team],
+      }),
+    )
+    await click("[data-e2e=billing-checkout]")
+    expect(app.checkouts).toEqual([`team`])
   })
 
   it("keeps the cents of a price that is not whole", async () => {
