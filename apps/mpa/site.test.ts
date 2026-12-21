@@ -33,7 +33,7 @@ import { handler as sitemap } from "./routes/sitemap.xml.ts"
 import { handler as videoSitemap } from "./routes/video-sitemap.xml.ts"
 import { handler as llms } from "./routes/llms.txt.ts"
 import { handler as unsubscribe } from "./routes/[[lang]]/unsubscribe.ts"
-import { pageMiddleware } from "./middleware.ts"
+import { languageMiddleware, pageMiddleware } from "./middleware.ts"
 // Seed's own site: see docs/start-a-product.md
 import { BOOK_CALL_URL, HIRE_PAGE_URL, HIRE_PRICES, hirePrice } from "./hire.ts"
 import ForFounders, { FOR_FOUNDERS_HEAD } from "./routes/[[lang]]/for-founders.tsx"
@@ -112,19 +112,11 @@ function siteWith(newsletter: () => boolean, siteConfig: MpaConfig = config) {
     .get("/video-sitemap.xml", videoSitemap.GET!)
     .get("/llms.txt", llms.GET!)
     .get("/unsubscribe", unsubscribe.GET!)
+    // Last, so every page above matches first and an unknown first segment reaches the guard.
+    .route("/:lang", { component: view(Home) }, { middlewares: [languageMiddleware] })
     .handler()
 }
 const handler = siteWith(() => true)
-/**
- * The home page in another language (`/de`, `/fr`). `siteWith` has no `/:lang` route, since one
- * would answer every unknown address with the home page.
- */
-const languageHome = new App<State>()
-  .use(pageMiddleware(config, neverCalled, () => true))
-  .appWrapper(view(AppWrapper))
-  .layout("*", view(Layout))
-  .route("/:lang", { component: view(Home) })
-  .handler()
 /** The same website while the API takes no subscriptions. */
 const withoutNewsletter = siteWith(() => false)
 /** The same website of a product that turns the notes example off (`NOTES=false`). */
@@ -293,6 +285,17 @@ function comparisonTable(html: string) {
 }
 
 describe("the public website", () => {
+  it("answers the home page in a served language, and 404 or 301 for any other first segment", async () => {
+    const french = await page("/fr")
+    expect(french.status).toBe(200)
+    expect(french.html).toContain(`<html lang="fr"`)
+
+    expect((await page("/xx")).status).toBe(404)
+    const english = await handler(new Request(`${site}/en`), info)
+    expect(english.status).toBe(301)
+    expect(english.headers.get("location")).toBe("/")
+  })
+
   it("answers the home page with its heading, the demo and GitHub links and its head tags", async () => {
     const { status, html } = await page("/")
 
@@ -457,7 +460,7 @@ describe("the public website", () => {
   })
 
   it("links each home feature card to its feature page, or to /features where it has none, in the page's language (#675)", async () => {
-    const pages = [["", (await page("/")).html], ["/de", (await page("/de", languageHome)).html]]
+    const pages = [["", (await page("/")).html], ["/de", (await page("/de")).html]]
     for (const [prefix, html] of pages) {
       for (
         const [id, path] of [
@@ -517,7 +520,7 @@ describe("the public website", () => {
         html.match(new RegExp(`<a[^>]*data-e2e="${e2e}"[^>]*class="([^"]*)"`))?.[1]
 
     for (
-      const { html } of [await page("/"), await page("/de", languageHome)]
+      const { html } of [await page("/"), await page("/de")]
     ) {
       expect(classOf(html, "site-try-demo")).toBeDefined()
       expect(classOf(html, "site-try-demo")).not.toContain("bg-primary")
@@ -1118,7 +1121,7 @@ describe("the public website", () => {
   it("sends every link to the status lists to /features#status in the page's language (#1341)", async () => {
     const home = (await page("/")).html
     const compare = (await page("/compare")).html
-    const german = (await page("/de", languageHome)).html
+    const german = (await page("/de")).html
 
     expect(hrefOf(linkNamed(home, "see the list"))).toBe(`/features#status`)
     expect(hrefOf(linkNamed(element(home, `footer`)!, "What works today"))).toBe(
@@ -1713,7 +1716,7 @@ describe("the public website", () => {
   it("never announces a footer link to a part of a page as the current page", async () => {
     const sections = [
       [`/`, handler, `#`, `/features#status`],
-      [`/fr`, languageHome, `#`, `/fr/features#status`],
+      [`/fr`, handler, `#`, `/fr/features#status`],
       [`/fr/features`, handler, `/fr#`, `#status`],
     ] as const
     for (const [path, app, prefix, status] of sections) {
