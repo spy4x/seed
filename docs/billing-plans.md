@@ -35,6 +35,21 @@ full.
 4. Pass it to the `api` and `worker` services in `infra/compose/compose.shared.yml`.
 5. Create the price in Stripe and set the variable.
 
+## Who pays for a plan
+
+A plan's `subject` says who pays for it, and so whom it lifts:
+
+- `PlanSubject.Group`, the default when `subject` is left out: the group pays, through its owner,
+  and the plan lifts that group. Free and Pro are group plans, and the free plan must stay one.
+- `PlanSubject.User`: a person pays, and the plan is theirs. Such a plan is not sold yet: no
+  checkout opens for it, and every group path ignores it. A group checkout for it is refused with
+  `UNKNOWN_PLAN`, an operator cannot give it to a group, the pricing page does not list it, and a
+  group whose subscription or gift names it is on Free. A plan a person pays for is never per
+  member: a test fails for any plan in `PLANS` that is both.
+
+A household plan, one price for the whole family, stays a group plan: set `perSeat: false` and cap
+the family with `maxMembers`, such as 6. It needs no `subject`.
+
 ## Replace the catalog in a product
 
 A product sells its own plans: edit `PLANS` and its price variables, as above, and Seed's tests keep

@@ -15,3 +15,13 @@ it(`gives every Lighthouse server a free port, so two runs on one host never col
   // lighthouserc.json's 48411 is only a template: every run measures its own nginx.
   expect(script).toContain(`s#http://127.0.0.1:48411#http://127.0.0.1:$NGINX_PORT#g`)
 })
+
+it(`measures the quick page set on a pull request, so it never falls back to the full run`, async () => {
+  const script = await read(`./run.sh`)
+  const quick = script.match(/if \[ "\$PAGES" = quick \]; then\n([\s\S]*?)\nfi\n/)?.[1] ?? ``
+  expect(quick).toMatch(/"\$HERE\/quick\.ts" \\\n\s+"\$CONFIG" "\$SCRATCH\/lighthouserc\.json"/)
+  expect(quick).toContain(`CONFIG="$SCRATCH/lighthouserc.json"`)
+  expect(script).toContain(`autorun --config="$CONFIG"`)
+  const ci = await read(`../../../.woodpecker/ci-browser.yml`)
+  expect(ci).toContain(`pull_request | pull_request_metadata) export LIGHTHOUSE_PAGES=quick ;;`)
+})

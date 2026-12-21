@@ -112,6 +112,12 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [Connect an AI assistant](mcp.md): the MCP endpoint, its notes tools, and Claude Desktop, Claude
   Code or another MCP client set up with a personal token.
 - [Security headers](security-headers.md)
+- [Files and identity reference](files-reference.md): profile picture state, routes, audit codes and
+  the upload ledger.
+- [Data export reference](data-export-reference.md): the export's routes, answers and idempotency.
+- [Telegram reference](telegram-reference.md): the link code format and the row a link is.
+- [The catalog reference](catalog-reference.md): every admin route of the catalog.
+- [Deploy reference](deploy-reference.md): the Podman Compose fallback and the unpinned nginx base.
 - [Woodpecker CI setup](woodpecker-ci-setup.md)
 - [Handoff](handoff.md): the map of the repository, decisions made, traps.
 - [How calls travel](how-calls-travel.md): a note write, a group call and a profile call, file by

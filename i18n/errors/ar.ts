@@ -225,7 +225,6 @@ export default {
   "Reason.SLUG_TAKEN": "هذا العنوان مستخدم. اختر عنوانًا مختلفًا.",
   "Reason.SLUG_UNCHANGED": "هذا هو العنوان الحالي بالفعل.",
   "Reason.SOURCE_NOT_FOUND": "هذا المصدر لم يعد موجودًا.",
-  "Reason.SUBSCRIPTION_RENEWS": "ألغِ اشتراك المجموعة قبل نقلها.",
   "Reason.TAG_LIMIT_REACHED": "لا يمكن إضافة المزيد من الوسوم إلى هذه المجموعة. احذف وسمًا أولًا.",
   "Reason.TAG_NAME_TAKEN": "يوجد وسم بهذا الاسم بالفعل.",
   "Reason.TAG_NOT_FOUND": "هذا الوسم لم يعد موجودًا.",

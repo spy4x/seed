@@ -11,7 +11,6 @@ import {
 } from "./middleware.ts"
 import type { State } from "./utils.ts"
 
-// @ts-ignore: Vite sets `import.meta.env`; Deno's types do not know it.
 const dev: boolean = import.meta.env?.DEV ?? false
 
 export const app = new App<State>({ mode: dev ? `development` : `production` })

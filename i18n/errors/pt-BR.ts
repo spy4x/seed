@@ -209,7 +209,6 @@ export default {
   "Reason.SLUG_TAKEN": "Este endereço já está em uso. Escolha outro.",
   "Reason.SLUG_UNCHANGED": "Esse já é o endereço.",
   "Reason.SOURCE_NOT_FOUND": "Esta origem não existe mais.",
-  "Reason.SUBSCRIPTION_RENEWS": "Cancele a assinatura do grupo antes de transferi-lo.",
   "Reason.TAG_LIMIT_REACHED": "Este grupo não pode ter mais etiquetas. Exclua uma antes.",
   "Reason.TAG_NAME_TAKEN": "Já existe uma etiqueta com este nome.",
   "Reason.TAG_NOT_FOUND": "Esta etiqueta não existe mais.",
