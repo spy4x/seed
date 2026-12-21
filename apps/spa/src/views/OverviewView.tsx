@@ -105,6 +105,9 @@ export function OverviewView(
     overviewStore.open({ groupId, range: choice.range, timeZone }, shown)
   }, [groupId, membership?.role, choice.range.from, choice.range.to, timeZone, shownKey])
 
+  // Leaving forgets the answers, so coming back reads every widget again, never the old numbers.
+  useEffect(() => () => overviewStore.reset(), [])
+
   // The owner of a new group under a free plan that allows nothing is told to choose a plan, as the
   // home page tells them on sign-in, and with the same exceptions (`landingPath`).
   const asksForPlan = asksForFirstPlan({

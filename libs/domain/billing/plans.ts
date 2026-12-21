@@ -79,10 +79,26 @@ export type EntitlementNeed = { feature: FeatureKey } | { limit: LimitKey }
  */
 export { BillingPeriod }
 
+/** Who pays for a plan, and so whom it lifts. */
+export enum PlanSubject {
+  /** A group pays, through its owner, and the plan lifts that group. */
+  Group = 1,
+  /**
+   * A person pays, and the plan is theirs, not a group's. No checkout sells one yet: every group
+   * path ignores such a plan, so a group never gets it.
+   */
+  User = 2,
+}
+
 /** One plan of the catalog, as the pricing page shows it. */
 export interface Plan {
   id: string
   name: string
+  /**
+   * Who pays for the plan; left out, a group ({@link PlanSubject.Group}). A user plan is never per
+   * member, and the free plan is a group plan.
+   */
+  subject?: PlanSubject
   /** The monthly price, in the currency's smallest unit: `900` is €9.00. */
   amount: number
   /**
@@ -174,6 +190,14 @@ export const PAID_PLANS: readonly Plan[] = PLANS.filter((plan) => plan.id !== FR
 /** The plan with this id in `plans` ({@link PLANS} unless a test passes its own), or `null`. */
 export function findPlan(id: string, plans: readonly Plan[] = PLANS): Plan | null {
   return plans.find((plan) => plan.id === id) ?? null
+}
+
+/**
+ * Whether a group can be on `plan`: it is in the catalog (not `null`, as {@link findPlan} gives
+ * for an id the catalog lacks) and a group pays for it ({@link PlanSubject.Group}).
+ */
+export function isGroupPlan(plan: Plan | null): plan is Plan {
+  return plan !== null && (plan.subject ?? PlanSubject.Group) === PlanSubject.Group
 }
 
 /** The periods a plan is sold for: monthly always, yearly too when it has a yearly price. */

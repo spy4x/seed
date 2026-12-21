@@ -17,6 +17,7 @@ import {
   activeLayer,
   currentLayer as offlineLayer,
   flushOutbox as flushOfflineOutbox,
+  notesOnDeviceVersion,
   type OfflineLayer,
   type OfflineStorage,
   type OfflineTransport,
@@ -440,6 +441,8 @@ export interface BenchmarkLocalData {
 }
 
 // --- Local data --------------------------------------------------------------------------------
+
+export { notesOnDeviceVersion }
 
 /** The running layer, or `null` when the module is off or nobody is signed in. */
 export function currentLayer(): OfflineLayer | null {
