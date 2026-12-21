@@ -3,6 +3,7 @@ import { type } from "arktype"
 import { extract } from "@std/front-matter/yaml"
 import { fromFileUrl, join } from "@std/path"
 import type { FileSystemPort } from "@spy4x/platform/server"
+import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
@@ -325,6 +326,7 @@ export async function upsertSeedPosts(
   sql: postgres.Sql,
   posts: readonly SeedPost[],
   now = new Date(),
+  log: Logger = createLogger({ fields: { service: `blog` } }),
 ): Promise<number> {
   const ordered = [...posts].sort((a, b) =>
     Number(a.translationOf !== null) - Number(b.translationOf !== null)
@@ -343,7 +345,7 @@ export async function upsertSeedPosts(
         FOR UPDATE
       `
       const skip = (why: string) => {
-        console.warn(`Seed post file "${post.file}" skipped: ${why}`)
+        log.warn(`Seed post file skipped`, { file: post.file, why })
         skipped.add(post.fields.slug)
       }
       if (!existing) {
@@ -458,8 +460,14 @@ export async function loadDemoBlogPosts(
     fs: Pick<FileSystemPort, `readDir` | `readText`>
     dir?: string
     now?: Date
+    log?: Logger
   },
 ): Promise<number> {
   if (!options.demo) return 0
-  return await upsertSeedPosts(sql, await readSeedPosts(options.fs, options.dir), options.now)
+  return await upsertSeedPosts(
+    sql,
+    await readSeedPosts(options.fs, options.dir),
+    options.now,
+    options.log,
+  )
 }

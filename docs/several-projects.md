@@ -1,7 +1,5 @@
 # Run several projects on one server
 
-> Also on the website: [seedsaas.com/docs/several-projects](https://seedsaas.com/docs/several-projects).
-
 How products made from Seed share one server and one Traefik, and what they share.
 
 **You need** one project deployed on the server as [Deploy to a server](deploy.md) says.

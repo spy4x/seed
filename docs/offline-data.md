@@ -1,7 +1,5 @@
 # How offline reads work
 
-> Also on the website: [seedsaas.com/docs/offline-data](https://seedsaas.com/docs/offline-data).
-
 This page explains what the SPA keeps on the device, how it reads with no network, and when it
 treats the server as unreachable.
 
@@ -14,7 +12,7 @@ from the shared library `@spy4x/realtime`.
 | Piece                         | What it does                                                                                |
 | ----------------------------- | ------------------------------------------------------------------------------------------- |
 | `offline/index.ts`            | Starts and stops the layer for a user: the read cache, the notes and tags copy, the queues. |
-| `offline/device-copy.ts`      | The notes and tags of each group opened on this device, updated by the pull while it is open. |
+| `offline/device-copy.ts`      | The notes and tags of every group of the person, kept current by the pull. |
 | `offline/notes-collection.ts` | The notes' commands, error codes and wording for the shared queue.                          |
 | `offline/tags-collection.ts`  | The same for tags.                                                                          |
 | `offline/OfflineStatus.tsx`   | The sync line, the conflict chooser, and a line per other group with conflicts.             |
@@ -54,8 +52,9 @@ Every store and view takes its ports from that file. `tests/realtime-removal.tes
   HTTP with the same idempotency key. An `unauthorized` answer signs the page out.
 - **Changes:** what triggers a fresh read. An open socket sends hints. Without one, the page reads
   on start, back online, when the tab shows again, after its own write, and every 30 seconds while
-  visible. That check (`createChangeCheck`, `state/pull.ts`) reads the open group's notes only
-  when the group's change sequence moved.
+  visible. That check (`createChangeCheck`, `state/pull.ts`) reads the open group's notes
+  when the group's change sequence moved. It also pulls the copy of each other group whose sequence
+  moved, one at a time in the background.
 - **Local data:** `localReads` (the level 2 copies), `offlineNotes` and the sync line. With the
   module off, `localReads` reads from the server and keeps nothing, so no store has a second code
   path.
@@ -99,6 +98,20 @@ answers from the copy.
 - **Refusals.** A pull the server refuses (the person left, or the group is gone) deletes that
   group's copy. An unreachable server leaves the copy as it is.
 - **Tabs.** One pull at a time across the browser's tabs (`navigator.locks`).
+
+### A window of the newest notes
+
+By default a device keeps every note of a group. `SPA_OFFLINE_WINDOW` (config key `offlineWindow`)
+sets how many of the newest notes it keeps instead; unset, `0` or any value that is not a whole
+number from 1 to 100000 keeps all of them. The device sends `window` only on the pages of a full
+read (from `0`); the server then leaves out the notes below the sequence of the `window`-th newest
+live note, for the page ends too. A pull after the cursor never sends it. Tags are never windowed.
+Notes written together share one sequence, so a window may hold a few more than `window`. The
+window is off by default, and the list past the window and tag counts come in
+[#2198](https://github.com/spy4x/seed/issues/2198): until then, a device with a window shows only
+the notes it kept and counts tags from them. `GET /api/groups/:groupId/changes?after=0&window=<n>`
+and `group.changes` `{ groupId, after, window }` take the same value; out of range is
+`INVALID_REQUEST`.
 
 Without the layer, the notes store pages the REST list (`/api/groups/:groupId/notes`) instead.
 

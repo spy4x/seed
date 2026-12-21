@@ -315,7 +315,8 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   "Couldn't read new numbers from {channel}. Showing numbers from {time}." with the reason. The
   copy then waits as long as after a good read, so a refusal, such as Reddit's `403` to
   unauthenticated reads from some hosts, is not retried every hour. One copy's failure never
-  stops the others. A good read, or a new link from the operator, clears it.
+  stops the others. A good read, or a new link from the operator, clears it. A failure is stored
+  only on a copy that is still posted with the link that was read.
 - **Off without its setting.** A kind whose setting is missing is skipped, with one log line per
   run. Keys stay in the env, never in the database or the admin panel, and never in a log line.
 
@@ -498,11 +499,15 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
   that arrived meanwhile answers 409 `VIDEO_CUT_CHANGED`; the page then reloads and says so.
 - **Approved or published:** the same text, read-only. While approved, Withdraw approval sits in
   "More actions" behind a confirmation, and is disabled with its reason once a channel sent it.
+- **Captions and thumbnail,** for every cut: each shows Added or Missing, with a button to upload
+  or replace it (WebVTT up to 1 MiB; JPEG or PNG up to 2,000,000 bytes). The page sends the file
+  as chosen and shows the server's refusal next to its row. On an approved cut a hint says that a
+  replacement makes it a draft again; once a channel sent the cut, or it is published, the
+  buttons go and the files are locked.
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: the captions and thumbnail buttons ([#1799](https://github.com/spy4x/seed/issues/1799)),
-reviewing the cut ([#1810](https://github.com/spy4x/seed/issues/1810)), showing it on the post page
+Next: reviewing the cut ([#1810](https://github.com/spy4x/seed/issues/1810)), showing it on the post page
 ([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on this page
 ([#1775](https://github.com/spy4x/seed/issues/1775)). The demo's welcome post already has a video
 and a Short ([demo.md](demo.md)).
@@ -514,7 +519,7 @@ The website (`apps/mpa`) renders every blog page on its server, with no JavaScri
 | Address        | What                                                                                                   |
 | -------------- | ------------------------------------------------------------------------------------------------------ |
 | `/blog`        | Every live post in the page's language, newest first; topics as `?topic=` links, whose canonical address stays `/blog`. `/<language>/blog` is the same for that language. |
-| `/blog/<slug>` | One post: trail, dates, reading time, the related feature's link, cover, "In short", the body, one call to action and "Read next". |
+| `/blog/<slug>` | One post: trail, dates, reading time, the related feature's link, "In short", cover, the body, one call to action and "Read next". |
 | `/rss.xml`     | RSS 2.0 of the newest posts with their full HTML.                                                      |
 
 `apps/mpa/blog.ts` reads the public API and checks each answer's shape. A post that is not live
@@ -525,7 +530,8 @@ hidden; the website asks the API at most once a minute whether a post is live
 `og:type` `article`. A post with an author link (`author_url`, the editor's "Author link") shows
 the author's name as a link to it with `rel="author"`, and its `BlogPosting` author carries the
 link as `url`; a link on the site author's own domain (`AUTHOR_URL`) adds the `@id` of
-`PERSON_JSON_LD`, so the post and the author's own site name one person. Its `inLanguage` is the
+`PERSON_JSON_LD`, so the post and the author's own site name one person. A post with no author
+name shows no link and its author is the site, with no `url` or `@id`. Its `inLanguage` is the
 post's language, and the page names its live translations as `hreflang` alternates and links them
 by name under the byline ("Also in"); a post with none names neither. The blog index of a language
 names the indexes of the other languages that have a live post, and the language links send a
@@ -535,10 +541,11 @@ its posts instead of failing the blog. The Blog link shows on a language's pages
 language has one, and the sitemap lists each language's index and each post once, at its own
 address.
 
-The Lighthouse run (`deno task lighthouse`) measures `/blog` and a post page with a fixture post of
-its own, `apps/mpa/lighthouse/posts/`, as long as a typical post and in the same format. It needs no
+The Lighthouse run (`deno task lighthouse`) measures `/blog` and two post pages, fixture posts of
+its own in `apps/mpa/lighthouse/posts/`, in the same format: a typical post, and a short one with an
+interactive figure, so island hydration is measured. It needs no
 database: `apps/mpa/lighthouse/blog-api.ts` answers the public routes with that folder's posts only,
-so deleting Seed's posts changes nothing there. The fixture never appears on the website.
+so deleting Seed's posts changes nothing there. The fixtures never appear on the website.
 
 ## What the website never sees
 
