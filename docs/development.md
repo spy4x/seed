@@ -88,8 +88,10 @@ once, and a limiter that finds no slot in time exits 75.
 `deno task test` prints the failures and one summary line. Give it files or folders to run only
 those, with their permissions and all their output: `deno task test apps/api/routes/auth.test.ts
 --filter=429`. `--verbose`, or `CI=true` as in CI, prints the whole output of every run. The test
-groups and their permissions are in `infra/scripts/test.ts`. A full run fails at once, naming the
-file, when a test file is in no group, so a new test never skips silently. On a Woodpecker pull
+groups and their permissions are in `infra/scripts/test.ts`. Source scans in `tests/` share one
+process and the union of their read paths. Scans that need the whole checkout, tests eligible for
+`--related` and tests without permissions each have a separate group. A full run fails at once and
+names each test file in no group, so a new test never skips silently. On a Woodpecker pull
 request, `deno task test` and `deno task test:integration` run only the test files a change can
 affect ([woodpecker-ci-setup.md](woodpecker-ci-setup.md)); a local run, without Woodpecker's
 variables, runs them all.

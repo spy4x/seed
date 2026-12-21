@@ -71,77 +71,70 @@ export const GROUPS: TestGroup[] = [
     flags: [`--allow-read`, `--allow-write`, `--allow-run=git`],
     paths: [`apps/mpa/changelog-start.test.ts`],
   },
-  // Each test below reads files, so it runs with its own read grant.
+  // These scans always run together on a pull request. Limit reads to their combined inputs.
   {
-    flags: [`--allow-read=apps,libs`],
-    paths: [
-      `tests/spacing.test.ts`,
-      `tests/test-catalog-boundary.test.ts`,
-      `tests/brand-fonts.test.ts`,
+    flags: [
+      `--allow-read=apps,libs,e2e,docs,deno.jsonc,Dockerfile.base,.dockerignore,.gitignore,` +
+      `infra/deploy/include.txt,infra/compose,infra/configs/garage.toml,infra/postgres,` +
+      `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
+      `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
+      `.woodpecker/release.yml,.woodpecker/deploy.yml.example`,
     ],
-  },
-  {
-    flags: [`--allow-read=apps,libs/ui`],
-    paths: [`tests/ui-boundary.test.ts`, `tests/no-direct-date-format.test.ts`],
-  },
-  {
-    flags: [`--allow-read=apps/api`],
     paths: [
       `tests/api-error-shape.test.ts`,
-      `tests/api-spa-switch.test.ts`,
+      `tests/api-files-switch.test.ts`,
       `tests/api-notes-switch.test.ts`,
       `tests/api-operation-budget.test.ts`,
-      `tests/realtime-listeners.test.ts`,
-    ],
-  },
-  {
-    flags: [`--allow-read=apps/api,apps/worker`],
-    paths: [`tests/api-files-switch.test.ts`],
-  },
-  {
-    flags: [
-      `--allow-read=deno.jsonc,Dockerfile.base,apps/api/dockerfile.node,apps/api/dockerfile.bun,apps/mpa/dockerfile.node,apps/mpa/dockerfile.bun`,
-    ],
-    paths: [`tests/dockerfile-base.test.ts`],
-  },
-  {
-    flags: [`--allow-read=deno.jsonc,deno.lock`],
-    paths: [`tests/dependency-age.test.ts`],
-  },
-  {
-    flags: [`--allow-read=.dockerignore,.gitignore,infra/deploy/include.txt`],
-    paths: [`tests/dockerignore.test.ts`, `tests/gitignore.test.ts`],
-  },
-  {
-    // Walks whatever a `.dockerignore` exception lets into the build context, wherever it points.
-    flags: [`--allow-read=.`],
-    paths: [`tests/deploy-list.test.ts`],
-  },
-  {
-    flags: [`--allow-read=infra/compose,infra/configs/garage.toml,apps/worker/+main.ts`],
-    paths: [
+      `tests/api-spa-switch.test.ts`,
+      `tests/brand-fonts.test.ts`,
+      `tests/ci-browser-tests.test.ts`,
+      `tests/ci-runtimes.test.ts`,
+      `tests/compose-admin.test.ts`,
+      `tests/compose-api-env.test.ts`,
+      `tests/compose-assetlinks.test.ts`,
+      `tests/compose-deno-dir.test.ts`,
+      `tests/compose-errors.test.ts`,
+      `tests/compose-exposure.test.ts`,
+      `tests/compose-images.test.ts`,
       `tests/compose-migrate.test.ts`,
       `tests/compose-mpa.test.ts`,
-      `tests/compose-api-env.test.ts`,
-      `tests/compose-exposure.test.ts`,
-      `tests/compose-admin.test.ts`,
-      `tests/compose-runtime.test.ts`,
-      `tests/compose-deno-dir.test.ts`,
+      `tests/compose-postgres.test.ts`,
       `tests/compose-profiles.test.ts`,
-      `tests/compose-images.test.ts`,
-      `tests/compose-assetlinks.test.ts`,
+      `tests/compose-runtime.test.ts`,
+      `tests/dockerfile-base.test.ts`,
+      `tests/dockerignore.test.ts`,
+      `tests/docs-map.test.ts`,
+      `tests/e2e-run-scripts.test.ts`,
+      `tests/e2e-spec-location.test.ts`,
+      `tests/gitignore.test.ts`,
+      `tests/native-apps.test.ts`,
+      `tests/no-direct-date-format.test.ts`,
+      `tests/no-issue-numbers-in-comments.test.ts`,
+      `tests/offline-removal.test.ts`,
+      `tests/realtime-listeners.test.ts`,
+      `tests/realtime-removal.test.ts`,
+      `tests/self-improve-brief.test.ts`,
+      `tests/spa-reads.test.ts`,
+      `tests/spacing.test.ts`,
+      `tests/test-catalog-boundary.test.ts`,
+      `tests/ui-boundary.test.ts`,
     ],
   },
+  // Both scans walk the whole checkout.
   {
-    flags: [
-      `--allow-read=infra/compose,infra/postgres,infra/envs/.env.example,infra/scripts/e2e-local.sh,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,docs/handoff.md,docs/woodpecker-ci-setup.md`,
+    flags: [`--allow-read=.`],
+    paths: [`tests/deploy-list.test.ts`, `tests/dockerfiles.test.ts`],
+  },
+  // These inputs trigger a full run on change, so their tests can still use --related.
+  {
+    flags: [`--allow-read=deno.jsonc,deno.lock,libs/server/db/migrations,.woodpecker`],
+    paths: [
+      `tests/dependency-age.test.ts`,
+      `tests/migration-names.test.ts`,
+      `tests/ci-images.test.ts`,
     ],
-    paths: [`tests/compose-postgres.test.ts`],
   },
-  {
-    flags: [`--allow-read=infra/compose,infra/configs/glitchtip-db.sql,infra/envs/.env.example`],
-    paths: [`tests/compose-errors.test.ts`],
-  },
+  { flags: [], paths: [`tests/ci-stage-install.test.ts`, `tests/load/group-plan.test.ts`] },
   {
     flags: [
       `--allow-read=infra/compose,infra/configs,infra/backup`,
@@ -151,24 +144,6 @@ export const GROUPS: TestGroup[] = [
       `tests/compose-monitoring.test.ts`,
       `tests/monitoring-alerts.test.ts`,
     ],
-  },
-  {
-    flags: [
-      `--allow-read=apps/android/capacitor.config.json,apps/ios/capacitor.config.json,apps/ios/ios/App/App/Info.plist,apps/android/android/app/src/main/AndroidManifest.xml`,
-    ],
-    paths: [`tests/native-apps.test.ts`],
-  },
-  {
-    flags: [`--allow-read=libs/server/db/migrations`],
-    paths: [`tests/migration-names.test.ts`],
-  },
-  {
-    flags: [`--allow-read=docs`],
-    paths: [`tests/docs-map.test.ts`],
-  },
-  {
-    flags: [`--allow-read=infra/agents`],
-    paths: [`tests/self-improve-brief.test.ts`],
   },
   // infra/scripts is left out of the other tools (deno.jsonc "exclude"); its tests run here.
   {
@@ -207,14 +182,6 @@ export const GROUPS: TestGroup[] = [
     paths: [`tests/db-reset-main.test.ts`, `tests/worker-demo-admins.test.ts`],
   },
   {
-    flags: [`--allow-read=apps/spa,docs/offline.md`],
-    paths: [`tests/offline-removal.test.ts`],
-  },
-  {
-    flags: [`--allow-read=apps/spa`],
-    paths: [`tests/realtime-removal.test.ts`, `tests/spa-reads.test.ts`],
-  },
-  {
     flags: [
       `--allow-read=apps/spa,tests`,
       `--allow-write=tests`,
@@ -230,14 +197,6 @@ export const GROUPS: TestGroup[] = [
     ],
     paths: [`tests/spa-sourcemaps.test.ts`],
   },
-  {
-    flags: [
-      `--allow-read=.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,.woodpecker/release.yml,.woodpecker/deploy.yml.example,e2e,docs/browser-tests.md,docs/woodpecker-ci-setup.md,deno.jsonc`,
-    ],
-    paths: [`tests/ci-browser-tests.test.ts`, `tests/ci-runtimes.test.ts`],
-  },
-  { flags: [], paths: [`tests/ci-stage-install.test.ts`] },
-  { flags: [`--allow-read=.woodpecker`], paths: [`tests/ci-images.test.ts`] },
   // Reads every file git tracks (docs/ids.md), which `git ls-files` lists.
   {
     flags: [`--allow-read=.`, `--allow-write=tests`, `--allow-run=git`],
@@ -252,8 +211,6 @@ export const GROUPS: TestGroup[] = [
       `tests/deno-version.test.ts`,
     ],
   },
-  { flags: [`--allow-read=apps,libs,e2e`], paths: [`tests/no-issue-numbers-in-comments.test.ts`] },
-  { flags: [`--allow-read=e2e`], paths: [`tests/e2e-run-scripts.test.ts`] },
   {
     flags: [
       `--allow-read=infra/backup,infra/compose/compose.shared.yml,infra/scripts/e2e-local.sh,tests`,
@@ -262,14 +219,10 @@ export const GROUPS: TestGroup[] = [
     ],
     paths: [`tests/backup-and-e2e-scripts.test.ts`],
   },
-  { flags: [`--allow-read=e2e`], paths: [`tests/e2e-spec-location.test.ts`] },
   {
     flags: [`--allow-read=.`, `--allow-env`, `--allow-sys`],
     paths: [`tests/playwright-retries.test.ts`],
   },
-  // Looks for Dockerfiles in every directory.
-  { flags: [`--allow-read=.`], paths: [`tests/dockerfiles.test.ts`] },
-  { flags: [], paths: [`tests/load/group-plan.test.ts`] },
   // Pushes from a git repository of its own in a temp folder, with a fake deno first on PATH.
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=git`, `--allow-env=PATH`],
