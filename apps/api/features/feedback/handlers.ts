@@ -22,7 +22,8 @@ export function createFeedbackSendHandler(
   { feedback, allow }: FeedbackHandlerDependencies,
 ): CommandHandler<FeedbackSendCommand> {
   return async ({ data: { actor, fields } }) => {
-    if (!await allow(actor.userId)) {
+    // A limit store outage must not lose a person's feedback.
+    if (!await allow(actor.userId).catch(() => true)) {
       throw new FeedbackError(
         `FEEDBACK_RATE_LIMITED`,
         `You sent a lot of feedback today. Try again tomorrow.`,

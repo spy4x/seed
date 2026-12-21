@@ -12,12 +12,5 @@ const daily = createStoreLimiter(
 
 export const feedbackSendHandler = createFeedbackSendHandler({
   feedback: db.feedback,
-  // Fails open, like the note search limit: a store outage must not lose a person's feedback.
-  allow: async (userId) => {
-    try {
-      return (await daily.check(`user:${userId}`)).allowed
-    } catch {
-      return true
-    }
-  },
+  allow: async (userId) => (await daily.check(`user:${userId}`)).allowed,
 })

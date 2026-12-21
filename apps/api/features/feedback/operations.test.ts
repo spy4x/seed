@@ -24,7 +24,7 @@ const USER = 7
  * `POST /api/call/feedback.send` as the API serves it: the call route, the operation, the command
  * bus with its idempotency middleware, and the handler, over rows and a daily budget in memory.
  */
-function harness(signedIn = true) {
+function harness(signedIn = true, allow?: (userId: number) => Promise<boolean>) {
   const rows: { id: string; userId: number; fields: FeedbackFields }[] = []
   const spent = new Map<number, number>()
   const commands = new CommandBus()
@@ -38,10 +38,10 @@ function harness(signedIn = true) {
           return Promise.resolve()
         },
       },
-      allow: (userId) => {
+      allow: allow ?? ((userId) => {
         spent.set(userId, (spent.get(userId) ?? 0) + 1)
         return Promise.resolve(spent.get(userId)! <= FEEDBACK_DAILY_MAX)
-      },
+      }),
     }),
   )
   const route = createCallRoute({
@@ -124,6 +124,13 @@ describe(`feedback.send`, () => {
     const second = await (await send({ message: `Hi`, page: `/` }, key)).json()
     expect(rows).toHaveLength(1)
     expect(second).toEqual(first)
+  })
+
+  it(`stores the message when the daily limit store is unavailable`, async () => {
+    const { rows, send } = harness(true, () => Promise.reject(new Error(`store offline`)))
+    const response = await send({ message: `Hi`, page: `/` })
+    expect(response.status).toBe(200)
+    expect(rows).toHaveLength(1)
   })
 
   it(`refuses a send past the daily budget as rate limited, storing nothing more`, async () => {
