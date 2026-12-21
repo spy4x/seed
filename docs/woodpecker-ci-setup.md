@@ -125,7 +125,11 @@ the host with it.
   `synchronous_commit` and `full_page_writes` off: its data is thrown away with the run.
 - `backup-restore` runs `infra/backup/restore.test.sh` in the `postgres:19.0` image against the same
   Postgres service: it backs a database up with restic, restores it into an empty one and compares
-  them (docs/backups.md).
+  them (docs/backups.md). Pull requests and title edits run it for changes to the backup scripts
+  and image, Postgres image, database schema and migrations, or `infra/scripts/db-*.ts`.
+- `alert-rules` tests the alert rules with vmalert-tool on changes to `infra/configs/`.
+  Both checks also run for changes to Compose, `infra/envs/` or `.woodpecker/ci.yml`, when
+  Woodpecker lists no changed files, and on release tags and nightly runs.
 - `browser` builds and tests the two apps in order:
   - e2e-mpa runs the website's browser tests with `e2e/mpa/run.sh`. On a pull request or a title
     edit, `--workers=2` runs two files at once. Tests within each file stay in order. Tags and

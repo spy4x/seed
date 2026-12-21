@@ -234,7 +234,22 @@ steps:
     # own pg_dump, in databases it creates and drops. The image has no restic; Debian's package is
     # of the same 0.18 line as the one in the backup image (infra/backup/Dockerfile).
     image: postgres:19.0@sha256:f8f9045d6c44914ba11f543c384de341695e210d2af440c6b82a409de20a80c6
-    when: *stack_when
+    when:
+      - event: pull_request
+        path: &backup_paths
+          include:
+            - infra/backup/**
+            - infra/postgres/**
+            - libs/server/db/**
+            - infra/scripts/db-*.ts
+            - infra/compose/**
+            - infra/envs/**
+            - .woodpecker/ci.yml
+          exclude: *markdown_only
+      - event: pull_request_metadata
+        path: *backup_paths
+      - event: cron
+      - event: tag
     environment:
       PGHOST: postgres
       PGUSER: tester
@@ -248,7 +263,19 @@ steps:
     # The unit tests of the alert rules (infra/configs/alerts.test.yml), run by vmalert-tool of the
     # vmalert version in infra/compose/compose.shared.yml.
     image: victoriametrics/vmalert-tool:v1.146.0@sha256:4360dc66ac7e758d15a9704a3ab2348f8f3f47bbc0798642985d7945973a34ff
-    when: *stack_when
+    when:
+      - event: pull_request
+        path: &alert_paths
+          include:
+            - infra/configs/**
+            - infra/compose/**
+            - infra/envs/**
+            - .woodpecker/ci.yml
+          exclude: *markdown_only
+      - event: pull_request_metadata
+        path: *alert_paths
+      - event: cron
+      - event: tag
     commands:
       - /vmalert-tool-prod unittest --files=infra/configs/alerts.test.yml
     depends_on: [install]

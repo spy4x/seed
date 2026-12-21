@@ -615,7 +615,7 @@ Deno.test("ci-browser runs its ready step on every event it runs on, whatever ch
   }
 })
 
-Deno.test("a pull request that changes Markdown and any other file, the nightly run and a tag run the stack", async () => {
+Deno.test("app changes run the app checks, the nightly run and a tag run the whole stack", async () => {
   const cases: [string, string[]][] = [
     [`pull_request`, [`README.md`, `apps/api/x.ts`]],
     [`pull_request`, [`libs/server/blog/seed-posts/a.md`]],
@@ -626,7 +626,9 @@ Deno.test("a pull request that changes Markdown and any other file, the nightly 
   for (const [event, changed] of cases) {
     const ran = await ranInCi(event, changed)
     // The nightly run's e2e-full runs every spec of the smoke set.
-    const stack = STACK.filter((name) => name !== `e2e-smoke` || event !== `cron`)
+    const stack = event === `pull_request`
+      ? [`integration`, `browser`, `runtimes`, `e2e-smoke`]
+      : STACK.filter((name) => name !== `e2e-smoke` || event !== `cron`)
     expect({ event, changed, missing: stack.filter((name) => !ran.includes(name)) })
       .toEqual({ event, changed, missing: [] })
   }
