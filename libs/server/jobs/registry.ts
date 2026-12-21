@@ -448,8 +448,8 @@ export const JOBS: readonly JobDefinition[] = [
         label: BILLING_NOTICE_LABELS[notice],
         sendsMail: true,
         about: { group: true },
-        handler: ({ sql, mail, graceDays, trialRequiresCard }) =>
-          billingNoticeMailJob(notice, { sql, ...mail, graceDays, trialRequiresCard }),
+        handler: ({ sql, mail, graceDays, trialRequiresCard, plans }) =>
+          billingNoticeMailJob(notice, { sql, ...mail, graceDays, trialRequiresCard, plans }),
       })
     ),
   // Marks each gift it warns or closes in the same transaction: a rerun does nothing twice.

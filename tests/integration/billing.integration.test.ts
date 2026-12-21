@@ -17,13 +17,16 @@ import {
   effectivePlanId,
   findPlan,
   FREE_PLAN_ID,
+  type Plan,
   PRO_PLAN_ID,
 } from "@domain/billing"
 import { GroupError, GroupRole } from "@domain/groups"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { readAdminUserParts } from "@server/auth/admin-users.ts"
 import { BILLING_NOTICE_JOBS } from "@server/billing/billing-notices.ts"
-import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
+import { billingNoticeMailJob } from "@server/jobs/billing-notice-mail.ts"
+import { JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
+import { TEST_PLANS, TEST_PRO_PLAN } from "../../libs/domain/billing/test-plans.ts"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
 import type { EmailMessage } from "@spy4x/email/message"
 import type { EmailSender } from "@spy4x/email/sender"
@@ -1422,6 +1425,7 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
         cancelAtPeriodEnd?: boolean
         trialEnd?: Date
         currentPeriodEnd?: Date
+        price?: { priceId: string; planId: string; period: BillingPeriod }
       },
     ) =>
       billing.applyEvent(
@@ -1597,6 +1601,36 @@ Deno.test("billing notices reach the owner through the worker's queue", async (t
         expect(failed?.text).toContain(
           `You keep the plan until ${longDate(periodEnd.getTime())} while`,
         )
+      },
+    )
+
+    await t.step(
+      "keeps a failed payment's plan only when the catalog it is given sells it, which is PLANS unless a test passes its own",
+      async () => {
+        const { groupId } = await seedOwnerWithAddress(sql, "team@example.com")
+        const price = { priceId: "price_team", planId: "team", period: BillingPeriod.Monthly }
+        await apply(groupId, { status: SubscriptionStatus.Active, price })
+        await apply(groupId, { status: SubscriptionStatus.PastDue, price })
+        const sender = recordingSender()
+        const notice = (plans?: readonly Plan[]) =>
+          billingNoticeMailJob(BillingNoticeKind.PaymentFailed, {
+            sql,
+            sender,
+            brand: { webAppUrl: "http://app.localhost" },
+            log: () => {},
+            graceDays: 7,
+            plans,
+          })(
+            { aggregateId: groupId, aggregateVersion: String(Date.now()) } as Parameters<
+              JobHandler
+            >[0],
+          )
+
+        await notice()
+        await notice([...TEST_PLANS, { ...TEST_PRO_PLAN, id: "team" }])
+
+        expect(sender.sent.map((mail) => mail.text?.includes("You keep the plan until")))
+          .toEqual([false, true])
       },
     )
   })

@@ -187,9 +187,9 @@ export function createBillingTrialHandler(
 /** The new owner's trial after a transfer: the old owner's remaining plan time, or none. */
 function handoverTrial(
   current: StoredSubscription | null,
-  { now, graceDays }: BillingHandlerDependencies,
+  { now, graceDays, plans }: BillingHandlerDependencies,
 ): { trialDays?: number } {
-  const days = handoverTrialDays(current, now(), graceDays)
+  const days = handoverTrialDays(current, now(), graceDays, plans)
   return days === null ? {} : { trialDays: days }
 }
 
