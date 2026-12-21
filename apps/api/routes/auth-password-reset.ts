@@ -11,11 +11,14 @@ import { PasswordResetOutcome } from "@api/services/password-reset.ts"
 import { APIContext } from "../_types.ts"
 import { readApiJson } from "@api/services/json-body.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
+import { botCheckRefusal } from "../services/bot-check.ts"
 import type { AuthRouteDependencies } from "./auth.ts"
 import {
   authEmailCodeSchema,
   authPasswordForgotSchema,
   authPasswordResetSchema,
+  BOT_CHECK_ACTIONS,
+  BOT_CHECK_FIELD,
   type PasswordResetVerified,
   type WaitingCodeResponse,
 } from "@domain/identity"
@@ -27,7 +30,7 @@ export const PASSWORD_RESET_REQUESTED = {
   message: "If an account uses this address, a code to reset its password is on its way.",
 }
 
-/** The answer when the address's reset budget is spent; the same for every address. */
+/** The answer when the client's or the address's reset budget is spent; the same for every address. */
 export const PASSWORD_RESET_TOO_MANY = "Too many reset codes for this address, try again later."
 
 /** The answer to a reset token that cannot be used, or a reset no browser of this one waits for. */
@@ -39,6 +42,7 @@ export function createPasswordResetRoutes(
     signIn,
     mutationGuards,
     rateLimits,
+    botCheck,
   }: AuthRouteDependencies,
 ): Hono<APIContext> {
   return new Hono<APIContext>()
@@ -50,12 +54,15 @@ export function createPasswordResetRoutes(
       if (validationResult.error) {
         return validationResponse(c, validationResult.error.details)
       }
+      const token = validationResult.data[BOT_CHECK_FIELD]
+      const refusal = await botCheckRefusal(c, botCheck, BOT_CHECK_ACTIONS.passwordReset, token)
+      if (refusal) return refusal
       const email = normalizeEmail(validationResult.data.email)
       if (email === null) {
         return errorResponse(c, `bad_request`, { message: "Enter a valid e-mail address" })
       }
       // Spent for every address, known or not, so a refusal tells nothing about an account.
-      const decision = await rateLimits.resetByAddress(email)
+      const decision = await rateLimits.resetCode(c, email)
       if (!decision.allowed) return tooMany(c, decision.retryAfterMs, PASSWORD_RESET_TOO_MANY)
       await signIn.requestPasswordReset(c, email)
       return c.json(PASSWORD_RESET_REQUESTED)
@@ -89,7 +96,7 @@ export function createPasswordResetRoutes(
         }
       },
     )
-    // The normal limit: the address's reset budget is what stops a flood of mails.
+    // The normal limit: the client's and the address's reset budgets stop a flood of mails.
     .post(
       `/password/reset/resend`,
       mutationGuards.anonymous,
@@ -99,7 +106,7 @@ export function createPasswordResetRoutes(
         if (waiting === null) {
           return errorResponse(c, `not_found`, { message: MAILED_CODE_DEAD, status: 410 })
         }
-        const decision = await rateLimits.resetByAddress(waiting.email)
+        const decision = await rateLimits.resetCode(c, waiting.email)
         if (!decision.allowed) return tooMany(c, decision.retryAfterMs, PASSWORD_RESET_TOO_MANY)
         if (!(await signIn.resendPasswordReset(c))) {
           return errorResponse(c, `not_found`, { message: MAILED_CODE_DEAD, status: 410 })

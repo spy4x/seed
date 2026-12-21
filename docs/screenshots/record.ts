@@ -1,14 +1,15 @@
+/// <reference lib="deno.ns" />
 // Seed's own site: see docs/start-a-product.md
 /**
  * Records the README screenshots, the sign-up GIF and the GitHub social preview image from a
  * running app, with neutral demo data.
  *
- * Needs the app reachable as one origin (API under /api, SPA everywhere else) on a throw-away
- * database in development mode: the run deletes the demo user through the development route
- * `/api/test/cleanup-user` before it starts and again when it ends, also when it fails, so a later
- * capture of that database (the admin panel video's Users list) never shows it; the GIF signs that
- * user up, reading the mailed code from the development route `/api/test/last-mail`, and the
- * stills sign that user in.
+ * Needs the app reachable as one origin (API under /api, SPA everywhere else) in development mode,
+ * on any development database, the ordinary `deno task dev` one included: the run deletes the
+ * demo user through the development route `/api/test/cleanup-user` before it starts and again when
+ * it ends, also when it fails, so a later capture of that database (the admin panel video's Users
+ * list) never shows it; the GIF signs that user up, reading the mailed code from the development
+ * route `/api/test/last-mail`, and the stills sign that user in.
  * `deno task dev` behind `deno task proxy:start` serves it at http://app.localhost. Also needs
  * `ffmpeg` on the PATH for the GIF.
  *
@@ -19,6 +20,7 @@
  * `CHROME_PATH` points Playwright at a Chromium already on disk instead of its own download.
  */
 import { type Browser, type BrowserContext, chromium, type Page } from "playwright"
+import { OG_CARDS } from "../../apps/mpa/screenshots/og-cards.ts"
 import { clickLike, typeLike } from "./human-mouse.ts"
 
 const BASE_URL = Deno.env.get("BASE_URL") ?? "http://app.localhost"
@@ -149,6 +151,8 @@ const FONTS = new URL("../../apps/mpa/static/fonts/", import.meta.url)
  * typefaces, colours and sprout lockup, with the dark profile capture in place of the notes one.
  */
 async function socialPreview(browser: Browser, profile: Uint8Array): Promise<Uint8Array> {
+  const home = OG_CARDS.find((card) => card.file === "home")
+  if (!home) throw new Error("apps/mpa/screenshots/og-cards.ts has no home card")
   const sans = dataUrl(await Deno.readFile(new URL("geist-sans.var.woff2", FONTS)), "font/woff2")
   const mono = dataUrl(await Deno.readFile(new URL("geist-mono.var.woff2", FONTS)), "font/woff2")
   const context = await browser.newContext({ viewport: { width: 1280, height: 640 } })
@@ -200,9 +204,9 @@ async function socialPreview(browser: Browser, profile: Uint8Array): Promise<Uin
       <div class="grid"></div><div class="glow"></div>
       <div class="shot"><img src="${dataUrl(profile)}" alt=""></div>
       <div class="copy">
-        <p class="eyebrow">Open-source SaaS foundation</p>
-        <h1>The groundwork of your SaaS, already built.</h1>
-        <p class="sub">Seed · open source · MIT · one server you rent</p>
+        <p class="eyebrow">${home.eyebrow}</p>
+        <h1>${home.title}</h1>
+        <p class="sub">${home.sub}</p>
       </div>
       <footer>
         <span class="brand"><svg width="40" height="40" viewBox="0 0 32 32" aria-hidden="true">
@@ -345,13 +349,17 @@ async function recordFlow(browser: Browser, dir: string): Promise<Recording> {
   return { video, trim, loading }
 }
 
+/** The GIF's frame rate: 12 keeps the pointer smooth and the file under 1.5 MB. */
+const GIF_FPS = 12
+
 /**
  * Converts the recording to a GIF from `trim` on, without the frames between `loading`'s two
  * moments. The timestamps count from the video's start, which is when the page was created.
  */
 async function toGif({ video, trim, loading: [from, to] }: Recording, out: string): Promise<void> {
-  const filter = `fps=20,select='not(between(t,${from.toFixed(2)},${to.toFixed(2)}))',` +
-    "setpts=N/20/TB,scale=800:-1:flags=lanczos,split[a][b];" +
+  const filter = `fps=${GIF_FPS},select='not(between(t,${from.toFixed(2)},${to.toFixed(2)}))',` +
+    `setpts=N/${GIF_FPS}/TB,` +
+    "scale=800:-1:flags=lanczos,split[a][b];" +
     "[a]palettegen=max_colors=256:stats_mode=diff[p];" +
     "[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle"
   const { success, stderr } = await new Deno.Command("ffmpeg", {

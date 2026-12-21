@@ -16,6 +16,7 @@ import { useFormat, When } from "@spy4x/preact-ui/format"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { useAppText } from "./i18n.ts"
+import { type Message, messageText } from "./message.ts"
 
 export interface ApiTokensProps {
   /** Live tokens, newest first; `null` while the list is not known yet. */
@@ -26,7 +27,7 @@ export interface ApiTokensProps {
    * Why the list could not be read or a revoke failed; shown above the list. One of
    * {@link API_TOKEN_MESSAGES}, or the API's own message.
    */
-  error: string | null
+  error: Message | null
   /** A revoke is in flight. */
   revoking: boolean
   /**
@@ -59,11 +60,9 @@ export const API_TOKEN_MESSAGES = {
   offline: `ApiTokenNewScreen.offline`,
 } as const
 
-const MESSAGE_KEYS: readonly string[] = Object.values(API_TOKEN_MESSAGES)
-
-/** A store's message for the screen: one of {@link API_TOKEN_MESSAGES} translated, any other as it is. */
-export function tokenMessage(t: Translator<string>, message: string | null): string | null {
-  return message !== null && MESSAGE_KEYS.includes(message) ? t.t(message) : message
+/** A store's message for the screen, in the person's current language. */
+export function tokenMessage(t: Translator<string>, message: Message | null): string | null {
+  return messageText(t, message)
 }
 
 /**

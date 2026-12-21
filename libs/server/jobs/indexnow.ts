@@ -34,9 +34,17 @@ export function readIndexNowSetup(
 /**
  * Queues the IndexNow job `kind` about `aboutId` in the write's transaction, unless one waits that
  * no worker has taken yet: that one reads its row when it runs, so it sends this change too.
+ *
+ * The waiting row is locked until the write's transaction ends. The worker claims with
+ * `FOR UPDATE SKIP LOCKED`, so it skips the row until the write has committed and then reads the
+ * new data; a worker that claimed first leaves no waiting row, and a new job is queued.
+ *
+ * A job's version is its run time in epoch milliseconds, unique per kind and aggregate, so the new
+ * job runs at the later of now and one millisecond after the newest job of any state: two writes in
+ * the same millisecond never collide.
  */
 export async function queueIndexNow(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   kind: string,
   aboutId: string,
 ): Promise<void> {
@@ -44,8 +52,17 @@ export async function queueIndexNow(
     SELECT 1 FROM outbox_events
     WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${aboutId}
       AND event_kind = ${kind} AND processed_at IS NULL AND claimed_at IS NULL
+    FOR UPDATE
   `
-  if (!waiting) await enqueueJob(sql, kind, aboutId, { inMs: 0 })
+  if (waiting) return
+  const [{ at }] = await sql<{ at: Date }[]>`
+    SELECT greatest(
+      now(), timestamptz 'epoch' + (max(aggregate_version) + 1) * INTERVAL '1 millisecond'
+    ) AS at
+    FROM outbox_events
+    WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${aboutId} AND event_kind = ${kind}
+  `
+  await enqueueJob(sql, kind, aboutId, { at })
 }
 
 /**

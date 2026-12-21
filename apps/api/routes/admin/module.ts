@@ -13,6 +13,8 @@ import type {
 } from "@api/cqrs/events.ts"
 import type { AppDbBase } from "@api/services/db-base.ts"
 import type { SubscribersSetup } from "@server/subscribers/subscribers.ts"
+import type { SignUpMode } from "@domain/identity"
+import type { BlogChannelKind } from "@domain/blog"
 import type { APIContext } from "../../_types.ts"
 
 /** The answer to anyone below operator, on every path: the area does not exist for them. */
@@ -50,6 +52,10 @@ export interface AdminModuleContext {
   readFile: FileStore["read"]
   /** The release tag and commit the API was built from, or `null` each for a local build. */
   build: { version: string | null; commit: string | null }
+  /** Who may make an account (`SIGN_UP`), for the System page. */
+  signUp: SignUpMode
+  /** Whether the bot check is on (both `TURNSTILE_*` keys set), for the System page. */
+  botCheck: boolean
   /**
    * The public website's address from `MPA_DOMAIN` (`readSiteUrl`), or `null` while it is not
    * deployed. Read on its own, so it holds while the newsletter is off.
@@ -60,6 +66,11 @@ export interface AdminModuleContext {
    * `null` when unset. Only the date: the token never reaches the API. Left out, it is `null`.
    */
   linkedinExpiresAt?: string | null
+  /**
+   * The env keys each automatic blog kind lacks (`missingAutoPostKeys`): names only, never a
+   * value. Left out, it is empty.
+   */
+  autoPostMissingKeys?: Partial<Record<BlogChannelKind, string[]>>
   /** The payment provider for the billing module; `provider` is `null` while billing is off. */
   billing: {
     provider: Required<BillingProvider> | null
@@ -71,7 +82,7 @@ export interface AdminModuleContext {
   /** Whether the notes are on (`readNotesSetup`); left out, they are. */
   notes?: NotesSetup
   /** The file store's server-side writes, for files that pass through the API. */
-  files: Pick<ServerFiles, `put` | `read` | `delete`>
+  files: Pick<ServerFiles, `put` | `read` | `readRange` | `delete`>
   /** Stats' Umami settings, or which are missing, and the website's item address. */
   websiteStats: WebsiteStatsContext
 }

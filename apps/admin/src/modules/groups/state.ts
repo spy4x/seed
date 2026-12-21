@@ -315,6 +315,14 @@ export function createGroupsState(
     },
 
     /**
+     * Closes the dialog even while its action is on its way: the page moved to another group. The
+     * late answer finds its dialog gone and writes no error there.
+     */
+    leaveDialog(): void {
+      dialog.value = NO_DIALOG
+    },
+
+    /**
      * Sends the confirmed action. It asks for no password: the API records the operator in the
      * group's activity. On success the dialog closes, a toast says what happened, and the page
      * shows the group as the API answered it. A file's removal answers the same page of files, in
@@ -326,7 +334,8 @@ export function createGroupsState(
       const { groupId, detail } = group.value
       if (!open || pending || groupId === null) return
       if (isGift(action)) return actGift(groupId, action)
-      dialog.value = { dialog: open, error: null, pending: true }
+      const sent = { dialog: open, error: null, pending: true }
+      dialog.value = sent
       const { path, body } = actionRequest(action)
       // A file's removal answers the page of files it was made from.
       const filter = files.value.groupId === groupId ? files.value.filter : null
@@ -336,12 +345,15 @@ export function createGroupsState(
         post(body),
       )
       if (!result.ok) {
-        dialog.value = { dialog: open, error: result.error.message, pending: false }
+        // The dialog is gone when the page left the group: the error has no place to show.
+        if (dialog.value === sent) {
+          dialog.value = { dialog: open, error: result.error.message, pending: false }
+        }
         return
       }
       const answer = result.data
       batch(() => {
-        dialog.value = NO_DIALOG
+        if (dialog.value === sent) dialog.value = NO_DIALOG
         if (
           action.kind === `removeFile` && files.value.groupId === groupId && answer &&
           `usage` in answer
@@ -351,7 +363,7 @@ export function createGroupsState(
       })
       toasts.success({ body: actionDone(action, detail), dataE2E: `admin-group-toast` })
       if (action.kind === `removeFile`) {
-        await loadGroup(groupId)
+        if (group.value.groupId === groupId) await loadGroup(groupId)
         return
       }
       if (group.value.groupId === groupId && result.data && `group` in result.data) {

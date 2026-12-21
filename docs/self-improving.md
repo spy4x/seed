@@ -30,7 +30,8 @@ Each collector is optional and runs only when its settings are there
   database lacks is left out. For a separate database user, give it `SELECT` on `users`,
   `auth_audits`, `billing_events`, `outbox_events` and your main table, and pass its address as
   `SIGNALS_DATABASE_URL`. `SIGNALS_MAIN_TABLE` must name a table with a `created_at` column, or it
-  is skipped and listed under `failed`.
+  is skipped and listed under `failed`. A table in another schema is written `schema.table`, and
+  the user also needs `USAGE` on that schema.
 
 Every count comes with the same count for the period before, so a change shows.
 
@@ -103,7 +104,7 @@ only the product's checkout (`./**`), so files elsewhere on the machine, such as
 stay out of its reach:
 
 ```
-Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact),Bash(gh issue create:*),Bash(gh issue comment:*)
+Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact),Bash(gh issue create:*),Bash(gh issue comment:*),Bash(deno task signals:notify:*)
 ```
 
 And these are refused even so:
@@ -158,21 +159,26 @@ steps:
     environment:
       GH_TOKEN: { from_secret: gh_issues_token }
       ANTHROPIC_API_KEY: { from_secret: anthropic_api_key }
+      SIGNALS_NOTIFY: { from_secret: signals_notify }
+      ALERT_NTFY_URL: { from_secret: alert_ntfy_url }
+      ALERT_NTFY_TOPIC: { from_secret: alert_ntfy_topic }
+      ALERT_NTFY_TOKEN: { from_secret: alert_ntfy_token }
     commands:
       - >-
         claude -p "The bundle is in .signals/today/. $(cat infra/agents/self-improve.md)"
-        --allowedTools "Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact),Bash(gh issue create:*),Bash(gh issue comment:*)"
+        --allowedTools "Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact),Bash(gh issue create:*),Bash(gh issue comment:*),Bash(deno task signals:notify:*)"
         --disallowedTools "Read(**/.env),Read(**/.env.*),Read(//**/.env),Read(//**/.env.*),Bash(* --body-file*),Bash(* -F*),Bash(* --recover*),Edit,Write,NotebookEdit"
 ```
 
 No public image has everything the `review` step needs, so `registry.example.com/agent-tools`
-stands for your own: an image with `claude`, `gh` and `gitleaks` installed at pinned versions.
+stands for your own: an image with `claude`, `gh`, `gitleaks` and `deno` (for `signals:notify`)
+installed at pinned versions.
 
 **Any agent harness**, from a checkout whose `infra/envs/.env.signals` holds the production read
 settings:
 
 ```sh
-ALLOW='Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact),Bash(gh issue create:*),Bash(gh issue comment:*)'
+ALLOW='Read(./**),Grep(./**),Glob(./**),Bash(gh issue list:*),Bash(gh issue view:*),Bash(gh pr list:*),Bash(gitleaks stdin --redact),Bash(gh issue create:*),Bash(gh issue comment:*),Bash(deno task signals:notify:*)'
 DENY='Read(**/.env),Read(**/.env.*),Read(//**/.env),Read(//**/.env.*),Bash(* --body-file*),Bash(* -F*),Bash(* --recover*),Edit,Write,NotebookEdit'
 deno task signals && claude -p "$(cat infra/agents/self-improve.md)" \
   --allowedTools "$ALLOW" --disallowedTools "$DENY"

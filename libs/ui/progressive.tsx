@@ -78,6 +78,16 @@ export const IMPORT_PATHS = {
 /** The API reference, a page of the product's website (`apps/mpa/routes/[[lang]]/docs/api.tsx`). */
 export const API_DOCS_PATH = "/docs/api"
 
+/**
+ * Whether the website's API reference has content, which it has only while some token route is
+ * documented: the notes' sections while the notes are on. It gates the page, the website's links to
+ * it and the token screens' link. A product that documents its own token routes in
+ * `docs/token-api.md` makes this return true for them.
+ */
+export function apiDocsOn(notes: boolean): boolean {
+  return notes
+}
+
 /** The pages these screens link to. */
 export const SCREEN_PATHS = {
   /**

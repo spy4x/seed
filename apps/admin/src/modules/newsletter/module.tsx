@@ -23,7 +23,7 @@ const states = new WeakMap<AdminContext, NewsletterState>()
 function newsletterState(context: AdminContext): NewsletterState {
   let state = states.get(context)
   if (!state) {
-    state = createNewsletterState(context.request, context.toasts)
+    state = createNewsletterState(context.request, context.toasts, context.signedOut)
     states.set(context, state)
   }
   return state

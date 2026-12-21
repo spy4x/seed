@@ -29,6 +29,8 @@ test("a visitor without JavaScript goes from the home page to pricing, to the de
   const email = `mpa-site-${uuidV7().slice(-8)}@example.com`
   await page.goto("/pricing")
   await page.locator("[data-e2e=footer-subscribe-email]").fill(email)
+  // The API mails only for a form opened at least two seconds before its post.
+  await page.waitForTimeout(2_000)
   await page.locator("[data-e2e=footer-subscribe-submit]").click()
   // The website answered the post with a redirect, so a reload asks for no second mail.
   await expect(page).toHaveURL("/subscribe?state=sent")
@@ -64,6 +66,30 @@ test("the home page fits a 375 px phone: a long quick-start command wraps inside
   expect(lines).toBeGreaterThan(1)
 })
 
+test("at 1440 px the home page is under 6,000 px tall and What already works under a quarter of it (#1367)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/")
+  const { total, features } = await page.evaluate(() => ({
+    total: document.documentElement.scrollHeight,
+    features: document.querySelector(`#features`)!.getBoundingClientRect().height,
+  }))
+  expect(total).toBeLessThan(6000)
+  expect(features / total).toBeLessThan(0.25)
+})
+
+test("the two paths' buttons sit on one line at 1024, 1280 and 1440 px (#1367)", async ({ page }) => {
+  await page.goto("/")
+  for (const width of [1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 })
+    const [guide, hire] = await Promise.all(
+      [`home-get-started`, `home-founders`].map((id) =>
+        page.locator(`[data-e2e="${id}"]`).evaluate((node) => node.getBoundingClientRect().top)
+      ),
+    )
+    expect(Math.abs(guide - hire), `${width}`).toBeLessThanOrEqual(1)
+  }
+})
+
 test("a keyboard user skips the header: the first Tab shows the skip link and Enter lands on the content", async ({ page }) => {
   await page.goto("/privacy")
 
@@ -76,19 +102,41 @@ test("a keyboard user skips the header: the first Tab shows the skip link and En
   await expect(page.getByRole("main")).toBeFocused()
 })
 
-test("the home page's billing card offers its plan picture at every width, each under 30 KB", async ({ page }) => {
-  await page.goto("/")
-  const image = page.getByRole("article", { name: "Payments" }).locator("picture")
-  const srcsets = await image.locator("source, img").evaluateAll((nodes) =>
-    nodes.map((node) => node.getAttribute("srcset")!)
-  )
-  const files = srcsets.flatMap((srcset) =>
-    srcset.split(",").map((part) => part.trim().split(" ")[0])
-  )
-  expect(files).toHaveLength(4)
-  for (const file of files) {
-    const response = await page.request.get(file)
-    expect(response.status(), file).toBe(200)
-    expect((await response.body()).byteLength, file).toBeLessThan(30 * 1024)
-  }
+for (const path of ["/privacy", "/terms"]) {
+  test(`${path} keeps "On this page" in view below the sticky header at 1440 px, and in the text's flow at 390 px (#832)`, async ({ page }) => {
+    const toc = page.locator(`nav[data-e2e="on-this-page"]`)
+    const article = page.locator("main article")
+
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(path)
+    await article.evaluate((el) => el.lastElementChild!.scrollIntoView({ block: "end" }))
+    await expect(toc).toBeInViewport({ ratio: 1 })
+    const header = (await page.getByRole("banner").boundingBox())!
+    expect((await toc.boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height)
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(path)
+    expect(await toc.evaluate((el) => getComputedStyle(el.parentElement!).position)).toBe("static")
+    const tocBox = (await toc.boundingBox())!
+    expect(tocBox.y + tocBox.height).toBeLessThanOrEqual((await article.boundingBox())!.y)
+  })
+}
+
+test("a legal page underlines links in its text but not a heading's anchor or a link inside a heading (#832)", async ({ page }) => {
+  await page.goto("/privacy")
+  // Prose with `anchors` puts `<a data-prose-anchor>` right after each heading, outside it.
+  await page.evaluate(() => {
+    const heading = document.querySelector("main article h2")!
+    heading.insertAdjacentHTML(
+      "afterend",
+      `<a data-prose-anchor="" href="#x" data-e2e="anchor">#</a>`,
+    )
+    heading.insertAdjacentHTML("beforeend", ` <a href="#x" data-e2e="heading-link">link</a>`)
+  })
+  const line = (selector: string) =>
+    page.locator(selector).first().evaluate((el) => getComputedStyle(el).textDecorationLine)
+
+  expect(await line(`main article p a[href*="antonshubin.com"]`)).toBe("underline")
+  expect(await line(`[data-e2e="anchor"]`)).not.toBe("underline")
+  expect(await line(`[data-e2e="heading-link"]`)).not.toBe("underline")
 })

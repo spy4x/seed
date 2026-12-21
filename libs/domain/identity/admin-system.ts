@@ -13,6 +13,8 @@
  * @module
  */
 
+import type { SignUpMode } from "./+lib.ts"
+
 /** How a part of the stack is doing. Ordered, so the worst of several is their maximum. */
 export enum AdminHealth {
   OK = 1,
@@ -118,6 +120,13 @@ export interface AdminSystemSnapshot {
   backup: AdminSystemBackup
   migrations: AdminSystemMigrations
   build: AdminSystemBuild
+  /** Who may make an account on this server (`SIGN_UP`): anyone, or only an invited person. */
+  signUp: SignUpMode
+  /**
+   * Whether the bot check (Cloudflare Turnstile, both `TURNSTILE_*` keys set) guards the forms that
+   * mail an address: sign-up, sign-in code, forgot password and the newsletter.
+   */
+  botCheck: boolean
 }
 
 /** The queue's status from how long its oldest due row has waited, at `now`. */

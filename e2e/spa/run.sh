@@ -51,7 +51,8 @@ SPA_CONTAINER="template-e2e-spa-$$"
 ERROR_TRACKER_ORIGIN=https://errors.example.com
 export ERROR_TRACKER_ORIGIN
 
-# The API reads vapid.json from its working directory. Reuse existing keys; never replace them, and
+# The API and the worker read vapid.json from their working directory. Reuse existing keys; never
+# replace them, and
 # never leave a file in infra/configs/ that was not there. Checked before the trap below, which
 # deletes the root vapid.json: only one this script made.
 if [ -e vapid.json ]; then
@@ -105,7 +106,6 @@ export S3_SECRET_ACCESS_KEY
 export ENV=dev
 export DOMAIN="127.0.0.1:$FRONT_PORT"
 export DEV_EMAIL=dev@example.com
-export TIMEZONE=Etc/UTC
 export RATE_LIMITER_WINDOW_MS=60000
 export RATE_LIMITER_STRICT_LIMIT=1000
 export RATE_LIMITER_LIMIT=5000

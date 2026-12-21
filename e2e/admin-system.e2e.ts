@@ -70,12 +70,17 @@ test.describe("the admin System page", () => {
       await expect(badge("admin-system-database")).toHaveAttribute("data-health", "ok")
       await expect(badge("admin-system-cache")).toHaveAttribute("data-health", "ok")
       await expect(badge("admin-system-migrations")).toHaveAttribute("data-health", "ok")
-      await expect(ops.locator("[data-e2e=admin-system-database]")).toContainText("Postgres 18")
+      await expect(ops.locator("[data-e2e=admin-system-database]")).toContainText("Postgres 19")
       await expect(ops.locator("[data-e2e=admin-system-migrations]")).toContainText(
         await newestMigration(),
       )
       await expect(ops.locator("[data-e2e=admin-system-queue]")).toContainText("Due now")
       await expect(ops.locator("[data-e2e=admin-system-build]")).toContainText("Runtime")
+      // The stack leaves `SIGN_UP` empty, so anyone may sign up.
+      await expect(ops.locator("[data-e2e=admin-system-sign-up]")).toHaveAttribute(
+        "data-sign-up",
+        "open",
+      )
 
       // Names and states only: no password, connection string or address of a service.
       const text = await ops.locator("main").innerText()
@@ -100,11 +105,33 @@ test.describe("the admin System page", () => {
       )
       expect(wrapped).toEqual([])
 
-      // On a phone the cards stack and the page never scrolls sideways.
+      // At 1440 px the job queue's counts line up at the end of their column.
+      const queueRights = await ops.locator(
+        "[data-e2e=admin-system-queue] dl > div > dd:first-of-type > span",
+      ).evaluateAll((all) =>
+        all.map((el) => ({
+          align: getComputedStyle(el).textAlign,
+          right: Math.round(el.getBoundingClientRect().right),
+        }))
+      )
+      expect(queueRights).toHaveLength(5)
+      for (const item of queueRights) {
+        expect(["end", "right"]).toContain(item.align)
+        expect(Math.abs(item.right - queueRights[0].right)).toBeLessThanOrEqual(1)
+      }
+
+      // On a phone the cards stack, the page never scrolls sideways and Open Jobs clears the tab bar.
       await ops.setViewportSize({ width: 390, height: 800 })
       expect(await ops.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
         390,
       )
+      const openJobs = ops.locator("[data-e2e=admin-system-open-jobs]")
+      await openJobs.scrollIntoViewIfNeeded()
+      const linkBox = await openJobs.boundingBox()
+      const tabbarBox = await ops.locator("[data-e2e=rail-shell-tabbar]").boundingBox()
+      expect(linkBox).not.toBeNull()
+      expect(tabbarBox).not.toBeNull()
+      expect(linkBox!.y + linkBox!.height).toBeLessThan(tabbarBox!.y)
     } finally {
       await admin?.close()
       await cleanup(request, operatorEmail)

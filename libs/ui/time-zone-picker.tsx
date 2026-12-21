@@ -1,3 +1,6 @@
+// It stays in Seed rather than preact-components until a product not built on Seed needs it;
+// products built on Seed get it through the Seed sync. It reads its words from Seed's catalogs.
+
 import type { JSX } from "preact"
 import { useMemo } from "preact/hooks"
 import { Combobox } from "@spy4x/preact-ui/combobox"
@@ -61,7 +64,7 @@ export function TimeZonePicker(props: TimeZonePickerProps): JSX.Element {
       })
     }
     return automatic ? [{ value: null, ...automatic }, ...zones] : zones
-  }, [automatic?.label, automatic?.searchText, value, t])
+  }, [automatic?.label, automatic?.searchText, value, now.getTime(), t])
   const chosen = items.find((item) => item.value === value) ?? null
   return (
     <Combobox<ZoneItem>

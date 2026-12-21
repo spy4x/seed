@@ -188,13 +188,26 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
       const now = new Date()
       // One transaction, but a wrong code still counts: the refusal returns, it does not throw.
       return await db.begin(async (tx) => {
-        // Taken first: an address move of this account waits, or this reset waits for it.
+        // Taken first: an address move of this account waits, or this reset waits for it. The
+        // delete for good of the account takes this key first too.
         await tx.lockPasswordKey({ subject: email })
         if (!(await consumePasswordReset(tx.authStore, email, code, now))) return false
         const key = await tx.authStore.findKey(PASSWORD_METHOD, email)
         if (!key || key.email === null) return false
         const user = await tx.authStore.findUser(key.userId)
         if (!user || user.deletedAt !== null) return false
+        // The code reached the mailbox, so the address is proven: this user now owns it. Proven
+        // before anything else changes, so when another user owns the address already, the
+        // refusal leaves only the spent token behind.
+        const claimed = key.provenAt === null
+        if (claimed) {
+          try {
+            await tx.authStore.proveKey(key.id, now)
+          } catch (error) {
+            if (error instanceof AuthConflictError) return false
+            throw error
+          }
+        }
         // An account waiting to be deleted comes back (decision 5): the code reached the
         // mailbox, as a sign-in would prove the password. Its request row goes before the user row
         // is locked, the order a sign-in's restore and the delete for good take them in.
@@ -204,18 +217,10 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
         // revoke below runs after it and ends its token too.
         await tx.lockUser(user.id)
         // A linked Telegram chat acts as the person too: one linked with a stolen session
-        // goes, as the tokens below do. First, so the key clean-up of an unproven address does
-        // not take it without its audit row.
+        // goes, as the tokens below do. Before the key clean-up of a claimed address, so that
+        // does not take it without its audit row.
         await unlinkTelegramOf(tx, c, user.id, "password-reset")
-        // The code reached the mailbox, so the address is proven: this user now owns it. Another
-        // user owning it already is a refusal; the token stays spent.
-        if (key.provenAt === null) {
-          try {
-            await tx.authStore.proveKey(key.id, now)
-          } catch (error) {
-            if (error instanceof AuthConflictError) return false
-            throw error
-          }
+        if (claimed) {
           // Whoever turned on a second factor never proved they own this address: it goes with
           // their claim, so the owner signs in with the new password alone.
           await tx.userTotp.remove(user.id)
@@ -239,6 +244,7 @@ export function createPasswordResetOperations(own: SignInParts): PasswordResetOp
         // it does on a password change.
         await tx.apiTokens.revoke({ userId: user.id }, "password-reset")
         await tx.blogUploadTokens.revokeAllOf(user.id, "password-reset")
+        await tx.operatorTokens.revokeAllOf(user.id, "password-reset")
         // Every browser that switched the account's notifications on stops getting them,
         // whoever it belongs to: the owner switches them on again where they want them.
         await tx.pushTokens.removeAllOf(user.id)

@@ -15,7 +15,7 @@ import { guestRefusal, refusedAction } from "./guest-refusal.ts"
 import { type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import { apiErrorText, appText } from "../i18n.ts"
+import type { Message } from "@ui/message.ts"
 
 /** `fetch`, or a test's stand-in for it. */
 export type InvitationFetch = (url: string, init?: RequestInit) => Promise<Response>
@@ -25,10 +25,12 @@ export type InvitationFetch = (url: string, init?: RequestInit) => Promise<Respo
  * no.
  */
 export interface InvitationFailure {
-  message: string
+  message: Message
   /** The API's error code, such as `SEAT_PRICE_NOT_ACCEPTED`; `null` when there was no answer. */
   code: string | null
   plan: PlanRefusal | null
+  /** The API says the refusal is about the invitee's e-mail address. */
+  atEmail?: boolean
 }
 
 type Outcome<T> =
@@ -75,22 +77,27 @@ export function createInvitationsStore(
     const code = error?.reason ?? null
     // A refusal without a reason comes from the shared guards or the catch-all, whose sentence
     // was not written for these screens.
-    const message = code !== null && error
-      ? apiErrorText(error)
-      : appText(`GroupInvitations.somethingWrong`)
+    const message: Message = code !== null && error
+      ? { error }
+      : { key: `GroupInvitations.somethingWrong` }
     // A guest refused an invite: the frame shows the refusal, as `apiFetch` does for others.
     if (code === GUEST_REFUSAL_CODE) guestRefusal.value = refusedAction(url) ?? "other"
     return {
       ok: false,
       status: response.status,
-      failure: { message, code, plan: readPlanRefusal(error?.details) },
+      failure: {
+        message,
+        code,
+        plan: readPlanRefusal(error?.details),
+        atEmail: error?.fields?.email !== undefined,
+      },
     }
   }
 
-  /** The outcome of a call that never reached the server, in the page's language now. */
+  /** The outcome of a call that never reached the server. */
   const unreachable = (): Outcome<never> => ({
     ok: false,
-    failure: { message: appText(`GroupInvitations.unreachable`), code: null, plan: null },
+    failure: { message: { key: `GroupInvitations.unreachable` }, code: null, plan: null },
   })
 
   /** One call whose every failure is an outcome: an unreachable server says so. */
@@ -130,7 +137,7 @@ export function createInvitationsStore(
   // The group's side.
   const groupId = signal<string | null>(null)
   const invitations = signal<readonly InvitationRow[] | null>(null)
-  const loadError = signal<string | null>(null)
+  const loadError = signal<Message | null>(null)
   const draft = signal<InvitationDraft>(EMPTY_INVITATION_DRAFT)
   /** The creator ticked the per-member price confirmation of a group billed per member. */
   const acceptSeatPrice = signal(false)
@@ -138,7 +145,7 @@ export function createInvitationsStore(
   const createError = signal<InvitationFailure | null>(null)
   const created = signal<CreatedInvitation | null>(null)
   const revokingId = signal<string | null>(null)
-  const revokeError = signal<{ invitationId: string; message: string } | null>(null)
+  const revokeError = signal<{ invitationId: string; message: Message } | null>(null)
   let reads = 0
 
   /** Reads the open group's pending invitations. A viewer or editor gets an error, never shown. */
@@ -240,12 +247,12 @@ export function createInvitationsStore(
   // The invited person's side.
   const preview = signal<InvitationPreviewRow | null>(null)
   const previewLoading = signal(false)
-  const previewError = signal<string | null>(null)
+  const previewError = signal<Message | null>(null)
   const mine = signal<readonly InvitationPreviewRow[]>([])
   /** The invitation whose answer is in flight: its token or id. */
   const answering = signal<string | null>(null)
   const answerError = signal<
-    { ref: string; message: string; plan: PlanRefusal | null } | null
+    { ref: string; message: Message; plan: PlanRefusal | null } | null
   >(null)
 
   /** Reads the invitation behind a link. */

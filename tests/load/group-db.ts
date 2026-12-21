@@ -12,12 +12,12 @@
  *
  * @module
  */
+import { GroupRole } from "@domain/groups"
 import type postgres from "postgres"
 import {
   batches,
   finishedDescription,
   memberName,
-  MemberRole,
   memberRoles,
   RARE_WORD,
   TAG_COLOURS,
@@ -100,7 +100,7 @@ async function writeGroup(sql: postgres.Sql, plan: TierPlan, log: Log): Promise<
   const ownerId = await writePeople(sql, plan, start)
   log(`${plan.members} members`)
   const writers = (await sql<{ userId: number }[]>`
-    SELECT user_id FROM group_members WHERE group_id = ${plan.groupId} AND role >= ${MemberRole.Editor}
+    SELECT user_id FROM group_members WHERE group_id = ${plan.groupId} AND role >= ${GroupRole.EDITOR}
     ORDER BY user_id
   `).map((row) => row.userId)
   await writeTags(sql, plan, ownerId, start)
@@ -300,7 +300,7 @@ async function addMember(sql: postgres.Sql, plan: TierPlan, userId: number): Pro
   await sql.begin(async (tx: postgres.TransactionSql) => {
     await tx`
       INSERT INTO group_members (group_id, user_id, role, added_by_user_id)
-      SELECT id, ${userId}, ${MemberRole.Editor}, owner_user_id FROM groups WHERE id = ${plan.groupId}
+      SELECT id, ${userId}, ${GroupRole.EDITOR}, owner_user_id FROM groups WHERE id = ${plan.groupId}
       ON CONFLICT (group_id, user_id) DO NOTHING
     `
     await tx`

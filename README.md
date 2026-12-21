@@ -56,7 +56,8 @@ and the rest of the [open issues](https://github.com/spy4x/seed/issues).
   reads right to left.
 - **A file store.** Garage, a bundled S3 store, keeps images and PDFs on notes and profile
   pictures. Uploads go through signed links, and photos become small AVIF and WebP copies with
-  their metadata removed: [docs/files.md](docs/files.md).
+  their metadata removed: [docs/files.md](docs/files.md) for the store,
+  [docs/file-uploads.md](docs/file-uploads.md) for uploads and photos.
 - **Notifications.** In the app, by web push on a phone or desktop, and in Telegram once a person
   links the bot: [docs/telegram.md](docs/telegram.md).
 - **Offline-first SPA.** The SPA keeps the last notes and groups in IndexedDB (the shared data
@@ -67,7 +68,7 @@ and the rest of the [open issues](https://github.com/spy4x/seed/issues).
 - **An admin panel on its own host.** Operators find a person and see their sign-in methods,
   sessions and groups, refund a payment, write the blog, look after the newsletter's subscribers
   and rerun a failed job. Every action goes to the audit log.
-- **A public website.** Server-rendered by a small Fresh-compatible layer built with Vite, and
+- **A public website.** Server-rendered by `@spy4x/preact-server`, built with Vite, and
   usable with JavaScript off: pricing, legal
   pages, a blog with an RSS feed, and a newsletter with double opt-in and one-click unsubscribe:
   [docs/apps.md](docs/apps.md).
@@ -159,8 +160,8 @@ Or ask your AI agent:
 Create my new product "Acme" from https://github.com/spy4x/seed and run it locally
 ```
 
-To use Podman, set `CONTAINER_PROVIDER=podman` in the env file and start Traefik with
-`deno task proxy:start`, which calls Docker.
+To use Podman, set `CONTAINER_PROVIDER=podman` in the env file. `deno task dev` and
+`deno task proxy:start` then run Traefik with Podman.
 
 To keep taking Seed's fixes and features in your product later, see
 [docs/products.md](docs/products.md).
@@ -170,10 +171,10 @@ The rest of the local stack (monitoring, migrations, demo data, resetting the da
 
 ## What you get
 
-| Light                                                                                                                                                                                                                                                                                                                                                                                                  | Dark                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <img src="docs/screenshots/sign-in-light.png" alt="The sign-in page in the light theme: a card titled Welcome back with an e-mail or username field, a password field, a Sign in button, a link for a forgotten password and a Sign in with a passkey button, and below the card a Try it without an account button that opens a new account in the browser and a link to create an account.">         | <img src="docs/screenshots/sign-in-dark.png" alt="The sign-in page in the dark theme: a card titled Welcome back with an e-mail or username field, a password field, a Sign in button, a link for a forgotten password and a Sign in with a passkey button, and below the card a Try it without an account button that opens a new account in the browser and a link to create an account.">         |
-| <img src="docs/screenshots/profile-light.png" alt="The profile page in the light theme for the demo user Alex Rivera: a narrow icon rail on the left with the Personal group, search, Overview, Notes, Activity, Groups, notifications and the account, the profile's sections from Account to API tokens and Delete account, and the Account section with the name and the verified e-mail address."> | <img src="docs/screenshots/profile-dark.png" alt="The profile page in the dark theme for the demo user Alex Rivera: a narrow icon rail on the left with the Personal group, search, Overview, Notes, Activity, Groups, notifications and the account, the profile's sections from Account to API tokens and Delete account, and the Account section with the name and the verified e-mail address."> |
+| Light                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Dark                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/screenshots/sign-in-light.png" alt="The sign-in page in the light theme: the Seed logo and an English language picker above a card titled Welcome back with an e-mail or username field, a password field, a Sign in button, a link for a forgotten password, a Sign in with a passkey button and an Email me a sign-in code button, and below the card a Try it without an account button that opens a new account in the browser and a link to create an account."> | <img src="docs/screenshots/sign-in-dark.png" alt="The sign-in page in the dark theme: the Seed logo and an English language picker above a card titled Welcome back with an e-mail or username field, a password field, a Sign in button, a link for a forgotten password, a Sign in with a passkey button and an Email me a sign-in code button, and below the card a Try it without an account button that opens a new account in the browser and a link to create an account."> |
+| <img src="docs/screenshots/profile-light.png" alt="The profile page in the light theme for the demo user Alex Rivera: a narrow icon rail on the left with the Personal group, search, Overview, Notes, Activity, Groups, notifications and the account, the profile's sections from Account to API tokens and Delete account, and the Account section with the name and the verified e-mail address.">                                                                               | <img src="docs/screenshots/profile-dark.png" alt="The profile page in the dark theme for the demo user Alex Rivera: a narrow icon rail on the left with the Personal group, search, Overview, Notes, Activity, Groups, notifications and the account, the profile's sections from Account to API tokens and Delete account, and the Account section with the name and the verified e-mail address.">                                                                               |
 
 The admin panel, on its own host, in a 58-second video on the website:
 
@@ -187,7 +188,7 @@ app, and [`docs/screenshots/admin-video.ts`](docs/screenshots/admin-video.ts)
 <details>
 <summary>How the parts fit together</summary>
 
-<img src="docs/architecture.svg" alt="Architecture diagram. Clients: apps/spa, the product, a Preact and Vite PWA with an IndexedDB offline copy that pulls what changed since its cursor; apps/admin, the operator area on its own host; apps/mpa, the public website on Preact and Vite, rendered on the server. All three call apps/api, the SPA over REST, the call route and the WebSocket, the admin app over REST, the MPA over REST for the blog, contact links, the catalog and the newsletter. Servers: apps/api on Hono (auth, CQRS dispatch, REST, the call route, the WebSocket) and apps/worker, which runs the outbox jobs. Data: Postgres 18 behind PgBouncer is the source of truth, Valkey holds rate limits, sign-in flows and the cache, and Garage stores files with the files profile. Docker Compose also runs Traefik and, with the monitoring profile, VictoriaMetrics, VictoriaLogs and Grafana. Shared code: libs/domain, libs/server, libs/ui, libs/platform and the @spy4x packages on JSR." width="860">
+<img src="docs/architecture.svg" alt="Architecture diagram. Clients: apps/spa, the product, a Preact and Vite PWA with an IndexedDB offline copy that pulls what changed since its cursor; apps/admin, the operator area on its own host; apps/mpa, the public website on Preact and Vite, rendered on the server. All three call apps/api, the SPA over REST, the call route and the WebSocket, the admin app over REST, the MPA over REST for the blog, contact links, the catalog and the newsletter. Servers: apps/api on Hono (auth, CQRS dispatch, REST, the call route, the WebSocket) and apps/worker, which runs the outbox jobs. Data: Postgres 19 behind PgBouncer is the source of truth, Valkey holds rate limits, sign-in flows and the cache, and Garage stores files with the files profile. Docker Compose also runs Traefik and, with the monitoring profile, VictoriaMetrics, VictoriaLogs and Grafana. Shared code: libs/domain, libs/server, libs/ui, libs/platform and the @spy4x packages on JSR." width="860">
 
 </details>
 
@@ -204,7 +205,8 @@ app, and [`docs/screenshots/admin-video.ts`](docs/screenshots/admin-video.ts)
 - [Guest accounts](docs/guests.md)
 - [Sign in with Google and GitHub](docs/sign-in-providers.md)
 - [Backups](docs/backups.md): set up, and [restore and rehearse](docs/restore.md).
-- [The file store](docs/files.md): Garage or another S3 store, signed uploads and downloads.
+- [The file store](docs/files.md): Garage or another S3 store, and
+  [file uploads](docs/file-uploads.md): signed uploads and downloads, processed photos.
 - [Every task](docs/development.md) and [the browser tests](docs/browser-tests.md).
 - [Add your first feature](docs/first-feature.md), then
   [the aggregate reference](docs/aggregates.md).

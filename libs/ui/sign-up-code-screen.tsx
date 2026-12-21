@@ -1,17 +1,18 @@
 import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
-import { TOUCH_TARGET } from "@spy4x/preact-ui/page-header"
+import { Link } from "@spy4x/preact-ui/link"
 import {
   type ExistingAccountAnswer,
   OAUTH_PROVIDER_NAMES,
+  type OAuthProviderId,
   type WaitingPasswordSignUp,
 } from "@domain/identity"
 import { Rich } from "@spy4x/preact-ui/i18n"
 import { AuthCard, providerStartPath } from "./auth-screen.tsx"
 import { useAppText } from "./i18n.ts"
 import { type Navigate, SCREEN_PATHS, withNext } from "./progressive.tsx"
-import { CodeStep } from "./sign-in-code-screen.tsx"
+import { CodeSentence, CodeStep } from "./sign-in-code-screen.tsx"
 
 /** The message shown when checking the code failed without one of its own, by its key in `app`. */
 export const SIGN_UP_CODE_FAILURE = `SignUpCodeScreen.checkFailed`
@@ -52,6 +53,8 @@ export interface SignUpCodeScreenProps {
   /** The page to return to after sign-in, already checked by the app. Every link keeps it. */
   next?: string | null
   navigate?: Navigate
+  /** Starts a provider's sign-in instead of following its link, as `AuthScreen`'s prop does. */
+  onProviderStart?: (provider: OAuthProviderId) => void
 }
 
 /**
@@ -89,8 +92,27 @@ export function SignUpCodeScreen(props: SignUpCodeScreenProps): JSX.Element {
 }
 
 /**
+ * The sign-up's label, as its code mail shows it: larger than the sentence around it, and left to
+ * right, since emoji have no direction of their own and Arabic would draw the three reversed.
+ */
+function labelMark(text: string): JSX.Element {
+  return (
+    <strong
+      class="whitespace-nowrap text-lg leading-none font-normal text-foreground"
+      dir="ltr"
+      translate={false}
+      data-e2e="sign-up-code-label"
+    >
+      {text}
+    </strong>
+  )
+}
+
+/**
  * The code step, the same `CodeStep` as sign-in and reset: the code field, a new code once
- * the wait ends, and the way back to another address.
+ * the wait ends, and the way back to another address. The sentence also names the sign-up's
+ * label: strangers can sign up the same address, and only the mail with this label answers this
+ * page.
  */
 function CheckInbox(
   {
@@ -106,10 +128,21 @@ function CheckInbox(
     onDifferentAddress,
   }: SignUpCodeScreenProps & { pending: WaitingPasswordSignUp },
 ): JSX.Element {
+  const t = useAppText()
   return (
     <CodeStep
       email={pending.email}
-      sentence={`CodeStep.sent`}
+      sentence={
+        <>
+          <CodeSentence messageKey={`CodeStep.sent`} email={pending.email} />{" "}
+          <Rich
+            parts={t.parts(`SignUpCodeScreen.label`, { label: pending.label })}
+            // The label as the server made it, without the isolate marks a translation adds
+            // around a value: `dir` already isolates it.
+            tags={{ label: () => labelMark(pending.label) }}
+          />
+        </>
+      }
       minutes={minutes}
       checking={busy}
       error={error ?? resendError}
@@ -125,9 +158,11 @@ function CheckInbox(
 
 /** "You already have an account": the right code, an address an account already uses. */
 function AccountExists(
-  { account, next = null, onSignInInstead, onForgotPassword }: SignUpCodeScreenProps & {
-    account: ExistingAccountAnswer
-  },
+  { account, next = null, onSignInInstead, onForgotPassword, onProviderStart }:
+    & SignUpCodeScreenProps
+    & {
+      account: ExistingAccountAnswer
+    },
 ): JSX.Element {
   const primary = useRef<HTMLDivElement>(null)
   const t = useAppText()
@@ -175,6 +210,10 @@ function AccountExists(
             <Button
               key={provider}
               href={providerStartPath(provider, next)}
+              onClick={onProviderStart && ((event) => {
+                event.preventDefault()
+                onProviderStart(provider)
+              })}
               variant={index === 0 ? "primary" : "secondary"}
               class="w-full"
               data-e2e={`sign-up-exists-${provider}`}
@@ -185,16 +224,14 @@ function AccountExists(
       </div>
       {account.password && (
         <p class="text-center text-sm">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            class={TOUCH_TARGET}
+          <Link
+            href={withNext(SCREEN_PATHS.forgotPassword, next)}
+            navigate={() => onForgotPassword()}
+            class="pc-link inline-flex min-h-11 items-center sm:min-h-0"
             data-e2e="sign-up-exists-forgot"
-            onClick={onForgotPassword}
           >
             {t.t(`AuthScreen.forgotPassword`)}
-          </Button>
+          </Link>
         </p>
       )}
     </AuthCard>

@@ -1,4 +1,4 @@
-import type { ComponentChildren, JSX } from "preact"
+import { type ComponentChildren, Fragment, type JSX } from "preact"
 import { IconRefresh } from "@spy4x/preact-icons"
 import { formatBytes } from "@spy4x/platform/universal/format-number"
 import { Badge } from "@spy4x/preact-ui/badge"
@@ -133,7 +133,8 @@ export function AdminSystemScreen(props: AdminSystemScreenProps): JSX.Element {
 function SystemBody(
   { snapshot, navigate }: { snapshot: AdminSystemSnapshot; navigate?: Navigate },
 ): JSX.Element {
-  const { database, cache, fileStore, queue, backup, migrations, build } = snapshot
+  const { database, cache, fileStore, queue, backup, migrations, build, signUp, botCheck } =
+    snapshot
   const t = useAdminText()
   const format = useFormat()
   const summary = SUMMARY[snapshot.health] ?? SUMMARY[AdminHealth.ERROR]
@@ -208,7 +209,7 @@ function SystemBody(
             <Link
               href={queue.failed > 0 ? ADMIN_JOB_PATHS.failed : ADMIN_JOB_PATHS.list}
               navigate={navigate}
-              class="pc-link text-sm font-medium"
+              class="pc-link mb-4 inline-flex min-h-11 scroll-mb-6 items-center self-start text-sm font-medium sm:min-h-9 md:mb-0"
               data-e2e="admin-system-open-jobs"
             >
               {t.t(`AdminSystem.openJobs`)}
@@ -217,26 +218,33 @@ function SystemBody(
           facts={[
             {
               label: t.t(`AdminSystem.dueNow`),
-              value: (
-                <>
-                  {format.number(queue.due)}
-                  {queue.oldestDueAt && (
-                    <span class="ms-1 text-muted">
-                      <Rich
-                        parts={t.parts(`AdminSystem.oldest`)}
-                        tags={{ when: () => <When at={queue.oldestDueAt!} /> }}
-                      />
-                    </span>
-                  )}
-                </>
-              ),
+              value: <NumericValue value={format.number(queue.due)} />,
+              hint: queue.oldestDueAt
+                ? (
+                  <span class="block sm:text-end">
+                    <Rich
+                      parts={t.parts(`AdminSystem.oldest`)}
+                      tags={{ when: () => <When at={queue.oldestDueAt!} /> }}
+                    />
+                  </span>
+                )
+                : undefined,
             },
-            { label: t.t(`AdminSystem.running`), value: format.number(queue.running) },
-            { label: t.t(`AdminSystem.retrying`), value: format.number(queue.retrying) },
-            { label: t.t(`AdminSystem.scheduled`), value: format.number(queue.scheduled) },
+            {
+              label: t.t(`AdminSystem.running`),
+              value: <NumericValue value={format.number(queue.running)} />,
+            },
+            {
+              label: t.t(`AdminSystem.retrying`),
+              value: <NumericValue value={format.number(queue.retrying)} />,
+            },
+            {
+              label: t.t(`AdminSystem.scheduled`),
+              value: <NumericValue value={format.number(queue.scheduled)} />,
+            },
             {
               label: t.t(`AdminSystem.failedDays`, { count: ADMIN_FAILED_JOBS_DAYS }),
-              value: format.number(queue.failed),
+              value: <NumericValue value={format.number(queue.failed)} />,
             },
           ]}
         />
@@ -276,6 +284,24 @@ function SystemBody(
               label: t.t(`AdminSystem.upSince`),
               value: <When at={build.startedAt} />,
             },
+            {
+              label: t.t(`AdminSystem.signUp`),
+              value: (
+                <span data-e2e="admin-system-sign-up" data-sign-up={signUp}>
+                  {signUp === `invite`
+                    ? t.t(`AdminSystem.signUpInvite`)
+                    : t.t(`AdminSystem.signUpOpen`)}
+                </span>
+              ),
+            },
+            {
+              label: t.t(`AdminSystem.botCheck`),
+              value: (
+                <span data-e2e="admin-system-bot-check" data-bot-check={String(botCheck)}>
+                  {botCheck ? t.t(`AdminSystem.botCheckOn`) : t.t(`AdminSystem.botCheckOff`)}
+                </span>
+              ),
+            },
           ]}
         />
         <StatusCard
@@ -283,19 +309,32 @@ function SystemBody(
           health={migrations.health}
           dataE2E="admin-system-migrations"
           class="lg:col-span-2"
-          facts={[{ label: t.t(`AdminSystem.applied`), value: format.number(migrations.applied) }, {
-            label: t.t(`AdminSystem.newest`),
-            value: (
-              <span class="font-mono text-xs">
-                {migrations.latest ?? t.t(`AdminSystem.none`)}
-              </span>
-            ),
-          }, {
-            label: t.t(`AdminSystem.appliedAt`),
-            value: migrations.latestAt
-              ? <When at={migrations.latestAt} />
-              : t.t(`AdminSystem.never`),
-          }]}
+          facts={[
+            {
+              label: t.t(`AdminSystem.applied`),
+              value: <NumericValue value={format.number(migrations.applied)} />,
+            },
+            {
+              label: t.t(`AdminSystem.newest`),
+              value: migrations.latest
+                ? (
+                  <span
+                    class="font-mono text-xs"
+                    translate={false}
+                    data-e2e="admin-system-newest-migration"
+                  >
+                    {breakableIdentifier(migrations.latest)}
+                  </span>
+                )
+                : t.t(`AdminSystem.none`),
+            },
+            {
+              label: t.t(`AdminSystem.appliedAt`),
+              value: migrations.latestAt
+                ? <When at={migrations.latestAt} />
+                : t.t(`AdminSystem.never`),
+            },
+          ]}
         />
       </section>
     </>
@@ -331,12 +370,38 @@ function StatusCard(
       <CardBody class="flex flex-col gap-3">
         {
           /* The rows pad themselves; the card already does at its edges. The width cap keeps each
-            label beside its value on a card that spans the page, such as the migrations'. */
+            label beside its value on a card that spans the page, such as the migrations'. From `sm`
+            each row gives its label at least 10 rem (growing for longer translations) so labels in
+            half-width cards stay on one line instead of wrapping in `FactList`'s default third. */
         }
-        <FactList facts={facts} class="-my-3 max-w-xl" />
+        <FactList
+          facts={facts}
+          class="-my-3 max-w-xl sm:[&>div]:grid-cols-[minmax(10rem,auto)_minmax(0,1fr)] sm:[&_dd]:col-start-2 sm:[&_dd]:col-end-3"
+        />
         {hint && <p class="text-xs text-muted">{hint}</p>}
         {footer}
       </CardBody>
     </Card>
   )
+}
+
+/**
+ * A numeric count aligned to the end of its column from `sm`, with tabular digits so rows line up.
+ */
+function NumericValue({ value }: { value: string }): JSX.Element {
+  return <span class="block tabular-nums sm:text-end">{value}</span>
+}
+
+/**
+ * A migration name with a line-break opportunity after each separator (`_`, `-`, `.`), so narrow
+ * columns wrap between words instead of splitting one. A part wider than its column still falls
+ * back to `FactList`'s `wrap-anywhere`.
+ */
+function breakableIdentifier(name: string): JSX.Element[] {
+  return name.split(/(?<=[_\-.])/).map((part, index) => (
+    <Fragment key={index}>
+      {index > 0 && <wbr />}
+      {part}
+    </Fragment>
+  ))
 }

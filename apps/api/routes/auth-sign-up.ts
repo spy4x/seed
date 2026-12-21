@@ -10,11 +10,15 @@ import { normalizeEmail } from "@spy4x/server/auth"
 import { SignUpOutcome } from "@api/services/sign-up.ts"
 import { APIContext } from "../_types.ts"
 import { readApiJson } from "@api/services/json-body.ts"
+import { signUpLabel } from "@server/auth/sign-up-requests.ts"
 import { errorResponse, validationResponse } from "../services/error-response.ts"
+import { botCheckRefusal } from "../services/bot-check.ts"
 import type { AuthRouteDependencies } from "./auth.ts"
 import {
   authSignUpCodeSchema,
   authSignUpSchema,
+  BOT_CHECK_ACTIONS,
+  BOT_CHECK_FIELD,
   type SignUpAccountExistsResponse,
   type SignUpGuestTakenResponse,
   type WaitingPasswordSignUpResponse,
@@ -40,6 +44,7 @@ export function createSignUpRoutes(
     emit,
     mutationGuards,
     rateLimits,
+    botCheck,
   }: AuthRouteDependencies,
 ): Hono<APIContext> {
   const emitSignOut = signOutEmitter(emit)
@@ -53,6 +58,9 @@ export function createSignUpRoutes(
       if (validationResult.error) {
         return validationResponse(c, validationResult.error.details)
       }
+      const token = validationResult.data[BOT_CHECK_FIELD]
+      const refusal = await botCheckRefusal(c, botCheck, BOT_CHECK_ACTIONS.signUp, token)
+      if (refusal) return refusal
       const email = normalizeEmail(validationResult.data.email)
       if (email === null) {
         return errorResponse(c, `bad_request`, { message: "Enter a valid e-mail address" })
@@ -76,8 +84,13 @@ export function createSignUpRoutes(
     })
     .get(`/password/sign-up`, rateLimits.normal, async (c) => {
       const waiting = await signIn.waitingSignUp(c)
+      // Field by field: the id names the sign-up and never leaves the server; its label does.
       const answer: WaitingPasswordSignUpResponse = {
-        pending: waiting && { email: waiting.email, expiresAt: waiting.expiresAt.toISOString() },
+        pending: waiting && {
+          email: waiting.email,
+          expiresAt: waiting.expiresAt.toISOString(),
+          label: await signUpLabel(waiting.id),
+        },
       }
       return c.json(answer)
     })
@@ -118,7 +131,8 @@ export function createSignUpRoutes(
         }
       },
     )
-    // The normal limit: the address's sign-up code budgets are what stop a flood of mails.
+    // The normal limit: the address's sign-up code budgets are what stop a flood of mails. Past
+    // the address's total, the waiting request's own reserve still sends one (`signUpResend`).
     .post(
       `/password/sign-up/resend`,
       mutationGuards.anonymous,
@@ -128,7 +142,7 @@ export function createSignUpRoutes(
         if (waiting === null) {
           return errorResponse(c, `not_found`, { message: SIGN_UP_EXPIRED, status: 410 })
         }
-        const decision = await rateLimits.signUpCode(c, waiting.email)
+        const decision = await rateLimits.signUpResend(c, waiting.email, waiting.id)
         if (!decision.allowed) return tooMany(c, decision.retryAfterMs, SIGN_UP_CODES_TOO_MANY)
         if (!(await signIn.resendSignUpCode(c))) {
           return errorResponse(c, `not_found`, { message: SIGN_UP_EXPIRED, status: 410 })

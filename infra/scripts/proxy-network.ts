@@ -52,26 +52,27 @@ export const runContainerCli: RunContainerCli = async (provider, args) => {
   return result.code
 }
 
-/** The command `proxy:start` runs; Docker even under Podman, as docs/development.md says. */
-export const PROXY_UP = [
-  `docker`,
-  `compose`,
-  `-f`,
-  `./infra/compose/compose.proxy.yml`,
-  `--env-file`,
-  `./infra/envs/.env`,
-  `up`,
-  `-d`,
-]
+/** The Compose command `proxy:start` (`up -d`) and `proxy:stop` (`down`) run on the proxy file. */
+export function proxyCompose(provider: ContainerProvider, ...action: string[]): string[] {
+  return [
+    provider,
+    `compose`,
+    `-f`,
+    `./infra/compose/compose.proxy.yml`,
+    `--env-file`,
+    `./infra/envs/.env`,
+    ...action,
+  ]
+}
 
-/** What `startProxy` did: found Traefik running, started it, or left it to `proxy:start`. */
-export type ProxyStart = `running` | `started` | `manual`
+/** What `startProxy` did: found Traefik running, or started it. */
+export type ProxyStart = `running` | `started`
 
 /**
  * Starts Traefik for `deno task dev` unless a container named `traefik` already runs, which may
  * be another project's or a shared one: it is left alone. A stopped one is started as it is, since
  * `up -d` fails on its name when another project made it. A missing one is created like
- * `proxy:start` does, except under Podman, as `proxy:start` calls Docker.
+ * `proxy:start` does, with the same engine.
  *
  * @param ask runs a command and returns its output, for the state check.
  * @param start runs a command with its output on the terminal (an image pull shows), and returns
@@ -86,8 +87,9 @@ export async function startProxy(
   const state = await ask([provider, `container`, `inspect`, `-f`, `{{.State.Running}}`, `traefik`])
   const exists = state.code === 0
   if (exists && state.stdout.trim() === `true`) return `running`
-  if (!exists && provider === `podman`) return `manual`
-  const command = exists ? [provider, `start`, `traefik`] : PROXY_UP
+  const command = exists
+    ? [provider, `start`, `traefik`]
+    : proxyCompose(provider, `up`, `-d`)
   const code = await start(command)
   if (code !== 0) {
     throw new Error(`Could not start Traefik: ${command.join(` `)} exited with ${code}`)
@@ -105,22 +107,24 @@ if (import.meta.main) {
   // One plain line on failure, not a stack trace; the start shows Docker's own output above it.
   try {
     const provider = containerProvider(envVars)
+    const inherit = async ([program, ...args]: string[]) =>
+      (await new Deno.Command(program, { args, stdout: `inherit`, stderr: `inherit` }).output())
+        .code
+    // `--down` is `proxy:stop`: it creates no network.
+    if (Deno.args.includes(`--down`)) {
+      Deno.exit(await inherit(proxyCompose(provider, `down`)))
+    }
     if (await ensureProxyNetwork(provider, runContainerCli)) {
       console.log(`Created the ${PROXY_NETWORK} network`)
     }
+    // `--up` is `proxy:start`.
+    if (Deno.args.includes(`--up`)) {
+      Deno.exit(await inherit(proxyCompose(provider, `up`, `-d`)))
+    }
     // `--start` is `deno task dev`'s first step.
     if (Deno.args.includes(`--start`)) {
-      const result = await startProxy(
-        provider,
-        (command) => runCommand(command),
-        async ([program, ...args]) =>
-          (await new Deno.Command(program, { args, stdout: `inherit`, stderr: `inherit` }).output())
-            .code,
-      )
+      const result = await startProxy(provider, (command) => runCommand(command), inherit)
       if (result === `started`) console.log(`Started Traefik`)
-      if (result === `manual`) {
-        console.log(`Traefik is not running: start it with deno task proxy:start`)
-      }
     }
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))

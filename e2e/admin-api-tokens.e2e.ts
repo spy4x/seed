@@ -126,12 +126,13 @@ test.describe("the admin app's API tokens", () => {
       await expect(ops.locator("[data-e2e=admin-person-api-tokens]")).toContainText(tokenName)
       await expect(ops.locator("[data-e2e=admin-api-token-state-revoked]")).toBeVisible()
 
-      // The device shows by its label only, and goes after a confirm.
+      // The device shows by its browser's name only, never its id, and goes after a confirm.
       await ops.getByRole("tab", { name: "Devices" }).click()
       const devices = ops.locator("[data-e2e=admin-person-devices]")
-      await expect(devices).toContainText(`Device ${deviceId.slice(-8)}`)
+      await expect(devices.getByRole("listitem")).toHaveCount(1)
+      await expect(devices).not.toContainText(deviceId.slice(-8))
       await expect(devices).not.toContainText("push.example.com")
-      await devices.getByRole("button", { name: `Remove device ${deviceId.slice(-8)}` }).click()
+      await devices.getByRole("button", { name: /^Remove / }).click()
       await ops.locator("[data-e2e=admin-api-tokens-confirm]").click()
       await expect(ops.locator("[data-e2e=toasts]")).toContainText(" removed.")
       await expect(devices).toHaveText("No devices get push notifications.")

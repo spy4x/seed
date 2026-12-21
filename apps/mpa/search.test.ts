@@ -6,6 +6,7 @@ import { FORM_ACTIONS } from "@ui/progressive.tsx"
 import AppWrapper from "./routes/_app.tsx"
 import Layout from "./routes/_layout.tsx"
 import Admin from "./routes/[[lang]]/admin.tsx"
+import GetApp, { handler as getApp } from "./routes/[[lang]]/app.tsx"
 import Compare from "./routes/[[lang]]/compare.tsx"
 import Features from "./routes/[[lang]]/features.tsx"
 import Pricing, { handler as pricing } from "./routes/[[lang]]/pricing.tsx"
@@ -13,6 +14,7 @@ import { handler as searchPage } from "./routes/[[lang]]/search.tsx"
 import { handler as searchJson } from "./routes/[[lang]]/search.json.ts"
 import { API_DOCS_PATH } from "./api-docs.ts"
 import { DOCS_PATH } from "./docs-site.ts"
+import { localePath, SITE_LANGUAGES, siteTranslator } from "./languages.ts"
 import { pageMiddleware } from "./middleware.ts"
 import { SITE_PAGES } from "./pages.ts"
 import {
@@ -46,10 +48,11 @@ function siteWith(newsletter: boolean, siteConfig: MpaConfig = config) {
     .use(pageMiddleware(siteConfig, () => Promise.reject(new Error("api")), () => newsletter))
     .appWrapper(view(AppWrapper))
     .layout("*", view(Layout))
-    .route("/features", { component: view(Features) })
-    .route("/admin", { component: view(Admin) })
-    .route("/compare", { component: view(Compare) })
-    .route("/pricing", { component: view(Pricing), handler: pricing })
+    .route("{/:lang}?/features", { component: view(Features) })
+    .route("{/:lang}?/admin", { component: view(Admin) })
+    .route("{/:lang}?/compare", { component: view(Compare) })
+    .route("{/:lang}?/pricing", { component: view(Pricing), handler: pricing })
+    .route("{/:lang}?/app", { component: view(GetApp), handler: getApp })
     .get("{/:lang}?/search", searchPage.GET!)
     .get("{/:lang}?/search.json", searchJson.GET!)
     .handler()
@@ -75,27 +78,60 @@ function results(html: string): string[] {
 }
 
 describe("the site search index", () => {
-  it("lists every page of SITE_PAGES", () => {
-    const hrefs = siteSearchEntries(everything).map((entry) => entry.href)
-    for (const page of SITE_PAGES) expect(hrefs, page.path).toContain(page.path)
+  it("lists every page of SITE_PAGES in every language", () => {
+    for (const language of SITE_LANGUAGES) {
+      const hrefs = siteSearchEntries({ ...everything, language }).map((entry) => entry.href)
+      for (const page of SITE_PAGES) {
+        const href = page.oneLanguage ? page.path : localePath(language, page.path)
+        expect(hrefs, `${language} ${href}`).toContain(href)
+      }
+    }
   })
 
-  it("has an entry for every h2 and h3 with an id that Features, Pricing, Compare and /admin render", async () => {
-    const hrefs = new Set(siteSearchEntries(everything).map((entry) => entry.href))
+  it("has an entry for every h2 and h3 with an id that Features, Pricing, Compare, /admin and /app render, in every language", async () => {
     expect(SECTION_PAGES.map((page) => page.path)).toEqual([
       `/features`,
       `/pricing`,
       `/compare`,
       `/admin`,
+      `/app`,
     ])
-    for (const { path } of SECTION_PAGES) {
-      const { body } = await get(path)
-      const main = body.match(/<main\b[\s\S]*<\/main>/)?.[0] ?? ``
-      const ids = [...main.matchAll(/<h[23]\b[^>]*\bid="([^"]+)"/g)].map((match) => match[1])
-        .filter((id) => id !== `cta-title`)
-      expect(ids.length, path).toBeGreaterThan(2)
-      for (const id of ids) expect(hrefs.has(`${path}#${id}`), `${path}#${id}`).toBe(true)
+    for (const language of SITE_LANGUAGES) {
+      const entries = siteSearchEntries({ ...everything, language })
+      const labels = new Map(entries.map((entry) => [entry.href, entry.label]))
+      for (const { path } of SECTION_PAGES) {
+        const address = localePath(language, path)
+        const { body } = await get(address)
+        const main = body.match(/<main\b[\s\S]*<\/main>/)?.[0] ?? ``
+        const headings = [...main.matchAll(/<(h[23])\b[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/\1>/g)]
+          .filter((match) => match[2] !== `cta-title`)
+        expect(headings.length, address).toBeGreaterThan(2)
+        for (const [, , id, heading] of headings) {
+          expect(labels.get(`${address}#${id}`), `${address}#${id}`).toBe(markupText(heading))
+        }
+      }
     }
+  })
+
+  it("finds a German section heading in the German index", async () => {
+    const { body } = await get(`/de/search.json`)
+    const hit = loadIndex(body).search(`Produktivbetrieb`, { limit: 1 }).hits[0]?.entry
+    expect(hit?.href).toBe(`/de/pricing#way-run`)
+    expect(hit?.label).toBe(`Im Produktivbetrieb laufen lassen`)
+  })
+
+  it("titles a translated page in the visitor's language, and a page that is English everywhere in English", () => {
+    const labels = new Map(
+      siteSearchEntries({ ...everything, language: `de` }).map((entry) => [entry.href, entry]),
+    )
+    const german = siteTranslator(`de`)
+    expect(labels.get(`/de/pricing`)?.label).toBe(german.t(`Pricing.title`))
+    expect(labels.get(`/de/pricing`)?.detail).toBe(german.t(`Pricing.description`))
+    expect(labels.get(`/de/pricing`)?.label).not.toBe(siteTranslator(`en`).t(`Pricing.title`))
+    const privacy = SITE_PAGES.find((page) => page.path === `/privacy`)!
+    expect(privacy.oneLanguage).toBe(true)
+    expect(labels.get(`/privacy`)?.label).toBe(privacy.title)
+    expect(labels.get(`/privacy`)?.detail).toBe(privacy.description)
   })
 
   it("puts every alias on an entry that exists", () => {
@@ -129,8 +165,15 @@ describe("the site search index", () => {
     expect(best(`self-host`)).toBe(`/features#deploy-title`)
   })
 
-  it("answers a compared starter's name with its section of Compare", () => {
-    expect(best(`supastarter`)).toBe(`/compare#supastarter-title`)
+  it("answers a compared starter's name with its own page against Seed", () => {
+    expect(best(`supastarter`)).toBe(`/compare/supastarter`)
+  })
+
+  it("finds a page by the words of its English address in every language", () => {
+    for (const language of SITE_LANGUAGES) {
+      const hits = siteSearchIndex({ ...everything, language }).index.search(`pricing`).hits
+      expect(hits[0]?.entry.href, language).toBe(localePath(language, `/pricing`))
+    }
   })
 
   it("finds a section by its text, not only its heading", () => {

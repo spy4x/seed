@@ -47,7 +47,7 @@ Pegasus 和 Seed 都只支持 Stripe 收款。而在 [Stripe 支持的国家和�
 
 ## Pegasus、Cookiecutter Django 和 Seed 对比
 
-|                     | SaaS Pegasus                                          | Cookiecutter Django    | Seed                           |
+| 功能                | SaaS Pegasus                                          | Cookiecutter Django    | Seed                           |
 | ------------------- | ----------------------------------------------------- | ---------------------- | ------------------------------ |
 | 价格                | 449 或 649 美元，一次性                               | 免费                   | 免费                           |
 | 许可                | 付费，不得公开代码                                    | BSD-3-Clause           | MIT                            |

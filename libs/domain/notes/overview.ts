@@ -7,12 +7,13 @@ import type { Actor } from "@domain/identity"
 import {
   canRead,
   type CountWidgetResult,
+  OFFSET_ZONE,
   type OverviewPeriods,
   overviewPeriods,
   type SeriesWidgetResult,
   type WidgetDefinition,
 } from "@domain/groups"
-import { NoteError } from "./+lib.ts"
+import { NoteError } from "./errors.ts"
 import { fieldErrors } from "@spy4x/validation"
 
 /**
@@ -79,7 +80,8 @@ export interface NoteWidgetPayload {
 /**
  * A widget payload as the handlers need it. Throws `NoteError("INVALID_REQUEST")` for a payload
  * that fails the schema, a range that is not two real days in order or is longer than a year, and
- * a zone the runtime does not know.
+ * a zone the runtime does not know or an offset such as `+05:30`, which Postgres reads with the
+ * opposite sign.
  */
 export function parseNoteWidgetRequest(
   value: unknown,
@@ -94,7 +96,7 @@ export function parseNoteWidgetRequest(
       range: { code: "overviewRange" },
     })
   }
-  if (!isValidTimeZone(result.timeZone)) {
+  if (OFFSET_ZONE.test(result.timeZone) || !isValidTimeZone(result.timeZone)) {
     throw new NoteError("INVALID_REQUEST", "The time zone is unknown", {
       timeZone: { code: "timeZone" },
     })

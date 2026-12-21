@@ -11,7 +11,7 @@ tldr:
   - "No finance feature is built yet. What Pursekin needs that any product would need goes to Seed first, and Pursekin takes it with a sync."
 topic: Building in public
 intro: "I am rebuilding Pursekin, my open-source finance tracker for a person or a family, on Seed, and writing it up as it happens. Part 1: why I threw the old code away, how a product starts from Seed, and what the first sync of Seed's changes looked like."
-cover: covers/rebuilding-financy-on-seed-part-1.webp
+cover: covers/rebuilding-financy-on-seed-part-1.svg
 coverAlt: "A young violet plant moved from a cracked grey pot into a new violet pot, watered by a big violet plant."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

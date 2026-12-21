@@ -10,12 +10,15 @@ import {
   createPostgresSubscriberStore,
 } from "@spy4x/server/subscribers/postgres"
 import { createOutboxProcessor } from "@server/jobs/wiring.ts"
+import { capturingLogger, loggingProcessor } from "./job-logs.ts"
 import {
   enqueueSubscriberMail,
   rememberSubscriberLanguage,
   removeStaleSubscriptionRequests,
   SUBSCRIBER_CONFIRM_MAIL_JOB,
+  SUBSCRIBER_SEND_ISSUE_JOB,
   SUBSCRIBER_WELCOME_MAIL_JOB,
+  subscriberSendIssueJob,
 } from "@server/jobs/subscriber-mail.ts"
 import { queueSubscriberIssue, renderSubscriberIssue } from "@server/jobs/subscriber-issue.ts"
 import {
@@ -175,11 +178,13 @@ Deno.test(`mail subscriptions go through the worker's queue and Postgres`, async
     const crypto = await createListCrypto(SETUP, `news`)
     const sender = recordingSender()
     const logged: string[] = []
-    const processor = createOutboxProcessor(
+    const { lines: jobLines, log } = capturingLogger()
+    const processor = loggingProcessor(
       sql,
-      { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: (l) => logged.push(l) },
-      null,
-      SETUP,
+      { store: createPostgresAuthStore(sql), sender, brand: BRAND, log: () => {} },
+      log,
+      undefined,
+      { subscribers: SETUP },
     )
     const count = async (table: string) =>
       (await sql<{ count: number }[]>`SELECT count(*)::int AS count FROM ${sql(table)}`)[0].count
@@ -285,8 +290,9 @@ Deno.test(`mail subscriptions go through the worker's queue and Postgres`, async
         const entry = await createPostgresSendLog(sql, { listId: `news` }).find(`2026-10-first`)
         expect(entry?.recipients?.length).toBe(3)
         expect(entry?.audience?.length).toBe(3)
-        expect(lines.length).toBeGreaterThan(0)
-        expect([...lines, ...logged].join(`\n`)).not.toMatch(/[a-c]@seed\.test/)
+        expect(jobLines.length).toBeGreaterThan(0)
+        expect([...lines, ...logged, ...jobLines.map((line) => JSON.stringify(line))].join(`\n`))
+          .not.toMatch(/[a-c]@seed\.test/)
       },
     )
 
@@ -316,8 +322,11 @@ Deno.test(`mail subscriptions go through the worker's queue and Postgres`, async
 
         expect(sender.sent.length).toBe(sentBefore)
         expect(await count(`subscription_requests`)).toBe(1)
-        expect(logged).toContain(
-          `error: a ${SUBSCRIBER_CONFIRM_MAIL_JOB} mail was not sent and will be retried`,
+        expect(jobLines).toContainEqual(
+          expect.objectContaining({
+            level: `error`,
+            msg: `a ${SUBSCRIBER_CONFIRM_MAIL_JOB} mail was not sent and will be retried`,
+          }),
         )
 
         sender.refuse.clear()
@@ -327,5 +336,175 @@ Deno.test(`mail subscriptions go through the worker's queue and Postgres`, async
         expect(await count(`subscription_requests`)).toBe(0)
       },
     )
+  })
+})
+
+Deno.test(`a send that reaches its deadline queues the next run and mails everyone once`, async () => {
+  await withSchema(async (sql) => {
+    const store = createPostgresSubscriberStore(sql, { listId: `news` })
+    const crypto = await createListCrypto(SETUP, `news`)
+    const everyone = [1, 2, 3, 4, 5].map((n) => `s${n}@seed.test`)
+    for (const email of everyone) {
+      await store.add({
+        email,
+        key: await crypto.subscriberKey(email),
+        mark: await crypto.unsubscribeMark(email),
+        issuedAt: Date.now(),
+        at: new Date(),
+      })
+    }
+    // Each mail takes 15 s on the fake clock, so a run with 40 s fits three mails.
+    let clock = 0
+    const sender = recordingSender()
+    const send = sender.send.bind(sender)
+    Object.assign(sender, {
+      send: (message: EmailMessage) => {
+        clock += 15_000
+        return send(message)
+      },
+    })
+    const handler = subscriberSendIssueJob({
+      sql,
+      sender,
+      brand: BRAND,
+      setup: SETUP,
+      log: () => {},
+      now: () => clock,
+    })
+    await queueSubscriberIssue(
+      sql,
+      `news`,
+      renderSubscriberIssue(BRAND, {
+        id: `2026-12-long`,
+        subject: `Long issue`,
+        blocks: [{ paragraph: `A long send.` }],
+      }),
+    )
+    await sql`UPDATE outbox_events SET request_id = 'req-long'`
+    const rows = () =>
+      sql<{ id: string; aggregateId: string; attemptCount: number; requestId: string | null }[]>`
+        SELECT id, aggregate_id, attempt_count, request_id FROM outbox_events
+        WHERE event_kind = ${SUBSCRIBER_SEND_ISSUE_JOB} AND processed_at IS NULL ORDER BY id
+      `
+    const eventOf = (row: Awaited<ReturnType<typeof rows>>[number]) => ({
+      id: row.id,
+      eventKind: SUBSCRIBER_SEND_ISSUE_JOB,
+      aggregateType: `subscriber_issue_content`,
+      aggregateId: row.aggregateId,
+      aggregateVersion: `1`,
+      attemptCount: 1,
+    })
+    const [first] = await rows()
+
+    // A partial run returns: the worker would mark the row done, not count a failed attempt.
+    await expect(handler(eventOf(first))).resolves.toBeUndefined()
+
+    expect(sender.sent.length).toBe(3)
+    const queued = (await rows()).filter((row) => row.id !== first.id)
+    expect(queued.length).toBe(1)
+    expect(queued[0].aggregateId).toBe(first.aggregateId)
+    expect(queued[0].requestId).toBe(`req-long`)
+
+    await handler(eventOf(queued[0]))
+
+    expect(sender.sent.map((mail) => String(mail.to)).sort()).toEqual(everyone)
+    expect((await rows()).length).toBe(2)
+  })
+})
+
+Deno.test(`a send that reaches its deadline with no mail sent fails instead of queuing a run`, async () => {
+  await withSchema(async (sql) => {
+    const store = createPostgresSubscriberStore(sql, { listId: `news` })
+    const crypto = await createListCrypto(SETUP, `news`)
+    for (const n of [1, 2, 3, 4, 5]) {
+      const email = `s${n}@seed.test`
+      await store.add({
+        email,
+        key: await crypto.subscriberKey(email),
+        mark: await crypto.unsubscribeMark(email),
+        issuedAt: Date.now(),
+        at: new Date(),
+      })
+    }
+    // A slow relay: each refused mail takes 15 s on the fake clock.
+    let clock = 0
+    const sender = recordingSender()
+    for (const n of [1, 2, 3, 4, 5]) sender.refuse.add(`s${n}@seed.test`)
+    const send = sender.send.bind(sender)
+    Object.assign(sender, {
+      send: (message: EmailMessage) => {
+        clock += 15_000
+        return send(message)
+      },
+    })
+    const handler = subscriberSendIssueJob({
+      sql,
+      sender,
+      brand: BRAND,
+      setup: SETUP,
+      log: () => {},
+      now: () => clock,
+    })
+    await queueSubscriberIssue(
+      sql,
+      `news`,
+      renderSubscriberIssue(BRAND, {
+        id: `2026-12-slow`,
+        subject: `Slow issue`,
+        blocks: [{ paragraph: `A slow relay.` }],
+      }),
+    )
+    const pending = () =>
+      sql<{ id: string; aggregateId: string }[]>`
+        SELECT id, aggregate_id FROM outbox_events
+        WHERE event_kind = ${SUBSCRIBER_SEND_ISSUE_JOB} AND processed_at IS NULL
+      `
+    const [first] = await pending()
+
+    // The worker counts a thrown run as a failed attempt and backs off.
+    await expect(handler({
+      id: first.id,
+      eventKind: SUBSCRIBER_SEND_ISSUE_JOB,
+      aggregateType: `subscriber_issue_content`,
+      aggregateId: first.aggregateId,
+      aggregateVersion: `1`,
+      attemptCount: 1,
+    })).rejects.toThrow(`deadline reached with no mail sent`)
+
+    expect(sender.sent.length).toBe(0)
+    expect((await pending()).length).toBe(1)
+  })
+})
+
+Deno.test(`the send lock taken on one connection is released on another, through a pooler`, async () => {
+  await withSchema(async (sql) => {
+    const one = await sql.reserve()
+    const two = await sql.reserve()
+    try {
+      // A pooler hands each statement to any server connection, so the lock must not belong to one.
+      let next = 0
+      const servers = [one, two]
+      const dispatch = ((strings: TemplateStringsArray, ...values: unknown[]) =>
+        servers[next++ % servers.length](
+          strings,
+          ...(values as never[]),
+        )) as unknown as postgres.Sql
+      const pooled = Object.assign(dispatch, {
+        reserve: () =>
+          Promise.resolve(Object.assign(dispatch, { release: () => {} })),
+      }) as unknown as postgres.Sql
+      const log = createPostgresSendLog(pooled, { listId: `news`, lockTtlMs: 60_000 })
+
+      const held = await log.lock(`post`)
+      expect(held).toBeDefined()
+      expect(await log.lock(`post`)).toBeUndefined()
+      await held!.release()
+      const again = await log.lock(`post`)
+      expect(again).toBeDefined()
+      await again!.release()
+    } finally {
+      one.release()
+      two.release()
+    }
   })
 })

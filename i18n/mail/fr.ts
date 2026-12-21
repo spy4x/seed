@@ -49,6 +49,8 @@ export default {
   },
   "EmailCodeMail.ignore":
     "Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail. Rien ne changera.",
+  "EmailCodeMail.label":
+    "Ce code correspond à l’inscription marquée {label}. Utilisez-le uniquement si la page d’inscription affiche la même marque.",
   "InvitationMail.subject": "Vous êtes invité à rejoindre « {group} »",
   "InvitationMail.invited":
     "<strong>{who}</strong> vous invite à rejoindre « {group} » sur {host} en tant que {role}.",
@@ -148,32 +150,33 @@ export default {
   "SubscriberWelcomeMail.unsubscribe": "Se désabonner",
   "SubscriberIssue.reason": "Vous recevez cet e-mail parce que vous vous êtes abonné sur {host}.",
   "SubscriberIssue.readPost": "Lire l’article",
+  "SubscriberIssue.inShort": "En bref",
   "WeeklyDigestMail.subject": "Votre semaine dans vos groupes",
   "WeeklyDigestMail.intro":
-    "Voici ce que les autres ont fait dans vos groupes sur {host} depuis votre dernier récapitulatif.",
+    "Voici l’activité des autres membres dans vos groupes sur {host} depuis votre dernier résumé.",
   "WeeklyDigestMail.group": "<strong>{group}</strong> : {changes}.",
   "WeeklyDigestMail.created": {
     "one": "{count} nouvelle note",
-    "many": "{count} nouvelles notes",
+    "many": "{count} de nouvelles notes",
     "other": "{count} nouvelles notes",
   },
   "WeeklyDigestMail.edited": {
     "one": "{count} note modifiée",
-    "many": "{count} notes modifiées",
+    "many": "{count} de notes modifiées",
     "other": "{count} notes modifiées",
   },
   "WeeklyDigestMail.joined": {
     "one": "{count} personne a rejoint le groupe",
-    "many": "{count} personnes ont rejoint le groupe",
+    "many": "{count} de personnes ont rejoint le groupe",
     "other": "{count} personnes ont rejoint le groupe",
   },
   "WeeklyDigestMail.more": {
-    "one": "Et {count} autre groupe a bougé.",
-    "many": "Et {count} autres groupes ont bougé.",
-    "other": "Et {count} autres groupes ont bougé.",
+    "one": "Et {count} autre groupe a aussi du nouveau.",
+    "many": "Et {count} d’autres groupes ont aussi du nouveau.",
+    "other": "Et {count} autres groupes ont aussi du nouveau.",
   },
   "WeeklyDigestMail.allGroups": "Voir tous vos groupes",
   "WeeklyDigestMail.why":
-    "Vous recevez cet e-mail parce que vous avez activé le récapitulatif hebdomadaire. Vous pouvez le désactiver en un clic :",
-  "WeeklyDigestMail.unsubscribe": "Désactiver le récapitulatif hebdomadaire",
+    "Vous recevez cet e-mail parce que vous avez activé le résumé hebdomadaire. Vous pouvez le désactiver en un clic :",
+  "WeeklyDigestMail.unsubscribe": "Désactiver le résumé hebdomadaire",
 } satisfies Catalog

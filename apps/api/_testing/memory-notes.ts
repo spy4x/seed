@@ -9,6 +9,7 @@ import {
   NoteError,
   type NoteListPage,
   type NoteListResult,
+  type NoteMoveAttachmentCaps,
   type NoteMoveInput,
   type NoteRepository,
   type NoteRestoreInput,
@@ -26,6 +27,8 @@ export class MemoryNoteRepository implements NoteRepository {
   readonly notes = new Map<string, Note>()
   /** Deleted notes, kept as the database keeps them until a restore or the purge. */
   readonly deleted = new Map<string, Note>()
+  /** Attachment byte sizes per note, for transport tests of attachment caps on a move. */
+  readonly attachments = new Map<string, number[]>()
   writes = 0
   #sequence = 1
   /**
@@ -57,13 +60,20 @@ export class MemoryNoteRepository implements NoteRepository {
   }
 
   /**
-   * Live notes in the user's groups whose title or body contains every word of `text`, newest
-   * first. A stand-in for the full text query; the integration test covers the real one.
+   * Live notes in the user's groups (or in `groupId` alone) whose title or body contains every
+   * word of `text`, newest first. A stand-in for the full text query; the integration test covers
+   * the real one.
    */
-  async searchForMember(userId: number, text: string, limit: number): Promise<NoteSearchHit[]> {
+  async searchForMember(
+    userId: number,
+    text: string,
+    limit: number,
+    groupId?: string,
+  ): Promise<NoteSearchHit[]> {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean)
     const hits: NoteSearchHit[] = []
     for (const note of this.notes.values()) {
+      if (groupId !== undefined && note.groupId !== groupId) continue
       if (!this.groups || await this.groups.roleOf(note.groupId, userId) === null) continue
       const haystack = `${note.title} ${note.body}`.toLowerCase()
       if (!words.every((word) => haystack.includes(word))) continue
@@ -98,7 +108,15 @@ export class MemoryNoteRepository implements NoteRepository {
     actorId: number,
     allowance: number | null,
   ): Promise<NoteWriteResult> {
-    if (this.notes.has(input.id)) throw new NoteError("ID_ALREADY_EXISTS", "taken")
+    const taken = this.notes.get(input.id)
+    if (taken) {
+      // A retry of this very request gets the note back, as in Postgres; anything else is refused.
+      if (
+        taken.groupId === input.groupId && taken.createdByUserId === actorId &&
+        taken.title === input.title && taken.body === input.body
+      ) return Promise.resolve({ note: taken, created: false })
+      throw new NoteError("ID_ALREADY_EXISTS", "taken")
+    }
     const used = [...this.notes.values()].filter((note) => note.groupId === input.groupId).length
     assertRoomFor("maxNotes", allowance, used, GroupRole.EDITOR)
     const at = new Date("2026-10-02T10:00:00.000Z")
@@ -164,7 +182,12 @@ export class MemoryNoteRepository implements NoteRepository {
     return Promise.resolve(restored)
   }
 
-  move(input: NoteMoveInput, actorId: number, allowance: number | null): Promise<Note[]> {
+  move(
+    input: NoteMoveInput,
+    actorId: number,
+    allowance: number | null,
+    attachmentCaps?: NoteMoveAttachmentCaps,
+  ): Promise<Note[]> {
     const notes = input.noteIds.map((id) => {
       const note = this.notes.get(id)
       if (!note || note.groupId !== input.fromGroupId) {
@@ -174,6 +197,18 @@ export class MemoryNoteRepository implements NoteRepository {
     })
     const used = [...this.notes.values()].filter((note) => note.groupId === input.toGroupId).length
     assertRoomFor("maxNotes", allowance, used + notes.length - 1, GroupRole.EDITOR)
+    if (attachmentCaps && (attachmentCaps.maxFiles !== null || attachmentCaps.maxBytes !== null)) {
+      const movedSizes = notes.flatMap((note) => this.attachments.get(note.id) ?? [])
+      if (movedSizes.length > 0) {
+        const targetSizes = [...this.notes.values(), ...this.deleted.values()]
+          .filter((note) => note.groupId === input.toGroupId)
+          .flatMap((note) => this.attachments.get(note.id) ?? [])
+        const files = targetSizes.length + movedSizes.length
+        const bytes = [...targetSizes, ...movedSizes].reduce((sum, size) => sum + size, 0)
+        assertRoomFor("maxAttachments", attachmentCaps.maxFiles, files - 1, GroupRole.EDITOR)
+        assertRoomFor("storageBytes", attachmentCaps.maxBytes, bytes - 1, GroupRole.EDITOR)
+      }
+    }
     const sequence = String(this.#sequence++)
     const moved = notes.map((note): Note => ({
       ...note,

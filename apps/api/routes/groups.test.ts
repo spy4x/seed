@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { Hono } from "hono"
 import {
+  GroupChangesQuery,
   GroupCreateCommand,
   GroupError,
   GroupGetQuery,
@@ -109,6 +110,7 @@ function dependencies(): GroupsRouteDependencies & {
     transfer: () => Promise.reject(new Error("not used")),
     moveAll: () => Promise.reject(new Error("not used")),
     passwordLimit: (_c, next) => next(),
+    confirmedByProvider: () => Promise.reject(new Error("not used")),
     list(query) {
       this.listQuery = query
       return Promise.resolve({ groups: [], nextPageKey: null })
@@ -126,6 +128,35 @@ const mutationHeaders = {
   origin: "http://local",
   "sec-fetch-site": "same-origin",
 }
+
+describe("groups route changes", () => {
+  it("passes ?window= to the query and none when it is absent", async () => {
+    const queries: GroupChangesQuery[] = []
+    const deps = {
+      ...dependencies(),
+      changes: (query: GroupChangesQuery) => {
+        queries.push(query)
+        return Promise.resolve({ status: "too-old" as const, current: 0 })
+      },
+    }
+    const app = buildApp(deps)
+    for (const query of ["after=1&window=7", "after=1"]) {
+      expect((await app.request(`http://local/groups/${id}/changes?${query}`)).status).toBe(200)
+    }
+
+    expect(queries.map((query) => query.data.window)).toEqual([7, undefined])
+  })
+
+  it("refuses a window that is not digits in range with 400", async () => {
+    const app = buildApp(dependencies())
+    for (const window of ["", "0", "-1", "1.5", "abc", "100001"]) {
+      const response = await app.request(
+        `http://local/groups/${id}/changes?after=1&window=${window}`,
+      )
+      expect(response.status).toBe(400)
+    }
+  })
+})
 
 describe("groups route", () => {
   it("derives create actor only from authenticated session", async () => {

@@ -115,6 +115,30 @@ export interface AdminService {
   ): Promise<AsyncIterable<AdminUserRow[]>>
 }
 
+/**
+ * Locks the operator's row and the target's inside `tx`, and answers the target (`null` when no
+ * live person has that id) and the role the operator has now. The rows are locked in id order so
+ * two operators acting on each other wait instead of deadlocking. The role is read again under the
+ * lock, so an operator lowered, blocked or deleted since the request began acts with what they
+ * have now (a blocked or deleted one with nothing, the viewer's role).
+ */
+export async function lockOperatorAndTarget(
+  tx: AppDbBase,
+  operatorId: number,
+  targetId: number,
+): Promise<{ target: { role: UserRole; blocked: boolean } | null; operatorRole: UserRole }> {
+  const [first, second] = [operatorId, targetId].sort((a, b) => a - b)
+  const locked = new Map([
+    [first, await tx.admin.lockTarget(first)],
+    [second, await tx.admin.lockTarget(second)],
+  ])
+  const self = locked.get(operatorId)
+  return {
+    target: locked.get(targetId) ?? null,
+    operatorRole: self && !self.blocked ? self.role : UserRole.VIEWER,
+  }
+}
+
 /** The `identifier` of an operator action's audit row: who did it. */
 export function operatorIdentifier(operatorId: number): string {
   return `operator:${operatorId}`
@@ -136,8 +160,8 @@ export function createAdmin(
     db: AppDbBase
     pageSize: number
     /**
-     * Spends one of the address's reset links: the budget "Forgot password" spends
-     * (`createAuthRateLimits().resetByAddress`). It throws when its store fails, so no link leaves.
+     * Spends one of the address's reset links: the address's total, which "Forgot password" spends
+     * too (`createAuthRateLimits().resetByAddress`). It throws when its store fails, so no link leaves.
      */
     resetByAddress(email: string): Promise<RateLimitDecision>
     now?: () => Date
@@ -178,19 +202,12 @@ export function createAdmin(
       let retryAfterMs: number | undefined
       let profile: User | undefined
       const outcome = await db.begin(async (tx) => {
-        // Both rows locked, in id order so two operators acting on each other wait instead of
-        // deadlocking. The operator's role is read again under the lock: one lowered, blocked or
-        // deleted since the request began acts with what they have now (a blocked or deleted
-        // operator with nothing).
-        const [first, second] = [actor.user.id, targetId].sort((a, b) => a - b)
-        const locked = new Map([
-          [first, await tx.admin.lockTarget(first)],
-          [second, await tx.admin.lockTarget(second)],
-        ])
-        const target = locked.get(targetId)
+        const { target, operatorRole: actorRole } = await lockOperatorAndTarget(
+          tx,
+          actor.user.id,
+          targetId,
+        )
         if (!target) return AdminActOutcome.NotFound
-        const self = locked.get(actor.user.id)
-        const actorRole = self && !self.blocked ? self.role : UserRole.VIEWER
         if (target.role >= actorRole) return AdminActOutcome.Outranked
         if (action === AdminActionKind.ChangeRole) {
           if (!canChangeRoles(actorRole)) return AdminActOutcome.NotAdministrator
@@ -204,6 +221,7 @@ export function createAdmin(
             await tx.sessionStore.signOutUser(targetId, null)
             // Its devices stop getting the account's notifications too.
             await tx.pushTokens.removeAllOf(targetId)
+            await tx.telegram.dropPending(targetId)
             await tx.authAudit.insert(
               auditRow(c, targetId, AuthAuditEventType.USER_BLOCKED, identifier),
             )
@@ -219,6 +237,8 @@ export function createAdmin(
             await tx.sessionStore.signOutUser(targetId, null)
             // Its devices stop getting the account's notifications too.
             await tx.pushTokens.removeAllOf(targetId)
+            // A "Link" press prepared with an ended session must not link Telegram later.
+            await tx.telegram.dropPending(targetId)
             await tx.authAudit.insert(
               auditRow(c, targetId, AuthAuditEventType.SESSIONS_ENDED, identifier),
             )
@@ -271,6 +291,8 @@ export function createAdmin(
             break
           }
           case AdminActionKind.UnlinkTelegram: {
+            // Also with no chat linked: returning Unchanged still commits, so the drop stays.
+            await tx.telegram.dropPending(targetId)
             const telegramUserId = await tx.telegram.unlink(targetId)
             if (telegramUserId === null) return AdminActOutcome.Unchanged
             await tx.authAudit.insert(

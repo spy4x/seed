@@ -1,0 +1,161 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600"
+  height="900" viewBox="0 0 1600 900">
+  <defs>
+    <radialGradient id="paper" cx=".44" cy=".39" r=".76">
+      <stop stop-color="#f4f1f5" />
+      <stop offset="1" stop-color="#d5d0df" />
+    </radialGradient>
+    <linearGradient id="stone" x2=".3" y2="1">
+      <stop stop-color="#dfdae0" />
+      <stop offset="1" stop-color="#faf7f1" />
+    </linearGradient>
+    <linearGradient id="edge">
+      <stop stop-color="#c8c1c0" />
+      <stop offset="1" stop-color="#ada6ad" />
+    </linearGradient>
+    <linearGradient id="ash" x2=".18" y2="1">
+      <stop stop-color="#f4e6d6" />
+      <stop offset=".54" stop-color="#e2cdb9" />
+      <stop offset="1" stop-color="#cfb6a4" />
+    </linearGradient>
+    <linearGradient id="endgrain" x2="0" y2="1">
+      <stop stop-color="#a58b7e" />
+      <stop offset="1" stop-color="#806d69" />
+    </linearGradient>
+    <linearGradient id="leaf" x2=".85" y2=".7">
+      <stop stop-color="#ae77d5" />
+      <stop offset=".64" stop-color="#7834aa" />
+      <stop offset="1" stop-color="#59168B" />
+    </linearGradient>
+    <linearGradient id="fold" x2=".3" y2="1">
+      <stop stop-color="#59168B" />
+      <stop offset="1" stop-color="#40145f" />
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-100%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="17" />
+    </filter>
+    <filter id="contact" x="-30%" y="-100%" width="160%" height="300%">
+      <feGaussianBlur stdDeviation="4" />
+    </filter>
+    <g id="grass">
+      <path fill="#b4aabd" d="M0 0Q-16-64-66-80Q-54-28 0 0M0 0Q-19-78 18-112Q32-60 0 0" />
+      <path fill="#948b9f" d="M0 0Q12-70 64-70Q51-22 0 0M0 0Q-59-4-80-42Q-23-45 0 0" />
+      <path fill="#766f82" d="M0 0Q-2-48-29-62Q-34-23 0 0M0 0Q43-45 79-28Q39 3 0 0" />
+      <path d="M-49-65Q-20-40 0 0L14-88M0 0Q28-45 48-57" fill="none" stroke="#eee8f4"
+        stroke-width="1.5" opacity=".55" />
+    </g>
+    <g id="blade">
+      <path fill="url(#leaf)" d="M0 0C-13-55 13-105 104-119C88-88 109-6 0 0Z" />
+      <path fill="url(#fold)" d="M0 0C27-52 66-59 104-119C88-88 109-6 0 0Z" />
+      <path fill="#cf9af0" d="M0 0C20-46 71-71 97-109C68-64 30-52 0 0" />
+      <path d="M26-36Q34-57 33-77M47-57L55-90M30-34Q55-39 73-53M54-57L81-71" fill="none"
+        stroke="#e5baff" stroke-width="1.5" opacity=".32" />
+    </g>
+    <g id="grain" fill="none" stroke="#966e56" stroke-linecap="round">
+      <path
+        d="M6 2V97C6 145 13 154 11 190S4 248 6 338V405M12 36C10 131 22 141 20 215S11 280 15 348L17 396M25 8V89M26 248Q21 294 24 343"
+        opacity=".38" />
+      <path d="M6 131C7 162-2 195 7 216Q13 163 6 131M16 3V79Q17 104 21 131M10 273L10 335"
+        opacity=".24" />
+      <path d="M3 19V109M15 137Q21 206 12 236M21 326V391" stroke="#fff8eb" stroke-width="2"
+        opacity=".6" />
+    </g>
+  </defs>
+  <path fill="url(#paper)" d="M0 0H1600V900H0Z" />
+  <g transform="matrix(1 .16 0 1 410 590)">
+    <path fill="#53455f" opacity=".21" filter="url(#blur)" d="M-14 67H820L1060-91H228Z" />
+    <path fill="#554763" opacity=".23" filter="url(#contact)" d="M10 45H797L1005-95H233Z" />
+    <!-- Limestone shelf and inset bed -->
+    <path fill="url(#edge)" d="M0 20H790V58H0Z" />
+    <path fill="#908a97" d="M790 20L1020-136V-98L790 58Z" />
+    <path fill="url(#stone)" d="M0 20L230-136H1020L790 20Z" />
+    <path fill="none" stroke="#fffcf7" stroke-width="3" d="M1 20H790L1019-136" />
+    <path fill="#908797" d="M112-56L228-135H988L872-56Z" />
+    <path fill="#58505f" d="M112-56L214-125H974L872-56Z" />
+    <path fill="#423b4b" d="M112-56L166-93Q274-73 363-98T565-91T767-103Q844-84 936-100L872-56Z" />
+    <g fill="#817587">
+      <ellipse cx="235" cy="-87" rx="17" ry="5" />
+      <ellipse cx="358" cy="-111" rx="10" ry="4" />
+      <ellipse cx="527" cy="-102" rx="19" ry="6" />
+      <ellipse cx="655" cy="-89" rx="22" ry="6" />
+      <ellipse cx="917" cy="-115" rx="12" ry="4" />
+    </g>
+    <use xlink:href="#grass" transform="translate(201 -82) scale(-.98 .83)" />
+    <use xlink:href="#grass" transform="translate(436 -105) scale(.84 .7)" />
+    <use xlink:href="#grass" transform="translate(537 -98) scale(-1.13 1.24)" />
+    <use xlink:href="#grass" transform="translate(641 -103) scale(.7 .47)" />
+    <use xlink:href="#grass" transform="translate(852 -100) scale(1.15 1.01)" />
+    <use xlink:href="#grass" transform="translate(768 -84) scale(-.85 .7)" />
+    <use xlink:href="#grass" transform="translate(577 -68) scale(.71 .52)" />
+    <use xlink:href="#grass" transform="translate(256 -70) scale(.55 .4)" />
+    <use xlink:href="#grass" transform="translate(403 -66) scale(-.63 .35)" />
+    <g fill="#ada1af">
+      <ellipse cx="179" cy="-66" rx="11" ry="4" />
+      <ellipse cx="226" cy="-72" rx="7" ry="3" />
+      <ellipse cx="356" cy="-77" rx="12" ry="4" />
+      <ellipse cx="488" cy="-81" rx="17" ry="6" />
+      <ellipse cx="652" cy="-69" rx="10" ry="4" />
+      <ellipse cx="688" cy="-79" rx="6" ry="2" />
+      <ellipse cx="835" cy="-72" rx="15" ry="4" />
+      <ellipse cx="875" cy="-82" rx="8" ry="3" />
+    </g>
+    <path fill="#fffaf4" d="M87-47L214-135H230L115-57H871L988-136H1005L875-47Z" />
+    <path fill="#c3bbc1" d="M87-47H875V-35H87Z" />
+    <path fill="#918997" d="M875-47L1005-136V-124L875-35Z" />
+  </g>
+  <!-- A single branching stem rooted behind the ledge -->
+  <ellipse cx="724" cy="554" rx="37" ry="7" fill="#31243d" opacity=".6" />
+  <path fill="#59168B"
+    d="M716 555C738 501 702 455 721 390Q740 326 727 278Q748 330 730 394C713 462 749 497 728 555Z" />
+  <path fill="none" stroke="#59168B" stroke-width="6" stroke-linecap="round"
+    d="M726 499Q712 454 666 439M724 468Q743 416 790 402M721 414Q721 376 680 350M730 367Q751 332 787 312" />
+  <use xlink:href="#blade" transform="translate(730 325) rotate(-34) scale(.75 .81)" />
+  <use xlink:href="#blade" transform="translate(748 345) rotate(8) scale(.84 .91)" />
+  <use xlink:href="#blade" transform="translate(708 377) scale(-1 1) rotate(-5) scale(.91 .94)" />
+  <use xlink:href="#blade" transform="translate(745 433) rotate(19) scale(.77 .93)" />
+  <use xlink:href="#blade" transform="translate(703 459) scale(-1 1) rotate(16) scale(.65 .82)" />
+  <use xlink:href="#blade" transform="translate(728 518) rotate(27) scale(.79 .78)" />
+  <use xlink:href="#blade" transform="translate(726 535) scale(-1 1) rotate(30) scale(.59 .63)" />
+  <g transform="matrix(1 .16 0 1 410 590)">
+    <g fill="#57455b" opacity=".28" filter="url(#contact)">
+      <path d="M133 3H490L559-34H198ZM543 3H738L807-34H608Z" />
+    </g>
+    <!-- Mitred ash frame -->
+    <g transform="translate(140 -480)">
+      <path fill="#fff2e1" d="M0 0L23-16H373L350 0Z" />
+      <path fill="url(#endgrain)" d="M350 0L373-16V464L350 480Z" />
+      <path fill="#947d73" d="M31 31H54V433L31 449Z" />
+      <path fill="#f6e6d5" d="M31 449L54 433H319V449Z" />
+      <path fill="#735f5b" opacity=".46" d="M31 31H54V68Z" />
+      <path fill="url(#ash)" fill-rule="evenodd" d="M0 0H350V480H0ZM31 31V449H319V31Z" />
+      <path fill="#ffefdd" opacity=".4" d="M0 0L31 31V449L0 480ZM319 31L350 0V480L319 449Z" />
+      <use xlink:href="#grain" y="33" />
+      <use xlink:href="#grain" transform="translate(350 447) rotate(180)" />
+      <use xlink:href="#grain" transform="translate(322 0) rotate(90) scale(1 .72)" />
+      <use xlink:href="#grain" transform="translate(322 449) rotate(90) scale(1 .72)" />
+      <path fill="none" stroke="#957a68" stroke-width="1.6" opacity=".66"
+        d="M0 0L31 31M350 0L319 31M0 480L31 449M350 480L319 449M31 31V449H319" />
+      <path fill="none" stroke="#fff6ea" stroke-width="2.5" d="M1 479V1H349M31 32H318V449" />
+      <path fill="none" stroke="#5d4e50" opacity=".36"
+        d="M355 25V157Q362 260 356 369V447M368-6V211M364 257V402M37 82V368M46 185V423" />
+    </g>
+    <g transform="translate(550 -337)">
+      <path fill="#fff2e1" d="M0 0L20-14H205L185 0Z" />
+      <path fill="url(#endgrain)" d="M185 0L205-14V323L185 337Z" />
+      <path fill="#937b70" d="M24 24H44V299L24 313Z" />
+      <path fill="#f6e6d5" d="M24 313L44 299H161V313Z" />
+      <path fill="#735f5b" opacity=".46" d="M24 24H44V56Z" />
+      <path fill="url(#ash)" fill-rule="evenodd" d="M0 0H185V337H0ZM24 24V313H161V24Z" />
+      <path fill="#ffefdd" opacity=".4" d="M0 0L24 24V313L0 337ZM161 24L185 0V337L161 313Z" />
+      <use xlink:href="#grain" transform="translate(0 25) scale(.79 .7)" />
+      <use xlink:href="#grain" transform="translate(185 312) rotate(180) scale(.79 .7)" />
+      <use xlink:href="#grain" transform="translate(162 0) rotate(90) scale(.76 .34)" />
+      <use xlink:href="#grain" transform="translate(162 313) rotate(90) scale(.76 .34)" />
+      <path fill="none" stroke="#957a68" stroke-width="1.5" opacity=".7"
+        d="M0 0L24 24M185 0L161 24M0 337L24 313M185 337L161 313M24 24V313H161" />
+      <path fill="none" stroke="#fff6ea" stroke-width="2" d="M1 336V1H184M24 25H160V313" />
+      <path fill="none" stroke="#5d4e50" opacity=".35"
+        d="M190 10V120Q197 194 191 277V311M200-6V131M199 162V272M30 77V245M38 124V295" />
+    </g>
+  </g>
+</svg>
