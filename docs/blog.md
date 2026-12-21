@@ -541,10 +541,11 @@ its posts instead of failing the blog. The Blog link shows on a language's pages
 language has one, and the sitemap lists each language's index and each post once, at its own
 address.
 
-The Lighthouse run (`deno task lighthouse`) measures `/blog` and a post page with a fixture post of
-its own, `apps/mpa/lighthouse/posts/`, as long as a typical post and in the same format. It needs no
+The Lighthouse run (`deno task lighthouse`) measures `/blog` and two post pages, fixture posts of
+its own in `apps/mpa/lighthouse/posts/`, in the same format: a typical post, and a short one with an
+interactive figure, so island hydration is measured. It needs no
 database: `apps/mpa/lighthouse/blog-api.ts` answers the public routes with that folder's posts only,
-so deleting Seed's posts changes nothing there. The fixture never appears on the website.
+so deleting Seed's posts changes nothing there. The fixtures never appear on the website.
 
 ## What the website never sees
 
