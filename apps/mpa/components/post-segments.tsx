@@ -32,7 +32,7 @@ export function PostSegments(
         const Island = part.figure.default
         return <Island key={part.id} {...islandProps(part, language, messages)} />
       })}
-      {parts.some((part) => part.kind === `html` && part.html.includes(`<pre`)) && <CodeCopy />}
+      {parts.some((part) => part.kind === `html` && /<pre[\s>]/.test(part.html)) && <CodeCopy />}
     </div>
   )
 }

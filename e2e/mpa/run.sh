@@ -91,7 +91,6 @@ export DOMAIN="127.0.0.1:$FRONT_PORT"
 # origin, and needs no name the CI container's resolver would have to know.
 export MPA_DOMAIN="127.0.0.1:$MPA_PORT"
 export DEV_EMAIL=dev@example.com
-export TIMEZONE=Etc/UTC
 export RATE_LIMITER_WINDOW_MS=60000
 export RATE_LIMITER_STRICT_LIMIT=1000
 export RATE_LIMITER_LIMIT=5000

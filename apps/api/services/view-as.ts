@@ -51,11 +51,21 @@ export interface ViewAsOperations {
     operatorId: number,
     userId: number,
   ): Promise<Awaited<ReturnType<ReturnType<SignInParts[`sessionsOver`]>[`create`]>>>
+  /** Sets the app's cookies only for a live session still marked as a view. */
+  openViewAs(c: Context, cookieValue: string): Promise<boolean>
 }
 
 /** The view-as operations over `createSignIn`'s parts. */
 export function createViewAsOperations(own: SignInParts): ViewAsOperations {
   return {
+    async openViewAs(c, cookieValue) {
+      const sessions = own.sessionsOver(own.db.sessionStore, VIEW_AS_MINUTES)
+      const valid = await sessions.validate(cookieValue)
+      if (!valid || !await own.db.viewAs.operatorOf(valid.session.id)) return false
+      await own.cookie.set(c, valid.session, cookieValue)
+      return true
+    },
+
     async startViewAs(c, operatorId, userId) {
       if (operatorId === userId) throw new ViewAsError(`SELF`)
       return await own.db.begin(async (tx) => {

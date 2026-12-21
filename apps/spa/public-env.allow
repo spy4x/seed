@@ -9,6 +9,9 @@ SPA_REALTIME realtime
 SPA_OFFLINE offline
 # The notes example (docs/start-a-product.md): `false` with the API's `NOTES=false` hides its screens.
 SPA_NOTES notes
+# How many of a group's newest notes a device keeps (docs/offline-data.md): a number from 1 to
+# 100000. Unset, `0` or anything else keeps every note.
+SPA_OFFLINE_WINDOW offlineWindow
 # Files (docs/files.md): compose sets it from the API's `FILES`; `false` hides every upload control.
 SPA_FILES files
 # The public demo (docs/demo.md): `true` shows the demo line on the sign-in and sign-up pages.
