@@ -18,7 +18,7 @@ const keyOf = async (code: string) => "view-as:" + await sha256Hex(code)
 /** Mount the two halves before the app's session gate and behind the admin's operator gate. */
 export function createViewAsRoutes(
   { signIn, kv, limit, webAppUrl, adminAppUrl, spa }: {
-    signIn: ViewAsOperations
+    signIn: Pick<ViewAsOperations, `startViewAs` | `openViewAs`>
     kv: Pick<RedisKvStore, "set" | "take">
     limit: MiddlewareHandler<APIContext>
     webAppUrl: string
