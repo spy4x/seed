@@ -1,7 +1,8 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { App } from "@spy4x/preact-server"
+import { App, asset, registerIslands } from "@spy4x/preact-server"
 import type { PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
+import { LANGUAGES } from "@domain/identity"
 import Layout from "./routes/_layout.tsx"
 import AppWrapper from "./routes/_app.tsx"
 import Home from "./routes/index.tsx"
@@ -11,8 +12,17 @@ import { handler as rss } from "./routes/rss.xml.ts"
 import { handler as sitemap } from "./routes/sitemap.xml.ts"
 import { handler as llms } from "./routes/llms.txt.ts"
 import { blogLinkMiddleware } from "./blog.ts"
+import { postShotSizes, sizePictures } from "./body-pictures.ts"
 import { pageMiddleware } from "./middleware.ts"
 import type { State } from "./utils.ts"
+import LinkChipsScroll from "./islands/link-chips-scroll.tsx"
+import CodeCopy from "./islands/code-copy.tsx"
+
+// The build registers every island; a test registers the one it looks for.
+registerIslands({
+  "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll },
+  "./islands/code-copy.tsx": { default: CodeCopy },
+})
 
 const config = {
   apiUrl: "http://api:8000",
@@ -112,6 +122,11 @@ const LONG: PublicBlogPost = {
     { id: `detail`, text: `A detail`, depth: 3 },
     { id: `second`, text: `Second part`, depth: 2 },
   ],
+  segments: [{
+    kind: `html`,
+    html:
+      `<h2 id="first">First part</h2><h3 id="detail">A detail</h3><h2 id="second">Second part</h2>`,
+  }],
 }
 
 /** What the fake API answers, by path with its query; anything else is a 404. */
@@ -151,8 +166,8 @@ async function blogSite(answers: Answers, { newsletter = true } = {}) {
     .get("/sitemap.xml", sitemap.GET!)
     .get("/llms.txt", llms.GET!)
     .handler()
-  const get = async (path: string) => {
-    const response = await handler(new Request(`${site}${path}`), info)
+  const get = async (path: string, headers?: HeadersInit) => {
+    const response = await handler(new Request(`${site}${path}`, { headers }), info)
     return {
       status: response.status,
       type: response.headers.get("content-type"),
@@ -279,6 +294,51 @@ describe("the blog index", () => {
     expect(canonical(body)).toBe(`${site}/blog`)
   })
 
+  it("renders the topics as the library's link chips, the current one in semibold", async () => {
+    const { get } = await blogSite(listing([NEWER, OLDER]))
+    const { body } = await get("/blog?topic=Product")
+
+    const nav = body.match(/<nav aria-label="Topics"[\s\S]*?<\/nav>/)?.[0] ?? ``
+    expect(nav).toMatch(
+      /<a href="\/blog\?topic=Product" aria-current="page" class="[^"]*font-semibold/,
+    )
+    expect(nav).toMatch(/<a href="\/blog\?topic=Engineering" aria-current="false"/)
+    expect(textOf(nav).trim()).toBe(`All topics Engineering Product`)
+  })
+
+  it("marks All topics as the current chip when no topic is chosen", async () => {
+    const { get } = await blogSite(listing([NEWER, OLDER]))
+    const { body } = await get("/blog")
+
+    expect(linkNamed(body, `All topics`)).toContain(`aria-current="page"`)
+    expect(linkNamed(body, `Product`)).toContain(`aria-current="false"`)
+  })
+
+  it("renders no topic row when no post has a topic", async () => {
+    const { get } = await blogSite(listing([{ ...NEWER, topic: null }]))
+    const { body } = await get("/blog")
+
+    expect(body).toContain(`href="/blog/cron-jobs"`)
+    expect(body).not.toContain(`aria-label="Topics"`)
+    expect(body).not.toContain(`<!--island:`)
+  })
+
+  it("wires the topic chips with the link chips scroll island, which the page never hydrates otherwise", async () => {
+    const { get } = await blogSite(listing([NEWER, OLDER]))
+    const { body } = await get("/blog?topic=Product")
+
+    expect(body.match(/<!--island:\d+-->/g)).toHaveLength(1)
+  })
+
+  it("shows a feed icon, hidden from screen readers, before the RSS link's text", async () => {
+    const { get } = await blogSite(listing([NEWER]))
+    const { body } = await get("/blog")
+
+    const rss = body.match(/<a [^>]*data-e2e="blog-rss"[^>]*>([\s\S]*?)<\/a>/)?.[1] ?? ``
+    expect(rss).toMatch(/^<svg[^>]*aria-hidden="true"/)
+    expect(textOf(rss).trim()).toBe(`RSS feed`)
+  })
+
   it("says a topic has no posts yet, links back to all posts and keeps out of search", async () => {
     const { get } = await blogSite(listing([NEWER]))
     const { status, body } = await get("/blog?topic=Nothing")
@@ -345,6 +405,70 @@ describe("a blog post", () => {
     )
     expect(text).toContain(`In short One table holds every job. A failed job is tried again.`)
     expect(body).toContain(`<p>The worker <strong>wakes</strong> every second.</p>`)
+  })
+
+  it("gives a body picture from /shots/ its width and height", async () => {
+    const html = `<p><img src="/shots/palette-dark-800.webp" alt="The palette"></p>`
+    const post = { ...FULL, segments: [{ kind: `html` as const, html }] }
+    const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(body).toMatch(/<img src="\/shots\/palette-dark-800\.webp"[^>]* width="800" height="605"/)
+  })
+
+  it("edges a body picture in dark mode, as its text chunk is the body's Prose child (#807)", async () => {
+    const css = await Deno.readTextFile(new URL(`./styles.css`, import.meta.url))
+    const { body } = await blogSite(answers(FULL)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(css).toMatch(
+      /\.dark \[data-e2e="blog-post-body"\] > \.pc-prose img \{\s*border: 1px solid var\(--color-border-subtle\);/,
+    )
+    expect(body).toMatch(/data-e2e="blog-post-body"><div class="pc-prose[ "]/)
+  })
+
+  it("puts In short before the cover, so a phone shows it on the first screen (#807)", async () => {
+    const { body } = await blogSite(answers(FULL)).then(({ get }) => get("/blog/cron-jobs"))
+    const inShort = body.search(/>\s*In short\s*</)
+    const cover = body.indexOf(`data-e2e="blog-post-cover"`)
+
+    expect(inShort).toBeGreaterThan(0)
+    expect(cover).toBeGreaterThan(inShort)
+  })
+
+  it("still draws the cover of a post with no key points, and no In short box", async () => {
+    const post = { ...FULL, tldr: [] }
+    const { body } = await blogSite(answers(post)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(body).toContain(`data-e2e="blog-post-cover"`)
+    expect(body).not.toMatch(/>\s*In short\s*</)
+  })
+
+  it("loads the code-copy island for a real pre block but not for a preview tag", async () => {
+    const withCode = {
+      ...FULL,
+      segments: [{ kind: `html` as const, html: `<pre><code>npm test</code></pre>` }],
+    }
+    const withPreview = {
+      ...FULL,
+      segments: [{ kind: `html` as const, html: `<preview>not a code block</preview>` }],
+    }
+
+    const code = await blogSite(answers(withCode)).then(({ get }) => get("/blog/cron-jobs"))
+    const preview = await blogSite(answers(withPreview)).then(({ get }) => get("/blog/cron-jobs"))
+
+    expect(code.body).toContain(`<!--island:`)
+    expect(preview.body).not.toContain(`<!--island:`)
+  })
+
+  it("sizes the real palette picture that all nine translations of its post name", async () => {
+    const dir = new URL(`../../libs/server/blog/seed-posts/`, import.meta.url)
+    let found = 0
+    for await (const file of Deno.readDir(dir)) {
+      const text = file.isFile ? await Deno.readTextFile(new URL(file.name, dir)) : ``
+      if (text.includes(`](/shots/palette-dark-800.webp)`)) found++
+    }
+    expect(found).toBe(9)
+    expect(sizePictures(`<img src="/shots/palette-dark-800.webp" alt="">`, await postShotSizes()))
+      .toContain(`width="800" height="605"`)
   })
 
   it("shows a German post at its German address in German, as inLanguage de, with no alternate (#527)", async () => {
@@ -419,6 +543,61 @@ describe("a blog post", () => {
     const germanLine = versions((await get("/de/blog/hallo-welt")).body)
     expect(textOf(germanLine).trim()).toBe(`Auch verfügbar auf: English`)
     expect(germanLine).toContain(`href="/blog/cron-jobs"`)
+  })
+
+  it("gives each Also in link the site's focus ring (#759)", async () => {
+    const english = {
+      ...FULL,
+      translations: [
+        { language: `ja` as const, slug: `hello-ja` },
+        { language: `de` as const, slug: `hallo-welt` },
+      ],
+    }
+    const { get } = await blogSite({
+      ...listing([NEWER]),
+      [`/api/blog/posts/cron-jobs`]: () => Response.json({ post: english, readNext: [] }),
+    })
+    const line = (await get("/blog/cron-jobs")).body
+      .match(/<p[^>]*data-e2e="blog-post-translations"[\s\S]*?<\/p>/)?.[0] ?? ``
+    const classes = [...line.matchAll(/<a [^>]*class="([^"]*)"/g)].map((match) =>
+      match[1].split(` `)
+    )
+
+    expect(classes.length).toBe(2)
+    for (const names of classes) {
+      expect(names).toEqual(expect.arrayContaining([
+        `focus-visible:outline-hidden`,
+        `focus-visible:ring-2`,
+        `focus-visible:ring-focus`,
+        `focus-visible:ring-offset-2`,
+        `focus-visible:ring-offset-focus`,
+      ]))
+    }
+  })
+
+  it("keeps an Arabic post's inline code left to right and each language name on one line (#1146)", async () => {
+    const arabic = {
+      ...GERMAN_FULL,
+      slug: `marhaban`,
+      language: `ar` as const,
+      segments: [{ kind: `html` as const, html: `<p>ثبّت <code>@spy4x/platform</code> أولًا.</p>` }],
+      translations: [
+        { language: `en` as const, slug: `cron-jobs` },
+        { language: `zh-CN` as const, slug: `ni-hao` },
+      ],
+    }
+    const { get } = await blogSite({
+      ...listing([NEWER]),
+      [`/api/blog/posts/marhaban`]: () => Response.json({ post: arabic, readNext: [] }),
+    })
+    const { status, body } = await get("/ar/blog/marhaban")
+
+    expect(status).toBe(200)
+    expect(body).toContain(`<html lang="ar" dir="rtl"`)
+    expect(body).toContain(`<code dir="ltr">@spy4x/platform</code>`)
+    const line = body.match(/<p[^>]*data-e2e="blog-post-translations"[\s\S]*?<\/p>/)?.[0] ?? ``
+    expect(line.match(/<a /g)?.length).toBe(2)
+    expect(line.match(/<span class="whitespace-nowrap">[^<]*<a /g)?.length).toBe(2)
   })
 
   describe("keeps each list word on the line of the name it joins (#1476)", () => {
@@ -586,7 +765,27 @@ describe("a blog post", () => {
     })
     // A look-alike host is another site, not the site author's.
     expect(await author(`https://antonshubin.com.example.org/about`)).not.toHaveProperty(`@id`)
+    expect(await author(`https://evilantonshubin.com/about`)).not.toHaveProperty(`@id`)
     expect(await author(null)).toEqual({ "@type": `Person`, name: `Ada Lovelace` })
+  })
+
+  it("gives a post with no author name no author link or @id in its structured data (#739)", async () => {
+    const author = async (authorUrl: string | null) => {
+      const { body } = await (await blogSite(answers({ ...FULL, authorUrl, authorName: null })))
+        .get(
+          "/blog/cron-jobs",
+        )
+      return jsonLdGraph(body)[0].author
+    }
+    expect(await author(`https://antonshubin.com/about`)).toEqual({
+      "@type": `Person`,
+      name: `Seed`,
+    })
+    expect(await author(`https://ada.example.org/about`)).toEqual({
+      "@type": `Person`,
+      name: `Seed`,
+    })
+    expect(await author(null)).toEqual({ "@type": `Person`, name: `Seed` })
   })
 
   it("draws a cover file in all three widths at its real size, and shares the post's card at its full address (#733)", async () => {
@@ -600,7 +799,7 @@ describe("a blog post", () => {
     expect(img).toContain(
       `srcset="/blog/covers/cron-jobs-640.webp 640w, /blog/covers/cron-jobs-960.webp 960w, /blog/covers/cron-jobs.webp 1600w"`,
     )
-    expect(img).toContain(`sizes="(min-width: 720px) 672px, calc(100vw - 32px)"`)
+    expect(img).toContain(`sizes="(min-width: 544px) 512px, calc(100vw - 32px)"`)
     expect(img).toContain(`width="1600" height="900"`)
     expect(img).toContain(`alt="A clock over a server rack"`)
     expect(metaContent(body, "og:image")).toBe(`${site}/blog/og/cron-jobs.jpg`)
@@ -612,6 +811,29 @@ describe("a blog post", () => {
       width: 1600,
       height: 900,
     })
+  })
+
+  it("draws an SVG cover file once at its real size, with no srcset or sizes", async () => {
+    const post = { ...FULL, coverUrl: null, coverFile: `cron-jobs.svg` }
+    const { body } = await (await blogSite(answers(post))).get("/blog/cron-jobs")
+
+    const img = (body.match(/<img [^>]*data-e2e="blog-post-cover"[^>]*>/)?.[0] ?? ``)
+      .replace(/\?__v=\w+/g, ``)
+    expect(img).toContain(`src="/blog/covers/cron-jobs.svg"`)
+    expect(img).toContain(`width="1600" height="900"`)
+    expect(img).not.toContain(`srcset`)
+    expect(img).not.toContain(`sizes`)
+  })
+
+  it("marks the post's cover and every cover list with the classes the dark theme dims (#1483)", async () => {
+    const post = { ...FULL, coverUrl: null, coverFile: `cron-jobs.webp` }
+    const { get } = await blogSite(answers(post))
+    const page = (await get("/blog/cron-jobs")).body
+    const list = (await get("/blog")).body
+
+    expect(page).toMatch(/<img [^>]*class="[^"]*\bblog-cover\b[^>]*data-e2e="blog-post-cover"/)
+    expect(page).toMatch(/<ul [^>]*class="[^"]*\bblog-covers\b[^>]*data-e2e="post-list"/)
+    expect(list).toMatch(/<ul [^>]*class="[^"]*\bblog-covers\b[^>]*data-e2e="post-list"/)
   })
 
   it("links its related feature's page under the byline by the page's name, and nothing for an unknown one (#733)", async () => {
@@ -636,11 +858,19 @@ describe("a blog post", () => {
     }
   })
 
+  it("names the site, not Seed, in every language's related-feature label (#833)", async () => {
+    for (const language of LANGUAGES) {
+      const { default: catalog } = await import(`@i18n/site/${language}.ts`)
+      expect(catalog[`Blog.relatedFeature`], language).toContain(`{site}`)
+      expect(catalog[`Blog.relatedFeature`], language).not.toContain(`Seed`)
+    }
+  })
+
   it("shares the site's own image when the post has no cover", async () => {
     const { get } = await blogSite(answers(LONG))
     const { body } = await get("/blog/cron-jobs")
 
-    expect(metaContent(body, "og:image")).toBe(`${site}/og/home.png`)
+    expect(metaContent(body, "og:image")).toBe(`${site}${asset(`/og/home.png`)}`)
     expect(body).not.toContain(`data-e2e="blog-post-cover"`)
   })
 
@@ -664,6 +894,20 @@ describe("a blog post", () => {
     expect(short.body).not.toContain(`data-e2e="blog-post-toc"`)
   })
 
+  it("shows On this page under the post's header below 1280 px, and beside the post from 1280 px", async () => {
+    const long = (await (await blogSite(answers(LONG))).get("/blog/cron-jobs")).body
+    const short = (await (await blogSite(answers(FULL))).get("/blog/cron-jobs")).body
+    const inline = long.match(/<div class="([^"]*)" data-e2e="blog-post-toc-inline"/)?.[1]
+    const aside = long.match(/<aside class="([^"]*)" data-e2e="blog-post-toc"/)?.[1]
+
+    expect(inline?.split(` `)).toContain(`xl:hidden`)
+    expect(long.indexOf(`data-e2e="blog-post-toc-inline"`)).toBeGreaterThan(long.indexOf(`<h1`))
+    expect(long.indexOf(`data-e2e="blog-post-toc-inline"`)).toBeLessThan(long.indexOf(`id="first"`))
+    expect(aside?.split(` `)).toEqual(expect.arrayContaining([`hidden`, `xl:block`]))
+    expect(long.indexOf(`data-e2e="blog-post-toc"`)).toBeGreaterThan(long.indexOf(`</article>`))
+    expect(short).not.toContain(`blog-post-toc`)
+  })
+
   it("ends with the newsletter form while it is on, and the footer leaves its own out", async () => {
     const { get } = await blogSite(answers(FULL))
     const { body } = await get("/blog/cron-jobs")
@@ -673,11 +917,23 @@ describe("a blog post", () => {
     expect(body).not.toContain(`data-e2e="cta-github"`)
   })
 
+  it("puts the page view's form ticket in the post's newsletter form and in the footer's", async () => {
+    const { get } = await blogSite({
+      ...answers(FULL),
+      "/api/subscribers/ticket": () => Response.json({ ticket: `page-ticket` }),
+    })
+    const html = { accept: `text/html` }
+    const hiddenTicket = /<input[^>]*name="ticket"[^>]*value="page-ticket"/g
+
+    expect((await get("/blog/cron-jobs", html)).body.match(hiddenTicket)).toHaveLength(1)
+    expect((await get("/", html)).body.match(hiddenTicket)).toHaveLength(1)
+  })
+
   it("puts the newsletter and read next in the post's column, under a heading smaller than the title (#416)", async () => {
     const { get } = await blogSite(answers(FULL))
     const { body } = await get("/blog/cron-jobs")
 
-    // Each block is the same gutter around the same centred 42 rem column, so at any width the
+    // Each block is the same gutter around the same centred 32 rem column, so at any width the
     // article, the newsletter and "Read next" start at one left edge.
     const column = (hook: string) =>
       body.match(new RegExp(`<div class="([^"]*)"[^>]*data-e2e="${hook}"`))?.[1] ??
@@ -685,7 +941,7 @@ describe("a blog post", () => {
     const article = body.match(/<div class="(mx-auto[^"]*)"[^>]*>\s*<article/)?.[1]
     for (const classes of [article, column(`blog-post-newsletter`), column(`blog-read-next`)]) {
       expect(classes?.split(` `)).toEqual(
-        expect.arrayContaining([`mx-auto`, `w-full`, `max-w-2xl`]),
+        expect.arrayContaining([`mx-auto`, `w-full`, `max-w-lg`]),
       )
     }
     const heading = body.match(/<h2 id="post-news" class="([^"]*)"/)?.[1] ?? ``
@@ -711,6 +967,22 @@ describe("a blog post", () => {
     expect(linkNamed(readNext, `All posts`)).toContain(`href="/blog"`)
   })
 
+  for (const newsletter of [true, false]) {
+    it(`leaves one band's bottom padding between the call to action and read next, newsletter ${newsletter ? `on` : `off`} (#759)`, async () => {
+      const { get } = await blogSite(answers(FULL), { newsletter })
+      const { body } = await get("/blog/cron-jobs")
+
+      const sections = [...body.matchAll(/<section\b[^>]*>/g)].map((match) => match[0])
+      const at = sections.findIndex((tag) => tag.includes(`data-e2e="blog-read-next"`))
+      const spacing = (tag: string) =>
+        (tag.match(/class="([^"]*)"/)?.[1] ?? ``).split(` `).filter((name) =>
+          /^(lg:)?p[tby]-/.test(name)
+        )
+      expect(spacing(sections[at - 1])).toEqual([`py-12`, `lg:py-16`])
+      expect(spacing(sections[at])).toEqual([`pb-12`, `lg:pb-16`])
+    })
+  }
+
   it("answers 404 This post isn't here for a post that is not live", async () => {
     const { get, asked } = await blogSite(listing([NEWER]))
     const { status, body } = await get("/blog/draft-pricing-notes")
@@ -722,6 +994,22 @@ describe("a blog post", () => {
     expect(body).toContain(`href="/blog"`)
     expect(metaContent(body, "robots")).toBe("noindex, nofollow")
   })
+
+  for (const prefix of [``, `/ru`, `/de`]) {
+    it(`names one language prefix in the canonical address and language links of a missing post at ${prefix}/blog (#759)`, async () => {
+      const { get } = await blogSite(listing([NEWER]))
+      const { status, body } = await get(`${prefix}/blog/no-such-post-xyz`)
+
+      expect(status).toBe(404)
+      expect(canonical(body)).toBe(`${site}${prefix}/blog/no-such-post-xyz`)
+      const languageLinks = [...body.matchAll(/<a [^>]*hreflang="([^"]+)"[^>]*>/g)]
+      expect(languageLinks.length).toBeGreaterThan(0)
+      for (const [link, language] of languageLinks) {
+        const own = language === `en` ? `` : `/${language}`
+        expect(link).toContain(`href="${own}/blog/no-such-post-xyz"`)
+      }
+    })
+  }
 
   it("answers 404 for an address that is no slug without asking the API", async () => {
     const { get, asked } = await blogSite(listing([NEWER]))

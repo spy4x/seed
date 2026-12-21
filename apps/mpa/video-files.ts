@@ -29,7 +29,7 @@ export function videoFiles(
   async function locate(folder: VideoFolder): Promise<URL | undefined> {
     for (const path of folder.paths) {
       const url = new URL(path, base)
-      if (await runtimeFileSystem.exists(fromFileUrl(url))) return url
+      if ((await runtimeFileSystem.stat?.(fromFileUrl(url)))?.isDirectory) return url
     }
     console.warn(`${folder.name} is missing: its videos answer 404`)
   }

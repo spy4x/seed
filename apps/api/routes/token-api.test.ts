@@ -121,7 +121,9 @@ describe("token API", () => {
   })
 
   it("accepts tag ids on a created note and ignores the ones the group does not have", async () => {
-    const { app, notes } = buildApp()
+    const { app, notes, tags } = buildApp()
+    const tagId = uuidV7()
+    await tags.create({ groupId, id: tagId, name: "Work", color: "#4b5563" }, OWNER)
     const response = await app.request(`${API}/groups/${groupId}/notes`, {
       method: "POST",
       headers: headers(WRITER),
@@ -129,12 +131,14 @@ describe("token API", () => {
         id: uuidV7(),
         title: "Tagged",
         body: "",
-        tagIds: [uuidV7()],
+        tagIds: [tagId, uuidV7()],
       }),
     })
 
     expect(response.status).toBe(201)
-    expect(((await response.json()) as { note: { tagIds: string[] } }).note.tagIds).toEqual([])
+    expect(((await response.json()) as { note: { tagIds: string[] } }).note.tagIds).toEqual([
+      tagId,
+    ])
     expect([...notes.notes.values()].map((note) => note.title)).toEqual(["Tagged"])
   })
 

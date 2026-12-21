@@ -5,6 +5,7 @@ import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import type { OutboxEvent } from "@spy4x/server/outbox"
+import { QuotaDecision } from "@spy4x/server/quota"
 import {
   CATALOG_AUDIT_KINDS,
   CATALOG_INDEXNOW_JOB,
@@ -28,6 +29,10 @@ import type { IndexNowSetup } from "@server/jobs/indexnow.ts"
 import { IMAGE_PROCESS_JOB } from "@server/files/images.ts"
 import { createAdminCatalog } from "../../apps/api/routes/admin/catalog.ts"
 import {
+  CATALOG_AI_PRINCIPAL,
+  createCatalogAiMeter,
+} from "../../apps/api/routes/admin/catalog-posts.ts"
+import {
   createPublicCatalogReads,
   createPublicCatalogRoute,
 } from "../../apps/api/routes/catalog.ts"
@@ -38,7 +43,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * their audit rows, the version check, retried creates, colours, sizes and sold-out sizes, photos
  * and their images, categories, and what the public website may read.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -380,9 +385,14 @@ Deno.test(`an item keeps ${CATALOG_PHOTOS_MAX} photos at most`, async () => {
 
 /**
  * The admin's catalog service over `sql`, with a file store that records every key stored and
- * deleted. `onPut` runs inside each put, so a test can act while bytes are being stored.
+ * deleted. `onPut` runs inside each put, so a test can act while bytes are being stored. With
+ * `deleteFails` every delete is recorded, then rejected, as by a store that does not answer.
  */
-function uploads(sql: postgres.Sql, onPut: () => Promise<unknown> = () => Promise.resolve()) {
+function uploads(
+  sql: postgres.Sql,
+  onPut: () => Promise<unknown> = () => Promise.resolve(),
+  deleteFails = false,
+) {
   const stored: string[] = []
   const deleted: string[] = []
   const files = {
@@ -390,7 +400,9 @@ function uploads(sql: postgres.Sql, onPut: () => Promise<unknown> = () => Promis
       stored.push(key)
       await onPut()
     },
-    delete: (key: string) => (deleted.push(key), Promise.resolve()),
+    delete: (key: string) => (
+      deleted.push(key), deleteFails ? Promise.reject(new Error(`store down`)) : Promise.resolve()
+    ),
     read: () => Promise.resolve(null),
   }
   const settings = { currency: `USD`, languages: [`en`, `vi`] }
@@ -559,6 +571,54 @@ Deno.test(`a photo over the item's limit is refused, and its bytes deleted`, asy
     expect(await refusal(() => catalog.addPhoto(item.id, uuidV7(), BYTES, actor))).toBe(`TOO_MANY`)
     expect(stored).toHaveLength(1)
     expect(deleted).toEqual(stored)
+  })
+})
+
+/** The object keys waiting in `file_deletions`, in order. */
+async function queuedDeletions(sql: postgres.Sql): Promise<string[]> {
+  const rows = await sql<{ objectKey: string }[]>`
+    SELECT object_key FROM file_deletions ORDER BY object_key
+  `
+  return rows.map((row) => row.objectKey)
+}
+
+Deno.test(`bytes no photo keeps are queued for the worker when the store fails to delete them`, async () => {
+  await withSchema(async (sql) => {
+    const actor = await operator(sql)
+    const failing = uploads(sql, undefined, true)
+    const item = await failing.catalog.createItem(uuidV7(), jacket().fields, actor)
+    const id = uuidV7()
+    const first = await failing.catalog.addPhoto(item.id, id, BYTES, actor)
+    // A retry of a kept photo still answers that photo.
+    expect(await failing.catalog.addPhoto(item.id, id, BYTES, actor)).toEqual(first)
+    expect(failing.deleted).toEqual([failing.stored[1]])
+
+    // An item that goes while its photo is stored still answers null.
+    const other = await failing.catalog.createItem(
+      uuidV7(),
+      jacket({ slug: `other` }).fields,
+      actor,
+    )
+    const gone = uploads(sql, () => sql`DELETE FROM catalog_items WHERE id = ${other.id}`, true)
+    expect(await gone.catalog.addPhoto(other.id, uuidV7(), BYTES, actor)).toBeNull()
+    expect(gone.deleted).toEqual(gone.stored)
+
+    expect(await queuedDeletions(sql)).toEqual([failing.stored[1], gone.stored[0]].sort())
+  })
+})
+
+Deno.test(`a refused photo whose bytes the store fails to delete is queued, and still refused`, async () => {
+  await withSchema(async (sql) => {
+    const { catalog, stored, deleted } = uploads(sql, undefined, true)
+    const actor = await operator(sql)
+    const item = await catalog.createItem(uuidV7(), jacket().fields, actor)
+    for (let n = 0; n < CATALOG_PHOTOS_MAX; n++) {
+      await catalog.addPhoto(item.id, uuidV7(), BYTES, actor)
+    }
+    stored.length = 0
+    expect(await refusal(() => catalog.addPhoto(item.id, uuidV7(), BYTES, actor))).toBe(`TOO_MANY`)
+    expect(deleted).toEqual(stored)
+    expect(await queuedDeletions(sql)).toEqual(stored)
   })
 })
 
@@ -779,12 +839,15 @@ Deno.test(`the website's list shows each item's sizes and colours, sold out when
         soldOut: [{ colourId: null, sizeId: short }],
       }).fields,
     )
-    // Colours only, all sold out.
-    const green = uuidV7()
+    // Colours only: the green is sold out, the grey not.
+    const [green, grey] = [uuidV7(), uuidV7()]
     await publish(
       jacket({
         slug: `scarf`,
-        colours: [{ id: green, name: { en: `Green` }, swatch: `#00aa00` }],
+        colours: [
+          { id: green, name: { en: `Green` }, swatch: `#00aa00` },
+          { id: grey, name: { en: `Grey` }, swatch: `#888888` },
+        ],
         sizes: [],
         soldOut: [{ colourId: green, sizeId: null }],
       }).fields,
@@ -798,10 +861,18 @@ Deno.test(`the website's list shows each item's sizes and colours, sold out when
       colours: [],
     })
     expect(bySlug.get(`scarf`)).toMatchObject({
-      stock: `sold-out`,
+      stock: `some-sold-out`,
       sizes: [],
-      colours: [{ name: { en: `Green` }, swatch: `#00aa00`, soldOut: true }],
+      colours: [
+        { name: { en: `Green` }, swatch: `#00aa00`, soldOut: true },
+        { name: { en: `Grey` }, swatch: `#888888`, soldOut: false },
+      ],
     })
+    const scarf = await readPublicItem(sql, `scarf`)
+    expect(scarf?.colours.map(({ id, soldOut }) => ({ id, soldOut }))).toEqual([
+      { id: green, soldOut: true },
+      { id: grey, soldOut: false },
+    ])
     expect(three.queries).toBe(one.queries)
     expect(three.queries).toBe(5)
   })
@@ -861,6 +932,38 @@ Deno.test(`sources keep their order and utm_source, and a deleted one takes its 
       CATALOG_AUDIT_KINDS.sourceUpdated,
       CATALOG_AUDIT_KINDS.sourceDeleted,
     ])
+  })
+})
+
+Deno.test(`a source's tone note stays through an edit that sends none, and an empty one clears it`, async () => {
+  await withSchema(async (sql) => {
+    const actor = await operator(sql)
+    const catalog = new PostgresCatalog(sql)
+    const id = uuidV7()
+    const fields = { name: `Zalo group A`, slug: `zalo-a` }
+    expect(await catalog.createSource(id, fields, actor)).toMatchObject({ tone: `` })
+    await catalog.updateSource(id, 1, { ...fields, tone: `Short and warm.` }, actor)
+    expect(await catalog.updateSource(id, 2, fields, actor)).toMatchObject({
+      tone: `Short and warm.`,
+      version: 3,
+    })
+    expect(await catalog.updateSource(id, 3, { ...fields, tone: `` }, actor)).toMatchObject({
+      tone: ``,
+    })
+  })
+})
+
+Deno.test(`two post requests at the edge of the token cap never both pass`, async () => {
+  await withSchema(async (sql) => {
+    const meter = createCatalogAiMeter(sql, {
+      baseUrl: `https://llm.example/v1`,
+      model: `small`,
+      apiKey: `unused`,
+      monthlyTokens: 1_000,
+    })
+    const reserve = () => meter.reserve(CATALOG_AI_PRINCIPAL, 600)
+    const decisions = (await Promise.all([reserve(), reserve()])).map((state) => state.decision)
+    expect(decisions.filter((decision) => decision === QuotaDecision.Allowed)).toHaveLength(1)
   })
 })
 

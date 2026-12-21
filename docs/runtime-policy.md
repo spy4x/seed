@@ -16,7 +16,8 @@ This policy replaces the "Deno only" rule of
   `infra/scripts` use `deno` and `deno task`. Tests stay on `Deno.test`. The runtime review due
   2027-01-10 decides whether that changes.
 - **Node and Bun may be used to test code that already runs on them**, and for the per-runtime
-  smoke test in CI (`tests/runtimes/smoke.sh`). The API, the worker and the website start on Node
+  smoke test in CI (`tests/runtimes/smoke.sh`, which a pull request runs only when it changes
+  what they read). The API, the worker and the website start on Node
   and Bun ([#748](https://github.com/spy4x/seed/issues/748),
   [#623](https://github.com/spy4x/seed/issues/623)): `APP_RUNTIME` picks the runtime
   ([apps.md, "Runtime"](apps.md#runtime)).

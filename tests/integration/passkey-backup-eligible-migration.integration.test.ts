@@ -8,7 +8,7 @@ import { applyMigrations, migrationNames } from "./migrations.ts"
 
 /**
  * The migration that adds a passkey's backup-eligible flag, on a database that already holds
- * passkeys. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it
+ * passkeys. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it
  * fails when they are missing rather than skipping.
  */
 

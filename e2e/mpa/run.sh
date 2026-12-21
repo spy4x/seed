@@ -23,7 +23,8 @@ SPA_PORT=${SPA_PORT:-8002}
 SITE_PORT=$SPA_PORT
 export FRONT_PORT API_PORT MPA_PORT SPA_PORT SITE_PORT
 
-# The API reads vapid.json from its working directory. Reuse existing keys; never replace them, and
+# The API and the worker read vapid.json from their working directory. Reuse existing keys; never
+# replace them, and
 # never leave a file in infra/configs/ that was not there. Checked before the trap below, which
 # deletes the root vapid.json: only one this script made.
 if [ -e vapid.json ]; then
@@ -76,7 +77,6 @@ export DOMAIN="127.0.0.1:$FRONT_PORT"
 # origin, and needs no name the CI container's resolver would have to know.
 export MPA_DOMAIN="127.0.0.1:$MPA_PORT"
 export DEV_EMAIL=dev@example.com
-export TIMEZONE=Etc/UTC
 export RATE_LIMITER_WINDOW_MS=60000
 export RATE_LIMITER_STRICT_LIMIT=1000
 export RATE_LIMITER_LIMIT=5000

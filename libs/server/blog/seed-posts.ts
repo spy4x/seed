@@ -3,6 +3,7 @@ import { type } from "arktype"
 import { extract } from "@std/front-matter/yaml"
 import { fromFileUrl, join } from "@std/path"
 import type { FileSystemPort } from "@spy4x/platform/server"
+import { createLogger, type Logger } from "@spy4x/platform/universal/logger"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import {
@@ -34,13 +35,13 @@ export const SEED_POSTS_DIR = fromFileUrl(new URL(`./seed-posts/`, import.meta.u
 const NOT_A_POST = `README.md`
 
 /**
- * The folder of the posts' covers, inside {@link SEED_POSTS_DIR}: `<name>.webp`, `<name>-960.webp`
- * and `<name>-640.webp`.
+ * The folder of the posts' covers, inside {@link SEED_POSTS_DIR}: `<name>.svg`, or a product's
+ * older `<name>.webp`, `<name>-960.webp` and `<name>-640.webp`.
  */
 export const SEED_COVERS_DIR = join(SEED_POSTS_DIR, `covers`)
 
-/** A post file's `cover`: a WebP file in `covers/`, named as a slug. */
-const COVER_PATTERN = /^covers\/([a-z0-9]+(?:-[a-z0-9]+)*\.webp)$/
+/** A post file's `cover`: an SVG or WebP file in `covers/`, named as a slug. */
+const COVER_PATTERN = /^covers\/([a-z0-9]+(?:-[a-z0-9]+)*\.(?:svg|webp))$/
 
 /** How many "In short" points a Seed post has: two to four. */
 export const SEED_TLDR_MIN = 2
@@ -102,7 +103,7 @@ const frontMatterSchema = type({
 /**
  * Parses one post file named `file`. Throws {@link SeedPostError} for missing or unknown front
  * matter, a field the blog's own checks refuse, a name other than `<slug>.md`, an empty body, a
- * `cover` that is no WebP file in `covers/`, or fewer than {@link SEED_TLDR_MIN} or more than
+ * `cover` that is no SVG or WebP file in `covers/`, or fewer than {@link SEED_TLDR_MIN} or more than
  * {@link SEED_TLDR_MAX} "In short" points. A cover, its description and an intro are required
  * of Seed's own posts, unlike the admin app's; a translation names no cover, it shares its
  * original's.
@@ -122,12 +123,15 @@ export function parseSeedPost(file: string, text: string): SeedPost {
   if (front.cover !== undefined) {
     const match = COVER_PATTERN.exec(front.cover)
     if (!match) {
-      throw new SeedPostError(file, `cover: a WebP file in covers/, such as covers/<slug>.webp`)
+      throw new SeedPostError(
+        file,
+        `cover: an SVG or WebP file in covers/, such as covers/<slug>.svg`,
+      )
     }
     coverFile = match[1]
   }
   if (translationOf === null && coverFile === null) {
-    throw new SeedPostError(file, `cover: every post has one, such as covers/<slug>.webp`)
+    throw new SeedPostError(file, `cover: every post has one, such as covers/<slug>.svg`)
   }
   if (translationOf !== null && coverFile !== null) {
     throw new SeedPostError(file, `cover: a translation shares its original's; remove it`)
@@ -322,6 +326,7 @@ export async function upsertSeedPosts(
   sql: postgres.Sql,
   posts: readonly SeedPost[],
   now = new Date(),
+  log: Logger = createLogger({ fields: { service: `blog` } }),
 ): Promise<number> {
   const ordered = [...posts].sort((a, b) =>
     Number(a.translationOf !== null) - Number(b.translationOf !== null)
@@ -340,7 +345,7 @@ export async function upsertSeedPosts(
         FOR UPDATE
       `
       const skip = (why: string) => {
-        console.warn(`Seed post file "${post.file}" skipped: ${why}`)
+        log.warn(`Seed post file skipped`, { file: post.file, why })
         skipped.add(post.fields.slug)
       }
       if (!existing) {
@@ -403,7 +408,7 @@ export async function upsertSeedPosts(
         await tx`
           UPDATE blog_posts SET
             title = ${w.title}, seo_title = ${w.seoTitle}, description = ${w.description},
-            tldr = ${tx.array(w.tldr)}::text[], topic = ${w.topic}, cover_url = ${w.coverUrl},
+            tldr = ${w.tldr}::text[], topic = ${w.topic}, cover_url = ${w.coverUrl},
             cover_alt = ${w.coverAlt}, cover_file = ${w.coverFile}, intro = ${w.intro},
             related_feature = ${w.relatedFeature}, author_url = ${w.authorUrl},
             body_md = ${w.bodyMd}, language = ${w.language},
@@ -424,7 +429,7 @@ export async function upsertSeedPosts(
             crossposted_at, created_at, updated_at
           ) VALUES (
             ${id}, ${w.slug}, ${w.title}, ${w.seoTitle}, ${w.description},
-            ${tx.array(w.tldr)}::text[], ${w.topic}, ${w.coverUrl}, ${w.coverAlt}, ${w.coverFile},
+            ${w.tldr}::text[], ${w.topic}, ${w.coverUrl}, ${w.coverAlt}, ${w.coverFile},
             ${w.intro}, ${w.relatedFeature}, ${w.authorUrl}, ${w.bodyMd}, ${w.language},
             ${w.translationOf}, ${w.status}, ${w.publishAt}, ${w.publishedAt}, NULL,
             ${w.authorName}, ${w.newsletterList}, ${w.newsletterSentAt}, ${w.crosspostedAt},
@@ -455,8 +460,14 @@ export async function loadDemoBlogPosts(
     fs: Pick<FileSystemPort, `readDir` | `readText`>
     dir?: string
     now?: Date
+    log?: Logger
   },
 ): Promise<number> {
   if (!options.demo) return 0
-  return await upsertSeedPosts(sql, await readSeedPosts(options.fs, options.dir), options.now)
+  return await upsertSeedPosts(
+    sql,
+    await readSeedPosts(options.fs, options.dir),
+    options.now,
+    options.log,
+  )
 }

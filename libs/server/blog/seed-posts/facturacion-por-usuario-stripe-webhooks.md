@@ -11,7 +11,7 @@ tldr:
   - "El id de cada evento se guarda en la misma transacción que lo aplica: una repetición no cambia nada y un fallo deshace ambas cosas para que Stripe lo reintente."
   - "Un evento antiguo nunca devuelve un plan atrás, y una tarea nocturna corrige cualquier número de asientos que se haya desviado."
 topic: A fondo
-intro: "Cobrar por usuario parece un solo número: miembros por precio. Lo difícil es que ese número siga siendo correcto mientras la gente entra, Stripe se cae y los webhooks llegan dos veces o desordenados. Así lo hace Seed, con el código real."
+intro: "Cobrar por usuario parece un solo número: miembros por precio. Lo difícil es que ese número siga siendo correcto mientras la gente entra, Stripe se cae y los webhooks llegan dos veces o desordenados. Seed lo consigue sin confiar en una sola llamada ni en un solo webhook."
 coverAlt: "Una fila de butacas de teatro violetas, cada una con una planta en maceta, mientras un brote nuevo baja colgado de un hilo hacia una butaca más."
 relatedFeature: billing
 author: Anton Shubin
@@ -20,14 +20,14 @@ publishAt: 2026-11-05T09:00:00Z
 newsletter: true
 ---
 
-¿Cómo cobras un SaaS por usuario con Stripe sin que la factura se aleje del equipo real? En Seed,
-la cantidad de la suscripción es simplemente el número de miembros del grupo, y la app no confía en
-una sola llamada ni en un solo webhook para mantenerla. El cambio de miembros se guarda primero;
-una tarea que se reintenta pide a Stripe la nueva cantidad; cada webhook se registra por su id de
-evento en la misma transacción que lo aplica; y una tarea nocturna arregla lo que se haya escapado.
+Para cobrar un SaaS por usuario con Stripe sin que la factura se aleje del equipo real, no confíes
+en una sola llamada ni en un solo webhook para mantener la cuenta. En Seed, la cantidad de la
+suscripción es simplemente el número de miembros del grupo. El cambio de miembros se guarda
+primero; una tarea que se reintenta pide a Stripe la nueva cantidad; cada webhook se registra por
+su id de evento en la misma transacción que lo aplica; y una tarea nocturna arregla lo que se haya
+escapado. Un webhook que Stripe envía dos veces se aplica una sola vez.
 
-Este artículo es para quien añade facturación por equipos a un SaaS, y para quien ya sufrió un
-handler de webhooks que funcionaba bien hasta que Stripe lo reintentó. Todo está en el
+Todo está en el
 [código de Seed](https://github.com/spy4x/seed), con licencia MIT, y cito las líneas reales.
 
 ## ¿Qué significa facturar por usuario en Seed?
@@ -41,8 +41,8 @@ su propietario. El catálogo tiene dos planes ([`PLANS`](https://github.com/spy4
 | Pro  | 9,00 € por miembro al mes | hasta 50 | 14 días |
 
 «Por miembro» significa que la cantidad de la suscripción en Stripe es el número de miembros del
-grupo, incluido el propietario. Es el mismo número que usa el límite de 50, así que un asiento se
-define una vez y no de dos formas que discrepan. Una invitación pendiente no reserva asiento;
+grupo, incluido el propietario. Es el mismo número que usa el límite de 50, así que un asiento tiene
+la misma definición en todas partes. Una invitación pendiente no reserva asiento;
 aceptarla, sí.
 
 Esto es lo que paga un equipo con los precios de la demo. Mueve el control:
@@ -81,13 +81,20 @@ if (!result.ok) {
 
 Tres detalles sostienen todo:
 
-1. **La cantidad se lee cuando la tarea se ejecuta**, no cuando se encoló. Cinco personas que entran
-   en un minuto necesitan una llamada correcta, no cinco compitiendo.
-2. **La clave de idempotencia nombra la tarea y la cantidad.** Si Stripe aplicó el cambio y la
-   respuesta se perdió, el reintento envía la misma clave y Stripe devuelve el primer resultado en
-   lugar de aplicarlo dos veces.
-3. **Un fallo lanza un error.** El sistema de tareas reintenta tras 1 s, 2 s, 4 s y así, con hasta
-   15 minutos entre intentos, 20 veces, unas dos horas y media ([jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)).
+1. La tarea lee la cantidad cuando se ejecuta. Así, cada llamada envía la cantidad de ese momento,
+   nunca una anterior.
+2. La clave de idempotencia nombra la tarea y la cantidad. Si Stripe aplicó el cambio y la respuesta
+   se perdió, el reintento envía la misma clave y Stripe devuelve el primer resultado sin volver a
+   aplicar el cambio.
+3. Un fallo lanza un error, y el sistema de tareas reintenta con este calendario
+   ([jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)):
+
+| Reintento                   | Valor                  |
+| --------------------------- | ---------------------- |
+| Espera entre intentos       | 1 s, el doble cada vez |
+| Espera más larga            | 15 minutos             |
+| Intentos                    | 20                     |
+| Todos los reintentos juntos | unas dos horas y media |
 
 El cambio de cantidad pide a Stripe `proration_behavior=create_prorations`, su
 [valor por defecto](https://docs.stripe.com/billing/subscriptions/prorations): el resto del periodo
@@ -96,15 +103,15 @@ cuenta. Las cuentas de dinero que no escribo son cuentas que no puedo equivocar.
 
 ## ¿Y si la sincronización nunca llega?
 
-Hay dos caminos más, porque dos horas y media de reintentos no son «para siempre»:
+Una caída de Stripe puede durar más que todos los reintentos, así que hay dos caminos más.
 
-- **El webhook también lo comprueba.** Cuando Stripe informa de una suscripción cuya cantidad no
-  coincide con el número de miembros, la misma transacción que guarda el evento encola una
-  sincronización. Así se corrige un checkout abierto antes de que alguien entrara.
-- **Una tarea nocturna revisa todos los grupos de pago.** A las 03:00, la limpieza busca cada
-  suscripción por miembro cuya cantidad guardada no coincide con el grupo y encola una
-  sincronización. Eso cubre una caída larga de Stripe y un cambio sin evento del grupo, como un
-  miembro que borra su cuenta.
+El webhook también lo comprueba. Cuando Stripe informa de una suscripción cuya cantidad no coincide
+con el número de miembros, la misma transacción que guarda el evento encola una sincronización. Así
+se corrige un checkout abierto antes de que alguien entrara.
+
+Una tarea nocturna revisa todos los grupos de pago. A las 03:00, la limpieza busca cada suscripción
+por miembro cuya cantidad guardada no coincide con el grupo y encola una sincronización. Eso cubre
+una caída larga de Stripe y un cambio sin evento del grupo, como un miembro que borra su cuenta.
 
 Así que los asientos quedan bien tras el siguiente cambio, el siguiente webhook o la siguiente
 noche, lo que llegue antes. Lo prefiero a un diseño que solo acierta si todas las llamadas salen
@@ -119,7 +126,9 @@ handler que suma un asiento o envía un correo en cada entrega lo hará dos vece
 El webhook de Seed hace tres cosas en un orden fijo. Primero, la firma: el adaptador
 [`@spy4x/billing`](https://jsr.io/@spy4x/billing) comprueba la cabecera `Stripe-Signature` contra el
 cuerpo sin procesar, con una ventana de cinco minutos, antes de leer un byte de JSON. Una firma
-inválida recibe `400`. Después, todo ocurre en una transacción de Postgres que empieza registrando
+inválida recibe `400`.
+
+Después, todo ocurre en una transacción de Postgres que empieza registrando
 el id del evento ([`postgres-billing-repository.ts`](https://github.com/spy4x/seed/blob/main/libs/server/billing/postgres-billing-repository.ts)):
 
 ```ts
@@ -161,9 +170,11 @@ evento más antiguo no coincide con ninguna fila y no cambia nada. Una segunda r
 `WHERE` impide que una suscripción nueva que no paga (por ejemplo, con un cobro fallido tardío)
 sustituya a una que sí paga.
 
-Te cuento el límite sin rodeos. La documentación de Stripe dice que no se use `created` para ordenar
-eventos, porque va en segundos enteros. Seed lo usa solo como freno contra los retrocesos, nunca
-para detectar duplicados, que es para lo que sirve el id del evento. Dos eventos del mismo tipo en
+Conozco un límite. La documentación de Stripe dice que no se use `created` para ordenar eventos,
+porque va en segundos enteros. Seed lo usa solo como freno contra los retrocesos; los duplicados los
+detecta el id del evento.
+
+Dos eventos del mismo tipo en
 el mismo segundo que llegan al revés todavía dejan guardado el antiguo, hasta que el siguiente
 evento o un cambio en el portal lo corrige. Ese caso está escrito en
 [la documentación de facturación](/es/docs/billing-lifecycle#known-limits), y el arreglo espera a
@@ -183,16 +194,17 @@ asientos por cada grupo desviado».
 
 Para que lo sepas antes de construir sobre él:
 
-- **Un plan de pago, mensual, por miembro.** Sin cobro por uso ni medido, sin niveles. Añadir un plan
-  son cinco pasos en [Plans and limits](/es/docs/billing-plans).
-- **Solo Stripe.** El código habla con una interfaz de proveedor, pero Stripe es el único adaptador
-  que existe. También puedes apagar la facturación, y entonces cada grupo tiene todas las funciones.
-- **`invoice.paid` e `invoice.payment_failed` se guardan, pero aún no cambian nada.** El plan sigue
-  el estado de la propia suscripción.
-- **El dinero se queda en Stripe.** La app guarda lo que dicen los webhooks y nunca decide un plan
-  por su cuenta.
+- Hay un plan de pago, mensual, por miembro. No hay cobro por uso ni medido, ni niveles. Añadir un
+  plan son cinco pasos en [Plans and limits](/es/docs/billing-plans).
+- Funciona solo con Stripe. El código habla con una interfaz de proveedor, pero Stripe es el único
+  adaptador que existe. También puedes apagar la facturación, y entonces cada grupo tiene todas las
+  funciones.
+- `invoice.paid` e `invoice.payment_failed` se guardan, pero aún no cambian nada. El plan sigue el
+  estado de la propia suscripción.
+- El dinero se queda en Stripe. La app guarda lo que dicen los webhooks y nunca decide un plan por su
+  cuenta.
 
-## Pruébalo
+## ¿Cómo lo pruebo?
 
 Abre la [demo](https://app.seedsaas.com), crea un grupo y mira su pestaña Facturación; invita a
 alguien y verás el precio del asiento antes de enviar. La versión corta está en la

@@ -11,7 +11,7 @@ tldr:
   - Expect gaps. Social sign-in, passkeys and push don't work in the wrapper, the iOS app sells nothing, and both stores may refuse an app that is mostly a website.
 topic: Deep dive
 intro: "Seed now has an Android and an iOS app, and neither is a rewrite: both open the web app by its address inside a small Capacitor wrapper. Here is the whole wrapper, the one iOS setting that decides whether it works offline, and what doesn't work yet."
-cover: covers/turn-web-app-into-android-and-ios-apps.webp
+cover: covers/turn-web-app-into-android-and-ios-apps.svg
 coverAlt: "Two empty wooden frames, a tall one and a narrow one, stand on a ledge in front of a garden bed, with one violet plant seen through the tall frame."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -147,7 +147,7 @@ most ten domains. `limitsNavigationsToAppBoundDomains` turns the restriction on.
 app, so it can hide everything that sells.
 
 Change your domain and forget the plist, and the app still opens, but it quietly works only
-online. Nobody ever reports that bug, because it looks like bad Wi-Fi. So `tests/ios-app.test.ts`
+online. Nobody ever reports that bug, because it looks like bad Wi-Fi. So `tests/native-apps.test.ts`
 fails when the host the app opens is missing from the list. The details are in
 [`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md).
 

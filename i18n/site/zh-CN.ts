@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "GitHub 源码",
   "SiteFooter.issue": "报告问题",
   "SiteFooter.quickStart": "快速开始",
-  "SiteFooter.apiDocs": "API 文档",
   "SiteFooter.docs": "文档",
   "SiteFooter.changelog": "更新日志",
   "SiteFooter.status": "目前已完成的功能",
@@ -55,6 +54,7 @@ export default {
   "ErrorPage.hire": "请我开发你的产品",
   "ErrorPage.report": "如果是本站的某个链接把你带到这里的，请<issues>在 GitHub 上告诉我</issues>。",
   "ErrorPage.retry": "重试",
+  "ErrorPage.suggestions": "你可能在找",
   "SubscribeFailure.subscribe": "无法发送链接",
   "SubscribeFailure.confirm": "无法确认你的订阅，请过一分钟再试。",
   "SubscribeFailure.unsubscribe": "无法为你退订，请过一分钟再试。",
@@ -65,6 +65,9 @@ export default {
   "SubscribeForm.email": "邮箱",
   "SubscribeForm.sending": "正在发送…",
   "SubscribeForm.submit": "订阅",
+  "SubscribeForm.botCheckHandoff": "还差一步：下方的验证通过后，请再次点击“订阅”。",
+  "SubscribeForm.botCheckRefused": "请先完成人机验证，然后重试。",
+  "SubscribeForm.botCheckNoScript": "人机验证需要 JavaScript。请在浏览器中启用它后再订阅。",
   "SubscriptionConfirm.askAgain": "重新获取链接",
   "SubscriptionConfirm.doneTitle": "订阅成功",
   "SubscriptionConfirm.doneText": "谢谢！欢迎邮件正在路上，里面附有退订链接。",
@@ -129,7 +132,7 @@ export default {
     "Seed 的整体结构：Web 应用和网站调用 API，API 把每一次更改及其事件写入 Postgres，Worker 根据这些事件发送邮件和推送。所有服务都运行在一台服务器上。",
   "Home.title": "Seed：基于 Web 标准的免费 SaaS 启动模板",
   "Home.description":
-    "Seed 是一个免费、MIT 许可的 SaaS 启动模板：注册、群组、支付、管理后台和离线应用都已具备。Pursekin 和 Ringmaster 就是基于它开发的。",
+    "Seed 是一个免费、MIT 许可的 SaaS 启动模板：注册、群组、支付、管理后台和离线应用都已具备。Pursekin 和 Issuemill 就是基于它开发的。",
   "HomeStatus.signIn":
     "注册、登录、邮箱验证、重置密码、Google 和 GitHub 登录、通行密钥、邮箱登录验证码、基于身份验证器应用的双重验证",
   "HomeStatus.guests": "访客账号：一键试用应用，添加一种登录方式即可保留账号",
@@ -140,6 +143,7 @@ export default {
   "HomeStatus.account": "头像、已登录设备列表、下载个人数据，以及可在 7 天内撤销的账号删除",
   "HomeStatus.tokens": "个人 API 令牌",
   "HomeStatus.realtime": "实时同步、离线应用和 Web 推送",
+  "HomeStatus.digest": "每周一封邮件摘要，汇总你的群组里有什么变化，本人开启之前保持关闭",
   "HomeStatus.telegram": "Telegram 机器人：在聊天中接收通知，在一个文件里编写你自己的命令",
   "HomeStatus.admin": "管理后台",
   "HomeStatus.website": "Outbox Worker、邮件简报和本网站",
@@ -163,7 +167,7 @@ export default {
     "可以。MIT 许可证允许这样做，我自己就是这么用的。你的客户也不需要单独获取许可。",
   "HomeFaq.productionQuestion": "可以用于生产环境吗？",
   "HomeFaq.productionAnswer":
-    "可以。我自己的两款产品 Pursekin 和 Ringmaster 就运行在它上面，每一处改动在合入前后都会经过测试。还有几个部分尚未完成：<status>查看清单</status>。",
+    "可以。我自己的两款产品 Pursekin 和 Issuemill 就运行在它上面，每一处改动在合入前后都会经过测试。还有几个部分尚未完成：<status>查看清单</status>。",
   "HomeFaq.buildQuestion": "我不是开发者，你能帮我做吗？",
   "HomeFaq.buildAnswer":
     "可以。我基于 Seed 开发产品，{price} 起，一切都在你名下。<link>看看你能得到什么</link>",
@@ -341,15 +345,44 @@ export default {
     "服务器按你的服务商价格计费，另加每笔付款的 Stripe 手续费，如果需要，再加一项邮件服务。Seed 本身免费。",
   "ForFounders.endTitle": "跟我聊聊你的想法",
   "ForFounders.endText": "30 分钟免费通话。如果 Seed 不适合你，我会直说。",
-  "BuiltOnSeed.eyebrow": "基于 Seed 运行",
+  "BuiltOnSeed.eyebrow": "基于 Seed 开发",
   "BuiltOnSeed.title": "我自己的两款产品就是基于它开发的",
   "BuiltOnSeed.pursekin":
     "面向个人或家庭的记账应用，可以随意混用多种货币。演示已开放，目前注册需要邀请。",
   "BuiltOnSeed.pursekinDemo": "打开 Pursekin 演示",
-  "BuiltOnSeed.ringmaster":
+  "BuiltOnSeed.issuemill":
     "它让我的 AI 编程智能体处理 GitHub 上的 issue，每次改动合入前都会先经过审查。我每天都在用，目前暂不接受新用户。",
-  "BuiltOnSeed.ringmasterLink": "关于 Ringmaster",
+  "BuiltOnSeed.issuemillLink": "关于 Issuemill",
   "BuiltOnSeed.status": "哪些功能已经可用，哪些还没做",
+  "BuiltOnSeed.all": "查看所有基于 Seed 开发的产品",
+  "SiteFooter.builtWith": "基于 Seed 开发的产品",
+  "BuiltWith.title": "基于 Seed 开发的产品：已经在运行的真实项目",
+  "BuiltWith.description":
+    "Pursekin 和 Issuemill 是我自己的两款产品，都基于免费的 SaaS 启动模板 Seed 开发。看看 Seed 为它们提供了什么，它们又各自加了什么。",
+  "BuiltWith.crumb": "基于 Seed 开发",
+  "BuiltWith.heading": "基于 Seed 开发的产品",
+  "BuiltWith.lead":
+    "这里的两款产品都是我自己的。我在 Seed 上开发它们，所以遇到的每个短板都会先在 Seed 里补上。下面是它们各自从 Seed 得到了什么，又加了什么。",
+  "BuiltWith.gave": "Seed 提供的",
+  "BuiltWith.added": "自己加的",
+  "BuiltWith.visit": "访问 <name>{site}</name>",
+  "BuiltWith.demo": "打开演示",
+  "BuiltWith.code": "在 GitHub 上查看源码",
+  "BuiltWith.end": "想做你自己的产品？<link>用 Seed 开始一个产品</link>",
+  "BuiltWith.pursekin": "面向个人或家庭的记账应用，可以随意混用多种货币。",
+  "BuiltWith.pursekinStatus": "无需账号即可打开演示。在付费云版本上线前，注册需要邀请。",
+  "BuiltWith.pursekinGave":
+    "登录、以群组和角色管理的家庭、所有设备实时同步、离线应用、九种语言、管理后台，以及部署到一台服务器。",
+  "BuiltWith.pursekinAdded":
+    "支持任意货币并能汇总的账户、预算、转账、定期付款、导出表格，以及一个 Telegram 机器人。",
+  "BuiltWith.pursekinAlt":
+    "Pursekin 的概览页，显示一个示例家庭最近 30 天的情况：收入 €3,800.00，支出 €1,534.20，结余 €2,265.80。",
+  "BuiltWith.issuemill":
+    "它让我的 AI 编程智能体处理 GitHub 上的 issue，每次改动合入前都会先经过审查。",
+  "BuiltWith.issuemillStatus": "我每天都在用。目前暂不接受新用户，代码也不公开。",
+  "BuiltWith.issuemillGave": "登录、管理后台、九种语言的网站，以及部署到一台服务器。",
+  "BuiltWith.issuemillAdded":
+    "领取 issue、运行智能体、每次合并前的审查，以及记录每次运行的仪表盘。",
   "TwoPaths.title": "两种开始方式",
   "TwoPaths.selfTitle": "自己动手开发",
   "TwoPaths.selfText": "基于 MIT 许可证免费使用，包含所有功能。",
@@ -375,6 +408,7 @@ export default {
     "other": "前 {count} 天免费",
   },
   "DemoPlans.start": "在演示中，你会从免费版开始，可以在群组的账单页面更换套餐。",
+  "DemoPlans.tax": "价格已包含适用的增值税和销售税。",
   "DemoPlan.freeDescription": "适合先试试看。",
   "DemoPlan.freeNotes": "最多 10 条笔记",
   "DemoPlan.freeMembers": "最多 3 位成员",
@@ -505,7 +539,7 @@ export default {
   "FeatureShortcuts.fact4": "在管理后台中，先按 G 再按一个字母即可打开各个模块",
   "FeatureShortcuts.code": "阅读快捷键代码",
   "FeaturePush.nav": "通知",
-  "FeaturePush.title": "应用内、手机、桌面和 Telegram 通知",
+  "FeaturePush.title": "应用内、手机、桌面和 Telegram 通知，以及每周摘要",
   "FeaturePush.lead":
     "用户在受到邀请、获得新角色或被转让群组时会收到通知：在应用内、通过手机或桌面上的 Web 推送，以及关联 Telegram 后在 Telegram 中。",
   "FeaturePush.fact1": "使用你自己密钥的 Web 推送，一条任务即可生成：deno task vapid-key:create",
@@ -513,6 +547,8 @@ export default {
   "FeaturePush.fact3": "个人资料中列出每台设备的推送订阅",
   "FeaturePush.fact4":
     "Telegram 机器人，设置令牌之前处于关闭状态：通过一次性验证码关联，你的产品自己的命令只需在一个文件中添加",
+  "FeaturePush.fact5":
+    "每周一封邮件摘要，汇总你的群组里有什么变化，本人开启之前保持关闭：星期几、几点和时区都在个人资料里选择",
   "FeaturePush.code": "阅读 Web 推送服务代码",
   "FeatureWorker.nav": "后台任务",
   "FeatureWorker.title": "崩溃也不会丢失的任务",
@@ -616,7 +652,7 @@ export default {
     "不能。Seed 基于 Postgres 构建：它的迁移、查询和集成测试都以 Postgres 为前提。",
   "FeaturesFaq.nativeQuestion": "Seed 能发布为移动或桌面应用吗？",
   "FeaturesFaq.nativeAnswer":
-    "暂时还不能作为应用商店里的应用发布。目前，Web 应用可以在手机和电脑上通过浏览器安装，没有网络也能打开；Android 和桌面应用已在计划中。",
+    "可以，手机端已经支持。Seed 自带 Android 和 iOS 应用，它们打开你托管的 Web 应用：你从代码仓库构建它们，并以自己的名义发布到 Google Play 和 App Store。Web 应用也可以在手机和电脑上通过浏览器安装，没有网络也能打开。桌面应用已在计划中。",
   "FeatureWebsite.fact9":
     "每个页面都支持九种语言，各有独立地址和 hreflang 链接；法律页面保留英文版",
   "FeatureTeams.alt":
@@ -754,7 +790,7 @@ export default {
   "AdminVideo.label": "Seed 管理后台，一段 {seconds} 秒的视频，{sound}",
   "AdminVideo.stillAlt":
     "观看管理后台视频：用户页面，列出了虚构的用户及其角色、状态和最后在线时间。",
-  "Compare.title": "Seed 与 ShipFast、Supastarter、Makerkit 和 Open SaaS 对比",
+  "Compare.title": "SaaS 启动模板对比：Seed 与另外 5 个模板",
   "Compare.description":
     "一份注明日期的 SaaS 启动模板客观对比：价格、许可证、托管、双重验证、群组、按成员计费、管理后台、离线。附来源链接。",
   "CompareRow.free": "免费使用",
@@ -776,7 +812,8 @@ export default {
   "CompareRow.i18nNote": "Seed：{languages}",
   "CompareRow.jobs": "后台任务",
   "CompareRow.uploads": "文件上传",
-  "CompareRow.uploadsNote": "Seed：笔记中的图片和 PDF、头像。Makerkit：仅限 Supabase 套件",
+  "CompareRow.uploadsNoteSeed": "Seed：笔记中的图片和 PDF、头像",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit：仅限 Supabase 套件",
   "CompareRow.blog": "博客",
   "CompareRow.audit": "审计日志",
   "CompareRow.realtime": "实时更新",
@@ -785,7 +822,10 @@ export default {
   "CompareRow.offline": "离线应用",
   "CompareRow.offlineNote": "离线写入会排队等待",
   "CompareRow.ops": "监控和备份",
-  "CompareRow.opsNote": "Supastarter、Makerkit：Sentry，未列出备份",
+  "CompareRow.opsNoteSupastarter": "Supastarter：Sentry，未列出备份",
+  "CompareRow.opsNoteMakerkit": "Makerkit：Sentry，未列出备份",
+  "CompareRow.noteJoin": "{first}。{next}",
+  "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate：Sentry 和 Checkly，未列出备份",
   "CompareAlt.shipfastPrice": "一次性 $199 或 $249；含 CodeFast 为 $299",
   "CompareAlt.shipfastLicence": "付费；不得再分发该模板",
   "CompareAlt.shipfastStack": "Next.js；MongoDB 或 Supabase",
@@ -813,6 +853,20 @@ export default {
   "CompareAlt.openSaasHosting": "一条命令部署到 Fly.io 或 Railway，或手动部署到任意主机",
   "CompareAlt.openSaasPick":
     "你喜欢 Wasp 框架，想为面向个人用户的产品获得文件上传、文档站点和多种支付服务商支持。",
+  "CompareAlt.t3Stack":
+    "Next.js 和 TypeScript；tRPC、Tailwind CSS、Prisma 或 Drizzle 和 NextAuth.js 为可选",
+  "CompareAlt.t3Hosting": "提供 Vercel、Netlify 和 Docker 的文档",
+  "CompareAlt.t3Pick":
+    "你想要一个小巧、类型安全的 Next.js 基础项目，并且更愿意自己选择计费、群组等其余部分。",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails、PostgreSQL、Redis、Tailwind CSS",
+  "CompareAlt.bulletTrainHosting": "一键部署到 Render（约每月 $30）或 Heroku（约每月 $140）",
+  "CompareAlt.bulletTrainPick":
+    "你使用 Ruby on Rails，并希望直接生成群组、角色、Stripe 计费、REST API 和 Webhook。",
+  "CompareAlt.ixartzPrice": "免费；另有付费的 Plus、Pro 和 Max 版本",
+  "CompareAlt.ixartzStack": "Next.js、Clerk 登录、Drizzle 搭配 PostgreSQL、SQLite 或 MySQL",
+  "CompareAlt.ixartzHosting": "用 npm 启动的生产构建；数据库推荐 Neon",
+  "CompareAlt.ixartzPick":
+    "你想要一个免费的 Next.js 起步项目，带群组、角色、多语言和 Clerk 托管的登录，支付自己添加或购买付费版。",
   "CompareAlt.diy": "自己从零搭建",
   "CompareAlt.diyPrice": "代码免费，但要花上你几周时间",
   "CompareAlt.diyLicence": "归你所有",
@@ -840,7 +894,13 @@ export default {
   "CompareFaq.paidAnswer":
     "没有。我没有购买它们，所以它们那几行写的是其官方页面公布的内容，而不是我实际运行的结果。如果某个功能它们有但没有列出，就会显示为“否”。",
   "Compare.crumb": "对比",
-  "Compare.heroTitle": "Seed 与其他 SaaS 启动模板的对比",
+  "Compare.heroTitle": "SaaS 启动模板对比：Seed 与另外五个模板",
+  "Compare.postsTitle": "每个模板的替代方案详解",
+  "Compare.postLink": "{product} 替代方案",
+  "Compare.guidesTitle": "更多对比",
+  "Compare.guideHono": "Hono SaaS 模板",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast、Supastarter 和 MakerKit 对比",
+  "Compare.guideOpenSource": "开源 SaaS 模板推荐",
   "Compare.heroLead":
     "Seed 是一个免费、MIT 许可的 SaaS 启动模板，面向多人协作的群组类产品，运行在你租用的一台服务器上。下面把它与另外五个 SaaS 启动模板放在一起对比。",
   "Compare.checked": "核对日期",
@@ -880,6 +940,10 @@ export default {
   "ComparePage.lead":
     "Seed 是一个免费、采用 MIT 许可证的 SaaS 起步模板，面向多人协作使用的产品；这里逐行把它与 {product} 对比，每条说法都附有来源。",
   "ComparePage.caption": "Seed 与 {product} 的功能，核对于 {date}",
+  "ComparePage.method":
+    "我查阅了每个产品的销售页、价格页、许可证以及公开文档或 README。Seed 那一列以其 README 和代码为准。我没有购买付费套件，所以它们那几行写的是官方公布的内容，而不是我实际运行的结果。所有查阅过的页面都链接在“{heading}”下方。",
+  "ComparePage.fit":
+    "如果你想部署到 Vercel 或 Serverless 函数，如果你在用 Next.js 和 React 并打算继续用下去，或者如果你这个月就需要 Stripe 以外的支付服务商，那 Seed 不适合你。它还是一个年轻的项目，只有一位维护者，暂时也没有社区论坛。如果你要为多人协作的群组开发产品，希望在开发第一个功能之前就把登录、角色、按成员计费和运维都搞定，并且想自己掌控服务器、完全拥有代码，那 Seed 就适合你。",
   "ComparePage.factsTitle": "什么时候 {product} 更合适",
   "ComparePage.factsLead":
     "如果它更适合你，就用它。下面是它的价格、许可证、技术栈和托管方式，并附上出处页面。",
@@ -904,7 +968,7 @@ export default {
   "Blog.published": "发布于<time>{date}</time>",
   "Blog.updated": "· 更新于<time>{date}</time>",
   "Blog.alsoIn": "其他语言：<links></links>",
-  "Blog.relatedFeature": "Seed 功能：{name} →",
+  "Blog.relatedFeature": "{site} 功能：{name} →",
   "Blog.minutes": {
     "other": "· 阅读约 {count} 分钟",
   },
@@ -934,6 +998,8 @@ export default {
     "Seed 发送队列的模型。真实的队列保存在 IndexedDB 中，每次写入都带着自己的幂等键发送。",
   "PostFigure.OfflineSyncDemo.fallback":
     "离线时，新笔记会保存在设备上，并标为“等待同步”。网络恢复后，队列会按写入顺序发送到服务器。",
+  "PostFigure.OfflineSyncDemo.noScript":
+    "显示的是离线状态，有一条笔记在等待同步。开启 JavaScript 即可亲自试试。",
   "PostFigure.CostCalculator.title": "演示版 Pro 套餐的团队费用",
   "PostFigure.CostCalculator.lead": "Pro 按成员计费。设置你的团队人数。",
   "PostFigure.CostCalculator.members": "团队成员",
@@ -1249,7 +1315,7 @@ export default {
   "LaunchChecklistItem.billingTax": "确定如何处理销售税和增值税。",
   "LaunchChecklistItem.billingTaxWhy": "面向海外销售，可能从第一笔订单起就要在客户所在国纳税。",
   "LaunchChecklistItem.billingTaxLeft":
-    "计费指南说明了 Stripe 中价格的含税设置；税务登记和申报由你负责。",
+    "Seed 通过 BILLING_TAX 设置在结账时开启 Stripe Tax；税务登记和申报由你负责。",
   "LaunchChecklistItem.billingReceipts": "为每笔付款发送收据和发票。",
   "LaunchChecklistItem.billingReceiptsWhy": "企业客户没有发票就无法报销，他们一定会来要。",
   "LaunchChecklistItem.securityHttpsHsts": "所有页面都通过 HTTPS 提供，并启用 HSTS。",
@@ -1356,6 +1422,77 @@ export default {
   "SearchPage.title": "搜索",
   "SearchPage.description": "搜索 {site} 网站：页面、功能、价格和对比。",
   "SearchPage.label": "搜索本站",
+  "GetApp.title": "在手机或电脑上安装{site}",
+  "GetApp.description":
+    "点几下就能把{site}装到手机或电脑上。附 iPhone、iPad、Android 和电脑的步骤。无需应用商店，离线也能用。",
+  "GetApp.lead":
+    "{site}通过浏览器安装，不用去应用商店。它有自己的图标，打开方式和其他应用一样。只需点几下。",
+  "GetApp.open": "打开{site}",
+  "GetApp.benefits": "独立图标 · 全屏打开 · 离线可用 · 无需应用商店",
+  "GetApp.devices": "设备",
+  "GetApp.yourDevice": "你的设备",
+  "GetApp.notYours": "不是你的设备？在下面选择你的设备。",
+  "GetApp.unknown": "选择你的设备，查看安装步骤。",
+  "GetApp.navLink": "获取应用",
+  "GetApp.iosHeading": "iPhone 和 iPad",
+  "GetApp.iosSafari": "Safari",
+  "GetApp.iosStep1": "用上方的按钮在 Safari 中打开{site}。",
+  "GetApp.iosStep2":
+    "轻点“共享”。在 iPhone 上，它位于屏幕底部，或在 ••• 按钮里。在 iPad 上，它位于右上角。",
+  "GetApp.iosStep3":
+    "向下滚动，轻点“添加到主屏幕”。如果看到“作为网页 App 打开”，保持开启。然后轻点“添加”。",
+  "GetApp.iosDone": "{site}已添加到主屏幕。从那里打开即可。",
+  "GetApp.iosOther": "Chrome、Firefox 或 Edge",
+  "GetApp.iosOtherText": "轻点地址栏旁的“共享”，然后轻点“添加到主屏幕”，再轻点“添加”。",
+  "GetApp.inAppTitle": "请先在 Safari 中打开此页面",
+  "GetApp.inAppText":
+    "你是在其他应用（如 Instagram 或 Gmail）里打开此页面的。这些应用无法把{site}添加到主屏幕。轻点它们的 ••• 或“共享”按钮，选择“在 Safari 中打开”或“在浏览器中打开”，再按下面的步骤操作。",
+  "GetApp.iosAlt": "iPhone 上的 Safari，“共享”按钮已标出。",
+  "GetApp.androidHeading": "Android",
+  "GetApp.androidChrome": "Chrome",
+  "GetApp.androidStep1":
+    "用上方的按钮在 Chrome 中打开{site}。如果 Chrome 提示安装，轻点“安装”即可完成。",
+  "GetApp.androidStep2": "没有提示？轻点右上角的 ⋮ 菜单。",
+  "GetApp.androidStep3": "轻点“安装应用”或“添加到主屏幕”，然后轻点“安装”。",
+  "GetApp.androidDone": "{site}已和你的其他应用放在一起。从那里打开即可。",
+  "GetApp.samsung": "Samsung Internet",
+  "GetApp.samsungText":
+    "轻点地址栏中的安装图标。如果没有，打开 ≡ 菜单，轻点“添加页面至”，再轻点“主屏幕”。在其他浏览器中，在菜单里找“安装”或“添加到主屏幕”。",
+  "GetApp.androidAlt": "Android 手机上的 Chrome，⋮ 菜单已标出。",
+  "GetApp.desktopHeading": "电脑",
+  "GetApp.desktopChrome": "Chrome 或 Edge",
+  "GetApp.desktopStep1": "用上方的按钮打开{site}。",
+  "GetApp.desktopStep2":
+    "点击地址栏末端的安装图标。没有图标？在 Chrome 中，打开 ⋮ 菜单，选择“投放、保存和分享”，再选择“将网页作为应用安装”。在 Edge 中，打开 ••• 菜单，选择“应用”，再选择“将此站点作为应用安装”。",
+  "GetApp.desktopStep3": "点击“安装”。{site}会在独立窗口中打开，并和其他应用一起出现图标。",
+  "GetApp.macSafari": "Mac 上的 Safari",
+  "GetApp.macText":
+    "在菜单栏中选择“文件”，再选择“添加到程序坞”，然后点击“添加”。需要 macOS Sonoma 或更高版本。",
+  "GetApp.ipadText": "用的是 iPad？请按<link>iPhone 和 iPad 的步骤</link>操作。",
+  "GetApp.firefox": "Firefox",
+  "GetApp.firefoxText":
+    "电脑版 Firefox 暂时无法安装应用。请在 Chrome、Edge 或 Safari 中打开{site}，或继续在 Firefox 中使用。",
+  "GetApp.desktopAlt": "电脑上的 Chrome，地址栏中的安装图标已标出。",
+  "GetApp.faqHeading": "常见问题",
+  "GetApp.faqRealQ": "这是真正的应用吗？",
+  "GetApp.faqRealA":
+    "是的。它有自己的图标，在没有地址栏的独立窗口中打开，没有网络也能用。它从浏览器安装而不是从应用商店，所以不需要先下载任何东西。",
+  "GetApp.faqSafeQ": "安全吗？",
+  "GetApp.faqSafeA":
+    "安全。它和任何网站一样，运行在浏览器的保护之下。它看不到你的其他应用、文件或联系人，发送通知前会先征得你的同意。它收发的所有内容都经过加密。",
+  "GetApp.faqSpaceQ": "会占用空间吗？",
+  "GetApp.faqSpaceA":
+    "很少。它会保存自己的文件和你打开过的数据，以便离线使用。通常比应用商店里的应用小得多。",
+  "GetApp.faqRemoveQ": "怎么删除？",
+  "GetApp.faqRemoveA":
+    "在手机上，按住它的图标，然后选择移除或删除。在电脑上，打开应用的菜单并选择“卸载”，或把它拖出程序坞。你的账号会保留，随时可以重新安装。",
+  "GetApp.faqStoreQ": "App Store 或 Google Play 上有应用吗？",
+  "GetApp.faqStoreA": "还没有。你从这个页面安装的就是完整的{site}，账号和数据都一样。",
+  "GetApp.faqStoreAWithLinks":
+    "有，链接就在上方。商店里的应用和你从这个页面安装的是同一个{site}，账号也一样。",
+  "GetApp.storesHeading": "也可在应用商店获取",
+  "GetApp.appStore": "在 App Store 下载",
+  "GetApp.googlePlay": "在 Google Play 上获取",
   "SearchPage.submit": "搜索",
   "SearchPage.prompt": "输入你要找的内容，比如“价格”或“Stripe”。",
   "SearchPage.results": "“{query}”的搜索结果",

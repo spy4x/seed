@@ -57,7 +57,7 @@ export default {
   "GroupActivity.forbiddenHint": "Si necesitas saber qué cambió, pregúntale a un administrador.",
   "GroupActivity.loading": "Cargando la actividad…",
   "GroupActivity.empty": "Todavía no ha pasado nada.",
-  "GroupActivity.emptyHint": "Aquí verás los cambios en el grupo y en sus notas.",
+  "GroupActivity.emptyHint": "Aquí verás los cambios en el grupo, en sus notas y en sus etiquetas.",
   "GroupActivity.emptyHintGroupOnly": "Aquí verás los cambios en el grupo.",
   "GroupActivity.loadingMore": "Cargando…",
   "GroupActivity.loadMore": "Cargar más",
@@ -444,6 +444,11 @@ export default {
   "Import.undo": "Deshacer la importación",
   "Import.undoing": "Deshaciendo…",
   "Import.cancel": "Cancelar",
+  "Import.cancelImport": "Cancelar la importación",
+  "Import.cancelling": "Cancelando…",
+  "Import.cancelTitle": "¿Cancelar esta importación?",
+  "Import.cancelText": "Se borran el archivo y su vista previa. No se guardó nada de él.",
+  "Import.cancelKeep": "Conservarla",
   "Import.undone": "Importación deshecha",
   "Import.gone": "Esta importación ya no existe",
   "Import.goneText": "Un archivo que nunca se importó se borra al cabo de un día.",
@@ -511,7 +516,7 @@ export default {
   "GroupInvitations.role": "Rol",
   "GroupInvitations.email": "Correo electrónico (opcional)",
   "GroupInvitations.emailHint":
-    "Solo podrá aceptarla la cuenta que haya confirmado este correo, y sirve para una sola persona.",
+    "Solo podrá aceptarla la cuenta que haya verificado este correo, y sirve para una sola persona.",
   "GroupInvitations.sendEmail": "Enviar el enlace a este correo",
   "GroupInvitations.days": "Caduca en (días)",
   "GroupInvitations.uses": "Cuántas personas pueden unirse",
@@ -554,7 +559,7 @@ export default {
   "GroupInvitations.acceptNamed": "Aceptar la invitación a {name}",
   "GroupInvitations.verifyEmail": "Verificar correo",
   "GroupInvitations.notForYou":
-    "Esta invitación se envió a otro correo. Si es tuyo, confírmalo primero en tu <link>perfil</link> o inicia sesión con la cuenta que lo usa.",
+    "Esta invitación se envió a otro correo. Si es tuyo, verifícalo primero en tu <link>perfil</link> o inicia sesión con la cuenta que lo usa.",
   "GroupInvitations.somethingWrong": "No se pudo procesar la invitación. Vuelve a intentarlo.",
   "GroupInvitations.unreachable": "No se puede conectar con el servidor. Vuelve a intentarlo.",
   "GroupMembers.unnamed": "Miembro sin nombre",
@@ -567,6 +572,7 @@ export default {
     "other": "Se muestran los primeros {shown} de {count} miembros.",
   },
   "GroupMembers.you": "tú",
+  "GroupMembers.guest": "Invitado",
   "GroupMembers.lastSeen": "Última vez: <value>{when}</value>",
   "GroupMembers.saving": "Guardando…",
   "GroupMembers.actions": "Acciones para {name}",
@@ -664,7 +670,7 @@ export default {
   "Groups.roleEditor": "Editor",
   "Groups.roleAdmin": "Administrador",
   "Groups.roleOwner": "Propietario",
-  "Groups.loadFailed": "No se pudieron cargar los grupos",
+  "Groups.loadFailed": "No pudimos cargar tus grupos. Revisa tu conexión e inténtalo de nuevo.",
   "Groups.deleteFailed": "No se pudo eliminar el grupo",
   "Groups.restoreFailed": "No se pudo restaurar el grupo",
   "InvitationNew.back": "Volver a los miembros",
@@ -815,6 +821,16 @@ export default {
     "one": "¿Cambiaste de opinión? Pide el reembolso completo en un plazo de {count} día.",
     "many": "¿Cambiaste de opinión? Pide el reembolso completo en un plazo de {count} días.",
     "other": "¿Cambiaste de opinión? Pide el reembolso completo en un plazo de {count} días.",
+  },
+  "GroupBillingPanel.yearlyOffer": "O {price} al año, {amount} menos.",
+  "GroupBillingPanel.yearlyOfferMember": "O {price} por miembro al año, {amount} menos.",
+  "GroupBillingPanel.continueToPaymentYear": "Continuar al pago anual",
+  "GroupBillingPanel.upgradeYear": "Pasar a {plan} anual",
+  "GroupBillingPanel.renewsYear": "{amount} hoy y luego {amount} cada año hasta que canceles.",
+  "GroupBillingPanel.renewsYearTrial": {
+    "one": "Gratis durante {count} día y luego {amount} cada año hasta que canceles.",
+    "many": "Gratis durante {count} días y luego {amount} cada año hasta que canceles.",
+    "other": "Gratis durante {count} días y luego {amount} cada año hasta que canceles.",
   },
   "GroupBillingPanel.joinInstead":
     "¿Quieres unirte al grupo de otra persona? Pídele a su propietario un enlace de invitación en lugar de pagar.",
@@ -1280,16 +1296,16 @@ export default {
   "NoteMessages.conflict": "Alguien cambió esta nota desde que la abriste.",
   "NoteMessages.deleteConflict": "Alguien cambió esa nota, así que no se eliminó.",
   "NoteMessages.gone": "Esta nota se eliminó.",
-  "NoteMessages.load": "No se pudieron cargar las notas",
+  "NoteMessages.load": "No se pudieron cargar las notas.",
   "NoteMessages.create": "No se pudo crear la nota. Vuelve a intentarlo.",
-  "NoteMessages.save": "No se pudo guardar la nota",
-  "NoteMessages.delete": "No se pudo eliminar la nota",
-  "NoteMessages.move": "No se pudieron mover las notas",
+  "NoteMessages.save": "No se pudo guardar la nota.",
+  "NoteMessages.delete": "No se pudo eliminar la nota.",
+  "NoteMessages.move": "No se pudieron mover las notas.",
   "NoteMessages.moveOffline":
     "Necesitas conexión para mover notas. Vuelve a intentarlo cuando vuelvas a tener conexión.",
   "NoteMessages.moveNone": "Selecciona las notas que quieres mover.",
   "NoteMessages.moveUnsaved": "Guarda o descarta tus cambios antes de mover la nota.",
-  "NoteMessages.restore": "No se pudo restaurar la nota",
+  "NoteMessages.restore": "No se pudo restaurar la nota.",
   "NoteMessages.restoreOffline":
     "Necesitas conexión para restaurar una nota. Vuelve a intentarlo cuando vuelvas a tener conexión.",
   "NoteMessages.restoreGone": "Esa nota ya no está entre las notas eliminadas.",
@@ -1528,7 +1544,6 @@ export default {
   "ProfileAccount.notSet": "Sin definir",
   "ProfileAccount.editName": "Editar<hidden> nombre</hidden>",
   "ProfileAccount.email": "Correo electrónico",
-  "ProfileAccount.enterCode": "Introducir código",
   "ProfileAccount.addEmail": "Añadir<hidden> correo electrónico</hidden>",
   "ProfileAccount.changeEmail": "Cambiar<hidden> correo electrónico</hidden>",
   "ProfileAccount.editTitle": "Editar nombre",
@@ -1564,13 +1579,37 @@ export default {
     "Puedes solicitar un archivo al día. Vuelve a intentarlo hoy después de las {time}.",
   "ProfileExport.tooSoonTomorrow":
     "Puedes solicitar un archivo al día. Vuelve a intentarlo mañana después de las {time}.",
+  "DigestUnsubscribe.title": "Dejar de recibir el resumen semanal",
+  "DigestUnsubscribe.question": "¿Dejar de recibir el resumen semanal por correo?",
+  "DigestUnsubscribe.submit": "Dejar de recibir el resumen",
+  "DigestUnsubscribe.unsubscribing": "Un momento…",
+  "DigestUnsubscribe.unavailable":
+    "No pudimos desactivar el resumen ahora mismo. Inténtalo de nuevo más tarde.",
+  "DigestUnsubscribe.doneTitle": "El resumen está desactivado",
+  "DigestUnsubscribe.doneText": "Ya no recibirás el resumen semanal por correo.",
+  "DigestUnsubscribe.settings": "Ajustes de notificaciones",
+  "DigestUnsubscribe.invalidTitle": "Este enlace no funciona",
+  "DigestUnsubscribe.invalidText":
+    "El enlace está incompleto o ya no funciona. Abre el enlace del último resumen que recibiste por correo.",
   "ProfileNotifications.emptyTitle": "Todavía no hay dispositivos",
   "ProfileNotifications.emptyText": "Añade este navegador para recibir notificaciones en él.",
-  "ProfileNotifications.device": "Dispositivo {id}",
+  "ProfileNotifications.unknownDevice": "Dispositivo desconocido",
+  "ProfileNotifications.thisDevice": "Este dispositivo",
   "ProfileNotifications.added": "Añadido el {date}",
-  "ProfileNotifications.remove": "Quitar<hidden> el dispositivo {id}</hidden>",
+  "ProfileNotifications.remove": "Quitar<hidden> {device}, añadido el {date}</hidden>",
   "ProfileNotifications.working": "Un momento…",
   "ProfileNotifications.add": "Añadir este dispositivo",
+  "ProfileWeeklyDigest.title": "Resumen semanal",
+  "ProfileWeeklyDigest.on": "Resumen semanal por correo",
+  "ProfileWeeklyDigest.onHint": "Lo que otros cambiaron en tus grupos, una vez por semana.",
+  "ProfileWeeklyDigest.weekday": "Día",
+  "ProfileWeeklyDigest.hour": "Hora",
+  "ProfileWeeklyDigest.save": "Guardar",
+  "ProfileWeeklyDigest.next": "Próximo resumen: {date}",
+  "ProfileWeeklyDigest.loadFailed":
+    "Ahora no se puede leer tu ajuste del resumen. Inténtalo de nuevo más tarde.",
+  "ProfileWeeklyDigest.saveFailed":
+    "Ahora no se puede guardar tu ajuste del resumen. Inténtalo de nuevo más tarde.",
   "ProfilePicture.network": "No se pudo subir tu foto. Revisa tu conexión y vuelve a intentarlo.",
   "ProfilePicture.offline": "Estás sin conexión. Sube tu foto cuando vuelvas a tener conexión.",
   "ProfilePicture.removeFailed":
@@ -1664,7 +1703,7 @@ export default {
   "ProfileSecurity.setNeedsEmail":
     "Para iniciar sesión con contraseña necesitas un correo electrónico, y esta cuenta todavía no tiene ninguno. Añádelo primero y luego vuelve aquí para establecer tu contraseña.",
   "ProfileSecurity.setNeedsCode":
-    "Para iniciar sesión con contraseña necesitas tu correo electrónico. Primero confirma <email>{email}</email> con el código que te enviamos a esa dirección y luego vuelve aquí para establecer tu contraseña.",
+    "Para iniciar sesión con contraseña necesitas tu correo electrónico. Primero verifica <email>{email}</email> con el código que te enviamos a esa dirección y luego vuelve aquí para establecer tu contraseña.",
   "ProfileSecurity.addEmail": "Añadir correo electrónico",
   "ProfileSecurity.codeFromAuthenticator": "Código de tu app de autenticación",
   "ProfileSecurity.updating": "Actualizando…",
@@ -1843,6 +1882,7 @@ export default {
   "SignInMethods.addedUsed": "Añadida el <added></added> · Último uso <used></used>",
   "SignInMethods.addedUnused": "Añadida el <added></added> · Sin usar todavía",
   "SignInMethods.usedHere": "Usada en este dispositivo",
+  "SignInMethods.linkedAccount": "Cuenta vinculada",
   "SignInMethods.onlyPasskey":
     "Es tu único método de inicio de sesión, así que no puedes quitarlo.",
   "SignInMethods.onlyLinked":
@@ -2191,9 +2231,9 @@ export default {
   "AccountDelete.blocked":
     "Tienes grupos que otras personas todavía usan o pagan. Resuelve cada uno primero y luego vuelve.",
   "AuthScreen.demoNote":
-    "Esta es una demo pública que se reinicia cada noche. Las cuentas nuevas traen datos de ejemplo para explorar.",
+    "Esta es una demo pública que se reinicia cada noche. Las cuentas nuevas traen datos de ejemplo para explorar. El panel de administración de la demo también es público, así que otros visitantes pueden ver tu correo electrónico y tu dirección IP hasta el reinicio de la noche.",
   "AuthScreen.demoGuestNote":
-    "Esta es una demo pública que se reinicia cada noche. Todas las cuentas nuevas, de invitado o no, traen datos de ejemplo para explorar.",
+    "Esta es una demo pública que se reinicia cada noche. Todas las cuentas nuevas, de invitado o no, traen datos de ejemplo para explorar. El panel de administración de la demo también es público, así que otros visitantes pueden ver tu correo electrónico y tu dirección IP hasta el reinicio de la noche.",
   "AuthScreen.tryFirst": "Prueba la app primero o regístrate con tu correo electrónico.",
   "AuthScreen.invitedTitle": "Te invitaron a un grupo",
   "AuthScreen.invitedSignIn": "Inicia sesión para ver la invitación y unirte.",
@@ -2210,7 +2250,7 @@ export default {
   "AuthScreen.signInFailed": "No pudimos iniciar tu sesión. Vuelve a intentarlo.",
   "AuthScreen.signUpTitle": "Crea tu cuenta",
   "AuthScreen.signUpDescription":
-    "Solo un correo y una contraseña. Te enviaremos un código para confirmar tu correo.",
+    "Solo un correo y una contraseña. Te enviaremos un código para verificar tu correo.",
   "AuthScreen.signUpFailed": "No pudimos crear tu cuenta. Vuelve a intentarlo.",
   "AuthScreen.codeTitle": "Escribe tu código",
   "AuthScreen.codeDescription":
@@ -2248,6 +2288,10 @@ export default {
   "AuthScreen.continueWith": "Continuar con {provider}",
   "Honeypot.label": "Deja este campo en blanco",
   "ConfirmSignUpScreen.failed": "No se pudo crear tu cuenta",
+  "AppSignInScreen.title": "Termina en la app",
+  "AppSignInScreen.openApp": "Empezaste a iniciar sesión en la app. Vuelve a la app para terminar.",
+  "AppSignInScreen.signInHere": "Iniciar sesión aquí",
+  "AppSignInScreen.pending": "Iniciando tu sesión…",
   "ConfirmSignUpScreen.title": "¿Crear una cuenta nueva?",
   "ConfirmSignUpScreen.goneTitle": "No hay nada que confirmar",
   "ConfirmSignUpScreen.gone":
@@ -2260,7 +2304,7 @@ export default {
   "ConfirmSignUpScreen.goBack":
     "¿Ya tienes una cuenta? Vuelve atrás, inicia sesión como siempre y luego vincula {provider} desde tu perfil. Todavía no se creó nada.",
   "ConfirmSignUpScreen.unconfirmed":
-    "<strong>Ya hay una cuenta aquí con este correo, pero nunca se confirmó.</strong> Si creas una cuenta nueva, esa quedará bloqueada: su contraseña dejará de funcionar y se cerrará la sesión en sus dispositivos. Para conservarla, vuelve atrás, inicia sesión con su contraseña y confirma el correo con el código que te enviaremos.",
+    "<strong>Ya hay una cuenta aquí con este correo, pero nunca se verificó.</strong> Si creas una cuenta nueva, esa quedará bloqueada: su contraseña dejará de funcionar y se cerrará la sesión en sus dispositivos. Para conservarla, vuelve atrás, inicia sesión con su contraseña y verifica el correo con el código que te enviaremos.",
   "ConfirmSignUpScreen.back": "Ya tengo una cuenta. Volver a iniciar sesión",
   "ConfirmSignUpScreen.creating": "Creando tu cuenta…",
   "ConfirmSignUpScreen.create": "Crear una cuenta nueva",
@@ -2269,7 +2313,7 @@ export default {
   "EmailScreen.changeFailed": "No se pudo cambiar tu correo",
   "EmailScreen.loadFailed": "No se pudo cargar tu correo",
   "EmailScreen.enterCode": "Introducir el código",
-  "EmailScreen.banner": "Confirma <email>{email}</email> con el código que te enviaremos allí.",
+  "EmailScreen.banner": "Verifica <email>{email}</email> con el código que te enviaremos allí.",
   "EmailScreen.tryAgain": "Reintentar",
   "EmailScreen.changeTitle": "Cambiar correo",
   "EmailScreen.addTitle": "Añadir un correo",
@@ -2292,7 +2336,7 @@ export default {
     "other":
       "Escribe el código del correo que enviamos a <email>{email}</email>. Sirve una sola vez, durante {count} minutos. Hasta entonces, seguirás iniciando sesión con <current>{current}</current>.",
   },
-  "EmailScreen.confirm": "Confirmar correo",
+  "EmailScreen.verify": "Verificar correo",
   "EmailScreen.noMail": "¿No te llegó? <button>Enviar un código nuevo</button>",
   "EmailScreen.changeProvider":
     "Enviaremos un código a tu nuevo correo. El cambio se hará cuando lo escribas. Seguirás iniciando sesión con {providers}.",
@@ -2397,4 +2441,5 @@ export default {
     "Los datos del grupo en hojas de cálculo: un archivo CSV por cada tipo de elemento, en UTF-8 y con una fila de encabezados. Las fechas y horas están en formato ISO 8601, en UTC. Para llevar el grupo a otra app, descarga el archivo JSON: solo ese archivo se puede importar.",
   "GroupSpreadsheets.notSpreadsheets":
     "No disponible como hoja de cálculo (está en el archivo JSON):",
+  "FirstGroup.name": "Personal",
 } satisfies Catalog

@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import { NOTE_SEARCH_LIMIT } from "@domain/notes"
+import { SEARCH_CANDIDATES } from "@server/notes/note-search.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { team, withSchema } from "./group-team.ts"
@@ -9,7 +10,8 @@ import { team, withSchema } from "./group-team.ts"
  * The note search against Postgres, built from `schema.sql` (the schema-snapshot test holds it
  * equal to the migrations). What it proves is who sees what: the membership is part of the search
  * query, so these steps search as people in, out of and removed from a group. Needs `DB_HOST`,
- * `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it fails when they are missing.
+ * `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they are
+ * missing.
  */
 
 Deno.test("the note search against Postgres", async (t) => {
@@ -183,5 +185,69 @@ Deno.test("the note search against Postgres", async (t) => {
         expect(await titlesIn(strangersId)).toEqual([])
       },
     )
+
+    /**
+     * `count` live notes of `groupId` whose body holds "kayak", numbered from 1, note 1 the newest
+     * (one second apart, ending now); with `oldestTitle` the oldest one has "Kayak" as its title,
+     * so its rank is the highest.
+     */
+    const fill = (groupId: string, count: number, oldestTitle: boolean) =>
+      sql`
+        INSERT INTO notes (id, group_id, title, body, change_sequence, updated_at)
+        SELECT uuidv7(), ${groupId}::uuid,
+          CASE WHEN ${oldestTitle} AND i = ${count} THEN 'Kayak' ELSE 'Note ' || i END,
+          'kayak', i, now() - i * interval '1 second'
+        FROM generate_series(1, ${count}::int) AS i
+      `
+
+    await t.step("matches that tie in rank come newest first", async () => {
+      const { groupId, owner } = await team(sql)
+      await fill(groupId, 3, false)
+
+      expect(await titles(owner, "kayak")).toEqual(["Note 1", "Note 2", "Note 3"])
+    })
+
+    await t.step("with exactly as many matches as candidates, the best rank is first", async () => {
+      const { groupId, owner } = await team(sql)
+      await fill(groupId, SEARCH_CANDIDATES, true)
+
+      const found = await titles(owner, "kayak")
+
+      expect(found[0]).toBe("Kayak")
+      expect(found.length).toBe(NOTE_SEARCH_LIMIT)
+    })
+
+    await t.step(
+      "past the candidates, the oldest match is not ranked, even with the best rank",
+      async () => {
+        const { groupId, owner } = await team(sql)
+        await fill(groupId, SEARCH_CANDIDATES + 1, true)
+
+        const found = await titles(owner, "kayak")
+
+        expect(found).not.toContain("Kayak")
+        expect(found).toEqual(
+          Array.from({ length: NOTE_SEARCH_LIMIT }, (_, i) => `Note ${i + 1}`),
+        )
+      },
+    )
+
+    await t.step("without a group, the candidates are the newest across the groups", async () => {
+      const { groupId, owner } = await team(sql)
+      const [{ groupId: homeId }] = await sql<{ groupId: string }[]>`
+        SELECT group_id FROM group_members WHERE user_id = ${owner} AND group_id <> ${groupId}
+      `
+      // The team's notes fill the candidates; the home group's one note is older than all of them.
+      await fill(groupId, SEARCH_CANDIDATES, false)
+      await write(homeId, owner, "Kayak")
+      await sql`UPDATE notes SET updated_at = now() - interval '1 day' WHERE group_id = ${homeId}`
+
+      const all = await titles(owner, "kayak")
+      const home = (await notes.searchForMember(owner, "kayak", NOTE_SEARCH_LIMIT, homeId))
+        .map((hit) => hit.title)
+
+      expect(all).not.toContain("Kayak")
+      expect(home).toEqual(["Kayak"])
+    })
   })
 })

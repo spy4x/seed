@@ -1,7 +1,8 @@
+import { asset } from "@spy4x/preact-server"
 import type { JSX } from "preact"
 import { REPOSITORY_URL, SITE_NAME } from "../brand.ts"
 import { DARK_MEDIA } from "../components/shot.tsx"
-import { DEFAULT_LANGUAGE, siteTranslator } from "../languages.ts"
+import { DEFAULT_LANGUAGE, pathLanguage, siteTranslator } from "../languages.ts"
 import type { State } from "../utils.ts"
 import { define } from "../utils.ts"
 
@@ -31,18 +32,20 @@ export default define.page(function App({ Component, state, url }) {
         <script src="/theme.js"></script>
         <link
           rel="preload"
-          href="/fonts/geist-sans-latin-cyrillic.var.woff2"
+          href={asset("/fonts/geist-sans-latin-cyrillic.var.woff2")}
           as="font"
           type="font/woff2"
           crossorigin="anonymous"
         />
-        <link
-          rel="preload"
-          href="/fonts/geist-mono-latin-cyrillic.var.woff2"
-          as="font"
-          type="font/woff2"
-          crossorigin="anonymous"
-        />
+        {pathLanguage(url.pathname).path === "/" && (
+          <link
+            rel="preload"
+            href={asset("/fonts/geist-mono-latin-cyrillic.var.woff2")}
+            as="font"
+            type="font/woff2"
+            crossorigin="anonymous"
+          />
+        )}
         <AnalyticsScripts state={state} url={url} />
       </head>
       <body class="theme-base min-h-full bg-canvas font-sans antialiased">

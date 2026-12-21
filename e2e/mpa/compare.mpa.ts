@@ -30,7 +30,7 @@ test.describe("without JavaScript", () => {
   test("a visitor reads the comparison: its title, check date, a captioned table with headers, and the sources", async ({ page }) => {
     await page.goto("/compare")
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-      "How Seed compares to other SaaS starters",
+      "SaaS boilerplate comparison: Seed and five other starters",
     )
     await expect(page.locator("[data-e2e=page-hero-meta] time[datetime='2026-10-16']"))
       .toHaveText("16 Oct 2026")
@@ -60,12 +60,12 @@ test.describe("without JavaScript", () => {
     )
   })
 
-  test("the page fits a 375 px phone: only the table scrolls sideways, inside its named region", async ({ page }) => {
-    await page.setViewportSize({ width: 375, height: 812 })
+  test("the page fits a 360 px phone: only the table scrolls sideways, inside its named region", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 812 })
     await page.goto("/compare")
 
     const pageWidth = await page.evaluate(() => document.documentElement.scrollWidth)
-    expect(pageWidth).toBeLessThanOrEqual(375)
+    expect(pageWidth).toBeLessThanOrEqual(360)
     const region = page.getByRole("region", { name: CAPTION })
     await expect(region).toHaveAttribute("tabindex", "0")
     const box = await region.evaluate((scroller) => ({
@@ -73,6 +73,13 @@ test.describe("without JavaScript", () => {
       scroll: scroller.scrollWidth,
     }))
     expect(box.scroll).toBeGreaterThan(box.client)
+  })
+
+  test("a new starter's page fits a 360 px phone without sideways scroll", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 812 })
+    await page.goto("/compare/create-t3-app")
+
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
   })
 
   test("on a 390 × 700 phone both hero buttons and the byline show without scrolling, the disclosure under them", async ({ page }) => {

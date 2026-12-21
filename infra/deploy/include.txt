@@ -30,6 +30,11 @@ docs/development.md
 docs/aggregates.md
 docs/ids.md
 docs/api-errors.md
+docs/files-reference.md
+docs/data-export-reference.md
+docs/telegram-reference.md
+docs/catalog-reference.md
+docs/deploy-reference.md
 docs/admin-modules.md
 docs/ai-agents.md
 docs/local-stack.md
@@ -72,3 +77,4 @@ media/demo/demo.mp4
 /README.md
 /deno.jsonc
 /deno.lock
+/package.json

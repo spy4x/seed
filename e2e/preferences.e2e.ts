@@ -85,7 +85,7 @@ test.describe("preferences across devices", () => {
       await expect(onLaptop.getByRole("option", { name: /^Tokyo, Asia/ })).toBeHidden()
       await zone.fill("Tokyo")
       await onLaptop.getByRole("option", { name: /^Tokyo, Asia/ }).click()
-      await expect(phoneZone).toHaveValue("Tokyo, Asia · GMT+9")
+      await expect(phoneZone).toHaveValue("Tokyo, Asia\u00a0· GMT+9")
 
       // The laptop is in Berlin, not Tokyo: it offers to switch, and keeping Tokyo hides the offer.
       const other = onLaptop.locator("[data-e2e=preferences-other-zone]")
@@ -107,7 +107,7 @@ test.describe("preferences across devices", () => {
       await expect(onPhone.getByRole("combobox", { name: "Formats" })).toHaveValue(
         /Italian \(Italy\)/,
       )
-      await expect(phoneZone).toHaveValue("Tokyo, Asia · GMT+9")
+      await expect(phoneZone).toHaveValue("Tokyo, Asia\u00a0· GMT+9")
     } finally {
       await laptop?.close()
       await phone?.close()

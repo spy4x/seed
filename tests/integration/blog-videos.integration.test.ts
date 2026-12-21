@@ -15,8 +15,8 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 /**
  * Blog upload tokens and post videos (#1130) against a real Postgres: what the token rows keep and
  * audit, who a token still acts for, and how a finished upload replaces a post's cut. Needs
- * `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it fails when they are
- * missing rather than skipping.
+ * `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they
+ * are missing rather than skipping.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -314,6 +314,61 @@ Deno.test("post video rows", async (t) => {
         expect(queued.map((row) => row.objectKey)).toEqual([`blog/videos/${postId}/a.mp4`])
       },
     )
+
+    await t.step(
+      "writeReview stores the review of the current cut in any status, answers other cuts, and a new cut clears it",
+      async () => {
+        const postId = await newPost(sql, operator)
+        const cut = {
+          postId,
+          kind: PostVideoKind.VIDEO,
+          fileKey: `blog/videos/${postId}/a.mp4`,
+          contentType: `video/mp4` as const,
+          size: 10,
+        }
+        const review = { recordingSeconds: 60, titles: [`One`] } as never
+        const reviewOf = async () => {
+          const [row] = await sql<{ review: unknown }[]>`
+            SELECT review FROM post_videos WHERE post_id = ${postId} AND kind = ${cut.kind}
+          `
+          return row.review
+        }
+        expect(await videos.writeReview(postId, cut.kind, 1, review)).toBeNull()
+
+        const first = await videos.upsertCompleted(cut)
+        expect(await videos.writeReview(postId, cut.kind, 1, review))
+          .toMatchObject({ id: first.id, cutVersion: 1 })
+        expect(await reviewOf()).toEqual(review)
+        expect(await videos.writeReview(postId, cut.kind, 2, { other: 1 } as never))
+          .toEqual({ cutChanged: true })
+        expect(await reviewOf()).toEqual(review)
+
+        await sql`
+          UPDATE post_videos SET status = ${PostVideoStatus.APPROVED}, approved_at = now(),
+            approved_by_id = ${operator}, approved_by_name = 'Maya Chen'
+          WHERE id = ${first.id}
+        `
+        expect(await videos.writeReview(postId, cut.kind, 1, { again: 1 } as never))
+          .toMatchObject({ status: PostVideoStatus.APPROVED })
+        expect(await reviewOf()).toEqual({ again: 1 })
+
+        await videos.upsertCompleted({ ...cut, fileKey: `blog/videos/${postId}/b.mp4` })
+        expect(await reviewOf()).toBeNull()
+      },
+    )
+
+    await t.step("a Short cannot hold a review: the table refuses it", async () => {
+      const postId = await newPost(sql, operator)
+      await videos.upsertCompleted({
+        postId,
+        kind: PostVideoKind.SHORT,
+        fileKey: `blog/videos/${postId}/s.mp4`,
+        contentType: `video/mp4`,
+        size: 10,
+      })
+      await expect(videos.writeReview(postId, PostVideoKind.SHORT, 1, { a: 1 } as never))
+        .rejects.toMatchObject({ code: `23514` })
+    })
 
     await t.step(
       "deleting a post deletes its video and upload rows and queues the video's file",

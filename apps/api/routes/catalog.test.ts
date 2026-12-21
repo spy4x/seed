@@ -8,6 +8,11 @@ import {
   mountPublicCatalogRoute,
   type PublicCatalogReads,
 } from "./catalog.ts"
+import { createKvStore } from "@spy4x/platform/rate-limit"
+import {
+  createPublicReadRateLimit,
+  PUBLIC_READS_PER_IP,
+} from "../middlewares/public-read-rate-limit.ts"
 
 const PHOTO = `019a2f6c-0c00-7000-8000-00000000c002`
 const BYTES = new Uint8Array([1, 2, 3])
@@ -82,6 +87,42 @@ describe(`public catalog routes`, () => {
     expect((await route.request(`/links/${encodeURIComponent(`https://evil.example`)}`)).status)
       .toBe(404)
     expect(asked).toEqual([[`link`, `ZZZZZZZZZZZ`, false]])
+  })
+})
+
+describe(`public catalog read limit`, () => {
+  it(`refuses a client past its read limit on every path with 429 and Retry-After, and counts each IP apart`, async () => {
+    const entries = new Map<string, unknown>()
+    const route = createPublicCatalogRoute(
+      app().reads,
+      createPublicReadRateLimit({
+        store: () =>
+          createKvStore({
+            backend: {
+              get: (key) => Promise.resolve(entries.get(key)),
+              set: (key, value) => Promise.resolve(void entries.set(key, value)),
+              delete: (key) => Promise.resolve(void entries.delete(key)),
+            },
+          }),
+        onStoreError: (error) => {
+          throw error
+        },
+        clock: () => 1_000_000,
+      }),
+    )
+    const from = (ip: string, path: string) =>
+      route.request(new Request(`http://local${path}`, { headers: { "x-real-ip": ip } }))
+    const paths = [`/`, `/items/ao-thun`, `/links/${CODE}`, `/photos/${PHOTO}/480.webp`]
+    for (let i = 0; i < PUBLIC_READS_PER_IP; i++) {
+      expect((await from(`192.0.2.1`, paths[i % 4])).status).not.toBe(429)
+    }
+
+    for (const path of paths) {
+      const refused = await from(`192.0.2.1`, path)
+      expect(refused.status).toBe(429)
+      expect(Number(refused.headers.get(`retry-after`))).toBeGreaterThan(0)
+    }
+    expect((await from(`192.0.2.2`, paths[3])).status).toBe(200)
   })
 })
 

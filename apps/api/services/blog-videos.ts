@@ -1,10 +1,11 @@
 import {
   BlogVideoError,
   parsePostVideoDraftText,
+  parsePostVideoReview,
   parsePostVideoUploadStart,
   POST_VIDEO_KIND_NAMES,
   type PostVideo,
-  type PostVideoKind,
+  PostVideoKind,
   postVideoPartBytes,
   postVideoPartCount,
   postVideoPartSize,
@@ -81,6 +82,13 @@ export interface BlogVideos {
    * Throws `INVALID_REQUEST`, `VIDEO_NOT_FOUND` or `VIDEO_NOT_DRAFT`.
    */
   writeDraftText(target: BlogVideoTarget, body: unknown): Promise<{ video: PostVideo }>
+  /**
+   * Writes `body` (`{ cutVersion, review }`) as what is known about the target's cut, in any
+   * status: it describes the cut and changes nothing that goes out. Throws `INVALID_REQUEST` (a
+   * wrong shape, or the Short, which has no review), `VIDEO_NOT_FOUND` or `VIDEO_CUT_CHANGED`
+   * (the current cut is another one).
+   */
+  writeReview(target: BlogVideoTarget, body: unknown): Promise<{ video: PostVideo }>
 }
 
 const EXTENSIONS = { "video/mp4": `mp4`, "video/webm": `webm` } as const
@@ -253,6 +261,29 @@ export function createBlogVideos({ db, files, logError }: BlogVideosOptions): Bl
         throw new BlogVideoError(
           `VIDEO_NOT_DRAFT`,
           `This cut is approved or published; send a new cut to change its text`,
+        )
+      }
+      return { video: written }
+    },
+
+    async writeReview(target, body) {
+      if (target.kind !== PostVideoKind.VIDEO) {
+        throw new BlogVideoError(`INVALID_REQUEST`, `Only the video has a review, not the Short`)
+      }
+      const { cutVersion, review } = parsePostVideoReview(body)
+      const written = await db.postVideos.writeReview(
+        target.postId,
+        target.kind,
+        cutVersion,
+        review,
+      )
+      if (written === null) {
+        throw new BlogVideoError(`VIDEO_NOT_FOUND`, `This post has no cut of this kind yet`)
+      }
+      if (`cutChanged` in written) {
+        throw new BlogVideoError(
+          `VIDEO_CUT_CHANGED`,
+          `A new cut arrived since this review was made; send the review of the current cut`,
         )
       }
       return { video: written }

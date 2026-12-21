@@ -10,9 +10,9 @@ tldr:
   - "Each webhook's event id is stored in the transaction that applies it, so a repeat changes nothing and a failure rolls both back for Stripe to retry."
   - "An older event never rolls a plan back, and a nightly job corrects any seat count that drifted."
 topic: Deep dive
-intro: "Per-seat billing looks like one number: members times price. The hard part is keeping that number right while people join, Stripe is down, and webhooks arrive twice or out of order. This is how Seed does it, with the real code."
+intro: "Per-seat billing looks like one number: members times price. The hard part is keeping that number right while people join, Stripe is down, and webhooks arrive twice or out of order. Seed does it by never trusting a single call or a single webhook."
 relatedFeature: billing
-cover: covers/per-seat-billing-stripe-webhooks-retries.webp
+cover: covers/per-seat-billing-stripe-webhooks-retries.svg
 coverAlt: "A row of violet theatre seats, each holding a potted plant, with a new seedling lowered on a string into one more seat."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -20,15 +20,13 @@ publishAt: 2026-11-05T09:00:00Z
 newsletter: true
 ---
 
-How do you bill a SaaS per seat with Stripe without the bill drifting away from the team? In Seed,
-the subscription's quantity is simply the group's member count, and the app never trusts a single
-call or a single webhook to keep it there. A member change is saved first; a retried job then asks
-Stripe for the new count; every webhook is stored by its event id in the same transaction that
-applies it; and a nightly job fixes whatever slipped through.
+To bill a SaaS per seat with Stripe without the bill drifting away from the team, never trust a
+single call or a single webhook to keep the count right. In Seed, the subscription's quantity is
+simply the group's member count. A member change is saved first; a retried job then asks Stripe for
+the new count; every webhook is stored by its event id in the same transaction that applies it; and
+a nightly job fixes whatever slipped through. A webhook that Stripe sends twice is applied once.
 
-This post is for developers adding team billing to a SaaS, and for anyone who has been burned by a
-webhook handler that worked fine until Stripe retried it. Everything below is in
-[Seed's code](https://github.com/spy4x/seed), MIT-licensed, and I quote the real lines.
+It is all in [Seed's code](https://github.com/spy4x/seed), MIT-licensed, and I quote the real lines.
 
 ## What does per-seat billing mean in Seed?
 
@@ -41,8 +39,8 @@ catalog has two plans ([`PLANS`](https://github.com/spy4x/seed/blob/main/libs/do
 | Pro  | €9.00 per member a month | up to 50 | 14 days |
 
 "Per member" means the subscription's quantity in Stripe is the group's member count, the owner
-included. It is the same count the 50-member cap uses, so there is one definition of a seat, not
-two that disagree. A pending invitation reserves no seat; accepting it does.
+included. It is the same count the 50-member cap uses, so a seat has one definition everywhere. A
+pending invitation reserves no seat; accepting it does.
 
 Here is what that costs a team. The demo uses these prices, so move the slider:
 
@@ -80,13 +78,20 @@ if (!result.ok) {
 
 Three details carry the weight:
 
-1. **The count is read when the job runs**, not when it was queued. Five people joining in a minute
-   need one correct call, not five racing ones.
-2. **The idempotency key names the job and the count.** If Stripe applied the change and the answer
-   got lost, the retry sends the same key and Stripe answers with the first result instead of
-   applying it twice.
-3. **A failure throws.** The job system retries after 1 s, 2 s, 4 s and so on, up to 15 minutes
-   apart, for 20 attempts, about two and a half hours ([jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)).
+1. The job reads the count when it runs, so each call sends the count at that moment, never an
+   older one.
+2. The idempotency key names the job and the count. If Stripe applied the change and the answer got
+   lost, the retry sends the same key, and Stripe returns the first result without applying the
+   change again.
+3. A failure throws, and the job system retries it on this schedule
+   ([jobs.md](https://github.com/spy4x/seed/blob/main/docs/jobs.md)):
+
+| Retry                 | Value                      |
+| --------------------- | -------------------------- |
+| Wait between attempts | 1 s, doubling each time    |
+| Longest wait          | 15 minutes                 |
+| Attempts              | 20                         |
+| All retries together  | about two and a half hours |
 
 The quantity change asks Stripe for `proration_behavior=create_prorations`, Stripe's
 [default](https://docs.stripe.com/billing/subscriptions/prorations): the rest of the period is
@@ -95,15 +100,16 @@ maths I don't write is money maths I can't get wrong.
 
 ## What if the sync never lands?
 
-Two more paths catch it, because two and a half hours of retries is not "for ever":
+A Stripe outage can outlast the retries, so two more paths catch it.
 
-- **The webhook checks too.** When Stripe reports a subscription whose quantity differs from the
-  member count, the same transaction that stores the event queues a seat sync. A checkout opened
-  before someone joined corrects itself this way.
-- **A nightly job compares every paying group.** At 03:00 the cleanup lists each per-member
-  subscription whose stored quantity differs from the group's count and queues a sync for it. That
-  covers a long Stripe outage and a count that moved without a group change, such as a member
-  deleting their account.
+The webhook checks too. When Stripe reports a subscription whose quantity differs from the member
+count, the same transaction that stores the event queues a seat sync. A checkout opened before
+someone joined corrects itself this way.
+
+A nightly job compares every paying group. At 03:00 the cleanup lists each per-member subscription
+whose stored quantity differs from the group's count and queues a sync for it. That covers a long
+Stripe outage and a count that moved without a group change, such as a member deleting their
+account.
 
 So the seat count is right after the next change, the next webhook or the next night, whichever
 comes first. I prefer that to a design that is right only when every call succeeds.
@@ -117,7 +123,9 @@ that adds a seat or sends a mail on every delivery will, sooner or later, do it 
 Seed's webhook does three things in a fixed order. First, the signature: the
 [`@spy4x/billing`](https://jsr.io/@spy4x/billing) adapter checks the `Stripe-Signature` header
 against the raw body, within five minutes, before it parses a byte of JSON. A bad signature gets
-`400`. Then everything else happens in one Postgres transaction that starts by recording the event
+`400`.
+
+Then everything else happens in one Postgres transaction that starts by recording the event
 id ([`postgres-billing-repository.ts`](https://github.com/spy4x/seed/blob/main/libs/server/billing/postgres-billing-repository.ts)):
 
 ```ts
@@ -158,11 +166,12 @@ The event's time comes first and its kind breaks a tie: created, then updated, t
 older event matches no row and changes nothing. A second rule in the same `WHERE` stops a new
 subscription that isn't paying (a late failed charge, say) from taking over from one that is.
 
-I'll be straight about the limit. Stripe's docs say not to use `created` to order events, because
-it is in whole seconds. Seed uses it only as a guard against rolling back, never to spot
-duplicates, which is what the event id is for. Two events of the same kind in the same second that
-arrive reversed still leave the older one stored, until the next event or a change in the portal
-corrects it. That case is written down in
+There is one limit I know of. Stripe's docs say not to use `created` to order events, because it is
+in whole seconds. Seed uses it only to guard against rolling back; the event id is what spots
+duplicates.
+
+Two events of the same kind in the same second that arrive reversed still leave the older one
+stored, until the next event or a change in the portal corrects it. That case is written down in
 [the billing docs](/docs/billing-lifecycle#known-limits), and the fix waits on
 [spy4x/ts-libs#380](https://github.com/spy4x/ts-libs/issues/380). I'd rather tell you than have you
 find it.
@@ -180,16 +189,16 @@ change for each drifted group".
 
 So you know before you build on it:
 
-- **One paid plan, monthly, per member.** No usage-based or metered billing, no tiers. Adding a plan
-  is five steps in [Plans and limits](/docs/billing-plans).
-- **Stripe only.** The code talks to a provider interface, but Stripe is the one adapter that
-  exists. Billing can also be off, and then every group gets every feature.
-- **`invoice.paid` and `invoice.payment_failed` are stored but change nothing yet.** The plan follows
-  the subscription's own status.
-- **Money stays in Stripe.** The app keeps what the webhooks report and never decides a plan on its
-  own.
+- It has one paid plan, monthly, per member. There is no usage-based or metered billing and no
+  tiers. Adding a plan is five steps in [Plans and limits](/docs/billing-plans).
+- It works with Stripe only. The code talks to a provider interface, but Stripe is the one adapter
+  that exists. Billing can also be off, and then every group gets every feature.
+- It stores `invoice.paid` and `invoice.payment_failed` but changes nothing on them yet. The plan
+  follows the subscription's own status.
+- It keeps the money in Stripe. The app keeps what the webhooks report and never decides a plan on
+  its own.
 
-## Try it
+## How can I try it?
 
 Open the [live demo](https://app.seedsaas.com), create a group and look at its Billing tab; invite
 someone and you'll see the seat price before you send it. The [billing feature page](/features/billing)

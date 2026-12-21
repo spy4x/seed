@@ -1,7 +1,5 @@
 # A person's data export
 
-> Also on the website: [seedsaas.com/docs/data-export](https://seedsaas.com/docs/data-export).
-
 This page shows how a person downloads a copy of everything the product holds about them, and how
 to add a new table to that copy.
 
@@ -27,7 +25,8 @@ then shows no export row and the palette no "Download your data".
    moves its ready export files to be deleted right away instead of waiting out the 7 days.
 
 One request per person per 24 hours: a second one answers 429 with `Retry-After`. A request still
-not ready a day after it was made reads as failed, and the person may ask again.
+not ready a day after it was made reads as failed, and the person may ask again. The routes and
+their answers are in [Data export reference](data-export-reference.md).
 
 | Setting                      | What it does                              | Value |
 | ---------------------------- | ----------------------------------------- | ----- |
@@ -55,7 +54,7 @@ It holds only what is about the person or made by them, never another person's d
 - their weekly digest setting, while it is on ([weekly-digest.md](weekly-digest.md));
 - their account activity, without the address and browser of an action an operator or the command
   line took on them;
-- their push devices, without the push address and its keys;
+- their push devices by name ("Firefox on Windows"), without the push address and its keys;
 - their linked Telegram account: its user id and when it was linked;
 - the groups they belong to, by name and role, never the other members;
 - the notes and tags they created in groups they still belong to, never the ones others wrote;

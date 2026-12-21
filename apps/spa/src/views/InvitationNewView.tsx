@@ -15,7 +15,7 @@ import { groupsStore } from "../state/groups.ts"
 import { invitationsStore } from "../state/invitations.ts"
 import { isGuestSession } from "../state/guest.ts"
 import { isSpaPath } from "./spa-paths.ts"
-import { sellingOn } from "../ios-app.ts"
+import { sellingOn } from "../native-app.ts"
 
 const network = createOnlineStatus()
 
@@ -56,15 +56,17 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
   const selling = sellingOn()
   const seatPrice = billing?.seatPrice ?? null
   const seatCode = createFailure?.code === ("SEAT_PRICE_NOT_ACCEPTED" satisfies InvitationErrorCode)
-  // The iOS app sells nothing, so it shows no per-member price: a per-seat group says up front that
+  // The native apps sell nothing, so they show no per-member price: a per-seat group says up front that
   // it takes no invitation in the app, and a refusal for the price shows that notice too.
   const notInApp = !selling && (!!seatPrice || seatCode)
   // A create refused for want of the price confirmation shows its message at the confirmation, or at
-  // the app's notice; with neither on screen, it shows at the address.
+  // the app's notice; with neither on screen, it shows under the form.
   const seatRefused = seatCode && (notInApp || !!seatPrice)
   // The creator's own address is not verified: no field of the form can fix that, so the message
   // stands above the buttons, with the way to the profile, rather than at the invitee's address.
   const unproven = createFailure?.code === ("ADDRESS_NOT_PROVEN" satisfies InvitationErrorCode)
+  // Only a refusal the API ties to the address goes to the address; any other stands under the form.
+  const shown = createFailure?.plan || seatRefused || unproven ? null : createFailure?.message
   const created = invites.created.value
   const draft = invites.draft.value
   // The role is left out: the form itself moves it to the first one the plan allows.
@@ -100,7 +102,8 @@ export function InvitationNewView({ groupId }: { groupId: string }) {
         draft={draft}
         onDraftChange={(next) => (invites.draft.value = next)}
         creating={invites.creating.value}
-        createError={createFailure?.plan || seatRefused || unproven ? null : createFailure?.message}
+        createError={createFailure?.atEmail ? shown : null}
+        formError={createFailure?.atEmail ? null : shown}
         addressRefusal={unproven ? createFailure.message : null}
         createRefusal={createFailure?.plan ?? null}
         onCreate={() => {

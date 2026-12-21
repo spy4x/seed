@@ -38,6 +38,7 @@ import { enqueueSignInCodeMail } from "@server/jobs/sign-in-code-mail.ts"
 import { passwordResetRequests } from "@server/auth/password-reset.ts"
 import { enqueueSignUpCodeMail } from "@server/jobs/sign-up-code-mail.ts"
 import { enqueuePasswordResetCodeMail } from "@server/jobs/password-reset-mail.ts"
+import { requestTrace } from "./request-trace.ts"
 import {
   accountDeletionBlockers,
   cancelAccountDeletion,
@@ -85,7 +86,7 @@ import {
   removePushTokensOfKey,
   removePushTokensOfOtherSessions,
   removePushTokensOfSession,
-} from "./push-token-store.ts"
+} from "@server/push/push-token-store.ts"
 
 /** A user's authenticator-app enrolment, one row of `user_totp`. */
 export interface UserTotp {
@@ -318,7 +319,7 @@ export function signUpRequestAccess(sql: Sql) {
   return {
     ...signUpRequests(sql),
     /** Queues a code mail to the address of the waiting sign-up `id`. */
-    queueCode: (id: string): Promise<void> => enqueueSignUpCodeMail(sql, id),
+    queueCode: (id: string): Promise<void> => enqueueSignUpCodeMail(sql, id, requestTrace()),
   }
 }
 
@@ -330,7 +331,7 @@ export function signInCodeAccess(sql: Sql) {
   return {
     ...signInCodeRequests(sql),
     /** Queues a new code mail for the request `id`. */
-    queueCode: (id: string): Promise<void> => enqueueSignInCodeMail(sql, id),
+    queueCode: (id: string): Promise<void> => enqueueSignInCodeMail(sql, id, requestTrace()),
   }
 }
 
@@ -342,7 +343,7 @@ export function passwordResetAccess(sql: Sql) {
   return {
     ...passwordResetRequests(sql),
     /** Queues a new code mail for the reset request `id`. */
-    queueCode: (id: string): Promise<void> => enqueuePasswordResetCodeMail(sql, id),
+    queueCode: (id: string): Promise<void> => enqueuePasswordResetCodeMail(sql, id, requestTrace()),
   }
 }
 

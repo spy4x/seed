@@ -1,7 +1,5 @@
 # Connect a feature to the app
 
-> Also on the website: [seedsaas.com/docs/aggregate-extras](https://seedsaas.com/docs/aggregate-extras).
-
 This page connects a feature to the rest of the app: group settings, the activity log, the
 overview, the inbox, a new account's first minutes, the search palette and the public demo. Each section copies what notes or groups already
 do.
@@ -89,7 +87,8 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
    A value that is money is an `ActivityMoney`, `{ money: { amount, currency } }`, the amount an
    integer in the currency's smallest unit: the panel writes it in that currency and the person's
    region format, such as `€6,000.00`. A currency outside ISO 4217, such as a coin, adds its own
-   `decimals`.
+   `decimals`. The admin app's group page receives no number of a product kind unless the entry
+   lists its key in `adminNumbers`, such as `from` and `to`, so a private amount stays out of it.
 
 The panel, `describeActivity` and the admin audit log, with its event filter, then name the event.
 A kind Seed already has keeps Seed's sentence, and a kind nobody registered reads "changed something
@@ -119,8 +118,9 @@ group page shows only the `"counts"` widgets.
 6. **Registry.** Add the list and the drawings to `OVERVIEW_WIDGETS` and `OVERVIEW_VIEWS` in
    `libs/ui/overview-widgets.ts`. The SPA and the admin group page both read it.
 7. **Admin.** For a `"counts"` widget, add the list and the readers to `ADMIN_WIDGETS` in
-   `apps/api/routes/admin/groups.ts`. Without them the admin card shows its error. A `"never"`
-   widget needs nothing there.
+   `apps/api/routes/admin/groups.ts`. A reader receives the database and the request, reads its
+   own aggregate's repository, and returns `null` when the group does not exist. Without them the
+   admin card shows its error. A `"never"` widget needs nothing there.
 8. **Tests.** Copy `widgets.test.ts`, `tests/integration/note-overview.integration.test.ts` and the
    drawing's case in `libs/ui/overview.test.tsx`. Include another group's rows that must not count.
 
@@ -153,6 +153,17 @@ A change that a person should hear about, and did not make, writes a notificatio
 Nothing else is needed. `createNotification` sends `user_notification` in the same transaction,
 and the API turns it into a hint on the person's sockets. The inbox and Telegram say the same
 sentence, in the person's language.
+
+To also reach the person's phone or desktop, pass `{ push: true }`:
+`createNotification(tx, input, { push: true })`. When the person has a device, it writes a row of
+`push_messages` and queues the `push.notification` job (`libs/server/jobs/push-notification.ts`)
+that names it, in the same transaction, so a rollback sends nothing; the job deletes the row when
+it is done, and the nightly cleanup removes one left by a job given up. The worker then pushes the same sentence, in the person's saved language, to every device that has
+notifications on, opening the notification's link. A sentence longer than a push title's 120
+characters is cut there with `…` and carried whole in the body. Nothing is sent when the person
+has no device, has been deleted or blocked, or the notification is gone by then. A device the push
+service refuses is logged and not retried, since a retry would push again to the devices that
+already got it. Without `push`, nothing is pushed: the kinds Seed itself writes leave it out.
 
 ## Give a new account starter data
 

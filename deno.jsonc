@@ -19,6 +19,7 @@
     "./libs/domain/operator-tokens",
     "./libs/domain/tags",
     "./libs/domain/notifications",
+    "./libs/domain/search-insights",
     "./libs/domain/subscribers",
     "./libs/domain/errors",
     "./libs/server/api-tokens",
@@ -36,13 +37,15 @@
     "./libs/server/notes",
     "./libs/server/tags",
     "./libs/server/notifications",
+    "./libs/server/search-insights",
     "./libs/server/subscribers",
     "./libs/server/telegram",
+    "./libs/server/push",
     "./libs/server/signals",
     "./libs/ui"
   ],
   "nodeModulesDir": "auto",
-  "allowScripts": ["npm:@tailwindcss/oxide@4.1.12"],
+  "allowScripts": ["npm:@tailwindcss/oxide@4.1.18"],
   // `@deno/loader` 0.5.0, which the Vite dev servers resolve through, ignores the globs and matches
   // only exact names, so every @spy4x package in deno.lock is listed too.
   // tests/dependency-age.test.ts fails when one is missing.
@@ -229,8 +232,8 @@
       "description": "Records which English each translation was made from (i18n/TRANSLATING.md)"
     },
     "blog:cover": {
-      "command": "deno run -R=libs/server/blog/seed-posts/covers -W=libs/server/blog/seed-posts/covers --allow-run=agy,magick libs/server/blog/seed-posts/covers/blog-cover.ts",
-      "description": "Makes a blog post's cover with the Antigravity CLI (agy): <slug> <scene> (libs/server/blog/seed-posts/covers/README.md)"
+      "command": "deno run -R=libs/server/blog/seed-posts/covers -W=libs/server/blog/seed-posts/covers --allow-run=codex,claude,agy libs/server/blog/seed-posts/covers/blog-cover.ts",
+      "description": "Makes a blog post's SVG cover, hand-written by the Codex CLI, else Claude or Antigravity: <slug> <scene> (libs/server/blog/seed-posts/covers/README.md)"
     },
     "blog:social": {
       "command": "deno run -R=./libs/server/blog/seed-posts -E=MPA_DOMAIN ./infra/scripts/blog-social.ts",
@@ -298,7 +301,7 @@
       "command": "deno run -A media/demo/recipe/record.ts",
       "description": "Records the README's demo video into media/demo; --encode re-encodes the last take (media/demo/recipe/README.md)"
     },
-    // reads .volumes to refuse starting Postgres 18 beside unmoved Postgres 16 data; binds the host ports the project publishes, for a moment, to refuse a start when one is taken
+    // reads .volumes to refuse starting the current Postgres beside an older version's unmoved data; binds the host ports the project publishes, for a moment, to refuse a start when one is taken
     "compose": {
       "command": "deno run -R=./infra,./.volumes --allow-run=docker,podman --allow-net=127.0.0.1,0.0.0.0 ./infra/scripts/compose.ts",
       "description": "Runs Compose for the project; refuses a start when a host port it needs is taken"
@@ -307,21 +310,20 @@
       "command": "deno run -R=./infra -W=infra/envs/.env,infra/envs/.env.tmp --allow-run=docker,podman ./infra/scripts/errors-setup.ts",
       "description": "With the errors profile running: makes GlitchTip's superuser and two projects, and writes their DSNs into the env file"
     },
-    "db:upgrade-18": {
-      "command": "deno run -R=./infra,./.volumes,./.db-upgrade -W=./.db-upgrade --allow-run=docker,podman ./infra/scripts/db-upgrade-18.ts",
-      "description": "Once per server: moves the data from Postgres 16 to 18 (docs/postgres-18-upgrade.md)"
+    "db:upgrade": {
+      "command": "deno run -R=./infra,./.volumes,./.db-upgrade -W=./.db-upgrade --allow-run=docker,podman ./infra/scripts/db-upgrade.ts",
+      "description": "Once per server and Postgres major version: moves the data from the older version to the current one (docs/postgres-upgrade.md)"
     },
     "proxy:network": {
       "command": "deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts",
       "description": "Creates the shared proxy network when it is missing"
     },
-    // keep in step with PROXY_UP in infra/scripts/proxy-network.ts
     "proxy:start": {
-      "command": "deno task proxy:network && docker compose -f ./infra/compose/compose.proxy.yml --env-file ./infra/envs/.env up -d",
+      "command": "deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts --up",
       "description": "Starts Traefik on its own"
     },
     "proxy:stop": {
-      "command": "docker compose -f ./infra/compose/compose.proxy.yml --env-file ./infra/envs/.env down",
+      "command": "deno run -R=./infra --allow-run=docker,podman ./infra/scripts/proxy-network.ts --down",
       "description": "Stops Traefik"
     },
     // the server builds the MPA image from the files sent, so the changelog is written first
@@ -377,6 +379,15 @@
     "lint:check": {
       "command": "deno lint",
       "description": "Lints"
+    },
+    // CI's `audit` step runs the same command, without `deno task`, which would first install
+    // every npm package into node_modules. It accepts no advisory: `deno audit --ignore` matches
+    // only CVE ids the npm registry does not send, so it ignores nothing
+    // (https://github.com/denoland/deno/issues/36338). Until it works, an advisory is fixed, not
+    // accepted.
+    "audit": {
+      "command": "deno audit",
+      "description": "Lists known vulnerabilities in the locked npm packages; fails on any"
     },
     "ts:check": {
       "command": "deno run --allow-read --allow-run=deno infra/scripts/type-check.ts",
@@ -475,6 +486,7 @@
     "@domain/operator-tokens": "./libs/domain/operator-tokens/+lib.ts",
     "@domain/tags": "./libs/domain/tags/+lib.ts",
     "@domain/notifications": "./libs/domain/notifications/+lib.ts",
+    "@domain/search-insights": "./libs/domain/search-insights/+lib.ts",
     "@domain/subscribers": "./libs/domain/subscribers/+lib.ts",
     "@domain/errors": "./libs/domain/errors/+lib.ts",
     "@server/api-tokens/": "./libs/server/api-tokens/",
@@ -492,15 +504,17 @@
     "@server/notes/": "./libs/server/notes/",
     "@server/tags/": "./libs/server/tags/",
     "@server/notifications/": "./libs/server/notifications/",
+    "@server/search-insights/": "./libs/server/search-insights/",
     "@server/subscribers/": "./libs/server/subscribers/",
     "@server/telegram/": "./libs/server/telegram/",
+    "@server/push/": "./libs/server/push/",
     "@server/signals/": "./libs/server/signals/",
     "@platform/": "./libs/platform/",
     "@i18n/": "./i18n/",
     // #endregion Aliases
 
     // #region Dependencies
-    // spy4x/ts-libs 1.137.0 (cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
+    // spy4x/ts-libs 1.150.0 (billing stays 1.149.0; postgres.js 4, whose transactions survive a busy pool, cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
     // outbox and its channel to other tabs, e-mail proof, the redirect-path check of sign-in's
     // `next`, the password check without a session, billing, the provider's name and picture,
     // the healthcheck's HTTP mode, a key giving up its address, safe Markdown and reading time, copying an object inside the S3
@@ -509,22 +523,26 @@
     // group, process adapters for Node and Bun, signals, the port-only healthcheck, and the default
     // environment, `runCommand` and file storage on Node and Bun, serving HTTP and WebSockets,
     // Redis and DNS on Node and Bun, a billing period per plan price, the locale an "Automatic"
-    // region format means).
+    // region format means, a cap on work in flight per key and in total, Cloudflare Turnstile's
+    // server check, a Postgres store for the quota meter, the trace of each sent email).
     // hono, postgres and arktype below must stay on the exact versions these packages were
     // published with, or two copies load and their types stop matching.
-    "@spy4x/validation": "jsr:@spy4x/validation@1.137.0",
-    "@spy4x/platform": "jsr:@spy4x/platform@1.137.0",
-    "@spy4x/server": "jsr:@spy4x/server@1.137.0",
-    "@spy4x/realtime": "jsr:@spy4x/realtime@1.137.0",
-    "@spy4x/integrations": "jsr:@spy4x/integrations@1.137.0",
-    "@spy4x/email": "jsr:@spy4x/email@1.137.0",
-    "@spy4x/net": "jsr:@spy4x/net@1.137.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.137.0",
-    // preact-components 18.1.3 imports these as caret ranges (^1.126.0), which resolve to this
+    "@spy4x/validation": "jsr:@spy4x/validation@1.150.0",
+    "@spy4x/platform": "jsr:@spy4x/platform@1.150.0",
+    "@spy4x/server": "jsr:@spy4x/server@1.150.0",
+    "@spy4x/realtime": "jsr:@spy4x/realtime@1.150.0",
+    // the client codec from before error frames gained `reason` and `fields`, for the SPA's
+    // version check test; declared here so a bump's `deno install` keeps it in deno.lock
+    "@spy4x/realtime-1.91.0/protocol": "jsr:@spy4x/realtime@1.91.0/protocol",
+    "@spy4x/integrations": "jsr:@spy4x/integrations@1.150.0",
+    "@spy4x/email": "jsr:@spy4x/email@1.150.0",
+    "@spy4x/net": "jsr:@spy4x/net@1.150.0",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.149.0",
+    // preact-components 18.2.0 imports these as caret ranges (^1.126.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.
-    "@spy4x/time": "jsr:@spy4x/time@1.137.0",
-    "@spy4x/search": "jsr:@spy4x/search@1.137.0",
+    "@spy4x/time": "jsr:@spy4x/time@1.150.0",
+    "@spy4x/search": "jsr:@spy4x/search@1.150.0",
 
     // apps/api
     "hono": "jsr:@hono/hono@4.13.8",
@@ -534,18 +552,18 @@
     // apps/tgbot
 
     // client
-    // spy4x/preact-components 18.1.3. Every package is published at one version together, so all
+    // spy4x/preact-components 18.2.0. Every package is published at one version together, so all
     // seven move in one change, and so does the npm copy of `@spy4x/preact-system` further down
     // (the Playwright config imports it under that name). They take preact and the signals
     // packages as caret ranges, so the versions below are the one copy that loads. wouter-preact
     // must stay on the version they pin, or two copies load.
-    "@spy4x/preact-charts": "jsr:@spy4x/preact-charts@18.1.3",
-    "@spy4x/preact-icons": "jsr:@spy4x/preact-icons@18.1.3",
-    "@spy4x/preact-server": "jsr:@spy4x/preact-server@18.1.3",
-    "@spy4x/preact-signals": "jsr:@spy4x/preact-signals@18.1.3",
-    "@spy4x/preact-system": "jsr:@spy4x/preact-system@18.1.3",
-    "@spy4x/preact-theme": "jsr:@spy4x/preact-theme@18.1.3",
-    "@spy4x/preact-ui": "jsr:@spy4x/preact-ui@18.1.3",
+    "@spy4x/preact-charts": "jsr:@spy4x/preact-charts@18.2.0",
+    "@spy4x/preact-icons": "jsr:@spy4x/preact-icons@18.2.0",
+    "@spy4x/preact-server": "jsr:@spy4x/preact-server@18.2.0",
+    "@spy4x/preact-signals": "jsr:@spy4x/preact-signals@18.2.0",
+    "@spy4x/preact-system": "jsr:@spy4x/preact-system@18.2.0",
+    "@spy4x/preact-theme": "jsr:@spy4x/preact-theme@18.2.0",
+    "@spy4x/preact-ui": "jsr:@spy4x/preact-ui@18.2.0",
     "preact": "npm:preact@10.29.8",
     "wouter-preact": "npm:wouter-preact@3.9.0",
     "@preact/signals": "npm:@preact/signals@2.5.1",
@@ -570,10 +588,10 @@
     // The website's browser tests check each page with axe-core (e2e/mpa).
     "@axe-core/playwright": "npm:@axe-core/playwright@4.13.0",
     // The npm name of `@spy4x/preact-system` above, for Playwright's loader; it moves with the seven.
-    "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@18.1.3",
+    "@jsr/spy4x__preact-system": "npm:@jsr/spy4x__preact-system@18.2.0",
     // The npm name of `@spy4x/platform` above, for the same reason: every e2e spec takes `uuidV7`
     // from it. It moves with the `@spy4x/*` packages.
-    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.137.0",
+    "@jsr/spy4x__platform": "npm:@jsr/spy4x__platform@1.149.0",
 
     // shared/types — 2.2.3 matches spy4x/ts-libs and spy4x/preact-components
     // (spy4x/preact-components#121)
@@ -583,10 +601,15 @@
     "@iuioiua/redis": "jsr:@iuioiua/redis@1.1.10",
 
     // server/db
-    "postgres": "npm:postgres@3.4.7",
+    "postgres": "npm:postgres@4.2.0",
 
     // server/jobs: the person's data export is a ZIP (#229); no shared library writes one.
-    "fflate": "npm:fflate@0.8.2"
+    "fflate": "npm:fflate@0.8.3",
+
+    // Nothing imports it: postcss and @tailwindcss/node ask for `^1.2.1`, and the lock keeps
+    // 1.2.1 (GHSA-68fv-2mgg-jv7q) until a direct pin makes Deno resolve both to this version.
+    // Drop it once neither of them resolves to a version below 1.2.2 without it.
+    "source-map-js": "npm:source-map-js@1.2.2"
     // #endregion Dependencies
   },
   "exclude": [

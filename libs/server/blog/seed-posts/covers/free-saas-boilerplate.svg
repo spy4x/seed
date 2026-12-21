@@ -1,0 +1,240 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600"
+  height="900" viewBox="0 0 1600 900">
+  <defs>
+    <radialGradient id="paper" cx=".42" cy=".34" r=".8">
+      <stop stop-color="#f5f2f7" />
+      <stop offset="1" stop-color="#ded9e7" />
+    </radialGradient>
+    <linearGradient id="clay">
+      <stop stop-color="#ddd2ca" />
+      <stop offset=".18" stop-color="#faf3e9" />
+      <stop offset=".48" stop-color="#eee4da" />
+      <stop offset=".82" stop-color="#c8bcb9" />
+      <stop offset="1" stop-color="#afa2a4" />
+    </linearGradient>
+    <linearGradient id="rim">
+      <stop stop-color="#f7f0e7" />
+      <stop offset=".24" stop-color="#fffaf2" />
+      <stop offset="1" stop-color="#c9babb" />
+    </linearGradient>
+    <linearGradient id="timber" x2=".2" y2="1">
+      <stop stop-color="#e9dcd0" />
+      <stop offset="1" stop-color="#c9b7ab" />
+    </linearGradient>
+    <linearGradient id="stain" x2=".25" y2="1">
+      <stop stop-color="#935cc1" />
+      <stop offset="1" stop-color="#59168B" />
+    </linearGradient>
+    <filter id="wash" x="-50%" y="-100%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="14" />
+    </filter>
+    <filter id="shade" x="-50%" y="-100%" width="200%" height="300%">
+      <feGaussianBlur stdDeviation="4" />
+    </filter>
+    <g id="pot">
+      <ellipse cx="11" cy="1" rx="47" ry="11" fill="#554140" opacity=".35" filter="url(#shade)" />
+      <path fill="url(#clay)" d="M-44-70-34-5C-32 9 32 9 34-5L44-70Z" />
+      <path fill="#665257" opacity=".21" d="M-44-70H44L41-51C29-40-25-42-42-56Z" />
+      <path fill="url(#rim)" d="M-49-79v15c0 19 98 19 98 0v-15Z" />
+      <ellipse cy="-79" rx="49" ry="15" fill="#fff9f0" />
+      <ellipse cy="-79" rx="43" ry="11" fill="#918080" />
+      <path fill="#49404b" d="M-42-77Q-32-85 2-85Q35-85 42-77C35-65-35-65-42-77Z" />
+      <path fill="#867474" d="M-32-76q4-6 9 0Zm13 3q3-5 6 0Zm35-4q4-5 8 0Zm10 2q2-3 5 0Z" />
+    </g>
+    <g id="leaf">
+      <path fill="currentColor" d="M0 0C-17-7-26-35 0-70C24-43 23-10 0 0Z" />
+      <path fill="#340653" opacity=".27" d="M0 0Q7-36 0-70C24-43 23-10 0 0Z" />
+      <path fill="#f7eafa" opacity=".55" d="M0 0Q-2-31 3-49L2-1Z" />
+    </g>
+    <g id="round">
+      <path fill="currentColor" d="M0 0C-26-5-36-36-18-55C-8-65 9-65 19-54C34-36 22-6 0 0Z" />
+      <path fill="#3b0e58" opacity=".24" d="M0 0Q-7-24 2-53Q19-56 24-39C27-24 16-5 0 0Z" />
+      <path fill="#fbeffd" opacity=".6" d="M-1 0Q-6-26 2-47Q-3-24 2 0Z" />
+    </g>
+    <g id="leg">
+      <path fill="#8d7972" d="M-18-10H9v155l-27-15Z" />
+      <path fill="#b29d91" d="M9 0h29v145H9Z" />
+      <path fill="#604e50" opacity=".33" d="M-18 0h56v49L9 56l-27-14Z" />
+      <path fill="#dbccbd" d="M14 53h2l-1 72Z" />
+    </g>
+    <g id="post">
+      <path fill="#4c136f" d="M0 0l-27-14v-286l27 13Z" />
+      <path fill="url(#stain)" d="M0 0l42-5v-286l-42 4Z" />
+      <path fill="#391151" opacity=".47" d="M-27-300l69 9v21l-42 5-27-15Z" />
+      <path fill="#40145b" d="M-32-308v13l32 17 47-6v-13Z" />
+      <path fill="#8048ae" d="M0-292v14l47-6v-13Z" />
+      <path fill="#aa7bce" d="M-32-308l39-27 40 38-47 5Z" />
+      <path fill="#73409b" d="M7-335l40 38-47 5Z" />
+      <path fill="#e5c8f5" d="M-32-308l32 15 47-4-47 7Z" />
+      <path stroke="#caa8e1" stroke-width="2" opacity=".46" d="M2-267V-7" />
+    </g>
+    <g id="picket">
+      <path fill="#431065" d="M0 0l-9-7v-209l17-40 10 7L0-205Z" />
+      <path fill="url(#stain)" d="M0 0v-209l18-40 18 40V0Z" />
+      <path fill="#c097e0" d="M-9-216l17-40 10 7-18 40Z" />
+      <path fill="#ad7bd1" d="M0-209l2 2V-2L0 0Z" />
+    </g>
+    <g id="hinge">
+      <path fill="#312938" d="M-6-9h96l17 10-17 9H-6Z" />
+      <path fill="#6b5c76" d="M-6-9h96l17 10-18-6H-6Z" />
+      <g fill="#b8adbe">
+        <circle cx="25" r="3.5" />
+        <circle cx="80" r="3.5" />
+      </g>
+    </g>
+  </defs>
+  <path fill="url(#paper)" d="M0 0h1600v900H0Z" />
+  <g transform="translate(16 -10)">
+    <g fill="#594466">
+      <path opacity=".14" filter="url(#wash)" d="M451 620l798-94 178 44-885 113Z" />
+      <path opacity=".1" filter="url(#shade)" d="M481 601l770-81 161 50-786 89Z" />
+      <path opacity=".16" filter="url(#wash)" d="M222 791l257-118 175 6-295 118Z" />
+      <path opacity=".14" filter="url(#shade)" d="M226 785l265-112 127 9-42 19-87 2-226 97Z" />
+      <path opacity=".18" filter="url(#shade)" d="M1335 584l55-13 126 20-135 14Z" />
+    </g>
+    <g transform="matrix(1 -.105 0 1 510 516)">
+      <g fill="#47364c" opacity=".25" filter="url(#shade)">
+        <ellipse cx="-8" cy="100" rx="44" ry="9" />
+        <ellipse cx="694" cy="100" rx="44" ry="9" />
+        <ellipse cx="67" cy="145" rx="46" ry="9" />
+        <ellipse cx="763" cy="145" rx="46" ry="9" />
+      </g>
+      <use xlink:href="#leg" x="-31" y="-45" />
+      <use xlink:href="#leg" x="669" y="-45" />
+      <path fill="#8b766f" d="M0-6h744v37H0Z" />
+      <path fill="#9e887d" d="M42 12h720v32H42Z" />
+      <use xlink:href="#leg" x="35" />
+      <use xlink:href="#leg" x="735" />
+      <path fill="#806d69" d="M-81-56 0 0v26l-81-56Z" />
+      <path fill="#bda89a" d="M0 0h800v26H0Z" />
+      <path fill="url(#timber)" d="M-81-56h800L800 0H0Z" />
+      <path fill="#988178" d="M-56-39h800l3 2H-53Zm27 19h800l3 2H-26Z" />
+      <path fill="#fff3e4" d="M-53-37h800l2 1H-51Zm27 19h800l2 1H-24ZM0 0h800v2H0Z" />
+      <path fill="#957d74" opacity=".68"
+        d="M28 10q57-5 196 0Q84 9 28 10Zm113 8q95-5 222 0Zm361-8q134-6 250 0Zm67 8 195-2q-50 4-195 2Z" />
+      <g fill="#725e5a">
+        <circle cx="52" cy="14" r="3" />
+        <circle cx="754" cy="14" r="3" />
+      </g>
+    </g>
+    <g fill="none" stroke="#523361" stroke-width="5" stroke-linecap="round">
+      <g transform="translate(545 485)">
+        <use xlink:href="#pot" stroke="none" />
+        <path d="M0-76Q4-125-12-152M0-110Q6-129 24-137" />
+        <g stroke="none">
+          <use xlink:href="#leaf" transform="translate(-9 -145) rotate(-31) scale(1.18 1)"
+            color="#975cc4" />
+          <use xlink:href="#leaf" transform="translate(16 -131) rotate(48) scale(1 .86)"
+            color="#59168B" />
+          <use xlink:href="#round" transform="translate(-1 -107) rotate(-75) scale(.77 .8)"
+            color="#b58ad6" />
+        </g>
+      </g>
+      <g transform="translate(660 473)">
+        <use xlink:href="#pot" stroke="none" />
+        <path d="M0-77C-12-142 12-159 3-205M-2-125Q7-142 25-145M3-165Q0-180-15-188" />
+        <g stroke="none">
+          <use xlink:href="#round" transform="translate(4 -197) rotate(19) scale(.88 1)"
+            color="#7939ab" />
+          <use xlink:href="#round" transform="translate(-9 -182) rotate(-52) scale(.79 .89)"
+            color="#b18bce" />
+          <use xlink:href="#round" transform="translate(16 -141) rotate(51) scale(.91 .87)"
+            color="#9055be" />
+          <use xlink:href="#leaf" transform="translate(-4 -118) rotate(-60) scale(.88 .78)"
+            color="#59168B" />
+        </g>
+      </g>
+      <g transform="translate(775 461)">
+        <use xlink:href="#pot" stroke="none" />
+        <path d="M0-77Q2-123-10-145M0-107Q2-120 13-126" />
+        <g stroke="none">
+          <use xlink:href="#leaf" transform="translate(-5 -133) rotate(-40) scale(1.3 .94)"
+            color="#6e319d" />
+          <use xlink:href="#leaf" transform="translate(7 -118) rotate(42) scale(1.2 1)"
+            color="#ad7bd2" />
+        </g>
+      </g>
+      <g transform="translate(890 449)">
+        <use xlink:href="#pot" stroke="none" />
+        <path
+          d="M0-76C-15-152 15-161 2-229M5-186Q10-204 23-211M-1-155Q-3-174-17-185M-5-124Q3-142 20-148" />
+        <g stroke="none">
+          <use xlink:href="#leaf" transform="translate(4 -217) rotate(-20) scale(1.1 1.09)"
+            color="#8f52bd" />
+          <use xlink:href="#leaf" transform="translate(15 -204) rotate(47) scale(.98 .91)"
+            color="#b899d5" />
+          <use xlink:href="#leaf" transform="translate(-10 -177) rotate(-48) scale(1.3 1)"
+            color="#59168B" />
+          <use xlink:href="#leaf" transform="translate(12 -143) rotate(61) scale(1.25 .95)"
+            color="#7334a4" />
+          <use xlink:href="#leaf" transform="translate(-5 -118) rotate(-70) scale(.87 .82)"
+            color="#a971d0" />
+        </g>
+      </g>
+      <g transform="translate(1005 437)">
+        <use xlink:href="#pot" stroke="none" />
+        <path d="M0-77Q-9-124 9-154M0-122Q-3-138-16-146" />
+        <g stroke="none">
+          <use xlink:href="#round" transform="translate(5 -143) rotate(31) scale(1 1.04)"
+            color="#59168B" />
+          <use xlink:href="#round" transform="translate(-8 -139) rotate(-42) scale(.81 .85)"
+            color="#a775cf" />
+          <use xlink:href="#round" transform="translate(-2 -108) rotate(75) scale(.69 .81)"
+            color="#8860ab" />
+        </g>
+      </g>
+      <g transform="translate(1120 425)">
+        <use xlink:href="#pot" stroke="none" />
+        <path
+          d="M0-77C7-131-18-154 1-204M-5-169Q-8-185-20-191M-4-150Q3-162 17-168M1-117Q-3-133-16-140" />
+        <g stroke="none">
+          <use xlink:href="#leaf" transform="translate(-2 -194) rotate(25) scale(1.25 1.05)"
+            color="#9d69c6" />
+          <use xlink:href="#leaf" transform="translate(-13 -185) rotate(-44) scale(.95 .88)"
+            color="#692794" />
+          <use xlink:href="#leaf" transform="translate(9 -164) rotate(58) scale(.85 .82)"
+            color="#59168B" />
+          <use xlink:href="#leaf" transform="translate(-10 -135) rotate(-65) scale(1.1 .91)"
+            color="#b795d4" />
+        </g>
+      </g>
+      <g transform="translate(1235 413)">
+        <use xlink:href="#pot" stroke="none" />
+        <path d="M0-76Q-3-123 10-151M1-119Q-3-130-16-135" />
+        <g stroke="none">
+          <use xlink:href="#leaf" transform="translate(6 -139) rotate(42) scale(1.4 1.08)"
+            color="#7837aa" />
+          <use xlink:href="#leaf" transform="translate(-8 -131) rotate(-52) scale(1.25 .91)"
+            color="#9658c0" />
+        </g>
+      </g>
+    </g>
+    <use xlink:href="#post" x="1357" y="601" />
+    <use xlink:href="#post" x="486" y="693" />
+    <g transform="matrix(1 -.43 0 1 228 765)">
+      <path fill="#471465" d="M-4-192h274v34H-4Zm0 131h274v34H-4Z" />
+      <use xlink:href="#picket" />
+      <use xlink:href="#picket" x="46" />
+      <use xlink:href="#picket" x="92" />
+      <use xlink:href="#picket" x="138" />
+      <use xlink:href="#picket" x="184" />
+      <use xlink:href="#picket" x="230" />
+      <path fill="#3c1256" opacity=".45" d="M0-185h266v33H78L266-51v35H0v-35h199L12-152H0Z" />
+      <path fill="#511778" d="M4-190h266v31H4ZM4-59h266v31H4ZM20-159h56L260-59h-56Z" />
+      <path fill="#8e52bc" d="M4-190h266v4H4ZM4-59h266v4H4ZM67-159h9L260-59h-9Z" />
+      <g fill="#b68bd6">
+        <circle cx="21" cy="-174" r="3.5" />
+        <circle cx="21" cy="-43" r="3.5" />
+        <circle cx="65" cy="-174" r="3.5" />
+        <circle cx="65" cy="-43" r="3.5" />
+      </g>
+      <use xlink:href="#hinge" transform="translate(266 -174) scale(-1 1)" />
+      <use xlink:href="#hinge" transform="translate(266 -43) scale(-1 1)" />
+    </g>
+    <g fill="#372c41">
+      <rect x="489" y="461" width="15" height="31" rx="4" />
+      <rect x="489" y="592" width="15" height="31" rx="4" />
+    </g>
+    <path stroke="#91829e" stroke-width="3" d="M494 464v22m0 109v22" />
+  </g>
+</svg>

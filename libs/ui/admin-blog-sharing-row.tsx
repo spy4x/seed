@@ -14,6 +14,7 @@ import {
   BLOG_RESULT_FIELDS,
   BLOG_SHARE_URL_MAX_LENGTH,
   blogChannelHref,
+  type BlogChannelKind,
   type BlogShareState,
   channelPostsAutomatically,
   linkedinSignInState,
@@ -45,6 +46,8 @@ export interface AutoPostContext {
   /** The post is a translation, which Dev.to never takes. */
   translation: boolean
   linkedinExpiresAt: string | null
+  /** The env keys each automatic kind lacks, from the API. */
+  autoPostMissingKeys: Partial<Record<BlogChannelKind, string[]>>
   now: number
   onRetry: (channelId: string) => void
 }
@@ -347,6 +350,7 @@ function AutomaticNote(
         : (
           <AutoPostProblem
             kind={channel.kind}
+            missingKeys={auto.autoPostMissingKeys[channel.kind]}
             error={error}
             keyText="AdminBlogSharing.autoNoKey"
             failedText="AdminBlogSharing.autoFailed"

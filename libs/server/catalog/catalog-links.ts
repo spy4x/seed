@@ -56,11 +56,15 @@ export async function createSource(
   actor: CatalogActor,
 ): Promise<CatalogLinkSource> {
   return await writeSources(sql, async (tx) => {
-    const [first] = await tx<{ slug: string; name: string; version: number }[]>`
-      SELECT slug, name, version FROM catalog_link_sources WHERE id = ${id}
+    const tone = fields.tone ?? ``
+    const [first] = await tx<{ slug: string; name: string; tone: string; version: number }[]>`
+      SELECT slug, name, tone, version FROM catalog_link_sources WHERE id = ${id}
     `
     if (first) {
-      if (first.version === 1 && first.slug === fields.slug && first.name === fields.name) {
+      if (
+        first.version === 1 && first.slug === fields.slug && first.name === fields.name &&
+        first.tone === tone
+      ) {
         return (await readSources(tx, id))[0]
       }
       throw new CatalogError(`ID_ALREADY_EXISTS`, `A source with this id exists already.`)
@@ -75,8 +79,8 @@ export async function createSource(
       )
     }
     await tx`
-      INSERT INTO catalog_link_sources (id, slug, name, position)
-      VALUES (${id}, ${fields.slug}, ${fields.name}, ${count})
+      INSERT INTO catalog_link_sources (id, slug, name, tone, position)
+      VALUES (${id}, ${fields.slug}, ${fields.name}, ${tone}, ${count})
     `
     await audit(tx, actor, CATALOG_AUDIT_KINDS.sourceCreated, CATALOG_SOURCE_ENTITY, id, {
       slug: fields.slug,
@@ -86,8 +90,8 @@ export async function createSource(
 }
 
 /**
- * Saves the source's name and `utm_source` at `version`. Its links keep their addresses and
- * carry the new `utm_source` from the next visit on.
+ * Saves the source's name and `utm_source`, and its tone note when `fields` has one, at `version`.
+ * Its links keep their addresses and carry the new `utm_source` from the next visit on.
  */
 export async function updateSource(
   sql: postgres.Sql,
@@ -100,7 +104,7 @@ export async function updateSource(
     await currentSource(tx, id, version)
     await tx`
       UPDATE catalog_link_sources SET slug = ${fields.slug}, name = ${fields.name},
-        updated_at = now(), version = version + 1
+        tone = COALESCE(${fields.tone ?? null}, tone), updated_at = now(), version = version + 1
       WHERE id = ${id}
     `
     await audit(tx, actor, CATALOG_AUDIT_KINDS.sourceUpdated, CATALOG_SOURCE_ENTITY, id, {
@@ -144,7 +148,7 @@ export async function reorderSources(
     assertSameSet(rows.map((row) => row.id), ids, `sources`)
     await tx`
       UPDATE catalog_link_sources AS source SET position = ordered.position - 1
-      FROM unnest(${tx.array([...ids])}::uuid[]) WITH ORDINALITY AS ordered(id, position)
+      FROM unnest(${[...ids]}::uuid[]) WITH ORDINALITY AS ordered(id, position)
       WHERE source.id = ordered.id AND source.position <> ordered.position - 1
     `
     await tx`
@@ -229,12 +233,15 @@ async function writeSources<T>(sql: postgres.Sql, body: (tx: Tx) => Promise<T>):
   })
 }
 
-async function readSources(sql: postgres.Sql, id?: string): Promise<CatalogLinkSource[]> {
+async function readSources(
+  sql: postgres.Sql | postgres.TransactionSql,
+  id?: string,
+): Promise<CatalogLinkSource[]> {
   const rows = await sql<(Omit<CatalogLinkSource, `createdAt` | `updatedAt`> & {
     createdAt: Date
     updatedAt: Date
   })[]>`
-    SELECT s.id, s.slug, s.name, s.position, s.created_at, s.updated_at, s.version,
+    SELECT s.id, s.slug, s.name, s.tone, s.position, s.created_at, s.updated_at, s.version,
       (SELECT count(*)::int FROM catalog_tracking_links l WHERE l.source_id = s.id) AS link_count
     FROM catalog_link_sources s
     ${id === undefined ? sql`` : sql`WHERE s.id = ${id}`}
@@ -244,6 +251,7 @@ async function readSources(sql: postgres.Sql, id?: string): Promise<CatalogLinkS
     id: row.id,
     name: row.name,
     slug: row.slug,
+    tone: row.tone,
     position: row.position,
     linkCount: row.linkCount,
     createdAt: row.createdAt.toISOString(),

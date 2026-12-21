@@ -5,6 +5,7 @@ import { isSpaOn, readApiEnv, vapidKeysPath, wholeNumber } from "./config-env.ts
 import { isDemoMode } from "@server/auth/demo-accounts.ts"
 import type { SignUpMode } from "./sign-up-gate.ts"
 import { readNotesSetup } from "@server/notes/setup.ts"
+import { isSearchInsightsOn } from "@server/search-insights/settings.ts"
 
 const env = readApiEnv(processEnv)
 // loadConfig names a failing variable but not the rule it broke, so this one says it outright.
@@ -24,7 +25,6 @@ export class Config {
     google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET },
     github: { clientId: env.GITHUB_CLIENT_ID, clientSecret: env.GITHUB_CLIENT_SECRET },
   }
-  timeZone = env.TIMEZONE
   authSessionDurationMin = 60 * 24 * 30 * 2 // 2 months
   /** Who may make an account: anyone, or only people a member invited (`SIGN_UP`). */
   signUp: SignUpMode = env.SIGN_UP ?? `open`
@@ -37,6 +37,8 @@ export class Config {
   spa = isSpaOn(env)
   /** The notes example: on unless `NOTES=false` (`readNotesSetup`); off, nothing serves notes. */
   notes = readNotesSetup(processEnv)
+  /** Whether the palette's searches are counted: on unless `SEARCH_INSIGHTS=false`. */
+  searchInsights = isSearchInsightsOn(processEnv)
   /** What one person may upload to attachments and pictures per hour (docs/files.md, "Upload budget"). */
   attachmentUploadBudget = {
     files: wholeNumber(
@@ -93,6 +95,9 @@ export class Config {
   proxyHosts = (env.PROXY_HOSTS ?? "").split(",").map((host) => host.trim()).filter(Boolean)
   /** The release this process was built from, for the operator area's System page. */
   build = { version: env.APP_VERSION || null, commit: env.APP_COMMIT || null }
+
+  /** The Android app that may use this site's passkeys (docs/android.md, "Passkeys"), or `null`. */
+  androidApp = env.android
 
   /** The file store's address, bucket and key (docs/files.md); `null` with `FILES=false`. */
   files = env.files

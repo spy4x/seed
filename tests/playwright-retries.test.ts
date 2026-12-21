@@ -33,6 +33,19 @@ Deno.test("no browser test configuration retries a failed test in CI", async () 
   }
 })
 
+Deno.test("the configuration e2e-local.sh writes sets retries to 0", async () => {
+  const script = await Deno.readTextFile(`${ROOT}infra/scripts/e2e-local.sh`)
+  const body = script.match(/<<CONFIG\n([\s\S]*?)\nCONFIG\n/)?.[1]
+  expect(
+    body,
+    `infra/scripts/e2e-local.sh must write its Playwright configuration in a <<CONFIG heredoc; this test reads it.`,
+  ).toBeDefined()
+  expect(
+    body,
+    `CI never retries a failed browser test (docs/woodpecker-ci-setup.md); add retries: 0 to the configuration that infra/scripts/e2e-local.sh writes.`,
+  ).toMatch(/^\s*retries:\s*0,?\s*$/m)
+})
+
 Deno.test("every Playwright configuration of the repository is checked", async () => {
   const found: string[] = []
   for await (

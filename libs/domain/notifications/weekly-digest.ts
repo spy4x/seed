@@ -41,6 +41,11 @@ export const weeklyDigestSettingSchema = type({
 /** A digest setting; see {@link weeklyDigestSettingSchema}. */
 export type WeeklyDigestSetting = typeof weeklyDigestSettingSchema.infer
 
+/** The answer of `GET /api/admin/users/:id/weekly-digest`. */
+export interface AdminWeeklyDigestResponse {
+  weeklyDigest: WeeklyDigestState
+}
+
 /** A digest setting as `weekly-digest.get` answers it: when on, also when the next one goes. */
 export type WeeklyDigestState =
   | { on: false }

@@ -11,6 +11,7 @@ export default {
   "Code.unauthorized": "Entre para continuar.",
   "Field.after": "Use uma data depois de {rule}.",
   "Field.before": "Use uma data antes de {rule}.",
+  "Field.botCheck": "Confirme que você é uma pessoa e tente de novo.",
   "Field.categorySlugTaken": "Outra categoria já usa este endereço. Escolha outro.",
   "Field.channelAddress": "Adicione um endereço.",
   "Field.channelHttps": "Comece o link com https://.",
@@ -80,7 +81,7 @@ export default {
   "Field.weightBothEnds": "Preencha o peso mínimo e o máximo, ou nenhum dos dois.",
   "Field.weightWholeNumbers": "Informe o peso em números inteiros.",
   "Field.withinYears": {
-    "one": "Escolha um horário dentro do próximo ano.",
+    "one": "Escolha um horário dentro de {count} ano.",
     "many": "Escolha um horário dentro dos próximos {count} anos.",
     "other": "Escolha um horário dentro dos próximos {count} anos.",
   },
@@ -116,6 +117,8 @@ export default {
   "Reason.ATTACHMENT_NOT_FOUND": "Este arquivo não existe mais.",
   "Reason.AUTH_REQUIRED": "Sua sessão terminou. Entre de novo.",
   "Reason.BILLING_DISABLED": "A cobrança está desligada.",
+  "Reason.BOT_CHECK_UNAVAILABLE":
+    "Não conseguimos verificar este pedido agora. Tente de novo daqui a um minuto.",
   "Reason.CATEGORY_NOT_EMPTY": "Esta categoria ainda tem itens. Mova ou exclua os itens primeiro.",
   "Reason.CATEGORY_NOT_FOUND": "Esta categoria não existe mais. Escolha outra.",
   "Reason.CATEGORY_REQUIRED":
@@ -123,8 +126,7 @@ export default {
   "Reason.CHANNEL_NOT_FOUND": "Este canal não existe mais.",
   "Reason.DEMO_ADMIN_ELSEWHERE":
     "Esta é a conta de administrador da demo. Entre com ela no painel de administração, não aqui.",
-  "Reason.DEMO_REFUSED":
-    "Indisponível na demo pública: isso mudaria o site de verdade ou mandaria e-mails para pessoas reais.",
+  "Reason.DEMO_REFUSED": "A conta de administrador da demo pública não pode fazer isso.",
   "Reason.FILE_CONTENT": "O conteúdo deste arquivo não corresponde ao tipo dele.",
   "Reason.FILE_MISSING": "Nenhum arquivo chegou. Escolha um arquivo e tente de novo.",
   "Reason.FILE_TOO_LARGE": "Este arquivo é grande demais.",
@@ -139,6 +141,7 @@ export default {
     "Algo deu errado no envio. Recarregue a página e tente de novo.",
   "Reason.IDEMPOTENCY_KEY_REUSED": "Algo deu errado no envio. Recarregue a página e tente de novo.",
   "Reason.ID_ALREADY_EXISTS": "Isto já existe. Recarregue a página e tente de novo.",
+  "Reason.IMPORT_BUSY": "Ainda estamos cuidando desta importação. Tente de novo daqui a pouco.",
   "Reason.IMPORT_REFUSED": "Não conseguimos importar este arquivo. Nada foi alterado.",
   "Reason.INTERNAL_ERROR": "Algo deu errado do nosso lado. Tente de novo.",
   "Reason.INVALID_CURSOR": "A lista mudou. Recarregue a página.",
@@ -152,11 +155,14 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "Este convite é para outro e-mail. Entre com a conta que usa esse endereço.",
   "Reason.ITEM_NOT_FOUND": "Este item não existe mais.",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "Você já tem todos os grupos que o plano Gratuito permite. Mude um deles para um plano pago ou exclua um para criar outro.",
   "Reason.LAST_GROUP": "Você precisa ter pelo menos um grupo. Crie outro antes.",
   "Reason.LAST_OWNER": "Um grupo precisa de um dono. Passe a posse para outro membro antes.",
   "Reason.LINK_NOT_FOUND": "Este link não existe mais.",
   "Reason.MEMBER_NOT_FOUND": "Esta pessoa não é membro do grupo.",
   "Reason.MFA_REQUIRED": "Primeiro, digite seu código de uso único.",
+  "Reason.VIEW_ONLY": "Você está vendo esta conta como o titular, então não pode alterá-la.",
   "Reason.HAS_SHARES": "Este canal já tem divulgações, então só dá para arquivá-lo.",
   "Reason.NAME_MISMATCH": "Esse não é o nome do grupo. Digite exatamente como aparece.",
   "Reason.NAME_TAKEN": "Outro canal já usa este nome.",
@@ -186,6 +192,8 @@ export default {
   "Reason.POST_NOT_FOUND": "Este post não existe mais.",
   "Reason.REVISION_NOT_FOUND": "Esta versão anterior não existe mais.",
   "Reason.PROVIDER_ERROR": "O provedor de pagamento não respondeu. Tente de novo.",
+  "Reason.PROVIDER_PROOF_REQUIRED":
+    "Entre de novo com uma das suas formas de entrar e transfira o grupo em poucos minutos.",
   "Reason.REQUEST_ORIGIN_INVALID":
     "Não conseguimos confirmar de onde veio esta solicitação. Recarregue a página e tente de novo.",
   "Reason.ROLE_INSUFFICIENT": "Sua função neste grupo não permite isto.",
@@ -201,7 +209,6 @@ export default {
   "Reason.SLUG_TAKEN": "Este endereço já está em uso. Escolha outro.",
   "Reason.SLUG_UNCHANGED": "Esse já é o endereço.",
   "Reason.SOURCE_NOT_FOUND": "Esta origem não existe mais.",
-  "Reason.SUBSCRIPTION_RENEWS": "Cancele a assinatura do grupo antes de transferi-lo.",
   "Reason.TAG_LIMIT_REACHED": "Este grupo não pode ter mais etiquetas. Exclua uma antes.",
   "Reason.TAG_NAME_TAKEN": "Já existe uma etiqueta com este nome.",
   "Reason.TAG_NOT_FOUND": "Esta etiqueta não existe mais.",
@@ -217,6 +224,11 @@ export default {
   "Reason.FILES_OFF":
     "Os arquivos não estão configurados neste servidor, então não dá para enviar nem baixar nada.",
   "Reason.TRACKING_OFF": "Links de rastreamento precisam do endereço do site.",
+  "Reason.AI_OFF":
+    "Escrever publicações precisa de um modelo de linguagem, e nenhum está configurado neste servidor.",
+  "Reason.AI_BUDGET_SPENT":
+    "Os tokens deste mês para escrever publicações acabaram. Tente novamente mais tarde.",
+  "Reason.AI_FAILED": "O modelo não escreveu a publicação. Tente novamente mais tarde.",
   "Reason.UNKNOWN_PLAN": "Este plano não existe.",
   "Reason.UPLOADS_PENDING": "Espere os envios em andamento terminarem.",
   "Reason.UPLOAD_BUDGET": "Você chegou ao limite de envios por hora. Tente de novo mais tarde.",
@@ -224,6 +236,10 @@ export default {
   "Reason.UTM_SOURCE_TAKEN": "Outro canal já usa esta etiqueta de origem.",
   "Reason.USER_NOT_ACTIVE": "Esta conta não está ativa.",
   "Reason.VERSION_CONFLICT": "Outra pessoa alterou isto. Recarregue para ver as mudanças.",
+  "Reason.VIDEO_ALREADY_SENT": "Um canal já enviou este vídeo, então ele não pode ser retirado.",
+  "Reason.VIDEO_CUT_CHANGED":
+    "Chegou uma nova versão depois que você viu esta. Veja a nova e depois aprove.",
+  "Reason.VIDEO_NOT_APPROVED": "Este vídeo é um rascunho, então não há aprovação para retirar.",
   "Reason.VIDEO_NOT_DRAFT":
     "Este vídeo já foi aprovado ou publicado. Envie uma nova versão para mudar o texto.",
   "Reason.VIDEO_NOT_FOUND": "Este post ainda não tem um vídeo deste tipo. Envie um primeiro.",

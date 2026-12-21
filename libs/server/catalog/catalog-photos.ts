@@ -145,7 +145,7 @@ export async function reorderPhotos(
     assertSameSet(rows.map((row) => row.id), ids, `photos`)
     await tx`
       UPDATE catalog_photos AS photo SET position = ordered.position - 1
-      FROM unnest(${tx.array([...ids])}::uuid[]) WITH ORDINALITY AS ordered(id, position)
+      FROM unnest(${[...ids]}::uuid[]) WITH ORDINALITY AS ordered(id, position)
       WHERE photo.id = ordered.id AND photo.position <> ordered.position - 1
     `
     await touch(tx, itemId)
@@ -217,7 +217,10 @@ async function photoOf(tx: Tx, itemId: string, photoId: string): Promise<number>
 }
 
 /** One photo as the admin reads it. */
-async function readPhoto(sql: postgres.Sql, id: string): Promise<CatalogPhoto | null> {
+async function readPhoto(
+  sql: postgres.Sql | postgres.TransactionSql,
+  id: string,
+): Promise<CatalogPhoto | null> {
   const [row] = await sql<
     (Omit<CatalogPhoto, `state`> & { shown: boolean; refused: number | null })[]
   >`

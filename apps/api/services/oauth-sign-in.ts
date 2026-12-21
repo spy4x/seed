@@ -85,6 +85,7 @@ import {
   type SessionStore,
 } from "@spy4x/server/sign-in"
 import {
+  appSignInChallengeSchema,
   type AuthAuditBase,
   AuthAuditEventType,
   type OAuthNotice,
@@ -126,6 +127,8 @@ const stateCookieSchema = type({
   state: "string > 0",
   /** The page sign-in returns to, checked when it was stored and again when it is read. */
   "next?": "string",
+  /** The app's PKCE challenge when the flow started in the Android app, checked again when read. */
+  "app?": appSignInChallengeSchema,
 })
 
 const connectCookieSchema = type({ state: "string > 0" })
@@ -217,14 +220,20 @@ export interface OAuthInternals {
   guests?: GuestKeeper
 }
 
-/** How a provider's callback ended. */
+/**
+ * How a provider's callback ended. `app` is the app's PKCE challenge when the flow started in the
+ * Android app (the route hands the cookies to the app), else `null`.
+ */
 export type OAuthCallbackResult =
-  /** Signed in: the session cookie is set. */
-  | { kind: "signed-in"; signedIn: SignedIn; next: string | null }
-  /** Nobody has this provider account: the sign-up cookie is set and the page asks. */
-  | { kind: "confirm" }
-  /** Nothing to continue with: `notice` says why, `linking` whether it started on the profile. */
-  | { kind: "notice"; notice: OAuthNotice; linking: boolean }
+  & (
+    /** Signed in: the session cookie is set. */
+    | { kind: "signed-in"; signedIn: SignedIn; next: string | null }
+    /** Nobody has this provider account: the sign-up cookie is set and the page asks. */
+    | { kind: "confirm" }
+    /** Nothing to continue with: `notice` says why, `linking` whether it started on the profile. */
+    | { kind: "notice"; notice: OAuthNotice; linking: boolean }
+  )
+  & { app: string | null }
 
 /** The provider sign-in operations the routes call. */
 export interface OAuthOperations {
@@ -234,13 +243,17 @@ export interface OAuthOperations {
    * Starts a flow and sets its state cookie. Returns the provider's page to send the browser to,
    * or `null` when the provider is off. With `linking`, the callback only links to that user.
    * `next` is the page a finished sign-in returns to; anything but a page of the web app is dropped.
+   * `app` is the Android app's PKCE challenge, for a sign-in the app started; a link ignores it.
    */
   start(
     c: Context,
     id: OAuthProviderId,
-    options?: { linking?: AppAuthState | null; next?: string | null },
+    options?: { linking?: AppAuthState | null; next?: string | null; app?: string | null },
   ): Promise<string | null>
-  /** Finishes a flow from the provider's redirect. `current` is the request's session, if any. */
+  /**
+   * Finishes a flow from the provider's redirect. `current` is the request's session, if any; a
+   * flow the app started ignores it, since that session is the phone browser's, not the app's.
+   */
   callback(
     c: Context,
     id: OAuthProviderId,
@@ -391,7 +404,7 @@ export function createOAuthOperations(
   return {
     providers: () => [...enabled.keys()],
 
-    async start(c, id, { linking = null, next = null } = {}) {
+    async start(c, id, { linking = null, next = null, app = null } = {}) {
       if (!enabled.has(id)) return null
       const provider = signInWith(id, {
         store: db.authStore,
@@ -409,6 +422,7 @@ export function createOAuthOperations(
       const { url, state } = await provider.authorizationUrl()
       const kept: typeof stateCookieSchema.infer = { state }
       if (pageOrNull(next)) kept.next = pageOrNull(next)!
+      if (app) kept.app = app
       setCookie(c, stateCookie(id), JSON.stringify(kept), {
         ...cookieOptions,
         maxAge: FLOW_SECONDS,
@@ -424,10 +438,12 @@ export function createOAuthOperations(
       const linking = connect !== null && connect.state === query.get("state")
       const kept = linking ? null : readJsonCookie(c, stateCookie(id), stateCookieSchema)
       deleteCookie(c, linking ? connectCookie(id) : stateCookie(id), cookieOptions)
+      const app = kept?.app ?? null
       const failed = (notice: OAuthNotice = "failed"): OAuthCallbackResult => ({
         kind: "notice",
         notice,
         linking,
+        app,
       })
       if (!enabled.has(id)) return failed()
 
@@ -483,9 +499,9 @@ export function createOAuthOperations(
         if (typeof added === "object") {
           // The guest's sessions ended with the keep: this browser goes on with the new one.
           await own.cookie.set(c, added.session, added.cookieValue)
-          return { kind: "notice", notice: "kept", linking }
+          return { kind: "notice", notice: "kept", linking, app }
         }
-        return { kind: "notice", notice: added ? "linked" : "link-exists", linking }
+        return { kind: "notice", notice: added ? "linked" : "link-exists", linking, app }
       }
 
       let held = ""
@@ -507,13 +523,14 @@ export function createOAuthOperations(
 
       if (result.outcome === OAuthOutcome.PendingSignUp) {
         await pending.hold(c, id, held, result)
-        return { kind: "confirm" }
+        return { kind: "confirm", app }
       }
 
       const signedIn = await finishSignIn(c, result)
-      // The cookie now names the new session; the one this browser had would only linger.
-      if (current) await db.begin((tx) => own.endReplaced(tx, current, signedIn.session))
-      return { kind: "signed-in", signedIn, next: pageOrNull(kept?.next) }
+      // The cookie now names the new session; the one this browser had would only linger. A flow
+      // the app started leaves the phone browser's own session alone: the cookie goes to the app.
+      if (current && !app) await db.begin((tx) => own.endReplaced(tx, current, signedIn.session))
+      return { kind: "signed-in", signedIn, next: pageOrNull(kept?.next), app }
     },
 
     pendingSignUp: pending.pendingSignUp,

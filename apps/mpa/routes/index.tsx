@@ -199,7 +199,7 @@ function Hero({ demoHref }: { demoHref: string }): JSX.Element {
           <div class="mx-auto flex max-w-3xl flex-col items-start gap-6 sm:items-center sm:text-center">
             <h1
               id="hero-title"
-              class="text-4xl font-semibold tracking-tight text-balance sm:text-5xl lg:text-6xl"
+              class="text-4xl font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl"
             >
               {t.t(`HomeHero.title`)}
             </h1>
