@@ -201,9 +201,8 @@ The `nightly` job runs both workflows: `install`, `audit`, `check`, `secrets`, t
 (`integration`, `backup-restore`, `alert-rules`, `runtimes`), and in `ci-browser.yml` `browser`,
 the full `lighthouse` run and `e2e-full`. It skips the images, which the push to `main` built, and `e2e-smoke`, whose specs
 `e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes) and the full Lighthouse run
-(about 15), run here rather than on each push to `main` for two reasons: the repository cancels a
-running push or pull-request pipeline when a newer one starts, but never a cron one, so the run
-finishes; and a merge, and a deploy that waits for `ci.yml`, no longer waits about 55 minutes. A red
+(about 15), run nightly. A new push cannot cancel a cron run, and keeping these steps off the push
+pipeline saves about 55 minutes for a deploy that waits for `ci.yml`. A red
 nightly run is the sign that a merge broke something pull requests do not test. It blocks nothing.
 
 Woodpecker keeps crons on the server, not in the workflow files, so create it once per repository:
@@ -264,6 +263,10 @@ branch runs the deploy. A failed deploy turns that push pipeline red; fix it bef
    `pull_request` and `pull_request_metadata`. Removing `[WIP]` from a title starts a
    `pull_request_metadata` run; a push or another title edit right after it supersedes that run,
    and without this event it would keep an agent busy until it ends.
+   For `spy4x/seed` only, omit `push`. Automated merges can bypass the workstation merge lock,
+   and each main commit needs its own result. On the operator workstation, run
+   `bash infra/scripts/seed-push-checks.sh` to remove only `push` and verify the saved events.
+   This applies to pushes on every branch. To roll back, reselect `push` in the same setting.
 4. Check that a pull request without `[WIP]` in its title shows both statuses,
    `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` (`gh pr checks <number>`).
 5. In the forge's branch protection of `main`, require both statuses.
