@@ -13,6 +13,7 @@ CREATE TABLE feedback (
     created_at TIMESTAMPTZ(3) DEFAULT CURRENT_TIMESTAMP NOT NULL,
     done_at TIMESTAMPTZ(3),
     done_by INT4 REFERENCES users(id) ON DELETE SET NULL,
+    seeded BOOLEAN NOT NULL DEFAULT false,
     CONSTRAINT feedback_message_check CHECK (
         message = btrim(message) AND char_length(message) BETWEEN 1 AND 2000
     ),
@@ -25,3 +26,6 @@ CREATE INDEX idx_feedback_status_created ON feedback ((done_at IS NULL), created
 
 -- A person's own feedback: the data export, and the cascade when the account goes.
 CREATE INDEX idx_feedback_user ON feedback (user_id);
+
+-- Clear the operator reference when an account is deleted.
+CREATE INDEX idx_feedback_done_by ON feedback (done_by) WHERE done_by IS NOT NULL;

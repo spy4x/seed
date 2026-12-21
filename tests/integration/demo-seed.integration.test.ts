@@ -43,11 +43,13 @@ import {
 
 /** The public demo's seed and a visitor's sample groups (docs/demo.md), against a real Postgres. */
 
-Deno.test("the public demo's seed creates no administrator, operator history or backup", async () => {
+Deno.test("a null adminPassword skips the seed administrator, operator history and backup", async () => {
   await withSchema(async (sql) => {
     expect(await seedDemo(new AppDbBase({ sql }), sql, OPTIONS)).toBe(true)
 
-    // The public demo has no administrator: its password would be public.
+    // The public demo creates its public and optional private administrators outside seedDemo.
+    const done = await sql`SELECT done_by AS "doneBy" FROM feedback WHERE done_at IS NOT NULL`
+    expect(done.map((row) => row.doneBy)).toEqual([null, null])
     expect(await sql`SELECT 1 FROM auth_keys WHERE email = ${DEV_ADMIN_EMAIL}`).toHaveLength(0)
     expect(await sql`SELECT 1 FROM users WHERE role >= ${UserRole.OPERATOR}`).toHaveLength(0)
     expect(

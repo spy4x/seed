@@ -33,8 +33,6 @@ export const ADMIN_FEEDBACK_PAGE_SIZE = 25
 /** Which part of the admin list: not yet handled, or marked done. */
 export type FeedbackStatus = `new` | `done`
 
-export const FEEDBACK_STATUSES: readonly FeedbackStatus[] = [`new`, `done`]
-
 /** What the sender's checked send stores. */
 export interface FeedbackFields {
   /** Trimmed, 1 to {@link FEEDBACK_MESSAGE_MAX_LENGTH} characters. */
@@ -130,6 +128,11 @@ export const adminFeedbackQuerySchema = type({
 
 // #region Validation
 
+/** Keep invitation credentials out of the request, the admin list and the sender's export. */
+export function feedbackPage(page: string): string {
+  return /^\/invite\//i.test(page) ? `/invite/:token` : page.split(/[?#]/, 1)[0]
+}
+
 /**
  * The send's fields as stored: the message trimmed, the rating `null` and the consent `false` when
  * left out. Throws {@link FeedbackError} on `message` when it is empty, longer than
@@ -166,7 +169,7 @@ export function parseFeedback(input: FeedbackSendRequest): FeedbackFields {
     message,
     rating: input.rating ?? null,
     mayQuote: input.mayQuote ?? false,
-    page: input.page,
+    page: feedbackPage(input.page),
   }
 }
 

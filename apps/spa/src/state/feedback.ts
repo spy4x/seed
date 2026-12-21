@@ -2,7 +2,7 @@ import { signal } from "@preact/signals"
 import { RealtimeRequestError } from "@spy4x/realtime"
 import type { RetryOptions } from "@spy4x/realtime/calls"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
-import type { FeedbackSendRequest } from "@domain/feedback"
+import { feedbackPage, type FeedbackSendRequest } from "@domain/feedback"
 import type { FeedbackErrors } from "@ui/feedback-dialog.tsx"
 import { callCommand } from "../modules.ts"
 
@@ -19,8 +19,8 @@ export const FEEDBACK_FAILED = `Feedback.failed`
 
 /**
  * The Send feedback dialog's state. The text is kept while the dialog is closed, so nothing typed
- * is lost. One idempotency key per message: kept across a failed try, so a retry the server already
- * took stores one row, and renewed once a message is sent.
+ * is lost. Reuse a key only for the same payload after a failure. An edit starts a new send even
+ * if the server stored the previous one and its response was lost.
  */
 export function createFeedbackStore(dependencies: FeedbackDependencies) {
   const open = signal(false)
@@ -29,7 +29,7 @@ export function createFeedbackStore(dependencies: FeedbackDependencies) {
   const mayQuote = signal(false)
   const pending = signal(false)
   const errors = signal<FeedbackErrors>(NO_ERRORS)
-  let key = dependencies.newKey()
+  let attempt: { body: string; key: string } | null = null
 
   /** Opens the dialog with what was left in it. */
   function show(): void {
@@ -57,15 +57,16 @@ export function createFeedbackStore(dependencies: FeedbackDependencies) {
     pending.value = true
     errors.value = NO_ERRORS
     try {
-      await dependencies.send(
-        {
-          message: message.value,
-          rating: rating.value,
-          mayQuote: mayQuote.value,
-          page,
-        },
-        { newKey: () => key },
-      )
+      const payload = {
+        message: message.value,
+        rating: rating.value,
+        mayQuote: mayQuote.value,
+        page: feedbackPage(page),
+      }
+      const body = JSON.stringify(payload)
+      if (attempt?.body !== body) attempt = { body, key: dependencies.newKey() }
+      const { key } = attempt
+      await dependencies.send(payload, { newKey: () => key })
     } catch (cause) {
       errors.value = refusal(cause)
       return false
@@ -82,7 +83,7 @@ export function createFeedbackStore(dependencies: FeedbackDependencies) {
     rating.value = null
     mayQuote.value = false
     errors.value = NO_ERRORS
-    key = dependencies.newKey()
+    attempt = null
   }
 
   /** Forgets everything, for the next person signed in on this device. */

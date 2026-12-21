@@ -186,8 +186,10 @@ updates the demo in the same PR:
 - **Feedback is wiped and seeded again.** The wipe empties `feedback` like every other table,
   and the seed writes four messages from the fake people (`apps/worker/demo/feedback.ts`): two
   new and two done, one of them with the consent to be quoted, so the admin Feedback list shows
-  both of its filters. A done item names the administrator in the development seed, and no one
-  in the public demo, which has none.
+  both of its filters. The public administrator sees only these seeded messages, even when a
+  real sender uses an example address. In development a done item names the administrator.
+  The public demo creates its public and optional private administrators separately and passes
+  `adminPassword: null` to the seed, so `done_by` stays null.
 - **The newsletter survives the wipe.** `subscribers`, `subscriber_unsubscribes` and
   `subscriber_sends` are in `KEPT_TABLES`, because the website's sign-up is real: a person who
   subscribes on seedsaas.com must still be there the next morning, an address that left must not

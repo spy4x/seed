@@ -50,7 +50,7 @@ export function AdminFeedbackScreen(props: AdminFeedbackScreenProps): JSX.Elemen
   const count = useRef<HTMLHeadingElement>(null)
   const empty = useRef<HTMLDivElement>(null)
   // Where focus goes once the list is read again: the index of the item that left, or the count
-  // after a page turn.
+  // after a page turn or retry.
   const focusAt = useRef<number | null>(null)
   useEffect(() => {
     if (focusAt.current === null || props.marking !== null || list === null) return
@@ -84,7 +84,13 @@ export function AdminFeedbackScreen(props: AdminFeedbackScreenProps): JSX.Elemen
           <div class="flex flex-col items-center gap-3" data-e2e="admin-feedback-error">
             <ErrorState message={list ? props.error : t.t(`AdminFeedback.listError`)} />
             {!list && (
-              <Button variant="secondary" onClick={props.onRetry}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  focusAt.current = -1
+                  props.onRetry()
+                }}
+              >
                 {t.t(`AdminFeedback.retry`)}
               </Button>
             )}
@@ -176,7 +182,7 @@ function FeedbackRow(
         <Link
           href={ADMIN_PATHS.user(sender.id)}
           navigate={navigate}
-          class="pc-link font-medium wrap-anywhere"
+          class="pc-link inline-flex max-w-full items-center font-medium wrap-anywhere max-sm:min-h-11 max-sm:min-w-11"
           translate={false}
           data-e2e="admin-feedback-sender"
         >
@@ -186,14 +192,14 @@ function FeedbackRow(
           <span class="wrap-anywhere" translate={false}>{sender.email}</span>
         )}
         {item.rating !== null && (
-          <span class="tabular-nums" data-e2e="admin-feedback-rating">
+          <span dir="ltr" class="tabular-nums" data-e2e="admin-feedback-rating">
             {t.t(`AdminFeedback.rating`, { rating: item.rating })}
           </span>
         )}
         {item.mayQuote && (
           <Badge text={t.t(`AdminFeedback.mayQuote`)} tone="neutral" variant="outline" />
         )}
-        <code class="wrap-anywhere" translate={false} data-e2e="admin-feedback-page">
+        <code dir="ltr" class="wrap-anywhere" translate={false} data-e2e="admin-feedback-page">
           {item.page}
         </code>
         <When at={item.createdAt} now={now} class="whitespace-nowrap" />

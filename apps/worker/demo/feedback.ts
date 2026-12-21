@@ -62,8 +62,8 @@ export const FAKE_FEEDBACK: readonly FakeFeedback[] = [
 
 /**
  * Writes {@link FAKE_FEEDBACK} for the population's `userIds`; an item marked done names
- * `operatorId`, or no one in the public demo, which has no administrator. A sender beyond the
- * population is skipped.
+ * `operatorId`. The public demo passes a null adminPassword and creates its administrators
+ * separately, so done_by stays null. A sender beyond the population is skipped.
  */
 export async function writeFeedback(
   sql: postgres.Sql,
@@ -77,9 +77,9 @@ export async function writeFeedback(
     const done = item.doneAgo === null ? null : at(item.doneAgo)
     await sql`
       INSERT INTO feedback (id, user_id, message, rating, may_quote, page, created_at, done_at,
-        done_by)
+        done_by, seeded)
       VALUES (${uuidV7()}, ${userId}, ${item.message}, ${item.rating}, ${item.mayQuote},
-        ${item.page}, ${at(item.ago)}, ${done}, ${done && operatorId})
+        ${item.page}, ${at(item.ago)}, ${done}, ${done && operatorId}, true)
     `
   }
 }

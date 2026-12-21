@@ -19,7 +19,7 @@ export interface AdminFeedbackService {
   list(
     status: FeedbackStatus,
     page: number,
-    examplesOnly: boolean,
+    seededOnly: boolean,
   ): Promise<AdminFeedbackListResponse>
   mark(id: string, done: boolean, actor: FeedbackActor): Promise<{ changed: boolean }>
 }
@@ -40,7 +40,7 @@ function actorOf(c: Context<APIContext>): FeedbackActor {
  * The feedback routes of the operator area, mounted at `/api/admin` behind the gate in
  * `+routes.ts`: only an operator with a full session reaches them, and every `POST` passed the
  * same-origin guard. The public demo's admin account is refused the writes (`demo-guard.ts`) and
- * reads only the fake people's feedback.
+ * reads only seeded feedback.
  *
  * - `GET /feedback?status=new|done&page=n` answers one page, newest first; `new` by default.
  * - `POST /feedback/:id/done` marks an item done, `POST /feedback/:id/new` new again. Each answers
@@ -85,7 +85,7 @@ export function createAdminFeedbackRoutes(
 export function createAdminFeedback(sql: postgres.Sql): AdminFeedbackService {
   const repository = new PostgresFeedback(sql)
   return {
-    list: (status, page, examplesOnly) => repository.list(status, page, examplesOnly),
+    list: (status, page, seededOnly) => repository.list(status, page, seededOnly),
     mark: (id, done, actor) => repository.mark(id, done, actor),
   }
 }

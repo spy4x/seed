@@ -106,6 +106,9 @@ describe("the Send feedback dialog", () => {
     expect(find(`label[for=feedback-message]`).textContent).toContain(`Message`)
     expect(find(`fieldset legend`).textContent).toBe(`Rating (optional)`)
     expect(radio(``).checked).toBe(true)
+    expect(radio(`1`).closest(`label`)!.parentElement!.className).toContain(
+      `max-sm:[&>label]:min-w-11`,
+    )
     expect(find(`[data-e2e=feedback-may-quote]`).closest(`label`)!.textContent).toContain(
       `You may quote me on the website`,
     )
@@ -153,6 +156,13 @@ describe("the Send feedback dialog", () => {
     const error = described.split(` `).map((id) => document.getElementById(id)?.textContent)
     expect(error.join(` `)).toContain(`Fill this in`)
     expect(document.activeElement).toBe(field)
+  })
+
+  it("returns focus to the message on a second blank submission", async () => {
+    await draw({ errors: { fields: { message: { code: `required` } } } })
+    find(`[data-e2e=feedback-send]`).focus()
+    await draw({ errors: { fields: { message: { code: `required` } } } })
+    expect(document.activeElement?.getAttribute(`data-e2e`)).toBe(`feedback-message`)
   })
 
   it("shows a rating error on the rating group and focuses its chosen option", async () => {

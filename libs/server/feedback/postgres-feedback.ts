@@ -9,7 +9,6 @@ import {
   type FeedbackFields,
   type FeedbackStatus,
 } from "@domain/feedback"
-import { EXAMPLE_ADDRESS } from "@server/subscribers/admin-newsletter.ts"
 
 /** The operator behind a write, for its audit row. */
 export interface FeedbackActor {
@@ -70,37 +69,36 @@ export class PostgresFeedback {
 
   /**
    * One page of `status`, newest first, with its sender and how many there are in all. With
-   * `examplesOnly`, only feedback from senders on an example address: the public demo's admin
-   * account sees the fake people's, never a real visitor's (docs/demo.md).
+   * `seededOnly`, the public demo's administrator sees only messages the seed wrote (docs/demo.md).
    */
   async list(
     status: FeedbackStatus,
     page: number,
-    examplesOnly = false,
+    seededOnly = false,
   ): Promise<AdminFeedbackListResponse> {
     const rows = await this.sql<ListRow[]>`
       SELECT f.id, f.message, f.rating, f.may_quote, f.page, f.created_at, f.done_at, f.user_id,
         u.first_name, u.last_name, e.email, COUNT(*) OVER ()::int AS total
-      ${this.shown(status, examplesOnly)}
+      ${this.shown(status, seededOnly)}
       ORDER BY f.created_at DESC, f.id DESC
       LIMIT ${ADMIN_FEEDBACK_PAGE_SIZE} OFFSET ${(page - 1) * ADMIN_FEEDBACK_PAGE_SIZE}
     `
     // A page past the last has no row to carry the count, so it is counted apart, for the admin app
     // to show the last page instead.
-    const total = rows[0]?.total ?? (page === 1 ? 0 : await this.count(status, examplesOnly))
+    const total = rows[0]?.total ?? (page === 1 ? 0 : await this.count(status, seededOnly))
     return { items: rows.map(toItem), status, page, pageSize: ADMIN_FEEDBACK_PAGE_SIZE, total }
   }
 
-  /** How many items of `status` there are, of senders on an example address with `examplesOnly`. */
-  private async count(status: FeedbackStatus, examplesOnly: boolean): Promise<number> {
+  /** Count only the items this administrator can see. */
+  private async count(status: FeedbackStatus, seededOnly: boolean): Promise<number> {
     const [{ total }] = await this.sql<{ total: number }[]>`
-      SELECT COUNT(*)::int AS total ${this.shown(status, examplesOnly)}
+      SELECT COUNT(*)::int AS total ${this.shown(status, seededOnly)}
     `
     return total
   }
 
   /** The items of `status` with their sender and address: the list's and the count's `FROM`. */
-  private shown(status: FeedbackStatus, examplesOnly: boolean) {
+  private shown(status: FeedbackStatus, seededOnly: boolean) {
     return this.sql`
       FROM feedback f
       JOIN users u ON u.id = f.user_id
@@ -112,7 +110,7 @@ export class PostgresFeedback {
         LIMIT 1
       ) e ON true
       WHERE (f.done_at IS NULL) = ${status === `new`}
-        AND (${!examplesOnly} OR e.email ~* ${EXAMPLE_ADDRESS})
+        AND (${!seededOnly} OR f.seeded)
     `
   }
 

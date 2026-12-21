@@ -75,7 +75,7 @@ export function FeedbackDialog(props: FeedbackDialogProps): JSX.Element {
     return () => {
       live = false
     }
-  }, [open, pending, messageError, ratingError, formError])
+  }, [open, pending, errors, messageError, ratingError])
 
   return (
     <Modal
@@ -106,6 +106,7 @@ export function FeedbackDialog(props: FeedbackDialogProps): JSX.Element {
             <RadioChips
               legend={t.t(`Feedback.rating`)}
               name="rating"
+              optionsClass="max-sm:[&>label]:min-w-11 max-sm:[&>label]:justify-center"
               hint={ratingError && (
                 <span class="text-danger" data-e2e="feedback-rating-error">{ratingError}</span>
               )}

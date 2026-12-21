@@ -10,6 +10,8 @@ import { createIdempotencyMiddleware, PostgresIdempotencyStore } from "@spy4x/se
 import { UserMFAStatus } from "@domain/identity"
 import { FEEDBACK_AUDIT_KINDS, FeedbackError, type FeedbackFields } from "@domain/feedback"
 import { PostgresFeedback } from "@server/feedback/postgres-feedback.ts"
+import { DEV_ADMIN_EMAIL, PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
+import { FAKE_FEEDBACK, writeFeedback } from "../../apps/worker/demo/feedback.ts"
 import { FeedbackSendCommand } from "../../apps/api/cqrs/commands.ts"
 import { createFeedbackSendHandler } from "../../apps/api/features/feedback/handlers.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
@@ -146,20 +148,27 @@ Deno.test(`lists new or done items only, newest first, with the sender's name an
     const past = await repository.list(`new`, 2)
     expect(past.items).toEqual([])
     expect(past.total).toBe(2)
-    expect((await repository.list(`new`, 2, true)).total).toBe(2)
   })
 })
 
-Deno.test(`shows the public demo's admin only the feedback of senders on an example address`, async () => {
+Deno.test(`lists and counts only seeded feedback for the public demo administrator`, async () => {
   await withSchema(async (sql) => {
     const fake = await person(sql, `Maya`, `maya@example.com`)
-    const real = await person(sql, `Rita`, `rita@gmail.test`)
+    const owner = await person(sql, `Owner`, DEV_ADMIN_EMAIL)
+    const visitor = await person(sql, `Visitor`, PUBLIC_DEMO_ADMIN.email)
+    const real = await person(sql, `Rita`, `rita@example.com`)
     const repository = new PostgresFeedback(sql)
-    const shown = await add(sql, fake, `Fake`, 2)
+    await writeFeedback(sql, [fake], null, () => new Date(0))
+    await add(sql, fake, `Unseeded`, 4)
+    await add(sql, owner, `Private`, 3)
+    await add(sql, visitor, `Visitor`, 2)
     await add(sql, real, `Real`, 1)
 
-    expect((await repository.list(`new`, 1, true)).items.map((item) => item.id)).toEqual([shown])
-    expect((await repository.list(`new`, 1)).total).toBe(2)
+    const shown = await repository.list(`new`, 1, true)
+    expect(shown.items.map((item) => item.message)).toEqual([FAKE_FEEDBACK[0].message])
+    expect(shown.total).toBe(1)
+    expect((await repository.list(`new`, 2, true)).total).toBe(1)
+    expect((await repository.list(`new`, 1)).items).toHaveLength(5)
   })
 })
 

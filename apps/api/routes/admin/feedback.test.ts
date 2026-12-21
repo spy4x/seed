@@ -133,7 +133,7 @@ describe(`operator area: feedback routes`, () => {
     expect((await apiError(response)).reason).toBe(`FEEDBACK_NOT_FOUND`)
   })
 
-  it(`refuses the public demo's admin a mark with 403, and shows it only the fake people's`, async () => {
+  it(`refuses the public demo's admin a mark with 403 and requests only seeded feedback`, async () => {
     const { app, calls } = buildApp(operator(), { publicDemoAdmin: true })
     for (const path of [`/${ID}/done`, `/${ID}/new`]) {
       const response = await request(app, `POST`, path)

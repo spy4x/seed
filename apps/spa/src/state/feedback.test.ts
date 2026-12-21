@@ -25,6 +25,31 @@ function setup(...answers: (() => Promise<unknown>)[]) {
 }
 
 describe("the feedback store", () => {
+  it("removes invitation credentials, queries and fragments before sending", async () => {
+    const { store, sent } = setup()
+    for (const path of [`/invite/abc`, `/Invite/abc/?q=1#x`, `/notes?q=1#x`]) {
+      store.message.value = `Hi`
+      await store.send(path)
+    }
+    expect(sent.map((s) => s.payload.page)).toEqual([`/invite/:token`, `/invite/:token`, `/notes`])
+  })
+
+  it("renews the key after a lost response only when the payload changes", async () => {
+    const lost = () => Promise.reject(new ConnectionLostError(`lost response`))
+    const { store, sent } = setup(lost, lost, lost, lost, lost)
+    store.message.value = `Hi`
+    await store.send(`/`)
+    await store.send(`/`)
+    store.message.value = `Edited`
+    await store.send(`/`)
+    store.rating.value = 4
+    await store.send(`/`)
+    store.mayQuote.value = true
+    await store.send(`/`)
+    await store.send(`/notes`)
+    expect(sent.map((s) => s.key)).toEqual([`k1`, `k1`, `k2`, `k3`, `k4`, `k5`])
+  })
+
   it("sends the message, rating, consent and page, then closes and empties the form", async () => {
     const { store, sent } = setup()
     store.show()

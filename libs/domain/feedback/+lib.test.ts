@@ -23,6 +23,12 @@ function send(input: Record<string, unknown>) {
 }
 
 describe(`feedback send`, () => {
+  it(`redacts invitation credentials even in a direct API request`, () => {
+    for (const page of [`/invite/abc`, `/INVITE/abc/`, `/invite/abc/extra`]) {
+      expect(send({ message: `Hi`, page }).stored?.page).toBe(`/invite/:token`)
+    }
+  })
+
   it(`stores the trimmed message with no rating and no consent when they are left out`, () => {
     expect(send({ message: `  Love it \n`, page: `/notes` })).toEqual({
       stored: { message: `Love it`, rating: null, mayQuote: false, page: `/notes` },

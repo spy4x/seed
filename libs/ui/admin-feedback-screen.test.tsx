@@ -106,6 +106,8 @@ describe("the admin feedback page", () => {
     expect(shown.className).toContain(`whitespace-pre-wrap`)
     expect(shown.className).toContain(`wrap-anywhere`)
     const sender = all(`[data-e2e=admin-feedback-sender]`)[0]
+    expect(sender.className).toContain(`max-sm:min-h-11`)
+    expect(sender.className).toContain(`max-sm:min-w-11`)
     expect(sender.textContent).toBe(`Maya Chen`)
     expect(sender.getAttribute(`href`)).toBe(`/users/7`)
     expect(all(`[data-e2e=admin-feedback-item]`)[0].textContent).toContain(`maya@example.com`)
@@ -114,6 +116,12 @@ describe("the admin feedback page", () => {
     expect(all(`[data-e2e=admin-feedback-page]`)[0].textContent).toBe(`/notes/x`)
     expect(all(`time`).length).toBe(1)
     expect(all(`[data-e2e=admin-feedback-count]`)[0].textContent).toBe(`1 item`)
+  })
+
+  it("keeps the path and numeric rating left to right in RTL layouts", async () => {
+    await mount(<AdminFeedbackScreen {...props([item(`a`, { rating: 4 })])} />)
+    expect(all(`[data-e2e=admin-feedback-page]`)[0].getAttribute(`dir`)).toBe(`ltr`)
+    expect(all(`[data-e2e=admin-feedback-rating]`)[0].getAttribute(`dir`)).toBe(`ltr`)
   })
 
   it("leaves out a rating and the consent badge the sender did not give", async () => {
@@ -190,7 +198,9 @@ describe("the admin feedback page", () => {
     expect(other.disabled).toBe(true)
   })
 
-  it("offers a retry when the list could not be read", async () => {
+  it("focuses the count or empty state after a retry, but not on initial load", async () => {
+    await mount(<AdminFeedbackScreen {...props([item(`a`)])} />)
+    expect(document.activeElement).not.toBe(all(`[data-e2e=admin-feedback-count]`)[0])
     let retried = 0
     await mount(
       <AdminFeedbackScreen
@@ -201,6 +211,12 @@ describe("the admin feedback page", () => {
     expect(error.textContent).toContain(`Couldn't load feedback.`)
     await clickOn(error.querySelector(`button`)!)
     expect(retried).toBe(1)
+    await mount(<AdminFeedbackScreen {...props([item(`a`)])} />)
+    expect(document.activeElement?.getAttribute(`data-e2e`)).toBe(`admin-feedback-count`)
+    await mount(<AdminFeedbackScreen {...props([], { list: null, error: `boom` })} />)
+    await clickOn(all(`[data-e2e=admin-feedback-error] button`)[0])
+    await mount(<AdminFeedbackScreen {...props([])} />)
+    expect(document.activeElement).toBe(all(`[data-e2e=admin-feedback-empty]`)[0])
   })
 
   it("pages through more items than one page holds", async () => {
