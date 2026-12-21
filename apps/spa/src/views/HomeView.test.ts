@@ -3,7 +3,7 @@ import { describe, it } from "@std/testing/bdd"
 import { BillingStatus, type Plan, PRO_PLAN_ID, toGroupBilling } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import { GROUP_PATHS, NOTE_PATHS, SCREEN_PATHS } from "@ui/progressive.tsx"
-import { type Landing, landingPath } from "./HomeView.tsx"
+import { asksForFirstPlan, type Landing, landingPath } from "./HomeView.tsx"
 import { TEST_PLANS, testLimits } from "../../../../libs/domain/billing/test-plans.ts"
 
 const NOW = new Date("2026-11-04T10:00:00Z")
@@ -104,5 +104,43 @@ describe("landingPath", () => {
   it("sends a signed-out visitor to sign-in, and a person with no group to the notes", () => {
     expect(landingPath(owner({ signedIn: false }))).toBe(SCREEN_PATHS.signIn)
     expect(landingPath(owner({ groups: [], selectedGroupId: null }))).toBe(NOTE_PATHS.list)
+  })
+})
+
+describe("asksForFirstPlan", () => {
+  const ask = (changes: Partial<Parameters<typeof asksForFirstPlan>[0]> = {}) =>
+    asksForFirstPlan({
+      role: GroupRole.OWNER,
+      groups: [{ id: "g", role: GroupRole.OWNER }],
+      guest: false,
+      plans: PAID_FROM_SIGN_UP,
+      ...changes,
+    })
+
+  it("asks the owner of their own groups when the free plan allows nothing", () => {
+    expect(ask()).toBe(true)
+  })
+
+  it("never asks an owner who was also invited into someone else's group", () => {
+    expect(ask({
+      groups: [{ id: "g", role: GroupRole.OWNER }, { id: "h", role: GroupRole.EDITOR }],
+    })).toBe(false)
+  })
+
+  it("never asks a member who is not the owner", () => {
+    expect(ask({ role: GroupRole.VIEWER, groups: [{ id: "g", role: GroupRole.VIEWER }] }))
+      .toBe(false)
+  })
+
+  it("never asks a person who is not a member of the group", () => {
+    expect(ask({ role: undefined })).toBe(false)
+  })
+
+  it("never asks a guest", () => {
+    expect(ask({ guest: true })).toBe(false)
+  })
+
+  it("never asks when the free plan allows something", () => {
+    expect(ask({ plans: TEST_PLANS })).toBe(false)
   })
 })

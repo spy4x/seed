@@ -5,8 +5,8 @@ import { LoadingSpinner } from "@spy4x/preact-ui/loading-spinner"
 import { type LayoutEntry, mergeLayout, setLayoutHidden } from "@spy4x/preact-ui/layout-customiser"
 import { rangeForPreset } from "@spy4x/preact-ui/date-range"
 import { rangeFromSearch, rangeToSearch } from "@spy4x/preact-ui/date-range-search"
-import { canMutateNotes, type CountWidgetResult, GroupRole, groupTimeZone } from "@domain/groups"
-import { freePlanAllowsNothing, needsFirstPlan } from "@domain/billing"
+import { canMutateNotes, type CountWidgetResult, groupTimeZone } from "@domain/groups"
+import { needsFirstPlan } from "@domain/billing"
 import { NOTE_WIDGET_IDS } from "@domain/notes"
 import { OVERVIEW_DEFAULT_PRESET, OVERVIEW_PRESETS, OverviewScreen } from "@ui/overview-screen.tsx"
 import { OVERVIEW_VIEWS, overviewWidgets } from "@ui/overview-widgets.ts"
@@ -23,6 +23,7 @@ import { toasts } from "../state/toasts.ts"
 import { onboardingStore } from "../state/onboarding.ts"
 import { notesOn } from "../modules.ts"
 import { sellingOn } from "../native-app.ts"
+import { asksForFirstPlan } from "./HomeView.tsx"
 import { OnboardingView } from "./OnboardingView.tsx"
 
 /** The page's own keys, `d` and `c`, while the overview is open; `null` on every other page. */
@@ -106,9 +107,11 @@ export function OverviewView(
 
   // The owner of a new group under a free plan that allows nothing is told to choose a plan, as the
   // home page tells them on sign-in, and with the same exceptions (`landingPath`).
-  const asksForPlan = membership?.role === GroupRole.OWNER && freePlanAllowsNothing() &&
-    !isGuestSession() &&
-    groupsStore.groups.value.every((group) => group.role === GroupRole.OWNER)
+  const asksForPlan = asksForFirstPlan({
+    role: membership?.role,
+    groups: groupsStore.groups.value,
+    guest: isGuestSession(),
+  })
   useEffect(() => {
     if (asksForPlan) void billingStore.load(groupId)
   }, [asksForPlan, groupId, membership?.changeSequence])
