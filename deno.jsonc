@@ -546,7 +546,7 @@
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.
     "@spy4x/time": "jsr:@spy4x/time@1.150.0",
-    "@spy4x/search": "jsr:@spy4x/search@1.150.0",
+    "@spy4x/search": "jsr:@spy4x/search@1.151.0",
 
     // apps/api
     "hono": "jsr:@hono/hono@4.13.8",
