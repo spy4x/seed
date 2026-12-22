@@ -315,7 +315,8 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   "Couldn't read new numbers from {channel}. Showing numbers from {time}." with the reason. The
   copy then waits as long as after a good read, so a refusal, such as Reddit's `403` to
   unauthenticated reads from some hosts, is not retried every hour. One copy's failure never
-  stops the others. A good read, or a new link from the operator, clears it.
+  stops the others. A good read, or a new link from the operator, clears it. A failure is stored
+  only on a copy that is still posted with the link that was read.
 - **Off without its setting.** A kind whose setting is missing is skipped, with one log line per
   run. Keys stay in the env, never in the database or the admin panel, and never in a log line.
 
@@ -381,9 +382,9 @@ demo's admin sees the list without New token or Revoke.
 
 - A token starts with `tpu_` and lasts 30, 90 or 365 days. It never works as a personal API token,
   and a personal token (`tpl_`) never works here.
-- It opens only the four upload routes below and the three `video:send` uses besides them (a post's
-  cuts by slug, a draft cut's title, description and chapters, and the long video's review), only
-  on the admin host. A
+- It opens only the four upload routes below and the five `video:send` uses besides them (a post's
+  cuts by slug, a draft cut's title, description and chapters, the long video's review, a draft
+  cut's captions and the long video's six thumbnail candidates), only on the admin host. A
   session cookie opens none of them, and the token opens no other admin route.
 - Every operator sees every live token and may revoke any of them. A token also stops when its
   maker changes or resets their password, is blocked or deleted, or is no longer an operator.
@@ -437,6 +438,16 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   field otherwise). The Short has none (400 `INVALID_REQUEST`); a post with no cut answers 404
   `VIDEO_NOT_FOUND`; a `cutVersion` that is not the current cut answers 409 `VIDEO_CUT_CHANGED`.
   Sending it again overwrites it, and a new cut clears it. The limits are in `libs/domain/blog/videos.ts`.
+  Only operator video details include `review`. It is `null` for a Short or a cut without a review.
+  Upload-token summaries omit the field.
+- **Captions and thumbnail candidates.** Both take the cut in `?cutVersion=<n>` and a raw body.
+  `PUT /posts/<post-id>/videos/video/captions` stores the cut's captions (`text/vtt`, at most
+  1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
+  `PUT /posts/<post-id>/videos/video/thumbnail-candidates/<name>` stores one of the six candidates
+  (`thumb-1`, `thumb-2`, `thumb-3` and the same three with `-text`; `image/jpeg` or `image/png`, at
+  most 2,000,000 bytes) in any status; the Short has none (400 `INVALID_REQUEST`). Both answer
+  `{ video }`, 404 `VIDEO_NOT_FOUND` with no cut and 409 `VIDEO_CUT_CHANGED` for a stale
+  `cutVersion`. A new cut clears the candidates.
 
 ### Approval
 
@@ -447,7 +458,7 @@ them. `:kind` is `video` or `short`.
 
 | Route                                       | What                                                                                                                   |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `GET /blog/posts/:id/videos`                | Each cut with its title, description, chapters, publish time and sends.                                                |
+| `GET /blog/posts/:id/videos`                | Each cut with its title, description, chapters, review, publish time and sends.                                        |
 | `GET /blog/posts/:id/videos/:kind/file`     | The cut's bytes for the screen's player: 206 with `Content-Range`, at most 4 MiB per answer; no `Range`, a malformed one or several count as `bytes=0-`; a range past the end answers 416. 404 `VIDEO_NOT_FOUND` when the store lost the file. |
 | `PUT /blog/posts/:id/videos/:kind`          | Writes a draft's `{ title, description, chapters, publishAt? }`. An approved or published cut answers 409 `VIDEO_NOT_DRAFT`. |
 | `POST /blog/posts/:id/videos/:kind/approve` | `{ cutVersion, publishAt? }`: approves the cut the operator watched. Another cut answers 409 `VIDEO_CUT_CHANGED`.        |
@@ -506,7 +517,7 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: reviewing the cut ([#1810](https://github.com/spy4x/seed/issues/1810)), showing it on the post page
+Next: reviewing the cut ([#2440](https://github.com/spy4x/seed/issues/2440)), showing it on the post page
 ([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on this page
 ([#1775](https://github.com/spy4x/seed/issues/1775)). The demo's welcome post already has a video
 and a Short ([demo.md](demo.md)).
@@ -518,7 +529,7 @@ The website (`apps/mpa`) renders every blog page on its server, with no JavaScri
 | Address        | What                                                                                                   |
 | -------------- | ------------------------------------------------------------------------------------------------------ |
 | `/blog`        | Every live post in the page's language, newest first; topics as `?topic=` links, whose canonical address stays `/blog`. `/<language>/blog` is the same for that language. |
-| `/blog/<slug>` | One post: trail, dates, reading time, the related feature's link, cover, "In short", the body, one call to action and "Read next". |
+| `/blog/<slug>` | One post: trail, dates, reading time, the related feature's link, "In short", cover, the body, one call to action and "Read next". |
 | `/rss.xml`     | RSS 2.0 of the newest posts with their full HTML.                                                      |
 
 `apps/mpa/blog.ts` reads the public API and checks each answer's shape. A post that is not live
@@ -540,10 +551,11 @@ its posts instead of failing the blog. The Blog link shows on a language's pages
 language has one, and the sitemap lists each language's index and each post once, at its own
 address.
 
-The Lighthouse run (`deno task lighthouse`) measures `/blog` and a post page with a fixture post of
-its own, `apps/mpa/lighthouse/posts/`, as long as a typical post and in the same format. It needs no
+The Lighthouse run (`deno task lighthouse`) measures `/blog` and two post pages, fixture posts of
+its own in `apps/mpa/lighthouse/posts/`, in the same format: a typical post, and a short one with an
+interactive figure, so island hydration is measured. It needs no
 database: `apps/mpa/lighthouse/blog-api.ts` answers the public routes with that folder's posts only,
-so deleting Seed's posts changes nothing there. The fixture never appears on the website.
+so deleting Seed's posts changes nothing there. The fixtures never appear on the website.
 
 ## What the website never sees
 

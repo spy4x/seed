@@ -55,7 +55,7 @@ These actions answer 403 with the code `forbidden` and the reason `GUEST_NEEDS_S
 - adding a push device;
 - making API tokens, and so using the token API;
 - importing a group, or uploading a file to import records into one;
-- checkout (paying for a plan);
+- checkout (paying for a plan or a one-time purchase);
 - linking Telegram.
 
 The SPA keeps every button. Pressing one shows the refusal with a "Keep your account" button. The

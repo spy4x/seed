@@ -359,12 +359,13 @@ function buildApp(
     GroupChangesQuery,
     inGroup((repository) =>
       createGroupChangesHandler(repository, {
-        read: (_group, after) =>
+        // `current` echoes the window, so a test can see the route passed it on.
+        read: (_group, after, window) =>
           Promise.resolve({
             status: `changes`,
             after,
             through: after,
-            current: after,
+            current: window ?? after,
             more: false,
             upserts: {},
             tombstones: [],

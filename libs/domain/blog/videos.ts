@@ -69,6 +69,16 @@ export const POST_VIDEO_ASSETS: Readonly<Record<PostVideoAsset, PostVideoAssetRu
   thumbnail: { types: [`image/jpeg`, `image/png`], maxBytes: 2_000_000 },
 }
 
+/** The names of a long cut's thumbnail candidates: `video:cut`'s three images, plain and with text. */
+export const POST_VIDEO_THUMBNAIL_CANDIDATES = [
+  `thumb-1`,
+  `thumb-2`,
+  `thumb-3`,
+  `thumb-1-text`,
+  `thumb-2-text`,
+  `thumb-3-text`,
+] as const
+
 /**
  * The smallest part the server hands out: 8 MiB. S3 needs at least 5 MiB for every part but the
  * last, and a lost connection costs at most one part.
@@ -408,8 +418,10 @@ export interface PostVideoChapter {
   title: string
 }
 
-/** A post's video as the operator's approval screen reads it: the cut, its text and its sends. */
+/** A post's video as the operator's approval screen reads it. */
 export interface PostVideoDetail extends PostVideo {
+  /** The current cut's review, null for a Short or a cut without review material. */
+  review: PostVideoReviewRequest[`review`] | null
   title: string | null
   description: string | null
   chapters: PostVideoChapter[]

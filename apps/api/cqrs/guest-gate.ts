@@ -1,5 +1,5 @@
 import type { Command, CommandConstructor, CqrsMiddleware } from "@spy4x/platform/cqrs"
-import { BillingCheckoutCommand } from "@domain/billing"
+import { BillingCheckoutCommand, BillingPurchaseCommand } from "@domain/billing"
 import { GroupImportCommand, GroupInvitationCreateCommand } from "@domain/groups"
 import { type GuestLimitedAction, GuestRefusalError } from "@domain/identity"
 import { ImportCreateCommand } from "@domain/imports"
@@ -16,6 +16,7 @@ const GUEST_LIMITED_COMMANDS: ReadonlyMap<
   [GroupImportCommand, "upload"],
   [ImportCreateCommand, "upload"],
   [BillingCheckoutCommand, "billing"],
+  [BillingPurchaseCommand, "billing"],
 ])
 
 export interface GuestGateDependencies {

@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { type Command, CommandBus, type CommandConstructor } from "@spy4x/platform/cqrs"
-import { BillingCheckoutCommand } from "@domain/billing"
+import { BillingCheckoutCommand, BillingPurchaseCommand } from "@domain/billing"
 import { GroupImportCommand, GroupInvitationCreateCommand } from "@domain/groups"
 import { type GuestLimitedAction, GuestRefusalError, UserMFAStatus } from "@domain/identity"
 import { ImportCreateCommand } from "@domain/imports"
@@ -54,6 +54,7 @@ const LIMITED: [AnyCommandClass, GuestLimitedAction][] = [
   [GroupImportCommand, "upload"],
   [ImportCreateCommand, "upload"],
   [BillingCheckoutCommand, "billing"],
+  [BillingPurchaseCommand, "billing"],
 ]
 
 describe("the guest gate", () => {

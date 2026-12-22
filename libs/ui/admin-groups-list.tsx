@@ -2,6 +2,7 @@ import type { JSX } from "preact"
 import { useEffect, useRef } from "preact/hooks"
 import { Avatar } from "@spy4x/preact-ui/avatar"
 import { Badge } from "@spy4x/preact-ui/badge"
+import { Button } from "@spy4x/preact-ui/button"
 import { DataTable, type DataTableColumn } from "@spy4x/preact-ui/data-table"
 import { EmptyState } from "@spy4x/preact-ui/empty-state"
 import { ErrorState } from "@spy4x/preact-ui/error-state"
@@ -170,6 +171,8 @@ export function AdminGroupsListScreen(
     group,
   }))
   const filtered = filter.query !== `` || filter.status !== `any`
+  /** The bar's Clear and the empty state's: the status goes, the search and the sort stay. */
+  const clear = () => onSearch({ ...filter, status: `any`, page: 1 })
 
   return (
     <Stack>
@@ -201,6 +204,7 @@ export function AdminGroupsListScreen(
                 }),
             },
           ]}
+          onClear={clear}
           clearLabel={t.t(`AdminGroups.clear`)}
           count={list
             ? (
@@ -250,6 +254,11 @@ export function AdminGroupsListScreen(
                   headingLevel={2}
                   title={t.t(`AdminGroups.noMatch`)}
                   description={t.t(filtered ? `AdminGroups.noMatchHint` : `AdminGroups.noneYet`)}
+                  action={filter.status !== `any` && (
+                    <Button variant="ghost" data-e2e="admin-groups-clear" onClick={clear}>
+                      {t.t(`AdminGroups.clear`)}
+                    </Button>
+                  )}
                 />
               }
               paging={{

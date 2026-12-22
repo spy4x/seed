@@ -208,10 +208,12 @@ import {
   BillingCheckoutCommand,
   BillingGetQuery,
   BillingPortalCommand,
+  BillingPurchaseCommand,
   BillingTrialQuery,
 } from "@domain/billing"
 import { billingCheckoutHandler } from "@api/cqrs/command-handlers/billing-checkout.ts"
 import { billingPortalHandler } from "@api/cqrs/command-handlers/billing-portal.ts"
+import { billingPurchaseHandler } from "@api/cqrs/command-handlers/billing-purchase.ts"
 import { billingGetHandler } from "@api/cqrs/query-handlers/billing-get.ts"
 import { billingTrialHandler } from "@api/cqrs/query-handlers/billing-trial.ts"
 import {
@@ -322,6 +324,7 @@ queryBus.register(ImportListQuery, importListHandler)
 queryBus.register(ImportCheckQuery, importCheckHandler)
 commandBus.register(BillingCheckoutCommand, billingCheckoutHandler)
 commandBus.register(BillingPortalCommand, billingPortalHandler)
+commandBus.register(BillingPurchaseCommand, billingPurchaseHandler)
 queryBus.register(UserProfileGetQuery, userProfileGetHandler)
 queryBus.register(PushListQuery, pushListHandler)
 queryBus.register(OnboardingGetQuery, onboardingGetHandler)

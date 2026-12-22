@@ -2,7 +2,7 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { App } from "@spy4x/preact-server"
 import { renderToString } from "preact-render-to-string"
-import { IconArrowLeft, IconArrowRight, IconChevronRight } from "@spy4x/preact-icons"
+import * as icons from "@spy4x/preact-icons"
 import AppWrapper from "./routes/_app.tsx"
 import Layout from "./routes/_layout.tsx"
 import Admin from "./routes/[[lang]]/admin.tsx"
@@ -98,10 +98,12 @@ const ARABIC_PAGES = [
  */
 const MIRROR = `[&:dir(rtl)]:[transform:scaleX(-1)]`
 
-/** The drawing inside each sideways arrow and chevron the website uses, as preact-icons renders it. */
-const SIDEWAYS = [IconArrowRight, IconArrowLeft, IconChevronRight].map((icon) =>
-  renderToString(icon({})).replace(/^<svg[^>]*>|<\/svg>$/g, ``)
-)
+/** Every sideways icon of preact-icons: its name ends in `Left` or `Right`. */
+const SIDEWAYS_ICONS = Object.entries(icons).filter(([name]) => /^Icon\w*(Left|Right)$/.test(name))
+  .map(([name, icon]) => [name, renderToString((icon as (props: object) => never)({}))] as const)
+
+/** The drawing inside each sideways icon, as preact-icons renders it. */
+const SIDEWAYS = SIDEWAYS_ICONS.map(([, svg]) => svg.replace(/^<svg[^>]*>|<\/svg>$/g, ``))
 
 /** Every `<svg>` of `html` whose drawing is a sideways arrow, with its class. */
 function sidewaysArrows(html: string): string[] {
@@ -113,6 +115,13 @@ function sidewaysArrows(html: string): string[] {
 }
 
 describe("the website in a right-to-left language", () => {
+  it("gives every sideways icon of preact-icons the class that flips it in Arabic", () => {
+    expect(SIDEWAYS_ICONS.length).toBeGreaterThan(0)
+    for (const [name, svg] of SIDEWAYS_ICONS) {
+      expect(svg.replaceAll(`&amp;`, `&`), name).toContain(MIRROR)
+    }
+  })
+
   it("draws every sideways arrow as an icon that flips in Arabic, and no text arrow", async () => {
     for (const path of ARABIC_PAGES) {
       const response = await handler(new Request(`${config.webAppOrigin}${path}`), info)

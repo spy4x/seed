@@ -89,10 +89,6 @@ const ERROR_DEFINITIONS: Record<GroupFeatureErrorCode, ErrorDefinition> = {
     status: 409,
     message: "The other group has no room for this group's tags",
   },
-  SUBSCRIPTION_RENEWS: {
-    status: 409,
-    message: "Cancel the group's subscription in the billing portal before transferring it",
-  },
   USER_NOT_ACTIVE: { status: 401, message: "Authentication required" },
 }
 

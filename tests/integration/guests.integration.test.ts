@@ -51,7 +51,7 @@ import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Guest accounts (#224) through the real guest and auth routes, the real sign-in and the worker's
+ * Guest accounts through the real guest and auth routes, the real sign-in and the worker's
  * mail job, against a real Postgres: one click in, keeping the account by e-mail with the same
  * user id, the switch when the address belongs to another account, the limits, the reminders, the
  * deletion and the nightly clean-up with a clock the test sets.

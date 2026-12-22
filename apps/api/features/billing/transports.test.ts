@@ -28,7 +28,7 @@ import {
   createBillingTrialHandler,
 } from "./handlers.ts"
 import { apiError } from "../../_testing/api-error.ts"
-import { TEST_PLANS } from "../../../../libs/domain/billing/test-plans.ts"
+import { TEST_PLANS, TEST_USER_PLAN } from "../../../../libs/domain/billing/test-plans.ts"
 
 /**
  * The billing route over the real handlers on buses with the session gate, as the API wires them.
@@ -151,6 +151,7 @@ function stack(
     get: (query) => queries.execute(query),
     checkout: (command) => commands.execute(command),
     portal: (command) => commands.execute(command),
+    purchase: () => Promise.reject(new Error("not used")),
     expectedOrigin: "http://local",
   })
   const call = (
@@ -398,6 +399,29 @@ describe("billing over REST", () => {
     expect([free.status, await code(free)]).toEqual([400, "UNKNOWN_PLAN"])
     expect([unknown.status, await code(unknown)]).toEqual([400, "UNKNOWN_PLAN"])
     expect(recorder.checkouts).toEqual([])
+  })
+
+  it("refuses a group checkout for a plan a person pays for, and opens one for a plan with no subject", async () => {
+    const { recorder, call } = stack({ plans: [...TEST_PLANS, TEST_USER_PLAN] })
+
+    const personal = await call(OWNER, "POST", "/checkout", { planId: TEST_USER_PLAN.id })
+    const group = await call(OWNER, "POST", "/checkout", { planId: "pro" })
+
+    expect([personal.status, await code(personal)]).toEqual([400, "UNKNOWN_PLAN"])
+    expect(group.status).toBe(200)
+    expect(recorder.checkouts.map((checkout) => checkout.planId)).toEqual(["pro"])
+  })
+
+  it("opens checkout when the group's gift is of a plan a person pays for", async () => {
+    const { recorder, call } = stack({
+      plans: [...TEST_PLANS, TEST_USER_PLAN],
+      gift: { planId: TEST_USER_PLAN.id, endsAt: null, endedAt: null },
+    })
+
+    const response = await call(OWNER, "POST", "/checkout", { planId: "pro" })
+
+    expect(response.status).toBe(200)
+    expect(recorder.checkouts.length).toBe(1)
   })
 
   it("refuses a yearly checkout for a plan sold monthly only, and opens none", async () => {
@@ -704,6 +728,7 @@ describe("billing over REST", () => {
         get: () => Promise.reject(new Error("not reached")),
         checkout: () => Promise.reject(new Error("not reached")),
         portal: () => Promise.reject(new Error("not reached")),
+        purchase: () => Promise.reject(new Error("not reached")),
         expectedOrigin: "http://local",
       }),
     )
