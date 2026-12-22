@@ -12,6 +12,7 @@
  * @module
  */
 import type postgres from "postgres"
+import { SEARCH_CANDIDATES } from "../../libs/server/notes/note-search.ts"
 import { SEARCHES, type TierPlan } from "./group-plan.ts"
 
 /** How many changes one page of the pull holds (`CHANGES_PAGE_LIMIT`). */
@@ -101,14 +102,26 @@ export async function explainGroup(sql: postgres.Sql, plan: TierPlan): Promise<s
       sql`SELECT notes.id, ts_rank(notes.search_vector, search.query) AS rank,
           ts_headline('simple', notes.body, search.query) AS snippet
         FROM (
-          SELECT notes.id, notes.body, notes.updated_at, notes.search_vector
-          FROM to_tsquery('simple', ${query}) AS search(query)
-          INNER JOIN group_members ON group_members.user_id = ${group.ownerId}
-          INNER JOIN users ON users.id = group_members.user_id AND users.deleted_at IS NULL
-          INNER JOIN groups ON groups.id = group_members.group_id AND groups.deleted_at IS NULL
-          INNER JOIN notes ON notes.group_id = group_members.group_id AND notes.deleted_at IS NULL
-          WHERE notes.search_vector @@ search.query
-          ORDER BY ts_rank(notes.search_vector, search.query) DESC, notes.updated_at DESC, notes.id
+          SELECT candidates.id, candidates.body, candidates.updated_at, candidates.search_vector
+          FROM (
+            SELECT newest.*
+            FROM to_tsquery('simple', ${query}) AS search(query)
+            INNER JOIN group_members ON group_members.user_id = ${group.ownerId}
+            INNER JOIN users ON users.id = group_members.user_id AND users.deleted_at IS NULL
+            INNER JOIN groups ON groups.id = group_members.group_id AND groups.deleted_at IS NULL
+            CROSS JOIN LATERAL (
+              SELECT notes.id, notes.body, notes.updated_at, notes.search_vector, search.query
+              FROM notes
+              WHERE notes.group_id = group_members.group_id AND notes.deleted_at IS NULL
+                AND notes.search_vector @@ search.query
+              ORDER BY notes.updated_at DESC, notes.id
+              LIMIT ${SEARCH_CANDIDATES}
+            ) AS newest
+            ORDER BY newest.updated_at DESC, newest.id
+            LIMIT ${SEARCH_CANDIDATES}
+          ) AS candidates
+          ORDER BY ts_rank(candidates.search_vector, candidates.query) DESC,
+            candidates.updated_at DESC, candidates.id
           LIMIT ${SEARCH_LIMIT}
         ) AS notes, to_tsquery('simple', ${query}) AS search(query)`,
     )

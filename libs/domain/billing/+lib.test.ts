@@ -234,6 +234,13 @@ describe("billing domain", () => {
     expect(handoverTrialDays(null, at(-DAY), 7)).toBeNull()
   })
 
+  it("carries over a plan only the catalog it is given sells, which is PLANS unless a test passes its own", () => {
+    const team = cancelled({ planId: "team" })
+    const plans = [...TEST_PLANS, { ...TEST_PRO_PLAN, id: "team" }]
+    expect(handoverTrialDays(team, at(-2 * DAY), 7)).toBeNull()
+    expect(handoverTrialDays(team, at(-2 * DAY), 7, plans)).toBe(2)
+  })
+
   it("carries over a past-due plan only until its grace ends, not to the period's end", () => {
     const pastDue = cancelled({ status: BillingStatus.PastDue, pastDueSince: FAILED_AT })
 

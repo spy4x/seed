@@ -191,6 +191,7 @@ import {
   createBillingCheckoutHandler,
   createBillingGetHandler,
   createBillingPortalHandler,
+  createBillingPurchaseHandler,
   createBillingTrialHandler,
 } from "../features/billing/handlers.ts"
 import { billingDependencies } from "./billing-dependencies.ts"
@@ -235,6 +236,7 @@ import {
   BillingCheckoutCommand,
   BillingGetQuery,
   BillingPortalCommand,
+  BillingPurchaseCommand,
   BillingTrialQuery,
 } from "@domain/billing"
 import {
@@ -367,6 +369,7 @@ queryBus.register(ImportListQuery, createImportListHandler(importDependencies))
 queryBus.register(ImportCheckQuery, createImportCheckHandler(importDependencies))
 commandBus.register(BillingCheckoutCommand, createBillingCheckoutHandler(billingDependencies))
 commandBus.register(BillingPortalCommand, createBillingPortalHandler(billingDependencies))
+commandBus.register(BillingPurchaseCommand, createBillingPurchaseHandler(billingDependencies))
 queryBus.register(UserProfileGetQuery, userProfileGetHandler)
 queryBus.register(PushListQuery, createPushListHandler({ webPush: getWebPush }))
 queryBus.register(OnboardingGetQuery, createOnboardingGetHandler({ onboarding: db.onboarding }))

@@ -598,9 +598,7 @@ export default {
   "AdminBlogChannels.none": "Aucun canal de partage pour l’instant",
   "AdminBlogChannels.noneHint":
     "Ajoutez les endroits où vous partagez vos articles, comme Dev.to, un subreddit ou une newsletter. Chaque article les affiche ensuite sous forme de liste à cocher.",
-  "AdminBlogChannels.noArchived": "Aucun canal archivé",
-  "AdminBlogChannels.noArchivedHint":
-    "Un canal archivé arrive ici, avec ses liens et ses résultats.",
+  "AdminBlogChannels.archived": "Archivé",
   "AdminBlogChannels.newTitle": "Nouveau canal",
   "AdminBlogChannels.editTitle": "Modifier le canal",
   "AdminBlogChannels.backToChannels": "Retour aux canaux de partage",
@@ -718,6 +716,8 @@ export default {
   "AdminBlogSharing.skip": "Ignorer…",
   "AdminBlogSharing.skipRest": "Ignorer le reste",
   "AdminBlogSharing.textFor": "Texte pour {channel}",
+  "AdminBlogSharing.noDomain":
+    "Le texte à partager nécessite l’adresse du site. Définissez MPA_DOMAIN dans le fichier env du serveur et déployez.",
   "AdminBlogSharing.noText":
     "Pas de texte tout prêt pour ce type. Utilisez le chapeau de l’article.",
   "AdminBlogSharing.skipTitle": "Ignorer {channel} pour cet article ?",
@@ -1885,7 +1885,7 @@ export default {
     "Les membres de <group>{group}</group> ne le verront plus. Sa note reste, et l’activité du groupe indique que le support l’a retiré.",
   "AdminGroup.transferTitle": "Transférer {group}",
   "AdminGroup.transferText":
-    "Le membre choisi devient propriétaire et en est informé. <name>{name}</name> reste dans le groupe comme administrateur. Si l’abonnement se renouvelle encore, le propriétaire actuel doit d’abord le résilier.",
+    "Le membre choisi devient propriétaire et en est informé. <name>{name}</name> reste dans le groupe comme administrateur.",
   "AdminGroup.transferSubmit": "Transférer",
   "AdminGroup.transferring": "Transfert…",
   "AdminGroup.close": "Fermer",
@@ -2571,6 +2571,7 @@ export default {
   "AdminBlogHistory.empty":
     "Aucune version précédente pour l’instant. Chaque enregistrement en garde une.",
   "AdminBlogHistory.restored": "Version précédente restaurée. Enregistrez pour la garder.",
+  "AdminBlogHistory.current": "Actuelle",
   "AdminUsers.anyStatus": "Tous les statuts",
   "AdminUsers.anyAccount": "Tous les comptes",
   "AdminUsers.anyRole": "Tous les rôles",

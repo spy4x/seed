@@ -50,9 +50,10 @@ plan. The admin API offers it; its page in the admin panel is not built yet.
 | `POST /admin/billing/:groupId/gift`     | Gives a paid plan, with a reason and an end date. | Supervisor and above |
 | `POST /admin/billing/:groupId/end-gift` | Ends the active gift now, with an optional note.  | Any operator         |
 
-- A gift needs a paid plan from the catalog and a reason of up to 200 characters. The end date is
-  optional, in the future, and at most 10 years away. Without one, the gift lasts until an operator
-  ends it.
+- A gift needs a paid group plan from the catalog
+  ([who pays for a plan](billing-plans.md#who-pays-for-a-plan)) and a reason of up to 200
+  characters. The end date is optional, in the future, and at most 10 years away. Without one, the
+  gift lasts until an operator ends it.
 - A group with a subscription that is not cancelled gets no gift (409): Stripe may still charge it.
   Cancel the group's subscription first. A group with an active gift gets no second one (409): end
   the first.
@@ -101,8 +102,11 @@ A Stripe customer holds the card, name, address and invoices of the owner who ch
 cannot move a subscription to another customer. So a transfer never gives the new owner the old
 owner's customer, and never charges the old owner's card again without their say:
 
-1. **A subscription that still renews blocks the transfer:** 409 `SUBSCRIPTION_RENEWS`. The owner
-   cancels it in the portal first, at the end of the paid period.
+1. **A subscription that still renews is cancelled at the end of its paid period.** The transfer
+   goes through and queues the worker's job `billing.handover-cancel`, which asks Stripe for the
+   cancel and retries with backoff while Stripe fails; Stripe's webhook then records it. A job the
+   worker gave up on leaves the subscription renewing: cancel it at its period's end in Stripe by
+   hand. The Jobs module refuses to cancel a waiting run of this job.
 2. **The old customer is handed over for good.** The app opens no portal for it, for the new owner
    or the old one. No later event of that customer takes the group back.
 3. **The group keeps its plan until the paid period ends.** Nothing is charged, and no seats change.

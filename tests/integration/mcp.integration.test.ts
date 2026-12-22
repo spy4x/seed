@@ -38,7 +38,7 @@ import { testUsage } from "../../libs/domain/billing/test-plans.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The MCP endpoint of the personal-token API (#211) against a real Postgres, through the real
+ * The MCP endpoint of the personal-token API against a real Postgres, through the real
  * sign-up, the real token service, the real buses and gates, and the real note handlers: what an
  * assistant with a token can reach, and what it is refused. The setup is the one of
  * `api-tokens.integration.test.ts`, without the routes these tests do not call.

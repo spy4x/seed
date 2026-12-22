@@ -18,7 +18,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The operator area's API tokens, push devices and notifications (#427) against a real Postgres
+ * The operator area's API tokens, push devices and notifications against a real Postgres
  * with every migration applied, through the module's own routes: what each list shows, that no
  * answer carries a token's hash, a device's endpoint or keys or a notification's payload, and that
  * a revoke and a removal change the row and write an audit row naming the operator.
