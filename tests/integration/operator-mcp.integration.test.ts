@@ -8,14 +8,13 @@ import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { API_TOKEN_PREFIX, ApiTokenAccess } from "@domain/api-tokens"
 import { BLOG_UPLOAD_TOKEN_PREFIX } from "@domain/blog"
-import { ADMIN_USERS_PAGE_SIZE, AuthAuditEventType, UserRole } from "@domain/identity"
+import { AuthAuditEventType, UserRole } from "@domain/identity"
 import { DEFAULT_GRACE_DAYS } from "@domain/billing"
-import { readSystemSnapshot } from "../../apps/api/routes/admin/system.ts"
+import { operatorMcpStores } from "../../apps/api/routes/admin/operator-mcp-tools.ts"
 import { OPERATOR_TOKEN_PREFIX } from "@domain/operator-tokens"
 import { mintApiToken } from "@server/api-tokens/api-tokens.ts"
 import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
-import { createAdmin } from "../../apps/api/services/admin.ts"
 import { createOperatorTokens } from "../../apps/api/services/operator-tokens.ts"
 import { createTokenRateLimits } from "../../apps/api/middlewares/token-rate-limits.ts"
 import { createOperatorMcpRoute } from "../../apps/api/routes/admin/operator-mcp.ts"
@@ -89,22 +88,18 @@ function buildApp(sql: postgres.Sql) {
   const route = createOperatorMcpRoute({
     lookup: (c, presented) => operatorTokens.lookup(c, presented),
     audit: (...row) => db.operatorTokens.audit(...row),
-    jobs: { list: (filter, match) => db.adminJobs.list(filter, match) },
-    users: createAdmin({ db, pageSize: ADMIN_USERS_PAGE_SIZE, resetByAddress: unused }),
-    groups: (filter, size) => db.adminGroups.list(filter, size, DEFAULT_GRACE_DAYS),
-    recentAudit: (filter, size) => db.adminAudit.list(filter, size, null),
-    stats: () => db.admin.stats(new Date()),
-    system: () =>
-      readSystemSnapshot({
-        system: { ...db.adminSystem, databaseConnected: () => db.isConnected() },
-        cacheConnected: () => Promise.reject(new Error(`private probe detail`)),
-        fileStoreReachable: null,
-        now: () => new Date(),
-        build: { version: `v1.2.3`, commit: null },
-        signUp: `open`,
-        botCheck: false,
-        limit: unused,
-      }),
+    ...operatorMcpStores({
+      db,
+      billing: { provider: null, dashboardUrl: null, graceDays: DEFAULT_GRACE_DAYS },
+      resetByAddress: unused,
+      cacheConnected: () => Promise.reject(new Error(`private probe detail`)),
+      fileStoreReachable: null,
+      now: () => new Date(),
+      build: { version: `v1.2.3`, commit: null },
+      signUp: `open`,
+      botCheck: false,
+      limit: unused,
+    }),
     limitByIp: limits.failuresByIp,
     limitByToken: limits.byToken,
     reportError: (_c, error) => {

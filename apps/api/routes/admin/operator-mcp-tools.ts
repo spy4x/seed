@@ -17,6 +17,7 @@ import {
   ADMIN_JOB_STATE_FILTERS,
   ADMIN_JOBS_PAGE_SIZE,
   ADMIN_SEARCH_MAX_LENGTH,
+  ADMIN_USERS_PAGE_SIZE,
   type AdminAuditEntry,
   type AdminAuditFilter,
   AdminHealth,
@@ -35,7 +36,9 @@ import {
   type AdminGroupRow,
 } from "@domain/groups"
 import { JOBS } from "@server/jobs/registry.ts"
-import type { AdminService } from "../../services/admin.ts"
+import { type AdminService, createAdmin } from "../../services/admin.ts"
+import type { AdminModuleContext } from "./module.ts"
+import { type AdminSystemRouteDependencies, readSystemSnapshot } from "./system.ts"
 import { type AdminJobsStore, jobMatch } from "./jobs.ts"
 
 /**
@@ -57,6 +60,26 @@ export interface OperatorMcpToolStores {
   ): Promise<{ groups: AdminGroupRow[]; total: number }>
   recentAudit(filter: AdminAuditFilter, size: number): Promise<{ entries: AdminAuditEntry[] }>
   stats(): Promise<AdminStats>
+}
+
+/** Wire the same stores as the admin modules, reading each database accessor at call time. */
+export function operatorMcpStores(
+  { db, billing, resetByAddress, ...system }:
+    & Pick<AdminModuleContext, `db` | `billing` | `resetByAddress`>
+    & Omit<AdminSystemRouteDependencies, `system`>,
+): OperatorMcpToolStores {
+  return {
+    jobs: { list: (filter, match) => db.adminJobs.list(filter, match) },
+    users: createAdmin({ db, pageSize: ADMIN_USERS_PAGE_SIZE, resetByAddress }),
+    system: () =>
+      readSystemSnapshot({
+        ...system,
+        system: { ...db.adminSystem, databaseConnected: () => db.isConnected() },
+      }),
+    groups: (filter, size) => db.adminGroups.list(filter, size, billing.graceDays),
+    recentAudit: (filter, size) => db.adminAudit.list(filter, size, null),
+    stats: () => db.admin.stats(system.now()),
+  }
 }
 
 /** A tool's arguments failed its check; the call is answered as a REST validation error is. */

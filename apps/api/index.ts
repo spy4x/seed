@@ -52,8 +52,7 @@ import {
 import { createAdminBlogUploadTokensRoute } from "./routes/admin/blog-upload-tokens.ts"
 import { createBlogVideosRoute } from "./routes/admin/blog-videos.ts"
 import { createOperatorMcpRoute } from "./routes/admin/operator-mcp.ts"
-import { readSystemSnapshot } from "./routes/admin/system.ts"
-import { createAdmin } from "./services/admin.ts"
+import { operatorMcpStores } from "./routes/admin/operator-mcp-tools.ts"
 import {
   type BlogUploadTokensOptions,
   createBlogUploadTokens,
@@ -61,7 +60,7 @@ import {
 import { createOperatorTokens } from "./services/operator-tokens.ts"
 import { createAdminOperatorTokensRoute } from "./routes/admin/operator-tokens.ts"
 import { createBlogVideos } from "./services/blog-videos.ts"
-import { ADMIN_USERS_PAGE_SIZE, preferencesDefinition } from "@domain/identity"
+import { preferencesDefinition } from "@domain/identity"
 import { createApiTokens } from "./services/api-tokens.ts"
 import { createTokenRateLimits } from "./middlewares/token-rate-limits.ts"
 import { deriveSecret } from "@spy4x/platform/tokens"
@@ -392,7 +391,10 @@ app.route(
     limitByToken: tokenRateLimits.byToken,
   }),
 )
-const systemOptions = {
+const adminReads = {
+  db,
+  billing: billingSetup,
+  resetByAddress: rateLimits.resetByAddress,
   limit: rateLimits.normal,
   now: () => new Date(),
   cacheConnected: isCacheConnected,
@@ -401,29 +403,13 @@ const systemOptions = {
   signUp: config.signUp,
   botCheck: botCheck.enabled,
 }
-// The operator MCP server, also before the operator area: it takes an operator token only.
-app.route(
-  "/admin/mcp",
-  createOperatorMcpRoute({
-    lookup: (c, presented) => operatorTokens.lookup(c, presented),
-    audit: (...row) => db.operatorTokens.audit(...row),
-    jobs: { list: (filter, match) => db.adminJobs.list(filter, match) },
-    system: () =>
-      readSystemSnapshot({
-        ...systemOptions,
-        system: { ...db.adminSystem, databaseConnected: () => db.isConnected() },
-      }),
-    groups: (filter, size) => db.adminGroups.list(filter, size, billingSetup.graceDays),
-    recentAudit: (filter, size) => db.adminAudit.list(filter, size, null),
-    stats: () => db.admin.stats(systemOptions.now()),
-    users: createAdmin({
-      db,
-      pageSize: ADMIN_USERS_PAGE_SIZE,
-      resetByAddress: rateLimits.resetByAddress,
-    }),
-    ...mcpOptions,
-  }),
-)
+const operatorMcp = createOperatorMcpRoute({
+  lookup: (c, presented) => operatorTokens.lookup(c, presented),
+  audit: (...row) => db.operatorTokens.audit(...row),
+  ...operatorMcpStores(adminReads),
+  ...mcpOptions,
+})
+app.route("/admin/mcp", operatorMcp)
 // The operator area and its modules. The gate answers 404 to anyone below operator.
 app.route(
   "/admin",
@@ -431,19 +417,16 @@ app.route(
     auth: signIn.auth,
     mutationGuards,
     modules: adminModuleRoutes({
-      db,
+      ...adminReads,
       sql,
       subscribers: subscribersSetup,
       siteUrl,
       linkedinExpiresAt: readLinkedinExpiry(processEnv),
       autoPostMissingKeys: missingAutoPostKeys(processEnv),
-      ...systemOptions,
       thumbnailLimit: rateLimits.thumbnail,
-      resetByAddress: rateLimits.resetByAddress,
       emit,
       cursorSecret: config.authCookieSecret,
       readFile: files.read,
-      billing: billingSetup,
       catalog: catalogSetup,
       notes: config.notes,
       files: serverFiles,
