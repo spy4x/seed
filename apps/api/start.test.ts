@@ -6,12 +6,12 @@ import { apiListenAddress, runApi } from "./start.ts"
 const env = (values: Record<string, string>) => ({ get: (name: string) => values[name] })
 
 describe("apiListenAddress", () => {
-  it(`listens on 0.0.0.0:8000 when API_HOST and API_PORT are unset`, () => {
-    expect(apiListenAddress(env({}))).toEqual({ hostname: `0.0.0.0`, port: 8000 })
+  it(`listens on 127.0.0.1:8000 when API_HOST and API_PORT are unset`, () => {
+    expect(apiListenAddress(env({}))).toEqual({ hostname: `127.0.0.1`, port: 8000 })
   })
 
   it(`listens on API_HOST when it is set`, () => {
-    expect(apiListenAddress(env({ API_HOST: `127.0.0.1` })).hostname).toBe(`127.0.0.1`)
+    expect(apiListenAddress(env({ API_HOST: `0.0.0.0` })).hostname).toBe(`0.0.0.0`)
   })
 
   for (const [value, port] of [[`8080`, 8080], [`0`, 0], [`65535`, 65_535]] as const) {
