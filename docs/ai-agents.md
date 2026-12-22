@@ -1,7 +1,5 @@
 # Work with an AI agent
 
-> Also on the website: [seedsaas.com/docs/ai-agents](https://seedsaas.com/docs/ai-agents).
-
 This page shows how to have an AI agent, such as Claude Code, Codex or OpenCode, create a product
 from Seed, add features to it and check its own work.
 
@@ -13,6 +11,8 @@ from Seed, add features to it and check its own work.
 | `CLAUDE.md`         | `@AGENTS.md` for the same rules as every other agent, and `@AGENTS.seed.md`, which a product deletes.         |
 | `docs/`             | The guides this site publishes. `docs/handoff.md` maps the repository and lists its traps.                    |
 | `/llms.txt`         | The website's summary for AI assistants: what the product is and every public page.                           |
+| `/llms-full.txt`    | Every published guide's Markdown in one text, in reading order.                                               |
+| `/docs/<slug>.md`   | One published guide's Markdown, such as `/docs/ai-agents.md`.                                                 |
 | `AGENTS.seed.md`    | Rules for Seed's own repository only. A product deletes it, as [Start a product](start-a-product.md) says.    |
 
 Most agents load `AGENTS.md` by themselves. Point the agent at a guide in `docs/` when its task
@@ -71,6 +71,9 @@ A new screen gets its own spec in `e2e/`, as `docs/aggregates.md` lists.
 - **Secrets.** The env files in `infra/envs/` and the key in `.age/` stay out of chat, commits and
   logs. Only `infra/envs/.env.example`, with placeholders, is committed as plain text.
 - **`deno.lock`.** Never edited by hand. A task that needs a new dependency updates it.
+- **A migration already on `main`.** Never edited: databases have run it already. A change to the
+  schema goes in a new migration ([aggregates.md](aggregates.md), "Naming a migration"). An edited
+  file stops `deno task db:migrate` with `MigrationEditedError`.
 - **Your server and its data.** The agent deploys and changes the database there only when you ask
   for it.
 

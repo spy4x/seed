@@ -104,6 +104,15 @@ async function submit(selector: string): Promise<void> {
   })
 }
 
+/** Chooses `files` in the hidden file input `selector`, as the browser's picker would. */
+async function choose(selector: string, files: File[]): Promise<void> {
+  const input = find<HTMLInputElement>(selector)
+  Object.defineProperty(input, "files", { value: files, configurable: true })
+  await act(() => {
+    input.dispatchEvent(new window.Event("change", { bubbles: true }) as unknown as Event)
+  })
+}
+
 function focused(): string | null | undefined {
   const element = document.activeElement
   return element?.getAttribute("data-e2e") ?? element?.tagName
@@ -178,12 +187,15 @@ function props(
     form: draftForm,
     errors: {},
     pending: null,
+    assetErrors: {},
+    onUpload: (asset, file) => void calls.push(["upload", asset, file]),
     withdrawError: null,
     onChange: (form) => void calls.push(["change", form]),
     onSave: () => void calls.push(["save"]),
     onApprove: () => void calls.push(["approve"]),
     onWithdraw: () => void calls.push(["withdraw"]),
     onWithdrawClose: () => void calls.push(["close"]),
+    fileUrl: (kind) => `/files/${kind === PostVideoKind.VIDEO ? "video" : "short"}`,
     takesVideo: true,
     navigate: (to) => void calls.push(["navigate", to]),
     ...extra,
@@ -247,6 +259,40 @@ describe("AdminBlogVideoScreen", () => {
     expect(calls).toEqual([["retry"]])
   })
 
+  it("plays the cut of each kind from its own address, named by kind and cut number", async () => {
+    const short = { ...draft, kind: PostVideoKind.SHORT, cutVersion: 5 }
+    await mount(<AdminBlogVideoScreen {...props([], { videos: [draft, short] })} />)
+    const player = find<HTMLVideoElement>("video")
+    expect(player.getAttribute("src")).toBe("/files/video?v=2")
+    expect(player.hasAttribute("controls")).toBe(true)
+    expect(player.getAttribute("preload")).toBe("metadata")
+    expect(player.getAttribute("aria-label")).toBe("Video, Cut 2")
+
+    await mount(
+      <AdminBlogVideoScreen
+        {...props([], { videos: [draft, short], kind: PostVideoKind.SHORT })}
+      />,
+    )
+    const shortPlayer = find<HTMLVideoElement>("video")
+    expect(shortPlayer.getAttribute("src")).toBe("/files/short?v=5")
+    expect(shortPlayer.getAttribute("aria-label")).toBe("Short, Cut 5")
+  })
+
+  it("replaces a player that failed with a message, and offers a new cut's player again", async () => {
+    await mount(<AdminBlogVideoScreen {...props([])} />)
+    await act(() => {
+      find("video").dispatchEvent(new window.Event("error") as unknown as Event)
+    })
+    expect(has("video")).toBe(false)
+    expect(find("[data-e2e=admin-blog-video-player-error]").textContent).toContain(
+      "The video could not be played",
+    )
+
+    await mount(<AdminBlogVideoScreen {...props([], { videos: [{ ...draft, cutVersion: 3 }] })} />)
+    expect(find("video").getAttribute("src")).toBe("/files/video?v=3")
+    expect(has("[data-e2e=admin-blog-video-player-error]")).toBe(false)
+  })
+
   it("a kind with no cut says how to send one, and offers neither approve nor withdraw", async () => {
     await mount(
       <AdminBlogVideoScreen {...props([], { kind: PostVideoKind.SHORT, form: null })} />,
@@ -256,7 +302,7 @@ describe("AdminBlogVideoScreen", () => {
     expect(empty.textContent).toContain("deno task video:send")
     expect(has("[data-e2e=admin-blog-video-approve]")).toBe(false)
     expect(has("[data-e2e=admin-blog-video-menu]")).toBe(false)
-    expect(has("input, textarea")).toBe(false)
+    expect(has("input:not([type=file]), textarea")).toBe(false)
   })
 
   it("a draft opens its text to edit, and every edit goes through its callback", async () => {
@@ -307,7 +353,7 @@ describe("AdminBlogVideoScreen", () => {
   it("an approved cut shows its text read-only and offers Withdraw only in the menu, confirmed", async () => {
     const calls: unknown[][] = []
     await mount(<AdminBlogVideoScreen {...props(calls, { videos: [approved], form: null })} />)
-    expect(has("input, textarea")).toBe(false)
+    expect(has("input:not([type=file]), textarea")).toBe(false)
     expect(has("[data-e2e=admin-blog-video-approve]")).toBe(false)
     const facts = find("[data-e2e=admin-blog-video-facts]").textContent
     expect(facts).toContain(draft.title)
@@ -336,7 +382,7 @@ describe("AdminBlogVideoScreen", () => {
   it("a published cut is read-only, with neither approve nor withdraw", async () => {
     await mount(<AdminBlogVideoScreen {...read(published)} />)
     expect(find("[data-e2e=admin-blog-video-status]").textContent).toContain("Published")
-    expect(has("input, textarea")).toBe(false)
+    expect(has("input:not([type=file]), textarea")).toBe(false)
     expect(has("[data-e2e=admin-blog-video-approve]")).toBe(false)
     expect(has("[data-e2e=admin-blog-video-menu]")).toBe(false)
   })
@@ -469,6 +515,76 @@ describe("AdminBlogVideoScreen", () => {
     )
     expect(rows[0]!.querySelector("a")).toBe(null)
     expect(rows[3]!.textContent).toContain("The channel refused the file.")
+  })
+
+  it("shows each of captions and thumbnail as Added or Missing, with Upload or Replace", async () => {
+    await mount(<AdminBlogVideoScreen {...props([], { videos: [{ ...draft, captions: true }] })} />)
+    const captions = find("[data-e2e=admin-blog-video-captions-state]")
+    const thumbnail = find("[data-e2e=admin-blog-video-thumbnail-state]")
+    expect(captions.textContent).toBe("Added")
+    expect(thumbnail.textContent).toBe("Missing")
+    expect(find("#blog-video-captions").textContent).toContain("Replace captions")
+    expect(find("#blog-video-thumbnail").textContent).toContain("Upload thumbnail")
+  })
+
+  it("passes the chosen file on with its asset, and nothing when the choice is empty", async () => {
+    const calls: unknown[][] = []
+    await mount(<AdminBlogVideoScreen {...props(calls)} />)
+    const talk = new File(["WEBVTT\n"], "talk.vtt", { type: "text/vtt" })
+    await choose("#blog-video-captions-input", [talk])
+    await choose("#blog-video-thumbnail-input", [])
+    expect(calls).toEqual([["upload", "captions", talk]])
+  })
+
+  it("passes a file the picker would refuse on too, so the server says why", async () => {
+    const calls: unknown[][] = []
+    await mount(<AdminBlogVideoScreen {...props(calls)} />)
+    const srt = new File(["1\n"], "talk.srt", { type: "application/x-subrip" })
+    await choose("#blog-video-captions-input", [srt])
+    expect(calls).toEqual([["upload", "captions", srt]])
+  })
+
+  it("shows the server's refusal next to its row, tied to the button", async () => {
+    const why = "This is not a WebVTT file."
+    await mount(<AdminBlogVideoScreen {...props([], { assetErrors: { captions: why } })} />)
+    const error = find("[data-e2e=admin-blog-video-captions-error]")
+    expect(error.textContent).toBe(why)
+    expect(find("#blog-video-captions").getAttribute("aria-describedby")).toBe(error.id)
+    expect(find("[data-e2e=admin-blog-video-thumbnail-error]").textContent).toBe("")
+  })
+
+  it("busies its own button and disables the other while an upload is on its way", async () => {
+    await mount(<AdminBlogVideoScreen {...props([], { pending: "captions" })} />)
+    expect(find("#blog-video-captions").getAttribute("aria-busy")).toBe("true")
+    expect(find<HTMLButtonElement>("#blog-video-thumbnail").disabled).toBe(true)
+  })
+
+  it("warns before an upload that an approved cut becomes a draft; a draft shows no warning", async () => {
+    await mount(<AdminBlogVideoScreen {...props([])} />)
+    expect(find("[data-e2e=admin-blog-video-assets]").textContent).not.toContain("draft again")
+    await mount(<AdminBlogVideoScreen {...read(approved)} />)
+    expect(find("[data-e2e=admin-blog-video-assets]").textContent).toContain(
+      "Replacing either file makes this cut a draft again. It then needs a new approval.",
+    )
+    expect(has("#blog-video-captions")).toBe(true)
+  })
+
+  it("locks the files, keeping their badges, once a channel sent the cut or it is published", async () => {
+    const sent = { ...approved, captions: true, sends: [send(PostVideoSendStatus.SENT)] }
+    for (const video of [sent, { ...published, captions: true }]) {
+      await mount(<AdminBlogVideoScreen {...read(video)} />)
+      expect(has("#blog-video-captions")).toBe(false)
+      expect(has("#blog-video-thumbnail")).toBe(false)
+      expect(find("[data-e2e=admin-blog-video-captions-state]").textContent).toBe("Added")
+      expect(find("[data-e2e=admin-blog-video-assets]").textContent).toContain("locked")
+    }
+  })
+
+  it("leaves focus where it was after an upload finishes", async () => {
+    await mount(<AdminBlogVideoScreen {...props([], { pending: "thumbnail" })} />)
+    find("#blog-video-thumbnail").focus()
+    await mount(<AdminBlogVideoScreen {...props([])} />)
+    expect(document.activeElement?.id).toBe("blog-video-thumbnail")
   })
 
   it("shows no English outside the catalog", async () => {

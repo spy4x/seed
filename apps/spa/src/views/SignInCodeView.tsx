@@ -43,6 +43,8 @@ import { isGuestSession } from "../state/guest.ts"
 import { signUpMode } from "../state/demo.ts"
 import { emailStore } from "../state/email.ts"
 import { notesOn } from "../modules.ts"
+import { botCheckProps, refuseBotCheck } from "../state/bot-check.ts"
+import { BOT_CHECK_ACTIONS } from "@domain/identity"
 import { useAppText } from "@ui/i18n.ts"
 import { type Message, messageText } from "@ui/message.ts"
 import type { Translator } from "@spy4x/platform/universal/i18n"
@@ -170,6 +172,7 @@ export function SignInCodeView() {
     const kept = answer.ok ? await readWaitingSignInCode() : null
     setPending(false)
     if (answer.ok) return markSent(kept || address)
+    if (refuseBotCheck(BOT_CHECK_ACTIONS.signInCode, answer.refusal)) return
     if (answer.field) {
       setFieldError(
         answer.refusal
@@ -191,6 +194,7 @@ export function SignInCodeView() {
     setResending(false)
     if (answer.ok) return markSent(sent.email)
     if ("dead" in answer && answer.dead) return setDead(true)
+    if (refuseBotCheck(BOT_CHECK_ACTIONS.signInCode, answer.refusal)) return
     setCodeError(codeFailureMessage(answer))
   }
 
@@ -257,6 +261,7 @@ export function SignInCodeView() {
       navigate={navigate}
       signedIn={signedIn && fixedEmail === undefined}
       fixedEmail={fixedEmail}
+      botCheck={botCheckProps(BOT_CHECK_ACTIONS.signInCode, t)}
     />
   )
 }

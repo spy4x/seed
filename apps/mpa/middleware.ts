@@ -10,6 +10,7 @@ import { FORM_ACTIONS } from "@ui/progressive.tsx"
 import { HTTPException } from "hono/http-exception"
 import { createSameOriginCheck } from "@spy4x/server/http/same-origin"
 import { securityHeaderList, withSecurityHeaders } from "@spy4x/server/http/security-headers"
+import { TURNSTILE_ORIGIN } from "@spy4x/server/http/turnstile"
 
 /**
  * The header set `securityHeaders` of `@spy4x/server` sends; the helper itself is Hono middleware
@@ -21,16 +22,21 @@ import { securityHeaderList, withSecurityHeaders } from "@spy4x/server/http/secu
  * Two things widen it. The pricing page's form posts to the MPA, which redirects to the SPA's
  * sign-up, and a browser applies `form-action` to that redirect too: on a domain of its own the
  * MPA therefore allows the SPA's origin there, and the demo's origin when `DEMO_ORIGIN` sets one. With analytics on, the Umami origin is allowed in
- * `script-src` (its tracker) and `connect-src` (the events it sends), and nowhere else.
+ * `script-src` (its tracker) and `connect-src` (the events it sends), and nowhere else. With the
+ * bot check on (docs/bot-check.md), Cloudflare's origin is allowed in `script-src` (Turnstile's
+ * script) and `frame-src` (its widget); framing the site itself stays forbidden.
  *
  * With `postImages`, `img-src` also allows any `https:` image: a blog post's cover and the images
  * in its body are `https:` addresses wherever the operator keeps them. Only operators write posts,
- * and an image runs no code. Only the blog's post pages get it ({@link isPostPage}); every other
- * page keeps `img-src 'self' data:`.
+ * and an image runs no code. Only the blog's list and post pages get it ({@link isBlogPage});
+ * every other page keeps `img-src 'self' data:`.
+ *
+ * With `embeddable`, another origin may embed the response (`Cross-Origin-Resource-Policy:
+ * cross-origin`), such as a feed reader that shows the images of the RSS feed.
  */
-function securityHeaderSet(
+async function securityHeaderSet(
   config: MpaConfig,
-  { postImages }: { postImages: boolean },
+  { postImages, embeddable = false }: { postImages: boolean; embeddable?: boolean },
 ): Promise<[string, string][]> {
   const umami = config.analytics?.origin
   // The pricing form's redirect goes to the demo's `/try` when the demo has a host of its own.
@@ -40,11 +46,16 @@ function securityHeaderSet(
   ]
   // Vite's dev server injects the styles it hot-reloads and talks to the page over a WebSocket.
   const dev: boolean = import.meta.env?.DEV ?? false
-  return securityHeaderList({
+  const botCheck = config.botCheckSiteKey ? [TURNSTILE_ORIGIN] : []
+  const scriptSrc = [...(umami ? [umami] : []), ...botCheck]
+  return await securityHeaderList({
+    ...(embeddable ? { crossOriginResourcePolicy: `cross-origin` as const } : {}),
     extraSources: {
       ...(formAction.length ? { formAction } : {}),
       ...(postImages ? { imgSrc: [`https:`] } : {}),
-      ...(umami ? { scriptSrc: [umami], connectSrc: [umami] } : {}),
+      ...(scriptSrc.length ? { scriptSrc } : {}),
+      ...(botCheck.length ? { frameSrc: botCheck } : {}),
+      ...(umami ? { connectSrc: [umami] } : {}),
       ...(dev
         ? { styleSrc: [`'unsafe-inline'`], connectSrc: [...(umami ? [umami] : []), `ws:`] }
         : {}),
@@ -52,9 +63,13 @@ function securityHeaderSet(
   })
 }
 
-/** Whether `pathname` is under `/blog/` in any language: a post's page, which shows its images. */
-export function isPostPage(pathname: string): boolean {
-  return pathLanguage(pathname).path.startsWith(`${BLOG_PATH}/`)
+/**
+ * Whether `pathname` is the blog's list or under `/blog/` in any language: a page that shows
+ * posts' images.
+ */
+export function isBlogPage(pathname: string): boolean {
+  const { path } = pathLanguage(pathname)
+  return path === BLOG_PATH || path.startsWith(`${BLOG_PATH}/`)
 }
 
 /**
@@ -66,15 +81,19 @@ export function isPostPage(pathname: string): boolean {
 export async function securityHeadersMiddleware(config: MpaConfig) {
   const site = await securityHeaderSet(config, { postImages: false })
   const posts = await securityHeaderSet(config, { postImages: true })
+  const images = await securityHeaderSet(config, { postImages: false, embeddable: true })
   return define.middleware(async (ctx) => {
-    const set = isPostPage(ctx.url.pathname) ? posts : site
     let response: Response
     try {
       response = await ctx.next()
     } catch (error) {
       response = errorResponse(error)
     }
-    return withSecurityHeaders(response, set)
+    const image = response.headers.get(`content-type`)?.toLowerCase().startsWith(`image/`)
+    return withSecurityHeaders(
+      response,
+      image ? images : isBlogPage(ctx.url.pathname) ? posts : site,
+    )
   })
 }
 
@@ -148,6 +167,7 @@ export function pageMiddleware(
     }
     ctx.state.notes = config.notes !== false
     ctx.state.analytics = config.analytics
+    ctx.state.botCheckSiteKey = config.botCheckSiteKey
     let response: Response
     try {
       response = await ctx.next()
@@ -240,11 +260,10 @@ export const UNVERSIONED_FILE_CACHE = "public, max-age=3600"
  * carries no build id.
  *
  * `staticFiles` sends a file as immutable for a year when its address carries the build id
- * (`?__v=`, which the renderer adds to every `<img>`) or a hashed name (`/assets/`). Any other
- * file, such as a font
- * the stylesheet names or the Open Graph image a crawler fetches, it sends as never to be stored,
- * so every page view downloads it again. Such a file can change in the next deploy under the same
- * address, so it must not be immutable: a browser keeps it for {@link UNVERSIONED_FILE_CACHE} and
+ * (`?__v=`, which the renderer adds to every `<img>`, the font preloads, the Open Graph image and,
+ * at build time, the stylesheet's fonts) or a hashed name (`/assets/`). Any other file, such as the
+ * favicon, it sends as never to be stored, so every page view downloads it again. Such a file can
+ * change in the next deploy under the same address, so it must not be immutable: a browser keeps it for {@link UNVERSIONED_FILE_CACHE} and
  * then revalidates it with its ETag. In development Vite serves the files and this rule does not
  * apply.
  */

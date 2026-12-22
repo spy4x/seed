@@ -27,26 +27,35 @@ export function planClockOf(setup: Pick<BillingSetup, "graceDays">): PlanClock {
 
 /**
  * The settings the billing handlers take from the setup: the {@link PlanClock}, whether a trial
- * asks for a card and whether checkout takes a promotion code. The API's wiring spreads this, so a
+ * asks for a card, whether checkout takes a promotion code and whether it collects tax. The API's
+ * wiring spreads this, so a
  * setting the setup reads reaches the handlers.
  */
 export function billingSettingsOf(
-  setup: Pick<BillingSetup, "graceDays" | "trialRequiresCard" | "promotionCodes">,
-): Pick<BillingHandlerDependencies, "graceDays" | "now" | "trialRequiresCard" | "promotionCodes"> {
+  setup: Pick<BillingSetup, "graceDays" | "trialRequiresCard" | "promotionCodes" | "tax">,
+): Pick<
+  BillingHandlerDependencies,
+  "graceDays" | "now" | "trialRequiresCard" | "promotionCodes" | "tax"
+> {
   return {
     ...planClockOf(setup),
     trialRequiresCard: setup.trialRequiresCard,
     promotionCodes: setup.promotionCodes,
+    tax: setup.tax,
   }
 }
 
-/** The plan a group is on at this moment, its gift included, for the command bus's plan check. */
+/**
+ * The plan a group is on at this moment, its gift included, for the command bus's plan check.
+ * `plans` is the catalog, `PLANS` unless a test passes its own.
+ */
 export function createPlanOf(
   billing: Pick<BillingRepository, "get" | "giftOf">,
   setup: Pick<BillingSetup, "graceDays">,
+  plans?: readonly Plan[],
 ): (groupId: string) => Promise<string> {
   const { graceDays, now } = planClockOf(setup)
-  return (groupId) => groupPlanId(billing, groupId, now(), graceDays)
+  return (groupId) => groupPlanId(billing, groupId, now(), graceDays, plans)
 }
 
 /**

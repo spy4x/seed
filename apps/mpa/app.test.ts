@@ -1,6 +1,6 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
-import { App, asset, setStaticFiles } from "@spy4x/preact-server"
+import { App, asset, registerIslands, setStaticFiles } from "@spy4x/preact-server"
 import { h } from "preact"
 import { handler as subscribe } from "./routes/[[lang]]/subscribe/index.ts"
 import { handler as subscriptionConfirm } from "./routes/[[lang]]/subscribe/confirm.ts"
@@ -16,6 +16,7 @@ import {
 import { REPOSITORY_URL } from "./brand.ts"
 import type { MpaConfig } from "./config.ts"
 import type { State } from "./utils.ts"
+import LinkChipsScroll from "./islands/link-chips-scroll.tsx"
 
 const config: MpaConfig = {
   apiUrl: "http://api:8000",
@@ -150,6 +151,9 @@ describe("pageMiddleware", () => {
 })
 
 describe("securityHeadersMiddleware", () => {
+  // A test registers the island it renders; the renderer loads islands only inside `<body>`.
+  registerIslands({ "./islands/link-chips-scroll.tsx": { default: LinkChipsScroll } })
+  const islandPage = h("html", null, h("head", null), h("body", null, h(LinkChipsScroll, {})))
   /** The app as `main.ts` builds it: the security headers first, then the page middleware. */
   async function securedApp(appConfig = config) {
     const { fetch } = fakeApi(() => Response.json({}))
@@ -157,7 +161,12 @@ describe("securityHeadersMiddleware", () => {
       .use(await securityHeadersMiddleware(appConfig))
       .use(pageMiddleware(appConfig, fetch, () => true))
       .get("/page", (ctx) => ctx.html("<p>page</p>"))
-      .get("/rendered", (ctx) => ctx.render(h("p", null, "page")))
+      .get("/rendered", (ctx) => ctx.render(islandPage))
+      .get("/image.webp", () => new Response("x", { headers: { "content-type": "image/webp" } }))
+      .get("/image.svg", () => new Response("x", { headers: { "content-type": "image/svg+xml" } }))
+      .get("/image-upper", () => new Response("x", { headers: { "content-type": "IMAGE/PNG" } }))
+      .get("/style.css", () => new Response("x", { headers: { "content-type": "text/css" } }))
+      .get("/no-type", () => new Response(null))
       .get("/broken", () => {
         throw new Error("a route failed")
       })
@@ -179,7 +188,7 @@ describe("securityHeadersMiddleware", () => {
     )
   }
 
-  it("allows https: images on a blog post's page in every language, and nowhere else (#416)", async () => {
+  it("allows https: images on the blog's list and a post's page in every language, and nowhere else (#416, #1724)", async () => {
     const app = await securedApp()
     const imgSrc = async (path: string) => {
       const response = await app(new Request(`${config.webAppOrigin}${path}`), info)
@@ -187,11 +196,27 @@ describe("securityHeadersMiddleware", () => {
       return response.headers.get("content-security-policy")?.match(/img-src [^;]*/)?.[0]
     }
 
-    for (const path of ["/blog/a-post", "/de/blog/a-post"]) {
+    for (const path of ["/blog", "/de/blog", "/blog/a-post", "/de/blog/a-post"]) {
       expect(await imgSrc(path)).toBe("img-src 'self' data: https:")
     }
-    for (const path of ["/", "/page", "/blog", "/de/blog", "/pricing", "/blogs/a-post"]) {
+    for (const path of ["/", "/page", "/pricing", "/blogs/a-post"]) {
       expect(await imgSrc(path)).toBe("img-src 'self' data:")
+    }
+  })
+
+  it("lets other origins embed an image of any path, and no other answer (#1724)", async () => {
+    const app = await securedApp()
+    const corp = async (path: string) => {
+      const response = await app(new Request(`${config.webAppOrigin}${path}`), info)
+      await response.body?.cancel()
+      return response.headers.get("cross-origin-resource-policy")
+    }
+
+    for (const path of ["/image.webp", "/image.svg", "/image-upper"]) {
+      expect(await corp(path)).toBe("cross-origin")
+    }
+    for (const path of ["/page", "/style.css", "/no-type", "/broken"]) {
+      expect(await corp(path)).toBe("same-origin")
     }
   })
 
@@ -209,7 +234,9 @@ describe("securityHeadersMiddleware", () => {
       info,
     )
 
-    expect(await response.text()).not.toMatch(/<script(?![^>]*type="application\/json")[^>]*>[^<]/)
+    const page = await response.text()
+    expect(page).toContain(`<script type="application/json" id="__islands">`)
+    expect(page).not.toMatch(/<script(?![^>]*type="application\/json")[^>]*>[^<]/)
     expectSecurityHeaders(response)
     expect(response.headers.get("cache-control")).toBe("no-cache")
   })
@@ -296,6 +323,19 @@ describe("securityHeadersMiddleware", () => {
         .replace("script-src 'self'", "script-src 'self' https://stats.example.com")
         .replace("connect-src 'self'", "connect-src 'self' https://stats.example.com"),
     )
+  })
+
+  it("lets Cloudflare's bot check load its script and frame its widget while it is on", async () => {
+    const response = await (await securedApp({ ...config, botCheckSiteKey: "1x0000AA" }))(
+      new Request(`${config.webAppOrigin}/page`),
+      info,
+    )
+
+    expect(response.headers.get("content-security-policy")).toBe(
+      policy.replace("script-src 'self'", "script-src 'self' https://challenges.cloudflare.com") +
+        "; frame-src 'self' https://challenges.cloudflare.com",
+    )
+    expect(response.headers.get("x-frame-options")).toBe("DENY")
   })
 })
 

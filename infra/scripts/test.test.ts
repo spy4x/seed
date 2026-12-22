@@ -14,22 +14,20 @@ import {
   totalsOf,
   ungrouped,
 } from "./test.ts"
-import { INTEGRATION_REFS } from "./test-integration.ts"
 
 const PR = { CI_PIPELINE_EVENT: `pull_request`, CI_COMMIT_TARGET_BRANCH: `main` }
 
 /** Calls `relatedFlags` with `env` and a git whose `diff` prints `diff`, or that throws. */
 async function related(
   env: Record<string, string | undefined>,
-  git: { fetch?: Error; diff: string | Error },
-  refs?: string,
+  git: { diff: string | Error },
 ): Promise<{ flags: string[]; note?: string; calls: string[][] }> {
   const calls: string[][] = []
-  const result = await relatedFlags((name) => env[name], (args) => {
+  const result = await relatedFlags(false, (name) => env[name], (args) => {
     calls.push(args)
-    const output = args[0] === `fetch` ? git.fetch ?? `` : git.diff
+    const output = git.diff
     return output instanceof Error ? Promise.reject(output) : Promise.resolve(output)
-  }, refs)
+  })
   return { ...result, calls }
 }
 
@@ -63,15 +61,39 @@ Deno.test("runs every test when no changed file is left to trace", () => {
   )
 })
 
+Deno.test("batches source scans with only scoped reads and runs a requested file alone", () => {
+  const file = `tests/ui-boundary.test.ts`
+  const scans = groupOf(file)!
+  const scoped = GROUPS.filter((group) =>
+    group.paths[0].startsWith(`tests/`) && !selectable(group) && group.flags.length === 1 &&
+    group.flags[0].startsWith(`--allow-read=`) && group.flags[0] !== `--allow-read=.`
+  )
+  expect(scoped).toEqual([scans])
+  expect(scans.flags).toHaveLength(1)
+  expect(scans.flags[0]).toMatch(/^--allow-read=/)
+  const reads = scans.flags[0].slice(`--allow-read=`.length).split(`,`)
+  expect(reads.filter((path) => path.startsWith(`infra/envs`))).toEqual([`infra/envs/.env.example`])
+  for (const path of [`.`, `infra`, `infra/configs`]) expect(reads).not.toContain(path)
+  expect(testArgs(scans, [file])).toEqual([
+    `test`,
+    `--no-prompt`,
+    `--parallel`,
+    ...scans.flags,
+    file,
+  ])
+})
+
 Deno.test("limits only the groups whose files depend on nothing but their imports", () => {
   // Every other group reads the source tree from disk or runs a program, so it always runs whole.
-  // Two tests read only files whose change runs every test: deno.jsonc and deno.lock, migrations.
+  // The manifests, migrations and CI definitions each trigger a full run on change.
   expect(GROUPS.filter(selectable).flatMap((group) => group.paths)).toEqual([
     ...GROUPS[0].paths,
     ...groupOf(`apps/spa/src/offline/index.test.ts`)!.paths,
     `tests/dependency-age.test.ts`,
     `tests/migration-names.test.ts`,
+    `tests/ci-images.test.ts`,
     `tests/ci-stage-install.test.ts`,
+    `tests/stack-database.test.ts`,
     `tests/load/group-plan.test.ts`,
   ])
   const related = [`--related=libs/ui/notes.tsx`]
@@ -89,7 +111,55 @@ Deno.test("reads changed and deleted files from git's name-status output", () =>
   expect(changesOf(``)).toEqual([])
 })
 
-Deno.test("tests only what a pull request's changes reach, against its target's tip", async () => {
+Deno.test("local selection traces staged, unstaged and untracked source files together", async () => {
+  const status = `M  libs/a.ts\0 M apps/b.tsx\0?? libs/new file.ts\0A  libs/c.ts\0`
+  const { flags } = await relatedFlags(true, () => undefined, (args) => {
+    expect(args).toEqual([
+      `status`,
+      `--porcelain=v1`,
+      `-z`,
+      `--no-renames`,
+      `--untracked-files=all`,
+    ])
+    return Promise.resolve(status)
+  })
+  expect(flags).toEqual([
+    `--related=libs/a.ts`,
+    `--related=apps/b.tsx`,
+    `--related=libs/new file.ts`,
+    `--related=libs/c.ts`,
+  ])
+})
+
+Deno.test("local selection runs everything for unknown, deleted or indirect inputs", async () => {
+  for (
+    const entry of [
+      `D  libs/a.ts`,
+      ` D libs/a.ts`,
+      `UU libs/a.ts`,
+      `?? data.bin`,
+      ` M deno.jsonc`,
+      `M  deno.lock`,
+      `?? libs/server/db/schema.sql`,
+      `?? e2e/fixtures/new.ts`,
+    ]
+  ) {
+    const status = ` M apps/b.tsx\0${entry}\0`
+    const result = await relatedFlags(true, () => undefined, () => Promise.resolve(status))
+    expect(result.flags).toEqual([])
+    expect(result.note).toContain(entry.slice(3))
+  }
+})
+
+Deno.test("local selection runs everything when Git fails or the checkout is clean", async () => {
+  for (const run of [() => Promise.resolve(``), () => Promise.reject(new Error(`no git`))]) {
+    const result = await relatedFlags(true, () => undefined, run)
+    expect(result.flags).toEqual([])
+    expect(result.note).toContain(`every test runs`)
+  }
+})
+
+Deno.test("tests only what a pull request's changes reach, since its merge base", async () => {
   const { flags, note, calls } = await related(PR, {
     diff: `M\0apps/spa/src/views/a.tsx\0D\0libs/ui/old.tsx\0`,
   })
@@ -97,32 +167,21 @@ Deno.test("tests only what a pull request's changes reach, against its target's 
   expect(flags).toEqual([`--related=apps/spa/src/views/a.tsx`])
   expect(note).toBe(`only the tests whose imports reach the 2 changed files run`)
   expect(calls).toEqual([
-    [
-      `fetch`,
-      `--no-tags`,
-      `--no-write-fetch-head`,
-      `--refmap=`,
-      `origin`,
-      `+refs/heads/main:refs/remotes/origin/main`,
-    ],
-    [`diff`, `--name-status`, `--no-renames`, `-z`, `refs/remotes/origin/main`, `HEAD`],
+    [`diff`, `--name-status`, `--no-renames`, `-z`, `refs/remotes/origin/main...HEAD`],
   ])
 })
 
-Deno.test("fetches the target into the refs it is given only, so a run beside another writes its own", async () => {
-  // `--refmap=` keeps git from also updating refs/remotes/origin/main, which `check` fetches into.
-  const { calls } = await related(PR, { diff: `M\0apps/a.ts\0` }, INTEGRATION_REFS)
-  expect(calls).toEqual([
-    [
-      `fetch`,
-      `--no-tags`,
-      `--no-write-fetch-head`,
-      `--refmap=`,
-      `origin`,
-      `+refs/heads/main:refs/integration/main`,
-    ],
-    [`diff`, `--name-status`, `--no-renames`, `-z`, `refs/integration/main`, `HEAD`],
-  ])
+Deno.test(`#1731 ignores a workflow added on main after a UI branch forked`, async () => {
+  const ui = `M\0libs/ui/notes.tsx\0`
+  const result = await relatedFlags(
+    false,
+    (name) => PR[name as keyof typeof PR],
+    (args) =>
+      Promise.resolve(
+        args.includes(`refs/remotes/origin/main...HEAD`) ? ui : `D\0.woodpecker/ci.yml\0${ui}`,
+      ),
+  )
+  expect(result.flags).toEqual([`--related=libs/ui/notes.tsx`])
 })
 
 Deno.test("tests everything without asking git when the run is not a pull request's", async () => {
@@ -149,7 +208,6 @@ Deno.test("selects the tests on a title edit as on a push to the pull request", 
 Deno.test("fails a pull request's run when git cannot list its changes", async () => {
   for (
     const [git, cause] of [
-      [{ fetch: new Error(`git fetch failed: offline`), diff: `` }, `git fetch failed: offline`],
       [{ diff: new Error(`git diff failed: bad ref`) }, `git diff failed: bad ref`],
     ] as const
   ) {

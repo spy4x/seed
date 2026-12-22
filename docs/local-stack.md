@@ -1,7 +1,5 @@
 # Run the local stack
 
-> Also on the website: [seedsaas.com/docs/local-stack](https://seedsaas.com/docs/local-stack).
-
 This page gets Seed running on your machine, with demo data, and shows how to reset it.
 
 You need:
@@ -54,15 +52,8 @@ named `proxy`, which `dev` creates when it is missing.
    maps the containers' root to your user, so files they write into the checkout stay yours. Under
    Docker, `DEV_USER` is your `id -u`:`id -g`, `1000:1000` by default. `init` sets both when it
    finds only Podman.
-2. Start Traefik yourself. This task calls Docker:
-
-   ```sh
-   deno task proxy:start
-   ```
-
-3. Start the stack with `deno task dev`. Under Podman it never creates Traefik: when no container
-   named `traefik` exists, it prints `Traefik is not running: start it with deno task proxy:start`
-   and starts the rest of the stack.
+2. Start the stack with `deno task dev`. It creates Traefik with Podman when none exists. To start
+   Traefik on its own, run `deno task proxy:start`.
 
 ## Choose what runs
 

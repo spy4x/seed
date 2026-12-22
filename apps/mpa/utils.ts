@@ -23,6 +23,8 @@ export interface State {
   demoOrigin?: string
   /** Whether the API takes newsletter subscriptions; `false` hides every newsletter form. */
   newsletter: boolean
+  /** The bot check's public site key, as `MpaConfig.botCheckSiteKey`; `undefined` while off. */
+  botCheckSiteKey?: string
   /**
    * The signed ticket a page view's newsletter forms post (`pageMiddleware`): the API mails only
    * for a form opened at least a moment before. Missing when the API gave none.

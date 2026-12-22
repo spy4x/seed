@@ -122,6 +122,11 @@ export interface AdminSystemSnapshot {
   build: AdminSystemBuild
   /** Who may make an account on this server (`SIGN_UP`): anyone, or only an invited person. */
   signUp: SignUpMode
+  /**
+   * Whether the bot check (Cloudflare Turnstile, both `TURNSTILE_*` keys set) guards the forms that
+   * mail an address: sign-up, sign-in code, forgot password and the newsletter.
+   */
+  botCheck: boolean
 }
 
 /** The queue's status from how long its oldest due row has waited, at `now`. */

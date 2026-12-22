@@ -4,6 +4,7 @@
  *
  * @module
  */
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import type { WebSignals } from "./web.ts"
 import type { ProductSignals } from "./product.ts"
 
@@ -61,18 +62,16 @@ export interface SignalsBundle extends Partial<SignalsSections> {
   failed: CollectorFailure[]
 }
 
-const DAY_MS = 86_400_000
-
 /** The `days` ending at `now`, and the same length just before. */
 export function periodsEnding(
   now: Date,
   days: number,
 ): { period: SignalsPeriod; previous: SignalsPeriod } {
   const to = now.getTime()
-  const from = to - days * DAY_MS
+  const from = to - days * ONE_DAY_IN_MILLISECONDS
   const iso = (ms: number) => new Date(ms).toISOString()
   return {
     period: { from: iso(from), to: iso(to), days },
-    previous: { from: iso(from - days * DAY_MS), to: iso(from), days },
+    previous: { from: iso(from - days * ONE_DAY_IN_MILLISECONDS), to: iso(from), days },
   }
 }

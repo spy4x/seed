@@ -156,7 +156,7 @@ están en [`docs/ios.md`](https://github.com/spy4x/seed/blob/main/docs/ios.md).
 ## ¿Aceptan Google Play y la App Store una web app dentro de un envoltorio?
 
 Puede que no. La norma [4.2](https://developer.apple.com/app-store/review/guidelines/) de Apple
-dice que una app debe tener funciones, contenido e interfaz que la eleven por encima de una «web
+dice que una app debería tener funciones, contenido e interfaz que la eleven por encima de una «web
 reempaquetada» («a repackaged website»). La
 [política de Google Play](https://support.google.com/googleplay/android-developer/answer/9898783)
 no admite «apps con funcionalidad y contenido limitados», y una app que solo muestra una web puede

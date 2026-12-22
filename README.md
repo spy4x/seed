@@ -68,7 +68,7 @@ and the rest of the [open issues](https://github.com/spy4x/seed/issues).
 - **An admin panel on its own host.** Operators find a person and see their sign-in methods,
   sessions and groups, refund a payment, write the blog, look after the newsletter's subscribers
   and rerun a failed job. Every action goes to the audit log.
-- **A public website.** Server-rendered by a small Fresh-compatible layer built with Vite, and
+- **A public website.** Server-rendered by `@spy4x/preact-server`, built with Vite, and
   usable with JavaScript off: pricing, legal
   pages, a blog with an RSS feed, and a newsletter with double opt-in and one-click unsubscribe:
   [docs/apps.md](docs/apps.md).
@@ -160,8 +160,8 @@ Or ask your AI agent:
 Create my new product "Acme" from https://github.com/spy4x/seed and run it locally
 ```
 
-To use Podman, set `CONTAINER_PROVIDER=podman` in the env file and start Traefik with
-`deno task proxy:start`, which calls Docker.
+To use Podman, set `CONTAINER_PROVIDER=podman` in the env file. `deno task dev` and
+`deno task proxy:start` then run Traefik with Podman.
 
 To keep taking Seed's fixes and features in your product later, see
 [docs/products.md](docs/products.md).

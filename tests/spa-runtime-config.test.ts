@@ -88,6 +88,12 @@ Deno.test("a variable outside the allow list never reaches config.json", async (
   expect(config).toEqual({ env: "prod", errorReportDsn: "https://k@tracker.example/1" })
 })
 
+Deno.test("SPA_OFFLINE_WINDOW reaches config.json as offlineWindow", async () => {
+  const config = await runScript({ SPA_ENV: "prod", SPA_OFFLINE_WINDOW: "500" })
+
+  expect(config).toEqual({ env: "prod", offlineWindow: "500" })
+})
+
 Deno.test("two environments give one image two different config files", async () => {
   const prod = await runScript({ SPA_ENV: "prod", SPA_ERROR_REPORT_DSN: "https://k@a.example/1" })
   const stag = await runScript({ SPA_ENV: "stag" })
@@ -170,10 +176,27 @@ async function runCspScript(
   }
 }
 
-Deno.test("without a tracker the policy's variable is empty", async () => {
+/** The line the script writes for the bot check while it is off. */
+const BOT_CHECK_OFF = `set $csp_bot_check "";\n`
+
+Deno.test("without a tracker or a bot check the policy's variables are empty", async () => {
   const result = await runCspScript({})
 
-  expect(result.conf).toBe(`set $csp_error_tracker "";\n`)
+  expect(result.conf).toBe(`set $csp_error_tracker "";\n${BOT_CHECK_OFF}`)
+})
+
+Deno.test("a Turnstile site key lets the policy load and frame Cloudflare's widget", async () => {
+  const result = await runCspScript({ SPA_TURNSTILE_SITE_KEY: "1x00000000000000000000AA" })
+
+  expect(result.conf).toBe(
+    `set $csp_error_tracker "";\nset $csp_bot_check "https://challenges.cloudflare.com";\n`,
+  )
+})
+
+Deno.test("a blank Turnstile site key leaves the bot check off, as the app reads it", async () => {
+  const result = await runCspScript({ SPA_TURNSTILE_SITE_KEY: "  " })
+
+  expect(result.conf).toBe(`set $csp_error_tracker "";\n${BOT_CHECK_OFF}`)
 })
 
 for (
@@ -186,7 +209,7 @@ for (
   Deno.test(`the tracker ${dsn} is allowed as the origin ${origin}, without its key or path`, async () => {
     const result = await runCspScript({ SPA_ERROR_REPORT_DSN: dsn })
 
-    expect(result.conf).toBe(`set $csp_error_tracker "${origin}";\n`)
+    expect(result.conf).toBe(`set $csp_error_tracker "${origin}";\n${BOT_CHECK_OFF}`)
   })
 }
 

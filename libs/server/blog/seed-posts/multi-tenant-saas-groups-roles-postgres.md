@@ -12,7 +12,7 @@ tldr:
 topic: Deep dive
 intro: "Every SaaS with teams has to answer the same question on every request: is this person allowed to touch this row? Seed answers it in one Postgres database with groups, roles and a check in code, and trades safety for simplicity in one place only."
 relatedFeature: groups
-cover: covers/multi-tenant-saas-groups-roles-postgres.webp
+cover: covers/multi-tenant-saas-groups-roles-postgres.svg
 coverAlt: "A greenhouse divided into glass rooms, each with its own plants and its own violet door, with a key hanging beside each door."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -57,17 +57,17 @@ feature (a note, a tag, a file) has its own `group_id` column.
 
 ## Which roles are there, and what can each do?
 
-Four, fixed, ordered: viewer (1), editor (2), admin (3), owner (4). Ordered numbers make most rules
-one comparison: "editor or above" is `role >= 2`.
+Four fixed roles, each stored as a number in rank order. That makes most rules one comparison:
+"editor or above" is `role >= 2`.
 
-| What                                  | Viewer | Editor | Admin | Owner |
-| ------------------------------------- | ------ | ------ | ----- | ----- |
-| Read notes                            | yes    | yes    | yes   | yes   |
-| Write notes                           | no     | yes    | yes   | yes   |
-| Invite viewers, editors               | no     | no     | yes   | yes   |
-| Rename the group, see members' emails | no     | no     | yes   | yes   |
-| Make an admin                         | no     | no     | no    | yes   |
-| Pay, delete, transfer                 | no     | no     | no    | yes   |
+| What                                  | Viewer (1) | Editor (2) | Admin (3) | Owner (4) |
+| ------------------------------------- | ---------- | ---------- | --------- | --------- |
+| Read notes                            | yes        | yes        | yes       | yes       |
+| Write notes                           | no         | yes        | yes       | yes       |
+| Invite viewers, editors               | no         | no         | yes       | yes       |
+| Rename the group, see members' emails | no         | no         | yes       | yes       |
+| Make an admin                         | no         | no         | no        | yes       |
+| Pay, delete, transfer                 | no         | no         | no        | yes       |
 
 An admin manages viewers and editors, never another admin, and nobody but the owner touches the
 owner. On the Free plan, an invitation adds a viewer only: giving members other roles is what the
@@ -90,8 +90,8 @@ export function canManageMember(actor: GroupRole, target: GroupRole, next?: Grou
 }
 ```
 
-No database, no request, no framework: a unit test calls it with every combination of roles. A handler
-reads the actor's role and passes it to the matching check before it calls the repository:
+It never touches the database or the request, so a unit test calls it with every combination of
+roles. A handler reads the actor's role and passes it to the matching check before it calls the repository:
 
 ```ts
 assertCanWriteNotes(await groups.roleOf(data.groupId, data.actor.userId))
@@ -129,7 +129,9 @@ return member?.role ?? null
 
 The group row is locked first, in the same order every membership change takes it, so the two
 wait for each other instead of deadlocking. The membership row is read `FOR SHARE`: a removal that
-committed first is seen, and one that comes later waits until the write is done. The repository
+committed first is seen, and one that comes later waits until the write is done.
+
+The repository
 then checks the role it got back, so the second check costs one indexed read in a transaction that
 was open anyway.
 
@@ -145,10 +147,10 @@ Because 403 says "this group exists, you just can't have it". A person who is no
 to learn which ones are real. A member who lacks the role gets 403 `ROLE_INSUFFICIENT`, since they
 already know the group is there.
 
-The same rule covers the plan. When a group hits its plan's limit, the answer is **402 Payment
-Required**, not 403, so the app can tell "ask the owner to upgrade" from "you don't have the
-role". A role decides who may act; a plan decides how much the group gets. Seat billing and its
-webhooks have [a post of their own](/blog/per-seat-billing-stripe-webhooks-retries).
+The plan gets a status code of its own. When a group hits its plan's limit, the answer is 402
+Payment Required, so the app can tell "ask the owner to upgrade" from "you don't have the role".
+
+A role decides who may act; a plan decides how much the group gets. Seat billing and its webhooks have [a post of their own](/blog/per-seat-billing-stripe-webhooks-retries).
 
 ## Why not Postgres row-level security?
 
@@ -156,33 +158,34 @@ I considered it, and wrote the trade-off down in the
 [group sync design](https://github.com/spy4x/seed/blob/main/docs/archive/group-sync.md#9-tradeoffs).
 Row-level security would put a second copy of the permission rules in the database, in SQL
 policies, next to the copy the handlers need anyway to answer "you're a viewer" with a useful
-error. Two copies of one rule drift apart. It also makes every connection carry the current
-person, which complicates pooling, background jobs and migrations.
+error. Two copies of one rule drift apart.
 
-The honest cost: with filters in application code, one query that forgets `group_id` can leak
-data. Seed answers that in three ways:
+It also makes every connection carry the current person, which complicates pooling, background
+jobs and migrations.
 
-- **Scoped signatures.** A repository method takes the group id as an argument, such as
-  `get(groupId, id)`, and its query filters on both. There is no "get a note by id" to misuse.
-- **One checklist for every feature.** [docs/aggregates.md](/docs/aggregates) lists the rules a new
-  feature copies: it lives in a group, every row has a `group_id`, every write reads the role again.
-- **Cross-group tests.** Integration tests run against a real Postgres with a stranger in a group of
-  their own, in steps such as "never counts a note of another group" and "a person who is not a
-  member is told the group does not exist".
+My choice has a price: with filters in application code, one query that forgets `group_id` can
+leak data. Seed guards against that in three ways:
+
+- A repository method takes the group id as an argument, such as `get(groupId, id)`, and its query
+  filters on both. There is no "get a note by id" to misuse.
+- [docs/aggregates.md](/docs/aggregates) is the checklist a new feature copies: it lives in a
+  group, every row has a `group_id`, every write reads the role again.
+- Integration tests run against a real Postgres with a stranger in a group of their own, in steps
+  such as "never counts a note of another group" and "a person who is not a member is told the
+  group does not exist".
 
 If your product needs a database-level guarantee, say for a compliance audit, row-level security
 is a sound choice and you can add it on top. For a starter, I chose one place for the rules.
 
 ## What does Seed not do?
 
-- **No custom roles.** Four fixed roles. A product that needs "billing manager" adds a role and its
-  checks.
-- **No per-record permissions.** A role applies to the whole group; you can't share one note with
-  one person.
-- **No row-level security**, as above.
-- **No separate schema or database per tenant.** Every group shares the tables.
+- It has no custom roles. A product that needs a "billing manager" adds a role and its checks.
+- It has no per-record permissions. A role applies to the whole group, so you can't share one note
+  with one person.
+- It has no row-level security, as above.
+- It has no separate schema or database per tenant. Every group shares the tables.
 
-## Try it
+## How can I try it?
 
 Open the [live demo](https://app.seedsaas.com), create a group, invite a second account as a
 viewer, and try to edit a note from it. The [groups feature page](/features/groups) has the short

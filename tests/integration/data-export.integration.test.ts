@@ -60,6 +60,7 @@ function memoryFiles() {
     put: (key, body) => (stored.set(key, body), Promise.resolve()),
     read: (key) => Promise.resolve(stored.get(key) ?? null),
     delete: (key) => (stored.delete(key), Promise.resolve()),
+    readRange: () => Promise.resolve(null),
     deleteOlderThan: () => Promise.resolve(0),
   }
   return { files, stored }
@@ -744,6 +745,7 @@ Deno.test("data export: streams ZIP chunks incrementally and uses putStream when
       },
       read: (key) => Promise.resolve(stored.get(key) ?? null),
       delete: (key) => (stored.delete(key), Promise.resolve()),
+      readRange: () => Promise.resolve(null),
       deleteOlderThan: () => Promise.resolve(0),
     }
     await dataExportBuildJob({ sql, files: streamingFiles })(

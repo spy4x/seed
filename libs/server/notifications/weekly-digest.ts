@@ -14,7 +14,11 @@ import {
   type WeeklyDigestSetting,
   type WeeklyDigestState,
 } from "@domain/notifications"
+import { enqueueJob } from "../jobs/jobs.ts"
 import type { SubscribersSetup } from "../subscribers/subscribers.ts"
+
+/** The job that mails one digest. Its aggregate id is a `weekly_digests` row's `id`. */
+export const WEEKLY_DIGEST_MAIL_JOB = `notifications.weekly-digest-mail`
 
 interface DigestRow extends postgres.Row {
   weekday: number
@@ -49,7 +53,8 @@ export async function readWeeklyDigest(
  * Saves the person's digest setting, already checked against `weeklyDigestSettingSchema`. Off
  * deletes the row, so a mail job queued before it sends nothing. On computes the next send after
  * `now`; turning it on starts the first digest's window at `now`, and a change while on keeps the
- * window and the row's id.
+ * window and the row's id. A row already due, not yet queued by the scheduler, is queued here in
+ * the same transaction, so saving at the wrong minute does not skip that week's digest.
  */
 export async function saveWeeklyDigest(
   sql: postgres.Sql,
@@ -62,20 +67,28 @@ export async function saveWeeklyDigest(
     return { on: false }
   }
   const { weekday, hour, timeZone } = setting
-  const [row] = await sql<DigestRow[]>`
-    INSERT INTO weekly_digests (user_id, id, weekday, hour, time_zone, next_at, window_from)
-    VALUES (
-      ${userId}, ${uuidV7()}, ${weekday}, ${hour}, ${timeZone},
-      weekly_digest_next_at(${now}, ${weekday}::int2, ${hour}::int2, ${timeZone}), ${now}
-    )
-    ON CONFLICT (user_id) DO UPDATE SET
-      weekday = EXCLUDED.weekday,
-      hour = EXCLUDED.hour,
-      time_zone = EXCLUDED.time_zone,
-      next_at = EXCLUDED.next_at,
-      updated_at = ${now}
-    RETURNING weekday, hour, time_zone, next_at
-  `
+  const row = await sql.begin(async (tx) => {
+    const [old] = await tx<{ id: string; nextAt: Date }[]>`
+      SELECT id, next_at FROM weekly_digests WHERE user_id = ${userId} FOR UPDATE
+    `
+    const [saved] = await tx<DigestRow[]>`
+      INSERT INTO weekly_digests (user_id, id, weekday, hour, time_zone, next_at, window_from)
+      VALUES (
+        ${userId}, ${uuidV7()}, ${weekday}, ${hour}, ${timeZone},
+        weekly_digest_next_at(${now}, ${weekday}::int2, ${hour}::int2, ${timeZone}), ${now}
+      )
+      ON CONFLICT (user_id) DO UPDATE SET
+        weekday = EXCLUDED.weekday,
+        hour = EXCLUDED.hour,
+        time_zone = EXCLUDED.time_zone,
+        next_at = EXCLUDED.next_at,
+        updated_at = ${now}
+      RETURNING weekday, hour, time_zone, next_at
+    `
+    // Due but not yet queued by the scheduler: the new `next_at` would skip this week's digest.
+    if (old && old.nextAt <= now) await enqueueJob(tx, WEEKLY_DIGEST_MAIL_JOB, old.id, { inMs: 0 })
+    return saved
+  })
   return toState(row)
 }
 

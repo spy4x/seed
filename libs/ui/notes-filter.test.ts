@@ -6,6 +6,7 @@ import {
   filterNotes,
   NO_NOTE_FILTERS,
   type NoteFilters,
+  noteSearch,
   withOneAuthor,
 } from "./notes-filter.ts"
 
@@ -106,6 +107,17 @@ describe("filterNotes", () => {
     expect(titles({ q: "spisok" })).toEqual(["Список покупок"])
   })
 
+  it("keeps a typo under the selected tag even when another note matches exactly", () => {
+    const exact = { title: "Budget", body: "", tagIds: [], authorId: "1" }
+    const typo = { title: "Budgt", body: "", tagIds: [plans], authorId: "7" }
+    const group = [exact, typo, typo]
+    const filters = { ...NO_NOTE_FILTERS, q: "budget" }
+    const indexed = { ...context, search: noteSearch(group) }
+    expect(filterNotes(group, { ...filters, tagIds: [plans] }, indexed)).toEqual([typo, typo])
+    expect(filterNotes(group, { ...filters, author: "7" }, indexed)).toEqual([typo, typo])
+    expect(filterNotes(group, filters, indexed)).toEqual(group)
+  })
+
   it("keeps the notes with any of the chosen tags, or with all of them", () => {
     expect(titles({ tagIds: [design, plans] })).toEqual([
       "Q4 planning: hiring and budget",
@@ -137,9 +149,57 @@ describe("filterNotes", () => {
       .toEqual({ ...NO_NOTE_FILTERS, author: "1" })
   })
 
+  it("narrows the notes to the ones the given search returns", () => {
+    const search = () => new Set([notes[1]])
+    const kept = filterNotes(notes, { ...NO_NOTE_FILTERS, q: "anything" }, { ...context, search })
+    expect(kept).toEqual([notes[1]])
+  })
+
+  it("does not ask the search when the query is empty or only spaces", () => {
+    let asked = 0
+    const search = () => (asked++, new Set<(typeof notes)[number]>())
+    expect(filterNotes(notes, { ...NO_NOTE_FILTERS, q: "  " }, { ...context, search }))
+      .toHaveLength(
+        3,
+      )
+    expect(asked).toBe(0)
+  })
+
+  it("asks the search once per call, not once per note", () => {
+    let asked = 0
+    const search = (query: string) => (asked++, noteSearch(notes)(query))
+    filterNotes(notes, { ...NO_NOTE_FILTERS, q: " plan " }, { ...context, search })
+    expect(asked).toBe(1)
+  })
+
   it("leaves the notes it was given as they were", () => {
     const before = notes.map((note) => note.title)
     filterNotes(notes, { ...NO_NOTE_FILTERS, sort: "title" }, context)
     expect(notes.map((note) => note.title)).toEqual(before)
+  })
+})
+
+describe("noteSearch", () => {
+  it("finds the notes whose title or text starts a word of the query, one set per query", () => {
+    const search = noteSearch(notes)
+    expect(search("plan")).toEqual(new Set([notes[0]]))
+    expect(search("молоко")).toEqual(new Set([notes[2]]))
+    expect(search("zzzz")).toEqual(new Set())
+  })
+
+  it("builds its index on the first query only, and never for a search nobody runs", () => {
+    let reads = 0
+    const counted = {
+      get title() {
+        reads++
+        return "Counted"
+      },
+      body: "once",
+    }
+    const search = noteSearch([counted])
+    expect(reads).toBe(0)
+    expect(search("count")).toEqual(new Set([counted]))
+    expect(search("once")).toEqual(new Set([counted]))
+    expect(reads).toBe(1)
   })
 })

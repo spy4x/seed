@@ -159,6 +159,23 @@ export enum AuthAuditEventType {
    * when its maker's role is now below the token's or below operator.
    */
   OPERATOR_TOKEN_REFUSED = 46,
+  /**
+   * An operator turned off the person's weekly digest e-mail (docs/weekly-digest.md). The row is
+   * on the person; `identifier` is `operator:<id>`.
+   */
+  WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR = 47,
+  // 48 is kept for the operator token's MCP call, added by another change.
+  /**
+   * An operator started a read-only "view as" session of the person. The row is on the
+   * person; `identifier` is `operator:<id>`.
+   */
+  VIEW_AS_STARTED = 49,
+  /**
+   * The person's "view as" session ended: signed out, ended from the person's devices, by a
+   * password change, by its 30 minutes running out, or by the operator's deletion. Written by the
+   * database when the view's row goes, once per view. On the person; `identifier` is `operator:<id>`.
+   */
+  VIEW_AS_ENDED = 50,
 }
 
 export const authAuditBaseSchema = type({
@@ -202,6 +219,9 @@ export const authAuditBaseSchema = type({
     AuthAuditEventType.OPERATOR_TOKEN_CREATED,
     AuthAuditEventType.OPERATOR_TOKEN_REVOKED,
     AuthAuditEventType.OPERATOR_TOKEN_REFUSED,
+    AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR,
+    AuthAuditEventType.VIEW_AS_STARTED,
+    AuthAuditEventType.VIEW_AS_ENDED,
   ),
   identifier: "string <= 320 | null = null",
   ip: "string <= 45 | null = null",

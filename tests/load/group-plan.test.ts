@@ -1,10 +1,11 @@
 /// <reference lib="deno.ns" />
+import { GroupRole } from "@domain/groups"
+import { TAG_MAX_PER_GROUP } from "@domain/tags"
 import { expect } from "@std/expect"
 import {
   batches,
   connectionTarget,
   finishedDescription,
-  MemberRole,
   memberRoles,
   parseGroupArgs,
   planTier,
@@ -12,8 +13,6 @@ import {
   TIERS,
 } from "./group-plan.ts"
 
-/** The tag cap every group has (`TAG_MAX_PER_GROUP`). */
-const TAG_CAP = 100
 const DEV_ENV = { ENV: `dev`, DB_NAME: `app`, DB_USER: `app`, DB_PASS: `test-only` }
 
 Deno.test(`the tiers hold 1k, 10k, 100k and 1M notes with their documented proportions`, () => {
@@ -75,18 +74,18 @@ Deno.test(`the batches cover every note exactly once`, () => {
 Deno.test(`a generated group has exactly one owner and someone besides the owner who writes`, () => {
   for (const tier of TIERS) {
     const roles = memberRoles(planTier(tier).members)
-    expect(roles.filter((role) => role === MemberRole.Owner)).toHaveLength(1)
-    expect(roles[0]).toBe(MemberRole.Owner)
-    expect(roles.filter((role) => role === MemberRole.Admin).length).toBeGreaterThanOrEqual(1)
-    expect(roles.filter((role) => role === MemberRole.Editor).length).toBeGreaterThanOrEqual(1)
-    expect(roles.filter((role) => role === MemberRole.Viewer).length).toBeGreaterThanOrEqual(1)
+    expect(roles.filter((role) => role === GroupRole.OWNER)).toHaveLength(1)
+    expect(roles[0]).toBe(GroupRole.OWNER)
+    expect(roles.filter((role) => role === GroupRole.ADMIN).length).toBeGreaterThanOrEqual(1)
+    expect(roles.filter((role) => role === GroupRole.EDITOR).length).toBeGreaterThanOrEqual(1)
+    expect(roles.filter((role) => role === GroupRole.VIEWER).length).toBeGreaterThanOrEqual(1)
   }
 })
 
 Deno.test(`tag names stay within the cap, 40 characters and unique without regard to case`, () => {
   for (const tier of TIERS) {
     const names = tagNames(planTier(tier).tags)
-    expect(names.length).toBeLessThanOrEqual(TAG_CAP)
+    expect(names.length).toBeLessThanOrEqual(TAG_MAX_PER_GROUP)
     expect(new Set(names.map((name) => name.toLowerCase())).size).toBe(names.length)
     for (const name of names) expect(name.length).toBeLessThanOrEqual(40)
   }

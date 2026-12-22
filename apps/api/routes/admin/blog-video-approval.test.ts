@@ -24,7 +24,7 @@ import {
 import { apiError } from "../../_testing/api-error.ts"
 import type { BlogVideoApproval } from "../../services/blog-video-approval.ts"
 import { createAdminRoute } from "./+routes.ts"
-import { createBlogVideoApprovalRoutes } from "./blog-video-approval.ts"
+import { BLOG_VIDEO_CHUNK_MAX_BYTES, createBlogVideoApprovalRoutes } from "./blog-video-approval.ts"
 
 const POST_ID = `01a1658a-5fe7-7ab6-8e4a-0ad1c6ed7100`
 const ACTOR = { userId: 7, requestId: `req-test-1` }
@@ -57,6 +57,7 @@ function buildApp(
     user: { id: 7, role: UserRole.OPERATOR },
   }),
   fail: Error | null = null,
+  fileSize = 1000,
 ) {
   const calls: unknown[][] = []
   const answer = (name: string) => (...args: unknown[]) => {
@@ -69,6 +70,17 @@ function buildApp(
     approve: answer(`approve`),
     withdraw: answer(`withdraw`),
     replaceAsset: answer(`replaceAsset`),
+    readFile(postId, kind, pick) {
+      calls.push([`readFile`, postId, kind])
+      if (fail) return Promise.reject(fail)
+      const range = pick(fileSize)
+      // The byte at position i is i % 251, so a test can tell which bytes came back.
+      const bytes = range === null ? new Uint8Array() : Uint8Array.from(
+        { length: range.end - range.start + 1 },
+        (_, i) => (range.start + i) % 251,
+      )
+      return Promise.resolve({ contentType: `video/mp4`, size: fileSize, range, bytes })
+    },
   }
   const route = createAdminRoute({
     auth: testSessionGuards(),
@@ -107,8 +119,9 @@ const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x
 const as = (type: string) => ({ ...sameOriginHeaders, "content-type": type })
 
 /** Every approval path, each with a body it accepts. */
-const ROUTES: { method: string; path: string; body?: unknown; type?: string }[] = [
+const ROUTES: { method: string; path: string; body?: unknown; type?: string; ok?: number }[] = [
   { method: `GET`, path: BASE },
+  { method: `GET`, path: `${BASE}/video/file`, ok: 206 },
   { method: `PUT`, path: `${BASE}/video`, body: TEXT },
   { method: `POST`, path: `${BASE}/video/approve`, body: { cutVersion: 1 } },
   { method: `POST`, path: `${BASE}/video/withdraw` },
@@ -163,7 +176,7 @@ describe(`operator area: video approval routes`, () => {
       const { app } = buildApp()
       const response = await request(app, route.method, route.path, route.body, headers)
 
-      expect(response.status).toBe(200)
+      expect(response.status).toBe(route.ok ?? 200)
     })
 
     if (route.method !== `GET`) {
@@ -352,6 +365,121 @@ describe(`operator area: video approval routes`, () => {
     expect([kind.status, (await apiError(kind)).reason]).toEqual([400, `INVALID_REQUEST`])
     expect([post.status, (await apiError(post)).reason]).toEqual([404, `POST_NOT_FOUND`])
     expect(calls).toEqual([])
+  })
+
+  /** The file route's answer to `range` over a file of `size` bytes. */
+  const file = (range: string | null, size = 1000, path = `${BASE}/video/file`) => {
+    const { app, calls } = buildApp(undefined, null, size)
+    const headers: Record<string, string> = { ...sameOriginHeaders }
+    if (range !== null) headers.range = range
+    return Promise.resolve(request(app, `GET`, path, undefined, headers)).then((response) => ({
+      response,
+      calls,
+    }))
+  }
+  const expectBytes = async (response: Response, start: number, end: number) => {
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(
+      Uint8Array.from({ length: end - start + 1 }, (_, i) => (start + i) % 251),
+    )
+  }
+
+  it(`answers bytes=0-99 of a 1000-byte file with 206 and exactly those bytes`, async () => {
+    const { response } = await file(`bytes=0-99`)
+
+    expect(response.status).toBe(206)
+    expect(response.headers.get(`content-range`)).toBe(`bytes 0-99/1000`)
+    expect(response.headers.get(`content-length`)).toBe(`100`)
+    expect(response.headers.get(`accept-ranges`)).toBe(`bytes`)
+    expect(response.headers.get(`content-type`)).toBe(`video/mp4`)
+    expect(response.headers.get(`x-content-type-options`)).toBe(`nosniff`)
+    expect(response.headers.get(`content-security-policy`)).toBe(`sandbox; default-src 'none'`)
+    expect(response.headers.get(`cache-control`)).toBe(`no-store`)
+    await expectBytes(response, 0, 99)
+  })
+
+  it(`answers an open-ended range from the middle with the rest of the file`, async () => {
+    const { response } = await file(`bytes=900-`)
+
+    expect([response.status, response.headers.get(`content-range`)]).toEqual([
+      206,
+      `bytes 900-999/1000`,
+    ])
+    await expectBytes(response, 900, 999)
+  })
+
+  it(`answers bytes=0- of a file over the cap with exactly the cap`, async () => {
+    const size = BLOG_VIDEO_CHUNK_MAX_BYTES * 2 + 10
+    const { response } = await file(`bytes=0-`, size)
+
+    expect([response.status, response.headers.get(`content-range`)]).toEqual([
+      206,
+      `bytes 0-${BLOG_VIDEO_CHUNK_MAX_BYTES - 1}/${size}`,
+    ])
+    expect((await response.arrayBuffer()).byteLength).toBe(BLOG_VIDEO_CHUNK_MAX_BYTES)
+  })
+
+  it(`answers bytes=-4 with the last four bytes`, async () => {
+    const { response } = await file(`bytes=-4`)
+
+    expect([response.status, response.headers.get(`content-range`)]).toEqual([
+      206,
+      `bytes 996-999/1000`,
+    ])
+    await expectBytes(response, 996, 999)
+  })
+
+  it(`answers a range past the end with 416, bytes */size and no body`, async () => {
+    const { response } = await file(`bytes=2000-`)
+
+    expect(response.status).toBe(416)
+    expect(response.headers.get(`content-range`)).toBe(`bytes */1000`)
+    expect(response.headers.get(`accept-ranges`)).toBe(`bytes`)
+    expect(response.headers.get(`cache-control`)).toBe(`no-store`)
+    expect((await response.arrayBuffer()).byteLength).toBe(0)
+  })
+
+  for (const range of [null, `bytes=abc`, `items=0-9`, `bytes=0-1,5-6`, `bytes=9-2`]) {
+    it(`treats the Range ${range === null ? `being absent` : `"${range}"`} as bytes=0-: the first capped chunk`, async () => {
+      const size = BLOG_VIDEO_CHUNK_MAX_BYTES + 5
+      const { response } = await file(range, size)
+
+      expect([response.status, response.headers.get(`content-range`)]).toEqual([
+        206,
+        `bytes 0-${BLOG_VIDEO_CHUNK_MAX_BYTES - 1}/${size}`,
+      ])
+      expect((await response.arrayBuffer()).byteLength).toBe(BLOG_VIDEO_CHUNK_MAX_BYTES)
+    })
+  }
+
+  it(`answers the file of a post and kind that do not exist with the service's 404 reasons`, async () => {
+    for (const reason of [`POST_NOT_FOUND`, `VIDEO_NOT_FOUND`] as const) {
+      const { app } = buildApp(undefined, new BlogVideoError(reason, `Refused`))
+      const response = await request(app, `GET`, `${BASE}/video/file`)
+
+      expect([response.status, (await apiError(response)).reason]).toEqual([404, reason])
+    }
+  })
+
+  it(`answers the file while files are off with 409 FILES_OFF`, async () => {
+    const { app } = buildApp(undefined, new FilesOffError())
+    const response = await request(app, `GET`, `${BASE}/video/file`)
+
+    expect([response.status, (await apiError(response)).reason]).toEqual([409, `FILES_OFF`])
+  })
+
+  it(`answers the file of a bad kind 400 and of a post id that is no UUID 404, calling nothing`, async () => {
+    const kind = await file(null, 1000, `${BASE}/film/file`)
+    const post = await file(null, 1000, `/posts/not-a-uuid/videos/video/file`)
+
+    expect([kind.response.status, (await apiError(kind.response)).reason]).toEqual([
+      400,
+      `INVALID_REQUEST`,
+    ])
+    expect([post.response.status, (await apiError(post.response)).reason]).toEqual([
+      404,
+      `POST_NOT_FOUND`,
+    ])
+    expect([...kind.calls, ...post.calls]).toEqual([])
   })
 
   it(`answers a body that is not JSON 400 and calls nothing`, async () => {

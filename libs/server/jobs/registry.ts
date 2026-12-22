@@ -16,6 +16,7 @@ import {
   imageWidthsJob,
 } from "../files/images.ts"
 import type postgres from "postgres"
+import type { Logger } from "@spy4x/platform/universal/logger"
 import { stepsJob } from "@spy4x/server/outbox"
 import { describeCron, parseCron } from "@spy4x/time/cron"
 import type { BillingProvider } from "@spy4x/billing"
@@ -34,6 +35,11 @@ import {
 import { BILLING_NOTICE_JOBS } from "../billing/billing-notices.ts"
 import { GIFT_ENDING_MAIL_JOB, GIFT_ENDINGS_JOB } from "../billing/billing-gifts.ts"
 import { SEAT_SYNC_JOB, seatSyncJob } from "../billing/seat-sync.ts"
+import { HANDOVER_CANCEL_JOB, handoverCancelJob } from "../billing/handover-cancel.ts"
+import {
+  DUPLICATE_SUBSCRIPTION_JOB,
+  duplicateSubscriptionJob,
+} from "../billing/duplicate-subscriptions.ts"
 import { blogPublishJob } from "../blog/blog-publish-job.ts"
 import { blogIndexNowJob } from "../blog/blog-indexnow-job.ts"
 import type { IndexNowSetup } from "./indexnow.ts"
@@ -87,6 +93,11 @@ import {
   telegramNotificationJob,
 } from "./telegram-notification.ts"
 import {
+  PUSH_NOTIFICATION_JOB,
+  type PushNotificationDeps,
+  pushNotificationJob,
+} from "./push-notification.ts"
+import {
   WEEKLY_DIGEST_MAIL_JOB,
   WEEKLY_DIGEST_SCHEDULE_JOB,
   weeklyDigestMailJob,
@@ -101,9 +112,18 @@ import {
   subscriberWelcomeMailJob,
 } from "./subscriber-mail.ts"
 
-/** What a job's handler may use. The worker builds it once (`createOutboxProcessor`). */
+/**
+ * What a job's handler may use. The worker builds it for every run (`createOutboxProcessor`), so
+ * a handler built from it sees that run's `log`.
+ */
 export interface JobDeps {
   sql: postgres.Sql
+  /**
+   * This run's logger: every line carries the job's `jobId` and `kind`, and the `requestId` of the
+   * request that queued it when there was one, so one query on the id from an error body finds the
+   * job's lines too.
+   */
+  log: Logger
   /** The one sender, brand and log every mail job shares. */
   mail: Omit<PasswordResetMailDeps, "sql">
   /** The billing provider, or `null` with billing off. */
@@ -117,6 +137,8 @@ export interface JobDeps {
   files: ServerFiles | null
   /** Sends to Telegram, or `null` while the bot is off. */
   telegram: TelegramNotificationDeps["client"]
+  /** Sends web pushes, or `null` without a push service. */
+  push: PushNotificationDeps["push"]
   /** Where image processing works on disk, or `null` when the worker has none. */
   imageScratch: ImageScratch | null
   /** IndexNow's key and the website's origin, or `null` while IndexNow is off. */
@@ -271,6 +293,22 @@ export const JOBS: readonly JobDefinition[] = [
       provider ? seatSyncJob({ sql, provider, plans }) : async () => {},
   }),
   defineJob({
+    kind: HANDOVER_CANCEL_JOB,
+    label: `Transferred subscription cancel`,
+    about: { group: true },
+    cannotCancel: `Cancelling it would leave the previous owner paying for a group they gave ` +
+      `away. Cancel their subscription at its period's end in Stripe first.`,
+    handler: ({ sql, provider, mail }) => handoverCancelJob({ sql, provider, log: mail.log }),
+  }),
+  defineJob({
+    kind: DUPLICATE_SUBSCRIPTION_JOB,
+    label: `Duplicate subscription refund`,
+    cannotCancel: `Cancelling it would leave the owner paying for a second subscription. ` +
+      `Cancel and refund it in Stripe first.`,
+    handler: ({ sql, provider, mail }) =>
+      provider ? duplicateSubscriptionJob({ sql, provider, log: mail.log }) : async () => {},
+  }),
+  defineJob({
     kind: PASSWORD_RESET_MAIL_JOB,
     label: `Password reset email`,
     sendsMail: true,
@@ -384,6 +422,12 @@ export const JOBS: readonly JobDefinition[] = [
         log: mail.log,
       }),
   }),
+  defineJob({
+    kind: PUSH_NOTIFICATION_JOB,
+    label: `Web push notification`,
+    about: { userIn: `push_messages` },
+    handler: ({ sql, mail, push }) => pushNotificationJob({ sql, push, log: mail.log }),
+  }),
   // Claims each due digest and moves it a week on in one transaction: a rerun queues nothing.
   defineJob({
     kind: WEEKLY_DIGEST_SCHEDULE_JOB,
@@ -405,8 +449,8 @@ export const JOBS: readonly JobDefinition[] = [
         label: BILLING_NOTICE_LABELS[notice],
         sendsMail: true,
         about: { group: true },
-        handler: ({ sql, mail, graceDays, trialRequiresCard }) =>
-          billingNoticeMailJob(notice, { sql, ...mail, graceDays, trialRequiresCard }),
+        handler: ({ sql, mail, graceDays, trialRequiresCard, plans }) =>
+          billingNoticeMailJob(notice, { sql, ...mail, graceDays, trialRequiresCard, plans }),
       })
     ),
   // Marks each gift it warns or closes in the same transaction: a rerun does nothing twice.

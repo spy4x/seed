@@ -1,12 +1,16 @@
 import postgres from "postgres"
 import { createSqlFromEnv } from "@spy4x/server/db"
-import { postgresEnv } from "../api/services/db-direct.ts"
+import { postgresEnv } from "../../libs/server/db/postgres-env.ts"
 import { exitProcess, processEnv, readEnvRecord } from "@spy4x/platform/server/process"
 import { runtimeFileSystem } from "@spy4x/platform/server/runtime-fs"
+import { createLogger } from "@spy4x/platform/universal/logger"
 import { createOutboxProcessor, OUTBOX_LANES, startRepeatingJobs } from "@server/jobs/wiring.ts"
 import type { OutboxKindFilter } from "@spy4x/server/outbox"
 import { TelegramClient } from "@spy4x/integrations/telegram"
 import { readTelegramSetup } from "@server/telegram/setup.ts"
+import { readWebPushService } from "@server/push/web-push-service.ts"
+import { createPushTokenStore } from "@server/push/push-token-store.ts"
+import { vapidKeysPath } from "../api/services/config-env.ts"
 import { queueDueBlogJobs } from "@server/blog/blog-publish-job.ts"
 import { readIndexNowSetup } from "@server/jobs/indexnow.ts"
 import type { JobDeps } from "@server/jobs/registry.ts"
@@ -45,6 +49,9 @@ import { s3ServerFiles } from "@server/files/files.ts"
 import { isFilesOn, readServerFilesSetup } from "@server/files/settings.ts"
 import type { ImageScratch } from "@server/files/images.ts"
 
+/** The worker's own lines and every job's: one JSON line each, with `service: worker`. */
+const log = createLogger({ fields: { service: `worker` } })
+
 const sql = createSqlFromEnv(postgresEnv(), {
   transform: postgres.camel,
   applicationName: "app-backend",
@@ -54,24 +61,24 @@ const sql = createSqlFromEnv(postgresEnv(), {
   max: 10,
 })
 if (!sql) {
-  console.error("❌ Missing environment variable: DB_HOST")
+  log.error("❌ Missing environment variable: DB_HOST")
   exitProcess(1)
 }
 
 // Aborts once, on the first SIGINT or SIGTERM, and removes both listeners itself.
 const signal = shutdownSignal()
 
-console.log("Worker started")
+log.info("Worker started")
 
 // Mail goes out from here, never from the API: a reset code is made and sent in one step.
 const domain = processEnv.get("DOMAIN")
 if (!domain) {
-  console.error("❌ Missing environment variable: DOMAIN")
+  log.error("❌ Missing environment variable: DOMAIN")
   exitProcess(1)
 }
 const mailSetup = readMailSetup(processEnv)
 const mailWarning = mailOffWarning(mailSetup)
-if (mailWarning) console.warn(mailWarning)
+if (mailWarning) log.warn(mailWarning)
 
 // The worker signs the subscriber links it mails; the API checks them with the same secrets.
 const subscribersSetup = readSubscribersSetup(
@@ -79,7 +86,7 @@ const subscribersSetup = readSubscribersSetup(
   processEnv.get("ENV") === "dev" ? "dev" : "prod",
 )
 const subscribersWarning = subscribersOffWarning(subscribersSetup)
-if (subscribersWarning) console.warn(subscribersWarning)
+if (subscribersWarning) log.warn(subscribersWarning)
 
 // A per-member subscription's quantity is changed from here, through the outbox, so a provider
 // that is down never holds a new member back. A setup that cannot run stops the worker, as it stops
@@ -97,7 +104,7 @@ const billingSetup = readBillingSetup(
 // the export jobs fail and are retried, so a fixed env file still delivers them. With
 // `FILES=false` nothing is read and nothing is warned: the API asks for no export then.
 const filesSetup = isFilesOn(processEnv) ? readServerFilesSetup(processEnv) : null
-if (filesSetup && !filesSetup.success) console.warn(filesSetup.error)
+if (filesSetup && !filesSetup.success) log.warn(filesSetup.error)
 const files = filesSetup?.success ? s3ServerFiles(filesSetup.output) : null
 // With `NOTES=false` the demo's seed and sample data write no notes, tags or attachments.
 const notes = readNotesSetup(processEnv)
@@ -139,7 +146,7 @@ const telegram = telegramSetup
 // changes, moves or leaves is announced to the search engines. A malformed key stops the worker.
 const indexNow = readIndexNowSetup(processEnv, processEnv.get("ENV") === "dev" ? "dev" : "prod")
 if (!indexNow && processEnv.get("INDEXNOW_KEY")?.trim()) {
-  console.warn("IndexNow is off: INDEXNOW_KEY is set, but MPA_DOMAIN is not")
+  log.warn("IndexNow is off: INDEXNOW_KEY is set, but MPA_DOMAIN is not")
 }
 // A catalog item is announced at the addresses the website and the tracking links use
 // (docs/catalog.md#indexnow): `CATALOG_ITEM_PATH` in each of `CATALOG_LANGUAGES`. A bad one stops
@@ -154,7 +161,7 @@ const catalogPages = {
 // client and is never logged.
 const crosspost = readCrosspostSetup(processEnv, processEnv.get("ENV") === "dev" ? "dev" : "prod")
 if (!crosspost && processEnv.get("DEVTO_API_KEY")?.trim()) {
-  console.warn("The Dev.to cross-post is off: DEVTO_API_KEY is set, but MPA_DOMAIN is not")
+  log.warn("The Dev.to cross-post is off: DEVTO_API_KEY is set, but MPA_DOMAIN is not")
 }
 
 // Sharing results (docs/blog.md): every hour, the numbers of each copy posted to Dev.to, Reddit,
@@ -201,9 +208,25 @@ try {
   demoAdmins = readDemoAdmins(readEnvRecord(DEMO_ADMIN_ENV_NAMES))
 } catch (error) {
   // A SeedConfigError: it names the variable, never its value.
-  console.error(`❌ ${(error as Error).message}`)
+  log.error(`❌ ${(error as Error).message}`)
   exitProcess(1)
 }
+
+// A notification written with `{ push: true }` goes to every device of its person
+// (docs/aggregate-extras.md), signed with the API's keys file, which compose mounts here too. A
+// missing file, or no DEV_EMAIL to sign as, stops the worker, as it stops the API.
+const devEmail = processEnv.get("DEV_EMAIL")
+if (!devEmail) {
+  log.error("❌ Missing environment variable: DEV_EMAIL")
+  exitProcess(1)
+}
+const push = await readWebPushService(
+  runtimeFileSystem,
+  vapidKeysPath({ VAPID_KEYS_PATH: processEnv.get("VAPID_KEYS_PATH") }),
+  { subject: `mailto:${devEmail}` },
+  createPushTokenStore(sql),
+  log,
+)
 
 // A committed group change is announced on a Postgres channel; the API process, which holds the
 // sockets, turns it into a hint for the group's members. The same table holds jobs: a row that
@@ -216,7 +239,7 @@ const outboxLane = (kinds: OutboxKindFilter) =>
       sender: createMailSender(mailSetup, sql),
       // The API's own rule (apps/api/services/config.ts): plain HTTP only in development.
       brand: { webAppUrl: `http${processEnv.get("ENV") === "dev" ? "" : "s"}://${domain}` },
-      log: (line) => console.error(line),
+      log: (line) => log.error(line),
     },
     billingSetup.provider,
     subscribersSetup,
@@ -247,7 +270,9 @@ const outboxLane = (kinds: OutboxKindFilter) =>
     // The API reads the same switch: with the notes off, no import job creates a note, and a data
     // export holds no notes.
     readNotesSetup(processEnv),
+    push,
     kinds,
+    log,
     videoSenders,
   )
 
@@ -263,9 +288,9 @@ await startRepeatingJobs(sql)
 // deploy brings their latest version. A broken file is logged and leaves the blog as it was:
 // `deno task check` refuses one before it ships.
 try {
-  await loadDemoBlogPosts(sql, { demo, fs: runtimeFileSystem })
+  await loadDemoBlogPosts(sql, { demo, fs: runtimeFileSystem, log })
 } catch (error) {
-  console.error("Seed's blog posts were not loaded", error)
+  log.error("Seed's blog posts were not loaded", { error })
 }
 // A scheduled post whose job was lost (a restored backup, the demo's wipe) gets it back.
 await queueDueBlogJobs(sql)
@@ -279,11 +304,11 @@ const idempotencyKeys = new PostgresIdempotencyStore(sql)
 /** Removes idempotency keys past their retention. */
 async function sweepIdempotencyKeys(): Promise<void> {
   const removed = await idempotencyKeys.sweep()
-  if (removed > 0) console.log(`Swept ${removed} expired idempotency key(s)`)
+  if (removed > 0) log.info(`Swept ${removed} expired idempotency key(s)`)
 }
 
 function reportSweepFailure(error: unknown): void {
-  console.error("Idempotency sweep failed, retrying next interval", error)
+  log.error("Idempotency sweep failed, retrying next interval", { error })
 }
 
 // The public demo (docs/demo.md): wiped and seeded again at midnight on the US west coast.
@@ -296,11 +321,17 @@ if (demo) {
         publicAdmin: demoAdmins !== null,
       }),
     reset: async () => {
-      await resetDemo(sql, { subscribers: subscribersSetup, admins: demoAdmins, notes })
-      console.log("Demo wiped and seeded again")
+      await resetDemo(sql, {
+        subscribers: subscribersSetup,
+        admins: demoAdmins,
+        notes,
+        files,
+        fs: runtimeFileSystem,
+      })
+      log.info("Demo wiped and seeded again")
     },
     now: () => new Date(),
-    onError: (error) => console.error("Demo reset failed, retrying next minute", error),
+    onError: (error) => log.error("Demo reset failed, retrying next minute", { error }),
   })
 }
 
@@ -328,5 +359,5 @@ try {
 } finally {
   await sql.end({ timeout: 5 })
   const reason = signal.reason instanceof ShutdownSignalError ? ` on ${signal.reason.signal}` : ""
-  console.log(`Worker stopped${reason}`)
+  log.info(`Worker stopped${reason}`)
 }

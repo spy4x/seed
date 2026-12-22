@@ -2,6 +2,7 @@ import { Hono } from "hono"
 import type { Context, MiddlewareHandler } from "hono"
 import { type } from "arktype"
 import { searchEntries } from "@spy4x/platform/universal/text"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import {
   ADMIN_JOBS_PAGE_SIZE,
   ADMIN_JOBS_RETRY_ALL_MAX,
@@ -38,8 +39,6 @@ export const ADMIN_REPEATING_JOB_NOT_FOUND = `No repeating job has this name.`
 
 /** A job's id in the path: the outbox row's UUID. */
 const jobId = type(`string.uuid`)
-
-const DAY_MS = 86_400_000
 
 /** The Jobs module's reads and actions; each action writes its audit row in one transaction. */
 export interface AdminJobsStore {
@@ -145,7 +144,8 @@ export function createAdminJobsRoutes(dependencies: AdminJobsRouteDependencies):
       cancellable: !job?.cannotCancel,
       about: await about(record),
       keptUntil: record.finishedAt
-        ? new Date(Date.parse(record.finishedAt) + OUTBOX_RETENTION_DAYS * DAY_MS).toISOString()
+        ? new Date(Date.parse(record.finishedAt) + OUTBOX_RETENTION_DAYS * ONE_DAY_IN_MILLISECONDS)
+          .toISOString()
         : null,
     }
   }

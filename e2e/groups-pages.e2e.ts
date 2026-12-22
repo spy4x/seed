@@ -191,6 +191,9 @@ test.describe("group list and settings pages", () => {
       await expect(page.locator("[data-e2e=group-item-name]").filter({ hasText: "Trip 2027" }))
         .toHaveCount(1)
       await expect(page.locator("[data-e2e=deleted-group-list]")).toHaveCount(0)
+      // No deleted group is left, so focus moves to the restored group's own link.
+      await expect(page.locator("[data-e2e=group-open]").filter({ hasText: "Trip 2027" }))
+        .toBeFocused()
     } finally {
       await cleanup({ soft: true })
     }

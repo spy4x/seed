@@ -39,8 +39,9 @@ import {
   listAdminNotifications,
   listAdminPushDevices,
   removeAdminPushDevice,
-} from "@server/notifications/admin-api-tokens.ts"
+} from "@server/notifications/admin-notifications.ts"
 import { enqueuePasswordResetMail } from "@server/jobs/password-reset-mail.ts"
+import { requestTrace } from "./request-trace.ts"
 import {
   readDatabaseFacts,
   readLastBackup,
@@ -94,7 +95,7 @@ export function adminUsersAccess(sql: Sql) {
      * Queues an operator's reset mail to `email`, in the caller's transaction: it tells the
      * person to ask for a code on the "Forgot password" page.
      */
-    queuePasswordReset: (email: string) => enqueuePasswordResetMail(sql, email),
+    queuePasswordReset: (email: string) => enqueuePasswordResetMail(sql, email, requestTrace()),
     /** Every person `filter` matches, `batchSize` rows at a time, for the CSV export. */
     export: (filter: AdminUserFilter, batchSize: number) =>
       exportAdminUsers(sql, filter, batchSize),

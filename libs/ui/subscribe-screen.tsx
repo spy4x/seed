@@ -1,4 +1,4 @@
-import type { JSX, Ref } from "preact"
+import type { ComponentChildren, JSX, Ref } from "preact"
 import { Button } from "@spy4x/preact-ui/button"
 import { Field } from "@spy4x/preact-ui/field"
 import { Input } from "@spy4x/preact-ui/input"
@@ -115,6 +115,11 @@ export interface SubscribeFormProps {
    * for a form opened at least a moment before. Left out when the page could not get one.
    */
   ticket?: string
+  /**
+   * The bot check (docs/bot-check.md), drawn before the submit button: the app's `Turnstile`, or
+   * the website's `turnstileField`. Left out, no widget.
+   */
+  botCheck?: ComponentChildren
 }
 
 /**
@@ -134,6 +139,7 @@ export function SubscribeForm(
     localize = samePath,
     language,
     ticket,
+    botCheck,
   }: SubscribeFormProps,
 ): JSX.Element {
   const { t } = useSiteText()
@@ -178,6 +184,7 @@ export function SubscribeForm(
               required
             />
           </Field>
+          {botCheck}
           <Button
             type="submit"
             data-e2e="subscribe-submit"

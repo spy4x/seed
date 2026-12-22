@@ -1,6 +1,6 @@
 /**
- * Auth, password-reset and newsletter screens driven in a browser DOM (happy-dom): typing,
- * submitting through the app's callback, and where focus goes. `screens.test.tsx` covers what the server
+ * Auth, password-reset, guest keep and newsletter screens driven in a browser DOM (happy-dom):
+ * typing, submitting through the app's callback, and where focus goes. `screens.test.tsx` covers what the server
  * renders; this file covers what a person does once the page runs.
  *
  * A form's native post is never sent here: a submit is dispatched as an event, and the helper
@@ -12,6 +12,7 @@ import { Window } from "happy-dom"
 import { render, type VNode } from "preact"
 import { act } from "preact/test-utils"
 import { AuthScreen, type AuthScreenProps } from "./auth-screen.tsx"
+import { KeepScreen, type KeepScreenProps } from "./guest-keep-screens.tsx"
 import { FORM_ACTIONS } from "./progressive.tsx"
 import { siteEnglishText } from "./site-text.ts"
 import {
@@ -139,6 +140,18 @@ describe("AuthScreen in the browser", () => {
 
     expect(await submit("input[name=login]")).toBe(true)
     expect(signIn.calls).toEqual([[{ login: "ada@example.com", password: "long-enough" }]])
+  })
+
+  it("hands what a bot typed into the honeypot field to the app with the sign-up", async () => {
+    const signUp = spy<[{ login: string; password: string }, string]>()
+    await mount(<AuthScreen {...authDefaults} screen="sign-up" onSignUp={signUp.fn} />)
+
+    await type("input[name=email]", "ada@example.com")
+    await type("input[name=password]", "long-enough")
+    await type("input[name=hp-field]", "http://spam.example")
+
+    expect(await submit("input[name=email]")).toBe(true)
+    expect(signUp.calls.map(([, honeypot]) => honeypot)).toEqual(["http://spam.example"])
   })
 
   it("moves focus to the error when a sign-in comes back refused", async () => {
@@ -343,6 +356,17 @@ describe("ForgotPasswordScreen in the browser", () => {
     expect(send.calls).toHaveLength(1)
   })
 
+  it("hands what a bot typed into the honeypot field to the app", async () => {
+    const send = spy<[string]>()
+    await mount(<ForgotPasswordScreen {...forgotDefaults} onSubmit={send.fn} />)
+
+    await type("[data-e2e=forgot-password-email]", "ada@example.com")
+    await type("input[name=hp-field]", "http://spam.example")
+
+    expect(await submit("[data-e2e=forgot-password-email]")).toBe(true)
+    expect(send.calls).toEqual([["http://spam.example"]])
+  })
+
   it("ties an error to the address field and moves focus there", async () => {
     await mount(<ForgotPasswordScreen {...forgotDefaults} />)
     find("[data-e2e=forgot-password-submit]").focus()
@@ -357,6 +381,18 @@ describe("ForgotPasswordScreen in the browser", () => {
     expect(describedBy.split(" ").map((id) => document.getElementById(id)?.textContent))
       .toContain("Enter a valid e-mail address")
     expect(focused()).toBe("forgot-password-email")
+  })
+
+  it("keeps focus where it is when the address changes without an error", async () => {
+    await mount(<ForgotPasswordScreen {...forgotDefaults} />)
+    await act(() => Promise.resolve())
+    find("[data-e2e=forgot-password-submit]").focus()
+
+    await rerender(
+      <ForgotPasswordScreen {...forgotDefaults} email="ada@example.com" error={null} />,
+    )
+
+    expect(focused()).toBe("forgot-password-submit")
   })
 })
 
@@ -409,6 +445,33 @@ describe("ResetPasswordScreen in the browser", () => {
     find("[data-e2e=reset-password-start-over]").click()
 
     expect(startOver.calls).toHaveLength(1)
+  })
+})
+
+const keepDefaults: KeepScreenProps = {
+  isGuest: true,
+  providers: [],
+  passkeys: false,
+  busy: null,
+  error: null,
+  kept: null,
+  onProvider: () => {},
+  onPasskey: () => {},
+  onEmail: () => {},
+  onDone: () => {},
+}
+
+describe("KeepScreen in the browser", () => {
+  it("hands the address, the password and what a bot typed into the honeypot field to the app", async () => {
+    const email = spy<[string, string, string]>()
+    await mount(<KeepScreen {...keepDefaults} onEmail={email.fn} />)
+
+    await type("[data-e2e=keep-email]", "ada@example.com")
+    await type("input[name=password]", "long-enough")
+    await type("input[name=hp-field]", "http://spam.example")
+
+    expect(await submit("[data-e2e=keep-email]")).toBe(true)
+    expect(email.calls).toEqual([["ada@example.com", "long-enough", "http://spam.example"]])
   })
 })
 

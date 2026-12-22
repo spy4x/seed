@@ -50,7 +50,7 @@ export default {
   "GroupActivity.forbiddenHint": "Ask an admin if you need to know what changed.",
   "GroupActivity.loading": "Loading the activity…",
   "GroupActivity.empty": "Nothing has happened yet.",
-  "GroupActivity.emptyHint": "Changes to the group and its notes show up here.",
+  "GroupActivity.emptyHint": "Changes to the group, its notes and its tags show up here.",
   "GroupActivity.emptyHintGroupOnly": "Changes to the group show up here.",
   "GroupActivity.loadingMore": "Loading…",
   "GroupActivity.loadMore": "Load more",
@@ -467,7 +467,7 @@ export default {
   "GroupInvitations.role": "Role",
   "GroupInvitations.email": "Email (optional)",
   "GroupInvitations.emailHint":
-    "Only the account that confirmed this email can accept it, and it lets in one person.",
+    "Only the account that verified this email can accept it, and it lets in one person.",
   "GroupInvitations.sendEmail": "Send the link to this email",
   "GroupInvitations.days": "Expires after (days)",
   "GroupInvitations.uses": "How many people can join",
@@ -508,7 +508,7 @@ export default {
   "GroupInvitations.acceptNamed": "Accept the invitation to {name}",
   "GroupInvitations.verifyEmail": "Verify email",
   "GroupInvitations.notForYou":
-    "This invitation was sent to a different email. If it's yours, confirm it in your <link>profile</link> first, or sign in with the account that uses it.",
+    "This invitation was sent to a different email. If it's yours, verify it in your <link>profile</link> first, or sign in with the account that uses it.",
   "GroupInvitations.somethingWrong": "Could not complete the invitation request. Try again.",
   "GroupInvitations.unreachable": "Can't reach the server. Try again.",
   "GroupMembers.unnamed": "Unnamed member",
@@ -520,6 +520,7 @@ export default {
     "other": "Showing the first {shown} of {count} members.",
   },
   "GroupMembers.you": "you",
+  "GroupMembers.guest": "Guest",
   "GroupMembers.lastSeen": "Last seen <value>{when}</value>",
   "GroupMembers.saving": "Saving…",
   "GroupMembers.actions": "Actions for {name}",
@@ -611,7 +612,7 @@ export default {
   "Groups.roleEditor": "Editor",
   "Groups.roleAdmin": "Admin",
   "Groups.roleOwner": "Owner",
-  "Groups.loadFailed": "Could not load the groups",
+  "Groups.loadFailed": "We could not load your groups. Check your connection and try again.",
   "Groups.deleteFailed": "Could not delete the group",
   "Groups.restoreFailed": "Could not restore the group",
   "InvitationNew.back": "Back to the members",
@@ -748,6 +749,15 @@ export default {
   "GroupBillingPanel.refund": {
     "one": "Changed your mind? Ask within {count} day for a full refund.",
     "other": "Changed your mind? Ask within {count} days for a full refund.",
+  },
+  "GroupBillingPanel.yearlyOffer": "Or {price} a year, {amount} less.",
+  "GroupBillingPanel.yearlyOfferMember": "Or {price} per member a year, {amount} less.",
+  "GroupBillingPanel.continueToPaymentYear": "Continue to yearly payment",
+  "GroupBillingPanel.upgradeYear": "Upgrade to {plan} yearly",
+  "GroupBillingPanel.renewsYear": "{amount} today, then {amount} every year until you cancel.",
+  "GroupBillingPanel.renewsYearTrial": {
+    "one": "Free for {count} day, then {amount} every year until you cancel.",
+    "other": "Free for {count} days, then {amount} every year until you cancel.",
   },
   "GroupBillingPanel.joinInstead":
     "Joining someone else's group? Ask its owner for an invitation link instead of paying.",
@@ -1180,16 +1190,16 @@ export default {
   "NoteMessages.conflict": "Someone changed this note since you opened it.",
   "NoteMessages.deleteConflict": "Someone changed that note, so it was not deleted.",
   "NoteMessages.gone": "This note was deleted.",
-  "NoteMessages.load": "Could not load the notes",
+  "NoteMessages.load": "Could not load the notes.",
   "NoteMessages.create": "Could not create the note. Try again.",
-  "NoteMessages.save": "Could not save the note",
-  "NoteMessages.delete": "Could not delete the note",
-  "NoteMessages.move": "Could not move the notes",
+  "NoteMessages.save": "Could not save the note.",
+  "NoteMessages.delete": "Could not delete the note.",
+  "NoteMessages.move": "Could not move the notes.",
   "NoteMessages.moveOffline":
     "You need a connection to move notes. Try again when you're back online.",
   "NoteMessages.moveNone": "Select the notes you want to move.",
   "NoteMessages.moveUnsaved": "Save or discard your changes before moving the note.",
-  "NoteMessages.restore": "Could not restore the note",
+  "NoteMessages.restore": "Could not restore the note.",
   "NoteMessages.restoreOffline":
     "You need a connection to restore a note. Try again when you're back online.",
   "NoteMessages.restoreGone": "That note is no longer in the deleted notes.",
@@ -1406,7 +1416,6 @@ export default {
   "ProfileAccount.notSet": "Not set",
   "ProfileAccount.editName": "Edit<hidden> name</hidden>",
   "ProfileAccount.email": "Email",
-  "ProfileAccount.enterCode": "Enter code",
   "ProfileAccount.addEmail": "Add<hidden> email</hidden>",
   "ProfileAccount.changeEmail": "Change<hidden> email</hidden>",
   "ProfileAccount.editTitle": "Edit name",
@@ -1438,17 +1447,16 @@ export default {
   "ProfileExport.tooSoonTomorrow":
     "You can request one file a day. Try again after {time} tomorrow.",
   "DigestUnsubscribe.title": "Stop the weekly digest",
-  "DigestUnsubscribe.question": "This stops the weekly digest e-mail.",
+  "DigestUnsubscribe.question": "Stop getting the weekly digest email?",
   "DigestUnsubscribe.submit": "Stop the digest",
   "DigestUnsubscribe.unsubscribing": "Stopping…",
-  "DigestUnsubscribe.unavailable":
-    "We couldn't stop the digest. Check your connection and try again.",
+  "DigestUnsubscribe.unavailable": "We couldn't stop the digest right now. Try again later.",
   "DigestUnsubscribe.doneTitle": "The digest is off",
-  "DigestUnsubscribe.doneText": "You won't get the weekly digest e-mail any more.",
+  "DigestUnsubscribe.doneText": "You won't get the weekly digest email any more.",
   "DigestUnsubscribe.settings": "Notification settings",
   "DigestUnsubscribe.invalidTitle": "This link doesn't work",
   "DigestUnsubscribe.invalidText":
-    "The link is incomplete or no longer works. Open the link in the latest digest e-mail.",
+    "The link is incomplete or no longer works. Open the link in the latest digest email.",
   "ProfileNotifications.emptyTitle": "No devices yet",
   "ProfileNotifications.emptyText": "Add this browser to get notifications on it.",
   "ProfileNotifications.unknownDevice": "Unknown device",
@@ -1457,6 +1465,15 @@ export default {
   "ProfileNotifications.remove": "Remove<hidden> {device}, added {date}</hidden>",
   "ProfileNotifications.working": "Working…",
   "ProfileNotifications.add": "Add this device",
+  "ProfileWeeklyDigest.title": "Weekly digest",
+  "ProfileWeeklyDigest.on": "Weekly digest e-mail",
+  "ProfileWeeklyDigest.onHint": "What others changed in your groups, once a week.",
+  "ProfileWeeklyDigest.weekday": "Day",
+  "ProfileWeeklyDigest.hour": "Time",
+  "ProfileWeeklyDigest.save": "Save",
+  "ProfileWeeklyDigest.next": "Next digest: {date}",
+  "ProfileWeeklyDigest.loadFailed": "Can't read your digest setting right now. Try again later.",
+  "ProfileWeeklyDigest.saveFailed": "Can't save your digest setting right now. Try again later.",
   "ProfilePicture.network": "Could not upload your picture. Check your connection and try again.",
   "ProfilePicture.offline": "You're offline. Upload your picture when you're back online.",
   "ProfilePicture.removeFailed":
@@ -1544,7 +1561,7 @@ export default {
   "ProfileSecurity.setNeedsEmail":
     "You sign in with a password and your email, and this account has no email yet. Add one first, then come back here to set a password.",
   "ProfileSecurity.setNeedsCode":
-    "You sign in with a password and your email. Confirm <email>{email}</email> first with the code we sent there, then come back here to set a password.",
+    "You sign in with a password and your email. Verify <email>{email}</email> first with the code we sent there, then come back here to set a password.",
   "ProfileSecurity.addEmail": "Add email",
   "ProfileSecurity.codeFromAuthenticator": "Code from your authenticator app",
   "ProfileSecurity.updating": "Updating…",
@@ -1709,6 +1726,7 @@ export default {
   "SignInMethods.addedUsed": "Added <added></added> · Last used <used></used>",
   "SignInMethods.addedUnused": "Added <added></added> · Not used yet",
   "SignInMethods.usedHere": "Used on this device",
+  "SignInMethods.linkedAccount": "Linked account",
   "SignInMethods.onlyPasskey": "This is your only way to sign in, so you can't remove it.",
   "SignInMethods.onlyLinked": "This is your only way to sign in, so you can't unlink it.",
   "SignInMethods.passkeyNotSaved": "Could not save the passkey. Try again.",
@@ -2048,7 +2066,7 @@ export default {
   "AuthScreen.signInFailed": "Could not sign you in. Try again.",
   "AuthScreen.signUpTitle": "Create your account",
   "AuthScreen.signUpDescription":
-    "Just an email and a password. We'll send you a code to confirm your email.",
+    "Just an email and a password. We'll send you a code to verify your email.",
   "AuthScreen.signUpFailed": "Could not create your account. Try again.",
   "AuthScreen.codeTitle": "Enter your code",
   "AuthScreen.codeDescription":
@@ -2082,6 +2100,11 @@ export default {
   "AuthScreen.continueWith": "Continue with {provider}",
   "Honeypot.label": "Leave this field blank",
   "ConfirmSignUpScreen.failed": "Could not create your account",
+  "AppSignInScreen.title": "Finish in the app",
+  "AppSignInScreen.openApp":
+    "You started this sign-in in the app. Go back to the app to finish it.",
+  "AppSignInScreen.signInHere": "Sign in here instead",
+  "AppSignInScreen.pending": "Signing you in…",
   "ConfirmSignUpScreen.title": "Create a new account?",
   "ConfirmSignUpScreen.goneTitle": "Nothing to confirm",
   "ConfirmSignUpScreen.gone":
@@ -2092,7 +2115,7 @@ export default {
   "ConfirmSignUpScreen.goBack":
     "Already have an account? Go back and sign in the way you usually do, then link {provider} on your profile. Nothing has been created yet.",
   "ConfirmSignUpScreen.unconfirmed":
-    "<strong>An account here already uses this email but never confirmed it.</strong> Creating a new account locks that one: its password stops working and its devices are signed out. To keep it, go back, sign in with its password and confirm the email with the code we send you.",
+    "<strong>An account here already uses this email but never verified it.</strong> Creating a new account locks that one: its password stops working and its devices are signed out. To keep it, go back, sign in with its password and verify the email with the code we send you.",
   "ConfirmSignUpScreen.back": "I already have an account. Back to sign in",
   "ConfirmSignUpScreen.creating": "Creating your account…",
   "ConfirmSignUpScreen.create": "Create a new account",
@@ -2101,7 +2124,7 @@ export default {
   "EmailScreen.changeFailed": "Could not change your email",
   "EmailScreen.loadFailed": "Could not load your email",
   "EmailScreen.enterCode": "Enter the code",
-  "EmailScreen.banner": "Confirm <email>{email}</email> with the code we send there.",
+  "EmailScreen.banner": "Verify <email>{email}</email> with the code we send there.",
   "EmailScreen.tryAgain": "Try again",
   "EmailScreen.changeTitle": "Change email",
   "EmailScreen.addTitle": "Add an email",
@@ -2120,7 +2143,7 @@ export default {
     "other":
       "Enter the code from the email to <email>{email}</email>. It works once, for {count} minutes. Until then, you'll keep signing in with <current>{current}</current>.",
   },
-  "EmailScreen.confirm": "Confirm email",
+  "EmailScreen.verify": "Verify email",
   "EmailScreen.noMail": "Didn't get it? <button>Send a new code</button>",
   "EmailScreen.changeProvider":
     "We'll send a code to your new email. Your email changes once you enter it. You'll keep signing in with {providers}.",
@@ -2220,4 +2243,5 @@ export default {
   "GroupSpreadsheets.readme":
     "This group's data as spreadsheets: one CSV file for each kind of item, UTF-8 with a heading row. Dates and times are ISO 8601, in UTC. To move the group to another app, download the JSON file instead: only that file can be imported.",
   "GroupSpreadsheets.notSpreadsheets": "Not available as a spreadsheet (the JSON file holds them):",
+  "FirstGroup.name": "Personal",
 } satisfies Catalog

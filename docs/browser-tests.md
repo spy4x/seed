@@ -1,7 +1,5 @@
 # Run the browser tests
 
-> Also on the website: [seedsaas.com/docs/browser-tests](https://seedsaas.com/docs/browser-tests).
-
 This page runs the Playwright specs in `e2e/` and says which of them CI runs, and when.
 
 You need:
@@ -89,7 +87,7 @@ pipeline is in [the CI guide](woodpecker-ci-setup.md).
 | When                    | Step         | Specs                                                    |
 | ----------------------- | ------------ | -------------------------------------------------------- |
 | Pull request, and a tag | `e2e-smoke`  | The smoke set below (`deno task e2e:local --smoke`)      |
-| The nightly run         | `e2e-full`   | Every `e2e/*.e2e.ts` (`deno task e2e:local`)             |
+| The `nightly` schedule  | `e2e-full`   | Every `e2e/*.e2e.ts` (`deno task e2e:local`)             |
 | All three               | `browser`    | The website's `e2e/mpa/*.mpa.ts`                         |
 | All three               | `browser`    | `e2e/spa/*.spa.ts`, on the SPA behind nginx              |
 | All three, see below    | `lighthouse` | The website's Lighthouse budget (`deno task lighthouse`) |
@@ -125,8 +123,9 @@ pass. A red step may list only some failures, so run the specs on your machine f
    E2E_LOCAL_TIMEOUT=3600 deno task e2e:local e2e/<spec> --repeat-each=10 --workers=1
    ```
 
-   Ten runs take ten times as long as one. `E2E_LOCAL_TIMEOUT` is the deadline of one pass, 1500 s
-   by default, which ten runs of a long spec such as `e2e/notes.e2e.ts` outgrow on a busy machine.
+   Ten runs take ten times as long as one. `E2E_LOCAL_TIMEOUT` is the deadline of the first pass or
+   the only one, 1500 s by default, which ten runs of a long spec such as `e2e/notes.e2e.ts`
+   outgrow on a busy machine.
 
 2. Add it to `SMOKE_SPECS` only when every run passed. A spec that fails once blocks every pull
    request.

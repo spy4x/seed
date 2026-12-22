@@ -31,11 +31,12 @@ import {
   readBillingGift,
 } from "@server/billing/billing-gifts.ts"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
-import { insertUser, planStamps, team, withSchema } from "./group-team.ts"
+import { UserRole } from "@domain/identity"
+import { insertUser, operatorUser, planStamps, team, withSchema } from "./group-team.ts"
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 
 /**
- * The operator area's billing module (#196) against a real Postgres built from schema.sql: the
+ * The operator area's billing module against a real Postgres built from schema.sql: the
  * revenue figures against a hand count, the customer list's chips, order and search, a customer's
  * operator history, and the claim that audits each idempotency key once.
  *
@@ -196,8 +197,14 @@ async function auditsNoted(sql: postgres.Sql, note: string): Promise<number> {
 Deno.test(`admin billing: a retry after the lease keeps the trial end the first try computed`, async () => {
   await withSchema(async (sql) => {
     const { groupId } = await team(sql)
-    const operator = await insertUser(sql)
-    const claim = { idempotencyKey: uuidV7(), action: `time`, groupId, operatorId: operator }
+    const operator = await operatorUser(sql, UserRole.SUPERVISOR)
+    const claim = {
+      idempotencyKey: uuidV7(),
+      action: `time`,
+      groupId,
+      operatorId: operator,
+      minRole: UserRole.SUPERVISOR,
+    }
     const first = new Date(`2026-11-30T00:00:00.000Z`)
 
     const claimed = await claimAdminBillingAction(sql, { ...claim, until: first })
@@ -221,8 +228,14 @@ Deno.test(`admin billing: a retry after the lease keeps the trial end the first 
 Deno.test(`admin billing: a duplicate of a running action waits, then claims afresh once the first is refused`, async () => {
   await withSchema(async (sql) => {
     const { groupId } = await team(sql)
-    const operator = await insertUser(sql)
-    const claim = { idempotencyKey: uuidV7(), action: `cancel_now`, groupId, operatorId: operator }
+    const operator = await operatorUser(sql, UserRole.SUPERVISOR)
+    const claim = {
+      idempotencyKey: uuidV7(),
+      action: `cancel_now`,
+      groupId,
+      operatorId: operator,
+      minRole: UserRole.SUPERVISOR,
+    }
 
     const first = await claimAdminBillingAction(sql, claim)
     const duplicate = await claimAdminBillingAction(sql, claim)
@@ -243,9 +256,15 @@ Deno.test(`admin billing: a duplicate of a running action waits, then claims afr
 Deno.test(`admin billing: a request that took over a stale claim keeps it, and audits once`, async () => {
   await withSchema(async (sql) => {
     const { groupId } = await team(sql)
-    const operator = await insertUser(sql)
+    const operator = await operatorUser(sql, UserRole.SUPERVISOR)
     const key = uuidV7()
-    const claim = { idempotencyKey: key, action: `refund`, groupId, operatorId: operator }
+    const claim = {
+      idempotencyKey: key,
+      action: `refund`,
+      groupId,
+      operatorId: operator,
+      minRole: UserRole.SUPERVISOR,
+    }
     const note = `takeover ${key}`
     const row = {
       operatorId: operator,
@@ -271,8 +290,14 @@ Deno.test(`admin billing: a request that took over a stale claim keeps it, and a
 Deno.test(`admin billing: of two retries racing for a stale claim, one takes it and the other waits`, async () => {
   await withSchema(async (sql) => {
     const { groupId } = await team(sql)
-    const operator = await insertUser(sql)
-    const claim = { idempotencyKey: uuidV7(), action: `time`, groupId, operatorId: operator }
+    const operator = await operatorUser(sql, UserRole.SUPERVISOR)
+    const claim = {
+      idempotencyKey: uuidV7(),
+      action: `time`,
+      groupId,
+      operatorId: operator,
+      minRole: UserRole.SUPERVISOR,
+    }
 
     await claimAdminBillingAction(sql, claim)
     await expireClaim(sql, claim.idempotencyKey)
@@ -313,10 +338,16 @@ async function waitForTakeovers(sql: postgres.Sql, count: number): Promise<void>
 Deno.test(`admin billing: a claim its holder ended is retried at once, and audits once`, async () => {
   await withSchema(async (sql) => {
     const { groupId } = await team(sql)
-    const operator = await insertUser(sql)
+    const operator = await operatorUser(sql, UserRole.SUPERVISOR)
     const key = uuidV7()
     const until = new Date(`2026-11-30T00:00:00.000Z`)
-    const claim = { idempotencyKey: key, action: `time`, groupId, operatorId: operator }
+    const claim = {
+      idempotencyKey: key,
+      action: `time`,
+      groupId,
+      operatorId: operator,
+      minRole: UserRole.SUPERVISOR,
+    }
     const note = `ended ${key}`
 
     const first = await claimAdminBillingAction(sql, { ...claim, until })
@@ -345,8 +376,14 @@ Deno.test(`admin billing: a claim its holder ended is retried at once, and audit
 Deno.test(`admin billing: ending a claim with another request's token leaves it running`, async () => {
   await withSchema(async (sql) => {
     const { groupId } = await team(sql)
-    const operator = await insertUser(sql)
-    const claim = { idempotencyKey: uuidV7(), action: `cancel_now`, groupId, operatorId: operator }
+    const operator = await operatorUser(sql, UserRole.SUPERVISOR)
+    const claim = {
+      idempotencyKey: uuidV7(),
+      action: `cancel_now`,
+      groupId,
+      operatorId: operator,
+      minRole: UserRole.SUPERVISOR,
+    }
 
     await claimAdminBillingAction(sql, claim)
     await endAdminBillingClaim(sql, claim.idempotencyKey, uuidV7())
@@ -358,15 +395,22 @@ Deno.test(`admin billing: ending a claim with another request's token leaves it 
 
 Deno.test(`admin billing: a key acts and audits once, and is refused for another group`, async () => {
   await withSchema(async (sql) => {
-    const { groupId, owner, stranger, viewer } = await team(sql)
-    const operator = await insertUser(sql)
+    const { groupId, owner, viewer } = await team(sql)
+    const stranger = await operatorUser(sql, UserRole.SUPERVISOR)
+    const operator = await operatorUser(sql, UserRole.SUPERVISOR)
     await sql`
       INSERT INTO subscriptions (
         group_id, provider_subscription_id, plan_id, status, provider_event_at, provider_event_rank
       ) VALUES (${groupId}, 'sub_team', ${PRO_PLAN_ID}, ${BillingStatus.Active}, ${NOW}, 2)
     `
     const key = uuidV7()
-    const claim = { idempotencyKey: key, action: `refund`, groupId, operatorId: operator }
+    const claim = {
+      idempotencyKey: key,
+      action: `refund`,
+      groupId,
+      operatorId: operator,
+      minRole: UserRole.SUPERVISOR,
+    }
     const row = {
       operatorId: operator,
       eventType: BILLING_AUDIT_EVENTS.paymentRefunded,
@@ -483,8 +527,9 @@ async function giftRequest(
   now = NOW,
 ) {
   const idempotencyKey = uuidV7()
-  await claimAdminBillingAction(sql, { idempotencyKey, action, groupId, operatorId })
-  return { idempotencyKey, groupId, operatorId, now, ip: `192.0.2.1`, userAgent: `test` }
+  const minRole = UserRole.SUPERVISOR
+  await claimAdminBillingAction(sql, { idempotencyKey, action, groupId, operatorId, minRole })
+  return { idempotencyKey, groupId, operatorId, minRole, now, ip: `192.0.2.1`, userAgent: `test` }
 }
 
 /** The gift audit rows, oldest first. */
@@ -498,7 +543,7 @@ const giftAudits = (sql: postgres.Sql) =>
 Deno.test(`admin billing: a gift writes its row, one audit naming the operator and the reason, and one plan change by the owner`, async () => {
   await withSchema(async (sql) => {
     const { groupId, owner } = await team(sql)
-    const operator = await insertUser(sql)
+    const operator = await operatorUser(sql, UserRole.SUPERVISOR)
     await sql`UPDATE users SET first_name = 'Grace', last_name = 'Hopper' WHERE id = ${operator}`
     const endsAt = new Date(NOW.getTime() + 30 * DAY)
     const request = {
@@ -549,7 +594,7 @@ Deno.test(`admin billing: a gift writes its row, one audit naming the operator a
 Deno.test(`admin billing: a second gift waits for the first to end, and an expired one is closed at its end date as its own plan change`, async () => {
   await withSchema(async (sql) => {
     const { groupId, owner } = await team(sql)
-    const operator = await insertUser(sql)
+    const operator = await operatorUser(sql, UserRole.SUPERVISOR)
     const give = async (now: Date, endsAt: Date | null) =>
       giveBillingGift(sql, {
         ...await giftRequest(sql, `gift`, groupId, operator, now),
@@ -587,7 +632,7 @@ Deno.test(`admin billing: a group a subscription may still charge, or a trashed 
   await withSchema(async (sql) => {
     const repository = new PostgresGroupRepository(sql)
     const owner = await insertUser(sql)
-    const operator = await insertUser(sql)
+    const operator = await operatorUser(sql, UserRole.SUPERVISOR)
     const give = async (groupId: string) =>
       giveBillingGift(sql, {
         ...await giftRequest(sql, `gift`, groupId, operator),
@@ -631,7 +676,7 @@ Deno.test(`admin billing: a group a subscription may still charge, or a trashed 
 Deno.test(`admin billing: ending a gift writes one audit and one plan change by the owner, and there is nothing to end after it or its end date`, async () => {
   await withSchema(async (sql) => {
     const { groupId, owner } = await team(sql)
-    const operator = await insertUser(sql)
+    const operator = await operatorUser(sql, UserRole.SUPERVISOR)
     const endsAt = new Date(NOW.getTime() + DAY)
     await giveBillingGift(sql, {
       ...await giftRequest(sql, `gift`, groupId, operator),
@@ -674,7 +719,7 @@ Deno.test(`admin billing: ending a gift writes one audit and one plan change by 
 Deno.test(`admin billing: ending a trashed group's gift still records one plan change by the owner`, async () => {
   await withSchema(async (sql) => {
     const { groupId, owner } = await team(sql)
-    const operator = await insertUser(sql)
+    const operator = await operatorUser(sql, UserRole.SUPERVISOR)
     await giveBillingGift(sql, {
       ...await giftRequest(sql, `gift`, groupId, operator),
       planId: PRO_PLAN_ID,
