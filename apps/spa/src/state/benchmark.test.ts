@@ -172,7 +172,9 @@ describe("the results line", () => {
   })
 
   it("keeps an error's message and stack but no id of any version", async () => {
+    const store = memoryStore()
     const run = await runBenchmark(options({
+      store,
       measures: measures({
         scroll: () =>
           Promise.reject(new Error(`Group 0192F9E4-7b3a-7c1d-8e2f-123456789abc not found`)),
@@ -183,6 +185,7 @@ describe("the results line", () => {
     expect(error.message).toContain(`Error: Group <id> not found`)
     expect(error.message).toContain(`at `)
     expect(error.message).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i)
+    expect(JSON.parse(store.writes.at(-1)!).errors).toEqual([error])
   })
 })
 
@@ -223,6 +226,33 @@ describe("stoppedRun", () => {
   it("gives the build of the run it shows", async () => {
     const left = stoppedRun(await leftOn(`save`, () => {}))
     expect(JSON.parse(left!.json).build).toBe(`development`)
+  })
+
+  it("keeps a legacy run without guessing its build", async () => {
+    const store = await leftOn(`save`, (record) => delete record.build)
+    const left = stoppedRun(store)
+    expect(left?.step).toBe(`save`)
+    expect(JSON.parse(left!.json)).not.toHaveProperty(`build`)
+    expect(store.read()).not.toBe(null)
+  })
+
+  it("removes a record with an invalid build", async () => {
+    const store = await leftOn(`save`, (record) => record.build = `preview`)
+    expect(stoppedRun(store)).toBe(null)
+    expect(store.read()).toBe(null)
+  })
+
+  it("shares only the step and redacted message of a restored error", async () => {
+    const store = await leftOn(`scroll`, (record) => {
+      record.errors = [{
+        step: `search`,
+        message: `Group ${group.id}\nat 0192F9E4-7b3a-7c1d-8e2f-123456789abc`,
+        detail: group.id,
+      }]
+    })
+    expect(JSON.parse(stoppedRun(store)!.json).errors).toEqual([
+      { step: `search`, message: `Group <id>\nat <id>` },
+    ])
   })
 
   it("has nothing to show without a record", () => {

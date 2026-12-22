@@ -81,7 +81,8 @@ export interface BenchmarkRecord {
 const stoppedRecord = type({
   v: `1`,
   runId: `string`,
-  build: `'production' | 'development'`,
+  // Older v1 records did not capture the build.
+  "build?": `'production' | 'development'`,
   startedAt: `string`,
   group: { id: `string`, name: `string`, notes: `number | null` },
   step: type.enumerated(...BENCHMARK_STEPS),
@@ -150,11 +151,11 @@ const UNITS: Partial<Record<BenchmarkStepId, string>> = {
 /**
  * The results as one line of JSON: English keys and raw units (milliseconds, bytes), so lines from
  * different devices and languages compare. It holds the group's name and size, the measures, the
- * device's facts, the build and every error with its message and stack, each id replaced by `<id>`;
- * nothing about the person.
+ * device's facts and the build when known. Each error includes its message and stack with
+ * ids replaced by `<id>`. The line contains nothing about the person.
  */
 export function resultsLine(
-  record: BenchmarkRecord,
+  record: BenchmarkRecord | typeof stoppedRecord.infer,
   end: { durationMs?: number; stoppedAt?: BenchmarkStepId },
 ): string {
   const measures: Record<string, unknown> = {}
@@ -184,7 +185,10 @@ export function resultsLine(
       memoryGb: record.device.memory,
       connection: record.device.connection,
     },
-    errors: record.errors,
+    errors: record.errors.map(({ step, message }) => ({
+      step,
+      message: message.replace(UUID, `<id>`),
+    })),
   })
 }
 
