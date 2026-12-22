@@ -774,7 +774,7 @@ Deno.test("a guest's code to a new address keeps the guest with the same user id
       status: 200,
       body: { id: guestId, guestSince: null },
     })
-    // The guest's session ended (#374); the browser goes on with a new one, on the new cookie.
+    // The guest's session ended; the browser goes on with a new one, on the new cookie.
     const after = await sessionIds()
     expect(after).toHaveLength(1)
     expect(after[0].id).not.toBe(guestSession.id)

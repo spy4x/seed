@@ -1,9 +1,10 @@
 /// <reference lib="deno.ns" />
 /// <reference lib="deno.unstable" />
 /**
- * No comment under `apps/`, `libs/` or `e2e/` cites an issue as `(#123)`. Many such numbers named
- * issues of another repository, so an agent that followed one read an unrelated issue; the history
- * a citation points at is in git. A decision that still holds keeps its reason in words.
+ * No comment under `apps/`, `libs/`, `e2e/` or `tests/`, nor in `playwright.config.ts`, cites an
+ * issue number in parentheses, such as `(#` and a number. Many such numbers named issues of another
+ * repository, so an agent that followed one read an unrelated issue; the history a citation points
+ * at is in git. A decision that still holds keeps its reason in words.
  *
  * TypeScript files are parsed (`Deno.lint.runPlugin`), so only their comments are checked: a test
  * name or a string may still hold a number. Other text files (SQL, HTML, Dockerfiles, JSON with
@@ -16,7 +17,7 @@ import { fromFileUrl } from "@std/path"
 import { isSkipped } from "../infra/scripts/skipped-paths.ts"
 
 const ROOT = fromFileUrl(new URL("../", import.meta.url))
-const DIRECTORIES = [`apps`, `libs`, `e2e`]
+const DIRECTORIES = [`apps`, `libs`, `e2e`, `tests`, `playwright.config.ts`]
 const CITATION = /\(#\d+\)/
 
 /** The applied migrations, beside the shared list of output folders. */
@@ -26,8 +27,12 @@ const LINE_CHECKED = /\.(sql|html|json|jsonc|txt|sh|yml|yaml|css|toml)$|(^|\/)do
 /** Where a comment starts on a line of a non-TypeScript file. */
 const COMMENT_START = /^\s*(#|--|\/\/|\*|<!--)|\s(--|\/\/)\s|<!--/
 
-/** Every file under `directory` that is not skipped, as its path from the root. */
+/** Every file under `directory` (or `directory` itself, a file) that is not skipped, from the root. */
 async function* files(directory: string): AsyncGenerator<string> {
+  if ((await Deno.stat(`${ROOT}${directory}`)).isFile) {
+    if (!isSkipped(directory)) yield directory
+    return
+  }
   for await (const entry of Deno.readDir(`${ROOT}${directory}`)) {
     const path = `${directory}/${entry.name}`
     if (isSkipped(path) || MIGRATIONS.test(path)) continue
@@ -72,7 +77,7 @@ export function citationsIn(path: string, source: string): string[] {
   })
 }
 
-Deno.test(`no comment under apps, libs or e2e cites an issue number`, async () => {
+Deno.test(`no comment under apps, libs, e2e or tests, or in playwright.config.ts, cites an issue number`, async () => {
   const found: string[] = []
   let parsed = 0
   for (const directory of DIRECTORIES) {
