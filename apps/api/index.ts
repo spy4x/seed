@@ -168,14 +168,12 @@ const errorReporter = createErrorReporter({
   maxPerSession: 100,
   windowMs: 60 * 60 * 1000,
 })
-// The public demo's admin account (docs/demo.md) is found by its address on each request: the
-// nightly reset gives it a new id. Off the demo nothing is looked up.
+// Only the demo looks up its admin by email per request. Nightly resets change its id (docs/demo.md).
 const isPublicDemoAdmin = config.demo
   ? async (userId: number) =>
     (await db.authStore.findKey(PASSWORD_METHOD, PUBLIC_DEMO_ADMIN.email))?.userId === userId
   : undefined
-// Every route stands behind the security headers, the base middleware and the page-user check
-// (`./app.ts`).
+// All routes use the security headers, base middleware and page-user check in `./app.ts`.
 const app = await createApiApp({
   write: log,
   skipLogPaths: ["/api/health"],
@@ -290,8 +288,7 @@ const tokenRateLimits = createTokenRateLimits({
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
   onStoreError: (error) => log("error: API token rate limit store failed and was let pass", error),
 })
-// Personal API tokens. The hash key comes from the pepper, so it needs no secret of its own;
-// changing the pepper makes every token stop working, as it ends every password.
+// Personal tokens derive their hash key from the pepper. Rotating it voids tokens and passwords.
 const apiTokens = createApiTokens({
   db,
   key: await deriveSecret(config.authPepper, "api-tokens"),
@@ -357,9 +354,8 @@ const websiteStats = {
     (processEnv.get("CATALOG_ITEM_PATH")?.trim() || DEFAULT_ITEM_PATH),
 }
 const serverFiles = config.files ? s3ServerFiles(config.files) : FILES_OFF_STORE
-// Blog upload tokens let a script upload a post's video and Short, and nothing else. Their own
-// prefix and table; the hash key is the personal tokens' own. Operator tokens
-// (docs/operator-access.md) take the same options.
+// Blog tokens only upload a post's video and Short. They have their own prefix and table but share
+// the personal token hash key. Operator tokens use the same options (docs/operator-access.md).
 const scopedTokenOptions = {
   db,
   key: await deriveSecret(config.authPepper, "api-tokens"),
@@ -786,16 +782,14 @@ await listenForPictureStates(listenSql, (userId) => realtime.notifyUserChange(us
 // within this interval; the per-request check already refuses their frames.
 realtime.startRevalidation(REALTIME_REVALIDATE_INTERVAL_MS)
 
-// Expired sessions are swept every hour by each API process. A repeating worker job would run it
-// once for every instance instead.
+// Each API process sweeps expired sessions hourly. A worker job would sweep once for all instances.
 const SESSION_EXPIRE_INTERVAL = ONE_HOUR_IN_MILLISECONDS
 startIntervalRunner({
   task: () => signIn.expireSessions(),
   intervalMs: SESSION_EXPIRE_INTERVAL,
   onError: (error) => log(`error: session expiry failed, retrying next tick`, error),
 })
-// Every sign-in name a stranger types adds a row to the wrong-password counter; the ones that
-// decide nothing any more go each hour.
+// Any sign-in name can add a wrong-password counter. Prune stale counters hourly.
 startIntervalRunner({
   task: async () => void await prunePasswordFailures(sql),
   intervalMs: ONE_HOUR_IN_MILLISECONDS,

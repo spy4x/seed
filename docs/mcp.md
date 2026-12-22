@@ -13,8 +13,8 @@ in [#1392](https://github.com/spy4x/seed/issues/1392).
 
 ## Before you start
 
-Create a token in the app: **Profile → API tokens → New token** ([API reference](token-api.md#quick-start)).
-Pick the group the assistant works in.
+Create a token in the app: **Profile → API tokens → New token** ([API
+reference](token-api.md#quick-start)). Pick the group the assistant works in.
 
 - A _Read only_ token lets the assistant list and read notes. It is refused every change.
 - A _Read and write_ token also lets it create and update notes. It never deletes one.
