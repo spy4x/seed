@@ -729,6 +729,8 @@ export default {
   "AdminBlogSharing.skip": "تخطٍّ…",
   "AdminBlogSharing.skipRest": "تخطي الباقي",
   "AdminBlogSharing.textFor": "نص {channel}",
+  "AdminBlogSharing.noDomain":
+    "يحتاج نص المشاركة إلى عنوان الموقع. اضبط MPA_DOMAIN في ملف env على الخادم، ثم انشر.",
   "AdminBlogSharing.noText": "لا يوجد نص جاهز لهذا النوع. استخدم مقدمة التدوينة.",
   "AdminBlogSharing.skipTitle": "تخطي {channel} لهذه التدوينة؟",
   "AdminBlogSharing.reason": "السبب (اختياري)",

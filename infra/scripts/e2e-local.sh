@@ -64,8 +64,9 @@
 # has no container tool. Two variables stand in for the containers there:
 #   - `E2E_SERVICES=environment`: Postgres and Valkey are already running and named by `DB_HOST`,
 #     `DB_PORT`, `DB_USER`, `DB_PASS`, `DB_NAME`, `KV_HOSTNAME`, `KV_PORT` and `KV_PASSWORD`. The
-#     script waits for both, connects to `DB_NAME`, drops and creates its own database
-#     `template_e2e_app` there and runs the stack against that. The default, `containers`, starts
+#     script waits for both, connects to `DB_NAME`, creates its own database
+#     `template_e2e_app_<id>` there, runs the stack against that and drops it at the end, also
+#     when the run fails or is stopped. The default, `containers`, starts
 #     the two containers described above.
 #   - `E2E_BUILT=nginx`: the built SPA is served by the nginx installed on this machine instead
 #     of the image, on port 8080, as `e2e/spa/run.sh` does with `SPA_SERVER=nginx`. It builds the
@@ -151,6 +152,9 @@ SCRATCH=$(mktemp -d)
 PIDS=()
 CONTAINERS=()
 BUILT=0
+# The database this run made on a Postgres that was already running, and the one it connected to.
+STACK_DB=
+ADMIN_DB_NAME=
 
 # Stops a process this script started, with its children: each is started with `setsid`, so it
 # leads a process group. A server may not exit on SIGTERM while it has open connections, so the
@@ -181,6 +185,10 @@ cleanup() {
     timeout 120 "$CONTAINER" image prune --all --force --filter "label=$IMAGE_LABEL" >/dev/null 2>&1
   fi
   find "$COPY_DIR" -delete 2>/dev/null
+  if [ -n "$STACK_DB" ]; then
+    DB_NAME=$ADMIN_DB_NAME timeout 60 deno run --allow-net --allow-env tests/stack-database.ts \
+      drop "$STACK_DB" >/dev/null 2>&1
+  fi
   find "$SCRATCH" -delete
 }
 trap cleanup EXIT
@@ -275,26 +283,11 @@ else
       }
     ' "$address" || { log "$address did not accept connections within 90 s"; exit 1; }
   done
-  # A fresh database of its own. Dropped first, so a rerun starts empty instead of failing on
-  # "already exists" or inheriting rows from the last run. `DB_NAME` is only the database to
-  # connect to; it must exist.
-  E2E_DB_NAME=template_e2e_app
-  timeout 120 deno eval '
-    import postgres from "postgres"
-    const name = Deno.args[0]
-    const sql = postgres({
-      host: Deno.env.get("DB_HOST"),
-      port: Number(Deno.env.get("DB_PORT")),
-      user: Deno.env.get("DB_USER"),
-      password: Deno.env.get("DB_PASS"),
-      database: Deno.env.get("DB_NAME"),
-      max: 1,
-    })
-    await sql.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
-    await sql.unsafe(`CREATE DATABASE ${name}`)
-    await sql.end()
-  ' "$E2E_DB_NAME"
-  export DB_NAME=$E2E_DB_NAME
+  # A fresh database of its own, named after this run and dropped by `cleanup`, so two runs on one
+  # Postgres never meet. `DB_NAME` is only the database to connect to; it must exist.
+  ADMIN_DB_NAME=$DB_NAME
+  STACK_DB=$(timeout 120 deno run --allow-net --allow-env tests/stack-database.ts create template_e2e_app)
+  export DB_NAME=$STACK_DB
 fi
 
 # After the containers start: an engine that listens on the ports it publishes holds them by now.
