@@ -1,3 +1,4 @@
+/// <reference lib="deno.ns" />
 /**
  * Records the admin panel video of the public website's `/admin` page: the videos go to
  * `apps/mpa/media/video/` (served by `apps/mpa/routes/video/[file].ts`), the three posters to
