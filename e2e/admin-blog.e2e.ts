@@ -155,8 +155,10 @@ test("an operator writes, previews, schedules, publishes, moves and deletes a po
     await expect(ops.getByRole("alertdialog")).toContainText(
       `Links to /blog/${slug} keep working: they redirect to the new URL.`,
     )
+    // Focus starts in the field, and Enter submits.
+    await expect(ops.locator("[data-e2e=admin-blog-new-slug]")).toBeFocused()
     await ops.locator("[data-e2e=admin-blog-new-slug]").fill(moved)
-    await ops.getByRole("button", { name: "Change URL", exact: true }).click()
+    await ops.keyboard.press("Enter")
     await expect(ops.locator("[data-e2e=admin-blog-slug]")).toHaveValue(moved)
     const old = await request.get(`${appBase}/api/blog/posts/${slug}`)
     expect(await old.json()).toEqual({ moved: { language: "en", slug: moved } })
@@ -205,6 +207,9 @@ test("an operator brings an earlier version of a post back from History, by the 
     const versions = history.getByRole("radio")
     await expect(versions).toHaveCount(2)
     await expect(history.locator("[data-e2e=admin-blog-history-body]")).toHaveText("Worse.")
+    // Focus is on the checked version, and the header has a ✕.
+    await expect(versions.first()).toBeFocused()
+    await expect(history.getByRole("button", { name: "Cancel" })).toHaveCount(2)
     const axe = await new AxeBuilder({ page: ops })
       .include("[data-e2e=admin-blog-history]")
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])

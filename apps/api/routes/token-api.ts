@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import type { Context, ErrorHandler, MiddlewareHandler } from "hono"
+import type { Context, Env, ErrorHandler, MiddlewareHandler } from "hono"
 import type { ContentfulStatusCode } from "hono/utils/http-status"
 import type { CommandBus, QueryBus } from "@spy4x/platform/cqrs"
 import { isRecord } from "@spy4x/platform/universal/is-record"
@@ -250,8 +250,8 @@ function createTokenMcpServer(
  * one not in the API's error shape, says only that the request failed and names the request: the
  * error's own text never reaches the client, and it is reported instead.
  */
-async function toolError(
-  c: Context<TokenApiContext>,
+export async function toolError<E extends APIContext>(
+  c: Context<E>,
   error: unknown,
   response: Response,
   dependencies: Pick<TokenApiDependencies, `reportError`>,
@@ -269,11 +269,13 @@ async function toolError(
 /**
  * Serves one MCP request through the library's handler, which refuses a request from a browser
  * (`Origin`) and answers anything but POST with 405. A JSON-RPC batch is refused with 400 before
- * any of it runs, so every tool call spends one request of the token's budget.
+ * any of it runs, so every tool call spends one request of the token's budget. `beforeServe` sees
+ * the body that is about to be served, and refuses it by throwing or by answering a response.
  */
-async function serveMcp(
-  c: Context<TokenApiContext>,
-  server: McpServer<Context<TokenApiContext>>,
+export async function serveMcp<E extends Env>(
+  c: Context<E>,
+  server: McpServer<Context<E>>,
+  beforeServe?: (body: string) => Promise<Response | undefined>,
 ): Promise<Response> {
   const serve = createMcpHttpHandler(server, {
     context: () => c,
@@ -291,14 +293,20 @@ async function serveMcp(
   if (body.trimStart().startsWith(`[`)) {
     return rpcRefusal(400, `Batches are refused: send one JSON-RPC request per HTTP request`)
   }
+  const refused = await beforeServe?.(body)
+  if (refused) return refused
   const { url, method, headers } = c.req.raw
   return await serve(new Request(url, { method, headers, body }))
 }
 
-/** A JSON-RPC Invalid Request error, answered with `status`. */
-function rpcRefusal(status: ContentfulStatusCode, message: string): Response {
+/** A JSON-RPC error, Invalid Request unless `code` says otherwise, answered with `status`. */
+export function rpcRefusal(
+  status: ContentfulStatusCode,
+  message: string,
+  code: McpErrorCode = McpErrorCode.InvalidRequest,
+): Response {
   return Response.json(
-    { jsonrpc: `2.0`, id: null, error: { code: McpErrorCode.InvalidRequest, message } },
+    { jsonrpc: `2.0`, id: null, error: { code, message } },
     { status },
   )
 }
