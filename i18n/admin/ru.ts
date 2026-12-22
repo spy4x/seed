@@ -233,6 +233,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "Создан токен оператора",
   "AdminAuditEvent.operatorTokenRevoked": "Токен оператора отозван",
   "AdminAuditEvent.operatorTokenRefused": "Токен оператора отклонён",
+  "AdminAuditEvent.operatorTokenMcpCall": "Агент воспользовался инструментом по токену оператора",
   "AdminAuditEvent.pictureChanged": "Изменено фото профиля",
   "AdminAuditEvent.pictureRemovedByPerson": "Фото профиля убрано",
   "AdminAuditEvent.signedInWithLink": "Вход по ссылке из письма",

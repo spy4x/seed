@@ -243,6 +243,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "أُنشئ رمز مميز للمشغّل",
   "AdminAuditEvent.operatorTokenRevoked": "أُلغي رمز مميز للمشغّل",
   "AdminAuditEvent.operatorTokenRefused": "رُفض رمز مميز للمشغّل",
+  "AdminAuditEvent.operatorTokenMcpCall": "استخدم وكيل أداة برمز مميز للمشغّل",
   "AdminAuditEvent.pictureChanged": "تغيّرت صورة الملف الشخصي",
   "AdminAuditEvent.pictureRemovedByPerson": "أُزيلت صورة الملف الشخصي",
   "AdminAuditEvent.signedInWithLink": "سجّل الدخول برابط عبر البريد الإلكتروني",

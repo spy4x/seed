@@ -128,7 +128,8 @@ from these steps.
     `apps/spa/src/views/TagsView.tsx` and `apps/spa/src/views/TagEditorView.tsx`, delete the
     `OfflineStatus` import and element and the `reviewChanges` import. In `NoteEditorView.tsx`,
     also delete the `watchNotesQueue` import and the effect that calls it. Nothing then imports
-    `apps/spa/src/views/review-changes.ts`: delete it and `apps/spa/src/views/review-changes.test.ts`.
+    `apps/spa/src/views/review-changes.ts`. Delete it and
+    `apps/spa/src/views/review-changes.test.ts`.
     In `TagEditorView.tsx` and `apps/spa/src/views/GroupEditorView.tsx`, delete the `currentLayer`
     import and make the check that calls it `false`. In `apps/spa/src/notes-off.test.tsx`, delete
     the test "gives the notes store no device copy or queue while it is off, and the tags store

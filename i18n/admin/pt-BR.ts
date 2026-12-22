@@ -229,6 +229,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "Token de operador criado",
   "AdminAuditEvent.operatorTokenRevoked": "Token de operador revogado",
   "AdminAuditEvent.operatorTokenRefused": "Token de operador recusado",
+  "AdminAuditEvent.operatorTokenMcpCall": "Um agente usou uma ferramenta com um token de operador",
   "AdminAuditEvent.pictureChanged": "Foto de perfil alterada",
   "AdminAuditEvent.pictureRemovedByPerson": "Foto de perfil removida",
   "AdminAuditEvent.signedInWithLink": "Entrou com um link por e-mail",
