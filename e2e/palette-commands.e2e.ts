@@ -45,8 +45,8 @@ async function pressCtrlK(page: Page, palette: Locator): Promise<void> {
 }
 
 /**
- * Types `words` into the palette, checks the first option is `name`, and picks it with Enter. Then
- * checks the dialog `dialog` opened holding the focus, closes it with Escape, and checks the focus
+ * Types `words` into the palette, checks the first option is named `name`, which is its title and
+ * then its section, and picks it with Enter. Then checks the dialog `dialog` opened holding the focus, closes it with Escape, and checks the focus
  * went back to the button `opener` that opened it, not to the page.
  */
 async function enterOpensOnly(
@@ -124,7 +124,7 @@ test.describe("the palette's commands", () => {
 
       await expect(html).toHaveClass(/\bdark\b/)
       await expect(palette).toBeVisible()
-      await expect(palette.getByRole("option", { name: /Dark/ })).toContainText("Current")
+      await expect(palette.getByRole("option", { name: /^Theme → Dark/ })).toContainText("Current")
       await page.screenshot({ path: test.info().outputPath(`dark-picked-1440.png`) })
       expect(errors).toEqual([])
     } finally {
@@ -174,7 +174,9 @@ test.describe("the palette's commands", () => {
         await palette.getByRole("combobox").fill(words)
         return {
           palette,
-          option: (name: string) => palette.getByRole("option", { name, exact: true }),
+          // A row is named by all it shows, its title first.
+          option: (name: string) =>
+            palette.getByRole("option", { name: new RegExp(`^${name}( |$)`) }),
         }
       }
       /** Picks `name` after typing `words`, and checks its dialog opens focused and closes. */
@@ -281,7 +283,7 @@ test.describe("the palette's commands", () => {
       await enterOpensOnly(
         page,
         "delete my account",
-        "Delete my account",
+        "Delete my account Account",
         "account-delete-dialog",
         "account-delete-open",
       )
@@ -289,7 +291,7 @@ test.describe("the palette's commands", () => {
       await enterOpensOnly(
         page,
         "end other sessions",
-        "Sign out of all other devices",
+        "Sign out of all other devices Account",
         "sessions-end-others-confirm",
         "sessions-end-others",
       )
@@ -330,7 +332,7 @@ test.describe("the palette's commands", () => {
       await enterOpensOnly(
         page,
         "disable 2fa",
-        "Turn off two-factor sign-in",
+        "Turn off two-factor sign-in Account",
         "totp-disable-confirm",
         "totp-disable",
       )

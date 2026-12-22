@@ -86,9 +86,9 @@ test.describe("the notes switched off", () => {
       await expect(field).toBeFocused()
       // Theme matches neither query, so its row going away shows the list followed the query. The
       // empty query lists no Theme row, so a search for it shows the row first.
+      // A row is named by all it shows, its title first. `Theme → Dark` is another row.
       const theme = page.locator(`[data-e2e=search]`).getByRole(`option`, {
-        name: `Theme`,
-        exact: true,
+        name: /^Theme(?! →)/,
       })
       const listed = await paletteRows(page)
       for (const query of [`note`, `tag`]) {
