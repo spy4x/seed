@@ -1,8 +1,8 @@
 # Connect a feature to the app
 
 This page connects a feature to the rest of the app: group settings, the activity log, the
-overview, the inbox, a new account's first minutes, the search palette and the public demo. Each section copies what notes or groups already
-do.
+overview, the inbox, a new account's first minutes, the search palette and the public demo. Each
+section copies what notes or groups already do.
 
 You need:
 
@@ -56,10 +56,11 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
 
 1. **Write the event.** In the change's transaction, call `writeAuditEvent(tx, …)` from
    `libs/server/groups/audit.ts` with your kind and the facts its sentence needs, as
-   `libs/server/groups/postgres-group-repository.ts` does. A kind is two lower-case words joined by a dot, each of at most 31 letters and
-   underscores, such as `household.base_currency_changed`; the admin audit filter accepts no other
-   shape. Details hold names and codes, never a body or an address. An event about one of your own
-   things passes its `entityType` and `entityId`, such as `"account"` and the account's id.
+   `libs/server/groups/postgres-group-repository.ts` does. A kind is two lower-case words joined by
+   a dot, each of at most 31 letters and underscores, such as `household.base_currency_changed`; the
+   admin audit filter accepts no other shape. Details hold names and codes, never a body or an
+   address. An event about one of your own things passes its `entityType` and `entityId`, such as
+   `"account"` and the account's id.
 2. **Register the kind.** Replace `libs/domain/groups/product-activity.ts` with your own list, and
    add that path to `.seed/skip`. `ProductEntityType` names the `entityType` values your events
    use, or stays `never`:
@@ -87,7 +88,8 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
    A value that is money is an `ActivityMoney`, `{ money: { amount, currency } }`, the amount an
    integer in the currency's smallest unit: the panel writes it in that currency and the person's
    region format, such as `€6,000.00`. A currency outside ISO 4217, such as a coin, adds its own
-   `decimals`.
+   `decimals`. The admin app's group page receives no number of a product kind unless the entry
+   lists its key in `adminNumbers`, such as `from` and `to`, so a private amount stays out of it.
 
 The panel, `describeActivity` and the admin audit log, with its event filter, then name the event.
 A kind Seed already has keeps Seed's sentence, and a kind nobody registered reads "changed something
@@ -157,12 +159,13 @@ To also reach the person's phone or desktop, pass `{ push: true }`:
 `createNotification(tx, input, { push: true })`. When the person has a device, it writes a row of
 `push_messages` and queues the `push.notification` job (`libs/server/jobs/push-notification.ts`)
 that names it, in the same transaction, so a rollback sends nothing; the job deletes the row when
-it is done, and the nightly cleanup removes one left by a job given up. The worker then pushes the same sentence, in the person's saved language, to every device that has
-notifications on, opening the notification's link. A sentence longer than a push title's 120
-characters is cut there with `…` and carried whole in the body. Nothing is sent when the person
-has no device, has been deleted or blocked, or the notification is gone by then. A device the push
-service refuses is logged and not retried, since a retry would push again to the devices that
-already got it. Without `push`, nothing is pushed: the kinds Seed itself writes leave it out.
+it is done, and the nightly cleanup removes one left by a job given up. The worker then pushes the
+same sentence, in the person's saved language, to every device that has notifications on, opening
+the notification's link. A sentence longer than a push title's 120 characters is cut there with `…`
+and carried whole in the body. Nothing is sent when the person has no device, has been deleted or
+blocked, or the notification is gone by then. A device the push service refuses is logged and not
+retried, since a retry would push again to the devices that already got it. Without `push`, nothing
+is pushed: the kinds Seed itself writes leave it out.
 
 ## Give a new account starter data
 
@@ -203,9 +206,9 @@ follow the person to every device.
 ## Find its records in the search palette
 
 Ctrl K (⌘K) finds notes, groups and commands. To find the new aggregate's records there too, add
-a `records` source to the `SearchPalette` props in `apps/spa/src/views/AppShell.tsx` (`palette`): a translated `heading`
-and a `records()` function that returns what the store holds now, each record as
-`{ id, label, detail?, aliases?, href }`. A typed query matches them on the device with the same
+a `records` source to the `SearchPalette` props in `apps/spa/src/views/AppShell.tsx` (`palette`): a
+translated `heading` and a `records()` function that returns what the store holds now, each record
+as `{ id, label, detail?, aliases?, href }`. A typed query matches them on the device with the same
 forgiving matching as the commands (a typo, word order, the other keyboard layout); the empty query
 lists none. Each source is its own section after the commands, at most `limit` rows (five by
 default), and a pick opens `href`. A record that cannot open now, such as one whose page needs the

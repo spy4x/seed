@@ -5,6 +5,15 @@ import { type NoteSearchHit, trimNoteSnippet } from "@domain/notes"
 const MAX_WORDS = 8
 
 /**
+ * How many of the newest matching notes a search ranks. A common word matches a third of a large
+ * group, and ranking every match took over half a second at a million notes; the newest few
+ * thousand cost the same at any size, because each group's newest matches are read in the order of
+ * its notes list and the read stops at the limit. So a note older than all of them is never found by a word
+ * that many newer notes hold.
+ */
+export const SEARCH_CANDIDATES = 2000
+
+/**
  * `ts_headline`'s options: one short fragment around the first match, as plain text. Without
  * `StartSel` and `StopSel` set to nothing it would wrap each match in `<b>`, which a screen shows as
  * text.
@@ -43,11 +52,12 @@ interface SearchRow {
 }
 
 /**
- * The live notes matching `text` in the groups `userId` is an active member of, best first: the
- * membership join, the live-group and live-user checks and the deleted-note check are in the same
- * statement as the match and the limit, so a note of another group can never be counted, ranked or
- * returned. The snippet is built for the returned rows only. With `groupId` the membership join
- * keeps that one group, so a group the user is not in still gives nothing.
+ * The live notes matching `text` in the groups `userId` is an active member of: the best of the
+ * newest {@link SEARCH_CANDIDATES} matches, best first. The membership join, the live-group and
+ * live-user checks and the deleted-note check are in the same statement as the match and the
+ * candidate limit, so a note of another group can never be counted, ranked or returned. The
+ * snippet is built for the returned rows only. With `groupId` the membership join keeps that one
+ * group, so a group the user is not in still gives nothing.
  *
  * A failure is rethrown without the database's error, which can carry the query's parameters,
  * the searched text among them: whatever logs it must not log what a person searched for.
@@ -86,22 +96,34 @@ export async function searchNotesForMember(
           substring(matched.body from '[^[:alnum:]]*$') AS tail
         FROM (
           SELECT
-            notes.id,
-            notes.group_id,
-            notes.title,
-            notes.body,
-            notes.updated_at,
-            search.query,
-            ts_rank(notes.search_vector, search.query) AS rank
-          FROM to_tsquery('simple', ${query}) AS search(query)
-          INNER JOIN group_members ON group_members.user_id = ${userId}
-            ${groupId === undefined ? sql`` : sql`AND group_members.group_id = ${groupId}`}
-          INNER JOIN users ON users.id = group_members.user_id AND users.deleted_at IS NULL
-          INNER JOIN groups ON groups.id = group_members.group_id AND groups.deleted_at IS NULL
-          INNER JOIN notes
-            ON notes.group_id = group_members.group_id AND notes.deleted_at IS NULL
-          WHERE notes.search_vector @@ search.query
-          ORDER BY rank DESC, notes.updated_at DESC, notes.id
+            candidates.*,
+            ts_rank(candidates.search_vector, candidates.query) AS rank
+          FROM (
+            SELECT newest.*
+            FROM to_tsquery('simple', ${query}) AS search(query)
+            INNER JOIN group_members ON group_members.user_id = ${userId}
+              ${groupId === undefined ? sql`` : sql`AND group_members.group_id = ${groupId}`}
+            INNER JOIN users ON users.id = group_members.user_id AND users.deleted_at IS NULL
+            INNER JOIN groups ON groups.id = group_members.group_id AND groups.deleted_at IS NULL
+            CROSS JOIN LATERAL (
+              SELECT
+                notes.id,
+                notes.group_id,
+                notes.title,
+                notes.body,
+                notes.updated_at,
+                notes.search_vector,
+                search.query
+              FROM notes
+              WHERE notes.group_id = group_members.group_id AND notes.deleted_at IS NULL
+                AND notes.search_vector @@ search.query
+              ORDER BY notes.updated_at DESC, notes.id
+              LIMIT ${SEARCH_CANDIDATES}
+            ) AS newest
+            ORDER BY newest.updated_at DESC, newest.id
+            LIMIT ${SEARCH_CANDIDATES}
+          ) AS candidates
+          ORDER BY rank DESC, candidates.updated_at DESC, candidates.id
           LIMIT ${limit}
         ) AS matched
       ) AS found

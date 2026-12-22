@@ -24,7 +24,8 @@ The answer adds `nextAt`, when the next digest goes out.
 
 Turning it on writes one `weekly_digests` row; turning it off deletes it. A change while on keeps
 the row's `id` and the start of the next digest's window; turning it off and on again makes a new
-`id`, so a mail job queued before that sends nothing.
+`id`, so a mail job queued before that sends nothing. A save that finds the row already due, before
+the scheduler below has queued it, queues its mail job itself, so that week's digest still goes out.
 
 ## When it is sent
 
@@ -48,8 +49,10 @@ changes are listed, each with a link; the rest are counted as "and N more".
 
 The window then starts at this run, whether a mail went out or not. Nothing is sent, and the
 window still moves, when nobody else changed anything, mail is off, the person has no proven
-address, or `SUBSCRIBERS_SECRET` is not set. A deleted or blocked account gets nothing. A failed
-send throws, so the job is retried with the window unchanged.
+address, or `SUBSCRIBERS_SECRET` is not set. A deleted or blocked account gets nothing. The window
+is claimed before the send, so a crash after a delivered mail cannot send it again; a process killed
+between the claim and the send loses that week's mail. A send that fails or throws puts the window
+back and throws, so the job is retried with the window unchanged.
 
 The mail goes to the person's first proven address, in their saved language
 (`WeeklyDigestMail.*` in `i18n/mail/`).
@@ -59,8 +62,8 @@ The mail goes to the person's first proven address, in their saved language
 Every digest carries a signed link in its body and in the `List-Unsubscribe` and
 `List-Unsubscribe-Post` headers (the headers only for an `https:` address). The token is a signed
 payload (`@spy4x/platform/signed-payload`) of purpose `weekly-digest.unsubscribe` that holds the
-user id, signed with `SUBSCRIBERS_SECRET`; the previous secrets still verify after a rotation. It never expires
-and can only turn the digest off.
+user id, signed with `SUBSCRIBERS_SECRET`; the previous secrets still verify after a rotation. It
+never expires and can only turn the digest off.
 
 The digest is one kind of a shared helper: `createUnsubscribeTokens` and `unsubscribeLink`
 (`libs/server/notifications/unsubscribe-tokens.ts`) sign and check the tokens, and
@@ -89,15 +92,15 @@ every other.
 (`apps/spa/src/state/unsubscribe.ts`) hold nothing of the digest. A product adds the page for
 another e-mail in five steps:
 
-1. The API route, `createUnsubscribeRoute` with the e-mail's own page, answers `GET` with a
-   redirect to an app page, such as `/reminders/unsubscribe?token=…`, and `POST` with
-   `{ "state": "done" }` or a 404, as above.
+1. Configure `createUnsubscribeRoute` with the e-mail's own page. A `GET` redirects to that page,
+   for example `/reminders/unsubscribe?token=…`. A `POST` returns `{ "state": "done" }` or a 404.
 2. `apps/spa/src/app.tsx` gets a route that renders `EmailUnsubscribeView` with
    `createUnsubscribeApi({ path, maxLength })`, the ten i18n keys (`UnsubscribeText`), an `e2e`
    prefix and, if the done state should link anywhere, `settingsHref`. The digest's is the example.
-3. `apps/spa/src/views/spa-paths.ts` gets the path with `open: true`, so a signed-out person sees it.
-4. The `no-store` pattern in `apps/spa/nginx.conf` (`location ~ ^/(subscribe/confirm|unsubscribe|digest/unsubscribe)$`)
-   gets the path.
+3. `apps/spa/src/views/spa-paths.ts` gets the path with `open: true`, so a signed-out person sees
+   it.
+4. The `no-store` pattern in `apps/spa/nginx.conf`
+   (`location ~ ^/(subscribe/confirm|unsubscribe|digest/unsubscribe)$`) gets the path.
 5. All nine catalogs in `i18n/app/` get the ten words (`title`, `question`, `submit`,
    `unsubscribing`, `unavailable`, `doneTitle`, `doneText`, `invalidTitle`, `invalidText`,
    `settings`).

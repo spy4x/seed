@@ -68,8 +68,11 @@ export function tagDeleteMessage(
   return t.t(`TagParts.deleteCount`, { count: noteCount })
 }
 
+/** Where each tag id sits in a `tags` array, kept while that array is the same object. */
+const TAG_POSITIONS = new WeakMap<readonly TagRow[], Map<string, number>>()
+
 /**
- * The tags of a note as labels, in the order given; ids of tags that are gone are left out. With
+ * The tags of a note as labels, in the order of `tags`; ids of tags that are gone are left out. With
  * `max`, the labels past it collapse into one "+N" whose tooltip names them.
  */
 export function NoteTags(
@@ -80,7 +83,12 @@ export function NoteTags(
   },
 ): JSX.Element | null {
   const t = useAppText()
-  const all = tags.filter((tag) => tagIds?.includes(tag.id))
+  const positions = TAG_POSITIONS.get(tags) ??
+    new Map(tags.map((tag, position) => [tag.id, position]))
+  TAG_POSITIONS.set(tags, positions)
+  const all = [...new Set(tagIds?.flatMap((id) => positions.get(id) ?? []))]
+    .sort((a, b) => a - b)
+    .map((position) => tags[position])
   if (all.length === 0) return null
   const shown = max === undefined ? all : all.slice(0, max)
   const rest = all.slice(shown.length)

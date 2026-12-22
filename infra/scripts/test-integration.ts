@@ -3,7 +3,7 @@
  * `deno task test:integration`: the integration tests, against your Postgres and Valkey, with
  * `ENV=test` and the read grants they need.
  *
- * - No paths: runs every file in `tests/integration`. On a Woodpecker pull request, only those
+ * - No paths: runs every file in `tests/integration`. On a pull request or with `--changed`, only those
  *   whose imports reach a change (`relatedFlags` in `test.ts`), and says how many it skipped.
  * - File or folder paths (`deno task test:integration tests/integration/notes.integration.test.ts`):
  *   runs only those.
@@ -53,16 +53,18 @@ const TAKES_VALUE = new Set([
  * The task's arguments split into flags, each with its value when the value comes as the next
  * argument (`--filter "a name"`), and test paths.
  */
-export function splitArgs(args: string[]): { flags: string[]; paths: string[] } {
+export function splitArgs(args: string[]): { flags: string[]; paths: string[]; changed: boolean } {
   const flags: string[] = []
   const paths: string[] = []
+  let changed = false
   for (let i = 0; i < args.length; i++) {
     const arg = args[i]
-    if (!arg.startsWith(`-`)) paths.push(arg)
+    if (arg === `--changed`) changed = true
+    else if (!arg.startsWith(`-`)) paths.push(arg)
     else if (TAKES_VALUE.has(arg) && i + 1 < args.length) flags.push(arg, args[++i])
     else flags.push(arg)
   }
-  return { flags, paths }
+  return { flags, paths, changed }
 }
 
 /**
@@ -83,10 +85,10 @@ export function integrationArgs(args: string[], related: string[] = []): string[
 }
 
 if (import.meta.main) {
-  const explicit = splitArgs(Deno.args).paths.length > 0
-  const { flags: related, note } = explicit
+  const { paths, changed } = splitArgs(Deno.args)
+  const { flags: related, note } = paths.length
     ? { flags: [], note: `` }
-    : await relatedFlags()
+    : await relatedFlags(changed)
   if (note) console.log(`test:integration: ${note}`)
   const child = new Deno.Command(`deno`, {
     args: integrationArgs(Deno.args, related),

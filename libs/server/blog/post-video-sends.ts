@@ -199,7 +199,7 @@ export function postVideoSendRows(
     async list(postId) {
       const videos = await sql<VideoDetailRow[]>`
         SELECT id, post_id, kind, content_type, size, status, cut_version, approved_at,
-          approved_by_name, created_at, updated_at, title, description, chapters, publish_at,
+          approved_by_name, created_at, updated_at, title, description, chapters, review, publish_at,
           captions_key IS NOT NULL AS captions, thumbnail_key IS NOT NULL AS thumbnail
         FROM post_videos WHERE post_id = ${postId} ORDER BY kind
       `
@@ -433,6 +433,7 @@ interface VideoDetailRow {
   title: string | null
   description: string | null
   chapters: PostVideoChapter[] | null
+  review: PostVideoDetail[`review`]
   publishAt: Date | null
   captions: boolean
   thumbnail: boolean
@@ -495,6 +496,7 @@ function toDetail(row: VideoDetailRow, sends: SendRow[]): PostVideoDetail {
     title: row.title,
     description: row.description,
     chapters: row.chapters ?? [],
+    review: row.review,
     publishAt: row.publishAt?.toISOString() ?? null,
     captions: row.captions,
     thumbnail: row.thumbnail,

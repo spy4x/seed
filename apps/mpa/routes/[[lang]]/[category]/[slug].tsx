@@ -22,7 +22,7 @@ import {
   readItem,
 } from "../../../catalog.ts"
 import { catalogPrice, NO_PHOTO, Swatch } from "../../../components/catalog.tsx"
-import { DEFAULT_LANGUAGE, localePath, siteTranslator } from "../../../languages.ts"
+import { DEFAULT_LANGUAGE, listSeparator, localePath, siteTranslator } from "../../../languages.ts"
 import { SITE_NAME, SiteFrame } from "../../../site.tsx"
 import { useSite } from "../../../use-site.tsx"
 import { define, type State } from "../../../utils.ts"
@@ -235,7 +235,7 @@ function Photo(
 function chipClass(picked: boolean): string {
   return `inline-flex min-h-11 items-center gap-2 rounded-control border px-3 text-sm font-medium tabular-nums focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-focus focus-visible:ring-offset-2 focus-visible:ring-offset-focus ${
     picked
-      ? `border-primary bg-selected-soft hover:bg-selected-soft-hover`
+      ? `border-primary bg-accent-200 hover:bg-accent-300 dark:bg-selected-soft dark:hover:bg-selected-soft-hover`
       : `border-subtle hover:bg-hover`
   }`
 }
@@ -269,7 +269,9 @@ function ItemBody(
   // A picked combination says whether it is in stock once every side the item has is picked.
   const complete = (colour || size) && (item.colours.length === 0 || colour) &&
     (item.sizes.length === 0 || size)
-  const choice = [colour && text(colour.name).text, size?.label].filter(Boolean).join(`, `)
+  const choice = [colour && text(colour.name).text, size?.label].filter(Boolean).join(
+    listSeparator(language),
+  )
   const details = ([
     [`CatalogItem.material`, item.material],
     [`CatalogItem.fit`, item.fit],
@@ -341,7 +343,9 @@ function ItemBody(
                             {option.soldOut ? <s>{label.text}</s> : label.text}
                           </span>
                           {option.soldOut && (
-                            <span class="sr-only">{`, ${t.t(`LookTile.sizeSoldOut`)}`}</span>
+                            <span class="sr-only">
+                              {`${listSeparator(language)}${t.t(`LookTile.sizeSoldOut`)}`}
+                            </span>
                           )}
                         </a>
                       </li>
@@ -368,7 +372,9 @@ function ItemBody(
                             {option.soldOut ? <s>{option.label}</s> : option.label}
                           </span>
                           {option.soldOut && (
-                            <span class="sr-only">{`, ${t.t(`LookTile.sizeSoldOut`)}`}</span>
+                            <span class="sr-only">
+                              {`${listSeparator(language)}${t.t(`LookTile.sizeSoldOut`)}`}
+                            </span>
                           )}
                         </a>
                       </li>

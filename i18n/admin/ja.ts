@@ -219,6 +219,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "オペレーター用トークンを作成",
   "AdminAuditEvent.operatorTokenRevoked": "オペレーター用トークンを取り消し",
   "AdminAuditEvent.operatorTokenRefused": "オペレーター用トークンを拒否",
+  "AdminAuditEvent.operatorTokenMcpCall": "エージェントがオペレーター用トークンでツールを使用",
   "AdminAuditEvent.pictureChanged": "プロフィール写真を変更",
   "AdminAuditEvent.pictureRemovedByPerson": "プロフィール写真を削除",
   "AdminAuditEvent.signedInWithLink": "メールのリンクでログイン",
@@ -565,9 +566,7 @@ export default {
   "AdminBlogChannels.none": "共有チャンネルはまだありません",
   "AdminBlogChannels.noneHint":
     "Dev.to、サブレディット、ニュースレターなど、記事を共有する場所を追加してください。追加したチャンネルは、各記事にチェックリストとして表示されます。",
-  "AdminBlogChannels.noArchived": "アーカイブ済みのチャンネルはありません",
-  "AdminBlogChannels.noArchivedHint":
-    "アーカイブしたチャンネルは、リンクや成果とあわせてここに移ります。",
+  "AdminBlogChannels.archived": "アーカイブ済み",
   "AdminBlogChannels.newTitle": "新しいチャンネル",
   "AdminBlogChannels.editTitle": "チャンネルを編集",
   "AdminBlogChannels.backToChannels": "共有チャンネルに戻る",
@@ -672,6 +671,8 @@ export default {
   "AdminBlogSharing.skip": "スキップ…",
   "AdminBlogSharing.skipRest": "残りをスキップ",
   "AdminBlogSharing.textFor": "{channel}用のテキスト",
+  "AdminBlogSharing.noDomain":
+    "共有用の文章にはサイトのアドレスが必要です。サーバーのenvファイルにMPA_DOMAINを設定して、デプロイしてください。",
   "AdminBlogSharing.noText":
     "この種類には用意されたテキストがありません。記事の導入文を使ってください。",
   "AdminBlogSharing.skipTitle": "この記事では{channel}をスキップしますか？",
@@ -1704,7 +1705,7 @@ export default {
     "<group>{group}</group>のメンバーには表示されなくなります。メモはそのまま残り、グループのアクティビティにはサポートが削除したことが表示されます。",
   "AdminGroup.transferTitle": "{group}を譲渡",
   "AdminGroup.transferText":
-    "選んだメンバーがオーナーになり、本人に通知されます。<name>{name}</name>は管理者としてグループに残ります。サブスクリプションの自動更新が有効な場合は、先にオーナーが解約する必要があります。",
+    "選んだメンバーがオーナーになり、本人に通知されます。<name>{name}</name>は管理者としてグループに残ります。",
   "AdminGroup.transferSubmit": "譲渡する",
   "AdminGroup.transferring": "譲渡中…",
   "AdminGroup.close": "閉じる",
@@ -2329,6 +2330,7 @@ export default {
   "AdminBlogHistory.restore": "このバージョンを復元",
   "AdminBlogHistory.empty": "以前のバージョンはまだありません。保存するたびに1つ残ります。",
   "AdminBlogHistory.restored": "以前のバージョンを復元しました。保存すると反映されます。",
+  "AdminBlogHistory.current": "現在",
   "AdminUsers.anyStatus": "すべてのステータス",
   "AdminUsers.anyAccount": "すべてのアカウント",
   "AdminUsers.anyRole": "すべてのロール",

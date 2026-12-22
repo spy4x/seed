@@ -209,8 +209,8 @@ An `Idempotency-Key` header works as it does on a create.
 `GET /api/v1/groups/{groupId}/notes/search?q={text}`
 
 Answers `{ "notes": [{ "id", "groupId", "title", "snippet", "updatedAt" }] }`: up to 20 of the
-group's live notes whose title or body hold every word of `q`, best match first. `snippet` is the
-text around the first match, never the whole body.
+group's live notes whose title or body hold every word of `q`, best match first among the newest
+2,000 matches. `snippet` is the text around the first match, never the whole body.
 
 - `q`: 2 to 200 characters. A word also finds longer words that start with it.
 
@@ -442,7 +442,7 @@ Answers `{ "members": [...], "memberCount": 2 }`, in the order they joined. Each
 
 ## Changes since a sequence
 
-`GET /api/v1/groups/{groupId}/changes?after=<sequence>`
+`GET /api/v1/groups/{groupId}/changes?after=<sequence>[&window=<n>]`
 
 Answers the notes and tags created, changed or deleted after `after`, so a script can keep a copy
 of the group without reading it whole each time. Start with `after=0` and an empty copy: the first
@@ -465,6 +465,10 @@ out of the group. Store `through` and ask again with `after=<through>` while `mo
 answer of `{ "status": "too-old", "current": 43 }` means the server no longer knows what changed
 since `after`: read the group in full again from `after=0`. `after` must be a whole number from 0 to
 9007199254740991, with no sign or leading zero; anything else answers `400` `INVALID_REQUEST`.
+`window`, optional, keeps a read of the whole group to the newest `n` notes when sent on every
+page of a read from `after=0`. Use a whole number from 1 to 100000. You always get all tags, and
+notes written together may add a few extra notes. An out-of-range value returns `400`
+`INVALID_REQUEST`. Leave it out to get every note.
 
 ## Group activity
 
@@ -521,19 +525,24 @@ Every other error answers with this body:
 reasons this API answers with. A request whose body does not fit also carries `fields`: each
 failed field's path with its code and rule.
 
-- **400** `INVALID_REQUEST`: Something in the request is missing or malformed. Check the ids in the path,
-  `limit`, `version`, `q`, `after`, `format`, the days and zone of a count, and the JSON body and
-  its lengths against this page.
+- **400** `INVALID_REQUEST`: Something in the request is missing or malformed. Check the ids in the
+  path, `limit`, `version`, `q`, `after`, `format`, the days and zone of a count, and the JSON body
+  and its lengths against this page.
 - **400** `INVALID_CURSOR`: The cursor is not valid. Pass `nextCursor` exactly as you got it.
-- **400** `IDEMPOTENCY_KEY_INVALID`: The `Idempotency-Key` header is empty, longer than 128 characters, or
-  not plain printable ASCII.
+- **400** `IDEMPOTENCY_KEY_INVALID`: The `Idempotency-Key` header is empty, longer than 128
+  characters, or not plain printable ASCII.
 - **400** `FILE_TYPE`, `FILE_TOO_LARGE`, `FILE_MISSING`, `FILE_CONTENT`: The file is not a type a
   note takes, is over `usage.maxFileBytes`, was not uploaded before the confirm, or its bytes are
   not of its type.
-- **401** `TOKEN_INVALID`: The token is missing, revoked or expired. Check the header, or create a new token.
-- **402** `PLAN_LIMIT_REACHED`: The group has reached its plan's limit. An owner of the group can change the plan.
-- **403** `TOKEN_SCOPE`: The token cannot do that: it is read only, or it was made for another group.
-- **403** `ROLE_INSUFFICIENT`: Your role in the group cannot change notes, files or tags (ask an owner to make you an editor), read its activity (admins and the owner only) or export it (the owner only).
+- **401** `TOKEN_INVALID`: The token is missing, revoked or expired. Check the header, or create a
+  new token.
+- **402** `PLAN_LIMIT_REACHED`: The group has reached its plan's limit. An owner of the group can
+  change the plan.
+- **403** `TOKEN_SCOPE`: The token cannot do that: it is read only, or it was made for another
+  group.
+- **403** `ROLE_INSUFFICIENT`: Your role in the group cannot change notes, files or tags (ask an
+  owner to make you an editor), read its activity (admins and the owner only) or export it (the
+  owner only).
 - **404** `GROUP_NOT_FOUND`: No group with this id.
 - **404** `NOTE_NOT_FOUND`: No note with this id in this group.
 - **404** `TAG_NOT_FOUND`: No tag with this id in this group.
@@ -546,14 +555,17 @@ failed field's path with its code and rule.
 - **429** `UPLOAD_BUDGET`: You signed too many uploads or bytes this hour. Wait, then sign again.
 - **409** `ID_ALREADY_EXISTS`: Another note or tag already has this id, or it was changed after you
   created it. For a new one, make a new UUID version 7.
-- **409** `VERSION_CONFLICT`: The note or tag was changed since you read it. `details.currentVersion`
-  is its version now: read it again and send your change on top of it.
+- **409** `VERSION_CONFLICT`: The note or tag was changed since you read it.
+  `details.currentVersion` is its version now: read it again and send your change on top of it.
 - **409** `TAG_NAME_TAKEN`: The group already has a tag of this name. Pick another name.
 - **409** `TAG_LIMIT_REACHED`: The group already holds 100 tags. Delete one first.
-- **409** `IDEMPOTENCY_IN_PROGRESS`: The first request with this key is still running. Wait a moment, then retry.
-- **422** `IDEMPOTENCY_KEY_REUSED`: This key was already used for a different request. Use a new key for each new write.
+- **409** `IDEMPOTENCY_IN_PROGRESS`: The first request with this key is still running. Wait a
+  moment, then retry.
+- **422** `IDEMPOTENCY_KEY_REUSED`: This key was already used for a different request. Use a new key
+  for each new write.
 - **429** `SEARCH_RATE_LIMITED`: Too many searches. Wait a minute.
-- **500** `INTERNAL_ERROR`: Something failed on the server. Try again later; if it keeps failing, report the error.
+- **500** `INTERNAL_ERROR`: Something failed on the server. Try again later; if it keeps failing,
+  report the error.
 
 Every error carries a `requestId`. Quote it when you ask for help.
 
@@ -561,8 +573,8 @@ Every error carries a `requestId`. Quote it when you ask for help.
 
 - A group's details, members and invitations cannot be changed through the API, and a note cannot
   be moved to another group.
-- Seed's API covers notes, their files, tags and the group's reads and export only. A product built on Seed adds its own routes
-  ([Adding routes for a product](#adding-routes-for-a-product)).
+- Seed's API covers notes, their files, tags and the group's reads and export only. A product built
+  on Seed adds its own routes ([Adding routes for a product](#adding-routes-for-a-product)).
 - There is no OpenAPI file.
 - A token cannot be edited after it is created: revoke it and create a new one.
 
@@ -614,7 +626,8 @@ the two rate limits, `WWW-Authenticate`, the refusal audit and the error body ar
 `apps/api/features/token-api-resources.ts`. The notes are one resource, listed only while the notes
 are on; the notes' files are another, listed only while the notes and the files are on
 (`features/attachments/token-resource.ts`); the tags are a third, listed always, since tags stay on
-with `NOTES=false` (`features/tags/token-resource.ts`). Neither has MCP tools. A resource names three things, and a fourth if it has MCP tools:
+with `NOTES=false` (`features/tags/token-resource.ts`). Neither has MCP tools. A resource names
+three things, and a fourth if it has MCP tools:
 
 - `messages`: the commands and queries its routes send, each with `TokenNeed.READ` or `WRITE`. The
   session gate builds a token's scope from the same list, so a token is refused (`TOKEN_SCOPE`)
