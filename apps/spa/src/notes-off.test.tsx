@@ -260,15 +260,15 @@ describe("the SPA with the notes off", () => {
     expect(hrefs(on).filter((href) => NOTES_ADDRESS.test(href)).length).toBeGreaterThan(0)
     expect(on).toContain(`data-e2e="new-note-dialog"`)
     // The rail names each destination's `g` keys, from the same rows that bind them.
-    expect(on).toContain(`>Notes (G N)<`)
+    expect(on).toContain(`>Notes (G then N)<`)
     expect(hrefs(off).filter((href) => NOTES_ADDRESS.test(href))).toEqual([])
     expect(off).not.toContain(`data-e2e="new-note-dialog"`)
     expect(hrefs(off)).toContain(OVERVIEW_PATHS.root)
-    expect(off).not.toContain(`(G N)`)
-    expect(off).toContain(`>Overview (G O)<`)
+    expect(off).not.toContain(`(G then N)`)
+    expect(off).toContain(`>Overview (G then O)<`)
     // Tags is in the account menu with the notes on, and in the rail, with its keys, when off.
-    expect(on).not.toContain(`>Tags (G T)<`)
-    expect(off).toContain(`>Tags (G T)<`)
+    expect(on).not.toContain(`>Tags (G then T)<`)
+    expect(off).toContain(`>Tags (G then T)<`)
     expect(hrefs(on)).toContain(TAG_PATHS.list)
     // The rail's link and its phone tab, and no menu item.
     expect(hrefs(off).filter((href) => href === TAG_PATHS.list)).toHaveLength(2)

@@ -594,7 +594,8 @@ describe("a blog post", () => {
 
     expect(status).toBe(200)
     expect(body).toContain(`<html lang="ar" dir="rtl"`)
-    expect(body).toContain(`<code dir="ltr">@spy4x/platform</code>`)
+    // A phone may break the name after the slash.
+    expect(body).toContain(`<code dir="ltr">@spy4x/<wbr class="sm:hidden">platform</code>`)
     const line = body.match(/<p[^>]*data-e2e="blog-post-translations"[\s\S]*?<\/p>/)?.[0] ?? ``
     expect(line.match(/<a /g)?.length).toBe(2)
     expect(line.match(/<span class="whitespace-nowrap">[^<]*<a /g)?.length).toBe(2)

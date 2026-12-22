@@ -152,7 +152,9 @@ describe("SignUpCodeScreen", () => {
     expect(focused()).toBe("mailed-code-step-code")
     expect([field.selectionStart, field.selectionEnd]).toEqual([0, "wrong-00".length])
     const described = field.getAttribute("aria-describedby")!
-    expect(document.getElementById(described)?.textContent).toBe(refused)
+    // The field is described by its hint too.
+    const texts = described.split(" ").map((id) => document.getElementById(id)?.textContent)
+    expect(texts).toContain(refused)
   })
 
   it("takes no second code while one is being checked", async () => {
@@ -184,7 +186,9 @@ describe("SignUpCodeScreen", () => {
 
     const field = find<HTMLInputElement>("[data-e2e=mailed-code-step-code]")
     const described = field.getAttribute("aria-describedby")!
-    expect(document.getElementById(described)?.textContent).toBe("Too many codes. Wait a bit.")
+    // The field is described by its hint too.
+    const texts = described.split(" ").map((id) => document.getElementById(id)?.textContent)
+    expect(texts).toContain("Too many codes. Wait a bit.")
   })
 
   it("goes back to another address on the app's call", async () => {
