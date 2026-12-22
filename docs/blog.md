@@ -411,9 +411,9 @@ demo's admin sees the list without New token or Revoke.
 
 - A token starts with `tpu_` and lasts 30, 90 or 365 days. It never works as a personal API token,
   and a personal token (`tpl_`) never works here.
-- It opens only the four upload routes below and the three `video:send` uses besides them (a post's
-  cuts by slug, a draft cut's title, description and chapters, and the long video's review), only
-  on the admin host. A
+- It opens only the four upload routes below and the five `video:send` uses besides them (a post's
+  cuts by slug, a draft cut's title, description and chapters, the long video's review, a draft
+  cut's captions and the long video's six thumbnail candidates), only on the admin host. A
   session cookie opens none of them, and the token opens no other admin route.
 - Every operator sees every live token and may revoke any of them. A token also stops when its
   maker changes or resets their password, is blocked or deleted, or is no longer an operator.
@@ -467,6 +467,14 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   field otherwise). The Short has none (400 `INVALID_REQUEST`); a post with no cut answers 404
   `VIDEO_NOT_FOUND`; a `cutVersion` that is not the current cut answers 409 `VIDEO_CUT_CHANGED`.
   Sending it again overwrites it, and a new cut clears it. The limits are in `libs/domain/blog/videos.ts`.
+- **Captions and thumbnail candidates.** Both take the cut in `?cutVersion=<n>` and a raw body.
+  `PUT /posts/<post-id>/videos/video/captions` stores the cut's captions (`text/vtt`, at most
+  1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
+  `PUT /posts/<post-id>/videos/video/thumbnail-candidates/<name>` stores one of the six candidates
+  (`thumb-1`, `thumb-2`, `thumb-3` and the same three with `-text`; `image/jpeg` or `image/png`, at
+  most 2,000,000 bytes) in any status; the Short has none (400 `INVALID_REQUEST`). Both answer
+  `{ video }`, 404 `VIDEO_NOT_FOUND` with no cut and 409 `VIDEO_CUT_CHANGED` for a stale
+  `cutVersion`. A new cut clears the candidates.
 
 ### Approval
 
