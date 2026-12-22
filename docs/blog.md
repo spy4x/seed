@@ -592,8 +592,9 @@ hides one figure and leaves the rest of the post as written.
 Bodies are rendered on the server by `renderBlogBody` (`libs/server/blog/render.ts`), which calls
 `renderMarkdownSegments` from `@spy4x/platform/universal/markdown`: GitHub-flavoured Markdown with
 raw HTML escaped, links limited to `https:`, `http:`, `mailto:` and relative paths, and ids on
-headings. A picture with alt text links to its own file, so a reader can open it at full size; one
-without alt text, or already inside a link, is left as written. The reading time is
+headings. A picture with alt text and an `https:` or root-relative (`/…`) address links to its own
+file, so a reader can open it at full size; any other picture, and one already inside a link, is
+left as written. The reading time is
 `readingMinutes` from `@spy4x/platform/universal/text`: words at 230 a minute, and Chinese and
 Japanese, which put no spaces between words, by their characters. The editor's length line counts
 the same way and says "characters" instead of "words" when the post's Chinese and Japanese

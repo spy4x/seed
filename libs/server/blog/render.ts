@@ -18,8 +18,9 @@ const RENDER_OPTIONS = { linkImages: true }
  *
  * This is the only place that turns Markdown into HTML. `renderMarkdownSegments` escapes raw HTML,
  * keeps only `http`, `https`, `mailto` and relative addresses, and gives every heading an id. A
- * picture with alt text links to its own file (`RENDER_OPTIONS`). It checks no component:
- * `checkBlogFigure` does, against the components that exist.
+ * picture with alt text and an `https:` or root-relative address links to its own file
+ * (`RENDER_OPTIONS`). It checks no component: `checkBlogFigure` does, against the components that
+ * exist.
  */
 export function renderBlogBody(markdown: string): RenderedBlogBody {
   const { segments, headings, problems } = renderMarkdownSegments(markdown, RENDER_OPTIONS)

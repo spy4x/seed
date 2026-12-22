@@ -48,8 +48,8 @@ screens were redesigned against these rules in October 2026.
 7. **One page header on every signed-in page** (`PageHeader` from `@spy4x/preact-ui/page-header`): the page
    title (h1) on the left; the primary action and, if needed, one overflow `Dropdown` ("More
    actions", a three-dots icon button with that accessible name) on the right. On a phone the title
-   stays on one line, truncating if it must, and the actions stay beside it as icon buttons with
-   accessible names — never stacked awkwardly under a two-line title. The signed-out screens
+   takes at most two lines, and the actions keep their labels beside it, moving together to a row
+   of their own when they would leave a long title too little room. The signed-out screens
    (sign-in, sign-up, password reset, the newsletter) are a centred card with the `h1` inside its
    header instead.
 8. **Mobile first.** Design the 375 px layout first; touch targets at least 44 px; nothing scrolls

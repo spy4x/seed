@@ -46,8 +46,9 @@ async function pressCtrlK(page: Page, palette: Locator): Promise<void> {
 
 /**
  * Types `words` into the palette, checks the first option is named `name`, which is its title and
- * then its section, and picks it with Enter. Then checks the dialog `dialog` opened holding the focus, closes it with Escape, and checks the focus
- * went back to the button `opener` that opened it, not to the page.
+ * then its section, and picks it with Enter. Then checks the dialog `dialog` opened holding the
+ * focus, closes it with Escape, and checks the focus went back to the button `opener` that opened
+ * it, not to the page.
  */
 async function enterOpensOnly(
   page: Page,
