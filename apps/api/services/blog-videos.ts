@@ -4,6 +4,7 @@ import {
   parsePostVideoReview,
   parsePostVideoUploadStart,
   POST_VIDEO_KIND_NAMES,
+  POST_VIDEO_THUMBNAIL_CANDIDATES,
   type PostVideo,
   PostVideoKind,
   postVideoPartBytes,
@@ -17,18 +18,27 @@ import { AuthAuditEventType } from "@domain/identity"
 import type { ApiTokenAuditRequest } from "@server/api-tokens/api-tokens.ts"
 import type { PostVideoUpload } from "@server/blog/post-videos.ts"
 import {
+  deleteOrQueue,
   FILE_URL_SECONDS,
   FileRefusal,
   type FileStore,
+  type ServerFiles,
   type StoredPart,
 } from "@server/files/files.ts"
+import { queueFileDeletion } from "@server/files/upload-ledger.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import type postgres from "postgres"
 import type { AppDbBase } from "./db-base.ts"
+import type { PostVideoAssetFile } from "./blog-video-approval.ts"
 
 /** Options for {@link createBlogVideos}. */
 export interface BlogVideosOptions {
   db: Pick<AppDbBase, `postVideos` | `blogUploadTokens` | `begin`>
   files: FileStore
+  /** Where a cut's captions and thumbnail candidates are stored. */
+  assets: Pick<ServerFiles, `put` | `delete`>
+  /** The raw client, for the deletion queue of an object no row kept (`file_deletions`). */
+  sql: postgres.Sql
   /** Told when a clean-up that does not change the answer failed, such as aborting an old upload. */
   logError: (message: string, error: unknown) => void
 }
@@ -89,9 +99,38 @@ export interface BlogVideos {
    * (the current cut is another one).
    */
   writeReview(target: BlogVideoTarget, body: unknown): Promise<{ video: PostVideo }>
+  /**
+   * Stores `file` (WebVTT the route checked) under a new key and points the target's cut at it
+   * while it is a draft of number `cutVersion`. Throws `POST_NOT_FOUND` before storing anything,
+   * `VIDEO_NOT_FOUND`, `VIDEO_CUT_CHANGED` or `VIDEO_NOT_DRAFT` after deleting the stored object,
+   * or `FilesOffError`.
+   */
+  writeCaptions(
+    target: BlogVideoTarget,
+    cutVersion: number,
+    file: PostVideoAssetFile,
+  ): Promise<{ video: PostVideo }>
+  /**
+   * Stores `file` (an image the route checked) under a new key and sets the long video's thumbnail
+   * candidate `name` to it, in any status, when the cut is number `cutVersion`. Throws
+   * `INVALID_REQUEST` (a name that is none of `POST_VIDEO_THUMBNAIL_CANDIDATES`, or the Short)
+   * and `POST_NOT_FOUND` before storing anything, `VIDEO_NOT_FOUND` or `VIDEO_CUT_CHANGED` after
+   * deleting the stored object, or `FilesOffError`.
+   */
+  writeThumbnailCandidate(
+    target: BlogVideoTarget,
+    name: string,
+    cutVersion: number,
+    file: PostVideoAssetFile,
+  ): Promise<{ video: PostVideo }>
 }
 
 const EXTENSIONS = { "video/mp4": `mp4`, "video/webm": `webm` } as const
+const ASSET_EXTENSIONS: Readonly<Record<string, string>> = {
+  "text/vtt": `vtt`,
+  "image/jpeg": `jpg`,
+  "image/png": `png`,
+}
 
 const REFUSALS: Record<FileRefusal, () => BlogVideoError> = {
   [FileRefusal.Size]: () =>
@@ -104,7 +143,31 @@ const REFUSALS: Record<FileRefusal, () => BlogVideoError> = {
 }
 
 /** Builds the video upload operations over `options.db` and `options.files`. */
-export function createBlogVideos({ db, files, logError }: BlogVideosOptions): BlogVideos {
+export function createBlogVideos(
+  { db, files, assets, sql, logError }: BlogVideosOptions,
+): BlogVideos {
+  /**
+   * Stores `file` under a new key, runs `write` with it and keeps the object only when the answer
+   * is a cut; every other answer, and a throw, deletes it (or queues it when the store is down).
+   */
+  async function storeAsset<T extends object>(
+    target: BlogVideoTarget,
+    file: PostVideoAssetFile,
+    write: (key: string) => Promise<T | null>,
+  ): Promise<T | null> {
+    if (!(await db.postVideos.postExists(target.postId))) throw postNotFound()
+    const key = `blog/videos/${target.postId}/${uuidV7()}.${ASSET_EXTENSIONS[file.contentType]}`
+    await assets.put(key, file.bytes)
+    let kept = false
+    try {
+      const written = await write(key)
+      kept = written !== null && !(`cutChanged` in written) && !(`notDraft` in written)
+      return written
+    } finally {
+      if (!kept) await deleteOrQueue(assets, key, (objectKey) => queueFileDeletion(sql, objectKey))
+    }
+  }
+
   /** The open upload `uploadId` of the target, when the target's token started it. */
   async function openUpload(target: BlogVideoTarget, uploadId: string): Promise<PostVideoUpload> {
     const upload = await db.postVideos.findUpload(target.postId, target.kind)
@@ -288,6 +351,41 @@ export function createBlogVideos({ db, files, logError }: BlogVideosOptions): Bl
       }
       return { video: written }
     },
+
+    async writeCaptions(target, cutVersion, file) {
+      const written = await storeAsset(
+        target,
+        file,
+        (key) => db.postVideos.writeCaptions(target.postId, target.kind, cutVersion, key),
+      )
+      if (written === null) throw noCut()
+      if (`cutChanged` in written) throw cutChanged()
+      if (`notDraft` in written) {
+        throw new BlogVideoError(
+          `VIDEO_NOT_DRAFT`,
+          `This cut is approved or published; send a new cut to change its captions`,
+        )
+      }
+      return { video: written }
+    },
+
+    async writeThumbnailCandidate(target, name, cutVersion, file) {
+      if (!(POST_VIDEO_THUMBNAIL_CANDIDATES as readonly string[]).includes(name)) {
+        throw new BlogVideoError(`INVALID_REQUEST`, `Unknown thumbnail candidate ${name}`)
+      }
+      if (target.kind !== PostVideoKind.VIDEO) {
+        throw new BlogVideoError(`INVALID_REQUEST`, `Only the video has candidates, not the Short`)
+      }
+      const written = await storeAsset(
+        target,
+        file,
+        (key) =>
+          db.postVideos.writeThumbnailCandidate(target.postId, target.kind, cutVersion, name, key),
+      )
+      if (written === null) throw noCut()
+      if (`cutChanged` in written) throw cutChanged()
+      return { video: written }
+    },
   }
 
   async function abortQuietly(key: string, uploadId: string): Promise<void> {
@@ -324,6 +422,17 @@ function sortParts(
 
 function uploadNotFound(): BlogVideoError {
   return new BlogVideoError(`UPLOAD_NOT_FOUND`, `This upload is not open`)
+}
+
+function noCut(): BlogVideoError {
+  return new BlogVideoError(`VIDEO_NOT_FOUND`, `This post has no cut of this kind yet`)
+}
+
+function cutChanged(): BlogVideoError {
+  return new BlogVideoError(
+    `VIDEO_CUT_CHANGED`,
+    `A new cut arrived since this file was made; send the file of the current cut`,
+  )
 }
 
 function postNotFound(): BlogVideoError {
