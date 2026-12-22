@@ -11,6 +11,10 @@ import {
   umamiTargetUrl,
 } from "./tracking.ts"
 import type { TrackingTarget } from "./public-catalog.ts"
+import { createLogger } from "@spy4x/platform/universal/logger"
+
+/** A logger that hands every JSON line to `write` instead of printing it. */
+const noLog = (write: (line: string) => void = () => {}) => createLogger({ write })
 
 const SITE = `https://shop.example`
 const TOKEN = `umami-secret-token-0123456789`
@@ -154,7 +158,7 @@ describe(`tracking links: Umami`, () => {
     }) as typeof globalThis.fetch
     const links = createUmamiLinks(
       { url: `http://umami:3000`, publicUrl: `https://stats.example`, token: TOKEN },
-      { fetch, log: () => {} },
+      { fetch, log: noLog() },
     )
     expect(links.address(`AbCdEfGh_-1`)).toMatch(/^https:\/\/stats\.example\/.*AbCdEfGh_-1$/)
     await links.create({
@@ -196,7 +200,7 @@ describe(`tracking links: Umami`, () => {
       )) as typeof globalThis.fetch
     const links = createUmamiLinks({ url: UMAMI, publicUrl: UMAMI, token: TOKEN }, {
       fetch,
-      log: (line) => lines.push(line),
+      log: noLog((line) => lines.push(line)),
     })
     const made = await links.create({
       id: `019a2f6c-0c00-7000-8000-00000000c009`,
@@ -206,6 +210,7 @@ describe(`tracking links: Umami`, () => {
     })
     expect(made).toBe(false)
     expect(lines).toHaveLength(1)
+    expect(JSON.parse(lines[0])).toMatchObject({ level: `error`, msg: `Umami link not created` })
     expect(lines[0]).not.toContain(TOKEN)
   })
 })

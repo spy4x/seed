@@ -127,7 +127,6 @@ const REASONS: Record<ErrorReason, true> = {
   SLUG_TAKEN: true,
   SLUG_UNCHANGED: true,
   SOURCE_NOT_FOUND: true,
-  SUBSCRIPTION_RENEWS: true,
   TAG_LIMIT_REACHED: true,
   TAG_NAME_TAKEN: true,
   TAG_NOT_FOUND: true,

@@ -59,7 +59,7 @@ import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Personal API tokens (#167) against a real Postgres, through the real sign-in, the real token
+ * Personal API tokens against a real Postgres, through the real sign-in, the real token
  * service and both real routes: what the table keeps, who a token acts as and when it stops.
  *
  * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
@@ -125,8 +125,8 @@ const openLockout = {
 
 /** The API as `index.ts` mounts the parts this feature touches, with a clock the test moves. */
 /**
- * `countPasswords: false` checks every password without the account's count of wrong ones
- * (#406), for a test that sends more creates at once than the count lets through together.
+ * `countPasswords: false` checks every password without the account's count of wrong ones, for a
+ * test that sends more creates at once than the count lets through together.
  */
 async function buildApp(sql: postgres.Sql, { countPasswords = true } = {}) {
   const db = new AppDbBase({ sql })

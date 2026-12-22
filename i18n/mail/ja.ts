@@ -141,7 +141,7 @@ export default {
   "SubscriberIssue.inShort": "要点",
   "WeeklyDigestMail.subject": "今週のグループの動き",
   "WeeklyDigestMail.intro":
-    "前回のまとめ以降に、{host}のあなたのグループでほかのメンバーが行ったことです。",
+    "前回のダイジェスト以降に、{host}のグループであった、ほかのメンバーの動きをお知らせします。",
   "WeeklyDigestMail.group": "<strong>{group}</strong>：{changes}",
   "WeeklyDigestMail.created": {
     "other": "新しいメモ{count}件",
@@ -153,10 +153,10 @@ export default {
     "other": "新しいメンバー{count}人",
   },
   "WeeklyDigestMail.more": {
-    "other": "ほかに{count}件のグループにも動きがありました。",
+    "other": "ほかに{count}グループにも動きがありました。",
   },
   "WeeklyDigestMail.allGroups": "すべてのグループを見る",
   "WeeklyDigestMail.why":
-    "このメールは、週次まとめをオンにした方にお送りしています。ワンクリックでオフにできます：",
-  "WeeklyDigestMail.unsubscribe": "週次まとめをオフにする",
+    "このメールは、週次ダイジェストをオンにした方にお送りしています。ワンクリックでオフにできます：",
+  "WeeklyDigestMail.unsubscribe": "週次ダイジェストをオフにする",
 } satisfies Catalog
