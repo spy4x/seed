@@ -11,7 +11,7 @@ import {
 import { blogPostPath } from "@domain/blog"
 import type { JobHandler } from "../jobs/jobs.ts"
 import { readSiteUrl } from "../subscribers/subscribers.ts"
-import { autoPostTargets } from "./auto-post.ts"
+import { autoPostTargets, blogCoverUrl } from "./auto-post.ts"
 import type { BlogPostRow } from "./postgres-blog-repository.ts"
 
 /**
@@ -98,7 +98,7 @@ export function devtoArticle(
     .replace(ROOT_LINK, `](${siteUrl}/`)
     .trim()
   const tag = post.topic?.toLowerCase().replace(/[^a-z0-9]/g, ``) ?? ``
-  const cover = post.coverFile ? `${siteUrl}/blog/covers/${post.coverFile}` : post.coverUrl
+  const cover = blogCoverUrl(post, siteUrl)
   return {
     title: post.title,
     body_markdown: [

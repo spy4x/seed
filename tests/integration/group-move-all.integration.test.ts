@@ -5,18 +5,24 @@ import { GroupRole } from "@domain/groups"
 import { PostgresGroupRepository } from "@server/groups/postgres-group-repository.ts"
 import { PostgresGroupDataMover } from "@server/groups/postgres-group-data-mover.ts"
 import type { MovableAggregate } from "@server/groups/movable.ts"
+import { ImportStatus, ImportUndoCommand } from "@domain/imports"
+import { importMovable } from "@server/imports/import-movable.ts"
 import { noteMovable } from "@server/notes/note-movable.ts"
 import { PostgresNoteRepository } from "@server/notes/postgres-note-repository.ts"
+import { noteAttachmentKind } from "@server/notes/attachment-kind.ts"
+import { PostgresAttachmentRepository } from "@server/attachments/postgres-attachment-repository.ts"
 import { TAG_MAX_PER_GROUP } from "@domain/tags"
 import { AppDbBase, MOVABLE_AGGREGATES } from "../../apps/api/services/db-base.ts"
 import { NOTES_OFF } from "@server/notes/setup.ts"
 import { insertUser, runBlockedOnLock, withSchema } from "./group-team.ts"
+import { actor, handlers, saved } from "./import-helpers.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /**
  * Moving all of a group's data against a real Postgres: one transaction, rights in both groups on
  * locked rows, one change and one audit event per group, the target's cap, and nothing moved when
- * anything fails halfway. Needs `DB_*` (recipe in docs/handoff.md); it fails when they are missing.
+ * anything fails halfway. Needs `DB_*` (`test:integration:throwaway`); it fails when they are
+ * missing.
  */
 
 const NO_CAP = { maxNotes: null }
@@ -90,6 +96,19 @@ async function tagIdsOf(sql: postgres.Sql, noteId: string): Promise<string[]> {
   return (await sql<{ tagId: string }[]>`
     SELECT tag_id FROM note_tags WHERE note_id = ${noteId} ORDER BY tag_id
   `).map((row) => row.tagId)
+}
+
+/** Every import's group, by import id. */
+async function importGroups(sql: postgres.Sql): Promise<Map<string, string>> {
+  const rows = await sql<{ id: string; groupId: string }[]>`SELECT id, group_id FROM imports`
+  return new Map(rows.map((row) => [row.id, row.groupId]))
+}
+
+/** The titles of the live notes of `groupId`, sorted. */
+async function liveTitles(sql: postgres.Sql, groupId: string): Promise<string[]> {
+  return (await sql<{ title: string }[]>`
+    SELECT title FROM notes WHERE group_id = ${groupId} AND deleted_at IS NULL ORDER BY title
+  `).map((row) => row.title)
 }
 
 async function refusal(promise: Promise<unknown>): Promise<unknown> {
@@ -191,6 +210,49 @@ Deno.test("moving all of a group's data", async (t) => {
       },
     )
 
+    await t.step(
+      "moves a saved import with the group's data, so its undo trashes the notes in the target and leaves a third group's import alone",
+      async () => {
+        const app = new PostgresGroupDataMover(sql, MOVABLE_AGGREGATES)
+        const { owner, editor, from, to } = await seed(sql, [])
+        const third = uuidV7()
+        await new PostgresGroupRepository(sql).create({ id: third, name: "Third" }, owner)
+        const importId = await saved(sql, from, editor, "Imported A", "Imported B")
+        const thirdId = await saved(sql, third, owner, "Third A")
+
+        const result = await app.moveAll({ fromGroupId: from, toGroupId: to }, editor, NO_CAP)
+
+        expect(result).toEqual({ moved: 3, counts: { tags: 0, notes: 2, imports: 1 } })
+        expect(await importGroups(sql)).toEqual(
+          new Map([[importId, to], [thirdId, third]]),
+        )
+        const undone = await handlers(sql).undo(
+          new ImportUndoCommand({ actor: actor(editor), groupId: to, importId }),
+        )
+        expect(undone.status).toBe(ImportStatus.UNDONE)
+        expect(await liveTitles(sql, to)).toEqual([])
+        expect(await liveTitles(sql, third)).toEqual(["Third A"])
+      },
+    )
+
+    await t.step(
+      "is all or nothing for imports too: a failure after they moved leaves them in the source",
+      async () => {
+        const { editor, from, to } = await seed(sql, [])
+        const importId = await saved(sql, from, editor, "Imported A")
+        const failing: MovableAggregate = {
+          kind: "failing",
+          moveAll: () => Promise.reject(new Error("the last aggregate failed")),
+        }
+        const halfway = new PostgresGroupDataMover(sql, [noteMovable, importMovable, failing])
+
+        await refusal(halfway.moveAll({ fromGroupId: from, toGroupId: to }, editor, NO_CAP))
+
+        expect((await importGroups(sql)).get(importId)).toBe(from)
+        expect(await liveTitles(sql, from)).toEqual(["Imported A"])
+      },
+    )
+
     await t.step("needs an editor's rights in both groups, on locked rows", async () => {
       const { owner, editor, from, to } = await seed(sql, ["a"])
       const viewer = await insertUser(sql)
@@ -255,6 +317,78 @@ Deno.test("moving all of a group's data", async (t) => {
     )
 
     await t.step(
+      "refuses moving all data when attachments would take the target over its file or byte cap (#1605)",
+      async () => {
+        const app = new PostgresGroupDataMover(sql, MOVABLE_AGGREGATES)
+        const attachments = new PostgresAttachmentRepository(sql, noteAttachmentKind, [
+          noteAttachmentKind,
+        ])
+        const { owner, editor, from, to, ids, notes } = await seed(sql, ["a"])
+        const targetNote = (await notes.create(
+          { groupId: to, id: uuidV7(), title: "x", body: "" },
+          owner,
+          null,
+        )).note
+        const tagId = await insertTag(sql, from, "Work", editor)
+        const addFile = (groupId: string, recordId: string, size: number) => {
+          const id = uuidV7()
+          return attachments.add(
+            groupId,
+            {
+              id,
+              recordId,
+              userId: editor,
+              stagingKey: `uploads/tmp/${id}`,
+              name: `scan.pdf`,
+              contentType: `application/pdf`,
+              size,
+            },
+            `attachments/${id}`,
+            { maxFiles: null, maxBytes: null, maxPerRecord: 10 },
+            editor,
+          )
+        }
+        await addFile(from, ids[0], 150)
+        await addFile(to, targetNote.id, 100)
+        const input = { fromGroupId: from, toGroupId: to }
+
+        const overFiles = await refusal(
+          app.moveAll(input, editor, { maxNotes: null, maxAttachments: 1, storageBytes: null }),
+        )
+        expect(overFiles).toMatchObject({
+          code: "PLAN_LIMIT_REACHED",
+          entitlement: "maxAttachments",
+          limit: 1,
+          canUpgrade: false,
+        })
+        expect(await notes.count(from)).toBe(1)
+        expect((await tagsOf(sql, from)).map((tag) => tag.id)).toEqual([tagId])
+        expect(await eventKinds(sql, "audit_events", from)).toEqual([])
+
+        const overBytes = await refusal(
+          app.moveAll(input, owner, { maxNotes: null, maxAttachments: null, storageBytes: 200 }),
+        )
+        expect(overBytes).toMatchObject({
+          code: "PLAN_LIMIT_REACHED",
+          entitlement: "storageBytes",
+          limit: 200,
+          canUpgrade: true,
+        })
+        expect(await notes.count(from)).toBe(1)
+        expect((await tagsOf(sql, from)).map((tag) => tag.id)).toEqual([tagId])
+
+        const fits = await app.moveAll(input, editor, {
+          maxNotes: null,
+          maxAttachments: 2,
+          storageBytes: 250,
+        })
+        expect(fits.counts).toEqual({ tags: 1, notes: 1, imports: 0 })
+        expect(await attachments.usage(to)).toEqual({ files: 2, bytes: 250 })
+        expect(await attachments.usage(from)).toEqual({ files: 0, bytes: 0 })
+      },
+    )
+
+    await t.step(
       "the registered aggregates move every tag too, unused ones included, and leave the source none",
       async () => {
         const app = new PostgresGroupDataMover(sql, MOVABLE_AGGREGATES)
@@ -273,7 +407,7 @@ Deno.test("moving all of a group's data", async (t) => {
         const result = await app.moveAll({ fromGroupId: from, toGroupId: to }, editor, NO_CAP)
 
         // Work, Idle and Old changed group; Shared joined the target's "shared".
-        expect(result).toEqual({ moved: 5, counts: { tags: 4, notes: 1 } })
+        expect(result).toEqual({ moved: 5, counts: { tags: 4, notes: 1, imports: 0 } })
         expect(await tagsOf(sql, from)).toEqual([])
         expect(await tagsOf(sql, to)).toEqual([
           { id: idle, name: "Idle", version: 2 },

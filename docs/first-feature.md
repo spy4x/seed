@@ -1,7 +1,5 @@
 # Add your first feature
 
-> Also on the website: [seedsaas.com/docs/first-feature](https://seedsaas.com/docs/first-feature).
-
 This page walks you through a new kind of record, from the database to the screen, by copying
 notes. At the end, people in a group can list, add, edit and delete it, live on every open tab.
 
@@ -71,14 +69,17 @@ deno test --no-prompt --allow-read=. tests/migration-names.test.ts
    `apps/api/features/notes/`.
 2. Copy `apps/api/routes/notes.ts`, keeping only its list (`GET /`) route. Every write goes through
    the operations.
-3. Mount the route in `apps/api/index.ts`, before `/groups`.
+3. Export a `FeatureRoute` from `apps/api/features/projects/routes.ts` (copy
+   `apps/api/features/tags/routes.ts`, or `apps/api/features/notes/routes.ts` when it pages with a
+   cursor) and add it to `FEATURE_ROUTES` in `apps/api/features/feature-routes.ts`.
+   `apps/api/index.ts` mounts that list before `/groups`, so you do not edit `apps/api/index.ts`.
 4. Spread your operations into `operations` in `apps/api/services/realtimeHub.ts`.
 5. Map your domain error in `toRequestError` (`apps/api/services/realtime.ts`).
 
 Check it:
 
 ```sh
-deno test --no-prompt --allow-env=WS_NO_BUFFER_UTIL,WS_NO_UTF_8_VALIDATE apps/api/features/projects
+deno task test apps/api/features/projects
 ```
 
 ## 6. The screens

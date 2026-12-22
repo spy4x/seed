@@ -8,6 +8,7 @@ import {
   type GroupRole,
   type MoveAllAllowances,
 } from "@domain/groups"
+import type { FreeGroupCap } from "./free-group-cap.ts"
 
 /** What the export and import handlers run on. */
 export interface GroupFileHandlerDependencies {
@@ -16,6 +17,8 @@ export interface GroupFileHandlerDependencies {
   porter: GroupFilePorter
   /** The caps of the plan a new group starts on: the free plan's, or none while billing is off. */
   newGroupAllowances(): MoveAllAllowances
+  /** An imported group starts on the free plan, so the importer must have room for one more. */
+  freeGroupCap: FreeGroupCap
 }
 
 /**
@@ -46,10 +49,12 @@ export function createGroupImportCheckHandler(
 export function createGroupImportHandler(
   dependencies: GroupFileHandlerDependencies,
 ): CommandHandler<GroupImportCommand> {
-  return async ({ data }) =>
-    await dependencies.porter.importGroup(
+  return async ({ data }) => {
+    await dependencies.freeGroupCap(data.actor.userId)
+    return await dependencies.porter.importGroup(
       { file: data.file, name: data.name, requestId: data.requestId },
       data.actor.userId,
       dependencies.newGroupAllowances(),
     )
+  }
 }

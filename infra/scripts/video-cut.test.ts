@@ -1,6 +1,7 @@
 /// <reference lib="deno.ns" />
 import { expect } from "@std/expect"
 import type { RunCommandResult } from "@spy4x/platform/server/run-command"
+import { parsePostVideoReview } from "@domain/blog"
 import { type CutOptions, defaultModel, type Files, type Ports, videoCut } from "./video-cut.ts"
 
 /**
@@ -169,6 +170,7 @@ Deno.test("a first run transcribes, asks Claude, renders, levels the audio twice
       `titles.md`,
       `description.md`,
       `transcript.md`,
+      `review.json`,
       ...THUMBS,
     ]
   ) expect({ name, kept: f.files.has(`${OUT}/${name}`) }).toEqual({ name, kept: true })
@@ -185,6 +187,28 @@ Deno.test("a first run transcribes, asks Claude, renders, levels the audio twice
     expect({ name, kept: f.files.has(`${OUT}/${name}`) }).toEqual({ name, kept: false })
   }
   expect(f.files.get(`${OUT}/description.md`)).toContain(`0:00 Start\n`)
+})
+
+Deno.test("review.json holds the words, the keeps, every cut with its reason, the chapters, the Short and the titles, in a shape the server takes", async () => {
+  const f = fake()
+  await videoCut(options(), f.ports)
+  const review = JSON.parse(f.files.get(`${OUT}/review.json`)!)
+
+  expect(review.recordingSeconds).toBe(104)
+  expect(review.words.length).toBe(100)
+  expect(review.words[1]).toEqual({ start: 1, end: 1.5, text: `w1` })
+  // One 3 s gap is a silence cut; the edit list's filler sits before it, by start time.
+  expect(review.cuts).toEqual([
+    { start: 2.5, end: 3, reason: `filler` },
+    { start: 9.7, end: 12.8, reason: `silence` },
+    { start: 102.7, end: 104, reason: `silence` },
+  ])
+  expect(review.chapters).toEqual(EDIT_LIST.chapters)
+  expect(review.shorts).toEqual(EDIT_LIST.shorts)
+  expect(review.keeps.length).toBeGreaterThan(1)
+  expect(review.titles.length).toBeGreaterThan(0)
+  // The server accepts what the script writes.
+  expect(parsePostVideoReview({ cutVersion: 1, review }).review).toEqual(review)
 })
 
 Deno.test("a rerun reuses the transcript, the energy and the edit list and renders again", async () => {

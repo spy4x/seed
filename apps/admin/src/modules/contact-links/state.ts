@@ -46,6 +46,9 @@ export function createContactLinksState(
     errors: {},
     saving: false,
   })
+  // The id of the new link in the editor, made on its first save and kept until `open(null)`, so a
+  // save retried after a lost answer sends the same id and the server adds the link only once.
+  let draftId: string | null = null
 
   const state = {
     links,
@@ -69,6 +72,7 @@ export function createContactLinksState(
     /** Opens the editor on `id`, or on a new link when it is `null`. */
     open(id: string | null): void {
       const link = id === null ? null : state.find(id)
+      if (id === null) draftId = null
       editor.value = {
         id,
         value: link ? formOf(link) : BLANK,
@@ -114,7 +118,7 @@ export function createContactLinksState(
       }
       editor.value = { ...open, errors: {}, saving: true }
       const link = open.id === null ? null : state.find(open.id)
-      const id = link?.id ?? newId()
+      const id = link?.id ?? (draftId ??= newId())
       const body = { kind: open.value.kind, value: open.value.value, label: open.value.label }
       const result = link
         ? await request(`/api/admin/contact-links/${id}`, post({ ...body, version: link.version }))

@@ -6,12 +6,12 @@ title: "Wie man eine Command Palette mit Ctrl+K baut, die offline funktioniert"
 seoTitle: "Command Palette mit Ctrl+K bauen, die offline funktioniert"
 description: "Eine Command Palette mit Ctrl+K sollte die ganze App bedienen, Tippfehler und das falsche Tastaturlayout verzeihen und offline weiterlaufen. So baut Seed sie aus einer einzigen Liste von Befehlen."
 tldr:
-  - "Eine Command Palette sollte die App bedienen, nicht nur durchsuchen. Seiten, Anlege-Aktionen und Einstellungen sind Befehle, und eine Einstellung ändert sich, sobald Sie Enter drücken."
+  - "Eine Command Palette sollte die ganze App bedienen. Seiten, Anlege-Aktionen und Einstellungen sind Befehle, und eine Einstellung ändert sich, sobald Sie Enter drücken."
   - "Wortanfänge abgleichen, einen Tippfehler pro Wort erlauben und die Suche im anderen Tastaturlayout lesen. Dann findet „notse“ Notes und „ntvf“ Theme."
   - "Nie bei „No results“ enden. Anbieten, das Getippte anzulegen, die Kopie auf dem Gerät durchsuchen, wenn der Server nicht erreichbar ist, und abblenden, was eine Verbindung braucht."
   - "Eine reine Liste: Zustand der App hinein, Befehle heraus. Die Tasten kommen aus der einen Kürzelliste der App, sodass Palette und Kürzel-Dialog nie voneinander abweichen."
 topic: Im Detail
-intro: "Die Ctrl+K-Palette von Seed bedient die ganze App, findet Dinge trotz Tippfehlern und falschem Tastaturlayout und funktioniert auch ohne Netz weiter. Hier steht, was sie kann, und die eine Datei, aus der sie gebaut ist."
+intro: "Die Ctrl+K-Palette von Seed bedient die ganze App, findet Dinge trotz Tippfehlern und falschem Tastaturlayout und funktioniert auch ohne Netz weiter. Gebaut ist sie aus einer einzigen Datei."
 relatedFeature: shortcuts
 coverAlt: "Eine leere violette Taste leuchtet auf einem Schreibtisch neben einem ausgesteckten Kabel, und vier Papierkarten steigen von ihr auf, mit einem Mond, einer Sonne, einer Seite und einem Haus."
 author: Anton Shubin
@@ -21,14 +21,11 @@ newsletter: true
 ---
 
 Eine Command Palette (Befehlspalette) mit Ctrl+K (Strg+K), die offline funktioniert und die
-Menschen immer wieder benutzen, muss drei Dinge können. Sie bedient die App: Jede Seite, jedes „New…“ und jede Einstellung ist ein Befehl.
-Sie verzeiht, wie Menschen wirklich tippen: einen Tippfehler, ein halbes Wort, das falsche
+Menschen immer wieder benutzen, muss drei Dinge können. Sie bedient die App: Jede Seite, jedes
+„New…“ und jede Einstellung ist ein Befehl. Sie verzeiht, wie Menschen wirklich tippen: einen Tippfehler, ein halbes Wort, das falsche
 Tastaturlayout. Und sie führt nie in eine Sackgasse: Passt nichts, bietet sie an, das Getippte
 anzulegen, und ohne Netz durchsucht sie die Kopie auf Ihrem Gerät. In Seed kommt all das aus einer
 einzigen Liste von Befehlen in einer Datei.
-
-Dieser Beitrag ist für Entwickler, die Ctrl+K in ihre eigene Web-App einbauen. Ich zeige zuerst,
-was die Palette kann, und dann die Datei, aus der sie gebaut ist, mit dem echten Code.
 
 ![Die Command Palette von Seed mit „ntvf“ im Suchfeld. Die erste Zeile, hervorgehoben unter der Überschrift Commands, ist Theme, mit ihrem Abschnitt Settings in einer zweiten Zeile und ihrem aktuellen Wert „System“ daneben.](/shots/palette-dark-800.webp)
 
@@ -40,23 +37,22 @@ Bildschirm erscheinen.
 Öffnen Sie die Palette und tippen Sie nichts. Sie ist schon nützlich: Ihre letzten fünf Auswahlen
 unter Recent (zuletzt benutzt), die Befehle der Seite, auf der Sie gerade sind, Ihre neuesten
 Notizen und Create (Anlegen). Die meisten meiner eigenen Besuche in einer Palette heißen „bring mich
-zurück zu dem Ding“ oder „mach hier das Naheliegende“, und für beides sollte man nichts tippen
-müssen.
+zurück zu dem Ding“ oder „mach hier das Naheliegende“, und für beides sollten Sie nichts
+tippen müssen.
 
 Tippen Sie nur `>`, und sie listet alles auf, was die App kann, unter fünf Überschriften: This page,
 Go to, Create, Settings und Account. Tippen Sie etwas anderes, stehen die passenden Befehle
 gemeinsam unter einer Überschrift Commands (Befehle), jede Zeile mit ihrem Abschnitt, und Create
 folgt darunter. Ein paar Entscheidungen, die sich ausgezahlt haben:
 
-- **Einstellungen wirken sofort.** Tippen Sie `light`, drücken Sie Enter: Die Seite wird hell, und
-  die Palette bleibt offen. `dark`, Enter, und alles ist wie vorher. Kein Umweg über eine
+- Einstellungen wirken sofort. Tippen Sie `light` und drücken Sie Enter: Die Seite wird hell, und
+  die Palette bleibt offen. `dark`, Enter, und alles ist wie vorher. Sie müssen nie auf eine
   Einstellungsseite, nur um zu sehen, ob es Ihnen gefällt.
-- **Tasten stehen neben den Befehlen.** New note zeigt seine Taste, N, direkt in der Zeile. Ein
-  Kürzel aus zwei Tasten, etwa G, dann N für die Seite Notes, steht im Dialog Keyboard shortcuts,
-  der dieselbe Liste von Befehlen liest. Der Spickzettel ist eingebaut.
-- **`>` heißt: nur Befehle.** Beginnen Sie die Suche mit `>` und tippen Sie weiter: Notizen und
-  Gruppen bleiben aus dem Weg.
-- **Enter wartet auf die Antwort.** Die Palette gibt pro Suchanfrage eine Antwort, Notizen
+- Ein Befehl mit Taste zeigt sie in der Zeile, New note etwa das N. Ein Kürzel aus zwei Tasten,
+  etwa G, dann N für die Seite Notes, steht im Dialog Keyboard shortcuts, der dieselbe Liste von
+  Befehlen liest. Der Spickzettel ist eingebaut.
+- Eine Suche, die mit `>` beginnt, findet nur Befehle, und Notizen und Gruppen bleiben aus dem Weg.
+- Enter wartet auf die Antwort. Die Palette gibt pro Suchanfrage eine Antwort, Notizen
   eingeschlossen. Drücken Sie Enter, bevor der Server geantwortet hat, wartet sie, sodass Sie nie
   die Zeile öffnen, die vor einer halben Sekunde zufällig ganz oben stand.
 
@@ -89,7 +85,7 @@ Tippfehler. Die Nachsicht bei Tippfehlern schiebt also nie eine richtige Antwort
 
 Jeder Befehl trägt außerdem die Wörter, die Menschen ausprobieren, auf Englisch und Russisch. Notes
 reagiert auf „all notes“ und „заметки“, Activity auf „history“, „log“ und „audit“. Niemand erinnert
-sich, wie Sie die Seite genannt haben. Man erinnert sich, wie man sie selbst genannt hätte.
+sich, wie Sie die Seite genannt haben. Jeder erinnert sich, wie er sie selbst genannt hätte.
 
 Die übliche Alternative ist ein Fuzzy-Matcher, der beliebige Buchstaben akzeptiert, solange sie in
 der richtigen Reihenfolge vorkommen. Für eine Dateiauswahl ist er die bessere Wahl: Dort soll `gtn`
@@ -98,8 +94,8 @@ Buchstaben können Zeilen treffen, die mit dem Gemeinten nichts zu tun haben, un
 Wort ist, weiß er trotzdem nicht. Wortanfänge plus ein Tippfehler sind strenger, und das passt zu
 kurzen Namen, die Menschen vergeben haben.
 
-Ein Tippfehler pro Wort ist die Grenze. Zwei Tippfehler in einem Wort finden nichts: Es ist ein
-Matcher, kein Gedankenleser. Der Matcher steckt in einer gemeinsamen Bibliothek unter MIT-Lizenz,
+Ein Tippfehler pro Wort ist die Grenze. Zwei Tippfehler in einem Wort finden nichts, und damit
+kann ich leben: Ab dem zweiten Fehler würde er raten. Der Matcher steckt in einer gemeinsamen Bibliothek unter MIT-Lizenz,
 [`@spy4x/platform`](https://jsr.io/@spy4x/platform), die Sie auch ohne den Rest von Seed
 importieren können. Er bereitet die Namen jedes Befehls einmal vor, sodass ein Tastendruck nur noch
 die Sortierung kostet.
@@ -114,7 +110,7 @@ Tippen Sie `Palette demo`. So heißt nichts, also bietet der Abschnitt Create
 `New note: “Palette demo”` an. Enter öffnet das Formular für eine neue Notiz, mit ausgefülltem
 Titel. Ctrl+Enter überspringt das Formular: Die Notiz wird angelegt und geöffnet.
 
-Diese Zeilen werden aus der Suche gebaut, nie mit ihr abgeglichen, deshalb bekommt sie jeder Text:
+Diese Zeilen entstehen aus der Suche selbst, deshalb bekommt sie jeder Text:
 
 ```ts
 export function quickCreateRows(context: PaletteContext, query: string): PaletteOption[] {
@@ -137,10 +133,12 @@ was auch die Buttons auf der Seite anbieten würden.
 
 ## Wie bleibt sie offline benutzbar?
 
-Ohne Netz kann zweierlei schiefgehen: Die Suche hat niemanden, den sie fragen kann, und manche
-Befehle haben niemanden, der sie ausführt. Die Palette behandelt beides getrennt.
+Ohne Netz hat die Suche niemanden, den sie fragen kann, und manche Befehle haben niemanden, der
+sie ausführt. Die Palette behandelt beides getrennt.
 
-**Die Suche weicht aufs Gerät aus.** Die App von Seed hält ohnehin eine Kopie Ihrer Notizen in der
+### Die Suche nimmt die Kopie auf dem Gerät
+
+Die App von Seed hält ohnehin eine Kopie Ihrer Notizen in der
 lokalen Datenbank des Browsers (das ist
 [die Offline-first-Schicht](/blog/offline-first-preact-signals-local-database-sync), auf Englisch).
 Die Palette fragt zuerst den Server, und ist er nicht erreichbar, durchsucht sie stattdessen diese
@@ -163,12 +161,13 @@ return async (query, signal) => {
 
 Das ist
 [`apps/spa/src/state/search.ts`](https://github.com/spy4x/seed/blob/main/apps/spa/src/state/search.ts).
-Drei Details darin zählen:
+Rund um den Rückfall:
 
 - Die Überschrift wird zu „Notes on this device“ (Notizen auf diesem Gerät), damit Sie wissen,
   dass die Antwort älter sein kann als die des Servers.
 - Nur ein unerreichbarer Server löst den Rückfall aus. Eine Ablehnung, etwa durch das Rate Limit,
-  erscheint als Fehler. Sie hinter lokalen Ergebnissen zu verstecken, wäre höfliches Lügen.
+  erscheint als Fehler. Die Ablehnung hinter lokalen Ergebnissen zu verstecken, wäre
+  Schönfärberei.
 - Auf dem Gerät können noch Notizen einer Gruppe liegen, die Sie verlassen haben. Die Suche schaut
   nur in die Gruppen, zu denen Sie jetzt gehören.
 
@@ -178,7 +177,9 @@ Befehle, und sie verzeiht dieselben Ausrutscher. Schalten Sie in der Demo das Ne
 wird gefunden. Ebenso `зфдуееу`, dasselbe Wort auf dem
 russischen Layout getippt.
 
-**Befehle, die den Server brauchen, bleiben in der Liste.** Offline könnten „New group“ oder
+### Befehle, die den Server brauchen, bleiben abgeblendet in der Liste
+
+Offline könnten „New group“ oder
 „Delete my account“ still aus der Liste verschwinden. Dann würden Sie sich fragen, ob es die
 Funktion überhaupt gibt. Stattdessen bleiben sie, wo sie waren, abgeblendet, mit „Needs a
 connection“ (braucht eine Verbindung) daneben:
@@ -208,7 +209,7 @@ function needsServer(context: PaletteContext, option: PaletteOption): PaletteOpt
 New note und New tag stehen nicht auf dieser Liste. Sie funktionieren offline: Der Schreibvorgang
 wartet in einer Warteschlange und geht raus, sobald die Verbindung wieder da ist.
 
-## Wie ist sie gebaut? Eine Liste von Befehlen
+## Warum stehen alle Befehle in einer reinen Liste?
 
 Die ganze Registry ist
 [`libs/ui/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.ts).
@@ -259,8 +260,8 @@ andere wird geteilt.
 
 ## Wie fügt ein Produkt eigene Datensätze hinzu?
 
-Seed ist eine Vorlage, also muss die Palette Dinge finden, von denen ich nie gehört habe: Ihre
-Rechnungen, Kontakte, Projekte. Ein Produkt übergibt sie als Datensätze:
+Seed ist eine Vorlage, also muss die Palette Dinge finden, von denen ich nie gehört habe, etwa
+Ihre Rechnungen oder Kontakte. Ein Produkt übergibt sie als Datensätze:
 
 ```ts
 export interface PaletteRecord {

@@ -48,7 +48,7 @@ const servable = (sql: postgres.Sql) => sql`(images.id IS NULL OR variant.object
  * once each see the picture the other left.
  */
 export async function setUserPicture(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   userId: number,
   picture: StoredPicture | null,
 ): Promise<{ user: User; previous: string | null } | null> {

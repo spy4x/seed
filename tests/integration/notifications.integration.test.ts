@@ -20,8 +20,8 @@ import { insertUser, team, withSchema } from "./group-team.ts"
  * A person's inbox against a real Postgres built from schema.sql: the four writers create their
  * notification in the transaction of the change, the inbox is private to its owner, its pages do
  * not skip, a change reaches the live sockets only once committed, and the worker's cleanup deletes
- * read rows after 90 days. Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (recipe in
- * docs/handoff.md); it fails when they are missing.
+ * read rows after 90 days. Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME"
+ * (`test:integration:throwaway`); it fails when they are missing.
  */
 
 const NO_LIMITS = { maxMembers: null, memberRoles: true }

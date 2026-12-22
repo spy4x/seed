@@ -852,6 +852,9 @@ These routes prove ordinary REST and MPA parity. They dispatch the same notes CQ
 
 ### Access changes on open sockets (spy4x/template#110)
 
+Now described in [how-calls-travel.md](../how-calls-travel.md#access-changes-on-open-sockets); this
+copy is history.
+
 This is what is built; the steps above describe the offline device, this the online one.
 
 1. Every change that alters who may see a group, or what they may do in it, calls

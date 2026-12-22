@@ -5,9 +5,11 @@ import { UserRole } from "@domain/identity"
 import {
   type AdminBlogListResponse,
   type BlogChannel,
+  type BlogChannelKind,
   BlogChannelVersionConflictError,
   type BlogShare,
   BlogSharingError,
+  missingAutoPostKeys,
 } from "@domain/blog"
 import type { PostSharing } from "@server/blog/postgres-sharing-repository.ts"
 import type { APIContext } from "../../_types.ts"
@@ -121,6 +123,7 @@ function buildApp(
     read = sharing() as PostSharing | null,
     visits = { state: `off`, missing: [`UMAMI_URL`] } as WebsitePathVisits,
     linkedinExpiresAt = null as string | null,
+    autoPostMissingKeys = {} as Partial<Record<BlogChannelKind, string[]>>,
   } = {},
 ) {
   const calls: unknown[][] = []
@@ -156,6 +159,7 @@ function buildApp(
         sharing: service,
         siteUrl: SITE,
         linkedinExpiresAt,
+        autoPostMissingKeys,
         pathVisits: (
           path,
           since,
@@ -359,6 +363,21 @@ describe(`operator area: sharing routes`, () => {
     expect(list.linkedinExpiresAt).toBe(expiry)
     expect(page.linkedinExpiresAt).toBe(expiry)
     expect(JSON.stringify([list, page])).not.toMatch(/token|LINKEDIN_/i)
+  })
+
+  it(`sends the names of the missing auto-post keys and never a value`, async () => {
+    const secret = `mastodon-secret-value`
+    const env = { MASTODON_ACCESS_TOKEN: secret, MPA_DOMAIN: SITE }
+    const autoPostMissingKeys = missingAutoPostKeys({
+      get: (name) => env[name as keyof typeof env],
+    })
+    const { app } = buildApp(operator(), { autoPostMissingKeys })
+    const listText = await (await request(app, `GET`, `/channels`)).text()
+    const pageText = await (await request(app, `GET`, `/posts/${POST_ID}/sharing`)).text()
+
+    expect(JSON.parse(listText).autoPostMissingKeys.mastodon).toEqual([`MASTODON_INSTANCE_URL`])
+    expect(JSON.parse(pageText).autoPostMissingKeys.mastodon).toEqual([`MASTODON_INSTANCE_URL`])
+    expect(listText + pageText).not.toContain(secret)
   })
 
   it(`answers a version conflict with the current version`, async () => {

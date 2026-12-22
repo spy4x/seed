@@ -4,7 +4,8 @@ import { apiFetch } from "./api.ts"
 import { type LocalReads, localReads, noLocalReads } from "../modules.ts"
 import { READ_KEYS } from "./read-keys.ts"
 import { ReadRefused } from "@spy4x/realtime/read-cache"
-import { appText, failureText } from "../i18n.ts"
+import type { Message } from "@ui/message.ts"
+import { failureMessage } from "../i18n.ts"
 
 /** One page of the log as the API answers: `nextCursor` is `null` on the last page. */
 export interface ActivityPageResult {
@@ -32,7 +33,7 @@ export function createActivityStore(
   const nextCursor = signal<string | null>(null)
   const loading = signal(false)
   const loadingMore = signal(false)
-  const error = signal<string | null>(null)
+  const error = signal<Message | null>(null)
   let reads = 0
 
   /** Reads the first page of `id`'s log, replacing whatever the store shows. */
@@ -66,7 +67,7 @@ export function createActivityStore(
       show(page)
     } catch (cause) {
       if (read !== reads) return
-      error.value = failureText(cause, appText(`GroupActivity.loadFailed`))
+      error.value = failureMessage(cause, { key: `GroupActivity.loadFailed` })
     } finally {
       if (read === reads) loading.value = false
     }
@@ -91,7 +92,7 @@ export function createActivityStore(
       nextCursor.value = page.nextCursor
     } catch (cause) {
       if (read !== reads) return
-      error.value = failureText(cause, appText(`GroupActivity.loadMoreFailed`))
+      error.value = failureMessage(cause, { key: `GroupActivity.loadMoreFailed` })
     } finally {
       if (read === reads) loadingMore.value = false
     }

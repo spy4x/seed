@@ -18,6 +18,7 @@ export function wireGroupTransferHandler(
   },
 ): CommandHandler<GroupTransferCommand> {
   return createGroupTransferHandler(db.group, {
+    hasPassword: (userId) => signIn.hasPassword(userId),
     checkPassword: (userId, password) => signIn.checkPassword(userId, password),
     emit: (event) => eventBus.emit(event),
   })

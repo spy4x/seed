@@ -22,10 +22,8 @@ export default {
   "SiteFooter.source": "الشيفرة على GitHub",
   "SiteFooter.issue": "أبلغ عن مشكلة",
   "SiteFooter.quickStart": "البدء السريع",
-  "SiteFooter.apiDocs": "توثيق API",
   "SiteFooter.docs": "التوثيق",
   "SiteFooter.changelog": "سجل التغييرات",
-  "SiteFooter.status": "ما يعمل اليوم",
   "SiteFooter.company": "الشركة",
   "SiteFooter.hire": "للمؤسسين",
   "SiteFooter.about": "عن أنطون",
@@ -56,6 +54,7 @@ export default {
   "ErrorPage.hire": "دعني أبني منتجك",
   "ErrorPage.report": "إذا أوصلك إلى هنا رابطٌ في هذا الموقع، <issues>فأخبرني على GitHub</issues>.",
   "ErrorPage.retry": "إعادة المحاولة",
+  "ErrorPage.suggestions": "ربما كنت تبحث عن",
   "SubscribeFailure.subscribe": "تعذّر إرسال الرابط",
   "SubscribeFailure.confirm": "تعذّر تأكيد اشتراكك. حاول مرة أخرى بعد دقيقة.",
   "SubscribeFailure.unsubscribe": "تعذّر إلغاء اشتراكك. حاول مرة أخرى بعد دقيقة.",
@@ -67,6 +66,10 @@ export default {
   "SubscribeForm.email": "البريد الإلكتروني",
   "SubscribeForm.sending": "جارٍ الإرسال…",
   "SubscribeForm.submit": "اشترك",
+  "SubscribeForm.botCheckHandoff": "خطوة أخيرة: بعد اجتياز التحقق أدناه، اضغط «اشترك» مرة أخرى.",
+  "SubscribeForm.botCheckRefused": "أكّد أنك إنسان، ثم حاول مرة أخرى.",
+  "SubscribeForm.botCheckNoScript":
+    "يحتاج التحقق من الروبوتات إلى JavaScript. فعّله في متصفحك لتشترك.",
   "SubscriptionConfirm.askAgain": "اطلب رابطًا جديدًا",
   "SubscriptionConfirm.doneTitle": "تم اشتراكك",
   "SubscriptionConfirm.doneText":
@@ -133,7 +136,7 @@ export default {
     "كيف تترابط أجزاء Seed: تطبيق الويب والموقع يتصلان بالـAPI، والـAPI يكتب كل تغيير وأحداثه في Postgres، والعامل يرسل البريد والإشعارات انطلاقًا من تلك الأحداث. وكل ذلك يعمل على خادم واحد.",
   "Home.title": "Seed: قالب SaaS المجاني المبني على معايير الويب",
   "Home.description":
-    "Seed قالب SaaS مجاني بترخيص MIT: إنشاء الحساب، والمجموعات، والمدفوعات، ولوحة إدارة، وتطبيق يعمل دون اتصال. وقد بُني عليه Pursekin وRingmaster.",
+    "Seed قالب SaaS مجاني بترخيص MIT: إنشاء الحساب، والمجموعات، والمدفوعات، ولوحة إدارة، وتطبيق يعمل دون اتصال. وقد بُني عليه Pursekin وIssuemill.",
   "HomeStatus.signIn":
     "إنشاء حساب، وتسجيل الدخول، وتأكيد البريد الإلكتروني، وإعادة تعيين كلمة المرور، وتسجيل الدخول عبر Google وGitHub، ومفاتيح المرور، ورموز تسجيل الدخول عبر البريد، والتحقق بخطوتين عبر تطبيق مصادقة",
   "HomeStatus.guests":
@@ -141,12 +144,13 @@ export default {
   "HomeStatus.groups": "مجموعات بأعضاء وأدوار ودعوات ونقل للملكية",
   "HomeStatus.export":
     "تصدير مجموعة إلى ملف، واستيراده كمجموعة جديدة، واستيراد الملاحظات من ملف CSV",
-  "HomeStatus.attachments": "إرفاق الصور وملفات PDF بالملاحظات، ضمن المساحة التي تتيحها كل خطة",
+  "HomeStatus.attachments": "إرفاق الصور وملفات PDF بالملاحظات، حتى حدّ التخزين في كل خطة",
   "HomeStatus.billing": "فوترة لكل عضو مع فترات تجريبية، عبر Stripe",
   "HomeStatus.account":
     "صورة الملف الشخصي، وقائمة الأجهزة المسجّل دخولها، وتنزيل نسخة من بياناتك، وحذف الحساب مع مهلة 7 أيام للتراجع",
   "HomeStatus.tokens": "رموز API مميزة شخصية",
   "HomeStatus.realtime": "التحديث الفوري، والتطبيق دون اتصال، وإشعارات الويب",
+  "HomeStatus.digest": "ملخص أسبوعي بالبريد لما تغيّر في مجموعاتك، متوقف حتى يشغّله الشخص بنفسه",
   "HomeStatus.telegram": "بوت Telegram: إشعارات في محادثة، وأوامرك الخاصة في ملف واحد",
   "HomeStatus.admin": "لوحة الإدارة",
   "HomeStatus.website": "عامل صندوق الصادر، والنشرة البريدية، وهذا الموقع",
@@ -170,15 +174,15 @@ export default {
     "نعم. ترخيص MIT يسمح بذلك، وهكذا أستخدمه أنا أيضًا. ولا يحتاج عميلك إلى ترخيص خاص به.",
   "HomeFaq.productionQuestion": "هل هو جاهز للإنتاج؟",
   "HomeFaq.productionAnswer":
-    "نعم. أشغّل عليه اثنين من منتجاتي، Pursekin وRingmaster، وكل تغيير يُختبَر قبل دمجه وبعده. بعض الأجزاء لم تُبنَ بعد: <status>اطّلع على القائمة</status>.",
+    "نعم. أشغّل عليه اثنين من منتجاتي، Pursekin وIssuemill، وكل تغيير يُختبَر قبل دمجه وبعده. بعض الأجزاء لم تُبنَ بعد: <status>اطّلع على القائمة</status>.",
   "HomeFaq.buildQuestion": "لست مطوّرًا. هل يمكنك أن تبنيه لي؟",
   "HomeFaq.buildAnswer":
-    "نعم. أبني منتجات على Seed ابتداءً من {price}، وكل شيء فيها باسمك. <link>اطّلع على ما تحصل عليه</link>",
+    "نعم. أبني منتجات على Seed ابتداءً من {price}، وكل شيء فيها باسمك. <link>اطّلع على ما تحصل عليه</link>.",
   "HomeHero.title": "كل ما يحتاجه تطبيقك قبل ميزته الأولى",
   "HomeHero.lead":
     "Seed قالب SaaS مجاني تعمل عليه منتجات حقيقية. إنشاء الحساب والمدفوعات والمجموعات ولوحة الإدارة تعمل من الآن، فلا تبني إلا ما يميّز منتجك عن غيره.",
   "HomeHero.founders":
-    "لست مطوّرًا؟ أبني منتجات على Seed لروّاد الأعمال. <link>اطّلع على ما تحصل عليه وكم يكلّف</link>",
+    "لست مطوّرًا؟ أبني منتجات على Seed لروّاد الأعمال. <link>اطّلع على ما تحصل عليه وكم يكلّف</link>.",
   "HomeHero.stack": "ترخيص MIT · Deno أو Node أو Bun · خادم واحد مع Docker Compose",
   "HomeHero.github": "عرض على GitHub",
   "HomeHero.demoTitle": "Seed في دقيقة، من git clone إلى لوحة الإدارة",
@@ -186,8 +190,6 @@ export default {
     "عرض مدته دقيقة واحدة مع ترجمة وموسيقى: استنسخ، شغّل، اكتب ملاحظة، افتح لوحة الإدارة.",
   "HomeHero.aiPrompt":
     "أنشئ منتجي الجديد «Acme» انطلاقًا من https://github.com/spy4x/seed وشغّله محليًا",
-  "HomeFeatures.billingAlt":
-    "خطة مجموعة تجريبية في تطبيق العرض، بأسعار العرض التوضيحية: خطة Pro مع تاريخ تجديدها، 36.00 € شهريًا، لأربعة أعضاء بسعر 9.00 € لكل عضو، بمن فيهم المالك.",
   "HomeFeatures.eyebrow": "ما تحصل عليه",
   "HomeFeatures.title": "ما يعمل بالفعل",
   "HomeFeatures.lead":
@@ -197,7 +199,7 @@ export default {
   "HomeFeatures.signInAlt":
     "صفحة الأمان في الملف الشخصي: كلمة المرور، وزر «إضافة مفتاح مرور»، والتحقق بخطوتين مفعّلًا، وبداية قائمة الأجهزة المسجّلة الدخول.",
   "HomeFeatures.signInText":
-    "ينشئ الناس حساباتهم بالبريد الإلكتروني أو Google أو GitHub أو مفتاح مرور. ويمكنهم إضافة خطوة ثانية عبر تطبيق مصادقة، وتسجيل الخروج من أي جهاز.",
+    "يسجّل الناس الدخول بالبريد الإلكتروني أو Google أو GitHub أو مفتاح مرور. ويمكنهم إضافة خطوة ثانية عبر تطبيق مصادقة، وتسجيل الخروج من أي جهاز.",
   "HomeFeatures.billingTitle": "المدفوعات",
   "HomeFeatures.billingLink": "كيف تعمل الفوترة",
   "HomeFeatures.billingText":
@@ -208,8 +210,6 @@ export default {
     "يظهر أي تغيير فورًا على كل شاشة مفتوحة. ويُثبَّت التطبيق على الهاتف أو الكمبيوتر، ويفتح دون إنترنت، ويرسل تغييراتك حين يعود الاتصال.",
   "HomeFeatures.groupsTitle": "مجموعات بأدوار",
   "HomeFeatures.groupsLink": "كيف تعمل المجموعات",
-  "HomeFeatures.groupsAlt":
-    "أعضاء مجموعة مع دور كل منهم، وزر لدعوة الآخرين، وقائمة أحد الأعضاء مفتوحة: «تعيين قارئًا»، «تعيين مسؤولًا»، «إزالة من المجموعة».",
   "HomeFeatures.groupsText":
     "يبدأ كل حساب بمجموعة. ادعُ الآخرين، وامنح كلًّا منهم دورًا من قارئ إلى مالك، واستعد أي مجموعة محذوفة خلال 30 يومًا.",
   "HomeFeatures.adminTitle": "لوحة إدارة",
@@ -222,7 +222,7 @@ export default {
     "هذا الموقع هو المثال: صفحة رئيسية، وصفحة أسعار، وصفحات قانونية، ونشرة بريدية، بتسع لغات.",
   "HomeFeatures.all": "كل الميزات، مع لقطات الشاشة وحالة كل منها",
   "HomeServer.text":
-    "يعمل Seed على أي خادم Linux تستأجره. يشغّل Compose الـAPI والعامل وتطبيق الويب وPostgres وValkey وTraefik مع شهادات تلقائية. تذهب المقاييس والسجلات إلى VictoriaMetrics وVictoriaLogs مع Grafana فوقهما، وتحفظ حاوية النسخ الاحتياطي نسخة مشفّرة من قاعدة البيانات كل يوم. ويمكن لعدة منتجات أن تتشارك خادمًا واحدًا. لا شيء يحاسبك على كل طلب، لذا لن تكلّفك ذروة الزيارات شيئًا إضافيًا.",
+    "يشغّل Docker Compose الـAPI والعامل وتطبيق الويب وPostgres وValkey وTraefik مع شهادات تلقائية. تذهب المقاييس والسجلات إلى VictoriaMetrics وVictoriaLogs مع Grafana فوقهما، وتحفظ حاوية النسخ الاحتياطي نسخة مشفّرة من قاعدة البيانات كل يوم. لا شيء يحاسبك على كل طلب، لذا لن تكلّفك ذروة الزيارات شيئًا إضافيًا.",
   "HomeServer.skip":
     "تجاوز Seed إن كنت تريد الدوال بلا خادم (serverless) أو Vercel: فهو مصمّم لخادم تتحكم فيه.",
   "HomeQuickStart.agent": "أو اطلب من وكيل الذكاء الاصطناعي: <prompt></prompt>.",
@@ -363,15 +363,45 @@ export default {
     "الخادم بسعر مزوّد الاستضافة، ورسوم Stripe على كل دفعة، وخدمة بريد إلكتروني إن احتجت إليها. أما Seed نفسه فمجاني.",
   "ForFounders.endTitle": "أخبرني بفكرتك",
   "ForFounders.endText": "مكالمة مجانية مدتها 30 دقيقة. وإن لم يكن Seed مناسبًا لك، فسأقول لك ذلك.",
-  "BuiltOnSeed.eyebrow": "يعمل على Seed",
+  "BuiltOnSeed.eyebrow": "مبنيّ على Seed",
   "BuiltOnSeed.title": "منتجان من منتجاتي مبنيان عليه",
   "BuiltOnSeed.pursekin":
     "تطبيق لتتبّع الأموال لشخص أو لعائلة، بأي مزيج من العملات. عرضه التجريبي مفتوح، والتسجيل بدعوة فقط حاليًا.",
   "BuiltOnSeed.pursekinDemo": "افتح العرض التجريبي لـPursekin",
-  "BuiltOnSeed.ringmaster":
+  "BuiltOnSeed.issuemill":
     "يشغّل وكلاء البرمجة بالذكاء الاصطناعي لديّ على مشكلات GitHub، مع مراجعة قبل دمج أي تغيير. أستخدمه كل يوم، ولا يقبل مستخدمين جددًا بعد.",
-  "BuiltOnSeed.ringmasterLink": "عن Ringmaster",
+  "BuiltOnSeed.issuemillLink": "عن Issuemill",
   "BuiltOnSeed.status": "ما يعمل اليوم وما لم يُبنَ بعد",
+  "BuiltOnSeed.all": "كل المنتجات المبنية على Seed",
+  "SiteFooter.builtWith": "مبنيّ على Seed",
+  "BuiltWith.title": "مبنيّ على Seed: منتجات تعمل عليه",
+  "BuiltWith.description":
+    "منتجان من منتجاتي، Pursekin وIssuemill، مبنيان على Seed، قالب SaaS المجاني. اطّلع على ما قدّمه Seed لكلٍّ منهما وما أضافه كلٌّ منهما.",
+  "BuiltWith.crumb": "مبنيّ على Seed",
+  "BuiltWith.heading": "منتجات مبنية على Seed",
+  "BuiltWith.lead":
+    "المنتجان هنا كلاهما من منتجاتي. أبنيهما على Seed، لذا أُصلح كل نقص أواجهه في Seed أولًا. إليك ما أخذه كلٌّ منهما منه وما أضافه.",
+  "BuiltWith.gave": "ما قدّمه Seed",
+  "BuiltWith.added": "ما أضافه",
+  "BuiltWith.visit": "زُر <name>{site}</name>",
+  "BuiltWith.demo": "افتح العرض التجريبي",
+  "BuiltWith.code": "الشيفرة المصدرية على GitHub",
+  "BuiltWith.end": "هل تريد بناء منتجك؟ <link>ابدأ منتجًا من Seed</link>",
+  "BuiltWith.pursekin": "تطبيق لتتبّع الأموال لشخص أو لعائلة، بأي مزيج من العملات.",
+  "BuiltWith.pursekinStatus":
+    "يُفتح العرض التجريبي دون حساب. والتسجيل بدعوة فقط إلى أن تُطلق نسخته السحابية المدفوعة.",
+  "BuiltWith.pursekinGave":
+    "تسجيل الدخول، والأسر كمجموعات بأدوار، والمزامنة الفورية على كل جهاز، والتطبيق الذي يعمل دون اتصال، وتسع لغات، ولوحة الإدارة، والنشر على خادم واحد.",
+  "BuiltWith.pursekinAdded":
+    "حسابات بأي عملة بمجموع واحد، والميزانيات، والتحويلات، والمدفوعات المتكررة، والتصدير إلى جدول بيانات، وبوت على Telegram.",
+  "BuiltWith.pursekinAlt":
+    "نظرة Pursekin العامة على أسرة تجريبية خلال آخر 30 يومًا: دخل 3,800.00 يورو، وإنفاق 1,534.20 يورو، ومتبقٍّ 2,265.80 يورو.",
+  "BuiltWith.issuemill":
+    "يشغّل وكلاء البرمجة بالذكاء الاصطناعي لديّ على مشكلات GitHub، مع مراجعة قبل دمج أي تغيير.",
+  "BuiltWith.issuemillStatus": "أستخدمه كل يوم. لا يقبل مستخدمين جددًا بعد، وشيفرته المصدرية خاصة.",
+  "BuiltWith.issuemillGave": "تسجيل الدخول، ولوحة الإدارة، وموقعه بتسع لغات، والنشر على خادم واحد.",
+  "BuiltWith.issuemillAdded":
+    "التقاط المشكلات، وتشغيل الوكلاء، والمراجعة قبل كل دمج، ولوحة متابعة لكل تشغيل.",
   "TwoPaths.title": "طريقتان للبدء",
   "TwoPaths.selfTitle": "ابنِه بنفسك",
   "TwoPaths.selfText": "مجاني بترخيص MIT، مع كل الميزات.",
@@ -407,6 +437,7 @@ export default {
     "other": "أول {count} يوم مجانًا",
   },
   "DemoPlans.start": "في العرض تبدأ بالخطة المجانية، وتغيّر الخطة من صفحة الفوترة في مجموعتك.",
+  "DemoPlans.tax": "تشمل الأسعار ضريبة القيمة المضافة وضريبة المبيعات حيثما تنطبق.",
   "DemoPlan.freeDescription": "للتجربة والاستكشاف.",
   "DemoPlan.freeNotes": "حتى 10 ملاحظات",
   "DemoPlan.freeMembers": "حتى 3 أعضاء",
@@ -468,7 +499,7 @@ export default {
   "FeatureBilling.fact3": "مهلة سماح بعد فشل الدفع، مدتها 7 أيام افتراضيًا",
   "FeatureBilling.fact4": "حدود الخطة تُفحص على الخادم، لا في التطبيق وحده",
   "FeatureBilling.notYet1": "مزوّدو دفع غير Stripe",
-  "FeatureBilling.code": "اقرأ docs/billing.md",
+  "FeatureBilling.code": "اقرأ دليل الفوترة",
   "FeaturePrivacy.nav": "الخصوصية",
   "FeaturePrivacy.title": "حسابات يمكن مغادرتها",
   "FeaturePrivacy.lead":
@@ -533,7 +564,7 @@ export default {
   "FeatureOffline.fact1": "نسخة IndexedDB من كل قائمة، وقائمة انتظار للكتابة بمفاتيح منع التكرار",
   "FeatureOffline.fact2": "«الاحتفاظ بنسختي» أو «استخدام نسخة الخادم» لكل تعارض",
   "FeatureOffline.fact3": "أوقفه بإعداد واحد، أو أزله: احذف مجلدًا واحدًا واتبع قائمة خطوات مكتوبة",
-  "FeatureOffline.code": "اقرأ docs/offline.md",
+  "FeatureOffline.code": "اقرأ دليل العمل دون اتصال",
   "FeatureShortcuts.nav": "اختصارات لوحة المفاتيح",
   "FeatureShortcuts.title": "اختصارات لوحة المفاتيح في التطبيق ولوحة الإدارة",
   "FeatureShortcuts.lead":
@@ -546,7 +577,7 @@ export default {
   "FeatureShortcuts.fact4": "في لوحة الإدارة، G ثم حرف يفتح كل وحدة",
   "FeatureShortcuts.code": "اقرأ شيفرة الاختصارات",
   "FeaturePush.nav": "الإشعارات",
-  "FeaturePush.title": "إشعارات في التطبيق، وعلى الهاتف وسطح المكتب وTelegram",
+  "FeaturePush.title": "إشعارات في التطبيق، وعلى الهاتف وسطح المكتب وTelegram، مع ملخص أسبوعي",
   "FeaturePush.lead":
     "يتلقى الناس إشعارًا حين يُدعون، أو يُمنحون دورًا جديدًا، أو تُنقل إليهم ملكية مجموعة: في التطبيق، وبإشعارات الويب على الهاتف أو سطح المكتب، وفي Telegram بعد ربطه.",
   "FeaturePush.fact1": "إشعارات الويب بمفاتيحك الخاصة، يولّدها أمر واحد: deno task vapid-key:create",
@@ -554,6 +585,8 @@ export default {
   "FeaturePush.fact3": "اشتراك كل جهاز في الإشعارات مدرج في الملف الشخصي",
   "FeaturePush.fact4":
     "بوت Telegram، معطّل حتى تضبط رمزه: يُربط برمز لمرة واحدة، وتُضاف أوامر منتجك في ملف واحد",
+  "FeaturePush.fact5":
+    "ملخص أسبوعي بالبريد لما تغيّر في مجموعاتك، متوقف حتى يشغّله الشخص بنفسه: يختار اليوم والساعة والمنطقة الزمنية في ملفه الشخصي",
   "FeaturePush.code": "اقرأ شيفرة خدمة إشعارات الويب",
   "FeatureWorker.nav": "المهام في الخلفية",
   "FeatureWorker.title": "مهام تصمد أمام الأعطال",
@@ -631,7 +664,7 @@ export default {
   "FeatureWebsite.lead":
     "هذا الموقع نفسه: سريع، يُعرض من الخادم، ويمكن استخدامه مع تعطيل JavaScript، وفيه الأسعار والصفحات القانونية والمدونة والنشرة البريدية.",
   "FeatureWebsite.fact1": "Preact يُعرض على الخادم ويُبنى بـ Vite، وكل إجراء رابط أو نموذج حقيقي",
-  "FeatureWebsite.fact2": "الأسعار مقروءة من كتالوج خطط التطبيق",
+  "FeatureWebsite.fact2": "جدول خطط مقروء من كتالوج خطط التطبيق، جاهز لصفحة الأسعار لديك",
   "FeatureWebsite.fact3": "نشرة بريدية بتأكيد مزدوج، وإلغاء اشتراك بنقرة واحدة، ورسائل بلغة القارئ",
   "FeatureWebsite.fact4":
     "مدونة تُكتب من لوحة الإدارة، بمقالات بكل لغة وترجماتها، ومواضيع، ورسوم تفاعلية يجرّبها القارئ، وموجز RSS، وبيانات منظَّمة للمقالات، وروابط قديمة تنقل القارئ إلى الرابط الجديد عند تغيير رابط المقالة، وصور غلاف في قوائم المقالات، ونسخة اختيارية على Dev.to تشير إلى المقالة الأصلية، ونشر تلقائي على Telegram وMastodon وBluesky وHashnode وLinkedIn، وإشعار IndexNow، معطّل حتى تضبط مفتاحه، يُبلغ Bing ومحركات بحث أخرى فورًا بكل مقالة جديدة أو معدَّلة",
@@ -677,7 +710,7 @@ export default {
     "لا. Seed مبني على Postgres: ترحيلاته واستعلاماته واختبارات التكامل فيه تفترض وجوده.",
   "FeaturesFaq.nativeQuestion": "هل يمكن إصدار Seed كتطبيق للهاتف أو لسطح المكتب؟",
   "FeaturesFaq.nativeAnswer":
-    "ليس كتطبيق في المتاجر بعد. اليوم يُثبَّت تطبيق الويب من المتصفح على الهواتف وأجهزة سطح المكتب ويفتح دون شبكة، وتطبيقات Android وسطح المكتب مخطط لها.",
+    "نعم، على الهواتف. يأتي Seed مع تطبيقَي Android وiOS يفتحان تطبيق الويب المستضاف لديك: تبنيهما من المستودع وتنشرهما على Google Play وApp Store باسمك. ويُثبَّت تطبيق الويب أيضًا من المتصفح على الهواتف وأجهزة سطح المكتب ويفتح دون شبكة. تطبيق سطح المكتب مخطط له.",
   "FeatureWebsite.fact9":
     "كل صفحة بتسع لغات، ولكل منها عنوان خاص مع روابط hreflang، أما الصفحات القانونية فتبقى بالإنجليزية",
   "FeatureTeams.alt": "سجل نشاط مجموعة: من أضاف أي ملاحظة أو وسم ومتى، مع رابط لفتح كل ملاحظة.",
@@ -685,7 +718,8 @@ export default {
     "تبويب «الفوترة» لمجموعة تجريبية، بأسعار العرض التوضيحية: خطة Pro مع تاريخ تجديدها، 36.00 € شهريًا، لأربعة أعضاء بسعر 9.00 € لكل عضو، بمن فيهم المالك، مع أزرار لتغيير البطاقة وعرض الفواتير وإلغاء الخطة.",
   "FeaturePush.alt":
     "صفحة الإشعارات: ثلاثة إشعارات غير مقروءة عن مالك جديد لمجموعة، وتغيير دور، ودعوة، وكل صف يفتح ما يخصه.",
-  "FeatureBilling.catalog": "الخطط في ملف كتالوج واحد، و<pricing>صفحة الأسعار</pricing> تقرأ منه",
+  "FeatureBilling.catalog":
+    "الخطط في ملف كتالوج واحد، و<pricing>جدول الخطط أدناه</pricing> مأخوذ منه",
   "Features.title": "ميزات Seed: المصادقة، والمجموعات، والفوترة، والعمل دون اتصال، ولوحة الإدارة",
   "Features.description":
     "ما يقدمه Seed: التحقق بخطوتين وتسجيل الدخول عبر الحسابات الاجتماعية، ومجموعات بأدوار، وفوترة Stripe لكل عضو، وتحديث فوري، وتطبيق يعمل دون اتصال، ولوحة إدارة، ومراقبة، ونسخ احتياطي.",
@@ -827,7 +861,7 @@ export default {
   "AdminVideo.label": "لوحة إدارة Seed، فيديو مدته {seconds} ثانية {sound}",
   "AdminVideo.stillAlt":
     "شاهد فيديو لوحة الإدارة: صفحة المستخدمين، تعرض أشخاصًا مختلقين مع دور كل منهم وحالته وآخر ظهور له.",
-  "Compare.title": "Seed مقابل ShipFast وSupastarter وMakerkit وOpen SaaS",
+  "Compare.title": "مقارنة قوالب SaaS الجاهزة: Seed وخمسة قوالب أخرى",
   "Compare.description":
     "مقارنة صريحة ومؤرخة بين قوالب SaaS الجاهزة: السعر، والترخيص، والاستضافة، والتحقق بخطوتين، والمجموعات، والفوترة لكل عضو، ولوحة الإدارة، والعمل دون اتصال. مع روابط المصادر.",
   "CompareRow.free": "مجاني الاستخدام",
@@ -849,8 +883,8 @@ export default {
   "CompareRow.i18nNote": "Seed: {languages}",
   "CompareRow.jobs": "مهام في الخلفية",
   "CompareRow.uploads": "رفع الملفات",
-  "CompareRow.uploadsNote":
-    "Seed: صور وملفات PDF في الملاحظات، وصور الملفات الشخصية. Makerkit: حزمة Supabase فقط",
+  "CompareRow.uploadsNoteSeed": "Seed: صور وملفات PDF في الملاحظات، وصور الملفات الشخصية",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit: حزمة Supabase فقط",
   "CompareRow.blog": "مدونة",
   "CompareRow.audit": "سجل التدقيق",
   "CompareRow.realtime": "تحديثات فورية",
@@ -859,7 +893,10 @@ export default {
   "CompareRow.offline": "تطبيق يعمل دون اتصال",
   "CompareRow.offlineNote": "يحفظ التعديلات دون اتصال في قائمة انتظار",
   "CompareRow.ops": "المراقبة والنسخ الاحتياطي",
-  "CompareRow.opsNote": "Supastarter وMakerkit: Sentry، دون ذكر للنسخ الاحتياطي",
+  "CompareRow.opsNoteSupastarter": "Supastarter: Sentry، دون ذكر للنسخ الاحتياطي",
+  "CompareRow.opsNoteMakerkit": "Makerkit: Sentry، دون ذكر للنسخ الاحتياطي",
+  "CompareRow.noteJoin": "{first}. {next}",
+  "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate: Sentry وCheckly، دون ذكر للنسخ الاحتياطي",
   "CompareAlt.shipfastPrice": "199 $ أو 249 $ مرة واحدة، و299 $ مع CodeFast",
   "CompareAlt.shipfastLicence": "مدفوع، ولا يُسمح بإعادة توزيع القالب",
   "CompareAlt.shipfastStack": "Next.js، وMongoDB أو Supabase",
@@ -889,6 +926,22 @@ export default {
   "CompareAlt.openSaasHosting": "Fly.io أو Railway بأمر واحد، أو يدويًا على أي استضافة",
   "CompareAlt.openSaasPick":
     "معجبًا بإطار Wasp، وتريد رفع الملفات وموقع توثيق وعدة مزوّدي دفع لمنتجات المستخدم الواحد.",
+  "CompareAlt.t3Stack":
+    "Next.js وTypeScript؛ أما tRPC وTailwind CSS وPrisma أو Drizzle وNextAuth.js فاختيارية",
+  "CompareAlt.t3Hosting": "توثيق لـ Vercel وNetlify وDocker",
+  "CompareAlt.t3Pick":
+    "تريد أساسًا صغيرًا وآمن الأنواع على Next.js، وتفضّل اختيار الفوترة والمجموعات وبقية الأجزاء بنفسك.",
+  "CompareAlt.bulletTrainStack": "Ruby on Rails وPostgreSQL وRedis وTailwind CSS",
+  "CompareAlt.bulletTrainHosting":
+    "نشر بنقرة واحدة على Render بنحو 30 $ شهريًا، أو على Heroku بنحو 140 $ شهريًا",
+  "CompareAlt.bulletTrainPick":
+    "تعمل بـ Ruby on Rails وتريد المجموعات والأدوار وفوترة Stripe وواجهة REST API وخطّافات الويب جاهزة لك.",
+  "CompareAlt.ixartzPrice": "مجاني؛ مع نسخ مدفوعة هي Plus وPro وMax",
+  "CompareAlt.ixartzStack":
+    "Next.js وتسجيل الدخول عبر Clerk وDrizzle مع PostgreSQL أو SQLite أو MySQL",
+  "CompareAlt.ixartzHosting": "نسخة إنتاج تشغّلها بـ npm؛ ويُقترح Neon لقاعدة البيانات",
+  "CompareAlt.ixartzPick":
+    "تريد أساسًا مجانيًا على Next.js مع المجموعات والأدوار والترجمات وتسجيل الدخول المستضاف من Clerk، وستضيف الدفع بنفسك أو تشتري نسخة مدفوعة.",
   "CompareAlt.diy": "ابنه بنفسك",
   "CompareAlt.diyPrice": "شيفرة مجانية، وأسابيع من وقتك",
   "CompareAlt.diyLicence": "ملكك",
@@ -916,7 +969,13 @@ export default {
   "CompareFaq.paidAnswer":
     "لا. لم أشترِها، لذا تذكر صفوفها ما تنشره صفحاتها، لا ما شغّلته أنا. والميزة الموجودة فيها لكنها غير مذكورة تظهر بـ«لا».",
   "Compare.crumb": "المقارنة",
-  "Compare.heroTitle": "كيف يُقارن Seed بقوالب SaaS الأخرى",
+  "Compare.heroTitle": "مقارنة قوالب SaaS الجاهزة: Seed وخمسة قوالب أخرى",
+  "Compare.postsTitle": "بدائل كل قالب بالتفصيل",
+  "Compare.postLink": "بدائل {product}",
+  "Compare.guidesTitle": "مقارنات أخرى",
+  "Compare.guideHono": "قالب SaaS على Hono",
+  "Compare.guideShipfastSupastarterMakerkit": "مقارنة ShipFast وSupastarter وMakerKit",
+  "Compare.guideOpenSource": "أفضل قوالب SaaS مفتوحة المصدر",
   "Compare.heroLead":
     "Seed قالب SaaS جاهز ومجاني بترخيص MIT، للمنتجات التي تستخدمها مجموعات من الناس، ويعمل على خادم واحد تستأجره. وهنا تجده جنبًا إلى جنب مع خمسة قوالب SaaS جاهزة أخرى.",
   "Compare.checked": "تاريخ التحقق",
@@ -956,6 +1015,10 @@ export default {
   "ComparePage.lead":
     "Seed قالب SaaS مجاني بترخيص MIT للمنتجات التي تستخدمها مجموعات من الناس؛ وهنا تجده مقارنًا بـ {product} صفًا بصف، مع مصدر لكل معلومة.",
   "ComparePage.caption": "إمكانات Seed و{product}، تم التحقق منها في {date}",
+  "ComparePage.method":
+    "قرأت صفحة المبيعات وصفحة الأسعار والترخيص والتوثيق العام أو ملف README لكل منتج. عمود Seed يتبع ملف README والشيفرة. لم أشترِ القوالب المدفوعة، لذا تذكر صفوفها ما تنشره، لا ما شغّلته أنا. وكل صفحة قرأتها مرتبطة تحت «{heading}».",
+  "ComparePage.fit":
+    "Seed لا يناسبك إذا أردت النشر على Vercel أو على الدوال بلا خادم، أو إذا كنت تعمل بـNext.js وReact وتريد البقاء عليهما، أو إذا احتجت إلى مزوّد دفع غير Stripe هذا الشهر. وهو أيضًا مشروع حديث بمطوّر واحد ودون منتدى مجتمعي بعد. ويناسبك Seed إذا كنت تبني منتجًا لمجموعات من الناس، وتريد أن يكون تسجيل الدخول والأدوار والفوترة لكل عضو والتشغيل محسومة قبل ميزتك الأولى، وتريد التحكم في الخادم وامتلاك الشيفرة بالكامل.",
   "ComparePage.factsTitle": "متى يناسبك {product} أكثر",
   "ComparePage.factsLead":
     "إن كان يناسبك أكثر، فاستخدمه. سعره وترخيصه وتقنياته واستضافته، مع الصفحات التي أُخذت منها.",
@@ -980,7 +1043,7 @@ export default {
   "Blog.published": "نُشر في <time>{date}</time>",
   "Blog.updated": "· حُدّث في <time>{date}</time>",
   "Blog.alsoIn": "متوفرة أيضًا باللغات: <links></links>",
-  "Blog.relatedFeature": "ميزة في Seed: {name} ←",
+  "Blog.relatedFeature": "ميزة في {site}: {name} ←",
   "Blog.minutes": {
     "zero": "· قراءة في أقل من دقيقة",
     "one": "· قراءة في دقيقة واحدة",
@@ -1015,6 +1078,8 @@ export default {
     "نموذج لطابور التغييرات في Seed. الطابور الحقيقي محفوظ في IndexedDB ويرسل كل كتابة مع مفتاح عدم التكرار الخاص بها.",
   "PostFigure.OfflineSyncDemo.fallback":
     "دون اتصال، تُحفظ الملاحظة الجديدة على الجهاز وتحمل علامة «بانتظار المزامنة». وعندما تعود الشبكة، يصل الطابور إلى الخادم بالترتيب الذي كُتب به.",
+  "PostFigure.OfflineSyncDemo.noScript":
+    "معروض دون اتصال، وفيه ملاحظة واحدة بانتظار المزامنة. فعّل JavaScript لتجرّبه بنفسك.",
   "PostFigure.CostCalculator.title": "كم تكلّف خطة Pro في العرض التجريبي فريقك",
   "PostFigure.CostCalculator.lead": "تُحتسب خطة Pro لكل عضو. حدّد حجم فريقك.",
   "PostFigure.CostCalculator.members": "أعضاء الفريق",
@@ -1396,7 +1461,7 @@ export default {
   "LaunchChecklistItem.billingTaxWhy":
     "البيع إلى الخارج قد يُلزمك بالضريبة في بلدان عملائك منذ أول عملية بيع.",
   "LaunchChecklistItem.billingTaxLeft":
-    "يشرح دليل الفوترة سلوك السعر الضريبي في Stripe؛ أما التسجيل والإقرارات فعليك.",
+    "يفعّل Seed خدمة Stripe Tax عند الدفع عبر الإعداد BILLING_TAX؛ أما التسجيل الضريبي والإقرارات فعليك.",
   "LaunchChecklistItem.billingReceipts": "أرسل إيصالات وفواتير لكل دفعة.",
   "LaunchChecklistItem.billingReceiptsWhy":
     "لا تستطيع الشركات تسجيل دفعة في حساباتها دون فاتورة، وستطلبها.",
@@ -1515,6 +1580,80 @@ export default {
   "SearchPage.title": "بحث",
   "SearchPage.description": "ابحث في موقع {site}: الصفحات والميزات والأسعار والمقارنة.",
   "SearchPage.label": "ابحث في الموقع",
+  "GetApp.title": "ثبّت {site} على هاتفك أو حاسوبك",
+  "GetApp.description":
+    "ضع {site} على هاتفك أو حاسوبك ببضع نقرات. خطوات لـ iPhone وiPad وAndroid والحواسيب. دون متجر تطبيقات، ويعمل دون اتصال.",
+  "GetApp.lead":
+    "يُثبَّت {site} من متصفحك، لا من متجر تطبيقات. تحصل على أيقونة خاصة به ويفتح مثل أي تطبيق آخر. الأمر لا يتطلب سوى بضع نقرات.",
+  "GetApp.open": "افتح {site}",
+  "GetApp.benefits": "أيقونة خاصة · يفتح بملء الشاشة · يعمل دون اتصال · دون متجر تطبيقات",
+  "GetApp.devices": "الأجهزة",
+  "GetApp.yourDevice": "جهازك",
+  "GetApp.notYours": "ليس جهازك؟ اختر جهازك أدناه.",
+  "GetApp.unknown": "اختر جهازك لترى الخطوات.",
+  "GetApp.navLink": "احصل على التطبيق",
+  "GetApp.iosHeading": "iPhone وiPad",
+  "GetApp.iosSafari": "Safari",
+  "GetApp.iosStep1": "افتح {site} في Safari من الزر أعلاه.",
+  "GetApp.iosStep2":
+    "اضغط «مشاركة». على iPhone تجده أسفل الشاشة أو خلف الزر •••. وعلى iPad تجده في الأعلى بجانب شريط العنوان.",
+  "GetApp.iosStep3":
+    "مرّر إلى الأسفل واضغط «إضافة إلى الشاشة الرئيسية». إن رأيت «فتح كتطبيق ويب» فاتركه مفعّلًا. ثم اضغط «إضافة».",
+  "GetApp.iosDone": "أصبح {site} الآن على شاشتك الرئيسية. افتحه من هناك.",
+  "GetApp.iosOther": "Chrome أو Firefox أو Edge",
+  "GetApp.iosOtherText":
+    "اضغط «مشاركة» بجانب شريط العنوان، ثم «إضافة إلى الشاشة الرئيسية»، ثم «إضافة».",
+  "GetApp.inAppTitle": "افتح هذه الصفحة في Safari أولًا",
+  "GetApp.inAppText":
+    "فتحت هذه الصفحة داخل تطبيق آخر، مثل Instagram أو Gmail. لا تستطيع هذه التطبيقات إضافة {site} إلى شاشتك الرئيسية. اضغط زر ••• أو «مشاركة» فيها، واختر «فتح في Safari» أو «فتح في المتصفح»، ثم اتبع الخطوات أدناه.",
+  "GetApp.iosAlt": "Safari على iPhone، وزر المشاركة مميَّز.",
+  "GetApp.androidHeading": "Android",
+  "GetApp.androidChrome": "Chrome",
+  "GetApp.androidStep1":
+    "افتح {site} في Chrome من الزر أعلاه. إن عرض Chrome تثبيته، فاضغط «تثبيت». انتهيت.",
+  "GetApp.androidStep2": "لم يظهر العرض؟ اضغط القائمة ⋮ بجانب شريط العنوان.",
+  "GetApp.androidStep3": "اضغط «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية»، ثم «تثبيت».",
+  "GetApp.androidDone": "أصبح {site} الآن مع تطبيقاتك الأخرى. افتحه من هناك.",
+  "GetApp.samsung": "Samsung Internet",
+  "GetApp.samsungText":
+    "اضغط أيقونة التثبيت في شريط العنوان. إن لم تجدها، افتح القائمة ≡ واضغط «إضافة صفحة إلى»، ثم «الشاشة الرئيسية». في متصفح آخر، ابحث في قائمته عن «تثبيت» أو «إضافة إلى الشاشة الرئيسية».",
+  "GetApp.androidAlt": "Chrome على هاتف Android، والقائمة ⋮ مميَّزة.",
+  "GetApp.desktopHeading": "الحاسوب",
+  "GetApp.desktopChrome": "Chrome أو Edge",
+  "GetApp.desktopStep1": "افتح {site} من الزر أعلاه.",
+  "GetApp.desktopStep2":
+    "انقر أيقونة التثبيت في نهاية شريط العنوان. لا توجد أيقونة؟ في Chrome افتح القائمة ⋮، ثم «البث والحفظ والمشاركة»، ثم «تثبيت الصفحة كتطبيق». وفي Edge افتح القائمة •••، ثم «التطبيقات»، ثم «تثبيت هذا الموقع كتطبيق».",
+  "GetApp.desktopStep3":
+    "انقر «تثبيت». يفتح {site} في نافذة خاصة به ويحصل على أيقونة مع تطبيقاتك الأخرى.",
+  "GetApp.macSafari": "Safari على Mac",
+  "GetApp.macText":
+    "من شريط القوائم اختر «ملف»، ثم «إضافة إلى Dock»، ثم انقر «إضافة». يتطلب ذلك macOS Sonoma أو أحدث.",
+  "GetApp.ipadText": "تستخدم iPad؟ اتبع <link>خطوات iPhone وiPad</link>.",
+  "GetApp.firefox": "Firefox",
+  "GetApp.firefoxText":
+    "لا يستطيع Firefox على الحاسوب تثبيت التطبيقات بعد. افتح {site} في Chrome أو Edge أو Safari، أو تابع استخدامه في Firefox.",
+  "GetApp.desktopAlt": "Chrome على حاسوب، وأيقونة التثبيت في شريط العنوان مميَّزة.",
+  "GetApp.faqHeading": "أسئلة",
+  "GetApp.faqRealQ": "هل هو تطبيق حقيقي؟",
+  "GetApp.faqRealA":
+    "نعم. له أيقونة خاصة، ويفتح في نافذة خاصة دون شريط العنوان، ويعمل دون إنترنت. يُثبَّت من متصفحك بدلًا من متجر، فلا حاجة إلى تنزيل أي شيء أولًا.",
+  "GetApp.faqSafeQ": "هل هو آمن؟",
+  "GetApp.faqSafeA":
+    "نعم. يعمل ضمن حماية متصفحك مثل أي موقع. لا يرى تطبيقاتك الأخرى ولا ملفاتك ولا جهات اتصالك، ويستأذنك قبل إرسال الإشعارات. وكل ما يرسله ويستقبله مشفّر.",
+  "GetApp.faqSpaceQ": "هل يشغل مساحة؟",
+  "GetApp.faqSpaceA":
+    "قليلة جدًا. يحتفظ بملفاته والبيانات التي فتحتها ليعمل دون إنترنت. وهذا عادةً أقل بكثير من تطبيق من المتجر.",
+  "GetApp.faqRemoveQ": "كيف أزيله؟",
+  "GetApp.faqRemoveA":
+    "على الهاتف، المس أيقونته مطولًا ثم اختر إزالته أو حذفه. على الحاسوب، افتح قائمة التطبيق واختر «إلغاء التثبيت»، أو اسحبه خارج Dock. يبقى حسابك، ويمكنك تثبيته من جديد في أي وقت.",
+  "GetApp.faqStoreQ": "هل يوجد تطبيق في App Store أو Google Play؟",
+  "GetApp.faqStoreA":
+    "ليس بعد. التطبيق الذي تثبّته من هذه الصفحة هو {site} كاملًا، بالحساب نفسه والبيانات نفسها.",
+  "GetApp.faqStoreAWithLinks":
+    "نعم، الروابط في الأعلى. تطبيق المتجر والتطبيق الذي تثبّته من هذه الصفحة هما {site} نفسه، بالحساب نفسه.",
+  "GetApp.storesHeading": "متوفر أيضًا في متاجر التطبيقات",
+  "GetApp.appStore": "تنزيل من App Store",
+  "GetApp.googlePlay": "احصل عليه من Google Play",
   "SearchPage.submit": "بحث",
   "SearchPage.prompt": "اكتب ما تبحث عنه، مثل «الأسعار» أو «Stripe».",
   "SearchPage.results": "نتائج «{query}»",

@@ -1,6 +1,6 @@
 import { importKinds } from "@server/imports/registry.ts"
 import { PostgresImportRepository } from "@server/imports/postgres-import-repository.ts"
-import type { ImportHandlerDependencies } from "../features/imports/handlers.ts"
+import { type ImportHandlerDependencies, importReadLimit } from "../features/imports/handlers.ts"
 import { config } from "../services/config.ts"
 import { db, sql } from "../services/db.ts"
 
@@ -15,4 +15,5 @@ export const importDependencies: ImportHandlerDependencies = {
   roleOf: async (groupId, userId) => (await db.group.getForMember(groupId, userId))?.role ?? null,
   imports: new PostgresImportRepository(sql, kinds),
   kinds,
+  readLimit: importReadLimit(),
 }

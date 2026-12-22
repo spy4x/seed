@@ -2,7 +2,12 @@ import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { Hono, type MiddlewareHandler } from "hono"
 import { AuthAuditEventType, UserRole } from "@domain/identity"
-import { BlogVideoError, type PostVideo, PostVideoKind } from "@domain/blog"
+import {
+  BlogVideoError,
+  type BlogVideoErrorCode,
+  type PostVideo,
+  PostVideoKind,
+} from "@domain/blog"
 import { mintApiToken } from "@server/api-tokens/api-tokens.ts"
 import type { FoundBlogUploadToken } from "@server/blog/upload-tokens.ts"
 import { FilesOffError } from "@server/files/files.ts"
@@ -18,6 +23,7 @@ import { createAdminRoute } from "./+routes.ts"
 import {
   BLOG_VIDEO_BODY_MAX_BYTES,
   BLOG_VIDEO_DRAFT_BODY_MAX_BYTES,
+  BLOG_VIDEO_REVIEW_BODY_MAX_BYTES,
   createBlogVideosRoute,
 } from "./blog-videos.ts"
 
@@ -27,6 +33,13 @@ const POST_ID = `0190f5a1-0000-7000-8000-000000000001`
 const TOKEN_ID = `0190f5a1-0000-7000-8000-0000000000aa`
 const START = `/admin/blog/posts/${POST_ID}/videos/video/uploads`
 const BODY = JSON.stringify({ contentType: `video/mp4`, size: 1000 })
+
+const BLOG_VIDEO_CODES = [
+  `INVALID_REQUEST`,
+  `VIDEO_NOT_FOUND`,
+  `VIDEO_CUT_CHANGED`,
+  `VIDEO_NOT_DRAFT`,
+] as const
 
 const live = await mintApiToken(KEY, `tpu_`)
 const revoked = await mintApiToken(KEY, `tpu_`)
@@ -95,6 +108,33 @@ function buildApp(session: APIContext["Variables"]["auth"] = null) {
       body,
     ) => (calls.push([`writeDraftText`, target, body]),
       Promise.resolve({ video: {} as PostVideo })),
+    writeReview: (target, body) => {
+      calls.push([`writeReview`, target, body])
+      const code = (body as { fail?: BlogVideoErrorCode }).fail
+      return code
+        ? Promise.reject(new BlogVideoError(code, code))
+        : Promise.resolve({ video: {} as PostVideo })
+    },
+    writeCaptions: (target, cutVersion, file) => {
+      calls.push([`writeCaptions`, target, cutVersion, file.contentType, file.bytes.length])
+      // A body that names a code makes the service refuse with it.
+      const code = (BLOG_VIDEO_CODES as readonly string[])
+        .find((c) => new TextDecoder().decode(file.bytes).includes(c))
+      return code
+        ? Promise.reject(new BlogVideoError(code as BlogVideoErrorCode, code))
+        : Promise.resolve({ video: {} as PostVideo })
+    },
+    writeThumbnailCandidate: (target, name, cutVersion, file) => {
+      calls.push([
+        `writeThumbnailCandidate`,
+        target,
+        name,
+        cutVersion,
+        file.contentType,
+        file.bytes.length,
+      ])
+      return Promise.resolve({ video: {} as PostVideo })
+    },
   }
   const limit = (name: string): MiddlewareHandler => async (_c, next) => {
     limits.push(name)
@@ -233,6 +273,11 @@ describe(`blog video upload routes: who may call them`, () => {
         [`GET`, `/admin/users`],
         [`GET`, `/admin/blog/upload-tokens`],
         [`POST`, `/admin/blog/posts`],
+        // The operator-only approval routes of the same post's video.
+        [`GET`, `/admin/blog/posts/${POST_ID}/videos`],
+        [`PUT`, `/admin/blog/posts/${POST_ID}/videos/video`],
+        [`POST`, `/admin/blog/posts/${POST_ID}/videos/video/approve`],
+        [`POST`, `/admin/blog/posts/${POST_ID}/videos/video/withdraw`],
       ]
     ) {
       const withToken = await send(buildApp().app, path, { method, token: live.secret })
@@ -309,12 +354,18 @@ describe(`blog video upload routes: requests`, () => {
     })
   }
 
-  it(`refuses the slug lookup and the draft text without a live upload token, before the service`, async () => {
+  it(`refuses the slug lookup, the draft text and the review without a live upload token, before the service`, async () => {
+    const slug = `/admin/blog/posts/by-slug/weekly-1/videos`
+    const draft = `/admin/blog/posts/${POST_ID}/videos/video/draft`
+    const review = `/admin/blog/posts/${POST_ID}/videos/video/review`
     for (
       const [method, path, session] of [
-        [`GET`, `/admin/blog/posts/by-slug/weekly-1/videos`, false],
-        [`PUT`, `/admin/blog/posts/${POST_ID}/videos/video/draft`, false],
-        [`PUT`, `/admin/blog/posts/${POST_ID}/videos/video/draft`, true],
+        [`GET`, slug, false],
+        [`GET`, slug, true],
+        [`PUT`, draft, false],
+        [`PUT`, draft, true],
+        [`PUT`, review, false],
+        [`PUT`, review, true],
       ] as const
     ) {
       const { app, calls, limits } = buildApp(session ? operator() : null)
@@ -387,6 +438,239 @@ describe(`blog video upload routes: requests`, () => {
 
     expect((await apiError(response)).reason).toBe(`INVALID_REQUEST`)
     expect(calls).toEqual([])
+  })
+
+  const REVIEW_PATH = `/admin/blog/posts/${POST_ID}/videos/video/review`
+
+  it(`passes a review the post, kind, token and body, spending the token's budget`, async () => {
+    const { app, calls, limits } = buildApp()
+    const body = { cutVersion: 3, review: {} }
+    const response = await send(app, REVIEW_PATH, {
+      method: `PUT`,
+      token: live.secret,
+      body: JSON.stringify(body),
+    })
+
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({ video: {} })
+    expect(calls).toEqual([[`writeReview`, {
+      postId: POST_ID,
+      kind: PostVideoKind.VIDEO,
+      tokenId: TOKEN_ID,
+    }, body]])
+    expect(limits).toEqual([`token`])
+  })
+
+  // The service's refusals, and the status each gets.
+  for (
+    const [code, status] of [[`INVALID_REQUEST`, 400], [`VIDEO_NOT_FOUND`, 404], [
+      `VIDEO_CUT_CHANGED`,
+      409,
+    ]] as const
+  ) {
+    it(`answers a review the service refuses with ${code} as ${status}`, async () => {
+      const { app } = buildApp()
+      const response = await send(app, REVIEW_PATH, {
+        method: `PUT`,
+        token: live.secret,
+        body: JSON.stringify({ fail: code }),
+      })
+
+      expect(response.status).toBe(status)
+      expect((await apiError(response)).reason).toBe(code)
+    })
+  }
+
+  it(`takes a review of 1 MiB, over the draft's cap, and refuses one over ${BLOG_VIDEO_REVIEW_BODY_MAX_BYTES} bytes`, async () => {
+    const put = (pad: number) =>
+      send(buildApp().app, REVIEW_PATH, {
+        method: `PUT`,
+        token: live.secret,
+        body: JSON.stringify({ pad: `x`.repeat(pad) }),
+      })
+    expect((await put(1024 * 1024)).status).toBe(200)
+    const refused = await put(BLOG_VIDEO_REVIEW_BODY_MAX_BYTES)
+    expect(refused.status).toBe(400)
+    expect((await apiError(refused)).reason).toBe(`INVALID_REQUEST`)
+  })
+
+  describe(`file routes`, () => {
+    const CAPTIONS = `/admin/blog/posts/${POST_ID}/videos/video/captions?cutVersion=3`
+    const CANDIDATE = (name: string, query = `?cutVersion=3`) =>
+      `/admin/blog/posts/${POST_ID}/videos/video/thumbnail-candidates/${name}${query}`
+    const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 1])
+    const putFile = (
+      app: Hono<APIContext>,
+      path: string,
+      { body, type, token = live.secret, headers = {} }: {
+        body: string | Uint8Array
+        type?: string
+        token?: string
+        headers?: Record<string, string>
+      },
+    ) =>
+      app.request(`${ADMIN}${path}`, {
+        method: `PUT`,
+        headers: {
+          ...(type ? { "content-type": type } : {}),
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+          ...headers,
+        },
+        body: body as BodyInit,
+      })
+
+    it(`refuse the file routes without a live upload token, before the service`, async () => {
+      for (const path of [CAPTIONS, CANDIDATE(`thumb-1`)]) {
+        for (const session of [false, true]) {
+          const { app, calls, limits } = buildApp(session ? operator() : null)
+          const response = await putFile(app, path, {
+            body: `WEBVTT\n`,
+            type: `text/vtt`,
+            token: session ? `` : revoked.secret,
+            headers: session ? { cookie: `sessionIdToken=1:token` } : {},
+          })
+
+          expect({ path, status: response.status }).toEqual({ path, status: 401 })
+          expect(calls).toEqual([])
+          expect(limits).toEqual([`ip`])
+        }
+      }
+    })
+
+    it(`passes captions the target, cut version, type and bytes, spending the token's budget`, async () => {
+      const { app, calls, limits } = buildApp()
+      const response = await putFile(app, CAPTIONS, { body: `WEBVTT\n`, type: `text/vtt` })
+
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({ video: {} })
+      expect(calls).toEqual([[
+        `writeCaptions`,
+        { postId: POST_ID, kind: PostVideoKind.VIDEO, tokenId: TOKEN_ID },
+        3,
+        `text/vtt`,
+        7,
+      ]])
+      expect(limits).toEqual([`token`])
+    })
+
+    it(`passes a candidate its name, cut version and type`, async () => {
+      const { app, calls } = buildApp()
+      const response = await putFile(app, CANDIDATE(`thumb-2-text`), {
+        body: JPEG,
+        type: `image/jpeg`,
+      })
+
+      expect(response.status).toBe(200)
+      expect(calls).toEqual([[
+        `writeThumbnailCandidate`,
+        { postId: POST_ID, kind: PostVideoKind.VIDEO, tokenId: TOKEN_ID },
+        `thumb-2-text`,
+        3,
+        `image/jpeg`,
+        6,
+      ]])
+    })
+
+    // The same body checks as the operator's file routes, each before the service.
+    const BODY_REFUSALS: {
+      name: string
+      type?: string
+      body: string | Uint8Array
+      headers?: Record<string, string>
+      status: number
+      reason: string
+    }[] = [
+      {
+        name: `another type`,
+        type: `text/plain`,
+        body: `WEBVTT\n`,
+        status: 415,
+        reason: `FILE_TYPE`,
+      },
+      { name: `no type`, body: `WEBVTT\n`, status: 415, reason: `FILE_TYPE` },
+      {
+        name: `a Content-Length over 1 MiB`,
+        type: `text/vtt`,
+        body: `WEBVTT\n`,
+        headers: { "content-length": String(1024 * 1024 + 1) },
+        status: 413,
+        reason: `FILE_TOO_LARGE`,
+      },
+      {
+        name: `a body over 1 MiB`,
+        type: `text/vtt`,
+        body: `WEBVTT\n${`x`.repeat(1024 * 1024)}`,
+        status: 413,
+        reason: `FILE_TOO_LARGE`,
+      },
+      { name: `an empty body`, type: `text/vtt`, body: ``, status: 422, reason: `FILE_CONTENT` },
+      {
+        name: `bytes that are no WebVTT`,
+        type: `text/vtt`,
+        body: `hello`,
+        status: 422,
+        reason: `FILE_CONTENT`,
+      },
+    ]
+    for (const row of BODY_REFUSALS) {
+      it(`refuses captions with ${row.name} as ${row.status} ${row.reason}`, async () => {
+        const { app, calls } = buildApp()
+        const response = await putFile(app, CAPTIONS, row)
+
+        expect(response.status).toBe(row.status)
+        expect((await apiError(response)).reason).toBe(row.reason)
+        expect(calls).toEqual([])
+      })
+    }
+
+    it(`refuses a candidate that is no image, is no JPEG inside or is over 2,000,000 bytes`, async () => {
+      const { app, calls } = buildApp()
+      const type = await putFile(app, CANDIDATE(`thumb-1`), { body: JPEG, type: `text/vtt` })
+      const content = await putFile(app, CANDIDATE(`thumb-1`), {
+        body: `hello`,
+        type: `image/jpeg`,
+      })
+      const large = await putFile(app, CANDIDATE(`thumb-1`), {
+        body: new Uint8Array(2_000_001),
+        type: `image/jpeg`,
+      })
+
+      expect([type.status, content.status, large.status]).toEqual([415, 422, 413])
+      expect(calls).toEqual([])
+    })
+
+    it(`refuses a cutVersion that is missing or no positive integer with 400 INVALID_REQUEST`, async () => {
+      const queries = [``, `?cutVersion=0`, `?cutVersion=-1`, `?cutVersion=1.5`, `?cutVersion=a`]
+      for (const query of [...queries, `?cutVersion=2147483648`]) {
+        const { app, calls } = buildApp()
+        for (const path of [CAPTIONS.split(`?`)[0] + query, CANDIDATE(`thumb-1`, query)]) {
+          const response = await putFile(app, path, { body: `WEBVTT\n`, type: `text/vtt` })
+
+          expect({ path, status: response.status }).toEqual({ path, status: 400 })
+          expect((await apiError(response)).reason).toBe(`INVALID_REQUEST`)
+        }
+        expect(calls).toEqual([])
+      }
+    })
+
+    for (
+      const [code, status] of [
+        [`INVALID_REQUEST`, 400],
+        [`VIDEO_NOT_FOUND`, 404],
+        [`VIDEO_CUT_CHANGED`, 409],
+        [`VIDEO_NOT_DRAFT`, 409],
+      ] as const
+    ) {
+      it(`answers captions the service refuses with ${code} as ${status}`, async () => {
+        const response = await putFile(buildApp().app, CAPTIONS, {
+          body: `WEBVTT\n${code}`,
+          type: `text/vtt`,
+        })
+
+        expect(response.status).toBe(status)
+        expect((await apiError(response)).reason).toBe(code)
+      })
+    }
   })
 
   it(`answers files off as 409 FILES_OFF, not a server error`, async () => {
