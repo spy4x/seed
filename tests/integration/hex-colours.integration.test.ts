@@ -8,9 +8,9 @@ import { LEGACY_COLORS } from "@domain/groups"
 import { applyMigrations, migrationNames } from "./migrations.ts"
 
 /**
- * The migration that turns the tags' and groups' palette names into hex colours (#329), on a
+ * The migration that turns the tags' and groups' palette names into hex colours, on a
  * database that holds rows written before it. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME`
- * (recipe in docs/handoff.md); it fails when they are missing rather than skipping.
+ * (`test:integration:throwaway`); it fails when they are missing rather than skipping.
  */
 
 const HEX_MIGRATION = "2026_11_27_0001_hex_colours.sql"

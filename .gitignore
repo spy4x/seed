@@ -18,7 +18,6 @@ build
 .gradle
 dist
 .vite
-package
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 apps/spa/security-headers.conf
@@ -33,7 +32,6 @@ playwright-report
 
 # Logs
 *.log
-.vs/
 
 # The Web Push private key, wherever it is written: infra/configs/ by `deno task vapid-key:create`,
 # the API's working directory by default (apps/api/services/config.ts).

@@ -11,7 +11,7 @@ tldr:
   - O site público trocou o Fresh por uma camada pequena com as mesmas rotas, páginas e ilhas. Toda página carrega menos JavaScript.
   - Tarefas e testes continuam no Deno; o npm ou o Bun instalam ele para você.
 topic: Novidades
-intro: "O Seed não depende mais de um runtime só. Os servidores sobem sem mudanças em Deno, Node e Bun, e uma linha no arquivo env escolhe qual. Veja o que isso muda num produto novo e o que fazer num que já está rodando."
+intro: "O Seed não depende mais de um runtime só. Os servidores sobem sem mudanças em Deno, Node e Bun, e uma linha no arquivo env escolhe qual. Um produto que não define nada continua no Deno."
 coverAlt: "Um broto violeta num vaso no alto de uma colina, com três caminhos subindo até ele: de pedras, de tábuas de madeira e de cascalho."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -24,9 +24,9 @@ plano, a migração do banco e o site público sobem em qualquer um dos três se
 sobe a API, o worker e o site nos três em todo pull request. Uma linha no arquivo env escolhe o
 runtime dos servidores do seu produto; sem ela, tudo continua no Deno.
 
-Este post é para duas pessoas: quem está escolhendo um starter e não quer amarrar o produto a um
-runtime só, e quem já tem um produto no Seed e vai receber essa mudança no próximo sync. Cada seção
-responde a uma coisa que você pode querer fazer. Como foi a migração, com os erros, eu conto
+Então um produto feito no Seed não aposta mais no futuro de um runtime só. Se você já tem um produto
+no Seed, a mudança chega no próximo sync e você continua no Deno até colocar essa linha. Como foi a
+migração, com os erros, eu conto
 [no meu blog](https://antonshubin.com/blog/migrate-from-deno-to-node-and-bun) (em inglês).
 
 ## Como começo um produto novo no meu runtime?
@@ -45,8 +45,9 @@ npm run dev
 
 Sim, a primeira linha instala o Deno. Sair do Deno instalando o Deno é mais engraçado do que eu
 gostaria, mas as tarefas do próprio Seed ainda rodam nele (explico abaixo), e o pacote `deno` no npm
-faz uma máquina só com Node não precisar de mais nada. No Bun, a primeira linha é `bun add -g deno`
-e as duas últimas são `bun run init` e `bun run dev`. A linha do `gh` é opcional: o botão "Use this
+faz uma máquina só com Node não precisar de mais nada.
+
+No Bun, a primeira linha é `bun add -g deno` e as duas últimas são `bun run init` e `bun run dev`. A linha do `gh` é opcional: o botão "Use this
 template" do GitHub e um clone fazem o mesmo.
 
 Com isso você tem a stack inteira em Docker, no Deno. Para os servidores do produto rodarem também
@@ -60,23 +61,24 @@ APP_RUNTIME=node   # ou bun; deno, vazio ou sem a linha mantém o Deno
 
 Com `APP_RUNTIME=node` ou `bun`, a API, o worker, a migração e o site rodam em Node 26 ou Bun 1.4,
 cada um a partir da sua própria imagem Docker. Portas, variáveis de ambiente e a ordem dos serviços
-continuam iguais. A SPA e o painel de administração são arquivos estáticos, então para eles tanto
-faz. A lista completa está na [seção de runtime da documentação](/pt-BR/docs/apps#runtime).
+continuam iguais.
 
-Três coisas funcionam diferente do Deno, e vale saber antes de trocar:
+A SPA e o painel de administração são arquivos estáticos, então para eles tanto faz. A lista
+completa está na [seção de runtime da documentação](/pt-BR/docs/apps#runtime).
 
-- **Sem modo watch.** O código é empacotado dentro da imagem, então em Node ou Bun uma mudança só
-  aparece depois de reconstruir, inclusive em desenvolvimento. Desenvolver com hot reload continua no
-  Deno.
-- **Sem permissões de runtime para o worker.** No Deno o worker só pode ler e escrever a pasta de
-  imagens dele e só pode rodar o `vips`. Node e Bun não têm esses limites: lá o worker fica contido
-  só pelo contêiner e pelo usuário sem root.
-- **A escolha é sua.** Sem a linha, com a linha vazia ou com `deno`, tudo continua no Deno.
+Duas coisas funcionam diferente do Deno, e vale saber antes de trocar.
+
+Não tem modo watch. O código é empacotado dentro da imagem, então em Node ou Bun uma mudança só
+aparece depois de reconstruir, inclusive em desenvolvimento. Para ter hot reload, desenvolva no Deno.
+
+O worker perde as permissões de runtime. No Deno ele só pode ler e escrever a pasta de imagens dele
+e só pode rodar o `vips`. Node e Bun não têm esses limites: lá o worker fica contido só pelo
+contêiner e pelo usuário sem root.
 
 ## Já tenho um produto no Seed. O que eu faço?
 
 Receba a mudança do jeito de sempre, como diz [o guia de produtos](/pt-BR/docs/products): busque o
-Seed, aplique o patch e grave o commit:
+Seed, aplique o patch e grave o commit.
 
 ```sh
 git fetch https://github.com/spy4x/seed main
@@ -88,7 +90,7 @@ logo antes da mudança de runtime, e o patch entrou sem nenhum conflito. No seu 
 conflitos onde você mudou arquivos do Seed de propósito: fique com a sua versão, como o guia diz.
 
 O sync traz as imagens Docker de Node e Bun, os arquivos do Compose que trocam para elas e um
-`package.json` na raiz. Ele não muda o runtime que você usa. Quando quiser trocar, coloque
+`package.json` na raiz. Seu produto fica no runtime que já tinha. Quando quiser trocar, coloque
 `APP_RUNTIME=node` (ou `bun`) em `infra/envs/.env` e reconstrua as imagens:
 
 ```sh
@@ -100,11 +102,12 @@ No servidor, coloque a mesma linha no arquivo env dele e faça o deploy de sempr
 
 ## O que mudou no site público?
 
-O site não roda mais no Fresh. Agora ele usa o
+O site saiu do Fresh. Agora ele usa o
 [`@spy4x/preact-server`](https://jsr.io/@spy4x/preact-server), uma camada pequena e open source que
-copia as rotas, páginas e ilhas do Fresh 2, então o código do site quase não mudou. Comparei todas as
-rotas nos dois builds: 419 de 423 respostas saíram idênticas. As quatro diferentes são a data de
-modificação e o ETag de um vídeo, e um endereço malformado que antes recebia um erro seco e agora
+copia as rotas, páginas e ilhas do Fresh 2, então o código do site quase não mudou.
+
+Comparei todas as rotas nos dois builds: 419 de 423 respostas saíram idênticas. As quatro diferentes
+são a data de modificação e o ETag de um vídeo, e um endereço malformado que antes recebia um erro seco e agora
 recebe a página 404 do site.
 
 As páginas também ficaram mais leves. JavaScript por página com gzip, medido com Lighthouse no
@@ -118,7 +121,7 @@ celular:
 
 No post com um controle deslizante interativo, a página bloqueia a entrada por 5 ms, contra 48 ms no
 Fresh. Minha primeira versão da camada era mais lenta que o Fresh justamente ali, e a CI não
-percebeu; como eu descobri está na
+percebeu. Como eu descobri está na
 [história completa](https://antonshubin.com/blog/migrate-from-deno-to-node-and-bun).
 
 Se você mexeu no site do seu produto, pode sobrar depois do sync algum arquivo que ainda importa o
@@ -129,28 +132,34 @@ grep -rlE 'from "fresh' apps/mpa
 ```
 
 Troque cada import por `@spy4x/preact-server` (o `fresh/runtime` também) e renomeie `FreshContext`
-para `Context`. A pasta de build agora é `dist`, não `_fresh`. As páginas não têm mais script inline,
-então os cabeçalhos de segurança não precisam de um nonce por requisição. A camada é uma primeira
+para `Context`. A pasta de build passou de `_fresh` para `dist`.
+
+As páginas não têm mais script inline, então os cabeçalhos de segurança não precisam de um nonce por
+requisição. A camada é uma primeira
 versão: o que ela oferece e o que deixa de fora está na
 [documentação dela](https://github.com/spy4x/seed/blob/main/docs/website-server.md).
 
 ## O que ainda precisa do Deno?
 
 As ferramentas: formatação, linter, checagem de tipos, testes e os scripts por trás do `deno task`.
-O `package.json` da raiz repassa as tarefas comuns ao Deno, então `npm run test` e `bun run dev`
-também funcionam. Os testes continuam no test runner do Deno. Uma revisão marcada para 10 de janeiro
-de 2027 decide se isso muda
-([a política de runtimes](https://github.com/spy4x/seed/blob/main/docs/runtime-policy.md)). Nada
-disso prende ao Deno o runtime que os seus usuários acessam.
+Nada disso prende ao Deno o runtime que os seus usuários acessam. O `package.json` da raiz repassa
+as tarefas comuns ao Deno, então `npm run test` e `bun run dev` também funcionam.
+
+Os testes continuam no test runner do Deno. Uma revisão marcada para 10 de janeiro de 2027 decide se
+isso muda ([a política de runtimes](https://github.com/spy4x/seed/blob/main/docs/runtime-policy.md)).
 
 ## Por que o Seed deixou de depender do Deno?
 
 Em 9 de outubro de 2026 o time do Deno [anunciou](https://deno.com/blog/cloudflare) mais um ano de
 correções de bugs e de segurança, depois do qual encerra o desenvolvimento próprio. O Deno continua
-open source, e eu continuo gostando dele. Mas um starter em que você constrói um negócio não deveria
-apostar o seu produto no roadmap de um runtime só, nem no meu. O Seed já era feito com padrões web
-(Fetch, Web Crypto, WebSocket, módulos ES), então o difícil foi servir arquivos, os tipos do Deno em
-assinaturas públicas e a camada do site, não reescrever tudo.
+open source, e eu continuo gostando dele.
+
+Mas um starter em que você constrói um negócio não deveria apostar o seu produto no roadmap de um
+runtime só, mesmo um de que eu gosto. O Seed já era feito com padrões web (Fetch, Web Crypto,
+WebSocket, módulos ES), então não precisou ser reescrito. O difícil foi servir arquivos, os tipos do
+Deno em assinaturas públicas e a camada do site.
+
+Escolhendo o runtime de um produto novo? [Deno, Node ou Bun para um SaaS](/pt-BR/blog/deno-node-ou-bun-para-saas) compara os três.
 
 Experimente o [início rápido](https://github.com/spy4x/seed#quick-start) no runtime que você já usa.
 Se algum passo falhar, [abra uma issue](https://github.com/spy4x/seed/issues) com o que você rodou, e

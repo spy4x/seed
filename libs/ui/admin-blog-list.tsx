@@ -32,6 +32,7 @@ export const ADMIN_BLOG_PATHS = {
   create: `/blog/new`,
   post: (id: string) => `/blog/${encodeURIComponent(id)}`,
   channels: `/blog/channels`,
+  comments: `/blog/comments`,
 } as const
 
 /**
@@ -108,7 +109,8 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
     asked.current = true
     onFilter(next)
   }
-  const filtered = filter.query !== `` || filter.status !== null || filter.sharing === true
+  // What the bar's Clear would clear: the menu and the toggle, never the search.
+  const filtered = filter.status !== null || filter.sharing === true
   // Sharing shows once a channel exists: before that there is nothing to share a post on.
   const sharing = list?.sharing && list.sharing.activeChannels > 0 ? list.sharing : null
   // No post at all: the counts follow the search, so only an empty search says so.
@@ -132,13 +134,22 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
         action={newPost}
         menuDataE2E="admin-blog-list-menu"
         menu={
-          <DropdownItem
-            href={ADMIN_BLOG_PATHS.channels}
-            navigate={navigate}
-            dataE2E="admin-blog-channels"
-          >
-            {t.t(`AdminBlog.channels`)}
-          </DropdownItem>
+          <>
+            <DropdownItem
+              href={ADMIN_BLOG_PATHS.channels}
+              navigate={navigate}
+              dataE2E="admin-blog-channels"
+            >
+              {t.t(`AdminBlog.channels`)}
+            </DropdownItem>
+            <DropdownItem
+              href={ADMIN_BLOG_PATHS.comments}
+              navigate={navigate}
+              dataE2E="admin-blog-comments"
+            >
+              {t.t(`AdminBlog.comments`)}
+            </DropdownItem>
+          </>
         }
       />
       {none
@@ -271,7 +282,8 @@ export function AdminBlogListScreen(props: AdminBlogListScreenProps): JSX.Elemen
                             <Button
                               variant="ghost"
                               data-e2e="admin-blog-clear"
-                              onClick={() => change(ADMIN_BLOG_NO_FILTER)}
+                              onClick={() =>
+                                change({ ...ADMIN_BLOG_NO_FILTER, query: filter.query })}
                             >
                               {t.t(`AdminBlog.clear`)}
                             </Button>
@@ -310,7 +322,10 @@ interface PostRow {
 /** U+00A0, written as its code: the character itself looks like a plain space in the source. */
 const NO_BREAK_SPACE = String.fromCharCode(0xa0)
 
-/** "Goes live" with the time for a scheduled post, the first publish date otherwise. */
+/**
+ * "Goes live" with the time for a scheduled post, the first publish date for a live one,
+ * "Unpublished" for a draft that was once published, and "Not yet" for a draft that never was.
+ */
 function PublishedCell({ post }: { post: AdminBlogPostRow }): JSX.Element {
   const format = useFormat()
   const t = useAdminText()
@@ -319,9 +334,12 @@ function PublishedCell({ post }: { post: AdminBlogPostRow }): JSX.Element {
     const date = format.dateTime(post.publishAt).replaceAll(` `, NO_BREAK_SPACE)
     return <span class="text-sm">{t.t(`AdminBlog.goesLive`, { date })}</span>
   }
-  // A phone's row wraps the date with the rest of its line; the table's column keeps it on one.
-  if (post.publishedAt) {
+  if (post.status === `published` && post.publishedAt) {
+    // A phone's row wraps the date with the rest of its line; the table's column keeps it on one.
     return <span class="text-sm sm:whitespace-nowrap">{format.date(post.publishedAt)}</span>
+  }
+  if (post.status === `draft` && post.publishedAt) {
+    return <span class="text-sm text-muted">{t.t(`AdminBlog.unpublished`)}</span>
   }
   return <span class="text-sm text-muted">{t.t(`AdminBlog.notYet`)}</span>
 }

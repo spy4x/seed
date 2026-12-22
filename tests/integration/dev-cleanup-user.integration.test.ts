@@ -16,7 +16,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * The development-only `POST /test/cleanup-user` against a real Postgres, for users made through
  * `signIn.signUp`, which writes the same rows as a sign-up whose code was entered.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -86,6 +86,7 @@ function buildApp(sql: postgres.Sql, isDev: boolean) {
       sql,
       closeSockets: () => 0,
       forgetCodeBudget: (email) => Promise.resolve(void forgotten.push(email)),
+      billingOn: false,
       freePlanAllowsNothing: false,
     }),
   )
@@ -403,6 +404,8 @@ Deno.test("dev starter-data route", async (t) => {
     const app = buildApp(sql, true)
     const userId = await signUp(app, "starter")
     const login = "starter@example.com"
+    // A second user whose request stays pending, so the route must answer for one user only.
+    await signUp(app, "other-starter")
     // Sign-up queues the user's one request; no worker runs here, so it stays pending.
     const queued = await sql<CountRow[]>`
       SELECT COUNT(*)::int AS count FROM starter_data_requests

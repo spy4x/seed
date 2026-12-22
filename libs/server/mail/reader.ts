@@ -8,7 +8,7 @@
 import { negotiateLanguage } from "@spy4x/platform/universal/i18n"
 import { REGION_FORMAT_LOCALES } from "@spy4x/time/locale"
 import { canonicalValidTimeZoneOrNull } from "@spy4x/time/tz"
-import type { Sql } from "@spy4x/server/db"
+import type postgres from "postgres"
 import { isLanguage, LANGUAGES, preferencesDefinition } from "@domain/identity"
 import type { MailReader } from "./mail.ts"
 
@@ -60,9 +60,12 @@ interface ReaderRow {
   firstTimeZone: string | null
 }
 
-/** The reader of a mail to account `userId`; see {@link mailReader}. */
+/**
+ * The reader of a mail to account `userId`, read over a pool or a transaction; see
+ * {@link mailReader}.
+ */
 export async function readMailReader(
-  sql: Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   userId: number,
   requested?: unknown,
 ): Promise<MailReader> {

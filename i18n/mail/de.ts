@@ -145,9 +145,10 @@ export default {
   "SubscriberIssue.reason":
     "Du bekommst diese E-Mail, weil du den Newsletter von {host} abonniert hast.",
   "SubscriberIssue.readPost": "Beitrag lesen",
+  "SubscriberIssue.inShort": "Kurz gesagt",
   "WeeklyDigestMail.subject": "Deine Woche in deinen Gruppen",
   "WeeklyDigestMail.intro":
-    "Das haben andere seit deiner letzten Zusammenfassung in deinen Gruppen bei {host} gemacht.",
+    "Das haben andere in deinen Gruppen bei {host} seit deiner letzten Zusammenfassung gemacht.",
   "WeeklyDigestMail.group": "<strong>{group}</strong>: {changes}.",
   "WeeklyDigestMail.created": {
     "one": "{count} neue Notiz",

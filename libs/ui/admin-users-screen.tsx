@@ -159,6 +159,13 @@ export function AdminUsersScreen(
     user,
   }))
 
+  /** The bar's Clear and the empty state's: the menus go, the search and the sort stay. */
+  const clear = () => {
+    const { account: _old, ...rest } = filter
+    onSearch({ ...rest, role: null, blocked: "any", page: 1 })
+  }
+  const filtered = filter.role !== null || filter.blocked !== "any" || filter.account !== undefined
+
   return (
     <Stack>
       <PageHeader
@@ -231,10 +238,7 @@ export function AdminUsersScreen(
                 }),
             },
           ]}
-          onClear={() => {
-            const { account: _old, ...rest } = filter
-            onSearch({ ...rest, role: null, blocked: "any", page: 1 })
-          }}
+          onClear={clear}
           clearLabel={t.t(`AdminUsers.clear`)}
           count={list
             ? (
@@ -282,6 +286,11 @@ export function AdminUsersScreen(
                   headingLevel={2}
                   title={t.t(`AdminUsers.noMatch`)}
                   description={t.t(`AdminUsers.noMatchHint`)}
+                  action={filtered && (
+                    <Button variant="ghost" data-e2e="admin-users-clear" onClick={clear}>
+                      {t.t(`AdminUsers.clear`)}
+                    </Button>
+                  )}
                 />
               }
               paging={{

@@ -299,8 +299,7 @@ function PublishDialog(props: DialogsProps & { title: string }): JSX.Element {
             <Button
               type="button"
               variant="secondary"
-              size="sm"
-              class="mt-3 max-sm:min-h-11"
+              class="mt-3"
               // The first thing to look at: what will not show. `showModal()` focuses it.
               autofocus
               data-e2e="admin-blog-go-to-problems"

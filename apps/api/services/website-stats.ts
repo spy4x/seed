@@ -8,6 +8,8 @@
  * @module
  */
 
+import { logger } from "./log.ts"
+import { ONE_DAY_IN_MILLISECONDS as DAY_MS } from "@spy4x/platform/universal/time-constants"
 import {
   checkUmamiWebsite,
   readUmamiEventValues,
@@ -50,8 +52,6 @@ const ITEMS_LISTED = 5
 
 /** How many reads go to Umami at once. */
 const UMAMI_CONCURRENCY = 4
-
-const DAY_MS = 86_400_000
 
 /** Where the self-hosted Umami is, its token (a secret) and the website's id. */
 export interface WebsiteStatsSetup {
@@ -218,7 +218,7 @@ export function createWebsiteStats(dependencies: WebsiteStatsDependencies) {
       eventValues: readUmamiEventValues,
     },
     now = Date.now,
-    log = console.error,
+    log = (line: string) => logger.error(line),
   } = dependencies
   const cache = new Map<string, Entry<unknown>>()
   const loading = new Map<string, Promise<Entry<unknown>>>()

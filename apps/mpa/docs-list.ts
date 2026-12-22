@@ -1,8 +1,8 @@
 // Seed's own site: see docs/start-a-product.md
 /**
- * The guides this product's website publishes at `/docs/<slug>`, and the address its pointer lines
- * name. The only product-specific part of the docs: a product replaces this file with its own
- * guides and lists it in `.seed/skip` (`docs/start-a-product.md`). `docs-site.ts` renders them.
+ * The guides this product's website publishes at `/docs/<slug>`. The only product-specific part of
+ * the docs: a product replaces this file with its own guides and lists it in `.seed/skip`
+ * (`docs/start-a-product.md`). `docs-site.ts` renders them.
  *
  * @module
  */
@@ -25,13 +25,17 @@ import billingPlans from "../../docs/billing-plans.md" with { type: "text" }
 import browserTests from "../../docs/browser-tests.md" with { type: "text" }
 import capacity from "../../docs/capacity.md" with { type: "text" }
 import catalog from "../../docs/catalog.md" with { type: "text" }
+import catalogReference from "../../docs/catalog-reference.md" with { type: "text" }
 import certificates from "../../docs/certificates.md" with { type: "text" }
 import dataExport from "../../docs/data-export.md" with { type: "text" }
+import dataExportReference from "../../docs/data-export-reference.md" with { type: "text" }
 import deploy from "../../docs/deploy.md" with { type: "text" }
+import deployReference from "../../docs/deploy-reference.md" with { type: "text" }
 import deployUpdates from "../../docs/deploy-updates.md" with { type: "text" }
 import development from "../../docs/development.md" with { type: "text" }
 import fileUploads from "../../docs/file-uploads.md" with { type: "text" }
 import files from "../../docs/files.md" with { type: "text" }
+import filesReference from "../../docs/files-reference.md" with { type: "text" }
 import firstFeature from "../../docs/first-feature.md" with { type: "text" }
 import getStarted from "../../docs/get-started.md" with { type: "text" }
 import guests from "../../docs/guests.md" with { type: "text" }
@@ -54,9 +58,7 @@ import severalProjects from "../../docs/several-projects.md" with { type: "text"
 import signInProviders from "../../docs/sign-in-providers.md" with { type: "text" }
 import startAProduct from "../../docs/start-a-product.md" with { type: "text" }
 import telegram from "../../docs/telegram.md" with { type: "text" }
-
-/** The address of the website the docs' own pointer lines name (`docs/*.md`, the README). */
-export const DOCS_SITE_ORIGIN = `https://seedsaas.com`
+import telegramReference from "../../docs/telegram-reference.md" with { type: "text" }
 
 /**
  * The docs index's words: its title and description, which its head, the sitemap and `llms.txt`
@@ -75,8 +77,8 @@ export const DOCS_INDEX = {
  * The guides the website publishes, in the groups and order of `docs/README.md`. Every other file
  * under `docs/` stays in the repository only: the handoff, the design and product documents, the
  * decisions, the once-per-server upgrade, the CI setup and the runtime policy. A file listed here
- * needs its import above, its line in `.dockerignore` and `infra/deploy/include.txt`, and the
- * pointer line at its top (`docs-site.test.ts` and `tests/dockerignore.test.ts` check all four).
+ * needs its import above and its line in `.dockerignore` and `infra/deploy/include.txt`
+ * (`docs-site.test.ts` and `tests/dockerignore.test.ts` check all three).
  */
 export const PUBLISHED_DOCS: readonly PublishedDocGroup[] = [
   {
@@ -375,6 +377,36 @@ export const PUBLISHED_DOCS: readonly PublishedDocGroup[] = [
         slug: `security-headers`,
         text: securityHeaders,
         summary: `The headers every answer of the API, SPA and MPA sends.`,
+      },
+      {
+        file: `docs/files-reference.md`,
+        slug: `files-reference`,
+        text: filesReference,
+        summary: `Profile picture state, its routes and audit codes, and the upload ledger.`,
+      },
+      {
+        file: `docs/data-export-reference.md`,
+        slug: `data-export-reference`,
+        text: dataExportReference,
+        summary: `The data export's routes, answers and idempotency.`,
+      },
+      {
+        file: `docs/telegram-reference.md`,
+        slug: `telegram-reference`,
+        text: telegramReference,
+        summary: `The Telegram link code format and the row a link is.`,
+      },
+      {
+        file: `docs/catalog-reference.md`,
+        slug: `catalog-reference`,
+        text: catalogReference,
+        summary: `Every admin route of the catalog.`,
+      },
+      {
+        file: `docs/deploy-reference.md`,
+        slug: `deploy-reference`,
+        text: deployReference,
+        summary: `The Podman Compose fallback and the unpinned nginx base image.`,
       },
     ],
   },

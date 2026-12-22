@@ -12,7 +12,7 @@ tldr:
 topic: Questions
 intro: "Supastarter is one of the most complete paid SaaS kits, with organizations, seat billing and five payment providers. It also costs $349 to $1,499. I compared it with the free and paid alternatives that do teams too, with a source for every fact."
 relatedFeature: groups
-cover: covers/supastarter-alternatives.webp
+cover: covers/supastarter-alternatives.svg
 coverAlt: "A long violet rowing boat with many oars and empty seats, tied to a pier where a grey yacht with a blank price tag is moored."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

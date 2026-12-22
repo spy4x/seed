@@ -1,0 +1,85 @@
+import { type Context, Hono, type MiddlewareHandler } from "hono"
+import { type } from "arktype"
+import type postgres from "postgres"
+import { isUuid } from "@spy4x/platform/universal/uuid"
+import {
+  ADMIN_BLOG_COMMENTS_DEFAULT_LIMIT,
+  ADMIN_BLOG_COMMENTS_MAX_LIMIT,
+  type AdminBlogComment,
+  type BlogCommentStatus,
+  blogCommentStatusSchema,
+} from "@domain/blog"
+import { type BlogCommentActor, PostgresBlogComments } from "@server/blog/postgres-comments.ts"
+import type { APIContext } from "../../_types.ts"
+import { errorResponse, validationResponse } from "../../services/error-response.ts"
+
+/** What the comment moderation routes call. Who may call it is the route's business. */
+export interface AdminBlogCommentsService {
+  list(status: BlogCommentStatus, limit: number): Promise<AdminBlogComment[]>
+  /** The comment after the move, or `null` when there is none with that id. */
+  moderate(
+    id: string,
+    to: `approved` | `removed`,
+    actor: BlogCommentActor,
+  ): Promise<AdminBlogComment | null>
+}
+
+/** What the comment moderation routes need. */
+export interface AdminBlogCommentsRouteDependencies {
+  /** The normal per-user budget the session routes spend too. */
+  limit: MiddlewareHandler<APIContext>
+  comments: AdminBlogCommentsService
+}
+
+/** The answer for an id that names no comment. */
+export const BLOG_COMMENT_NOT_FOUND = `This comment does not exist.`
+
+/**
+ * The operator's comment queue, mounted at `/api/admin` behind the gate in `+routes.ts`: only an
+ * operator with a full session reaches it, every `POST` passed the same-origin guard, and the
+ * public demo's admin account may read but not moderate (`demo-guard.ts`, the whole blog).
+ *
+ * - `GET /blog/comments?status=&limit=` lists `{ comments }` in one status: `pending` (the
+ *   default, oldest first), `approved` or `removed` (newest first), up to `limit` (1 to 100,
+ *   default 50). Each comment names its post and its author, with the address.
+ * - `POST /blog/comments/:id/approve` and `POST /blog/comments/:id/remove` answer `{ comment }`,
+ *   the comment after the move, with an audit row on the operator. Repeating one changes nothing
+ *   and answers the same; an operator may also approve a removed comment or remove an approved
+ *   one. An unknown id is 404.
+ *
+ * A bad `status` or `limit` is 400 with the fields it names.
+ */
+export function createAdminBlogCommentsRoutes(
+  { limit, comments }: AdminBlogCommentsRouteDependencies,
+): Hono<APIContext> {
+  const moderate = (to: `approved` | `removed`) => async (c: Context<APIContext>) => {
+    const id = c.req.param(`id`) ?? ``
+    const actor = { userId: c.get(`auth`)!.user.id, requestId: c.get(`requestId`) ?? null }
+    const comment = isUuid(id) ? await comments.moderate(id.toLowerCase(), to, actor) : null
+    if (!comment) return errorResponse(c, `not_found`, { message: BLOG_COMMENT_NOT_FOUND })
+    return c.json({ comment })
+  }
+  return new Hono<APIContext>()
+    .get(`/blog/comments`, limit, async (c) => {
+      const query = type({
+        status: blogCommentStatusSchema,
+        limit: `1 <= number.integer <= ${ADMIN_BLOG_COMMENTS_MAX_LIMIT}`,
+      })({
+        status: c.req.query(`status`) ?? `pending`,
+        limit: Number(c.req.query(`limit`) ?? ADMIN_BLOG_COMMENTS_DEFAULT_LIMIT),
+      })
+      if (query instanceof type.errors) return validationResponse(c, query)
+      return c.json({ comments: await comments.list(query.status, query.limit) })
+    })
+    .post(`/blog/comments/:id/approve`, limit, moderate(`approved`))
+    .post(`/blog/comments/:id/remove`, limit, moderate(`removed`))
+}
+
+/** The service over the app's database. */
+export function createAdminBlogComments(sql: postgres.Sql): AdminBlogCommentsService {
+  const repository = new PostgresBlogComments(sql)
+  return {
+    list: (status, limit) => repository.list(status, limit),
+    moderate: (id, to, actor) => repository.moderate(id, to, actor),
+  }
+}

@@ -1,7 +1,5 @@
 # A person's data export
 
-> Also on the website: [seedsaas.com/docs/data-export](https://seedsaas.com/docs/data-export).
-
 This page shows how a person downloads a copy of everything the product holds about them, and how
 to add a new table to that copy.
 
@@ -17,16 +15,18 @@ then shows no export row and the palette no "Download your data".
 ## What happens
 
 1. The person asks. The API records the request and queues a job for the worker.
-2. The worker reads the person's data in one consistent snapshot and writes a ZIP to the file
-   store.
+2. The worker reads the person's data in one consistent snapshot and streams a ZIP to the file
+   store (in multipart parts for large accounts).
 3. The person gets an inbox notice, and a mail at their first proven address. A person without a
    proven address gets the inbox notice only.
 4. The person downloads the ZIP from the app. The link works for five minutes and saves the file as
    an attachment.
-5. After 7 days the file is deleted and the request reads as expired.
+5. After 7 days the file is deleted and the request reads as expired. Deleting an account for good
+   moves its ready export files to be deleted right away instead of waiting out the 7 days.
 
 One request per person per 24 hours: a second one answers 429 with `Retry-After`. A request still
-not ready a day after it was made reads as failed, and the person may ask again.
+not ready a day after it was made reads as failed, and the person may ask again. The routes and
+their answers are in [Data export reference](data-export-reference.md).
 
 | Setting                      | What it does                              | Value |
 | ---------------------------- | ----------------------------------------- | ----- |
@@ -54,7 +54,7 @@ It holds only what is about the person or made by them, never another person's d
 - their weekly digest setting, while it is on ([weekly-digest.md](weekly-digest.md));
 - their account activity, without the address and browser of an action an operator or the command
   line took on them;
-- their push devices, without the push address and its keys;
+- their push devices by name ("Firefox on Windows"), without the push address and its keys;
 - their linked Telegram account: its user id and when it was linked;
 - the groups they belong to, by name and role, never the other members;
 - the notes and tags they created in groups they still belong to, never the ones others wrote;
@@ -93,9 +93,11 @@ A new table that holds a person's data adds a section to the export.
 ## Safety
 
 - Two requests at once still make one export: the API locks the person's row first.
-- A retried job finds the export ready and does nothing.
+- A retried job finds the export ready or superseded by a newer request and does nothing; one
+  superseded or whose account was deleted while uploading drops the file it wrote.
 - The download reads only the session's own export. There is no id in the address to change.
 - Only the app's own page may start a download (`Sec-Fetch-Site: same-origin`).
+- Deleting an account for good brings its ready exports' expiry jobs forward to run at once.
 - The nightly clean-up deletes any export file a day past its 7 days, in case an expiry job was
   lost to a demo wipe or a restored backup.
 

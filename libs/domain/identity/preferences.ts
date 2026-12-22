@@ -35,6 +35,15 @@ export const LANGUAGES = [`en`, `ru`, `es`, `de`, `pt-BR`, `ar`, `fr`, `ja`, `zh
 export type Language = typeof LANGUAGES[number]
 
 /**
+ * The tag to give `Intl.DisplayNames` for a language's name. `Intl` names `zh-CN` "Chinese
+ * (China)"; the apps name it by its script, "Simplified Chinese", so it is read as `zh-Hans`.
+ * Any other tag, known or not, comes back unchanged.
+ */
+export function intlLanguageTag(language: string): string {
+  return language === `zh-CN` ? `zh-Hans` : language
+}
+
+/**
  * The product's main language: the public website serves it without a prefix, and a blog post is
  * written in it unless the operator picks another. A product whose main language is not English
  * changes it here.

@@ -69,7 +69,7 @@ function UserView(
   const id = params.id ?? ""
   const userId = /^[1-9]\d{0,9}$/.test(id) ? Number(id) : null
   useEffect(() => {
-    state.closeDialog()
+    state.leaveDialog()
     if (userId !== null) state.loadPerson(userId)
   }, [userId])
   const person = state.person.value

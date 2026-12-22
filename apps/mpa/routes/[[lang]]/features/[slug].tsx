@@ -19,16 +19,15 @@ import { FactList, NotYetList } from "../../../components/features-section.tsx"
 import { shortcutKeys } from "../../../components/shortcut-keys.tsx"
 import { ShotViewer } from "../../../components/shot-viewer.tsx"
 import {
-  type Feature,
   FEATURE_PAGES,
   type FeaturePage,
   featurePage,
   featurePageIn,
   featurePageSections,
   featurePath,
-  tiers,
 } from "../../../features-data.tsx"
-import { localePath, siteTranslator } from "../../../languages.ts"
+import { type Feature, tiers } from "../../../feature-tiers.tsx"
+import { localePath, pathLanguage, siteTranslator } from "../../../languages.ts"
 import {
   PERSON_JSON_LD,
   REPOSITORY_URL,
@@ -246,7 +245,11 @@ function FeaturePageBody({ page, demo }: { page: FeaturePage; demo: string }): J
               {feature.visual && <div class="min-w-0">{feature.visual}</div>}
               <div class="flex flex-wrap gap-x-6">
                 {page.guide && (
-                  <a href={page.guide} class={LINK} data-e2e="feature-page-guide">
+                  <a
+                    href={page.guide.startsWith(`/`) ? href(page.guide) : page.guide}
+                    class={LINK}
+                    data-e2e="feature-page-guide"
+                  >
                     {t.t(`FeaturePage.guide`)} <IconArrowRight class="size-4" aria-hidden="true" />
                   </a>
                 )}
@@ -331,7 +334,7 @@ function renderNotFound(ctx: Context<State>): Response | Promise<Response> {
   return ctx.render(
     <SiteFrame
       state={ctx.state}
-      path={ctx.url.pathname}
+      path={pathLanguage(ctx.url.pathname).path}
       head={{
         title: t.t(FEATURE_NOT_FOUND.title),
         description: t.t(FEATURE_NOT_FOUND.description),

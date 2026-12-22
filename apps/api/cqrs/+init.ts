@@ -32,7 +32,7 @@ import { attachmentDependencies } from "./attachment-dependencies.ts"
 import { queryBus } from "@api/services/queryBus.ts"
 import { subscribe } from "@api/services/eventBus.ts"
 import { sql } from "@api/services/db.ts"
-import { log } from "@api/services/log.ts"
+import { log, logger } from "@api/services/log.ts"
 import { config } from "@api/services/config.ts"
 import { createIdempotencyMiddleware, PostgresIdempotencyStore } from "@spy4x/server/idempotency"
 import { entitlementGate } from "@api/cqrs/entitlements.ts"
@@ -161,6 +161,7 @@ import {
   TagUpdateCommand,
 } from "@domain/tags"
 import {
+  ImportCancelCommand,
   ImportCheckQuery,
   ImportCommitCommand,
   ImportCreateCommand,
@@ -170,6 +171,7 @@ import {
   ImportUndoCommand,
 } from "@domain/imports"
 import {
+  importCancelHandler,
   importCommitHandler,
   importCreateHandler,
   importOptionsHandler,
@@ -303,6 +305,7 @@ commandBus.register(ImportCreateCommand, importCreateHandler)
 commandBus.register(ImportCommitCommand, importCommitHandler)
 commandBus.register(ImportOptionsCommand, importOptionsHandler)
 commandBus.register(ImportUndoCommand, importUndoHandler)
+commandBus.register(ImportCancelCommand, importCancelHandler)
 queryBus.register(ImportGetQuery, importGetHandler)
 queryBus.register(ImportListQuery, importListHandler)
 queryBus.register(ImportCheckQuery, importCheckHandler)
@@ -378,4 +381,4 @@ if (attachmentDependencies.kinds.length > 0) {
   )
 }
 
-console.log("✅ CQRS handlers initialized")
+logger.info("✅ CQRS handlers initialized")

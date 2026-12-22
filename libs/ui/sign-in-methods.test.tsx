@@ -221,6 +221,27 @@ describe("AuthScreen provider links", () => {
     expect(routed).toEqual(["/forgot-password"])
   })
 
+  it("hands a provider click to the app instead of following the link, when the app asks", async () => {
+    const started: string[] = []
+    await mount(
+      <AuthScreen
+        {...authDefaults}
+        providers={["google", "github"]}
+        next="/notes"
+        onProviderStart={(provider) => void started.push(provider)}
+      />,
+    )
+
+    const link = find<HTMLAnchorElement>("[data-e2e=provider-github]")
+    const event = new window.MouseEvent("click", { bubbles: true, cancelable: true, button: 0 })
+    await act(() => void link.dispatchEvent(event as unknown as Event))
+
+    expect(started).toEqual(["github"])
+    expect(event.defaultPrevented).toBe(true)
+    // The link still works where a page without the app reads it, such as a new tab.
+    expect(link.getAttribute("href")).toBe("/api/auth/github/start?next=%2Fnotes")
+  })
+
   it("offers no provider on the one-time-code page", async () => {
     await mount(
       <AuthScreen {...authDefaults} screen="one-time-code" isMfaRequired providers={["google"]} />,
@@ -284,7 +305,7 @@ describe("ConfirmSignUpScreen", () => {
     })
 
     const warning = find("[data-e2e=confirm-sign-up-unconfirmed]")
-    expect(warning.textContent).toContain("already uses this email but never confirmed it.")
+    expect(warning.textContent).toContain("already uses this email but never verified it.")
     expect(warning.textContent).toContain("its password stops working")
     expect(warning.textContent).toContain("To keep it, go back, sign in with its password")
     // Read before either answer can be given.
@@ -506,6 +527,25 @@ describe("SignInMethods", () => {
     expect(googleRow).not.toContain("Used on this device")
   })
 
+  it("says Linked account on a provider that shared no address", async () => {
+    const noAddress = { ...google, email: null }
+    const passwordNoAddress = { ...password, email: null }
+    await mount(
+      <SignInMethods {...methodsProps([], { methods: [passwordNoAddress, noAddress] })} />,
+    )
+
+    expect(find("[data-e2e=sign-in-method-google]").textContent).toContain("Linked account")
+    expect(find("[data-e2e=sign-in-method-password]").textContent).not.toContain("Linked account")
+  })
+
+  it("shows a provider's address and no Linked account hint when it has one", async () => {
+    await mount(<SignInMethods {...methodsProps([])} />)
+
+    const withAddress = find("[data-e2e=sign-in-method-google]").textContent
+    expect(withAddress).toContain("ada@example.com")
+    expect(withAddress).not.toContain("Linked account")
+  })
+
   it("offers Unlink only on a method the server says can go", async () => {
     await mount(<SignInMethods {...methodsProps([])} />)
 
@@ -520,6 +560,15 @@ describe("SignInMethods", () => {
     const row = find("[data-e2e=sign-in-method-google]")
     expect(row.querySelectorAll("button").length).toBe(0)
     expect(row.textContent).toContain("This is your only way to sign in")
+  })
+
+  it("does not say a single unlinkable method cannot be unlinked when emailLink covers the account (#1606)", async () => {
+    const removable = { ...google, current: true, canUnlink: true }
+    await mount(<SignInMethods {...methodsProps([], { methods: [removable], emailLink: true })} />)
+
+    const row = find("[data-e2e=sign-in-method-google]")
+    expect(find("[data-e2e=sign-in-method-unlink-google]").textContent).toBe("Unlink Google")
+    expect(row.textContent).not.toContain("This is your only way to sign in")
   })
 
   it("asks before unlinking, and unlinks nothing when the person cancels", async () => {
@@ -901,7 +950,7 @@ describe("ProfileScreen for an account without a password", () => {
     expect(document.querySelectorAll("[data-e2e=email-change-open]").length).toBe(0)
     expect(document.body.textContent).not.toContain("You sign in with your username")
     // The account row leads to /keep, but not as a primary.
-    expect(find("[data-e2e=profile-keep]").className).not.toMatch(/\bbg-accent-900\b/)
+    expect(find("[data-e2e=profile-keep]").className).not.toMatch(/\bbg-primary-fill\b/)
 
     await act(() => render(null, root!))
     await mount(
@@ -915,7 +964,7 @@ describe("ProfileScreen for an account without a password", () => {
     )
 
     // In place of the password, two-factor and methods rows: one way to keep the account.
-    expect(find("[data-e2e=methods-keep]").className).not.toMatch(/\bbg-accent-900\b/)
+    expect(find("[data-e2e=methods-keep]").className).not.toMatch(/\bbg-primary-fill\b/)
     expect(document.querySelectorAll("[data-e2e=password-open]").length).toBe(0)
     expect(document.body.textContent).not.toContain("Two-factor off")
 
@@ -1001,9 +1050,9 @@ describe("ProfileScreen for an account without a password", () => {
       [
         "an address waiting for its code",
         "ada@example.com",
-        "Enter code",
+        "Verify email",
         "code",
-        "Confirm ada@example.com first with the code we sent there",
+        "Verify ada@example.com first with the code we sent there",
       ],
     ] as const
   ) {

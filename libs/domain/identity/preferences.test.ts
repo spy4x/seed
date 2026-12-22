@@ -2,6 +2,7 @@
 import { expect } from "@std/expect"
 import {
   DEFAULT_PREFERENCES,
+  intlLanguageTag,
   LANGUAGES,
   type Preferences,
   preferencesDefinition,
@@ -97,6 +98,26 @@ Deno.test(`preferences: refuses an overview layout past 32 entries or with a mal
     .toBe(false)
 })
 
+Deno.test(`preferences: refuses a value over 2,048 bytes of JSON and keeps one just under`, () => {
+  const bytes = (value: Preferences) => new TextEncoder().encode(JSON.stringify(value)).length
+  // Twenty-one full-length ids stay under the cap; the last id's length then sets the size by the
+  // byte.
+  const sized = (lastId: number): Preferences => ({
+    ...valid,
+    overview: [...Array(21).fill(`a`.repeat(64)), `b`.repeat(lastId)].map((id) => ({
+      id,
+      hidden: false,
+    })),
+  })
+  const room = 2048 - bytes(sized(1)) + 1
+  expect(room).toBeGreaterThan(1)
+  expect(room).toBeLessThan(64)
+  expect(bytes(sized(room))).toBe(2048)
+  expect(preferencesDefinition.parse(sized(room)).ok).toBe(true)
+  expect(bytes(sized(room + 1))).toBe(2049)
+  expect(preferencesDefinition.parse(sized(room + 1)).ok).toBe(false)
+})
+
 Deno.test(`preferences: accepts every listed language, and automatic (null)`, () => {
   for (const language of [...LANGUAGES, null]) {
     expect(preferencesDefinition.parse({ ...valid, language })).toEqual({
@@ -114,3 +135,11 @@ Deno.test(`preferences: refuses a language off the list, so it can never pick a 
     expect(Object.keys(result.error.errors)).toEqual([`language`])
   }
 })
+
+for (
+  const [language, tag] of [[`zh-CN`, `zh-Hans`], [`de`, `de`], [`pt-BR`, `pt-BR`]] as const
+) {
+  Deno.test(`intlLanguageTag: reads ${language} as ${tag}`, () => {
+    expect(intlLanguageTag(language)).toBe(tag)
+  })
+}

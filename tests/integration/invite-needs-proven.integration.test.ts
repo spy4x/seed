@@ -22,12 +22,12 @@ import { issuePasswordReset } from "../../libs/server/auth/password-reset.ts"
 import { insertUser, withSchema } from "./group-team.ts"
 
 /**
- * An account whose address is not proven cannot invite (#411), against a real Postgres built from
+ * An account whose address is not proven cannot invite, against a real Postgres built from
  * schema.sql. The case it closes: somebody signs up first with the owner's address and invites a
  * second account of theirs into the first group; the owner's password reset gives the account
  * back but would leave that member in the group. A link made before invitations needed a proven
  * address is revoked by that reset. Needs "DB_HOST", "DB_USER", "DB_PASS" and
- * "DB_NAME" (recipe in docs/handoff.md); it fails when they are missing.
+ * "DB_NAME" (`test:integration:throwaway`); it fails when they are missing.
  */
 
 // Test-only secrets, long enough for the package's 32-character minimum.

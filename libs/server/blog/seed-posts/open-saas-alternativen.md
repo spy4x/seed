@@ -89,14 +89,18 @@ Quellen: [Open-SaaS-README](https://github.com/wasp-lang/open-saas),
 Listenpreise liegen bei 349 $ und 649 $. „Nicht geprüft“ heißt, dass ich es auf den gelesenen
 Seiten nicht gefunden habe, nicht, dass es fehlt.
 
+Die [vollständige Vergleichstabelle](/de/compare) stellt sechs Starter nebeneinander, darunter
+Open SaaS.
+
 ## Welche Alternative passt zu einem Produkt für Teams?
 
 Genau dafür habe ich Seed gebaut. Jede Person bekommt bei der Registrierung eine Gruppe, Gruppen
 haben Rollen vom Betrachter bis zum Inhaber und Einladungen per E-Mail, und Stripe rechnet pro
 Mitglied ab: Die Menge folgt der Mitgliederzahl, mit kostenlosem Plan, 14 Tagen Testphase und einer
 Schonfrist nach einer fehlgeschlagenen Zahlung
-([Abrechnungs-Doku](https://github.com/spy4x/seed/blob/main/docs/billing.md)). Wie das aussieht,
-zeigt die [Seite zu Gruppen](/de/features/groups).
+([Abrechnungs-Doku](https://github.com/spy4x/seed/blob/main/docs/billing.md)). Im kostenlosen Plan
+fügt eine Einladung nur Betrachter hinzu; die anderen Rollen bringt der bezahlte Plan. Wie das
+aussieht, zeigt die [Seite zu Gruppen](/de/features/groups).
 
 Das übrige Fundament steht ebenfalls:
 

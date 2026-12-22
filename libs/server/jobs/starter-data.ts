@@ -27,7 +27,10 @@ export const WELCOME_NOTE_BODY = [
  * never holds up or undoes a sign-up. The outbox names a job by a UUID, so the job points at this
  * row rather than at the user.
  */
-export async function scheduleStarterData(tx: postgres.Sql, userId: number): Promise<void> {
+export async function scheduleStarterData(
+  tx: postgres.Sql | postgres.TransactionSql,
+  userId: number,
+): Promise<void> {
   const id = uuidV7()
   await tx`INSERT INTO starter_data_requests (id, user_id) VALUES (${id}, ${userId})`
   await enqueueJob(tx, STARTER_DATA_JOB, id, { inMs: 0 })
@@ -54,13 +57,13 @@ export interface StarterDataPlan {
 }
 
 /**
- * Writes `plan.sampleData`, if any, and creates the welcome note in the person's first group, then
- * sets `done_at`. With the notes off it writes `plan.sampleData` and sets `done_at`, no note. The
- * note's id is the request's id, so a job that runs twice (a forced retry, a crash between the
- * note and the marker) adds one note: the second insert finds the first and does nothing. Once
- * `done_at` is set the job does not look at the notes again, so a note the person deleted stays
- * deleted. A person with no active group left, or whose group is at its plan's note cap, gets
- * nothing, and the request is closed.
+ * Writes `plan.sampleData`, if any, and creates the welcome note in the first group the person
+ * owns, never a team they joined, then sets `done_at`. With the notes off it writes
+ * `plan.sampleData` and sets `done_at`, no note. The note's id is the request's id, so a job that
+ * runs twice (a forced retry, a crash between the note and the marker) adds one note: the second
+ * insert finds the first and does nothing. Once `done_at` is set the job does not look at the notes
+ * again, so a note the person deleted stays deleted. A person who owns no active group, or whose
+ * group is at its plan's note cap, gets nothing, and the request is closed.
  */
 export function starterDataJob(sql: postgres.Sql, plan: StarterDataPlan = {}): JobHandler {
   const billing = new PostgresBillingRepository(sql)
@@ -80,6 +83,7 @@ export function starterDataJob(sql: postgres.Sql, plan: StarterDataPlan = {}): J
       INNER JOIN groups ON groups.id = group_members.group_id AND groups.deleted_at IS NULL
       INNER JOIN users ON users.id = group_members.user_id AND users.deleted_at IS NULL
       WHERE group_members.user_id = ${request.userId}
+        AND groups.owner_user_id = ${request.userId}
       ORDER BY groups.created_at, groups.id
       LIMIT 1
     `

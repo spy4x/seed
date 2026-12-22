@@ -11,7 +11,7 @@ tldr:
   - "Jeder Schreibvorgang liest die Rolle in seiner eigenen Transaktion unter einer Sperre neu, sodass ein gerade entferntes Mitglied keinen letzten Schreibvorgang mehr durchbringt."
   - "Es gibt keine Row-Level Security. Fremde bekommen 404, nie 403, und Tests prüfen, dass eine Gruppe nie die Daten einer anderen sieht."
 topic: Im Detail
-intro: "Jedes SaaS mit Teams beantwortet bei jeder Anfrage dieselbe Frage: Darf diese Person diese Zeile anfassen? So beantwortet Seed sie in einer einzigen Postgres-Datenbank, mit dem echten Code, und mit der einen Stelle, an der es Sicherheit gegen Einfachheit tauscht."
+intro: "Jedes SaaS mit Teams beantwortet bei jeder Anfrage dieselbe Frage: Darf diese Person diese Zeile anfassen? Seed beantwortet sie in einer einzigen Postgres-Datenbank mit Gruppen, Rollen und einer Prüfung im Code, und an genau einer Stelle tauscht es Sicherheit gegen Einfachheit."
 coverAlt: "Ein Gewächshaus, unterteilt in gläserne Räume, jeder mit eigenen Pflanzen und eigener violetter Tür, neben jeder Tür hängt ein Schlüssel."
 relatedFeature: groups
 author: Anton Shubin
@@ -20,17 +20,15 @@ publishAt: 2026-11-06T09:00:00Z
 newsletter: true
 ---
 
-Wie baut man ein mandantenfähiges SaaS (Multi-Tenant) auf Postgres, sodass ein Team nie die Daten
-eines anderen sieht? In Seed ist der Mandant eine **Gruppe**. Jede Zeile, die einem Mandanten
-gehört, trägt eine `group_id`, der Zugang einer Person ist eine Zeile in `group_members` mit einer
-Rolle, und jede Anfrage prüft diese Rolle im Code, bevor sie liest oder schreibt. Schreibvorgänge
-prüfen zweimal: im Handler und noch einmal in ihrer eigenen Transaktion, unter einer Sperre. Eine
-gemeinsame Datenbank, ein Schema, keine Row-Level Security.
+Ein mandantenfähiges SaaS (Multi-Tenant) kann die Daten jedes Teams in einer gemeinsamen
+Postgres-Datenbank mit einem Schema trennen, ohne Row-Level Security. Seed prüft dafür bei jeder
+Anfrage eine Rolle im Code. Der Mandant ist eine **Gruppe**. Jede Zeile, die einem Mandanten gehört,
+trägt eine `group_id`, und der Zugang einer Person ist eine Zeile in `group_members` mit einer
+Rolle. Schreibvorgänge prüfen die Rolle zweimal: im Handler und noch einmal in ihrer eigenen
+Transaktion, unter einer Sperre.
 
-Dieser Artikel ist für alle, die ein Produkt für Teams bauen und eine vollständige, funktionierende
-Antwort sehen wollen statt eines Diagramms. Alles steht im
-[Code von Seed](https://github.com/spy4x/seed) unter MIT-Lizenz, und die Auszüge sind die echten
-Zeilen, leicht gekürzt.
+Alles steht im [Code von Seed](https://github.com/spy4x/seed) unter MIT-Lizenz, und die Auszüge
+sind die echten Zeilen, leicht gekürzt.
 
 ## Was ist ein Mandant in Seed?
 
@@ -61,17 +59,17 @@ eigene Spalte `group_id`.
 
 ## Welche Rollen gibt es, und was darf jede?
 
-Vier, fest und geordnet: viewer (1), editor (2), admin (3), owner (4). Dank der Reihenfolge ist fast
-jede Regel ein Vergleich: „editor oder höher“ heißt `role >= 2`.
+Vier feste Rollen, jede als Zahl in der Reihenfolge ihres Rangs gespeichert. Dadurch ist fast jede
+Regel ein Vergleich: „editor oder höher“ heißt `role >= 2`.
 
-| Was                                           | Viewer | Editor | Admin | Owner |
-| --------------------------------------------- | ------ | ------ | ----- | ----- |
-| Die Notizen der Gruppe lesen                  | ja     | ja     | ja    | ja    |
-| Notizen anlegen, ändern und löschen           | nein   | ja     | ja    | ja    |
-| Als viewer oder editor einladen               | nein   | nein   | ja    | ja    |
-| Gruppe umbenennen, E-Mail-Adressen sehen      | nein   | nein   | ja    | ja    |
-| Jemanden zum admin machen                     | nein   | nein   | nein  | ja    |
-| Bezahlen, Gruppe löschen, Eigentum übertragen | nein   | nein   | nein  | ja    |
+| Was                                           | Viewer (1) | Editor (2) | Admin (3) | Owner (4) |
+| --------------------------------------------- | ---------- | ---------- | --------- | --------- |
+| Die Notizen der Gruppe lesen                  | ja         | ja         | ja        | ja        |
+| Notizen anlegen, ändern und löschen           | nein       | ja         | ja        | ja        |
+| Als viewer oder editor einladen               | nein       | nein       | ja        | ja        |
+| Gruppe umbenennen, E-Mail-Adressen sehen      | nein       | nein       | ja        | ja        |
+| Jemanden zum admin machen                     | nein       | nein       | nein      | ja        |
+| Bezahlen, Gruppe löschen, Eigentum übertragen | nein       | nein       | nein      | ja        |
 
 Ein admin verwaltet viewer und editor, nie einen anderen admin, und den Eigentümer fasst nur der
 Eigentümer selbst an. Im Free-Plan fügt eine Einladung nur viewer hinzu: andere Rollen zu vergeben
@@ -94,8 +92,8 @@ export function canManageMember(actor: GroupRole, target: GroupRole, next?: Grou
 }
 ```
 
-Keine Datenbank, keine Anfrage, kein Framework: Ein Unit-Test ruft sie mit jeder Kombination von
-Rollen auf. Ein Handler liest die Rolle des Handelnden und gibt sie an die passende Prüfung, bevor er
+Sie berührt weder die Datenbank noch die Anfrage, also ruft ein Unit-Test sie mit jeder Kombination
+von Rollen auf. Ein Handler liest die Rolle des Handelnden und gibt sie an die passende Prüfung, bevor er
 das Repository aufruft:
 
 ```ts
@@ -135,7 +133,9 @@ return member?.role ?? null
 Die Zeile der Gruppe wird zuerst gesperrt, in derselben Reihenfolge wie bei jeder
 Mitgliederänderung, sodass beide aufeinander warten, statt sich gegenseitig zu blockieren. Die
 Mitgliedszeile wird `FOR SHARE` gelesen: Ein vorher committetes Entfernen ist sichtbar, ein späteres
-wartet, bis der Schreibvorgang fertig ist. Danach prüft das Repository die erhaltene Rolle, die
+wartet, bis der Schreibvorgang fertig ist.
+
+Danach prüft das Repository die erhaltene Rolle, die
 zweite Prüfung kostet also einen Indexzugriff in einer Transaktion, die ohnehin offen war.
 
 Ein Test belegt das für jede Art von Notiz-Schreibvorgang: Er hält ein Entfernen oder Herabstufen
@@ -150,9 +150,11 @@ Weil 403 sagt: „Diese Gruppe gibt es, nur nicht für Sie.“ Wer kein Mitglied
 durchprobieren kann, um echte zu finden. Ein Mitglied ohne die nötige Rolle bekommt 403
 `ROLE_INSUFFICIENT`, denn es weiß ja, dass die Gruppe existiert.
 
-Beim Plan gilt dasselbe Prinzip. Erreicht eine Gruppe das Limit ihres Plans, lautet die Antwort
-**402 Payment Required**, nicht 403, damit die App „Bitten Sie den Eigentümer um ein Upgrade“ von
-„Ihnen fehlt die Rolle“ unterscheiden kann. Die Rolle entscheidet, wer handeln darf; der Plan, wie
+Der Plan hat einen eigenen Statuscode. Erreicht eine Gruppe das Limit ihres Plans, lautet die
+Antwort 402 Payment Required, damit die App „Bitten Sie den Eigentümer um ein Upgrade“ von „Ihnen
+fehlt die Rolle“ unterscheiden kann.
+
+Die Rolle entscheidet, wer handeln darf; der Plan, wie
 viel die Gruppe bekommt. Die Abrechnung pro Platz und ihre Webhooks haben
 [einen eigenen Artikel](/de/blog/abrechnung-pro-nutzer-stripe-webhooks).
 
@@ -162,22 +164,23 @@ Ich habe sie erwogen und den Kompromiss im
 [Entwurf der Gruppen-Synchronisation](https://github.com/spy4x/seed/blob/main/docs/archive/group-sync.md#9-tradeoffs)
 festgehalten. Row-Level Security würde eine zweite Kopie der Rechteregeln in die Datenbank legen, als
 SQL-Policies, neben die Kopie, die die Handler ohnehin brauchen, um „Sie sind viewer“ mit einer
-brauchbaren Fehlermeldung zu beantworten. Zwei Kopien einer Regel driften auseinander. Außerdem
-müsste jede Verbindung die aktuelle Person mitführen, was Connection-Pooling, Hintergrundjobs und
-Migrationen verkompliziert.
+brauchbaren Fehlermeldung zu beantworten. Zwei Kopien einer Regel driften auseinander.
 
-Der ehrliche Preis: Mit Filtern im Anwendungscode kann eine Abfrage, die `group_id` vergisst, Daten
-preisgeben. Seed antwortet darauf dreifach:
+Außerdem müsste jede Verbindung die aktuelle Person mitführen, was Connection-Pooling,
+Hintergrundjobs und Migrationen verkompliziert.
 
-- **Signaturen mit Gruppe.** Eine Repository-Methode nimmt die Gruppen-Id als Argument, etwa
-  `get(groupId, id)`, und ihre Abfrage filtert nach beidem. Ein „Notiz nach Id holen“, das man falsch
-  benutzen könnte, gibt es nicht.
-- **Eine Checkliste für jede Funktion.** [docs/aggregates.md](/de/docs/aggregates) nennt die Regeln,
-  die eine neue Funktion übernimmt: Sie lebt in einer Gruppe, jede Zeile hat eine `group_id`, jeder
-  Schreibvorgang liest die Rolle neu.
-- **Gruppenübergreifende Tests.** Integrationstests laufen gegen ein echtes Postgres mit einer
-  fremden Person in ihrer eigenen Gruppe, in Schritten wie „never counts a note of another group“
-  und „a person who is not a member is told the group does not exist“.
+Meine Wahl hat ihren Preis: Mit Filtern im Anwendungscode kann eine Abfrage, die `group_id`
+vergisst, Daten preisgeben. Seed sichert sich dreifach dagegen ab:
+
+- Eine Repository-Methode nimmt die Gruppen-Id als Argument, etwa `get(groupId, id)`, und ihre
+  Abfrage filtert nach beidem. Ein „Notiz nach Id holen“, das man falsch benutzen könnte, gibt es
+  nicht.
+- [docs/aggregates.md](/de/docs/aggregates) ist die Checkliste, die eine neue Funktion übernimmt:
+  Sie lebt in einer Gruppe, jede Zeile hat eine `group_id`, jeder Schreibvorgang liest die Rolle
+  neu.
+- Integrationstests laufen gegen ein echtes Postgres mit einer fremden Person in ihrer eigenen
+  Gruppe, in Schritten wie „never counts a note of another group“ und „a person who is not a member
+  is told the group does not exist“.
 
 Braucht Ihr Produkt eine Garantie auf Datenbankebene, etwa für ein Compliance-Audit, ist
 Row-Level Security eine gute Wahl, und Sie können sie darüberlegen. Für eine Vorlage habe ich mich
@@ -185,14 +188,15 @@ für einen einzigen Ort für die Regeln entschieden.
 
 ## Was macht Seed nicht?
 
-- **Keine eigenen Rollen.** Vier feste Rollen. Ein Produkt, das einen „Abrechnungsverwalter“
-  braucht, fügt eine Rolle und ihre Prüfungen hinzu.
-- **Keine Rechte pro Datensatz.** Eine Rolle gilt für die ganze Gruppe; eine einzelne Notiz lässt
-  sich nicht mit einer einzelnen Person teilen.
-- **Keine Row-Level Security**, wie oben beschrieben.
-- **Kein eigenes Schema und keine eigene Datenbank pro Mandant.** Alle Gruppen teilen die Tabellen.
+- Es gibt keine eigenen Rollen. Ein Produkt, das einen „Abrechnungsverwalter“ braucht, fügt eine
+  Rolle und ihre Prüfungen hinzu.
+- Es gibt keine Rechte pro Datensatz. Eine Rolle gilt für die ganze Gruppe, also lässt sich eine
+  einzelne Notiz nicht mit einer einzelnen Person teilen.
+- Es gibt keine Row-Level Security, wie oben beschrieben.
+- Es gibt kein eigenes Schema und keine eigene Datenbank pro Mandant. Alle Gruppen teilen die
+  Tabellen.
 
-## Ausprobieren
+## Wie probiere ich es aus?
 
 Öffnen Sie die [Demo](https://app.seedsaas.com), legen Sie eine Gruppe an, laden Sie ein zweites
 Konto als viewer ein und versuchen Sie, damit eine Notiz zu bearbeiten. Die Kurzfassung steht auf
