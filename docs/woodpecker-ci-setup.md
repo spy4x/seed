@@ -13,8 +13,9 @@ requires both.
 
 `ci.yml` runs on every pull request, every push to `main`, every release tag `v<digit>*` and the
 nightly run on `main` (below); `ci-browser.yml` on all of them but a push to `main`. A tag
-`ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)). A push to `main` runs only `install`, `audit`, `check`, `secrets`, the four image steps and `android`: its pull
-request already ran the rest. A push to any other branch runs nothing: open a pull request to run
+`ci-image-<n>` runs only `ci-image.yml` ([The CI image](#the-ci-image)), and the `image-scan` cron only `image-scan.yml`
+([The weekly image scan](#the-weekly-image-scan)). A push to `main` runs only `install`, `audit`,
+`check`, `secrets`, the four image steps and `android`: its pull request already ran the rest. A push to any other branch runs nothing: open a pull request to run
 the pipeline. This is the one list of CI's steps; other pages link here.
 
 A pull request opened before the split into two workflows reports no `ci/woodpecker/pr/ci-browser`
@@ -129,9 +130,15 @@ the host with it.
   `synchronous_commit` and `full_page_writes` off: its data is thrown away with the run.
 - `backup-restore` runs `infra/backup/restore.test.sh` in the `postgres:19.0` image against the same
   Postgres service: it backs a database up with restic, restores it into an empty one and compares
-  them (docs/backups.md).
+  them (docs/backups.md). Pull requests and title edits run it for changes to the backup scripts
+  and image, Postgres image, database schema and migrations, or `infra/scripts/db-*.ts`.
+- `alert-rules` tests the alert rules with vmalert-tool on changes to `infra/configs/`.
+  Both checks also run for changes to Compose, `infra/envs/` or `.woodpecker/ci.yml`, when
+  Woodpecker lists no changed files, and on release tags and nightly runs.
 - `browser` builds and tests the two apps in order:
-  - e2e-mpa: the website's browser tests (`e2e/mpa/run.sh`);
+  - e2e-mpa runs the website's browser tests with `e2e/mpa/run.sh`. On a pull request or a title
+    edit, `--workers=2` runs two files at once. Tests within each file stay in order. Tags and
+    nightly runs keep one worker.
   - e2e-spa: the production SPA behind nginx (`e2e/spa/run.sh`).
 - `lighthouse` reuses the website build (or builds it if `browser` was skipped) and runs `deno task lighthouse` (`apps/mpa/lighthouse/run.sh`):
   the website's pages, served behind nginx with gzip, must score at least 95 for performance and
@@ -155,8 +162,8 @@ the host with it.
   `ci.yml`). A source change that breaks a bundle is caught by the push to `main` after the merge
   ([ringmaster-prototype#296](https://github.com/spy4x/ringmaster-prototype/issues/296)), to save CPU on the shared CI
   host.
-- `android` builds the Android app's debug APK with `deno task android:build`
-  ([The Android app](android.md)), in the Android SDK image, signing nothing. A push to `main`
+- `android` runs the [Android build](android.md) alongside `check` in the Android SDK image.
+  It copies only `apps/android` to a temporary directory and deletes it on exit. A push to `main`
   always builds it, the nightly run and a tag never, and a pull request only when it changes
   `apps/android`, `deno.jsonc` or `ci.yml`.
 - `e2e-smoke` runs the product's smoke set on a tag and on a pull request that changes a file it
@@ -208,9 +215,8 @@ The `nightly` job runs both workflows: `install`, `audit`, `check`, `secrets`, t
 (`integration`, `backup-restore`, `alert-rules`, `runtimes`), and in `ci-browser.yml` `browser`,
 the full `lighthouse` run and `e2e-full`. It skips the images, which the push to `main` built, and `e2e-smoke`, whose specs
 `e2e-full` runs too. The slow steps, `e2e-full` (about 40 minutes) and the full Lighthouse run
-(about 15), run here rather than on each push to `main` for two reasons: the repository cancels a
-running push or pull-request pipeline when a newer one starts, but never a cron one, so the run
-finishes; and a merge, and a deploy that waits for `ci.yml`, no longer waits about 55 minutes. A red
+(about 15), run nightly. A new push cannot cancel a cron run, and keeping these steps off the push
+pipeline saves about 55 minutes for a deploy that waits for `ci.yml`. A red
 nightly run is the sign that a merge broke something pull requests do not test. It blocks nothing.
 
 Woodpecker keeps crons on the server, not in the workflow files, so create it once per repository:
@@ -230,6 +236,38 @@ as `@daily`, with no seconds field, in the cron's time zone, UTC unless set. A p
 `ci.yml` and `ci-browser.yml` creates its own cron the same way, but at its own hour, one that no
 other repository on the same CI agent uses: the nightly run takes about an hour, and two at once on
 one agent make the browser suites time out. 02:00 UTC is Seed's.
+
+## The weekly image scan
+
+New CVEs land in the OS packages of the Docker images while the code stays the same, so
+`.woodpecker/image-scan.yml` runs every Sunday at 04:00 UTC (after the nightly run, so the two do not
+share the agent). It builds the images with kaniko, scans each with
+[osv-scanner](https://github.com/google/osv-scanner) and runs `deno audit`. Only the `image-scan`
+cron starts it: no pull request or push does, so they take no longer.
+
+It covers the base image (`Dockerfile.base`), `api-node`, `api-bun`, `mpa-node` and `mpa-bun`, which
+kaniko builds without a registry, and the nginx image that the SPA and the admin app end on, which
+crane pulls. The `api` and `mpa` images add only app files to the base, so the base's OS packages
+are theirs, and `deno audit` covers their JS dependencies.
+
+The `gate` step (`infra/scripts/osv-gate.ts`) turns red for a vulnerability rated high or critical
+(CVSS 7.0 or more) that a newer package version fixes, and names the image, the CVE and the
+package. One with no fix, a lower rating or no rating does not fail it. A red run means a base
+image has gone stale: bump its digest (the `FROM` line the finding's image starts from) to a newer
+build of the same tag; when the registry has none yet, the run stays red until it does. A red `audit` step means a locked npm or JSR package has an
+advisory: update it.
+
+Create the cron once per repository, as the nightly one:
+
+- In the web interface: the repository's settings, **Crons**, name `image-scan`, branch `main`,
+  schedule `0 4 * * 0`.
+- Or with the API and a personal access token:
+
+  ```sh
+  curl -fsS -X POST -H "Authorization: Bearer $WOODPECKER_TOKEN" -H 'Content-Type: application/json' \
+    -d '{"name":"image-scan","branch":"main","schedule":"0 4 * * 0"}' \
+    "$WOODPECKER_SERVER/api/repos/<repo id>/cron"
+  ```
 
 ## Deploy on every push to main
 
@@ -271,6 +309,10 @@ branch runs the deploy. A failed deploy turns that push pipeline red; fix it bef
    `pull_request` and `pull_request_metadata`. Removing `[WIP]` from a title starts a
    `pull_request_metadata` run; a push or another title edit right after it supersedes that run,
    and without this event it would keep an agent busy until it ends.
+   For `spy4x/seed` only, omit `push`. Automated merges can bypass the workstation merge lock,
+   and each main commit needs its own result. On the operator workstation, run
+   `bash infra/scripts/seed-push-checks.sh` to remove only `push` and verify the saved events.
+   This applies to pushes on every branch. To roll back, reselect `push` in the same setting.
 4. Check that a pull request without `[WIP]` in its title shows both statuses,
    `ci/woodpecker/pr/ci` and `ci/woodpecker/pr/ci-browser` (`gh pr checks <number>`).
 5. In the forge's branch protection of `main`, require both statuses.
