@@ -670,6 +670,8 @@ export default {
   "AdminBlogSharing.skip": "スキップ…",
   "AdminBlogSharing.skipRest": "残りをスキップ",
   "AdminBlogSharing.textFor": "{channel}用のテキスト",
+  "AdminBlogSharing.noDomain":
+    "共有用の文章にはサイトのアドレスが必要です。サーバーのenvファイルにMPA_DOMAINを設定して、デプロイしてください。",
   "AdminBlogSharing.noText":
     "この種類には用意されたテキストがありません。記事の導入文を使ってください。",
   "AdminBlogSharing.skipTitle": "この記事では{channel}をスキップしますか？",

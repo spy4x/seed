@@ -539,6 +539,16 @@ describe("the sharing checklist", () => {
     await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
     expect(rowFor(REDDIT).textContent).not.toContain("No ready-made text")
     expect(rowFor(TELEGRAM).textContent).toContain("No ready-made text")
+    expect(rowFor(TELEGRAM).textContent).toContain("Use the post's intro")
+    expect(rowFor(TELEGRAM).textContent).not.toContain("MPA_DOMAIN")
+  })
+
+  it("explains how to set MPA_DOMAIN when the manual sharing link is relative", async () => {
+    const rows = [rowOf(TELEGRAM, "todo", { link: "/ru/blog/post" })]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    const hint = rowFor(TELEGRAM).textContent
+    expect(hint).toContain("Set MPA_DOMAIN in the server's env file and deploy")
+    expect(hint).not.toContain("Use the post's intro")
   })
 
   it("shows the checklist's own header while it loads", async () => {
