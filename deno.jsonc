@@ -518,7 +518,7 @@
     // #endregion Aliases
 
     // #region Dependencies
-    // spy4x/ts-libs 1.150.0 (billing stays 1.149.0; postgres.js 4, whose transactions survive a busy pool, cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
+    // spy4x/ts-libs 1.150.0 (postgres.js 4, whose transactions survive a busy pool, cron schedules, passkeys, idempotency, keyset cursor, lockout, offline
     // outbox and its channel to other tabs, e-mail proof, the redirect-path check of sign-in's
     // `next`, the password check without a session, billing, the provider's name and picture,
     // the healthcheck's HTTP mode, a key giving up its address, safe Markdown and reading time, copying an object inside the S3
@@ -541,7 +541,7 @@
     "@spy4x/integrations": "jsr:@spy4x/integrations@1.150.0",
     "@spy4x/email": "jsr:@spy4x/email@1.150.0",
     "@spy4x/net": "jsr:@spy4x/net@1.150.0",
-    "@spy4x/billing": "jsr:@spy4x/billing@1.149.0",
+    "@spy4x/billing": "jsr:@spy4x/billing@1.150.0",
     // preact-components 18.2.0 imports these as caret ranges (^1.126.0), which resolve to this
     // version, so Seed's own imports and theirs share one copy and the screens' `Formatters` match
     // theirs. Keep them on a version inside those ranges.

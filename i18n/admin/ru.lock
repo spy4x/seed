@@ -183,6 +183,7 @@ AdminAuditEvent.noteRestored	d9ea9371955cef7a
 AdminAuditEvent.notesMovedIn	b443c28b1f04f864
 AdminAuditEvent.notesMovedOut	730dde4c93bf9b70
 AdminAuditEvent.operatorTokenCreated	db76e37c328d3938
+AdminAuditEvent.operatorTokenMcpCall	bc91463742e6ef20
 AdminAuditEvent.operatorTokenRefused	f23402f4f5bb86f2
 AdminAuditEvent.operatorTokenRevoked	9a41a0e3650bc4f1
 AdminAuditEvent.ownershipTransferred	6ab930808007e75b
@@ -698,6 +699,7 @@ AdminBlogEditor.willEmail	fb694f7099be66cb
 AdminBlogEditor.wordsRead	4a076103425d828f
 AdminBlogEditor.write	3f00927a719345ed
 AdminBlogHistory.body	6ccaa6415b5ee449
+AdminBlogHistory.current	e0d1b68224bf0b31
 AdminBlogHistory.empty	729f08042d49c450
 AdminBlogHistory.restore	0570daa12fe55db8
 AdminBlogHistory.restored	019a061dbda2267d
@@ -757,6 +759,7 @@ AdminBlogSharing.loading	4cf91b20c812694a
 AdminBlogSharing.manage	97d20868156f9d66
 AdminBlogSharing.markPosted	ea4c43a7fa91f589
 AdminBlogSharing.noChannels	54e25a0e33a7a08b
+AdminBlogSharing.noDomain	8aaa6fcb6ce0cbfd
 AdminBlogSharing.noNumbers	a7e2ead6d39cae54
 AdminBlogSharing.noText	435455d1fd7eb336
 AdminBlogSharing.noneFit	b38ff469a73c455d

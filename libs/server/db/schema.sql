@@ -555,7 +555,7 @@ CREATE TABLE billing_events (
     id VARCHAR(255) PRIMARY KEY,
     event_type INT2 NOT NULL,
     received_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT billing_events_event_type_check CHECK (event_type BETWEEN 1 AND 5)
+    CONSTRAINT billing_events_event_type_check CHECK (event_type BETWEEN 1 AND 6)
 );
 
 -- Invitations to a group. See the migration for the why.
@@ -1961,10 +1961,29 @@ CREATE TRIGGER view_as_sessions_ended
     AFTER DELETE ON view_as_sessions
     FOR EACH ROW EXECUTE FUNCTION write_view_as_ended();
 
+-- #584: one row per paid one-time checkout, unique by its checkout id. See migration
+-- 2027_01_23_0001_billing_purchases.sql.
+CREATE TABLE billing_purchases (
+    id UUID PRIMARY KEY,
+    group_id UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    checkout_id TEXT NOT NULL UNIQUE,
+    product_id TEXT NOT NULL,
+    quantity INT NOT NULL CHECK (quantity > 0),
+    customer_id TEXT,
+    payment_id TEXT,
+    amount BIGINT NOT NULL,
+    currency TEXT NOT NULL,
+    decimals SMALLINT NOT NULL,
+    purchased_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+CREATE INDEX idx_billing_purchases_group_id ON billing_purchases (group_id);
+
 -- #418: an image an operator uploads from the blog editor, tied to no post: a body names it by
 -- address (`/blog/images/<id>/<file>`). Its id is its `images` row's. `created_by` has no foreign
 -- key, so the image outlives the operator and the demo's nightly wipe. See migration
--- 2027_01_24_0001_blog_images.sql.
+-- 2027_01_24_0002_blog_images.sql.
 CREATE TABLE blog_images (
     id UUID PRIMARY KEY REFERENCES images (id) ON DELETE CASCADE,
     created_by INT4 NOT NULL,

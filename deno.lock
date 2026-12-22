@@ -10,12 +10,12 @@
     "jsr:@negrel/http-ece@0.7.0": "0.7.0",
     "jsr:@negrel/webpush@0.5.0": "0.5.0",
     "jsr:@simplewebauthn/server@14.0.3": "14.0.3",
-    "jsr:@spy4x/billing@1.149.0": "1.149.0",
+    "jsr:@spy4x/billing@1.150.0": "1.150.0",
     "jsr:@spy4x/email@1.150.0": "1.150.0",
     "jsr:@spy4x/email@^1.150.0": "1.154.0",
     "jsr:@spy4x/email@^1.154.0": "1.154.0",
     "jsr:@spy4x/integrations@1.150.0": "1.150.0",
-    "jsr:@spy4x/integrations@^1.149.0": "1.150.0",
+    "jsr:@spy4x/integrations@^1.150.0": "1.150.0",
     "jsr:@spy4x/net@1.150.0": "1.150.0",
     "jsr:@spy4x/net@^1.149.0": "1.150.0",
     "jsr:@spy4x/net@^1.150.0": "1.154.0",
@@ -204,12 +204,12 @@
         "npm:reflect-metadata"
       ]
     },
-    "@spy4x/billing@1.149.0": {
-      "integrity": "266cb53c6bbac66a8204b12dee035f251511093a531641e4fb470597ed022436",
+    "@spy4x/billing@1.150.0": {
+      "integrity": "5c696fe9b5ddacc2de433f47027ca71a7714e226f831fa4101b13eee4eededd2",
       "dependencies": [
-        "jsr:@spy4x/integrations@^1.149.0",
-        "jsr:@spy4x/net@^1.149.0",
-        "jsr:@spy4x/platform@^1.149.0",
+        "jsr:@spy4x/integrations@^1.150.0",
+        "jsr:@spy4x/net@^1.150.0",
+        "jsr:@spy4x/platform@^1.150.0",
         "npm:arktype"
       ]
     },
@@ -2469,7 +2469,7 @@
       "jsr:@hono/hono@4.13.8",
       "jsr:@iuioiua/redis@1.1.10",
       "jsr:@libs/qrcode@3.1.0",
-      "jsr:@spy4x/billing@1.149.0",
+      "jsr:@spy4x/billing@1.150.0",
       "jsr:@spy4x/email@1.150.0",
       "jsr:@spy4x/integrations@1.150.0",
       "jsr:@spy4x/net@1.150.0",

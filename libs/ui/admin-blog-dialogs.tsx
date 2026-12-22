@@ -34,9 +34,14 @@ type DialogsProps = AdminBlogEditorScreenProps & {
   onRestore: (revision: BlogRevision) => void
 }
 
-/** A path inside a sentence: code, isolated, never machine-translated. */
+/**
+ * A path inside a sentence: code, isolated, never machine-translated. Written left to right and
+ * wrapped at a hyphen, and by character only when a part alone is too wide: a 100-character slug is
+ * wider than a phone's dialog, and in Arabic the path's parts would read in the wrong order if it
+ * were not written left to right.
+ */
 function path(text: string): JSX.Element {
-  return <bdi class="font-mono" translate={false}>{text}</bdi>
+  return <bdi dir="ltr" class="font-mono wrap-anywhere" translate={false}>{text}</bdi>
 }
 
 /**
@@ -158,6 +163,10 @@ function ChangeUrlDialog(props: AdminBlogEditorScreenProps): JSX.Element {
     ? null
     : t.t(`AdminBlogDialogs.slugRule`)
   const [tried, setTried] = useState(false)
+  const confirm = () => {
+    setTried(true)
+    if (problem === null && trimmed !== old) props.onChangeUrl(trimmed)
+  }
   return (
     <ConfirmDialog
       busy={props.dialogPending}
@@ -165,10 +174,7 @@ function ChangeUrlDialog(props: AdminBlogEditorScreenProps): JSX.Element {
       cancelLabel={t.t(`AdminBlogDialogs.cancel`)}
       title={t.t(`AdminBlogDialogs.changeUrlTitle`)}
       confirmLabel={t.t(`AdminBlogDialogs.changeUrl`)}
-      onConfirm={() => {
-        setTried(true)
-        if (problem === null && trimmed !== old) props.onChangeUrl(trimmed)
-      }}
+      onConfirm={confirm}
     >
       <Stack gap="md">
         <p>
@@ -195,8 +201,14 @@ function ChangeUrlDialog(props: AdminBlogEditorScreenProps): JSX.Element {
             maxLength={BLOG_SLUG_MAX_LENGTH}
             autocomplete="off"
             spellcheck={false}
+            autofocus
             value={slug}
             onInput={(e) => setSlug(e.currentTarget.value)}
+            onKeyDown={(e) => {
+              if (e.key !== `Enter` || e.isComposing || props.dialogPending) return
+              e.preventDefault()
+              confirm()
+            }}
           />
         </Field>
         {props.dialogError && <ErrorState message={props.dialogError} />}
