@@ -6,6 +6,7 @@
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS plpgsql;
+CREATE EXTENSION IF NOT EXISTS btree_gin SCHEMA public;
 
 -- In a migrated database the runner of @spy4x/server/db creates its own history table, with
 -- checksums; the snapshot test leaves this table out of the comparison.
@@ -392,8 +393,8 @@ CREATE INDEX idx_notes_group_updated_id_deleted
     ON notes (group_id, updated_at DESC, id)
     WHERE deleted_at IS NOT NULL;
 CREATE INDEX idx_notes_deleted_at ON notes (deleted_at) WHERE deleted_at IS NOT NULL;
--- Search over live notes. See migration 2026_11_22_0001.
-CREATE INDEX idx_notes_search_vector_active ON notes USING GIN (search_vector)
+-- Search over one group's live notes. See migrations 2026_11_22_0001 and 2027_01_22_0001.
+CREATE INDEX idx_notes_group_search_vector_active ON notes USING GIN (group_id, search_vector)
     WHERE deleted_at IS NULL;
 
 -- A future pull by cursor: a group's notes changed after a sequence, deleted ones included.

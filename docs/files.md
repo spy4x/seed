@@ -98,7 +98,8 @@ signature covers the host. Both use path-style addresses: `<endpoint>/<bucket>/<
 
 Whatever the plan, one person signs at most 50 uploads and 50 MiB an hour. Attachments of every
 kind and profile pictures count together, confirmed or not. More is refused with `UPLOAD_BUDGET`, a 429 over
-HTTP. This stops one account, a guest of the public demo included, from filling the server's disk.
+HTTP. This stops one account, a guest of the public demo included, from filling the server's disk. The ledger behind it:
+[Files and identity reference](files-reference.md).
 
 | Variable                           | What it does                     | Default           |
 | ---------------------------------- | -------------------------------- | ----------------- |

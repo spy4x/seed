@@ -12,7 +12,8 @@ Seed ships two web apps over the same API, with different jobs.
 - **The MPA** (`apps/mpa`, Preact on `@spy4x/preact-server`, built with Vite:
   [the website's server](website-server.md)) is the product's public website. It holds the home
   page, pricing, the privacy and terms pages, the blog, the newsletter, the site search,
-  `robots.txt`, `sitemap.xml` and `llms.txt`. Its sign-in and sign-up links open the SPA.
+  `robots.txt`, `sitemap.xml`, `llms.txt` and `llms-full.txt`. Its sign-in and sign-up links open
+  the SPA.
 
 In the SPA, people see each other's changes live over a WebSocket
 ([ADR 002](decisions/002-realtime-transport-and-sync.md)). It also works offline

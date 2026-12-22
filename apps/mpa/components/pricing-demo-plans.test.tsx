@@ -6,7 +6,7 @@ import { BillingInterval, PricingTable } from "@spy4x/preact-ui/billing"
 import { siteTranslator } from "../languages.ts"
 import { SiteLanguage } from "../use-site.tsx"
 import { demoPlans, demoSavings, PricingDemoPlans } from "./pricing-demo-plans.tsx"
-import { TEST_PLANS } from "../../../libs/domain/billing/test-plans.ts"
+import { TEST_PLANS, TEST_USER_PLAN } from "../../../libs/domain/billing/test-plans.ts"
 
 const t = siteTranslator(`en`)
 
@@ -32,6 +32,14 @@ describe("demoPlans", () => {
       [PRO_PLAN_ID, BillingInterval.Month, 400],
       [`${PRO_PLAN_ID}-yearly`, BillingInterval.Year, 4000],
     ])
+  })
+
+  it("lists no plan a person pays for, nor its saving", () => {
+    const personal = { ...TEST_USER_PLAN, amount: 500, yearlyAmount: 4000 }
+    const catalog = [...TEST_PLANS, personal]
+
+    expect(demoPlans(t, catalog).map((plan) => plan.id)).toEqual(TEST_PLANS.map((plan) => plan.id))
+    expect(demoSavings(t, catalog)).toEqual([])
   })
 
   it("turns on the table's own Monthly/Yearly toggle, monthly first", () => {
