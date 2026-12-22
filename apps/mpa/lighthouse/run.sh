@@ -34,7 +34,7 @@ export CHROME_PATH
 
 # Before the servers start, so the wait does not eat into their 2400-second lifetime. A pull
 # request's quick run waits at most 3 minutes, since its author waits on it; one run per page
-# makes it the more sensitive to load (#1710).
+# makes it more sensitive to load.
 QUIET_DEADLINE=480
 [ "$PAGES" = quick ] && QUIET_DEADLINE=180
 deno run --allow-sys=loadavg "$HERE/quiet.ts" "$QUIET_DEADLINE"
