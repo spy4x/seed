@@ -185,6 +185,7 @@ export function fakeSignIn(
     entitledSession: () => Promise.resolve(null),
     startViewAs: () => Promise.reject(new Error("not used by these routes")),
     openViewAs: () => Promise.reject(new Error("not used by these routes")),
+    viewAsOperatorName: () => Promise.reject(new Error(`unexpected view operator lookup`)),
   }
 }
 
