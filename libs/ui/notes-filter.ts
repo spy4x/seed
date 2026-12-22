@@ -95,8 +95,8 @@ const TITLE_ORDER = new Intl.Collator(undefined, { sensitivity: "base", numeric:
 export type NoteSearch<N> = (query: string) => ReadonlySet<N>
 
 /**
- * A search over `notes`. The index is built on the first query and reused by every later one, so
- * keep one search while the notes stay the same, and an empty query never pays for the build.
+ * The returned search builds its index on the first call and reuses it on later calls.
+ * Keep one search while the notes stay the same. {@link filterNotes} skips it for blank queries.
  */
 export function noteSearch<N extends FilterableNote>(notes: readonly N[]): NoteSearch<N> {
   let index: ((query: string) => { note: N }[]) | undefined
