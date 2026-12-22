@@ -96,7 +96,8 @@ A product sells its own, so it removes `<FeatureDemoPlans />` and its `billing` 
 `[[lang]]/features.tsx`. It puts `<PricingDemoPlans />` after `<PricingWays />` in
 `[[lang]]/pricing.tsx`. That component is `components/pricing-demo-plans.tsx`. The table reads the
 plans from `libs/domain/billing`. Point the `FeatureBilling.catalog` link in `feature-tiers.tsx`
-back at `/pricing`.
+back at `/pricing`. In every language, change that message to name the pricing page instead of
+"the plans table below".
 
 **The blog.** The posts load only in demo mode, but they describe Seed. A product writes its posts
 in the admin app, and deletes the `og:blog` task in `apps/mpa/deno.json` with the cards' script.
