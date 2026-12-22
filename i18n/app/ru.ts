@@ -613,6 +613,7 @@ export default {
     "other": "Показаны первые {shown} из {count} участника.",
   },
   "GroupMembers.you": "вы",
+  "GroupMembers.guest": "Гость",
   "GroupMembers.lastSeen": "Последний визит: <value>{when}</value>",
   "GroupMembers.saving": "Сохраняем…",
   "GroupMembers.actions": "Действия с участником {name}",
@@ -715,7 +716,7 @@ export default {
   "Groups.roleEditor": "Редактор",
   "Groups.roleAdmin": "Администратор",
   "Groups.roleOwner": "Владелец",
-  "Groups.loadFailed": "Не удалось загрузить группы.",
+  "Groups.loadFailed": "Не удалось загрузить группы. Проверьте подключение и попробуйте ещё раз.",
   "Groups.deleteFailed": "Не удалось удалить группу",
   "Groups.restoreFailed": "Не удалось восстановить группу",
   "InvitationNew.back": "К участникам",
@@ -877,6 +878,18 @@ export default {
     "few": "Передумали? Попросите о возврате в течение {count} дней — вернём всю сумму.",
     "many": "Передумали? Попросите о возврате в течение {count} дней — вернём всю сумму.",
     "other": "Передумали? Попросите о возврате в течение {count} дня — вернём всю сумму.",
+  },
+  "GroupBillingPanel.yearlyOffer": "Или {price} за год — на {amount} меньше.",
+  "GroupBillingPanel.yearlyOfferMember": "Или {price} в год за участника — на {amount} меньше.",
+  "GroupBillingPanel.continueToPaymentYear": "Перейти к оплате за год",
+  "GroupBillingPanel.upgradeYear": "Перейти на {plan} с оплатой за год",
+  "GroupBillingPanel.renewsYear":
+    "Сегодня {amount}, затем {amount} каждый год, пока вы не отмените подписку.",
+  "GroupBillingPanel.renewsYearTrial": {
+    "one": "{count} день бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
+    "few": "{count} дня бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
+    "many": "{count} дней бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
+    "other": "{count} дня бесплатно, затем {amount} каждый год, пока вы не отмените подписку.",
   },
   "GroupBillingPanel.joinInstead":
     "Хотите присоединиться к чужой группе? Попросите её владельца прислать ссылку-приглашение — платить не нужно.",
@@ -1612,7 +1625,6 @@ export default {
   "ProfileAccount.notSet": "Не указано",
   "ProfileAccount.editName": "Изменить<hidden> имя</hidden>",
   "ProfileAccount.email": "Почта",
-  "ProfileAccount.enterCode": "Ввести код",
   "ProfileAccount.addEmail": "Добавить<hidden> почту</hidden>",
   "ProfileAccount.changeEmail": "Изменить<hidden> почту</hidden>",
   "ProfileAccount.editTitle": "Изменить имя",
@@ -1950,6 +1962,7 @@ export default {
   "SignInMethods.addedUsed": "Добавлен <added></added> · последний вход <used></used>",
   "SignInMethods.addedUnused": "Добавлен <added></added> · ещё не использовался",
   "SignInMethods.usedHere": "Использован на этом устройстве",
+  "SignInMethods.linkedAccount": "Привязанный аккаунт",
   "SignInMethods.onlyPasskey": "Это ваш единственный способ входа, поэтому его нельзя убрать.",
   "SignInMethods.onlyLinked": "Это ваш единственный способ входа, поэтому его нельзя отвязать.",
   "SignInMethods.passkeyNotSaved": "Не удалось сохранить ключ доступа. Попробуйте ещё раз.",
@@ -2416,7 +2429,7 @@ export default {
     "other":
       "Введите код из письма, отправленного на <email>{email}</email>. Он сработает один раз в течение {count} минуты. До тех пор вы входите с почтой <current>{current}</current>.",
   },
-  "EmailScreen.confirm": "Подтвердить почту",
+  "EmailScreen.verify": "Подтвердить почту",
   "EmailScreen.noMail": "Письмо не пришло? <button>Отправить новый код</button>",
   "EmailScreen.changeProvider":
     "Мы отправим код на новую почту. Адрес сменится, как только вы его введёте. Входить вы по-прежнему будете через {providers}.",
@@ -2515,4 +2528,5 @@ export default {
   "GroupSpreadsheets.readme":
     "Данные группы в виде таблиц: по одному CSV-файлу на каждый вид записей, в кодировке UTF-8, с заголовками в первой строке. Даты и время указаны в формате ISO 8601, по UTC. Чтобы перенести группу в другое приложение, скачайте JSON-файл: импортировать можно только его.",
   "GroupSpreadsheets.notSpreadsheets": "Нет в таблицах, но есть в JSON-файле:",
+  "FirstGroup.name": "Личная",
 } satisfies Catalog

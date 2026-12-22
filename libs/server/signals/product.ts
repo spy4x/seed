@@ -114,8 +114,9 @@ export function productConnection(env: EnvReader): (() => postgres.Sql) | null {
 
 /**
  * Counts `period` and `previous` in `sql`'s current schema, in one read-only transaction. A
- * `mainTable` that names no table with a `created_at` column is passed to `fail` and left out;
- * the other counts still come back. Throws only when the database does.
+ * `mainTable` (`table`, or `schema.table` for another schema) that names no table with a
+ * `created_at` column is passed to `fail` and left out; the other counts still come back. Throws
+ * only when the database does.
  */
 export async function readProductSignals(
   sql: postgres.Sql,
@@ -125,13 +126,19 @@ export async function readProductSignals(
   fail: (reason: string) => void,
 ): Promise<ProductSignals> {
   return await sql.begin(`READ ONLY`, async (tx) => {
-    const rows = await tx<{ table: string; column: string }[]>`
-      SELECT table_name AS table, column_name AS column
+    const rows = await tx<
+      { schema: string; table: string; column: string; current: boolean }[]
+    >`
+      SELECT table_schema AS schema, table_name AS table, column_name AS column,
+        table_schema = current_schema() AS current
       FROM information_schema.columns
-      WHERE table_schema = current_schema()
+      WHERE table_schema NOT IN ('pg_catalog', 'information_schema')
     `
-    const has = (table: string, column: string) =>
-      rows.some((row) => row.table === table && row.column === column)
+    const has = (table: string, column: string, schema?: string) =>
+      rows.some((row) =>
+        row.table === table && row.column === column &&
+        (schema === undefined ? row.current : row.schema === schema)
+      )
     const count = async (query: CountQuery): Promise<PeriodCount> => {
       const [row] = await tx<{ current: string; previous: string }[]>`
         SELECT
@@ -150,7 +157,11 @@ export async function readProductSignals(
       if (has(query.table, query.column)) signals[name] = await count(query)
     }
     if (mainTable !== null) {
-      if (has(mainTable, `created_at`)) {
+      const parts = mainTable.split(`.`)
+      const found = parts.length === 1
+        ? has(mainTable, `created_at`)
+        : parts.length === 2 && has(parts[1], `created_at`, parts[0])
+      if (found) {
         signals.mainTable = {
           name: mainTable,
           created: await count({ table: mainTable, column: `created_at` }),

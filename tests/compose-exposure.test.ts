@@ -10,7 +10,8 @@
  * It also holds what lets two projects share one host (spy4x/template#354): every published port
  * can be moved through a variable, every container and built image is named after the project,
  * no network claims a fixed subnet, and a container on the shared `proxy` network reaches its own
- * project's services by their container names.
+ * project's services by their container names. Garage logs warnings and errors only, so no signed
+ * URL reaches the logs, and its RPC port listens on loopback.
  */
 
 import { expect } from "@std/expect"
@@ -385,6 +386,7 @@ Deno.test("a container on the shared proxy network reaches no service by a name 
   for (const name of onProxy) {
     for (const file of files) {
       for (const entry of environment(file[name])) {
+        if (entry.startsWith("RUST_LOG=")) continue // a log filter (`garage=warn`), not a host
         const value = entry.slice(entry.indexOf("=") + 1)
         if (hostsIn(value).some((host) => names.has(host))) plain.push(`${name}: ${entry}`)
       }
@@ -403,6 +405,15 @@ Deno.test("a container on the shared proxy network reaches no service by a name 
   for (const service of ["api", "db", "kv", "pgbouncer"]) {
     expect(shared[service]?.container_name).toBe(`\${PROJECT}-${service}`)
   }
+})
+
+Deno.test("Garage logs warnings only and listens for RPC on loopback only", async () => {
+  const { garage } = await services("shared")
+  expect(environment(garage)).toContain("RUST_LOG=garage=warn")
+  const toml = await Deno.readTextFile(
+    fromFileUrl(new URL(`../infra/configs/garage.toml`, import.meta.url)),
+  )
+  expect(toml).toMatch(/^rpc_bind_addr = "127\.0\.0\.1:\d+"$/m)
 })
 
 Deno.test("the proxy logs at info unless the env file asks for another level", async () => {

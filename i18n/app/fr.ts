@@ -534,7 +534,7 @@ export default {
   "GroupInvitations.role": "Rôle",
   "GroupInvitations.email": "Adresse e-mail (facultatif)",
   "GroupInvitations.emailHint":
-    "Seul le compte qui a confirmé cette adresse e-mail peut accepter cette invitation, qui ne laisse entrer qu’une seule personne.",
+    "Seul le compte qui a vérifié cette adresse e-mail peut accepter cette invitation, qui ne laisse entrer qu’une seule personne.",
   "GroupInvitations.sendEmail": "Envoyer le lien à cette adresse",
   "GroupInvitations.days": "Expire après (jours)",
   "GroupInvitations.uses": "Nombre de personnes pouvant rejoindre",
@@ -580,7 +580,7 @@ export default {
   "GroupInvitations.acceptNamed": "Accepter l’invitation à {name}",
   "GroupInvitations.verifyEmail": "Vérifier l’adresse e-mail",
   "GroupInvitations.notForYou":
-    "Cette invitation a été envoyée à une autre adresse e-mail. Si c’est la vôtre, confirmez-la d’abord dans votre <link>profil</link>, ou connectez-vous avec le compte qui l’utilise.",
+    "Cette invitation a été envoyée à une autre adresse e-mail. Si c’est la vôtre, vérifiez-la d’abord dans votre <link>profil</link>, ou connectez-vous avec le compte qui l’utilise.",
   "GroupInvitations.somethingWrong": "Impossible de traiter l’invitation. Réessayez.",
   "GroupInvitations.unreachable": "Impossible de joindre le serveur. Réessayez.",
   "GroupMembers.unnamed": "Membre sans nom",
@@ -593,6 +593,7 @@ export default {
     "other": "Affichage des {shown} premiers membres sur {count}.",
   },
   "GroupMembers.you": "vous",
+  "GroupMembers.guest": "Invité",
   "GroupMembers.lastSeen": "Dernière visite : <value>{when}</value>",
   "GroupMembers.saving": "Enregistrement…",
   "GroupMembers.actions": "Actions pour {name}",
@@ -691,7 +692,7 @@ export default {
   "Groups.roleEditor": "Éditeur",
   "Groups.roleAdmin": "Administrateur",
   "Groups.roleOwner": "Propriétaire",
-  "Groups.loadFailed": "Impossible de charger les groupes.",
+  "Groups.loadFailed": "Impossible de charger vos groupes. Vérifiez votre connexion et réessayez.",
   "Groups.deleteFailed": "Impossible de supprimer le groupe",
   "Groups.restoreFailed": "Impossible de restaurer le groupe",
   "InvitationNew.back": "Retour aux membres",
@@ -847,6 +848,20 @@ export default {
     "one": "Vous avez changé d’avis ? Demandez un remboursement complet sous {count} jour.",
     "many": "Vous avez changé d’avis ? Demandez un remboursement complet sous {count} jours.",
     "other": "Vous avez changé d’avis ? Demandez un remboursement complet sous {count} jours.",
+  },
+  "GroupBillingPanel.yearlyOffer": "Ou {price} par an, soit {amount} de moins.",
+  "GroupBillingPanel.yearlyOfferMember": "Ou {price} par membre et par an, soit {amount} de moins.",
+  "GroupBillingPanel.continueToPaymentYear": "Passer au paiement annuel",
+  "GroupBillingPanel.upgradeYear": "Passer à {plan} en annuel",
+  "GroupBillingPanel.renewsYear":
+    "{amount} aujourd’hui, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+  "GroupBillingPanel.renewsYearTrial": {
+    "one":
+      "Gratuit pendant {count} jour, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+    "many":
+      "Gratuit pendant {count} jours, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
+    "other":
+      "Gratuit pendant {count} jours, puis {amount} chaque année, jusqu’à ce que vous résiliiez.",
   },
   "GroupBillingPanel.joinInstead":
     "Vous voulez rejoindre le groupe de quelqu’un d’autre ? Demandez à son propriétaire un lien d’invitation au lieu de payer.",
@@ -1580,7 +1595,6 @@ export default {
   "ProfileAccount.notSet": "Non renseigné",
   "ProfileAccount.editName": "Modifier<hidden> le nom</hidden>",
   "ProfileAccount.email": "Adresse e-mail",
-  "ProfileAccount.enterCode": "Saisir le code",
   "ProfileAccount.addEmail": "Ajouter<hidden> une adresse e-mail</hidden>",
   "ProfileAccount.changeEmail": "Modifier<hidden> l’adresse e-mail</hidden>",
   "ProfileAccount.editTitle": "Modifier le nom",
@@ -1747,7 +1761,7 @@ export default {
   "ProfileSecurity.setNeedsEmail":
     "Vous vous connectez avec un mot de passe et votre adresse e-mail, et ce compte n’a pas encore d’adresse e-mail. Ajoutez-en d’abord une, puis revenez ici pour définir un mot de passe.",
   "ProfileSecurity.setNeedsCode":
-    "Vous vous connectez avec un mot de passe et votre adresse e-mail. Confirmez d’abord <email>{email}</email> avec le code que nous y avons envoyé, puis revenez ici pour définir un mot de passe.",
+    "Vous vous connectez avec un mot de passe et votre adresse e-mail. Vérifiez d’abord <email>{email}</email> avec le code que nous y avons envoyé, puis revenez ici pour définir un mot de passe.",
   "ProfileSecurity.addEmail": "Ajouter une adresse e-mail",
   "ProfileSecurity.codeFromAuthenticator": "Code de votre application d’authentification",
   "ProfileSecurity.updating": "Mise à jour…",
@@ -1927,6 +1941,7 @@ export default {
   "SignInMethods.addedUsed": "Ajoutée <added></added> · Dernière utilisation <used></used>",
   "SignInMethods.addedUnused": "Ajoutée <added></added> · Pas encore utilisée",
   "SignInMethods.usedHere": "Utilisée sur cet appareil",
+  "SignInMethods.linkedAccount": "Compte associé",
   "SignInMethods.onlyPasskey":
     "C’est votre seule méthode de connexion : vous ne pouvez donc pas la retirer.",
   "SignInMethods.onlyLinked":
@@ -2300,7 +2315,7 @@ export default {
   "AuthScreen.signInFailed": "Impossible de vous connecter. Réessayez.",
   "AuthScreen.signUpTitle": "Créez votre compte",
   "AuthScreen.signUpDescription":
-    "Juste une adresse e-mail et un mot de passe. Nous vous enverrons un code pour confirmer votre adresse.",
+    "Juste une adresse e-mail et un mot de passe. Nous vous enverrons un code pour vérifier votre adresse.",
   "AuthScreen.signUpFailed": "Impossible de créer votre compte. Réessayez.",
   "AuthScreen.codeTitle": "Saisissez votre code",
   "AuthScreen.codeDescription":
@@ -2353,7 +2368,7 @@ export default {
   "ConfirmSignUpScreen.goBack":
     "Vous avez déjà un compte ? Revenez en arrière et connectez-vous comme d’habitude, puis associez {provider} dans votre profil. Rien n’a encore été créé.",
   "ConfirmSignUpScreen.unconfirmed":
-    "<strong>Un compte ici utilise déjà cette adresse e-mail, mais ne l’a jamais confirmée.</strong> Créer un nouveau compte verrouille celui-ci : son mot de passe cesse de fonctionner et ses appareils sont déconnectés. Pour le garder, revenez en arrière, connectez-vous avec son mot de passe et confirmez l’adresse e-mail avec le code que nous vous enverrons.",
+    "<strong>Un compte ici utilise déjà cette adresse e-mail, mais ne l’a jamais vérifiée.</strong> Créer un nouveau compte verrouille celui-ci : son mot de passe cesse de fonctionner et ses appareils sont déconnectés. Pour le garder, revenez en arrière, connectez-vous avec son mot de passe et vérifiez l’adresse e-mail avec le code que nous vous enverrons.",
   "ConfirmSignUpScreen.back": "J’ai déjà un compte. Retour à la connexion",
   "ConfirmSignUpScreen.creating": "Création de votre compte…",
   "ConfirmSignUpScreen.create": "Créer un nouveau compte",
@@ -2362,7 +2377,7 @@ export default {
   "EmailScreen.changeFailed": "Impossible de modifier votre adresse e-mail",
   "EmailScreen.loadFailed": "Impossible de charger votre adresse e-mail",
   "EmailScreen.enterCode": "Saisir le code",
-  "EmailScreen.banner": "Confirmez <email>{email}</email> avec le code que nous y envoyons.",
+  "EmailScreen.banner": "Vérifiez <email>{email}</email> avec le code que nous y envoyons.",
   "EmailScreen.tryAgain": "Réessayer",
   "EmailScreen.changeTitle": "Modifier l’adresse e-mail",
   "EmailScreen.addTitle": "Ajouter une adresse e-mail",
@@ -2385,7 +2400,7 @@ export default {
     "other":
       "Saisissez le code de l’e-mail envoyé à <email>{email}</email>. Il fonctionne une seule fois, pendant {count} minutes. D’ici là, vous continuerez à vous connecter avec <current>{current}</current>.",
   },
-  "EmailScreen.confirm": "Confirmer l’adresse e-mail",
+  "EmailScreen.verify": "Vérifier l’adresse e-mail",
   "EmailScreen.noMail": "Rien reçu ? <button>Envoyer un nouveau code</button>",
   "EmailScreen.changeProvider":
     "Nous enverrons un code à votre nouvelle adresse e-mail. Elle sera modifiée dès que vous l’aurez saisi. Vous continuerez à vous connecter avec {providers}.",
@@ -2490,4 +2505,5 @@ export default {
     "Les données du groupe sous forme de feuilles de calcul : un fichier CSV par type d’élément, en UTF-8 avec une ligne d’en-têtes. Les dates et heures sont au format ISO 8601, en UTC. Pour emporter le groupe dans une autre app, téléchargez plutôt le fichier JSON : c’est le seul qui peut être importé.",
   "GroupSpreadsheets.notSpreadsheets":
     "Non disponible en feuille de calcul (présent dans le fichier JSON) :",
+  "FirstGroup.name": "Personnel",
 } satisfies Catalog

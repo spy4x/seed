@@ -15,7 +15,7 @@ export default defineConfig({
     chromium: devices["Desktop Chrome"],
     use: { actionTimeout: 30_000, navigationTimeout: 30_000 },
   }),
-  // The base config retries twice in CI; a test that fails once must fail the run (#394).
+  // The base config retries twice in CI; a test that fails once must fail the run.
   retries: 0,
   // A machine running several stacks at once is slow: the base 30 s per test, 5 s per assertion and
   // 10 s per action or navigation (`use` above) fail healthy specs there. A real hang still fails,

@@ -1,7 +1,5 @@
 # Telegram bot
 
-> Also on the website: [seedsaas.com/docs/telegram](https://seedsaas.com/docs/telegram).
-
 This page sets up the Telegram bot Seed ships, and shows how a product adds its own commands to it.
 
 A person links their Telegram account from the app with a one-time code. From then on, every
@@ -122,7 +120,8 @@ the webhook handling come from `@spy4x/integrations/telegram`.
 - The webhook takes no session. The secret header is its only proof, compared in constant time
   before the body is read.
 - A link code is `<user id>_<binding>_<secret>`: a random binding of 96 bits that finds it, and a
-  random secret of 144 bits. It works once, lasts 10 minutes and counts failed tries.
+  random secret of 144 bits. It works once, lasts 10 minutes and counts failed tries. Its format
+  and the stored link are in [Telegram reference](telegram-reference.md).
 - The code is found by the user id and the binding together. So knowing a person's user id is not
   enough to use up their tries.
 - Making a code needs a full session, second factor included, and spends the stricter per-user

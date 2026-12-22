@@ -33,6 +33,7 @@ import {
   TEST_FREE_PLAN,
   TEST_PLANS,
   TEST_PRO_PLAN,
+  TEST_USER_PLAN,
   testLimits,
 } from "../domain/billing/test-plans.ts"
 import {
@@ -222,6 +223,20 @@ describe("GroupBillingPanel", () => {
     expect(app.periods).toEqual([BillingPeriod.Monthly])
   })
 
+  it("offers a free group the catalog's first group plan, never a plan a person pays for", async () => {
+    const app = calls()
+    const team = { ...TEST_PRO_PLAN, id: `team` }
+    await mount(
+      panel(FREE_OWNER, {
+        ...app.props,
+        plan: undefined,
+        plans: [TEST_FREE_PLAN, TEST_USER_PLAN, team],
+      }),
+    )
+    await click("[data-e2e=billing-checkout]")
+    expect(app.checkouts).toEqual([`team`])
+  })
+
   it("keeps the cents of a price that is not whole", async () => {
     await mount(panel(FREE_OWNER, { plan: { ...TEST_PRO_PLAN, amount: 333 } }))
     expect(text()).toContain(
@@ -346,7 +361,7 @@ describe("GroupBillingPanel", () => {
     expect(options.map((option) => option.textContent)).toEqual(["Monthly", "Yearly"])
     expect(options.map((option) => option.getAttribute("aria-checked"))).toEqual(["true", "false"])
     expect(find("[data-e2e=billing-price]").textContent).toBe(
-      "Pro costs €4 per member a month. With 6 members, Team would pay €24 a month.",
+      "Pro costs €4 per member a month. With 6 members, Team would pay €24 a month.Or €40 per member a year, €8 less.",
     )
     await act(() => (options[1] as HTMLElement).click())
     expect(app.picked).toEqual([BillingPeriod.Yearly])
@@ -362,7 +377,7 @@ describe("GroupBillingPanel", () => {
       "Pro costs €40 per member a year. With 6 members, Team would pay €240 a year. €8 less than paying monthly.",
     )
     expect(find("[data-e2e=billing-fine-print]").textContent).toBe(
-      "Billed yearly per member. Cancel anytime and keep Pro until the period ends.",
+      "Free for 14 days, then €240 every year until you cancel.Billed yearly per member. Cancel anytime and keep Pro until the period ends.",
     )
     await click("[data-e2e=billing-checkout]")
     expect(app.checkouts).toEqual([PRO_PLAN_ID])

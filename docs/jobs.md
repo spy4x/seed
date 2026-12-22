@@ -68,6 +68,16 @@ await sql.begin(async (tx) => {
 - **Now:** `{ inMs: 0 }`.
 - **Later:** `{ inMs: 15 * 60_000 }`, or `{ at: new Date("2026-12-01T09:00:00Z") }` for a time.
 
+Every job queued during an API request records that request's id in `outbox_events.request_id`,
+whatever its kind: the API installs the source once (`traceJobsFrom`), and a job queued outside a
+request (the worker, a cron tick) records none. The worker runs each job with a logger
+(`deps.log`) whose lines carry `requestId`, `jobId` and `kind`, and writes a job's failed-attempt
+lines through it, so one query on the request id from an error body finds them. A job's other
+lines go through it too: those it writes to `mail.log` (plain text, whose `error: `, `warn: ` or
+`warning: ` prefix sets the level and is dropped) and the nightly cleanup's. The worker's own
+`mail.log` outside a job run is still plain text
+([#2285](https://github.com/spy4x/seed/issues/2285)).
+
 A mail job queued by a request also takes the request's trace, `requestTrace()`
 (`apps/api/services/request-trace.ts`), as a fifth argument. The row keeps the request's id and
 the client's address, written with the row in one transaction, and every mail the run sends
@@ -100,7 +110,7 @@ at `17 * * * *`, and the weekly digest's queue (`notifications.weekly-digest-sch
 A failed attempt is retried after 1 s, 2 s, 4 s and so on, up to 15 minutes. After 20 attempts,
 about two and a half hours, the worker gives up: the row is closed and keeps the error's class, never
 its message (`JOB_RETRY` in `libs/server/jobs/job-failures.ts`). The worker logs every failed
-attempt and the last one as `abandoned`. A run whose worker died is taken again after its lease of
+attempt and the last one as `abandoned`, each with the row's `jobId`, `kind` and `requestId`. A run whose worker died is taken again after its lease of
 60 seconds.
 
 A long newsletter send is split so it never outlives that lease. Each run of `subscribers.send-issue`

@@ -141,7 +141,7 @@ AuthScreen.signIn	bfd402b2f6f38125
 AuthScreen.signInDescription	a7b099976a02ac29
 AuthScreen.signInFailed	eb1224426ef8f1ea
 AuthScreen.signInTitle	6621249514b7887c
-AuthScreen.signUpDescription	e8e92044e3bdde88
+AuthScreen.signUpDescription	5eaec5e420609a66
 AuthScreen.signUpFailed	61d7fc50c9ccd2d9
 AuthScreen.signUpTitle	9e709348f582d44e
 AuthScreen.signedInText	3711eb449219ddb2
@@ -232,7 +232,7 @@ ConfirmSignUpScreen.goBack	f0677367056cda52
 ConfirmSignUpScreen.gone	d24e0f49be2d2248
 ConfirmSignUpScreen.goneTitle	61efa0fc934069ac
 ConfirmSignUpScreen.title	114894e960b76b34
-ConfirmSignUpScreen.unconfirmed	60f30d4864e9238e
+ConfirmSignUpScreen.unconfirmed	931d05e5cddcef0d
 ConfirmSignUpScreen.unknown	b6b0c203ede3c12c
 ConfirmSignUpScreen.unknownColon	76a71d075ec143ba
 DigestUnsubscribe.doneText	01af9a5e27ffc496
@@ -246,7 +246,7 @@ DigestUnsubscribe.title	eae6e735a6783fd1
 DigestUnsubscribe.unavailable	bba79febc0030093
 DigestUnsubscribe.unsubscribing	bbe8574175aba84f
 EmailScreen.addTitle	ca8aa4030a3408ff
-EmailScreen.banner	a2391b04cb0a0cfc
+EmailScreen.banner	395bae84621159d7
 EmailScreen.cancel	19766ed6ccb2f4a3
 EmailScreen.changeFailed	d3caeb5d98ec1b78
 EmailScreen.changeKeep	2643a1bf9329775c
@@ -257,7 +257,6 @@ EmailScreen.close	7d9eb7acb13e2462
 EmailScreen.codeResent	04a62050ab518d53
 EmailScreen.codeSent	9847c1ca05943c99
 EmailScreen.codeSentKeep	26be1e7e0a938b9d
-EmailScreen.confirm	6e5cad2c2c1101d2
 EmailScreen.currentPassword	72ed2bd767cef627
 EmailScreen.enterCode	b0ed70c457e2eeee
 EmailScreen.loadFailed	fa81e0de586fd866
@@ -268,7 +267,9 @@ EmailScreen.sendCode	66a5b4090d14cb41
 EmailScreen.sendFailed	17779707bb3c6b4f
 EmailScreen.tryAgain	d8b8392e2c542950
 EmailScreen.verified	4f7838402f37674e
+EmailScreen.verify	e89a77e7fe58a6d1
 EmailScreen.verifyFailed	6330c54985ad1e1f
+FirstGroup.name	845f9286400f4269
 Frame.activity	38da1505ca837328
 Frame.groups	39bbb719fa2b9d22
 Frame.notes	8a7525b1492fb848
@@ -364,6 +365,7 @@ GroupBillingPanel.changeCard	012f7761336675bd
 GroupBillingPanel.checkoutUnreachable	b860aa2e17a7bf0d
 GroupBillingPanel.confirming	345a47fcca17ceff
 GroupBillingPanel.continueToPayment	efadf3732e559f89
+GroupBillingPanel.continueToPaymentYear	d088de8c6665762f
 GroupBillingPanel.description	a162ca2fd3d18908
 GroupBillingPanel.ending	f9873eb71982d485
 GroupBillingPanel.endingNoDate	a7d9a89cfd62edf4
@@ -403,6 +405,8 @@ GroupBillingPanel.priceForGroupYear	d19c8fb75e4ebdd6
 GroupBillingPanel.priceYear	985947f1ceed30f8
 GroupBillingPanel.refund	56a6e9c5cd0fe981
 GroupBillingPanel.renew	5b564350d8c0b3d5
+GroupBillingPanel.renewsYear	0b5d59988a5e1930
+GroupBillingPanel.renewsYearTrial	ca0f40fb68db2c9f
 GroupBillingPanel.saving	4804476bcec551be
 GroupBillingPanel.seats	a6b5fa8b5c7f4608
 GroupBillingPanel.seatsYear	083a1979b25fe8d7
@@ -427,10 +431,13 @@ GroupBillingPanel.unitYear	54526b8b3d996950
 GroupBillingPanel.unreadable	aa426c78c5d98326
 GroupBillingPanel.unsafePage	9a88f1308ff29e9b
 GroupBillingPanel.upgrade	fcc19175c100f41f
+GroupBillingPanel.upgradeYear	39cdae1b6d28d9e6
 GroupBillingPanel.viewInvoices	ab4af0587ee6959d
 GroupBillingPanel.wholeGroup	392dc35ff24e0219
 GroupBillingPanel.wholeGroupNoCap	ddb3a2cf1ae9715f
 GroupBillingPanel.yearly	6e69b59ed34d42ef
+GroupBillingPanel.yearlyOffer	e78a3e4e9d070e33
+GroupBillingPanel.yearlyOfferMember	2049818afbf5b841
 GroupBillingView.paid	77c88457d5faedaf
 GroupBillingView.paidText	e78e84a6a68a97d5
 GroupBillingView.trialStarted	3951efd0fb9fbb42
@@ -563,7 +570,7 @@ GroupInvitations.decline	a2d285b352873457
 GroupInvitations.declineNamed	27fb8b8b66727c87
 GroupInvitations.done	11a6767d5674c7e4
 GroupInvitations.email	6eea8608c452711b
-GroupInvitations.emailHint	790347f63d49205d
+GroupInvitations.emailHint	4fd65a423b731a26
 GroupInvitations.forYou	063d30ce5b118d64
 GroupInvitations.formHint	26e8b1fd1d605c70
 GroupInvitations.invitedYou	adb21d9dcb406386
@@ -572,7 +579,7 @@ GroupInvitations.invitedYouAsSomeone	b598859efa7c15b4
 GroupInvitations.invitedYouSomeone	f5f06ad171e0f7c4
 GroupInvitations.joining	6bbb89ee5d48b326
 GroupInvitations.linkCopied	d12860c21e78baa5
-GroupInvitations.notForYou	11458ad20b0d19f0
+GroupInvitations.notForYou	629116abe033b882
 GroupInvitations.opening	28737f702557b72f
 GroupInvitations.pending	76198e639e8ec1e7
 GroupInvitations.revoke	87e6d00bbf53ec5a
@@ -593,6 +600,7 @@ GroupInvitations.viewersOnly	3a130a2e15049236
 GroupMembers.actions	aac6defa1846338b
 GroupMembers.cancel	19766ed6ccb2f4a3
 GroupMembers.cutOff	74bf9f68a702164c
+GroupMembers.guest	5ed8944a85a9763f
 GroupMembers.lastSeen	9c3d0520fb863771
 GroupMembers.leaveFailed	4bae913d4682088b
 GroupMembers.loadFailed	46d2e3e9917300fd
@@ -655,7 +663,7 @@ Groups.empty	07514d065adb931e
 Groups.emptyHint	4f287643c74e681e
 Groups.import	1d68a64959e84f10
 Groups.listLabel	62375359a1826914
-Groups.loadFailed	0ecf5016175e597e
+Groups.loadFailed	407393b7cf20da98
 Groups.loading	e91b8a463e9af8f4
 Groups.members	19ec8d24139ce594
 Groups.new	df796c655f6f5ed4
@@ -1282,7 +1290,6 @@ ProfileAccount.changeEmail	8493c0f42509b330
 ProfileAccount.editName	8d9a76f146fa0178
 ProfileAccount.editTitle	308b88fcc3dffe50
 ProfileAccount.email	969ccbd3cf6300ec
-ProfileAccount.enterCode	ad56c87ece8f24c8
 ProfileAccount.firstName	702ef921ed1d89bf
 ProfileAccount.lastName	7b4888049459f04a
 ProfileAccount.loadingEmail	d4b0a0d53ba981cf
@@ -1387,7 +1394,7 @@ ProfileSecurity.preparing	5d1fa38bcf0d88ca
 ProfileSecurity.qr	def58af9fd6b3bf5
 ProfileSecurity.scan	fa463b2dc4091d38
 ProfileSecurity.setButton	4e4116871bf1515d
-ProfileSecurity.setNeedsCode	b4fd6135b20d0972
+ProfileSecurity.setNeedsCode	7d32d0fb64742adb
 ProfileSecurity.setNeedsEmail	03ecc4ee0821b3e3
 ProfileSecurity.setPasswordHidden	f1af8bae65b1220a
 ProfileSecurity.setText	b8cf3c493e2eeec8
@@ -1554,6 +1561,7 @@ SignInMethods.failed	868357a181094eb3
 SignInMethods.link	65dd74789a8f9f5b
 SignInMethods.linkAsks	25fa035195d8f35a
 SignInMethods.linkTitle	a6a32dbc5618ea39
+SignInMethods.linkedAccount	2a13e7d86b71dada
 SignInMethods.loadFailed	e87d48ceb457af63
 SignInMethods.loading	aafdd62b0e5ca717
 SignInMethods.offline	7712431199646c2f

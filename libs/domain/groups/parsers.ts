@@ -175,7 +175,7 @@ export function parseGroupColor(value: unknown): GroupColor | null {
 }
 
 /** An offset such as `+02:00` or `-0530`: `Intl` takes it, but it is no place and has no rules. */
-const OFFSET_ZONE = /^[+-]/
+export const OFFSET_ZONE = /^[+-]/
 
 /**
  * A group's time zone: an IANA name such as `Europe/Berlin`, in its canonical spelling
@@ -288,20 +288,54 @@ export function parseGroupIdRequest(value: unknown): { groupId: string } {
   return { groupId: parseGroupId(value.groupId) }
 }
 
-const GROUP_CHANGES_KEYS = type({ after: "unknown", groupId: "unknown", "+": "reject" })
+const GROUP_CHANGES_KEYS = type({
+  after: "unknown",
+  groupId: "unknown",
+  "window?": "unknown",
+  "+": "reject",
+})
 
 /**
- * The payload of `group.changes`: exactly `{ groupId, after }`, where `after` is a non-negative
- * safe integer.
+ * The most notes a device may ask to keep. About 50 MB of a device's copy at about 780 bytes a note
+ * is 64 000 notes; the cap also bounds the index scan that finds the window's start.
  */
-export function parseGroupChangesRequest(value: unknown): { groupId: string; after: number } {
+export const CHANGES_WINDOW_MAX = 100_000
+const CHANGES_WINDOW = type(`1 <= number.integer <= ${CHANGES_WINDOW_MAX}`)
+
+function parseChangesWindow(value: unknown): number {
+  if (!CHANGES_WINDOW.allows(value)) {
+    throw new GroupError(
+      "INVALID_REQUEST",
+      `window must be an integer from 1 to ${CHANGES_WINDOW_MAX}`,
+    )
+  }
+  return value
+}
+
+/** The `window` query of a changes read: absent means none, otherwise digits in range. */
+export function parseChangesWindowParam(value: string | undefined): number | undefined {
+  return value === undefined
+    ? undefined
+    : parseChangesWindow(/^[1-9]\d{0,5}$/.test(value) ? Number(value) : value)
+}
+
+/**
+ * The payload of `group.changes`: `{ groupId, after }` and an optional `window`, where `after` is
+ * a non-negative safe integer and `window` an integer from 1 to {@link CHANGES_WINDOW_MAX}.
+ */
+export function parseGroupChangesRequest(
+  value: unknown,
+): { groupId: string; after: number; window?: number } {
   if (!hasExactKeys(GROUP_CHANGES_KEYS, value)) {
-    throw new GroupError("INVALID_REQUEST", "Expected exactly groupId and after")
+    throw new GroupError("INVALID_REQUEST", "Expected groupId, after and an optional window")
   }
   if (!SAFE_INDEX.allows(value.after)) {
     throw new GroupError("INVALID_REQUEST", "after must be a non-negative integer")
   }
-  return { groupId: parseGroupId(value.groupId), after: value.after }
+  const request = { groupId: parseGroupId(value.groupId), after: value.after }
+  return value.window === undefined
+    ? request
+    : { ...request, window: parseChangesWindow(value.window) }
 }
 
 /** A member's user id from a request: a positive 32-bit integer, or `INVALID_REQUEST`. */

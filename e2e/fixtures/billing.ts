@@ -88,6 +88,16 @@ export function subscriptionEvent(input: SubscriptionEventInput): string {
   })
 }
 
+let lastEventTime = 0
+
+/**
+ * The `created` for the next event this process sends: the current second, but always later than
+ * the previous one, because the repository ignores an event older than the one it holds.
+ */
+function nextEventTime(): number {
+  return lastEventTime = Math.max(Math.floor(Date.now() / 1000), lastEventTime + 1)
+}
+
 /**
  * The `Stripe-Signature` header for `body`: `t=<seconds>,v1=<hex HMAC-SHA256 of "t.body">`, the
  * scheme Stripe signs with.
@@ -130,5 +140,33 @@ export async function proWebhook(
       "stripe-signature": await stripeSignature(data),
     },
     data,
+  }
+}
+
+/**
+ * The signed webhook for `groupId`'s subscription, `active` (a created event) or `canceled` (a
+ * deleted one). The subscription and customer ids come from the group's, so specs that pay side by
+ * side never share one, and the cancellation finds the subscription the payment made; each event
+ * is later than the last, so a payment after a cancellation is not older.
+ */
+export async function subscriptionWebhook(
+  groupId: string,
+  status: `active` | `canceled`,
+): Promise<{ data: string; headers: Record<string, string> }> {
+  const id = groupId.replaceAll(`-`, ``)
+  const data = subscriptionEvent({
+    type: status === `active` ? `customer.subscription.created` : `customer.subscription.deleted`,
+    reference: groupId,
+    subscriptionId: `sub_${id}`,
+    customerId: `cus_${id}`,
+    status,
+    createdAt: nextEventTime(),
+  })
+  return {
+    data,
+    headers: {
+      "content-type": `application/json`,
+      "stripe-signature": await stripeSignature(data),
+    },
   }
 }

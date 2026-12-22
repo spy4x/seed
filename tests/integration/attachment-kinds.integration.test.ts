@@ -18,6 +18,7 @@ import {
   AttachmentSignCommand,
 } from "@domain/attachments"
 import { GroupRole } from "@domain/groups"
+import { UserRole } from "@domain/identity"
 import { assertCanReadNotes, assertCanWriteNotes } from "@domain/notes"
 import { buildPostgresOptions } from "@spy4x/server/db/postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
@@ -45,7 +46,7 @@ import { team, withSchema } from "./group-team.ts"
 import { applyMigrations, migrationNames } from "./migrations.ts"
 
 /**
- * Attachments on two kinds of record against Postgres (#1180): the notes' kind and a second kind
+ * Attachments on two kinds of record against Postgres: the notes' kind and a second kind
  * this test adds the way a product would, with its own record table, attachment table and the
  * shared deletion trigger. One step per state of the issue's table. Needs `DB_HOST`, `DB_USER`,
  * `DB_PASS` and `DB_NAME` (`test:integration:throwaway`); it fails when they are missing rather
@@ -449,10 +450,11 @@ Deno.test("attachments on two record kinds against Postgres", async (t) => {
     })
 
     await t.step("the operator sees, opens and removes the files of both kinds", async () => {
-      const { attach, editor, groupId, task } = await setUp(sql)
+      const { attach, editor, admin, groupId, task } = await setUp(sql)
       const onTask = await attach(editor)
       const onNote = await attach(editor, `note`)
       const rows = adminGroupRows(sql, KINDS)
+      await sql`UPDATE users SET role = ${UserRole.OPERATOR} WHERE id = ${admin}`
 
       const files = await rows.files(groupId, { query: ``, page: 1 }, 25)
       expect(files?.files.map((file) => [file.id, file.kind, file.recordTitle]).sort()).toEqual(
@@ -464,7 +466,7 @@ Deno.test("attachments on two record kinds against Postgres", async (t) => {
       })
       expect(await rows.file(groupId, onTask.id)).toMatchObject({ kind: `task`, recordId: task })
 
-      const operator = { id: editor, role: 1 } as never
+      const operator = { id: admin, role: UserRole.OPERATOR }
       expect(await rows.removeFile(operator, groupId, onTask.id)).toBe(AdminGroupActOutcome.Done)
       expect(await rows.removeFile(operator, groupId, onNote.id)).toBe(AdminGroupActOutcome.Done)
       expect(await rows.removeFile(operator, groupId, onNote.id)).toBe(
