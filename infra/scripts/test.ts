@@ -178,6 +178,10 @@ export const GROUPS: TestGroup[] = [
     paths: [`infra/scripts/heavy.test.ts`],
   },
   {
+    flags: [`--allow-read=docs/deploy.md,tests`, `--allow-write=tests`, `--allow-run=sh`],
+    paths: [`tests/deploy-keys.test.ts`],
+  },
+  {
     flags: [`--allow-read`, `--allow-write`, `--allow-env`, `--allow-run=deno`],
     paths: [`tests/db-reset-main.test.ts`, `tests/worker-demo-admins.test.ts`],
   },
