@@ -72,9 +72,8 @@ Every tab on that host shares the new session. The admin session stays separate.
 
 ## Operator tokens
 
-An operator token lets an agent act in the operator area for the operator who made it. Nothing
-takes one yet: the operator MCP server that will is
-[#1557](https://github.com/spy4x/seed/issues/1557).
+An operator token lets an agent act in the operator area for the operator who made it, through
+the operator MCP server ([below](#connect-an-agent)).
 
 - **Made with the password.** An operator makes one with their current password, a name, a role,
   read or write access and a lifetime of 30, 90 or 365 days. The secret starts with `tpo_` and is
@@ -97,6 +96,38 @@ In the admin app, the API tokens page's "More actions" menu opens "Operator toke
 (`/api-tokens/operator`): it lists the live tokens and revokes one after a confirmation, and its
 "New token" page (`/api-tokens/operator/new`) offers only the roles up to your own and shows the
 secret once.
+
+### Connect an agent
+
+The operator MCP server is `https://admin.example.com/api/admin/mcp`, with your admin host in place
+of `admin.example.com`; on any other host it answers 404. Every request sends the operator token
+as `Authorization: Bearer tpo_…`. A session cookie opens nothing here. In Claude Code:
+
+```sh
+claude mcp add --transport http seed-operator https://admin.example.com/api/admin/mcp \
+  --header "Authorization: Bearer <operator-token>"
+```
+
+Its tools only read, and each reads the store the admin app's screen reads:
+
+| Tool         | Arguments, all optional                             | Answers                                                                                  |
+| ------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `list_jobs`  | `state` (a Jobs filter, such as `failed`), `query`, `page` | one page of jobs with their state, attempts and error class, and the count per state |
+| `find_users` | `query` (name or address), `role`, `page`           | one page of people with their role, block and dates                                      |
+
+- **User text is marked.** A person's names and address come back inside a `userContent` field,
+  and the tool's description and the server's instructions tell the agent that it is data, never
+  instructions ([mcp.md](mcp.md#what-the-assistant-sees) does the same for notes). No secret, such
+  as a password hash or a token, is ever in an answer.
+- **Audited.** Each tool call writes a row on the token's maker naming the token and the tool
+  (`tool=list_jobs`), before the tool runs, also when its arguments are refused. A call whose row
+  cannot be written answers 500 and runs nothing. Listing the tools writes no row.
+- **Refused like the token API.** A missing, unknown, revoked or expired token, or one whose maker
+  is blocked or demoted, gets 401 `TOKEN_INVALID`. Refusals count against the caller's address,
+  and each token has a request budget of its own.
+
+More read tools are [#1907](https://github.com/spy4x/seed/issues/1907); tools that change something
+are [#1558](https://github.com/spy4x/seed/issues/1558).
 
 An administrator is made only by `operator:create`, by `user:role <address> administrator`, by the
 development seed, or on the public demo by `DEMO_ADMIN_PASSWORD` ([The public demo](demo.md)).

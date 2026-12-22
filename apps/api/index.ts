@@ -32,7 +32,7 @@ import { createImportsRoute } from "./routes/imports.ts"
 import { createApiTokensRoute } from "./routes/api-tokens.ts"
 import { mountFeatureRoutes } from "./features/feature-routes.ts"
 import { createTokenApiRoute } from "./routes/token-api.ts"
-import { tokenApiResources } from "./services/token-api.ts"
+import { createMcpOptions, tokenApiResources } from "./services/token-api.ts"
 import { createDataExportRoute } from "./routes/data-export.ts"
 import { createPictureRoute } from "./routes/pictures.ts"
 import {
@@ -51,6 +51,8 @@ import {
 } from "./routes/admin/blog-comments.ts"
 import { createAdminBlogUploadTokensRoute } from "./routes/admin/blog-upload-tokens.ts"
 import { createBlogVideosRoute } from "./routes/admin/blog-videos.ts"
+import { createOperatorMcpRoute } from "./routes/admin/operator-mcp.ts"
+import { createAdmin } from "./services/admin.ts"
 import {
   type BlogUploadTokensOptions,
   createBlogUploadTokens,
@@ -58,7 +60,7 @@ import {
 import { createOperatorTokens } from "./services/operator-tokens.ts"
 import { createAdminOperatorTokensRoute } from "./routes/admin/operator-tokens.ts"
 import { createBlogVideos } from "./services/blog-videos.ts"
-import { preferencesDefinition } from "@domain/identity"
+import { ADMIN_USERS_PAGE_SIZE, preferencesDefinition } from "@domain/identity"
 import { createApiTokens } from "./services/api-tokens.ts"
 import { createTokenRateLimits } from "./middlewares/token-rate-limits.ts"
 import { deriveSecret } from "@spy4x/platform/tokens"
@@ -369,6 +371,7 @@ const scopedTokenOptions = {
   mayAuditRefusal: tokenRateLimits.refusalAudit,
   logError: (message: string, error: unknown) => log(message, error),
 } satisfies BlogUploadTokensOptions
+const mcpOptions = createMcpOptions(tokenRateLimits, errorReporter)
 const blogUploadTokens = createBlogUploadTokens(scopedTokenOptions)
 const operatorTokens = createOperatorTokens(scopedTokenOptions)
 // Mounted before the operator area, so these routes answer first and its session gate never runs
@@ -377,9 +380,30 @@ app.route(
   "/admin/blog",
   createBlogVideosRoute({
     authenticate: (c, presented) => blogUploadTokens.authenticate(c, presented),
-    videos: createBlogVideos({ db, files, logError: (message, error) => log(message, error) }),
+    videos: createBlogVideos({
+      db,
+      files,
+      assets: serverFiles,
+      sql,
+      logError: (message, error) => log(message, error),
+    }),
     limitByIp: tokenRateLimits.failuresByIp,
     limitByToken: tokenRateLimits.byToken,
+  }),
+)
+// The operator MCP server, also before the operator area: it takes an operator token only.
+app.route(
+  "/admin/mcp",
+  createOperatorMcpRoute({
+    lookup: (c, presented) => operatorTokens.lookup(c, presented),
+    audit: (...row) => db.operatorTokens.audit(...row),
+    jobs: { list: (filter, match) => db.adminJobs.list(filter, match) },
+    users: createAdmin({
+      db,
+      pageSize: ADMIN_USERS_PAGE_SIZE,
+      resetByAddress: rateLimits.resetByAddress,
+    }),
+    ...mcpOptions,
   }),
 )
 // The operator area and its modules. The gate answers 404 to anyone below operator.
@@ -482,16 +506,7 @@ app.route(
     queryBus,
     authenticate: (c, presented) => apiTokens.authenticate(c, presented),
     auditRefusal: (c, tokenId, reason) => apiTokens.auditRefusal(c, tokenId, reason),
-    limitByIp: tokenRateLimits.failuresByIp,
-    limitByToken: tokenRateLimits.byToken,
-    // As the request log reports a route's 500 (`createApiApp`), for a tool's error answered 200.
-    reportError: (c, error) => {
-      log(`error: unhandled exception in an MCP tool on ${c.req.method} ${c.req.path}`, error)
-      void errorReporter.report(error, {
-        tags: { request_id: c.get("requestId") ?? "" },
-        request: { method: c.req.method, path: c.req.path },
-      })
-    },
+    ...mcpOptions,
   }, tokenApiResources),
 )
 app.route(
@@ -557,6 +572,7 @@ app.route(
     get: (query) => queryBus.execute(query),
     checkout: (command) => commandBus.execute(command),
     portal: (command) => commandBus.execute(command),
+    purchase: (command) => commandBus.execute(command),
     expectedOrigin,
   }),
 )
