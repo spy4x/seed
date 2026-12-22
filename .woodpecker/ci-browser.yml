@@ -99,14 +99,14 @@ steps:
     # - e2e-mpa: the MPA's browser tests. With JavaScript turned off, a visitor subscribes to the
     #   newsletter, confirms and unsubscribes through the mailed links. e2e/mpa/run.sh migrates,
     #   starts the API, the worker and the MPA, on a host apart from the app's, in a database of
-    #   its own (`template_e2e`). `DB_NAME` below is only the database the scripts connect to
-    #   first.
+    #   its own (`template_e2e_<id>`, made for the run and dropped at its end). `DB_NAME` below
+    #   is only the database the scripts connect to.
     # - e2e-spa: the SPA behind nginx, as production serves it: the security headers nginx.conf
     #   adds, and a signed-in walk that fails on anything the content security policy refuses.
     #   Vite, which the other e2e runs use, sends no such headers. Steps have no container tool, so
     #   e2e/spa/run.sh installs the built SPA into this container's own nginx
     #   (`SPA_SERVER=nginx`) instead of building the image, in a database of its own
-    #   (`template_e2e_spa`).
+    #   (`template_e2e_spa_<id>`, made and dropped the same way).
     # Run these scripts in sequence. Both write vapid.json in the repository root and start a
     # worker on the one `valkey` service, where a worker would take another stack's jobs. A failed
     # e2e-mpa ends the step, so e2e-spa does not run.
@@ -171,11 +171,11 @@ steps:
     # median of 13.4 minutes: the full run is nightly, so a speed regression shows on `main` within
     # a day.
     # A pull request runs it only when it changes a file the built website comes from (#821): the
-    # MPA, what its module graph imports (libs/ui, libs/domain, four libs/server members, the
-    # catalogs, the guides docs-list.ts publishes), the two API files of its stand-in blog API, and
-    # the manifests, the lockfile and this file. The nightly run and a tag always run it. Woodpecker
-    # applies `path` to pull requests and pushes only, and runs the step when the forge lists no
-    # changed file.
+    # MPA, what its module graph imports (libs/ui, libs/domain, the libs/server folders and files
+    # it loads, the catalogs, the guides docs-list.ts publishes), the two API files of its stand-in
+    # blog API, and the manifests, the lockfile and this file (tests/ci-lighthouse-paths.test.ts).
+    # The nightly run and a tag always run it. Woodpecker applies `path` to pull requests and
+    # pushes only, and runs the step when the forge lists no changed file.
     image: antonshubin/template-ci:1@sha256:6d174ea92c9434daf036f0d9b25cffa7b60c0b56c8563e9f6e8bae200215000d
     when:
       - event: pull_request
@@ -183,15 +183,17 @@ steps:
           - apps/mpa/**
           - libs/ui/**
           - libs/domain/**
+          - libs/server/auth/demo-accounts.ts
           - libs/server/blog/**
+          - libs/server/files/files.ts
           - libs/server/jobs/**
           - libs/server/mail/**
+          - libs/server/notes/setup.ts
           - libs/server/subscribers/**
           - apps/api/routes/blog.ts
           - apps/api/services/error-response.ts
           - i18n/**
           - docs/*.md
-          - deno.json
           - deno.jsonc
           - deno.lock
           - package.json
@@ -223,9 +225,9 @@ steps:
     # infra/scripts/e2e-local-plan.ts (sign-in, the profile, notes, groups). The script is the one
     # `deno task e2e:local` runs on a developer's machine. `E2E_SERVICES=environment` makes it use
     # the Postgres service and its own `valkey-smoke` service below instead of starting
-    # containers, in a database of its own (`template_e2e_app`); it waits for both itself. It
-    # starts the API, the worker, the Vite dev server and a proxy that serves them at
-    # http://app.localhost:<port>. A tag runs the set
+    # containers, in a database of its own (`template_e2e_app_<id>`, dropped at its end); it waits
+    # for both itself. It starts the API, the worker, the Vite dev server and a proxy that serves
+    # them at http://app.localhost:<port>. A tag runs the set
     # too, because release.yml waits for this workflow. A pull request that changes only the Markdown
     # in `markdown_only` at the top skips it: the smoke set opens no guide. The nightly run skips
     # it, because its `e2e-full` runs every spec of the set.

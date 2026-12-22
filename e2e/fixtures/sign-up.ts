@@ -8,21 +8,30 @@ import {
 import { HONEYPOT_FIELD_NAME } from "@jsr/spy4x__platform/universal/honeypot"
 import { gotoApp, signedInHome } from "./app.ts"
 import { BILLING_WEBHOOK_PATH, subscriptionWebhook } from "./billing.ts"
+import ar from "../../i18n/mail/ar.ts"
+import de from "../../i18n/mail/de.ts"
+import en from "../../i18n/mail/en.ts"
+import es from "../../i18n/mail/es.ts"
+import fr from "../../i18n/mail/fr.ts"
+import ja from "../../i18n/mail/ja.ts"
+import ptBR from "../../i18n/mail/pt-BR.ts"
+import ru from "../../i18n/mail/ru.ts"
+import zhCN from "../../i18n/mail/zh-CN.ts"
 
 /**
  * The subject of the mail that carries a code to prove an address, in each language the page can
  * ask for it in: `EmailCodeMail.subject` of `i18n/mail/<language>.ts`.
  */
 export const CODE_SUBJECTS: Record<string, string> = {
-  en: `Your code to confirm your email`,
-  ru: `Код для подтверждения почты`,
-  es: `Tu código para confirmar tu correo electrónico`,
-  de: `Dein Code zum Bestätigen deiner E-Mail-Adresse`,
-  "pt-BR": `Seu código para confirmar o e-mail`,
-  ar: `رمز تأكيد بريدك الإلكتروني`,
-  fr: `Votre code pour confirmer votre adresse e-mail`,
-  ja: `メールアドレス確認用のコード`,
-  "zh-CN": `你的邮箱验证码`,
+  en: en["EmailCodeMail.subject"],
+  ru: ru["EmailCodeMail.subject"],
+  es: es["EmailCodeMail.subject"],
+  de: de["EmailCodeMail.subject"],
+  "pt-BR": ptBR["EmailCodeMail.subject"],
+  ar: ar["EmailCodeMail.subject"],
+  fr: fr["EmailCodeMail.subject"],
+  ja: ja["EmailCodeMail.subject"],
+  "zh-CN": zhCN["EmailCodeMail.subject"],
 }
 
 /** The options `APIRequestContext.post` takes, as the specs pass them to the sign-up route. */
