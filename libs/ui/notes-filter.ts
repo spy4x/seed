@@ -1,4 +1,4 @@
-import { createIndex, type SearchEntry, type SearchIndex } from "@spy4x/search"
+import { indexEntryMatches } from "@spy4x/platform/universal/text"
 import type { SortDirection } from "@spy4x/preact-ui/filter-bar"
 
 /** What the notes list is ordered by: the last change (the default), creation, or the title. */
@@ -99,10 +99,13 @@ export type NoteSearch<N> = (query: string) => ReadonlySet<N>
  * keep one search while the notes stay the same, and an empty query never pays for the build.
  */
 export function noteSearch<N extends FilterableNote>(notes: readonly N[]): NoteSearch<N> {
-  let index: SearchIndex<SearchEntry & { note: N }> | undefined
+  let index: ((query: string) => { note: N }[]) | undefined
   return (query) => {
-    index ??= createIndex(notes.map((note) => ({ label: note.title, text: note.body, note })))
-    return new Set(index.search(query).hits.map((hit) => hit.entry.note))
+    index ??= indexEntryMatches(notes.map((note) => {
+      const label = note.title
+      return { label, aliases: [`${label} ${note.body}`], note }
+    }))
+    return new Set(index(query).map((entry) => entry.note))
   }
 }
 
@@ -110,11 +113,9 @@ export function noteSearch<N extends FilterableNote>(notes: readonly N[]): NoteS
  * The notes the list shows: those that pass every filter, in the chosen order. It reads only the
  * notes it is given, so it works the same on the device's copy offline.
  *
- * The search is the index's (`noteSearch`): it finds words in the title and the text in any order,
- * by the start of a word, and tries the query as typed, then in the other keyboard layout, then
- * with one typo (Cyrillic and Latin letters fold together). It stops at the first try that finds
- * any note in the whole group, before the other filters narrow the list. A tag filter counts only
- * tags in `knownTagIds`, so a link to a deleted tag does not empty the list.
+ * The search finds words in the title and the text in any order, by the start of a word, with one
+ * typo, typed in the other keyboard layout, or in the other script (`matchEntry`). A tag filter
+ * counts only tags in `knownTagIds`, so a link to a deleted tag does not empty the list.
  *
  * @param notes The group's notes.
  * @param filters What to keep and how to order it.

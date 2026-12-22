@@ -107,6 +107,17 @@ describe("filterNotes", () => {
     expect(titles({ q: "spisok" })).toEqual(["Список покупок"])
   })
 
+  it("keeps a typo under the selected tag even when another note matches exactly", () => {
+    const exact = { title: "Budget", body: "", tagIds: [], authorId: "1" }
+    const typo = { title: "Budgt", body: "", tagIds: [plans], authorId: "7" }
+    const group = [exact, typo, typo]
+    const filters = { ...NO_NOTE_FILTERS, q: "budget" }
+    const indexed = { ...context, search: noteSearch(group) }
+    expect(filterNotes(group, { ...filters, tagIds: [plans] }, indexed)).toEqual([typo, typo])
+    expect(filterNotes(group, { ...filters, author: "7" }, indexed)).toEqual([typo, typo])
+    expect(filterNotes(group, filters, indexed)).toEqual(group)
+  })
+
   it("keeps the notes with any of the chosen tags, or with all of them", () => {
     expect(titles({ tagIds: [design, plans] })).toEqual([
       "Q4 planning: hiring and budget",
