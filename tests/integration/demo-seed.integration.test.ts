@@ -177,12 +177,21 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
       SELECT COUNT(*)::int AS items FROM catalog_items
     `
     expect(items).toBe(SAMPLE_CATALOG_ITEMS.length)
-    // Its tracking link sources (#483); the links are made by an operator's "Copy link".
+    // Its tracking link sources; the links are made by an operator's "Copy link".
     const [{ sources, links }] = await sql<{ sources: number; links: number }[]>`
       SELECT (SELECT COUNT(*)::int FROM catalog_link_sources) AS sources,
         (SELECT COUNT(*)::int FROM catalog_tracking_links) AS links
     `
     expect({ sources, links }).toEqual({ sources: SAMPLE_CATALOG_SOURCES.length, links: 0 })
+    // The sample search counts: queries that found nothing, and picks in every position bucket.
+    const [searches] = await sql<{ empty: number; first: number; last: number }[]>`
+      SELECT COUNT(*) FILTER (WHERE empty > 0)::int AS empty,
+        COUNT(*) FILTER (WHERE picked_1 > 0)::int AS first,
+        COUNT(*) FILTER (WHERE picked_4_plus > 0)::int AS last FROM search_counts
+    `
+    expect(searches.empty).toBeGreaterThan(1)
+    expect(searches.first).toBeGreaterThan(0)
+    expect(searches.last).toBeGreaterThan(0)
   })
 })
 

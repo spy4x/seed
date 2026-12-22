@@ -113,7 +113,7 @@ export default {
   "ImportPlace.tagsEntry": "Étiquette {index}",
   "ImportProblem.line": "{place} : {problem}",
   "ImportProblem.lineField": "{place}, « {field} » : {problem}",
-  "Reason.ADDRESS_NOT_PROVEN": "Confirmez d’abord votre adresse e-mail dans votre profil.",
+  "Reason.ADDRESS_NOT_PROVEN": "Vérifiez d’abord votre adresse e-mail dans votre profil.",
   "Reason.ALREADY_MEMBER": "Vous êtes déjà membre de ce groupe.",
   "Reason.ALREADY_SUBSCRIBED": "Ce groupe a déjà un abonnement.",
   "Reason.ATTACHMENT_NOT_FOUND": "Ce fichier n’existe plus.",
@@ -162,12 +162,16 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "Cette invitation est destinée à une autre adresse e-mail. Connectez-vous avec le compte qui l’utilise.",
   "Reason.ITEM_NOT_FOUND": "Cet article n’existe plus.",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "Vous avez déjà autant de groupes que le permet le forfait Gratuit. Passez l’un d’eux à un forfait payant ou supprimez-en un pour en créer un autre.",
   "Reason.LAST_GROUP": "Vous devez avoir au moins un groupe. Créez-en d’abord un autre.",
   "Reason.LAST_OWNER":
     "Un groupe doit avoir un propriétaire. Transférez d’abord la propriété à un autre membre.",
   "Reason.LINK_NOT_FOUND": "Ce lien n’existe plus.",
   "Reason.MEMBER_NOT_FOUND": "Cette personne n’est pas membre du groupe.",
   "Reason.MFA_REQUIRED": "Saisissez d’abord votre code à usage unique.",
+  "Reason.VIEW_ONLY":
+    "Vous voyez ce compte comme son titulaire, vous ne pouvez donc pas le modifier.",
   "Reason.HAS_SHARES": "Ce canal a des partages, vous pouvez seulement l’archiver.",
   "Reason.NAME_MISMATCH": "Ce n’est pas le nom du groupe. Saisissez-le exactement comme affiché.",
   "Reason.NAME_TAKEN": "Un autre canal utilise déjà ce nom.",
@@ -218,7 +222,6 @@ export default {
   "Reason.SLUG_TAKEN": "Cette adresse est déjà prise. Choisissez-en une autre.",
   "Reason.SLUG_UNCHANGED": "C’est déjà l’adresse actuelle.",
   "Reason.SOURCE_NOT_FOUND": "Cette source n’existe plus.",
-  "Reason.SUBSCRIPTION_RENEWS": "Résiliez l’abonnement du groupe avant de le transférer.",
   "Reason.TAG_LIMIT_REACHED":
     "Ce groupe a atteint le nombre maximal d’étiquettes. Supprimez-en une d’abord.",
   "Reason.TAG_NAME_TAKEN": "Une étiquette porte déjà ce nom.",

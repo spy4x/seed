@@ -11,7 +11,7 @@ import { Rich } from "@spy4x/preact-ui/i18n"
 import { AuthCard } from "./auth-screen.tsx"
 import { useAppText } from "./i18n.ts"
 import { type Navigate, SCREEN_PATHS, withNext } from "./progressive.tsx"
-import { useWaited } from "./tag-editor-screen.tsx"
+import { useWaited } from "./notes-screen.tsx"
 import {
   GUEST_PATHS,
   type GuestTakenChoice,

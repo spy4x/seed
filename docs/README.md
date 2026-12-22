@@ -50,6 +50,8 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [The blog](blog.md): write, schedule and publish posts in the admin app.
 - [The public demo](demo.md): the demo server, its sample data and nightly wipe, and what a
   database change updates.
+- [Search insights](search-insights.md): the daily counts of what people search for in the palette,
+  what is never stored, the `SEARCH_INSIGHTS` switch and the 90-day retention.
 - [Background jobs](jobs.md): add a job, queue a run, repeat it, and what happens when it fails.
 - [The self-improving review](self-improving.md): a daily agent reads the product's scrubbed
   signals and files issues that would improve it.
@@ -110,6 +112,12 @@ Pick the guide that fits. New here? Start with [Get started](get-started.md). Th
 - [Connect an AI assistant](mcp.md): the MCP endpoint, its notes tools, and Claude Desktop, Claude
   Code or another MCP client set up with a personal token.
 - [Security headers](security-headers.md)
+- [Files and identity reference](files-reference.md): profile picture state, routes, audit codes and
+  the upload ledger.
+- [Data export reference](data-export-reference.md): the export's routes, answers and idempotency.
+- [Telegram reference](telegram-reference.md): the link code format and the row a link is.
+- [The catalog reference](catalog-reference.md): every admin route of the catalog.
+- [Deploy reference](deploy-reference.md): the Podman Compose fallback and the unpinned nginx base.
 - [Woodpecker CI setup](woodpecker-ci-setup.md)
 - [Handoff](handoff.md): the map of the repository, decisions made, traps.
 - [How calls travel](how-calls-travel.md): a note write, a group call and a profile call, file by

@@ -1,7 +1,5 @@
 # Connect a feature to the app
 
-> Also on the website: [seedsaas.com/docs/aggregate-extras](https://seedsaas.com/docs/aggregate-extras).
-
 This page connects a feature to the rest of the app: group settings, the activity log, the
 overview, the inbox, a new account's first minutes, the search palette and the public demo. Each section copies what notes or groups already
 do.
@@ -89,7 +87,8 @@ group's activity panel and the admin audit log. Seed's own files stay untouched.
    A value that is money is an `ActivityMoney`, `{ money: { amount, currency } }`, the amount an
    integer in the currency's smallest unit: the panel writes it in that currency and the person's
    region format, such as `€6,000.00`. A currency outside ISO 4217, such as a coin, adds its own
-   `decimals`.
+   `decimals`. The admin app's group page receives no number of a product kind unless the entry
+   lists its key in `adminNumbers`, such as `from` and `to`, so a private amount stays out of it.
 
 The panel, `describeActivity` and the admin audit log, with its event filter, then name the event.
 A kind Seed already has keeps Seed's sentence, and a kind nobody registered reads "changed something

@@ -8,7 +8,7 @@ import {
   type Subscription,
   SubscriptionStatus,
 } from "@spy4x/billing"
-import { PRO_PLAN_ID } from "@domain/billing"
+import { type BillingApplyOutcome, PRO_PLAN_ID } from "@domain/billing"
 import { GroupRole } from "@domain/groups"
 import { PostgresBillingRepository } from "@server/billing/postgres-billing-repository.ts"
 import { queueSeatDrift, queueSeatSync, SEAT_SYNC_JOB } from "@server/billing/seat-sync.ts"
@@ -25,7 +25,7 @@ import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 import { JOBS_ON_TEST_PLANS } from "./jobs-on-test-plans.ts"
 
 /**
- * Per-member billing (#205) against a real Postgres built from schema.sql, with the worker's outbox
+ * Per-member billing against a real Postgres built from schema.sql, with the worker's outbox
  * processor and a fake provider that can be down. Needs "DB_HOST", "DB_USER", "DB_PASS" and
  * "DB_NAME" (`test:integration:throwaway`); it fails when they are missing.
  */
@@ -67,15 +67,19 @@ const NO_LIMITS = { maxMembers: null, memberRoles: true }
 
 let eventCount = 0
 
-/** Puts the group on Pro the way a webhook does, billing `quantity` seats. */
+/**
+ * Puts the group on Pro the way a webhook does, billing `quantity` seats. A `planId` of null is a
+ * price no plan maps to.
+ */
 async function subscribe(
   sql: postgres.Sql,
   groupId: string,
   quantity: number,
   status = SubscriptionStatus.Active,
-): Promise<void> {
+  planId: string | null = PRO_PLAN_ID,
+): Promise<BillingApplyOutcome> {
   eventCount++
-  await new PostgresBillingRepository(sql, TEST_PLANS).applyEvent({
+  return await new PostgresBillingRepository(sql, TEST_PLANS).applyEvent({
     id: `evt_seat_${eventCount}`,
     type: BillingEventType.SubscriptionUpdated,
     occurredAt: new Date(Date.now() + eventCount),
@@ -83,8 +87,8 @@ async function subscribe(
       id: `sub_${groupId}`,
       customerId: `cus_${groupId}`,
       status,
-      planId: PRO_PLAN_ID,
-      priceId: "price_pro",
+      planId,
+      priceId: planId === null ? "price_nobody_sells" : "price_pro",
       currentPeriodEnd: new Date(Date.now() + 30 * 24 * 60 * 60_000),
       cancelAtPeriodEnd: false,
       trialEnd: null,
@@ -301,5 +305,26 @@ Deno.test("seats of a group billed per member follow its members", async (t) => 
       expect(calls).toEqual([])
       expect(await queueSeatDrift(sql, undefined, TEST_PLANS)).toBe(0)
     })
+
+    await t.step(
+      "a webhook on a price no plan maps to recounts the seats of the plan the group keeps",
+      async () => {
+        calls.length = 0
+        const other = await team(sql)
+        await subscribe(sql, other.groupId, 5)
+
+        const inStep = await subscribe(sql, other.groupId, 5, SubscriptionStatus.Active, null)
+        const syncsInStep = await queuedSyncs(sql, other.groupId)
+        const drifted = await subscribe(sql, other.groupId, 2, SubscriptionStatus.Active, null)
+
+        expect([inStep, drifted]).toEqual(["unknown_price", "unknown_price"])
+        expect(syncsInStep).toBe(0)
+        expect(await queuedSyncs(sql, other.groupId)).toBe(1)
+        await drain(processor)
+        expect(calls.map((call) => [call.subscriptionId, call.quantity])).toEqual([
+          [`sub_${other.groupId}`, 5],
+        ])
+      },
+    )
   })
 })

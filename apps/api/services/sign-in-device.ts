@@ -27,6 +27,7 @@ import { normalizeEmail } from "@spy4x/server/auth"
 import { PASSWORD_METHOD } from "@spy4x/server/auth/password"
 import { createSignedPayloadCodec } from "@spy4x/platform/signed-payload"
 import { sha256Hex } from "@spy4x/platform/tokens"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { passwordFailureSubject } from "./password-failures.ts"
 import { normalizeUsername } from "./sign-in.ts"
@@ -38,7 +39,7 @@ export const SIGN_IN_DEVICE_COOKIE = `sign_in_device`
 export const SIGN_IN_DEVICE_PATH = `/api/auth/password/check`
 
 /** How long a device cookie works after the sign-in that set it: 180 days. */
-export const SIGN_IN_DEVICE_TTL_MS = 180 * 24 * 60 * 60_000
+export const SIGN_IN_DEVICE_TTL_MS = 180 * ONE_DAY_IN_MILLISECONDS
 
 /** The signed payload's purpose, so no other token of this API passes as a device cookie. */
 export const SIGN_IN_DEVICE_PURPOSE = `sign-in.device`

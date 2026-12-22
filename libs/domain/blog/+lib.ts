@@ -1,5 +1,6 @@
 import { type } from "arktype"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
 import { type FieldError, type FieldErrors, FORM_FIELD } from "@spy4x/validation"
 // The preferences module itself: `@domain/identity` imports this library (its audit kinds).
@@ -710,7 +711,7 @@ export function parsePublishTime(at: string | undefined, now: Date): Date | null
   if (Number.isNaN(when.getTime()) || when.getTime() <= now.getTime()) {
     throw new BlogError(`INVALID_REQUEST`, `Pick a time in the future.`, null, { code: `future` })
   }
-  if (when.getTime() > now.getTime() + BLOG_SCHEDULE_MAX_DAYS * 86_400_000) {
+  if (when.getTime() > now.getTime() + BLOG_SCHEDULE_MAX_DAYS * ONE_DAY_IN_MILLISECONDS) {
     throw new BlogError(`INVALID_REQUEST`, `Pick a time within the next five years.`, null, {
       code: `withinYears`,
       values: { rule: 5 },

@@ -17,12 +17,14 @@ import {
   activeLayer,
   currentLayer as offlineLayer,
   flushOutbox as flushOfflineOutbox,
+  notesOnDeviceVersion,
   type OfflineLayer,
   type OfflineStorage,
   type OfflineTransport,
   startOffline as startOfflineLayer,
   stopOffline as stopOfflineLayer,
 } from "./offline/index.ts"
+import { pullOrKeep } from "./offline/device-copy.ts"
 import { createDeviceMemory } from "./offline/device-memory.ts"
 import { offlineNotes as notesOverLayer } from "./offline/notes-collection.ts"
 import { offlineTags as tagsOverLayer } from "./offline/tags-collection.ts"
@@ -73,17 +75,21 @@ let notes = true
  */
 let files = true
 
+/** How many of a group's newest notes the device keeps (`SPA_OFFLINE_WINDOW`); `0` is all. */
+let offlineWindow = 0
+
 /**
  * Reads the switches from the runtime configuration. Called once, before the first render. A
  * switch is off only when the configuration says so (`runtime-config.ts` reads the file's text).
  */
 export function configureModules(
-  config: Pick<RuntimeConfig, "realtime" | "offline" | "notes" | "files">,
+  config: Pick<RuntimeConfig, "realtime" | "offline" | "notes" | "files" | "offlineWindow">,
 ): void {
   switches.realtime = config.realtime !== false
   switches.offline = config.offline !== false
   notes = config.notes !== false
   files = config.files !== false
+  offlineWindow = config.offlineWindow ?? 0
 }
 
 /** Whether the notes example is on: the one read of `SPA_NOTES` for the views. */
@@ -268,7 +274,12 @@ export function startModules(userId: number, reads: ChangeReads, options: StartO
     const start = () => {
       // A queue kept when this person's session ended is theirs again: the layer opens and sends it.
       deviceMemory.claimKeptQueue(userId)
-      startOfflineLayer(userId, offlineTransportFor(userId, port), options.storage)
+      startOfflineLayer(
+        userId,
+        offlineTransportFor(userId, port),
+        options.storage,
+        offlineWindow,
+      )
     }
     // Copies an earlier page still owes a deletion are deleted before the layer opens, so none of
     // them can be shown. Until then, and for this visit when the device could not delete this
@@ -394,7 +405,7 @@ export function advanceGroupCursor(groupId: string, sequence: number): void {
 }
 
 /** Whether the browser has a network: what a page with no socket shows as its connection. */
-const network = createOnlineStatus()
+export const network = createOnlineStatus()
 
 /**
  * What the connection indicator shows. A page with no socket shows the browser's network: its
@@ -431,9 +442,17 @@ export interface BenchmarkLocalData {
 
 // --- Local data --------------------------------------------------------------------------------
 
+export { notesOnDeviceVersion }
+
 /** The running layer, or `null` when the module is off or nobody is signed in. */
 export function currentLayer(): OfflineLayer | null {
   return offlineLayer()
+}
+
+/** Brings the device copy of a group up to date; does nothing when no layer runs. */
+export async function pullCopy(groupId: string): Promise<void> {
+  const layer = offlineLayer()
+  if (layer) await pullOrKeep(layer, groupId)
 }
 
 /**

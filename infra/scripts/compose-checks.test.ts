@@ -8,6 +8,7 @@ import {
   portsToProbe,
   PRODUCT_SERVICES,
   servicesNotUp,
+  servicesStarting,
   startsWholeProject,
 } from "./compose-checks.ts"
 
@@ -72,20 +73,21 @@ Deno.test("a project Compose did not describe is not read at all", () => {
   expect(parseProject("{}")).toBeUndefined()
 })
 
-const ROW = (service: string, state: string, port = 0, exitCode = 0) =>
+const ROW = (service: string, state: string, port = 0, exitCode = 0, health?: string) =>
   JSON.stringify({
     Service: service,
     State: state,
     ExitCode: exitCode,
+    ...(health === undefined ? {} : { Health: health }),
     Publishers: [{ URL: "127.0.0.1", TargetPort: 1, PublishedPort: port, Protocol: "tcp" }],
   })
 
 Deno.test("the project's containers are read from one JSON object per line or from one array", () => {
   const expected = [
-    { service: "db", state: "running", exitCode: 0, ports: [5432] },
-    { service: "migrate", state: "exited", exitCode: 0, ports: [] },
+    { service: "db", state: "running", exitCode: 0, ports: [5432], health: "healthy" },
+    { service: "migrate", state: "exited", exitCode: 0, ports: [], health: "" },
   ]
-  const rows = [ROW("db", "running", 5432), ROW("migrate", "exited")]
+  const rows = [ROW("db", "running", 5432, 0, "healthy"), ROW("migrate", "exited")]
   expect(parseContainers(rows.join("\n") + "\n")).toEqual(expected)
   expect(parseContainers(`[${rows.join(",")}]`)).toEqual(expected)
   expect(parseContainers("")).toEqual([])
@@ -149,6 +151,37 @@ Deno.test("a service is not up when it has no container or one that is not runni
     "kv (exited)",
     "vector (no container)",
   ])
+})
+
+Deno.test("a running service with a failing or unfinished health check is not up, and its health is named", () => {
+  const containers = parseContainers(
+    [
+      ROW("api", "running", 0, 0, "unhealthy"),
+      ROW("worker", "running", 0, 0, "starting"),
+      ROW("spa", "running", 0, 0, "healthy"),
+      ROW("kv", "running"),
+    ].join("\n"),
+  )!
+  expect(servicesNotUp(["api", "worker", "spa", "kv"], containers)).toEqual([
+    "api (unhealthy)",
+    "worker (starting)",
+  ])
+})
+
+Deno.test("a container whose output has no Health reads as having no health check", () => {
+  expect(parseContainers(ROW("api", "running"))![0].health).toBe("")
+})
+
+Deno.test("only the asked services with a running container still starting are waited for", () => {
+  const containers = parseContainers(
+    [
+      ROW("api", "running", 0, 0, "starting"),
+      ROW("backup", "running", 0, 0, "starting"),
+      ROW("spa", "running", 0, 0, "healthy"),
+      ROW("worker", "created", 0, 0, "starting"),
+    ].join("\n"),
+  )!
+  expect(servicesStarting(["api", "spa", "worker"], containers)).toEqual(["api"])
 })
 
 Deno.test("every product service is a service of the shared Compose file", async () => {

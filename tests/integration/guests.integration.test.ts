@@ -41,7 +41,7 @@ import { checkedError } from "../../apps/api/_testing/api-error.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Guest accounts (#224) through the real guest and auth routes, the real sign-in and the worker's
+ * Guest accounts through the real guest and auth routes, the real sign-in and the worker's
  * mail job, against a real Postgres: one click in, keeping the account by e-mail with the same
  * user id, the switch when the address belongs to another account, the limits, the reminders, the
  * deletion and the nightly clean-up with a clock the test sets.
@@ -121,8 +121,11 @@ function recordingSender(): EmailSender & { sent: EmailMessage[] } {
 interface Fixture {
   sql: postgres.Sql
   signIn: SignIn
-  /** A browser with its own cookie jar, behind its own address unless `ip` names one. */
-  browser(ip?: string): Browser
+  /**
+   * A browser with its own cookie jar, behind its own address unless `ip` names one, sending
+   * `extra` headers on every request.
+   */
+  browser(ip?: string, extra?: Record<string, string>): Browser
   /** Runs the worker once and answers the code of the newest code mail to `email`. */
   codeFor(email: string): Promise<string>
   /** Creates a full account that signs in with `email` and {@link OTHER_PASSWORD}. */
@@ -205,13 +208,14 @@ async function withFixture(
       log: () => {},
     })
     let ip = 0
-    const browser = (address?: string): Browser => {
+    const browser = (address?: string, extra: Record<string, string> = {}): Browser => {
       const cookies = new Map<string, string>()
       const own = address ?? `198.51.100.${++ip}`
       return {
         cookies,
         async call(method, path, payload) {
           const headers = new Headers({
+            ...extra,
             "content-type": "application/json",
             origin: WEB_APP_URL,
             "sec-fetch-site": "same-origin",
@@ -323,6 +327,19 @@ Deno.test("try it now makes a guest with a first group, starter data and a year-
     expect(audit.eventType).toBe(AuthAuditEventType.GUEST_STARTED)
   })
 })
+
+for (const [header, expected] of [["de", "Persönlich"], [undefined, "Personal"]] as const) {
+  Deno.test(`a guest whose browser asks for ${header ?? "nothing"} gets a first group named ${expected}`, async () => {
+    await withFixture(async (fixture) => {
+      const browser = fixture.browser(undefined, header ? { "accept-language": header } : {})
+
+      await browser.call("POST", "/auth/guest")
+
+      const groups = await fixture.sql<{ name: string }[]>`SELECT name FROM groups`
+      expect(groups.map((group) => group.name)).toEqual([expected])
+    })
+  })
+}
 
 Deno.test("a browser that already has a session makes no second account", async () => {
   await withFixture(async (fixture) => {

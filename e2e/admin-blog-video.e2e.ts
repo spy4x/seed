@@ -25,6 +25,12 @@ const WEBM = Buffer.from(
   `base64`,
 )
 
+/** A 1 x 1 PNG. */
+const PNG = Buffer.from(
+  `iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==`,
+  `base64`,
+)
+
 async function cleanup(request: APIRequestContext, email: string) {
   const response = await request.post(`${appBase}/api/test/cleanup-user`, {
     data: { login: email },
@@ -175,6 +181,36 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     expect(await player.evaluate((video: HTMLVideoElement) => video.currentTime)).toBe(1)
     await expectNoAxeViolations(ops)
 
+    // Captions and a thumbnail are stored and shown as added; a file of the wrong kind shows the
+    // server's refusal next to its row, and the other row keeps its state.
+    const captionsState = ops.locator("[data-e2e=admin-blog-video-captions-state]")
+    const thumbnailState = ops.locator("[data-e2e=admin-blog-video-thumbnail-state]")
+    const captionsError = ops.locator("[data-e2e=admin-blog-video-captions-error]")
+    await expect(captionsState).toHaveText("Missing")
+    await expect(thumbnailState).toHaveText("Missing")
+    await ops.locator("#blog-video-captions-input").setInputFiles({
+      name: "talk.srt",
+      mimeType: "application/x-subrip",
+      buffer: Buffer.from("1\n00:00:00,000 --> 00:00:01,000\nHi\n"),
+    })
+    await expect(captionsError).toHaveText(/\S/)
+    await expect(captionsState).toHaveText("Missing")
+    await ops.locator("#blog-video-captions-input").setInputFiles({
+      name: "talk.vtt",
+      mimeType: "text/vtt",
+      buffer: Buffer.from("WEBVTT\n\n00:00.000 --> 00:01.000\nHi\n"),
+    })
+    await expect(captionsState).toHaveText("Added")
+    await expect(captionsError).toHaveText("")
+    await expect(ops.locator("[data-e2e=toasts]")).toContainText("Captions saved.")
+    await ops.locator("#blog-video-thumbnail-input").setInputFiles({
+      name: "cover.png",
+      mimeType: "image/png",
+      buffer: PNG,
+    })
+    await expect(thumbnailState).toHaveText("Added")
+    await expect(ops.locator("#blog-video-captions")).toHaveText("Replace captions")
+
     // The title is editable while the cut is a draft; approve saves it, then approves.
     const title = `Cut title ${uuidV7().slice(-6)}`
     await ops.locator("[data-e2e=admin-blog-video-title-field]").fill(title)
@@ -184,6 +220,20 @@ test("an operator edits a sent cut's title, approves it and withdraws the approv
     await expect(status).toBeFocused()
     await expect(ops.locator("[data-e2e=admin-blog-video-facts]")).toContainText(title)
     await expect(ops.locator("[data-e2e=admin-blog-video-approve]")).toHaveCount(0)
+
+    // Replacing a file of an approved cut makes it a draft again, which needs a new approval.
+    await expect(ops.locator("[data-e2e=admin-blog-video-assets]")).toContainText(
+      "needs a new approval",
+    )
+    await ops.locator("#blog-video-thumbnail-input").setInputFiles({
+      name: "cover.png",
+      mimeType: "image/png",
+      buffer: PNG,
+    })
+    await expect(status).toContainText("Draft")
+    await expect(ops.locator("[data-e2e=admin-blog-video-title-field]")).toHaveValue(title)
+    await ops.locator("[data-e2e=admin-blog-video-approve]").click()
+    await expect(status).toContainText("Approved")
 
     // On a phone's width nothing overflows, and Withdraw sits in "More actions".
     await ops.setViewportSize({ width: 390, height: 800 })

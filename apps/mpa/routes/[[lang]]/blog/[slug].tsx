@@ -1,5 +1,5 @@
 import { Fragment, type JSX } from "preact"
-import { type Context, Head } from "@spy4x/preact-server"
+import { asset, type Context, Head } from "@spy4x/preact-server"
 import type { BlogTranslation, PublicBlogPost, PublicBlogPostSummary } from "@domain/blog"
 import { Breadcrumbs } from "@spy4x/preact-ui/breadcrumbs"
 import { Button } from "@spy4x/preact-ui/button"
@@ -144,7 +144,7 @@ function postJsonLd(t: Translator<string>, origin: string, post: PublicBlogPost)
       // A file's size is known; a product's https cover is named alone.
       image: post.coverFile !== null && cover
         ? { url: absolute(origin, cover.src), width: cover.width, height: cover.height }
-        : post.coverUrl ?? { url: `${origin}/og/home.png`, ...OG_IMAGE_SIZE },
+        : post.coverUrl ?? { url: `${origin}${asset(`/og/home.png`)}`, ...OG_IMAGE_SIZE },
       datePublished: new Date(post.publishedAt),
       dateModified: post.updatedAt === null ? undefined : new Date(post.updatedAt),
       author: postAuthor(post),
@@ -169,13 +169,14 @@ function postJsonLd(t: Translator<string>, origin: string, post: PublicBlogPost)
 /**
  * The post's author for its structured data: the name and the page it links to. A link on the
  * site author's own domain ({@link AUTHOR_URL}) is that person, so the author also carries their
- * `@id`, the one {@link PERSON_JSON_LD} and the site author's own site give them.
+ * `@id`, the one {@link PERSON_JSON_LD} and the site author's own site give them. A post with no
+ * author name is by the site, and carries no link or `@id`: the link belongs to a named person.
  */
 export function postAuthor(
   post: Pick<PublicBlogPost, `authorName` | `authorUrl`>,
 ): JsonLdPerson {
   const name = post.authorName ?? SITE_NAME
-  if (post.authorUrl === null) return { name }
+  if (post.authorName === null || post.authorUrl === null) return { name }
   const own = new URL(post.authorUrl).origin === new URL(AUTHOR_URL).origin
   return own
     ? { id: PERSON_JSON_LD[`@id`], name, url: post.authorUrl }
@@ -204,7 +205,8 @@ function absolute(origin: string, src: string): string {
 
 /**
  * The article itself. A post of {@link TOC_MIN_MINUTES} minutes or more with sections gets "On this
- * page" beside it from 1280 px, in the right margin; on a narrower screen the body reads alone.
+ * page": below 1280 px a closed disclosure under the post's header; from 1280 px beside it in the
+ * right margin.
  */
 function PostBody(
   { post, parts }: { post: PublicBlogPost; parts: ResolvedBody[`parts`] },
@@ -217,6 +219,7 @@ function PostBody(
     ? post.headings.filter(({ depth }) => depth === 2)
     : []
   const toc = sections.length > 0
+  const links = sectionLinks(sections.map(({ id, text }) => ({ label: text, href: `#${id}` })))
   const cover = coverImage(post)
   const feature = post.relatedFeature === null ? undefined : featurePage(post.relatedFeature)
   return (
@@ -296,6 +299,7 @@ function PostBody(
               </p>
             )}
           </header>
+          <TldrBox items={post.tldr} />
           {cover && (
             <img
               src={cover.src}
@@ -311,7 +315,11 @@ function PostBody(
               data-e2e="blog-post-cover"
             />
           )}
-          <TldrBox items={post.tldr} />
+          {toc && (
+            <div class="xl:hidden" data-e2e="blog-post-toc-inline">
+              <OnThisPage links={links} openFrom="xl" />
+            </div>
+          )}
           <PostSegments
             parts={parts}
             language={post.language}
@@ -320,12 +328,7 @@ function PostBody(
         </article>
         {toc && (
           <aside class="hidden xl:col-start-3 xl:block" data-e2e="blog-post-toc">
-            <OnThisPage
-              links={sectionLinks(
-                sections.map(({ id, text }) => ({ label: text, href: `#${id}` })),
-              )}
-              openFrom="xl"
-            />
+            <OnThisPage links={links} openFrom="xl" />
           </aside>
         )}
       </div>

@@ -1,7 +1,7 @@
 import { createApiApp } from "./app.ts"
 import { db, listenSql, sql } from "@api/services/db.ts"
 import { config } from "@api/services/config.ts"
-import { consoleLog, log } from "@api/services/log.ts"
+import { consoleLog, log, logger } from "@api/services/log.ts"
 import { parseAuth, signIn } from "@api/services/auth.ts"
 import { eventBus } from "@api/services/eventBus.ts"
 import { requestTrace } from "@api/services/request-trace.ts"
@@ -13,6 +13,7 @@ import { createOAuthRoute } from "./routes/auth-oauth.ts"
 import { createAssetLinksRoute } from "./routes/assetlinks.ts"
 import { createGuestRoute } from "./routes/auth-guest.ts"
 import { GUEST_LIMITED_PATHS, refuseGuests } from "./middlewares/guest-limits.ts"
+import { refuseViewWrites } from "./middlewares/view-only.ts"
 import { type GuestLimitedAction, GuestReminderKind } from "@domain/identity"
 import { createPasskeyRoute } from "./routes/auth-passkeys.ts"
 import { createPushNotificationRoute } from "./routes/pushNotification.ts"
@@ -20,6 +21,9 @@ import { createUsersRoute } from "./routes/users.ts"
 import { wsRoute } from "./routes/ws.ts"
 import { createNotificationsRoute } from "./routes/notifications.ts"
 import { notificationCursor } from "./services/notification-cursor.ts"
+import { createSearchEventsRoute } from "./routes/search-events.ts"
+import { createSearchEventLimit } from "./features/search-insights/rate-limit.ts"
+import { recordSearch } from "@server/search-insights/search-counts.ts"
 import { createGroupActivityRoute } from "./routes/group-activity.ts"
 import { createGroupsRoute } from "./routes/groups.ts"
 import { createGroupFilesRoute } from "./routes/group-files.ts"
@@ -95,6 +99,7 @@ import { createCallRoute } from "./routes/call.ts"
 import { createHealthRoute } from "./routes/health.ts"
 import { isCacheConnected, kv } from "./services/cache.ts"
 import { createAppHandOffStore } from "./services/oauth-app-hand-off.ts"
+import { createViewAsRoutes } from "./routes/view-as.ts"
 import { files } from "./services/files.ts"
 import { FILES_OFF_STORE, s3ServerFiles } from "@server/files/files.ts"
 import { readLinkedinExpiry } from "@server/blog/blog-post-linkedin-job.ts"
@@ -105,6 +110,7 @@ import { readWebsiteStatsSetup } from "./services/website-stats.ts"
 import { createPublicCatalogReads, mountPublicCatalogRoute } from "./routes/catalog.ts"
 import { createRedisRateLimitStore } from "@spy4x/server/kv"
 import { enqueueEmailCodeMail } from "@server/jobs/email-code-mail.ts"
+import { traceJobsFrom } from "@server/jobs/jobs.ts"
 import { mailOffWarning, readMailSetup } from "@server/mail/mail.ts"
 import { createSubscribersRoute } from "./routes/subscribers.ts"
 import { createWeeklyDigestRoute } from "./routes/weekly-digest.ts"
@@ -149,6 +155,9 @@ const REALTIME_REVALIDATE_INTERVAL_MS = 15_000
 const mailWarning = mailOffWarning(readMailSetup(processEnv))
 if (mailWarning) log(mailWarning)
 
+// Every job a request queues records that request's id, so the worker's lines for it lead back.
+traceJobsFrom(() => requestTrace()?.requestId)
+
 // Without ERROR_REPORT_DSN the reporter is off and sends nothing.
 const errorReporter = createErrorReporter({
   dsn: config.errorReportDsn,
@@ -179,6 +188,8 @@ const app = await createApiApp({
   }),
 })
 
+// Before every route: a "view as" session reads and never writes.
+app.use("*", refuseViewWrites)
 // Before every route: a guest needs a sign-in method before inviting, push, API tokens,
 // uploads or checkout. The socket's `push.register` checks the same in `realtimeHub.ts`.
 for (const [action, paths] of Object.entries(GUEST_LIMITED_PATHS)) {
@@ -211,6 +222,15 @@ const rateLimits = createAuthRateLimits({
   onStoreError: (error) => log("error: auth rate limit store failed and was let pass", error),
 })
 // Before the auth routes: their session middleware would answer for the public paths here too.
+const viewAs = createViewAsRoutes({
+  signIn,
+  kv,
+  limit: rateLimits.normal,
+  webAppUrl: config.webAppUrl,
+  adminAppUrl: config.adminAppUrl,
+  spa: config.spa,
+})
+app.route("/auth", viewAs.auth)
 app.route(
   "/auth",
   createOAuthRoute({
@@ -357,7 +377,13 @@ app.route(
   "/admin/blog",
   createBlogVideosRoute({
     authenticate: (c, presented) => blogUploadTokens.authenticate(c, presented),
-    videos: createBlogVideos({ db, files, logError: (message, error) => log(message, error) }),
+    videos: createBlogVideos({
+      db,
+      files,
+      assets: serverFiles,
+      sql,
+      logError: (message, error) => log(message, error),
+    }),
     limitByIp: tokenRateLimits.failuresByIp,
     limitByToken: tokenRateLimits.byToken,
   }),
@@ -393,6 +419,7 @@ app.route(
       files: serverFiles,
       websiteStats,
     }).concat(
+      viewAs.admin,
       createAdminBlogCommentsRoutes({
         limit: rateLimits.normal,
         comments: createAdminBlogComments(sql),
@@ -506,6 +533,17 @@ app.route(
     expectedOrigin,
   }),
 )
+app.route(
+  "/search-events",
+  createSearchEventsRoute({
+    on: config.searchInsights,
+    record: (query, event) => recordSearch(sql, query, event),
+    allow: createSearchEventLimit({
+      store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
+    }),
+    expectedOrigin,
+  }),
+)
 const invitationRoutes: InvitationsRouteDependencies = {
   create: (command) => commandBus.execute(command),
   list: (query) => queryBus.execute(query),
@@ -613,9 +651,11 @@ const publicReadLimit = createPublicReadRateLimit({
   store: (keyPrefix) => createRedisRateLimitStore(kv, { keyPrefix }),
   onStoreError: (error) =>
     log("error: public read rate limit store failed and was let pass", error),
+  onStoreRecovered: (outageMs, letThrough) =>
+    log("public read rate limit store recovered", { outageMs, letThrough }),
 })
 // The public website reads the blog's live posts; drafts and scheduled posts are never answered.
-app.route("/blog", createPublicBlogRoute(createPublicBlogReads(sql), publicReadLimit))
+app.route("/blog", createPublicBlogRoute(createPublicBlogReads(sql, logger), publicReadLimit))
 // A signed-in person writes a comment; it waits for an operator before anyone reads it.
 app.route(
   "/blog/posts/:slug/comments",
@@ -644,7 +684,7 @@ mountPublicCatalogRoute(
       serverFiles.read,
       trackingSetup && {
         setup: trackingSetup,
-        umami: trackingSetup.umami && createUmamiLinks(trackingSetup.umami),
+        umami: trackingSetup.umami && createUmamiLinks(trackingSetup.umami, { log: logger }),
       },
     ),
   publicReadLimit,
@@ -707,7 +747,8 @@ if (config.isDev) {
       isDev: config.isDev,
       db,
       sql,
-      freePlanAllowsNothing: billingSetup.provider !== null && freePlanAllowsNothing(),
+      billingOn: billingSetup.provider !== null,
+      freePlanAllowsNothing: freePlanAllowsNothing(),
       closeSockets: (userId) => realtime.closeUser(userId, "closed by a development script", 1012),
       forgetCodeBudget: async (email, client) => {
         await createRedisRateLimitStore(kv, { keyPrefix: EMAIL_CODE_STORE })

@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX, Ref } from "preact"
-import { useEffect, useRef, useState } from "preact/hooks"
+import { useEffect, useMemo, useRef, useState } from "preact/hooks"
 import { Button } from "@spy4x/preact-ui/button"
 import { Card } from "@spy4x/preact-ui/card"
 import { DropdownItem } from "@spy4x/preact-ui/dropdown"
@@ -25,7 +25,13 @@ import {
   ScreenForm,
   TAG_PATHS,
 } from "./progressive.tsx"
-import { filterNotes, NO_NOTE_FILTERS, type NoteFilters, withOneAuthor } from "./notes-filter.ts"
+import {
+  filterNotes,
+  NO_NOTE_FILTERS,
+  type NoteFilters,
+  noteSearch,
+  withOneAuthor,
+} from "./notes-filter.ts"
 import {
   MENU_TRIGGER_CLASSES,
   MoveNoteDialog,
@@ -174,9 +180,11 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
   const allNotes = props.notes
   const tags = props.tags ?? []
   const filters = withOneAuthor(props.filters ?? NO_NOTE_FILTERS, props.youId ?? null)
+  const search = useMemo(() => noteSearch(allNotes), [allNotes])
   const notes = filterNotes(allNotes, filters, {
     youId: props.youId ?? null,
     knownTagIds: tags.map((tag) => tag.id),
+    search,
   })
   const moveTargets = group?.canWrite && props.onMove ? props.moveTargets ?? [] : []
   const onDelete = group?.canWrite ? props.onDelete : undefined
@@ -242,7 +250,8 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
   }
 
   const canSelect = moveTargets.length > 0 && notes.length > 0
-  const shown = ticked.filter((id) => notes.some((note) => note.id === id))
+  const listed = new Set(notes.map((note) => note.id))
+  const shown = new Set(ticked.filter((id) => listed.has(id)))
   const stopSelecting = () => {
     setSelecting(false)
     setTicked([])
@@ -263,7 +272,7 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
           tags={tags}
           navigate={navigate}
           selecting={selecting}
-          ticked={shown.includes(note.id)}
+          ticked={shown.has(note.id)}
           onTick={(on) =>
             setTicked((ids) => on ? [...ids, note.id] : ids.filter((id) => id !== note.id))}
           menu={!selecting && (
@@ -503,7 +512,7 @@ export function NotesScreen(props: NotesScreenProps): JSX.Element {
               <Stack>
                 {list}
                 <SelectionBar
-                  count={shown.length}
+                  count={shown.size}
                   moveTargets={moveTargets}
                   moving={props.moving}
                   moveError={messageText(t, props.moveError)}
@@ -561,17 +570,35 @@ export function ListCard(
   )
 }
 
+/** How long a read may take before the page says it is loading, so a fast one never flickers. */
+const LOADING_DELAY_MS = 300
+
+/** `true` once `active` has held for `LOADING_DELAY_MS`; `false` again as soon as it ends. */
+export function useWaited(active: boolean): boolean {
+  const [waited, setWaited] = useState(false)
+  useEffect(() => {
+    if (!active) return setWaited(false)
+    const timer = setTimeout(() => setWaited(true), LOADING_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [active])
+  return waited
+}
+
 /**
- * What a list shows while its rows are read: a skeleton, and one polite status line for a screen
- * reader, which the skeleton hides itself from. A card that says "Loading…" reads as an empty list.
+ * What a list shows while its rows are read: nothing for the first 300 ms, so a fast read never
+ * flashes, then a skeleton and one polite status line for a screen reader, which the skeleton hides
+ * itself from. The status element is there from the start, empty, and filled later: a screen reader
+ * announces text put into a live region that was already mounted, not one that appears with its
+ * text. A card that says "Loading…" reads as an empty list.
  */
 export function ListLoading(
   { label, rows }: { label: string; rows?: number },
 ): JSX.Element {
+  const waited = useWaited(true)
   return (
     <div data-e2e="list-loading">
-      <p role="status" class="sr-only">{label}</p>
-      <LoadingSkeleton rows={rows} />
+      <p role="status" class="sr-only">{waited ? label : ``}</p>
+      {waited && <LoadingSkeleton rows={rows} />}
     </div>
   )
 }

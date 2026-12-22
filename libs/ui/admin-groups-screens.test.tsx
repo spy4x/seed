@@ -291,6 +291,23 @@ describe(`the admin group list`, () => {
     expect(calls).toEqual([[`search`, { ...filter, status: `any`, page: 1 }]])
   })
 
+  it(`clears the status from the empty state as the bar does, keeping the search, and only while one is set`, async () => {
+    const calls: unknown[][] = []
+    const none = { groups: [], total: 0, page: 1, pageSize: 25 }
+    const query = { ...ADMIN_GROUP_NO_FILTER, query: `zed` }
+    await mount(<AdminGroupsListScreen {...listProps(calls, { list: none, filter: query })} />)
+    expect(has(`[data-e2e=admin-groups-clear]`)).toBe(false)
+
+    const filter = { ...query, status: `active` as const, page: 2 }
+    await mount(<AdminGroupsListScreen {...listProps(calls, { list: none, filter })} />)
+    await click(`[data-e2e=admin-groups-clear]`)
+    await click(`[data-e2e=filter-clear]`)
+    expect(calls).toEqual([
+      [`search`, { ...query, page: 1 }],
+      [`search`, { ...query, page: 1 }],
+    ])
+  })
+
   it(`sorts by a pressed column alone while the list is in its default order`, async () => {
     const calls: unknown[][] = []
     await mount(<AdminGroupsListScreen {...listProps(calls)} />)
@@ -447,6 +464,7 @@ const owner: AdminGroupMember = {
   role: GroupRole.OWNER,
   userRole: UserRole.VIEWER,
   blocked: false,
+  guest: false,
   joinedAt: `2026-10-01T10:00:00.000Z`,
 }
 const editor: AdminGroupMember = {
@@ -671,6 +689,17 @@ describe(`one group in the admin app`, () => {
 
     expect(boxed).toEqual([])
     expect(find(`[data-e2e=admin-group-counts] [data-e2e=fact-list]`).tagName).toBe(`DL`)
+  })
+
+  it(`marks a guest member with a Guest badge and no one else`, async () => {
+    const guest = { ...editor, guest: true }
+    const members = [owner, guest]
+    await mount(
+      <AdminGroupScreen {...groupProps([], { detail: { ...detail, members } })} />,
+    )
+    const row = (id: number) => find(`[data-e2e=admin-group-member-${id}]`).textContent
+    expect(row(guest.id)).toContain(`Guest`)
+    expect(row(owner.id)).not.toContain(`Guest`)
   })
 
   it(`shows members with their roles, invitations with their states, and the activity`, async () => {
@@ -1196,6 +1225,7 @@ describe(`the person page's groups`, () => {
       groups: [{ id: GROUP_ID, name: `Family`, role: GroupRole.OWNER }],
       audits: [],
       trialUsedAt: null,
+      twoFactorOn: false,
       preferences: {
         value: DEFAULT_PREFERENCES,
         version: 0,

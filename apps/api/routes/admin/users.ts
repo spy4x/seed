@@ -126,7 +126,7 @@ export function exportFileName(now: Date): string {
 }
 
 /** A user or session id from the path, or `null` when it is no positive integer Postgres can hold. */
-function serialIdOf(raw: string): number | null {
+export function serialIdOf(raw: string): number | null {
   if (!/^[1-9]\d{0,9}$/.test(raw)) return null
   const id = Number(raw)
   return id <= 2_147_483_647 ? id : null

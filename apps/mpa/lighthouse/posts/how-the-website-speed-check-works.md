@@ -6,7 +6,7 @@ description: What the Lighthouse check measures on every pull request, the score
 tldr:
   - A pull request measures four key pages in Lighthouse mobile once; a merge measures every page three times.
   - A page needs 95 for performance and 100 for accessibility, best practices and SEO.
-  - The blog is measured with this post, served by a small stand-in API, so no database is needed.
+  - The blog is measured with this post and one with a live figure, served by a small stand-in API, so no database is needed.
 topic: Guides
 intro: "Every pull request measures the public website on a slow phone. Here is what the check scores, how it runs without a database, and what to do when a page falls short."
 cover: covers/admin-panel-for-every-feature.svg

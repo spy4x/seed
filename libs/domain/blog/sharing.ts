@@ -1,5 +1,6 @@
 import { type } from "arktype"
 import { hasUnstorableTextCharacters } from "@spy4x/platform/universal/text"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { UUID_PATTERN } from "@spy4x/platform/universal/uuid"
 import type { FieldError, FieldErrors } from "@spy4x/validation"
 import { isLanguage, type Language, LANGUAGES } from "../identity/preferences.ts"
@@ -413,7 +414,7 @@ export type LinkedinSignInState =
 export function linkedinSignInState(expiresAt: string | null, now: number): LinkedinSignInState {
   if (expiresAt === null) return { state: `none` }
   const left = Date.parse(expiresAt) - now
-  const daysLeft = Math.max(0, Math.ceil(left / 86_400_000))
+  const daysLeft = Math.max(0, Math.ceil(left / ONE_DAY_IN_MILLISECONDS))
   if (left <= 0) return { state: `expired`, expiresAt, daysLeft }
   return { state: daysLeft <= LINKEDIN_RENEW_DAYS ? `soon` : `ok`, expiresAt, daysLeft }
 }
