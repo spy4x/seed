@@ -24,7 +24,7 @@ import { insertUser, operatorUser, planStamps, team, withSchema } from "./group-
 import { TEST_PLANS } from "../../libs/domain/billing/test-plans.ts"
 
 /**
- * The daily gift endings job (#1319) against a real Postgres built from schema.sql: the mail seven
+ * The daily gift endings job against a real Postgres built from schema.sql: the mail seven
  * days before a gift ends, queued once per gift, and the one "gift expired" audit row on the
  * owner's trail when the end date passes, whichever path closes the gift.
  *

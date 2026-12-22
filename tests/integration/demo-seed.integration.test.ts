@@ -178,7 +178,7 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
       SELECT COUNT(*)::int AS items FROM catalog_items
     `
     expect(items).toBe(SAMPLE_CATALOG_ITEMS.length)
-    // Its tracking link sources (#483); the links are made by an operator's "Copy link".
+    // Its tracking link sources; the links are made by an operator's "Copy link".
     const [{ sources, links }] = await sql<{ sources: number; links: number }[]>`
       SELECT (SELECT COUNT(*)::int FROM catalog_link_sources) AS sources,
         (SELECT COUNT(*)::int FROM catalog_tracking_links) AS links

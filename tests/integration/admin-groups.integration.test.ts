@@ -16,7 +16,7 @@ import {
 import { auditRows, insertUser, operatorUser, team, withSchema } from "./group-team.ts"
 
 /**
- * The operator area's groups module (#426) against a real Postgres built from schema.sql: the
+ * The operator area's groups module against a real Postgres built from schema.sql: the
  * list's search, sort and paging, a group's page that carries counts and never content, and the
  * three operator actions with their audit rows and refusals.
  *
@@ -528,7 +528,7 @@ Deno.test(`a supervisor transfers a group only to its own member, queueing its r
   })
 })
 
-/** The changes to an operator's account made after their request read the session (#1858). */
+/** The changes to an operator's account made after their request read the session. */
 const STALE_OPERATOR = {
   demoted: (sql: postgres.Sql, id: number) =>
     sql`UPDATE users SET role = ${UserRole.VIEWER} WHERE id = ${id}`,

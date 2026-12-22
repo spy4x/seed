@@ -23,6 +23,16 @@ export const billingCheckoutRequestSchema = type({
   "+": "reject",
 })
 export type BillingCheckoutRequest = typeof billingCheckoutRequestSchema.infer
+
+/**
+ * `POST /api/groups/:groupId/billing/purchase`: a product of the catalog bought once, and how many
+ * units (one when left out).
+ */
+export const billingPurchaseRequestSchema = type({
+  productId: "0 < string <= 64",
+  "quantity?": "1 <= number.integer <= 100",
+  "+": "reject",
+})
 // #endregion Request schemas
 
 // #region Commands and queries
@@ -43,6 +53,19 @@ export interface BillingRedirect {
 export class BillingCheckoutCommand implements Command<BillingCheckoutPayload, BillingRedirect> {
   __resultType?: BillingRedirect
   constructor(public data: BillingCheckoutPayload) {}
+}
+
+export interface BillingPurchasePayload {
+  actor: Actor
+  groupId: string
+  productId: string
+  quantity: number
+  idempotencyKey?: string
+}
+
+export class BillingPurchaseCommand implements Command<BillingPurchasePayload, BillingRedirect> {
+  __resultType?: BillingRedirect
+  constructor(public data: BillingPurchasePayload) {}
 }
 
 export interface BillingPortalPayload {
@@ -80,13 +103,13 @@ export class BillingTrialQuery implements Query<BillingTrialPayload, { trial: Pe
 // #region Ports
 /** What applying one webhook event did. */
 export type BillingApplyOutcome =
-  /** The event was stored and the group's subscription changed. */
+  /** The event was stored and the group's subscription changed, or its purchase was recorded. */
   | "applied"
-  /** This event id was stored before: nothing changed. */
+  /** This event id was stored before, or its purchase was recorded before: nothing changed. */
   | "duplicate"
   /** Stored, but older than what the group's subscription already says: nothing changed. */
   | "stale"
-  /** Stored, but it names no group of this app, or is not about a subscription. */
+  /** Stored, but it names no group of this app, or is about a payment. */
   | "ignored"
   /**
    * A trialing, active or past-due subscription on a price no plan maps to. Its status applies like

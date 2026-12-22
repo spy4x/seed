@@ -25,6 +25,8 @@ const SHARED = [
   "BILLING_PROMOTION_CODES",
   "BILLING_TAX",
   "BILLING_REFERRALS",
+  "STRIPE_PRICE_CREDITS",
+  "BILLING_MANAGED_PAYMENTS",
 ]
 
 async function environmentOf(service: string): Promise<string[]> {
@@ -271,6 +273,14 @@ Deno.test("the api container listens on the port its healthcheck, Traefik and th
     `traefik.http.services.api-\${PROJECT}.loadbalancer.server.port=${port}`,
   )
   expect(mpa.environment).toContain(`API_URL=http://\${PROJECT}-api:${port}`)
+})
+
+// Outside a container the API listens on 127.0.0.1 only (apps/api/+main.ts). In the container it
+// must listen on its network interface so Traefik and the website can reach it.
+Deno.test("the api container listens on every interface", async () => {
+  const api = await checkedService("compose.shared.yml", "api")
+
+  expect(api.environment).toContain(`API_HOST=0.0.0.0`)
 })
 
 // In development the api runs `deno task api:dev` (apps/api/dockerfile) and the worker its own

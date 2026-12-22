@@ -230,6 +230,7 @@ export default {
   "AdminAuditEvent.operatorTokenCreated": "Token de operador creado",
   "AdminAuditEvent.operatorTokenRevoked": "Token de operador revocado",
   "AdminAuditEvent.operatorTokenRefused": "Token de operador rechazado",
+  "AdminAuditEvent.operatorTokenMcpCall": "Un agente usó una herramienta con un token de operador",
   "AdminAuditEvent.pictureChanged": "Foto de perfil cambiada",
   "AdminAuditEvent.pictureRemovedByPerson": "Foto de perfil quitada",
   "AdminAuditEvent.signedInWithLink": "Inició sesión con un enlace por correo",
@@ -717,6 +718,8 @@ export default {
   "AdminBlogSharing.skip": "Omitir…",
   "AdminBlogSharing.skipRest": "Omitir el resto",
   "AdminBlogSharing.textFor": "Texto para {channel}",
+  "AdminBlogSharing.noDomain":
+    "El texto para compartir necesita la dirección del sitio web. Define MPA_DOMAIN en el archivo env del servidor y despliega.",
   "AdminBlogSharing.noText":
     "No hay texto preparado para este tipo. Usa la entradilla de la entrada.",
   "AdminBlogSharing.skipTitle": "¿Omitir {channel} en esta entrada?",
@@ -2549,6 +2552,7 @@ export default {
   "AdminBlogHistory.restore": "Restaurar esta versión",
   "AdminBlogHistory.empty": "Aún no hay versiones anteriores. Cada guardado conserva una.",
   "AdminBlogHistory.restored": "Versión anterior restaurada. Guarda para conservarla.",
+  "AdminBlogHistory.current": "Actual",
   "AdminUsers.anyStatus": "Cualquier estado",
   "AdminUsers.anyAccount": "Cualquier cuenta",
   "AdminUsers.anyRole": "Cualquier rol",
