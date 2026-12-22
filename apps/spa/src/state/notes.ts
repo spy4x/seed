@@ -759,8 +759,17 @@ export const onlineNotes: NotesDependencies = {
   newId: () => uuidV7(),
 }
 
+const offlineDependencies = offlineNotes(onlineNotes, currentLayer)
+
 /**
  * The page's own store: reads over REST (start-up and after a push), writes through the calls port, and
  * with the offline layer running, served from the device first and queued while offline.
  */
-export const notesStore = createNotesStore(offlineNotes(onlineNotes, currentLayer))
+export const notesStore = createNotesStore(offlineDependencies)
+
+export { notesOnDeviceVersion } from "../modules.ts"
+
+/** A group's notes on this device with the queued writes applied, as the notes list reads them. */
+export async function readNotesOnDevice(groupId: string): Promise<readonly NoteItem[]> {
+  return await offlineDependencies.readLocal?.(groupId) ?? []
+}

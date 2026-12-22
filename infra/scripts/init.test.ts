@@ -272,6 +272,12 @@ Deno.test("an env file that names Docker is never switched to Podman", async () 
   expect(problem).toContain(`docker is not installed`)
 })
 
+Deno.test("an env file that names an unknown engine is a problem to print, not a crash", async () => {
+  const never = fakeRun({}).run
+  const { problem } = await chooseEngine(`CONTAINER_PROVIDER=nope\n`, never)
+  expect(problem).toBe(`CONTAINER_PROVIDER must be "docker" or "podman", not "nope"`)
+})
+
 Deno.test("a copy of an older Seed commit records that commit, not Seed's main", async () => {
   expect(await seedCommit(fakeRun(PRODUCT).run)).toEqual({ commit: OLDER })
 })
@@ -307,6 +313,32 @@ Deno.test("a clone of Seed itself records no commit and does not ask GitHub", as
 Deno.test("offline, no commit is recorded and the note says to run init again", async () => {
   const offline = await seedCommit(fakeRun({ ...PRODUCT, [FETCH]: { code: 128 } }).run)
   expect(offline).toEqual({ note: expect.stringContaining(`when online`) })
+})
+
+Deno.test("a fetch that never answers ends at the deadline and says to run init again", async () => {
+  const run: Run = (command, options) => {
+    const line = command.join(` `)
+    if (line === `git remote get-url origin`) {
+      return Promise.resolve({
+        success: true,
+        code: 0,
+        stdout: `git@github.com:acme/product.git\n`,
+        stderr: ``,
+      })
+    }
+    if (line === FETCH) {
+      return new Promise((resolve) => {
+        options?.signal?.addEventListener(`abort`, () =>
+          resolve({ success: false, code: -1, stdout: ``, stderr: ``, error: `aborted` }))
+      })
+    }
+    return Promise.resolve({ success: false, code: -1, stdout: ``, stderr: ``, error: `missing` })
+  }
+
+  const started = performance.now()
+  const result = await seedCommit(run, 50)
+  expect(result.note).toContain(`when online`)
+  expect(performance.now() - started).toBeLessThan(1_000)
 })
 
 Deno.test("without git, no commit is recorded and the note says git is missing", async () => {

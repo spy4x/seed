@@ -111,7 +111,7 @@ export default {
   "ImportPlace.tagsEntry": "Etiqueta {index}",
   "ImportProblem.line": "{place}: {problem}",
   "ImportProblem.lineField": "{place}, «{field}»: {problem}",
-  "Reason.ADDRESS_NOT_PROVEN": "Primero confirma tu correo electrónico en tu perfil.",
+  "Reason.ADDRESS_NOT_PROVEN": "Primero verifica tu correo electrónico en tu perfil.",
   "Reason.ALREADY_MEMBER": "Ya eres miembro de este grupo.",
   "Reason.ALREADY_SUBSCRIBED": "Este grupo ya tiene una suscripción.",
   "Reason.ATTACHMENT_NOT_FOUND": "Este archivo ya no existe.",
@@ -157,12 +157,15 @@ export default {
   "Reason.INVITATION_WRONG_ACCOUNT":
     "Esta invitación es para otro correo electrónico. Inicia sesión con la cuenta que lo usa.",
   "Reason.ITEM_NOT_FOUND": "Este artículo ya no existe.",
+  "Reason.FREE_GROUP_LIMIT_REACHED":
+    "Ya tienes todos los grupos que permite el plan Gratis. Mejora el plan de uno o elimina otro para crear uno nuevo.",
   "Reason.LAST_GROUP": "Necesitas al menos un grupo. Crea otro primero.",
   "Reason.LAST_OWNER":
     "Un grupo necesita un propietario. Primero cede la propiedad a otro miembro.",
   "Reason.LINK_NOT_FOUND": "Este enlace ya no existe.",
   "Reason.MEMBER_NOT_FOUND": "Esta persona no es miembro del grupo.",
   "Reason.MFA_REQUIRED": "Primero escribe tu código de un solo uso.",
+  "Reason.VIEW_ONLY": "Estás viendo esta cuenta como su titular, así que no puedes cambiarla.",
   "Reason.HAS_SHARES": "Este canal ya tiene entradas compartidas, así que solo puedes archivarlo.",
   "Reason.NAME_MISMATCH": "Ese no es el nombre del grupo. Escríbelo tal como aparece.",
   "Reason.NAME_TAKEN": "Otro canal ya usa este nombre.",
@@ -211,7 +214,6 @@ export default {
   "Reason.SLUG_TAKEN": "Esta dirección ya está en uso. Elige otra.",
   "Reason.SLUG_UNCHANGED": "Esa ya es la dirección actual.",
   "Reason.SOURCE_NOT_FOUND": "Esta fuente ya no existe.",
-  "Reason.SUBSCRIPTION_RENEWS": "Cancela la suscripción del grupo antes de transferirlo.",
   "Reason.TAG_LIMIT_REACHED": "Este grupo no admite más etiquetas. Elimina una primero.",
   "Reason.TAG_NAME_TAKEN": "Ya existe una etiqueta con este nombre.",
   "Reason.TAG_NOT_FOUND": "Esta etiqueta ya no existe.",

@@ -16,7 +16,7 @@ import {
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * `deno task operator:create` (#471) against a real Postgres with every migration applied: the
+ * `deno task operator:create` against a real Postgres with every migration applied: the
  * account it creates signs in with the typed password as an administrator, a second run changes
  * nothing, and an existing person is raised with one audit row and their password kept.
  *

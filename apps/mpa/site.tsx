@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from "preact"
-import { Head } from "@spy4x/preact-server"
+import { asset, Head } from "@spy4x/preact-server"
 import type { PublicContactLink } from "@domain/contact-links"
 import type { Language } from "@domain/identity"
 import { DEFAULT_SUBSCRIBER_LIST } from "@domain/subscribers"
@@ -20,11 +20,10 @@ import { OnThisPage, type OnThisPageLink } from "@spy4x/preact-ui/on-this-page"
 import type { Translator } from "@spy4x/platform/universal/i18n"
 import { breadcrumbListJsonLd } from "@spy4x/platform/universal/seo"
 import { createFormatters, type Formatters } from "@spy4x/time/format"
-import { apiDocsOn, FORM_ACTIONS, SCREEN_PATHS } from "@ui/progressive.tsx"
+import { FORM_ACTIONS, SCREEN_PATHS } from "@ui/progressive.tsx"
 import { siteEnglishText } from "@ui/site-text.ts"
 import { BLOG_PATH, RSS_PATH } from "./blog.ts"
 import { AUTHOR_URL, REPOSITORY_URL, SITE_ICON, SITE_NAME, TRY_ENTRY } from "./brand.ts"
-import { API_DOCS_PATH } from "./api-docs.ts"
 import { CHANGELOG_PATH } from "./changelog.ts"
 import { CHECKLIST_PATH } from "./launch-checklist.ts"
 import { DOCS_PATH } from "./docs-site.ts"
@@ -83,7 +82,7 @@ export const OG_IMAGES: Record<OgImageKey, { headline: string; line: string }> =
   },
   subscribe: {
     headline: `What shipped in Seed, briefly.`,
-    line: `A short email when it changes`,
+    line: `A short email when Seed has news`,
   },
 }
 
@@ -227,6 +226,8 @@ export interface SitePageHead {
   ogType?: `website` | `article`
   /** Structured data about the page, such as a FAQ or the software, for its JSON-LD graph. */
   jsonLd?: readonly unknown[]
+  /** The path of the page's Markdown twin, linked from the head: `/docs/deploy.md`. */
+  markdown?: string
 }
 
 /**
@@ -268,7 +269,7 @@ export function languageAlternates(
 export interface SiteFrameProps {
   /**
    * The request's state: the website's own origin for canonical links, the SPA's for actions, and
-   * whether the footer offers the newsletter and the API docs.
+   * whether the footer offers the newsletter.
    */
   state: Pick<
     State,
@@ -277,7 +278,6 @@ export interface SiteFrameProps {
     | "demoOrigin"
     | "newsletter"
     | "formTicket"
-    | "notes"
     | "blog"
     | "blogLanguages"
     | "contactLinks"
@@ -342,7 +342,7 @@ export function SiteFrame(
           description={head.description}
           canonical={`${origin}${localePath(head.oneLanguage ? DEFAULT_LANGUAGE : language, path)}`}
           ogType={head.ogType}
-          ogImage={head.image?.url ?? `${origin}/og/${og}.png`}
+          ogImage={head.image?.url ?? `${origin}${asset(`/og/${og}.png`)}`}
           imageAlt={head.image?.alt ?? ogImageAlt(og)}
           imageWidth={head.image ? head.image.width : OG_IMAGE_SIZE.width}
           imageHeight={head.image ? head.image.height : OG_IMAGE_SIZE.height}
@@ -353,6 +353,9 @@ export function SiteFrame(
           alternates={languageAlternates(origin, path, head)
             .map(({ hreflang, href }) => ({ lang: hreflang, url: href }))}
         />
+        {head.markdown && (
+          <link rel="alternate" type="text/markdown" href={`${origin}${head.markdown}`} />
+        )}
         {blog && (
           <link
             rel="alternate"
@@ -437,7 +440,7 @@ export function SiteFrame(
             <p class="text-sm text-muted">{t.t(`SiteFooter.pitch`)}</p>
           </div>
         }
-        groups={footerGroups(t, href, path, spa, blog, state.notes, state.contactLinks ?? [])}
+        groups={footerGroups(t, href, path, spa, blog, state.contactLinks ?? [])}
         aside={state.newsletter && footerNewsletter
           ? <FooterNewsletter ticket={state.formTicket} />
           : undefined}
@@ -597,8 +600,7 @@ export function sectionLinks(
 
 /**
  * The footer's link columns: the product, the source, the person and rules behind it, and, once the
- * operator has added any, the contact links. The Blog link is there once a post is live, and the
- * API docs link while the reference has content (`apiDocsOn`).
+ * operator has added any, the contact links. The Blog link is there once a post is live.
  */
 function footerGroups(
   t: Translator<string>,
@@ -606,7 +608,6 @@ function footerGroups(
   path: string,
   spa: { signIn: string; try: string },
   blog: boolean,
-  notes: boolean,
   contactLinks: readonly PublicContactLink[],
 ): SiteFooterGroup[] {
   const contact: SiteFooterGroup[] = contactLinks.length > 0
@@ -640,12 +641,9 @@ function footerGroups(
         { label: t.t(`SiteFooter.issue`), href: `${REPOSITORY_URL}/issues`, external: true },
         { label: t.t(`SiteFooter.quickStart`), href: section(`/`, `quick-start`) },
         { label: t.t(`SiteFooter.docs`), href: href(DOCS_PATH) },
-        ...(apiDocsOn(notes)
-          ? [{ label: t.t(`SiteFooter.apiDocs`), href: href(API_DOCS_PATH) }]
-          : []),
         { label: t.t(`SiteFooter.changelog`), href: href(CHANGELOG_PATH) },
         { label: t.t(`SiteFooter.checklist`), href: href(CHECKLIST_PATH) },
-        { label: t.t(`SiteFooter.status`), href: section(`/features`, `status`) },
+        { label: t.t(`HomeStatus.title`), href: section(`/features`, `status`) },
       ],
     },
     {

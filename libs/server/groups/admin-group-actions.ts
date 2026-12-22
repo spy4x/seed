@@ -9,7 +9,6 @@ import type postgres from "postgres"
 import {
   ADMIN_GROUP_TRANSFER_ROLE,
   type AdminInvitationState,
-  GroupError,
   GroupRole,
   OPERATOR_DETAIL,
 } from "@domain/groups"
@@ -147,8 +146,8 @@ export async function removeMemberAsOperator(
 
 /**
  * Hands the group to the member `userId` the way its owner does: the old owner becomes an admin,
- * the subscription's customer is handed over (a subscription that still renews refuses it), the
- * new owner gets a notice, and the old owner's admin invitations are revoked. Only a supervisor or
+ * the subscription's customer is handed over (a subscription that still renews gets its cancel at
+ * its period's end queued), the new owner gets a notice, and the old owner's admin invitations are revoked. Only a supervisor or
  * an admin of the product does this, and never when either owner is the operator or outranks them,
  * nor to a blocked member or one waiting for their account's deletion. An owner waiting for
  * deletion still outranks by their role. The session's role refuses an operator early; then the
@@ -162,67 +161,60 @@ export async function transferOwnershipAsOperator(
 ): Promise<AdminGroupActOutcome> {
   if (operator.role < ADMIN_GROUP_TRANSFER_ROLE) return AdminGroupActOutcome.RoleTooLow
   if (userId === operator.id) return AdminGroupActOutcome.Self
-  try {
-    return await sql.begin(async (tx) => {
-      const [owner] = await tx<{ ownerUserId: number }[]>`
-        SELECT owner_user_id FROM groups WHERE id = ${groupId}
-      `
-      if (!owner) return AdminGroupActOutcome.NotFound
-      const ownerId = owner.ownerUserId
-      if (ownerId === operator.id) return AdminGroupActOutcome.Self
-      const users = await lockUsers(tx, [ownerId, userId, operator.id])
-      const role = liveRole(users, operator.id)
-      if (!canOpenAdmin(role)) return AdminGroupActOutcome.NoAccess
-      if (role < ADMIN_GROUP_TRANSFER_ROLE) return AdminGroupActOutcome.RoleTooLow
-      const group = await lockGroup(tx, groupId)
-      if (!group) return AdminGroupActOutcome.NotFound
-      // The owner read before the lock may have changed since: read it again under the lock.
-      const [locked] = await tx<{ ownerUserId: number }[]>`
-        SELECT owner_user_id FROM groups WHERE id = ${groupId}
-      `
-      if (locked.ownerUserId !== ownerId) return AdminGroupActOutcome.Unchanged
-      const memberRoles = await lockMemberRoles(tx, groupId, [ownerId, userId])
-      const user = users.get(userId)
-      const ownerUser = users.get(ownerId)
-      const groupRole = memberRoles.get(userId)
-      // A person waiting for deletion never receives a group. The owner may be waiting, and their
-      // role still counts: a supervisor cannot take an admin's group during the wait.
-      if (!user?.live || !ownerUser || groupRole === undefined) {
-        return AdminGroupActOutcome.NotFound
-      }
-      if (group.deleted) return AdminGroupActOutcome.GroupDeleted
-      if (groupRole === GroupRole.OWNER) return AdminGroupActOutcome.Unchanged
-      if (user.role >= role || ownerUser.role >= role) return AdminGroupActOutcome.Outranked
-      if (user.blocked) return AdminGroupActOutcome.RecipientBlocked
-      await handOverBilling(tx, groupId)
-      await tx`
-        UPDATE group_members SET role = ${GroupRole.ADMIN}, updated_at = CURRENT_TIMESTAMP
-        WHERE group_id = ${groupId} AND user_id = ${ownerId}
-      `
-      await tx`
-        UPDATE group_members SET role = ${GroupRole.OWNER}, updated_at = CURRENT_TIMESTAMP
-        WHERE group_id = ${groupId} AND user_id = ${userId}
-      `
-      await tx`UPDATE groups SET owner_user_id = ${userId} WHERE id = ${groupId}`
-      await writeAuditEvent(tx, {
-        eventKind: OWNERSHIP_TRANSFERRED_EVENT,
-        actorId: operator.id,
-        groupId,
-        targetUserId: userId,
-        details: { previousOwnerId: ownerId, [OPERATOR_DETAIL]: 1 },
-      })
-      await notifyOwnershipReceived(tx, groupId, userId)
-      // The old owner is now an admin: their admin links go, their viewer and editor links stay.
-      await revokeInvitationsOf(tx, groupId, ownerId, GroupRole.ADMIN, operator.id, undefined, {
-        [OPERATOR_DETAIL]: 1,
-      })
-      await recordAccessChange(tx, groupId, operator.id, OWNERSHIP_TRANSFERRED_EVENT, [])
-      return AdminGroupActOutcome.Done
-    }) as AdminGroupActOutcome
-  } catch (error) {
-    if (error instanceof GroupError && error.code === `SUBSCRIPTION_RENEWS`) {
-      return AdminGroupActOutcome.SubscriptionRenews
+  return await sql.begin(async (tx) => {
+    const [owner] = await tx<{ ownerUserId: number }[]>`
+      SELECT owner_user_id FROM groups WHERE id = ${groupId}
+    `
+    if (!owner) return AdminGroupActOutcome.NotFound
+    const ownerId = owner.ownerUserId
+    if (ownerId === operator.id) return AdminGroupActOutcome.Self
+    const users = await lockUsers(tx, [ownerId, userId, operator.id])
+    const role = liveRole(users, operator.id)
+    if (!canOpenAdmin(role)) return AdminGroupActOutcome.NoAccess
+    if (role < ADMIN_GROUP_TRANSFER_ROLE) return AdminGroupActOutcome.RoleTooLow
+    const group = await lockGroup(tx, groupId)
+    if (!group) return AdminGroupActOutcome.NotFound
+    // The owner read before the lock may have changed since: read it again under the lock.
+    const [locked] = await tx<{ ownerUserId: number }[]>`
+      SELECT owner_user_id FROM groups WHERE id = ${groupId}
+    `
+    if (locked.ownerUserId !== ownerId) return AdminGroupActOutcome.Unchanged
+    const memberRoles = await lockMemberRoles(tx, groupId, [ownerId, userId])
+    const user = users.get(userId)
+    const ownerUser = users.get(ownerId)
+    const groupRole = memberRoles.get(userId)
+    // A person waiting for deletion never receives a group. The owner may be waiting, and their
+    // role still counts: a supervisor cannot take an admin's group during the wait.
+    if (!user?.live || !ownerUser || groupRole === undefined) {
+      return AdminGroupActOutcome.NotFound
     }
-    throw error
-  }
+    if (group.deleted) return AdminGroupActOutcome.GroupDeleted
+    if (groupRole === GroupRole.OWNER) return AdminGroupActOutcome.Unchanged
+    if (user.role >= role || ownerUser.role >= role) return AdminGroupActOutcome.Outranked
+    if (user.blocked) return AdminGroupActOutcome.RecipientBlocked
+    await handOverBilling(tx, groupId)
+    await tx`
+      UPDATE group_members SET role = ${GroupRole.ADMIN}, updated_at = CURRENT_TIMESTAMP
+      WHERE group_id = ${groupId} AND user_id = ${ownerId}
+    `
+    await tx`
+      UPDATE group_members SET role = ${GroupRole.OWNER}, updated_at = CURRENT_TIMESTAMP
+      WHERE group_id = ${groupId} AND user_id = ${userId}
+    `
+    await tx`UPDATE groups SET owner_user_id = ${userId} WHERE id = ${groupId}`
+    await writeAuditEvent(tx, {
+      eventKind: OWNERSHIP_TRANSFERRED_EVENT,
+      actorId: operator.id,
+      groupId,
+      targetUserId: userId,
+      details: { previousOwnerId: ownerId, [OPERATOR_DETAIL]: 1 },
+    })
+    await notifyOwnershipReceived(tx, groupId, userId)
+    // The old owner is now an admin: their admin links go, their viewer and editor links stay.
+    await revokeInvitationsOf(tx, groupId, ownerId, GroupRole.ADMIN, operator.id, undefined, {
+      [OPERATOR_DETAIL]: 1,
+    })
+    await recordAccessChange(tx, groupId, operator.id, OWNERSHIP_TRANSFERRED_EVENT, [])
+    return AdminGroupActOutcome.Done
+  }) as AdminGroupActOutcome
 }

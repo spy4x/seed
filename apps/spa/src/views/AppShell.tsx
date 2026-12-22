@@ -24,7 +24,7 @@ import { sellingOn } from "../native-app.ts"
 import { importsStore } from "../state/imports.ts"
 import { leaveGuard } from "../state/leave.ts"
 import { guardNavigate } from "@platform/leave.ts"
-import { notesStore } from "../state/notes.ts"
+import { notesOnDeviceVersion, notesStore, readNotesOnDevice } from "../state/notes.ts"
 import { notificationsStore } from "../state/notifications.ts"
 import { createNoteSearch } from "../state/search.ts"
 import { selectionStore } from "../state/selection.ts"
@@ -41,7 +41,6 @@ import type { SessionUser } from "../state/session.ts"
 import {
   callQuery,
   canCall,
-  currentLayer,
   filesOn,
   notesOn,
   type UnsentWait,
@@ -119,7 +118,8 @@ const searchNotes = createNoteSearch({
   groupIds: () => groupsStore.groups.value.map((group) => group.id),
   selectedGroupId: () => selectionStore.groupId.value,
   loadedNotes: (groupId) => notesStore.groupId.value === groupId ? notesStore.notes.value : null,
-  deviceNotes: async (groupId) => await currentLayer()?.cache.readNotes(groupId) ?? [],
+  deviceNotes: readNotesOnDevice,
+  deviceVersion: notesOnDeviceVersion,
 })
 
 /**

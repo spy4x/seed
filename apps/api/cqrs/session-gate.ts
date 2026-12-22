@@ -28,6 +28,21 @@ function actorOf(data: unknown): Actor | null {
 }
 
 /**
+ * Refuses with `VIEW_ONLY` every message whose actor is a read-only "view as" session.
+ * Mounted on the command bus only, before idempotency, so a refused command stores no key and
+ * every query passes.
+ */
+export const refuseViewOnly: CqrsMiddleware = (message, next) => {
+  if (actorOf(message.data)?.viewAs) {
+    throw new AccessError(
+      "VIEW_ONLY",
+      `${message.constructor.name} is refused to a view-as session`,
+    )
+  }
+  return next()
+}
+
+/**
  * Guards every dispatch unless the message is explicitly exempted.
  *
  * The default is deny, because the two mistakes are not equal. Forgetting to exempt a genuinely
