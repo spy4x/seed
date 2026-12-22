@@ -537,7 +537,8 @@ nightly cron run on `main`, and the browser steps in `.woodpecker/ci-browser.yml
 time, on all of them but a push to `main`. Their steps are listed once, in
 [woodpecker-ci-setup.md](woodpecker-ci-setup.md). A `v*` tag also publishes the images
 (`.woodpecker/release.yml`). A product can deploy every push to `main`
-(`.woodpecker/deploy.yml.example`).
+(`.woodpecker/deploy.yml.example`). A weekly cron scans the images for CVEs
+(`.woodpecker/image-scan.yml`).
 
 ## Conventions worth keeping
 

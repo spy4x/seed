@@ -78,13 +78,14 @@ Each sync is one pull request in the product, on its own branch.
 2. Apply the patch, leaving out the paths in `.seed/skip`, and record the new commit:
 
    ```sh
-   git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- . ':!AGENTS.md' $(sed '/^$/d; s/^/:!/' .seed/skip) | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
+   { printf '.\n'; sed '/^$/d; s/^/:!/' .seed/skip; } | tr '\n' '\0' | xargs -0 git diff --binary "$(cat .seed/commit)" FETCH_HEAD -- ':!AGENTS.md' | git apply --3way && git rev-parse FETCH_HEAD > .seed/commit
    cat .seed/commit
    git rev-parse FETCH_HEAD
    ```
 
-   The two lines must print the same commit. When they differ, the patch did not apply and
-   `.seed/commit` still names the old Seed commit: see
+   The paths reach git through `xargs`, so the shell never expands a `*` or `[` in a `.seed/skip`
+   entry or splits one at a space, in bash or zsh. The two lines must print the same commit. When
+   they differ, the patch did not apply and `.seed/commit` still names the old Seed commit: see
    [When the patch does not apply](#when-the-patch-does-not-apply).
 
 3. Run every check before opening the pull request:
@@ -95,10 +96,11 @@ Each sync is one pull request in the product, on its own branch.
 
 ## When the patch does not apply
 
-| What you see                     | What to do                                                       |
-| -------------------------------- | ---------------------------------------------------------------- |
-| Conflicts                        | Resolve them (below), then record the commit yourself            |
-| "does not exist in index"        | The product deleted that file: add it to `.seed/skip` and rerun  |
+| What you see                     | What to do                                                         |
+| -------------------------------- | ------------------------------------------------------------------ |
+| Conflicts                        | Resolve them (below), then record the commit yourself              |
+| "does not exist in index"        | The product deleted that file: add it to `.seed/skip` and rerun    |
+| "No valid patches in input"      | Every Seed change is in a skipped path: record the commit yourself |
 
 On a conflict, keep the product's version of a file it changed on purpose: its aggregates, screens,
 brand and website copy. Keep Seed's version of anything else.

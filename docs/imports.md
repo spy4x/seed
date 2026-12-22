@@ -203,9 +203,9 @@ A read that cannot go on without the person answers `needsInput(reason, payload)
 `Result`. `reason` is a short code (`^[a-z][a-z0-9_-]{0,63}$`, such as `pick-account`) and
 `payload` any JSON of at most 16 KiB, such as the accounts to choose from. The import moves to
 `NEEDS_INPUT` with `input: { reason, payload }` and keeps its file; a bad code or a payload past
-the cap is a fault in the kind and throws, so the job tries again. Only the person's own screen and
-the admin list show it: the screen draws the kind's form for the reason, the admin list only the
-code, never the payload.
+the cap is a fault in the kind: the import fails at once with `This file could not be read.` Only
+the person's own screen and the admin list show it: the screen draws the kind's form for the
+reason, the admin list only the code, never the payload.
 
 The person answers with `POST /:importId/options`, `{ options }`: the same object and limits as an
 upload's `options`, read again by the kind's `readOptions` in the request's transaction. The import

@@ -28,6 +28,7 @@ import {
   type GroupSummary,
   GroupTransferCommand,
   GroupUpdateDetailsCommand,
+  parseChangesWindowParam,
   parseCreateGroupRequest,
   parseGroupDetailsBody,
   parseGroupId,
@@ -212,9 +213,10 @@ export function createGroupsRoute(dependencies: GroupsRouteDependencies): Hono<A
       if (after instanceof type.errors) {
         throw new GroupError("INVALID_REQUEST", "after must be a non-negative integer")
       }
+      const window = parseChangesWindowParam(c.req.query("window"))
       return c.json(
         await dependencies.changes(
-          new GroupChangesQuery({ actor: actorFromAuth(c.get("auth")!), groupId, after }),
+          new GroupChangesQuery({ actor: actorFromAuth(c.get("auth")!), groupId, after, window }),
         ),
       )
     })

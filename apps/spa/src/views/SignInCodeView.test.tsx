@@ -143,3 +143,37 @@ describe("SignInCodeView address handoff (#1606)", () => {
     expect(takeHandedOffAddress()).toBe(null)
   })
 })
+
+describe("SignInCodeView on an invitation's sign-in", () => {
+  it("sends the invitation's token with the code it checks", async () => {
+    await open(<SignInCodeView />, "/sign-in/code?next=%2Finvite%2Fabc")
+    const bodies: Record<string, unknown> = {}
+    let mailed = false
+    globalThis.fetch = ((input: string, init?: RequestInit) => {
+      const path = new URL(input, "http://app.localhost").pathname
+      if (init?.method === "POST") bodies[path] = JSON.parse(String(init.body))
+      if (path === "/api/auth/code" && init?.method === "POST") mailed = true
+      if (path === "/api/auth/code/verify") {
+        return Promise.resolve(Response.json({}, { status: 410 }))
+      }
+      return Promise.resolve(Response.json({ email: mailed ? "ada@example.com" : null }))
+    }) as typeof fetch
+    await typeEmail("ada@example.com")
+    const form = root!.querySelector("[data-e2e=sign-in-code-email]")!.closest("form")!
+    await act(async () => {
+      form.dispatchEvent(
+        new window.SubmitEvent("submit", { bubbles: true, cancelable: true }) as unknown as Event,
+      )
+      await settle()
+    })
+    await act(settle)
+    const code = root!.querySelector<HTMLInputElement>("[data-e2e=mailed-code-step-code]")!
+    code.value = "Ab3_-x9Z"
+    await act(async () => {
+      code.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event)
+      await settle()
+    })
+
+    expect(bodies["/api/auth/code/verify"]).toEqual({ code: "Ab3_-x9Z", invitation: "abc" })
+  })
+})

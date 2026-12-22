@@ -209,8 +209,8 @@ An `Idempotency-Key` header works as it does on a create.
 `GET /api/v1/groups/{groupId}/notes/search?q={text}`
 
 Answers `{ "notes": [{ "id", "groupId", "title", "snippet", "updatedAt" }] }`: up to 20 of the
-group's live notes whose title or body hold every word of `q`, best match first. `snippet` is the
-text around the first match, never the whole body.
+group's live notes whose title or body hold every word of `q`, best match first among the newest
+2,000 matches. `snippet` is the text around the first match, never the whole body.
 
 - `q`: 2 to 200 characters. A word also finds longer words that start with it.
 
@@ -442,7 +442,7 @@ Answers `{ "members": [...], "memberCount": 2 }`, in the order they joined. Each
 
 ## Changes since a sequence
 
-`GET /api/v1/groups/{groupId}/changes?after=<sequence>`
+`GET /api/v1/groups/{groupId}/changes?after=<sequence>[&window=<n>]`
 
 Answers the notes and tags created, changed or deleted after `after`, so a script can keep a copy
 of the group without reading it whole each time. Start with `after=0` and an empty copy: the first
@@ -465,6 +465,10 @@ out of the group. Store `through` and ask again with `after=<through>` while `mo
 answer of `{ "status": "too-old", "current": 43 }` means the server no longer knows what changed
 since `after`: read the group in full again from `after=0`. `after` must be a whole number from 0 to
 9007199254740991, with no sign or leading zero; anything else answers `400` `INVALID_REQUEST`.
+`window`, optional, keeps a read of the whole group to the newest `n` notes when sent on every
+page of a read from `after=0`. Use a whole number from 1 to 100000. You always get all tags, and
+notes written together may add a few extra notes. An out-of-range value returns `400`
+`INVALID_REQUEST`. Leave it out to get every note.
 
 ## Group activity
 
