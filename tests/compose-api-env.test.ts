@@ -275,7 +275,7 @@ Deno.test("the api container listens on the port its healthcheck, Traefik and th
 })
 
 // Outside a container the API listens on 127.0.0.1 only (apps/api/+main.ts). In the container it
-// must listen on its network interface, or Traefik, the healthcheck and the website cannot reach it.
+// must listen on its network interface so Traefik and the website can reach it.
 Deno.test("the api container listens on every interface", async () => {
   const api = await checkedService("compose.shared.yml", "api")
 
