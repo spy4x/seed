@@ -563,6 +563,7 @@ app.route(
     get: (query) => queryBus.execute(query),
     checkout: (command) => commandBus.execute(command),
     portal: (command) => commandBus.execute(command),
+    purchase: (command) => commandBus.execute(command),
     expectedOrigin,
   }),
 )
