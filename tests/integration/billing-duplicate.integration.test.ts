@@ -25,7 +25,7 @@ import { insertUser, withSchema } from "./group-team.ts"
 import { JOBS_ON_TEST_PLANS } from "./jobs-on-test-plans.ts"
 
 /**
- * A second paying subscription of one group (#1793), such as two checkouts paid side by side,
+ * A second paying subscription of one group, such as two checkouts paid side by side,
  * against a real Postgres built from schema.sql: the webhook repository keeps the subscription the
  * group holds and records the newcomer, and the worker's job cancels and refunds it through a
  * provider that only records what it is asked. Needs "DB_HOST", "DB_USER", "DB_PASS" and
