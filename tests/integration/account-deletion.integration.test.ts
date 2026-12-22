@@ -39,7 +39,7 @@ import { expectVersion7Ids } from "./ids.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Deleting one's own account (#144) against a real Postgres: the request, the refusal while a group
+ * Deleting one's own account against a real Postgres: the request, the refusal while a group
  * stops it, the restore by signing in, and the delete for good that must leave no row pointing at
  * the person. That last check reads the catalog for every foreign key to `users` and `auth_users`,
  * so a table added later is covered without touching this file.
@@ -520,7 +520,7 @@ Deno.test("deleting one's own account", async (t) => {
         expect(response.status).toBe(200)
         const cookie = cookieOf(response)
 
-        // The block lands after the password was checked and before the code (#146).
+        // The block lands after the password was checked and before the code.
         await sql`UPDATE users SET blocked_at = now() WHERE id = ${bo.id}`
         const right = await app.request("/totp/check", {
           body: { otp: totpCode(Date.now()) },

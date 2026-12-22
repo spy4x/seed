@@ -304,9 +304,10 @@ deno task operator:create <address>
   a file of its own, such as `LICENSES/MIT-seed.txt`. It also changes "under the MIT licence" in
   the licence line of `routes/llms.txt.ts` (above).
 - **Delete** `AGENTS.seed.md`, which holds the rules of Seed's own repository, and the lines in
-  `AGENTS.md` and `CLAUDE.md` that name it. List it in `.seed/skip`, as
+  `AGENTS.md` and `CLAUDE.md` that name it. List it and `CLAUDE.md` in `.seed/skip`, as
   [step 3](products.md#start-a-product) says.
-- **Keep** `AGENTS.md`, and add the product's own rules to it.
+- **Keep** `AGENTS.md`, and write the product's own rules in a section of their own at its end, so
+  each sync still brings Seed's changes to the rest of the file.
 
 ## Next
 

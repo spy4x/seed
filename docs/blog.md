@@ -383,9 +383,9 @@ demo's admin sees the list without New token or Revoke.
 
 - A token starts with `tpu_` and lasts 30, 90 or 365 days. It never works as a personal API token,
   and a personal token (`tpl_`) never works here.
-- It opens only the four upload routes below and the three `video:send` uses besides them (a post's
-  cuts by slug, a draft cut's title, description and chapters, and the long video's review), only
-  on the admin host. A
+- It opens only the four upload routes below and the five `video:send` uses besides them (a post's
+  cuts by slug, a draft cut's title, description and chapters, the long video's review, a draft
+  cut's captions and the long video's six thumbnail candidates), only on the admin host. A
   session cookie opens none of them, and the token opens no other admin route.
 - Every operator sees every live token and may revoke any of them. A token also stops when its
   maker changes or resets their password, is blocked or deleted, or is no longer an operator.
@@ -440,6 +440,16 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   `VIDEO_NOT_FOUND`; a `cutVersion` that is not the current cut answers 409 `VIDEO_CUT_CHANGED`.
   Sending it again overwrites it, and a new cut clears it. The limits are in
   `libs/domain/blog/videos.ts`.
+  Only operator video details include `review`. It is `null` for a Short or a cut without a review.
+  Upload-token summaries omit the field.
+- **Captions and thumbnail candidates.** Both take the cut in `?cutVersion=<n>` and a raw body.
+  `PUT /posts/<post-id>/videos/video/captions` stores the cut's captions (`text/vtt`, at most
+  1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
+  `PUT /posts/<post-id>/videos/video/thumbnail-candidates/<name>` stores one of the six candidates
+  (`thumb-1`, `thumb-2`, `thumb-3` and the same three with `-text`; `image/jpeg` or `image/png`, at
+  most 2,000,000 bytes) in any status; the Short has none (400 `INVALID_REQUEST`). Both answer
+  `{ video }`, 404 `VIDEO_NOT_FOUND` with no cut and 409 `VIDEO_CUT_CHANGED` for a stale
+  `cutVersion`. A new cut clears the candidates.
 
 ### Approval
 
@@ -450,7 +460,7 @@ them. `:kind` is `video` or `short`.
 
 | Route                                       | What                                                                                                                   |
 | ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `GET /blog/posts/:id/videos`                | Each cut with its title, description, chapters, publish time and sends.                                                |
+| `GET /blog/posts/:id/videos`                | Each cut with its title, description, chapters, review, publish time and sends.                                        |
 | `GET /blog/posts/:id/videos/:kind/file`     | The cut's bytes for the screen's player: 206 with `Content-Range`, at most 4 MiB per answer; no `Range`, a malformed one or several count as `bytes=0-`; a range past the end answers 416. 404 `VIDEO_NOT_FOUND` when the store lost the file. |
 | `PUT /blog/posts/:id/videos/:kind`          | Writes a draft's `{ title, description, chapters, publishAt? }`. An approved or published cut answers 409 `VIDEO_NOT_DRAFT`. |
 | `POST /blog/posts/:id/videos/:kind/approve` | `{ cutVersion, publishAt? }`: approves the cut the operator watched. Another cut answers 409 `VIDEO_CUT_CHANGED`.        |
@@ -509,7 +519,7 @@ in the address (`?kind=short`). For each kind it shows the cut's status and numb
 - **The sends,** each with its channel, status, address and error, or a note while no channel takes
   videos.
 
-Next: reviewing the cut ([#1810](https://github.com/spy4x/seed/issues/1810)), showing it on the
+Next: reviewing the cut ([#2440](https://github.com/spy4x/seed/issues/2440)), showing it on the
 post page ([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on
 this page ([#1775](https://github.com/spy4x/seed/issues/1775)). The demo's welcome post already has
 a video and a Short ([demo.md](demo.md)).
