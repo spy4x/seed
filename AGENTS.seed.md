@@ -4,6 +4,22 @@ Read `AGENTS.md` first. This file adds the rules that hold only in Seed's own re
 website, its screenshots and videos, its blog, its live demo server and Pursekin. A product
 deletes this file and the lines in `AGENTS.md` and `CLAUDE.md` that name it.
 
+## Merging Seed
+
+After the Git Flow gates, merge from the reviewed worktree root with
+`timeout 120 bash infra/scripts/merge-seed.sh <PR number> --squash` (or `--rebase` for independent
+commits). Use the same workstation and account for every Seed merge. The script locks that
+account's merge directory while checking main and merging, so another merge cannot cancel the
+push checks. Other machines and direct merges bypass the lock. PR checks can run in parallel.
+
+If busy or waiting for push CI, leave the PR open and retry once the push finishes. For a missing
+result, inspect the main pipeline and restart it if cancelled. After a failure or error, append
+`--fix-main` only for a reviewed repair of that failure.
+
+If a merge command failed, retry that PR. To abandon it, first confirm on GitHub that it never
+merged and no request remains in flight. With merges paused, remove
+`~/.local/state/seed-merge/last` only if it still names that PR.
+
 ## Product screenshots
 
 The public website (`apps/mpa/static/shots/`) and the README (`docs/screenshots/`) show pictures of
@@ -29,9 +45,9 @@ Seed's own posts (seedsaas.com) are Markdown files in `libs/server/blog/seed-pos
 
 - **Changelog.** A monthly "What's new in Seed" post, and a post of its own for a major change: a
   new module, or something products must act on when they sync.
-- **A cover on every post.** Each post gets one AI-made illustration in Seed's violet and the one
-  house style of `seed-posts/covers/README.md`, never a meme, made with `deno task blog:cover` into
-  `seed-posts/covers/`; a translation shares its original's. Then run `deno task og:blog` in
+- **A cover on every post.** Each post gets one SVG illustration, hand-written as code by Codex,
+  in Seed's violet and the one house style of `seed-posts/covers/README.md`, never a meme, made
+  with `deno task blog:cover` into `seed-posts/covers/`; a translation shares its original's. Then run `deno task og:blog` in
   `apps/mpa` for its link-preview card.
 - **Ideas** are proposed and filed as the shared `blog-post` skill says, without waiting for a yes.
 

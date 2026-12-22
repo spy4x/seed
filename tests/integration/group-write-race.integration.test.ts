@@ -12,7 +12,7 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
  * A write that passed the handler's role check, racing the owner who removes or demotes the
  * writer. The member change is held open until the write is waiting on it; once it commits, the
  * write must be refused, because every group write checks the role again in its own transaction.
- * Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (recipe in docs/handoff.md); it fails when
+ * Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME" (`test:integration:throwaway`); it fails when
  * they are missing.
  */
 
@@ -117,10 +117,11 @@ Deno.test("rename: refused when the admin is demoted while the rename waits", as
 })
 
 /**
- * Holds a transaction after its first statement is answered, until `resume`: the write has taken
- * its first lock and keeps it while the test starts the member change.
+ * Holds a transaction after its `nth` statement is answered, until `resume`: the write has taken
+ * its earlier locks (for `lockActorRole`, `users` and `groups` at `nth = 2`) and keeps them while
+ * the test starts the member change before the `group_members` lock runs.
  */
-function firstStatementGate() {
+function statementGate(nth: number) {
   let paused!: () => void
   const pausedSignal = new Promise<void>((resolve) => paused = resolve)
   let resume!: () => void
@@ -130,7 +131,7 @@ function firstStatementGate() {
     new Proxy(transaction, {
       apply(target, self, args) {
         const query = Reflect.apply(target, self, args) as Promise<unknown>
-        if (++statements !== 1) return query
+        if (++statements !== nth) return query
         return query.then(async (rows) => {
           paused()
           await resumed
@@ -143,11 +144,11 @@ function firstStatementGate() {
 
 for (const change of ["removal", "demotion"] as const) {
   Deno.test(
-    `lock order: a write between its two locks and the real ${change} both commit`,
+    `lock order: a write between its group and membership locks and the real ${change} both commit`,
     async () => {
       await withSchema(async (sql) => {
         const { repository, groupId, owner, editor } = await team(sql)
-        const gate = firstStatementGate()
+        const gate = statementGate(2)
         let role: GroupRole | null = null
 
         const writing = sql.begin(async (transaction: postgres.TransactionSql) => {

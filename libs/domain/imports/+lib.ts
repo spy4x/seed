@@ -30,7 +30,7 @@ export enum ImportStatus {
   UNDONE = 6,
   /**
    * The kind's read stopped to ask the person for something (`input` says what); the file is kept
-   * until new options read it again or the nightly cleanup drops it.
+   * until new options read it again, the person cancels the import or the nightly cleanup drops it.
    */
   NEEDS_INPUT = 7,
 }
@@ -54,6 +54,16 @@ export const IMPORT_INPUT_PAYLOAD_MAX_BYTES = 16 * 1024
 
 /** The largest file any kind may accept: the API reads no more than this. */
 export const IMPORT_FILE_MAX_BYTES = 5 * 1024 * 1024
+
+/**
+ * How many imports of one group may wait with their file stored (reading, ready, needing input or
+ * saving). The file sits in the database until the import is saved, failed or cancelled, so
+ * without a cap one member could fill the disk with uploads.
+ */
+export const IMPORT_PENDING_MAX = 5
+
+/** The most bytes the waiting imports of one group may hold, the new file included. */
+export const IMPORT_PENDING_BYTES_MAX = 20 * 1024 * 1024
 
 /** The longest file name kept, in characters. */
 export const IMPORT_FILE_NAME_MAX_LENGTH = 255
@@ -99,6 +109,8 @@ export const IMPORT_EVENTS = {
   needsInput: "import.needs-input",
   /** New options were given and the file is read again. */
   rereading: "import.rereading",
+  /** The person cancelled an unsaved import: its row and its file are deleted. */
+  cancelled: "import.cancelled",
 } as const
 
 /**
@@ -231,6 +243,8 @@ export type ImportErrorCode =
   | "FILE_TOO_LARGE"
   | "VERSION_CONFLICT"
   | "ROLE_INSUFFICIENT"
+  | "IMPORT_BUSY"
+  | "UPLOADS_PENDING"
 
 export class ImportError extends Error {
   constructor(
@@ -454,6 +468,17 @@ export class ImportOptionsCommand implements Command<ImportOptionsPayload, Impor
 export class ImportUndoCommand implements Command<ImportUndoPayload, ImportSummary> {
   __resultType?: ImportSummary
   constructor(public data: ImportUndoPayload) {}
+}
+
+export interface ImportCancelPayload extends ImportRef {
+  requestId?: string
+  idempotencyKey?: string
+}
+
+/** Deletes an import that is read but not saved (`READY` or `NEEDS_INPUT`), with its file. */
+export class ImportCancelCommand implements Command<ImportCancelPayload, void> {
+  __resultType?: void
+  constructor(public data: ImportCancelPayload) {}
 }
 
 /** One import, its preview and counts. */

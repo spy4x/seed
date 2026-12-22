@@ -51,7 +51,7 @@ import {
   type AdminSearchPaletteProps,
 } from "@ui/admin-palette.tsx"
 import { adminPaletteCommands } from "@ui/admin-palette-commands.ts"
-import { guardNavigate } from "./leave.ts"
+import { guardNavigate } from "@platform/leave.ts"
 import {
   type createSingleKeysSetting,
   hasFinePointer,
@@ -111,7 +111,7 @@ function Operator(
   const session = store.session.value
   const [path, navigate] = useLocation()
   // Shortcuts, the sidebar and modules navigate through this one, so a page with unsaved changes
-  // asks before any of them leaves it (`leave.ts`).
+  // asks before any of them leaves it (`@platform/leave.ts`).
   const leaveGuard = useMemo(createLeaveGuard, [])
   const leave = useMemo(() => guardNavigate(leaveGuard, navigate), [leaveGuard, navigate])
   const user = session.step === "signed-in" ? session.user : null
@@ -152,7 +152,7 @@ function Operator(
     : found
     ? adminPageTitle(navItems, path, tag)
     : pageTitle(t.t(`AdminNotFound.title`), tag)
-  useRouteAnnouncer({ path, title })
+  useRouteAnnouncer({ path, title, keepPageFocus: true })
   // A new page starts at its top; the router keeps the old page's scroll, so a person opened from
   // far down the list would show with their header under the top bar. A tab change (`?tab=`) keeps
   // the path and so the scroll.

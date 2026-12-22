@@ -21,12 +21,15 @@ Operators write posts in the admin app; the public website shows the published o
 | `libs/domain/blog/figures.ts`              | The check of a figure tag against the figures that exist, and the figures' ids.       |
 | `apps/mpa/islands/post/`                   | The interactive figures a post can hold, one file per tag ([below](#interactive-figures)). |
 | `apps/mpa/post-figures.tsx`                | The folder's registry, and a body's figures resolved for the page, the feed and the admin. |
+| `apps/mpa/body-pictures.ts`                | Adds `width` and `height` to a body's `/shots/` pictures, read from the files, so the text under one does not jump. |
 | `libs/server/blog/seed-posts.ts`, `seed-posts/` | Seed's own posts as Markdown files, loaded only in demo mode and by `deno task db:seed` ([demo.md](demo.md#seeds-own-blog-posts)). |
 | `apps/api/routes/admin/blog.ts`            | `/api/admin/blog/*`, behind the operator gate.                                        |
 | `libs/domain/blog/videos.ts`, `apps/api/services/blog-videos.ts`, `apps/api/services/blog-upload-tokens.ts` | A post's video and Short, and the upload tokens that send them ([below](#videos)). |
+| `libs/server/blog/post-video-sends.ts`, `libs/server/blog/blog-video-send-job.ts`, `apps/api/routes/admin/blog-video-approval.ts` | A video's approval, its sends and the `blog.video-send` job ([below](#approval)). |
 | `apps/admin/src/modules/blog/`             | The admin pages: the list (`/blog`), the editor (`/blog/new`, `/blog/:id`), the channels (`/blog/channels`) and a post's sharing page (`/blog/:id/sharing`). |
 | `libs/ui/admin-blog-*.tsx`                 | Their screens: the list, the editor and its dialogs.                                  |
 | `apps/api/routes/blog.ts`                  | `/api/blog/*`, public: `posts?topic=`, `posts/:slug`, `topics`, `feed`.               |
+| `libs/domain/blog/comments.ts`, `libs/server/blog/postgres-comments.ts`, `apps/api/routes/blog-comments.ts`, `apps/api/routes/admin/blog-comments.ts` | Comments under posts ([below](#comments)). |
 | `apps/mpa/routes/[[lang]]/blog/`, `apps/mpa/blog.ts` | The public pages, below.                                                             |
 
 ## The life of a post
@@ -114,9 +117,11 @@ next crawl. Without the key nothing is sent.
 ## The newsletter send
 
 Publishing with a list ("Also email this post") stores `newsletter_list`. When the post is live,
-the `blog.publish` job queues a newsletter issue: the title, the intro (or, without one, the
-description), the key points and a "Read the post" button to the post's own address on
-`MPA_DOMAIN`. The issue id is the post's id.
+the `blog.publish` job queues a newsletter issue. Under the app's icon and name come the post's
+cover linked to the post (when it has one), the intro (or, without one, the description), "In
+short" with the key points (when there are any) and a "Read the post" button to the post's own
+address on `MPA_DOMAIN`. The subject is the title, so the body does not repeat it. The issue id is
+the post's id.
 
 **Nothing goes out before the website shows the post** (#733). Before it queues the issue or the
 Dev.to cross-post, the job asks the website for the post's address: it must answer 200, without a
@@ -131,7 +136,8 @@ from before languages existed, counts as the main language's. The issue stores i
 label and the footer come from the mail catalog in that language, so nobody gets a post in a
 language they did not sign up in. The publish dialog counts only those subscribers and names the
 language; with none, it offers no email (#530). An issue
-queued with `deno task subscribers:send` has no language and goes to the whole list.
+queued with `subscribers:send` in the worker container
+([Mailing list issues](development.md#mailing-list-issues)) has no language and goes to the whole list.
 
 A post is emailed **once ever**. The job sets `newsletter_sent_at` and `newsletter_recipients` (the
 confirmed subscribers of its language at that moment) in the same transaction that queues the issue, and never
@@ -229,8 +235,9 @@ above it. A Hashnode translation's address ends in `-<language>`.
   "Try again" on the row asks once more (`POST /api/admin/blog/posts/:id/shares/:channelId/retry`,
   operators only, written to the audit log) and clears the mark, so use it only once the channel
   shows no copy.
-- **Without its keys** a kind stays manual: the row says which key is missing and the worker logs
-  one line. Setting the key later posts nothing by itself; "Try again" does. Keys stay in the
+- **Without its keys** a kind stays manual: the row names each key the server's env lacks,
+  `MPA_DOMAIN` included, and the worker logs one line. Setting the keys later posts nothing by
+  itself; "Try again" does. Keys stay in the
   env, never in the database or the admin panel, and a stored reason has every key replaced by
   `<REDACTED:TOKEN>`.
 
@@ -273,7 +280,7 @@ and `e` enters its numbers.
   ([below](#sharing-results)) or typed in by hand. Each reading is a new row and the latest one
   shows, with when it was read and whether by hand; an unknown number shows as "–".
 - **Visits** come from Umami, by the link's `utm_source`, through Stats' five-minute copy, so they
-  show only when `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `UMAMI_WEBSITE_ID` are set. The token
+  show only when `UMAMI_API_URL`, `UMAMI_API_TOKEN` and `MPA_UMAMI_WEBSITE_ID` are set. The token
   stays on the server.
 
 ## Sharing results
@@ -308,7 +315,8 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
   "Couldn't read new numbers from {channel}. Showing numbers from {time}." with the reason. The
   copy then waits as long as after a good read, so a refusal, such as Reddit's `403` to
   unauthenticated reads from some hosts, is not retried every hour. One copy's failure never
-  stops the others. A good read, or a new link from the operator, clears it.
+  stops the others. A good read, or a new link from the operator, clears it. A failure is stored
+  only on a copy that is still posted with the link that was read.
 - **Off without its setting.** A kind whose setting is missing is skipped, with one log line per
   run. Keys stay in the env, never in the database or the admin panel, and never in a log line.
 
@@ -318,16 +326,20 @@ each reading as a new row (`source = 'job'`). A number the channel does not repo
 for one of Seed's own posts once it is live: the title, the intro, the key points and the address,
 in the post's language, with a clean address; the sharing page's copies of the same texts carry
 each channel's `utm_source`. The X text keeps to 280 characters: it drops the intro first, then cuts
-the title. Nothing is posted for you.
+the title. Nothing is posted for you. The links point at the website's host in `MPA_DOMAIN`, as
+`https`: `MPA_DOMAIN=www.example.com deno task blog:social <slug>`. Without it, or with a scheme in
+it, the task stops with an error instead.
 
 ## Covers and link previews
 
 A post's cover shows at the top of the post, at its real size, and beside it in the blog's list
 and in "Read next": the first row of `/blog` loads at once, the others lazily.
 
-- **Seed's own posts** keep their covers as WebP files in `libs/server/blog/seed-posts/covers/`
-  (`<slug>.webp` at 1600 px and `<slug>-640.webp`), served at `/blog/covers/<file>`; a translation
-  shares its original's. How to make one: that folder's `README.md`.
+- **Seed's own posts** keep their covers as hand-written SVG files in
+  `libs/server/blog/seed-posts/covers/` (`<slug>.svg`, drawn at 1600×900 with no `srcset`), served
+  at `/blog/covers/<file>` with a Content-Security-Policy that blocks script; a translation shares
+  its original's. How to make one: that folder's `README.md`. A product that has not redrawn its
+  covers yet keeps WebP files in three widths, which the pages draw with a `srcset`.
 - **A post written in the admin** names an `https://` picture as its cover.
 - **The link preview.** Each of Seed's own posts has a card, 1200×630: "Seed blog", the title and
   the reading time on the left, the cover on the right (mirrored in Arabic), one per language. A
@@ -357,7 +369,7 @@ website does not show them yet.
   The store checks the size and the first bytes once the parts are joined; a file that fails is
   deleted.
 - **A new cut** becomes the post's draft of its kind: `cut_version` goes up by one and an approval
-  of the old cut is cleared.
+  of the old cut and its review are cleared.
 
 ### The upload token
 
@@ -370,8 +382,9 @@ demo's admin sees the list without New token or Revoke.
 
 - A token starts with `tpu_` and lasts 30, 90 or 365 days. It never works as a personal API token,
   and a personal token (`tpl_`) never works here.
-- It opens only the four upload routes below and the two `video:send` uses besides them (a post's
-  cuts by slug, and a draft cut's title, description and chapters), only on the admin host. A
+- It opens only the four upload routes below and the five `video:send` uses besides them (a post's
+  cuts by slug, a draft cut's title, description and chapters, the long video's review, a draft
+  cut's captions and the long video's six thumbnail candidates), only on the admin host. A
   session cookie opens none of them, and the token opens no other admin route.
 - Every operator sees every live token and may revoke any of them. A token also stops when its
   maker changes or resets their password, is blocked or deleted, or is no longer an operator.
@@ -416,11 +429,96 @@ curl -X DELETE "$API/<upload-id>" -H "$AUTH"
   token that started an upload can see, complete or abort it; any other gets 404.
 - **Without a file store** every route answers 409 `FILES_OFF`.
 - **Limits.** The token API's rate limits apply, and a request body is at most 1 KiB.
+- **The review.** `PUT /posts/<post-id>/videos/video/review` with `{ "cutVersion", "review" }`
+  stores what `video:cut` knows about the long video's cut (`review.json`: the transcript's words,
+  the ranges kept and removed with each reason, the chapters, the Short and the title options, all
+  in recording seconds) and answers `{ video }`. Any status takes it, approved or published too:
+  it describes the cut and changes nothing that goes out. It is at most 4 MiB, with at most
+  60,000 words, and every range must lie inside the recording (400 `INVALID_REQUEST` with the
+  field otherwise). The Short has none (400 `INVALID_REQUEST`); a post with no cut answers 404
+  `VIDEO_NOT_FOUND`; a `cutVersion` that is not the current cut answers 409 `VIDEO_CUT_CHANGED`.
+  Sending it again overwrites it, and a new cut clears it. The limits are in `libs/domain/blog/videos.ts`.
+- **Captions and thumbnail candidates.** Both take the cut in `?cutVersion=<n>` and a raw body.
+  `PUT /posts/<post-id>/videos/video/captions` stores the cut's captions (`text/vtt`, at most
+  1 MiB) and only for a draft: an approved or published cut answers 409 `VIDEO_NOT_DRAFT`.
+  `PUT /posts/<post-id>/videos/video/thumbnail-candidates/<name>` stores one of the six candidates
+  (`thumb-1`, `thumb-2`, `thumb-3` and the same three with `-text`; `image/jpeg` or `image/png`, at
+  most 2,000,000 bytes) in any status; the Short has none (400 `INVALID_REQUEST`). Both answer
+  `{ video }`, 404 `VIDEO_NOT_FOUND` with no cut and 409 `VIDEO_CUT_CHANGED` for a stale
+  `cutVersion`. A new cut clears the candidates.
 
-Next: editing, approving and scheduling the video in the admin
-([#1194](https://github.com/spy4x/seed/issues/1194)), reviewing the cut
-([#1195](https://github.com/spy4x/seed/issues/1195)) and showing it on the post page
-([#1196](https://github.com/spy4x/seed/issues/1196)).
+### Approval
+
+Nothing goes out before an operator approves the cut. The check sits in the job that sends, not
+only behind the route, so a send queued for a cut that is no longer approved sends nothing. The
+operator routes sit in the operator area, behind its session gate; an upload token opens none of
+them. `:kind` is `video` or `short`.
+
+| Route                                       | What                                                                                                                   |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `GET /blog/posts/:id/videos`                | Each cut with its title, description, chapters, publish time and sends.                                                |
+| `GET /blog/posts/:id/videos/:kind/file`     | The cut's bytes for the screen's player: 206 with `Content-Range`, at most 4 MiB per answer; no `Range`, a malformed one or several count as `bytes=0-`; a range past the end answers 416. 404 `VIDEO_NOT_FOUND` when the store lost the file. |
+| `PUT /blog/posts/:id/videos/:kind`          | Writes a draft's `{ title, description, chapters, publishAt? }`. An approved or published cut answers 409 `VIDEO_NOT_DRAFT`. |
+| `POST /blog/posts/:id/videos/:kind/approve` | `{ cutVersion, publishAt? }`: approves the cut the operator watched. Another cut answers 409 `VIDEO_CUT_CHANGED`.        |
+| `POST /blog/posts/:id/videos/:kind/withdraw` | Makes the cut a draft again and stops its queued sends. Once a channel sent it, 409 `VIDEO_ALREADY_SENT`.              |
+| `PUT /blog/posts/:id/videos/:kind/captions`  | The raw body is a WebVTT file (`text/vtt`), at most 1 MiB; it replaces the cut's captions.                             |
+| `PUT /blog/posts/:id/videos/:kind/thumbnail` | The raw body is a JPEG or PNG image (`image/jpeg`, `image/png`), at most 2,000,000 bytes; it replaces the thumbnail.   |
+
+- **Captions and thumbnail.** Both routes answer `{ video }`, whose `captions` and `thumbnail` say
+  whether the cut has one. Another type answers 415 `FILE_TYPE`, a body over the cap 413
+  `FILE_TOO_LARGE` (refused from `Content-Length` before reading it when the header says so), and an
+  empty body or bytes that are not the declared type, such as SRT sent as `text/vtt`, 422
+  `FILE_CONTENT`. The server stores the file under a key it makes,
+  `blog/videos/<post id>/<uuid>.vtt|.jpg|.png`, and the old file is queued for deletion. Replacing
+  either on an approved cut makes it a draft again and withdraws its queued sends, since the
+  approval covered the old file; once a channel sent the cut, or it is published, the route answers
+  409 `VIDEO_ALREADY_SENT` and the new file is deleted. Files off answer 409 `FILES_OFF`. Each
+  replace writes one audit row (`blog.video_captions_replaced`, `blog.video_thumbnail_replaced`).
+
+- **Only a draft is edited.** To change an approved cut's text, withdraw it first, then approve it
+  again. A new cut is always a draft.
+- **The publish time** is the one the approval sends, else the one set on the draft, else the
+  post's publish time, else when the post last went live, else now. A withdraw keeps it.
+- **The sends.** An approval writes one `post_video_sends` row per channel that takes the kind,
+  is not archived and lists the post as it will be when live, and queues one `blog.video-send` job
+  for each at the publish time, in the same transaction. A row is queued, sent (with the channel's
+  address), withdrawn or failed (with the reason). A withdraw and a new cut mark the queued rows
+  withdrawn. The demo's nightly wipe keeps the rows, like the videos.
+- **The job** (`libs/server/blog/blog-video-send-job.ts`) locks its row, sends only a queued row
+  whose video is still approved at the same cut on a channel that is not archived, and marks any
+  other queued row withdrawn. It reads the file, title, description, chapters, captions and
+  thumbnail when it sends, so a sender gets what the row holds then. A channel kind without a
+  sender fails the row with a clear error. Each sender must be idempotent: a retry after a crash
+  may call it twice for one send.
+- **No channel takes a video yet.** `BLOG_VIDEO_CHANNEL_KINDS` is empty until the YouTube upload
+  ([#1133](https://github.com/spy4x/seed/issues/1133)) and the Short on social networks
+  ([#1134](https://github.com/spy4x/seed/issues/1134)) add their kinds and senders
+  (`JobDeps.videoSenders`).
+
+### The video page
+
+A saved post's settings link to its video page, `/blog/<id>/video` in the admin app
+(`libs/ui/admin-blog-video.tsx`). It shows one kind at a time, the Video or the Short, as tabs kept
+in the address (`?kind=short`). For each kind it shows the cut's status and number, then:
+
+- **No cut yet:** how to send one, with `deno task video:send`.
+- **A draft:** its title, description, chapters and publish time, editable, with Save draft and the
+  one primary action, Approve and schedule. Approve sends the cut number on screen, so a newer cut
+  that arrived meanwhile answers 409 `VIDEO_CUT_CHANGED`; the page then reloads and says so.
+- **Approved or published:** the same text, read-only. While approved, Withdraw approval sits in
+  "More actions" behind a confirmation, and is disabled with its reason once a channel sent it.
+- **Captions and thumbnail,** for every cut: each shows Added or Missing, with a button to upload
+  or replace it (WebVTT up to 1 MiB; JPEG or PNG up to 2,000,000 bytes). The page sends the file
+  as chosen and shows the server's refusal next to its row. On an approved cut a hint says that a
+  replacement makes it a draft again; once a channel sent the cut, or it is published, the
+  buttons go and the files are locked.
+- **The sends,** each with its channel, status, address and error, or a note while no channel takes
+  videos.
+
+Next: reviewing the cut ([#1810](https://github.com/spy4x/seed/issues/1810)), showing it on the post page
+([#1196](https://github.com/spy4x/seed/issues/1196)), playing the video and the Short on this page
+([#1775](https://github.com/spy4x/seed/issues/1775)). The demo's welcome post already has a video
+and a Short ([demo.md](demo.md)).
 
 ## On the public website
 
@@ -429,7 +527,7 @@ The website (`apps/mpa`) renders every blog page on its server, with no JavaScri
 | Address        | What                                                                                                   |
 | -------------- | ------------------------------------------------------------------------------------------------------ |
 | `/blog`        | Every live post in the page's language, newest first; topics as `?topic=` links, whose canonical address stays `/blog`. `/<language>/blog` is the same for that language. |
-| `/blog/<slug>` | One post: trail, dates, reading time, the related feature's link, cover, "In short", the body, one call to action and "Read next". |
+| `/blog/<slug>` | One post: trail, dates, reading time, the related feature's link, "In short", cover, the body, one call to action and "Read next". |
 | `/rss.xml`     | RSS 2.0 of the newest posts with their full HTML.                                                      |
 
 `apps/mpa/blog.ts` reads the public API and checks each answer's shape. A post that is not live
@@ -440,7 +538,8 @@ hidden; the website asks the API at most once a minute whether a post is live
 `og:type` `article`. A post with an author link (`author_url`, the editor's "Author link") shows
 the author's name as a link to it with `rel="author"`, and its `BlogPosting` author carries the
 link as `url`; a link on the site author's own domain (`AUTHOR_URL`) adds the `@id` of
-`PERSON_JSON_LD`, so the post and the author's own site name one person. Its `inLanguage` is the
+`PERSON_JSON_LD`, so the post and the author's own site name one person. A post with no author
+name shows no link and its author is the site, with no `url` or `@id`. Its `inLanguage` is the
 post's language, and the page names its live translations as `hreflang` alternates and links them
 by name under the byline ("Also in"); a post with none names neither. The blog index of a language
 names the indexes of the other languages that have a live post, and the language links send a
@@ -450,10 +549,11 @@ its posts instead of failing the blog. The Blog link shows on a language's pages
 language has one, and the sitemap lists each language's index and each post once, at its own
 address.
 
-The Lighthouse run (`deno task lighthouse`) measures `/blog` and a post page with a fixture post of
-its own, `apps/mpa/lighthouse/posts/`, as long as a typical post and in the same format. It needs no
+The Lighthouse run (`deno task lighthouse`) measures `/blog` and two post pages, fixture posts of
+its own in `apps/mpa/lighthouse/posts/`, in the same format: a typical post, and a short one with an
+interactive figure, so island hydration is measured. It needs no
 database: `apps/mpa/lighthouse/blog-api.ts` answers the public routes with that folder's posts only,
-so deleting Seed's posts changes nothing there. The fixture never appears on the website.
+so deleting Seed's posts changes nothing there. The fixtures never appear on the website.
 
 ## What the website never sees
 
@@ -490,6 +590,8 @@ Bodies are rendered on the server by `renderBlogBody` (`libs/server/blog/render.
 HTML escaped, links limited to `https:`, `http:`, `mailto:` and relative paths, and ids on
 headings. The reading time is `readingMinutes` from `@spy4x/platform/universal/text`: words at
 230 a minute, and Chinese and Japanese, which put no spaces between words, by their characters.
+The editor's length line counts the same way and says "characters" instead of "words" when the
+post's Chinese and Japanese characters outnumber its other words.
 The `reading_minutes` column that the index and the post page read is the same count in SQL
 (`blog_reading_minutes` in `libs/server/db/schema.sql`); a change to one changes the other, and
 `tests/integration/blog.integration.test.ts` checks that they agree.
@@ -530,9 +632,37 @@ Nothing else lists the figures. The file exports:
 Its words go in `i18n/site/` under `PostFigure.<Tag>.*`, in every language. `CostCalculator.tsx`
 is the example to copy, and `apps/mpa/post-figures.test.tsx` checks every file in the folder.
 
+## Comments
+
+A signed-in person may comment on a live post; an operator reads every comment before anyone else
+does. The storage, the API and the operator's queue (the admin blog's `/blog/comments` page,
+opened from the blog list's "More actions" menu) are built; the reader's form and list
+([#1818](https://github.com/spy4x/seed/issues/1818)) come next.
+
+- **States.** A comment is `pending`, `approved` or `removed` (table `blog_comments`). It starts
+  `pending`, and only `approved` comments are ever answered publicly.
+- **Reading.** `GET /api/blog/posts/:slug/comments` answers `{ comments }`, the approved ones
+  oldest first, 200 at most, each with the author's first name and last name (`authorName`, or
+  `null`), never an address. A post that is not live answers 404 `BLOG_POST_NOT_FOUND`.
+- **Writing.** `POST /api/blog/posts/:slug/comments` takes `{ body }` (1 to 2000 characters after
+  trimming) and answers 201 with the comment, `pending`. It needs a full session: 401 without
+  one, 403 across sites, 403 to a guest account (`GUEST_LIMITED_PATHS.comment`), 429 past 5
+  comments per person in 10 minutes (every attempt counts; a failing store refuses), 404 for a
+  post that is not live.
+- **Moderating.** Under the operator gate: `GET /api/admin/blog/comments?status=&limit=` (default
+  `pending`, oldest first; the others newest first; 50 by default, 100 at most) and
+  `POST /api/admin/blog/comments/:id/approve` or `/remove`, each with an audit row
+  (`blog.comment_approved`, `blog.comment_removed`). Repeating a move changes nothing. The public
+  demo's admin may read the queue but not moderate. The routes are served beside the blog
+  module's routes (`apps/api/index.ts`), not in `ADMIN_API_MODULES`, and the blog module's
+  `/blog/comments` page calls them: Waiting, Approved and Removed filters, Approve and Remove (the
+  latter after a confirmation) on each comment, whose text is shown as plain text.
+- A deleted post or person takes their comments with them.
+
 ## Demo and development
 
 The public demo's nightly wipe keeps `blog_posts`, `blog_slug_redirects` and the sharing tables
 ([demo.md](demo.md)); the demo seeds no posts and no channels.
-In development, `deno task db:seed` adds a published, a scheduled and a draft post by
-`admin@example.com`, and four sample channels (`libs/server/blog/sample-sharing.ts`).
+In development, `deno task db:seed` loads Seed's own posts, adds a draft and a scheduled post by
+`admin@example.com` (`libs/server/blog/sample-posts.ts`), and adds four sample channels
+(`libs/server/blog/sample-sharing.ts`).

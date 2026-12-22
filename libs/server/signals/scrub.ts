@@ -47,16 +47,23 @@ const IPV4_PART = `(?:25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)`
 const SECRET_NAMES = `token|secret|password|passwd|pwd|key|dsn`
 
 /**
- * The patterns, in the order they run: a URL's user and password first, whatever its host; a JWT
- * before a bearer token; a UUID before an IP.
+ * The patterns, in the order they run: a URL's user and password first, whatever its host (digits
+ * after the `:` that end the authority are a port, not a password); a JWT before a bearer token;
+ * the known token prefixes and a `code` query parameter before the `key=value` rule; a UUID before
+ * an IP.
  */
 const REDACTIONS: [RegExp, (match: string, ...groups: string[]) => string][] = [
   [
-    /\b([a-z][a-z\d+.-]*:\/\/)[^\s/@:]*:\S*@/gi,
+    /\b([a-z][a-z\d+.-]*:\/\/)[^\s/@:]*:(?!\d+(?:[/?#\s]|$))\S*@/gi,
     (_, scheme) => `${scheme}${mark(RedactedKind.UrlCredentials)}@`,
   ],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, () => mark(RedactedKind.Jwt)],
   [/\bBearer\s+[\w.~+/=-]+/gi, () => `Bearer ${mark(RedactedKind.Bearer)}`],
+  [
+    /\b(?:gh[pousr]_[A-Za-z\d]{20,}|github_pat_\w{20,}|sk_(?:live|test)_[A-Za-z\d]{8,}|xox[bp]-[\w-]{8,})/g,
+    () => mark(RedactedKind.Secret),
+  ],
+  [/([?&]code=)[^\s&#]+/g, (_, name) => `${name}${mark(RedactedKind.Secret)}`],
   [
     /\b(Authorization\s*[:=]\s*)Basic\s+[\w.~+/=-]+/gi,
     (_, header) => `${header}Basic ${mark(RedactedKind.Basic)}`,

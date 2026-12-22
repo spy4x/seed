@@ -3,7 +3,7 @@ import { AccessError, type UserPushTokenPublic } from "@domain/identity"
 import type { PushRegisterCommand, PushRemoveCommand } from "../../cqrs/commands.ts"
 import { PushDevicesUpdatedEvent } from "../../cqrs/events.ts"
 import type { PushListQuery } from "../../cqrs/queries.ts"
-import type { WebPushService } from "../../services/web-push-service.ts"
+import type { WebPushService } from "@server/push/web-push-service.ts"
 
 /**
  * What the push handlers need from the app. The files in `cqrs/command-handlers/` and

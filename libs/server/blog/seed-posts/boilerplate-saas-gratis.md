@@ -25,10 +25,11 @@ SaaS Boilerplate, Apptension SaaS Boilerplate, BoxyHQ SaaS Starter Kit y Makerki
 licencia MIT o Apache-2.0. La diferencia está en lo que cada uno deja fuera, y en si su pasarela
 de pago funciona donde tú facturas.
 
-Yo hago Seed, así que no soy neutral. Cada dato sobre otro proyecto enlaza a la página donde lo
-leí el 3 de noviembre de 2026, y cuando otra plantilla te conviene más, lo digo.
+## Siete boilerplates gratis, uno al lado del otro
 
-## ¿Qué boilerplates SaaS gratis hay?
+Yo hago Seed, así que lee esta tabla sabiendo que no soy neutral. Cada dato sobre otro proyecto
+enlaza a la página donde lo leí el 3 de noviembre de 2026, y cuando otra plantilla te conviene más,
+lo digo.
 
 | Plantilla                          | Licencia   | Stack                        | Equipos y roles                      | Pagos                           | Dónde corre                                       |
 | ---------------------------------- | ---------- | ---------------------------- | ------------------------------------ | ------------------------------- | ------------------------------------------------- |
@@ -40,55 +41,67 @@ leí el 3 de noviembre de 2026, y cuando otra plantilla te conviene más, lo dig
 | [BoxyHQ SaaS Starter Kit][boxy]    | Apache-2.0 | Next.js, Prisma, Postgres    | Equipos con roles                    | Suscripciones Stripe por equipo | Botones de Vercel, Heroku y DigitalOcean          |
 | [Makerkit Lite][mk]                | MIT        | Next.js, Supabase            | No en Lite                           | No en Lite                      | Cualquier host con Next.js                        |
 
-«No mencionados» quiere decir que la página del proyecto no lo nombra. No prueba que falte, pero
-tampoco cuentes con ello.
+«No mencionados» quiere decir que la página del proyecto no lo nombra. Puede que esté en algún
+rincón del código, pero no lo vas a ver anunciado.
 
 ## ¿Y si Stripe no funciona en tu país?
 
 Casi todos los kits de la tabla cobran con Stripe, y Stripe [está disponible][stripe-global] en
 España y México, pero no en Argentina, Colombia, Chile ni Perú (comprobado el 3 de noviembre de
-2026). Si tu empresa está en uno de esos países, tienes tres caminos:
+2026). Si tu empresa está en uno de esos países, te quedan otros caminos.
 
-- **Open SaaS**, que además de Stripe trae Polar y Lemon Squeezy. Ambos son «merchant of record» ([Polar][polar], [Lemon Squeezy][lemon]): venden
-  en tu nombre y se encargan de los impuestos. Revisa en sus páginas si aceptan vendedores de tu
-  país antes de decidir.
-- **Una empresa en un país con Stripe**, por ejemplo en Estados Unidos o España. Entonces Seed y
-  los demás funcionan tal cual.
-- **Tu propia pasarela**, como Mercado Pago, en lugar de Stripe. En Seed el código de cobro vive
-  sobre todo en el módulo billing, descrito en [docs/billing.md][billing], pero cambiar de pasarela
-  sigue siendo trabajo de días.
+El más corto es Open SaaS, que además de Stripe trae Polar y Lemon Squeezy. Ambos son «merchant of
+record» ([Polar][polar], [Lemon Squeezy][lemon]): venden en tu nombre y se encargan de los
+impuestos. Antes de decidir, mira en sus páginas si aceptan vendedores de tu país.
+
+También puedes abrir una empresa en un país con Stripe, por ejemplo en Estados Unidos o España.
+Entonces Seed y los demás funcionan tal cual.
+
+O conectas tu propia pasarela, como Mercado Pago, en lugar de Stripe. En Seed el código de cobro
+vive sobre todo en el módulo billing, descrito en [docs/billing.md][billing], pero cambiar de
+pasarela sigue siendo trabajo de días.
 
 Seed solo cobra con Stripe hoy. Si eso te deja fuera, Open SaaS es mejor punto de partida para ti,
 y prefiero decírtelo ahora que después de que montes tu MVP.
 
-## ¿Cuándo conviene otra plantilla?
+## Cuándo te conviene otra plantilla
 
-- **Next.js SaaS Starter**, si quieres una base pequeña en Next.js que se lee en una tarde.
-- **ixartz**, si te sirve Clerk para el login y quieres equipos y traducciones gratis; los pagos
-  llegan en sus ediciones de pago Plus, Pro y Max.
-- **Apptension**, si tu equipo trabaja con Python y Django: login con segundo factor, passkeys,
+- Next.js SaaS Starter, si quieres una base pequeña en Next.js que se lee en una tarde.
+- ixartz, si te sirve Clerk para el login y quieres equipos y traducciones gratis. Los pagos llegan
+  en sus ediciones de pago Plus, Pro y Max.
+- Apptension, si tu equipo trabaja con Python y Django. Trae login con segundo factor, passkeys,
   SSO, tres roles, Stripe y panel de administración.
-- **BoxyHQ**, si vendes a empresas grandes que piden SAML SSO y SCIM desde el primer día.
-  También trae suscripciones Stripe por equipo.
+- BoxyHQ, si vendes a empresas grandes que piden SAML SSO y SCIM desde el primer día. También trae
+  suscripciones Stripe por equipo.
 
-## ¿Qué trae Seed?
+## Seed es para equipos que pagan, en tu propio servidor
 
-Seed está pensado para un producto que pagan equipos, en un servidor que controlas tú. En `main`
-hoy: login con contraseña, passkeys, Google, GitHub y enlace por correo, segundo factor con app de
-autenticación, grupos con cuatro roles e invitaciones, cobro por miembro con Stripe con plan gratis
-y 14 días de prueba, panel de administración en su propio dominio, almacenamiento de archivos,
-notificaciones en la app, por web push y por Telegram, app que funciona sin conexión y nueve
-idiomas, español incluido.
+En `main` hoy entras con contraseña, passkeys, Google, GitHub o un enlace por correo, y una app de
+autenticación sirve de segundo factor. La gente trabaja en grupos con cuatro roles y se invita
+entre sí.
 
-Sus límites, sin rodeos: solo Stripe, herramientas y tests en Deno (los servidores
-corren también en [Node y Bun][runtime]), nada de serverless, y un único mantenedor, que soy yo.
+Stripe cobra por miembro del grupo, con plan gratis y 14 días de prueba.
 
-## ¿Por dónde empiezo?
+El panel de administración vive en su propio dominio. Además hay almacenamiento de archivos, una
+app que funciona sin conexión y notificaciones en la app, por web push y por Telegram.
+
+La interfaz está en nueve idiomas, español incluido.
+
+Lo que Seed no hace:
+
+- Solo cobra con Stripe.
+- Las herramientas y los tests necesitan Deno, aunque los servidores corren también en
+  [Node y Bun][runtime].
+- Necesita un servidor. No corre en serverless.
+- Tiene un único mantenedor, que soy yo.
+
+## Quien te paga elige la plantilla
 
 Responde dos preguntas: ¿te paga una persona o un equipo?, ¿y con qué pasarela puedes cobrar desde
-tu país? Con eso la tabla se reduce a una o dos opciones. Si la respuesta es «equipos y Stripe»,
-prueba la [demo](https://app.seedsaas.com) en español, mira la
-[comparación con kits de pago](/es/compare) y arranca desde el [repositorio][seed].
+tu país? Con eso la tabla se reduce a una o dos opciones.
+
+Si la respuesta es «equipos y Stripe», prueba la [demo](https://app.seedsaas.com) en español, mira
+la [comparación con kits de pago](/es/compare) y arranca desde el [repositorio][seed].
 
 [seed]: https://github.com/spy4x/seed
 [billing]: https://github.com/spy4x/seed/blob/main/docs/billing.md

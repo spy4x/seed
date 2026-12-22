@@ -1,7 +1,5 @@
 # Admin modules
 
-> Also on the website: [seedsaas.com/docs/admin-modules](https://seedsaas.com/docs/admin-modules).
-
 This page adds a section to the admin app, the operator area on `ADMIN_DOMAIN`. Every feature of
 the product has its counterpart there, and that counterpart is a module.
 
@@ -17,6 +15,7 @@ and the API routes those pages call.
 
 Two registries list the same ids in the same order, the rail's order. A test on each side holds
 them to it: `apps/admin/src/modules/registry.test.ts` and `apps/api/routes/admin/+routes.test.ts`.
+`apps/api/routes/admin/registry.test.ts` checks which API modules each switch leaves in or out.
 
 | Id              | Pages                                                       | API under `/api/admin` |
 | --------------- | ----------------------------------------------------------- | ---------------------- |
@@ -24,21 +23,24 @@ them to it: `apps/admin/src/modules/registry.test.ts` and `apps/api/routes/admin
 | `stats`         | `/stats`                                                    | `GET /website-stats`   |
 | `users`         | `/users`, `/users/:id`                                      | `/users/*`             |
 | `groups`        | `/groups`, `/groups/:id`                                    | `/groups/*`            |
-| `billing`       | `/billing`, `/billing/:groupId`                             | `/billing/*`           |
+| `billing`       | `/billing`, `/billing/never-paid`, `/billing/:groupId`                             | `/billing/*`           |
 | `newsletter`    | `/newsletter`                                               | `/newsletter/*`        |
-| `blog`          | `/blog`, `/blog/new`, `/blog/:id`, `/blog/:id/sharing`, `/blog/channels` and `/:id` | `/blog/*`              |
+| `blog`          | `/blog`, `/blog/new`, `/blog/:id`, `/blog/:id/sharing`, `/blog/channels` and `/:id`, `/blog/comments` | `/blog/*`              |
 | `contact-links` | `/contact-links`, `/contact-links/new`, `/contact-links/:id` | `/contact-links*`      |
-| `catalog`       | `/catalog`, `/catalog/:id`, `/catalog/categories` and `/:id` | `/catalog*`            |
+| `catalog`       | `/catalog`, `/catalog/:id`, `/catalog/categories` and `/:id`, `/catalog/sources` and `/:id` | `/catalog*`, `GET /website-stats/items/:id` |
 | `audit`         | `/audit`                                                    | `/audit*`              |
 | `jobs`          | `/jobs`, `/jobs/:id`                                        | `/jobs*`               |
 | `imports`       | `/imports`                                                  | `GET /imports`         |
 | `system`        | `/system`                                                   | `/system*`             |
-| `api-tokens`    | `/api-tokens`, `/api-tokens/upload` and `/upload/new`       | `/api-tokens*`, `/blog/upload-tokens*` |
+| `api-tokens`    | `/api-tokens`, `/api-tokens/upload` and `/upload/new`, `/api-tokens/operator` and `/operator/new` | `/api-tokens*`, `/blog/upload-tokens*`, `/operator-tokens*` |
 
 The `api-tokens` module also adds three tabs to a person's page: API tokens, Devices and
 Notifications. It answers them under `/api/admin/users/:id/`. Its blog upload tokens page
 (`/api-tokens/upload`, from the API tokens page's "More actions") lists, creates and revokes the
-tokens of [blog.md](blog.md#the-upload-token), whose API is `/api/admin/blog/upload-tokens`.
+tokens of [blog.md](blog.md#the-upload-token), whose API is `/api/admin/blog/upload-tokens`. Its
+operator tokens page (`/api-tokens/operator`, from the same menu) does the same for the tokens of
+[operator-access.md](operator-access.md#operator-tokens), whose API is
+`/api/admin/operator-tokens`; that API is a core route, served outside any module.
 
 **Optional modules.** An optional module is on only when the product turns it on. Its API module
 has `enabled(context)`, and its admin module has `optional: true`. When it is off, its routes are
@@ -86,8 +88,7 @@ other module's.
 
 ## Add a module
 
-1. Write the files above. `apps/admin/src/modules/coming-soon.tsx` holds a placeholder page while
-   the views are not built.
+1. Write the files above.
 2. Add one import and one line to `ADMIN_MODULES` in `apps/admin/src/modules/registry.ts`.
 3. Add the same line, in the same place, to `ADMIN_API_MODULES` in
    `apps/api/routes/admin/registry.ts`.

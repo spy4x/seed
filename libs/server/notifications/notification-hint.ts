@@ -16,7 +16,7 @@ export interface UserNotificationChange {
 
 /** Announces a change to `userId`'s inbox. Call it in the transaction of the change. */
 export async function announceNotificationChange(
-  sql: postgres.Sql,
+  sql: postgres.Sql | postgres.TransactionSql,
   userId: number,
 ): Promise<void> {
   const change: UserNotificationChange = { userId }

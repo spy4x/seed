@@ -1,7 +1,7 @@
 import { expect } from "@std/expect"
 import { describe, it } from "@std/testing/bdd"
 import { loadRuntimeConfig } from "./runtime-config.ts"
-import { startErrorReporting } from "./error-reporting.ts"
+import { startErrorReporting } from "@platform/error-reporting.ts"
 
 function serving(
   body: string,
@@ -39,6 +39,14 @@ describe("the SPA's runtime configuration", () => {
 
     expect(config).toEqual({ env: "stag", errorReportDsn: "https://k@tracker.example/1" })
     expect(urls).toEqual(["/config.json"])
+  })
+
+  it("reads the Turnstile site key the bot check runs with", async () => {
+    const { fetcher } = serving(`{"turnstileSiteKey":"1x00000000000000000000AA"}`)
+
+    expect(await loadRuntimeConfig(fetcher)).toEqual({
+      turnstileSiteKey: "1x00000000000000000000AA",
+    })
   })
 
   it("asks the network, not the browser's HTTP cache", async () => {
@@ -117,6 +125,29 @@ describe("the SPA's runtime configuration", () => {
 
     expect(result).toEqual({ realtime: true, offline: false })
     expect(warnings).toEqual([])
+  })
+
+  it("reads the offline window as a positive count, and 0 for anything else", async () => {
+    for (
+      const [value, offlineWindow, warns] of [
+        [`"500"`, 500, false],
+        [`500`, 500, false],
+        [`"100000"`, 100_000, false],
+        [`""`, 0, false],
+        [`"0"`, 0, false],
+        [`"abc"`, 0, true],
+        [`"-1"`, 0, true],
+        [`"1.5"`, 0, true],
+        [`"100001"`, 0, true],
+      ] as const
+    ) {
+      const { result, warnings } = await warned(() =>
+        loadRuntimeConfig(serving(`{"env":"prod","offlineWindow":${value}}`).fetcher)
+      )
+      expect(result).toEqual({ env: "prod", offlineWindow })
+      expect(warnings.length).toBe(warns ? 1 : 0)
+    }
+    expect(await loadRuntimeConfig(serving(`{}`).fetcher)).toEqual({})
   })
 
   it("reads a switch written in capitals", async () => {

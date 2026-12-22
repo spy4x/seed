@@ -12,7 +12,7 @@ tldr:
 topic: Questions
 intro: "Makerkit is a polished paid kit with a free Lite edition, and the gap between the two is exactly the part a team product needs. Here are the free alternatives that fill it, with a source for every fact, and the cases where paying Makerkit is the right call."
 relatedFeature: deploy
-cover: covers/makerkit-alternatives.webp
+cover: covers/makerkit-alternatives.svg
 coverAlt: "A large violet toolbox standing open with trays full of tools, beside a small closed grey toolbox with a padlock."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

@@ -2,6 +2,7 @@
 import { expect } from "@std/expect"
 import { Hono } from "hono"
 import postgres from "postgres"
+import { BOT_CHECK_OFF } from "../../apps/api/_testing/bot-check.ts"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { createSignIn } from "../../apps/api/services/sign-in.ts"
 import {
@@ -35,7 +36,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * clock the test moves. Every stranger comes from the one address all visitors share behind a
  * proxy that passes no client address on, unless a test says otherwise.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -124,6 +125,7 @@ async function buildApp(sql: postgres.Sql) {
     createAuthRoute({
       signIn,
       emit: () => {},
+      botCheck: BOT_CHECK_OFF,
       mutationGuards: createMutationGuards(WEB_APP_URL),
       rateLimits: createAuthRateLimits({
         windowMs: 60_000,

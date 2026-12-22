@@ -1,6 +1,7 @@
 import type postgres from "postgres"
 import type { AuthStore } from "@spy4x/server/auth"
 import type { EmailSender } from "@spy4x/email/sender"
+import type { EmailTrace } from "@spy4x/email/message"
 import {
   SIGN_IN_CODE_REQUEST_RETENTION_HOURS,
   SIGN_IN_CODE_TTL_MINUTES,
@@ -18,8 +19,12 @@ export const SIGN_IN_CODE_MAIL_JOB = "auth.sign-in-code-mail"
  * Queues a code mail for the sign-in request `id`, written before. `sql` is a pool or a
  * transaction; given a transaction, the request and its job commit together.
  */
-export async function enqueueSignInCodeMail(sql: postgres.Sql, id: string): Promise<void> {
-  await enqueueJob(sql, SIGN_IN_CODE_MAIL_JOB, id, { inMs: 0 })
+export async function enqueueSignInCodeMail(
+  sql: postgres.Sql,
+  id: string,
+  trace?: EmailTrace,
+): Promise<void> {
+  await enqueueJob(sql, SIGN_IN_CODE_MAIL_JOB, id, { inMs: 0 }, trace)
 }
 
 /** What the sign-in code mail job needs. */

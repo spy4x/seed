@@ -43,6 +43,8 @@ function customer(overrides: Partial<AdminBillingCustomer> = {}): AdminBillingCu
     trialEnd: null,
     pastDueSince: null,
     everActive: true,
+    handedOver: false,
+    previousOwner: null,
     period: BillingPeriod.Monthly,
     updatedAt: `2026-10-12T00:00:00.000Z`,
     ...overrides,
@@ -203,6 +205,39 @@ describe(`action refusals`, () => {
     expect(adminBillingActionRefusal(`cancel_period_end`, customer({ cancelAtPeriodEnd: true })))
       .not.toBeNull()
   })
+
+  // https://github.com/spy4x/seed/issues/1791: undo restarted the previous owner's card.
+  it(`refuses undo on a subscription handed over to a new owner, naming the previous owner`, () => {
+    const handedOver = customer({ cancelAtPeriodEnd: true, handedOver: true })
+    expect(adminBillingActionRefusal(`undo`, handedOver)).toBe(
+      `This subscription belongs to the group's previous owner, so it cannot be restarted. ` +
+        `The new owner checks out with a plan of their own.`,
+    )
+  })
+
+  it(`still refuses undo for its own reason when nothing waits or the subscription has ended`, () => {
+    expect(adminBillingActionRefusal(`undo`, customer({ cancelAtPeriodEnd: false }))).toBe(
+      `No cancellation is waiting to be undone.`,
+    )
+    expect(
+      adminBillingActionRefusal(
+        `undo`,
+        customer({ status: BillingStatus.Canceled, cancelAtPeriodEnd: true, handedOver: true }),
+      ),
+    ).toBe(`This subscription is already cancelled.`)
+  })
+
+  const others = [[`trial`, BillingStatus.Trialing], [`past-due`, BillingStatus.PastDue]] as const
+  for (const [name, status] of others) {
+    it(`refuses undo on a handed-over ${name} subscription`, () => {
+      expect(
+        adminBillingActionRefusal(
+          `undo`,
+          customer({ status, cancelAtPeriodEnd: true, handedOver: true }),
+        ),
+      ).toContain(`previous owner`)
+    })
+  }
 })
 
 describe(`action bodies`, () => {

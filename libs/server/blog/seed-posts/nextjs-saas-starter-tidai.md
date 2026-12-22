@@ -62,6 +62,8 @@ Next.js SaaS Starter 是一个采用 MIT 许可证的免费模板：邮箱和密
 
 来源：[Next.js SaaS Starter](https://github.com/nextjs/saas-starter)、[Open SaaS](https://github.com/wasp-lang/open-saas)、[Makerkit 价格](https://makerkit.dev/pricing)、[Supastarter](https://supastarter.dev/) 和 [Seed 的 README](https://github.com/spy4x/seed)。Makerkit 的价格是折扣价，原价为 349 和 649 美元。“未核实”表示我在读过的页面上没找到，而不是它没有这项功能。
 
+[完整对比表](/zh-CN/compare)把包括 Next.js SaaS Starter 在内的六个模板放在一起对比。
+
 ## 我该选哪个替代方案？
 
 **你想留在 Next.js，并且要更多现成功能。** 买 Makerkit 或 Supastarter。两者都有带邀请和角色的组织功能；Supastarter 按席位计费，支持五家支付服务商。Makerkit Lite 免费、MIT，但没有团队和计费。

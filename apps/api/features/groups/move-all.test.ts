@@ -110,6 +110,7 @@ function stack(
     transfer: unused,
     moveAll: (command: GroupMoveAllCommand) => commands.execute(command),
     passwordLimit: async (_c, next) => await next(),
+    confirmedByProvider: unused,
   } satisfies GroupsRouteDependencies
   return { buses, calls, mover }
 }

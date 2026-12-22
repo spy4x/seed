@@ -10,8 +10,8 @@ tldr:
   - The language is a setting of the person, stored on the server, and separate from date format, time zone and clock.
   - Adding a tenth language is one list entry, one file per catalog and a few loader lines.
 topic: Deep dive
-intro: "Seed speaks nine languages from the first commit, Arabic right-to-left included. This post shows how the catalogs stay complete, and the tests that stop a missing translation before it ships."
-cover: covers/nine-languages-and-right-to-left-from-day-one.webp
+intro: "Seed speaks nine languages from the first commit, Arabic right-to-left included. The catalogs stay complete because tests stop a missing translation before it ships."
+cover: covers/nine-languages-and-right-to-left-from-day-one.svg
 coverAlt: "A violet globe circled by empty speech bubbles, with arrows turning both ways around it."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -19,32 +19,29 @@ publishAt: 2026-11-02T20:00:00Z
 newsletter: false
 ---
 
-How do you build a SaaS in several languages, right-to-left included, without it becoming a
-rewrite later? Do it from the first screen, and let tests hold the line. Seed ships its app, its
-admin panel, its website and its emails in nine languages: English, Russian, Spanish, German,
-Brazilian Portuguese, Arabic, French, Japanese and Simplified Chinese. Arabic reads right to left,
-and the whole layout turns with it.
-
-This post is for founders and developers who know that "we'll translate later" means "we'll
-never translate". I'll show where the words live, what the tests catch, and what right-to-left
-really costs.
+To build a SaaS in several languages, right-to-left included, without a rewrite later, start on the
+first screen and let tests hold the line. "We'll translate later" means "we'll never translate".
+Seed ships its app, its admin panel, its website and its emails in nine languages: English,
+Russian, Spanish, German, Brazilian Portuguese, Arabic, French, Japanese and Simplified Chinese.
+Arabic reads right to left, and the whole layout turns with it.
 
 ## Why from day one?
 
-Because adding languages later means touching every screen twice. Every hard-coded string, every
-date built by hand, every `margin-left` has to be found and fixed, in code that by then is full of
-features. Done from the start, each new screen is translated as it is built, and the cost is a
-few minutes per screen instead of a project nobody wants.
+Because adding languages later means touching every screen twice. Every hard-coded string,
+hand-built date and `margin-left` has to be found and fixed, in code that by then is full of
+features.
 
-There is a plainer reason too. Most people on the internet do not read English first. A product
-that speaks their language has a head start over one that does not.
+Done from the start, a new screen is translated while it is built. That takes a few minutes. Put
+off, it grows into a project nobody wants to start.
+
+There is a plainer reason too. Most people on the internet do not read English first, and a
+product in their language starts ahead.
 
 ## Where do the words live?
 
-Every word Seed's screens show lives in a catalog, one TypeScript file per area and language:
-`i18n/app/de.ts`, `i18n/site/ja.ts` and so on. Five areas: the app, the admin panel, the
-website, emails and the API's error messages. English is the source; each other file holds the
-same keys.
+Every word on Seed's screens lives in a catalog, one TypeScript file per area and language:
+`i18n/app/de.ts`, `i18n/site/ja.ts` and so on. English is the source, and each other file holds the
+same keys. On 2 November 2026 each language had about 3,900 messages:
 
 | Area        | Messages per language |
 | ----------- | --------------------: |
@@ -54,11 +51,10 @@ same keys.
 | Error codes |                   164 |
 | Emails      |                    79 |
 
-That is about 3,900 messages in each language, counted on 2 November 2026. The shared components
-from preact-components bring their own catalogs on top.
+The shared components from preact-components bring their own catalogs on top.
 
-The app loads only the language you use, as its own small file, so a person reading German does
-not download Japanese.
+The app loads only the language you use, as its own small file. Someone reading German never
+downloads Japanese.
 
 ## What stops a translation from going stale?
 
@@ -68,59 +64,63 @@ A test, `i18n/i18n.test.ts`. It fails when:
 - the English changed after a translation was made (each language keeps a lock file that records
   which English it was translated from);
 - a translation lost or misspelled a placeholder such as `{count}`, or a tag around a link;
-- a plural is missing a form the language needs. Arabic has six plural forms, Russian four, and
-  "1 files" is a bug in any of them;
-- an English message is no longer used by any code.
+- a plural is missing a form the language needs: Arabic has six, Russian four, and "1 files" is a
+  bug in any of them;
+- no code uses an English message any more.
 
-So nobody can ship a button that says `Notes.create` or a German screen that is a week behind the
-English one.
+So a button that says `Notes.create` never ships. Neither does a German screen that is a week
+behind the English one.
 
 ## What does right-to-left actually take?
 
-Less than people fear, if the layout never says "left" or "right". Seed's styles use logical
-sides: "start" and "end", not "left" and "right". In a left-to-right page start is left; in Arabic
-it is right. The browser does the flipping.
+Less than people fear, as long as the layout never says "left" or "right". Seed's styles name
+logical sides, "start" and "end". On a left-to-right page start is the left; in Arabic it is the
+right, and the browser does the flipping.
 
-A test makes that a rule, not a hope: `tests/spacing.test.ts` walks every app and fails on a
-spacing class that names a physical side. The page sets `dir` from the language, the website on
-the server and the app the moment you switch.
+I don't trust myself to remember that on every screen, so a test does. `tests/spacing.test.ts`
+walks every app and fails on a spacing class that names a physical side.
 
-Two more details that bite late if you skip them:
+The page sets `dir` from the language: the website on the server, the app the moment you switch.
 
-- **Names inside sentences.** "Anna invited you to the group Team" mixes directions in Arabic, and
-  a Latin name can drag the punctuation to the wrong side. User values are wrapped in `<bdi>`, which
-  keeps their direction to themselves.
-- **Dates, numbers and times.** Every date on every screen goes through one formatter. Another
-  test, `tests/no-direct-date-format.test.ts`, fails on any direct `toLocaleString()` call.
+Two more details bite late if you skip them. A sentence such as "Anna invited you to the group
+Team" mixes directions in Arabic, and a Latin name can drag the punctuation to the wrong side. Seed
+wraps user values in `<bdi>`, which keeps their direction to themselves.
+
+Dates are the other one. Every date on every screen goes through one formatter, and
+`tests/no-direct-date-format.test.ts` fails on any direct `toLocaleString()` call.
 
 ## Language, region and clock are three settings
 
-A person's language is saved on the server with their profile, so every device and every email
-uses it. The region format, the time zone and the 12- or 24-hour clock are separate settings. An
-English speaker living in Germany wants English words and `03.11.2026`. A Russian speaker in
-Thailand wants Russian words and Bangkok time. Tying those together is how apps end up showing
-the wrong date to half their users.
+Your language is saved on the server with your profile, so every device and every email uses it.
+The region format, the time zone and the 12- or 24-hour clock are separate settings.
 
-On the website the language is in the address (`/de/pricing`, `/ar/pricing`), with no redirect
+An English speaker living in Germany wants English words and `03.11.2026`. A Russian speaker in
+Thailand wants Russian words and Bangkok time. Tie those together and the app shows the wrong date
+to half its users.
+
+On the website the language sits in the address (`/de/pricing`, `/ar/pricing`). Nothing redirects
 by browser or IP, and every page tells search engines which versions exist.
 
 ## Who writes the translations?
 
-AI agents, following a written guide, `i18n/TRANSLATING.md`. It sets the voice per language (`du`
-in German, `vous` in French, です/ます in Japanese), a glossary so one thing has one name on every
-screen, and the rule to translate the situation, not the words. A second agent reads each new
-translation back into English and compares the meaning, and I fix any wording that reads badly.
-It is not a professional translation agency, and I won't pretend it is. It is far better than a
+AI agents, following a written guide, `i18n/TRANSLATING.md`. It sets the voice per language: `du`
+in German, `vous` in French, です/ます in Japanese. Its glossary gives one thing one name on every
+screen, and its main rule is to translate the situation the reader is in.
+
+A second agent reads each new translation back into English and compares the meaning. I fix any
+wording that reads badly.
+
+It is no professional translation agency, and I won't pretend it is. I'd still ship it over a
 screen nobody can read.
 
-## Adding a tenth language
+## How much work is a tenth language?
 
-One entry in the list of languages, one catalog file per area, and a few lines in each app that load
-it. The tests then list every message the new language still lacks, and stay red until it is
+One entry in the list of languages, one catalog file per area, and a few lines in each app that
+load it. The tests then list every message the new language still lacks, and stay red until it is
 complete.
 
-## Try it
+## Switch the demo to Arabic
 
-Open the [live demo](https://app.seedsaas.com), go to your profile and switch to Arabic. Watch the
-whole app turn around, then switch back. This post exists in all nine languages too, and the
-[code](https://github.com/spy4x/seed) is MIT-licensed.
+Open the [live demo](https://app.seedsaas.com), go to your profile and switch to Arabic. The whole
+app turns around; switch back when you have seen it. The [code](https://github.com/spy4x/seed)
+behind it is MIT-licensed.

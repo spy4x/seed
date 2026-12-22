@@ -17,6 +17,7 @@ import {
 } from "@domain/identity"
 import { useFormat } from "@spy4x/preact-ui/format"
 import type { Translator } from "@spy4x/platform/universal/i18n"
+import { RetentionSection } from "./admin-dashboard-retention.tsx"
 import { useAdminText } from "./i18n.ts"
 
 /**
@@ -160,6 +161,7 @@ function DashboardBody({ stats, notes }: { stats: AdminStats; notes: boolean }):
         </KpiGrid>
       </section>
       {stats.guests && <GuestKpis guests={stats.guests} days={stats.signUpsPerDay.length} />}
+      {stats.groupActivity && <RetentionSection groups={stats.groupActivity} />}
       <div class="grid gap-4 lg:grid-cols-2">
         <DailyChart
           title={t.t(`AdminDashboard.signUpsTitle`)}

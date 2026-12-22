@@ -10,7 +10,7 @@ import { expectVersion7Ids } from "./ids.ts"
  * The members of a group against a real Postgres built from schema.sql: the list, role changes,
  * removal and leaving, who may do each, and what each leaves behind (audit rows, the raised
  * revision, the access-lost notification). Needs "DB_HOST", "DB_USER", "DB_PASS" and "DB_NAME"
- * (recipe in docs/handoff.md); it fails when they are missing.
+ * (`test:integration:throwaway`); it fails when they are missing.
  */
 
 async function auditKinds(sql: postgres.Sql, groupId: string): Promise<string[]> {
@@ -284,6 +284,20 @@ Deno.test("remove: a member whose only group it was gets a new one", async () =>
     )
     await repository.removeMember(groupId, viewer, owner)
     expect(await groupNames(sql, viewer)).toEqual(["Own"])
+  })
+})
+
+Deno.test("remove: the new group of a member who saved German is named in German", async () => {
+  await withSchema(async (sql) => {
+    const { repository, groupId, owner, onlyHere } = await team(sql)
+    await sql`
+      INSERT INTO user_preferences (user_id, value, version)
+      VALUES (${onlyHere}, ${sql.json({ language: "de" })}, 1)
+    `
+
+    await repository.removeMember(groupId, onlyHere, owner)
+
+    expect(await groupNames(sql, onlyHere)).toEqual(["Persönlich"])
   })
 })
 

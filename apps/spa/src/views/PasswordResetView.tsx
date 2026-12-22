@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks"
 import { useLocation } from "wouter-preact"
-import { PASSWORD_RESET_CODE_MINUTES } from "@domain/identity"
+import { BOT_CHECK_ACTIONS, PASSWORD_RESET_CODE_MINUTES } from "@domain/identity"
+import { botCheckProps, refuseBotCheck } from "../state/bot-check.ts"
 import {
   ForgotPasswordScreen,
   PASSWORD_RESET_FAILURES,
@@ -79,6 +80,7 @@ export function ForgotPasswordView() {
       if (kept) setEmail(kept)
       return markSent()
     }
+    if (refuseBotCheck(BOT_CHECK_ACTIONS.passwordReset, answer.refusal)) return
     setError(codeFailure(t, answer, PASSWORD_RESET_FAILURES.forgot))
   }
 
@@ -91,6 +93,7 @@ export function ForgotPasswordView() {
     setResending(false)
     if (answer.ok) return markSent()
     if ("dead" in answer && answer.dead) return setStep("dead")
+    if (refuseBotCheck(BOT_CHECK_ACTIONS.passwordReset, answer.refusal)) return
     setError(codeFailure(t, answer, PASSWORD_RESET_FAILURES.forgot))
   }
 
@@ -158,6 +161,7 @@ export function ForgotPasswordView() {
         onResend={() => void resend()}
         onDifferentAddress={differentAddress}
         after={<RememberedIt navigate={navigate} />}
+        botCheck={botCheckProps(BOT_CHECK_ACTIONS.passwordReset, t)}
       />
     )
   }
@@ -184,6 +188,7 @@ export function ForgotPasswordView() {
       pending={pending}
       onSubmit={(trap) => void submit(trap)}
       navigate={navigate}
+      botCheck={botCheckProps(BOT_CHECK_ACTIONS.passwordReset, t)}
     />
   )
 }

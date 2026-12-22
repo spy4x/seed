@@ -23,11 +23,11 @@ import { uuidV7 } from "@spy4x/platform/universal/uuid"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The operator area's Jobs module (#394) against a real Postgres with every migration applied: the
+ * The operator area's Jobs module against a real Postgres with every migration applied: the
  * state each row reads as, the list's counts and search, and run again, run now and cancel with
  * their guards and audit rows.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -441,11 +441,13 @@ Deno.test("jobs: an image job's photo names its item in the catalog's default la
     }, actor)
     const [waiting, shown] = [uuidV7(), uuidV7()]
     for (const id of [waiting, shown]) {
-      await catalog.addPhoto(item.id, id, catalogPhotoObjectKey(id), actor)
+      await catalog.addPhoto(item.id, id, catalogPhotoObjectKey(id, id), actor)
     }
     await sql`
       INSERT INTO image_variants (object_key, image_id, content_type, width, height)
-      VALUES (${`${catalogPhotoObjectKey(shown)}/480.webp`}, ${shown}, 'image/webp', 480, 640)
+      VALUES (${`${
+      catalogPhotoObjectKey(shown, shown)
+    }/480.webp`}, ${shown}, 'image/webp', 480, 640)
     `
     // An image that is no catalog photo, such as a profile picture's.
     const picture = uuidV7()
