@@ -168,6 +168,10 @@ Compare.fitLead	9005872bc9db67aa
 Compare.fitTitle	4dae4f730619e46a
 Compare.gap	cc388235a373835a
 Compare.github	20672423d7169088
+Compare.guideHono	b984347652e03e6c
+Compare.guideOpenSource	a6ff2ae2dde3c82e
+Compare.guideShipfastSupastarterMakerkit	c892283a1c16c717
+Compare.guidesTitle	79820453fbca7b06
 Compare.heroLead	7744dfac4c8ea7f3
 Compare.heroNote	704b31ea39902277
 Compare.heroTitle	be5a3f3884b27b6b
@@ -242,7 +246,9 @@ ComparePage.caption	897f3d4af4996972
 ComparePage.description	2cb0c87db1f7406e
 ComparePage.factsLead	fe90a3a4e29d599f
 ComparePage.factsTitle	91c88206892a38d3
+ComparePage.fit	e19835e7947d5feb
 ComparePage.lead	d4d53c4beae43bee
+ComparePage.method	09e9867d4487ded1
 ComparePage.missingDescription	1b4bfa1acb50c665
 ComparePage.missingTitle	889072275df1b305
 ComparePage.title	ac727c04ebd4a825
@@ -262,12 +268,14 @@ CompareRow.jobs	0ec1d8fb869125d1
 CompareRow.magicLinks	7af240e93b8910a1
 CompareRow.makerkitLite	3049f4a97cdfb64e
 CompareRow.nonStripe	b8fd84d4c0308f85
+CompareRow.noteJoin	3d0a75f061b8b5f5
 CompareRow.offline	bf0904504d78a068
 CompareRow.offlineNote	09f8810e5f94ebe6
 CompareRow.openSource	d932aff0ea99567b
 CompareRow.ops	a1fe5f6e46786f01
-CompareRow.opsNote	ffeadf33729564d3
 CompareRow.opsNoteIxartz	ea3bf66347312c31
+CompareRow.opsNoteMakerkit	75c7367760f14f5f
+CompareRow.opsNoteSupastarter	bd5b984e1dadb7b8
 CompareRow.passkeys	c87ccdb428e6e24c
 CompareRow.password	cbbb95be6cf545df
 CompareRow.perMember	137c8b19e4d984a5
@@ -276,7 +284,8 @@ CompareRow.social	25239e971a77d47e
 CompareRow.socialNote	d3807c3f3a593a1c
 CompareRow.totp	4594449f971fbf31
 CompareRow.uploads	c5811bf7c6311eec
-CompareRow.uploadsNote	d8f7a0a09824a2ce
+CompareRow.uploadsNoteMakerkit	93a6274b336b52d0
+CompareRow.uploadsNoteSeed	2a1f9e08dd7eb15a
 CtaBand.lead	95738a0b1c1d48bc
 CtaBand.title	9c4428edad3b8050
 DemoPlan.freeDescription	54288f3b7f6a80fa
@@ -1104,7 +1113,6 @@ SearchPage.submit	49c266baaaa70981
 SearchPage.title	49c266baaaa70981
 SiteFooter.about	904ad897903c3077
 SiteFooter.admin	638343fec7c02a4a
-SiteFooter.apiDocs	9e632d3b5010d2ce
 SiteFooter.builtBy	dc1b35a925304931
 SiteFooter.builtWith	beb2f08b2df4468d
 SiteFooter.changelog	ead07c84baac57a9

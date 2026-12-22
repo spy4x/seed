@@ -5,6 +5,7 @@ import { type MailBrand, type WeeklyDigestGroup, weeklyDigestMail } from "../mai
 import { readMailReader } from "../mail/reader.ts"
 import {
   createWeeklyDigestTokens,
+  WEEKLY_DIGEST_MAIL_JOB,
   weeklyDigestUnsubscribeLink,
 } from "../notifications/weekly-digest.ts"
 import type { SubscribersSetup } from "../subscribers/subscribers.ts"
@@ -13,8 +14,7 @@ import { enqueueJob, type JobHandler } from "./jobs.ts"
 /** The repeating job that queues the digests whose time has come. */
 export const WEEKLY_DIGEST_SCHEDULE_JOB = `notifications.weekly-digest-schedule`
 
-/** The job that mails one digest. Its aggregate id is a `weekly_digests` row's `id`. */
-export const WEEKLY_DIGEST_MAIL_JOB = `notifications.weekly-digest-mail`
+export { WEEKLY_DIGEST_MAIL_JOB }
 
 /** How many due digests one transaction claims. */
 const SCHEDULE_BATCH = 500
@@ -83,6 +83,7 @@ export interface WeeklyDigestMailDeps {
 interface DigestRow extends postgres.Row {
   userId: number
   windowFrom: Date
+  lastSentAt: Date | null
   email: string | null
 }
 
@@ -130,15 +131,18 @@ export async function weeklyDigestGroups(
  * {@link WEEKLY_DIGEST_MAX_GROUPS} groups and a count of the rest. Its window then starts at this
  * run, sent or not: a week in which nobody else changed anything sends nothing, and so do mail off,
  * no proven address and no secret to sign the unsubscribe link with. A digest turned off since it
- * was queued, or an account deleted or blocked, sends nothing and changes nothing. A failed send
- * throws, so the job is retried with the window unchanged.
+ * was queued, or an account deleted or blocked, sends nothing and changes nothing. The window is
+ * claimed before the send, so a run that finds it already moved sends nothing, and a crash after
+ * the send cannot mail the digest twice; a process killed between the claim and the send loses
+ * that week's mail. A send that fails or throws puts the window back and throws, so the job is
+ * retried with the window unchanged.
  */
 export function weeklyDigestMailJob(deps: WeeklyDigestMailDeps): JobHandler {
   const { sql, log, now = () => new Date() } = deps
   return async (event) => {
     const id = event.aggregateId
     const [digest] = await sql<DigestRow[]>`
-      SELECT digest.user_id, digest.window_from, (
+      SELECT digest.user_id, digest.window_from, digest.last_sent_at, (
         SELECT auth_keys.proven_email FROM auth_keys
         WHERE auth_keys.user_id = digest.user_id AND auth_keys.proven_email IS NOT NULL
         ORDER BY auth_keys.id
@@ -157,6 +161,7 @@ export function weeklyDigestMailJob(deps: WeeklyDigestMailDeps): JobHandler {
         UPDATE weekly_digests SET window_from = ${to}, updated_at = ${to},
           last_sent_at = CASE WHEN ${sent} THEN ${to}::timestamptz ELSE last_sent_at END
         WHERE id = ${id} AND window_from = ${digest.windowFrom}
+        RETURNING id
       `
     if (!deps.sender) return void await advance(false)
     if (!digest.email) {
@@ -169,21 +174,32 @@ export function weeklyDigestMailJob(deps: WeeklyDigestMailDeps): JobHandler {
     }
     const groups = await weeklyDigestGroups(sql, digest.userId, digest.windowFrom, to)
     if (groups.length === 0) return void await advance(false)
-    const tokens = createWeeklyDigestTokens(deps.subscribers)
-    const result = await deps.sender.send(weeklyDigestMail(deps.brand, {
-      to: digest.email,
-      groups: groups.slice(0, WEEKLY_DIGEST_MAX_GROUPS),
-      moreGroups: Math.max(0, groups.length - WEEKLY_DIGEST_MAX_GROUPS),
-      unsubscribeLink: weeklyDigestUnsubscribeLink(
-        deps.brand.webAppUrl,
-        await tokens.sign(digest.userId),
-      ),
-      reader: await readMailReader(sql, digest.userId),
-    }))
-    if (!result.ok) {
-      log(`error: a weekly digest was not sent and will be retried`)
-      throw new Error(`weekly digest not sent`)
+    // Claimed before the send: a crash after it cannot send the digest again.
+    if ((await advance(true)).length === 0) return
+    let sent = false
+    try {
+      const tokens = createWeeklyDigestTokens(deps.subscribers)
+      const result = await deps.sender.send(weeklyDigestMail(deps.brand, {
+        to: digest.email,
+        groups: groups.slice(0, WEEKLY_DIGEST_MAX_GROUPS),
+        moreGroups: Math.max(0, groups.length - WEEKLY_DIGEST_MAX_GROUPS),
+        unsubscribeLink: weeklyDigestUnsubscribeLink(
+          deps.brand.webAppUrl,
+          await tokens.sign(digest.userId),
+        ),
+        reader: await readMailReader(sql, digest.userId),
+      }))
+      sent = result.ok
+    } finally {
+      if (!sent) {
+        await sql`
+          UPDATE weekly_digests SET window_from = ${digest.windowFrom},
+            last_sent_at = ${digest.lastSentAt}::timestamptz
+          WHERE id = ${id} AND window_from = ${to}
+        `
+        log(`error: a weekly digest was not sent and will be retried`)
+      }
     }
-    await advance(true)
+    if (!sent) throw new Error(`weekly digest not sent`)
   }
 }

@@ -8,7 +8,7 @@ import { createListCrypto } from "@server/subscribers/subscribers.ts"
 import { createPostgresSubscriberStore } from "@spy4x/server/subscribers/postgres"
 import { AppDbBase } from "../../apps/api/services/db-base.ts"
 import { FAKE_COUNTS } from "../../apps/worker/demo/fake-data.ts"
-import { seedDemo } from "../../apps/worker/demo/seed.ts"
+import { createAdmin, seedDemo } from "../../apps/worker/demo/seed.ts"
 import { KEPT_TABLES, wipeDatabase } from "../../apps/worker/demo/wipe.ts"
 import { readSeedPosts, upsertSeedPosts } from "@server/blog/seed-posts.ts"
 import { denoFileSystem } from "@spy4x/platform/server/deno-fs"
@@ -26,6 +26,7 @@ import {
   drainJobs,
   fakeFiles,
   OPTIONS,
+  PASSWORD,
   signUpVisitor,
   SUBSCRIBERS,
   withSchema,
@@ -100,6 +101,13 @@ Deno.test("the wipe empties every table but the kept ones, keeps the blog, its o
       VALUES (${`pictures/${picture}/480.webp`}, ${picture}, 'image/webp', 480, 480)
     `
     keys.push({ objectKey: `pictures/${picture}/480.webp` })
+    // A picture with no images row, as one not yet processed: only the user's own row names it.
+    const unprocessed = uuidV7()
+    await sql`
+      UPDATE users SET picture_id = ${unprocessed}, picture_type = 'image/webp', picture_state = 2
+      WHERE id = (SELECT max(id) FROM users)
+    `
+    keys.push({ objectKey: `pictures/${unprocessed}` })
 
     const wiped = await wipeDatabase(sql)
     const queued = await sql<{ objectKey: string }[]>`SELECT object_key FROM file_deletions`
@@ -230,6 +238,50 @@ Deno.test("the reset wipes, seeds again and schedules the nightly cleanup", asyn
     expect(await count(sql)).toEqual(first)
     const cleanup = await sql`SELECT 1 FROM outbox_events WHERE event_kind = ${OUTBOX_CLEANUP_JOB}`
     expect(cleanup.length).toBe(1)
+  })
+})
+
+Deno.test("a fresh schema holds no account, so the reset may wipe it (#1727)", async () => {
+  await withSchema(async (sql) => {
+    expect(await sql`SELECT 1 FROM users`).toHaveLength(0)
+    expect(await sql`SELECT 1 FROM auth_users`).toHaveLength(0)
+  })
+})
+
+Deno.test("the reset refuses to wipe a database with a real account and no fake person (#1727)", async () => {
+  await withSchema(async (sql) => {
+    const id = await signUpVisitor(sql, "owner@seed.test")
+    const before = await count(sql)
+
+    await expect(resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)).rejects
+      .toThrow("Refusing to wipe the database")
+
+    expect(await sql`SELECT 1 FROM users WHERE id = ${id}`).toHaveLength(1)
+    expect(await count(sql)).toEqual(before)
+  })
+})
+
+Deno.test("the development administrator is no demo marker: the reset refuses (#1727)", async () => {
+  await withSchema(async (sql) => {
+    const db = new AppDbBase({ sql })
+    await createAdmin(db, sql, OPTIONS.pepper, PASSWORD)
+    const id = await signUpVisitor(sql, "owner@seed.test")
+
+    await expect(resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)).rejects
+      .toThrow("Refusing to wipe the database")
+
+    expect(await sql`SELECT 1 FROM users WHERE id = ${id}`).toHaveLength(1)
+  })
+})
+
+Deno.test("an existing demo with a real visitor resets again (#1727)", async () => {
+  await withSchema(async (sql) => {
+    await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)
+    const id = await signUpVisitor(sql, "visitor@seed.test")
+
+    await resetDemo(sql, { subscribers: SUBSCRIBERS, admins: null }, DAY)
+
+    expect(await sql`SELECT 1 FROM users WHERE id = ${id}`).toHaveLength(0)
   })
 })
 

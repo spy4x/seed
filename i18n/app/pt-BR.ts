@@ -569,6 +569,7 @@ export default {
     "other": "Mostrando os primeiros {shown} de {count} membros.",
   },
   "GroupMembers.you": "você",
+  "GroupMembers.guest": "Visitante",
   "GroupMembers.lastSeen": "Visto por último <value>{when}</value>",
   "GroupMembers.saving": "Salvando…",
   "GroupMembers.actions": "Ações para {name}",
@@ -666,7 +667,8 @@ export default {
   "Groups.roleEditor": "Editor",
   "Groups.roleAdmin": "Administrador",
   "Groups.roleOwner": "Dono",
-  "Groups.loadFailed": "Não foi possível carregar os grupos.",
+  "Groups.loadFailed":
+    "Não foi possível carregar seus grupos. Verifique sua conexão e tente de novo.",
   "Groups.deleteFailed": "Não foi possível excluir o grupo",
   "Groups.restoreFailed": "Não foi possível restaurar o grupo",
   "InvitationNew.back": "Voltar para os membros",
@@ -816,6 +818,16 @@ export default {
     "one": "Mudou de ideia? Peça o reembolso total em até {count} dia.",
     "many": "Mudou de ideia? Peça o reembolso total em até {count} de dias.",
     "other": "Mudou de ideia? Peça o reembolso total em até {count} dias.",
+  },
+  "GroupBillingPanel.yearlyOffer": "Ou {price} por ano, {amount} a menos.",
+  "GroupBillingPanel.yearlyOfferMember": "Ou {price} por membro por ano, {amount} a menos.",
+  "GroupBillingPanel.continueToPaymentYear": "Ir para o pagamento anual",
+  "GroupBillingPanel.upgradeYear": "Mudar para o {plan} anual",
+  "GroupBillingPanel.renewsYear": "{amount} hoje e depois {amount} por ano até você cancelar.",
+  "GroupBillingPanel.renewsYearTrial": {
+    "one": "Grátis por {count} dia e depois {amount} por ano até você cancelar.",
+    "many": "Grátis por {count} de dias e depois {amount} por ano até você cancelar.",
+    "other": "Grátis por {count} dias e depois {amount} por ano até você cancelar.",
   },
   "GroupBillingPanel.joinInstead":
     "Quer entrar no grupo de outra pessoa? Peça ao dono dele um link de convite em vez de pagar.",
@@ -1525,7 +1537,6 @@ export default {
   "ProfileAccount.notSet": "Não informado",
   "ProfileAccount.editName": "Editar<hidden> nome</hidden>",
   "ProfileAccount.email": "E-mail",
-  "ProfileAccount.enterCode": "Digitar código",
   "ProfileAccount.addEmail": "Adicionar<hidden> e-mail</hidden>",
   "ProfileAccount.changeEmail": "Alterar<hidden> e-mail</hidden>",
   "ProfileAccount.editTitle": "Editar nome",
@@ -1860,6 +1871,7 @@ export default {
   "SignInMethods.addedUsed": "Adicionada em <added></added> · Último uso <used></used>",
   "SignInMethods.addedUnused": "Adicionada em <added></added> · Ainda não usada",
   "SignInMethods.usedHere": "Usada neste dispositivo",
+  "SignInMethods.linkedAccount": "Conta vinculada",
   "SignInMethods.onlyPasskey": "Esta é sua única forma de entrar, então você não pode removê-la.",
   "SignInMethods.onlyLinked":
     "Esta é sua única forma de entrar, então você não pode desvinculá-la.",
@@ -2306,7 +2318,7 @@ export default {
     "other":
       "Digite o código do e-mail enviado para <email>{email}</email>. Ele funciona uma vez, por {count} minutos. Até lá, você continua entrando com <current>{current}</current>.",
   },
-  "EmailScreen.confirm": "Confirmar e-mail",
+  "EmailScreen.verify": "Confirmar e-mail",
   "EmailScreen.noMail": "Não recebeu? <button>Enviar novo código</button>",
   "EmailScreen.changeProvider":
     "Vamos enviar um código para o novo e-mail. Seu e-mail muda assim que você digitar o código. Você continua entrando com {providers}.",
@@ -2409,4 +2421,5 @@ export default {
   "GroupSpreadsheets.readme":
     "Os dados do grupo em planilhas: um arquivo CSV para cada tipo de item, em UTF-8 e com uma linha de cabeçalho. Datas e horários estão no formato ISO 8601, em UTC. Para levar o grupo para outro app, baixe o arquivo JSON: só ele pode ser importado.",
   "GroupSpreadsheets.notSpreadsheets": "Não disponível como planilha (está no arquivo JSON):",
+  "FirstGroup.name": "Pessoal",
 } satisfies Catalog

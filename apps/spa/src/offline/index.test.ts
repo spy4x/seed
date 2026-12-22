@@ -16,7 +16,13 @@ import type { NoteItem } from "../state/notes.ts"
 import type { TagItem } from "../state/tags.ts"
 import { sessionState, type SessionUser } from "../state/session.ts"
 import { toasts } from "../state/toasts.ts"
-import { currentLayer, forgetDeviceCopy, startOffline, stopOffline } from "./index.ts"
+import {
+  currentLayer,
+  forgetDeviceCopy,
+  notesOnDeviceVersion,
+  startOffline,
+  stopOffline,
+} from "./index.ts"
 import { installLocalStorage } from "@spy4x/platform/browser/testing"
 import { createMemoryStorage } from "./memory-storage.ts"
 import type { NoteEntry } from "./notes-cache.ts"
@@ -266,6 +272,47 @@ describe("the queue of a started page", () => {
     await settle()
 
     expect([stopped, sent]).toEqual([[], ["note.update"]])
+  })
+})
+
+describe("the version of the notes on the device", () => {
+  it("changes on a start, a note put, a pull, a queue change and a stop", async () => {
+    const transport = {
+      calls: { command: () => Promise.resolve(), query: () => Promise.resolve({ notes: [] }) },
+      canSend: () => false,
+    }
+    const seen: number[] = []
+    const changed = () => {
+      const version = notesOnDeviceVersion()
+      const did = seen.at(-1) !== version
+      seen.push(version)
+      return did
+    }
+    seen.push(notesOnDeviceVersion())
+
+    visiblePage()
+    const layer = startOffline(7, transport, createMemoryStorage())
+    await settle()
+    const started = changed()
+    await layer.copy.notes.putNote(note("n-1"))
+    const put = changed()
+    await layer.copy.pull("g-1").catch(() => {})
+    const pulled = changed()
+    await layer.copy.notes.removeNote(`n-1`)
+    const removed = changed()
+    await layer.copy.drop(`g-1`)
+    const dropped = changed()
+    await layer.copy.clear()
+    const cleared = changed()
+    await layer.notes.store.putEntry(QUEUED_BY_AN_EARLIER_VERSION)
+    await layer.collections.reload()
+    const queued = changed()
+    await stopOffline()
+    const stopped = changed()
+
+    expect([started, put, pulled, removed, dropped, cleared, queued, stopped]).toEqual(
+      Array(8).fill(true),
+    )
   })
 })
 
@@ -548,6 +595,26 @@ describe("what the device keeps", () => {
     expect(await device.tagsQueue.readOutbox()).toEqual([])
     expect((await next.queue.readOutbox()).length).toBe(1)
     expect(kept.getItem(OWED)).toBeNull()
+  })
+
+  it("deletes nothing of person 12 when person 1, whose id starts theirs, is replaced by person 8", async () => {
+    const storage = createMemoryStorage()
+    const one = storage.of(1)
+    await one.queue.putEntry({ ...QUEUED_BY_AN_EARLIER_VERSION, status: "conflict" })
+    one.reads.set("groups", { value: [{ id: "g-1" }], savedAt: 1 })
+    const twelve = storage.of(12)
+    await twelve.queue.putEntry({ ...QUEUED_BY_AN_EARLIER_VERSION, status: "conflict" })
+    twelve.reads.set("groups", { value: [{ id: "g-2" }], savedAt: 1 })
+    configureModules({ realtime: false, offline: true })
+    rememberUser(user(1))
+
+    rememberUser(user(8), storage, storage.databases)
+    await settle()
+
+    expect(await one.queue.readOutbox()).toEqual([])
+    expect([...one.reads.keys()]).toEqual([])
+    expect((await twelve.queue.readOutbox()).length).toBe(1)
+    expect([...twelve.reads.keys()]).toEqual(["groups"])
   })
 
   it("deletes the app's browser storage as soon as someone else is remembered, and remembers the new person", async () => {

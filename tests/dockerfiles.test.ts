@@ -403,12 +403,13 @@ Deno.test("the Node and Bun images pin every image they start from by digest", a
   }
 })
 
-Deno.test("the CI image of the browser steps pins the Playwright image it starts from by digest", async () => {
-  const path = `infra/ci/playwright.dockerfile`
-  expect(
-    { path, loose: imagesWithoutDigest(await read(path)) },
-    `The browser steps' CI image pins the Playwright image by digest (tests/dockerfiles.test.ts); add @sha256:<digest> to each image below.`,
-  ).toEqual({ path, loose: [] })
+Deno.test("the CI images pin the image they start from by digest", async () => {
+  for (const path of [`infra/ci/playwright.dockerfile`, `infra/ci/runtimes.dockerfile`]) {
+    expect(
+      { path, loose: imagesWithoutDigest(await read(path)) },
+      `The CI images pin the image they start from by digest (tests/dockerfiles.test.ts); add @sha256:<digest> to each image below.`,
+    ).toEqual({ path, loose: [] })
+  }
 })
 
 Deno.test("the Node image runs the API on Node, and the Bun image on Bun", async () => {
@@ -523,6 +524,7 @@ const PUBLIC_BASE_DOCKERFILES = [
   `Dockerfile.base`,
   `infra/backup/Dockerfile`,
   `infra/ci/playwright.dockerfile`,
+  `infra/ci/runtimes.dockerfile`,
   `infra/postgres/Dockerfile`,
 ]
 
@@ -574,6 +576,28 @@ Deno.test("a Dockerfile uses the base image only with its ARG before a FROM ${BA
 
 /** The images whose nginx serves files of the build stage. */
 const NGINX_DOCKERFILES = [`apps/spa/dockerfile.prod`, `apps/admin/dockerfile.prod`]
+
+Deno.test("unrelated apps do not invalidate the nginx bundles", async () => {
+  for (const path of NGINX_DOCKERFILES) {
+    const app = path.split(`/`)[1]
+    const inputs = [`libs`, `i18n`, `apps/${app}`]
+    if (app === `admin`) {
+      // The editor previews the website's live figures. A missing glob silently drops them.
+      inputs.push(
+        `apps/mpa/post-figures.tsx`,
+        `apps/mpa/components/post-figure.tsx`,
+        `apps/mpa/islands/post`,
+      )
+    }
+    const lines = instructions(await read(path))
+    const build = lines.findIndex((line) => line.startsWith(`RUN deno task ${app}:build`))
+    const copies = lines.slice(0, build).filter((line) => /^(COPY|ADD)\s/i.test(line))
+    expect(
+      copies.sort(),
+      `In ${path}, copy only the bundle inputs below to their original paths before building, so unrelated changes stay cached.`,
+    ).toEqual(inputs.map((input) => `COPY --chown=1000:1000 ${input} ${input}`).sort())
+  }
+})
 
 /**
  * The sources the last stage copies from an earlier one that nginx may be unable to read: each

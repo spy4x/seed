@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "Code source sur GitHub",
   "SiteFooter.issue": "Signaler un problème",
   "SiteFooter.quickStart": "Démarrage rapide",
-  "SiteFooter.apiDocs": "Documentation de l’API",
   "SiteFooter.docs": "Documentation",
   "SiteFooter.changelog": "Journal des modifications",
   "SiteFooter.status": "Ce qui fonctionne aujourd’hui",
@@ -944,8 +943,8 @@ export default {
   "CompareRow.i18nNote": "Seed : {languages}",
   "CompareRow.jobs": "Tâches en arrière-plan",
   "CompareRow.uploads": "Import de fichiers",
-  "CompareRow.uploadsNote":
-    "Seed : images et PDF sur les notes, photos de profil. Makerkit : kit Supabase uniquement",
+  "CompareRow.uploadsNoteSeed": "Seed : images et PDF sur les notes, photos de profil",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit : kit Supabase uniquement",
   "CompareRow.blog": "Blog",
   "CompareRow.audit": "Journal d’audit",
   "CompareRow.realtime": "Mises à jour en temps réel",
@@ -954,7 +953,9 @@ export default {
   "CompareRow.offline": "Application hors ligne",
   "CompareRow.offlineNote": "Met en file d’attente les écritures faites hors ligne",
   "CompareRow.ops": "Supervision et sauvegardes",
-  "CompareRow.opsNote": "Supastarter, Makerkit : Sentry, aucune sauvegarde mentionnée",
+  "CompareRow.opsNoteSupastarter": "Supastarter : Sentry, aucune sauvegarde mentionnée",
+  "CompareRow.opsNoteMakerkit": "Makerkit : Sentry, aucune sauvegarde mentionnée",
+  "CompareRow.noteJoin": "{first}. {next}",
   "CompareRow.opsNoteIxartz":
     "ixartz SaaS Boilerplate : Sentry et Checkly, aucune sauvegarde mentionnée",
   "CompareAlt.shipfastPrice": "199 $ ou 249 $ en paiement unique ; 299 $ avec CodeFast",
@@ -1035,6 +1036,10 @@ export default {
   "Compare.heroTitle": "Comparatif des boilerplates SaaS : Seed et cinq autres starters",
   "Compare.postsTitle": "Les alternatives à chaque starter, en détail",
   "Compare.postLink": "Alternatives à {product}",
+  "Compare.guidesTitle": "Autres comparatifs",
+  "Compare.guideHono": "Boilerplate SaaS avec Hono",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast vs Supastarter vs MakerKit",
+  "Compare.guideOpenSource": "Les meilleurs boilerplates SaaS open source",
   "Compare.heroLead":
     "Seed est un starter SaaS gratuit sous licence MIT, pour des produits utilisés par des groupes de personnes, et il tourne sur un seul serveur que vous louez. Le voici côte à côte avec cinq autres starters et boilerplates SaaS.",
   "Compare.checked": "Vérifié",
@@ -1077,6 +1082,10 @@ export default {
   "ComparePage.lead":
     "Seed est un starter SaaS gratuit sous licence MIT pour les produits utilisés par des groupes de personnes ; le voici ligne par ligne face à {product}, avec une source pour chaque affirmation.",
   "ComparePage.caption": "Fonctionnalités de Seed et de {product}, vérifiées le {date}",
+  "ComparePage.method":
+    "J’ai lu la page de vente, la page de tarifs, la licence et la documentation publique ou le README de chaque produit. La colonne de Seed suit son README et son code. Je n’ai pas acheté les kits payants : leurs lignes reprennent ce qu’ils publient, pas ce que j’ai testé. Chaque page consultée est en lien sous « {heading} ».",
+  "ComparePage.fit":
+    "Seed n’est pas fait pour vous si vous voulez déployer sur Vercel ou en fonctions serverless, si vous travaillez en Next.js et React et voulez y rester, ou s’il vous faut ce mois-ci un autre prestataire de paiement que Stripe. C’est aussi un jeune projet avec un seul mainteneur et pas encore de forum communautaire. Seed est fait pour vous si vous construisez un produit pour des groupes de personnes, voulez que la connexion, les rôles, la facturation par membre et l’exploitation soient réglés avant votre première fonctionnalité, et voulez contrôler le serveur et posséder entièrement le code.",
   "ComparePage.factsTitle": "Quand {product} vous convient mieux",
   "ComparePage.factsLead":
     "S’il vous convient mieux, prenez-le. Son prix, sa licence, sa stack et son hébergement, avec les pages d’où ils viennent.",

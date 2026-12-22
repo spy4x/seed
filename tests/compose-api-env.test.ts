@@ -149,6 +149,12 @@ Deno.test("the api and worker containers receive the files switch", async () => 
   expect(await environmentOf("worker")).toContain("FILES")
 })
 
+// Without it `SEARCH_INSIGHTS=false` in `.env` would never reach the API, which would keep counting
+// the palette's searches in a product that holds private data.
+Deno.test("the api container receives the search insights switch", async () => {
+  expect(await environmentOf("api")).toContain("SEARCH_INSIGHTS")
+})
+
 // Without it `FILES=false` in `.env` would leave the SPA drawing upload controls that only fail: the
 // operator sets one variable, and the SPA's `/config.json` gets it as `files` (public-env.allow).
 Deno.test("the spa container takes its files switch from the API's FILES", async () => {

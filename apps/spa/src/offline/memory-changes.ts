@@ -24,6 +24,8 @@ export function createMemoryChangesCopy(): ChangesCopy<ChangesRows> {
     cursor: (groupId) => Promise.resolve(cursors.get(groupId)),
     read: (kind, groupId) =>
       Promise.resolve([...of(kind, groupId).values()].map((row) => structuredClone(row)) as never),
+    get: (kind, groupId, id) =>
+      Promise.resolve(structuredClone(of(kind, groupId).get(id)) as never),
     apply(groupId, change) {
       for (const kind of KINDS) {
         for (const row of change.upserts[kind] ?? []) {

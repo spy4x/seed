@@ -42,7 +42,8 @@ export const SPA_ROUTES = {
   "/groups/new": { open: false, title: "GroupEditor.newTitle" },
   // Making a group from an export file; also before `/groups/:groupId`.
   "/groups/import": { open: false, title: "GroupImport.title" },
-  // A group's create-only invitation page, matched before the group's own routes.
+  // A group's create-only invitation page. Its four segments never match `/groups/:groupId/:tab?`,
+  // so its place in the table does not matter.
   "/groups/:groupId/invitations/new": { open: false, title: "InvitationNew.title" },
   "/groups/:groupId/notes": { open: false, title: "Notes.title" },
   "/groups/:groupId/notes/:noteId": { open: false, title: "NoteEditor.title" },

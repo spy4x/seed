@@ -1,7 +1,5 @@
 # Delete, move and export an aggregate
 
-> Also on the website: [seedsaas.com/docs/aggregate-lifecycle](https://seedsaas.com/docs/aggregate-lifecycle).
-
 This page gives an aggregate restore after delete, a move to another group, and a place in the
 group's file and the person's data export. Each section copies the notes files that do the same.
 
@@ -141,12 +139,18 @@ ones without. Nothing imports it; it is for a person to open.
 | `one`, `other`                 | The nouns the import page counts it with                                   |
 | `limit`                        | The plan cap it counts against, if any                                     |
 | `parse`, `check`               | One entry, and what is wrong across entries, such as a duplicate name      |
-| `read(sql, groupId)`           | The group's live rows, in pages                                            |
+| `read(sql, groupId)`           | The group's live rows, in keyset pages (after the last id), never OFFSET   |
 | `write(tx, entries, context)`  | Writes the rows with new ids, and returns the new id of each file id      |
 | `csv`                          | Its spreadsheet's columns, and its own row reader when the entry falls short |
 
 `write` gives every row a new `uuidV7()` id and stamps it with `context.changeSequence`. It maps
 what a row points at with `context.newIdOf(kind, fileId)`.
+
+`read` pages by keyset, never OFFSET, and each page is its own short query, so a download the
+person stopped or that stalls keeps no pool connection. The file is therefore not one snapshot of
+the group: each row appears at most once, as its page read it, and a row deleted before its page
+is read is missing. An id that points at a row the file lacks, such as a tag made during the
+download, is ignored on import. `tests/integration/group-files.integration.test.ts` pins this.
 
 ## Put it in the person's data export
 

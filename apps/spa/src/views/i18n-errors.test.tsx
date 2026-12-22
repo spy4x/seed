@@ -126,13 +126,19 @@ describe(`errors re-translate on language switch and keep literal server text (#
         onRetry={() => {}}
       />
     ))
-    expect(container.textContent).toContain(`Could not load the groups`)
+    expect(container.textContent).toContain(
+      `We could not load your groups. Check your connection and try again.`,
+    )
 
     await act(async () => {
       await languages.use(`de`)
     })
-    expect(container.textContent).toContain(`Die Gruppen konnten nicht geladen werden`)
-    expect(container.textContent).not.toContain(`Could not load the groups`)
+    expect(container.textContent).toContain(
+      `Wir konnten deine Gruppen nicht laden. Prüfe deine Verbindung und versuche es noch einmal.`,
+    )
+    expect(container.textContent).not.toContain(
+      `We could not load your groups. Check your connection and try again.`,
+    )
   })
 
   it(`an AuthView error shown in English reads in German after a switch to German`, async () => {

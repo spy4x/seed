@@ -85,6 +85,8 @@ export interface SearchPaletteProps {
   shortcuts?: readonly ShortcutRow[]
   /** The group whose Activity the rail shows, or `null` (the default) while it shows none. */
   activityGroupId?: string | null
+  /** The group whose Billing the account menu shows, or `null` (the default) while it shows none. */
+  billingGroupId?: string | null
   /** Whether the browser offers to install the app now: "Install app" is listed only then. */
   canInstall?: boolean
   /**
@@ -144,6 +146,7 @@ export function paletteContext(
     theme: () => live().theme ?? `system`,
     shortcuts: props.shortcuts ?? [],
     activityGroupId: props.activityGroupId ?? null,
+    billingGroupId: props.billingGroupId ?? null,
     pageCommands: props.pageCommands ?? [],
     guest: props.guest ?? false,
     benchmark: props.benchmark ?? false,

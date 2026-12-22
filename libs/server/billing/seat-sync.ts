@@ -6,7 +6,7 @@ import {
   INVITATION_EVENTS,
   PostgresInvitationRepository,
 } from "@server/groups/postgres-invitation-repository.ts"
-import { JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
+import { currentRequestId, JOB_AGGREGATE, type JobHandler } from "@server/jobs/jobs.ts"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
 
 /** The worker's job that sets a per-member subscription's quantity to the group's member count. */
@@ -33,7 +33,7 @@ function seatPlanIds(plans: readonly Plan[]): string[] {
  * a transfer of ownership. The previous owner's subscription only runs out its period, and
  * the app never changes what their card is billed for a group they no longer own.
  */
-function notHandedOver(sql: postgres.Sql): postgres.PendingQuery<postgres.Row[]> {
+export function notHandedOver(sql: postgres.Sql): postgres.PendingQuery<postgres.Row[]> {
   return sql`NOT EXISTS (
     SELECT 1 FROM billing_handed_over_customers AS handed
     WHERE handed.provider_customer_id = subscriptions.provider_customer_id
@@ -52,9 +52,10 @@ export async function queueSeatSync(
 ): Promise<void> {
   await sql`
     INSERT INTO outbox_events (
-      id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at
+      id, event_kind, aggregate_type, aggregate_id, aggregate_version, available_at, request_id
     ) VALUES (
-      ${uuidV7()}, ${SEAT_SYNC_JOB}, ${JOB_AGGREGATE}, ${groupId}, ${at.getTime()}, ${at}
+      ${uuidV7()}, ${SEAT_SYNC_JOB}, ${JOB_AGGREGATE}, ${groupId}, ${at.getTime()}, ${at},
+      ${currentRequestId() ?? null}
     )
     ON CONFLICT (aggregate_type, aggregate_id, aggregate_version, event_kind) DO NOTHING
   `

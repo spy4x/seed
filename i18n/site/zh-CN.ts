@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "GitHub 源码",
   "SiteFooter.issue": "报告问题",
   "SiteFooter.quickStart": "快速开始",
-  "SiteFooter.apiDocs": "API 文档",
   "SiteFooter.docs": "文档",
   "SiteFooter.changelog": "更新日志",
   "SiteFooter.status": "目前已完成的功能",
@@ -813,7 +812,8 @@ export default {
   "CompareRow.i18nNote": "Seed：{languages}",
   "CompareRow.jobs": "后台任务",
   "CompareRow.uploads": "文件上传",
-  "CompareRow.uploadsNote": "Seed：笔记中的图片和 PDF、头像。Makerkit：仅限 Supabase 套件",
+  "CompareRow.uploadsNoteSeed": "Seed：笔记中的图片和 PDF、头像",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit：仅限 Supabase 套件",
   "CompareRow.blog": "博客",
   "CompareRow.audit": "审计日志",
   "CompareRow.realtime": "实时更新",
@@ -822,7 +822,9 @@ export default {
   "CompareRow.offline": "离线应用",
   "CompareRow.offlineNote": "离线写入会排队等待",
   "CompareRow.ops": "监控和备份",
-  "CompareRow.opsNote": "Supastarter、Makerkit：Sentry，未列出备份",
+  "CompareRow.opsNoteSupastarter": "Supastarter：Sentry，未列出备份",
+  "CompareRow.opsNoteMakerkit": "Makerkit：Sentry，未列出备份",
+  "CompareRow.noteJoin": "{first}。{next}",
   "CompareRow.opsNoteIxartz": "ixartz SaaS Boilerplate：Sentry 和 Checkly，未列出备份",
   "CompareAlt.shipfastPrice": "一次性 $199 或 $249；含 CodeFast 为 $299",
   "CompareAlt.shipfastLicence": "付费；不得再分发该模板",
@@ -895,6 +897,10 @@ export default {
   "Compare.heroTitle": "SaaS 启动模板对比：Seed 与另外五个模板",
   "Compare.postsTitle": "每个模板的替代方案详解",
   "Compare.postLink": "{product} 替代方案",
+  "Compare.guidesTitle": "更多对比",
+  "Compare.guideHono": "Hono SaaS 模板",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast、Supastarter 和 MakerKit 对比",
+  "Compare.guideOpenSource": "开源 SaaS 模板推荐",
   "Compare.heroLead":
     "Seed 是一个免费、MIT 许可的 SaaS 启动模板，面向多人协作的群组类产品，运行在你租用的一台服务器上。下面把它与另外五个 SaaS 启动模板放在一起对比。",
   "Compare.checked": "核对日期",
@@ -934,6 +940,10 @@ export default {
   "ComparePage.lead":
     "Seed 是一个免费、采用 MIT 许可证的 SaaS 起步模板，面向多人协作使用的产品；这里逐行把它与 {product} 对比，每条说法都附有来源。",
   "ComparePage.caption": "Seed 与 {product} 的功能，核对于 {date}",
+  "ComparePage.method":
+    "我查阅了每个产品的销售页、价格页、许可证以及公开文档或 README。Seed 那一列以其 README 和代码为准。我没有购买付费套件，所以它们那几行写的是官方公布的内容，而不是我实际运行的结果。所有查阅过的页面都链接在“{heading}”下方。",
+  "ComparePage.fit":
+    "如果你想部署到 Vercel 或 Serverless 函数，如果你在用 Next.js 和 React 并打算继续用下去，或者如果你这个月就需要 Stripe 以外的支付服务商，那 Seed 不适合你。它还是一个年轻的项目，只有一位维护者，暂时也没有社区论坛。如果你要为多人协作的群组开发产品，希望在开发第一个功能之前就把登录、角色、按成员计费和运维都搞定，并且想自己掌控服务器、完全拥有代码，那 Seed 就适合你。",
   "ComparePage.factsTitle": "什么时候 {product} 更合适",
   "ComparePage.factsLead":
     "如果它更适合你，就用它。下面是它的价格、许可证、技术栈和托管方式，并附上出处页面。",

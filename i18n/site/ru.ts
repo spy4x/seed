@@ -22,7 +22,6 @@ export default {
   "SiteFooter.source": "Код на GitHub",
   "SiteFooter.issue": "Сообщить о проблеме",
   "SiteFooter.quickStart": "Быстрый старт",
-  "SiteFooter.apiDocs": "Документация API",
   "SiteFooter.docs": "Документация",
   "SiteFooter.changelog": "Список изменений",
   "SiteFooter.status": "Что уже работает",
@@ -910,8 +909,8 @@ export default {
   "CompareRow.i18nNote": "Seed: {languages}",
   "CompareRow.jobs": "Фоновые задачи",
   "CompareRow.uploads": "Загрузка файлов",
-  "CompareRow.uploadsNote":
-    "Seed: изображения и PDF в заметках, фото профиля. Makerkit: только в наборе для Supabase",
+  "CompareRow.uploadsNoteSeed": "Seed: изображения и PDF в заметках, фото профиля",
+  "CompareRow.uploadsNoteMakerkit": "Makerkit: только в наборе для Supabase",
   "CompareRow.blog": "Блог",
   "CompareRow.audit": "Журнал аудита",
   "CompareRow.realtime": "Обновления в реальном времени",
@@ -920,7 +919,9 @@ export default {
   "CompareRow.offline": "Офлайн-приложение",
   "CompareRow.offlineNote": "Копит изменения, сделанные офлайн",
   "CompareRow.ops": "Мониторинг и резервные копии",
-  "CompareRow.opsNote": "Supastarter, Makerkit: Sentry, о резервных копиях не сказано",
+  "CompareRow.opsNoteSupastarter": "Supastarter: Sentry, о резервных копиях не сказано",
+  "CompareRow.opsNoteMakerkit": "Makerkit: Sentry, о резервных копиях не сказано",
+  "CompareRow.noteJoin": "{first}. {next}",
   "CompareRow.opsNoteIxartz":
     "ixartz SaaS Boilerplate: Sentry и Checkly, о резервных копиях не сказано",
   "CompareAlt.shipfastPrice": "$199 или $249 разово; $299 с CodeFast",
@@ -999,6 +1000,10 @@ export default {
   "Compare.heroTitle": "Сравнение SaaS-шаблонов: Seed и ещё пять стартеров",
   "Compare.postsTitle": "Альтернативы каждому стартеру подробно",
   "Compare.postLink": "Альтернативы {product}",
+  "Compare.guidesTitle": "Другие сравнения",
+  "Compare.guideHono": "Шаблон SaaS на Hono",
+  "Compare.guideShipfastSupastarterMakerkit": "ShipFast, Supastarter или MakerKit",
+  "Compare.guideOpenSource": "Лучшие open-source шаблоны SaaS",
   "Compare.heroLead":
     "Seed — бесплатный стартер SaaS под MIT для продуктов, которыми пользуются группы людей, и работает он на одном арендованном сервере. Здесь он рядом с пятью другими стартерами и шаблонами SaaS.",
   "Compare.checked": "Проверено",
@@ -1040,6 +1045,10 @@ export default {
   "ComparePage.lead":
     "Seed — бесплатный SaaS-стартер под лицензией MIT для продуктов, которыми пользуются группы людей; здесь он сравнивается с {product} строка за строкой, с источником для каждого утверждения.",
   "ComparePage.caption": "Возможности Seed и {product}, проверено {date}",
+  "ComparePage.method":
+    "Я прочитал у каждого продукта страницу продаж, страницу цен, лицензию и публичную документацию или README. Столбец Seed основан на его README и коде. Платные наборы я не покупал, поэтому в их строках то, что они публикуют, а не то, что я запускал. Все прочитанные страницы перечислены в разделе «{heading}».",
+  "ComparePage.fit":
+    "Seed вам не подойдёт, если вы хотите деплоить на Vercel или в serverless-функции, если вы пишете на Next.js и React и хотите на них остаться или если вам уже в этом месяце нужен платёжный сервис помимо Stripe. К тому же это молодой проект с одним мейнтейнером и пока без форума сообщества. Seed для вас, если вы делаете продукт для групп людей, хотите, чтобы вход, роли, оплата за участника и эксплуатация были решены до первой фичи, и хотите сами управлять сервером и полностью владеть кодом.",
   "ComparePage.factsTitle": "Когда {product} подходит лучше",
   "ComparePage.factsLead":
     "Если он подходит вам лучше, берите его. Цена, лицензия, стек и хостинг — со ссылками на страницы, откуда они взяты.",
