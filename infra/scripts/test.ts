@@ -78,7 +78,7 @@ export const GROUPS: TestGroup[] = [
       `infra/deploy/include.txt,infra/compose,infra/configs/garage.toml,infra/postgres,` +
       `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
       `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
-      `.woodpecker/release.yml,.woodpecker/deploy.yml.example`,
+      `.woodpecker/release.yml,.woodpecker/deploy.yml.example,tests/runtimes/smoke.sh`,
     ],
     paths: [
       `tests/api-error-shape.test.ts`,

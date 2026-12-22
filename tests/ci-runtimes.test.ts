@@ -100,3 +100,12 @@ Deno.test("the nightly run and a tag run runtimes, a push to main does not", () 
 Deno.test("runtimes still waits for install", () => {
   expect(runtimes.depends_on).toEqual([`install`])
 })
+
+Deno.test(`each runtime clears the previous worker's startup marker before launch`, async () => {
+  const script = await Deno.readTextFile(new URL(`./runtimes/smoke.sh`, import.meta.url))
+  const loop = script.split(`for runtime in $RUNTIMES; do`)[1]?.split(`\ndone`)[0]
+  const launch = loop?.split(`"\${worker[@]}"`)
+  expect(launch?.[1], `Launch the worker inside the runtime loop in smoke.sh.`).toBeDefined()
+  expect(launch?.[0], `Clear worker.log in smoke.sh before starting each worker.`)
+    .toMatch(/^\s*: >"\$SCRATCH\/worker\.log"\s*$/m)
+})
