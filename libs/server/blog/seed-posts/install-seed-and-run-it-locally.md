@@ -10,7 +10,7 @@ tldr:
   - On my laptop the stack came up in 36 seconds and used 1.6 GB of memory at rest.
 topic: Guides
 intro: "You can have Seed running on your laptop in four commands and well under a minute. I walk through each one, what you should see, and the snags I hit so you don't have to."
-cover: covers/install-seed-and-run-it-locally.webp
+cover: covers/install-seed-and-run-it-locally.svg
 coverAlt: "Four stepping stones leading to a small computer with a potted seedling on top, the last stone glowing."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about
@@ -20,11 +20,11 @@ newsletter: false
 
 To install Seed and run it locally, you need Deno 2 and Docker. Create your repository from the
 template, run `deno task init` to write the env file with fresh secrets, run `deno task dev` to
-start the stack, and open http://app.localhost. That is the whole install; the rest of this post
-says what each step does and what to do when one of them complains.
+start the stack, and open http://app.localhost. That is the whole install. Below is what each step
+does and what to do when one of them complains.
 
-I ran every command below on 3 November 2026 in an empty folder, on Seed's `main` of that day,
-so the output you see here is real, not remembered.
+I ran every command below on 3 November 2026 in an empty folder, on Seed's `main` of that day. The
+output you see here is what my terminal printed.
 
 ## What do you need first?
 
@@ -34,8 +34,14 @@ so the output you see here is real, not remembered.
 - Optionally the [GitHub CLI](https://cli.github.com). Without it, GitHub's "Use this template"
   button and a `git clone` do the same as step 1.
 
-Free ports matter too: the stack publishes Postgres on `127.0.0.1:5432`, Valkey on `6380`,
-Grafana on `3000`, and the proxy on `80` and `443`, all on your machine's loopback only.
+You also need a few free ports. The stack publishes them on your machine's loopback only:
+
+| Service  | Port             |
+| -------- | ---------------- |
+| Postgres | `127.0.0.1:5432` |
+| Valkey   | `6380`           |
+| Grafana  | `3000`           |
+| Proxy    | `80` and `443`   |
 
 ## Step 1: create your repository
 
@@ -53,10 +59,10 @@ is your code from here on: rename things, delete what you do not need.
 deno task init
 ```
 
-It asks for the project's name, then copies `infra/envs/.env.example` to `infra/envs/.env` and
-replaces every placeholder secret with a random one, and writes the web push keys to
-`infra/configs/vapid.json`. Here is what it printed for me (I passed `--yes`, which takes the
-folder's name instead of asking):
+It asks for the project's name and copies `infra/envs/.env.example` to `infra/envs/.env`. Then it
+replaces every placeholder secret with a random one and writes the web push keys to
+`infra/configs/vapid.json`. Here is what it printed for me. I passed `--yes`, which takes the
+folder's name instead of asking:
 
 ```text
 Created infra/envs/.env
@@ -81,8 +87,8 @@ Postgres, PgBouncer, Valkey, the API, the worker, the SPA, the bundled file stor
 monitoring. A one-shot `migrate` container applies the database migrations before the API and the
 worker start, so there is nothing to run by hand.
 
-On my laptop, with Docker's base images already downloaded, it finished in 36 seconds and left 16
-containers running. Your first run downloads and builds the images, so make a coffee.
+On my laptop, with Docker's base images already downloaded, it finished in 36 seconds. Your first
+run downloads and builds the images, so make a coffee.
 
 ## Step 4: open the app
 
@@ -107,25 +113,35 @@ Grafana, with the stack's metrics and logs, is at http://localhost:3000.
 
 ## How heavy is it?
 
-Right after the start, idle and with an empty database, the 16 containers used 1.6 GB of
-memory in total. Of that, 700 MB was the SPA's Vite dev server, which production replaces with
-static files, and 320 MB was Grafana. The database used 106 MB, the API and the worker about 160 MB
-each. A laptop with 8 GB is fine.
+A laptop with 8 GB is fine. Right after the start, idle and with an empty database, the 16
+containers used 1.6 GB of memory in total. The biggest ones:
+
+| Container                 | Memory       |
+| ------------------------- | ------------ |
+| The SPA's Vite dev server | 700 MB       |
+| Grafana                   | 320 MB       |
+| The API                   | about 160 MB |
+| The worker                | about 160 MB |
+| The database              | 106 MB       |
+
+Production does not run the Vite dev server: it serves the SPA as static files.
 
 ## What if something goes wrong?
 
-- **A port is taken.** Before it starts anything, the start binds every port the project
-  publishes for a moment, and stops when one is busy. Change that port in `infra/envs/.env`
-  (`DB_HOST_PORT`, `KV_HOST_PORT`, `GRAFANA_HOST_PORT`) and run `deno task dev` again.
-- **You use Podman.** Set `CONTAINER_PROVIDER=podman` in the env file and start the proxy with
-  `deno task proxy:start`.
-- **You want the admin panel or the website too.** Add `admin` or `mpa` to `COMPOSE_PROFILES` in
-  the env file. The admin panel then answers at http://admin.localhost ([the three apps](/docs/apps)).
-- **You want sample data.** `deno task db:seed` fills the database with made-up people, groups and
-  notes, plus an administrator; [the development guide](/docs/development) lists the values it
-  needs.
+A port is taken? Before it starts anything, the start binds every port the project publishes for a
+moment, and stops when one is busy. Change that port in `infra/envs/.env` (`DB_HOST_PORT`,
+`KV_HOST_PORT`, `GRAFANA_HOST_PORT`) and run `deno task dev` again.
 
-To stop everything, `deno task compose down`. Your data stays in `.volumes/` for next time.
+On Podman, set `CONTAINER_PROVIDER=podman` in the env file and start the proxy with
+`deno task proxy:start`.
+
+For the admin panel or the website, add `admin` or `mpa` to `COMPOSE_PROFILES` in the env file.
+The admin panel then answers at http://admin.localhost ([the three apps](/docs/apps)).
+
+For sample data, `deno task db:seed` fills the database with made-up people, groups and notes,
+plus an administrator. [The development guide](/docs/development) lists the values it needs.
+
+To stop everything, run `deno task compose down`. Your data stays in `.volumes/` for next time.
 
 ## What next?
 

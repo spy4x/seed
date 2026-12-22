@@ -1,6 +1,9 @@
 import { expect } from "@std/expect"
+import { NAME_MAX_LENGTH } from "@domain/identity"
 import { describe, it } from "@std/testing/bdd"
 import type { SignIn } from "../services/sign-in.ts"
+import type { SignInParts } from "../services/sign-in-parts.ts"
+import { createViewAsOperations } from "../services/view-as.ts"
 import { SecondFactorStatus } from "@spy4x/server/sign-in"
 import { buildAuthData } from "../_testing/fake-auth.ts"
 import {
@@ -23,6 +26,7 @@ import { createAuthRoute } from "./auth.ts"
 import { DEMO_ADMIN_ELSEWHERE } from "../middlewares/admin-host.ts"
 import { PUBLIC_DEMO_ADMIN } from "@server/auth/demo-accounts.ts"
 import { apiError } from "../_testing/api-error.ts"
+import { BOT_CHECK_OFF } from "../_testing/bot-check.ts"
 import {
   anonymousRoutes,
   brokenStore,
@@ -268,6 +272,7 @@ describe("auth routes rate-limit", () => {
         signInDevice: testSignInDevice,
         emailCodeFailures: fakeTotpFailures([]),
         requestEmailCode: () => Promise.resolve(),
+        botCheck: BOT_CHECK_OFF,
       }),
       buildAuthData(),
     )
@@ -369,6 +374,18 @@ describe("auth routes rate-limit", () => {
     expect(await response.json()).toEqual({ secondFactor: "Pending" })
   })
 
+  it(`keeps the view operator behind the pending second factor on GET /auth/me`, async () => {
+    const { app } = buildApp({
+      ...buildAuthData({ session: { secondFactor: SecondFactorStatus.Pending } }),
+      viewAs: { operatorId: 7 },
+    })
+
+    const response = await app.request(`${API_URL}/auth/me`, { headers: sameOriginHeaders })
+
+    expect(response.status).toBe(202)
+    expect(await response.json()).toEqual({ secondFactor: "Pending" })
+  })
+
   it("answers POST /auth/password/check with 202 and no profile while the second factor is pending", async () => {
     const { app } = buildApp(undefined, { secondFactor: SecondFactorStatus.Pending })
 
@@ -399,13 +416,63 @@ describe("auth routes rate-limit", () => {
     const secondFactor of [SecondFactorStatus.NotRequired, SecondFactorStatus.Completed]
   ) {
     it(`answers GET /auth/me with 200 when the second factor is ${SecondFactorStatus[secondFactor]}`, async () => {
-      const { app } = buildApp(buildAuthData({ session: { secondFactor } }))
+      const auth = buildAuthData({ session: { secondFactor } })
+      const { app } = buildApp(auth)
 
-      const response = await app.request(`${API_URL}/auth/me`, { headers: sameOriginHeaders })
+      const response = await app.request(`${API_URL}/auth/me?operatorId=7`, {
+        headers: sameOriginHeaders,
+      })
 
       expect(response.status).toBe(200)
+      expect(await response.json()).toEqual(JSON.parse(JSON.stringify(auth.user)))
     })
   }
+
+  const longest = `A`.repeat(NAME_MAX_LENGTH)
+  for (
+    const [profile, operatorName] of [
+      [{ firstName: ` Ada `, lastName: ` Lovelace ` }, `Ada Lovelace`],
+      [{ firstName: longest, lastName: longest }, `${longest} ${longest}`],
+      [{ firstName: null, lastName: ` Lee ` }, `Lee`],
+      [{ firstName: ` `, lastName: `` }, null],
+      [{ firstName: null, lastName: null }, null],
+      [null, null],
+    ] as const
+  ) {
+    it(`returns only the view operator id and name for ${JSON.stringify(profile)} on GET /auth/me`, async () => {
+      const auth = buildAuthData({ session: { secondFactor: SecondFactorStatus.Completed } })
+      const lookups: number[] = []
+      const signIn = createViewAsOperations({
+        db: {
+          user: {
+            findOne({ id }: { id: number }) {
+              lookups.push(id)
+              return Promise.resolve(profile && { ...profile, email: `private@example.com` })
+            },
+          },
+        },
+      } as SignInParts)
+      const { app } = buildApp({ ...auth, viewAs: { operatorId: 7 } }, { signIn })
+      const response = await app.request(`${API_URL}/auth/me?operatorId=8`, {
+        headers: sameOriginHeaders,
+      })
+      expect(response.status).toBe(200)
+      expect(await response.json()).toEqual({
+        ...JSON.parse(JSON.stringify(auth.user)),
+        viewAs: { operatorId: 7, operatorName },
+      })
+      expect(lookups).toEqual([7])
+    })
+  }
+
+  it(`fails GET /auth/me safely when the view operator lookup throws`, async () => {
+    const { app } = buildApp({ ...buildAuthData(), viewAs: { operatorId: 7 } }, {
+      signIn: { viewAsOperatorName: () => Promise.reject(new Error(`private failure`)) },
+    })
+    const response = await app.request(`${API_URL}/auth/me`, { headers: sameOriginHeaders })
+    expect(response.status).toBe(500)
+    expect(await response.text()).not.toContain(`private failure`)
+  })
 
   it("answers GET /auth/me with 401 without a session", async () => {
     const { app } = buildApp(null)

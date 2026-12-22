@@ -107,7 +107,7 @@ const REASON_MAX = 200
 
 /** The reason a `once` row keeps when an earlier run was cut off before it heard back. */
 export const AUTO_POST_INTERRUPTED =
-  `the last try stopped before Seed heard back, so the post may be there already. Check the channel`
+  `the last try stopped before the channel answered, so the post may be there already. Check the channel`
 
 /** Whether a client's error says the post may exist, as `@spy4x/integrations` words it. */
 export function mayHavePosted(error: string): boolean {
@@ -335,7 +335,7 @@ export function autoPostJob(kind: BlogPostJobKind, deps: AutoPostJobDeps): JobHa
         siteUrl: deps.siteUrl,
         canonical,
         link: withUtmSource(canonical, channelUtmSource(fits)),
-        cover: post.coverFile ? `${deps.siteUrl}/blog/covers/${post.coverFile}` : post.coverUrl,
+        cover: blogCoverUrl(post, deps.siteUrl),
       }
       return { context, lookFirst: attempted }
     })
@@ -380,4 +380,17 @@ export interface AutoPostSetup {
   /** `null` without `MPA_DOMAIN`: every row stays manual. */
   siteUrl: string | null
   posters: Partial<Record<BlogPostJobKind, AutoPoster | null>>
+}
+
+/**
+ * A post's cover as an absolute address: its file on the website, else its own address, else
+ * `null`. An SVG cover file gives the post's JPEG link-preview card instead, since mail apps and
+ * Telegram photos cannot show SVG.
+ */
+export function blogCoverUrl(
+  post: { slug: string; coverFile: string | null; coverUrl: string | null },
+  siteUrl: string,
+): string | null {
+  if (post.coverFile?.endsWith(`.svg`)) return `${siteUrl}/blog/og/${post.slug}.jpg`
+  return post.coverFile ? `${siteUrl}/blog/covers/${post.coverFile}` : post.coverUrl
 }

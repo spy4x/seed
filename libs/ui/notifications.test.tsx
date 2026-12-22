@@ -69,6 +69,24 @@ describe("notifications screen", () => {
     expect(page).toContain("3 hours ago")
   })
 
+  it("writes an unquoted sentence when a group notification lost its group name", () => {
+    const page = renderToString(screen({
+      notifications: [
+        row(4, { kind: "invitation.received", payload: { role: "editor" } }),
+        row(3, { kind: "group.role_changed", payload: { groupName: "  ", to: "admin" } }),
+        row(2, { kind: "group.removed", payload: {} }),
+        row(1, { kind: "group.ownership_received", payload: {} }),
+      ],
+      unreadCount: 4,
+    }))
+    expect(page).toContain("You were invited to join a group.")
+    expect(page).toContain("Your role in a group changed.")
+    expect(page).toContain("You were removed from a group.")
+    expect(page).toContain("You now own a group.")
+    expect(page).not.toContain("“a group”")
+    expect(page).not.toContain("<bdi>")
+  })
+
   it("marks an unread notification by a word, a dot and weight, never by colour alone", () => {
     const root = document.createElement("div")
     root.innerHTML = renderToString(screen({
@@ -78,12 +96,14 @@ describe("notifications screen", () => {
     const [unread, read] = [...root.querySelectorAll("li")]
     expect(unread.getAttribute("data-unread")).toBe("true")
     expect(unread.querySelector(".sr-only")?.textContent).toBe("Unread:")
-    expect(unread.querySelector("[data-e2e=notification-dot]")?.className).toContain("bg-selected")
+    expect(unread.querySelector("[data-e2e=notification-dot]")?.className).toContain(
+      "bg-primary-muted",
+    )
     expect(unread.querySelector("[data-e2e=notification-text]")?.className).toContain("font-medium")
     expect(read.getAttribute("data-unread")).toBe("false")
     expect(read.querySelector(".sr-only")).toBe(null)
     expect(read.querySelector("[data-e2e=notification-dot]")?.className).not.toContain(
-      "bg-selected",
+      "bg-primary-muted",
     )
     expect(read.querySelector("[data-e2e=notification-text]")?.className).not.toContain(
       "font-medium",
@@ -102,8 +122,9 @@ describe("notifications screen", () => {
       expect(link.className).toContain("min-h-14")
       expect(link.contains(item.querySelector("time"))).toBe(true)
     }
-    // `AppFrame` owns the page's width; the screen sets none.
-    expect(root.innerHTML).not.toMatch(/\bmax-w-|\bmx-auto\b/)
+    // `AppFrame` owns the page's width; the screen sets none. `max-w-full` only caps the header's title
+    // at the column.
+    expect(root.innerHTML).not.toMatch(/\bmax-w-(?!full\b)|\bmx-auto\b/)
   })
 
   it("draws a row's keyboard focus as the library's ring inside the row, which the card cannot clip", () => {
@@ -282,6 +303,7 @@ describe("notifications screen in another language", () => {
       { kind: "group.role_changed", payload: { groupName: "Family", from: "viewer", to: "admin" } },
       { kind: "group.removed", payload: { groupName: "Family" } },
       { kind: "group.ownership_received", payload: { groupName: "Family" } },
+      { kind: "group.removed", payload: {} },
       { kind: "guest.reminder", payload: { title: "Keep the note you just wrote", text: "…" } },
       { kind: "account.data_export_ready", payload: { expiresAt: "2026-10-30T00:00:00Z" } },
       { kind: "from.the.future", payload: {} },

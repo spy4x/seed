@@ -13,7 +13,7 @@ import { PageHeader } from "@spy4x/preact-ui/page-header"
 import { ColorField } from "@spy4x/preact-ui/color-field"
 import { TAG_NAME_MAX_LENGTH, type TagColor } from "@domain/tags"
 import { Rich } from "@spy4x/preact-ui/i18n"
-import { ListEmpty, NoGroup, type NotesGroup, userValue } from "./notes-screen.tsx"
+import { ListEmpty, NoGroup, type NotesGroup, userValue, useWaited } from "./notes-screen.tsx"
 import { TagBadge, tagDeleteMessage, type TagRow } from "./tag-parts.tsx"
 import { type Navigate, ScreenForm, TAG_PATHS } from "./progressive.tsx"
 import { useAppText } from "./i18n.ts"
@@ -98,9 +98,6 @@ export function tagMenuActions(
   return { delete: page.deleting ? "deleting" : null }
 }
 
-/** How long a read may take before the page says it is loading, so a fast one never flickers. */
-const LOADING_DELAY_MS = 300
-
 /** The header's back link: to the list, which `navigate` follows without a page load. */
 function useBack(): { href: string; label: string } {
   const t = useAppText()
@@ -164,17 +161,6 @@ export function TagEditorScreen(props: TagEditorScreenProps): JSX.Element {
     )
   }
   return <Editor {...props} group={group} />
-}
-
-/** `true` once `active` has held for `LOADING_DELAY_MS`; `false` again as soon as it ends. */
-export function useWaited(active: boolean): boolean {
-  const [waited, setWaited] = useState(false)
-  useEffect(() => {
-    if (!active) return setWaited(false)
-    const timer = setTimeout(() => setWaited(true), LOADING_DELAY_MS)
-    return () => clearTimeout(timer)
-  }, [active])
-  return waited
 }
 
 /** The form's width: a page with one short form keeps its fields from stretching across the column. */

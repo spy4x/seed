@@ -1,5 +1,5 @@
 import { renderMarkdownSegments } from "@spy4x/platform/universal/markdown"
-import { readingMinutes } from "@spy4x/platform/universal/text"
+import { countWords, readingMinutes } from "@spy4x/platform/universal/text"
 import type {
   BlogPreviewBody,
   BlogPreviewSegment,
@@ -58,12 +58,14 @@ function toBlogProblem(
 }
 
 /**
- * How many words a post's Markdown has, and how many minutes it takes to read: at least one. The
- * blog index reads this for every post without rendering any.
+ * How long a post's Markdown is, and how many minutes it takes to read: at least one. `words` counts
+ * each word and each Chinese or Japanese character as one. The blog index reads this for every post
+ * without rendering any.
  */
 export function blogBodyLength(markdown: string): { words: number; readingMinutes: number } {
+  const { words, cjkCharacters } = countWords(markdown)
   return {
-    words: markdown.match(/\S+/g)?.length ?? 0,
+    words: words + cjkCharacters,
     readingMinutes: readingMinutes(markdown),
   }
 }

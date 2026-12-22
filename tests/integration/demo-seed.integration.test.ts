@@ -18,7 +18,12 @@ import { seedDemo, SeedRefusedError } from "../../apps/worker/demo/seed.ts"
 import { BILLING_AUDIT_EVENTS } from "@domain/billing"
 import { AuthAuditEventType } from "@domain/identity"
 import { readLastBackup } from "@server/jobs/admin-system.ts"
+import { BLOG_PUBLISH_JOB } from "@domain/blog"
+import { PostgresBlogRepository } from "@server/blog/postgres-blog-repository.ts"
+import { JOB_AGGREGATE } from "@server/jobs/jobs.ts"
+import { NOTES_ON } from "@server/notes/setup.ts"
 import { SAMPLE_CATALOG_ITEMS, SAMPLE_CATALOG_SOURCES } from "@server/catalog/sample-catalog.ts"
+import { seedDatabase } from "../../infra/scripts/seed-data.ts"
 import {
   accountOf,
   canSignIn,
@@ -30,6 +35,7 @@ import {
   OPTIONS,
   PASSWORD,
   signUpVisitor,
+  SUBSCRIBERS,
   withSchema,
   workspaceOf,
 } from "./demo.ts"
@@ -130,6 +136,28 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
     expect(counts.activeSessions).toBe(
       data.users.reduce((sum, user) => sum + user.sessions.length, 0),
     )
+    // Claire Hartley gets push notifications on each browser she is signed in on, named after
+    // it, at an address nobody can reach; nobody else has a push device.
+    const pushDevices = await sql<{ name: string; endpoint: string; ownSession: boolean }[]>`
+      SELECT p.device_name AS name, p.endpoint,
+        s.user_id IS NOT NULL AND s.user_id = p.user_id AS "ownSession"
+      FROM user_push_tokens p
+      LEFT JOIN auth_sessions s ON s.id = p.session_id AND s.device_name = p.device_name
+      ORDER BY p.device_name
+    `
+    expect(pushDevices.map(({ name, ownSession }) => ({ name, ownSession }))).toEqual([
+      { name: `Firefox on Windows`, ownSession: true },
+      { name: `Safari on iPhone`, ownSession: true },
+    ])
+    expect(
+      pushDevices.every(({ endpoint }) => endpoint.startsWith(`https://push.example.invalid/`)),
+    )
+      .toBe(true)
+    const [{ claire }] = await sql<{ claire: number }[]>`
+      SELECT COUNT(*)::int AS claire FROM user_push_tokens p JOIN users u ON u.id = p.user_id
+      WHERE u.first_name = 'Claire' AND u.last_name = 'Hartley'
+    `
+    expect(claire).toBe(2)
     // Every fake passkey is a device-bound key of method `passkey` with its row, linked in the
     // audit trail.
     expect(counts.passkeys).toBe(FAKE_PASSKEYS)
@@ -155,6 +183,15 @@ Deno.test("the demo seed fills the database with the fake data", async () => {
         (SELECT COUNT(*)::int FROM catalog_tracking_links) AS links
     `
     expect({ sources, links }).toEqual({ sources: SAMPLE_CATALOG_SOURCES.length, links: 0 })
+    // The sample search counts: queries that found nothing, and picks in every position bucket.
+    const [searches] = await sql<{ empty: number; first: number; last: number }[]>`
+      SELECT COUNT(*) FILTER (WHERE empty > 0)::int AS empty,
+        COUNT(*) FILTER (WHERE picked_1 > 0)::int AS first,
+        COUNT(*) FILTER (WHERE picked_4_plus > 0)::int AS last FROM search_counts
+    `
+    expect(searches.empty).toBeGreaterThan(1)
+    expect(searches.first).toBeGreaterThan(0)
+    expect(searches.last).toBeGreaterThan(0)
   })
 })
 
@@ -300,5 +337,77 @@ Deno.test("the demo seed fails when sign-up refuses an account that does not exi
     await expect(seedDemo(new AppDbBase({ sql }), sql, refused)).rejects.toThrow(SeedRefusedError)
 
     expect((await count(sql)).users).toBe(0)
+  })
+})
+
+Deno.test("the development seed adds a draft and a scheduled post to the blog list, once, and the public demo seed adds neither (#1592)", async (t) => {
+  const seedOptions = { pepper: DEV_OPTIONS.pepper, password: PASSWORD }
+  await t.step(
+    "development seed shows a draft and a scheduled post and queues the publish job",
+    async () => {
+      await withSchema(async (sql) => {
+        await seedDatabase(sql, {
+          dev: true,
+          options: seedOptions,
+          subscribers: SUBSCRIBERS,
+          notes: NOTES_ON,
+          now: NOW,
+        })
+
+        const blog = new PostgresBlogRepository(sql)
+        const list = await blog.list({ status: null, query: `` })
+        expect(list.counts.draft).toBe(1)
+        expect(list.counts.scheduled).toBeGreaterThanOrEqual(1)
+        expect(list.counts.published).toBeGreaterThan(0)
+
+        const draft = list.posts.find((post) => post.status === `draft`)!
+        expect(draft.slug).toBe(`draft-pricing-notes`)
+        expect(draft.publishedAt).toBeNull()
+        expect(draft.publishAt).toBeNull()
+
+        const scheduled = list.posts.find((post) =>
+          post.status === `scheduled` && post.slug === `scheduled-jobs-explained`
+        )
+        expect(scheduled).toBeDefined()
+        expect(scheduled!.publishedAt).toBeNull()
+        expect(new Date(scheduled!.publishAt!).getTime()).toBeGreaterThan(NOW.getTime())
+
+        const jobs = await sql<{ id: string }[]>`
+          SELECT id FROM outbox_events
+          WHERE aggregate_type = ${JOB_AGGREGATE} AND aggregate_id = ${scheduled!.id}
+            AND event_kind = ${BLOG_PUBLISH_JOB}
+        `
+        expect(jobs).toHaveLength(1)
+
+        // Seeding again adds no duplicate draft or scheduled post.
+        await seedDatabase(sql, {
+          dev: true,
+          options: seedOptions,
+          subscribers: SUBSCRIBERS,
+          notes: NOTES_ON,
+          now: NOW,
+        })
+        const again = await blog.list({ status: null, query: `` })
+        expect(again.counts).toEqual(list.counts)
+      })
+    },
+  )
+
+  await t.step("public demo seed adds neither the dev draft nor the scheduled post", async () => {
+    await withSchema(async (sql) => {
+      await seedDatabase(sql, {
+        dev: false,
+        options: seedOptions,
+        subscribers: SUBSCRIBERS,
+        notes: NOTES_ON,
+        now: NOW,
+      })
+
+      const blog = new PostgresBlogRepository(sql)
+      const list = await blog.list({ status: null, query: `` })
+      expect(list.counts.draft).toBe(0)
+      expect(list.posts.some((post) => post.slug === `scheduled-jobs-explained`)).toBe(false)
+      expect(list.counts.published).toBeGreaterThan(0)
+    })
   })
 })

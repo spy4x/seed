@@ -94,6 +94,11 @@ export const ADMIN_PAGE_ACTIONS: Readonly<
     description: `AdminShortcuts.newUploadToken`,
     href: "/api-tokens/upload/new",
   }],
+  "/api-tokens/operator": [{
+    keys: "c",
+    description: `AdminShortcuts.newOperatorToken`,
+    href: "/api-tokens/operator/new",
+  }],
   "/catalog/categories": [
     { keys: "c", description: `AdminShortcuts.addCategory`, href: "/catalog/categories/new" },
   ],
@@ -107,6 +112,7 @@ const PAGE_ACTION_ALIASES: Readonly<Record<string, readonly string[]>> = {
   "AdminShortcuts.addItem": [`new item`, `new product`, `create item`, `новый товар`],
   "AdminShortcuts.addCategory": [`new category`, `create category`, `новая категория`],
   "AdminShortcuts.newUploadToken": [`upload token`, `video token`, `токен загрузки`],
+  "AdminShortcuts.newOperatorToken": [`operator token`, `agent token`, `токен оператора`],
 }
 
 /**

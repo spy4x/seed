@@ -6,12 +6,12 @@ title: "Cómo crear una paleta de comandos Ctrl+K que funcione sin conexión"
 seoTitle: "Cómo crear una paleta de comandos Ctrl+K que funcione sin conexión"
 description: "Una paleta de comandos Ctrl+K debe manejar toda la app, perdonar erratas y la distribución de teclado equivocada, y seguir funcionando sin conexión. Así la construye Seed a partir de una sola lista de comandos."
 tldr:
-  - "Una paleta de comandos debe manejar la app, no solo buscar en ella. Páginas, acciones de crear y ajustes son comandos, y un ajuste cambia en cuanto pulsas Enter."
+  - "Una paleta de comandos debe manejar toda la app. Páginas, acciones de crear y ajustes son comandos, y un ajuste cambia en cuanto pulsas Enter."
   - "Busca por inicio de palabra, admite una errata por palabra y lee la consulta también en la otra distribución de teclado. Así «notse» encuentra Notes y «ntvf», Theme."
   - "Nunca acabes en «No results». Ofrece crear lo que se ha escrito, busca en la copia del dispositivo si el servidor no responde y atenúa lo que necesita conexión."
   - "Que sea una sola lista pura: entra el estado de la app y salen comandos. Las teclas vienen de la única lista de atajos de la app, así que la paleta y el diálogo de atajos nunca discrepan."
 topic: A fondo
-intro: "La paleta Ctrl+K de Seed maneja toda la app, encuentra cosas a pesar de las erratas y de la distribución de teclado equivocada, y sigue funcionando sin red. Esto es lo que hace y el único archivo del que sale."
+intro: "La paleta Ctrl+K de Seed maneja toda la app, encuentra cosas a pesar de las erratas y de la distribución de teclado equivocada, y sigue funcionando sin red. Todo eso sale de un solo archivo."
 relatedFeature: shortcuts
 coverAlt: "Una tecla violeta sin rotular brilla sobre un escritorio junto a un cable desenchufado, y de ella se elevan cuatro tarjetas de papel con una luna, un sol, una página y una casa."
 author: Anton Shubin
@@ -25,10 +25,7 @@ que cumpla tres cosas. Maneja la app: cada página, cada «New…» y cada ajust
 cómo escribe la gente de verdad: una errata, media palabra, la distribución de teclado equivocada. Y
 nunca te deja en un callejón sin salida: si nada coincide, ofrece crear lo que has escrito, y sin
 red busca en la copia que hay en tu dispositivo. En Seed todo eso sale de una sola lista de comandos
-en un solo archivo.
-
-Este artículo es para quien está añadiendo Ctrl+K a su propia app web. Primero enseño lo que hace la
-paleta y después el archivo del que sale, con el código real. Los ejemplos usan la app en inglés.
+en un solo archivo. Los ejemplos usan la app en inglés.
 
 ![La paleta de comandos de Seed con «ntvf» escrito en el campo de búsqueda. La primera fila, resaltada bajo el encabezado Commands, es Theme, con su sección, Settings, en una segunda línea y su valor actual «System» al lado.](/shots/palette-dark-800.webp)
 
@@ -44,15 +41,15 @@ página), Go to (ir a), Create, Settings y Account. Escribe cualquier otra cosa 
 coinciden comparten un solo encabezado, Commands (comandos), cada fila con el nombre de su sección,
 y Create debajo de ellos. Algunas decisiones que salieron bien:
 
-- **Los ajustes actúan al momento.** Escribe `light`, pulsa Enter: la página se vuelve clara y la
-  paleta sigue abierta. Escribe `dark`, Enter, y vuelves a estar como antes. No hace falta ir a una
-  página de ajustes para ver si te gusta.
-- **Las teclas están junto a los comandos.** New note muestra su tecla, N, en su fila. Un atajo de
+- Los ajustes actúan al momento. Escribe `light` y pulsa Enter: la página se vuelve clara y la
+  paleta sigue abierta. Escribe `dark`, Enter, y vuelves a estar como antes. Nunca tienes que ir a
+  una página de ajustes para ver si te gusta.
+- Un comando con tecla la muestra en su fila: New note muestra la N. Un atajo de
   dos teclas, como G y luego N para la página de notas, aparece en el diálogo Keyboard shortcuts,
   que lee la misma lista de comandos. La chuleta ya viene incluida.
-- **`>` significa solo comandos.** Empieza la consulta con `>` y sigue escribiendo: las notas y los
-  grupos dejan de estorbar.
-- **Enter espera la respuesta.** La paleta da una sola respuesta por consulta, notas incluidas. Si
+- Una consulta que empieza por `>` solo busca comandos, así que las notas y los grupos dejan de
+  estorbar.
+- Enter espera la respuesta. La paleta da una sola respuesta por consulta, notas incluidas. Si
   pulsas Enter antes de que el servidor conteste, espera, así que nunca abres la fila que por
   casualidad iba primera hace medio segundo.
 
@@ -95,8 +92,8 @@ coincidir con filas que no tienen nada que ver con lo que querías, y aun así n
 `ntvf` es una palabra. Inicio de palabra más una errata es más estricto, y eso encaja con nombres
 humanos cortos.
 
-Una errata por palabra es el límite. Dos erratas en una palabra no encuentran nada: es un buscador,
-no un adivino. El buscador vive en una librería compartida con licencia MIT,
+Una errata por palabra es el límite. Dos erratas en una palabra no encuentran nada, y me parece
+bien: a partir del segundo error estaría adivinando. El buscador vive en una librería compartida con licencia MIT,
 [`@spy4x/platform`](https://jsr.io/@spy4x/platform), que puedes importar sin el resto de Seed.
 Prepara los nombres de cada comando una sola vez, así que en cada pulsación solo se paga la
 ordenación.
@@ -110,8 +107,7 @@ Escribe `Palette demo`. Nada se llama así, de modo que la sección Create ofrec
 demo”`. Enter abre el formulario de nota nueva con el título ya puesto. Ctrl+Enter se salta el
 formulario: la nota se crea y se abre.
 
-Estas filas se construyen a partir de la consulta, nunca se comparan con ella, así que cualquier
-texto las obtiene:
+Estas filas se construyen a partir de la propia consulta, así que cualquier texto las obtiene:
 
 ```ts
 export function quickCreateRows(context: PaletteContext, query: string): PaletteOption[] {
@@ -129,15 +125,17 @@ export function quickCreateRows(context: PaletteContext, query: string): Palette
 }
 ```
 
-Un viewer que no puede escribir no recibe la fila «New note». La paleta solo ofrece lo que
-ofrecerían los botones de la página.
+Un lector (viewer) que no puede escribir no recibe la fila «New note». La paleta solo ofrece lo
+que ofrecerían los botones de la página.
 
 ## ¿Cómo sigue funcionando sin conexión?
 
-Sin red pueden fallar dos cosas: la búsqueda no tiene a quién preguntar, y algunos comandos no
-tienen quién los ejecute. La paleta resuelve cada una por separado.
+Sin red, la búsqueda no tiene a quién preguntar, y algunos comandos no tienen quién los ejecute.
+La paleta resuelve cada caso por separado.
 
-**La búsqueda recurre al dispositivo.** La app de Seed ya guarda una copia de tus notas en la base
+### La búsqueda recurre a la copia del dispositivo
+
+La app de Seed ya guarda una copia de tus notas en la base
 de datos local del navegador (es
 [la capa offline-first](/blog/offline-first-preact-signals-local-database-sync), en inglés). La
 paleta pregunta primero al servidor, y cuando no puede alcanzarlo busca en esa copia:
@@ -159,7 +157,7 @@ return async (query, signal) => {
 
 Eso es
 [`apps/spa/src/state/search.ts`](https://github.com/spy4x/seed/blob/main/apps/spa/src/state/search.ts).
-Tres detalles importan:
+Alrededor de esa vuelta al dispositivo:
 
 - El encabezado cambia a «Notes on this device» (notas en este dispositivo), para que sepas que la
   respuesta puede ser más antigua que la del servidor.
@@ -173,7 +171,9 @@ comandos, y perdona los mismos despistes. Desconecta la red en la demo, escribe 
 eles y aparece la nota «Palette demo» que creaste más arriba con Ctrl+Enter. También con
 `зфдуееу`, la misma palabra escrita con la distribución rusa.
 
-**Los comandos que necesitan el servidor siguen en la lista.** Sin conexión, «New group» o «Delete
+### Los comandos que necesitan el servidor siguen en la lista, atenuados
+
+Sin conexión, «New group» o «Delete
 my account» podrían desaparecer sin avisar. Entonces te preguntarías si la función existe siquiera.
 En su lugar se quedan donde estaban, atenuados, con «Needs a connection» (necesita conexión) al
 lado:
@@ -203,7 +203,7 @@ function needsServer(context: PaletteContext, option: PaletteOption): PaletteOpt
 New note y New tag no están en esa lista. Funcionan sin conexión: la escritura espera en una cola y
 sale cuando vuelve la conexión.
 
-## ¿Cómo está construida? Una sola lista de comandos
+## ¿Por qué todos los comandos viven en una sola lista pura?
 
 Todo el registro es
 [`libs/ui/palette-commands.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.ts).
@@ -241,9 +241,9 @@ La app la ejecuta con la misma función que llaman sus botones. A la paleta nunc
 segunda implementación de «crear una nota» que se aleje de la de verdad.
 
 Como es pura, sale barata de testear: sin navegador, solo estado que entra y filas que salen. Los
-tests se leen como la lista de funciones, por ejemplo «put Go to Notes first for notse and
-заметки» y «keep each command the server must run listed offline, dimmed with why, and dim none
-online». Están en
+tests se leen como una especificación del producto, por ejemplo «put Go to Notes first for notse
+and заметки» y «keep each command the server must run listed offline, dimmed with why, and dim
+none online». Están en
 [`palette-commands.test.ts`](https://github.com/spy4x/seed/blob/main/libs/ui/palette-commands.test.ts).
 
 El panel de administración tiene la misma paleta. Sus comandos son una segunda lista de 268 líneas,
@@ -252,7 +252,7 @@ y todo lo demás se comparte.
 ## ¿Cómo añade un producto sus propios registros?
 
 Seed es una plantilla de inicio, así que la paleta tiene que encontrar cosas de las que nunca he
-oído hablar: tus facturas, contactos, proyectos. Un producto se los entrega como registros:
+oído hablar, como tus facturas o tus contactos. Un producto se los entrega como registros:
 
 ```ts
 export interface PaletteRecord {

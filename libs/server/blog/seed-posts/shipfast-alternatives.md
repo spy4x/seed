@@ -11,7 +11,7 @@ tldr:
   - Stay with ShipFast if you want Next.js, its community and a launch this weekend.
 topic: Questions
 intro: "ShipFast is a good kit, but it isn't the only one, and it isn't free. I compared seven boilerplates on price, licence, stack, teams and hosting, with a source for every fact."
-cover: covers/shipfast-alternatives.webp
+cover: covers/shipfast-alternatives.svg
 coverAlt: "Seven sailboats of different shapes lined up on calm water, one of them violet."
 author: Anton Shubin
 authorUrl: https://antonshubin.com/about

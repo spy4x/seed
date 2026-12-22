@@ -23,7 +23,7 @@ import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
  * answer carries a token's hash, a device's endpoint or keys or a notification's payload, and that
  * a revoke and a removal change the row and write an audit row naming the operator.
  *
- * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md). It fails when
+ * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when
  * they are missing rather than skipping.
  */
 
@@ -217,21 +217,21 @@ Deno.test("an operator's revoke ends the token and audits it; their own or a pee
   })
 })
 
-Deno.test("a person's devices carry no endpoint or keys; a removal deletes one, audits it and spares a role at or above the operator's", async () => {
+Deno.test("a person's devices are named after their browser and carry no endpoint or keys; a removal deletes one, audits it and spares a role at or above the operator's", async () => {
   await withSchema(async (sql) => {
     const ops = await person(sql, "ops@example.com", UserRole.OPERATOR)
     const ada = await person(sql, "ada@example.com")
     const grace = await person(sql, "grace@example.com")
-    const insert = async (userId: number, deviceId: string) => {
+    const insert = async (userId: number, deviceId: string, deviceName = ``) => {
       const [row] = await sql<{ id: number }[]>`
-        INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh)
+        INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, device_name)
         VALUES (${userId}, ${deviceId}, 'https://push.example.com/capability-path',
-          'auth-key-value', 'p256dh-key-value')
+          'auth-key-value', 'p256dh-key-value', ${deviceName})
         RETURNING id
       `
       return row.id
     }
-    const phone = await insert(ada.id, "device-0000-phone123")
+    const phone = await insert(ada.id, "device-0000-phone123", "Safari on iPhone")
     const laptop = await insert(ada.id, "device-0000-laptop12")
     const graces = await insert(grace.id, "device-0000-grace123")
     const { call, emitted } = buildApp(sql, ops)
@@ -242,7 +242,10 @@ Deno.test("a person's devices carry no endpoint or keys; a removal deletes one, 
     expect(devices.map((device: { id: number }) => device.id).sort()).toEqual(
       [phone, laptop].sort(),
     )
-    expect(devices.find((device: { id: number }) => device.id === phone).label).toBe("phone123")
+    // The device's name, never its id; a device without one gets '' for the screen to translate.
+    const labelOf = (id: number) => devices.find((device: { id: number }) => device.id === id).label
+    expect(labelOf(phone)).toBe("Safari on iPhone")
+    expect(labelOf(laptop)).toBe("")
     for (const secret of ["capability-path", "auth-key-value", "p256dh-key-value", "device-0000"]) {
       expect(listed.text).not.toContain(secret)
     }
@@ -284,6 +287,97 @@ Deno.test("a person's devices carry no endpoint or keys; a removal deletes one, 
       expect(await auditsOf(sql, above.id, AuthAuditEventType.PUSH_DEVICE_REMOVED)).toEqual([])
     }
     expect(emitted).toHaveLength(1)
+  })
+})
+
+Deno.test("an operator reads a person's weekly digest and turns it off: the row goes, one audit row names the operator, and a role at or above theirs, themselves, a missing person and an off digest are refused", async () => {
+  await withSchema(async (sql) => {
+    const ops = await person(sql, "ops@example.com", UserRole.OPERATOR)
+    const ada = await person(sql, "ada@example.com")
+    const grace = await person(sql, "grace@example.com")
+    const db = new AppDbBase({ sql })
+    const setting = { on: true, weekday: 3, hour: 18, timeZone: "Europe/Berlin" } as const
+    await db.weeklyDigest.save(ada.id, setting)
+    await db.weeklyDigest.save(ops.id, setting)
+    const { call } = buildApp(sql, ops)
+    const rows = (userId: number) =>
+      sql<{ n: number }[]>`SELECT count(*)::int AS n FROM weekly_digests WHERE user_id = ${userId}`
+        .then(([row]) => row.n)
+
+    const read = JSON.parse((await call("GET", `/users/${ada.id}/weekly-digest`)).text)
+    expect(read.weeklyDigest).toMatchObject({ on: true, weekday: 3, hour: 18 })
+    expect(JSON.parse((await call("GET", `/users/${grace.id}/weekly-digest`)).text))
+      .toEqual({ weeklyDigest: { on: false } })
+    expect((await call("GET", `/users/999999/weekly-digest`)).status).toBe(404)
+
+    expect((await call("POST", `/users/${ada.id}/weekly-digest/off`)).status).toBe(200)
+    expect(await rows(ada.id)).toBe(0)
+    expect(await auditsOf(sql, ada.id, AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR))
+      .toEqual([{ identifier: `operator:${ops.id}`, ip: "203.0.113.9" }])
+
+    // Off already: 409, and no second audit row.
+    expect((await call("POST", `/users/${ada.id}/weekly-digest/off`)).status).toBe(409)
+    expect(await auditsOf(sql, ada.id, AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR))
+      .toHaveLength(1)
+
+    expect((await call("POST", `/users/999999/weekly-digest/off`)).status).toBe(404)
+    // Their own digest is the person's to change.
+    expect((await call("POST", `/users/${ops.id}/weekly-digest/off`)).status).toBe(403)
+    expect(await rows(ops.id)).toBe(1)
+    for (const role of [UserRole.OPERATOR, UserRole.SUPERVISOR]) {
+      const above = await person(sql, `role-${role}@example.com`, role)
+      await db.weeklyDigest.save(above.id, setting)
+      expect((await call("POST", `/users/${above.id}/weekly-digest/off`)).status).toBe(403)
+      expect(await rows(above.id)).toBe(1)
+      expect(
+        await auditsOf(sql, above.id, AuthAuditEventType.WEEKLY_DIGEST_TURNED_OFF_BY_OPERATOR),
+      ).toEqual([])
+    }
+  })
+})
+
+Deno.test("an operator the session calls ADMIN but who is now demoted, blocked or deleted is refused on a revoke, a device removal and a digest turn-off, and nothing changes", async () => {
+  await withSchema(async (sql) => {
+    const ada = await person(sql, "ada@example.com")
+    const token = await tokenOf(sql, ada, "a".repeat(64))
+    const [{ id: device }] = await sql<{ id: number }[]>`
+      INSERT INTO user_push_tokens (user_id, device_id, endpoint, auth, p256dh, device_name)
+      VALUES (${ada.id}, 'device-0000-phone123', 'https://push.example.com/path', 'auth', 'key', '')
+      RETURNING id
+    `
+    await new AppDbBase({ sql }).weeklyDigest.save(ada.id, {
+      on: true,
+      weekday: 3,
+      hour: 18,
+      timeZone: "Europe/Berlin",
+    })
+    const states = {
+      demoted: (id: number) => sql`UPDATE users SET role = ${UserRole.VIEWER} WHERE id = ${id}`,
+      blocked: (id: number) => sql`UPDATE users SET blocked_at = now() WHERE id = ${id}`,
+      deleted: (id: number) => sql`UPDATE users SET deleted_at = now() WHERE id = ${id}`,
+    }
+    for (const [state, change] of Object.entries(states)) {
+      const ops = await person(sql, `${state}@example.com`, UserRole.ADMIN)
+      await change(ops.id)
+      const { call } = buildApp(sql, ops)
+      const refused = [
+        await call("POST", `/api-tokens/${token}/revoke`),
+        await call("POST", `/users/${ada.id}/devices/${device}/remove`),
+        await call("POST", `/users/${ada.id}/weekly-digest/off`),
+      ].map((response) => response.status)
+      expect({ state, refused }).toEqual({ state, refused: [403, 403, 403] })
+    }
+    const [left] = await sql<
+      { tokens: number; devices: number; digests: number; audits: number }[]
+    >`
+      SELECT
+        (SELECT count(*) FROM api_tokens WHERE id = ${token} AND revoked_at IS NULL)::int AS tokens,
+        (SELECT count(*) FROM user_push_tokens WHERE id = ${device} AND deleted_at IS NULL)::int
+          AS devices,
+        (SELECT count(*) FROM weekly_digests WHERE user_id = ${ada.id})::int AS digests,
+        (SELECT count(*) FROM auth_audits WHERE identifier LIKE '%operator:%')::int AS audits
+    `
+    expect(left).toEqual({ tokens: 1, devices: 1, digests: 1, audits: 0 })
   })
 })
 

@@ -12,6 +12,11 @@ export function handOffAddress(email: string): void {
   handed = email
 }
 
+/** Drops any handed-off address without using it. */
+export function clearHandedOffAddress(): void {
+  handed = null
+}
+
 /** The address handed over, once; `null` when none was, or it was already taken. */
 export function takeHandedOffAddress(): string | null {
   const email = handed

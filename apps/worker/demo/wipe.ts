@@ -21,10 +21,12 @@ export const KEPT_TABLES: readonly string[] = [
   `blog_channels`,
   `blog_post_shares`,
   `blog_share_results`,
-  // A post's video and Short, and an upload of one in progress: the website's, like its posts.
-  // Neither references `users` or `blog_upload_tokens`, which the wipe empties.
+  // A post's video and Short, an upload of one in progress, and where a video was sent: the
+  // website's, like its posts. None references `users` or `blog_upload_tokens`, which the wipe
+  // empties.
   `post_videos`,
   `post_video_uploads`,
+  `post_video_sends`,
   `contact_links`,
   `subscribers`,
   `subscriber_unsubscribes`,

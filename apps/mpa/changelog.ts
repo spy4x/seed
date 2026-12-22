@@ -1,4 +1,5 @@
 import type { ChangeMonth } from "@spy4x/preact-ui/change-list"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { createFormatters } from "@spy4x/time/format"
 import { REPOSITORY_URL } from "./brand.ts"
 import { CHANGELOG_OVERRIDES } from "./changelog-overrides.ts"
@@ -137,7 +138,7 @@ export function changelogPulse(
 ): { last: string; recent: number } | null {
   if (entries.length === 0) return null
   const last = entries.map(({ date }) => date).sort().at(-1)!
-  const since = now.getTime() - 30 * 24 * 60 * 60 * 1000
+  const since = now.getTime() - 30 * ONE_DAY_IN_MILLISECONDS
   const recent = entries.filter(({ date }) => new Date(date).getTime() >= since).length
   return { last, recent }
 }

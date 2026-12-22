@@ -185,6 +185,22 @@ describe(`DataExportRow`, () => {
     expect(document.activeElement === find(`[data-e2e=data-export-request]`)).toBe(true)
   })
 
+  it(`keeps tabIndex=-1 on the export status in every state so scripts can focus it and Tab skips it`, async () => {
+    const states: DataExportRowProps[`exportState`][] = [
+      undefined,
+      null,
+      view(DataExportStatus.Preparing),
+      view(DataExportStatus.Ready),
+      view(DataExportStatus.Expired),
+      view(DataExportStatus.Failed),
+    ]
+    await mount(row({ exportState: states[0] }).node)
+    for (const exportState of states) {
+      await rerender(row({ exportState }).node)
+      expect(find(`[data-e2e=data-export-state]`).getAttribute(`tabindex`)).toBe(`-1`)
+    }
+  })
+
   it(`announces a file in preparation in a live region and offers no action`, async () => {
     const { node } = row({ exportState: view(DataExportStatus.Preparing) })
     await mount(node)

@@ -1,5 +1,5 @@
 import type { ComponentChildren, JSX } from "preact"
-import { Head } from "@spy4x/preact-server"
+import { asset, Head } from "@spy4x/preact-server"
 import type { PublicContactLink } from "@domain/contact-links"
 import type { Language } from "@domain/identity"
 import { DEFAULT_SUBSCRIBER_LIST } from "@domain/subscribers"
@@ -24,7 +24,6 @@ import { FORM_ACTIONS, SCREEN_PATHS } from "@ui/progressive.tsx"
 import { siteEnglishText } from "@ui/site-text.ts"
 import { BLOG_PATH, RSS_PATH } from "./blog.ts"
 import { AUTHOR_URL, REPOSITORY_URL, SITE_ICON, SITE_NAME, TRY_ENTRY } from "./brand.ts"
-import { API_DOCS_PATH } from "./api-docs.ts"
 import { CHANGELOG_PATH } from "./changelog.ts"
 import { CHECKLIST_PATH } from "./launch-checklist.ts"
 import { DOCS_PATH } from "./docs-site.ts"
@@ -227,6 +226,8 @@ export interface SitePageHead {
   ogType?: `website` | `article`
   /** Structured data about the page, such as a FAQ or the software, for its JSON-LD graph. */
   jsonLd?: readonly unknown[]
+  /** The path of the page's Markdown twin, linked from the head: `/docs/deploy.md`. */
+  markdown?: string
 }
 
 /**
@@ -268,7 +269,7 @@ export function languageAlternates(
 export interface SiteFrameProps {
   /**
    * The request's state: the website's own origin for canonical links, the SPA's for actions, and
-   * whether the footer offers the newsletter and the API docs.
+   * whether the footer offers the newsletter.
    */
   state: Pick<
     State,
@@ -276,7 +277,7 @@ export interface SiteFrameProps {
     | "spaOrigin"
     | "demoOrigin"
     | "newsletter"
-    | "notes"
+    | "formTicket"
     | "blog"
     | "blogLanguages"
     | "contactLinks"
@@ -341,7 +342,7 @@ export function SiteFrame(
           description={head.description}
           canonical={`${origin}${localePath(head.oneLanguage ? DEFAULT_LANGUAGE : language, path)}`}
           ogType={head.ogType}
-          ogImage={head.image?.url ?? `${origin}/og/${og}.png`}
+          ogImage={head.image?.url ?? `${origin}${asset(`/og/${og}.png`)}`}
           imageAlt={head.image?.alt ?? ogImageAlt(og)}
           imageWidth={head.image ? head.image.width : OG_IMAGE_SIZE.width}
           imageHeight={head.image ? head.image.height : OG_IMAGE_SIZE.height}
@@ -352,6 +353,9 @@ export function SiteFrame(
           alternates={languageAlternates(origin, path, head)
             .map(({ hreflang, href }) => ({ lang: hreflang, url: href }))}
         />
+        {head.markdown && (
+          <link rel="alternate" type="text/markdown" href={`${origin}${head.markdown}`} />
+        )}
         {blog && (
           <link
             rel="alternate"
@@ -414,6 +418,8 @@ export function SiteFrame(
                 href={spa.try}
                 rel={TRY_REL}
                 size="sm"
+                // The home page's hero has the one primary demo button.
+                variant={path === `/` ? `outline` : `primary`}
                 data-e2e="site-try-demo"
                 data-umami-event="try-demo"
                 data-umami-event-from="header"
@@ -434,8 +440,10 @@ export function SiteFrame(
             <p class="text-sm text-muted">{t.t(`SiteFooter.pitch`)}</p>
           </div>
         }
-        groups={footerGroups(t, href, path, spa, blog, state.notes, state.contactLinks ?? [])}
-        aside={state.newsletter && footerNewsletter ? <FooterNewsletter /> : undefined}
+        groups={footerGroups(t, href, path, spa, blog, state.contactLinks ?? [])}
+        aside={state.newsletter && footerNewsletter
+          ? <FooterNewsletter ticket={state.formTicket} />
+          : undefined}
         bottom={
           <div class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <p>
@@ -592,8 +600,7 @@ export function sectionLinks(
 
 /**
  * The footer's link columns: the product, the source, the person and rules behind it, and, once the
- * operator has added any, the contact links. The Blog link is there once a post is live, and the
- * API docs link while the notes are on.
+ * operator has added any, the contact links. The Blog link is there once a post is live.
  */
 function footerGroups(
   t: Translator<string>,
@@ -601,7 +608,6 @@ function footerGroups(
   path: string,
   spa: { signIn: string; try: string },
   blog: boolean,
-  notes: boolean,
   contactLinks: readonly PublicContactLink[],
 ): SiteFooterGroup[] {
   const contact: SiteFooterGroup[] = contactLinks.length > 0
@@ -615,11 +621,14 @@ function footerGroups(
       title: t.t(`SiteFooter.product`),
       links: [
         { label: t.t(`SiteNav.features`), href: href(`/features`) },
+        // Seed's own site: see docs/start-a-product.md
+        { label: t.t(`SiteFooter.builtWith`), href: href(`/built-with`) },
         { label: t.t(`SiteFooter.admin`), href: href(`/admin`) },
         ...(blog ? [{ label: t.t(`SiteNav.blog`), href: href(BLOG_PATH) }] : []),
         // Seed's own site: see docs/start-a-product.md
         { label: t.t(`SiteNav.compare`), href: href(`/compare`) },
         { label: t.t(`SiteNav.pricing`), href: href(`/pricing`) },
+        { label: t.t(`GetApp.navLink`), href: href(`/app`) },
         // The library's footer links take no `rel`; the app's robots.txt keeps crawlers off `/try`.
         { label: t.t(`SiteFrame.tryDemo`), href: spa.try },
         { label: t.t(`SiteFooter.signIn`), href: spa.signIn },
@@ -632,7 +641,6 @@ function footerGroups(
         { label: t.t(`SiteFooter.issue`), href: `${REPOSITORY_URL}/issues`, external: true },
         { label: t.t(`SiteFooter.quickStart`), href: section(`/`, `quick-start`) },
         { label: t.t(`SiteFooter.docs`), href: href(DOCS_PATH) },
-        ...(notes ? [{ label: t.t(`SiteFooter.apiDocs`), href: href(API_DOCS_PATH) }] : []),
         { label: t.t(`SiteFooter.changelog`), href: href(CHANGELOG_PATH) },
         { label: t.t(`SiteFooter.checklist`), href: href(CHECKLIST_PATH) },
         { label: t.t(`SiteFooter.status`), href: section(`/features`, `status`) },
@@ -658,13 +666,13 @@ function footerGroups(
 }
 
 /** The footer's newsletter: a heading, one line on what it sends, and {@link NewsletterForm}. */
-function FooterNewsletter(): JSX.Element {
+function FooterNewsletter({ ticket }: { ticket?: string }): JSX.Element {
   const { t } = useSite()
   return (
     <section aria-labelledby="footer-news" class="flex flex-col gap-3">
       <h2 id="footer-news" class="text-sm font-semibold">{t.t(`FooterNewsletter.title`)}</h2>
       <p class="text-sm text-muted">{t.t(`FooterNewsletter.lead`, { site: SITE_NAME })}</p>
-      <NewsletterForm id="footer" />
+      <NewsletterForm id="footer" ticket={ticket} />
     </section>
   )
 }
@@ -674,8 +682,11 @@ function FooterNewsletter(): JSX.Element {
  * page's language, so it works without JavaScript and answers in that language. `id` names its
  * field (`<id>-email`) and its `data-e2e` hooks, so two forms never share an id; a page shows at
  * most one besides the footer's, and hides the footer's then (`SiteFrameProps.footerNewsletter`).
+ * `ticket` is the page view's `State.formTicket`, posted as a hidden field when there is one.
  */
-export function NewsletterForm({ id }: { id: string }): JSX.Element {
+export function NewsletterForm(
+  { id, ticket }: { id: string; ticket?: string },
+): JSX.Element {
   const { t, href, language } = useSite()
   return (
     <form
@@ -687,6 +698,7 @@ export function NewsletterForm({ id }: { id: string }): JSX.Element {
       {honeypotField(HONEYPOT_FIELD_NAME, t.t(`NewsletterForm.honeypot`))}
       <input type="hidden" name="list" value={DEFAULT_SUBSCRIBER_LIST} />
       <input type="hidden" name="language" value={language} />
+      {ticket && <input type="hidden" name="ticket" value={ticket} />}
       <label for={`${id}-email`} class="sr-only">{t.t(`NewsletterForm.email`)}</label>
       <Input
         id={`${id}-email`}

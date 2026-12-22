@@ -212,6 +212,7 @@ function sharingOf(rows: AdminBlogShareRow[] = ROWS): AdminBlogSharingResponse {
     },
     hasChannels: true,
     linkedinExpiresAt: null,
+    autoPostMissingKeys: {},
     rows,
     visits: { setup: true, missing: [], readAt: NOW, stale: false },
   }
@@ -559,10 +560,42 @@ describe("the sharing checklist", () => {
     expect(calls).toEqual([["retryPost", auto.id]])
   })
 
+  it("names only the env key the server lacks on a row waiting for keys, and says to press Try again", async () => {
+    const auto = { ...TELEGRAM, autoPost: true }
+    const waiting = shareOf(auto.id, {
+      status: "todo",
+      sharedAt: null,
+      automatic: true,
+      error: "key-missing",
+    })
+    const rows = [rowOf(auto, "todo", { text: "Seed is out", share: waiting })]
+    const sharing = { ...sharingOf(rows), autoPostMissingKeys: { telegram: ["MPA_DOMAIN"] } }
+    await mount(<AdminBlogSharingScreen {...props([], { sharing })} />)
+    const note = find("[data-e2e=blog-share-key-missing]", rowFor(auto)).textContent
+    expect(note).toBe(
+      "Waiting for MPA_DOMAIN in the server's env file. Once set, deploy and press “Try again”. Until then, post it yourself.",
+    )
+    expect(find("[data-e2e=blog-share-retry]", rowFor(auto)).textContent).toBe("Try again")
+  })
+
+  it("names all of the kind's keys on a row waiting for keys the server no longer lacks", async () => {
+    const auto = { ...TELEGRAM, autoPost: true }
+    const waiting = shareOf(auto.id, {
+      status: "todo",
+      sharedAt: null,
+      automatic: true,
+      error: "key-missing",
+    })
+    const rows = [rowOf(auto, "todo", { text: "Seed is out", share: waiting })]
+    await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
+    expect(find("[data-e2e=blog-share-key-missing]", rowFor(auto)).textContent)
+      .toContain("TELEGRAM_BOT_TOKEN")
+  })
+
   it("shows no automatic note on a channel with Post automatically off", async () => {
     const rows = [rowOf(TELEGRAM, "todo", { text: "Seed is out", posting: false })]
     await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
-    expect(rowFor(TELEGRAM).textContent).not.toContain("Posts automatically")
+    expect(rowFor(TELEGRAM).querySelector("[data-e2e=blog-share-key-missing]")).toBeNull()
     expect(rowFor(TELEGRAM).querySelector("[data-e2e=blog-share-retry]")).toBeNull()
   })
 
@@ -598,7 +631,7 @@ describe("the sharing checklist", () => {
     expect(find("[data-e2e=blog-share-auto-idle]", rowFor(auto)).textContent).toBe(
       "Nothing is queued to post here. Post it now, or post it yourself and mark it posted.",
     )
-    expect(rowFor(auto).textContent).not.toContain("Posts automatically")
+    expect(rowFor(auto).querySelector("[data-e2e=blog-share-key-missing]")).toBeNull()
     const now = find("[data-e2e=blog-share-retry]", rowFor(auto))
     expect(now.textContent).toBe("Post now")
     await clickOn(now)
@@ -617,7 +650,7 @@ describe("the sharing checklist", () => {
     await mount(<AdminBlogSharingScreen {...props([], { sharing, now: Date.parse(NOW) })} />)
     expect(find("[data-e2e=blog-linkedin-sign-in]", rowFor(linkedin)).dataset.state)
       .toBe("expired")
-    expect(rowFor(linkedin).textContent).not.toContain("Posts automatically")
+    expect(rowFor(linkedin).querySelector("[data-e2e=blog-share-key-missing]")).toBeNull()
     expect(rowFor(linkedin).querySelector("[data-e2e=blog-share-auto-idle]")).toBeNull()
     expect(rowFor(linkedin).querySelector("[data-e2e=blog-share-retry]")).toBeNull()
   })
@@ -660,7 +693,7 @@ describe("the sharing checklist", () => {
     const rows = [rowOf(auto, "todo", { text: "Seed is out", share: failed })]
     await mount(<AdminBlogSharingScreen {...props([], { sharing: sharingOf(rows) })} />)
     const primary = [...rowFor(auto).querySelectorAll("button, a")]
-      .filter((control) => control.className.includes("bg-accent-900"))
+      .filter((control) => control.className.includes("bg-primary-fill"))
       .map((control) => control.getAttribute("data-e2e"))
     expect(primary).toEqual(["blog-share-retry"])
   })
