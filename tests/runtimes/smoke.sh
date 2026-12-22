@@ -149,6 +149,8 @@ for runtime in $RUNTIMES; do
     { tail -n 40 "$SCRATCH/api.log"; exit 1; }
   echo "API: health, guest and WebSocket"
 
+  # Clear the previous marker before polling can race the background worker's redirection.
+  : >"$SCRATCH/worker.log"
   "${worker[@]}" >"$SCRATCH/worker.log" 2>&1 &
   PIDS+=($!)
   for _ in $(seq 1 120); do
