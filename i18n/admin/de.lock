@@ -697,6 +697,7 @@ AdminBlogEditor.willEmail	fb694f7099be66cb
 AdminBlogEditor.wordsRead	4a076103425d828f
 AdminBlogEditor.write	3f00927a719345ed
 AdminBlogHistory.body	6ccaa6415b5ee449
+AdminBlogHistory.current	e0d1b68224bf0b31
 AdminBlogHistory.empty	729f08042d49c450
 AdminBlogHistory.restore	0570daa12fe55db8
 AdminBlogHistory.restored	019a061dbda2267d
