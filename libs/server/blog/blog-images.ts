@@ -42,10 +42,11 @@ export async function addBlogImage(
 ): Promise<boolean> {
   const { id, bytes, contentType } = input
   const key = blogImageObjectKey(id)
+  const lock = sql`SELECT pg_advisory_xact_lock(hashtextextended(${`blog-image:${id}`}, 0))`
   let stored = false
   try {
     return await sql.begin(async (tx) => {
-      await tx`SELECT pg_advisory_xact_lock(hashtextextended(${`blog-image:${id}`}, 0))`
+      await tx`${lock}`
       const [known] = await tx<{ blog: boolean }[]>`
         SELECT EXISTS (SELECT 1 FROM blog_images WHERE id = ${id}) AS blog FROM images
         WHERE id = ${id}
@@ -69,8 +70,15 @@ export async function addBlogImage(
       return true
     }) as boolean
   } catch (error) {
-    // Nothing points at bytes a failed transaction stored.
-    if (stored) await files.delete(key).catch(() => {})
+    // Rollback released the lock. A retry may already own these bytes, or the commit may have
+    // succeeded and only its response was lost. Keep the lock through deletion too.
+    if (stored) {
+      await sql.begin(async (tx) => {
+        await tx`${lock}`
+        const [image] = await tx`SELECT 1 FROM blog_images WHERE id = ${id}`
+        if (!image) await files.delete(key)
+      }).catch(() => {})
+    }
     throw error
   }
 }

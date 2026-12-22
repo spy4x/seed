@@ -162,6 +162,54 @@ Deno.test(`an id another kind of image holds is refused, and nothing is stored`,
   })
 })
 
+Deno.test(`a failed upload cannot delete a retry's bytes during cleanup`, async () => {
+  await withSchema(async (sql, actor) => {
+    const store = memoryFiles()
+    const id = uuidV7()
+    const input = { id, bytes: PNG, contentType: `image/png` }
+    let retried = false
+    const files = {
+      ...store.files,
+      async delete(key: string) {
+        // A retry can replace the object before this deletion only if it can take the lock.
+        const [{ available }] = await sql`
+          SELECT pg_try_advisory_xact_lock(hashtextextended(${`blog-image:${id}`}, 0)) AS available
+        `
+        if (available) retried = await addBlogImage(sql, store.files, input, actor)
+        await store.files.delete(key)
+      },
+    }
+    // Overflow created_by after the object was stored.
+    await expect(addBlogImage(sql, files, input, { ...actor, userId: 2 ** 31 })).rejects.toThrow()
+    expect(store.deleted).toEqual([blogImageObjectKey(id)])
+    if (!retried) expect(await addBlogImage(sql, store.files, input, actor)).toBe(true)
+    expect(await store.read(blogImageObjectKey(id))).toEqual(PNG)
+  })
+})
+
+Deno.test(`a lost commit response keeps the uploaded image for a retry`, async () => {
+  await withSchema(async (sql, actor) => {
+    const store = memoryFiles()
+    const input = { id: uuidV7(), bytes: PNG, contentType: `image/png` }
+    let first = true
+    const connection = new Proxy(sql, {
+      get(target, property) {
+        if (property !== `begin` || !first) return Reflect.get(target, property)
+        first = false
+        return async (body: (tx: postgres.TransactionSql) => Promise<boolean>) => {
+          await target.begin(body)
+          throw new Error(`lost commit response`)
+        }
+      },
+    })
+    await expect(addBlogImage(connection, store.files, input, actor)).rejects.toThrow(
+      `lost commit response`,
+    )
+    expect(await addBlogImage(sql, store.files, input, actor)).toBe(false)
+    expect(await store.read(blogImageObjectKey(input.id))).toEqual(PNG)
+  })
+})
+
 Deno.test(`a store that fails stores nothing and keeps no row`, async () => {
   await withSchema(async (sql, actor) => {
     const store = memoryFiles()
