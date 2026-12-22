@@ -78,7 +78,7 @@ export const GROUPS: TestGroup[] = [
       `infra/deploy/include.txt,infra/compose,infra/configs/garage.toml,infra/postgres,` +
       `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
       `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
-      `.woodpecker/release.yml,.woodpecker/deploy.yml.example`,
+      `.woodpecker/release.yml,.woodpecker/deploy.yml.example,tests,playwright.config.ts`,
     ],
     paths: [
       `tests/api-error-shape.test.ts`,
@@ -145,7 +145,6 @@ export const GROUPS: TestGroup[] = [
       `tests/monitoring-alerts.test.ts`,
     ],
   },
-  // infra/scripts is left out of the other tools (deno.jsonc "exclude"); its tests run here.
   {
     flags: [
       `--allow-read=infra/envs,infra/compose/compose.shared.yml,deno.jsonc,tests,infra/scripts/init.ts`,
@@ -179,7 +178,11 @@ export const GROUPS: TestGroup[] = [
   },
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-env`, `--allow-run=deno`],
-    paths: [`tests/db-reset-main.test.ts`, `tests/worker-demo-admins.test.ts`],
+    paths: [
+      `tests/check-types.test.ts`,
+      `tests/db-reset-main.test.ts`,
+      `tests/worker-demo-admins.test.ts`,
+    ],
   },
   {
     flags: [

@@ -17,7 +17,7 @@ import { browserKeys, fakePushService } from "@server/push/testing.ts"
 import { generateVapidKeyPair } from "@spy4x/integrations/push"
 
 /**
- * A password reset removes every push subscription of the account (#409), against a real Postgres
+ * A password reset removes every push subscription of the account, against a real Postgres
  * built from schema.sql. The case it closes: somebody signs up first with the owner's address and
  * switches notifications on in their own browser; after the owner takes the account back with a
  * reset link, that browser must not get the account's notifications any more. Needs "DB_HOST",
