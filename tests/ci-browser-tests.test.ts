@@ -628,7 +628,14 @@ Deno.test("a pull request or title edit that changes only files the browser step
 Deno.test("a pull request or title edit that changes the apps, libs, i18n or e2e runs both browser steps, and a guide or the demo video runs browser only", async () => {
   const ci = await browserWorkflow()
   for (const event of [`pull_request`, `pull_request_metadata`]) {
-    for (const file of [`apps/admin/src/a.ts`, `libs/ui/a.tsx`, `i18n/en.ts`, `e2e/admin.e2e.ts`]) {
+    const both = [
+      `apps/admin/src/a.ts`,
+      `libs/ui/a.tsx`,
+      `i18n/en.ts`,
+      `e2e/admin.e2e.ts`,
+      `tests/stack-database.ts`, // the browser scripts create and drop their databases with it
+    ]
+    for (const file of both) {
       const ran = stages(ci, event, `main`, [file]).flat()
       expect({ event, file, both: [`browser`, `e2e-smoke`].filter((name) => ran.includes(name)) })
         .toEqual({ event, file, both: [`browser`, `e2e-smoke`] })

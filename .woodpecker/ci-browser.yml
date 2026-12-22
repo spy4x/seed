@@ -55,8 +55,8 @@ labels:
 variables:
   # What `e2e-smoke` reads: the apps, the libraries, the catalogs and the specs, the scripts
   # `deno task e2e:local` runs (infra/scripts/e2e-local*, heavy.sh) and those it starts (the
-  # migration, the web push keys), the manifests, the lockfile and this file. A pull request that
-  # changes none of them (a backup script, a guide) skips `e2e-smoke`.
+  # migration, the web push keys, the run's own database), the manifests, the lockfile and this
+  # file. A pull request that changes none of them (a backup script, a guide) skips `e2e-smoke`.
   - &smoke_paths
     - apps/**
     - libs/**
@@ -66,6 +66,7 @@ variables:
     - infra/scripts/heavy.sh
     - infra/scripts/db-migrate.ts
     - infra/scripts/vapid-keys-create.ts
+    - tests/stack-database.ts
     - playwright.config.ts
     - deno.jsonc
     - deno.lock
@@ -84,6 +85,7 @@ variables:
     - infra/scripts/heavy.sh
     - infra/scripts/db-migrate.ts
     - infra/scripts/vapid-keys-create.ts
+    - tests/stack-database.ts
     - playwright.config.ts
     - deno.jsonc
     - deno.lock
@@ -103,9 +105,10 @@ variables:
 steps:
   ready:
     # Runs on every event of this workflow, whatever changed: a pull request that changes no file
-    # the browser steps read (only a backup script, say) skips every other step here, and a workflow left with no step posts no status, so
-    # the `ci/woodpecker/pr/ci-browser` check branch protection requires would never arrive. The
-    # image is the one `check` in ci.yml pulls, so the host has it and the step takes seconds.
+    # the browser steps read (only a backup script, say) skips every other step here, and a
+    # workflow left with no step posts no status, so the `ci/woodpecker/pr/ci-browser` check branch
+    # protection requires would never arrive. The image is the one `check` in ci.yml pulls, so the
+    # host has it and the step takes seconds.
     image: denoland/deno:2.9.7@sha256:fa335acdf6b72106eda2cb6a8cb5f4187e7630e357467489db4b2e7352d5e432
     commands:
       - echo "ci-browser runs the browser steps whose files changed"
