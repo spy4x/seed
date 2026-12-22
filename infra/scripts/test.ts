@@ -117,6 +117,7 @@ export const GROUPS: TestGroup[] = [
       `tests/spa-reads.test.ts`,
       `tests/spacing.test.ts`,
       `tests/test-catalog-boundary.test.ts`,
+      `tests/ui-arrows.test.ts`,
       `tests/ui-boundary.test.ts`,
     ],
   },

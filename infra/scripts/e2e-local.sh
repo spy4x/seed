@@ -493,6 +493,8 @@ getent hosts app.localhost >/dev/null 2>&1 ||
 # named. It lives inside the checkout so `@playwright/test` resolves through this node_modules.
 mkdir -p "$COPY_DIR"
 cp -r e2e/fixtures "$COPY_DIR/fixtures"
+# The copy sits two folders deeper, so a fixture's import of a repository module follows.
+sed -i -e 's#from "\.\./\.\./#from "../../../../#' "$COPY_DIR"/fixtures/*.ts*
 LAUNCH=""
 [ -n "${E2E_CHROMIUM:-}" ] && LAUNCH="launchOptions: { executablePath: \"$E2E_CHROMIUM\" },"
 cat >"$COPY_DIR/playwright.config.ts" <<CONFIG
