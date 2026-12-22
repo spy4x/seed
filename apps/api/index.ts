@@ -52,6 +52,7 @@ import {
 import { createAdminBlogUploadTokensRoute } from "./routes/admin/blog-upload-tokens.ts"
 import { createBlogVideosRoute } from "./routes/admin/blog-videos.ts"
 import { createOperatorMcpRoute } from "./routes/admin/operator-mcp.ts"
+import { readSystemSnapshot } from "./routes/admin/system.ts"
 import { createAdmin } from "./services/admin.ts"
 import {
   type BlogUploadTokensOptions,
@@ -391,6 +392,15 @@ app.route(
     limitByToken: tokenRateLimits.byToken,
   }),
 )
+const systemOptions = {
+  limit: rateLimits.normal,
+  now: () => new Date(),
+  cacheConnected: isCacheConnected,
+  fileStoreReachable: config.files ? files.isReachable : null,
+  build: config.build,
+  signUp: config.signUp,
+  botCheck: botCheck.enabled,
+}
 // The operator MCP server, also before the operator area: it takes an operator token only.
 app.route(
   "/admin/mcp",
@@ -398,6 +408,14 @@ app.route(
     lookup: (c, presented) => operatorTokens.lookup(c, presented),
     audit: (...row) => db.operatorTokens.audit(...row),
     jobs: { list: (filter, match) => db.adminJobs.list(filter, match) },
+    system: () =>
+      readSystemSnapshot({
+        ...systemOptions,
+        system: { ...db.adminSystem, databaseConnected: () => db.isConnected() },
+      }),
+    groups: (filter, size) => db.adminGroups.list(filter, size, billingSetup.graceDays),
+    recentAudit: (filter, size) => db.adminAudit.list(filter, size, null),
+    stats: () => db.admin.stats(systemOptions.now()),
     users: createAdmin({
       db,
       pageSize: ADMIN_USERS_PAGE_SIZE,
@@ -419,18 +437,12 @@ app.route(
       siteUrl,
       linkedinExpiresAt: readLinkedinExpiry(processEnv),
       autoPostMissingKeys: missingAutoPostKeys(processEnv),
-      limit: rateLimits.normal,
+      ...systemOptions,
       thumbnailLimit: rateLimits.thumbnail,
       resetByAddress: rateLimits.resetByAddress,
       emit,
-      now: () => new Date(),
       cursorSecret: config.authCookieSecret,
-      cacheConnected: isCacheConnected,
-      fileStoreReachable: config.files ? files.isReachable : null,
       readFile: files.read,
-      build: config.build,
-      signUp: config.signUp,
-      botCheck: botCheck.enabled,
       billing: billingSetup,
       catalog: catalogSetup,
       notes: config.notes,

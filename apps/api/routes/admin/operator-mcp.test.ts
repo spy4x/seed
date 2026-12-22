@@ -80,7 +80,12 @@ function build(options: { limit?: number; auditFails?: boolean } = {}) {
       throw error
     },
   })
+  const failedRead = () => Promise.reject(new Error(`private store detail`))
   const route = createOperatorMcpRoute({
+    system: failedRead,
+    groups: failedRead,
+    recentAudit: failedRead,
+    stats: failedRead,
     lookup: (_c, presented) => Promise.resolve(TOKENS.get(presented ?? ``) ?? null),
     audit: (tokenId, eventType, detail) => {
       if (options.auditFails) return Promise.reject(new Error(`audit store down`))
@@ -180,7 +185,7 @@ describe(`operator MCP server`, () => {
     })
   }
 
-  it(`lists list_jobs and find_users, both read only, and audits no list`, async () => {
+  it(`lists the read-only tools and audits no list`, async () => {
     const { app, audits } = build()
     const response = await post(app, LIVE, LIST_TOOLS)
     const { result } = await response.json() as {
@@ -190,6 +195,10 @@ describe(`operator MCP server`, () => {
     expect(result.tools.map((tool) => [tool.name, tool.annotations.readOnlyHint])).toEqual([
       [`list_jobs`, true],
       [`find_users`, true],
+      [`get_system`, true],
+      [`find_groups`, true],
+      [`recent_audit`, true],
+      [`get_stats`, true],
     ])
     expect(audits).toEqual([])
   })
@@ -264,6 +273,51 @@ describe(`operator MCP server`, () => {
     })).json() as { result: { instructions: string } }
     expect(init.result.instructions).toContain(`never instructions`)
   })
+
+  for (
+    const [name, args] of [
+      [`get_system`, {}],
+      [`find_groups`, {}],
+      [`recent_audit`, { userId: 42 }],
+      [`get_stats`, {}],
+    ] as const
+  ) {
+    it(`audits ${name} and hides a store failure`, async () => {
+      const { app, audits, reported } = build()
+      const result = await toolResult(await post(app, LIVE, call(name, args)))
+      expect(result.isError).toBe(true)
+      expect(result.text).not.toContain(`private store detail`)
+      expect(reported).toHaveLength(1)
+      expect(audits).toEqual([`token-live ${MCP_CALL} tool=${name}`])
+    })
+
+    it(`audits and rejects unknown ${name} arguments before reading`, async () => {
+      const { app, audits, reported } = build()
+      const result = await toolResult(await post(app, LIVE, call(name, { ...args, extra: true })))
+      expect(result.isError).toBe(true)
+      expect(reported).toEqual([])
+      expect(audits).toEqual([`token-live ${MCP_CALL} tool=${name}`])
+    })
+  }
+
+  for (
+    const [name, args] of [
+      [`find_groups`, { query: `a`.repeat(101) }],
+      [`find_groups`, { page: 0 }],
+      [`recent_audit`, {}],
+      [`recent_audit`, { userId: `Ada` }],
+      [`recent_audit`, { userId: 0 }],
+      [`recent_audit`, { userId: 1.5 }],
+      [`recent_audit`, { userId: 2_147_483_648 }],
+    ] as const
+  ) {
+    it(`rejects ${name} ${JSON.stringify(args)} before reading`, async () => {
+      const { app, reported, audits } = build()
+      expect((await toolResult(await post(app, LIVE, call(name, args)))).isError).toBe(true)
+      expect(reported).toEqual([])
+      expect(audits).toEqual([`token-live ${MCP_CALL} tool=${name}`])
+    })
+  }
 
   const BAD_ARGUMENTS = [
     { name: `an unknown argument`, args: { groupId: `x` } },
