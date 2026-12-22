@@ -73,10 +73,11 @@ never shows the file, its name, its cells, or the options and choices a person g
 | `UNDONE`     | The batch was removed the way its kind removes records (notes go to the trash). |
 
 The file's bytes are kept in `imports.file` only while they are needed. They are dropped, with the
-preview's first 20 rows (`imports.sample`), when the import is saved or fails, and the nightly cleanup deletes every import not saved a day after its
-upload, with its file, one waiting in `NEEDS_INPUT` included. A `READY` or `NEEDS_INPUT` import
-the person cancels is deleted at once, with its file; no job waits on either status, so none is
-left behind. Saved and undone imports stay until their group or their uploader goes.
+preview's first 20 rows (`imports.sample`), when the import is saved or fails, and the nightly
+cleanup deletes every import not saved a day after its upload, with its file, one waiting in
+`NEEDS_INPUT` included. A `READY` or `NEEDS_INPUT` import the person cancels is deleted at once,
+with its file; no job waits on either status, so none is left behind. Saved and undone imports stay
+until their group or their uploader goes.
 
 ## The API
 
@@ -95,8 +96,8 @@ Under `/api/groups/:groupId/imports`, over HTTP only, because a file is an uploa
 
 A mapping is the field's key to the zero-based column: `{ "title": 0, "body": 1 }`. A field the
 kind lacks, a column past the file and an unmapped required field are refused with 400 before
-anything is queued. `options`, `choices` and `keep` are optional, and a check of a kind with a review also
-answers `reviews`: see "Options, review and choices" below.
+anything is queued. `options`, `choices` and `keep` are optional, and a check of a kind with a
+review also answers `reviews`: see "Options, review and choices" below.
 
 A check and a save of a read import read the stored file and hold all its rows in memory, so the
 API caps those reads (`readLimit` in `apps/api/features/imports/handlers.ts`): one check and one
