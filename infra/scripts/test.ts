@@ -9,8 +9,8 @@
  * - File or folder paths (`deno task test apps/api/routes/auth.test.ts --filter=429`): runs them
  *   with their group's permissions and prints everything. Other `-` arguments go to `deno test`.
  * - A full run first fails, naming each one, when a test file in the repository is in no group.
- * - On a Woodpecker pull request, a full run tests only the files whose imports reach a change
- *   (`relatedFlags` below).
+ * - On a Woodpecker pull request or with `--changed` locally, eligible groups run only tests
+ *   whose imports reach a change (`relatedFlags` below).
  */
 
 /** One `deno test` run: its permission flags and the files and folders it tests. */
@@ -51,11 +51,15 @@ export const GROUPS: TestGroup[] = [
       `apps/admin/src`,
       `apps/worker`,
       `apps/healthcheck.test.ts`,
-      `bench`,
       `libs`,
       `e2e/fixtures`,
     ],
     ignore: TIMING_SENSITIVE,
+  },
+  // Starts processes and stops them with `Deno.kill`.
+  {
+    flags: [...APP_FLAGS, `--allow-write`, `--allow-run`],
+    paths: [`bench`],
   },
   { flags: APP_FLAGS, paths: TIMING_SENSITIVE, serial: true },
   // Fresh reads its build id from DENO_DEPLOYMENT_ID, GITHUB_SHA or CI_COMMIT_SHA when it loads.
@@ -68,74 +72,74 @@ export const GROUPS: TestGroup[] = [
     ignore: [`apps/mpa/changelog-start.test.ts`],
   },
   {
-    flags: [`--allow-read`, `--allow-write`, `--allow-run=git`],
+    flags: [`--allow-read`, `--allow-write`, `--allow-run=git`, `--allow-env=GIT_DIR`],
     paths: [`apps/mpa/changelog-start.test.ts`],
   },
-  // Each test below reads files, so it runs with its own read grant.
+  // These scans always run together on a pull request. Limit reads to their combined inputs.
   {
-    flags: [`--allow-read=apps,libs`],
-    paths: [`tests/spacing.test.ts`, `tests/test-catalog-boundary.test.ts`],
-  },
-  {
-    flags: [`--allow-read=apps,libs/ui`],
-    paths: [`tests/ui-boundary.test.ts`, `tests/no-direct-date-format.test.ts`],
-  },
-  {
-    flags: [`--allow-read=apps/api`],
+    flags: [
+      `--allow-read=apps,libs,e2e,docs,deno.jsonc,Dockerfile.base,.dockerignore,.gitignore,` +
+      `infra/deploy/include.txt,infra/compose,infra/configs/garage.toml,infra/postgres,` +
+      `infra/envs/.env.example,infra/scripts/e2e-local.sh,infra/configs/glitchtip-db.sql,` +
+      `infra/agents,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,` +
+      `.woodpecker/release.yml,.woodpecker/deploy.yml.example,tests,playwright.config.ts`,
+    ],
     paths: [
       `tests/api-error-shape.test.ts`,
-      `tests/api-spa-switch.test.ts`,
+      `tests/api-files-switch.test.ts`,
       `tests/api-notes-switch.test.ts`,
-    ],
-  },
-  {
-    flags: [`--allow-read=apps/api,apps/worker`],
-    paths: [`tests/api-files-switch.test.ts`],
-  },
-  {
-    flags: [
-      `--allow-read=deno.jsonc,Dockerfile.base,apps/api/dockerfile.node,apps/api/dockerfile.bun,apps/mpa/dockerfile.node,apps/mpa/dockerfile.bun`,
-    ],
-    paths: [`tests/dockerfile-base.test.ts`],
-  },
-  {
-    flags: [`--allow-read=deno.jsonc,deno.lock`],
-    paths: [`tests/dependency-age.test.ts`],
-  },
-  {
-    flags: [`--allow-read=.dockerignore,.gitignore,infra/deploy/include.txt`],
-    paths: [`tests/dockerignore.test.ts`, `tests/gitignore.test.ts`],
-  },
-  {
-    // Walks whatever a `.dockerignore` exception lets into the build context, wherever it points.
-    flags: [`--allow-read=.`],
-    paths: [`tests/deploy-list.test.ts`],
-  },
-  {
-    flags: [`--allow-read=infra/compose,apps/worker/+main.ts`],
-    paths: [
+      `tests/api-operation-budget.test.ts`,
+      `tests/api-spa-switch.test.ts`,
+      `tests/brand-fonts.test.ts`,
+      `tests/ci-browser-tests.test.ts`,
+      `tests/ci-runtimes.test.ts`,
+      `tests/compose-admin.test.ts`,
+      `tests/compose-api-env.test.ts`,
+      `tests/compose-assetlinks.test.ts`,
+      `tests/compose-deno-dir.test.ts`,
+      `tests/compose-errors.test.ts`,
+      `tests/compose-exposure.test.ts`,
+      `tests/compose-images.test.ts`,
       `tests/compose-migrate.test.ts`,
       `tests/compose-mpa.test.ts`,
-      `tests/compose-api-env.test.ts`,
-      `tests/compose-exposure.test.ts`,
-      `tests/compose-admin.test.ts`,
-      `tests/compose-runtime.test.ts`,
-      `tests/compose-deno-dir.test.ts`,
+      `tests/compose-postgres.test.ts`,
       `tests/compose-profiles.test.ts`,
-      `tests/compose-images.test.ts`,
-      `tests/compose-assetlinks.test.ts`,
+      `tests/compose-runtime.test.ts`,
+      `tests/dockerfile-base.test.ts`,
+      `tests/dockerignore.test.ts`,
+      `tests/docs-map.test.ts`,
+      `tests/e2e-run-scripts.test.ts`,
+      `tests/e2e-spec-location.test.ts`,
+      `tests/gitignore.test.ts`,
+      `tests/native-apps.test.ts`,
+      `tests/no-direct-date-format.test.ts`,
+      `tests/no-issue-numbers-in-comments.test.ts`,
+      `tests/offline-removal.test.ts`,
+      `tests/realtime-listeners.test.ts`,
+      `tests/realtime-removal.test.ts`,
+      `tests/self-improve-brief.test.ts`,
+      `tests/spa-reads.test.ts`,
+      `tests/spacing.test.ts`,
+      `tests/test-catalog-boundary.test.ts`,
+      `tests/ui-arrows.test.ts`,
+      `tests/ui-boundary.test.ts`,
     ],
   },
+  // Both scans walk the whole checkout.
   {
-    flags: [
-      `--allow-read=infra/compose,infra/postgres,infra/envs/.env.example,infra/scripts/e2e-local.sh,.woodpecker/ci.yml,.woodpecker/ci-browser.yml,docs/handoff.md,docs/woodpecker-ci-setup.md`,
+    flags: [`--allow-read=.`],
+    paths: [`tests/deploy-list.test.ts`, `tests/dockerfiles.test.ts`],
+  },
+  // These inputs trigger a full run on change, so their tests can still use --related.
+  {
+    flags: [`--allow-read=deno.jsonc,deno.lock,libs/server/db/migrations,.woodpecker`],
+    paths: [
+      `tests/dependency-age.test.ts`,
+      `tests/migration-names.test.ts`,
+      `tests/ci-images.test.ts`,
     ],
-    paths: [`tests/compose-postgres.test.ts`],
   },
-  {
-    flags: [`--allow-read=infra/compose,infra/configs/glitchtip-db.sql,infra/envs/.env.example`],
-    paths: [`tests/compose-errors.test.ts`],
-  },
+  { flags: [], paths: [`tests/ci-stage-install.test.ts`, `tests/load/group-plan.test.ts`] },
   {
     flags: [
       `--allow-read=infra/compose,infra/configs,infra/backup`,
@@ -146,25 +150,6 @@ export const GROUPS: TestGroup[] = [
       `tests/monitoring-alerts.test.ts`,
     ],
   },
-  {
-    flags: [
-      `--allow-read=apps/android/capacitor.config.json,apps/ios/capacitor.config.json,apps/ios/ios/App/App/Info.plist,apps/android/android/app/src/main/AndroidManifest.xml`,
-    ],
-    paths: [`tests/native-apps.test.ts`],
-  },
-  {
-    flags: [`--allow-read=libs/server/db/migrations`],
-    paths: [`tests/migration-names.test.ts`],
-  },
-  {
-    flags: [`--allow-read=docs`],
-    paths: [`tests/docs-map.test.ts`],
-  },
-  {
-    flags: [`--allow-read=infra/agents`],
-    paths: [`tests/self-improve-brief.test.ts`],
-  },
-  // infra/scripts is left out of the other tools (deno.jsonc "exclude"); its tests run here.
   {
     flags: [
       `--allow-read=infra/envs,infra/compose/compose.shared.yml,deno.jsonc,tests,infra/scripts/init.ts`,
@@ -198,15 +183,11 @@ export const GROUPS: TestGroup[] = [
   },
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-env`, `--allow-run=deno`],
-    paths: [`tests/db-reset-main.test.ts`, `tests/worker-demo-admins.test.ts`],
-  },
-  {
-    flags: [`--allow-read=apps/spa,docs/offline.md`],
-    paths: [`tests/offline-removal.test.ts`],
-  },
-  {
-    flags: [`--allow-read=apps/spa`],
-    paths: [`tests/realtime-removal.test.ts`, `tests/spa-reads.test.ts`],
+    paths: [
+      `tests/check-types.test.ts`,
+      `tests/db-reset-main.test.ts`,
+      `tests/worker-demo-admins.test.ts`,
+    ],
   },
   {
     flags: [
@@ -224,14 +205,6 @@ export const GROUPS: TestGroup[] = [
     ],
     paths: [`tests/spa-sourcemaps.test.ts`],
   },
-  {
-    flags: [
-      `--allow-read=.woodpecker/ci.yml,.woodpecker/ci-browser.yml,.woodpecker/wip.yml,.woodpecker/release.yml,.woodpecker/deploy.yml.example,e2e,docs/browser-tests.md,docs/woodpecker-ci-setup.md,deno.jsonc`,
-    ],
-    paths: [`tests/ci-browser-tests.test.ts`],
-  },
-  { flags: [], paths: [`tests/ci-stage-install.test.ts`] },
-  { flags: [`--allow-read=.woodpecker`], paths: [`tests/ci-images.test.ts`] },
   // Reads every file git tracks (docs/ids.md), which `git ls-files` lists.
   {
     flags: [`--allow-read=.`, `--allow-write=tests`, `--allow-run=git`],
@@ -246,8 +219,6 @@ export const GROUPS: TestGroup[] = [
       `tests/deno-version.test.ts`,
     ],
   },
-  { flags: [`--allow-read=apps,libs,e2e`], paths: [`tests/no-issue-numbers-in-comments.test.ts`] },
-  { flags: [`--allow-read=e2e`], paths: [`tests/e2e-run-scripts.test.ts`] },
   {
     flags: [
       `--allow-read=infra/backup,infra/compose/compose.shared.yml,infra/scripts/e2e-local.sh,tests`,
@@ -256,14 +227,10 @@ export const GROUPS: TestGroup[] = [
     ],
     paths: [`tests/backup-and-e2e-scripts.test.ts`],
   },
-  { flags: [`--allow-read=e2e`], paths: [`tests/e2e-spec-location.test.ts`] },
   {
     flags: [`--allow-read=.`, `--allow-env`, `--allow-sys`],
     paths: [`tests/playwright-retries.test.ts`],
   },
-  // Looks for Dockerfiles in every directory.
-  { flags: [`--allow-read=.`], paths: [`tests/dockerfiles.test.ts`] },
-  { flags: [], paths: [`tests/load/group-plan.test.ts`] },
   // Pushes from a git repository of its own in a temp folder, with a fake deno first on PATH.
   {
     flags: [`--allow-read`, `--allow-write`, `--allow-run=git`, `--allow-env=PATH`],
@@ -355,7 +322,7 @@ export function selectable(group: TestGroup): boolean {
   )
 }
 
-/** A file a pull request changes, and whether its head deleted it. */
+/** A changed file and whether it was deleted. */
 export interface Change {
   path: string
   deleted: boolean
@@ -390,27 +357,55 @@ async function git(args: string[]): Promise<string> {
 const PULL_REQUEST_EVENTS = [`pull_request`, `pull_request_metadata`]
 
 /**
- * The `--related` flags that limit a Woodpecker pull request's tests to the files whose imports
- * reach a change, or none to run every test; on a pull request or its title edit, with a note for
- * the log that says which.
+ * Limit eligible groups to tests whose imports reach a change. Locally, opt in with `--changed`.
+ * Git status includes staged and unstaged edits, plus new files that a diff against HEAD misses.
  *
  * The secrets step deepens the checkout and fetches the target before either test job.
  * Diff from the merge base so a newer change on the target alone cannot trigger every test.
  * A missing base fails the run instead of silently changing coverage.
  */
 export async function relatedFlags(
+  local: boolean,
   env = (name: string) => Deno.env.get(name),
   run = git,
 ): Promise<{ flags: string[]; note?: string }> {
   const event = env(`CI_PIPELINE_EVENT`) ?? ``
   const target = PULL_REQUEST_EVENTS.includes(event) && env(`CI_COMMIT_TARGET_BRANCH`)
-  if (!target) return { flags: [] }
-  const ref = `refs/remotes/origin/${target}`
-  let changes: Change[]
-  try {
-    changes = changesOf(await run([`diff`, `--name-status`, `--no-renames`, `-z`, `${ref}...HEAD`]))
-  } catch (error) {
-    throw new Error(`cannot find the files this pull request changed: ${(error as Error).message}`)
+  let changes: Change[] = []
+  if (target) {
+    const ref = `refs/remotes/origin/${target}`
+    try {
+      changes = changesOf(
+        await run([`diff`, `--name-status`, `--no-renames`, `-z`, `${ref}...HEAD`]),
+      )
+    } catch (error) {
+      throw new Error(
+        `cannot find the files this pull request changed: ${(error as Error).message}`,
+      )
+    }
+  } else if (local && !event) {
+    let status: string
+    try {
+      status = await run([
+        `status`,
+        `--porcelain=v1`,
+        `-z`,
+        `--no-renames`,
+        `--untracked-files=all`,
+      ])
+    } catch {
+      return { flags: [], note: `every test runs: git status failed` }
+    }
+    for (const entry of status.split(`\0`).filter(Boolean)) {
+      const path = entry.slice(3)
+      // Only ordinary additions and edits are safe to trace in an unfinished checkout.
+      if (!/^(?:[AM][M ]| M|\?\?) /.test(entry) || !/\.tsx?$/.test(path)) {
+        return { flags: [], note: `every test runs: cannot trace ${path}` }
+      }
+      changes.push({ path, deleted: false })
+    }
+  } else {
+    return { flags: [] }
   }
   const reason = runAllReason(changes)
   if (reason) return { flags: [], note: `every test runs: ${reason}` }
@@ -628,10 +623,12 @@ async function runAll(extra: string[], verbose: boolean, related: string[]): Pro
 
 if (import.meta.main) {
   const verbose = Deno.args.includes(`--verbose`) || Deno.env.get(`CI`) === `true`
-  const extra = Deno.args.filter((arg) => arg.startsWith(`-`) && arg !== `--verbose`)
+  const extra = Deno.args.filter((arg) =>
+    arg.startsWith(`-`) && arg !== `--verbose` && arg !== `--changed`
+  )
   const paths = Deno.args.filter((arg) => !arg.startsWith(`-`))
   if (paths.length) Deno.exit(await runPaths(paths, extra))
-  const { flags, note } = await relatedFlags()
+  const { flags, note } = await relatedFlags(Deno.args.includes(`--changed`))
   if (note) console.log(`test: ${note}`)
   Deno.exit(await runAll(extra, verbose, flags))
 }

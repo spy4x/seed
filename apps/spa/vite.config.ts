@@ -144,6 +144,10 @@ export default defineConfig({
       writeBundle: async () => {
         const page = await Deno.readTextFile(BUILT_PAGE)
         const headers = await securityHeaderList({ shellHtml: page, extraSources: EXTRA_SOURCES })
+        // The app host stays out of search results: the website is what people should find.
+        // robots.txt lets crawlers fetch the pages so they see this header (Google reads no
+        // noindex on a page robots.txt blocks).
+        headers.push([`X-Robots-Tag`, `noindex, nofollow`])
         await Deno.writeTextFile(
           SECURITY_HEADERS,
           "# Written by the SPA's build (apps/spa/vite.config.ts) from the built index.html.\n" +

@@ -161,7 +161,7 @@ async function outOfOrder(
 }
 
 Deno.test("the seeds' audit rows are never after now and have ids in the order of their times", async () => {
-  // A Friday that passed, and the Tuesday that dated a GitHub link 50 minutes after now (#469).
+  // A Friday that passed, and the Tuesday that dated a GitHub link 50 minutes after now.
   for (const now of [new Date("2026-10-23T12:00:00Z"), new Date("2026-10-27T18:25:59Z")]) {
     await withSchema(async (sql) => {
       await seedDemo(new AppDbBase({ sql }), sql, { ...DEV_OPTIONS, now })

@@ -1,7 +1,5 @@
 # Plans and limits
 
-> Also on the website: [seedsaas.com/docs/billing-plans](https://seedsaas.com/docs/billing-plans).
-
 This page shows how to change a plan, add one, or add a new limit that a plan sells.
 
 **You need:** billing set up ([Set up billing](billing.md)).
@@ -36,6 +34,21 @@ full.
 3. Add the variable to `infra/envs/.env.example`.
 4. Pass it to the `api` and `worker` services in `infra/compose/compose.shared.yml`.
 5. Create the price in Stripe and set the variable.
+
+## Who pays for a plan
+
+A plan's `subject` says who pays for it, and so whom it lifts:
+
+- `PlanSubject.Group`, the default when `subject` is left out: the group pays, through its owner,
+  and the plan lifts that group. Free and Pro are group plans, and the free plan must stay one.
+- `PlanSubject.User`: a person pays, and the plan is theirs. Such a plan is not sold yet: no
+  checkout opens for it, and every group path ignores it. A group checkout for it is refused with
+  `UNKNOWN_PLAN`, an operator cannot give it to a group, the pricing page does not list it, and a
+  group whose subscription or gift names it is on Free. A plan a person pays for is never per
+  member: a test fails for any plan in `PLANS` that is both.
+
+A household plan, one price for the whole family, stays a group plan: set `perSeat: false` and cap
+the family with `maxMembers`, such as 6. It needs no `subject`.
 
 ## Replace the catalog in a product
 
@@ -122,6 +135,16 @@ write that adds to the count is refused, until the group is under the cap or upg
 
 **Billing off.** With `BILLING_PROVIDER=off` nobody can pay to lift a cap, so every group gets every
 feature with no cap (`UNLIMITED`). The settings page still shows the group as Free.
+
+**Free groups per person.** The caps above count per group, so one person may own at most
+`FREE_GROUPS_PER_OWNER` (3, in `libs/domain/billing/plans.ts`) groups on Free that are not deleted.
+Creating a group, importing one from a file and restoring a deleted group on Free are refused past
+it with **402** `FREE_GROUP_LIMIT_REACHED`; the person upgrades or deletes one of their Free
+groups first. The refusal carries no `details` (the socket answers `forbidden`). Paid and gifted
+groups do not count, and restoring one skips this check. A person's first group, an ownership
+transfer and an accepted invitation are not checked. With billing off there is no such cap. The
+count runs outside the write's transaction, so two requests at the same moment can both take the
+last place.
 
 ## The refusal
 

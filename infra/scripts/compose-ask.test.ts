@@ -4,7 +4,7 @@ import { askEngine } from "./compose.ts"
 
 Deno.test("askEngine stops a command that misses its deadline and says it did not answer", async () => {
   // Without the signal, `sleep 30` runs to its end; the guard turns that into a failure.
-  let guard: number | undefined
+  let guard: ReturnType<typeof setTimeout> | undefined
   const stuck = new Promise<never>((_, reject) => {
     guard = setTimeout(() => reject(new Error("askEngine did not stop the command")), 5_000)
   })

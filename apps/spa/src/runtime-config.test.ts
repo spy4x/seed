@@ -127,6 +127,29 @@ describe("the SPA's runtime configuration", () => {
     expect(warnings).toEqual([])
   })
 
+  it("reads the offline window as a positive count, and 0 for anything else", async () => {
+    for (
+      const [value, offlineWindow, warns] of [
+        [`"500"`, 500, false],
+        [`500`, 500, false],
+        [`"100000"`, 100_000, false],
+        [`""`, 0, false],
+        [`"0"`, 0, false],
+        [`"abc"`, 0, true],
+        [`"-1"`, 0, true],
+        [`"1.5"`, 0, true],
+        [`"100001"`, 0, true],
+      ] as const
+    ) {
+      const { result, warnings } = await warned(() =>
+        loadRuntimeConfig(serving(`{"env":"prod","offlineWindow":${value}}`).fetcher)
+      )
+      expect(result).toEqual({ env: "prod", offlineWindow })
+      expect(warnings.length).toBe(warns ? 1 : 0)
+    }
+    expect(await loadRuntimeConfig(serving(`{}`).fetcher)).toEqual({})
+  })
+
   it("reads a switch written in capitals", async () => {
     const config = await loadRuntimeConfig(serving(`{"realtime":"FALSE","offline":"True"}`).fetcher)
 

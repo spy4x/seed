@@ -2,6 +2,7 @@ import { expect } from "@std/expect"
 import { afterEach, beforeEach, describe, it } from "@std/testing/bdd"
 import { BOT_CHECK_FIELD, type User, UserMFAStatus } from "@domain/identity"
 import type { PasskeyBrowser } from "@spy4x/platform/browser/passkey"
+import { HONEYPOT_FIELD_NAME } from "@spy4x/platform/universal/honeypot"
 import {
   bootstrapSession,
   checkTotp,
@@ -607,6 +608,20 @@ describe("a sign-up from an invitation link", () => {
     } finally {
       stop()
     }
+  })
+
+  it("sends what the honeypot field holds with a sign-in code request", async () => {
+    const sent = recording()
+    await requestSignInCode("ann@example.com", null, "http://spam.example")
+
+    expect(sent[0].body?.[HONEYPOT_FIELD_NAME]).toBe("http://spam.example")
+  })
+
+  it("sends what the honeypot field holds with a password reset request", async () => {
+    const sent = recording()
+    await requestPasswordReset("ann@example.com", "http://spam.example")
+
+    expect(sent[0].body?.[HONEYPOT_FIELD_NAME]).toBe("http://spam.example")
   })
 
   it("sends no invitation field without one", async () => {

@@ -1,4 +1,5 @@
 import { signal } from "@preact/signals"
+import { ONE_DAY_IN_MILLISECONDS } from "@spy4x/platform/universal/time-constants"
 import { type DataExportJson, type DataExportView, parseDataExportJson } from "@domain/identity"
 import type { DataExportError } from "@ui/profile-export.tsx"
 import { apiFetch } from "./api.ts"
@@ -45,8 +46,8 @@ export function createDataExportStore(dependencies: DataExportDependencies = dat
   const error = signal<DataExportError | null>(null)
 
   async function load(): Promise<void> {
-    const result = await dependencies.latest()
-    current.value = result.ok ? result.export : (current.value ?? null)
+    const result = await dependencies.latest().catch(() => null)
+    current.value = result?.ok ? result.export : (current.value ?? null)
   }
 
   async function request(): Promise<void> {
@@ -59,7 +60,8 @@ export function createDataExportStore(dependencies: DataExportDependencies = dat
         current.value = result.export
       } else if (result.code === "TOO_SOON") {
         await load()
-        const retryAt = current.value?.nextRequestAt ?? new Date(Date.now() + 86_400_000)
+        const retryAt = current.value?.nextRequestAt ??
+          new Date(Date.now() + ONE_DAY_IN_MILLISECONDS)
         error.value = { kind: "too-soon", retryAt }
       } else {
         error.value = { kind: "network" }

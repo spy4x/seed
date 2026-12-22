@@ -133,6 +133,8 @@ export interface GroupChangesPayload {
   groupId: string
   /** The sequence the device's copy is complete through; `0` for a device with no copy. */
   after: number
+  /** Keep the newest `window` notes only; see `readGroupChanges`. Absent: every note. */
+  window?: number
 }
 
 /**
@@ -147,7 +149,7 @@ export class GroupChangesQuery implements Query<GroupChangesPayload, ChangesAnsw
 
 /** Reads a page of a group's changes; `null` when the group is missing or deleted. */
 export interface GroupChangesReader {
-  read(groupId: string, after: number): Promise<ChangesAnswer | null>
+  read(groupId: string, after: number, window?: number): Promise<ChangesAnswer | null>
 }
 
 export interface GroupMemberRolePayload {

@@ -452,6 +452,7 @@ export default {
     "other": "显示 {count} 位成员中的前 {shown} 位。",
   },
   "GroupMembers.you": "你",
+  "GroupMembers.guest": "访客",
   "GroupMembers.lastSeen": "最近在线：<value>{when}</value>",
   "GroupMembers.saving": "正在保存…",
   "GroupMembers.actions": "{name}的操作",
@@ -537,7 +538,7 @@ export default {
   "Groups.roleEditor": "编辑者",
   "Groups.roleAdmin": "管理员",
   "Groups.roleOwner": "所有者",
-  "Groups.loadFailed": "无法加载群组。",
+  "Groups.loadFailed": "无法加载你的群组。请检查网络连接后重试。",
   "Groups.deleteFailed": "无法删除群组",
   "Groups.restoreFailed": "无法恢复群组",
   "InvitationNew.back": "返回成员",
@@ -651,6 +652,14 @@ export default {
   "GroupBillingPanel.finePrintFlatYear": "按年计费。可随时取消，{plan} 会保留到当期结束。",
   "GroupBillingPanel.refund": {
     "other": "改变主意了？{count} 天内申请即可全额退款。",
+  },
+  "GroupBillingPanel.yearlyOffer": "或按年付款每年 {price}，可省 {amount}。",
+  "GroupBillingPanel.yearlyOfferMember": "或按年付款每位成员每年 {price}，可省 {amount}。",
+  "GroupBillingPanel.continueToPaymentYear": "继续按年付款",
+  "GroupBillingPanel.upgradeYear": "按年升级到 {plan}",
+  "GroupBillingPanel.renewsYear": "今天支付 {amount}，之后每年支付 {amount}，直到你取消。",
+  "GroupBillingPanel.renewsYearTrial": {
+    "other": "免费试用 {count} 天，之后每年支付 {amount}，直到你取消。",
   },
   "GroupBillingPanel.joinInstead": "想加入别人的群组？请向该群组的所有者索取邀请链接，无需付款。",
   "HomeView.opening": "正在打开应用…",
@@ -1239,7 +1248,6 @@ export default {
   "ProfileAccount.notSet": "未设置",
   "ProfileAccount.editName": "编辑<hidden>姓名</hidden>",
   "ProfileAccount.email": "邮箱",
-  "ProfileAccount.enterCode": "输入验证码",
   "ProfileAccount.addEmail": "添加<hidden>邮箱</hidden>",
   "ProfileAccount.changeEmail": "更改<hidden>邮箱</hidden>",
   "ProfileAccount.editTitle": "编辑姓名",
@@ -1519,6 +1527,7 @@ export default {
   "SignInMethods.addedUsed": "添加于<added></added> · 上次使用<used></used>",
   "SignInMethods.addedUnused": "添加于<added></added> · 尚未使用",
   "SignInMethods.usedHere": "在这台设备上使用过",
+  "SignInMethods.linkedAccount": "已关联的账号",
   "SignInMethods.onlyPasskey": "这是你唯一的登录方式，因此无法移除。",
   "SignInMethods.onlyLinked": "这是你唯一的登录方式，因此无法取消关联。",
   "SignInMethods.passkeyNotSaved": "无法保存通行密钥，请重试。",
@@ -1894,7 +1903,7 @@ export default {
     "other":
       "请输入发到 <email>{email}</email> 的邮件中的验证码。验证码只能使用一次，{count} 分钟内有效。在此之前，你仍使用 <current>{current}</current> 登录。",
   },
-  "EmailScreen.confirm": "验证邮箱",
+  "EmailScreen.verify": "验证邮箱",
   "EmailScreen.noMail": "没收到？<button>重新发送验证码</button>",
   "EmailScreen.changeProvider":
     "我们会向你的新邮箱发送验证码。输入验证码后，你的邮箱才会更改。你仍可以使用 {providers} 登录。",
@@ -1990,4 +1999,5 @@ export default {
   "GroupSpreadsheets.readme":
     "此群组的数据，以电子表格形式提供：每类条目一个 CSV 文件，UTF-8 编码，首行为表头。日期和时间采用 ISO 8601 格式（UTC）。如需将群组迁移到其他应用，请改为下载 JSON 文件：只有 JSON 文件可以导入。",
   "GroupSpreadsheets.notSpreadsheets": "以下内容没有电子表格（可在 JSON 文件中找到）：",
+  "FirstGroup.name": "个人",
 } satisfies Catalog

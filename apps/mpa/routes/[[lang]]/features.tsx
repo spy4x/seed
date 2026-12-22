@@ -20,7 +20,8 @@ import { SectionIntro } from "../../components/section-intro.tsx"
 import { ShotViewer } from "../../components/shot-viewer.tsx"
 import { StatusLists } from "../../components/status-lists.tsx"
 import { DOCS_PATH } from "../../docs-site.ts"
-import { featurePath, pageOfFeature, tiers } from "../../features-data.tsx"
+import { featurePath, pageOfFeature } from "../../features-data.tsx"
+import { tiers } from "../../feature-tiers.tsx"
 import {
   PERSON_JSON_LD,
   REPOSITORY_URL,
@@ -209,7 +210,7 @@ export default define.page(function Features({ state }) {
       tier.features.map((feature) => ({ label: feature.nav, href: `#${feature.id}` }))
     ),
     { label: t.t(`FeatureTierRuntime.nav`), href: `#runtime` },
-    { label: t.t(`SiteFooter.status`), href: `#status` },
+    { label: t.t(`HomeStatus.title`), href: `#status` },
     { label: t.t(`HomeFaq.eyebrow`), href: `#faq` },
   ]
   return (
@@ -227,7 +228,7 @@ export default define.page(function Features({ state }) {
                   key={feature.id}
                   {...feature}
                   // The demo's plans sit under billing: here they read as an example, never as
-                  // Seed's own price. `features-data.tsx` is at its size limit, so they join here.
+                  // Seed's own price. They join here, not in `feature-tiers.tsx`.
                   below={feature.id === `billing` ? <FeatureDemoPlans /> : feature.below}
                   more={pageLink(site, feature.id)}
                   flip={index % 2 === 1}

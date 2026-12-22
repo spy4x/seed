@@ -45,6 +45,41 @@ async function tryItNow(page: Page): Promise<void> {
   })
 }
 
+/**
+ * A dialog's footer buttons, in order: one column of full-width buttons below 640 px, the last one
+ * at the bottom; one line, the last one at the right, from 640 px.
+ */
+async function expectFooterRow(page: Page, width: number, dialog: string, buttons: string[]) {
+  const boxes = []
+  for (const button of buttons) boxes.push((await page.locator(button).boundingBox())!)
+  const footer = await page.locator(buttons[0]).evaluate((button) => {
+    const footer = button.parentElement!
+    const box = footer.getBoundingClientRect()
+    const style = getComputedStyle(footer)
+    return {
+      left: box.left + parseFloat(style.paddingLeft),
+      right: box.right - parseFloat(style.paddingRight),
+    }
+  })
+  for (let i = 1; i < boxes.length; i++) {
+    const [before, box] = [boxes[i - 1], boxes[i]]
+    if (width < 640) {
+      expect(box.y, `${dialog} button ${i} under the one before at ${width} px`)
+        .toBeGreaterThan(before.y + before.height)
+    } else {
+      expect(Math.abs(box.y - before.y), `${dialog} one line at ${width} px`).toBeLessThan(1)
+      expect(box.x, `${dialog} button ${i} after the one before at ${width} px`)
+        .toBeGreaterThan(before.x + before.width)
+    }
+  }
+  if (width < 640) {
+    for (const box of boxes) {
+      expect(box.x, `${dialog} left at ${width} px`).toBeCloseTo(footer.left, 0)
+      expect(box.x + box.width, `${dialog} right at ${width} px`).toBeCloseTo(footer.right, 0)
+    }
+  }
+}
+
 // Back from the app is not tested: Chromium skips a history entry that navigated on without a user
 // gesture, as `/try` does, so the test could not tell `location.replace` from `assign`.
 test(`"Try it now" opens the app as a guest in one click`, async ({ page }) => {
@@ -52,6 +87,40 @@ test(`"Try it now" opens the app as a guest in one click`, async ({ page }) => {
     await tryItNow(page)
     await expect(page.locator(`[data-e2e=guest-banner]`)).toBeVisible()
     expect((await me(page)).guestSince).not.toBeNull()
+
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 844 })
+      if (width < 640) {
+        // A phone has no account menu on the rail: it is in the sheet of the More tab.
+        await page.locator(`[data-e2e=rail-shell-more]`).click()
+        await page.locator(`dialog[data-e2e=rail-shell-dialog]`).getByText(`Sign out`, {
+          exact: true,
+        }).click()
+      } else {
+        await page.locator(`[data-e2e=account-menu-button]`).click()
+        await page.getByRole(`menuitem`, { name: `Sign out` }).click()
+      }
+      await expect(page.locator(`dialog[data-e2e=guest-sign-out]`)).toBeVisible()
+      await expectFooterRow(
+        page,
+        width,
+        `sign-out`,
+        [`cancel`, `anyway`, `keep`].map((name) => `[data-e2e=guest-sign-out-${name}]`),
+      )
+      await page.locator(`[data-e2e=guest-sign-out-cancel]`).click()
+      await expect(page.locator(`dialog[data-e2e=guest-sign-out]`)).toBeHidden()
+
+      // A guest who opens an action that needs an account sees the refusal.
+      await gotoApp(page, `/tokens/new`, page.locator(`dialog[data-e2e=guest-refusal]`))
+      await expectFooterRow(
+        page,
+        width,
+        `refusal`,
+        [`close`, `keep`].map((name) => `[data-e2e=guest-refusal-${name}]`),
+      )
+      await page.locator(`[data-e2e=guest-refusal-close]`).click()
+      await expect(page.locator(`dialog[data-e2e=guest-refusal]`)).toBeHidden()
+    }
   } finally {
     await deleteGuest(page)
   }

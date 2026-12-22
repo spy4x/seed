@@ -1,7 +1,5 @@
 # How offline writes sync
 
-> Also on the website: [seedsaas.com/docs/offline-writes](https://seedsaas.com/docs/offline-writes).
-
 This page explains how a note or tag written with no network reaches the server, and what the
 person sees when the server refuses it.
 

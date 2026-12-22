@@ -54,6 +54,7 @@ const REASONS: Record<ErrorReason, true> = {
   FILE_TOO_LARGE: true,
   FILE_TYPE: true,
   FILES_OFF: true,
+  FREE_GROUP_LIMIT_REACHED: true,
   GIFTED_PLAN: true,
   GROUP_NOT_FOUND: true,
   GROUP_SUBSCRIBED: true,
@@ -126,7 +127,6 @@ const REASONS: Record<ErrorReason, true> = {
   SLUG_TAKEN: true,
   SLUG_UNCHANGED: true,
   SOURCE_NOT_FOUND: true,
-  SUBSCRIPTION_RENEWS: true,
   TAG_LIMIT_REACHED: true,
   TAG_NAME_TAKEN: true,
   TAG_NOT_FOUND: true,
@@ -153,6 +153,7 @@ const REASONS: Record<ErrorReason, true> = {
   VIDEO_NOT_APPROVED: true,
   VIDEO_NOT_DRAFT: true,
   VIDEO_NOT_FOUND: true,
+  VIEW_ONLY: true,
 }
 
 describe(`errors`, () => {

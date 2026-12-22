@@ -72,6 +72,7 @@ const detail: AdminUserDetail = {
   groups: [],
   audits: [],
   trialUsedAt: null,
+  twoFactorOn: false,
   preferences: {
     value: DEFAULT_PREFERENCES,
     version: 0,
