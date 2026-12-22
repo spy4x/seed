@@ -155,8 +155,10 @@ test("an operator writes, previews, schedules, publishes, moves and deletes a po
     await expect(ops.getByRole("alertdialog")).toContainText(
       `Links to /blog/${slug} keep working: they redirect to the new URL.`,
     )
+    // Focus starts in the field, and Enter submits.
+    await expect(ops.locator("[data-e2e=admin-blog-new-slug]")).toBeFocused()
     await ops.locator("[data-e2e=admin-blog-new-slug]").fill(moved)
-    await ops.getByRole("button", { name: "Change URL", exact: true }).click()
+    await ops.keyboard.press("Enter")
     await expect(ops.locator("[data-e2e=admin-blog-slug]")).toHaveValue(moved)
     const old = await request.get(`${appBase}/api/blog/posts/${slug}`)
     expect(await old.json()).toEqual({ moved: { language: "en", slug: moved } })
@@ -205,6 +207,9 @@ test("an operator brings an earlier version of a post back from History, by the 
     const versions = history.getByRole("radio")
     await expect(versions).toHaveCount(2)
     await expect(history.locator("[data-e2e=admin-blog-history-body]")).toHaveText("Worse.")
+    // Focus is on the checked version, and the header has a ✕.
+    await expect(versions.first()).toBeFocused()
+    await expect(history.getByRole("button", { name: "Cancel" })).toHaveCount(2)
     const axe = await new AxeBuilder({ page: ops })
       .include("[data-e2e=admin-blog-history]")
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"])
@@ -393,6 +398,15 @@ test("an operator adds a sharing channel, pastes a live post's link on it, and t
     const toDo = (await list()).locator("[data-e2e=admin-blog-sharing]:visible")
     await expect(toDo).toHaveText(/^\d+ to do$/)
     const before = Number((await toDo.textContent())!.split(" ")[0])
+    // Reddit has no draft and this stack has no public origin to generate one.
+    await ops.route("**/api/admin/blog/posts/*/sharing", async (route) => {
+      const response = await route.fetch()
+      const json = await response.json()
+      for (const item of json.rows) {
+        if (item.channel.name === channel) item.text = `${slug}\n${"Long draft. ".repeat(80)}`
+      }
+      await route.fulfill({ response, json })
+    }, { times: 1 })
     await toDo.click()
     await expect(ops).toHaveURL(/\/blog\/[0-9a-f-]{36}\/sharing$/)
 
@@ -413,10 +427,30 @@ test("an operator adds a sharing channel, pastes a live post's link on it, and t
     // The channel's row takes the link and moves to Posted.
     const row = ops.locator("[data-e2e=blog-share-row]", { hasText: channel })
     await expect(row).toHaveAttribute("data-state", "todo")
-    await row.locator("[data-e2e=blog-share-link]").fill(
+    const link = row.locator("[data-e2e=blog-share-link]")
+    const mark = row.locator("[data-e2e=blog-share-mark-posted]")
+    const draft = row.locator("code", { hasText: slug })
+    const toggle = row.getByRole("button", { name: `Text for ${channel}` })
+    await expect(draft).toBeVisible()
+    expect((await mark.boundingBox())!.x).toBeGreaterThan((await link.boundingBox())!.x)
+    for (const width of [390, 360]) {
+      await ops.setViewportSize({ width, height: 844 })
+      await expect(draft).toBeHidden()
+      await expect(row.locator("[data-e2e=blog-share-text] button")).toBeVisible()
+      await toggle.click()
+      await expect(draft).toBeVisible()
+      expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await toggle.click()
+      const hint = await row.getByText(`The address of the post on ${channel}`).boundingBox()
+      expect(hint!.y).toBeGreaterThan((await link.boundingBox())!.y)
+      expect(hint!.y + hint!.height).toBeLessThanOrEqual((await mark.boundingBox())!.y)
+    }
+    await ops.setViewportSize({ width: 1440, height: 900 })
+    await expect(draft).toBeVisible()
+    await link.fill(
       "https://www.reddit.com/r/e2e/comments/abc/shared/",
     )
-    await row.locator("[data-e2e=blog-share-mark-posted]").click()
+    await mark.click()
     await expect(ops.locator("[data-e2e=toasts]")).toContainText("Marked posted.")
     await expect(row).toHaveAttribute("data-state", "posted")
 
