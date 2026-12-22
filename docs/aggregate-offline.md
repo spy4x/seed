@@ -48,10 +48,10 @@ example.
 
 Only for an aggregate a person must change with no network. It costs a conflict screen.
 
-1. Write `offline/<kind>-collection.ts`. Call `aggregateCollection` (`offline/aggregate-collection.ts`)
-   with the aggregate's command prefix, the fields a create and an update send, its error codes
-   (`classifyByCode`) or its own `classify`, the wording of its failures, the row a queued create
-   shows as and how an edit applies. `dependencies` names the parent collections a row waits for.
+1. Write `offline/<kind>-collection.ts`. Call `aggregateCollection` from
+   `offline/aggregate-collection.ts` with the aggregate's command prefix, the fields a create and an
+   update send, its error codes (`classifyByCode`) or its own `classify`, the wording of its
+   failures, the row a queued create shows as and how an edit applies. `dependencies` names the parent collections a row waits for.
    It sets everything else (the cache, the item id, the group scope, the calls).
 2. Give it a cache: `AggregateCache<Item>` from `offline/aggregate-cache.ts`, with its own read in
    `device-copy.ts` and `createMemoryCache` for the tests. A kind that needs more extends the
