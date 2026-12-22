@@ -655,7 +655,10 @@ const publicReadLimit = createPublicReadRateLimit({
     log("public read rate limit store recovered", { outageMs, letThrough }),
 })
 // The public website reads the blog's live posts; drafts and scheduled posts are never answered.
-app.route("/blog", createPublicBlogRoute(createPublicBlogReads(sql, serverFiles.read, logger), publicReadLimit))
+app.route(
+  "/blog",
+  createPublicBlogRoute(createPublicBlogReads(sql, serverFiles.read, logger), publicReadLimit),
+)
 // A signed-in person writes a comment; it waits for an operator before anyone reads it.
 app.route(
   "/blog/posts/:slug/comments",
