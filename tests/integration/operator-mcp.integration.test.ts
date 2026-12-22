@@ -22,7 +22,7 @@ import type { APIContext } from "../../apps/api/_types.ts"
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The operator MCP server (#1557) against a real Postgres, through the real operator token service
+ * The operator MCP server against a real Postgres, through the real operator token service
  * and the stores the admin routes read: which bearer it refuses, the audit row each tool call
  * writes, and what the tools read.
  *
