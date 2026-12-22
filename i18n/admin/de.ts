@@ -192,6 +192,8 @@ export default {
   "AdminAuditEvent.pushDeviceRemoved": "Push-Gerät von einem Operator entfernt",
   "AdminAuditEvent.weeklyDigestOff":
     "Wöchentliche Zusammenfassung von einem Operator ausgeschaltet",
+  "AdminAuditEvent.viewAsStarted": "Ein Operator sieht die App jetzt wie diese Person",
+  "AdminAuditEvent.viewAsEnded": "Die Ansicht eines Operators als diese Person endete",
   "AdminPersonDigest.loading": "Wöchentliche Zusammenfassung wird geladen",
   "AdminPersonDigest.off": "Die wöchentliche Zusammenfassung ist aus.",
   "AdminPersonDigest.weekday": "Tag",
@@ -583,9 +585,7 @@ export default {
   "AdminBlogChannels.none": "Noch keine Kanäle zum Teilen",
   "AdminBlogChannels.noneHint":
     "Füge die Orte hinzu, an denen du Beiträge teilst, etwa Dev.to, ein Subreddit oder einen Newsletter. Jeder Beitrag zeigt sie dann als Checkliste.",
-  "AdminBlogChannels.noArchived": "Keine archivierten Kanäle",
-  "AdminBlogChannels.noArchivedHint":
-    "Ein Kanal, den du archivierst, landet hier, mit seinen Links und Ergebnissen.",
+  "AdminBlogChannels.archived": "Archiviert",
   "AdminBlogChannels.newTitle": "Neuer Kanal",
   "AdminBlogChannels.editTitle": "Kanal bearbeiten",
   "AdminBlogChannels.backToChannels": "Zurück zu den Kanälen zum Teilen",
@@ -701,6 +701,8 @@ export default {
   "AdminBlogSharing.skip": "Überspringen …",
   "AdminBlogSharing.skipRest": "Rest überspringen",
   "AdminBlogSharing.textFor": "Text für {channel}",
+  "AdminBlogSharing.noDomain":
+    "Der Text zum Teilen braucht die Adresse der Website. Setze MPA_DOMAIN in der env-Datei des Servers und deploye neu.",
   "AdminBlogSharing.noText":
     "Für diesen Typ gibt es keinen fertigen Text. Nimm die Einleitung des Beitrags.",
   "AdminBlogSharing.skipTitle": "{channel} für diesen Beitrag überspringen?",
@@ -846,6 +848,7 @@ export default {
     "other": "Höchstens {count} Zeichen.",
   },
   "AdminBlogEditor.httpsCover": "Der Link muss mit https:// beginnen.",
+  "AdminBlogEditor.linkCredentials": "Entferne Benutzername und Passwort aus dem Link.",
   "AdminBlogEditor.describeCover": "Beschreibe das Titelbild.",
   "AdminBlogEditor.emptyPost": "Der Beitrag ist leer. Schreib zuerst etwas.",
   "AdminBlogEditor.slugTaken": "Diesen Slug nutzt schon ein anderer Beitrag.",
@@ -1114,6 +1117,21 @@ export default {
   "AdminBlogVideo.doneSaved": "Entwurf gespeichert.",
   "AdminBlogVideo.doneApproved": "Freigegeben und geplant.",
   "AdminBlogVideo.doneWithdrawn": "Freigabe zurückgezogen. Das Video ist wieder ein Entwurf.",
+  "AdminBlogVideo.assets": "Untertitel und Vorschaubild",
+  "AdminBlogVideo.captions": "Untertitel",
+  "AdminBlogVideo.thumbnail": "Vorschaubild",
+  "AdminBlogVideo.added": "Hinzugefügt",
+  "AdminBlogVideo.missing": "Fehlt",
+  "AdminBlogVideo.uploadCaptions": "Untertitel hochladen",
+  "AdminBlogVideo.replaceCaptions": "Untertitel ersetzen",
+  "AdminBlogVideo.uploadThumbnail": "Vorschaubild hochladen",
+  "AdminBlogVideo.replaceThumbnail": "Vorschaubild ersetzen",
+  "AdminBlogVideo.assetsApprovedHint":
+    "Wenn du eine der Dateien ersetzt, wird dieser Schnitt wieder ein Entwurf. Er braucht dann eine neue Freigabe.",
+  "AdminBlogVideo.assetsLockedHint":
+    "Ein Kanal hat diesen Schnitt gesendet, daher sind seine Dateien gesperrt.",
+  "AdminBlogVideo.doneCaptions": "Untertitel gespeichert.",
+  "AdminBlogVideo.doneThumbnail": "Vorschaubild gespeichert.",
   "AdminCatalog.doneItemSaved": "Artikel gespeichert.",
   "AdminCatalog.doneDraftSaved":
     "Entwurf gespeichert. Füge Fotos hinzu und veröffentliche ihn dann.",
@@ -1806,7 +1824,7 @@ export default {
     "Die Mitglieder von <group>{group}</group> sehen sie dann nicht mehr. Die Notiz bleibt, und die Aktivität der Gruppe zeigt, dass der Support sie entfernt hat.",
   "AdminGroup.transferTitle": "{group} übertragen",
   "AdminGroup.transferText":
-    "Das gewählte Mitglied wird Inhaber und bekommt eine Benachrichtigung. <name>{name}</name> bleibt als Admin in der Gruppe. Verlängert sich das Abo noch, muss der jetzige Inhaber es zuerst kündigen.",
+    "Das gewählte Mitglied wird Inhaber und bekommt eine Benachrichtigung. <name>{name}</name> bleibt als Admin in der Gruppe.",
   "AdminGroup.transferSubmit": "Übertragen",
   "AdminGroup.transferring": "Wird übertragen …",
   "AdminGroup.close": "Schließen",

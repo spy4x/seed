@@ -112,3 +112,12 @@ Deno.test(`infra/scripts/e2e-local.sh picks all distinct ports via e2e-local-por
     `infra/scripts/e2e-local.sh must call spare_ports after the Postgres/Valkey container block closes`,
   ).toBeGreaterThan(containersEnd)
 })
+
+Deno.test(`infra/scripts/e2e-local.sh gives the second of two passes E2E_OFFLINE_TIMEOUT, 300 s by default, and names the pass's deadline in its timeout message`, async () => {
+  const script = await read(`infra/scripts/e2e-local.sh`)
+  expect(script).toContain(`DEADLINE=\${E2E_LOCAL_TIMEOUT:-1500}`)
+  expect(script).toMatch(/\[ "\$i" = 0 \] \|\| DEADLINE=\$\{E2E_OFFLINE_TIMEOUT:-300\}/)
+  expect(script).toContain(`timeout --kill-after=10 "$DEADLINE"`)
+  expect(script).toContain(`did not finish within $DEADLINE s`)
+  expect(script.match(/E2E_LOCAL_TIMEOUT:-1500/g)).toHaveLength(1)
+})

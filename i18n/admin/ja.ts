@@ -185,6 +185,8 @@ export default {
   "AdminAuditEvent.userUnblocked": "オペレーターがブロックを解除",
   "AdminAuditEvent.pushDeviceRemoved": "オペレーターがプッシュ通知のデバイスを削除",
   "AdminAuditEvent.weeklyDigestOff": "オペレーターが週次ダイジェストをオフにした",
+  "AdminAuditEvent.viewAsStarted": "オペレーターがこの人としてアプリの閲覧を開始した",
+  "AdminAuditEvent.viewAsEnded": "オペレーターによるこの人としての閲覧が終了した",
   "AdminPersonDigest.loading": "週次ダイジェストを読み込み中",
   "AdminPersonDigest.off": "週次ダイジェストはオフです。",
   "AdminPersonDigest.weekday": "曜日",
@@ -563,9 +565,7 @@ export default {
   "AdminBlogChannels.none": "共有チャンネルはまだありません",
   "AdminBlogChannels.noneHint":
     "Dev.to、サブレディット、ニュースレターなど、記事を共有する場所を追加してください。追加したチャンネルは、各記事にチェックリストとして表示されます。",
-  "AdminBlogChannels.noArchived": "アーカイブ済みのチャンネルはありません",
-  "AdminBlogChannels.noArchivedHint":
-    "アーカイブしたチャンネルは、リンクや成果とあわせてここに移ります。",
+  "AdminBlogChannels.archived": "アーカイブ済み",
   "AdminBlogChannels.newTitle": "新しいチャンネル",
   "AdminBlogChannels.editTitle": "チャンネルを編集",
   "AdminBlogChannels.backToChannels": "共有チャンネルに戻る",
@@ -670,6 +670,8 @@ export default {
   "AdminBlogSharing.skip": "スキップ…",
   "AdminBlogSharing.skipRest": "残りをスキップ",
   "AdminBlogSharing.textFor": "{channel}用のテキスト",
+  "AdminBlogSharing.noDomain":
+    "共有用の文章にはサイトのアドレスが必要です。サーバーのenvファイルにMPA_DOMAINを設定して、デプロイしてください。",
   "AdminBlogSharing.noText":
     "この種類には用意されたテキストがありません。記事の導入文を使ってください。",
   "AdminBlogSharing.skipTitle": "この記事では{channel}をスキップしますか？",
@@ -803,6 +805,7 @@ export default {
     "other": "{count}文字未満にしてください。",
   },
   "AdminBlogEditor.httpsCover": "リンクはhttps://で始めてください。",
+  "AdminBlogEditor.linkCredentials": "リンクからユーザー名とパスワードを削除してください。",
   "AdminBlogEditor.describeCover": "カバー画像の説明を入力してください。",
   "AdminBlogEditor.emptyPost": "記事が空です。先に本文を書いてください。",
   "AdminBlogEditor.slugTaken": "このスラッグはほかの記事で使われています。",
@@ -1053,6 +1056,21 @@ export default {
   "AdminBlogVideo.doneSaved": "下書きを保存しました。",
   "AdminBlogVideo.doneApproved": "承認して予約しました。",
   "AdminBlogVideo.doneWithdrawn": "承認を取り消しました。動画は下書きに戻りました。",
+  "AdminBlogVideo.assets": "字幕とサムネイル",
+  "AdminBlogVideo.captions": "字幕",
+  "AdminBlogVideo.thumbnail": "サムネイル",
+  "AdminBlogVideo.added": "追加済み",
+  "AdminBlogVideo.missing": "未追加",
+  "AdminBlogVideo.uploadCaptions": "字幕をアップロード",
+  "AdminBlogVideo.replaceCaptions": "字幕を置き換え",
+  "AdminBlogVideo.uploadThumbnail": "サムネイルをアップロード",
+  "AdminBlogVideo.replaceThumbnail": "サムネイルを置き換え",
+  "AdminBlogVideo.assetsApprovedHint":
+    "どちらかのファイルを置き換えると、このカットは下書きに戻り、あらためて承認が必要になります。",
+  "AdminBlogVideo.assetsLockedHint":
+    "チャンネルがこのカットを送信したため、ファイルは変更できません。",
+  "AdminBlogVideo.doneCaptions": "字幕を保存しました。",
+  "AdminBlogVideo.doneThumbnail": "サムネイルを保存しました。",
   "AdminCatalog.doneItemSaved": "アイテムを保存しました。",
   "AdminCatalog.doneDraftSaved": "下書きを保存しました。写真を追加してから公開してください。",
   "AdminCatalog.doneItemDeleted": "アイテムを削除しました。",
@@ -1686,7 +1704,7 @@ export default {
     "<group>{group}</group>のメンバーには表示されなくなります。メモはそのまま残り、グループのアクティビティにはサポートが削除したことが表示されます。",
   "AdminGroup.transferTitle": "{group}を譲渡",
   "AdminGroup.transferText":
-    "選んだメンバーがオーナーになり、本人に通知されます。<name>{name}</name>は管理者としてグループに残ります。サブスクリプションの自動更新が有効な場合は、先にオーナーが解約する必要があります。",
+    "選んだメンバーがオーナーになり、本人に通知されます。<name>{name}</name>は管理者としてグループに残ります。",
   "AdminGroup.transferSubmit": "譲渡する",
   "AdminGroup.transferring": "譲渡中…",
   "AdminGroup.close": "閉じる",

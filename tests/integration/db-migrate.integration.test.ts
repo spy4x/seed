@@ -4,6 +4,7 @@ import { fromFileUrl } from "@std/path"
 import postgres from "postgres"
 import { requireDbConnection } from "@spy4x/server/db/testing"
 import { uuidV7 } from "@spy4x/platform/universal/uuid"
+import { dropTestDatabase } from "./test-database.ts"
 import { migrationNames } from "./migrations.ts"
 
 const REPO = fromFileUrl(new URL(`../../`, import.meta.url))
@@ -55,14 +56,17 @@ async function withDatabase(
   }
   try {
     await admin`CREATE DATABASE ${admin(name)}`
-    const database = postgres({ ...c, database: name, max: 1 })
     try {
-      await body(env, database)
+      const database = postgres({ ...c, database: name, max: 1 })
+      try {
+        await body(env, database)
+      } finally {
+        await database.end({ timeout: 5 })
+      }
     } finally {
-      await database.end({ timeout: 5 })
+      await dropTestDatabase(admin, name)
     }
   } finally {
-    await admin`DROP DATABASE IF EXISTS ${admin(name)} WITH (FORCE)`
     await admin.end({ timeout: 5 })
   }
 }

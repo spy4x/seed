@@ -1,7 +1,5 @@
 # Deploy an update
 
-> Also on the website: [seedsaas.com/docs/deploy-updates](https://seedsaas.com/docs/deploy-updates).
-
 How every deploy after the first works, how to roll back, and the one-time steps for a server
 deployed with an older Seed.
 
@@ -77,7 +75,8 @@ The deploy stops when one of the first two is empty.
   development after `deno task compose up -d`.
 
 When a monitoring container cannot start, the product already runs the new version. The deploy
-still fails, and its last lines name the services that are not up.
+still fails, and its last lines name the services that are not up. With `podman-compose`, see the
+[Deploy reference](deploy-reference.md).
 
 A deploy never restarts the proxy. Restart it on the server with
 `deno task proxy:stop && deno task proxy:start`.

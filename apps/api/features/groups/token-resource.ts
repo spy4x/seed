@@ -29,6 +29,7 @@ import {
   GroupExportCommand,
   GroupGetQuery,
   GroupMembersQuery,
+  parseChangesWindowParam,
   parseGroupExportQuery,
   parseGroupId,
 } from "@domain/groups"
@@ -95,9 +96,10 @@ export function createGroupsTokenResource(
           if (after instanceof type.errors) {
             throw new GroupError(`INVALID_REQUEST`, `after must be a non-negative integer`)
           }
+          const window = parseChangesWindowParam(c.req.query(`window`))
           return c.json(
             await queryBus.execute(
-              new GroupChangesQuery({ actor: tokenActorOf(c), groupId, after }),
+              new GroupChangesQuery({ actor: tokenActorOf(c), groupId, after, window }),
             ),
           )
         })

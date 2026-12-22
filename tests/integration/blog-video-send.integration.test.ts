@@ -28,7 +28,7 @@ import { createBlogVideoApproval } from "../../apps/api/services/blog-video-appr
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * A post's video approval and its sends (#1194) against a real Postgres: what approve, withdraw
+ * A post's video approval and its sends against a real Postgres: what approve, withdraw
  * and a new cut write, and what the `blog.video-send` job sends, with a fake sender that counts
  * its calls. Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (recipe in docs/handoff.md); it
  * fails when they are missing rather than skipping.
@@ -99,11 +99,11 @@ async function setup(sql: postgres.Sql) {
   return { postId, videoId: video.id, actor, approval }
 }
 
-async function newCut(sql: postgres.Sql, postId: string) {
+async function newCut(sql: postgres.Sql, postId: string, kind = VIDEO) {
   return await sql.begin((tx) =>
     postVideoRows(tx).upsertCompleted({
       postId,
-      kind: VIDEO,
+      kind,
       fileKey: `blog/videos/${postId}/${uuidV7()}.mp4`,
       contentType: `video/mp4`,
       size: 1000,
@@ -189,6 +189,35 @@ async function approvedSend(sql: postgres.Sql) {
   const [send] = await sends(sql)
   return { ...context, channelId, sendId: send.id }
 }
+
+Deno.test(`only the operator sees the current long cut's review`, async () => {
+  await withSchema(async (sql) => {
+    const { postId, approval } = await setup(sql)
+    const rows = postVideoRows(sql)
+    const review = {
+      recordingSeconds: 10,
+      words: [{ start: 1, end: 2, text: `Hello` }],
+      keeps: [{ start: 1, end: 10 }],
+      cuts: [{ start: 0, end: 1, reason: `silence` as const }],
+      chapters: [{ start: 1, title: `Intro` }],
+      shorts: [],
+      titles: [`Welcome`],
+    }
+    expect((await approval.list(postId)).videos[0].review).toBeNull()
+    const summary = await rows.writeReview(postId, VIDEO, 1, review)
+    expect(summary).toMatchObject({ cutVersion: 1 })
+    expect(summary).not.toHaveProperty(`review`)
+    expect((await rows.listVideos(postId))[0]).not.toHaveProperty(`review`)
+
+    await newCut(sql, postId, PostVideoKind.SHORT)
+    const { videos } = await approval.list(postId)
+    expect(videos[0].review).toEqual(review)
+    expect(videos[1]).toMatchObject({ kind: PostVideoKind.SHORT, review: null })
+
+    await newCut(sql, postId)
+    expect((await approval.list(postId)).videos[0]).toMatchObject({ cutVersion: 2, review: null })
+  })
+})
 
 Deno.test(`approve: a post without a video is refused with VIDEO_NOT_FOUND`, async () => {
   await withSchema(async (sql) => {

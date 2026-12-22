@@ -1,7 +1,5 @@
 # Set up billing
 
-> Also on the website: [seedsaas.com/docs/billing](https://seedsaas.com/docs/billing).
-
 This page takes your product from no billing to paid plans through Stripe, first in test mode,
 then live.
 
@@ -43,6 +41,8 @@ them to the API and the worker.
 | `BILLING_TRIAL_REQUIRES_CARD` | `true` or `false`: whether a trial's checkout asks for a card. | `true`                       |
 | `BILLING_PROMOTION_CODES` | `true` or `false`: whether checkout takes a [promotion code](#promotion-codes). | `false` |
 | `BILLING_TAX` | `true` or `false`: whether checkout collects [tax with Stripe Tax](#tax-eu-and-uk-vat). | `false` |
+| `STRIPE_PRICE_CREDITS` | The price id of the [one-time](#one-time-purchases) `credits` product. | none |
+| `BILLING_MANAGED_PAYMENTS` | `true` or `false`: whether Stripe sells as [merchant of record](#managed-payments). | `false` |
 
 What each provider does:
 
@@ -178,6 +178,38 @@ of about 0.5% per transaction: see Stripe's pricing page.
 The website's `/pricing` says that prices include VAT and sales tax where they apply. With tax on
 and inclusive prices that is exact; with tax off nothing is added, so the price shown is still the
 price paid.
+
+## One-time purchases
+
+Besides its subscription, a group can buy a product once, such as a pack of credits. The products
+are in `PRODUCTS` (`libs/domain/billing/products.ts`), each with its id, amount and currency; Seed
+ships one sample, `credits`. The group's owner sends
+`POST /api/groups/<id>/billing/purchase` with the product id and a quantity from 1 to 100, and gets
+Stripe's checkout page. A group on a paid plan or a gift may buy too.
+
+1. In Stripe's dashboard, create a product with a one-time price. Copy its price id into
+   `STRIPE_PRICE_CREDITS`. Without it the product cannot be bought.
+2. Add the events `checkout.session.completed` and `checkout.session.async_payment_succeeded` to
+   `stripe listen --events` and to the webhook endpoint.
+
+The webhook records each paid checkout once, in `billing_purchases`, for the group the checkout
+named. A second event about the same checkout, such as a delayed payment reported as completed and
+then as paid, records nothing more. A purchase that names no group of this app is logged as a
+warning and not recorded. The purchase never changes the group's Stripe customer or its plan. What
+a purchase gives the group is the product's to decide: Seed only records it.
+
+## Managed Payments
+
+With Stripe Managed Payments, Stripe sells as the merchant of record: it calculates, collects and
+files the tax. Set `BILLING_MANAGED_PAYMENTS=true` to use it
+for every checkout, subscriptions and one-time purchases alike.
+
+- Stripe must approve your account for Managed Payments first. Without approval, Stripe refuses
+  every checkout.
+- It replaces `BILLING_TAX`: with Managed Payments on, checkout does not turn on Stripe Tax or ask
+  for the billing address and tax ID, whatever `BILLING_TAX` says.
+- `BILLING_MANAGED_PAYMENTS` must be `true` or `false`. Unset or empty means `false`; any other
+  value stops the API from starting.
 
 ## Go live
 
