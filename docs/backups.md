@@ -138,8 +138,8 @@ Rehearse a restore once, as
 [Restore from a backup](restore.md#from-a-copy-made-by-another-tool) says, so you know your copy
 can be read before you need it.
 
-The `BackupMissing` and `BackupNeverSucceeded` alerts watch the bundled container only. Give your own tool an alert of its
-own, or a failed backup goes unnoticed.
+The `BackupMissing` and `BackupNeverSucceeded` alerts watch the bundled container only. Give your
+own tool an alert of its own, or a failed backup goes unnoticed.
 
 ## Next
 
