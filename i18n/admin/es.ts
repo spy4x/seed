@@ -710,6 +710,8 @@ export default {
   "AdminBlogSharing.skip": "Omitir…",
   "AdminBlogSharing.skipRest": "Omitir el resto",
   "AdminBlogSharing.textFor": "Texto para {channel}",
+  "AdminBlogSharing.noDomain":
+    "El texto para compartir necesita la dirección del sitio web. Define MPA_DOMAIN en el archivo env del servidor y despliega.",
   "AdminBlogSharing.noText":
     "No hay texto preparado para este tipo. Usa la entradilla de la entrada.",
   "AdminBlogSharing.skipTitle": "¿Omitir {channel} en esta entrada?",
@@ -2542,6 +2544,7 @@ export default {
   "AdminBlogHistory.restore": "Restaurar esta versión",
   "AdminBlogHistory.empty": "Aún no hay versiones anteriores. Cada guardado conserva una.",
   "AdminBlogHistory.restored": "Versión anterior restaurada. Guarda para conservarla.",
+  "AdminBlogHistory.current": "Actual",
   "AdminUsers.anyStatus": "Cualquier estado",
   "AdminUsers.anyAccount": "Cualquier cuenta",
   "AdminUsers.anyRole": "Cualquier rol",

@@ -43,6 +43,15 @@ const VIDEO: PostVideoDetail = {
   title: null,
   description: null,
   chapters: [],
+  review: {
+    recordingSeconds: 5,
+    words: [{ start: 0, end: 1, text: `Hello` }],
+    keeps: [{ start: 0, end: 5 }],
+    cuts: [],
+    chapters: [],
+    shorts: [],
+    titles: [],
+  },
   publishAt: null,
   captions: false,
   thumbnail: false,
@@ -334,7 +343,8 @@ describe(`operator area: video approval routes`, () => {
 
   it(`passes the post, kind, body and operator to the service`, async () => {
     const { app, calls } = buildApp()
-    await request(app, `GET`, BASE)
+    const response = await request(app, `GET`, BASE)
+    expect(await response.json()).toEqual({ videos: [VIDEO] })
     await request(app, `PUT`, `${BASE}/short`, TEXT)
     await request(app, `POST`, `${BASE}/video/approve`, { cutVersion: 2 })
     await request(app, `POST`, `${BASE}/short/withdraw`)

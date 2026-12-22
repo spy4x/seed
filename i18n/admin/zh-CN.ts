@@ -647,6 +647,8 @@ export default {
   "AdminBlogSharing.skip": "跳过…",
   "AdminBlogSharing.skipRest": "跳过其余渠道",
   "AdminBlogSharing.textFor": "{channel}的文案",
+  "AdminBlogSharing.noDomain":
+    "生成分享文案需要网站地址。请在服务器的 env 文件中设置 MPA_DOMAIN 并重新部署。",
   "AdminBlogSharing.noText": "这个类型没有现成的文案，请使用文章的导语。",
   "AdminBlogSharing.skipTitle": "这篇文章不分享到{channel}？",
   "AdminBlogSharing.reason": "原因（选填）",
@@ -2225,6 +2227,7 @@ export default {
   "AdminBlogHistory.restore": "恢复此版本",
   "AdminBlogHistory.empty": "还没有早期版本。每次保存都会保留一个。",
   "AdminBlogHistory.restored": "已恢复早期版本。保存后才会生效。",
+  "AdminBlogHistory.current": "当前",
   "AdminUsers.anyStatus": "全部状态",
   "AdminUsers.anyAccount": "全部账号类型",
   "AdminUsers.anyRole": "全部角色",

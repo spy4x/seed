@@ -701,6 +701,8 @@ export default {
   "AdminBlogSharing.skip": "Überspringen …",
   "AdminBlogSharing.skipRest": "Rest überspringen",
   "AdminBlogSharing.textFor": "Text für {channel}",
+  "AdminBlogSharing.noDomain":
+    "Der Text zum Teilen braucht die Adresse der Website. Setze MPA_DOMAIN in der env-Datei des Servers und deploye neu.",
   "AdminBlogSharing.noText":
     "Für diesen Typ gibt es keinen fertigen Text. Nimm die Einleitung des Beitrags.",
   "AdminBlogSharing.skipTitle": "{channel} für diesen Beitrag überspringen?",
@@ -2479,6 +2481,7 @@ export default {
   "AdminBlogHistory.restore": "Diese Version wiederherstellen",
   "AdminBlogHistory.empty": "Noch keine früheren Versionen. Jedes Speichern behält eine.",
   "AdminBlogHistory.restored": "Frühere Version wiederhergestellt. Speichern, um sie zu behalten.",
+  "AdminBlogHistory.current": "Aktuell",
   "AdminUsers.anyStatus": "Alle Status",
   "AdminUsers.anyAccount": "Alle Konten",
   "AdminUsers.anyRole": "Alle Rollen",
