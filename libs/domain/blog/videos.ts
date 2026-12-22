@@ -418,8 +418,10 @@ export interface PostVideoChapter {
   title: string
 }
 
-/** A post's video as the operator's approval screen reads it: the cut, its text and its sends. */
+/** A post's video as the operator's approval screen reads it. */
 export interface PostVideoDetail extends PostVideo {
+  /** The current cut's review, null for a Short or a cut without review material. */
+  review: PostVideoReviewRequest[`review`] | null
   title: string | null
   description: string | null
   chapters: PostVideoChapter[]
