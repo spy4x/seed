@@ -716,6 +716,8 @@ export default {
   "AdminBlogSharing.skip": "Пропустить…",
   "AdminBlogSharing.skipRest": "Пропустить остальные",
   "AdminBlogSharing.textFor": "Текст для {channel}",
+  "AdminBlogSharing.noDomain":
+    "Для текста публикации нужен адрес сайта. Укажите MPA_DOMAIN в env-файле сервера и выполните деплой.",
   "AdminBlogSharing.noText": "Для этого типа нет готового текста. Возьмите вступление поста.",
   "AdminBlogSharing.skipTitle": "Пропустить {channel} для этого поста?",
   "AdminBlogSharing.reason": "Причина (необязательно)",

@@ -140,7 +140,14 @@ export const GROUPS: TestGroup[] = [
       `tests/ci-images.test.ts`,
     ],
   },
-  { flags: [], paths: [`tests/ci-stage-install.test.ts`, `tests/load/group-plan.test.ts`] },
+  {
+    flags: [],
+    paths: [
+      `tests/ci-stage-install.test.ts`,
+      `tests/stack-database.test.ts`,
+      `tests/load/group-plan.test.ts`,
+    ],
+  },
   {
     flags: [
       `--allow-read=infra/compose,infra/configs,infra/backup`,
@@ -205,6 +212,11 @@ export const GROUPS: TestGroup[] = [
       `--allow-run=sh`,
     ],
     paths: [`tests/spa-sourcemaps.test.ts`],
+  },
+  // `deno info` modules and `git ls-files` run as child processes, which no grant sandboxes.
+  {
+    flags: [`--allow-read=.`, `--allow-run=deno,git`],
+    paths: [`tests/ci-lighthouse-paths.test.ts`],
   },
   // Reads every file git tracks (docs/ids.md), which `git ls-files` lists.
   {
