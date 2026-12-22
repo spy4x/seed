@@ -6,7 +6,7 @@ an app's tools. The assistant signs in with a personal API token, so it can do w
 do and nothing more.
 
 Sign-in with OAuth, which claude.ai and the Claude apps need to connect without a token, is coming
-in [#1392](https://github.com/spy4x/seed/issues/1392).
+in [#2437](https://github.com/spy4x/seed/issues/2437).
 
 ## Before you start
 

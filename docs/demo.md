@@ -142,6 +142,8 @@ updates the demo in the same PR:
   no guests, because every visitor who presses "Try it now" makes one). A table that must
   survive the night goes into `KEPT_TABLES`, with the reason, and references no table the wipe
   empties: `TRUNCATE ... CASCADE` would empty it too.
+- **MCP OAuth** records (`mcp_oauth`) are wiped every night. The seed leaves the table empty
+  because only a visitor can authorize an assistant.
 - **Search counts** (`search_counts`, [Search insights](search-insights.md)) are wiped like the
   rest and seeded with sample queries over the last days (`apps/worker/demo/search-counts.ts`).
 - **The blog survives the wipe.** `blog_posts` is in `KEPT_TABLES`, because the posts on the
