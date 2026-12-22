@@ -8,7 +8,7 @@
  * screen shows green again. The one exception is a pull request that changes only Markdown
  * outside the product (`markdown_only` in ci.yml): it skips the steps that start the stack. A
  * pull request that changes no file the browser steps read (`browser_paths`, `smoke_paths` in
- * ci-browser.yml) skips `browser` and `e2e-smoke`, `browser` runs for a published guide too, and
+ * ci-browser.yml, held by `ci-browser-paths.test.ts`) skips `browser` and `e2e-smoke`, and
  * ci-browser still runs its `ready` step, so its required status arrives. A push to `main` runs only
  * `install`, `audit`, `check`, `secrets`, the images and the Android build, and creates no ci-browser
  * workflow. A pull request builds the Android app only when it changes `apps/android`, `deno.jsonc`
@@ -595,56 +595,12 @@ const MARKDOWN_ONLY = [
 ]
 const STACK = [`integration`, `backup-restore`, `alert-rules`, `browser`, `runtimes`, `e2e-smoke`]
 
-/** Files no step of ci-browser.yml reads: neither `browser` nor `e2e-smoke` runs for them. */
-const NOT_BROWSER = [
-  `infra/backup/run.sh`,
-  `README.md`,
-  `AGENTS.md`,
-  `docs/decisions/a.md`,
-  `.github/ISSUE_TEMPLATE/a.md`,
-  `.claude/skills/a/SKILL.md`,
-  `tests/x.test.ts`,
-]
-
 Deno.test("a pull request that changes only Markdown no app loads runs check and none of the other stack steps", async () => {
   for (const file of MARKDOWN_ONLY) {
     const ran = await ranInCi(`pull_request`, [file])
     const stack = STACK.filter((name) => name !== `browser` && name !== `e2e-smoke`)
     expect({ file, ran: ran.filter((name) => stack.includes(name)) }).toEqual({ file, ran: [] })
     expect({ file, check: ran.includes(`check`) }).toEqual({ file, check: true })
-  }
-})
-
-Deno.test("a pull request or title edit that changes only files the browser steps do not read skips browser and e2e-smoke but still runs ready", async () => {
-  const ci = await browserWorkflow()
-  for (const event of [`pull_request`, `pull_request_metadata`]) {
-    for (const file of NOT_BROWSER) {
-      const ran = stages(ci, event, `main`, [file]).flat()
-      expect({ event, file, ran }).toEqual({ event, file, ran: [`ready`] })
-    }
-  }
-})
-
-Deno.test("a pull request or title edit that changes the apps, libs, i18n or e2e runs both browser steps, and a guide or the demo video runs browser only", async () => {
-  const ci = await browserWorkflow()
-  for (const event of [`pull_request`, `pull_request_metadata`]) {
-    const both = [
-      `apps/admin/src/a.ts`,
-      `libs/ui/a.tsx`,
-      `i18n/en.ts`,
-      `e2e/admin.e2e.ts`,
-      `tests/stack-database.ts`, // the browser scripts create and drop their databases with it
-    ]
-    for (const file of both) {
-      const ran = stages(ci, event, `main`, [file]).flat()
-      expect({ event, file, both: [`browser`, `e2e-smoke`].filter((name) => ran.includes(name)) })
-        .toEqual({ event, file, both: [`browser`, `e2e-smoke`] })
-    }
-    for (const file of [`docs/capacity.md`, `media/demo/demo.mp4`]) {
-      const ran = stages(ci, event, `main`, [file]).flat()
-      expect({ event, file, browser: ran.includes(`browser`), smoke: ran.includes(`e2e-smoke`) })
-        .toEqual({ event, file, browser: true, smoke: false })
-    }
   }
 })
 
