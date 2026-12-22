@@ -19,7 +19,7 @@ import {
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * Contact links (#465) against a real Postgres with every migration applied: the admin's writes
+ * Contact links against a real Postgres with every migration applied: the admin's writes
  * and their audit rows, the version check, a retried create, reordering and the public read.
  *
  * Needs `DB_HOST`, `DB_USER`, `DB_PASS` and `DB_NAME` (`test:integration:throwaway`). It fails when

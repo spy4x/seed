@@ -36,7 +36,7 @@ import {
 import { createTestDatabase, dropTestDatabase } from "./test-database.ts"
 
 /**
- * The operator area's newsletter module (#428) against a real Postgres with every migration
+ * The operator area's newsletter module against a real Postgres with every migration
  * applied: the list joins confirmed rows and queued confirm mails, its search, filter and paging,
  * the numbers, the sent issues, and the two actions with their audit rows.
  *
@@ -258,7 +258,7 @@ Deno.test(`operator area: the newsletter module on a real database`, async (t) =
         WHERE r.email = 'cat@example.com'
       `
         expect(after.length).toBe(before.length + 1)
-        // The new mail keeps the language Cat asked in (#527).
+        // The new mail keeps the language Cat asked in.
         expect(
           await sql`SELECT DISTINCT language FROM subscription_requests WHERE email = 'cat@example.com'`,
         ).toEqual([{ language: `es` }])

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts the API, the worker and the website on each runtime in turn (Deno, Node, Bun) and checks
-# that they work (#623): the API answers and opens a WebSocket for a guest, the worker starts, and
+# that they work: the API answers and opens a WebSocket for a guest, the worker starts, and
 # the website renders its home page with its stylesheet and serves a video by byte range
 # (tests/runtimes/check.ts). CI runs this script (.woodpecker/ci.yml, step `runtimes`); run it the
 # same way on a machine, from the repository root.
