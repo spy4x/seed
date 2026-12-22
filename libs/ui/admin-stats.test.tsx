@@ -240,8 +240,8 @@ describe("stats screen", () => {
     expect(thin.getAttribute("data-low-sample")).toBe("true")
   })
 
-  it("mutes an item with too few views to judge", async () => {
-    const thin = { ...report.items!.mostOrdered[0], lowSample: true }
+  it("mutes only an item with too few views to judge", async () => {
+    const thin = { ...report.items!.mostOrdered[0], views: 5, rate: null, lowSample: true }
     await mount(
       <AdminStatsScreen
         {...props([], { response: ready({ items: { ...report.items!, mostOrdered: [thin] } }) })}
@@ -249,6 +249,8 @@ describe("stats screen", () => {
     )
     const row = find("[data-e2e=admin-stats-most-ordered] tbody tr")
     expect(row.getAttribute("data-low-sample")).toBe("true")
+    const normal = find("[data-e2e=admin-stats-not-ordered] tbody tr")
+    expect(normal.hasAttribute("data-low-sample")).toBe(false)
   })
 
   it("puts a source on the chart from its row and from the select, and All sources back", async () => {
