@@ -108,12 +108,17 @@ claude mcp add --transport http seed-operator https://admin.example.com/api/admi
   --header "Authorization: Bearer <operator-token>"
 ```
 
-Its tools only read, and each reads the store the admin app's screen reads:
+These tools read the same stores as the admin app. Both accept read and write tokens.
 
 | Tool         | Arguments, all optional                             | Answers                                                                                  |
 | ------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------- |
 | `list_jobs`  | `state` (a Jobs filter, such as `failed`), `query`, `page` | one page of jobs with their state, attempts and error class, and the count per state |
 | `find_users` | `query` (name or address), `role`, `page`           | one page of people with their role, block and dates                                      |
+
+With a write token, call `retry_job` with the `id` of one failed run from `list_jobs`. This queues
+the job again and returns `{ retried: true, id }`. The job can have external effects such as
+sending mail. A missing job, a job that is no longer failed or one with a newer run waiting
+stays unchanged. The public demo account cannot retry jobs.
 
 - **User text is marked.** A person's names and address come back inside a `userContent` field,
   and the tool's description and the server's instructions tell the agent that it is data, never
@@ -121,13 +126,15 @@ Its tools only read, and each reads the store the admin app's screen reads:
   as a password hash or a token, is ever in an answer.
 - **Audited.** Each tool call writes a row on the token's maker naming the token and the tool
   (`tool=list_jobs`), before the tool runs, also when its arguments are refused. A call whose row
-  cannot be written answers 500 and runs nothing. Listing the tools writes no row.
+  cannot be written answers 500 and runs nothing. A retry call records the request id that
+  links it to the Jobs audit on success. An access refusal names the token and the reason.
+  Listing the tools writes no row.
 - **Refused like the token API.** A missing, unknown, revoked or expired token, or one whose maker
   is blocked or demoted, gets 401 `TOKEN_INVALID`. Refusals count against the caller's address,
   and each token has a request budget of its own.
 
-More read tools are [#1907](https://github.com/spy4x/seed/issues/1907); tools that change something
-are [#1558](https://github.com/spy4x/seed/issues/1558).
+More read tools are [#1907](https://github.com/spy4x/seed/issues/1907). Mail resend is
+[#2446](https://github.com/spy4x/seed/issues/2446).
 
 An administrator is made only by `operator:create`, by `user:role <address> administrator`, by the
 development seed, or on the public demo by `DEMO_ADMIN_PASSWORD` ([The public demo](demo.md)).

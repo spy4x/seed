@@ -51,6 +51,7 @@ import {
 } from "./routes/admin/blog-comments.ts"
 import { createAdminBlogUploadTokensRoute } from "./routes/admin/blog-upload-tokens.ts"
 import { createBlogVideosRoute } from "./routes/admin/blog-videos.ts"
+import { operatorJobs } from "./routes/admin/jobs.ts"
 import { createOperatorMcpRoute } from "./routes/admin/operator-mcp.ts"
 import { createAdmin } from "./services/admin.ts"
 import {
@@ -397,7 +398,8 @@ app.route(
   createOperatorMcpRoute({
     lookup: (c, presented) => operatorTokens.lookup(c, presented),
     audit: (...row) => db.operatorTokens.audit(...row),
-    jobs: { list: (filter, match) => db.adminJobs.list(filter, match) },
+    isPublicDemoAdmin,
+    jobs: operatorJobs(db),
     users: createAdmin({
       db,
       pageSize: ADMIN_USERS_PAGE_SIZE,

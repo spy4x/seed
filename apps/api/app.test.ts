@@ -304,7 +304,8 @@ describe("the API's app", () => {
       createOperatorMcpRoute({
         lookup: () => Promise.resolve(null),
         audit: unused,
-        jobs: { list: unused },
+        isPublicDemoAdmin: undefined,
+        jobs: { list: unused, retry: unused },
         users: { list: unused },
         limitByIp: pass,
         limitByToken: pass,

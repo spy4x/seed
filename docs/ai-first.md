@@ -158,7 +158,7 @@ Measured on 2026-12-02.
 | Guard tests                | a failure names the rule, its doc and the fix, then the offending list (since 2026-12-08)            |
 | Red pipelines              | 17 of the last 21 list the service containers as failed next to the real step (Woodpecker's view)    |
 | Operating                  | `/api/health`; the token API covers notes, files, tags and group reads only; admin actions need a person's password        |
-| MCP                        | notes tools on `/api/v1/mcp` with a personal token (`docs/mcp.md`); two read tools for operators on `/api/admin/mcp` |
+| MCP                        | notes tools on `/api/v1/mcp` with a personal token (`docs/mcp.md`); operator reads and failed job retry on `/api/admin/mcp` |
 
 Strong already: one check command with quiet output, the docs map and its test, recipes for the
 common shapes, the error body, the `.ignore` for search, and a local stack per browser test.
@@ -184,8 +184,8 @@ repository, Seed or not.
 Most valuable first:
 
 1. Operate Seed by an agent: the operator MCP server's other read tools
-   ([#1907](https://github.com/spy4x/seed/issues/1907)), then its tools that change something
-   ([#1558](https://github.com/spy4x/seed/issues/1558)), through the admin app's own checks and
+   ([#1907](https://github.com/spy4x/seed/issues/1907)) and mail resend
+   ([#2446](https://github.com/spy4x/seed/issues/2446)), through the admin app's own checks and
    audit.
 2. [#1554](https://github.com/spy4x/seed/issues/1554) Worker and job logs that carry the request
    id, and [#1555](https://github.com/spy4x/seed/issues/1555) a check against console calls and a
